@@ -6,7 +6,7 @@ Visum is committed to being usable by everyone, including developers, operators,
 
 ### 1. Command-Line Interface (`visum`)
 - **Plain text & structured JSON first**: every command outputs clean UTF-8 plain text by default and supports `--json` for deterministic, machine-readable envelopes (`{ok, commande, heure_locale, donnees, avertissements}` or `{ok: false, refus: {...}}`). Both formats work smoothly with screen readers, braille displays, and terminal magnifiers.
-- **No color-only meaning**: Visum does not rely on ANSI colors, ASCII art, or visual-only spinners to convey status, warnings, or guardrail refusals. Every outcome is communicated through explicit text labels and standardized exit codes (`0` success, `2` usage, `3` guardrail refusal, `4` external system error).
+- **No color-only meaning**: Visum does not rely on ANSI colors, ASCII art, or visual-only spinners to convey status, warnings, or guardrail refusals. Every outcome is communicated through explicit text labels and standardized exit codes (`0` success, `2` usage, `3` guardrail refusal, `4` external system error, `5` not found, `6` conflict or stale state, `7` authentication, `8` rate limit; every code in [`docs/ERRORS.md`](docs/ERRORS.md)).
 - **Predictable output**: read commands are side-effect-free and non-interactive, avoiding TUI cursor hijacking or full-screen terminal redraws.
 - **Internationalization**: English is the default (`VISUM_LANG=en`), with French (`VISUM_LANG=fr`) supported for primary help and guardrail messages.
 

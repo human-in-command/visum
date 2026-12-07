@@ -20,7 +20,8 @@ def resoudre_canal(con, ref):
             return None, {int(r)}
     ids = {x["id"] for x in depot.tous(con, "SELECT id FROM canal WHERE titre=? OR ref_externe=?", (r, r))}
     if not ids:
-        raise ErreurUsage(i18n.t("msg.services_echanges.channel_unresolved", ref=r, types=", ".join(ech.TYPES_CANAL)))
+        raise ErreurUsage(i18n.t("msg.services_echanges.channel_unresolved", ref=r, types=", ".join(ech.TYPES_CANAL)),
+                          code="canal_introuvable")
     return None, ids
 
 

@@ -202,10 +202,10 @@ def trouver_canal(con, ref):
     rs = depot.tous(con, "SELECT * FROM canal WHERE ref_externe=?", (ref,)) or \
         depot.tous(con, "SELECT * FROM canal WHERE titre=?", (ref,))
     if not rs:
-        raise ErreurUsage(i18n.m("msg.services_preflight.channel_unknown", ref=ref))
+        raise ErreurUsage(i18n.m("msg.services_preflight.channel_unknown", ref=ref), code="canal_introuvable")
     if len(rs) > 1:
         raise ErreurUsage(i18n.t("msg.services_preflight.channel_ambiguous", ref=ref, n=len(rs),
-                                 ids=", ".join(str(x["id"]) for x in rs)))
+                                 ids=", ".join(str(x["id"]) for x in rs)), code="reference_ambigue")
     return rs[0]
 
 
@@ -746,11 +746,11 @@ def cmd_confirmer(con, args, ctx):
     from . import i18n
     ligne = charger(con, args["reference"])
     if ligne is None:
-        raise ErreurUsage(i18n.t("erreur.preflight.introuvable", ref=args["reference"]))
+        raise ErreurUsage(i18n.t("erreur.preflight.introuvable", ref=args["reference"]), code="preflight_introuvable")
     maintenant = ctx.maintenant()
     etat = pf.etat_effectif(ligne, maintenant)
     if etat not in ("ouvert", "confirme"):
-        raise Refus("preflight_" + {"expire": "expire", "consomme": "deja_utilise"}.get(etat, "non_confirme"),
+        raise Refus({"expire": "preflight_expire", "consomme": "preflight_deja_utilise"}.get(etat, "preflight_non_confirme"),
                     i18n.t("refus.preflight.non_confirmable", ref=libelle_reference(ligne["id"]), etat=etat),
                     i18n.t("regle.preflight"))
     bloquantes = [a for a in (ligne["contexte"] or {}).get("alertes", []) if a["gravite"] == "bloquant"]
@@ -863,7 +863,7 @@ def _resume(l, maintenant):
 def cmd_voir(con, args, ctx):
     l = charger(con, args["reference"])
     if l is None:
-        raise ErreurUsage(i18n.t("erreur.preflight.introuvable", ref=args["reference"]))
+        raise ErreurUsage(i18n.t("erreur.preflight.introuvable", ref=args["reference"]), code="preflight_introuvable")
     sortie = _resume(l, ctx.maintenant())
     sortie["texte_sha256"] = l["texte_sha256"]
     sortie["texte_confirme"] = l["texte_confirme"]
@@ -874,13 +874,13 @@ def cmd_voir(con, args, ctx):
 def cmd_annuler(con, args, ctx):
     l = charger(con, args["reference"])
     if l is None:
-        raise ErreurUsage(i18n.t("erreur.preflight.introuvable", ref=args["reference"]))
+        raise ErreurUsage(i18n.t("erreur.preflight.introuvable", ref=args["reference"]), code="preflight_introuvable")
     with depot.transaction(con):
         cur = con.execute("UPDATE preflight SET etat='annule' WHERE id=? AND etat IN ('ouvert','confirme') "
                           "AND envoi_id IS NULL", (l["id"],))
     if cur.rowcount != 1:
         raise ErreurUsage(i18n.t("msg.services_preflight.nothing_to_cancel", ref=libelle_reference(l["id"]),
-                                 etat=pf.etat_effectif(l, ctx.maintenant())))
+                                 etat=pf.etat_effectif(l, ctx.maintenant())), code="etat_conflit")
     return {"reference": libelle_reference(l["id"]), "etat": "annule"}
 
 

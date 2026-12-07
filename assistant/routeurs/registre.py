@@ -40,7 +40,8 @@ def manque_au_contrat(routeur):
 def _verifier(routeur, nom):
     manque = manque_au_contrat(routeur)
     if manque:
-        raise ErreurUsage(i18n.t("msg.routage.incomplete_router", routeur=nom, missing=", ".join(manque)))
+        raise ErreurUsage(i18n.t("msg.routage.incomplete_router", routeur=nom, missing=", ".join(manque)),
+                          code="config_invalide")
     return routeur
 
 
@@ -53,11 +54,11 @@ def construire(nom, conf):
         try:
             module = importlib.import_module(nom)
         except ImportError as e:
-            raise ErreurUsage(i18n.t("msg.routage.import_failed", routeur=nom, detail=e))
+            raise ErreurUsage(i18n.t("msg.routage.import_failed", routeur=nom, detail=e), code="config_invalide")
         return _verifier(module, nom)
     if nom == commande.NOM or reglage(conf, "commande"):
         return commande.Routeur(nom, conf)
-    raise ErreurUsage(i18n.t("msg.routage.unknown_router", routeur=nom, section=SECTION))
+    raise ErreurUsage(i18n.t("msg.routage.unknown_router", routeur=nom, section=SECTION), code="config_invalide")
 
 
 def actif(conf):

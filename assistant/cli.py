@@ -3,7 +3,9 @@
 Les commandes viennent des modules `services_*.py` du paquet : chacun expose
 COMMANDES = [{"nom": "personne chercher", "aide": str, "args": [(drapeaux, options argparse)],
               "fn": callable(con, args: dict, ctx: Contexte) -> dict}]
-Sortie --json : une enveloppe unique. Codes de sortie : 0 succès, 2 usage, 3 refus d'un garde-fou, 4 externe.
+Sortie --json : une enveloppe unique ; un échec porte `error` (code, exit, message, fix… : voir `erreurs.CATALOGUE`).
+Codes de sortie : 0 succès, 2 usage, 3 refus d'un garde-fou, 4 externe, 5 introuvable, 6 conflit ou état périmé,
+7 authentification, 8 limite de débit (le code de sortie vient du catalogue).
 """
 import argparse
 import importlib
@@ -18,7 +20,8 @@ from . import i18n
 from . import demo
 from . import sortie as sortie_mod
 from . import config as cfg
-from .erreurs import CODE_EXTERNE, CODE_REFUS, CODE_USAGE, ErreurExterne, ErreurUsage, Refus
+from . import erreurs
+from .erreurs import CODE_USAGE, ErreurExterne, ErreurUsage, Refus
 from .noyau import depot, temps
 
 
@@ -110,7 +113,7 @@ class _Parseur(argparse.ArgumentParser):
         comme les autres erreurs ; sans `--json`, le texte habituel d'argparse sur stderr."""
         if _JSON_DEMANDE:
             commande = self.prog.split(" ", 1)[1] if " " in self.prog else None
-            print(json.dumps({"ok": False, "command": commande, "error": {"code": "usage", "reason": message}},
+            print(json.dumps({"ok": False, "command": commande, "error": erreurs.bloc_erreur("usage", message)},
                              ensure_ascii=False, indent=1))
             sys.exit(CODE_USAGE)
         super().error(message)
@@ -312,7 +315,19 @@ def enveloppe_ok(nom, donnees, avertissements, maintenant_iso):
 
 def enveloppe_refus(nom, refus, maintenant_iso):
     return {"ok": False, "commande": nom, "heure_paris": temps.heure_locale(maintenant_iso),
-            "refus": refus[0] if len(refus) == 1 else refus[0], "refus_tous": refus}
+            "refus": refus[0], "refus_tous": refus}
+
+
+def echec(nom, exc, maintenant_iso):
+    """(sortie, bloc `error`, code de sortie) d'une erreur de l'application (pur). Le code de sortie vient du catalogue :
+    pour des refus, du premier."""
+    code = erreurs.code_de(exc)
+    if isinstance(exc, Refus):
+        sortie = enveloppe_refus(nom, exc.refus, maintenant_iso)
+        raison = exc.refus[0].get("raison") if exc.refus else str(exc)
+    else:
+        sortie, raison = {"ok": False, "commande": nom}, str(exc)
+    return sortie, erreurs.bloc_erreur(code, raison, getattr(exc, "retry_after", None)), erreurs.sortie(code)
 
 
 def rendre_texte(obj, indent=0):
@@ -360,8 +375,8 @@ def main(argv=None, commandes=None):
         _JSON_DEMANDE = False
     if not getattr(ns, "_nom", None):
         if args_json(ns):
-            print(json.dumps({"ok": False, "command": None, "error": {"code": "usage", "reason": i18n.t(
-                "cli.commande_manquante")}}, ensure_ascii=False, indent=1))
+            print(json.dumps({"ok": False, "command": None, "error": erreurs.bloc_erreur("usage", i18n.t(
+                "cli.commande_manquante"))}, ensure_ascii=False, indent=1))
         else:
             p.print_help()
         return CODE_USAGE
@@ -369,12 +384,16 @@ def main(argv=None, commandes=None):
     try:
         conf = cfg.charger()
     except ErreurUsage as e:
+        if args_json(ns):
+            sortie, bloc, code = echec(ns._nom, e, None)
+            ecrire_sortie(sortie, True, bloc)
+            return code
         print(i18n.t("cli.erreur_prefixe", detail=e), file=sys.stderr)
-        return CODE_USAGE
+        return erreurs.sortie(e.code_erreur)
     ctx = Contexte(conf, par=ns.par)
     maintenant = ctx.maintenant()
     args = {k: v for k, v in vars(ns).items() if not k.startswith("_")}
-    sortie, code = None, 0
+    sortie, code, bloc = None, 0, None
     con = None
     try:
         if not commande.get("sans_base"):
@@ -390,19 +409,13 @@ def main(argv=None, commandes=None):
                         ctx.avertir(coffre.texte_reprise(r))
         donnees = commande["fn"](con, args, ctx)
         sortie = enveloppe_ok(ns._nom, donnees, ctx.avertissements, maintenant)
-    except Refus as r:
-        sortie, code = enveloppe_refus(ns._nom, r.refus, maintenant), CODE_REFUS
-    except ErreurUsage as e:
-        sortie = {"ok": False, "commande": ns._nom, "erreur": {"code": "usage", "raison": str(e)}}
-        code = CODE_USAGE
-    except ErreurExterne as e:
-        sortie = {"ok": False, "commande": ns._nom, "erreur": {"code": "externe", "raison": str(e)}}
-        code = CODE_EXTERNE
+    except (Refus, ErreurUsage, ErreurExterne) as e:
+        sortie, bloc, code = echec(ns._nom, e, maintenant)
     finally:
         coffre.delier()
         if con is not None:
             con.close()
-    ecrire_sortie(sortie, args.get("json"))
+    ecrire_sortie(sortie, args.get("json"), bloc)
     return code
 
 
@@ -410,9 +423,12 @@ def args_json(ns):
     return bool(getattr(ns, "json", False))
 
 
-def ecrire_sortie(sortie, en_json):
-    """Écrit la réponse, toujours avec les noms anglais (clés et valeurs d'énumération)."""
+def ecrire_sortie(sortie, en_json, erreur=None):
+    """Écrit la réponse, toujours avec les noms anglais (clés et valeurs d'énumération). `erreur` : le bloc `error` d'un
+    échec (déjà public, voir `erreurs.bloc_erreur`), placé après `command` et l'heure."""
     rendu = sortie_mod.enveloppe(sortie)
+    if erreur is not None:
+        rendu = _avec_erreur(rendu, erreur)
     cle_donnees, cle_avert, cle_refus, cle_erreur, cle_raison = "data", "warnings", "refusals", "error", "reason"
     if en_json:
         print(json.dumps(rendu, ensure_ascii=False, indent=1, default=str))
@@ -427,3 +443,18 @@ def ecrire_sortie(sortie, en_json):
             if code in ("usage", "externe", "external"):
                 code = i18n.t("cli.erreur_defaut")      # `usage:` reste aux erreurs de syntaxe (argparse)
             print(i18n.t("cli.ligne_erreur", code=code, raison=r.get(cle_raison, "")), file=sys.stderr)
+        remede = (rendu.get(cle_erreur) or {}).get("fix")
+        if remede:
+            print(i18n.t("cli.ligne_remede", fix=remede), file=sys.stderr)
+
+
+def _avec_erreur(rendu, erreur):
+    """L'enveloppe avec `error` juste après `command` / `local_time` (ordre de lecture), sans rien perdre (pur)."""
+    sortie = {}
+    for k, v in rendu.items():
+        if k in ("refusal", "refusals", "error") and "error" not in sortie:
+            sortie["error"] = erreur
+        if k != "error":
+            sortie[k] = v
+    sortie.setdefault("error", erreur)
+    return sortie

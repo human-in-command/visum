@@ -135,7 +135,7 @@ def cmd_reagir(con, args, ctx):
             raise
         se._journaliser(ctx, journal, maintenant, "teams-reaction-incertain", resume["canal"], ref_parole, reaction)
         raise ErreurExterne(i18n.m("msg.services_reaction.uncertain_reaction", id=envoi_id, type=type(e).__name__,
-                                   detail=str(e)[:200]))
+                                   detail=str(e)[:200]), code="ecriture_incertaine")
     se._journaliser(ctx, journal, maintenant, "teams-reaction", resume["canal"], ref_parole, reaction)
     with depot.transaction(con):
         con.execute("UPDATE envoi SET http=?, le=? WHERE id=?", ((res or {}).get("http") or 204, maintenant, envoi_id))

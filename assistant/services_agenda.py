@@ -59,7 +59,7 @@ def _chercher_en_base(con, ref):
         return rs[0]
     if len(rs) > 1:
         raise ErreurUsage(i18n.t("msg.services_agenda.ical_uid_ambiguous", uid=ref[:20], n=len(rs),
-                                 ids=", ".join(str(x["id"]) for x in rs)))
+                                 ids=", ".join(str(x["id"]) for x in rs)), code="reference_ambigue")
     return None
 
 
@@ -95,7 +95,8 @@ def lire_a_la_demande(con, ctx, ref, conn=None):
             voisins, _ = conn.lire_agenda(debut, fin)
             tous += voisins
     except base_connecteur.ErreurConnecteur as e:
-        raise ErreurExterne(i18n.t("msg.services_agenda.event_read_failed", detail=e))
+        raise ErreurExterne(i18n.t("msg.services_agenda.event_read_failed", detail=e), code=e.code_erreur,
+                            retry_after=e.retry_after)
     return importer_depuis_connecteur(con, ctx, tous, ctx.maintenant())
 
 
@@ -116,7 +117,8 @@ def trouver_evenement(con, ref, ctx=None):
                 ctx.avertir(i18n.t("msg.services_agenda.event_read_on_demand", n=n))
                 ligne = _chercher_en_base(con, ref) or ligne
     if ligne is None:
-        raise ErreurUsage(i18n.m("msg.services_agenda.event_not_found", ref=str(ref)[:30]))
+        raise ErreurUsage(i18n.m("msg.services_agenda.event_not_found", ref=str(ref)[:30]),
+                          code="evenement_introuvable")
     return ligne
 
 
@@ -277,7 +279,8 @@ def cmd_lister(con, args, ctx):
         try:
             evs_source, tronque = se._connecteur().lire_agenda(debut, fin)
         except base_connecteur.ErreurConnecteur as e:
-            raise ErreurExterne(i18n.t("msg.services_agenda.calendar_read_failed", detail=e))
+            raise ErreurExterne(i18n.t("msg.services_agenda.calendar_read_failed", detail=e), code=e.code_erreur,
+                                retry_after=e.retry_after)
         n = importer_depuis_connecteur(con, ctx, evs_source, maintenant) if evs_source else 0
         ctx.avertir(i18n.t("msg.services_agenda.window_read", n=n,
                            truncated=i18n.t("msg.services_agenda.window_truncated") if tronque else ""))
@@ -914,7 +917,7 @@ def cmd_confirmer(con, args, ctx):
     """Confirme un pre-flight d'agenda : lie le texte canonique de l'opération déclarée (+ les paramètres donnés ici)."""
     ligne = sp.charger(con, args["reference"])
     if ligne is None:
-        raise ErreurUsage(i18n.t("erreur.preflight.introuvable", ref=args["reference"]))
+        raise ErreurUsage(i18n.t("erreur.preflight.introuvable", ref=args["reference"]), code="preflight_introuvable")
     if ligne["action"] != "agenda":
         raise ErreurUsage(i18n.t("msg.services_agenda.pf_wrong_action", ref=sp.libelle_reference(ligne["id"]),
                                  action=ligne["action"]))
@@ -1008,7 +1011,7 @@ def _ecriture(con, args, ctx, operation):
     demande = {"mode": mode, "auto_suspendu": depot.reglage(con, "auto_suspendu", "0") == "1", "parole": parole,
                "mandat": mandat, "maintenant": maintenant}
     refus += regles.controler_agenda(demande)
-    refus += [{"code": "agenda_" + x["code"], "raison": x["texte"], "regle": i18n.t("msg.services_agenda.rule_agenda_preflight")}
+    refus += [{"code": ag.REFUS_ALERTE[x["code"]], "raison": x["texte"], "regle": i18n.t("msg.services_agenda.rule_agenda_preflight")}
               for x in a["alertes"] if x["gravite"] == "bloquant"]
     ligne_pf = None
     if canal is not None and (args.get("preflight") or not args.get("simuler")):
@@ -1087,7 +1090,7 @@ def _ecriture(con, args, ctx, operation):
             raise
         se._journaliser(ctx, journal, maintenant, type_journal + "-incertain", cible_journal, ref_parole, texte)
         raise ErreurExterne(i18n.t("msg.services_agenda.uncertain_kept", id=envoi_id, type=type(e).__name__,
-                                   detail=str(e)[:200]))
+                                   detail=str(e)[:200]), code="ecriture_incertaine")
     se._journaliser(ctx, journal, maintenant, type_journal, cible_journal, ref_parole, texte)
     cree_id = (res or {}).get("ref_evenement")
     with depot.transaction(con):

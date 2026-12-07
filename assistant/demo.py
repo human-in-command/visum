@@ -96,7 +96,7 @@ def creer(dossier=None, force=False, base_reelle=None, maintenant=None):
         if not demo:
             raise ErreurUsage(i18n.t("msg.demo.not_a_demo", chemin=cible))
         if not force:
-            raise ErreurUsage(i18n.t("msg.demo.exists", chemin=cible))
+            raise ErreurUsage(i18n.t("msg.demo.exists", chemin=cible), code="deja_existant")
         for suffixe in ("", "-wal", "-shm"):
             if os.path.exists(cible + suffixe):
                 os.remove(cible + suffixe)

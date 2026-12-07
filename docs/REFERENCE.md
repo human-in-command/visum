@@ -21,7 +21,7 @@ Visum is a **headless, zero-port, zero-LLM** application. Its operator is a codi
 5. **Proposal & send pipeline**: `visum propose` → `visum proposal decide` → `visum send`. Nothing leaves the machine without passing both the policy matrix (`regles.controler_envoi`) **and** a confirmed pre-flight.
 6. **Pre-flight write gate**: every external write (Teams message, reaction, email, calendar) is first **declared** (`preflight open`: channel, recipients, subject, `--commitment yes|no`, all mandatory). Visum returns all relevant context: applicable mode/mandate/mark, validated communication style, contact facts (including `assumed`/`inferred`/`to_qualify` uncertainties), related decisions and lessons, recent channel messages, FTS5/semantic nearby context, and **each recipient's 3–4 most recent exchanges with the account holder across all channels in full text** (`person_exchanges`, `[preflight] echanges_n = 4`). The agent drafts its text and **confirms** (`preflight confirm PF-N --text …`), binding the exact payload via **SHA-256**. `send`, `react`, `mail …`, and `agenda …` require `--preflight PF-N` (valid 20 minutes, **single-use**, atomically consumed in the send reservation transaction).
    - **Group chat member fingerprint**: for unguarded group chats, `preflight open` fetches live members (`GET /chats/{id}/members`) and displays them; `preflight confirm` fetches them again and binds their SHA-256 fingerprint. Any member joining or leaving before send triggers a refusal (`membre_inattendu` or `preflight_membres_differents`).
-   - **Thread moved mid-draft (`discussion_a_bouge`)**: at `preflight confirm`, `send`, and `react`, Visum re-reads the channel live (read-only) and refuses with exit code 3 + full text of any unseen incoming messages from others since pre-flight opened, forcing reconfirmation.
+   - **Thread moved mid-draft (`discussion_a_bouge`)**: at `preflight confirm`, `send`, and `react`, Visum re-reads the channel live (read-only) and refuses with exit code 6 + full text of any unseen incoming messages from others since pre-flight opened, forcing reconfirmation.
    - **Commitments (`--commitment yes|no`)**: never commit on the account holder's behalf (staffing, numbers, costs, meetings, ownership) without a mandate that explicitly enables `commitment` (`mandate set --commitment`). `--commitment yes` without such a mandate is refused (`engagement_sans_mandat`).
    - **Just-in-time qualification (`qualification_required`)**: whenever `preflight open` targets an unknown/unqualified recipient (missing trust level or role/relationship fact) or an unframed topic, Visum automatically deduces pre-filled proposals from existing signals (internal vs. external email domain, shared surname, observed `tu`/`vous` in prior exchanges, `pro`/`personal` space) and returns `qualification_required` (pre-filled fields, factual clues, concise human confirmation questions, and ready-to-run commands). When `[preflight] qualification_a_chaud = 1` (or per-space under `[espace.<slug>]`), `preflight open` blocks with exit code `3` (`code: "qualification_requise"`) until confirmed — with `--qualify-later` as an explicit escape hatch that logs a warning.
 7. **Stateless session bootstrap**: `visum welcome [--short]` loads everything a fresh agent session needs strictly from the database (role, phase, kill switch, plain-language mandates, wakes, pending items, decisions, lessons, key people, styles pending validation, uncertain sends, urgency rules, pre-flight instructions). Read-only.
@@ -37,12 +37,19 @@ visum [--json] <object> <verb> [options]
 **Exit codes**:
 - `0` — success
 - `2` — usage / configuration error
-- `3` — **guardrail refusal** (policy, pre-flight, stale thread, missing authorization, etc.)
-- `4` — external system error (Microsoft Graph, Gmail, or `ChannelBridge`)
+- `3` — **guardrail refusal** (policy, pre-flight, members, missing authorization, etc.)
+- `4` — external system error (Microsoft Graph, Gmail, or `ChannelBridge`); `write_uncertain`: a write may have left
+- `5` — not found (message, person, pre-flight, proposal…)
+- `6` — conflict or stale state (pre-flight expired, conversation moved, object not in the needed state)
+- `7` — authentication (token absent or expired: the owner reconnects with `visum connection`)
+- `8` — rate limit (`retry_after` when the service gave it)
+
+Every `error.code`, with its family, exit code and fix: [`ERRORS.md`](ERRORS.md) (generated from `assistant/erreurs.py`).
 
 With `--json`, every command emits a uniform envelope:
 - Success: `{ok: true, command, local_time, data, warnings}`
-- Refusal: `{ok: false, refusal: {code, reason, rule}, refusals: […]}`
+- Failure: `{ok: false, command, error: {code, exit, family, message, reason, fix[, subcode, retry_after]}}`
+- Refusal: the same `error`, plus `refusal: {code, reason, rule}` (the first) and `refusals: […]` (all)
 - Keys and enumeration values are always English; there is no setting that returns the internal names.
 
 All timestamps are displayed in local time (`[general] fuseau` in `assistant.ini`, IANA name, or system timezone if empty); SQLite stores UTC.

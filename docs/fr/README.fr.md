@@ -75,8 +75,10 @@ CLI, il s'appelle `owner`. **un pont de contrôle (`ChannelBridge`)** est l'outi
 ## Utiliser la CLI
 
 `visum [--json] <objet> <verbe> [options]` (`--json` peut aussi se mettre après). Codes de sortie : 0 succès,
-2 usage, 3 **refus d'un garde-fou**, 4 système externe (Graph, un pont de contrôle (`ChannelBridge`)). `--json` : une enveloppe unique
-`{ok, command, local_time, data, warnings}` ou `{ok:false, refusal:{code, reason, rule}, refusals:[…]}` (clés toujours en anglais).
+2 usage, 3 **refus d'un garde-fou**, 4 système externe (Graph, un pont de contrôle (`ChannelBridge`)), 5 introuvable, 6 conflit
+ou état périmé, 7 authentification, 8 limite de débit. `--json` : une enveloppe unique
+`{ok, command, local_time, data, warnings}` ou `{ok:false, error:{code, exit, message, reason, fix}, …}` (clés toujours en
+anglais ; un refus garde aussi `refusal:{code, reason, rule}` et `refusals:[…]`). Tous les codes : [`docs/ERRORS.md`](../ERRORS.md).
 Toutes les heures sortent en heure locale ; la base stocke l'UTC.
 
 **Fuseau** : `[general] fuseau` dans `assistant.ini` (nom IANA, ex. `Europe/Paris`) ; vide = fuseau du système.
@@ -233,7 +235,7 @@ règle se pose par `mandate set` avec la parole du titulaire.
 - **La discussion a bougé** (lot N18, indicatif) : `preflight confirm`, `send` et `react` (hors `--dry-run`) relisent le canal
   du pre-flight à Graph (`lire_chat`, `lire_conversation` pour un mail ; **lecture seule**) et cherchent les messages d'AUTRUI
   arrivés depuis l'ouverture (reçus après, ou entrés en base après) que l'agent n'a pas déjà vus (`preflight.messages_vus`).
-  S'il y en a : refus **`discussion_a_bouge`** (code 3) qui porte leurs **textes entiers** (secrets masqués ; borne de sécurité de
+  S'il y en a : refus **`discussion_a_bouge`** (code 6) qui porte leurs **textes entiers** (secrets masqués ; borne de sécurité de
   6 000 caractères par message, signalée), enregistrés comme montrés (`seen_messages`, `reread_at`, `to_reconfirm`) ; `preflight confirm`
   ne change alors rien d'autre (état et texte confirmés inchangés). Pour avancer : relancer `preflight confirm` (mêmes mots ou
   nouveaux) — la nouvelle empreinte remet le pre-flight `confirmed` à jour ; `send` / `react` refusent tant que le pre-flight

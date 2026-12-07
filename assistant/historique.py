@@ -354,7 +354,8 @@ def executer(con, ctx, connecteur, options=None, horloge=time.monotonic, dormir=
         if refs_chat:
             chats = [c for c in chats if any(chat_correspond(c["canal"], r) for r in refs_chat)]
             if not chats and etat["stop"] is None:
-                raise ErreurUsage(i18n.t("msg.historique.no_chat_match", refs=", ".join(refs_chat)))
+                raise ErreurUsage(i18n.t("msg.historique.no_chat_match", refs=", ".join(refs_chat)),
+                                  code="canal_introuvable")
         if o.get("personne_id"):
             ident = _identites_personne(con, o["personne_id"])
             chats = [c for c in chats if chat_concerne(c["canal"], ident)]

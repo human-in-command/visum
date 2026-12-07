@@ -28,6 +28,7 @@ ATTENTE_429_LECTURE_MAX = 10.0  # une lecture ne patiente que pour un Retry-Afte
 
 # Mesure des appels du processus : nombre d'appels HTTP, par statut, 429 et plus long Retry-After vu.
 STATS = {"appels": 0, "par_statut": {}, "retry_after_max": 0.0, "attente_s": 0.0}
+_DERNIER_RETRY_AFTER = [None]       # `Retry-After` du dernier 429 rendu par `appeler` (pour l'erreur `limite_debit`)
 
 
 def reinitialiser_statistiques():
@@ -126,6 +127,7 @@ def appeler(methode, chemin, corps=None, en_tetes=None, dormir=time.sleep, ouvri
         STATS["appels"] += 1
         STATS["par_statut"][statut] = STATS["par_statut"].get(statut, 0) + 1
         ra = lire_retry_after(rep_entetes) if statut == 429 else None
+        _DERNIER_RETRY_AFTER[0] = ra
         if ra is not None:
             STATS["retry_after_max"] = max(STATS["retry_after_max"], ra)
         pause = attente_reprise(statut, rep_entetes, essai, methode)
@@ -142,12 +144,17 @@ def appeler(methode, chemin, corps=None, en_tetes=None, dormir=time.sleep, ouvri
             return statut, {"error": {"code": "nonJSON", "message": i18n.t("msg.m365_graph.non_json_response")}}
 
 
+def _retry_after(statut):
+    """Secondes demandées par le dernier 429 (None pour un autre statut ou sans en-tête)."""
+    return _DERNIER_RETRY_AFTER[0] if statut == 429 else None
+
+
 def obtenir(chemin, en_tetes=None, **kw):
     statut, r = appeler("GET", chemin, en_tetes=en_tetes, **kw)
     if statut != 200:
         err = (r.get("error") or {}) if isinstance(r, dict) else {}
         raise ErreurGraph(message_erreur(statut, r), statut=statut,
-                          code=err.get("code") if isinstance(err, dict) else None)
+                          code=err.get("code") if isinstance(err, dict) else None, retry_after=_retry_after(statut))
     return r
 
 
@@ -172,7 +179,7 @@ def ecrire(methode, chemin, corps=None, **kw):
     if statut >= 300:
         err = (r.get("error") or {}) if isinstance(r, dict) else {}
         raise ErreurGraph(message_erreur(statut, r), statut=statut,
-                          code=err.get("code") if isinstance(err, dict) else None)
+                          code=err.get("code") if isinstance(err, dict) else None, retry_after=_retry_after(statut))
     return statut, r
 
 

@@ -38,8 +38,9 @@ The account owner does not read this documentation — you, their agent, read it
 visum [--json] <object> <verb> [options]
 ```
 
-- Always pass `--json` when reading programmatically: envelope `{ok, command, local_time, data, warnings}` or `{ok: false, refusal: {code, reason, rule}, refusals: […]}` (English keys only).
-- Exit codes: `0` success, `2` usage error, `3` **guardrail refusal**, `4` external connector/bridge error.
+- Always pass `--json` when reading programmatically: envelope `{ok, command, local_time, data, warnings}` or `{ok: false, error: {code, exit, message, reason, fix}, …}` (English keys only); a refusal also keeps `refusal: {code, reason, rule}` and `refusals: […]`.
+- Exit codes: `0` success, `2` usage error, `3` **guardrail refusal**, `4` external connector/bridge error, `5` not found, `6` conflict or stale state (re-read, then redo the step), `7` authentication (the owner reconnects), `8` rate limit (wait `retry_after`).
+- Every `error.code`, its exit code and its fix: [`docs/ERRORS.md`](docs/ERRORS.md). Act on `code` and `fix`, never on the wording of `reason`.
 - Timestamps render in local time (`[general] fuseau`, defaulting to the system timezone); SQLite stores UTC.
 - **Reads are strictly read-only** and safe to replay.
 - Help: `visum --help`, `visum <object> <verb> --help`.
@@ -79,4 +80,5 @@ Core commands:
 | [`TRIGGERS.md`](TRIGGERS.md) | How the agent is woken up (`notes`, `command`, `bridge`, or on-demand) |
 | [`GRAPH_GOTCHAS.md`](GRAPH_GOTCHAS.md) | Known Microsoft Graph quirks and tenant constraints |
 | [`docs/REFERENCE.md`](docs/REFERENCE.md) | Full technical reference, CLI catalog, and code map |
+| [`docs/ERRORS.md`](docs/ERRORS.md) | Every error code: family, exit code, meaning, fix (generated from the code) |
 | [`README.md`](README.md) | Project overview and quick start |

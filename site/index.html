@@ -95,8 +95,13 @@
   <table class="ex rv"><tr><th data-fr="CODE">EXIT</th><th data-fr="SENS">MEANING</th><th data-fr="CE QUI S'EST PASSÉ">WHAT HAPPENED</th></tr>
     <tr class="ok"><td>0</td><td data-fr="Succès">Success</td><td data-fr="Envoyé une fois, exactement tel que scellé.">Sent once, exactly as sealed.</td></tr>
     <tr><td>2</td><td data-fr="Erreur d'usage">Usage error</td><td data-fr="Arguments invalides. Rien n'est parti.">Invalid arguments. Nothing sent.</td></tr>
-    <tr class="x"><td>3</td><td data-fr="Refus du garde-fou">Guardrail refusal</td><td data-fr="Le fil a avancé, un participant a été ajouté, le texte a changé ou l'accord manque. Rien n'est parti.">The thread moved, a participant was added, the wording changed, or consent is missing. Nothing sent.</td></tr>
-    <tr><td>4</td><td data-fr="Erreur externe">External error</td><td data-fr="Le service de courriel ou de messagerie a échoué.">The mail or chat service failed.</td></tr></table>
+    <tr class="x"><td>3</td><td data-fr="Refus du garde-fou">Guardrail refusal</td><td data-fr="Un participant a été ajouté, le texte a changé ou l'accord manque. Rien n'est parti.">A participant was added, the wording changed, or consent is missing. Nothing sent.</td></tr>
+    <tr><td>4</td><td data-fr="Erreur externe">External error</td><td data-fr="Le service de courriel ou de messagerie a échoué.">The mail or chat service failed.</td></tr>
+    <tr><td>5</td><td data-fr="Introuvable">Not found</td><td data-fr="Le message, la personne ou le pre-flight n'existe pas. Rien n'est parti.">The message, person or pre-flight does not exist. Nothing sent.</td></tr>
+    <tr class="x"><td>6</td><td data-fr="État périmé">Stale state</td><td data-fr="Le fil a avancé ou le pre-flight a expiré : relire, puis reconfirmer. Rien n'est parti.">The thread moved or the pre-flight expired: re-read, then reconfirm. Nothing sent.</td></tr>
+    <tr><td>7</td><td data-fr="Authentification">Authentication</td><td data-fr="Le compte n'est plus connecté : le propriétaire se reconnecte.">The account is no longer connected: the owner signs in again.</td></tr>
+    <tr><td>8</td><td data-fr="Limite de débit">Rate limit</td><td data-fr="Le service demande d'attendre : réessayer après le délai donné.">The service asks to wait: retry after the given delay.</td></tr></table>
+  <p class="rv"><a href="https://github.com/human-in-command/visum/blob/main/docs/ERRORS.md" data-fr="Tous les codes d'erreur, avec leur remède">Every error code, with its fix</a></p>
 </div></section>
 
 <section id="autonomy" style="padding-top:0"><div class="wrap">

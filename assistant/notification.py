@@ -40,7 +40,8 @@ def mode(conf):
     m = (conf.get("notification", "mode", fallback="notes") or "notes").strip().lower()
     m = _MODE_ALIASES.get(m, m)
     if m not in MODES:
-        raise ErreurUsage(i18n.t("erreur.notification.mode_inconnu", mode=m, modes=" | ".join(MODES)))
+        raise ErreurUsage(i18n.t("erreur.notification.mode_inconnu", mode=m, modes=" | ".join(MODES)),
+                          code="config_invalide")
     return m
 
 
@@ -68,14 +69,14 @@ def plafond_heure(conf):
     try:
         return max(1, int(conf.get("notification", "plafond_heure", fallback=str(PLAFOND_DEFAUT))))
     except ValueError:
-        raise ErreurUsage(i18n.t("erreur.notification.plafond_invalide"))
+        raise ErreurUsage(i18n.t("erreur.notification.plafond_invalide"), code="config_invalide")
 
 
 def ref_notes(conf):
     """Reference of the owner's self-notes chat: first entry of `[collecte] chats_notes`; ErreurUsage if empty."""
     refs = [r.strip() for r in (conf.get("collecte", "chats_notes", fallback="") or "").split(",") if r.strip()]
     if not refs:
-        raise ErreurUsage(i18n.t("erreur.notification.chats_notes_vide"))
+        raise ErreurUsage(i18n.t("erreur.notification.chats_notes_vide"), code="config_invalide")
     return refs[0]
 
 
@@ -110,11 +111,11 @@ def argv_commande(conf, ligne):
     """Build wake command argv in `command` mode (parsed via shlex, never shell=True)."""
     brut = (conf.get("notification", "commande_reveil", fallback="") or "").strip()
     if not brut:
-        raise ErreurUsage(i18n.t("msg.notification.wake_command_missing"))
+        raise ErreurUsage(i18n.t("msg.notification.wake_command_missing"), code="config_invalide")
     try:
         argv = shlex.split(brut)
     except ValueError as e:
-        raise ErreurUsage(i18n.t("msg.notification.wake_command_unreadable", erreur=e))
+        raise ErreurUsage(i18n.t("msg.notification.wake_command_unreadable", erreur=e), code="config_invalide")
     return argv + [ligne]
 
 
@@ -122,7 +123,7 @@ def delai_commande(conf):
     try:
         return max(1, int(conf.get("notification", "delai_s", fallback=str(DELAI_DEFAUT_S))))
     except ValueError:
-        raise ErreurUsage(i18n.t("msg.notification.delay_not_int"))
+        raise ErreurUsage(i18n.t("msg.notification.delay_not_int"), code="config_invalide")
 
 
 # ====================================================================== `command` mode
@@ -181,7 +182,8 @@ def ecrire_notes(con, ctx, texte, nature, connecteur=None):
     from . import services_envoi as se, services_preflight as sp
     m = mode(ctx.conf)
     if m == "bridge":
-        raise ErreurUsage("self-notes notification is only available when [notification] mode is notes or command (not bridge)")
+        raise ErreurUsage("self-notes notification is only available when [notification] mode is notes or command (not bridge)",
+                          code="config_invalide")
     if not (texte or "").strip():
         return {"ok": False, "raison": i18n.t("msg.notification.empty"), "envoi_id": None, "ref_message": None}
     ref = ref_notes(ctx.conf)

@@ -417,6 +417,13 @@ def mode_agenda(mode, engagement):
     return mode
 
 
+# Code de refus de chaque alerte bloquante d'agenda (le pre-flight d'agenda la refuse) : explicites, le catalogue
+# public (`erreurs.CATALOGUE`) les liste un par un.
+REFUS_ALERTE = {"evenement_annule": "agenda_evenement_annule", "titulaire_organisateur": "agenda_titulaire_organisateur",
+                "evenement_bloc": "agenda_evenement_bloc", "pas_un_bloc": "agenda_pas_un_bloc",
+                "decision_contraire": "agenda_decision_contraire"}
+
+
 def alertes(operation, reponse, ev, presents, engages, leves, decision, engagement, lien=None, autres_liens=(), invites=None,
             hors_domaine=None, teams=True):
     """Alertes du pre-flight d'agenda -> (alertes, a_demander). alerte : {code, gravite: bloquant|attention|info, texte}.

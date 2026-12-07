@@ -111,6 +111,14 @@ $ visum --db visum-demo/demo.db send --message 42 --text "Approved — we'll shi
  "ok": false,
  "command": "send",
  "local_time": "2026-12-06T23:02+00:00",
+ "error": {
+  "code": "proposal_missing",
+  "exit": 3,
+  "family": "guardrail",
+  "message": "Proposal mode needs an approved proposal.",
+  "reason": "proposal mode requires an approved proposal",
+  "fix": "`visum propose`, then the owner decides: `visum proposal decide`"
+ },
  "refusal": {
   "code": "proposal_missing",
   "reason": "proposal mode requires an approved proposal",
@@ -131,7 +139,7 @@ $ visum --db visum-demo/demo.db send --message 42 --text "Approved — we'll shi
 }
 ```
 
-**Exit code `3`.** Zero network calls made. Every violated rule is returned together in `refusals[]` so both human and agent know *exactly* why the gate stayed shut.
+**Exit code `3`.** Zero network calls made. Every violated rule is returned together in `refusals[]` so both human and agent know *exactly* why the gate stayed shut; `error` names the first one with its fix ([every error code](docs/ERRORS.md)).
 
 ```mermaid
 sequenceDiagram
@@ -350,7 +358,7 @@ visum --db visum-demo/demo.db send --proposal 1 --preflight PF-1  # exit 4
 
 ## AI Agent Contract (`visum --json`)
 
-Structured JSON interface for AI agents (see also [skills/visum/SKILL.md](skills/visum/SKILL.md)): exit `0` success, `2` usage, **`3` guardrail refusal (nothing sent)**, `4` external error.
+Structured JSON interface for AI agents (see also [skills/visum/SKILL.md](skills/visum/SKILL.md)): exit `0` success, `2` usage, **`3` guardrail refusal (nothing sent)**, `4` external error, `5` not found, `6` conflict or stale state, `7` authentication, `8` rate limit. Every `error.code` with its exit code and fix: [`docs/ERRORS.md`](docs/ERRORS.md).
 
 <details>
 <summary><strong>Technical reference: exit codes &amp; core agent commands</strong></summary>
@@ -360,9 +368,15 @@ Structured JSON interface for AI agents (see also [skills/visum/SKILL.md](skills
 | Code | Meaning | JSON Shape |
 |---|---|---|
 | `0` | Success | `{ "ok": true, "command": "...", "local_time": "...", "data": {...}, "warnings": [...] }` |
-| `2` | Usage / invalid arguments | `{ "ok": false, "command": "...", "error": { "code": "usage", "reason": "..." } }` |
-| `3` | **Guardrail refusal** | `{ "ok": false, "command": "...", "refusal": { "code", "reason", "rule" }, "refusals": [...] }` |
-| `4` | External API error (Graph / Gmail / IMAP-SMTP) | `{ "ok": false, "command": "...", "error": { "code": "external", "reason": "..." } }` |
+| `2` | Usage / invalid arguments or configuration | `{ "ok": false, "command": "...", "error": { "code": "usage", "exit": 2, "message", "reason", "fix" } }` |
+| `3` | **Guardrail refusal** | `{ "ok": false, "command": "...", "error": {...}, "refusal": { "code", "reason", "rule" }, "refusals": [...] }` |
+| `4` | External API error (Graph / Gmail / IMAP-SMTP, bridge) | `"error": { "code": "external" \| "write_uncertain" \| "bridge_failed", ... }` |
+| `5` | Not found (message, person, pre-flight…) | `"error": { "code": "message_not_found", ... }` |
+| `6` | Conflict or stale state (pre-flight expired, conversation moved) | `"error": { "code": "preflight_expired", ... }` |
+| `7` | Authentication (token absent or expired: reconnect) | `"error": { "code": "auth_required", ... }` |
+| `8` | Rate limit | `"error": { "code": "rate_limited", "retry_after": 30, ... }` |
+
+Every code, its family, exit code and fix: [`docs/ERRORS.md`](docs/ERRORS.md) (generated from the code).
 
 ### Core Agent Commands
 

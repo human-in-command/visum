@@ -31,7 +31,7 @@ def enregistrer(nom, cible):
     """Ajoute (ou remplace) un connecteur : `cible` est un chemin de module ou un module / objet déjà chargé."""
     nom = (nom or "").strip()
     if not nom:
-        raise ErreurUsage(i18n.t("msg.registre.connector_without_name"))
+        raise ErreurUsage(i18n.t("msg.registre.connector_without_name"), code="config_invalide")
     _cibles[nom] = cible
     return nom
 
@@ -55,21 +55,23 @@ def _importer(chemin):
     try:
         return importlib.import_module(chemin)
     except ImportError as e:
-        raise ErreurUsage(i18n.t("msg.registre.import_failed", connector=chemin, detail=e))
+        raise ErreurUsage(i18n.t("msg.registre.import_failed", connector=chemin, detail=e), code="config_invalide")
 
 
 def charger(nom=None):
     """Le connecteur demandé (l'actif par défaut), importé et vérifié contre le contrat."""
     nom = nom or _actif
     if _seul and nom != _seul:
-        raise ErreurUsage(i18n.t("msg.registre.locked", connector=nom, only=_seul))
+        raise ErreurUsage(i18n.t("msg.registre.locked", connector=nom, only=_seul), code="config_invalide")
     cible = _cibles.get(nom)
     if cible is None:
-        raise ErreurUsage(i18n.t("msg.registre.unknown_connector", connector=nom, known=", ".join(noms())))
+        raise ErreurUsage(i18n.t("msg.registre.unknown_connector", connector=nom, known=", ".join(noms())),
+                          code="config_invalide")
     module = _importer(cible) if isinstance(cible, str) else cible
     manque = manque_au_contrat(module)
     if manque:
-        raise ErreurUsage(i18n.t("msg.registre.incomplete_connector", connector=nom, missing=", ".join(manque)))
+        raise ErreurUsage(i18n.t("msg.registre.incomplete_connector", connector=nom, missing=", ".join(manque)),
+                          code="config_invalide")
     return module
 
 
@@ -82,7 +84,8 @@ def configurer(valeur=None):
         return _seul        # verrouillé (base d'essai) : l'actif reste celui du verrou ; `charger` refuse tout autre
     if valeur not in _cibles:
         if "." not in valeur:
-            raise ErreurUsage(i18n.t("msg.registre.unknown_connector", connector=valeur, known=", ".join(noms())))
+            raise ErreurUsage(i18n.t("msg.registre.unknown_connector", connector=valeur, known=", ".join(noms())),
+                              code="config_invalide")
         module = _importer(valeur)
         valeur = enregistrer(getattr(module, "NOM", None), module)
     _actif = valeur

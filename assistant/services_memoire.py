@@ -130,13 +130,13 @@ def resoudre_personne(con, ref, ctx=None, exact=False):
     if r is not None:
         return r
     if ref.isdigit() or not noms.normaliser(ref):
-        raise ErreurUsage(i18n.m("msg.services_memoire.person_not_found", ref=ref))
+        raise ErreurUsage(i18n.m("msg.services_memoire.person_not_found", ref=ref), code="personne_introuvable")
     cands = {c["id"]: c for c in scorer_personnes(con, ref)}
     verdict, valeur = decider_resolution([(i, c["score"]) for i, c in cands.items()])
     if exact and verdict == "unique" and cands[valeur]["score"] < 1.0:
         # écriture : jamais sur une correspondance approchée (un fait sur la mauvaise personne coûte plus qu'un refus)
         raise ErreurUsage(i18n.t("msg.services_memoire.fuzzy_write_refused", ref=ref, id=valeur, nom=cands[valeur]["nom"],
-                                 slug=cands[valeur]["slug"]))
+                                 slug=cands[valeur]["slug"]), code="reference_ambigue")
     if verdict == "unique":
         r = depot.un(con, "SELECT * FROM personne WHERE id=?", (valeur,))
         if ctx is not None:
@@ -144,8 +144,9 @@ def resoudre_personne(con, ref, ctx=None, exact=False):
         return r
     if verdict == "ambigu":
         raise ErreurUsage(i18n.t("msg.services_memoire.ambiguous_person", ref=ref, candidats=i18n.sep_liste().join(
-            "#%s %s [%s] (%.2f)" % (i, cands[i]["nom"], cands[i]["slug"], cands[i]["score"]) for i in valeur)))
-    raise ErreurUsage(i18n.m("msg.services_memoire.person_not_found", ref=ref))
+            "#%s %s [%s] (%.2f)" % (i, cands[i]["nom"], cands[i]["slug"], cands[i]["score"]) for i in valeur)),
+                          code="reference_ambigue")
+    raise ErreurUsage(i18n.m("msg.services_memoire.person_not_found", ref=ref), code="personne_introuvable")
 
 
 def trouver_personne(con, ref, ctx=None):
@@ -167,8 +168,13 @@ def trouver(con, table, ident, nom=None):
                                  valeur=ident))
     r = depot.un(con, "SELECT * FROM %s WHERE id=?" % table, (i,))
     if r is None:
-        raise ErreurUsage(i18n.t("msg.services_memoire.not_found", nom=nom or libelle_table(table), id=i))
+        raise ErreurUsage(i18n.t("msg.services_memoire.not_found", nom=nom or libelle_table(table), id=i),
+                          code=INTROUVABLE_PAR_TABLE.get(table, "introuvable"))
     return r
+
+
+# Code d'erreur (catalogue public) d'un objet introuvable, par table ; les autres tables : `introuvable`.
+INTROUVABLE_PAR_TABLE = {"message": "message_introuvable", "personne": "personne_introuvable"}
 
 
 def trouver_sujet(con, ref):
@@ -176,7 +182,7 @@ def trouver_sujet(con, ref):
     r = depot.un(con, "SELECT * FROM sujet WHERE id=?", (int(ref),)) if ref.isdigit() else \
         depot.un(con, "SELECT * FROM sujet WHERE slug=?", (ref,))
     if r is None:
-        raise ErreurUsage(i18n.m("msg.services_memoire.topic_not_found", ref=ref))
+        raise ErreurUsage(i18n.m("msg.services_memoire.topic_not_found", ref=ref), code="sujet_introuvable")
     return r
 
 
@@ -271,7 +277,7 @@ def personne_ajouter(con, args, ctx):
         raise ErreurUsage(i18n.t("msg.services_memoire.empty_name"))
     slug = args.get("slug") or noms.slug(nom)
     if depot.un(con, "SELECT id FROM personne WHERE slug=?", (slug,)):
-        raise ErreurUsage(i18n.m("msg.services_memoire.slug_exists", slug=slug))
+        raise ErreurUsage(i18n.m("msg.services_memoire.slug_exists", slug=slug), code="deja_existant")
     for pe in depot.tous(con, "SELECT personne_id, nom FROM v_index"):
         if noms.proximite(nom, pe["nom"]) >= 0.85:
             ctx.avertir(i18n.t("msg.services_memoire.possible_duplicate", id=pe["personne_id"], nom=pe["nom"]))
@@ -578,7 +584,7 @@ def note_retirer(con, args, ctx):
     est un savoir de la base, la retirer est une correction."""
     n = depot.un(con, "SELECT * FROM note WHERE id=?", (args["id"],))
     if n is None:
-        raise ErreurUsage(i18n.t("msg.services_memoire.note_not_found", id=args["id"]))
+        raise ErreurUsage(i18n.t("msg.services_memoire.note_not_found", id=args["id"]), code="introuvable")
     if n["valide_au"] is not None:
         return {"id": n["id"], "deja_retiree": True}
     parole_id = _parole(con, ctx, args.get("parole"), requise=True)
@@ -678,7 +684,7 @@ def sujet_poser(con, args, ctx):
     if args.get("depot"):
         d = depot.un(con, "SELECT id FROM depot WHERE nom=?", (args["depot"],))
         if d is None:
-            raise ErreurUsage(i18n.t("msg.services_memoire.unknown_repo", depot=args["depot"]))
+            raise ErreurUsage(i18n.t("msg.services_memoire.unknown_repo", depot=args["depot"]), code="introuvable")
         depot_id = d["id"]
     col_projet = _colonne_projet(con)
     champs = {k: v for k, v in (("libelle", args.get("libelle")), ("perimetre", args.get("perimetre")),

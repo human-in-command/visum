@@ -63,6 +63,14 @@ def _erreur(statut, reponse, service="Gmail"):
     return "%s HTTP %d%s" % (service, statut, " : " + texte if texte else "")
 
 
+def _secondes(entetes):
+    """`Retry-After` en secondes (nombre), ou None (pur)."""
+    try:
+        return float((entetes or {}).get("Retry-After") or (entetes or {}).get("retry-after"))
+    except (TypeError, ValueError):
+        return None
+
+
 def _limite(statut, reponse):
     """Google limite aussi par un 403 « rateLimitExceeded » : compté comme un 429."""
     if statut == 403 and isinstance(reponse, dict):
@@ -113,7 +121,8 @@ def appeler(methode, chemin, params=None, corps=None, dormir=time.sleep, racine=
             raise ErreurEnvoiIncertain(i18n.t("msg.gmail_api.send_uncertain_http", status=statut, service=service),
                                        statut=statut)
         if statut >= 300:
-            raise ErreurGmail(_erreur(statut, reponse, service), statut=statut)
+            raise ErreurGmail(_erreur(statut, reponse, service), statut=statut,
+                              retry_after=_secondes(rep_entetes) if statut == 429 else None)
         if reponse is None:
             if not lecture:
                 raise ErreurEnvoiIncertain(i18n.t("msg.gmail_api.write_reply_unreadable", service=service))

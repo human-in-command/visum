@@ -227,7 +227,7 @@ def composer_compte_rendu(envoi_id, mandat, canal_titre, destinataires, message,
 def _message(con, mid):
     m = depot.un(con, "SELECT * FROM message WHERE id=?", (mid,))
     if not m:
-        raise ErreurUsage(i18n.t("msg.services_envoi.message_not_found", id=mid))
+        raise ErreurUsage(i18n.t("msg.services_envoi.message_not_found", id=mid), code="message_introuvable")
     return m, depot.un(con, "SELECT * FROM canal WHERE id=?", (m["canal_id"],))
 
 
@@ -279,7 +279,7 @@ def _pieces(con, message):
 def _proposition(con, pid):
     p = depot.un(con, "SELECT * FROM proposition WHERE id=?", (pid,))
     if not p:
-        raise ErreurUsage(i18n.t("msg.services_envoi.proposal_not_found", id=pid))
+        raise ErreurUsage(i18n.t("msg.services_envoi.proposal_not_found", id=pid), code="proposition_introuvable")
     return p
 
 
@@ -427,7 +427,7 @@ def cmd_proposition_decider(con, args, ctx):
     if prop["etat"] != "ouverte" or prop["action"] != "propose":
         raise ErreurUsage(i18n.t("msg.services_envoi.decide_bad_state", id=prop["id"],
                                  etat=i18n.valeur(prop["etat"]),
-                                 action=i18n.valeur(prop["action"])))
+                                 action=i18n.valeur(prop["action"])), code="etat_conflit")
     reponse = args["reponse"]
     if reponse == "corrige" and not (args.get("texte_final") or "").strip():
         raise ErreurUsage(i18n.t("msg.services_envoi.corrected_needs_final_text"))
@@ -790,7 +790,7 @@ def cmd_envoyer(con, args, ctx):
         _journaliser(ctx, _chemin_journal(), maintenant, type_journal + "-incertain", cible_journal, ref_parole,
                      texte_marque)
         raise ErreurExterne(i18n.t("msg.services_envoi.uncertain_send", id=envoi_id, type=type(e).__name__,
-                                   detail=str(e)[:200]))
+                                   detail=str(e)[:200]), code="ecriture_incertaine")
     ref_envoyee = (res or {}).get("ref_message")
 
     traces = {"journal": _chemin_journal()}

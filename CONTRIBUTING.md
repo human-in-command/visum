@@ -36,6 +36,7 @@ Thank you for your interest in contributing to **Visum** ([github.com/human-in-c
 - **Pure tests only**: tests must not make live network requests or depend on any real user account, token, or personal database.
 - **Synthetic fixtures only**: use clearly fictitious names, emails (`@example.com` / `@exemple.test`), and identifiers in test fixtures.
 - When adding a new connector or guardrail, include negative tests proving that invalid or unconfirmed actions are rejected with exit code `3`.
+- **Error codes**: a new `error.code` goes into the catalogue (`CATALOGUE` in `assistant/erreurs.py`: family, exit code, message, fix), then `python3 -m assistant.erreurs > docs/ERRORS.md`. `tests/test_codes_erreur.py` fails on a code emitted outside the catalogue; a published code is never renamed.
 
 ## Privacy & Repository Hygiene
 

@@ -16,6 +16,7 @@ Visum is the human layer for AI agents: a local SQLite relational memory (`SPACE
   2. `visum preflight confirm PF-N --text "..." [--attach <file>] --json` (or `visum agenda confirm PF-N ...`) → binds the exact recipient, subject, text, and attachments by SHA-256.
   3. Execute the write with `--preflight PF-N --approval "<proof>"` (only after explicit human approval or under a matching active mandate).
 - **Respect exit code `3`**: a code `3` refusal is a structural safety stop (missing visa, commitment without mandate, space mismatch, or `qualification_required`). Never work around it — surface the exact refusal/questions to the human.
+- **Act on `error.code` and `error.fix`**: `5` not found (check the reference), `6` stale state (re-read, then redo the step: an expired pre-flight, a moved conversation), `7` the owner must reconnect (`visum connection`), `8` rate limit (wait `retry_after`). Every code: [`docs/ERRORS.md`](../../docs/ERRORS.md).
 
 ## 2. Just-in-Time Qualification (Zero-Setup Onboarding)
 

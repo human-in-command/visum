@@ -33,6 +33,7 @@ MARGE_EXPIRATION = 120
 
 class ErreurAuth(ErreurConnecteur):
     """Configuration absente, jeton absent ou mort, renouvellement refusé : une connexion du titulaire est nécessaire."""
+    code_defaut = "auth_requise"
 
 
 def lire_env():
@@ -84,9 +85,9 @@ def poster_oauth(url, donnees):
     except urllib.error.HTTPError as e:
         brut, statut = e.read(), e.code
     except urllib.error.URLError as e:
-        raise ErreurAuth(i18n.t("msg.gmail_auth.network", detail=e.reason))
+        raise ErreurAuth(i18n.t("msg.gmail_auth.network", detail=e.reason), code_erreur="externe")
     except TimeoutError:
-        raise ErreurAuth(i18n.t("msg.gmail_auth.network_timeout"))
+        raise ErreurAuth(i18n.t("msg.gmail_auth.network_timeout"), code_erreur="externe")
     try:
         return statut, json.loads(brut.decode() or "{}")
     except ValueError:

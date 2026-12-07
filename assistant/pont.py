@@ -39,13 +39,15 @@ def commande_pont(conf):
     if not brut:
         brut = (conf.get("notification", "bridge_cmd", fallback="") or "").strip()
     if not brut:
-        raise ErreurUsage("missing [bridge] cmd setting: configure the external bridge executable")
+        raise ErreurUsage("missing [bridge] cmd setting: configure the external bridge executable",
+                          code="config_invalide")
     try:
         argv = shlex.split(brut)
     except ValueError as e:
-        raise ErreurUsage("invalid [bridge] cmd setting (%s)" % e)
+        raise ErreurUsage("invalid [bridge] cmd setting (%s)" % e, code="config_invalide")
     if not argv:
-        raise ErreurUsage("missing [bridge] cmd setting: configure the external bridge executable")
+        raise ErreurUsage("missing [bridge] cmd setting: configure the external bridge executable",
+                          code="config_invalide")
     argv[0] = os.path.expanduser(argv[0])
     return argv
 
@@ -57,7 +59,7 @@ def delai_pont(conf):
     try:
         return max(1, int(brut))
     except ValueError:
-        raise ErreurUsage("invalid [bridge] timeout_s: expected positive integer")
+        raise ErreurUsage("invalid [bridge] timeout_s: expected positive integer", code="config_invalide")
 
 
 def lanceur_reel(argv, entree, timeout=DELAI_DEFAUT_S):
@@ -65,11 +67,11 @@ def lanceur_reel(argv, entree, timeout=DELAI_DEFAUT_S):
     try:
         p = subprocess.run(argv, input=entree, capture_output=True, text=True, timeout=timeout, shell=False)
     except FileNotFoundError:
-        raise ErreurExterne("bridge executable not found: %s" % argv[0])
+        raise ErreurExterne("bridge executable not found: %s" % argv[0], code="pont_echec")
     except subprocess.TimeoutExpired:
-        raise ErreurExterne("bridge command timed out after %d s" % timeout)
+        raise ErreurExterne("bridge command timed out after %d s" % timeout, code="pont_echec")
     except OSError as e:
-        raise ErreurExterne("failed to launch bridge command: %s" % e)
+        raise ErreurExterne("failed to launch bridge command: %s" % e, code="pont_echec")
     return p.returncode, p.stdout, p.stderr
 
 
@@ -112,7 +114,7 @@ def appeler(conf, payload, lanceur=None):
 
 def _exiger_ok(res):
     if not res["ok"]:
-        raise ErreurExterne(res["error"])
+        raise ErreurExterne(res["error"], code="pont_echec")
     return res["data"]
 
 
@@ -179,7 +181,7 @@ def read(conf, channel, message_id, lanceur=None):
     if msg is None:
         return None
     if not isinstance(msg, dict):
-        raise ErreurExterne("bridge read returned invalid message object")
+        raise ErreurExterne("bridge read returned invalid message object", code="pont_echec")
     return msg
 
 

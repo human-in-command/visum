@@ -1,0 +1,173 @@
+# Error codes
+
+<!-- Generated from `assistant/erreurs.py` (`python3 -m assistant.erreurs > docs/ERRORS.md`): do not edit. -->
+
+Every failed command carries an error code. With `--json`, the envelope is:
+
+```json
+{"ok": false, "command": "send", "error": {"code": "preflight_expired", "exit": 6, "family": "conflict",
+ "message": "The pre-flight expired (20 minutes).", "reason": "pre-flight expired (…): open a new one",
+ "fix": "open a new pre-flight: …"}, "refusal": {…}, "refusals": […]}
+```
+
+- `code`: stable; a published code is never renamed. Some older codes keep their original internal name (`discussion_a_bouge`).
+- `exit`: the process exit code (table below).
+- `message`: what the code means (English, stable); `reason`: what happened in this call (in the configured language).
+- `fix`: what to do next, with the command to run when there is one (`null` when there is nothing to do but read `reason`).
+- `subcode`: the precise cause when a code has several (the blocking alert of `preflight_blocking_alert`).
+- `retry_after`: seconds to wait, for `rate_limited`, when the external system said so.
+- Refusals also keep `refusal` (the first one) and `refusals` (all of them, each with `code`, `reason`, `rule`); the first refusal gives `error` and the exit code.
+
+## Exit codes
+
+| Exit | Family | Meaning |
+|---|---|---|
+| `0` | — | Success. |
+| `1` | — | Unexpected crash (a bug): no envelope, a Python traceback on stderr. Please report it. |
+| `2` | `usage` | Invalid call or configuration: fix the arguments or the setting, then retry. |
+| `3` | `guardrail` | A guardrail refused the action; nothing was sent. Do not work around it: read the reason, and ask the owner when it needs their decision. |
+| `4` | `external` | An external system (connector, bridge, router) failed. After a write, `write_uncertain` means it may have left: never replay it without checking. |
+| `5` | `not_found` | The referenced object does not exist (or no longer does): check the reference. |
+| `6` | `conflict` | The state changed or the object is not in the state the action needs: re-read, then redo the step. |
+| `7` | `auth` | The connector is not connected, or its token expired and cannot be renewed. |
+| `8` | `rate_limit` | The external system is rate limiting: wait `retry_after` seconds when given, then retry. |
+
+## Codes
+
+### `usage` — exit 2
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `ambiguous_reference` | The reference matches several objects. | pass the numeric id listed in `reason` |
+| `config_invalid` | A setting of the configuration file is missing or invalid. | fix the setting named in `reason` in `assistant.ini` (or the file `ASSISTANT_CONF` names), then retry |
+| `usage` | Invalid arguments or command. | `visum --help`, `visum <object> <verb> --help` |
+
+### `guardrail` — exit 3
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `agenda_decision_contraire` | The answer contradicts a recorded meeting decision. | `visum agenda decisions` |
+| `agenda_evenement_annule` | The event is cancelled. | — |
+| `agenda_evenement_bloc` | The event is a focus block, not an invitation. | — |
+| `agenda_pas_un_bloc` | The event is not a focus block. | — |
+| `agenda_titulaire_organisateur` | The owner organizes this event: answering it makes no sense. | — |
+| `agenda_uncertain` | A previous calendar write is uncertain. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
+| `already_merged` | The person was already merged. | — |
+| `approval_already_used` | This approval was already used for another decision. | ask the owner for an approval, then pass `--approval "notes <id>"` |
+| `approval_missing` | This action needs the owner's verified approval. | ask the owner for an approval, then pass `--approval "notes <id>"` |
+| `approval_outside_mode` | Without a control bridge, only an approval from the notes chat is valid. | cite `--approval "notes <id>"` |
+| `approval_outside_thread` | The approval is not in the owner's thread. | ask the owner for an approval, then pass `--approval "notes <id>"` |
+| `approval_predates` | The approval is older than the question: it does not answer it. | ask the owner for an approval, then pass `--approval "notes <id>"` |
+| `approval_unverifiable` | The control bridge refused to read the cited approval. | run from the session that takes part in the owner's thread |
+| `approval_unverified` | The owner's approval could not be verified. | `visum approval verify`; cite a message the owner wrote |
+| `attachment_forbidden` | An attachment is refused (missing, link, secret-like, forbidden folder or extension, size). | pick another file |
+| `attachments_mismatch` | The draft re-read before sending does not have the declared attachments: nothing was sent. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
+| `attachments_unread` | Attachments were not read before replying. | `visum attachment read ID` |
+| `auto_mail_forbidden` | Mail is never sent automatically. | `visum propose`, or an owner approval |
+| `auto_suspended` | The automatic-sending kill switch is on. | `visum auto state`; only the owner resumes: `visum auto resume` |
+| `blind_copy` | Blind copy (bcc) is not allowed. | drop the blind-copy recipients |
+| `calendar_channel_missing` | No calendar channel is known for this account. | `visum collect` |
+| `cannot_create_chat` | A new chat cannot be created for these recipients. | — |
+| `commitment_without_mandate` | The text commits the owner and no active mandate grants it. | remove the commitment, or escalate to the owner: `visum propose` |
+| `decision_stated_by_owner` | The owner stated this meeting decision: only the owner changes it. | ask the owner |
+| `draft_mode` | This connector does not send mail from drafts. | — |
+| `forbidden_term` | The text contains a term forbidden in this conversation. | rewrite the text |
+| `forced_mark` | The signature mark is imposed in this conversation. | drop `--mark` |
+| `inactive_mandate` | Automatic sending needs an active mandate. | `visum mandate list`; only the owner grants a mandate |
+| `invalid_recipients` | Recipients are missing or unreadable. | give explicit addresses |
+| `keep_archived` | The person kept by the merge is archived. | — |
+| `mail_channel_missing` | No mail channel is known for this account. | `visum collect` |
+| `mail_mark` | A signature mark does not apply to mail. | drop `--mark` |
+| `mail_uncertain` | A previous mail is uncertain: it may have left. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
+| `mail_without_owner` | `send` only writes mail to the owner. | use `visum mail forward`, `visum mail reply` or `visum mail create` |
+| `mandate_approval_unverified` | The owner approval backing the mandate is not verified. | `visum approval verify` |
+| `mandate_without_approval` | The mandate has no verified owner approval. | `visum mandate list` |
+| `manual_mark` | The signature mark must never be written by hand. | remove it: Visum adds it |
+| `message_already_sent` | This message was already answered by Visum. | — |
+| `message_sans_id_graph` | The message has no remote id: it cannot be reacted to. | — |
+| `message_too_long` | The message exceeds the chat size limit. | shorten the text |
+| `mode_never` | The action matrix forbids any reply in this context. | escalate to the owner with a draft |
+| `nature_differente` | The two records are not of the same nature. | — |
+| `owner` | The owner cannot be merged. | — |
+| `owner_reaction` | The owner already reacted to this message: no proposal is made. | — |
+| `preflight_account_different` | The write uses another account than the pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
+| `preflight_action_different` | The write is not the action declared at pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
+| `preflight_already_used` | The pre-flight was already consumed: each one authorizes a single write. | check the first write happened (`visum preflight show PF-N`); a new write needs a new pre-flight |
+| `preflight_attachments_different` | The attachments differ from the pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
+| `preflight_blocking_alert` | A blocking alert of the pre-flight forbids confirming it. `subcode` is the alert (`mode_jamais`, `sujet_ne_pas_traiter`, `sujet_titulaire_seul`, `mail_hors_titulaire`, `destinataires_incoherents`). | escalate to the owner with a draft: `visum propose` |
+| `preflight_channel_different` | The write targets another channel than the pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
+| `preflight_event_different` | The write targets another calendar event than the pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
+| `preflight_mail_different` | The mail operation or source mail differs from the pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
+| `preflight_members_different` | The conversation membership changed since confirmation. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
+| `preflight_message_different` | The write targets another message than the pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
+| `preflight_missing` | No pre-flight was given: every write needs one. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
+| `preflight_not_confirmed` | The pre-flight is not confirmed. | `visum preflight confirm PF-N` with the final text |
+| `preflight_not_mail` | The pre-flight was not opened for a mail. | `visum preflight open --action mail` |
+| `preflight_recipients_different` | The recipients differ from those declared at pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
+| `preflight_space_different` | The write targets another space than the pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
+| `preflight_subject_different` | The mail subject differs from the pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
+| `preflight_text_different` | The text does not match the confirmed SHA-256 hash. | `visum preflight confirm PF-N` with the final text |
+| `proposal_for_other_message` | The proposal answers another message. | `visum proposal list` |
+| `proposal_missing` | Proposal mode needs an approved proposal. | `visum propose`, then the owner decides: `visum proposal decide` |
+| `proposal_not_validated` | The proposal is not approved by the owner (open, refused or already sent). | `visum proposal show ID` |
+| `proposal_with_message` | The proposal answers a message: it is sent as a reply, not as a new chat. | — |
+| `qualification_required` | A recipient or the topic must be qualified first (trust, role, framing). | answer the questions in `reason` with the owner, record them, then reopen the pre-flight |
+| `reaction_incertaine` | A previous reaction is uncertain. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
+| `recipient_forbidden` | A recipient is on the blacklist. | remove the recipient |
+| `recipient_missing` | The mail has no primary recipient. | add `--to` |
+| `recipients_mismatch` | The draft re-read before sending does not have the declared recipients: nothing was sent. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
+| `same_person` | A person cannot be merged into itself. | — |
+| `sans_pont` | This feature needs a control bridge (`[notification] mode = bridge`). | — |
+| `schema_not_covered` | The merge does not cover every column referring to a person (Visum update needed). | — |
+| `send_already_reserved` | A send is already reserved for this proposal. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
+| `send_uncertain` | A previous send is uncertain: it may have left. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
+| `unconfirmed_members` | The members of an unguarded group chat were not confirmed at pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
+| `undeclared_commitment` | The text commits the owner but the pre-flight declared `--commitment no`. | reopen the pre-flight with `--commitment yes` |
+| `unexpected_member` | The chat members are not exactly the expected ones (or could not be re-read). | read the members, then reopen the pre-flight |
+| `unknown_mode` | The send mode resolved by the matrix is unknown. | `visum mode show` |
+| `unreadable_source_attachments` | The attachments of the source mail cannot be read. | — |
+| `unsupported_channel` | The connector or channel type does not support this action. | — |
+| `wrong_author` | The cited message is not from the owner. | ask the owner for an approval, then pass `--approval "notes <id>"` |
+
+### `external` — exit 4
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `bridge_failed` | The control bridge command failed or is not configured. | check `[bridge] cmd` in `assistant.ini`, then retry |
+| `external` | An external system failed. | read `reason`; retry later if transient |
+| `write_uncertain` | A write may have reached the external system without proof (timeout, 5xx): its state is UNCERTAIN. | never replay it blindly: check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
+
+### `not_found` — exit 5
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `channel_not_found` | No such channel (chat, mail thread). | `visum channel list` |
+| `event_not_found` | No such calendar event. | `visum agenda list` |
+| `mandate_not_found` | No such mandate. | `visum mandate list` |
+| `message_not_found` | No such message. | `visum message search`, or `visum collect` if it is recent |
+| `not_found` | The referenced object does not exist. | check the id; the `list` verb of the object shows the existing ones |
+| `person_not_found` | No such person. | `visum person search` |
+| `preflight_not_found` | No such pre-flight. | `visum preflight list` |
+| `proposal_not_found` | No such proposal. | `visum proposal list` |
+| `topic_not_found` | No such topic. | `visum topic list` |
+
+### `conflict` — exit 6
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `already_exists` | An object with this name already exists. | reuse it, or pick another name |
+| `discussion_a_bouge` | The conversation moved since the pre-flight: new messages from others arrived. | read the new messages in `reason`, adapt the text, then `visum preflight confirm PF-N` again |
+| `preflight_expired` | The pre-flight expired (20 minutes). | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
+| `state_conflict` | The object is not in the state this action needs (already closed, decided, removed…). | re-read the object (`show` verb), then choose the action its state allows |
+
+### `auth` — exit 7
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `auth_required` | The connector has no valid token (absent, expired and not renewable) or no app settings. | the owner signs in again: `visum connection`; `visum connection --state` shows the token |
+
+### `rate_limit` — exit 8
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `rate_limited` | The external system is rate limiting (HTTP 429). | wait `retry_after` seconds (when given), then retry once |

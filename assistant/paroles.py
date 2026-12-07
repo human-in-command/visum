@@ -134,9 +134,8 @@ def controler_notes(con, ctx, ref):
         con, "SELECT 1 AS x FROM envoi WHERE ref_message=?", (message["ref_message"],)))
     v = regles.verifier_parole_notes(message, canal and canal["type"], envoye)
     if v["statut"] != "verifiee":
-        code = "parole_non_verifiee" if v["statut"] == "introuvable" else "auteur_faux"
-        raise Refus(code, i18n.t("refus.parole.notes_refusee", ref=ref, raison=v["raison"]),
-                    i18n.t("regle.parole_notes"))
+        raise Refus("parole_non_verifiee" if v["statut"] == "introuvable" else "auteur_faux",
+                    i18n.t("refus.parole.notes_refusee", ref=ref, raison=v["raison"]), i18n.t("regle.parole_notes"))
     existante = depot.un(con, "SELECT * FROM parole WHERE canal_fil=0 AND canal_msg=?", (message["id"],))
     if existante and existante["statut_verif"] == "verifiee" and existante.get("source") == "notes":
         return existante

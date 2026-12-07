@@ -7,6 +7,18 @@ version may change the command line.
 
 ### Added
 
+- **A public catalogue of error codes** ([`docs/ERRORS.md`](docs/ERRORS.md), generated from `assistant/erreurs.py`).
+  Every failure now carries `error: {code, exit, family, message, reason, fix}` in the `--json` envelope, plus
+  `subcode` (the blocking alert of `preflight_blocking_alert`) and `retry_after` (for `rate_limited`) when known.
+  `message` is the stable meaning of the code, `reason` what happened in this call, `fix` the next step with the
+  command to run. Refusals keep `refusal` and `refusals` unchanged; `error` describes the first refusal. Without
+  `--json`, a `fix:` line follows the error on stderr. A test reads the source: no code is emitted outside the
+  catalogue, no code of the catalogue is left unused.
+- New codes for errors that were only `usage` or `external`: `not_found`, `message_not_found`, `person_not_found`,
+  `preflight_not_found`, `proposal_not_found`, `event_not_found`, `channel_not_found`, `mandate_not_found`,
+  `topic_not_found`, `state_conflict`, `already_exists`, `ambiguous_reference`, `config_invalid`, `auth_required`,
+  `rate_limited`, `write_uncertain`, `bridge_failed`. Existing codes keep their name.
+
 - **Routing (`route`, `repo`, `routing coverage`, `topic repo`) is public and modular.** Routers are chosen in
   `[routage]`: `base` (default, the database tables, no external service) or `commande` (an external project
   directory called on the command line, JSON contract in `assistant/routeurs/commande.py`), with a fallback
@@ -21,6 +33,18 @@ version may change the command line.
 
 ### Changed
 
+- **Four new exit codes** (`0`, `2`, `3`, `4` keep their meaning): `5` not found, `6` conflict or stale state,
+  `7` authentication, `8` rate limit. **What changes for a calling script**:
+  - refusals `discussion_a_bouge` and `preflight_expired` exit `6` (was `3`); their envelope is unchanged;
+  - an unknown message, person, pre-flight, proposal, event, channel, mandate, topic or record exits `5` (was `2`);
+  - an object in the wrong state (already closed, decided, removed, not uncertain…) or a name that already exists
+    exits `6` (was `2`);
+  - a connector without a valid token (or an HTTP 401 that survives the token renewal) exits `7` (was `4`), an HTTP
+    429 the connector does not retry exits `8` (was `4`);
+  - those errors no longer report `error.code: "usage"` / `"external"` but the precise code; an uncertain write
+    (timeout or 5xx once sent) reports `write_uncertain` (exit `4` unchanged): never replay it without checking;
+  - a configuration error with `--json` now writes the envelope (`config_invalid`, exit `2`) instead of a line on
+    stderr.
 - **One migration chain for every installation.** The schema 0.3.2 shipped (numbered « 1 ») becomes migration 23,
   the start of the chain. A database created by 0.3.2 is recognised by its tables and renumbered 23 without any
   other change, then receives migration 24 (the `secret` table) and 25 (the routing tables); a new database gets

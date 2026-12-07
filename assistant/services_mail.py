@@ -103,7 +103,7 @@ def resoudre_destinataire(con, ref):
         raise ErreurUsage(i18n.t("msg.services_mail.person_without_address", nom=pe["nom"], id=pe["id"]))
     if len(adresses) > 1:
         raise ErreurUsage(i18n.t("msg.services_mail.person_several_addresses", nom=pe["nom"], id=pe["id"],
-                                 adresses=", ".join(adresses)))
+                                 adresses=", ".join(adresses)), code="reference_ambigue")
     return {"adresse": adresses[0], "personne_id": pe["id"], "nom": pe["nom"]}
 
 
@@ -606,7 +606,7 @@ def cmd_mail(con, args, ctx, operation):
             raise
         se._journaliser(ctx, se._chemin_journal(), maintenant, type_journal + "-incertain", cible_journal, ref_parole, texte)
         raise ErreurExterne(i18n.t("msg.services_mail.uncertain_send", id=envoi_id, type=type(e).__name__,
-                                   erreur=str(e)[:200]))
+                                   erreur=str(e)[:200]), code="ecriture_incertaine")
     ref_envoyee = (res or {}).get("ref_message")
     se._journaliser(ctx, se._chemin_journal(), maintenant, type_journal, cible_journal, ref_parole, texte)
     with depot.transaction(con):

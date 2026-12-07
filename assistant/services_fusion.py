@@ -159,7 +159,7 @@ def fusion_voir(con, args, ctx):
         raise ErreurUsage(i18n.m("msg.services_fusion.numeric_id_expected"))
     f = depot.un(con, "SELECT * FROM fusion_personne WHERE id=?", (int(ident),))
     if f is None:
-        raise ErreurUsage(i18n.t("msg.services_fusion.merge_not_found", id=ident))
+        raise ErreurUsage(i18n.t("msg.services_fusion.merge_not_found", id=ident), code="introuvable")
     d = json.loads(f["deplacements"])
     detail = {}
     for cle, par_action in d.get("actions", {}).items():

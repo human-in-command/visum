@@ -1631,6 +1631,7 @@
   "msg.historique.resume_resume_below_oldest": "resumed below the oldest item read",
   "msg.historique.resume_cursor_without_position": "cursor without position",
   "cli.ligne_erreur": "{code}: {raison}",
+  "cli.ligne_remede": "  fix: {fix}",
   "cli.commande_inconnue": "invalid choice: '{valeur}' (choose from {choix})",
   "accueil.complement": "Local instructions for this installation:",
   "msg.services_accueil.extra_file_unreadable": "[welcome] extra_file unreadable ({chemin}): {detail}",

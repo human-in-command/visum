@@ -37,6 +37,7 @@ SCOPES_CONNEXION = SCOPES_DEFAUT + " Calendars.ReadWrite Mail.ReadWrite"
 
 class ErreurAuth(ErreurConnecteur):
     """Configuration absente, jeton absent/mort, renouvellement refusé : un login du titulaire peut être nécessaire."""
+    code_defaut = "auth_requise"
 
 
 def charger_env():
@@ -87,7 +88,7 @@ def _poster_oauth(url, donnees):
     except urllib.error.HTTPError as e:
         brut, statut = e.read(), e.code
     except urllib.error.URLError as e:
-        raise ErreurAuth(i18n.t("msg.m365_auth.network", reason=e.reason))
+        raise ErreurAuth(i18n.t("msg.m365_auth.network", reason=e.reason), code_erreur="externe")
     try:
         return statut, json.loads(brut.decode() or "{}")
     except ValueError:

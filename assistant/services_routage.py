@@ -31,7 +31,7 @@ def _depot_par_nom(con, ref):
         for x in depot.tous(con, "SELECT * FROM depot WHERE valide_au IS NULL"):
             if routage.cle_depot(x["nom"]) == routage.cle_depot(ref):
                 return x
-        raise ErreurUsage(i18n.t("msg.routage.repo_not_found", depot=ref))
+        raise ErreurUsage(i18n.t("msg.routage.repo_not_found", depot=ref), code="introuvable")
     return d
 
 
@@ -48,7 +48,7 @@ def _demande(con, args, ctx):
     if args.get("message"):
         message = depot.un(con, "SELECT * FROM message WHERE id=?", (int(args["message"]),))
         if message is None:
-            raise ErreurUsage(i18n.t("msg.routage.message_not_found", id=args["message"]))
+            raise ErreurUsage(i18n.t("msg.routage.message_not_found", id=args["message"]), code="message_introuvable")
         canal = depot.un(con, "SELECT * FROM canal WHERE id=?", (message["canal_id"],))
         canal_type = canal["type"] if canal else None
         textes.append("%s %s" % (message["objet"] or "", (message["corps_texte"] or "")[:3000]))

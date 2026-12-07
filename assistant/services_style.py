@@ -129,14 +129,14 @@ def trouver_canal(con, ref):
     if ref.isdigit():
         r = depot.un(con, "SELECT * FROM canal WHERE id=?", (int(ref),))
         if r is None:
-            raise ErreurUsage(i18n.t("msg.services_style.channel_not_found", id=ref))
+            raise ErreurUsage(i18n.t("msg.services_style.channel_not_found", id=ref), code="canal_introuvable")
         return r
     rs = depot.tous(con, "SELECT * FROM canal WHERE titre=?", (ref,))
     if not rs:
-        raise ErreurUsage(i18n.t("msg.services_style.channel_no_exact_title", ref=ref))
+        raise ErreurUsage(i18n.t("msg.services_style.channel_no_exact_title", ref=ref), code="canal_introuvable")
     if len(rs) > 1:
         raise ErreurUsage(i18n.t("msg.services_style.channel_ambiguous_title", ref=ref, n=len(rs),
-                                 ids=", ".join(str(x["id"]) for x in rs)))
+                                 ids=", ".join(str(x["id"]) for x in rs)), code="reference_ambigue")
     return rs[0]
 
 
@@ -340,7 +340,8 @@ def style_valider(con, args, ctx):
     l = trouver(con, "style_titulaire", args["id"], "style")
     if l["valide_au"] is not None or l["statut"] != "propose":
         raise ErreurUsage(i18n.t("msg.services_style.only_proposal_validatable", id=l["id"], statut=l["statut"],
-                                 close=i18n.t("msg.services_style.closed_suffix") if l["valide_au"] else ""))
+                                 close=i18n.t("msg.services_style.closed_suffix") if l["valide_au"] else ""),
+                          code="etat_conflit")
     corr = parse_corrections(args.get("corrige"))
     if corr:
         fusion = {c: l[c] for c in VALEURS}
@@ -385,7 +386,7 @@ def style_valider(con, args, ctx):
 def style_refuser(con, args, ctx):
     l = trouver(con, "style_titulaire", args["id"], "style")
     if l["valide_au"] is not None or l["statut"] == "refuse":
-        raise ErreurUsage(i18n.t("msg.services_style.already_closed", id=l["id"]))
+        raise ErreurUsage(i18n.t("msg.services_style.already_closed", id=l["id"]), code="etat_conflit")
     parole_id = paroles.exiger(con, ctx, args.get("parole"))
     with depot.transaction(con):
         depot.modifier(con, "style_titulaire", l["id"], {"statut": "refuse", "parole_id": parole_id,

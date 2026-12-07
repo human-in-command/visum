@@ -39,7 +39,7 @@ Every outbound write (chat message, reaction, email draft/send, calendar change)
 
 1. **`preflight open`**: declares the channel, recipients, topic, action type, and whether the action carries a commitment (`--commitment yes|no`). Returns full context (action rules, tone/style, recent exchanges, group members).
 2. **`preflight confirm PF-N`**: binds the exact outbound payload (text, subject, attachments) via **SHA-256** and records a **group-membership fingerprint** for group chats.
-3. **Execution (`send`, `react`, `mail …`, `agenda …`)**: requires `--preflight PF-N`. The pre-flight token is **single-use** (consumed inside the reservation transaction), valid for **20 minutes**, and refuses execution (exit code `3`) if:
+3. **Execution (`send`, `react`, `mail …`, `agenda …`)**: requires `--preflight PF-N`. The pre-flight token is **single-use** (consumed inside the reservation transaction), valid for **20 minutes**, and refuses execution (exit code `3`; `6` for an expired pre-flight or a moved conversation, see [`docs/ERRORS.md`](docs/ERRORS.md)) if:
    - the text, channel, recipients, or action differs from the confirmed hash;
    - the conversation moved since confirmation (`discussion_a_bouge` live check);
    - group chat membership changed since confirmation (`membre_inattendu`, `preflight_membres_differents`).

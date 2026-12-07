@@ -109,23 +109,23 @@ def charger(chemin=None):
         i18n.configurer(langue_env or c.get("general", "langue"))
     except ValueError as e:
         from .erreurs import ErreurUsage
-        raise ErreurUsage(i18n.t("erreur.config.langue", detail=e))
+        raise ErreurUsage(i18n.t("erreur.config.langue", detail=e), code="config_invalide")
     try:
         temps.configurer(c.get("general", "fuseau"))
     except ValueError as e:
         from .erreurs import ErreurUsage
-        raise ErreurUsage(i18n.t("erreur.config.fuseau", detail=e))
+        raise ErreurUsage(i18n.t("erreur.config.fuseau", detail=e), code="config_invalide")
     try:
         regles.configurer_marque_defaut(c.get("general", "marque_defaut"))
     except ValueError as e:
         from .erreurs import ErreurUsage
-        raise ErreurUsage(str(e))
+        raise ErreurUsage(str(e), code="config_invalide")
     from .noyau import espaces as esp_pur
     try:
         _, cpts = esp_pur.lire_config(c)
     except ValueError as e:
         from .erreurs import ErreurUsage
-        raise ErreurUsage(str(e))
+        raise ErreurUsage(str(e), code="config_invalide")
     premier = cpts[0]["provider"] if cpts else c.get("connecteur", "module")
     registre.configurer(premier)
     return c
@@ -151,5 +151,6 @@ def exiger(conf, section, cle):
     valeur = (conf.get(section, cle, fallback="") or "").strip()
     if not valeur:
         from .erreurs import ErreurUsage
-        raise ErreurUsage(i18n.t("erreur.config.reglage_absent", section=section, cle=cle, chemin=CHEMIN))
+        raise ErreurUsage(i18n.t("erreur.config.reglage_absent", section=section, cle=cle, chemin=CHEMIN),
+                          code="config_invalide")
     return valeur

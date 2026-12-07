@@ -497,7 +497,7 @@ def _relire(con, ctx, m, canal):
         trouves = [x for x in c.lire_chat(canal["ref_externe"], apres_iso=apres, top=20)
                    if x.get("ref_message") == m["ref_message"]]
         if not trouves:
-            raise ErreurUsage(i18n.t("msg.services_etat.not_found_in_graph"))
+            raise ErreurUsage(i18n.t("msg.services_etat.not_found_in_graph"), code="message_introuvable")
         brut = trouves[0]
     return {"objet": brut.get("objet"), "auteur": brut.get("auteur_nom"), "recu_paris": p(brut.get("recu_le")),
             "corps_texte": brut.get("corps_texte"), "pieces": brut.get("pieces") or [],

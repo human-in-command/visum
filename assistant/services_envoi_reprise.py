@@ -25,7 +25,8 @@ def envoi_incertains(con, args, ctx):
 def envoi_resoudre(con, args, ctx):
     e = depot.un(con, "SELECT * FROM envoi WHERE id=?", (args["id"],))
     if e is None or e["simule"] or e["ref_message"] is not None or e["http"] is not None:
-        raise erreurs.ErreurUsage(i18n.t("msg.services_envoi_reprise.not_uncertain", id=args["id"]))
+        raise erreurs.ErreurUsage(i18n.t("msg.services_envoi_reprise.not_uncertain", id=args["id"]),
+                                  code="etat_conflit")
     now = ctx.maintenant()
     with depot.transaction(con):
         if args["issue"] == "envoye":

@@ -27,10 +27,11 @@ _GENRES = {"canal": "msg.services_regles.kind_channel", "personne": "msg.service
 def _unique(candidats, genre, texte):
     libelle = i18n.t(_GENRES[genre]) if genre in _GENRES else genre
     if not candidats:
-        raise ErreurUsage(i18n.t("msg.services_regles.entity_not_found", genre=libelle, ref=texte))
+        raise ErreurUsage(i18n.t("msg.services_regles.entity_not_found", genre=libelle, ref=texte), code="introuvable")
     if len(candidats) > 1:
         raise ErreurUsage(i18n.t("msg.services_regles.entity_ambiguous", genre=libelle, ref=texte, candidats="; ".join(
-            "#%s %s" % (c["id"], c.get("nom") or c.get("titre") or c.get("slug") or c.get("libelle")) for c in candidats[:6])))
+            "#%s %s" % (c["id"], c.get("nom") or c.get("titre") or c.get("slug") or c.get("libelle")) for c in candidats[:6])),
+                          code="reference_ambigue")
     return candidats[0]
 
 
@@ -308,7 +309,7 @@ def _activer(con, ctx, mid, parole_id, maintenant, raison):
 def _mandat(con, mid):
     m = depot.un(con, "SELECT * FROM mandat WHERE id=?", (mid,))
     if not m:
-        raise ErreurUsage(i18n.t("msg.services_regles.mandate_not_found", id=mid))
+        raise ErreurUsage(i18n.t("msg.services_regles.mandate_not_found", id=mid), code="mandat_introuvable")
     return m
 
 
@@ -325,7 +326,7 @@ def _changer_etat(con, args, ctx, depart, arrivee, raison_defaut):
     m = _mandat(con, args["id"])
     if m["etat"] not in depart:
         raise ErreurUsage(i18n.t("msg.services_regles.mandate_bad_state", id=m["id"], etat=i18n.valeur(m["etat"]),
-                                 attendu="|".join(i18n.valeur(d) for d in depart)))
+                                 attendu="|".join(i18n.valeur(d) for d in depart)), code="etat_conflit")
     parole_id = paroles.exiger(con, ctx, args.get("parole"))
     maintenant = ctx.maintenant()
     with depot.transaction(con):
@@ -354,7 +355,8 @@ def cmd_mandat_revoir(con, args, ctx):
     """Revue mensuelle (Q4) : le titulaire a revu l'autorisation et la maintient. Ajoute une ligne `actif` au journal d'états."""
     m = _mandat(con, args["id"])
     if m["etat"] != "actif":
-        raise ErreurUsage(i18n.t("msg.services_regles.review_needs_active", id=m["id"], etat=i18n.valeur(m["etat"])))
+        raise ErreurUsage(i18n.t("msg.services_regles.review_needs_active", id=m["id"], etat=i18n.valeur(m["etat"])),
+                          code="etat_conflit")
     parole_id = paroles.exiger(con, ctx, args.get("parole"))
     _tracer_parole_notes(con, ctx, m["id"], parole_id)
     depot.ajouter_etat(con, "mandat_etat", "mandat_id", m["id"], "actif", par=ctx.par,
@@ -435,9 +437,9 @@ def cmd_urgence_poser(con, args, ctx):
 def cmd_urgence_retirer(con, args, ctx):
     r = depot.un(con, "SELECT * FROM regle_urgence WHERE id=?", (args["id"],))
     if not r:
-        raise ErreurUsage(i18n.t("msg.services_regles.urgency_rule_not_found", id=args["id"]))
+        raise ErreurUsage(i18n.t("msg.services_regles.urgency_rule_not_found", id=args["id"]), code="introuvable")
     if r["valide_au"]:
-        raise ErreurUsage(i18n.t("msg.services_regles.urgency_rule_already_removed", id=r["id"]))
+        raise ErreurUsage(i18n.t("msg.services_regles.urgency_rule_already_removed", id=r["id"]), code="etat_conflit")
     parole_id = paroles.exiger(con, ctx, args.get("parole"))
     maintenant = ctx.maintenant()
     with depot.transaction(con):

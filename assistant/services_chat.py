@@ -644,9 +644,9 @@ def envoyer(con, args, ctx):
                         texte_marque)
         if groupe and not chat_id:
             raise ErreurExterne(i18n.m("msg.services_chat.uncertain_group_creation", noms=noms(personnes), envoi=envoi_id,
-                                        erreur=type(e).__name__, detail=str(e)[:200]))
+                                        erreur=type(e).__name__, detail=str(e)[:200]), code="ecriture_incertaine")
         raise ErreurExterne(i18n.t("msg.services_chat.uncertain_send", noms=noms(personnes), envoi=envoi_id,
-                                    erreur=type(e).__name__, detail=str(e)[:200]))
+                                    erreur=type(e).__name__, detail=str(e)[:200]), code="ecriture_incertaine")
     ref_envoyee = (res or {}).get("ref_message")
     canal_final = canal["id"]
     if pseudo:

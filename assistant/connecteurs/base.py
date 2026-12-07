@@ -80,16 +80,19 @@ FONCTIONS_ECRITURE = ("envoyer_chat", "envoyer_mail_titulaire", "transferer_mail
 
 
 class ErreurConnecteur(ErreurExterne):
-    """Un système externe a répondu par une erreur (ou n'a pas répondu). `statut` : code HTTP éventuel."""
+    """Un système externe a répondu par une erreur (ou n'a pas répondu). `statut` : code HTTP éventuel ; `code` : le code
+    d'erreur du système externe (Graph…), à ne pas confondre avec `code_erreur` (catalogue public, `erreurs.py`) ;
+    `retry_after` : secondes demandées par un 429."""
 
-    def __init__(self, message, statut=None, code=None):
-        super().__init__(message)
+    def __init__(self, message, statut=None, code=None, code_erreur=None, retry_after=None):
+        super().__init__(message, code=code_erreur, retry_after=retry_after)
         self.statut, self.code = statut, code
 
 
 class ErreurEnvoiIncertain(ErreurConnecteur):
     """Une écriture a pu être traitée par le système distant sans que l'on en ait la preuve (délai dépassé, coupure après
     l'envoi, 5xx) : l'état est INCERTAIN, ne jamais rejouer sans vérifier à la source."""
+    code_defaut = "ecriture_incertaine"
 
 
 class ErreurMembresEcart(ErreurConnecteur):

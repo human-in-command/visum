@@ -106,7 +106,8 @@ def compte_de_objet(con, conf, *, canal=None, evenement=None, args=None):
             if len(filt) == 1:
                 return filt[0]["provider"], filt[0]
             if len(filt) > 1:
-                raise ErreurUsage(i18n.t("msg.connecteurs.several_accounts_match", accounts=", ".join(c["slug"] for c in filt)))
+                raise ErreurUsage(i18n.t("msg.connecteurs.several_accounts_match", accounts=", ".join(c["slug"] for c in filt)),
+                                  code="reference_ambigue")
         return demande, None
 
     # 2. Depuis un événement existant en base (priorité : compte_id -> canal_id -> systeme)
@@ -138,7 +139,7 @@ def compte_de_objet(con, conf, *, canal=None, evenement=None, args=None):
             outil=args.get("outil"), seulement_actifs=True,
         )
         if not filt:
-            raise ErreurUsage(i18n.t("msg.connecteurs.no_active_account_matches"))
+            raise ErreurUsage(i18n.t("msg.connecteurs.no_active_account_matches"), code="introuvable")
         return filt[0]["provider"], filt[0]
 
     # 5. Défaut : 1er connecteur actif

@@ -58,7 +58,7 @@ def argv_de(conf, cle):
     try:
         argv = shlex.split(brut)
     except ValueError as e:
-        raise ErreurUsage(i18n.t("msg.routage.bad_setting", section=SECTION, cle=cle, detail=e))
+        raise ErreurUsage(i18n.t("msg.routage.bad_setting", section=SECTION, cle=cle, detail=e), code="config_invalide")
     return argv or None
 
 
@@ -69,7 +69,8 @@ def delai(conf):
     try:
         return max(1, int(brut))
     except ValueError:
-        raise ErreurUsage(i18n.t("msg.routage.bad_setting", section=SECTION, cle="delai_s", detail=brut))
+        raise ErreurUsage(i18n.t("msg.routage.bad_setting", section=SECTION, cle="delai_s", detail=brut),
+                          code="config_invalide")
 
 
 def avec_requete(argv, requete):

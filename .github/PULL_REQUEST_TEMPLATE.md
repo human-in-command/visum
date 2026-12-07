@@ -21,7 +21,7 @@
 
 - [ ] `HOME=/tmp/empty-home python3 -m unittest discover -s tests -q` passes with 0 failures
 - [ ] `python3 -m compileall -q visum assistant tests` passes cleanly
-- [ ] CLI `--json` contract and exit codes (`0` / `2` / `3` / `4`) preserved or updated with tests
+- [ ] CLI `--json` contract and exit codes (`0`, `2` to `8`) preserved; a new error code is added to `assistant/erreurs.py` and `docs/ERRORS.md` is regenerated
 
 ## Privacy, Security & Quality Checklist
 

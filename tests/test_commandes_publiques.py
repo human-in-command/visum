@@ -16,7 +16,7 @@ import shlex
 import unittest
 from pathlib import Path
 
-from assistant import cli
+from assistant import cli, erreurs
 
 RACINE = Path(__file__).resolve().parent.parent
 
@@ -118,6 +118,48 @@ class TestCommandesPubliques(unittest.TestCase):
                     fautes.append("%s:%d: visum %s\n    -> %s" % (rel, ligne, commande[:100], x))
         self.maxDiff = None
         self.assertEqual(fautes, [], "\n" + "\n".join(fautes))
+
+
+class TestReferenceDesErreurs(unittest.TestCase):
+    """The error reference (`docs/ERRORS.md`) is generated from the catalogue, and the public pages point to it."""
+
+    # README, site and the agents' guide (and their French versions) send the reader to the reference.
+    RENVOIS = ("README.md", "AGENTS.md", "docs/REFERENCE.md", "site/index.html", "skills/visum/SKILL.md",
+               "docs/fr/README.fr.md", "docs/fr/AGENTS.fr.md")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.parseur = cli.construire_parseur(cli.charger_commandes())
+        cls.sorties = {0} | {f.sortie for f in erreurs.FAMILLES.values()}
+
+    def test_reference_is_generated_from_the_catalogue(self):
+        self.assertEqual((RACINE / "docs" / "ERRORS.md").read_text(encoding="utf-8"), erreurs.reference_markdown(),
+                         "regenerate it: python3 -m assistant.erreurs > docs/ERRORS.md")
+
+    def test_public_pages_point_to_the_reference(self):
+        for rel in self.RENVOIS:
+            self.assertIn("ERRORS.md", (RACINE / rel).read_text(encoding="utf-8"), rel)
+
+    def test_exit_code_tables_list_every_exit_code(self):
+        readme = (RACINE / "README.md").read_text(encoding="utf-8")
+        self.assertLessEqual(self.sorties, {int(x) for x in re.findall(r"(?m)^\| `(\d)` \| ", readme)})
+        site = (RACINE / "site" / "index.html").read_text(encoding="utf-8")
+        self.assertEqual({int(x) for x in re.findall(r"<tr[^>]*><td>(\d)</td>", site)}, self.sorties)
+        for rel in ("AGENTS.md", "docs/REFERENCE.md"):
+            texte = (RACINE / rel).read_text(encoding="utf-8")
+            for s in self.sorties - {0}:
+                self.assertIn("`%d`" % s, texte, (rel, s))
+
+    def test_fixes_cite_commands_that_parse(self):
+        fautes = []
+        for c in erreurs.CATALOGUE:
+            for _, commande in citations(c.fix):
+                for v in variantes(commande):
+                    x = faute(self.parseur, v)
+                    if x:
+                        fautes.append("%s: visum %s -> %s" % (c.public, commande, x))
+        self.assertEqual(fautes, [])
+        self.assertGreater(sum(1 for c in erreurs.CATALOGUE for _ in citations(c.fix)), 20)    # not blind
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ PROVIDER = "imap"
 
 class ErreurAuth(ErreurConnecteur):
     """Configuration ou authentification IMAP/SMTP absente ou refusée."""
+    code_defaut = "auth_requise"
 
 
 def lire_env():
