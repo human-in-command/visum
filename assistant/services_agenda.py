@@ -998,7 +998,7 @@ def _ecriture(con, args, ctx, operation):
                                "mandat_id": None, "explication": []}, eng["requis"])
     else:
         mode = ag.mode_agenda(sp._mode(con, ctx, canal, pids, None), eng["requis"])
-    mandat = depot.un(con, "SELECT m.*, p.statut_verif AS parole_statut FROM mandat m "
+    mandat = depot.un(con, "SELECT m.*, p.statut_verif AS parole_statut, p.source AS parole_source FROM mandat m "
                            "LEFT JOIN parole p ON p.id=m.parole_id WHERE m.id=?",
                       (mode["mandat_id"],)) if mode.get("mandat_id") else None
     parole, parole_id = None, None
@@ -1009,7 +1009,7 @@ def _ecriture(con, args, ctx, operation):
         except Refus as r:
             refus += r.refus
     demande = {"mode": mode, "auto_suspendu": depot.reglage(con, "auto_suspendu", "0") == "1", "parole": parole,
-               "mandat": mandat, "maintenant": maintenant}
+               "mandat": mandat, "maintenant": maintenant, "verification": paroles.verification(ctx.conf)}
     refus += regles.controler_agenda(demande)
     refus += [{"code": ag.REFUS_ALERTE[x["code"]], "raison": x["texte"], "regle": i18n.t("msg.services_agenda.rule_agenda_preflight")}
               for x in a["alertes"] if x["gravite"] == "bloquant"]

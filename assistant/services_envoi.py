@@ -150,12 +150,14 @@ def controles_locaux(canal, texte, mode, html=None):
 
 
 def assembler_demande(mode, auto_suspendu, cible, proposition, parole, mandat, mail_titulaire, membres_vus,
-                      membres_attendus, termes, texte, pieces_non_lues, maintenant):
-    """Demande pour `regles.controler_envoi`, rassemblée depuis la base (une seule forme, testable)."""
+                      membres_attendus, termes, texte, pieces_non_lues, maintenant, verification=None):
+    """Demande pour `regles.controler_envoi`, rassemblée depuis la base (une seule forme, testable).
+    `verification` : `[approval] verify` (`paroles.verification`) ; absente, seule une parole vérifiée compte."""
     return {"mode": mode, "auto_suspendu": bool(auto_suspendu), "type_cible": cible, "proposition": proposition,
             "parole": parole, "mandat": mandat, "message_cible_mail_titulaire": bool(mail_titulaire),
             "membres_vus": membres_vus, "membres_attendus": membres_attendus, "termes_interdits": termes,
-            "texte": texte, "pieces_non_lues": pieces_non_lues, "maintenant": maintenant}
+            "texte": texte, "pieces_non_lues": pieces_non_lues, "maintenant": maintenant,
+            "verification": verification}
 
 
 def ligne_journal(maintenant_iso, type_, cible, parole, texte):
@@ -680,7 +682,7 @@ def cmd_envoyer(con, args, ctx):
     types_garde = _types_garde(con, canal["id"])
     surcharge, refus_marque, parole_marque = surcharge_marque(con, ctx, args, marque_defaut, types_garde, canal["type"])
     mode = dict(mode, marque=surcharge or marque_defaut)
-    mandat = depot.un(con, "SELECT m.*, p.statut_verif AS parole_statut FROM mandat m "
+    mandat = depot.un(con, "SELECT m.*, p.statut_verif AS parole_statut, p.source AS parole_source FROM mandat m "
                            "LEFT JOIN parole p ON p.id=m.parole_id WHERE m.id=?",
                       (mode["mandat_id"],)) if mode["mandat_id"] else None
     garde_membres, termes = _garde(con, canal["id"])
@@ -700,7 +702,8 @@ def cmd_envoyer(con, args, ctx):
         prop and {"etat": prop["etat"], "parole_id": reponse and reponse["parole_id"],
                   "reponse": reponse and reponse["reponse"]},
         parole, mandat, auteur_est_titulaire, membres_vus, attendus, termes, texte,
-        nb_pieces_non_lues(message["a_pieces"], _pieces(con, message)), maintenant)
+        nb_pieces_non_lues(message["a_pieces"], _pieces(con, message)), maintenant,
+        verification=paroles.verification(ctx.conf))
     demande["chat_individuel"] = chat_individuel
     demande["membres_pre_flight"] = groupe_sans_garde       # attendus = membres confirmés au pre-flight
     html = html_message(texte, mode["marque"], mode["texte_marque"]) if cible != "mail" else None

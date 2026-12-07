@@ -35,6 +35,9 @@ _DEFAUTS_COMMUNS = {
         "owner_author": "",              # expected owner handle for consent verification
         "timeout_s": "60",               # bridge subprocess timeout in seconds
     },
+    "approval": {                        # the owner's approval (`--approval`) behind a write
+        "verify": "none",                # none (default): declared, recorded as given, not verified | notes | bridge
+    },
     "notification": {                    # how Visum notifies the agent and owner
         "mode": "notes",                 # notes (default) | command | bridge
         "bridge_cmd": "",                # optional alias for [bridge] cmd

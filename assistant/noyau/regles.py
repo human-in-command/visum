@@ -238,15 +238,35 @@ def _refus(code, raison, regle=None):
     return {"code": code, "raison": raison, "regle": regle}
 
 
-def _proposition_validee(prop, parole):
-    """Vrai si la proposition est décidée par le titulaire (pas refusée, pas déjà envoyée) sur une parole vérifiée."""
+SOURCE_DECLAREE = "declaree"    # `parole.source` d'un accord déclaré par l'agent (`[approval] verify = none`)
+
+
+def parole_acceptee(parole, verification=None):
+    """Vrai si la parole (ligne `parole`) autorise l'écriture (pur) : vérifiée ; ou déclarée (texte libre, non vérifié)
+    quand `verification` vaut `none`, le défaut de `[approval] verify`. En mode vérifié (`notes`, `bridge`) ou
+    sans mode donné, seule une parole vérifiée compte : un accord déclaré auparavant n'y vaut plus."""
+    if not parole:
+        return False
+    if parole.get("statut_verif") == "verifiee":
+        return True
+    return verification == "none" and parole.get("source") == SOURCE_DECLAREE
+
+
+def mandat_parole_acceptee(mandat, verification=None):
+    """`parole_acceptee` pour la parole qui fonde un mandat (colonnes jointes `parole_statut`, `parole_source`)."""
+    return parole_acceptee({"statut_verif": mandat.get("parole_statut"), "source": mandat.get("parole_source")},
+                           verification)
+
+
+def _proposition_validee(prop, parole, verification=None):
+    """Vrai si la proposition est décidée par le titulaire (pas refusée, pas déjà envoyée) sur une parole acceptée."""
     if not prop:
         return False
     if prop.get("etat") not in ("decidee", "validee"):
         return False
     if prop.get("reponse") in ("refuse", "sans_suite"):
         return False
-    return bool(parole) and parole.get("statut_verif") == "verifiee"
+    return parole_acceptee(parole, verification)
 
 
 def _refus_membres(demande, type_cible):
@@ -294,18 +314,20 @@ def controler_envoi(demande):
     """Liste de TOUS les refus applicables ; liste vide = envoi autorisé.
 
     demande : voir CONTRATS.md. Clés optionnelles ajoutées : proposition["reponse"] (reponse_titulaire.reponse),
-    mandat["expire_le"] + demande["maintenant"] (mandat échu = inactif).
+    mandat["expire_le"] + demande["maintenant"] (mandat échu = inactif), verification (`[approval] verify` :
+    `none` accepte un accord déclaré ; absente = seule une parole vérifiée compte).
     """
     mode = demande.get("mode") or {}
     envoi = mode.get("envoi", "proposition")
     prop = demande.get("proposition")
     parole = demande.get("parole")
     mandat = demande.get("mandat")
+    verification = demande.get("verification")
     refus = []
 
     voie = envoi
     if envoi == "auto" and demande.get("auto_suspendu"):
-        if _proposition_validee(prop, parole):
+        if _proposition_validee(prop, parole, verification):
             voie = "proposition"       # Le titulaire a validé lui-même : l'interrupteur ne bloque que l'auto
         else:
             refus.append(_refus("auto_suspendu", i18n.t("regles.auto_suspendu"), "reglage auto_suspendu"))
@@ -321,7 +343,7 @@ def controler_envoi(demande):
             if prop.get("etat") not in ("decidee", "validee") or prop.get("reponse") in ("refuse", "sans_suite"):
                 detail = i18n.t("regles.proposition_deja_envoyee") if prop.get("etat") == "envoyee" else i18n.t("regles.proposition_non_validee_detail")
                 refus.append(_refus("proposition_non_validee", i18n.t("regles.proposition_non_validee", detail=detail), "proposition"))
-            if not parole or parole.get("statut_verif") != "verifiee":
+            if not parole_acceptee(parole, verification):
                 refus.append(_refus("parole_non_verifiee", i18n.t("regles.parole_non_verifiee_pont"), "parole"))
     elif voie == "auto":
         actif = bool(mandat) and mandat.get("etat") == "actif"
@@ -332,7 +354,7 @@ def controler_envoi(demande):
             refus.append(_refus("mandat_inactif", i18n.t("regles.mandat_inactif"), regle_mode))
         if not mandat or not mandat.get("parole_id"):
             refus.append(_refus("mandat_sans_parole", i18n.t("regles.mandat_sans_parole"), "mandat"))
-        elif mandat.get("parole_statut") != "verifiee":
+        elif not mandat_parole_acceptee(mandat, verification):
             refus.append(_refus("mandat_parole_non_verifiee", i18n.t("regles.mandat_parole_non_verifiee"), "mandat"))
     elif envoi != "jamais":
         refus.append(_refus("mode_inconnu", i18n.t("regles.mode_inconnu", envoi=envoi), regle_mode))
@@ -365,15 +387,17 @@ def controler_reaction(demande):
 
     Mêmes garde-fous qu'un envoi, sans texte, sans marque, sans proposition : la « décision » est soit le mandat (auto),
     soit la parole du titulaire qui dit « réagis » (proposition). Clés : mode, auto_suspendu, parole (ligne `parole` ou None),
-    mandat (+ `parole_statut`), type_cible ('chat' | 'canal_groupe' | autre), chat_individuel, membres_vus,
-    membres_attendus, maintenant. `jamais` refuse toujours ; l'interrupteur coupe l'auto, sauf si le titulaire a dit lui-même
-    de réagir (parole vérifiée) : même règle que `controler_envoi`.
+    mandat (+ `parole_statut`, `parole_source`), type_cible ('chat' | 'canal_groupe' | autre), chat_individuel, membres_vus,
+    membres_attendus, maintenant, verification (`[approval] verify`, voir `parole_acceptee`). `jamais` refuse toujours ;
+    l'interrupteur coupe l'auto, sauf si le titulaire a dit lui-même de réagir (parole acceptée) : même règle que
+    `controler_envoi`.
     """
     mode = demande.get("mode") or {}
     envoi = mode.get("envoi", "proposition")
     parole = demande.get("parole")
     mandat = demande.get("mandat")
-    parole_ok = bool(parole) and parole.get("statut_verif") == "verifiee"
+    verification = demande.get("verification")
+    parole_ok = parole_acceptee(parole, verification)
     regle_mode = f"regle_mode {mode.get('regle_mode_id')}" if mode.get("regle_mode_id") else i18n.t("regles.matrice_defaut")
     refus = []
 
@@ -399,7 +423,7 @@ def controler_reaction(demande):
             refus.append(_refus("mandat_inactif", i18n.t("regles.mandat_inactif_reaction"), regle_mode))
         if not mandat or not mandat.get("parole_id"):
             refus.append(_refus("mandat_sans_parole", i18n.t("regles.mandat_sans_parole"), "mandat"))
-        elif mandat.get("parole_statut") != "verifiee":
+        elif not mandat_parole_acceptee(mandat, verification):
             refus.append(_refus("mandat_parole_non_verifiee", i18n.t("regles.mandat_parole_non_verifiee"), "mandat"))
     else:
         refus.append(_refus("mode_inconnu", i18n.t("regles.mode_inconnu", envoi=envoi), regle_mode))
@@ -417,12 +441,14 @@ def controler_agenda(demande):
 
     Mêmes garde-fous qu'une réaction : sans texte, sans marque, sans proposition. La « décision » est soit le mandat (auto),
     soit la parole du titulaire qui dit de le faire (proposition) ; `jamais` refuse toujours ; l'interrupteur coupe l'auto, sauf
-    si le titulaire l'a dit lui-même. Clés : mode, auto_suspendu, parole, mandat (+ `parole_statut`), maintenant."""
+    si le titulaire l'a dit lui-même. Clés : mode, auto_suspendu, parole, mandat (+ `parole_statut`, `parole_source`),
+    maintenant, verification (`[approval] verify`, voir `parole_acceptee`)."""
     mode = demande.get("mode") or {}
     envoi = mode.get("envoi", "proposition")
     parole = demande.get("parole")
     mandat = demande.get("mandat")
-    parole_ok = bool(parole) and parole.get("statut_verif") == "verifiee"
+    verification = demande.get("verification")
+    parole_ok = parole_acceptee(parole, verification)
     regle_mode = f"regle_mode {mode.get('regle_mode_id')}" if mode.get("regle_mode_id") else i18n.t("regles.agenda_defaut")
     refus = []
     voie = envoi
@@ -447,7 +473,7 @@ def controler_agenda(demande):
             refus.append(_refus("mandat_inactif", i18n.t("regles.mandat_inactif_agenda"), regle_mode))
         if not mandat or not mandat.get("parole_id"):
             refus.append(_refus("mandat_sans_parole", i18n.t("regles.mandat_sans_parole"), "mandat"))
-        elif mandat.get("parole_statut") != "verifiee":
+        elif not mandat_parole_acceptee(mandat, verification):
             refus.append(_refus("mandat_parole_non_verifiee", i18n.t("regles.mandat_parole_non_verifiee"), "mandat"))
     else:
         refus.append(_refus("mode_inconnu", i18n.t("regles.mode_inconnu", envoi=envoi), regle_mode))

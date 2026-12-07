@@ -198,7 +198,8 @@ def libelle_objet(con, table, ident):
 def _parole_ligne(con, parole_id):
     if not parole_id:
         return None
-    r = depot.un(con, "SELECT canal_fil, canal_msg, statut_verif, source, ref_externe FROM parole WHERE id=?", (parole_id,))
+    r = depot.un(con, "SELECT canal_fil, canal_msg, statut_verif, source, ref_externe, citation FROM parole WHERE id=?",
+                 (parole_id,))
     from . import paroles
     return paroles.libelle(r)
 

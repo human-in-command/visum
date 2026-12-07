@@ -61,6 +61,8 @@ class Code(NamedTuple):
 
 _PF = "open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N`"
 _PAROLE = "ask the owner for an approval, then pass `--approval \"notes <id>\"`"
+_PAROLE_DECLAREE = ("ask the owner, then pass `--approval \"<where and when they agreed>\"`; with `[approval] verify`, "
+                    "a reference Visum can verify (`notes <id>`)")
 _INCERTAIN = "check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve`"
 
 CATALOGUE = (
@@ -157,14 +159,15 @@ CATALOGUE = (
          "The text commits the owner but the pre-flight declared `--commitment no`.",
          "reopen the pre-flight with `--commitment yes`"),
     # owner approval
-    Code("parole_absente", "approval_missing", "refus", "This action needs the owner's verified approval.", _PAROLE),
+    Code("parole_absente", "approval_missing", "refus", "This action needs the owner's approval.", _PAROLE_DECLAREE),
     Code("parole_non_verifiee", "approval_unverified", "refus", "The owner's approval could not be verified.",
          "`visum approval verify`; cite a message the owner wrote"),
     Code("parole_non_verifiable", "approval_unverifiable", "refus",
          "The control bridge refused to read the cited approval.",
          "run from the session that takes part in the owner's thread"),
     Code("parole_hors_mode", "approval_outside_mode", "refus",
-         "Without a control bridge, only an approval from the notes chat is valid.", "cite `--approval \"notes <id>\"`"),
+         "Only an approval from the notes chat is valid here (no control bridge, or `[approval] verify = notes`).",
+         "cite `--approval \"notes <id>\"`"),
     Code("parole_hors_fil", "approval_outside_thread", "refus", "The approval is not in the owner's thread.", _PAROLE),
     Code("parole_anterieure", "approval_predates", "refus",
          "The approval is older than the question: it does not answer it.", _PAROLE),
@@ -186,7 +189,7 @@ CATALOGUE = (
          "`visum mode show`"),
     Code("mandat_inactif", "inactive_mandate", "refus", "Automatic sending needs an active mandate.",
          "`visum mandate list`; only the owner grants a mandate"),
-    Code("mandat_sans_parole", "mandate_without_approval", "refus", "The mandate has no verified owner approval.",
+    Code("mandat_sans_parole", "mandate_without_approval", "refus", "The mandate has no owner approval.",
          "`visum mandate list`"),
     Code("mandat_parole_non_verifiee", "mandate_approval_unverified", "refus",
          "The owner approval backing the mandate is not verified.", "`visum approval verify`"),
@@ -385,6 +388,10 @@ def reference_markdown():
          "- `subcode`: the precise cause when a code has several (the blocking alert of "
          "`preflight_blocking_alert`).",
          "- `retry_after`: seconds to wait, for `rate_limited`, when the external system said so.",
+         "- Owner approval: by default (`[approval] verify = none`) the approval is declared, recorded as given and not "
+         "verified. The codes that check where it comes from (`approval_unverified`, `approval_unverifiable`, "
+         "`approval_outside_mode`, `approval_outside_thread`, `approval_predates`, `wrong_author`, "
+         "`mandate_approval_unverified`) belong to `verify = notes` or `bridge`.",
          "- Refusals also keep `refusal` (the first one) and `refusals` (all of them, each with `code`, `reason`, "
          "`rule`); the first refusal gives `error` and the exit code.",
          "", "## Exit codes", "", "| Exit | Family | Meaning |", "|---|---|---|",

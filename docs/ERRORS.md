@@ -16,6 +16,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 - `fix`: what to do next, with the command to run when there is one (`null` when there is nothing to do but read `reason`).
 - `subcode`: the precise cause when a code has several (the blocking alert of `preflight_blocking_alert`).
 - `retry_after`: seconds to wait, for `rate_limited`, when the external system said so.
+- Owner approval: by default (`[approval] verify = none`) the approval is declared, recorded as given and not verified. The codes that check where it comes from (`approval_unverified`, `approval_unverifiable`, `approval_outside_mode`, `approval_outside_thread`, `approval_predates`, `wrong_author`, `mandate_approval_unverified`) belong to `verify = notes` or `bridge`.
 - Refusals also keep `refusal` (the first one) and `refusals` (all of them, each with `code`, `reason`, `rule`); the first refusal gives `error` and the exit code.
 
 ## Exit codes
@@ -54,8 +55,8 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `agenda_uncertain` | A previous calendar write is uncertain. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
 | `already_merged` | The person was already merged. | — |
 | `approval_already_used` | This approval was already used for another decision. | ask the owner for an approval, then pass `--approval "notes <id>"` |
-| `approval_missing` | This action needs the owner's verified approval. | ask the owner for an approval, then pass `--approval "notes <id>"` |
-| `approval_outside_mode` | Without a control bridge, only an approval from the notes chat is valid. | cite `--approval "notes <id>"` |
+| `approval_missing` | This action needs the owner's approval. | ask the owner, then pass `--approval "<where and when they agreed>"`; with `[approval] verify`, a reference Visum can verify (`notes <id>`) |
+| `approval_outside_mode` | Only an approval from the notes chat is valid here (no control bridge, or `[approval] verify = notes`). | cite `--approval "notes <id>"` |
 | `approval_outside_thread` | The approval is not in the owner's thread. | ask the owner for an approval, then pass `--approval "notes <id>"` |
 | `approval_predates` | The approval is older than the question: it does not answer it. | ask the owner for an approval, then pass `--approval "notes <id>"` |
 | `approval_unverifiable` | The control bridge refused to read the cited approval. | run from the session that takes part in the owner's thread |
@@ -81,7 +82,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `mail_uncertain` | A previous mail is uncertain: it may have left. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
 | `mail_without_owner` | `send` only writes mail to the owner. | use `visum mail forward`, `visum mail reply` or `visum mail create` |
 | `mandate_approval_unverified` | The owner approval backing the mandate is not verified. | `visum approval verify` |
-| `mandate_without_approval` | The mandate has no verified owner approval. | `visum mandate list` |
+| `mandate_without_approval` | The mandate has no owner approval. | `visum mandate list` |
 | `manual_mark` | The signature mark must never be written by hand. | remove it: Visum adds it |
 | `message_already_sent` | This message was already answered by Visum. | — |
 | `message_sans_id_graph` | The message has no remote id: it cannot be reacted to. | — |

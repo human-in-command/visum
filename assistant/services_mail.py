@@ -468,7 +468,8 @@ def cmd_mail(con, args, ctx, operation):
     demande = {"operation": operation, "mode": mode, "auto_suspendu": depot.reglage(con, "auto_suspendu", "0") == "1",
                "proposition": prop and {"etat": prop["etat"], "reponse": reponse and reponse["reponse"]},
                "parole": parole, "destinataires": calc, "liste_noire": [],
-               "pieces_non_lues": se.nb_pieces_non_lues(message["a_pieces"], se._pieces(con, message)) if message else 0}
+               "pieces_non_lues": se.nb_pieces_non_lues(message["a_pieces"], se._pieces(con, message)) if message else 0,
+               "verification": paroles.verification(ctx.conf)}
     refus += mp.controler_mail(demande)
     # ----: brouillon sans envoi (mêmes contrôles), ou envoi fermé par le connecteur
     brouillon = bool(args.get("brouillon"))

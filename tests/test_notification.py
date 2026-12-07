@@ -212,13 +212,22 @@ class TestSansPont(AvecFauxPont):
         self.assertIsInstance(services_collecte._notifieur(None, Contexte(conf("commande")), True), notification.Commande)
 
     def test_parole_fil_refusee(self):
+        """Accord vérifié (`[approval] verify = bridge`) : sans pont, une référence de fil est refusée, comme avant."""
         for m in ("notes", "commande"):
-            ctx = Contexte(conf(m))
+            ctx = Contexte(conf(m, approval__verify="bridge"))
             with self.assertRaises(Refus) as e:
                 paroles.exiger(Piege(), ctx, "fil 10 msg 45")
             self.assertEqual(e.exception.code, "parole_hors_mode")
             self.assertIn("notes <id>", e.exception.raison)
         self.assertEqual(self.faux.appels, [])
+
+    def test_verify_notes_refuse_le_fil_meme_avec_pont(self):
+        c = conf_bridge()
+        c.set("approval", "verify", "notes")
+        with self.assertRaises(Refus) as e:
+            paroles.exiger(Piege(), Contexte(c), "fil 10 msg 45")
+        self.assertEqual(e.exception.code, "parole_hors_mode")
+        self.assertIn("verify = notes", e.exception.raison)
         self.assertEqual(self.faux.appels, [])
 
     @_en_francais

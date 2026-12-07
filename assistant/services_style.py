@@ -311,8 +311,8 @@ def style_voir(con, args, ctx):
     out["valide_du"], out["valide_au"] = l["valide_du"], l["valide_au"]
     out["remplace_chaine"] = chaine
     if l["parole_id"]:
-        out["parole"] = depot.un(con, "SELECT id, canal_fil, canal_msg, auteur, dite_le, statut_verif FROM parole "
-                                      "WHERE id=?", (l["parole_id"],))
+        out["parole"] = depot.un(con, "SELECT id, canal_fil, canal_msg, auteur, dite_le, statut_verif, source, citation "
+                                      "FROM parole WHERE id=?", (l["parole_id"],))
     out["historique"] = depot.tous(con, "SELECT champ, avant, apres, par, le FROM historique WHERE table_nom="
                                         "'style_titulaire' AND ligne_id=? ORDER BY id", (l["id"],))
     return out

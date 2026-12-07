@@ -18,6 +18,7 @@ import posixpath
 import re
 
 from .. import i18n, plateforme
+from .regles import SOURCE_DECLAREE, parole_acceptee
 
 OPERATIONS = ("transferer", "repondre", "creer")
 TYPES_JOURNAL = {"transferer": "mail-transfert", "repondre": "mail-reponse", "creer": "mail-nouveau"}
@@ -358,9 +359,10 @@ def controler_mail(demande):
     """Liste de TOUS les refus applicables à un mail (transfert, réponse, création) ; vide = autorisé (pur).
 
     demande : {operation, mode:{envoi, regle_mode_id}, auto_suspendu, proposition, parole, destinataires:{to,cc,bcc},
-               liste_noire:[{adresse,motif}], pieces_non_lues}
-    - sur proposition validée par le titulaire OU parole vérifiée, l'outil écrit à qui il faut (plus de limite « mail au titulaire
-      seul ») ; la proposition seule ne suffit que décidée, sur une parole vérifiée ;
+               liste_noire:[{adresse,motif}], pieces_non_lues, verification}
+    - sur proposition validée par le titulaire OU parole acceptée (`regles.parole_acceptee` : vérifiée, ou déclarée quand
+      `verification` vaut `none`), l'outil écrit à qui il faut (plus de limite « mail au titulaire seul ») ; la proposition
+      seule ne suffit que décidée, sur une parole acceptée ;
     - mode `jamais` : seulement s'il vient d'une règle de la matrice (le défaut `mail -> jamais` du type de canal est écarté
       avant, par `regles.sans_defaut_mail`) ;
     - mode `auto` : jamais d'envoi automatique de mail (aucun mandat ne l'ouvre) ; un mail part sur validation du titulaire."""
@@ -373,7 +375,7 @@ def controler_mail(demande):
     regle_mode = "regle_mode %s" % mode["regle_mode_id"] if mode.get("regle_mode_id") else i18n.t("regles.matrice_defaut")
     if envoi == "jamais":
         r.append(refus("mode_jamais", i18n.t("mail.mode_jamais"), regle_mode))
-    parole_ok = bool(parole) and parole.get("statut_verif") == "verifiee"
+    parole_ok = parole_acceptee(parole, demande.get("verification"))
     prop_ok = bool(prop) and prop.get("etat") in ("decidee", "validee") and prop.get("reponse") not in ("refuse", "sans_suite") \
         and parole_ok
     if not prop_ok and not (parole_ok and not prop):
@@ -412,9 +414,10 @@ def controler_mail(demande):
 
 def refus_parole_mail(parole, fil_titulaire, deja_utilisee):
     """Refus (liste) de la parole qui autorise SEULE un mail (sans proposition) : au canal de contrôle du titulaire ou dans son chat de notes,
-    jamais déjà utilisée pour un autre mail (pur)."""
+    jamais déjà utilisée pour un autre mail (pur). Un accord déclaré n'a pas de fil : seul son usage unique se contrôle."""
     refus = []
-    if (parole.get("source") or "bridge") != "notes" and str(parole.get("canal_fil")) != str(fil_titulaire):
+    if (parole.get("source") or "bridge") not in ("notes", SOURCE_DECLAREE) \
+            and str(parole.get("canal_fil")) != str(fil_titulaire):
         refus.append({"code": "parole_hors_fil", "regle": "parole",
                       "raison": i18n.t("mail.parole_hors_fil", fil=parole.get("canal_fil"), attendu=fil_titulaire)})
     if deja_utilisee:

@@ -165,7 +165,8 @@ def candidats(con):
 # ====================================================================== paroles
 
 def cmd_parole_verifier(con, args, ctx):
-    pid = paroles.exiger(con, ctx, "fil %d msg %d" % (args["fil"], args["msg"]))
+    """`approval verify`: an explicit verification through the bridge, whatever `[approval] verify` says."""
+    pid = paroles.exiger_verifiee(con, ctx, "fil %d msg %d" % (args["fil"], args["msg"]))
     return {"parole": paroles.pour_affichage(depot.un(con, "SELECT * FROM parole WHERE id=?", (pid,)))}
 
 

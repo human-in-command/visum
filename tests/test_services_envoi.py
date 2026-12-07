@@ -1,8 +1,10 @@
+import configparser
 import os
 import tempfile
 import unittest
 
-from assistant import services_envoi as se
+from assistant import config, services_envoi as se
+from assistant.cli import Contexte
 from assistant.noyau import regles
 
 def _en_francais(fn):
@@ -136,7 +138,9 @@ class TestSurchargeMarque(unittest.TestCase):
 
     @_en_francais
     def test_vers_ninja_exige_la_parole(self):
-        choisie, refus, pid = se.surcharge_marque(None, None, {"marque": "ninja"}, "marquee")
+        conf = configparser.ConfigParser()
+        conf.read_dict(config.DEFAUTS)          # accord déclaré (défaut) : vide, il est refusé avant toute écriture
+        choisie, refus, pid = se.surcharge_marque(None, Contexte(conf), {"marque": "ninja"}, "marquee")
         self.assertEqual(choisie, "ninja")
         self.assertEqual([r["code"] for r in refus], ["parole_absente"])
         self.assertIn("surcharge", refus[0]["raison"])

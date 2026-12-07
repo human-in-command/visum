@@ -61,20 +61,23 @@ PHRASE_MARQUE = phrases_marque()
 
 
 def source_parole(ligne):
-    """Référence de la parole du titulaire qui porte une décision ou une leçon (« fil 12 msg 34 », « notes 42 »),
-    « (non vérifiée) » ajouté si elle ne l'est pas ; None sans parole (pur). `ligne` : colonnes `parole_*` jointes."""
+    """Référence de la parole du titulaire qui porte une décision ou une leçon (« fil 12 msg 34 », « notes 42 »,
+    « déclarée : oral, 07/12 »), « (non vérifiée) » ajouté si elle ne l'est pas — un accord déclaré le dit déjà ;
+    None sans parole (pur). `ligne` : colonnes `parole_*` jointes."""
     if not ligne.get("parole_id"):
         return None
     from . import paroles
-    texte = paroles.libelle({"source": ligne.get("parole_source"), "canal_fil": ligne.get("parole_fil"),
-                             "canal_msg": ligne.get("parole_msg"), "ref_externe": ligne.get("parole_ref")})
-    if ligne.get("parole_statut") != "verifiee":
+    parole = {"source": ligne.get("parole_source"), "canal_fil": ligne.get("parole_fil"),
+              "canal_msg": ligne.get("parole_msg"), "ref_externe": ligne.get("parole_ref"),
+              "citation": ligne.get("parole_citation")}
+    texte = paroles.libelle(parole)
+    if ligne.get("parole_statut") != "verifiee" and not paroles.est_declaree(parole):
         texte += " (%s)" % i18n.t("accueil.parole_non_verifiee")
     return texte
 
 
 _COLONNES_PAROLE = ("pa.source AS parole_source, pa.canal_fil AS parole_fil, pa.canal_msg AS parole_msg, "
-                    "pa.ref_externe AS parole_ref, pa.statut_verif AS parole_statut")
+                    "pa.ref_externe AS parole_ref, pa.statut_verif AS parole_statut, pa.citation AS parole_citation")
 
 
 def phrase_ligne(l):

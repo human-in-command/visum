@@ -1457,6 +1457,7 @@
   "de_titulaire": "from_owner",
   "decidee": "decided",
   "decision_dite_par_titulaire": "decision_stated_by_owner",
+  "declaree": "declared",
   "decliner": "decline",
   "deduit": "inferred",
   "defaut": "default",

@@ -45,7 +45,7 @@ def cmd_reagir(con, args, ctx):
     message, canal = se._message(con, args["message"])
 
     mode = se._mode(con, ctx, canal, message)
-    mandat = depot.un(con, "SELECT m.*, p.statut_verif AS parole_statut FROM mandat m "
+    mandat = depot.un(con, "SELECT m.*, p.statut_verif AS parole_statut, p.source AS parole_source FROM mandat m "
                            "LEFT JOIN parole p ON p.id=m.parole_id WHERE m.id=?",
                       (mode["mandat_id"],)) if mode["mandat_id"] else None
     garde_membres, _ = se._garde(con, canal["id"])
@@ -66,7 +66,8 @@ def cmd_reagir(con, args, ctx):
     demande = {"mode": mode, "auto_suspendu": depot.reglage(con, "auto_suspendu", "0") == "1", "parole": parole,
                "mandat": mandat, "type_cible": cible, "chat_individuel": canal["type"] in ("chat_1a1", "notes"),
                "membres_vus": membres_vus, "membres_attendus": attendus,
-               "membres_pre_flight": groupe_sans_garde, "maintenant": maintenant}
+               "membres_pre_flight": groupe_sans_garde, "maintenant": maintenant,
+               "verification": paroles.verification(ctx.conf)}
     refus += regles.controler_reaction(demande) + controles_locaux_reaction(canal, message)
     # ----: pre-flight d'action `reaction`, lié à la réaction (et à son sens), au canal et au message
     texte_pf = pfl.texte_de_reaction(reaction, retirer)

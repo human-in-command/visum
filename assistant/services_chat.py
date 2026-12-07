@@ -475,7 +475,7 @@ def envoyer(con, args, ctx):
     types_garde = se._types_garde(con, canal["id"])
     surcharge, refus_marque, parole_marque = se.surcharge_marque(con, ctx, args, marque_defaut, types_garde, canal["type"])
     mode = dict(mode, marque=surcharge or marque_defaut)
-    mandat = depot.un(con, "SELECT m.*, p.statut_verif AS parole_statut FROM mandat m "
+    mandat = depot.un(con, "SELECT m.*, p.statut_verif AS parole_statut, p.source AS parole_source FROM mandat m "
                            "LEFT JOIN parole p ON p.id=m.parole_id WHERE m.id=?",
                       (mode["mandat_id"],)) if mode["mandat_id"] else None
     garde_membres, termes = se._garde(con, canal["id"])
@@ -491,7 +491,8 @@ def envoyer(con, args, ctx):
         mode, depot.reglage(con, "auto_suspendu", "0") == "1", cible,
         prop and {"etat": prop["etat"], "parole_id": reponse and reponse["parole_id"],
                   "reponse": reponse and reponse["reponse"]},
-        parole, mandat, False, membres_vus, attendus, termes, texte, 0, maintenant)
+        parole, mandat, False, membres_vus, attendus, termes, texte, 0, maintenant,
+        verification=paroles.verification(ctx.conf))
     demande["chat_individuel"] = not pseudo and canal["type"] == "chat_1a1"
     html = se.html_message(texte, mode["marque"], mode["texte_marque"])
     refus = regles.controler_envoi(demande) + se.controles_locaux(canal, texte, mode, html) + refus_marque

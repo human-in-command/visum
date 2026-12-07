@@ -127,7 +127,9 @@ class TestCanalDeParole(unittest.TestCase):
 
     def test_reference_et_libelle(self):
         self.assertEqual(paroles.lire_reference("sms 1700.42"), ("sms", "1700.42"))
-        self.assertEqual(paroles.exiger(None, None, "sms 1700.42"), 7)
+        conf = configparser.ConfigParser()
+        conf.read_dict({"approval": {"verify": "notes"}})      # un canal de parole local vérifie : mode vérifié
+        self.assertEqual(paroles.exiger(None, cli.Contexte(conf), "sms 1700.42"), 7)
         self.assertEqual(paroles.libelle({"source": "sms", "ref_externe": "1700.42", "canal_msg": 3}), "sms 1700.42")
 
     def test_bridge_et_notes_inchanges(self):

@@ -1,18 +1,57 @@
-"""Owner consent (`--parole`): every owner-authorized write requires a verified reference.
+"""Owner consent (`--approval`): every owner-authorized write cites the owner's approval.
 
-`exiger(con, ctx, reference)` is the single verification gate across all services:
-- Bridge mode (`[notification] mode = bridge`): `fil N msg M` / `thread N msg M` / `channel N msg M` / `N/M`,
-  verified via `pont.read(conf, channel, message_id)` against `[bridge] owner_author` and cached in `parole`.
-- Self-notes chat (`notes <id>`): verified locally against the SQLite database without any external bridge,
-  stored with `canal_fil=0`, `canal_msg=<message.id>`, `source='notes'`, `ref_externe=<external_ref>`.
+`exiger(con, ctx, reference)` is the single gate across all services. What it does depends on `[approval] verify`:
+- `none` (default): the approval is DECLARED by the agent. Any non-empty text (« thread 12 msg 34 »,
+  « oral, 07/12 ») is recorded as given, one `parole` row per declaration, and NOT verified: `source='declaree'`,
+  `statut_verif='non_verifiee'`, `citation=<text>`, `canal_fil=-1`, `canal_msg=<sequence>`. Visum then guards
+  against mistakes (sealed text, recipients, thread that moved, single send), not against a malicious agent.
+- `notes`: verified in the owner's self-notes chat (`notes <id>`), locally against SQLite, stored with
+  `canal_fil=0`, `canal_msg=<message.id>`, `source='notes'`, `ref_externe=<external_ref>`. Thread references are
+  refused.
+- `bridge`: `notes <id>` as above; with `[notification] mode = bridge`, also `fil N msg M` / `thread N msg M` /
+  `channel N msg M` / `N/M`, verified via `pont.read(conf, channel, message_id)` against `[bridge] owner_author`
+  and cached in `parole`.
+Whether a stored approval authorizes a write is `regles.parole_acceptee(parole, verification)`: verified, or
+declared while `verify = none`.
 """
 from typing import NamedTuple
 
 from . import config, i18n, notification, pont
-from .erreurs import ErreurExterne, Refus
+from .erreurs import ErreurExterne, ErreurUsage, Refus
 from .noyau import depot, regles, temps
 
 SEUIL_ID_GRAPH = 10         # `notes N`: >= 10 digits = external message id; else local `message.id`
+
+VERIFICATIONS = ("none", "notes", "bridge")     # `[approval] verify`; `none` = declared approval (default)
+DECLAREE = regles.SOURCE_DECLAREE               # `parole.source` of a declared approval
+FIL_DECLAREE = -1                               # `parole.canal_fil` of a declared approval (bound to no thread)
+
+# one statement, so two concurrent declarations never get the same `canal_msg`
+SQL_DECLARER = ("INSERT INTO parole (canal_fil, canal_msg, citation, statut_verif, source) "
+                "SELECT ?, COALESCE(MAX(canal_msg), 0) + 1, ?, 'non_verifiee', ? FROM parole WHERE canal_fil=?")
+
+
+def verification(conf):
+    """`[approval] verify`: `none` (default, declared approval) | `notes` | `bridge`. Unknown value: ErreurUsage."""
+    v = (conf.get("approval", "verify", fallback="none") or "none").strip().lower()
+    if v not in VERIFICATIONS:
+        raise ErreurUsage(i18n.t("erreur.approval.verify_inconnu", valeur=v, valeurs=" | ".join(VERIFICATIONS)),
+                          code="config_invalide")
+    return v
+
+
+def est_declaree(parole):
+    """True for an approval declared by the agent, recorded without verification (pure)."""
+    return bool(parole) and parole.get("source") == DECLAREE
+
+
+def declarer(con, reference):
+    """Record a declared approval (`[approval] verify = none`): the text as given, not verified; empty text: Refus.
+    Returns the new `parole.id`. Each declaration is its own row, dated by `cree_le`."""
+    texte = "" if reference is None else str(reference)
+    if not texte.strip():
+        raise Refus("parole_absente", i18n.t("refus.parole.absente_declaree"), i18n.t("regle.parole_titulaire"))
+    return con.execute(SQL_DECLARER, (FIL_DECLAREE, texte, DECLAREE, FIL_DECLAREE)).lastrowid
 
 _REFUS_PAR_STATUT = {
     "introuvable": ("parole_non_verifiee", "refus.parole.introuvable"),
@@ -37,15 +76,18 @@ def est_notes(parole):
 
 
 def sans_fil(parole):
-    """True for a consent row coming from a local/non-bridge channel such as `notes` (pure)."""
-    return bool(parole) and parole.get("source") in CANAUX_PAROLE
+    """True for a consent row bound to no bridge thread: a local channel such as `notes`, or a declared approval
+    (pure)."""
+    return bool(parole) and (parole.get("source") in CANAUX_PAROLE or est_declaree(parole))
 
 
 def libelle(parole):
     """Human-readable consent reference: `fil N msg M` (French) / `thread N msg M` (English), both parsed back by
-    `lire_reference`, or `<channel> <external_id>` (pure)."""
+    `lire_reference`, `<channel> <external_id>`, or `declared: <text as given>` (pure)."""
     if not parole:
         return None
+    if est_declaree(parole):
+        return i18n.t("paroles.libelle_declaree", texte=parole.get("citation") or "")
     if sans_fil(parole):
         return "%s %s" % (parole["source"], parole.get("ref_externe") or parole["canal_msg"])
     mot = "fil" if i18n.langue() == "fr" else "thread"
@@ -174,10 +216,25 @@ enregistrer_canal_parole("notes", controler_notes)
 
 
 def exiger(con, ctx, reference, verifier=True, lanceur=None):
-    """Return a verified `parole.id`, or raise Refus."""
+    """Return the `parole.id` of the owner's approval backing a write, or raise Refus.
+    `[approval] verify = none` (default): declared, recorded as given, not verified (`declarer`).
+    `notes` / `bridge`: verified (`exiger_verifiee`)."""
+    v = verification(ctx.conf)
+    if v == "none":
+        return declarer(con, reference)
+    return exiger_verifiee(con, ctx, reference, verifier=verifier, lanceur=lanceur, fil_permis=v == "bridge")
+
+
+def exiger_verifiee(con, ctx, reference, verifier=True, lanceur=None, fil_permis=True):
+    """Return a verified `parole.id` (`notes <id>`, or a bridge thread reference), or raise Refus.
+    `fil_permis=False` (`[approval] verify = notes`): thread references are refused, only local channels count.
+    `approval verify` calls it directly: an explicit bridge verification, whatever `[approval] verify` says."""
     fil, msg = lire_reference(reference)
     if fil in CANAUX_PAROLE:
         return CANAUX_PAROLE[fil].controler(con, ctx, msg)["id"]
+    if not fil_permis:
+        raise Refus("parole_hors_mode", i18n.t("refus.parole.hors_mode_notes", ref=str(reference).strip()),
+                    i18n.t("regle.parole_titulaire"))
     refuser_fil_sans_pont(ctx.conf, reference)
     if not verifier:
         existante = depot.un(con, "SELECT * FROM parole WHERE canal_fil=? AND canal_msg=?", (fil, msg))
@@ -205,7 +262,7 @@ def refus_liaison_decision(parole, fil_titulaire, canal_msg_proposition, deja_ut
     """Refusals (list) for a consent deciding a proposal (pure)."""
     refus = []
     regle = i18n.t("regle.parole_liaison")
-    if canal_msg_proposition is not None:
+    if canal_msg_proposition is not None and not est_declaree(parole):     # declared: no thread, no date to check
         if sans_fil(parole):
             if not _notes_posterieure(parole, question_le):
                 refus.append({"code": "parole_anterieure", "regle": regle,
