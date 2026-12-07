@@ -5,7 +5,7 @@
 Accesses a Google account's emails through the Gmail API **and all accessible Google Calendars** (primary + shared calendars) through the Google Calendar API v3, using only the Python standard library. Same pre-flight gate, same authorization proofs (`--approval`), same mandates.
 No email is sent unattended, and **by default nothing is sent at all**: the application only creates drafts.
 
-**Not yet verified on a live Google account**: everything is proven by unit tests against an API double. The first live sign-in serves as acceptance testing.
+Collection runs on a live Google account. The repository's tests run against an API double: they never call Google.
 
 ## 1. Unified Multi-Space / Multi-Account Configuration
 

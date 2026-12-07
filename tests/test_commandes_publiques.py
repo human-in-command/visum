@@ -179,7 +179,7 @@ class TestReferenceDesErreurs(unittest.TestCase):
 
     # README, site and the agents' guide (and their French versions) send the reader to the reference.
     RENVOIS = ("README.md", "AGENTS.md", "docs/REFERENCE.md", "site/index.html", "skills/visum/SKILL.md",
-               "docs/fr/README.fr.md", "docs/fr/AGENTS.fr.md")
+               "docs/fr/README.fr.md", "docs/fr/REFERENCE.fr.md", "docs/fr/AGENTS.fr.md")
 
     @classmethod
     def setUpClass(cls):
@@ -214,6 +214,37 @@ class TestReferenceDesErreurs(unittest.TestCase):
                         fautes.append("%s: visum %s -> %s" % (c.public, commande, x))
         self.assertEqual(fautes, [])
         self.assertGreater(sum(1 for c in erreurs.CATALOGUE for _ in citations(c.fix)), 20)    # not blind
+
+
+def plan(texte):
+    """The outline of a Markdown page: the level of each heading, in order, and the number of fenced code blocks.
+    Lines inside a fenced block are not headings (`# comment` in a shell example)."""
+    niveaux, blocs, dans_bloc = [], 0, False
+    for ligne in texte.splitlines():
+        if ligne.lstrip().startswith("```"):
+            dans_bloc = not dans_bloc
+            blocs += not dans_bloc
+            continue
+        m = re.match(r"(#{1,6}) ", ligne)
+        if m and not dans_bloc:
+            niveaux.append(len(m.group(1)))
+    return niveaux, blocs
+
+
+class TestPariteFrancaise(unittest.TestCase):
+    """The French README is a translation of the English one: same sections in the same order, same examples."""
+
+    PAIRES = (("README.md", "docs/fr/README.fr.md"),)
+
+    def test_same_outline(self):
+        for en, fr in self.PAIRES:
+            self.assertEqual(plan((RACINE / fr).read_text(encoding="utf-8")),
+                             plan((RACINE / en).read_text(encoding="utf-8")), fr)
+
+    def test_outline_is_not_blind(self):
+        texte = "## A\n### B\n```bash\n# not a heading\n```\n#### C\n```\nx\n```\n#tag\n"
+        self.assertEqual(plan(texte), ([2, 3, 4], 2))
+        self.assertGreater(len(plan((RACINE / "README.md").read_text(encoding="utf-8"))[0]), 20)
 
 
 if __name__ == "__main__":

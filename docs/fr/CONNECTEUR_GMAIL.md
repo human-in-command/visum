@@ -5,8 +5,8 @@
 Mails d'un compte Google par l'API Gmail **et tous les agendas Google accessibles** (agenda principal + agendas partagés) par l'API Google Calendar v3, bibliothèque standard seule. Mêmes pre-flight, mêmes paroles (`--approval`), mêmes mandats.
 Aucun mail ne part seul, et **par défaut rien ne part du tout** : l'application ne crée que des brouillons.
 
-**Jamais vérifié sur un compte Google réel** : tout est prouvé par des tests contre un double de l'API. La première
-connexion est la recette.
+La collecte tourne sur un compte Google réel. Les tests du dépôt, eux, se jouent contre un double de l'API : ils
+n'appellent jamais Google.
 
 ## 1. Configuration unifiée multi-espaces / multi-comptes
 

@@ -1,4 +1,4 @@
-> 🇫🇷 [Version française](fr/README.fr.md)
+> 🇫🇷 [Version française](fr/REFERENCE.fr.md)
 
 # Visum — Technical Reference & CLI Catalog
 

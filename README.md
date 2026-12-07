@@ -401,7 +401,7 @@ Every code, its family, exit code and fix: [`docs/ERRORS.md`](docs/ERRORS.md) (g
 |---|---|
 | [Showcase (EN / FR)](https://human-in-command.github.io/visum/) | Visual walkthrough of Visum's five real-world situations, memory dossier, and visa gate |
 | [skills/visum/SKILL.md](skills/visum/SKILL.md) | Ready-to-use Agent Skill for Claude Code, Cursor, Gemini, Codex, and GitHub Copilot |
-| [docs/REFERENCE.md](docs/REFERENCE.md) | Full technical reference, complete CLI catalog, and internal architecture ([FR](docs/fr/README.fr.md)) |
+| [docs/REFERENCE.md](docs/REFERENCE.md) | Full technical reference, complete CLI catalog, and internal architecture ([FR](docs/fr/REFERENCE.fr.md)) |
 | [GETTING_STARTED.md](GETTING_STARTED.md) | Day-1 onboarding, progressive adoption, and mandate workflow ([FR](docs/fr/DEMARRER.md)) |
 | [INSTALL.md](INSTALL.md) | Step-by-step installation for macOS & Windows + Entra ID IT request template ([FR](docs/fr/INSTALLER.md)) |
 | [TRIGGERS.md](TRIGGERS.md) | Wake-up modes (`notes`, `command`, `bridge` JSON contract) and scheduling ([FR](docs/fr/DECLENCHEMENT.md)) |
