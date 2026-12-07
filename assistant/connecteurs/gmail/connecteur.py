@@ -4,7 +4,9 @@ Lecture : collecte des mails (hors brouillons, spam, corbeille), lecture d'un ma
 Écriture : TOUJOURS un brouillon d'abord (`drafts.create`), relu (`format=raw`) et comparé à la déclaration du
 pre-flight ; l'envoi (`drafts.send`) n'a lieu que si les réglages en base disent `ENVOI=direct`. Aucune écriture n'est rejouée.
 
-Gmail n'a ni chat, ni réaction, et l'agenda Google n'est pas couvert : ces fonctions refusent clairement.
+Agenda : Google Calendar (`agenda.py`), les agendas retenus par `agendas` (`*` : tous les visibles), lus et écrits quand le
+jeton porte la portée `calendar`.
+Gmail n'a ni chat, ni réaction : ces fonctions refusent clairement.
 Curseurs : {"v": 1, "mails_vus": [id, …]} (récents d'abord).
 """
 import base64

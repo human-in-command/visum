@@ -5,8 +5,10 @@ envoi. Son nom (`NOM`) est aussi la valeur de `canal.systeme`, `identite.systeme
 
 - connecteurs livrés avec l'application : `INTEGRES` (nom -> module, importé à la demande seulement) ;
 - un autre : `enregistrer(nom, module_ou_chemin)`, ou `[connecteur] module = mon.paquet.connecteur` dans assistant.ini ;
-- un seul connecteur est ACTIF à la fois (`configurer`) : un second compte = une seconde instance (sa configuration et sa
-  base), pas encore plusieurs connecteurs dans la même.
+- le connecteur « actif » (`configurer`, `systeme`, `actif`) n'est que celui PAR DÉFAUT : le fournisseur du premier
+  `[compte.*]` (sinon `[connecteur] module`), pour ce qui ne vise ni compte ni objet. Plusieurs comptes et connecteurs
+  vivent dans la même instance (même configuration, même base) : `connecteurs/__init__.py` charge par `charger(nom)` le
+  connecteur de chaque compte ou de l'objet visé.
 
 Ce module est le seul, hors de `connecteurs/<nom>/`, qui connaisse un connecteur par son nom.
 """

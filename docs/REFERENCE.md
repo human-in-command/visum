@@ -38,7 +38,7 @@ visum [--json] <object> <verb> [options]
 - `0` — success
 - `2` — usage / configuration error
 - `3` — **guardrail refusal** (policy, pre-flight, members, missing authorization, etc.)
-- `4` — external system error (Microsoft Graph, Gmail, or `ChannelBridge`); `write_uncertain`: a write may have left
+- `4` — external connector or bridge error (Microsoft Graph, Gmail, IMAP/SMTP, or `ChannelBridge`); `write_uncertain`: a write may have left
 - `5` — not found (message, person, pre-flight, proposal…)
 - `6` — conflict or stale state (pre-flight expired, conversation moved, object not in the needed state)
 - `7` — authentication (token absent or expired: the owner reconnects with `visum connection`)
@@ -155,9 +155,13 @@ In `bridge` mode, `assistant/pont.py` invokes an external executable (`[bridge] 
 
 ## Connectors
 
-Microsoft 365 is the default connector (`[connecteur] module = m365`), isolated behind `assistant/connecteurs/base.py` and `assistant/connecteurs/registre.py`:
+The default connector is the provider of the first `[compte.*]`, else `[connecteur] module`, else Microsoft 365 (`m365`). Connectors are isolated behind `assistant/connecteurs/base.py` (contract), `assistant/connecteurs/registre.py` (known connectors) and `assistant/connecteurs/__init__.py` (spaces, accounts, the connector of an account):
 - **Microsoft 365** (`m365`): Teams 1-on-1/group chats, notes chat, Outlook mail (read, reply, forward, create, drafts, attachments), Calendar (read, conflicts, respond, blocks, meetings).
-- **Gmail** (`gmail`): email-only connector on a separate instance, draft-only by default (`ENVOI=brouillon`). See [`docs/GMAIL_CONNECTOR.md`](GMAIL_CONNECTOR.md).
+- **Gmail** (`gmail`): Gmail mail and Google Calendar (the calendars chosen by `agendas`, `*` for every visible one; reads, and writes through the same pre-flight), draft-only by default (`envoi_mode = brouillon`). See [`docs/GMAIL_CONNECTOR.md`](GMAIL_CONNECTOR.md).
+- **IMAP / SMTP** (`imap`): standard mailboxes, draft-only by default. See [`docs/IMAP_CONNECTOR.md`](IMAP_CONNECTOR.md).
+- **Demo** (`demo`): the trial database of `visum demo` only; calls nothing, sends nothing.
+- **Several accounts and connectors in one instance**: one database and one `assistant.ini`, with `[espace.<slug>]` (category, hours, pause with `actif = 0`) and `[compte.<slug>]` (`espace`, `provider`, `identifiant`, `envoi_mode`). Collection passes every active account with per-account error isolation; `--space`, `--category`, `--account`, `--tool` and `--connector` filter it. An operation on an existing object (reply, attachment, event) goes to the account that holds it. A single-connector configuration (`[connecteur] module = m365|gmail`) is still read.
+- **Not done yet**: `ref_message` and `event_ref` are unique across the whole database, not per connector.
 
 ## Routing: who handles a topic?
 
@@ -202,10 +206,13 @@ assistant/noyau/               Pure functional core (no I/O):
                                  reactions.py, echanges.py, style.py, recherche.py,
                                  apprentissage.py, fusion.py, inventaire.py, routage.py,
                                  emetteur.py, texte.py, temps.py, noms.py, tire.py
-assistant/connecteurs/         base.py (contract), registre.py (active connector)
+assistant/connecteurs/         __init__.py (spaces, accounts, connector of an account), base.py (contract),
+                               registre.py (known connectors, default connector)
 assistant/routeurs/            registre.py (active router, contract), base.py (database), commande.py (external)
 assistant/connecteurs/m365/    auth, connexion, graph, analyse (pure), connecteur
-assistant/connecteurs/gmail/   auth, connexion (OAuth PKCE), api, analyse (pure), connecteur
+assistant/connecteurs/gmail/   auth, connexion (OAuth PKCE), api, agenda, analyse (pure), connecteur
+assistant/connecteurs/imap/    auth, analyse (pure), connecteur
+assistant/connecteurs/demo/    trial-database connector (`visum demo`): calls nothing, sends nothing
 assistant/                     cli.py, collecte.py, historique.py, pont.py, notification.py,
                                paroles.py, sauvegarde.py, plateforme.py, embeddings.py,
                                i18n.py, locales/{en,fr}.json, services_*.py (command handlers)

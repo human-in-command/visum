@@ -597,7 +597,8 @@ poste_principal =       ; nom de ce poste, rangé en premier (défaut : nom d'h�
 
 ## Connecteurs
 
-Microsoft 365 est le **connecteur par défaut**, pas le cœur. Hors de `connecteurs/<nom>/`, aucun module n'en importe un :
+Le connecteur par défaut est le fournisseur du premier `[compte.*]`, sinon `[connecteur] module`, sinon Microsoft 365 (`m365`) ;
+aucun connecteur n'est le cœur. Hors de `connecteurs/<nom>/`, aucun module n'en importe un :
 tout passe par `connecteurs/registre.py` et `connecteurs/__init__.py`.
 
 - **Connecteurs livrés** : `m365` (Teams 1-à-1, groupes et chat de notes ; mails Outlook ; agenda), `gmail` (mails Gmail et
