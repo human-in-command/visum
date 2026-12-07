@@ -260,7 +260,7 @@ def cmd_mandat_poser(con, args, ctx):
             raise ErreurUsage(i18n.t("msg.services_regles.expires_at_bad_date"))
     else:
         expire = None
-    parole_id = paroles.exiger(con, ctx, args["parole"]) if args.get("parole") else None
+    parole_id = paroles.exiger(con, ctx, args["parole"]) if paroles.donnee(args.get("parole")) else None
     origine = args.get("origine") or ("titulaire" if parole_id else "assistant")
     if origine == "titulaire" and not parole_id:
         raise ErreurUsage(i18n.t("msg.services_regles.owner_origin_needs_approval"))
@@ -460,8 +460,14 @@ def _etat_auto(con, ctx):
 
 
 def cmd_auto_suspendre(con, args, ctx):
-    """Coupe tout envoi automatique. Sans parole : c'est le sens prudent (la reprise, elle, exige la parole)."""
-    parole_id = paroles.exiger(con, ctx, args["parole"]) if args.get("parole") else None
+    """Coupe tout envoi automatique. Sans parole : c'est le sens prudent (la reprise, elle, exige la parole).
+    Seule exception à « un --approval vide est refusé » : le coupe-circuit ne doit jamais échouer ; un --approval vide
+    ou blanc est ignoré, avec un avertissement."""
+    reference = args.get("parole")
+    if paroles.donnee(reference) and not str(reference).strip():
+        ctx.avertir(i18n.t("warn.auto.parole_vide_ignoree"))
+        reference = None
+    parole_id = paroles.exiger(con, ctx, reference) if paroles.donnee(reference) else None
     depot.poser_reglage(con, "auto_suspendu", "1", parole_id=parole_id, par=ctx.par)
     return _etat_auto(con, ctx)
 

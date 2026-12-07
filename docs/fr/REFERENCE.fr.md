@@ -68,8 +68,8 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
    la parole du titulaire) ; répondre, préciser, aider reste libre. Pas de détection automatique d'engagement (aucune n'est fiable) :
    la déclaration est celle de l'agent, revérifiée à l'envoi contre le mandat.
    **Qualification à chaud (`qualification_required`)** : lorsqu'un `preflight open` vise un interlocuteur inconnu ou non qualifié (confiance absente / `to_qualify` ou aucun fait de rôle/lien) ou un sujet nouveau non cadré, Visum déduit et pré-remplit des propositions à partir des indices déjà en base (domaine interne/externe, même nom de famille, `tu`/`vous` observé dans les échanges, espace `pro`/`personal`) et rend `qualification_required` (propositions, questions concises et commandes prêtes). Avec `[preflight] qualification_a_chaud = 1` (ou par espace sous `[espace.<slug>]`), `preflight open` bloque en code de sortie `3` (`code: "qualification_requise"`) jusqu'à confirmation — sauf soupape d'urgence `--qualify-later` (trace un avertissement explicite).
-7. **Une session neuve part de la base seule** : `visum welcome [--short]` (rôle, phase, interrupteur, mandats en langage
-   clair, réveils, à-traiter, décisions, leçons, personnes clés, styles à valider, envois incertains, règles d'urgence,
+7. **Une session neuve part de la base seule** : `visum welcome [--short]` (rôle, phase, interrupteur, mode d'accord
+   (`approval_verify` : `[approval] verify`), mandats en langage clair, réveils, à-traiter, décisions, leçons, personnes clés, styles à valider, envois incertains, règles d'urgence,
    mode d'emploi du pre-flight). Lecture pure. Le titulaire y est nommé par son compte (`/me`, réglage `titulaire_nom`
    posé par la collecte), jamais par une constante.
 

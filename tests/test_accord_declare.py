@@ -347,5 +347,97 @@ class TestControles(unittest.TestCase):
         self.assertEqual(codes(paroles.refus_liaison_surcharge(DECLAREE, None, True)), ["parole_deja_utilisee"])
 
 
+class TestAccordVide(unittest.TestCase):
+    """Un `--approval` donné vide ou blanc : un seul `approval_missing`, jamais confondu avec un `--approval` absent."""
+
+    def test_donnee(self):
+        self.assertFalse(paroles.donnee(None))
+        for ref in ("", "   ", "\t", "oral"):
+            self.assertTrue(paroles.donnee(ref), repr(ref))
+
+    def test_reaction_et_agenda_un_seul_refus(self):
+        for controler in (regles.controler_reaction, regles.controler_agenda):
+            d = {"mode": mode(), "parole": None, "type_cible": "chat", "membres_vus": ["a@example.com"],
+                 "membres_attendus": ["a@example.com"], "verification": "none"}
+            self.assertEqual(codes(controler(d)), ["parole_absente"], controler.__name__)     # absent : inchangé
+            self.assertEqual(codes(controler(dict(d, parole_refusee=True))), [], controler.__name__)
+
+    def test_mail_pas_de_proposition_absente(self):
+        d = {"operation": "repondre", "mode": mode(), "parole": None, "destinataires": {"to": ["a@example.com"]},
+             "verification": "none"}
+        self.assertEqual(codes(mp.controler_mail(d)), ["proposition_absente"])                 # absent : inchangé
+        self.assertEqual(codes(mp.controler_mail(dict(d, parole_refusee=True))), [])
+        auto = dict(d, mode=mode("auto"), parole_refusee=True)          # le mail n'est jamais automatique : dit
+        self.assertEqual(codes(mp.controler_mail(auto)), ["mail_auto_interdit"])
+
+    def test_porte_puis_regles(self):
+        """Ce que composent `react`, `agenda` et `mail` : le refus de la porte, puis les règles averties."""
+        for v, ref in (("none", "   "), ("none", ""), ("notes", "  ")):
+            with self.assertRaises(Refus) as e:
+                paroles.exiger_ligne(Piege(), ctx(v), ref, simuler=True)
+            refus = e.exception.refus
+            d = {"mode": mode(), "parole": None, "parole_refusee": True, "type_cible": "chat",
+                 "membres_vus": ["a@example.com"], "membres_attendus": ["a@example.com"], "verification": v}
+            for total in (refus + regles.controler_reaction(d), refus + regles.controler_agenda(d),
+                          refus + mp.controler_mail(dict(d, operation="repondre",
+                                                         destinataires={"to": ["a@example.com"]}))):
+                self.assertEqual(codes(total), ["parole_absente"], (v, ref))
+
+    def test_coupe_circuit_jamais_bloque(self):
+        """`auto suspend` : seule exception, un --approval vide est ignoré (avertissement) ; le coupe-circuit coupe."""
+        from assistant import services_regles as sr
+        for ref, attendu, averti in ((None, None, False), ("  ", None, True), ("", None, True), ("oral", 41, False)):
+            c = ctx()
+            with mock.patch.object(sr.depot, "poser_reglage") as poser, \
+                    mock.patch.object(sr, "_etat_auto", return_value={}):
+                sr.cmd_auto_suspendre(ConLecture(), {"parole": ref}, c)
+            poser.assert_called_once()
+            self.assertEqual(poser.call_args.args[1:3], ("auto_suspendu", "1"), repr(ref))
+            self.assertEqual(poser.call_args.kwargs["parole_id"], attendu, repr(ref))
+            self.assertEqual(bool(c.avertissements), averti, repr(ref))
+
+    def test_parole_facultative_vide_refusee(self):
+        from assistant import services_memoire
+        self.assertIsNone(services_memoire._parole(Piege(), ctx(), None))               # absente : aucune parole
+        for ref in ("", "  "):
+            with self.assertRaises(Refus) as e:
+                services_memoire._parole(Piege(), ctx(), ref)
+            self.assertEqual(e.exception.code, "parole_absente")
+
+
+class TestAccueilEtAides(unittest.TestCase):
+    def test_ligne_du_mode(self):
+        for langue in ("en", "fr"):
+            with en(langue):
+                for v in ("none", "notes", "bridge"):
+                    ligne = services_accueil.ligne_accord(conf(v))
+                    self.assertTrue(ligne.startswith(v + " — "), (langue, ligne))
+                    self.assertNotIn("\n", ligne)
+                self.assertEqual(services_accueil.ligne_accord(conf()), services_accueil.ligne_accord(conf("none")))
+        with self.assertRaises(ErreurUsage):
+            services_accueil.ligne_accord(conf("oui"))
+
+    def test_cle_publique(self):
+        from assistant import i18n
+        self.assertEqual(i18n.nom_en("keys", "verification_accord"), "approval_verify")
+
+    def test_aides_de_approval(self):
+        """Toute aide de `--approval` dit « où et quand » le titulaire a dit oui, jamais le seul « fil N msg M »."""
+        from assistant import cli, i18n
+        vues = []
+        for nom, c in cli.charger_commandes().items():
+            for spec in c.get("args", []):
+                drapeaux = (spec[0],) if isinstance(spec[0], str) else spec[0]
+                if "--parole" not in drapeaux:
+                    continue
+                for langue, attendu in (("en", "where and when"), ("fr", "où et quand")):
+                    aide = i18n.t_arg(drapeaux, spec[1].get("help"), langue_cible=langue, commande=nom)
+                    if aide:
+                        vues.append(nom)
+                        self.assertIn(attendu, aide, (nom, langue, aide))
+        for nom in ("envoyer", "reagir", "mail repondre", "agenda creer", "proposition decider"):
+            self.assertIn(nom, vues)
+
+
 if __name__ == "__main__":
     unittest.main()

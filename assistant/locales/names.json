@@ -1225,6 +1225,7 @@
   "validees_telles_quelles": "validated_as_is_count",
   "vecteurs": "vectors",
   "verdict_brut": "raw_verdict",
+  "verification_accord": "approval_verify",
   "verification_brouillon": "draft_verification",
   "verifiee": "verified",
   "verifiee_le": "verified_at",

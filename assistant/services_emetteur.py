@@ -100,5 +100,5 @@ COMMANDES = [
      "args": [("--a-sec", {"action": "store_true", "help": "write nothing"})], "fn": emetteur_reprendre},
     {"nom": "message emetteur", "aide": "correct who wrote a message (owner's approval required for `owner`)",
      "args": [("id", {}), ("--valeur", {"required": True, "choices": CORRIGEABLES}),
-              ("--parole", {"help": "\"thread N msg M\" or \"notes ID\" (required for owner)"})], "fn": message_emetteur},
+              ("--parole", {"help": "the owner's approval (required for owner)"})], "fn": message_emetteur},
 ]

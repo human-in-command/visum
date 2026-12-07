@@ -41,6 +41,12 @@ def verification(conf):
     return v
 
 
+def donnee(reference):
+    """True when `--approval` was given, even empty or blank (pure). Given, it goes through the gate, which refuses an
+    empty one once (`parole_absente`); only an absent `--approval` (None) means « no approval »."""
+    return reference is not None
+
+
 def est_declaree(parole):
     """True for an approval declared by the agent, recorded without verification (pure)."""
     return bool(parole) and parole.get("source") == DECLAREE

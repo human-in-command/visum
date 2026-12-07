@@ -79,7 +79,7 @@ def exiger_systeme_lien(systeme, con=None):
 # ---------------------------------------------------------------- aides base
 def _parole(con, ctx, reference, requise=False):
     """parole_id ; `requise` : exige une parole vérifiée (module paroles du lot S2, importé paresseusement)."""
-    if not reference and not requise:
+    if reference is None and not requise:       # absent; given empty or blank, the gate refuses it once
         return None
     from . import paroles
     return paroles.exiger(con, ctx, reference, verifier=True)
@@ -769,9 +769,10 @@ COMMANDES = [
     {"nom": "note ajouter", "aide": "add a note on a person, folder, topic, message, or channel",
      "args": [("sur", {"help": "<table>:<id>, e.g. person:3"}), ("texte", {}),
               ("--auteur", {"choices": ("assistant", "titulaire")}), ("--source", {}), _PAROLE], "fn": note_ajouter},
-    {"nom": "decision noter", "aide": "log a decision from the owner (verified word required)",
+    {"nom": "decision noter", "aide": "log a decision from the owner (owner's approval required)",
      "args": [("texte", {}), ("--categorie", {"choices": ("conduite", "organisation", "outil", "relation")}),
-              ("--portee", {"help": "<table>:<id>"}), ("--ticket", {}), ("--parole", {"required": True})],
+              ("--portee", {"help": "<table>:<id>"}), ("--ticket", {}),
+              ("--parole", {"required": True, "help": "the owner's approval: where and when they said yes"})],
      "fn": decision_noter},
     {"nom": "decision lister", "aide": "current decisions",
      "args": [("--portee", {"help": "<table>:<id>: the ones of this scope plus the general ones"})],

@@ -55,16 +55,18 @@ def cmd_reagir(con, args, ctx):
     pf_membres = sp.charger(con, args.get("preflight")) if groupe_sans_garde else None
     membres_vus, attendus = se.membres_du_chat(conn, ctx, canal, cible, garde_membres, preflight=pf_membres)
 
-    refus, parole, parole_id = [], None, None
-    if args.get("parole"):
+    refus, parole, parole_id, parole_refusee = [], None, None, False
+    if paroles.donnee(args.get("parole")):          # given, even empty: the gate decides (one refusal)
         try:
             parole = paroles.exiger_ligne(con, ctx, args["parole"], simuler=bool(args.get("simuler")))   # dry run: rien d'écrit
             parole_id = parole["id"]
         except Refus as r:
             refus += r.refus
+            parole_refusee = True
     maintenant = ctx.maintenant()
     demande = {"mode": mode, "auto_suspendu": depot.reglage(con, "auto_suspendu", "0") == "1", "parole": parole,
-               "mandat": mandat, "type_cible": cible, "chat_individuel": canal["type"] in ("chat_1a1", "notes"),
+               "parole_refusee": parole_refusee, "mandat": mandat, "type_cible": cible,
+               "chat_individuel": canal["type"] in ("chat_1a1", "notes"),
                "membres_vus": membres_vus, "membres_attendus": attendus,
                "membres_pre_flight": groupe_sans_garde, "maintenant": maintenant,
                "verification": paroles.verification(ctx.conf)}
@@ -153,7 +155,7 @@ COMMANDES = [
      "args": [("--message", {"type": int, "required": True, "help": "message id in the database (with a Graph identifier)"}),
               ("--reaction", {"required": True, "help": "emoji or like|heart|laugh|surprised|sad|angry"}),
               ("--retirer", {"action": "store_true", "help": "remove the reaction (unsetReaction)"}),
-              ("--parole", {"help": "owner's word (\"thread N msg M\" or \"notes <id>\"): required in proposal mode"}),
+              ("--parole", {"help": "the owner's approval: required in proposal mode"}),
               ("--preflight", {"help": "CONFIRMED pre-flight reference for the reaction action (PF-12): required unless --dry-run"}),
               ("--simuler", {"action": "store_true"})],
      "fn": cmd_reagir},

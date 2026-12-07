@@ -358,7 +358,7 @@ def verifier_liaison(preflight, operation, objet, destinataires, pieces):
 def controler_mail(demande):
     """Liste de TOUS les refus applicables à un mail (transfert, réponse, création) ; vide = autorisé (pur).
 
-    demande : {operation, mode:{envoi, regle_mode_id}, auto_suspendu, proposition, parole, destinataires:{to,cc,bcc},
+    demande : {operation, mode:{envoi, regle_mode_id}, auto_suspendu, proposition, parole, parole_refusee, destinataires:{to,cc,bcc},
                liste_noire:[{adresse,motif}], pieces_non_lues, verification}
     - sur proposition validée par le titulaire OU parole acceptée (`regles.parole_acceptee` : vérifiée, ou déclarée quand
       `verification` vaut `none`), l'outil écrit à qui il faut (plus de limite « mail au titulaire seul ») ; la proposition
@@ -383,7 +383,7 @@ def controler_mail(demande):
             r.append(refus("mail_auto_interdit", i18n.t("mail.auto_interdit"), "mail"))
             if demande.get("auto_suspendu"):
                 r.append(refus("auto_suspendu", i18n.t("regles.auto_suspendu"), "reglage auto_suspendu"))
-        if not prop and not parole:
+        if not prop and not parole and not demande.get("parole_refusee"):   # refused approval: its refusal says why
             r.append(refus("proposition_absente", i18n.t("mail.proposition_absente"), regle_mode))
         elif prop and not prop_ok:
             detail = i18n.t("regles.proposition_deja_envoyee") if prop.get("etat") == "envoyee" else i18n.t("regles.proposition_non_validee_detail")

@@ -431,7 +431,7 @@ def point_8h(con, maintenant):
 
 def _parole_pour(con, ctx, args, source):
     if source == "dit_titulaire":
-        if not args.get("parole"):
+        if not paroles.donnee(args.get("parole")):
             raise ErreurUsage(i18n.t("msg.services_agenda.source_requires_approval"))
         return paroles.exiger(con, ctx, args["parole"])
     return None
@@ -439,7 +439,7 @@ def _parole_pour(con, ctx, args, source):
 
 def cmd_decision(con, args, ctx):
     ev = trouver_evenement(con, args["evenement"], ctx)
-    source = args.get("source") or ("dit_titulaire" if args.get("parole") else "assistant")
+    source = args.get("source") or ("dit_titulaire" if paroles.donnee(args.get("parole")) else "assistant")
     if source not in ("dit_titulaire", "assistant"):
         raise ErreurUsage(i18n.t("msg.services_agenda.source_choices"))
     parole_id = _parole_pour(con, ctx, args, source)          # avant toute écriture
@@ -508,7 +508,7 @@ def cmd_bloc_lier(con, args, ctx):
     if inv["bloc"] or inv["est_organisateur"]:
         raise ErreurUsage(i18n.t("msg.services_agenda.invitation_is_owner", id=inv["id"]))
     statut = "confirme" if args.get("confirme") else "propose"
-    parole_id = paroles.exiger(con, ctx, args["parole"]) if args.get("parole") else None
+    parole_id = paroles.exiger(con, ctx, args["parole"]) if paroles.donnee(args.get("parole")) else None
     if statut == "confirme" and parole_id is None:
         raise ErreurUsage(i18n.t("msg.services_agenda.confirmed_requires_approval"))
     with depot.transaction(con):
@@ -1001,15 +1001,17 @@ def _ecriture(con, args, ctx, operation):
     mandat = depot.un(con, "SELECT m.*, p.statut_verif AS parole_statut, p.source AS parole_source FROM mandat m "
                            "LEFT JOIN parole p ON p.id=m.parole_id WHERE m.id=?",
                       (mode["mandat_id"],)) if mode.get("mandat_id") else None
-    parole, parole_id = None, None
-    if args.get("parole"):
+    parole, parole_id, parole_refusee = None, None, False
+    if paroles.donnee(args.get("parole")):          # given, even empty: the gate decides (one refusal)
         try:
             parole = paroles.exiger_ligne(con, ctx, args["parole"], simuler=bool(args.get("simuler")))   # dry run: rien d'écrit
             parole_id = parole["id"]
         except Refus as r:
             refus += r.refus
+            parole_refusee = True
     demande = {"mode": mode, "auto_suspendu": depot.reglage(con, "auto_suspendu", "0") == "1", "parole": parole,
-               "mandat": mandat, "maintenant": maintenant, "verification": paroles.verification(ctx.conf)}
+               "parole_refusee": parole_refusee, "mandat": mandat, "maintenant": maintenant,
+               "verification": paroles.verification(ctx.conf)}
     refus += regles.controler_agenda(demande)
     refus += [{"code": ag.REFUS_ALERTE[x["code"]], "raison": x["texte"], "regle": i18n.t("msg.services_agenda.rule_agenda_preflight")}
               for x in a["alertes"] if x["gravite"] == "bloquant"]
@@ -1260,7 +1262,7 @@ COMMANDES = [
      "aide": "link an assistant-placed block to the official invitation that replaces it (marks block for removal proposal)",
      "args": [("bloc", {"help": "calendar block id"}), ("invitation", {"help": "invitation event id"}), ("--raison", {}),
               ("--confirme", {"action": "store_true", "help": "link confirmed by owner (requires --parole)"}),
-              ("--parole", {})], "fn": cmd_bloc_lier},
+              ("--parole", {"help": "the owner's approval: where and when they said yes"})], "fn": cmd_bloc_lier},
     {"nom": "agenda blocs", "aide": "assistant blocks, their official invitation, and those to propose for removal",
      "args": [("--tous", {"action": "store_true", "help": "include past blocks"})], "fn": cmd_blocs},
     {"nom": "agenda bloc proposer-retrait", "aide": "log that removing the block was proposed to the owner (database write only)",

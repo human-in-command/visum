@@ -76,6 +76,13 @@ def source_parole(ligne):
     return texte
 
 
+def ligne_accord(conf):
+    """Le mode d'accord actif (`[approval] verify`) en une ligne : le mode tel qu'écrit dans la config (`none`, `notes`,
+    `bridge`), puis ce qu'il veut dire (pur)."""
+    from . import paroles
+    return i18n.t("accueil.accord.%s" % paroles.verification(conf))
+
+
 _COLONNES_PAROLE = ("pa.source AS parole_source, pa.canal_fil AS parole_fil, pa.canal_msg AS parole_msg, "
                     "pa.ref_externe AS parole_ref, pa.statut_verif AS parole_statut, pa.citation AS parole_citation")
 
@@ -166,6 +173,7 @@ def cmd_accueil(con, args, ctx):
         "role": (texte_role[:4] + texte_role[11:]) if court else texte_role,   # le complément local reste en court
         "phase": depot.reglage(con, "phase"),
         "interrupteur_auto": i18n.t("accueil.interrupteur_coupe") if depot.reglage(con, "auto_suspendu") == "1" else i18n.t("accueil.interrupteur_actif"),
+        "verification_accord": ligne_accord(ctx.conf),
         "mandats_actifs": _mandats(con, maintenant),
         "reveils_ouverts": [{"id": r["id"], "motif": r["motif"], "le": p(r["le"]), "pris_en_compte": bool(r["pris_en_compte_le"])}
                             for r in reveils],

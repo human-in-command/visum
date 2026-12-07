@@ -388,7 +388,8 @@ def controler_reaction(demande):
     Mêmes garde-fous qu'un envoi, sans texte, sans marque, sans proposition : la « décision » est soit le mandat (auto),
     soit la parole du titulaire qui dit « réagis » (proposition). Clés : mode, auto_suspendu, parole (ligne `parole` ou None),
     mandat (+ `parole_statut`, `parole_source`), type_cible ('chat' | 'canal_groupe' | autre), chat_individuel, membres_vus,
-    membres_attendus, maintenant, verification (`[approval] verify`, voir `parole_acceptee`). `jamais` refuse toujours ;
+    membres_attendus, maintenant, verification (`[approval] verify`, voir `parole_acceptee`), parole_refusee (un
+    `--approval` donné que la porte a refusé : pas de second « parole absente »). `jamais` refuse toujours ;
     l'interrupteur coupe l'auto, sauf si le titulaire a dit lui-même de réagir (parole acceptée) : même règle que
     `controler_envoi`.
     """
@@ -411,7 +412,8 @@ def controler_reaction(demande):
         refus.append(_refus("mode_jamais", i18n.t("regles.mode_jamais"), regle_mode))
     elif voie == "proposition":
         if not parole:
-            refus.append(_refus("parole_absente", i18n.t("regles.parole_absente_reaction"), "parole"))
+            if not demande.get("parole_refusee"):      # given but refused: the gate's refusal already says why
+                refus.append(_refus("parole_absente", i18n.t("regles.parole_absente_reaction"), "parole"))
         elif not parole_ok:
             refus.append(_refus("parole_non_verifiee", i18n.t("regles.parole_non_verifiee"), "parole"))
     elif voie == "auto":
@@ -442,7 +444,8 @@ def controler_agenda(demande):
     Mêmes garde-fous qu'une réaction : sans texte, sans marque, sans proposition. La « décision » est soit le mandat (auto),
     soit la parole du titulaire qui dit de le faire (proposition) ; `jamais` refuse toujours ; l'interrupteur coupe l'auto, sauf
     si le titulaire l'a dit lui-même. Clés : mode, auto_suspendu, parole, mandat (+ `parole_statut`, `parole_source`),
-    maintenant, verification (`[approval] verify`, voir `parole_acceptee`)."""
+    maintenant, verification (`[approval] verify`, voir `parole_acceptee`), parole_refusee (un `--approval` donné que la
+    porte a refusé : son refus suffit, pas de second « parole absente »)."""
     mode = demande.get("mode") or {}
     envoi = mode.get("envoi", "proposition")
     parole = demande.get("parole")
@@ -461,7 +464,8 @@ def controler_agenda(demande):
         refus.append(_refus("mode_jamais", i18n.t("regles.mode_jamais_agenda"), regle_mode))
     elif voie == "proposition":
         if not parole:
-            refus.append(_refus("parole_absente", i18n.t("regles.parole_absente_agenda"), "parole"))
+            if not demande.get("parole_refusee"):      # given but refused: the gate's refusal already says why
+                refus.append(_refus("parole_absente", i18n.t("regles.parole_absente_agenda"), "parole"))
         elif not parole_ok:
             refus.append(_refus("parole_non_verifiee", i18n.t("regles.parole_non_verifiee"), "parole"))
     elif voie == "auto":

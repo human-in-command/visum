@@ -32,6 +32,16 @@ version may change the command line.
 - **`--dry-run` with `--approval` writes nothing** (`send`, `chat`, `react`, `mail`, `agenda`): the approval is
   checked as for a real write, but a declared approval is no longer recorded and a verified one is no longer
   cached.
+- **An empty or blank `--approval` is one `approval_missing`**, on every command: `react` and `agenda` no longer
+  report it twice, and `mail` no longer takes it for an absent `--approval` (`proposal_missing`). An absent
+  `--approval` behaves as before. One exception: `auto suspend` (the kill switch) never fails; it ignores an empty
+  `--approval` with a warning and suspends.
+- **`--help` of `--approval`** says, on every command, that it is where and when the owner said yes, verified only
+  with `[approval] verify` (`send`, `react`, `proposal decide`, `message sender`, `message qualify` and
+  `wakeup incoming` still cited a thread reference as the only form; `decision note` and `agenda block link` showed
+  no help at all).
+- **`visum welcome`** shows the active approval mode (`approval_verify`: `none`, `notes` or `bridge`, and what it
+  means).
 
 ### Removed
 

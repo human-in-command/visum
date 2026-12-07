@@ -403,7 +403,7 @@ def cmd_mail(con, args, ctx, operation):
     texte = se._texte_arg(args)
     if not texte:
         raise ErreurUsage(i18n.t("msg.services_mail.body_required"))
-    if args.get("proposition") and args.get("parole"):
+    if args.get("proposition") and paroles.donnee(args.get("parole")):
         raise ErreurUsage(i18n.t("msg.services_mail.proposal_or_approval"))
     if operation == "creer":
         if not args.get("objet"):
@@ -446,7 +446,7 @@ def cmd_mail(con, args, ctx, operation):
          "explication": []}
     # ---- autorisation : proposition décidée par le titulaire, ou parole vérifiée
     prop = reponse = parole = None
-    parole_id = None
+    parole_id, parole_refusee = None, False
     if args.get("proposition"):
         prop = se._proposition(con, args["proposition"])
         reponse = depot.un(con, "SELECT * FROM reponse_titulaire WHERE proposition_id=? ORDER BY id DESC LIMIT 1", (prop["id"],))
@@ -457,7 +457,7 @@ def cmd_mail(con, args, ctx, operation):
             refus.append({"code": "proposition_autre_message", "regle": "proposition",
                           "raison": i18n.t("msg.services_mail.proposal_other_message", proposition=prop["id"],
                                            message=prop["message_id"], attendu=message["id"])})
-    elif args.get("parole"):
+    elif paroles.donnee(args.get("parole")):        # given, even empty: the gate decides (one refusal)
         try:
             parole = paroles.exiger_ligne(con, ctx, args["parole"], simuler=bool(args.get("simuler")))   # dry run: rien d'écrit
             parole_id = parole["id"]
@@ -466,9 +466,10 @@ def cmd_mail(con, args, ctx, operation):
             refus += mp.refus_parole_mail(parole, notification.fil_titulaire(ctx.conf), deja)
         except Refus as r:
             refus += r.refus
+            parole_refusee = True
     demande = {"operation": operation, "mode": mode, "auto_suspendu": depot.reglage(con, "auto_suspendu", "0") == "1",
                "proposition": prop and {"etat": prop["etat"], "reponse": reponse and reponse["reponse"]},
-               "parole": parole, "destinataires": calc, "liste_noire": [],
+               "parole": parole, "parole_refusee": parole_refusee, "destinataires": calc, "liste_noire": [],
                "pieces_non_lues": se.nb_pieces_non_lues(message["a_pieces"], se._pieces(con, message)) if message else 0,
                "verification": paroles.verification(ctx.conf)}
     refus += mp.controler_mail(demande)
