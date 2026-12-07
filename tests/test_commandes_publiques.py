@@ -120,6 +120,60 @@ class TestCommandesPubliques(unittest.TestCase):
         self.assertEqual(fautes, [], "\n" + "\n".join(fautes))
 
 
+class TestCheminsCites(unittest.TestCase):
+    """Every repository path a published file cites in backticks (`*.md`, `site/` `<code>`) exists.
+
+    A path is either rooted at a top-level directory of the repository (`bin/visum`, `docs/fr/`), which must exist
+    from the root, or a file name with an extension (`compat.py`, `routeurs/registre.py`), which must be the tail of
+    some file of the repository. Home paths, placeholders and globs are not paths of the repository. Pure: files only.
+    """
+
+    CITE = re.compile(r"`([^`\n]+)`|<code>(.*?)</code>", re.S)
+    EXTENSIONS = r"py|md|sh|toml|html|css|cmd|yml|plist|service|timer"
+
+    @classmethod
+    def setUpClass(cls):
+        visibles = lambda p: not any(x.startswith(".") and x != ".github" for x in p.relative_to(RACINE).parts)
+        cls.fichiers = [p.relative_to(RACINE).as_posix() for p in RACINE.rglob("*") if p.is_file() and visibles(p)]
+        hauts = sorted(p.name for p in RACINE.iterdir() if p.is_dir() and (visibles(p) or p.name == ".github"))
+        mot = r"[\w.@+-]+"
+        cls.enracine = re.compile(r"^(?:\./)?((?:%s)(?:/%s)*/?)(?::\d+)?$" % ("|".join(map(re.escape, hauts)), mot))
+        cls.fichier = re.compile(r"^(?:\./)?((?:%s/)*[\w-]+\.(?:%s))(?::\d+)?$" % (mot, cls.EXTENSIONS))
+        cls.publies = sorted({f for f in cls.fichiers if f.endswith(".md") or (f.startswith("site/")
+                              and f.endswith(".html"))})
+
+    def manquant(self, cite):
+        """The cited text if it names a repository path that does not exist, else None."""
+        m = self.enracine.match(cite)
+        if m and "/" in m.group(1):
+            return None if (RACINE / m.group(1)).exists() else cite
+        m = self.fichier.match(cite)
+        if m:
+            chemin = m.group(1)
+            return None if any(f == chemin or f.endswith("/" + chemin) for f in self.fichiers) else cite
+        return None
+
+    def casses(self, texte):
+        for m in self.CITE.finditer(texte):
+            cite = html.unescape(m.group(1) or m.group(2) or "").strip()
+            if self.manquant(cite):
+                yield texte.count("\n", 0, m.start()) + 1, cite
+
+    def test_guard_is_not_blind(self):
+        texte = ("`bin/assistant` `assistant/compat.py` `compat.py` `docs/conception/` <code>docs/PLATEFORMES.md</code>\n"
+                 "`bin/visum` `docs/fr/` `routeurs/registre.py` `README.md:12` `~/.local/bin/visum` `docs/*.md` "
+                 "`visum send --message 42` `assistant.ini` `<id>.md`")
+        self.assertEqual([c for _, c in self.casses(texte)],
+                         ["bin/assistant", "assistant/compat.py", "compat.py", "docs/conception/", "docs/PLATEFORMES.md"])
+        self.assertIn("README.md", self.publies)
+        self.assertIn("site/index.html", self.publies)
+
+    def test_cited_paths_exist(self):
+        fautes = ["%s:%d: %s" % (rel, ligne, cite) for rel in self.publies
+                  for ligne, cite in self.casses((RACINE / rel).read_text(encoding="utf-8", errors="replace"))]
+        self.assertEqual(fautes, [], "\n" + "\n".join(fautes))
+
+
 class TestReferenceDesErreurs(unittest.TestCase):
     """The error reference (`docs/ERRORS.md`) is generated from the catalogue, and the public pages point to it."""
 

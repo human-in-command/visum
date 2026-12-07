@@ -4,8 +4,8 @@
 
 *(Commande CLI : `visum` ou `python3 -m visum` ; le paquet Python interne `assistant` reste conservé pour compatibilité.)*
 
-> **Rôle de ce fichier** : mode d'emploi et carte du code de l'application. Conception : `docs/conception/` (dépôt
-> d'origine, hors paquet). Règles du rôle (savoir-être) : le guide du rôle (dans le paquet : `guides/ASSISTANT.md`).
+> **Rôle de ce fichier** : mode d'emploi et carte du code de l'application. Règles du rôle (savoir-être) : le guide du rôle
+> (dans le paquet : `guides/ASSISTANT.md`).
 > Les **règles d'action** (qui peut envoyer quoi, à qui, avec quelle marque) vivent dans
 > le code et dans la base, pas dans les guides : l'outil refuse et dit pourquoi.
 
@@ -559,7 +559,7 @@ assistant/noyau/inventaire.py   agrégation de l'inventaire (pur)
 assistant/noyau/agenda.py      conflits, décisions, engagement, texte canonique, alertes de l'agenda (pur)
 assistant/noyau/mail.py        destinataires exacts, liste noire, comparaison du brouillon, pièces, liaison à la confirmation, contrôle d'un mail (pur, lot N19)
 assistant/services_mail.py     `mail forward|reply|create` (réservation, brouillon relu, trace) ; pre-flight de mail via `services_preflight`
-bin/assistant         enveloppe (lien dans ~/.local/bin)       systemd/   unités user + installer.sh
+bin/visum             lanceur (lien dans ~/.local/bin)         systemd/   unités user + installer.sh
 tests/                tests purs (python3 -m unittest discover -s tests)
 ```
 
@@ -601,14 +601,13 @@ par `connecteurs/registre.py`.
   contrat (`connecteurs/base.py`) et porte son `NOM`. Un seul connecteur est actif à la fois.
 - **Nom** : `NOM` est la valeur de `canal.systeme`, `identite.systeme`, `lien.systeme` et `curseur.systeme`.
 - **Identifiants neutres** (migration 21) : `ref_message`, `ref_conversation`, `event_ref`, `attachment_ref`,
-  `source_modified_at`, `account_id`. Pour UNE version (`compat.py`) : les sorties `--json` les rendent AUSSI sous leur ancien nom
-  (`graph_message_id`, `aad_id`…), et les anciennes options (`--read-connector`, `--connector-message-id`, `link … graph`) restent acceptées.
+  `source_modified_at`, `account_id`. Les sorties `--json` et les options n'emploient que ces noms.
   Les **valeurs** sont les nouvelles (type d'identité `account_id`, système `m365`).
 - **Canaux de parole** (`paroles.enregistrer_canal_parole`) : un pont de contrôle (`ChannelBridge`) (« fil N msg M ») reste le défaut ; tout autre canal désigne
   un message du titulaire déjà en base (le chat de notes, `notes <id>`, est le premier).
 - **Gmail** (`module = gmail`) : second connecteur, mails seuls, sur une instance à part (sa configuration et sa
   base) ; mode brouillon par défaut (rien ne part tant que `ENVOI=direct` n'est pas posé). Activation et limites :
-  `docs/CONNECTEUR_GMAIL.md`. Jamais vérifié sur un compte réel.
+  `docs/fr/CONNECTEUR_GMAIL.md`. Jamais vérifié sur un compte réel.
 - **Commandes ajoutées** : `mail … --draft` (brouillon relu, non envoyé ; mêmes pre-flight et parole ; connecteur qui le
   propose), `mail search` (recherche à la source, Gmail), `mail thread --message ID` (fil lu à la source ; avec Microsoft 365
   c'est une lecture Graph).
@@ -617,15 +616,14 @@ par `connecteurs/registre.py`.
 
 ## Exploitation
 
-- Installer : `bin/assistant` lié dans `~/.local/bin/assistant` ; `systemd/installer.sh` copie les unités (n'active rien) ;
+- Installer : `bin/visum` lié dans `~/.local/bin/visum` ; `systemd/installer.sh` copie les unités (n'active rien) ;
   activer : `systemctl --user enable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer`.
 - Premier passage : `visum collection seed` (messages existants marqués `closed`, aucun réveil).
 - Voir ce qui tourne : `systemctl --user list-timers 'assistant-*'`, `journalctl --user -u assistant-collecte -u assistant-teams`, `visum state`.
-- **Arrêt** : `systemctl --user disable --now assistant-collecte.timer assistant-teams.timer` (sur le poste d'origine, les
-  anciens `m365-watch/` et `m365/m365.py`, hors paquet, restent dans le dépôt pour le retour arrière).
+- **Arrêt** : `systemctl --user disable --now assistant-collecte.timer assistant-teams.timer`.
 - Tests : purs et instantanés ; le SQL se prouve sur une copie de la base et à la recette.
 - **Mac et Windows** : chemins par système, verrou, planification (launchd, Planificateur de tâches),
-  connexion `visum connection` (device code) et ce qui reste à vérifier sur un vrai poste : `docs/PLATEFORMES.md`.
+  connexion `visum connection` (device code) et ce qui reste à vérifier sur un vrai poste : `docs/fr/PLATEFORMES.md`.
 
 ## Limites connues
 

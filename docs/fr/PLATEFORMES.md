@@ -80,8 +80,8 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.assistant.collecte
 launchctl bootout gui/$(id -u)/local.assistant.collecte
 ```
 
-Le lanceur `bin/assistant` (le même que sous Linux) appelle le `python3` du `PATH` : sur un Mac, il doit être en
-3.12 ou plus, sinon appeler `python3.12 -m assistant …` depuis la racine du dépôt.
+Le lanceur `bin/visum` (le même que sous Linux) appelle le `python3` du `PATH` : sur un Mac, il doit être en
+3.12 ou plus, sinon appeler `python3.12 -m visum …` depuis la racine du dépôt.
 
 ### Windows (Planificateur de tâches)
 

@@ -66,7 +66,7 @@ dossier de téléchargements temporaire) ; sinon, propose-lui de le déplacer av
   - Mac : `~/assistant`
   - Windows : `%USERPROFILE%\assistant`
 - On y trouve, à la racine : `AGENTS.md` (à lire en premier), `DEMARRER.md`, ce fichier, `DECLENCHEMENT.md`, `PIEGES_GRAPH.md`, `README.md`, `guides/`,
-  `assistant/` (le code), `bin/`, `plateforme/`, `systemd/` (Linux seulement), `docs/PLATEFORMES.md`, `tests/`.
+  `assistant/` (le code), `bin/`, `plateforme/`, `systemd/` (Linux seulement), `docs/fr/PLATEFORMES.md`, `tests/`.
   Les planificateurs lancent l'application depuis ce dossier : ne pas le déplacer après le point 6 (sinon, rejoue l'installateur).
 - Rends la commande accessible :
   - **Mac** : `ln -s ~/assistant/bin/visum ~/.local/bin/visum` (avec `~/.local/bin` dans le `PATH`).
@@ -213,7 +213,7 @@ contenu compris.
 
 - Les variables d'environnement passent avant ces défauts : `ASSISTANT_CONF`, `ASSISTANT_DB`, `ASSISTANT_ECRITURES_LOG`,
   `ASSISTANT_PIECES`. Sous Windows, `assistant.ini` ne développe pas `%LOCALAPPDATA%` : écrire un chemin absolu ou rien.
-- Détail par système et limites : `docs/PLATEFORMES.md`.
+- Détail par système et limites : `docs/fr/PLATEFORMES.md`.
 
 - Tout est local, lisible par le titulaire seul. La base contient des données personnelles professionnelles :
   ne jamais la copier dans un dépôt ni un service en ligne.
