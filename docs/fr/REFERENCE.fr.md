@@ -65,7 +65,7 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
    **Engagement** : jamais d'engagement en son nom (staffing, chiffres, coûts, réunion, prise en charge
    d'un sujet) sans mandat fort et explicite ; `--commitment yes` est refusé (`engagement_sans_mandat`) sauf si le mandat
    qui porte la règle de mode applicable a `commitment` (`mandate set --commitment`, jamais par défaut, activation par
-   parole vérifiée) ; répondre, préciser, aider reste libre. Pas de détection automatique d'engagement (aucune n'est fiable) :
+   la parole du titulaire) ; répondre, préciser, aider reste libre. Pas de détection automatique d'engagement (aucune n'est fiable) :
    la déclaration est celle de l'agent, revérifiée à l'envoi contre le mandat.
    **Qualification à chaud (`qualification_required`)** : lorsqu'un `preflight open` vise un interlocuteur inconnu ou non qualifié (confiance absente / `to_qualify` ou aucun fait de rôle/lien) ou un sujet nouveau non cadré, Visum déduit et pré-remplit des propositions à partir des indices déjà en base (domaine interne/externe, même nom de famille, `tu`/`vous` observé dans les échanges, espace `pro`/`personal`) et rend `qualification_required` (propositions, questions concises et commandes prêtes). Avec `[preflight] qualification_a_chaud = 1` (ou par espace sous `[espace.<slug>]`), `preflight open` bloque en code de sortie `3` (`code: "qualification_requise"`) jusqu'à confirmation — sauf soupape d'urgence `--qualify-later` (trace un avertissement explicite).
 7. **Une session neuve part de la base seule** : `visum welcome [--short]` (rôle, phase, interrupteur, mandats en langage
@@ -105,8 +105,8 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 | Règles | `mode show` (explique la ligne gagnante), `mode matrix`, `mandate set\|confirm\|refuse\|revoke\|review\|list\|suggestions`, `urgency`, `auto suspend\|resume\|state`, `phase`, `wakeup incoming state\|enable\|disable` (parole pour les deux derniers) |
 | Bilans | `register show\|summary`, `candidates`, `report deliveries` |
 | Style du titulaire | `style import --file props.json [--dry-run]` (propositions d'analyse -> lignes `propose`, rejouable, rejets listés), `style seed` (depuis les faits `style_*`), `style to-validate` (texte prêt pour le pont de contrôle (`ask`)), `style validate ID --approval … [--correct champ=valeur]`, `style refuse ID --approval …`, `style list\|show\|resolve --person X [--channel Y\|--channel-type T] [--topic S]` (pre-flight : personne > groupe, sujet > tous, canal > type > tous ; `validation` = `valid`\|`not_validated`\|`none`). Table `owner_style` (versionnée) ; module pur `noyau/style.py` |
-| Router (qui gère ce sujet) | `route --person P`, `--topic S`, `--message ID` ou `--text "…"` : **données** seulement (routeur, dépôt, chemin, postes `order` 1 = principal puis replis, agent habituel `{role, address, thread}`, raison, `qualified`, mention « à qualifier », `out_of_scope` pour un annuaire externe), **jamais une commande de lancement**. `repo list\|show [--status]`, `repo qualify DEPOT --machine … --order … --path … --directory-name … --directory-listed 0\|1 --tool … --role … --address … --thread … --source reference_data\|stated_by_owner\|assumed [--approval]` (`stated_by_owner` exige une parole vérifiée ; sans `--source` : `assumed`), `repo complete [--dry-run]` (remplit depuis l'annuaire du routeur et les dossiers git de `[routage] dossiers`, sans rien inventer, rejouable, ne touche pas une ligne `stated_by_owner`), `routing coverage` (routeur actif ; sujets sans dépôt, dépôts sans poste / agent / sujet), `topic repo SUJET DEPOT --rank N --reason …`. Voir « Routage » plus bas |
-| Qui a écrit | `message sender-backfill [--dry-run]` (pose `message.emetteur` sur l'existant : `assistant` = envoi de l'application ou marque « 🤖 Assistant », `assistant_presume` = message du titulaire à ±3 min d'une écriture Teams de `ecritures.log` vers ce canal, `owner`, `others` ; rend les comptes et liste les présumés à confirmer ; rejouable, jamais destructif), `message sender ID --value owner\|assistant\|other_party [--approval …]` (correction ; parole vérifiée seulement pour `owner`). `sender` est la source de vérité de « qui a écrit » (`from_owner` reste, par compatibilité) ; `message show\|search`, `context *` et les « derniers échanges » du pre-flight l'affichent, étiquette « [agent] », et ces messages ne comptent pas comme du titulaire (style, `last_interaction`). Migration 8 ; module pur `noyau/emetteur.py` |
+| Router (qui gère ce sujet) | `route --person P`, `--topic S`, `--message ID` ou `--text "…"` : **données** seulement (routeur, dépôt, chemin, postes `order` 1 = principal puis replis, agent habituel `{role, address, thread}`, raison, `qualified`, mention « à qualifier », `out_of_scope` pour un annuaire externe), **jamais une commande de lancement**. `repo list\|show [--status]`, `repo qualify DEPOT --machine … --order … --path … --directory-name … --directory-listed 0\|1 --tool … --role … --address … --thread … --source reference_data\|stated_by_owner\|assumed [--approval]` (`stated_by_owner` exige la parole du titulaire ; sans `--source` : `assumed`), `repo complete [--dry-run]` (remplit depuis l'annuaire du routeur et les dossiers git de `[routage] dossiers`, sans rien inventer, rejouable, ne touche pas une ligne `stated_by_owner`), `routing coverage` (routeur actif ; sujets sans dépôt, dépôts sans poste / agent / sujet), `topic repo SUJET DEPOT --rank N --reason …`. Voir « Routage » plus bas |
+| Qui a écrit | `message sender-backfill [--dry-run]` (pose `message.emetteur` sur l'existant : `assistant` = envoi de l'application ou marque « 🤖 Assistant », `assistant_presume` = message du titulaire à ±3 min d'une écriture Teams de `ecritures.log` vers ce canal, `owner`, `others` ; rend les comptes et liste les présumés à confirmer ; rejouable, jamais destructif), `message sender ID --value owner\|assistant\|other_party [--approval …]` (correction ; parole du titulaire seulement pour `owner`). `sender` est la source de vérité de « qui a écrit » (`from_owner` reste, par compatibilité) ; `message show\|search`, `context *` et les « derniers échanges » du pre-flight l'affichent, étiquette « [agent] », et ces messages ne comptent pas comme du titulaire (style, `last_interaction`). Migration 8 ; module pur `noyau/emetteur.py` |
 | Rattrapage et inventaire | `collection history [--days 120] [--chat REF (répétable)\|--person P\|--all] [--only mails\|chats] [--budget-seconds N] [--resume] [--dry-run] [--pause S] [--progress] [--state]` (LECTURE SEULE de M365 ; section « Rattrapage historique » ci-dessous), `person inventory [--sort volume\|recent\|nom] [--status never_presented\|sans_fiche\|style_non_valide\|sans_mandat\|a_qualifier] [--min-messages N] [--limit N] [--resume]` (tous les interlocuteurs humains : `received` / `sent` / `sent_groups`, `first` / `last` échange, `channels`, `topics`, `card`, `trust`, `style` + `own_style`, `mandate`, `urgency`, `presented_to_owner` ; lecture pure). Table `message_recipient` |
 | Agenda | lectures : `agenda list [--days 7] [--from --to] [--conflicts] [--no-reply] [--read-source]` (`--read-source` : lit la fenêtre dans Graph, lecture seule, 62 jours au plus, pour retrouver un id au-delà des 14 jours de la collecte), `agenda conflicts [--days 14]`, `agenda pending`, `agenda decisions [--event] [--history]`, `agenda blocks [--all]`, `to-handle --checkpoint 8h` (ajoute `agenda_8h`) ; écritures en base : `agenda decision EVT --decision attending\|skip_without_reply\|declining\|delegating\|to_decide\|tentative [--reason] [--approval] [--series]`, `agenda block link BLOC INVITATION`, `agenda block propose-removal BLOC` ; **écritures vers Microsoft 365** (pre-flight obligatoire) : `preflight open --action agenda --operation reply\|create\|meeting\|modify\|delete [--event E] [--answer …] [--invitee … --optional …] --commitment yes\|no`, `agenda confirm PF-N [--answer --comment --topic --start --end …]`, puis `agenda reply E --answer accept\|decline\|tentative [--comment] [--no-reply-send]`, `agenda create --topic (--start --end | --day AAAA-MM-JJ[..AAAA-MM-JJ]) [--private]`, `agenda meeting --topic --start --end --invitee P [--invitee …] [--optional …] [--body] [--location] [--no-teams]` (vraie réunion, invités et lien Teams), `agenda modify E …`, `agenda delete E`, `agenda block remove BLOC` (tous : `--preflight PF-N [--approval] [--dry-run]`). Section « Agenda » ci-dessous |
 | Membres de chat | `channel attach-members [--dry-run]` (rattache `canal_membre.personne_id` : mail connu, sinon repli sur l'unique auteur `others` d'un 1-à-1, sinon personne `to_qualify` créée ; comptes avant/après et cas non résolus ; rejouable ; la collecte et `collection history` rattachent désormais à l'écriture, `collecte.rattacher_membres`) ; `person inventory` applique le même repli au calcul et rend `unlinked` |
@@ -156,18 +156,48 @@ le dit (`already_closed`). **L'expiration d'un mandat** dont `expires_at` est pa
 collecte et à l'envoi seulement ; les lectures (`mode show|matrix`, `mandate list|suggestions`, `state`, `auto state`, mode
 calculé des messages) calculent l'état « expiré » sans l'écrire (`mandate list` montre `state: expired`, `expire_calcule: true`).
 
-**La parole du titulaire** (`--approval "fil N msg M"`) est vérifiée via le pont de contrôle par `bridge lire … --json` (`author.handle`).
-Elle ne se vérifie que **depuis une session participante du fil** (la session de l'assistant, participante du fil du titulaire).
-`--approval "notes <id>"` (id Graph à 13 chiffres, ou id de la ligne `message`) est la parole prise dans le chat de notes :
-vérifiée **en base seulement** (le message existe, canal de type `notes`, `from_owner=1`, sans la marque, pas un envoi de
-l'application) ; la ligne `approval` porte `channel_thread=0`, `canal_msg=` id de la ligne `message`, `source='notes'`. Pour décider
-une proposition posée via le pont de contrôle, elle doit être postérieure à `proposition.cree_le`. Sur `mandate set|confirm|review|
-revoke`, elle est acceptée mais journalisée (`history`, champ `parole_notes`), avec un avertissement si le mandat ouvre
-`auto` hors du chat de notes. Les règles initiales (défauts de la matrice, mandats) vivent **en base seulement** : plus
-d'amorce dans le code ; une base neuve sans règle retombe sur `proposal`/`marked` (défaut codé, configurable via `[general] marque_defaut = marquee|ninja`), et chaque
-règle se pose par `mandate set` avec la parole du titulaire.
+**La parole du titulaire** (`--approval`) : déclarée par défaut, vérifiée en option ; voir
+[L'accord du titulaire](#laccord-du-titulaire---approval). Les règles initiales (défauts de la matrice, mandats) vivent
+**en base seulement** : plus d'amorce dans le code ; une base neuve sans règle retombe sur `proposal`/`marked` (défaut codé,
+configurable via `[general] marque_defaut = marquee|ninja`), et chaque règle se pose par `mandate set` avec la parole du
+titulaire.
 
 **Limite de `sender`** : Graph ne distingue pas l'auteur réel (tout message posté avec le jeton du titulaire est signé le nom du titulaire, agent compris). L'application ne reconnaît que ses propres envois (id Graph dans `send`), la marque « 🤖 Assistant » et, en présumé, les écritures listées dans `ecritures.log` ; un agent qui écrit sans trace ni marque reste vu comme `owner`.
+
+## L'accord du titulaire (`--approval`)
+
+Les écritures qui demandent la parole du titulaire (décider une proposition, un mail ou une réaction sans proposition, poser,
+confirmer ou révoquer un mandat, surcharger la marque, une décision ou un style dits par le titulaire, `auto resume`) prennent
+`--approval "<texte>"`. Ce que Visum en fait se règle dans `assistant.ini` :
+
+```ini
+[approval]
+verify = none           ; none (défaut) | notes | bridge
+```
+
+- **`none` (défaut) : accord déclaré.** Tout texte non vide qui dit où et quand le titulaire a dit oui
+  (`--approval "fil 12 msg 34"`, `--approval "oral, 07/12"`) est enregistré tel quel, sans vérification : une ligne
+  `approval` par déclaration (`source: declared`, `check_status: unverified`, le texte dans `citation`), citée par l'envoi,
+  la décision ou le mandat qu'elle autorise, et écrite dans `ecritures.log` sous la forme `déclarée : <texte>`. Un
+  `--approval` vide est refusé (`approval_missing`).
+- **`notes` : vérifié dans le chat de notes.** Seulement `--approval "notes <id>"` (id Graph à 13 chiffres, ou id de la
+  ligne `message`), la parole prise dans le chat de notes : vérifiée **en base seulement** (le message existe, canal de type
+  `notes`, `from_owner=1`, sans la marque, pas un envoi de l'application) ; la ligne `approval` porte `channel_thread=0`,
+  `canal_msg=` id de la ligne `message`, `source='notes'`. Pour décider une proposition, elle doit être postérieure à
+  `proposition.cree_le`. Sur `mandate set|confirm|review|revoke`, elle est acceptée mais journalisée (`history`, champ
+  `parole_notes`), avec un avertissement si le mandat ouvre `auto` hors du chat de notes. Une référence de fil est refusée
+  (`approval_outside_mode`).
+- **`bridge` : vérifié via le pont de contrôle.** `notes <id>` comme ci-dessus et, avec `[notification] mode = bridge`,
+  `--approval "fil N msg M"`, vérifiée via le pont de contrôle par `bridge lire … --json` (`author.handle` contre
+  `[bridge] owner_author`) : au fil du titulaire, postérieure à la question, jamais réutilisée. Elle ne se vérifie que
+  **depuis une session participante du fil** (la session de l'assistant, participante du fil du titulaire).
+
+En mode vérifié, seule une parole vérifiée autorise une écriture : un accord déclaré auparavant ne vaut plus, et un mandat
+accordé sur un tel accord n'ouvre plus `auto` (`mandate_approval_unverified`) tant qu'il n'est pas accordé de nouveau.
+`visum approval verify FIL MSG` vérifie un message du pont quel que soit le réglage.
+
+**Modèle de menace** : avec l'accord déclaré, Visum protège contre les erreurs (texte scellé, destinataires, fil qui a
+bougé, envoi unique), pas contre un agent malveillant. Pour cela, activer `verify`.
 
 ## Les règles codées (`assistant/noyau/regles.py`, pur)
 
@@ -175,10 +205,11 @@ règle se pose par `mandate set` avec la parole du titulaire.
   (`marked` = « 🤖 Assistant » en tête, imposée par le code ; `ninja` = sous le nom du titulaire). Ligne la plus spécifique,
   à égalité la plus prudente. Défaut : `proposal`, `marked` (configurable via `[general] marque_defaut`). `send --mark` surcharge, tracé ; passer à `ninja`
   quand la matrice dit `marked` exige une parole du titulaire, et c'est interdit dans le canal automatique.
-- **Mandats** : seule façon d'ouvrir `auto`. Cycle `propose → actif → revoqué|expire|refusé`, activation par parole vérifiée,
+- **Mandats** : seule façon d'ouvrir `auto`. Cycle `propose → actif → revoqué|expire|refusé`, activation par la parole du titulaire,
   pas de fin par défaut, revue mensuelle. Pas de règle fixe qui en fabrique : `mandate suggestions` donne des chiffres.
-- **Envoi** : interrupteur général, mode, proposition validée, parole vérifiée (postérieure à la question, au fil du
-  titulaire, non réutilisée), mandat actif à parole vérifiée, membres relus à Graph à chaque envoi (un groupe sans
+- **Envoi** : interrupteur général, mode, proposition validée, parole du titulaire (déclarée par défaut ; avec
+  `[approval] verify`, vérifiée : postérieure à la question, au fil du titulaire, non réutilisée), mandat actif sur une
+  parole acceptée, membres relus à Graph à chaque envoi (un groupe sans
   garde attend les membres confirmés au pre-flight ci-dessous), termes interdits,
   mail (sur proposition validée ou parole du titulaire : à qui il faut ; **jamais en automatique**, voir « Mails » ci-dessous), pièces lues, envoi unique par réservation en base (`send`), jamais de rejeu d'un POST.
 - **Registre de décision** : une ligne `proposition` par message qui appelle une réponse, même sans action ;
@@ -389,7 +420,7 @@ pas proposer une réponse inutile.
 
 ## Mails
 
-**Règle** : sur proposition validée par le titulaire (ou sa parole vérifiée) **l'outil écrit à qui il faut** ;
+**Règle** : sur proposition validée par le titulaire (ou sa parole, `--approval`) **l'outil écrit à qui il faut** ;
 seul le **mode automatique** garde ses limites (aucun mandat n'ouvre l'envoi automatique d'un mail : la matrice dit `never`
 pour un mail non validé, et un mode `auto` est refusé `mail_auto_interdit`). L'ancien `send --subject` (mail au titulaire seul) continue
 de marcher pour le titulaire ; pour tout autre destinataire il renvoie `mail_hors_titulaire` et oriente vers `visum mail …`.
@@ -430,7 +461,7 @@ refus dur
 (`token`, `.env`, `id_rsa`, `*.key`, `*.pem`, `credentials`…) et pour les extensions de `[mail] extensions_interdites` (exécutables). Une archive
 chiffrée n'est pas détectée.
 
-**Autorisation et envoi unique** : `--proposal ID` (décidée par le titulaire) OU `--approval "fil N msg M"` / `"notes ID"` (vérifiée, au fil du titulaire,
+**Autorisation et envoi unique** : `--proposal ID` (décidée par le titulaire) OU `--approval "…"` (déclarée par défaut ; avec `[approval] verify`, `"fil N msg M"` / `"notes ID"` vérifiée, au fil du titulaire ;
 jamais réutilisée pour un autre mail). Réservation en base AVANT l'écriture (`envoi.type='mail'`, `mail_key` : opération, message,
 destinataires ; index unique tant que l'envoi n'est pas résolu) : un échec CERTAIN avant `send` la libère (brouillon supprimé) ; un échec ou
 délai sur `send` est INCERTAIN (brouillon conservé, réservation bloquante : `delivery uncertain` / `delivery resolve`, après vérification dans Outlook).
@@ -686,7 +717,7 @@ retient, un bloc posé en attendant l'invitation officielle se relie à elle (si
   revu (`seen_at`). La collecte ne lit l'agenda qu'en journée ouvrée, 14 jours devant : les commandes le disent.
 - **Décisions du titulaire** (`agenda decision`, table versionnée `reunion_decision`) : `attending`, `skip_without_reply`, `declining`,
   `delegating`, `to_decide`, `tentative`, avec raison, source et historique complet. Clé = la série (`ical_uid`) par défaut, l'occurrence
-  (`--series` pour toute la série d'une occurrence). `stated_by_owner` exige une parole vérifiée (défaut quand `--approval` est donnée) ; une note de
+  (`--series` pour toute la série d'une occurrence). `stated_by_owner` exige la parole du titulaire (défaut quand `--approval` est donnée) ; une note de
   l'assistant (`--source assistant`) est informative et **ne remplace jamais** une décision dite par le titulaire. `agenda conflicts` indique pour
   chaque conflit s'il est tranché par le titulaire.
 - **Invitations sans réponse** (`agenda pending`) : organisateur, personnes présentes marquées « direction » (catégorie, fait

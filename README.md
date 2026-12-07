@@ -92,10 +92,12 @@ Every outbound write — message, reaction, email, or calendar change — must p
 2. **Confirm & Seal (SHA-256)** — Computes and locks the **SHA-256 digest** of the exact outbound text (single-use, 20-minute TTL) and rejects unresolved blocking alerts or unauthorized commitments.
 3. **Execute + Live Re-Check** — Before touching any external API, Visum verifies:
    - Byte-for-byte **SHA-256 match** (any silent edit after approval is refused),
-   - **Verified owner consent** (`--approval`) pointing to a real message from the account owner,
+   - the **owner's approval** (`--approval`): declared by the agent and recorded as given by default; checked against a real message from the owner when `[approval] verify` is on,
    - **Live thread check** (refuses if someone replied while the agent was drafting),
    - **Live group membership check** (refuses if an unexpected participant joined the chat),
    - **Emergency kill switch** (`visum auto suspend` immediately halts all automated sends).
+
+With the default declared approval, Visum protects against mistakes (sealed text, recipients, a thread that moved, a single send), not against a malicious agent: for that, turn on `[approval] verify` (see [Owner approval](docs/REFERENCE.md#owner-approval---approval)).
 
 <details>
 <summary><strong>Technical trace: what happens when an agent tries to send without a visa? (exit 3 JSON + sequence)</strong></summary>
@@ -385,7 +387,7 @@ Every code, its family, exit code and fix: [`docs/ERRORS.md`](docs/ERRORS.md) (g
 | **Session bootstrap** | `visum welcome --json` | Pure read — loads role state, active mandates, pending wake-ups, decisions, lessons, and open pre-flights. |
 | **Inspect inbox** | `visum to-handle --json` · `visum exchanges --person <person> --json` | Pure read — never mutates database state or marks messages read remotely. |
 | **Hybrid search** | `visum search "<query>" --json` | Pure read — fuses SQLite FTS5 + local ONNX vectors across memory and exchanges. |
-| **Propose to owner** | `visum propose <message-id> --text "..." --json` | Freezes mode, transitions message to `propose`, awaits verified owner approval. |
+| **Propose to owner** | `visum propose <message-id> --text "..." --json` | Freezes mode, transitions message to `propose`, awaits the owner's approval. |
 | **Pre-flight & send** | `visum preflight open` → `preflight confirm PF-N` → `send --preflight PF-N [--approval "..."]` | Mandatory SHA-256 binding (text, attachments, calendar), 20-min single-use TTL, live thread & member re-checks. |
 | **Dry-run any write** | Add `--dry-run` to `send`, `react`, or calendar writes | Evaluates every guardrail and returns planned actions with zero external side effects. |
 | **Portable daemon** | `visum watch --interval 300` | OS-independent polling loop respecting per-space schedules (no `systemd`/`cron` needed). |

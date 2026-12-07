@@ -2,7 +2,7 @@
 
 # Gmail & Google Calendar Connector: Activation Guide
 
-Accesses a Google account's emails through the Gmail API **and all accessible Google Calendars** (primary + shared calendars) through the Google Calendar API v3, using only the Python standard library. Same pre-flight gate, same authorization proofs (`--approval`), same mandates.
+Accesses a Google account's emails through the Gmail API **and all accessible Google Calendars** (primary + shared calendars) through the Google Calendar API v3, using only the Python standard library. Same pre-flight gate, same owner approval (`--approval`), same mandates.
 No email is sent unattended, and **by default nothing is sent at all**: the application only creates drafts.
 
 Collection runs on a live Google account. The repository's tests run against an API double: they never call Google.
@@ -126,7 +126,7 @@ visum agenda create --topic "Dentist" --agenda "Family" \
   --start 2026-12-10T10:00 --end 2026-12-10T11:00 --preflight PF-N --approval "notes <id>"
 ```
 
-All calendar writes (`create`, `meeting`, `modify`, `delete`, `reply`) enforce the exact same pre-flight SHA-256 binding, mandate/commitment rules, and `--approval` verification as Microsoft 365. `--agenda` defaults to `primary`.
+All calendar writes (`create`, `meeting`, `modify`, `delete`, `reply`) enforce the exact same pre-flight SHA-256 binding, mandate/commitment rules, and `--approval` rules as Microsoft 365. `--agenda` defaults to `primary`.
 
 ## 6. Limitations
 

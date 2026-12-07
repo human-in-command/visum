@@ -80,6 +80,9 @@ Commandes d'entrée :
   d'un sujet. Répondre, préciser, aider reste libre.
 - **Pre-flight avant toute écriture.** Jamais d'appel direct à Microsoft Graph avec le jeton, même « pour tester ».
 - **Mandats et style** : posés ou validés par le titulaire seul, sur sa parole (`--approval "notes <id>"`).
+- **La parole du titulaire (`--approval`)** : dire où et quand il a dit oui (`"notes 42"`, `"oral, 07/12"`). Par défaut, Visum
+  l'enregistre telle quelle sans la vérifier : ne jamais déclarer une parole que le titulaire n'a pas donnée. Avec
+  `[approval] verify = notes | bridge`, Visum la vérifie.
 - **Qui a écrit** : lire `sender`, jamais le nom affiché (Graph signe du nom du titulaire même un message posté par l'agent).
 - **Secrets** : jamais dans un fichier versionné, un journal, un message à un tiers. Jetons et réglages des
   connecteurs vivent dans la base (table `secret`), posés par `visum connection` et `visum connection --settings`.

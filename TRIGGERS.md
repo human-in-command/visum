@@ -29,7 +29,7 @@ chats_notes = 48:notes
 - Wake-ups, proposal cards, and automated-send reports are posted in the owner's **self-notes chat** (`48:notes`), prefixed with the signature mark (`🤖 Assistant`).
 - The owner replies directly in that chat. Their reply:
   - wakes the agent (`owner`);
-  - serves as **verified consent** (`--approval "notes <id>"`), verified locally in SQLite (must be authored by the owner, without the assistant prefix, and timestamped after the proposal card).
+  - can be cited as the owner's approval (`--approval "notes <id>"`). By default (`[approval] verify = none`) the approval is declared and recorded as given; with `[approval] verify = notes` or `bridge`, it is verified locally in SQLite (must be authored by the owner, without the assistant prefix, and timestamped after the proposal card).
 - No external server or bridge is required.
 
 ## 2. Mode `command` (Run a Local Script or Agent CLI)
@@ -71,7 +71,7 @@ timeout_s = 60
   2. `{"action": "post", "channel": "...", "text": "...", "summary": "...", "reply_to": ...}` → `{"ok": true, "message_id": ...}`
   3. `{"action": "ask", "channel": "...", "text": "...", "options": [...], "recommended": 1, "summary": "...", "to": "..."}` → `{"ok": true, "message_id": ...}`
   4. `{"action": "read", "channel": "...", "message_id": ...}` → `{"ok": true, "message": {"id": ..., "author": ..., "text": ..., "created_at": ...}}` (or `null`)
-- Verified consents use `--approval "fil N msg M"`, `--approval "thread N msg M"`, or `--approval "channel N msg M"`, verified via action `read` against `[bridge] owner_author`.
+- With `[approval] verify = bridge`, approvals can cite `--approval "fil N msg M"`, `--approval "thread N msg M"`, or `--approval "channel N msg M"`, verified via action `read` against `[bridge] owner_author`. By default (`verify = none`) the approval is declared and nothing is read.
 
 ## On-Demand Usage (No Wake-Up Needed)
 

@@ -92,10 +92,12 @@ Toute écriture vers l'extérieur — message, réaction, mail ou changement d'a
 2. **Confirmer et sceller (SHA-256)** — calcule et verrouille l'**empreinte SHA-256** du texte exact qui partira (usage unique, valable 20 minutes), et refuse s'il reste une alerte bloquante ou un engagement non autorisé.
 3. **Exécuter, avec revérification en direct** — avant de toucher la moindre API externe, Visum vérifie :
    - la **correspondance SHA-256** octet par octet (toute retouche silencieuse après l'accord est refusée),
-   - le **consentement vérifié du titulaire** (`--approval`), qui désigne un vrai message du titulaire du compte,
+   - l'**accord du titulaire** (`--approval`) : déclaré par l'agent et enregistré tel quel par défaut ; vérifié sur un vrai message du titulaire quand `[approval] verify` est activé,
    - le **fil en direct** (refus si quelqu'un a répondu pendant que l'agent rédigeait),
    - les **membres du groupe en direct** (refus si un participant inattendu a rejoint la discussion),
    - l'**interrupteur d'urgence** (`visum auto suspend` arrête aussitôt tous les envois automatiques).
+
+Avec l'accord déclaré (le défaut), Visum protège contre les erreurs (texte scellé, destinataires, fil qui a bougé, envoi unique), pas contre un agent malveillant : pour cela, activez `[approval] verify` (voir [L'accord du titulaire](REFERENCE.fr.md#laccord-du-titulaire---approval)).
 
 <details>
 <summary><strong>Trace technique : que se passe-t-il quand un agent tente d'envoyer sans visa ? (JSON de sortie 3 + séquence)</strong></summary>
@@ -385,7 +387,7 @@ Chaque code, sa famille, son code de sortie et son remède : [`docs/ERRORS.md`](
 | **Démarrage de session** | `visum welcome --json` | Lecture pure — charge l'état du rôle, les mandats actifs, les réveils en attente, les décisions, les leçons et les pre-flights ouverts. |
 | **Examiner la boîte** | `visum to-handle --json` · `visum exchanges --person <person> --json` | Lecture pure — ne modifie jamais la base et ne marque jamais un message comme lu à distance. |
 | **Recherche hybride** | `visum search "<query>" --json` | Lecture pure — fusionne SQLite FTS5 et les vecteurs ONNX locaux, sur la mémoire et les échanges. |
-| **Proposer au titulaire** | `visum propose <message-id> --text "..." --json` | Fige le mode, fait passer le message en `propose`, attend l'accord vérifié du titulaire. |
+| **Proposer au titulaire** | `visum propose <message-id> --text "..." --json` | Fige le mode, fait passer le message en `propose`, attend l'accord du titulaire. |
 | **Pre-flight et envoi** | `visum preflight open` → `preflight confirm PF-N` → `send --preflight PF-N [--approval "..."]` | Liaison SHA-256 obligatoire (texte, pièces jointes, agenda), usage unique valable 20 min, revérification en direct du fil et des membres. |
 | **Simuler toute écriture** | Ajouter `--dry-run` à `send`, `react` ou aux écritures d'agenda | Évalue tous les garde-fous et rend les actions prévues, sans aucun effet à l'extérieur. |
 | **Démon portable** | `visum watch --interval 300` | Boucle de collecte indépendante du système, qui respecte les horaires de chaque espace (ni `systemd` ni `cron` nécessaires). |

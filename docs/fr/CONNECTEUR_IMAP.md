@@ -4,7 +4,7 @@
 
 Accède à toute boîte mail standard via **IMAP** (`imaplib`) et **SMTP** (`smtplib`), en pure bibliothèque standard Python — compatible Fastmail, Proton Mail Bridge, iCloud Mail, Infomaniak, OVH, Postfix/Dovecot et tout fournisseur conforme RFC-5322.
 
-Mêmes garde-fous `preflight` (SHA-256), mêmes paroles vérifiées (`--approval`), mêmes mandats et styles d'écriture.
+Mêmes garde-fous `preflight` (SHA-256), même parole du titulaire (`--approval`), mêmes mandats et styles d'écriture.
 Aucun mail ne part seul, et **par défaut rien ne part du tout** : Visum dépose uniquement un brouillon dans le dossier Brouillons IMAP (`APPEND \Draft`).
 
 ## 1. Configuration unifiée multi-espaces / multi-comptes

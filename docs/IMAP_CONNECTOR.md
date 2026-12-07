@@ -4,7 +4,7 @@
 
 Accesses any standard mailbox over **IMAP** (`imaplib`) and **SMTP** (`smtplib`) using only the Python standard library — compatible with Fastmail, Proton Mail Bridge, iCloud Mail, Infomaniak, OVH, Postfix/Dovecot, and any RFC-5322 compliant mail provider.
 
-Same SHA-256 Pre-Flight gate, same verified owner consent (`--approval`), same mandates and writing styles.
+Same SHA-256 Pre-Flight gate, same owner approval (`--approval`), same mandates and writing styles.
 No email is sent unattended, and **by default nothing is sent at all**: Visum only appends drafts to your IMAP Drafts folder (`APPEND \Draft`).
 
 ## 1. Unified Multi-Space / Multi-Account Configuration

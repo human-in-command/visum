@@ -17,7 +17,7 @@ Visum is a **headless, zero-port, zero-LLM** application. Its operator is a codi
 1. **Two scheduled passes**: `assistant-teams.timer` (**every minute**, 24/7) runs `visum collect --teams` (Teams chats + notes chat + hot chats); `assistant-collecte.timer` (every 5 minutes) runs `visum collect` (mail + calendar + indexing). Each pass has its own lock, 429 backoff, and cursor sections. During business hours (weekdays 8:00–20:00 local time), Visum reads Microsoft 365, stores everything in SQLite, evaluates urgency rules, and **only wakes the agent for 6 reasons**: `owner` (account holder message in notes chat), `auto_channel`, `urgent`, `topic_to_scope`, `checkpoint` (8:00, 13:00, 17:00 — only if items exist), and `health` (health alert). Outside business hours (nights, weekends), only the notes chat is polled (single Graph call, every 5 minutes) and only `owner` wakes are emitted (`collecte.notes_hors_creneau = 0` disables even that). **Conversation wakes wait for calm** (2 minutes of silence, max 1 deferral of 4 minutes, except in reactive mode).
 2. **Signal-only wakes**: a wake notification carries only a wake ID and a reason (`wake N: reason`), never a summary. The code signals; the agent always reads the full source text.
 3. **Full source reading**: the agent runs `visum wakeup show N --json` to retrieve full message text, context, and computed send mode.
-4. **Notes chat (`48:notes`)**: the account holder's Teams self-chat is their direct channel to the assistant. Microsoft Graph signs every message in it under the account holder's name: messages prefixed with `🤖 Assistant` (or whose Graph ID is in `envoi.ref_message`) are classified as assistant (`from_owner=0`, closed, never wake); everything else is the account holder (`from_owner=1`, status `new`, immediate `owner` wake). A message from the account holder in `48:notes` also serves as authorization proof: `--approval "notes <id>"`.
+4. **Notes chat (`48:notes`)**: the account holder's Teams self-chat is their direct channel to the assistant. Microsoft Graph signs every message in it under the account holder's name: messages prefixed with `🤖 Assistant` (or whose Graph ID is in `envoi.ref_message`) are classified as assistant (`from_owner=0`, closed, never wake); everything else is the account holder (`from_owner=1`, status `new`, immediate `owner` wake). A message from the account holder in `48:notes` can also be cited as their approval: `--approval "notes <id>"`, verified with `[approval] verify = notes` or `bridge` (see [Owner Approval](#owner-approval---approval)).
 5. **Proposal & send pipeline**: `visum propose` → `visum proposal decide` → `visum send`. Nothing leaves the machine without passing both the policy matrix (`regles.controler_envoi`) **and** a confirmed pre-flight.
 6. **Pre-flight write gate**: every external write (Teams message, reaction, email, calendar) is first **declared** (`preflight open`: channel, recipients, subject, `--commitment yes|no`, all mandatory). Visum returns all relevant context: applicable mode/mandate/mark, validated communication style, contact facts (including `assumed`/`inferred`/`to_qualify` uncertainties), related decisions and lessons, recent channel messages, FTS5/semantic nearby context, and **each recipient's 3–4 most recent exchanges with the account holder across all channels in full text** (`person_exchanges`, `[preflight] echanges_n = 4`). The agent drafts its text and **confirms** (`preflight confirm PF-N --text …`), binding the exact payload via **SHA-256**. `send`, `react`, `mail …`, and `agenda …` require `--preflight PF-N` (valid 20 minutes, **single-use**, atomically consumed in the send reservation transaction).
    - **Group chat member fingerprint**: for unguarded group chats, `preflight open` fetches live members (`GET /chats/{id}/members`) and displays them; `preflight confirm` fetches them again and binds their SHA-256 fingerprint. Any member joining or leaving before send triggers a refusal (`membre_inattendu` or `preflight_membres_differents`).
@@ -94,7 +94,7 @@ Intentional exceptions (the only ones):
 ## Hardcoded Guardrails (`assistant/noyau/regles.py`)
 
 - **Policy matrix**: `channel × person × topic → send_mode (auto | proposal | never) + mark (marquee | ninja)`. Most specific matching row wins; ties go to the most conservative rule. Default when no rule matches: `proposition`, `marked` (configurable via `[general] marque_defaut = marquee|ninja`). Overriding `marked` to `ninja` requires explicit user authorization and is forbidden on channels with a mandatory mark.
-- **Mandates**: the only way to unlock `auto` mode. Lifecycle: `propose → actif → revoque | expire | refuse`. Activated only by verified user authorization (`--approval`). Monthly review via `mandate review`.
+- **Mandates**: the only way to unlock `auto` mode. Lifecycle: `propose → actif → revoque | expire | refuse`. Activated only by the owner's approval (`--approval`, see [Owner Approval](#owner-approval---approval)). Monthly review via `mandate review`.
 - **Single-send guarantee**: before any external write POST, Visum reserves a unique row in `send`. Certain 4xx failures release the reservation; uncertain failures (timeout, 5xx) keep the reservation locked and block any retry until the operator inspects Teams/Outlook and resolves it with `visum delivery resolve ID --outcome sent|not_sent`.
 - **Incoming-message wakes**: during `adoption` phase with `reveil_message_entrant = 1`, every new message from a human (1-on-1 chat, direct `to` email, active/mentioned group chat — excluding bots/automates and Outlook `other`) raises a `incoming_message` wake.
 - **Burst calm deferral**: candidate messages in a thread are held if the latest message from another person is less than 2 minutes old (single deferral, capped at 4 minutes), then grouped into one wake covering the entire burst. Bypassed for `48:notes` and for channels in **reactive mode** (`visum channel make-reactive CANAL --minutes 30`).
@@ -103,7 +103,7 @@ Intentional exceptions (the only ones):
 
 ## Email Guardrails (`assistant/noyau/mail.py`, `assistant/services_mail.py`)
 
-- **Never automatic**: no mandate can enable automatic email sending (`mail_auto_interdit`). Every email requires a validated proposal or verified user authorization.
+- **Never automatic**: no mandate can enable automatic email sending (`mail_auto_interdit`). Every email requires a validated proposal or the owner's approval (`--approval`).
 - **Explicit recipients only**: `--to` and `--cc` declared at pre-flight are the exact recipients; original email recipients are never copied implicitly, and BCC is always empty.
 - **Draft read-back before send**: every email (`forward`, `reply`, `create`) creates a draft, attaches files (single POST up to 3 MB, Graph upload session up to 150 MB; warning above 20 MB), **reads the draft back from Graph**, compares normalized recipients and attachments against the pre-flight declaration, and aborts + deletes the draft on any mismatch (`destinataires_ecart`, `pieces_ecart`).
 - **Blocked attachments**: files under `~/.config`, `~/.ssh`, `~/.gnupg`, `~/.local/state/m365*`, `~/.local/state/assistant` (or Windows equivalents), secret-looking filenames (`token`, `.env`, `id_rsa`, `*.key`, `*.pem`, `credentials`), and executable extensions (`[mail] extensions_interdites`) are strictly refused (`piece_interdite`).
@@ -115,6 +115,23 @@ Intentional exceptions (the only ones):
 - **On-demand lookup beyond 14 days**: events outside the 14-day collection window are fetched read-only on demand (`GET /me/events/{id}` or `iCalUId`) along with same-day events for conflict checking.
 - **Explicit decisions**: `agenda decision` records `attending`, `skip_without_reply`, `declining`, `delegating`, `to_decide`, or `tentative`. Any write contradicting a user-stated decision (including "do not reply") is refused.
 - **Blocks vs. meetings**: `agenda create` creates a `[Bloc assistant]` hold with **zero attendees** (supports `--private` and `--day YYYY-MM-DD[..YYYY-MM-DD]`). `agenda meeting` creates a real meeting with explicit `--invitee` / `--optional` attendees and a Teams link by default (`--no-teams` for in-person). Accepting, tentative, creating a block, or creating a meeting always counts as `engagement = oui`.
+
+## Owner Approval (`--approval`)
+
+Writes that need the owner's word (deciding a proposal, a mail or a reaction without a proposal, granting, confirming or revoking a mandate, overriding the mark, a decision or a style stated by the owner, `auto resume`) take `--approval "<text>"`. What Visum does with it is set in `assistant.ini`:
+
+```ini
+[approval]
+verify = none           ; none (default) | notes | bridge
+```
+
+- **`none` (default): declared.** Any non-empty text saying where and when the owner agreed (`--approval "thread 12 msg 34"`, `--approval "phone call, 12/07"`) is recorded as given and not verified: one `approval` row per declaration (`source: declared`, `check_status: unverified`, the text in `citation`), cited by the send, the decision or the mandate it authorizes, and written to `ecritures.log` as `declared: <text>`. An empty `--approval` is refused (`approval_missing`).
+- **`notes`: verified in the notes chat.** Only `notes <id>`: a message the owner wrote in their self-notes chat, checked in the local database (owner author, no `🤖 Assistant` mark, not sent by Visum, later than the proposal card). Thread references are refused (`approval_outside_mode`).
+- **`bridge`: verified through the control bridge.** `notes <id>` as above, and, with `[notification] mode = bridge`, `fil N msg M` / `thread N msg M`, read through the bridge `read` action and checked against `[bridge] owner_author` (in the owner's thread, later than the question, used once).
+
+In a verified mode, only a verified approval authorizes a write: an approval declared earlier no longer counts, and a mandate granted on one stops opening `auto` (`mandate_approval_unverified`) until it is granted again. `visum approval verify CHANNEL MSG` verifies a bridge message whatever the setting.
+
+**Threat model**: with a declared approval, Visum protects against mistakes (sealed text, recipients, a thread that moved, a single send), not against a malicious agent. For that, turn on `verify`.
 
 ## Notification Modes & `ChannelBridge` (`assistant/notification.py`, `assistant/pont.py`)
 
@@ -133,7 +150,7 @@ plafond_heure = 20      ; notes / command modes: max writes/hour to notes chat
 | Agent wake | `🤖 Assistant` line in `48:notes` | runs `commande_reveil … "<wake line>"` | `ChannelBridge` `wake` action |
 | Proposal card (`propose`) | card in `48:notes` | card in `48:notes` | `ChannelBridge` `ask` action |
 | Auto-send report | in `48:notes` | in `48:notes` | `ChannelBridge` `post` action |
-| User authorization (`--approval`) | `notes <id>` only | `notes <id>` only | `fil N msg M` (via `bridge` `read`) or `notes <id>` |
+| Verified approval (`[approval] verify = notes \| bridge`) | `notes <id>` only | `notes <id>` only | with `verify = bridge`: `fil N msg M` (via `bridge` `read`) or `notes <id>` |
 | `[bridge]` config required | No | No | Yes |
 
 In `bridge` mode, `assistant/pont.py` invokes an external executable (`[bridge] bridge_cmd`) with a JSON request on stdin and reads a JSON response on stdout supporting 4 actions: `wake`, `post`, `ask`, and `read`. See [`TRIGGERS.md`](../TRIGGERS.md) for the exact JSON contract.

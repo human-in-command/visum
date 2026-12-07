@@ -32,9 +32,10 @@ chats_notes = 48:notes
   marqués « 🤖 Assistant ».
 - Le titulaire **répond dans ce chat**. Sa réponse :
   - réveille l'agent (motif `owner`) ;
-  - **vaut parole** : `--approval "notes <id>"`, vérifiée en base (message du titulaire, sans la marque, postérieur à la carte
-    pour décider une proposition).
-- Une parole d'un autre canal est refusée (`parole_hors_mode`).
+  - **peut être citée comme parole** : `--approval "notes <id>"`. Par défaut (`[approval] verify = none`), l'accord est
+    déclaré et enregistré tel quel ; avec `[approval] verify = notes` ou `bridge`, il est vérifié en base (message du
+    titulaire, sans la marque, postérieur à la carte pour décider une proposition).
+- En mode vérifié sans pont, une parole d'un autre canal est refusée (`parole_hors_mode`).
 - Limite : l'agent n'est pas lancé par ce mode. Il faut qu'une session de l'agent lise le chat, ou combiner avec le mode
   `command` ci-dessous, ou le titulaire le sollicite (« fais le point », voir plus bas).
 

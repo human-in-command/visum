@@ -82,7 +82,7 @@
 
 ## Mails vers un tiers
 
-- Sur proposition validée par le titulaire (ou sa parole vérifiée) : `visum mail forward|reply|create`.
+- Sur proposition validée par le titulaire (ou sa parole, `--approval`) : `visum mail forward|reply|create`.
 - Destinataires **toujours explicites** : ceux du mail d'origine ne sont jamais repris, jamais de copie cachée.
   Lire la liste exacte au pre-flight ; un destinataire hors domaine est un choix à confirmer.
 - **Jamais de marque sur un mail** : la marque « 🤖 Assistant » ne vaut que pour Teams.

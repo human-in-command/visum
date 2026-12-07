@@ -66,7 +66,7 @@
 
 ## Emails to third parties
 
-- On a proposal validated by the account holder (or their verified authorization): `visum mail forward|reply|create`.
+- On a proposal validated by the account holder (or their approval, `--approval`): `visum mail forward|reply|create`.
 - Recipients are **always explicit**: original email recipients are never silently carried over, never BCC. Read the exact recipient list in pre-flight; any external-domain recipient is a choice to confirm.
 - **Never add the assistant mark to an email**: the "🤖 Assistant" mark applies to Teams only.
 - Attachments totaling over 20 MB: the tenant may reject the email — tell the account holder.

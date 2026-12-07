@@ -33,6 +33,18 @@ version may change the command line.
 
 ### Changed
 
+- **The owner's approval is declared by default** (`[approval] verify = none`). `--approval` is still required
+  wherever it was, but it is now any non-empty text saying where and when the owner agreed (`"thread 12 msg 34"`,
+  `"phone call, 12/07"`), recorded as given in the trace (send, decision, mandate; `ecritures.log` shows
+  `declared: <text>`) and not verified. An empty `--approval` is refused (`approval_missing`). Mail users without
+  Teams or a bridge can now approve a write. The pre-flight is unchanged. With a declared approval, Visum protects
+  against mistakes (sealed text, recipients, a thread that moved, a single send), not against a malicious agent: for
+  that, set `[approval] verify = notes` (owner's notes chat) or `bridge` (notes chat, plus thread messages read through
+  the bridge), which keeps the previous verified behaviour; there, an approval declared earlier no longer counts, and
+  a mandate granted on one stops opening `auto` until it is granted again. **What changes for a calling script**:
+  nothing that used a verifiable reference is refused by default; refusals that check where the approval comes from
+  (`approval_unverified`, `approval_outside_mode`, `approval_outside_thread`, `approval_predates`, `wrong_author`…)
+  only occur with `verify` on.
 - **Four new exit codes** (`0`, `2`, `3`, `4` keep their meaning): `5` not found, `6` conflict or stale state,
   `7` authentication, `8` rate limit. **What changes for a calling script**:
   - refusals `discussion_a_bouge` and `preflight_expired` exit `6` (was `3`); their envelope is unchanged;

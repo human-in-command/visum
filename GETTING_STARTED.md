@@ -34,7 +34,7 @@ Visum is not an LLM — it is a deterministic CLI (`visum`) that enforces guardr
   - Check progress: `visum collection history --state`.
 - **Session entrypoint**: `visum welcome` (role, phase, active mandates, decisions, lessons, pre-flight guide).
 - **Self-notes chat mandate** so you can reply to the owner in their self-notes chat: see [`INSTALL.md`](INSTALL.md) §6.
-  - **→ ask the owner**: write the authorization sentence in their self-notes chat to provide verified consent.
+  - **→ ask the owner**: write the authorization sentence in their self-notes chat: that is their approval, cited with `--approval`.
 - **Background scheduling**: activate only when the owner is ready ([`INSTALL.md`](INSTALL.md) §6).
   - **→ ask the owner**: confirmation before enabling scheduled collection.
 
@@ -64,7 +64,7 @@ New databases start in `adoption` phase (`visum phase show`).
 - **Weekly review**:
   - `visum register summary --week`: proposals approved verbatim, edited, or rejected.
   - `visum mandate suggestions`: concrete statistics showing where delegation is safe.
-- **Suggest mandates; the owner always grants them on verified consent**:
+- **Suggest mandates; the owner always grants them, on their approval**:
   - **→ ask the owner**: explicit consent (`visum mandate set … --approval "notes <id>"` or `visum mandate confirm ID --approval …`).
   - Never grant a commitment mandate (staffing, budgets, meetings) without explicit owner approval.
 - **Monthly mandate review**: `visum mandate list`, then `visum mandate review ID --approval …`.

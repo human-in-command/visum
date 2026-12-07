@@ -44,10 +44,11 @@ Every outbound write (chat message, reaction, email draft/send, calendar change)
    - the conversation moved since confirmation (`discussion_a_bouge` live check);
    - group chat membership changed since confirmation (`membre_inattendu`, `preflight_membres_differents`).
 
-### 3. Verified Owner Consent (`--approval`) & Mandates
+### 3. Owner Approval (`--approval`) & Mandates
 
 - **Default-safe mode**: every unconfigured channel/contact/topic defaults to `proposal` (human-in-the-loop) with the explicit `marked` signature mark (`[general] marque_defaut = marquee|ninja`). Nothing is sent automatically unless an explicit, revocable **mandate** has been activated by the owner.
-- **Verified consent (`--approval`)**: granting or modifying mandates, deciding proposals, changing operating phases, or bypassing default restrictions requires a verified reference to an explicit owner message (for example `--approval "notes <id>"` in the owner's self-notes chat).
+- **Owner approval (`--approval`)**: granting or modifying mandates, deciding proposals, changing operating phases, or bypassing default restrictions requires the owner's approval. By default (`[approval] verify = none`) the agent declares it: any non-empty text saying where and when the owner agreed, recorded as given in the trace (send, decision, mandate) and not verified; an empty one is refused. With `[approval] verify = notes` (or `bridge`), it must instead point to an explicit owner message (for example `--approval "notes <id>"` in the owner's self-notes chat, or a message in the owner's thread through the control bridge), which Visum verifies; a declared approval then authorizes nothing, mandates granted on one included.
+- **Threat model**: with a declared approval, Visum protects against mistakes (sealed text, recipients, a thread that moved, a single send), not against a malicious agent. For that, turn on `[approval] verify`.
 - **Commitment barrier**: actions declared with `--commitment yes` (staffing, budgets, costs, meetings, taking ownership of a topic) are blocked (`engagement_sans_mandat`) unless the matching mandate explicitly authorizes commitments.
 - **Draft-first Gmail**: the Gmail connector defaults to `ENVOI=brouillon` (creates drafts only and refuses direct send unless the owner explicitly enables `ENVOI=direct`).
 - **Kill switch**: `visum auto suspend` immediately halts all automated sends.

@@ -15,7 +15,7 @@ The account owner does not read this documentation — you, their agent, read it
 - **Only ask the owner for actions only they can perform**:
   - entering the device-login code in their browser (`visum connection`);
   - providing the two app registration IDs (`TENANT_ID`, `CLIENT_ID`) if you cannot read them yourself;
-  - approving proposals, giving verified consent (`--approval`), and granting mandates;
+  - approving proposals, giving their approval (`--approval`), and granting mandates;
   - approving any action touching their live messaging accounts outside established routines;
   - forwarding an IT consent request if authentication returns `AADSTS…` (you draft it, they send it).
 - Before installing software or running a privileged/scheduling script, explain what it does and ask for approval.
@@ -28,7 +28,7 @@ The account owner does not read this documentation — you, their agent, read it
   - **Collection**: chats, self-notes chat, emails, and calendar events stored in a local SQLite database.
   - **Memory**: contacts, aliases, verified facts, per-contact writing styles, topics, decisions, and lessons learned.
   - **Pre-Flight**: every outbound write (message, email, calendar change, reaction) is declared, checked against live context, bound by SHA-256, and consumed once.
-  - **Mandates**: progressive autonomy granted and revoked strictly by the owner on verified consent.
+  - **Mandates**: progressive autonomy granted and revoked strictly by the owner, on their approval.
 - Python 3.12+ standard library only. Everything stays on the owner's machine.
 - **Rules live in code, not in prompts**: who can receive what, with which signature mark, and under which consent. If a rule is violated, the CLI refuses with exit code `3` and explains why.
 
@@ -66,6 +66,7 @@ Core commands:
 - **Never commit without an explicit commitment mandate**: staffing, numbers, budgets, meeting attendance, or owning a topic. Answering, clarifying, and helping remain free.
 - **Pre-flight before every write.** Never call Microsoft Graph or Gmail APIs directly with the token, not even "to test".
 - **Mandates and writing styles**: granted or validated by the owner alone (`--approval "notes <id>"` or `--approval "fil N msg M"`).
+- **Owner approval (`--approval`)**: say where and when the owner said yes (`"notes 42"`, `"phone call, 12/07"`). By default Visum records it as given and does not verify it, so never declare an approval the owner did not give. With `[approval] verify = notes | bridge`, Visum verifies it.
 - **Who wrote what**: always read `sender`, never the display name (external APIs sign agent-posted messages with the owner's account).
 - **Secrets**: never place tokens, credentials, or databases in git, logs, or outbound messages.
 - **No live tests** against the owner's messaging accounts (even read-only) outside agreed routines without explicit permission.
