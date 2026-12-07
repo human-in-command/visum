@@ -507,7 +507,7 @@ def _mentionne_moi(mentions, moi):
     return any(((m.get("mentioned") or {}).get("user") or {}).get("id") == moi["compte_id"] for m in mentions or [])
 
 
-def analyser_message_chat(raw, chat_ref, moi=None):
+def analyser_message_chat(raw, chat_ref, moi=None, reply_to_id=None):
     """Message de chat Graph (ou `lastMessagePreview`, même forme) -> Message, ou None pour un message système
     (`messageType != 'message'` : jointures de réunion, ajout de membre...) ou supprimé.: les images collées
     (contenus hébergés du HTML) vont dans `images`, chacune marquée « [image N] » dans le texte."""
@@ -528,7 +528,7 @@ def analyser_message_chat(raw, chat_ref, moi=None):
         "de_titulaire": _aad_est_moi(user.get("id"), moi),
         "recu_le": vers_utc_iso(raw.get("createdDateTime")), "objet": raw.get("subject") or None,
         "corps_texte": corps, "a_pieces": bool(pieces) or bool(images), "pieces": pieces, "images": images,
-        "repond_a_ref": raw.get("replyToId") or None,
+        "repond_a_ref": raw.get("replyToId") or reply_to_id or None,
         "mentionne_titulaire": _mentionne_moi(raw.get("mentions"), moi),
         "reactions": reactions_message(raw.get("reactions"), moi),
     }
@@ -936,6 +936,81 @@ def curseur_notes_apres(ancien, brut):
 def canal_notes(ref, titre="Chat de notes du titulaire"):
     """Canal du chat de notes (`N:notes`) : ce n'est pas un ChatThread Graph, aucun membre à lire."""
     return {"ref": ref, "type": "notes", "titre": titre, "membres": [], "type_graph": None}
+
+
+def ref_canal_equipe(team_id, channel_id):
+    """External reference of a Teams team channel: `<team_id>/<channel_id>`."""
+    return "%s/%s" % (team_id, channel_id)
+
+
+def extraire_ids_canal_equipe(ref):
+    """Split `<team_id>/<channel_id>` into `(team_id, channel_id)`, or None if `ref` is not a team channel ref."""
+    if not isinstance(ref, str) or "/" not in ref:
+        return None
+    team_id, channel_id = ref.split("/", 1)
+    if not team_id or not channel_id:
+        return None
+    return team_id, channel_id
+
+
+def analyser_canal_equipe(raw_team, raw_channel):
+    """Graph team + channel dicts -> Canal (`type='canal_equipe'`, title `Team / Channel`)."""
+    team_id = (raw_team or {}).get("id") or ""
+    team_nom = ((raw_team or {}).get("displayName") or "").strip()
+    channel_id = (raw_channel or {}).get("id") or ""
+    channel_nom = ((raw_channel or {}).get("displayName") or "").strip()
+    if team_nom and channel_nom:
+        titre = "%s / %s" % (team_nom, channel_nom)
+    else:
+        titre = channel_nom or team_nom or None
+    return {
+        "ref": ref_canal_equipe(team_id, channel_id),
+        "type": "canal_equipe",
+        "titre": titre,
+        "membres": [],
+        "type_graph": (raw_channel or {}).get("membershipType") or "standard",
+    }
+
+
+def date_activite_canal(raw):
+    """Latest raw ISO timestamp on a Graph channel message (`createdDateTime` vs `lastModifiedDateTime`)."""
+    c = (raw or {}).get("createdDateTime")
+    m = (raw or {}).get("lastModifiedDateTime")
+    if m and epoch(m) > epoch(c):
+        return m
+    return c or m
+
+
+def activite_message_canal(raw):
+    """Epoch (seconds, float) of latest activity on a Graph channel message."""
+    return epoch(date_activite_canal(raw))
+
+
+def il_y_a_jours(jours, maintenant=None):
+    """UTC ISO timestamp `jours` days before `maintenant` (default now)."""
+    base = en_datetime(maintenant) if isinstance(maintenant, str) else (maintenant or datetime.now(UTC))
+    if base is None:
+        base = datetime.now(UTC)
+    return (base - timedelta(days=int(jours))).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def curseur_canal_equipe_apres(ancien, bruts, maintenant_iso=None):
+    """Cursor `[date_raw, msg_id]` of a team channel after reading `bruts` (root messages + replies).
+    Advances to the latest activity timestamp seen; if `bruts` is empty and no previous cursor exists,
+    records `[maintenant_iso, None]` so the channel is marked initialized."""
+    meilleur_date = ancien[0] if ancien else None
+    meilleur_epoch = epoch(meilleur_date) if meilleur_date else 0.0
+    meilleur_id = ancien[1] if ancien else None
+    for b in bruts or []:
+        d = date_activite_canal(b)
+        e = epoch(d)
+        if e > meilleur_epoch or (e == meilleur_epoch and e > 0 and b.get("id") and b.get("replyToId")):
+            meilleur_epoch, meilleur_date, meilleur_id = e, d, b.get("id")
+    if meilleur_date is not None:
+        return [meilleur_date, meilleur_id]
+    if maintenant_iso:
+        return [maintenant_iso, None]
+    return ancien
 
 
 def fusion_mails_vus(ids_recus, anciens, maxi=100):

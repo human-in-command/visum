@@ -173,8 +173,12 @@ RECUL_MIN_S = 120                   # premier recul après un 429
 RECUL_MAX_S = 900                   # plafond du recul (15 min)
 ECHECS_SANTE_TEAMS = 5              # une passe par minute : 5 échecs de suite (pas 3) avant l'alerte santé
 SEUIL_CHAT_ILLISIBLE = 5            # passes de suite où un même chat est illisible avant l'alerte santé
-SECTIONS_CURSEURS = {"complete": ("mails_vus", "agenda", "chats", "notes"), "mails": ("mails_vus", "agenda"),
-                     "teams": ("chats", "notes"), "notes": ("notes",)}
+SECTIONS_CURSEURS = {
+    "complete": ("mails_vus", "agenda", "chats", "canaux_equipe", "canaux_equipe_le", "canaux_equipe_incomplet", "notes"),
+    "mails": ("mails_vus", "agenda"),
+    "teams": ("chats", "canaux_equipe", "canaux_equipe_le", "canaux_equipe_incomplet", "notes"),
+    "notes": ("notes",),
+}
 
 
 def genre_passe(options):
@@ -202,6 +206,9 @@ def fusion_curseurs(actuels, nouveaux, ecrites):
     for cle in ecrites:
         if cle in (nouveaux or {}):
             sortie[cle] = copy.deepcopy(nouveaux[cle])
+    if ("canaux_equipe_incomplet" in ecrites and "canaux_equipe" in (nouveaux or {})
+            and not (nouveaux or {}).get("canaux_equipe_incomplet")):
+        sortie.pop("canaux_equipe_incomplet", None)
     sortie["v"] = (nouveaux or {}).get("v", sortie.get("v", 1))
     limites = list((actuels or {}).get("limites_signalees") or []) + list((nouveaux or {}).get("limites_signalees") or [])
     sortie["limites_signalees"] = list(dict.fromkeys(limites))
@@ -801,7 +808,7 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
     entrant = False
     if lot.get("message_entrant_actif") and not de_titulaire:
         titulaire_participe, assistant_participe = (False, False)
-        if canal_type == "chat_groupe":
+        if canal_type in ("chat_groupe", "canal_equipe"):
             depuis = temps.vers_utc_iso(temps.analyser(now) - timedelta(days=regles.JOURS_PARTICIPATION))
             titulaire_participe, assistant_participe = participation_groupe(con, canal_id, depuis)
         entrant = regles.message_entrant_concerne(
@@ -869,6 +876,8 @@ def _deplacer_mail(con, message_id, m, now):
 def _section_message(canal_type):
     if canal_type == "notes":
         return "notes"
+    if canal_type == "canal_equipe":
+        return "canaux_equipe"
     return "mails" if canal_type == "conversation_mail" else "chats"
 
 
@@ -901,7 +910,7 @@ def curseurs_apres_erreurs(anciens, nouveaux, chats_en_erreur, mails_en_erreur, 
         if "notes" not in anciens and ref in (sortie.get("notes") or {}):
             sortie.pop("notes")             # amorçage du chat de notes incomplet : la section reste « initiale »
             continue
-        for cle in ("chats", "notes"):      # le chat de notes a son propre curseur
+        for cle in ("chats", "canaux_equipe", "notes"):      # chats, canaux d'équipe et notes ont chacun leur curseur
             if isinstance(sortie.get(cle), dict):
                 av = (anciens.get(cle) or {}).get(ref)
                 if av is None:
@@ -1517,6 +1526,8 @@ def une_passe(con, ctx, connecteur, notifieur, mode, a_sec, options=None, amorca
     famille = "ombre" if mode == "ombre" else "reel"
     conf = ctx.conf
     opts = {"top_mails": conf.getint("collecte", "top_mails"), "jours_agenda": conf.getint("collecte", "jours_agenda"),
+            "jours_canaux_equipe": conf.getint("collecte", "jours_canaux_equipe", fallback=14),
+            "canaux_equipe_intervalle_min": 0 if amorcage else conf.getint("collecte", "canaux_equipe_intervalle_min", fallback=5),
             "chats_chauds": chats_a_relire(con, debut), "complet_chats": False,
             "chats_notes": refs_notes_configurees(conf.get("collecte", "chats_notes")), "seulement_notes": False,
             "agendas_gmail": conf.get("gmail", "agendas", fallback="*")}
@@ -1531,13 +1542,13 @@ def une_passe(con, ctx, connecteur, notifieur, mode, a_sec, options=None, amorca
     except Exception as e:
         erreur = "%s: %s" % (type(e).__name__, str(e)[:300])
     avertissements = list((resultat or {}).get("avertissements") or [])
-    sections = {"mails", "chats", "agenda"}
+    sections = {"mails", "chats", "canaux_equipe", "agenda"}
     if resultat is not None and not amorcage and "sections_initiales" in resultat:
         sections = set(resultat["sections_initiales"])
     elif resultat is not None and not amorcage and not resultat.get("premiere_passe"):
         sections = set()
     if amorcage:
-        sections = {"mails", "chats", "agenda", "notes"}
+        sections = {"mails", "chats", "canaux_equipe", "agenda", "notes"}
     try:
         rapport, a_signer = _transaction_lot(con, ctx, connecteur, resultat, erreur, mode, a_sec, None, horloge(),
                                              famille, avertissements, amorcage, sections, debut=debut, genre=genre,

@@ -191,7 +191,8 @@ def cmd_collecter(con, args, ctx):
     mode, a_sec = _mode(con, args), bool(args.get("a_sec"))
     notifieur = _notifieur(con, ctx, mode == "reel" and not a_sec)
     if teams:
-        base_options = {"seulement_teams": True} if voie == "teams" else {"seulement_notes": True}
+        base_options = ({"seulement_teams": True, "forcer_canaux_equipe": bool(force)}
+                        if voie == "teams" else {"seulement_notes": True})
         limite = collecte.DUREE_BOUCLE_TEAMS_S
     else:
         base_options, limite = {"sans_teams": True}, collecte.DUREE_BOUCLE_MAX_S
@@ -300,6 +301,7 @@ def cmd_etat(con, args, ctx):
     curseurs = collecte.lire_curseurs(con, registre.systeme())
     ligne = depot.un(con, "SELECT maj_le FROM curseur WHERE systeme=? AND cle='etat'", (registre.systeme(),))
     resume = {"mails_vus": len(curseurs.get("mails_vus") or []), "chats": len(curseurs.get("chats") or {}),
+              "canaux_equipe": len(curseurs.get("canaux_equipe") or {}),
               "evenements": len(curseurs.get("agenda") or {}),
               "notes": {ref: (v or [None])[0] for ref, v in (curseurs.get("notes") or {}).items()},
               "limites_signalees": curseurs.get("limites_signalees") or [],

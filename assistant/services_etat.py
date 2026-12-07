@@ -492,6 +492,14 @@ def _relire(con, ctx, m, canal):
     if canal and canal["type"] == "conversation_mail":
         from . import services_mail
         brut, m = services_mail.lire_mail_avec_rattrapage(con, ctx, m, c.lire_mail)
+    elif canal and canal["type"] == "canal_equipe":
+        parent_ref = None
+        if m.get("repond_a_id"):
+            parent = depot.un(con, "SELECT ref_message FROM message WHERE id=?", (m["repond_a_id"],))
+            parent_ref = parent["ref_message"] if parent else None
+        brut = c.lire_message_canal_equipe(canal["ref_externe"], m["ref_message"], parent_ref=parent_ref)
+        if not brut:
+            raise ErreurUsage(i18n.t("msg.services_etat.not_found_in_graph"), code="message_introuvable")
     else:
         apres = temps.vers_utc_iso(temps.analyser(m["recu_le"]) - timedelta(seconds=1))
         trouves = [x for x in c.lire_chat(canal["ref_externe"], apres_iso=apres, top=20)
@@ -562,13 +570,18 @@ def piece_lire(con, args, ctx):
     conn = registre.charger(prov) if prov else _connecteur()
     mail_joint = None
     with connecteurs.avec_compte(cpt_cfg):
+        kw_parent = {}
+        if canal and canal["type"] == "canal_equipe" and m.get("repond_a_id"):
+            parent = depot.un(con, "SELECT ref_message FROM message WHERE id=?", (m["repond_a_id"],))
+            if parent and parent["ref_message"]:
+                kw_parent["parent_ref"] = parent["ref_message"]
         if pc.get("genre") == "image" and canal and canal["type"] != "conversation_mail":
             # image collée Teams (contenu hébergé du HTML), téléchargée par son chemin dédié
             chemin = conn.telecharger_image_chat(canal["ref_externe"], m["ref_message"],
-                                                 pc["ref_piece"], dossier, pc["nom"])
-        elif registre.capacite("voie_piece", conn)(canal and canal["type"]) == "chat":     # fichier partagé dans un chat Teams
+                                                 pc["ref_piece"], dossier, pc["nom"], **kw_parent)
+        elif registre.capacite("voie_piece", conn)(canal and canal["type"]) == "chat":     # fichier partagé dans un chat/canal Teams
             chemin = conn.telecharger_piece_chat(canal["ref_externe"], m["ref_message"], pc["ref_piece"],
-                                                 dossier, pc["nom"])
+                                                 dossier, pc["nom"], **kw_parent)
         else:
             try:
                 chemin, mail_joint = conn.telecharger_piece_detail(m["ref_message"], pc["ref_piece"], dossier)

@@ -138,13 +138,15 @@ class TestSectionsConnecteur(unittest.TestCase):
                 mock.patch.object(connecteur, "_collecter_mails", faux("mails")), \
                 mock.patch.object(connecteur, "_collecter_agenda", faux("agenda")), \
                 mock.patch.object(connecteur, "_collecter_chats", faux("chats")), \
+                mock.patch.object(connecteur, "_collecter_canaux_equipe", faux("canaux_equipe")), \
                 mock.patch.object(connecteur, "_collecter_notes", faux("notes")):
             connecteur.collecter({"v": 1}, options)
         return lues
 
     def test_teams(self):
-        self.assertEqual(self.lancer({"seulement_teams": True, "chats_notes": ["48:notes"]}), ["chats", "notes"])
-        self.assertEqual(self.lancer({"seulement_teams": True}), ["chats"])
+        self.assertEqual(self.lancer({"seulement_teams": True, "chats_notes": ["48:notes"]}),
+                         ["chats", "canaux_equipe", "notes"])
+        self.assertEqual(self.lancer({"seulement_teams": True}), ["chats", "canaux_equipe"])
 
     def test_mails_et_agenda(self):
         self.assertEqual(self.lancer({"sans_teams": True, "chats_notes": ["48:notes"]}), ["mails", "agenda"])

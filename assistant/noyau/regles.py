@@ -910,7 +910,7 @@ def message_entrant_concerne(message, canal, contexte):
     type_ = canal.get("type")
     if type_ == "chat_1a1":
         return not est_automate(message.get("auteur_nom"), message.get("auteur_mail"))
-    if type_ == "chat_groupe":
+    if type_ in ("chat_groupe", "canal_equipe"):
         if est_automate(message.get("auteur_nom"), message.get("auteur_mail")):
             return False
         return (bool(contexte.get("titulaire_participe"))

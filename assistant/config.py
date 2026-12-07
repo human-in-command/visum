@@ -48,6 +48,8 @@ _DEFAUTS_COMMUNS = {
     "collecte": {
         "heure_debut": "8", "heure_fin": "20",
         "top_mails": "25", "jours_agenda": "14",
+        "jours_canaux_equipe": "14",     # first pass history window for Teams team channels (days)
+        "canaux_equipe_intervalle_min": "5",  # minimum minutes between two team channel sweeps (0 = every Teams pass)
         "conversation_secondes": "15",   # relecture des chats chauds
         "conversation_minutes": "15",    # un chat reste chaud 15 min après son dernier message
         "chats_notes": "48:notes",       # chats collectés à part (hors /me/chats) : chat de notes du titulaire, séparés par ,

@@ -1,7 +1,8 @@
 """Connecteur Microsoft 365 : les fonctions du contrat (`connecteurs/base.py`).
 
 Lecture : mails (`/me/messages`, tous dossiers), agenda (`calendarView`), chats Teams (une liste paginée avec
-`lastMessagePreview`). Écriture : `envoyer_chat`, `envoyer_mail_titulaire`, `reagir` (appelées par `services` seulement).
+`lastMessagePreview`), canaux d'équipe Teams (`/me/joinedTeams`, `/teams/{id}/channels`, messages et réponses).
+Écriture : `envoyer_chat`, `envoyer_mail_titulaire`, `reagir` (appelées par `services` seulement).
 
 PIÈGES DU TENANT (constatés, repris de l'ancien `m365/m365.py` et `m365-watch/watch.py`)
 - `lastUpdatedDateTime` des chats est FAUX (un chat actif affichait juillet) : on lit `lastMessagePreview`
@@ -9,9 +10,10 @@ PIÈGES DU TENANT (constatés, repris de l'ancien `m365/m365.py` et `m365-watch/
 - Un `$select` combiné sur `/me/chats` casse (BadRequest) : URL minimale, sans `$select`.
 - Mails : `/me/messages` (tous dossiers), pas `/mailFolders/inbox` : les notifications Teams vivent hors de la boîte.
 - `/me/todo` : sans `$select` (non utilisé ici, noté pour mémoire).
-- Certains chats répondent 403 : ignorés, comptés dans `avertissements`, la collecte continue.
-- Les canaux d'équipe (`/me/teams/.../channels/.../messages`) ne sont PAS couverts (403 sur ce tenant) : limite
-  remontée une seule fois en `avertissements` (clé de curseur `limites_signalees`).
+- Certains chats ou canaux d'équipe répondent 403/404 : ignorés, comptés dans `avertissements`, la collecte continue.
+- Canaux d'équipe (`/me/joinedTeams` -> `/teams/{id}/channels` -> `messages` et `replies`) : lecture seule (les
+  écritures dans un canal d'équipe restent hors périmètre) ; première passe bornée à 14 jours ; un 429 cède la passe
+  sans faire échouer la collecte.
 - le titulaire répond avant la sonde : l'aperçu ne garde que le DERNIER message d'un chat, qui peut être celui du titulaire
   et masquer celui d'autrui. Dès qu'un chat a bougé, on relit donc ses messages postérieurs au curseur.
 - Transcriptions de réunions : désactivées par le tenant (403) ; non utilisées.
@@ -23,12 +25,13 @@ minuit local à +N jours, exprimée en UTC.
 CURSEURS (dict JSON simple, stocké tel quel par l'orchestrateur, un seul jeu pour le connecteur) :
 
     {"v": 1,
-     "mails_vus": [id, ...],                      # ids des mails déjà rendus, récents d'abord, 100 au plus
-     "chats":     {chat_id: [date, message_id]},  # dernier message vu : `createdDateTime` BRUT de Graph (avec
-                                                  # fraction) + id ; comparé par instant, pas par texte
-     "agenda":    {event_id: signature},          # signature = `analyse.signature_evenement`
-     "notes":     {chat_ref: [date, message_id]}, # chats de notes (« 48:notes »), curseur propre à chaque chat
-     "limites_signalees": ["canaux_equipe"]}      # limites déjà remontées en avertissement
+     "mails_vus": [id, ...],                        # ids des mails déjà rendus, récents d'abord, 100 au plus
+     "chats":         {chat_id: [date, msg_id]},    # dernier message vu : `createdDateTime` BRUT de Graph + id
+     "canaux_equipe": {"team/canal": [date, msg_id]},# dernier message/activité vu par canal d'équipe
+     "canaux_equipe_le": iso_utc,                   # date de la dernière passe complète des canaux d'équipe
+     "agenda":        {event_id: signature},        # signature = `analyse.signature_evenement`
+     "notes":         {chat_ref: [date, msg_id]},   # chats de notes (« 48:notes »), curseur propre à chaque chat
+     "limites_signalees": [...]}                    # limites déjà remontées en avertissement
 
 Une section absente du curseur (premier passage, ou échec au passage précédent) est « initiale » : tout est lu et
 rendu, et `premiere_passe` vaut True (l'appelant n'émet alors aucun réveil pour ce passage).
@@ -53,6 +56,11 @@ CHAMPS_AGENDA = ("id,iCalUId,subject,start,end,lastModifiedDateTime,organizer,at
                  "isOnlineMeeting,isAllDay,responseStatus,isOrganizer,showAs,type")
 PREFER_UTC = {"Prefer": 'outlook.timezone="UTC"'}
 PAGES_CHATS_MAX = 30
+PAGES_EQUIPES_MAX = 10
+PAGES_CANAUX_EQUIPE_MAX = 10
+PAGES_MESSAGES_CANAL_MAX = 5
+PAGES_REPONSES_CANAL_MAX = 5
+JOURS_CANAUX_EQUIPE_DEFAUT = 14
 
 NOM = "m365"          # valeur de `canal.systeme`, `identite.systeme`, `lien.systeme`, `curseur.systeme`
 LIBELLE = "Graph"     # le système distant, tel que les messages le nomment
@@ -63,11 +71,9 @@ id_perime = analyse.id_graph_perime
 
 
 def __getattr__(nom):
-    """`MESSAGE_ID_PERIME` et `LIMITE_CANAUX` : phrases traduites à la lecture (la langue est configurée après l'import)."""
+    """`MESSAGE_ID_PERIME` : phrase traduite à la lecture (la langue est configurée après l'import)."""
     if nom == "MESSAGE_ID_PERIME":
         return analyse.ID_GRAPH_PERIME
-    if nom == "LIMITE_CANAUX":
-        return i18n.t("msg.m365_connecteur.team_channels_limit")
     raise AttributeError(nom)
 mail_retrouve = analyse.mail_retrouve
 
@@ -135,6 +141,23 @@ def lire_chat(chat_ref, apres_iso=None, top=20):
     identite = moi()
     msgs = (analyse.analyser_message_chat(m, chat_ref, identite) for m in _lire_brut(chat_ref, apres_iso, top))
     return [m for m in msgs if m]
+
+
+def _chemin_message_canal_equipe(team_id, channel_id, ref_message, parent_ref=None):
+    base = "/teams/%s/channels/%s/messages" % (graph.quoter(team_id), graph.quoter(channel_id))
+    if parent_ref:
+        return "%s/%s/replies/%s" % (base, graph.quoter(str(parent_ref)), graph.quoter(str(ref_message)))
+    return "%s/%s" % (base, graph.quoter(str(ref_message)))
+
+
+def lire_message_canal_equipe(canal_ref, ref_message, parent_ref=None):
+    """Read-only fresh read of a single Teams team channel message (or reply) -> Message or None."""
+    ids = analyse.extraire_ids_canal_equipe(canal_ref)
+    if not ids:
+        return None
+    team_id, channel_id = ids
+    raw = graph.obtenir(_chemin_message_canal_equipe(team_id, channel_id, ref_message, parent_ref=parent_ref))
+    return analyse.analyser_message_chat(raw, canal_ref, moi(), reply_to_id=parent_ref)
 
 
 def membres_chat(chat_ref):
@@ -253,12 +276,17 @@ def _ecrire_fichier_sur(dossier, nom, octets):
 PIECE_LECTURE_MAX = 100 * 1024 * 1024       # octets : au-delà, un fichier de chat ne se lit pas
 
 
-def telecharger_piece_chat(chat_ref, ref_message, piece_id, dossier, nom=None):
-    """LECTURE SEULE : télécharge UNE pièce d'un message de chat Teams (fichier partagé, type `reference`) dans
-    `dossier` (0700, fichier 0600, jamais écrasé) ; rend le chemin. Voie : message de chat -> `attachments[].contentUrl` ->
-    `GET /shares/u!{lien}/driveItem` -> `@microsoft.graph.downloadUrl` pré-authentifiée -> octets. Aucune écriture, aucun
-    contournement : un fichier non partagé avec le titulaire (403) est dit tel quel."""
-    msg = graph.obtenir("/me/chats/%s/messages/%s" % (graph.quoter(chat_ref), graph.quoter(ref_message)))
+def telecharger_piece_chat(chat_ref, ref_message, piece_id, dossier, nom=None, parent_ref=None):
+    """LECTURE SEULE : télécharge UNE pièce d'un message de chat ou canal d'équipe Teams (fichier partagé, type
+    `reference`) dans `dossier` (0700, fichier 0600, jamais écrasé) ; rend le chemin. Voie : message ->
+    `attachments[].contentUrl` -> `GET /shares/u!{lien}/driveItem` -> `@microsoft.graph.downloadUrl` pré-authentifiée
+    -> octets. Aucune écriture, aucun contournement : un fichier non partagé avec le titulaire (403) est dit tel quel."""
+    ids = analyse.extraire_ids_canal_equipe(chat_ref)
+    if ids:
+        chemin_msg = _chemin_message_canal_equipe(ids[0], ids[1], ref_message, parent_ref=parent_ref)
+    else:
+        chemin_msg = "/me/chats/%s/messages/%s" % (graph.quoter(chat_ref), graph.quoter(ref_message))
+    msg = graph.obtenir(chemin_msg)
     a = analyse.piece_du_message(msg.get("attachments"), piece_id, nom)
     if a is None:
         raise ErreurConnecteur(i18n.t("msg.m365_connecteur.chat_attachment_not_found"))
@@ -281,14 +309,18 @@ def telecharger_piece_chat(chat_ref, ref_message, piece_id, dossier, nom=None):
     return _ecrire_fichier_sur(dossier, item.get("name") or a.get("name"), octets)
 
 
-def telecharger_image_chat(chat_ref, ref_message, contenu_id, dossier, nom=None):
-    """LECTURE SEULE : télécharge une IMAGE COLLÉE d'un message de chat Teams (contenu hébergé) dans `dossier`
-    (0700, fichier 0600, jamais écrasé) ; rend le chemin. Voie : `GET /chats/{chat}/messages/{message}/hostedContents/
-    {id}/$value` (droits `Chat.Read` déjà accordés) ; `contenu_id` est l'id extrait du HTML du message, remis TEL QUEL
-    dans le chemin (déjà codé comme l'adresse l'était). Le nom garde son extension, ou prend celle du type MIME de la
-    réponse (`image/png` -> `.png` ; inconnu : sans extension)."""
-    chemin = "/chats/%s/messages/%s/hostedContents/%s/$value" % (
-        graph.quoter(chat_ref), graph.quoter(str(ref_message or "")), contenu_id or "")
+def telecharger_image_chat(chat_ref, ref_message, contenu_id, dossier, nom=None, parent_ref=None):
+    """LECTURE SEULE : télécharge une IMAGE COLLÉE d'un message de chat ou canal d'équipe Teams (contenu hébergé) dans
+    `dossier` (0700, fichier 0600, jamais écrasé) ; rend le chemin. Voie : `…/hostedContents/{id}/$value` ; `contenu_id`
+    est l'id extrait du HTML du message, remis TEL QUEL dans le chemin (déjà codé comme l'adresse l'était). Le nom garde
+    son extension, ou prend celle du type MIME de la réponse (`image/png` -> `.png` ; inconnu : sans extension)."""
+    ids = analyse.extraire_ids_canal_equipe(chat_ref)
+    if ids:
+        chemin = "%s/hostedContents/%s/$value" % (
+            _chemin_message_canal_equipe(ids[0], ids[1], ref_message, parent_ref=parent_ref), contenu_id or "")
+    else:
+        chemin = "/chats/%s/messages/%s/hostedContents/%s/$value" % (
+            graph.quoter(chat_ref), graph.quoter(str(ref_message or "")), contenu_id or "")
     try:
         octets, content_type = graph.lire_octets(chemin, PIECE_LECTURE_MAX)
     except graph.ErreurGraph as e:
@@ -577,6 +609,238 @@ def _relire_reactions(options, identite, sortie):
             for b in brut if b.get("id")]})
 
 
+def _ref_courte_canal_equipe(team_id, channel_id):
+    """Short token without whitespace for health warnings (`MARQUE_ILLISIBLE`)."""
+    return "%s/%s" % (str(team_id or "")[:8], str(channel_id or "")[:14])
+
+
+def _lire_brut_canal(team_id, channel_id, apres_iso=None, top=50, max_pages=PAGES_MESSAGES_CANAL_MAX, avertissements=None):
+    """Root Graph messages of a Teams channel, oldest to newest, with activity strictly after `apres_iso`.
+    Follows `@odata.nextLink` up to `max_pages` while pages stay above `apres_iso` and no HTTP 429 occurred.
+    A 5xx on page 2+ closes cleanly on what was already read (warning). 403/404/429/5xx on page 1 propagate."""
+    top = min(max(top, 1), 50)
+    base = "/teams/%s/channels/%s/messages?$top=%d" % (graph.quoter(team_id), graph.quoter(channel_id), top)
+    r = graph.obtenir(base)
+    page = list(r.get("value", []))
+    brut = list(page)
+    suite, pages = r.get("@odata.nextLink"), 1
+    seuil = analyse.epoch(apres_iso) if apres_iso else None
+    while seuil is not None and suite and pages < max_pages and len(page) >= top and \
+            not graph.STATS["par_statut"].get(429) and \
+            all(analyse.activite_message_canal(m) > seuil for m in page[-1:]):
+        try:
+            r = graph.obtenir(suite)
+        except graph.ErreurGraph as e:
+            if e.statut == 429 or not (e.statut or 0) >= 500:
+                raise
+            if avertissements is not None:
+                avertissements.append(i18n.t("msg.m365_connecteur.team_channel_page_unreadable",
+                                             channel=_ref_courte_canal_equipe(team_id, channel_id),
+                                             page=pages + 1, error=e, n=len(brut)))
+            break
+        page = list(r.get("value", []))
+        brut += page
+        suite, pages = r.get("@odata.nextLink"), pages + 1
+    if seuil is not None:
+        brut = [m for m in brut if analyse.activite_message_canal(m) > seuil]
+    brut.sort(key=lambda m: analyse.epoch(m.get("createdDateTime")))
+    return brut
+
+
+def _lire_reponses_canal(team_id, channel_id, message_id, apres_iso=None, top=50,
+                         max_pages=PAGES_REPONSES_CANAL_MAX, avertissements=None):
+    """Replies to a root Teams channel message, oldest to newest, created strictly after `apres_iso`."""
+    top = min(max(top, 1), 50)
+    base = "/teams/%s/channels/%s/messages/%s/replies?$top=%d" % (
+        graph.quoter(team_id), graph.quoter(channel_id), graph.quoter(message_id), top)
+    r = graph.obtenir(base)
+    page = list(r.get("value", []))
+    brut = list(page)
+    suite, pages = r.get("@odata.nextLink"), 1
+    seuil = analyse.epoch(apres_iso) if apres_iso else None
+    while seuil is not None and suite and pages < max_pages and len(page) >= top and \
+            not graph.STATS["par_statut"].get(429) and \
+            all(analyse.epoch(m.get("createdDateTime")) > seuil for m in page[-1:]):
+        try:
+            r = graph.obtenir(suite)
+        except graph.ErreurGraph as e:
+            if e.statut == 429 or not (e.statut or 0) >= 500:
+                raise
+            if avertissements is not None:
+                avertissements.append(i18n.t("msg.m365_connecteur.team_channel_page_unreadable",
+                                             channel=_ref_courte_canal_equipe(team_id, channel_id),
+                                             page=pages + 1, error=e, n=len(brut)))
+            break
+        page = list(r.get("value", []))
+        brut += page
+        suite, pages = r.get("@odata.nextLink"), pages + 1
+    if seuil is not None:
+        brut = [m for m in brut if analyse.epoch(m.get("createdDateTime")) > seuil]
+    brut.sort(key=lambda m: analyse.epoch(m.get("createdDateTime")))
+    return brut
+
+
+def _collecter_canaux_equipe(curseurs, options, identite, sortie):
+    """Read-only collection of Teams team channels (standard, private, shared) from `/me/joinedTeams`.
+    - Per-channel cursor in `curseurs["canaux_equipe"]["{team_id}/{channel_id}"] = [date_raw, msg_id]`.
+    - First pass bounded to `jours_canaux_equipe` days (default 14).
+    - 403/404 skipped and counted in warnings; 5xx/network recorded with `MARQUE_ILLISIBLE` (health).
+    - HTTP 429 yields the rest of the pass cleanly without failing collection; partial cursors are kept,
+      and if the initial pass is interrupted, `canaux_equipe_incomplet` keeps seeding active on next pass."""
+    maintenant_iso = options.get("maintenant_iso") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    initiale = ("canaux_equipe" not in curseurs) or bool(curseurs.get("canaux_equipe_incomplet"))
+    intervalle_min = int(options.get("canaux_equipe_intervalle_min") or 0)
+    if intervalle_min > 0 and not initiale and not options.get("forcer_canaux_equipe"):
+        dernier_le = curseurs.get("canaux_equipe_le")
+        if dernier_le and (analyse.epoch(maintenant_iso) - analyse.epoch(dernier_le)) < intervalle_min * 60:
+            sortie["curseurs"]["canaux_equipe"] = dict(curseurs.get("canaux_equipe") or {})
+            sortie["curseurs"]["canaux_equipe_le"] = dernier_le
+            return False
+
+    cur_canaux = dict(curseurs.get("canaux_equipe") or {})
+    nouveaux = dict(cur_canaux)
+    jours = int(options.get("jours_canaux_equipe", JOURS_CANAUX_EQUIPE_DEFAUT))
+    fenetre_init = analyse.il_y_a_jours(jours, maintenant_iso)
+
+    def _ceder_429(lus, restants):
+        sortie["avertissements"].append(
+            i18n.t("msg.m365_connecteur.team_channels_throttled_429", read=lus, remaining=restants))
+        sortie["curseurs"]["canaux_equipe"] = nouveaux
+        if initiale:
+            sortie["curseurs"]["canaux_equipe_incomplet"] = True
+        return initiale
+
+    if graph.STATS["par_statut"].get(429):
+        return _ceder_429(0, "?")
+    try:
+        equipes, tronque_eq = graph.pages("/me/joinedTeams", PAGES_EQUIPES_MAX)
+    except graph.ErreurGraph as e:
+        if e.statut == 429:
+            return _ceder_429(0, "?")
+        raise
+    if tronque_eq:
+        sortie["avertissements"].append(
+            i18n.t("msg.m365_connecteur.team_channels_truncated", pages=PAGES_EQUIPES_MAX))
+
+    illisibles_403_404 = set()
+    canaux_lus, canaux_restants, interrompu_429 = 0, 0, False
+    for idx_eq, equipe in enumerate(equipes):
+        tid = equipe.get("id")
+        if not tid:
+            continue
+        if graph.STATS["par_statut"].get(429):
+            interrompu_429 = True
+            canaux_restants += len(equipes) - idx_eq
+            break
+        try:
+            canaux_eq, tronque_c = graph.pages("/teams/%s/channels" % graph.quoter(tid), PAGES_CANAUX_EQUIPE_MAX)
+        except graph.ErreurGraph as e:
+            if e.statut == 429:
+                interrompu_429 = True
+                canaux_restants += len(equipes) - idx_eq
+                break
+            if e.statut in (403, 404):
+                illisibles_403_404.add(tid)
+                continue
+            sortie["avertissements"].append(i18n.t("msg.m365_connecteur.team_channels_list_failed",
+                                                   mark=MARQUE_ILLISIBLE, team=tid[:14], error=e))
+            continue
+        if tronque_c:
+            sortie["avertissements"].append(
+                i18n.t("msg.m365_connecteur.team_channels_truncated", pages=PAGES_CANAUX_EQUIPE_MAX))
+        for idx_c, canal_raw in enumerate(canaux_eq):
+            cid = canal_raw.get("id")
+            if not cid:
+                continue
+            if graph.STATS["par_statut"].get(429):
+                interrompu_429 = True
+                canaux_restants += (len(canaux_eq) - idx_c) + max(0, len(equipes) - idx_eq - 1)
+                break
+            canal_ref = analyse.ref_canal_equipe(tid, cid)
+            cur = cur_canaux.get(canal_ref)
+            apres_iso = cur[0] if cur else fenetre_init
+            seuil = analyse.epoch(apres_iso)
+            try:
+                brut_racines = _lire_brut_canal(tid, cid, apres_iso=apres_iso, avertissements=sortie["avertissements"])
+            except graph.ErreurGraph as e:
+                if e.statut == 429:
+                    interrompu_429 = True
+                    canaux_restants += (len(canaux_eq) - idx_c) + max(0, len(equipes) - idx_eq - 1)
+                    break
+                if e.statut in (403, 404):
+                    illisibles_403_404.add(canal_ref)
+                    continue
+                sortie["avertissements"].append(i18n.t("msg.m365_connecteur.team_channel_reread_failed",
+                                                       mark=MARQUE_ILLISIBLE,
+                                                       channel=_ref_courte_canal_equipe(tid, cid), error=e))
+                continue
+            tous_bruts = list(brut_racines)
+            reponses_par_parent = []
+            canal_echoue = False
+            for m in brut_racines:
+                if m.get("messageType") not in (None, "message") or m.get("deletedDateTime") or m.get("isDeleted"):
+                    continue
+                mid = m.get("id")
+                if not mid:
+                    continue
+                if graph.STATS["par_statut"].get(429):
+                    interrompu_429, canal_echoue = True, True
+                    break
+                try:
+                    reps = _lire_reponses_canal(tid, cid, mid, apres_iso=apres_iso,
+                                                avertissements=sortie["avertissements"])
+                except graph.ErreurGraph as e:
+                    if e.statut == 429:
+                        interrompu_429, canal_echoue = True, True
+                        break
+                    if e.statut in (403, 404):
+                        illisibles_403_404.add(canal_ref)
+                        continue
+                    sortie["avertissements"].append(i18n.t("msg.m365_connecteur.team_channel_reread_failed",
+                                                           mark=MARQUE_ILLISIBLE,
+                                                           channel=_ref_courte_canal_equipe(tid, cid), error=e))
+                    canal_echoue = True
+                    break
+                tous_bruts += reps
+                reponses_par_parent.append((mid, reps))
+            if canal_echoue:
+                if interrompu_429:
+                    canaux_restants += (len(canaux_eq) - idx_c) + max(0, len(equipes) - idx_eq - 1)
+                    break
+                continue
+            msgs = []
+            for m in brut_racines:
+                if analyse.epoch(m.get("createdDateTime")) > seuil:
+                    am = analyse.analyser_message_chat(m, canal_ref, identite)
+                    if am:
+                        msgs.append(am)
+            for parent_id, reps in reponses_par_parent:
+                for rep in reps:
+                    ar = analyse.analyser_message_chat(rep, canal_ref, identite, reply_to_id=parent_id)
+                    if ar:
+                        msgs.append(ar)
+            if msgs:
+                sortie["messages"] += msgs
+                sortie["canaux"].append(analyse.analyser_canal_equipe(equipe, canal_raw))
+            nouveau_cur = analyse.curseur_canal_equipe_apres(
+                cur, tous_bruts, maintenant_iso=maintenant_iso if cur is None else None)
+            if nouveau_cur is not None:
+                nouveaux[canal_ref] = nouveau_cur
+            canaux_lus += 1
+        if interrompu_429:
+            break
+
+    if illisibles_403_404:
+        sortie["avertissements"].append(
+            i18n.t("msg.m365_connecteur.team_channels_unreadable_403_404", n=len(illisibles_403_404)))
+    if interrompu_429:
+        return _ceder_429(canaux_lus, canaux_restants or "?")
+    sortie["curseurs"]["canaux_equipe"] = nouveaux
+    sortie["curseurs"]["canaux_equipe_le"] = maintenant_iso
+    sortie["curseurs"].pop("canaux_equipe_incomplet", None)
+    return initiale
+
+
 def _collecter_notes(curseurs, options, identite, sortie):
     """Chats de notes du titulaire (`options["chats_notes"]`, ex. « 48:notes »), hors liste `/me/chats` : un appel Graph par
     chat (`lire_chat`), curseur propre `curseurs["notes"][ref]`. Section « initiale » tant que la clé `notes` manque
@@ -616,7 +880,8 @@ def statistiques():
 
 def collecter(curseurs, options=None):
     """Une passe de lecture. `options` : {"top_mails":25, "jours_agenda":14, "chats_chauds":[ref], "complet_chats":False,
-    "chats_notes":[ref], "seulement_notes":False}. `seulement_notes` (hors créneau) : ne lit QUE les chats de notes
+    "chats_notes":[ref], "seulement_notes":False, "jours_canaux_equipe":14, "canaux_equipe_intervalle_min":0,
+    "forcer_canaux_equipe":False}. `seulement_notes` (hors créneau) : ne lit QUE les chats de notes
     (un appel Graph par chat), les curseurs des autres sections sont conservés tels quels.
 
     Rend {"canaux","messages","evenements","curseurs","avertissements","premiere_passe","sections_initiales",
@@ -639,18 +904,23 @@ def collecter(curseurs, options=None):
     identite = moi()
     sortie = {"canaux": [], "messages": [], "evenements": [], "avertissements": [], "reactions": [],
               "curseurs": {"v": 1, "mails_vus": curseurs.get("mails_vus"), "chats": curseurs.get("chats"),
+                           "canaux_equipe": curseurs.get("canaux_equipe"),
+                           "canaux_equipe_le": curseurs.get("canaux_equipe_le"),
                            "agenda": curseurs.get("agenda"), "notes": curseurs.get("notes"),
                            "limites_signalees": list(curseurs.get("limites_signalees") or [])},
               "sections_initiales": [], "sections_en_echec": []}
+    if curseurs.get("canaux_equipe_incomplet"):
+        sortie["curseurs"]["canaux_equipe_incomplet"] = True
     erreurs = []
     sections = [("mails", lambda: _collecter_mails(curseurs, options, identite, sortie)),
                 ("agenda", lambda: _collecter_agenda(curseurs, options, sortie)),
                 ("chats", lambda: _collecter_chats(curseurs, options, identite, sortie)),
+                ("canaux_equipe", lambda: _collecter_canaux_equipe(curseurs, options, identite, sortie)),
                 ("notes", lambda: _collecter_notes(curseurs, options, identite, sortie))]
     if options.get("seulement_notes"):
         sections = [x for x in sections if x[0] == "notes"]
-    elif options.get("seulement_teams"):        # passe Teams (chats + chat de notes), ni mails ni agenda
-        sections = [x for x in sections if x[0] in ("chats", "notes")]
+    elif options.get("seulement_teams"):        # passe Teams (chats + canaux d'équipe + chat de notes), ni mails ni agenda
+        sections = [x for x in sections if x[0] in ("chats", "canaux_equipe", "notes")]
         if not options.get("chats_notes"):
             sections = [x for x in sections if x[0] != "notes"]
     elif options.get("sans_teams"):             # passe mails + agenda (Teams a sa propre passe)
@@ -674,12 +944,9 @@ def collecter(curseurs, options=None):
     if erreurs and len(erreurs) == len(sections):
         raise erreurs[0]
     cur = sortie["curseurs"]
-    for cle in ("mails_vus", "chats", "agenda", "notes"):
+    for cle in ("mails_vus", "chats", "canaux_equipe", "canaux_equipe_le", "agenda", "notes"):
         if cur[cle] is None:
             del cur[cle]  # section jamais réussie : reste « initiale »
-    if "canaux_equipe" not in cur["limites_signalees"]:
-        cur["limites_signalees"].append("canaux_equipe")
-        sortie["avertissements"].append(i18n.t("msg.m365_connecteur.team_channels_limit"))
     sortie["messages"].sort(key=lambda m: analyse.epoch(m["recu_le"]))
     # un canal par ref
     uniques = {}
