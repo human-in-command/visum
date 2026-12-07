@@ -513,13 +513,13 @@ def surcharge_marque(con, ctx, args, defaut, garde_types=(), canal_type=None):
     if {"terme_interdit", "membres_exacts"} & set(garde_types or ()):
         return choisie, [{"code": "marque_imposee", "regle": "canal_garde",
                           "raison": prefixe + i18n.t("msg.services_envoi.guarded_mark_imposed_by_code")}], None
-    try:
-        pid = paroles.exiger(con, ctx, args.get("parole"))
+    try:            # dry run: the approval is checked, nothing is written
+        ligne = paroles.exiger_ligne(con, ctx, args.get("parole"), simuler=bool(args.get("simuler")))
     except Refus as r:
         return choisie, [dict(x, raison=prefixe + x["raison"]) for x in r.refus], None
-    ligne = depot.un(con, "SELECT * FROM parole WHERE id=?", (pid,))
-    deja = depot.un(con, "SELECT id FROM historique WHERE table_nom='envoi' AND champ='marque' AND parole_id=?",
-                    (pid,)) is not None
+    pid = ligne["id"]
+    deja = pid is not None and depot.un(
+        con, "SELECT id FROM historique WHERE table_nom='envoi' AND champ='marque' AND parole_id=?", (pid,)) is not None
     refus = paroles.refus_liaison_surcharge(ligne, notification.fil_titulaire(ctx.conf), deja)
     if refus:
         return choisie, [dict(x, raison=prefixe + x["raison"]) for x in refus], None

@@ -58,8 +58,8 @@ def cmd_reagir(con, args, ctx):
     refus, parole, parole_id = [], None, None
     if args.get("parole"):
         try:
-            parole_id = paroles.exiger(con, ctx, args["parole"])
-            parole = depot.un(con, "SELECT * FROM parole WHERE id=?", (parole_id,))
+            parole = paroles.exiger_ligne(con, ctx, args["parole"], simuler=bool(args.get("simuler")))   # dry run: rien d'écrit
+            parole_id = parole["id"]
         except Refus as r:
             refus += r.refus
     maintenant = ctx.maintenant()
@@ -91,7 +91,7 @@ def cmd_reagir(con, args, ctx):
                                "AND ref_message IS NULL AND http IS NULL ORDER BY id DESC LIMIT 1", (message["id"],))
     if incertaine:
         refus.append(refus_reaction_incertaine(incertaine))
-    voie_auto = mode["envoi"] == "auto" and not demande["auto_suspendu"] and not parole_id
+    voie_auto = mode["envoi"] == "auto" and not demande["auto_suspendu"] and not parole       # parole, not its id: None in a dry run
     resume = {"autorise": not refus, "simule": bool(args.get("simuler")), "mode": mode["envoi"],
               "voie": "auto" if voie_auto else "valide", "reaction": reaction, "retirer": retirer,
               "refus": refus, "explication_mode": mode["explication"], "canal": canal.get("titre") or canal["ref_externe"],

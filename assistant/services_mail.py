@@ -459,9 +459,10 @@ def cmd_mail(con, args, ctx, operation):
                                            message=prop["message_id"], attendu=message["id"])})
     elif args.get("parole"):
         try:
-            parole_id = paroles.exiger(con, ctx, args["parole"])
-            parole = depot.un(con, "SELECT * FROM parole WHERE id=?", (parole_id,))
-            deja = depot.un(con, "SELECT 1 AS x FROM envoi WHERE parole_id=? AND type='mail' AND simule=0", (parole_id,)) is not None
+            parole = paroles.exiger_ligne(con, ctx, args["parole"], simuler=bool(args.get("simuler")))   # dry run: rien d'écrit
+            parole_id = parole["id"]
+            deja = parole_id is not None and depot.un(
+                con, "SELECT 1 AS x FROM envoi WHERE parole_id=? AND type='mail' AND simule=0", (parole_id,)) is not None
             refus += mp.refus_parole_mail(parole, notification.fil_titulaire(ctx.conf), deja)
         except Refus as r:
             refus += r.refus
@@ -812,7 +813,7 @@ _COMMUNS = [("--to", {"action": "append", "help": "primary recipient: address or
             ("--joindre", {"action": "append", "help": "local file to attach (repeatable); bound to the pre-flight by its sha256"}),
             ("--preflight", {"help": "CONFIRMED pre-flight reference (PF-12): required unless --dry-run"}),
             ("--proposition", {"type": int, "help": "proposal decided by the owner (authorization)"}),
-            ("--parole", {"help": "OR the owner's verified approval (\"thread N msg M\" or \"notes ID\"), only once"}),
+            ("--parole", {"help": "OR the owner's approval (where and when they said yes), only once"}),
             ("--simuler", {"action": "store_true", "help": "shows the draft, the expected comparison and the refusals; writes "
                                                            "NOTHING at the mail provider"}),
             ("--brouillon", {"action": "store_true", "help": "creates the read-back draft WITHOUT sending it (same pre-flight "

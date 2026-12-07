@@ -714,7 +714,7 @@ COMMANDES = [
     {"nom": "message qualifier", "aide": "set status, topic, case, or follow-up on a message (logged in the message status history)",
      "args": [("id", {}), ("--statut", {"choices": STATUTS_MESSAGE}), ("--sujet", {"help": "slug, id or `none`"}),
               ("--dossier", {"help": "id or `none`"}), ("--relance", {"help": "YYYY-MM-DD, ISO or `none`"}),
-              ("--raison", {}), ("--parole", {"help": "verified owner approval reference (optional)"})], "fn": message_qualifier},
+              ("--raison", {}), ("--parole", {"help": "the owner's approval (optional)"})], "fn": message_qualifier},
     {"nom": "message chercher", "aide": "full-text search (subject and body)",
      "args": [("texte", {}), ("--limite", {"type": int, "default": 10})], "fn": message_chercher},
     {"nom": "piece lire", "aide": "download an attachment (mail or chat file) or pasted image, mark it read; "

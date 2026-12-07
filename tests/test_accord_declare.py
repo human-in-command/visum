@@ -44,6 +44,22 @@ class ConEnregistree:
         return mock.Mock(lastrowid=41)
 
 
+class ConLecture:
+    """Connexion factice qui répond aux lectures (première ligne dont le fragment SQL figure dans la requête) et garde
+    toute écriture dans `ecritures` : un dry run doit la laisser vide."""
+
+    def __init__(self, lignes=()):
+        self.lignes = list(lignes)
+        self.ecritures = []
+
+    def execute(self, sql, params=()):
+        if not sql.lstrip().upper().startswith("SELECT"):
+            self.ecritures.append(sql)
+            return mock.Mock(lastrowid=41)
+        ligne = next((dict(l) for fragment, l in self.lignes if fragment in sql), None)
+        return mock.Mock(fetchone=mock.Mock(return_value=ligne))
+
+
 def en(langue):
     return mock.patch.dict(os.environ, {"VISUM_LANG": langue})
 
@@ -141,6 +157,115 @@ class TestDeclaree(unittest.TestCase):
             pont = {"parole_id": 2, "parole_source": "bridge", "parole_fil": 10, "parole_msg": 4,
                     "parole_statut": "non_verifiee"}
             self.assertEqual(services_accueil.source_parole(pont), "thread 10 msg 4 (not verified)")
+
+
+PONT = {"notification__mode": "bridge", "bridge__cmd": "/bin/false", "bridge__owner_channel": "10",
+        "bridge__owner_author": "owner@example.com"}
+MESSAGE_PONT = {"channel": "10", "author": {"handle": "owner@example.com"}, "text": "vas-y",
+                "created_at": "2026-12-07T09:00:00Z"}
+NOTE = ("FROM message WHERE id=", {"id": 108, "canal_id": 3, "ref_message": "108", "de_titulaire": 1,
+                                    "corps_texte": "ok pour l'envoi", "recu_le": "2026-12-07T09:00:00Z"})
+CANAL_NOTES = ("FROM canal WHERE id=", {"type": "notes"})
+
+
+class TestDryRun(unittest.TestCase):
+    """`--dry-run` vérifie l'accord sans rien enregistrer, dans les deux modes ; hors dry run, rien ne change."""
+
+    def test_declare_rien_enregistre(self):
+        ligne = paroles.exiger_ligne(Piege(), ctx(), "oral, 07/12", simuler=True)      # la base n'est pas touchée
+        self.assertIsNone(ligne["id"])
+        self.assertEqual((ligne["citation"], ligne["source"], ligne["statut_verif"]),
+                         ("oral, 07/12", "declaree", "non_verifiee"))
+        self.assertTrue(regles.parole_acceptee(ligne, "none"))
+        with en("en"):
+            self.assertEqual(paroles.libelle(ligne), "declared: oral, 07/12")
+        for vide in (None, "", "  "):
+            with self.assertRaises(Refus) as e:
+                paroles.exiger_ligne(Piege(), ctx(), vide, simuler=True)
+            self.assertEqual(e.exception.code, "parole_absente")
+
+    def test_declare_enregistre_hors_dry_run(self):
+        con = ConLecture([("FROM parole WHERE id=", DECLAREE)])
+        self.assertEqual(paroles.exiger_ligne(con, ctx(), "oral, 07/12")["id"], 41)
+        self.assertEqual(con.ecritures, [paroles.SQL_DECLARER])
+
+    def test_notes_verifiee_sans_ecrire(self):
+        for v in ("notes", "bridge"):
+            con = ConLecture([NOTE, CANAL_NOTES])
+            ligne = paroles.exiger_ligne(con, ctx(v), "notes 108", simuler=True)
+            self.assertEqual(con.ecritures, [], v)
+            self.assertEqual((ligne["id"], ligne["statut_verif"], ligne["source"]), (None, "verifiee", "notes"))
+            self.assertTrue(regles.parole_acceptee(ligne, v))
+        con = ConLecture([NOTE, CANAL_NOTES, ("FROM parole WHERE id=", VERIFIEE)])
+        self.assertEqual(paroles.exiger_ligne(con, ctx("notes"), "notes 108")["id"], 9)   # hors dry run : stockée
+        self.assertEqual(len(con.ecritures), 1)
+
+    def test_notes_refusee_sans_ecrire(self):
+        con = ConLecture([NOTE, ("FROM canal WHERE id=", {"type": "chat"})])
+        with self.assertRaises(Refus) as e:
+            paroles.exiger_ligne(con, ctx("notes"), "notes 108", simuler=True)
+        self.assertEqual(e.exception.code, "auteur_faux")
+        self.assertEqual(con.ecritures, [])
+
+    def test_pont_lu_mais_rien_mis_en_cache(self):
+        with mock.patch("assistant.pont.read", return_value=MESSAGE_PONT) as lu:
+            con = ConLecture()
+            ligne = paroles.exiger_ligne(con, ctx("bridge", **PONT), "fil 10 msg 45", simuler=True)
+        lu.assert_called_once()                              # la vérification a bien lieu
+        self.assertEqual(con.ecritures, [])                  # mais rien n'est mis en cache
+        self.assertEqual((ligne["id"], ligne["statut_verif"], ligne["canal_fil"], ligne["canal_msg"]),
+                         (None, "verifiee", 10, 45))
+
+    def test_pont_ligne_existante_non_modifiee(self):
+        ancienne = {"id": 5, "canal_fil": 10, "canal_msg": 45, "statut_verif": "non_verifiee", "source": "bridge"}
+        with mock.patch("assistant.pont.read", return_value=MESSAGE_PONT):
+            con = ConLecture([("FROM parole WHERE canal_fil=", ancienne)])
+            ligne = paroles.exiger_ligne(con, ctx("bridge", **PONT), "fil 10 msg 45", simuler=True)
+            self.assertEqual(con.ecritures, [])          # pas d'UPDATE
+            self.assertEqual((ligne["id"], ligne["statut_verif"]), (5, "verifiee"))
+            hors = ConLecture([("FROM parole WHERE canal_fil=", ancienne),
+                               ("FROM parole WHERE id=", dict(ancienne, statut_verif="verifiee"))])
+            paroles.exiger_ligne(hors, ctx("bridge", **PONT), "fil 10 msg 45")
+            self.assertEqual(len(hors.ecritures), 1)     # hors dry run : l'UPDATE habituel
+
+    def test_pont_auteur_faux_sans_ecrire(self):
+        with mock.patch("assistant.pont.read", return_value=dict(MESSAGE_PONT, author={"handle": "agent"})):
+            con = ConLecture()
+            with self.assertRaises(Refus) as e:
+                paroles.exiger_ligne(con, ctx("bridge", **PONT), "fil 10 msg 45", simuler=True)
+        self.assertEqual(e.exception.code, "auteur_faux")
+        self.assertEqual(con.ecritures, [])
+
+    def test_canal_externe(self):
+        """Un canal de parole enregistré par un connecteur : avec `stocker`, il vérifie sans écrire ; sans, il sert
+        toujours hors dry run mais refuse un dry run plutôt que d'écrire."""
+        appels = []
+
+        def avec(con, ctx_, ref, stocker=True):
+            appels.append(stocker)
+            return {"id": None if not stocker else 7, "statut_verif": "verifiee", "source": "sms"}
+
+        try:
+            paroles.enregistrer_canal_parole("sms", avec, analyser=lambda t: t[4:] if t.startswith("sms ") else None)
+            self.assertIsNone(paroles.exiger_ligne(Piege(), ctx("notes"), "sms 3", simuler=True)["id"])
+            self.assertEqual(appels, [False])
+            paroles.enregistrer_canal_parole("sms", lambda con, ctx_, ref: {"id": 7},
+                                             analyser=lambda t: t[4:] if t.startswith("sms ") else None)
+            self.assertEqual(paroles.exiger(Piege(), ctx("notes"), "sms 3"), 7)
+            with self.assertRaises(ErreurUsage):
+                paroles.exiger_ligne(Piege(), ctx("notes"), "sms 3", simuler=True)
+        finally:
+            paroles.retirer_canal_parole("sms")
+
+    def test_surcharge_de_marque(self):
+        """`send|chat --mark ninja --dry-run` : l'accord est contrôlé, rien n'est lu ni écrit en base."""
+        args = {"marque": "ninja", "parole": "oral, 07/12", "simuler": True}
+        self.assertEqual(se.surcharge_marque(Piege(), ctx(), args, "marquee"), ("ninja", [], None))
+        choisie, refus, pid = se.surcharge_marque(Piege(), ctx(), dict(args, parole=" "), "marquee")
+        self.assertEqual(codes(refus), ["parole_absente"])
+        con = ConLecture([("FROM parole WHERE id=", DECLAREE)])
+        self.assertEqual(se.surcharge_marque(con, ctx(), dict(args, simuler=False), "marquee"), ("ninja", [], 41))
+        self.assertEqual(con.ecritures, [paroles.SQL_DECLARER])
 
 
 class TestAcceptee(unittest.TestCase):

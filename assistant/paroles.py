@@ -14,6 +14,7 @@
 Whether a stored approval authorizes a write is `regles.parole_acceptee(parole, verification)`: verified, or
 declared while `verify = none`.
 """
+import inspect
 from typing import NamedTuple
 
 from . import config, i18n, notification, pont
@@ -45,13 +46,22 @@ def est_declaree(parole):
     return bool(parole) and parole.get("source") == DECLAREE
 
 
-def declarer(con, reference):
-    """Record a declared approval (`[approval] verify = none`): the text as given, not verified; empty text: Refus.
-    Returns the new `parole.id`. Each declaration is its own row, dated by `cree_le`."""
+def ligne_declaree(reference):
+    """The `parole` row a declared approval would get, without its `id` (pure): the text as given, not verified.
+    Empty text: Refus `parole_absente`."""
     texte = "" if reference is None else str(reference)
     if not texte.strip():
         raise Refus("parole_absente", i18n.t("refus.parole.absente_declaree"), i18n.t("regle.parole_titulaire"))
+    return {"id": None, "canal_fil": FIL_DECLAREE, "canal_msg": None, "citation": texte,
+            "statut_verif": "non_verifiee", "source": DECLAREE}
+
+
+def declarer(con, reference):
+    """Record a declared approval (`[approval] verify = none`): the text as given, not verified; empty text: Refus.
+    Returns the new `parole.id`. Each declaration is its own row, dated by `cree_le`."""
+    texte = ligne_declaree(reference)["citation"]
     return con.execute(SQL_DECLARER, (FIL_DECLAREE, texte, DECLAREE, FIL_DECLAREE)).lastrowid
+
 
 _REFUS_PAR_STATUT = {
     "introuvable": ("parole_non_verifiee", "refus.parole.introuvable"),
@@ -134,8 +144,10 @@ def refuser_fil_sans_pont(conf, reference):
                     i18n.t("regle.parole_titulaire"))
 
 
-def controler(con, ctx, fil, msg, lanceur=None):
-    """Verify a bridge consent (unless already cached as `verifiee`), store and return the `parole` row."""
+def controler(con, ctx, fil, msg, lanceur=None, stocker=True):
+    """Verify a bridge consent (unless already cached as `verifiee`), store and return the `parole` row.
+    `stocker=False` (dry run): the same verification (the bridge is read), nothing written; the row returned keeps the
+    `id` of a row already stored, None otherwise."""
     existante = depot.un(con, "SELECT * FROM parole WHERE canal_fil=? AND canal_msg=?", (fil, msg))
     if existante and existante["statut_verif"] == "verifiee":
         return existante
@@ -153,6 +165,8 @@ def controler(con, ctx, fil, msg, lanceur=None):
     maintenant = ctx.maintenant()
     valeurs = {"auteur": v["auteur"], "dite_le": v["dite_le"], "citation": v["citation"],
                "statut_verif": v["statut"], "verifiee_le": maintenant}
+    if not stocker:
+        return dict(existante or {"id": None, "source": "bridge"}, canal_fil=fil, canal_msg=msg, **valeurs)
     if existante:
         con.execute("UPDATE parole SET auteur=?, dite_le=?, citation=?, statut_verif=?, verifiee_le=? WHERE id=?",
                     (valeurs["auteur"], valeurs["dite_le"], valeurs["citation"], valeurs["statut_verif"],
@@ -163,8 +177,9 @@ def controler(con, ctx, fil, msg, lanceur=None):
     return depot.un(con, "SELECT * FROM parole WHERE id=?", (pid,))
 
 
-def controler_notes(con, ctx, ref):
-    """Verify a consent from the owner's self-notes chat locally in SQLite (no external bridge)."""
+def controler_notes(con, ctx, ref, stocker=True):
+    """Verify a consent from the owner's self-notes chat locally in SQLite (no external bridge).
+    `stocker=False` (dry run): the same verification, nothing written (`id` None unless already stored)."""
     ref = str(ref)
     message = None
     if len(ref) >= SEUIL_ID_GRAPH:
@@ -184,6 +199,8 @@ def controler_notes(con, ctx, ref):
     valeurs = {"auteur": "titulaire (notes)", "dite_le": v["dite_le"], "citation": v["citation"],
                "statut_verif": "verifiee", "verifiee_le": ctx.maintenant(), "source": "notes",
                "ref_externe": message["ref_message"]}
+    if not stocker:
+        return dict(valeurs, id=None, canal_fil=0, canal_msg=message["id"])
     pid = depot.inserer(con, "parole", dict(valeurs, canal_fil=0, canal_msg=message["id"]))
     return depot.un(con, "SELECT * FROM parole WHERE id=?", (pid,))
 
@@ -194,16 +211,34 @@ def controler_notes(con, ctx, ref):
 
 class CanalParole(NamedTuple):
     nom: str
-    controler: object          # (con, ctx, reference) -> verified `parole` row, or Refus
+    controler: object          # (con, ctx, reference, stocker=True) -> verified `parole` row, or Refus
     analyser: object = None    # (text) -> reference | None; None uses `regles.analyser_reference_parole`
 
 
 CANAUX_PAROLE = {}
 
 
+def _accepte_stocker(fonction):
+    try:
+        params = inspect.signature(fonction).parameters
+    except (TypeError, ValueError):
+        return False
+    return "stocker" in params or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+
+
 def enregistrer_canal_parole(nom, controler, analyser=None):
+    """Register a local consent channel. `controler(con, ctx, reference, stocker=True)` verifies and returns the
+    `parole` row; with `stocker=False` (dry run) it writes nothing. A controller without `stocker` still works for
+    real writes, and refuses a dry run rather than write during it."""
     if nom == "bridge":
         raise ValueError("`bridge` is the default external control channel and cannot be overridden")
+    if not _accepte_stocker(controler):
+        sans_stocker = controler
+
+        def controler(con, ctx, reference, stocker=True):
+            if not stocker:
+                raise ErreurUsage(i18n.t("erreur.approval.canal_sans_simulation", canal=nom))
+            return sans_stocker(con, ctx, reference)
     CANAUX_PAROLE[nom] = CanalParole(nom, controler, analyser)
 
 
@@ -225,30 +260,50 @@ def exiger(con, ctx, reference, verifier=True, lanceur=None):
     return exiger_verifiee(con, ctx, reference, verifier=verifier, lanceur=lanceur, fil_permis=v == "bridge")
 
 
+def exiger_ligne(con, ctx, reference, simuler=False, lanceur=None):
+    """The `parole` row of the owner's approval backing a write, or Refus: `exiger`, then the row.
+    `simuler` (`--dry-run`): the same checks in both modes, NOTHING written. A declared approval is not recorded; a
+    verified one is checked (the bridge may be read) but neither cached nor updated. The row returned then has
+    `id` None, unless it was already stored."""
+    if not simuler:
+        return depot.un(con, "SELECT * FROM parole WHERE id=?", (exiger(con, ctx, reference, lanceur=lanceur),))
+    v = verification(ctx.conf)
+    if v == "none":
+        return ligne_declaree(reference)
+    return _ligne_verifiee(con, ctx, reference, lanceur=lanceur, fil_permis=v == "bridge", stocker=False)
+
+
 def exiger_verifiee(con, ctx, reference, verifier=True, lanceur=None, fil_permis=True):
     """Return a verified `parole.id` (`notes <id>`, or a bridge thread reference), or raise Refus.
     `fil_permis=False` (`[approval] verify = notes`): thread references are refused, only local channels count.
     `approval verify` calls it directly: an explicit bridge verification, whatever `[approval] verify` says."""
+    return _ligne_verifiee(con, ctx, reference, verifier=verifier, lanceur=lanceur, fil_permis=fil_permis)["id"]
+
+
+def _ligne_verifiee(con, ctx, reference, verifier=True, lanceur=None, fil_permis=True, stocker=True):
     fil, msg = lire_reference(reference)
     if fil in CANAUX_PAROLE:
-        return CANAUX_PAROLE[fil].controler(con, ctx, msg)["id"]
+        return CANAUX_PAROLE[fil].controler(con, ctx, msg, stocker=stocker)
     if not fil_permis:
         raise Refus("parole_hors_mode", i18n.t("refus.parole.hors_mode_notes", ref=str(reference).strip()),
                     i18n.t("regle.parole_titulaire"))
     refuser_fil_sans_pont(ctx.conf, reference)
     if not verifier:
         existante = depot.un(con, "SELECT * FROM parole WHERE canal_fil=? AND canal_msg=?", (fil, msg))
-        if existante:
-            return existante["id"]
-        return depot.inserer(con, "parole", {"canal_fil": fil, "canal_msg": msg, "source": "bridge", "statut_verif": "non_verifiee"})
+        if existante or not stocker:
+            return existante or {"id": None, "canal_fil": fil, "canal_msg": msg, "source": "bridge",
+                                 "statut_verif": "non_verifiee"}
+        pid = depot.inserer(con, "parole", {"canal_fil": fil, "canal_msg": msg, "source": "bridge",
+                                            "statut_verif": "non_verifiee"})
+        return depot.un(con, "SELECT * FROM parole WHERE id=?", (pid,))
     fil_titulaire = config.exiger(ctx.conf, "bridge", "owner_channel")
     if str(fil) != str(fil_titulaire):
         ctx.avertir(i18n.t("warn.parole.hors_fil", fil=fil, fil_titulaire=fil_titulaire))
-    ligne = controler(con, ctx, fil, msg, lanceur=lanceur)
+    ligne = controler(con, ctx, fil, msg, lanceur=lanceur, stocker=stocker)
     r = refus_pour(ligne["statut_verif"], ligne.get("auteur"), config.exiger(ctx.conf, "bridge", "owner_author"))
     if r:
         raise Refus(r[0], r[1], i18n.t("msg.paroles.rule_label", fil=fil, msg=msg))
-    return ligne["id"]
+    return ligne
 
 
 def _notes_posterieure(parole, question_le):

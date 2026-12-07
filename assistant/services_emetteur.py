@@ -98,7 +98,7 @@ COMMANDES = [
      "aide": "backfill `sender` on messages missing it (send, mark, ecritures.log), return counts and list "
              "`assistant_presume` items to confirm; idempotent, non-destructive",
      "args": [("--a-sec", {"action": "store_true", "help": "write nothing"})], "fn": emetteur_reprendre},
-    {"nom": "message emetteur", "aide": "correct who wrote a message (verified owner approval required for `owner`)",
+    {"nom": "message emetteur", "aide": "correct who wrote a message (owner's approval required for `owner`)",
      "args": [("id", {}), ("--valeur", {"required": True, "choices": CORRIGEABLES}),
               ("--parole", {"help": "\"thread N msg M\" or \"notes ID\" (required for owner)"})], "fn": message_emetteur},
 ]

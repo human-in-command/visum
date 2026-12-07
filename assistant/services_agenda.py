@@ -1004,8 +1004,8 @@ def _ecriture(con, args, ctx, operation):
     parole, parole_id = None, None
     if args.get("parole"):
         try:
-            parole_id = paroles.exiger(con, ctx, args["parole"])
-            parole = depot.un(con, "SELECT * FROM parole WHERE id=?", (parole_id,))
+            parole = paroles.exiger_ligne(con, ctx, args["parole"], simuler=bool(args.get("simuler")))   # dry run: rien d'écrit
+            parole_id = parole["id"]
         except Refus as r:
             refus += r.refus
     demande = {"mode": mode, "auto_suspendu": depot.reglage(con, "auto_suspendu", "0") == "1", "parole": parole,
@@ -1029,7 +1029,7 @@ def _ecriture(con, args, ctx, operation):
     inc = _incertaine(con, ev, cle)
     if inc:
         refus.append(refus_incertain(inc))
-    voie_auto = mode["envoi"] == "auto" and not demande["auto_suspendu"] and not parole_id
+    voie_auto = mode["envoi"] == "auto" and not demande["auto_suspendu"] and not parole       # parole, not its id: None in a dry run
     requete_prevue = _requete_prevue(operation, reponse, commentaire, envoyer_reponse, champs, conn=conn)
     resume = {"autorise": not refus, "simule": bool(args.get("simuler")), "operation": operation, "mode": mode["envoi"],
               "voie": "auto" if voie_auto else "valide", "evenement": ev and {"id": ev["id"], "sujet": ev["sujet"],
@@ -1201,7 +1201,7 @@ def cmd_bloc_retirer(con, args, ctx):
 # ====================================================================== déclaration
 
 _COMMUNS_ECRITURE = [("--preflight", {"help": "confirmed pre-flight reference (PF-N)"}),
-                     ("--parole", {"help": 'verified owner approval reference (e.g. "thread N msg M" or "notes <id>")'}),
+                     ("--parole", {"help": "the owner's approval: where and when they said yes"}),
                      ("--simuler", {"action": "store_true", "help": "dry run: check all rules without sending or consuming"})]
 _CHAMPS_BLOC = [("--sujet", {"help": 'block subject (the "[Bloc assistant]" tag is added by the tool)'}),
                 ("--debut", {"help": "start datetime YYYY-MM-DDTHH:MM (local time) or ISO with offset/Z"}), ("--fin", {}),
@@ -1248,7 +1248,7 @@ COMMANDES = [
      "aide": "log what the owner decides about a meeting (versioned); stated_by_owner requires a verified approval",
      "args": [("evenement", {"help": "event id, external ref, or ical_uid"}),
               ("--decision", {"required": True, "choices": ag.DECISIONS}), ("--raison", {}),
-              ("--parole", {"help": 'verified owner approval reference (e.g. "thread N msg M" or "notes <id>")'}),
+              ("--parole", {"help": "the owner's approval: where and when they said yes"}),
               ("--source", {"choices": ("dit_titulaire", "assistant"),
                             "help": "decision source (default: stated_by_owner with --approval, else assistant)"}),
               ("--serie", {"action": "store_true", "help": "apply to the entire recurring series (ical_uid)"})],

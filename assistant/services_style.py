@@ -19,7 +19,7 @@ TOUS = ("*", "tous", "tout", "defaut", "défaut", "default")  # fr-data
 CLE = ("personne_id", "groupe_id", "canal_type", "canal_id", "sujet_id")
 VALEURS = style.CHAMPS_STYLE + ("confiance",)
 _PAROLE = ("--parole", {"required": True,
-                        "help": "verified owner approval reference (e.g. \"thread N msg M\" or \"notes <id>\")"})
+                        "help": "the owner's approval: where and when they said yes"})
 
 
 # ---------------------------------------------------------------- aides pures

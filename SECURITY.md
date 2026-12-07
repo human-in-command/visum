@@ -52,7 +52,7 @@ Every outbound write (chat message, reaction, email draft/send, calendar change)
 - **Commitment barrier**: actions declared with `--commitment yes` (staffing, budgets, costs, meetings, taking ownership of a topic) are blocked (`engagement_sans_mandat`) unless the matching mandate explicitly authorizes commitments.
 - **Draft-first Gmail**: the Gmail connector defaults to `ENVOI=brouillon` (creates drafts only and refuses direct send unless the owner explicitly enables `ENVOI=direct`).
 - **Kill switch**: `visum auto suspend` immediately halts all automated sends.
-- **`--dry-run` writes nothing, but may read**: to give a faithful answer it can still read from the connector (chat members, whether the thread moved, attachments of the original mail). Use the `demo` database to try commands with no account at all.
+- **`--dry-run` writes nothing, but may read**: to give a faithful answer it can still read from the connector (chat members, whether the thread moved, attachments of the original mail), and with `[approval] verify = bridge` the owner's approval through the bridge; the approval is checked but not recorded. Use the `demo` database to try commands with no account at all.
 
 ### 4. Secrets, File Permissions & Attachment Guards
 

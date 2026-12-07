@@ -27,6 +27,12 @@ version may change the command line.
   every file and commit a push would publish for secrets, forbidden files, image metadata, the machine's identity,
   the blacklist of the local database and the owner's own terms. Findings never print the value found.
 
+### Fixed
+
+- **`--dry-run` with `--approval` writes nothing** (`send`, `chat`, `react`, `mail`, `agenda`): the approval is
+  checked as for a real write, but a declared approval is no longer recorded and a verified one is no longer
+  cached.
+
 ### Removed
 
 - The import of legacy learning notes (`import learning|verify`), specific to the original installation.

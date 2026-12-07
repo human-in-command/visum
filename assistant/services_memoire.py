@@ -703,7 +703,7 @@ def sujet_poser(con, args, ctx):
 
 
 # ---------------------------------------------------------------- registre des commandes
-_PAROLE = ("--parole", {"help": "verified owner approval reference (e.g. \"thread N msg M\" or \"notes <id>\")"})
+_PAROLE = ("--parole", {"help": "the owner's approval: where and when they said yes"})
 _LIMITE = ("--limite", {"type": int, "default": 20})
 
 COMMANDES = [
