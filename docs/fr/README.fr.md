@@ -75,7 +75,7 @@ Tout vit dans une seule base SQLite privée (`0600` sous POSIX, ACL réservées 
 
 ### 5. Indépendant du harnais, canaux humains modulaires (feuille de route ouverte)
 - **Changez de modèle d'IA quand vous voulez — gardez 100 % de votre mémoire et de vos garde-fous** : fonctionne avec **Claude Code**, **Cursor**, **GitHub Copilot**, **Gemini**, **Codex** ou tout agent capable d'appeler une CLI.
-- **N'importe quel canal humain** : **Microsoft 365** (Teams 1-à-1, groupes et chat de notes, mails Outlook, agenda, réactions, pièces jointes), **Google / Gmail et Agenda** (fils, recherche, plusieurs agendas, **brouillon d'abord par défaut**) et **IMAP / SMTP standard** (Fastmail, Proton Bridge, iCloud, auto-hébergé, **brouillon d'abord par défaut**) sont livrés dès aujourd'hui, en Python pur sur la bibliothèque standard.
+- **N'importe quel canal humain** : **Microsoft 365** (Teams 1-à-1, groupes, chat de notes et canaux d'équipe en lecture seule, mails Outlook, agenda, réactions, pièces jointes), **Google / Gmail et Agenda** (fils, recherche, plusieurs agendas, **brouillon d'abord par défaut**) et **IMAP / SMTP standard** (Fastmail, Proton Bridge, iCloud, auto-hébergé, **brouillon d'abord par défaut**) sont livrés dès aujourd'hui, en Python pur sur la bibliothèque standard.
 - **Feuille de route ouverte des connecteurs** : la couche modulaire des connecteurs rend simple l'ajout de nouveaux canaux — **Slack**, **WhatsApp**, **Telegram**, **Discord** et un **wrapper de serveur MCP** sont ouverts aux contributions. Voir [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ---

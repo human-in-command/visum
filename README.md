@@ -75,7 +75,7 @@ Everything lives in a single private SQLite database (`0600` on POSIX, user-SID-
 
 ### 5. Harness-Agnostic & Modular Human Channels (Open Roadmap)
 - **Switch AI models anytime — keep 100% of your memory & guardrails**: works seamlessly with **Claude Code**, **Cursor**, **GitHub Copilot**, **Gemini**, **Codex**, or any CLI-capable agent.
-- **Any human channel**: **Microsoft 365** (Teams 1:1/group/self-notes, Outlook email, Calendar, reactions, attachments), **Google / Gmail & Calendar** (threads, search, multi-calendar, **draft-first safety by default**), and **standard IMAP / SMTP** (Fastmail, Proton Bridge, iCloud, self-hosted, **draft-first safety by default**) ship today in pure Python stdlib.
+- **Any human channel**: **Microsoft 365** (Teams 1:1/group/self-notes + team channels read-only, Outlook email, Calendar, reactions, attachments), **Google / Gmail & Calendar** (threads, search, multi-calendar, **draft-first safety by default**), and **standard IMAP / SMTP** (Fastmail, Proton Bridge, iCloud, self-hosted, **draft-first safety by default**) ship today in pure Python stdlib.
 - **Open Connector Roadmap**: The modular connector layer makes adding new channels straightforward — **Slack**, **WhatsApp**, **Telegram**, **Discord**, and an **MCP Server Wrapper** are open for PRs. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---

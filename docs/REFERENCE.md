@@ -243,7 +243,7 @@ tests/                         Pure unit test suite (`python3 -m unittest discov
 ## Known Limitations
 
 - **Pre-flight boundary**: Visum enforces pre-flight across all its own commands and connector methods, and `visum state` audits `ecritures.log` against DB `send` rows over 24 h. It cannot stop an external script that reads the token from the database directly and calls Graph bypassing Visum.
-- **Teams channel messages**: often blocked (403) on corporate tenants; reported in `visum state`.
+- **Teams team channel writes**: team channel messages and replies are collected read-only (14-day initial window, per-channel cursor); posting or reacting in a team channel is not supported yet.
 - **Meeting transcripts**: disabled by most tenants; not collected.
 - **Reactive mode**: accelerates Teams thread wakes only (emails remain on the 5-minute pass; inactive outside business hours).
 - **Notes chat (`48:notes`)**: Graph `/members` returns 400 on self-chats; send verification uses the exact `N:notes` identifier, and sender attribution relies on the `🤖 Assistant` prefix plus `envoi.ref_message`.

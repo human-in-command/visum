@@ -17,7 +17,7 @@ Observed in production and already handled in `assistant/connecteurs/m365/connec
 
 ## Team Channels & Meetings
 
-- **Teams channels often return `403`** on locked-down enterprise tenants (not covered; reported once as a warning).
+- **Teams team channels** (`/me/joinedTeams` → `/teams/{id}/channels` → `messages` and `replies`): collected read-only (standard, private, and shared channels where the owner is a member) with one cursor per channel and a 14-day initial window. Individual channels returning `403`/`404` are skipped and counted in warnings; an HTTP `429` yields the pass cleanly without failing collection. Writing or reacting to a team channel is not supported yet.
 - **Meeting transcripts** are frequently disabled by tenant policy (`403`) and are not used.
 
 ## Who Wrote What (`sender`)

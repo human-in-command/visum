@@ -24,7 +24,7 @@ avertissement de `visum state` sans s'inquiéter à tort. Source : la docstring 
 
 ## Canaux d'équipe et réunions
 
-- **Canaux d'équipe Teams : 403** sur ce type de tenant. Non couverts ; limite signalée une fois en avertissement.
+- **Canaux d'équipe Teams** (`/me/joinedTeams` → `/teams/{id}/channels` → `messages` et `replies`) : collectés en lecture seule (canaux standard, privés et partagés où le titulaire est membre), avec un curseur par canal et une première passe bornée à 14 jours. Les canaux répondant `403`/`404` sont ignorés et comptés en avertissement ; un `429` fait céder la passe sans faire échouer la collecte. Écrire ou réagir dans un canal d'équipe reste hors périmètre.
 - **Transcriptions de réunion : désactivées par le tenant** (403). Non utilisées.
 
 ## Qui a écrit

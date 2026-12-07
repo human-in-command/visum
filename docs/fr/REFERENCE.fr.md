@@ -225,8 +225,8 @@ bougé, envoi unique), pas contre un agent malveillant. Pour cela, activer `veri
   |---|---|
   | Chat 1-à-1 | tout message d'autrui, sauf automate (noreply, notification, newsletter…) ou auteur de nature `machine` |
   | Mail | le titulaire en destinataire direct `to` (ni copie, ni liste), hors automate reconnu et hors `inferenceClassification='other'` |
-  | Groupe | le titulaire ou l'assistant y a écrit dans les 120 derniers jours, ou le titulaire y est mentionné nommément (`mentions` de Graph) |
-  | Autres (notes, agenda, canaux d'équipe) | non : le chat de notes garde `owner` |
+  | Groupe ou canal d'équipe | le titulaire ou l'assistant y a écrit dans les 120 derniers jours, ou le titulaire y est mentionné nommément (`mentions` de Graph) |
+  | Autres (notes, agenda) | non : le chat de notes garde `owner` |
 
   Hors créneau (8h-20h, jours ouvrés), ils n'éveillent rien : le prochain point les liste. Les points ne changent pas, mais
   `to-handle --checkpoint` marque chaque message `deja_signale` (lié à un réveil autre que `checkpoint`). Réglage :
