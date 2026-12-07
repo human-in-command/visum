@@ -1,0 +1,12 @@
+[Unit]
+Description=Visum: collection every 5 min, around the clock (outside working hours: the notes chat only)
+
+[Timer]
+# Every day, every 5 min: the code decides whether a full pass runs (configured working hours, local time zone);
+# outside working hours the pass only reads the owner's notes chat. No fixed UTC hour: it would drift with DST.
+OnCalendar=*-*-* *:0/5
+Persistent=false
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

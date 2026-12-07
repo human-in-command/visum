@@ -1,0 +1,64 @@
+# Changelog
+
+Notable changes to Visum, most recent first. Versions follow `MAJOR.MINOR.PATCH`; while Visum is `0.x`, a minor
+version may change the command line.
+
+## 0.3.2
+
+This release replaces every earlier one. The public history was rewritten from a single clean commit, and
+releases 0.1.0 to 0.3.1 were withdrawn: they contained an internal example naming a real company. If you
+installed one of them, upgrade (see "Upgrading" in the README); your database is migrated as before.
+
+### Fixed
+
+- **Commands that failed when copied** from the showcase site, the README and the guides (French names removed
+  in 0.3.0: `preflight ouvrir`, `envoyer`, `veiller`, `--parole`, `phase set croisiere`…). Every `visum …`
+  command cited in the documentation is now checked against the real command line by the test suite.
+- **English output**: the remaining French keys and values in `--json` and text output (register, inventory,
+  exchanges, pre-flight, approvals, styles), French table names in error messages, French mode names in rule
+  explanations, and internal jargon in help texts.
+- **`--help`** lists commands in English alphabetical order, and every command group has a description.
+- **With `--json`, usage errors** (unknown command, bad value, missing argument) return the JSON envelope
+  `{"ok": false, "error": {"code": "usage", …}}` with exit code 2, as documented.
+- **Crashes**: `to-handle --checkpoint` without a value; `backup --dir` on an unusable folder (Python traceback);
+  `--db` given as a bare file name.
+- **`visum search`** returns the exact-word (FTS5) results when semantic search is not installed, with a warning,
+  instead of an empty list.
+- **`visum react --dry-run`** can be tried on the demo database.
+- **Docker**: the examples create the mounted folders first (otherwise Docker creates them as root and Visum
+  cannot write).
+- **systemd units** call `visum` (they called a launcher that is not installed).
+
+### Changed
+
+- Some output names: `due` (was `from`) in learning signals, `address_form` with `informal_address` /
+  `formal_address` in styles, `path` (was `way`) in send simulations, approvals labelled `thread N msg M`.
+- Text output prints `key: value`.
+
+### Documentation
+
+- README: checksum verification, unsigned binaries (macOS Gatekeeper, Windows SmartScreen), an **Upgrading**
+  section; SECURITY.md lists every outbound connection and what `--dry-run` may still read.
+
+## 0.3.0
+
+### Changed (breaking)
+
+- **All names are in English**: commands, options, closed values and the keys of the `--json` output
+  (`command`, `local_time`, `data`, `warnings`, `refusal`, `refusals`, `error`, `reason`, `rule`).
+- **The old French names are no longer accepted**: no aliases remain on the command line, and the `json_keys = fr`
+  setting and the `VISUM_JSON_KEYS` variable are gone. Scripts, agent skills and service units that still call
+  `visum` with French names must switch to the English ones (`visum <command> --help` lists them). The display
+  language is unchanged: `VISUM_LANG=fr` or `[general] langue = fr` still prints messages in French.
+
+### Added
+
+- **`visum demo`**: creates a fictional trial database in its own folder (`./visum-demo/demo.db`, `--dir` to choose
+  another), to see Visum work without connecting an account. A trial database always uses the `demo` connector,
+  whatever configuration is on the machine: it calls no service and nothing can be sent from it. The README
+  examples run as-is on it (`visum --db visum-demo/demo.db …`).
+
+## 0.2.0 and earlier
+
+- 0.2.0: native IMAP/SMTP connector (standard library, drafts by default).
+- 0.1.0: first public version (Microsoft 365 and Gmail connectors, pre-flight and visa gate, local memory).

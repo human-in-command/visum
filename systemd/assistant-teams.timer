@@ -1,0 +1,13 @@
+[Unit]
+Description=Visum: Teams collection every minute, around the clock (outside working hours: the notes chat one minute in five)
+
+[Timer]
+# Every minute, every day: the code decides what the Teams pass reads (configured working hours, local time zone);
+# outside working hours it only reads the owner's notes chat, one minute in five. Mail and calendar stay on
+# assistant-collecte.timer (5 min).
+OnCalendar=*-*-* *:*:00
+Persistent=false
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

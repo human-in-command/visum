@@ -1,0 +1,183 @@
+> 🇫🇷 [Version française](fr/README.fr.md)
+
+# Visum — Technical Reference & CLI Catalog
+
+*(CLI command: `visum` or `python3 -m visum`; the internal Python package `assistant` is retained for compatibility.)*
+
+> **Role of this file**: complete operating reference and code map for Visum.
+> For agent conduct and judgment, read [`guides/ASSISTANT.md`](../guides/ASSISTANT.md).
+> **Action rules** (who may receive what, with what mark, on what user authorization) live in the code and local SQLite database — never in prose guides: the tool refuses and explains why.
+
+Visum is a **headless, zero-port, zero-LLM** application. Its operator is a coding/assistant agent; the account holder interacts through their Teams self-chat ("notes chat") or an optional external control bridge (`ChannelBridge`). Written in Python 3.12 using only the standard library and SQLite.
+
+**The account holder** (`owner` in the code, schema, and CLI) is the person whose messaging and calendar Visum manages. **A control bridge (`ChannelBridge`)** is an optional external messaging/thread CLI configured under `[bridge]` (`[notification] mode = bridge`); an account holder without a control bridge uses `[notification] mode = notes` (or `command`).
+
+## Core Architecture
+
+1. **Two scheduled passes**: `assistant-teams.timer` (**every minute**, 24/7) runs `visum collect --teams` (Teams chats + notes chat + hot chats); `assistant-collecte.timer` (every 5 minutes) runs `visum collect` (mail + calendar + indexing). Each pass has its own lock, 429 backoff, and cursor sections. During business hours (weekdays 8:00–20:00 local time), Visum reads Microsoft 365, stores everything in SQLite, evaluates urgency rules, and **only wakes the agent for 6 reasons**: `owner` (account holder message in notes chat), `auto_channel`, `urgent`, `topic_to_scope`, `checkpoint` (8:00, 13:00, 17:00 — only if items exist), and `health` (health alert). Outside business hours (nights, weekends), only the notes chat is polled (single Graph call, every 5 minutes) and only `owner` wakes are emitted (`collecte.notes_hors_creneau = 0` disables even that). **Conversation wakes wait for calm** (2 minutes of silence, max 1 deferral of 4 minutes, except in reactive mode).
+2. **Signal-only wakes**: a wake notification carries only a wake ID and a reason (`wake N: reason`), never a summary. The code signals; the agent always reads the full source text.
+3. **Full source reading**: the agent runs `visum wakeup show N --json` to retrieve full message text, context, and computed send mode.
+4. **Notes chat (`48:notes`)**: the account holder's Teams self-chat is their direct channel to the assistant. Microsoft Graph signs every message in it under the account holder's name: messages prefixed with `🤖 Assistant` (or whose Graph ID is in `envoi.ref_message`) are classified as assistant (`from_owner=0`, closed, never wake); everything else is the account holder (`from_owner=1`, status `new`, immediate `owner` wake). A message from the account holder in `48:notes` also serves as authorization proof: `--approval "notes <id>"`.
+5. **Proposal & send pipeline**: `visum propose` → `visum proposal decide` → `visum send`. Nothing leaves the machine without passing both the policy matrix (`regles.controler_envoi`) **and** a confirmed pre-flight.
+6. **Pre-flight write gate**: every external write (Teams message, reaction, email, calendar) is first **declared** (`preflight open`: channel, recipients, subject, `--commitment yes|no`, all mandatory). Visum returns all relevant context: applicable mode/mandate/mark, validated communication style, contact facts (including `assumed`/`inferred`/`to_qualify` uncertainties), related decisions and lessons, recent channel messages, FTS5/semantic nearby context, and **each recipient's 3–4 most recent exchanges with the account holder across all channels in full text** (`person_exchanges`, `[preflight] echanges_n = 4`). The agent drafts its text and **confirms** (`preflight confirm PF-N --text …`), binding the exact payload via **SHA-256**. `send`, `react`, `mail …`, and `agenda …` require `--preflight PF-N` (valid 20 minutes, **single-use**, atomically consumed in the send reservation transaction).
+   - **Group chat member fingerprint**: for unguarded group chats, `preflight open` fetches live members (`GET /chats/{id}/members`) and displays them; `preflight confirm` fetches them again and binds their SHA-256 fingerprint. Any member joining or leaving before send triggers a refusal (`membre_inattendu` or `preflight_membres_differents`).
+   - **Thread moved mid-draft (`discussion_a_bouge`)**: at `preflight confirm`, `send`, and `react`, Visum re-reads the channel live (read-only) and refuses with exit code 3 + full text of any unseen incoming messages from others since pre-flight opened, forcing reconfirmation.
+   - **Commitments (`--commitment yes|no`)**: never commit on the account holder's behalf (staffing, numbers, costs, meetings, ownership) without a mandate that explicitly enables `commitment` (`mandate set --commitment`). `--commitment yes` without such a mandate is refused (`engagement_sans_mandat`).
+   - **Just-in-time qualification (`qualification_required`)**: whenever `preflight open` targets an unknown/unqualified recipient (missing trust level or role/relationship fact) or an unframed topic, Visum automatically deduces pre-filled proposals from existing signals (internal vs. external email domain, shared surname, observed `tu`/`vous` in prior exchanges, `pro`/`personal` space) and returns `qualification_required` (pre-filled fields, factual clues, concise human confirmation questions, and ready-to-run commands). When `[preflight] qualification_a_chaud = 1` (or per-space under `[espace.<slug>]`), `preflight open` blocks with exit code `3` (`code: "qualification_requise"`) until confirmed — with `--qualify-later` as an explicit escape hatch that logs a warning.
+7. **Stateless session bootstrap**: `visum welcome [--short]` loads everything a fresh agent session needs strictly from the database (role, phase, kill switch, plain-language mandates, wakes, pending items, decisions, lessons, key people, styles pending validation, uncertain sends, urgency rules, pre-flight instructions). Read-only.
+
+## Using the CLI
+
+```
+visum [--json] <object> <verb> [options]
+```
+
+(`--json` may appear anywhere in the command.)
+
+**Exit codes**:
+- `0` — success
+- `2` — usage / configuration error
+- `3` — **guardrail refusal** (policy, pre-flight, stale thread, missing authorization, etc.)
+- `4` — external system error (Microsoft Graph, Gmail, or `ChannelBridge`)
+
+With `--json`, every command emits a uniform envelope:
+- Success: `{ok: true, command, local_time, data, warnings}`
+- Refusal: `{ok: false, refusal: {code, reason, rule}, refusals: […]}`
+- Keys and enumeration values are always English; there is no setting that returns the internal names.
+
+All timestamps are displayed in local time (`[general] fuseau` in `assistant.ini`, IANA name, or system timezone if empty); SQLite stores UTC.
+
+### Command Catalog
+
+| Area | Commands |
+|---|---|
+| **Status & digests** | `state` (live token scopes, collection status, mandates, wakes), `to-handle [--checkpoint [8h\|13h\|17h]]` (pure read), `checkpoint close [--checkpoint 8h\|13h\|17h]` |
+| **Wakes** | `wakeup show N` (marks acknowledged on first call; returns full text), `wakeup close N --follow-up acted\|nothing`, `wakeup list`, `wakeup pull [--message M]`, `wakeup pull-summary [--since YYYY-MM-DD]` |
+| **Reading** | `message show ID [--fresh]`, `message search TEXT`, `attachment read ID`, `context message\|person\|case ID` |
+| **Classification** | `message qualify ID --status … --topic … --case … --retry …` |
+| **People & contacts** | `person search TEXT` (phonetic/dictation tolerant), `show`, `add`, `alias`, `fact`, `trust`, `topic PERSON TOPIC [--role …] [--source …] [--remove]` |
+| **Inventory & dedup** | `person inventory [--sort volume\|recent\|name] [--status …] [--min-messages N] [--limit N]`, `person duplicates [--limit N]`, `person merge KEEP ABSORB [--dry-run] [--force-nature]`, `person merge-preview ID [--ids]` |
+| **Exchanges** | `exchanges --person P [--n N \| --since 7d\|30d\|YYYY-MM-DD] [--channel ID\|TITLE\|TYPE]` (chronological full-text history across all channels, secrets redacted) |
+| **Memory & topics** | `case open\|show\|state\|list\|link`, `log`, `lesson`, `note`, `note list [--on table:id] [--all]`, `note remove ID --approval …`, `decision`, `link search`, `topic` |
+| **Pre-flight (required for all writes)** | `preflight open [--channel C] --recipient P --topic S --commitment yes\|no [--message ID] [--action message\|reaction\|mail\|agenda]`, `preflight confirm PF-N --text T [--seen …]`, `preflight show\|cancel\|list`, `welcome [--short]` |
+| **Messaging & reactions** | `register note`, `propose [--exact]`, `propose --person P`, `send --person P`, `proposal decide\|list\|show`, `send --preflight PF-N [--dry-run] [--mark]`, `react --message ID --reaction 👍 --preflight PF-N [--remove] [--approval …] [--dry-run]` |
+| **Email** | `preflight open --action mail --mail-operation forward\|reply\|create --to ADDR\|PERSON [--cc …] [--attach F] --topic S --commitment yes\|no [--message ID]`, `preflight confirm PF-N --text T --subject O [--attach F]`, `mail forward\|reply --message ID` / `mail create --to … --subject O` (with `--text\|--file --preflight PF-N (--proposal ID \| --approval …) [--draft] [--dry-run]`), `mail search QUERY`, `mail thread --message ID` |
+| **Calendar** | Reads: `agenda list [--days 7] [--from --to] [--conflicts] [--no-reply] [--read-source]`, `agenda conflicts [--days 14]`, `agenda pending`, `agenda decisions`, `agenda blocks [--all]`. Local decisions: `agenda decision EVT --decision … [--reason] [--approval] [--series]`, `agenda block link\|propose-removal`. M365 writes (pre-flight required): `preflight open --action agenda --operation reply\|create\|meeting\|modify\|delete …`, `agenda confirm PF-N …`, `agenda reply\|create\|meeting\|modify\|delete`, `agenda block remove` |
+| **Policy & mandates** | `mode show`, `mode matrix`, `mandate set\|confirm\|refuse\|revoke\|review\|list\|suggestions`, `urgency`, `auto suspend\|resume\|state`, `phase`, `wakeup incoming state\|enable\|disable` |
+| **Style** | `style import --file props.json [--dry-run]`, `style seed`, `style to-validate`, `style validate\|refuse ID --approval …`, `style list\|show\|resolve --person X [--channel Y\|--channel-type T] [--topic S]` |
+| **Reactive channels & members** | `channel make-reactive CANAL [--minutes 30] [--remove]`, `channel reactive`, `channel list`, `channel attach-members [--dry-run]` |
+| **Sender attribution** | `message sender-backfill [--dry-run]`, `message sender ID --value owner\|assistant\|other_party [--approval …]` |
+| **Hybrid search** | `search "<query>" [--types …] [--limit 10] [--since DD/MM] [--person P] [--with-automated]`, `search index [--budget-seconds N] [--all] [--dry-run]`, `search state`, `search install [--dry-run] [--force]` |
+| **Proactive learning** | `learning signals [--limit N] [--window J] [--family F] [--all]`, `learning mark-done`, `learning postpone\|ignore\|reset KEY` |
+| **Authorization & ops** | `approval verify CHANNEL MSG`, `collection seed\|history\|state`, `collect [--teams]`, `connection [--state]`, `backup`, `delivery uncertain\|resolve`, `register show\|summary`, `candidates`, `report deliveries [--reading]` |
+
+### Pure-Read Guarantee
+
+Every read command (`state`, `to-handle`, `wakeup list`, `message show|search`, `context *`, `person *`, `case show|list`, `mode show|matrix`, `mandate list|suggestions`, `register show|summary`, `proposal list|show`, `channel list|reactive`, `report deliveries --reading`, `approval list`, `urgency list`, `auto state`, `phase show`, `collection state`, `exchanges`, `search`) is **100% side-effect-free** and infinitely replayable.
+
+Intentional exceptions (the only ones):
+- `wakeup show N`: the first call records `acknowledged_at`.
+- `attachment read ID`: downloads the attachment (mail `fileAttachment`, `.eml` `itemAttachment`, Teams shared drive item, or inline `hostedContents`/`cid:` image) into `~/.local/state/assistant/pieces/` (`0600`, max 100 MB) and records `read_at`. If an email was moved to another folder (404), Visum resolves it once via `internetMessageId` and updates the stored Graph ID.
+- `message show ID --fresh`: only writes if updating a stale Graph ID of a moved email.
+- `report deliveries` (without `--reading`): marks auto-sends as reported.
+- `wakeup pull`: records the poll check in `history`.
+- Opening a database from an older schema version applies pending migrations once (`PRAGMA user_version`).
+
+## Hardcoded Guardrails (`assistant/noyau/regles.py`)
+
+- **Policy matrix**: `channel × person × topic → send_mode (auto | proposal | never) + mark (marquee | ninja)`. Most specific matching row wins; ties go to the most conservative rule. Default when no rule matches: `proposition`, `marked` (configurable via `[general] marque_defaut = marquee|ninja`). Overriding `marked` to `ninja` requires explicit user authorization and is forbidden on channels with a mandatory mark.
+- **Mandates**: the only way to unlock `auto` mode. Lifecycle: `propose → actif → revoque | expire | refuse`. Activated only by verified user authorization (`--approval`). Monthly review via `mandate review`.
+- **Single-send guarantee**: before any external write POST, Visum reserves a unique row in `send`. Certain 4xx failures release the reservation; uncertain failures (timeout, 5xx) keep the reservation locked and block any retry until the operator inspects Teams/Outlook and resolves it with `visum delivery resolve ID --outcome sent|not_sent`.
+- **Incoming-message wakes**: during `adoption` phase with `reveil_message_entrant = 1`, every new message from a human (1-on-1 chat, direct `to` email, active/mentioned group chat — excluding bots/automates and Outlook `other`) raises a `incoming_message` wake.
+- **Burst calm deferral**: candidate messages in a thread are held if the latest message from another person is less than 2 minutes old (single deferral, capped at 4 minutes), then grouped into one wake covering the entire burst. Bypassed for `48:notes` and for channels in **reactive mode** (`visum channel make-reactive CANAL --minutes 30`).
+- **Teams reactions read-back**: the Teams pass periodically re-reads the last 10 messages of active chats (`reactions_par_passe = 2`, every 10 min) and closes messages that the account holder already reacted to (`emetteur = titulaire`), preventing redundant proposals.
+- **Teams Markdown & size limit**: simple Markdown (`**bold**`, `*italic*`, `- ` lists, links, headings, tables, blockquotes, `---`) is rendered to escaped HTML. Messages exceeding 28,000 bytes of rendered HTML are refused (`message_trop_long`); warning above 24,000 bytes.
+
+## Email Guardrails (`assistant/noyau/mail.py`, `assistant/services_mail.py`)
+
+- **Never automatic**: no mandate can enable automatic email sending (`mail_auto_interdit`). Every email requires a validated proposal or verified user authorization.
+- **Explicit recipients only**: `--to` and `--cc` declared at pre-flight are the exact recipients; original email recipients are never copied implicitly, and BCC is always empty.
+- **Draft read-back before send**: every email (`forward`, `reply`, `create`) creates a draft, attaches files (single POST up to 3 MB, Graph upload session up to 150 MB; warning above 20 MB), **reads the draft back from Graph**, compares normalized recipients and attachments against the pre-flight declaration, and aborts + deletes the draft on any mismatch (`destinataires_ecart`, `pieces_ecart`).
+- **Blocked attachments**: files under `~/.config`, `~/.ssh`, `~/.gnupg`, `~/.local/state/m365*`, `~/.local/state/assistant` (or Windows equivalents), secret-looking filenames (`token`, `.env`, `id_rsa`, `*.key`, `*.pem`, `credentials`), and executable extensions (`[mail] extensions_interdites`) are strictly refused (`piece_interdite`).
+- **Never marked on email**: the `🤖 Assistant` prefix is Teams-only; emails are always sent clean (`ninja`).
+
+## Calendar (`assistant/noyau/agenda.py`, `assistant/services_agenda.py`)
+
+- **Conflict detection**: strict overlap between active, non-declined, non-free events; all-day events count only when `busy` or `oof`.
+- **On-demand lookup beyond 14 days**: events outside the 14-day collection window are fetched read-only on demand (`GET /me/events/{id}` or `iCalUId`) along with same-day events for conflict checking.
+- **Explicit decisions**: `agenda decision` records `attending`, `skip_without_reply`, `declining`, `delegating`, `to_decide`, or `tentative`. Any write contradicting a user-stated decision (including "do not reply") is refused.
+- **Blocks vs. meetings**: `agenda create` creates a `[Bloc assistant]` hold with **zero attendees** (supports `--private` and `--day YYYY-MM-DD[..YYYY-MM-DD]`). `agenda meeting` creates a real meeting with explicit `--invitee` / `--optional` attendees and a Teams link by default (`--no-teams` for in-person). Accepting, tentative, creating a block, or creating a meeting always counts as `engagement = oui`.
+
+## Notification Modes & `ChannelBridge` (`assistant/notification.py`, `assistant/pont.py`)
+
+Configured in `~/.config/assistant/assistant.ini`:
+
+```ini
+[notification]
+mode = notes            ; notes | command | bridge
+commande_reveil =       ; command mode: executable + args (no shell)
+delai_s = 30            ; command mode: timeout in seconds
+plafond_heure = 20      ; notes / command modes: max writes/hour to notes chat
+```
+
+| Action | `notes` | `command` | `bridge` |
+|---|---|---|---|
+| Agent wake | `🤖 Assistant` line in `48:notes` | runs `commande_reveil … "<wake line>"` | `ChannelBridge` `wake` action |
+| Proposal card (`propose`) | card in `48:notes` | card in `48:notes` | `ChannelBridge` `ask` action |
+| Auto-send report | in `48:notes` | in `48:notes` | `ChannelBridge` `post` action |
+| User authorization (`--approval`) | `notes <id>` only | `notes <id>` only | `fil N msg M` (via `bridge` `read`) or `notes <id>` |
+| `[bridge]` config required | No | No | Yes |
+
+In `bridge` mode, `assistant/pont.py` invokes an external executable (`[bridge] bridge_cmd`) with a JSON request on stdin and reads a JSON response on stdout supporting 4 actions: `wake`, `post`, `ask`, and `read`. See [`TRIGGERS.md`](../TRIGGERS.md) for the exact JSON contract.
+
+## Hybrid Local Search (`assistant/noyau/recherche.py`, `assistant/embeddings.py`)
+
+100% local semantic + lexical search across messages, people, topics, folders, decisions, lessons, notes, and events:
+- **Model**: quantized ONNX `multilingual-e5-small` (~118 MB, 384-dim float32 unit vectors), executed in a short-lived child process (`nice -n 15`, 2 threads, JSON-lines stdin/stdout) inside `~/.local/share/assistant/venv` — zero background daemon, zero open port, zero network calls after install.
+- **Install**: `visum search install` (Linux & macOS; optional — Visum runs cleanly without it using FTS5).
+- **Ranking**: Reciprocal Rank Fusion (`k=60`) across 4 lists: semantic messages, semantic cards, FTS5 lexical messages, and lightweight lexical cards. Bot/automate messages are demoted (`×0.5` cosine) and excluded from pre-flight `nearby_context`.
+- **Secret redaction**: `masquer_secrets` masks passwords, tokens, bearer headers, JWTs, API keys, and 32+ char hex/base64 strings (`••••`) in all search snippets and pre-flight excerpts before truncation.
+
+## Database & Storage
+
+- **SQLite database**: `~/.local/state/assistant/assistant.db` (WAL mode, `0600`, versioned schema with FTS5 on messages, in `assistant/noyau/schema.py`).
+- **Backups**: daily consistent SQLite backup (`visum backup`, keeps 5 copies in `~/.local/state/assistant/sauvegardes/`).
+- **Config & secrets**: `~/.config/assistant/assistant.ini` (no secrets); `~/.config/m365/app.env` and `token.json` (`0600`, out of repo).
+- **Per-OS paths & installers**: see [`docs/PLATFORMS.md`](PLATFORMS.md).
+
+## Connectors
+
+Microsoft 365 is the default connector (`[connecteur] module = m365`), isolated behind `assistant/connecteurs/base.py` and `assistant/connecteurs/registre.py`:
+- **Microsoft 365** (`m365`): Teams 1-on-1/group chats, notes chat, Outlook mail (read, reply, forward, create, drafts, attachments), Calendar (read, conflicts, respond, blocks, meetings).
+- **Gmail** (`gmail`): email-only connector on a separate instance, draft-only by default (`ENVOI=brouillon`). See [`docs/GMAIL_CONNECTOR.md`](GMAIL_CONNECTOR.md).
+
+## Code Map
+
+```text
+visum/                         Public CLI entry point (`visum`, `python3 -m visum`)
+assistant/noyau/               Pure functional core (no I/O):
+                                 schema.py (migrations), depot.py (sole DB write layer),
+                                 regles.py, preflight.py, mail.py, agenda.py, chat.py,
+                                 reactions.py, echanges.py, style.py, recherche.py,
+                                 apprentissage.py, fusion.py, inventaire.py, routage.py,
+                                 emetteur.py, texte.py, temps.py, noms.py, tire.py
+assistant/connecteurs/         base.py (contract), registre.py (active connector)
+assistant/connecteurs/m365/    auth, connexion, graph, analyse (pure), connecteur
+assistant/connecteurs/gmail/   auth, connexion (OAuth PKCE), api, analyse (pure), connecteur
+assistant/                     cli.py, collecte.py, historique.py, pont.py, notification.py,
+                               paroles.py, sauvegarde.py, plateforme.py, embeddings.py,
+                               i18n.py, locales/{en,fr}.json, services_*.py (command handlers)
+bin/                           visum, visum.cmd (CLI launchers)
+systemd/                       Linux systemd user units + installer.sh
+plateforme/macos/              macOS launchd agents + installer.sh
+plateforme/windows/            Windows Task Scheduler + ACL installer.ps1
+tests/                         Pure unit test suite (`python3 -m unittest discover -s tests`)
+```
+
+## Known Limitations
+
+- **Pre-flight boundary**: Visum enforces pre-flight across all its own commands and connector methods, and `visum state` audits `ecritures.log` against DB `send` rows over 24 h. It cannot stop an external script that reads `token.json` directly and calls Graph bypassing Visum.
+- **Teams channel messages**: often blocked (403) on corporate tenants; reported in `visum state`.
+- **Meeting transcripts**: disabled by most tenants; not collected.
+- **Reactive mode**: accelerates Teams thread wakes only (emails remain on the 5-minute pass; inactive outside business hours).
+- **Notes chat (`48:notes`)**: Graph `/members` returns 400 on self-chats; send verification uses the exact `N:notes` identifier, and sender attribution relies on the `🤖 Assistant` prefix plus `envoi.ref_message`.

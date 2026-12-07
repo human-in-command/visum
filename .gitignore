@@ -1,0 +1,35 @@
+# Machine-specific working notes (never committed)
+AGENT.local.md
+
+# Secrets live outside the repository (~/.config/assistant/, connector folders under ~/.config/).
+# Safety net in case a copy lands here by mistake.
+*.env
+.env
+.env.*
+*.key
+token*.json
+canal-auto.json
+
+# State and logs live outside the repository (~/.local/state/). Same safety net.
+*.log
+*.jsonl
+*.jsonl.*
+etat.json
+
+# Downloaded attachments: never versioned
+pieces/
+
+# Databases live outside the repository (~/.local/state/assistant/); trial database of `visum demo`
+*.db
+*.db-wal
+*.db-shm
+visum-demo/
+
+# Python and tooling
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.venv/
+.playwright-mcp/

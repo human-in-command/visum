@@ -1,0 +1,8 @@
+[Unit]
+Description=Visum: consistent database backup (5 rotating copies)
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/visum backup
+Nice=15
+IOSchedulingClass=idle

@@ -1,0 +1,12 @@
+[Unit]
+Description=Visum: Teams collection (chats, notes chat, hot chats); wakes the assistant on new items
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/visum collect --teams
+# One pass lasts 50 s at most (hot chats and the notes chat re-read every 15 s); the timer restarts it every minute and
+# a Teams-specific lock (next to the database) prevents overlaps. On an HTTP 429 from Microsoft the command backs off itself.
+TimeoutStartSec=3min
+# Low CPU priority on purpose, same as assistant-collecte.
+Nice=15
+IOSchedulingClass=idle

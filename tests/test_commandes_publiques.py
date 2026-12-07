@@ -1,0 +1,124 @@
+"""Every `visum …` command a stranger can copy from the public surface parses with the real CLI parser.
+
+`test_commandes_citees` checks names against the command table; this guard goes further for the public files
+(README, promoted guides, docs, skills, NOTICE, GitHub templates, the showcase site): each cited command is
+handed to argparse itself, so a removed value (`--judgment non`, `phase set croisiere`), an unknown command
+(`veiller`, `recherche`) or an unknown option fails here instead of in the reader's terminal. Placeholders
+(`<id>`, `ID`, `…`) are tolerated, and so are missing required arguments: documentation shortens commands, it
+must not name things that do not exist. Pure: files and the parser only.
+"""
+import contextlib
+import html
+import io
+import itertools
+import re
+import shlex
+import unittest
+from pathlib import Path
+
+from assistant import cli
+
+RACINE = Path(__file__).resolve().parent.parent
+
+# The public surface: private files (root AGENTS.md, guides/) are excluded from the export.
+FICHIERS_PUBLICS = [
+    "README.md", "NOTICE", "paquet/*.md", "paquet/guides/*", "GETTING_STARTED.md", "INSTALL.md", "TRIGGERS.md",
+    "GRAPH_GOTCHAS.md", "docs/*.md", "docs/fr/*.md", "skills/*/SKILL.md", "site/*.html", ".github/**/*.yml",
+    ".github/*.md",
+]
+EXCLUS = ()
+
+# `visum …` (also the downloaded file names, `./visum`, `visum.exe`), inside backticks or at a line start in code.
+LANCEUR = r"(?:\./)?visum(?:-(?:linux|macos|windows)-[a-z0-9_]+)?(?:\.exe|\.cmd)?"
+CITATION = re.compile(r"`(" + LANCEUR + r" [^`]+)`|^\s*(?:\$\s+|>\s+|PS>\s+)?(" + LANCEUR + r" [^#\n]*)", re.M)
+# Errors that mean "this does not exist": a value, a command, an option.
+FAUTE = re.compile(r"invalid choice|invalid value|unrecognized arguments: .*--")
+SUBSTITUTS = re.compile(r"^(?:ID|N|M|MESSAGE|PF-N|PF-\d+|X|REF|PERSON|TEXT|…|\.\.\.)$")
+
+
+def _texte(f):
+    texte = f.read_text(encoding="utf-8", errors="replace")
+    if f.suffix == ".html":
+        texte = re.sub(r"<br\s*/?>", "\n", texte)
+        texte = html.unescape(re.sub(r"<[^>]+>", "", texte))
+    return re.sub(r"\\\n\s*", " ", texte)              # shell continuations
+
+
+def citations(texte):
+    """(line, command without the launcher) for every command cited in a text."""
+    for m in CITATION.finditer(texte):
+        brut = (m.group(1) or m.group(2)).strip()
+        yield texte.count("\n", 0, m.start()) + 1, re.sub(r"^" + LANCEUR + r"\s+", "", brut)
+
+
+def variantes(commande):
+    """argv lists for a cited command: placeholders filled, `a|b` alternatives expanded (capped)."""
+    commande = commande.replace("\\|", "|").replace("…", " X ").replace("...", " X ")
+    try:
+        jetons = shlex.split(commande)
+    except ValueError:
+        jetons = commande.split()
+    jetons = [re.sub(r"<[^>]*>", "1", j) for j in jetons]
+    jetons = ["1" if SUBSTITUTS.match(j) else j for j in jetons]
+    jetons = [j for j in jetons if j and not (j.startswith("[") or j.endswith("]") or j in {"|", "&&", ">"})]
+    alts = [j.split("|") if "|" in j and not j.startswith(("'", '"')) else [j] for j in jetons]
+    produit = list(itertools.islice(itertools.product(*alts), 50))
+    return [list(p) for p in produit] or [jetons]
+
+
+def faute(parseur, argv):
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            parseur.parse_args(argv)
+    except SystemExit as e:
+        if e.code:
+            dernier = (err.getvalue().strip().splitlines() or [""])[-1]
+            if "invalid choice: '1'" in dernier:      # a placeholder where the object or verb goes
+                return None
+            return dernier if FAUTE.search(dernier) else None
+    return None
+
+
+def _fichiers():
+    vus = set()
+    for motif in FICHIERS_PUBLICS:
+        for f in sorted(RACINE.glob(motif)):
+            rel = f.relative_to(RACINE).as_posix()
+            if f.is_file() and rel not in vus and not rel.startswith(EXCLUS):
+                vus.add(rel)
+                yield rel, f
+
+
+class TestCommandesPubliques(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.parseur = cli.construire_parseur(cli.charger_commandes())
+
+    def _fautes(self, commande):
+        return [x for v in variantes(commande) for x in [faute(self.parseur, v)] if x]
+
+    def test_guard_is_not_blind(self):
+        self.assertEqual(self._fautes("watch --interval 300"), [])
+        self.assertEqual(self._fautes("propose <message-id> --text \"...\""), [])      # shortened: tolerated
+        self.assertEqual(self._fautes("wakeup close N --follow-up acted|nothing"), [])
+        self.assertNotEqual(self._fautes("veiller --interval 300"), [])
+        self.assertNotEqual(self._fautes("phase set croisiere --approval \"notes 1\""), [])
+        self.assertNotEqual(self._fautes("wakeup close N --follow-up acted|rien"), [])
+        self.assertNotEqual(self._fautes("preflight ouvrir --message 42"), [])
+        self.assertNotEqual(self._fautes("send --message 42 --parole \"notes 108\""), [])
+        trouvees = list(citations("Run `./visum-linux-x86_64 veiller --interval 300`\n$ visum demo --dir x\n"))
+        self.assertEqual(trouvees, [(1, "veiller --interval 300"), (2, "demo --dir x")])
+
+    def test_public_commands_parse(self):
+        fautes = []
+        for rel, f in _fichiers():
+            for ligne, commande in citations(_texte(f)):
+                for x in sorted(set(self._fautes(commande))):
+                    fautes.append("%s:%d: visum %s\n    -> %s" % (rel, ligne, commande[:100], x))
+        self.maxDiff = None
+        self.assertEqual(fautes, [], "\n" + "\n".join(fautes))
+
+
+if __name__ == "__main__":
+    unittest.main()
