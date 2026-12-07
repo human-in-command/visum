@@ -1,13 +1,18 @@
-# Machine-specific working notes (never committed)
+# Machine-specific working notes and agent settings (never committed)
 AGENT.local.md
+CLAUDE.local.md
+.claude/
+.mcp.json
 
-# Secrets live outside the repository (~/.config/assistant/, connector folders under ~/.config/).
-# Safety net in case a copy lands here by mistake.
+# Connector tokens and settings live in the database (`secret` table, ~/.local/state/assistant/), never in files.
+# Safety net in case an old file or its migrated copy (`*.migre`) lands here by mistake.
 *.env
 .env
 .env.*
 *.key
 token*.json
+*.migre
+*.migre.*
 canal-auto.json
 
 # State and logs live outside the repository (~/.local/state/). Same safety net.

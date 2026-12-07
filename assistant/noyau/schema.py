@@ -1,11 +1,31 @@
-"""Initial SQLite schema for Visum (clean public release v1).
+"""SQLite schema of Visum: one chain of numbered migrations, the same for every installation.
 
-Applied transactionally by `depot.migrer` via `PRAGMA user_version`.
+`depot.migrer` applies them in order, each in its own transaction; `PRAGMA user_version` holds the number of the
+last one applied.
+
+- `MIGRATIONS[BASE]` is the starting schema: the one Visum 0.3.2 shipped, kept byte for byte. A new database
+  receives it, then every later migration (24, 25, ...).
+- Visum 0.3.2 numbered that schema « 1 ». A database it created (`user_version` = VERSION_0_3_2) is recognised by its
+  tables (`reconnaitre`), renumbered BASE without any other change, then receives the later migrations.
+- A database below BASE that is not a 0.3.2 one predates this chain: it is refused, never guessed at.
+- Add a migration, never modify a delivered one (BASE included). `tests/test_schema.py` holds the tables and columns
+  the chain must produce: a new migration updates them in the same change.
+
+Conventions:
+- Every table: id INTEGER PRIMARY KEY, cree_le (UTC, ISO 8601 « 2026-10-16T09:59:04Z »).
+- Versioned table: valide_du, valide_au (NULL = current), remplace_id. Changing a value closes the row and opens
+  a new one (see depot.versionner).
+- State log: *_etat tables are append-only; the etat column of the object is only a cache.
+- Every change to a reference table goes through depot.py, which writes `historique`.
 """
+import re
 
 MIGRATIONS = {}
 
-MIGRATIONS[1] = """
+BASE = 23           # first migration of the chain: the 0.3.2 schema
+VERSION_0_3_2 = 1   # `user_version` of a database created by Visum 0.3.2
+
+MIGRATIONS[BASE] = """
 CREATE TABLE personne (
   id INTEGER PRIMARY KEY, cree_le TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
   slug TEXT NOT NULL UNIQUE, nom TEXT NOT NULL,
@@ -661,3 +681,130 @@ CREATE TRIGGER message_au AFTER UPDATE OF objet, corps_texte ON message BEGIN
   INSERT INTO message_fts (rowid, objet, corps_texte) VALUES (new.id, new.objet, new.corps_texte);
 END;
 """
+
+# Connector tokens and secret settings (M365, Gmail, IMAP) live in the database, never in files. Only access:
+# assistant/coffre.py; never written to `historique`, never printed by a command (key names only).
+# compte '' = default account of the provider; nature 'jeton' (OAuth) or 'app' (application settings); valeur: JSON.
+MIGRATIONS[24] = """
+CREATE TABLE IF NOT EXISTS secret (
+    id INTEGER PRIMARY KEY,
+    provider TEXT NOT NULL,
+    compte TEXT NOT NULL DEFAULT '',
+    nature TEXT NOT NULL CHECK (nature IN ('jeton','app')),
+    valeur TEXT NOT NULL,
+    source TEXT,
+    cree_le TEXT NOT NULL,
+    maj_le TEXT NOT NULL,
+    UNIQUE (provider, compte, nature)
+);
+"""
+
+# Routing map (repositories, machines, agents, subject -> repository), with generic column names: the external
+# directory of projects is configured (`[routage] routeur`), never named here.
+SQL_ROUTAGE = """
+CREATE TABLE IF NOT EXISTS depot_poste (
+  id INTEGER PRIMARY KEY, cree_le TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  depot_id INTEGER NOT NULL REFERENCES depot(id), poste TEXT NOT NULL, ordre INTEGER NOT NULL DEFAULT 1,
+  chemin TEXT, coche_annuaire INTEGER NOT NULL DEFAULT 0 CHECK (coche_annuaire IN (0,1)), nom_annuaire TEXT,
+  outil TEXT, modele TEXT, note TEXT,
+  source TEXT NOT NULL DEFAULT 'suppose' CHECK (source IN ('observe','referentiel','dit_titulaire','suppose')),
+  parole_id INTEGER REFERENCES parole(id),
+  valide_du TEXT NOT NULL, valide_au TEXT, remplace_id INTEGER REFERENCES depot_poste(id),
+  CHECK (source <> 'dit_titulaire' OR parole_id IS NOT NULL)
+);
+
+CREATE INDEX IF NOT EXISTS depot_poste_depot ON depot_poste (depot_id);
+
+CREATE TABLE IF NOT EXISTS depot_agent (
+  id INTEGER PRIMARY KEY, cree_le TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  depot_id INTEGER NOT NULL REFERENCES depot(id), role TEXT, adresse TEXT NOT NULL, fil INTEGER, note TEXT,
+  source TEXT NOT NULL DEFAULT 'suppose' CHECK (source IN ('observe','referentiel','dit_titulaire','suppose')),
+  parole_id INTEGER REFERENCES parole(id),
+  valide_du TEXT NOT NULL, valide_au TEXT, remplace_id INTEGER REFERENCES depot_agent(id),
+  CHECK (source <> 'dit_titulaire' OR parole_id IS NOT NULL)
+);
+
+CREATE INDEX IF NOT EXISTS depot_agent_depot ON depot_agent (depot_id);
+
+CREATE TABLE IF NOT EXISTS sujet_depot (
+  id INTEGER PRIMARY KEY, cree_le TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  sujet_id INTEGER NOT NULL REFERENCES sujet(id), depot_id INTEGER NOT NULL REFERENCES depot(id),
+  rang INTEGER NOT NULL DEFAULT 1, raison TEXT,
+  source TEXT NOT NULL DEFAULT 'suppose' CHECK (source IN ('observe','referentiel','dit_titulaire','suppose')),
+  parole_id INTEGER REFERENCES parole(id),
+  valide_du TEXT NOT NULL, valide_au TEXT, remplace_id INTEGER REFERENCES sujet_depot(id),
+  CHECK (source <> 'dit_titulaire' OR parole_id IS NOT NULL)
+);
+
+CREATE INDEX IF NOT EXISTS sujet_depot_sujet ON sujet_depot (sujet_id);
+CREATE INDEX IF NOT EXISTS sujet_depot_depot ON sujet_depot (depot_id);
+"""
+
+# An older database already has the routing tables, with columns named after the directory tool it used: they take
+# the generic name (table, prefix of the old column, generic name). Nothing else is renamed.
+RENOMMAGES_ROUTAGE = (
+    ("depot_poste", "coche_", "coche_annuaire"),
+    ("depot_poste", "nom_", "nom_annuaire"),
+    ("depot_agent", "adresse_", "adresse"),
+    ("depot_agent", "fil_", "fil"),
+)
+
+
+def instructions(script):
+    """Split a SQL script into statements (`sqlite3.complete_statement` handles triggers). Pure: no database."""
+    import sqlite3
+    morceau = ""
+    for ligne in script.splitlines(keepends=True):
+        morceau += ligne
+        if sqlite3.complete_statement(morceau):
+            if morceau.strip():
+                yield morceau
+            morceau = ""
+    if morceau.strip():
+        yield morceau
+
+
+def _migration_25(con):
+    """Routing tables: old column names made generic where the tables exist, then the tables created if missing (a
+    0.3.2 database has none; a new one receives them here)."""
+    for table, prefixe, nom in RENOMMAGES_ROUTAGE:
+        cols = [r[1] for r in con.execute("PRAGMA table_info(%s)" % table).fetchall()]
+        if cols and nom not in cols:
+            for col in cols:
+                if col.startswith(prefixe) and col != nom:
+                    con.execute("ALTER TABLE %s RENAME COLUMN %s TO %s" % (table, col, nom))
+                    break
+    for instr in instructions(SQL_ROUTAGE):
+        con.execute(instr)
+
+
+MIGRATIONS[25] = _migration_25
+
+
+# ---------------------------------------------------------------- recognising a database (pure)
+_CREATE_TABLE = re.compile(r'CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?', re.IGNORECASE)
+
+
+def tables_creees(sql):
+    """Names of the tables a SQL script creates. Pure."""
+    return {m.group(1) for m in _CREATE_TABLE.finditer(sql)}
+
+
+TABLES_0_3_2 = frozenset(tables_creees(MIGRATIONS[BASE]))
+
+
+def reconnaitre(version, tables):
+    """What `depot.migrer` does with a database at `version` (`PRAGMA user_version`) holding `tables`. Pure.
+
+    Returns (action, version to start from):
+    - ("chaine", v): apply every migration above v (v = 0: a new, empty database receives BASE first);
+    - ("0.3.2", BASE): a database created by Visum 0.3.2, renumbered BASE, then the migrations above BASE;
+    - ("inconnue", version): neither, refused (an older numbering, or a database that is not Visum's)."""
+    tables = {t for t in tables if not t.startswith("sqlite_")}
+    if version == 0:
+        return ("chaine", 0) if not tables else ("inconnue", 0)
+    if version == VERSION_0_3_2 and TABLES_0_3_2 <= tables:
+        return ("0.3.2", BASE)
+    if version < BASE:
+        return ("inconnue", version)
+    return ("chaine", version)

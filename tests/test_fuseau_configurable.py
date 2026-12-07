@@ -5,10 +5,6 @@ import tempfile
 import unittest
 
 from assistant import cli, config
-try:
-    from assistant import compat
-except ImportError:
-    compat = None
 from assistant.connecteurs.m365 import analyse
 from assistant.erreurs import ErreurUsage
 from assistant.noyau import agenda as ag

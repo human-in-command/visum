@@ -1,53 +1,37 @@
-"""Configuration et secrets du connecteur IMAP / SMTP (`~/.config/imap/app.env`).
+"""Configuration et secrets du connecteur IMAP / SMTP, dans la base (`assistant/coffre.py`).
+
+Réglages `app` : IMAP_HOST, IMAP_USER, IMAP_PASSWORD, SMTP_*, ENVOI… posés par `connection --settings` ou repris de
+l'ancien `~/.config/imap/app.env` (renommé `.migre`).
 
 Règle absolue : les mots de passe (`IMAP_PASSWORD`, `SMTP_PASSWORD`) ne sont JAMAIS renvoyés par `droits()`,
 jamais journalisés et jamais inclus dans un message d'erreur.
 """
-import os
-
-from ... import i18n
-from ... import plateforme as pf
+from ... import coffre, i18n
 from ..base import ErreurConnecteur
 
-DOSSIER_CONF = os.path.join(pf.dossiers().get("conf_imap") or os.path.join(os.path.dirname(pf.dossiers()["conf_m365"]), "imap"))
-FICHIER_ENV = os.path.join(DOSSIER_CONF, "app.env")
+PROVIDER = "imap"
 
 
 class ErreurAuth(ErreurConnecteur):
     """Configuration ou authentification IMAP/SMTP absente ou refusée."""
 
 
-def fichier_env():
-    return os.environ.get("VISUM_IMAP_ENV") or os.environ.get("IMAP_ENV") or FICHIER_ENV
+def lire_env():
+    """Réglages en base (clés en majuscules). Lève `ErreurAuth` s'il n'y en a aucun."""
+    vals = coffre.lire(PROVIDER, "app")
+    if not vals:
+        raise ErreurAuth(i18n.m("msg.imap_auth.env_file_missing"))
+    return {str(k).strip().upper(): ("" if v is None else str(v)) for k, v in vals.items()}
 
 
-def lire_env(chemin=None):
-    """Lit `app.env` (format CLE=VALEUR, commentaires `#`). Lève `ErreurAuth` si absent."""
-    ch = chemin or fichier_env()
-    if not os.path.isfile(ch):
-        raise ErreurAuth(i18n.t("msg.imap_auth.env_file_missing", path=ch))
-    vals = {}
-    with open(ch, encoding="utf-8") as f:
-        for ligne in f:
-            s = ligne.strip()
-            if not s or s.startswith("#") or "=" not in s:
-                continue
-            k, v = s.split("=", 1)
-            k = k.strip().upper()
-            v = v.strip().strip('"').strip("'")
-            if k:
-                vals[k] = v
-    return vals
-
-
-def parametres(chemin=None):
+def parametres():
     """Paramètres normalisés (inclut les mots de passe en mémoire pour la connexion ; NE JAMAIS afficher)."""
-    raw = lire_env(chemin)
+    raw = lire_env()
     imap_host = raw.get("IMAP_HOST", "").strip()
     imap_user = raw.get("IMAP_USER", "").strip()
     imap_pass = raw.get("IMAP_PASSWORD", "")
     if not imap_host or not imap_user or not imap_pass:
-        raise ErreurAuth(i18n.t("msg.imap_auth.required_settings", path=chemin or fichier_env()))
+        raise ErreurAuth(i18n.m("msg.imap_auth.required_settings"))
     smtp_host = raw.get("SMTP_HOST", "").strip() or imap_host
     smtp_user = raw.get("SMTP_USER", "").strip() or imap_user
     smtp_pass = raw.get("SMTP_PASSWORD", "") or imap_pass
@@ -57,7 +41,7 @@ def parametres(chemin=None):
         imap_port = int(raw.get("IMAP_PORT") or (143 if imap_ssl == "starttls" else 993))
         smtp_port = int(raw.get("SMTP_PORT") or (587 if smtp_ssl == "starttls" else 465))
     except ValueError as e:
-        raise ErreurAuth(i18n.t("msg.imap_auth.invalid_port", path=chemin or fichier_env())) from e
+        raise ErreurAuth(i18n.m("msg.imap_auth.invalid_port")) from e
     return {
         "imap_host": imap_host,
         "imap_port": imap_port,
@@ -77,19 +61,18 @@ def parametres(chemin=None):
     }
 
 
-def envoi_direct(chemin=None):
-    """Vrai uniquement si `ENVOI=direct` dans `app.env` (défaut sûr : brouillon)."""
+def envoi_direct():
+    """Vrai uniquement si les réglages disent `ENVOI=direct` (défaut sûr : brouillon)."""
     try:
-        return parametres(chemin)["envoi"] == "direct"
+        return parametres()["envoi"] == "direct"
     except ErreurAuth:
         return False
 
 
-def droits(chemin=None):
+def droits():
     """Contrat `connecteurs/base.py` : état de la configuration sans jamais exposer aucun secret."""
-    ch = chemin or fichier_env()
     try:
-        p = parametres(ch)
+        p = parametres()
     except ErreurAuth as e:
         return {"valide": False, "expire_le": None, "scopes": [], "erreur": str(e)}
     scopes = ["imap:read", "imap:drafts"]

@@ -41,33 +41,38 @@ visum collect                      # collects all active accounts with per-accou
 
 *(Existing objects such as `mail thread --message ID`, `mail reply`, and `attachment read` automatically route to the right account/connector without needing `--account`.)*
 
-## 2. Out-of-Repo Credentials (`app.env`)
+## 2. Credentials in the Database
 
-Create `~/.config/imap/app.env` (folder `0700`, file `0600`; Windows: `%APPDATA%\imap\app.env`, user-SID ACLs). You can override the path with `VISUM_IMAP_ENV` (or `IMAP_ENV`).
+Run `visum connection --settings --connector imap`, type each line (input is hidden), then an empty line. The credentials are stored in the `secret` table of `assistant.db` (mode `0600`), never in a file:
 
 ```ini
 IMAP_HOST=imap.example.org
 IMAP_USER=you@example.org
 IMAP_PASSWORD=your-app-specific-password
-
-# Optional — defaults shown below
-IMAP_SSL=1                 # 1 = IMAPS (993), starttls = STARTTLS (143), 0 = plaintext (not recommended)
-IMAP_PORT=993
-IMAP_FOLDER=INBOX
-IMAP_DRAFTS_FOLDER=Drafts
-IMAP_SENT_FOLDER=          # e.g. Sent — if set, also collected and receives copies of sent mail
-
-SMTP_HOST=smtp.example.org # defaults to IMAP_HOST
-SMTP_USER=you@example.org  # defaults to IMAP_USER
-SMTP_PASSWORD=             # defaults to IMAP_PASSWORD
-SMTP_SSL=1                 # 1 = SMTPS (465), starttls = STARTTLS (587), 0 = plaintext (not recommended)
-SMTP_PORT=465
-
-FROM_EMAIL=you@example.org # defaults to IMAP_USER
-ENVOI=brouillon            # brouillon (safe default) | direct (only on explicit owner instruction)
 ```
 
-> **Security**: `IMAP_PASSWORD` and `SMTP_PASSWORD` are never returned by `visum connection --state`, never logged, and never included in error messages. Always prefer an **app-specific password** over your main account password. Never commit `app.env` to any repository.
+Optional keys (one `KEY=VALUE` per line, no comment on the line: everything after `=` is the value):
+
+| Key | Default | Meaning |
+|---|---|---|
+| `IMAP_SSL` | `1` | `1` = IMAPS (993), `starttls` = STARTTLS (143), `0` = plaintext (not recommended) |
+| `IMAP_PORT` | `993` | |
+| `IMAP_FOLDER` | `INBOX` | |
+| `IMAP_DRAFTS_FOLDER` | `Drafts` | |
+| `IMAP_SENT_FOLDER` | empty | e.g. `Sent`: if set, also collected and receives copies of sent mail |
+| `SMTP_HOST` | `IMAP_HOST` | |
+| `SMTP_USER` | `IMAP_USER` | |
+| `SMTP_PASSWORD` | `IMAP_PASSWORD` | |
+| `SMTP_SSL` | `1` | `1` = SMTPS (465), `starttls` = STARTTLS (587), `0` = plaintext (not recommended) |
+| `SMTP_PORT` | `465` | |
+| `FROM_EMAIL` | `IMAP_USER` | |
+| `ENVOI` | `brouillon` | `brouillon` (safe default) or `direct` (only on explicit owner instruction) |
+
+Running `--settings` again changes only the keys you type; an empty value (`ENVOI=`) removes a key. Unknown keys are refused.
+
+> **Security**: `IMAP_PASSWORD` and `SMTP_PASSWORD` are never returned by `visum connection --state` (which lists only the names of the stored keys), never logged, and never included in error messages; `visum backup` copies them with the rest of the database. Always prefer an **app-specific password** over your main account password.
+>
+> **Upgrading from an older version**: the first command moves `~/.config/imap/app.env` (or the file named by `VISUM_IMAP_ENV` / `IMAP_ENV`) into the database and renames it `app.env.migre`; delete that copy once everything works.
 
 ### Common Provider Presets
 

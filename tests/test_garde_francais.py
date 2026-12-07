@@ -1,8 +1,8 @@
 """Guard: no French reappears on the exported English surface, with or without accents.
 
 Covered: string literals of the exported code (docstrings, `# fr-data` lines and SQL excepted), the help of every
-command, and the English documentation. Not covered on purpose: `assistant/locales/fr.json`, `docs/fr/`, and the files
-listed in `.public-exclude` (not exported). Pure: no database, no network."""
+command, and the English documentation. Not covered on purpose: `assistant/locales/fr.json` and `docs/fr/`.
+Pure: no database, no network."""
 import ast
 import contextlib
 import io
@@ -17,20 +17,8 @@ from assistant import cli, francais, i18n
 RACINE = Path(__file__).resolve().parent.parent
 DOCS_ANGLAISES = ["README.md", "SECURITY.md", "CONTRIBUTING.md", "ACCESSIBILITY.md", "CODE_OF_CONDUCT.md",
                   "docs/GMAIL_CONNECTOR.md", "docs/IMAP_CONNECTOR.md", "docs/PLATFORMS.md", "docs/REFERENCE.md",
-                  "paquet/AGENTS.md", "paquet/GETTING_STARTED.md", "paquet/GRAPH_GOTCHAS.md", "paquet/INSTALL.md",
-                  "paquet/TRIGGERS.md", "paquet/guides/ASSISTANT.md", "skills/visum/SKILL.md"]
-
-
-def exclus():
-    """Chemins de `.public-exclude` (préfixes de dossiers compris)."""
-    chemin = RACINE / ".public-exclude"
-    if not chemin.exists():
-        return []
-    return [l.strip() for l in chemin.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")]
-
-
-def exporte(rel):
-    return not any(rel == e or (e.endswith("/") and rel.startswith(e)) for e in exclus())
+                  "AGENTS.md", "GETTING_STARTED.md", "GRAPH_GOTCHAS.md", "INSTALL.md", "TRIGGERS.md",
+                  "guides/ASSISTANT.md", "skills/visum/SKILL.md"]
 
 
 def docstrings(arbre):
@@ -57,8 +45,6 @@ class TestGardeFrancais(unittest.TestCase):
         trouves = []
         for chemin in sorted((RACINE / "assistant").rglob("*.py")):
             rel = chemin.relative_to(RACINE).as_posix()
-            if not exporte(rel):
-                continue
             source = chemin.read_text(encoding="utf-8")
             lignes = source.splitlines()
             arbre = ast.parse(source)

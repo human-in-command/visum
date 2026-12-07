@@ -13,6 +13,7 @@ import pkgutil
 import sys
 from datetime import datetime, timezone
 
+from . import coffre
 from . import i18n
 from . import demo
 from . import sortie as sortie_mod
@@ -43,7 +44,7 @@ _MODULES_SERVICES_SECOURS = (
     "services_canal", "services_canal_membres", "services_chat",
     "services_collecte", "services_connexion", "services_echanges",
     "services_emetteur", "services_envoi", "services_envoi_reprise",
-    "services_etat", "services_fusion", "services_import",
+    "services_etat", "services_fusion",
     "services_inventaire", "services_mail", "services_memoire",
     "services_preflight", "services_reaction", "services_recherche",
     "services_regles", "services_routage", "services_style", "services_tire",
@@ -379,8 +380,14 @@ def main(argv=None, commandes=None):
         if not commande.get("sans_base"):
             con = depot.ouvrir(ns.base or os.environ.get("ASSISTANT_DB") or os.path.expanduser(conf.get("base", "chemin")))
             if demo.est_demo(con):
-                # base d'essai : configuration d'essai et connecteur `demo`, quelle que soit celle du poste
+                # base d'essai : configuration d'essai et connecteur `demo`, quelle que soit celle du poste ; aucun
+                # secret n'y est lu ni repris (coffre non lié)
                 ctx.conf = conf = cfg.charger_demo()
+            else:
+                coffre.lier(con)
+                if coffre.base_par_defaut(con):
+                    for r in coffre.reprendre(conf):
+                        ctx.avertir(coffre.texte_reprise(r))
         donnees = commande["fn"](con, args, ctx)
         sortie = enveloppe_ok(ns._nom, donnees, ctx.avertissements, maintenant)
     except Refus as r:
@@ -392,6 +399,7 @@ def main(argv=None, commandes=None):
         sortie = {"ok": False, "commande": ns._nom, "erreur": {"code": "externe", "raison": str(e)}}
         code = CODE_EXTERNE
     finally:
+        coffre.delier()
         if con is not None:
             con.close()
     ecrire_sortie(sortie, args.get("json"))

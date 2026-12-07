@@ -14,7 +14,7 @@ import threading
 import urllib.parse
 
 from . import auth
-from ... import i18n
+from ... import coffre, i18n
 from .auth import ErreurAuth
 
 URL_AUTORISATION = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -108,5 +108,5 @@ def cmd_connexion(etat=False, **injections):
     if etat:
         return dict(auth.droits(), envoi="direct" if auth.envoi_direct() else "brouillon")
     connecter(auth.charger_env(), **injections)
-    return {"connecte": True, "jeton": auth.fichier_jeton(), "droits": auth.droits(),
+    return {"connecte": True, "stockage": coffre.emplacement(), "droits": auth.droits(),
             "envoi": "direct" if auth.envoi_direct() else "brouillon"}

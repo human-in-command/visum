@@ -1,0 +1,150 @@
+"""The leak gate (tools/leak_gate.py) catches what must not be published, and only that.
+
+Pure: in-memory blacklists of invented people, bytes built here; no database, no git, no file. Sensitive-looking
+strings are assembled from pieces, so that this file itself passes the gate.
+"""
+import importlib.util
+import unittest
+import zlib
+from pathlib import Path
+
+CHEMIN = Path(__file__).resolve().parent.parent / "tools" / "leak_gate.py"
+_spec = importlib.util.spec_from_file_location("leak_gate", CHEMIN)
+lg = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(lg)
+
+
+def liste(**kw):
+    base = dict(people=[["Zéphyrin Quillard", "Zeph Q."], ["Blanc Ombeline"]],
+                addresses=["zq@vergetier-conseil.test", "ombeline@gmail.com"],
+                titles=["Comité de pilotage des tuiles"], identifiers=["0f1e2d3c4b5a69788796"],
+                words_=["brumaire"], substrings=["agent@brumaire"], ticket_keys={"TUILE", "UTF"})
+    base.update(kw)
+    return lg.Blacklist(**base)
+
+
+def png(*chunks):
+    def chunk(kind, data=b""):
+        return len(data).to_bytes(4, "big") + kind + data + zlib.crc32(kind + data).to_bytes(4, "big")
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", bytes(13)) + b"".join(chunk(k, d) for k, d in chunks) + chunk(b"IEND")
+
+
+class TestReglesGeneriques(unittest.TestCase):
+    def test_secrets_et_adresses(self):
+        for ligne, cat in (
+                ("-----BEGIN " + "RSA PRIVATE KEY-----", "private key"),
+                ("token = gh" + "p_" + "a" * 30, "github token"),
+                ("AK" + "IA" + "ABCDEFGHIJKLMNOP", "aws key"),
+                ("Authorization: Bea" + "rer " + "x" * 30, "bearer secret"),
+                ("http://192" + ".168.1.20:8080/", "lan address"),
+                ("-".join(("1b4e28ba", "2fa1", "11d2", "883f", "0016d3cca427")), "guid"),
+                ("voir le fil " + "3583", "thread reference"),
+                ("msg " + "142714", "message reference")):
+            self.assertIn(cat, lg.check_line(ligne), ligne)
+
+    def test_exemples_fictifs_et_texte_ordinaire(self):
+        for ligne in ("fil 12 msg 3", "fils 15", "UTF-8 and ISO-8601", "file 1234", "a plain sentence"):
+            self.assertEqual(lg.check_line(ligne), set(), ligne)
+
+    def test_fichiers(self):
+        for chemin in ("data/x.db", "conf/.env.local", "a/app.env", "AGENT.local.md", "CLAUDE.local.md", "k.pem",
+                       "logs/run.log", "token-gmail.json", ".mcp.json"):
+            self.assertEqual(lg.check_file_kind(chemin, b"x"), (["forbidden file"], False), chemin)
+        self.assertEqual(lg.check_file_kind("img/x.png", png())[0], ["binary outside docs/assets/ and site/"])
+        self.assertEqual(lg.check_file_kind("site/x.png", b"x" * (lg.ASSET_MAX_BYTES + 1))[0][0][:10], "asset over")
+        self.assertEqual(lg.check_file_kind("a/b.bin", b"ab\x00cd"), (["binary file"], False))
+        self.assertEqual(lg.check_file_kind("docs/assets/x.png", png()), ([], False))
+        self.assertEqual(lg.check_file_kind("README.md", b"text"), ([], True))
+
+    def test_metadonnees_d_images(self):
+        self.assertEqual(lg.image_metadata(png((b"tEXt", b"Prompt\x00a portrait"), (b"eXIf", b"MM"))),
+                         ["png tEXt", "png eXIf"])
+        self.assertEqual(lg.image_metadata(png((b"IDAT", b"\x00" * 8))), [])
+        exif = b"\xff\xd8" + b"\xff\xe1" + (8).to_bytes(2, "big") + b"Exif\x00\x00" + b"\xff\xda\x00\x02"
+        self.assertEqual(lg.image_metadata(exif), ["jpeg Exif"])
+        nu = b"\xff\xd8" + b"\xff\xe0" + (6).to_bytes(2, "big") + b"JFIF" + b"\xff\xda\x00\x02"
+        self.assertEqual(lg.image_metadata(nu), [])
+        webp = b"RIFF" + (20).to_bytes(4, "little") + b"WEBP" + b"EXIF" + (2).to_bytes(4, "little") + b"MM"
+        self.assertEqual(lg.image_metadata(webp), ["webp EXIF"])
+
+
+class TestListeNoire(unittest.TestCase):
+    def test_personnes(self):
+        bl = liste()
+        self.assertEqual(lg.check_line("Merci Quillard", bl), {"person"})
+        self.assertEqual(lg.check_line("Zéphyrin a écrit", bl), {"person"})
+        self.assertEqual(lg.check_line("un mur blanc", bl), set())                  # mot courant seul
+        self.assertEqual(lg.check_line("Ombeline Blanc", bl), {"person"})            # à côté d'un mot du même nom
+        self.assertEqual(lg.check_line("Daniel Okafor", lg.Blacklist(people=[["Daniel Okafor"]])), set())  # fictif
+
+    def test_prenom_courant(self):
+        bl = lg.Blacklist(people=[["Claire Vauquelin"]])
+        self.assertEqual(lg.check_line("Claire a dit", bl), set())
+        self.assertEqual(lg.check_line("Claire Vauquelin a dit", bl), {"person"})
+
+    def test_adresses_domaines_titres_identifiants(self):
+        bl = liste()
+        self.assertIn("mail address", lg.check_line("écrire à ZQ@Vergetier-Conseil.test", bl))
+        self.assertEqual(lg.check_line("https://www.vergetier-conseil.test/", bl), {"mail domain"})
+        self.assertEqual(lg.check_line("souspref-vergetier-conseil.test", bl), set())    # un autre nom
+        self.assertEqual(lg.check_line("gmail.com", bl), set())                        # domaine générique
+        self.assertEqual(lg.check_line("Re: comité de pilotage des tuiles", bl), {"channel title"})
+        self.assertEqual(lg.check_line("id 0f1e2d3c4b5a69788796", bl), {"identifier"})
+
+    def test_noms_locaux_et_tickets(self):
+        bl = liste()
+        self.assertEqual(lg.check_line("ssh brumaire", bl), {"local name"})
+        self.assertEqual(lg.check_line("brumaires", bl), set())
+        self.assertEqual(lg.check_line("agent@brumaire.lan", bl), {"local name"})
+        self.assertEqual(lg.check_line("TUILE-12 : fait", bl), {"ticket reference"})
+        self.assertEqual(lg.check_line("TUILE-12 : fait", bl, metadata=True), set())   # un commit nomme son ticket
+        self.assertEqual(lg.check_line("UTF-8", bl), set())
+        self.assertEqual(lg.check_path("tests/test_tuile_12.py", bl), {"ticket reference"})
+
+    def test_termes_du_titulaire(self):
+        termes = lg.read_terms("# commentaire\nemployeur\t(?i)\\bvermillon\\b\nclé\t\\bTUI-\\d+\tfiles\n")
+        self.assertEqual([(t[0], t[2]) for t in termes], [("employeur", False), ("clé", True)])
+        bl = lg.Blacklist(terms=termes)
+        self.assertEqual(lg.check_line("chez Vermillon", bl), {"employeur"})
+        self.assertEqual(lg.check_line("chez Vermillon", bl, metadata=True), {"employeur"})
+        self.assertEqual(lg.check_line("TUI-4", bl, metadata=True), set())
+        for mauvais in ("sans tabulation", "x\t(non fermée"):
+            with self.assertRaises(ValueError):
+                lg.read_terms(mauvais)
+
+    def test_rien_n_est_affiche(self):
+        bl = liste()
+        self.assertNotIn("quillard", repr(bl).lower())
+        self.assertEqual(lg.check_commit("abc", [("author", "Zeph Q. <zq@vergetier-conseil.test>")], bl),
+                         [("author", "mail address"), ("author", "mail domain"), ("author", "person")])
+
+
+class TestOutils(unittest.TestCase):
+    def test_automate(self):
+        s = lg.Strings([("he", 1), ("she", 2), ("hers", 3), ("his", 4)])
+        self.assertEqual(sorted(s.find("ushers")), [(1, 4, 2), (2, 4, 1), (2, 6, 3)])
+        self.assertEqual(lg.Strings([]).find("abc"), [])
+
+    def test_exceptions_publiques(self):
+        exc = lg.read_allowances("# x\nsite/*.html\t<a>Brumaire</a>\nsans_tab\n")
+        self.assertEqual(exc, [("site/*.html", "<a>Brumaire</a>")])
+        bl = liste()
+        self.assertEqual(lg.check_blob("site/index.html", b"<p><a>Brumaire</a></p>", bl, exc), [])
+        self.assertEqual(lg.check_blob("docs/x.md", b"ok\n<a>Brumaire</a>", bl, exc), [(2, "local name")])
+        propre = b"# why\nsite/*.html\t<a>Brumaire</a>\n"
+        self.assertEqual(lg.check_blob(lg.ALLOW_PATH, propre, bl, []), [])          # it quotes what it allows
+        self.assertEqual(lg.check_blob(lg.ALLOW_PATH, propre + b"# brumaire\n", bl, []), [(3, "local name")])
+
+    def test_pre_push(self):
+        z = "0" * 40
+        texte = "refs/heads/main %s refs/heads/main %s\n(delete) %s refs/heads/old %s\n" % ("a" * 40, z, z, "b" * 40)
+        self.assertEqual(lg.parse_pre_push(texte), [("a" * 40, z)])
+        self.assertIn("leak_gate.py\" pre-push", lg.HOOK)
+
+    def test_cles_de_tickets(self):
+        self.assertEqual(lg.ticket_keys(["TUILE-3 et BRU-12", "UTF-8", None, "pas de clé"]), {"TUILE", "BRU", "UTF"})
+        self.assertIsNone(lg.Blacklist(ticket_keys={"UTF", "ISO"}).ticket)
+
+
+if __name__ == "__main__":
+    unittest.main()

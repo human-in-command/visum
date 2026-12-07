@@ -11,10 +11,6 @@ import configparser
 import os
 
 from . import i18n, plateforme
-try:
-    from . import compat
-except ImportError:
-    compat = None
 from .connecteurs import registre
 from .noyau import regles, temps
 
@@ -108,8 +104,6 @@ def charger(chemin=None):
     c.read(cible)
     if fichier.has_option("general", "lang") and not fichier.has_option("general", "langue"):
         c.set("general", "langue", fichier.get("general", "lang"))
-    if compat is not None:
-        compat.reprendre_anciennes_cles(c)
     try:
         langue_env = i18n._langue_env()
         i18n.configurer(langue_env or c.get("general", "langue"))

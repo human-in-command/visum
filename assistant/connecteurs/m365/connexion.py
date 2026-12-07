@@ -1,11 +1,11 @@
-"""Flux device code Microsoft (passé dans le connecteur par) : lit `app.env`, demande les droits de
+"""Flux device code Microsoft : lit les réglages en base (TENANT_ID, CLIENT_ID), demande les droits de
 `auth.SCOPES_CONNEXION`, affiche l'adresse et le code sur stderr, attend la validation, écrit le jeton. N'affiche ni ne
 rend JAMAIS un jeton ni le device_code. Client HTTP, affichage, horloge et attente injectables (tests sans réseau).
 """
 import sys
 import time
 
-from ... import i18n
+from ... import coffre, i18n
 from . import auth
 from .auth import ErreurAuth
 
@@ -69,10 +69,9 @@ def connecter(env, poster=None, afficher=_afficher_stderr, dormir=time.sleep, ho
 
 
 def cmd_connexion(etat=False, **injections):
-    """Device code ; `etat` : droits du jeton disque (aucun appel réseau). `injections` : tests (faux client HTTP)."""
+    """Device code ; `etat` : droits du jeton en base (aucun appel réseau). `injections` : tests (faux client HTTP)."""
     if etat:
         return auth.droits()
     env = auth.charger_env()
     connecter(env, ecrire=lambda j: auth.ecrire_jeton(j), **injections)
-    chemin = auth.FICHIER_JETON
-    return {"connecte": True, "jeton": chemin, "droits": auth.droits(chemin)}
+    return {"connecte": True, "stockage": coffre.emplacement(), "droits": auth.droits()}

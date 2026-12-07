@@ -10,8 +10,8 @@
 | What | Linux and macOS | Windows |
 |---|---|---|
 | Configuration (`assistant.ini`, no secrets) | `~/.config/assistant/` | `%APPDATA%\assistant\` |
-| Microsoft 365 config (`app.env`, `token.json`, `token.lock`) | `~/.config/m365/` | `%APPDATA%\m365\` |
-| Database `assistant.db`, locks `*.lock`, `sauvegardes/`, `pieces/` | `~/.local/state/assistant/` | `%LOCALAPPDATA%\assistant\` |
+| Old Microsoft 365 files (`app.env`, `token.json`): moved into the database at the first command, renamed `*.migre` | `~/.config/m365/` | `%APPDATA%\m365\` |
+| Database `assistant.db` (connector tokens and settings included), locks `*.lock`, `sauvegardes/`, `pieces/` | `~/.local/state/assistant/` | `%LOCALAPPDATA%\assistant\` |
 | Write audit log `ecritures.log` | `~/.local/state/m365/` | `%LOCALAPPDATA%\m365\` |
 | Scheduler logs | systemd journal (Linux), `~/.local/state/assistant/journaux/` (macOS) | none (see Limitations) |
 | Semantic search (venv, models) | `~/.local/share/assistant/` | not supported |
@@ -99,14 +99,14 @@ The installer is idempotent: re-running it reapplies ACLs and recreates the task
 
 ## Connecting to Microsoft 365
 
-1. Place `app.env` in the M365 config folder (table above): `TENANT_ID=…` and `CLIENT_ID=…`, obtained through a secure channel.
-2. Run `visum connection` (Windows: `bin\visum.cmd connection`): prints a URL (`https://microsoft.com/devicelogin`) and a code to enter in a browser with the account holder's account; waits up to 15 minutes and writes `token.json` atomically with restricted permissions.
-3. Run `visum connection --state`: validity, expiration, and granted scopes (reads the file, no network call).
+1. Run `visum connection --settings` and type `TENANT_ID=…` and `CLIENT_ID=…` (obtained through a secure channel; input is hidden), then an empty line. They are stored in the database, never in a file.
+2. Run `visum connection` (Windows: `bin\visum.cmd connection`): prints a URL (`https://microsoft.com/devicelogin`) and a code to enter in a browser with the account holder's account; waits up to 15 minutes and stores the token in the database.
+3. Run `visum connection --state`: validity, expiration, granted scopes, and the names of the stored settings (reads the database, no network call).
 
 Sign-in requests a **fixed** list of scopes (`auth.SCOPES_CONNEXION`): `SCOPES_DEFAUT` plus `Calendars.ReadWrite` and `Mail.ReadWrite`, nothing more (corporate tenants often disable user consent: any scope outside admin consent blocks sign-in). Access tokens, refresh tokens, and device codes are never printed or returned; a Microsoft refusal returns its `AADSTS…` code and message.
 The token refreshes automatically afterward; if it expires permanently, re-run `visum connection`.
 
-Recommended order: installer (secured folders) → `app.env` and `assistant.ini` → `connection` → `state` (scopes, file protection) → enable scheduling.
+Recommended order: installer (secured folders) → `assistant.ini` → `connection --settings` → `connection` → `state` (scopes, file protection) → enable scheduling.
 
 ## Limitations
 

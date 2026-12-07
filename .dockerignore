@@ -2,7 +2,6 @@
 .github
 .gitignore
 .dockerignore
-.public-exclude
 .claude
 .mcp.json
 .playwright-mcp
@@ -16,10 +15,9 @@ venv/
 site/
 tests/
 docs/
-paquet/
 plateforme/
 systemd/
-outils/
+tools/
 guides/
 m365/
 m365-watch/
@@ -36,4 +34,5 @@ pieces/
 *.lock
 token*.json
 AGENT.local.md
+CLAUDE.local.md
 CHANGELOG.md

@@ -60,6 +60,23 @@ PHRASE_ENVOI = phrases_envoi()
 PHRASE_MARQUE = phrases_marque()
 
 
+def source_parole(ligne):
+    """Référence de la parole du titulaire qui porte une décision ou une leçon (« fil 12 msg 34 », « notes 42 »),
+    « (non vérifiée) » ajouté si elle ne l'est pas ; None sans parole (pur). `ligne` : colonnes `parole_*` jointes."""
+    if not ligne.get("parole_id"):
+        return None
+    from . import paroles
+    texte = paroles.libelle({"source": ligne.get("parole_source"), "canal_fil": ligne.get("parole_fil"),
+                             "canal_msg": ligne.get("parole_msg"), "ref_externe": ligne.get("parole_ref")})
+    if ligne.get("parole_statut") != "verifiee":
+        texte += " (%s)" % i18n.t("accueil.parole_non_verifiee")
+    return texte
+
+
+_COLONNES_PAROLE = ("pa.source AS parole_source, pa.canal_fil AS parole_fil, pa.canal_msg AS parole_msg, "
+                    "pa.ref_externe AS parole_ref, pa.statut_verif AS parole_statut")
+
+
 def phrase_ligne(l):
     """Une ligne de matrice en langage clair (pur). l : dict avec canal, canal_type, personne, groupe, sujet, envoi, marque."""
     where = []
@@ -86,7 +103,8 @@ def _mandats(con, maintenant):
             g.slug AS groupe, s.libelle AS sujet FROM regle_mode r LEFT JOIN canal c ON c.id=r.canal_id
             LEFT JOIN personne pe ON pe.id=r.personne_id LEFT JOIN groupe g ON g.id=r.groupe_id
             LEFT JOIN sujet s ON s.id=r.sujet_id WHERE r.mandat_id=? ORDER BY r.id""", (m["id"],))
-        sortie.append({"id": m["id"], "titre": m["titre"], "origine": m["origine"], "supervision": m["supervision"],
+        sortie.append({"id": m["id"], "titre": m["titre"], "texte": m["texte"], "origine": m["origine"],
+                       "supervision": m["supervision"],
                        "engagement": i18n.t("accueil.engagement_oui") if m["engagement"] else i18n.t("accueil.engagement_non"),
                        "expire_paris": p(m["expire_le"]), "regles": [phrase_ligne(l) for l in lignes]})
     return sortie
@@ -131,9 +149,11 @@ def cmd_accueil(con, args, ctx):
     reveils = depot.tous(con, "SELECT * FROM reveil WHERE suite IS NULL ORDER BY id")
     incertains = depot.tous(con, "SELECT id, type, le, canal_id, message_id FROM envoi WHERE simule=0 AND http IS NULL AND "
                                  "ref_message IS NULL ORDER BY id")
-    decisions = [d for d in depot.tous(con, "SELECT * FROM decision WHERE valide_au IS NULL AND categorie IN "
-                                            "('conduite','organisation','outil') ORDER BY id")]
-    lecons = depot.tous(con, "SELECT id, categorie, texte FROM lecon WHERE statut='active' ORDER BY id")
+    decisions = depot.tous(con, "SELECT d.*, " + _COLONNES_PAROLE + " FROM decision d LEFT JOIN parole pa ON "
+                                "pa.id=d.parole_id WHERE d.valide_au IS NULL AND d.categorie IN "
+                                "('conduite','organisation','outil') ORDER BY d.id")
+    lecons = depot.tous(con, "SELECT l.id, l.categorie, l.texte, l.parole_id, " + _COLONNES_PAROLE + " FROM lecon l "
+                             "LEFT JOIN parole pa ON pa.id=l.parole_id WHERE l.statut='active' ORDER BY l.id")
     styles = depot.un(con, "SELECT COUNT(*) AS n FROM style_titulaire WHERE statut='propose' AND valide_au IS NULL")["n"]
     urgence = depot.tous(con, """SELECT r.type, r.motif, r.effet, pe.nom AS personne FROM regle_urgence r
         LEFT JOIN personne pe ON pe.id=r.personne_id WHERE r.valide_au IS NULL ORDER BY r.id""")
@@ -163,8 +183,10 @@ def cmd_accueil(con, args, ctx):
         return sortie
     sortie.update({
         "decisions": [{"id": d["id"], "categorie": d["categorie"], "texte": d["texte"], "dite_le": p(d["dite_le"]),
-                       "portee": ("%s:%s" % (d["portee_table"], d["portee_id"])) if d["portee_table"] else None} for d in decisions],
-        "lecons_actives": [{"id": l["id"], "categorie": l["categorie"], "texte": l["texte"]} for l in lecons],
+                       "portee": ("%s:%s" % (d["portee_table"], d["portee_id"])) if d["portee_table"] else None,
+                       "parole": source_parole(d), "ticket": d["ticket"]} for d in decisions],
+        "lecons_actives": [{"id": l["id"], "categorie": l["categorie"], "texte": l["texte"],
+                            "parole": source_parole(l)} for l in lecons],
         "personnes_cles": _personnes_cles(con, maintenant, 15),
         "regles_urgence": [{"type": u["type"], "motif": u["motif"], "effet": u["effet"], "personne": u["personne"]} for u in urgence],
     })

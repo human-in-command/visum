@@ -1,23 +1,25 @@
-"""Authentification Google (OAuth 2.0, application « de bureau ») : configuration, jeton disque, renouvellement.
+"""Authentification Google (OAuth 2.0, application « de bureau ») : réglages, jeton, renouvellement.
 
-Tout vit HORS du dépôt, dans `~/.config/assistant/gmail/` (`ASSISTANT_GMAIL_DIR` pour un autre dossier) :
-- `app.env` : CLIENT_ID et CLIENT_SECRET du client OAuth du titulaire ; `ENVOI=brouillon` (défaut) ou `direct` ;
-- `token.json` (0600) : access_token, refresh_token, expires_at, scope ; écrit de façon atomique ;
-- `token.lock` : un seul renouvellement à la fois.
+Tout vit dans la base (`assistant/coffre.py`), plus aucun fichier à part :
+- réglages `app` : CLIENT_ID et CLIENT_SECRET du client OAuth du titulaire ; `ENVOI=brouillon` (défaut) ou `direct` ;
+  posés par `connection --settings` ou repris de l'ancien `~/.config/assistant/gmail/app.env` ;
+- jeton `jeton` : access_token, refresh_token, expires_at, scope (repris de l'ancien `token.json`, renommé `.migre`) ;
+- verrou `jeton-gmail[-<compte>].lock` à côté de la base : un seul renouvellement à la fois.
 
+Deux comptes Gmail : chacun a ses lignes en base, sous le slug de son `[compte.<slug>]` (`coffre.pour_compte`).
 Jamais de jeton ni de secret client dans un message d'erreur, un log ou une valeur rendue.
 """
 import json
-import os
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
-from ... import i18n, plateforme
+from ... import coffre, i18n, plateforme
 from ..base import ErreurConnecteur
 
+PROVIDER = "gmail"
 URL_JETON = "https://oauth2.googleapis.com/token"
 # lecture + brouillons/envoi (`gmail.compose`) + agendas Google (`calendar`)
 SCOPE_CALENDAR = "https://www.googleapis.com/auth/calendar"
@@ -28,55 +30,27 @@ SCOPES = (
 )
 MARGE_EXPIRATION = 120
 
-DOSSIER = None      # remplaçable (tests) ; None : calculé à chaque appel
-
 
 class ErreurAuth(ErreurConnecteur):
     """Configuration absente, jeton absent ou mort, renouvellement refusé : une connexion du titulaire est nécessaire."""
 
 
-def dossier():
-    return DOSSIER or os.environ.get("ASSISTANT_GMAIL_DIR") or os.path.join(plateforme.dossiers()["conf"], "gmail")
+def lire_env():
+    """Réglages de l'application (dict, vide s'il n'y en a pas)."""
+    return dict(coffre.lire(PROVIDER, "app") or {})
 
 
-def fichier_env():
-    return os.path.join(dossier(), "app.env")
-
-
-def fichier_jeton():
-    return os.path.join(dossier(), "token.json")
-
-
-def lire_env(chemin=None):
-    """`app.env` -> dict (vide s'il n'existe pas)."""
-    env = {}
-    try:
-        with open(chemin or fichier_env(), encoding="utf-8") as f:
-            for ligne in f:
-                ligne = ligne.strip()
-                if ligne and not ligne.startswith("#") and "=" in ligne:
-                    k, v = ligne.split("=", 1)
-                    env[k.strip()] = v.strip().strip('"').strip("'")
-    except FileNotFoundError:
-        pass
-    return env
-
-
-def charger_env(chemin=None):
-    chemin = chemin or fichier_env()
-    env = lire_env(chemin)
+def charger_env():
+    env = lire_env()
     for k in ("CLIENT_ID", "CLIENT_SECRET"):
         if not env.get(k):
-            raise ErreurAuth(i18n.t("msg.gmail_auth.env_missing", key=k, path=chemin))
+            raise ErreurAuth(i18n.m("msg.gmail_auth.env_missing", key=k))
     return env
 
 
 def envoi_direct():
-    """Vrai SEULEMENT si `app.env` dit `ENVOI=direct`. Tout le reste (absent, faute de frappe) : mode brouillon."""
-    try:
-        return lire_env().get("ENVOI", "").strip().lower() == "direct"
-    except (OSError, UnicodeError):
-        return False
+    """Vrai SEULEMENT si les réglages disent `ENVOI=direct`. Tout le reste (absent, faute de frappe) : mode brouillon."""
+    return str(lire_env().get("ENVOI", "")).strip().lower() == "direct"
 
 
 def jeton_expire(jeton, maintenant=None):
@@ -85,25 +59,14 @@ def jeton_expire(jeton, maintenant=None):
 
 
 def lire_jeton():
-    chemin = fichier_jeton()
-    if not os.path.exists(chemin):
-        raise ErreurAuth(i18n.m("msg.gmail_auth.not_connected", path=chemin))
-    try:
-        with open(chemin, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        raise ErreurAuth(i18n.t("msg.gmail_auth.token_unreadable", path=chemin))
+    jeton = coffre.lire(PROVIDER, "jeton")
+    if jeton is None:
+        raise ErreurAuth(i18n.m("msg.gmail_auth.not_connected"))
+    return jeton
 
 
 def ecrire_jeton(jeton):
-    os.makedirs(dossier(), mode=0o700, exist_ok=True)
-    chemin = fichier_jeton()
-    tmp = chemin + ".tmp"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(jeton, f)
-    plateforme.proteger(tmp)
-    os.replace(tmp, chemin)
+    coffre.ecrire(PROVIDER, "jeton", jeton)
 
 
 def jeton_depuis_reponse(r, ancien=None):
@@ -151,7 +114,7 @@ def jeton_acces(forcer=False):
     jeton = lire_jeton()
     if not forcer and not jeton_expire(jeton):
         return jeton["access_token"]
-    with plateforme.Verrou(os.path.join(dossier(), "token.lock"), bloquant=True):
+    with plateforme.Verrou(coffre.chemin_verrou(PROVIDER), bloquant=True):
         actuel = lire_jeton()
         if actuel.get("access_token") != jeton.get("access_token") and not jeton_expire(actuel):
             return actuel["access_token"]       # un autre processus l'a renouvelé pendant l'attente
@@ -173,7 +136,7 @@ def a_scope_agenda(jeton=None):
 
 
 def droits(maintenant=None):
-    """{"valide","expire_le","scopes","erreur","agenda_actif",...} d'après le jeton disque, sans jamais le rendre."""
+    """{"valide","expire_le","scopes","erreur","agenda_actif",...} d'après le jeton en base, sans jamais le rendre."""
     try:
         jeton = lire_jeton()
     except ErreurAuth as e:

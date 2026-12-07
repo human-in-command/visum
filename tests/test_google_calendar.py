@@ -2,8 +2,7 @@
 
 Aucun réseau (`api._ouvrir` remplacé par un double en mémoire, `urllib.request.urlopen` interdit).
 Couvre : scopes OAuth + dégradation propre sans scope `calendar`, découverte & filtrage `calendarList`,
-normalisation multi-agendas, collecte mails + agendas, `agenda lister [--agenda]`, et écritures gardées
-par pre-flight (`creer`, `reunion`, `modifier`, `supprimer`, `repondre` / RSVP).
+résolution des agendas, écriture refusée sans autorisation de pre-flight, erreur 500 = envoi incertain.
 """
 import contextlib
 import io
@@ -14,13 +13,12 @@ import tempfile
 import time
 import unittest
 import urllib.parse
-from datetime import datetime, timedelta, timezone
 from unittest import mock
 
-from assistant import cli, collecte
+from assistant import cli
 from assistant.connecteurs import base, registre
 from assistant.connecteurs.gmail import agenda as gagenda, api, auth, connecteur
-from assistant.noyau import depot
+from tests.coffre_essai import epingler
 
 
 MOI = "camille.essai@gmail.com"
@@ -138,8 +136,8 @@ class TestGoogleCalendar(unittest.TestCase):
             "[notification]\nmode = notes\n" % self.db_path,
             encoding="utf-8",
         )
+        epingler(self)
         for patcher in (
-            mock.patch.object(auth, "DOSSIER", str(self.tmp)),
             mock.patch.object(api, "_ouvrir", self.google),
             mock.patch("urllib.request.urlopen", interdit),
             mock.patch.dict(connecteur._cache, {"moi": None}),
@@ -204,51 +202,6 @@ class TestGoogleCalendar(unittest.TestCase):
         with self.assertRaises(base.ErreurConnecteur):
             gagenda.resoudre_agenda("Agenda Inconnu")
 
-    def test_collecte_multi_agendas_et_agenda_lister(self):
-        demain = (datetime.now(timezone.utc) + timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
-        self.google.ajouter_evenement(MOI, {
-            "id": "ev-perso",
-            "iCalUID": "ev-perso@google.com",
-            "summary": "Point projet",
-            "start": {"dateTime": demain.strftime("%Y-%m-%dT%H:%M:%SZ")},
-            "end": {"dateTime": (demain + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")},
-            "organizer": {"email": MOI, "displayName": "Camille", "self": True},
-            "hangoutLink": "https://meet.google.com/abc-defg-hij",
-        })
-        self.google.ajouter_evenement(PARTAGE_ID, {
-            "id": "ev-famille",
-            "iCalUID": "ev-famille@google.com",
-            "summary": "Dîner anniversaire",
-            "start": {"dateTime": (demain + timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%SZ")},
-            "end": {"dateTime": (demain + timedelta(hours=12)).strftime("%Y-%m-%dT%H:%M:%SZ")},
-            "organizer": {"email": "alex@exemple.test", "displayName": "Alex"},
-            "attendees": [
-                {"email": MOI, "displayName": "Camille", "self": True, "responseStatus": "needsAction"},
-                {"email": "alex@exemple.test", "displayName": "Alex", "responseStatus": "accepted"},
-            ],
-        })
-
-        code, out = self._cli("collect", "--force")
-        self.assertEqual(code, 0, out)
-        # Plus d'avertissement « ni agenda ni chat » quand le scope calendar est actif
-        averts = " ".join(out.get("warnings") or [])
-        self.assertNotIn("ni agenda", averts)
-
-        code, listed = self._cli("agenda", "list", "--days", "7")
-        self.assertEqual(code, 0, listed)
-        evs = listed["data"]["events"]
-        self.assertEqual(len(evs), 2)
-        par_sujet = {e["topic"]: e for e in evs}
-        self.assertEqual(par_sujet["Point projet"]["agenda"], "Camille")
-        self.assertEqual(par_sujet["Point projet"]["agenda_id"], "primary")
-        self.assertEqual(par_sujet["Dîner anniversaire"]["agenda"], PARTAGE_NOM)
-        self.assertEqual(par_sujet["Dîner anniversaire"]["agenda_id"], PARTAGE_ID)
-        self.assertEqual(par_sujet["Dîner anniversaire"]["owner_answer"], "notResponded")
-
-        # Filtre --agenda Famille
-        code, filtree = self._cli("agenda", "list", "--days", "7", "--agenda", PARTAGE_NOM)
-        self.assertEqual(code, 0)
-        self.assertEqual([e["topic"] for e in filtree["data"]["events"]], ["Dîner anniversaire"])
 
     def test_ecriture_refusee_sans_autorisation_preflight(self):
         with self.assertRaises(base.ErreurAutorisation):
@@ -260,121 +213,6 @@ class TestGoogleCalendar(unittest.TestCase):
         with self.assertRaises(base.ErreurAutorisation):
             connecteur.repondre_evenement("ev-1", "accepter")
 
-    def test_flux_complet_preflight_creer_modifier_supprimer_et_rsvp(self):
-        # Préparer base + fiche titulaire + parole en notes + mandat agenda avec engagement via CLI
-        con = depot.ouvrir(str(self.db_path))
-        depot.inserer(con, "personne", {"nom": "Camille Essai", "slug": "camille-essai", "est_titulaire": 1})
-        cid_notes = depot.inserer(con, "canal", {
-            "systeme": "gmail", "type": "notes", "ref_externe": "48:notes", "titre": "Notes",
-        })
-        now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        mid_notes = depot.inserer(con, "message", {
-            "canal_id": cid_notes, "ref_message": "n1", "auteur_nom": "Camille",
-            "de_titulaire": 1, "recu_le": now_iso, "corps_texte": "Ok pour l'agenda", "statut": "clos",
-        })
-        con.close()
-        code, mp = self._cli(
-            "mandate", "set", "--title", "Agenda Google", "--channel-type", "agenda",
-            "--send", "proposal", "--mark", "ninja", "--commitment",
-            "--approval", "notes %d" % mid_notes,
-        )
-        self.assertEqual(code, 0, mp)
-
-        demain = (datetime.now(timezone.utc) + timedelta(days=2)).strftime("%Y-%m-%d")
-        deb, fin = "%sT10:00" % demain, "%sT11:00" % demain
-
-        # 1. Pre-flight + simulation (zéro appel POST) + création sur l'agenda partagé "Famille"
-        code, pf = self._cli(
-            "preflight", "open", "--action", "agenda", "--operation", "create",
-            "--agenda", PARTAGE_NOM, "--start", deb, "--end", fin, "--commitment", "yes",
-        )
-        self.assertEqual(code, 0, pf)
-        ref_pf = pf["data"]["reference"]
-
-        code, conf = self._cli(
-            "agenda", "confirm", ref_pf, "--topic", "Dentiste", "--agenda", PARTAGE_NOM,
-            "--start", deb, "--end", fin,
-        )
-        self.assertEqual(code, 0, conf)
-
-        code, sim = self._cli(
-            "agenda", "create", "--topic", "Dentiste", "--agenda", PARTAGE_NOM,
-            "--start", deb, "--end", fin, "--preflight", ref_pf, "--approval", "notes %d" % mid_notes, "--dry-run",
-        )
-        self.assertEqual(code, 0, sim)
-        self.assertTrue(sim["data"]["allowed"])
-        self.assertIn(PARTAGE_NOM, sim["data"]["planned_call"]["path"])
-        self.assertFalse(any(m == "POST" for m, _, _, _ in self.google.appels))
-
-        code, cree = self._cli(
-            "agenda", "create", "--topic", "Dentiste", "--agenda", PARTAGE_NOM,
-            "--start", deb, "--end", fin, "--preflight", ref_pf, "--approval", "notes %d" % mid_notes,
-        )
-        self.assertEqual(code, 0, cree)
-        self.assertTrue(cree["data"]["sent"])
-        ref_cree = cree["data"]["event_ref"]
-        self.assertTrue(ref_cree.startswith(PARTAGE_ID + "::"))
-        self.assertEqual(len(self.google.evenements[PARTAGE_ID]), 1)
-
-        # 2. Collecte puis modification + suppression sur l'agenda partagé
-        self.assertEqual(self._cli("collect", "--force")[0], 0)
-        code, pf2 = self._cli(
-            "preflight", "open", "--action", "agenda", "--operation", "modify",
-            "--event", ref_cree, "--fields", "location", "--commitment", "no",
-        )
-        self.assertEqual(code, 0, pf2)
-        ref_pf2 = pf2["data"]["reference"]
-        self.assertEqual(self._cli("agenda", "confirm", ref_pf2, "--location", "Cabinet Centre")[0], 0)
-        code, mod = self._cli(
-            "agenda", "modify", ref_cree, "--location", "Cabinet Centre",
-            "--preflight", ref_pf2, "--approval", "notes %d" % mid_notes,
-        )
-        self.assertEqual(code, 0, mod)
-        ev_id_brut = ref_cree.split("::", 1)[1]
-        self.assertEqual(self.google.evenements[PARTAGE_ID][ev_id_brut]["location"], "Cabinet Centre")
-
-        code, pf3 = self._cli(
-            "preflight", "open", "--action", "agenda", "--operation", "delete",
-            "--event", ref_cree, "--commitment", "no",
-        )
-        self.assertEqual(code, 0, pf3)
-        ref_pf3 = pf3["data"]["reference"]
-        self.assertEqual(self._cli("agenda", "confirm", ref_pf3)[0], 0)
-        code, sup = self._cli(
-            "agenda", "delete", ref_cree, "--preflight", ref_pf3, "--approval", "notes %d" % mid_notes,
-        )
-        self.assertEqual(code, 0, sup)
-        self.assertEqual(len(self.google.evenements[PARTAGE_ID]), 0)
-
-        # 3. RSVP (`repondre`) sur une invitation de l'agenda principal
-        self.google.ajouter_evenement(MOI, {
-            "id": "ev-invit",
-            "iCalUID": "ev-invit@google.com",
-            "summary": "Déjeuner équipe",
-            "start": {"dateTime": "%sT12:00:00Z" % demain},
-            "end": {"dateTime": "%sT13:00:00Z" % demain},
-            "organizer": {"email": "alex@exemple.test", "displayName": "Alex"},
-            "attendees": [
-                {"email": MOI, "displayName": "Camille", "self": True, "responseStatus": "needsAction"},
-                {"email": "alex@exemple.test", "displayName": "Alex", "responseStatus": "accepted"},
-            ],
-        })
-        self.assertEqual(self._cli("collect", "--force")[0], 0)
-        code, pf4 = self._cli(
-            "preflight", "open", "--action", "agenda", "--operation", "reply",
-            "--event", "ev-invit", "--answer", "decline", "--commitment", "no",
-        )
-        self.assertEqual(code, 0, pf4)
-        ref_pf4 = pf4["data"]["reference"]
-        self.assertEqual(self._cli("agenda", "confirm", ref_pf4, "--answer", "decline", "--comment", "Indisponible")[0], 0)
-        code, rsvp = self._cli(
-            "agenda", "reply", "ev-invit", "--answer", "decline", "--comment", "Indisponible",
-            "--preflight", ref_pf4, "--approval", "notes %d" % mid_notes,
-        )
-        self.assertEqual(code, 0, rsvp)
-        att_moi = next(a for a in self.google.evenements[MOI]["ev-invit"]["attendees"] if a["email"] == MOI)
-        self.assertEqual(att_moi["responseStatus"], "declined")
-        self.assertEqual(att_moi["comment"], "Indisponible")
 
     def test_erreur_500_ecriture_leve_envoi_incertain(self):
         self.google.statut_ecriture = 503

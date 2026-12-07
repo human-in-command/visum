@@ -4,7 +4,7 @@ import unittest
 from unittest import mock
 
 from assistant.connecteurs.m365 import analyse, connecteur, graph
-from assistant.noyau import reactions as rx, schema
+from assistant.noyau import reactions as rx
 
 MOI = {"compte_id": "aad-moi", "adresses": ["titulaire@exemple.fr"], "mail": "titulaire@exemple.fr"}
 
@@ -115,14 +115,6 @@ class TestPrisEnCompte(unittest.TestCase):
         # message actif mais antérieur à une réponse du titulaire : il est quand même « pris en compte » seul
         ms = [self.msg(1, 0), self.msg(2, 1, "titulaire", "clos")]
         self.assertEqual(rx.messages_pris_en_compte(ms, 1), [1])
-
-
-@unittest.skipIf(len(schema.MIGRATIONS) == 1, "squashed public schema")
-class TestMigration(unittest.TestCase):
-    def test_table(self):
-        m = schema.MIGRATIONS[16]       # sa migration propre (d'autres suivent)
-        self.assertIn("CREATE TABLE message_reaction", m)
-        self.assertIn("UNIQUE (message_id, aad_id, reaction)", m)
 
 
 class TestFusion(unittest.TestCase):

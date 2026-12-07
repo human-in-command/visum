@@ -4,10 +4,6 @@ import subprocess
 import unittest
 
 from assistant import pont, config, notification, paroles, services_collecte
-try:
-    from assistant import services_routage
-except ImportError:
-    services_routage = None
 from assistant.cli import Contexte
 from assistant.erreurs import ErreurExterne, ErreurUsage, Refus
 
@@ -209,11 +205,6 @@ class TestModeBridgeInchange(AvecFauxPont):
     def test_parole_fil_acceptee_en_bridge(self):
         self.assertIsNone(paroles.refuser_fil_sans_pont(conf_bridge(), "fil 10 msg 43"))
 
-    @unittest.skipIf(services_routage is None, "services_routage excluded from public export")
-    def test_routage_passe_en_bridge(self):
-        g = services_routage._avec_pont(lambda con, args, ctx: "fait")
-        self.assertEqual(g(None, {}, Contexte(conf_bridge())), "fait")
-
 
 class TestSansPont(AvecFauxPont):
     def test_notifieurs(self):
@@ -228,16 +219,6 @@ class TestSansPont(AvecFauxPont):
             self.assertEqual(e.exception.code, "parole_hors_mode")
             self.assertIn("notes <id>", e.exception.raison)
         self.assertEqual(self.faux.appels, [])
-
-    @unittest.skipIf(services_routage is None, "services_routage excluded from public export")
-    def test_routage_refuse(self):
-        noms = {"router", "depot lister", "depot voir", "depot qualifier", "depot completer", "routage couverture",
-                "sujet depot"}
-        for c in services_routage.COMMANDES:
-            if c["nom"] in noms:
-                with self.assertRaises(Refus) as e:
-                    c["fn"](Piege(), {}, Contexte(conf("notes")))
-                self.assertEqual(e.exception.code, notification.MOTIF_HORS_PONT)
         self.assertEqual(self.faux.appels, [])
 
     @_en_francais

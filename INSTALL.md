@@ -67,7 +67,7 @@ On your own. If the package is already unpacked where the account holder opened 
   - **Windows**: add `%USERPROFILE%\visum\bin` to the user `PATH`; the CLI launcher is `bin\visum.cmd` (`py -3.12 -m visum`, UTF-8).
 - Verify: `visum --help`. Optional: `python3 -m unittest discover -s tests` from the root, with no network or database (Windows: `py -3.12 -m unittest discover -s tests`, after step 6 installs `tzdata`).
 
-## 3. `app.env`: the Microsoft application
+## 3. App settings: the Microsoft application
 
 Two values, **never shipped in the package**:
 - `TENANT_ID`: the tenant identifier (Entra ID → Overview);
@@ -75,17 +75,16 @@ Two values, **never shipped in the package**:
 
 Read them in the Entra portal if you have access; otherwise **→ ask the account holder** to provide them (from the portal or from IT). No client secret: the app is a **public client** (device code flow).
 
-File to create (on your own):
-- macOS: `~/.config/m365/app.env`
-- Windows: `%APPDATA%\m365\app.env`
+Store them **in the database**, never in a file:
 
 ```
-TENANT_ID=<to fill>
-CLIENT_ID=<to fill>
+printf 'TENANT_ID=<to fill>\nCLIENT_ID=<to fill>\n' | visum connection --settings
 ```
 
-- File permissions: readable by the account holder only (macOS: `chmod 600`).
-- This file **never** goes into a git repository.
+- On a terminal, `visum connection --settings` alone asks for the lines with input hidden; finish with an empty line.
+- The values land in the `secret` table of `assistant.db` (readable by the account holder only); no command prints them back: `visum connection --state` lists only the key names.
+- `visum backup` copies them with the rest of the database: a backup is as sensitive as the database.
+- An older install with `~/.config/m365/app.env` (Windows: `%APPDATA%\m365\app.env`): the first command moves it into the database and renames it `app.env.migre`; delete that copy once everything works.
 
 ## 4. Sign in: `visum connection`
 
@@ -98,8 +97,8 @@ visum connection
   - The command waits for approval (up to 15 minutes): run it so you can read its output while it waits.
 - An `AADSTS…` error: see §9; you draft the IT ticket, the account holder sends it.
 - Windows without `PATH` configured: `bin\visum.cmd connection`.
-- The token is written in the profile's `m365` folder (`token.json`, readable by the account holder only); it is never printed.
-- Check granted permissions: `visum connection --state` (reads the local file, no network call).
+- The token is stored in the database (`secret` table, readable by the account holder only); it is never printed.
+- Check granted permissions: `visum connection --state` (reads the database, no network call).
 - The token refreshes automatically. A new `visum connection` is only needed if the tool reports that a fresh sign-in is required.
 
 ## 5. `assistant.ini`: configuration without a control bridge
@@ -228,7 +227,7 @@ The same flow is likely to repeat — read it before the first sign-in.
 ### An already-approved application may exist
 
 - Before filing a new request: **→ ask the account holder** (or IT) whether an Entra app is already approved in their organization with these scopes, **including write scopes**, and whether they can be added to its authorized users.
-- If yes: put its name and IDs in `app.env` (step 3); if the user is missing from authorized users, use case (a) of the template below.
+- If yes: store its IDs with `visum connection --settings` (step 3); if the user is missing from authorized users, use case (a) of the template below.
 - `visum connection --state` then lists the scopes actually granted.
 
 ### Reading the error
@@ -241,7 +240,7 @@ The same flow is likely to repeat — read it before the first sign-in.
 
 ### IT request template
 
-Fill in the `<…>` placeholders yourself (from `app.env` and the error message; **→ ask the account holder** for the app name and account email if you don't have them); keep (a), (b), or both. Then **→ ask the account holder** to paste the text into an IT support ticket in their own name.
+Fill in the `<…>` placeholders yourself (from the IDs you stored in step 3 and the error message; **→ ask the account holder** for the app name and account email if you don't have them); keep (a), (b), or both. Then **→ ask the account holder** to paste the text into an IT support ticket in their own name.
 
 ```
 Subject: Entra application "<application name>": access for <first last>

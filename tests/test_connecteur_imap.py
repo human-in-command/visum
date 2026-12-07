@@ -5,8 +5,10 @@ import os
 import tempfile
 import unittest
 
+from assistant import coffre
 from assistant.connecteurs import base, registre
 from assistant.connecteurs.imap import analyse, auth, connecteur
+from tests.coffre_essai import epingler
 
 
 def _faire_mail(expediteur, dest, objet, texte, mid="<m1@exemple.test>", irt=None, refs=None, piece=None):
@@ -86,10 +88,8 @@ class FauxSMTP:
 class TestConnecteurImap(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.env_path = os.path.join(self.tmp.name, "app.env")
+        epingler(self)
         self._ecrire_env(envoi="brouillon")
-        self.ancien_env = os.environ.get("VISUM_IMAP_ENV")
-        os.environ["VISUM_IMAP_ENV"] = self.env_path
         self.m1 = _faire_mail(
             "Claire <claire@partenaire.test>", "camille@exemple.test",
             "Contrat Q4", "Bonjour, voici le contrat.",
@@ -109,24 +109,13 @@ class TestConnecteurImap(unittest.TestCase):
     def tearDown(self):
         connecteur._fabriques["imap"] = None
         connecteur._fabriques["smtp"] = None
-        if self.ancien_env is None:
-            os.environ.pop("VISUM_IMAP_ENV", None)
-        else:
-            os.environ["VISUM_IMAP_ENV"] = self.ancien_env
         self.tmp.cleanup()
 
     def _ecrire_env(self, envoi="brouillon"):
-        with open(self.env_path, "w", encoding="utf-8") as f:
-            f.write(
-                "IMAP_HOST=imap.exemple.test\n"
-                "IMAP_PORT=993\n"
-                "IMAP_USER=camille@exemple.test\n"
-                "IMAP_PASSWORD=SUPER-SECRET-IMAP-PASS\n"
-                "SMTP_HOST=smtp.exemple.test\n"
-                "SMTP_PORT=465\n"
-                "IMAP_SENT_FOLDER=Sent\n"
-                "ENVOI=%s\n" % envoi
-            )
+        coffre.ecrire("imap", "app", {
+            "IMAP_HOST": "imap.exemple.test", "IMAP_PORT": "993", "IMAP_USER": "camille@exemple.test",
+            "IMAP_PASSWORD": "SUPER-SECRET-IMAP-PASS", "SMTP_HOST": "smtp.exemple.test", "SMTP_PORT": "465",
+            "IMAP_SENT_FOLDER": "Sent", "ENVOI": envoi})
 
     def test_contrat_registre_et_droits_sans_fuite_secret(self):
         mod = registre.charger("imap")

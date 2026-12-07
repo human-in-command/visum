@@ -3,7 +3,7 @@
 Lecture : collecte des mails via IMAP (`imaplib`), lecture d'un mail, recherche, pièces jointes.
 Écriture : construction MIME, relecture et comparaison stricte (destinataires, pièces, sujet) AVANT
 toute opération. Mode brouillon par défaut (`APPEND` dans le dossier Brouillons) ; l'envoi SMTP
-(`smtplib`) n'a lieu que si `app.env` dit `ENVOI=direct` et que le pre-flight est valide.
+(`smtplib`) n'a lieu que si les réglages en base disent `ENVOI=direct` et que le pre-flight est valide.
 """
 import email
 import email.policy
@@ -17,7 +17,7 @@ import time
 from . import analyse, auth
 from .. import base
 from ..base import ErreurConnecteur, ErreurEnvoiIncertain
-from ... import i18n
+from ... import coffre, i18n
 from ... import plateforme as pf
 from ...noyau import mail as mailpur
 from .auth import droits  # noqa: F401  (contrat)
@@ -32,7 +32,7 @@ def __getattr__(nom):
     if nom == "MESSAGE_ID_PERIME":
         return i18n.t("msg.imap_connecteur.uid_stale")
     if nom == "MODE_BROUILLON":
-        return i18n.t("msg.imap_connecteur.draft_mode")
+        return i18n.m("msg.imap_connecteur.draft_mode")
     raise AttributeError(nom)
 
 
@@ -128,14 +128,14 @@ def mail_retrouve(bruts):
 
 
 def refus_envoi():
-    return None if auth.envoi_direct() else i18n.t("msg.imap_connecteur.draft_mode")
+    return None if auth.envoi_direct() else i18n.m("msg.imap_connecteur.draft_mode")
 
 
 def connexion(etat=False, **injections):
     """Vérifie la configuration IMAP/SMTP (et teste la connexion IMAP si `etat=False`)."""
     d = auth.droits()
     if etat or not d["valide"]:
-        return {"connecte": d["valide"], "droits": d, "fichier_env": auth.fichier_env()}
+        return {"connecte": d["valide"], "droits": d, "stockage": coffre.emplacement()}
     p = auth.parametres()
     cli = _ouvrir_imap(p)
     try:

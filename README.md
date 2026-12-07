@@ -269,14 +269,7 @@ Then walk through the visa gate below ([Dry-Run & Safe Outbound Flow](#4-dry-run
 <details>
 <summary><strong>Microsoft 365 (Teams, Outlook, Calendar)</strong></summary>
 
-1. Create `~/.config/m365/app.env` (`chmod 600`; Windows: `%APPDATA%\m365\app.env`):
-
-   ```ini
-   TENANT_ID=<your-entra-tenant-id>
-   CLIENT_ID=<your-public-client-app-id>
-   ```
-
-2. Create `~/.config/assistant/assistant.ini` (Windows: `%APPDATA%\assistant\assistant.ini`):
+1. Create `~/.config/assistant/assistant.ini` (Windows: `%APPDATA%\assistant\assistant.ini`):
 
    ```ini
    [notification]
@@ -285,6 +278,15 @@ Then walk through the visa gate below ([Dry-Run & Safe Outbound Flow](#4-dry-run
    [collecte]
    chats_notes = 48:notes
    ```
+
+2. Store the app settings **in the database** (no secret file on disk): run `visum connection --settings`, type each line (input is hidden), then an empty line:
+
+   ```ini
+   TENANT_ID=<your-entra-tenant-id>
+   CLIENT_ID=<your-public-client-app-id>
+   ```
+
+   Tokens and settings live in the `secret` table of `assistant.db` (mode `600`); no command ever prints them, and `visum backup` carries them. Upgrading from an older version: the first command moves `~/.config/m365/app.env` and `token.json` into the database and renames them `*.migre` (delete those copies once everything works).
 
 3. Authenticate via device code and run the initial sync (marks existing messages as seen without triggering wake-ups):
 
@@ -310,7 +312,7 @@ Follow the full OAuth desktop setup in [docs/GMAIL_CONNECTOR.md](docs/GMAIL_CONN
 <details>
 <summary><strong>Standard IMAP / SMTP (Fastmail, Proton Bridge, iCloud, Self-Hosted — Draft-First Default)</strong></summary>
 
-Add a `[compte.<slug>]` block with `provider = imap` inside `assistant.ini` and credentials in `~/.config/imap/app.env` (`chmod 600`; Windows: `%APPDATA%\imap\app.env`). Pure Python stdlib (`imaplib` + `smtplib`), read-only inbox polling, strict MIME read-back verification, and **draft-only mode** (`ENVOI=brouillon`) by default.
+Add a `[compte.<slug>]` block with `provider = imap` inside `assistant.ini` and store the credentials in the database with `visum connection --settings --connector imap` (never in a file). Pure Python stdlib (`imaplib` + `smtplib`), read-only inbox polling, strict MIME read-back verification, and **draft-only mode** (`ENVOI=brouillon`) by default.
 
 Follow the full setup guide in [docs/IMAP_CONNECTOR.md](docs/IMAP_CONNECTOR.md).
 

@@ -79,7 +79,7 @@ def base_ini_defaut(nom=None, env=None, home=None):
 
 
 def dossier_m365(nom=None, env=None, home=None):
-    """Configuration Microsoft 365 : app.env (TENANT_ID, CLIENT_ID), token.json, token.lock."""
+    """Ancienne configuration Microsoft 365 (app.env, token.json) : ne sert plus qu'à la reprise dans la base."""
     return dossiers(nom, env, home)["conf_m365"]
 
 

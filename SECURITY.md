@@ -55,7 +55,10 @@ Every outbound write (chat message, reaction, email draft/send, calendar change)
 
 ### 4. Secrets, File Permissions & Attachment Guards
 
-- **Secrets strictly out of repository**: OAuth client config (`app.env`), tokens (`token.json`), SQLite databases (`assistant.db`), write logs (`ecritures.log`), and downloaded attachments live exclusively in user profile directories (`~/.config/`, `~/.local/state/` on Linux/macOS; `%APPDATA%`, `%LOCALAPPDATA%` on Windows).
+- **Connector secrets live in the database, nowhere else**: OAuth tokens, app settings (tenant and client IDs, Google client secret) and IMAP/SMTP passwords are stored in the `secret` table of `assistant.db`, not in separate files. They are set with `visum connection` and `visum connection --settings` (standard input, hidden on a terminal), read only by the connectors, and never printed: `state`, `connection --state` and every `--json` output show at most the *names* of the stored settings.
+- **Backups carry the secrets**: `visum backup` copies the whole database, tokens included, in mode `0600`. Treat every backup, and any copy of `assistant.db`, like a password file.
+- **Upgrading from files**: on the default database, the first command moves the old `token.json` / `app.env` files into the database and renames them `*.migre` (kept for rollback, never overwritten). Delete those copies once everything works; to roll back, rename them back and use the previous version. Any other database (`--db`, `ASSISTANT_DB`) takes them only on `visum connection --import-files`. The trial database of `visum demo` never holds a secret.
+- **Everything out of the repository**: SQLite databases (`assistant.db`), backups, write logs (`ecritures.log`), and downloaded attachments live exclusively in user profile directories (`~/.local/state/` on Linux/macOS; `%LOCALAPPDATA%` on Windows); the configuration (`assistant.ini`, no secret) in `~/.config/assistant/` (`%APPDATA%` on Windows).
 - **Strict file permissions**:
   - Linux / macOS: directories `0700`, databases/tokens/attachments `0600`.
   - Windows: user-SID-only ACLs with inheritance removed (`icacls`), applied by `plateforme/windows/installer.ps1`. The standalone `.exe` does not set ACLs by itself: keep its folders under your own profile, or run the installer.

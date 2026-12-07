@@ -77,8 +77,8 @@ Commandes d'entrée :
 - **Pre-flight avant toute écriture.** Jamais d'appel direct à Microsoft Graph avec le jeton, même « pour tester ».
 - **Mandats et style** : posés ou validés par le titulaire seul, sur sa parole (`--approval "notes <id>"`).
 - **Qui a écrit** : lire `sender`, jamais le nom affiché (Graph signe du nom du titulaire même un message posté par l'agent).
-- **Secrets** : jamais dans un fichier versionné, un journal, un message à un tiers. Le jeton reste dans le dossier
-  `m365` du profil, `app.env` aussi.
+- **Secrets** : jamais dans un fichier versionné, un journal, un message à un tiers. Jetons et réglages des
+  connecteurs vivent dans la base (table `secret`), posés par `visum connection` et `visum connection --settings`.
 - **Aucun test sur le Microsoft 365 du titulaire** (même en lecture) hors des routines qu'il a décidées, sans son accord.
 
 ## Renvois

@@ -10,13 +10,12 @@ from assistant.connecteurs.m365 import analyse, connecteur, graph
 from assistant.erreurs import ErreurUsage
 from assistant.noyau import agenda as ag
 from assistant.noyau import preflight as pfl
-from assistant.noyau import regles, schema
+from assistant.noyau import regles
 from assistant.noyau import temps
 
 def _en_francais(fn):
     """Ce test vérifie le texte français, mot pour mot (installation réglée en `fr`)."""
     return __import__("unittest.mock").mock.patch.dict(__import__("os").environ, {"VISUM_LANG": "fr"})(fn)
-
 
 
 def setUpModule():      # ces cas sont écrits pour Paris, quel que soit le fuseau du poste
@@ -36,41 +35,6 @@ def evt(id_, debut, fin, **kw):
          "est_organisateur": 0, "bloc": 0, "type_evenement": "singleInstance", "vu_le": None}
     e.update(kw)
     return e
-
-
-@unittest.skipIf(len(schema.MIGRATIONS) == 1, "squashed public schema")
-class TestMigration10(unittest.TestCase):
-    m = schema.MIGRATIONS.get(10, "")
-
-    def test_numerotation(self):
-        self.assertEqual(sorted(schema.MIGRATIONS), list(range(1, max(schema.MIGRATIONS) + 1)))   # continue, sans trou
-
-    def test_decision_versionnee(self):
-        self.assertIn("CREATE TABLE reunion_decision", self.m)
-        for d in ag.DECISIONS:
-            self.assertIn("'%s'" % d, self.m)
-        self.assertIn("OR parole_id IS NOT NULL", self.m)
-        from assistant.noyau import depot
-        self.assertIn("reunion_decision", depot.TABLES_VERSIONNEES)
-
-    def test_evenement_et_lien(self):
-        for col in ("est_organisateur", "montre_comme", "toute_journee", "signature_agenda", "vu_le"):
-            self.assertIn("ALTER TABLE evenement ADD COLUMN " + col, self.m)
-        self.assertIn("ALTER TABLE evenement_participant ADD COLUMN role", self.m)
-        self.assertIn("CREATE TABLE agenda_lien", self.m)
-        self.assertIn("statut IN ('propose','confirme')", self.m)
-
-    def test_envoi_reconstruit_avec_agenda(self):
-        self.assertIn("type IN ('message','reaction','agenda')", self.m)
-        self.assertIn("DROP TABLE envoi;", self.m)
-        self.assertIn("ALTER TABLE envoi_neuf RENAME TO envoi", self.m)
-        for idx in ("envoi_graph", "envoi_reel_unique", "envoi_agenda_en_cours"):
-            self.assertIn("INDEX " + idx, self.m)
-        self.assertIn("WHERE simule=0 AND proposition_id IS NOT NULL AND type='message'", self.m)
-
-    def test_migrations_anciennes_intactes(self):
-        self.assertIn("'message','reaction'", schema.MIGRATIONS[4])
-        self.assertNotIn("agenda'", schema.MIGRATIONS[4].split("CHECK")[1])
 
 
 class TestAnalyseEvenement(unittest.TestCase):

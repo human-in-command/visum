@@ -4,7 +4,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from assistant import services_envoi as se
-from assistant.noyau import preflight as pf, recherche as rch, regles, schema, temps
+from assistant.noyau import preflight as pf, recherche as rch, regles, temps
 
 def _en_francais(fn):
     """Ce test vérifie le texte français, mot pour mot (installation réglée en `fr`)."""
@@ -334,18 +334,6 @@ class TestPresentation(unittest.TestCase):
 
     def test_raison_a_reconfirmer_seule(self):
         self.assertIn("reconfirmed", pf.raison_bouge(None, True))
-
-
-@unittest.skipIf(len(schema.MIGRATIONS) == 1, "squashed public schema")
-class TestMigration14(unittest.TestCase):
-    def test_additive_et_continue(self):
-        self.assertEqual(sorted(schema.MIGRATIONS), list(range(1, max(schema.MIGRATIONS) + 1)))
-        sql = schema.MIGRATIONS[14]
-        self.assertNotIn("DROP", sql)
-        for col in ("reveil_reporte_le", "reveil_reporte_info", "messages_vus", "relu_le", "a_reconfirmer"):
-            self.assertIn(col, sql)
-        self.assertNotIn("INSERT", sql)
-        self.assertNotIn("UPDATE", sql)
 
 
 if __name__ == "__main__":

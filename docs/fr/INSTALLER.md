@@ -75,7 +75,7 @@ dossier de téléchargements temporaire) ; sinon, propose-lui de le déplacer av
 - Vérifie : `visum --help`. Facultatif : `python3 -m unittest discover -s tests` depuis la racine, sans réseau ni base
   (Windows : `py -3.12 -m unittest discover -s tests`, après l'installateur du point 6 qui pose `tzdata`).
 
-## 3. `app.env` : l'application Microsoft
+## 3. Réglages : l'application Microsoft
 
 Deux valeurs, **jamais fournies dans le paquet** :
 - `TENANT_ID` : l'identifiant du tenant (Entra ID → Vue d'ensemble) ;
@@ -85,17 +85,18 @@ Lis-les dans le portail Entra si tu y as accès ; sinon, **→ demander au titul
 portail, ou les demande à l'administrateur). Pas de secret client : l'application est un
 **client public** (connexion par code d'appareil).
 
-Fichier à créer (seul) :
-- Mac : `~/.config/m365/app.env`
-- Windows : `%APPDATA%\m365\app.env`
+Range-les **dans la base**, jamais dans un fichier :
 
 ```
-TENANT_ID=<à remplir>
-CLIENT_ID=<à remplir>
+printf 'TENANT_ID=<à remplir>\nCLIENT_ID=<à remplir>\n' | visum connection --settings
 ```
 
-- Droits du fichier : lisible par le titulaire seul (Mac : `chmod 600`).
-- Ce fichier ne va **jamais** dans un dépôt git.
+- Sur un terminal, `visum connection --settings` seul demande les lignes, saisie masquée ; finir par une ligne vide.
+- Les valeurs vont dans la table `secret` de `assistant.db` (lisible par le titulaire seul) ; aucune commande ne les
+  réaffiche : `visum connection --state` ne liste que les noms des clés.
+- `visum backup` les copie avec le reste de la base : une sauvegarde est aussi sensible que la base.
+- Une installation antérieure avec `~/.config/m365/app.env` (Windows : `%APPDATA%\m365\app.env`) : la première commande
+  le verse dans la base et le renomme `app.env.migre` ; supprimer cette copie une fois tout vérifié.
 
 ## 4. Se connecter : `visum connection`
 
@@ -109,8 +110,8 @@ visum connection
   - La commande attend la validation (15 minutes au plus) : lance-la de façon à lire sa sortie pendant qu'elle attend.
 - Un refus `AADSTS…` : voir §9 ; tu prépares la demande à l'IT, le titulaire la transmet.
 - Windows, sans `PATH` réglé : `bin\visum.cmd connection`.
-- Le jeton est écrit dans le dossier `m365` du profil (`token.json`, lisible par le titulaire seul) ; il n'est jamais affiché.
-- Vérifie les droits obtenus : `visum connection --state` (lecture du fichier, sans appel réseau).
+- Le jeton est rangé dans la base (table `secret`, lisible par le titulaire seul) ; il n'est jamais affiché.
+- Vérifie les droits obtenus : `visum connection --state` (lecture de la base, sans appel réseau).
 - Le jeton se renouvelle seul. Un nouveau `visum connection` n'est utile que si l'outil dit « un login du titulaire est nécessaire ».
 
 ## 5. `assistant.ini` : la configuration, sans pont de contrôle
@@ -267,7 +268,7 @@ Le même parcours a de bonnes chances de se répéter : lis-le avant la premièr
 
 - Avant toute demande : **→ demander au titulaire** (ou à son IT) si une application Entra est déjà approuvée dans son
   organisation avec ces droits, **droits d'écriture compris**, et s'il peut être ajouté à ses utilisateurs autorisés.
-- Si oui : son nom et ses identifiants vont dans `app.env` (point 3) ; s'il manque aux utilisateurs autorisés, c'est le
+- Si oui : ses identifiants se rangent par `visum connection --settings` (point 3) ; s'il manque aux utilisateurs autorisés, c'est le
   cas (a) du modèle ci-dessous.
 - `visum connection --state` liste ensuite les droits réellement obtenus.
 
@@ -281,7 +282,7 @@ Le même parcours a de bonnes chances de se répéter : lis-le avant la premièr
 
 ### Modèle de demande à l'IT
 
-Remplis les `<…>` toi-même (tu les trouves dans `app.env` et dans le message d'erreur ; le nom de l'application et
+Remplis les `<…>` toi-même (tu les trouves dans les identifiants rangés au point 3 et dans le message d'erreur ; le nom de l'application et
 l'adresse du compte : **→ demander au titulaire** si tu ne les as pas) ; garde (a), (b) ou les deux. Puis
 **→ demander au titulaire** de copier le texte dans un ticket au support IT, en son nom.
 

@@ -13,14 +13,10 @@ import types
 import unittest
 
 from assistant import cli, collecte, config, i18n, paroles, services_collecte, services_connexion, services_envoi
-try:
-    from assistant import compat
-except ImportError:
-    compat = None
 from assistant import services_etat, services_memoire
 from assistant.connecteurs import base, registre
 from assistant.erreurs import ErreurExterne, ErreurUsage
-from assistant.noyau import schema, texte
+from assistant.noyau import texte
 
 RACINE = pathlib.Path(__file__).resolve().parents[1]
 
@@ -196,11 +192,6 @@ class TestPartageEtMigration(unittest.TestCase):
         from assistant.connecteurs.m365 import connecteur, graph
         self.assertIs(graph.ErreurEnvoiIncertain, base.ErreurEnvoiIncertain)
         self.assertIs(connecteur.ErreurMembresEcart, base.ErreurMembresEcart)
-
-    @unittest.skipIf(len(schema.MIGRATIONS) == 1, "squashed public schema")
-    def test_migration_21_en_place(self):
-        self.assertTrue(callable(schema.MIGRATIONS[21]))
-        self.assertEqual(sorted(schema.MIGRATIONS), list(range(1, max(schema.MIGRATIONS) + 1)))
 
 
 if __name__ == "__main__":

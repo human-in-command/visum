@@ -6,8 +6,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from assistant import config, embeddings as emb, plateforme as pf
-from assistant.connecteurs.m365 import auth
+from assistant import coffre, config, embeddings as emb, plateforme as pf
 from assistant.noyau import mail as mp
 
 def _en_francais(fn):
@@ -47,9 +46,12 @@ class TestChemins(unittest.TestCase):
         self.assertEqual(config.CHEMIN, os.path.expanduser("~/.config/assistant/assistant.ini"))
         self.assertEqual(config.DEFAUTS["base"]["chemin"], "~/.local/state/assistant/assistant.db")
         self.assertEqual(config.DEFAUTS["recherche"]["actif"], "1")
-        self.assertEqual(auth.DOSSIER_CONF, os.path.expanduser("~/.config/m365"))
-        self.assertEqual(auth.FICHIER_JETON, os.path.expanduser("~/.config/m365/token.json"))
-        self.assertEqual(auth.FICHIER_VERROU, os.path.expanduser("~/.config/m365/token.lock"))
+        # les jetons vivent en base ; les anciens emplacements ne servent plus qu'à la reprise
+        anciens = {(p, n): ch for p, _, n, ch, _ in coffre.fichiers_anciens()}
+        self.assertEqual(anciens[("m365", "jeton")], os.path.expanduser("~/.config/m365/token.json"))
+        self.assertEqual(anciens[("m365", "app")], os.path.expanduser("~/.config/m365/app.env"))
+        self.assertEqual(anciens[("gmail", "jeton")], os.path.expanduser("~/.config/assistant/gmail/token.json"))
+        self.assertEqual(anciens[("imap", "app")], os.path.expanduser("~/.config/imap/app.env"))
         self.assertEqual(pf.chemin_ecritures_log(), os.path.expanduser("~/.local/state/m365/ecritures.log"))
         self.assertEqual(pf.dossier_pieces(), os.path.expanduser("~/.local/state/assistant/pieces"))
         from assistant.noyau import depot

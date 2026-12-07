@@ -11,11 +11,6 @@ from . import i18n
 from .erreurs import ErreurUsage
 from .noyau import depot, noms, temps
 
-try:
-    from . import compat
-except ImportError:
-    compat = None
-
 SOURCES_FAIT = ("dit_titulaire", "referentiel", "observe", "deduit", "suppose")
 SYSTEMES_LIEN_FIXES = ("bridge", "tracker", "forge", "web", "fichier")
 TYPE_LIEN_DEFAUT = {"bridge": "fil", "tracker": "ticket", "forge": "depot",
@@ -56,28 +51,27 @@ def parse_instant(texte, defaut_heure=9):
 
 
 def cle_lien(systeme, type_):
-    if not type_ and compat is not None and systeme in compat.SYSTEMES_LIEN_LEGACY:
-        return "ticket"
     return type_ or TYPE_LIEN_DEFAUT.get(systeme) or ("message" if systeme in registre.noms() else "ref")
 
 
 def systemes_lien():
     """Les systèmes qu'un lien peut désigner : les connecteurs connus, puis les autres."""
-    legacy = compat.SYSTEMES_LIEN_LEGACY if compat is not None else ()
-    return registre.noms() + SYSTEMES_LIEN_FIXES + legacy
+    return registre.noms() + SYSTEMES_LIEN_FIXES
 
 
 def _colonne_projet(con):
-    cols = {r[1] for r in con.execute("PRAGMA table_info(sujet)").fetchall()}
+    """`projet_tracker` ; une base plus ancienne peut porter la même colonne sous un autre nom `projet_*`."""
+    cols = [r[1] for r in con.execute("PRAGMA table_info(sujet)").fetchall()]
     if "projet_tracker" in cols:
         return "projet_tracker"
-    if compat is not None and compat.COLONNE_PROJET_LEGACY in cols:
-        return compat.COLONNE_PROJET_LEGACY
-    return "projet_tracker"
+    return next((c for c in cols if c.startswith("projet_")), "projet_tracker")
 
 
-def exiger_systeme_lien(systeme):
-    if systeme not in systemes_lien():
+def exiger_systeme_lien(systeme, con=None):
+    """Un système connu, ou un système que des liens de la base portent déjà (données d'avant un renommage)."""
+    if systeme in systemes_lien():
+        return systeme
+    if con is None or depot.un(con, "SELECT 1 FROM lien WHERE systeme=? LIMIT 1", (systeme,)) is None:
         raise ErreurUsage(i18n.t("msg.services_memoire.unknown_system", systeme=systeme, attendus="|".join(systemes_lien())))
     return systeme
 
@@ -464,10 +458,13 @@ def dossier_lister(con, args, ctx):
 
 
 def _lier(con, ctx, table, ident, args):
-    systeme = exiger_systeme_lien(args["systeme"])
+    systeme, type_ = exiger_systeme_lien(args["systeme"], con), args.get("type")
+    if not type_ and systeme not in systemes_lien():          # système d'avant un renommage : le type de ses liens
+        r = depot.un(con, "SELECT type FROM lien WHERE systeme=? GROUP BY type ORDER BY COUNT(*) DESC LIMIT 1",
+                     (systeme,))
+        type_ = r["type"] if r else None
     with depot.transaction(con):
-        return depot.lier(con, table, ident, systeme, cle_lien(systeme, args.get("type")), args["valeur"],
-                          args.get("libelle"))
+        return depot.lier(con, table, ident, systeme, cle_lien(systeme, type_), args["valeur"], args.get("libelle"))
 
 
 def dossier_lier(con, args, ctx):
@@ -632,7 +629,7 @@ def decision_lister(con, args, ctx):
 
 # ---------------------------------------------------------------- liens, sujets
 def lien_chercher(con, args, ctx):
-    systeme, valeur = exiger_systeme_lien(args["systeme"]), (args["valeur"] or "").strip()
+    systeme, valeur = exiger_systeme_lien(args["systeme"], con), (args["valeur"] or "").strip()
     if not valeur:
         raise ErreurUsage(i18n.t("msg.services_memoire.empty_value"))
     liens = depot.tous(con, "SELECT * FROM lien WHERE systeme=? AND (valeur=? OR valeur LIKE ? ESCAPE '\\') ORDER BY id",
@@ -653,7 +650,7 @@ def lien_chercher(con, args, ctx):
                 {"id": j["id"], "le": p(j["le"]), "titre": j["titre"]}
                 for j in depot.tous(con, "SELECT id, le, titre FROM journal WHERE dossier_id=? ORDER BY le DESC LIMIT 10",
                                     (l["objet_id"],)))
-    if systeme == "tracker" or (compat is not None and systeme in compat.SYSTEMES_LIEN_LEGACY):
+    if systeme == "tracker" or any(l["type"] == "ticket" for l in liens):
         complements.setdefault("journal", []).extend(
             {"id": j["id"], "le": p(j["le"]), "titre": j["titre"]}
             for j in depot.tous(con, "SELECT id, le, titre FROM journal WHERE ticket=? ORDER BY le DESC LIMIT 10", (valeur,)))

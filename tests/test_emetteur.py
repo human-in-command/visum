@@ -2,7 +2,7 @@
 import unittest
 
 from assistant import collecte
-from assistant.noyau import emetteur as em, schema
+from assistant.noyau import emetteur as em
 
 def _en_francais(fn):
     """Ce test vérifie le texte français, mot pour mot (installation réglée en `fr`)."""
@@ -85,16 +85,6 @@ class TestAffichage(unittest.TestCase):
         self.assertFalse(em.est_de_titulaire({"emetteur": "assistant_presume", "de_titulaire": 1}))
         self.assertTrue(em.est_de_titulaire({"emetteur": None, "de_titulaire": 1}))
         self.assertTrue(em.est_de_titulaire({"emetteur": "titulaire", "de_titulaire": 0}))
-
-
-@unittest.skipIf(len(schema.MIGRATIONS) == 1, "squashed public schema")
-class TestMigration(unittest.TestCase):
-    def test_migration_8(self):
-        sql = schema.MIGRATIONS[8]
-        self.assertIn("ADD COLUMN emetteur", sql)
-        for v in [v for v in em.VALEURS if v != "titulaire"]:     # sa valeur d'origine est renommée par la migration 20
-            self.assertIn("'%s'" % v, sql)
-        self.assertGreaterEqual(sorted(schema.MIGRATIONS)[-1], 8)
 
 
 if __name__ == "__main__":

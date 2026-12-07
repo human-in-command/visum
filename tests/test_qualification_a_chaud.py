@@ -1,26 +1,15 @@
 """Tests purs de la qualification à chaud dans `preflight ouvrir` (Just-in-Time Onboarding).
 
-Couvre :
-1. Déductions pures (`noyau/qualification.py`) : domaine interne, domaine externe, même nom de famille,
-   observation `tu`/`vous` dans les échanges existants, espace perso, sujet nouveau, zéro friction si déjà qualifié.
-2. Intégration CLI `preflight ouvrir` :
-   - Blocage `exit 3` (`code: "qualification_requise"`) quand `qualification_a_chaud = 1` avec pré-remplissages + questions + commandes ;
-   - Confirmation via `personne confiance` + `personne fait` + `sujet ajouter`, puis réouverture verte sans blocage ;
-   - Soupape d'urgence `--qualifier-plus-tard` : laisse passer le Pre-Flight avec avertissement explicite et `qualification_differee: true` ;
-   - Destinataire déjà qualifié + sujet connu : zéro friction (`qualification_requise` absent).
+Couvre les déductions pures (`noyau/qualification.py`) : domaine interne, domaine externe, même nom de famille,
+observation `tu`/`vous` dans les échanges existants, espace perso, sujet nouveau, zéro friction si déjà qualifié.
 """
-import contextlib
 import functools
-import io
-import json
 import os
-import pathlib
-import tempfile
 import unittest
 from unittest import mock
 
-from assistant import cli, i18n
-from assistant.noyau import depot, qualification as qual
+from assistant import i18n
+from assistant.noyau import qualification as qual
 
 
 def _en_francais(fn):
@@ -35,7 +24,6 @@ def _en_francais(fn):
         finally:
             i18n.reinitialiser()
     return enveloppe
-
 
 
 class TestQualificationPure(unittest.TestCase):
@@ -98,108 +86,6 @@ class TestQualificationPure(unittest.TestCase):
             domaine_interne="entreprise-a.test",
         )
         self.assertIsNone(res)
-
-
-class TestQualificationCLI(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.tmp = pathlib.Path(tmp.name)
-        self.db_path = self.tmp / "assistant.db"
-        self.conf_path = self.tmp / "assistant.ini"
-        self.conf_path.write_text(
-            "[base]\nchemin = %s\n\n"
-            "[notification]\nmode = notes\n\n"
-            "[preflight]\nqualification_a_chaud = 1\n" % self.db_path,
-            encoding="utf-8",
-        )
-        patch = mock.patch.dict(os.environ, {
-            "ASSISTANT_CONF": str(self.conf_path),
-            "ASSISTANT_DB": str(self.db_path),
-        })
-        patch.start()
-        self.addCleanup(patch.stop)
-
-        con = depot.ouvrir(str(self.db_path))
-        now = "2026-12-04T09:00:00Z"
-        depot.poser_reglage(con, "adresses_titulaire", "camille@entreprise-a.test", par="code")
-        depot.poser_reglage(con, "titulaire_nom", "Camille Dupont", par="code")
-        esp_id = depot.inserer(con, "espace", {"slug": "pro", "nom": "Entreprise A", "categorie": "pro", "actif": 1})
-        cpt_id = depot.inserer(con, "compte", {"slug": "m365-pro", "espace_id": esp_id, "provider": "m365", "envoi_mode": "direct"})
-        self.pid_inconnu = depot.inserer(con, "personne", {"nom": "Nadia Essai", "slug": "nadia-essai"})
-        depot.inserer(con, "identite", {
-            "personne_id": self.pid_inconnu, "systeme": "m365", "type": "mail",
-            "valeur": "nadia@partenaire-ext.test", "valide_du": now,
-        })
-        self.cid = depot.inserer(con, "canal", {
-            "systeme": "m365", "type": "chat_1a1", "ref_externe": "chat-nadia", "titre": "Nadia Essai",
-            "compte_id": cpt_id, "espace_id": esp_id, "outil": "teams",
-        })
-        depot.inserer(con, "message", {
-            "canal_id": self.cid, "ref_message": "m-nadia-1", "auteur_personne_id": self.pid_inconnu,
-            "auteur_nom": "Nadia Essai", "de_titulaire": 0, "recu_le": now,
-            "corps_texte": "Bonjour, pouvez-vous me confirmer votre disponibilité ?", "statut": "nouveau",
-        })
-        con.close()
-
-    def _cli(self, *argv):
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            code = cli.main(["--json", *argv])
-        return code, json.loads(buf.getvalue())
-
-    @_en_francais
-    def test_blocage_exit_3_puis_confirmation_et_reouverture_verte(self):
-        # 1. Destinataire inconnu + sujet nouveau -> exit 3 avec `qualification_requise`
-        code, out = self._cli(
-            "preflight", "open", "--channel", str(self.cid),
-            "--recipient", "nadia-essai", "--topic", "Partenariat Hiver", "--commitment", "no",
-        )
-        self.assertEqual(code, 3, out)
-        self.assertEqual(out["refusal"]["code"], "qualification_required")
-        q = out["refusal"]["qualification_required"]
-        self.assertEqual(len(q["people_to_qualify"]), 1)
-        p0 = q["people_to_qualify"][0]
-        self.assertEqual(p0["slug"], "nadia-essai")
-        self.assertEqual(p0["prefilled_proposals"]["tone"], "vouvoiement")
-        self.assertIn("vouvoiement observé", p0["prefilled_proposals"]["indice"])
-        self.assertIsNotNone(q["topic_to_scope"])
-        self.assertEqual(q["topic_to_scope"]["name"], "Partenariat Hiver")
-        self.assertTrue(q["next_commands"])
-
-        # 2. Soupape d'urgence --qualifier-plus-tard : laisse passer avec avertissement explicite
-        code_bypass, out_bypass = self._cli(
-            "preflight", "open", "--channel", str(self.cid),
-            "--recipient", "nadia-essai", "--topic", "Partenariat Hiver",
-            "--commitment", "no", "--qualify-later",
-        )
-        self.assertEqual(code_bypass, 0, out_bypass)
-        self.assertTrue(out_bypass["data"]["deferred_qualification"])
-        self.assertIn("qualification_required", out_bypass["data"])
-        self.assertTrue(any("différée" in a for a in out_bypass.get("warnings") or []))
-
-        # 3. Confirmation de la personne + cadrage du sujet -> réouverture 100 % verte, zéro friction
-        con = depot.ouvrir(str(self.db_path))
-        now = "2026-12-04T09:05:00Z"
-        depot.inserer(con, "confiance", {
-            "personne_id": self.pid_inconnu, "niveau": "moyenne", "source": "dit_titulaire",
-            "valide_du": now, "raison": "partenaire externe",
-        })
-        depot.inserer(con, "fait_personne", {
-            "personne_id": self.pid_inconnu, "attribut": "lien_titulaire", "valeur": "contact externe",
-            "source": "dit_titulaire", "valide_du": now,
-        })
-        depot.inserer(con, "sujet", {
-            "slug": "partenariat-hiver", "libelle": "Partenariat Hiver", "perimetre": "assistant",
-        })
-        con.close()
-
-        code_ok, out_ok = self._cli(
-            "preflight", "open", "--channel", str(self.cid),
-            "--recipient", "nadia-essai", "--topic", "partenariat-hiver", "--commitment", "no",
-        )
-        self.assertEqual(code_ok, 0, out_ok)
-        self.assertNotIn("qualification_required", out_ok["data"])
 
 
 if __name__ == "__main__":

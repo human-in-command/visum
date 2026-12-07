@@ -94,7 +94,7 @@
 
 - `visum person inventory`: all contacts; the agent never decides alone who is important.
 - The account holder is identified by their account identity, **never by display name** (a namesake or relative is a separate contact).
-- Merging two contact cards (`person merge GARDE ABSORBE`, always `--dry-run` first): an agent action, never automatic; notify the account holder when both people are known to them.
+- Merging two contact cards (`person merge KEEP ABSORBED`, always `--dry-run` first): an agent action, never automatic; notify the account holder when both people are known to them.
 
 ## Secrets and trust
 

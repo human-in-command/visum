@@ -3,6 +3,40 @@
 Notable changes to Visum, most recent first. Versions follow `MAJOR.MINOR.PATCH`; while Visum is `0.x`, a minor
 version may change the command line.
 
+## Unreleased
+
+### Added
+
+- **Routing (`route`, `repo`, `routing coverage`, `topic repo`) is public and modular.** Routers are chosen in
+  `[routage]`: `base` (default, the database tables, no external service) or `commande` (an external project
+  directory called on the command line, JSON contract in `assistant/routeurs/commande.py`), with a fallback
+  router and a timeout. `route --text` routes a free text. Routing no longer requires the control bridge.
+- **Leak gate for contributors** (`tools/leak_gate.py`): a `pre-push` hook (`install-hook`) and a CI step check
+  every file and commit a push would publish for secrets, forbidden files, image metadata, the machine's identity,
+  the blacklist of the local database and the owner's own terms. Findings never print the value found.
+
+### Removed
+
+- The import of legacy learning notes (`import learning|verify`), specific to the original installation.
+
+### Changed
+
+- **One migration chain for every installation.** The schema 0.3.2 shipped (numbered « 1 ») becomes migration 23,
+  the start of the chain. A database created by 0.3.2 is recognised by its tables and renumbered 23 without any
+  other change, then receives migration 24 (the `secret` table) and 25 (the routing tables); a new database gets
+  the same chain. A database the chain does not know is refused and left untouched. Every later schema change is
+  a numbered migration, the same everywhere.
+- The routing tables have generic column names (output keys `directory_listed`, `directory_name`, `address`,
+  `thread`); `repo qualify` takes `--directory-name` and `--directory-listed`.
+- **Connector secrets live in the database.** Microsoft 365, Gmail and IMAP tokens and app settings (tenant and
+  client IDs, Google client secret, IMAP/SMTP passwords) are stored in a new `secret` table of `assistant.db`
+  instead of `token.json` / `app.env` files. Set them with `visum connection --settings` (standard input, hidden on
+  a terminal); `visum connection --state` lists only the names of the stored keys. `visum backup` now carries the
+  tokens: protect backups like the database.
+- **Upgrading**: the first command on your default database moves the old files into it and renames them
+  `*.migre` (kept for rollback). Delete those copies once everything works. Another database (`--db`,
+  `ASSISTANT_DB`) takes them only with `visum connection --import-files`.
+
 ## 0.3.2
 
 This release replaces every earlier one. The public history was rewritten from a single clean commit, and

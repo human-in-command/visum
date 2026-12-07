@@ -41,33 +41,38 @@ visum collect                      # collecte tous les comptes actifs (isolation
 
 *(Toute opération sur un objet existant — `mail thread --message ID`, `mail reply`, `attachment read` — route automatiquement vers le bon compte/connecteur sans avoir à préciser `--account`.)*
 
-## 2. Identifiants hors dépôt (`app.env`)
+## 2. Identifiants dans la base
 
-Créer `~/.config/imap/app.env` (dossier en `0700`, fichier en `0600` ; Windows : `%APPDATA%\imap\app.env`, ACL utilisateur). Le chemin est personnalisable via `VISUM_IMAP_ENV` (ou `IMAP_ENV`).
+Lancer `visum connection --settings --connector imap`, saisir chaque ligne (la saisie est masquée), puis une ligne vide. Les identifiants sont rangés dans la table `secret` de `assistant.db` (en `0600`), jamais dans un fichier :
 
 ```ini
 IMAP_HOST=imap.exemple.org
 IMAP_USER=vous@exemple.org
 IMAP_PASSWORD=votre-mot-de-passe-application
-
-# Optionnels — valeurs par défaut ci-dessous
-IMAP_SSL=1                 # 1 = IMAPS (993), starttls = STARTTLS (143), 0 = clair (déconseillé)
-IMAP_PORT=993
-IMAP_FOLDER=INBOX
-IMAP_DRAFTS_FOLDER=Drafts
-IMAP_SENT_FOLDER=          # ex. Sent — si renseigné, aussi collecté et reçoit la copie des envois SMTP
-
-SMTP_HOST=smtp.exemple.org # défaut : IMAP_HOST
-SMTP_USER=vous@exemple.org # défaut : IMAP_USER
-SMTP_PASSWORD=             # défaut : IMAP_PASSWORD
-SMTP_SSL=1                 # 1 = SMTPS (465), starttls = STARTTLS (587), 0 = clair (déconseillé)
-SMTP_PORT=465
-
-FROM_EMAIL=vous@exemple.org # défaut : IMAP_USER
-ENVOI=brouillon             # brouillon (défaut sûr) | direct (uniquement sur ordre explicite)
 ```
 
-> **Sécurité** : `IMAP_PASSWORD` et `SMTP_PASSWORD` ne sont jamais renvoyés par `visum connection --state`, jamais journalisés et jamais inclus dans un message d'erreur. Utilisez toujours un **mot de passe d'application** dédié plutôt que le mot de passe principal. Ne committez jamais `app.env`.
+Clés facultatives (une ligne `CLE=VALEUR` chacune, sans commentaire sur la ligne : tout ce qui suit `=` est la valeur) :
+
+| Clé | Défaut | Sens |
+|---|---|---|
+| `IMAP_SSL` | `1` | `1` = IMAPS (993), `starttls` = STARTTLS (143), `0` = clair (déconseillé) |
+| `IMAP_PORT` | `993` | |
+| `IMAP_FOLDER` | `INBOX` | |
+| `IMAP_DRAFTS_FOLDER` | `Drafts` | |
+| `IMAP_SENT_FOLDER` | vide | ex. `Sent` : si renseigné, aussi collecté et reçoit la copie des envois SMTP |
+| `SMTP_HOST` | `IMAP_HOST` | |
+| `SMTP_USER` | `IMAP_USER` | |
+| `SMTP_PASSWORD` | `IMAP_PASSWORD` | |
+| `SMTP_SSL` | `1` | `1` = SMTPS (465), `starttls` = STARTTLS (587), `0` = clair (déconseillé) |
+| `SMTP_PORT` | `465` | |
+| `FROM_EMAIL` | `IMAP_USER` | |
+| `ENVOI` | `brouillon` | `brouillon` (défaut sûr) ou `direct` (uniquement sur ordre explicite) |
+
+Relancer `--settings` ne change que les clés saisies ; une valeur vide (`ENVOI=`) retire la clé. Une clé inconnue est refusée.
+
+> **Sécurité** : `IMAP_PASSWORD` et `SMTP_PASSWORD` ne sont jamais renvoyés par `visum connection --state` (qui ne liste que les noms des clés rangées), jamais journalisés et jamais inclus dans un message d'erreur ; `visum backup` les copie avec le reste de la base. Utilisez toujours un **mot de passe d'application** dédié plutôt que le mot de passe principal.
+>
+> **Mise à jour d'une version antérieure** : la première commande verse `~/.config/imap/app.env` (ou le fichier désigné par `VISUM_IMAP_ENV` / `IMAP_ENV`) dans la base et le renomme `app.env.migre` ; supprimer cette copie une fois tout vérifié.
 
 ### Exemples de fournisseurs courants
 

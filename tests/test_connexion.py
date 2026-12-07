@@ -1,14 +1,15 @@
-"""`assistant connexion` (device code) avec un faux client HTTP. Aucun appel réel, ni base, ni processus."""
+"""`assistant connexion` (device code) avec un faux client HTTP. Aucun appel réel, ni base (coffre en mémoire), ni processus."""
 import json
 import os
 import tempfile
 import unittest
 from unittest import mock
 
-from assistant import services_connexion as sc
+from assistant import coffre, services_connexion as sc
 from assistant.connecteurs.m365 import connexion as flux
 from assistant.connecteurs.m365 import auth
 from assistant.connecteurs.m365.auth import ErreurAuth
+from tests.coffre_essai import epingler
 
 def _en_francais(fn):
     """Ce test vérifie le texte français, mot pour mot (installation réglée en `fr`)."""
@@ -141,43 +142,56 @@ class TestCommande(unittest.TestCase):
         self.assertEqual(noms, ["connexion"])
         self.assertIn("--etat", [a[0] for a in sc.COMMANDES[0]["args"]])
 
-    def test_etat_rend_droits(self):
-        with tempfile.TemporaryDirectory() as d:
-            ch = os.path.join(d, "token.json")
-            with open(ch, "w") as f:
-                json.dump({"access_token": JETON_SECRET, "refresh_token": REFRESH_SECRET, "expires_at": 1,
-                           "scope": "Mail.Read offline_access"}, f)
-            with mock.patch.object(auth, "FICHIER_JETON", ch):
-                r = sc.cmd_connexion(None, {"etat": True}, None)
-            self.assertEqual(r, auth.droits(ch))
+    def setUp(self):
+        self.coffre = epingler(self)
+
+    def test_etat_rend_droits_et_noms_des_reglages(self):
+        coffre.ecrire("m365", "jeton", {"access_token": JETON_SECRET, "refresh_token": REFRESH_SECRET, "expires_at": 1,
+                                        "scope": "Mail.Read offline_access"})
+        coffre.ecrire("m365", "app", ENV)
+        r = sc.cmd_connexion(None, {"etat": True}, None)
+        self.assertEqual(r, dict(auth.droits(), reglages=["CLIENT_ID", "TENANT_ID"]))
         self.assertTrue(r["valide"])
         self.assertNotIn(JETON_SECRET, json.dumps(r))
+        self.assertNotIn("tenant-t", json.dumps(r))
 
     def test_commande_complete_avec_faux_client(self):
-        with tempfile.TemporaryDirectory() as d:
-            env = os.path.join(d, "app.env")
-            with open(env, "w") as f:
-                f.write("TENANT_ID=tenant-t\nCLIENT_ID=client-c\n")
-            ch = os.path.join(d, "m365", "token.json")
-            http, h, lignes = FauxHttp((200, DC), (200, OK)), Horloge(), []
-            with mock.patch.multiple(auth, FICHIER_ENV=env, FICHIER_JETON=ch):
-                r = sc.cmd_connexion(None, {}, None, poster=http, afficher=lignes.append, dormir=h.dormir, horloge=h)
-            self.assertTrue(r["connecte"])
-            self.assertEqual(r["jeton"], ch)
-            self.assertTrue(r["droits"]["valide"])
-            if os.name != "nt":
-                self.assertEqual(oct(os.stat(ch).st_mode & 0o777), "0o600")
-            with open(ch) as f:
-                self.assertEqual(json.load(f)["access_token"], JETON_SECRET)
-            self.assertNotIn(JETON_SECRET, json.dumps(r) + "\n".join(lignes))
-            self.assertNotIn(REFRESH_SECRET, json.dumps(r) + "\n".join(lignes))
+        coffre.ecrire("m365", "app", ENV)
+        http, h, lignes = FauxHttp((200, DC), (200, OK)), Horloge(), []
+        r = sc.cmd_connexion(None, {}, None, poster=http, afficher=lignes.append, dormir=h.dormir, horloge=h)
+        self.assertTrue(r["connecte"])
+        self.assertIsNone(r["stockage"])                # coffre en mémoire : aucun fichier de base
+        self.assertTrue(r["droits"]["valide"])
+        self.assertEqual(coffre.lire("m365", "jeton")["access_token"], JETON_SECRET)
+        self.assertNotIn(JETON_SECRET, json.dumps(r) + "\n".join(lignes))
+        self.assertNotIn(REFRESH_SECRET, json.dumps(r) + "\n".join(lignes))
 
     def test_configuration_absente(self):
-        with tempfile.TemporaryDirectory() as d:
-            with mock.patch.object(auth, "FICHIER_ENV", os.path.join(d, "absent", "app.env")):
-                with self.assertRaises(ErreurAuth) as e:
-                    sc.cmd_connexion(None, {}, None, poster=lambda *a: self.fail("aucun appel sans app.env"))
-        self.assertIn("app.env", str(e.exception))
+        with self.assertRaises(ErreurAuth) as e:
+            sc.cmd_connexion(None, {}, None, poster=lambda *a: self.fail("aucun appel sans réglages"))
+        self.assertIn("--settings", str(e.exception))
+
+    def test_reglages_ranges_sans_valeur_rendue(self):
+        r = sc.cmd_connexion(None, {"reglages": True}, None, entree="# app\nTENANT_ID=tenant-t\nCLIENT_ID='client-c'\n")
+        self.assertEqual((r["provider"], r["reglages"]), ("m365", ["CLIENT_ID", "TENANT_ID"]))
+        self.assertNotIn("tenant-t", json.dumps(r))
+        self.assertEqual(coffre.lire("m365", "app"), ENV)
+        sc.cmd_connexion(None, {"reglages": True}, None, entree="TENANT_ID=\n")          # valeur vide : clé retirée
+        self.assertEqual(coffre.lire("m365", "app"), {"CLIENT_ID": "client-c"})
+
+    def test_reglages_refuses(self):
+        from assistant.erreurs import ErreurUsage
+        with self.assertRaisesRegex(ErreurUsage, "CLIENT_SECRET"):
+            sc.cmd_connexion(None, {"reglages": True}, None, entree="CLIENT_SECRET=x\n")    # pas une clé M365
+        with self.assertRaises(ErreurUsage):
+            sc.cmd_connexion(None, {"reglages": True}, None, entree="\n# rien\n")
+        self.assertIsNone(coffre.lire("m365", "app"))
+
+    def test_terminal_sans_echo(self):
+        saisies, vu = iter(["TENANT_ID=t", "CLIENT_ID=c", ""]), []
+        texte = sc.lire_entree(sur_terminal=True, saisir=lambda _: next(saisies), afficher=vu.append)
+        self.assertEqual(texte, "TENANT_ID=t\nCLIENT_ID=c")
+        self.assertEqual(len(vu), 1)                     # une invite, jamais les valeurs
 
 
 if __name__ == "__main__":

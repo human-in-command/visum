@@ -16,7 +16,7 @@ RACINE = Path(__file__).resolve().parent.parent
 # Where the launcher is written in full (`visum …`, `assistant …`, `{prog} …`, `python3 -m assistant …`).
 FICHIERS_TEXTE = [
     "AGENTS.md", "README.md", "CHANGELOG.md", "guides/*.md", "guides/*.txt", "skills/*/SKILL.md", "docs/*.md",
-    "docs/fr/*.md", "paquet/*.md", "paquet/guides/*", "systemd/*", "bin/*",
+    "docs/fr/*.md", "GETTING_STARTED.md", "INSTALL.md", "TRIGGERS.md", "GRAPH_GOTCHAS.md", "systemd/*", "bin/*",
     "plateforme/**/*", "assistant/locales/en.json", "assistant/locales/fr.json",
 ]
 # History (the study, its contracts, the changelog) quotes the commands as they were when it was written.

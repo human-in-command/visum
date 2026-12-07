@@ -1,5 +1,4 @@
 """Tests purs du lot N12 (réveil `message_entrant` ; groupes où l'assistant a écrit) : périmètre, priorité, regroupement, hors-créneau, délai de re-signe."""
-import sqlite3
 import unittest
 
 from assistant import collecte
@@ -84,40 +83,6 @@ class TestPerimetre(unittest.TestCase):
     def test_autres_types(self):
         for t in ("notes", "agenda", "canal_equipe"):
             self.assertFalse(concerne(m(), t), t)
-
-
-class TestParticipationGroupe(unittest.TestCase):
-    """un `chat_groupe` où seul l'assistant a écrit dans les 120 jours déclenche `message_entrant`."""
-
-    def _base(self, lignes):
-        con = sqlite3.connect(":memory:")
-        con.row_factory = sqlite3.Row
-        con.execute("CREATE TABLE message (canal_id INTEGER, emetteur TEXT, de_titulaire INTEGER, recu_le TEXT)")
-        con.executemany("INSERT INTO message VALUES (?,?,?,?)", lignes)
-        return con
-
-    def test_assistant_seul_declenche(self):
-        con = self._base([(1406, "assistant", 1, "2026-11-20T10:00:00Z")])
-        titulaire, assistant = collecte.participation_groupe(con, 1406, "2026-07-28T10:00:00Z")
-        self.assertEqual((titulaire, assistant), (False, True))
-        self.assertTrue(concerne(m(), "chat_groupe", titulaire_participe=titulaire, assistant_participe=assistant))
-
-    def test_assistant_presume_declenche(self):
-        con = self._base([(1406, "assistant_presume", 1, "2026-11-20T10:00:00Z")])
-        self.assertEqual(collecte.participation_groupe(con, 1406, "2026-07-28T10:00:00Z"), (False, True))
-
-    def test_titulaire_ou_ancien_de_titulaire(self):
-        con = self._base([(1, "titulaire", 1, "2026-11-20T10:00:00Z"), (2, None, 1, "2026-11-20T10:00:00Z")])
-        self.assertEqual(collecte.participation_groupe(con, 1, "2026-07-28T10:00:00Z"), (True, False))
-        self.assertEqual(collecte.participation_groupe(con, 2, "2026-07-28T10:00:00Z"), (True, False))
-
-    def test_autrui_ou_trop_ancien_ou_autre_canal(self):
-        con = self._base([
-            (1406, "autrui", 0, "2026-11-20T10:00:00Z"),
-            (1406, "assistant", 1, "2026-01-01T10:00:00Z"),
-            (9999, "assistant", 1, "2026-11-20T10:00:00Z"),
-        ])
-        self.assertEqual(collecte.participation_groupe(con, 1406, "2026-07-28T10:00:00Z"), (False, False))
 
 
 class TestAnalyse(unittest.TestCase):

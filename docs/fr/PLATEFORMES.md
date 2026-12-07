@@ -12,8 +12,8 @@
 | Quoi | Linux et macOS | Windows |
 |---|---|---|
 | configuration (`assistant.ini`, sans secret) | `~/.config/assistant/` | `%APPDATA%\assistant\` |
-| configuration Microsoft 365 (`app.env`, `token.json`, `token.lock`) | `~/.config/m365/` | `%APPDATA%\m365\` |
-| base `assistant.db`, verrous `*.lock`, `sauvegardes/`, `pieces/` | `~/.local/state/assistant/` | `%LOCALAPPDATA%\assistant\` |
+| anciens fichiers Microsoft 365 (`app.env`, `token.json`) : versés dans la base à la première commande, renommés `*.migre` | `~/.config/m365/` | `%APPDATA%\m365\` |
+| base `assistant.db` (jetons et réglages des connecteurs compris), verrous `*.lock`, `sauvegardes/`, `pieces/` | `~/.local/state/assistant/` | `%LOCALAPPDATA%\assistant\` |
 | journal des écritures `ecritures.log` | `~/.local/state/m365/` | `%LOCALAPPDATA%\m365\` |
 | journaux de la planification | journal systemd (Linux), `~/.local/state/assistant/journaux/` (macOS) | aucun (voir Limites) |
 | recherche sémantique (venv, modèles) | `~/.local/share/assistant/` | non prise en charge |
@@ -120,12 +120,13 @@ L'installateur est rejouable : il repose l'ACL et recrée les tâches, désactiv
 L'application a sa propre commande de connexion (l'ancien `m365/m365.py login`, hors du paquet, reste sur le poste d'origine pour le retour
 arrière) :
 
-1. poser `app.env` dans le dossier de configuration M365 (tableau ci-dessus) : `TENANT_ID=…` et `CLIENT_ID=…`,
-   reçus par un canal sûr ;
+1. `visum connection --settings`, puis saisir `TENANT_ID=…` et `CLIENT_ID=…` (reçus par un canal sûr ; saisie
+   masquée) et une ligne vide : ils sont rangés dans la base, jamais dans un fichier ;
 2. `visum connection` (Windows : `bin\assistant.cmd connection`) : la commande affiche une adresse
    (`https://microsoft.com/devicelogin`) et un code, à saisir dans le navigateur avec le compte du titulaire ; elle
-   attend la validation (15 min au plus) puis écrit `token.json` (atomique, protégé) ;
-3. `visum connection --state` : validité, expiration et droits du jeton (lecture du fichier, sans appel réseau).
+   attend la validation (15 min au plus) puis range le jeton dans la base ;
+3. `visum connection --state` : validité, expiration et droits du jeton, noms des réglages rangés (lecture de la base,
+   sans appel réseau).
 
 La connexion demande une liste **fixe** de droits (`auth.SCOPES_CONNEXION`) : `SCOPES_DEFAUT` plus
 `Calendars.ReadWrite` et `Mail.ReadWrite`, rien de plus (le tenant interdit le consentement utilisateur : un droit hors
@@ -133,7 +134,7 @@ du consentement de l'administrateur bloquerait la connexion). Le jeton, le refre
 jamais affichés ni rendus ; un refus de Microsoft rend son code `AADSTS…` et son message.
 Le jeton se renouvelle seul ensuite ; s'il meurt, refaire `visum connection`.
 
-Ordre conseillé : installateur (dossiers protégés) → `app.env` et `assistant.ini` → `connection` → `state` (droits,
+Ordre conseillé : installateur (dossiers protégés) → `assistant.ini` → `connection --settings` → `connection` → `state` (droits,
 protection) → activation de la planification.
 
 ## Limites

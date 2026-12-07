@@ -27,7 +27,10 @@ jobs:
           python-version: "3.12"
 
       - name: Check Python syntax
-        run: python -m compileall -q visum assistant tests
+        run: python -m compileall -q visum assistant tests tools
+
+      - name: Leak gate (generic rules; no database in CI)
+        run: python tools/leak_gate.py check --ci
 
       - name: Run offline pure unit test suite
         run: python -m unittest discover -s tests -q

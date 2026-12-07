@@ -6,7 +6,7 @@ from assistant import services_envoi as se
 from assistant import services_reaction as sx
 from assistant import services_preflight as sp
 from assistant.connecteurs.m365 import analyse, connecteur, graph
-from assistant.noyau import regles, schema
+from assistant.noyau import regles
 
 
 class TestValiderReaction(unittest.TestCase):
@@ -33,15 +33,6 @@ class TestValiderReaction(unittest.TestCase):
         self.assertEqual(self.v("🎉" * 8), "🎉" * 8)
         with self.assertRaises(ValueError):
             self.v("🎉" * 9)
-
-
-@unittest.skipIf(len(schema.MIGRATIONS) == 1, "squashed public schema")
-class TestMigration4(unittest.TestCase):
-    def test_texte(self):
-        m = schema.MIGRATIONS[4]
-        self.assertIn("ADD COLUMN type TEXT NOT NULL DEFAULT 'message'", m)
-        self.assertIn("type='message'", m)
-        self.assertEqual(sorted(schema.MIGRATIONS)[:4], [1, 2, 3, 4])
 
 
 def autorisation(chat, action="reaction"):

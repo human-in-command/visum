@@ -5,10 +5,9 @@ Point d'entrée unifié :
 - `actifs(conf)` : liste ordonnée des noms de providers actifs ;
 - `charger(conf, nom=None)` : charge le connecteur demandé (ou celui d'un compte/provider, défaut = 1er actif) ;
 - `synchroniser_base(con, conf)` : upsert idempotent des `espace` et `compte` en SQLite ;
-- `avec_compte(compte_cfg)` : contexte qui bascule le dossier d'identifiants d'un compte multi-instance sans fuite.
+- `avec_compte(compte_cfg)` : contexte qui bascule les secrets (coffre) d'un compte multi-instance sans fuite.
 """
 import contextlib
-import os
 
 from . import registre
 from .. import i18n
@@ -171,28 +170,29 @@ def _enrichir_cfg(cpt_row, conf):
     return d
 
 
+def slug_coffre(compte_cfg):
+    """Sous quel compte le coffre range les secrets de `compte_cfg` : son slug s'il a un `dossier` d'identifiants à lui
+    (Gmail seulement, comme quand les jetons étaient des fichiers : ce dossier n'est plus que l'emplacement des anciens fichiers à reprendre),
+    sinon '' (compte par défaut du provider)."""
+    c = compte_cfg or {}
+    if c.get("dossier_identifiants") and (c.get("provider") or "") == "gmail":
+        return c.get("slug") or ""
+    return ""
+
+
 @contextlib.contextmanager
 def avec_compte(compte_cfg):
-    """Isole le dossier d'identifiants si `compte_cfg` porte un `dossier` dédié (ex. 2 comptes Gmail)."""
-    dossier = (compte_cfg or {}).get("dossier_identifiants")
-    if not dossier:
+    """Isole les secrets d'un compte qui a les siens (ex. 2 comptes Gmail) : coffre.pour_compte(slug)."""
+    slug = slug_coffre(compte_cfg)
+    if not slug:
         yield
         return
-    dossier_abs = os.path.expanduser(dossier)
-    provider = (compte_cfg or {}).get("provider") or ""
-    if provider == "gmail":
-        from .gmail import auth as gauth, connecteur as gconn
-        ancien_dir = os.environ.get("ASSISTANT_GMAIL_DIR")
-        ancien_moi = gconn._cache.get("moi")
-        os.environ["ASSISTANT_GMAIL_DIR"] = dossier_abs
-        gconn._cache["moi"] = None
-        try:
+    from .. import coffre
+    from .gmail import connecteur as gconn
+    ancien_moi = gconn._cache.get("moi")
+    gconn._cache["moi"] = None
+    try:
+        with coffre.pour_compte(slug):
             yield
-        finally:
-            if ancien_dir is None:
-                os.environ.pop("ASSISTANT_GMAIL_DIR", None)
-            else:
-                os.environ["ASSISTANT_GMAIL_DIR"] = ancien_dir
-            gconn._cache["moi"] = ancien_moi
-    else:
-        yield
+    finally:
+        gconn._cache["moi"] = ancien_moi

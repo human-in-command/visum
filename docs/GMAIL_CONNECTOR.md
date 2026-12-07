@@ -67,9 +67,9 @@ These scopes are "restricted/sensitive" at Google: for personal use, clicking th
 
 > **Upgrading an existing token**: if you already signed in before Google Calendar support was added, mail collection keeps working cleanly with a single warning. Re-run `visum connection` once to grant the `calendar` scope and activate multi-calendar sync.
 
-## 3. Out-of-repo files
+## 3. Settings in the database
 
-`~/.config/assistant/gmail/app.env` (folder `700`, file `600`; custom directory via `ASSISTANT_GMAIL_DIR`):
+Run `visum connection --settings --connector gmail`, type each line (input is hidden), then an empty line:
 
 ```
 CLIENT_ID=…
@@ -77,7 +77,9 @@ CLIENT_SECRET=…
 ENVOI=brouillon
 ```
 
-The OAuth token (`token.json`, mode `0600`) is written alongside it. None of these files ever go into a repository, ticket, or log.
+The settings and the OAuth token are stored in the `secret` table of `assistant.db` (mode `600`), never in a file; no command prints them and `visum backup` carries them. A second Gmail account (`[compte.<slug>]` with its own `dossier`) gets its own rows: add `--account <slug>`. An empty value removes a key (`ENVOI=` goes back to draft mode).
+
+Upgrading from an older version: the first command moves `~/.config/assistant/gmail/app.env` and `token.json` (or those of an account's `dossier`, or of `ASSISTANT_GMAIL_DIR`) into the database and renames them `*.migre`; delete those copies once everything works.
 
 ## 4. Sign in and first pass
 

@@ -71,9 +71,9 @@ s'accepte. Tant que l'application reste à l'état « Test », Google fait expir
 
 > **Mise à jour d'un jeton existant** : si vous étiez déjà connecté avant l'ajout de Google Calendar, la collecte mails continue sans erreur (un simple avertissement signale le scope manquant). Relancez `visum connection` une fois pour accorder le droit `calendar`.
 
-## 3. Fichiers hors dépôt
+## 3. Réglages dans la base
 
-`~/.config/assistant/gmail/app.env` (dossier en 700, fichier en 600 ; autre dossier : `ASSISTANT_GMAIL_DIR`) :
+Lancer `visum connection --settings --connector gmail`, saisir chaque ligne (la saisie est masquée), puis une ligne vide :
 
 ```
 CLIENT_ID=…
@@ -81,7 +81,14 @@ CLIENT_SECRET=…
 ENVOI=brouillon
 ```
 
-Le jeton (`token.json`, 0600) s'écrit à côté. Rien de tout cela ne va dans un dépôt, un ticket ou un journal.
+Les réglages et le jeton OAuth sont rangés dans la table `secret` de `assistant.db` (en 600), jamais dans un fichier ;
+aucune commande ne les affiche et `visum backup` les emporte. Un second compte Gmail (`[compte.<slug>]` avec son propre
+`dossier`) a ses propres lignes : ajouter `--account <slug>`. Une valeur vide retire la clé (`ENVOI=` revient au mode
+brouillon).
+
+Mise à jour d'une version antérieure : la première commande verse `~/.config/assistant/gmail/app.env` et `token.json`
+(ou ceux du `dossier` d'un compte, ou de `ASSISTANT_GMAIL_DIR`) dans la base et les renomme `*.migre` ; supprimer ces
+copies une fois tout vérifié.
 
 ## 4. Connexion
 

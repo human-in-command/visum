@@ -4,7 +4,7 @@ import unittest
 from assistant import services_accueil, services_preflight as sp
 from assistant.connecteurs import base
 from assistant.connecteurs.m365 import connecteur
-from assistant.noyau import preflight as pf, schema
+from assistant.noyau import preflight as pf
 from assistant.erreurs import Refus
 
 T0 = "2026-10-16T10:00:00Z"
@@ -233,13 +233,6 @@ class TestAutorisation(unittest.TestCase):
 
 
 class TestMigrationEtAccueil(unittest.TestCase):
-    @unittest.skipIf(len(schema.MIGRATIONS) == 1, "squashed public schema")
-    def test_migration_6(self):
-        m = schema.MIGRATIONS[6]
-        for t in ("CREATE TABLE preflight", "engagement INTEGER NOT NULL DEFAULT 0", "texte_sha256", "'ouvert','confirme','consomme','expire','annule'",
-                  "'message','mail','agenda','reaction'", "CHECK (engagement IN ('oui','non'))"):
-            self.assertIn(t, m)
-        self.assertEqual(sorted(schema.MIGRATIONS)[:6], [1, 2, 3, 4, 5, 6])
 
     def test_phrase_ligne(self):
         from assistant import i18n

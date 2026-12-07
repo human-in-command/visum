@@ -6,7 +6,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from assistant import cli, collecte
-from assistant.noyau import regles, schema, temps
+from assistant.noyau import regles, temps
 
 def _en_francais(fn):
     """Ce test vérifie le texte français, mot pour mot (installation réglée en `fr`)."""
@@ -232,10 +232,6 @@ class TestChatsReactifs(unittest.TestCase):
 
 
 class TestSchemaEtCli(unittest.TestCase):
-    @unittest.skipIf(len(schema.MIGRATIONS) == 1, "squashed public schema")
-    def test_migration_19(self):
-        self.assertTrue(19 in schema.MIGRATIONS, "migration 19 absente")
-        self.assertIn("ALTER TABLE canal ADD COLUMN reactif_jusqu_a TEXT;", schema.MIGRATIONS[19])
 
     def _parse(self, *argv):
         p = cli.construire_parseur(cli.charger_commandes())

@@ -69,6 +69,7 @@ All timestamps are displayed in local time (`[general] fuseau` in `assistant.ini
 | **Sender attribution** | `message sender-backfill [--dry-run]`, `message sender ID --value owner\|assistant\|other_party [--approval …]` |
 | **Hybrid search** | `search "<query>" [--types …] [--limit 10] [--since DD/MM] [--person P] [--with-automated]`, `search index [--budget-seconds N] [--all] [--dry-run]`, `search state`, `search install [--dry-run] [--force]` |
 | **Proactive learning** | `learning signals [--limit N] [--window J] [--family F] [--all]`, `learning mark-done`, `learning postpone\|ignore\|reset KEY` |
+| **Routing** | `route --person P\|--topic S\|--message ID\|--text "…"`, `repo list\|show\|qualify\|complete`, `routing coverage`, `topic repo TOPIC REPO [--rank N]` (see [Routing](#routing-who-handles-a-topic)) |
 | **Authorization & ops** | `approval verify CHANNEL MSG`, `collection seed\|history\|state`, `collect [--teams]`, `connection [--state]`, `backup`, `delivery uncertain\|resolve`, `register show\|summary`, `candidates`, `report deliveries [--reading]` |
 
 ### Pure-Read Guarantee
@@ -142,7 +143,7 @@ In `bridge` mode, `assistant/pont.py` invokes an external executable (`[bridge] 
 
 - **SQLite database**: `~/.local/state/assistant/assistant.db` (WAL mode, `0600`, versioned schema with FTS5 on messages, in `assistant/noyau/schema.py`).
 - **Backups**: daily consistent SQLite backup (`visum backup`, keeps 5 copies in `~/.local/state/assistant/sauvegardes/`).
-- **Config & secrets**: `~/.config/assistant/assistant.ini` (no secrets); `~/.config/m365/app.env` and `token.json` (`0600`, out of repo).
+- **Config & secrets**: `~/.config/assistant/assistant.ini` (no secrets); connector tokens and settings (M365, Gmail, IMAP) in the `secret` table of the database, set by `connection` and `connection --settings`, never printed; backups carry them. Old `app.env` / `token.json` files are moved in at the first command and renamed `*.migre`.
 - **Per-OS paths & installers**: see [`docs/PLATFORMS.md`](PLATFORMS.md).
 
 ## Connectors
@@ -150,6 +151,39 @@ In `bridge` mode, `assistant/pont.py` invokes an external executable (`[bridge] 
 Microsoft 365 is the default connector (`[connecteur] module = m365`), isolated behind `assistant/connecteurs/base.py` and `assistant/connecteurs/registre.py`:
 - **Microsoft 365** (`m365`): Teams 1-on-1/group chats, notes chat, Outlook mail (read, reply, forward, create, drafts, attachments), Calendar (read, conflicts, respond, blocks, meetings).
 - **Gmail** (`gmail`): email-only connector on a separate instance, draft-only by default (`ENVOI=brouillon`). See [`docs/GMAIL_CONNECTOR.md`](GMAIL_CONNECTOR.md).
+
+## Routing: who handles a topic?
+
+`visum route` answers, for a topic, a person, a message or a free text, with the repositories that handle it: their
+machines (order 1 = main, then fallbacks), paths and usual agent. It returns **data only**, never a launch command.
+Routers are modular, like connectors (`assistant/routeurs/registre.py`), and chosen in `[routage]`:
+
+```ini
+[routage]
+routeur = base          ; base (default) | commande | a module path | any other name: a `commande` router of that name
+repli = base            ; fallback router when the active one fails (empty: none)
+; `commande` router: an external project directory, called without a shell, JSON on stdout
+commande =              ; "who handles" command; the query replaces a `{query}` argument, otherwise it is appended
+commande_projets =      ; optional: project list (paths, machines, agents; read by `repo complete`)
+delai_s = 15            ; timeout of each call, in seconds
+; `repo complete`
+dossiers =              ; glob patterns of git folders on this machine, comma-separated (empty: none)
+poste_principal =       ; this machine's name, ranked first (default: host name)
+```
+
+- **`base`** (default, no external service): the database tables `sujet_depot` (topic ↔ repository, rank 1 = primary),
+  `depot_poste` (machine, order, path), `depot_agent` (usual agent, thread), filled by `topic repo`, `repo qualify` and
+  `repo complete`. Exact topic > topic keywords found in the message or text > topics of the person.
+- **`commande`**: an external directory of projects. Expected JSON (synonyms accepted, see `assistant/routeurs/commande.py`):
+  `{"results": [{"display_name", "repository_id", "title", "mission", "match_kind": "handles"|"referred"|"out_of_scope",
+  "score", "machines": [{"machine", "online"}], "referred_by"}]}` and, for the project list,
+  `{"items": [{"id", "display_name", "presences": [{"machine", "path", "machine_online"}], "active_agents": [{"handle"}]}]}`.
+  `out_of_scope` results are listed apart; a repository also known in the database takes its usual agent from there.
+  If the tool is missing, fails, times out or returns unreadable JSON, the fallback router answers with a warning.
+- **Commands**: `route --person P|--topic S|--message ID|--text "…"`, `repo list|show`, `repo qualify REPO --machine M
+  [--order N] [--path …] [--directory-name …] [--directory-listed 0|1] [--address A] [--role …] [--thread N]
+  [--source …] [--approval …]`, `repo complete [--dry-run]`, `routing coverage` (active router, gaps), `topic repo TOPIC REPO
+  [--rank N]`. Reads never write; `repo complete` never overwrites a row stated by the owner.
 
 ## Code Map
 
@@ -162,6 +196,7 @@ assistant/noyau/               Pure functional core (no I/O):
                                  apprentissage.py, fusion.py, inventaire.py, routage.py,
                                  emetteur.py, texte.py, temps.py, noms.py, tire.py
 assistant/connecteurs/         base.py (contract), registre.py (active connector)
+assistant/routeurs/            registre.py (active router, contract), base.py (database), commande.py (external)
 assistant/connecteurs/m365/    auth, connexion, graph, analyse (pure), connecteur
 assistant/connecteurs/gmail/   auth, connexion (OAuth PKCE), api, analyse (pure), connecteur
 assistant/                     cli.py, collecte.py, historique.py, pont.py, notification.py,
@@ -176,7 +211,7 @@ tests/                         Pure unit test suite (`python3 -m unittest discov
 
 ## Known Limitations
 
-- **Pre-flight boundary**: Visum enforces pre-flight across all its own commands and connector methods, and `visum state` audits `ecritures.log` against DB `send` rows over 24 h. It cannot stop an external script that reads `token.json` directly and calls Graph bypassing Visum.
+- **Pre-flight boundary**: Visum enforces pre-flight across all its own commands and connector methods, and `visum state` audits `ecritures.log` against DB `send` rows over 24 h. It cannot stop an external script that reads the token from the database directly and calls Graph bypassing Visum.
 - **Teams channel messages**: often blocked (403) on corporate tenants; reported in `visum state`.
 - **Meeting transcripts**: disabled by most tenants; not collected.
 - **Reactive mode**: accelerates Teams thread wakes only (emails remain on the 5-minute pass; inactive outside business hours).

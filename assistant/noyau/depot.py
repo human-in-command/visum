@@ -57,8 +57,19 @@ def ouvrir(chemin=None):
     return con
 
 
+SQL_TABLES = "SELECT name FROM sqlite_master WHERE type='table'"
+
+
 def migrer(con):
+    """Amène la base à la dernière migration de `schema.MIGRATIONS` (une seule chaîne, voir schema.py). Une base
+    créée par Visum 0.3.2 est d'abord renumérotée ; une base que la chaîne ne connaît pas est refusée, intacte."""
     version = con.execute("PRAGMA user_version").fetchone()[0]
+    action, depart = schema.reconnaitre(version, {r[0] for r in con.execute(SQL_TABLES).fetchall()})
+    if action == "inconnue":
+        raise RuntimeError(i18n.t("msg.depot.unknown_schema", version=version, base=schema.BASE))
+    if action == "0.3.2":
+        con.execute("PRAGMA user_version=%d" % depart)      # même schéma, nouveau numéro : rien d'autre ne change
+        version = depart
     for n in sorted(schema.MIGRATIONS):
         if n > version:
             # clés étrangères coupées HORS transaction (sans effet dedans) : une migration peut reconstruire une
@@ -112,17 +123,7 @@ def _normaliser_colonnes_pont(con):
                 break
 
 
-def _instructions(script):
-    """Découpe un script SQL en instructions (sqlite3.complete_statement gère les triggers)."""
-    morceau = ""
-    for ligne in script.splitlines(keepends=True):
-        morceau += ligne
-        if sqlite3.complete_statement(morceau):
-            if morceau.strip():
-                yield morceau
-            morceau = ""
-    if morceau.strip():
-        yield morceau
+_instructions = schema.instructions      # découpe d'un script SQL en instructions (pure)
 
 
 class Transaction:

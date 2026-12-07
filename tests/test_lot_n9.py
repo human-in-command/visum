@@ -5,7 +5,6 @@ from unittest import mock
 from assistant import historique as h
 from assistant.connecteurs.m365 import analyse, connecteur, graph
 from assistant.noyau import inventaire as inv
-from assistant.noyau import schema
 
 NOW = "2026-10-16T10:00:00Z"
 MOI = {"mail": "camille@exemple.fr", "adresses": ["camille@exemple.fr"], "compte_id": "aad-titulaire", "nom": "Camille Lemaire"}
@@ -99,12 +98,6 @@ class TestDestinatairesMail(unittest.TestCase):
         m = analyse.analyser_mail(raw, MOI)
         self.assertTrue(m["de_titulaire"])
         self.assertEqual(m["destinataires"][0]["mail"], "a@x.fr")
-
-    @unittest.skipIf(len(schema.MIGRATIONS) == 1, "squashed public schema")
-    def test_migration_9(self):
-        sql = schema.MIGRATIONS[9]
-        self.assertIn("message_destinataire", sql)
-        self.assertIn("'to','cc'", sql)
 
 
 def _mail(i, date, brouillon=False):

@@ -1,32 +1,29 @@
-"""Authentification Microsoft 365 : configuration, jeton disque, renouvellement.
+"""Authentification Microsoft 365 : réglages de l'application, jeton, renouvellement.
 
-- configuration : `~/.config/m365/app.env` (TENANT_ID, CLIENT_ID), aucun secret d'application ; sous Windows
-  `%APPDATA%\\m365\\` (`plateforme.dossier_m365`) ;
-- jeton : `token.json` dans ce dossier (0600 sous POSIX ; ACL du dossier sous Windows), écrit de façon atomique
-  (fichier temporaire + `os.replace`) ;
-  mêmes champs que l'ancien `m365/m365.py` (`access_token`, `refresh_token`, `expires_at`, `scope`), donc
-  les deux outils partagent le même jeton ;
-- renouvellement par refresh token, sous verrou (`token.lock`, `plateforme.Verrou`) pour que deux processus (collecte et
-  commande de l'agent) ne renouvellent pas en même temps ; le jeton est relu après avoir pris le verrou.
+Tout vit dans la base (`assistant/coffre.py`), plus aucun fichier à part :
+- réglages `app` : TENANT_ID, CLIENT_ID (aucun secret d'application), posés par `connection --settings` ou repris de
+  l'ancien `~/.config/m365/app.env` (Windows : `%APPDATA%\\m365\\`) ;
+- jeton `jeton` : `access_token`, `refresh_token`, `expires_at`, `scope` (mêmes champs que l'ancien `token.json`, repris
+  de même puis renommé `.migre`) ;
+- renouvellement par refresh token, sous verrou (`jeton-m365.lock` à côté de la base, `plateforme.Verrou`) pour que deux
+  processus (collecte et commande de l'agent) ne renouvellent pas en même temps ; le jeton est relu après avoir pris le
+  verrou.
 
 Jamais de jeton dans un message d'erreur, un log ou une valeur rendue. `droits()` ne lit que `scope` et
 `expires_at`.
 """
 import json
-import os
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
-from ... import i18n, plateforme
+from ... import coffre, i18n, plateforme
 from ..base import ErreurConnecteur
 
-DOSSIER_CONF = plateforme.dossier_m365()
-FICHIER_ENV = os.path.join(DOSSIER_CONF, "app.env")
-FICHIER_JETON = os.path.join(DOSSIER_CONF, "token.json")
-FICHIER_VERROU = os.path.join(DOSSIER_CONF, "token.lock")
+PROVIDER = "m365"
+CLES_APP = ("TENANT_ID", "CLIENT_ID")
 MARGE_EXPIRATION = 120  # secondes : on renouvelle un peu avant
 SCOPES_DEFAUT = ("openid profile offline_access email User.Read Calendars.Read Mail.Read Chat.Read "
                  "ChannelMessage.Read.All Channel.ReadBasic.All Team.ReadBasic.All Files.Read.All Sites.Read.All "
@@ -42,20 +39,14 @@ class ErreurAuth(ErreurConnecteur):
     """Configuration absente, jeton absent/mort, renouvellement refusé : un login du titulaire peut être nécessaire."""
 
 
-def charger_env(chemin=None):
-    chemin = chemin or FICHIER_ENV
-    if not os.path.exists(chemin):
-        raise ErreurAuth(i18n.t("msg.m365_auth.config_missing", path=chemin))
-    env = {}
-    with open(chemin, encoding="utf-8") as f:
-        for ligne in f:
-            ligne = ligne.strip()
-            if ligne and not ligne.startswith("#") and "=" in ligne:
-                k, v = ligne.split("=", 1)
-                env[k.strip()] = v.strip().strip('"').strip("'")
-    for k in ("TENANT_ID", "CLIENT_ID"):
+def charger_env():
+    """Réglages de l'application (TENANT_ID, CLIENT_ID), lus dans la base."""
+    env = coffre.lire(PROVIDER, "app")
+    if not env:
+        raise ErreurAuth(i18n.m("msg.m365_auth.config_missing"))
+    for k in CLES_APP:
         if not env.get(k):
-            raise ErreurAuth(i18n.t("msg.m365_auth.setting_missing", key=k, path=chemin))
+            raise ErreurAuth(i18n.m("msg.m365_auth.setting_missing", key=k))
     return env
 
 
@@ -64,35 +55,19 @@ def jeton_expire(jeton, maintenant=None):
     return maintenant >= jeton.get("expires_at", 0) - MARGE_EXPIRATION
 
 
-def lire_jeton(chemin=None):
-    chemin = chemin or FICHIER_JETON
-    if not os.path.exists(chemin):
-        raise ErreurAuth(i18n.t("msg.m365_auth.not_connected", path=chemin))
-    try:
-        with open(chemin, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        raise ErreurAuth(i18n.t("msg.m365_auth.token_unreadable", path=chemin))
+def lire_jeton():
+    jeton = coffre.lire(PROVIDER, "jeton")
+    if jeton is None:
+        raise ErreurAuth(i18n.m("msg.m365_auth.not_connected"))
+    return jeton
 
 
-def ecrire_jeton(jeton, chemin=None):
-    chemin = chemin or FICHIER_JETON
-    dossier = os.path.dirname(chemin)
-    os.makedirs(dossier, mode=0o700, exist_ok=True)
-    ancien = os.umask(0o077)
-    try:
-        tmp = chemin + ".tmp"
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(jeton, f)
-        plateforme.proteger(tmp)
-        os.replace(tmp, chemin)
-    finally:
-        os.umask(ancien)
+def ecrire_jeton(jeton):
+    coffre.ecrire(PROVIDER, "jeton", jeton)
 
 
 def jeton_depuis_reponse(r, ancien=None):
-    """Jeton disque à partir d'une réponse OAuth ; garde l'ancien refresh token / scope si absents."""
+    """Jeton à garder à partir d'une réponse OAuth ; garde l'ancien refresh token / scope si absents."""
     ancien = ancien or {}
     return {
         "access_token": r["access_token"],
@@ -146,8 +121,7 @@ def jeton_acces(forcer=False):
     jeton = lire_jeton()
     if not forcer and not jeton_expire(jeton):
         return jeton["access_token"]
-    os.makedirs(DOSSIER_CONF, mode=0o700, exist_ok=True)
-    with plateforme.Verrou(FICHIER_VERROU, bloquant=True):
+    with plateforme.Verrou(coffre.chemin_verrou(PROVIDER), bloquant=True):
         actuel = lire_jeton()
         # un autre processus a peut-être renouvelé pendant l'attente du verrou
         if actuel.get("access_token") != jeton.get("access_token") and not jeton_expire(actuel):
@@ -166,15 +140,15 @@ def _scope_court(s):
     return s.rsplit("/", 1)[-1]
 
 
-def droits(chemin=None, maintenant=None):
-    """{"valide","expire_le","scopes","erreur"} d'après le jeton disque. Ne rend ni ne journalise le jeton.
+def droits(maintenant=None):
+    """{"valide","expire_le","scopes","erreur"} d'après le jeton en base. Ne rend ni ne journalise le jeton.
 
     `valide` : le jeton se lit ET (l'accès n'est pas expiré OU un refresh token permet de le renouveler).
     `expire_le` : expiration du jeton d'ACCÈS (UTC ISO) ; il se renouvelle seul tant que `valide`.
     `scopes` : champ `scope` du jeton, noms courts, triés (c'est la vérité des droits, pas la constante du code).
     """
     try:
-        jeton = lire_jeton(chemin)
+        jeton = lire_jeton()
     except ErreurAuth as e:
         return {"valide": False, "expire_le": None, "scopes": [], "erreur": str(e)}
     scopes = sorted({_scope_court(s) for s in (jeton.get("scope") or "").split()})

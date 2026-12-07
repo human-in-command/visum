@@ -20,7 +20,7 @@ Visum is not an LLM — it is a deterministic CLI (`visum`) that enforces guardr
 
 ## Day 1
 
-- **Install**: follow [`INSTALL.md`](INSTALL.md) steps 1–5 (Python 3.12+, package/CLI, `app.env`, `assistant.ini`).
+- **Install**: follow [`INSTALL.md`](INSTALL.md) steps 1–5 (Python 3.12+, package/CLI, app settings via `visum connection --settings`, `assistant.ini`).
   - **→ ask the owner**: approval before installing Python or running privileged/scheduling scripts, plus `TENANT_ID` / `CLIENT_ID` if you cannot read them yourself.
 - **Authenticate**: run `visum connection` (device-code flow), then `visum connection --state` to inspect granted scopes.
   - **→ ask the owner**: open the URL and enter the code in their browser.

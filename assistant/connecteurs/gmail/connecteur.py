@@ -2,7 +2,7 @@
 
 Lecture : collecte des mails (hors brouillons, spam, corbeille), lecture d'un mail ou d'un fil, recherche, pièces.
 Écriture : TOUJOURS un brouillon d'abord (`drafts.create`), relu (`format=raw`) et comparé à la déclaration du
-pre-flight ; l'envoi (`drafts.send`) n'a lieu que si `app.env` dit `ENVOI=direct`. Aucune écriture n'est rejouée.
+pre-flight ; l'envoi (`drafts.send`) n'a lieu que si les réglages en base disent `ENVOI=direct`. Aucune écriture n'est rejouée.
 
 Gmail n'a ni chat, ni réaction, et l'agenda Google n'est pas couvert : ces fonctions refusent clairement.
 Curseurs : {"v": 1, "mails_vus": [id, …]} (récents d'abord).
@@ -79,7 +79,7 @@ def mail_retrouve(bruts):
 
 def refus_envoi():
     """Pourquoi un envoi est refusé (mode brouillon), ou None."""
-    return None if auth.envoi_direct() else i18n.t("msg.gmail_connecteur.draft_mode")
+    return None if auth.envoi_direct() else i18n.m("msg.gmail_connecteur.draft_mode")
 
 
 # ---------------------------------------------------------------- lecture

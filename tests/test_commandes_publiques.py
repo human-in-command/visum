@@ -20,9 +20,9 @@ from assistant import cli
 
 RACINE = Path(__file__).resolve().parent.parent
 
-# The public surface: private files (root AGENTS.md, guides/) are excluded from the export.
+# The public surface: the whole repository is public; these are the files a stranger reads.
 FICHIERS_PUBLICS = [
-    "README.md", "NOTICE", "paquet/*.md", "paquet/guides/*", "GETTING_STARTED.md", "INSTALL.md", "TRIGGERS.md",
+    "AGENTS.md", "README.md", "NOTICE", "CHANGELOG.md", "guides/*", "GETTING_STARTED.md", "INSTALL.md", "TRIGGERS.md",
     "GRAPH_GOTCHAS.md", "docs/*.md", "docs/fr/*.md", "skills/*/SKILL.md", "site/*.html", ".github/**/*.yml",
     ".github/*.md",
 ]

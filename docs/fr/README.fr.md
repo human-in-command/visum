@@ -102,7 +102,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, chaque c
 | Règles | `mode show` (explique la ligne gagnante), `mode matrix`, `mandate set\|confirm\|refuse\|revoke\|review\|list\|suggestions`, `urgency`, `auto suspend\|resume\|state`, `phase`, `wakeup incoming state\|enable\|disable` (parole pour les deux derniers) |
 | Bilans | `register show\|summary`, `candidates`, `report deliveries` |
 | Style du titulaire | `style import --file props.json [--dry-run]` (propositions d'analyse -> lignes `propose`, rejouable, rejets listés), `style seed` (depuis les faits `style_*`), `style to-validate` (texte prêt pour le pont de contrôle (`ask`)), `style validate ID --approval … [--correct champ=valeur]`, `style refuse ID --approval …`, `style list\|show\|resolve --person X [--channel Y\|--channel-type T] [--topic S]` (pre-flight : personne > groupe, sujet > tous, canal > type > tous ; `validation` = `valid`\|`not_validated`\|`none`). Table `owner_style` (migration 5, versionnée) ; module pur `noyau/style.py` |
-| Router (où démarrer une session) | `route --person P --topic S` ou `route --message ID` : **données** seulement (dépôt, chemin, postes `order` 1 = principal puis replis, `coche_bridge`, outil, agent habituel `{role, adresse, fil}`, raison, `qualified`, mention « à qualifier »), **jamais une commande de lancement** (un pont de contrôle (`ChannelBridge`) évolue : l'agent compose la commande avec l'outil du moment). `repo list\|show [--status]`, `repo qualify DEPOT --machine … --order … --path … --nom-bridge … --coche-bridge 0\|1 --tool … --role … --address … --thread … --source reference_data\|stated_by_owner\|assumed [--approval]` (`stated_by_owner` exige une parole vérifiée ; sans `--source` : `assumed`), `repo complete [--dry-run]` (remplit depuis `bridge postes --json` et les dossiers `.git` de `~/projects`, sans rien inventer, rejouable, ne touche pas une ligne `stated_by_owner` ; plus de lobby `~/projects/LOBBY.md`, supprimé le 07/11 : le sujet et le dépôt se posent à la main par `topic repo`, au besoin informés par l'annuaire des dépôts, MCP `annuaire-depots`), `routing coverage` (sujets sans dépôt, dépôts sans poste / agent / sujet), `topic repo SUJET DEPOT --rank N --reason …`. Tables `depot_poste`, `depot_agent`, `sujet_depot`, colonne `depot.statut_routage` (migration 7, versionnées) ; module pur `noyau/routage.py` |
+| Router (qui gère ce sujet) | `route --person P`, `--topic S`, `--message ID` ou `--text "…"` : **données** seulement (routeur, dépôt, chemin, postes `order` 1 = principal puis replis, agent habituel `{role, address, thread}`, raison, `qualified`, mention « à qualifier », `out_of_scope` pour un annuaire externe), **jamais une commande de lancement**. `repo list\|show [--status]`, `repo qualify DEPOT --machine … --order … --path … --directory-name … --directory-listed 0\|1 --tool … --role … --address … --thread … --source reference_data\|stated_by_owner\|assumed [--approval]` (`stated_by_owner` exige une parole vérifiée ; sans `--source` : `assumed`), `repo complete [--dry-run]` (remplit depuis l'annuaire du routeur et les dossiers git de `[routage] dossiers`, sans rien inventer, rejouable, ne touche pas une ligne `stated_by_owner`), `routing coverage` (routeur actif ; sujets sans dépôt, dépôts sans poste / agent / sujet), `topic repo SUJET DEPOT --rank N --reason …`. Voir « Routage » plus bas |
 | Qui a écrit (lot N8) | `message sender-backfill [--dry-run]` (pose `message.emetteur` sur l'existant : `assistant` = envoi de l'application ou marque « 🤖 Assistant », `assistant_presume` = message du titulaire à ±3 min d'une écriture Teams de `ecritures.log` vers ce canal, `owner`, `others` ; rend les comptes et liste les présumés à confirmer ; rejouable, jamais destructif), `message sender ID --value owner\|assistant\|other_party [--approval …]` (correction ; parole vérifiée seulement pour `owner`). `sender` est la source de vérité de « qui a écrit » (`from_owner` reste, par compatibilité) ; `message show\|search`, `context *` et les « derniers échanges » du pre-flight l'affichent, étiquette « [agent] », et ces messages ne comptent pas comme du titulaire (style, `last_interaction`). Migration 8 ; module pur `noyau/emetteur.py` |
 | Rattrapage et inventaire (lot N9) | `collection history [--days 120] [--chat REF (répétable)\|--person P\|--all] [--only mails\|chats] [--budget-seconds N] [--resume] [--dry-run] [--pause S] [--progress] [--state]` (LECTURE SEULE de M365 ; section « Rattrapage historique » ci-dessous), `person inventory [--sort volume\|recent\|nom] [--status never_presented\|sans_fiche\|style_non_valide\|sans_mandat\|a_qualifier] [--min-messages N] [--limit N] [--resume]` (tous les interlocuteurs humains : `received` / `sent` / `sent_groups`, `first` / `last` échange, `channels`, `topics`, `card`, `trust`, `style` + `own_style`, `mandate`, `urgency`, `presented_to_owner` ; lecture pure). Table `message_recipient` (migration 9) |
 | Agenda (lot N10) | lectures : `agenda list [--days 7] [--from --to] [--conflicts] [--no-reply] [--read-source]` (`--read-source` : lit la fenêtre dans Graph, lecture seule, 62 jours au plus, pour retrouver un id au-delà des 14 jours de la collecte), `agenda conflicts [--days 14]`, `agenda pending`, `agenda decisions [--event] [--history]`, `agenda blocks [--all]`, `to-handle --checkpoint 8h` (ajoute `agenda_8h`) ; écritures en base : `agenda decision EVT --decision attending\|skip_without_reply\|declining\|delegating\|to_decide\|tentative [--reason] [--approval] [--series]`, `agenda block link BLOC INVITATION`, `agenda block propose-removal BLOC` ; **écritures vers Microsoft 365** (pre-flight obligatoire) : `preflight open --action agenda --operation reply\|create\|meeting\|modify\|delete [--event E] [--answer …] [--invitee … --optional …] --commitment yes\|no`, `agenda confirm PF-N [--answer --comment --topic --start --end …]`, puis `agenda reply E --answer accept\|decline\|tentative [--comment] [--no-reply-send]`, `agenda create --topic (--start --end | --day AAAA-MM-JJ[..AAAA-MM-JJ]) [--private]`, `agenda meeting --topic --start --end --invitee P [--invitee …] [--optional …] [--body] [--location] [--no-teams]` (vraie réunion, invités et lien Teams), `agenda modify E …`, `agenda delete E`, `agenda block remove BLOC` (tous : `--preflight PF-N [--approval] [--dry-run]`). Section « Agenda » ci-dessous |
@@ -113,7 +113,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, chaque c
 | Recherche sémantique (lot N15) | `search "<texte>" [--types message,person,topic,case,decision,lesson,note,event] [--limit 10] [--since JJ/MM] [--person P]` (lecture pure, **indicatif**), `search index [--budget-seconds N] [--all] [--dry-run]`, `search state`, `search install [--dry-run] [--force]`. Section « Recherche sémantique » ci-dessous ; migration 13 (`embedding`, `embedding_etat`) ; règles pures `noyau/recherche.py`, adaptateur `embeddings.py`, processus enfant `embeddings_travailleur.py`, service `services_recherche.py` |
 | Apprentissage proactif | `learning signals [--limit N] [--window J] [--family F] [--all]` (lecture pure ; 6 familles scorées par activité récente sur 30 j : `trust`, `card`, `style`, `topic`, `case`, `mandate`, plafond 5), `learning mark-done [--cooldown-days N] [--no-cooldown]` (clôt la passe : remet le délai d'entretien à zéro et pose un cooldown de 14 j sur les signaux non résolus du lot), `learning postpone CLE [--days N] [--reason …]`, `learning ignore CLE [--reason …]`, `learning reset CLE`. **Découplé du pont de contrôle** : quand le délai d'entretien (`[apprentissage] intervalle_jours = 3`) est échu et qu'il existe ≥ 1 signal actif hors cooldown, `preflight open` et `welcome` rendent le bloc `learning` (`from: true`, top 5 signaux, consigne). Table `signal_apprentissage` (migration 18) ; règles pures `noyau/apprentissage.py`, service `services_apprentissage.py` |
 | Paroles | `approval verify FIL MSG` (vérifiée via le pont de contrôle : le message existe et son auteur est le titulaire) |
-| Exploitation | `collect`, `collection state`, `backup`, `import learning\|verify` |
+| Exploitation | `collect`, `collection state`, `backup` |
 
 **Une lecture ne change jamais l'état** (lot N4) : toute commande de lecture (`state`, `to-handle` avec ou sans `--checkpoint`,
 `wakeup list`, `message show|search` (avec `--fresh` aussi), `context *`, `person search|show`, `case show|list`,
@@ -484,8 +484,7 @@ Décision du titulaire : un **inventaire complet** de ses interlocuteurs ; l'ass
 
 `~/.local/state/assistant/assistant.db` (SQLite, WAL, **0600**, hors dépôt) : 45 tables, historisées (`history`,
 versions `valide_du/valide_au`, journaux d'états), FTS5 sur les messages ; schéma et migrations dans
-`assistant/noyau/schema.py`. `import learning|verify` reprend les fiches Markdown d'un ancien dossier `apprentissage/`
-(format propre au poste d'origine, sans objet pour un nouveau titulaire). La mémoire se tient par la CLI. Le texte des messages est gardé sans limite de durée (Q8).
+`assistant/noyau/schema.py`. La mémoire se tient par la CLI. Le texte des messages est gardé sans limite de durée (Q8).
 Config sans secret : `~/.config/assistant/assistant.ini` (défauts dans `assistant/config.py`). Secrets Microsoft : inchangés,
 `~/.config/m365/`. **Aucun défaut n'est propre à un titulaire** : `[bridge] adresse_assistant`, `fil_reveil`,
 `fil_titulaire` (fil du titulaire : paroles, questions) et `auteur_titulaire` (son handle un pont de contrôle (`ChannelBridge`)) se posent dans `assistant.ini` ;
@@ -513,7 +512,7 @@ plafond_heure = 20      ; modes notes et commande : écritures au plus par heure
 | Carte d'une proposition (`propose`) | le pont de contrôle (`ask`) au fil du titulaire | la carte (texte exact, message visé, options) dans le chat de notes | comme `notes` |
 | Compte rendu d'un envoi automatique | `bridge ecrire` au fil du titulaire | dans le chat de notes | comme `notes` |
 | Parole du titulaire | « fil N msg M » ou « notes <id> » | « notes <id> » seulement ; « fil N msg M » refusé (`parole_hors_mode`) | comme `notes` |
-| `route`, `repo …`, `routing coverage`, `topic repo` | inchangés | refus explicite (`sans_pont`) | comme `notes` |
+| `route`, `repo …`, `routing coverage`, `topic repo` | disponibles | disponibles | disponibles |
 | Réglages `[bridge]` | exigés | non exigés | non exigés |
 
 En mode `bridge`, le code appelle exactement ce qu'il appelait avant (même module, mêmes commandes) ; la porte du chat de
@@ -550,8 +549,9 @@ assistant/connecteurs/m365/   auth, connexion, graph, analyse (pur), connecteur 
 assistant/connecteurs/gmail/  auth, connexion (OAuth PKCE), api, analyse (pur), connecteur (mails seuls)
 assistant/noyau/texte.py       Markdown -> HTML et marque des blocs, partagés cœur / connecteurs (pur)
 assistant/noyau/preflight.py   règles du pre-flight (pur) : empreinte, expiration, refus à la consommation, alertes, audit, « la discussion a bougé »
-assistant/            cli.py  collecte.py  historique.py  pont.py  notification.py  paroles.py  importer.py  sauvegarde.py
-                      services_etat|memoire|regles|envoi|reaction|style|preflight|accueil|routage|collecte|inventaire|agenda|import.py (les commandes)
+assistant/            cli.py  collecte.py  historique.py  pont.py  notification.py  paroles.py  sauvegarde.py
+                      services_etat|memoire|regles|envoi|reaction|style|preflight|accueil|routage|collecte|inventaire|agenda.py (les commandes)
+assistant/routeurs/  registre.py (routeur actif, contrat)  base.py (la base)  commande.py (annuaire externe)
 assistant/noyau/echanges.py    sélection, sens, fenêtre de réponse, troncature des échanges d'une personne (pur) ; services_echanges.py
 assistant/noyau/inventaire.py   agrégation de l'inventaire (pur)
 assistant/noyau/agenda.py      conflits, décisions, engagement, texte canonique, alertes de l'agenda (pur)
@@ -560,6 +560,35 @@ assistant/services_mail.py     `mail forward|reply|create` (réservation, brouil
 bin/assistant         enveloppe (lien dans ~/.local/bin)       systemd/   unités user + installer.sh
 tests/                tests purs (python3 -m unittest discover -s tests)
 ```
+
+## Routage : qui gère ce sujet ?
+
+`visum route` rend, pour un sujet, une personne, un message ou un texte libre, les dépôts qui le gèrent : leurs postes
+(ordre 1 = principal, puis replis), chemins et agent habituel. Des **données** seulement, jamais une commande de
+lancement. Les routeurs sont modulaires, comme les connecteurs (`assistant/routeurs/registre.py`), et se choisissent dans
+`[routage]` :
+
+```ini
+[routage]
+routeur = base          ; base (défaut) | commande | chemin d'un module | tout autre nom : un routeur `commande` de ce nom
+repli = base            ; routeur de repli si l'actif échoue (vide : aucun)
+; routeur `commande` : un annuaire de projets externe, appelé sans shell, JSON sur la sortie standard
+commande =              ; « qui gère » ; la requête remplace un argument `{query}`, sinon elle est ajoutée à la fin
+commande_projets =      ; facultatif : la liste des projets (chemins, postes, agents ; lue par `repo complete`)
+delai_s = 15            ; délai maximum de chaque appel, en secondes
+; `repo complete`
+dossiers =              ; motifs glob des dossiers git de ce poste, séparés par des virgules (vide : aucun)
+poste_principal =       ; nom de ce poste, rangé en premier (défaut : nom d'hôte)
+```
+
+- **`base`** (défaut, sans service externe) : les tables `sujet_depot` (sujet ↔ dépôt, rang 1 = principal), `depot_poste`
+  (poste, ordre, chemin), `depot_agent` (agent habituel, fil), remplies par `topic repo`, `repo qualify` et `repo complete`.
+  Sujet exact > mots-clés du sujet dans le message ou le texte > sujets de la personne.
+- **`commande`** : un annuaire de projets externe ; contrat JSON dans `assistant/routeurs/commande.py`. Les résultats
+  `out_of_scope` sont listés à part ; un dépôt aussi connu en base y prend son agent habituel. Outil absent, en échec,
+  trop lent ou JSON illisible : le routeur de repli répond, avec un avertissement.
+- Le routage fonctionne dans tous les modes de notification (plus de refus hors pont de contrôle).
+- Migration 25 : les colonnes du routage prennent un nom générique (`coche_annuaire`, `nom_annuaire`, `adresse`, `fil`).
 
 ## Connecteurs
 
@@ -599,7 +628,7 @@ par `connecteurs/registre.py`.
 ## Limites connues
 
 - **Pre-flight : limite honnête**. Le pre-flight ferme les chemins de l'application et du connecteur ; il ne peut pas
-  empêcher un agent qui appellerait Graph à la main avec le jeton (`~/.config/m365/token.json`) : ce contournement échappe à
+  empêcher un agent qui appellerait Graph à la main avec le jeton (lu directement dans la base) : ce contournement échappe à
   tout. La parade est la règle de rôle (guide : toute écriture passe par le pre-flight) et l'audit : `ecritures.log` ne compte
   que les envois de l'application ; `visum state` (`write_audit`) compare ses lignes des dernières 24 h au nombre
   d'`send` réels et avertit d'un écart (ancienne commande, trace manquante). Un appel Graph à la main sans trace ne se voit

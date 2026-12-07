@@ -1,0 +1,6 @@
+# Public mentions that a rule of tools/leak_gate.py would catch, allowed one by one.
+# Format: path glob<TAB>exact text. The text is erased from the lines of the matching files before they are checked.
+# Each entry says why it is public.
+
+# The showcase site links to the organisation's other public project.
+site/index.html	<a href="https://human-in-command.github.io/agora/">Agora</a>

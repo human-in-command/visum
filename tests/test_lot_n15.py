@@ -5,12 +5,10 @@ from array import array
 
 from assistant import embeddings as emb
 from assistant.noyau import recherche as rch
-from assistant.noyau import schema
 
 def _en_francais(fn):
     """Ce test vérifie le texte français, mot pour mot (installation réglée en `fr`)."""
     return __import__("unittest.mock").mock.patch.dict(__import__("os").environ, {"VISUM_LANG": "fr"})(fn)
-
 
 
 class TestDocuments(unittest.TestCase):
@@ -209,16 +207,6 @@ class TestMoteur(unittest.TestCase):
 
     def test_texte_vide_sans_appel(self):
         self.assertEqual(emb.Moteur(self.reglages(), verifier=False).embarquer([], "document"), [])
-
-
-@unittest.skipIf(len(schema.MIGRATIONS) == 1, "squashed public schema")
-class TestMigration(unittest.TestCase):
-    def test_migration_13(self):
-        sql = schema.MIGRATIONS[13]
-        for mot in ("CREATE TABLE embedding", "hash_texte", "vecteur BLOB", "embedding_etat",
-                    "UNIQUE INDEX embedding_u ON embedding (objet_table, objet_id, modele)"):
-            self.assertIn(mot, sql)
-        self.assertEqual(sorted(schema.MIGRATIONS), list(range(1, max(schema.MIGRATIONS) + 1)))
 
 
 if __name__ == "__main__":
