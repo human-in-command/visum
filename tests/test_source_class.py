@@ -219,7 +219,7 @@ actif = 0
         with self.assertRaises(ErreurUsage) as cm:
             sm.selection_comptes_classe(_conf_ini(self.INI_MULTI), compte="inexistant",
                                         charger_connecteur=self._charger)
-        self.assertEqual(cm.exception.code, "introuvable")
+        self.assertEqual(cm.exception.code_erreur, "introuvable")
 
     def test_legacy_multi_connector_config_covers_each_provider(self):
         conf = _conf_ini("[connecteurs]\nactifs = m365, gmail, imap\n")
@@ -238,23 +238,23 @@ class TestAgregation(unittest.TestCase):
         b1, _, _ = _parcourir([_ligne(1, "2026-12-01T08:00:00Z"), _ligne(2, "2026-12-02T08:00:00Z")],
                               {"ref1": ["other"], "ref2": [None]})
         b2, _, _ = _parcourir([_ligne(3, "2026-12-03T08:00:00Z")], {"ref3": ["primary"]})
-        par_compte = {
-            "pro": {"connecteur": "m365", "selectionnes": 2, **b1},
-            "perso": {"connecteur": "gmail", "selectionnes": 1, **b2},
-        }
+        par_compte = [
+            {"compte": "pro", "connecteur": "m365", "selectionnes": 2, **b1},
+            {"compte": "perso", "connecteur": "gmail", "selectionnes": 1, **b2},
+        ]
         sautes = [{"compte": "archive", "connecteur": "imap", "raison": "unsupported"}]
         synthese = sm.agreger_bilans_classe(par_compte, sautes)
         self.assertEqual((synthese["selectionnes"], synthese["remplis"], synthese["sans_classe"]), (3, 2, 1))
         self.assertEqual(synthese["par_classe"], {"primary": 1, "other": 1})
-        self.assertEqual(list(synthese["par_compte"]), ["pro", "perso"])
+        self.assertEqual([c["compte"] for c in synthese["par_compte"]], ["pro", "perso"])
         self.assertEqual(synthese["skipped"], sautes)
 
         rendu = sortie.traduire(synthese)
         self.assertEqual(rendu["selected"], 3)
         self.assertEqual(rendu["filled"], 2)
         self.assertEqual(rendu["by_class"], {"primary": 1, "other": 1})
-        self.assertEqual(rendu["by_account"]["perso"]["connector"], "gmail")
-        self.assertEqual(rendu["by_account"]["perso"]["filled"], 1)
+        self.assertEqual([(c["account"], c["connector"], c["filled"]) for c in rendu["by_account"]],
+                         [("pro", "m365", 1), ("perso", "gmail", 1)])
         self.assertEqual(rendu["skipped"], [{"account": "archive", "connector": "imap", "reason": "unsupported"}])
 
 

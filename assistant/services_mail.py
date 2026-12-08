@@ -986,18 +986,19 @@ def selection_comptes_classe(conf, compte=None, charger_connecteur=None):
 
 
 def agreger_bilans_classe(par_compte, sautes):
-    """Regroupe les bilans par compte et la liste des comptes sautés de `message relire-classe-source` (pur, visum#90)."""
-    primary = sum((b.get("par_classe") or {}).get("primary", 0) for b in par_compte.values())
-    other = sum((b.get("par_classe") or {}).get("other", 0) for b in par_compte.values())
+    """Regroupe les bilans par compte (liste ordonnée d'objets `{"compte", "connecteur", ...}`, pour ne jamais traduire
+    un slug de compte comme clé JSON) et la liste des comptes sautés de `message relire-classe-source` (pur, visum#90)."""
+    primary = sum((b.get("par_classe") or {}).get("primary", 0) for b in par_compte)
+    other = sum((b.get("par_classe") or {}).get("other", 0) for b in par_compte)
     return {
-        "selectionnes": sum(b.get("selectionnes", 0) for b in par_compte.values()),
-        "remplis": sum(b.get("remplis", 0) for b in par_compte.values()),
+        "selectionnes": sum(b.get("selectionnes", 0) for b in par_compte),
+        "remplis": sum(b.get("remplis", 0) for b in par_compte),
         "par_classe": {"primary": primary, "other": other},
-        "sans_classe": sum(b.get("sans_classe", 0) for b in par_compte.values()),
-        "introuvables": sum(b.get("introuvables", 0) for b in par_compte.values()),
-        "erreurs": sum(b.get("erreurs", 0) for b in par_compte.values()),
-        "reste": sum(b.get("reste", 0) for b in par_compte.values()),
-        "par_compte": par_compte,
+        "sans_classe": sum(b.get("sans_classe", 0) for b in par_compte),
+        "introuvables": sum(b.get("introuvables", 0) for b in par_compte),
+        "erreurs": sum(b.get("erreurs", 0) for b in par_compte),
+        "reste": sum(b.get("reste", 0) for b in par_compte),
+        "par_compte": list(par_compte),
         "skipped": list(sautes),
     }
 
@@ -1052,12 +1053,13 @@ def cmd_relire_classe_source(con, args, ctx, dormir=None):
                 # seules les lignes encore à NULL : une collecte concurrente, ou une passe précédente, gagne
                 con.executemany("UPDATE message SET source_class=? WHERE id=? AND source_class IS NULL", lot)
 
-    par_compte = {}
+    par_compte = []
     for cpt, conn, choisis in selections:
         with connecteurs.avec_compte(cpt):
             bilan = parcourir_classes(choisis, conn.lire_classe_source, registre.capacite("id_perime", conn),
                                       ecrire, dormir)
-        par_compte[cpt["slug"]] = {"connecteur": cpt["provider"], "selectionnes": len(choisis), **bilan}
+        par_compte.append({"compte": cpt["slug"], "connecteur": cpt["provider"], "selectionnes": len(choisis),
+                           **bilan})
 
     synthese = agreger_bilans_classe(par_compte, sautes)
     sortie = {"a_sec": not appliquer, "sauvegarde": sauve, **synthese}
