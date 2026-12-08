@@ -17,7 +17,8 @@ from .connecteurs import base, registre
 from .erreurs import ErreurExterne, ErreurUsage, Refus
 from .noyau import depot, preflight as pf, recherche as rch, regles, temps
 from .noyau import chat as chatpur, emetteur as em
-from .services_memoire import apercu, p, resoudre_personne, trouver, _parole_ligne
+from .services_memoire import (apercu, historique_decisions, historique_personnes, historique_style,
+                               p, resoudre_personne, trouver, _parole_ligne)
 
 ACTIONS_CHAT = ("chat_1a1", "chat_groupe", "notes")
 TYPE_CANAL_DE = {"message": ACTIONS_CHAT, "reaction": ACTIONS_CHAT, "mail": ("conversation_mail",), "agenda": ("agenda",)}
@@ -223,7 +224,7 @@ def action_par_defaut(canal_type):
 
 # ====================================================================== contexte rendu
 
-def _personne(con, pe, style_res):
+def _personne(con, pe, style_res, hist=None):
     v = depot.un(con, "SELECT * FROM v_index WHERE personne_id=?", (pe["id"],)) or {}
     conf = depot.un(con, "SELECT niveau, raison, source FROM confiance WHERE personne_id=? AND valide_au IS NULL "
                          "ORDER BY id DESC LIMIT 1", (pe["id"],))
@@ -231,17 +232,20 @@ def _personne(con, pe, style_res):
                                  "valide_au IS NULL AND source IN ('suppose','deduit') ORDER BY attribut", (pe["id"],))
     notes = depot.tous(con, "SELECT texte FROM note WHERE objet_table='personne' AND objet_id=? AND valide_au IS NULL "
                             "ORDER BY id DESC LIMIT 5", (pe["id"],))
-    return {"id": pe["id"], "slug": pe["slug"], "nom": pe["nom"], "est_titulaire": bool(pe["est_titulaire"]),
-            "fonction": v.get("fonction"), "organisation": v.get("organisation"),
-            "confiance": conf["niveau"] if conf else None,
-            "confiance_detail": ({"raison": conf["raison"], "source": conf["source"]} if conf else None),
-            "faits_non_certains": ["%s=%s (%s)" % (f["attribut"], f["valeur"], f["source"]) for f in incertains],
-            "derniere_interaction": p(v.get("derniere_interaction")),
-            "notes": [apercu(n["texte"], 300) for n in notes],
-            "style_validation": style_res["validation"] if style_res else None}
+    sortie = {"id": pe["id"], "slug": pe["slug"], "nom": pe["nom"], "est_titulaire": bool(pe["est_titulaire"]),
+              "fonction": v.get("fonction"), "organisation": v.get("organisation"),
+              "confiance": conf["niveau"] if conf else None,
+              "confiance_detail": ({"raison": conf["raison"], "source": conf["source"]} if conf else None),
+              "faits_non_certains": ["%s=%s (%s)" % (f["attribut"], f["valeur"], f["source"]) for f in incertains],
+              "derniere_interaction": p(v.get("derniere_interaction")),
+              "notes": [apercu(n["texte"], 300) for n in notes],
+              "style_validation": style_res["validation"] if style_res else None}
+    if hist:
+        sortie["historique"] = hist
+    return sortie
 
 
-def _style(pe, res):
+def _style(pe, res, hist=None):
     s = res["style"]
     portee = res.get("portee", "aucune")
     usage = i18n.t({"valide": "msg.services_preflight.style_valid",
@@ -251,11 +255,14 @@ def _style(pe, res):
         usage = i18n.t("msg.services_preflight.style_default", nom=pe["nom"]) + usage
     elif portee == "groupe" and res["validation"] != "aucun":
         usage = i18n.t("msg.services_preflight.style_group", nom=pe["nom"]) + usage
-    return {"personne": pe["nom"], "validation": res["validation"], "portee": portee, "lignes": res["lignes_utilisees"],
-            "tutoiement": s["tutoiement"], "registre": s["registre"], "longueur": s["longueur"], "emojis": s["emojis"],
-            "ouverture": s["ouverture"], "cloture": s["cloture"], "langue": s["langue"], "notes": s["notes"],
-            "exemples": s["exemples"], "confiance": s["confiance"],
-            "usage": usage}
+    sortie = {"personne": pe["nom"], "validation": res["validation"], "portee": portee, "lignes": res["lignes_utilisees"],
+              "tutoiement": s["tutoiement"], "registre": s["registre"], "longueur": s["longueur"], "emojis": s["emojis"],
+              "ouverture": s["ouverture"], "cloture": s["cloture"], "langue": s["langue"], "notes": s["notes"],
+              "exemples": s["exemples"], "confiance": s["confiance"],
+              "usage": usage}
+    if hist:
+        sortie["historique"] = hist
+    return sortie
 
 
 def _decisions(con, pids, canal_id, sujet_id, dossier_ids):
@@ -263,7 +270,9 @@ def _decisions(con, pids, canal_id, sujet_id, dossier_ids):
     if sujet_id is not None:
         filtres.append(("sujet", sujet_id))
     from .services_memoire import lignes_decisions
-    return [d for d in lignes_decisions(con, filtres) if d["portee"]]
+    decs = [d for d in lignes_decisions(con, filtres) if d["portee"]]
+    hist = historique_decisions(con, [d["id"] for d in decs])
+    return [dict(d, historique=hist[d["id"]]) if d["id"] in hist else d for d in decs]
 
 
 def _lecons(con, pids, sujet_id):
@@ -575,13 +584,14 @@ def cmd_ouvrir(con, args, ctx):
         LEFT JOIN dossier_personne dp ON dp.dossier_id=d.id WHERE d.etat NOT IN ('clos','abandonne') AND
         (dp.personne_id IN (%s) OR d.sujet_id IS ?) ORDER BY d.id""" % (",".join("?" * len(pids)) or "NULL"),
                           list(pids) + [sujet_id if sujet_id is not None else -1])
+    hist_pers = historique_personnes(con, [pe["id"] for pe in personnes], attributs=None)
     styles, fiches = [], []
     for pe in personnes:
         res = None
         if not pe["est_titulaire"]:
             res = ss.resoudre_pour(con, pe["id"], canal["id"], None, sujet_id)
-            styles.append(_style(pe, res))
-        fiches.append(_personne(con, pe, res))
+            styles.append(_style(pe, res, historique_style(con, res["lignes_utilisees"])))
+        fiches.append(_personne(con, pe, res, hist_pers.get(pe["id"])))
     garde = {x["type"] for x in depot.tous(con, "SELECT type FROM canal_garde WHERE canal_id=? AND valide_au IS NULL",
                                            (canal["id"],))}
     # un groupe sans garde montre ses membres relus (le titulaire doit voir à qui l'on répond avant de

@@ -9,7 +9,7 @@ from datetime import datetime
 
 from . import i18n
 from .erreurs import ErreurUsage
-from .noyau import depot, noms, temps
+from .noyau import depot, noms, temps, versions
 
 SOURCES_FAIT = ("dit_titulaire", "referentiel", "observe", "deduit", "suppose")
 SYSTEMES_LIEN_FIXES = ("bridge", "tracker", "forge", "web", "fichier")
@@ -711,6 +711,146 @@ def decision_lister(con, args, ctx):
     if args.get("portee"):
         filtres = [parse_portee(args["portee"])]
     return {"decisions": lignes_decisions(con, filtres, toutes=bool(args.get("toutes")))}
+
+
+# ---------------------------------------------------------------- repères de versions (visum#19)
+def _nom_attribut_historique(attribut):
+    """Public key name for a person fact attribute in `history` (known attributes in English, free ones as-is)."""
+    return i18n.nom_en("values", attribut) if attribut in ATTRIBUTS_CONNUS else attribut
+
+
+def historique_personnes(con, personne_ids, attributs=None):
+    """Thin SQL read: {personne_id: {field: marker}} for trust and facts with >= 3 versions (`remplace_id`).
+    `attributs`: fact attributes to include (e.g. ('fonction', 'organisation')); None = every fact of the person."""
+    ids = sorted({int(i) for i in (personne_ids or ()) if i is not None})
+    if not ids:
+        return {}
+    marques = ",".join("?" for _ in ids)
+    out = {}
+
+    confs = depot.tous(
+        con,
+        "SELECT id, personne_id, niveau, valide_au, remplace_id FROM confiance "
+        "WHERE personne_id IN (%s) ORDER BY id DESC" % marques,
+        ids,
+    )
+    confs_par_pers = {}
+    for r in confs:
+        confs_par_pers.setdefault(r["personne_id"], []).append(r)
+    for pid, rows in confs_par_pers.items():
+        cur = next((r for r in rows if r["valide_au"] is None), None)
+        if cur is None or cur["remplace_id"] is None:
+            continue
+        par_id = {r["id"]: r for r in rows}
+        chaine = versions.chaine_remplace(cur["id"], par_id, lambda r: i18n.nom_en("values", r["niveau"]))
+        m = versions.marqueur(chaine)
+        if m:
+            out.setdefault(pid, {})["trust"] = m
+
+    if attributs is None:
+        faits = depot.tous(
+            con,
+            "SELECT id, personne_id, attribut, valeur, valide_au, remplace_id FROM fait_personne "
+            "WHERE personne_id IN (%s) ORDER BY id DESC" % marques,
+            ids,
+        )
+    else:
+        attrs = list(attributs)
+        if not attrs:
+            return out
+        faits = depot.tous(
+            con,
+            "SELECT id, personne_id, attribut, valeur, valide_au, remplace_id FROM fait_personne "
+            "WHERE personne_id IN (%s) AND attribut IN (%s) ORDER BY id DESC"
+            % (marques, ",".join("?" for _ in attrs)),
+            ids + attrs,
+        )
+    faits_par_pers = {}
+    for r in faits:
+        faits_par_pers.setdefault(r["personne_id"], []).append(r)
+    ordre_base = ("fonction", "organisation")
+    for pid, rows in faits_par_pers.items():
+        par_id = {r["id"]: r for r in rows}
+        courants = {}
+        for r in rows:
+            if r["valide_au"] is None and r["attribut"] not in courants:
+                courants[r["attribut"]] = r
+        cles = sorted(courants, key=lambda a: (0, ordre_base.index(a)) if a in ordre_base else (1, a))
+        for attr in cles:
+            cur = courants[attr]
+            if cur["remplace_id"] is None:
+                continue
+            chaine = versions.chaine_remplace(cur["id"], par_id, lambda r: r["valeur"])
+            m = versions.marqueur(chaine)
+            if m:
+                out.setdefault(pid, {})[_nom_attribut_historique(attr)] = m
+    return out
+
+
+def historique_decisions(con, decision_ids):
+    """Thin SQL read: {decision_id: marker} for decisions with >= 3 versions (`remplace_id`)."""
+    ids = [int(i) for i in (decision_ids or ()) if i is not None]
+    if not ids:
+        return {}
+    rows = depot.tous(con, "SELECT id, texte, remplace_id FROM decision")
+    par_id = {r["id"]: r for r in rows}
+    out = {}
+    for did in ids:
+        cur = par_id.get(did)
+        if cur is None or cur["remplace_id"] is None:
+            continue
+        m = versions.marqueur(versions.chaine_remplace(did, par_id, lambda r: r["texte"]))
+        if m:
+            out[did] = m
+    return out
+
+
+def historique_lecons(con, lecon_ids):
+    """Thin SQL read: {lecon_id: marker} for lessons with >= 3 versions (inverted links in `historique`)."""
+    ids = [int(i) for i in (lecon_ids or ()) if i is not None]
+    if not ids:
+        return {}
+    liens = depot.tous(
+        con,
+        "SELECT ligne_id, apres FROM historique WHERE table_nom='lecon' AND champ='obsolete' "
+        "AND apres LIKE 'lecon:%' ORDER BY id ASC",
+    )
+    if not liens:
+        return {}
+    preds = versions.predecesseurs_lecons(liens)
+    if not any(lid in preds for lid in ids):
+        return {}
+    textes = {r["id"]: r["texte"] for r in depot.tous(con, "SELECT id, texte FROM lecon")}
+    out = {}
+    for lid in ids:
+        if lid not in preds:
+            continue
+        m = versions.marqueur(versions.chaine_lecon(lid, textes, preds))
+        if m:
+            out[lid] = m
+    return out
+
+
+def historique_style(con, ligne_ids):
+    """Thin SQL read: one-line marker for a resolved style's contributing rows with >= 3 versions (`remplace_id`)."""
+    ids = [int(i) for i in (ligne_ids or ()) if i is not None]
+    if not ids:
+        return None
+    rows = depot.tous(
+        con,
+        "SELECT id, tutoiement, registre, longueur, emojis, ouverture, cloture, langue, notes, statut, remplace_id "
+        "FROM style_titulaire",
+    )
+    par_id = {r["id"]: r for r in rows}
+    marqueurs = []
+    for lid in ids:
+        cur = par_id.get(lid)
+        if cur is None or cur["remplace_id"] is None:
+            continue
+        m = versions.marqueur(versions.chaine_remplace(lid, par_id, versions.resume_style))
+        if m:
+            marqueurs.append((lid, m))
+    return versions.marqueur_style(marqueurs)
 
 
 # ---------------------------------------------------------------- liens, sujets
