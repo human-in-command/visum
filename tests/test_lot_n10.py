@@ -78,8 +78,20 @@ class TestAnalyseEvenement(unittest.TestCase):
 
 class TestCorpsGraph(unittest.TestCase):
     def test_corps_reponse(self):
-        self.assertEqual(analyse.corps_reponse(), {"comment": "", "sendResponse": True})
-        self.assertEqual(analyse.corps_reponse("  Désolé  ", False), {"comment": "Désolé", "sendResponse": False})
+        # visum#71 : Graph refuse un `comment` non nul si `sendResponse` est faux ; sans commentaire, la clé est omise
+        self.assertEqual(analyse.corps_reponse(), {"sendResponse": True})
+        self.assertEqual(analyse.corps_reponse("   ", True), {"sendResponse": True})
+        self.assertEqual(analyse.corps_reponse(None, False), {"sendResponse": False})
+        self.assertEqual(analyse.corps_reponse("  Désolé  ", True), {"comment": "Désolé", "sendResponse": True})
+        with self.assertRaises(ValueError):
+            analyse.corps_reponse("  Désolé  ", False)
+
+    def test_reponse_non_envoyee_avec_commentaire_refusee_avant_graph(self):
+        self.assertTrue(connecteur.COMMENTAIRE_EXIGE_ENVOI)
+        with self.assertRaises(ValueError):
+            connecteur.requete_agenda("repondre", "decliner", "Désolé", False, {})
+        self.assertEqual(connecteur.requete_agenda("repondre", "decliner", None, False, {})["corps"],
+                         {"sendResponse": False})
 
     def test_chemins(self):
         self.assertEqual(analyse.chemin_reponse("accepter"), "accept")
@@ -125,10 +137,22 @@ def autorisation(event_id=None, action="agenda"):
 class TestEcrituresConnecteur(unittest.TestCase):
     def test_repondre(self):
         with mock.patch.object(graph, "poster", return_value=(202, {})) as p:
-            r = connecteur.repondre_evenement("AAA=", "decliner", "Pas dispo", False, autorisation=autorisation("AAA="))
+            r = connecteur.repondre_evenement("AAA=", "decliner", "Pas dispo", True, autorisation=autorisation("AAA="))
         self.assertEqual(r, {"http": 202})
         self.assertEqual(p.call_args.args[0], "/me/events/AAA%3D/decline")
-        self.assertEqual(p.call_args.args[1], {"comment": "Pas dispo", "sendResponse": False})
+        self.assertEqual(p.call_args.args[1], {"comment": "Pas dispo", "sendResponse": True})
+
+    def test_repondre_sans_envoi_ni_commentaire(self):
+        # visum#71 : Graph refuse un `comment` non nul quand `sendResponse` est faux
+        with mock.patch.object(graph, "poster", return_value=(202, {})) as p:
+            connecteur.repondre_evenement("AAA=", "decliner", None, False, autorisation=autorisation("AAA="))
+        self.assertEqual(p.call_args.args[1], {"sendResponse": False})
+
+    def test_repondre_commentaire_sans_envoi_refuse_sans_appel(self):
+        with mock.patch.object(graph, "poster", return_value=(202, {})) as p:
+            with self.assertRaises(connecteur.ErreurConnecteur):
+                connecteur.repondre_evenement("AAA=", "decliner", "Pas dispo", False, autorisation=autorisation("AAA="))
+        p.assert_not_called()
 
     def test_repondre_chemins(self):
         for rep, suffixe in (("accepter", "accept"), ("provisoire", "tentativelyAccept")):
@@ -636,9 +660,11 @@ class TestCommandes(unittest.TestCase):
             sa._champs({"debut": "bientôt"}, "modifier")
 
     def test_corps_graph_de_simulation(self):
-        c = sa._requete_prevue("repondre", "decliner", "Non merci", False, {})
+        c = sa._requete_prevue("repondre", "decliner", "Non merci", True, {})
         self.assertEqual(c, {"methode": "POST", "chemin": "/me/events/{id}/decline",
-                             "corps": {"comment": "Non merci", "sendResponse": False}})
+                             "corps": {"comment": "Non merci", "sendResponse": True}})
+        with self.assertRaises(ErreurUsage):          # visum#71 : commentaire sans envoi, refusé avant Graph
+            sa._requete_prevue("repondre", "decliner", "Non merci", False, {})
         self.assertEqual(sa._requete_prevue("supprimer", None, None, True, {})["methode"], "DELETE")
 
     def test_envoi_agenda_incertain_jamais_rejoue(self):

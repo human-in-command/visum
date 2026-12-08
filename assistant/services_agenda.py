@@ -979,6 +979,8 @@ def _ecriture(con, args, ctx, operation):
     reponse = args.get("reponse")
     commentaire = (args.get("commentaire") or "").strip() or None
     envoyer_reponse = not args.get("sans_envoyer_reponse")
+    if commentaire and not envoyer_reponse and getattr(conn, "COMMENTAIRE_EXIGE_ENVOI", False):
+        raise ErreurUsage(i18n.t("msg.services_agenda.comment_needs_send"))    # avant tout appel (visum#71)
     reunion = resoudre_invites(con, args, ctx) if operation == "reunion" else None
     champs = _champs(args, operation, reunion and reunion["invites"]) if operation in ("creer", "modifier", "reunion") else {}
     gid = ev["ref_evenement"] if ev else None

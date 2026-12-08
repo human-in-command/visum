@@ -678,6 +678,7 @@
   "msg.services_agenda.http_error": "{provider} answered HTTP {http} to the calendar write",
   "msg.services_agenda.ical_uid_ambiguous": "ical_uid \"{uid}\": {n} occurrences (ids {ids}); give the occurrence id (or --series for the whole series)",
   "msg.services_agenda.invitation_is_owner": "event #{id} is a block or a meeting of the owner: the official invitation is organized by someone else",
+  "msg.services_agenda.comment_needs_send": "a comment needs the response to be sent: drop --comment, or drop --no-reply-send",
   "msg.services_agenda.invitee_options_meeting_only": "--invitee / --optional / --no-teams only apply to a meeting (--operation meeting)",
   "msg.services_agenda.invitees_errors": "invitees: {errors}",
   "msg.services_agenda.invitees_mismatch": "invitees differ from those declared at opening (extra: {extra}; missing: {missing}): open a new pre-flight",
