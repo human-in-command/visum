@@ -1057,8 +1057,9 @@ def enregistrer_reactions(con, lot, resultat, now):
             con.execute("UPDATE message_reaction SET retiree_le=? WHERE id=?", (now, i))
             sortie["retirees"] += 1
     for bloc in resultat.get("reactions") or []:
-        con.execute("INSERT INTO curseur (systeme, cle, valeur, maj_le) VALUES ('reactions', ?, ?, ?) "
-                    "ON CONFLICT(systeme, cle) DO UPDATE SET valeur=excluded.valeur, maj_le=excluded.maj_le",
+        # shared by every account (compte_id = 0); the target must match UNIQUE (systeme, compte_id, cle) (#35)
+        con.execute("INSERT INTO curseur (systeme, compte_id, cle, valeur, maj_le) VALUES ('reactions', 0, ?, ?, ?) "
+                    "ON CONFLICT(systeme, compte_id, cle) DO UPDATE SET valeur=excluded.valeur, maj_le=excluded.maj_le",
                     (bloc["canal_ref"], now, now))
     return sortie
 
