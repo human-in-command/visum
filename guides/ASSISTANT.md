@@ -56,7 +56,7 @@
 - Read recent exchanges with the person: `visum exchanges --person P` (full text, all channels, direction labeled).
 - A mail marked `echo_of: N` is a notification ("X sent a message") repeating chat message N: read and answer N, never the mail. A reading filtered on one channel may carry `partial_reading`: the person wrote more recently elsewhere; read `exchanges --person P` before concluding nobody replied.
 - Pre-flight also returns them (`person_exchanges` block): it informs, never blocks.
-- `preflight confirm` and `propose` run a non-blocking **draft tone check** (`tone_check`: `score`, `threshold`, `alert`, `features`, `contributions`, `sample_size`) comparing the draft's structure and relative length against the account holder's own past messages in that channel type (with a Bayesian fallback when history is thin) and validated style rules. When `alert` is `true`, Visum emits a one-line warning and includes it in the proposal card — never blocking. Show the alert to the account holder; judging tone and plain-text formality remains human and agent judgment.
+- `preflight confirm` and `propose` run a non-blocking **draft tone check** (`tone_check`: `score`, `threshold`, `alert`, `features`, `contributions`, `sample_size`) comparing the draft's structure and relative length against the account holder's own past messages in that channel type (with a Bayesian fallback when history is thin) and validated style rules. When `alert` is `true`, Visum emits a one-line warning — never blocking. Show the alert to the account holder; judging tone and plain-text formality remains human and agent judgment.
 - The account holder's style: `visum style resolve --person P [--channel-type T] [--topic S]`.
   - only `validation: valid` is "their style";
   - `not_validated` is a hypothesis — state it as such;
@@ -72,7 +72,7 @@
 
 ## Replying on the account holder's behalf
 
-- **Propose by default**, after digging, for every message that calls for a reply.
+- **Propose by default**, after digging, for every message that calls for a reply. `propose` is the agent's tool: it records the draft and returns feedback (send mode, `tone_check`, burst) without posting any card to the account holder. Ask the account holder yourself through your own channel, then record their answer with `visum proposal decide`.
 - Every message calling for a reply gets a row in the register (`register note` or `propose`), with the judgment "auto YES/NO, because …", even when no action is taken.
 - **Zero automatic sends without a mandate.** `visum mode show` tells you what applies; the account holder decides case by case.
 - **One burst, one reply**: the wake waits for the conversation to settle; `propose` targets the last message of the burst (`--exact` to keep the requested message). A successful `send` or `mail reply` closes every `proposed` message the proposal covered (status `sent`, reason `burst_of_send #ID`), so earlier burst messages do not need to be closed by hand. If pre-flight reports `discussion_a_bouge`, read the new messages, reassess, and reconfirm.

@@ -73,7 +73,7 @@
   et répondre à N, jamais au mail. Une lecture filtrée sur un canal peut porter `partial_reading` : la personne a écrit
   plus récemment ailleurs ; lire `exchanges --person P` avant de conclure que personne n'a répondu.
 - Le pre-flight les rend aussi (bloc `person_exchanges`) : il informe, il ne bloque rien.
-- `preflight confirm` et `propose` exécutent une **alerte de ton** non bloquante (`tone_check` : `score`, `threshold`, `alert`, `features`, `contributions`, `sample_size`) qui compare la structure et la longueur relative du brouillon aux messages du titulaire dans ce type de discussion (avec repli bayésien quand l'historique est mince) et aux règles de style validées. Quand `alert` vaut `true`, Visum émet un avertissement d'une ligne et l'ajoute à la carte de proposition — jamais bloquant. Montrer l'alerte au titulaire ; le jugement sur le fond et sur le registre en texte nu reste celui de l'agent et du titulaire.
+- `preflight confirm` et `propose` exécutent une **alerte de ton** non bloquante (`tone_check` : `score`, `threshold`, `alert`, `features`, `contributions`, `sample_size`) qui compare la structure et la longueur relative du brouillon aux messages du titulaire dans ce type de discussion (avec repli bayésien quand l'historique est mince) et aux règles de style validées. Quand `alert` vaut `true`, Visum émet un avertissement d'une ligne — jamais bloquant. Montrer l'alerte au titulaire ; le jugement sur le fond et sur le registre en texte nu reste celui de l'agent et du titulaire.
 - Le style du titulaire : `visum style resolve --person P [--channel-type T] [--topic S]`.
   - seul `validation: valid` est « son style » ;
   - `not_validated` est une hypothèse, à dire comme telle ;
@@ -91,7 +91,7 @@
 
 ## Répondre au nom du titulaire
 
-- **Proposer par défaut**, en creusant, à chaque message qui appelle une réponse.
+- **Proposer par défaut**, en creusant, à chaque message qui appelle une réponse. `propose` est l'outil de l'agent : il enregistre le brouillon et rend ses retours (mode d'envoi, `tone_check`, rafale) sans jamais poser de carte au titulaire. Demande toi-même au titulaire sur ton propre canal, puis consigne sa réponse avec `visum proposal decide`.
 - Chaque message qui appelle une réponse a une ligne au registre (`register note` ou `propose`), avec le jugement
   « auto OUI/NON, car … », même sans action.
 - **Zéro envoi automatique hors mandat.** `visum mode show` dit ce qui s'applique ; le titulaire tranche au cas par cas.

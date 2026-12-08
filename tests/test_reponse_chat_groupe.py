@@ -286,26 +286,5 @@ class TestMembresDuChat(unittest.TestCase):
         self.assertEqual(attendus, ["titulaire@x.fr"])
 
 
-# --------------------------------------------------------------------- la question au titulaire montre les membres (pur)
-
-class TestQuestionMontreLesMembres(unittest.TestCase):
-    MESSAGE = {"id": 551, "recu_le": "2026-11-20T10:16:00Z", "auteur_nom": "Ulrich Tessard",
-               "corps_texte": "On se voit ce matin ?"}
-
-    def question(self, membres=None):
-        mode_ = mode()
-        return se.composer_question(476, self.MESSAGE, "Point Titulaire", "Ulrich Tessard", "Oui, à 11h.", mode_,
-                                    "oui", "réponse simple", membres_groupe=membres)
-
-    def test_sans_membres_rien_de_nouveau(self):
-        self.assertNotIn("Membres", self.question())
-
-    @_en_francais
-    def test_avec_membres_la_question_les_liste(self):
-        q = self.question(membres=["titulaire@x.fr", "ulrich.tessard@x.fr"])
-        self.assertIn("Membres", q)
-        self.assertIn("ulrich.tessard@x.fr", q)
-
-
 if __name__ == "__main__":
     unittest.main()
