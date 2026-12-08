@@ -92,7 +92,6 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 |---|---|
 | Où en est-on | `state` (droits réels du jeton, collecte, mandats, réveils), `to-handle [--checkpoint [8h\|13h\|17h]]` (lecture pure), `checkpoint close [--checkpoint 8h\|13h\|17h]` |
 | Après un réveil | `wakeup show N` (premier appel ; motif `owner` : les messages du titulaire dans le chat de notes, texte intégral, à qui répondre par `send --message ID --text …`, marqué), `wakeup close N --follow-up acted\|nothing` (sur un réveil `checkpoint` : clôt aussi le point), `wakeup list` |
-| Essai du réveil tiré | `wakeup pull [--message M]` : **en premier** à chaque échéance d'un réveil périodique de l'agent ; classe une fois chaque réveil de la collecte de plus de 2 min : `vu_par_signe` (déjà pris en compte) ou `rate_par_signe` (pas encore, avec son âge = le retard rattrapé) ; l'échéance prend la pire issue (`nothing` sinon) et rend les réveils à lire. Écrit une ligne `history` (`reveil_tire`), ne touche aucun réveil. `wakeup pull-summary [--since AAAA-MM-JJ]` (lecture pure) : issues, ratés, délai du signe quand il a suffi, échéances manquées (plus de 15 min d'écart dans le créneau). `welcome` rend `test_wakeup_fired` (dernière échéance, `to_verify`). Le signe ne change pas. Module pur `noyau/tire.py`, service `services_tire.py` |
 | Lire | `message show ID [--fresh]`, `message search TEXTE`, `attachment read ID`, `context message\|person\|case ID` |
 | Qualifier | `message qualify ID --status … --topic … --case … --retry …` |
 | Personnes | `person search TEXTE` (dictée tolérée), `show`, `add`, `alias`, `fact`, `trust` |
@@ -145,7 +144,6 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
   fichier est refusé. Un fichier **non partagé avec le titulaire** (403/404 sur le lien) est dit tel quel, sans contournement ;
 - `message show ID --fresh` : sur un id Graph périmé seulement, la remise à jour de l'id décrite ci-dessus écrit en base ;
 - `report deliveries` **sans** `--reading` : marque les envois rapportés (avec `--reading` : lecture pure) ;
-- `wakeup pull` : écrit la trace de l'échéance (`history`, `reveil_tire`), rien d'autre ;
 - la première ouverture d'une base d'un schéma plus ancien applique les migrations (`PRAGMA user_version`), une fois.
 
 Gestes d'écriture explicites qui remplacent les écritures cachées : `checkpoint close [--checkpoint 8h|13h|17h]` (défaut : le point courant)
@@ -579,7 +577,7 @@ assistant/noyau/               cœur pur (aucune entrée-sortie) :
                                  regles.py, preflight.py, mail.py, agenda.py, chat.py, membres.py,
                                  reactions.py, echanges.py, style.py, recherche.py, qualification.py,
                                  apprentissage.py, fusion.py, inventaire.py, routage.py, espaces.py,
-                                 emetteur.py, texte.py, temps.py, noms.py, tire.py
+                                 emetteur.py, texte.py, temps.py, noms.py
 assistant/connecteurs/         __init__.py (espaces, comptes, connecteur d'un compte), base.py (contrat),
                                registre.py (connecteurs connus, connecteur par défaut)
 assistant/connecteurs/m365/    auth, connexion, graph, analyse (pur), connecteur
