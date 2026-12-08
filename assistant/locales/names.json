@@ -807,6 +807,8 @@
   "messages_inseres": "inserted_messages",
   "messages_lus": "read_messages",
   "messages_nouveaux": "new_messages",
+  "messages_ouverts": "open_messages",
+  "messages_qualifies": "qualified_messages",
   "messages_recents": "recent_messages",
   "messages_reportes": "postponed_messages",
   "messages_titulaire": "owner_messages",

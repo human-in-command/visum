@@ -92,7 +92,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 | Besoin | Commandes |
 |---|---|
 | Où en est-on | `state` (droits réels du jeton, collecte, mandats, réveils), `to-handle [--checkpoint [8h\|13h\|17h]]` (lecture pure), `checkpoint close [--checkpoint 8h\|13h\|17h]` |
-| Après un réveil | `wakeup show N` (premier appel ; motif `owner` : les messages du titulaire dans le chat de notes, texte intégral, à qui répondre par `send --message ID --text …`, marqué), `wakeup close N --follow-up acted\|nothing` (sur un réveil `checkpoint` : clôt aussi le point), `wakeup list` |
+| Après un réveil | `wakeup show N` (premier appel ; motif `owner` : les messages du titulaire dans le chat de notes, texte intégral, à qui répondre par `send --message ID --text …`, marqué), `wakeup close N --follow-up acted\|nothing [--messages ignored\|closed\|…] [--dry-run]` (rend `open_messages` ; avec `--messages`, qualifie dans la même passe les messages encore ouverts du réveil avec les statuts et l'historique de `message qualify --status` et le motif `wakeup_closed`, réversible par message ; sur un réveil `checkpoint` : clôt aussi le point), `wakeup list` |
 | Lire | `message show ID [--fresh]`, `message search TEXTE`, `attachment read ID`, `context message\|person\|case ID` |
 | Qualifier | `message qualify ID --status … --topic … --case … --retry …` |
 | Personnes | `person search TEXTE` (dictée tolérée), `show`, `add`, `alias`, `fact`, `trust` |
