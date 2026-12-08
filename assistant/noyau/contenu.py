@@ -276,6 +276,7 @@ def _detecter_balisage(original, sans_marques, cible):
     surface_base = _masquer(sans_marques, (_RE_URL, _RE_ANGLE_ADDR))
     sans_fences = _masquer(surface_base, (_RE_CODE_FENCE,))
     sans_code = _masquer(sans_fences, (_RE_INLINE_CODE,))
+    sans_code_avec_urls = _masquer(sans_marques, (_RE_CODE_FENCE, _RE_INLINE_CODE))
     sans_gras = _masquer(sans_code, (_MARKUP_REGEXES["bold"],))
 
     trouves = []
@@ -285,6 +286,8 @@ def _detecter_balisage(original, sans_marques, cible):
             src = surface_base
         elif genre == "inline_code":
             src = sans_fences
+        elif genre == "link":
+            src = sans_code_avec_urls
         elif genre == "italic":
             src = sans_gras
         else:
