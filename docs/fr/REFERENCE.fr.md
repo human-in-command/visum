@@ -480,6 +480,21 @@ ne peuvent plus diverger.
   Refusé / Provisoire, corps vide) est `informational` même si une règle d'urgence vise son expéditeur, car elle n'écrit
   rien. Une réponse avec commentaire reste un message ordinaire.
   Une clôture écrite par `code` (`covered_by_reply`, `burst_of_send`, réaction) se lit comme une couverture.
+- **Échos de notification (visum#69, `noyau/echos.py`, pur)** : une plateforme de chat envoie aussi un mail de
+  notification pour un message que Visum a déjà collecté dans le chat (« X a envoyé un message », « X vous a mentionné »,
+  récapitulatifs d'activité). Un mail d'un expéditeur de notification connu d'une plateforme dont les chats sont collectés
+  (Microsoft Teams : son expéditeur de notification no-reply) est relié à son **original** quand un message de chat collecté de
+  cette plateforme correspond : reçu de 24 h avant le mail à 10 min après, son texte commençant par la première ligne du
+  mail (lettres et chiffres seuls : espaces, ponctuation, emoji et caractères invisibles sont ignorés), de la personne
+  que nomme l'objet ou le nom d'expéditeur (« X sent a message », « X a envoyé un message », « X dans Teams » ; un
+  récapitulatif qui ne nomme personne exige un extrait d'au moins 8 lettres). Le plus proche dans le temps l'emporte.
+  Le lien est **dérivé à la lecture, rien n'est écrit** : l'écho est `informational`, cause `notification_echo`,
+  `echo_of: <id de l'original>` dans `to-handle --why`, et `message show`, `search` et `exchanges` le marquent `echo_of` ;
+  l'original porte le vrai état. Une notification sans original collecté reste un message ordinaire.
+- **Lecture partielle** : `exchanges` filtré sur un canal, un espace, un compte ou un outil, et `search --person P` avec un
+  tel filtre, ajoutent `partial_reading`, une ligne, quand la même personne a un échange plus récent hors du filtre
+  (« échange plus récent avec X dans one_on_one_chat (…) hors de ce filtre : voir `exchanges --person X` »). La lecture
+  filtrée n'est pas refusée.
 - **Réponses de réunion (`message.meeting_response`, migration 29)** : le connecteur Microsoft 365 marque à la collecte un
   élément de type `eventMessageResponse` (`accepted`, `declined`, `tentative`, ou `unknown` quand Graph n'en donne pas la
   nature) ; une réponse nue ne reçoit aucune urgence et ne réveille pas. Un mail collecté avant la colonne se reconnaît à
@@ -703,7 +718,7 @@ visum/                         point d'entrée public de la CLI (`visum`, `pytho
 assistant/noyau/               cœur pur (aucune entrée-sortie) :
                                  schema.py (migrations), depot.py (seul chemin d'écriture en base),
                                  regles.py, preflight.py, mail.py, agenda.py, chat.py, membres.py,
-                                 reactions.py, triage.py, conversations.py, echanges.py, style.py, tone.py, recherche.py, qualification.py,
+                                 reactions.py, triage.py, conversations.py, echos.py, echanges.py, style.py, tone.py, recherche.py, qualification.py,
                                  apprentissage.py, fusion.py, inventaire.py, routage.py, espaces.py,
                                  emetteur.py, texte.py, temps.py, noms.py, versions.py, nouveautes.py
 assistant/connecteurs/         __init__.py (espaces, comptes, connecteur d'un compte), base.py (contrat),

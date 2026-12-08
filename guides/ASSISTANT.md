@@ -38,6 +38,7 @@
 ## Before proposing a tone
 
 - Read recent exchanges with the person: `visum exchanges --person P` (full text, all channels, direction labeled).
+- A mail marked `echo_of: N` is a notification ("X sent a message") repeating chat message N: read and answer N, never the mail. A reading filtered on one channel may carry `partial_reading`: the person wrote more recently elsewhere; read `exchanges --person P` before concluding nobody replied.
 - Pre-flight also returns them (`person_exchanges` block): it informs, never blocks.
 - `preflight confirm` and `propose` run a non-blocking **draft tone check** (`tone_check`: `score`, `threshold`, `alert`, `features`, `contributions`, `sample_size`) comparing the draft's structure and relative length against the account holder's own past messages in that channel type (with a Bayesian fallback when history is thin) and validated style rules. When `alert` is `true`, Visum emits a one-line warning and includes it in the proposal card — never blocking. Show the alert to the account holder; judging tone and plain-text formality remains human and agent judgment.
 - The account holder's style: `visum style resolve --person P [--channel-type T] [--topic S]`.
