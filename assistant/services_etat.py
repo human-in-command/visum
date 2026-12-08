@@ -22,6 +22,7 @@ apercu = mem.apercu
 
 STATUTS_MESSAGE = ("nouveau", "a_lire", "a_repondre", "propose", "envoye", "clos", "ignore")
 STATUTS_OUVERTS = ("nouveau", "a_lire", "a_repondre", "propose")
+RAISON_REVEIL_CLOS = "wakeup_closed"
 RANG_URGENCE = {"immediate": 0, "point": 1, "aucune": 2}
 DOSSIER_PIECES = plateforme.dossier_pieces()      # Windows : %LOCALAPPDATA%\\assistant\\pieces
 
@@ -44,6 +45,33 @@ def cle_tri_a_traiter(m):
 
 def trier_a_traiter(messages):
     return sorted(messages, key=cle_tri_a_traiter)
+
+
+def selectionner_messages_reveil_ouverts(messages, ids_reveil=None, statut_cible=None):
+    """Messages d'un réveil encore ouverts (`STATUTS_OUVERTS`), prêts à être qualifiés à `statut_cible` (pur).
+
+    - Si `ids_reveil` est fourni, ne retient que les messages dont l'`id` appartient à cet ensemble.
+    - Ne retient que les messages dont le statut est dans `STATUTS_OUVERTS` (jamais clos, envoyés ou ignorés).
+    - Si `statut_cible` est fourni, écarte les messages qui portent déjà ce statut (rien à réécrire).
+    - Dédoublonne par `id` en gardant l'ordre d'arrivée.
+    """
+    autorises = set(ids_reveil) if ids_reveil is not None else None
+    vus = set()
+    sortie = []
+    for m in messages or ():
+        mid = m.get("id")
+        if mid is None or mid in vus:
+            continue
+        if autorises is not None and mid not in autorises:
+            continue
+        vus.add(mid)
+        statut = m.get("statut")
+        if statut not in STATUTS_OUVERTS:
+            continue
+        if statut_cible is not None and statut == statut_cible:
+            continue
+        sortie.append(m)
+    return sortie
 
 
 def bornes_jour_paris(maintenant_iso):
@@ -345,15 +373,44 @@ def _point_du_reveil(con, r):
     return (h and h["apres"]) or temps.point_courant(r["le"])
 
 
+def _qualifier_statut_message(con, message, statut, ctx, *, raison=None, parole_id=None, le=None):
+    """Chemin d'écriture unique du statut d'un message (`message_statut` + cache `message.statut`). Rend True si écrit."""
+    if not statut or statut == message["statut"]:
+        return False
+    depot.ajouter_etat(con, "message_statut", "message_id", message["id"], statut, par=ctx.par,
+                       raison=raison, parole_id=parole_id, le=le or ctx.maintenant())
+    return True
+
+
 def reveil_clore(con, args, ctx):
     r = _reveil(con, args["numero"])
-    changes = {"suite": args["suite"]}
-    if r["pris_en_compte_le"] is None:
-        changes["pris_en_compte_le"] = ctx.maintenant()
-    with depot.transaction(con):
-        depot.modifier(con, "reveil", r["id"], changes, par=ctx.par)
-    sortie = {"reveil": r["id"], "suite": args["suite"]}
-    if r["motif"] == "point":
+    a_sec = bool(args.get("a_sec"))
+    statut_messages = args.get("messages")
+    lignes = depot.tous(con, """SELECT m.id, m.statut FROM reveil_message rm JOIN message m ON m.id=rm.message_id
+        WHERE rm.reveil_id=? ORDER BY m.recu_le, m.id""", (r["id"],))
+    ids_reveil = [m["id"] for m in lignes]
+    ouverts = selectionner_messages_reveil_ouverts(lignes, ids_reveil)
+    a_qualifier = (selectionner_messages_reveil_ouverts(lignes, ids_reveil, statut_cible=statut_messages)
+                   if statut_messages else [])
+    if not a_sec:
+        maintenant = ctx.maintenant()
+        changes = {"suite": args["suite"]}
+        if r["pris_en_compte_le"] is None:
+            changes["pris_en_compte_le"] = maintenant
+        with depot.transaction(con):
+            depot.modifier(con, "reveil", r["id"], changes, par=ctx.par)
+            if statut_messages:
+                for m in a_qualifier:
+                    _qualifier_statut_message(con, m, statut_messages, ctx, raison=RAISON_REVEIL_CLOS, le=maintenant)
+    restants_ouverts = len(ouverts) if (not statut_messages or statut_messages in STATUTS_OUVERTS) else 0
+    sortie = {"reveil": r["id"], "suite": args["suite"], "messages_ouverts": restants_ouverts}
+    if a_sec:
+        sortie["a_sec"] = True
+    if statut_messages:
+        sortie["message_statut"] = statut_messages
+        sortie["raison"] = RAISON_REVEIL_CLOS
+        sortie["messages_qualifies"] = len(a_qualifier)
+    if not a_sec and r["motif"] == "point":
         sortie["point_clos"] = clore_point(con, ctx, _point_du_reveil(con, r), r["le"])
     return sortie
 
@@ -536,9 +593,7 @@ def message_qualifier(con, args, ctx):
     parole_id = mem._parole(con, ctx, args.get("parole"))
     with depot.transaction(con):
         modifies = depot.modifier(con, "message", m["id"], changements, par=ctx.par, parole_id=parole_id) if changements else []
-        if args.get("statut") and args["statut"] != m["statut"]:
-            depot.ajouter_etat(con, "message_statut", "message_id", m["id"], args["statut"], par=ctx.par,
-                               raison=args.get("raison"), parole_id=parole_id, le=ctx.maintenant())
+        if _qualifier_statut_message(con, m, args.get("statut"), ctx, raison=args.get("raison"), parole_id=parole_id):
             modifies.append("statut")
     apres = depot.un(con, "SELECT statut, sujet_id, dossier_id, echeance_relance FROM message WHERE id=?", (m["id"],))
     return {"id": m["id"], "modifies": modifies, "statut": apres["statut"], "sujet_id": apres["sujet_id"],
@@ -711,8 +766,12 @@ COMMANDES = [
      "args": [], "fn": etat},
     {"nom": "reveil voir", "aide": "first call after a wake-up: reason, messages, short context; marks as acknowledged",
      "args": [("numero", {})], "fn": reveil_voir},
-    {"nom": "reveil clore", "aide": "close a wake-up (acted or nothing to do)",
-     "args": [("numero", {}), ("--suite", {"required": True, "choices": ("agi", "rien")})], "fn": reveil_clore},
+    {"nom": "reveil clore", "aide": "close a wake-up (acted or nothing to do); optionally qualify its open messages",
+     "args": [("numero", {}), ("--suite", {"required": True, "choices": ("agi", "rien")}),
+              ("--messages", {"choices": STATUTS_MESSAGE,
+                              "help": "qualify open messages of this wake-up with this status (reason: wakeup_closed)"}),
+              ("--a-sec", {"action": "store_true", "help": "dry run: show the counts without writing"})],
+     "fn": reveil_clore},
     {"nom": "point clore", "aide": "close a check-in (8h, 13h, 17h; default current): advances `point_precedent` and "
                                    "marks automatic sends as reported; no-op if already closed",
      "args": [("--point", {"choices": ("8h", "13h", "17h", "courant"), "default": "courant"})], "fn": point_clore},

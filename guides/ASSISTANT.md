@@ -89,7 +89,7 @@
 
 - Memory lives in the database: `log`, `decision`, `lesson`, `note`, `case`, `person fact`.
 - Sensitive data (relational, family) exists **only** in the local database: never in a file, ticket, or third-party tool.
-- Measure wake usefulness (`wakeup close N --follow-up acted|nothing`) and propose tightening rules that wake for nothing.
+- Measure wake usefulness (`wakeup close N --follow-up acted|nothing`) and propose tightening rules that wake for nothing. Without `--messages`, the result reports `open_messages`; pass `--messages ignored` (or another `message qualify --status` value, with `--dry-run` first if unsure) to qualify the wake-up's still-open messages in the same step (reason `wakeup_closed`, reversible per message) so busy group chats do not come back on the next wake-up.
 
 ## People
 

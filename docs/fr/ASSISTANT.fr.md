@@ -108,7 +108,7 @@
 
 - La mémoire est dans la base : `log`, `decision`, `lesson`, `note`, `case`, `person fact`.
 - Une donnée sensible (relationnel, famille) n'existe **que** dans la base locale : jamais dans un fichier, un ticket, un outil tiers.
-- Mesurer l'utilité des réveils (`wakeup close N --follow-up acted|nothing`) et proposer au titulaire de resserrer ceux qui réveillent pour rien.
+- Mesurer l'utilité des réveils (`wakeup close N --follow-up acted|nothing`) et proposer au titulaire de resserrer ceux qui réveillent pour rien. Sans `--messages`, le résultat indique `open_messages` ; passer `--messages ignored` (ou un autre statut de `message qualify --status`, avec `--dry-run` au besoin) qualifie dans la même passe les messages encore ouverts du réveil (motif `wakeup_closed`, réversible par message) pour éviter qu'un groupe actif ne revienne au réveil suivant.
 
 ## Personnes
 
