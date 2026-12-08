@@ -1614,6 +1614,7 @@
   "msg.services_apprentissage.reset": "review counter reset",
   "msg.services_apprentissage.reset_with_cooldown": "review counter reset; the unresolved signals presented are in cooldown for {jours} d",
   "msg.services_canal.calendar_not_conversation": "a calendar is not a conversation: no message, no wake-up to bring forward",
+  "msg.services_canal.list_truncated": "showing {shown} of {total}, use --limit",
   "msg.services_canal.not_reactive": "channel {id} ({type}): {raison}",
   "msg.services_canal.notes_already_immediate": "the owner's notes chat already wakes up without waiting (reason `owner`)",
   "msg.services_canal.outside_window": "outside the window (working days, {debut}h-{fin}h, local time): collection only wakes up for the notes chat; reactive mode only takes effect within the window",

@@ -1028,3 +1028,10 @@ def phase_compte_rendu(phase, supervision_mandat):
     if phase == "croisiere":
         return {"apres_chaque": False, "quotidien": False, "hebdo": True}
     return {"apres_chaque": True, "quotidien": True, "hebdo": False}
+
+
+def info_troncature(affiches, total):
+    """Truncation summary for a capped listing -> `{"total": int, "tronque": bool}`."""
+    n = max(0, int(affiches))
+    m = max(0, int(total))
+    return {"total": m, "tronque": n < m}

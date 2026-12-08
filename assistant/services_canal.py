@@ -19,16 +19,21 @@ def canal_lister(con, args, ctx):
     if args.get("cherche"):
         ou.append("(c.titre LIKE ? OR c.ref_externe LIKE ?)")
         p += ["%" + args["cherche"] + "%"] * 2
+    where = " AND ".join(ou)
+    total = depot.un(con, "SELECT COUNT(*) AS n FROM canal c WHERE %s" % where, p)["n"]
     lignes = depot.tous(con, """SELECT c.id, c.systeme, c.type, c.titre, c.ref_externe, c.chaud_jusqu_a, c.reactif_jusqu_a,
         (SELECT COUNT(*) FROM message m WHERE m.canal_id=c.id) AS messages,
         (SELECT MAX(recu_le) FROM message m WHERE m.canal_id=c.id) AS dernier
-        FROM canal c WHERE %s ORDER BY dernier DESC LIMIT ?""" % " AND ".join(ou), p + [args.get("limite", 30)])
+        FROM canal c WHERE %s ORDER BY dernier DESC LIMIT ?""" % where, p + [args.get("limite", 30)])
     for x in lignes:
         x["dernier_paris"] = temps.heure_locale(x.pop("dernier")) if x["dernier"] else None
         x["chaud"] = bool(x.pop("chaud_jusqu_a"))
-        x["reactif"] = regles.est_reactif(x.pop("reactif_jusqu_a"), ctx.maintenant())     # 
+        x["reactif"] = regles.est_reactif(x.pop("reactif_jusqu_a"), ctx.maintenant())
         x["ref_externe"] = x["ref_externe"][:40]
-    return {"canaux": lignes}
+    info = regles.info_troncature(len(lignes), total)
+    if info["tronque"]:
+        ctx.avertir(i18n.t("msg.services_canal.list_truncated", shown=len(lignes), total=info["total"]))
+    return {"canaux": lignes, "total": info["total"], "tronque": info["tronque"]}
 
 
 def canal_poser(con, args, ctx):
