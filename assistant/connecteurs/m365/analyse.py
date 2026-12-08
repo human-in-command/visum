@@ -145,6 +145,9 @@ _RE_BR = re.compile(r"<br\b[^>]*>", re.I)
 _RE_PUCE = re.compile(r"<li\b[^>]*>", re.I)
 _RE_BLOC = re.compile(r"</?(?:p|div|li|h[1-6]|tr|table|ul|ol|blockquote|pre|hr)\b[^>]*>", re.I)
 _SOUPLE = "\x00"   # limite de bloc : un retour à la ligne, sauf s'il y en a déjà un
+_PUCE = "\x01"     # début d'élément de liste : « - » suivi du texte de l'élément, sur la même ligne (visum#73)
+_FIN_PUCE = "\x02"  # fin d'élément de liste (`</li>`) : une limite de bloc, qui dit aussi si l'élément était vide
+_RE_FIN_PUCE = re.compile(r"</li\s*>", re.I)
 # Bloc dont le seul contenu est une espace insécable (`<p>&nbsp;</p>`, la ligne vide d'Outlook) : une ligne vide.
 _RE_BLOC_INSECABLE = re.compile(r"(?<=\x00)[^\S\n\xa0]*\xa0[^\S\n]*(?=\x00)")
 
@@ -165,22 +168,28 @@ def _lignes(t):
 def texte_simple(html):
     """`<p>ok&nbsp;&amp;</p>` -> `ok &` : balises (et blocs style/script) retirées, entités décodées, espaces fusionnés,
     STRUCTURE gardée (visum#67) : une limite de bloc (`<p>`, `<div>`, titre, ligne de tableau…) ou un `<br>` donne un
-    retour à la ligne, `<li>` donne « - » en début de ligne ; les limites de bloc qui se suivent n'en font qu'un, un
+    retour à la ligne, `<li>` donne « - » en début de ligne, suivi du texte de l'élément même s'il est dans un bloc
+    (`<li><p>un</p></li>` -> `- un`, visum#73), un `<li>` vide ne laisse rien ; les limites de bloc qui se suivent n'en font qu'un, un
     `<br>` en plus ou un bloc fait d'une espace insécable (`<p>&nbsp;</p>`) marque une ligne vide, et les lignes vides consécutives sont réduites à une. Les blancs du source
     HTML ne comptent pas. Une balise `<emoji alt="X">` (Teams) est rendue par `X`."""
-    t = (html or "").replace(_SOUPLE, "")
+    t = re.sub(r"[\x00-\x02]", "", html or "")
     t = _RE_BLOCS_MUETS.sub(" ", t)
     t = _RE_EMOJI.sub(_emoji_vers_texte, t)
     t = re.sub(r"\s+", " ", t)
     t = _RE_BR.sub("\n", t)
-    t = _RE_PUCE.sub(_SOUPLE + "- ", t)
+    t = _RE_PUCE.sub(_SOUPLE + _PUCE, t)
+    t = _RE_FIN_PUCE.sub(_FIN_PUCE, t)
     t = _RE_BLOC.sub(_SOUPLE, t)
     t = _RE_BALISES.sub(" ", t)
     t = _html.unescape(t)
     t = _RE_BLOC_INSECABLE.sub("\n", t)
     t = re.sub(r"[^\S\n]+", " ", t)
-    t = re.sub(r" *([\n\x00]) *", r"\1", t)
-    t = re.sub(r"\x00+", _SOUPLE, t)
+    t = re.sub(r" *([\n\x00-\x02]) *", r"\1", t)
+    # un élément vide (que des limites entre `<li>` et `</li>`) ne laisse rien ; un élément qui enveloppe un bloc
+    # (`<li><p>un</p>`, `<li><br>un`) garde son texte sur la ligne de la puce : les limites qui suivent la puce sont absorbées
+    t = re.sub(r"\x01[\x00\n]*\x02", _SOUPLE, t)
+    t = re.sub(r"\x01[\x00\n]*", "- ", t)
+    t = re.sub(r"[\x00\x02]+", _SOUPLE, t)
     t = t.replace("\n" + _SOUPLE, "\n").replace(_SOUPLE, "\n")
     return _lignes(t)
 

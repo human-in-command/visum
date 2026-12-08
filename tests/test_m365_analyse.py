@@ -96,6 +96,31 @@ class TestTexte(unittest.TestCase):
     def test_emoji_teams_dans_une_liste(self):
         self.assertEqual(a.texte_simple('<ul><li>ok <emoji alt="👍"></emoji></li></ul>'), "- ok 👍")
 
+    # ---- éléments de liste qui enveloppent un bloc (visum#73) ----
+    def test_element_de_liste_avec_paragraphe_ou_div(self):
+        self.assertEqual(a.texte_simple("<p>Points :</p><ul><li><p>un</p></li><li><div>deux</div></li></ul>"),
+                         "Points :\n- un\n- deux")
+
+    def test_element_de_liste_outlook(self):
+        html = ('<ol style="margin-top:0cm"><li class="MsoListParagraph" style="margin-left:0cm">'
+                '<p class="MsoListParagraph"><span lang="FR">premier<o:p></o:p></span></p></li>'
+                '<li class="MsoListParagraph"><p class="MsoListParagraph"><span>second</span></p></li></ol>')
+        self.assertEqual(a.texte_simple(html), "- premier\n- second")
+
+    def test_element_de_liste_vide_ne_laisse_rien(self):
+        self.assertEqual(a.texte_simple("<ul><li></li><li>x</li><li> <p>&nbsp;</p> </li></ul><p>fin</p>"), "- x\nfin")
+
+    def test_element_de_liste_br_en_tete_et_imbrique(self):
+        self.assertEqual(a.texte_simple("<ul><li><br>x</li><li>a<ul><li><p>b</p></li></ul></li></ul>"), "- x\n- a\n- b")
+
+    def test_element_a_deux_paragraphes(self):
+        self.assertEqual(a.texte_simple("<ul><li><p>un</p><p>suite</p></li></ul>"), "- un\nsuite")
+
+    def test_relecture_d_un_mail_a_liste_en_blocs(self):
+        # mail stocké à plat avant #67 : la relecture le restaure au lieu de le dire « modifié à la source »
+        body = {"contentType": "html", "content": "<p>Points</p><ul><li><p>un</p></li><li><div>deux</div></li></ul>"}
+        self.assertEqual(a.decision_corps_relu("Points un deux", body), ("reecrit", "Points\n- un\n- deux"))
+
     def test_corps_texte_brut_garde_ses_lignes(self):
         body = {"contentType": "text", "content": "Bonjour,\r\n\r\n\r\n- un   point\r\n- deux  \n\nFin"}
         self.assertEqual(a._corps(body), "Bonjour,\n\n- un point\n- deux\n\nFin")
