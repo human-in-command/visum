@@ -177,6 +177,13 @@ class TestReferenceEtScoring(unittest.TestCase):
         vals = [strong["contributions"][f] for f in strong["features"]]
         self.assertEqual(vals, sorted(vals, reverse=True))
 
+    def test_bullet_list_alone_in_one_to_one_chat_alerts(self):
+        draft = "Voici les points :\n- lot A valide\n- lot B demain"
+        res = tone.evaluer_ton(draft, canal_type="chat_1a1", historique=OWNER_CHAT_HISTORY)
+        self.assertTrue(res["alert"], res)
+        self.assertGreaterEqual(res["score"], tone.ALERT_THRESHOLD)
+        self.assertEqual(set(res["features"]), {"bullets", "colon_list"})
+
     def test_same_structured_draft_in_email_does_not_alert_when_owner_uses_bullets(self):
         res = tone.evaluer_ton(
             OFF_TONE_MODERATE,
@@ -271,7 +278,7 @@ class TestReferenceEtScoring(unittest.TestCase):
 class TestAvertissementEtSortie(_LangueEN):
     def test_warning_one_line_en_and_fr(self):
         self.assertIsNone(tone.avertissement(None))
-        self.assertIsNone(tone.avertissement({"score": 0.1, "threshold": 0.4, "alert": False, "features": []}))
+        self.assertIsNone(tone.avertissement({"score": 0.1, "threshold": 0.3, "alert": False, "features": []}))
         res = tone.evaluer_ton(OFF_TONE_STRONG, canal_type="chat_1a1", historique=OWNER_CHAT_HISTORY)
         w_en = tone.avertissement(res)
         self.assertIsNotNone(w_en)
