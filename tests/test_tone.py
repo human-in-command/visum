@@ -6,7 +6,7 @@ import unittest
 from contextlib import ExitStack
 from unittest.mock import MagicMock, patch
 
-from assistant import i18n, services_chat, services_envoi as se, services_preflight as sp, services_regles as sr
+from assistant import i18n, services_envoi as se, services_preflight as sp, services_regles as sr
 from assistant import services_style as ss, sortie
 from assistant.cli import Contexte
 from assistant.noyau import depot, schema, tone
@@ -353,23 +353,6 @@ class TestWiringSansBase(_LangueEN):
         self.assertEqual(params[0], "chat_1a1")
         self.assertEqual(params[1], 2)
 
-    def test_composer_question_shows_alert_line_when_alerted(self):
-        res_alert = tone.evaluer_ton(OFF_TONE_STRONG, canal_type="chat_1a1", historique=OWNER_CHAT_HISTORY)
-        res_ok = tone.evaluer_ton("Ok merci", canal_type="chat_1a1", historique=OWNER_CHAT_HISTORY)
-        msg = {"id": 42, "auteur_nom": "Nadia", "recu_le": "2026-12-08T10:00:00Z", "corps_texte": "Tu peux confirmer ?"}
-        mode = {"envoi": "proposition", "marque": "ninja", "regle_mode_id": 1}
-
-        q_alert = se.composer_question(5, msg, "Nadia", "Nadia", OFF_TONE_STRONG, mode, "non", "check", tone_check=res_alert)
-        q_ok = se.composer_question(5, msg, "Nadia", "Nadia", "Ok merci", mode, "non", "check", tone_check=res_ok)
-        self.assertIn("tone alert", q_alert)
-        self.assertNotIn("tone alert", q_ok)
-
-        canal = {"id": 7, "titre": "Nadia", "ref_externe": "chat-1"}
-        cq_alert = services_chat.composer_question(
-            6, [{"nom": "Nadia"}], canal, OFF_TONE_STRONG, mode, "non", "check", False, tone_check=res_alert
-        )
-        self.assertIn("tone alert", cq_alert)
-
     def test_preflight_confirm_returns_tone_check_and_warns_without_blocking(self):
         ligne_pf = {
             "id": 9,
@@ -447,10 +430,11 @@ class TestWiringSansBase(_LangueEN):
             stack.enter_context(patch.object(depot, "ajouter_etat"))
             out = se.cmd_proposer(
                 None,
-                {"message": 42, "texte": OFF_TONE_STRONG, "jugement": "non", "raison": "needs review", "sans_pont": True},
+                {"message": 42, "texte": OFF_TONE_STRONG, "jugement": "non", "raison": "needs review"},
                 ctx,
             )
 
+        self.assertIsNone(out["bridge"])
         self.assertIn("tone_check", out)
         self.assertTrue(out["tone_check"]["alert"])
         self.assertTrue(any("tone alert" in w for w in ctx.avertissements))

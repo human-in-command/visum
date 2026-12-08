@@ -103,14 +103,9 @@ class TestDecisions(unittest.TestCase):
         self.assertEqual(t.splitlines()[0][:2], "4 ")
         self.assertEqual(t.splitlines()[1], "réveil 3 : titulaire")
 
-    @_en_francais
-    def test_carte(self):
-        t = notification.texte_carte("Proposition #7 — réponse à X", ["Envoyer", "Corriger"], 1)
-        self.assertIn("Proposition #7", t)
-        self.assertIn("1. Envoyer (recommandé)", t)
-        self.assertIn("2. Corriger", t)
-        self.assertIn("notes <id>", t)
-        self.assertNotIn("🤖", t)          # la marque est posée par la porte, jamais deux fois
+    def test_aucune_carte_proposition_exposee(self):
+        self.assertFalse(hasattr(notification, "poser_proposition"))
+        self.assertFalse(hasattr(notification, "texte_carte"))
 
 
 class TestCommande(unittest.TestCase):
@@ -171,19 +166,6 @@ class TestModeBridgeInchange(AvecFauxPont):
     def test_pas_de_reveil_a_sec(self):
         self.assertIsNone(services_collecte._notifieur(Piege(), Contexte(conf("notes")), False))
 
-    def test_proposition_question_bridge(self):
-        import json
-        con, conn = Piege(), Piege()
-        r = notification.poser_proposition(con, Contexte(conf_bridge()), "Q", ["A", "B"], 1, "Proposition #1", conn)
-        self.assertEqual(r, {"canal": "bridge", "fil": "10", "message_id": 4242})
-        cmd, entree = self.faux.appels[0]
-        self.assertEqual(cmd, ["/usr/local/bin/my-bridge"])
-        self.assertEqual(json.loads(entree), {
-            "action": "ask", "channel": "10", "text": "Q",
-            "options": ["A", "B"], "recommended": 1, "summary": "Proposition #1",
-        })
-        self.assertEqual(con.appels + conn.appels, [])
-
     def test_compte_rendu_bridge(self):
         import json
         con, conn = Piege(), Piege()
@@ -231,8 +213,8 @@ class TestSansPont(AvecFauxPont):
         self.assertEqual(self.faux.appels, [])
 
     @_en_francais
-    def test_proposition_echec_sans_pont(self):
-        """Mode notes : la carte passe par la porte ; un refus de la porte devient ErreurExterne, Bridge jamais appelé."""
+    def test_notes_signe_echec_sans_pont(self):
+        """Mode notes : le réveil passe par la porte ; un refus de la porte est renvoyé, Bridge jamais appelé."""
         sauve = notification.ecrire_notes
         vus = []
 
@@ -241,13 +223,10 @@ class TestSansPont(AvecFauxPont):
             return {"ok": False, "raison": "suspendu : interrupteur", "envoi_id": None, "ref_message": None}
         notification.ecrire_notes = porte
         try:
-            with self.assertRaises(ErreurExterne):
-                notification.poser_proposition(None, Contexte(conf("notes")), "Q", ["A"], 1, "Proposition #2")
             ok, sortie = notification.Notes(None, Contexte(conf("notes"))).signe(None, "réveil 1 : titulaire")
         finally:
             notification.ecrire_notes = sauve
-        self.assertIn("1. A (recommandé)", vus[0][0])
-        self.assertEqual(vus[0][1], "Proposition #2")
+        self.assertEqual(len(vus), 1)
         self.assertEqual((ok, sortie), (False, "suspendu : interrupteur"))
         self.assertEqual(self.faux.appels, [])
 

@@ -1,12 +1,12 @@
 """Notification adapter: `[notification] mode = notes | command | bridge`, default `notes`.
 
-Three notification gestures route through this module:
+Two notification gestures route through this module:
 - Agent wake-up (`collecte`, via `notifieur`):
   - `notes`: a marked line in the owner's self-notes chat;
   - `command` (FR alias `commande`): runs `[notification] commande_reveil` WITHOUT a shell, wake line as last arg;
   - `bridge`: invokes the external JSON stdin/stdout bridge (`assistant/pont.py`, action `wake`).
-- Proposal cards (`services_envoi.proposer`) and automated-send reports:
-  - `bridge`: `pont.ask` / `pont.post` on `[bridge] owner_channel`;
+- Automated-send reports (`compte_rendu`):
+  - `bridge`: `pont.post` on `[bridge] owner_channel`;
   - `notes` and `command`: the owner's self-notes chat.
 
 `ecrire_notes` is the ONLY outbound write the code performs on its own (without an agent). It is safe because:
@@ -96,15 +96,6 @@ def texte_avec_retenues(texte, retenues):
     if not retenues:
         return texte
     return i18n.m("msg.notification.held_by_cap", n=retenues) + "\n" + texte
-
-
-def texte_carte(texte_question, options, reco):
-    """Format a proposal card for the self-notes chat (pure). Signature mark is applied by `ecrire_notes`."""
-    lignes = [texte_question, "", i18n.t("msg.notification.card_options")]
-    for i, o in enumerate(options or [], 1):
-        lignes.append("%d. %s%s" % (i, o, i18n.t("msg.notification.card_recommended") if reco == i else ""))
-    lignes += ["", i18n.t("msg.notification.card_reply_here")]
-    return "\n".join(lignes)
 
 
 def argv_commande(conf, ligne):
@@ -257,18 +248,6 @@ def notifieur(con, ctx, connecteur=None, executeur=None):
     if m == "command":
         return Commande(executeur)
     return Notes(con, ctx, connecteur)
-
-
-def poser_proposition(con, ctx, texte_question, options, reco, resume, connecteur=None):
-    """Post a proposal card to the owner via the active control channel (`bridge` or `notes`)."""
-    if avec_pont(ctx.conf):
-        fil = fil_titulaire(ctx.conf)
-        res = pont_mod.ask(ctx.conf, fil, texte_question, options=options, recommended=reco, summary=resume)
-        return {"canal": "bridge", "fil": fil, "message_id": res["message_id"]}
-    r = ecrire_notes(con, ctx, texte_carte(texte_question, options, reco), resume, connecteur)
-    if not r["ok"]:
-        raise ErreurExterne(r["raison"])
-    return {"canal": "notes", "envoi_id": r["envoi_id"], "ref_message": r["ref_message"]}
 
 
 def compte_rendu(con, ctx, texte, resume, connecteur=None):
