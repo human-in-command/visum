@@ -68,7 +68,7 @@ Core commands:
 - **Mandates and writing styles**: granted or validated by the owner alone (`--approval "notes <id>"` or `--approval "fil N msg M"`).
 - **Owner approval (`--approval`)**: say where and when the owner said yes (`"notes 42"`, `"phone call, 12/07"`). By default Visum records it as given and does not verify it, so never declare an approval the owner did not give. With `[approval] verify = notes | bridge`, Visum verifies it.
 - **Who wrote what**: always read `sender`, never the display name (external APIs sign agent-posted messages with the owner's account).
-- **Secrets**: never place tokens, credentials, or databases in git, logs, or outbound messages.
+- **Secrets**: never place tokens, credentials, or databases in git, logs, or outbound messages. Before posting any public GitHub issue or pull request (title and body), run `python3 tools/leak_gate.py text [FILE]` (or pipe via stdin).
 - **No live tests** against the owner's messaging accounts (even read-only) outside agreed routines without explicit permission.
 
 ## Documentation Map

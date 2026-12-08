@@ -3,10 +3,14 @@
 Pure: in-memory blacklists of invented people, bytes built here; no database, no git, no file. Sensitive-looking
 strings are assembled from pieces, so that this file itself passes the gate.
 """
+import contextlib
 import importlib.util
+import io
+import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest import mock
 
 CHEMIN = Path(__file__).resolve().parent.parent / "tools" / "leak_gate.py"
 _spec = importlib.util.spec_from_file_location("leak_gate", CHEMIN)
@@ -144,6 +148,66 @@ class TestOutils(unittest.TestCase):
     def test_cles_de_tickets(self):
         self.assertEqual(lg.ticket_keys(["TUILE-3 et BRU-12", "UTF-8", None, "pas de clé"]), {"TUILE", "BRU", "UTF"})
         self.assertIsNone(lg.Blacklist(ticket_keys={"UTF", "ISO"}).ticket)
+
+
+class TestActionText(unittest.TestCase):
+    def _run_main(self, argv, stdin_text=""):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch("sys.stdin", io.StringIO(stdin_text)), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = lg.main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_clean_text_stdin_and_file(self):
+        code, out, err = self._run_main(["text", "--ci"], "Title: fix cursor read\n\nPlain public description.\n")
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "")
+        self.assertIn("clean", err)
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "issue.md"
+            p.write_text("Clean issue body\nSecond line\n", encoding="utf-8")
+            code, out, err = self._run_main(["text", "--ci", str(p)])
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "")
+        self.assertIn("clean", err)
+
+    def test_generic_finding_never_echoed(self):
+        secret_host = "192" + ".168.42.17"
+        secret_tok = "gh" + "p_" + "z" * 30
+        body = "Clean line\nHost http://" + secret_host + "/api\nToken " + secret_tok + "\n"
+        code, out, err = self._run_main(["text", "--ci"], body)
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertIn("line 2 [lan address]", err)
+        self.assertIn("line 3 [github token]", err)
+        self.assertNotIn(secret_host, err)
+        self.assertNotIn(secret_tok, err)
+
+    def test_owner_term_from_temporary_terms_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            terms = Path(tmp) / "terms.txt"
+            terms.write_text("employer\t(?i)\\bvermillon\\b\n", encoding="utf-8")
+            body_file = Path(tmp) / "pr.md"
+            body_file.write_text("Line one\nMentions Vermillon internally\n", encoding="utf-8")
+            missing_db = str(Path(tmp) / "absent.db")
+            with mock.patch.object(lg, "machine_identity", return_value={"words": [], "substrings": []}):
+                code, out, err = self._run_main(["text", "--db", missing_db, "--terms", str(terms), str(body_file)])
+                self.assertEqual(code, 1)
+                self.assertEqual(out, "")
+                self.assertIn("line 2 [employer]", err)
+                self.assertNotIn("vermillon", err.lower())
+                clean_code, _, clean_err = self._run_main(
+                    ["text", "--db", missing_db, "--terms", str(terms)], "Safe public summary\n"
+                )
+                self.assertEqual(clean_code, 0)
+                self.assertIn("clean", clean_err)
+
+    def test_missing_file_returns_usage_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = str(Path(tmp) / "does-not-exist.md")
+            code, _, err = self._run_main(["text", "--ci", missing])
+        self.assertEqual(code, 2)
+        self.assertIn("cannot read", err)
 
 
 if __name__ == "__main__":

@@ -60,6 +60,7 @@ The sections below cover the rules specific to Visum.
   machines, ticket keys; read-only, never printed), and your own terms in `~/.config/assistant/leak-gate.txt`
   (`label<TAB>regex[<TAB>files]`, never versioned). Findings print `path:line [category]`, never the value.
   `python3 tools/leak_gate.py check` checks the whole tree; CI runs `check --ci` (generic rules only).
+- **Check issue and pull request text before posting**: run `python3 tools/leak_gate.py text [FILE]` (or pipe the title and body on stdin) before opening or editing a public issue or pull request. It applies the same rules as `check` (`--ci` for generic rules only) and reports `line N [category]` without echoing matched text.
 - A public mention that a rule catches is allowed one by one in `tools/leak-gate-allow.txt`, with its reason.
 
 ## Code Style & Conventions

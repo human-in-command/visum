@@ -2,6 +2,7 @@
 """leak_gate.py: nothing personal or private leaves this machine (git `pre-push` hook, and a CI step).
 
     python3 tools/leak_gate.py check [--rev REV | --range A..B] [--ci] [--db PATH] [--terms FILE]
+    python3 tools/leak_gate.py text [FILE] [--ci] [--db PATH] [--terms FILE]
     python3 tools/leak_gate.py pre-push REMOTE [URL]       # run by git, which gives the pushed refs on stdin
     python3 tools/leak_gate.py install-hook [--force]      # installs that hook in this clone
 
@@ -24,7 +25,7 @@ committer and message of every new commit. `check --rev` checks a whole tree, `c
 Commit metadata goes through every rule except ticket references (a commit message names its ticket).
 Public mentions that a rule would catch are allowed one by one in tools/leak-gate-allow.txt (`glob<TAB>exact text`).
 
-A finding prints `path:line [category]` or `commit <sha> <field> [category]`, never the value found.
+A finding prints `path:line [category]`, `commit <sha> <field> [category]`, or `line N [category]`, never the value found.
 Exit status: 0 clean, 1 findings, 2 error (a database that exists but cannot be read is an error, not a pass).
 """
 import argparse
@@ -381,6 +382,14 @@ def check_commit(sha, fields, bl=None):
     return sorted(set(out))
 
 
+def check_text(text, bl=None):
+    """Findings for free text (issue or pull request title/body): [(line number, category)]. Pure."""
+    out = []
+    for no, line in enumerate(text.splitlines(), 1):
+        out += [(no, c) for c in sorted(check_line(line, bl))]
+    return out
+
+
 # ---------------------------------------------------------------- sources of the blacklist
 def read_terms(text):
     """[(label, regex, files only)] from the owner's terms file. Pure; a bad regex is an error."""
@@ -587,6 +596,19 @@ def run_checks(root, blobs, commits, bl, say):
     return 0
 
 
+def run_text(text, bl, say):
+    findings = ["line %d [%s]" % (no, c) for no, c in check_text(text, bl)]
+    if findings:
+        say("leak gate: %d finding(s), nothing may leave:" % len(findings))
+        for line in findings[:100]:
+            say("  " + line)
+        if len(findings) > 100:
+            say("  ... and %d more" % (len(findings) - 100))
+        return 1
+    say("leak gate: clean (%d line(s))" % len(text.splitlines()))
+    return 0
+
+
 def parse_pre_push(text):
     """[(local sha, remote sha)] from the lines git gives a pre-push hook; deleted refs left out. Pure."""
     out = []
@@ -640,7 +662,7 @@ def install_hook(root, force, say):
 def main(argv=None):
     p = argparse.ArgumentParser(prog="leak_gate.py", description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="action", required=True)
-    for name in ("check", "pre-push"):
+    for name in ("check", "pre-push", "text"):
         s = sub.add_parser(name)
         s.add_argument("--ci", action="store_true", help="generic rules only (no database, identity, owner terms)")
         s.add_argument("--db", help="Visum database (default: $ASSISTANT_DB or the platform default)")
@@ -649,15 +671,31 @@ def main(argv=None):
             g = s.add_mutually_exclusive_group()
             g.add_argument("--rev", default=None, help="check the whole tree of this revision (default HEAD)")
             g.add_argument("--range", help="check what the commits A..B add, and their metadata")
-        else:
+        elif name == "pre-push":
             s.add_argument("remote")
             s.add_argument("url", nargs="?")
+        else:
+            s.add_argument("file", nargs="?", help="file to check (default: stdin)")
     s = sub.add_parser("install-hook")
     s.add_argument("--force", action="store_true")
     a = p.parse_args(argv)
 
     def say(text):
         print(text, file=sys.stderr)
+
+    if a.action == "text":
+        db_default, terms_default = default_paths()
+        bl = build_blacklist(a.ci, a.db or db_default, a.terms or terms_default, say)
+        if a.file and a.file != "-":
+            try:
+                with open(a.file, encoding="utf-8", errors="replace") as f:
+                    content = f.read()
+            except OSError as e:
+                say("leak gate: cannot read %s (%s)" % (a.file, e))
+                return 2
+        else:
+            content = sys.stdin.read()
+        return run_text(content, bl, say)
 
     root = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
     if not root:
