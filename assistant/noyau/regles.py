@@ -1114,21 +1114,61 @@ def plan_couverture(messages_par_canal, types_canal, phrases=()):
     """Backfill plan of `covered_by_reply` (pur): for each conversation, each owner reply in chronological order closes
     the open messages it covers with certainty; a message is closed once, by the first reply that covers it.
     `messages_par_canal` : `{canal_id: [rows]}` (rows as in `couverture_par_reponse`, `corps_texte` on replies) ;
-    `types_canal` : `{canal_id: type}`. Returns `[{"message_id", "canal_id", "couvert_par", "raison"}]`, sorted."""
+    `types_canal` : `{canal_id: type}`. Returns `[{"message_id", "canal_id", "recu_le", "couvert_par", "couvert_le",
+    "raison"}]`, sorted (`recu_le` : the closed message, `couvert_le` : the covering reply)."""
     plan = []
     for canal_id in sorted(messages_par_canal or {}):
         canal_type = (types_canal or {}).get(canal_id)
         discussion = sorted(messages_par_canal[canal_id] or (), key=_cle_ordre)
-        clos = set()
+        clos, recu = set(), {m["id"]: m["recu_le"] for m in discussion}
         for r in discussion:
             if _emetteur_reponse(r) is None:
                 continue
             for d in messages_couverts(discussion, r, canal_type, phrases, exclus=clos):
                 if d["decision"] == COUVERTURE_CERTAINE:
                     clos.add(d["message_id"])
-                    plan.append({"message_id": d["message_id"], "canal_id": canal_id, "couvert_par": r["id"],
+                    plan.append({"message_id": d["message_id"], "canal_id": canal_id,
+                                 "recu_le": recu[d["message_id"]], "couvert_par": r["id"], "couvert_le": r["recu_le"],
                                  "raison": raison_couverture(r["id"])})
     return sorted(plan, key=lambda x: (x["canal_id"], x["message_id"]))
+
+
+def filtrer_plan_couverture(plan, avant=None, depuis=None, messages=None, discussions=None):
+    """Batch filters of `message backfill-covered` (pur, visum#79), combined with AND: messages received strictly before
+    `avant` and on or after `depuis` (ISO), among the ids `messages`, in the conversations `discussions` (None = no
+    filter). The plan is built on whole conversations first, so a filter never changes which reply covers a message."""
+    a = temps.analyser(avant) if avant else None
+    d = temps.analyser(depuis) if depuis else None
+    ids = set(messages) if messages is not None else None
+    canaux = set(discussions) if discussions is not None else None
+    sortie = []
+    for p in plan or ():
+        recu = temps.analyser(p["recu_le"])
+        if ((a is None or recu < a) and (d is None or recu >= d)
+                and (ids is None or p["message_id"] in ids) and (canaux is None or p["canal_id"] in canaux)):
+            sortie.append(p)
+    return sortie
+
+
+def plan_par_discussion(plan, canaux=None):
+    """Dry-run view grouped by conversation (pur, visum#79): `[{"canal_id", "titre", "type", "total", "plus_ancien",
+    "plus_recent", "couvert_par", "ids"}]`, the conversation with the oldest message first. `plus_ancien` /
+    `plus_recent` : received dates of the oldest and newest closed message ; `couvert_par` : the covering replies.
+    `canaux` : `{canal_id: {"titre", "type"}}` (optional)."""
+    groupes = {}
+    for p in sorted(plan or (), key=lambda x: (temps.analyser(x["recu_le"]), x["message_id"])):
+        g = groupes.get(p["canal_id"])
+        if g is None:
+            info = (canaux or {}).get(p["canal_id"]) or {}
+            g = groupes[p["canal_id"]] = {"canal_id": p["canal_id"], "titre": info.get("titre"), "type": info.get("type"),
+                                          "total": 0, "plus_ancien": p["recu_le"], "plus_recent": p["recu_le"],
+                                          "couvert_par": [], "ids": []}
+        g["total"] += 1
+        g["plus_recent"] = p["recu_le"]
+        g["ids"].append(p["message_id"])
+        if p["couvert_par"] not in g["couvert_par"]:
+            g["couvert_par"].append(p["couvert_par"])
+    return list(groupes.values())
 
 
 def doit_reporter(dernier_recu_le, reporte_le, maintenant, calme_min=CALME_MIN, report_max_min=REPORT_MAX_MIN):
