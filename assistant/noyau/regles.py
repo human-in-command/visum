@@ -1388,9 +1388,11 @@ JOURS_PARTICIPATION = 120
 
 # Answers to a meeting invitation (visum#88). The subject prefixes Outlook writes, English and French, recognise an
 # answer collected before `message.meeting_response` existed; a space or a no-break space may precede the colon.
-PREFIXES_REPONSE_REUNION = {"accepted": ("accepted", "accepté"), "declined": ("declined", "refusé"),
-                            "tentative": ("tentative", "tentatively accepted", "provisoire",
-                                          "accepté provisoirement")}
+PREFIXES_REPONSE_REUNION = {
+    "accepted": ("accepted", "accepté"),  # fr-data
+    "declined": ("declined", "refusé"),  # fr-data
+    "tentative": ("tentative", "tentatively accepted", "provisoire", "accepté provisoirement"),  # fr-data
+}
 REPONSES_REUNION = ("accepted", "declined", "tentative", "unknown")
 _RE_PREFIXE_REUNION = re.compile(r"^\s*([^:\uff1a]{1,40}?)[\s\u00a0\u202f]*[:\uff1a]")
 
