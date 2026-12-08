@@ -11,10 +11,10 @@ import os
 import re
 from datetime import timedelta
 
-from . import collecte, i18n, plateforme, services_memoire as mem
+from . import collecte, i18n, plateforme, services_memoire as mem, services_triage
 from .connecteurs import registre
 from .erreurs import ErreurUsage
-from .noyau import depot, nouveautes, regles, temps
+from .noyau import depot, nouveautes, regles, temps, triage
 from .noyau import emetteur as em
 from .noyau.texte import meme_corps
 
@@ -484,25 +484,67 @@ def couverts_depuis_point(con, maintenant, detail=True):
     return sortie
 
 
+def _champs_etat(e):
+    return {"etat": e["state"], "cause": e["cause"], "couvert_par": e.get("covered_by")}
+
+
+def vue_a_traiter(paires, limite, tous=False, resumer=None):
+    """`to-handle` from the shared list (pur but for `resumer`, visum#24): `messages` = to handle and to validate
+    (urgency then age), `a_confirmer` and `a_lire` sections, `etats` = every count, `caches` = what is hidden and how to
+    see it (`--all` adds `informatifs` and `traites`). Each message carries `etat`, `cause` and `couvert_par`."""
+    resumer = resumer or (lambda lignes: [{"id": m["id"]} for m in lignes])
+    compte = services_triage.comptes(paires)
+
+    def section(etats, n=limite):
+        choisis = [(m, e) for m, e in paires if e["state"] in etats]
+        choisis.sort(key=lambda me: cle_tri_a_traiter(me[0]))
+        res = resumer([m for m, _ in choisis[:n]])
+        for r, (_, e) in zip(res, choisis):
+            r.update(_champs_etat(e))
+        return res
+
+    visibles = sum(compte[e] for e in triage.VISIBLES)
+    sortie = {"total": visibles, "etats": compte, "messages": section(triage.VISIBLES),
+              "a_confirmer": section((triage.A_CONFIRMER,)), "a_lire": section((triage.A_LIRE,))}
+    caches = services_triage.ligne_masques(compte)
+    if caches:
+        sortie["caches"] = caches
+    if tous:
+        sortie["informatifs"] = section((triage.INFORMATIF,))
+        sortie["traites"] = section((triage.TRAITE_TITULAIRE, triage.TRAITE_AUTO))
+    return sortie
+
+
+def arrives_depuis(paires, borne, limite):
+    """Checkpoint: messages of the shared list created since `borne` that still need someone (pur), oldest first."""
+    b = temps.analyser(borne)
+    choisis = [(m, e) for m, e in paires
+               if e["state"] in triage.VISIBLES + triage.SECTIONS and m.get("cree_le") and temps.analyser(m["cree_le"]) > b]
+    choisis.sort(key=lambda me: (me[0].get("recu_le") or "", me[0]["id"]))
+    return choisis[:limite]
+
+
 def a_traiter(con, args, ctx):
     maintenant = ctx.maintenant()
     point = args.get("point")
     if point == "courant":
         point = temps.point_courant(maintenant)
+    if args.get("pourquoi"):          # visum#24 : l'état dérivé de ces messages, ouverts ou non
+        return {"pourquoi": services_triage.pourquoi(con, args["pourquoi"])}
     canaux = _canaux(con)
-    lignes = trier_a_traiter(depot.tous(
-        con, "SELECT * FROM message WHERE statut IN (%s)" % ",".join("?" * len(STATUTS_OUVERTS)), STATUTS_OUVERTS))
     limite = args.get("limite") or 50
-    sortie = {"total": len(lignes), "messages": _messages_resumes(con, lignes[:limite], canaux)}
+    paires = services_triage.liste(con)        # LA liste commune (to-handle, welcome, point, réveils)
+    sortie = vue_a_traiter(paires, limite, tous=bool(args.get("tous")),
+                           resumer=lambda lignes: _messages_resumes(con, lignes, canaux))
     if not point:
         return sortie
     borne = borne_point(con, maintenant)
     sortie["point"] = point
-    arrives = depot.tous(
-        con, "SELECT * FROM message WHERE cree_le>? AND statut IN (%s) ORDER BY recu_le LIMIT ?"
-        % ",".join("?" * len(STATUTS_OUVERTS)), (borne, *STATUTS_OUVERTS, limite))
-    resumes = _messages_resumes(con, arrives, canaux)
-    for res, m in zip(resumes, arrives):    # lot N12 : ce qui a déjà réveillé (réveil non-point lié) n'est pas redit comme neuf
+    arrives = arrives_depuis(paires, borne, limite)
+    resumes = _messages_resumes(con, [m for m, _ in arrives], canaux)
+    for res, (_, e) in zip(resumes, arrives):
+        res.update(_champs_etat(e))
+    for res, (m, _) in zip(resumes, arrives):    # lot N12 : ce qui a déjà réveillé (réveil non-point lié) n'est pas redit comme neuf
         rv = depot.un(con, """SELECT r.id, r.motif, r.pris_en_compte_le FROM reveil_message rm JOIN reveil r ON r.id=rm.reveil_id
             WHERE rm.message_id=? AND r.motif<>'point' ORDER BY r.id LIMIT 1""", (m["id"],))
         res["deja_signale"] = rv is not None
@@ -817,10 +859,14 @@ COMMANDES = [
      "args": [("--point", {"choices": ("8h", "13h", "17h", "courant"), "default": "courant"})], "fn": point_clore},
     {"nom": "reveil lister", "aide": "open wake-ups (or --tous)",
      "args": [("--tous", {"action": "store_true"}), ("--limite", {"type": int, "default": 30})], "fn": reveil_lister},
-    {"nom": "a-traiter", "aide": "open messages sorted by urgency then age; --point adds the check-in summary",
+    {"nom": "a-traiter", "aide": "messages that need the owner (derived processing state), by urgency then age, with "
+                                 "the to_confirm and to_read sections; --point adds the check-in summary",
      "args": [("--point", {"choices": ("8h", "13h", "17h", "courant"), "nargs": "?", "const": "courant",
                            "help": "check-in summary (no value: the current check-in); read-only, `checkpoint close` closes it"}),
-              ("--limite", {"type": int, "default": 50})], "fn": a_traiter},
+              ("--limite", {"type": int, "default": 50}),
+              ("--tous", {"action": "store_true", "help": "also list the hidden messages (informational, handled)"}),
+              ("--pourquoi", {"type": int, "nargs": "+", "metavar": "ID",
+                              "help": "explain the derived state of these messages (open or not)"})], "fn": a_traiter},
     {"nom": "message voir", "aide": "message details, conversation, links; --frais re-reads from the connector",
      "args": [("id", {}), ("--frais", {"action": "store_true"})], "fn": message_voir},
     {"nom": "message qualifier", "aide": "set status, topic, case, or follow-up on a message (logged in the message status history)",

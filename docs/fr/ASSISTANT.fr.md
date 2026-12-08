@@ -15,7 +15,8 @@
   pour prendre en compte les nouvelles commandes et comportements ; `visum welcome --short` affiche une ligne de rappel
   sans mettre à jour la version vue.
 - `visum state` : version installée et dernière version accueillie, droits réels du jeton, état de la collecte, interrupteur.
-- `visum to-handle` : ce qui attend.
+- `visum to-handle` : ce qui attend le titulaire (états dérivés : `to_handle`, `to_validate`, puis les sections `to_confirm` et
+  `to_read` ; `hidden` dit ce qui est laissé de côté, `--all` le montre, `--why ID` explique un message).
 
 ## Parler avec le titulaire
 
@@ -78,6 +79,11 @@
   ligne quels sujets ses réponses ont réglés (d'après le détail de `to-handle --checkpoint` : discussion, auteur, réponse qui
   couvre). Une clôture jugée fausse (la réponse ne répondait pas vraiment, ou une question du message reste ouverte) se
   rouvre par la commande `reopen` (`message qualify ID --status to_reply`), en le disant.
+- **Trancher `to_confirm`** : un message couvert par une réponse ambiguë (réponse d'attente, réponse tardive, quelqu'un
+  d'autre entre les deux dans un groupe, message de l'agent sans envoi tracé). Rien n'a été clos. Lire la discussion à la
+  source et trancher : si la réponse a réglé le sujet, clore (`message qualify ID --status closed`) ; si une action est encore
+  attendue, `message qualify ID --status to_reply`. Dans le doute, poser au titulaire **une question groupée par
+  discussion** : « fait, je m'en charge, ou tu t'en occupes ? ».
 - **Revue par lots des messages couverts en attente** (`message backfill-covered`), seulement avec l'accord du titulaire :
   1. Passage à sec sur l'ancien d'abord : `visum --json message backfill-covered --before DATE`. Montrer au titulaire
      `by_conversation` (discussion, nombre, dates extrêmes, réponse qui couvre), jamais les textes sauf s'il les demande.

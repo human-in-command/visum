@@ -146,7 +146,7 @@
   "cli.metavar_commande": "<objet> [verbe]",
   "cli.metavar_verbe": "<verbe>",
   "cli.erreur_prefixe": "usage : {detail}",
-  "cmd.a-traiter": "messages non clos par urgence puis ancienneté ; --checkpoint ajoute le bilan du point",
+  "cmd.a-traiter": "messages qui attendent le titulaire (état de traitement dérivé), par urgence puis ancienneté, avec les sections to_confirm et to_read ; --checkpoint ajoute le bilan du point",
   "cmd.accueil": "tout ce qu'une session neuve doit lire, tiré de la base (rôle, mandats, réveils, décisions, leçons, pre-flight)",
   "cmd.agenda bloc lier": "relie un bloc posé par l'assistant à l'invitation officielle qui le remplace (le bloc est alors à proposer au retrait)",
   "cmd.agenda bloc proposer-retrait": "note que le retrait du bloc a été proposé au titulaire (écriture en base seulement)",
@@ -1818,5 +1818,8 @@
   "msg.services_collecte.backfill_covered_bad_date": "{option} : date illisible {valeur} (attendu par exemple 2026-11-01)",
   "msg.services_collecte.backfill_covered_bad_ids": "--messages : {valeur} n'est pas un id de message (attendu par exemple 1043,1047)",
   "msg.services_collecte.backfill_covered_empty_window": "--since doit précéder --before",
-  "msg.regles.closed_by_owner_replies": "{n} message(s) clos par vos réponses depuis {depuis}"
+  "msg.regles.closed_by_owner_replies": "{n} message(s) clos par vos réponses depuis {depuis}",
+  "arg.a-traiter.tous": "liste aussi les messages masqués (informatifs, déjà traités)",
+  "arg.a-traiter.pourquoi": "explique l'état dérivé de ces messages (ouverts ou non)",
+  "msg.services_triage.hidden": "masqués : {informatifs} informatif(s), {traites} déjà traité(s) par une réponse (`{prog} to-handle --all`, `{prog} to-handle --why ID`)"
 }

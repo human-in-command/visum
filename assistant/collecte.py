@@ -50,6 +50,7 @@ from .connecteurs import registre
 from .noyau import depot, noms, regles, temps, texte as mise_en_forme
 from .noyau import emetteur as emetteur_mod
 from .noyau import reactions as reactions_mod
+from .noyau import triage as triage_mod
 
 DUREE_BOUCLE_MAX_S = 285            # 4 min 45 : la passe de 5 min suivante prend le relais (le flock évite tout chevauchement)
 FUSION_RESIGNE_MIN = 10             # un réveil ouvert n'est re-signé qu'après 10 min
@@ -1221,14 +1222,19 @@ def _etat_sante(con, connecteur, now, famille, statuts_passes, genre="complete")
             "chats_illisibles": chats_illisibles_persistants(statuts_passes)}
 
 
+def en_attente_point(paires, signales):
+    """Pending count of a checkpoint wake-up (pur, visum#24): messages of the shared triage list that still wait for
+    someone (`to_handle`, `to_confirm`, `to_read`) and that no other wake-up has already signalled."""
+    return sum(1 for m, e in paires if e["state"] in triage_mod.EN_ATTENTE and m["id"] not in signales)
+
+
 def _en_attente(con, now, famille, point, phase):
     f = _filtre_famille(famille)
-    non_urgents = depot.un(con, """
-        SELECT COUNT(*) AS n FROM message m LEFT JOIN personne p ON p.id=m.auteur_personne_id
-        WHERE m.statut IN ('nouveau','a_lire') AND m.de_titulaire=0
-          AND (m.urgence='point' OR p.nature IS NULL OR p.nature<>'machine')
-          AND NOT EXISTS (SELECT 1 FROM reveil_message rm JOIN reveil r ON r.id=rm.reveil_id
-                          WHERE rm.message_id=m.id AND r.motif<>'point')""")["n"]
+    from . import services_triage       # visum#24 : le même compte que to-handle, welcome et le point
+    signales = {r["message_id"] for r in depot.tous(
+        con, "SELECT DISTINCT rm.message_id FROM reveil_message rm JOIN reveil r ON r.id=rm.reveil_id "
+             "WHERE r.motif<>'point'")}
+    non_urgents = en_attente_point(services_triage.liste(con), signales)
     messages = depot.tous(con, """
         SELECT m.id, m.statut, m.echeance_relance, COALESCE(d.ne_jamais_relancer,0) AS ne_jamais_relancer
         FROM message m LEFT JOIN dossier d ON d.id=m.dossier_id
