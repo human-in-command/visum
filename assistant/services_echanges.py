@@ -2,7 +2,7 @@
 confondus, texte ENTIER (borne de sécurité 6 000 caractères), secrets masqués. LECTURE PURE. Règles : `noyau/echanges.py`.
 
 Utilisé aussi par le pre-flight (bloc `echanges_personne`). Le code ne qualifie jamais le ton : il rend les textes."""
-from . import i18n, services_memoire as mem
+from . import i18n, services_collecte, services_memoire as mem
 from .erreurs import ErreurUsage
 from .noyau import depot, echanges as ech, temps
 
@@ -119,11 +119,15 @@ def echanges(con, args, ctx):
         n = ech.N_DEPUIS if depuis else ech.N_COMMANDE
     trouves = selection(con, pe, depuis, types, ids)
     items = rendre(con, ech.derniers(trouves, n))
-    return {"personne": {"id": pe["id"], "slug": pe["slug"], "nom": pe["nom"], "nature": pe["nature"]},
-            "periode": {"depuis_paris": mem.p(depuis) if depuis else None, "n": n,
-                        "canal": args.get("canal")},
-            "total_trouve": len(trouves), "retourne": len(items), "ordre": i18n.t("msg.services_echanges.order_chrono"),
-            "echanges": items}
+    res = {"personne": {"id": pe["id"], "slug": pe["slug"], "nom": pe["nom"], "nature": pe["nature"]},
+           "periode": {"depuis_paris": mem.p(depuis) if depuis else None, "n": n,
+                       "canal": args.get("canal")},
+           "total_trouve": len(trouves), "retourne": len(items), "ordre": i18n.t("msg.services_echanges.order_chrono"),
+           "echanges": items}
+    couv = services_collecte.bloc_couverture(con, ctx, depuis_utc=depuis, filtres=args)
+    if couv:
+        res["couverture"] = couv
+    return res
 
 
 COMMANDES = [

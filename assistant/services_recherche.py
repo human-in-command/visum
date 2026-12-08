@@ -11,7 +11,7 @@ import os
 import re
 import time
 
-from . import embeddings as emb, i18n
+from . import embeddings as emb, i18n, services_collecte
 from .erreurs import ErreurUsage
 from .noyau import depot, recherche as rch, temps
 from .noyau import emetteur as em
@@ -505,10 +505,15 @@ def cmd_recherche(con, args, ctx):
                     if r["canal_id"] not in canaux_ok}
         exclure |= {("evenement", r["id"]) for r in depot.tous(con, "SELECT id, canal_id FROM evenement")
                     if r["canal_id"] not in canaux_ok}
-    res = chercher(con, r, texte, types, int(args.get("limite") or 10), _parse_depuis(args.get("depuis")), pid,
+    depuis = _parse_depuis(args.get("depuis"))
+    res = chercher(con, r, texte, types, int(args.get("limite") or 10), depuis, pid,
                    exclure=exclure, avec_automates=bool(args.get("avec_automates")), repli_lexical=True)
     if res.get("semantique") == "indisponible":
         ctx.avertir(i18n.t("msg.services_recherche.lexical_only", raison=res.get("raison_semantique")))
+    if not types or "message" in types:
+        couv = services_collecte.bloc_couverture(con, ctx, depuis_utc=depuis, filtres=args)
+        if couv:
+            res["couverture"] = couv
     return res
 
 

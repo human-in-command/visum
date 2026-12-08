@@ -65,7 +65,7 @@ All timestamps are displayed in local time (`[general] fuseau` in `assistant.ini
 | **Classification** | `message qualify ID --status … --topic … --case … --retry …` |
 | **People & contacts** | `person search TEXT` (phonetic/dictation tolerant), `show`, `add`, `alias`, `fact`, `trust`, `topic PERSON TOPIC [--role …] [--source …] [--remove]` |
 | **Inventory & dedup** | `person inventory [--sort volume\|recent\|name] [--status …] [--min-messages N] [--limit N]`, `person duplicates [--limit N]`, `person merge KEEP ABSORB [--dry-run] [--force-nature]`, `person merge-preview ID [--ids]` |
-| **Exchanges** | `exchanges --person P [--n N \| --since 7d\|30d\|YYYY-MM-DD] [--channel ID\|TITLE\|TYPE]` (chronological full-text history across all channels, secrets redacted) |
+| **Exchanges** | `exchanges --person P [--n N \| --since 7d\|30d\|YYYY-MM-DD] [--channel ID\|TITLE\|TYPE]` (chronological full-text history across all channels, secrets redacted; includes `coverage` + warning when local coverage is partial or recent) |
 | **Memory & topics** | `case open\|show\|state\|list\|link`, `log`, `lesson add\|list [--all]\|retire ID [--replaced-by M]`, `note`, `note list [--on table:id] [--all]`, `note remove ID --approval …`, `decision note … [--replaces N] --approval …`, `decision list [--all]`, `link search`, `topic` |
 | **Pre-flight (required for all writes)** | `preflight open [--channel C] --recipient P --topic S --commitment yes\|no [--message ID] [--action message\|reaction\|mail\|agenda]`, `preflight confirm PF-N --text T [--seen …]`, `preflight show\|cancel\|list`, `welcome [--short]` |
 | **Messaging & reactions** | `register note`, `propose [--exact]`, `propose --person P`, `send --person P`, `proposal decide\|list\|show`, `send --preflight PF-N [--dry-run] [--mark]`, `react --message ID --reaction 👍 --preflight PF-N [--remove] [--approval …] [--dry-run]` |
@@ -75,10 +75,10 @@ All timestamps are displayed in local time (`[general] fuseau` in `assistant.ini
 | **Style** | `style import --file props.json [--dry-run]`, `style seed`, `style to-validate`, `style validate\|refuse ID --approval …`, `style list\|show\|resolve --person X [--channel Y\|--channel-type T] [--topic S]` |
 | **Reactive channels & members** | `channel make-reactive CANAL [--minutes 30] [--remove]`, `channel reactive`, `channel list [--type T] [--search TEXT] [--limit 30]` (returns `total` and `truncated`, with a one-line `showing N of M, use --limit` hint when capped), `channel attach-members [--dry-run]` |
 | **Sender attribution** | `message sender-backfill [--dry-run]`, `message sender ID --value owner\|assistant\|other_party [--approval …]` |
-| **Hybrid search** | `search "<query>" [--types …] [--limit 10] [--since DD/MM] [--person P] [--with-automated]`, `search index [--budget-seconds N] [--all] [--dry-run]`, `search state`, `search install [--dry-run] [--force]` |
+| **Hybrid search** | `search "<query>" [--types …] [--limit 10] [--since DD/MM] [--person P] [--with-automated]` (includes `coverage` + warning when local coverage is partial or recent), `search index [--budget-seconds N] [--all] [--dry-run]`, `search state`, `search install [--dry-run] [--force]` |
 | **Proactive learning** | `learning signals [--limit N] [--window J] [--family F] [--all]`, `learning mark-done`, `learning postpone\|ignore\|reset KEY` |
 | **Routing** | `route --person P\|--topic S\|--message ID\|--text "…"`, `repo list\|show\|qualify\|complete`, `routing coverage`, `topic repo TOPIC REPO [--rank N]` (see [Routing](#routing-who-handles-a-topic)) |
-| **Authorization & ops** | `approval verify CHANNEL MSG`, `collection seed\|history\|state`, `collect [--teams]`, `connection [--state]`, `backup`, `delivery uncertain\|resolve`, `register show\|summary`, `candidates`, `report deliveries [--reading]` |
+| **Authorization & ops** | `approval verify CHANNEL MSG`, `collection seed\|history\|state` (`state` reports `covered_since` per account), `collect [--teams]`, `connection [--state]`, `backup`, `delivery uncertain\|resolve`, `register show\|summary`, `candidates`, `report deliveries [--reading]` |
 
 ### Pure-Read Guarantee
 
@@ -163,6 +163,7 @@ In `bridge` mode, `assistant/pont.py` invokes an external executable (`[bridge] 
 - **Install**: `visum search install` (Linux & macOS; optional — Visum runs cleanly without it using FTS5).
 - **Ranking**: Reciprocal Rank Fusion (`k=60`) across 4 lists: semantic messages, semantic cards, FTS5 lexical messages, and lightweight lexical cards. Bot/automate messages are demoted (`×0.5` cosine) and excluded from pre-flight `nearby_context`.
 - **Secret redaction**: `masquer_secrets` masks passwords, tokens, bearer headers, JWTs, API keys, and 32+ char hex/base64 strings (`••••`) in all search snippets and pre-flight excerpts before truncation.
+- **Local coverage**: local `search` and `exchanges` only cover messages stored since collection started (`covered_since` per account in `collection state`, oldest stored message). When an account's `covered_since` is later than `--since` (or recent, under 90 days, when no `--since` bound is given), the result adds a `coverage` block (`accounts`, `warning`) and emits a one-line warning pointing to `mail search` at the provider for older history.
 
 ## Database & Storage
 

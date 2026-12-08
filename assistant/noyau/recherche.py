@@ -10,9 +10,11 @@ import math
 import re
 import unicodedata
 from array import array
+from datetime import timedelta
 from operator import mul
 
 from .. import i18n
+from . import temps
 
 MAX_CHARS = 1500            # texte d'un document tronqué ici (le modèle coupe de toute façon à 512 jetons)
 MIN_UTILE = 8               # moins de caractères alphanumériques : non indexé
@@ -409,3 +411,34 @@ def classer_lexical(mots, documents, limite, k1=1.2, b=0.75):
             sc = sum(idf[r] * tf * (k1 + 1) / (tf + k1 * (1 - b + b * longueurs[i] / moyenne)) for r, tf in f.items())
             scores.append((-sc, i))
     return [documents[i][0] for _, i in sorted(scores)[:limite]]
+
+
+# ---------------------------------------------------------------- couverture locale
+COUVERTURE_RECENTE_J = 90   # couverture considérée récente sans borne `--depuis` (jours)
+
+
+def couverture_recherche(comptes, depuis_utc=None, maintenant_utc=None, recent_jours=COUVERTURE_RECENTE_J):
+    """Comptes dont la couverture locale peut être incomplète pour une recherche (pur).
+
+    `comptes` : liste de dicts `{compte, couvert_depuis, ...}` où `couvert_depuis` est l'horodatage UTC ISO du plus
+    ancien message stocké pour ce compte (ou `None` si aucun message n'est stocké).
+    - Un compte sans message (`couvert_depuis` absent) n'est jamais signalé.
+    - Avec `depuis_utc` : signale tout compte dont `couvert_depuis` est postérieur à `depuis_utc`.
+    - Sans `depuis_utc` : signale tout compte dont `couvert_depuis` est plus récent que
+      `maintenant_utc - recent_jours` (si `maintenant_utc` est fourni).
+    Rend la sous-liste des comptes concernés, dans le même ordre.
+    """
+    borne = temps.analyser(depuis_utc) if depuis_utc else None
+    seuil = (temps.analyser(maintenant_utc) - timedelta(days=int(recent_jours))) if (borne is None and maintenant_utc) else None
+    signales = []
+    for c in comptes or ():
+        depuis = c.get("couvert_depuis")
+        if not depuis:
+            continue
+        t = temps.analyser(depuis)
+        if borne is not None:
+            if t > borne:
+                signales.append(dict(c))
+        elif seuil is not None and t > seuil:
+            signales.append(dict(c))
+    return signales
