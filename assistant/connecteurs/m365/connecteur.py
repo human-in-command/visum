@@ -1215,7 +1215,13 @@ def _verifier_et_envoyer(brouillon_id, attendus, pieces, pieces_origine):
         _avant_envoi(brouillon_id, lambda p=p: _joindre(bid, p))
     try:
         raw = graph.obtenir("/me/messages/%s?$select=toRecipients,ccRecipients,bccRecipients,subject,hasAttachments" % bid)
-        elements, _ = graph.pages("/me/messages/%s/attachments?$select=name,size,isInline,contentId" % bid, max_pages=3)
+        # `contentId` only exists on `fileAttachment`: Graph refuses it in a `$select` on `attachment` (HTTP 400).
+        elements, _ = graph.pages("/me/messages/%s/attachments?$select=id,name,size,isInline" % bid, max_pages=3)
+        if any(p.get("cid") for p in pieces or []):     # visum#77: read the cid of each inline attachment
+            for a in elements:
+                if a.get("isInline") and a.get("id"):
+                    a["contentId"] = graph.obtenir("/me/messages/%s/attachments/%s" % (bid, graph.quoter(a["id"]))
+                                                   ).get("contentId")
     except Exception as e:      # noqa: BLE001 : relecture impossible = fail closed
         sup = _supprimer_brouillon(brouillon_id)
         raise base.ErreurBrouillon(i18n.t("msg.m365_connecteur.draft_not_reread", type=type(e).__name__, detail=str(e)[:160],
