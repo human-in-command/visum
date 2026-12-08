@@ -52,7 +52,7 @@ class TestPlaceholders(unittest.TestCase):
                 sm.cmd_mail(None, args, ctx, "creer")
             connecteur.assert_not_called()
             lire.assert_not_called()
-        self.assertEqual(e.exception.code, "image_refusee")
+        self.assertEqual(e.exception.code_erreur, "image_refusee")
         with self.assertRaises(ErreurUsage):
             sm.exiger_reperes("no placeholder here", ["chart.png=/tmp/c.png"])
 

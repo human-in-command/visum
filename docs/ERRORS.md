@@ -75,6 +75,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `forbidden_term` | The text contains a term forbidden in this conversation. | rewrite the text |
 | `forced_mark` | The signature mark is imposed in this conversation. | drop `--mark` |
 | `inactive_mandate` | Automatic sending needs an active mandate. | `visum mandate list`; only the owner grants a mandate |
+| `inline_image_refused` | An image in the body is refused (placeholder without --inline or the reverse, not PNG/JPEG/GIF, too big, or a connector without images in the body). | match each [image: NAME] with --inline NAME=PATH, use a PNG, JPEG or GIF under 3 MB |
 | `invalid_recipients` | Recipients are missing or unreadable. | give explicit addresses |
 | `keep_archived` | The person kept by the merge is archived. | — |
 | `mail_channel_missing` | No mail channel is known for this account. | `visum collect` |
