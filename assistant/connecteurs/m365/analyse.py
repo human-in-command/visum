@@ -818,8 +818,13 @@ def analyser_evenement(raw):
 # ---- écritures d'agenda : corps Graph (purs) ----------------------------------
 
 def corps_reponse(commentaire=None, envoyer_reponse=True):
-    """Corps de `accept` / `decline` / `tentativelyAccept` : `{"comment", "sendResponse"}` (commentaire en texte brut)."""
-    return {"comment": (commentaire or "").strip(), "sendResponse": bool(envoyer_reponse)}
+    """Corps de `accept` / `decline` / `tentativelyAccept` : `{"comment", "sendResponse"}` (commentaire en texte brut).
+    Graph refuse tout `comment` non nul quand `sendResponse` est faux (HTTP 400, visum#71) : sans commentaire la clé est
+    omise ; un commentaire sans envoi lève ValueError (le service le refuse avant, voir `COMMENTAIRE_EXIGE_ENVOI`)."""
+    texte = (commentaire or "").strip()
+    if texte and not envoyer_reponse:
+        raise ValueError(i18n.t("msg.services_agenda.comment_needs_send"))
+    return ({"comment": texte} if texte else {}) | {"sendResponse": bool(envoyer_reponse)}
 
 
 CHEMINS_REPONSE = {"accepter": "accept", "decliner": "decline", "provisoire": "tentativelyAccept"}

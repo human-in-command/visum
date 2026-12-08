@@ -35,6 +35,7 @@ ce que le connecteur sait faire (absent = la commande qui en a besoin le dit, `r
     chercher_mails(requete, top) -> [Message]                      recherche à la source (`mail chercher`)
     BROUILLONS = True, `envoyer=False` des écritures de mail       brouillon relu sans envoi (`mail … --brouillon`)
     refus_envoi() -> str | None                                    pourquoi l'envoi est fermé (mode brouillon)
+    COMMENTAIRE_EXIGE_ENVOI = True                                 une réponse d'agenda non envoyée refuse un commentaire
     lire_corps_mail(ref) -> body, decision_corps_relu(stocke, body)  corps d'un mail relu (lecture seule) et
                                                                    décision de réécriture (`mail relire-corps`)
 
