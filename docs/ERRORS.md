@@ -70,6 +70,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `calendar_channel_missing` | No calendar channel is known for this account. | `visum collect` |
 | `cannot_create_chat` | A new chat cannot be created for these recipients. | — |
 | `commitment_without_mandate` | The text commits the owner and no active mandate grants it. | remove the commitment, or escalate to the owner: `visum propose` |
+| `content_blocked` | The draft has a blocking content defect (literal escape or unfilled placeholder). `subcode` is the finding code. | fix the text, or pass `--despite-content CODE` to `visum preflight confirm PF-N` if intentional |
 | `decision_stated_by_owner` | The owner stated this meeting decision: only the owner changes it. | ask the owner |
 | `draft_mode` | This connector does not send mail from drafts. | — |
 | `forbidden_term` | The text contains a term forbidden in this conversation. | rewrite the text |

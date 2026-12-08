@@ -80,6 +80,7 @@
   plus récemment ailleurs ; lire `exchanges --person P` avant de conclure que personne n'a répondu.
 - Le pre-flight les rend aussi (bloc `person_exchanges`) : il informe, il ne bloque rien.
 - `preflight confirm` et `propose` exécutent une **alerte de ton** non bloquante (`tone_check` : `score`, `threshold`, `alert`, `features`, `contributions`, `sample_size`) qui compare la structure et la longueur relative du brouillon aux messages du titulaire dans ce type de discussion (avec repli bayésien quand l'historique est mince) et aux règles de style validées. Quand `alert` vaut `true`, Visum émet un avertissement d'une ligne — jamais bloquant. Montrer l'alerte au titulaire ; le jugement sur le fond et sur le registre en texte nu reste celui de l'agent et du titulaire.
+- `preflight confirm` et `propose` exécutent aussi un **contrôle du contenu** (`content_check` : `{code, excerpt, position, blocking}`) : les échappements écrits en toutes lettres (`literal_escape`) et les variables de modèle non remplies (`unfilled_placeholder`) bloquent `preflight confirm` (`content_blocked`, sortie `3`) sauf passe-droit explicite `--despite-content CODE` (répétable, tracé dans le contexte du pre-flight) ; le balisage non rendu par la cible (`unrendered_markup`) et un texte qui semble coupé (`truncated_text`) émettent de simples avertissements. `propose` renvoie tous les constats en avertissement sans bloquer. Les repères de Visum (`[image: NOM]`) ne sont jamais signalés.
 - Le style du titulaire : `visum style resolve --person P [--channel-type T] [--topic S]`.
   - seul `validation: valid` est « son style » ;
   - `not_validated` est une hypothèse, à dire comme telle ;
@@ -97,7 +98,7 @@
 
 ## Répondre au nom du titulaire
 
-- **Proposer par défaut**, en creusant, à chaque message qui appelle une réponse. `propose` est l'outil de l'agent : il enregistre le brouillon et rend ses retours (mode d'envoi, `tone_check`, rafale) sans jamais poser de carte au titulaire. Demande toi-même au titulaire sur ton propre canal, puis consigne sa réponse avec `visum proposal decide`.
+- **Proposer par défaut**, en creusant, à chaque message qui appelle une réponse. `propose` est l'outil de l'agent : il enregistre le brouillon et rend ses retours (mode d'envoi, `tone_check`, `content_check`, rafale) sans jamais poser de carte au titulaire. Demande toi-même au titulaire sur ton propre canal, puis consigne sa réponse avec `visum proposal decide`.
 - Chaque message qui appelle une réponse a une ligne au registre (`register note` ou `propose`), avec le jugement
   « auto OUI/NON, car … », même sans action.
 - **Zéro envoi automatique hors mandat.** `visum mode show` dit ce qui s'applique ; le titulaire tranche au cas par cas.

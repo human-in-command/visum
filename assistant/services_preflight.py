@@ -15,7 +15,7 @@ from . import services_regles as sr
 from . import services_style as ss
 from .connecteurs import base, registre
 from .erreurs import ErreurExterne, ErreurUsage, Refus
-from .noyau import depot, preflight as pf, recherche as rch, regles, temps, tone
+from .noyau import contenu, depot, preflight as pf, recherche as rch, regles, temps, tone
 from .noyau import chat as chatpur, emetteur as em
 from .services_memoire import (apercu, historique_decisions, historique_personnes, historique_style,
                                p, resoudre_personne, trouver, _parole_ligne)
@@ -799,9 +799,50 @@ def cmd_confirmer(con, args, ctx):
             raise Refus("marque_manuelle",
                         i18n.t("refus.preflight.marque_manuelle", marque=regles.MARQUE_PAR_DEFAUT),
                         i18n.t("regle.marque_manuelle"))
+    contournes, codes_inconnus = contenu.normaliser_contournements(args.get("malgre_contenu"))
+    if codes_inconnus:
+        raise ErreurUsage(i18n.t("msg.content.unknown_override",
+                                 codes=", ".join(codes_inconnus),
+                                 valid=", ".join(contenu.CODES_BLOQUANTS)))
     contexte = ligne["contexte"] or {}
     if args.get("vu"):
         contexte["vu_par_l_agent"] = args["vu"]
+    canal_pf = depot.un(con, "SELECT * FROM canal WHERE id=?", (ligne["canal_id"],))
+    content_check = None
+    content_overrides = []
+    if ligne["action"] in ("message", "mail"):
+        canal_type = (canal_pf["type"] if canal_pf is not None else None) or (contexte.get("canal") or {}).get("type")
+        cible = contenu.cible_de(
+            canal_type,
+            mail_operation=bool(ligne.get("mail_operation")) if ligne["action"] == "mail" else None,
+        )
+        mode_pf = ligne["mode"] or {}
+        marque_eff = mode_pf.get("texte_marque") if mode_pf.get("marque") == "marquee" else None
+        content_check = contenu.controler_contenu(texte, cible=cible, marque=marque_eff)
+        restants, content_overrides = contenu.partitionner_blocages(content_check, contournes)
+        if restants:
+            regle_c = i18n.t("regle.contenu")
+            raise Refus(
+                "contenu_bloque",
+                contenu.raison_blocage(restants),
+                regle_c,
+                refus=[{
+                    "code": "contenu_bloque:" + c["code"],
+                    "raison": i18n.t("msg.content.blocking_warning", code=c["code"],
+                                     position=c["position"], excerpt=c["excerpt"]),
+                    "regle": regle_c,
+                    "excerpt": c["excerpt"],
+                    "position": c["position"],
+                } for c in restants],
+            )
+        contexte["content_check"] = content_check
+        if content_overrides:
+            contexte["content_overrides"] = content_overrides
+            ctx.avertir(i18n.t("msg.content.overridden_warning", codes=", ".join(content_overrides)))
+        else:
+            contexte.pop("content_overrides", None)
+        for w in contenu.avertissements(content_check, inclure_bloquants=False):
+            ctx.avertir(w)
     sha = pf.hash_texte(texte)
     colonnes_mail, rendu_mail = {}, {}
     if ligne.get("mail_operation"):         # lot N19 : lie aussi l'objet, les listes to/cc et les pièces (sha256 d'ici)
@@ -821,7 +862,6 @@ def cmd_confirmer(con, args, ctx):
         raise Refus(r["code"], r["raison"], r["regle"], refus=bouge["refus"])
     # un groupe sans garde relit ses membres une dernière fois et lie leur empreinte à la confirmation ;
     # un membre apparu ensuite (entre ici et l'envoi) = refus à l'envoi
-    canal_pf = depot.un(con, "SELECT * FROM canal WHERE id=?", (ligne["canal_id"],))
     tone_check = None
     if ligne["action"] in ("message", "mail") and canal_pf is not None:
         tone_check = ss.verifier_ton(con, texte, canal_pf, styles=contexte.get("style"))
@@ -866,6 +906,8 @@ def cmd_confirmer(con, args, ctx):
     return {**({"mail": rendu_mail} if rendu_mail else {}), **rendu_teams,
             **({"membres_confirmes": membres_confirmes} if a_confirmer_pf else {}),
             **({"tone_check": tone_check} if tone_check is not None else {}),
+            **({"content_check": content_check} if content_check is not None else {}),
+            **({"content_overrides": content_overrides} if content_overrides else {}),
             "reference": libelle_reference(ligne["id"]), "etat": "confirme", "expire_paris": p(ligne["expire_le"]),
             "texte_sha256": sha, "taille": len(texte), "action": ligne["action"],
             "suite": i18n.m("msg.services_preflight.next_mail_send", operation=i18n.nom_en("commands", ligne["mail_operation"]),
@@ -968,7 +1010,10 @@ COMMANDES = [
               ("--joindre", {"action": "append", "help": "mail: re-declares the attachments (otherwise those declared at opening, read again here)"}),
               ("--inline", {"action": "append", "metavar": "NAME=PATH",
                             "help": "mail: re-declares the inline images (otherwise those declared at opening, read again here)"}),
-              ("--vu", {"help": "summary of context reviewed (recorded for audit)"})],
+              ("--vu", {"help": "summary of context reviewed (recorded for audit)"}),
+              ("--malgre-contenu", {"action": "append", "dest": "malgre_contenu", "metavar": "CODE",
+                                    "help": "override a blocking content-check finding (literal_escape, "
+                                            "unfilled_placeholder); repeatable, recorded in the pre-flight context"})],
      "fn": cmd_confirmer},
     {"nom": "preflight voir", "aide": "inspect a pre-flight, its rendered context, and its state", "args": [("reference", {})], "fn": cmd_voir},
     {"nom": "preflight annuler", "aide": "cancel an unconsumed pre-flight", "args": [("reference", {})], "fn": cmd_annuler},

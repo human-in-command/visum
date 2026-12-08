@@ -1909,5 +1909,12 @@
   "msg.mail.inline_missing_in_draft": "image du corps absente du brouillon : {nom}",
   "msg.services_mail.inline_not_supported": "le connecteur {connecteur} ne sait pas mettre une image dans le corps d'un mail (Microsoft 365 et Gmail seulement)",
   "msg.gmail_analyse.inline_not_image": "image du corps {name} : pas un type image",
-  "msg.gmail_connecteur.inline_image": "{name} ({size} octets, dans le corps, cid {cid})"
+  "msg.gmail_connecteur.inline_image": "{name} ({size} octets, dans le corps, cid {cid})",
+  "arg.preflight confirmer.malgre-contenu": "passer outre un constat bloquant du contrôle de contenu (literal_escape, unfilled_placeholder) ; répétable, tracé dans le contexte du pre-flight",
+  "regle.contenu": "contrôle du contenu",
+  "msg.content.blocking_warning": "contrôle du contenu [{code}] à la position {position} (bloquant) : « {excerpt} » (corriger le brouillon, ou passer --despite-content {code} pour confirmer quand même)",
+  "msg.content.advisory_warning": "contrôle du contenu [{code}] à la position {position} : « {excerpt} » (non bloquant)",
+  "msg.content.blocked_reason": "défaut(s) bloquant(s) dans le contenu : {details} (corriger le brouillon, ou passer --despite-content CODE pour : {codes})",
+  "msg.content.unknown_override": "code(s) --despite-content inconnu(s) : {codes} (attendus : {valid})",
+  "msg.content.overridden_warning": "confirmé malgré constat(s) bloquant(s) du contrôle de contenu : {codes}"
 }

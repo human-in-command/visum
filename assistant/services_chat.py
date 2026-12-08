@@ -26,7 +26,7 @@ import sqlite3
 from .connecteurs import registre
 from . import i18n, notification, paroles, services_envoi as se, services_preflight as sp, services_regles as sr, services_style as ss
 from .erreurs import ErreurExterne, ErreurUsage, Refus
-from .noyau import chat as ch, depot, preflight as pfl, regles, tone
+from .noyau import chat as ch, contenu, depot, preflight as pfl, regles, tone
 from .services_memoire import resoudre_personne
 
 
@@ -307,6 +307,10 @@ def cmd_proposer(con, args, ctx):
                     "regle_mode %s" % mode["regle_mode_id"])
     for w in se.avertissements_texte(texte):
         ctx.avertir(w)
+    marque_eff = mode.get("texte_marque") if mode.get("marque") == "marquee" else None
+    content_check = contenu.controler_contenu(texte, cible=contenu.CIBLE_TEAMS, marque=marque_eff)
+    for w in contenu.avertissements(content_check, inclure_bloquants=True):
+        ctx.avertir(w)
     tone_check = ss.verifier_ton(con, texte, canal, personne_ids=[x["id"] for x in personnes])
     if tone_check is not None:
         alerte_ton = tone.avertissement(tone_check)
@@ -323,6 +327,7 @@ def cmd_proposer(con, args, ctx):
     prop = se._proposition(con, prop_id)
     sortie = {"proposition": prop, "mode": {k: mode[k] for k in ("envoi", "marque", "regle_mode_id", "explication")},
               **({"tone_check": tone_check} if tone_check is not None else {}),
+              "content_check": content_check,
               "nouveau_chat": rendu_resolution(con, personnes, res), "bridge": None}
     return sortie
 
