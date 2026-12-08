@@ -25,7 +25,7 @@ class TestCouvertureRecherchePure(unittest.TestCase):
             {"compte": "empty", "provider": "imap", "couvert_depuis": None},
         ]
         flagged = rch.couverture_recherche(comptes, depuis_utc="2026-06-01T00:00:00Z", maintenant_utc=NOW)
-        self.assertEqual([c["compte"] for c in flagged], ["newer", "empty"])
+        self.assertEqual([c["compte"] for c in flagged], ["newer"])
 
     def test_without_since_bound_recent_threshold(self):
         # NOW = 2026-12-08T12:00:00Z -> 90 days earlier = 2026-09-09T12:00:00Z
@@ -36,16 +36,16 @@ class TestCouvertureRecherchePure(unittest.TestCase):
             {"compte": "empty", "provider": "imap", "couvert_depuis": None},
         ]
         flagged = rch.couverture_recherche(comptes, depuis_utc=None, maintenant_utc=NOW)
-        self.assertEqual([c["compte"] for c in flagged], ["recent", "empty"])
+        self.assertEqual([c["compte"] for c in flagged], ["recent"])
 
     def test_custom_recent_window_and_missing_now(self):
         comptes = [
             {"compte": "a", "provider": "m365", "couvert_depuis": "2026-11-20T00:00:00Z"},
             {"compte": "b", "provider": "gmail", "couvert_depuis": None},
         ]
-        self.assertEqual([c["compte"] for c in rch.couverture_recherche(comptes, maintenant_utc=NOW, recent_jours=10)], ["b"])
-        self.assertEqual([c["compte"] for c in rch.couverture_recherche(comptes, maintenant_utc=NOW, recent_jours=30)], ["a", "b"])
-        self.assertEqual([c["compte"] for c in rch.couverture_recherche(comptes, maintenant_utc=None)], ["b"])
+        self.assertEqual([c["compte"] for c in rch.couverture_recherche(comptes, maintenant_utc=NOW, recent_jours=10)], [])
+        self.assertEqual([c["compte"] for c in rch.couverture_recherche(comptes, maintenant_utc=NOW, recent_jours=30)], ["a"])
+        self.assertEqual([c["compte"] for c in rch.couverture_recherche(comptes, maintenant_utc=None)], [])
 
 
 class TestBlocCouvertureEtSortie(unittest.TestCase):

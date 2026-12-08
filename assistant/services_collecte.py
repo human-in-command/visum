@@ -349,11 +349,10 @@ def bloc_couverture(con, ctx, depuis_utc=None, filtres=None):
     if not signales:
         return None
     entrees, morceaux = [], []
-    vide = i18n.t("msg.services_recherche.coverage_empty")
     for c in signales:
-        local = temps.heure_locale(c["couvert_depuis"]) if c["couvert_depuis"] else None
+        local = temps.heure_locale(c["couvert_depuis"])
         entrees.append({"compte": c["compte"], "provider": c["provider"], "couvert_depuis": local})
-        morceaux.append("%s: %s" % (c["compte"], local[:10] if local else vide))
+        morceaux.append("%s: %s" % (c["compte"], local[:10]))
     avert = i18n.t("msg.services_recherche.coverage_partial", details=", ".join(morceaux))
     ctx.avertir(avert)
     return {"comptes": entrees, "avertissement": avert}

@@ -422,8 +422,9 @@ def couverture_recherche(comptes, depuis_utc=None, maintenant_utc=None, recent_j
 
     `comptes` : liste de dicts `{compte, couvert_depuis, ...}` où `couvert_depuis` est l'horodatage UTC ISO du plus
     ancien message stocké pour ce compte (ou `None` si aucun message n'est stocké).
-    - Avec `depuis_utc` : signale tout compte sans message ou dont `couvert_depuis` est postérieur à `depuis_utc`.
-    - Sans `depuis_utc` : signale tout compte sans message ou dont `couvert_depuis` est plus récent que
+    - Un compte sans message (`couvert_depuis` absent) n'est jamais signalé.
+    - Avec `depuis_utc` : signale tout compte dont `couvert_depuis` est postérieur à `depuis_utc`.
+    - Sans `depuis_utc` : signale tout compte dont `couvert_depuis` est plus récent que
       `maintenant_utc - recent_jours` (si `maintenant_utc` est fourni).
     Rend la sous-liste des comptes concernés, dans le même ordre.
     """
@@ -433,7 +434,6 @@ def couverture_recherche(comptes, depuis_utc=None, maintenant_utc=None, recent_j
     for c in comptes or ():
         depuis = c.get("couvert_depuis")
         if not depuis:
-            signales.append(dict(c))
             continue
         t = temps.analyser(depuis)
         if borne is not None:
