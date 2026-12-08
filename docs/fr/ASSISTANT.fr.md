@@ -38,8 +38,8 @@
 ## Avant de proposer un ton
 
 - Lire les échanges récents avec la personne : `visum exchanges --person P` (texte entier, tous canaux, sens étiqueté).
-- Le pre-flight les rend aussi (bloc `person_exchanges`) : il informe, il ne bloque rien. Le jugement sur le ton est
-  celui de l'agent ; le code ne le qualifie jamais.
+- Le pre-flight les rend aussi (bloc `person_exchanges`) : il informe, il ne bloque rien.
+- `preflight confirm` et `propose` exécutent une **alerte de ton** non bloquante (`tone_check` : `score`, `threshold`, `alert`, `features`, `contributions`, `sample_size`) qui compare la structure et la longueur relative du brouillon aux messages du titulaire dans ce type de discussion (avec repli bayésien quand l'historique est mince) et aux règles de style validées. Quand `alert` vaut `true`, Visum émet un avertissement d'une ligne et l'ajoute à la carte de proposition — jamais bloquant. Montrer l'alerte au titulaire ; le jugement sur le fond et sur le registre en texte nu reste celui de l'agent et du titulaire.
 - Le style du titulaire : `visum style resolve --person P [--channel-type T] [--topic S]`.
   - seul `validation: valid` est « son style » ;
   - `not_validated` est une hypothèse, à dire comme telle ;

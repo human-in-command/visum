@@ -1530,6 +1530,7 @@
   "msg.style.text_expected": "{champ} : texte attendu",
   "msg.style.too_long": "{champ} : {n} caractères, {max} au plus",
   "msg.style.unknown_field": "champ inconnu « {champ} »",
+  "msg.tone.alert_warning": "alerte de ton (score {score} >= {threshold}, traits : {features}) : la forme de ce brouillon s'écarte du style habituel du titulaire dans ce type de discussion (non bloquant)",
   "arg.apprentissage ignorer.raison": "motif de l'ignorance",
   "arg.apprentissage reporter.jours": "durée du report en jours (défaut : 14)",
   "arg.apprentissage reporter.raison": "motif du report",

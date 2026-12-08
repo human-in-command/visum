@@ -805,6 +805,19 @@ def _migration_26(con):
 MIGRATIONS[26] = _migration_26
 
 
+def _migration_27(con):
+    """Store `tone_check` JSON on `proposition` (visum#20). Idempotent."""
+    cols = [r[1] for r in con.execute("PRAGMA table_info(proposition)").fetchall()]
+    if "tone_check" not in cols:
+        con.execute(
+            "ALTER TABLE proposition ADD COLUMN tone_check TEXT "
+            "CHECK (tone_check IS NULL OR json_valid(tone_check))"
+        )
+
+
+MIGRATIONS[27] = _migration_27
+
+
 # ---------------------------------------------------------------- recognising a database (pure)
 _CREATE_TABLE = re.compile(r'CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?', re.IGNORECASE)
 

@@ -31,7 +31,8 @@
 ## Before proposing a tone
 
 - Read recent exchanges with the person: `visum exchanges --person P` (full text, all channels, direction labeled).
-- Pre-flight also returns them (`person_exchanges` block): it informs, never blocks. Judging tone belongs to the agent; the code never classifies it.
+- Pre-flight also returns them (`person_exchanges` block): it informs, never blocks.
+- `preflight confirm` and `propose` run a non-blocking **draft tone check** (`tone_check`: `score`, `threshold`, `alert`, `features`, `contributions`, `sample_size`) comparing the draft's structure and relative length against the account holder's own past messages in that channel type (with a Bayesian fallback when history is thin) and validated style rules. When `alert` is `true`, Visum emits a one-line warning and includes it in the proposal card — never blocking. Show the alert to the account holder; judging tone and plain-text formality remains human and agent judgment.
 - The account holder's style: `visum style resolve --person P [--channel-type T] [--topic S]`.
   - only `validation: valid` is "their style";
   - `not_validated` is a hypothesis — state it as such;
