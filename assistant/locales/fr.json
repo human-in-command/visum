@@ -1891,5 +1891,19 @@
   "arg.lecture vus.discussion": "seulement les anciens non lus de cette discussion (répétable)",
   "msg.points.invalid": "réglage checkpoints {cle} : valeur illisible « {valeur} » (heures HH:MM, jours mon-fri, hebdo « fri 17:00 »)",
   "msg.points.unknown_checkpoint": "point de reprise inconnu « {valeur} » : current, ou une heure configurée ({heures})",
-  "cmd.point lister": "l'horaire effectif des points de reprise par portée (défaut, espaces, comptes) et les prochains points"
+  "cmd.point lister": "l'horaire effectif des points de reprise par portée (défaut, espaces, comptes) et les prochains points",
+  "arg.inline": "image montrée dans le corps à l'emplacement du repère [image: NOM] (PNG, JPEG ou GIF, répétable), liée au pre-flight par son SHA-256",
+  "arg.preflight ouvrir.inline": "mail : image montrée dans le corps à [image: NOM] (PNG, JPEG ou GIF, répétable), affichée avec son nom, sa taille, son type et son sha256",
+  "arg.preflight confirmer.inline": "mail : redéclare les images du corps (sinon celles déclarées à l'ouverture, relues ici)",
+  "msg.mail.rule_inline_images": "images dans le corps",
+  "msg.mail.inline_syntax": "--inline « {valeur} » : attendu NOM=CHEMIN (le NOM d'un repère [image: NOM])",
+  "msg.mail.inline_duplicate": "--inline : le nom « {nom} » est donné deux fois",
+  "msg.mail.placeholder_without_inline": "le repère [image: {nom}] n'a pas de --inline {nom}=CHEMIN",
+  "msg.mail.inline_without_placeholder": "--inline {nom} n'a pas de repère [image: {nom}] dans le texte",
+  "msg.mail.inline_not_image": "--inline {nom} : ce n'est pas une image PNG, JPEG ou GIF",
+  "msg.mail.inline_too_big": "--inline {nom} : {taille} octets, plus que les {max} octets permis pour une image du corps",
+  "msg.mail.inline_missing_in_draft": "image du corps absente du brouillon : {nom}",
+  "msg.services_mail.inline_not_supported": "le connecteur {connecteur} ne sait pas mettre une image dans le corps d'un mail (Microsoft 365 et Gmail seulement)",
+  "msg.gmail_analyse.inline_not_image": "image du corps {name} : pas un type image",
+  "msg.gmail_connecteur.inline_image": "{name} ({size} octets, dans le corps, cid {cid})"
 }

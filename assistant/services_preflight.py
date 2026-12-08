@@ -806,7 +806,7 @@ def cmd_confirmer(con, args, ctx):
     colonnes_mail, rendu_mail = {}, {}
     if ligne.get("mail_operation"):         # lot N19 : lie aussi l'objet, les listes to/cc et les pièces (sha256 d'ici)
         from . import services_mail as sm
-        colonnes_mail, rendu_mail = sm.preparer_confirmation(con, ctx, ligne, args)
+        colonnes_mail, rendu_mail = sm.preparer_confirmation(con, ctx, ligne, dict(args, _texte=texte))
     # lot N18 : la discussion a-t-elle bougé depuis l'ouverture ? Indicatif : on montre, on note, l'agent reconfirme.
     from . import services_envoi
     if ligne["action"] == "message" and not ligne.get("mail_operation"):     # trop long pour Teams, rien à confirmer
@@ -956,6 +956,9 @@ COMMANDES = [
               ("--to", {"action": "append", "help": "mail: primary recipient, address or person (repeatable)"}),
               ("--cc", {"action": "append", "help": "mail: CC, address or person (repeatable)"}),
               ("--joindre", {"action": "append", "help": "mail: local file to attach (repeatable), shown with its sha256"}),
+              ("--inline", {"action": "append", "metavar": "NAME=PATH",
+                            "help": "mail: image shown in the body at [image: NAME] (PNG, JPEG, GIF; repeatable), shown "
+                                    "with its name, size, type and sha256"}),
               _ENG],
      "fn": cmd_ouvrir},
     {"nom": "preflight confirmer", "aide": "bind the exact text (sha256): confirms the pre-flight",
@@ -963,6 +966,8 @@ COMMANDES = [
               ("--retirer", {"action": "store_true", "help": "reaction: removal"}),
               ("--objet", {"help": "mail: the subject, bound to the confirmation (required for a new email)"}),
               ("--joindre", {"action": "append", "help": "mail: re-declares the attachments (otherwise those declared at opening, read again here)"}),
+              ("--inline", {"action": "append", "metavar": "NAME=PATH",
+                            "help": "mail: re-declares the inline images (otherwise those declared at opening, read again here)"}),
               ("--vu", {"help": "summary of context reviewed (recorded for audit)"})],
      "fn": cmd_confirmer},
     {"nom": "preflight voir", "aide": "inspect a pre-flight, its rendered context, and its state", "args": [("reference", {})], "fn": cmd_voir},

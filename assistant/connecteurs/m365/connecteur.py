@@ -47,6 +47,7 @@ from ..base import ErreurEnvoiIncertain, ErreurMembresEcart, ErreurConnecteur
 from ...noyau import mail as mailpur
 from .auth import droits  # noqa: F401  (ré-exporté : fait partie du contrat)
 
+IMAGES_EN_LIGNE = True     # visum#77 : images dans le corps d'un mail envoyé (`--inline`)
 CHAMPS_MAIL = ("id,receivedDateTime,sentDateTime,subject,from,toRecipients,ccRecipients,bodyPreview,body,"
                "hasAttachments,conversationId,internetMessageId,isRead,inferenceClassification")
 CHAMPS_MESSAGE_CHAT = ("id,createdDateTime,from,body,messageType,subject,replyToId,attachments,deletedDateTime,mentions,"
@@ -1188,8 +1189,9 @@ def _joindre(bid, p):
     (`createUploadSession`, morceaux de ~3,9 Mo en `PUT` vers l'`uploadUrl`, comme Outlook ;). Toute erreur est un
     échec CERTAIN d'avant l'envoi (`_avant_envoi` supprime le brouillon)."""
     contenu = p["contenu"]
-    if not mailpur.par_session(len(contenu)):
-        return graph.poster("/me/messages/%s/attachments" % bid, analyse.corps_piece(p["nom"], contenu, p.get("mime")))
+    if p.get("cid") or not mailpur.par_session(len(contenu)):      # une image en ligne : toujours en un POST (IMAGE_MAX)
+        return graph.poster("/me/messages/%s/attachments" % bid, analyse.corps_piece(p["nom"], contenu, p.get("mime"),
+                                                                                    p.get("cid")))
     _, session = graph.poster("/me/messages/%s/attachments/createUploadSession" % bid,
                               analyse.corps_session_piece(p["nom"], len(contenu), p.get("mime")))
     url = (session or {}).get("uploadUrl")
@@ -1213,7 +1215,7 @@ def _verifier_et_envoyer(brouillon_id, attendus, pieces, pieces_origine):
         _avant_envoi(brouillon_id, lambda p=p: _joindre(bid, p))
     try:
         raw = graph.obtenir("/me/messages/%s?$select=toRecipients,ccRecipients,bccRecipients,subject,hasAttachments" % bid)
-        elements, _ = graph.pages("/me/messages/%s/attachments?$select=name,size,isInline" % bid, max_pages=3)
+        elements, _ = graph.pages("/me/messages/%s/attachments?$select=name,size,isInline,contentId" % bid, max_pages=3)
     except Exception as e:      # noqa: BLE001 : relecture impossible = fail closed
         sup = _supprimer_brouillon(brouillon_id)
         raise base.ErreurBrouillon(i18n.t("msg.m365_connecteur.draft_not_reread", type=type(e).__name__, detail=str(e)[:160],
@@ -1227,9 +1229,13 @@ def _verifier_et_envoyer(brouillon_id, attendus, pieces, pieces_origine):
             i18n.t("msg.m365_connecteur.draft_recipients_differ", draft=_etat_brouillon(sup),
                    gaps=mailpur.libelle_ecart(attendus, reels)),
             attendus, reels, cmp_["ecarts"], brouillon_id=brouillon_id, brouillon_supprime=sup)
-    annoncees = [{"nom": p["nom"], "taille": len(p["contenu"])} for p in pieces or []] + list(pieces_origine or [])
+    annoncees = [{"nom": p["nom"], "taille": len(p["contenu"])} for p in pieces or [] if not p.get("cid")] + \
+        list(pieces_origine or [])
     vues = analyse.pieces_brouillon(elements)
     cmp_p = mailpur.comparer_pieces(annoncees, vues)
+    cmp_i = mailpur.comparer_images([{"nom": p["nom"], "cid": p["cid"], "taille": len(p["contenu"])}
+                                     for p in pieces or [] if p.get("cid")], analyse.images_brouillon(elements))
+    cmp_p = {"ok": cmp_p["ok"] and cmp_i["ok"], "ecarts": cmp_p["ecarts"] + cmp_i["ecarts"]}     # visum#77
     if not cmp_p["ok"]:
         sup = _supprimer_brouillon(brouillon_id)
         raise base.ErreurPiecesEcart(i18n.t("msg.m365_connecteur.draft_attachments_differ", draft=_etat_brouillon(sup),
@@ -1408,6 +1414,12 @@ def requetes_mail(operation, calc, objet, html, pieces):
         creation = {"methode": "POST", "chemin": "/me/messages", "corps": analyse.corps_brouillon(calc["to"], calc["cc"], objet, html)}
     appels = [creation]
     for x in pieces:
+        if x.get("cid"):        # visum#77 : image dans le corps
+            appels.append({"methode": "POST", "chemin": "/me/messages/{brouillon}/attachments",
+                           "corps": {"@odata.type": "#microsoft.graph.fileAttachment", "name": x["nom"], "contentType": x["mime"],
+                                     "isInline": True, "contentId": x["cid"],
+                                     "contentBytes": i18n.t("msg.m365_connecteur.sim_base64_bytes", size=x["taille"])}})
+            continue
         if mailpur.par_session(x["taille"]):
             plages = mailpur.morceaux(x["taille"])
             appels.append({"methode": "POST", "chemin": "/me/messages/{brouillon}/attachments/createUploadSession",
@@ -1422,7 +1434,7 @@ def requetes_mail(operation, calc, objet, html, pieces):
                                  "contentBytes": i18n.t("msg.m365_connecteur.sim_base64_bytes", size=x["taille"])}})
     appels += [{"methode": "GET", "chemin": "/me/messages/{brouillon}?$select=toRecipients,ccRecipients,bccRecipients,subject,"
                                             "hasAttachments", "role": i18n.t("msg.connecteurs.sim_reread_before_send")},
-               {"methode": "GET", "chemin": "/me/messages/{brouillon}/attachments?$select=name,size,isInline",
+               {"methode": "GET", "chemin": "/me/messages/{brouillon}/attachments?$select=name,size,isInline,contentId",
                 "role": i18n.t("msg.m365_connecteur.sim_reread_attachments")},
                {"methode": "POST", "chemin": "/me/messages/{brouillon}/send", "corps": {},
                 "role": i18n.t("msg.connecteurs.sim_send_if_exact")}]

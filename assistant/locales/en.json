@@ -1891,5 +1891,19 @@
   "arg.lecture vus.discussion": "only this conversation's old unread messages (repeatable)",
   "msg.points.invalid": "setting checkpoints {cle}: unreadable value \"{valeur}\" (times HH:MM, days mon-fri, weekly \"fri 17:00\")",
   "msg.points.unknown_checkpoint": "unknown checkpoint \"{valeur}\": current, or a configured time ({heures})",
-  "cmd.point lister": "the effective checkpoint schedule per scope (default, spaces, accounts) and the next checkpoints"
+  "cmd.point lister": "the effective checkpoint schedule per scope (default, spaces, accounts) and the next checkpoints",
+  "arg.inline": "image shown in the body at the placeholder [image: NAME] (PNG, JPEG or GIF, repeatable), bound to the pre-flight by its SHA-256",
+  "arg.preflight ouvrir.inline": "mail: image shown in the body at [image: NAME] (PNG, JPEG or GIF, repeatable), shown with its name, size, type and sha256",
+  "arg.preflight confirmer.inline": "mail: re-declares the inline images (otherwise those declared at opening, read again here)",
+  "msg.mail.rule_inline_images": "images in the body",
+  "msg.mail.inline_syntax": "--inline \"{valeur}\": expected NAME=PATH (the NAME of a placeholder [image: NAME])",
+  "msg.mail.inline_duplicate": "--inline: the name \"{nom}\" is given twice",
+  "msg.mail.placeholder_without_inline": "the placeholder [image: {nom}] has no --inline {nom}=PATH",
+  "msg.mail.inline_without_placeholder": "--inline {nom} has no placeholder [image: {nom}] in the text",
+  "msg.mail.inline_not_image": "--inline {nom}: not a PNG, JPEG or GIF image",
+  "msg.mail.inline_too_big": "--inline {nom}: {taille} bytes, more than the {max} bytes allowed for an image in the body",
+  "msg.mail.inline_missing_in_draft": "image in the body missing from the draft: {nom}",
+  "msg.services_mail.inline_not_supported": "the {connecteur} connector cannot put an image in the body of a mail (Microsoft 365 and Gmail only)",
+  "msg.gmail_analyse.inline_not_image": "inline image {name}: not an image type",
+  "msg.gmail_connecteur.inline_image": "{name} ({size} bytes, in the body, cid {cid})"
 }
