@@ -50,6 +50,7 @@ from .connecteurs import registre
 from .noyau import depot, noms, regles, suivi, temps, texte as mise_en_forme
 from .noyau import emetteur as emetteur_mod
 from .noyau import reactions as reactions_mod
+from .noyau import lecture as lecture_mod
 from .noyau import triage as triage_mod
 
 DUREE_BOUCLE_MAX_S = 285            # 4 min 45 : la passe de 5 min suivante prend le relais (le flock évite tout chevauchement)
@@ -1289,13 +1290,13 @@ def en_attente_point(paires, signales):
     return sum(1 for m, e in paires if e["state"] in triage_mod.EN_ATTENTE and m["id"] not in signales)
 
 
-def _en_attente(con, now, famille, point, phase):
+def _en_attente(con, now, famille, point, phase, paires=None):
     f = _filtre_famille(famille)
     from . import services_triage       # visum#24 : le même compte que to-handle, welcome et le point
     signales = {r["message_id"] for r in depot.tous(
         con, "SELECT DISTINCT rm.message_id FROM reveil_message rm JOIN reveil r ON r.id=rm.reveil_id "
              "WHERE r.motif<>'point'")}
-    non_urgents = en_attente_point(services_triage.liste(con), signales)
+    non_urgents = en_attente_point(services_triage.liste(con) if paires is None else paires, signales)
     messages = depot.tous(con, """
         SELECT m.id, m.statut, m.echeance_relance, COALESCE(d.ne_jamais_relancer,0) AS ne_jamais_relancer
         FROM message m LEFT JOIN dossier d ON d.id=m.dossier_id
@@ -1410,7 +1411,7 @@ def _liberer_reportes(con, message_ids):
 # Réveils
 # ======================================================================
 
-def _emettre_plan(con, plan, ouvert, now, famille, point, signer, titulaire_ouvert=None):
+def _emettre_plan(con, plan, ouvert, now, famille, point, signer, titulaire_ouvert=None, ids_lecture=()):
     """Crée ou fusionne les réveils du plan. Rend (lignes de rapport, [(reveil_id, motif) à signer]).
 
     Le motif `titulaire` ne fusionne que dans un réveil `titulaire` ouvert (`titulaire_ouvert`), jamais dans un réveil d'un autre
@@ -1451,6 +1452,10 @@ def _emettre_plan(con, plan, ouvert, now, famille, point, signer, titulaire_ouve
         if item["motif"] == "point":
             depot.inserer(con, "historique", {"table_nom": "reveil", "ligne_id": rid, "champ": "point", "avant": famille,
                                               "apres": point, "par": "code", "le": now})
+            if ids_lecture:     # visum#29 : les `to_read` que ce point montre, hors `reveil_message` (ce qui a réveillé)
+                depot.inserer(con, "historique", {"table_nom": "reveil", "ligne_id": rid, "champ": lecture_mod.CHAMP_LECTURE,
+                                                  "avant": famille, "apres": lecture_mod.valeur_lecture(ids_lecture),
+                                                  "par": "code", "le": now})
         rapport.append({"reveil_id": rid, "motif": item["motif"], "detail": item["detail"],
                         "messages": len(item["message_ids"]), "fusionne_dans_ouvert": fusionne})
     if not signer:
@@ -1631,9 +1636,13 @@ def _transaction_lot(con, ctx, connecteur, resultat, erreur, mode, a_sec, passe_
                     "reveil_titulaire_ouvert": _reveil_titulaire_ouvert(con, now, famille), "point_du_jour": point,
                     "points_emis": _points_emis(con, now, famille), "hors_creneau": not creneau,
                     "sante": _etat_sante(con, connecteur, now, famille, statuts, genre) if creneau else {}}
+            ids_lecture = []
             if creneau and point and point not in etat["points_emis"]:
+                from . import services_lecture, services_triage
+                paires = services_triage.liste(con)
                 etat["en_attente_pour_point"] = _en_attente(con, now, famille, point,
-                                                            depot.reglage(con, "phase", "adoption"))
+                                                            depot.reglage(con, "phase", "adoption"), paires)
+                ids_lecture = services_lecture.ids_a_montrer(con, paires)    # visum#29 : ce que le point montre
             etat["rafales"] = _rafales(con, etat["messages_nouveaux"] + etat["messages_reportes"])
             etat["reactifs"] = {c["id"]: c["reactif_jusqu_a"] for c in canaux_reactifs(con, now)}   # 
             plan_complet = regles.planifier(etat)
@@ -1641,7 +1650,7 @@ def _transaction_lot(con, ctx, connecteur, resultat, erreur, mode, a_sec, passe_
             reportes = _noter_reportes(con, plan_complet["reportes"])
             reveils, a_signer = _emettre_plan(con, plan, etat["reveil_ouvert"], now, famille, point,
                                               signer=(famille == "reel" and not a_sec),
-                                              titulaire_ouvert=etat["reveil_titulaire_ouvert"])
+                                              titulaire_ouvert=etat["reveil_titulaire_ouvert"], ids_lecture=ids_lecture)
             _liberer_reportes(con, [i for item in plan for i in item["message_ids"]])
         con.execute("ROLLBACK" if a_sec else "COMMIT")
     except Exception:

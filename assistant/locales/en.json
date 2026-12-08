@@ -1881,5 +1881,12 @@
   "msg.services_etat.th_case_new": "{n} new message(s)",
   "arg.dossier ouvrir.depuis-message": "message id: attach it and the open messages of its conversation",
   "arg.dossier ouvrir.etat": "initial state: open (default), waiting_owner (due in [case] waiting_owner_days working days) or waiting_third_party",
-  "arg.dossier etat.echeance": "deadline, YYYY-MM-DD or ISO (waiting_owner: [case] waiting_owner_days working days by default)"
+  "arg.dossier etat.echeance": "deadline, YYYY-MM-DD or ISO (waiting_owner: [case] waiting_owner_days working days by default)",
+  "msg.services_lecture.more_groups": "… and {groupes} more group(s) ({messages} message(s))",
+  "msg.services_lecture.old_unread": "old unread: {groupes} group(s), {messages} message(s) (weekly review on {le})",
+  "msg.services_lecture.weekly_question": "{messages} old unread message(s) in {groupes} group(s): mark them as seen, or do you want a summary?",
+  "msg.services_lecture.nothing_old": "no old unread message in conversation(s) {conversations}",
+  "cmd.lecture vus": "close the old unread messages (to_read shown at 2 checkpoints) on the owner's approval, reason seen_per_owner",
+  "grp.lecture": "reading summary: close the old unread messages the owner has seen",
+  "arg.lecture vus.discussion": "only this conversation's old unread messages (repeatable)"
 }

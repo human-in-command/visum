@@ -27,6 +27,13 @@
 - **A group never read**: when a group conversation stays unread through three checkpoints in a row, propose `watch`; a `watch` group still unread after that, propose `mute`. Give the count and the rule you would write.
 - `visum urgency` still works: it writes and lists follow-up rules at level `urgent`, `checkpoint` or `mute`.
 
+## Reading summary: `to_read` stays open until a signal
+
+- **Shown is not read.** A `to_read` message is closed only on a reading signal, from strongest to weakest: the account holder replied or reacted in the conversation afterwards (already handled by the code); they quote the message or the group; they answer the checkpoint and name the group. Acknowledging a checkpoint is not a signal, and neither is age. When in doubt, leave it open or ask.
+- **At each checkpoint** (`to-handle --checkpoint`, `reading_summary`): give one line per group (at most 5), in your own words, then the `more_line` and the `old_unread_line` as they are. For each group, decide: read (close it, citing the signal), to handle, a case, or leave it.
+- **Weekly review** (the first checkpoint of Friday, `reading_summary.weekly_review`): ask the account holder the grouped `question` once ("40 old unread messages in 3 groups: mark them as seen, or do you want a summary?"). "Seen" → `reading seen --approval "…"` (reason `seen_per_owner`); "a summary" → summarise the groups, close nothing.
+- **Never read**: for a conversation in `suggest_mute`, propose moving it from `watch` to `mute` (`follow set … --level mute`, with their approval).
+
 ## Talking with the account holder
 
 - **Concise, bullet points.** They often read on a phone, scanning quickly: the decision, its impact, the question.
