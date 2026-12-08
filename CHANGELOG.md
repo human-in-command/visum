@@ -5,8 +5,23 @@ version may change the command line.
 
 ## Unreleased
 
+## 0.4.0 — 2026-12-08
+
+Breaking changes for calling scripts: new exit codes and error codes, approval declared by default, connector secrets
+in the database, pull-based wake-up removed. See **Removed** and **Changed**.
+
 ### Added
 
+- `preflight` and `propose` return a non-blocking `tone_check` (`score`, main features, `alert`) when a draft's form
+  departs from the owner's messages in the same channel type (bullets, colon list, bold, headings, semicolons,
+  exclamation marks, emoji, relative length; Bayesian prior when history is thin). Stored on the proposal
+  (migration 27). Threshold 0.30, calibrated on real history (#20).
+- `collection state` reports `covered_since` per account; `search` and `exchanges` return a `coverage` block and a
+  one-line warning when an account is only covered recently, pointing to the source (`mail search`) (#36).
+- `wakeup close N --messages <status>` qualifies the wake-up's still-open messages in the same step (reason
+  `wakeup_closed`, `--dry-run` shows the counts); without it the result reports `open_messages` (#46).
+- `message backfill-bursts [--dry-run|--apply]` closes burst messages left `proposed` after a completed send (#23).
+- `channel list` reports `total` and `truncated`, with a one-line warning when the list is cut (#10).
 - `welcome` and `preflight open`: an optional one-line `history` marker, shown only when a decision, lesson, person trust
   or fact, or resolved style has 3 or more versions (`v3 (n-1: …, n-2: …)`). Nothing is added to `welcome --short`;
   mandates have no replacement link and get no marker (#19).
@@ -35,6 +50,11 @@ version may change the command line.
 
 ### Fixed
 
+- A completed send closes every message its proposal covered (status `sent`, reason `burst_of_send #<send>`), except
+  messages re-proposed after that send (#23).
+- A commitment (`--commitment yes`) is allowed when any matching active rule carries a commitment mandate (unless the
+  winning rule says `never`), even when a more specific rule wins the send mode (#51).
+- A Teams chat is marked hot right after a successful send, so the reply is collected at once (#12).
 - Teams reactions were never recorded since multi-account support: the reaction cursor upsert targeted a unique
   constraint that no longer exists, so every pass rolled back its reactions (#35).
 - `collection state` read a stale legacy cursor row (`compte_id` = 0) instead of the active account's row. Migration 26
