@@ -133,7 +133,11 @@ def processing_state(message, conversation=(), context=None):
     if c is not None:
         extra = {"phrase": c["phrase"]} if c.get("phrase") else {}
         return _etat(A_CONFIRMER, c["cause"], c["couvrant"], **extra)
-    # 5. urgency
+    # 5. a meeting answer without a comment (visum#88): informational even when an urgency rule matches its sender,
+    # the only exception to "urgency always wins"
+    if regles.reponse_reunion_nue(dict(message, canal_type=context.get("canal_type"))):
+        return _etat(INFORMATIF, "meeting_response")
+    # 6. urgency
     if message.get("urgence") in ("immediate", "point"):
         return _etat(A_TRAITER, "urgent")
     connu = message.get("auteur_personne_id") is not None and message["auteur_personne_id"] in (context.get("connus") or ())

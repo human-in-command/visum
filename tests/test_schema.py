@@ -102,7 +102,8 @@ TABLES = {
         'id', 'cree_le', 'canal_id', 'ref_message', 'ref_conversation', 'internet_message_id', 'repond_a_id',
         'auteur_personne_id', 'auteur_nom', 'auteur_mail', 'de_titulaire', 'recu_le', 'objet', 'corps_texte',
         'a_pieces', 'sujet_id', 'dossier_id', 'urgence', 'regle_urgence_id', 'statut', 'echeance_relance', 'passe_id',
-        'sujet_source', 'emetteur', 'reveil_reporte_le', 'reveil_reporte_info', 'source_class'
+        'sujet_source', 'emetteur', 'reveil_reporte_le', 'reveil_reporte_info', 'source_class',
+        'meeting_response'
     ),
     'message_destinataire': ('id', 'cree_le', 'message_id', 'personne_id', 'nom', 'mail', 'role'),
     'message_fts': ('objet', 'corps_texte'),
@@ -453,6 +454,7 @@ class TestReconnaitre(unittest.TestCase):
                 ((26, set(TABLES)), ("chaine", 26)),
                 ((27, set(TABLES)), ("chaine", 27)),
                 ((28, set(TABLES)), ("chaine", 28)),
+                ((29, set(TABLES)), ("chaine", 29)),
         ):
             self.assertEqual(schema.reconnaitre(version, tables), attendu, (version, len(tables)))
 

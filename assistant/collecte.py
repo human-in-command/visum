@@ -771,7 +771,10 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
     if amorce and raison_amorce:        # rattrapage historique (lot N9) : tout est clos « historique », même du titulaire
         clos_raison = raison_amorce
     urgence, regle_id, relance = "aucune", None, None
-    if not clos_raison and not notes:
+    reponse_reunion = m.get("reponse_reunion") if m.get("reponse_reunion") in regles.REPONSES_REUNION else None
+    # visum#88 : une réponse de réunion sans commentaire n'écrit rien : aucune règle d'urgence, aucun réveil
+    nue = regles.reponse_reunion_nue({"meeting_response": reponse_reunion, "corps_texte": m.get("corps_texte")})
+    if not clos_raison and not notes and not nue:
         u = regles.evaluer_urgence({"auteur_personne_id": pid, "auteur_nom": m.get("auteur_nom"),
                                     "objet": m.get("objet"), "corps_texte": m.get("corps_texte"),
                                     "type": type_pour_urgence(canal_type), "de_titulaire": False},
@@ -790,7 +793,8 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
         "emetteur": emetteur, "recu_le": m["recu_le"], "objet": m.get("objet"), "corps_texte": m.get("corps_texte"),
         "a_pieces": int(bool(m.get("a_pieces"))), "sujet_id": sujet_id, "dossier_id": dossier_id,
         "sujet_source": "herite" if sujet_id is not None else None, "urgence": urgence, "regle_urgence_id": regle_id, "statut": "nouveau", "echeance_relance": relance,
-        "passe_id": lot["passe_id"], "source_class": classe_source_stockee(m.get("classe_source"))})
+        "passe_id": lot["passe_id"], "source_class": classe_source_stockee(m.get("classe_source")),
+        "meeting_response": reponse_reunion})
     depot.ajouter_etat(con, "message_statut", "message_id", mid, "nouveau", par="code", raison="collecte", le=now)
     for p in m.get("pieces") or []:
         depot.inserer(con, "piece", {"message_id": mid, "ref_piece": p.get("id"), "nom": p.get("nom"),
@@ -816,6 +820,8 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
         infos.append({"id": mid, "canal_id": canal_id, "canal_type": canal_type, "urgence": "aucune",
                       "recu_le": m["recu_le"], "de_titulaire": True, "notes_titulaire": True, "nature": "humain",
                       "couvert_par_mandat_auto": False, "sujet_a_cadrer": False})
+        return
+    if nue:         # visum#88 : rien à signaler, le tri la range en `informational`
         return
     if canal_id not in lot["sans_rattachement"]:
         lot["sans_rattachement"][canal_id] = (sujet_id is None and dossier_id is None)
