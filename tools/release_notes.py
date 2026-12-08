@@ -9,10 +9,10 @@
 Normalized pull request titles:
     feat: <summary> (#N)            -> label `feature`
     fix: <summary> (#N)             -> label `fix`
-    feat!: <summary> (#N)           -> label `breaking` (requires `## Breaking` section in PR description)
-    fix!: <summary> (#N)            -> label `breaking` (requires `## Breaking` section in PR description)
+    perf: <summary> (#N)            -> label `perf`
+    feat!|fix!|perf!: <...> (#N)    -> label `breaking` (requires `## Breaking` section in PR description)
     docs: <summary> [(#N)]          -> label `docs`
-    chore|ci|refactor|test: <...>   -> label `internal` (any `!` also sets `breaking` and requires `## Breaking`)
+    refactor|ci|chore|test: <...>   -> label `internal` (any `!` also sets `breaking` and requires `## Breaking`)
 
 Standard library only. Pure logic is tested offline in tests/test_release_notes.py.
 """
@@ -28,22 +28,24 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-TYPES = ("feat", "fix", "docs", "chore", "ci", "refactor", "test")
-ISSUE_REQUIRED_TYPES = frozenset({"feat", "fix"})
+TYPES = ("feat", "fix", "perf", "refactor", "docs", "ci", "chore", "test")
+ISSUE_REQUIRED_TYPES = frozenset({"feat", "fix", "perf"})
 TYPE_TO_LABEL = {
     "feat": "feature",
     "fix": "fix",
-    "docs": "docs",
-    "chore": "internal",
-    "ci": "internal",
+    "perf": "perf",
     "refactor": "internal",
+    "docs": "docs",
+    "ci": "internal",
+    "chore": "internal",
     "test": "internal",
 }
 BREAKING_LABEL = "breaking"
-MANAGED_LABELS = ("feature", "fix", "breaking", "docs", "internal")
+MANAGED_LABELS = ("feature", "fix", "perf", "breaking", "docs", "internal")
 LABEL_META = {
     "feature": ("0e8a16", "New feature or capability"),
     "fix": ("d73a4a", "Bug fix"),
+    "perf": ("1d76db", "Performance improvement"),
     "breaking": ("e11d21", "Breaking change: needs a changelog migration note"),
     "docs": ("0075ca", "Documentation"),
     "internal": ("cfd3d7", "Internal tooling, CI, refactoring, or tests"),
@@ -254,6 +256,8 @@ def pr_entry(pr):
             pr_type = "feat"
         elif "fix" in labels:
             pr_type = "fix"
+        elif "perf" in labels:
+            pr_type = "perf"
         elif "docs" in labels:
             pr_type = "docs"
         elif "internal" in labels:

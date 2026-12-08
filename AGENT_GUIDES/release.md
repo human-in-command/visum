@@ -5,15 +5,15 @@ How changes are recorded, how a version is cut, and what the GitHub Actions rele
 ## Versioning
 
 - [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`). While Visum is `0.x`, a minor bump (`0.x.0`) may change the CLI or behavior; a patch bump (`0.x.y`) does not.
-- **Pre-1.0 policy**: no compatibility aliases. A rename or removal ships atomically with all callers, docs, tests, and a breaking pull request (`feat!:` / `fix!:` title and a `## Breaking` migration section in its description).
+- **Pre-1.0 policy**: no compatibility aliases. A rename or removal ships atomically with all callers, docs, tests, and a breaking pull request (`feat!:` / `fix!:` / `perf!:` title and a `## Breaking` migration section in its description).
 - The Python package (`pyproject.toml` `version`, exposed by `visum --version`), standalone binaries, GitHub Release, and GHCR Docker image share one version carried by the Git tag `v<version>`.
 
 ## Release Notes and `changelog.json`
 
 Release history lives in [GitHub Releases](https://github.com/human-in-command/visum/releases), generated from merged pull requests rather than a hand-edited changelog file.
 
-- **Pull request titles are the source**: CI validates every pull request with `tools/release_notes.py check-pr` (`feat: … (#N)`, `fix: … (#N)`, `feat!:` / `fix!:` with a `## Breaking` section, or `docs:` / `chore:` / `ci:` / `refactor:` / `test:`) and sets the matching label (`feature`, `fix`, `breaking`, `docs`, `internal`). See [development-workflow](development-workflow.md#branch-pull-request-and-ci-trunk-based).
-- **GitHub Release notes**: `.github/release.yml` groups merged pull requests since the previous tag by label (`Breaking Changes`, `Features`, `Fixes`, `Documentation`, `Maintenance`, `Other Changes`) with each pull request link and the `compare/vA...vB` link.
+- **Pull request titles are the source**: CI validates every pull request with `tools/release_notes.py check-pr` (`feat: … (#N)`, `fix: … (#N)`, `perf: … (#N)`, `feat!:` / `fix!:` / `perf!:` with a `## Breaking` section, or `refactor:` / `docs:` / `ci:` / `chore:` / `test:`) and sets the matching label (`feature`, `fix`, `perf`, `breaking`, `docs`, `internal`). See [development-workflow](development-workflow.md#branch-pull-request-and-ci-trunk-based).
+- **GitHub Release notes**: `.github/release.yml` groups merged pull requests since the previous tag by label (`Breaking Changes`, `Features`, `Fixes`, `Performance`, `Documentation`, `Maintenance`, `Other Changes`) with each pull request link and the `compare/vA...vB` link.
 - **Machine-readable `changelog.json`**: at release time, `tools/release_notes.py build` produces `changelog.json` (`version`, `previous`, `date`, `compare_url`, and per pull request: `number`, `type`, `breaking`, `issue`, `title`, `url`, plus `breaking_note` when present) and attaches it to the GitHub Release alongside `SHA256SUMS.txt`.
 - **Nothing is committed to `main` at release time**: tagging triggers the workflow without writing back to the protected `main` branch.
 

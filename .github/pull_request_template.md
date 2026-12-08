@@ -1,9 +1,9 @@
 <!--
 Title format (checked by CI; becomes the squash commit on main and feeds GitHub Release notes):
-  feat: <summary> (#N)              fix: <summary> (#N)
-  feat!: <summary> (#N)             fix!: <summary> (#N)        (breaking: add a ## Breaking section below)
-  docs: <summary>                   chore: <summary>            ci: <summary>
-  refactor: <summary>               test: <summary>             (issue number optional)
+  feat: <summary> (#N)              fix: <summary> (#N)         perf: <summary> (#N)
+  feat!|fix!|perf!: <summary> (#N)  (breaking: add a ## Breaking section below)
+  refactor: <summary>               docs: <summary>             ci: <summary>
+  chore: <summary>                  test: <summary>             (issue number optional)
 -->
 
 ## Summary
@@ -22,8 +22,8 @@ Closes #
 
 ## Checklist
 
-- [ ] The pull request title follows the normalized format (`feat:`/`fix:` with `(#N)`, or `docs:`/`chore:`/`ci:`/`refactor:`/`test:`).
-- [ ] Breaking change? The title uses `!` (`feat!:`/`fix!:`), a `## Breaking` section above explains what callers must do, and no compatibility alias was added.
+- [ ] The pull request title follows the normalized format (`feat:`/`fix:`/`perf:` with `(#N)`, or `refactor:`/`docs:`/`ci:`/`chore:`/`test:`).
+- [ ] Breaking change? The title uses `!` (`feat!:`/`fix!:`/`perf!:`), a `## Breaking` section above explains what callers must do, and no compatibility alias was added.
 - [ ] Docs are updated when behavior changes.
 - [ ] AI or agent tools used (if any): ___. A human reviews and understands the change (see [AI_POLICY.md](https://github.com/human-in-command/.github/blob/main/AI_POLICY.md)).
 - [ ] No secrets, tokens, machine paths or personal data in code, tests, commits or this description.
