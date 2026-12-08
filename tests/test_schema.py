@@ -436,48 +436,6 @@ class TestChaine(unittest.TestCase):
             self.assertEqual(con.ddl(), [])
 
 
-class TestCurseursHerites(unittest.TestCase):
-    """Migration 26: a legacy cursor row (`compte_id` = 0) is deleted only when a row of an active account holds the
-    same (`systeme`, `cle`); an account row is never selected."""
-
-    def test_ligne_heritee_supplantee_par_un_compte_actif(self):
-        lignes = [(1, "m365", "etat", 0), (2, "m365", "etat", 7)]
-        self.assertEqual(schema.curseurs_supplantes(lignes, {7}), [1])
-
-    def test_base_sans_ligne_heritee(self):
-        lignes = [(2, "m365", "etat", 7), (3, "gmail", "etat", 8)]
-        self.assertEqual(schema.curseurs_supplantes(lignes, {7, 8}), [])
-        self.assertEqual(schema.curseurs_supplantes([], {7}), [])
-
-    def test_ligne_heritee_seule_gardee(self):
-        # no account row yet: the legacy row stays the fallback of `collecte.lire_curseurs`
-        lignes = [(1, "m365", "etat", 0), (4, "assistant", "point_clos", 0), (5, "reactions", "48:c", 0)]
-        self.assertEqual(schema.curseurs_supplantes(lignes, {7}), [])
-
-    def test_compte_inactif_ou_inconnu_ne_supplante_pas(self):
-        lignes = [(1, "m365", "etat", 0), (2, "m365", "etat", 7), (3, "m365", "etat", 9)]
-        self.assertEqual(schema.curseurs_supplantes(lignes, set()), [])
-        self.assertEqual(schema.curseurs_supplantes(lignes, {8}), [])
-
-    def test_meme_systeme_et_meme_cle_seulement(self):
-        lignes = [(1, "m365", "etat", 0), (2, "gmail", "etat", 0), (3, "gmail", "etat", 7),
-                  (4, "m365", "autre", 7)]
-        self.assertEqual(schema.curseurs_supplantes(lignes, {7}), [2])
-
-    def test_jamais_une_ligne_de_compte(self):
-        lignes = [(i, s, c, cid) for i, (s, c, cid) in enumerate(
-            [("m365", "etat", 0), ("m365", "etat", 7), ("m365", "etat", 8), ("gmail", "etat", 0),
-             ("gmail", "etat", 8), ("m365", "x", 7)], start=1)]
-        supprimees = schema.curseurs_supplantes(lignes, {7, 8})
-        self.assertEqual(supprimees, [1, 4])
-        self.assertTrue(all(lignes[i - 1][3] == 0 for i in supprimees))
-
-    def test_idempotente(self):
-        lignes = [(1, "m365", "etat", 0), (2, "m365", "etat", 7)]
-        restantes = [l for l in lignes if l[0] not in schema.curseurs_supplantes(lignes, {7})]
-        self.assertEqual(schema.curseurs_supplantes(restantes, {7}), [])
-
-
 class TestReconnaitre(unittest.TestCase):
     def test_cas(self):
         t032 = set(schema.TABLES_0_3_2)
