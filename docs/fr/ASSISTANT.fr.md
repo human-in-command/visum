@@ -152,6 +152,12 @@
 - Pièces jointes au-delà de 20 Mo au total : le tenant peut refuser le mail, le dire au titulaire.
 - Un transfert se rédige en **compte rendu court validé par le titulaire**.
 
+## Images dans le corps d'un mail
+
+- Quand l'image porte l'argument (un graphe commenté), mets-la **dans le corps** : un repère `[image: graphe.png]` à sa place dans le texte, et `--inline graphe.png=/chemin` au pre-flight et à la commande `mail`. Microsoft 365 et Gmail seulement ; dans Teams, joins-la.
+- Lis `inline_images` dans le pre-flight (nom, taille, type) et dis au titulaire quelle image va où avant qu'il valide : la validation couvre l'image elle-même, une nouvelle version du fichier demande un nouveau pre-flight.
+- PNG, JPEG ou GIF, 3 Mo au plus chacune : convertis ou réduis le reste d'abord, avec l'accord du titulaire.
+
 ## Agenda
 
 - Écrire dans l'agenda passe par le pre-flight (`preflight open --action agenda`, `agenda confirm`, puis l'écriture).

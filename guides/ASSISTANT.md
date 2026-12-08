@@ -111,6 +111,12 @@
 - Attachments totaling over 20 MB: the tenant may reject the email — tell the account holder.
 - A forward is written as a **short summary validated by the account holder**.
 
+## Images in the body of an email
+
+- When the image is the argument (a commented chart), put it **in the body**: a placeholder `[image: chart.png]` where it belongs in the text, and `--inline chart.png=/path` at pre-flight and on the `mail` command. Microsoft 365 and Gmail only; in Teams, attach it.
+- Read `inline_images` in the pre-flight (name, size, type) and tell the account holder which image goes where before they approve: the approval covers the image itself, so a new version of the file means a new pre-flight.
+- PNG, JPEG or GIF, 3 MB at most each: convert or shrink anything else first, with the account holder's agreement.
+
 ## Calendar
 
 - Writing to the calendar goes through pre-flight (`preflight open --action agenda`, `agenda confirm`, then the write).
