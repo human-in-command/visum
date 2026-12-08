@@ -962,30 +962,89 @@ def parcourir_classes(choisis, lire, id_perime, ecrire, dormir):
             "reste": len(choisis) - vus}
 
 
+def selection_comptes_classe(conf, compte=None, charger_connecteur=None):
+    """Comptes actifs à relire pour `message relire-classe-source` (pur, visum#90) : tous les comptes configurés par
+    défaut, ou le seul compte `--compte`. Sépare les comptes dont le connecteur expose `lire_classe_source` des comptes
+    sautés (avec leur raison). Rend `(retenus, sautes)` où `retenus` est `[(compte_cfg, conn), ...]`. Refuse par
+    `introuvable` si aucun compte actif ne correspond."""
+    from .noyau import espaces as esp_pur
+    esps, cpts = esp_pur.lire_config(conf)
+    esp_map = {e["slug"]: e for e in esps}
+    filt = esp_pur.filtrer_comptes(cpts, esp_map, compte=compte, seulement_actifs=True)
+    if not filt:
+        raise ErreurUsage(i18n.t("msg.connecteurs.no_active_account_matches"), code="introuvable")
+    charger = charger_connecteur or registre.charger
+    retenus, sautes = [], []
+    for cpt in filt:
+        conn = charger(cpt["provider"])
+        if hasattr(conn, "lire_classe_source"):
+            retenus.append((cpt, conn))
+        else:
+            sautes.append({"compte": cpt["slug"], "connecteur": cpt["provider"],
+                           "raison": i18n.t("msg.services_mail.source_class_unsupported", connecteur=cpt["provider"])})
+    return retenus, sautes
+
+
+def agreger_bilans_classe(par_compte, sautes):
+    """Regroupe les bilans par compte (liste ordonnée d'objets `{"compte", "connecteur", ...}`, pour ne jamais traduire
+    un slug de compte comme clé JSON) et la liste des comptes sautés de `message relire-classe-source` (pur, visum#90)."""
+    primary = sum((b.get("par_classe") or {}).get("primary", 0) for b in par_compte)
+    other = sum((b.get("par_classe") or {}).get("other", 0) for b in par_compte)
+    return {
+        "selectionnes": sum(b.get("selectionnes", 0) for b in par_compte),
+        "remplis": sum(b.get("remplis", 0) for b in par_compte),
+        "par_classe": {"primary": primary, "other": other},
+        "sans_classe": sum(b.get("sans_classe", 0) for b in par_compte),
+        "introuvables": sum(b.get("introuvables", 0) for b in par_compte),
+        "erreurs": sum(b.get("erreurs", 0) for b in par_compte),
+        "reste": sum(b.get("reste", 0) for b in par_compte),
+        "par_compte": list(par_compte),
+        "skipped": list(sautes),
+    }
+
+
+def _lignes_classe_a_relire(con, cpt):
+    """Mails sans `source_class` du compte visé (lecture seule) : filtre sur `c.systeme` du compte, et sur
+    `c.compte_id` quand le compte existe en base (en incluant les canaux historiques à `compte_id` NULL)."""
+    row = depot.un(con, "SELECT id FROM compte WHERE slug=?", (cpt["slug"],))
+    if row is not None:
+        return depot.tous(con, """SELECT m.id, m.ref_message, m.recu_le, m.source_class FROM message m
+            JOIN canal c ON c.id=m.canal_id
+            WHERE c.systeme=? AND (c.compte_id=? OR c.compte_id IS NULL)
+              AND c.type='conversation_mail' AND m.ref_message IS NOT NULL
+              AND m.source_class IS NULL""", (cpt["provider"], row["id"]))
+    return depot.tous(con, """SELECT m.id, m.ref_message, m.recu_le, m.source_class FROM message m
+        JOIN canal c ON c.id=m.canal_id
+        WHERE c.systeme=? AND c.type='conversation_mail' AND m.ref_message IS NOT NULL
+          AND m.source_class IS NULL""", (cpt["provider"],))
+
+
 def cmd_relire_classe_source(con, args, ctx, dormir=None):
-    """`message relire-classe-source` (visum#27) : remplit `message.source_class` des mails collectés avant la colonne.
-    À SEC par défaut : relit à la source en LECTURE SEULE (Gmail `format=minimal`, libellés seuls ; Microsoft 365
-    `$select=inferenceClassification`), une lecture à la fois, pause entre deux, `Retry-After` respecté, et compte ;
-    `--appliquer` sauvegarde d'abord la base, puis n'écrit que dans les lignes encore à NULL. Sortie : des comptes et
-    des ids, jamais de texte de message."""
+    """`message relire-classe-source` (visum#27, visum#90) : remplit `message.source_class` des mails collectés avant
+    la colonne, compte par compte (tous les comptes configurés dont le connecteur sait lire la classe par défaut, ou un
+    seul avec `--compte`). À SEC par défaut : relit à la source en LECTURE SEULE (Gmail `format=minimal`, libellés
+    seuls ; Microsoft 365 `$select=inferenceClassification`), une lecture à la fois, pause entre deux, `Retry-After`
+    respecté, et compte ; `--appliquer` sauvegarde d'abord la base, puis n'écrit que dans les lignes encore à NULL.
+    Sortie : des comptes et des ids par compte, les comptes sautés avec leur raison, jamais de texte de message."""
     import time
     from datetime import datetime, timezone
-    from . import sauvegarde
+    from . import connecteurs, sauvegarde
     dormir = dormir or time.sleep
-    conn = registre.actif()
-    if not hasattr(conn, "lire_classe_source"):
-        raise ErreurExterne(i18n.t("msg.services_mail.source_class_unsupported", connecteur=registre.systeme()))
     limite = args.get("limite")
     if limite is not None and limite < 1:
         raise ErreurUsage(i18n.t("msg.services_mail.refetch_bad_limit"))
-    lignes = depot.tous(con, """SELECT m.id, m.ref_message, m.recu_le, m.source_class FROM message m
-        JOIN canal c ON c.id=m.canal_id
-        WHERE c.systeme=? AND c.type='conversation_mail' AND m.ref_message IS NOT NULL
-          AND m.source_class IS NULL""", (registre.systeme(),))
-    choisis = selection_classe_a_relire(lignes, _depuis_iso(args.get("depuis")), limite)
+    depuis = _depuis_iso(args.get("depuis"))
+    retenus, sautes = selection_comptes_classe(ctx.conf, compte=args.get("compte"))
+    selections = []
+    vus_ids = set()
+    for cpt, conn in retenus:
+        lignes = [l for l in _lignes_classe_a_relire(con, cpt) if l["id"] not in vus_ids]
+        choisis = selection_classe_a_relire(lignes, depuis, limite)
+        vus_ids.update(x["id"] for x in choisis)
+        selections.append((cpt, conn, choisis))
     appliquer = bool(args.get("appliquer"))
     sauve = None
-    if appliquer and choisis:
+    if appliquer and any(choisis for _, _, choisis in selections):
         sauve = sauvegarde.sauvegarder(con, None, datetime.now(timezone.utc))["chemin"]
 
     def ecrire(lot):
@@ -994,10 +1053,18 @@ def cmd_relire_classe_source(con, args, ctx, dormir=None):
                 # seules les lignes encore à NULL : une collecte concurrente, ou une passe précédente, gagne
                 con.executemany("UPDATE message SET source_class=? WHERE id=? AND source_class IS NULL", lot)
 
-    bilan = parcourir_classes(choisis, conn.lire_classe_source, registre.capacite("id_perime"), ecrire, dormir)
-    sortie = {"a_sec": not appliquer, "sauvegarde": sauve, "selectionnes": len(choisis), **bilan}
+    par_compte = []
+    for cpt, conn, choisis in selections:
+        with connecteurs.avec_compte(cpt):
+            bilan = parcourir_classes(choisis, conn.lire_classe_source, registre.capacite("id_perime", conn),
+                                      ecrire, dormir)
+        par_compte.append({"compte": cpt["slug"], "connecteur": cpt["provider"], "selectionnes": len(choisis),
+                           **bilan})
+
+    synthese = agreger_bilans_classe(par_compte, sautes)
+    sortie = {"a_sec": not appliquer, "sauvegarde": sauve, **synthese}
     sortie["message"] = i18n.t("msg.services_mail.source_class_dry_run" if not appliquer
-                               else "msg.services_mail.source_class_applied", n=bilan["remplis"])
+                               else "msg.services_mail.source_class_applied", n=synthese["remplis"])
     return sortie
 
 
@@ -1071,11 +1138,13 @@ COMMANDES = [
                                "help": "back up the database, then rewrite; without this flag nothing is written"})],
      "fn": cmd_relire_corps},
     {"nom": "message relire-classe-source",
-     "aide": "fill the source classification (primary or other) of emails collected before it was stored: reads each "
-             "one again from the source (read-only, labels or inferenceClassification only, throttled); dry run by "
-             "default, --apply backs up the database first and writes only rows still empty",
-     "args": [("--depuis", {"help": "only emails received on or after this date (e.g. 2026-09-01)"}),
-              ("--limite", {"type": int, "help": "at most N emails, the most recent first"}),
+     "aide": "fill the source classification (primary or other) of emails collected before it was stored, across every "
+             "configured account whose connector supports it (or one with --account): reads each one again from the "
+             "source (read-only, labels or inferenceClassification only, throttled); dry run by default, --apply "
+             "backs up the database first and writes only rows still empty",
+     "args": [("--compte", {"help": "target account (slug or identifier)"}),
+              ("--depuis", {"help": "only emails received on or after this date (e.g. 2026-09-01)"}),
+              ("--limite", {"type": int, "help": "at most N emails per account, the most recent first"}),
               ("--appliquer", {"action": "store_true",
                                "help": "back up the database, then write; without this flag nothing is written"})],
      "fn": cmd_relire_classe_source},

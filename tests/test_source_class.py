@@ -1,12 +1,15 @@
-"""Pure unit tests for the stored source classification (visum#27): the connector parsers, the value written at
-collection, its use in triage, and the read-only backfill `message refetch-source-class` (selection and loop). No
-database, no server, no network: the provider calls are doubles."""
+"""Pure unit tests for the stored source classification (visum#27, visum#90): the connector parsers, the value written
+at collection, its use in triage, and the read-only backfill `message refetch-source-class` (account selection,
+message selection, loop, and per-account grouping). No database, no server, no network: the provider calls are doubles."""
+import configparser
+import types
 import unittest
 from unittest import mock
 
-from assistant import collecte, services_mail as sm
+from assistant import cli, collecte, services_mail as sm, sortie
 from assistant.connecteurs.gmail import analyse as ga, connecteur as gc
 from assistant.connecteurs.m365 import analyse as ma, connecteur as mc
+from assistant.erreurs import ErreurUsage
 from assistant.noyau import triage
 
 NADIA, KOFI = 11, 13        # invented people; Nadia is known, Kofi is not
@@ -147,6 +150,112 @@ class TestParcours(unittest.TestCase):
         bilan, _, _ = _parcourir([_ligne(1, "2026-12-01T08:00:00Z")], {"ref1": ["other"]})
         self.assertEqual(set(bilan), {"remplis", "par_classe", "sans_classe", "introuvables", "ids_introuvables",
                                       "erreurs", "echecs", "arret", "reste"})
+
+
+def _conf_ini(texte):
+    conf = configparser.ConfigParser()
+    conf.read_string(texte)
+    return conf
+
+
+def _faux_connecteur(nom, avec_classe=True):
+    attrs = {"NOM": nom}
+    if avec_classe:
+        attrs["lire_classe_source"] = lambda ref: "primary"
+    return types.SimpleNamespace(**attrs)
+
+
+class TestComptes(unittest.TestCase):
+    INI_MULTI = """
+[espace.travail]
+categorie = pro
+
+[espace.perso]
+categorie = perso
+
+[compte.pro]
+espace = travail
+provider = m365
+identifiant = nadia@example.com
+
+[compte.perso]
+espace = perso
+provider = gmail
+identifiant = nadia.perso@example.com
+
+[compte.archive]
+espace = perso
+provider = imap
+
+[compte.inactif]
+espace = perso
+provider = gmail
+actif = 0
+"""
+
+    def _charger(self, nom):
+        return _faux_connecteur(nom, avec_classe=nom in ("m365", "gmail"))
+
+    def test_default_covers_all_supported_accounts_and_lists_skipped(self):
+        retenus, sautes = sm.selection_comptes_classe(_conf_ini(self.INI_MULTI), charger_connecteur=self._charger)
+        self.assertEqual([(c["slug"], c["provider"]) for c, _ in retenus], [("pro", "m365"), ("perso", "gmail")])
+        self.assertEqual(len(sautes), 1)
+        self.assertEqual((sautes[0]["compte"], sautes[0]["connecteur"]), ("archive", "imap"))
+        self.assertTrue(sautes[0]["raison"])
+
+    def test_account_option_restricts_to_one_account(self):
+        retenus, sautes = sm.selection_comptes_classe(_conf_ini(self.INI_MULTI), compte="perso",
+                                                      charger_connecteur=self._charger)
+        self.assertEqual([(c["slug"], c["provider"]) for c, _ in retenus], [("perso", "gmail")])
+        self.assertEqual(sautes, [])
+
+    def test_account_option_on_unsupported_connector_lists_it_as_skipped(self):
+        retenus, sautes = sm.selection_comptes_classe(_conf_ini(self.INI_MULTI), compte="archive",
+                                                      charger_connecteur=self._charger)
+        self.assertEqual(retenus, [])
+        self.assertEqual([(s["compte"], s["connecteur"]) for s in sautes], [("archive", "imap")])
+
+    def test_unknown_account_is_refused_as_not_found(self):
+        with self.assertRaises(ErreurUsage) as cm:
+            sm.selection_comptes_classe(_conf_ini(self.INI_MULTI), compte="inexistant",
+                                        charger_connecteur=self._charger)
+        self.assertEqual(cm.exception.code_erreur, "introuvable")
+
+    def test_legacy_multi_connector_config_covers_each_provider(self):
+        conf = _conf_ini("[connecteurs]\nactifs = m365, gmail, imap\n")
+        retenus, sautes = sm.selection_comptes_classe(conf, charger_connecteur=self._charger)
+        self.assertEqual([c["slug"] for c, _ in retenus], ["m365", "gmail"])
+        self.assertEqual([s["compte"] for s in sautes], ["imap"])
+
+    def test_cli_accepts_account_option(self):
+        parseur = cli.construire_parseur(cli.charger_commandes())
+        ns = parseur.parse_args(["message", "refetch-source-class", "--account", "perso", "--limit", "10"])
+        self.assertEqual((ns.compte, ns.limite), ("perso", 10))
+
+
+class TestAgregation(unittest.TestCase):
+    def test_groups_counts_per_account_and_translates_to_english(self):
+        b1, _, _ = _parcourir([_ligne(1, "2026-12-01T08:00:00Z"), _ligne(2, "2026-12-02T08:00:00Z")],
+                              {"ref1": ["other"], "ref2": [None]})
+        b2, _, _ = _parcourir([_ligne(3, "2026-12-03T08:00:00Z")], {"ref3": ["primary"]})
+        par_compte = [
+            {"compte": "pro", "connecteur": "m365", "selectionnes": 2, **b1},
+            {"compte": "perso", "connecteur": "gmail", "selectionnes": 1, **b2},
+        ]
+        sautes = [{"compte": "archive", "connecteur": "imap", "raison": "unsupported"}]
+        synthese = sm.agreger_bilans_classe(par_compte, sautes)
+        self.assertEqual((synthese["selectionnes"], synthese["remplis"], synthese["sans_classe"]), (3, 2, 1))
+        self.assertEqual(synthese["par_classe"], {"primary": 1, "other": 1})
+        self.assertEqual([c["compte"] for c in synthese["par_compte"]], ["pro", "perso"])
+        self.assertEqual(synthese["skipped"], sautes)
+
+        rendu = sortie.traduire(synthese)
+        self.assertEqual(rendu["selected"], 3)
+        self.assertEqual(rendu["filled"], 2)
+        self.assertEqual(rendu["by_class"], {"primary": 1, "other": 1})
+        self.assertEqual([(c["account"], c["connector"], c["filled"]) for c in rendu["by_account"]],
+                         [("pro", "m365", 1), ("perso", "gmail", 1)])
+        self.assertEqual(rendu["skipped"], [{"account": "archive", "connector": "imap", "reason": "unsupported"}])
 
 
 if __name__ == "__main__":
