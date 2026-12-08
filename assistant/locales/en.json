@@ -192,10 +192,10 @@
   "cmd.depot lister": "repositories, their routing status, machines and agents",
   "cmd.depot qualifier": "set a machine and/or an agent of a repository (stated_by_owner requires an approval)",
   "cmd.depot voir": "one repository: machines (order, fallbacks), agents, topics, what is missing",
-  "cmd.dossier etat": "change a case's status (status log)",
+  "cmd.dossier etat": "change a case's status; closing or abandoning closes its open messages (case_closed)",
   "cmd.dossier lier": "link a case to an external object (issue tracker ticket, control channel...)",
   "cmd.dossier lister": "open cases (or --all / --state)",
-  "cmd.dossier ouvrir": "open a new case",
+  "cmd.dossier ouvrir": "open a new case (--from-message: with the open burst of its conversation)",
   "cmd.dossier voir": "case details, status history, people, links, recent messages",
   "cmd.echanges": "recent exchanges with a person across all channels, full text (read-only)",
   "cmd.envoi incertains": "send reservations with unknown outcome (message may have been sent)",
@@ -1471,7 +1471,7 @@
   "msg.services_etat.th_unknown_sender": "unknown sender",
   "msg.services_etat.th_to_validate": "to validate ({ids})",
   "msg.services_etat.th_section_dossiers_tiers": "cases waiting for a third party",
-  "msg.services_etat.th_section_dossiers": "cases waiting for you",
+  "msg.services_etat.th_section_dossiers": "cases: waiting for you, due, or with a new message",
   "msg.services_etat.th_section_traites": "handled",
   "msg.services_etat.th_section_informatifs": "informational",
   "msg.services_etat.th_section_a_lire": "to read",
@@ -1877,5 +1877,9 @@
   "arg.suivi poser.compte": "axis account: an account (id, slug or identifier)",
   "arg.suivi poser.type-source": "axis source_type: a channel type, or other / primary (source classification)",
   "arg.suivi poser.niveau": "urgent, follow, checkpoint, watch or mute",
-  "grp.suivi": "follow-up rules: what the owner wants to see, at five levels (urgent, follow, checkpoint, watch, mute)"
+  "grp.suivi": "follow-up rules: what the owner wants to see, at five levels (urgent, follow, checkpoint, watch, mute)",
+  "msg.services_etat.th_case_new": "{n} new message(s)",
+  "arg.dossier ouvrir.depuis-message": "message id: attach it and the open messages of its conversation",
+  "arg.dossier ouvrir.etat": "initial state: open (default), waiting_owner (due in [case] waiting_owner_days working days) or waiting_third_party",
+  "arg.dossier etat.echeance": "deadline, YYYY-MM-DD or ISO (waiting_owner: [case] waiting_owner_days working days by default)"
 }
