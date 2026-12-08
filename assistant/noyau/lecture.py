@@ -9,7 +9,7 @@
 - **Aging** (`synthese`): a group shown at `MONTRES_ANCIEN` (2) checkpoints without a signal is `old_unread`: still
   open, only counted. A new message in the conversation makes the group fresh again (N is the least shown message).
 - **Cap**: a checkpoint shows at most `GROUPES_MAX` (5) fresh groups; the rest is one line (groups, messages).
-- **Weekly review** (`est_revue_hebdo`): the first checkpoint of Friday, until #30 makes it configurable. The agent
+- **Weekly review** (`est_revue_hebdo`): `weekly_review` of the checkpoint schedules (visum#30; default Friday 08:00). The agent
   asks the owner one grouped question; the owner's answer closes the `old_unread` messages in bulk, with reason
   `seen_per_owner` (`reading seen`). Acknowledging a checkpoint, or age, never closes anything.
 - **Never read** (`suggerer_mute`): a conversation whose `to_read` were closed `seen_per_owner` at two earlier weekly
@@ -17,12 +17,10 @@
 """
 import json
 
-from . import temps
+from . import points
 
 GROUPES_MAX = 5
 MONTRES_ANCIEN = 2
-POINT_REVUE = "8h"                  # the first checkpoint of the day (temps.point_du_jour), on Friday
-JOUR_REVUE = 4                      # Friday (Monday = 0)
 RAISON_VU = "seen_per_owner"
 CHAMP_LECTURE = "lecture"
 
@@ -99,16 +97,14 @@ def ids_montres(synth):
     return sorted(i for g in synth["groupes"] for i in g["ids"])
 
 
-def est_revue_hebdo(point, maintenant):
-    """Is this checkpoint the weekly review (pure)? The first checkpoint of Friday, local time, until #30."""
-    return point == POINT_REVUE and temps.vers_local(maintenant).weekday() == JOUR_REVUE
+def est_revue_hebdo(point, maintenant, tab=None):
+    """Is this checkpoint the weekly review (pure)? `weekly_review` of a scope (visum#30; default: Friday 08:00)."""
+    return points.est_hebdo_une_portee("weekly_review", point, maintenant, tab)
 
 
-def prochaine_revue(maintenant):
-    """Local date (YYYY-MM-DD) of the next weekly review, today if it is Friday (pure)."""
-    from datetime import timedelta
-    d = temps.vers_local(maintenant).date()
-    return (d + timedelta(days=(JOUR_REVUE - d.weekday()) % 7)).isoformat()
+def prochaine_revue(maintenant, tab=None):
+    """Local date (YYYY-MM-DD) of the next weekly review, today included (pure)."""
+    return points.prochaine_hebdo("weekly_review", maintenant, tab)
 
 
 def suggerer_mute(anciens, revues_vues):
