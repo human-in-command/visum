@@ -384,7 +384,7 @@ Chaque code, sa famille, son code de sortie et son remède : [`docs/ERRORS.md`](
 
 | Étape | Commande | Garantie |
 |---|---|---|
-| **Démarrage de session** | `visum welcome --json` | Lecture pure — charge l'état du rôle, les mandats actifs, les réveils en attente, les décisions, les leçons et les pre-flights ouverts. |
+| **Démarrage de session** | `visum welcome --json` | Charge l'état du rôle, les mandats actifs, les réveils en attente, les décisions, les leçons, les pre-flights ouverts et `new_since` après une mise à jour (enregistre la version vue une fois ; `--short` est en lecture pure). |
 | **Examiner la boîte** | `visum to-handle --json` · `visum exchanges --person <person> --json` | Lecture pure — ne modifie jamais la base et ne marque jamais un message comme lu à distance. |
 | **Recherche hybride** | `visum search "<query>" --json` | Lecture pure — fusionne SQLite FTS5 et les vecteurs ONNX locaux, sur la mémoire et les échanges. |
 | **Proposer au titulaire** | `visum propose <message-id> --text "..." --json` | Fige le mode, fait passer le message en `propose`, attend l'accord du titulaire. |

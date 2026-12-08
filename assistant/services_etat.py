@@ -14,7 +14,7 @@ from datetime import timedelta
 from . import collecte, i18n, plateforme, services_memoire as mem
 from .connecteurs import registre
 from .erreurs import ErreurUsage
-from .noyau import depot, regles, temps
+from .noyau import depot, nouveautes, regles, temps
 from .noyau import emetteur as em
 
 p = mem.p
@@ -286,7 +286,10 @@ def etat(con, args, ctx):
     if audit and not audit["coherent"]:
         ctx.avertir(i18n.t("msg.services_etat.write_audit", lignes=audit["lignes_journal"], envois=audit["envois_en_base"],
                            ecart="%+d" % audit["ecart"]))
+    from visum import __version__ as visum_version
     return {
+        "version_installee": nouveautes.normaliser_version(visum_version),
+        "version_vue": nouveautes.normaliser_version(depot.reglage(con, nouveautes.CLE_VERSION_VUE)),
         "audit_ecritures": audit,
         "derniere_passe": passe_resume(passe) if passe else None,
         "echecs_recents": [passe_resume(x) for x in echecs], "echecs_consecutifs": consecutifs,
