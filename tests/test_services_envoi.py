@@ -1,10 +1,14 @@
 import configparser
+import contextlib
+import io
 import os
 import sqlite3
 import tempfile
 import unittest
+from contextlib import ExitStack
+from unittest.mock import MagicMock, patch
 
-from assistant import config, services_envoi as se
+from assistant import cli, config, notification, pont, services_chat, services_envoi as se, services_regles as sr, services_style as ss
 from assistant.cli import Contexte
 from assistant.noyau import depot, regles
 
@@ -155,16 +159,6 @@ class TestRedaction(unittest.TestCase):
         self.assertNotIn("bonjour", l)
 
     @_en_francais
-    def test_question(self):
-        m = {"id": 12, "auteur_nom": "Gaspard Quillon", "recu_le": "2026-10-16T09:40:00Z", "corps_texte": "Tu peux ?"}
-        t = se.composer_question(5, m, "Chat Quillon", "Gaspard Quillon", "Oui, demain.", mode(), "non",
-                                 "relation à qualifier")
-        self.assertIn("Proposition #5", t)
-        self.assertIn("Jugement : auto NON, car relation à qualifier", t)
-        self.assertIn("Oui, demain.", t)
-        self.assertIn("proposition / ninja", t)
-
-    @_en_francais
     def test_compte_rendu(self):
         m = {"id": 2, "titre": "Canal auto"}
         t = se.composer_compte_rendu(9, m, "Canal", "Hugo", {"corps_texte": "Coût ?"}, "Réponse", "2026-10-16T10:00:00Z")
@@ -228,6 +222,113 @@ class TestMarquerCanalChaud(unittest.TestCase):
             cid = self._creer_canal(t, "ref-%d" % i)
             se.marquer_canal_chaud(self.con, ctx, cid, self.NOW)
             self.assertIsNone(self._chaud(cid))
+
+
+class TestProposerSansCarte(unittest.TestCase):
+    """Pure unit tests: `propose` and `chat propose` never post a card to the owner (no DB, no network)."""
+
+    def _conf(self, notif_mode):
+        c = configparser.ConfigParser()
+        c.read_dict(config.DEFAUTS)
+        c.set("notification", "mode", notif_mode)
+        if notif_mode == "bridge":
+            c.set("bridge", "cmd", "/usr/local/bin/my-bridge")
+            c.set("bridge", "owner_channel", "10")
+            c.set("bridge", "owner_author", "claire@bridge")
+        return c
+
+    def test_propose_reply_never_posts_card(self):
+        msg = {"id": 42, "canal_id": 7, "auteur_nom": "Nadia", "auteur_personne_id": 2,
+               "recu_le": "2026-12-08T10:00:00Z", "corps_texte": "Can you confirm?",
+               "a_pieces": 0, "sujet_id": None, "statut": "a_repondre"}
+        canal = {"id": 7, "type": "chat_1a1", "titre": "Nadia", "ref_externe": "chat-nadia", "espace_id": 1}
+
+        for notif_mode in ("bridge", "notes"):
+            ctx = Contexte(self._conf(notif_mode), par="assistant")
+            ctx.maintenant = lambda: "2026-12-08T10:05:00Z"
+            stored = {}
+
+            def fake_inserer(_con, table, valeurs, **_kw):
+                stored[table] = dict(valeurs)
+                return 12
+
+            def fake_un(_con, sql, _params=()):
+                if "FROM proposition WHERE id" in sql:
+                    return dict(id=12, **stored.get("proposition", {}))
+                return None
+
+            with ExitStack() as stack:
+                stack.enter_context(patch.object(se, "_message", return_value=(msg, canal)))
+                stack.enter_context(patch.object(se, "rafale_de", return_value=(msg, [], None)))
+                stack.enter_context(patch.object(se, "_mode", return_value=mode()))
+                stack.enter_context(patch.object(se, "reactions_titulaire", return_value=[]))
+                stack.enter_context(patch.object(se, "_pieces", return_value=[]))
+                stack.enter_context(patch.object(se, "_destinataires", return_value="Nadia"))
+                stack.enter_context(patch.object(sr, "interlocuteurs", return_value=[{"personne_id": 2, "groupes": []}]))
+                stack.enter_context(patch.object(ss, "verifier_ton", return_value=None))
+                stack.enter_context(patch.object(depot, "transaction", return_value=MagicMock()))
+                stack.enter_context(patch.object(depot, "inserer", side_effect=fake_inserer))
+                stack.enter_context(patch.object(depot, "un", side_effect=fake_un))
+                stack.enter_context(patch.object(depot, "ajouter_etat"))
+                stack.enter_context(patch.object(notification, "ecrire_notes", side_effect=AssertionError("must not write notes")))
+                stack.enter_context(patch.object(pont, "ask", side_effect=AssertionError("must not call bridge ask")))
+                out = se.cmd_proposer(
+                    None,
+                    {"message": 42, "texte": "Yes, confirmed.", "jugement": "non", "raison": "needs owner review"},
+                    ctx,
+                )
+
+            self.assertIsNone(out["bridge"], notif_mode)
+            self.assertNotIn("notes", out, notif_mode)
+            self.assertEqual(out["proposition"]["id"], 12)
+            self.assertEqual(out["mode"]["envoi"], "proposition")
+
+    def test_chat_propose_never_posts_card(self):
+        personne = {"id": 3, "nom": "Marc"}
+        canal = {"id": 9, "type": "chat_1a1", "titre": "Marc", "ref_externe": "chat-marc", "espace_id": 1}
+
+        for notif_mode in ("bridge", "notes"):
+            ctx = Contexte(self._conf(notif_mode), par="assistant")
+            ctx.maintenant = lambda: "2026-12-08T10:05:00Z"
+            stored = {}
+
+            def fake_inserer(_con, table, valeurs, **_kw):
+                stored[table] = dict(valeurs)
+                return 19
+
+            def fake_un(_con, sql, _params=()):
+                if "FROM proposition WHERE id" in sql:
+                    return dict(id=19, **stored.get("proposition", {}))
+                return None
+
+            with ExitStack() as stack:
+                stack.enter_context(patch.object(services_chat, "cible_proposer",
+                                                 return_value=([personne], canal, {"pseudo": False, "groupe": False, "canal": canal})))
+                stack.enter_context(patch.object(services_chat, "mode_personnes", return_value=mode()))
+                stack.enter_context(patch.object(services_chat, "rendu_resolution", return_value={"mode": "reutilise"}))
+                stack.enter_context(patch.object(ss, "verifier_ton", return_value=None))
+                stack.enter_context(patch.object(depot, "transaction", return_value=MagicMock()))
+                stack.enter_context(patch.object(depot, "inserer", side_effect=fake_inserer))
+                stack.enter_context(patch.object(depot, "un", side_effect=fake_un))
+                stack.enter_context(patch.object(notification, "ecrire_notes", side_effect=AssertionError("must not write notes")))
+                stack.enter_context(patch.object(pont, "ask", side_effect=AssertionError("must not call bridge ask")))
+                out = se.cmd_proposer(
+                    None,
+                    {"personne": ["Marc"], "texte": "Hello Marc.", "jugement": "non", "raison": "first message"},
+                    ctx,
+                )
+
+            self.assertIsNone(out["bridge"], notif_mode)
+            self.assertNotIn("notes", out, notif_mode)
+            self.assertEqual(out["proposition"]["id"], 19)
+            self.assertEqual(out["nouveau_chat"], {"mode": "reutilise"})
+
+    def test_propose_cli_rejects_removed_no_bridge_option(self):
+        parseur = cli.construire_parseur(cli.charger_commandes())
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as e:
+                parseur.parse_args(["propose", "42", "--text", "ok", "--judgment", "no", "--reason", "r", "--no-bridge"])
+        self.assertEqual(e.exception.code, 2)
 
 
 if __name__ == "__main__":

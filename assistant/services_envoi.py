@@ -1,6 +1,6 @@
 """Registre de décision, propositions et envois (ETUDE §5-§6, §14 Q2 et Q5).
 
-Chaîne : `registre noter` (message sans action) | `proposer` (question au titulaire) -> `proposition decider`
+Chaîne : `registre noter` (message sans action) | `proposer` (brouillon enregistré pour l'agent, sans carte) -> `proposition decider`
 (parole vérifiée, verdict) -> `envoyer` (toutes les vérifications du §6.2, marque imposée par le code, traces).
 
 Les écritures M365 passent par le seul `connecteur` (injectable via `CONNECTEUR`) et seulement après
@@ -18,7 +18,7 @@ from . import i18n, notification, paroles, plateforme, services_preflight as sp,
 from .connecteurs import registre
 from .connecteurs.base import ErreurConnecteur, ErreurEnvoiIncertain
 from .erreurs import ErreurExterne, ErreurUsage, Refus
-from .noyau import depot, preflight as pfl, recherche as rch, regles, temps, texte as mise_en_forme, tone
+from .noyau import depot, preflight as pfl, regles, temps, texte as mise_en_forme, tone
 
 CONNECTEUR = None   # module connecteur de remplacement (tests, essais) ; sinon le connecteur actif du registre
 JOURNAL_ECRITURES = plateforme.chemin_ecritures_log()   # Windows : %LOCALAPPDATA%\\m365\\ecritures.log
@@ -165,52 +165,6 @@ def ligne_journal(maintenant_iso, type_, cible, parole, texte):
     d = temps.analyser(maintenant_iso).strftime("%Y-%m-%d %H:%M:%SZ")
     nettoyer = lambda s: re.sub(r"[\t\r\n]+", " ", str(s))
     return "%s\t%s\t%s\t%s\t%s\n" % (d, type_, nettoyer(cible), nettoyer(parole), "%d car." % len(texte))
-
-
-def lignes_rafale(precedents):
-    """Messages précédents de la rafale cités dans la question au titulaire (lot N18) : id, date locale, 200 premiers
-    caractères, secrets masqués AVANT la coupe. `precedents` : lignes `message` du plus ancien au plus récent."""
-    if not precedents:
-        return []
-    lignes = [i18n.t("msg.services_envoi.burst_header")]
-    for m in precedents:
-        brut = rch.masquer_secrets(m.get("corps_texte") or m.get("objet") or "")
-        lignes.append(i18n.t("msg.services_envoi.burst_line", id=m["id"],
-                             date=temps.heure_locale(m["recu_le"]) if m.get("recu_le") else "?",
-                             apercu=apercu(brut, 200)))
-    return lignes
-
-
-def composer_question(prop_id, message, canal_titre, destinataires, texte, mode, jugement, raison, precedents=None,
-                      membres_groupe=None, tone_check=None):
-    """Texte de l'the owner control channel posée au titulaire (rien de secret ; aperçu du message reçu, réponse proposée).
-    `membres_groupe` : membres relus de la discussion de groupe sans garde, pour que le titulaire voie à
-    qui l'on répond (rien d'autre ne les montre dans la question)."""
-    recu = temps.heure_locale(message["recu_le"]) if message.get("recu_le") else "?"
-    regle = (i18n.t("msg.services_envoi.rule_label", id=mode["regle_mode_id"]) if mode.get("regle_mode_id")
-             else i18n.t("msg.services_envoi.default_label"))
-    lignes = [
-        i18n.t("msg.services_envoi.question_title", id=prop_id,
-               nom=message.get("auteur_nom") or destinataires or "?"),
-        i18n.t("msg.services_envoi.question_conversation", titre=canal_titre or "?", id=message["id"], recu=recu),
-        *lignes_rafale(precedents),
-    ]
-    if membres_groupe:
-        lignes.append(i18n.t("msg.services_envoi.question_members", membres=", ".join(membres_groupe)))
-    lignes += [
-        i18n.t("msg.services_envoi.question_received", apercu=apercu(message.get("corps_texte") or message.get("objet"))),
-        "",
-        i18n.t("msg.services_envoi.question_proposed_reply"),
-        texte,
-        "",
-        i18n.t("msg.services_envoi.question_judgment", jugement=i18n.valeur(jugement).upper(), raison=raison),
-        i18n.t("msg.services_envoi.question_mode", envoi=i18n.valeur(mode["envoi"]),
-               marque=i18n.valeur(mode["marque"]), regle=regle),
-    ]
-    alerte_ton = tone.avertissement(tone_check)
-    if alerte_ton:
-        lignes.append(alerte_ton)
-    return "\n".join(lignes)
 
 
 def composer_compte_rendu(envoi_id, mandat, canal_titre, destinataires, message, texte_envoye, maintenant):
@@ -370,10 +324,6 @@ def cmd_proposer(con, args, ctx):
         raise ErreurUsage(i18n.t("msg.services_envoi.propose_text_required"))
     message, precedents, note_rafale = rafale_de(con, message, canal, bool(args.get("exact")))
     mode = _mode(con, ctx, canal, message)
-    # dans un groupe sans garde, la question au titulaire montre les membres relus (à qui l'on répond)
-    membres_groupe = None
-    if canal["type"] == "chat_groupe" and not _garde(con, canal["id"])[0]:
-        membres_groupe, _ = membres_du_chat(_connecteur(), ctx, canal, "canal_groupe", [])
     refus = []
     nb = sum(nb_pieces_non_lues(m["a_pieces"], _pieces(con, m)) for m in precedents + [message])
     if nb:
@@ -415,30 +365,6 @@ def cmd_proposer(con, args, ctx):
     if note_rafale or precedents:
         sortie["rafale"] = {"note": note_rafale, "message_vise": message["id"],
                             "precedents": [m["id"] for m in precedents]}
-    if args.get("sans_pont"):
-        return sortie
-    texte_q = composer_question(prop_id, message, canal.get("titre"), prop["destinataires"], texte, mode,
-                                args["jugement"], args["raison"], precedents, membres_groupe=membres_groupe,
-                                tone_check=tone_check)
-    resume = i18n.t("msg.services_envoi.question_summary", id=prop_id, apercu=apercu(
-        message.get("objet") or message.get("auteur_nom") or i18n.t("msg.services_envoi.reply_fallback"), 60))
-    try:
-        res = notification.poser_proposition(con, ctx, texte_q, options, 1, resume)
-    except ErreurExterne as e:
-        raise ErreurExterne(i18n.t("msg.services_envoi.question_not_sent", id=prop_id, erreur=e))
-    if res["canal"] == "notes":         # sans pont de contrôle, la carte est dans le chat de notes du titulaire
-        if res["ref_message"]:
-            depot.lier(con, "proposition", prop_id, registre.systeme(), "carte", res["ref_message"])
-        sortie["notes"] = {"envoi_id": res["envoi_id"], "ref_message": res["ref_message"]}
-        return sortie
-    fil = res["fil"]
-    depot.modifier(con, "proposition", prop_id, {"canal_fil": int(fil), "canal_msg": res["message_id"]}, par=ctx.par)
-    if res["message_id"] is not None:
-        depot.lier(con, "proposition", prop_id, "bridge", "question", "%s/%s" % (fil, res["message_id"]))
-    else:
-        ctx.avertir(i18n.t("msg.services_envoi.question_message_number_unread"))
-    sortie["proposition"] = _proposition(con, prop_id)
-    sortie["bridge"] = {"fil": int(fil), "message": res["message_id"]}
     return sortie
 
 
@@ -1064,7 +990,7 @@ COMMANDES = [
     {"nom": "candidats", "aide": "decision log stats by conversation x person x topic (candidates view)",
      "args": [], "fn": cmd_candidats},
     {"nom": "proposer",
-     "aide": "propose a reply to the owner: locks the mode, marks the message as proposed, posts the question",
+     "aide": "propose a reply: locks the mode, marks the message as proposed, records the draft without posting a card",
      "args": [("message", {"type": int, "nargs": "?", "help": "message being replied to (or --person)"}),
               ("--personne", {"action": "append",
                               "help": "first message to this person, without an original message (existing one-to-one "
@@ -1073,8 +999,7 @@ COMMANDES = [
               ("--exact", {"action": "store_true", "help": "target exactly this message (not the last one of the same "
                                                            "person's burst in the conversation)"}),
               ("--malgre-reaction", {"action": "store_true", "dest": "malgre_reaction",
-                                     "help": "propose even if the owner already reacted to the message"}),
-              ("--sans-pont", {"action": "store_true", "help": "writes nothing via the control bridge"})],
+                                     "help": "propose even if the owner already reacted to the message"})],
      "fn": cmd_proposer},
     {"nom": "proposition decider", "aide": "log the owner's answer (verified word) and compute the verdict",
      "args": [("id", {"type": int}),
