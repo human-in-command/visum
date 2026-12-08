@@ -9,12 +9,11 @@ from datetime import datetime
 
 from . import i18n
 from .erreurs import ErreurUsage
-from .noyau import depot, dossiers as dossiers_mod, noms, temps, versions
+from .noyau import depot, dossiers as dossiers_mod, liens as liens_mod, noms, temps, versions
 
 SOURCES_FAIT = ("dit_titulaire", "referentiel", "observe", "deduit", "suppose")
-SYSTEMES_LIEN_FIXES = ("bridge", "tracker", "forge", "web", "fichier")
-TYPE_LIEN_DEFAUT = {"bridge": "fil", "tracker": "ticket", "forge": "depot",
-                    "web": "url", "fichier": "chemin"}
+SYSTEMES_LIEN_FIXES = liens_mod.SYSTEMES_FIXES
+TYPE_LIEN_DEFAUT = liens_mod.TYPE_DEFAUT
 TABLES_PORTEE = ("personne", "dossier", "sujet", "message", "canal")
 SEUIL_RECHERCHE = 0.6
 
@@ -67,11 +66,9 @@ def _colonne_projet(con):
     return next((c for c in cols if c.startswith("projet_")), "projet_tracker")
 
 
-def exiger_systeme_lien(systeme, con=None):
-    """Un système connu, ou un système que des liens de la base portent déjà (données d'avant un renommage)."""
-    if systeme in systemes_lien():
-        return systeme
-    if con is None or depot.un(con, "SELECT 1 FROM lien WHERE systeme=? LIMIT 1", (systeme,)) is None:
+def exiger_systeme_lien(systeme):
+    """Only documented link systems (registered connectors + fixed systems); no legacy tolerance."""
+    if systeme not in systemes_lien():
         raise ErreurUsage(i18n.t("msg.services_memoire.unknown_system", systeme=systeme, attendus="|".join(systemes_lien())))
     return systeme
 
@@ -405,7 +402,7 @@ def fiche_dossier(con, d):
                     for e in depot.tous(con, "SELECT * FROM dossier_etat WHERE dossier_id=? ORDER BY id", (did,))]
     out["personnes"] = depot.tous(con, """SELECT pe.id, pe.slug, pe.nom, dp.role FROM dossier_personne dp
         JOIN personne pe ON pe.id=dp.personne_id WHERE dp.dossier_id=?""", (did,))
-    out["liens"] = [{"systeme": l["systeme"], "type": l["type"], "valeur": l["valeur"], "libelle": l["libelle"]}
+    out["liens"] = [{"id": l["id"], "systeme": l["systeme"], "type": l["type"], "valeur": l["valeur"], "libelle": l["libelle"]}
                     for l in depot.tous(con, "SELECT * FROM lien WHERE objet_table='dossier' AND objet_id=?", (did,))]
     out["messages"] = [{"id": m["id"], "recu_paris": p(m["recu_le"]), "auteur": m["auteur_nom"], "objet": m["objet"],
                         "statut": m["statut"]} for m in depot.tous(
@@ -521,11 +518,7 @@ def dossier_lister(con, args, ctx):
 
 
 def _lier(con, ctx, table, ident, args):
-    systeme, type_ = exiger_systeme_lien(args["systeme"], con), args.get("type")
-    if not type_ and systeme not in systemes_lien():          # système d'avant un renommage : le type de ses liens
-        r = depot.un(con, "SELECT type FROM lien WHERE systeme=? GROUP BY type ORDER BY COUNT(*) DESC LIMIT 1",
-                     (systeme,))
-        type_ = r["type"] if r else None
+    systeme, type_ = exiger_systeme_lien(args["systeme"]), args.get("type")
     with depot.transaction(con):
         return depot.lier(con, table, ident, systeme, cle_lien(systeme, type_), args["valeur"], args.get("libelle"))
 
@@ -534,6 +527,29 @@ def dossier_lier(con, args, ctx):
     d = trouver(con, "dossier", args["id"])
     lid = _lier(con, ctx, "dossier", d["id"], args)
     return {"dossier": d["id"], "lien": lid, "systeme": args["systeme"], "valeur": args["valeur"]}
+
+
+def dossier_delier(con, args, ctx):
+    """Remove one link from a case (owner's approval required; logged in `historique`)."""
+    l = depot.un(con, "SELECT * FROM lien WHERE id=?", (int(args["id"]),))
+    if l is None:
+        raise ErreurUsage(i18n.t("msg.services_memoire.link_not_found", id=args["id"]), code="introuvable")
+    if l["objet_table"] != "dossier":
+        raise ErreurUsage(
+            i18n.t("msg.services_memoire.link_not_case", id=l["id"], objet="%s:%s" % (l["objet_table"], l["objet_id"]))
+        )
+    parole_id = _parole(con, ctx, args.get("parole"), requise=True)
+    avant = "%s:%s:%s" % (l["systeme"], l["type"], l["valeur"])
+    with depot.transaction(con):
+        depot.delier(con, l["id"], par=ctx.par, parole_id=parole_id, avant=avant)
+    return {
+        "dossier": l["objet_id"],
+        "lien": l["id"],
+        "systeme": l["systeme"],
+        "type": l["type"],
+        "valeur": l["valeur"],
+        "retire": True,
+    }
 
 
 # ---------------------------------------------------------------- journal, leçons, notes, décisions
@@ -911,7 +927,7 @@ def historique_style(con, ligne_ids):
 
 # ---------------------------------------------------------------- liens, sujets
 def lien_chercher(con, args, ctx):
-    systeme, valeur = exiger_systeme_lien(args["systeme"], con), (args["valeur"] or "").strip()
+    systeme, valeur = exiger_systeme_lien(args["systeme"]), (args["valeur"] or "").strip()
     if not valeur:
         raise ErreurUsage(i18n.t("msg.services_memoire.empty_value"))
     liens = depot.tous(con, "SELECT * FROM lien WHERE systeme=? AND (valeur=? OR valeur LIKE ? ESCAPE '\\') ORDER BY id",
@@ -1031,6 +1047,10 @@ COMMANDES = [
     {"nom": "dossier lier", "aide": "link a folder to an external object (issue tracker ticket, control channel...)",
      "args": [("id", {}), ("systeme", {"help": "|".join(systemes_lien())}), ("valeur", {}), ("--type", {}),
               ("--libelle", {})], "fn": dossier_lier},
+    {"nom": "dossier delier", "aide": "remove a link from a case (owner's approval required)",
+     "args": [("id", {"type": int, "help": "link id (from case show or link search)"}),
+              ("--parole", {"required": True, "help": "the owner's approval: where and when they said yes"})],
+     "fn": dossier_delier},
     {"nom": "journal ajouter", "aide": "add an entry to the log",
      "args": [("titre", {}), ("--type", {"choices": TYPES_JOURNAL}), ("--texte", {}), ("--personne", {}),
               ("--dossier", {}), ("--sujet", {}), ("--message", {}), ("--ticket", {}), ("--le", {"help": "YYYY-MM-DD or ISO"}),

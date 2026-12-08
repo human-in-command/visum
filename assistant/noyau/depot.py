@@ -319,3 +319,9 @@ def lier(con, objet_table, objet_id, systeme, type_, valeur, libelle=None):
         return r[0]
     return inserer(con, "lien", {"objet_table": objet_table, "objet_id": objet_id, "systeme": systeme,
                                  "type": type_, "valeur": valeur, "libelle": libelle})
+
+
+def delier(con, lien_id, par="assistant", parole_id=None, avant=None):
+    """Supprime un lien externe et laisse une trace dans `historique`."""
+    con.execute("DELETE FROM lien WHERE id=?", (lien_id,))
+    historiser(con, "lien", lien_id, "lien", avant, None, par, parole_id)
