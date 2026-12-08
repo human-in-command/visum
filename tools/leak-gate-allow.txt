@@ -4,3 +4,11 @@
 
 # The showcase site links to the organisation's other public project.
 site/index.html	<a href="https://human-in-command.github.io/agora/">Agora</a>
+
+# Common English words that are also display names in some owners' contact lists: the code uses them in their plain sense.
+assistant/routeurs/commande.py	JOKER
+assistant/routeurs/commande.py	joker
+tests/test_routage.py	joker
+README.md	digest
+GETTING_STARTED.md	digest
+assistant/connecteurs/gmail/connexion.py	digest
