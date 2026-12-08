@@ -781,6 +781,30 @@ def _migration_25(con):
 MIGRATIONS[25] = _migration_25
 
 
+# A cursor row written before multi-account support has `compte_id` = 0. Once an active account has its own row for the
+# same (systeme, cle), the legacy row is dead state: `collecte.lire_curseurs` falls back to it only when the account
+# has no row, and its first write already copied the legacy sections into that row. Left in place, it shadowed the
+# active row in `collection state` (visum#1). A legacy row with no active account row stays: it is still the fallback.
+def curseurs_supplantes(lignes, comptes_actifs):
+    """Ids of the legacy cursor rows (`compte_id` = 0) superseded by a row of an active account with the same `systeme`
+    and `cle`. `lignes`: (id, systeme, cle, compte_id); `comptes_actifs`: ids of the active accounts. Never returns an
+    account row. Pure."""
+    actifs = set(comptes_actifs)
+    couverts = {(systeme, cle) for _, systeme, cle, compte_id in lignes if compte_id and compte_id in actifs}
+    return sorted(i for i, systeme, cle, compte_id in lignes if compte_id == 0 and (systeme, cle) in couverts)
+
+
+def _migration_26(con):
+    """Deletes the legacy cursor rows superseded by an active account row (`curseurs_supplantes`). Idempotent."""
+    lignes = [tuple(r) for r in con.execute("SELECT id, systeme, cle, compte_id FROM curseur").fetchall()]
+    actifs = {r[0] for r in con.execute("SELECT id FROM compte WHERE actif = 1").fetchall()}
+    for i in curseurs_supplantes(lignes, actifs):
+        con.execute("DELETE FROM curseur WHERE id = ? AND compte_id = 0", (i,))
+
+
+MIGRATIONS[26] = _migration_26
+
+
 # ---------------------------------------------------------------- recognising a database (pure)
 _CREATE_TABLE = re.compile(r'CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?', re.IGNORECASE)
 
