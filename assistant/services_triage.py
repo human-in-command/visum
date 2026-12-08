@@ -5,12 +5,13 @@ longer disagree. `pourquoi` explains any message (`to-handle --why`). Read-only:
 the rule itself is the pure `noyau/triage.processing_state`.
 """
 from . import i18n
-from .noyau import depot, triage
+from .noyau import depot, suivi, triage
 
 REPONSE_SQL = ("(%s.emetteur IN ('titulaire','assistant','assistant_presume') "
                "OR (%s.emetteur IS NULL AND %s.de_titulaire=1))")
 
-SQL_MESSAGES = """SELECT m.*, c.type AS canal_type, pe.nature AS auteur_nature, d.etat AS dossier_etat,
+SQL_MESSAGES = """SELECT m.*, c.type AS canal_type, c.ref_externe AS canal_ref, c.compte_id AS canal_compte_id,
+    pe.nature AS auteur_nature, d.etat AS dossier_etat,
     s.par AS statut_par, s.raison AS statut_raison, s.le AS statut_le
     FROM message m
     LEFT JOIN canal c ON c.id=m.canal_id
@@ -53,8 +54,8 @@ def personnes_connues(con):
 
 
 def _contexte_commun(con):
-    from . import collecte, services_canal_membres as scm
-    return {"connus": personnes_connues(con),
+    from . import collecte, services_canal_membres as scm, services_suivi
+    return {"connus": personnes_connues(con), "regles_suivi": services_suivi.regles_actives(con),
             "participation": {r["canal_id"] for r in depot.tous(con, SQL_PARTICIPATION)},
             "phrases": collecte.phrases_attente(),
             "adresses": scm.adresses_titulaire_en_base(con)}
@@ -93,11 +94,24 @@ def _lire(con, filtre_m, filtre_o, commun=None):
             m["role_titulaire"] = triage.role_titulaire(destinataires.get(m["id"]), commun["adresses"])
         contexte = {"canal_type": m.get("canal_type"), "connus": commun["connus"],
                     "titulaire_participe": m.get("canal_id") in commun["participation"],
-                    "phrases": commun["phrases"], "niveau": None, "classe_source": m.get("source_class"),
+                    "phrases": commun["phrases"], "classe_source": m.get("source_class"),
                     "modes_envoi": modes, "modes_envoi_message": modes_message,
                     "reaction_titulaire": m["id"] in reactions, "echo_de": echos_de.get(m["id"])}
+        contexte.update(niveau_regle(commun["regles_suivi"], m))
         resultats.append(triage.processing_state(m, conversations.get(m.get("canal_id")) or (), contexte))
     return lignes, resultats
+
+
+def niveau_regle(regles_suivi, m):
+    """{niveau, regle_suivi} of the follow-up rule that applies to a stored message (visum#26), both None when none
+    does (the code defaults of `processing_state` then apply). A calendar change is not known again at read time: the
+    urgency stored at collection carries it."""
+    r = suivi.resoudre(regles_suivi, {
+        "auteur_personne_id": m.get("auteur_personne_id"), "auteur_mail": m.get("auteur_mail"),
+        "texte": (m.get("objet") or "") + "\n" + (m.get("corps_texte") or ""), "canal_id": m.get("canal_id"),
+        "canal_type": m.get("canal_type"), "ref_externe": m.get("canal_ref"), "sujet_id": m.get("sujet_id"),
+        "compte_id": m.get("compte_id") or m.get("canal_compte_id"), "source_class": m.get("source_class")})
+    return {"niveau": r["niveau"], "regle_suivi": suivi.libelle_regle(r["regle"])}
 
 
 def liste(con):

@@ -848,6 +848,46 @@ def _migration_29(con):
 MIGRATIONS[29] = _migration_29
 
 
+FOLLOW_RULE = """CREATE TABLE IF NOT EXISTS follow_rule (
+  id INTEGER PRIMARY KEY, cree_le TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  axe TEXT NOT NULL CHECK (axe IN ('sender','keyword','event_change','conversation','domain','team','topic','account',
+                                   'source_type')),
+  cible TEXT, personne_id INTEGER REFERENCES personne(id), canal_id INTEGER REFERENCES canal(id),
+  sujet_id INTEGER REFERENCES sujet(id), compte_id INTEGER,
+  niveau TEXT NOT NULL CHECK (niveau IN ('urgent','follow','checkpoint','watch','mute')),
+  parole_id INTEGER REFERENCES parole(id), valide_du TEXT NOT NULL, valide_au TEXT,
+  remplace_id INTEGER REFERENCES follow_rule(id), regle_urgence_id INTEGER REFERENCES regle_urgence(id)
+)"""
+
+
+def _migration_30(con):
+    """Follow-up rules, `follow_rule` (visum#26): one model, five levels. The urgency rules are copied in (axis `sender`,
+    `keyword` or `event_change`; `reveil_immediat` -> `urgent`, `point_suivant` -> `checkpoint`, `ignorer` -> `mute`),
+    closed ones included, with the same approval and validity; `regle_urgence` is kept read-only for history (triggers
+    refuse any write). A rule already copied (`regle_urgence_id`) is not copied again."""
+    from . import suivi
+    con.execute(FOLLOW_RULE)
+    con.execute("CREATE INDEX IF NOT EXISTS follow_rule_actives ON follow_rule (valide_au, axe)")
+    copiees = {r[0] for r in con.execute("SELECT regle_urgence_id FROM follow_rule").fetchall()}
+    colonnes = ("id", "cree_le", "type", "personne_id", "motif", "effet", "parole_id", "valide_du", "valide_au")
+    lignes = con.execute("SELECT %s FROM regle_urgence ORDER BY id" % ", ".join(colonnes)).fetchall()
+    for ligne in lignes:
+        r = suivi.depuis_urgence(dict(zip(colonnes, ligne)))
+        if r["regle_urgence_id"] in copiees:
+            continue
+        con.execute("INSERT INTO follow_rule (axe, cible, personne_id, niveau, parole_id, valide_du, valide_au, "
+                    "regle_urgence_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (r["axe"], r["cible"], r["personne_id"], r["niveau"], r["parole_id"], r["valide_du"],
+                     r["valide_au"], r["regle_urgence_id"]))
+    for operation in ("INSERT", "UPDATE", "DELETE"):
+        con.execute("CREATE TRIGGER regle_urgence_lecture_seule_%s BEFORE %s ON regle_urgence BEGIN "
+                    "SELECT RAISE(ABORT, 'regle_urgence is read-only since visum#26: use follow_rule'); END"
+                    % (operation.lower(), operation))
+
+
+MIGRATIONS[30] = _migration_30
+
+
 # ---------------------------------------------------------------- recognising a database (pure)
 _CREATE_TABLE = re.compile(r'CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?', re.IGNORECASE)
 

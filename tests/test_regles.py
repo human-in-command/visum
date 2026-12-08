@@ -320,53 +320,6 @@ class TestParole(unittest.TestCase):
         self.assertIsNone(a(""))
 
 
-class TestUrgence(unittest.TestCase):
-    def msg(self, **kw):
-        m = {"auteur_personne_id": 2, "auteur_nom": "X", "objet": "Bonjour", "corps_texte": "rien de spécial",
-             "type": "mail", "de_titulaire": False}
-        m.update(kw)
-        return m
-
-    def test_rien(self):
-        self.assertEqual(regles.evaluer_urgence(self.msg(), [], [])["urgence"], "aucune")
-
-    def test_titulaire_lui_meme(self):
-        rs = [{"id": 1, "type": "personne", "personne_id": 2, "motif": "", "effet": "reveil_immediat"}]
-        self.assertEqual(regles.evaluer_urgence(self.msg(de_titulaire=True), rs, [2])["urgence"], "aucune")
-
-    def test_regle_personne(self):
-        rs = [{"id": 1, "type": "personne", "personne_id": 2, "motif": "DSI", "effet": "reveil_immediat"}]
-        r = regles.evaluer_urgence(self.msg(), rs, [])
-        self.assertEqual((r["urgence"], r["regle_urgence_id"]), ("immediate", 1))
-        self.assertEqual(regles.evaluer_urgence(self.msg(auteur_personne_id=3), rs, [])["urgence"], "aucune")
-
-    def test_regle_mot(self):
-        rs = [{"id": 4, "type": "mot", "personne_id": None, "motif": "Urgent", "effet": "reveil_immediat"}]
-        r = regles.evaluer_urgence(self.msg(objet="URGENT : panne"), rs, [])
-        self.assertEqual((r["urgence"], r["regle_urgence_id"]), ("immediate", 4))
-        self.assertEqual(regles.evaluer_urgence(self.msg(corps_texte="c'est urgentissime"), rs, [])["urgence"], "aucune")
-
-    def test_mot_sans_accent(self):
-        rs = [{"id": 4, "type": "mot", "personne_id": None, "motif": "échéance", "effet": "point_suivant"}]
-        self.assertEqual(regles.evaluer_urgence(self.msg(corps_texte="Echeance vendredi"), rs, [])["urgence"], "point")
-
-    def test_personnes_urgentes(self):
-        r = regles.evaluer_urgence(self.msg(), [], [2])
-        self.assertEqual((r["urgence"], r["regle_urgence_id"]), ("immediate", None))
-
-    def test_ignorer_gagne(self):
-        rs = [{"id": 1, "type": "personne", "personne_id": 2, "motif": "", "effet": "ignorer"},
-              {"id": 2, "type": "mot", "personne_id": None, "motif": "urgent", "effet": "reveil_immediat"}]
-        r = regles.evaluer_urgence(self.msg(objet="urgent"), rs, [2])
-        self.assertEqual((r["urgence"], r["regle_urgence_id"]), ("aucune", 1))
-
-    def test_changement_agenda(self):
-        rs = [{"id": 5, "type": "changement", "personne_id": None, "motif": "annulation", "effet": "reveil_immediat"}]
-        self.assertEqual(regles.evaluer_urgence(self.msg(type="agenda_annule"), rs, [])["urgence"], "immediate")
-        self.assertEqual(regles.evaluer_urgence(self.msg(type="agenda_modifie"), rs, [])["urgence"], "aucune")
-        self.assertEqual(regles.evaluer_urgence(self.msg(type="mail"), rs, [])["urgence"], "aucune")
-
-
 MAINTENANT = "2026-10-16T09:00:00Z"   # vendredi 11h Paris
 
 

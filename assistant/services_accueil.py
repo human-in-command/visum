@@ -260,8 +260,8 @@ def cmd_accueil(con, args, ctx):
     lecons = depot.tous(con, "SELECT l.id, l.categorie, l.texte, l.parole_id, " + _COLONNES_PAROLE + " FROM lecon l "
                              "LEFT JOIN parole pa ON pa.id=l.parole_id WHERE l.statut='active' ORDER BY l.id")
     styles = depot.un(con, "SELECT COUNT(*) AS n FROM style_titulaire WHERE statut='propose' AND valide_au IS NULL")["n"]
-    urgence = depot.tous(con, """SELECT r.type, r.motif, r.effet, pe.nom AS personne FROM regle_urgence r
-        LEFT JOIN personne pe ON pe.id=r.personne_id WHERE r.valide_au IS NULL ORDER BY r.id""")
+    from . import services_suivi        # visum#26 : the follow-up rules replace the urgency rules
+    suivi_regles = services_suivi.lister(con)
     texte_role = role(titulaire(con)) + complement_local(ctx.conf, ctx.avertissements.append)
     sortie = {
         "titulaire": titulaire(con),
@@ -284,7 +284,7 @@ def cmd_accueil(con, args, ctx):
         "rappel_engagement": pfl.RAPPEL_ENGAGEMENT,
     }
     if court:
-        sortie.update({"decisions": len(decisions), "lecons_actives": len(lecons), "regles_urgence": len(urgence),
+        sortie.update({"decisions": len(decisions), "lecons_actives": len(lecons), "regles_suivi": len(suivi_regles),
                        "personnes_cles": len(_personnes_cles(con, maintenant, 15, avec_historique=False)),
                        "suite": i18n.t("accueil.suite")})
         return sortie
@@ -299,7 +299,7 @@ def cmd_accueil(con, args, ctx):
                             "parole": source_parole(l),
                             **({"historique": hist_lec[l["id"]]} if l["id"] in hist_lec else {})} for l in lecons],
         "personnes_cles": _personnes_cles(con, maintenant, 15),
-        "regles_urgence": [{"type": u["type"], "motif": u["motif"], "effet": u["effet"], "personne": u["personne"]} for u in urgence],
+        "regles_suivi": [{"id": r["id"], "axe": r["axe"], "cible": r["cible"], "niveau": r["niveau"]} for r in suivi_regles],
     })
     return sortie
 
