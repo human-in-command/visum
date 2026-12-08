@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 from assistant.connecteurs.m365 import analyse as a
 from assistant.noyau import temps
+from assistant.noyau.texte import meme_corps
 
 
 def setUpModule():      # ces cas sont écrits pour Paris, quel que soit le fuseau du poste
@@ -66,6 +67,42 @@ class TestTexte(unittest.TestCase):
     def test_texte_simple_vide(self):
         self.assertEqual(a.texte_simple(None), "")
 
+    # ---- structure gardée (visum#67) ----
+    def test_paragraphes_et_br_donnent_des_lignes(self):
+        self.assertEqual(a.texte_simple("<p>Bonjour Nadia,</p><p>Voici le point.<br>Suite ici.</p><p>Paul</p>"),
+                         "Bonjour Nadia,\nVoici le point.\nSuite ici.\nPaul")
+
+    def test_liste_donne_des_puces(self):
+        html = "<div>Points :</div><ul><li>premier</li><li><b>second</b> point</li></ul><div>Merci</div>"
+        self.assertEqual(a.texte_simple(html), "Points :\n- premier\n- second point\nMerci")
+
+    def test_lignes_vides_outlook_fusionnees(self):
+        # `<div><br></div>` et `<p>&nbsp;</p>` : la ligne vide d'Outlook ; plusieurs à la suite n'en font qu'une
+        self.assertEqual(a.texte_simple("<div>a</div><div><br></div><div><br></div><div>b</div>"), "a\n\nb")
+        self.assertEqual(a.texte_simple("<p>a</p><p>&nbsp;</p><p>&nbsp;</p><p>b</p>"), "a\n\nb")
+        self.assertEqual(a.texte_simple("a<br><br><br><br>b"), "a\n\nb")
+
+    def test_blocs_qui_se_suivent_une_seule_fin_de_ligne(self):
+        self.assertEqual(a.texte_simple("<div><div><p>a<br></p></div></div><div>b</div>"), "a\nb")
+
+    def test_blancs_du_source_et_en_ligne_fusionnes(self):
+        self.assertEqual(a.texte_simple("<p>\n  un   <span>deux</span>\n\n trois </p>\n\n<p>quatre</p>"),
+                         "un deux trois\nquatre")
+
+    def test_titre_et_tableau(self):
+        self.assertEqual(a.texte_simple("<h2>Titre</h2><table><tr><td>x</td><td>y</td></tr><tr><td>z</td></tr></table>"),
+                         "Titre\nx y\nz")
+
+    def test_emoji_teams_dans_une_liste(self):
+        self.assertEqual(a.texte_simple('<ul><li>ok <emoji alt="👍"></emoji></li></ul>'), "- ok 👍")
+
+    def test_corps_texte_brut_garde_ses_lignes(self):
+        body = {"contentType": "text", "content": "Bonjour,\r\n\r\n\r\n- un   point\r\n- deux  \n\nFin"}
+        self.assertEqual(a._corps(body), "Bonjour,\n\n- un point\n- deux\n\nFin")
+
+    def test_corps_html_garde_ses_lignes(self):
+        self.assertEqual(a._corps({"contentType": "html", "content": "<p>a</p><ul><li>b</li></ul>"}), "a\n- b")
+
     def test_texte_vers_html_echappe_et_liste(self):
         # ni ligne vide ni <br> en trop collés à la liste (le <ul> est un bloc)
         self.assertEqual(a.texte_vers_html("a <b> & c\n\n- un\n- deux\nfin"),
@@ -124,7 +161,7 @@ class TestTexte(unittest.TestCase):
 
     def test_corps_texte_brut_garde_les_chevrons(self):
         m = a.analyser_message_chat(msg_chat(body={"contentType": "text", "content": "1 < 2\n  et 3 > 2"}), "c")
-        self.assertEqual(m["corps_texte"], "1 < 2 et 3 > 2")
+        self.assertEqual(m["corps_texte"], "1 < 2\net 3 > 2")       # texte brut : lignes gardées (visum#67)
 
     def test_corps_ecriture(self):
         self.assertEqual(a.corps_message_chat("<b>x</b>", html=True)["body"],
@@ -134,6 +171,26 @@ class TestTexte(unittest.TestCase):
         self.assertEqual(c["message"]["toRecipients"], [{"emailAddress": {"address": "camille@exemple.fr"}}])
         self.assertEqual(c["message"]["body"]["contentType"], "Text")
         self.assertTrue(c["saveToSentItems"])
+
+
+class TestMemeCorps(unittest.TestCase):
+    """visum#67 : relire un message ancien, stocké à plat, ne le fait pas paraître « modifié »."""
+
+    def test_ancien_corps_a_plat_egal_au_corps_relu_en_lignes(self):
+        relu = a.texte_simple("<p>Points :</p><ul><li>un</li><li>deux</li></ul><p>Merci</p>")
+        self.assertTrue(meme_corps("Points : un deux Merci", relu))
+
+    def test_ancien_corps_texte_brut_garde_ses_tirets(self):
+        self.assertTrue(meme_corps("Liste - un - deux", "Liste\n- un\n- deux"))
+
+    def test_vraie_modification_vue(self):
+        self.assertFalse(meme_corps("Points : un deux Merci", "Points :\n- un\n- trois\nMerci"))
+        self.assertFalse(meme_corps("a\nb", "a\nc"))
+
+    def test_corps_en_lignes_compare_exactement(self):
+        self.assertTrue(meme_corps("a\n- b", "a\n- b"))
+        self.assertFalse(meme_corps("a\n- b", "a b"))
+        self.assertTrue(meme_corps(None, ""))
 
 
 class TestChat(unittest.TestCase):

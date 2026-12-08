@@ -16,6 +16,7 @@ from .connecteurs import registre
 from .erreurs import ErreurUsage
 from .noyau import depot, nouveautes, regles, temps
 from .noyau import emetteur as em
+from .noyau.texte import meme_corps
 
 p = mem.p
 apercu = mem.apercu
@@ -570,7 +571,7 @@ def _relire(con, ctx, m, canal):
     return {"objet": brut.get("objet"), "auteur": brut.get("auteur_nom"), "recu_paris": p(brut.get("recu_le")),
             "corps_texte": brut.get("corps_texte"), "pieces": brut.get("pieces") or [],
             "images": brut.get("images") or [], "destinataires": brut.get("destinataires"),
-            "identique": (brut.get("corps_texte") or "") == (m["corps_texte"] or "")}
+            "identique": meme_corps(m["corps_texte"], brut.get("corps_texte"))}
 
 
 def discussion_recente(con, m, n=8):

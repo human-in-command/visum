@@ -36,6 +36,14 @@ MIN_REF_LENGTH = 60.0
 LENGTH_RATIO_START = 2.0
 LENGTH_RATIO_FULL = 5.0
 
+# A reference message longer than this (characters) with no line break has unknown structure: the Microsoft 365
+# connector stored bodies flattened to one line before visum#67, so its lists and headings cannot be seen. Such a
+# message is left out of the STRUCTURAL_FEATURES rates (it still counts for length and the other features).
+FLATTENED_MIN_LENGTH = 200
+
+# Features that need line breaks to be detected.
+STRUCTURAL_FEATURES = ("bullets", "colon_list", "headings")
+
 BINARY_FEATURES = (
     "bullets",
     "colon_list",
@@ -191,6 +199,11 @@ def extraire_traits(texte):
     }
 
 
+def structure_inconnue(texte):
+    """True when `texte` (already normalized) is long and has no line break: its structure was flattened away."""
+    return len(texte) > FLATTENED_MIN_LENGTH and "\n" not in texte
+
+
 def _styles_valides(styles):
     """Normalize `styles` (single dict or list of dicts) and keep only owner-validated rules."""
     if not styles:
@@ -213,11 +226,13 @@ def construire_reference(historique=None, canal_type=None, styles=None):
     textes = [_normaliser_fins_de_ligne(t) for t in (historique or ()) if t and str(t).strip()]
     n = len(textes)
     traits = [extraire_traits(t) for t in textes]
+    structures = [tr for t, tr in zip(textes, traits) if not structure_inconnue(t)]
 
     rates = {}
     for feat in BINARY_FEATURES:
-        count = sum(1 for tr in traits if tr[feat])
-        rates[feat] = (count + PRIOR_STRENGTH * prior[feat]) / (n + PRIOR_STRENGTH)
+        base = structures if feat in STRUCTURAL_FEATURES else traits
+        count = sum(1 for tr in base if tr[feat])
+        rates[feat] = (count + PRIOR_STRENGTH * prior[feat]) / (len(base) + PRIOR_STRENGTH)
 
     if n > 0:
         obs_len = float(statistics.median(tr["length"] for tr in traits))
