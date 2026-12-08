@@ -18,7 +18,7 @@ from . import i18n, notification, paroles, plateforme, services_preflight as sp,
 from .connecteurs import registre
 from .connecteurs.base import ErreurConnecteur, ErreurEnvoiIncertain
 from .erreurs import ErreurExterne, ErreurUsage, Refus
-from .noyau import depot, preflight as pfl, regles, temps, texte as mise_en_forme, tone
+from .noyau import contenu, depot, preflight as pfl, regles, temps, texte as mise_en_forme, tone
 
 CONNECTEUR = None   # module connecteur de remplacement (tests, essais) ; sinon le connecteur actif du registre
 JOURNAL_ECRITURES = plateforme.chemin_ecritures_log()   # Windows : %LOCALAPPDATA%\\m365\\ecritures.log
@@ -342,6 +342,11 @@ def cmd_proposer(con, args, ctx):
         ctx.avertir(i18n.t("msg.services_envoi.proposed_despite_reaction", reactions=phrase_reactions(reac)))
     for w in avertissements_texte(texte):
         ctx.avertir(w)
+    cible_contenu = contenu.cible_de(canal["type"], mail_operation=True if canal["type"] == "conversation_mail" else None)
+    marque_eff = mode.get("texte_marque") if mode.get("marque") == "marquee" else None
+    content_check = contenu.controler_contenu(texte, cible=cible_contenu, marque=marque_eff)
+    for w in contenu.avertissements(content_check, inclure_bloquants=True):
+        ctx.avertir(w)
     inter_ids = [i["personne_id"] for i in sr.interlocuteurs(con, canal, message) if i["personne_id"] is not None]
     tone_check = ss.verifier_ton(con, texte, canal, personne_ids=inter_ids, sujet_id=message.get("sujet_id"))
     if tone_check is not None:
@@ -361,6 +366,7 @@ def cmd_proposer(con, args, ctx):
     prop = _proposition(con, prop_id)
     sortie = {"proposition": prop, "mode": {k: mode[k] for k in ("envoi", "marque", "regle_mode_id", "explication")},
               **({"tone_check": tone_check} if tone_check is not None else {}),
+              "content_check": content_check,
               "bridge": None}
     if note_rafale or precedents:
         sortie["rafale"] = {"note": note_rafale, "message_vise": message["id"],

@@ -1909,5 +1909,12 @@
   "msg.mail.inline_missing_in_draft": "image in the body missing from the draft: {nom}",
   "msg.services_mail.inline_not_supported": "the {connecteur} connector cannot put an image in the body of a mail (Microsoft 365 and Gmail only)",
   "msg.gmail_analyse.inline_not_image": "inline image {name}: not an image type",
-  "msg.gmail_connecteur.inline_image": "{name} ({size} bytes, in the body, cid {cid})"
+  "msg.gmail_connecteur.inline_image": "{name} ({size} bytes, in the body, cid {cid})",
+  "arg.preflight confirmer.malgre-contenu": "override a blocking content-check finding (literal_escape, unfilled_placeholder); repeatable, recorded in the pre-flight context",
+  "regle.contenu": "content check",
+  "msg.content.blocking_warning": "content check [{code}] at {position} (blocking): \"{excerpt}\" (fix the draft, or pass --despite-content {code} to confirm anyway)",
+  "msg.content.advisory_warning": "content check [{code}] at {position}: \"{excerpt}\" (non-blocking)",
+  "msg.content.blocked_reason": "blocking content defect(s) found: {details} (fix the draft, or pass --despite-content CODE for: {codes})",
+  "msg.content.unknown_override": "unknown --despite-content code(s): {codes} (valid: {valid})",
+  "msg.content.overridden_warning": "confirmed despite blocking content finding(s): {codes}"
 }
