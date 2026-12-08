@@ -38,6 +38,9 @@ _DEFAUTS_COMMUNS = {
     "approval": {                        # the owner's approval (`--approval`) behind a write
         "verify": "none",                # none (default): declared, recorded as given, not verified | notes | bridge
     },
+    "case": {                            # visum#28: cases in triage
+        "waiting_owner_days": "5",       # working days before a case waiting for the owner is due
+    },
     "notification": {                    # how Visum notifies the agent and owner
         "mode": "notes",                 # notes (default) | command | bridge
         "bridge_cmd": "",                # optional alias for [bridge] cmd

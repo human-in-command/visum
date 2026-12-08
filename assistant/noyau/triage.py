@@ -18,6 +18,7 @@ Every state from the urgency step on carries `level` and `rule` (None for a code
 """
 import re
 
+from . import dossiers
 from . import emetteur as em
 from . import regles
 
@@ -55,6 +56,9 @@ def _terminal(message, context):
     couvrant = regles.couvrant_de_raison(raison)
     if couvrant is not None:
         return _etat(TRAITE_TITULAIRE, "covered_by_reply", couvrant)
+    dossier = dossiers.dossier_de_raison(raison)
+    if dossier is not None:                         # visum#28: closed with its case
+        return _etat(CLOS, "case_closed", case=dossier)
     envoi = _envoi_de_raison(raison)
     modes = context.get("modes_envoi") or {}
     if envoi is not None:
