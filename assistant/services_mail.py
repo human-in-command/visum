@@ -890,18 +890,17 @@ def cmd_relire_corps(con, args, ctx, dormir=None):
     import time
     from datetime import datetime, timezone
     from . import sauvegarde
-    from .connecteurs.m365 import analyse as m365
     dormir = dormir or time.sleep
     conn = registre.actif()
-    if registre.systeme() != "m365" or not hasattr(conn, "lire_corps_mail"):
+    if not hasattr(conn, "lire_corps_mail"):
         raise ErreurExterne(i18n.t("msg.services_mail.refetch_m365_only", connecteur=registre.systeme()))
     limite = args.get("limite")
     if limite is not None and limite < 1:
         raise ErreurUsage(i18n.t("msg.services_mail.refetch_bad_limit"))
     lignes = depot.tous(con, """SELECT m.id, m.ref_message, m.recu_le, m.corps_texte FROM message m
         JOIN canal c ON c.id=m.canal_id
-        WHERE c.systeme='m365' AND c.type='conversation_mail' AND m.ref_message IS NOT NULL
-          AND m.corps_texte IS NOT NULL AND instr(m.corps_texte, char(10))=0""")
+        WHERE c.systeme=? AND c.type='conversation_mail' AND m.ref_message IS NOT NULL
+          AND m.corps_texte IS NOT NULL AND instr(m.corps_texte, char(10))=0""", (registre.systeme(),))
     choisis = selection_corps_a_relire(lignes, _depuis_iso(args.get("depuis")), limite)
     appliquer = bool(args.get("appliquer"))
     sortie = {"a_sec": not appliquer, "sauvegarde": None, "selectionnes": len(choisis), "reecrits": 0, "inchanges": 0,
@@ -916,7 +915,8 @@ def cmd_relire_corps(con, args, ctx, dormir=None):
                 # garde : la ligne n'a pas bougé depuis la lecture (une collecte concurrente gagne)
                 con.executemany("UPDATE message SET corps_texte=? WHERE id=? AND corps_texte=?", lot)
 
-    parcourir_corps(choisis, conn.lire_corps_mail, registre.capacite("id_perime"), m365.decision_corps_relu,
+    parcourir_corps(choisis, conn.lire_corps_mail, registre.capacite("id_perime"),
+                    registre.capacite("decision_corps_relu"),
                     sortie, ecrire, dormir)
     vus = (sortie["reecrits"] + sortie["inchanges"] + sortie["modifies_a_la_source"] + sortie["introuvables"]
            + sortie["erreurs"])

@@ -68,6 +68,7 @@ LIBELLE = "Graph"     # le système distant, tel que les messages le nomment
 # aides pures du contrat : le cœur les demande au connecteur actif, jamais à `analyse`
 voie_piece = analyse.voie_piece
 id_perime = analyse.id_graph_perime
+decision_corps_relu = analyse.decision_corps_relu      # visum#70 : `mail refetch-bodies`
 
 
 def __getattr__(nom):
