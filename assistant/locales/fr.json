@@ -1614,6 +1614,7 @@
   "msg.services_apprentissage.reset": "compteur d'entretien remis à zéro",
   "msg.services_apprentissage.reset_with_cooldown": "compteur d'entretien remis à zéro ; les signaux non résolus présentés sont en cooldown {jours} j",
   "msg.services_canal.calendar_not_conversation": "un agenda n'est pas une discussion : aucun message, aucun réveil à avancer",
+  "msg.services_canal.list_truncated": "affichage de {shown} sur {total}, utilisez --limit",
   "msg.services_canal.not_reactive": "canal {id} ({type}) : {raison}",
   "msg.services_canal.notes_already_immediate": "le chat de notes du titulaire réveille déjà sans attendre (motif `owner`)",
   "msg.services_canal.outside_window": "hors créneau (jours ouvrés, {debut}h-{fin}h, heure locale) : la collecte ne réveille que pour le chat de notes ; le mode réactif ne prend effet que dans le créneau",
