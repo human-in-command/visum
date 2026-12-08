@@ -63,10 +63,6 @@ class TestSujetACadrer(unittest.TestCase):
 
 
 class TestTypes(unittest.TestCase):
-    def test_type_pour_urgence(self):
-        self.assertEqual(collecte.type_pour_urgence("conversation_mail"), "mail")
-        self.assertEqual(collecte.type_pour_urgence("chat_1a1"), "chat")
-
     def test_type_evenement(self):
         self.assertEqual(collecte.type_evenement(True, "modifie"), "agenda_annule")
         self.assertEqual(collecte.type_evenement(False, "nouveau"), "agenda_nouveau")

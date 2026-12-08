@@ -29,6 +29,13 @@
   par message. `visum to-handle --awaiting-reply` liste les conversations où le titulaire ou toi avez eu le dernier mot, et
   les dossiers en attente d'un tiers : s'en servir pour prévoir les relances.
 
+## Règles de suivi : ce que le titulaire veut voir
+
+- Chaque message a un **niveau** (`--why ID` donne `level` et la `rule` qui l'a posé) : `urgent` et `follow` te réveillent, `checkpoint` attend le prochain point de reprise, `watch` va dans `to_read`, `mute` n'est que compté. La collecte garde tout : un message muet reste en mémoire et dans la recherche.
+- **Propose une règle, ne la pose jamais seul** : `visum follow set` exige la parole du titulaire. Propose-la quand il le dit (« jamais cette boutique », « cette équipe en veille », « ma boîte perso : des vraies personnes seulement »), sur l'axe le plus étroit qui convient : une personne avant un domaine, un domaine avant un compte.
+- **Un groupe jamais lu** : quand une discussion de groupe reste non lue trois points de reprise de suite, propose `watch` ; un groupe en `watch` toujours non lu ensuite, propose `mute`. Donne le compte et la règle que tu écrirais.
+- `visum urgency` marche toujours : il écrit et liste les règles de suivi de niveau `urgent`, `checkpoint` ou `mute`.
+
 ## Parler avec le titulaire
 
 - **Concis, en puces.** Il lit souvent sur téléphone, en diagonale : la décision, son impact, la question.

@@ -411,43 +411,45 @@ def cmd_mandat_suggestions(con, args, ctx):
             "note": i18n.t("msg.services_regles.suggestions_note")}
 
 
-# ====================================================================== urgence
+# ====================================================================== urgence (alias of the follow-up rules, visum#26)
+
+NIVEAUX_URGENCE = ("urgent", "checkpoint", "mute")       # what an urgency effect becomes (suivi.NIVEAU_DEPUIS_EFFET)
+
 
 def cmd_urgence_lister(con, args, ctx):
-    sql = ("SELECT r.*, p.nom AS personne FROM regle_urgence r LEFT JOIN personne p ON p.id=r.personne_id"
-           + ("" if args.get("tous") else " WHERE r.valide_au IS NULL") + " ORDER BY r.id")
-    rows = depot.tous(con, sql)
+    """The follow-up rules an urgency rule maps to: levels urgent, checkpoint and mute, on any axis (visum#26)."""
+    from . import services_suivi
+    rows = services_suivi.lister(con, tous=args.get("tous"), niveaux=NIVEAUX_URGENCE)
     return {"regles": rows, "total": len(rows)}
 
 
 def cmd_urgence_poser(con, args, ctx):
+    """Alias of `follow set`: personne -> sender, mot -> keyword, changement -> event_change; reveil_immediat ->
+    urgent, point_suivant -> checkpoint, ignorer -> mute."""
+    from . import services_suivi
+    from .noyau import suivi
     personne = trouver_personne(con, args.get("personne"))
     if args["type"] == "personne" and not personne:
         raise ErreurUsage(i18n.t("msg.services_regles.person_rule_needs_person"))
     motif = args.get("motif") or (personne["nom"] if personne else None)
-    if not motif:
+    if not motif and args["type"] != "changement":
         raise ErreurUsage(i18n.t("msg.services_regles.cause_required"))
-    parole_id = paroles.exiger(con, ctx, args.get("parole"))
-    with depot.transaction(con):
-        rid = depot.inserer(con, "regle_urgence", {
-            "type": args["type"], "personne_id": _id(personne), "motif": motif,
-            "effet": args.get("effet") or "reveil_immediat", "parole_id": parole_id,
-            "valide_du": ctx.maintenant()}, par=ctx.par, parole_id=parole_id, tracer=True)
-    return {"regle": depot.un(con, "SELECT * FROM regle_urgence WHERE id=?", (rid,))}
+    axe = suivi.AXE_DEPUIS_TYPE_URGENCE[args["type"]]
+    regle = {"axe": axe, "cible": None, "personne_id": None, "canal_id": None, "sujet_id": None, "compte_id": None}
+    if axe == "sender":
+        regle["personne_id"] = personne["id"]
+    elif axe == "keyword":
+        regle["cible"] = motif
+    else:
+        regle["cible"] = suivi.changement_depuis_motif(motif)
+    niveau = suivi.NIVEAU_DEPUIS_EFFET[args.get("effet") or "reveil_immediat"]
+    return services_suivi.poser(con, ctx, regle, niveau, args.get("parole"))
 
 
 def cmd_urgence_retirer(con, args, ctx):
-    r = depot.un(con, "SELECT * FROM regle_urgence WHERE id=?", (args["id"],))
-    if not r:
-        raise ErreurUsage(i18n.t("msg.services_regles.urgency_rule_not_found", id=args["id"]), code="introuvable")
-    if r["valide_au"]:
-        raise ErreurUsage(i18n.t("msg.services_regles.urgency_rule_already_removed", id=r["id"]), code="etat_conflit")
-    parole_id = paroles.exiger(con, ctx, args.get("parole"))
-    maintenant = ctx.maintenant()
-    with depot.transaction(con):
-        depot.clore(con, "regle_urgence", r["id"], maintenant)
-        depot.historiser(con, "regle_urgence", r["id"], "valide_au", None, maintenant, ctx.par, parole_id)
-    return {"retiree": depot.un(con, "SELECT * FROM regle_urgence WHERE id=?", (r["id"],))}
+    """Alias of `follow remove`."""
+    from . import services_suivi
+    return services_suivi.retirer(con, ctx, args["id"], args.get("parole"))
 
 
 # ====================================================================== interrupteur et phase
@@ -573,14 +575,14 @@ COMMANDES = [
     {"nom": "mandat suggestions",
      "aide": "decision log stats by conversation x person x topic (no fixed rule: agent judgment)",
      "args": [], "fn": cmd_mandat_suggestions},
-    {"nom": "urgence lister", "aide": "active urgency rules",
+    {"nom": "urgence lister", "aide": "alias: follow-up rules at level urgent, checkpoint or mute",
      "args": [("--tous", {"action": "store_true"})], "fn": cmd_urgence_lister},
-    {"nom": "urgence poser", "aide": "add an urgency rule (verified word required)",
+    {"nom": "urgence poser", "aide": "alias of follow set: sender, keyword or event_change rule (verified word required)",
      "args": [("--type", {"required": True, "choices": ("personne", "mot", "changement")}),
               ("--personne", {}), ("--motif", {}),
               ("--effet", {"choices": ("reveil_immediat", "point_suivant", "ignorer"), "default": "reveil_immediat"}),
               _PAROLE_REQ], "fn": cmd_urgence_poser},
-    {"nom": "urgence retirer", "aide": "remove an urgency rule (verified word required)",
+    {"nom": "urgence retirer", "aide": "alias of follow remove (verified word required)",
      "args": [("id", {"type": int}), _PAROLE_REQ], "fn": cmd_urgence_retirer},
     {"nom": "auto suspendre", "aide": "stop all automatic sending (global kill switch)",
      "args": [_PAROLE], "fn": cmd_auto_suspendre},

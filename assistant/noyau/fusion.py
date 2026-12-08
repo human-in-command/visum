@@ -18,7 +18,7 @@ TRAITEES = {
     "groupe_membre": ("personne_id",), "personne_sujet": ("personne_id",), "dossier_personne": ("personne_id",),
     "canal_membre": ("personne_id",), "message": ("auteur_personne_id",), "message_destinataire": ("personne_id",),
     "evenement": ("organisateur_id",), "evenement_participant": ("personne_id",), "journal": ("personne_id",),
-    "journal_personne": ("personne_id",), "regle_mode": ("personne_id",), "regle_urgence": ("personne_id",),
+    "journal_personne": ("personne_id",), "regle_mode": ("personne_id",), "follow_rule": ("personne_id",),
     "style_titulaire": ("personne_id",), "message_reaction": ("personne_id",),
 }
 # références polymorphes (objet_table / portee_table = 'personne', sans clé étrangère) : table -> (colonne de type, colonne id)
@@ -28,6 +28,7 @@ POLYMORPHES = {"note": ("objet_table", "objet_id"), "decision": ("portee_table",
 IGNOREES = {
     "personne.fusionnee_dans_id": "the merge itself",
     "fusion_personne.garde_id": "merge log", "fusion_personne.absorbe_id": "merge log",
+    "regle_urgence.personne_id": "read-only history since visum#26 (its rules live on in follow_rule)",
 }
 # pas de colonne vers personne : ces tables suivent par le message (proposition, reponse_titulaire, envoi, reveil_message,
 # message_statut, piece) ou stockent un texte (proposition.destinataires, preflight.destinataires : JSON éphémère,
@@ -36,7 +37,7 @@ SANS_PERSONNE = ("proposition", "reponse_titulaire", "envoi", "reveil_message", 
                  "preflight", "historique")
 
 TABLES_VERSIONNEES_FUSION = {"identite", "fait_personne", "confiance", "relation", "groupe_membre", "personne_sujet",
-                             "regle_urgence", "style_titulaire", "note", "decision"}
+                             "follow_rule", "style_titulaire", "note", "decision"}
 ORDRE_CONFIANCE = ("a_qualifier", "moyenne", "haute")
 
 
@@ -230,9 +231,8 @@ def planifier_fusion(garde, absorbe, lignes_par_table):
     actions += _planifier_versionnee("groupe_membre", "personne_id", gid, g, a, lambda r: r["groupe_id"])
     g, a = lignes("personne_sujet")
     actions += _planifier_versionnee("personne_sujet", "personne_id", gid, g, a, lambda r: r["sujet_id"])
-    g, a = lignes("regle_urgence")
-    actions += _planifier_versionnee("regle_urgence", "personne_id", gid, g, a,
-                                     lambda r: (r["type"], r["motif"], r["effet"]))
+    g, a = lignes("follow_rule")
+    actions += _planifier_versionnee("follow_rule", "personne_id", gid, g, a, lambda r: (r["axe"], r["niveau"]))
     g, a = lignes("style_titulaire")
     actions += _planifier_style(gid, g, a)
     g, a = lignes("note")

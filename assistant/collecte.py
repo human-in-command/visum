@@ -47,7 +47,7 @@ from datetime import timedelta
 
 from . import i18n, plateforme
 from .connecteurs import registre
-from .noyau import depot, noms, regles, temps, texte as mise_en_forme
+from .noyau import depot, noms, regles, suivi, temps, texte as mise_en_forme
 from .noyau import emetteur as emetteur_mod
 from .noyau import reactions as reactions_mod
 from .noyau import triage as triage_mod
@@ -87,12 +87,8 @@ def nature_auteur(nom, mail, compte_id=None):
     return "humain"
 
 
-def type_pour_urgence(canal_type):
-    return "mail" if canal_type == "conversation_mail" else "chat"
-
-
 def type_evenement(annule, changement):
-    """Type de message d'agenda pour `regles.evaluer_urgence`."""
+    """Type de message d'agenda (axe `event_change` des règles de suivi, visum#26)."""
     if annule:
         return "agenda_annule"
     return "agenda_nouveau" if changement == "nouveau" else "agenda_modifie"
@@ -598,7 +594,8 @@ def _ecrire_champs_agenda(con, lot, eid, ev, now):
 
 def _enregistrer_evenement(con, lot, ev, now, amorce, infos):
     """Insère ou met à jour un événement ; rend 'nouveau'|'modifie'|'inchange'. Un changement notable hors
-    amorçage devient un message de l'agenda si une règle d'urgence le touche (sinon rien ne réveille)."""
+    amorçage devient un message de l'agenda si une règle de suivi le met en `urgent` ou `checkpoint` (visum#26)
+    (sinon rien ne réveille)."""
     gid = ev["ref_evenement"]
     ag_id = ev.get("agenda_id")
     ref_canal_ag = ("agenda:%s" % ag_id) if ag_id else "agenda"
@@ -650,10 +647,14 @@ def _enregistrer_evenement(con, lot, ev, now, amorce, infos):
     objet = ev.get("sujet")
     corps = i18n.t("msg.collecte.event_body", verbe=verbe, objet=objet or i18n.t("msg.collecte.untitled"),
                    debut=temps.heure_locale(ev["debut"]), fin=temps.heure_locale(ev["fin"]))
-    u = regles.evaluer_urgence({"auteur_personne_id": pid, "auteur_nom": ev.get("organisateur_nom"), "objet": objet,
-                                "corps_texte": corps, "type": typ, "de_titulaire": False}, lot["regles_urgence"], [])
-    if u["urgence"] == "aucune":
+    # visum#26 : un changement d'agenda ne devient un message que si une règle de suivi le met en `urgent` ou
+    # `checkpoint` (axe `event_change`, ou l'organisateur, un mot de l'objet...), comme les règles d'urgence avant
+    res = niveau_message(con, lot, {"auteur_personne_id": pid, "auteur_mail": ev.get("organisateur_mail"),
+                                    "texte": (objet or "") + "\n" + corps, "type": typ, "canal_type": "agenda",
+                                    "compte_id": compte_id}, None)
+    if res["regle"] is None or res["niveau"] not in ("urgent", "checkpoint"):
         return changement
+    u = {"urgence": suivi.urgence_de(res), "regle_urgence_id": res["regle"].get("regle_urgence_id")}
     canal_id, canal_type = _canal_agenda(con, lot, now)
     mid = depot.inserer(con, "message", {
         "canal_id": canal_id, "ref_message": "evt:%s:%s" % (gid, ev["signature"]), "auteur_personne_id": pid,
@@ -774,12 +775,11 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
     reponse_reunion = m.get("reponse_reunion") if m.get("reponse_reunion") in regles.REPONSES_REUNION else None
     # visum#88 : une réponse de réunion sans commentaire n'écrit rien : aucune règle d'urgence, aucun réveil
     nue = regles.reponse_reunion_nue({"meeting_response": reponse_reunion, "corps_texte": m.get("corps_texte")})
+    niveau = None
     if not clos_raison and not notes and not nue:
-        u = regles.evaluer_urgence({"auteur_personne_id": pid, "auteur_nom": m.get("auteur_nom"),
-                                    "objet": m.get("objet"), "corps_texte": m.get("corps_texte"),
-                                    "type": type_pour_urgence(canal_type), "de_titulaire": False},
-                                   lot["regles_urgence"], [])
-        urgence, regle_id = u["urgence"], u["regle_urgence_id"]
+        niveau = _niveau_entrant(con, lot, m, canal_id, canal_type, pid, cree, nature, sujet_id, now)
+        urgence = suivi.urgence_de(niveau)
+        regle_id = niveau["regle"].get("regle_urgence_id") if niveau["regle"] else None
         if dossier:
             relance = regles.echeance_relance({"statut": "nouveau", "recu_le": m["recu_le"]}, dossier, now)
     repond = None
@@ -825,8 +825,10 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
         return
     if canal_id not in lot["sans_rattachement"]:
         lot["sans_rattachement"][canal_id] = (sujet_id is None and dossier_id is None)
+    # visum#26 : seuls `urgent` et `follow` gardent les réveils ; `checkpoint`, `watch` et `mute` ne réveillent plus
+    reveille = niveau is None or niveau["niveau"] in suivi.REVEILLENT
     entrant = False
-    if lot.get("message_entrant_actif") and not de_titulaire:
+    if lot.get("message_entrant_actif") and not de_titulaire and reveille:
         titulaire_participe, assistant_participe = (False, False)
         if canal_type in ("chat_groupe", "canal_equipe"):
             depuis = temps.vers_utc_iso(temps.analyser(now) - timedelta(days=regles.JOURS_PARTICIPATION))
@@ -842,7 +844,32 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
         "id": mid, "canal_id": canal_id, "canal_type": canal_type, "urgence": urgence, "recu_le": m["recu_le"],
         "de_titulaire": False, "nature": nature, "message_entrant": entrant,
         "couvert_par_mandat_auto": couvert, "sujets_a_qualifier": a_qualifier,
-        "sujet_a_cadrer": est_sujet_a_cadrer(urgence, nature, cree, lot["sans_rattachement"][canal_id])})
+        "sujet_a_cadrer": reveille and est_sujet_a_cadrer(urgence, nature, cree, lot["sans_rattachement"][canal_id])})
+
+
+def _niveau_entrant(con, lot, m, canal_id, canal_type, pid, cree, nature, sujet_id, now):
+    """Niveau de suivi d'un message d'autrui collecté (visum#26) -> {niveau, regle}."""
+    canaux = lot.setdefault("canaux_suivi", {})
+    if canal_id not in canaux:
+        r = depot.un(con, "SELECT ref_externe, compte_id FROM canal WHERE id=?", (canal_id,))
+        canaux[canal_id] = dict(r) if r else {}
+    canal = canaux[canal_id]
+    if canal_type in triage_mod.CANAUX_GROUPE and "participe" not in canal:     # une fois par discussion et par lot
+        depuis = temps.vers_utc_iso(temps.analyser(now) - timedelta(days=regles.JOURS_PARTICIPATION))
+        canal["participe"] = any(participation_groupe(con, canal_id, depuis))
+    participe = bool(canal.get("participe"))
+    connu = pid is not None and not cree and pid in _connus(con, lot)
+    classe = classe_source_stockee(m.get("classe_source"))
+    defaut = suivi.niveau_defaut({
+        "connu": connu, "automate": regles.est_automate(m.get("auteur_nom"), m.get("auteur_mail")),
+        "auteur_nature": nature, "source_class": classe, "canal_type": canal_type, "titulaire_participe": participe,
+        "role_titulaire": triage_mod.role_titulaire(m.get("destinataires"), lot.get("adresses_titulaire"))
+        if canal_type == "conversation_mail" else None})
+    return niveau_message(con, lot, {
+        "auteur_personne_id": pid, "auteur_mail": m.get("auteur_mail"),
+        "texte": (m.get("objet") or "") + "\n" + (m.get("corps_texte") or ""), "canal_id": canal_id,
+        "canal_type": canal_type, "ref_externe": canal.get("ref_externe"), "sujet_id": sujet_id,
+        "compte_id": lot.get("compte_id") or canal.get("compte_id"), "source_class": classe}, defaut)
 
 
 def phrases_attente():
@@ -1180,8 +1207,27 @@ def _nouveau_lot(con, systeme, now, passe_id, compte_id=None, espace_id=None):
     return {"systeme": systeme, "compte_id": compte_id, "espace_id": espace_id,
             "now": now, "passe_id": passe_id, "auteurs": {}, "creees": set(), "groupes": {},
             "canaux": {}, "rattachement": {}, "sans_rattachement": {}, "touches": set(),
-            "regles_urgence": depot.tous(con, "SELECT * FROM regle_urgence WHERE valide_au IS NULL"),
+            "regles_suivi": _regles_suivi(con),
             "matrice": depot.tous(con, "SELECT * FROM v_matrice")}
+
+
+def _regles_suivi(con):
+    from . import services_suivi
+    return services_suivi.regles_actives(con)
+
+
+def _connus(con, lot):
+    """Les personnes connues (définition de visum#24), lues une fois par lot, au premier message qui en a besoin."""
+    if "connus" not in lot:
+        from . import services_triage
+        lot["connus"] = services_triage.personnes_connues(con)
+    return lot["connus"]
+
+
+def niveau_message(con, lot, carac, defaut):
+    """Niveau de suivi d'un message à la collecte (visum#26) : la règle qui s'applique, sinon `defaut` (les
+    valeurs par défaut du code, `suivi.niveau_defaut`). -> {niveau, regle}"""
+    return suivi.resoudre(lot.get("regles_suivi") or (), carac, defaut)
 
 
 def _domaine_interne(connecteur):

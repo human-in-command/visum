@@ -405,6 +405,7 @@ Chaque code, sa famille, son code de sortie et son remède : [`docs/ERRORS.md`](
 | **Pre-flight et envoi** | `visum preflight open` → `preflight confirm PF-N` → `send --preflight PF-N [--approval "..."]` | Liaison SHA-256 obligatoire (texte, pièces jointes, agenda), usage unique valable 20 min, revérification en direct du fil et des membres. |
 | **Simuler toute écriture** | Ajouter `--dry-run` à `send`, `react` ou aux écritures d'agenda | Évalue tous les garde-fous et rend les actions prévues, sans aucun effet à l'extérieur. |
 | **Démon portable** | `visum watch --interval 300` | Boucle de collecte indépendante du système, qui respecte les horaires de chaque espace (ni `systemd` ni `cron` nécessaires). |
+| **Règles de suivi** | `visum follow set --domain shop.example --level mute --approval "..."` · `visum follow list` | Cinq niveaux (`urgent`, `follow`, `checkpoint`, `watch`, `mute`) sur un axe chacun (personne, mot, changement d'agenda, discussion, domaine, équipe, sujet, compte, type de source) ; la collecte garde tout, seuls changent ce qui réveille l'agent et ce que montre `to-handle`. |
 | **Interrupteur d'urgence** | `visum auto suspend` / `visum auto resume --approval "..."` | Arrête aussitôt tous les envois automatiques, sur tous les canaux. |
 
 </details>

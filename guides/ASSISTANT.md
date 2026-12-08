@@ -18,6 +18,13 @@
 
   `hidden` says what is left out (`--all` shows it), `--why ID` explains one message, `--messages` gives one line per message. `visum to-handle --awaiting-reply` lists the conversations where the account holder or you had the last word, and the cases waiting for a third party: use it to plan follow-ups.
 
+## Follow-up rules: what the account holder wants to see
+
+- Each message has a **level** (`--why ID` gives `level` and the `rule` that set it): `urgent` and `follow` wake you, `checkpoint` waits for the next checkpoint, `watch` goes to `to_read`, `mute` is only counted. Collection keeps everything: a muted message is still in memory and search.
+- **Propose a rule, never set one alone**: `visum follow set` needs the account holder's approval. Propose it when they say so ("never this shop", "this team on watch", "my personal mailbox: real people only"), with the narrowest axis that fits: a sender before a domain, a domain before an account.
+- **A group never read**: when a group conversation stays unread through three checkpoints in a row, propose `watch`; a `watch` group still unread after that, propose `mute`. Give the count and the rule you would write.
+- `visum urgency` still works: it writes and lists follow-up rules at level `urgent`, `checkpoint` or `mute`.
+
 ## Talking with the account holder
 
 - **Concise, bullet points.** They often read on a phone, scanning quickly: the decision, its impact, the question.

@@ -656,68 +656,6 @@ def verifier_parole_notes(message, canal_type, envoye_par_application):
 
 
 # ======================================================================
-# Urgence (§7)
-# ======================================================================
-
-_CHANGEMENTS = {
-    "annulation": {"agenda_annule"}, "annule": {"agenda_annule"}, "agenda_annule": {"agenda_annule"},
-    "modification": {"agenda_modifie"}, "modifie": {"agenda_modifie"}, "agenda_modifie": {"agenda_modifie"},
-    "changement": {"agenda_annule", "agenda_modifie"}, "*": {"agenda_annule", "agenda_modifie"},
-}
-
-
-def _regle_touche(regle, message, texte_norm):
-    t = regle.get("type")
-    if t == "personne":
-        return regle.get("personne_id") is not None and regle["personne_id"] == message.get("auteur_personne_id")
-    if t == "mot":
-        return _contient_terme(texte_norm, regle.get("motif") or "")
-    if t == "changement":
-        motif = normaliser(regle.get("motif") or "*").strip()
-        types = _CHANGEMENTS.get(motif)
-        if types is None:
-            # « agenda annulé » (import de l'ancien watcher) ne vise QUE les annulations ; « modifié » que les modifications
-            if "annul" in motif and "modif" not in motif:
-                types = {"agenda_annule"}
-            elif "modif" in motif and "annul" not in motif:
-                types = {"agenda_modifie"}
-            else:
-                types = {"agenda_annule", "agenda_modifie"}
-        return message.get("type") in types
-    return False
-
-
-def evaluer_urgence(message, regles_urgence, personnes_urgentes):
-    """Urgence d'un message : 'immediate' | 'point' | 'aucune'.
-
-    personnes_urgentes : ids de personnes dont tout message est immédiat (hors règle). Clé optionnelle
-    message["de_titulaire"] : le titulaire lui-même -> 'aucune'. Une règle 'ignorer' qui touche le message gagne sur tout.
-    """
-    if message.get("de_titulaire"):
-        return {"urgence": "aucune", "regle_urgence_id": None, "raison": i18n.t("msg.regles.urgency_owner_message")}
-    texte_norm = normaliser((message.get("objet") or "") + "\n" + (message.get("corps_texte") or ""))
-    touchees = [r for r in (regles_urgence or []) if _regle_touche(r, message, texte_norm)]
-    for r in touchees:
-        if r.get("effet") == "ignorer":
-            return {"urgence": "aucune", "regle_urgence_id": r.get("id"),
-                    "raison": i18n.t("msg.regles.urgency_rule_ignore", id=r.get("id"),
-                                      type=i18n.valeur(r.get("type")), motif=r.get("motif"))}
-    for r in touchees:
-        if r.get("effet", "reveil_immediat") == "reveil_immediat":
-            return {"urgence": "immediate", "regle_urgence_id": r.get("id"),
-                    "raison": i18n.t("msg.regles.urgency_rule_match", id=r.get("id"),
-                                      type=i18n.valeur(r.get("type")), motif=r.get("motif"))}
-    if message.get("auteur_personne_id") is not None and message["auteur_personne_id"] in set(personnes_urgentes or []):
-        return {"urgence": "immediate", "regle_urgence_id": None,
-                "raison": i18n.t("msg.regles.urgency_person", id=message["auteur_personne_id"])}
-    for r in touchees:
-        if r.get("effet") == "point_suivant":
-            return {"urgence": "point", "regle_urgence_id": r.get("id"),
-                    "raison": i18n.t("msg.regles.urgency_rule_next_checkpoint", id=r.get("id"))}
-    return {"urgence": "aucune", "regle_urgence_id": None, "raison": i18n.t("msg.regles.urgency_no_rule")}
-
-
-# ======================================================================
 # Réveils (§7.2, §14 Q6/Q7)
 # ======================================================================
 

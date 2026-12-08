@@ -6,13 +6,15 @@ checkpoint and the wake-up planner, so they can no longer disagree.
 
 Precedence, from strongest to weakest: an explicit status (set by someone other than `code`, `to_reply` included), a
 case, a certain coverage, `to_confirm` (an uncertain coverage, decided by `regles.couverture_par_reponse` from #22),
-urgency, `informational`, `to_read`, `to_handle`. A closure written by `code` reads as a coverage
+urgency (a stored urgency or an `urgent` follow-up rule), a follow-up rule (#26), then the code defaults:
+`informational`, `to_read`, `to_handle`. A closure written by `code` reads as a coverage
 (`handled_by_owner` / `handled_auto`).
 
 Source classification (#27): `context["classe_source"]` is the stored `message.source_class`; `other` from an unknown
 sender -> `informational` (cause `promotion`), never from a known one.
-Input a later batch fills (empty until then, the precedence is already in place):
-- `context["niveau"]`: the follow-up level of the message (#26): `watch` -> `to_read`, `mute` -> `informational`.
+Follow-up rules (#26): `context["niveau"]` is the level of the rule that applies (`context["regle_suivi"]` names it),
+None when no rule applies: `mute` -> `informational`, `watch` -> `to_read`, `checkpoint` and `follow` -> `to_handle`.
+Every state from the urgency step on carries `level` and `rule` (None for a code default).
 """
 import re
 
@@ -141,36 +143,48 @@ def processing_state(message, conversation=(), context=None):
     # the only exception to "urgency always wins"
     if regles.reponse_reunion_nue(dict(message, canal_type=context.get("canal_type"))):
         return _etat(INFORMATIF, "meeting_response")
-    # 6. urgency
-    if message.get("urgence") in ("immediate", "point"):
-        return _etat(A_TRAITER, "urgent")
+    niveau, regle = context.get("niveau"), context.get("regle_suivi")
+    suivi = {"level": niveau, "rule": regle} if niveau else {}
+    # 6. urgency: a stored urgency, or an `urgent` follow-up rule (urgent always wins, on any axis)
+    if message.get("urgence") in ("immediate", "point") or niveau == "urgent":
+        if niveau != "urgent":          # the urgency stored at collection, whatever rule applies now
+            suivi = {"level": "urgent" if message.get("urgence") == "immediate" else "checkpoint", "rule": None}
+        return _etat(A_TRAITER, "urgent", **suivi)
+    # 7. a follow-up rule (visum#26): the most specific rule wins over the code defaults below
+    if niveau in NIVEAU_ETAT:
+        etat, cause = NIVEAU_ETAT[niveau]
+        return _etat(etat, cause, **suivi)
+    # 8. the code defaults, from the most quiet: informational (mute), to_read (watch), to_handle (checkpoint, follow)
     connu = message.get("auteur_personne_id") is not None and message["auteur_personne_id"] in (context.get("connus") or ())
-    niveau = context.get("niveau")
     groupe_muet = context.get("canal_type") in CANAUX_GROUPE and not context.get("titulaire_participe")
     copie = message.get("role_titulaire") == "cc"
-    # 6. informational
-    if niveau == "mute":
-        return _etat(INFORMATIF, "mute")
     if message.get("auteur_nature") in ("machine", "liste") or regles.est_automate(message.get("auteur_nom"),
                                                                                    message.get("auteur_mail")):
-        return _etat(INFORMATIF, "automated_sender")
+        return _defaut(INFORMATIF, "automated_sender")
     if not connu and context.get("classe_source") == "other":
-        return _etat(INFORMATIF, "promotion")
+        return _defaut(INFORMATIF, "promotion")
     if not connu and copie:
-        return _etat(INFORMATIF, "copy_unknown_sender")
+        return _defaut(INFORMATIF, "copy_unknown_sender")
     if not connu and groupe_muet:
-        return _etat(INFORMATIF, "group_unknown_sender")
-    # 7. to_read
-    if niveau == "watch":
-        return _etat(A_LIRE, "watch")
+        return _defaut(INFORMATIF, "group_unknown_sender")
     if copie:
-        return _etat(A_LIRE, "copy")
+        return _defaut(A_LIRE, "copy")
     if groupe_muet:
-        return _etat(A_LIRE, "group_owner_silent")
+        return _defaut(A_LIRE, "group_owner_silent")
     if statut == "a_lire":
-        return _etat(A_LIRE, "to_read")
-    # 8. to_handle
-    return _etat(A_TRAITER, "known_sender" if connu else "first_contact")
+        return _defaut(A_LIRE, "to_read")
+    return _defaut(A_TRAITER, "known_sender" if connu else "first_contact")
+
+
+# visum#26: the state a follow-up rule's level gives, and the level each code default stands for
+NIVEAU_ETAT = {"mute": (INFORMATIF, "mute"), "watch": (A_LIRE, "watch"), "checkpoint": (A_TRAITER, "checkpoint"),
+               "follow": (A_TRAITER, "follow")}
+NIVEAU_DEFAUT = {A_TRAITER: "follow", A_LIRE: "watch", INFORMATIF: "mute"}
+
+
+def _defaut(state, cause):
+    niveau = "checkpoint" if cause == "first_contact" else NIVEAU_DEFAUT[state]
+    return _etat(state, cause, level=niveau, rule=None)
 
 
 def compter(etats):
