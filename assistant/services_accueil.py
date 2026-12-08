@@ -143,11 +143,6 @@ def ligne_recherche(con, ctx):
     return services_recherche.ligne_etat(con, ctx)
 
 
-def ligne_essai_tire(con, maintenant):
-    from . import services_tire
-    return services_tire.etat_essai(con, maintenant)
-
-
 def ligne_apprentissage(con, ctx, court=False):
     from . import services_apprentissage
     return services_apprentissage.bloc_proactif(con, ctx, seulement_si_du=False, court=court)
@@ -182,7 +177,6 @@ def cmd_accueil(con, args, ctx):
         "envois_incertains": [{"envoi": e["id"], "type": e["type"], "le": p(e["le"]), "canal": e["canal_id"],
                                "message": e["message_id"]} for e in incertains],
         "recherche": ligne_recherche(con, ctx),
-        "essai_reveil_tire": ligne_essai_tire(con, maintenant),
         "apprentissage": ligne_apprentissage(con, ctx, court=court),
         "preflight": preflight_lignes(),
         "rappel_engagement": pfl.RAPPEL_ENGAGEMENT,

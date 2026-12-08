@@ -59,7 +59,7 @@ All timestamps are displayed in local time (`[general] fuseau` in `assistant.ini
 | Area | Commands |
 |---|---|
 | **Status & digests** | `state` (live token scopes, collection status, mandates, wakes), `to-handle [--checkpoint [8h\|13h\|17h]]` (pure read), `checkpoint close [--checkpoint 8h\|13h\|17h]` |
-| **Wakes** | `wakeup show N` (marks acknowledged on first call; returns full text), `wakeup close N --follow-up acted\|nothing`, `wakeup list`, `wakeup pull [--message M]`, `wakeup pull-summary [--since YYYY-MM-DD]` |
+| **Wakes** | `wakeup show N` (marks acknowledged on first call; returns full text), `wakeup close N --follow-up acted\|nothing`, `wakeup list` |
 | **Reading** | `message show ID [--fresh]`, `message search TEXT`, `attachment read ID`, `context message\|person\|case ID` |
 | **Classification** | `message qualify ID --status … --topic … --case … --retry …` |
 | **People & contacts** | `person search TEXT` (phonetic/dictation tolerant), `show`, `add`, `alias`, `fact`, `trust`, `topic PERSON TOPIC [--role …] [--source …] [--remove]` |
@@ -88,7 +88,6 @@ Intentional exceptions (the only ones):
 - `attachment read ID`: downloads the attachment (mail `fileAttachment`, `.eml` `itemAttachment`, Teams shared drive item, or inline `hostedContents`/`cid:` image) into `~/.local/state/assistant/pieces/` (`0600`, max 100 MB) and records `read_at`. If an email was moved to another folder (404), Visum resolves it once via `internetMessageId` and updates the stored Graph ID.
 - `message show ID --fresh`: only writes if updating a stale Graph ID of a moved email.
 - `report deliveries` (without `--reading`): marks auto-sends as reported.
-- `wakeup pull`: records the poll check in `history`.
 - Opening a database from an older schema version applies pending migrations once (`PRAGMA user_version`).
 
 ## Hardcoded Guardrails (`assistant/noyau/regles.py`)
@@ -222,7 +221,7 @@ assistant/noyau/               Pure functional core (no I/O):
                                  regles.py, preflight.py, mail.py, agenda.py, chat.py,
                                  reactions.py, echanges.py, style.py, recherche.py,
                                  apprentissage.py, fusion.py, inventaire.py, routage.py,
-                                 emetteur.py, texte.py, temps.py, noms.py, tire.py
+                                 emetteur.py, texte.py, temps.py, noms.py
 assistant/connecteurs/         __init__.py (spaces, accounts, connector of an account), base.py (contract),
                                registre.py (known connectors, default connector)
 assistant/routeurs/            registre.py (active router, contract), base.py (database), commande.py (external)
