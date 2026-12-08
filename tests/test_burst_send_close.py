@@ -208,6 +208,38 @@ class TestMessagesRafaleEnvoi(unittest.TestCase):
             [101, 102],
         )
 
+    def test_never_closes_message_reproposed_after_send_open_or_decided(self):
+        msgs = [
+            _msg(101, "2026-10-29T09:00:00Z", statut="propose"),
+            _msg(102, "2026-10-29T09:01:00Z", statut="propose"),
+            _msg(103, "2026-10-29T09:02:00Z", statut="propose"),
+        ]
+        for etat_nouveau in ("ouverte", "decidee"):
+            propositions = [
+                {"id": 15, "message_id": 103, "canal_id": 10, "etat": "envoyee", "cree_le": "2026-10-29T09:50:00Z"},
+                {"id": 47, "message_id": 103, "canal_id": 10, "etat": etat_nouveau, "cree_le": "2026-11-20T09:00:00Z"},
+                {"id": 48, "message_id": 102, "canal_id": 10, "etat": etat_nouveau, "cree_le": "2026-11-20T09:05:00Z"},
+            ]
+            statuts = [
+                {"id": 1, "message_id": 101, "le": "2026-10-29T09:50:00Z", "raison": "proposal #15 (burst)"},
+                {"id": 2, "message_id": 102, "le": "2026-10-29T09:50:00Z", "raison": "proposal #15 (burst)"},
+                {"id": 3, "message_id": 103, "le": "2026-10-29T09:50:00Z", "raison": "proposal #15"},
+                {"id": 4, "message_id": 103, "le": "2026-11-20T09:00:00Z", "raison": "proposal #47"},
+                {"id": 5, "message_id": 102, "le": "2026-11-20T09:05:00Z", "raison": "proposal #48"},
+            ]
+            self.assertEqual(
+                regles.messages_rafale_envoi(
+                    103,
+                    msgs,
+                    proposition_ids=[15, 47, 48],
+                    statuts_proposes=statuts,
+                    inclure_cible=True,
+                    propositions=propositions,
+                    envoi_le="2026-10-29T10:00:00Z",
+                ),
+                [101],
+            )
+
 
 class TestPlanRattrapageRafales(unittest.TestCase):
     def test_plans_chat_and_mail_bursts_and_ignores_unsent_or_invalid_sends(self):
@@ -296,6 +328,54 @@ class TestPlanRattrapageRafales(unittest.TestCase):
         msgs_closed = {10: [dict(m, statut="envoye") for m in msgs[10]]}
         self.assertEqual(regles.plan_rattrapage_rafales(envois, propositions, msgs_closed, []), [])
 
+    def test_reproposed_after_earlier_send_stays_open_while_true_burst_closes(self):
+        envois = [
+            _envoi(10, proposition_id=11, message_id=401, canal_id=10, le="2026-10-29T10:00:00Z"),
+            _envoi(20, proposition_id=21, message_id=502, canal_id=20, le="2026-11-12T11:00:00Z"),
+            _envoi(30, proposition_id=31, message_id=601, canal_id=30, le="2026-11-26T10:03:00Z"),
+            _envoi(40, proposition_id=41, message_id=701, canal_id=40, le="2026-11-26T10:03:00Z"),
+        ]
+        propositions = [
+            # Channel 10: sent earlier (prop 11), re-proposed weeks later (prop 12 decided, then 13 open)
+            {"id": 11, "message_id": 401, "canal_id": 10, "etat": "envoyee", "cree_le": "2026-10-29T09:50:00Z"},
+            {"id": 12, "message_id": 401, "canal_id": 10, "etat": "decidee", "cree_le": "2026-11-20T09:00:00Z"},
+            {"id": 13, "message_id": 401, "canal_id": 10, "etat": "ouverte", "cree_le": "2026-11-20T09:10:00Z"},
+            # Channel 20: true burst of send 20 (earlier message 501 left proposed)
+            {"id": 21, "message_id": 502, "canal_id": 20, "etat": "envoyee", "cree_le": "2026-11-12T10:55:00Z"},
+            # Channel 30: sent in the morning (prop 31), re-proposed in the afternoon (32 decided, 33 open)
+            {"id": 31, "message_id": 601, "canal_id": 30, "etat": "envoyee", "cree_le": "2026-11-26T09:55:00Z"},
+            {"id": 32, "message_id": 601, "canal_id": 30, "etat": "decidee", "cree_le": "2026-11-26T14:27:00Z"},
+            {"id": 33, "message_id": 601, "canal_id": 30, "etat": "ouverte", "cree_le": "2026-11-26T14:35:00Z"},
+            # Channel 40: sent in the morning (prop 41), re-proposed in the afternoon (42 decided, awaiting send)
+            {"id": 41, "message_id": 701, "canal_id": 40, "etat": "envoyee", "cree_le": "2026-11-26T09:55:00Z"},
+            {"id": 42, "message_id": 701, "canal_id": 40, "etat": "decidee", "cree_le": "2026-11-26T14:27:00Z"},
+        ]
+        messages_par_canal = {
+            10: [_msg(401, "2026-10-29T09:40:00Z", statut="propose", canal_id=10)],
+            20: [
+                _msg(501, "2026-11-12T10:50:00Z", statut="propose", canal_id=20),
+                _msg(502, "2026-11-12T10:51:00Z", statut="envoye", canal_id=20),
+            ],
+            30: [_msg(601, "2026-11-26T09:40:00Z", statut="propose", canal_id=30)],
+            40: [_msg(701, "2026-11-26T09:40:00Z", statut="propose", canal_id=40)],
+        }
+        statuts_proposes = [
+            {"id": 1, "message_id": 401, "le": "2026-10-29T09:50:00Z", "raison": "proposition #11"},
+            {"id": 2, "message_id": 401, "le": "2026-11-20T09:00:00Z", "raison": "proposition #12"},
+            {"id": 3, "message_id": 401, "le": "2026-11-20T09:10:00Z", "raison": "proposition #13"},
+            {"id": 4, "message_id": 501, "le": "2026-11-12T10:55:00Z", "raison": "proposition #21 (rafale)"},
+            {"id": 5, "message_id": 502, "le": "2026-11-12T10:55:00Z", "raison": "proposition #21"},
+            {"id": 6, "message_id": 601, "le": "2026-11-26T09:55:00Z", "raison": "proposal #31"},
+            {"id": 7, "message_id": 601, "le": "2026-11-26T14:27:00Z", "raison": "proposal #32"},
+            {"id": 8, "message_id": 601, "le": "2026-11-26T14:35:00Z", "raison": "proposal #33"},
+            {"id": 9, "message_id": 701, "le": "2026-11-26T09:55:00Z", "raison": "proposal #41"},
+            {"id": 10, "message_id": 701, "le": "2026-11-26T14:27:00Z", "raison": "proposal #42"},
+        ]
+        plan = regles.plan_rattrapage_rafales(envois, propositions, messages_par_canal, statuts_proposes)
+        self.assertEqual(plan, [
+            {"message_id": 501, "canal_id": 20, "envoi_id": 20, "proposition_id": 21, "raison": "burst_of_send #20"},
+        ])
+
 
 class TestRafaleDe(unittest.TestCase):
     def test_proposing_on_last_message_still_covers_open_precedents(self):
@@ -337,8 +417,11 @@ class TestCloreRafaleEnvoi(unittest.TestCase):
             {"id": 1, "message_id": 101, "le": "2026-12-08T10:03:00Z", "raison": "proposal #7 (burst)"},
             {"id": 2, "message_id": 102, "le": "2026-12-08T10:03:00Z", "raison": "proposal #7 (burst)"},
         ]
+        propositions = [
+            {"id": 7, "message_id": 103, "canal_id": 10, "etat": "envoyee", "cree_le": "2026-12-08T10:03:00Z"},
+        ]
         etats = []
-        with patch.object(depot, "tous", side_effect=[[{"id": 7}], msgs_canal, statuts]), \
+        with patch.object(depot, "tous", side_effect=[propositions, msgs_canal, statuts]), \
              patch.object(depot, "ajouter_etat", side_effect=lambda *a, **kw: etats.append((a, kw))):
             ids = se.clore_rafale_envoi(None, _ctx(), 10, 103, 55, proposition_id=7, maintenant=NOW)
         self.assertEqual(ids, [101, 102])
@@ -349,6 +432,30 @@ class TestCloreRafaleEnvoi(unittest.TestCase):
                 (102, "envoye", "assistant", "burst_of_send #55", NOW),
             ],
         )
+
+    def test_skips_burst_message_reproposed_after_send_timestamp(self):
+        propositions = [
+            {"id": 7, "message_id": 103, "canal_id": 10, "etat": "envoyee", "cree_le": "2026-12-08T10:03:00Z"},
+            {"id": 9, "message_id": 102, "canal_id": 10, "etat": "ouverte", "cree_le": "2026-12-08T11:30:00Z"},
+        ]
+        msgs_canal = [
+            _msg(101, "2026-12-08T10:00:00Z", statut="propose"),
+            _msg(102, "2026-12-08T10:01:00Z", statut="propose"),
+            _msg(103, "2026-12-08T10:02:00Z", statut="envoye"),
+        ]
+        statuts = [
+            {"id": 1, "message_id": 101, "le": "2026-12-08T10:03:00Z", "raison": "proposal #7 (burst)"},
+            {"id": 2, "message_id": 102, "le": "2026-12-08T10:03:00Z", "raison": "proposal #7 (burst)"},
+            {"id": 3, "message_id": 102, "le": "2026-12-08T11:30:00Z", "raison": "proposal #9"},
+        ]
+        etats = []
+        with patch.object(depot, "tous", side_effect=[propositions, msgs_canal, statuts]), \
+             patch.object(depot, "ajouter_etat", side_effect=lambda *a, **kw: etats.append((a, kw))):
+            ids = se.clore_rafale_envoi(
+                None, _ctx(), 10, 103, 55, proposition_id=7, maintenant=NOW, envoi_le="2026-12-08T10:05:00Z"
+            )
+        self.assertEqual(ids, [101])
+        self.assertEqual([(a[3], a[4], kw["raison"]) for a, kw in etats], [(101, "envoye", "burst_of_send #55")])
 
 
 class TestCmdRafaleReprendre(unittest.TestCase):
@@ -363,7 +470,7 @@ class TestCmdRafaleReprendre(unittest.TestCase):
             tous_ret = [
                 [{"canal_id": 10}],
                 [_envoi(40, proposition_id=7, message_id=103, canal_id=10)],
-                [{"id": 7, "message_id": 103, "canal_id": 10, "etat": "envoyee"}],
+                [{"id": 7, "message_id": 103, "canal_id": 10, "etat": "envoyee", "cree_le": "2026-12-08T10:03:00Z"}],
                 [
                     _msg(101, "2026-12-08T10:00:00Z", statut="propose", canal_id=10),
                     _msg(102, "2026-12-08T10:01:00Z", statut="propose", canal_id=10),
@@ -454,7 +561,7 @@ class TestBackfillBurstsCli(unittest.TestCase):
 class TestSendPathsCloseBurst(unittest.TestCase):
     def test_delivery_resolve_sent_closes_burst_not_sent_does_not(self):
         envoi = {
-            "id": 60, "simule": 0, "ref_message": None, "http": None,
+            "id": 60, "simule": 0, "ref_message": None, "http": None, "le": "2026-12-08T11:00:00Z",
             "proposition_id": 7, "message_id": 103, "canal_id": 10, "type": "message",
         }
 
@@ -469,7 +576,9 @@ class TestSendPathsCloseBurst(unittest.TestCase):
              patch.object(depot, "ajouter_etat"), \
              patch.object(se, "clore_rafale_envoi", return_value=[101, 102]) as mock_close:
             res = ser.envoi_resoudre(con, {"id": 60, "issue": "envoye"}, _ctx())
-        mock_close.assert_called_once_with(con, ANY, 10, 103, 60, 7, NOW)
+        mock_close.assert_called_once_with(
+            con, ANY, 10, 103, 60, 7, NOW, envoi_le="2026-12-08T11:00:00Z"
+        )
         self.assertEqual(sortie.traduire(res)["closed_burst_messages"], [101, 102])
 
         con2 = _FakeCon()

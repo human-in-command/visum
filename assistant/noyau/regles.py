@@ -715,7 +715,7 @@ def proposition_id_de_raison(raison):
 
 
 def _dernieres_propositions_par_message(statuts_proposes):
-    """{message_id: latest proposition_id} from `message_statut` rows with `statut='propose'` (pur)."""
+    """{message_id: (latest proposition_id, latest status timestamp)} from `message_statut` rows with `statut='propose'` (pur)."""
     lignes = list(statuts_proposes or ())
     if any(r.get("le") is not None or r.get("id") is not None for r in lignes):
         lignes = sorted(lignes, key=lambda r: (r.get("le") or "", r.get("id") or 0))
@@ -724,8 +724,40 @@ def _dernieres_propositions_par_message(statuts_proposes):
         mid = r.get("message_id")
         pid = proposition_id_de_raison(r.get("raison"))
         if mid is not None and pid is not None:
-            dernier[mid] = pid
+            dernier[mid] = (pid, r.get("le"))
     return dernier
+
+
+def _propositions_par_id(propositions):
+    """Normalize `propositions` (dict `{id: row}` or iterable of rows) into `{id: row}` (pur)."""
+    if not propositions:
+        return {}
+    if isinstance(propositions, dict):
+        return {int(k): v for k, v in propositions.items() if k is not None and v is not None}
+    return {int(p["id"]): p for p in propositions if p and p.get("id") is not None}
+
+
+def _proposition_creee_apres(prop, envoi_le):
+    """True when `prop` has a `cree_le` strictly later than `envoi_le` (pur)."""
+    if not prop or not envoi_le or not prop.get("cree_le"):
+        return False
+    return temps.analyser(prop["cree_le"]) > temps.analyser(envoi_le)
+
+
+def _protege_par_proposition_posterieure(prop_msg, statut_le, props_par_id, envoi_le):
+    """True when the message's latest `propose` status points to an `ouverte` or `decidee` proposal created after
+    `envoi_le` (or re-proposed after `envoi_le`). Never closed by that earlier send (pur)."""
+    if prop_msg is None or not envoi_le or not props_par_id:
+        return False
+    prop = props_par_id.get(prop_msg)
+    if not prop or prop.get("etat") not in ("ouverte", "decidee"):
+        return False
+    envoi_dt = temps.analyser(envoi_le)
+    if prop.get("cree_le") and temps.analyser(prop["cree_le"]) > envoi_dt:
+        return True
+    if statut_le and temps.analyser(statut_le) > envoi_dt:
+        return True
+    return False
 
 
 def _envoi_effectif(envoi):
@@ -742,7 +774,16 @@ def _envoi_effectif(envoi):
     return True
 
 
-def messages_rafale_envoi(cible_id, messages_canal, proposition_ids=None, statuts_proposes=None, inclure_cible=False):
+def messages_rafale_envoi(
+    cible_id,
+    messages_canal,
+    proposition_ids=None,
+    statuts_proposes=None,
+    inclure_cible=False,
+    *,
+    propositions=None,
+    envoi_le=None,
+):
     """Ids of `propose` messages covered by a completed send targeting `cible_id`, ordered chronologically (pur).
 
     Selects messages in `messages_canal` whose current `statut` is `'propose'` (excluding `cible_id` unless
@@ -752,10 +793,13 @@ def messages_rafale_envoi(cible_id, messages_canal, proposition_ids=None, statut
     2. Any `propose` message in the same author's burst immediately preceding `cible_id` (back to the last owner or
        assistant reply before `cible_id`) whose latest `propose` entry does not reference a different proposal.
 
-    Messages in any other status (`nouveau`, `a_lire`, `a_repondre`, `envoye`, `clos`, `ignore`) are never selected.
+    A message whose latest `propose` status references an `ouverte` or `decidee` proposal created after `envoi_le` is
+    never closed by this send. Messages in any other status (`nouveau`, `a_lire`, `a_repondre`, `envoye`, `clos`,
+    `ignore`) are never selected.
     """
     cibles_props = {int(p) for p in (proposition_ids or ()) if p is not None}
     dernier_prop = _dernieres_propositions_par_message(statuts_proposes)
+    props_par_id = _propositions_par_id(propositions)
     ordre = sorted(messages_canal or (), key=lambda m: (temps.analyser(m["recu_le"]), m["id"]))
 
     burst_ids = set()
@@ -778,7 +822,11 @@ def messages_rafale_envoi(cible_id, messages_canal, proposition_ids=None, statut
             continue
         if mid == cible_id and not inclure_cible:
             continue
-        prop_msg = dernier_prop.get(mid)
+        info_prop = dernier_prop.get(mid)
+        prop_msg = info_prop[0] if info_prop else None
+        statut_le = info_prop[1] if info_prop else None
+        if _protege_par_proposition_posterieure(prop_msg, statut_le, props_par_id, envoi_le):
+            continue
         par_prop = bool(cibles_props and prop_msg in cibles_props)
         par_rafale = mid in burst_ids and (prop_msg is None or prop_msg in cibles_props)
         par_cible = (
@@ -796,14 +844,15 @@ def plan_rattrapage_rafales(envois, propositions, messages_par_canal, statuts_pr
     """Pure backfill plan for `propose` burst messages left open after a completed send.
 
     Only completed non-simulated `message`/`mail` sends (`_envoi_effectif`) close messages; proposals in state
-    `ouverte`, `abandonnee`, or `decidee` with no completed send are never closed.
+    `ouverte`, `abandonnee`, or `decidee` with no completed send are never closed, and a message re-proposed under an
+    `ouverte` or `decidee` proposal created after the send is never closed by that earlier send.
     Returns a sorted list of `{"message_id", "canal_id", "envoi_id", "proposition_id", "raison"}` (at most one entry
     per message id).
     """
-    props_par_id = {p["id"]: p for p in (propositions or ()) if p.get("id") is not None}
+    props_par_id = _propositions_par_id(propositions)
     props_par_message = {}
-    for p in propositions or ():
-        if p.get("id") is not None and p.get("message_id") is not None:
+    for p in props_par_id.values():
+        if p.get("message_id") is not None:
             props_par_message.setdefault(p["message_id"], []).append(p["id"])
 
     envois_valides = sorted(
@@ -820,23 +869,31 @@ def plan_rattrapage_rafales(envois, propositions, messages_par_canal, statuts_pr
         canal_id = e.get("canal_id") or (prop and prop.get("canal_id"))
         if cible_id is None or canal_id is None:
             continue
+        envoi_le = e.get("le")
         prop_ids = []
         if pid is not None:
             prop_ids.append(pid)
         for autre_pid in props_par_message.get(cible_id, ()):
-            if autre_pid not in prop_ids:
+            if autre_pid not in prop_ids and not _proposition_creee_apres(props_par_id.get(autre_pid), envoi_le):
                 prop_ids.append(autre_pid)
         msgs_canal = (messages_par_canal or {}).get(canal_id) or ()
         ids = messages_rafale_envoi(
-            cible_id, msgs_canal, proposition_ids=prop_ids, statuts_proposes=statuts_proposes, inclure_cible=True
+            cible_id,
+            msgs_canal,
+            proposition_ids=prop_ids,
+            statuts_proposes=statuts_proposes,
+            inclure_cible=True,
+            propositions=props_par_id,
+            envoi_le=envoi_le,
         )
         for mid in ids:
             if mid not in par_message:
+                info_prop = dernier_prop.get(mid)
                 par_message[mid] = {
                     "message_id": mid,
                     "canal_id": canal_id,
                     "envoi_id": e["id"],
-                    "proposition_id": dernier_prop.get(mid) or pid,
+                    "proposition_id": (info_prop[0] if info_prop else None) or pid,
                     "raison": raison_rafale_envoi(e["id"]),
                 }
     return sorted(par_message.values(), key=lambda x: (x["envoi_id"], x["message_id"]))
