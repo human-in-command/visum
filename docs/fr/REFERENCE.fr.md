@@ -95,7 +95,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 
 | Besoin | Commandes |
 |---|---|
-| Où en est-on | `state` (version installée et dernière version accueillie, droits réels du jeton, collecte, mandats, réveils), `to-handle [--checkpoint [8h\|13h\|17h]]` (lecture pure), `checkpoint close [--checkpoint 8h\|13h\|17h]` |
+| Où en est-on | `state` (version installée et dernière version accueillie, droits réels du jeton, collecte, mandats, réveils), `to-handle [--checkpoint [8h\|13h\|17h]] [--all] [--why ID…]` (lecture pure ; états de traitement dérivés, voir plus bas), `checkpoint close [--checkpoint 8h\|13h\|17h]` |
 | Après un réveil | `wakeup show N` (premier appel ; motif `owner` : les messages du titulaire dans le chat de notes, texte intégral, à qui répondre par `send --message ID --text …`, marqué), `wakeup close N --follow-up acted\|nothing [--messages ignored\|closed\|…] [--dry-run]` (rend `open_messages` ; avec `--messages`, qualifie dans la même passe les messages encore ouverts du réveil avec les statuts et l'historique de `message qualify --status` et le motif `wakeup_closed`, réversible par message ; sur un réveil `checkpoint` : clôt aussi le point), `wakeup list` |
 | Lire | `message show ID [--fresh]`, `message search TEXTE`, `attachment read ID`, `context message\|person\|case ID` |
 | Qualifier | `message qualify ID --status … --topic … --case … --retry …`, `message backfill-bursts [--dry-run] [--apply]` (lecture par défaut ; avec `--apply`, clôt en `sent` avec le motif `burst_of_send #ID` les messages `proposed` d'une rafale restés ouverts après un envoi réussi), `message backfill-covered [--dry-run] [--apply] [--before DATE] [--since DATE] [--messages ID,ID] [--conversation ID]` (lecture par défaut ; avec `--apply`, sauvegarde la base puis clôt les messages ouverts qu'une réponse ultérieure du titulaire couvre avec certitude, motif `covered_by_reply #ID`) |
@@ -455,6 +455,37 @@ couverture est certaine** (règle pure `regles.couverture_par_reponse`) :
   est écarté. `welcome` (et `welcome --short`) donne la ligne seule, en `closed_by_replies`. Les deux sont absents quand N = 0.
   Rien n'est à valider : la clôture reste telle qu'écrite.
 
+## État de traitement dérivé et liste de tri commune
+
+Une fonction pure, `noyau/triage.processing_state(message, conversation, context)`, rend `{state, cause, covered_by}` pour
+tout message. **Elle n'écrit rien et n'ajoute aucune colonne** : les états se calculent à la lecture. Une seule liste
+(`services_triage.liste`) alimente `to-handle`, `welcome` (comptes de `to_handle`), le point de reprise
+(`to-handle --checkpoint`, nouveautés depuis le point précédent) et le compte en attente du planificateur de réveils : ils
+ne peuvent plus diverger.
+
+| État | Sens | Dans `to-handle` |
+|---|---|---|
+| `to_handle` | un message d'autrui qui attend une action du titulaire (`known_sender`, `first_contact`, `urgent`, `case`, `explicit_to_reply`, `owner_note`) | `messages` |
+| `to_validate` | une proposition attend le titulaire (`proposed`) | `messages` |
+| `to_confirm` | couvert par une réponse **ambiguë** (`holding_reply`, `late_reply`, `group_interleaved`, `agent_without_send`) ; `covered_by` nomme cette réponse. Rien n'est clos : l'agent tranche | `to_confirm` |
+| `to_read` | rien à faire, mais d'un vrai correspondant : copie ou groupe où le titulaire n'écrit jamais, d'un expéditeur connu (`copy`, `group_owner_silent`, `explicit_to_read`, `to_read`) | `to_read` |
+| `informational` | automate, liste, ou copie / groupe muet **d'un expéditeur inconnu** (`automated_sender`, `copy_unknown_sender`, `group_unknown_sender`) | masqué : compte dans `hidden`, liste avec `--all` |
+| `handled_by_owner` / `handled_auto` | couvert par une réponse certaine, une réaction ou un envoi (`covered_by_reply`, `owner_reply`, `owner_reaction`, `burst_of_send`, `sent`), d'après le message qui couvre ou `send.mode` | masqué : compte dans `hidden`, liste avec `--all` |
+| `closed` | toute autre clôture (`explicit_status`, `closed_by_code`) | non |
+
+- **Priorité**, du plus fort au plus faible : un statut explicite (posé par un autre que `code` ; posé avant une réponse qui
+  le couvre avec certitude, il cède ; posé après, il l'emporte) ; un dossier (`case`) ; une couverture certaine ;
+  `to_confirm` ; l'urgence ; `informational` ; `to_read` ; `to_handle`. L'urgence l'emporte toujours sur `informational` et
+  `to_read`. Une clôture écrite par `code` (`covered_by_reply`, `burst_of_send`, réaction) se lit comme une couverture.
+- **Expéditeur connu** : le titulaire ou l'agent lui a écrit au moins une fois (réponse dans un chat à deux avec lui, mail du
+  titulaire où il est en to/cc, ou réponse dans une discussion après un de ses messages) ; une seule requête par appel.
+- **Sortie de `to-handle`** : `total` (à traiter + à valider), `states` (tous les comptes), `messages`, `to_confirm`,
+  `to_read` et `hidden` (une ligne : ce qui est masqué et comment le voir) ; chaque message porte `state`, `cause` et
+  `covered_by`. `--all` ajoute `informational` et `handled` ; `--why ID…` explique l'état de n'importe quel message, ouvert
+  ou non.
+- **Entrées réservées**, vides tant que leur lot n'est pas livré : le niveau de suivi (`watch` -> `to_read`, `mute` ->
+  `informational`, #26) et la classification de la source (`other` d'un expéditeur inconnu -> `informational`, #27).
+
 ## Mise en forme d'un message Teams
 
 - Teams rend le **même Markdown simple que les mails** : `**gras**`, `*italique*`, listes `- `, `[texte](https://…)` (http, https, mailto
@@ -630,7 +661,7 @@ visum/                         point d'entrée public de la CLI (`visum`, `pytho
 assistant/noyau/               cœur pur (aucune entrée-sortie) :
                                  schema.py (migrations), depot.py (seul chemin d'écriture en base),
                                  regles.py, preflight.py, mail.py, agenda.py, chat.py, membres.py,
-                                 reactions.py, echanges.py, style.py, tone.py, recherche.py, qualification.py,
+                                 reactions.py, triage.py, echanges.py, style.py, tone.py, recherche.py, qualification.py,
                                  apprentissage.py, fusion.py, inventaire.py, routage.py, espaces.py,
                                  emetteur.py, texte.py, temps.py, noms.py, versions.py, nouveautes.py
 assistant/connecteurs/         __init__.py (espaces, comptes, connecteur d'un compte), base.py (contrat),
@@ -851,6 +882,6 @@ But : retrouver **par le sens** (FR et EN) ce que la base contient, sans que rie
 
 ## Points de détail
 
-- **`to-handle --checkpoint`** : sans valeur, le point courant (dernier de 8h/13h/17h sonné, sinon 8h). « Depuis le point précédent » ne liste que des messages non clos arrivés depuis le curseur `point_precedent`, ou, au premier point, depuis la veille 00:00 Paris (ou la création de la base si plus récente). Le texte et le `--json` sont le même résultat. `--checkpoint` est une lecture pure (il n'avance rien : c'est `checkpoint close`). Les envois automatiques non rapportés (compteur `reports` du réveil, liste du point, `report deliveries`) viennent d'UNE seule fonction (`depot.envois_auto_non_rapportes` : auto, non simulés, hors chat de notes, sans lien `bridge/compte_rendu`) ; `checkpoint close` les marque rapportés comme `report deliveries`.
+- **`to-handle --checkpoint`** : sans valeur, le point courant (dernier de 8h/13h/17h sonné, sinon 8h). « Depuis le point précédent » ne liste que des messages arrivés depuis le curseur `point_precedent` dont l'état dérivé attend quelqu'un (`to_handle`, `to_validate`, `to_confirm`, `to_read`), ou, au premier point, depuis la veille 00:00 Paris (ou la création de la base si plus récente). Le texte et le `--json` sont le même résultat. `--checkpoint` est une lecture pure (il n'avance rien : c'est `checkpoint close`). Les envois automatiques non rapportés (compteur `reports` du réveil, liste du point, `report deliveries`) viennent d'UNE seule fonction (`depot.envois_auto_non_rapportes` : auto, non simulés, hors chat de notes, sans lien `bridge/compte_rendu`) ; `checkpoint close` les marque rapportés comme `report deliveries`.
 - **Identités** : un rattachement par nom exact (Teams) enregistre l'`account_id` ; un mail est rattaché par nom exact seulement si son domaine est celui du titulaire (`connecteur.moi()["mail"]`), que le nom désigne une seule personne et qu'elle n'a encore aucun mail ; sinon nouvelle personne `to_qualify`. Chaque rattachement par nom laisse une ligne `history` (`person`, `identite_rattachee`, `NULL` -> `graph:<type>`) ; l'adresse n'est que dans `identite.valeur`.
 - **Personnes** : `person show|fact|trust|alias`, `context person` résolvent id, slug exact, sinon nom/alias (un seul score >= 0,8 : pris avec avertissement « résolu depuis ... » ; plusieurs : refus qui liste les candidats). Une clé phonétique d'une lettre ne rapproche plus deux noms.

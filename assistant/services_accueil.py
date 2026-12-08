@@ -10,7 +10,7 @@ import subprocess
 from datetime import timedelta
 
 from . import i18n, services_memoire as mem
-from .noyau import depot, nouveautes, preflight as pfl, temps
+from .noyau import depot, nouveautes, preflight as pfl, temps, triage
 
 p = mem.p
 
@@ -144,12 +144,24 @@ def _mandats(con, maintenant):
     return sortie
 
 
-def _a_traiter(con):
-    lignes = depot.tous(con, "SELECT urgence, COUNT(*) AS n FROM message WHERE statut IN ('nouveau','a_lire','a_repondre','propose') "
-                             "GROUP BY urgence")
-    n = {l["urgence"]: l["n"] for l in lignes}
+def resume_a_traiter(paires):
+    """Welcome counts from the shared triage list (pur, visum#24): what needs the owner (to handle and to validate) by
+    urgency, plus the to_confirm / to_read sections and what to-handle hides."""
+    visibles = [m for m, e in paires if e["state"] in triage.VISIBLES]
+    n = {}
+    for m in visibles:
+        n[m.get("urgence")] = n.get(m.get("urgence"), 0) + 1
+    compte = triage.compter(e for _, e in paires)
     return {"immediate": n.get("immediate", 0), "point": n.get("point", 0), "aucune": n.get("aucune", 0),
-            "total": sum(n.values()), "voir": "`%s to-handle`" % i18n.prog()}
+            "total": len(visibles), "a_confirmer": compte[triage.A_CONFIRMER], "a_lire": compte[triage.A_LIRE],
+            "informatifs": compte[triage.INFORMATIF],
+            "traites": compte[triage.TRAITE_TITULAIRE] + compte[triage.TRAITE_AUTO],
+            "voir": "`%s to-handle`" % i18n.prog()}
+
+
+def _a_traiter(con):
+    from . import services_triage
+    return resume_a_traiter(services_triage.liste(con))
 
 
 def _clos_par_reponses(con, maintenant):
