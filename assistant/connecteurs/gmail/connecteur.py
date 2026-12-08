@@ -25,6 +25,7 @@ from .auth import droits  # noqa: F401  (contrat)
 NOM = "gmail"
 LIBELLE = "Gmail"
 BROUILLONS = True          # sait créer un brouillon sans l'envoyer (`mail … --brouillon`)
+IMAGES_EN_LIGNE = True     # visum#77 : images dans le corps d'un mail envoyé (`--inline`)
 VUS_MAX = 500
 PAGES_COLLECTE_MAX = 4
 MIME_MAX = 5 * 1024 * 1024      # octets : au-delà il faudrait l'envoi « upload » de Gmail, non fait
@@ -397,7 +398,11 @@ def _brouillon(attendus, objet, html, pieces, envoyer, en_tetes=None, fil=None):
             i18n.t("msg.gmail_connecteur.draft_recipients_differ", detail=mailpur.libelle_ecart(attendus, reels)),
             attendus, reels, cmp_["ecarts"], brouillon_id=did,
             brouillon_supprime=sup)
-    cmp_p = mailpur.comparer_pieces([{"nom": p["nom"], "taille": len(p["contenu"])} for p in pieces], vu["pieces"])
+    cmp_p = mailpur.comparer_pieces([{"nom": p["nom"], "taille": len(p["contenu"])} for p in pieces if not p.get("cid")],
+                                    vu["pieces"])
+    cmp_i = mailpur.comparer_images([{"nom": p["nom"], "cid": p["cid"], "taille": len(p["contenu"])}
+                                     for p in pieces if p.get("cid")], vu.get("images") or [])
+    cmp_p = {"ok": cmp_p["ok"] and cmp_i["ok"], "ecarts": cmp_p["ecarts"] + cmp_i["ecarts"]}     # visum#77
     if not cmp_p["ok"]:
         sup = _supprimer_brouillon(did)
         raise base.ErreurPiecesEcart(i18n.t("msg.gmail_connecteur.draft_attachments_differ", detail=i18n.sep_liste().join(cmp_p["ecarts"])),
@@ -495,7 +500,9 @@ def requetes_mail(operation, calc, objet, html, pieces):
     appels += [{"methode": "POST", "chemin": "/drafts",
                 "corps": {"to": calc["to"], "cc": calc["cc"], "bcc": [], "objet": objet, "html": html,
                           "pieces": [i18n.t("msg.gmail_connecteur.attachment_size", name=p["nom"], size=p["taille"])
-                                     for p in pieces]}},
+                                     for p in pieces if not p.get("cid")],
+                          "images_en_ligne": [i18n.t("msg.gmail_connecteur.inline_image", name=p["nom"], size=p["taille"],
+                                                     cid=p["cid"]) for p in pieces if p.get("cid")]}},
                {"methode": "GET", "chemin": "/drafts/{brouillon}?format=raw", "role": i18n.t("msg.gmail_connecteur.role_reread")},
                {"methode": "POST", "chemin": "/drafts/send", "role": i18n.t("msg.gmail_connecteur.role_send")}]
     return appels

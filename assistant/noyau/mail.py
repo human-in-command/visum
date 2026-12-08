@@ -12,6 +12,7 @@ n'ouvre l'envoi automatique d'un mail). Prudence extrême sur les destinataires 
 - une liste noire configurable (`[mail] jamais_ecrire`) est un refus dur.
 """
 import hashlib
+import html as _html
 import ntpath
 import os
 import posixpath
@@ -312,15 +313,118 @@ def comparer_pieces(attendues, reelles):
     return {"ok": not ecarts, "ecarts": ecarts}
 
 
+# ====================================================================== images dans le corps (visum#77)
+# Un repère `[image: nom]` dans le texte, une option `--inline nom=chemin` par image. Le corps part en HTML, l'image
+# référencée par `cid:`. Seuls PNG, JPEG et GIF, reconnus à leurs premiers octets, au plus `IMAGE_MAX` chacune.
+# L'empreinte de chaque image entre dans le contenu scellé (`hash_mail`) : une image ne peut pas changer après validation.
+
+IMAGE_MAX = PIECE_DIRECTE_MAX           # octets par image : jointe en un seul POST chez Graph, jamais par session
+IMAGES_TYPES = (("image/png", b"\x89PNG\r\n\x1a\n"), ("image/jpeg", b"\xff\xd8\xff"),
+                ("image/gif", b"GIF87a"), ("image/gif", b"GIF89a"))
+_RE_REPERE = re.compile(r"\[image:[ \t]*([^\]\n]+?)[ \t]*\]", re.I)
+
+
+def _refus_image(raison):
+    return {"code": "image_refusee", "regle": i18n.t("msg.mail.rule_inline_images"), "raison": raison}
+
+
+def reperes(texte):
+    """Les noms des repères `[image: nom]` du texte, dans l'ordre, sans doublon (pur)."""
+    vus = []
+    for n in _RE_REPERE.findall(texte or ""):
+        if n not in vus:
+            vus.append(n)
+    return vus
+
+
+def lire_inline(valeurs):
+    """Les `--inline nom=chemin` -> ([(nom, chemin)], refus). Un nom en double, ou sans `=`, est refusé (pur)."""
+    paires, refus = [], []
+    for v in valeurs or ():
+        nom, sep, chemin = str(v).partition("=")
+        nom, chemin = nom.strip(), chemin.strip()
+        if not sep or not nom or not chemin or "]" in nom:
+            refus.append(_refus_image(i18n.t("msg.mail.inline_syntax", valeur=v)))
+        elif nom in [n for n, _ in paires]:
+            refus.append(_refus_image(i18n.t("msg.mail.inline_duplicate", nom=nom)))
+        else:
+            paires.append((nom, chemin))
+    return paires, refus
+
+
+def controler_reperes(texte, noms):
+    """Refus quand un repère n'a pas son `--inline`, ou un `--inline` n'a pas de repère (pur ; avant tout appel)."""
+    dans_texte, declares = reperes(texte), list(noms or ())
+    return [_refus_image(i18n.t("msg.mail.placeholder_without_inline", nom=n)) for n in dans_texte if n not in declares] + \
+        [_refus_image(i18n.t("msg.mail.inline_without_placeholder", nom=n)) for n in declares if n not in dans_texte]
+
+
+def type_image(octets):
+    """Le type MIME d'une image PNG, JPEG ou GIF reconnue à ses premiers octets, sinon None (pur)."""
+    for mime, magie in IMAGES_TYPES:
+        if (octets or b"").startswith(magie):
+            return mime
+    return None
+
+
+def controler_image(nom, octets):
+    """Refus d'UNE image en ligne : type (premiers octets) et taille (pur)."""
+    if type_image(octets) is None:
+        return [_refus_image(i18n.t("msg.mail.inline_not_image", nom=nom))]
+    if len(octets) > IMAGE_MAX:
+        return [_refus_image(i18n.t("msg.mail.inline_too_big", nom=nom, taille=len(octets), max=IMAGE_MAX))]
+    return []
+
+
+def cid_image(nom, sha256):
+    """Content-ID stable d'une image : tiré de son empreinte et de son nom, le même au pre-flight et à l'envoi (pur)."""
+    return "img-%s@inline" % hashlib.sha256(("%s|%s" % (nom, sha256)).encode("utf-8")).hexdigest()[:16]
+
+
+def est_en_ligne(piece):
+    return bool((piece or {}).get("cid"))
+
+
+def html_avec_images(html, images):
+    """Le HTML du corps, chaque repère remplacé par `<img src="cid:…">` (pur). `images` : [{"nom","cid"}]. Le HTML vient de
+    `markdown_vers_html` (échappé) : le repère y est cherché sous sa forme échappée."""
+    par_nom = {_html.escape(i["nom"], quote=True): i for i in images or ()}      # comme `texte._inline`
+
+    def remplacer(m):
+        i = par_nom.get(m.group(1))
+        if i is None:
+            return m.group(0)
+        return '<img src="cid:%s" alt="%s">' % (_html.escape(i["cid"]), _html.escape(i["nom"]))
+    return _RE_REPERE.sub(remplacer, html or "")
+
+
+def comparer_images(attendues, reelles):
+    """Images en ligne annoncées contre celles du brouillon relu (pur). attendues : [{"nom","cid","taille"}] ; reelles :
+    [{"cid","taille"}] (les autres images en ligne du brouillon, une signature par exemple, sont ignorées)."""
+    par_cid = {(r.get("cid") or "").strip("<>"): r for r in reelles or ()}
+    ecarts = []
+    for a in attendues or ():
+        r = par_cid.get(a["cid"])
+        if r is None:
+            ecarts.append(i18n.t("msg.mail.inline_missing_in_draft", nom=a["nom"]))
+        elif not tailles_compatibles(a.get("taille"), r.get("taille")):
+            ecarts.append(i18n.t("msg.mail.size_differs", nom=a["nom"], annoncee=a.get("taille"), brouillon=r.get("taille")))
+    return {"ok": not ecarts, "ecarts": ecarts}
+
+
 # ====================================================================== liaison à la confirmation
 
 def hash_mail(objet, destinataires, pieces):
-    """Empreinte liée à la confirmation : objet + to/cc (+ bcc vide) + pièces (nom, taille, sha256)."""
+    """Empreinte liée à la confirmation : objet + to/cc (+ bcc vide) + pièces (nom, taille, sha256) + images en ligne
+    (nom, taille, sha256, cid ; visum#77). Sans image, l'empreinte est celle d'avant."""
+    jointes = [p for p in pieces or [] if not est_en_ligne(p)]
+    images = sorted((p["nom"], int(p["taille"]), p["sha256"], p["cid"]) for p in pieces or [] if est_en_ligne(p))
     brut = "\n".join(["objet=" + (objet or ""),
                       "to=" + ",".join(sorted(destinataires.get("to") or [])),
                       "cc=" + ",".join(sorted(destinataires.get("cc") or [])),
                       "bcc=" + ",".join(sorted(destinataires.get("bcc") or []))] +
-                     ["piece=%s|%d|%s" % t for t in signature_pieces(pieces)])
+                     ["piece=%s|%d|%s" % t for t in signature_pieces(jointes)] +
+                     ["image=%s|%d|%s|%s" % t for t in images])
     return hashlib.sha256(brut.encode("utf-8")).hexdigest()
 
 

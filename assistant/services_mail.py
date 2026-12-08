@@ -166,6 +166,56 @@ def inspecter_pieces(chemins, extensions, home=None):
     return infos, contenus, refus
 
 
+def inspecter_images(valeurs, extensions, home=None):
+    """Les `--inline nom=chemin` -> (infos, contenus {nom: octets}, refus) (visum#77). Mêmes contrôles de chemin qu'une
+    pièce jointe, puis le type (PNG, JPEG, GIF, à leurs premiers octets) et le plafond `IMAGE_MAX`. Chaque info porte
+    `cid` : c'est ce qui la distingue d'une pièce jointe."""
+    paires, refus = mp.lire_inline(valeurs)
+    infos, contenus = [], {}
+    for nom, chemin in paires:
+        info, octets, r = inspecter_piece(chemin, extensions, home)
+        if not r:
+            r = mp.controler_image(nom, octets)
+        refus += r
+        if not r:
+            infos.append(dict(info, nom=nom, mime=mp.type_image(octets), cid=mp.cid_image(nom, info["sha256"])))
+            contenus[nom] = octets
+    return infos, contenus, refus
+
+
+def inspecter_tout(joindre, inline, extensions, home=None):
+    """Pièces jointes et images en ligne -> (infos, contenus, refus) ; un même nom des deux côtés est refusé."""
+    infos, contenus, refus = inspecter_pieces(joindre, extensions, home)
+    images, octets_images, refus_images = inspecter_images(inline, extensions, home)
+    refus += refus_images
+    for i in images:
+        if i["nom"] in contenus:
+            refus.append({"code": "piece_interdite", "regle": i18n.t("msg.mail.rule_attachments"),
+                          "raison": i18n.t("msg.services_mail.duplicate_attachment_name", nom=i["nom"])})
+    return infos + images, dict(contenus, **octets_images), refus
+
+
+def _public(x):
+    """Ce que l'agent voit d'une pièce ou d'une image (jamais le contenu)."""
+    return {k: x[k] for k in ("nom", "taille", "sha256", "mime", "cid") if k in x}
+
+
+def jointes(infos):
+    return [_public(x) for x in infos if not mp.est_en_ligne(x)]
+
+
+def images_en_ligne(infos):
+    return [_public(x) for x in infos if mp.est_en_ligne(x)]
+
+
+def exiger_reperes(texte, inline):
+    """Avant tout appel : un repère sans `--inline`, ou un `--inline` sans repère, est refusé (ErreurUsage)."""
+    paires, refus = mp.lire_inline(inline)
+    refus += mp.controler_reperes(texte, [n for n, _ in paires])
+    if refus:
+        raise ErreurUsage(i18n.sep_liste().join(r["raison"] for r in refus), code="image_refusee")
+
+
 def _refus_dur(refus):
     if refus:
         raise Refus(refus[0]["code"], refus[0]["raison"], refus[0].get("regle"), refus=refus)
@@ -286,7 +336,7 @@ def preparer_ouverture(con, ctx, args, message, canal):
             detail[a] = {"adresse": a, "personne_id": pid, "nom": nom or a}
     noirs, extensions = reglages(ctx)
     _refus_dur(mp.refus_liste_noire(mp.liste_noire(calc, noirs)))
-    infos, _, refus_pieces = inspecter_pieces(args.get("joindre"), extensions)
+    infos, _, refus_pieces = inspecter_tout(args.get("joindre"), args.get("inline"), extensions)
     _refus_dur(refus_pieces)
     origine = []
     avert = []
@@ -336,7 +386,8 @@ def rendu_ouverture(prep):
             "partiront_a": {"to": d["to"], "cc": d["cc"], "bcc": []},
             "jamais_repris": i18n.t("msg.services_mail.never_reused"),
             "retires": d["retires"], "objet_par_defaut": prep["objet_defaut"],
-            "pieces_jointes": [{k: x[k] for k in ("nom", "taille", "sha256", "mime")} for x in prep["pieces"]],
+            "pieces_jointes": jointes(prep["pieces"]),
+            "images_en_ligne": images_en_ligne(prep["pieces"]),
             "pieces_du_mail_d_origine": [x["nom"] for x in prep["pieces_origine"]] if prep["operation"] == "transferer" else [],
             "autres_avertissements": [a for a in prep["avertissements"] if a not in domaine]}
 
@@ -359,13 +410,18 @@ def preparer_confirmation(con, ctx, ligne, args):
     if not objet:
         raise ErreurUsage(i18n.t("msg.services_mail.subject_required"))
     declarees = json.loads(ligne["pieces_jointes"]) if ligne.get("pieces_jointes") else []
-    chemins = args.get("joindre") or [x["chemin"] for x in declarees]
-    infos, _, refus_pieces = inspecter_pieces(chemins, extensions)
+    chemins = args.get("joindre") or [x["chemin"] for x in declarees if not mp.est_en_ligne(x)]
+    inline = args.get("inline") or ["%s=%s" % (x["nom"], x["chemin"]) for x in declarees if mp.est_en_ligne(x)]
+    texte = args.get("_texte")
+    if texte is not None:
+        exiger_reperes(texte, inline)        # visum#77 : avant toute lecture de fichier
+    infos, _, refus_pieces = inspecter_tout(chemins, inline, extensions)
     _refus_dur(refus_pieces)
+    rendu = {"objet": objet, "partiront_a": decl, "pieces_jointes": jointes(infos)}
+    if images_en_ligne(infos):
+        rendu["images_en_ligne"] = images_en_ligne(infos)
     return {"objet_confirme": objet, "pieces_jointes": json.dumps(infos, ensure_ascii=False),
-            "mail_sha256": mp.hash_mail(objet, decl, infos)}, \
-        {"objet": objet, "partiront_a": decl, "pieces_jointes": [{k: x[k] for k in ("nom", "taille", "sha256", "mime")}
-                                                                   for x in infos]}
+            "mail_sha256": mp.hash_mail(objet, decl, infos)}, rendu
 
 
 # ====================================================================== l'envoi
@@ -386,10 +442,20 @@ def _incertain(con, cle):
                          "ORDER BY id DESC LIMIT 1", (cle,))
 
 
+def _a_envoyer(x, contenus):
+    """Une pièce ou une image telle que le connecteur la reçoit ; une image porte `cid` (en ligne)."""
+    p = {"nom": x["nom"], "mime": x["mime"], "contenu": contenus[x["nom"]]}
+    if mp.est_en_ligne(x):
+        p["cid"] = x["cid"]
+    return p
+
+
 def _brouillon_attendu(operation, objet, calc, pieces, origine):
     return {"sujet": objet, "to": calc["to"], "cc": calc["cc"], "bcc": [],
-            "pieces": [{"nom": x["nom"], "taille": x["taille"]} for x in pieces] +
-                      [{"nom": x["nom"], "taille": x["taille"], "origine": True} for x in origine]}
+            "pieces": [{"nom": x["nom"], "taille": x["taille"]} for x in pieces if not mp.est_en_ligne(x)] +
+                      [{"nom": x["nom"], "taille": x["taille"], "origine": True} for x in origine],
+            "images_en_ligne": [{"nom": x["nom"], "taille": x["taille"], "cid": x["cid"]}
+                                for x in pieces if mp.est_en_ligne(x)]}
 
 
 def _appels_prevus(operation, message, calc, objet, html, pieces, conn=None):
@@ -403,6 +469,7 @@ def cmd_mail(con, args, ctx, operation):
     texte = se._texte_arg(args)
     if not texte:
         raise ErreurUsage(i18n.t("msg.services_mail.body_required"))
+    exiger_reperes(texte, args.get("inline"))        # visum#77 : avant tout appel
     if args.get("proposition") and paroles.donnee(args.get("parole")):
         raise ErreurUsage(i18n.t("msg.services_mail.proposal_or_approval"))
     if operation == "creer":
@@ -433,8 +500,11 @@ def cmd_mail(con, args, ctx, operation):
             detail[a] = {"adresse": a, "personne_id": pid, "nom": nom or a}
     noirs, extensions = reglages(ctx)
     refus += mp.refus_liste_noire(mp.liste_noire(calc, noirs))
-    infos, contenus, refus_pieces = inspecter_pieces(args.get("joindre"), extensions)
+    infos, contenus, refus_pieces = inspecter_tout(args.get("joindre"), args.get("inline"), extensions)
     refus += refus_pieces
+    if images_en_ligne(infos) and not getattr(conn, "IMAGES_EN_LIGNE", False):
+        refus.append({"code": "image_refusee", "regle": i18n.t("msg.mail.rule_inline_images"),
+                      "raison": i18n.t("msg.services_mail.inline_not_supported", connecteur=prov)})
     objet = mp.objet_final(operation, args.get("objet"), message and message.get("objet"))
     pids = []
     for a in calc["to"] + calc["cc"]:
@@ -510,7 +580,7 @@ def cmd_mail(con, args, ctx, operation):
     if deja_parti:
         ctx.avertir(i18n.t("msg.services_mail.identical_already_sent", id=deja_parti["id"]))
     marque_texte = (mode.get("texte_marque") or regles.MARQUE_PAR_DEFAUT) if marque == "marquee" else None
-    html = mise_en_forme.markdown_vers_html(texte, marque_texte)
+    html = mp.html_avec_images(mise_en_forme.markdown_vers_html(texte, marque_texte), images_en_ligne(infos))
     origine, erreur_origine = [], None
     if operation == "transferer":
         try:
@@ -528,7 +598,7 @@ def cmd_mail(con, args, ctx, operation):
               "destinataires": {"to": calc["to"], "cc": calc["cc"], "bcc": []},
               "alertes_domaine": mp.alertes_domaine(calc, domaine_titulaire),
               "objet_final": objet, "corps_html": html, "marque": marque, "mode": mode["envoi"],
-              "pieces_jointes": [{k: x[k] for k in ("nom", "taille", "sha256", "mime")} for x in infos],
+              "pieces_jointes": jointes(infos), "images_en_ligne": images_en_ligne(infos),
               "pieces_du_mail_d_origine": [x["nom"] for x in origine],
               "brouillon_attendu": _brouillon_attendu(operation, objet, calc, infos, origine),
               "comparaison_attendue": i18n.t("msg.services_mail.expected_comparison"),
@@ -550,7 +620,7 @@ def cmd_mail(con, args, ctx, operation):
     autorisation = sp.autorisation_envoi(ligne_pf, "mail:%s" % operation, maintenant)
 
     if brouillon:
-        pieces_brouillon = [{"nom": x["nom"], "mime": x["mime"], "contenu": contenus[x["nom"]]} for x in infos]
+        pieces_brouillon = [_a_envoyer(x, contenus) for x in infos]
         with connecteurs.avec_compte(cpt_cfg):
             return _deposer_brouillon(con, ctx, conn, operation, message, calc, objet, html, texte, pieces_brouillon, origine,
                                       noirs, autorisation, ligne_pf, parole, resume)
@@ -574,7 +644,7 @@ def cmd_mail(con, args, ctx, operation):
     # ---- écriture distante : seulement ici
     type_journal = mp.TYPES_JOURNAL[operation]
     cible_journal = "msg-%s" % message["id"] if message else "creation"
-    pieces_envoi = [{"nom": x["nom"], "mime": x["mime"], "contenu": contenus[x["nom"]]} for x in infos]
+    pieces_envoi = [_a_envoyer(x, contenus) for x in infos]
     try:
         with connecteurs.avec_compte(cpt_cfg):
             if operation == "transferer":
@@ -1089,6 +1159,9 @@ _COMMUNS = [("--to", {"action": "append", "help": "primary recipient: address or
             ("--fichier", {}),
             ("--objet", {"help": "email subject (editable, including on a reply or a forward)"}),
             ("--joindre", {"action": "append", "help": "local file to attach (repeatable); bound to the pre-flight by its sha256"}),
+            ("--inline", {"action": "append", "metavar": "NAME=PATH",
+                          "help": "image shown in the body at the placeholder [image: NAME] (PNG, JPEG, GIF; repeatable); "
+                                  "bound to the pre-flight by its sha256"}),
             ("--preflight", {"help": "CONFIRMED pre-flight reference (PF-12): required unless --dry-run"}),
             ("--proposition", {"type": int, "help": "proposal decided by the owner (authorization)"}),
             ("--parole", {"help": "OR the owner's approval (where and when they said yes), only once"}),

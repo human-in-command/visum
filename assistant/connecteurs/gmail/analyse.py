@@ -223,7 +223,9 @@ def meme_fil(objet, objet_origine):
 
 def construire_mime(to, cc, objet, html, pieces=(), en_tetes=None):
     """Octets du message d'un brouillon : destinataires EXACTS, jamais de copie cachée ; texte brut et HTML ; pièces
-    [{"nom","mime","contenu"}]. ValueError : en-tête illégal (saut de ligne injecté)."""
+    [{"nom","mime","contenu"}]. Une pièce qui porte `cid` est une image du corps (visum#77) : elle va, avec le HTML, dans
+    une partie `multipart/related` (`Content-ID`, disposition `inline`). ValueError : en-tête illégal (saut de ligne
+    injecté)."""
     msg = EmailMessage(policy=policy.SMTP)
     for nom, valeur in [("To", ", ".join(to)), ("Cc", ", ".join(cc)), ("Subject", objet or "")] + \
             sorted((en_tetes or {}).items()):
@@ -233,7 +235,16 @@ def construire_mime(to, cc, objet, html, pieces=(), en_tetes=None):
             msg[nom] = valeur
     msg.set_content(texte_de_html(html) or " ")
     msg.add_alternative(html, subtype="html")
-    for p in pieces or []:
+    images = [p for p in pieces or [] if p.get("cid")]
+    if images:
+        partie_html = msg.get_payload()[1]
+        for p in images:
+            principal, _, sous = (p.get("mime") or "").partition("/")
+            if principal != "image" or not sous:
+                raise ValueError(i18n.t("msg.gmail_analyse.inline_not_image", name=p["nom"]))
+            partie_html.add_related(p["contenu"], maintype="image", subtype=sous, cid="<%s>" % p["cid"],
+                                    disposition="inline", filename=p["nom"])
+    for p in [p for p in pieces or [] if not p.get("cid")]:
         principal, _, sous = (p.get("mime") or "application/octet-stream").partition("/")
         if principal in ("message", "multipart", "text") or not sous:
             principal, sous = "application", "octet-stream"     # les octets partent tels quels
@@ -247,9 +258,17 @@ def lire_mime(octets):
     sortie = {role: [a.lower() for _, a in getaddresses([str(v) for v in msg.get_all(role, [])]) if a]
               for role in ("to", "cc", "bcc")}
     sortie["sujet"] = str(msg.get("subject") or "")
+    feuilles = [p for p in msg.walk() if not p.is_multipart()]
     sortie["pieces"] = [{"nom": p.get_filename(), "taille": len(p.get_payload(decode=True) or b"")}
-                        for p in msg.walk() if not p.is_multipart() and p.get_filename()]
+                        for p in feuilles if p.get_filename() and not _en_ligne(p)]
+    sortie["images"] = [{"cid": str(p.get("content-id")).strip().strip("<>"), "nom": p.get_filename(),
+                         "taille": len(p.get_payload(decode=True) or b"")} for p in feuilles if _en_ligne(p)]
     return sortie
+
+
+def _en_ligne(partie):
+    """Une image du corps : un `Content-ID` et la disposition `inline` (visum#77)."""
+    return bool(partie.get("content-id")) and partie.get_content_disposition() == "inline"
 
 
 def citation_transfert(raw, texte):

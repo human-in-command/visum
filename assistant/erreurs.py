@@ -241,6 +241,10 @@ CATALOGUE = (
     Code("piece_interdite", "attachment_forbidden", "refus",
          "An attachment is refused (missing, link, secret-like, forbidden folder or extension, size).",
          "pick another file"),
+    Code("image_refusee", "inline_image_refused", "refus",
+         "An image in the body is refused (placeholder without --inline or the reverse, not PNG/JPEG/GIF, too big, "
+         "or a connector without images in the body).",
+         "match each [image: NAME] with --inline NAME=PATH, use a PNG, JPEG or GIF under 3 MB"),
     Code("pieces_origine_illisibles", "unreadable_source_attachments", "refus",
          "The attachments of the source mail cannot be read.", ""),
     Code("mode_brouillon", "draft_mode", "refus", "This connector does not send mail from drafts.", ""),

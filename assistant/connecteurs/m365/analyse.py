@@ -479,10 +479,14 @@ def corps_brouillon(to, cc, objet, corps_html):
     return m
 
 
-def corps_piece(nom, contenu, mime):
-    """Corps de `POST /me/messages/{brouillon}/attachments` : une `fileAttachment` (contenu en base64). `contenu` : octets."""
-    return {"@odata.type": "#microsoft.graph.fileAttachment", "name": nom,
-            "contentType": mime or "application/octet-stream", "contentBytes": base64.b64encode(contenu).decode("ascii")}
+def corps_piece(nom, contenu, mime, cid=None):
+    """Corps de `POST /me/messages/{brouillon}/attachments` : une `fileAttachment` (contenu en base64). `contenu` : octets.
+    `cid` : image dans le corps (visum#77), `isInline` et `contentId`, appelée par `<img src="cid:…">`."""
+    corps = {"@odata.type": "#microsoft.graph.fileAttachment", "name": nom,
+             "contentType": mime or "application/octet-stream", "contentBytes": base64.b64encode(contenu).decode("ascii")}
+    if cid:
+        corps.update({"isInline": True, "contentId": cid})
+    return corps
 
 
 def corps_session_piece(nom, taille, mime):
@@ -502,6 +506,12 @@ def destinataires_brouillon(raw):
     def adresses(cle):
         return [((d.get("emailAddress") or {}).get("address") or "").strip().lower() for d in raw.get(cle) or []]
     return {"to": adresses("toRecipients"), "cc": adresses("ccRecipients"), "bcc": adresses("bccRecipients")}
+
+
+def images_brouillon(elements):
+    """Images en ligne du brouillon relu (`isInline`, `contentId`, `size`) -> [{"cid","taille"}] (visum#77)."""
+    return [{"cid": (a.get("contentId") or "").strip("<>"), "taille": a.get("size")} for a in elements or []
+            if a.get("isInline")]
 
 
 def pieces_brouillon(elements):

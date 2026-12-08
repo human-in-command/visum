@@ -104,7 +104,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 | Notes | `note list [--on table:id] [--all]`, `note remove ID --approval …` (ferme une note fausse, rien n'est effacé) |
 | Dossiers, mémoire | `case open\|show\|state\|list\|link`, `log`, `lesson add\|list [--all]\|retire ID [--replaced-by M]`, `note`, `decision note … [--replaces N] --approval …`, `decision list [--all]`, `link search`, `topic` |
 | **D'abord** (toute écriture) | `preflight open [--channel C, déduit de --message] --recipient P (répétable) --topic S --commitment yes\|no [--message ID] [--action message\|reaction\|mail\|agenda]`, `preflight confirm PF-N --text T [--seen …]`, `preflight show\|cancel\|list` ; `welcome [--short]` (entrée d'une session neuve) |
-| Mails | `preflight open --action mail --mail-operation forward\|reply\|create --to ADRESSE\|PERSONNE (répétable) [--cc …] [--attach F] --topic S --commitment yes\|no [--message ID]`, `preflight confirm PF-N --text T --subject O [--attach F]`, `mail forward\|reply --message ID [--to … --cc …]` / `mail create --to … --cc … --subject O`, chacun `(--text T \| --file F) [--subject O] [--attach F] --preflight PF-N (--proposal ID \| --approval …) [--dry-run]` |
+| Mails | `preflight open --action mail --mail-operation forward\|reply\|create --to ADRESSE\|PERSONNE (répétable) [--cc …] [--attach F] [--inline NOM=CHEMIN] --topic S --commitment yes\|no [--message ID]`, `preflight confirm PF-N --text T --subject O [--attach F] [--inline NOM=CHEMIN]`, `mail forward\|reply --message ID [--to … --cc …]` / `mail create --to … --cc … --subject O`, chacun `(--text T \| --file F) [--subject O] [--attach F] [--inline NOM=CHEMIN] --preflight PF-N (--proposal ID \| --approval …) [--dry-run]` |
 | Répondre | `register note` (même sans action), `propose [--exact]` (vise le dernier message de la rafale), `propose --person P` / `send --person P` (premier message, chat à deux : voir plus bas), `proposal decide\|list\|show`, `send --preflight PF-N [--dry-run] [--mark]`, `react --message ID --reaction 👍 --preflight PF-N [--remove] [--approval …] [--dry-run]` (vraie réaction Teams, sans message : mêmes garde-fous qu'un envoi, `auto` = mandat actif, `proposition` = `--approval` du titulaire, `never` refuse ; ligne `send` de type `reaction`, ignorée par `report deliveries`) |
 | Règles | `mode show` (explique la ligne gagnante), `mode matrix`, `mandate set\|confirm\|refuse\|revoke\|review\|list\|suggestions`, `follow list\|set\|remove`, `urgency` (alias), `auto suspend\|resume\|state`, `phase`, `wakeup incoming state\|enable\|disable` (parole pour les deux derniers) |
 | Bilans | `register show\|summary`, `candidates`, `report deliveries` |
@@ -627,6 +627,17 @@ les listes to/cc et les pièces (nom, taille, sha256 relu à cet instant) ; chan
 un fichier dont le contenu change à chemin identique). Texte en **Markdown simple** (paragraphes, listes `- `, `**gras**`, `*italique*`,
 `[texte](http…)`), converti en HTML échappé (`<script>` neutralisé, seuls http, https et mailto font un lien). **Marque : jamais sur un mail** : le mode est toujours `ninja`, quelle que soit la règle ou le mandat ; la marque « 🤖 Assistant »
 ne vaut que pour Teams. Seule la marque change, le mode d'envoi reste celui de la matrice ; `computed_mark` le dit.
+
+**Images dans le corps** (visum#77, Microsoft 365 et Gmail ; pas Teams) : un repère `[image: graphe.png]` dans le texte, et
+`--inline graphe.png=/chemin/du/graphe.png` (répétable) à `preflight open` (ou `preflight confirm`) et à la commande `mail`. Le corps part
+en HTML, le repère remplacé par `<img src="cid:…">`. Microsoft 365 : une `fileAttachment` en ligne (`isInline`, `contentId`) sur le même
+brouillon, relu avant l'envoi. Gmail : une partie `multipart/related` (le HTML et l'image, `Content-ID`, disposition `inline`), relue dans le
+brouillon. **Refus avant tout appel** (`image_refusee`) : un repère sans son `--inline`, un `--inline` sans son repère, un `NOM=CHEMIN` mal
+formé, un nom donné deux fois. **PNG, JPEG et GIF seulement**, reconnus à leurs premiers octets (pas à l'extension), **3 Mo au plus par
+image** ; les contrôles de chemin des pièces jointes s'appliquent aussi. Un autre connecteur refuse une image dans le corps. **Scellé** : la
+confirmation lie chaque image (nom, taille, sha256, `cid`) dans `mail_sha256`, à côté de l'empreinte du texte ; une image changée après
+validation est refusée à l'envoi. Sans image, l'empreinte est celle d'avant. Le pre-flight montre `inline_images` (`name`, `size`, `mime`,
+`sha256`, `cid`) à côté des `attachments` ; `--dry-run` les montre dans les appels prévus.
 
 **Pièces jointes** (`--attach`, répétable) : fichier régulier existant (ni lien symbolique, ni répertoire). Jusqu'à 3 Mo,
 `fileAttachment` en un POST ; **au-delà, session d'envoi Graph** comme Outlook (`createUploadSession` sur le brouillon, puis `PUT` de
