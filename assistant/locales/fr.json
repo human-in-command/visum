@@ -1804,5 +1804,11 @@
   "msg.routage.machine_options_need_machine": "--order, --path, --directory-name, --directory-listed, --tool, --model demandent --machine",
   "msg.routage.agent_options_need_address": "--role et --thread demandent --address",
   "msg.routage.nothing_to_qualify": "rien à qualifier : donner --machine et/ou --address",
-  "msg.routage.rank_starts_at_one": "--rank commence à 1"
+  "msg.routage.rank_starts_at_one": "--rank commence à 1",
+  "regles.holding_phrases": "je regarde|je vais regarder|je regarde ça|je vérifie|je vais vérifier|je reviens vers toi|je reviens vers vous|je te reviens|je vous reviens|je te redis|je vous redis|je te tiens au courant|je vous tiens au courant|je te tiens informé|je vous tiens informé|je m'en occupe|je me renseigne|laisse-moi vérifier|laissez-moi vérifier|je te recontacte|je vous recontacte|je te dis ça|je vous dis ça|je creuse",
+  "cmd.message couverture-reprendre": "clôt les messages ouverts couverts avec certitude par une réponse ultérieure du titulaire (motif : covered_by_reply #ID) ; à sec par défaut, --apply sauvegarde d'abord la base",
+  "arg.message couverture-reprendre.a-sec": "à sec : liste les messages sans rien écrire (défaut)",
+  "arg.message couverture-reprendre.appliquer": "sauvegarde la base, puis clôt les messages listés (motif : covered_by_reply #ID)",
+  "msg.services_collecte.backfill_covered_dry_run": "à sec : rien n'est écrit ; --apply clôt {n} message(s) dans {d} discussion(s) (motif : covered_by_reply)",
+  "msg.services_collecte.backfill_covered_applied": "{n} message(s) clos dans {d} discussion(s) ; réversible : message qualify ID --status to_reply"
 }

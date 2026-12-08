@@ -1804,5 +1804,11 @@
   "msg.routage.machine_options_need_machine": "--order, --path, --directory-name, --directory-listed, --tool, --model require --machine",
   "msg.routage.agent_options_need_address": "--role and --thread require --address",
   "msg.routage.nothing_to_qualify": "nothing to qualify: give --machine and/or --address",
-  "msg.routage.rank_starts_at_one": "--rank starts at 1"
+  "msg.routage.rank_starts_at_one": "--rank starts at 1",
+  "regles.holding_phrases": "I'll look into it|I will look into it|I'll look into this|I'll get back to you|I will get back to you|I'll come back to you|I'll revert|let me check|let me look into|let me get back to you|I'll check|I will check|I'll have a look|I'll take a look|I'll let you know|I will let you know|I'll keep you posted|I'll follow up|will follow up|bear with me|give me a moment|more soon",
+  "cmd.message couverture-reprendre": "close open messages covered with certainty by a later owner reply (reason: covered_by_reply #ID); dry run by default, --apply backs up the database first",
+  "arg.message couverture-reprendre.a-sec": "dry run: list messages without writing (default)",
+  "arg.message couverture-reprendre.appliquer": "back up the database, then close the listed messages (reason: covered_by_reply #ID)",
+  "msg.services_collecte.backfill_covered_dry_run": "dry run: nothing is written; --apply closes {n} message(s) in {d} conversation(s) (reason: covered_by_reply)",
+  "msg.services_collecte.backfill_covered_applied": "{n} message(s) closed in {d} conversation(s); reversible: message qualify ID --status to_reply"
 }

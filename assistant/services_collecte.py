@@ -1,4 +1,5 @@
-"""Commandes de collecte et de sauvegarde : collecter, collecte etat, collecte amorcer, sauvegarder."""
+"""Commandes de collecte et de sauvegarde : collecter, collecte etat, collecte amorcer, sauvegarder,
+message couverture-reprendre."""
 import importlib
 import signal
 import time
@@ -7,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from . import collecte, historique, i18n, notification, plateforme, sauvegarde
 from .connecteurs import registre
 from .erreurs import ErreurExterne, ErreurUsage
-from .noyau import depot, recherche as rch, temps
+from .noyau import depot, recherche as rch, regles, temps
 
 
 def _chemin_base(con):
@@ -422,6 +423,48 @@ def cmd_sauvegarder(con, args, ctx):
                                   int(args.get("garder") or sauvegarde.GARDER))
 
 
+def plan_couverts(con):
+    """Read-only backfill plan of `covered_by_reply` (`regles.plan_couverture`) over the conversations that still hold
+    an open message of others."""
+    types = regles.CANAUX_COUVERTURE_DIRECTE + regles.CANAUX_COUVERTURE_GROUPE
+    canaux = {r["id"]: r["type"] for r in depot.tous(
+        con, "SELECT DISTINCT c.id, c.type FROM canal c JOIN message m ON m.canal_id=c.id WHERE c.type IN (%s) "
+             "AND m.statut IN (%s)" % (",".join("?" * len(types)), ",".join("?" * len(regles.STATUTS_ACTIFS))),
+        types + regles.STATUTS_ACTIFS)}
+    if not canaux:
+        return []
+    messages_par_canal = {}
+    for m in depot.tous(con, collecte.SQL_DISCUSSION_COUVERTURE + "WHERE m.canal_id IN (%s)"
+                        % ",".join("?" * len(canaux)), list(canaux)):
+        messages_par_canal.setdefault(m["canal_id"], []).append(m)
+    return regles.plan_couverture(messages_par_canal, canaux, collecte.phrases_attente())
+
+
+def cmd_couverture_reprendre(con, args, ctx):
+    """`message backfill-covered` (visum#22): close the open messages of others that a later owner reply covers with
+    certainty, as the collection now does. Dry run by default; `--apply` backs up the database first, then writes
+    `clos` by `code` with the reason `covered_by_reply #<reply id>`. Output: counts and ids, never message text."""
+    if args.get("a_sec") and args.get("appliquer"):
+        raise ErreurUsage(i18n.t("msg.services_envoi.dry_run_or_apply"))
+    appliquer = bool(args.get("appliquer"))
+    plan = plan_couverts(con)
+    discussions = len({p["canal_id"] for p in plan})
+    sortie = {"a_sec": not appliquer, "sauvegarde": None, "total": len(plan), "discussions": discussions,
+              "ids": [p["message_id"] for p in plan], "messages": plan, "messages_clos": []}
+    if appliquer and plan:
+        sortie["sauvegarde"] = sauvegarde.sauvegarder(con, None, datetime.now(timezone.utc))["chemin"]
+        maintenant = ctx.maintenant()
+        with depot.transaction(con):
+            for p in plan:
+                depot.ajouter_etat(con, "message_statut", "message_id", p["message_id"], "clos", par="code",
+                                   raison=p["raison"], le=maintenant)
+        sortie["messages_clos"] = sortie["ids"]
+    sortie["message"] = (i18n.t("msg.services_collecte.backfill_covered_applied", n=len(plan), d=discussions)
+                         if appliquer else
+                         i18n.t("msg.services_collecte.backfill_covered_dry_run", n=len(plan), d=discussions))
+    return sortie
+
+
 def _dormir_interruptible(secondes, arret_fn):
     """Dort par tranches courtes pour réagir vite à SIGINT/SIGTERM sans dépendre d'un OS."""
     if secondes <= 0:
@@ -575,4 +618,11 @@ COMMANDES = [
      "args": [("--dossier", {"help": "default: sauvegardes/ next to the database"}),
               ("--garder", {"type": int, "default": sauvegarde.GARDER, "help": "number of copies kept"})],
      "fn": cmd_sauvegarder},
+    {"nom": "message couverture-reprendre",
+     "aide": "close open messages covered with certainty by a later owner reply (reason: covered_by_reply #ID); dry run "
+             "by default, --apply backs up the database first",
+     "args": [("--a-sec", {"action": "store_true", "help": "dry run: list messages without writing (default)"}),
+              ("--appliquer", {"action": "store_true",
+                               "help": "back up the database, then close the listed messages (reason: covered_by_reply #ID)"})],
+     "fn": cmd_couverture_reprendre},
 ]

@@ -36,6 +36,7 @@ How code is organized in Visum, where each kind of logic belongs, and how to tes
   ```
 
   Never rename a published `error.code`. `tests/test_codes_erreur.py` fails on any uncatalogued or unused code.
+- **Closure reasons are stable codes**: when code closes a message (`message_status` by `code`), its reason is a stable English code with the id that justifies it (`burst_of_send #ID`, `covered_by_reply #ID`), built and parsed by a pure helper in `assistant/noyau/regles.py`, never translated free text, so it can be queried. Never rename a published reason code. Word lists a rule depends on (such as holding phrases) live in the locales, one list per language, and every language is checked.
 - **French documentation**: translated user docs live under `docs/fr/`. `README.md` and `docs/fr/README.fr.md` must keep the same section outline (checked by `tests/test_commandes_publiques.py`).
 
 ## SQLite Migrations
