@@ -2,6 +2,7 @@
 
 Pure: no SQLite database, no network. Migration 31 and `dossier_delier` run against small fake connections.
 """
+import configparser
 import contextlib
 import io
 import unittest
@@ -151,7 +152,8 @@ class _ConnexionDelier:
 
 class TestCaseUnlink(unittest.TestCase):
     def _ctx(self):
-        return SimpleNamespace(par="assistant", conf=None, maintenant=lambda: "2026-12-08T10:00:00Z")
+        return SimpleNamespace(par="assistant", conf=configparser.ConfigParser(),
+                               maintenant=lambda: "2026-12-08T10:00:00Z")
 
     def test_supprime_un_lien_de_dossier_avec_parole(self):
         con = _ConnexionDelier({
@@ -189,7 +191,7 @@ class TestCaseUnlink(unittest.TestCase):
         })
         with self.assertRaises(ErreurUsage) as cm:
             sm.dossier_delier(con, {"id": 999, "parole": "notes 10"}, self._ctx())
-        self.assertEqual(cm.exception.code, "introuvable")
+        self.assertEqual(cm.exception.code_erreur, "introuvable")
         with self.assertRaises(ErreurUsage):
             sm.dossier_delier(con, {"id": 50, "parole": "notes 10"}, self._ctx())
         self.assertIn(50, con.liens)
