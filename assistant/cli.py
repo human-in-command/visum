@@ -393,7 +393,7 @@ def main(argv=None, commandes=None):
     ctx = Contexte(conf, par=ns.par)
     maintenant = ctx.maintenant()
     args = {k: v for k, v in vars(ns).items() if not k.startswith("_")}
-    sortie, code, bloc = None, 0, None
+    sortie, code, bloc, lignes = None, 0, None, None
     con = None
     try:
         if not commande.get("sans_base"):
@@ -409,13 +409,15 @@ def main(argv=None, commandes=None):
                         ctx.avertir(coffre.texte_reprise(r))
         donnees = commande["fn"](con, args, ctx)
         sortie = enveloppe_ok(ns._nom, donnees, ctx.avertissements, maintenant)
+        if not args.get("json") and commande.get("texte"):
+            lignes = commande["texte"](donnees, maintenant)     # a command's own screen (None: the generic rendering)
     except (Refus, ErreurUsage, ErreurExterne) as e:
         sortie, bloc, code = echec(ns._nom, e, maintenant)
     finally:
         coffre.delier()
         if con is not None:
             con.close()
-    ecrire_sortie(sortie, args.get("json"), bloc)
+    ecrire_sortie(sortie, args.get("json"), bloc, lignes)
     return code
 
 
@@ -423,9 +425,10 @@ def args_json(ns):
     return bool(getattr(ns, "json", False))
 
 
-def ecrire_sortie(sortie, en_json, erreur=None):
+def ecrire_sortie(sortie, en_json, erreur=None, lignes=None):
     """Écrit la réponse, toujours avec les noms anglais (clés et valeurs d'énumération). `erreur` : le bloc `error` d'un
-    échec (déjà public, voir `erreurs.bloc_erreur`), placé après `command` et l'heure."""
+    échec (déjà public, voir `erreurs.bloc_erreur`), placé après `command` et l'heure. `lignes` : l'écran propre à la
+    commande (clé `texte` de sa déclaration), affiché hors `--json` à la place du rendu générique."""
     rendu = sortie_mod.enveloppe(sortie)
     if erreur is not None:
         rendu = _avec_erreur(rendu, erreur)
@@ -433,7 +436,7 @@ def ecrire_sortie(sortie, en_json, erreur=None):
     if en_json:
         print(json.dumps(rendu, ensure_ascii=False, indent=1, default=str))
     elif rendu.get("ok"):
-        print("\n".join(rendre_texte(rendu[cle_donnees])))
+        print("\n".join(lignes if lignes is not None else rendre_texte(rendu[cle_donnees])))
         for a in rendu.get(cle_avert, []):
             print("! " + a, file=sys.stderr)
     else:

@@ -15,8 +15,19 @@
   pour prendre en compte les nouvelles commandes et comportements ; `visum welcome --short` affiche une ligne de rappel
   sans mettre à jour la version vue.
 - `visum state` : version installée et dernière version accueillie, droits réels du jeton, état de la collecte, interrupteur.
-- `visum to-handle` : ce qui attend le titulaire (états dérivés : `to_handle`, `to_validate`, puis les sections `to_confirm` et
-  `to_read` ; `hidden` dit ce qui est laissé de côté, `--all` le montre, `--why ID` explique un message).
+- `visum to-handle` : ce qui attend le titulaire, **une ligne par conversation**, en sections. Les lire dans l'ordre :
+  - `to_handle` : conversations à traiter ou à valider (`to_validate` nomme les propositions qui attendent une décision), la
+    plus urgente d'abord ;
+  - `first_contacts` : mails directs d'expéditeurs avec qui le titulaire n'a jamais échangé : gardés, mais après les
+    correspondants connus ;
+  - `to_confirm` : couverts par une réponse ambiguë : trancher (plus bas). Une entrée d'une autre section peut aussi porter
+    des ids `to_confirm` : les trancher aussi ;
+  - `to_read` : rien à faire, à parcourir ;
+  - `cases` : dossiers qui attendent le titulaire, avec leur échéance en jours ouvrés.
+
+  `hidden` dit ce qui est laissé de côté (`--all` le montre), `--why ID` explique un message, `--messages` donne une ligne
+  par message. `visum to-handle --awaiting-reply` liste les conversations où le titulaire ou toi avez eu le dernier mot, et
+  les dossiers en attente d'un tiers : s'en servir pour prévoir les relances.
 
 ## Parler avec le titulaire
 

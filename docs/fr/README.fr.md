@@ -272,6 +272,20 @@ visum --db visum-demo/demo.db proposal show 1
 visum --db visum-demo/demo.db send --message 42 --text "Approved — we'll ship Friday for €50k."  # sortie 3
 ```
 
+```text
+$ visum --db visum-demo/demo.db to-handle
+4 conversation(s) to handle · 0 to confirm · 0 to read · 0 case(s) waiting for you
+hidden: 3 informational, 0 already handled by a reply (`visum to-handle --all`, `visum to-handle --why ID`)
+── to handle
+   #2      Daniel Okafor                chat    2 h ago      1 msg(s)    to validate (#42)
+── first contacts
+   #5      Brightwater contract renewal mail    1 d ago      1 msg(s)    unknown sender
+   #4      Q3 budget review             mail    18 h ago     1 msg(s)    unknown sender
+   #6      An opportunity you might li… mail    7 h ago      1 msg(s)    unknown sender
+```
+
+Une ligne par conversation, en sections (ici en anglais ; `VISUM_LANG=fr` les affiche en français). `to-handle --messages` liste une ligne par message ; `to-handle --awaiting-reply` liste les conversations où toi, ou l'assistant, avez eu le dernier mot.
+
 Parcourez ensuite la porte du visa ci-dessous ([Simuler, puis envoyer](#4-simuler-puis-envoyer)). `visum demo --force` recrée la base d'essai de zéro.
 
 ### 3. Configurer un connecteur

@@ -95,7 +95,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 
 | Besoin | Commandes |
 |---|---|
-| Où en est-on | `state` (version installée et dernière version accueillie, droits réels du jeton, collecte, mandats, réveils), `to-handle [--checkpoint [8h\|13h\|17h]] [--all] [--why ID…]` (lecture pure ; états de traitement dérivés, voir plus bas), `checkpoint close [--checkpoint 8h\|13h\|17h]` |
+| Où en est-on | `state` (version installée et dernière version accueillie, droits réels du jeton, collecte, mandats, réveils), `to-handle [--checkpoint [8h\|13h\|17h]] [--all] [--why ID…] [--messages] [--awaiting-reply [--since DATE]]` (lecture pure ; une ligne par conversation, états de traitement dérivés, voir plus bas), `checkpoint close [--checkpoint 8h\|13h\|17h]` |
 | Après un réveil | `wakeup show N` (premier appel ; motif `owner` : les messages du titulaire dans le chat de notes, texte intégral, à qui répondre par `send --message ID --text …`, marqué), `wakeup close N --follow-up acted\|nothing [--messages ignored\|closed\|…] [--dry-run]` (rend `open_messages` ; avec `--messages`, qualifie dans la même passe les messages encore ouverts du réveil avec les statuts et l'historique de `message qualify --status` et le motif `wakeup_closed`, réversible par message ; sur un réveil `checkpoint` : clôt aussi le point), `wakeup list` |
 | Lire | `message show ID [--fresh]`, `message search TEXTE`, `attachment read ID`, `context message\|person\|case ID` |
 | Qualifier | `message qualify ID --status … --topic … --case … --retry …`, `message backfill-bursts [--dry-run] [--apply]` (lecture par défaut ; avec `--apply`, clôt en `sent` avec le motif `burst_of_send #ID` les messages `proposed` d'une rafale restés ouverts après un envoi réussi), `message backfill-covered [--dry-run] [--apply] [--before DATE] [--since DATE] [--messages ID,ID] [--conversation ID]` (lecture par défaut ; avec `--apply`, sauvegarde la base puis clôt les messages ouverts qu'une réponse ultérieure du titulaire couvre avec certitude, motif `covered_by_reply #ID`) |
@@ -479,10 +479,27 @@ ne peuvent plus diverger.
   `to_read`. Une clôture écrite par `code` (`covered_by_reply`, `burst_of_send`, réaction) se lit comme une couverture.
 - **Expéditeur connu** : le titulaire ou l'agent lui a écrit au moins une fois (réponse dans un chat à deux avec lui, mail du
   titulaire où il est en to/cc, ou réponse dans une discussion après un de ses messages) ; une seule requête par appel.
-- **Sortie de `to-handle`** : `total` (à traiter + à valider), `states` (tous les comptes), `messages`, `to_confirm`,
-  `to_read` et `hidden` (une ligne : ce qui est masqué et comment le voir) ; chaque message porte `state`, `cause` et
-  `covered_by`. `--all` ajoute `informational` et `handled` ; `--why ID…` explique l'état de n'importe quel message, ouvert
-  ou non.
+- **`to-handle` par conversation** (visum#25, `noyau/conversations.py`, pur) : la liste commune regroupée par conversation,
+  une entrée chacune. Une conversation prend l'état le plus fort de ses messages ouverts (`to_handle`, `to_validate`,
+  `to_confirm`, `to_read`, puis les masqués) et va dans une section : `to_handle` (à traiter ou à valider),
+  `first_contacts` (tout message à traiter y vient d'un expéditeur avec qui le titulaire n'a jamais échangé), `to_confirm`,
+  `to_read` ; `--all` ajoute `informational` et `handled`. Dans une section : le plus urgent d'abord, puis le message en
+  attente le plus ancien. Au plus `--limit` (50) par section.
+- **Une entrée** : `conversation`, `title`, `channel_type`, `state`, `cause`, `messages` (nombre), `ids`,
+  `last_received_local`, `urgency`, `first_contact`, plus `to_validate` (ids), `covered_by` (à confirmer) et `to_confirm`
+  (ids des messages à confirmer d'une conversation rangée dans une section plus forte : c'est toujours à l'agent de
+  trancher). Les données portent aussi `total` (conversations à traiter, premiers contacts compris), `conversations`
+  (nombre par section), `states` (comptes de messages), `hidden`, `closed_by_replies` (depuis le point précédent) et
+  `cases` : les dossiers qui attendent le titulaire (`waiting_owner`) avec leur échéance en jours ouvrés
+  (`working_days_left`, négatif en retard). Hors `--json`, la commande affiche son propre écran (une ligne de résumé, puis
+  les sections) ; `--messages`, `--why` et `--checkpoint` gardent le rendu clé/valeur.
+- **`to-handle --awaiting-reply`** : les conversations dont le dernier message est du titulaire ou de l'assistant
+  (`last_word` : `owner` ou `assistant`, avec le `mode` de l'envoi s'il est tracé), dernier mot dans les 30 derniers jours
+  (`--since DATE` pour changer), le plus ancien d'abord, puis les dossiers en attente d'un tiers (`waiting_third_party`).
+  La colonne relance est l'échéance du dossier auquel la conversation appartient, la seule relance stockée aujourd'hui ;
+  une relance propre viendra avec #30. Les chats de notes et l'agenda sont écartés.
+- **`to-handle --messages`** : l'ancienne vue, une ligne par message (`messages`, `to_confirm`, `to_read`), chacun avec
+  `state`, `cause` et `covered_by`. `--why ID…` explique l'état de n'importe quel message, ouvert ou non.
 - **Classe de la source** (#27) : `other` d'un expéditeur inconnu -> `informational` (cause `promotion`) ; d'un expéditeur
   connu, elle ne masque jamais un message.
 - **Entrée réservée**, vide tant que son lot n'est pas livré : le niveau de suivi (`watch` -> `to_read`, `mute` ->
@@ -676,7 +693,7 @@ visum/                         point d'entrée public de la CLI (`visum`, `pytho
 assistant/noyau/               cœur pur (aucune entrée-sortie) :
                                  schema.py (migrations), depot.py (seul chemin d'écriture en base),
                                  regles.py, preflight.py, mail.py, agenda.py, chat.py, membres.py,
-                                 reactions.py, triage.py, echanges.py, style.py, tone.py, recherche.py, qualification.py,
+                                 reactions.py, triage.py, conversations.py, echanges.py, style.py, tone.py, recherche.py, qualification.py,
                                  apprentissage.py, fusion.py, inventaire.py, routage.py, espaces.py,
                                  emetteur.py, texte.py, temps.py, noms.py, versions.py, nouveautes.py
 assistant/connecteurs/         __init__.py (espaces, comptes, connecteur d'un compte), base.py (contrat),
