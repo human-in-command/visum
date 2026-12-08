@@ -46,8 +46,9 @@ How a change moves from an issue to `main` and then to GitHub. External contribu
 3. **Open the pull request** against `main` with `Closes #N` and a **normalized title** (checked by CI via `tools/release_notes.py`; with squash merge, the title becomes the commit on `main` and feeds GitHub Release notes):
    - `feat: <summary> (#N)` -> label `feature`
    - `fix: <summary> (#N)` -> label `fix`
-   - `feat!: <summary> (#N)` / `fix!: <summary> (#N)` -> label `breaking` (must include a non-empty `## Breaking` section in the pull request description stating what callers must do)
-   - `docs:`, `chore:`, `ci:`, `refactor:`, `test:` -> label `docs` or `internal` (issue number `(#N)` is optional; `!` is also supported and requires `## Breaking`)
+   - `perf: <summary> (#N)` -> label `perf`
+   - `feat!: <summary> (#N)` / `fix!: <summary> (#N)` / `perf!: <summary> (#N)` -> label `breaking` (must include a non-empty `## Breaking` section in the pull request description stating what callers must do)
+   - `refactor:`, `docs:`, `ci:`, `chore:`, `test:` -> label `docs` or `internal` (issue number `(#N)` is optional; `!` is also supported and requires `## Breaking`)
 
    The repository template (`.github/pull_request_template.md`) asks for the summary, issue link, CI result, and leak gate result. Run `python3 tools/leak_gate.py text` on the title and body first, and state any deviation from the issue.
 
@@ -55,7 +56,7 @@ How a change moves from an issue to `main` and then to GitHub. External contribu
    gh pr create --base main --title "feat: <summary> (#N)" --body-file <body.md>
    ```
 
-4. **Follow CI**: `gh pr checks <n> --watch`. CI checks the title and `## Breaking` section, sets the matching type label (`feature`, `fix`, `breaking`, `docs`, `internal`), and runs the checks. Editing the PR title or body re-triggers CI automatically. If it is red, read `gh run view --log-failed`, fix on the branch, and push again.
+4. **Follow CI**: `gh pr checks <n> --watch`. CI checks the title and `## Breaking` section, sets the matching type label (`feature`, `fix`, `perf`, `breaking`, `docs`, `internal`), and runs the checks. Editing the PR title or body re-triggers CI automatically. If it is red, read `gh run view --log-failed`, fix on the branch, and push again.
 5. **Review and merge**: the maintainer (project owner role) reviews the diff and CI result, requests changes on the pull request, and merges on GitHub. **An agent never merges its own pull request.** Release history is generated from merged pull requests on GitHub Releases rather than edited by hand.
 6. **Clean up** after the merge: `git worktree remove .worktrees/<topic>` and `git branch -d <topic>` (use `-D` after a squash merge).
 

@@ -32,6 +32,15 @@ class TestParseTitle(unittest.TestCase):
             "issue": 1,
         })
 
+        parsed, err = rn.parse_title("perf: index message lookup by channel (#24)")
+        self.assertIsNone(err)
+        self.assertEqual(parsed, {
+            "type": "perf",
+            "breaking": False,
+            "summary": "index message lookup by channel",
+            "issue": 24,
+        })
+
     def test_valid_breaking_titles(self):
         parsed, err = rn.parse_title("feat!: drop legacy pull wake-up (#8)")
         self.assertIsNone(err)
@@ -44,6 +53,12 @@ class TestParseTitle(unittest.TestCase):
         self.assertTrue(parsed["breaking"])
         self.assertEqual(parsed["type"], "fix")
         self.assertEqual(parsed["issue"], 12)
+
+        parsed, err = rn.parse_title("perf!: drop legacy unindexed scan (#25)")
+        self.assertIsNone(err)
+        self.assertTrue(parsed["breaking"])
+        self.assertEqual(parsed["type"], "perf")
+        self.assertEqual(parsed["issue"], 25)
 
         parsed, err = rn.parse_title("chore!: require Python 3.13")
         self.assertIsNone(err)
@@ -65,8 +80,15 @@ class TestParseTitle(unittest.TestCase):
         self.assertEqual(parsed["issue"], 59)
         self.assertEqual(parsed["summary"], "generate release notes from pull requests")
 
-    def test_feat_and_fix_require_issue_number(self):
-        for title in ("feat: add new command", "fix: avoid crash", "feat!: remove option", "fix!: change exit code"):
+    def test_feat_fix_and_perf_require_issue_number(self):
+        for title in (
+            "feat: add new command",
+            "fix: avoid crash",
+            "perf: speed up search",
+            "feat!: remove option",
+            "fix!: change exit code",
+            "perf!: replace cache format",
+        ):
             parsed, err = rn.parse_title(title)
             self.assertIsNone(parsed, title)
             self.assertIn("issue number", err)
@@ -140,6 +162,7 @@ class TestCheckPrAndLabels(unittest.TestCase):
         cases = [
             ("feat: add X (#1)", "", "feature"),
             ("fix: repair Y (#2)", "", "fix"),
+            ("perf: speed up Z (#5)", "", "perf"),
             ("docs: update guide", "", "docs"),
             ("chore: bump version", "", "internal"),
             ("ci: tighten check", "", "internal"),
@@ -147,6 +170,7 @@ class TestCheckPrAndLabels(unittest.TestCase):
             ("test: add pure test", "", "internal"),
             ("feat!: change CLI (#3)", "## Breaking\nUpdate callers.", "breaking"),
             ("fix!: change default (#4)", "## Breaking\nSet explicit option.", "breaking"),
+            ("perf!: replace cache (#6)", "## Breaking\nRebuild the cache.", "breaking"),
         ]
         for title, body, expected_label in cases:
             res = rn.check_pr(title, body)
@@ -266,6 +290,24 @@ class TestBuildChangelog(unittest.TestCase):
             "issue": 56,
             "title": "build legacy test fixtures from platform paths",
             "url": "https://github.com/example-org/example-repo/pull/58",
+        }])
+
+    def test_perf_entry_in_changelog(self):
+        prs = [
+            {
+                "number": 63,
+                "title": "perf: cache compiled regexes (#24)",
+                "html_url": "https://github.com/example-org/example-repo/pull/63",
+            },
+        ]
+        data = rn.build_changelog("v0.5.0", "v0.4.0", "2026-12-09", "example-org/example-repo", prs)
+        self.assertEqual(data["pull_requests"], [{
+            "number": 63,
+            "type": "perf",
+            "breaking": False,
+            "issue": 24,
+            "title": "cache compiled regexes",
+            "url": "https://github.com/example-org/example-repo/pull/63",
         }])
 
 
