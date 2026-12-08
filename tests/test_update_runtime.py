@@ -85,6 +85,36 @@ class TestCiVerdict(unittest.TestCase):
     def test_only_skipped_refused(self):
         self.assertFalse(ur.ci_verdict([("test", "completed", "skipped"), ("x", "completed", "neutral")])[0])
 
+    def test_deploy_ignored_by_default(self):
+        for status, conclusion in (("completed", "failure"), ("in_progress", None)):
+            runs = [("test", "completed", "success"), ("deploy", status, conclusion)]
+            self.assertEqual(ur.ci_verdict(runs), (True, None), (status, conclusion))
+
+    def test_ignored_check_alone_refused(self):
+        green, reason = ur.ci_verdict([("deploy", "completed", "success")])
+        self.assertFalse(green)
+        self.assertIn("no CI result", reason)
+
+    def test_ignored_check_does_not_mask_code_failure(self):
+        green, reason = ur.ci_verdict([("test", "completed", "failure"), ("deploy", "completed", "success")])
+        self.assertFalse(green)
+        self.assertIn("test", reason)
+
+    def test_empty_ignore_list_requires_deploy(self):
+        green, reason = ur.ci_verdict([("test", "completed", "success"), ("deploy", "completed", "failure")],
+                                      ignore_checks=())
+        self.assertFalse(green)
+        self.assertIn("deploy", reason)
+
+    def test_custom_ignored_checks(self):
+        runs = [("test", "completed", "success"), ("pages", "completed", "failure"), ("docs", "queued", None)]
+        self.assertEqual(ur.ci_verdict(runs, ignore_checks=("pages", "docs")), (True, None))
+
+    def test_parse_ignored_checks(self):
+        self.assertEqual(ur.parse_ignored_checks(None), ur.DEFAULT_IGNORED_CHECKS)
+        self.assertEqual(ur.parse_ignored_checks([""]), ())
+        self.assertEqual(ur.parse_ignored_checks(["deploy, pages", " docs "]), ("deploy", "pages", "docs"))
+
 
 class TestRepo(unittest.TestCase):
     def test_urls(self):

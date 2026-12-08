@@ -43,7 +43,7 @@ It stops on any doubt and reports what it did:
 1. refuses local changes in the runtime checkout;
 2. `git fetch --tags origin`, then picks the target (latest `vX.Y.Z` tag, or `origin/main` with `--main`);
 3. does nothing when the target is the current revision or behind it, refuses a target that is not a fast-forward;
-4. checks through the GitHub API that CI passed on that exact commit (every check run completed and successful, skipped or neutral; no failing or pending commit status), and refuses otherwise;
+4. checks through the GitHub API that CI passed on that exact commit (every non-ignored check run completed and successful, skipped or neutral, with at least one success; no failing or pending commit status), and refuses otherwise. The update depends only on checks that test the code: non-code check runs listed in `--ignore-check` (`deploy`, the GitHub Pages deployment, by default) are ignored. Pass `--ignore-check ''` to require every check run, or repeat/comma-separate `--ignore-check NAME` to customize the list. `.github/workflows/pages.yml` also queues Pages deployments (`cancel-in-progress: false`) so close merges on `main` do not cancel an in-flight deploy;
 5. `visum backup`, then `git merge --ff-only <target>`, then `visum state` (pending schema migrations apply);
 6. reports the old and the new revision (`--json` for a machine-readable report).
 
