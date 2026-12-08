@@ -516,33 +516,37 @@ class TestSendPathsCloseBurst(unittest.TestCase):
 
         for simuler in (True, False):
             con = _FakeCon()
-            with patch.object(se, "_connecteur", return_value=_Conn()), \
-                 patch.object(se, "_proposition", return_value=prop), \
-                 patch.object(se, "_message", return_value=(msg, canal)), \
-                 patch.object(se, "_mode", return_value=mode), \
-                 patch.object(se, "_types_garde", return_value=set()), \
-                 patch.object(se, "_garde", return_value=(["daniel@example.com"], [])), \
-                 patch.object(se, "_pieces", return_value=[]), \
-                 patch.object(se, "_destinataires", return_value="Daniel"), \
-                 patch.object(se, "_reserver", return_value=(7, 55, False)), \
-                 patch.object(se, "_journaliser"), \
-                 patch.object(se, "_chemin_journal", return_value="/tmp/fake-writes.log"), \
-                 patch.object(se, "marquer_canal_chaud"), \
-                 patch.object(se, "clore_rafale_envoi", return_value=[101, 102]) as mock_close, \
-                 patch.object(depot, "un", side_effect=fake_un), \
-                 patch.object(depot, "tous", return_value=[{"id": 1}]), \
-                 patch.object(depot, "reglage", return_value="0"), \
-                 patch.object(depot, "transaction", fake_tx), \
-                 patch.object(depot, "modifier"), \
-                 patch.object(depot, "ajouter_etat"), \
-                 patch.object(depot, "lier"), \
-                 patch.object(paroles, "verification", return_value="none"), \
-                 patch.object(registre, "systeme", return_value="m365"), \
-                 patch.object(sr, "interlocuteurs", return_value=[{"personne_id": 2}]), \
-                 patch.object(sp, "verifier", return_value=(pf, [])), \
-                 patch.object(sp, "engagement_du_mandat", return_value=False), \
-                 patch.object(sp, "controle_bouge", return_value={"refus": [], "nouveaux": []}), \
-                 patch.object(sp, "autorisation_envoi", return_value="AUTH"):
+            with contextlib.ExitStack() as stack:
+                mock_close = stack.enter_context(patch.object(se, "clore_rafale_envoi", return_value=[101, 102]))
+                for cm in (
+                    patch.object(se, "_connecteur", return_value=_Conn()),
+                    patch.object(se, "_proposition", return_value=prop),
+                    patch.object(se, "_message", return_value=(msg, canal)),
+                    patch.object(se, "_mode", return_value=mode),
+                    patch.object(se, "_types_garde", return_value=set()),
+                    patch.object(se, "_garde", return_value=(["daniel@example.com"], [])),
+                    patch.object(se, "_pieces", return_value=[]),
+                    patch.object(se, "_destinataires", return_value="Daniel"),
+                    patch.object(se, "_reserver", return_value=(7, 55, False)),
+                    patch.object(se, "_journaliser"),
+                    patch.object(se, "_chemin_journal", return_value="/tmp/fake-writes.log"),
+                    patch.object(se, "marquer_canal_chaud"),
+                    patch.object(depot, "un", side_effect=fake_un),
+                    patch.object(depot, "tous", return_value=[{"id": 1}]),
+                    patch.object(depot, "reglage", return_value="0"),
+                    patch.object(depot, "transaction", fake_tx),
+                    patch.object(depot, "modifier"),
+                    patch.object(depot, "ajouter_etat"),
+                    patch.object(depot, "lier"),
+                    patch.object(paroles, "verification", return_value="none"),
+                    patch.object(registre, "systeme", return_value="m365"),
+                    patch.object(sr, "interlocuteurs", return_value=[{"personne_id": 2}]),
+                    patch.object(sp, "verifier", return_value=(pf, [])),
+                    patch.object(sp, "engagement_du_mandat", return_value=False),
+                    patch.object(sp, "controle_bouge", return_value={"refus": [], "nouveaux": []}),
+                    patch.object(sp, "autorisation_envoi", return_value="AUTH"),
+                ):
+                    stack.enter_context(cm)
                 res = se.cmd_envoyer(con, {"proposition": 7, "preflight": "PF-1", "simuler": simuler}, _ctx())
             if simuler:
                 mock_close.assert_not_called()
@@ -588,36 +592,40 @@ class TestSendPathsCloseBurst(unittest.TestCase):
         detail = {"daniel@example.com": {"adresse": "daniel@example.com", "personne_id": 2, "nom": "Daniel"}}
         for simuler in (True, False):
             con = _FakeCon()
-            with patch.object(sm, "_message_mail", return_value=(msg, canal)), \
-                 patch.object(sm, "_connecteur_pour", return_value=(_MailConn(), "m365", None)), \
-                 patch.object(sm, "resoudre_listes", return_value=(["daniel@example.com"], [], detail)), \
-                 patch.object(sm, "adresses_de_titulaire", return_value=(["owner@example.com"], "example.com")), \
-                 patch.object(sm, "reglages", return_value=([], [])), \
-                 patch.object(sm, "inspecter_pieces", return_value=([], {}, [])), \
-                 patch.object(sm, "mode_mail", return_value=mode), \
-                 patch.object(sm, "_incertain", return_value=None), \
-                 patch.object(sm, "_appels_prevus", return_value=[]), \
-                 patch.object(se, "_proposition", return_value=prop), \
-                 patch.object(se, "_pieces", return_value=[]), \
-                 patch.object(se, "_journaliser"), \
-                 patch.object(se, "_chemin_journal", return_value="/tmp/fake-writes.log"), \
-                 patch.object(se, "clore_rafale_envoi", return_value=[201, 202]) as mock_close, \
-                 patch.object(depot, "un", side_effect=fake_un), \
-                 patch.object(depot, "reglage", return_value="0"), \
-                 patch.object(depot, "transaction", fake_tx), \
-                 patch.object(depot, "inserer", return_value=77), \
-                 patch.object(depot, "modifier"), \
-                 patch.object(depot, "ajouter_etat"), \
-                 patch.object(depot, "lier"), \
-                 patch.object(paroles, "verification", return_value="none"), \
-                 patch.object(registre, "systeme", return_value="m365"), \
-                 patch.object(mp, "verifier_liaison", return_value=[]), \
-                 patch.object(sp, "verifier", return_value=(pf, [])), \
-                 patch.object(sp, "engagement_du_mandat", return_value=False), \
-                 patch.object(sp, "controle_bouge", return_value={"refus": [], "nouveaux": []}), \
-                 patch.object(sp, "autorisation_envoi", return_value="AUTH"), \
-                 patch.object(sp, "consommer"), \
-                 patch.object(connecteurs, "avec_compte", fake_compte):
+            with contextlib.ExitStack() as stack:
+                mock_close = stack.enter_context(patch.object(se, "clore_rafale_envoi", return_value=[201, 202]))
+                for cm in (
+                    patch.object(sm, "_message_mail", return_value=(msg, canal)),
+                    patch.object(sm, "_connecteur_pour", return_value=(_MailConn(), "m365", None)),
+                    patch.object(sm, "resoudre_listes", return_value=(["daniel@example.com"], [], detail)),
+                    patch.object(sm, "adresses_de_titulaire", return_value=(["owner@example.com"], "example.com")),
+                    patch.object(sm, "reglages", return_value=([], [])),
+                    patch.object(sm, "inspecter_pieces", return_value=([], {}, [])),
+                    patch.object(sm, "mode_mail", return_value=mode),
+                    patch.object(sm, "_incertain", return_value=None),
+                    patch.object(sm, "_appels_prevus", return_value=[]),
+                    patch.object(se, "_proposition", return_value=prop),
+                    patch.object(se, "_pieces", return_value=[]),
+                    patch.object(se, "_journaliser"),
+                    patch.object(se, "_chemin_journal", return_value="/tmp/fake-writes.log"),
+                    patch.object(depot, "un", side_effect=fake_un),
+                    patch.object(depot, "reglage", return_value="0"),
+                    patch.object(depot, "transaction", fake_tx),
+                    patch.object(depot, "inserer", return_value=77),
+                    patch.object(depot, "modifier"),
+                    patch.object(depot, "ajouter_etat"),
+                    patch.object(depot, "lier"),
+                    patch.object(paroles, "verification", return_value="none"),
+                    patch.object(registre, "systeme", return_value="m365"),
+                    patch.object(mp, "verifier_liaison", return_value=[]),
+                    patch.object(sp, "verifier", return_value=(pf, [])),
+                    patch.object(sp, "engagement_du_mandat", return_value=False),
+                    patch.object(sp, "controle_bouge", return_value={"refus": [], "nouveaux": []}),
+                    patch.object(sp, "autorisation_envoi", return_value="AUTH"),
+                    patch.object(sp, "consommer"),
+                    patch.object(connecteurs, "avec_compte", fake_compte),
+                ):
+                    stack.enter_context(cm)
                 args = {
                     "message": 203, "proposition": 9, "to": ["daniel@example.com"],
                     "texte": "Got it.", "preflight": "PF-2", "simuler": simuler,
