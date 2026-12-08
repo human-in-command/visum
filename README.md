@@ -384,7 +384,7 @@ Every code, its family, exit code and fix: [`docs/ERRORS.md`](docs/ERRORS.md) (g
 
 | Phase | Command | Guarantee |
 |---|---|---|
-| **Session bootstrap** | `visum welcome --json` | Pure read — loads role state, active mandates, pending wake-ups, decisions, lessons, and open pre-flights. |
+| **Session bootstrap** | `visum welcome --json` | Loads role state, active mandates, pending wake-ups, decisions, lessons, open pre-flights, and `new_since` after an upgrade (records the last welcomed version once; `--short` is pure read). |
 | **Inspect inbox** | `visum to-handle --json` · `visum exchanges --person <person> --json` | Pure read — never mutates database state or marks messages read remotely. |
 | **Hybrid search** | `visum search "<query>" --json` | Pure read — fuses SQLite FTS5 + local ONNX vectors across memory and exchanges. |
 | **Propose to owner** | `visum propose <message-id> --text "..." --json` | Freezes mode, transitions message to `propose`, awaits the owner's approval. |
