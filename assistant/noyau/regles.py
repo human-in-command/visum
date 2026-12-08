@@ -992,6 +992,30 @@ def couvrant_de_raison(raison):
     return int(m.group(1)) if m else None
 
 
+def couverts_depuis(lignes, borne):
+    """Messages closed by a covering owner reply since `borne` (UTC ISO) and still closed (pur, visum#80).
+    `lignes` : one row per message with its current `statut` and its latest status row (`raison`, `le`). A message
+    reopened since (`to_reply` or any later status) is left out: its latest status is no longer the closure.
+    Returns the rows, oldest closure first, each with `couvert_par` (the covering message id)."""
+    b = temps.analyser(borne) if borne else None
+    sortie = []
+    for r in lignes or ():
+        couvrant = couvrant_de_raison(r.get("raison"))
+        if r.get("statut") != "clos" or couvrant is None or not r.get("le"):
+            continue
+        if b is not None and temps.analyser(r["le"]) <= b:
+            continue
+        sortie.append(dict(r, couvert_par=couvrant))
+    return sorted(sortie, key=lambda r: (temps.analyser(r["le"]), r.get("message_id") or 0))
+
+
+def ligne_couverts(n, depuis_local):
+    """The checkpoint / welcome line `N message(s) closed by your replies since <date>`, None when N = 0 (pur)."""
+    if not n:
+        return None
+    return i18n.t("msg.regles.closed_by_owner_replies", n=n, depuis=depuis_local)
+
+
 def _normaliser_phrase(texte):
     """Minuscules, sans accents, apostrophes droites, espaces réduits : « Je reviens vers toi » = « je reviens  vers toi »."""
     t = unicodedata.normalize("NFKD", str(texte or "")).replace("’", "'").replace("‘", "'").replace("`", "'")
