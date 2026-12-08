@@ -2,6 +2,16 @@
 
 Thank you for your interest in contributing to **Visum** ([github.com/human-in-command/visum](https://github.com/human-in-command/visum)).
 
+## Organization Guide & Tracking
+
+Visum follows the [Human in Command contribution guide](https://github.com/human-in-command/.github/blob/main/CONTRIBUTING.md) and [AI contribution policy](https://github.com/human-in-command/.github/blob/main/AI_POLICY.md), and inherits the organization's issue and pull request templates from [`human-in-command/.github`](https://github.com/human-in-command/.github):
+
+- **Work tracking**: bugs, features, and tasks are tracked in [GitHub Issues](https://github.com/human-in-command/visum/issues) (single source of truth).
+- **Commits**: write commit messages in English and reference the issue (`#N: short summary`), and link pull requests with `Closes #N`.
+- **Pre-1.0 policy**: no compatibility aliases — see the organization guide for details.
+
+The sections below cover the rules specific to Visum.
+
 ## Core Principles
 
 - **Python 3.12+ standard library only** for the core application (`assistant/`). Do not add mandatory third-party runtime dependencies.
