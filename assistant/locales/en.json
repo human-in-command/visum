@@ -1530,6 +1530,7 @@
   "msg.style.text_expected": "{champ}: text expected",
   "msg.style.too_long": "{champ}: {n} characters, {max} at most",
   "msg.style.unknown_field": "unknown field \"{champ}\"",
+  "msg.tone.alert_warning": "tone alert (score {score} >= {threshold}, features: {features}): this draft's form departs from the owner's usual style in this channel type (non-blocking)",
   "arg.apprentissage ignorer.raison": "reason for ignoring",
   "arg.apprentissage reporter.jours": "snooze duration in days (default: 14)",
   "arg.apprentissage reporter.raison": "reason for the snooze",

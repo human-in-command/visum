@@ -89,7 +89,7 @@ Tout vit dans une seule base SQLite privée (`0600` sous POSIX, ACL réservées 
 Toute écriture vers l'extérieur — message, réaction, mail ou changement d'agenda — doit franchir une **porte cryptographique en trois temps**, appliquée en Python pur :
 
 1. **Ouvrir le pre-flight** — déclare le canal, les destinataires, le sujet, et si le message engage le titulaire (`--commitment yes|no`). Visum résout la matrice d'action (`never`, `propose` ou `auto`), charge les mandats actifs, le style d'écriture validé, les échanges récents tous canaux confondus, et photographie le fil et les membres du groupe.
-2. **Confirmer et sceller (SHA-256)** — calcule et verrouille l'**empreinte SHA-256** du texte exact qui partira (usage unique, valable 20 minutes), et refuse s'il reste une alerte bloquante ou un engagement non autorisé.
+2. **Confirmer et sceller (SHA-256)** — calcule et verrouille l'**empreinte SHA-256** du texte exact qui partira (usage unique, valable 20 minutes), exécute une **alerte de ton** non bloquante (`tone_check`) si la forme du brouillon s'écarte nettement de votre style habituel dans ce type de discussion, et refuse s'il reste une alerte bloquante ou un engagement non autorisé.
 3. **Exécuter, avec revérification en direct** — avant de toucher la moindre API externe, Visum vérifie :
    - la **correspondance SHA-256** octet par octet (toute retouche silencieuse après l'accord est refusée),
    - l'**accord du titulaire** (`--approval`) : déclaré par l'agent et enregistré tel quel par défaut ; vérifié sur un vrai message du titulaire quand `[approval] verify` est activé,

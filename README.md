@@ -89,7 +89,7 @@ Everything lives in a single private SQLite database (`0600` on POSIX, user-SID-
 Every outbound write — message, reaction, email, or calendar change — must pass a **three-stage cryptographic gate** enforced in pure Python:
 
 1. **Open Pre-Flight** — Declares channel, recipients, topic, and whether the message commits the owner (`--commitment yes|no`). Visum resolves the action matrix (`never`, `propose`, or `auto`), loads active mandates, validated writing style, recent cross-channel exchanges, and snapshots the thread & group members.
-2. **Confirm & Seal (SHA-256)** — Computes and locks the **SHA-256 digest** of the exact outbound text (single-use, 20-minute TTL) and rejects unresolved blocking alerts or unauthorized commitments.
+2. **Confirm & Seal (SHA-256)** — Computes and locks the **SHA-256 digest** of the exact outbound text (single-use, 20-minute TTL), runs a non-blocking **draft tone check** (`tone_check`) warning if the draft's form clearly departs from your usual style in that channel type, and rejects unresolved blocking alerts or unauthorized commitments.
 3. **Execute + Live Re-Check** — Before touching any external API, Visum verifies:
    - Byte-for-byte **SHA-256 match** (any silent edit after approval is refused),
    - the **owner's approval** (`--approval`): declared by the agent and recorded as given by default; checked against a real message from the owner when `[approval] verify` is on,

@@ -7,7 +7,7 @@ How code is organized in Visum, where each kind of logic belongs, and how to tes
 | Path | What it is | Read first |
 |---|---|---|
 | `visum/` | Public CLI entry point (`visum`, `python3 -m visum`) | [docs/REFERENCE.md](../docs/REFERENCE.md) |
-| `assistant/noyau/` | Pure functional core: guardrails (`regles.py`, `preflight.py`), domain logic (`mail.py`, `agenda.py`, `chat.py`, `style.py`, `recherche.py`, `routage.py`), schema migrations (`schema.py`), sole DB write layer (`depot.py`) | [docs/REFERENCE.md](../docs/REFERENCE.md#code-map) |
+| `assistant/noyau/` | Pure functional core: guardrails (`regles.py`, `preflight.py`), domain logic (`mail.py`, `agenda.py`, `chat.py`, `style.py`, `tone.py`, `recherche.py`, `routage.py`), schema migrations (`schema.py`), sole DB write layer (`depot.py`) | [docs/REFERENCE.md](../docs/REFERENCE.md#code-map) |
 | `assistant/connecteurs/` | Connector contract (`base.py`), registry (`registre.py`), multi-space/multi-account resolution (`__init__.py`), built-in adapters (`m365/`, `gmail/`, `imap/`, `demo/`) | [connectors](connectors.md) |
 | `assistant/routeurs/` | Modular topic-to-repository routers (`registre.py`, `base.py`, `commande.py`) | [docs/REFERENCE.md](../docs/REFERENCE.md#routing-who-handles-a-topic) |
 | `assistant/` | CLI parser (`cli.py`), command handlers (`services_*.py`), collection (`collecte.py`), approvals (`paroles.py`), notifications/bridge (`notification.py`, `pont.py`), error catalogue (`erreurs.py`), i18n (`i18n.py`, `locales/`), platform helpers (`plateforme.py`) | [docs/REFERENCE.md](../docs/REFERENCE.md) |

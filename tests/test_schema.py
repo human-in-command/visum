@@ -137,7 +137,7 @@ TABLES = {
     'proposition': (
         'id', 'cree_le', 'message_id', 'canal_id', 'destinataires', 'texte', 'options', 'regle_mode_id',
         'envoi_calcule', 'marque_calculee', 'jugement_auto', 'jugement_raison', 'action', 'canal_fil', 'canal_msg',
-        'etat'
+        'etat', 'tone_check'
     ),
     'reglage': ('id', 'cree_le', 'cle', 'valeur', 'maj_le', 'parole_id'),
     'regle_mode': (
@@ -451,6 +451,7 @@ class TestReconnaitre(unittest.TestCase):
                 ((23, t032), ("chaine", 23)),
                 ((25, set(TABLES)), ("chaine", 25)),
                 ((26, set(TABLES)), ("chaine", 26)),
+                ((27, set(TABLES)), ("chaine", 27)),
         ):
             self.assertEqual(schema.reconnaitre(version, tables), attendu, (version, len(tables)))
 

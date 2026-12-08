@@ -10,7 +10,7 @@ import re
 
 from . import i18n, paroles
 from .erreurs import ErreurUsage, Refus
-from .noyau import depot, style
+from .noyau import depot, style, tone
 from .services_memoire import apercu, resoudre_personne, trouver, trouver_sujet
 from .services_regles import trouver_groupe
 
@@ -121,6 +121,43 @@ def resoudre_pour(con, personne_id, canal_id=None, canal_type=None, sujet_id=Non
     """Lecture pure pour le pre-flight : style applicable (module pur) à une personne / un canal / un sujet."""
     return style.resoudre_style(lignes_en_cours(con),
                                 contexte_depuis_base(con, personne_id, canal_id, canal_type, sujet_id))
+
+
+def textes_titulaire_canal_type(con, canal_type, espace_id=None, limite=200):
+    """Recent message bodies written by the owner in channels of `canal_type` (read-only).
+
+    Excludes `assistant` and `assistant_presume` messages so agent drafts never bias the owner's reference.
+    Isolated by `espace_id` when set.
+    """
+    sql = (
+        "SELECT m.corps_texte FROM message m JOIN canal c ON c.id=m.canal_id "
+        "WHERE c.type=? AND (m.emetteur='titulaire' OR (m.emetteur IS NULL AND m.de_titulaire=1)) "
+        "AND m.corps_texte IS NOT NULL AND TRIM(m.corps_texte)<>''"
+    )
+    params = [canal_type]
+    if espace_id is not None:
+        sql += " AND c.espace_id=?"
+        params.append(espace_id)
+    sql += " ORDER BY m.recu_le DESC LIMIT ?"
+    params.append(limite)
+    return [r["corps_texte"] for r in depot.tous(con, sql, tuple(params))]
+
+
+def verifier_ton(con, texte, canal, styles=None, personne_ids=None, sujet_id=None):
+    """Evaluate a draft's form against the owner's past messages in the same channel type (read-only, never blocks).
+
+    Returns a `tone_check` dict or None for channels where drafting on the owner's behalf does not apply
+    (`notes`, `agenda`).
+    """
+    if not canal or canal.get("type") in ("notes", "agenda"):
+        return None
+    historique = textes_titulaire_canal_type(con, canal["type"], espace_id=canal.get("espace_id"))
+    if styles is None and personne_ids:
+        styles = [
+            resoudre_pour(con, pid, canal["id"], canal["type"], sujet_id)
+            for pid in personne_ids
+        ]
+    return tone.evaluer_ton(texte, canal_type=canal["type"], historique=historique, styles=styles)
 
 
 def trouver_canal(con, ref):

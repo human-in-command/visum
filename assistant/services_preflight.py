@@ -15,7 +15,7 @@ from . import services_regles as sr
 from . import services_style as ss
 from .connecteurs import base, registre
 from .erreurs import ErreurExterne, ErreurUsage, Refus
-from .noyau import depot, preflight as pf, recherche as rch, regles, temps
+from .noyau import depot, preflight as pf, recherche as rch, regles, temps, tone
 from .noyau import chat as chatpur, emetteur as em
 from .services_memoire import (apercu, historique_decisions, historique_personnes, historique_style,
                                p, resoudre_personne, trouver, _parole_ligne)
@@ -822,6 +822,14 @@ def cmd_confirmer(con, args, ctx):
     # un groupe sans garde relit ses membres une dernière fois et lie leur empreinte à la confirmation ;
     # un membre apparu ensuite (entre ici et l'envoi) = refus à l'envoi
     canal_pf = depot.un(con, "SELECT * FROM canal WHERE id=?", (ligne["canal_id"],))
+    tone_check = None
+    if ligne["action"] in ("message", "mail") and canal_pf is not None:
+        tone_check = ss.verifier_ton(con, texte, canal_pf, styles=contexte.get("style"))
+        if tone_check is not None:
+            contexte["tone_check"] = tone_check
+            alerte_ton = tone.avertissement(tone_check)
+            if alerte_ton:
+                ctx.avertir(alerte_ton)
     a_confirmer_pf = membres_a_confirmer(con, canal_pf, ligne["action"])
     membres_confirmes = None
     if a_confirmer_pf:
@@ -857,6 +865,7 @@ def cmd_confirmer(con, args, ctx):
             ctx.avertir(services_envoi.controle_taille_teams(html)[1])
     return {**({"mail": rendu_mail} if rendu_mail else {}), **rendu_teams,
             **({"membres_confirmes": membres_confirmes} if a_confirmer_pf else {}),
+            **({"tone_check": tone_check} if tone_check is not None else {}),
             "reference": libelle_reference(ligne["id"]), "etat": "confirme", "expire_paris": p(ligne["expire_le"]),
             "texte_sha256": sha, "taille": len(texte), "action": ligne["action"],
             "suite": i18n.m("msg.services_preflight.next_mail_send", operation=i18n.nom_en("commands", ligne["mail_operation"]),

@@ -14,11 +14,11 @@ import re
 import sqlite3
 from datetime import timedelta
 
-from . import i18n, notification, paroles, plateforme, services_preflight as sp, services_regles as sr
+from . import i18n, notification, paroles, plateforme, services_preflight as sp, services_regles as sr, services_style as ss
 from .connecteurs import registre
 from .connecteurs.base import ErreurConnecteur, ErreurEnvoiIncertain
 from .erreurs import ErreurExterne, ErreurUsage, Refus
-from .noyau import depot, preflight as pfl, recherche as rch, regles, temps, texte as mise_en_forme
+from .noyau import depot, preflight as pfl, recherche as rch, regles, temps, texte as mise_en_forme, tone
 
 CONNECTEUR = None   # module connecteur de remplacement (tests, essais) ; sinon le connecteur actif du registre
 JOURNAL_ECRITURES = plateforme.chemin_ecritures_log()   # Windows : %LOCALAPPDATA%\\m365\\ecritures.log
@@ -182,7 +182,7 @@ def lignes_rafale(precedents):
 
 
 def composer_question(prop_id, message, canal_titre, destinataires, texte, mode, jugement, raison, precedents=None,
-                      membres_groupe=None):
+                      membres_groupe=None, tone_check=None):
     """Texte de l'the owner control channel posée au titulaire (rien de secret ; aperçu du message reçu, réponse proposée).
     `membres_groupe` : membres relus de la discussion de groupe sans garde, pour que le titulaire voie à
     qui l'on répond (rien d'autre ne les montre dans la question)."""
@@ -207,6 +207,9 @@ def composer_question(prop_id, message, canal_titre, destinataires, texte, mode,
         i18n.t("msg.services_envoi.question_mode", envoi=i18n.valeur(mode["envoi"]),
                marque=i18n.valeur(mode["marque"]), regle=regle),
     ]
+    alerte_ton = tone.avertissement(tone_check)
+    if alerte_ton:
+        lignes.append(alerte_ton)
     return "\n".join(lignes)
 
 
@@ -282,6 +285,11 @@ def _proposition(con, pid):
     p = depot.un(con, "SELECT * FROM proposition WHERE id=?", (pid,))
     if not p:
         raise ErreurUsage(i18n.t("msg.services_envoi.proposal_not_found", id=pid), code="proposition_introuvable")
+    if isinstance(p.get("tone_check"), str) and p["tone_check"].strip():
+        try:
+            p = dict(p, tone_check=json.loads(p["tone_check"]))
+        except ValueError:
+            pass
     return p
 
 
@@ -302,10 +310,12 @@ def cmd_registre_noter(con, args, ctx):
     return {"proposition": _proposition(con, prop_id), "mode": {k: mode[k] for k in ("envoi", "marque", "regle_mode_id")}}
 
 
-def _reutiliser_ou_creer(con, ctx, message, canal, mode, texte, options, jugement, raison, action):
+def _reutiliser_ou_creer(con, ctx, message, canal, mode, texte, options, jugement, raison, action, tone_check=None):
     valeurs = {"texte": texte, "options": _json_ou_none(options), "regle_mode_id": mode["regle_mode_id"],
                "envoi_calcule": mode["envoi"], "marque_calculee": mode["marque"],
                "jugement_auto": jugement, "jugement_raison": raison, "action": action}
+    if tone_check is not None:
+        valeurs["tone_check"] = json.dumps(tone_check, ensure_ascii=False)
     ancienne = depot.un(con, "SELECT * FROM proposition WHERE message_id=? AND action='rien' AND etat='ouverte' "
                              "ORDER BY id DESC LIMIT 1", (message["id"],))
     if ancienne:
@@ -382,10 +392,16 @@ def cmd_proposer(con, args, ctx):
         ctx.avertir(i18n.t("msg.services_envoi.proposed_despite_reaction", reactions=phrase_reactions(reac)))
     for w in avertissements_texte(texte):
         ctx.avertir(w)
+    inter_ids = [i["personne_id"] for i in sr.interlocuteurs(con, canal, message) if i["personne_id"] is not None]
+    tone_check = ss.verifier_ton(con, texte, canal, personne_ids=inter_ids, sujet_id=message.get("sujet_id"))
+    if tone_check is not None:
+        alerte_ton = tone.avertissement(tone_check)
+        if alerte_ton:
+            ctx.avertir(alerte_ton)
     options = args.get("options") or list(OPTIONS_DEFAUT)
     with depot.transaction(con):
         prop_id = _reutiliser_ou_creer(con, ctx, message, canal, mode, texte, options, args["jugement"],
-                                       args["raison"], "propose")
+                                       args["raison"], "propose", tone_check=tone_check)
         depot.ajouter_etat(con, "message_statut", "message_id", message["id"], "propose", par=ctx.par,
                            raison=i18n.t("msg.services_envoi.status_reason_proposal", id=prop_id), le=ctx.maintenant())
         for m in precedents:        # les messages précédents de la rafale sont couverts par la même proposition
@@ -394,6 +410,7 @@ def cmd_proposer(con, args, ctx):
                                    raison=i18n.t("msg.services_envoi.status_reason_burst", id=prop_id), le=ctx.maintenant())
     prop = _proposition(con, prop_id)
     sortie = {"proposition": prop, "mode": {k: mode[k] for k in ("envoi", "marque", "regle_mode_id", "explication")},
+              **({"tone_check": tone_check} if tone_check is not None else {}),
               "bridge": None}
     if note_rafale or precedents:
         sortie["rafale"] = {"note": note_rafale, "message_vise": message["id"],
@@ -401,7 +418,8 @@ def cmd_proposer(con, args, ctx):
     if args.get("sans_pont"):
         return sortie
     texte_q = composer_question(prop_id, message, canal.get("titre"), prop["destinataires"], texte, mode,
-                                args["jugement"], args["raison"], precedents, membres_groupe=membres_groupe)
+                                args["jugement"], args["raison"], precedents, membres_groupe=membres_groupe,
+                                tone_check=tone_check)
     resume = i18n.t("msg.services_envoi.question_summary", id=prop_id, apercu=apercu(
         message.get("objet") or message.get("auteur_nom") or i18n.t("msg.services_envoi.reply_fallback"), 60))
     try:
