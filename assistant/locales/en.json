@@ -1752,7 +1752,7 @@
   "grp.routage": "routing (who handles a topic): active router and coverage",
   "grp.style": "the owner's writing style: resolve, seed, import, validate",
   "grp.sujet": "topics: list, set, link to a repository",
-  "grp.urgence": "urgency rules: list, set, remove",
+  "grp.urgence": "alias of the follow-up rules at level urgent, checkpoint or mute",
   "label.table.dossier": "case",
   "label.table.journal": "log entry",
   "label.table.message": "message",
@@ -1876,5 +1876,6 @@
   "arg.suivi poser.sujet": "axis topic: a topic (id, slug or label)",
   "arg.suivi poser.compte": "axis account: an account (id, slug or identifier)",
   "arg.suivi poser.type-source": "axis source_type: a channel type, or other / primary (source classification)",
-  "arg.suivi poser.niveau": "urgent, follow, checkpoint, watch or mute"
+  "arg.suivi poser.niveau": "urgent, follow, checkpoint, watch or mute",
+  "grp.suivi": "follow-up rules: what the owner wants to see, at five levels (urgent, follow, checkpoint, watch, mute)"
 }

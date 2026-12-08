@@ -15,7 +15,7 @@ from assistant.noyau import depot, schema
 
 # sha256 of the schema Visum 0.3.2 shipped (its `MIGRATIONS[1]`): MIGRATIONS[BASE] must stay that text, byte for byte.
 EMPREINTE_0_3_2 = "963068f56fc339d095c39dfcf25ebe2676e2e89a7aafaa170ac0ca8506a13d20"
-TABLES_AJOUTEES_APRES_0_3_2 = {"secret", "depot_poste", "depot_agent", "sujet_depot"}
+TABLES_AJOUTEES_APRES_0_3_2 = {"secret", "depot_poste", "depot_agent", "sujet_depot", "follow_rule"}
 
 TABLES = {
     'agenda_lien': (

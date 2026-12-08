@@ -1752,7 +1752,7 @@
   "grp.routage": "routage (qui gère un sujet) : routeur actif et couverture",
   "grp.style": "style du titulaire : résoudre, amorcer, importer, valider",
   "grp.sujet": "sujets : lister, poser, relier à un dépôt",
-  "grp.urgence": "règles d'urgence : lister, poser, retirer",
+  "grp.urgence": "alias des règles de suivi de niveau urgent, checkpoint ou mute",
   "label.table.dossier": "dossier",
   "label.table.journal": "journal",
   "label.table.message": "message",
@@ -1876,5 +1876,6 @@
   "arg.suivi poser.sujet": "axe topic : un sujet (id, slug ou libellé)",
   "arg.suivi poser.compte": "axe account : un compte (id, slug ou identifiant)",
   "arg.suivi poser.type-source": "axe source_type : un type de discussion, ou other / primary (classement de la source)",
-  "arg.suivi poser.niveau": "urgent, follow, checkpoint, watch ou mute"
+  "arg.suivi poser.niveau": "urgent, follow, checkpoint, watch ou mute",
+  "grp.suivi": "règles de suivi : ce que le titulaire veut voir, à cinq niveaux (urgent, follow, checkpoint, watch, mute)"
 }
