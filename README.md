@@ -249,7 +249,7 @@ Your database, configuration and tokens live outside the program, in your profil
 - **uv / pipx, installed from git**: `uv tool upgrade visum` or `pipx upgrade visum`. **Installed from a wheel**: `pipx install --force visum-<new version>-py3-none-any.whl` (or `uv tool install --force …`).
 - **Docker**: `docker pull ghcr.io/human-in-command/visum:latest`.
 
-Visum never checks for updates by itself (no network call you did not ask for): watch the repository's releases on GitHub to be notified. Read [CHANGELOG.md](CHANGELOG.md) before upgrading across a minor version (`0.x`): it lists command-line changes.
+Visum never checks for updates by itself (no network call you did not ask for): watch the repository's releases on GitHub to be notified. Read the [GitHub Releases](https://github.com/human-in-command/visum/releases) notes before upgrading across a minor version (`0.x`): they list command-line and breaking changes.
 
 ### 2. Try it without connecting an account
 
