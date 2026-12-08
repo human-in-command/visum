@@ -146,10 +146,13 @@ class TestCollectTeamChannels(unittest.TestCase):
         self.assertEqual(ids, ["m-new", "r-1"])
         self.assertEqual(res["messages"][1]["repond_a_ref"], "m-new")
         self.assertEqual(res["messages"][0]["objet"], "Release")
-        # Only channel with messages is emitted in canaux; all 3 get cursors
-        self.assertEqual(len(res["canaux"]), 1)
-        self.assertEqual(res["canaux"][0]["type"], "canal_equipe")
-        self.assertEqual(res["canaux"][0]["titre"], "Core / General")
+        # All 3 discovered channels (including empty ones) are emitted in canaux and get cursors
+        self.assertEqual(len(res["canaux"]), 3)
+        by_ref = {c["ref"]: c for c in res["canaux"]}
+        self.assertEqual(by_ref["t1/c-std"]["type"], "canal_equipe")
+        self.assertEqual(by_ref["t1/c-std"]["titre"], "Core / General")
+        self.assertEqual(by_ref["t1/c-priv"]["titre"], "Core / Private")
+        self.assertEqual(by_ref["t1/c-shared"]["titre"], "Core / Shared")
         self.assertEqual(set(res["curseurs"]["canaux_equipe"].keys()), {"t1/c-std", "t1/c-priv", "t1/c-shared"})
         self.assertEqual(res["curseurs"]["canaux_equipe"]["t1/c-std"], ["2026-12-05T11:00:00Z", "r-1"])
         self.assertNotIn("canaux_equipe_incomplet", res["curseurs"])
@@ -275,6 +278,28 @@ class TestCollectTeamChannels(unittest.TestCase):
         # Forced -> runs immediately
         self._run(fake, curseurs=cur, options={"canaux_equipe_intervalle_min": 5, "forcer_canaux_equipe": True})
         self.assertEqual(fake.calls, ["/me/joinedTeams"])
+
+    def test_empty_channel_registered_and_not_duplicated(self):
+        fake = FakeGraph({
+            "/me/joinedTeams": {"value": [{"id": "t1", "displayName": "Operations"}]},
+            "/teams/t1/channels": {"value": [
+                {"id": "c-empty", "displayName": "Announcements", "membershipType": "standard"},
+                {"id": "c-empty", "displayName": "Announcements", "membershipType": "standard"},
+            ]},
+            "/teams/t1/channels/c-empty/messages?$top=50": {"value": []},
+        })
+        res1 = self._run(fake)
+        self.assertEqual(res1["messages"], [])
+        self.assertEqual(len(res1["canaux"]), 1)
+        self.assertEqual(res1["canaux"][0]["ref"], "t1/c-empty")
+        self.assertEqual(res1["canaux"][0]["type"], "canal_equipe")
+        self.assertEqual(res1["canaux"][0]["titre"], "Operations / Announcements")
+        # Subsequent pass on the same already-initialized empty channel still emits one unique entry
+        res2 = self._run(fake, curseurs=res1["curseurs"])
+        self.assertEqual(res2["messages"], [])
+        self.assertEqual(len(res2["canaux"]), 1)
+        self.assertEqual(res2["canaux"][0]["ref"], "t1/c-empty")
+        self.assertEqual(res2["canaux"][0]["titre"], "Operations / Announcements")
 
 
 class TestCoreAndRules(unittest.TestCase):

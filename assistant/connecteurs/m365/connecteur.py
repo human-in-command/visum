@@ -819,9 +819,9 @@ def _collecter_canaux_equipe(curseurs, options, identite, sortie):
                     ar = analyse.analyser_message_chat(rep, canal_ref, identite, reply_to_id=parent_id)
                     if ar:
                         msgs.append(ar)
+            sortie["canaux"].append(analyse.analyser_canal_equipe(equipe, canal_raw))
             if msgs:
                 sortie["messages"] += msgs
-                sortie["canaux"].append(analyse.analyser_canal_equipe(equipe, canal_raw))
             nouveau_cur = analyse.curseur_canal_equipe_apres(
                 cur, tous_bruts, maintenant_iso=maintenant_iso if cur is None else None)
             if nouveau_cur is not None:
