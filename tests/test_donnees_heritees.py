@@ -43,16 +43,14 @@ class TestColonneProjet(unittest.TestCase):
 
 
 class TestSystemesDeLien(unittest.TestCase):
-    def test_systeme_connu_sans_base(self):
+    def test_systeme_connu_accepte(self):
         self.assertEqual(sm.exiger_systeme_lien("tracker"), "tracker")
+        self.assertEqual(sm.exiger_systeme_lien("bridge"), "bridge")
 
-    def test_systeme_ancien_accepte_s_il_est_dans_la_base(self):
-        base = FausseBase(liens=[("ancien-suivi", "ticket")])
-        self.assertEqual(sm.exiger_systeme_lien("ancien-suivi", base), "ancien-suivi")
-        with self.assertRaises(ErreurUsage):
-            sm.exiger_systeme_lien("ancien-suivi")                     # sans base : inconnu
-        with self.assertRaises(ErreurUsage):
-            sm.exiger_systeme_lien("jamais-vu", base)
+    def test_systeme_ancien_ou_inconnu_refuse(self):
+        for systeme in ("ancien-suivi", "jamais-vu", ""):
+            with self.assertRaises(ErreurUsage):
+                sm.exiger_systeme_lien(systeme)
 
 
 if __name__ == "__main__":

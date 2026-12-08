@@ -317,8 +317,8 @@ class Modele:
         if m:
             self._table(m.group(1))
             return Curseur()
-        # the model holds no rows: a data migration reads an empty table and deletes nothing
-        m = re.match(r"(?:SELECT .+? FROM|DELETE FROM) " + _NOM, s, re.I | re.S)
+        # the model holds no rows: a data migration reads an empty table and deletes/updates nothing
+        m = re.match(r"(?:SELECT .+? FROM|DELETE FROM|UPDATE) " + _NOM, s, re.I | re.S)
         if m:
             self._table(m.group(1))
             return Curseur()
@@ -463,6 +463,7 @@ class TestReconnaitre(unittest.TestCase):
                 ((28, set(TABLES)), ("chaine", 28)),
                 ((29, set(TABLES)), ("chaine", 29)),
                 ((30, set(TABLES)), ("chaine", 30)),
+                ((31, set(TABLES)), ("chaine", 31)),
         ):
             self.assertEqual(schema.reconnaitre(version, tables), attendu, (version, len(tables)))
 
