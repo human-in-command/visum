@@ -85,6 +85,8 @@ def _lire(con, filtre_m, filtre_o, commun=None):
         reactions = {r["message_id"] for r in depot.tous(
             con, "SELECT DISTINCT message_id FROM message_reaction WHERE emetteur='titulaire' AND retiree_le IS NULL "
                  "AND message_id IN (%s)" % ",".join(str(int(i)) for i in terminaux))}
+    from . import services_echos        # visum#69 : the notification mails that repeat a collected chat message
+    echos_de = services_echos.originaux(con, [m for m in lignes if m.get("canal_type") == "conversation_mail"])
     resultats = []
     for m in lignes:
         if m.get("canal_type") == "conversation_mail":
@@ -93,7 +95,7 @@ def _lire(con, filtre_m, filtre_o, commun=None):
                     "titulaire_participe": m.get("canal_id") in commun["participation"],
                     "phrases": commun["phrases"], "niveau": None, "classe_source": m.get("source_class"),
                     "modes_envoi": modes, "modes_envoi_message": modes_message,
-                    "reaction_titulaire": m["id"] in reactions}
+                    "reaction_titulaire": m["id"] in reactions, "echo_de": echos_de.get(m["id"])}
         resultats.append(triage.processing_state(m, conversations.get(m.get("canal_id")) or (), contexte))
     return lignes, resultats
 
