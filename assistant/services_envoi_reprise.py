@@ -3,7 +3,7 @@
 La réservation d'envoi (ligne `envoi` sans id Graph ni code HTTP) bloque tout nouvel envoi de la même proposition
 jusqu'à ce que l'agent ait VÉRIFIÉ dans le chat (lecture : `connecteur.lire_chat`) si le message est parti.
 """
-from . import erreurs, i18n
+from . import erreurs, i18n, services_envoi
 from .noyau import depot, temps
 
 
@@ -28,6 +28,7 @@ def envoi_resoudre(con, args, ctx):
         raise erreurs.ErreurUsage(i18n.t("msg.services_envoi_reprise.not_uncertain", id=args["id"]),
                                   code="etat_conflit")
     now = ctx.maintenant()
+    rafale_close = []
     with depot.transaction(con):
         if args["issue"] == "envoye":
             con.execute("UPDATE envoi SET ref_message=?, http=? WHERE id=?",
@@ -37,13 +38,19 @@ def envoi_resoudre(con, args, ctx):
             if e["message_id"] and e["type"] in ("message", "mail"):      # une réaction ne change pas le statut du message
                 depot.ajouter_etat(con, "message_statut", "message_id", e["message_id"], "envoye", par=ctx.par,
                                    raison=i18n.t("msg.services_envoi_reprise.uncertain_confirmed_sent"), le=now)
+                rafale_close = services_envoi.clore_rafale_envoi(
+                    con, ctx, e["canal_id"], e["message_id"], e["id"], e["proposition_id"], now
+                )
         else:
             # le pre-flight consommé par cette réservation (clé étrangère, index unique) est annulé : un nouvel envoi exige un
             # nouveau pre-flight (lot N10 : valable aussi pour une écriture d'agenda)
             con.execute("UPDATE preflight SET etat='annule', envoi_id=NULL WHERE envoi_id=?", (e["id"],))
             con.execute("DELETE FROM envoi WHERE id=?", (e["id"],))
             depot.historiser(con, "envoi", e["id"], "reservation", "incertaine", i18n.t("msg.services_envoi_reprise.deleted_not_sent"), ctx.par)
-    return {"envoi": e["id"], "issue": args["issue"]}
+    sortie = {"envoi": e["id"], "issue": args["issue"]}
+    if rafale_close:
+        sortie["messages_clos_rafale"] = rafale_close
+    return sortie
 
 
 COMMANDES = [

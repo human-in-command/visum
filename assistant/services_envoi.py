@@ -325,7 +325,9 @@ def rafale_de(con, message, canal, exact=False):
                             "WHERE canal_id=? ORDER BY recu_le DESC, id DESC LIMIT 200", (canal["id"],))
     cible_id, precedents_ids = regles.cible_proposition(message["id"], metas, exact)
     if cible_id == message["id"]:
-        return message, [], None
+        ouverts = {m["id"] for m in metas if m.get("statut") in (*regles.STATUTS_ACTIFS, "propose")}
+        precedents = [_message(con, i)[0] for i in precedents_ids if i in ouverts]
+        return message, precedents, None
     cible, _ = _message(con, cible_id)
     precedents = [_message(con, i)[0] for i in precedents_ids]
     return cible, precedents, i18n.t("msg.services_envoi.burst_targeted", cible=cible_id, demande=message["id"])
@@ -387,13 +389,13 @@ def cmd_proposer(con, args, ctx):
         depot.ajouter_etat(con, "message_statut", "message_id", message["id"], "propose", par=ctx.par,
                            raison=i18n.t("msg.services_envoi.status_reason_proposal", id=prop_id), le=ctx.maintenant())
         for m in precedents:        # les messages précédents de la rafale sont couverts par la même proposition
-            if m["statut"] in regles.STATUTS_ACTIFS:
+            if m["statut"] in (*regles.STATUTS_ACTIFS, "propose"):
                 depot.ajouter_etat(con, "message_statut", "message_id", m["id"], "propose", par=ctx.par,
                                    raison=i18n.t("msg.services_envoi.status_reason_burst", id=prop_id), le=ctx.maintenant())
     prop = _proposition(con, prop_id)
     sortie = {"proposition": prop, "mode": {k: mode[k] for k in ("envoi", "marque", "regle_mode_id", "explication")},
               "bridge": None}
-    if note_rafale:
+    if note_rafale or precedents:
         sortie["rafale"] = {"note": note_rafale, "message_vise": message["id"],
                             "precedents": [m["id"] for m in precedents]}
     if args.get("sans_pont"):
@@ -626,6 +628,41 @@ def marquer_canal_chaud(con, ctx, canal_id, maintenant):
     return nouveau
 
 
+def clore_rafale_envoi(con, ctx, canal_id, cible_id, envoi_id, proposition_id=None, maintenant=None):
+    """Close `propose` burst messages covered by a completed send (status `envoye`, reason `burst_of_send #<id>`).
+    Caller must hold the transaction. Returns the list of closed message ids."""
+    if canal_id is None or cible_id is None or envoi_id is None:
+        return []
+    maintenant = maintenant or ctx.maintenant()
+    prop_ids = [proposition_id] if proposition_id is not None else []
+    for r in depot.tous(con, "SELECT id FROM proposition WHERE message_id=?", (cible_id,)):
+        if r["id"] not in prop_ids:
+            prop_ids.append(r["id"])
+    msgs_canal = depot.tous(
+        con,
+        "SELECT id, recu_le, emetteur, de_titulaire, statut, auteur_personne_id FROM message "
+        "WHERE canal_id=? AND (statut='propose' OR id IN ("
+        "SELECT id FROM message WHERE canal_id=? ORDER BY recu_le DESC, id DESC LIMIT 200))",
+        (canal_id, canal_id),
+    )
+    statuts_proposes = depot.tous(
+        con,
+        "SELECT id, message_id, le, raison FROM message_statut "
+        "WHERE statut='propose' AND message_id IN (SELECT id FROM message WHERE canal_id=? AND statut='propose') "
+        "ORDER BY le, id",
+        (canal_id,),
+    )
+    ids = regles.messages_rafale_envoi(
+        cible_id, msgs_canal, proposition_ids=prop_ids, statuts_proposes=statuts_proposes, inclure_cible=False
+    )
+    raison = regles.raison_rafale_envoi(envoi_id)
+    for mid in ids:
+        depot.ajouter_etat(
+            con, "message_statut", "message_id", mid, "envoye", par=ctx.par, raison=raison, le=maintenant
+        )
+    return ids
+
+
 def membres_du_chat(conn, ctx, canal, cible, garde_membres, preflight=None):
     """(membres vus à Graph ou None, membres attendus ou None) pour un chat individuel, à garde, ou —  — un
     chat de groupe SANS garde : ses attendus sont alors les membres confirmés au pre-flight (`pfl.membres_confirmes`),
@@ -819,6 +856,7 @@ def cmd_envoyer(con, args, ctx):
         depot.modifier(con, "proposition", prop_id, {"action": "envoye", "etat": "envoyee"}, par=ctx.par)
         depot.ajouter_etat(con, "message_statut", "message_id", message["id"], "envoye", par=ctx.par,
                            raison="envoi #%d" % envoi_id, le=maintenant)
+        rafale_close = clore_rafale_envoi(con, ctx, canal["id"], message["id"], envoi_id, prop_id, maintenant)
         if ref_envoyee:
             depot.lier(con, "envoi", envoi_id, registre.systeme(), "message", ref_envoyee)
         if mode["marque"] != marque_defaut:
@@ -852,7 +890,68 @@ def cmd_envoyer(con, args, ctx):
     resume.update({"envoye": True, "envoi_id": envoi_id, "proposition_id": prop_id, "ref_message": ref_envoyee,
                    "http": (res or {}).get("http"), "message_statut": "envoye", "parole": ref_parole,
                    "journal": traces["journal"], "compte_rendu": compte_rendu, "html": html})
+    if rafale_close:
+        resume["messages_clos_rafale"] = rafale_close
     return resume
+
+
+def cmd_rafale_reprendre(con, args, ctx):
+    """Backfill `propose` burst messages left open after a completed send.
+    Read-only by default (`--dry-run`); writes only with `--apply`."""
+    if args.get("a_sec") and args.get("appliquer"):
+        raise ErreurUsage(i18n.t("msg.services_envoi.dry_run_or_apply"))
+    appliquer = bool(args.get("appliquer"))
+    a_sec = not appliquer
+    canaux = [r["canal_id"] for r in depot.tous(con, "SELECT DISTINCT canal_id FROM message WHERE statut='propose'")]
+    if canaux:
+        ph = ",".join("?" * len(canaux))
+        envois = depot.tous(
+            con,
+            "SELECT id, proposition_id, message_id, canal_id, type, simule, http, ref_message, le FROM envoi "
+            "WHERE simule=0 AND type IN ('message','mail') AND (http IS NOT NULL OR ref_message IS NOT NULL) "
+            "AND canal_id IN (%s)" % ph,
+            canaux,
+        )
+        propositions = depot.tous(
+            con, "SELECT id, message_id, canal_id, etat FROM proposition WHERE canal_id IN (%s)" % ph, canaux
+        )
+        messages = depot.tous(
+            con,
+            "SELECT id, canal_id, recu_le, emetteur, de_titulaire, statut, auteur_personne_id FROM message "
+            "WHERE canal_id IN (%s)" % ph,
+            canaux,
+        )
+        messages_par_canal = {}
+        for m in messages:
+            messages_par_canal.setdefault(m["canal_id"], []).append(m)
+        statuts_proposes = depot.tous(
+            con,
+            "SELECT id, message_id, le, raison FROM message_statut "
+            "WHERE statut='propose' AND message_id IN ("
+            "SELECT id FROM message WHERE canal_id IN (%s) AND statut='propose') ORDER BY le, id" % ph,
+            canaux,
+        )
+        plan = regles.plan_rattrapage_rafales(envois, propositions, messages_par_canal, statuts_proposes)
+    else:
+        plan = []
+
+    if appliquer and plan:
+        maintenant = ctx.maintenant()
+        with depot.transaction(con):
+            for item in plan:
+                depot.ajouter_etat(
+                    con, "message_statut", "message_id", item["message_id"], "envoye",
+                    par=ctx.par, raison=item["raison"], le=maintenant,
+                )
+
+    return {
+        "a_sec": a_sec,
+        "total": len(plan),
+        "messages": plan,
+        "messages_clos": [x["message_id"] for x in plan] if appliquer else [],
+        "message": (i18n.t("msg.services_envoi.backfill_bursts_dry_run", n=len(plan)) if a_sec
+                    else i18n.t("msg.services_envoi.backfill_bursts_applied", n=len(plan))),
+    }
 
 
 # ====================================================================== registre : lecture et bilans
@@ -978,4 +1077,10 @@ COMMANDES = [
      "aide": "automatic sends not yet reported to the owner, marked as reported (daily check-in)",
      "args": [("--lecture", {"action": "store_true", "help": "do not mark them as reported"})],
      "fn": cmd_compte_rendu_envois},
+    {"nom": "message rafale-reprendre",
+     "aide": "close proposed burst messages left open after a completed send; dry run by default, --apply writes",
+     "args": [("--a-sec", {"action": "store_true", "help": "dry run: list messages without writing (default)"}),
+              ("--appliquer", {"action": "store_true",
+                               "help": "mark the listed burst messages as sent (reason: burst_of_send #ID)"})],
+     "fn": cmd_rafale_reprendre},
 ]

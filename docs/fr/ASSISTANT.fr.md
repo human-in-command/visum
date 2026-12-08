@@ -62,8 +62,9 @@
   « auto OUI/NON, car … », même sans action.
 - **Zéro envoi automatique hors mandat.** `visum mode show` dit ce qui s'applique ; le titulaire tranche au cas par cas.
 - **Une rafale, une réponse** : le réveil attend le calme de la discussion ; `propose` vise le dernier message de la
-  rafale (`--exact` pour garder le message demandé). Si le pre-flight dit `discussion_a_bouge`, lire les nouveaux
-  textes, juger, reconfirmer.
+  rafale (`--exact` pour garder le message demandé). Un envoi réussi (`send` ou `mail reply`) clôt tous les messages
+  `proposed` couverts par la proposition (statut `sent`, motif `burst_of_send #ID`) : inutile de clore les précédents
+  à la main. Si le pre-flight dit `discussion_a_bouge`, lire les nouveaux textes, juger, reconfirmer.
 - **Jamais d'engagement au nom du titulaire sans mandat fort et explicite** : staffing, chiffres, coûts, participation à
   une réunion, prise en charge d'un sujet. `--commitment yes` n'est accepté que sous un mandat qui le porte.
   Une demande d'engagement adressée au titulaire lui est **remontée**, avec une proposition prête.

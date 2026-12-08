@@ -612,6 +612,7 @@ def cmd_mail(con, args, ctx, operation):
                                    erreur=str(e)[:200]), code="ecriture_incertaine")
     ref_envoyee = (res or {}).get("ref_message")
     se._journaliser(ctx, se._chemin_journal(), maintenant, type_journal, cible_journal, ref_parole, texte)
+    rafale_close = []
     with depot.transaction(con):
         con.execute("UPDATE envoi SET ref_message=?, http=?, le=? WHERE id=?",
                     (ref_envoyee, (res or {}).get("http") or 202, maintenant, envoi_id))
@@ -620,11 +621,17 @@ def cmd_mail(con, args, ctx, operation):
         if message:
             depot.ajouter_etat(con, "message_statut", "message_id", message["id"], "envoye", par=ctx.par,
                                raison=i18n.t("msg.services_mail.status_reason_sent", id=envoi_id, operation=operation), le=maintenant)
+            if operation == "repondre" or prop is not None:
+                rafale_close = se.clore_rafale_envoi(
+                    con, ctx, canal["id"], message["id"], envoi_id, prop["id"] if prop else None, maintenant
+                )
         if ref_envoyee:
             depot.lier(con, "envoi", envoi_id, registre.systeme(), "message", ref_envoyee)
     resume.update({"envoye": True, "envoi_id": envoi_id, "http": (res or {}).get("http"), "parole": ref_parole,
                    "message_statut": "envoye" if message else None, "journal": se._chemin_journal(),
                    "verification_brouillon": (res or {}).get("verification")})
+    if rafale_close:
+        resume["messages_clos_rafale"] = rafale_close
     return resume
 
 
