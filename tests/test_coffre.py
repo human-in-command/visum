@@ -6,7 +6,7 @@ import os
 import tempfile
 import unittest
 
-from assistant import coffre, connecteurs
+from assistant import coffre, connecteurs, plateforme
 from assistant.connecteurs.gmail import auth as gauth
 from assistant.connecteurs.imap import auth as iauth
 from assistant.connecteurs.m365 import auth as mauth
@@ -134,9 +134,13 @@ class Reprise(unittest.TestCase):
         self.home = tmp.name
         self.env = {}
         self.store = epingler(self)
+        d = plateforme.dossiers(env=self.env, home=self.home)
+        self.conf_m365 = d["conf_m365"]
+        self.conf_gmail = os.path.join(d["conf"], "gmail")
+        self.conf_imap = os.path.join(os.path.dirname(d["conf_m365"]), "imap")
 
-    def ecrire(self, relatif, texte, mode=0o600):
-        chemin = os.path.join(self.home, relatif)
+    def ecrire(self, cible, texte, mode=0o600):
+        chemin = cible if os.path.isabs(cible) else os.path.join(self.home, cible)
         os.makedirs(os.path.dirname(chemin), exist_ok=True)
         with open(chemin, "w", encoding="utf-8") as f:
             f.write(texte)
@@ -147,9 +151,9 @@ class Reprise(unittest.TestCase):
         return coffre.reprendre(conf, env=self.env, home=self.home)
 
     def test_fichiers_verses_puis_renommes_migre(self):
-        jeton = self.ecrire(".config/m365/token.json", json.dumps(JETON))
-        app = self.ecrire(".config/m365/app.env", "TENANT_ID=t\nCLIENT_ID=c\n")
-        imap = self.ecrire(".config/imap/app.env", "imap_host=h\nIMAP_USER=u\nIMAP_PASSWORD=p\n")
+        jeton = self.ecrire(os.path.join(self.conf_m365, "token.json"), json.dumps(JETON))
+        app = self.ecrire(os.path.join(self.conf_m365, "app.env"), "TENANT_ID=t\nCLIENT_ID=c\n")
+        imap = self.ecrire(os.path.join(self.conf_imap, "app.env"), "imap_host=h\nIMAP_USER=u\nIMAP_PASSWORD=p\n")
         faits = self.reprendre()
         self.assertEqual([(f["provider"], f["nature"]) for f in faits], [("m365", "app"), ("m365", "jeton"), ("imap", "app")])
         self.assertEqual(coffre.lire("m365", "jeton"), JETON)
@@ -164,21 +168,21 @@ class Reprise(unittest.TestCase):
         self.assertEqual(self.reprendre(), [])                                     # rien de plus au second passage
 
     def test_migre_existant_jamais_ecrase(self):
-        self.ecrire(".config/m365/token.json.migre", "ancien")
-        jeton = self.ecrire(".config/m365/token.json", json.dumps(JETON))
+        self.ecrire(os.path.join(self.conf_m365, "token.json.migre"), "ancien")
+        jeton = self.ecrire(os.path.join(self.conf_m365, "token.json"), json.dumps(JETON))
         [fait] = self.reprendre()
         self.assertEqual(fait["renomme_en"], jeton + ".migre.2")
         with open(jeton + ".migre", encoding="utf-8") as f:
             self.assertEqual(f.read(), "ancien")
 
     def test_fichier_illisible_laisse_en_place(self):
-        jeton = self.ecrire(".config/m365/token.json", "{pas du json")
+        jeton = self.ecrire(os.path.join(self.conf_m365, "token.json"), "{pas du json")
         self.assertEqual(self.reprendre(), [])
         self.assertTrue(os.path.exists(jeton))
         self.assertIsNone(coffre.lire("m365", "jeton"))
 
     def test_renommage_impossible_dit(self):
-        self.ecrire(".config/m365/token.json", json.dumps(JETON))
+        self.ecrire(os.path.join(self.conf_m365, "token.json"), json.dumps(JETON))
 
         def refuse(a, b):
             raise PermissionError(a)
@@ -189,7 +193,7 @@ class Reprise(unittest.TestCase):
 
     def test_compte_gmail_a_dossier(self):
         self.ecrire("g2/token.json", json.dumps(dict(JETON, access_token="PERSO")))
-        self.ecrire(".config/assistant/gmail/app.env", "CLIENT_ID=i\nCLIENT_SECRET=s\n")
+        self.ecrire(os.path.join(self.conf_gmail, "app.env"), "CLIENT_ID=i\nCLIENT_SECRET=s\n")
         conf = configparser.ConfigParser()
         conf.read_dict({"compte.perso": {"provider": "gmail", "dossier": os.path.join(self.home, "g2")}})
         faits = self.reprendre(conf)
@@ -203,10 +207,10 @@ class Reprise(unittest.TestCase):
         self.assertEqual(len(self.reprendre()), 2)
 
     def test_rien_sans_base_liee(self):
-        self.ecrire(".config/m365/token.json", json.dumps(JETON))
+        jeton = self.ecrire(os.path.join(self.conf_m365, "token.json"), json.dumps(JETON))
         coffre._source["con"] = None
         self.assertEqual(self.reprendre(), [])
-        self.assertTrue(os.path.exists(os.path.join(self.home, ".config/m365/token.json")))
+        self.assertTrue(os.path.exists(jeton))
 
 
 class BaseParDefaut(unittest.TestCase):
