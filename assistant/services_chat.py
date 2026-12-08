@@ -239,32 +239,6 @@ def noms(personnes):
     return ", ".join(x["nom"] for x in personnes)
 
 
-def composer_question(prop_id, personnes, canal, texte, mode, jugement, raison, pseudo, tone_check=None):
-    regle = (i18n.t("msg.services_chat.rule_n", regle=mode["regle_mode_id"]) if mode.get("regle_mode_id")
-             else i18n.t("msg.services_chat.rule_default"))
-    groupe = ch.est_ref_pseudo_groupe(canal["ref_externe"])
-    if groupe:
-        ligne = i18n.t("msg.services_chat.q_new_group", noms=noms(personnes))
-    elif pseudo:
-        ligne = i18n.t("msg.services_chat.q_new_pair")
-    else:
-        ligne = i18n.t("msg.services_chat.q_existing_pair", titre=canal.get("titre") or "?", canal=canal["id"])
-    lignes = [
-        i18n.t("msg.services_chat.q_header", proposition=prop_id, noms=noms(personnes)),
-        ligne,
-        "",
-        i18n.t("msg.services_chat.q_proposed_message"),
-        texte,
-        "",
-        i18n.t("msg.services_chat.q_judgment", jugement=i18n.valeur(jugement).upper(), raison=raison),
-        i18n.t("msg.services_chat.q_mode", envoi=mode["envoi"], marque=mode["marque"], regle=regle),
-    ]
-    alerte_ton = tone.avertissement(tone_check)
-    if alerte_ton:
-        lignes.append(alerte_ton)
-    return "\n".join(lignes)
-
-
 def mode_personnes(con, ctx, canal, personnes, lecture=False):
     """Mode de la matrice pour un premier message à ces personnes (pas de message d'origine, donc aucun sujet explicite).
     Plusieurs destinataires : chacun résolu, le plus prudent gagne (`regles.resoudre_mode`)."""
@@ -322,7 +296,7 @@ def rendu_resolution(con, personnes, res):
 
 
 def cmd_proposer(con, args, ctx):
-    """`proposer --personne P --texte …` : une proposition SANS message d'origine (premier message), posée au titulaire."""
+    """`proposer --personne P --texte …` : enregistre une proposition SANS message d'origine (aucune carte posée)."""
     texte = se._texte_arg(args)
     if not texte:
         raise ErreurUsage(i18n.t("msg.services_chat.text_required"))
@@ -350,28 +324,6 @@ def cmd_proposer(con, args, ctx):
     sortie = {"proposition": prop, "mode": {k: mode[k] for k in ("envoi", "marque", "regle_mode_id", "explication")},
               **({"tone_check": tone_check} if tone_check is not None else {}),
               "nouveau_chat": rendu_resolution(con, personnes, res), "bridge": None}
-    if args.get("sans_pont"):
-        return sortie
-    texte_q = composer_question(prop_id, personnes, canal, texte, mode, args["jugement"], args["raison"], res["pseudo"],
-                                tone_check=tone_check)
-    resume = i18n.t("msg.services_chat.proposal_summary", proposition=prop_id, noms=se.apercu(noms(personnes), 40))
-    try:
-        r = notification.poser_proposition(con, ctx, texte_q, options, 1, resume)
-    except ErreurExterne as e:
-        raise ErreurExterne(i18n.t("msg.services_chat.question_not_sent", proposition=prop_id, erreur=e))
-    if r["canal"] == "notes":
-        if r["ref_message"]:
-            depot.lier(con, "proposition", prop_id, registre.systeme(), "carte", r["ref_message"])
-        sortie["notes"] = {"envoi_id": r["envoi_id"], "ref_message": r["ref_message"]}
-        return sortie
-    fil = r["fil"]
-    depot.modifier(con, "proposition", prop_id, {"canal_fil": int(fil), "canal_msg": r["message_id"]}, par=ctx.par)
-    if r["message_id"] is not None:
-        depot.lier(con, "proposition", prop_id, "bridge", "question", "%s/%s" % (fil, r["message_id"]))
-    else:
-        ctx.avertir(i18n.t("msg.services_chat.question_id_unreadable"))
-    sortie["proposition"] = se._proposition(con, prop_id)
-    sortie["bridge"] = {"fil": int(fil), "message": r["message_id"]}
     return sortie
 
 

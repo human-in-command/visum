@@ -3,8 +3,7 @@ la fin de la rafale. Ni base (même en mémoire), ni réseau, ni horloge réelle
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from assistant import services_envoi as se
-from assistant.noyau import preflight as pf, recherche as rch, regles, temps
+from assistant.noyau import preflight as pf, regles, temps
 
 def _en_francais(fn):
     """Ce test vérifie le texte français, mot pour mot (installation réglée en `fr`)."""
@@ -230,25 +229,6 @@ class TestCibleProposition(unittest.TestCase):
     def test_statut_propose_ne_sort_pas_de_la_rafale(self):
         ms = [msg(1, 0, statut="propose"), msg(2, 1)]
         self.assertEqual(regles.cible_proposition(1, ms), (2, [1]))
-
-
-class TestQuestionRafale(unittest.TestCase):
-    def test_citation_ids_dates_200_caracteres_et_masquage(self):
-        prec = [{"id": 11, "recu_le": iso(0), "corps_texte": "x" * 500},
-                {"id": 12, "recu_le": iso(30), "corps_texte": "mot de passe : Tr0ub4dor&3 merci"}]
-        lignes = se.lignes_rafale(prec)
-        texte = "\n".join(lignes)
-        self.assertIn("#11", texte)
-        self.assertIn("#12", texte)
-        self.assertIn(temps.paris_iso(iso(0)), texte)
-        self.assertNotIn("Tr0ub4dor", texte)
-        self.assertIn(rch.MASQUE, texte)
-        self.assertLessEqual(max(len(l) for l in lignes if l.startswith("  #11")), 2 + 4 + 28 + 9 + 200 + 3 + 5)
-        self.assertNotIn("x" * 201, texte)
-
-    def test_sans_precedent_rien_n_est_ajoute(self):
-        self.assertEqual(se.lignes_rafale([]), [])
-        self.assertEqual(se.lignes_rafale(None), [])
 
 
 def graph(gid, s, de_titulaire=False, texte="bonjour"):
