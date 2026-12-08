@@ -510,6 +510,20 @@ def cmd_recherche(con, args, ctx):
                    exclure=exclure, avec_automates=bool(args.get("avec_automates")), repli_lexical=True)
     if res.get("semantique") == "indisponible":
         ctx.avertir(i18n.t("msg.services_recherche.lexical_only", raison=res.get("raison_semantique")))
+    from . import services_echos         # visum#69 : marquer les échos, signaler une lecture partielle
+    echos_de = services_echos.originaux_par_ids(
+        con, [x["id"] for x in res.get("resultats") or () if x.get("type") == "message"])
+    for x in res.get("resultats") or ():
+        if x.get("type") == "message" and echos_de.get(x["id"]):
+            x["echo_de"] = echos_de[x["id"]]
+    if pid and exclure:
+        from . import services_echanges as se_
+        from .services_memoire import resoudre_personne
+        pe = resoudre_personne(con, args["personne"], ctx)
+        tous = se_.selection(con, pe, depuis)
+        ligne = services_echos.indice(con, tous, [m for m in tous if ("message", m["id"]) not in exclure], pe)
+        if ligne:
+            res["lecture_partielle"] = ligne
     if not types or "message" in types:
         couv = services_collecte.bloc_couverture(con, ctx, depuis_utc=depuis, filtres=args)
         if couv:

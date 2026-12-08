@@ -1865,5 +1865,6 @@
   "arg.a-traiter.depuis": "avec --awaiting-reply : derniers mots à cette date ou après (par défaut : les 30 derniers jours)",
   "arg.a-traiter.attente-reponse": "conversations où le dernier mot est au titulaire ou à l'assistant, et dossiers en attente d'un tiers",
   "arg.a-traiter.messages": "une ligne par message (la vue d'avant visum#25)",
-  "msg.services_triage.hidden": "masqués : {informatifs} informatif(s), {traites} déjà traité(s) par une réponse (`{prog} to-handle --all`, `{prog} to-handle --why ID`)"
+  "msg.services_triage.hidden": "masqués : {informatifs} informatif(s), {traites} déjà traité(s) par une réponse (`{prog} to-handle --all`, `{prog} to-handle --why ID`)",
+  "msg.services_echos.partial_reading": "échange plus récent avec {nom} dans {canal} ({quand}) hors de ce filtre : voir `{prog} exchanges --person {ref}`"
 }

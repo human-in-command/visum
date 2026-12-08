@@ -104,7 +104,8 @@ def processing_state(message, conversation=(), context=None):
     one on (id, recu_le, emetteur, de_titulaire, statut, auteur_personne_id, corps_texte on replies).
     `context` : canal_type, connus (ids of known people), titulaire_participe (the owner or the agent wrote in this
     conversation), phrases (holding phrases), niveau (#26), classe_source (#27), modes_envoi ({send id: mode}),
-    modes_envoi_message ({message id: mode}), reaction_titulaire (bool)."""
+    modes_envoi_message ({message id: mode}), reaction_titulaire (bool), echo_de (the collected chat message this
+    notification mail repeats, visum#69)."""
     context = context or {}
     statut = message.get("statut")
     if context.get("canal_type") == "notes" and statut in STATUTS_OUVERTS and em.est_de_titulaire(message):
@@ -133,7 +134,10 @@ def processing_state(message, conversation=(), context=None):
     if c is not None:
         extra = {"phrase": c["phrase"]} if c.get("phrase") else {}
         return _etat(A_CONFIRMER, c["cause"], c["couvrant"], **extra)
-    # 5. a meeting answer without a comment (visum#88): informational even when an urgency rule matches its sender,
+    # 5. a notification mail repeating a collected chat message (visum#69): the original carries the state
+    if context.get("echo_de"):
+        return _etat(INFORMATIF, "notification_echo", echo_of=context["echo_de"])
+    # a meeting answer without a comment (visum#88): informational even when an urgency rule matches its sender,
     # the only exception to "urgency always wins"
     if regles.reponse_reunion_nue(dict(message, canal_type=context.get("canal_type"))):
         return _etat(INFORMATIF, "meeting_response")

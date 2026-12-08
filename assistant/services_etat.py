@@ -795,6 +795,10 @@ def message_voir(con, args, ctx):
     sortie = resume_message(m, canal, mode_message(con, m, canal))
     sortie["corps_texte"] = m["corps_texte"]
     sortie["source_class"] = m.get("source_class")
+    from . import services_echos
+    echo = services_echos.originaux(con, [m]).get(m["id"]) if canal and canal["type"] == "conversation_mail" else None
+    if echo:            # visum#69 : ce mail de notification reprend un message de chat déjà collecté
+        sortie["echo_de"] = echo
     sortie["auteur_mail"] = m["auteur_mail"]
     sortie["auteur_personne"] = (depot.un(con, "SELECT id, slug, nom FROM personne WHERE id=?", (m["auteur_personne_id"],))
                                  if m["auteur_personne_id"] else None)

@@ -2,7 +2,7 @@
 confondus, texte ENTIER (borne de sécurité 6 000 caractères), secrets masqués. LECTURE PURE. Règles : `noyau/echanges.py`.
 
 Utilisé aussi par le pre-flight (bloc `echanges_personne`). Le code ne qualifie jamais le ton : il rend les textes."""
-from . import i18n, services_collecte, services_memoire as mem
+from . import i18n, services_collecte, services_echos, services_memoire as mem
 from .erreurs import ErreurUsage
 from .noyau import depot, echanges as ech, temps
 
@@ -53,10 +53,14 @@ def selection(con, pe, depuis_utc=None, types=None, canal_ids=None, espace_id=No
 def rendre(con, metas):
     """Métas retenues -> entrées complètes (texte entier borné et masqué), même ordre."""
     sortie = []
+    echos_de = services_echos.originaux_par_ids(con, [mt["id"] for mt in metas if mt.get("canal_type") == "conversation_mail"])
     for mt in metas:
         m = depot.un(con, "SELECT m.*, c.type AS canal_type, c.titre AS canal_titre, c.ref_externe AS canal_ref FROM message m "
                           "JOIN canal c ON c.id=m.canal_id WHERE m.id=?", (mt["id"],))
-        sortie.append(ech.presenter(m, m["canal_titre"] or m["canal_ref"], mem.p(m["recu_le"])))
+        entree = ech.presenter(m, m["canal_titre"] or m["canal_ref"], mem.p(m["recu_le"]))
+        if echos_de.get(m["id"]):       # visum#69 : un mail de notification qui reprend un message de chat collecté
+            entree["echo_de"] = echos_de[m["id"]]
+        sortie.append(entree)
     return sortie
 
 
@@ -124,6 +128,10 @@ def echanges(con, args, ctx):
                        "canal": args.get("canal")},
            "total_trouve": len(trouves), "retourne": len(items), "ordre": i18n.t("msg.services_echanges.order_chrono"),
            "echanges": items}
+    if types is not None or ids is not None:        # visum#69 : lecture filtrée, un échange plus récent ailleurs ?
+        ligne = services_echos.indice(con, selection(con, pe, depuis), trouves, pe)
+        if ligne:
+            res["lecture_partielle"] = ligne
     couv = services_collecte.bloc_couverture(con, ctx, depuis_utc=depuis, filtres=args)
     if couv:
         res["couverture"] = couv
