@@ -324,6 +324,15 @@ Merci,
 - Après l'approbation (souvent un mail de Microsoft Entra « Demande d'accès … approuvée », que le titulaire te signale) :
   relance `visum connection` (**→ demander au titulaire** de saisir le nouveau code), puis `visum connection --state` pour lire les droits réellement accordés ; `visum state` aussi.
 
+## Mettre à jour
+
+Le dossier d'où tournent la CLI et les planificateurs est un **clone d'exécution** : personne n'y développe, il suit seulement l'état publié (le dernier tag de version, ou `origin/main`) et n'avance que sur décision du titulaire ou du mainteneur. Le développement, s'il y en a, se fait dans un autre clone. Détails (en anglais) : [AGENT_GUIDES/deployment.md](../../AGENT_GUIDES/deployment.md#runtime-checkout-run-the-published-state-only).
+
+- **Clone Git** : `python3 tools/update_runtime.py --dry-run` dit ce qui se passerait ; `python3 tools/update_runtime.py` refuse alors un arbre modifié, choisit le dernier tag `vX.Y.Z` (`--main` pour `origin/main`), vérifie que la CI est passée sur ce commit précis, lance `visum backup`, avance par `git merge --ff-only`, lance `visum state` (migrations du schéma) et rend compte de l'ancienne et de la nouvelle révision. Il lui faut `git` et un `gh` authentifié. Au moindre doute il s'arrête : lis son rapport avant de recommencer.
+- **Archive décompressée** (pas de dossier `.git`) : `visum backup`, décompresse la nouvelle version à côté de l'ancienne, mets-la à la place de l'ancienne (même chemin, pour que les planificateurs continuent de marcher), puis `visum state`.
+- **Binaire, `uv tool` / `pipx`, Docker** : `visum backup`, mise à jour comme le décrit le [README](README.fr.md#mettre-à-jour), puis `visum state`.
+- Avant de passer une version mineure (`0.x`), lis le `CHANGELOG.md`. Si les modèles des planificateurs ont changé, relance l'installateur de l'étape 6 : **→ demander au titulaire** d'abord, comme à la première installation.
+
 ## Après l'installation
 
 - Reprends `DEMARRER.md` (jour 1, puis l'adoption) : tu mènes le démarrage.
