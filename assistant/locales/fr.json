@@ -1881,5 +1881,12 @@
   "msg.services_etat.th_case_new": "{n} nouveau(x) message(s)",
   "arg.dossier ouvrir.depuis-message": "id de message : le rattacher, avec les messages ouverts de sa discussion",
   "arg.dossier ouvrir.etat": "état initial : ouvert (défaut), attente_titulaire (échéance à [case] waiting_owner_days jours ouvrés) ou attente_tiers",
-  "arg.dossier etat.echeance": "échéance, AAAA-MM-JJ ou ISO (attente_titulaire : [case] waiting_owner_days jours ouvrés par défaut)"
+  "arg.dossier etat.echeance": "échéance, AAAA-MM-JJ ou ISO (attente_titulaire : [case] waiting_owner_days jours ouvrés par défaut)",
+  "msg.services_lecture.more_groups": "… et {groupes} autre(s) groupe(s) ({messages} message(s))",
+  "msg.services_lecture.old_unread": "anciens non lus : {groupes} groupe(s), {messages} message(s) (revue hebdomadaire le {le})",
+  "msg.services_lecture.weekly_question": "{messages} ancien(s) message(s) non lu(s) en {groupes} groupe(s) : les marquer comme vus, ou veux-tu une synthèse ?",
+  "msg.services_lecture.nothing_old": "aucun ancien non lu dans la ou les discussions {conversations}",
+  "cmd.lecture vus": "clôt les anciens non lus (to_read montrés à 2 points de reprise) sur parole du titulaire, motif seen_per_owner",
+  "grp.lecture": "synthèse de lecture : clore les anciens non lus que le titulaire a vus",
+  "arg.lecture vus.discussion": "seulement les anciens non lus de cette discussion (répétable)"
 }

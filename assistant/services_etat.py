@@ -779,6 +779,8 @@ def a_traiter(con, args, ctx):
     couverts = couverts_depuis_point(con, maintenant)
     if couverts:        # visum#80 : ce que les réponses du titulaire ont clos, à dire (rien à valider)
         sortie["clos_par_reponses"] = couverts
+    from . import services_lecture      # visum#29 : la synthèse de lecture (groupée, plafonnée, datée ; rien n'est clos)
+    sortie["synthese_lecture"] = services_lecture.vue_point(con, paires, point, maintenant)
     sortie["relances_dues"] = _messages_resumes(con, _relances(con, maintenant), canaux)
     sortie["mandats_proposes"] = [
         {"id": m["id"], "titre": m["titre"], "origine": m["origine"], "justification": m["justification"],
