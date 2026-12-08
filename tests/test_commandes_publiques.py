@@ -13,6 +13,7 @@ import io
 import itertools
 import re
 import shlex
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -121,6 +122,20 @@ class TestCommandesPubliques(unittest.TestCase):
         self.assertEqual(fautes, [], "\n" + "\n".join(fautes))
 
 
+def suivis():
+    """Paths of the files git publishes (`git ls-files`); a walk of the tree only when git is unavailable.
+
+    An untracked file (a maintainer's ignored `*.local.md` notes) is not published and must not be checked."""
+    try:
+        sortie = subprocess.run(["git", "ls-files", "-z"], cwd=RACINE, capture_output=True, check=True).stdout
+        fichiers = [f for f in sortie.decode("utf-8").split("\0") if f]
+        if fichiers:
+            return sorted(f for f in fichiers if (RACINE / f).is_file())
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    return sorted(p.relative_to(RACINE).as_posix() for p in RACINE.rglob("*") if p.is_file())
+
+
 class TestCheminsCites(unittest.TestCase):
     """Every repository path a published file cites in backticks (`*.md`, `site/` `<code>`) exists.
 
@@ -135,8 +150,8 @@ class TestCheminsCites(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         visibles = lambda p: not any(x.startswith(".") and x != ".github" for x in p.relative_to(RACINE).parts)
-        cls.fichiers = [p.relative_to(RACINE).as_posix() for p in RACINE.rglob("*") if p.is_file() and visibles(p)]
-        hauts = sorted(p.name for p in RACINE.iterdir() if p.is_dir() and (visibles(p) or p.name == ".github"))
+        cls.fichiers = [f for f in suivis() if visibles(RACINE / f)]
+        hauts = sorted({f.split("/")[0] for f in cls.fichiers if "/" in f})
         mot = r"[\w.@+-]+"
         cls.enracine = re.compile(r"^(?:\./)?((?:%s)(?:/%s)*/?)(?::\d+)?$" % ("|".join(map(re.escape, hauts)), mot))
         cls.fichier = re.compile(r"^(?:\./)?((?:%s/)*[\w-]+\.(?:%s))(?::\d+)?$" % (mot, cls.EXTENSIONS))
@@ -147,7 +162,8 @@ class TestCheminsCites(unittest.TestCase):
         """The cited text if it names a repository path that does not exist, else None."""
         m = self.enracine.match(cite)
         if m and "/" in m.group(1):
-            return None if (RACINE / m.group(1)).exists() else cite
+            chemin = m.group(1).rstrip("/")
+            return None if any(f == chemin or f.startswith(chemin + "/") for f in self.fichiers) else cite
         m = self.fichier.match(cite)
         if m:
             chemin = m.group(1)
