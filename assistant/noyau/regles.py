@@ -1294,10 +1294,10 @@ def planifier(etat):
     point = etat.get("point_du_jour")
     if point and point not in (etat.get("points_emis") or []):
         att = etat.get("en_attente_pour_point") or {}
-        total = sum(int(att.get(k) or 0) for k in ("non_urgents", "relances_dues", "mandats_proposes", "comptes_rendus"))
+        cles = ("non_urgents", "relances_dues", "dossiers_dus", "mandats_proposes", "comptes_rendus")   # visum#28
+        total = sum(int(att.get(k) or 0) for k in cles)
         if total > 0:
-            parts = ", ".join(f"{k}={att[k]}" for k in ("non_urgents", "relances_dues", "mandats_proposes", "comptes_rendus")
-                              if att.get(k))
+            parts = ", ".join(f"{k}={att[k]}" for k in cles if att.get(k))
             sortie.append({"motif": "point", "message_ids": [], "fusionner_dans": fusion,
                            "detail": i18n.t("msg.regles.wakeup_checkpoint", point=point, parts=parts)})
 

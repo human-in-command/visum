@@ -14,7 +14,9 @@
   - `first_contacts`: direct mail from senders the account holder never exchanged with: kept, but after known correspondents;
   - `to_confirm`: covered by an ambiguous reply: decide (below). An entry of another section may carry `to_confirm` ids too: decide those as well;
   - `to_read`: nothing to do, worth a look;
-  - `cases`: cases waiting for the account holder, with their deadline in working days.
+  - `cases`: cases waiting for the account holder, past their deadline, or with a new message, with their deadline in working days.
+
+  **Turning an answer into a case** (a `to_confirm` entry, or the account holder's answer about a conversation): "done" → `case state ID --state closed` (its open messages close with it); "you take it" → `case open … --from-message ID` (state `open`: you handle it); "I'll handle it" → `--state waiting_owner` (due in 5 working days unless they give a date, reminded at the checkpoint after that); "waiting for X" → `--state waiting_third_party`. Open from the latest message: the open burst of the conversation joins the case.
 
   `hidden` says what is left out (`--all` shows it), `--why ID` explains one message, `--messages` gives one line per message. `visum to-handle --awaiting-reply` lists the conversations where the account holder or you had the last word, and the cases waiting for a third party: use it to plan follow-ups.
 
