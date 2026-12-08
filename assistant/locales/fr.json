@@ -1817,5 +1817,6 @@
   "arg.message couverture-reprendre.discussion": "seulement cette discussion (id de canal, tel qu'un passage à sec le liste) ; répétable",
   "msg.services_collecte.backfill_covered_bad_date": "{option} : date illisible {valeur} (attendu par exemple 2026-11-01)",
   "msg.services_collecte.backfill_covered_bad_ids": "--messages : {valeur} n'est pas un id de message (attendu par exemple 1043,1047)",
-  "msg.services_collecte.backfill_covered_empty_window": "--since doit précéder --before"
+  "msg.services_collecte.backfill_covered_empty_window": "--since doit précéder --before",
+  "msg.regles.closed_by_owner_replies": "{n} message(s) clos par vos réponses depuis {depuis}"
 }

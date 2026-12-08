@@ -73,6 +73,11 @@
   sans personne entre les deux. Inutile de les clore à la main. Une réponse d'attente (« je reviens vers toi », « let me
   check ») ou un cas douteux laisse le message ouvert : juger d'après la discussion, sinon demander au titulaire. Pour
   rouvrir un message clos à tort : `message qualify ID --status to_reply`.
+- **Clôtures par ses réponses, au point de reprise** : quand `welcome` ou `to-handle --checkpoint` montre
+  `closed_by_replies` (« N message(s) clos par vos réponses depuis … »), il n'y a rien à valider. Dire au titulaire en une
+  ligne quels sujets ses réponses ont réglés (d'après le détail de `to-handle --checkpoint` : discussion, auteur, réponse qui
+  couvre). Une clôture jugée fausse (la réponse ne répondait pas vraiment, ou une question du message reste ouverte) se
+  rouvre par la commande `reopen` (`message qualify ID --status to_reply`), en le disant.
 - **Revue par lots des messages couverts en attente** (`message backfill-covered`), seulement avec l'accord du titulaire :
   1. Passage à sec sur l'ancien d'abord : `visum --json message backfill-covered --before DATE`. Montrer au titulaire
      `by_conversation` (discussion, nombre, dates extrêmes, réponse qui couvre), jamais les textes sauf s'il les demande.
