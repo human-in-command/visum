@@ -67,6 +67,8 @@ def _terminal(message, context):
     if statut == "envoye":
         auto = (context.get("modes_envoi_message") or {}).get(message.get("id")) == "auto"
         return _etat(TRAITE_AUTO if auto else TRAITE_TITULAIRE, "sent")
+    if (raison or "").strip() == "seen_per_owner":      # visum#29: the owner's bulk "seen" at the weekly review
+        return _etat(CLOS, "seen_per_owner")
     if par == "code" and context.get("reaction_titulaire"):
         return _etat(TRAITE_TITULAIRE, "owner_reaction")
     if par == "code":
