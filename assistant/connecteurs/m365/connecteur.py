@@ -64,6 +64,7 @@ JOURS_CANAUX_EQUIPE_DEFAUT = 14
 
 NOM = "m365"          # valeur de `canal.systeme`, `identite.systeme`, `lien.systeme`, `curseur.systeme`
 LIBELLE = "Graph"     # le système distant, tel que les messages le nomment
+COMMENTAIRE_EXIGE_ENVOI = True    # Graph : une réponse d'agenda non envoyée ne porte pas de commentaire (visum#71)
 
 # aides pures du contrat : le cœur les demande au connecteur actif, jamais à `analyse`
 voie_piece = analyse.voie_piece
@@ -1293,15 +1294,15 @@ canal_agenda_ref = base.canal_agenda_ref
 
 def repondre_evenement(event_id, reponse, commentaire=None, envoyer_reponse=True, *, autorisation=None):
     """ÉCRITURE : répond à une invitation au nom du titulaire. `reponse` : accepter | decliner | provisoire ->
-    `POST /me/events/{id}/accept|decline|tentativelyAccept`, corps `{comment, sendResponse}` (202 sans corps). Jamais
+    `POST /me/events/{id}/accept|decline|tentativelyAccept`, corps `{comment?, sendResponse}` (202 sans corps ; `comment` omis s'il est vide). Jamais
     rejouée sur 5xx ni délai dépassé (`ErreurEnvoiIncertain`). `autorisation` : pre-flight d'action `agenda` pour CET événement."""
     base.exiger_autorisation(autorisation, "agenda", canal_agenda_ref(event_id))
     try:
         suffixe = analyse.chemin_reponse(reponse)
+        corps = analyse.corps_reponse(commentaire, envoyer_reponse)
     except ValueError as e:
         raise ErreurConnecteur(str(e))
-    statut, _ = graph.poster("/me/events/%s/%s" % (graph.quoter(event_id), suffixe),
-                             analyse.corps_reponse(commentaire, envoyer_reponse))
+    statut, _ = graph.poster("/me/events/%s/%s" % (graph.quoter(event_id), suffixe), corps)
     return {"http": statut}
 
 

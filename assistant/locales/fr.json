@@ -678,6 +678,7 @@
   "msg.services_agenda.http_error": "{provider} a répondu HTTP {http} à l'écriture d'agenda",
   "msg.services_agenda.ical_uid_ambiguous": "ical_uid « {uid} » : {n} occurrences (ids {ids}), donner l'id de l'occurrence (ou --series pour toute la série)",
   "msg.services_agenda.invitation_is_owner": "l'événement #{id} est un bloc ou une réunion du titulaire : l'invitation officielle est organisée par quelqu'un d'autre",
+  "msg.services_agenda.comment_needs_send": "un commentaire exige l'envoi de la réponse : retirer --comment, ou retirer --no-reply-send",
   "msg.services_agenda.invitee_options_meeting_only": "--invitee / --optional / --no-teams ne concernent qu'une réunion (--operation meeting)",
   "msg.services_agenda.invitees_errors": "invités : {errors}",
   "msg.services_agenda.invitees_mismatch": "invités différents de ceux déclarés à l'ouverture (en trop : {extra} ; manquants : {missing}) : ouvrir un nouveau pre-flight",

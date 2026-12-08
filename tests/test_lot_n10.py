@@ -78,8 +78,20 @@ class TestAnalyseEvenement(unittest.TestCase):
 
 class TestCorpsGraph(unittest.TestCase):
     def test_corps_reponse(self):
-        self.assertEqual(analyse.corps_reponse(), {"comment": "", "sendResponse": True})
-        self.assertEqual(analyse.corps_reponse("  Désolé  ", False), {"comment": "Désolé", "sendResponse": False})
+        # visum#71 : Graph refuse un `comment` non nul si `sendResponse` est faux ; sans commentaire, la clé est omise
+        self.assertEqual(analyse.corps_reponse(), {"sendResponse": True})
+        self.assertEqual(analyse.corps_reponse("   ", True), {"sendResponse": True})
+        self.assertEqual(analyse.corps_reponse(None, False), {"sendResponse": False})
+        self.assertEqual(analyse.corps_reponse("  Désolé  ", True), {"comment": "Désolé", "sendResponse": True})
+        with self.assertRaises(ValueError):
+            analyse.corps_reponse("  Désolé  ", False)
+
+    def test_reponse_non_envoyee_avec_commentaire_refusee_avant_graph(self):
+        self.assertTrue(connecteur.COMMENTAIRE_EXIGE_ENVOI)
+        with self.assertRaises(ValueError):
+            connecteur.requete_agenda("repondre", "decliner", "Désolé", False, {})
+        self.assertEqual(connecteur.requete_agenda("repondre", "decliner", None, False, {})["corps"],
+                         {"sendResponse": False})
 
     def test_chemins(self):
         self.assertEqual(analyse.chemin_reponse("accepter"), "accept")
