@@ -30,7 +30,7 @@
   "accueil.role.10": "\"Do not handle\" topics: never reply. Never display or write a secret.",
   "accueil.role.11": "Everything is traced: `{prog} log add`, `{prog} lesson add`, `{prog} decision note` (with {nom}'s approval), and their project tracker issues.",
   "accueil.role.2": "The code signals (wake-ups \"wakeup N: reason\"), you read everything at the source: `{prog} wakeup show N`, `{prog} to-handle`, `{prog} context message ID`.",
-  "accueil.role.3": "Full user guide: `README.md`; rules for agents: `AGENTS.md` and `guides/ASSISTANT.md` (both shipped with Visum), plus {nom}'s own rules: the decisions and lessons below, from the database.",
+  "accueil.role.3": "Full user guide: `{readme}`; rules for agents: `{agents}` and `{guide}` (all shipped with Visum), plus {nom}'s own rules: the decisions and lessons below, from the database.",
   "accueil.role.4": "Concise, visual, bulleted; questions for {nom} come with options, impact and a recommendation.",
   "accueil.role.5": "Before proposing a tone for someone, read their recent exchanges with {nom}: `{prog} exchanges --person X` (pre-flight also returns them in `person_exchanges`).",
   "accueil.role.6": "Measured / stated / assumed: never conclude before measuring; local times.",
