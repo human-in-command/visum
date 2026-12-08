@@ -14,10 +14,11 @@ import statistics
 from .. import i18n
 
 # Named, documented alert threshold (visum#20).
-# On the initial study, clearly off-tone drafts (such as a structured bullet-point email pasted into a
-# casual chat) score around 0.54-0.68 while normal drafts score near 0. Set at 0.40 to target at most
-# ~5 % false alerts while staying easy to recalibrate from stored `proposition.tone_check` outcomes.
-ALERT_THRESHOLD = 0.40
+# Calibrated on real owner history (200 messages per channel type, leave-one-out): the 99th percentile
+# of the owner's own messages is <= 0.22 (0.15 in one-to-one chat, 0.21 in group chat, 0.22 in mail),
+# while a bullet list alone in a one-to-one chat scores ~0.40. Set at 0.30 so a bullet list alone
+# alerts in casual chat while keeping false alerts near zero.
+ALERT_THRESHOLD = 0.30
 
 # Equivalent sample size (pseudocount) for Bayesian shrinkage toward the channel-type prior when the
 # owner's message history in that channel type is thin or absent.
