@@ -9,7 +9,14 @@
 
 - `visum welcome`: everything you need to read, pulled from the database (mandates, decisions, lessons, key people, styles pending validation, uncertain sends, pre-flight instructions). After an upgrade, read the `new_since` section (compare and release-notes links, plus recent PR titles in a git clone) so new commands and behaviors are picked up right away; `visum welcome --short` shows a one-line notice without updating the last welcomed version.
 - `visum state`: installed and last welcomed Visum versions, actual token permissions, collection status, global kill switch.
-- `visum to-handle`: what needs the account holder (derived states: `to_handle`, `to_validate`, then the `to_confirm` and `to_read` sections; `hidden` says what is left out, `--all` shows it, `--why ID` explains one message).
+- `visum to-handle`: what needs the account holder, **one line per conversation**, in sections. Read them in order:
+  - `to_handle`: conversations to handle or to validate (`to_validate` names the proposals waiting for a decision), the most urgent first;
+  - `first_contacts`: direct mail from senders the account holder never exchanged with: kept, but after known correspondents;
+  - `to_confirm`: covered by an ambiguous reply: decide (below). An entry of another section may carry `to_confirm` ids too: decide those as well;
+  - `to_read`: nothing to do, worth a look;
+  - `cases`: cases waiting for the account holder, with their deadline in working days.
+
+  `hidden` says what is left out (`--all` shows it), `--why ID` explains one message, `--messages` gives one line per message. `visum to-handle --awaiting-reply` lists the conversations where the account holder or you had the last word, and the cases waiting for a third party: use it to plan follow-ups.
 
 ## Talking with the account holder
 

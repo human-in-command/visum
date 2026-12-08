@@ -272,6 +272,20 @@ visum --db visum-demo/demo.db proposal show 1
 visum --db visum-demo/demo.db send --message 42 --text "Approved — we'll ship Friday for €50k."  # exit 3
 ```
 
+```text
+$ visum --db visum-demo/demo.db to-handle
+4 conversation(s) to handle · 0 to confirm · 0 to read · 0 case(s) waiting for you
+hidden: 3 informational, 0 already handled by a reply (`visum to-handle --all`, `visum to-handle --why ID`)
+── to handle
+   #2      Daniel Okafor                chat    2 h ago      1 msg(s)    to validate (#42)
+── first contacts
+   #5      Brightwater contract renewal mail    1 d ago      1 msg(s)    unknown sender
+   #4      Q3 budget review             mail    18 h ago     1 msg(s)    unknown sender
+   #6      An opportunity you might li… mail    7 h ago      1 msg(s)    unknown sender
+```
+
+One line per conversation, in sections. `to-handle --messages` lists one line per message; `to-handle --awaiting-reply` lists the conversations where you, or the assistant, had the last word.
+
 Then walk through the visa gate below ([Dry-Run & Safe Outbound Flow](#4-dry-run--safe-outbound-flow)). `visum demo --force` recreates the trial database from scratch.
 
 ### 3. Configure a Connector

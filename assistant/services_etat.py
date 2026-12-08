@@ -14,7 +14,7 @@ from datetime import timedelta
 from . import collecte, i18n, plateforme, services_memoire as mem, services_triage
 from .connecteurs import registre
 from .erreurs import ErreurUsage
-from .noyau import depot, nouveautes, regles, temps, triage
+from .noyau import conversations as conv, depot, nouveautes, regles, temps, triage
 from .noyau import emetteur as em
 from .noyau.texte import meme_corps
 
@@ -524,6 +524,190 @@ def arrives_depuis(paires, borne, limite):
     return choisis[:limite]
 
 
+# ---------------------------------------------------------------- to-handle by conversation (visum#25)
+SQL_DERNIERS = """WITH d AS (SELECT canal_id, MAX(recu_le) AS r FROM message WHERE recu_le >= ? GROUP BY canal_id)
+    SELECT m.id, m.canal_id, m.emetteur, m.recu_le, c.titre, c.type AS canal_type,
+        (SELECT e.mode FROM envoi e WHERE e.simule=0 AND e.ref_message=m.ref_message ORDER BY e.id DESC LIMIT 1) AS mode
+    FROM d JOIN message m ON m.canal_id=d.canal_id AND m.recu_le=d.r JOIN canal c ON c.id=d.canal_id
+    ORDER BY m.id"""
+SQL_ECHEANCES_DOSSIER = """SELECT DISTINCT m.canal_id, d.id, d.echeance FROM message m JOIN dossier d ON d.id=m.dossier_id
+    WHERE d.etat IN ('ouvert','attente_titulaire','attente_tiers') AND d.echeance IS NOT NULL
+    ORDER BY d.echeance, d.id"""
+SQL_DOSSIERS_ATTENTE = "SELECT id, titre, etat, echeance FROM dossier WHERE etat IN ('attente_titulaire','attente_tiers')"
+ATTENTE_REPONSE_JOURS = 30          # default window of `--awaiting-reply`: last words of the last 30 days
+
+
+def _conversation_publique(c):
+    """A conversation of `noyau/conversations.grouper` as the agent reads it (local times, no internal sort key)."""
+    sortie = {"conversation": c["conversation"], "titre": c["titre"], "canal_type": c["canal_type"], "etat": c["etat"],
+              "cause": c["cause"], "messages": c["messages"], "ids": c["ids"],
+              "derniere_reception_paris": p(c["derniere_reception"]), "urgence": c["urgence"],
+              "premier_contact": c["premier_contact"]}
+    if c["a_valider"]:
+        sortie["a_valider"] = c["a_valider"]
+    if c["couvert_par"]:
+        sortie["couvert_par"] = c["couvert_par"]
+    if c["a_confirmer"]:
+        sortie["a_confirmer"] = c["a_confirmer"]
+    return sortie
+
+
+def _dossier_public(d):
+    return {"dossier": d["dossier"], "titre": d["titre"], "dossier_etat": d["dossier_etat"],
+            "echeance_paris": p(d["echeance"]) if d["echeance"] else None, "jours_ouvres": d["jours_ouvres"]}
+
+
+def vue_conversations(paires, canaux, limite, maintenant, tous=False, dossiers=(), clos_par_reponses=None):
+    """`to-handle` by conversation (pure, visum#25): one entry per conversation, in sections (`a_traiter`,
+    `premiers_contacts`, `a_confirmer`, `a_lire`; `--all` adds `informatifs` and `traites`), at most `limite` per
+    section, then the cases waiting for the owner. `total` = conversations to handle (first contacts included),
+    `conversations` = count per section, `etats` = message counts, `caches` = what is hidden."""
+    groupes = conv.grouper(paires, canaux)
+    comptes = conv.comptes_sections(groupes)
+    sections = conv.par_section(groupes, tous)
+    attente_titulaire = conv.dossiers_en_attente(dossiers, "attente_titulaire", maintenant)
+    sortie = {"total": comptes[conv.A_TRAITER] + comptes[conv.PREMIERS_CONTACTS], "conversations": comptes,
+              "etats": services_triage.comptes(paires)}
+    sortie["dossiers_en_attente"] = len(attente_titulaire)
+    caches = services_triage.ligne_masques(sortie["etats"])
+    if caches:
+        sortie["caches"] = caches
+    if clos_par_reponses:
+        sortie["clos_par_reponses"] = clos_par_reponses
+    for nom, liste in sections.items():
+        sortie[nom] = [_conversation_publique(c) for c in liste[:limite]]
+    sortie["dossiers"] = [_dossier_public(d) for d in attente_titulaire]
+    return sortie
+
+
+def vue_attente_reponse(derniers, echeances, dossiers, depuis, maintenant):
+    """`to-handle --awaiting-reply` (pure, visum#25): conversations whose last word is the owner's or the assistant's
+    since `depuis`, oldest first, then the cases waiting for a third party. The reminder is the deadline of the case
+    the conversation belongs to: the only one stored today (#30 adds reminders of their own)."""
+    vus = {}
+    for d in derniers:                  # two messages at the same instant: the latest id is the last word
+        vus[d["canal_id"]] = d
+    lignes = conv.attente_reponse(list(vus.values()), depuis, maintenant, echeances)
+    return {"depuis_paris": p(depuis), "total": len(lignes),
+            "attente_reponse": [{
+                "conversation": x["conversation"], "titre": x["titre"], "canal_type": x["canal_type"],
+                "dernier_mot": x["dernier_mot"], "mode": x["mode"], "dernier_paris": p(x["dernier_le"]),
+                "depuis_jours": x["depuis_jours"], "dossier": x["dossier"],
+                "echeance_paris": p(x["echeance"]) if x["echeance"] else None, "jours_ouvres": x["jours_ouvres"]}
+                for x in lignes],
+            "dossiers": [_dossier_public(d) for d in conv.dossiers_en_attente(dossiers, "attente_tiers", maintenant)]}
+
+
+def _echeances_par_conversation(con):
+    sortie = {}
+    for r in depot.tous(con, SQL_ECHEANCES_DOSSIER):
+        sortie.setdefault(r["canal_id"], (r["id"], r["echeance"]))     # the nearest deadline
+    return sortie
+
+
+TYPES_COURTS = ("conversation_mail", "chat_1a1", "chat_groupe", "canal_equipe", "notes", "agenda")
+
+
+def _type_court(t):
+    return i18n.t("msg.services_etat.th_type_" + t) if t in TYPES_COURTS else (t or "-")
+
+
+def _quand(iso, maintenant):
+    if not iso:
+        return "-"
+    unite, n = conv.il_y_a(iso, maintenant)
+    return i18n.t("msg.services_etat.th_ago_" + unite, n=n)
+
+
+def _echeance_texte(jours):
+    if jours is None:
+        return "—"
+    if jours < 0:
+        return i18n.t("msg.services_etat.th_overdue", n=-jours)
+    return i18n.t("msg.services_etat.th_due", n=jours)
+
+
+def _cellule(texte, largeur):
+    t = str(texte if texte not in (None, "") else "-")
+    return (t[:largeur - 1] + "…") if len(t) > largeur else t.ljust(largeur)
+
+
+def texte_a_traiter(donnees, maintenant):
+    """The screen of `to-handle` (visum#25), or None for the views that keep the generic rendering (`--messages`,
+    `--why`, `--checkpoint`)."""
+    if "attente_reponse" in donnees:
+        return _texte_attente(donnees, maintenant)
+    if "conversations" not in donnees or "point" in donnees:
+        return None
+    c = donnees["conversations"]
+    lignes = [i18n.t("msg.services_etat.th_summary", a_traiter=donnees["total"], a_confirmer=c[conv.A_CONFIRMER],
+                     a_lire=c[conv.A_LIRE], dossiers=donnees["dossiers_en_attente"])]
+    for cle in ("caches", "clos_par_reponses"):
+        if donnees.get(cle):
+            lignes.append(donnees[cle] if isinstance(donnees[cle], str) else donnees[cle].get("ligne"))
+    for nom in conv.SECTIONS_TOUS:
+        liste = donnees.get(nom)
+        if not liste:
+            continue
+        lignes.append("── " + i18n.t("msg.services_etat.th_section_" + nom))
+        for x in liste:
+            note = ""
+            if x.get("a_valider"):
+                note = i18n.t("msg.services_etat.th_to_validate", ids=", ".join("#%d" % i for i in x["a_valider"]))
+            elif x["premier_contact"]:
+                note = i18n.t("msg.services_etat.th_unknown_sender")
+            elif nom != conv.A_TRAITER:
+                note = x["cause"] or ""
+            if x.get("a_confirmer"):
+                note = (note + " · " if note else "") + i18n.t("msg.services_etat.th_plus_to_confirm",
+                                                               n=len(x["a_confirmer"]))
+            lignes.append(" %s #%-6s %s %s %s %s  %s" % (
+                "!" if x["urgence"] == "immediate" else " ", x["conversation"], _cellule(x["titre"], 28),
+                _cellule(_type_court(x["canal_type"]), 7), _cellule(_quand_paris(x["derniere_reception_paris"],
+                                                                                  maintenant), 12),
+                _cellule(i18n.t("msg.services_etat.th_msgs", n=x["messages"]), 10), note))
+    if donnees.get("dossiers"):
+        lignes.append("── " + i18n.t("msg.services_etat.th_section_dossiers"))
+        for d in donnees["dossiers"]:
+            lignes.append("   #%-6s %s %s · %s" % (d["dossier"], _cellule(d["titre"], 28), d["dossier_etat"],
+                                                    _echeance_texte(d["jours_ouvres"])))
+    return lignes
+
+
+def _quand_paris(local, maintenant):
+    return _quand(local, maintenant)        # a local time with its offset reads as the same instant
+
+
+def _depuis_saisi(valeur):
+    try:
+        return temps.saisie_vers_utc_iso(valeur)        # without a zone: local time, like the other typed dates
+    except ValueError:
+        raise ErreurUsage(i18n.t("msg.services_etat.th_bad_since", valeur=valeur)) from None
+
+
+def _texte_attente(donnees, maintenant):
+    lignes = [i18n.t("msg.services_etat.th_awaiting_summary", n=donnees["total"], depuis=donnees["depuis_paris"]),
+              "%s %s %s %s %s" % (_cellule(i18n.t("msg.services_etat.th_col_conversation"), 36),
+                                  _cellule(i18n.t("msg.services_etat.th_col_type"), 7),
+                                  _cellule(i18n.t("msg.services_etat.th_col_last_word"), 18),
+                                  _cellule(i18n.t("msg.services_etat.th_col_since"), 12),
+                                  i18n.t("msg.services_etat.th_col_reminder"))]
+    for x in donnees["attente_reponse"]:
+        qui = i18n.t("msg.services_etat.th_word_" + x["dernier_mot"])
+        if x["mode"]:
+            qui = "%s (%s)" % (qui, x["mode"])
+        lignes.append("%s %s %s %s %s" % (
+            _cellule("#%s %s" % (x["conversation"], x["titre"] or ""), 36), _cellule(_type_court(x["canal_type"]), 7),
+            _cellule(qui, 18), _cellule(_quand_paris(x["dernier_paris"], maintenant), 12),
+            _echeance_texte(x["jours_ouvres"])))
+    if donnees.get("dossiers"):
+        lignes.append("── " + i18n.t("msg.services_etat.th_section_dossiers_tiers"))
+        for d in donnees["dossiers"]:
+            lignes.append("   #%-6s %s %s · %s" % (d["dossier"], _cellule(d["titre"], 28), d["dossier_etat"],
+                                                    _echeance_texte(d["jours_ouvres"])))
+    return lignes
+
+
 def a_traiter(con, args, ctx):
     maintenant = ctx.maintenant()
     point = args.get("point")
@@ -531,11 +715,22 @@ def a_traiter(con, args, ctx):
         point = temps.point_courant(maintenant)
     if args.get("pourquoi"):          # visum#24 : l'état dérivé de ces messages, ouverts ou non
         return {"pourquoi": services_triage.pourquoi(con, args["pourquoi"])}
+    if args.get("attente_reponse"):   # visum#25 : où le dernier mot est au titulaire ou à l'assistant
+        depuis = (_depuis_saisi(args["depuis"]) if args.get("depuis")
+                  else temps.vers_utc_iso(temps.analyser(maintenant) - timedelta(days=ATTENTE_REPONSE_JOURS)))
+        return vue_attente_reponse(depot.tous(con, SQL_DERNIERS, (depuis,)), _echeances_par_conversation(con),
+                                   depot.tous(con, SQL_DOSSIERS_ATTENTE), depuis, maintenant)
     canaux = _canaux(con)
     limite = args.get("limite") or 50
     paires = services_triage.liste(con)        # LA liste commune (to-handle, welcome, point, réveils)
-    sortie = vue_a_traiter(paires, limite, tous=bool(args.get("tous")),
-                           resumer=lambda lignes: _messages_resumes(con, lignes, canaux))
+    if args.get("messages"):                   # l'ancienne vue : une ligne par message
+        sortie = vue_a_traiter(paires, limite, tous=bool(args.get("tous")),
+                               resumer=lambda lignes: _messages_resumes(con, lignes, canaux))
+    else:
+        couverts = None if point else couverts_depuis_point(con, maintenant, detail=False)
+        sortie = vue_conversations(paires, canaux, limite, maintenant, tous=bool(args.get("tous")),
+                                   dossiers=depot.tous(con, SQL_DOSSIERS_ATTENTE),
+                                   clos_par_reponses=couverts and couverts["ligne"])
     if not point:
         return sortie
     borne = borne_point(con, maintenant)
@@ -860,14 +1055,20 @@ COMMANDES = [
      "args": [("--point", {"choices": ("8h", "13h", "17h", "courant"), "default": "courant"})], "fn": point_clore},
     {"nom": "reveil lister", "aide": "open wake-ups (or --tous)",
      "args": [("--tous", {"action": "store_true"}), ("--limite", {"type": int, "default": 30})], "fn": reveil_lister},
-    {"nom": "a-traiter", "aide": "messages that need the owner (derived processing state), by urgency then age, with "
-                                 "the to_confirm and to_read sections; --point adds the check-in summary",
+    {"nom": "a-traiter", "aide": "conversations that need the owner, one line each, in sections (to handle, first contacts, to confirm, to read, cases); --messages: one line per message; --awaiting-reply: where the last word is yours or the assistant's; --checkpoint adds the check-in summary",
      "args": [("--point", {"choices": ("8h", "13h", "17h", "courant"), "nargs": "?", "const": "courant",
                            "help": "check-in summary (no value: the current check-in); read-only, `checkpoint close` closes it"}),
               ("--limite", {"type": int, "default": 50}),
               ("--tous", {"action": "store_true", "help": "also list the hidden messages (informational, handled)"}),
               ("--pourquoi", {"type": int, "nargs": "+", "metavar": "ID",
-                              "help": "explain the derived state of these messages (open or not)"})], "fn": a_traiter},
+                              "help": "explain the derived state of these messages (open or not)"}),
+              ("--messages", {"action": "store_true", "help": "one line per message (the view before visum#25)"}),
+              ("--attente-reponse", {"action": "store_true",
+                                     "help": "conversations where the last word is the owner's or the assistant's, "
+                                             "and the cases waiting for a third party"}),
+              ("--depuis", {"help": "with --awaiting-reply: last words on or after this date (default: the last 30 "
+                                    "days)"})],
+     "fn": a_traiter, "texte": texte_a_traiter},
     {"nom": "message voir", "aide": "message details, conversation, links; --frais re-reads from the connector",
      "args": [("id", {}), ("--frais", {"action": "store_true"})], "fn": message_voir},
     {"nom": "message qualifier", "aide": "set status, topic, case, or follow-up on a message (logged in the message status history)",
