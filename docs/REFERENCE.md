@@ -60,7 +60,7 @@ All timestamps are displayed in local time (`[general] fuseau` in `assistant.ini
 | Area | Commands |
 |---|---|
 | **Status & digests** | `state` (live token scopes, collection status, mandates, wakes), `to-handle [--checkpoint [8h\|13h\|17h]]` (pure read), `checkpoint close [--checkpoint 8h\|13h\|17h]` |
-| **Wakes** | `wakeup show N` (marks acknowledged on first call; returns full text), `wakeup close N --follow-up acted\|nothing`, `wakeup list` |
+| **Wakes** | `wakeup show N` (marks acknowledged on first call; returns full text), `wakeup close N --follow-up acted\|nothing [--messages ignored\|closed\|…] [--dry-run]` (reports `open_messages`; with `--messages`, qualifies still-open messages of the wake-up using the same statuses and history path as `message qualify --status`, with reason `wakeup_closed`; reversible per message), `wakeup list` |
 | **Reading** | `message show ID [--fresh]`, `message search TEXT`, `attachment read ID`, `context message\|person\|case ID` |
 | **Classification** | `message qualify ID --status … --topic … --case … --retry …` |
 | **People & contacts** | `person search TEXT` (phonetic/dictation tolerant), `show`, `add`, `alias`, `fact`, `trust`, `topic PERSON TOPIC [--role …] [--source …] [--remove]` |
