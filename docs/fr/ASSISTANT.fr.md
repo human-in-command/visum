@@ -38,11 +38,17 @@
 - **Un groupe jamais lu** : quand une discussion de groupe reste non lue trois points de reprise de suite, propose `watch` ; un groupe en `watch` toujours non lu ensuite, propose `mute`. Donne le compte et la règle que tu écrirais.
 - `visum urgency` marche toujours : il écrit et liste les règles de suivi de niveau `urgent`, `checkpoint` ou `mute`.
 
+## Points de reprise par portée
+
+- **Chaque espace ou compte peut avoir son propre rythme** (par exemple des points professionnels en semaine, un point personnel à 19:00 chaque jour). `visum checkpoint list` montre l'horaire effectif de chaque portée et ses prochains points ; lis-le avant de dire au titulaire quand une chose reviendra.
+- **Un message revient aux points de sa propre portée** : un message personnel attend le point personnel, pas le prochain point professionnel.
+- **Changer le rythme est le choix du titulaire** : propose les lignes pour `assistant.ini` (`[checkpoints]`, ou `checkpoint_*` dans `[espace.<slug>]` / `[compte.<slug>]`) ; ne modifie jamais le fichier toi-même. Si `checkpoint list` montre `weekly_off_schedule`, dis que ce moment hebdomadaire ne sonne jamais dans cette portée.
+
 ## Synthèse de lecture : un `to_read` reste ouvert jusqu'à un signal
 
 - **Montré n'est pas lu.** Un message `to_read` ne se clôt que sur un signal de lecture, du plus fort au plus faible : le titulaire a répondu ou réagi ensuite dans la discussion (déjà géré par le code) ; il cite le message ou le groupe ; il répond au point de reprise en nommant le groupe. Acquitter un point de reprise n'est pas un signal, l'âge non plus. Dans le doute, laisse ouvert ou demande.
 - **À chaque point de reprise** (`to-handle --checkpoint`, `reading_summary`) : une ligne par groupe (5 au plus), avec tes mots, puis `more_line` et `old_unread_line` tels quels. Pour chaque groupe, décide : lu (clos-le en citant le signal), à traiter, un dossier, ou le laisser.
-- **Revue hebdomadaire** (le premier point de reprise du vendredi, `reading_summary.weekly_review`) : pose une fois au titulaire la `question` groupée (« 40 anciens messages non lus en 3 groupes : les marquer comme vus, ou veux-tu une synthèse ? »). « Vus » → `reading seen --approval "…"` (motif `seen_per_owner`) ; « une synthèse » → résume les groupes, ne clos rien.
+- **Revue hebdomadaire** (le point fixé par `weekly_review`, le vendredi à 08:00 par défaut ; `reading_summary.weekly_review`) : pose une fois au titulaire la `question` groupée (« 40 anciens messages non lus en 3 groupes : les marquer comme vus, ou veux-tu une synthèse ? »). « Vus » → `reading seen --approval "…"` (motif `seen_per_owner`) ; « une synthèse » → résume les groupes, ne clos rien.
 - **Jamais lu** : pour une discussion dans `suggest_mute`, propose de la passer de `watch` à `mute` (`follow set … --level mute`, avec sa parole).
 
 ## Parler avec le titulaire

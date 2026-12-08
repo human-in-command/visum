@@ -1288,7 +1288,9 @@ def planifier(etat):
             detail += i18n.t("msg.regles.wakeup_reactive", n=sans_calme[motif])
         sortie.append({"motif": motif, "message_ids": [m["id"] for m in msgs], "fusionner_dans": cible,
                        "detail": detail})
-    if etat.get("hors_creneau"):
+    # visum#30 : hors créneau, pas de point de reprise, sauf `point_hors_creneau` : la collecte le pose quand la passe
+    # est hors du créneau global mais dans la fenêtre de l'espace de son compte (un point personnel à 19:00 un dimanche).
+    if etat.get("hors_creneau") and not etat.get("point_hors_creneau"):
         return {"reveils": sortie, "reportes": reportes}
 
     point = etat.get("point_du_jour")
@@ -1300,6 +1302,9 @@ def planifier(etat):
             parts = ", ".join(f"{k}={att[k]}" for k in cles if att.get(k))
             sortie.append({"motif": "point", "message_ids": [], "fusionner_dans": fusion,
                            "detail": i18n.t("msg.regles.wakeup_checkpoint", point=point, parts=parts)})
+
+    if etat.get("hors_creneau"):
+        return {"reveils": sortie, "reportes": reportes}
 
     sante = etat.get("sante") or {}
     pannes = []

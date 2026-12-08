@@ -405,6 +405,7 @@ Every code, its family, exit code and fix: [`docs/ERRORS.md`](docs/ERRORS.md) (g
 | **Pre-flight & send** | `visum preflight open` → `preflight confirm PF-N` → `send --preflight PF-N [--approval "..."]` | Mandatory SHA-256 binding (text, attachments, calendar), 20-min single-use TTL, live thread & member re-checks. |
 | **Dry-run any write** | Add `--dry-run` to `send`, `react`, or calendar writes | Evaluates every guardrail and returns planned actions with zero external side effects. |
 | **Portable daemon** | `visum watch --interval 300` | OS-independent polling loop respecting per-space schedules (no `systemd`/`cron` needed). |
+| **Checkpoints** | `visum checkpoint list` · `visum to-handle --checkpoint 13:00` | Times, days and the two weekly moments (report, review of old unread) per space or account in `assistant.ini`; 08:00, 13:00, 17:00 on weekdays by default. |
 | **Follow-up rules** | `visum follow set --domain shop.example --level mute --approval "..."` · `visum follow list` | Five levels (`urgent`, `follow`, `checkpoint`, `watch`, `mute`) on one axis each (sender, keyword, calendar change, conversation, domain, team, topic, account, source type); collection keeps everything, only what wakes the agent and what `to-handle` shows changes. |
 | **Emergency kill switch** | `visum auto suspend` / `visum auto resume --approval "..."` | Immediately halts all automated sends across every channel. |
 

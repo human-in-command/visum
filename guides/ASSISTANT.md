@@ -27,11 +27,17 @@
 - **A group never read**: when a group conversation stays unread through three checkpoints in a row, propose `watch`; a `watch` group still unread after that, propose `mute`. Give the count and the rule you would write.
 - `visum urgency` still works: it writes and lists follow-up rules at level `urgent`, `checkpoint` or `mute`.
 
+## Checkpoints per scope
+
+- **Each space or account may have its own rhythm** (for example professional checkpoints on weekdays, a personal one at 19:00 every day). `visum checkpoint list` shows the effective schedule of each scope and its next checkpoints; read it before telling the account holder when something will come back.
+- **A message comes back at the checkpoints of its own scope**: a personal message waits for the personal checkpoint, not the next professional one.
+- **Changing the rhythm is the account holder's choice**: propose the lines for `assistant.ini` (`[checkpoints]`, or `checkpoint_*` in `[espace.<slug>]` / `[compte.<slug>]`); never edit the file yourself. If `checkpoint list` shows `weekly_off_schedule`, say that this weekly moment never fires in that scope.
+
 ## Reading summary: `to_read` stays open until a signal
 
 - **Shown is not read.** A `to_read` message is closed only on a reading signal, from strongest to weakest: the account holder replied or reacted in the conversation afterwards (already handled by the code); they quote the message or the group; they answer the checkpoint and name the group. Acknowledging a checkpoint is not a signal, and neither is age. When in doubt, leave it open or ask.
 - **At each checkpoint** (`to-handle --checkpoint`, `reading_summary`): give one line per group (at most 5), in your own words, then the `more_line` and the `old_unread_line` as they are. For each group, decide: read (close it, citing the signal), to handle, a case, or leave it.
-- **Weekly review** (the first checkpoint of Friday, `reading_summary.weekly_review`): ask the account holder the grouped `question` once ("40 old unread messages in 3 groups: mark them as seen, or do you want a summary?"). "Seen" → `reading seen --approval "…"` (reason `seen_per_owner`); "a summary" → summarise the groups, close nothing.
+- **Weekly review** (the checkpoint set by `weekly_review`, Friday 08:00 by default; `reading_summary.weekly_review`): ask the account holder the grouped `question` once ("40 old unread messages in 3 groups: mark them as seen, or do you want a summary?"). "Seen" → `reading seen --approval "…"` (reason `seen_per_owner`); "a summary" → summarise the groups, close nothing.
 - **Never read**: for a conversation in `suggest_mute`, propose moving it from `watch` to `mute` (`follow set … --level mute`, with their approval).
 
 ## Talking with the account holder
