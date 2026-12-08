@@ -15,13 +15,13 @@ RACINE = Path(__file__).resolve().parent.parent
 
 # Where the launcher is written in full (`visum …`, `assistant …`, `{prog} …`, `python3 -m assistant …`).
 FICHIERS_TEXTE = [
-    "AGENTS.md", "AGENT.local.example.md", "AGENT_GUIDES/*.md", "README.md", "CHANGELOG.md", "guides/*.md",
+    "AGENTS.md", "AGENT.local.example.md", "AGENT_GUIDES/*.md", "README.md", "guides/*.md",
     "guides/*.txt", "skills/*/SKILL.md", "docs/*.md",
     "docs/fr/*.md", "GETTING_STARTED.md", "INSTALL.md", "TRIGGERS.md", "GRAPH_GOTCHAS.md", "systemd/*", "bin/*",
     "plateforme/**/*", "assistant/locales/en.json", "assistant/locales/fr.json",
 ]
-# History (the study, its contracts, the changelog) quotes the commands as they were when it was written.
-EXCLUS = ("docs/conception/", "CHANGELOG.md")
+# History (the study, its contracts) quotes the commands as they were when it was written.
+EXCLUS = ("docs/conception/",)
 GLOBALES = {"--json", "--db", "--as", "--help", "-h", "--version"}
 LANCEUR = re.compile(r"(?:\{prog\}|\bvisum(?:\.cmd|\.exe)?|\bbin/assistant|\bpython3? -m assistant|"
                      r"(?<![\w/-])assistant(?:\.cmd)?(?=[ \t]+(?:[a-z-]+[ \t]+)*(?:--|[a-z])))[ \t\"']+([^\n`]*)")

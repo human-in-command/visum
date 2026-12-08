@@ -23,7 +23,7 @@ RACINE = Path(__file__).resolve().parent.parent
 
 # The public surface: the whole repository is public; these are the files a stranger reads.
 FICHIERS_PUBLICS = [
-    "AGENTS.md", "AGENT.local.example.md", "AGENT_GUIDES/*.md", "README.md", "NOTICE", "CHANGELOG.md", "guides/*",
+    "AGENTS.md", "AGENT.local.example.md", "AGENT_GUIDES/*.md", "README.md", "NOTICE", "guides/*",
     "GETTING_STARTED.md", "INSTALL.md", "TRIGGERS.md",
     "GRAPH_GOTCHAS.md", "docs/*.md", "docs/fr/*.md", "skills/*/SKILL.md", "site/*.html", ".github/**/*.yml",
     ".github/*.md",

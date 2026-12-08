@@ -285,7 +285,7 @@ The folder the CLI and the schedulers run from is a **runtime checkout**: nobody
 - **Git checkout**: `python3 tools/update_runtime.py --dry-run` says what would happen; `python3 tools/update_runtime.py` then refuses local changes, picks the latest `vX.Y.Z` tag (`--main` for `origin/main`), checks that CI passed on that exact commit, runs `visum backup`, moves with `git merge --ff-only`, runs `visum state` (schema migrations), and reports the old and the new revision. It needs `git` and an authenticated `gh`. It stops on any doubt: read its report before trying again.
 - **Unpacked archive** (no `.git` folder): run `visum backup`, unpack the new release next to the old folder, move it in place of the old one (same path, so the schedulers keep working), then run `visum state`.
 - **Binary, `uv tool` / `pipx`, Docker**: run `visum backup`, upgrade as described in [README.md](README.md#upgrading), then run `visum state`.
-- Before upgrading across a minor version (`0.x`), read [CHANGELOG.md](CHANGELOG.md). If the scheduler templates changed, re-run the step 6 installer: **→ ask the account holder** first, as for the first installation.
+- Before upgrading across a minor version (`0.x`), read the [GitHub Releases](https://github.com/human-in-command/visum/releases) notes. If the scheduler templates changed, re-run the step 6 installer: **→ ask the account holder** first, as for the first installation.
 
 ## After installation
 

@@ -20,7 +20,7 @@ Entry point for any AI agent (Claude Code, Codex, Gemini CLI, Cursor, GitHub Cop
 5. **Python 3.12+ standard library and pure functional core**: no mandatory third-party runtime dependencies in `assistant/`; business rules and guardrails live in pure modules under `assistant/noyau/`; read commands stay side-effect-free. → [engineering](AGENT_GUIDES/engineering.md)
 6. **Immutable, numbered SQLite migrations**: never edit a released migration in `assistant/noyau/schema.py` (`BASE` included); add migration `N + 1` and update `tests/test_schema.py`. → [engineering](AGENT_GUIDES/engineering.md)
 7. **English-only public surface and pre-1.0 policy**: CLI commands, options, JSON keys, error codes (`assistant/erreurs.py` → [docs/ERRORS.md](docs/ERRORS.md)), commits, and public docs are English; no compatibility aliases before `1.0`. → [engineering](AGENT_GUIDES/engineering.md), [release](AGENT_GUIDES/release.md)
-8. **Nothing private in Git or public text**: never place tokens, credentials, databases, logs, personal data, machine paths, or private tracker IDs in Git, logs, or outbound messages. Agent batches go through a branch, a pull request (`Closes #N`), and GitHub CI; an agent never merges its own pull request and `main` only moves through a pull request with the required check green. Run `python3 tools/leak_gate.py check` before every push and `python3 tools/leak_gate.py text` before posting any GitHub issue or pull request. → [development-workflow](AGENT_GUIDES/development-workflow.md)
+8. **Nothing private in Git or public text**: never place tokens, credentials, databases, logs, personal data, machine paths, or private tracker IDs in Git, logs, or outbound messages. Agent batches go through a branch, a pull request (`Closes #N`) with a normalized title (`feat: … (#N)`, `fix: … (#N)`, `feat!:` / `fix!:` with a `## Breaking` section, or `docs:` / `chore:` / `ci:` / `refactor:` / `test:`), and GitHub CI; an agent never merges its own pull request and `main` only moves through a pull request with the required check green. Run `python3 tools/leak_gate.py check` before every push and `python3 tools/leak_gate.py text` before posting any GitHub issue or pull request. → [development-workflow](AGENT_GUIDES/development-workflow.md)
 9. **No unfixed vulnerability in public**: report and coordinate security weaknesses privately via GitHub Security Advisories, never in a public issue, PR, or commit message before the fix ships. → [security](AGENT_GUIDES/security.md)
 10. **Host-specific state stays out of Git**: machine paths, local schedulers, publication windows, and operator preferences belong in `AGENT.local.md`. → [AGENT.local.example.md](AGENT.local.example.md)
 
@@ -44,7 +44,7 @@ Before a development or maintenance task, pick the guides that apply and read th
 | [engineering.md](AGENT_GUIDES/engineering.md) | always before writing code: architecture, conventions, i18n, error codes, SQLite migrations, and pure unit tests |
 | [development-workflow.md](AGENT_GUIDES/development-workflow.md) | you open an issue, create a worktree or branch, commit, open a pull request, follow CI, push, or run `tools/leak_gate.py` |
 | [deployment.md](AGENT_GUIDES/deployment.md) | you install, schedule, run, back up, or upgrade Visum on Linux, macOS, Windows, or Docker |
-| [release.md](AGENT_GUIDES/release.md) | you update `CHANGELOG.md`, bump a version, tag a release, or publish binaries and GHCR images |
+| [release.md](AGENT_GUIDES/release.md) | you bump a version, tag a release, or publish GitHub release notes, `changelog.json`, binaries, and GHCR images |
 | [security.md](AGENT_GUIDES/security.md) | you touch guardrails, pre-flight, approvals, secrets, attachments, or handle a vulnerability |
 | [connectors.md](AGENT_GUIDES/connectors.md) | you work on `m365`, `gmail`, `imap`, `demo`, multi-account routing, or add a new connector |
 
@@ -62,4 +62,3 @@ Before a development or maintenance task, pick the guides that apply and read th
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | Linux, macOS, and Windows paths, file protection, and native schedulers |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Human contributor entry point, setup, and pull request checklist |
 | [SECURITY.md](SECURITY.md) | Security policy, threat model, guardrails, and private reporting |
-| [CHANGELOG.md](CHANGELOG.md) | Notable and breaking changes |

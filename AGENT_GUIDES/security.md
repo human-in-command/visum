@@ -4,10 +4,10 @@ Visum gives an AI agent controlled access to an owner's messaging, email, and ca
 
 ## Handling a Vulnerability
 
-- **Never disclose an unfixed weakness in public**: no GitHub issue, pull request title or body, commit message, discussion, comment, or CHANGELOG entry describing it before a fixed version ships.
+- **Never disclose an unfixed weakness in public**: no GitHub issue, pull request title or body, commit message, discussion, comment, or release note describing it before a fixed version ships.
 - Report vulnerabilities privately through **GitHub Private Vulnerability Reporting** ([Security Advisories](https://github.com/human-in-command/visum/security/advisories)), or alert the maintainer so they open the advisory.
 - Prepare the fix in a private advisory fork or an unpushed local branch. Keep commit wording neutral until release (for example, "Tighten attachment path check").
-- After the fixed version is released, publish the advisory and describe the fix in [CHANGELOG.md](../CHANGELOG.md).
+- After the fixed version is released, publish the advisory and describe the fix in the GitHub Release notes.
 - Found a secret or personal data in Git history or a public artifact? Treat it as compromised immediately: alert the maintainer, rotate the credential first, then clean up history or withdraw the affected artifact.
 
 ## Code That Needs Extra Care

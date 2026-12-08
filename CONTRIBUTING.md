@@ -9,7 +9,7 @@ For architecture boundaries, coding conventions, pure unit testing, SQLite migra
 Visum follows the [Human in Command contribution guide](https://github.com/human-in-command/.github/blob/main/CONTRIBUTING.md), the [AI contribution policy](https://github.com/human-in-command/.github/blob/main/AI_POLICY.md), and the [Code of Conduct](CODE_OF_CONDUCT.md), and inherits issue and pull request templates from [`human-in-command/.github`](https://github.com/human-in-command/.github):
 
 - **Work tracking**: bugs, features, and tasks live in [GitHub Issues](https://github.com/human-in-command/visum/issues).
-- **Commits**: write commit messages in English referencing the issue (`#N: short summary`), and link pull requests with `Closes #N`.
+- **Pull request titles & commits**: write commit messages in English referencing the issue (`#N: short summary`), and link pull requests with `Closes #N`. Pull request titles are checked by CI (`tools/release_notes.py`) and become the squash commit on `main` and the source of GitHub Release notes: use `feat: <summary> (#N)` or `fix: <summary> (#N)`, add `!` (`feat!:`, `fix!:`) plus a `## Breaking` section in the PR description for breaking changes, and `docs:`, `chore:`, `ci:`, `refactor:`, or `test:` when no issue number is needed. CI sets the matching type label (`feature`, `fix`, `breaking`, `docs`, `internal`).
 - **Pre-1.0 policy**: no compatibility aliases — renames ship atomically with callers, docs, and tests.
 - **Security**: never report unfixed vulnerabilities in public issues or pull requests; see [SECURITY.md](SECURITY.md) and [AGENT_GUIDES/security.md](AGENT_GUIDES/security.md).
 
@@ -47,7 +47,7 @@ Visum follows the [Human in Command contribution guide](https://github.com/human
 | Issue tracking, commit style, worktrees, and `tools/leak_gate.py` (`check`, `text`) | [AGENT_GUIDES/development-workflow.md](AGENT_GUIDES/development-workflow.md) |
 | Adding or modifying a connector (M365, Gmail, IMAP, Slack, etc.) | [AGENT_GUIDES/connectors.md](AGENT_GUIDES/connectors.md) |
 | Generic installation, schedulers, and upgrades | [AGENT_GUIDES/deployment.md](AGENT_GUIDES/deployment.md) |
-| Versioning, `CHANGELOG.md`, and releases | [AGENT_GUIDES/release.md](AGENT_GUIDES/release.md) |
+| Versioning, release notes, and releases | [AGENT_GUIDES/release.md](AGENT_GUIDES/release.md) |
 | Guardrails, sensitive areas, and private vulnerability reporting | [AGENT_GUIDES/security.md](AGENT_GUIDES/security.md) |
 
 ## Pull Request Checklist
@@ -59,4 +59,4 @@ External contributors open a pull request from a fork targeting `main` (agent ba
 3. Any SQLite schema change adds a new numbered migration (`N + 1`) in `assistant/noyau/schema.py` without editing released migrations, and updates `tests/test_schema.py`.
 4. Any new `error.code` is registered in `assistant/erreurs.py` and `docs/ERRORS.md` is regenerated (`python3 -m assistant.erreurs > docs/ERRORS.md`).
 5. `python3 tools/leak_gate.py check` passes on the diff, and `python3 tools/leak_gate.py text` passes on your issue/PR title and body.
-6. Behavioral changes are documented in `README.md`, `docs/`, and `CHANGELOG.md` as appropriate, and your contribution is compatible with the [GNU AGPL-3.0](LICENSE) license.
+6. The pull request title follows the normalized format (with a `## Breaking` section when `!` is used), behavioral changes are documented in `README.md` and `docs/` as appropriate, and your contribution is compatible with the [GNU AGPL-3.0](LICENSE) license.

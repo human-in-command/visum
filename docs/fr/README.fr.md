@@ -249,7 +249,7 @@ Votre base, votre configuration et vos jetons vivent hors du programme, dans vot
 - **uv / pipx, installé depuis git** : `uv tool upgrade visum` ou `pipx upgrade visum`. **Installé depuis une wheel** : `pipx install --force visum-<nouvelle version>-py3-none-any.whl` (ou `uv tool install --force …`).
 - **Docker** : `docker pull ghcr.io/human-in-command/visum:latest`.
 
-Visum ne cherche jamais de mise à jour de lui-même (aucun appel réseau que vous n'avez pas demandé) : suivez les releases du dépôt sur GitHub pour être prévenu. Lisez [CHANGELOG.md](../../CHANGELOG.md) avant de passer une version mineure (`0.x`) : il liste les changements de la ligne de commande.
+Visum ne cherche jamais de mise à jour de lui-même (aucun appel réseau que vous n'avez pas demandé) : suivez les releases du dépôt sur GitHub pour être prévenu. Lisez les notes des [releases GitHub](https://github.com/human-in-command/visum/releases) avant de passer une version mineure (`0.x`) : elles listent les changements de la ligne de commande et les ruptures.
 
 ### 2. Essayer sans connecter de compte
 

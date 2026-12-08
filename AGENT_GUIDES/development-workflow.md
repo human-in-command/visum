@@ -43,14 +43,20 @@ How a change moves from an issue to `main` and then to GitHub. External contribu
 
 1. **Branch**: one issue, one branch, one worktree (see above).
 2. **Commit and push**: commit on the branch with the `#N:` prefix, then `git push -u origin <topic>`. The `pre-push` leak gate runs on every push.
-3. **Open the pull request** against `main` with `Closes #N`. The repository template (`.github/pull_request_template.md`) asks for the issue, the CI result, the leak gate result, and a proposed changelog line. Run `python3 tools/leak_gate.py text` on the title and body first, and state any deviation from the issue.
+3. **Open the pull request** against `main` with `Closes #N` and a **normalized title** (checked by CI via `tools/release_notes.py`; with squash merge, the title becomes the commit on `main` and feeds GitHub Release notes):
+   - `feat: <summary> (#N)` -> label `feature`
+   - `fix: <summary> (#N)` -> label `fix`
+   - `feat!: <summary> (#N)` / `fix!: <summary> (#N)` -> label `breaking` (must include a non-empty `## Breaking` section in the pull request description stating what callers must do)
+   - `docs:`, `chore:`, `ci:`, `refactor:`, `test:` -> label `docs` or `internal` (issue number `(#N)` is optional; `!` is also supported and requires `## Breaking`)
+
+   The repository template (`.github/pull_request_template.md`) asks for the summary, issue link, CI result, and leak gate result. Run `python3 tools/leak_gate.py text` on the title and body first, and state any deviation from the issue.
 
    ```bash
-   gh pr create --base main --title "#N: <summary>" --body-file <body.md>
+   gh pr create --base main --title "feat: <summary> (#N)" --body-file <body.md>
    ```
 
-4. **Follow CI**: `gh pr checks <n> --watch`. If it is red, read `gh run view --log-failed`, fix on the branch, and push again.
-5. **Review and merge**: the maintainer (project owner role) reviews the diff and CI result, requests changes on the pull request, and merges on GitHub. **An agent never merges its own pull request**, and does not edit `CHANGELOG.md` (it proposes a line in the PR body).
+4. **Follow CI**: `gh pr checks <n> --watch`. CI checks the title and `## Breaking` section, sets the matching type label (`feature`, `fix`, `breaking`, `docs`, `internal`), and runs the checks. Editing the PR title or body re-triggers CI automatically. If it is red, read `gh run view --log-failed`, fix on the branch, and push again.
+5. **Review and merge**: the maintainer (project owner role) reviews the diff and CI result, requests changes on the pull request, and merges on GitHub. **An agent never merges its own pull request.** Release history is generated from merged pull requests on GitHub Releases rather than edited by hand.
 6. **Clean up** after the merge: `git worktree remove .worktrees/<topic>` and `git branch -d <topic>` (use `-D` after a squash merge).
 
 ### Protection of `main`
@@ -58,7 +64,7 @@ How a change moves from an issue to `main` and then to GitHub. External contribu
 The `protect-main` ruleset enforces this on GitHub:
 
 - A pull request is required; direct pushes to `main` are refused.
-- The required status check is `Fast CI (ubuntu-latest, Python 3.12)` (job `test` in `.github/workflows/ci.yml`: syntax check, leak gate, offline unit suite, CLI smoke test), and the branch must be up to date with `main`.
+- The required status check is `Fast CI (ubuntu-latest, Python 3.12)` (job `test` in `.github/workflows/ci.yml`: PR title and `## Breaking` check, type labeling, syntax check, leak gate, offline unit suite, CLI smoke test), and the branch must be up to date with `main`.
 - Only squash or rebase merges are allowed.
 - No force-push, no deletion of `main`, and no bypass.
 
