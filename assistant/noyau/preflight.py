@@ -115,8 +115,8 @@ def valider_declaration(d):
 
 
 def controler_engagement(engagement, mandat_engagement):
-    """Refus (liste) d'un engagement « oui » sans mandat qui le porte. `mandat_engagement` : le mandat porteur de la
-    ligne de mode applicable a `engagement` vrai."""
+    """Refus (liste) d'un engagement « oui » sans mandat qui le porte. `mandat_engagement` : vrai si un mandat actif
+    correspondant au contexte a `engagement` vrai (hors règle gagnante `jamais`)."""
     if engagement == "oui" and not mandat_engagement:
         return [{"code": "engagement_sans_mandat", "regle": i18n.t("preflight.engagement_regle"),
                  "raison": i18n.t("preflight.engagement_sans_mandat")}]

@@ -100,6 +100,19 @@ def _cle_tri(r):
             _RANG_MARQUE.get(r.get("marque"), 1), r.get("id") or 0)
 
 
+def _etiquette_mandat(r):
+    titre = r.get("mandat_titre")
+    return i18n.t("regles.origine_mandat", mandat_id=r["mandat_id"]) + (f" ({titre})" if titre else "")
+
+
+def _porte_engagement(r):
+    """Vrai si la règle porte un mandat actif avec engagement et n'interdit pas l'envoi."""
+    return (r.get("mandat_id") is not None
+            and r.get("mandat_etat") == "actif"
+            and bool(r.get("mandat_engagement"))
+            and r.get("envoi") != "jamais")
+
+
 def _decrire(r):
     morceaux = []
     if r.get("canal_id") is not None:
@@ -116,7 +129,7 @@ def _decrire(r):
         morceaux.append(i18n.t("regles.scope_tout_interlocuteur"))
     morceaux.append(i18n.t("regles.scope_sujet", id=r["sujet_id"]) if r.get("sujet_id") is not None else i18n.t("regles.scope_tout_sujet"))
     origine = i18n.t("regles.origine_defaut") if (r.get("defaut_systeme") or r.get("mandat_id") is None) \
-        else i18n.t("regles.origine_mandat", mandat_id=r["mandat_id"]) + (f" ({r['mandat_titre']})" if r.get("mandat_titre") else "")
+        else _etiquette_mandat(r)
     return i18n.t("regles.regle_desc", id=r.get("id"), morceaux=", ".join(morceaux),
                   envoi=i18n.valeur(r.get("envoi")), marque=i18n.valeur(r.get("marque")), origine=origine)
 
@@ -159,6 +172,54 @@ def resoudre_mode(regles, contexte):
     return _resoudre_mode(regles, contexte)
 
 
+def _resoudre_engagement_pour_mode(regles, contexte, envoi):
+    """Décision pure d'engagement pour un contexte et un mode d'envoi déjà résolu.
+
+    L'engagement est permis si, pour chaque interlocuteur du contexte, au moins une règle active qui correspond
+    porte un mandat avec engagement (hors règle `jamais`), sauf si la règle gagnante dit `jamais`.
+    """
+    vide = {"autorise": False, "regle_mode_id": None, "mandat_id": None,
+            "mandat_titre": None, "explication": None}
+    if envoi == "jamais":
+        return vide
+    canal_id = contexte.get("canal_id")
+    canal_type = contexte.get("canal_type")
+    sujet_id = contexte.get("sujet_id")
+    inter = contexte.get("interlocuteurs") or [{"personne_id": None, "groupes": []}]
+    porteuses = []
+    for it in inter:
+        pid = it.get("personne_id")
+        groupes = it.get("groupes") or []
+        cand = [r for r in regles if _porte_engagement(r)
+                and _correspond(r, canal_id, canal_type, sujet_id, pid, groupes)]
+        if not cand:
+            return vide
+        cand.sort(key=_cle_tri)
+        porteuses.append(cand[0])
+    defaut_m = marque_defaut()
+    meilleur = min(range(len(porteuses)), key=lambda i: (
+        _RANG_ENVOI.get(porteuses[i].get("envoi"), 1),
+        _RANG_MARQUE.get(porteuses[i].get("marque"), _RANG_MARQUE[defaut_m]),
+    ))
+    g = porteuses[meilleur]
+    explication = i18n.t("regles.engagement_accorde", id=g.get("id"), mandat=_etiquette_mandat(g))
+    return {"autorise": True, "regle_mode_id": g.get("id"), "mandat_id": g.get("mandat_id"),
+            "mandat_titre": g.get("mandat_titre"), "explication": explication}
+
+
+def resoudre_engagement(regles, contexte, mode=None):
+    """Décide si un engagement (`--commitment yes`) est permis dans `contexte` (pur).
+
+    Le mode d'envoi vient toujours de la règle gagnante (`resoudre_mode`). L'engagement est permis dès qu'une
+    règle active correspondant au contexte (pour chaque interlocuteur) porte un mandat avec engagement, sauf si
+    la règle gagnante dit `jamais`. Rend {"autorise", "regle_mode_id", "mandat_id", "mandat_titre", "explication"}.
+    """
+    if mode is None:
+        mode = resoudre_mode(regles, contexte)
+    source = sans_defaut_mail(regles) if contexte.get("canal_type") == "conversation_mail" else regles
+    return _resoudre_engagement_pour_mode(source, contexte, mode.get("envoi"))
+
+
 def _resoudre_mode(regles, contexte):
     """Mode d'envoi pour une discussion × interlocuteur(s) × sujet (ETUDE §5.1).
 
@@ -197,12 +258,19 @@ def _resoudre_mode(regles, contexte):
         explication.append(i18n.t("regles.plusieurs_interlocuteurs", idx=meilleur + 1))
     g = resultats[meilleur]
     if g is None:
-        return {"envoi": "proposition", "marque": defaut_m, "texte_marque": None,
-                "regle_mode_id": None, "mandat_id": None, "explication": explication}
-    marque = g["marque"]
-    return {"envoi": g["envoi"], "marque": marque,
-            "texte_marque": g.get("texte_marque") if marque == "marquee" else None,
-            "regle_mode_id": g.get("id"), "mandat_id": g.get("mandat_id"), "explication": explication}
+        res = {"envoi": "proposition", "marque": defaut_m, "texte_marque": None,
+               "regle_mode_id": None, "mandat_id": None, "explication": explication}
+    else:
+        marque = g["marque"]
+        res = {"envoi": g["envoi"], "marque": marque,
+               "texte_marque": g.get("texte_marque") if marque == "marquee" else None,
+               "regle_mode_id": g.get("id"), "mandat_id": g.get("mandat_id"), "explication": explication}
+    eng = _resoudre_engagement_pour_mode(regles, contexte, res["envoi"])
+    res["engagement_regle_mode_id"] = eng["regle_mode_id"]
+    res["engagement_mandat_id"] = eng["mandat_id"]
+    if eng["explication"]:
+        res["explication"].append(eng["explication"])
+    return res
 
 
 def auto_si_qualifie(regles, contexte, sujet_pressenti=None):

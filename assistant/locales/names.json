@@ -548,6 +548,8 @@
   "en_ligne": "online",
   "en_trop": "extra",
   "engagement": "commitment",
+  "engagement_mandat_id": "commitment_mandate_id",
+  "engagement_regle_mode_id": "commitment_mode_rule_id",
   "engages": "committed",
   "entree": "entry",
   "entrees": "entries",

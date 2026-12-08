@@ -645,3 +645,95 @@ class TestSansMarqueMail(unittest.TestCase):
         r = regles.sans_marque_mail({"envoi": "proposition", "marque": "ninja", "texte_marque": None, "explication": []})
         self.assertEqual(r["explication"], [])
         self.assertIn("NINJA", regles.phrase_marque("marquee", mail=True))
+
+
+class TestEngagementMandat(unittest.TestCase):
+    """visum#51: commitment follows any active matching rule with a commitment mandate, unless winner is `jamais`."""
+
+    CAL_CTX = ctx(personnes=((5, ()),), canal_id=1, canal_type="agenda", sujet_id=None)
+    RULE_CAL = regle(10, "proposition", "ninja", canal_type="agenda", mandat_id=3, mandat_etat="actif",
+                     mandat_titre="Calendar", mandat_engagement=1)
+    RULE_PERSON = regle(20, "proposition", "ninja", personne_id=5, mandat_id=7, mandat_etat="actif",
+                        mandat_titre="Daniel", mandat_engagement=0)
+
+    def test_broader_commitment_rule_grants_commitment_while_winner_keeps_mode(self):
+        m = regles.resoudre_mode([self.RULE_CAL, self.RULE_PERSON], self.CAL_CTX)
+        self.assertEqual((m["envoi"], m["regle_mode_id"], m["mandat_id"]), ("proposition", 20, 7))
+        self.assertEqual((m["engagement_regle_mode_id"], m["engagement_mandat_id"]), (10, 3))
+        txt = "\n".join(m["explication"])
+        self.assertIn("rule 10", txt)
+        self.assertIn("mandate #3 (Calendar)", txt)
+        self.assertIn("commitment allowed", txt)
+
+        eng = regles.resoudre_engagement([self.RULE_CAL, self.RULE_PERSON], self.CAL_CTX)
+        self.assertTrue(eng["autorise"])
+        self.assertEqual((eng["regle_mode_id"], eng["mandat_id"], eng["mandat_titre"]), (10, 3, "Calendar"))
+
+    def test_winner_auto_keeps_auto_and_inherits_broader_commitment(self):
+        person_auto = dict(self.RULE_PERSON, envoi="auto")
+        m = regles.resoudre_mode([self.RULE_CAL, person_auto], self.CAL_CTX)
+        self.assertEqual((m["envoi"], m["regle_mode_id"], m["mandat_id"]), ("auto", 20, 7))
+        self.assertEqual((m["engagement_regle_mode_id"], m["engagement_mandat_id"]), (10, 3))
+
+    def test_winner_never_blocks_commitment_even_with_matching_commitment_rule(self):
+        person_never = dict(self.RULE_PERSON, envoi="jamais")
+        m = regles.resoudre_mode([self.RULE_CAL, person_never], self.CAL_CTX)
+        self.assertEqual((m["envoi"], m["regle_mode_id"]), ("jamais", 20))
+        self.assertIsNone(m["engagement_regle_mode_id"])
+        self.assertIsNone(m["engagement_mandat_id"])
+        self.assertNotIn("commitment allowed", "\n".join(m["explication"]))
+        self.assertFalse(regles.resoudre_engagement([self.RULE_CAL, person_never], self.CAL_CTX)["autorise"])
+
+    def test_inactive_or_never_commitment_rule_never_grants_commitment(self):
+        for etat in ("propose", "revoque", "expire", "refuse", None):
+            r_inactif = dict(self.RULE_CAL, mandat_etat=etat)
+            eng = regles.resoudre_engagement([r_inactif, self.RULE_PERSON], self.CAL_CTX)
+            self.assertFalse(eng["autorise"], etat)
+        r_jamais = dict(self.RULE_CAL, envoi="jamais")
+        self.assertFalse(regles.resoudre_engagement([r_jamais, self.RULE_PERSON], self.CAL_CTX)["autorise"])
+
+    def test_unrelated_commitment_rule_does_not_apply(self):
+        r_chat = dict(self.RULE_CAL, canal_type="chat_1a1")
+        self.assertFalse(regles.resoudre_engagement([r_chat, self.RULE_PERSON], self.CAL_CTX)["autorise"])
+
+    def test_multiple_contacts_require_every_contact_covered_and_no_never_winner(self):
+        deux = ctx(personnes=((5, ()), (6, ())), canal_id=1, canal_type="agenda", sujet_id=None)
+        # Broad calendar rule covers both contacts even when contact 5 has a more specific non-commitment rule
+        m = regles.resoudre_mode([self.RULE_CAL, self.RULE_PERSON], deux)
+        self.assertEqual((m["engagement_regle_mode_id"], m["engagement_mandat_id"]), (10, 3))
+
+        # Commitment rule on contact 5 only does NOT cover contact 6
+        only_5 = regle(11, "proposition", "ninja", personne_id=5, mandat_id=3, mandat_etat="actif",
+                       mandat_titre="Daniel", mandat_engagement=1)
+        self.assertFalse(regles.resoudre_engagement([only_5, DEFAUT], deux)["autorise"])
+
+        # A `never` rule on contact 6 blocks commitment for the whole action
+        never_6 = regle(30, "jamais", "ninja", personne_id=6, mandat_id=9, mandat_etat="actif")
+        self.assertFalse(regles.resoudre_engagement([self.RULE_CAL, never_6], deux)["autorise"])
+
+    def test_mail_default_never_stripped_for_commitment_decision(self):
+        mail_defaut = regle(1, envoi="jamais", defaut=1, canal_type="conversation_mail")
+        mail_commit = regle(10, "proposition", "ninja", canal_type="conversation_mail", mandat_id=3,
+                            mandat_etat="actif", mandat_titre="Mail", mandat_engagement=1)
+        mail_ctx = ctx(personnes=((5, ()),), canal_id=7, canal_type="conversation_mail", sujet_id=None)
+        eng = regles.resoudre_engagement([mail_defaut, mail_commit, self.RULE_PERSON], mail_ctx)
+        self.assertTrue(eng["autorise"])
+        self.assertEqual((eng["regle_mode_id"], eng["mandat_id"]), (10, 3))
+        # Explicit person `never` still blocks
+        never_5 = dict(self.RULE_PERSON, envoi="jamais")
+        self.assertFalse(regles.resoudre_engagement([mail_defaut, mail_commit, never_5], mail_ctx)["autorise"])
+
+    @_en_francais
+    def test_explication_engagement_en_francais(self):
+        m = regles.resoudre_mode([self.RULE_CAL, self.RULE_PERSON], self.CAL_CTX)
+        txt = "\n".join(m["explication"])
+        self.assertIn("engagement permis : règle 10 (mandat #3 (Calendar))", txt)
+
+    def test_sortie_traduire_mode_keys_are_english(self):
+        from assistant import sortie
+        m = regles.resoudre_mode([self.RULE_CAL, self.RULE_PERSON], self.CAL_CTX)
+        tr = sortie.traduire(m)
+        self.assertEqual(tr["commitment_mode_rule_id"], 10)
+        self.assertEqual(tr["commitment_mandate_id"], 3)
+        self.assertNotIn("engagement_mandat_id", tr)
+        self.assertNotIn("engagement_regle_mode_id", tr)

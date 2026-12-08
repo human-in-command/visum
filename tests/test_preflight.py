@@ -130,6 +130,37 @@ class TestEngagement(unittest.TestCase):
         self.assertEqual(pf.controler_engagement("oui", False)[0]["code"], "engagement_sans_mandat")
         self.assertIn("mandat", pf.RAPPEL_ENGAGEMENT)
 
+    def test_engagement_du_mandat_suit_le_mandat_porteur(self):
+        from unittest.mock import patch
+        from assistant.noyau import depot
+
+        vus = []
+
+        def fake_un(_con, _sql, params):
+            vus.append(params[0])
+            return {3: {"engagement": 1}, 7: {"engagement": 0}}.get(params[0])
+
+        with patch.object(depot, "un", side_effect=fake_un):
+            # Winner is mandate #7 (no commitment), broader matching rule carries mandate #3 (commitment=1)
+            mode = {"envoi": "proposition", "mandat_id": 7, "engagement_mandat_id": 3, "engagement_regle_mode_id": 10}
+            self.assertTrue(sp.engagement_du_mandat(None, mode))
+            self.assertEqual(vus[-1], 3)
+
+            # Winner says `jamais`: refused even if engagement_mandat_id is set
+            self.assertFalse(sp.engagement_du_mandat(None, dict(mode, envoi="jamais")))
+
+            # Explicit None does not fall back to winning mandat_id
+            self.assertFalse(sp.engagement_du_mandat(None, {"envoi": "proposition", "mandat_id": 3,
+                                                            "engagement_mandat_id": None}))
+
+            # Revoked commitment mandate (absent from active query) is refused
+            self.assertFalse(sp.engagement_du_mandat(None, {"envoi": "proposition", "mandat_id": 7,
+                                                            "engagement_mandat_id": 99}))
+
+            # Legacy mode dict without engagement_mandat_id falls back to mandat_id
+            self.assertTrue(sp.engagement_du_mandat(None, {"envoi": "proposition", "mandat_id": 3}))
+            self.assertFalse(sp.engagement_du_mandat(None, {"envoi": "proposition", "mandat_id": 7}))
+
 
 class TestAlertes(unittest.TestCase):
     def al(self, **kw):

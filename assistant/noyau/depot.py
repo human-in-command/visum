@@ -273,8 +273,9 @@ def expirer_mandats_echus(con, maintenant):
 
 def matrice_a(con, maintenant):
     """LECTURE : lignes de `v_matrice` comme si les mandats échus à `maintenant` étaient déjà expirés (rien n'est écrit)."""
-    return tous(con, "SELECT * FROM v_matrice WHERE mandat_id IS NULL OR mandat_id NOT IN "
-                     "(SELECT id FROM mandat WHERE expire_le IS NOT NULL AND expire_le<=?) ORDER BY id", (maintenant,))
+    return tous(con, "SELECT v.*, COALESCE(m.engagement, 0) AS mandat_engagement FROM v_matrice v "
+                     "LEFT JOIN mandat m ON m.id=v.mandat_id "
+                     "WHERE v.mandat_id IS NULL OR (m.expire_le IS NULL OR m.expire_le>?) ORDER BY v.id", (maintenant,))
 
 
 def poser_curseur(con, systeme, cle, valeur, compte_id=0):

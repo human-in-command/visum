@@ -407,10 +407,13 @@ def _mandat(con, mode):
 
 
 def engagement_du_mandat(con, mode):
-    """Vrai si le mandat actif qui porte la ligne de mode applicable a le champ `engagement`."""
-    if not mode.get("mandat_id"):
+    """Vrai si un mandat actif correspondant au contexte porte le champ `engagement` (sauf mode `jamais`)."""
+    if not mode or mode.get("envoi") == "jamais":
         return False
-    m = depot.un(con, "SELECT engagement FROM mandat WHERE id=? AND etat='actif'", (mode["mandat_id"],))
+    mid = mode["engagement_mandat_id"] if "engagement_mandat_id" in mode else mode.get("mandat_id")
+    if not mid:
+        return False
+    m = depot.un(con, "SELECT engagement FROM mandat WHERE id=? AND etat='actif'", (mid,))
     return bool(m and m["engagement"])
 
 
