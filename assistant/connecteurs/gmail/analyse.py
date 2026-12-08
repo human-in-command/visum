@@ -20,6 +20,12 @@ DOMAINES_PUBLICS = ("gmail.com", "googlemail.com")
 _RE_CID = re.compile(r"""<img\b[^>]*?\ssrc\s*=\s*["']cid:([^"']+)["'][^>]*>""", re.I | re.S)
 
 
+def classe_source(libelles):
+    """How Gmail classified a message (pur, visum#27): `other` when a category tab other than Primary is among its
+    labels (Promotions, Social, Updates, Forums), else `primary`."""
+    return "other" if set(libelles or ()) & set(CATEGORIES_AUTRES) else "primary"
+
+
 def domaine_interne(adresse):
     """Domaine qui vaut « interne » : aucun pour une boîte grand public (n'importe qui ouvre une adresse gmail.com)."""
     d = (adresse or "").rpartition("@")[2].strip().lower()
@@ -189,6 +195,7 @@ def analyser_message(raw, mes_adresses=(), lire_partie=None):
         "corps_texte": texte or _html.unescape(raw.get("snippet") or ""), "a_pieces": bool(pieces or images),
         "pieces": pieces, "images": images, "repond_a_ref": None, "destinataires": destinataires,
         "classification": "other" if set(libelles) & set(CATEGORIES_AUTRES) else None,
+        "classe_source": classe_source(libelles),
     }
 
 

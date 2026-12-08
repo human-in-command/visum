@@ -90,6 +90,12 @@ def _brut(ref_message, format_="full"):
     return api.obtenir("/messages/%s" % api.quoter(ref_message), format=format_)
 
 
+def lire_classe_source(ref_message):
+    """LECTURE SEULE (visum#27, `message refetch-source-class`) : `format=minimal` (identifiants et libellés, ni en-têtes
+    ni corps) -> `primary` | `other`. Une erreur remonte telle quelle (404, 429)."""
+    return analyse.classe_source(_brut(ref_message, "minimal").get("labelIds"))
+
+
 def _lire_partie(ref_message):
     return lambda piece_id: api.obtenir("/messages/%s/attachments/%s" % (api.quoter(ref_message),
                                                                         api.quoter(piece_id))).get("data")

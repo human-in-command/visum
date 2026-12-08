@@ -143,7 +143,7 @@ Toutes les écritures d'agenda (`create`, `meeting`, `modify`, `delete`, `reply`
 
 - Mails et Google Calendar seuls : ni Google Chat, ni réactions.
 - Pas de rattrapage historique (`collection history`).
-- Onglets Promotions, Réseaux sociaux, Notifications et Forums : collectés, sans réveil.
+- Onglets Promotions, Réseaux sociaux, Notifications et Forums : collectés, sans réveil. L'onglet est stocké comme classe de la source du message (`source_class` `other` ; Principale vaut `primary`) ; les mails collectés avant peuvent être remplis par `message refetch-source-class` (lecture seule, `format=minimal`, à sec par défaut).
 - Une boîte `gmail.com` n'a pas de domaine « interne » : tout destinataire est signalé, aucun rattachement par le nom.
 - Brouillon de 5 Mo au plus, pièces comprises.
 - Seule l'adresse principale du compte est connue : un mail adressé à un alias ne réveille pas.
