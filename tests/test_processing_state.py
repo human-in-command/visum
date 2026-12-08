@@ -137,9 +137,11 @@ class TestPrecedence(unittest.TestCase):
         self.assertEqual(_etat(_m(urgence="point"), niveau="mute")["cause"], "urgent")
         self.assertEqual(_etat(_m(urgence="point"), niveau="watch")["cause"], "urgent")
 
-    def test_informational_beats_to_read(self):
+    def test_a_follow_rule_beats_the_code_defaults(self):
+        # visum#26: the most specific rule wins over the code defaults, an automated sender included
         self.assertEqual(_etat(_m(), niveau="mute")["state"], "informational")
-        self.assertEqual(_etat(_m(auteur_nature="machine"), niveau="watch")["state"], "informational")
+        self.assertEqual(_etat(_m(auteur_nature="machine"), niveau="watch")["state"], "to_read")
+        self.assertEqual(_etat(_m(auteur_nature="machine"), niveau="follow")["state"], "to_handle")
 
 
 class TestClosedStates(unittest.TestCase):

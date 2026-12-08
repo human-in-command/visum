@@ -15,7 +15,7 @@ from assistant.noyau import depot, schema
 
 # sha256 of the schema Visum 0.3.2 shipped (its `MIGRATIONS[1]`): MIGRATIONS[BASE] must stay that text, byte for byte.
 EMPREINTE_0_3_2 = "963068f56fc339d095c39dfcf25ebe2676e2e89a7aafaa170ac0ca8506a13d20"
-TABLES_AJOUTEES_APRES_0_3_2 = {"secret", "depot_poste", "depot_agent", "sujet_depot"}
+TABLES_AJOUTEES_APRES_0_3_2 = {"secret", "depot_poste", "depot_agent", "sujet_depot", "follow_rule"}
 
 TABLES = {
     'agenda_lien': (
@@ -75,6 +75,10 @@ TABLES = {
     'fait_personne': (
         'id', 'cree_le', 'personne_id', 'attribut', 'valeur', 'source', 'preuve', 'parole_id', 'valide_du',
         'valide_au', 'remplace_id'
+    ),
+    'follow_rule': (
+        'id', 'cree_le', 'axe', 'cible', 'personne_id', 'canal_id', 'sujet_id', 'compte_id', 'niveau', 'parole_id',
+        'valide_du', 'valide_au', 'remplace_id', 'regle_urgence_id'
     ),
     'fusion_personne': ('id', 'cree_le', 'garde_id', 'absorbe_id', 'par', 'parole_id', 'a_sec', 'deplacements'),
     'groupe': ('id', 'cree_le', 'slug', 'nom'),
@@ -180,7 +184,7 @@ INDEX = (
     'agenda_lien_inv', 'agenda_lien_u', 'alias_norm', 'canal_compte', 'canal_espace', 'canal_membre_c',
     'compte_espace', 'confiance_pers', 'depot_agent_depot', 'depot_poste_depot', 'embedding_modele', 'embedding_u',
     'envoi_agenda_en_cours', 'envoi_agenda_evt', 'envoi_mail_cle', 'envoi_mail_en_cours', 'envoi_reel_unique',
-    'envoi_ref', 'evenement_canal', 'evenement_espace', 'fait_pers', 'fusion_personne_absorbe', 'historique_l',
+    'envoi_ref', 'evenement_canal', 'evenement_espace', 'fait_pers', 'follow_rule_actives', 'fusion_personne_absorbe', 'historique_l',
     'identite_val', 'lien_objet', 'lien_valeur', 'message_canal', 'message_conv', 'message_destinataire_m',
     'message_destinataire_p', 'message_destinataire_u', 'message_emetteur_i', 'message_reaction_m', 'message_reporte',
     'message_statut_i', 'message_statut_m', 'note_objet', 'preflight_envoi', 'preflight_etat', 'reunion_decision_cle',
@@ -188,7 +192,10 @@ INDEX = (
     'style_titulaire_personne', 'sujet_depot_depot', 'sujet_depot_sujet'
 )
 VIEW = ('v_a_reevaluer', 'v_candidats', 'v_derniere_interaction', 'v_index', 'v_matrice', 'v_registre')
-TRIGGER = ('message_ai', 'message_au')
+TRIGGER = (
+    'message_ai', 'message_au', 'regle_urgence_lecture_seule_delete', 'regle_urgence_lecture_seule_insert',
+    'regle_urgence_lecture_seule_update'
+)
 
 ATTENDU = {"table": TABLES, "index": INDEX, "view": VIEW, "trigger": TRIGGER}
 
@@ -455,6 +462,7 @@ class TestReconnaitre(unittest.TestCase):
                 ((27, set(TABLES)), ("chaine", 27)),
                 ((28, set(TABLES)), ("chaine", 28)),
                 ((29, set(TABLES)), ("chaine", 29)),
+                ((30, set(TABLES)), ("chaine", 30)),
         ):
             self.assertEqual(schema.reconnaitre(version, tables), attendu, (version, len(tables)))
 

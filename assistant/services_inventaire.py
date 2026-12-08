@@ -73,9 +73,9 @@ def lignes_inventaire(con, non_rattaches=None):
     for r in depot.tous(con, "SELECT id, personne_id, envoi, marque, mandat_id FROM v_matrice WHERE personne_id IS NOT NULL"):
         mandats.setdefault(r["personne_id"], []).append({"regle": r["id"], "envoi": r["envoi"], "marque": r["marque"],
                                                          "mandat": r["mandat_id"]})
-    for r in depot.tous(con, "SELECT id, personne_id, effet FROM regle_urgence WHERE valide_au IS NULL AND type='personne' "
-                             "AND personne_id IS NOT NULL"):
-        urgences.setdefault(r["personne_id"], []).append({"regle": r["id"], "effet": r["effet"]})
+    for r in depot.tous(con, "SELECT id, personne_id, niveau FROM follow_rule WHERE valide_au IS NULL AND axe='sender' "
+                             "AND personne_id IS NOT NULL"):          # visum#26 : the follow-up rules on this person
+        urgences.setdefault(r["personne_id"], []).append({"regle": r["id"], "niveau": r["niveau"]})
     sujets_pers = {}
     for r in depot.tous(con, """SELECT ps.personne_id, s.libelle FROM personne_sujet ps JOIN sujet s ON s.id=ps.sujet_id
                                 WHERE ps.valide_au IS NULL"""):
@@ -125,7 +125,7 @@ def lignes_inventaire(con, non_rattaches=None):
             "canaux_titres": [apercu(t, 60) for t in titres[:5]],
             "sujets": [k for k, _ in tops[:6]], "liens": [apercu(x, 60) for x in liens_pers.get(pid, [])[:3]],
             "fiche": fiche, "confiance": niveau, "style": validation, "style_propre": propre,
-            "mandat": regles, "urgence": urgences.get(pid) or [],
+            "mandat": regles, "suivi": urgences.get(pid) or [],
             "presente_au_titulaire": bool(raisons), "presentee_raisons": raisons or [i18n.t("msg.services_inventaire.never_presented")],
             "statuts": inventaire.statuts(fiche, niveau, ("valide" if propre else "valide_par_defaut") if validation == "valide" else validation, bool(regles), bool(raisons)),
         })
