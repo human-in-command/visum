@@ -1011,6 +1011,24 @@ def mode_conversation(canal, derniers_messages, maintenant):
     return {"chaud": True, "jusqu_a": temps.vers_utc_iso(dernier + timedelta(minutes=DUREE_CHAUD_MIN))}
 
 
+def chaud_apres_envoi(canal, maintenant, duree_min=DUREE_CHAUD_MIN):
+    """Compute `canal.chaud_jusqu_a` after a successful send (pure).
+
+    Only chat channels (`chat_1a1`, `chat_groupe`) become hot, for `duree_min` minutes from
+    `maintenant`. Never shortens an existing `chaud_jusqu_a` window that ends later. Mail,
+    team channels, notes, and non-positive durations leave `chaud_jusqu_a` unchanged.
+    """
+    existant = canal.get("chaud_jusqu_a") if canal else None
+    if not canal or canal.get("type") not in ("chat_1a1", "chat_groupe"):
+        return existant
+    if duree_min is None or duree_min <= 0:
+        return existant
+    cible = temps.analyser(maintenant) + timedelta(minutes=duree_min)
+    if existant and temps.analyser(existant) >= cible:
+        return existant
+    return temps.vers_utc_iso(cible)
+
+
 def phase_compte_rendu(phase, supervision_mandat):
     """Comptes rendus des envois automatiques -> {"apres_chaque":bool,"quotidien":bool,"hebdo":bool}.
 

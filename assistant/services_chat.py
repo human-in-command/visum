@@ -664,6 +664,7 @@ def envoyer(con, args, ctx):
             depot.lier(con, "envoi", envoi_id, registre.systeme(), "message", ref_envoyee)
         if mode["marque"] != marque_defaut:
             depot.historiser(con, "envoi", envoi_id, "marque", marque_defaut, mode["marque"], ctx.par, parole_marque)
+        se.marquer_canal_chaud(con, ctx, canal_final, maintenant)
 
     compte_rendu = None
     if voie_auto:

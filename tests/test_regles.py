@@ -512,6 +512,45 @@ class TestConversation(unittest.TestCase):
         self.assertFalse(regles.mode_conversation({"type": "chat_1a1"}, [], MAINTENANT)["chaud"])
 
 
+class TestChaudApresEnvoi(unittest.TestCase):
+    def test_chat_1a1_et_groupe_deviennent_chauds(self):
+        self.assertEqual(
+            regles.chaud_apres_envoi({"type": "chat_1a1", "chaud_jusqu_a": None}, MAINTENANT),
+            "2026-10-16T09:15:00Z",
+        )
+        self.assertEqual(
+            regles.chaud_apres_envoi({"type": "chat_groupe"}, MAINTENANT, duree_min=20),
+            "2026-10-16T09:20:00Z",
+        )
+
+    def test_ne_raccourcit_jamais_une_fenetre_plus_longue(self):
+        self.assertEqual(
+            regles.chaud_apres_envoi({"type": "chat_1a1", "chaud_jusqu_a": "2026-10-16T09:30:00Z"}, MAINTENANT, 15),
+            "2026-10-16T09:30:00Z",
+        )
+
+    def test_prolonge_une_fenetre_plus_courte_ou_echue(self):
+        self.assertEqual(
+            regles.chaud_apres_envoi({"type": "chat_1a1", "chaud_jusqu_a": "2026-10-16T09:05:00Z"}, MAINTENANT, 15),
+            "2026-10-16T09:15:00Z",
+        )
+        self.assertEqual(
+            regles.chaud_apres_envoi({"type": "chat_groupe", "chaud_jusqu_a": "2026-10-16T08:00:00Z"}, MAINTENANT, 15),
+            "2026-10-16T09:15:00Z",
+        )
+
+    def test_mail_equipe_notes_agenda_inchanges(self):
+        for t in ("conversation_mail", "canal_equipe", "notes", "agenda"):
+            self.assertIsNone(regles.chaud_apres_envoi({"type": t, "chaud_jusqu_a": None}, MAINTENANT, 15))
+
+    def test_duree_nulle_ou_negative_inchangee(self):
+        self.assertIsNone(regles.chaud_apres_envoi({"type": "chat_1a1", "chaud_jusqu_a": None}, MAINTENANT, 0))
+        self.assertEqual(
+            regles.chaud_apres_envoi({"type": "chat_1a1", "chaud_jusqu_a": "2026-10-16T09:05:00Z"}, MAINTENANT, -5),
+            "2026-10-16T09:05:00Z",
+        )
+
+
 class TestCompteRendu(unittest.TestCase):
     def test_phases(self):
         p = regles.phase_compte_rendu

@@ -612,6 +612,20 @@ def _liberer(con, envoi_id, proposition_a_supprimer=None):
             con.execute("DELETE FROM proposition WHERE id=?", (proposition_a_supprimer,))
 
 
+def marquer_canal_chaud(con, ctx, canal_id, maintenant):
+    """Mark a chat channel hot after a successful send (`regles.chaud_apres_envoi`)."""
+    c = depot.un(con, "SELECT id, type, chaud_jusqu_a FROM canal WHERE id=?", (canal_id,))
+    if not c:
+        return None
+    conf = getattr(ctx, "conf", None)
+    duree = (conf.getint("collecte", "conversation_minutes", fallback=regles.DUREE_CHAUD_MIN)
+             if conf else regles.DUREE_CHAUD_MIN)
+    nouveau = regles.chaud_apres_envoi(c, maintenant, duree)
+    if nouveau != c["chaud_jusqu_a"]:
+        con.execute("UPDATE canal SET chaud_jusqu_a=? WHERE id=?", (nouveau, canal_id))
+    return nouveau
+
+
 def membres_du_chat(conn, ctx, canal, cible, garde_membres, preflight=None):
     """(membres vus à Graph ou None, membres attendus ou None) pour un chat individuel, à garde, ou —  — un
     chat de groupe SANS garde : ses attendus sont alors les membres confirmés au pre-flight (`pfl.membres_confirmes`),
@@ -809,6 +823,7 @@ def cmd_envoyer(con, args, ctx):
             depot.lier(con, "envoi", envoi_id, registre.systeme(), "message", ref_envoyee)
         if mode["marque"] != marque_defaut:
             depot.historiser(con, "envoi", envoi_id, "marque", marque_defaut, mode["marque"], ctx.par, parole_marque)
+        marquer_canal_chaud(con, ctx, canal["id"], maintenant)
 
     compte_rendu = None
     if voie_auto:

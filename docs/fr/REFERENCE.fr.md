@@ -292,9 +292,12 @@ bougé, envoi unique), pas contre un agent malveillant. Pour cela, activer `veri
   précédents, qui passent `propose`) ; la question au titulaire cite les messages précédents (id, date de Paris, 200 premiers
   caractères, secrets masqués). `--exact` vise le message demandé (`regles.cible_proposition`).
 - **Mode conversation** : un chat où l'échange est en cours est relu toutes les 15 s dans la passe Teams (50 s au plus
-  par passe, la passe suivante tombe à la minute), puis repasse au rythme normal après 15 min de silence. Le
-  chat de notes du titulaire est **toujours** chaud dans le créneau. Un chat en **mode réactif** est relu de la
-  même façon, sans condition d'échange en cours, tant que sa fenêtre est ouverte.
+  par passe, la passe suivante tombe à la minute), puis repasse au rythme normal après 15 min de silence. Après un envoi
+  **réussi** vers un chat (`chat_1a1`, `chat_groupe`), `canal.chaud_jusqu_a` est posé immédiatement à maintenant +
+  `conversation_minutes` (sans jamais raccourcir une fenêtre déjà plus longue ; règle pure `regles.chaud_apres_envoi`),
+  sans attendre la passe de collecte suivante ; rien pour un mail, un canal d'équipe, un `--dry-run` / envoi simulé ou
+  un envoi en échec. Le chat de notes du titulaire est **toujours** chaud dans le créneau. Un chat en **mode réactif**
+  est relu de la même façon, sans condition d'échange en cours, tant que sa fenêtre est ouverte.
 
 ## Teams chaque minute
 
