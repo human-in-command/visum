@@ -56,9 +56,52 @@ class TestSelectionTitres(unittest.TestCase):
         self.assertEqual(selection, [
             "refactor!: drop legacy config section (#52)",
             "feat!: require explicit recipients on mail forward (#55)",
-            "feat: add hybrid search coverage (#47) (#48)",
+            "feat: add hybrid search coverage (#47)",
             "fix: prevent duplicate send reservation (#50)",
             "perf: speed up mailbox cursor lookup (#54)",
+        ])
+
+    def test_retire_numero_pr_ajoute_au_squash(self):
+        self.assertEqual(
+            nv.nettoyer_titre("feat: show what is new since the version last welcomed (#57) (#63)"),
+            "feat: show what is new since the version last welcomed (#57)",
+        )
+        self.assertEqual(
+            nv.nettoyer_titre("refactor!: drop legacy config (#52) (#64)"),
+            "refactor!: drop legacy config (#52)",
+        )
+        self.assertEqual(
+            nv.nettoyer_titre("feat: combine rules (#12, #13) (#65)"),
+            "feat: combine rules (#12, #13)",
+        )
+        # Single `(#N)` (no prior issue in parentheses) stays untouched.
+        self.assertEqual(
+            nv.nettoyer_titre("fix: prevent duplicate send reservation (#50)"),
+            "fix: prevent duplicate send reservation (#50)",
+        )
+        self.assertEqual(
+            nv.nettoyer_titre("refactor!: drop legacy format (#64)"),
+            "refactor!: drop legacy format (#64)",
+        )
+        self.assertEqual(
+            nv.nettoyer_titre("feat: handle (optional) flag (#65)"),
+            "feat: handle (optional) flag (#65)",
+        )
+        self.assertEqual(
+            nv.nettoyer_titre("feat: no issue number"),
+            "feat: no issue number",
+        )
+        # Applied through selectionner_titres as well.
+        selection, total = nv.selectionner_titres([
+            "feat: show what is new (#57) (#63)",
+            "fix!: strict check (#58) (#64)",
+            "refactor!: drop old helper (#65)",
+        ])
+        self.assertEqual(total, 3)
+        self.assertEqual(selection, [
+            "fix!: strict check (#58)",
+            "refactor!: drop old helper (#65)",
+            "feat: show what is new (#57)",
         ])
 
     def test_plafond_15_lignes_cassants_conserves_en_tete(self):
