@@ -161,7 +161,7 @@ class TestTexte(unittest.TestCase):
 
     def test_corps_texte_brut_garde_les_chevrons(self):
         m = a.analyser_message_chat(msg_chat(body={"contentType": "text", "content": "1 < 2\n  et 3 > 2"}), "c")
-        self.assertEqual(m["corps_texte"], "1 < 2 et 3 > 2")
+        self.assertEqual(m["corps_texte"], "1 < 2\net 3 > 2")       # texte brut : lignes gardées (visum#67)
 
     def test_corps_ecriture(self):
         self.assertEqual(a.corps_message_chat("<b>x</b>", html=True)["body"],
