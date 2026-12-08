@@ -14,6 +14,7 @@ How a change moves from an issue to `main` and then to GitHub. External contribu
   ```
 
 - Before creating or editing any public GitHub issue or pull request, check the exact title and body with `tools/leak_gate.py text` (see [Leak Gate](#leak-gate)).
+- Every issue belongs on the organization's [Roadmap project](https://github.com/orgs/human-in-command/projects/1). Issues opened from the web forms are added automatically; from the CLI, pass the project explicitly: `gh issue create --project Roadmap …`. Closing an issue moves it to *Done* on its own.
 
 ## Agentic Workflow: One Batch, One Worktree
 
