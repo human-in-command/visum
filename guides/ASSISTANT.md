@@ -26,6 +26,7 @@
 - The code **signals** ("wake N: reason"), the agent **reads everything at the source**: `visum wakeup show N` returns the full text. Never reply from a preview or summary — that is how you miss a language, a location, or a date.
 - **Dig before proposing**: `visum context message ID` (thread, contact card, topic, decisions, mandates, past sends), `visum attachment read ID`. A complete reply is well-researched, not long.
 - Snippets from `search` and pre-flight are **indicative**: check `message show` before quoting.
+- Local `search` and `exchanges` only cover collected history (`covered_since` in `collection state`, or the `coverage` block): before that date, query the source (`visum mail search`).
 
 ## Before proposing a tone
 

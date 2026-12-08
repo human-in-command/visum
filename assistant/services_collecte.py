@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from . import collecte, historique, i18n, notification, plateforme, sauvegarde
 from .connecteurs import registre
 from .erreurs import ErreurExterne, ErreurUsage
-from .noyau import depot, temps
+from .noyau import depot, recherche as rch, temps
 
 
 def _chemin_base(con):
@@ -288,6 +288,77 @@ def cmd_amorcer(con, args, ctx):
         return {"fait": True, "multi_comptes": True, "par_compte": par_compte}
 
 
+def couverture_comptes(con, filtres=None):
+    """Date du plus ancien message stocké par compte actif (lecture pure).
+
+    `filtres` : dict optionnel (`espace`, `categorie`, `compte`, `outil`).
+    Rend `[{"compte": slug, "provider": provider, "couvert_depuis": utc_iso | None, "messages": int}, ...]`.
+    """
+    f = filtres or {}
+    joint_outil = ""
+    params = []
+    if f.get("outil"):
+        joint_outil = " AND lower(c.outil)=?"
+        params.append(f["outil"].strip().casefold())
+    where = ["cp.actif=1"]
+    if f.get("espace"):
+        val = f["espace"].strip().casefold()
+        where.append("(lower(e.slug)=? OR lower(e.nom)=?)")
+        params.extend([val, val])
+    if f.get("categorie"):
+        where.append("lower(e.categorie)=?")
+        params.append(f["categorie"].strip().casefold())
+    if f.get("compte"):
+        val = f["compte"].strip().casefold()
+        where.append("(lower(cp.slug)=? OR lower(cp.identifiant)=?)")
+        params.extend([val, val])
+    lignes = depot.tous(
+        con,
+        "SELECT cp.slug AS compte, cp.provider, MIN(m.recu_le) AS couvert_depuis, COUNT(m.id) AS messages "
+        "FROM compte cp "
+        "LEFT JOIN espace e ON e.id=cp.espace_id "
+        "LEFT JOIN canal c ON c.compte_id=cp.id" + joint_outil + " "
+        "LEFT JOIN message m ON m.canal_id=c.id "
+        "WHERE " + " AND ".join(where) + " "
+        "GROUP BY cp.id ORDER BY cp.id",
+        tuple(params),
+    )
+    if lignes or any(f.get(k) for k in ("espace", "categorie", "compte")):
+        return [{"compte": r["compte"], "provider": r["provider"],
+                 "couvert_depuis": r["couvert_depuis"], "messages": r["messages"]} for r in lignes]
+    where_c, params_c = ["c.compte_id IS NULL"], []
+    if f.get("outil"):
+        where_c.append("lower(c.outil)=?")
+        params_c.append(f["outil"].strip().casefold())
+    herites = depot.tous(
+        con,
+        "SELECT c.systeme AS compte, c.systeme AS provider, MIN(m.recu_le) AS couvert_depuis, COUNT(m.id) AS messages "
+        "FROM canal c LEFT JOIN message m ON m.canal_id=c.id "
+        "WHERE " + " AND ".join(where_c) + " "
+        "GROUP BY c.systeme ORDER BY c.systeme",
+        tuple(params_c),
+    )
+    return [{"compte": r["compte"], "provider": r["provider"],
+             "couvert_depuis": r["couvert_depuis"], "messages": r["messages"]} for r in herites]
+
+
+def bloc_couverture(con, ctx, depuis_utc=None, filtres=None):
+    """Bloc `couverture` + avertissement d'une ligne si au moins un compte n'a pas une couverture complète (lecture pure)."""
+    comptes = couverture_comptes(con, filtres)
+    signales = rch.couverture_recherche(comptes, depuis_utc=depuis_utc, maintenant_utc=ctx.maintenant())
+    if not signales:
+        return None
+    entrees, morceaux = [], []
+    vide = i18n.t("msg.services_recherche.coverage_empty")
+    for c in signales:
+        local = temps.heure_locale(c["couvert_depuis"]) if c["couvert_depuis"] else None
+        entrees.append({"compte": c["compte"], "provider": c["provider"], "couvert_depuis": local})
+        morceaux.append("%s: %s" % (c["compte"], local[:10] if local else vide))
+    avert = i18n.t("msg.services_recherche.coverage_partial", details=", ".join(morceaux))
+    ctx.avertir(avert)
+    return {"comptes": entrees, "avertissement": avert}
+
+
 def cmd_etat(con, args, ctx):
     now = ctx.maintenant()
     passes = []
@@ -313,8 +384,14 @@ def cmd_etat(con, args, ctx):
                 for c in collecte.canaux_reactifs(con, now)]       # relus comme des chats chauds
     ouverts = depot.un(con, "SELECT COUNT(*) AS n FROM reveil WHERE pris_en_compte_le IS NULL")["n"]
     recents = [r["erreurs"] for r in depot.tous(con, "SELECT erreurs FROM passe ORDER BY id DESC LIMIT 10")]
+    comptes = [
+        {"compte": c["compte"], "provider": c["provider"],
+         "couvert_depuis": temps.heure_locale(c["couvert_depuis"]) if c["couvert_depuis"] else None,
+         "messages": c["messages"]}
+        for c in couverture_comptes(con)
+    ]
     return {"mode_collecte": depot.reglage(con, "mode_collecte", "reel"), "dans_le_creneau": _creneau(ctx, now),
-            "passes": passes, "curseurs": resume, "chats_chauds": chauds, "canaux_reactifs": reactifs,
+            "passes": passes, "curseurs": resume, "comptes": comptes, "chats_chauds": chauds, "canaux_reactifs": reactifs,
             "reveils_ouverts": ouverts,
             "echecs_consecutifs": collecte.echecs_en_tete(recents)}
 

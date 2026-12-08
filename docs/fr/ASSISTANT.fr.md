@@ -33,6 +33,7 @@
 - **Creuser avant de proposer** : `visum context message ID` (discussion, fiche, dossier, décisions, mandats,
   envois passés), `visum attachment read ID`. Une réponse complète est creusée, pas longue.
 - Les extraits de `search` et du pre-flight sont **indicatifs** : se confronter à `message show` avant de citer.
+- Les commandes locales `search` et `exchanges` ne couvrent que l'historique collecté (`covered_since` dans `collection state`, ou le bloc `coverage`) : avant cette date, interroger la source (`visum mail search`).
 
 ## Avant de proposer un ton
 
