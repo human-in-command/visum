@@ -2,7 +2,7 @@
 """update_runtime.py: move a runtime checkout forward to a published, CI-green revision, and only then.
 
     python3 tools/update_runtime.py [--main] [--dry-run] [--json] [--checkout DIR] [--remote NAME] [--repo OWNER/NAME]
-                                    [--visum CMD]
+                                    [--visum CMD] [--ignore-check NAME]
 
 A runtime checkout is the clone the `visum` launcher and the schedulers run from; nobody develops in it
 (AGENT_GUIDES/deployment.md). This script pulls the update from the host, CI never pushes it:
@@ -11,8 +11,9 @@ A runtime checkout is the clone the `visum` launcher and the schedulers run from
 2. `git fetch --tags` the remote;
 3. pick the target: the highest `vX.Y.Z` tag, or `<remote>/main` with --main;
 4. stop when the target is the current revision or behind it, refuse when it is not a fast-forward;
-5. check through the GitHub API (`gh api`) that CI passed on that exact commit: every check run completed with
-   success, neutral or skipped, at least one success, and no failing or pending commit status;
+5. check through the GitHub API (`gh api`) that CI passed on that exact commit: every non-ignored check run completed
+   with success, neutral or skipped, at least one success, and no failing or pending commit status (non-code checks
+   such as `deploy` are ignored by default; override with `--ignore-check`);
 6. `visum backup`, then `git merge --ff-only <target>`, then `visum state` (pending schema migrations apply);
 7. report the old and the new revision.
 
@@ -34,6 +35,7 @@ import sys
 from pathlib import Path
 
 OK_CONCLUSIONS = {"success", "neutral", "skipped"}
+DEFAULT_IGNORED_CHECKS = ("deploy",)
 TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 
 
@@ -86,24 +88,41 @@ def precheck(dirty, rel):
     return "continue", None
 
 
-def ci_verdict(check_runs, status_state=None, status_count=0):
+def parse_ignored_checks(values):
+    """Resolve --ignore-check values (None -> default; empty -> ignore none; repeatable or comma-separated)."""
+    if values is None:
+        return DEFAULT_IGNORED_CHECKS
+    names = []
+    for raw in values:
+        for part in raw.split(","):
+            name = part.strip()
+            if name:
+                names.append(name)
+    return tuple(names)
+
+
+def ci_verdict(check_runs, status_state=None, status_count=0, ignore_checks=DEFAULT_IGNORED_CHECKS):
     """(green, reason) for one commit.
 
     check_runs: [(name, status, conclusion)] from the check-runs API; status_state and status_count: the combined
-    commit status (`state`, `total_count`). Green means at least one successful check run, every check run completed
-    with an acceptable conclusion, and no commit status other than success. Anything else is a doubt.
+    commit status (`state`, `total_count`); ignore_checks: check-run names excluded from the verdict (by default
+    non-code checks such as GitHub Pages `deploy`). Green means at least one successful non-ignored check run, every
+    non-ignored check run completed with an acceptable conclusion, and no commit status other than success. Anything
+    else is a doubt.
     """
-    if not check_runs and not status_count:
+    ignored = {name for name in (ignore_checks or ()) if name}
+    relevant = [run for run in check_runs if run[0] not in ignored]
+    if not relevant and not status_count:
         return False, "no CI result for this commit"
-    pending = sorted(n for n, s, _ in check_runs if s != "completed")
+    pending = sorted(n for n, s, _ in relevant if s != "completed")
     if pending:
         return False, "CI still running: " + ", ".join(pending)
-    failed = sorted(f"{n} ({c})" for n, _, c in check_runs if c not in OK_CONCLUSIONS)
+    failed = sorted(f"{n} ({c})" for n, _, c in relevant if c not in OK_CONCLUSIONS)
     if failed:
         return False, "CI not green: " + ", ".join(failed)
     if status_count and status_state != "success":
         return False, f"commit status is {status_state}"
-    if check_runs and not any(c == "success" for _, _, c in check_runs):
+    if relevant and not any(c == "success" for _, _, c in relevant):
         return False, "no successful check run on this commit"
     return True, None
 
@@ -164,13 +183,13 @@ def describe(root, sha):
     return f"{sha[:12]} ({out.strip()})" if code == 0 and out.strip() else sha[:12]
 
 
-def read_ci(root, repo, sha):
+def read_ci(root, repo, sha, ignore_checks=DEFAULT_IGNORED_CHECKS):
     lines = must(["gh", "api", "--paginate", f"repos/{repo}/commits/{sha}/check-runs?per_page=100",
                   "--jq", ".check_runs[] | [.name, .status, .conclusion] | @json"], root)
     runs = [tuple(json.loads(line)) for line in lines.splitlines() if line.strip()]
     status = json.loads(must(["gh", "api", f"repos/{repo}/commits/{sha}/status",
                               "--jq", "{state, total_count} | @json"], root).strip())
-    return ci_verdict(runs, status.get("state"), status.get("total_count") or 0)
+    return ci_verdict(runs, status.get("state"), status.get("total_count") or 0, ignore_checks=ignore_checks)
 
 
 def update(args, report):
@@ -197,7 +216,7 @@ def update(args, report):
     if not repo:
         report.update(outcome="refused", reason="cannot tell the GitHub repository from the remote URL: pass --repo")
         return 1
-    green, reason = read_ci(root, repo, target)
+    green, reason = read_ci(root, repo, target, ignore_checks=parse_ignored_checks(args.ignore_check))
     if not green:
         report.update(outcome="refused", reason=reason)
         return 1
@@ -236,6 +255,8 @@ def main(argv=None):
     p.add_argument("--remote", default="origin", help="remote to fetch (default: origin)")
     p.add_argument("--repo", help="GitHub OWNER/NAME (default: read from the remote URL)")
     p.add_argument("--visum", help="command line that runs visum (default: this checkout's code)")
+    p.add_argument("--ignore-check", action="append", metavar="NAME",
+                   help="check-run name to ignore (repeatable or comma-separated; default: deploy; pass '' to check all)")
     args = p.parse_args(argv)
     report = {"dry_run": args.dry_run, "steps": []}
     try:
