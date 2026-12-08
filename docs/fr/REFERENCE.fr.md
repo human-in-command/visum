@@ -469,14 +469,22 @@ ne peuvent plus diverger.
 | `to_validate` | une proposition attend le titulaire (`proposed`) | `messages` |
 | `to_confirm` | couvert par une réponse **ambiguë** (`holding_reply`, `late_reply`, `group_interleaved`, `agent_without_send`) ; `covered_by` nomme cette réponse. Rien n'est clos : l'agent tranche | `to_confirm` |
 | `to_read` | rien à faire, mais d'un vrai correspondant : copie ou groupe où le titulaire n'écrit jamais, d'un expéditeur connu (`copy`, `group_owner_silent`, `explicit_to_read`, `to_read`) | `to_read` |
-| `informational` | automate, liste, ou copie / groupe muet **d'un expéditeur inconnu** (`automated_sender`, `copy_unknown_sender`, `group_unknown_sender`) | masqué : compte dans `hidden`, liste avec `--all` |
+| `informational` | automate, liste, ou copie / groupe muet **d'un expéditeur inconnu** (`automated_sender`, `copy_unknown_sender`, `group_unknown_sender`), ou réponse à une invitation sans commentaire (`meeting_response`) | masqué : compte dans `hidden`, liste avec `--all` |
 | `handled_by_owner` / `handled_auto` | couvert par une réponse certaine, une réaction ou un envoi (`covered_by_reply`, `owner_reply`, `owner_reaction`, `burst_of_send`, `sent`), d'après le message qui couvre ou `send.mode` | masqué : compte dans `hidden`, liste avec `--all` |
 | `closed` | toute autre clôture (`explicit_status`, `closed_by_code`) | non |
 
 - **Priorité**, du plus fort au plus faible : un statut explicite (posé par un autre que `code` ; posé avant une réponse qui
   le couvre avec certitude, il cède ; posé après, il l'emporte) ; un dossier (`case`) ; une couverture certaine ;
-  `to_confirm` ; l'urgence ; `informational` ; `to_read` ; `to_handle`. L'urgence l'emporte toujours sur `informational` et
-  `to_read`. Une clôture écrite par `code` (`covered_by_reply`, `burst_of_send`, réaction) se lit comme une couverture.
+  `to_confirm` ; une réponse de réunion sans commentaire ; l'urgence ; `informational` ; `to_read` ; `to_handle`. L'urgence
+  l'emporte sur `informational` et `to_read`, à une exception près : une réponse de réunion sans commentaire (Accepté /
+  Refusé / Provisoire, corps vide) est `informational` même si une règle d'urgence vise son expéditeur, car elle n'écrit
+  rien. Une réponse avec commentaire reste un message ordinaire.
+  Une clôture écrite par `code` (`covered_by_reply`, `burst_of_send`, réaction) se lit comme une couverture.
+- **Réponses de réunion (`message.meeting_response`, migration 29)** : le connecteur Microsoft 365 marque à la collecte un
+  élément de type `eventMessageResponse` (`accepted`, `declined`, `tentative`, ou `unknown` quand Graph n'en donne pas la
+  nature) ; une réponse nue ne reçoit aucune urgence et ne réveille pas. Un mail collecté avant la colonne se reconnaît à
+  son préfixe d'objet (celui d'Outlook, anglais ou français : `Accepted:`, `Declined:`, `Tentative:`, `Accepté :`,
+  `Refusé :`, `Provisoire :`) et à son corps vide, sans rappeler le fournisseur.
 - **Expéditeur connu** : le titulaire ou l'agent lui a écrit au moins une fois (réponse dans un chat à deux avec lui, mail du
   titulaire où il est en to/cc, ou réponse dans une discussion après un de ses messages) ; une seule requête par appel.
 - **`to-handle` par conversation** (visum#25, `noyau/conversations.py`, pur) : la liste commune regroupée par conversation,
