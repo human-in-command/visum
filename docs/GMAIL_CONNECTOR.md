@@ -132,7 +132,7 @@ All calendar writes (`create`, `meeting`, `modify`, `delete`, `reply`) enforce t
 
 - Email & Google Calendar only: no Google Chat, no message reactions.
 - No historical backfill (`collection history`).
-- Promotions, Social, Updates, and Forums tabs: collected, without raising wakes.
+- Promotions, Social, Updates, and Forums tabs: collected, without raising wakes. The tab is stored as the message's source classification (`source_class` `other`; Primary is `primary`); mails collected before it was stored can be filled with `message refetch-source-class` (read-only, `format=minimal`, dry run by default).
 - A `gmail.com` mailbox has no "internal" domain: every recipient is flagged as external, with no name-based matching.
 - Maximum draft size: 5 MB including attachments.
 - Only the primary account address is known: an email sent to an alias does not trigger a wake.

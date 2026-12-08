@@ -13,6 +13,8 @@ Formats rendus (dicts JSON-sérialisables) :
                "auteur_nom", "auteur_mail", "auteur_compte_id", "de_titulaire", "recu_le", "objet",
                "corps_texte", "a_pieces", "pieces":[{"id","nom","type","taille"}], "repond_a_ref",
                "destinataires":[{"nom","mail","role":"to|cc"}]  (mails seulement ; absent pour un chat),
+               "classe_source": "primary" | "other"  (classement de la source : onglet Gmail, inferenceClassification
+               Microsoft 365 ; absent ou None quand la source n'en a pas : chats, IMAP),
                +: "images":[{"id","nom","type","taille"}]  (images collées, sans contenu téléchargé ;
                chacune laisse un repère « [image N] » dans corps_texte et devient une ligne piece genre image)}
     Evenement {"ref_evenement", "ical_uid", "sujet", "debut", "fin", "organisateur_nom", "organisateur_mail",
@@ -38,6 +40,8 @@ ce que le connecteur sait faire (absent = la commande qui en a besoin le dit, `r
     COMMENTAIRE_EXIGE_ENVOI = True                                 une réponse d'agenda non envoyée refuse un commentaire
     lire_corps_mail(ref) -> body, decision_corps_relu(stocke, body)  corps d'un mail relu (lecture seule) et
                                                                    décision de réécriture (`mail relire-corps`)
+    lire_classe_source(ref) -> "primary" | "other" | None          classement d'un mail relu à la source, lecture
+                                                                   seule (`message relire-classe-source`)
 
 Fonctions du contrat (voir `m365/connecteur.py` pour la documentation détaillée) :
 

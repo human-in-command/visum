@@ -91,7 +91,7 @@ def _lire(con, filtre_m, filtre_o, commun=None):
             m["role_titulaire"] = triage.role_titulaire(destinataires.get(m["id"]), commun["adresses"])
         contexte = {"canal_type": m.get("canal_type"), "connus": commun["connus"],
                     "titulaire_participe": m.get("canal_id") in commun["participation"],
-                    "phrases": commun["phrases"], "niveau": None, "classe_source": None,
+                    "phrases": commun["phrases"], "niveau": None, "classe_source": m.get("source_class"),
                     "modes_envoi": modes, "modes_envoi_message": modes_message,
                     "reaction_titulaire": m["id"] in reactions}
         resultats.append(triage.processing_state(m, conversations.get(m.get("canal_id")) or (), contexte))

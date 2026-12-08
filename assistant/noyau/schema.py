@@ -818,6 +818,21 @@ def _migration_27(con):
 MIGRATIONS[27] = _migration_27
 
 
+def _migration_28(con):
+    """Store how the source classified a message, `message.source_class` (visum#27): `primary` or `other` (Gmail
+    category tab, Microsoft 365 `inferenceClassification`), NULL when the source has none (chats, IMAP) or before this
+    migration. Set once at collection, never changed. Idempotent."""
+    cols = [r[1] for r in con.execute("PRAGMA table_info(message)").fetchall()]
+    if "source_class" not in cols:
+        con.execute(
+            "ALTER TABLE message ADD COLUMN source_class TEXT "
+            "CHECK (source_class IS NULL OR source_class IN ('primary','other'))"
+        )
+
+
+MIGRATIONS[28] = _migration_28
+
+
 # ---------------------------------------------------------------- recognising a database (pure)
 _CREATE_TABLE = re.compile(r'CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?', re.IGNORECASE)
 

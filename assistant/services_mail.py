@@ -926,6 +926,81 @@ def cmd_relire_corps(con, args, ctx, dormir=None):
     return sortie
 
 
+# ---------------------------------------------------------------- message relire-classe-source (visum#27)
+
+def selection_classe_a_relire(lignes, depuis=None, limite=None):
+    """Mails dont la classe de la source manque (pur, visum#27) : `source_class` NULL, id à la source connu, reçu à
+    `depuis` (ISO, inclus) ou après. Les plus récents d'abord, au plus `limite`. Une ligne déjà remplie n'est jamais
+    reprise : une reprise saute ce qui est fait."""
+    choisis = [x for x in lignes
+               if x.get("ref_message") and x.get("source_class") is None
+               and (not depuis or (x.get("recu_le") or "") >= depuis)]
+    choisis.sort(key=lambda x: (x.get("recu_le") or "", x.get("id") or 0), reverse=True)
+    return choisis[:limite] if limite else choisis
+
+
+def parcourir_classes(choisis, lire, id_perime, ecrire, dormir):
+    """Boucle de `message relire-classe-source`, sans base (testable) : la cadence, le 429, les ids périmés et l'arrêt
+    sur échecs de `parcourir_corps`. `lire(ref)` rend `primary` | `other` | None (la source n'a pas classé : rien
+    n'est écrit) ; `ecrire(lot)` reçoit les `(classe, id)` à poser. Rend la sortie (comptes et ids seulement)."""
+    sortie = {"reecrits": 0, "inchanges": 0, "modifies_a_la_source": 0, "introuvables": 0, "erreurs": 0,
+              "ids_modifies_a_la_source": [], "ids_introuvables": [], "echecs": [], "arret": None}
+    par_classe = {"primary": 0, "other": 0}
+
+    def decider(_stocke, classe):
+        if classe in par_classe:
+            par_classe[classe] += 1
+            return "reecrit", classe
+        return "inchange", None
+
+    parcourir_corps([dict(x, corps_texte=None) for x in choisis], lire, id_perime, decider, sortie,
+                    lambda lot: ecrire([(classe, i) for classe, i, _ in lot]), dormir)
+    vus = sortie["reecrits"] + sortie["inchanges"] + sortie["introuvables"] + sortie["erreurs"]
+    return {"remplis": sortie["reecrits"], "par_classe": par_classe, "sans_classe": sortie["inchanges"],
+            "introuvables": sortie["introuvables"], "ids_introuvables": sortie["ids_introuvables"],
+            "erreurs": sortie["erreurs"], "echecs": sortie["echecs"], "arret": sortie["arret"],
+            "reste": len(choisis) - vus}
+
+
+def cmd_relire_classe_source(con, args, ctx, dormir=None):
+    """`message relire-classe-source` (visum#27) : remplit `message.source_class` des mails collectés avant la colonne.
+    À SEC par défaut : relit à la source en LECTURE SEULE (Gmail `format=minimal`, libellés seuls ; Microsoft 365
+    `$select=inferenceClassification`), une lecture à la fois, pause entre deux, `Retry-After` respecté, et compte ;
+    `--appliquer` sauvegarde d'abord la base, puis n'écrit que dans les lignes encore à NULL. Sortie : des comptes et
+    des ids, jamais de texte de message."""
+    import time
+    from datetime import datetime, timezone
+    from . import sauvegarde
+    dormir = dormir or time.sleep
+    conn = registre.actif()
+    if not hasattr(conn, "lire_classe_source"):
+        raise ErreurExterne(i18n.t("msg.services_mail.source_class_unsupported", connecteur=registre.systeme()))
+    limite = args.get("limite")
+    if limite is not None and limite < 1:
+        raise ErreurUsage(i18n.t("msg.services_mail.refetch_bad_limit"))
+    lignes = depot.tous(con, """SELECT m.id, m.ref_message, m.recu_le, m.source_class FROM message m
+        JOIN canal c ON c.id=m.canal_id
+        WHERE c.systeme=? AND c.type='conversation_mail' AND m.ref_message IS NOT NULL
+          AND m.source_class IS NULL""", (registre.systeme(),))
+    choisis = selection_classe_a_relire(lignes, _depuis_iso(args.get("depuis")), limite)
+    appliquer = bool(args.get("appliquer"))
+    sauve = None
+    if appliquer and choisis:
+        sauve = sauvegarde.sauvegarder(con, None, datetime.now(timezone.utc))["chemin"]
+
+    def ecrire(lot):
+        if appliquer and lot:
+            with depot.transaction(con):
+                # seules les lignes encore à NULL : une collecte concurrente, ou une passe précédente, gagne
+                con.executemany("UPDATE message SET source_class=? WHERE id=? AND source_class IS NULL", lot)
+
+    bilan = parcourir_classes(choisis, conn.lire_classe_source, registre.capacite("id_perime"), ecrire, dormir)
+    sortie = {"a_sec": not appliquer, "sauvegarde": sauve, "selectionnes": len(choisis), **bilan}
+    sortie["message"] = i18n.t("msg.services_mail.source_class_dry_run" if not appliquer
+                               else "msg.services_mail.source_class_applied", n=bilan["remplis"])
+    return sortie
+
+
 # ====================================================================== déclaration
 
 def cmd_transferer(con, args, ctx):
@@ -995,4 +1070,13 @@ COMMANDES = [
               ("--appliquer", {"action": "store_true",
                                "help": "back up the database, then rewrite; without this flag nothing is written"})],
      "fn": cmd_relire_corps},
+    {"nom": "message relire-classe-source",
+     "aide": "fill the source classification (primary or other) of emails collected before it was stored: reads each "
+             "one again from the source (read-only, labels or inferenceClassification only, throttled); dry run by "
+             "default, --apply backs up the database first and writes only rows still empty",
+     "args": [("--depuis", {"help": "only emails received on or after this date (e.g. 2026-09-01)"}),
+              ("--limite", {"type": int, "help": "at most N emails, the most recent first"}),
+              ("--appliquer", {"action": "store_true",
+                               "help": "back up the database, then write; without this flag nothing is written"})],
+     "fn": cmd_relire_classe_source},
 ]

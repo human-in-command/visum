@@ -682,7 +682,15 @@ def analyser_mail(raw, moi=None, attachments=None):
         "objet": raw.get("subject") or None, "corps_texte": corps, "a_pieces": a_pieces, "pieces": pieces,
         "images": images, "repond_a_ref": None, "destinataires": destinataires_mail(raw),
         "classification": raw.get("inferenceClassification") or None,
+        "classe_source": classe_source(raw.get("inferenceClassification")),
     }
+
+
+def classe_source(inference):
+    """How Microsoft 365 classified a mail (pur, visum#27): `inferenceClassification` `other` -> `other`, `focused` ->
+    `primary`, absent or unknown -> None (nothing is guessed)."""
+    v = (inference or "").strip().lower()
+    return {"other": "other", "focused": "primary"}.get(v)
 
 
 _ITEMS_MESSAGE = frozenset("#microsoft.graph." + t for t in (
