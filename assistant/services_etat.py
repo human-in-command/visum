@@ -14,7 +14,7 @@ from datetime import timedelta
 from . import collecte, i18n, plateforme, services_memoire as mem, services_triage
 from .connecteurs import registre
 from .erreurs import ErreurUsage
-from .noyau import conversations as conv, depot, dossiers as dossiers_mod, nouveautes, regles, temps, triage
+from .noyau import conversations as conv, depot, dossiers as dossiers_mod, nouveautes, points, regles, temps, triage
 from .noyau import emetteur as em
 from .noyau.texte import meme_corps
 
@@ -419,12 +419,29 @@ def reveil_clore(con, args, ctx):
     return sortie
 
 
+def _point_saisi(valeur, maintenant):
+    """A `--checkpoint` value -> its label (visum#30): `current`, a configured time (`19:00`, `19h`) or one of the
+    historical 8h|13h|17h. ErreurUsage otherwise."""
+    point = points.accepte(valeur)
+    if point is None:
+        raise ErreurUsage(i18n.t("msg.points.unknown_checkpoint", valeur=valeur, heures=", ".join(
+            points.texte_heure(hm) for hm in points.toutes_heures())))
+    return temps.point_courant(maintenant) if point == "courant" else point
+
+
 def point_clore(con, args, ctx):
     maintenant = ctx.maintenant()
-    point = args.get("point") or "courant"
-    if point == "courant":
-        point = temps.point_courant(maintenant)
-    return clore_point(con, ctx, point, maintenant)
+    return clore_point(con, ctx, _point_saisi(args.get("point") or "courant", maintenant), maintenant)
+
+
+def point_lister(con, args, ctx):
+    """`checkpoint list`: the effective schedule per scope (pure read of the configuration)."""
+    return {"horaires": [{"perimetre": nature, "slug": slug, "heures": [points.texte_heure(hm) for hm in h["times"]],
+                         "jours": points.texte_jours(h["days"]), "compte_rendu_hebdo": points.texte_hebdo(h["weekly_report"]),
+                         "revue_hebdo": points.texte_hebdo(h["weekly_review"]),
+                         "prochains": points.prochains(ctx.maintenant(), h, 3),
+                         "hebdo_hors_horaire": points.hebdo_hors_horaire(h)}
+                        for (nature, slug), h in points.portees()]}
 
 
 def reveil_lister(con, args, ctx):
@@ -731,8 +748,8 @@ def _texte_attente(donnees, maintenant):
 def a_traiter(con, args, ctx):
     maintenant = ctx.maintenant()
     point = args.get("point")
-    if point == "courant":
-        point = temps.point_courant(maintenant)
+    if point:
+        point = _point_saisi(point, maintenant)     # visum#30
     if args.get("pourquoi"):          # visum#24 : l'état dérivé de ces messages, ouverts ou non
         return {"pourquoi": services_triage.pourquoi(con, args["pourquoi"])}
     if args.get("attente_reponse"):   # visum#25 : où le dernier mot est au titulaire ou à l'assistant
@@ -773,7 +790,7 @@ def a_traiter(con, args, ctx):
         {"id": e["id"], "debut_paris": p(e["debut"]), "fin_paris": p(e["fin"]), "sujet": e["sujet"],
          "organisateur": e["organisateur_nom"], "en_ligne": bool(e["en_ligne"])}
         for e in depot.tous(con, "SELECT * FROM evenement WHERE annule=0 AND debut>=? AND debut<? ORDER BY debut", (debut, fin))]
-    if point == "8h":       # lot N10 : conflits d'agenda (jour + 2 suivants) et invitations sans réponse
+    if point and point == points.premier_point():       # lot N10 (visum#30 : le premier point du jour) : conflits d'agenda (jour + 2 suivants) et invitations sans réponse
         from . import services_agenda as sa
         sortie["agenda_8h"] = sa.point_8h(con, maintenant)
     couverts = couverts_depuis_point(con, maintenant)
@@ -1076,14 +1093,17 @@ COMMANDES = [
                               "help": "qualify open messages of this wake-up with this status (reason: wakeup_closed)"}),
               ("--a-sec", {"action": "store_true", "help": "dry run: show the counts without writing"})],
      "fn": reveil_clore},
-    {"nom": "point clore", "aide": "close a check-in (8h, 13h, 17h; default current): advances `point_precedent` and "
-                                   "marks automatic sends as reported; no-op if already closed",
-     "args": [("--point", {"choices": ("8h", "13h", "17h", "courant"), "default": "courant"})], "fn": point_clore},
+    {"nom": "point clore", "aide": "close a checkpoint (a configured time such as 13:00, or current, the default): "
+                                   "advances `point_precedent` and marks automatic sends as reported; no-op if already closed",
+     "args": [("--point", {"default": "courant", "metavar": "HH:MM|current"})], "fn": point_clore},
+    {"nom": "point lister", "aide": "the effective checkpoint schedule per scope (default, spaces, accounts)",
+     "args": [], "fn": point_lister},
     {"nom": "reveil lister", "aide": "open wake-ups (or --tous)",
      "args": [("--tous", {"action": "store_true"}), ("--limite", {"type": int, "default": 30})], "fn": reveil_lister},
     {"nom": "a-traiter", "aide": "conversations that need the owner, one line each, in sections (to handle, first contacts, to confirm, to read, cases); --messages: one line per message; --awaiting-reply: where the last word is yours or the assistant's; --checkpoint adds the check-in summary",
-     "args": [("--point", {"choices": ("8h", "13h", "17h", "courant"), "nargs": "?", "const": "courant",
-                           "help": "check-in summary (no value: the current check-in); read-only, `checkpoint close` closes it"}),
+     "args": [("--point", {"nargs": "?", "const": "courant", "metavar": "HH:MM|current",
+                           "help": "checkpoint summary: a configured time (13:00) or current (no value); read-only, "
+                                   "`checkpoint close` closes it"}),
               ("--limite", {"type": int, "default": 50}),
               ("--tous", {"action": "store_true", "help": "also list the hidden messages (informational, handled)"}),
               ("--pourquoi", {"type": int, "nargs": "+", "metavar": "ID",

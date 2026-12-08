@@ -47,7 +47,7 @@ from datetime import timedelta
 
 from . import i18n, plateforme
 from .connecteurs import registre
-from .noyau import depot, noms, regles, suivi, temps, texte as mise_en_forme
+from .noyau import depot, noms, points, regles, suivi, temps, texte as mise_en_forme
 from .noyau import emetteur as emetteur_mod
 from .noyau import reactions as reactions_mod
 from .noyau import lecture as lecture_mod
@@ -1290,7 +1290,50 @@ def en_attente_point(paires, signales):
     return sum(1 for m, e in paires if e["state"] in triage_mod.EN_ATTENTE and m["id"] not in signales)
 
 
-def _en_attente(con, now, famille, point, phase, paires=None):
+def _horaires_comptes(con):
+    """{compte_id: schedule} of every account (visum#30: account > space > defaults)."""
+    return {r["id"]: points.resoudre(r["slug"], r["espace"]) for r in depot.tous(
+        con, "SELECT c.id, c.slug, e.slug AS espace FROM compte c LEFT JOIN espace e ON e.id=c.espace_id")}
+
+
+def du_point(paires, point, now, horaires_comptes, defaut=None):
+    """The pairs whose account's schedule has this checkpoint today (pur, visum#30): a message is shown at the
+    checkpoints of its own scope. A message with no known account follows the default schedule."""
+    defaut = defaut or points.resoudre()
+    jour = temps.vers_local(now).weekday()
+
+    def sonne(h):
+        return jour in h["days"] and point in {points.etiquette(hm) for hm in h["times"]}
+    sortie = []
+    for m, e in paires:
+        cid = m.get("compte_id") or m.get("canal_compte_id")
+        if sonne(horaires_comptes.get(cid) or defaut):
+            sortie.append((m, e))
+    return sortie
+
+
+def horaire_passe(con, ctx, compte_id):
+    """(schedule, window) of a pass: its account's checkpoint schedule, and its space's collection window
+    (`heure_debut`, `heure_fin`, `jours_ouvres_seulement`, else `[collecte]`)."""
+    debut, fin, jo = ctx.conf.getint("collecte", "heure_debut"), ctx.conf.getint("collecte", "heure_fin"), True
+    if not compte_id:
+        return points.resoudre(), (debut, fin, jo)
+    r = depot.un(con, "SELECT c.slug, e.slug AS espace FROM compte c LEFT JOIN espace e ON e.id=c.espace_id "
+                      "WHERE c.id=?", (compte_id,))
+    if not r:
+        return points.resoudre(), (debut, fin, jo)
+    from .noyau import espaces as esp_pur
+    try:
+        cfg = {e["slug"]: e for e in esp_pur.lire_config(ctx.conf)[0]}.get(r["espace"]) or {}
+    except ValueError:
+        cfg = {}
+    debut = debut if cfg.get("heure_debut") is None else cfg["heure_debut"]
+    fin = fin if cfg.get("heure_fin") is None else cfg["heure_fin"]
+    jo = jo if cfg.get("jours_ouvres_seulement") is None else cfg["jours_ouvres_seulement"]
+    return points.resoudre(r["slug"], r["espace"]), (debut, fin, jo)
+
+
+def _en_attente(con, now, famille, point, phase, paires=None, horaire=None):
     f = _filtre_famille(famille)
     from . import services_triage       # visum#24 : le même compte que to-handle, welcome et le point
     signales = {r["message_id"] for r in depot.tous(
@@ -1307,9 +1350,8 @@ def _en_attente(con, now, famille, point, phase, paires=None):
     dossiers_dus = len(dossiers_mod.dus(depot.tous(
         con, "SELECT id, etat, echeance FROM dossier WHERE etat='attente_titulaire' AND echeance IS NOT NULL"), now))
     cr = regles.phase_compte_rendu(phase, None)
-    p = temps.vers_local(now)
     comptes = 0
-    if cr["quotidien"] or (cr["hebdo"] and p.weekday() == 4 and point == "17h"):
+    if cr["quotidien"] or (cr["hebdo"] and points.est_hebdo("weekly_report", point, now, horaire)):
         comptes = len(depot.envois_auto_non_rapportes(con))
     return {"non_urgents": non_urgents, "relances_dues": relances, "dossiers_dus": dossiers_dus,
             "mandats_proposes": proposes, "comptes_rendus": comptes}
@@ -1624,7 +1666,9 @@ def _transaction_lot(con, ctx, connecteur, resultat, erreur, mode, a_sec, passe_
         if plan_actif and not amorcage:
             creneau = temps.en_creneau(temps.analyser(now), ctx.conf.getint("collecte", "heure_debut"),
                                        ctx.conf.getint("collecte", "heure_fin"))
-            point = temps.point_du_jour(temps.analyser(now))
+            horaire, (h_debut, h_fin, ouvres) = horaire_passe(con, ctx, compte_id)     # visum#30
+            creneau_point = temps.en_creneau(temps.analyser(now), h_debut, h_fin, jours_ouvres_seulement=ouvres)
+            point = points.point_du_jour(temps.analyser(now), horaire)
             statuts = [r["erreurs"] for r in depot.tous(
                 con, "SELECT erreurs FROM passe WHERE (mode<>'a_sec' OR id=?) AND connecteur=? ORDER BY id DESC LIMIT 10",
                 (passe_id, etiquette))]
@@ -1637,11 +1681,12 @@ def _transaction_lot(con, ctx, connecteur, resultat, erreur, mode, a_sec, passe_
                     "points_emis": _points_emis(con, now, famille), "hors_creneau": not creneau,
                     "sante": _etat_sante(con, connecteur, now, famille, statuts, genre) if creneau else {}}
             ids_lecture = []
-            if creneau and point and point not in etat["points_emis"]:
+            etat["point_hors_creneau"] = bool(creneau_point and not creneau)      # visum#30 : fenêtre de l'espace
+            if creneau_point and point and point not in etat["points_emis"]:
                 from . import services_lecture, services_triage
-                paires = services_triage.liste(con)
+                paires = du_point(services_triage.liste(con), point, now, _horaires_comptes(con))    # visum#30
                 etat["en_attente_pour_point"] = _en_attente(con, now, famille, point,
-                                                            depot.reglage(con, "phase", "adoption"), paires)
+                                                            depot.reglage(con, "phase", "adoption"), paires, horaire)
                 ids_lecture = services_lecture.ids_a_montrer(con, paires)    # visum#29 : ce que le point montre
             etat["rafales"] = _rafales(con, etat["messages_nouveaux"] + etat["messages_reportes"])
             etat["reactifs"] = {c["id"]: c["reactif_jusqu_a"] for c in canaux_reactifs(con, now)}   # 

@@ -251,7 +251,7 @@
   "cmd.phase poser": "change operating phase (owner's approval required)",
   "cmd.phase voir": "current phase (adoption|cruise) and its reporting requirements",
   "cmd.piece lire": "download an attachment (mail or chat file) or pasted image, mark it read; delete after reading",
-  "cmd.point clore": "close a check-in (8h, 13h, 17h; default current): advances `point_precedent` and marks automatic sends as reported; no-op if already closed",
+  "cmd.point clore": "close a checkpoint (a configured time such as 13:00, or current, the default): advances `point_precedent` and marks automatic sends as reported; no-op if already closed",
   "cmd.preflight annuler": "cancel an unconsumed pre-flight",
   "cmd.preflight confirmer": "bind the exact text (sha256): confirms the pre-flight",
   "cmd.preflight lister": "recent pre-flights (live computed states)",
@@ -457,7 +457,7 @@
   "warn.auto.parole_vide_ignoree": "empty --approval ignored: suspending automatic sending needs no approval",
   "warn.parole.hors_fil": "approval cited in thread {fil}, outside the owner's thread ({fil_titulaire}): only the author is verified",
   "warn.preflight.membres_changes": "conversation membership changed since opening: members confirmed now: {membres}",
-  "arg.a-traiter.point": "check-in summary (no value: the current check-in); read-only, `checkpoint close` closes it",
+  "arg.a-traiter.point": "checkpoint summary: a configured time (13:00) or current (no value); read-only, `checkpoint close` closes it",
   "arg.apprentissage ignorer.cle": "signal key",
   "arg.apprentissage marquer-fait.jours-cooldown": "cooldown in days on the batch's unresolved signals (default: 14)",
   "arg.apprentissage marquer-fait.sans-cooldown": "do not set a cooldown on the batch's signals",
@@ -1888,5 +1888,8 @@
   "msg.services_lecture.nothing_old": "no old unread message in conversation(s) {conversations}",
   "cmd.lecture vus": "close the old unread messages (to_read shown at 2 checkpoints) on the owner's approval, reason seen_per_owner",
   "grp.lecture": "reading summary: close the old unread messages the owner has seen",
-  "arg.lecture vus.discussion": "only this conversation's old unread messages (repeatable)"
+  "arg.lecture vus.discussion": "only this conversation's old unread messages (repeatable)",
+  "msg.points.invalid": "setting checkpoints {cle}: unreadable value \"{valeur}\" (times HH:MM, days mon-fri, weekly \"fri 17:00\")",
+  "msg.points.unknown_checkpoint": "unknown checkpoint \"{valeur}\": current, or a configured time ({heures})",
+  "cmd.point lister": "the effective checkpoint schedule per scope (default, spaces, accounts) and the next checkpoints"
 }

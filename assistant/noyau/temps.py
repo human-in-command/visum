@@ -14,7 +14,6 @@ from zoneinfo import ZoneInfo
 from .. import i18n
 
 UTC_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
-POINTS = (8, 13, 17)
 _ZONE = None        # ZoneInfo du réglage ; None = fuseau du système
 
 
@@ -98,17 +97,11 @@ def en_creneau(dt_utc, debut=8, fin=20, jours_ouvres_seulement=True):
     return debut <= p.hour < fin
 
 
-def point_du_jour(dt_utc, tolerance_min=12):
-    """'8h'|'13h'|'17h' si l'heure locale vient de sonner (moins de tolerance_min minutes : la passe de :05 ou :10
-    doit encore l'émettre, `points_emis` évite les doublons), jour ouvré, sinon None."""
-    p = vers_local(dt_utc)
-    if p.weekday() >= 5:
-        return None
-    for h in POINTS:
-        ecart = (p.hour - h) * 60 + p.minute + p.second / 60
-        if 0 <= ecart < tolerance_min:
-            return f"{h}h"
-    return None
+def point_du_jour(dt_utc, tolerance_min=12, horaire=None):
+    """Le point de reprise qui vient de sonner, selon l'horaire (défaut : celui de la configuration), sinon None.
+    Voir `points.point_du_jour` (visum#30)."""
+    from . import points
+    return points.point_du_jour(dt_utc, horaire, tolerance_min)
 
 
 def depuis_graph(s):
@@ -121,22 +114,28 @@ def jour_local(iso):
     return vers_local(iso).strftime("%Y-%m-%d")
 
 
-def ajouter_jours_ouvres(iso, jours):
-    """Ajoute des jours ouvrés (lun-ven) en heure locale, en gardant l'heure murale ; rend UTC ISO."""
+def ajouter_jours_ouvres(iso, jours, ouvres=None):
+    """Ajoute des jours ouvrés en heure locale, en gardant l'heure murale ; rend UTC ISO. `ouvres` : les jours de la
+    semaine (lundi = 0) ; défaut : ceux de l'horaire des points de reprise par défaut (visum#30, lun-ven sans réglage)."""
+    if ouvres is None:
+        from . import points
+        ouvres = points.jours_ouvres()
+    if not ouvres:
+        ouvres = (0, 1, 2, 3, 4)
     d = vers_local(iso).replace(tzinfo=None)
     reste = jours
     while reste > 0:
         d = d + timedelta(days=1)
-        if d.weekday() < 5:
+        if d.weekday() in ouvres:
             reste -= 1
     return vers_utc_iso(localiser(d))
 
 
 def point_courant(maintenant_iso):
-    """Le plus récent des points 8h/13h/17h déjà sonné aujourd'hui (heure locale), sinon '8h'."""
-    h = vers_local(maintenant_iso).hour
-    sonnes = [p for p in POINTS if p <= h]
-    return f"{sonnes[-1] if sonnes else POINTS[0]}h"
+    """Le plus récent des points de reprise déjà sonnés aujourd'hui (heure locale, toutes portées), sinon le premier
+    du jour. Voir `points.point_courant` (visum#30)."""
+    from . import points
+    return points.point_courant(maintenant_iso)
 
 
 def borne_depuis_point(precedent, maintenant_iso, creation_base=None):

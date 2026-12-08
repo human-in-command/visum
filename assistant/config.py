@@ -12,7 +12,7 @@ import os
 
 from . import i18n, plateforme
 from .connecteurs import registre
-from .noyau import regles, temps
+from .noyau import points, regles, temps
 
 CHEMIN = plateforme.chemin_config()
 
@@ -38,6 +38,7 @@ _DEFAUTS_COMMUNS = {
     "approval": {                        # the owner's approval (`--approval`) behind a write
         "verify": "none",                # none (default): declared, recorded as given, not verified | notes | bridge
     },
+    "checkpoints": dict(points.TEXTE_DEFAUT),   # visum#30: checkpoint schedule (overrides in [espace.*] / [compte.*])
     "case": {                            # visum#28: cases in triage
         "waiting_owner_days": "5",       # working days before a case waiting for the owner is due
     },
@@ -128,6 +129,11 @@ def charger(chemin=None):
     except ValueError as e:
         from .erreurs import ErreurUsage
         raise ErreurUsage(str(e), code="config_invalide")
+    try:
+        points.configurer(points.lire(c))
+    except ValueError as e:
+        from .erreurs import ErreurUsage
+        raise ErreurUsage(str(e), code="config_invalide")
     from .noyau import espaces as esp_pur
     try:
         _, cpts = esp_pur.lire_config(c)
@@ -149,6 +155,7 @@ def charger_demo():
     c.set("connecteur", "module", "demo")
     c.set("connecteurs", "actifs", "")
     c.set("recherche", "actif", "0")
+    points.configurer()
     registre.configurer("demo")
     registre.verrouiller("demo")
     return c

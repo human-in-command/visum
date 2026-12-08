@@ -134,6 +134,22 @@ chats_notes = 48:notes
   (« chat de notes »). Les autres modes : voir `DECLENCHEMENT.md`.
 - `48:notes` est l'identifiant Teams générique du chat avec soi-même : le même pour tout compte.
 - Aucune section `[bridge]` n'est nécessaire hors du mode `bridge`.
+- Points de reprise (facultatif) : 08:00, 13:00 et 17:00 en semaine par défaut. Pour les changer, ou donner à un espace personnel son propre rythme :
+
+  ```ini
+  [checkpoints]
+  times = 08:00, 13:00, 17:00
+  days = mon-fri
+  weekly_report = fri 17:00
+  weekly_review = fri 08:00
+
+  [espace.personal]
+  checkpoint_times = 19:00
+  checkpoint_days = mon-sun
+  checkpoint_weekly_review = sun 19:00
+  ```
+
+  Un compte surcharge son espace de la même façon (`[compte.<slug>] checkpoint_times = 12:30`). `visum checkpoint list` montre le résultat. La fenêtre de collecte reste `[collecte] heure_debut` / `heure_fin` (par espace : `heure_debut`, `heure_fin`, `jours_ouvres_seulement`).
 - Config effective, sans réseau : `python3 -c "from assistant import config; c = config.charger(); c.write(__import__('sys').stdout)"`
   (depuis le dossier du paquet).
 

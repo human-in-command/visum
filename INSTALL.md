@@ -120,6 +120,22 @@ chats_notes = 48:notes
 - `mode = notes`: wakes, proposals, and reports arrive in the **Teams self-chat** ("notes chat"). Other modes: see `TRIGGERS.md`.
 - `48:notes` is the generic Teams identifier for the self-chat: identical for every account.
 - No `[bridge]` section is needed outside `bridge` mode.
+- Checkpoints (optional): 08:00, 13:00 and 17:00 on weekdays by default. To change them, or to give a personal space its own rhythm:
+
+  ```ini
+  [checkpoints]
+  times = 08:00, 13:00, 17:00
+  days = mon-fri
+  weekly_report = fri 17:00
+  weekly_review = fri 08:00
+
+  [espace.personal]
+  checkpoint_times = 19:00
+  checkpoint_days = mon-sun
+  checkpoint_weekly_review = sun 19:00
+  ```
+
+  An account overrides its space the same way (`[compte.<slug>] checkpoint_times = 12:30`). `visum checkpoint list` shows the result. The collection window stays `[collecte] heure_debut` / `heure_fin` (per space: `heure_debut`, `heure_fin`, `jours_ouvres_seulement`).
 - Inspect effective config (no network): `python3 -c "from assistant import config; c = config.charger(); c.write(__import__('sys').stdout)"` (from the package root).
 
 ## 6. First collection, then scheduling

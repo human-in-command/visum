@@ -251,7 +251,7 @@
   "cmd.phase poser": "change la phase (parole du titulaire)",
   "cmd.phase voir": "phase en cours (adoption|croisiere) et comptes rendus qu'elle entraîne",
   "cmd.piece lire": "télécharge une pièce (mail ou fichier de chat) ou une image collée (Teams), la marque lue ; à effacer après lecture",
-  "cmd.point clore": "clôt un point (8h, 13h, 17h ; défaut le courant) : avance `point_precedent`, marque rapportés les envois automatiques ; sans effet si déjà clos",
+  "cmd.point clore": "clôt un point de reprise (une heure configurée comme 13:00, ou current, par défaut) : avance `point_precedent` et marque les envois automatiques comme rapportés ; sans effet s'il est déjà clos",
   "cmd.preflight annuler": "annule un pre-flight non consommé",
   "cmd.preflight confirmer": "lie le texte exact (sha256) : « avec tout ça, j'envoie » ; état confirmé",
   "cmd.preflight lister": "pre-flights récents (états calculés à l'instant)",
@@ -457,7 +457,7 @@
   "warn.auto.parole_vide_ignoree": "--approval vide ignorée : couper les envois automatiques n'exige pas la parole du titulaire",
   "warn.parole.hors_fil": "parole citée au fil {fil}, hors du fil du titulaire ({fil_titulaire}) : seul l'auteur est vérifié",
   "warn.preflight.membres_changes": "la composition de la discussion a changé depuis l'ouverture : membres confirmés à l'instant : {membres}",
-  "arg.a-traiter.point": "bilan du point (sans valeur : le point courant) ; lecture pure, `checkpoint close` clôt",
+  "arg.a-traiter.point": "synthèse du point de reprise : une heure configurée (13:00) ou current (sans valeur) ; lecture seule, `checkpoint close` le clôt",
   "arg.apprentissage ignorer.cle": "clé du signal",
   "arg.apprentissage marquer-fait.jours-cooldown": "cooldown en jours sur les signaux non résolus du lot (défaut : 14)",
   "arg.apprentissage marquer-fait.sans-cooldown": "ne pas poser de cooldown sur les signaux du lot",
@@ -1888,5 +1888,8 @@
   "msg.services_lecture.nothing_old": "aucun ancien non lu dans la ou les discussions {conversations}",
   "cmd.lecture vus": "clôt les anciens non lus (to_read montrés à 2 points de reprise) sur parole du titulaire, motif seen_per_owner",
   "grp.lecture": "synthèse de lecture : clore les anciens non lus que le titulaire a vus",
-  "arg.lecture vus.discussion": "seulement les anciens non lus de cette discussion (répétable)"
+  "arg.lecture vus.discussion": "seulement les anciens non lus de cette discussion (répétable)",
+  "msg.points.invalid": "réglage checkpoints {cle} : valeur illisible « {valeur} » (heures HH:MM, jours mon-fri, hebdo « fri 17:00 »)",
+  "msg.points.unknown_checkpoint": "point de reprise inconnu « {valeur} » : current, ou une heure configurée ({heures})",
+  "cmd.point lister": "l'horaire effectif des points de reprise par portée (défaut, espaces, comptes) et les prochains points"
 }
