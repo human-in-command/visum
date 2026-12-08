@@ -797,6 +797,10 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
     if clos_raison:
         depot.ajouter_etat(con, "message_statut", "message_id", mid, "clos", par="code", raison=clos_raison, le=now)
         compte["de_titulaire" if de_titulaire else "amorces"] += 1
+        if de_titulaire and not amorce and not notes:
+            compte.setdefault("couverts_par_reponse", []).extend(clore_couverts_par_reponse(
+                con, canal_id, canal_type, {"id": mid, "recu_le": m["recu_le"], "emetteur": emetteur,
+                                            "de_titulaire": 1, "corps_texte": m.get("corps_texte")}, now))
         return
     if notes:       # Le titulaire parle à l'assistant : réveil immédiat `titulaire`, ni « à cadrer » ni urgence
         infos.append({"id": mid, "canal_id": canal_id, "canal_type": canal_type, "urgence": "aucune",
@@ -823,6 +827,37 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
         "de_titulaire": False, "nature": nature, "message_entrant": entrant,
         "couvert_par_mandat_auto": couvert, "sujets_a_qualifier": a_qualifier,
         "sujet_a_cadrer": est_sujet_a_cadrer(urgence, nature, cree, lot["sans_rattachement"][canal_id])})
+
+
+def phrases_attente():
+    """Holding phrases of every locale (`regles.phrases_attente`): a reply may be written in either language."""
+    return regles.phrases_attente([i18n.charger_catalogue(code) for code in i18n.LANGUES])
+
+
+SQL_DISCUSSION_COUVERTURE = (
+    "SELECT m.id, m.canal_id, m.recu_le, m.emetteur, m.de_titulaire, m.statut, m.auteur_personne_id, "
+    "CASE WHEN m.de_titulaire=1 OR m.emetteur IN ('titulaire','assistant','assistant_presume') "
+    "THEN m.corps_texte END AS corps_texte, "
+    "(SELECT s.le FROM message_statut s WHERE s.message_id=m.id ORDER BY s.le DESC, s.id DESC LIMIT 1) AS statut_le "
+    "FROM message m ")
+
+
+def clore_couverts_par_reponse(con, canal_id, canal_type, reponse, now):
+    """Close (`clos`, by `code`, reason `covered_by_reply #<reply id>`) the open messages of others that the collected
+    owner reply covers with certainty (`regles.messages_couverts`, visum#22). An uncertain coverage writes nothing: the
+    message stays open. Returns the closed ids."""
+    if canal_type not in regles.CANAUX_COUVERTURE_DIRECTE + regles.CANAUX_COUVERTURE_GROUPE:
+        return []
+    discussion = depot.tous(con, SQL_DISCUSSION_COUVERTURE + "WHERE m.canal_id=? ORDER BY m.recu_le DESC, m.id DESC "
+                                 "LIMIT 200", (canal_id,))
+    discussion = [d for d in discussion if d["id"] != reponse["id"]] + [reponse]
+    clos = []
+    for d in regles.messages_couverts(discussion, reponse, canal_type, phrases_attente()):
+        if d["decision"] == regles.COUVERTURE_CERTAINE:
+            depot.ajouter_etat(con, "message_statut", "message_id", d["message_id"], "clos", par="code",
+                               raison=regles.raison_couverture(reponse["id"]), le=now)
+            clos.append(d["message_id"])
+    return clos
 
 
 def participation_groupe(con, canal_id, depuis):
@@ -936,7 +971,7 @@ def ecrire_resultat(con, lot, resultat, now, sections_amorce):
     notée dans `lot["erreurs"]` (type d'exception + identifiant Graph, jamais le texte) et le chat / mail / événement
     concerné est mémorisé dans `lot["en_erreur"]` pour que son curseur n'avance pas. La passe continue."""
     infos = []
-    compte = {"inseres": 0, "deja_connus": 0, "deplaces": 0, "amorces": 0, "de_titulaire": 0,
+    compte = {"inseres": 0, "deja_connus": 0, "deplaces": 0, "amorces": 0, "de_titulaire": 0, "couverts_par_reponse": [],
               "evenements": {"nouveau": 0, "modifie": 0, "inchange": 0}}
     lot.setdefault("erreurs", [])
     err = lot.setdefault("en_erreur", {"chats": set(), "mails": set(), "evenements": set()})
@@ -952,7 +987,8 @@ def ecrire_resultat(con, lot, resultat, now, sections_amorce):
 
         def ecrire(m=m):
             canal_id, canal_type = _canal(con, lot, m["canal_ref"], canaux.get(m["canal_ref"]), now)
-            tmp_infos, tmp_compte = [], {"inseres": 0, "deja_connus": 0, "deplaces": 0, "amorces": 0, "de_titulaire": 0}
+            tmp_infos, tmp_compte = [], {"inseres": 0, "deja_connus": 0, "deplaces": 0, "amorces": 0, "de_titulaire": 0,
+                                         "couverts_par_reponse": []}
             _enregistrer_message(con, lot, m, canal_id, canal_type, now,
                                  _section_message(canal_type) in sections_amorce, tmp_infos, tmp_compte)
             return canal_type, tmp_infos, tmp_compte
@@ -975,6 +1011,9 @@ def ecrire_resultat(con, lot, resultat, now, sections_amorce):
             err["evenements"].add(ev.get("ref_evenement"))
             continue
         compte["evenements"][c] += 1
+    if compte["couverts_par_reponse"]:     # un message couvert par une réponse du titulaire ne réveille pas
+        couverts = set(compte["couverts_par_reponse"])
+        infos = [i for i in infos if i.get("id") not in couverts]
     r, e = _sous_savepoint(con, lot, "reac", lambda: enregistrer_reactions(con, lot, resultat, now))
     if e is not None:       # jamais d'échec de la passe pour des réactions
         lot["erreurs"].append(i18n.t("msg.collecte.reactions_skipped", erreur=type(e).__name__))
@@ -1485,7 +1524,7 @@ def _transaction_lot(con, ctx, connecteur, resultat, erreur, mode, a_sec, passe_
             depot.poser_reglage(con, "titulaire_nom", nom, par="code")
         lot["message_entrant_actif"] = message_entrant_actif(con)
         infos, compte = [], {"inseres": 0, "deja_connus": 0, "deplaces": 0, "amorces": 0, "de_titulaire": 0,
-                             "evenements": {"nouveau": 0, "modifie": 0, "inchange": 0}}
+                             "couverts_par_reponse": [], "evenements": {"nouveau": 0, "modifie": 0, "inchange": 0}}
         if resultat is not None:
             infos, compte = ecrire_resultat(con, lot, resultat, now, sections_amorce)
             if resultat.get("curseurs") is not None:
