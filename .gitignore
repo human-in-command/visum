@@ -1,8 +1,9 @@
-# Machine-specific working notes and agent settings (never committed)
+# Machine-specific working notes, worktrees, and agent settings (never committed)
 AGENT.local.md
 CLAUDE.local.md
 .claude/
 .mcp.json
+.worktrees/
 
 # Connector tokens and settings live in the database (`secret` table, ~/.local/state/assistant/), never in files.
 # Safety net in case an old file or its migrated copy (`*.migre`) lands here by mistake.

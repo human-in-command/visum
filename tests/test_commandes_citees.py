@@ -15,7 +15,8 @@ RACINE = Path(__file__).resolve().parent.parent
 
 # Where the launcher is written in full (`visum …`, `assistant …`, `{prog} …`, `python3 -m assistant …`).
 FICHIERS_TEXTE = [
-    "AGENTS.md", "README.md", "CHANGELOG.md", "guides/*.md", "guides/*.txt", "skills/*/SKILL.md", "docs/*.md",
+    "AGENTS.md", "AGENT.local.example.md", "AGENT_GUIDES/*.md", "README.md", "CHANGELOG.md", "guides/*.md",
+    "guides/*.txt", "skills/*/SKILL.md", "docs/*.md",
     "docs/fr/*.md", "GETTING_STARTED.md", "INSTALL.md", "TRIGGERS.md", "GRAPH_GOTCHAS.md", "systemd/*", "bin/*",
     "plateforme/**/*", "assistant/locales/en.json", "assistant/locales/fr.json",
 ]

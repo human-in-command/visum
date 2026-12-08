@@ -1,36 +1,28 @@
 > 🇫🇷 [Version française](docs/fr/AGENTS.fr.md)
 
-# AGENTS.md — Visum (Personal Assistant CLI)
+# AGENTS.md — Entry Point for AI Agents
 
-Entry point for any AI coding agent (Claude Code, Cursor, GitHub Copilot, Gemini CLI, Codex, or any CLI-capable agent) working with **Visum**. Read in full before running the first command.
+Entry point for any AI agent (Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot, or any CLI-capable agent) working with **Visum**, on any machine.
 
-> **Owner: you do not need to read this — hand this folder to your AI agent.**
+**What Visum is**: a headless, zero-port, zero-LLM CLI (`visum`, Python 3.12+ standard library and local SQLite only) giving an AI agent guardrailed access to an owner's messaging, email, and calendar accounts — collection, local memory, SHA-256 pre-flight, and revocable mandates. Rules live in code, not in prompts: any violation exits with code `3` and explains why.
 
-## Your Role: You Lead Setup and Onboarding
+- **Operating Visum for an owner** (owner: you do not need to read this — hand this folder to your AI agent): lead setup and onboarding yourself by reading [GETTING_STARTED.md](GETTING_STARTED.md) → [INSTALL.md](INSTALL.md), then [guides/ASSISTANT.md](guides/ASSISTANT.md) and `visum welcome` at every session start. Only ask the owner for actions only they can perform (device-login code, app IDs, approvals, mandates, live-account actions, IT consent, privileged/scheduling scripts).
+- **Developing or maintaining Visum**: pick the applicable guides in [AGENT_GUIDES/](AGENT_GUIDES/) below before writing code. Human contributors start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
-The account owner does not read this documentation — you, their agent, read it and execute it.
+**Local rules**: if an `AGENT.local.md` exists at the root of the main checkout (gitignored), read it too: it holds what is specific to one machine or operator (publication window, local scheduler, operator preferences). It complements this file and never weakens a rule below. From a worktree: `"$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/AGENT.local.md"`. Template: [AGENT.local.example.md](AGENT.local.example.md).
 
-- **Reading order**: this file, then [`GETTING_STARTED.md`](GETTING_STARTED.md) (what Visum does, Day 1, and the first weeks), then [`INSTALL.md`](INSTALL.md) (step-by-step installation).
-- **Lead the setup yourself** ([`INSTALL.md`](INSTALL.md)) **and the onboarding** ([`GETTING_STARTED.md`](GETTING_STARTED.md)): run commands, inspect outputs, fix issues, and keep the owner updated concisely.
-- **Only ask the owner for actions only they can perform**:
-  - entering the device-login code in their browser (`visum connection`);
-  - providing the two app registration IDs (`TENANT_ID`, `CLIENT_ID`) if you cannot read them yourself;
-  - approving proposals, giving their approval (`--approval`), and granting mandates;
-  - approving any action touching their live messaging accounts outside established routines;
-  - forwarding an IT consent request if authentication returns `AADSTS…` (you draft it, they send it).
-- Before installing software or running a privileged/scheduling script, explain what it does and ask for approval.
-- In [`GETTING_STARTED.md`](GETTING_STARTED.md) and [`INSTALL.md`](INSTALL.md), owner actions are marked **→ ask the owner**; handle everything else autonomously.
+## Non-Negotiable Rules
 
-## What Visum Is
-
-- A **headless, zero-port, zero-LLM CLI** (`visum`).
-- It gives any AI agent **guardrailed access** to the owner's messaging, email, and calendar accounts:
-  - **Collection**: chats, self-notes chat, emails, and calendar events stored in a local SQLite database.
-  - **Memory**: contacts, aliases, verified facts, per-contact writing styles, topics, decisions, and lessons learned.
-  - **Pre-Flight**: every outbound write (message, email, calendar change, reaction) is declared, checked against live context, bound by SHA-256, and consumed once.
-  - **Mandates**: progressive autonomy granted and revoked strictly by the owner, on their approval.
-- Python 3.12+ standard library only. Everything stays on the owner's machine.
-- **Rules live in code, not in prompts**: who can receive what, with which signature mark, and under which consent. If a rule is violated, the CLI refuses with exit code `3` and explains why.
+1. **Propose by default, pre-flight before every write**: nothing sends automatically outside an active mandate; never commit the owner (staffing, numbers, budgets, meetings, owning topics) without an explicit commitment mandate; every outbound write goes through `visum preflight open` → `visum preflight confirm` → `--preflight PF-N`. Never call Microsoft Graph, Gmail, or IMAP/SMTP APIs directly bypassing Visum. → [security](AGENT_GUIDES/security.md), [guides/ASSISTANT.md](guides/ASSISTANT.md)
+2. **Owner approval (`--approval`) and mandates**: mandates and writing styles are granted or validated by the owner alone. Say where and when the owner agreed; never declare an approval the owner did not give (`[approval] verify = notes | bridge` enforces verification). → [security](AGENT_GUIDES/security.md), [docs/REFERENCE.md](docs/REFERENCE.md)
+3. **Read at the source and attribute accurately**: never act on a preview or summary (`visum wakeup show`, `visum message show`, `visum attachment read`); always read `sender`, never the display name; label every claim to the owner as measured, stated, or assumed. → [guides/ASSISTANT.md](guides/ASSISTANT.md)
+4. **No live tests on owner accounts**: never run tests (even read-only) against live accounts outside agreed routines without explicit permission; repository tests are pure and offline. → [engineering](AGENT_GUIDES/engineering.md)
+5. **Python 3.12+ standard library and pure functional core**: no mandatory third-party runtime dependencies in `assistant/`; business rules and guardrails live in pure modules under `assistant/noyau/`; read commands stay side-effect-free. → [engineering](AGENT_GUIDES/engineering.md)
+6. **Immutable, numbered SQLite migrations**: never edit a released migration in `assistant/noyau/schema.py` (`BASE` included); add migration `N + 1` and update `tests/test_schema.py`. → [engineering](AGENT_GUIDES/engineering.md)
+7. **English-only public surface and pre-1.0 policy**: CLI commands, options, JSON keys, error codes (`assistant/erreurs.py` → [docs/ERRORS.md](docs/ERRORS.md)), commits, and public docs are English; no compatibility aliases before `1.0`. → [engineering](AGENT_GUIDES/engineering.md), [release](AGENT_GUIDES/release.md)
+8. **Nothing private in Git or public text**: never place tokens, credentials, databases, logs, personal data, machine paths, or private tracker IDs in Git, logs, or outbound messages. Run `python3 tools/leak_gate.py check` before every push and `python3 tools/leak_gate.py text` before posting any GitHub issue or pull request. → [development-workflow](AGENT_GUIDES/development-workflow.md)
+9. **No unfixed vulnerability in public**: report and coordinate security weaknesses privately via GitHub Security Advisories, never in a public issue, PR, or commit message before the fix ships. → [security](AGENT_GUIDES/security.md)
+10. **Host-specific state stays out of Git**: machine paths, local schedulers, publication windows, and operator preferences belong in `AGENT.local.md`. → [AGENT.local.example.md](AGENT.local.example.md)
 
 ## CLI Contract
 
@@ -38,48 +30,36 @@ The account owner does not read this documentation — you, their agent, read it
 visum [--json] <object> <verb> [options]
 ```
 
-- Always pass `--json` when reading programmatically: envelope `{ok, command, local_time, data, warnings}` or `{ok: false, error: {code, exit, message, reason, fix}, …}` (English keys only); a refusal also keeps `refusal: {code, reason, rule}` and `refusals: […]`.
-- Exit codes: `0` success, `2` usage error, `3` **guardrail refusal**, `4` external connector/bridge error, `5` not found, `6` conflict or stale state (re-read, then redo the step), `7` authentication (the owner reconnects), `8` rate limit (wait `retry_after`).
-- Every `error.code`, its exit code and its fix: [`docs/ERRORS.md`](docs/ERRORS.md). Act on `code` and `fix`, never on the wording of `reason`.
-- Timestamps render in local time (`[general] fuseau`, defaulting to the system timezone); SQLite stores UTC.
-- **Reads are strictly read-only** and safe to replay.
-- Help: `visum --help`, `visum <object> <verb> --help`.
+- Always pass `--json` when reading programmatically: envelope `{ok, command, local_time, data, warnings}` or `{ok: false, error: {code, exit, message, reason, fix}, …}` (English keys only; refusals also include `refusal` and `refusals`).
+- Exit codes: `0` success, `2` usage or config, `3` **guardrail refusal**, `4` external connector/bridge error, `5` not found, `6` conflict or stale state (re-read and redo), `7` authentication (owner reconnects), `8` rate limit (wait `retry_after`). Act on `error.code` and `fix` from [docs/ERRORS.md](docs/ERRORS.md), never on the wording of `reason`.
+- Timestamps render in local time (`[general] fuseau`, defaulting to system timezone); SQLite stores UTC. Reads are strictly read-only and safe to replay.
+- Core entrypoints: `visum welcome` (session start), `visum state`, `visum to-handle`, `visum wakeup show N`, `visum preflight open`, `visum propose`, `visum auto suspend` (emergency stop). Full catalog: [docs/REFERENCE.md](docs/REFERENCE.md).
 
-Core commands:
+## Guides: Read Before Working
 
-| Need | Command |
+Before a development or maintenance task, pick the guides that apply and read them first.
+
+| Guide (`AGENT_GUIDES/`) | Read when… |
 |---|---|
-| Session start | `visum welcome` (role, mandates, decisions, lessons, pre-flight reminder) |
-| Status & queue | `visum state`, `visum to-handle` |
-| After a wake-up | `visum wakeup show N`, then `visum wakeup close N --follow-up acted\|nothing` |
-| Read at the source | `visum message show ID`, `visum context message ID`, `visum attachment read ID` |
-| Contact tone & history | `visum exchanges --person P`, `visum style resolve --person P` |
-| Outbound write | `visum preflight open …` → `visum preflight confirm …` → `send` / `react` / `mail …` / `agenda …` with `--preflight PF-N` |
-| Propose to owner | `visum propose …`, `visum proposal decide …` |
-| Emergency stop | `visum auto suspend` |
+| [engineering.md](AGENT_GUIDES/engineering.md) | always before writing code: architecture, conventions, i18n, error codes, SQLite migrations, and pure unit tests |
+| [development-workflow.md](AGENT_GUIDES/development-workflow.md) | you open an issue, create a worktree or branch, commit, merge, push, or run `tools/leak_gate.py` |
+| [deployment.md](AGENT_GUIDES/deployment.md) | you install, schedule, run, back up, or upgrade Visum on Linux, macOS, Windows, or Docker |
+| [release.md](AGENT_GUIDES/release.md) | you update `CHANGELOG.md`, bump a version, tag a release, or publish binaries and GHCR images |
+| [security.md](AGENT_GUIDES/security.md) | you touch guardrails, pre-flight, approvals, secrets, attachments, or handle a vulnerability |
+| [connectors.md](AGENT_GUIDES/connectors.md) | you work on `m365`, `gmail`, `imap`, `demo`, multi-account routing, or add a new connector |
 
-## Non-Negotiable Rules
+## Reference Documents
 
-- **Read at the source**, never act on a preview or summary: `wakeup show`, `message show`, `attachment read`.
-- **Measured, stated, or assumed**: label every claim made to the owner.
-- **Propose by default**: nothing sends automatically outside an active mandate.
-- **Never commit without an explicit commitment mandate**: staffing, numbers, budgets, meeting attendance, or owning a topic. Answering, clarifying, and helping remain free.
-- **Pre-flight before every write.** Never call Microsoft Graph or Gmail APIs directly with the token, not even "to test".
-- **Mandates and writing styles**: granted or validated by the owner alone (`--approval "notes <id>"` or `--approval "fil N msg M"`).
-- **Owner approval (`--approval`)**: say where and when the owner said yes (`"notes 42"`, `"phone call, 12/07"`). By default Visum records it as given and does not verify it, so never declare an approval the owner did not give. With `[approval] verify = notes | bridge`, Visum verifies it.
-- **Who wrote what**: always read `sender`, never the display name (external APIs sign agent-posted messages with the owner's account).
-- **Secrets**: never place tokens, credentials, or databases in git, logs, or outbound messages. Before posting any public GitHub issue or pull request (title and body), run `python3 tools/leak_gate.py text [FILE]` (or pipe via stdin).
-- **No live tests** against the owner's messaging accounts (even read-only) outside agreed routines without explicit permission.
-
-## Documentation Map
-
-| File | Contents |
+| Document | Contents |
 |---|---|
-| [`GETTING_STARTED.md`](GETTING_STARTED.md) | What Visum does, Day 1, adoption phase, and earned autonomy — read next |
-| [`INSTALL.md`](INSTALL.md) | Step-by-step installation for macOS and Windows (Linux: README and `docs/PLATFORMS.md`) |
-| [`guides/ASSISTANT.md`](guides/ASSISTANT.md) | Agent role guide: judgment, tone, and etiquette (read at session start) |
-| [`TRIGGERS.md`](TRIGGERS.md) | How the agent is woken up (`notes`, `command`, `bridge`, or on-demand) |
-| [`GRAPH_GOTCHAS.md`](GRAPH_GOTCHAS.md) | Known Microsoft Graph quirks and tenant constraints |
-| [`docs/REFERENCE.md`](docs/REFERENCE.md) | Full technical reference, CLI catalog, and code map |
-| [`docs/ERRORS.md`](docs/ERRORS.md) | Every error code: family, exit code, meaning, fix (generated from the code) |
-| [`README.md`](README.md) | Project overview and quick start |
+| [GETTING_STARTED.md](GETTING_STARTED.md) | What Visum does, Day 1 onboarding, adoption phase, and earned autonomy |
+| [INSTALL.md](INSTALL.md) | Step-by-step workstation setup (binaries, `uv`/`pipx`, Docker, macOS, Windows) |
+| [guides/ASSISTANT.md](guides/ASSISTANT.md) | Assistant role conduct: judgment, tone, and etiquette (read at session start) |
+| [TRIGGERS.md](TRIGGERS.md) | Wake-up modes (`notes`, `command`, `bridge`, or on-demand) |
+| [GRAPH_GOTCHAS.md](GRAPH_GOTCHAS.md) | Known Microsoft Graph quirks and tenant constraints |
+| [docs/REFERENCE.md](docs/REFERENCE.md) | Full technical reference, CLI catalog, and code map |
+| [docs/ERRORS.md](docs/ERRORS.md) | Every `error.code`: family, exit code, meaning, fix (generated from code) |
+| [docs/PLATFORMS.md](docs/PLATFORMS.md) | Linux, macOS, and Windows paths, file protection, and native schedulers |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Human contributor entry point, setup, and pull request checklist |
+| [SECURITY.md](SECURITY.md) | Security policy, threat model, guardrails, and private reporting |
+| [CHANGELOG.md](CHANGELOG.md) | Notable and breaking changes |

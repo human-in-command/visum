@@ -17,8 +17,8 @@ from assistant import cli, francais, i18n
 RACINE = Path(__file__).resolve().parent.parent
 DOCS_ANGLAISES = ["README.md", "SECURITY.md", "CONTRIBUTING.md", "ACCESSIBILITY.md", "CODE_OF_CONDUCT.md",
                   "docs/GMAIL_CONNECTOR.md", "docs/IMAP_CONNECTOR.md", "docs/PLATFORMS.md", "docs/REFERENCE.md",
-                  "AGENTS.md", "GETTING_STARTED.md", "GRAPH_GOTCHAS.md", "INSTALL.md", "TRIGGERS.md",
-                  "guides/ASSISTANT.md", "skills/visum/SKILL.md"]
+                  "AGENTS.md", "AGENT.local.example.md", "GETTING_STARTED.md", "GRAPH_GOTCHAS.md", "INSTALL.md",
+                  "TRIGGERS.md", "guides/ASSISTANT.md", "skills/visum/SKILL.md"]
 
 
 def docstrings(arbre):
@@ -84,7 +84,8 @@ class TestGardeFrancais(unittest.TestCase):
 
     def test_english_docs_are_not_french(self):
         trouves = []
-        for rel in DOCS_ANGLAISES:
+        guides = sorted(p.relative_to(RACINE).as_posix() for p in (RACINE / "AGENT_GUIDES").glob("*.md"))
+        for rel in DOCS_ANGLAISES + guides:
             chemin = RACINE / rel
             if not chemin.exists():
                 continue
