@@ -1,0 +1,13 @@
+# Security updates only: version updates are disabled (limit 0).
+# The Python code uses the standard library only; GitHub Actions are the sole dependencies.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      actions-security:
+        applies-to: security-updates
+        patterns: ["*"]
