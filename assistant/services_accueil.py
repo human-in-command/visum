@@ -150,14 +150,16 @@ def _a_traiter(con):
             "total": sum(n.values()), "voir": "`%s to-handle`" % i18n.prog()}
 
 
-def _personnes_cles(con, maintenant, limite):
+def _personnes_cles(con, maintenant, limite, avec_historique=True):
     depuis = temps.vers_utc_iso(temps.analyser(maintenant) - timedelta(days=14))
     rows = depot.tous(con, """SELECT * FROM v_index WHERE nom IS NOT NULL AND (dossiers_ouverts>0 OR a_repondre>0
         OR derniere_interaction>=?) AND personne_id NOT IN (SELECT id FROM personne WHERE est_titulaire=1) ORDER BY dossiers_ouverts DESC, a_repondre DESC,
         derniere_interaction DESC LIMIT ?""", (depuis, limite))
+    hist = mem.historique_personnes(con, [r["personne_id"] for r in rows], ("fonction", "organisation")) if avec_historique else {}
     return [{"nom": r["nom"], "slug": r["slug"], "fonction": r["fonction"], "organisation": r["organisation"],
              "confiance": r["confiance"] or "a_qualifier", "dossiers_ouverts": r["dossiers_ouverts"],
-             "a_repondre": r["a_repondre"], "derniere_interaction": p(r["derniere_interaction"])} for r in rows]
+             "a_repondre": r["a_repondre"], "derniere_interaction": p(r["derniere_interaction"]),
+             **({"historique": hist[r["personne_id"]]} if r["personne_id"] in hist else {})} for r in rows]
 
 
 def ligne_recherche(con, ctx):
@@ -205,15 +207,19 @@ def cmd_accueil(con, args, ctx):
     }
     if court:
         sortie.update({"decisions": len(decisions), "lecons_actives": len(lecons), "regles_urgence": len(urgence),
-                       "personnes_cles": len(_personnes_cles(con, maintenant, 15)),
+                       "personnes_cles": len(_personnes_cles(con, maintenant, 15, avec_historique=False)),
                        "suite": i18n.t("accueil.suite")})
         return sortie
+    hist_dec = mem.historique_decisions(con, [d["id"] for d in decisions if d.get("remplace_id") is not None])
+    hist_lec = mem.historique_lecons(con, [l["id"] for l in lecons])
     sortie.update({
         "decisions": [{"id": d["id"], "categorie": d["categorie"], "texte": d["texte"], "dite_le": p(d["dite_le"]),
                        "portee": ("%s:%s" % (d["portee_table"], d["portee_id"])) if d["portee_table"] else None,
-                       "parole": source_parole(d), "ticket": d["ticket"]} for d in decisions],
+                       "parole": source_parole(d), "ticket": d["ticket"],
+                       **({"historique": hist_dec[d["id"]]} if d["id"] in hist_dec else {})} for d in decisions],
         "lecons_actives": [{"id": l["id"], "categorie": l["categorie"], "texte": l["texte"],
-                            "parole": source_parole(l)} for l in lecons],
+                            "parole": source_parole(l),
+                            **({"historique": hist_lec[l["id"]]} if l["id"] in hist_lec else {})} for l in lecons],
         "personnes_cles": _personnes_cles(con, maintenant, 15),
         "regles_urgence": [{"type": u["type"], "motif": u["motif"], "effet": u["effet"], "personne": u["personne"]} for u in urgence],
     })

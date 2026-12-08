@@ -68,9 +68,10 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
    la parole du titulaire) ; répondre, préciser, aider reste libre. Pas de détection automatique d'engagement (aucune n'est fiable) :
    la déclaration est celle de l'agent, revérifiée à l'envoi contre le mandat.
    **Qualification à chaud (`qualification_required`)** : lorsqu'un `preflight open` vise un interlocuteur inconnu ou non qualifié (confiance absente / `to_qualify` ou aucun fait de rôle/lien) ou un sujet nouveau non cadré, Visum déduit et pré-remplit des propositions à partir des indices déjà en base (domaine interne/externe, même nom de famille, `tu`/`vous` observé dans les échanges, espace `pro`/`personal`) et rend `qualification_required` (propositions, questions concises et commandes prêtes). Avec `[preflight] qualification_a_chaud = 1` (ou par espace sous `[espace.<slug>]`), `preflight open` bloque en code de sortie `3` (`code: "qualification_requise"`) jusqu'à confirmation — sauf soupape d'urgence `--qualify-later` (trace un avertissement explicite).
+   **Repère de versions (`history`)** : champ facultatif sur une seule ligne (`v3 (n-1: …, n-2: …)`, valeurs précédentes tronquées à 50 caractères), affiché seulement à partir de 3 versions via les liens natifs de remplacement (`remplace_id` ; lien inverse dans `historique` pour les leçons, où une fusion de leçons compte pour un seul pas). Présent dans `preflight open` (confiance et tous les faits de la personne cible, style résolu, décisions) et dans `welcome` (décisions, leçons, personnes clés : confiance, fonction, organisation) ; rien n'est ajouté à `welcome --short`, les champs énumérés tels que `trust` restent intacts et les mandats en sont exclus. Le détail complet reste dans `person show`, `decision list --all`, `lesson list --all` et `style show`. Module pur : `assistant/noyau/versions.py`.
 7. **Une session neuve part de la base seule** : `visum welcome [--short]` (rôle, phase, interrupteur, mode d'accord
    (`approval_verify` : `[approval] verify`), mandats en langage clair, réveils, à-traiter, décisions, leçons, personnes clés, styles à valider, envois incertains, règles d'urgence,
-   mode d'emploi du pre-flight). Lecture pure. Le titulaire y est nommé par son compte (`/me`, réglage `titulaire_nom`
+   mode d'emploi du pre-flight, plus le champ facultatif `history` à partir de 3 versions hors `--short`). Lecture pure. Le titulaire y est nommé par son compte (`/me`, réglage `titulaire_nom`
    posé par la collecte), jamais par une constante.
 
 ## Utiliser la CLI
@@ -577,7 +578,7 @@ assistant/noyau/               cœur pur (aucune entrée-sortie) :
                                  regles.py, preflight.py, mail.py, agenda.py, chat.py, membres.py,
                                  reactions.py, echanges.py, style.py, recherche.py, qualification.py,
                                  apprentissage.py, fusion.py, inventaire.py, routage.py, espaces.py,
-                                 emetteur.py, texte.py, temps.py, noms.py
+                                 emetteur.py, texte.py, temps.py, noms.py, versions.py
 assistant/connecteurs/         __init__.py (espaces, comptes, connecteur d'un compte), base.py (contrat),
                                registre.py (connecteurs connus, connecteur par défaut)
 assistant/connecteurs/m365/    auth, connexion, graph, analyse (pur), connecteur
