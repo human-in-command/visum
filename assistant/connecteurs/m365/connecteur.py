@@ -193,6 +193,13 @@ def lire_mail(ref_message):
     return analyse.analyser_mail(r, moi())
 
 
+def lire_corps_mail(ref_message):
+    """LECTURE SEULE (visum#70) : le seul champ `body` d'un mail, `{"contentType","content"}`. Aucune pièce n'est listée
+    ni lue. Une erreur Graph remonte telle quelle (id périmé, 429 avec `retry_after`) : l'appelant la classe."""
+    r = graph.obtenir("/me/messages/%s?$select=body" % graph.quoter(ref_message))
+    return r.get("body") if isinstance(r, dict) else None
+
+
 def lire_conversation(ref_conversation, apres_iso=None, top=30):
     """Mails d'une conversation (lecture seule, lot N18 : « la discussion a bougé »), du plus ancien au plus récent, ceux
     reçus strictement après `apres_iso`. Les brouillons sont écartés. NON ÉPROUVÉ sur le tenant réel : le filtre
