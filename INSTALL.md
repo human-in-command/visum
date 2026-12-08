@@ -278,6 +278,15 @@ Thank you,
 - The permission list in the template matches `SCOPES_CONNEXION` as of this release: copy it from `assistant/connecteurs/m365/auth.py` if the code changed.
 - After approval (usually a Microsoft Entra email "Access request … approved", which the account holder will mention): re-run `visum connection` (**→ ask the account holder** to enter the new code), then `visum connection --state` to inspect the granted permissions, and `visum state`.
 
+## Updating
+
+The folder the CLI and the schedulers run from is a **runtime checkout**: nobody develops in it, it only follows the published state (the latest version tag, or `origin/main`) and moves when the account holder or the maintainer decides. Development, if any, happens in another clone. Details: [AGENT_GUIDES/deployment.md](AGENT_GUIDES/deployment.md#runtime-checkout-run-the-published-state-only).
+
+- **Git checkout**: `python3 tools/update_runtime.py --dry-run` says what would happen; `python3 tools/update_runtime.py` then refuses local changes, picks the latest `vX.Y.Z` tag (`--main` for `origin/main`), checks that CI passed on that exact commit, runs `visum backup`, moves with `git merge --ff-only`, runs `visum state` (schema migrations), and reports the old and the new revision. It needs `git` and an authenticated `gh`. It stops on any doubt: read its report before trying again.
+- **Unpacked archive** (no `.git` folder): run `visum backup`, unpack the new release next to the old folder, move it in place of the old one (same path, so the schedulers keep working), then run `visum state`.
+- **Binary, `uv tool` / `pipx`, Docker**: run `visum backup`, upgrade as described in [README.md](README.md#upgrading), then run `visum state`.
+- Before upgrading across a minor version (`0.x`), read [CHANGELOG.md](CHANGELOG.md). If the scheduler templates changed, re-run the step 6 installer: **→ ask the account holder** first, as for the first installation.
+
 ## After installation
 
 - Continue with `GETTING_STARTED.md` (day 1, then progressive adoption): you lead the onboarding.

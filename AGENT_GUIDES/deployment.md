@@ -13,6 +13,42 @@ Owner onboarding walkthrough: [INSTALL.md](../INSTALL.md) and [GETTING_STARTED.m
 | **Standalone binary** | Zero Python | Download `visum-linux-x86_64`, `visum-macos-arm64`, or `visum-windows-x86_64.exe` from [GitHub Releases](https://github.com/human-in-command/visum/releases), verify `SHA256SUMS.txt`, and run `./visum --version`. Use `./visum watch --interval 300` for OS-independent polling. |
 | **Docker (GHCR)** | Docker | Multi-arch (`linux/amd64`, `linux/arm64`), non-root `visum` user (uid `1000`), volumes `/config` (`XDG_CONFIG_HOME`) and `/data` (`XDG_STATE_HOME`). Pre-create host directories before mounting so they belong to your user, not `root`: `mkdir -p ~/.config/visum ~/.local/state/visum`. |
 
+## Runtime Checkout: Run the Published State Only
+
+When Visum runs from a Git checkout, the launcher and the schedulers must point to a **runtime checkout**: a clone used only to run Visum, never to develop it. It follows the published state (the latest version tag, or `origin/main`), and moves only when the maintainer decides, after CI passed on the exact commit it moves to. A package install (`uv` / `pipx`), a release binary, or a Docker image plays the same role: upgrade it on the same decision.
+
+- **Development happens elsewhere**: in separate clones or worktrees, never in the runtime checkout. A local merge or an uncommitted edit must never reach the running installation; changes reach it only through pull requests merged on GitHub.
+- **Keep it clean**: no local edits, no local branches with extra commits, no untracked files. The update refuses a dirty tree and any move that is not a fast-forward.
+- **Pull, never push**: the host pulls the update (a command run by the maintainer, or a scheduled job the owner enabled); CI never deploys to a host.
+- **Choose what to follow**: version tags (`vX.Y.Z`, the default) for a stable installation, or `origin/main` (`--main`) to follow every merged pull request.
+
+Set it up once:
+
+```sh
+git clone https://github.com/human-in-command/visum.git <runtime-dir>
+git -C <runtime-dir> checkout --detach "$(git -C <runtime-dir> tag --list 'v*' --sort=-v:refname | head -n 1)"   # or stay on main
+ln -s <runtime-dir>/bin/visum ~/.local/bin/visum    # Linux/macOS; on Windows add <runtime-dir>\bin to PATH
+```
+
+Update it with `tools/update_runtime.py` (standard library, `git` and an authenticated `gh`; read access is enough):
+
+```sh
+python3 <runtime-dir>/tools/update_runtime.py --dry-run   # fetch, pick the target, check CI, say what it would do
+python3 <runtime-dir>/tools/update_runtime.py             # latest vX.Y.Z tag
+python3 <runtime-dir>/tools/update_runtime.py --main      # origin/main instead
+```
+
+It stops on any doubt and reports what it did:
+
+1. refuses local changes in the runtime checkout;
+2. `git fetch --tags origin`, then picks the target (latest `vX.Y.Z` tag, or `origin/main` with `--main`);
+3. does nothing when the target is the current revision or behind it, refuses a target that is not a fast-forward;
+4. checks through the GitHub API that CI passed on that exact commit (every check run completed and successful, skipped or neutral; no failing or pending commit status), and refuses otherwise;
+5. `visum backup`, then `git merge --ff-only <target>`, then `visum state` (pending schema migrations apply);
+6. reports the old and the new revision (`--json` for a machine-readable report).
+
+Exit status: `0` updated or nothing to do, `1` refused, `2` a step failed (the report says which). By default it runs this checkout's own code for `visum backup` and `visum state`; `--visum '<command>'` replaces it. As with any scheduler, a scheduled update job is enabled only after the owner confirms.
+
 ## Paths and Environment Overrides
 
 Everything stateful lives outside the repository, under user-profile directories (`0700` dirs, `0600` files on Linux/macOS; user-SID NTFS ACLs on Windows):
@@ -90,14 +126,16 @@ Recommended order on a fresh machine (see [INSTALL.md](../INSTALL.md) for owner-
 - **Backup**: `visum backup` creates a consistent SQLite snapshot in mode `0600` (keeps 5 copies). Because the database holds connector tokens (`secret` table), treat every backup like a password file.
 - **Upgrade**:
   1. Read [CHANGELOG.md](../CHANGELOG.md) from your installed version up, checking for CLI or config changes.
-  2. Run `visum backup`.
-  3. Update the checkout (`git pull --ff-only`), wheel, standalone binary, or Docker image.
-  4. Run `visum state` — pending schema migrations in `assistant/noyau/schema.py` apply once automatically on first open.
-  5. If scheduler unit templates changed, re-run the platform installer (`sh systemd/installer.sh`, etc.) and reload.
+  2. **Runtime checkout**: run `python3 tools/update_runtime.py` (see [Runtime Checkout](#runtime-checkout-run-the-published-state-only)); it performs steps 3 to 5 itself, only on a CI-green fast-forward.
+  3. Otherwise run `visum backup`.
+  4. Update the wheel, standalone binary, or Docker image (by hand, a checkout is updated only with `git fetch` and `git merge --ff-only <tag or origin/main>`, after checking CI on that commit).
+  5. Run `visum state` — pending schema migrations in `assistant/noyau/schema.py` apply once automatically on first open.
+  6. If scheduler unit templates changed, re-run the platform installer (`sh systemd/installer.sh`, etc.) and reload.
 
 ## Rules for Agents
 
 - Always explain what an installer or scheduler script does and get owner approval before running or enabling it.
 - Never print, copy into the repository, or paste secrets, `assistant.db`, or backups into logs or public text.
 - Never delete a database to "fix" an upgrade: restore from the backup and report the error.
+- Never edit, commit, or develop in the runtime checkout: work in a separate clone or worktree, and let the update script move the runtime checkout.
 - For throwaway experiments, use `visum demo` or `--db` pointing to a temporary directory.
