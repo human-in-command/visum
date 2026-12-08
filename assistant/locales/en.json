@@ -1810,5 +1810,12 @@
   "arg.message couverture-reprendre.a-sec": "dry run: list messages without writing (default)",
   "arg.message couverture-reprendre.appliquer": "back up the database, then close the listed messages (reason: covered_by_reply #ID)",
   "msg.services_collecte.backfill_covered_dry_run": "dry run: nothing is written; --apply closes {n} message(s) in {d} conversation(s) (reason: covered_by_reply)",
-  "msg.services_collecte.backfill_covered_applied": "{n} message(s) closed in {d} conversation(s); reversible: message qualify ID --status to_reply"
+  "msg.services_collecte.backfill_covered_applied": "{n} message(s) closed in {d} conversation(s); reversible: message qualify ID --status to_reply",
+  "arg.message couverture-reprendre.avant": "only messages received before this date (e.g. 2026-11-01, local time)",
+  "arg.message couverture-reprendre.depuis": "only messages received on or after this date (e.g. 2026-10-01, local time)",
+  "arg.message couverture-reprendre.messages": "only these message ids, comma-separated (as listed by a dry run); repeatable",
+  "arg.message couverture-reprendre.discussion": "only this conversation (channel id, as listed by a dry run); repeatable",
+  "msg.services_collecte.backfill_covered_bad_date": "{option}: unreadable date {valeur} (expected e.g. 2026-11-01)",
+  "msg.services_collecte.backfill_covered_bad_ids": "--messages: {valeur} is not a message id (expected e.g. 1043,1047)",
+  "msg.services_collecte.backfill_covered_empty_window": "--since must be earlier than --before"
 }
