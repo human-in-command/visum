@@ -447,6 +447,13 @@ couverture est certaine** (règle pure `regles.couverture_par_reponse`) :
   d'abord. `--apply` avec les mêmes filtres clôt exactement ce que ce passage à sec liste, après une sauvegarde. Revue type :
   `--before 2026-11-01 --dry-run`, puis `--apply` avec les mêmes filtres ; ensuite une `--conversation ID` à la fois pour
   le reste.
+- **Bilan au point de reprise** : `to-handle --checkpoint` ajoute `closed_by_replies` quand des réponses du titulaire ont
+  clos des messages depuis le point précédent (le curseur `point_precedent` qu'avance `checkpoint close`) : `line`
+  (`N message(s) clos par vos réponses depuis <date>`), `total`, `since_local` et, par message, `id`, `channel` (`id`,
+  `title`, `type`), `author`, `received_at_local`, `closed_at_local`, `covered_by`, `reason` et `reopen`
+  (`message qualify ID --status to_reply`). Seules comptent les clôtures toujours en place : un message rouvert depuis
+  est écarté. `welcome` (et `welcome --short`) donne la ligne seule, en `closed_by_replies`. Les deux sont absents quand N = 0.
+  Rien n'est à valider : la clôture reste telle qu'écrite.
 
 ## Mise en forme d'un message Teams
 

@@ -1817,5 +1817,6 @@
   "arg.message couverture-reprendre.discussion": "only this conversation (channel id, as listed by a dry run); repeatable",
   "msg.services_collecte.backfill_covered_bad_date": "{option}: unreadable date {valeur} (expected e.g. 2026-11-01)",
   "msg.services_collecte.backfill_covered_bad_ids": "--messages: {valeur} is not a message id (expected e.g. 1043,1047)",
-  "msg.services_collecte.backfill_covered_empty_window": "--since must be earlier than --before"
+  "msg.services_collecte.backfill_covered_empty_window": "--since must be earlier than --before",
+  "msg.regles.closed_by_owner_replies": "{n} message(s) closed by your replies since {depuis}"
 }

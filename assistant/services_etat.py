@@ -448,6 +448,42 @@ def _relances(con, maintenant):
     return regles.relances_dues(cand, maintenant)
 
 
+def borne_point(con, maintenant):
+    """Since when « since the previous checkpoint » counts: the `point_precedent` cursor that `checkpoint close` advances
+    (`temps.borne_depuis_point`, with its fallback)."""
+    precedent = _curseur(con, "assistant", "point_precedent")
+    creation = depot.un(con, "SELECT MIN(cree_le) AS d FROM (SELECT cree_le FROM reglage UNION ALL "
+                             "SELECT cree_le FROM curseur UNION ALL SELECT cree_le FROM passe)")["d"]
+    return temps.borne_depuis_point(precedent, maintenant, creation)
+
+
+SQL_COUVERTS = """SELECT m.id AS message_id, m.canal_id, m.statut, m.recu_le, m.auteur_nom, m.auteur_mail, m.emetteur,
+    m.de_titulaire, c.titre AS canal_titre, c.type AS canal_type, s.raison, s.le
+    FROM message m
+    JOIN message_statut s ON s.id = (SELECT s2.id FROM message_statut s2 WHERE s2.message_id=m.id
+                                     ORDER BY s2.le DESC, s2.id DESC LIMIT 1)
+    LEFT JOIN canal c ON c.id=m.canal_id
+    WHERE m.statut='clos' AND s.raison LIKE ? AND s.le>?"""
+
+
+def couverts_depuis_point(con, maintenant, detail=True):
+    """Closures by owner replies (`covered_by_reply`, visum#80) since the previous checkpoint, read-only: None when
+    there are none, else `{ligne, total, depuis_paris[, messages]}`. Nothing is validated: the closure stays as written,
+    and each message carries the command that reopens it."""
+    borne = borne_point(con, maintenant)
+    lignes = regles.couverts_depuis(depot.tous(con, SQL_COUVERTS, (regles.RAISON_COUVERTURE + " #%", borne)), borne)
+    if not lignes:
+        return None
+    sortie = {"ligne": regles.ligne_couverts(len(lignes), p(borne)), "total": len(lignes), "depuis_paris": p(borne)}
+    if detail:
+        sortie["messages"] = [{
+            "id": r["message_id"], "canal": {"id": r["canal_id"], "titre": r["canal_titre"], "type": r["canal_type"]},
+            "auteur": em.auteur_affiche(r), "recu_paris": p(r["recu_le"]), "clos_le_paris": p(r["le"]),
+            "couvert_par": r["couvert_par"], "raison": r["raison"],
+            "rouvrir": "%s message qualify %d --status to_reply" % (i18n.prog(), r["message_id"])} for r in lignes]
+    return sortie
+
+
 def a_traiter(con, args, ctx):
     maintenant = ctx.maintenant()
     point = args.get("point")
@@ -460,10 +496,7 @@ def a_traiter(con, args, ctx):
     sortie = {"total": len(lignes), "messages": _messages_resumes(con, lignes[:limite], canaux)}
     if not point:
         return sortie
-    precedent = _curseur(con, "assistant", "point_precedent")
-    creation = depot.un(con, "SELECT MIN(cree_le) AS d FROM (SELECT cree_le FROM reglage UNION ALL "
-                             "SELECT cree_le FROM curseur UNION ALL SELECT cree_le FROM passe)")["d"]
-    borne = temps.borne_depuis_point(precedent, maintenant, creation)
+    borne = borne_point(con, maintenant)
     sortie["point"] = point
     arrives = depot.tous(
         con, "SELECT * FROM message WHERE cree_le>? AND statut IN (%s) ORDER BY recu_le LIMIT ?"
@@ -486,6 +519,9 @@ def a_traiter(con, args, ctx):
     if point == "8h":       # lot N10 : conflits d'agenda (jour + 2 suivants) et invitations sans réponse
         from . import services_agenda as sa
         sortie["agenda_8h"] = sa.point_8h(con, maintenant)
+    couverts = couverts_depuis_point(con, maintenant)
+    if couverts:        # visum#80 : ce que les réponses du titulaire ont clos, à dire (rien à valider)
+        sortie["clos_par_reponses"] = couverts
     sortie["relances_dues"] = _messages_resumes(con, _relances(con, maintenant), canaux)
     sortie["mandats_proposes"] = [
         {"id": m["id"], "titre": m["titre"], "origine": m["origine"], "justification": m["justification"],
