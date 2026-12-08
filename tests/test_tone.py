@@ -279,8 +279,8 @@ class TestAvertissementEtSortie(_LangueEN):
         self.assertIn("tone alert", w_en)
         self.assertIn("bullets", w_en)
 
-        i18n.configurer("fr")
-        w_fr = tone.avertissement(res)
+        with patch.dict(os.environ, {"VISUM_LANG": "fr"}):
+            w_fr = tone.avertissement(res)
         self.assertNotIn("\n", w_fr)
         self.assertIn("alerte de ton", w_fr)
         self.assertIn("bullets", w_fr)
