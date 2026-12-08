@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 
 from ... import i18n
 from ...noyau import temps
-from ...noyau.texte import (MARQUE_BLOC, MONTRE_COMME, est_bloc, markdown_vers_html, sujet_de_bloc,
+from ...noyau.texte import (MARQUE_BLOC, MONTRE_COMME, est_bloc, markdown_vers_html, meme_corps, sujet_de_bloc,
                             texte_vers_html)  # partagés avec le cœur, réexportés ici
 from ..base import CORPS_MAX
 
@@ -278,6 +278,35 @@ def marquer_images_cid(html, attachments):
         return " [image %d] " % n
 
     return _RE_IMG_CID.sub(remplacer, html or ""), images
+
+
+def corps_mail_candidats(body):
+    """Textes possibles d'un corps de mail relu avec la conversion en lignes (visum#67), sans liste des pièces (pur) :
+    le corps sans repère d'image, puis, si le HTML porte des `<img src="cid:…">`, le corps où chaque `cid:` devient
+    « [image N] » comme à la collecte quand ses pièces « inline » étaient listées. Sans doublon, dans cet ordre."""
+    candidats = [_corps(body)]
+    if isinstance(body, dict) and (body.get("contentType") or "html").lower() == "html":
+        contenu = body.get("content") or ""
+        cids = [{"contentId": c, "isInline": True} for c in _RE_IMG_CID.findall(contenu)]
+        if cids:
+            marque, _ = marquer_images_cid(contenu, cids)
+            candidats.append(tronquer(texte_simple(marque)))
+    return [c for i, c in enumerate(candidats) if c not in candidats[:i]]
+
+
+def decision_corps_relu(stocke, body):
+    """Que faire d'un corps de mail stocké à plat, relu à la source (pur, visum#70) ? Rend (décision, nouveau texte) :
+    - `("inchange", None)` : un texte relu est exactement le texte stocké (rien à restaurer) ;
+    - `("reecrit", texte)` : un texte relu ne diffère du texte stocké que par la structure (`meme_corps`) ;
+    - `("modifie_a_la_source", None)` : le contenu lui-même diffère ; on n'y touche pas."""
+    stocke = stocke or ""
+    candidats = corps_mail_candidats(body)
+    if stocke in candidats:
+        return "inchange", None
+    for texte in candidats:
+        if meme_corps(stocke, texte):
+            return "reecrit", texte
+    return "modifie_a_la_source", None
 
 
 def corps_creation_chat_1a1(moi_utilisateur, autre_utilisateur):

@@ -798,6 +798,134 @@ def cmd_dedoublonner(con, args, ctx):
             else i18n.t("msg.services_mail.dedupe_applied", n=len(appliquees))}
 
 
+# ====================================================================== corps de mails aplatis (visum#70)
+
+RELIRE_LOT = 20                 # mails par transaction (une reprise ne refait au plus qu'un lot)
+RELIRE_PAUSE_S = 0.25           # entre deux lectures Graph
+RELIRE_PAUSE_429_S = 30.0       # plancher de la pause après un 429 que la couche Graph n'a pas absorbé
+RELIRE_ECHECS_MAX = 5           # erreurs de suite (réseau, jeton) -> arrêt
+
+
+def selection_corps_a_relire(lignes, depuis=None, limite=None, maxi=base_connecteur.CORPS_MAX):
+    """Mails à relire (pur, visum#70) : corps non vide SANS retour à la ligne (stocké à plat avant #67), id Graph connu,
+    reçu à `depuis` (ISO, inclus) ou après ; un corps coupé à `maxi` est écarté (sa fin manque : la comparaison ne
+    prouverait rien). Les plus récents d'abord, au plus `limite`. Un mail déjà restauré a des retours à la ligne : une
+    reprise le saute."""
+    choisis = [x for x in lignes
+               if x.get("ref_message") and (x.get("corps_texte") or "").strip()
+               and "\n" not in x["corps_texte"] and len(x["corps_texte"]) < maxi
+               and (not depuis or (x.get("recu_le") or "") >= depuis)]
+    choisis.sort(key=lambda x: (x.get("recu_le") or "", x.get("id") or 0), reverse=True)
+    return choisis[:limite] if limite else choisis
+
+
+def parcourir_corps(choisis, lire, id_perime, decider, sortie, ecrire, dormir):
+    """Boucle de `mail relire-corps`, sans base (testable) : `lire(ref)` lit un corps à la source, `decider(stocke, body)`
+    rend (décision, texte), `ecrire(lot)` reçoit à chaque lot les `(texte, id, ancien texte)` à réécrire. Une pause
+    `RELIRE_PAUSE_S` entre deux lectures ; un 429 est retenté UNE fois après `Retry-After` (au moins
+    `RELIRE_PAUSE_429_S`), puis la passe s'arrête (`arret=limite_429`) ; un id périmé (mail déplacé) compte comme
+    introuvable ; `RELIRE_ECHECS_MAX` erreurs de suite arrêtent la passe (`arret=echecs`). Remplit `sortie`."""
+    retente_429, echecs_de_suite, lus = False, 0, 0
+    for debut in range(0, len(choisis), RELIRE_LOT):
+        lot = []
+        for x in choisis[debut:debut + RELIRE_LOT]:
+            if sortie["arret"]:
+                break
+            while True:
+                if lus:
+                    dormir(RELIRE_PAUSE_S)
+                lus += 1
+                try:
+                    body = lire(x["ref_message"])
+                except Exception as e:      # noqa: BLE001 : chaque erreur est classée et comptée
+                    statut = getattr(e, "statut", None)
+                    if statut == 429 and not retente_429:
+                        retente_429 = True
+                        dormir(max(float(getattr(e, "retry_after", None) or 0), RELIRE_PAUSE_429_S))
+                        continue
+                    if statut == 429:
+                        sortie["arret"] = "limite_429"
+                    elif id_perime(e):
+                        sortie["introuvables"] += 1
+                        sortie["ids_introuvables"].append(x["id"])
+                    else:
+                        sortie["erreurs"] += 1
+                        sortie["echecs"].append({"id": x["id"], "statut": statut})
+                        echecs_de_suite += 1
+                        if echecs_de_suite >= RELIRE_ECHECS_MAX:
+                            sortie["arret"] = "echecs"
+                    break
+                retente_429, echecs_de_suite = False, 0
+                decision, texte = decider(x["corps_texte"], body)
+                if decision == "reecrit":
+                    sortie["reecrits"] += 1
+                    lot.append((texte, x["id"], x["corps_texte"]))
+                elif decision == "inchange":
+                    sortie["inchanges"] += 1
+                else:
+                    sortie["modifies_a_la_source"] += 1
+                    sortie["ids_modifies_a_la_source"].append(x["id"])
+                break
+        ecrire(lot)
+        if sortie["arret"]:
+            break
+    return sortie
+
+
+def _depuis_iso(valeur):
+    if not valeur:
+        return None
+    try:
+        return temps.saisie_vers_utc_iso(valeur)        # sans fuseau : heure locale, comme les autres dates saisies
+    except ValueError:
+        raise ErreurUsage(i18n.t("msg.services_mail.refetch_bad_since", valeur=valeur)) from None
+
+
+def cmd_relire_corps(con, args, ctx, dormir=None):
+    """`mail relire-corps` : restaure lignes et listes des mails Microsoft 365 stockés à plat (visum#70). À SEC par défaut :
+    lit à Graph (LECTURE SEULE, champ `body` seul, une lecture à la fois, pause entre deux, `Retry-After` respecté) et
+    compte ; `--appliquer` sauvegarde d'abord la base, puis réécrit `corps_texte` quand le texte relu ne diffère que par
+    la structure (`decision_corps_relu`). Un mail dont le contenu a changé à la source n'est jamais touché : il est
+    signalé. Sortie : des comptes et des ids, jamais de texte de message."""
+    import time
+    from datetime import datetime, timezone
+    from . import sauvegarde
+    dormir = dormir or time.sleep
+    conn = registre.actif()
+    if not hasattr(conn, "lire_corps_mail"):
+        raise ErreurExterne(i18n.t("msg.services_mail.refetch_m365_only", connecteur=registre.systeme()))
+    limite = args.get("limite")
+    if limite is not None and limite < 1:
+        raise ErreurUsage(i18n.t("msg.services_mail.refetch_bad_limit"))
+    lignes = depot.tous(con, """SELECT m.id, m.ref_message, m.recu_le, m.corps_texte FROM message m
+        JOIN canal c ON c.id=m.canal_id
+        WHERE c.systeme=? AND c.type='conversation_mail' AND m.ref_message IS NOT NULL
+          AND m.corps_texte IS NOT NULL AND instr(m.corps_texte, char(10))=0""", (registre.systeme(),))
+    choisis = selection_corps_a_relire(lignes, _depuis_iso(args.get("depuis")), limite)
+    appliquer = bool(args.get("appliquer"))
+    sortie = {"a_sec": not appliquer, "sauvegarde": None, "selectionnes": len(choisis), "reecrits": 0, "inchanges": 0,
+              "modifies_a_la_source": 0, "introuvables": 0, "erreurs": 0, "ids_modifies_a_la_source": [],
+              "ids_introuvables": [], "echecs": [], "arret": None, "reste": 0}
+    if appliquer and choisis:
+        sortie["sauvegarde"] = sauvegarde.sauvegarder(con, None, datetime.now(timezone.utc))["chemin"]
+
+    def ecrire(lot):
+        if appliquer and lot:
+            with depot.transaction(con):
+                # garde : la ligne n'a pas bougé depuis la lecture (une collecte concurrente gagne)
+                con.executemany("UPDATE message SET corps_texte=? WHERE id=? AND corps_texte=?", lot)
+
+    parcourir_corps(choisis, conn.lire_corps_mail, registre.capacite("id_perime"),
+                    registre.capacite("decision_corps_relu"),
+                    sortie, ecrire, dormir)
+    vus = (sortie["reecrits"] + sortie["inchanges"] + sortie["modifies_a_la_source"] + sortie["introuvables"]
+           + sortie["erreurs"])
+    sortie["reste"] = len(choisis) - vus
+    sortie["message"] = (i18n.t("msg.services_mail.refetch_dry_run", n=sortie["reecrits"]) if not appliquer
+                         else i18n.t("msg.services_mail.refetch_applied", n=sortie["reecrits"]))
+    return sortie
+
+
 # ====================================================================== déclaration
 
 def cmd_transferer(con, args, ctx):
@@ -858,4 +986,13 @@ COMMANDES = [
                                "help": "handle the movable pairs (same channel/conversation and same recu_le); "
                                        "without this flag: list only, nothing is written"})],
      "fn": cmd_dedoublonner},
+    {"nom": "mail relire-corps",
+     "aide": "restore line breaks and lists of Microsoft 365 emails stored flattened: reads each body again from the "
+             "source (read-only, body only, throttled); dry run by default, --apply backs up the database first and "
+             "rewrites only the bodies that differ by structure alone",
+     "args": [("--depuis", {"help": "only emails received on or after this date (e.g. 2026-09-01)"}),
+              ("--limite", {"type": int, "help": "at most N emails, the most recent first"}),
+              ("--appliquer", {"action": "store_true",
+                               "help": "back up the database, then rewrite; without this flag nothing is written"})],
+     "fn": cmd_relire_corps},
 ]

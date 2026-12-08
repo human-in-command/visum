@@ -662,7 +662,7 @@ tout passe par `connecteurs/registre.py` et `connecteurs/__init__.py`.
 - **Gmail et IMAP** : mode brouillon par défaut (rien ne part tant que l'envoi direct n'est pas posé). Activation et limites :
   [CONNECTEUR_GMAIL.md](CONNECTEUR_GMAIL.md), [CONNECTEUR_IMAP.md](CONNECTEUR_IMAP.md).
 - **Commandes propres aux connecteurs** : `mail … --draft` (brouillon relu, non envoyé ; mêmes pre-flight et parole ;
-  connecteur qui le propose), `mail search` (recherche à la source), `mail thread --message ID` (fil lu à la source).
+  connecteur qui le propose), `mail search` (recherche à la source), `mail thread --message ID` (fil lu à la source), `mail refetch-bodies [--since DATE] [--limit N] [--apply]` (Microsoft 365 : rend leurs lignes et leurs listes aux mails stockés aplatis avant #67 ; lecture seule du champ `body`, cadencée ; à sec par défaut, `--apply` sauvegarde d'abord la base et ne touche jamais un corps dont le contenu a changé à la source).
 - **Pas encore fait** : unicité de `ref_message` et `event_ref` par système (elle vaut pour toute la base) ; messages et aides
   de la CLI qui nomment encore Teams, Outlook ou Graph.
 

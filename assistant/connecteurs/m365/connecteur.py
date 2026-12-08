@@ -68,6 +68,7 @@ LIBELLE = "Graph"     # le système distant, tel que les messages le nomment
 # aides pures du contrat : le cœur les demande au connecteur actif, jamais à `analyse`
 voie_piece = analyse.voie_piece
 id_perime = analyse.id_graph_perime
+decision_corps_relu = analyse.decision_corps_relu      # visum#70 : `mail refetch-bodies`
 
 
 def __getattr__(nom):
@@ -191,6 +192,13 @@ def lire_mail(ref_message):
     if analyse.pieces_a_lister(r):
         return analyse.analyser_mail(r, moi(), attachments=lister_pieces_brutes(ref_message))
     return analyse.analyser_mail(r, moi())
+
+
+def lire_corps_mail(ref_message):
+    """LECTURE SEULE (visum#70) : le seul champ `body` d'un mail, `{"contentType","content"}`. Aucune pièce n'est listée
+    ni lue. Une erreur Graph remonte telle quelle (id périmé, 429 avec `retry_after`) : l'appelant la classe."""
+    r = graph.obtenir("/me/messages/%s?$select=body" % graph.quoter(ref_message))
+    return r.get("body") if isinstance(r, dict) else None
 
 
 def lire_conversation(ref_conversation, apres_iso=None, top=30):
