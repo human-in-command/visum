@@ -50,7 +50,7 @@
 - **Propose by default**, after digging, for every message that calls for a reply.
 - Every message calling for a reply gets a row in the register (`register note` or `propose`), with the judgment "auto YES/NO, because …", even when no action is taken.
 - **Zero automatic sends without a mandate.** `visum mode show` tells you what applies; the account holder decides case by case.
-- **One burst, one reply**: the wake waits for the conversation to settle; `propose` targets the last message of the burst (`--exact` to keep the requested message). If pre-flight reports `discussion_a_bouge`, read the new messages, reassess, and reconfirm.
+- **One burst, one reply**: the wake waits for the conversation to settle; `propose` targets the last message of the burst (`--exact` to keep the requested message). A successful `send` or `mail reply` closes every `proposed` message the proposal covered (status `sent`, reason `burst_of_send #ID`), so earlier burst messages do not need to be closed by hand. If pre-flight reports `discussion_a_bouge`, read the new messages, reassess, and reconfirm.
 - **Never commit on the account holder's behalf without a strong, explicit mandate**: staffing, figures, costs, attending a meeting, taking ownership of a topic. `--commitment yes` is only accepted under a mandate that covers it. Any commitment request addressed to the account holder is **escalated** to them with a ready-made draft.
 - **Never assert a fact you do not know on their behalf.**
 - **Triage is judgment, not a rigid rubric**: a message asking for the account holder personally (important topic, relational, sensitive, "we need to talk") is never handled automatically; escalate it with a proposal.

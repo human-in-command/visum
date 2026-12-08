@@ -94,7 +94,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 | Où en est-on | `state` (droits réels du jeton, collecte, mandats, réveils), `to-handle [--checkpoint [8h\|13h\|17h]]` (lecture pure), `checkpoint close [--checkpoint 8h\|13h\|17h]` |
 | Après un réveil | `wakeup show N` (premier appel ; motif `owner` : les messages du titulaire dans le chat de notes, texte intégral, à qui répondre par `send --message ID --text …`, marqué), `wakeup close N --follow-up acted\|nothing [--messages ignored\|closed\|…] [--dry-run]` (rend `open_messages` ; avec `--messages`, qualifie dans la même passe les messages encore ouverts du réveil avec les statuts et l'historique de `message qualify --status` et le motif `wakeup_closed`, réversible par message ; sur un réveil `checkpoint` : clôt aussi le point), `wakeup list` |
 | Lire | `message show ID [--fresh]`, `message search TEXTE`, `attachment read ID`, `context message\|person\|case ID` |
-| Qualifier | `message qualify ID --status … --topic … --case … --retry …` |
+| Qualifier | `message qualify ID --status … --topic … --case … --retry …`, `message backfill-bursts [--dry-run] [--apply]` (lecture par défaut ; avec `--apply`, clôt en `sent` avec le motif `burst_of_send #ID` les messages `proposed` d'une rafale restés ouverts après un envoi réussi) |
 | Personnes | `person search TEXTE` (dictée tolérée), `show`, `add`, `alias`, `fact`, `trust` |
 | Sujets d'une personne | `person topic PERSONNE SUJET [--role …] [--source …] [--remove]` (lien personne ↔ sujet, historisé ; alimente l'inventaire et le routage) |
 | Notes | `note list [--on table:id] [--all]`, `note remove ID --approval …` (ferme une note fausse, rien n'est effacé) |
@@ -288,9 +288,13 @@ bougé, envoi unique), pas contre un agent malveillant. Pour cela, activer `veri
   **inchangé**. Fonctions pures : `noyau/preflight.py` (`membres_normalises`, `members_fingerprint`, `confirmed_members`),
   `noyau/regles.py` (`_refus_membres`) ; test `tests/test_reponse_chat_groupe.py`.
 - **`propose` vise la fin de la rafale** : par défaut la proposition est rattachée au **dernier message de la rafale de
-  la même personne** dans la même discussion (la sortie dit « ciblé #X (dernier de la rafale) au lieu de #Y » et liste les
-  précédents, qui passent `propose`) ; la question au titulaire cite les messages précédents (id, date de Paris, 200 premiers
-  caractères, secrets masqués). `--exact` vise le message demandé (`regles.cible_proposition`).
+  la même personne** dans la même discussion (la sortie dit « ciblé #X (dernier de la rafale) au lieu de #Y » quand un
+  message antérieur était demandé, et liste les précédents, qui passent `propose`) ; la question au titulaire cite les
+  messages précédents (id, date de Paris, 200 premiers caractères, secrets masqués). `--exact` vise le message demandé
+  (`regles.cible_proposition`). À l'envoi réussi (`send`, `mail reply`, ou `delivery resolve --outcome sent`), tous les
+  messages `propose` couverts par la proposition passent à `envoye` avec le motif `burst_of_send #ID`
+  (`regles.messages_rafale_envoi`) ; `visum message backfill-bursts [--dry-run] [--apply]` rattrape l'historique (lecture
+  par défaut, écrit seulement avec `--apply`).
 - **Mode conversation** : un chat où l'échange est en cours est relu toutes les 15 s dans la passe Teams (50 s au plus
   par passe, la passe suivante tombe à la minute), puis repasse au rythme normal après 15 min de silence. Après un envoi
   **réussi** vers un chat (`chat_1a1`, `chat_groupe`), `canal.chaud_jusqu_a` est posé immédiatement à maintenant +
