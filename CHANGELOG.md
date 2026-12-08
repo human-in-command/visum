@@ -7,6 +7,12 @@ version may change the command line.
 
 ### Added
 
+- `welcome` and `preflight open`: an optional one-line `history` marker, shown only when a decision, lesson, person trust
+  or fact, or resolved style has 3 or more versions (`v3 (n-1: …, n-2: …)`). Nothing is added to `welcome --short`;
+  mandates have no replacement link and get no marker (#19).
+- `tools/update_runtime.py`: moves a runtime checkout to the latest `vX.Y.Z` tag (or `origin/main` with `--main`) only
+  when CI passed on that exact commit, after `visum backup`, fast-forward only, then `visum state`. Non-code checks such
+  as the Pages `deploy` are ignored by default (`--ignore-check`) (#17, #40).
 - **A public catalogue of error codes** ([`docs/ERRORS.md`](docs/ERRORS.md), generated from `assistant/erreurs.py`).
   Every failure now carries `error: {code, exit, family, message, reason, fix}` in the `--json` envelope, plus
   `subcode` (the blocking alert of `preflight_blocking_alert`) and `retry_after` (for `rate_limited`) when known.
@@ -29,6 +35,14 @@ version may change the command line.
 
 ### Fixed
 
+- Teams reactions were never recorded since multi-account support: the reaction cursor upsert targeted a unique
+  constraint that no longer exists, so every pass rolled back its reactions (#35).
+- `collection state` read a stale legacy cursor row (`compte_id` = 0) instead of the active account's row. Migration 26
+  deletes legacy cursor rows superseded by an active account's row (#1).
+- `welcome`: the role text no longer says "in this repository"; it cites `README.md`, `AGENTS.md` and
+  `guides/ASSISTANT.md` by absolute path of the installation, or by their GitHub URL at the installed version when they
+  are not installed (#18).
+- Tests: the cited-paths test checks only git-tracked files, so untracked local notes no longer make it fail (#4).
 - **`--dry-run` with `--approval` writes nothing** (`send`, `chat`, `react`, `mail`, `agenda`): the approval is
   checked as for a real write, but a declared approval is no longer recorded and a verified one is no longer
   cached.
@@ -45,10 +59,15 @@ version may change the command line.
 
 ### Removed
 
+- **Breaking**: the abandoned pull-based wake-up trial: `wakeup pull`, `wakeup pull-summary` and the
+  `test_wakeup_fired` field of `welcome` are gone (#8).
 - The import of legacy learning notes (`import learning|verify`), specific to the original installation.
 
 ### Changed
 
+- Contribution flow: agent batches go through a branch, a pull request and CI; `main` is protected (pull request and
+  the `Fast CI` check required, squash or rebase only); a repository pull request template replaces the organization's
+  (#15, #16). GitHub Pages deployments are queued instead of cancelled (#40).
 - **The owner's approval is declared by default** (`[approval] verify = none`). `--approval` is still required
   wherever it was, but it is now any non-empty text saying where and when the owner agreed (`"thread 12 msg 34"`,
   `"phone call, 12/07"`), recorded as given in the trace (send, decision, mandate; `ecritures.log` shows
