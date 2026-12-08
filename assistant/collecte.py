@@ -68,6 +68,15 @@ _RE_MACHINE = re.compile(r"(no[-_.]?reply|do[-_.]?not[-_.]?reply|notification|ma
 # Décisions pures
 # ======================================================================
 
+CLASSES_SOURCE = ("primary", "other")
+
+
+def classe_source_stockee(valeur):
+    """`message.source_class` written at collection (pure, visum#27): the connector's `classe_source` when it is
+    `primary` or `other`, else None (a source with no classification: chats, IMAP). Written once, never updated."""
+    return valeur if valeur in CLASSES_SOURCE else None
+
+
 def nature_auteur(nom, mail, compte_id=None):
     """'machine' pour une adresse de type noreply/notification/microsoft, ou un auteur sans mail ni identifiant
     (application Teams) ; sinon 'humain'."""
@@ -781,7 +790,7 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
         "emetteur": emetteur, "recu_le": m["recu_le"], "objet": m.get("objet"), "corps_texte": m.get("corps_texte"),
         "a_pieces": int(bool(m.get("a_pieces"))), "sujet_id": sujet_id, "dossier_id": dossier_id,
         "sujet_source": "herite" if sujet_id is not None else None, "urgence": urgence, "regle_urgence_id": regle_id, "statut": "nouveau", "echeance_relance": relance,
-        "passe_id": lot["passe_id"]})
+        "passe_id": lot["passe_id"], "source_class": classe_source_stockee(m.get("classe_source"))})
     depot.ajouter_etat(con, "message_statut", "message_id", mid, "nouveau", par="code", raison="collecte", le=now)
     for p in m.get("pieces") or []:
         depot.inserer(con, "piece", {"message_id": mid, "ref_piece": p.get("id"), "nom": p.get("nom"),

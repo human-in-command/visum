@@ -9,9 +9,10 @@ case, a certain coverage, `to_confirm` (an uncertain coverage, decided by `regle
 urgency, `informational`, `to_read`, `to_handle`. A closure written by `code` reads as a coverage
 (`handled_by_owner` / `handled_auto`).
 
-Inputs that later batches fill (empty until then, the precedence is already in place):
-- `context["niveau"]`: the follow-up level of the message (#26): `watch` -> `to_read`, `mute` -> `informational`;
-- `context["classe_source"]`: the source classification (#27): `other` from an unknown sender -> `informational`.
+Source classification (#27): `context["classe_source"]` is the stored `message.source_class`; `other` from an unknown
+sender -> `informational` (cause `promotion`), never from a known one.
+Input a later batch fills (empty until then, the precedence is already in place):
+- `context["niveau"]`: the follow-up level of the message (#26): `watch` -> `to_read`, `mute` -> `informational`.
 """
 import re
 

@@ -483,8 +483,23 @@ ne peuvent plus diverger.
   `to_read` et `hidden` (une ligne : ce qui est masqué et comment le voir) ; chaque message porte `state`, `cause` et
   `covered_by`. `--all` ajoute `informational` et `handled` ; `--why ID…` explique l'état de n'importe quel message, ouvert
   ou non.
-- **Entrées réservées**, vides tant que leur lot n'est pas livré : le niveau de suivi (`watch` -> `to_read`, `mute` ->
-  `informational`, #26) et la classification de la source (`other` d'un expéditeur inconnu -> `informational`, #27).
+- **Classe de la source** (#27) : `other` d'un expéditeur inconnu -> `informational` (cause `promotion`) ; d'un expéditeur
+  connu, elle ne masque jamais un message.
+- **Entrée réservée**, vide tant que son lot n'est pas livré : le niveau de suivi (`watch` -> `to_read`, `mute` ->
+  `informational`, #26).
+
+### Classe de la source (`message.source_class`)
+
+Comment la source a classé un mail, posé une fois à la collecte et jamais modifié : `other` pour un onglet Gmail autre que
+Principale (Promotions, Réseaux sociaux, Notifications, Forums) ou un `inferenceClassification` Microsoft 365 à `other` ;
+`primary` sinon ; `NULL` quand la source n'en a pas (chats, IMAP) et pour les mails collectés avant la migration 28.
+
+- **Contrat des connecteurs** : un Message collecté peut porter `classe_source` (`primary` | `other` | absent) ; un
+  connecteur qui sait la relire expose `lire_classe_source(ref)`, en lecture seule. `message show` rend `source_class`.
+- **Rattrapage** : `message refetch-source-class [--since DATE] [--limit N] [--apply]`, en lecture seule chez le
+  fournisseur (Gmail `format=minimal`, libellés seuls ; Microsoft 365 `$select=inferenceClassification`), cadencé comme
+  `mail refetch-bodies` ; à sec par défaut, `--apply` sauvegarde d'abord la base et n'écrit que dans les lignes encore à
+  `NULL`. Sortie : des comptes et des ids, jamais de texte de message.
 
 ## Mise en forme d'un message Teams
 
@@ -734,7 +749,7 @@ tout passe par `connecteurs/registre.py` et `connecteurs/__init__.py`.
 - **Gmail et IMAP** : mode brouillon par défaut (rien ne part tant que l'envoi direct n'est pas posé). Activation et limites :
   [CONNECTEUR_GMAIL.md](CONNECTEUR_GMAIL.md), [CONNECTEUR_IMAP.md](CONNECTEUR_IMAP.md).
 - **Commandes propres aux connecteurs** : `mail … --draft` (brouillon relu, non envoyé ; mêmes pre-flight et parole ;
-  connecteur qui le propose), `mail search` (recherche à la source), `mail thread --message ID` (fil lu à la source), `mail refetch-bodies [--since DATE] [--limit N] [--apply]` (Microsoft 365 : rend leurs lignes et leurs listes aux mails stockés aplatis avant #67 ; lecture seule du champ `body`, cadencée ; à sec par défaut, `--apply` sauvegarde d'abord la base et ne touche jamais un corps dont le contenu a changé à la source).
+  connecteur qui le propose), `mail search` (recherche à la source), `mail thread --message ID` (fil lu à la source), `mail refetch-bodies [--since DATE] [--limit N] [--apply]` (Microsoft 365 : rend leurs lignes et leurs listes aux mails stockés aplatis avant #67 ; lecture seule du champ `body`, cadencée ; à sec par défaut, `--apply` sauvegarde d'abord la base et ne touche jamais un corps dont le contenu a changé à la source), `message refetch-source-class [--since DATE] [--limit N] [--apply]` (remplit `source_class` des mails collectés avant #27 ; lecture seule, à sec par défaut).
 - **Pas encore fait** : unicité de `ref_message` et `event_ref` par système (elle vaut pour toute la base) ; messages et aides
   de la CLI qui nomment encore Teams, Outlook ou Graph.
 

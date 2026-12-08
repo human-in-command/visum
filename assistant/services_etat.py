@@ -599,6 +599,7 @@ def message_voir(con, args, ctx):
     canal = depot.un(con, "SELECT * FROM canal WHERE id=?", (m["canal_id"],))
     sortie = resume_message(m, canal, mode_message(con, m, canal))
     sortie["corps_texte"] = m["corps_texte"]
+    sortie["source_class"] = m.get("source_class")
     sortie["auteur_mail"] = m["auteur_mail"]
     sortie["auteur_personne"] = (depot.un(con, "SELECT id, slug, nom FROM personne WHERE id=?", (m["auteur_personne_id"],))
                                  if m["auteur_personne_id"] else None)
