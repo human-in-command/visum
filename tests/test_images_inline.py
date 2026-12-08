@@ -71,7 +71,7 @@ class TestImagesHebergeesTeams(unittest.TestCase):
     def test_message_chat_complet_cas_5116(self):
         m = a.analyser_message_chat(msg_chat("<p>est-ce que tu as ces éléments-là :</p>%s" % img_hosted("idA")),
                                     "19:abc@thread.v2", MOI)
-        self.assertEqual(m["corps_texte"], "est-ce que tu as ces éléments-là : [image 1]")
+        self.assertEqual(m["corps_texte"], "est-ce que tu as ces éléments-là :\n[image 1]")   # fin de <p> (visum#67)
         self.assertEqual(m["images"], [{"id": "idA", "nom": "image-1", "type": None, "taille": None}])
         self.assertEqual(m["pieces"], [])
         self.assertTrue(m["a_pieces"])

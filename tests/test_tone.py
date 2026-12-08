@@ -275,6 +275,44 @@ class TestReferenceEtScoring(unittest.TestCase):
         self.assertFalse(res["alert"])
 
 
+class TestHistoriqueAplati(unittest.TestCase):
+    """visum#67 : un message de référence long sans retour à la ligne (corps Microsoft 365 aplati) a une structure
+    inconnue ; il sort des taux de structure, pas de la longueur ni des autres traits."""
+
+    APLATI = "Bonjour Nadia, " + "voici le point sur le dossier et les suites a donner cette semaine ; " * 4 + "Paul !"
+
+    def test_seuil_nomme(self):
+        self.assertEqual(tone.FLATTENED_MIN_LENGTH, 200)
+        self.assertTrue(tone.structure_inconnue("x" * 201))
+        self.assertFalse(tone.structure_inconnue("x" * 200))
+        self.assertFalse(tone.structure_inconnue("x" * 150 + "\n" + "x" * 150))
+
+    def test_aplatis_exclus_des_taux_de_structure(self):
+        self.assertGreater(len(self.APLATI), tone.FLATTENED_MIN_LENGTH)
+        prior = tone.CHANNEL_PRIORS["conversation_mail"]
+        ref = tone.construire_reference([self.APLATI] * 30, canal_type="conversation_mail")
+        for feat in tone.STRUCTURAL_FEATURES:
+            self.assertAlmostEqual(ref["rates"][feat], prior[feat])        # repli sur le prior du canal
+        self.assertGreater(ref["rates"]["semicolons"], tone.HABITUAL_RATE)  # les autres traits comptent
+        self.assertGreater(ref["rates"]["exclamation"], tone.HABITUAL_RATE)
+        self.assertEqual(ref["sample_size"], 30)
+
+    def test_longueur_compte_tout(self):
+        ref = tone.construire_reference([self.APLATI] * 30, canal_type="conversation_mail")
+        attendu = (30 * len(self.APLATI) + tone.PRIOR_STRENGTH * 350.0) / (30 + tone.PRIOR_STRENGTH)
+        self.assertAlmostEqual(ref["length"], attendu)
+
+    def test_message_court_sans_ligne_reste_compte(self):
+        ref = tone.construire_reference(["Ok merci"] * 30, canal_type="chat_1a1")
+        self.assertLess(ref["rates"]["bullets"], tone.CHANNEL_PRIORS["chat_1a1"]["bullets"])
+
+    def test_historique_structure_garde_ses_puces(self):
+        structure = "Bonjour Nadia,\n\nVoici le point :\n- un\n- deux\n\nPaul"
+        ref = tone.construire_reference([self.APLATI] * 30 + [structure] * 5, canal_type="conversation_mail")
+        attendu = (5 + tone.PRIOR_STRENGTH * 0.20) / (5 + tone.PRIOR_STRENGTH)
+        self.assertAlmostEqual(ref["rates"]["bullets"], attendu)
+
+
 class TestAvertissementEtSortie(_LangueEN):
     def test_warning_one_line_en_and_fr(self):
         self.assertIsNone(tone.avertissement(None))

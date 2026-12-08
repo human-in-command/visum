@@ -141,17 +141,48 @@ def _emoji_vers_texte(m):
     return "[%s]" % attrs["title"] if attrs.get("title") else ""
 
 
+_RE_BR = re.compile(r"<br\b[^>]*>", re.I)
+_RE_PUCE = re.compile(r"<li\b[^>]*>", re.I)
+_RE_BLOC = re.compile(r"</?(?:p|div|li|h[1-6]|tr|table|ul|ol|blockquote|pre|hr)\b[^>]*>", re.I)
+_SOUPLE = "\x00"   # limite de bloc : un retour à la ligne, sauf s'il y en a déjà un
+# Bloc dont le seul contenu est une espace insécable (`<p>&nbsp;</p>`, la ligne vide d'Outlook) : une ligne vide.
+_RE_BLOC_INSECABLE = re.compile(r"(?<=\x00)[^\S\n\xa0]*\xa0[^\S\n]*(?=\x00)")
+
+
 def _espaces(t):
     return re.sub(r"\s+", " ", t).strip()
 
 
+def _lignes(t):
+    """Texte multiligne propre : espaces fusionnés DANS chaque ligne, bords des lignes nettoyés, lignes vides
+    consécutives réduites à une, fins de ligne `\r\n`/`\r` ramenées à `\n` (pur)."""
+    t = (t or "").replace("\r\n", "\n").replace("\r", "\n")
+    t = re.sub(r"[^\S\n]+", " ", t)
+    t = re.sub(r" *\n *", "\n", t)
+    return re.sub(r"\n{3,}", "\n\n", t).strip()
+
+
 def texte_simple(html):
-    """`<p>ok&nbsp;&amp;</p>` -> `ok &` : balises (et blocs style/script) retirées, entités décodées, espaces fusionnés.
-    Une balise `<emoji alt="X">` (Teams) est rendue par `X`."""
-    t = _RE_BLOCS_MUETS.sub(" ", html or "")
+    """`<p>ok&nbsp;&amp;</p>` -> `ok &` : balises (et blocs style/script) retirées, entités décodées, espaces fusionnés,
+    STRUCTURE gardée (visum#67) : une limite de bloc (`<p>`, `<div>`, titre, ligne de tableau…) ou un `<br>` donne un
+    retour à la ligne, `<li>` donne « - » en début de ligne ; les limites de bloc qui se suivent n'en font qu'un, un
+    `<br>` en plus ou un bloc fait d'une espace insécable (`<p>&nbsp;</p>`) marque une ligne vide, et les lignes vides consécutives sont réduites à une. Les blancs du source
+    HTML ne comptent pas. Une balise `<emoji alt="X">` (Teams) est rendue par `X`."""
+    t = (html or "").replace(_SOUPLE, "")
+    t = _RE_BLOCS_MUETS.sub(" ", t)
     t = _RE_EMOJI.sub(_emoji_vers_texte, t)
+    t = re.sub(r"\s+", " ", t)
+    t = _RE_BR.sub("\n", t)
+    t = _RE_PUCE.sub(_SOUPLE + "- ", t)
+    t = _RE_BLOC.sub(_SOUPLE, t)
     t = _RE_BALISES.sub(" ", t)
-    return _espaces(_html.unescape(t))
+    t = _html.unescape(t)
+    t = _RE_BLOC_INSECABLE.sub("\n", t)
+    t = re.sub(r"[^\S\n]+", " ", t)
+    t = re.sub(r" *([\n\x00]) *", r"\1", t)
+    t = re.sub(r"\x00+", _SOUPLE, t)
+    t = t.replace("\n" + _SOUPLE, "\n").replace(_SOUPLE, "\n")
+    return _lignes(t)
 
 
 def tronquer(texte, maxi=CORPS_MAX):
@@ -165,7 +196,7 @@ def _corps(body):
     contenu = body.get("content") or ""
     if (body.get("contentType") or "html").lower() == "html":
         return tronquer(texte_simple(contenu))
-    return tronquer(_espaces(contenu))
+    return tronquer(_lignes(contenu))
 
 
 # ---- images collées : contenus hébergés Teams, pièces « inline » d'un mail ------------------------
