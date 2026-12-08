@@ -20,12 +20,13 @@ poste au lieu d'en créer un autre. Une discussion de groupe déjà connue avec 
 (avertissement : y écrire avec `--canal`).
 Règles pures : `noyau/chat.py`.
 """
+import json
 import sqlite3
 
 from .connecteurs import registre
-from . import i18n, notification, paroles, services_envoi as se, services_preflight as sp, services_regles as sr
+from . import i18n, notification, paroles, services_envoi as se, services_preflight as sp, services_regles as sr, services_style as ss
 from .erreurs import ErreurExterne, ErreurUsage, Refus
-from .noyau import chat as ch, depot, preflight as pfl, regles
+from .noyau import chat as ch, depot, preflight as pfl, regles, tone
 from .services_memoire import resoudre_personne
 
 
@@ -238,7 +239,7 @@ def noms(personnes):
     return ", ".join(x["nom"] for x in personnes)
 
 
-def composer_question(prop_id, personnes, canal, texte, mode, jugement, raison, pseudo):
+def composer_question(prop_id, personnes, canal, texte, mode, jugement, raison, pseudo, tone_check=None):
     regle = (i18n.t("msg.services_chat.rule_n", regle=mode["regle_mode_id"]) if mode.get("regle_mode_id")
              else i18n.t("msg.services_chat.rule_default"))
     groupe = ch.est_ref_pseudo_groupe(canal["ref_externe"])
@@ -248,7 +249,7 @@ def composer_question(prop_id, personnes, canal, texte, mode, jugement, raison, 
         ligne = i18n.t("msg.services_chat.q_new_pair")
     else:
         ligne = i18n.t("msg.services_chat.q_existing_pair", titre=canal.get("titre") or "?", canal=canal["id"])
-    return "\n".join([
+    lignes = [
         i18n.t("msg.services_chat.q_header", proposition=prop_id, noms=noms(personnes)),
         ligne,
         "",
@@ -257,7 +258,11 @@ def composer_question(prop_id, personnes, canal, texte, mode, jugement, raison, 
         "",
         i18n.t("msg.services_chat.q_judgment", jugement=i18n.valeur(jugement).upper(), raison=raison),
         i18n.t("msg.services_chat.q_mode", envoi=mode["envoi"], marque=mode["marque"], regle=regle),
-    ])
+    ]
+    alerte_ton = tone.avertissement(tone_check)
+    if alerte_ton:
+        lignes.append(alerte_ton)
+    return "\n".join(lignes)
 
 
 def mode_personnes(con, ctx, canal, personnes, lecture=False):
@@ -328,19 +333,27 @@ def cmd_proposer(con, args, ctx):
                     "regle_mode %s" % mode["regle_mode_id"])
     for w in se.avertissements_texte(texte):
         ctx.avertir(w)
+    tone_check = ss.verifier_ton(con, texte, canal, personne_ids=[x["id"] for x in personnes])
+    if tone_check is not None:
+        alerte_ton = tone.avertissement(tone_check)
+        if alerte_ton:
+            ctx.avertir(alerte_ton)
     options = args.get("options") or list(se.OPTIONS_DEFAUT)
     with depot.transaction(con):
         prop_id = depot.inserer(con, "proposition", {
             "message_id": None, "canal_id": canal["id"], "destinataires": noms(personnes), "texte": texte,
             "options": se._json_ou_none(options), "regle_mode_id": mode["regle_mode_id"], "envoi_calcule": mode["envoi"],
             "marque_calculee": mode["marque"], "jugement_auto": args["jugement"], "jugement_raison": args["raison"],
-            "action": "propose"}, par=ctx.par)
+            "action": "propose",
+            "tone_check": json.dumps(tone_check, ensure_ascii=False) if tone_check is not None else None}, par=ctx.par)
     prop = se._proposition(con, prop_id)
     sortie = {"proposition": prop, "mode": {k: mode[k] for k in ("envoi", "marque", "regle_mode_id", "explication")},
+              **({"tone_check": tone_check} if tone_check is not None else {}),
               "nouveau_chat": rendu_resolution(con, personnes, res), "bridge": None}
     if args.get("sans_pont"):
         return sortie
-    texte_q = composer_question(prop_id, personnes, canal, texte, mode, args["jugement"], args["raison"], res["pseudo"])
+    texte_q = composer_question(prop_id, personnes, canal, texte, mode, args["jugement"], args["raison"], res["pseudo"],
+                                tone_check=tone_check)
     resume = i18n.t("msg.services_chat.proposal_summary", proposition=prop_id, noms=se.apercu(noms(personnes), 40))
     try:
         r = notification.poser_proposition(con, ctx, texte_q, options, 1, resume)
