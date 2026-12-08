@@ -9,7 +9,7 @@ from datetime import datetime
 
 from . import i18n
 from .erreurs import ErreurUsage
-from .noyau import depot, noms, temps, versions
+from .noyau import depot, dossiers as dossiers_mod, noms, temps, versions
 
 SOURCES_FAIT = ("dit_titulaire", "referentiel", "observe", "deduit", "suppose")
 SYSTEMES_LIEN_FIXES = ("bridge", "tracker", "forge", "web", "fichier")
@@ -415,23 +415,54 @@ def fiche_dossier(con, d):
     return out
 
 
+def attente_titulaire_jours(ctx):
+    """`[case] waiting_owner_days` (visum#28): working days before a case waiting for the owner is due (5)."""
+    conf = getattr(ctx, "conf", None)
+    try:
+        jours = int(conf.get("case", "waiting_owner_days")) if conf is not None else dossiers_mod.ATTENTE_TITULAIRE_JOURS
+    except Exception:
+        jours = dossiers_mod.ATTENTE_TITULAIRE_JOURS
+    return jours if jours > 0 else dossiers_mod.ATTENTE_TITULAIRE_JOURS
+
+
+def _rafale_de(con, message_id):
+    """Ids a case opened from this message attaches (visum#28): the message and the open burst of its conversation."""
+    m = trouver(con, "message", message_id)
+    conversation = depot.tous(con, "SELECT id, recu_le, statut, emetteur, de_titulaire, dossier_id FROM message "
+                                   "WHERE canal_id=?", (m["canal_id"],))
+    actifs = [r["id"] for r in depot.tous(con, "SELECT id FROM dossier WHERE etat IN ('ouvert','attente_titulaire',"
+                                               "'attente_tiers')")]
+    return dossiers_mod.rafale(conversation, m["id"], actifs)
+
+
 def dossier_ouvrir(con, args, ctx):
     titre = (args["titre"] or "").strip()
     if not titre:
         raise ErreurUsage(i18n.t("msg.services_memoire.empty_title"))
     sujet = trouver_sujet(con, args["sujet"]) if args.get("sujet") else None
     personnes = [resoudre_personne(con, r, ctx) for r in (args.get("personne") or [])]
-    echeance = parse_instant(args["echeance"]) if args.get("echeance") else None
+    etat = args.get("etat") or "ouvert"
     maintenant = ctx.maintenant()
+    echeance = parse_instant(args["echeance"]) if args.get("echeance") else None
+    if echeance is None and etat == "attente_titulaire":
+        echeance = dossiers_mod.echeance_attente_titulaire(maintenant, attente_titulaire_jours(ctx))
+    rattaches = _rafale_de(con, args["depuis_message"]) if args.get("depuis_message") else []
     with depot.transaction(con):
         did = depot.inserer(con, "dossier", {
-            "titre": titre, "sujet_id": sujet["id"] if sujet else None, "etat": "ouvert", "echeance": echeance,
+            "titre": titre, "sujet_id": sujet["id"] if sujet else None, "etat": etat, "echeance": echeance,
             "ne_jamais_relancer": 1 if args.get("ne_jamais_relancer") else 0, "ouvert_le": maintenant},
             par=ctx.par, tracer=True)
-        depot.ajouter_etat(con, "dossier_etat", "dossier_id", did, "ouvert", par=ctx.par, raison="ouverture", le=maintenant)  # fr-data
+        depot.ajouter_etat(con, "dossier_etat", "dossier_id", did, etat, par=ctx.par, raison="ouverture", le=maintenant)  # fr-data
         for pe in personnes:
             depot.inserer(con, "dossier_personne", {"dossier_id": did, "personne_id": pe["id"]})
-    return {"id": did, "titre": titre}
+        for mid in rattaches:           # visum#28: the open burst of the conversation joins the case
+            depot.modifier(con, "message", mid, {"dossier_id": did}, par=ctx.par)
+    sortie = {"id": did, "titre": titre, "etat": etat}
+    if echeance:
+        sortie["echeance_paris"] = p(echeance)
+    if args.get("depuis_message"):
+        sortie["rattaches"] = rattaches
+    return sortie
 
 
 def dossier_voir(con, args, ctx):
@@ -439,17 +470,42 @@ def dossier_voir(con, args, ctx):
 
 
 def dossier_etat(con, args, ctx):
+    """Change a case's state (visum#28): waiting for the owner sets a deadline (`--deadline`, else
+    `[case] waiting_owner_days` working days); closing or abandoning closes its open messages (`case_closed #ID`).
+    `--dry-run`: the same plan, nothing written."""
     d = trouver(con, "dossier", args["id"])
     etat = args["etat"]
-    parole_id = _parole(con, ctx, args.get("parole"))
+    a_sec = bool(args.get("a_sec"))
+    parole_id = None if a_sec else _parole(con, ctx, args.get("parole"))
     maintenant = ctx.maintenant()
+    echeance = parse_instant(args["echeance"]) if args.get("echeance") else None
+    if echeance is None and etat == "attente_titulaire" and d["etat"] != etat:
+        echeance = dossiers_mod.echeance_attente_titulaire(maintenant, attente_titulaire_jours(ctx))
+    a_clore = []
+    if etat in dossiers_mod.FERMES:
+        a_clore = dossiers_mod.a_clore(depot.tous(con, "SELECT id, recu_le, statut FROM message WHERE dossier_id=?",
+                                                  (d["id"],)))
+    sortie = {"id": d["id"], "avant": d["etat"], "etat": etat}
+    if echeance:
+        sortie["echeance_paris"] = p(echeance)
+    if etat in dossiers_mod.FERMES:
+        sortie["messages_clos"] = a_clore
+        sortie["raison_messages"] = dossiers_mod.raison_dossier_clos(d["id"])
+    if a_sec:
+        sortie["a_sec"] = True
+        return sortie
     with depot.transaction(con):
         if d["etat"] != etat:
             depot.ajouter_etat(con, "dossier_etat", "dossier_id", d["id"], etat, par=ctx.par,
                                raison=args.get("raison"), parole_id=parole_id, le=maintenant)
             depot.modifier(con, "dossier", d["id"], {"clos_le": maintenant if etat in ("clos", "abandonne") else None},
                            par=ctx.par, parole_id=parole_id)
-    return {"id": d["id"], "avant": d["etat"], "etat": etat}
+        if echeance:
+            depot.modifier(con, "dossier", d["id"], {"echeance": echeance}, par=ctx.par, parole_id=parole_id)
+        for mid in a_clore:             # visum#28: the case's open messages close with it
+            depot.ajouter_etat(con, "message_statut", "message_id", mid, "clos", par=ctx.par,
+                               raison=dossiers_mod.raison_dossier_clos(d["id"]), parole_id=parole_id, le=maintenant)
+    return sortie
 
 
 def dossier_lister(con, args, ctx):
@@ -957,14 +1013,17 @@ COMMANDES = [
               ("--limite", {"type": int, "default": 30})], "fn": note_lister},
     {"nom": "note retirer", "aide": "retire a false or outdated note (owner's verified word required; nothing is deleted)",
      "args": [("id", {"type": int}), ("--raison", {}), _PAROLE], "fn": note_retirer},
-    {"nom": "dossier ouvrir", "aide": "open a new folder",
+    {"nom": "dossier ouvrir", "aide": "open a new folder (--from-message: with the open burst of its conversation)",
      "args": [("titre", {}), ("--sujet", {"help": "slug or id"}), ("--echeance", {"help": "YYYY-MM-DD or ISO"}),
               ("--personne", {"action": "append", "help": "id or slug, repeatable"}),
+              ("--depuis-message", {"help": "message id: attach it and the open burst of its conversation"}),
+              ("--etat", {"choices": dossiers_mod.ACTIFS, "default": "ouvert"}),
               ("--ne-jamais-relancer", {"action": "store_true"})], "fn": dossier_ouvrir},
     {"nom": "dossier voir", "aide": "folder details, status history, people, links, recent messages",
      "args": [("id", {})], "fn": dossier_voir},
     {"nom": "dossier etat", "aide": "change a case's status (status log)",
-     "args": [("id", {}), ("--etat", {"required": True, "choices": ETATS_DOSSIER}), ("--raison", {}), _PAROLE],
+     "args": [("id", {}), ("--etat", {"required": True, "choices": ETATS_DOSSIER}), ("--raison", {}),
+              ("--echeance", {"help": "YYYY-MM-DD or ISO"}), ("--a-sec", {"action": "store_true"}), _PAROLE],
      "fn": dossier_etat},
     {"nom": "dossier lister", "aide": "open cases (or --tous / --etat)",
      "args": [("--etat", {"choices": ETATS_DOSSIER}), ("--tous", {"action": "store_true"}),

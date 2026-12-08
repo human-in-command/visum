@@ -192,10 +192,10 @@
   "cmd.depot lister": "dépôts, leur statut de routage, postes et agents",
   "cmd.depot qualifier": "renseigne un poste et/ou un agent d'un dépôt (dit_titulaire exige une parole)",
   "cmd.depot voir": "un dépôt : postes (ordre, replis), agents, sujets, ce qui manque",
-  "cmd.dossier etat": "change l'état d'un dossier (journal d'états)",
+  "cmd.dossier etat": "change l'état d'un dossier ; le clore ou l'abandonner clôt ses messages ouverts (case_closed)",
   "cmd.dossier lier": "lie un dossier à un objet externe (ticket de suivi, canal de contrôle…)",
   "cmd.dossier lister": "dossiers non clos (ou --all / --state)",
-  "cmd.dossier ouvrir": "ouvre un dossier",
+  "cmd.dossier ouvrir": "ouvre un dossier (--from-message : avec la rafale ouverte de sa discussion)",
   "cmd.dossier voir": "dossier, états, personnes, liens, messages récents",
   "cmd.echanges": "derniers échanges avec une personne, tous canaux confondus, texte entier (lecture pure)",
   "cmd.envoi incertains": "réservations d'envoi dont l'issue est inconnue (message peut-être parti)",
@@ -1471,7 +1471,7 @@
   "msg.services_etat.th_unknown_sender": "expéditeur inconnu",
   "msg.services_etat.th_to_validate": "à valider ({ids})",
   "msg.services_etat.th_section_dossiers_tiers": "dossiers en attente d'un tiers",
-  "msg.services_etat.th_section_dossiers": "dossiers qui t'attendent",
+  "msg.services_etat.th_section_dossiers": "dossiers : qui t'attendent, échus, ou avec un nouveau message",
   "msg.services_etat.th_section_traites": "traités",
   "msg.services_etat.th_section_informatifs": "pour info",
   "msg.services_etat.th_section_a_lire": "à lire",
@@ -1877,5 +1877,9 @@
   "arg.suivi poser.compte": "axe account : un compte (id, slug ou identifiant)",
   "arg.suivi poser.type-source": "axe source_type : un type de discussion, ou other / primary (classement de la source)",
   "arg.suivi poser.niveau": "urgent, follow, checkpoint, watch ou mute",
-  "grp.suivi": "règles de suivi : ce que le titulaire veut voir, à cinq niveaux (urgent, follow, checkpoint, watch, mute)"
+  "grp.suivi": "règles de suivi : ce que le titulaire veut voir, à cinq niveaux (urgent, follow, checkpoint, watch, mute)",
+  "msg.services_etat.th_case_new": "{n} nouveau(x) message(s)",
+  "arg.dossier ouvrir.depuis-message": "id de message : le rattacher, avec les messages ouverts de sa discussion",
+  "arg.dossier ouvrir.etat": "état initial : ouvert (défaut), attente_titulaire (échéance à [case] waiting_owner_days jours ouvrés) ou attente_tiers",
+  "arg.dossier etat.echeance": "échéance, AAAA-MM-JJ ou ISO (attente_titulaire : [case] waiting_owner_days jours ouvrés par défaut)"
 }

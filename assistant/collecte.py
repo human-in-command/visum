@@ -1302,13 +1302,16 @@ def _en_attente(con, now, famille, point, phase):
         WHERE m.echeance_relance IS NOT NULL AND m.statut NOT IN ('clos','ignore','envoye')""")
     relances = len(regles.relances_dues(messages, now))
     proposes = depot.un(con, "SELECT COUNT(*) AS n FROM mandat WHERE etat='propose'")["n"]
+    from .noyau import dossiers as dossiers_mod     # visum#28 : un dossier qui attend le titulaire, échéance passée
+    dossiers_dus = len(dossiers_mod.dus(depot.tous(
+        con, "SELECT id, etat, echeance FROM dossier WHERE etat='attente_titulaire' AND echeance IS NOT NULL"), now))
     cr = regles.phase_compte_rendu(phase, None)
     p = temps.vers_local(now)
     comptes = 0
     if cr["quotidien"] or (cr["hebdo"] and p.weekday() == 4 and point == "17h"):
         comptes = len(depot.envois_auto_non_rapportes(con))
-    return {"non_urgents": non_urgents, "relances_dues": relances, "mandats_proposes": proposes,
-            "comptes_rendus": comptes}
+    return {"non_urgents": non_urgents, "relances_dues": relances, "dossiers_dus": dossiers_dus,
+            "mandats_proposes": proposes, "comptes_rendus": comptes}
 
 
 def _points_emis(con, now, famille):

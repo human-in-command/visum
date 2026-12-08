@@ -14,7 +14,7 @@ from datetime import timedelta
 from . import collecte, i18n, plateforme, services_memoire as mem, services_triage
 from .connecteurs import registre
 from .erreurs import ErreurUsage
-from .noyau import conversations as conv, depot, nouveautes, regles, temps, triage
+from .noyau import conversations as conv, depot, dossiers as dossiers_mod, nouveautes, regles, temps, triage
 from .noyau import emetteur as em
 from .noyau.texte import meme_corps
 
@@ -533,7 +533,7 @@ SQL_DERNIERS = """WITH d AS (SELECT canal_id, MAX(recu_le) AS r FROM message WHE
 SQL_ECHEANCES_DOSSIER = """SELECT DISTINCT m.canal_id, d.id, d.echeance FROM message m JOIN dossier d ON d.id=m.dossier_id
     WHERE d.etat IN ('ouvert','attente_titulaire','attente_tiers') AND d.echeance IS NOT NULL
     ORDER BY d.echeance, d.id"""
-SQL_DOSSIERS_ATTENTE = "SELECT id, titre, etat, echeance FROM dossier WHERE etat IN ('attente_titulaire','attente_tiers')"
+SQL_DOSSIERS_ATTENTE = "SELECT id, titre, etat, echeance FROM dossier WHERE etat IN ('ouvert','attente_titulaire','attente_tiers')"
 ATTENTE_REPONSE_JOURS = 30          # default window of `--awaiting-reply`: last words of the last 30 days
 
 
@@ -553,8 +553,22 @@ def _conversation_publique(c):
 
 
 def _dossier_public(d):
-    return {"dossier": d["dossier"], "titre": d["titre"], "dossier_etat": d["dossier_etat"],
-            "echeance_paris": p(d["echeance"]) if d["echeance"] else None, "jours_ouvres": d["jours_ouvres"]}
+    sortie = {"dossier": d["dossier"], "titre": d["titre"], "dossier_etat": d["dossier_etat"],
+              "echeance_paris": p(d["echeance"]) if d["echeance"] else None, "jours_ouvres": d["jours_ouvres"]}
+    if "raisons" in d:                  # visum#28: why the case is in the to-handle section
+        sortie["raisons"] = d["raisons"]
+        sortie["nouveaux"] = d["nouveaux"]
+    return sortie
+
+
+def nouveaux_par_dossier(paires):
+    """{case id: open messages of the case still waiting} from the shared list (visum#28): the messages whose derived
+    state is the case itself (cause `case`)."""
+    sortie = {}
+    for m, e in paires:
+        if e.get("cause") == "case" and m.get("dossier_id") is not None:
+            sortie[m["dossier_id"]] = sortie.get(m["dossier_id"], 0) + 1
+    return sortie
 
 
 def vue_conversations(paires, canaux, limite, maintenant, tous=False, dossiers=(), clos_par_reponses=None):
@@ -576,7 +590,9 @@ def vue_conversations(paires, canaux, limite, maintenant, tous=False, dossiers=(
         sortie["clos_par_reponses"] = clos_par_reponses
     for nom, liste in sections.items():
         sortie[nom] = [_conversation_publique(c) for c in liste[:limite]]
-    sortie["dossiers"] = [_dossier_public(d) for d in attente_titulaire]
+    # visum#28: the cases waiting for the owner, past their deadline, or with a new message in their conversation
+    sortie["dossiers"] = [_dossier_public(d) for d in dossiers_mod.section(dossiers, nouveaux_par_dossier(paires),
+                                                                           maintenant)]
     return sortie
 
 
@@ -669,8 +685,12 @@ def texte_a_traiter(donnees, maintenant):
     if donnees.get("dossiers"):
         lignes.append("── " + i18n.t("msg.services_etat.th_section_dossiers"))
         for d in donnees["dossiers"]:
-            lignes.append("   #%-6s %s %s · %s" % (d["dossier"], _cellule(d["titre"], 28), d["dossier_etat"],
-                                                    _echeance_texte(d["jours_ouvres"])))
+            note = ""
+            if d.get("nouveaux"):
+                note = " · " + i18n.t("msg.services_etat.th_case_new", n=d["nouveaux"])
+            lignes.append("   #%-6s %s %s · %s%s" % (d["dossier"], _cellule(d["titre"], 28),
+                                                      i18n.valeur(d["dossier_etat"]),
+                                                      _echeance_texte(d["jours_ouvres"]), note))
     return lignes
 
 

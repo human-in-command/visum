@@ -23,7 +23,9 @@
   - `to_confirm` : couverts par une réponse ambiguë : trancher (plus bas). Une entrée d'une autre section peut aussi porter
     des ids `to_confirm` : les trancher aussi ;
   - `to_read` : rien à faire, à parcourir ;
-  - `cases` : dossiers qui attendent le titulaire, avec leur échéance en jours ouvrés.
+  - `cases` : dossiers qui attendent le titulaire, échus, ou avec un nouveau message, avec leur échéance en jours ouvrés.
+
+  **Transformer une réponse en dossier** (une entrée `to_confirm`, ou la réponse du titulaire sur une discussion) : « c'est fait » → `case state ID --state closed` (ses messages ouverts se ferment avec lui) ; « prends-le » → `case open … --from-message ID` (état `open` : tu t'en occupes) ; « je m'en occupe » → `--state waiting_owner` (échéance à 5 jours ouvrés sauf date donnée, rappelé au point de reprise ensuite) ; « on attend X » → `--state waiting_third_party`. Ouvre depuis le dernier message : la rafale ouverte de la discussion rejoint le dossier.
 
   `hidden` dit ce qui est laissé de côté (`--all` le montre), `--why ID` explique un message, `--messages` donne une ligne
   par message. `visum to-handle --awaiting-reply` liste les conversations où le titulaire ou toi avez eu le dernier mot, et

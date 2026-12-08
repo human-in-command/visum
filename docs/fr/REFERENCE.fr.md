@@ -492,6 +492,15 @@ ne peuvent plus diverger.
   `echo_of: <id de l'original>` dans `to-handle --why`, et `message show`, `search` et `exchanges` le marquent `echo_of` ;
   l'original porte le vrai état. Une notification sans original collecté reste un message ordinaire.
 - **Lecture partielle** : `exchanges` filtré sur un canal, un espace, un compte ou un outil, et `search --person P` avec un
+- **Dossiers dans le tri (visum#28, `noyau/dossiers.py`, pur)** : un dossier dit qui traite une discussion, sans nouvelle colonne : `open` (l'assistant), `waiting_owner` (le titulaire s'en occupe, ou une décision de sa part est attendue), `waiting_third_party` (un tiers doit agir), `closed` / `abandoned`.
+  - `case open TITRE --from-message ID [--state open|waiting_owner|waiting_third_party] [--deadline …]` rattache le message et la **rafale ouverte** de sa discussion : tout autre message ouvert qui n'est ni du titulaire ni de l'assistant, et pas déjà dans un autre dossier actif (`attached`). Les messages suivants de la discussion rejoignent le dossier à la collecte, comme avant.
+  - Un dossier mis en `waiting_owner` (à l'ouverture ou par `case state ID --state waiting_owner`) est dû dans `[case] waiting_owner_days` jours ouvrés (5 par défaut, dans `assistant.ini`), sauf `--deadline`. Une fois la date passée, le point de reprise le rappelle (`dossiers_dus` dans le réveil du point).
+  - `case state ID --state closed|abandoned` clôt les messages du dossier **encore ouverts**, avec le motif codé `case_closed #ID` (`closed_messages`, `message_reason`) ; `to-handle --why` les lit `closed`, cause `case_closed`, avec `case`. `--dry-run` donne le même plan sans rien écrire.
+
+  ```ini
+  [case]
+  waiting_owner_days = 5     ; jours ouvrés avant l'échéance d'un dossier qui attend le titulaire
+  ```
 - **Règles de suivi (visum#26, `noyau/suivi.py`, pur ; `follow_rule`, migration 30)** : un seul modèle pour ce que le titulaire veut voir. Une règle vise un **axe** et pose l'un des cinq **niveaux**. La collecte garde tout message à tout niveau : la mémoire et la recherche gardent tout.
 
   | Niveau | Réveil de l'agent | `to-handle` | Point de reprise |
@@ -526,8 +535,9 @@ ne peuvent plus diverger.
   (ids des messages à confirmer d'une conversation rangée dans une section plus forte : c'est toujours à l'agent de
   trancher). Les données portent aussi `total` (conversations à traiter, premiers contacts compris), `conversations`
   (nombre par section), `states` (comptes de messages), `hidden`, `closed_by_replies` (depuis le point précédent) et
-  `cases` : les dossiers qui attendent le titulaire (`waiting_owner`) avec leur échéance en jours ouvrés
-  (`working_days_left`, négatif en retard). Hors `--json`, la commande affiche son propre écran (une ligne de résumé, puis
+  `cases` : une ligne par dossier actif à regarder (visum#28) : qui attend le titulaire, dont l'échéance est passée, ou
+  avec un nouveau message dans sa discussion (`reasons` : `waiting_owner`, `due`, `new_messages` ; `new_messages` donne
+  aussi le compte), avec son échéance en jours ouvrés (`working_days_left`, négatif en retard). Hors `--json`, la commande affiche son propre écran (une ligne de résumé, puis
   les sections) ; `--messages`, `--why` et `--checkpoint` gardent le rendu clé/valeur.
 - **`to-handle --awaiting-reply`** : les conversations dont le dernier message est du titulaire ou de l'assistant
   (`last_word` : `owner` ou `assistant`, avec le `mode` de l'envoi s'il est tracé), dernier mot dans les 30 derniers jours
@@ -731,7 +741,7 @@ visum/                         point d'entrée public de la CLI (`visum`, `pytho
 assistant/noyau/               cœur pur (aucune entrée-sortie) :
                                  schema.py (migrations), depot.py (seul chemin d'écriture en base),
                                  regles.py, preflight.py, mail.py, agenda.py, chat.py, membres.py,
-                                 reactions.py, triage.py, conversations.py, echos.py, suivi.py, echanges.py, style.py, tone.py, recherche.py, qualification.py,
+                                 reactions.py, triage.py, conversations.py, dossiers.py, echos.py, suivi.py, echanges.py, style.py, tone.py, recherche.py, qualification.py,
                                  apprentissage.py, fusion.py, inventaire.py, routage.py, espaces.py,
                                  emetteur.py, texte.py, temps.py, noms.py, versions.py, nouveautes.py
 assistant/connecteurs/         __init__.py (espaces, comptes, connecteur d'un compte), base.py (contrat),
