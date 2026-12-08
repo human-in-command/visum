@@ -12,3 +12,6 @@ tests/test_routage.py	joker
 README.md	digest
 GETTING_STARTED.md	digest
 assistant/connecteurs/gmail/connexion.py	digest
+
+# Microsoft Teams' public no-reply notification sender: the code recognises its mails as echoes of chat messages (visum#69).
+assistant/noyau/echos.py	no-reply@teams.mail.microsoft

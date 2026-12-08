@@ -53,6 +53,9 @@
 ## Avant de proposer un ton
 
 - Lire les échanges récents avec la personne : `visum exchanges --person P` (texte entier, tous canaux, sens étiqueté).
+- Un mail marqué `echo_of: N` est une notification (« X a envoyé un message ») qui reprend le message de chat N : lire
+  et répondre à N, jamais au mail. Une lecture filtrée sur un canal peut porter `partial_reading` : la personne a écrit
+  plus récemment ailleurs ; lire `exchanges --person P` avant de conclure que personne n'a répondu.
 - Le pre-flight les rend aussi (bloc `person_exchanges`) : il informe, il ne bloque rien.
 - `preflight confirm` et `propose` exécutent une **alerte de ton** non bloquante (`tone_check` : `score`, `threshold`, `alert`, `features`, `contributions`, `sample_size`) qui compare la structure et la longueur relative du brouillon aux messages du titulaire dans ce type de discussion (avec repli bayésien quand l'historique est mince) et aux règles de style validées. Quand `alert` vaut `true`, Visum émet un avertissement d'une ligne et l'ajoute à la carte de proposition — jamais bloquant. Montrer l'alerte au titulaire ; le jugement sur le fond et sur le registre en texte nu reste celui de l'agent et du titulaire.
 - Le style du titulaire : `visum style resolve --person P [--channel-type T] [--topic S]`.

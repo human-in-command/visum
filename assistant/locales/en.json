@@ -1865,5 +1865,6 @@
   "arg.a-traiter.depuis": "with --awaiting-reply: last words on or after this date (default: the last 30 days)",
   "arg.a-traiter.attente-reponse": "conversations where the last word is the owner's or the assistant's, and the cases waiting for a third party",
   "arg.a-traiter.messages": "one line per message (the view before visum#25)",
-  "msg.services_triage.hidden": "hidden: {informatifs} informational, {traites} already handled by a reply (`{prog} to-handle --all`, `{prog} to-handle --why ID`)"
+  "msg.services_triage.hidden": "hidden: {informatifs} informational, {traites} already handled by a reply (`{prog} to-handle --all`, `{prog} to-handle --why ID`)",
+  "msg.services_echos.partial_reading": "newer exchange with {nom} in {canal} ({quand}) outside this filter: see `{prog} exchanges --person {ref}`"
 }
