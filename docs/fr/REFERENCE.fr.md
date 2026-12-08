@@ -293,7 +293,8 @@ bougé, envoi unique), pas contre un agent malveillant. Pour cela, activer `veri
   messages précédents (id, date de Paris, 200 premiers caractères, secrets masqués). `--exact` vise le message demandé
   (`regles.cible_proposition`). À l'envoi réussi (`send`, `mail reply`, ou `delivery resolve --outcome sent`), tous les
   messages `propose` couverts par la proposition passent à `envoye` avec le motif `burst_of_send #ID`
-  (`regles.messages_rafale_envoi`) ; `visum message backfill-bursts [--dry-run] [--apply]` rattrape l'historique (lecture
+  (`regles.messages_rafale_envoi`), sauf si leur dernier statut `propose` renvoie à une proposition `ouverte` ou
+  `decidee` créée après cet envoi ; `visum message backfill-bursts [--dry-run] [--apply]` rattrape l'historique (lecture
   par défaut, écrit seulement avec `--apply`).
 - **Mode conversation** : un chat où l'échange est en cours est relu toutes les 15 s dans la passe Teams (50 s au plus
   par passe, la passe suivante tombe à la minute), puis repasse au rythme normal après 15 min de silence. Après un envoi

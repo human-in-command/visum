@@ -39,7 +39,8 @@ def envoi_resoudre(con, args, ctx):
                 depot.ajouter_etat(con, "message_statut", "message_id", e["message_id"], "envoye", par=ctx.par,
                                    raison=i18n.t("msg.services_envoi_reprise.uncertain_confirmed_sent"), le=now)
                 rafale_close = services_envoi.clore_rafale_envoi(
-                    con, ctx, e["canal_id"], e["message_id"], e["id"], e["proposition_id"], now
+                    con, ctx, e["canal_id"], e["message_id"], e["id"], e["proposition_id"], now,
+                    envoi_le=e.get("le") or now,
                 )
         else:
             # le pre-flight consommé par cette réservation (clé étrangère, index unique) est annulé : un nouvel envoi exige un

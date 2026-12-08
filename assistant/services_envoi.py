@@ -628,15 +628,19 @@ def marquer_canal_chaud(con, ctx, canal_id, maintenant):
     return nouveau
 
 
-def clore_rafale_envoi(con, ctx, canal_id, cible_id, envoi_id, proposition_id=None, maintenant=None):
+def clore_rafale_envoi(con, ctx, canal_id, cible_id, envoi_id, proposition_id=None, maintenant=None, envoi_le=None):
     """Close `propose` burst messages covered by a completed send (status `envoye`, reason `burst_of_send #<id>`).
     Caller must hold the transaction. Returns the list of closed message ids."""
     if canal_id is None or cible_id is None or envoi_id is None:
         return []
     maintenant = maintenant or ctx.maintenant()
+    date_envoi = envoi_le or maintenant
+    propositions_canal = depot.tous(
+        con, "SELECT id, message_id, canal_id, etat, cree_le FROM proposition WHERE canal_id=?", (canal_id,)
+    )
     prop_ids = [proposition_id] if proposition_id is not None else []
-    for r in depot.tous(con, "SELECT id FROM proposition WHERE message_id=?", (cible_id,)):
-        if r["id"] not in prop_ids:
+    for r in propositions_canal:
+        if r.get("message_id") == cible_id and r["id"] not in prop_ids and not regles._proposition_creee_apres(r, date_envoi):
             prop_ids.append(r["id"])
     msgs_canal = depot.tous(
         con,
@@ -653,7 +657,13 @@ def clore_rafale_envoi(con, ctx, canal_id, cible_id, envoi_id, proposition_id=No
         (canal_id,),
     )
     ids = regles.messages_rafale_envoi(
-        cible_id, msgs_canal, proposition_ids=prop_ids, statuts_proposes=statuts_proposes, inclure_cible=False
+        cible_id,
+        msgs_canal,
+        proposition_ids=prop_ids,
+        statuts_proposes=statuts_proposes,
+        inclure_cible=False,
+        propositions=propositions_canal,
+        envoi_le=date_envoi,
     )
     raison = regles.raison_rafale_envoi(envoi_id)
     for mid in ids:
@@ -913,7 +923,7 @@ def cmd_rafale_reprendre(con, args, ctx):
             canaux,
         )
         propositions = depot.tous(
-            con, "SELECT id, message_id, canal_id, etat FROM proposition WHERE canal_id IN (%s)" % ph, canaux
+            con, "SELECT id, message_id, canal_id, etat, cree_le FROM proposition WHERE canal_id IN (%s)" % ph, canaux
         )
         messages = depot.tous(
             con,
