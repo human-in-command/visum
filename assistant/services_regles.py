@@ -109,7 +109,8 @@ def charger_matrice(con, maintenant=None):
     à cet instant en sont retirés sans être écrits ; sans : état stocké (après `expirer_echus`)."""
     if maintenant:
         return depot.matrice_a(con, maintenant)
-    return depot.tous(con, "SELECT * FROM v_matrice ORDER BY id")
+    return depot.tous(con, "SELECT v.*, COALESCE(m.engagement, 0) AS mandat_engagement FROM v_matrice v "
+                           "LEFT JOIN mandat m ON m.id=v.mandat_id ORDER BY v.id")
 
 
 def groupes_de(con, personne_id):

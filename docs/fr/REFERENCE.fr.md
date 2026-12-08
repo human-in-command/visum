@@ -63,9 +63,12 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
    connecteur (`envoyer_chat`, `envoyer_mail_titulaire`, `react`…) exigent une `authorization` créée seulement par un pre-flight
    confirmé.
    **Engagement** : jamais d'engagement en son nom (staffing, chiffres, coûts, réunion, prise en charge
-   d'un sujet) sans mandat fort et explicite ; `--commitment yes` est refusé (`engagement_sans_mandat`) sauf si le mandat
-   qui porte la règle de mode applicable a `commitment` (`mandate set --commitment`, jamais par défaut, activation par
-   la parole du titulaire) ; répondre, préciser, aider reste libre. Pas de détection automatique d'engagement (aucune n'est fiable) :
+   d'un sujet) sans mandat fort et explicite ; le mode d'envoi vient toujours de la règle gagnante (spécificité puis prudence),
+   tandis que `--commitment yes` est permis dès qu'une règle active correspondant au contexte porte un mandat avec
+   `commitment` (`mandate set --commitment`, jamais par défaut, activation par la parole du titulaire) — sauf si la règle
+   gagnante dit `never` (avec plusieurs interlocuteurs, chacun doit être couvert) ; l'explication du pre-flight nomme la règle
+   et le mandat qui accordent l'engagement, et tout engagement sans couverture est refusé (`commitment_without_mandate`) ;
+   répondre, préciser, aider reste libre. Pas de détection automatique d'engagement (aucune n'est fiable) :
    la déclaration est celle de l'agent, revérifiée à l'envoi contre le mandat.
    **Qualification à chaud (`qualification_required`)** : lorsqu'un `preflight open` vise un interlocuteur inconnu ou non qualifié (confiance absente / `to_qualify` ou aucun fait de rôle/lien) ou un sujet nouveau non cadré, Visum déduit et pré-remplit des propositions à partir des indices déjà en base (domaine interne/externe, même nom de famille, `tu`/`vous` observé dans les échanges, espace `pro`/`personal`) et rend `qualification_required` (propositions, questions concises et commandes prêtes). Avec `[preflight] qualification_a_chaud = 1` (ou par espace sous `[espace.<slug>]`), `preflight open` bloque en code de sortie `3` (`code: "qualification_requise"`) jusqu'à confirmation — sauf soupape d'urgence `--qualify-later` (trace un avertissement explicite).
    **Repère de versions (`history`)** : champ facultatif sur une seule ligne (`v3 (n-1: …, n-2: …)`, valeurs précédentes tronquées à 50 caractères), affiché seulement à partir de 3 versions via les liens natifs de remplacement (`remplace_id` ; lien inverse dans `historique` pour les leçons, où une fusion de leçons compte pour un seul pas). Présent dans `preflight open` (confiance et tous les faits de la personne cible, style résolu, décisions) et dans `welcome` (décisions, leçons, personnes clés : confiance, fonction, organisation) ; rien n'est ajouté à `welcome --short`, les champs énumérés tels que `trust` restent intacts et les mandats en sont exclus. Le détail complet reste dans `person show`, `decision list --all`, `lesson list --all` et `style show`. Module pur : `assistant/noyau/versions.py`.
