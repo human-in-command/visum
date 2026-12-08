@@ -170,13 +170,63 @@ class TestBackfillPlan(unittest.TestCase):
         }
         plan = regles.plan_couverture(msgs, {10: "chat_1a1", 20: "chat_groupe"}, PHRASES)
         self.assertEqual(plan, [
-            {"message_id": 1, "canal_id": 10, "couvert_par": 3, "raison": "covered_by_reply #3"},
-            {"message_id": 7, "canal_id": 20, "couvert_par": 8, "raison": "covered_by_reply #8"},
+            {"message_id": 1, "canal_id": 10, "recu_le": "2026-12-01T10:00:00Z", "couvert_par": 3,
+             "couvert_le": "2026-12-02T09:00:00Z", "raison": "covered_by_reply #3"},
+            {"message_id": 7, "canal_id": 20, "recu_le": "2026-12-01T10:01:00Z", "couvert_par": 8,
+             "couvert_le": "2026-12-01T10:02:00Z", "raison": "covered_by_reply #8"},
         ])
 
     def test_unknown_channel_type_is_skipped(self):
         msgs = {30: [_autrui(1, "2026-12-01T10:00:00Z"), _titulaire(2, "2026-12-01T10:05:00Z")]}
         self.assertEqual(regles.plan_couverture(msgs, {30: "notes"}, PHRASES), [])
+
+
+def _p(mid, canal_id, recu_le, couvert_par):
+    return {"message_id": mid, "canal_id": canal_id, "recu_le": recu_le, "couvert_par": couvert_par,
+            "couvert_le": recu_le, "raison": regles.raison_couverture(couvert_par)}
+
+
+class TestBatchFilters(unittest.TestCase):
+    PLAN = [_p(1, 10, "2026-09-01T10:00:00Z", 3), _p(2, 10, "2026-10-15T10:00:00Z", 4),
+            _p(5, 20, "2026-10-31T23:00:00Z", 6), _p(7, 20, "2026-11-01T00:00:00Z", 8)]
+
+    def _ids(self, **filtres):
+        return [p["message_id"] for p in regles.filtrer_plan_couverture(self.PLAN, **filtres)]
+
+    def test_no_filter_keeps_everything(self):
+        self.assertEqual(self._ids(), [1, 2, 5, 7])
+
+    def test_before_is_strict_and_since_inclusive(self):
+        self.assertEqual(self._ids(avant="2026-11-01T00:00:00Z"), [1, 2, 5])
+        self.assertEqual(self._ids(depuis="2026-11-01T00:00:00Z"), [7])
+        self.assertEqual(self._ids(depuis="2026-10-01T00:00:00Z", avant="2026-11-01T00:00:00Z"), [2, 5])
+
+    def test_messages_and_conversations(self):
+        self.assertEqual(self._ids(messages=[2, 7, 99]), [2, 7])
+        self.assertEqual(self._ids(discussions=[20]), [5, 7])
+        self.assertEqual(self._ids(messages=[]), [])
+
+    def test_filters_combine_with_and(self):
+        self.assertEqual(self._ids(discussions=[10], messages=[2, 5], avant="2026-11-01T00:00:00Z"), [2])
+
+    def test_grouped_by_conversation_oldest_first(self):
+        plan = [_p(7, 20, "2026-08-01T10:00:00Z", 8), _p(2, 10, "2026-10-15T10:00:00Z", 4),
+                _p(1, 10, "2026-09-01T10:00:00Z", 3), _p(9, 10, "2026-10-20T10:00:00Z", 4)]
+        groupes = regles.plan_par_discussion(plan, {10: {"titre": "Project review", "type": "chat_groupe"}})
+        self.assertEqual(groupes, [
+            {"canal_id": 20, "titre": None, "type": None, "total": 1, "plus_ancien": "2026-08-01T10:00:00Z",
+             "plus_recent": "2026-08-01T10:00:00Z", "couvert_par": [8], "ids": [7]},
+            {"canal_id": 10, "titre": "Project review", "type": "chat_groupe", "total": 3,
+             "plus_ancien": "2026-09-01T10:00:00Z", "plus_recent": "2026-10-20T10:00:00Z", "couvert_par": [3, 4],
+             "ids": [1, 2, 9]},
+        ])
+
+    def test_message_ids_parsing(self):
+        self.assertIsNone(sc.ids_messages(None))
+        self.assertEqual(sc.ids_messages(["1043,1047", "1050"]), [1043, 1047, 1050])
+        self.assertEqual(sc.ids_messages("12, 13"), [12, 13])
+        with self.assertRaises(ErreurUsage):
+            sc.ids_messages(["12,abc"])
 
 
 class TestCollectionHook(unittest.TestCase):
@@ -207,8 +257,8 @@ class TestCollectionHook(unittest.TestCase):
 
 
 class TestBackfillCommand(unittest.TestCase):
-    PLAN = [{"message_id": 1, "canal_id": 10, "couvert_par": 3, "raison": "covered_by_reply #3"},
-            {"message_id": 7, "canal_id": 20, "couvert_par": 8, "raison": "covered_by_reply #8"}]
+    PLAN = [_p(1, 10, "2026-09-01T10:00:00Z", 3), _p(7, 20, "2026-11-02T10:00:00Z", 8)]
+    CANAUX = {10: {"titre": "Project review", "type": "chat_1a1"}, 20: {"titre": None, "type": "chat_groupe"}}
 
     def _run(self, args):
         etats, sauvegardes = [], []
@@ -217,13 +267,14 @@ class TestBackfillCommand(unittest.TestCase):
         def fake_tx(_con):
             yield
 
-        with patch.object(sc, "plan_couverts", return_value=list(self.PLAN)), \
+        with patch.object(sc, "plan_couverts", return_value=(list(self.PLAN), dict(self.CANAUX))) as plan, \
              patch.object(sc.sauvegarde, "sauvegarder",
                           side_effect=lambda *a, **kw: sauvegardes.append(a) or {"chemin": "backup.db"}), \
              patch.object(depot, "transaction", fake_tx), \
              patch.object(depot, "ajouter_etat", side_effect=lambda *a, **kw: (etats.append((a, kw)),
                                                                               self.assertTrue(sauvegardes))):
             res = sc.cmd_couverture_reprendre(None, args, _ctx())
+        self.plan_args = plan.call_args
         return sortie.traduire(res), etats, sauvegardes
 
     def test_dry_run_by_default_writes_nothing(self):
@@ -235,6 +286,35 @@ class TestBackfillCommand(unittest.TestCase):
             self.assertEqual(en["messages"][0]["covered_by"], 3)
             self.assertEqual(en["closed_messages"], [])
             self.assertIsNone(en["backup"])
+
+    def test_dry_run_is_grouped_by_conversation(self):
+        en, _, _ = self._run({})
+        self.assertEqual([(g["channel_id"], g["total"], g["covered_by"], g["ids"]) for g in en["by_conversation"]],
+                         [(10, 1, [3], [1]), (20, 1, [8], [7])])
+        self.assertEqual(en["by_conversation"][0]["title"], "Project review")
+        self.assertIn("oldest", en["by_conversation"][0])
+        self.assertIn("newest", en["by_conversation"][0])
+
+    def test_apply_closes_only_the_filtered_batch(self):
+        en, etats, sauvegardes = self._run({"appliquer": True, "avant": "2026-11-01T00:00:00Z"})
+        self.assertEqual(len(sauvegardes), 1)
+        self.assertEqual([a[3] for a, _ in etats], [1])
+        self.assertEqual((en["total"], en["closed_messages"]), (1, [1]))
+
+    def test_conversation_filter_restricts_the_read(self):
+        en, _, _ = self._run({"discussion": [20], "messages": ["7"]})
+        self.assertEqual(self.plan_args.args[1], [20])
+        self.assertEqual((en["ids"], en["filters"]["conversations"], en["filters"]["messages"]), ([7], [20], [7]))
+
+    def test_nothing_matches_writes_nothing_even_with_apply(self):
+        en, etats, sauvegardes = self._run({"appliquer": True, "messages": ["99"]})
+        self.assertEqual((etats, sauvegardes, en["total"]), ([], [], 0))
+
+    def test_bad_inputs_are_usage_errors(self):
+        for args in ({"avant": "not a date"}, {"messages": ["x"]},
+                     {"depuis": "2026-11-01T00:00:00Z", "avant": "2026-10-01T00:00:00Z"}):
+            with self.assertRaises(ErreurUsage):
+                sc.cmd_couverture_reprendre(None, args, _ctx())
 
     def test_apply_backs_up_first_then_closes_by_code(self):
         en, etats, sauvegardes = self._run({"appliquer": True})
@@ -255,7 +335,13 @@ class TestBackfillCommand(unittest.TestCase):
         self.assertEqual((ns._nom, ns.appliquer, ns.a_sec), ("message couverture-reprendre", True, False))
         ns = parseur.parse_args(["message", "backfill-covered"])
         self.assertEqual((ns.appliquer, ns.a_sec), (False, False))
-        for argv in (["message", "couverture-reprendre"], ["message", "backfill-covered", "--appliquer"]):
+        ns = parseur.parse_args(["message", "backfill-covered", "--before", "2026-11-01", "--since", "2026-10-01",
+                                 "--messages", "1,2", "--conversation", "10", "--conversation", "20"])
+        self.assertEqual((ns.avant, ns.depuis, ns.messages, ns.discussion),
+                         ("2026-11-01", "2026-10-01", ["1,2"], [10, 20]))
+        for argv in (["message", "couverture-reprendre"], ["message", "backfill-covered", "--appliquer"],
+                     ["message", "backfill-covered", "--avant", "2026-11-01"],
+                     ["message", "backfill-covered", "--discussion", "10"]):
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as cm:
                 parseur.parse_args(argv)
             self.assertEqual(cm.exception.code, 2)

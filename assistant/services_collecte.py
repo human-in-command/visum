@@ -423,34 +423,75 @@ def cmd_sauvegarder(con, args, ctx):
                                   int(args.get("garder") or sauvegarde.GARDER))
 
 
-def plan_couverts(con):
+def plan_couverts(con, discussions=None):
     """Read-only backfill plan of `covered_by_reply` (`regles.plan_couverture`) over the conversations that still hold
-    an open message of others."""
+    an open message of others (only `discussions` when given) -> (plan, {canal_id: {"titre", "type"}})."""
     types = regles.CANAUX_COUVERTURE_DIRECTE + regles.CANAUX_COUVERTURE_GROUPE
-    canaux = {r["id"]: r["type"] for r in depot.tous(
-        con, "SELECT DISTINCT c.id, c.type FROM canal c JOIN message m ON m.canal_id=c.id WHERE c.type IN (%s) "
-             "AND m.statut IN (%s)" % (",".join("?" * len(types)), ",".join("?" * len(regles.STATUTS_ACTIFS))),
-        types + regles.STATUTS_ACTIFS)}
+    sql = ("SELECT DISTINCT c.id, c.type, c.titre FROM canal c JOIN message m ON m.canal_id=c.id WHERE c.type IN (%s) "
+           "AND m.statut IN (%s)" % (",".join("?" * len(types)), ",".join("?" * len(regles.STATUTS_ACTIFS))))
+    params = list(types + regles.STATUTS_ACTIFS)
+    if discussions is not None:
+        sql += " AND c.id IN (%s)" % ",".join("?" * len(discussions))
+        params += list(discussions)
+    canaux = {r["id"]: {"titre": r["titre"], "type": r["type"]} for r in depot.tous(con, sql, params)}
     if not canaux:
-        return []
+        return [], {}
     messages_par_canal = {}
     for m in depot.tous(con, collecte.SQL_DISCUSSION_COUVERTURE + "WHERE m.canal_id IN (%s)"
                         % ",".join("?" * len(canaux)), list(canaux)):
         messages_par_canal.setdefault(m["canal_id"], []).append(m)
-    return regles.plan_couverture(messages_par_canal, canaux, collecte.phrases_attente())
+    plan = regles.plan_couverture(messages_par_canal, {k: v["type"] for k, v in canaux.items()},
+                                  collecte.phrases_attente())
+    return plan, canaux
+
+
+def _date_lot(valeur, option):
+    """`--before` / `--since` value -> UTC ISO (a date without a time is local midnight), None when absent."""
+    if not valeur:
+        return None
+    try:
+        return temps.saisie_vers_utc_iso(valeur)
+    except ValueError:
+        raise ErreurUsage(i18n.t("msg.services_collecte.backfill_covered_bad_date", option=option,
+                                 valeur=valeur)) from None
+
+
+def ids_messages(valeurs):
+    """`--messages 1043,1047` (repeatable) -> [1043, 1047] ; None when absent (pur). ErreurUsage on a non-integer."""
+    if not valeurs:
+        return None
+    ids = []
+    for v in valeurs if isinstance(valeurs, (list, tuple)) else [valeurs]:
+        for morceau in str(v).replace(" ", ",").split(","):
+            if not morceau:
+                continue
+            if not morceau.isdigit():
+                raise ErreurUsage(i18n.t("msg.services_collecte.backfill_covered_bad_ids", valeur=morceau))
+            ids.append(int(morceau))
+    return ids
 
 
 def cmd_couverture_reprendre(con, args, ctx):
-    """`message backfill-covered` (visum#22): close the open messages of others that a later owner reply covers with
-    certainty, as the collection now does. Dry run by default; `--apply` backs up the database first, then writes
-    `clos` by `code` with the reason `covered_by_reply #<reply id>`. Output: counts and ids, never message text."""
+    """`message backfill-covered` (visum#22, #79): close the open messages of others that a later owner reply covers
+    with certainty, as the collection now does. Batch filters (AND): `--before`, `--since`, `--messages`,
+    `--conversation`. Dry run by default, grouped by conversation; `--apply` backs up the database first, then closes
+    exactly what the same filtered dry run lists (`clos` by `code`, reason `covered_by_reply #<reply id>`). Output:
+    counts, dates and ids, never message text."""
     if args.get("a_sec") and args.get("appliquer"):
         raise ErreurUsage(i18n.t("msg.services_envoi.dry_run_or_apply"))
+    avant, depuis = _date_lot(args.get("avant"), "--before"), _date_lot(args.get("depuis"), "--since")
+    if avant and depuis and temps.analyser(depuis) >= temps.analyser(avant):
+        raise ErreurUsage(i18n.t("msg.services_collecte.backfill_covered_empty_window"))
+    ids = ids_messages(args.get("messages"))
+    discussions = args.get("discussion") or None
     appliquer = bool(args.get("appliquer"))
-    plan = plan_couverts(con)
-    discussions = len({p["canal_id"] for p in plan})
-    sortie = {"a_sec": not appliquer, "sauvegarde": None, "total": len(plan), "discussions": discussions,
-              "ids": [p["message_id"] for p in plan], "messages": plan, "messages_clos": []}
+    plan, canaux = plan_couverts(con, discussions)
+    plan = regles.filtrer_plan_couverture(plan, avant=avant, depuis=depuis, messages=ids, discussions=discussions)
+    groupes = regles.plan_par_discussion(plan, canaux)
+    sortie = {"a_sec": not appliquer, "sauvegarde": None,
+              "filtres": {"avant": avant, "depuis": depuis, "messages": ids, "discussions": discussions},
+              "total": len(plan), "discussions": len(groupes), "ids": [p["message_id"] for p in plan],
+              "par_discussion": groupes, "messages": plan, "messages_clos": []}
     if appliquer and plan:
         sortie["sauvegarde"] = sauvegarde.sauvegarder(con, None, datetime.now(timezone.utc))["chemin"]
         maintenant = ctx.maintenant()
@@ -459,9 +500,9 @@ def cmd_couverture_reprendre(con, args, ctx):
                 depot.ajouter_etat(con, "message_statut", "message_id", p["message_id"], "clos", par="code",
                                    raison=p["raison"], le=maintenant)
         sortie["messages_clos"] = sortie["ids"]
-    sortie["message"] = (i18n.t("msg.services_collecte.backfill_covered_applied", n=len(plan), d=discussions)
+    sortie["message"] = (i18n.t("msg.services_collecte.backfill_covered_applied", n=len(plan), d=len(groupes))
                          if appliquer else
-                         i18n.t("msg.services_collecte.backfill_covered_dry_run", n=len(plan), d=discussions))
+                         i18n.t("msg.services_collecte.backfill_covered_dry_run", n=len(plan), d=len(groupes)))
     return sortie
 
 
@@ -623,6 +664,12 @@ COMMANDES = [
              "by default, --apply backs up the database first",
      "args": [("--a-sec", {"action": "store_true", "help": "dry run: list messages without writing (default)"}),
               ("--appliquer", {"action": "store_true",
-                               "help": "back up the database, then close the listed messages (reason: covered_by_reply #ID)"})],
+                               "help": "back up the database, then close the listed messages (reason: covered_by_reply #ID)"}),
+              ("--avant", {"help": "only messages received before this date (e.g. 2026-11-01, local time)"}),
+              ("--depuis", {"help": "only messages received on or after this date (e.g. 2026-10-01, local time)"}),
+              ("--messages", {"action": "append",
+                              "help": "only these message ids, comma-separated (as listed by a dry run); repeatable"}),
+              ("--discussion", {"type": int, "action": "append",
+                                "help": "only this conversation (channel id, as listed by a dry run); repeatable"})],
      "fn": cmd_couverture_reprendre},
 ]

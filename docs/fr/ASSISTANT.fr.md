@@ -73,6 +73,12 @@
   sans personne entre les deux. Inutile de les clore à la main. Une réponse d'attente (« je reviens vers toi », « let me
   check ») ou un cas douteux laisse le message ouvert : juger d'après la discussion, sinon demander au titulaire. Pour
   rouvrir un message clos à tort : `message qualify ID --status to_reply`.
+- **Revue par lots des messages couverts en attente** (`message backfill-covered`), seulement avec l'accord du titulaire :
+  1. Passage à sec sur l'ancien d'abord : `visum --json message backfill-covered --before DATE`. Montrer au titulaire
+     `by_conversation` (discussion, nombre, dates extrêmes, réponse qui couvre), jamais les textes sauf s'il les demande.
+  2. Avec son accord, la même commande avec `--apply` et les mêmes filtres (une sauvegarde est faite d'abord).
+  3. Pour le reste, une discussion à la fois : `--conversation ID` (ou `--messages ID,ID` pour n'en garder que certains),
+     relire à la source la réponse qui couvre en cas de doute, et n'appliquer que ce que le titulaire approuve.
 - **Jamais d'engagement au nom du titulaire sans mandat fort et explicite** : staffing, chiffres, coûts, participation à
   une réunion, prise en charge d'un sujet. `--commitment yes` n'est accepté que sous un mandat qui le porte.
   Une demande d'engagement adressée au titulaire lui est **remontée**, avec une proposition prête.

@@ -98,7 +98,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 | Où en est-on | `state` (version installée et dernière version accueillie, droits réels du jeton, collecte, mandats, réveils), `to-handle [--checkpoint [8h\|13h\|17h]]` (lecture pure), `checkpoint close [--checkpoint 8h\|13h\|17h]` |
 | Après un réveil | `wakeup show N` (premier appel ; motif `owner` : les messages du titulaire dans le chat de notes, texte intégral, à qui répondre par `send --message ID --text …`, marqué), `wakeup close N --follow-up acted\|nothing [--messages ignored\|closed\|…] [--dry-run]` (rend `open_messages` ; avec `--messages`, qualifie dans la même passe les messages encore ouverts du réveil avec les statuts et l'historique de `message qualify --status` et le motif `wakeup_closed`, réversible par message ; sur un réveil `checkpoint` : clôt aussi le point), `wakeup list` |
 | Lire | `message show ID [--fresh]`, `message search TEXTE`, `attachment read ID`, `context message\|person\|case ID` |
-| Qualifier | `message qualify ID --status … --topic … --case … --retry …`, `message backfill-bursts [--dry-run] [--apply]` (lecture par défaut ; avec `--apply`, clôt en `sent` avec le motif `burst_of_send #ID` les messages `proposed` d'une rafale restés ouverts après un envoi réussi), `message backfill-covered [--dry-run] [--apply]` (lecture par défaut ; avec `--apply`, sauvegarde la base puis clôt les messages ouverts qu'une réponse ultérieure du titulaire couvre avec certitude, motif `covered_by_reply #ID`) |
+| Qualifier | `message qualify ID --status … --topic … --case … --retry …`, `message backfill-bursts [--dry-run] [--apply]` (lecture par défaut ; avec `--apply`, clôt en `sent` avec le motif `burst_of_send #ID` les messages `proposed` d'une rafale restés ouverts après un envoi réussi), `message backfill-covered [--dry-run] [--apply] [--before DATE] [--since DATE] [--messages ID,ID] [--conversation ID]` (lecture par défaut ; avec `--apply`, sauvegarde la base puis clôt les messages ouverts qu'une réponse ultérieure du titulaire couvre avec certitude, motif `covered_by_reply #ID`) |
 | Personnes | `person search TEXTE` (dictée tolérée), `show`, `add`, `alias`, `fact`, `trust` |
 | Sujets d'une personne | `person topic PERSONNE SUJET [--role …] [--source …] [--remove]` (lien personne ↔ sujet, historisé ; alimente l'inventaire et le routage) |
 | Notes | `note list [--on table:id] [--all]`, `note remove ID --approval …` (ferme une note fausse, rien n'est effacé) |
@@ -436,7 +436,17 @@ couverture est certaine** (règle pure `regles.couverture_par_reponse`) :
 - **Réversible** : `message qualify ID --status to_reply` posé après la réponse qui couvre l'emporte (une réponse plus récente
   le couvre de nouveau).
 - **Rattrapage** : `visum message backfill-covered [--dry-run] [--apply]` applique la même règle aux discussions passées ;
-  lecture par défaut (comptes, `conversations`, `ids` et, par message, `covered_by`), `--apply` sauvegarde d'abord la base.
+  lecture par défaut (comptes, `conversations`, `ids`, `by_conversation` et, par message, `covered_by`), `--apply`
+  sauvegarde d'abord la base.
+- **Rattrapage par lots** : le plan se calcule toujours sur des discussions entières, puis se filtre : un filtre ne change
+  jamais la réponse qui couvre un message. Les filtres se combinent (ET) : `--before DATE` (reçus strictement avant ; une
+  date sans heure vaut minuit, heure locale), `--since DATE` (reçus à cette date ou après), `--messages ID,ID,…`
+  (répétable ; les ids d'un passage à sec), `--conversation ID` (répétable ; le `channel_id` d'un passage à sec). Le passage à
+  sec regroupe le résultat dans `by_conversation` : `channel_id`, `title`, `type`, `total`, `oldest` et `newest` (dates de
+  réception des messages à clore), `covered_by` (les réponses qui couvrent) et `ids`, la discussion la plus ancienne
+  d'abord. `--apply` avec les mêmes filtres clôt exactement ce que ce passage à sec liste, après une sauvegarde. Revue type :
+  `--before 2026-11-01 --dry-run`, puis `--apply` avec les mêmes filtres ; ensuite une `--conversation ID` à la fois pour
+  le reste.
 
 ## Mise en forme d'un message Teams
 

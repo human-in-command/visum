@@ -1810,5 +1810,12 @@
   "arg.message couverture-reprendre.a-sec": "à sec : liste les messages sans rien écrire (défaut)",
   "arg.message couverture-reprendre.appliquer": "sauvegarde la base, puis clôt les messages listés (motif : covered_by_reply #ID)",
   "msg.services_collecte.backfill_covered_dry_run": "à sec : rien n'est écrit ; --apply clôt {n} message(s) dans {d} discussion(s) (motif : covered_by_reply)",
-  "msg.services_collecte.backfill_covered_applied": "{n} message(s) clos dans {d} discussion(s) ; réversible : message qualify ID --status to_reply"
+  "msg.services_collecte.backfill_covered_applied": "{n} message(s) clos dans {d} discussion(s) ; réversible : message qualify ID --status to_reply",
+  "arg.message couverture-reprendre.avant": "seulement les messages reçus avant cette date (par exemple 2026-11-01, heure locale)",
+  "arg.message couverture-reprendre.depuis": "seulement les messages reçus à cette date ou après (par exemple 2026-10-01, heure locale)",
+  "arg.message couverture-reprendre.messages": "seulement ces ids de messages, séparés par des virgules (tels qu'un passage à sec les liste) ; répétable",
+  "arg.message couverture-reprendre.discussion": "seulement cette discussion (id de canal, tel qu'un passage à sec le liste) ; répétable",
+  "msg.services_collecte.backfill_covered_bad_date": "{option} : date illisible {valeur} (attendu par exemple 2026-11-01)",
+  "msg.services_collecte.backfill_covered_bad_ids": "--messages : {valeur} n'est pas un id de message (attendu par exemple 1043,1047)",
+  "msg.services_collecte.backfill_covered_empty_window": "--since doit précéder --before"
 }
