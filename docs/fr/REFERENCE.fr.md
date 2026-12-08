@@ -98,7 +98,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 | Où en est-on | `state` (version installée et dernière version accueillie, droits réels du jeton, collecte, mandats, réveils), `to-handle [--checkpoint [8h\|13h\|17h]]` (lecture pure), `checkpoint close [--checkpoint 8h\|13h\|17h]` |
 | Après un réveil | `wakeup show N` (premier appel ; motif `owner` : les messages du titulaire dans le chat de notes, texte intégral, à qui répondre par `send --message ID --text …`, marqué), `wakeup close N --follow-up acted\|nothing [--messages ignored\|closed\|…] [--dry-run]` (rend `open_messages` ; avec `--messages`, qualifie dans la même passe les messages encore ouverts du réveil avec les statuts et l'historique de `message qualify --status` et le motif `wakeup_closed`, réversible par message ; sur un réveil `checkpoint` : clôt aussi le point), `wakeup list` |
 | Lire | `message show ID [--fresh]`, `message search TEXTE`, `attachment read ID`, `context message\|person\|case ID` |
-| Qualifier | `message qualify ID --status … --topic … --case … --retry …`, `message backfill-bursts [--dry-run] [--apply]` (lecture par défaut ; avec `--apply`, clôt en `sent` avec le motif `burst_of_send #ID` les messages `proposed` d'une rafale restés ouverts après un envoi réussi) |
+| Qualifier | `message qualify ID --status … --topic … --case … --retry …`, `message backfill-bursts [--dry-run] [--apply]` (lecture par défaut ; avec `--apply`, clôt en `sent` avec le motif `burst_of_send #ID` les messages `proposed` d'une rafale restés ouverts après un envoi réussi), `message backfill-covered [--dry-run] [--apply]` (lecture par défaut ; avec `--apply`, sauvegarde la base puis clôt les messages ouverts qu'une réponse ultérieure du titulaire couvre avec certitude, motif `covered_by_reply #ID`) |
 | Personnes | `person search TEXTE` (dictée tolérée), `show`, `add`, `alias`, `fact`, `trust` |
 | Sujets d'une personne | `person topic PERSONNE SUJET [--role …] [--source …] [--remove]` (lien personne ↔ sujet, historisé ; alimente l'inventaire et le routage) |
 | Notes | `note list [--on table:id] [--all]`, `note remove ID --approval …` (ferme une note fausse, rien n'est effacé) |
@@ -413,6 +413,30 @@ pas proposer une réponse inutile.
 - **Lecture par l'agent** : `message show` rend `reactions` ; `propose` refuse `reaction_du_titulaire` (« pris en compte, une
   réponse est-elle utile ? ») sauf `--despite-reaction` ; `preflight open --message` ajoute l'alerte `reaction_du_titulaire`
   (attention). Règles pures : `noyau/reactions.py`.
+
+## Messages couverts par une réponse du titulaire
+
+Quand le titulaire répond lui-même depuis sa messagerie, la collecte enregistre sa réponse (`sender` = `owner`) et clôt les
+messages d'autrui ouverts (`new`, `to_read`, `to_reply`) reçus avant elle dans la même discussion, **seulement quand la
+couverture est certaine** (règle pure `regles.couverture_par_reponse`) :
+
+| Couverture | Certaine quand | Sinon |
+|---|---|---|
+| réponse du titulaire, chat à deux ou fil de mail | la réponse arrive moins de 7 jours après et ne contient aucune phrase d'attente | incertaine |
+| réponse du titulaire, chat de groupe ou canal d'équipe | personne d'autre n'a écrit entre les deux, et moins d'une heure | incertaine |
+| message de l'agent sans envoi tracé (`assistant_presume`) | jamais | incertaine |
+| envoi tracé (`send`, `mail reply`) | clos à l'envoi (`burst_of_send #ID`, plus haut) | — |
+
+- **Clôture** : `message_status` `closed`, par `code`, avec le motif codé `covered_by_reply #ID` (`ID` = le message qui
+  couvre) ; un message clos à la passe même ne réveille pas.
+- **Phrases d'attente** (« je regarde », « je reviens vers toi », « I'll look into it »…) : une liste par langue dans les
+  locales (`regles.holding_phrases`), l'anglaise et la française toujours lues toutes les deux. Une réponse qui en contient
+  une ne clôt rien.
+- **Couverture incertaine** : rien n'est écrit, le message reste ouvert.
+- **Réversible** : `message qualify ID --status to_reply` posé après la réponse qui couvre l'emporte (une réponse plus récente
+  le couvre de nouveau).
+- **Rattrapage** : `visum message backfill-covered [--dry-run] [--apply]` applique la même règle aux discussions passées ;
+  lecture par défaut (comptes, `conversations`, `ids` et, par message, `covered_by`), `--apply` sauvegarde d'abord la base.
 
 ## Mise en forme d'un message Teams
 

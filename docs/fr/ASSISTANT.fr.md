@@ -68,6 +68,11 @@
   rafale (`--exact` pour garder le message demandé). Un envoi réussi (`send` ou `mail reply`) clôt tous les messages
   `proposed` couverts par la proposition (statut `sent`, motif `burst_of_send #ID`) : inutile de clore les précédents
   à la main. Si le pre-flight dit `discussion_a_bouge`, lire les nouveaux textes, juger, reconfirmer.
+- **Réponses écrites par le titulaire lui-même** : la collecte clôt les messages que sa réponse couvre avec certitude
+  (motif `covered_by_reply #ID`) : chat à deux ou fil de mail répondu sous 7 jours, chat de groupe répondu sous une heure
+  sans personne entre les deux. Inutile de les clore à la main. Une réponse d'attente (« je reviens vers toi », « let me
+  check ») ou un cas douteux laisse le message ouvert : juger d'après la discussion, sinon demander au titulaire. Pour
+  rouvrir un message clos à tort : `message qualify ID --status to_reply`.
 - **Jamais d'engagement au nom du titulaire sans mandat fort et explicite** : staffing, chiffres, coûts, participation à
   une réunion, prise en charge d'un sujet. `--commitment yes` n'est accepté que sous un mandat qui le porte.
   Une demande d'engagement adressée au titulaire lui est **remontée**, avec une proposition prête.
