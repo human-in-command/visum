@@ -833,6 +833,21 @@ def _migration_28(con):
 MIGRATIONS[28] = _migration_28
 
 
+def _migration_29(con):
+    """Mark the answers to a meeting invitation, `message.meeting_response` (visum#88): `accepted`, `declined`,
+    `tentative` or `unknown` (an answer whose kind the source did not give), NULL for any other message or before this
+    migration. Set once at collection, never changed. Idempotent."""
+    cols = [r[1] for r in con.execute("PRAGMA table_info(message)").fetchall()]
+    if "meeting_response" not in cols:
+        con.execute(
+            "ALTER TABLE message ADD COLUMN meeting_response TEXT "
+            "CHECK (meeting_response IS NULL OR meeting_response IN ('accepted','declined','tentative','unknown'))"
+        )
+
+
+MIGRATIONS[29] = _migration_29
+
+
 # ---------------------------------------------------------------- recognising a database (pure)
 _CREATE_TABLE = re.compile(r'CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?', re.IGNORECASE)
 

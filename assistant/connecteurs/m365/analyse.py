@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from ... import i18n
-from ...noyau import temps
+from ...noyau import regles, temps
 from ...noyau.texte import (MARQUE_BLOC, MONTRE_COMME, est_bloc, markdown_vers_html, meme_corps, sujet_de_bloc,
                             texte_vers_html)  # partagés avec le cœur, réexportés ici
 from ..base import CORPS_MAX
@@ -683,7 +683,26 @@ def analyser_mail(raw, moi=None, attachments=None):
         "images": images, "repond_a_ref": None, "destinataires": destinataires_mail(raw),
         "classification": raw.get("inferenceClassification") or None,
         "classe_source": classe_source(raw.get("inferenceClassification")),
+        "reponse_reunion": reponse_reunion(raw),
     }
+
+
+_TYPES_REPONSE = {"accepted": "accepted", "declined": "declined", "tentativelyaccepted": "tentative",
+                  "meetingaccepted": "accepted", "meetingdeclined": "declined", "meetingtenativelyaccepted": "tentative",
+                  "meetingtentativelyaccepted": "tentative"}
+
+
+def reponse_reunion(raw):
+    """Answer to a meeting invitation (pur, visum#88): an item of `@odata.type` `eventMessageResponse` ->
+    `accepted` | `declined` | `tentative` (from `responseType` or `meetingMessageType` when Graph returns them, else
+    the subject prefix), `unknown` when none tells; None for any other mail."""
+    if (raw or {}).get("@odata.type") != "#microsoft.graph.eventMessageResponse":
+        return None
+    for champ in ("responseType", "meetingMessageType"):
+        t = _TYPES_REPONSE.get(str(raw.get(champ) or "").lower())
+        if t:
+            return t
+    return regles.reponse_reunion_objet(raw.get("subject")) or "unknown"
 
 
 def classe_source(inference):

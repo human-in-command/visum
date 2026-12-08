@@ -1386,6 +1386,36 @@ _RE_AUTOMATE = re.compile(r"(no[-_.]?reply|do[-_.]?not[-_.]?reply|notifications?
 JOURS_PARTICIPATION = 120
 
 
+# Answers to a meeting invitation (visum#88). The subject prefixes Outlook writes, English and French, recognise an
+# answer collected before `message.meeting_response` existed; a space or a no-break space may precede the colon.
+PREFIXES_REPONSE_REUNION = {"accepted": ("accepted", "accepté"), "declined": ("declined", "refusé"),
+                            "tentative": ("tentative", "tentatively accepted", "provisoire",
+                                          "accepté provisoirement")}
+REPONSES_REUNION = ("accepted", "declined", "tentative", "unknown")
+_RE_PREFIXE_REUNION = re.compile(r"^\s*([^:\uff1a]{1,40}?)[\s\u00a0\u202f]*[:\uff1a]")
+
+
+def reponse_reunion_objet(objet):
+    """Kind of meeting answer read from a subject prefix (`accepted` | `declined` | `tentative`), or None (pure)."""
+    m = _RE_PREFIXE_REUNION.match(objet or "")
+    if not m:
+        return None
+    prefixe = m.group(1).strip().lower()
+    return next((k for k, v in PREFIXES_REPONSE_REUNION.items() if prefixe in v), None)
+
+
+def reponse_reunion_nue(message):
+    """A meeting answer without a comment (pure, visum#88): a mail marked `meeting_response` at collection, or, when
+    the mark is absent (collected before it existed), a mail whose subject starts with an answer prefix; and in both
+    cases an empty body. A bare answer writes nothing: it never needs the owner, whatever urgency rule matches its
+    sender. An answer with a comment is an ordinary message."""
+    if (message.get("corps_texte") or "").strip():
+        return False
+    if message.get("meeting_response") in REPONSES_REUNION:
+        return True
+    return message.get("canal_type") == "conversation_mail" and reponse_reunion_objet(message.get("objet")) is not None
+
+
 def est_automate(nom, mail):
     """Adresse ou nom d'un automate reconnu (noreply, notification, newsletter, mailer-daemon...) (pur)."""
     return bool(_RE_AUTOMATE.search(" ".join(x for x in (nom, mail) if x)))
