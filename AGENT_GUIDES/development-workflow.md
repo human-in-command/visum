@@ -1,10 +1,10 @@
 # Development Workflow: Issues, Worktrees, Merging, and Leak Gate
 
-How a change moves from an issue to `main` and then to GitHub. External contributors follow the fork-and-PR checklist in [CONTRIBUTING.md](../CONTRIBUTING.md#pull-request-checklist); this guide covers tracking, the agentic worktree flow, local merging, and the leak gate.
+How a change moves from an issue to `main` and then to GitHub. External contributors follow the fork-and-PR checklist in [CONTRIBUTING.md](../CONTRIBUTING.md#pull-request-checklist); this guide covers tracking, the agentic worktree flow, the branch, pull request, and CI flow, the protection of `main`, and the leak gate.
 
 ## Source of Truth and Issue Tracking
 
-- GitHub (`human-in-command/visum`) is the single source of truth. Local `main` tracks `origin/main`.
+- GitHub (`human-in-command/visum`) is the single source of truth. Local `main` tracks `origin/main`; it is never committed to directly.
 - Bugs, features, and tasks are tracked in [GitHub Issues](https://github.com/human-in-command/visum/issues), following the [Human in Command contribution guide](https://github.com/human-in-command/.github/blob/main/CONTRIBUTING.md) and [AI contribution policy](https://github.com/human-in-command/.github/blob/main/AI_POLICY.md).
 - Before starting work, sync local `main` and check recent history so work is not duplicated:
 
@@ -35,23 +35,40 @@ How a change moves from an issue to `main` and then to GitHub. External contribu
   ```
 
   Never include private tracker IDs, internal hostnames, or personal data in commit messages.
-- Before handing over a branch, run the isolated unit test suite ([engineering](engineering.md#pure-unit-testing)) and `python3 tools/leak_gate.py check --range main..HEAD`.
+- Before opening the pull request, run only the fast checks you need (for example `python3 tools/leak_gate.py check --range main..HEAD`). The full unit suite runs in CI; the local full run is optional and not required for agent batches.
+
+## Branch, Pull Request, and CI (Trunk-Based)
+
+`main` is the trunk and only moves through a pull request. This replaces the former "local merge, evening push" routine for agent batches.
+
+1. **Branch**: one issue, one branch, one worktree (see above).
+2. **Commit and push**: commit on the branch with the `#N:` prefix, then `git push -u origin <topic>`. The `pre-push` leak gate runs on every push.
+3. **Open the pull request** against `main` with `Closes #N`. The repository template (`.github/pull_request_template.md`) asks for the issue, the CI result, the leak gate result, and a proposed changelog line. Run `python3 tools/leak_gate.py text` on the title and body first, and state any deviation from the issue.
+
+   ```bash
+   gh pr create --base main --title "#N: <summary>" --body-file <body.md>
+   ```
+
+4. **Follow CI**: `gh pr checks <n> --watch`. If it is red, read `gh run view --log-failed`, fix on the branch, and push again.
+5. **Review and merge**: the maintainer (project owner role) reviews the diff and CI result, requests changes on the pull request, and merges on GitHub. **An agent never merges its own pull request**, and does not edit `CHANGELOG.md` (it proposes a line in the PR body).
+6. **Clean up** after the merge: `git worktree remove .worktrees/<topic>` and `git branch -d <topic>` (use `-D` after a squash merge).
+
+### Protection of `main`
+
+The `protect-main` ruleset enforces this on GitHub:
+
+- A pull request is required; direct pushes to `main` are refused.
+- The required status check is `Fast CI (ubuntu-latest, Python 3.12)` (job `test` in `.github/workflows/ci.yml`: syntax check, leak gate, offline unit suite, CLI smoke test), and the branch must be up to date with `main`.
+- Only squash or rebase merges are allowed.
+- No force-push, no deletion of `main`, and no bypass.
+
+The job name is a contract: renaming it in `ci.yml` breaks the required check, so change the ruleset in the same step. Keep CI fast (stdlib only, no network, no database server) so it can stay required on every pull request.
 
 ## Merging and Publication
 
-- **Internal work and agent batches (no PR)**: a task session commits on its worktree branch and does **not** merge or push unless explicitly instructed. It reports the branch, commit SHA, and verification results. The maintainer reviews and fast-forward merges locally into `main`:
-
-  ```bash
-  git switch main
-  git merge --ff-only <topic>
-  git worktree remove .worktrees/<topic>
-  git branch -d <topic>
-  ```
-
-  (Rebase `<topic>` onto `main` first if `main` moved.)
-- **Batched evening push**: local commits and local merges into `main` happen freely; push to `origin/main` in a batch (typically in the evening, or according to any publication window set in `AGENT.local.md`).
-- **External contributors**: open a pull request from a fork referencing `Closes #N`; it is reviewed and merged on GitHub.
-- Never force-push `main`. Never push on behalf of a human without explicit approval.
+- **Agent batches and internal work**: always the branch, pull request, and CI flow above. A task session reports the pull request number and the CI state, and does not merge.
+- **External contributors**: open a pull request from a fork referencing `Closes #N`; it follows the same checks and is merged on GitHub.
+- Never force-push `main`. Never push on behalf of a human without explicit approval. Publication windows set in `AGENT.local.md` still apply to what is pushed.
 
 ## Leak Gate
 
