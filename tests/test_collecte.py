@@ -5,6 +5,31 @@ from datetime import datetime, timezone
 from assistant import collecte, sauvegarde
 
 
+class TestLigneCurseurs(unittest.TestCase):
+    """visum#1: the account's own cursor row wins over a legacy row (`compte_id` = 0), whatever their order."""
+    ANCIENNE = {"compte_id": 0, "valeur": '{"mails_vus": ["m1"]}', "maj_le": "2026-01-05T08:00:00Z"}
+    ACTIVE = {"compte_id": 7, "valeur": '{"mails_vus": ["m1", "m2"]}', "maj_le": "2026-12-08T11:58:00Z"}
+
+    def test_ligne_du_compte_avant_la_ligne_heritee(self):
+        for lignes in ([self.ANCIENNE, self.ACTIVE], [self.ACTIVE, self.ANCIENNE]):
+            self.assertIs(collecte.choisir_ligne_curseurs(lignes, 7), self.ACTIVE)
+
+    def test_repli_sur_la_ligne_heritee(self):
+        self.assertIs(collecte.choisir_ligne_curseurs([self.ANCIENNE], 7), self.ANCIENNE)
+        self.assertIs(collecte.choisir_ligne_curseurs([self.ANCIENNE, self.ACTIVE], 0), self.ANCIENNE)
+        self.assertIs(collecte.choisir_ligne_curseurs([self.ANCIENNE, self.ACTIVE], None), self.ANCIENNE)
+
+    def test_ligne_d_un_autre_compte_ignoree(self):
+        self.assertIsNone(collecte.choisir_ligne_curseurs([self.ACTIVE], 8))
+        self.assertIsNone(collecte.choisir_ligne_curseurs([], 7))
+
+    def test_valeur(self):
+        self.assertEqual(collecte.valeur_curseurs(self.ACTIVE), {"mails_vus": ["m1", "m2"]})
+        self.assertEqual(collecte.valeur_curseurs(None), {})
+        self.assertEqual(collecte.valeur_curseurs({"valeur": "not json"}), {})
+        self.assertEqual(collecte.valeur_curseurs({"valeur": None}), {})
+
+
 class TestNature(unittest.TestCase):
     def test_machines(self):
         self.assertEqual(collecte.nature_auteur("Microsoft Teams", "noreply@email.teams.microsoft.com"), "machine")

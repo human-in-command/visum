@@ -20,9 +20,31 @@ def titulaire(con):
     return (depot.reglage(con, "titulaire_nom") or "").strip() or i18n.t("accueil.titulaire_defaut")
 
 
-def role(nom):
-    """Le rôle en quelques lignes, au nom du titulaire (pur)."""
-    return [i18n.t("accueil.role.%d" % i, nom=nom) for i in range(1, 12)]
+RACINE_INSTALLATION = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))    # dossier qui contient le paquet `assistant`
+
+
+DEPOT_URL = "https://github.com/human-in-command/visum"
+DOCS = {"readme": "README.md", "agents": "AGENTS.md", "guide": "guides/ASSISTANT.md"}
+
+
+def chemins_docs(racine=None, existe=os.path.isfile, version=None):
+    """Référence de chacun des trois documents cités par le rôle (pur : racine et test d'existence injectés).
+    Le fichier existe sous la racine d'installation : son chemin absolu ; sinon (installation par wheel) son URL GitHub
+    figée sur la version installée."""
+    if version is None:
+        from visum import __version__ as version
+    racine = os.path.abspath(racine or RACINE_INSTALLATION)
+    sortie = {}
+    for cle, rel in DOCS.items():
+        chemin = os.path.join(racine, *rel.split("/"))
+        sortie[cle] = chemin if existe(chemin) else "%s/blob/v%s/%s" % (DEPOT_URL, version, rel)
+    return sortie
+
+
+def role(nom, racine=None, existe=os.path.isfile, version=None):
+    """Le rôle en quelques lignes, au nom du titulaire ; les documents sont cités par chemin absolu ou, à défaut, par URL (pur)."""
+    docs = chemins_docs(racine, existe, version)
+    return [i18n.t("accueil.role.%d" % i, nom=nom, **docs) for i in range(1, 12)]
 
 
 def complement_local(conf, avertir=None):

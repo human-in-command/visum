@@ -298,8 +298,9 @@ def cmd_etat(con, args, ctx):
         passes.append({"id": p["id"], "debut": temps.heure_locale(p["debut"]), "duree_s": duree, "mode": p["mode"],
                        "genre": "teams" if p["connecteur"].endswith(":teams") else "mails",
                        "nouveaux": p["nouveaux"], "erreurs": (p["erreurs"] or "")[:200] or None})
-    curseurs = collecte.lire_curseurs(con, registre.systeme())
-    ligne = depot.un(con, "SELECT maj_le FROM curseur WHERE systeme=? AND cle='etat'", (registre.systeme(),))
+    systeme = registre.systeme()
+    ligne = collecte.ligne_curseurs(con, systeme, collecte.compte_actif(con, ctx.conf, systeme))
+    curseurs = collecte.valeur_curseurs(ligne)
     resume = {"mails_vus": len(curseurs.get("mails_vus") or []), "chats": len(curseurs.get("chats") or {}),
               "canaux_equipe": len(curseurs.get("canaux_equipe") or {}),
               "evenements": len(curseurs.get("agenda") or {}),
