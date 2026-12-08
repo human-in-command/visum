@@ -6,7 +6,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from assistant import collecte
-from assistant.noyau import lecture, points, temps
+from assistant.noyau import lecture, points, regles, temps
 
 
 def _ancien_point_du_jour(dt_utc, tolerance_min=12):
@@ -171,6 +171,21 @@ class TestScopes(unittest.TestCase):
         self.assertEqual(points.accepte("12:30", self.tab), "12h30")
         self.assertEqual(points.accepte("8h", self.tab), "8h")
         self.assertIsNone(points.accepte("21:00", self.tab))
+
+
+class TestPlannerOutsideTheGlobalWindow(unittest.TestCase):
+    def _etat(self, **kw):
+        e = {"maintenant": "2026-12-13T18:05:00Z", "messages_nouveaux": [], "messages_reportes": [],
+             "reveil_ouvert": None, "reveil_titulaire_ouvert": None, "point_du_jour": "19h", "points_emis": [],
+             "hors_creneau": True, "calme_min": regles.CALME_MIN, "report_max_min": regles.REPORT_MAX_MIN,
+             "en_attente_pour_point": {"non_urgents": 4}, "sante": {}}
+        e.update(kw)
+        return e
+
+    def test_no_checkpoint_out_of_window_unless_the_space_window_allows_it(self):
+        self.assertEqual(regles.planifier(self._etat())["reveils"], [])
+        r = regles.planifier(self._etat(point_hors_creneau=True))["reveils"]
+        self.assertEqual([x["motif"] for x in r], ["point"])
 
 
 if __name__ == "__main__":

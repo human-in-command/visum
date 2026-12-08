@@ -1681,6 +1681,7 @@ def _transaction_lot(con, ctx, connecteur, resultat, erreur, mode, a_sec, passe_
                     "points_emis": _points_emis(con, now, famille), "hors_creneau": not creneau,
                     "sante": _etat_sante(con, connecteur, now, famille, statuts, genre) if creneau else {}}
             ids_lecture = []
+            etat["point_hors_creneau"] = bool(creneau_point and not creneau)      # visum#30 : fenêtre de l'espace
             if creneau_point and point and point not in etat["points_emis"]:
                 from . import services_lecture, services_triage
                 paires = du_point(services_triage.liste(con), point, now, _horaires_comptes(con))    # visum#30

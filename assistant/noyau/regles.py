@@ -1288,9 +1288,11 @@ def planifier(etat):
             detail += i18n.t("msg.regles.wakeup_reactive", n=sans_calme[motif])
         sortie.append({"motif": motif, "message_ids": [m["id"] for m in msgs], "fusionner_dans": cible,
                        "detail": detail})
-    # visum#30 : le point de reprise passe avant la coupure hors créneau. La collecte ne remplit
-    # `en_attente_pour_point` que dans la fenêtre de l'espace du compte (un point personnel à 19:00 un dimanche) ;
-    # sans fenêtre d'espace, c'est le créneau global : rien ne change.
+    # visum#30 : hors créneau, pas de point de reprise, sauf `point_hors_creneau` : la collecte le pose quand la passe
+    # est hors du créneau global mais dans la fenêtre de l'espace de son compte (un point personnel à 19:00 un dimanche).
+    if etat.get("hors_creneau") and not etat.get("point_hors_creneau"):
+        return {"reveils": sortie, "reportes": reportes}
+
     point = etat.get("point_du_jour")
     if point and point not in (etat.get("points_emis") or []):
         att = etat.get("en_attente_pour_point") or {}
