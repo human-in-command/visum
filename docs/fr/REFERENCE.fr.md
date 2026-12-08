@@ -75,7 +75,7 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
    **Alerte de ton d'un brouillon (`tone_check`)** : contrôle de forme non bloquant et indépendant de la langue, exécuté à `preflight confirm` (actions `message` et `mail`, hors `notes`) et à `propose`. Mesure les traits structurels et typographiques (puces, `:` suivi d'une liste, gras, titres, `;`, `!`, émojis, longueur relative) par rapport aux messages du titulaire (`sender = owner`) dans le même type de discussion, avec un repli bayésien quand l'historique est mince et les règles `style_titulaire` validées. Rend `tone_check` (`score`, `threshold`, `alert`, `features`, `contributions`, `sample_size`), émet un avertissement d'une ligne si `alert` vaut `true` (et l'ajoute à la carte de proposition) et stocke le JSON sur `proposition.tone_check` (migration 27) afin que les issues de proposition permettent de calibrer le seuil (`ALERT_THRESHOLD`). Module pur : `assistant/noyau/tone.py`.
 7. **Une session neuve part de la base seule** : `visum welcome [--short]` (rôle, phase, interrupteur, mode d'accord
    (`approval_verify` : `[approval] verify`), mandats en langage clair, réveils, à-traiter, décisions, leçons, personnes clés, styles à valider, envois incertains, règles d'urgence,
-   mode d'emploi du pre-flight, plus le champ facultatif `history` à partir de 3 versions hors `--short`). Lecture pure. Le titulaire y est nommé par son compte (`/me`, réglage `titulaire_nom`
+   mode d'emploi du pre-flight, plus le champ facultatif `history` à partir de 3 versions hors `--short`). Quand la version installée est plus récente que la dernière accueillie stockée dans `reglage` (`version_vue`), il ajoute la section `new_since` (liens GitHub de comparaison et de note de version, plus jusqu'à 15 titres de PR issus de `git log vA..vB --format=%s` dans un clone git local : types `feat`, `fix`, `perf` et tout `!` cassant en tête, sans aucun appel réseau). `welcome` met à jour `version_vue` une fois par version ; `welcome --short` affiche une ligne de rappel sans écrire en base. Module pur : `assistant/noyau/nouveautes.py`. Le titulaire y est nommé par son compte (`/me`, réglage `titulaire_nom`
    posé par la collecte), jamais par une constante.
 
 ## Utiliser la CLI
@@ -95,7 +95,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 
 | Besoin | Commandes |
 |---|---|
-| Où en est-on | `state` (droits réels du jeton, collecte, mandats, réveils), `to-handle [--checkpoint [8h\|13h\|17h]]` (lecture pure), `checkpoint close [--checkpoint 8h\|13h\|17h]` |
+| Où en est-on | `state` (version installée et dernière version accueillie, droits réels du jeton, collecte, mandats, réveils), `to-handle [--checkpoint [8h\|13h\|17h]]` (lecture pure), `checkpoint close [--checkpoint 8h\|13h\|17h]` |
 | Après un réveil | `wakeup show N` (premier appel ; motif `owner` : les messages du titulaire dans le chat de notes, texte intégral, à qui répondre par `send --message ID --text …`, marqué), `wakeup close N --follow-up acted\|nothing [--messages ignored\|closed\|…] [--dry-run]` (rend `open_messages` ; avec `--messages`, qualifie dans la même passe les messages encore ouverts du réveil avec les statuts et l'historique de `message qualify --status` et le motif `wakeup_closed`, réversible par message ; sur un réveil `checkpoint` : clôt aussi le point), `wakeup list` |
 | Lire | `message show ID [--fresh]`, `message search TEXTE`, `attachment read ID`, `context message\|person\|case ID` |
 | Qualifier | `message qualify ID --status … --topic … --case … --retry …`, `message backfill-bursts [--dry-run] [--apply]` (lecture par défaut ; avec `--apply`, clôt en `sent` avec le motif `burst_of_send #ID` les messages `proposed` d'une rafale restés ouverts après un envoi réussi) |
@@ -127,6 +127,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 `mode show|matrix`, `mandate list|suggestions`, `register show|summary`, `candidates`, `proposal list|show`, `channel list`, `channel reactive`,
 `report deliveries --reading`, `approval list`, `urgency list`, `auto state`, `phase show`, `collection state`…) est rejouable
 à l'infini : aucune écriture en base. Exceptions voulues, les seules :
+- `welcome` (hors `--short`) : enregistre la version installée dans `reglage` (`version_vue`) une fois quand elle change ; `welcome --short` reste en lecture pure ;
 - `wakeup show N` : le premier appel écrit « pris en compte » (`acknowledged_at`) ;
 - `attachment read ID` : télécharge le fichier et écrit `read_at`. **Mail** : pièce `fileAttachment` du message. **Chat Teams** : fichier
   partagé (pièce `reference`) lu par `GET /me/chats/{chat}/messages/{msg}` → `attachments[].contentUrl` → `GET /shares/u!{lien}/driveItem` →
@@ -590,7 +591,7 @@ assistant/noyau/               cœur pur (aucune entrée-sortie) :
                                  regles.py, preflight.py, mail.py, agenda.py, chat.py, membres.py,
                                  reactions.py, echanges.py, style.py, tone.py, recherche.py, qualification.py,
                                  apprentissage.py, fusion.py, inventaire.py, routage.py, espaces.py,
-                                 emetteur.py, texte.py, temps.py, noms.py, versions.py
+                                 emetteur.py, texte.py, temps.py, noms.py, versions.py, nouveautes.py
 assistant/connecteurs/         __init__.py (espaces, comptes, connecteur d'un compte), base.py (contrat),
                                registre.py (connecteurs connus, connecteur par défaut)
 assistant/connecteurs/m365/    auth, connexion, graph, analyse (pur), connecteur

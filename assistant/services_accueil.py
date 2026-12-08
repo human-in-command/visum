@@ -1,14 +1,16 @@
 """Commande d'accueil (lot N6) : `visum welcome [--short]`.
 
 Une session d'assistant neuve part de la base seule : tout ce qu'elle doit lire en entrée, tiré de la base, sans fichier
-(hors le rôle en quelques lignes, fixe, qui renvoie à README.md et à AGENTS.md, plus un complément local facultatif : `[welcome] extra_file`). Lecture pure.
+(hors le rôle en quelques lignes, fixe, qui renvoie à README.md et à AGENTS.md, plus un complément local facultatif : `[welcome] extra_file`).
+Hors `--short`, enregistre la dernière version accueillie (`reglage.version_vue`) une fois par version ; `--short` est en lecture pure.
 Aucun nom en dur : le titulaire est nommé par son compte (`/me`, réglage `titulaire_nom` posé par la collecte).
 """
 import os
+import subprocess
 from datetime import timedelta
 
 from . import i18n, services_memoire as mem
-from .noyau import depot, preflight as pfl, temps
+from .noyau import depot, nouveautes, preflight as pfl, temps
 
 p = mem.p
 
@@ -172,9 +174,61 @@ def ligne_apprentissage(con, ctx, court=False):
     return services_apprentissage.bloc_proactif(con, ctx, seulement_si_du=False, court=court)
 
 
+def version_installee():
+    """Version installée de Visum (sans préfixe `v`)."""
+    from visum import __version__
+    return nouveautes.normaliser_version(__version__)
+
+
+def titres_git(version_vue, version_courante, racine=None):
+    """Sujets des commits locaux (`git log vA..vB --format=%s`) quand l'installation est un clone git.
+    Aucun appel réseau ; rend None hors clone git ou si les tags ne sont pas disponibles localement."""
+    dossier = os.path.abspath(racine or RACINE_INSTALLATION)
+    if not os.path.exists(os.path.join(dossier, ".git")):
+        return None
+    tag_a = nouveautes.tag_version(version_vue)
+    tag_b = nouveautes.tag_version(version_courante)
+    if not tag_a or not tag_b:
+        return None
+    try:
+        res = subprocess.run(
+            ["git", "log", "%s..%s" % (tag_a, tag_b), "--format=%s"],
+            cwd=dossier,
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if res.returncode != 0:
+        return None
+    return res.stdout.splitlines()
+
+
+def gerer_version_vue(con, court, par="assistant", lire=None, ecrire=None, lire_git=None, version=None):
+    """Construit la section `nouveautes` si la version installée est plus récente que la dernière accueillie,
+    puis met à jour `reglage.version_vue` hors `--short` (seulement si la version change)."""
+    lire = lire or depot.reglage
+    ver_inst = nouveautes.normaliser_version(version or version_installee())
+    ver_vue = nouveautes.normaliser_version(lire(con, nouveautes.CLE_VERSION_VUE))
+    bloc = None
+    if nouveautes.est_plus_recente(ver_inst, ver_vue):
+        titres = (lire_git or titres_git)(ver_vue, ver_inst)
+        bloc = nouveautes.section(ver_vue, ver_inst, titres=titres, court=court)
+    if not court and ver_inst and ver_vue != ver_inst:
+        if ecrire is not None:
+            ecrire(con, nouveautes.CLE_VERSION_VUE, ver_inst, par)
+        else:
+            with depot.transaction(con):
+                depot.poser_reglage(con, nouveautes.CLE_VERSION_VUE, ver_inst, par=par)
+    return bloc
+
+
 def cmd_accueil(con, args, ctx):
     court = bool(args.get("court"))
     maintenant = ctx.maintenant()
+    bloc_nouveautes = gerer_version_vue(con, court, par=ctx.par)
     reveils = depot.tous(con, "SELECT * FROM reveil WHERE suite IS NULL ORDER BY id")
     incertains = depot.tous(con, "SELECT id, type, le, canal_id, message_id FROM envoi WHERE simule=0 AND http IS NULL AND "
                                  "ref_message IS NULL ORDER BY id")
@@ -189,6 +243,7 @@ def cmd_accueil(con, args, ctx):
     texte_role = role(titulaire(con)) + complement_local(ctx.conf, ctx.avertissements.append)
     sortie = {
         "titulaire": titulaire(con),
+        **({"nouveautes": bloc_nouveautes} if bloc_nouveautes is not None else {}),
         "role": (texte_role[:4] + texte_role[11:]) if court else texte_role,   # le complément local reste en court
         "phase": depot.reglage(con, "phase"),
         "interrupteur_auto": i18n.t("accueil.interrupteur_coupe") if depot.reglage(con, "auto_suspendu") == "1" else i18n.t("accueil.interrupteur_actif"),

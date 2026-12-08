@@ -10,8 +10,11 @@
 ## Entrer en session
 
 - `visum welcome` : tout ce qu'il faut lire, tiré de la base (mandats, décisions, leçons, personnes clés,
-  styles à valider, envois incertains, mode d'emploi du pre-flight).
-- `visum state` : droits réels du jeton, état de la collecte, interrupteur.
+  styles à valider, envois incertains, mode d'emploi du pre-flight). Après une mise à jour, lire la section
+  `new_since` (Nouveautés : liens de comparaison et note de version, plus titres des PR récentes dans un clone git)
+  pour prendre en compte les nouvelles commandes et comportements ; `visum welcome --short` affiche une ligne de rappel
+  sans mettre à jour la version vue.
+- `visum state` : version installée et dernière version accueillie, droits réels du jeton, état de la collecte, interrupteur.
 - `visum to-handle` : ce qui attend.
 
 ## Parler avec le titulaire
