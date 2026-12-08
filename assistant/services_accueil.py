@@ -20,9 +20,20 @@ def titulaire(con):
     return (depot.reglage(con, "titulaire_nom") or "").strip() or i18n.t("accueil.titulaire_defaut")
 
 
-def role(nom):
-    """Le rôle en quelques lignes, au nom du titulaire (pur)."""
-    return [i18n.t("accueil.role.%d" % i, nom=nom) for i in range(1, 12)]
+RACINE_INSTALLATION = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))    # dossier qui contient le paquet `assistant`
+
+
+def chemins_docs(racine=None):
+    """Chemins absolus des trois documents cités par le rôle, calculés depuis l'emplacement du paquet (pur)."""
+    racine = os.path.abspath(racine or RACINE_INSTALLATION)
+    return {"readme": os.path.join(racine, "README.md"), "agents": os.path.join(racine, "AGENTS.md"),
+            "guide": os.path.join(racine, "guides", "ASSISTANT.md")}
+
+
+def role(nom, racine=None):
+    """Le rôle en quelques lignes, au nom du titulaire ; les documents sont cités par chemin absolu (pur)."""
+    docs = chemins_docs(racine)
+    return [i18n.t("accueil.role.%d" % i, nom=nom, **docs) for i in range(1, 12)]
 
 
 def complement_local(conf, avertir=None):
