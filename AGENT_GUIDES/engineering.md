@@ -13,7 +13,7 @@ How code is organized in Visum, where each kind of logic belongs, and how to tes
 | `assistant/` | CLI parser (`cli.py`), command handlers (`services_*.py`), collection (`collecte.py`), approvals (`paroles.py`), notifications/bridge (`notification.py`, `pont.py`), error catalogue (`erreurs.py`), i18n (`i18n.py`, `locales/`), platform helpers (`plateforme.py`) | [docs/REFERENCE.md](../docs/REFERENCE.md) |
 | `bin/` | Local CLI launchers (`bin/visum`, `bin/visum.cmd`) | [deployment](deployment.md) |
 | `systemd/`, `plateforme/` | Native schedulers: Linux systemd user units (`systemd/`), macOS LaunchAgents (`plateforme/macos/`), Windows Task Scheduler + ACLs (`plateforme/windows/`) | [deployment](deployment.md), [docs/PLATFORMS.md](../docs/PLATFORMS.md) |
-| `tools/` | `tools/leak_gate.py` and `tools/leak-gate-allow.txt`; `tools/update_runtime.py` (runtime checkout update) | [development-workflow](development-workflow.md), [deployment](deployment.md) |
+| `tools/` | `tools/leak_gate.py` and `tools/leak-gate-allow.txt`; `tools/update_runtime.py` (runtime checkout update); `tools/release_notes.py` (PR title check, type labels, `changelog.json`) | [development-workflow](development-workflow.md), [deployment](deployment.md), [release](release.md) |
 | `tests/` | Offline pure `unittest` suite and isolation/doc/i18n/error guards | [Pure Unit Testing](#pure-unit-testing) |
 | `guides/`, `docs/`, `site/` | Assistant conduct guide (`guides/ASSISTANT.md`), EN/FR documentation (`docs/`), showcase site (`site/`) | [AGENTS.md](../AGENTS.md) |
 
@@ -80,6 +80,7 @@ Built-in guards that run inside the unit test suite (fix failures at the root, n
 | `tests/test_commandes_citees.py`, `tests/test_commandes_publiques.py` | Every cited `visum` command parses with the real CLI parser, every cited repo path exists, `docs/ERRORS.md` matches the catalogue |
 | `tests/test_leak_gate.py` | Leak-gate rule engine and allowlist behavior |
 | `tests/test_update_runtime.py` | Runtime update decisions: target choice, fast-forward only, CI-green gate |
+| `tests/test_release_notes.py` | PR title normalization, `## Breaking` check, label plan, and `changelog.json` assembly |
 
 ## Change Discipline
 

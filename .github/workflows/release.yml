@@ -124,13 +124,40 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: read
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
       - name: Download all release artifacts
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: dist-*
           path: dist
           merge-multiple: true
+
+      - name: Generate machine-readable changelog.json
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAG_INPUT: ${{ inputs.tag }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION="$GITHUB_REF_NAME"
+          elif [[ -n "$TAG_INPUT" ]]; then
+            VERSION="$TAG_INPUT"
+          else
+            VERSION="$(python -c 'import tomllib; print("v" + tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          fi
+          python tools/release_notes.py build \
+            --version "$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            --output dist/changelog.json
+          cat dist/changelog.json
 
       - name: Generate complete SHA256SUMS.txt
         working-directory: dist
