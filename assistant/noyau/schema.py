@@ -888,6 +888,25 @@ def _migration_30(con):
 MIGRATIONS[30] = _migration_30
 
 
+def _migration_31(con):
+    """Rename legacy link systems (deduced from link types) to `bridge` / `tracker` and drop exact duplicates
+    (visum#105). Idempotent."""
+    from ..connecteurs import registre
+    from . import liens
+    lignes = [tuple(r) for r in con.execute(
+        "SELECT id, objet_table, objet_id, systeme, type, valeur, libelle FROM lien ORDER BY id"
+    ).fetchall()]
+    connus = set(liens.SYSTEMES_FIXES) | set(registre.noms())
+    ren, doublons = liens.plan_migration(lignes, connus)
+    for lid in doublons:
+        con.execute("DELETE FROM lien WHERE id = ?", (lid,))
+    for ancien, nouveau in sorted(ren.items()):
+        con.execute("UPDATE lien SET systeme = ? WHERE systeme = ?", (nouveau, ancien))
+
+
+MIGRATIONS[31] = _migration_31
+
+
 # ---------------------------------------------------------------- recognising a database (pure)
 _CREATE_TABLE = re.compile(r'CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?', re.IGNORECASE)
 
