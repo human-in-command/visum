@@ -1383,6 +1383,7 @@
   "msg.registre.unknown_connector": "connecteur inconnu : « {connector} » (connus : {known})",
   "msg.sauvegarde.corrupt_copy": "copie corrompue (integrity_check : {detail}), non gardée",
   "msg.sauvegarde.no_file": "base sans fichier : sauvegarde impossible",
+  "msg.services_recherche.coverage_partial": "couverture locale partielle ({details}) ; avant cette date, interroger la source (`mail search`)",
   "msg.services_recherche.disabled": "recherche désactivée ([recherche] actif = 0)",
   "msg.services_recherche.empty_index": "index vide (`{prog} search index`)",
   "msg.services_recherche.empty_query": "texte de recherche vide",
