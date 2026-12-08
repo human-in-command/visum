@@ -17,6 +17,8 @@ TYPES_RETENUS = frozenset({"feat", "fix", "perf"})
 
 _VERSION_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(.*)$", re.IGNORECASE)
 _TITRE_RE = re.compile(r"^(?P<type>[a-z]+)(?P<bang>!)?:\s+(?P<reste>.+)$")
+_SUFFIXE_PR_RE = re.compile(r"\s+\(#\d+\)$")
+_ISSUE_PAREN_RE = re.compile(r"\(#\d+[^)]*\)")
 
 
 def normaliser_version(version):
@@ -67,9 +69,18 @@ def liens(version_vue, version_installee, depot_url=DEPOT_URL):
     }
 
 
+def nettoyer_titre(titre):
+    """Drop the trailing ` (#PR)` GitHub appends on squash-merge when the title already carries an issue in parentheses."""
+    brut = (titre or "").strip()
+    m = _SUFFIXE_PR_RE.search(brut)
+    if m and _ISSUE_PAREN_RE.search(brut[:m.start()]):
+        return brut[:m.start()].rstrip()
+    return brut
+
+
 def analyser_titre(titre):
     """Keep a normalized PR title if it is breaking (`!`) or of type `feat`/`fix`/`perf`; None otherwise."""
-    brut = (titre or "").strip()
+    brut = nettoyer_titre(titre)
     if not brut:
         return None
     m = _TITRE_RE.match(brut)
