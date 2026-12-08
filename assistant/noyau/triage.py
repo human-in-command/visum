@@ -1,0 +1,172 @@
+"""Derived processing state of a message (visum#24): pure, writes nothing, adds no column.
+
+`processing_state(message, conversation, context)` says why a message is open (or why it is not) and what it needs:
+`{state, cause, covered_by}`. One shared list (`services_triage.liste`) applies it for `to-handle`, `welcome`, the
+checkpoint and the wake-up planner, so they can no longer disagree.
+
+Precedence, from strongest to weakest: an explicit status (set by someone other than `code`, `to_reply` included), a
+case, a certain coverage, `to_confirm` (an uncertain coverage, decided by `regles.couverture_par_reponse` from #22),
+urgency, `informational`, `to_read`, `to_handle`. A closure written by `code` reads as a coverage
+(`handled_by_owner` / `handled_auto`).
+
+Inputs that later batches fill (empty until then, the precedence is already in place):
+- `context["niveau"]`: the follow-up level of the message (#26): `watch` -> `to_read`, `mute` -> `informational`;
+- `context["classe_source"]`: the source classification (#27): `other` from an unknown sender -> `informational`.
+"""
+import re
+
+from . import emetteur as em
+from . import regles
+
+A_TRAITER, A_VALIDER, A_CONFIRMER = "to_handle", "to_validate", "to_confirm"
+A_LIRE, INFORMATIF = "to_read", "informational"
+TRAITE_TITULAIRE, TRAITE_AUTO, CLOS = "handled_by_owner", "handled_auto", "closed"
+ETATS = (A_TRAITER, A_VALIDER, A_CONFIRMER, A_LIRE, INFORMATIF, TRAITE_TITULAIRE, TRAITE_AUTO, CLOS)
+VISIBLES = (A_TRAITER, A_VALIDER)               # the main to-handle list
+SECTIONS = (A_CONFIRMER, A_LIRE)                # their own sections in to-handle
+EN_ATTENTE = (A_TRAITER, A_CONFIRMER, A_LIRE)   # still waits for someone (wake-up planner)
+
+STATUTS_OUVERTS = ("nouveau", "a_lire", "a_repondre", "propose")
+STATUTS_TERMINAUX = ("envoye", "clos", "ignore")
+ETATS_DOSSIER_ACTIFS = ("ouvert", "attente_titulaire", "attente_tiers")
+CANAUX_GROUPE = ("chat_groupe", "canal_equipe")
+
+
+def _etat(state, cause, covered_by=None, **extra):
+    return dict({"state": state, "cause": cause, "covered_by": covered_by}, **extra)
+
+
+def role_titulaire(destinataires, adresses_titulaire):
+    """The owner's place among a mail's recipients (pur): `to`, `cc`, or None when the owner is not listed (or the
+    recipients are unknown). `destinataires` : [{mail, role}]."""
+    moi = {a.lower() for a in adresses_titulaire or ()}
+    roles = {d.get("role") for d in destinataires or () if (d.get("mail") or "").lower() in moi}
+    if "to" in roles:
+        return "to"
+    return "cc" if "cc" in roles else None
+
+
+def _terminal(message, context):
+    """State of a message whose stored status is `envoye`, `clos` or `ignore`."""
+    raison, par, statut = message.get("statut_raison"), message.get("statut_par"), message.get("statut")
+    couvrant = regles.couvrant_de_raison(raison)
+    if couvrant is not None:
+        return _etat(TRAITE_TITULAIRE, "covered_by_reply", couvrant)
+    envoi = _envoi_de_raison(raison)
+    modes = context.get("modes_envoi") or {}
+    if envoi is not None:
+        auto = modes.get(envoi) == "auto"
+        return _etat(TRAITE_AUTO if auto else TRAITE_TITULAIRE, "burst_of_send", None, send=envoi)
+    if statut == "envoye":
+        auto = (context.get("modes_envoi_message") or {}).get(message.get("id")) == "auto"
+        return _etat(TRAITE_AUTO if auto else TRAITE_TITULAIRE, "sent")
+    if par == "code" and context.get("reaction_titulaire"):
+        return _etat(TRAITE_TITULAIRE, "owner_reaction")
+    if par == "code":
+        return _etat(CLOS, "closed_by_code")
+    return _etat(CLOS, "explicit_status")
+
+
+_RE_RAISON_ENVOI = re.compile(r"^%s\s+#(\d+)\b" % regles.RAISON_RAFALE_ENVOI)
+
+
+def _envoi_de_raison(raison):
+    """Send id of a `burst_of_send #N` reason, or None."""
+    m = _RE_RAISON_ENVOI.match((raison or "").strip())
+    return int(m.group(1)) if m else None
+
+
+def _couverture(message, conversation, context):
+    """First certain coverage by a later reply, else the first uncertain one, else None (decision of #22)."""
+    canal_type = context.get("canal_type")
+    phrases = context.get("phrases") or ()
+    ordre = sorted(conversation or (), key=regles._cle_ordre)
+    debut = regles._cle_ordre(message)
+    incertaine = None
+    for r in ordre:
+        if regles._cle_ordre(r) <= debut or regles._emetteur_reponse(r) is None:
+            continue
+        d = regles.couverture_par_reponse(message, r, canal_type, ordre, phrases)
+        if d["decision"] == regles.COUVERTURE_CERTAINE:
+            return dict(d, couvrant=r["id"])
+        if d["decision"] == regles.COUVERTURE_INCERTAINE and incertaine is None:
+            incertaine = dict(d, couvrant=r["id"])
+    return incertaine
+
+
+def processing_state(message, conversation=(), context=None):
+    """Derived processing state of `message` (pur) -> `{"state", "cause", "covered_by"}` (+ `case`, `send`, `phrase`).
+
+    `message` : id, statut, statut_par / statut_raison / statut_le (its latest status row), recu_le, emetteur,
+    de_titulaire, auteur_personne_id, auteur_nom, auteur_mail, auteur_nature, urgence, dossier_id, dossier_etat,
+    role_titulaire (`to` | `cc` | None, mails). `conversation` : the messages of its conversation from the oldest open
+    one on (id, recu_le, emetteur, de_titulaire, statut, auteur_personne_id, corps_texte on replies).
+    `context` : canal_type, connus (ids of known people), titulaire_participe (the owner or the agent wrote in this
+    conversation), phrases (holding phrases), niveau (#26), classe_source (#27), modes_envoi ({send id: mode}),
+    modes_envoi_message ({message id: mode}), reaction_titulaire (bool)."""
+    context = context or {}
+    statut = message.get("statut")
+    if context.get("canal_type") == "notes" and statut in STATUTS_OUVERTS and em.est_de_titulaire(message):
+        return _etat(A_TRAITER, "owner_note")        # the owner talks to the agent in the notes chat
+    if regles._est_reponse(message):
+        return _etat(TRAITE_AUTO if message.get("emetteur") in em.DE_AGENT else TRAITE_TITULAIRE, "own_message")
+    if statut in STATUTS_TERMINAUX:
+        return _terminal(message, context)
+    explicite = message.get("statut_par") not in (None, "code")
+    # 1. explicit status (a proposal waits for the owner whoever wrote its status). An explicit status set BEFORE a
+    # reply that covers it with certainty is superseded by that reply, as the collection does (#22); set after, it wins.
+    if statut == "propose":
+        return _etat(A_VALIDER, "proposal")
+    c = _couverture(message, conversation, context)
+    certaine = c is not None and c["decision"] == regles.COUVERTURE_CERTAINE
+    if explicite and statut == "a_repondre" and not certaine:
+        return _etat(A_TRAITER, "explicit_to_reply")
+    if explicite and statut == "a_lire" and not certaine:
+        return _etat(A_LIRE, "explicit_to_read")
+    # 2. case
+    if message.get("dossier_id") is not None and message.get("dossier_etat") in ETATS_DOSSIER_ACTIFS:
+        return _etat(A_TRAITER, "case", case=message["dossier_id"], case_state=message["dossier_etat"])
+    # 3. certain coverage, 4. to_confirm
+    if certaine:
+        return _etat(TRAITE_TITULAIRE, c["cause"], c["couvrant"])
+    if c is not None:
+        extra = {"phrase": c["phrase"]} if c.get("phrase") else {}
+        return _etat(A_CONFIRMER, c["cause"], c["couvrant"], **extra)
+    # 5. urgency
+    if message.get("urgence") in ("immediate", "point"):
+        return _etat(A_TRAITER, "urgent")
+    connu = message.get("auteur_personne_id") is not None and message["auteur_personne_id"] in (context.get("connus") or ())
+    niveau = context.get("niveau")
+    groupe_muet = context.get("canal_type") in CANAUX_GROUPE and not context.get("titulaire_participe")
+    copie = message.get("role_titulaire") == "cc"
+    # 6. informational
+    if niveau == "mute":
+        return _etat(INFORMATIF, "mute")
+    if message.get("auteur_nature") in ("machine", "liste") or regles.est_automate(message.get("auteur_nom"),
+                                                                                   message.get("auteur_mail")):
+        return _etat(INFORMATIF, "automated_sender")
+    if not connu and context.get("classe_source") == "other":
+        return _etat(INFORMATIF, "promotion")
+    if not connu and copie:
+        return _etat(INFORMATIF, "copy_unknown_sender")
+    if not connu and groupe_muet:
+        return _etat(INFORMATIF, "group_unknown_sender")
+    # 7. to_read
+    if niveau == "watch":
+        return _etat(A_LIRE, "watch")
+    if copie:
+        return _etat(A_LIRE, "copy")
+    if groupe_muet:
+        return _etat(A_LIRE, "group_owner_silent")
+    if statut == "a_lire":
+        return _etat(A_LIRE, "to_read")
+    # 8. to_handle
+    return _etat(A_TRAITER, "known_sender" if connu else "first_contact")
+
+
+def compter(etats):
+    """{state: count} over every state (zeros included), from an iterable of `processing_state` results (pur)."""
+    sortie = {e: 0 for e in ETATS}
+    for e in etats:
+        sortie[e["state"]] += 1
+    return sortie

@@ -146,7 +146,7 @@
   "cli.metavar_commande": "<object> [verb]",
   "cli.metavar_verbe": "<verb>",
   "cli.erreur_prefixe": "error: {detail}",
-  "cmd.a-traiter": "open messages sorted by urgency then age; --checkpoint adds the check-in summary",
+  "cmd.a-traiter": "messages that need the owner (derived processing state), by urgency then age, with the to_confirm and to_read sections; --checkpoint adds the check-in summary",
   "cmd.accueil": "everything a fresh session must read from the database (role, mandates, wake-ups, decisions, lessons, pre-flight)",
   "cmd.agenda bloc lier": "link an assistant-placed block to the official invitation that replaces it (marks block for removal proposal)",
   "cmd.agenda bloc proposer-retrait": "log that removing the block was proposed to the owner (database write only)",
@@ -1818,5 +1818,8 @@
   "msg.services_collecte.backfill_covered_bad_date": "{option}: unreadable date {valeur} (expected e.g. 2026-11-01)",
   "msg.services_collecte.backfill_covered_bad_ids": "--messages: {valeur} is not a message id (expected e.g. 1043,1047)",
   "msg.services_collecte.backfill_covered_empty_window": "--since must be earlier than --before",
-  "msg.regles.closed_by_owner_replies": "{n} message(s) closed by your replies since {depuis}"
+  "msg.regles.closed_by_owner_replies": "{n} message(s) closed by your replies since {depuis}",
+  "arg.a-traiter.tous": "also list the hidden messages (informational, handled)",
+  "arg.a-traiter.pourquoi": "explain the derived state of these messages (open or not)",
+  "msg.services_triage.hidden": "hidden: {informatifs} informational, {traites} already handled by a reply (`{prog} to-handle --all`, `{prog} to-handle --why ID`)"
 }

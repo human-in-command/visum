@@ -166,13 +166,13 @@ class TestBasculeCLIEtMessages(_IsoleLangue):
         aide_en = cli.construire_parseur(commandes).format_help()
         self.assertIn("Personal assistant CLI", aide_en)
         self.assertIn("single JSON envelope output", aide_en)
-        self.assertIn("open messages sorted by urgency", aide_en)
+        self.assertIn("messages that need the owner", aide_en)
 
         i18n.configurer("fr")
         aide_fr = cli.construire_parseur(commandes).format_help()
         self.assertIn("L'assistant personnel du titulaire", aide_fr)
         self.assertIn("enveloppe JSON unique", aide_fr)
-        self.assertIn("messages non clos par urgence", aide_fr)
+        self.assertIn("messages qui attendent le", aide_fr)
 
     def test_cli_main_help_lit_config_et_env(self):
         with tempfile.TemporaryDirectory() as d:
