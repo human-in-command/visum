@@ -190,6 +190,28 @@ def texte_vers_html(texte):
     return "".join(sortie)
 
 
+_RE_PUCE_EN_TETE = re.compile(r"^- ", re.M)
+
+
+def _a_plat(texte):
+    """Forme d'avant visum#67 d'un corps HTML lu en lignes : puces « - » (venues des `<li>`) retirées, blancs fusionnés."""
+    return re.sub(r"\s+", " ", _RE_PUCE_EN_TETE.sub("", texte or "")).strip()
+
+
+def meme_corps(stocke, relu):
+    """Le corps relu à la source est-il celui stocké (pur) ? Un corps stocké à plat (sans retour à la ligne, écrit avant
+    que la conversion garde les lignes et les puces, visum#67) est comparé à la forme à plat du texte relu : un ancien
+    message ne paraît pas « modifié » parce que seul son format de stockage a changé. Un corps en texte brut gardait
+    ses tirets : la forme à plat sans retirer les puces est aussi admise."""
+    stocke, relu = stocke or "", relu or ""
+    if stocke == relu:
+        return True
+    if "\n" in stocke:
+        return False
+    a_plat = re.sub(r"\s+", " ", stocke).strip()
+    return a_plat in (_a_plat(relu), re.sub(r"\s+", " ", relu).strip())
+
+
 def sujet_de_bloc(sujet):
     """Objet d'un bloc posé par l'assistant : toujours marqué `[Bloc assistant]` en tête, une seule fois."""
     s = (sujet or "").strip()
