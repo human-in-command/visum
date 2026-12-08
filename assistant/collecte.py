@@ -1067,17 +1067,44 @@ def enregistrer_reactions(con, lot, resultat, now):
 # Curseurs, passes, état de santé
 # ======================================================================
 
-def lire_curseurs(con, systeme, compte_id=0):
-    cid = int(compte_id or 0)
-    r = depot.un(con, "SELECT valeur FROM curseur WHERE systeme=? AND compte_id=? AND cle='etat'", (systeme, cid))
-    if r is None and cid != 0:
-        r = depot.un(con, "SELECT valeur FROM curseur WHERE systeme=? AND compte_id=0 AND cle='etat'", (systeme,))
-    if r and r["valeur"]:
+def choisir_ligne_curseurs(lignes, compte_id=0):
+    """La ligne `etat` à lire parmi celles d'un système (pur) : celle du compte, sinon la ligne héritée
+    (`compte_id` = 0, d'avant le multi-comptes), sinon None. Jamais la ligne d'un autre compte (visum#1)."""
+    par_compte = {int(l["compte_id"] or 0): l for l in lignes}
+    return par_compte.get(int(compte_id or 0)) or par_compte.get(0)
+
+
+def valeur_curseurs(ligne):
+    """Les curseurs (dict) d'une ligne `etat`, {} si absente ou illisible (pur)."""
+    if ligne and ligne["valeur"]:
         try:
-            return json.loads(r["valeur"])
+            return json.loads(ligne["valeur"])
         except ValueError:
             return {}
     return {}
+
+
+def ligne_curseurs(con, systeme, compte_id=0):
+    """La ligne `etat` (compte_id, valeur, maj_le) du compte, avec repli sur la ligne héritée : `choisir_ligne_curseurs`."""
+    return choisir_ligne_curseurs(depot.tous(
+        con, "SELECT compte_id, valeur, maj_le FROM curseur WHERE systeme=? AND cle='etat'", (systeme,)), compte_id)
+
+
+def lire_curseurs(con, systeme, compte_id=0):
+    return valeur_curseurs(ligne_curseurs(con, systeme, compte_id))
+
+
+def compte_actif(con, conf, systeme):
+    """Id (`compte.id`) du premier compte actif de `systeme`, dans l'ordre de la configuration, déjà connu en base ;
+    0 sinon (on lit alors la ligne héritée). Lecture seule : ne synchronise pas `compte`, pour les commandes d'état."""
+    from .noyau import espaces as esp_pur
+    esps, cpts = esp_pur.lire_config(conf)
+    for c in esp_pur.filtrer_comptes(cpts, {e["slug"]: e for e in esps}, seulement_actifs=True):
+        if c["provider"] == systeme:
+            ligne = depot.un(con, "SELECT id FROM compte WHERE slug=?", (c["slug"],))
+            if ligne:
+                return ligne["id"]
+    return 0
 
 
 def ecrire_curseurs(con, systeme, curseurs, now, compte_id=0):
@@ -1393,12 +1420,13 @@ def mettre_a_jour_chauds(con, lot, canal_ids, now):
     return depot.un(con, "SELECT COUNT(*) AS n FROM canal WHERE chaud_jusqu_a>?", (now,))["n"]
 
 
-def canaux_notes(con, conf, systeme=None):
+def canaux_notes(con, conf, systeme=None, compte_id=0):
     """Références des chats de notes à relire en permanence : configurés, déjà connus en base (type `notes`) et dont
-    la section a été amorcée (sinon la relecture prendrait des messages anciens pour du neuf)."""
+    la section a été amorcée dans les curseurs du compte (sinon la relecture prendrait des messages anciens pour du
+    neuf)."""
     systeme = systeme or registre.systeme()
     refs = refs_notes_configurees(conf.get("collecte", "chats_notes"))
-    if not refs or "notes" not in lire_curseurs(con, systeme):
+    if not refs or "notes" not in lire_curseurs(con, systeme, compte_id=compte_id):
         return []
     connus = {r["ref_externe"] for r in depot.tous(
         con, "SELECT ref_externe FROM canal WHERE systeme=? AND type='notes'", (systeme,))}
@@ -1573,7 +1601,8 @@ def une_passe(con, ctx, connecteur, notifieur, mode, a_sec, options=None, amorca
 # Exécution complète : passe + boucle de conversation
 # ======================================================================
 
-def _lot_conversation(con, ctx, connecteur, notifieur, mode, a_sec, passe_id, horloge, refs, notes_refs=()):
+def _lot_conversation(con, ctx, connecteur, notifieur, mode, a_sec, passe_id, horloge, refs, notes_refs=(),
+                      compte_id=0):
     """Un tour de la boucle : relit les chats chauds, traite le neuf comme une passe, même chemin de réveil."""
     systeme = getattr(connecteur, "NOM", None) or registre.systeme()
     messages, erreurs = [], 0
@@ -1581,7 +1610,8 @@ def _lot_conversation(con, ctx, connecteur, notifieur, mode, a_sec, passe_id, ho
         c = depot.un(con, "SELECT id FROM canal WHERE systeme=? AND ref_externe=?", (systeme, ref))
         apres = depot.un(con, "SELECT MAX(recu_le) AS r FROM message WHERE canal_id=?", (c["id"],))["r"] if c else None
         if c and ref in notes_refs:
-            apres = apres_pour_lecture(apres, (lire_curseurs(con, systeme).get("notes") or {}).get(ref))
+            apres = apres_pour_lecture(apres, (lire_curseurs(con, systeme, compte_id=compte_id).get("notes")
+                                               or {}).get(ref))
         try:
             messages += connecteur.lire_chat(ref, apres)
         except Exception:
@@ -1624,7 +1654,7 @@ def executer(con, ctx, connecteur, notifieur, mode, a_sec=False, conversation=Tr
     echecs = 0
     while True:
         now = horloge()
-        notes_refs = canaux_notes(con, ctx.conf, systeme)
+        notes_refs = canaux_notes(con, ctx.conf, systeme, compte_id=compte_id or 0)
         refs = refs_boucle(chats_a_relire(con, now), notes_refs)
         ecoule = (temps.analyser(now) - temps.analyser(debut)).total_seconds()
         if not continuer_boucle(ecoule, refs, pause, limite_s, temps.en_creneau(temps.analyser(now), h0, h1)):
@@ -1635,7 +1665,7 @@ def executer(con, ctx, connecteur, notifieur, mode, a_sec=False, conversation=Tr
             rapport["avertissements"] += 1
             break
         tour = _lot_conversation(con, ctx, connecteur, notifieur, mode, a_sec, rapport["passe_id"], horloge, refs,
-                                 notes_refs)
+                                 notes_refs, compte_id=compte_id or 0)
         rapport["tours_conversation"] += 1
         rapport["messages"]["inseres"] += tour["messages"]["inseres"]
         rapport["reveils"] += tour["reveils"]

@@ -171,7 +171,7 @@ def etat_notes(con, conf):
     (heure locale, de qui), réveil `titulaire` ouvert. Lecture seule."""
     from . import collecte
     sortie = []
-    curseurs = collecte.lire_curseurs(con, registre.systeme())
+    curseurs = collecte.lire_curseurs(con, registre.systeme(), collecte.compte_actif(con, conf, registre.systeme()))
     for ref in collecte.refs_notes_configurees(conf.get("collecte", "chats_notes")):
         c = depot.un(con, "SELECT id, type FROM canal WHERE systeme=? AND ref_externe=?", (registre.systeme(), ref))
         ligne = {"ref": ref, "canal": c and c["id"], "canal_type": c and c["type"],

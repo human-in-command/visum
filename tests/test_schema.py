@@ -309,6 +309,11 @@ class Modele:
         if m:
             self._table(m.group(1))
             return Curseur()
+        # the model holds no rows: a data migration reads an empty table and deletes nothing
+        m = re.match(r"(?:SELECT .+? FROM|DELETE FROM) " + _NOM, s, re.I | re.S)
+        if m:
+            self._table(m.group(1))
+            return Curseur()
         m = re.match(r"CREATE VIRTUAL TABLE (IF NOT EXISTS )?" + _NOM + r" USING fts5\s*\((.*)\)$", s, re.I | re.S)
         if m:
             if m.group(2) not in e["table"]:
@@ -412,7 +417,7 @@ class TestChaine(unittest.TestCase):
             cols[cols.index(nom)] = prefixe + "ancien"
         con.etat["version"] = 24
         depot.migrer(con)
-        self.assertEqual(con.etat["version"], 25)
+        self.assertEqual(con.etat["version"], max(schema.MIGRATIONS))
         self.assertEqual(con.forme(), ATTENDU)
         self.assertEqual(len([s for s in con.ddl() if " RENAME COLUMN " in s]), len(schema.RENOMMAGES_ROUTAGE))
 
