@@ -1,11 +1,12 @@
 import configparser
 import os
+import sqlite3
 import tempfile
 import unittest
 
 from assistant import config, services_envoi as se
 from assistant.cli import Contexte
-from assistant.noyau import regles
+from assistant.noyau import depot, regles
 
 def _en_francais(fn):
     """Ce test vérifie le texte français, mot pour mot (installation réglée en `fr`)."""
@@ -180,6 +181,53 @@ class TestRedaction(unittest.TestCase):
                 self.assertTrue(se._chemin_journal().startswith(d))
             finally:
                 del os.environ["ASSISTANT_ECRITURES_LOG"]
+
+
+class TestMarquerCanalChaud(unittest.TestCase):
+    NOW = "2026-10-16T09:00:00Z"
+
+    def setUp(self):
+        self.con = sqlite3.connect(":memory:", isolation_level=None)
+        self.con.row_factory = sqlite3.Row
+        depot.migrer(self.con)
+        self.conf = configparser.ConfigParser()
+        self.conf.read_dict(config.DEFAUTS)
+
+    def tearDown(self):
+        self.con.close()
+
+    def _creer_canal(self, type_, ref, chaud=None):
+        cur = self.con.execute(
+            "INSERT INTO canal (systeme, type, ref_externe, titre, chaud_jusqu_a) VALUES ('m365', ?, ?, 'Test', ?)",
+            (type_, ref, chaud),
+        )
+        return cur.lastrowid
+
+    def _chaud(self, cid):
+        return depot.un(self.con, "SELECT chaud_jusqu_a FROM canal WHERE id=?", (cid,))["chaud_jusqu_a"]
+
+    def test_chat_1a1_et_groupe_marques_chauds_avec_duree_configuree(self):
+        self.conf.set("collecte", "conversation_minutes", "20")
+        ctx = Contexte(self.conf)
+        c1 = self._creer_canal("chat_1a1", "19:one@unq.gbl.spaces")
+        c2 = self._creer_canal("chat_groupe", "19:grp@thread.v2")
+        se.marquer_canal_chaud(self.con, ctx, c1, self.NOW)
+        se.marquer_canal_chaud(self.con, ctx, c2, self.NOW)
+        self.assertEqual(self._chaud(c1), "2026-10-16T09:20:00Z")
+        self.assertEqual(self._chaud(c2), "2026-10-16T09:20:00Z")
+
+    def test_ne_raccourcit_pas_une_fenetre_deja_plus_longue(self):
+        ctx = Contexte(self.conf)
+        cid = self._creer_canal("chat_1a1", "19:long@unq.gbl.spaces", chaud="2026-10-16T09:45:00Z")
+        se.marquer_canal_chaud(self.con, ctx, cid, self.NOW)
+        self.assertEqual(self._chaud(cid), "2026-10-16T09:45:00Z")
+
+    def test_mail_equipe_notes_non_modifies(self):
+        ctx = Contexte(self.conf)
+        for i, t in enumerate(("conversation_mail", "canal_equipe", "notes")):
+            cid = self._creer_canal(t, "ref-%d" % i)
+            se.marquer_canal_chaud(self.con, ctx, cid, self.NOW)
+            self.assertIsNone(self._chaud(cid))
 
 
 if __name__ == "__main__":
