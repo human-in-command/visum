@@ -311,6 +311,56 @@ class TestTitulaireAEcrit(unittest.TestCase):
         for auto in (False, True):
             self.assertIn("Je m'en occupe", pf.raison_titulaire(montres, auto))
         self.assertIn("automatic", pf.raison_titulaire(montres, True))
+        self.assertIn("after the message being answered", pf.raison_titulaire(montres, reponse_auto=True))
+
+
+class TestReponseAutomatique(unittest.TestCase):
+    """`controle_bouge` avec `reponse_a` (envoi automatique) : les lectures sont des doublures, aucune base."""
+
+    def lancer(self, lus=(), en_base=(), agent=(), reponse_a=iso(-900), simule=False, erreur=None):
+        from unittest.mock import patch
+        from assistant import services_preflight as sp
+
+        class Conn:
+            def lire_chat(self, _ref, _apres, _top):
+                if erreur:
+                    raise erreur
+                return list(lus)
+
+        class Ctx:
+            avertir = staticmethod(lambda _t: None)
+            maintenant = staticmethod(lambda: iso(60))
+
+        def tous(_con, sql, _params=()):
+            if "FROM envoi" in sql:
+                return [{"ref_message": g} for g in agent]
+            if "canal_id=?" in sql:
+                return list(en_base)
+            return []
+        canal = {"id": 1, "type": "chat_groupe", "systeme": "m365", "ref_externe": "c"}
+        ligne = {"id": 1, "canal_id": 1, "cree_le": OUVERTURE, "mode": {"envoi": "auto"}, "a_reconfirmer": 0}
+        with patch.object(sp.depot, "un", return_value=canal), patch.object(sp.depot, "tous", side_effect=tous), \
+                patch.object(sp.registre, "systeme", return_value="m365"):
+            return sp.controle_bouge(None, Ctx, Conn(), ligne, OUVERTURE, simule, reponse_a)
+
+    def test_le_titulaire_a_ecrit_avant_le_preflight(self):
+        for kw in ({"lus": [graph("t", -300, True)]}, {"en_base": [graph("t", -300, True)]},
+                   {"en_base": [graph("t", -300, True)], "erreur": OSError("x")},
+                   {"lus": [graph("t", -300, True)], "simule": True}):
+            r = self.lancer(**kw)
+            self.assertEqual([x["code"] for x in r["refus"]], ["titulaire_a_ecrit"], kw)
+            self.assertEqual(r["decision"], "proposition")
+
+    def test_source_et_base_ne_comptent_qu_une_fois(self):
+        t = graph("t", -300, True)
+        self.assertEqual(len(self.lancer(lus=[t], en_base=[t])["nouveaux"]), 1)
+
+    def test_rien_a_refuser(self):
+        t = graph("t", -300, True)
+        for kw in ({"lus": [t], "agent": ["t"]}, {"en_base": [t], "agent": ["t"]},      # écrit par l'outil
+                   {"lus": [graph("t", -1000, True)]},                                  # avant le message répondu
+                   {"lus": [t], "reponse_a": None}):                                    # proposition validée
+            self.assertEqual(self.lancer(**kw)["refus"], [], kw)
 
 
 class TestPresentation(unittest.TestCase):

@@ -149,8 +149,8 @@ def _contenue_dans(precise, large):
 def _jamais_prioritaire(cand):
     """Le premier `jamais` explicite (posé sur une discussion, une personne, un groupe ou un sujet) des candidates, ou
     None : il l'emporte quelle que soit la spécificité des autres. Seule exception : une règle du MÊME mandat,
-    contenue dans sa portée et accordée avec lui (« jamais dans cette discussion, sauf ces sujets »). Un `jamais` sans portée ou posé sur
-    un seul type de canal reste un défaut : la spécificité décide."""
+    contenue dans sa portée et accordée avec lui (« jamais dans cette discussion, sauf ces sujets »). Un `jamais` sans
+    portée ou posé sur un seul type de canal reste un défaut : la spécificité décide."""
     for r in cand:
         if r.get("envoi") != "jamais" or all(r.get(p) is None for p in _PORTEES):
             continue
@@ -357,7 +357,7 @@ def mandat_parole_acceptee(mandat, verification=None):
                            verification)
 
 
-def _proposition_validee(prop, parole, verification=None):
+def proposition_validee(prop, parole, verification=None):
     """Vrai si la proposition est décidée par le titulaire (pas refusée, pas déjà envoyée) sur une parole acceptée."""
     if not prop:
         return False
@@ -426,7 +426,7 @@ def controler_envoi(demande):
 
     voie = envoi
     if envoi == "auto" and demande.get("auto_suspendu"):
-        if _proposition_validee(prop, parole, verification):
+        if proposition_validee(prop, parole, verification):
             voie = "proposition"       # Le titulaire a validé lui-même : l'interrupteur ne bloque que l'auto
         else:
             refus.append(_refus("auto_suspendu", i18n.t("regles.auto_suspendu"), "reglage auto_suspendu"))

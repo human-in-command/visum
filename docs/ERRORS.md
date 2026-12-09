@@ -162,7 +162,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 |---|---|---|
 | `already_exists` | An object with this name already exists. | reuse it, or pick another name |
 | `discussion_a_bouge` | The conversation moved since the pre-flight: new messages from others arrived. | read the new messages in `reason`, adapt the text, then `visum preflight confirm PF-N` again |
-| `owner_wrote` | The owner wrote in the conversation since the pre-flight was opened. | read the messages in `reason`: the owner may have answered already; if a message is still needed, open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
+| `owner_wrote` | The owner wrote in the conversation since the pre-flight was opened, or, for an automatic send, after the message being answered. | read the messages in `reason`: the owner may have answered already; if a message is still needed, propose it (`visum propose`) when sending would be automatic, otherwise open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `preflight_expired` | The pre-flight expired (20 minutes). | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `state_conflict` | The object is not in the state this action needs (already closed, decided, removed…). | re-read the object (`show` verb), then choose the action its state allows |
 

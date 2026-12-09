@@ -96,8 +96,10 @@ CATALOGUE = (
          "The conversation moved since the pre-flight: new messages from others arrived.",
          "read the new messages in `reason`, adapt the text, then `visum preflight confirm PF-N` again"),
     Code("titulaire_a_ecrit", "owner_wrote", "conflit",
-         "The owner wrote in the conversation since the pre-flight was opened.",
-         "read the messages in `reason`: the owner may have answered already; if a message is still needed, " + _PF),
+         "The owner wrote in the conversation since the pre-flight was opened, or, for an automatic send, after the "
+         "message being answered.",
+         "read the messages in `reason`: the owner may have answered already; if a message is still needed, "
+         "propose it (`visum propose`) when sending would be automatic, otherwise " + _PF),
     Code("preflight_expire", "preflight_expired", "conflit", "The pre-flight expired (20 minutes).", _PF),
     # ------------------------------------------------------------------ authentication (7)
     Code("auth_requise", "auth_required", "auth",

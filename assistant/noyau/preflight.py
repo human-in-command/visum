@@ -350,10 +350,12 @@ def presenter_nouveaux(messages, quand_paris):
     return sortie
 
 
-def raison_titulaire(montres, auto=False):
-    """Phrase du refus `titulaire_a_ecrit` avec les textes entiers (pur). `auto` : l'envoi serait parti sous mandat."""
-    return "\n".join([i18n.t("preflight.titulaire_a_ecrit_auto" if auto else "preflight.titulaire_a_ecrit",
-                             n=len(montres))] + _lignes_montrees(montres))
+def raison_titulaire(montres, auto=False, reponse_auto=False):
+    """Phrase du refus `titulaire_a_ecrit` avec les textes entiers (pur). `auto` : l'envoi serait parti sous mandat ;
+    `reponse_auto` : il répondrait à un message après lequel le titulaire a écrit."""
+    cle = "preflight.titulaire_a_repondu_auto" if reponse_auto else \
+        "preflight.titulaire_a_ecrit_auto" if auto else "preflight.titulaire_a_ecrit"
+    return "\n".join([i18n.t(cle, n=len(montres))] + _lignes_montrees(montres))
 
 
 def raison_bouge(montres, a_reconfirmer_seul=False):

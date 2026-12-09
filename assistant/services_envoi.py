@@ -846,13 +846,16 @@ def cmd_envoyer(con, args, ctx):
         if ligne_pf is not None:        # visum#113 : les images sont celles scellées à la confirmation
             refus += mailpur.verifier_images_scellees(images_scellees(ligne_pf), images)
     # ---- lot N18 : « la discussion a bougé » (indicatif) depuis la proposition, sinon depuis l'ouverture du pre-flight
+    voie_auto = mode["envoi"] == "auto" and not demande["auto_suspendu"]
     bouge = None
     if ligne_pf is not None and pfl.etat_effectif(ligne_pf, maintenant) == "confirme":
         depuis = min(prop["cree_le"], ligne_pf["cree_le"]) if prop else ligne_pf["cree_le"]
-        bouge = sp.controle_bouge(con, ctx, conn, ligne_pf, depuis, simule=bool(args.get("simuler")))
+        # envoi automatique : le titulaire ne doit pas avoir écrit après le message auquel on répond
+        sans_accord = voie_auto and not regles.proposition_validee(demande["proposition"], parole, demande["verification"])
+        bouge = sp.controle_bouge(con, ctx, conn, ligne_pf, depuis, simule=bool(args.get("simuler")),
+                                  reponse_a=message["recu_le"] if sans_accord else None)
         refus += bouge["refus"]
     texte_marque = regles.marquer_texte(texte, mode["marque"], mode["texte_marque"])
-    voie_auto = mode["envoi"] == "auto" and not demande["auto_suspendu"]
     resume = {"marque_calculee": regles.phrase_marque(mode["marque"], mode["texte_marque"], mail=cible == "mail"),
               "autorise": not refus, "simule": bool(args.get("simuler")), "mode": mode["envoi"],
               "voie": "auto" if voie_auto else "valide", "marque": mode["marque"],

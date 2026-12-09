@@ -102,12 +102,40 @@ def autorisation_envoi(ligne, canal_ref, maintenant=None):
 CHATS_RELUS = ("chat_1a1", "chat_groupe")
 
 
-def relire_discussion(con, conn, ligne, depuis_iso):
+def _ids_de_l_agent(con, gids):
+    """Parmi ces ids Graph, ceux écrits par l'application ou l'agent : jamais des messages du titulaire."""
+    ids = set()
+    for i in range(0, len(gids), 200):
+        morceau = gids[i:i + 200]
+        trous = ",".join("?" * len(morceau))
+        ids |= {r["ref_message"] for r in depot.tous(
+            con, "SELECT ref_message FROM envoi WHERE ref_message IN (%s)" % trous, morceau)}
+        ids |= {r["ref_message"] for r in depot.tous(
+            con, "SELECT ref_message, emetteur FROM message WHERE ref_message IN (%s)" % trous, morceau)
+            if r["emetteur"] in em.DE_AGENT}
+    return ids
+
+
+def reponses_du_titulaire(con, canal_id, lus, reponse_a):
+    """Messages du titulaire lui-même après l'instant `reponse_a` (le message auquel on répond) : ceux relus à la source
+    (`lus`) et ceux déjà en base, chacun une fois."""
+    vus = {m.get("ref_message") for m in lus}
+    tous = list(lus) + [m for m in depot.tous(
+        con, "SELECT ref_message, recu_le, de_titulaire, corps_texte, objet, auteur_nom, auteur_mail FROM message "
+             "WHERE canal_id=? AND de_titulaire=1 AND recu_le>=?", (canal_id, reponse_a[:19]))
+        if m["ref_message"] not in vus]
+    return pf.messages_du_titulaire(tous, reponse_a, _ids_de_l_agent(con, [m["ref_message"] for m in tous
+                                                                          if m.get("ref_message")]))
+
+
+def relire_discussion(con, conn, ligne, depuis_iso, reponse_a=None):
     """LECTURE Graph (aucune écriture M365) des messages d'autrui arrivés dans le canal du pre-flight depuis `depuis_iso`,
     jamais montrés à l'agent (`ligne["messages_vus"]`), et des messages du titulaire lui-même depuis l'ouverture du
     pre-flight (`du_titulaire`). Rend {"nouveaux": [Message], "du_titulaire": [Message], "avertissement": str|None,
     "ignore": str|None}. Jamais pour le chat de notes du titulaire, un agenda ou un canal hors M365. Graph injoignable (ou
-    connecteur sans relecture de conversation) : un avertissement, jamais un blocage."""
+    connecteur sans relecture de conversation) : un avertissement, jamais un blocage.
+    `reponse_a` (envoi automatique) : l'instant du message auquel on répond ; ajoute `reponses` (`reponses_du_titulaire`),
+    la base comptant même quand la source est injoignable."""
     canal = depot.un(con, "SELECT * FROM canal WHERE id=?", (ligne["canal_id"],))
     if canal is not None and canal["ref_externe"] == "mail-nouveau":       # canal pseudo des nouveaux mails (lot N19)
         return {"nouveaux": [], "avertissement": None, "ignore": i18n.t("msg.services_preflight.ignore_new_mail")}
@@ -115,30 +143,34 @@ def relire_discussion(con, conn, ligne, depuis_iso):
         return {"nouveaux": [], "avertissement": None, "ignore": i18n.t("msg.services_preflight.ignore_new_chat")}
     if canal is None or canal["type"] not in CHATS_RELUS + ("conversation_mail",) or canal["systeme"] != registre.systeme():
         return {"nouveaux": [], "avertissement": None, "ignore": canal["type"] if canal else i18n.t("msg.services_preflight.channel_not_found")}
+    def reponses(lus=()):
+        return reponses_du_titulaire(con, canal["id"], list(lus), reponse_a) if reponse_a else []
+
     apres = pf.depuis_pour_relecture(depuis_iso)
+    borne = min(apres, reponse_a, key=temps.analyser) if reponse_a else apres
     try:
         if canal["type"] in CHATS_RELUS:
-            lus = conn.lire_chat(canal["ref_externe"], apres, 50)
+            lus = conn.lire_chat(canal["ref_externe"], borne, 50)
         else:
             lire = getattr(conn, "lire_conversation", None)
             if lire is None:
-                return {"nouveaux": [], "ignore": None,
+                return {"nouveaux": [], "ignore": None, "reponses": reponses(),
                         "avertissement": i18n.t("msg.services_preflight.reread_unsupported")}
-            lus = [m for m in lire(canal["ref_externe"], apres) if m.get("recu_le") and m["recu_le"] > apres]
+            lus = [m for m in lire(canal["ref_externe"], borne) if m.get("recu_le") and m["recu_le"] > borne]
     except Exception as e:      # Graph injoignable, 403, délai : l'indicatif tombe, l'envoi n'est pas bloqué
-        return {"nouveaux": [], "ignore": None,
+        return {"nouveaux": [], "ignore": None, "reponses": reponses(),
                 "avertissement": i18n.t("msg.services_preflight.reread_failed", erreur=type(e).__name__)}
     gids = [m["ref_message"] for m in lus if m.get("ref_message")]
-    connus, ids_envoi = {}, set()
+    connus = {}
     for i in range(0, len(gids), 200):
         morceau = gids[i:i + 200]
         for r in depot.tous(con, "SELECT ref_message, cree_le FROM message WHERE ref_message IN (%s)"
                             % ",".join("?" * len(morceau)), morceau):
             connus[r["ref_message"]] = r["cree_le"]
-        ids_envoi |= {r["ref_message"] for r in depot.tous(
-            con, "SELECT ref_message FROM envoi WHERE ref_message IN (%s)" % ",".join("?" * len(morceau)), morceau)}
-    return {"du_titulaire": pf.messages_du_titulaire(lus, ligne["cree_le"], ids_envoi),
-            "nouveaux": pf.messages_a_montrer(lus, connus, depuis_iso, ligne.get("messages_vus")),
+    recents = [m for m in lus if temps.analyser(m["recu_le"]) > temps.analyser(apres)]
+    return {"du_titulaire": pf.messages_du_titulaire(lus, ligne["cree_le"], _ids_de_l_agent(con, gids)),
+            "nouveaux": pf.messages_a_montrer(recents, connus, depuis_iso, ligne.get("messages_vus")),
+            "reponses": reponses(lus),
             "avertissement": None, "ignore": None}
 
 
@@ -151,20 +183,28 @@ def noter_montres(con, ligne, nouveaux, maintenant):
                     (json.dumps(vus), maintenant, ligne["id"]))
 
 
-def controle_bouge(con, ctx, conn, ligne, depuis_iso, simule=False):
+def controle_bouge(con, ctx, conn, ligne, depuis_iso, simule=False, reponse_a=None):
     """Garde-fou INDICATIF de l'envoi (`envoyer`, `reagir`) : relit la discussion, montre les nouveaux messages d'autrui
     (texte entier, secrets masqués) et exige une reconfirmation. Si le titulaire a écrit lui-même depuis l'ouverture du
     pre-flight : ses messages sont montrés et il faut un nouveau pre-flight. Rend {"nouveaux": [présentés], "refus": [...]}. Simulation :
-    relit, rapporte, n'exige rien et n'écrit rien."""
-    rel = relire_discussion(con, conn, ligne, depuis_iso)
+    relit, rapporte, n'exige rien et n'écrit rien.
+    `reponse_a` : l'instant du message auquel un envoi AUTOMATIQUE répond. Si le titulaire a écrit après lui, l'envoi est
+    refusé, simulation comprise, et aucun nouveau pre-flight n'y change rien : il devient une proposition."""
+    rel = relire_discussion(con, conn, ligne, depuis_iso, reponse_a)
     if rel["avertissement"]:
         ctx.avertir(rel["avertissement"])
     montres = pf.presenter_nouveaux(rel["nouveaux"], p)
     decision = pf.decision_bouge(bool(ligne.get("a_reconfirmer")) and rel["ignore"] is None, rel["nouveaux"], simule,
                                  rel.get("du_titulaire"))
-    du_titulaire = pf.presenter_nouveaux(rel.get("du_titulaire") or [], p)
+    reponses = rel.get("reponses") or []
+    du_titulaire = pf.presenter_nouveaux(reponses or rel.get("du_titulaire") or [], p)
     refus = []
-    if decision == "nouveau_preflight":
+    if reponses:
+        decision = "proposition"
+        refus.append({"code": pf.CODE_TITULAIRE, "regle": i18n.t("msg.services_preflight.rule_owner_wrote"),
+                      "raison": pf.raison_titulaire(du_titulaire, reponse_auto=True),
+                      "messages": [m["ref_message"] for m in du_titulaire]})
+    elif decision == "nouveau_preflight":
         auto = (ligne.get("mode") or {}).get("envoi") == "auto"
         refus.append({"code": pf.CODE_TITULAIRE, "regle": i18n.t("msg.services_preflight.rule_owner_wrote"),
                       "raison": pf.raison_titulaire(du_titulaire, auto),

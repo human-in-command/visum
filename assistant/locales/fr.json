@@ -343,6 +343,7 @@
   "preflight.bouge_tronque": " (TRONQUÉ à 6 000 car.)",
   "preflight.titulaire_a_ecrit": "le titulaire a écrit dans cette discussion depuis l'ouverture du pre-flight : {n} message(s), montrés ci-dessous. Vérifie qu'une réponse est encore utile ; si oui, ouvre un nouveau pre-flight.",
   "preflight.titulaire_a_ecrit_auto": "envoi automatique refusé : le titulaire a écrit dans cette discussion depuis l'ouverture du pre-flight, {n} message(s), montrés ci-dessous. Si une réponse est encore utile, propose-la au titulaire.",
+  "preflight.titulaire_a_repondu_auto": "envoi automatique refusé : le titulaire a écrit dans cette discussion après le message auquel tu réponds, {n} message(s), montrés ci-dessous. Un nouveau pre-flight n'y change rien : si une réponse est encore utile, propose-la au titulaire.",
   "preflight.canal_different": "pre-flight du canal #{attendu}, envoi dans le canal #{recu}",
   "preflight.deja_utilise": "ce pre-flight a déjà servi (envoi #{envoi_id}) : une référence ne sert qu'une fois",
   "preflight.demander_confiance": "Quelle confiance accorder à {nom} ? (ne rien affirmer de lui/elle comme acquis en attendant)",

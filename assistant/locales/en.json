@@ -343,6 +343,7 @@
   "preflight.bouge_tronque": " (TRUNCATED at 6,000 chars)",
   "preflight.titulaire_a_ecrit": "the owner wrote in this conversation since the pre-flight was opened: {n} message(s) shown below. Check whether a reply is still needed; if so, open a new pre-flight.",
   "preflight.titulaire_a_ecrit_auto": "automatic sending refused: the owner wrote in this conversation since the pre-flight was opened, {n} message(s) shown below. If a reply is still needed, propose it to the owner.",
+  "preflight.titulaire_a_repondu_auto": "automatic sending refused: the owner wrote in this conversation after the message being answered, {n} message(s) shown below. A new pre-flight changes nothing: if a reply is still needed, propose it to the owner.",
   "preflight.canal_different": "pre-flight opened for channel #{attendu}, send targets channel #{recu}",
   "preflight.deja_utilise": "pre-flight already consumed (send #{envoi_id}): each pre-flight token is single-use",
   "preflight.demander_confiance": "What trust level should be assigned to {nom}? (do not state anything from them as fact until qualified)",
