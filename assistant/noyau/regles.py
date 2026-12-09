@@ -84,6 +84,7 @@ def _correspond(r, canal_id, canal_type, sujet_id, personne_id, groupes):
 def _specificite(r):
     """(sujet, interlocuteur, discussion) : comparés dans cet ordre.
 
+    Un `jamais` explicite passe avant tout cela (`_jamais_prioritaire`).
     Le sujet pèse le plus : une règle « jamais » sur un sujet (un client hors périmètre) ne doit pas être
     battue par une règle large sur une discussion. Puis personne > groupe, puis discussion précise > type.
     """
@@ -134,17 +135,47 @@ def _decrire(r):
                   envoi=i18n.valeur(r.get("envoi")), marque=i18n.valeur(r.get("marque")), origine=origine)
 
 
+_PORTEES = ("canal_id", "personne_id", "groupe_id", "sujet_id")
+
+
+def _contenue_dans(precise, large):
+    """Vrai si la règle `precise` reprend toute la portée de `large` et y ajoute au moins une condition (pur)."""
+    champs = _PORTEES + ("canal_type",)
+    portee = {c for c in champs if large.get(c) is not None}
+    return all(precise.get(c) == large[c] for c in portee) and any(
+        precise.get(c) is not None for c in champs if c not in portee)
+
+
+def _jamais_prioritaire(cand):
+    """Le premier `jamais` explicite (posé sur une discussion, une personne, un groupe ou un sujet) des candidates, ou
+    None : il l'emporte quelle que soit la spécificité des autres. Seule exception : une règle du MÊME mandat,
+    contenue dans sa portée et accordée avec lui (« jamais dans cette discussion, sauf ces sujets »). Un `jamais` sans portée ou posé sur
+    un seul type de canal reste un défaut : la spécificité décide."""
+    for r in cand:
+        if r.get("envoi") != "jamais" or all(r.get(p) is None for p in _PORTEES):
+            continue
+        if not any(x.get("envoi") != "jamais" and x.get("mandat_id") is not None
+                   and x["mandat_id"] == r.get("mandat_id") and _contenue_dans(x, r) for x in cand):
+            return r
+    return None
+
+
 def _resoudre_un(regles, canal_id, canal_type, sujet_id, personne_id, groupes):
     cand = [r for r in regles if _regle_active(r)
             and _correspond(r, canal_id, canal_type, sujet_id, personne_id, groupes)]
     cand.sort(key=_cle_tri)
     if not cand:
         return None, [], []
+    jamais = _jamais_prioritaire(cand)
+    if jamais is not None:
+        cand = [jamais] + [r for r in cand if r is not jamais]
     gagnante = cand[0]
     lignes = [f"{len(cand)} -> {_decrire(gagnante)}"]
     spec_g = _specificite(gagnante)
     for r in cand[1:]:
-        if _specificite(r) != spec_g:
+        if jamais is not None and _specificite(r) > spec_g:
+            lignes.append(i18n.t("regles.ecartee_jamais", desc=_decrire(r)))
+        elif _specificite(r) != spec_g:
             lignes.append(i18n.t("regles.ecartee_spec", desc=_decrire(r)))
         else:
             lignes.append(i18n.t("regles.ecartee_prud", desc=_decrire(r)))
@@ -224,7 +255,7 @@ def _resoudre_mode(regles, contexte):
     """Mode d'envoi pour une discussion × interlocuteur(s) × sujet (ETUDE §5.1).
 
     Une règle avec mandat_id non NULL ne compte que si mandat_etat == 'actif' ; défaut système et
-    mandat_id NULL sont actifs d'office. Spécificité (sujet, puis personne > groupe, puis discussion
+    mandat_id NULL sont actifs d'office. Un `jamais` explicite l'emporte toujours ; sinon spécificité (sujet, puis personne > groupe, puis discussion
     précise > type), puis prudence à égalité. Plusieurs interlocuteurs : chacun résolu, le plus prudent gagne.
     Aucune règle : proposition/<marque_defaut> (`marquee` par défaut).
     """

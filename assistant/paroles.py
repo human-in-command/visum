@@ -312,31 +312,30 @@ def _ligne_verifiee(con, ctx, reference, verifier=True, lanceur=None, fil_permis
     return ligne
 
 
-def _notes_posterieure(parole, question_le):
-    """True if the self-notes consent timestamp is strictly after the question timestamp (pure)."""
-    if not question_le or not parole.get("dite_le"):
-        return True
-    return temps.analyser(parole["dite_le"]) > temps.analyser(question_le)
+def _posterieure(parole, question_le):
+    """True if the consent was given strictly after the question (pure). A missing or unreadable date proves nothing:
+    False."""
+    try:
+        return temps.analyser(parole["dite_le"]) > temps.analyser(question_le)
+    except (KeyError, TypeError, ValueError):
+        return False
 
 
-def refus_liaison_decision(parole, fil_titulaire, canal_msg_proposition, deja_utilisee, question_le=None):
-    """Refusals (list) for a consent deciding a proposal (pure)."""
+def refus_liaison_decision(parole, fil_titulaire, deja_utilisee, question_le):
+    """Refusals (list) for a consent deciding a proposal asked at `question_le` (pure). Verified consents (notes or
+    bridge) are dated, and must come after the question; a bridge consent must also come from the owner's thread."""
     refus = []
     regle = i18n.t("regle.parole_liaison")
-    if canal_msg_proposition is not None and not est_declaree(parole):     # declared: no thread, no date to check
-        if sans_fil(parole):
-            if not _notes_posterieure(parole, question_le):
-                refus.append({"code": "parole_anterieure", "regle": regle,
-                              "raison": i18n.t("refus.parole.anterieure_notes",
-                                               dite_le=parole.get("dite_le"), question_le=question_le)})
-        elif str(parole["canal_fil"]) != str(fil_titulaire):
+    if not est_declaree(parole):     # declared: no thread, no date to check
+        notes = sans_fil(parole)
+        if not notes and str(parole["canal_fil"]) != str(fil_titulaire):
             refus.append({"code": "parole_hors_fil", "regle": regle,
                           "raison": i18n.t("refus.parole.hors_fil",
                                            fil=parole["canal_fil"], fil_titulaire=fil_titulaire)})
-        elif int(parole["canal_msg"]) <= int(canal_msg_proposition):
+        elif not _posterieure(parole, question_le):
             refus.append({"code": "parole_anterieure", "regle": regle,
-                          "raison": i18n.t("refus.parole.anterieure_pont",
-                                           msg=parole["canal_msg"], question=canal_msg_proposition)})
+                          "raison": i18n.t("refus.parole.anterieure_notes" if notes else "refus.parole.anterieure_pont",
+                                           dite_le=parole.get("dite_le") or "?", question_le=question_le)})
     if deja_utilisee:
         refus.append({"code": "parole_deja_utilisee", "regle": regle,
                       "raison": i18n.t("refus.parole.deja_utilisee")})

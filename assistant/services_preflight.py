@@ -104,7 +104,8 @@ CHATS_RELUS = ("chat_1a1", "chat_groupe")
 
 def relire_discussion(con, conn, ligne, depuis_iso):
     """LECTURE Graph (aucune écriture M365) des messages d'autrui arrivés dans le canal du pre-flight depuis `depuis_iso`,
-    jamais montrés à l'agent (`ligne["messages_vus"]`). Rend {"nouveaux": [Message], "avertissement": str|None,
+    jamais montrés à l'agent (`ligne["messages_vus"]`), et des messages du titulaire lui-même depuis l'ouverture du
+    pre-flight (`du_titulaire`). Rend {"nouveaux": [Message], "du_titulaire": [Message], "avertissement": str|None,
     "ignore": str|None}. Jamais pour le chat de notes du titulaire, un agenda ou un canal hors M365. Graph injoignable (ou
     connecteur sans relecture de conversation) : un avertissement, jamais un blocage."""
     canal = depot.un(con, "SELECT * FROM canal WHERE id=?", (ligne["canal_id"],))
@@ -128,13 +129,16 @@ def relire_discussion(con, conn, ligne, depuis_iso):
         return {"nouveaux": [], "ignore": None,
                 "avertissement": i18n.t("msg.services_preflight.reread_failed", erreur=type(e).__name__)}
     gids = [m["ref_message"] for m in lus if m.get("ref_message")]
-    connus = {}
+    connus, ids_envoi = {}, set()
     for i in range(0, len(gids), 200):
         morceau = gids[i:i + 200]
         for r in depot.tous(con, "SELECT ref_message, cree_le FROM message WHERE ref_message IN (%s)"
                             % ",".join("?" * len(morceau)), morceau):
             connus[r["ref_message"]] = r["cree_le"]
-    return {"nouveaux": pf.messages_a_montrer(lus, connus, depuis_iso, ligne.get("messages_vus")),
+        ids_envoi |= {r["ref_message"] for r in depot.tous(
+            con, "SELECT ref_message FROM envoi WHERE ref_message IN (%s)" % ",".join("?" * len(morceau)), morceau)}
+    return {"du_titulaire": pf.messages_du_titulaire(lus, ligne["cree_le"], ids_envoi),
+            "nouveaux": pf.messages_a_montrer(lus, connus, depuis_iso, ligne.get("messages_vus")),
             "avertissement": None, "ignore": None}
 
 
@@ -149,14 +153,22 @@ def noter_montres(con, ligne, nouveaux, maintenant):
 
 def controle_bouge(con, ctx, conn, ligne, depuis_iso, simule=False):
     """Garde-fou INDICATIF de l'envoi (`envoyer`, `reagir`) : relit la discussion, montre les nouveaux messages d'autrui
-    (texte entier, secrets masqués) et exige une reconfirmation. Rend {"nouveaux": [présentés], "refus": [...]}. Simulation :
+    (texte entier, secrets masqués) et exige une reconfirmation. Si le titulaire a écrit lui-même depuis l'ouverture du
+    pre-flight : ses messages sont montrés et il faut un nouveau pre-flight. Rend {"nouveaux": [présentés], "refus": [...]}. Simulation :
     relit, rapporte, n'exige rien et n'écrit rien."""
     rel = relire_discussion(con, conn, ligne, depuis_iso)
     if rel["avertissement"]:
         ctx.avertir(rel["avertissement"])
     montres = pf.presenter_nouveaux(rel["nouveaux"], p)
-    decision = pf.decision_bouge(bool(ligne.get("a_reconfirmer")) and rel["ignore"] is None, rel["nouveaux"], simule)
+    decision = pf.decision_bouge(bool(ligne.get("a_reconfirmer")) and rel["ignore"] is None, rel["nouveaux"], simule,
+                                 rel.get("du_titulaire"))
+    du_titulaire = pf.presenter_nouveaux(rel.get("du_titulaire") or [], p)
     refus = []
+    if decision == "nouveau_preflight":
+        auto = (ligne.get("mode") or {}).get("envoi") == "auto"
+        refus.append({"code": pf.CODE_TITULAIRE, "regle": i18n.t("msg.services_preflight.rule_owner_wrote"),
+                      "raison": pf.raison_titulaire(du_titulaire, auto),
+                      "messages": [m["ref_message"] for m in du_titulaire]})
     if decision == "montrer":
         noter_montres(con, ligne, rel["nouveaux"], ctx.maintenant())
         refus.append({"code": pf.CODE_BOUGE, "regle": i18n.t("msg.services_preflight.rule_moved"),
@@ -164,7 +176,7 @@ def controle_bouge(con, ctx, conn, ligne, depuis_iso, simule=False):
     elif decision == "reconfirmer":
         refus.append({"code": pf.CODE_BOUGE, "regle": i18n.t("msg.services_preflight.rule_moved"),
                       "raison": pf.raison_bouge(None, True)})
-    return {"nouveaux": montres, "refus": refus, "decision": decision}
+    return {"nouveaux": montres + du_titulaire, "refus": refus, "decision": decision}
 
 
 # ====================================================================== membres confirmés
@@ -872,7 +884,7 @@ def cmd_confirmer(con, args, ctx):
         if trop:
             raise Refus(trop[0]["code"], trop[0]["raison"], trop[0]["regle"], refus=trop)
     bouge = controle_bouge(con, ctx, services_envoi._connecteur(), ligne, ligne["cree_le"])
-    if bouge["decision"] == "montrer":
+    if bouge["decision"] in ("montrer", "nouveau_preflight"):
         r = bouge["refus"][0]
         raise Refus(r["code"], r["raison"], r["regle"], refus=bouge["refus"])
     # un groupe sans garde relit ses membres une dernière fois et lie leur empreinte à la confirmation ;

@@ -167,30 +167,34 @@ class TestLiaisonParoleNotes(unittest.TestCase):
         return p
 
     def test_notes_posterieure_a_la_question(self):
-        self.assertEqual(paroles.refus_liaison_decision(self.parole(), "10", 40, False, "2026-10-16T10:00:00Z"), [])
+        self.assertEqual(paroles.refus_liaison_decision(self.parole(), "10", False, "2026-10-16T10:00:00Z"), [])
 
     def test_notes_anterieure_refusee(self):
-        r = paroles.refus_liaison_decision(self.parole(dite_le="2026-10-16T09:59:00Z"), "10", 40, False,
+        r = paroles.refus_liaison_decision(self.parole(dite_le="2026-10-16T09:59:00Z"), "10", False,
                                            "2026-10-16T10:00:00Z")
         self.assertEqual([x["code"] for x in r], ["parole_anterieure"])
 
     def test_notes_pas_de_refus_hors_fil(self):
-        self.assertEqual(paroles.refus_liaison_decision(self.parole(), "10", 40, False, None), [])
+        self.assertEqual(paroles.refus_liaison_decision(self.parole(), "300", False, "2026-10-16T10:00:00Z"), [])
 
-    def test_sans_question_bridge(self):
-        self.assertEqual(paroles.refus_liaison_decision(self.parole(dite_le="2000-01-01T00:00:00Z"), "10", None, False,
-                                                        NOW), [])
+    def test_sans_date_refusee(self):
+        for dite_le in (None, "", "hier"):
+            r = paroles.refus_liaison_decision(self.parole(dite_le=dite_le), "10", False, "2026-10-16T10:00:00Z")
+            self.assertEqual([x["code"] for x in r], ["parole_anterieure"], dite_le)
 
     def test_reutilisation_toujours_refusee(self):
-        r = paroles.refus_liaison_decision(self.parole(), "10", None, True)
+        r = paroles.refus_liaison_decision(self.parole(), "10", True, "2026-10-16T10:00:00Z")
         self.assertEqual([x["code"] for x in r], ["parole_deja_utilisee"])
 
-    def test_bridge_inchangee(self):
-        p = {"canal_fil": 10, "canal_msg": 45, "source": "bridge"}
-        self.assertEqual(paroles.refus_liaison_decision(p, "10", 40, False), [])
-        self.assertEqual(paroles.refus_liaison_decision(dict(p, canal_msg=40), "10", 40, False)[0]["code"],
+    def test_bridge_datee_et_au_bon_fil(self):
+        question = "2026-10-16T10:00:00Z"
+        p = {"canal_fil": 10, "canal_msg": 45, "source": "bridge", "dite_le": "2026-10-16T10:00:01Z"}
+        self.assertEqual(paroles.refus_liaison_decision(p, "10", False, question), [])
+        self.assertEqual(paroles.refus_liaison_decision(dict(p, dite_le=question), "10", False, question)[0]["code"],
                          "parole_anterieure")
-        self.assertEqual(paroles.refus_liaison_decision(dict(p, canal_fil=300), "10", 40, False)[0]["code"],
+        self.assertEqual(paroles.refus_liaison_decision(dict(p, dite_le=None), "10", False, question)[0]["code"],
+                         "parole_anterieure")
+        self.assertEqual(paroles.refus_liaison_decision(dict(p, canal_fil=300), "10", False, question)[0]["code"],
                          "parole_hors_fil")
 
     def test_surcharge_notes_sans_fil(self):

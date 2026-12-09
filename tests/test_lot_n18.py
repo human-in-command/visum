@@ -289,6 +289,30 @@ class TestDecisionBouge(unittest.TestCase):
         self.assertEqual(pf.decision_bouge(False, self.N, simule=True), "ok")
 
 
+class TestTitulaireAEcrit(unittest.TestCase):
+    def ids(self, messages, envoyes=()):
+        return [m["ref_message"] for m in pf.messages_du_titulaire(messages, OUVERTURE, envoyes)]
+
+    def test_seulement_le_titulaire_apres_l_ouverture(self):
+        self.assertEqual(self.ids([graph("c", 50, True), graph("a", 30, True), graph("b", 40), graph("d", -5, True),
+                                   graph("e", 0, True)]), ["a", "c"])
+
+    def test_jamais_les_messages_de_l_application(self):
+        self.assertEqual(self.ids([graph("a", 30, True), graph("b", 40, True, "🤖 Assistant\nbonjour")], {"a"}), [])
+
+    def test_exige_un_nouveau_preflight(self):
+        t = [graph("t", 30, True)]
+        self.assertEqual(pf.decision_bouge(False, [], du_titulaire=t), "nouveau_preflight")
+        self.assertEqual(pf.decision_bouge(True, [graph("a", 30)], du_titulaire=t), "nouveau_preflight")
+        self.assertEqual(pf.decision_bouge(False, [], simule=True, du_titulaire=t), "ok")
+
+    def test_le_refus_montre_le_texte(self):
+        montres = pf.presenter_nouveaux([graph("t", 30, True, "Je m'en occupe")], temps.paris_iso)
+        for auto in (False, True):
+            self.assertIn("Je m'en occupe", pf.raison_titulaire(montres, auto))
+        self.assertIn("automatic", pf.raison_titulaire(montres, True))
+
+
 class TestPresentation(unittest.TestCase):
     def test_texte_entier_secrets_masques(self):
         m = graph("a", 30, texte="Voici : mot de passe : Tr0ub4dor&3 merci " + "y" * 3000)

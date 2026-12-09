@@ -67,6 +67,33 @@ class TestResolution(unittest.TestCase):
         m = regles.resoudre_mode(rs, ctx())
         self.assertEqual((m["regle_mode_id"], m["envoi"]), (3, "jamais"))
 
+    def test_jamais_explicite_gagne_toujours(self):
+        auto = regle(2, "auto", sujet_id=5, canal_id=10, mandat_id=1, mandat_etat="actif")
+        for portee in ({"personne_id": 1}, {"canal_id": 10}, {"groupe_id": 7}, {"sujet_id": 5}):
+            jamais = regle(3, "jamais", mandat_id=2, mandat_etat="actif", **portee)
+            m = regles.resoudre_mode([DEFAUT, auto, jamais], ctx(personnes=[(1, (7,))]))
+            self.assertEqual((m["envoi"], m["regle_mode_id"]), ("jamais", 3), portee)
+            self.assertTrue(any("always wins" in l for l in m["explication"]), portee)
+            inactif = dict(jamais, mandat_etat="revoque")
+            self.assertEqual(regles.resoudre_mode([DEFAUT, auto, inactif], ctx(personnes=[(1, (7,))]))["envoi"], "auto")
+
+    def test_jamais_et_exception_du_meme_mandat(self):
+        jamais = regle(3, "jamais", canal_id=10, mandat_id=4, mandat_etat="actif")
+        auto = regle(2, "auto", canal_id=10, sujet_id=5, mandat_id=4, mandat_etat="actif")
+        self.assertEqual(regles.resoudre_mode([jamais, auto], ctx())["envoi"], "auto")
+        self.assertEqual(regles.resoudre_mode([jamais, auto], ctx(sujet_id=None))["envoi"], "jamais")
+        # un autre mandat, ou une règle qui ne reprend pas la portée du « jamais » : pas d'exception
+        self.assertEqual(regles.resoudre_mode([jamais, dict(auto, mandat_id=5)], ctx())["envoi"], "jamais")
+        self.assertEqual(regles.resoudre_mode([jamais, dict(auto, canal_id=None)], ctx())["envoi"], "jamais")
+        # sans mandat, deux règles ne forment jamais un même mandat
+        sans = [dict(r, mandat_id=None, mandat_etat=None) for r in (jamais, auto)]
+        self.assertEqual(regles.resoudre_mode(sans, ctx())["envoi"], "jamais")
+
+    def test_jamais_par_type_de_canal_reste_un_defaut(self):
+        rs = [regle(3, "jamais", canal_type="chat_groupe", mandat_id=2, mandat_etat="actif"),
+              regle(2, "auto", canal_id=10, mandat_id=1, mandat_etat="actif")]
+        self.assertEqual(regles.resoudre_mode(rs, ctx())["envoi"], "auto")
+
     def test_sujet_different_ne_correspond_pas(self):
         rs = [DEFAUT, regle(3, "jamais", sujet_id=99, mandat_id=2, mandat_etat="actif")]
         self.assertEqual(regles.resoudre_mode(rs, ctx())["regle_mode_id"], 1)

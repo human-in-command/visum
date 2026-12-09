@@ -447,6 +447,34 @@ def cmd_proposer(con, args, ctx):
 
 # ====================================================================== décision du titulaire
 
+def _question_le(con, prop):
+    """Quand la proposition a été posée : sa création ou, pour une ligne de registre reprise par `proposer`, ce passage."""
+    reprise = depot.un(con, "SELECT MAX(le) AS le FROM historique WHERE table_nom='proposition' AND ligne_id=? "
+                            "AND champ='action' AND apres='propose'", (prop["id"],))
+    return max([d for d in (prop["cree_le"], reprise and reprise["le"]) if d], key=temps.analyser)
+
+
+def texte_de_la_decision(reponse, texte_propose, texte_final):
+    """Le texte que la décision du titulaire autorise (pur). « Validé tel quel » avec un autre texte est refusé
+    (ErreurUsage) : ce serait une correction."""
+    final = (texte_final or "").strip()
+    if reponse == "corrige" and not final:
+        raise ErreurUsage(i18n.t("msg.services_envoi.corrected_needs_final_text"))
+    if reponse != "valide_tel_quel":
+        return final or None
+    if final and pfl.normaliser_texte(final) != pfl.normaliser_texte(texte_propose):
+        raise ErreurUsage(i18n.t("msg.services_envoi.as_is_with_other_text"))
+    return texte_propose
+
+
+def parole_deja_utilisee(con, parole_id):
+    """Une parole ne sert qu'une fois : ni deux décisions, ni deux mails, ni l'une puis l'autre."""
+    if parole_id is None:
+        return False
+    return depot.un(con, "SELECT id FROM reponse_titulaire WHERE parole_id=?", (parole_id,)) is not None or depot.un(
+        con, "SELECT id FROM envoi WHERE parole_id=? AND type='mail' AND simule=0", (parole_id,)) is not None
+
+
 def cmd_proposition_decider(con, args, ctx):
     prop = _proposition(con, args["id"])
     if prop["etat"] != "ouverte" or prop["action"] != "propose":
@@ -454,18 +482,13 @@ def cmd_proposition_decider(con, args, ctx):
                                  etat=i18n.valeur(prop["etat"]),
                                  action=i18n.valeur(prop["action"])), code="etat_conflit")
     reponse = args["reponse"]
-    if reponse == "corrige" and not (args.get("texte_final") or "").strip():
-        raise ErreurUsage(i18n.t("msg.services_envoi.corrected_needs_final_text"))
+    texte_final = texte_de_la_decision(reponse, prop["texte"], args.get("texte_final"))
     parole_id = paroles.exiger(con, ctx, args.get("parole"))
     ligne_parole = depot.un(con, "SELECT * FROM parole WHERE id=?", (parole_id,))
-    deja = depot.un(con, "SELECT id FROM reponse_titulaire WHERE parole_id=?", (parole_id,)) is not None
-    # sans pont de contrôle, la carte est posée à la création de la proposition : la parole doit lui être postérieure
-    posee = prop.get("canal_msg") if notification.avec_pont(ctx.conf) else prop["id"]
-    refus = paroles.refus_liaison_decision(ligne_parole, notification.fil_titulaire(ctx.conf), posee, deja,
-                                           prop.get("cree_le"))
+    refus = paroles.refus_liaison_decision(ligne_parole, notification.fil_titulaire(ctx.conf),
+                                           parole_deja_utilisee(con, parole_id), _question_le(con, prop))
     if refus:
         raise Refus(refus[0]["code"], refus[0]["raison"], refus[0]["regle"], refus=refus)
-    texte_final = (args.get("texte_final") or "").strip() or (prop["texte"] if reponse == "valide_tel_quel" else None)
     verdict = regles.calculer_verdict(prop["jugement_auto"], reponse)
     with depot.transaction(con):
         rid = depot.inserer(con, "reponse_titulaire", {
