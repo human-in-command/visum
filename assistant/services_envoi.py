@@ -746,11 +746,11 @@ def clore_rafale_envoi(con, ctx, canal_id, cible_id, envoi_id, proposition_id=No
     return ids
 
 
-def membres_du_chat(conn, ctx, canal, cible, garde_membres, preflight=None, connus=()):
+def membres_du_chat(conn, ctx, canal, cible, garde_membres, preflight=None, connus=tuple):
     """(membres vus à Graph ou None, membres attendus ou None) pour un chat individuel, à garde, ou —  — un
     chat de groupe SANS garde : ses attendus sont alors les membres confirmés au pre-flight (`pfl.membres_confirmes`),
     None sans pre-flight empreinté (refus « membres non confirmés » au contrôle). Même règle pour un envoi et une
-    réaction. `connus` : `comptes_des_membres`, pour les gardes posées par un nom (visum#144).
+    réaction. `connus()` : `comptes_des_membres`, lu seulement pour une garde posée par un nom (visum#144).
     Le chat de notes `N:notes` n'est pas un « ChatThread » (Graph 400 sur /members) : il est à lui seul par construction,
     l'identifiant exact fait foi."""
     chat_individuel = canal["type"] in ("chat_1a1", "notes")
@@ -774,8 +774,8 @@ def membres_du_chat(conn, ctx, canal, cible, garde_membres, preflight=None, conn
             try:
                 relus = conn.membres_chat(canal["ref_externe"])
                 membres_vus = membres_vus_depuis_connecteur(relus)
-                if attendus is not None:
-                    attendus = membres_mod.gardes_par_compte(attendus, relus, connus)
+                if any(membres_mod.par_nom(a) for a in attendus or []):
+                    attendus = membres_mod.gardes_par_compte(attendus, relus, connus())
             except ErreurExterne as e:
                 ctx.avertir(i18n.t("msg.services_envoi.chat_members_not_reread", erreur=e))
         if attendus is not None and mon_mail and mon_mail not in attendus:
@@ -832,7 +832,7 @@ def cmd_envoyer(con, args, ctx):
     # garde) ; le pre-flight lui-même est vérifié plus bas, tous les refus ensemble
     pf_membres = sp.charger(con, args.get("preflight")) if groupe_sans_garde else None
     membres_vus, attendus = membres_du_chat(conn, ctx, canal, cible, garde_membres, preflight=pf_membres,
-                                            connus=comptes_des_membres(con, canal["id"]))
+                                            connus=lambda: comptes_des_membres(con, canal["id"]))
     auteur_est_titulaire = bool(message["de_titulaire"]) or bool(
         message["auteur_personne_id"] and depot.un(
             con, "SELECT est_titulaire FROM personne WHERE id=?", (message["auteur_personne_id"],))["est_titulaire"])

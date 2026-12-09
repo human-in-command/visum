@@ -474,7 +474,7 @@ def envoyer(con, args, ctx):
         membres_vus, attendus = None, []
     else:
         membres_vus, attendus = se.membres_du_chat(conn, ctx, canal, cible, garde_membres,
-                                                   connus=se.comptes_des_membres(con, canal["id"]))
+                                                   connus=lambda: se.comptes_des_membres(con, canal["id"]))
     maintenant = ctx.maintenant()
     demande = se.assembler_demande(
         mode, depot.reglage(con, "auto_suspendu", "0") == "1", cible,

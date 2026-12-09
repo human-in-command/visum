@@ -63,6 +63,11 @@ def etiquette(membre):
     return "%s [%s]" % (texte, membre["compte_id"]) if membre.get("compte_id") else texte
 
 
+def par_nom(attendu):
+    """Vrai pour un membre attendu écrit par son seul nom, « nom (sans adresse) »."""
+    return str(attendu or "").strip().casefold().endswith(SANS_ADRESSE)
+
+
 def gardes_par_compte(attendus, membres, connus=()):
     """Les membres attendus, ceux écrits par leur seul nom (« nom (sans adresse) », garde d'avant visum#144) étant remplacés
     par le compte qu'ils désignent : le seul noté sous ce nom dans ce chat (`connus` : [(nom, ref_compte)], membres partis
@@ -72,7 +77,7 @@ def gardes_par_compte(attendus, membres, connus=()):
         return str(texte or "").strip().casefold()
     sortie = []
     for attendu in attendus or []:
-        if not cle(attendu).endswith(SANS_ADRESSE):
+        if not par_nom(attendu):
             sortie.append(attendu)
             continue
         comptes = {c for nom, c in connus if c and cle("%s %s" % (nom, SANS_ADRESSE)) == cle(attendu)} or {
