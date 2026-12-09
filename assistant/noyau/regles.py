@@ -1098,10 +1098,11 @@ def planifier(etat):
     `message_entrant` (lot N12) : drapeau `message_entrant` posé à la collecte (voir `message_entrant_concerne`) ; un seul réveil
     par passe, fusionné comme les autres ; hors créneau, il n'émet rien (le prochain point liste ces messages).
     `titulaire` : message du titulaire dans le chat de notes (`notes_titulaire`), réveil immédiat (jamais reporté), jamais « à cadrer » ni
-    soumis à l'urgence ; il est le seul motif émis HORS créneau. Son item fusionne dans `etat["reveil_titulaire_ouvert"]` (réveil
+    soumis à l'urgence. Son item fusionne dans `etat["reveil_titulaire_ouvert"]` (réveil
     `titulaire` non pris en compte), pas dans un réveil d'un autre motif.
-    Hors créneau : seulement `titulaire`. Si un réveil est ouvert (émis, non pris en compte), tout le reste lui est fusionné
-    (fusionner_dans = son id). Point : seulement si quelque chose attend (comptes rendus compris).
+    Hors créneau : seulement `titulaire`, et l'urgent dont l'espace est ouvert (visum#143) : clé optionnelle
+    etat["canaux_ouverts"], les canaux de ces espaces. Un urgent d'un espace fermé est reporté jusqu'à son ouverture.
+    Si un réveil est ouvert (émis, non pris en compte), tout le reste lui est fusionné (fusionner_dans = son id). Point : seulement si quelque chose attend (comptes rendus compris).
     Santé : une fois par jour local, sauf un avertissement répété (`sante["avertissements_repetes"]`, visum#127) : la
     collecte ne le transmet qu'une fois par série. Clé optionnelle etat["points_emis"] : points déjà émis aujourd'hui.
     Pas de motif `relance` seul : les relances dues passent par le point.
@@ -1129,23 +1130,30 @@ def planifier(etat):
     reactifs = etat.get("reactifs") or {}
 
     par_motif = {"titulaire": [], "canal_auto": [], "urgent": [], "message_entrant": [], "sujet_a_cadrer": []}
+    fermes = {}         # canal_id -> urgents dont l'espace est fermé : ils attendent son ouverture
     groupes = {}        # canal_id -> [(message, motif)] (calme actif)
     sans_calme = {}     # motif -> discussions émises sans attendre le calme (mode réactif)
     for m in list(etat.get("messages_nouveaux") or []) + list(etat.get("messages_reportes") or []):
         if m.get("notes_titulaire"):
             par_motif["titulaire"].append(m)
-        elif etat.get("hors_creneau"):
             continue
-        else:
-            motif = motif_message(m)
-            if motif is None:
+        if etat.get("hors_creneau"):
+            ouverts = etat.get("canaux_ouverts")
+            if ouverts is None or m.get("urgence") != "immediate":
                 continue
+            if m.get("canal_id") not in ouverts:
+                fermes.setdefault(m.get("canal_id"), []).append(m)
+                continue
+        motif = motif_message(m)
+        if motif is not None:
             if calme_min:
                 groupes.setdefault(m.get("canal_id"), []).append((m, motif))
             else:
                 par_motif[motif].append(m)
 
-    reportes = []
+    reportes = [{"canal_id": cid, "message_ids": [m["id"] for m in ms], "messages": ms,
+                 "reporte_le": min([m["reporte_le"] for m in ms if m.get("reporte_le")] or [maintenant], key=temps.analyser),
+                 "dernier_recu_le": max((m["recu_le"] for m in ms), key=temps.analyser)} for cid, ms in fermes.items()]
     liberes = set()      # discussions que le mode réactif a libérées sans attendre le calme
     for cid, membres in groupes.items():
         rafale_cid = (etat.get("rafales") or {}).get(cid) or []
