@@ -28,28 +28,19 @@ def _en_francais(fn):
 
 class TestQualificationPure(unittest.TestCase):
     @_en_francais
-    def test_deduction_domaine_externe_et_observation_tutoiement(self):
+    def test_deduction_domaine_externe(self):
         fiche = {
             "id": 10, "slug": "nadia-externe", "nom": "Nadia Essai",
             "adresses": ["nadia@partenaire-ext.test"], "est_titulaire": False,
             "nature": "humain", "confiance": None, "faits": [], "style_validation": None,
         }
-        # Sans échanges : domaine externe -> vouvoiement + prudence
+        # domaine externe -> vouvoiement + prudence
         r1 = qual.deduire_personne(fiche, domaine_interne="entreprise-a.test")
         self.assertIsNotNone(r1)
         self.assertEqual(r1["propositions_pre_remplies"]["ton"], "vouvoiement")
         self.assertEqual(r1["propositions_pre_remplies"]["confiance"], "moyenne")
         self.assertIn("domaine externe", r1["propositions_pre_remplies"]["indice"])
         self.assertEqual(r1["champs_manquants"], ["lien_role", "confiance", "ton"])
-
-        # Avec échanges en tutoiement : l'observation des échanges prime sur le domaine externe
-        r2 = qual.deduire_personne(
-            fiche,
-            domaine_interne="entreprise-a.test",
-            echanges=[{"sens": "de_la_personne", "texte": "Salut, tu peux m'envoyer ton retour demain ?"}],
-        )
-        self.assertEqual(r2["propositions_pre_remplies"]["ton"], "tutoiement")
-        self.assertIn("tutoiement observé", r2["propositions_pre_remplies"]["indice"])
 
     @_en_francais
     def test_deduction_domaine_interne_et_famille(self):

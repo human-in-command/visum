@@ -4,10 +4,10 @@
 `{state, cause, covered_by}`. One shared list (`services_triage.liste`) applies it for `to-handle`, `welcome`, the
 checkpoint and the wake-up planner, so they can no longer disagree.
 
-Precedence, from strongest to weakest: an explicit status (set by someone other than `code`, `to_reply` included), a
-case, a certain coverage, `to_confirm` (an uncertain coverage, decided by `regles.couverture_par_reponse` from #22),
-urgency (a stored urgency whose rule is still active, or an `urgent` follow-up rule), a follow-up rule (#26), then the code defaults:
-`informational`, `to_read`, `to_handle`. A closure written by `code` reads as a coverage
+Precedence, from strongest to weakest: a proposal, `to_confirm` (a reply of the owner may cover the message, see
+`regles.couverture`; the agent decides, visum#132), an explicit status (set by someone other than `code`), a case, urgency (a stored urgency whose rule is still active, or an `urgent` follow-up rule), a follow-up rule (#26), then the code defaults:
+`informational`, `to_read`, `to_handle`. A message nothing was expected from (`informational`) never turns to
+`to_confirm`. A closure written by `code` reads as a coverage
 (`handled_by_owner` / `handled_auto`).
 
 Source classification (#27): `context["classe_source"]` is the stored `message.source_class`; `other` from an unknown
@@ -86,24 +86,6 @@ def _envoi_de_raison(raison):
     return int(m.group(1)) if m else None
 
 
-def _couverture(message, conversation, context):
-    """First certain coverage by a later reply, else the first uncertain one, else None (decision of #22)."""
-    canal_type = context.get("canal_type")
-    phrases = context.get("phrases") or ()
-    ordre = sorted(conversation or (), key=regles._cle_ordre)
-    debut = regles._cle_ordre(message)
-    incertaine = None
-    for r in ordre:
-        if regles._cle_ordre(r) <= debut or regles._emetteur_reponse(r) is None:
-            continue
-        d = regles.couverture_par_reponse(message, r, canal_type, ordre, phrases)
-        if d["decision"] == regles.COUVERTURE_CERTAINE:
-            return dict(d, couvrant=r["id"])
-        if d["decision"] == regles.COUVERTURE_INCERTAINE and incertaine is None:
-            incertaine = dict(d, couvrant=r["id"])
-    return incertaine
-
-
 def urgence_active(message, niveau, regles_suivi):
     """The stored urgency of `message` if a rule still in force carries it, else `aucune` (pur, visum#127): an urgency
     written at collection does not outlive its rule. `niveau`: the level the active rules give the message now
@@ -128,14 +110,14 @@ def urgence_active(message, niveau, regles_suivi):
 
 
 def processing_state(message, conversation=(), context=None):
-    """Derived processing state of `message` (pur) -> `{"state", "cause", "covered_by"}` (+ `case`, `send`, `phrase`).
+    """Derived processing state of `message` (pur) -> `{"state", "cause", "covered_by"}` (+ `case`, `send`).
 
     `message` : id, statut, statut_par / statut_raison / statut_le (its latest status row), recu_le, emetteur,
     de_titulaire, auteur_personne_id, auteur_nom, auteur_mail, auteur_nature, urgence, dossier_id, dossier_etat,
     role_titulaire (`to` | `cc` | None, mails). `conversation` : the messages of its conversation from the oldest open
-    one on (id, recu_le, emetteur, de_titulaire, statut, auteur_personne_id, corps_texte on replies).
+    one on (id, recu_le, emetteur, de_titulaire, statut, auteur_personne_id).
     `context` : canal_type, connus (ids of known people), titulaire_participe (the owner or the agent wrote in this
-    conversation), phrases (holding phrases), niveau (#26), classe_source (#27), modes_envoi ({send id: mode}),
+    conversation), niveau (#26), classe_source (#27), modes_envoi ({send id: mode}),
     modes_envoi_message ({message id: mode}), reaction_titulaire (bool), echo_de (the collected chat message this
     notification mail repeats, visum#69)."""
     context = context or {}
@@ -146,27 +128,30 @@ def processing_state(message, conversation=(), context=None):
         return _etat(TRAITE_AUTO if message.get("emetteur") in em.DE_AGENT else TRAITE_TITULAIRE, "own_message")
     if statut in STATUTS_TERMINAUX:
         return _terminal(message, context)
-    explicite = message.get("statut_par") not in (None, "code")
-    # 1. explicit status (a proposal waits for the owner whoever wrote its status). An explicit status set BEFORE a
-    # reply that covers it with certainty is superseded by that reply, as the collection does (#22); set after, it wins.
-    if statut == "propose":
+    if statut == "propose":         # a proposal waits for the owner whoever wrote its status
         return _etat(A_VALIDER, "proposal")
-    c = _couverture(message, conversation, context)
-    certaine = c is not None and c["decision"] == regles.COUVERTURE_CERTAINE
-    if explicite and statut == "a_repondre" and not certaine:
+    etat = _etat_attendu(message, context)
+    c = None if etat["state"] == INFORMATIF else regles.couverture(message, conversation, context.get("canal_type"))
+    if c is None:
+        return etat
+    # visum#132: the owner may have answered. Nothing is closed: the agent reads the reply and decides. A status set
+    # after the reply is that decision; one set before it waits for it again.
+    return _etat(A_CONFIRMER, c["cause"], c["couvrant"], **{k: etat[k] for k in ("case", "case_state") if k in etat})
+
+
+def _etat_attendu(message, context):
+    """State of an open message of others, replies of the owner left aside."""
+    statut = message.get("statut")
+    explicite = message.get("statut_par") not in (None, "code")
+    # 1. explicit status
+    if explicite and statut == "a_repondre":
         return _etat(A_TRAITER, "explicit_to_reply")
-    if explicite and statut == "a_lire" and not certaine:
+    if explicite and statut == "a_lire":
         return _etat(A_LIRE, "explicit_to_read")
     # 2. case
     if message.get("dossier_id") is not None and message.get("dossier_etat") in ETATS_DOSSIER_ACTIFS:
         return _etat(A_TRAITER, "case", case=message["dossier_id"], case_state=message["dossier_etat"])
-    # 3. certain coverage, 4. to_confirm
-    if certaine:
-        return _etat(TRAITE_TITULAIRE, c["cause"], c["couvrant"])
-    if c is not None:
-        extra = {"phrase": c["phrase"]} if c.get("phrase") else {}
-        return _etat(A_CONFIRMER, c["cause"], c["couvrant"], **extra)
-    # 5. a notification mail repeating a collected chat message (visum#69): the original carries the state
+    # 3. a notification mail repeating a collected chat message (visum#69): the original carries the state
     if context.get("echo_de"):
         return _etat(INFORMATIF, "notification_echo", echo_of=context["echo_de"])
     # a meeting answer without a comment (visum#88): informational even when an urgency rule matches its sender,
@@ -175,16 +160,16 @@ def processing_state(message, conversation=(), context=None):
         return _etat(INFORMATIF, "meeting_response")
     niveau, regle = context.get("niveau"), context.get("regle_suivi")
     suivi = {"level": niveau, "rule": regle} if niveau else {}
-    # 6. urgency: a stored urgency, or an `urgent` follow-up rule (urgent always wins, on any axis)
+    # 4. urgency: a stored urgency, or an `urgent` follow-up rule (urgent always wins, on any axis)
     if message.get("urgence") in ("immediate", "point") or niveau == "urgent":
         if niveau != "urgent":          # the urgency stored at collection, whatever rule applies now
             suivi = {"level": "urgent" if message.get("urgence") == "immediate" else "checkpoint", "rule": None}
         return _etat(A_TRAITER, "urgent", **suivi)
-    # 7. a follow-up rule (visum#26): the most specific rule wins over the code defaults below
+    # 5. a follow-up rule (visum#26): the most specific rule wins over the code defaults below
     if niveau in NIVEAU_ETAT:
         etat, cause = NIVEAU_ETAT[niveau]
         return _etat(etat, cause, **suivi)
-    # 8. the code defaults, from the most quiet: informational (mute), to_read (watch), to_handle (checkpoint, follow)
+    # 6. the code defaults, from the most quiet: informational (mute), to_read (watch), to_handle (checkpoint, follow)
     connu = message.get("auteur_personne_id") is not None and message["auteur_personne_id"] in (context.get("connus") or ())
     groupe_muet = context.get("canal_type") in CANAUX_GROUPE and not context.get("titulaire_participe")
     copie = message.get("role_titulaire") == "cc"

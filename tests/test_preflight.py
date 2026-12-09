@@ -211,10 +211,6 @@ class TestAlertes(unittest.TestCase):
         self.assertEqual(a["mail_hors_titulaire"]["gravite"], "bloquant")
         self.assertEqual(a["destinataires_incoherents"]["gravite"], "bloquant")
 
-    def test_message_necessitant_titulaire(self):
-        a, _ = self.al(message={"objet": "", "corps_texte": "Salut, il faut qu'on parle de la suite."})
-        self.assertIn("message_necessite_titulaire", a)
-
     def test_bloquants_en_premier(self):
         alertes, _ = pf.assembler_alertes({"envoi": "jamais"}, None, "libre", [], [], None, "message", "notes", {}, True)
         self.assertEqual(alertes[0]["gravite"], "bloquant")

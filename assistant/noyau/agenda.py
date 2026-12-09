@@ -328,32 +328,23 @@ def engagement_requis(operation, reponse=None, decision=None, champs=None):
 
 # ====================================================================== personnes présentes
 
-_RE_CLIENT = re.compile(r"(?i)\bclients?\b")
-_RE_DIRECTION = re.compile(r"(?i)\bdirecteur|\bdirectrice|\bchief\b|\bmanaging director\b|\bdsi\b|\brssi\b|\bPDG\b|\bDG\b")
-_ATTRIBUTS_CLIENT = ("lien_titulaire", "relation", "fonction", "organisation")
-
-
 def etiquettes_personne(categorie, faits):
-    """Étiquettes d'une personne présente : « direction » (catégorie `direction`, fait `posture_direction`, sinon fonction de
-    direction), « client » (un fait lien_titulaire / relation / fonction / organisation parle de client), « externe » (catégorie).
-    `faits` : {attribut: valeur}. Indices, jamais une preuve : l'étiquette dit d'où elle vient."""
+    """Étiquettes d'une personne présente : « direction » (catégorie `direction` ou fait `posture_direction`),
+    « client » et « externe » (catégorie). Seulement ce qui est enregistré, jamais déduit d'un intitulé (visum#132).
+    `faits` : {attribut: valeur}."""
     faits = faits or {}
     etiquettes = []
     if categorie == "direction" or faits.get("posture_direction"):
         etiquettes.append("direction")
-    elif _RE_DIRECTION.search(faits.get("fonction") or ""):
-        etiquettes.append(i18n.t("msg.agenda.label_direction_from_title"))
-    if any(_RE_CLIENT.search(faits.get(a) or "") for a in _ATTRIBUTS_CLIENT):
-        etiquettes.append("client")
-    if categorie == "externe":
-        etiquettes.append("externe")
+    if categorie in ("client", "externe"):
+        etiquettes.append(categorie)
     return etiquettes
 
 
 def importantes(personnes):
     """Les présents qui comptent pour une décision : direction ou client (hors le titulaire)."""
     return [p for p in personnes if not p.get("est_titulaire")
-            and any(e.startswith("direction") or e == "client" for e in p.get("etiquettes") or [])]
+            and any(e in ("direction", "client") for e in p.get("etiquettes") or [])]
 
 
 # ====================================================================== écriture : texte canonique, mode, alertes

@@ -20,7 +20,7 @@
     plus urgente d'abord ;
   - `first_contacts` : mails directs d'expéditeurs avec qui le titulaire n'a jamais échangé : gardés, mais après les
     correspondants connus ;
-  - `to_confirm` : couverts par une réponse ambiguë : trancher (plus bas). Une entrée d'une autre section peut aussi porter
+  - `to_confirm` : le titulaire a peut-être répondu : lire sa réponse et trancher (plus bas). Une entrée d'une autre section peut aussi porter
     des ids `to_confirm` : les trancher aussi ;
   - `to_read` : rien à faire, à parcourir ;
   - `cases` : dossiers qui attendent le titulaire, échus, ou avec un nouveau message, avec leur échéance en jours ouvrés.
@@ -106,27 +106,12 @@
   `proposed` couverts par la proposition (statut `sent`, motif `burst_of_send #ID`) : inutile de clore les précédents
   à la main. Si le pre-flight dit `discussion_a_bouge`, lire les nouveaux textes, juger, reconfirmer. S'il dit `owner_wrote`, le titulaire y a
   écrit lui-même : vérifier qu'une réponse reste utile, puis ouvrir un nouveau pre-flight (jamais d'envoi automatique : proposer).
-- **Réponses écrites par le titulaire lui-même** : la collecte clôt les messages que sa réponse couvre avec certitude
-  (motif `covered_by_reply #ID`) : chat à deux ou fil de mail répondu sous 7 jours, chat de groupe répondu sous une heure
-  sans personne entre les deux. Inutile de les clore à la main. Une réponse d'attente (« je reviens vers toi », « let me
-  check ») ou un cas douteux laisse le message ouvert : juger d'après la discussion, sinon demander au titulaire. Pour
-  rouvrir un message clos à tort : `message qualify ID --status to_reply`.
-- **Clôtures par ses réponses, au point de reprise** : quand `welcome` ou `to-handle --checkpoint` montre
-  `closed_by_replies` (« N message(s) clos par vos réponses depuis … »), il n'y a rien à valider. Dire au titulaire en une
-  ligne quels sujets ses réponses ont réglés (d'après le détail de `to-handle --checkpoint` : discussion, auteur, réponse qui
-  couvre). Une clôture jugée fausse (la réponse ne répondait pas vraiment, ou une question du message reste ouverte) se
-  rouvre par la commande `reopen` (`message qualify ID --status to_reply`), en le disant.
-- **Trancher `to_confirm`** : un message couvert par une réponse ambiguë (réponse d'attente, réponse tardive, quelqu'un
-  d'autre entre les deux dans un groupe, message de l'agent sans envoi tracé). Rien n'a été clos. Lire la discussion à la
-  source et trancher : si la réponse a réglé le sujet, clore (`message qualify ID --status closed`) ; si une action est encore
-  attendue, `message qualify ID --status to_reply`. Dans le doute, poser au titulaire **une question groupée par
-  discussion** : « fait, je m'en charge, ou tu t'en occupes ? ».
-- **Revue par lots des messages couverts en attente** (`message backfill-covered`), seulement avec l'accord du titulaire :
-  1. Passage à sec sur l'ancien d'abord : `visum --json message backfill-covered --before DATE`. Montrer au titulaire
-     `by_conversation` (discussion, nombre, dates extrêmes, réponse qui couvre), jamais les textes sauf s'il les demande.
-  2. Avec son accord, la même commande avec `--apply` et les mêmes filtres (une sauvegarde est faite d'abord).
-  3. Pour le reste, une discussion à la fois : `--conversation ID` (ou `--messages ID,ID` pour n'en garder que certains),
-     relire à la source la réponse qui couvre en cas de doute, et n'appliquer que ce que le titulaire approuve.
+- **Les réponses écrites par le titulaire lui-même** ne closent jamais un message : ceux qu'elles couvrent peut-être passent
+  `to_confirm`, au point de reprise. **Les trancher soi-même, sans interroger le titulaire** : lire la réponse
+  (`message show ID`, ou la discussion à la source), puis `message confirm CONVERSATION --outcome settled` si elle suffit,
+  `--outcome to_reply` si quelque chose est encore attendu (« je regarde », une question sans réponse). **Dans le doute,
+  `to_reply`** : le message reste visible. Une commande tranche toute la conversation ; pour traiter un message à part,
+  `message qualify ID --status closed|to_reply`.
 - **Jamais d'engagement au nom du titulaire sans mandat fort et explicite** : staffing, chiffres, coûts, participation à
   une réunion, prise en charge d'un sujet. `--commitment yes` n'est accepté que sous un mandat qui le porte.
   Une demande d'engagement adressée au titulaire lui est **remontée**, avec une proposition prête.

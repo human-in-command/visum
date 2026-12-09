@@ -72,8 +72,7 @@ def _demande(con, args, ctx):
                               (personne["id"],)) if personne else []
     return {
         "personne": {"id": personne["id"], "slug": personne["slug"], "sujets": sujets_perso} if personne else None,
-        "sujet": {"id": sujet["id"], "slug": sujet["slug"], "libelle": sujet["libelle"],
-                  "mots_cles": sujet["mots_cles"] if "mots_cles" in sujet.keys() else None} if sujet else None,
+        "sujet": {"id": sujet["id"], "slug": sujet["slug"], "libelle": sujet["libelle"]} if sujet else None,
         "message": {"id": message["id"], "objet": message["objet"], "canal_type": canal_type} if message else None,
         "texte": " ".join(textes) or None,
         "texte_libre": texte_libre,

@@ -44,7 +44,7 @@ def grouper(paires, canaux=None):
     for the title and the type. Closed messages are left out. Each entry: `conversation`, `titre`, `canal_type`,
     `etat`, `section`, `cause` (of its leading message), `messages` (count), `ids`, `derniere_reception` (UTC),
     `plus_ancien` (UTC, the oldest message in the conversation's state), `urgence` (the strongest), `premier_contact`,
-    `a_valider` (ids), `couvert_par` (to confirm: the ambiguous reply), `a_confirmer` (ids of messages to confirm in a
+    `a_valider` (ids), `couvert_par` (the latest reply to read before settling the messages to confirm), `a_confirmer` (ids of messages to confirm in a
     conversation listed in a stronger section: the agent still decides them, they are not dropped)."""
     canaux = canaux or {}
     par_canal = {}
@@ -71,7 +71,7 @@ def grouper(paires, canaux=None):
             "urgence": min((m.get("urgence") or "aucune" for m, _ in membres), key=lambda u: RANG_URGENCE.get(u, 3)),
             "premier_contact": bool(causes) and all(c == CAUSE_PREMIER_CONTACT for c in causes),
             "a_valider": sorted(m["id"] for m, e in membres if e["state"] == triage.A_VALIDER),
-            "couvert_par": tete_e.get("covered_by") if etat == triage.A_CONFIRMER else None,
+            "couvert_par": max((e["covered_by"] for _, e in membres if e["state"] == triage.A_CONFIRMER), default=None),
             "a_confirmer": sorted(m["id"] for m, e in membres
                                   if e["state"] == triage.A_CONFIRMER and etat != triage.A_CONFIRMER),
         })

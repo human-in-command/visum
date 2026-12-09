@@ -377,9 +377,16 @@ def _point_du_reveil(con, r):
     return (h and h["apres"]) or temps.point_courant(r["le"])
 
 
+def _a_confirmer(con, message):
+    """The message waits for the agent's decision about a reply (`to_confirm`, visum#132)."""
+    (e,) = services_triage.pourquoi(con, [message["id"]])
+    return e["state"] == triage.A_CONFIRMER
+
+
 def _qualifier_statut_message(con, message, statut, ctx, *, raison=None, parole_id=None, le=None):
-    """Chemin d'écriture unique du statut d'un message (`message_statut` + cache `message.statut`). Rend True si écrit."""
-    if not statut or statut == message["statut"]:
+    """Chemin d'écriture unique du statut d'un message (`message_statut` + cache `message.statut`). Rend True si écrit.
+    Le même statut ne se réécrit que s'il tranche un message `to_confirm` (visum#132)."""
+    if not statut or (statut == message["statut"] and not _a_confirmer(con, message)):
         return False
     depot.ajouter_etat(con, "message_statut", "message_id", message["id"], statut, par=ctx.par,
                        raison=raison, parole_id=parole_id, le=le or ctx.maintenant())
@@ -396,6 +403,9 @@ def reveil_clore(con, args, ctx):
     ouverts = selectionner_messages_reveil_ouverts(lignes, ids_reveil)
     a_qualifier = (selectionner_messages_reveil_ouverts(lignes, ids_reveil, statut_cible=statut_messages)
                    if statut_messages else [])
+    if statut_messages:     # visum#132 : redire le même statut tranche un message `to_confirm`
+        choisis = {m["id"] for m in a_qualifier}
+        a_qualifier += [m for m in ouverts if m["id"] not in choisis and _a_confirmer(con, m)]
     if not a_sec:
         maintenant = ctx.maintenant()
         changes = {"suite": args["suite"]}
@@ -474,33 +484,6 @@ def borne_point(con, maintenant):
     return temps.borne_depuis_point(precedent, maintenant, creation)
 
 
-SQL_COUVERTS = """SELECT m.id AS message_id, m.canal_id, m.statut, m.recu_le, m.auteur_nom, m.auteur_mail, m.emetteur,
-    m.de_titulaire, c.titre AS canal_titre, c.type AS canal_type, s.raison, s.le
-    FROM message m
-    JOIN message_statut s ON s.id = (SELECT s2.id FROM message_statut s2 WHERE s2.message_id=m.id
-                                     ORDER BY s2.le DESC, s2.id DESC LIMIT 1)
-    LEFT JOIN canal c ON c.id=m.canal_id
-    WHERE m.statut='clos' AND s.raison LIKE ? AND s.le>?"""
-
-
-def couverts_depuis_point(con, maintenant, detail=True):
-    """Closures by owner replies (`covered_by_reply`, visum#80) since the previous checkpoint, read-only: None when
-    there are none, else `{ligne, total, depuis_paris[, messages]}`. Nothing is validated: the closure stays as written,
-    and each message carries the command that reopens it."""
-    borne = borne_point(con, maintenant)
-    lignes = regles.couverts_depuis(depot.tous(con, SQL_COUVERTS, (regles.RAISON_COUVERTURE + " #%", borne)), borne)
-    if not lignes:
-        return None
-    sortie = {"ligne": regles.ligne_couverts(len(lignes), p(borne)), "total": len(lignes), "depuis_paris": p(borne)}
-    if detail:
-        sortie["messages"] = [{
-            "id": r["message_id"], "canal": {"id": r["canal_id"], "titre": r["canal_titre"], "type": r["canal_type"]},
-            "auteur": em.auteur_affiche(r), "recu_paris": p(r["recu_le"]), "clos_le_paris": p(r["le"]),
-            "couvert_par": r["couvert_par"], "raison": r["raison"],
-            "rouvrir": "%s message qualify %d --status to_reply" % (i18n.prog(), r["message_id"])} for r in lignes]
-    return sortie
-
-
 def _champs_etat(e):
     return {"etat": e["state"], "cause": e["cause"], "couvert_par": e.get("covered_by")}
 
@@ -563,7 +546,9 @@ def _conversation_publique(c):
     if c["a_valider"]:
         sortie["a_valider"] = c["a_valider"]
     if c["couvert_par"]:
-        sortie["couvert_par"] = c["couvert_par"]
+        sortie["couvert_par"] = c["couvert_par"]        # visum#132 : la réponse à lire, puis la commande qui tranche
+        sortie["voir"] = "%s message show %d" % (i18n.prog(), c["couvert_par"])
+        sortie["commande"] = "%s message confirm %d --outcome settled|to_reply" % (i18n.prog(), c["conversation"])
     if c["a_confirmer"]:
         sortie["a_confirmer"] = c["a_confirmer"]
     return sortie
@@ -588,7 +573,7 @@ def nouveaux_par_dossier(paires):
     return sortie
 
 
-def vue_conversations(paires, canaux, limite, maintenant, tous=False, dossiers=(), clos_par_reponses=None):
+def vue_conversations(paires, canaux, limite, maintenant, tous=False, dossiers=()):
     """`to-handle` by conversation (pure, visum#25): one entry per conversation, in sections (`a_traiter`,
     `premiers_contacts`, `a_confirmer`, `a_lire`; `--all` adds `informatifs` and `traites`), at most `limite` per
     section, then the cases waiting for the owner. `total` = conversations to handle (first contacts included),
@@ -603,8 +588,6 @@ def vue_conversations(paires, canaux, limite, maintenant, tous=False, dossiers=(
     caches = services_triage.ligne_masques(sortie["etats"])
     if caches:
         sortie["caches"] = caches
-    if clos_par_reponses:
-        sortie["clos_par_reponses"] = clos_par_reponses
     for nom, liste in sections.items():
         sortie[nom] = [_conversation_publique(c) for c in liste[:limite]]
     # visum#28: the cases waiting for the owner, past their deadline, or with a new message in their conversation
@@ -675,9 +658,8 @@ def texte_a_traiter(donnees, maintenant):
     c = donnees["conversations"]
     lignes = [i18n.t("msg.services_etat.th_summary", a_traiter=donnees["total"], a_confirmer=c[conv.A_CONFIRMER],
                      a_lire=c[conv.A_LIRE], dossiers=donnees["dossiers_en_attente"])]
-    for cle in ("caches", "clos_par_reponses"):
-        if donnees.get(cle):
-            lignes.append(donnees[cle] if isinstance(donnees[cle], str) else donnees[cle].get("ligne"))
+    if donnees.get("caches"):
+        lignes.append(donnees["caches"])
     for nom in conv.SECTIONS_TOUS:
         liste = donnees.get(nom)
         if not liste:
@@ -691,6 +673,8 @@ def texte_a_traiter(donnees, maintenant):
                 note = i18n.t("msg.services_etat.th_unknown_sender")
             elif nom != conv.A_TRAITER:
                 note = x["cause"] or ""
+            if nom == conv.A_CONFIRMER and x.get("couvert_par"):
+                note = "%s #%d" % (note, x["couvert_par"])
             if x.get("a_confirmer"):
                 note = (note + " · " if note else "") + i18n.t("msg.services_etat.th_plus_to_confirm",
                                                                n=len(x["a_confirmer"]))
@@ -764,10 +748,8 @@ def a_traiter(con, args, ctx):
         sortie = vue_a_traiter(paires, limite, tous=bool(args.get("tous")),
                                resumer=lambda lignes: _messages_resumes(con, lignes, canaux))
     else:
-        couverts = None if point else couverts_depuis_point(con, maintenant, detail=False)
         sortie = vue_conversations(paires, canaux, limite, maintenant, tous=bool(args.get("tous")),
-                                   dossiers=depot.tous(con, SQL_DOSSIERS_ATTENTE),
-                                   clos_par_reponses=couverts and couverts["ligne"])
+                                   dossiers=depot.tous(con, SQL_DOSSIERS_ATTENTE))
     if not point:
         return sortie
     borne = borne_point(con, maintenant)
@@ -793,9 +775,6 @@ def a_traiter(con, args, ctx):
     if point and point == points.premier_point():       # lot N10 (visum#30 : le premier point du jour) : conflits d'agenda (jour + 2 suivants) et invitations sans réponse
         from . import services_agenda as sa
         sortie["agenda_8h"] = sa.point_8h(con, maintenant)
-    couverts = couverts_depuis_point(con, maintenant)
-    if couverts:        # visum#80 : ce que les réponses du titulaire ont clos, à dire (rien à valider)
-        sortie["clos_par_reponses"] = couverts
     from . import services_lecture      # visum#29 : la synthèse de lecture (groupée, plafonnée, datée ; rien n'est clos)
     sortie["synthese_lecture"] = services_lecture.vue_point(con, paires, point, maintenant)
     sortie["relances_dues"] = _messages_resumes(con, _relances(con, maintenant), canaux)
@@ -919,6 +898,26 @@ def message_qualifier(con, args, ctx):
     apres = depot.un(con, "SELECT statut, sujet_id, dossier_id, echeance_relance FROM message WHERE id=?", (m["id"],))
     return {"id": m["id"], "modifies": modifies, "statut": apres["statut"], "sujet_id": apres["sujet_id"],
             "dossier_id": apres["dossier_id"], "relance_paris": p(apres["echeance_relance"])}
+
+
+RAISON_REPONSE_LUE = "settled_by_reply"         # visum#132: the agent read the reply and closed (`settled_by_reply #ID`)
+
+
+def message_confirmer(con, args, ctx):
+    """`message confirm CONVERSATION --outcome settled|to_reply` (visum#132): the agent read the owner's reply and decides
+    for every `to_confirm` message of the conversation at once. Messages received after the reply are not touched."""
+    canal_id = args["discussion"]
+    choisis = [(m, e) for m, e in services_triage.liste(con)
+               if m["canal_id"] == canal_id and e["state"] == triage.A_CONFIRMER]
+    clore = args["issue"] == "conclu"
+    maintenant = ctx.maintenant()
+    with depot.transaction(con):
+        for m, e in choisis:
+            depot.ajouter_etat(con, "message_statut", "message_id", m["id"], "clos" if clore else "a_repondre",
+                               par=ctx.par, raison="%s #%d" % (RAISON_REPONSE_LUE, e["covered_by"]) if clore else None,
+                               le=maintenant)
+    return {"conversation": canal_id, "statut": "clos" if clore else "a_repondre", "total": len(choisis),
+            "ids": [m["id"] for m, _ in choisis], "couvert_par": sorted({e["covered_by"] for _, e in choisis})}
 
 
 def message_chercher(con, args, ctx):
@@ -1121,6 +1120,12 @@ COMMANDES = [
      "args": [("id", {}), ("--statut", {"choices": STATUTS_MESSAGE}), ("--sujet", {"help": "slug, id or `none`"}),
               ("--dossier", {"help": "id or `none`"}), ("--relance", {"help": "YYYY-MM-DD, ISO or `none`"}),
               ("--raison", {}), ("--parole", {"help": "the owner's approval (optional)"})], "fn": message_qualifier},
+    {"nom": "message confirmer", "aide": "settle the messages of a conversation that a reply of the owner may cover "
+                                         "(`to_confirm`), after reading that reply",
+     "args": [("discussion", {"type": int, "help": "conversation id, as listed by `to-handle`"}),
+              ("--issue", {"required": True, "choices": ("conclu", "a_repondre"),
+                           "help": "settled: the reply answers, close them; to_reply: something is still expected "
+                                   "(when in doubt)"})], "fn": message_confirmer},
     {"nom": "message chercher", "aide": "full-text search (subject and body)",
      "args": [("texte", {}), ("--limite", {"type": int, "default": 10})], "fn": message_chercher},
     {"nom": "piece lire", "aide": "download an attachment (mail or chat file) or pasted image, mark it read; "

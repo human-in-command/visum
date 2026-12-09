@@ -141,8 +141,11 @@ class TestAttenteReponse(unittest.TestCase):
 
 class TestVue(unittest.TestCase):
     def test_shape(self):
-        vue = se.vue_conversations(PAIRES, CANAUX, 50, MAINTENANT, dossiers=DOSSIERS, clos_par_reponses="3 closed")
-        self.assertEqual((vue["total"], vue["dossiers_en_attente"], vue["clos_par_reponses"]), (4, 2, "3 closed"))
+        vue = se.vue_conversations(PAIRES, CANAUX, 50, MAINTENANT, dossiers=DOSSIERS)
+        self.assertEqual((vue["total"], vue["dossiers_en_attente"]), (4, 2))
+        a_lire = vue["a_confirmer"][0]          # visum#132: the reply to read, then the command that settles
+        self.assertTrue(a_lire["voir"].endswith("message show 12"))
+        self.assertTrue(a_lire["commande"].endswith("message confirm 50 --outcome settled|to_reply"))
         premiere = vue["a_traiter"][0]
         self.assertEqual(set(premiere) >= {"conversation", "canal_type", "etat", "messages",
                                            "derniere_reception_paris", "urgence", "premier_contact"}, True)
