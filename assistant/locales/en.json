@@ -793,7 +793,6 @@
   "msg.services_envoi.notes_mark_imposed": "owner's notes chat: mark \"{marque}\" enforced (Graph signs everything with the owner's name)",
   "msg.services_envoi.notes_mark_imposed_by_code": "in the owner's notes chat the mark is enforced by the code (Graph signs everything with the owner's name: without it, the assistant would be taken for the owner)",
   "msg.services_envoi.notes_owner_reads_live": "notes chat: the owner reads the reply live",
-  "msg.services_envoi.nothing_sent_qualify": "nothing is sent; qualify message #{id} ({prog} message qualify) as needed",
   "msg.services_envoi.option_correct": "Edit",
   "msg.services_envoi.option_no_reply": "Don't reply",
   "msg.services_envoi.option_send_as_is": "Send as is",
@@ -1923,5 +1922,7 @@
   "msg.regles.health_repeated_warning": "the same warning {n} passes in a row: {texte}",
   "cmd.message confirmer": "settle the messages of a conversation that a reply of the owner may cover (`to_confirm`), after reading that reply",
   "arg.message confirmer.discussion": "conversation id, as listed by `to-handle`",
-  "arg.message confirmer.issue": "settled: the reply answers, close them; to_reply: something is still expected (when in doubt)"
+  "arg.message confirmer.issue": "settled: the reply answers, close them; to_reply: something is still expected (when in doubt)",
+  "msg.services_envoi.decision_settled_sans_suite": "nothing is sent; message(s) {ids} closed",
+  "msg.services_envoi.decision_settled_refuse": "nothing is sent; message(s) {ids} back to handle (to_reply)"
 }

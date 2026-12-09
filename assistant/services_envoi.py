@@ -475,6 +475,24 @@ def parole_deja_utilisee(con, parole_id):
         con, "SELECT id FROM envoi WHERE parole_id=? AND type='mail' AND simule=0", (parole_id,)) is not None
 
 
+# visum#133: the status a negative decision gives the messages that waited on the proposal, and its coded reason
+STATUT_APRES_DECISION = {"sans_suite": ("clos", "proposal_no_follow_up"), "refuse": ("a_repondre", "proposal_refused")}
+
+
+def _regler_messages(con, ctx, prop, reponse, parole_id):
+    """The decision also settles the messages the proposal held in `to_validate`: "no follow-up" closes them, "refused"
+    puts them back to handle. Caller must hold the transaction. Returns the ids."""
+    statut, code = STATUT_APRES_DECISION[reponse]
+    statuts = depot.tous(con, "SELECT s.id, s.message_id, s.le, s.raison FROM message_statut s JOIN message m "
+                              "ON m.id=s.message_id WHERE m.statut='propose' AND s.statut='propose' "
+                              "AND (m.canal_id=? OR m.id=?) ORDER BY s.le, s.id", (prop["canal_id"], prop["message_id"]))
+    ids = regles.messages_de_proposition(prop["id"], prop["message_id"], statuts)
+    for mid in ids:
+        depot.ajouter_etat(con, "message_statut", "message_id", mid, statut, par=ctx.par,
+                           raison="%s #%d" % (code, prop["id"]), parole_id=parole_id, le=ctx.maintenant())
+    return ids
+
+
 def cmd_proposition_decider(con, args, ctx):
     prop = _proposition(con, args["id"])
     if prop["etat"] != "ouverte" or prop["action"] != "propose":
@@ -496,10 +514,14 @@ def cmd_proposition_decider(con, args, ctx):
             "parole_id": parole_id, "verdict": verdict, "remarque": args.get("remarque")},
             par=ctx.par, parole_id=parole_id)
         depot.modifier(con, "proposition", prop["id"], {"etat": "decidee"}, par=ctx.par, parole_id=parole_id)
-    if reponse in ("refuse", "sans_suite"):
-        ctx.avertir(i18n.m("msg.services_envoi.nothing_sent_qualify", id=prop["message_id"]))
-    return {"reponse_titulaire": depot.un(con, "SELECT * FROM reponse_titulaire WHERE id=?", (rid,)),
-            "proposition": _proposition(con, prop["id"]), "verdict": verdict}
+        regles_ids = _regler_messages(con, ctx, prop, reponse, parole_id) if reponse in STATUT_APRES_DECISION else []
+    sortie = {"reponse_titulaire": depot.un(con, "SELECT * FROM reponse_titulaire WHERE id=?", (rid,)),
+              "proposition": _proposition(con, prop["id"]), "verdict": verdict}
+    if regles_ids:
+        sortie["message_statut"], sortie["ids"] = STATUT_APRES_DECISION[reponse][0], regles_ids
+        ctx.avertir(i18n.t("msg.services_envoi.decision_settled_" + reponse,
+                           ids=", ".join("#%d" % i for i in regles_ids)))
+    return sortie
 
 
 def cmd_proposition_lister(con, args, ctx):

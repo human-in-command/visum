@@ -793,7 +793,6 @@
   "msg.services_envoi.notes_mark_imposed": "chat de notes du titulaire : marque « {marque} » imposée (Graph signe tout du nom du titulaire)",
   "msg.services_envoi.notes_mark_imposed_by_code": "dans le chat de notes du titulaire la marque est imposée par le code (Graph signe tout du nom du titulaire : sans elle, on prendrait l'assistant pour le titulaire)",
   "msg.services_envoi.notes_owner_reads_live": "chat de notes : le titulaire lit la réponse en direct",
-  "msg.services_envoi.nothing_sent_qualify": "rien ne part ; qualifier le message #{id} ({prog} message qualify) selon la suite voulue",
   "msg.services_envoi.option_correct": "Corriger",
   "msg.services_envoi.option_no_reply": "Ne pas répondre",
   "msg.services_envoi.option_send_as_is": "Envoyer tel quel",
@@ -1923,5 +1922,7 @@
   "msg.regles.health_repeated_warning": "même avertissement {n} passes de suite : {texte}",
   "cmd.message confirmer": "tranche les messages d'une conversation qu'une réponse du titulaire couvre peut-être (`to_confirm`), après lecture de cette réponse",
   "arg.message confirmer.discussion": "id de la conversation, tel que listé par `to-handle`",
-  "arg.message confirmer.issue": "settled : la réponse suffit, les clore ; to_reply : quelque chose est encore attendu (dans le doute)"
+  "arg.message confirmer.issue": "settled : la réponse suffit, les clore ; to_reply : quelque chose est encore attendu (dans le doute)",
+  "msg.services_envoi.decision_settled_sans_suite": "rien ne part ; message(s) {ids} clos",
+  "msg.services_envoi.decision_settled_refuse": "rien ne part ; message(s) {ids} de nouveau à traiter (to_reply)"
 }

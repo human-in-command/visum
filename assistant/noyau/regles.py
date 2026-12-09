@@ -765,6 +765,17 @@ def _dernieres_propositions_par_message(statuts_proposes):
     return dernier
 
 
+def messages_de_proposition(proposition_id, cible_id, statuts_proposes):
+    """Ids of the `propose` messages that wait on this proposal (pur, visum#133): those whose latest `propose` status
+    references it, and its own message `cible_id` when that status names no proposal. `statuts_proposes` : the
+    `message_statut` rows `propose` of messages that are still `propose`."""
+    dernier = _dernieres_propositions_par_message(statuts_proposes)
+    ids = {mid for mid, (pid, _) in dernier.items() if pid == proposition_id}
+    if cible_id not in dernier and any(r.get("message_id") == cible_id for r in statuts_proposes or ()):
+        ids.add(cible_id)
+    return sorted(ids)
+
+
 def _propositions_par_id(propositions):
     """Normalize `propositions` (dict `{id: row}` or iterable of rows) into `{id: row}` (pur)."""
     if not propositions:
