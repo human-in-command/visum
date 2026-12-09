@@ -272,5 +272,38 @@ class TestLimiteDeDebit(unittest.TestCase):
         self.assertEqual((ctx.exception.code_erreur, ctx.exception.retry_after), ("limite_debit", 40.0))
 
 
+class TestSansAlias(unittest.TestCase):
+    """docs/adr/0001: one public code per meaning, no compatibility alias for an error code (pre-1.0 rule)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.valeurs = json.loads((RACINE / "assistant" / "locales" / "names.json").read_text(encoding="utf-8"))["values"]
+        cls.internes = {c.interne for c in erreurs.CATALOGUE}
+        cls.publics = {c.public for c in erreurs.CATALOGUE}
+
+    def test_names_table_has_no_second_name_for_a_public_code(self):
+        """A `values` entry that gives a public code from a name the catalogue does not know is an alias."""
+        alias = sorted(k for k, v in self.valeurs.items() if v in self.publics and k not in self.internes)
+        self.assertEqual(alias, [], "remove these entries: the old name must stop working")
+
+    def test_a_public_code_is_not_the_internal_name_of_another(self):
+        """`a` renamed to `b` while `b` is also the internal code of another entry would make two codes answer to one."""
+        croises = sorted(c.public for c in erreurs.CATALOGUE
+                         if c.public != c.interne and c.public in self.internes)
+        self.assertEqual(croises, [])
+
+    def test_catalogue_never_mentions_an_old_name(self):
+        for c in erreurs.CATALOGUE:
+            for champ in (c.message, c.fix):
+                self.assertNotRegex(champ, r"(?i)\b(alias|deprecated|legacy|formerly|renamed)\b", c)
+
+    def test_the_rule_is_written_down(self):
+        adr = RACINE / "docs" / "adr" / "0001-pre-1-0-no-compat-aliases.md"
+        self.assertTrue(adr.is_file())
+        for guide in ("engineering.md", "release.md"):
+            self.assertIn("docs/adr/0001-pre-1-0-no-compat-aliases.md",
+                          (RACINE / "AGENT_GUIDES" / guide).read_text(encoding="utf-8"), guide)
+
+
 if __name__ == "__main__":
     unittest.main()
