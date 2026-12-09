@@ -668,12 +668,33 @@ def destinataires_mail(raw):
     return sortie
 
 
+def dossiers_indesirables(dossiers):
+    """Les ids du dossier Indésirables et de ses sous-dossiers."""
+    return [d for d in [dossiers.get("indesirables")] + list(dossiers.get("sous_indesirables") or []) if d]
+
+
 def mail_ecarte(raw, dossiers):
-    """Brouillon, indésirable ou mail à la corbeille : ni collecté ni versé. `dossiers` : {"envoyes", "indesirables",
-    "corbeille"} -> id du dossier ou None."""
+    """Brouillon, indésirable ou mail à la corbeille (sous-dossiers compris) : ni collecté ni versé. `dossiers` :
+    {"envoyes", "indesirables", "corbeille"} -> id du dossier ou None ; {"sous_indesirables", "sous_corbeille"} -> ids."""
     dossier = raw.get("parentFolderId")
-    return bool(raw.get("isDraft")) or bool(
-        dossier and dossier in (dossiers.get("indesirables"), dossiers.get("corbeille")))
+    return bool(raw.get("isDraft")) or bool(dossier and (
+        dossier in dossiers_indesirables(dossiers) or dossier == dossiers.get("corbeille")
+        or dossier in (dossiers.get("sous_corbeille") or ())))
+
+
+INDESIRABLES_SUIVIS_MAX = 500
+
+
+def memoire_indesirables(bruts):
+    """{id: [internetMessageId, date de réception]} des mails `bruts` : de quoi retrouver un mail sorti des indésirables."""
+    return {m["id"]: [m["internetMessageId"], m.get("receivedDateTime")] for m in bruts
+            if m.get("id") and m.get("internetMessageId")}
+
+
+def borner_indesirables(memoire, maxi=INDESIRABLES_SUIVIS_MAX):
+    """Les `maxi` mails les plus récents de la mémoire, dans leur ordre."""
+    gardes = set(sorted(memoire, key=lambda i: epoch(memoire[i][1]), reverse=True)[:maxi])
+    return {i: v for i, v in memoire.items() if i in gardes}
 
 
 def ids_internet_envoyes(bruts, dossiers):
@@ -1062,6 +1083,42 @@ def curseur_chat_apres(ancien, date_apercu, id_apercu, relecture_echouee):
     if relecture_echouee:
         return ancien
     return [date_apercu, id_apercu]
+
+
+def trou_chat(curseur):
+    """L'arriéré d'un chat, troisième élément de son curseur : {"depuis", "avant"} (messages d'après `depuis`, jusqu'à
+    `avant` compris, encore à lire), ou None."""
+    return curseur[2] if curseur and len(curseur) > 2 else None
+
+
+def curseur_avec_trou(nouveau, ancien, coupure=None):
+    """Curseur `nouveau` d'un chat, avec son arriéré : celui d'`ancien`, ou, si la lecture s'est arrêtée à `coupure`
+    (date du plus ancien message lu), tout ce qui reste en dessous, arriéré précédent compris."""
+    if nouveau is None:
+        return None
+    trou = trou_chat(ancien)
+    if coupure:
+        trou = {"depuis": trou["depuis"] if trou else ancien[0], "avant": coupure}
+    return list(nouveau[:2]) + ([trou] if trou else [])
+
+
+def trou_apres_lecture(trou, bruts, complet):
+    """Ce qui reste d'un arriéré après lecture de `bruts`, None s'il est fini. Chaque lecture descend d'au moins une
+    milliseconde (la précision de Teams) : l'arriéré se termine toujours."""
+    if complet:
+        return None
+    dates = [m["createdDateTime"] for m in bruts if m.get("createdDateTime")]
+    if not dates:
+        return trou
+    ancien = min(dates, key=epoch)
+    if epoch(ancien) >= epoch(trou["avant"]):
+        ancien = decaler_ms(trou["avant"], -1)
+    return {"depuis": trou["depuis"], "avant": ancien}
+
+
+def decaler_ms(date, ms):
+    d = en_datetime(date).astimezone(UTC) + timedelta(milliseconds=ms)
+    return d.strftime("%Y-%m-%dT%H:%M:%S.") + "%03dZ" % (d.microsecond // 1000)
 
 
 def seuil_chat_inconnu(curseurs_chats):

@@ -187,8 +187,8 @@ RECUL_MAX_S = 900                   # plafond du recul (15 min)
 ECHECS_SANTE_TEAMS = 5              # une passe par minute : 5 échecs de suite (pas 3) avant l'alerte santé
 SEUIL_CHAT_ILLISIBLE = 5            # passes de suite où un même chat est illisible avant l'alerte santé
 SECTIONS_CURSEURS = {
-    "complete": ("mails_vus", "mails_reprise", "agenda", "chats", "canaux_equipe", "canaux_equipe_le", "canaux_equipe_incomplet", "notes"),
-    "mails": ("mails_vus", "mails_reprise", "agenda"),
+    "complete": ("mails_vus", "mails_reprise", "mails_indesirables", "agenda", "chats", "canaux_equipe", "canaux_equipe_le", "canaux_equipe_incomplet", "notes"),
+    "mails": ("mails_vus", "mails_reprise", "mails_indesirables", "agenda"),
     "teams": ("chats", "canaux_equipe", "canaux_equipe_le", "canaux_equipe_incomplet", "notes"),
     "notes": ("notes",),
 }
