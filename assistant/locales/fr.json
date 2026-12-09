@@ -1919,5 +1919,6 @@
   "msg.services_envoi.inline_mail_use_mail_commands": "une image dans le corps d'un mail passe par `{prog} mail forward|reply|create --inline`, pas par send",
   "msg.services_preflight.inline_needs_message_or_mail": "--inline sert à un message Teams (--action message) ou à un mail (--mail-operation)",
   "msg.chat.images_not_reread": "le message posté n'a pas pu être relu : vérifier dans Teams que ses {n} image(s) s'affichent (rien n'est renvoyé)",
-  "msg.chat.images_missing_after_send": "le message posté porte {vues} image(s) hébergée(s) pour {n} déclarée(s) : le vérifier dans Teams (rien n'est renvoyé)"
+  "msg.chat.images_missing_after_send": "le message posté porte {vues} image(s) hébergée(s) pour {n} déclarée(s) : le vérifier dans Teams (rien n'est renvoyé)",
+  "msg.regles.health_repeated_warning": "même avertissement {n} passes de suite : {texte}"
 }

@@ -213,6 +213,30 @@ def point_du_jour(dt_utc, horaire=None, tolerance_min=TOLERANCE_MIN):
     return None
 
 
+def point_echu(dt_utc, horaire=None):
+    """The latest checkpoint of the schedule already due today (local time, on a day of the schedule), however long
+    ago, else None."""
+    horaire = horaire or resoudre()
+    p = temps.vers_local(dt_utc)
+    if p.weekday() not in horaire["days"]:
+        return None
+    sonnes = [hm for hm in horaire["times"] if hm <= (p.hour, p.minute)]
+    return etiquette(sonnes[-1]) if sonnes else None
+
+
+def point_a_emettre(dt_utc, horaire=None, faits=()):
+    """The checkpoint this pass must consider, else None (visum#127). The one that has just rung (`point_du_jour`), as
+    before; otherwise the latest one due today when no pass has considered it yet (machine asleep, outage, pause):
+    it is caught up at the first pass that follows, once. `faits`: the checkpoints of today already emitted, or already
+    considered with nothing pending; what arrives after those waits for the next one. An older missed checkpoint is
+    covered by the latest."""
+    point = point_du_jour(dt_utc, horaire)
+    if point:
+        return point
+    point = point_echu(dt_utc, horaire)
+    return None if point in (faits or ()) else point
+
+
 def toutes_heures(tab=None):
     """Every configured checkpoint time, all scopes."""
     return tuple(sorted({hm for h in horaires(tab) for hm in h["times"]}))

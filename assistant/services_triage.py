@@ -98,6 +98,8 @@ def _lire(con, filtre_m, filtre_o, commun=None):
                     "modes_envoi": modes, "modes_envoi_message": modes_message,
                     "reaction_titulaire": m["id"] in reactions, "echo_de": echos_de.get(m["id"])}
         contexte.update(niveau_regle(commun["regles_suivi"], m))
+        # visum#127: every reader of this list sees the urgency as it counts now, not as it was stored
+        m["urgence"] = triage.urgence_active(m, contexte["niveau"], commun["regles_suivi"])
         resultats.append(triage.processing_state(m, conversations.get(m.get("canal_id")) or (), contexte))
     return lignes, resultats
 
