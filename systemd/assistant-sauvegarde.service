@@ -1,5 +1,5 @@
 [Unit]
-Description=Visum: consistent database backup (5 rotating copies)
+Description=Visum: consistent database backup (rotating copies: the last 5, and one a day for 7 days)
 
 [Service]
 Type=oneshot

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  assistant : sauvegarde coherente de la base (5 copies tournantes), une fois par jour, comme
+  assistant : sauvegarde coherente de la base (les 5 dernieres copies, et une par jour sur 7 jours), une fois par jour, comme
   systemd/assistant-sauvegarde.timer. Heure LOCALE 12:30 (pas 01:30 UTC comme sous Linux, ou elle precede la sauvegarde du poste) : un poste
   portable est rarement allume la nuit ; si le Mac dormait a l'heure dite, launchd lance la sauvegarde au reveil.
   Gabarit : @PYTHON@, @RACINE@ et @JOURNAUX@ sont remplaces par installer.sh.

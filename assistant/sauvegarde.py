@@ -12,6 +12,7 @@ from . import i18n, plateforme
 from .erreurs import ErreurExterne, ErreurUsage
 
 GARDER = 5
+GARDER_JOURS = 7     # en plus : la première copie de chacun des derniers jours (UTC), donc celle de la nuit
 _RE_NOM = re.compile(r"^assistant-\d{8}-\d{4}\.db$")
 
 
@@ -20,12 +21,17 @@ def nom_sauvegarde(dt_utc):
     return dt_utc.astimezone(timezone.utc).strftime("assistant-%Y%m%d-%H%M.db")
 
 
-def a_supprimer(noms, garder=GARDER):
-    """Noms de sauvegarde à supprimer : tous sauf les `garder` plus récents ; les autres fichiers sont ignorés."""
+def a_supprimer(noms, garder=GARDER, jours=GARDER_JOURS):
+    """Noms de sauvegarde à supprimer : tous sauf les `garder` plus récents et la première copie de chacun des `jours`
+    derniers jours sauvegardés (des copies manuelles ou de mise à jour ne chassent pas celles des nuits passées) ; les
+    autres fichiers sont ignorés."""
     valides = sorted(n for n in noms if _RE_NOM.match(n))
-    if garder <= 0:
-        return valides
-    return valides[:-garder] if len(valides) > garder else []
+    premieres = {}
+    for n in valides:
+        premieres.setdefault(n[:len("assistant-AAAAMMJJ")], n)
+    gardes = set(valides[-garder:] if garder > 0 else [])
+    gardes |= set(sorted(premieres.values())[-jours:] if jours > 0 else [])
+    return [n for n in valides if n not in gardes]
 
 
 def dossier_par_defaut(con):

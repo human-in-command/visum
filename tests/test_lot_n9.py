@@ -21,8 +21,23 @@ class TestFenetre(unittest.TestCase):
         self.assertFalse(h.dans_fenetre(None, d))
 
     def test_filtrer(self):
-        g, e = h.filtrer_fenetre([{"recu_le": "2026-10-01T00:00:00Z"}, {"recu_le": "2026-01-01T00:00:00Z"}], "2026-06-18T10:00:00Z")
-        self.assertEqual((len(g), len(e)), (1, 1))
+        g, e, l = h.partager([{"recu_le": "2026-10-01T00:00:00Z"}, {"recu_le": "2026-01-01T00:00:00Z"}], "2026-06-18T10:00:00Z")
+        self.assertEqual((len(g), len(e), len(l)), (1, 1, 0))
+
+    def test_until_is_exclusive(self):
+        g, e, _ = h.partager([{"recu_le": "2026-10-01T00:00:00Z"}, {"recu_le": "2026-10-02T00:00:00Z"}],
+                             "2026-06-18T10:00:00Z", jusqu_a="2026-10-02T00:00:00Z")
+        self.assertEqual([m["recu_le"] for m in g], ["2026-10-01T00:00:00Z"])
+        self.assertEqual(len(e), 1)
+
+    def test_what_arrived_since_the_last_pass_is_left_to_collection(self):
+        msgs = [{"recu_le": "2026-10-0%dT00:00:00Z" % d} for d in (1, 2, 3)]
+        g, e, l = h.partager(msgs, "2026-06-18T10:00:00Z", borne_collecte="2026-10-02T00:00:00.250Z")
+        self.assertEqual([len(x) for x in (g, e, l)], [1, 0, 2])
+
+    def test_bounded_run_has_its_own_cursor(self):
+        self.assertEqual(h.cle_bornee("mails:recus", None), "mails:recus")
+        self.assertNotEqual(h.cle_bornee("mails:recus", "2026-10-02T00:00:00Z"), "mails:recus")
 
     def test_chat_hors_fenetre_saute_mais_apercu_inconnu_lu(self):
         d = h.debut_fenetre(NOW, 120)
