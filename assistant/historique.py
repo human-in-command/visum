@@ -8,6 +8,8 @@
   (`collecte.rattacher_auteur` : jamais par le nom seul pour un mail externe). **Le titulaire n'est identifié que par son
   identité** (`de_titulaire` du connecteur : id AAD de `/me` pour Teams, adresses du compte pour un mail ; `personne.est_titulaire`
   en base) : jamais par un fragment de nom (un homonyme, un parent du même nom par exemple, n'est pas le titulaire).
+- **Ce qui est arrivé depuis la dernière passe est laissé à la collecte** (`laisses_a_la_collecte`) : versé ici, il serait
+  clos sans jamais réveiller. La borne est le curseur de la collecte, par source (`connecteur.borne_collecte`).
 - Reprenable et rejouable : un curseur par source dans `curseur` (système `historique`, clé `chat:<ref>`,
   `mails:recus`, `mails:envoyes`), écrit dans la MÊME transaction que la page qu'il décrit (reprise à la page près, donc
   au message près : l'insertion est idempotente, `ref_message` UNIQUE). `--budget-secondes` borne l'exécution (on
@@ -54,12 +56,34 @@ def dans_fenetre(recu_le, debut_iso):
         return False
 
 
-def filtrer_fenetre(messages, debut_iso):
-    """(gardés, écartés) selon la fenêtre."""
-    gardes, ecartes = [], []
+def est_avant(recu_le, borne_iso):
+    """Le message est-il reçu strictement avant la borne (à la seconde : `recu_le` a perdu la sous-seconde de la borne) ?
+    Pas de borne : oui. Date illisible : non."""
+    if not borne_iso:
+        return True
+    try:
+        return temps.analyser(recu_le) < temps.analyser(borne_iso).replace(microsecond=0)
+    except (ValueError, TypeError):
+        return False
+
+
+def partager(messages, debut_iso, jusqu_a=None, borne_collecte=None):
+    """(gardés, hors fenêtre, laissés à la collecte). La fenêtre est [`debut_iso`, `jusqu_a`[ ; un message arrivé depuis
+    `borne_collecte` n'a pas encore été vu par la collecte : versé ici, il serait clos sans jamais réveiller."""
+    gardes, hors, laisses = [], [], []
     for m in messages:
-        (gardes if dans_fenetre(m.get("recu_le"), debut_iso) else ecartes).append(m)
-    return gardes, ecartes
+        if not (dans_fenetre(m.get("recu_le"), debut_iso) and est_avant(m.get("recu_le"), jusqu_a)):
+            hors.append(m)
+        elif not est_avant(m.get("recu_le"), borne_collecte):
+            laisses.append(m)
+        else:
+            gardes.append(m)
+    return gardes, hors, laisses
+
+
+def cle_bornee(cle, jusqu_a):
+    """Curseur d'une exécution `--until` : le sien, pour ne pas déclarer faite la fenêtre entière."""
+    return "%s@%s" % (cle, jusqu_a) if jusqu_a else cle
 
 
 def cle_chat(ref):
@@ -194,6 +218,22 @@ def etat_curseurs(con):
             "derniere_maj": temps.heure_locale(maj) if maj else None}
 
 
+def _borne_collecte(con, connecteur, curseurs, derniere_passe, src):
+    """Date à partir de laquelle une source appartient encore à la collecte courante, None si elle ne l'a jamais lue."""
+    lire = getattr(connecteur, "borne_collecte", None)
+    if lire is None:
+        return None
+    amorcee, borne = lire(curseurs, src["genre"], src["canal"]["ref"] if src["genre"] == "chat" else None)
+    return (borne or derniere_passe) if amorcee else None
+
+
+def _derniere_passe(con, systeme):
+    """Début de la dernière passe de mails réussie (couverture d'un curseur d'avant `mails_reprise`)."""
+    r = depot.un(con, "SELECT MAX(debut) AS d FROM passe WHERE connecteur=? AND mode<>'a_sec' AND fin IS NOT NULL "
+                      "AND (erreurs IS NULL OR erreurs NOT LIKE 'ECHEC%')", (systeme,))
+    return r["d"] if r else None
+
+
 # ======================================================================
 # Écriture d'une page
 # ======================================================================
@@ -300,13 +340,16 @@ def executer(con, ctx, connecteur, options=None, horloge=time.monotonic, dormir=
     veut_chats, veut_mails = o.get("chats", True), o.get("mails", True)
     t0 = horloge()
     now = ctx.maintenant()
-    debut = debut_fenetre(now, jours)
+    debut, jusqu_a = debut_fenetre(now, jours), o.get("jusqu_a")
     rapport = {"mode": "a_sec" if a_sec else "reel", "jours": jours, "depuis": temps.heure_locale(debut),
                "sources": {"total": 0, "faites": 0, "reprises": 0, "sautees": 0, "illisibles_403": 0, "en_echec": 0,
                            "hors_fenetre": 0, "restantes": 0},
-               "messages": {"lus": 0, "inseres": 0, "deja_connus": 0, "hors_fenetre": 0, "erreurs": 0},
+               "messages": {"lus": 0, "inseres": 0, "deja_connus": 0, "hors_fenetre": 0,
+                            "laisses_a_la_collecte": 0, "erreurs": 0},
                "personnes_creees": 0, "destinataires_ajoutes": 0, "appels_connecteur": 0, "arret": "termine",
                "termine": False}
+    if jusqu_a:
+        rapport["jusqu_a"] = temps.heure_locale(jusqu_a)
     prog = _Progres(progression, horloge)
     with _Verrou(con) as libre:
         if not libre:
@@ -370,6 +413,13 @@ def executer(con, ctx, connecteur, options=None, horloge=time.monotonic, dormir=
             for cle, dossier in SOURCES_MAILS:
                 sources.append({"cle": cle, "genre": "mails", "dossier_mail": dossier})
         rapport["sources"]["total"] = len(sources)
+        # lu AVANT les pages : une collecte qui avance pendant le rattrapage ne fait que rendre cette borne plus prudente
+        systeme = registre.systeme()
+        curseurs = collecte.lire_curseurs(con, systeme, collecte.compte_actif(con, ctx.conf, systeme))
+        derniere_passe = _derniere_passe(con, systeme)
+        for src in sources:
+            src["borne"] = _borne_collecte(con, connecteur, curseurs, derniere_passe, src)
+            src["cle"] = cle_bornee(src["cle"], jusqu_a)
 
         lot = collecte._nouveau_lot(con, registre.systeme(), now, None)
         lot["domaine_interne"] = collecte._domaine_interne(connecteur)
@@ -395,7 +445,7 @@ def executer(con, ctx, connecteur, options=None, horloge=time.monotonic, dormir=
                 if dec.get("illisible"):
                     rapport["sources"]["illisibles_403"] += 1
                 continue
-            avant, suite = dec["avant"], None
+            avant, suite = dec["avant"] or jusqu_a, None
             ancien = (lire_curseur(con, cle) or {}) if dec["action"] == "reprendre" else {}
             lus, inseres = ancien.get("lus", 0), ancien.get("inseres", 0)
             fini, echec, illisible = False, False, False
@@ -418,8 +468,9 @@ def executer(con, ctx, connecteur, options=None, horloge=time.monotonic, dormir=
                     break
                 msgs = page["messages"]
                 rapport["messages"]["lus"] += len(msgs)
-                gardes, ecartes = filtrer_fenetre(msgs, debut)
+                gardes, ecartes, laisses = partager(msgs, debut, jusqu_a, src["borne"])
                 rapport["messages"]["hors_fenetre"] += len(ecartes)
+                rapport["messages"]["laisses_a_la_collecte"] += len(laisses)
                 if src["genre"] == "chat":
                     canaux = {src["canal"]["ref"]: src["canal"]}
                 else:
