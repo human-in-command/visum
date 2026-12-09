@@ -1032,7 +1032,7 @@
   "msg.services_preflight.incomplete_declaration": "incomplete declaration: {erreurs}",
   "msg.services_preflight.mail_never_auto": "mail: no mandate allows automatic sending of an email; treated as \"proposal\" (owner's validation or approval)",
   "msg.services_preflight.mail_operation_needs_action": "--mail-operation only goes with --action mail",
-  "msg.services_preflight.mail_options_need_operation": "--to / --cc / --attach require --mail-operation forward|reply|create",
+  "msg.services_preflight.mail_options_need_operation": "--to / --cc / --attach / --inline require --mail-operation forward|reply|create",
   "msg.services_preflight.members_not_read": "conversation members not read ({erreur}): they will be read again at confirmation; without them, sending will be refused",
   "msg.services_preflight.message_has_images": "message #{message} carries {images} — read it before writing (file deleted after reading)",
   "msg.services_preflight.message_not_in_channel": "message #{message} is not in channel #{canal}",
@@ -1897,8 +1897,8 @@
   "msg.points.unknown_checkpoint": "unknown checkpoint \"{valeur}\": current, or a configured time ({heures})",
   "cmd.point lister": "the effective checkpoint schedule per scope (default, spaces, accounts) and the next checkpoints",
   "arg.inline": "image shown in the body at the placeholder [image: NAME] (PNG, JPEG or GIF, repeatable), bound to the pre-flight by its SHA-256",
-  "arg.preflight ouvrir.inline": "mail: image shown in the body at [image: NAME] (PNG, JPEG or GIF, repeatable), shown with its name, size, type and sha256",
-  "arg.preflight confirmer.inline": "mail: re-declares the inline images (otherwise those declared at opening, read again here)",
+  "arg.preflight ouvrir.inline": "mail or Teams message: image shown in the body at [image: NAME] (PNG, JPEG or GIF, repeatable), shown with its name, size, type and sha256",
+  "arg.preflight confirmer.inline": "mail or Teams message: re-declares the inline images (otherwise those declared at opening, read again here)",
   "msg.mail.rule_inline_images": "images in the body",
   "msg.mail.inline_syntax": "--inline \"{valeur}\": expected NAME=PATH (the NAME of a placeholder [image: NAME])",
   "msg.mail.inline_duplicate": "--inline: the name \"{nom}\" is given twice",
@@ -1916,5 +1916,12 @@
   "msg.content.advisory_warning": "content check [{code}] at {position}: \"{excerpt}\" (non-blocking)",
   "msg.content.blocked_reason": "blocking content defect(s) found: {details} (fix the draft, or pass --despite-content CODE for: {codes})",
   "msg.content.unknown_override": "unknown --despite-content code(s): {codes} (valid: {valid})",
-  "msg.content.overridden_warning": "confirmed despite blocking content finding(s): {codes}"
+  "msg.content.overridden_warning": "confirmed despite blocking content finding(s): {codes}",
+  "arg.envoyer.inline": "Teams: image shown in the body at the placeholder [image: NAME] (PNG, JPEG or GIF, repeatable); must be the images sealed at the pre-flight confirmation",
+  "mail.images_differentes": "images in the body differ from the confirmed pre-flight: {ecarts}",
+  "msg.services_envoi.inline_not_supported": "the {connecteur} connector cannot put an image in the body of a Teams message (Microsoft 365 only)",
+  "msg.services_envoi.inline_mail_use_mail_commands": "an image in the body of a mail goes through `{prog} mail forward|reply|create --inline`, not through send",
+  "msg.services_preflight.inline_needs_message_or_mail": "--inline is for a Teams message (--action message) or a mail (--mail-operation)",
+  "msg.chat.images_not_reread": "the posted message could not be re-read: check in Teams that its {n} image(s) are shown (nothing is sent again)",
+  "msg.chat.images_missing_after_send": "the posted message holds {vues} hosted image(s) for {n} declared: check it in Teams (nothing is sent again)"
 }

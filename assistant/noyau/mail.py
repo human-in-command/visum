@@ -385,17 +385,34 @@ def est_en_ligne(piece):
     return bool((piece or {}).get("cid"))
 
 
-def html_avec_images(html, images):
-    """Le HTML du corps, chaque repère remplacé par `<img src="cid:…">` (pur). `images` : [{"nom","cid"}]. Le HTML vient de
-    `markdown_vers_html` (échappé) : le repère y est cherché sous sa forme échappée."""
+def _source_cid(image):
+    return "cid:%s" % image["cid"]
+
+
+def html_avec_images(html, images, source=_source_cid):
+    """Le HTML du corps, chaque repère remplacé par `<img src="…">` (pur). `images` : [{"nom", …}] ; `source(image)` donne
+    l'adresse de l'image (`cid:…` pour un mail, `../hostedContents/N/$value` pour un message Teams, visum#113). Le HTML vient
+    de `markdown_vers_html` ou `texte_vers_html` (échappé) : le repère y est cherché sous sa forme échappée."""
     par_nom = {_html.escape(i["nom"], quote=True): i for i in images or ()}      # comme `texte._inline`
 
     def remplacer(m):
         i = par_nom.get(m.group(1))
         if i is None:
             return m.group(0)
-        return '<img src="cid:%s" alt="%s">' % (_html.escape(i["cid"]), _html.escape(i["nom"]))
+        return '<img src="%s" alt="%s">' % (_html.escape(source(i)), _html.escape(i["nom"]))
     return _RE_REPERE.sub(remplacer, html or "")
+
+
+def verifier_images_scellees(scellees, envoyees):
+    """Refus (liste) quand les images en ligne de l'envoi ne sont pas celles scellées à la confirmation (pur ; visum#113,
+    message Teams). Même règle que les pièces d'un mail : nom, taille et sha256 de chaque image. Les pièces jointes (sans
+    `cid`) sont ignorées des deux côtés."""
+    ecarts = comparer_pieces_fichiers([p for p in scellees or [] if est_en_ligne(p)],
+                                      [p for p in envoyees or [] if est_en_ligne(p)])
+    if not ecarts:
+        return []
+    return [{"code": "preflight_pieces_differentes", "regle": "pre-flight",
+             "raison": i18n.t("mail.images_differentes", ecarts=i18n.sep_liste().join(ecarts))}]
 
 
 def comparer_images(attendues, reelles):

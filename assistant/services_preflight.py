@@ -520,8 +520,14 @@ def cmd_ouvrir(con, args, ctx):
         canal = mail["canal"]
         message = mail["message"]
         args = dict(args, canal=str(canal["id"]), destinataire=[x["adresse"] for x in sm.pids_et_destinataires(mail)[1]])
-    elif action == "mail" and (args.get("to") or args.get("cc") or args.get("joindre")):
+    elif action == "mail" and (args.get("to") or args.get("cc") or args.get("joindre") or args.get("inline")):
         raise ErreurUsage(i18n.t("msg.services_preflight.mail_options_need_operation"))
+    images_message, colonne_images = [], None
+    if args.get("inline") and mail is None:      # visum#113 : images dans un message Teams, lues et montrées ici
+        if action != "message":
+            raise ErreurUsage(i18n.t("msg.services_preflight.inline_needs_message_or_mail"))
+        from . import services_envoi as se_images
+        images_message, colonne_images = se_images.images_pour_preflight(ctx, args["inline"])
     agenda = None
     sujet_par_defaut = False
     if action == "agenda":       # lot N10 : écriture d'agenda (canal, destinataires et engagement se déduisent de l'action)
@@ -703,6 +709,8 @@ def cmd_ouvrir(con, args, ctx):
         destinataires = [{"personne_id": x["personne_id"], "nom": x["nom"], "adresse": x["adresse"]}
                          for x in sm.pids_et_destinataires(mail)[1]]
         colonnes_mail = sm.donnees_pf(mail)
+    elif colonne_images:
+        colonnes_mail = {"pieces_jointes": colonne_images}
     with depot.transaction(con):
         con.execute("UPDATE preflight SET etat='expire' WHERE etat IN ('ouvert','confirme') AND expire_le<=?", (maintenant,))
         pid = depot.inserer(con, "preflight", {
@@ -736,6 +744,7 @@ def cmd_ouvrir(con, args, ctx):
             **({"membres_discussion": membres_discussion} if a_confirmer else {}),
             **({"agenda": contexte["agenda"]} if agenda is not None else {}),
             **({"nouveau_chat": nouveau_chat["rendu"]} if nouveau_chat is not None else {}),
+            **({"images_en_ligne": se_images.public_images(images_message)} if images_message else {}),
             "etape_suivante": i18n.m("msg.services_preflight.next_step_agenda", ref=libelle_reference(pid))
             if agenda is not None else
             i18n.m("msg.services_preflight.next_step_mail", ref=libelle_reference(pid),
@@ -788,7 +797,8 @@ def cmd_confirmer(con, args, ctx):
             raise ErreurUsage(i18n.t("erreur.preflight.agenda_texte", ref=libelle_reference(ligne["id"])))
     elif not texte:
         raise ErreurUsage(i18n.t("erreur.preflight.texte_vide"))
-    elif ligne.get("mail_operation") is None and (args.get("objet") or args.get("joindre")):
+    elif ligne.get("mail_operation") is None and (args.get("objet") or args.get("joindre") or
+                                                  (args.get("inline") and ligne["action"] != "message")):
         raise ErreurUsage(i18n.t("erreur.preflight.mail_options"))
     else:
         from .services_envoi import avertissements_texte
@@ -850,10 +860,15 @@ def cmd_confirmer(con, args, ctx):
         colonnes_mail, rendu_mail = sm.preparer_confirmation(con, ctx, ligne, dict(args, _texte=texte))
     # lot N18 : la discussion a-t-elle bougé depuis l'ouverture ? Indicatif : on montre, on note, l'agent reconfirme.
     from . import services_envoi
+    images_message = []
     if ligne["action"] == "message" and not ligne.get("mail_operation"):     # trop long pour Teams, rien à confirmer
+        # visum#113 : repères contrôlés avant toute lecture, images relues et scellées (nom, taille, sha256)
+        images_message, colonne_images = services_envoi.images_pour_preflight(
+            ctx, args.get("inline"), texte, services_envoi.images_scellees(ligne))
+        colonnes_mail = {"pieces_jointes": colonne_images}
         mode_pf = ligne["mode"] or {}
-        trop = services_envoi.controle_taille_teams(
-            services_envoi.html_message(texte, mode_pf.get("marque"), mode_pf.get("texte_marque")))[0]
+        trop = services_envoi.controle_taille_teams(services_envoi.html_avec_images(
+            services_envoi.html_message(texte, mode_pf.get("marque"), mode_pf.get("texte_marque")), images_message))[0]
         if trop:
             raise Refus(trop[0]["code"], trop[0]["raison"], trop[0]["regle"], refus=trop)
     bouge = controle_bouge(con, ctx, services_envoi._connecteur(), ligne, ligne["cree_le"])
@@ -898,9 +913,12 @@ def cmd_confirmer(con, args, ctx):
     rendu_teams = {}
     if ligne["action"] == "message" and not ligne.get("mail_operation"):     # le HTML qui partira, à relire
         mode_pf = ligne["mode"] or {}
-        html = services_envoi.html_message(texte, mode_pf.get("marque"), mode_pf.get("texte_marque"))
+        html = services_envoi.html_avec_images(
+            services_envoi.html_message(texte, mode_pf.get("marque"), mode_pf.get("texte_marque")), images_message)
         rendu_teams = {"html_teams": html, "taille_html_octets": len(html.encode("utf-8")),
                        "limite_html_octets": services_envoi.LIMITE_HTML_TEAMS}
+        if images_message:
+            rendu_teams["images_en_ligne"] = services_envoi.public_images(images_message)
         if services_envoi.controle_taille_teams(html)[1]:      # le refus, lui, est rendu avant toute écriture
             ctx.avertir(services_envoi.controle_taille_teams(html)[1])
     return {**({"mail": rendu_mail} if rendu_mail else {}), **rendu_teams,
@@ -999,8 +1017,8 @@ COMMANDES = [
               ("--cc", {"action": "append", "help": "mail: CC, address or person (repeatable)"}),
               ("--joindre", {"action": "append", "help": "mail: local file to attach (repeatable), shown with its sha256"}),
               ("--inline", {"action": "append", "metavar": "NAME=PATH",
-                            "help": "mail: image shown in the body at [image: NAME] (PNG, JPEG, GIF; repeatable), shown "
-                                    "with its name, size, type and sha256"}),
+                            "help": "mail or Teams message: image shown in the body at [image: NAME] (PNG, JPEG, GIF; "
+                                    "repeatable), shown with its name, size, type and sha256"}),
               _ENG],
      "fn": cmd_ouvrir},
     {"nom": "preflight confirmer", "aide": "bind the exact text (sha256): confirms the pre-flight",
@@ -1009,7 +1027,8 @@ COMMANDES = [
               ("--objet", {"help": "mail: the subject, bound to the confirmation (required for a new email)"}),
               ("--joindre", {"action": "append", "help": "mail: re-declares the attachments (otherwise those declared at opening, read again here)"}),
               ("--inline", {"action": "append", "metavar": "NAME=PATH",
-                            "help": "mail: re-declares the inline images (otherwise those declared at opening, read again here)"}),
+                            "help": "mail or Teams message: re-declares the inline images (otherwise those declared at "
+                                    "opening, read again here)"}),
               ("--vu", {"help": "summary of context reviewed (recorded for audit)"}),
               ("--malgre-contenu", {"action": "append", "dest": "malgre_contenu", "metavar": "CODE",
                                     "help": "override a blocking content-check finding (literal_escape, "

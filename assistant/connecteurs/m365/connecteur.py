@@ -48,6 +48,7 @@ from ...noyau import mail as mailpur
 from .auth import droits  # noqa: F401  (ré-exporté : fait partie du contrat)
 
 IMAGES_EN_LIGNE = True     # visum#77 : images dans le corps d'un mail envoyé (`--inline`)
+IMAGES_CHAT = True         # visum#113 : images dans le corps d'un message Teams (`hostedContents`)
 CHAMPS_MAIL = ("id,receivedDateTime,sentDateTime,subject,from,toRecipients,ccRecipients,bodyPreview,body,"
                "hasAttachments,conversationId,internetMessageId,isRead,inferenceClassification")
 CHAMPS_MESSAGE_CHAT = ("id,createdDateTime,from,body,messageType,subject,replyToId,attachments,deletedDateTime,mentions,"
@@ -976,17 +977,41 @@ def collecter(curseurs, options=None):
 
 # ---- ÉCRITURES (appelées par `services` après regles.controler_envoi ; jamais par un test) ----------------
 
-def envoyer_chat(chat_ref, contenu, html=True, *, autorisation=None):
+def relire_images_postees(chat_id, ref_message):
+    """LECTURE après l'envoi (visum#113) : le nombre d'images hébergées du message posté
+    (`GET /chats/{chat}/messages/{id}/hostedContents`), ou None si la relecture échoue. Jamais d'écriture, jamais de renvoi."""
+    if not ref_message:
+        return None
+    try:
+        elements, _ = graph.pages("/chats/%s/messages/%s/hostedContents" % (graph.quoter(chat_id),
+                                                                           graph.quoter(str(ref_message))), max_pages=3)
+    except Exception:       # noqa: BLE001 : la relecture est indicative ; son échec se signale, l'envoi est fait
+        return None
+    return len(elements)
+
+
+def _poster_message(chat_id, contenu, html=True, images=()):
+    """POST du message (un seul), puis, s'il porte des images, la relecture de ses images hébergées. Rend
+    {"ref_message", "http"} (+ "images_hebergees" quand des images sont parties)."""
+    statut, r = graph.poster("/chats/%s/messages" % graph.quoter(chat_id), analyse.corps_message_chat(contenu, html, images))
+    sortie = {"ref_message": r.get("id") if isinstance(r, dict) else None, "http": statut}
+    if images:
+        sortie["images_hebergees"] = relire_images_postees(chat_id, sortie["ref_message"])
+    return sortie
+
+
+def envoyer_chat(chat_ref, contenu, html=True, *, autorisation=None, images=()):
     """ÉCRITURE : poste un message dans un chat Teams au nom du titulaire. `html=True` : `contenu` est du HTML déjà
     prêt, envoyé tel quel ; `html=False` : texte brut, converti (échappé, sauts de ligne, listes `- `).
+    `images` (visum#113) : [{"id_temporaire", "mime", "contenu"}] dans `hostedContents` du même POST ; le message posté
+    est ensuite relu (`images_hebergees`).
     `autorisation` : obligatoire, issue d'un pre-flight confirmé, pour ce canal ; sinon `ErreurAutorisation`.
     Rend {"ref_message": id Graph du message créé (champ `id` de la réponse) ou None, "http": statut}."""
     base.exiger_autorisation(autorisation, "message", chat_ref)
-    statut, r = graph.poster("/chats/%s/messages" % graph.quoter(chat_ref), analyse.corps_message_chat(contenu, html))
-    return {"ref_message": r.get("id") if isinstance(r, dict) else None, "http": statut}
+    return _poster_message(chat_ref, contenu, html, images)
 
 
-def envoyer_nouveau_chat(ref_pseudo, cible, contenu_html, *, autorisation=None):
+def envoyer_nouveau_chat(ref_pseudo, cible, contenu_html, *, autorisation=None, images=()):
     """ÉCRITURE : premier message à une personne sans chat à deux connu. Trois temps, au moment de l'envoi
     seulement :
     1. `POST /chats` oneOnOne (titulaire + `cible["utilisateur"]`, id AAD ou UPN) : Graph rend le chat existant s'il y en a un
@@ -1024,12 +1049,11 @@ def envoyer_nouveau_chat(ref_pseudo, cible, contenu_html, *, autorisation=None):
         raise ErreurMembresEcart(i18n.t("msg.m365_connecteur.chat_members_unexpected", chat=chat_id, gaps=i18n.sep_liste().join(ecarts)),
                                  chat_id, ecarts)
     try:
-        statut, rm = graph.poster("/chats/%s/messages" % graph.quoter(chat_id), analyse.corps_message_chat(contenu_html, True))
+        poste = _poster_message(chat_id, contenu_html, True, images)
     except Exception as e:
         e.chat_id = chat_id
         raise
-    return {"chat_id": chat_id, "ref_message": rm.get("id") if isinstance(rm, dict) else None, "http": statut,
-            "http_creation": statut_creation, "membres": membres}
+    return dict(poste, chat_id=chat_id, http_creation=statut_creation, membres=membres)
 
 
 class ErreurGroupeIncertain(graph.ErreurEnvoiIncertain):
@@ -1038,7 +1062,7 @@ class ErreurGroupeIncertain(graph.ErreurEnvoiIncertain):
     groupe (Graph ne réutilise pas un groupe) ; vérifier Teams puis `envoi resoudre`."""
 
 
-def envoyer_nouveau_groupe(ref_pseudo, cibles, contenu_html, *, sujet=None, chat_id=None, autorisation=None):
+def envoyer_nouveau_groupe(ref_pseudo, cibles, contenu_html, *, sujet=None, chat_id=None, autorisation=None, images=()):
     """ÉCRITURE : premier message dans une NOUVELLE discussion Teams à plusieurs. Au moment de l'envoi seulement :
     1. `POST /chats` `chatType: group` (titulaire + chaque `cibles[i]["utilisateur"]`, tous owner, `topic` = `sujet` s'il est
        donné). Graph crée un nouveau chat À CHAQUE appel : un délai, un 5xx ou une réponse sans identifiant est INCERTAIN
@@ -1083,12 +1107,11 @@ def envoyer_nouveau_groupe(ref_pseudo, cibles, contenu_html, *, sujet=None, chat
         raise ErreurMembresEcart(i18n.t("msg.m365_connecteur.group_members_unexpected", chat=chat_id, gaps=i18n.sep_liste().join(ecarts)),
                                  chat_id, ecarts)
     try:
-        statut, rm = graph.poster("/chats/%s/messages" % graph.quoter(chat_id), analyse.corps_message_chat(contenu_html, True))
+        poste = _poster_message(chat_id, contenu_html, True, images)
     except Exception as e:
         e.chat_id = chat_id
         raise
-    return {"chat_id": chat_id, "ref_message": rm.get("id") if isinstance(rm, dict) else None, "http": statut,
-            "http_creation": statut_creation, "membres": membres, "cree": cree}
+    return dict(poste, chat_id=chat_id, http_creation=statut_creation, membres=membres, cree=cree)
 
 
 def reagir(chat_ref, ref_message, reaction, retirer=False, *, autorisation=None):

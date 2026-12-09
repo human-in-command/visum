@@ -26,7 +26,7 @@ import sqlite3
 from .connecteurs import registre
 from . import i18n, notification, paroles, services_envoi as se, services_preflight as sp, services_regles as sr, services_style as ss
 from .erreurs import ErreurExterne, ErreurUsage, Refus
-from .noyau import chat as ch, contenu, depot, preflight as pfl, regles, tone
+from .noyau import chat as ch, contenu, depot, mail as mailpur, preflight as pfl, regles, tone
 from .services_memoire import resoudre_personne
 
 
@@ -433,6 +433,7 @@ def envoyer(con, args, ctx):
         texte = se._texte_arg(args)
     if not texte:
         raise ErreurUsage(i18n.t("msg.services_chat.empty_text"))
+    se.exiger_reperes_message(texte, args.get("inline"))        # visum#113 : avant tout appel
     groupe = ch.est_ref_pseudo_groupe(canal["ref_externe"])
     pseudo = groupe or ch.est_ref_pseudo(canal["ref_externe"])
     personne = personnes[0]
@@ -464,8 +465,9 @@ def envoyer(con, args, ctx):
         parole, mandat, False, membres_vus, attendus, termes, texte, 0, maintenant,
         verification=paroles.verification(ctx.conf))
     demande["chat_individuel"] = not pseudo and canal["type"] == "chat_1a1"
-    html = se.html_message(texte, mode["marque"], mode["texte_marque"])
-    refus = regles.controler_envoi(demande) + se.controles_locaux(canal, texte, mode, html) + refus_marque
+    images, contenus_images, refus_images = se.inspecter_images_message(ctx, conn, args.get("inline"))
+    html = se.html_avec_images(se.html_message(texte, mode["marque"], mode["texte_marque"]), images)
+    refus = regles.controler_envoi(demande) + se.controles_locaux(canal, texte, mode, html) + refus_marque + refus_images
     if se.controle_taille_teams(html)[1]:
         ctx.avertir(se.controle_taille_teams(html)[1])
     if prop and not any(r["code"] == "proposition_non_validee" for r in refus):
@@ -495,6 +497,8 @@ def envoyer(con, args, ctx):
             "destinataires_ids": [x["id"] for x in personnes], "ignorer_ids": titulaire_ids(con), "message_id": None,
             "mandat_engagement": sp.engagement_du_mandat(con, mode), "maintenant": maintenant})
         refus += refus_pf
+        if ligne_pf is not None:        # visum#113 : les images sont celles scellées à la confirmation
+            refus += mailpur.verifier_images_scellees(se.images_scellees(ligne_pf), images)
     # nom de la discussion : celui déclaré au pre-flight (lié à sa référence), jamais un autre
     titre_discussion = (((ligne_pf or {}).get("contexte") or {}).get("nouveau_chat") or {}).get("titre_discussion") \
         if groupe else None
@@ -514,6 +518,8 @@ def envoyer(con, args, ctx):
               "html_teams": html, "refus": refus, "explication_mode": mode["explication"], "personne": noms(personnes),
               "canal": canal.get("titre") or canal["ref_externe"], "nouveau_chat": pseudo,
               "preflight": args.get("preflight") or i18n.m("msg.services_chat.preflight_missing")}
+    if images:
+        resume["images_en_ligne"] = se.public_images(images)
     if groupe:
         rendu = rendu_groupe(canal, personnes, cg, titre_discussion, (), chat_cree)
         if ligne_pf is None:
@@ -574,14 +580,15 @@ def envoyer(con, args, ctx):
 
     # ---- écriture Microsoft 365 : seulement ici
     from .connecteurs.base import ErreurMembresEcart
+    extra = {"images": se.images_pour_connecteur(images, contenus_images)} if images else {}
     try:
         if groupe:
             res = conn.envoyer_nouveau_groupe(canal["ref_externe"], cg["cibles"], html, sujet=titre_discussion,
-                                              chat_id=chat_cree, autorisation=autorisation)
+                                              chat_id=chat_cree, autorisation=autorisation, **extra)
         elif pseudo:
-            res = conn.envoyer_nouveau_chat(canal["ref_externe"], cible_creation, html, autorisation=autorisation)
+            res = conn.envoyer_nouveau_chat(canal["ref_externe"], cible_creation, html, autorisation=autorisation, **extra)
         else:
-            res = conn.envoyer_chat(canal["ref_externe"], html, html=True, autorisation=autorisation)
+            res = conn.envoyer_chat(canal["ref_externe"], html, html=True, autorisation=autorisation, **extra)
         http = (res or {}).get("http")
         if http and http >= 300:
             if http >= 500:
@@ -659,4 +666,7 @@ def envoyer(con, args, ctx):
     resume.update({"envoye": True, "envoi_id": envoi_id, "proposition_id": prop_id, "ref_message": ref_envoyee,
                    "http": (res or {}).get("http"), "canal_id": canal_final, "chat": (res or {}).get("chat_id"),
                    "parole": ref_parole, "journal": se._chemin_journal(), "compte_rendu": compte_rendu, "html": html})
+    controle_images = se.relecture_images(ctx, images, res)
+    if controle_images is not None:
+        resume["controle_images"] = controle_images
     return resume
