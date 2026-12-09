@@ -171,6 +171,7 @@ class TestImagesEnLigneMail(unittest.TestCase):
         pieces = [piece_mail(1, cid="i@x", inline=True, type_="image/png")]
         sortie = {"canaux": [], "messages": [], "avertissements": [], "curseurs": {}}
         with mock.patch.object(connecteur, "moi", return_value=MOI), \
+                mock.patch.object(connecteur, "_dossiers_mail", return_value={}), \
                 mock.patch.object(graph, "obtenir", side_effect=[{"value": [mail]}, {"value": pieces}]):
             connecteur._collecter_mails({}, {}, MOI, sortie)
         self.assertEqual([i["id"] for i in sortie["messages"][0]["images"]], ["att1"])

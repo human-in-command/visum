@@ -203,10 +203,19 @@ class TestSauvegarde(unittest.TestCase):
         self.assertEqual(sauvegarde.nom_sauvegarde(datetime(2026, 10, 17, 1, 30, tzinfo=timezone.utc)),
                          "assistant-20261017-0130.db")
 
-    def test_rotation_garde_les_cinq_dernieres(self):
-        noms = ["assistant-2026101%d-0130.db" % d for d in range(1, 8)] + ["autre.txt", "assistant-20261018-0130.db.tmp"]
-        self.assertEqual(sauvegarde.a_supprimer(noms), ["assistant-20261011-0130.db", "assistant-20261012-0130.db"])
+    def test_rotation_keeps_one_copy_a_day_for_seven_days(self):
+        noms = ["assistant-202610%02d-0130.db" % d for d in range(1, 10)] + ["autre.txt", "assistant-20261018-0130.db.tmp"]
+        self.assertEqual(sauvegarde.a_supprimer(noms), ["assistant-20261001-0130.db", "assistant-20261002-0130.db"])
         self.assertEqual(sauvegarde.a_supprimer(noms[:3]), [])
+
+    def test_manual_copies_do_not_evict_the_nightly_ones(self):
+        nuits = ["assistant-202610%02d-0130.db" % d for d in range(10, 17)]
+        manuelles = ["assistant-20261016-1%d00.db" % h for h in range(8)]
+        self.assertEqual(sauvegarde.a_supprimer(nuits + manuelles), manuelles[:3])
+
+    def test_rotation_without_any_kept(self):
+        noms = ["assistant-20261016-0130.db"]
+        self.assertEqual(sauvegarde.a_supprimer(noms, garder=0, jours=0), noms)
 
 
 if __name__ == "__main__":

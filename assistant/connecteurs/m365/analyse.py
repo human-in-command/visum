@@ -668,11 +668,34 @@ def destinataires_mail(raw):
     return sortie
 
 
-def analyser_mail(raw, moi=None, attachments=None):
+def mail_ecarte(raw, dossiers):
+    """Brouillon, indésirable ou mail à la corbeille : ni collecté ni versé. `dossiers` : {"envoyes", "indesirables",
+    "corbeille"} -> id du dossier ou None."""
+    dossier = raw.get("parentFolderId")
+    return bool(raw.get("isDraft")) or bool(
+        dossier and dossier in (dossiers.get("indesirables"), dossiers.get("corbeille")))
+
+
+def ids_internet_envoyes(bruts, dossiers):
+    """Les `internetMessageId` des mails rangés dans Envoyés."""
+    envoyes = dossiers.get("envoyes")
+    return {m["internetMessageId"] for m in bruts
+            if envoyes and m.get("parentFolderId") == envoyes and m.get("internetMessageId") and not m.get("isDraft")}
+
+
+def mail_envoye(raw, dossiers, vrais=()):
+    """Le mail est-il dans Envoyés, ou l'exemplaire reçu (copie à soi-même) d'un mail qui y est (`vrais`) ?"""
+    envoyes = dossiers.get("envoyes")
+    return bool(envoyes and raw.get("parentFolderId") == envoyes) or raw.get("internetMessageId") in vrais
+
+
+def analyser_mail(raw, moi=None, attachments=None, envoye=None):
     """Mail Graph -> Message. `from` absent (brouillon, expéditeur supprimé) : auteur None. Si `attachments` est donné
     (pièces listées à part, comme à la collecte) ou développé dans `raw`, `pieces` = les pièces non « inline » ET
     `images` = les pièces « inline » référencées par `cid:` dans le HTML du corps, chacune marquée « [image N] »
- ; sinon `a_pieces` = `hasAttachments`, `pieces` = `images` = []."""
+ ; sinon `a_pieces` = `hasAttachments`, `pieces` = `images` = [].
+    `envoye` : le mail vient-il des éléments envoyés (`mail_envoye`) ? Faux : jamais du titulaire, quelle que soit
+    l'adresse (elle s'usurpe). None (lecture d'un seul mail, qui ne décide rien) : l'adresse seule."""
     ea = (raw.get("from") or {}).get("emailAddress") or {}
     adresse = ea.get("address") or None
     brutes = raw.get("attachments") if attachments is None else attachments
@@ -693,7 +716,7 @@ def analyser_mail(raw, moi=None, attachments=None):
         "ref_conversation": raw.get("conversationId") or None,
         "internet_message_id": raw.get("internetMessageId") or None,
         "auteur_nom": ea.get("name") or None, "auteur_mail": adresse.lower() if adresse else None,
-        "auteur_compte_id": None, "de_titulaire": _adresse_est_moi(adresse, moi),
+        "auteur_compte_id": None, "de_titulaire": _adresse_est_moi(adresse, moi) and envoye is not False,
         "recu_le": vers_utc_iso(raw.get("receivedDateTime") or raw.get("sentDateTime") or raw.get("createdDateTime")),
         "objet": raw.get("subject") or None, "corps_texte": corps, "a_pieces": a_pieces, "pieces": pieces,
         "images": images, "repond_a_ref": None, "destinataires": destinataires_mail(raw),
@@ -1041,6 +1064,14 @@ def curseur_chat_apres(ancien, date_apercu, id_apercu, relecture_echouee):
     return [date_apercu, id_apercu]
 
 
+def seuil_chat_inconnu(curseurs_chats):
+    """Depuis quand lire un chat jamais vu : une heure avant le dernier message vu, tous chats confondus (ce qui précède
+    est de l'historique, déjà là à la passe précédente). Aucun curseur daté : None."""
+    dates = [en_datetime(c[0]) for c in (curseurs_chats or {}).values() if c and c[0]]
+    dates = [d for d in dates if d]
+    return (max(dates) - timedelta(hours=1)).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ") if dates else None
+
+
 def curseur_notes_apres(ancien, brut):
     """Curseur `[date, id]` d'un chat de notes après lecture de `brut` (messages Graph, du plus ancien au plus
     récent) : celui du dernier message lu (date BRUTE de Graph), sinon l'ancien (None si le chat est vide)."""
@@ -1130,7 +1161,38 @@ def curseur_canal_equipe_apres(ancien, bruts, maintenant_iso=None):
     return ancien
 
 
-def fusion_mails_vus(ids_recus, anciens, maxi=100):
+MAILS_VUS_MAX = 500     # au moins ce qu'une passe peut lire (25 mails, 10 pages, deux lectures)
+
+
+def _dates_mails(bruts):
+    """Dates BRUTES de réception, hors brouillons, de la plus ancienne à la plus récente."""
+    return sorted((m["receivedDateTime"] for m in bruts if m.get("receivedDateTime") and not m.get("isDraft")), key=epoch)
+
+
+def plus_ancien_mail(bruts):
+    dates = _dates_mails(bruts)
+    return dates[0] if dates else None
+
+
+def plus_recent_mail(bruts):
+    dates = _dates_mails(bruts)
+    return dates[-1] if dates else None
+
+
+def date_la_plus_recente(*dates):
+    dates = [d for d in dates if d]
+    return max(dates, key=epoch) if dates else None
+
+
+def mails_rejoints(page, vus, plancher):
+    """Cette page de mails rejoint-elle ce qui est déjà lu : un id de `vus`, ou un mail reçu au plus tard à `plancher` ?"""
+    if any(m.get("id") in vus for m in page):
+        return True
+    ancien = plus_ancien_mail(page)
+    return bool(plancher and ancien and epoch(ancien) <= epoch(plancher))
+
+
+def fusion_mails_vus(ids_recus, anciens, maxi=MAILS_VUS_MAX):
     """Ids de mails déjà vus : les récents d'abord, sans doublon, bornés (un mail déplacé ne se re-signale pas)."""
     sortie, vus = [], set()
     for i in list(ids_recus) + list(anciens or []):
