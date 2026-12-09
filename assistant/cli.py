@@ -47,7 +47,7 @@ _MODULES_SERVICES_SECOURS = (
     "services_canal", "services_canal_membres", "services_chat",
     "services_collecte", "services_connexion", "services_echanges",
     "services_emetteur", "services_envoi", "services_envoi_reprise",
-    "services_etat", "services_fusion",
+    "services_etat", "services_fusion", "services_identites",
     "services_inventaire", "services_mail", "services_memoire",
     "services_preflight", "services_reaction", "services_recherche",
     "services_lecture", "services_regles", "services_routage", "services_style", "services_suivi",

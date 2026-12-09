@@ -548,9 +548,13 @@ def _aad_est_moi(compte_id, moi):
 
 # ---- membres, pièces --------------------------------------------------------
 
-def _membre_graph(m):
-    """Membre de chat Graph (`aadUserConversationMember`) -> {"nom","mail","compte_id"}."""
-    return {"nom": m.get("displayName"), "mail": (m.get("email") or None), "compte_id": m.get("userId")}
+def _membre_graph(m, organisation=None):
+    """Membre de chat Graph (`aadUserConversationMember`) -> {"nom","mail","compte_id"}. `organisation` : le `tenantId`
+    du titulaire ; l'adresse d'un membre d'une autre organisation n'est pas certaine (`mail_certain` faux, visum#144)."""
+    membre = {"nom": m.get("displayName"), "mail": (m.get("email") or None), "compte_id": m.get("userId")}
+    if membre["mail"] and organisation and m.get("tenantId") and m["tenantId"] != organisation:
+        membre["mail_certain"] = False
+    return membre
 
 
 def _membre_mail(destinataire):
@@ -574,7 +578,9 @@ def type_canal(raw):
 
 def analyser_canal(raw, moi=None):
     """Chat Graph (avec `members` développés) -> Canal. Titre : le sujet, sinon les autres membres (3 au plus)."""
-    membres = [_membre_graph(m) for m in raw.get("members") or []]
+    bruts = raw.get("members") or []
+    organisation = next((m.get("tenantId") for m in bruts if _aad_est_moi(m.get("userId"), moi)), None)
+    membres = [_membre_graph(m, organisation) for m in bruts]
     titre = raw.get("topic") or None
     if not titre:
         autres = [m["nom"] or m["mail"] for m in membres
@@ -610,6 +616,7 @@ def analyser_message_chat(raw, chat_ref, moi=None, reply_to_id=None):
         "canal_ref": chat_ref, "ref_message": raw.get("id"), "ref_conversation": None,
         "internet_message_id": None,
         "auteur_nom": nom, "auteur_mail": None, "auteur_compte_id": user.get("id"),
+        "auteur_application_id": None if user.get("id") else (de.get("application") or {}).get("id"),
         "de_titulaire": _aad_est_moi(user.get("id"), moi),
         "recu_le": vers_utc_iso(raw.get("createdDateTime")), "objet": raw.get("subject") or None,
         "corps_texte": corps, "a_pieces": bool(pieces) or bool(images), "pieces": pieces, "images": images,

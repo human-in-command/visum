@@ -159,26 +159,6 @@ class TestSurchargeGarde(unittest.TestCase):
                          ("marquee", [], None))
 
 
-class TestRattachementAuteur(unittest.TestCase):
-    d = staticmethod(collecte.decider_rattachement)
-
-    def test_identite_prime(self):
-        self.assertEqual(self.d("conversation_mail", 5, False, set()), ("identite", 5))
-        self.assertEqual(self.d("chat_1a1", 5, True, {9}), ("identite", 5))
-
-    def test_mail_jamais_par_nom(self):
-        self.assertEqual(self.d("conversation_mail", None, False, {9}), ("creer", None))
-        self.assertEqual(self.d(None, None, False, {9}), ("creer", None))
-
-    def test_teams_nom_exact_unique(self):
-        self.assertEqual(self.d("chat_groupe", None, False, {9}), ("nom", 9))
-
-    def test_teams_aad_connu_ou_ambigu_ou_inconnu(self):
-        self.assertEqual(self.d("chat_1a1", None, True, {9}), ("creer", None))
-        self.assertEqual(self.d("chat_1a1", None, False, {9, 10}), ("creer", None))
-        self.assertEqual(self.d("chat_1a1", None, False, set()), ("creer", None))
-
-
 class TestCurseursApresErreurs(unittest.TestCase):
     anciens = {"chats": {"c1": ["d0", "m0"]}, "mails_vus": ["a"], "agenda": {"e1": "s0"}}
     nouveaux = {"chats": {"c1": ["d1", "m1"], "c2": ["d2", "m2"]}, "mails_vus": ["b", "a"],

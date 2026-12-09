@@ -293,6 +293,22 @@ class TestCanal(unittest.TestCase):
         c = a.analyser_canal({"id": "19:x", "chatType": "group", "members": [{"displayName": "Invité", "userId": "u"}]})
         self.assertIsNone(c["membres"][0]["mail"])
 
+    def test_adresse_d_une_autre_organisation_pas_certaine(self):
+        membres = [dict(self.MEMBRES[0], tenantId="org-a"), dict(self.MEMBRES[1], tenantId="org-a"),
+                   dict(self.MEMBRES[2], tenantId="org-b")]
+        c = a.analyser_canal({"id": "19:x", "chatType": "group", "members": membres}, MOI)
+        self.assertEqual([m.get("mail_certain", True) for m in c["membres"]], [True, True, False])
+        sans_titulaire = a.analyser_canal({"id": "19:x", "chatType": "group", "members": membres[1:]}, MOI)
+        self.assertFalse(any("mail_certain" in m for m in sans_titulaire["membres"]))      # organisation inconnue
+
+    def test_application_auteur(self):
+        app = {"id": "m1", "createdDateTime": "2026-10-16T08:01:02Z", "messageType": "message",
+               "from": {"application": {"id": "app-1", "displayName": "Anne Orsel"}}, "body": {"content": "x"}}
+        m = a.analyser_message_chat(app, "c", MOI)
+        self.assertEqual((m["auteur_compte_id"], m["auteur_application_id"]), (None, "app-1"))
+        humain = dict(app, **{"from": {"user": {"id": "aad-anne", "displayName": "Anne Orsel"}}})
+        self.assertIsNone(a.analyser_message_chat(humain, "c", MOI)["auteur_application_id"])
+
 
 class TestMail(unittest.TestCase):
     BASE = {"id": "AAMk=", "conversationId": "conv1", "internetMessageId": "<abc@x>",

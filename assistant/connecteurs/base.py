@@ -8,10 +8,12 @@ par lequel le cœur l'atteint. Les identifiants sont NEUTRES (`ref_message`, `co
 Formats rendus (dicts JSON-sérialisables) :
 
     Canal     {"ref", "type", "titre", "membres":[{"nom","mail","compte_id"}]}
+              membre : "mail_certain": False quand la source ne garantit pas que cette adresse est la sienne
               type : conversation_mail | chat_1a1 | chat_groupe | canal_equipe | notes | agenda
     Message   {"canal_ref", "ref_message", "ref_conversation", "internet_message_id",
                "auteur_nom", "auteur_mail", "auteur_compte_id", "de_titulaire", "recu_le", "objet",
                "corps_texte", "a_pieces", "pieces":[{"id","nom","type","taille"}], "repond_a_ref",
+               "auteur_application_id" (facultatif : l'id de l'application, quand ce n'est pas un compte qui écrit),
                "destinataires":[{"nom","mail","role":"to|cc"}]  (mails seulement ; absent pour un chat),
                "classe_source": "primary" | "other"  (classement de la source : onglet Gmail, inferenceClassification
                Microsoft 365 ; absent ou None quand la source n'en a pas : chats, IMAP),

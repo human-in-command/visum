@@ -140,6 +140,7 @@
 
 - `visum person inventory`: all contacts; the agent never decides alone who is important.
 - The account holder is identified by their account identity, **never by display name** (a namesake or relative is a separate contact).
+- The same holds for everyone: a name alone links nothing. When you read `maybe_same_as`, settle it with one of the two commands it gives (`if_same` merges the records, `if_different` keeps them apart for good).
 - Merging two contact cards (`person merge KEEP ABSORBED`, always `--dry-run` first): an agent action, never automatic; notify the account holder when both people are known to them.
 
 ## Secrets and trust

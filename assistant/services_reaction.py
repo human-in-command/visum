@@ -53,7 +53,8 @@ def cmd_reagir(con, args, ctx):
     groupe_sans_garde = canal["type"] == "chat_groupe" and not garde_membres
     # attendus d'un groupe sans garde = membres confirmés au pre-flight, chargés avant la lecture Graph
     pf_membres = sp.charger(con, args.get("preflight")) if groupe_sans_garde else None
-    membres_vus, attendus = se.membres_du_chat(conn, ctx, canal, cible, garde_membres, preflight=pf_membres)
+    membres_vus, attendus = se.membres_du_chat(conn, ctx, canal, cible, garde_membres, preflight=pf_membres,
+                                               connus=lambda: se.comptes_des_membres(con, canal["id"]))
 
     refus, parole, parole_id, parole_refusee = [], None, None, False
     if paroles.donnee(args.get("parole")):          # given, even empty: the gate decides (one refusal)
