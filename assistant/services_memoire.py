@@ -107,6 +107,18 @@ def scorer_personnes(con, texte):
     return out
 
 
+def _par_slug_du_nom(con, ref):
+    """La personne dont le slug est celui du nom donné, si personne d'autre ne porte ce nom (visum#144). Des homonymes :
+    None, et `resoudre_personne` les liste au lieu de prendre le premier."""
+    r = depot.un(con, "SELECT * FROM personne WHERE slug=?", (noms.slug(ref),))
+    if r is None:
+        return None
+    porteurs = depot.tous(con, "SELECT id, nom FROM personne WHERE archive_le IS NULL") + depot.tous(
+        con, "SELECT a.personne_id AS id, a.alias AS nom FROM personne_alias a JOIN personne p ON p.id=a.personne_id "
+             "WHERE p.archive_le IS NULL")
+    return None if noms.homonymes(ref, porteurs, r["id"]) else r
+
+
 def resoudre_personne(con, ref, ctx=None, exact=False):
     """Personne par id numérique, slug exact, sinon alias/nom : un seul résultat de score >= 0,8 est pris (avertissement
     « résolu depuis … » si `ctx`), plusieurs sont refusés en listant les candidats. ErreurUsage sinon."""
@@ -114,8 +126,7 @@ def resoudre_personne(con, ref, ctx=None, exact=False):
     if ref.isdigit():
         r = depot.un(con, "SELECT * FROM personne WHERE id=?", (int(ref),))
     else:
-        r = depot.un(con, "SELECT * FROM personne WHERE slug=?", (ref,)) or \
-            depot.un(con, "SELECT * FROM personne WHERE slug=?", (noms.slug(ref),))
+        r = depot.un(con, "SELECT * FROM personne WHERE slug=?", (ref,)) or _par_slug_du_nom(con, ref)
     if r is not None:
         return r
     if ref.isdigit() or not noms.normaliser(ref):
@@ -225,8 +236,10 @@ def fiche_personne(con, personne, historique=True):
         "archivee": bool(personne["archive_le"]),
         "fusionnee_dans": _fusionnee_dans(con, personne),
         "alias": [a["alias"] for a in depot.tous(con, "SELECT alias FROM personne_alias WHERE personne_id=? ORDER BY id", (pid,))],
-        "identites": [{"systeme": i["systeme"], "type": i["type"], "valeur": i["valeur"]} for i in depot.tous(
-            con, "SELECT * FROM identite WHERE personne_id=? AND valide_au IS NULL", (pid,))],
+        "identites": [{"id": i["id"], "systeme": i["systeme"], "compte": i["compte"], "type": i["type"],
+                       "valeur": i["valeur"]} for i in depot.tous(
+            con, "SELECT i.*, c.slug AS compte FROM identite i LEFT JOIN compte c ON c.id=i.compte_id "
+                 "WHERE i.personne_id=? AND i.valide_au IS NULL", (pid,))],
         "faits_en_cours": [fait(f) for f in faits if f["valide_au"] is None],
         "confiance": next((conf(c) for c in reversed(confs) if c["valide_au"] is None), None),
         "relations": [{"de": r["de_nom"], "vers": r["vers_nom"], "type": r["type"], "source": r["source"]} for r in rel],
@@ -237,6 +250,10 @@ def fiche_personne(con, personne, historique=True):
             con, "SELECT * FROM note WHERE objet_table='personne' AND objet_id=? AND valide_au IS NULL ORDER BY id", (pid,))],
         "derniere_interaction": p(derniere["le"]) if derniere else None,
     }
+    from . import services_fusion        # visum#144 : « peut-être la même personne que… »
+    peut_etre = services_fusion.suggestions_de(con, pid)
+    if peut_etre:
+        fiche["peut_etre"] = peut_etre
     if historique:
         fiche["faits_historique"] = [fait(f) for f in faits if f["valide_au"] is not None]
         fiche["confiance_historique"] = [conf(c) for c in confs if c["valide_au"] is not None]

@@ -15,7 +15,7 @@ from assistant.noyau import depot, schema
 
 # sha256 of the schema Visum 0.3.2 shipped (its `MIGRATIONS[1]`): MIGRATIONS[BASE] must stay that text, byte for byte.
 EMPREINTE_0_3_2 = "963068f56fc339d095c39dfcf25ebe2676e2e89a7aafaa170ac0ca8506a13d20"
-TABLES_AJOUTEES_APRES_0_3_2 = {"secret", "depot_poste", "depot_agent", "sujet_depot", "follow_rule"}
+TABLES_AJOUTEES_APRES_0_3_2 = {"secret", "depot_poste", "depot_agent", "sujet_depot", "follow_rule", "personne_distincte"}
 
 TABLES = {
     'agenda_lien': (
@@ -29,7 +29,7 @@ TABLES = {
     'canal_garde': (
         'id', 'cree_le', 'canal_id', 'type', 'valeur', 'parole_id', 'valide_du', 'valide_au', 'remplace_id'
     ),
-    'canal_membre': ('id', 'cree_le', 'canal_id', 'personne_id', 'mail', 'nom', 'attendu', 'vu_le', 'parti_le'),
+    'canal_membre': ('id', 'cree_le', 'canal_id', 'personne_id', 'mail', 'nom', 'attendu', 'vu_le', 'parti_le', 'ref_compte'),
     'compte': ('id', 'cree_le', 'slug', 'espace_id', 'provider', 'identifiant', 'envoi_mode', 'actif'),
     'confiance': (
         'id', 'cree_le', 'personne_id', 'niveau', 'raison', 'source', 'parole_id', 'valide_du', 'valide_au',
@@ -88,7 +88,7 @@ TABLES = {
     'historique': ('id', 'cree_le', 'table_nom', 'ligne_id', 'champ', 'avant', 'apres', 'par', 'parole_id', 'le'),
     'identite': (
         'id', 'cree_le', 'personne_id', 'systeme', 'type', 'valeur', 'valide_du', 'valide_au', 'remplace_id', 'outil',
-        'espace_id'
+        'espace_id', 'compte_id'
     ),
     'journal': (
         'id', 'cree_le', 'le', 'type', 'titre', 'texte', 'personne_id', 'dossier_id', 'sujet_id', 'message_id',
@@ -129,6 +129,7 @@ TABLES = {
         'id', 'cree_le', 'slug', 'nom', 'nature', 'categorie', 'est_titulaire', 'archive_le', 'fusionnee_dans_id'
     ),
     'personne_alias': ('id', 'cree_le', 'personne_id', 'alias', 'alias_normalise', 'origine', 'parole_id'),
+    'personne_distincte': ('id', 'cree_le', 'personne_a_id', 'personne_b_id', 'par'),
     'personne_sujet': (
         'id', 'cree_le', 'personne_id', 'sujet_id', 'role', 'source', 'valide_du', 'valide_au', 'remplace_id'
     ),

@@ -12,7 +12,7 @@ import urllib.parse
 from email import policy
 from unittest import mock
 
-from assistant import coffre, collecte
+from assistant import coffre
 from assistant.connecteurs import base, registre
 from assistant.connecteurs.gmail import analyse, api, auth, connecteur, connexion
 from tests.coffre_essai import epingler
@@ -170,7 +170,6 @@ class Contrat(Banc):
 
     def test_boite_grand_public_sans_domaine_interne(self):
         self.assertIsNone(connecteur.domaine_interne())
-        self.assertIsNone(collecte._domaine_interne(connecteur))
         self.assertEqual(analyse.domaine_interne("camille@exemple.test"), "exemple.test")
 
     def test_html_et_image_du_corps(self):

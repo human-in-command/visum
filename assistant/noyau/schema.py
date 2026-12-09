@@ -942,6 +942,76 @@ def _migration_33(con):
 MIGRATIONS[33] = _migration_33
 
 
+TYPES_CHAT = ("chat_1a1", "chat_groupe", "canal_equipe")
+
+
+def comptes_des_identites(identites, vues):
+    """{identity id: (system, account id)} for the identities seen in one account only (visum#144). Pure.
+
+    `identites`: (id, person id, type, value); `vues`: (key, system, account id or None), the key being
+    ("mail", address) for a message or a member, ("compte_id", person id) for a chat. Seen in several accounts, or
+    in a conversation whose account is unknown: left out, nothing is guessed."""
+    par_cle = {}
+    for cle, systeme, compte in vues:
+        par_cle.setdefault(cle, set()).add((systeme, compte))
+    trouves = {}
+    for ident, personne, type_, valeur in identites:
+        cle = ("mail", (valeur or "").strip().lower()) if type_ == "mail" else (type_, personne)
+        origines = par_cle.get(cle) or ()
+        if len(origines) == 1:
+            systeme, compte = next(iter(origines))
+            if compte is not None:
+                trouves[ident] = (systeme, compte)
+    return trouves
+
+
+def _migration_34(con):
+    """People known by stable identifiers (visum#144). Idempotent.
+    - `identite.compte_id`: the account an identifier was seen in. The existing rows, all recorded under the default
+      system, take their system and account when their messages name only one (`comptes_des_identites`).
+    - `canal_membre.ref_compte`: the account id of a chat member, as the source gives it.
+    - `personne_distincte`: two people the agent said are not the same; the suggestion does not come back."""
+    from . import depot
+    colonnes = lambda table: [r[1] for r in con.execute("PRAGMA table_info(%s)" % table).fetchall()]      # noqa: E731
+    if "compte_id" not in colonnes("identite"):
+        con.execute("ALTER TABLE identite ADD COLUMN compte_id INTEGER REFERENCES compte(id)")
+    if "ref_compte" not in colonnes("canal_membre"):
+        con.execute("ALTER TABLE canal_membre ADD COLUMN ref_compte TEXT")
+    if not colonnes("personne_distincte"):
+        con.execute("""CREATE TABLE personne_distincte (
+  id INTEGER PRIMARY KEY, cree_le TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  personne_a_id INTEGER NOT NULL REFERENCES personne(id), personne_b_id INTEGER NOT NULL REFERENCES personne(id),
+  par TEXT NOT NULL, CHECK (personne_a_id < personne_b_id), UNIQUE (personne_a_id, personne_b_id)
+)""")
+    vues = []
+    for table, colonne, jointure in (("message", "auteur_mail", "t.canal_id"), ("canal_membre", "mail", "t.canal_id"),
+                                     ("message_destinataire", "mail",
+                                      "(SELECT m.canal_id FROM message m WHERE m.id=t.message_id)")):
+        vues += [(("mail", (r[0] or "").strip().lower()), r[1], r[2]) for r in con.execute(
+            "SELECT DISTINCT t.%s, c.systeme, c.compte_id FROM %s t JOIN canal c ON c.id=%s WHERE t.%s IS NOT NULL"
+            % (colonne, table, jointure, colonne)).fetchall()]
+    for table, colonne in (("message", "auteur_personne_id"), ("canal_membre", "personne_id")):
+        vues += [(("compte_id", r[0]), r[1], r[2]) for r in con.execute(
+            "SELECT DISTINCT t.%s, c.systeme, c.compte_id FROM %s t JOIN canal c ON c.id=t.canal_id "
+            "WHERE t.%s IS NOT NULL AND c.type IN ('%s')" % (colonne, table, colonne, "','".join(TYPES_CHAT))).fetchall()]
+    identites = [tuple(r) for r in con.execute(
+        "SELECT id, personne_id, type, valeur, systeme, compte_id FROM identite WHERE valide_au IS NULL").fetchall()]
+    avant = {r[0]: r[4:] for r in identites if r[5] is None}
+    le = depot.maintenant()
+    for ident, origine in sorted(comptes_des_identites([r[:4] for r in identites], vues).items()):
+        if ident not in avant:
+            continue
+        con.execute("UPDATE identite SET systeme=?, compte_id=?, espace_id=COALESCE(espace_id, (SELECT espace_id "
+                    "FROM compte WHERE id=?)) WHERE id=?", (*origine, origine[1], ident))
+        for champ, ancien, nouveau in zip(("systeme", "compte_id"), avant[ident], origine):
+            if ancien != nouveau:
+                con.execute("INSERT INTO historique (table_nom, ligne_id, champ, avant, apres, par, le) "
+                            "VALUES ('identite', ?, ?, ?, ?, 'code', ?)", (ident, champ, ancien, nouveau, le))
+
+
+MIGRATIONS[34] = _migration_34
+
+
 # ---------------------------------------------------------------- recognising a database (pure)
 _CREATE_TABLE = re.compile(r'CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?', re.IGNORECASE)
 

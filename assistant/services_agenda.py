@@ -183,8 +183,8 @@ class _Infos:
 
     def resoudre(self, nom, mail, personne_id):
         """(personne_id|None, est_titulaire, comment). Les participants d'un événement ne sont pas rattachés à la collecte
-        (jamais par le nom seul pour un mail) : on les retrouve ici, en LECTURE — adresse du titulaire, identité mail connue,
-        sinon nom exact (indice, signalé « par le nom »)."""
+        : on les retrouve ici, en LECTURE — adresse du titulaire, sinon identité mail connue. Jamais par le nom, qui ne
+        donne qu'un indice (`etiquettes`)."""
         m = (mail or "").strip().lower()
         if m and m in self.adresses_titulaire:
             return None, True, "adresse du titulaire"
@@ -195,11 +195,19 @@ class _Infos:
                                    "ORDER BY id DESC LIMIT 1", (m,))
             if r:
                 return r["personne_id"], self.de(r["personne_id"])["est_titulaire"], "adresse mail"
-        candidats = self._index_noms().get(noms.normaliser(nom)) if nom else None
-        if candidats and len(candidats) == 1:
-            pid = next(iter(candidats))
-            return pid, self.de(pid)["est_titulaire"], "nom exact"
         return None, False, None
+
+    def etiquettes(self, nom, personne_id):
+        """Étiquettes (direction, client…) de la personne ; inconnue, celles de la seule fiche de ce nom, signalées « par
+        le nom » : un indice à lire, qui ne désigne personne (visum#144)."""
+        if personne_id is None and nom:
+            candidats = self._index_noms().get(noms.normaliser(nom)) or ()
+            if len(candidats) == 1:
+                i = self.de(next(iter(candidats)))
+                return [e + i18n.t("msg.services_agenda.by_name_suffix")
+                        for e in ag.etiquettes_personne(i["categorie"], i["faits"])]
+        i = self.de(personne_id)
+        return ag.etiquettes_personne(i["categorie"], i["faits"])
 
 
 def presents(con, ev, infos=None):
@@ -207,16 +215,14 @@ def presents(con, ev, infos=None):
     infos = infos or _Infos(con)
     sortie, vus = [], set()
 
-    def ajouter(nom, mail, personne_id, role, reponse):
+    def ajouter(nom, mail, personne_id, role, reponse, titulaire=False):
         pid, est_titulaire, comment = infos.resoudre(nom, mail, personne_id)
+        est_titulaire = est_titulaire or titulaire
         cle = ("p", pid) if pid is not None else ("l",) if est_titulaire else ("m", noms.normaliser(nom) or (mail or "").lower())
         if cle in vus:
             return
         vus.add(cle)
-        i = infos.de(pid)
-        et = ag.etiquettes_personne(i["categorie"], i["faits"])
-        if comment == "nom exact" and et:
-            et = [e + i18n.t("msg.services_agenda.by_name_suffix") for e in et]
+        et = [] if est_titulaire and pid is None else infos.etiquettes(nom, pid)
         sortie.append({"nom": nom or mail or "?", "personne_id": pid, "role": role, "reponse": reponse,
                        "est_titulaire": est_titulaire, "etiquettes": et, "rattache": comment})
     if ev.get("organisateur_nom") or ev.get("organisateur_id"):
@@ -224,7 +230,8 @@ def presents(con, ev, infos=None):
         if ev.get("organisateur_id") and not nom:
             nom = (depot.un(con, "SELECT nom FROM personne WHERE id=?", (ev["organisateur_id"],)) or {}).get("nom")
         mail_orga = None
-        ajouter(nom, mail_orga, ev.get("organisateur_id"), "organisateur", None)
+        ajouter(nom, mail_orga, ev.get("organisateur_id"), "organisateur", None,
+                titulaire=bool(ev.get("est_organisateur")))
     for part in depot.tous(con, "SELECT * FROM evenement_participant WHERE evenement_id=? ORDER BY id", (ev["id"],)):
         ajouter(part["nom"], part["mail"], part["personne_id"], part["role"] or "requis", part["reponse"])
     return sortie
@@ -720,9 +727,9 @@ def presents_reunion(con, invites, detail, infos=None):
     for i in invites:
         d = detail.get(i["adresse"]) or {}
         pid, est_titulaire, comment = infos.resoudre(d.get("nom"), i["adresse"], d.get("personne_id"))
-        f = infos.de(pid)
         sortie.append({"nom": d.get("nom") or i["adresse"], "personne_id": pid, "role": i["role"], "reponse": None,
-                       "est_titulaire": est_titulaire, "etiquettes": ag.etiquettes_personne(f["categorie"], f["faits"]),
+                       "est_titulaire": est_titulaire,
+                       "etiquettes": [] if est_titulaire and pid is None else infos.etiquettes(d.get("nom"), pid),
                        "rattache": comment})
     return sortie
 

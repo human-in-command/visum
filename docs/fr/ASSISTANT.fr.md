@@ -175,6 +175,7 @@
 
 - `visum person inventory` : tous les interlocuteurs ; l'agent ne choisit pas seul qui est important.
 - Le titulaire est reconnu par l'identité de son compte, **jamais par son nom** (un homonyme ou un parent est un interlocuteur à part).
+- Il en va de même pour tous : un nom seul ne rattache rien. Quand tu lis `maybe_same_as`, tranche avec une des deux commandes données (`if_same` réunit les fiches, `if_different` les déclare distinctes pour de bon).
 - Fusion de deux fiches (`person merge GARDE ABSORBE`, toujours d'abord `--dry-run`) : un geste de l'agent, jamais
   automatique ; le signaler au titulaire quand les deux personnes lui sont connues.
 

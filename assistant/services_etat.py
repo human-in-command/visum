@@ -326,7 +326,11 @@ def reveil_voir(con, args, ctx):
         for x in depot.tous(con, "SELECT id, message_id FROM piece WHERE genre='image' AND message_id IN (%s)"
                             % ",".join("?" * len(lignes)), [m["id"] for m in lignes]):
             images_par_message.setdefault(x["message_id"], []).append(x)
+    from . import services_fusion       # visum#144 : « peut-être la même personne que… »
+    suggestions = services_fusion.suggestions(con) if lignes else {}
     for res, m in zip(messages, lignes):
+        if m["auteur_personne_id"] in suggestions:
+            res["peut_etre"] = suggestions[m["auteur_personne_id"]]
         # décision du titulaire (16/10) : le code signale, l'agent lit TOUT à la source — texte intégral, pas d'aperçu
         res.pop("apercu", None)
         res["corps_texte"] = m["corps_texte"]
@@ -820,6 +824,10 @@ def message_voir(con, args, ctx):
     sortie["auteur_mail"] = m["auteur_mail"]
     sortie["auteur_personne"] = (depot.un(con, "SELECT id, slug, nom FROM personne WHERE id=?", (m["auteur_personne_id"],))
                                  if m["auteur_personne_id"] else None)
+    from . import services_fusion       # visum#144 : « peut-être la même personne que… »
+    peut_etre = services_fusion.suggestions_de(con, m["auteur_personne_id"])
+    if peut_etre:
+        sortie["peut_etre"] = peut_etre
     if canal and canal["type"] == "conversation_mail":
         sortie["destinataires"] = destinataires_mail(con, m)
     sortie["liens"] = {"source_message": m["ref_message"], "source_conversation": m["ref_conversation"],

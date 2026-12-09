@@ -28,6 +28,8 @@ POLYMORPHES = {"note": ("objet_table", "objet_id"), "decision": ("portee_table",
 IGNOREES = {
     "personne.fusionnee_dans_id": "the merge itself",
     "fusion_personne.garde_id": "merge log", "fusion_personne.absorbe_id": "merge log",
+    "personne_distincte.personne_a_id": "read through the merges (`distinctes_finales`)",
+    "personne_distincte.personne_b_id": "read through the merges (`distinctes_finales`)",
     "regle_urgence.personne_id": "read-only history since visum#26 (its rules live on in follow_rule)",
 }
 # pas de colonne vers personne : ces tables suivent par le message (proposition, reponse_titulaire, envoi, reveil_message,
@@ -90,7 +92,8 @@ def _planifier_versionnee(table, colonne, garde_id, rows_garde, rows_absorbe, cl
 
 
 def _cle_identite(r):
-    return (r["systeme"], r["type"], (r["valeur"] or "").strip().lower())
+    """Le même identifiant, quel que soit le compte où il a été vu : c'est ainsi qu'on le cherche."""
+    return (r["type"], (r["valeur"] or "").strip().lower())
 
 
 def _cle_style(r):
@@ -294,18 +297,68 @@ def _jetons(slug):
     return frozenset(t for t in (slug or "").split("-") if t)
 
 
-def candidats_doublons(personnes, alias, identites):
+# Raisons assez fortes pour une suggestion « peut-être la même personne » (visum#144), avec le texte montré à l'agent.
+SUGGESTIONS = {"nom_identique": "msg.fusion.suggest_name", "alias_partage": "msg.fusion.suggest_alias",
+               "identite_partagee": "msg.fusion.suggest_identity", "membre_commun": "msg.fusion.suggest_member"}
+
+
+def raisons_suggestion(candidat):
+    """Les codes de `SUGGESTIONS` qui valent pour ce candidat ([] : pas une suggestion). Deux natures : jamais."""
+    if not candidat["meme_nature"]:
+        return []
+    return [c for c in SUGGESTIONS if any(r.split(":")[0] == c for r in candidat["raisons"])]
+
+
+def ordre_fusion(a, b):
+    """(gardée, absorbée) pour réunir deux personnes : celle qui est qualifiée, à défaut la plus ancienne.
+    `a` / `b` : {id, confiance}."""
+    qualifiee = lambda p: (p.get("confiance") or "a_qualifier") != "a_qualifier"      # noqa: E731
+    return tuple(sorted((a, b), key=lambda p: (not qualifiee(p), p["id"])))
+
+
+def personne_finale(pid, fusions):
+    """La personne qui porte aujourd'hui cette fiche. `fusions` : {absorbée: gardée}."""
+    vus = set()
+    while pid in fusions and pid not in vus:
+        vus.add(pid)
+        pid = fusions[pid]
+    return pid
+
+
+def distinctes_finales(paires, fusions):
+    """Paires écartées par l'agent, suivies à travers les fusions : une suggestion écartée ne revient pas."""
+    sortie = {frozenset(personne_finale(p, fusions) for p in paire) for paire in paires}
+    return {p for p in sortie if len(p) == 2}
+
+
+def membres_communs(membres, identites):
+    """Paires de personnes qu'un même membre de chat désigne : l'une porte son adresse, l'autre son compte (visum#144).
+    membres : [{mail, ref_compte}] ; identites : [{personne_id, type, valeur}] en cours."""
+    porteurs = {}
+    for x in identites:
+        porteurs.setdefault((x["type"], (x["valeur"] or "").strip().lower()), set()).add(x["personne_id"])
+    paires = set()
+    for m in membres:
+        adresse = porteurs.get(("mail", (m["mail"] or "").strip().lower())) or ()
+        compte = porteurs.get(("compte_id", (m["ref_compte"] or "").strip().lower())) or ()
+        paires |= {frozenset((a, b)) for a in adresse for b in compte if a != b}
+    return paires
+
+
+def candidats_doublons(personnes, alias, identites, distinctes=(), communs=()):
     """Paires de personnes actives qui ressemblent à des doublons, JAMAIS fusionnées d'office.
 
     personnes : [{id, slug, nom, nature, est_titulaire}] actives (non archivées, non fusionnées) ; alias : [{personne_id,
     alias_normalise}] ; identites : [{personne_id, type, valeur}] en cours. Raisons : nom_identique, alias_partage,
-    slug_proche (mêmes jetons, ou tous les jetons de l'un dans l'autre, 2 au moins), identite_partagee (même adresse ou id).
+    slug_proche (mêmes jetons, ou tous les jetons de l'un dans l'autre, 2 au moins), identite_partagee (même adresse ou id),
+    membre_commun (`communs` : `membres_communs`).
+    `distinctes` : paires écartées par l'agent (`distinctes_finales`), jamais rendues.
     Rend [{a, b, raisons, meme_nature}] triées par nombre de raisons puis ids."""
     par_id = {p["id"]: p for p in personnes if not p.get("est_titulaire")}
     raisons = {}
 
     def noter(i, j, raison):
-        if i == j or i not in par_id or j not in par_id:
+        if i == j or i not in par_id or j not in par_id or frozenset((i, j)) in distinctes:
             return
         cle = (min(i, j), max(i, j))
         r = raisons.setdefault(cle, [])
@@ -351,6 +404,8 @@ def candidats_doublons(personnes, alias, identites):
         for x in range(len(liste)):
             for y in range(x + 1, len(liste)):
                 noter(liste[x], liste[y], "identite_partagee: %s %s" % (type_, valeur))
+    for paire in communs:
+        noter(*sorted(paire), "membre_commun")
     sortie = []
     for (i, j), r in raisons.items():
         a, b = par_id[i], par_id[j]

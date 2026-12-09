@@ -65,27 +65,29 @@ def membres_rattacher(con, args, ctx):
     titulaire = depot.un(con, "SELECT id FROM personne WHERE est_titulaire=1 ORDER BY id LIMIT 1")
     titulaire_id = titulaire["id"] if titulaire else None
     avant = _comptes(con, adresses)
-    fait = {"titulaire": 0, "par_mail": 0, "par_repli": 0, "personnes_creees": 0}
+    fait = {"titulaire": 0, "par_compte": 0, "par_mail": 0, "par_repli": 0, "personnes_creees": 0}
     non_resolus = []
     try:
         with depot.transaction(con):
             lot = collecte._nouveau_lot(con, registre.systeme(), now, None)
             lot["adresses_titulaire"] = adresses
-            lignes = depot.tous(con, """SELECT cm.id, cm.canal_id, cm.mail, cm.nom, c.type, c.titre FROM canal_membre cm
+            lignes = depot.tous(con, """SELECT cm.id, cm.canal_id, cm.mail, cm.nom, cm.ref_compte, c.type, c.titre FROM canal_membre cm
                 JOIN canal c ON c.id=cm.canal_id WHERE cm.personne_id IS NULL AND cm.parti_le IS NULL
                 AND c.type IN ('chat_1a1','chat_groupe','canal_equipe') ORDER BY cm.canal_id, cm.id""")
             reste = {}
             for r in lignes:
                 mail = (r["mail"] or "").lower()
                 pid = None
-                if mail and mail in adresses and titulaire_id is not None:
+                if r["ref_compte"]:     # compte noté (visum#144) : lui seul fait foi, et la collecte crée la fiche qui manque
+                    pid, cle = collecte._par_identite(con, "compte_id", r["ref_compte"]), "par_compte"
+                elif mail and mail in adresses and titulaire_id is not None:
                     pid, cle = titulaire_id, "titulaire"
                 elif mail:
                     pid, cle = collecte._par_identite(con, "mail", mail), "par_mail"
                 if pid is not None:
                     con.execute("UPDATE canal_membre SET personne_id=? WHERE id=?", (pid, r["id"]))
                     fait[cle] += 1
-                elif r["type"] == "chat_1a1":
+                elif r["type"] == "chat_1a1" and not r["ref_compte"]:
                     reste.setdefault(r["canal_id"], []).append(r)
             for canal_id, libres in reste.items():
                 rattaches = {x["personne_id"] for x in depot.tous(
@@ -99,7 +101,7 @@ def membres_rattacher(con, args, ctx):
                     con.execute("UPDATE canal_membre SET personne_id=? WHERE id=?", (v, r["id"]))
                     fait["par_repli"] += 1
                 elif v == "aucun_auteur_autrui" and len(libres) == 1 and (r["mail"] or "").strip():
-                    pid, _ = collecte._creer_personne(con, lot, r["nom"], r["mail"], None, now)
+                    pid, _ = collecte._creer_personne(con, lot, r["nom"], r["mail"], None, now, canal_id=canal_id)
                     con.execute("UPDATE canal_membre SET personne_id=? WHERE id=?", (pid, r["id"]))
                     fait["personnes_creees"] += 1
                 else:
