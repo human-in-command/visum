@@ -19,6 +19,7 @@ import posixpath
 import re
 
 from .. import i18n, plateforme
+from .preflight import normaliser_texte
 from .regles import SOURCE_DECLAREE, parole_acceptee
 
 OPERATIONS = ("transferer", "repondre", "creer")
@@ -531,6 +532,42 @@ def controler_mail(demande):
             vus.add(cle)
             sortie.append(x)
     return sortie
+
+
+def verifier_proposition(proposition, canal_type, operation, message, texte, texte_valide, objet, destinataires, pieces,
+                         moi):
+    """Refus (liste) quand le mail à envoyer n'est pas celui de la proposition décidée (pur).
+
+    Une proposition porte une RÉPONSE : le message d'origine, son expéditeur, un texte. Tout le reste (transfert, nouveau
+    mail, autre destinataire, copie, autre objet, pièce ou image) n'y figure pas : il faut un accord pour ce mail-là.
+    proposition : {id, message_id} ; canal_type : type de son canal ; message : le mail d'origine ou None ; texte_valide :
+    le texte décidé par le titulaire."""
+    if canal_type != "conversation_mail" or proposition.get("message_id") is None:
+        return [{"code": "proposition_pas_mail", "regle": "proposition",
+                 "raison": i18n.t("mail.proposition_pas_mail", id=proposition["id"])}]
+    if message is not None and proposition["message_id"] != message["id"]:
+        return [{"code": "proposition_autre_message", "regle": "proposition",
+                 "raison": i18n.t("msg.services_mail.proposal_other_message", proposition=proposition["id"],
+                                  message=proposition["message_id"], attendu=message["id"])}]
+    ecarts = []
+    if normaliser_texte(texte) != normaliser_texte(texte_valide):
+        ecarts.append(i18n.t("mail.proposition_ecart_texte"))
+    if operation != "repondre" or message is None:
+        ecarts.append(i18n.t("mail.proposition_ecart_operation"))
+    else:
+        attendus = calculer_destinataires("repondre", {"auteur_mail": message.get("auteur_mail"),
+                                                       "de_titulaire": bool(message.get("de_titulaire"))}, [], [], moi)
+        if attendus["erreurs"] or not comparer_destinataires(attendus, destinataires)["ok"]:
+            ecarts.append(i18n.t("mail.proposition_ecart_destinataires"))
+        if objet != objet_final("repondre", None, message.get("objet")):
+            ecarts.append(i18n.t("mail.proposition_ecart_objet"))
+    if pieces:
+        ecarts.append(i18n.t("mail.proposition_ecart_pieces"))
+    if not ecarts:
+        return []
+    return [{"code": "proposition_mail_different", "regle": "proposition",
+             "raison": i18n.t("mail.proposition_differente", id=proposition["id"],
+                              ecarts=i18n.sep_liste().join(ecarts))}]
 
 
 def refus_parole_mail(parole, fil_titulaire, deja_utilisee):

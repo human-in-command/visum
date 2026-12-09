@@ -341,8 +341,8 @@ class TestControles(unittest.TestCase):
         """Un accord déclaré n'a ni fil ni date : seul son usage unique se contrôle (une ligne par déclaration)."""
         self.assertEqual(mp.refus_parole_mail(DECLAREE, "10", False), [])
         self.assertEqual(codes(mp.refus_parole_mail(DECLAREE, "10", True)), ["parole_deja_utilisee"])
-        self.assertEqual(paroles.refus_liaison_decision(DECLAREE, "10", 500, False, "2026-12-07T10:00:00Z"), [])
-        self.assertEqual(codes(paroles.refus_liaison_decision(DECLAREE, "10", 500, True)), ["parole_deja_utilisee"])
+        self.assertEqual(paroles.refus_liaison_decision(DECLAREE, "10", False, "2026-12-07T10:00:00Z"), [])
+        self.assertEqual(codes(paroles.refus_liaison_decision(DECLAREE, "10", True, "2026-12-07T10:00:00Z")), ["parole_deja_utilisee"])
         self.assertEqual(paroles.refus_liaison_surcharge(DECLAREE, "10", False), [])
         self.assertEqual(codes(paroles.refus_liaison_surcharge(DECLAREE, None, True)), ["parole_deja_utilisee"])
 

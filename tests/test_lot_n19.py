@@ -304,6 +304,27 @@ class TestControlerMail(unittest.TestCase):
         self.assertEqual(mp.refus_parole_mail({"canal_fil": 10}, 10, True)[0]["code"], "parole_deja_utilisee")
         self.assertEqual(mp.refus_parole_mail({"canal_fil": 0, "source": "notes"}, 10, False), [])
 
+    def liaison(self, proposition=None, canal_type="conversation_mail", operation="repondre", texte="Bonjour", **kw):
+        d = {"objet": "Re: Devis", "to": ["paul@exemple.net"], "cc": [], "pieces": [],
+             "message": {"id": 5, "auteur_mail": "paul@exemple.net", "de_titulaire": 0, "objet": "Devis"}}
+        d.update(kw)
+        return [r["code"] for r in mp.verifier_proposition(
+            proposition or {"id": 1, "message_id": 5}, canal_type, operation, d["message"], texte, "Bonjour", d["objet"],
+            {"to": d["to"], "cc": d["cc"], "bcc": []}, d["pieces"], MOI)]
+
+    def test_proposition_le_mail_valide_et_lui_seul(self):
+        self.assertEqual(self.liaison(), [])
+        self.assertEqual(self.liaison(texte="Bonjour\r\n"), [])
+        for ecart in ({"texte": "Autre"}, {"to": ["autre@exemple.net"]}, {"cc": ["autre@exemple.net"]},
+                      {"objet": "Autre objet"}, {"pieces": [{"nom": "a.pdf"}]}, {"operation": "transferer"},
+                      {"operation": "creer", "message": None}):
+            self.assertEqual(self.liaison(**ecart), ["proposition_mail_different"], ecart)
+
+    def test_proposition_d_un_autre_genre_ou_message(self):
+        self.assertEqual(self.liaison(canal_type="chat_1a1"), ["proposition_pas_mail"])
+        self.assertEqual(self.liaison({"id": 1, "message_id": None}), ["proposition_pas_mail"])
+        self.assertEqual(self.liaison({"id": 1, "message_id": 6}), ["proposition_autre_message"])
+
     def test_defaut_mail_jamais_ecarte_de_la_matrice(self):
         defaut = {"id": 2, "canal_type": "conversation_mail", "envoi": "jamais", "defaut_systeme": 1}
         precise = {"id": 7, "canal_type": "conversation_mail", "envoi": "jamais", "defaut_systeme": 0, "personne_id": 5}
