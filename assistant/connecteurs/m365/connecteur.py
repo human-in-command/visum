@@ -25,7 +25,9 @@ minuit local à +N jours, exprimée en UTC.
 CURSEURS (dict JSON simple, stocké tel quel par l'orchestrateur, un seul jeu pour le connecteur) :
 
     {"v": 1,
-     "mails_vus": [id, ...],                        # ids des mails déjà rendus, récents d'abord, 100 au plus
+     "mails_vus": [id, ...],                        # ids des mails déjà rendus, récents d'abord, 500 au plus
+     "mails_reprise": {"jusqu_a": date, "avant": date},  # tout ce qui est reçu jusqu'à `jusqu_a` est lu ; `avant`
+                                                    # (arriéré trop long pour une passe) : lire encore sous cette date
      "chats":         {chat_id: [date, msg_id]},    # dernier message vu : `createdDateTime` BRUT de Graph + id
      "canaux_equipe": {"team/canal": [date, msg_id]},# dernier message/activité vu par canal d'équipe
      "canaux_equipe_le": iso_utc,                   # date de la dernière passe complète des canaux d'équipe
@@ -50,7 +52,7 @@ from .auth import droits  # noqa: F401  (ré-exporté : fait partie du contrat)
 IMAGES_EN_LIGNE = True     # visum#77 : images dans le corps d'un mail envoyé (`--inline`)
 IMAGES_CHAT = True         # visum#113 : images dans le corps d'un message Teams (`hostedContents`)
 CHAMPS_MAIL = ("id,receivedDateTime,sentDateTime,subject,from,toRecipients,ccRecipients,bodyPreview,body,"
-               "hasAttachments,conversationId,internetMessageId,isRead,inferenceClassification")
+               "hasAttachments,conversationId,internetMessageId,isRead,inferenceClassification,isDraft,parentFolderId")
 CHAMPS_MESSAGE_CHAT = ("id,createdDateTime,from,body,messageType,subject,replyToId,attachments,deletedDateTime,mentions,"
                        "reactions")
 TOP_REACTIONS = 10      # derniers messages relus par chat pour leurs réactions (un appel)
@@ -58,11 +60,14 @@ CHAMPS_AGENDA = ("id,iCalUId,subject,start,end,lastModifiedDateTime,organizer,at
                  "isOnlineMeeting,isAllDay,responseStatus,isOrganizer,showAs,type")
 PREFER_UTC = {"Prefer": 'outlook.timezone="UTC"'}
 PAGES_CHATS_MAX = 30
+PAGES_MAILS_MAX = 10      # par lecture : le haut de la liste, puis l'arriéré éventuel
+PAGES_MESSAGES_CHAT_MAX = 5
 PAGES_EQUIPES_MAX = 10
 PAGES_CANAUX_EQUIPE_MAX = 10
 PAGES_MESSAGES_CANAL_MAX = 5
 PAGES_REPONSES_CANAL_MAX = 5
 JOURS_CANAUX_EQUIPE_DEFAUT = 14
+JOURS_ARRIERE_MAILS = 30  # arriéré sans date de couverture connue : jusqu'où remonter sous le plus ancien mail lu
 
 NOM = "m365"          # valeur de `canal.systeme`, `identite.systeme`, `lien.systeme`, `curseur.systeme`
 LIBELLE = "Graph"     # le système distant, tel que les messages le nomment
@@ -81,7 +86,7 @@ def __getattr__(nom):
     raise AttributeError(nom)
 mail_retrouve = analyse.mail_retrouve
 
-_cache = {"moi": None}
+_cache = {"moi": None, "dossiers": None}
 
 
 # ---- identité ---------------------------------------------------------------
@@ -101,7 +106,7 @@ MARQUE_ILLISIBLE = "chat illisible"  # marque d'un chat non lu (hors 403), compt
 
 def _lire_brut(chat_ref, apres_iso=None, top=20, avertissements=None):
     """Messages Graph bruts d'un chat, du plus ancien au plus récent, postérieurs à `apres_iso` (instant strict).
-    Avec `apres_iso`, suit les pages tant qu'elles ne contiennent que du neuf (5 pages au plus).
+    Avec `apres_iso`, suit les pages tant qu'elles ne contiennent que du neuf (5 pages au plus ; au-delà, avertissement).
 : une page plus courte que `$top` est la dernière (Graph rend parfois un `nextLink` fantôme, dont la page
     répond 500) ; un 5xx sur une page SUIVANTE clôt la lecture sur ce qui est déjà lu (avertissement dans
     `avertissements` si fourni). Une erreur sur la page 1, ou hors 5xx, est levée comme avant."""
@@ -117,8 +122,12 @@ def _lire_brut(chat_ref, apres_iso=None, top=20, avertissements=None):
     brut = list(page)
     suite, pages = r.get("@odata.nextLink"), 1
     seuil = analyse.epoch(apres_iso) if apres_iso else None
-    while seuil is not None and suite and pages < 5 and len(page) >= top and \
+    while seuil is not None and suite and len(page) >= top and \
             all(analyse.epoch(m.get("createdDateTime")) > seuil for m in brut[-1:]):
+        if pages >= PAGES_MESSAGES_CHAT_MAX:
+            if avertissements is not None:
+                avertissements.append(i18n.t("msg.m365_connecteur.chat_too_many", chat=chat_ref[:14], n=len(brut)))
+            break
         try:
             r = graph.obtenir(suite)
         except graph.ErreurGraph as e:
@@ -213,14 +222,14 @@ def lire_classe_source(ref_message):
 
 def lire_conversation(ref_conversation, apres_iso=None, top=30):
     """Mails d'une conversation (lecture seule, lot N18 : « la discussion a bougé »), du plus ancien au plus récent, ceux
-    reçus strictement après `apres_iso`. Les brouillons sont écartés. NON ÉPROUVÉ sur le tenant réel : le filtre
+    reçus strictement après `apres_iso`. Brouillons, indésirables et corbeille sont écartés. NON ÉPROUVÉ sur le tenant réel : le filtre
     `conversationId` est celui de la documentation Graph ; toute erreur remonte et l'appelant la traite en avertissement."""
     chemin = "/me/messages?$filter=%s&$top=%d&$select=%s" % (
         graph.quoter("conversationId eq '%s'" % str(ref_conversation).replace("'", "''")), min(max(top, 1), 50),
         CHAMPS_MAIL)
     r = graph.obtenir(chemin)
     identite = moi()
-    msgs = [analyse.analyser_mail(m, identite) for m in r.get("value", []) if not m.get("isDraft")]
+    msgs = [m for m, _ in _mails_retenus(r.get("value", []), identite)]
     if apres_iso:
         seuil = analyse.epoch(apres_iso)
         msgs = [m for m in msgs if analyse.epoch(m["recu_le"]) > seuil]
@@ -352,7 +361,6 @@ def telecharger_image_chat(chat_ref, ref_message, contenu_id, dossier, nom=None,
 
 # ---- historique (lot N9, LECTURE SEULE) --------------------------------------
 
-CHAMPS_MAIL_HISTO = CHAMPS_MAIL + ",isDraft"
 DOSSIERS_HISTO = {"recus": ("/me/messages", "receivedDateTime"),
                   "envoyes": ("/me/mailFolders/sentitems/messages", "sentDateTime")}
 PAGES_CHATS_HISTO = 60
@@ -407,22 +415,23 @@ def page_messages_chat(chat_ref, suite=None, avant_raw=None, top=50):
 
 def page_mails(dossier, suite=None, avant_raw=None, debut_iso=None, top=30):
     """Une page de mails (`dossier` : "recus" = tous dossiers, "envoyes" = éléments envoyés), du plus récent au plus
-    ancien. Les brouillons sont écartés ; l'arrêt a lieu quand la date dépasse `debut_iso` (`fini` vrai, éléments
+    ancien. Brouillons, indésirables et corbeille sont écartés ; l'arrêt a lieu quand la date dépasse `debut_iso` (`fini` vrai, éléments
     antérieurs écartés). {"messages":[Message avec destinataires], "canaux":[Canal], "suite", "plus_ancien", "fini"}.
     Pièces non listées (un appel par mail serait trop lourd) : `a_pieces` seulement."""
     chemin, champ = DOSSIERS_HISTO[dossier]
-    base = "%s?$top=%d&$orderby=%s%%20desc&$select=%s" % (chemin, min(max(top, 1), 50), champ, CHAMPS_MAIL_HISTO)
+    base = "%s?$top=%d&$orderby=%s%%20desc&$select=%s" % (chemin, min(max(top, 1), 50), champ, CHAMPS_MAIL)
     r = _lire_page_historique(base, champ, avant_raw, suite)
     brut = r.get("value", [])
     identite, msgs, canaux, fini = moi(), [], {}, False
     seuil = analyse.epoch(debut_iso) if debut_iso else None
+    dans_fenetre = []
     for m in brut:
         if seuil is not None and analyse.epoch(m.get(champ)) < seuil:
             fini = True
             continue
-        if m.get("isDraft"):
-            continue
-        msgs.append(analyse.analyser_mail(m, identite))
+        dans_fenetre.append(m)
+    for msg, m in _mails_retenus(dans_fenetre, identite, envoyes=dossier == "envoyes"):
+        msgs.append(msg)
         c = analyse.canal_mail(m)
         canaux.setdefault(c["ref"], c)
     nxt = r.get("@odata.nextLink")
@@ -432,29 +441,127 @@ def page_mails(dossier, suite=None, avant_raw=None, debut_iso=None, top=30):
 
 # ---- collecte ---------------------------------------------------------------
 
+DOSSIERS_CONNUS = (("envoyes", "sentitems"), ("indesirables", "junkemail"), ("corbeille", "deleteditems"))
+
+
+def _dossiers_mail(identite):
+    """Ids des dossiers Envoyés, Indésirables et Corbeille, lus une fois par processus et par compte. Un dossier absent
+    (404) vaut None ; toute autre erreur remonte : sans ces ids, rien ne distingue une réponse du titulaire."""
+    compte = (identite or {}).get("compte_id")
+    if _cache["dossiers"] and _cache["dossiers"][0] == compte:
+        return _cache["dossiers"][1]
+    ids = {}
+    for nom, connu in DOSSIERS_CONNUS:
+        try:
+            ids[nom] = graph.obtenir("/me/mailFolders/%s?$select=id" % connu).get("id")
+        except graph.ErreurGraph as e:
+            if e.statut != 404:
+                raise
+            ids[nom] = None
+    if ids["envoyes"]:
+        _cache["dossiers"] = (compte, ids)
+    return ids
+
+
+def _mails_retenus(bruts, identite, envoyes=False, connus=(), voisins=None):
+    """[(Message, brut)] des mails à garder : ni brouillon, ni indésirable, ni corbeille, ni déjà connu. `de_titulaire` :
+    son adresse ET le dossier Envoyés (ou l'exemplaire reçu d'un mail présent dans Envoyés, parmi `voisins`, défaut
+    `bruts`). `envoyes` : tous viennent d'Envoyés (aucun appel). Les dossiers ne sont demandés que s'il y a du neuf."""
+    neufs = [m for m in bruts if not m.get("isDraft") and m.get("id") not in connus]
+    if not neufs:
+        return []
+    if envoyes:
+        return [(analyse.analyser_mail(m, identite, envoye=True), m) for m in neufs]
+    dossiers = _dossiers_mail(identite)
+    vrais = analyse.ids_internet_envoyes(bruts if voisins is None else voisins, dossiers)
+    return [(analyse.analyser_mail(m, identite, envoye=analyse.mail_envoye(m, dossiers, vrais)), m)
+            for m in neufs if not analyse.mail_ecarte(m, dossiers)]
+
+
+def _pages_mails(premiere, vus, plancher, une_page=False):
+    """Suit les pages de mails (récents d'abord) jusqu'à un mail de `vus` ou reçu au plus tard à `plancher` ->
+    (bruts, complet, erreur). `premiere()` rend la première page, dont l'erreur remonte ; une erreur ensuite arrête la
+    lecture sur ce qui est lu (`complet` faux), comme la borne `PAGES_MAILS_MAX`."""
+    r, bruts = premiere(), []
+    for n in range(PAGES_MAILS_MAX):
+        if n:
+            try:
+                r = graph.obtenir(suite)
+            except graph.ErreurGraph as e:
+                return bruts, False, e
+        page = r.get("value", [])
+        bruts += page
+        suite = r.get("@odata.nextLink")
+        if une_page or not suite or analyse.mails_rejoints(page, vus, plancher):
+            return bruts, True, None
+    return bruts, False, None
+
+
 def _collecter_mails(curseurs, options, identite, sortie):
+    """Les mails neufs : du plus récent jusqu'à un mail connu ou à la date de couverture (`mails_reprise`). Si la borne
+    de pages est atteinte avant, la couverture n'avance pas : avertissement, et la passe suivante reprend sous le plus
+    ancien mail lu (`avant`), après avoir lu ce qui est arrivé depuis."""
     top = int(options.get("top_mails", 25))
-    r = graph.obtenir("/me/messages?$top=%d&$orderby=receivedDateTime%%20desc&$select=%s" % (top, CHAMPS_MAIL))
-    recus = r.get("value", [])
+    base = "/me/messages?$top=%d&$orderby=receivedDateTime%%20desc&$select=%s" % (top, CHAMPS_MAIL)
     initiale = "mails_vus" not in curseurs
     vus = set(curseurs.get("mails_vus") or [])
-    canaux = {}
-    for m in recus:
-        if not initiale and m.get("id") in vus:
-            continue
-        msg = analyse.analyser_mail(m, identite)
+    reprise = curseurs.get("mails_reprise") or {}
+    jusqu_a, avant = reprise.get("jusqu_a"), reprise.get("avant")
+    bruts, complet, erreur = _pages_mails(lambda: graph.obtenir(base), vus, jusqu_a, une_page=initiale)
+    recent = analyse.plus_recent_mail(bruts)
+    if not complet:         # ce trou-ci englobe un éventuel arriéré précédent, plus ancien
+        avant = analyse.plus_ancien_mail(bruts) or avant
+    elif avant and not initiale:
+        try:
+            arriere, complet, erreur = _pages_mails(
+                lambda: _lire_page_historique(base, "receivedDateTime", avant, None), (), jusqu_a)
+        except graph.ErreurGraph as e:
+            arriere, complet, erreur = [], False, e
+        if not complet:
+            avant = analyse.plus_ancien_mail(arriere) or avant
+        presents = {m.get("id") for m in bruts}
+        bruts = bruts + [m for m in arriere if m.get("id") not in presents]
+    canaux, lus = {}, []
+    for msg, m in _mails_retenus(bruts, identite, connus=() if initiale else vus, voisins=bruts):
         if analyse.pieces_a_lister(m):       # hasAttachments OU cid: (les pièces « inline » ne comptent pas dedans)
             try:
                 # le listage rend aussi les images « inline » (cid:), marquées dans le corps du texte
-                msg = analyse.analyser_mail(m, identite, attachments=lister_pieces_brutes(m["id"]))
+                msg = analyse.analyser_mail(m, identite, attachments=lister_pieces_brutes(m["id"]),
+                                            envoye=msg["de_titulaire"])
             except ErreurConnecteur as e:
                 sortie["avertissements"].append(i18n.t("msg.m365_connecteur.mail_attachments_unreadable", mail=m["id"][:12], error=e))
         sortie["messages"].append(msg)
+        lus.append(m["id"])
         canal = analyse.canal_mail(m)
         canaux.setdefault(canal["ref"], canal)
     sortie["canaux"] += list(canaux.values())
-    sortie["curseurs"]["mails_vus"] = analyse.fusion_mails_vus([m["id"] for m in recus], curseurs.get("mails_vus"))
+    # un mail écarté n'est pas « vu » : un brouillon envoyé ou un indésirable repêché doit pouvoir revenir
+    gardes = vus.union(lus)
+    sortie["curseurs"]["mails_vus"] = analyse.fusion_mails_vus(
+        [m["id"] for m in bruts if m["id"] in gardes], curseurs.get("mails_vus"))
+    if complet:
+        couvert = analyse.date_la_plus_recente(jusqu_a, recent)
+        sortie["curseurs"]["mails_reprise"] = {"jusqu_a": couvert} if couvert else None
+    else:
+        jusqu_a = jusqu_a or analyse.il_y_a_jours(JOURS_ARRIERE_MAILS, avant)
+        sortie["curseurs"]["mails_reprise"] = {"jusqu_a": jusqu_a, "avant": avant}
+        sortie["avertissements"].append(i18n.t("msg.m365_connecteur.mails_backlog", n=len(lus), before=avant,
+                                               since=jusqu_a))
+        if erreur is not None:
+            sortie["avertissements"].append(i18n.t("msg.m365_connecteur.mails_page_unreadable", error=erreur))
     return initiale
+
+
+def borne_collecte(curseurs, genre, ref=None):
+    """Ce que la collecte courante a déjà couvert d'une source (pur), pour le rattrapage historique -> (amorcée, date).
+    `amorcée` faux : la collecte n'a jamais lu cette source. Date None : inconnue."""
+    curseurs = curseurs or {}
+    if genre == "mails":
+        return "mails_vus" in curseurs, (curseurs.get("mails_reprise") or {}).get("jusqu_a")
+    if "chats" not in curseurs:
+        return False, None
+    cur = (curseurs.get("chats") or {}).get(ref)
+    return True, cur[0] if cur else analyse.seuil_chat_inconnu(curseurs.get("chats"))
 
 
 def _collecter_agenda(curseurs, options, sortie):
@@ -514,8 +621,8 @@ def lire_evenement(ref):
 
 
 def _relire_chat_bouge(chat_id, cur, lm, identite, sortie, illisibles):
-    """(messages, echec) : messages neufs d'un chat dont l'aperçu a bougé (relecture depuis le curseur, sinon
-    l'aperçu seul) ; `echec` vrai si la relecture a échoué hors 403 (le curseur ne doit pas avancer)."""
+    """(messages, echec) : messages neufs d'un chat dont l'aperçu a bougé (relecture depuis le curseur `cur`) ; `echec`
+    vrai si la relecture a échoué hors 403 (le curseur ne doit pas avancer)."""
     echec = False
     if cur is not None:
         try:
@@ -564,6 +671,8 @@ def _collecter_chats(curseurs, options, identite, sortie):
         elif initiale:
             msgs = [analyse.analyser_message_chat(lm, c["id"], identite)]
         else:
+            if cur is None:     # chat inconnu : ses messages récents, pas son historique (aucun réveil pour du vieux)
+                cur = [analyse.seuil_chat_inconnu(cur_chats) or analyse.il_y_a_jours(1, date), None]
             msgs, echec = _relire_chat_bouge(c["id"], cur, lm, identite, sortie, illisibles)
         msgs = [m for m in msgs if m]
         sortie["messages"] += msgs
@@ -921,7 +1030,8 @@ def collecter(curseurs, options=None):
     options = options or {}
     identite = moi()
     sortie = {"canaux": [], "messages": [], "evenements": [], "avertissements": [], "reactions": [],
-              "curseurs": {"v": 1, "mails_vus": curseurs.get("mails_vus"), "chats": curseurs.get("chats"),
+              "curseurs": {"v": 1, "mails_vus": curseurs.get("mails_vus"),
+                           "mails_reprise": curseurs.get("mails_reprise"), "chats": curseurs.get("chats"),
                            "canaux_equipe": curseurs.get("canaux_equipe"),
                            "canaux_equipe_le": curseurs.get("canaux_equipe_le"),
                            "agenda": curseurs.get("agenda"), "notes": curseurs.get("notes"),
@@ -962,7 +1072,7 @@ def collecter(curseurs, options=None):
     if erreurs and len(erreurs) == len(sections):
         raise erreurs[0]
     cur = sortie["curseurs"]
-    for cle in ("mails_vus", "chats", "canaux_equipe", "canaux_equipe_le", "agenda", "notes"):
+    for cle in ("mails_vus", "mails_reprise", "chats", "canaux_equipe", "canaux_equipe_le", "agenda", "notes"):
         if cur[cle] is None:
             del cur[cle]  # section jamais réussie : reste « initiale »
     sortie["messages"].sort(key=lambda m: analyse.epoch(m["recu_le"]))

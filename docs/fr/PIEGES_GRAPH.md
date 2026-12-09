@@ -36,6 +36,10 @@ avertissement de `visum state` sans s'inquiéter à tort. Source : la docstring 
 ## Mails et agenda
 
 - Mails : `/me/messages` (tous dossiers), pas `/mailFolders/inbox` : certaines notifications vivent hors de la boîte de réception.
+  Brouillons, indésirables et corbeille (dossiers de premier niveau) sont écartés. Chaque passe remonte jusqu'à un mail connu ou à
+  la date déjà couverte ; au-delà de dix pages, elle avertit et reprend là à la passe suivante.
+- **Une réponse du titulaire ne se reconnaît que dans les éléments envoyés** (`parentFolderId`) : l'adresse seule peut être celle
+  d'un brouillon, ou usurpée. L'exemplaire reçu d'un mail présent dans Envoyés compte aussi.
 - Agenda demandé avec `Prefer: outlook.timezone="UTC"` : Graph rend des heures **sans fuseau** mais en UTC.
 - Une réponse à une invitation donnée dans Outlook n'est vue qu'à la collecte suivante.
 

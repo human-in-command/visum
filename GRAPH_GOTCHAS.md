@@ -26,7 +26,8 @@ Observed in production and already handled in `assistant/connecteurs/m365/connec
 
 ## Email & Calendar
 
-- Emails are collected from `/me/messages` (all folders), not just `/mailFolders/inbox`, so rules/folders do not hide notifications.
+- Emails are collected from `/me/messages` (all folders), not just `/mailFolders/inbox`, so rules/folders do not hide notifications. Drafts, junk and deleted items (top-level folders) are left out. Each pass reads back to a known email or to the date already covered; beyond ten pages it warns and resumes from there on the next pass.
+- **An owner reply is only recognized in Sent Items** (`parentFolderId`): the sender address alone can be a draft or spoofed. A received copy of a mail that is also in Sent Items counts too.
 - Calendar requests send `Prefer: outlook.timezone="UTC"`: Graph returns timestamps without an explicit offset, in UTC.
 - Meeting responses made directly in Outlook appear on the next collection pass.
 

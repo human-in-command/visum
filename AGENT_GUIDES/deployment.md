@@ -123,7 +123,7 @@ Recommended order on a fresh machine (see [INSTALL.md](../INSTALL.md) for owner-
 
 ## Backups and Upgrades
 
-- **Backup**: `visum backup` creates a consistent SQLite snapshot in mode `0600` (keeps 5 copies). Because the database holds connector tokens (`secret` table), treat every backup like a password file.
+- **Backup**: `visum backup` creates a consistent SQLite snapshot in mode `0600` (keeps the last 5 copies, plus the first one of each of the last 7 days). Because the database holds connector tokens (`secret` table), treat every backup like a password file.
 - **Upgrade**:
   1. Read the [GitHub Releases](https://github.com/human-in-command/visum/releases) notes from your installed version up, checking for CLI or config changes.
   2. **Runtime checkout**: run `python3 tools/update_runtime.py` (see [Runtime Checkout](#runtime-checkout-run-the-published-state-only)); it performs steps 3 to 5 itself, only on a CI-green fast-forward.

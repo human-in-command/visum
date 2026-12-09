@@ -406,7 +406,10 @@ def cmd_historique(con, args, ctx):
     jours = args.get("jours") if args.get("jours") is not None else historique.JOURS_DEFAUT
     if jours < 1 or jours > 800:
         raise ErreurUsage(i18n.t("msg.services_collecte.days_range"))
-    o = {"jours": jours, "chat": args.get("chat"), "budget_secondes": args.get("budget_secondes"),
+    jusqu_a = _date_lot(args.get("jusqu_a"), "--until")
+    if jusqu_a and temps.analyser(jusqu_a) <= temps.analyser(historique.debut_fenetre(ctx.maintenant(), jours)):
+        raise ErreurUsage(i18n.t("msg.services_collecte.history_empty_window"))
+    o = {"jours": jours, "jusqu_a": jusqu_a, "chat": args.get("chat"), "budget_secondes": args.get("budget_secondes"),
          "a_sec": bool(args.get("a_sec")), "reprendre": bool(args.get("reprendre")), "pause_s": args.get("pause"),
          "chats": args.get("seulement") != "mails", "mails": args.get("seulement") != "chats"}
     if args.get("personne"):
@@ -644,6 +647,7 @@ COMMANDES = [
      "aide": "READ-ONLY M365 historical backfill: Teams chats + received/sent mails over N days, stored as closed "
              "(historical), never triggers wake-ups; resumable, idempotent, bounded",
      "args": [("--jours", {"type": int, "help": "window in days (default %d)" % historique.JOURS_DEFAUT}),
+              ("--jusqu-a", {"help": "only messages received strictly before this date (e.g. 2026-11-01, local time)"}),
               ("--chat", {"action": "append", "help": "a chat (Graph id or exact title), repeatable"}),
               ("--personne", {"help": "the chats this person is a member of (by identity), without mails"}),
               ("--tout", {"action": "store_true", "help": "backfill all chats and emails (default)"}),
@@ -655,9 +659,9 @@ COMMANDES = [
               ("--progression", {"action": "store_true", "help": "emit one JSON progress line on stderr every 30s"}),
               ("--etat", {"action": "store_true", "help": "read-only: sources by state, counts, last update"})],
      "fn": cmd_historique},
-    {"nom": "sauvegarder", "aide": "consistent database backup (keeps the last 5 backups)",
+    {"nom": "sauvegarder", "aide": "consistent database backup (keeps the last 5 backups, and the first one of each of the last 7 days)",
      "args": [("--dossier", {"help": "default: sauvegardes/ next to the database"}),
-              ("--garder", {"type": int, "default": sauvegarde.GARDER, "help": "number of copies kept"})],
+              ("--garder", {"type": int, "default": sauvegarde.GARDER, "help": "number of most recent copies kept (the daily ones come on top)"})],
      "fn": cmd_sauvegarder},
     {"nom": "message couverture-reprendre",
      "aide": "close open messages covered with certainty by a later owner reply (reason: covered_by_reply #ID); dry run "
