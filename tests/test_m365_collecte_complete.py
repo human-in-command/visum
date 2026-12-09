@@ -244,7 +244,7 @@ class TestLeavingJunk(unittest.TestCase):
     def test_deleted_or_moved_to_trash_is_forgotten(self):
         for plus in ((), (self.sorti("TRASH"),)):
             boite = Boite(self.mails(*plus))
-                sortie, ids = collecter(boite, self.amorce())
+            sortie, ids = collecter(boite, self.amorce())
             self.assertNotIn(99, ids)
             self.assertEqual(sortie["curseurs"]["mails_indesirables"], {})
 
