@@ -55,9 +55,9 @@ New databases start in `adoption` phase (`visum phase show`).
   - **→ ask the owner**: approve or reject each inferred style;
   - save the decision with `visum style validate|refuse ID --approval "notes <id>"`.
   - Unvalidated styles remain hypotheses until approved.
-- **Set urgency rules**: who or what warrants an immediate wake-up vs. waiting for the scheduled digest.
+- **Set follow-up rules**: who or what warrants an immediate wake-up vs. waiting for the scheduled digest.
   - **→ ask the owner**: confirm the rules;
-  - `visum urgency set --type person|change … --effect immediate_wakeup|next_checkpoint|ignore --approval "notes <id>"`.
+  - `visum follow set --person X|--event-change any --level urgent|checkpoint|mute --approval "notes <id>"`.
 
 ## Month 1+: Earned Autonomy
 

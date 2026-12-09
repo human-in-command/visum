@@ -922,6 +922,26 @@ def _migration_32(con):
 MIGRATIONS[32] = _migration_32
 
 
+def colonne_projet_a_renommer(colonnes):
+    """The column of `sujet` holding the tracker project under an older name: the first `projet_*` column when
+    `projet_tracker` is absent, else None (nothing to rename). Pure."""
+    if "projet_tracker" in colonnes:
+        return None
+    return next((c for c in colonnes if c.startswith("projet_")), None)
+
+
+def _migration_33(con):
+    """Rename the tracker-project column of `sujet` to `projet_tracker`, values kept (visum#123): an older database
+    carries it under another `projet_*` name, and the code now reads `projet_tracker` only. Already named so: nothing
+    to do. Idempotent."""
+    ancien = colonne_projet_a_renommer([r[1] for r in con.execute("PRAGMA table_info(sujet)").fetchall()])
+    if ancien:
+        con.execute('ALTER TABLE sujet RENAME COLUMN "%s" TO projet_tracker' % ancien)
+
+
+MIGRATIONS[33] = _migration_33
+
+
 # ---------------------------------------------------------------- recognising a database (pure)
 _CREATE_TABLE = re.compile(r'CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?', re.IGNORECASE)
 

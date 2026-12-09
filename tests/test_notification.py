@@ -1,4 +1,4 @@
-"""Tests purs d' : adaptateur de notification (bridge | notes | commande). Ni base, ni Bridge, ni M365."""
+"""Tests purs d' : adaptateur de notification (bridge | notes | command). Ni base, ni Bridge, ni M365."""
 import configparser
 import subprocess
 import unittest
@@ -70,10 +70,34 @@ class TestReglages(unittest.TestCase):
         with self.assertRaises(ErreurUsage):
             notification.mode(conf("slack"))
 
+    def test_mode_retire_refuse_avec_le_nouveau_nom(self):
+        with self.assertRaises(ErreurUsage) as e:
+            notification.mode(conf("commande"))
+        self.assertEqual(e.exception.code_erreur, "config_invalide")
+        self.assertIn("command", str(e.exception))
+
+    def test_reglages_retires_nommes_jamais_ignores(self):
+        def lire(texte):
+            c = configparser.ConfigParser()
+            c.read_string(texte)
+            return config.reglages_retires(c)
+        self.assertEqual(lire("[general]\nlangue = en\n[notification]\nmode = command\n[bridge]\ncmd = x\n"), [])
+        self.assertEqual(lire("[general]\nlang = fr\n"), ["[general] lang -> [general] langue"])
+        self.assertEqual(lire("[notification]\nbridge_cmd = x\n"), ["[notification] bridge_cmd -> [bridge] cmd"])
+        self.assertEqual(lire("[notification]\nmode = Commande\n"),
+                         ["[notification] mode = commande -> [notification] mode = command"])
+
+    def test_bridge_cmd_retire_pas_de_repli(self):
+        c = conf("bridge", notification__bridge_cmd="/usr/local/bin/my-bridge")
+        with self.assertRaises(ErreurUsage):
+            pont.commande_pont(c)
+        self.assertFalse(hasattr(pont, "signe"))
+        self.assertTrue(callable(pont.wake))
+
     def test_bridge_exige_seulement_en_mode_bridge(self):
         self.assertIsNone(notification.fil_titulaire(conf("notes")))
         self.assertIsNone(notification.fil_titulaire(conf("command")))
-        self.assertIsNone(notification.fil_titulaire(conf("commande")))
+        self.assertIsNone(notification.fil_titulaire(conf("command")))
         with self.assertRaises(ErreurUsage):
             notification.fil_titulaire(conf("bridge"))
         self.assertEqual(notification.fil_titulaire(conf_bridge()), "10")
@@ -110,13 +134,13 @@ class TestDecisions(unittest.TestCase):
 
 class TestCommande(unittest.TestCase):
     def test_argv_sans_shell(self):
-        c = conf("commande", notification__commande_reveil="/opt/bin/reveiller --agent 'mon agent'")
+        c = conf("command", notification__commande_reveil="/opt/bin/reveiller --agent 'mon agent'")
         self.assertEqual(notification.argv_commande(c, "réveil 3 : titulaire ; rm -rf /"),
                          ["/opt/bin/reveiller", "--agent", "mon agent", "réveil 3 : titulaire ; rm -rf /"])
 
     def test_argv_absente(self):
         with self.assertRaises(ErreurUsage):
-            notification.argv_commande(conf("commande"), "x")
+            notification.argv_commande(conf("command"), "x")
 
     def test_execution(self):
         vus = []
@@ -124,8 +148,8 @@ class TestCommande(unittest.TestCase):
         def ex(argv, **kw):
             vus.append((argv, kw))
             return subprocess.CompletedProcess(argv, 0, "ok", "")
-        c = conf("commande", notification__commande_reveil="reveiller", notification__delai_s="7")
-        ok, sortie = notification.Commande(ex).signe(c, "réveil 9 : urgent")
+        c = conf("command", notification__commande_reveil="reveiller", notification__delai_s="7")
+        ok, sortie = notification.Commande(ex).wake(c, "réveil 9 : urgent")
         self.assertTrue(ok)
         self.assertEqual(vus[0][0], ["reveiller", "réveil 9 : urgent"])
         self.assertFalse(vus[0][1]["shell"])
@@ -147,7 +171,7 @@ class TestCommande(unittest.TestCase):
             self.assertIn(attendu, sortie)
 
     def test_ligne_vide(self):
-        self.assertFalse(notification.Commande(lambda *a, **k: 1 / 0).signe(conf("commande"), " ")[0])
+        self.assertFalse(notification.Commande(lambda *a, **k: 1 / 0).wake(conf("command"), " ")[0])
 
 
 class TestModeBridgeInchange(AvecFauxPont):
@@ -158,7 +182,7 @@ class TestModeBridgeInchange(AvecFauxPont):
         ctx = Contexte(conf_bridge())
         n = services_collecte._notifieur(Piege(), ctx, True)
         self.assertIs(n, pont)
-        ok, _ = n.signe(ctx.conf, "réveil 5 : titulaire")
+        ok, _ = n.wake(ctx.conf, "réveil 5 : titulaire")
         self.assertTrue(ok)
         self.assertEqual(self.faux.appels[0][0], ["/usr/local/bin/my-bridge"])
         self.assertEqual(json.loads(self.faux.appels[0][1]), {"action": "wake", "text": "réveil 5 : titulaire"})
@@ -191,11 +215,11 @@ class TestModeBridgeInchange(AvecFauxPont):
 class TestSansPont(AvecFauxPont):
     def test_notifieurs(self):
         self.assertIsInstance(services_collecte._notifieur(None, Contexte(conf("notes")), True), notification.Notes)
-        self.assertIsInstance(services_collecte._notifieur(None, Contexte(conf("commande")), True), notification.Commande)
+        self.assertIsInstance(services_collecte._notifieur(None, Contexte(conf("command")), True), notification.Commande)
 
     def test_parole_fil_refusee(self):
         """Accord vérifié (`[approval] verify = bridge`) : sans pont, une référence de fil est refusée, comme avant."""
-        for m in ("notes", "commande"):
+        for m in ("notes", "command"):
             ctx = Contexte(conf(m, approval__verify="bridge"))
             with self.assertRaises(Refus) as e:
                 paroles.exiger(Piege(), ctx, "fil 10 msg 45")
@@ -223,7 +247,7 @@ class TestSansPont(AvecFauxPont):
             return {"ok": False, "raison": "suspendu : interrupteur", "envoi_id": None, "ref_message": None}
         notification.ecrire_notes = porte
         try:
-            ok, sortie = notification.Notes(None, Contexte(conf("notes"))).signe(None, "réveil 1 : titulaire")
+            ok, sortie = notification.Notes(None, Contexte(conf("notes"))).wake(None, "réveil 1 : titulaire")
         finally:
             notification.ecrire_notes = sauve
         self.assertEqual(len(vus), 1)

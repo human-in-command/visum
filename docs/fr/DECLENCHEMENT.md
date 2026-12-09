@@ -7,7 +7,7 @@ range tout en base, et ne réveille l'agent que pour quelques motifs :
 
 - `owner` : un message du titulaire dans son chat de notes ;
 - `incoming_message` : un nouveau message d'autrui (phase d'adoption) ;
-- `urgent` : une règle d'urgence posée en base (`visum urgency …`) ;
+- `urgent` : une règle de suivi `urgent` posée en base (`visum follow …`) ;
 - `auto_channel` : un message qu'un mandat permet de traiter seul ;
 - `topic_to_scope`, `checkpoint` (8h, 13h, 17h, s'il y a quelque chose), `health` (la collecte va mal).
 
@@ -43,7 +43,7 @@ chats_notes = 48:notes
 
 ```ini
 [notification]
-mode = commande
+mode = command
 commande_reveil = cursor-agent -p
 delai_s = 30
 

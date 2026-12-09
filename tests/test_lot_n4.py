@@ -25,7 +25,7 @@ ECRITURES = ("depot.modifier", "depot.inserer", "depot.lier", "depot.ajouter_eta
 LECTURES = [sa.etat, sa.reveil_lister, sa.a_traiter, sa.message_voir, sa.message_chercher, sa.contexte_message,
             sa.contexte_personne, sa.contexte_dossier, sa.mode_message, sa._messages_resumes,
             sr.cmd_mode_voir, sr.cmd_mode_matrice, sr.cmd_mandat_lister, sr.cmd_mandat_suggestions,
-            sr.cmd_urgence_lister, sr.cmd_auto_etat, sr.cmd_phase_voir, sr.cmd_parole_lister,
+            sr.cmd_auto_etat, sr.cmd_phase_voir, sr.cmd_parole_lister,
             se.cmd_candidats]
 
 
