@@ -57,7 +57,7 @@ New databases start in `adoption` phase (`visum phase show`).
   - Unvalidated styles remain hypotheses until approved.
 - **Set urgency rules**: who or what warrants an immediate wake-up vs. waiting for the scheduled digest.
   - **→ ask the owner**: confirm the rules;
-  - `visum urgency set --type person|term|change … --effect immediate_wakeup|next_checkpoint|ignore --approval "notes <id>"`.
+  - `visum urgency set --type person|change … --effect immediate_wakeup|next_checkpoint|ignore --approval "notes <id>"`.
 
 ## Month 1+: Earned Autonomy
 

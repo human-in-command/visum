@@ -2,7 +2,7 @@
 
 A rule (`follow_rule`) targets one **axis** and sets a **level**:
 
-- axes, from the most specific: `sender` (person), `keyword`, `event_change` (a calendar change: `cancelled`,
+- axes, from the most specific: `sender` (person), `event_change` (a calendar change: `cancelled`,
   `modified` or `any`), `conversation` (channel), `domain` (of the sender's address), `team` (derived from the channel
   reference, no column), `topic`, `account`, `source_type` (channel type, or the source classification of #27:
   `other` / `primary`);
@@ -16,18 +16,21 @@ an implicit `mute` rule on that topic.
 
 The urgency rules of before (`regle_urgence`) were copied by migration 30 (`depuis_urgence`); that table is kept
 read-only for history.
+
+No rule reads the text of a message (visum#119): the `keyword` axis of before is kept in the closed rules, never evaluated.
 """
 from . import regles
 
 NIVEAUX = ("urgent", "follow", "checkpoint", "watch", "mute")            # most attentive first
-AXES = ("sender", "keyword", "event_change", "conversation", "domain", "team", "topic", "account", "source_type")
+AXES = ("sender", "event_change", "conversation", "domain", "team", "topic", "account", "source_type")
 CHANGEMENTS = {"cancelled": ("agenda_annule",), "modified": ("agenda_modifie",),
                "any": ("agenda_annule", "agenda_modifie")}
 TYPES_SOURCE = ("conversation_mail", "chat_1a1", "chat_groupe", "canal_equipe", "agenda", "other", "primary")
 REVEILLENT = ("urgent", "follow")              # the levels that keep the agent's wake-ups
 CANAUX_GROUPE = ("chat_groupe", "canal_equipe")
 
-# urgency rules of before -> follow rules (migration 30, and the `urgency` commands kept as aliases)
+# urgency rules of before -> follow rules (migration 30, and the `urgency` commands kept as aliases). `mot` ->
+# `keyword` is for migration 30 only: migration 32 ends those rules (visum#119).
 AXE_DEPUIS_TYPE_URGENCE = {"personne": "sender", "mot": "keyword", "changement": "event_change"}
 NIVEAU_DEPUIS_EFFET = {"reveil_immediat": "urgent", "point_suivant": "checkpoint", "ignorer": "mute"}
 EFFET_DEPUIS_NIVEAU = {v: k for k, v in NIVEAU_DEPUIS_EFFET.items()}
@@ -72,14 +75,11 @@ def domaine_de(adresse):
 
 
 def touche(regle, m):
-    """Does `regle` apply to the message features `m` (pure)? `m`: auteur_personne_id, texte (subject and body),
-    type (calendar message type), canal_id, auteur_mail, canal_type, ref_externe, sujet_id, compte_id, source_class."""
+    """Does `regle` apply to the message features `m` (pure)? `m`: auteur_personne_id, type (calendar message
+    type), canal_id, auteur_mail, canal_type, ref_externe, sujet_id, compte_id, source_class."""
     axe, cible = regle.get("axe"), regle.get("cible")
     if axe == "sender":
         return regle.get("personne_id") is not None and regle["personne_id"] == m.get("auteur_personne_id")
-    if axe == "keyword":
-        return regles._contient_terme(m["_texte_norm"] if "_texte_norm" in m else regles.normaliser(m.get("texte")),
-                                      cible or "")
     if axe == "event_change":
         return m.get("type") in CHANGEMENTS.get(cible or "any", ())
     if axe == "conversation":
@@ -109,8 +109,6 @@ def resoudre(liste, m, defaut=None):
     """{niveau, regle} for the message features `m` (pure). `urgent` always wins, on any axis; otherwise the most
     specific rule wins (order of `AXES`); at equal specificity the most attentive level. No rule: `defaut` (the code
     default, `niveau_defaut`), with `regle` None."""
-    m = dict(m)
-    m["_texte_norm"] = regles.normaliser(m.get("texte"))
     touchees = [r for r in liste or () if touche(r, m)]
     urgentes = [r for r in touchees if r.get("niveau") == "urgent"]
     candidates = urgentes or touchees

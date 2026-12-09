@@ -13,7 +13,7 @@ SQL_REGLES = """SELECT f.*, p.nom AS personne, c.titre AS canal, s.slug AS sujet
     LEFT JOIN sujet s ON s.id=f.sujet_id LEFT JOIN compte k ON k.id=f.compte_id"""
 
 # CLI option -> axis (exactly one per rule)
-OPTIONS_AXE = (("personne", "sender"), ("mot", "keyword"), ("changement", "event_change"), ("discussion", "conversation"),
+OPTIONS_AXE = (("personne", "sender"), ("changement", "event_change"), ("discussion", "conversation"),
                ("domaine", "domain"), ("equipe", "team"), ("sujet", "topic"), ("compte", "account"),
                ("type_source", "source_type"))
 
@@ -84,7 +84,7 @@ def cible_depuis_args(con, args):
         regle["cible"] = valeur
     elif axe == "domain":
         regle["cible"] = valeur.lower().lstrip("@")
-    else:                       # keyword, team
+    else:                       # team
         regle["cible"] = valeur
     return regle
 
@@ -146,7 +146,6 @@ def cmd_suivi_retirer(con, args, ctx):
 _PAROLE_REQ = ("--parole", {"required": True})
 _AXES_ARGS = [
     ("--personne", {}),
-    ("--mot", {}),
     ("--changement", {}),
     ("--discussion", {}),
     ("--domaine", {}),

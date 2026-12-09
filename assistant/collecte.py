@@ -649,10 +649,9 @@ def _enregistrer_evenement(con, lot, ev, now, amorce, infos):
     corps = i18n.t("msg.collecte.event_body", verbe=verbe, objet=objet or i18n.t("msg.collecte.untitled"),
                    debut=temps.heure_locale(ev["debut"]), fin=temps.heure_locale(ev["fin"]))
     # visum#26 : un changement d'agenda ne devient un message que si une règle de suivi le met en `urgent` ou
-    # `checkpoint` (axe `event_change`, ou l'organisateur, un mot de l'objet...), comme les règles d'urgence avant
+    # `checkpoint` (axe `event_change`, ou l'organisateur...), comme les règles d'urgence avant
     res = niveau_message(con, lot, {"auteur_personne_id": pid, "auteur_mail": ev.get("organisateur_mail"),
-                                    "texte": (objet or "") + "\n" + corps, "type": typ, "canal_type": "agenda",
-                                    "compte_id": compte_id}, None)
+                                    "type": typ, "canal_type": "agenda", "compte_id": compte_id}, None)
     if res["regle"] is None or res["niveau"] not in ("urgent", "checkpoint"):
         return changement
     u = {"urgence": suivi.urgence_de(res), "regle_urgence_id": res["regle"].get("regle_urgence_id")}
@@ -868,8 +867,7 @@ def _niveau_entrant(con, lot, m, canal_id, canal_type, pid, cree, nature, sujet_
         if canal_type == "conversation_mail" else None})
     return niveau_message(con, lot, {
         "auteur_personne_id": pid, "auteur_mail": m.get("auteur_mail"),
-        "texte": (m.get("objet") or "") + "\n" + (m.get("corps_texte") or ""), "canal_id": canal_id,
-        "canal_type": canal_type, "ref_externe": canal.get("ref_externe"), "sujet_id": sujet_id,
+        "canal_id": canal_id, "canal_type": canal_type, "ref_externe": canal.get("ref_externe"), "sujet_id": sujet_id,
         "compte_id": lot.get("compte_id") or canal.get("compte_id"), "source_class": classe}, defaut)
 
 

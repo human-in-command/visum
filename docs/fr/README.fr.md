@@ -406,7 +406,7 @@ Chaque code, sa famille, son code de sortie et son remède : [`docs/ERRORS.md`](
 | **Simuler toute écriture** | Ajouter `--dry-run` à `send`, `react` ou aux écritures d'agenda | Évalue tous les garde-fous et rend les actions prévues, sans aucun effet à l'extérieur. |
 | **Démon portable** | `visum watch --interval 300` | Boucle de collecte indépendante du système, qui respecte les horaires de chaque espace (ni `systemd` ni `cron` nécessaires). |
 | **Points de reprise** | `visum checkpoint list` · `visum to-handle --checkpoint 13:00` | Heures, jours et les deux moments hebdomadaires (compte rendu, revue des anciens non lus) par espace ou compte dans `assistant.ini` ; 08:00, 13:00, 17:00 en semaine par défaut. |
-| **Règles de suivi** | `visum follow set --domain shop.example --level mute --approval "..."` · `visum follow list` | Cinq niveaux (`urgent`, `follow`, `checkpoint`, `watch`, `mute`) sur un axe chacun (personne, mot, changement d'agenda, discussion, domaine, équipe, sujet, compte, type de source) ; la collecte garde tout, seuls changent ce qui réveille l'agent et ce que montre `to-handle`. |
+| **Règles de suivi** | `visum follow set --domain shop.example --level mute --approval "..."` · `visum follow list` | Cinq niveaux (`urgent`, `follow`, `checkpoint`, `watch`, `mute`) sur un axe chacun (personne, changement d'agenda, discussion, domaine, équipe, sujet, compte, type de source) ; la collecte garde tout, seuls changent ce qui réveille l'agent et ce que montre `to-handle`. |
 | **Interrupteur d'urgence** | `visum auto suspend` / `visum auto resume --approval "..."` | Arrête aussitôt tous les envois automatiques, sur tous les canaux. |
 
 </details>

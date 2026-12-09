@@ -67,9 +67,9 @@ La base démarre en phase `adoption` (`visum phase show`).
   - **→ demander au titulaire** : valider ou refuser ce texte ;
   - puis `visum style validate|refuse ID --approval "notes <id>"` ;
   - tant que ce n'est pas validé, un style est une hypothèse, à dire comme telle.
-- **Les règles d'urgence se posent avec lui** : qui ou quel mot doit te réveiller tout de suite, ce qui peut attendre le point.
+- **Les règles d'urgence se posent avec lui** : qui ou quel changement d'agenda doit te réveiller tout de suite, ce qui peut attendre le point.
   - **→ demander au titulaire** : ces règles, dites par lui (sa parole) ;
-  - `visum urgency set --type person|term|change … --effect immediate_wakeup|next_checkpoint|ignore --approval "notes <id>"` ;
+  - `visum urgency set --type person|change … --effect immediate_wakeup|next_checkpoint|ignore --approval "notes <id>"` ;
   - `visum urgency list` pour relire.
 - Les points de 8h, 13h et 17h résument ce qui s'est passé ; ils ne redisent pas comme neuf ce qui t'a déjà réveillé.
 

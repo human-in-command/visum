@@ -2,6 +2,7 @@
 copy of the urgency rules, and the state a level gives. Pure: no database, no server, no network."""
 import unittest
 
+from assistant import services_regles, services_suivi
 from assistant.noyau import schema, suivi, triage
 
 NADIA, MARC, KOFI = 11, 12, 13          # invented people
@@ -13,7 +14,7 @@ def _r(rid, axe, niveau, **kw):
 
 
 def _m(**kw):
-    return dict({"auteur_personne_id": NADIA, "auteur_mail": "nadia@shop.example", "texte": "Hello\nsee you",
+    return dict({"auteur_personne_id": NADIA, "auteur_mail": "nadia@shop.example",
                  "canal_id": 5, "canal_type": "conversation_mail", "ref_externe": None, "sujet_id": None,
                  "compte_id": 2, "source_class": "primary", "type": None}, **kw)
 
@@ -23,7 +24,6 @@ class TestAxes(unittest.TestCase):
         equipe = _m(canal_type="canal_equipe", ref_externe="team-1/19:abc@thread")
         cas = [
             (_r(1, "sender", "mute", personne_id=NADIA), _m(), _m(auteur_personne_id=MARC)),
-            (_r(2, "keyword", "urgent", cible="Outage"), _m(texte="Subject\nan OUTAGE now"), _m(texte="outages")),
             (_r(3, "event_change", "urgent", cible="cancelled"), _m(type="agenda_annule"), _m(type="agenda_modifie")),
             (_r(4, "conversation", "watch", canal_id=5), _m(), _m(canal_id=6)),
             (_r(5, "domain", "mute", cible="shop.example"), _m(), _m(auteur_mail="marc@other.example")),
@@ -49,6 +49,30 @@ class TestAxes(unittest.TestCase):
         self.assertFalse(suivi.touche(r, _m(type="agenda_nouveau")))
 
 
+class TestNoWordMatching(unittest.TestCase):
+    """visum#119: the text of a message never decides its level."""
+
+    def test_a_word_rule_is_never_evaluated(self):
+        regle = _r(1, "keyword", "urgent", cible="outage")
+        m = _m(texte="Subject\nan outage now")
+        self.assertNotIn("keyword", suivi.AXES)
+        self.assertFalse(suivi.touche(regle, m))
+        self.assertEqual(suivi.resoudre([regle], m, "follow"), {"niveau": "follow", "regle": None})
+
+    def test_the_commands_take_no_word(self):
+        self.assertNotIn("keyword", [axe for _, axe in services_suivi.OPTIONS_AXE])
+        suivi_poser = next(c for c in services_suivi.COMMANDES if c["nom"] == "suivi poser")
+        self.assertNotIn("--mot", [a[0] for a in suivi_poser["args"]])
+        urgence = next(c for c in services_regles.COMMANDES if c["nom"] == "urgence poser")
+        self.assertEqual(dict(urgence["args"])["--type"]["choices"], ("personne", "changement"))
+
+    def test_a_closed_word_rule_stays_readable(self):
+        r = dict(_r(3, "keyword", "urgent", cible="outage"), valide_du="2026-01-01T00:00:00Z",
+                 valide_au="2026-02-01T00:00:00Z")
+        vue = services_suivi._affichage(r)
+        self.assertEqual((vue["axe"], vue["cible"], vue["valide_au"]), ("keyword", "outage", "2026-02-01T00:00:00Z"))
+
+
 class TestResolution(unittest.TestCase):
     def test_no_rule_gives_the_default(self):
         self.assertEqual(suivi.resoudre([], _m(), "follow"), {"niveau": "follow", "regle": None})
@@ -60,8 +84,9 @@ class TestResolution(unittest.TestCase):
         self.assertEqual(suivi.resoudre(regles, _m(auteur_personne_id=MARC))["regle"]["id"], 1)
 
     def test_equal_specificity_the_most_attentive_wins(self):
-        regles = [_r(1, "keyword", "mute", cible="invoice"), _r(2, "keyword", "checkpoint", cible="due")]
-        r = suivi.resoudre(regles, _m(texte="invoice due"))
+        regles = [_r(1, "source_type", "mute", cible="primary"),
+                  _r(2, "source_type", "checkpoint", cible="conversation_mail")]
+        r = suivi.resoudre(regles, _m())
         self.assertEqual((r["niveau"], r["regle"]["id"]), ("checkpoint", 2))
 
     def test_urgent_always_wins_on_any_axis(self):
@@ -167,6 +192,23 @@ class TestMigration30(unittest.TestCase):
         con = _Con(self.LIGNES, copiees=(1, 2))
         schema.MIGRATIONS[30](con)
         self.assertEqual([p[7] for p in con.inserts], [3])
+
+
+class TestMigration32(unittest.TestCase):
+    def test_word_rules_in_force_are_ended_never_deleted(self):
+        journal = []
+
+        class Con:
+            def execute(self, sql, params=()):
+                journal.append((sql, params))
+
+        schema.MIGRATIONS[32](Con())
+        (trace, p_trace), (cloture, p_cloture) = journal           # traced first: the same rows, still open
+        self.assertTrue(trace.startswith("INSERT INTO historique"))
+        self.assertTrue(cloture.startswith("UPDATE follow_rule SET valide_au=?"))
+        for sql in (trace, cloture):
+            self.assertTrue(sql.endswith("WHERE axe='keyword' AND valide_au IS NULL"), sql)
+        self.assertEqual(p_trace, p_cloture * 2)
 
 
 class TestStateOfALevel(unittest.TestCase):

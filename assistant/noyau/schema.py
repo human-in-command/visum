@@ -907,6 +907,21 @@ def _migration_31(con):
 MIGRATIONS[31] = _migration_31
 
 
+def _migration_32(con):
+    """End the word rules of `follow_rule` still in force (axis `keyword`, visum#119): closed (`valide_au`), never
+    deleted, so that past messages keep their reference. The CHECK on `axe` still allows `keyword`: the closed rows hold
+    it, and migration 30 may have just copied some. Idempotent."""
+    from . import depot
+    le = depot.maintenant()
+    con.execute("INSERT INTO historique (table_nom, ligne_id, champ, avant, apres, par, le) "
+                "SELECT 'follow_rule', id, 'valide_au', NULL, ?, 'code', ? FROM follow_rule "
+                "WHERE axe='keyword' AND valide_au IS NULL", (le, le))
+    con.execute("UPDATE follow_rule SET valide_au=? WHERE axe='keyword' AND valide_au IS NULL", (le,))
+
+
+MIGRATIONS[32] = _migration_32
+
+
 # ---------------------------------------------------------------- recognising a database (pure)
 _CREATE_TABLE = re.compile(r'CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?', re.IGNORECASE)
 

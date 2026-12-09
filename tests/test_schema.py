@@ -464,6 +464,7 @@ class TestReconnaitre(unittest.TestCase):
                 ((29, set(TABLES)), ("chaine", 29)),
                 ((30, set(TABLES)), ("chaine", 30)),
                 ((31, set(TABLES)), ("chaine", 31)),
+                ((32, set(TABLES)), ("chaine", 32)),
         ):
             self.assertEqual(schema.reconnaitre(version, tables), attendu, (version, len(tables)))
 
