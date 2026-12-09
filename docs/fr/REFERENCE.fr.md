@@ -22,10 +22,12 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
 1. **Deux timers** : `assistant-teams.timer` (**chaque minute**, 24h/24) lance
    `visum collect --teams` (chats Teams + chat de notes + chats chauds), `assistant-collecte.timer` (toutes les 5 min)
    lance `visum collect` (mails + agenda + indexation). Chaque passe a son verrou, son recul sur 429 et ses sections de
-   curseurs (voir « Teams chaque minute »). Dans le créneau (jours ouvrés 8h-20h, heure locale) le code lit Microsoft 365, range
+   curseurs (voir « Teams chaque minute »). Dans le créneau (jours ouvrés 8h-20h, heure locale, ou les heures de l'espace du compte) le code lit Microsoft 365, range
    tout en base, applique les règles d'urgence et **ne réveille l'agent que pour 6 motifs** : `owner` (message du titulaire dans
    son chat de notes), `auto_channel`, `urgent`, `topic_to_scope`, `checkpoint` (aux heures de l'horaire de la portée, 8h, 13h et 17h par défaut, seulement s'il y a quelque chose),
-   `health`. Hors créneau (nuit, week-end), la passe ne lit **que** le chat de notes (un appel Graph) et ne réveille que
+   `health`. Hors du créneau 8h-20h, un message **urgent** réveille encore l'agent tant que son espace est ouvert
+   (`[espace.<slug>] heure_debut`, `heure_fin`, `jours_ouvres_seulement`), tous les jours ; les autres attendent le point suivant.
+   Espace fermé lui aussi : la passe ne lit **que** le chat de notes (un appel Graph), l'urgent attend l'ouverture, et elle ne réveille que
    pour `owner` (`collecte.notes_hors_creneau = 0` : rien hors créneau). **Le réveil d'une discussion attend son calme**
    (sauf en « mode réactif ») : voir « Le réveil attend le calme » plus bas.
    **`auto_channel` et mandat par sujet** : seul un sujet posé par `message qualify --topic` engage la matrice
@@ -224,7 +226,7 @@ bougé, envoi unique), pas contre un agent malveillant. Pour cela, activer `veri
   `owner_answer` et le verdict (`juste`, `a_tort_prudent`, `a_tort_audacieux`) se calculent.
 - **Comptes rendus** : phase `adoption` (actuelle) → un compte rendu après chaque envoi automatique et un quotidien ;
   `cruise` → hebdomadaire. Ils sont portés par les points de 8h/13h/17h.
-- **Aucun réveil perdu en silence (visum#127)** : un réveil non remis est retenté jusqu'à sa prise en compte (10 min, puis le double, 1 h au plus) ; un réveil remis mais pas pris en compte est rappelé après 1 h, puis 2, 4… (24 h au plus). Les deux cessent après 7 jours, ou quand ses messages sont traités ; 3 au plus par passe, dans le créneau. Un réveil raté ne retire pas ses messages du point suivant, et `welcome` le montre dans `failed_wakeups`. Le même avertissement 5 passes de suite donne un réveil `health`, un par série.
+- **Aucun réveil perdu en silence (visum#127)** : un réveil non remis est retenté jusqu'à sa prise en compte (10 min, puis le double, 1 h au plus) ; un réveil remis mais pas pris en compte est rappelé après 1 h, puis 2, 4… (24 h au plus). Les deux cessent après 7 jours, ou quand ses messages sont traités ; 3 au plus par passe, dans le créneau (un urgent : tant que son espace est ouvert). Un réveil raté ne retire pas ses messages du point suivant, et `welcome` le montre dans `failed_wakeups`. Le même avertissement 5 passes de suite donne un réveil `health`, un par série.
 - **Réveil sur chaque message entrant** : en phase `adoption`
   ET réglage `incoming_message_wakeup` = 1, chaque **nouveau** message d'autrui réveille l'assistant (motif `incoming_message`,
   sous `owner`, `auto_channel`, `urgent`, au-dessus de `topic_to_scope` et `checkpoint` ; un seul réveil par passe, fusion et re-signe
@@ -253,7 +255,7 @@ bougé, envoi unique), pas contre un agent malveillant. Pour cela, activer `veri
     l'agent (`sender` titulaire / assistant / assistant_presume) encore `new` / `to_read` / `to_reply`, pas seulement ceux de
     la passe (`reveil_message` les lie tous) ; le motif est le plus prioritaire du groupe ;
   - **exceptions** : le chat de notes du titulaire (réveil `owner` immédiat) ; les urgences (`urgent`, `auto_channel`) gardent leur
-    priorité de motif mais sont regroupées et reportées de la même façon (décision du titulaire) ; hors créneau, rien ne change.
+    priorité de motif mais sont regroupées et reportées de la même façon (décision du titulaire), hors du créneau aussi quand leur espace est ouvert.
   La passe rapporte `postponed` ([{canal_id, messages, reporte_le}], sans texte).
 - **Mode réactif d'une discussion** (pour un échange rapide, où 2 min de calme sont trop longues). `channel make-reactive CANAL [--minutes N]` pose `canal.reactif_jusqu_a` (UTC) ; tant que cet instant est dans le futur
   (`regles.est_reactif`, pur) :
@@ -879,8 +881,8 @@ tout passe par `connecteurs/registre.py` et `connecteurs/__init__.py`.
 - Transcriptions de réunion : souvent désactivées par le tenant ; non collectées. Images collées des messages collectés
   avant leur prise en charge : jamais rattrapées automatiquement (`collection history` enregistre celles des CHATS qu'il relit — même analyse —, pas celles des
   mails, dont les pièces ne sont pas listées) ; relire le message dans Teams ou Outlook à la main.
-- Un urgent arrivé hors créneau (nuit, week-end) ne réveille qu'au premier point suivant (seul un message du titulaire dans son
-  chat de notes réveille hors créneau, au rythme de la passe Teams hors créneau : 5 min).
+- Un urgent arrivé quand son espace est fermé ne réveille qu'à son ouverture (seul un message du titulaire dans son
+  chat de notes réveille alors, au rythme de la passe Teams hors créneau : 5 min).
 - **Mode réactif** : il n'avance que le réveil d'une discussion. Un mail reste lu à la passe de 5 min ; un canal
   d'équipe n'est pas collecté (403). Hors créneau, sans effet — la fenêtre dure 2 h au plus, elle est échue à la réouverture.
   Un réveil laissé ouvert (non lu) absorbe la suite sans re-signer avant 10 min (règle commune à tous les motifs) : dans un
