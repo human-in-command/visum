@@ -32,7 +32,7 @@ How code is organized in Visum, where each kind of logic belongs, and how to tes
 
 ## Conventions, i18n, and Error Codes
 
-- **English-only public surface**: CLI commands, options, `--json` keys, enum values, error codes, commit messages, and root/English docs are English. No French command or option names remain on the CLI.
+- **English-only public surface**: CLI commands, options, `--json` keys, enum values, error codes, commit messages, and root/English docs are English. No French command or option names remain on the CLI. No compatibility aliases before `1.0`: see [ADR 0001](../docs/adr/0001-pre-1-0-no-compat-aliases.md).
 - **User-facing i18n**: localized messages live in `assistant/locales/en.json` and `assistant/locales/fr.json`, loaded via `assistant/i18n.py` (`VISUM_LANG`). Do not hardcode French strings in exported code (`# fr-data` only for deliberate French lexical fixtures or patterns). `tests/test_garde_francais.py` enforces this on code, CLI `--help`, and English docs.
 - **Error codes (`assistant/erreurs.py`)**: every emitted `error.code` must be declared in `CATALOGUE` (`assistant/erreurs.py`: family, exit code, message, fix). After adding or editing an entry, regenerate the public reference:
 
