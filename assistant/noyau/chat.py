@@ -200,3 +200,32 @@ def ecart_membres_groupe(membres, moi, cibles):
         ecarts.append(i18n.t("msg.chat.unexpected_members", membres=", ".join(
             m.get("mail") or m.get("nom") or m.get("compte_id") or "?" for m in autres)))
     return ecarts
+
+
+# ====================================================================== images dans un message Teams (visum#113)
+# Même forme qu'un mail (visum#77) : un repère `[image: NOM]` et un `--inline NOM=CHEMIN`, scellés au pre-flight. Chez Graph,
+# chaque image part dans `hostedContents` du même POST, avec un identifiant temporaire (« 1 », « 2 »…) que le corps HTML
+# appelle par `<img src="../hostedContents/N/$value">`. Pas de OneDrive.
+
+def images_hebergees(images):
+    """Les images en ligne numérotées pour `hostedContents` (pur) : chacune reçoit `id_temporaire` (« 1 », « 2 »…, dans
+    l'ordre des `--inline`). `images` : [{"nom", …}] ; rend une copie de chaque."""
+    return [dict(i, id_temporaire=str(n)) for n, i in enumerate(images or (), start=1)]
+
+
+def source_hebergee(image):
+    """L'adresse d'une image hébergée dans le corps du message (pur) : `../hostedContents/N/$value`."""
+    return "../hostedContents/%s/$value" % image["id_temporaire"]
+
+
+def ecart_images_postees(declarees, hebergees):
+    """Après l'envoi : le message relu porte-t-il une image hébergée par image déclarée ? (pur). `declarees` : nombre
+    d'images envoyées ; `hebergees` : nombre relu chez Graph, ou None si la relecture a échoué. Rend None (rien à
+    signaler) ou le texte de l'écart. Jamais de renvoi : l'écart se signale seulement."""
+    if not declarees:
+        return None
+    if hebergees is None:
+        return i18n.t("msg.chat.images_not_reread", n=declarees)
+    if hebergees < declarees:
+        return i18n.t("msg.chat.images_missing_after_send", n=declarees, vues=hebergees)
+    return None
