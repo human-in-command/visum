@@ -350,10 +350,16 @@ def corps_creation_chat_groupe(moi_utilisateur, autres_utilisateurs, sujet=None)
     return corps
 
 
-def corps_message_chat(contenu, html=True):
+def corps_message_chat(contenu, html=True, images=()):
     """Corps du POST `/chats/{id}/messages`. `html=True` : `contenu` est déjà du HTML, envoyé tel quel ;
-    `html=False` : texte brut, converti par `texte_vers_html` (échappé)."""
-    return {"body": {"contentType": "html", "content": contenu if html else texte_vers_html(contenu)}}
+    `html=False` : texte brut, converti par `texte_vers_html` (échappé). `images` (visum#113) : [{"id_temporaire", "mime",
+    "contenu" (octets)}], chacune dans `hostedContents` (base64), appelée dans le HTML par `../hostedContents/N/$value`."""
+    corps = {"body": {"contentType": "html", "content": contenu if html else texte_vers_html(contenu)}}
+    if images:
+        corps["hostedContents"] = [{"@microsoft.graph.temporaryId": i["id_temporaire"],
+                                    "contentBytes": base64.b64encode(i["contenu"]).decode("ascii"),
+                                    "contentType": i["mime"]} for i in images]
+    return corps
 
 
 # ---- Lire une pièce de chat Teams : lien de partage -> driveItem -> URL pré-authentifiée ---------------------

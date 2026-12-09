@@ -155,9 +155,16 @@
 
 ## Images dans le corps d'un mail
 
-- Quand l'image porte l'argument (un graphe commenté), mets-la **dans le corps** : un repère `[image: graphe.png]` à sa place dans le texte, et `--inline graphe.png=/chemin` au pre-flight et à la commande `mail`. Microsoft 365 et Gmail seulement ; dans Teams, joins-la.
+- Quand l'image porte l'argument (un graphe commenté), mets-la **dans le corps** : un repère `[image: graphe.png]` à sa place dans le texte, et `--inline graphe.png=/chemin` au pre-flight et à la commande `mail`. Microsoft 365 et Gmail.
 - Lis `inline_images` dans le pre-flight (nom, taille, type) et dis au titulaire quelle image va où avant qu'il valide : la validation couvre l'image elle-même, une nouvelle version du fichier demande un nouveau pre-flight.
 - PNG, JPEG ou GIF, 3 Mo au plus chacune : convertis ou réduis le reste d'abord, avec l'accord du titulaire.
+
+## Images dans un message Teams
+
+- Même forme qu'un mail : un repère `[image: graphe.png]` à la place de l'image, et `--inline graphe.png=/chemin` à `preflight open --action message` (ou `preflight confirm`) puis de nouveau à `send`. Cela marche en chat à deux, en chat de groupe et en réponse (Microsoft 365 seulement).
+- Le cas type est un graphique annoté avec une ligne de texte : garde la ligne courte, l'image porte le propos.
+- Dis au titulaire quelle image va où avant qu'il valide ; la confirmation scelle chaque image, une nouvelle version du fichier demande de reconfirmer.
+- Après l'envoi, lis `inline_images_check` : un `gap` veut dire que Teams n'affiche peut-être pas une image. Préviens le titulaire et laisse-le vérifier dans Teams ; ne renvoie jamais le message toi-même.
 
 ## Agenda
 

@@ -18,7 +18,7 @@ from . import i18n, notification, paroles, plateforme, services_preflight as sp,
 from .connecteurs import registre
 from .connecteurs.base import ErreurConnecteur, ErreurEnvoiIncertain
 from .erreurs import ErreurExterne, ErreurUsage, Refus
-from .noyau import contenu, depot, preflight as pfl, regles, temps, texte as mise_en_forme, tone
+from .noyau import chat as chatpur, contenu, depot, mail as mailpur, preflight as pfl, regles, temps, texte as mise_en_forme, tone
 
 CONNECTEUR = None   # module connecteur de remplacement (tests, essais) ; sinon le connecteur actif du registre
 JOURNAL_ECRITURES = plateforme.chemin_ecritures_log()   # Windows : %LOCALAPPDATA%\\m365\\ecritures.log
@@ -147,6 +147,77 @@ def controles_locaux(canal, texte, mode, html=None):
                       "raison": i18n.t("refus.preflight.marque_manuelle", marque=regles.MARQUE_PAR_DEFAUT),
                       "regle": i18n.t("regle.marque_manuelle")})
     return refus
+
+
+# ====================================================================== images dans un message Teams (visum#113)
+# Même forme et même code qu'un mail (visum#77) : repère `[image: NOM]`, `--inline NOM=CHEMIN`, mêmes contrôles de fichier,
+# de type et de taille, scellement (nom, taille, sha256) à la confirmation du pre-flight. Chez Graph : `hostedContents`.
+
+def exiger_reperes_message(texte, inline):
+    """Avant tout appel : un repère sans `--inline`, ou un `--inline` sans repère, est refusé (ErreurUsage)."""
+    from . import services_mail as sm
+    sm.exiger_reperes(texte, inline)
+
+
+def inspecter_images_message(ctx, conn, inline):
+    """Les `--inline` d'un message Teams -> (images numérotées pour `hostedContents`, contenus {nom: octets}, refus).
+    Mêmes contrôles qu'une image de mail ; un connecteur sans `IMAGES_CHAT` refuse toute image."""
+    if not inline:
+        return [], {}, []
+    from . import services_mail as sm
+    infos, contenus, refus = sm.inspecter_images(inline, sm.reglages(ctx)[1])
+    if infos and conn is not None and not getattr(conn, "IMAGES_CHAT", False):
+        refus.append({"code": "image_refusee", "regle": i18n.t("msg.mail.rule_inline_images"),
+                      "raison": i18n.t("msg.services_envoi.inline_not_supported",
+                                       connecteur=getattr(conn, "LIBELLE", None) or getattr(conn, "NOM", "?"))})
+    return chatpur.images_hebergees(infos), contenus, refus
+
+
+def html_avec_images(html, images):
+    """Le HTML Teams, chaque repère remplacé par `<img src="../hostedContents/N/$value">` (pur)."""
+    return mailpur.html_avec_images(html, images, chatpur.source_hebergee) if images else html
+
+
+def images_scellees(ligne_pf):
+    """Les images en ligne scellées à la confirmation du pre-flight (colonne `pieces_jointes`)."""
+    brut = (ligne_pf or {}).get("pieces_jointes")
+    valeur = json.loads(brut) if isinstance(brut, str) and brut else (brut or [])
+    return [x for x in valeur if mailpur.est_en_ligne(x)]
+
+
+def public_images(images):
+    """Ce que l'agent voit des images (jamais leur contenu)."""
+    return [{k: x[k] for k in ("nom", "taille", "sha256", "mime", "id_temporaire") if k in x} for x in images]
+
+
+def images_pour_connecteur(images, contenus):
+    return [{"id_temporaire": x["id_temporaire"], "mime": x["mime"], "contenu": contenus[x["nom"]]} for x in images]
+
+
+def relecture_images(ctx, images, res):
+    """Après l'envoi : une image hébergée par image déclarée ? Un écart s'affiche (avertissement), jamais de renvoi.
+    Rend le bloc `inline_images_check` du résultat, ou None sans image."""
+    if not images:
+        return None
+    vues = (res or {}).get("images_hebergees")
+    ecart = chatpur.ecart_images_postees(len(images), vues)
+    if ecart:
+        ctx.avertir(ecart)
+    return {"declarees": len(images), "hebergees": vues, "ecart": ecart}
+
+
+def images_pour_preflight(ctx, inline, texte=None, declarees=()):
+    """Les images d'un message Teams au pre-flight -> (images, colonne `pieces_jointes` en JSON ou None). À l'ouverture,
+    `texte` est inconnu ; à la confirmation, les repères du texte sont contrôlés AVANT toute lecture de fichier, et les
+    images sont relues (sha256 à cet instant) : re-déclarées par `--inline`, sinon celles déclarées à l'ouverture.
+    Tout refus est dur (Refus)."""
+    inline = inline or ["%s=%s" % (x["nom"], x["chemin"]) for x in declarees or ()]
+    if texte is not None:
+        exiger_reperes_message(texte, inline)
+    images, _, refus = inspecter_images_message(ctx, _connecteur(), inline)
+    if refus:
+        raise Refus(refus[0]["code"], refus[0]["raison"], refus[0].get("regle"), refus=refus)
+    return images, (json.dumps(images, ensure_ascii=False) if images else None)
 
 
 def assembler_demande(mode, auto_suspendu, cible, proposition, parole, mandat, mail_titulaire, membres_vus,
@@ -687,6 +758,7 @@ def cmd_envoyer(con, args, ctx):
         texte = (args.get("texte") or "").strip()
     if not texte:
         raise ErreurUsage(i18n.t("msg.services_envoi.empty_text"))
+    exiger_reperes_message(texte, args.get("inline"))        # visum#113 : avant tout appel
 
     mode = _mode(con, ctx, canal, message)
     marque_defaut = mode["marque"]
@@ -717,8 +789,12 @@ def cmd_envoyer(con, args, ctx):
         verification=paroles.verification(ctx.conf))
     demande["chat_individuel"] = chat_individuel
     demande["membres_pre_flight"] = groupe_sans_garde       # attendus = membres confirmés au pre-flight
-    html = html_message(texte, mode["marque"], mode["texte_marque"]) if cible != "mail" else None
-    refus = regles.controler_envoi(demande) + controles_locaux(canal, texte, mode, html) + refus_marque
+    images, contenus_images, refus_images = inspecter_images_message(ctx, conn, args.get("inline"))
+    if images and cible == "mail":
+        refus_images.append({"code": "image_refusee", "regle": i18n.t("msg.mail.rule_inline_images"),
+                             "raison": i18n.m("msg.services_envoi.inline_mail_use_mail_commands")})
+    html = html_avec_images(html_message(texte, mode["marque"], mode["texte_marque"]), images) if cible != "mail" else None
+    refus = regles.controler_envoi(demande) + controles_locaux(canal, texte, mode, html) + refus_marque + refus_images
     if html is not None and controle_taille_teams(html)[1]:
         ctx.avertir(controle_taille_teams(html)[1])
     if prop and not any(r["code"] == "proposition_non_validee" for r in refus):
@@ -744,6 +820,8 @@ def cmd_envoyer(con, args, ctx):
             "empreinte_membres": pfl.empreinte_membres(membres_vus),      # composition du jour
             "maintenant": maintenant})
         refus += refus_pf
+        if ligne_pf is not None:        # visum#113 : les images sont celles scellées à la confirmation
+            refus += mailpur.verifier_images_scellees(images_scellees(ligne_pf), images)
     # ---- lot N18 : « la discussion a bougé » (indicatif) depuis la proposition, sinon depuis l'ouverture du pre-flight
     bouge = None
     if ligne_pf is not None and pfl.etat_effectif(ligne_pf, maintenant) == "confirme":
@@ -759,6 +837,8 @@ def cmd_envoyer(con, args, ctx):
               "texte_final": texte_marque, "html_teams": html, "refus": refus, "explication_mode": mode["explication"],
               "canal": canal.get("titre") or canal["ref_externe"],
               "preflight": args.get("preflight") or i18n.m("msg.services_envoi.preflight_absent")}
+    if images:
+        resume["images_en_ligne"] = public_images(images)
     if bouge is not None and bouge["nouveaux"]:
         resume["discussion_a_bouge"] = bouge["nouveaux"]
     if args.get("simuler"):
@@ -788,7 +868,8 @@ def cmd_envoyer(con, args, ctx):
             sujet = args.get("objet") or "Re: %s" % (message.get("objet") or "")
             res = conn.envoyer_mail_titulaire(sujet, texte_marque, autorisation=autorisation)
         else:
-            res = conn.envoyer_chat(canal["ref_externe"], html, html=True, autorisation=autorisation)
+            extra = {"images": images_pour_connecteur(images, contenus_images)} if images else {}
+            res = conn.envoyer_chat(canal["ref_externe"], html, html=True, autorisation=autorisation, **extra)
         http = (res or {}).get("http")
         if http and http >= 300:
             if http >= 500:
@@ -850,6 +931,9 @@ def cmd_envoyer(con, args, ctx):
     resume.update({"envoye": True, "envoi_id": envoi_id, "proposition_id": prop_id, "ref_message": ref_envoyee,
                    "http": (res or {}).get("http"), "message_statut": "envoye", "parole": ref_parole,
                    "journal": traces["journal"], "compte_rendu": compte_rendu, "html": html})
+    controle_images = relecture_images(ctx, images, res)
+    if controle_images is not None:
+        resume["controle_images"] = controle_images
     if rafale_close:
         resume["messages_clos_rafale"] = rafale_close
     return resume
@@ -1028,6 +1112,9 @@ COMMANDES = [
                             "help": "override the matrix mark; switching to ninja (matrix: marked) requires --approval"}),
               ("--parole", {"help": "the owner's approval, required to switch from marked to ninja"}),
               ("--objet", {"help": "mail subject (mail reply to the owner; for a third party: `mail forward|reply|create`)"}),
+              ("--inline", {"action": "append", "metavar": "NAME=PATH",
+                            "help": "Teams: image shown in the body at the placeholder [image: NAME] (PNG, JPEG, GIF; "
+                                    "repeatable); must match the images sealed at the pre-flight confirmation"}),
               ("--preflight", {"help": "CONFIRMED pre-flight reference (PF-12): required unless --dry-run"}),
               ("--simuler", {"action": "store_true"}),
               ("--sans-pont", {"action": "store_true", "help": "skip immediate notification to the control bridge"})],

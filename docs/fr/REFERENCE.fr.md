@@ -106,7 +106,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 | Dossiers, mémoire | `case open\|show\|state\|list\|link` (systèmes de lien stricts : connecteurs configurés, `bridge`, `tracker`, `forge`, `web`, `fichier`), `case unlink ID --approval …` (retire un lien d'un dossier, parole du titulaire exigée), `log`, `lesson add\|list [--all]\|retire ID [--replaced-by M]`, `note`, `decision note … [--replaces N] --approval …`, `decision list [--all]`, `link search`, `topic` |
 | **D'abord** (toute écriture) | `preflight open [--channel C, déduit de --message] --recipient P (répétable) --topic S --commitment yes\|no [--message ID] [--action message\|reaction\|mail\|agenda]`, `preflight confirm PF-N --text T [--seen …]`, `preflight show\|cancel\|list` ; `welcome [--short]` (entrée d'une session neuve) |
 | Mails | `preflight open --action mail --mail-operation forward\|reply\|create --to ADRESSE\|PERSONNE (répétable) [--cc …] [--attach F] [--inline NOM=CHEMIN] --topic S --commitment yes\|no [--message ID]`, `preflight confirm PF-N --text T --subject O [--attach F] [--inline NOM=CHEMIN]`, `mail forward\|reply --message ID [--to … --cc …]` / `mail create --to … --cc … --subject O`, chacun `(--text T \| --file F) [--subject O] [--attach F] [--inline NOM=CHEMIN] --preflight PF-N (--proposal ID \| --approval …) [--dry-run]` |
-| Répondre | `register note` (même sans action), `propose [--exact]` (vise le dernier message de la rafale), `propose --person P` / `send --person P` (premier message, chat à deux : voir plus bas), `proposal decide\|list\|show`, `send --preflight PF-N [--dry-run] [--mark]`, `react --message ID --reaction 👍 --preflight PF-N [--remove] [--approval …] [--dry-run]` (vraie réaction Teams, sans message : mêmes garde-fous qu'un envoi, `auto` = mandat actif, `proposition` = `--approval` du titulaire, `never` refuse ; ligne `send` de type `reaction`, ignorée par `report deliveries`) |
+| Répondre | `register note` (même sans action), `propose [--exact]` (vise le dernier message de la rafale), `propose --person P` / `send --person P` (premier message, chat à deux : voir plus bas), `proposal decide\|list\|show`, `send --preflight PF-N [--inline NOM=CHEMIN] [--dry-run] [--mark]`, `react --message ID --reaction 👍 --preflight PF-N [--remove] [--approval …] [--dry-run]` (vraie réaction Teams, sans message : mêmes garde-fous qu'un envoi, `auto` = mandat actif, `proposition` = `--approval` du titulaire, `never` refuse ; ligne `send` de type `reaction`, ignorée par `report deliveries`) |
 | Règles | `mode show` (explique la ligne gagnante), `mode matrix`, `mandate set\|confirm\|refuse\|revoke\|review\|list\|suggestions`, `follow list\|set\|remove`, `urgency` (alias), `auto suspend\|resume\|state`, `phase`, `wakeup incoming state\|enable\|disable` (parole pour les deux derniers) |
 | Bilans | `register show\|summary`, `candidates`, `report deliveries` |
 | Style du titulaire | `style import --file props.json [--dry-run]` (propositions d'analyse -> lignes `propose`, rejouable, rejets listés), `style seed` (depuis les faits `style_*`), `style to-validate` (texte prêt pour le pont de contrôle (`ask`)), `style validate ID --approval … [--correct champ=valeur]`, `style refuse ID --approval …`, `style list\|show\|resolve --person X [--channel Y\|--channel-type T] [--topic S]` (pre-flight : personne > groupe, sujet > tous, canal > type > tous ; `validation` = `valid`\|`not_validated`\|`none`). Table `owner_style` (versionnée) ; module pur `noyau/style.py` |
@@ -629,7 +629,7 @@ un fichier dont le contenu change à chemin identique). Texte en **Markdown simp
 `[texte](http…)`), converti en HTML échappé (`<script>` neutralisé, seuls http, https et mailto font un lien). **Marque : jamais sur un mail** : le mode est toujours `ninja`, quelle que soit la règle ou le mandat ; la marque « 🤖 Assistant »
 ne vaut que pour Teams. Seule la marque change, le mode d'envoi reste celui de la matrice ; `computed_mark` le dit.
 
-**Images dans le corps** (visum#77, Microsoft 365 et Gmail ; pas Teams) : un repère `[image: graphe.png]` dans le texte, et
+**Images dans le corps** (visum#77, Microsoft 365 et Gmail ; Teams : voir plus bas) : un repère `[image: graphe.png]` dans le texte, et
 `--inline graphe.png=/chemin/du/graphe.png` (répétable) à `preflight open` (ou `preflight confirm`) et à la commande `mail`. Le corps part
 en HTML, le repère remplacé par `<img src="cid:…">`. Microsoft 365 : une `fileAttachment` en ligne (`isInline`, `contentId`) sur le même
 brouillon, relu avant l'envoi. Gmail : une partie `multipart/related` (le HTML et l'image, `Content-ID`, disposition `inline`), relue dans le
@@ -639,6 +639,18 @@ image** ; les contrôles de chemin des pièces jointes s'appliquent aussi. Un au
 confirmation lie chaque image (nom, taille, sha256, `cid`) dans `mail_sha256`, à côté de l'empreinte du texte ; une image changée après
 validation est refusée à l'envoi. Sans image, l'empreinte est celle d'avant. Le pre-flight montre `inline_images` (`name`, `size`, `mime`,
 `sha256`, `cid`) à côté des `attachments` ; `--dry-run` les montre dans les appels prévus.
+
+**Images dans un message Teams** (visum#113, Microsoft 365) : le même repère `[image: graphe.png]` et `--inline graphe.png=/chemin/du/graphe.png`
+(répétable), à `preflight open --action message` (ou `preflight confirm`) et à `send` (chat à deux, chat de groupe, réponse à un message,
+premier message par `--person`). Graph : le corps du message est en HTML et chaque image part dans `hostedContents` du même
+`POST /chats/{id}/messages` (`@microsoft.graph.temporaryId` `1`, `2`…, `contentBytes` en base64, `contentType`), appelée au repère par
+`<img src="../hostedContents/N/$value">`. Pas de OneDrive. **Mêmes contrôles qu'un mail** : refus avant tout appel (`image_refusee`) d'un
+repère sans son `--inline` ou l'inverse ; PNG, JPEG et GIF seulement, à leurs premiers octets, 3 Mo au plus chacune ; les contrôles de chemin
+des pièces jointes s'appliquent. Un autre connecteur que Microsoft 365 refuse une image dans un message Teams. **Scellé** : `preflight confirm`
+relit chaque image et lie son nom, sa taille et son sha256 à la confirmation (colonne `pieces_jointes`) ; à `send`, une image ajoutée, retirée
+ou changée est refusée (`preflight_attachments_different`). Le contrôle du contenu (#110) ne signale jamais le repère. **Après l'envoi** : le message
+posté est relu (`GET /chats/{id}/messages/{id}/hostedContents`). Moins d'images hébergées que déclarées, ou une relecture impossible, donne un
+avertissement et `inline_images_check` (`declared`, `hosted`, `gap`) dans le résultat ; le message n'est jamais renvoyé.
 
 **Pièces jointes** (`--attach`, répétable) : fichier régulier existant (ni lien symbolique, ni répertoire). Jusqu'à 3 Mo,
 `fileAttachment` en un POST ; **au-delà, session d'envoi Graph** comme Outlook (`createUploadSession` sur le brouillon, puis `PUT` de

@@ -1032,7 +1032,7 @@
   "msg.services_preflight.incomplete_declaration": "déclaration incomplète : {erreurs}",
   "msg.services_preflight.mail_never_auto": "mail : aucun mandat n'ouvre l'envoi automatique d'un mail, traité comme « proposition » (validation ou parole du titulaire)",
   "msg.services_preflight.mail_operation_needs_action": "--mail-operation ne va qu'avec --action mail",
-  "msg.services_preflight.mail_options_need_operation": "--to / --cc / --attach exigent --mail-operation forward|reply|create",
+  "msg.services_preflight.mail_options_need_operation": "--to / --cc / --attach / --inline exigent --mail-operation forward|reply|create",
   "msg.services_preflight.members_not_read": "membres de la discussion non relus ({erreur}) : relus à nouveau à la confirmation ; sans eux, l'envoi refusera",
   "msg.services_preflight.message_has_images": "le message #{message} porte {images} — la lire avant d'écrire (fichier effacé après lecture)",
   "msg.services_preflight.message_not_in_channel": "le message #{message} n'est pas dans le canal #{canal}",
@@ -1897,8 +1897,8 @@
   "msg.points.unknown_checkpoint": "point de reprise inconnu « {valeur} » : current, ou une heure configurée ({heures})",
   "cmd.point lister": "l'horaire effectif des points de reprise par portée (défaut, espaces, comptes) et les prochains points",
   "arg.inline": "image montrée dans le corps à l'emplacement du repère [image: NOM] (PNG, JPEG ou GIF, répétable), liée au pre-flight par son SHA-256",
-  "arg.preflight ouvrir.inline": "mail : image montrée dans le corps à [image: NOM] (PNG, JPEG ou GIF, répétable), affichée avec son nom, sa taille, son type et son sha256",
-  "arg.preflight confirmer.inline": "mail : redéclare les images du corps (sinon celles déclarées à l'ouverture, relues ici)",
+  "arg.preflight ouvrir.inline": "mail ou message Teams : image montrée dans le corps à [image: NOM] (PNG, JPEG ou GIF, répétable), affichée avec son nom, sa taille, son type et son sha256",
+  "arg.preflight confirmer.inline": "mail ou message Teams : redéclare les images du corps (sinon celles déclarées à l'ouverture, relues ici)",
   "msg.mail.rule_inline_images": "images dans le corps",
   "msg.mail.inline_syntax": "--inline « {valeur} » : attendu NOM=CHEMIN (le NOM d'un repère [image: NOM])",
   "msg.mail.inline_duplicate": "--inline : le nom « {nom} » est donné deux fois",
@@ -1916,5 +1916,12 @@
   "msg.content.advisory_warning": "contrôle du contenu [{code}] à la position {position} : « {excerpt} » (non bloquant)",
   "msg.content.blocked_reason": "défaut(s) bloquant(s) dans le contenu : {details} (corriger le brouillon, ou passer --despite-content CODE pour : {codes})",
   "msg.content.unknown_override": "code(s) --despite-content inconnu(s) : {codes} (attendus : {valid})",
-  "msg.content.overridden_warning": "confirmé malgré constat(s) bloquant(s) du contrôle de contenu : {codes}"
+  "msg.content.overridden_warning": "confirmé malgré constat(s) bloquant(s) du contrôle de contenu : {codes}",
+  "arg.envoyer.inline": "Teams : image montrée dans le corps à l'emplacement du repère [image: NOM] (PNG, JPEG ou GIF, répétable) ; doit être celle scellée à la confirmation du pre-flight",
+  "mail.images_differentes": "images du corps différentes de celles confirmées : {ecarts}",
+  "msg.services_envoi.inline_not_supported": "le connecteur {connecteur} ne sait pas mettre une image dans le corps d'un message Teams (Microsoft 365 seulement)",
+  "msg.services_envoi.inline_mail_use_mail_commands": "une image dans le corps d'un mail passe par `{prog} mail forward|reply|create --inline`, pas par send",
+  "msg.services_preflight.inline_needs_message_or_mail": "--inline sert à un message Teams (--action message) ou à un mail (--mail-operation)",
+  "msg.chat.images_not_reread": "le message posté n'a pas pu être relu : vérifier dans Teams que ses {n} image(s) s'affichent (rien n'est renvoyé)",
+  "msg.chat.images_missing_after_send": "le message posté porte {vues} image(s) hébergée(s) pour {n} déclarée(s) : le vérifier dans Teams (rien n'est renvoyé)"
 }
