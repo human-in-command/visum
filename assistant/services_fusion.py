@@ -177,12 +177,81 @@ def ctx_heure(iso):
     return temps.heure_locale(iso) if iso else None
 
 
-def personne_doublons(con, args, ctx):
-    personnes = depot.tous(con, "SELECT id, slug, nom, nature, est_titulaire FROM personne "
-                                "WHERE archive_le IS NULL AND fusionnee_dans_id IS NULL")
+def fusions_faites(con):
+    """{absorbée: gardée}"""
+    return {r["id"]: r["dans"] for r in depot.tous(
+        con, "SELECT id, fusionnee_dans_id AS dans FROM personne WHERE fusionnee_dans_id IS NOT NULL")}
+
+
+def _candidats(con):
+    """(personnes actives, paires candidates) : `fusion.candidats_doublons`, sans les paires que l'agent a écartées."""
+    personnes = depot.tous(con, """SELECT p.id, p.slug, p.nom, p.nature, p.est_titulaire, (SELECT c.niveau FROM confiance c
+        WHERE c.personne_id=p.id AND c.valide_au IS NULL ORDER BY c.id DESC LIMIT 1) AS confiance
+        FROM personne p WHERE p.archive_le IS NULL AND p.fusionnee_dans_id IS NULL""")
     alias = depot.tous(con, "SELECT personne_id, alias_normalise FROM personne_alias")
     identites = depot.tous(con, "SELECT personne_id, type, valeur FROM identite WHERE valide_au IS NULL")
-    paires = fusion.candidats_doublons(personnes, alias, identites)
+    membres = depot.tous(con, "SELECT DISTINCT mail, ref_compte FROM canal_membre WHERE mail IS NOT NULL "
+                              "AND ref_compte IS NOT NULL AND parti_le IS NULL")
+    ecartees = [(r["personne_a_id"], r["personne_b_id"]) for r in depot.tous(con, "SELECT * FROM personne_distincte")]
+    return personnes, fusion.candidats_doublons(
+        personnes, alias, identites, distinctes=fusion.distinctes_finales(ecartees, fusions_faites(con)),
+        communs=fusion.membres_communs(membres, identites))
+
+
+def _gestes(a, b):
+    """Les deux gestes possibles sur une paire de fiches ({id, confiance}) : les réunir, ou les déclarer distinctes."""
+    garde, absorbe = fusion.ordre_fusion(a, b)
+    return {"pour_reunir": i18n.m("msg.fusion.merge_command", garde=garde["id"], absorbe=absorbe["id"]),
+            "pour_ecarter": i18n.m("msg.fusion.distinct_command", a=a["id"], b=b["id"])}
+
+
+def suggestions(con):
+    """{personne_id: [suggestion]} : « peut-être la même personne que… » (visum#144), avec la commande qui réunit les deux
+    fiches et celle qui les déclare distinctes. Lecture pure : une suggestion n'a aucun effet."""
+    personnes, paires = _candidats(con)
+    par_id, sortie = {p["id"]: p for p in personnes}, {}
+    for c in paires:
+        raisons = fusion.raisons_suggestion(c)
+        if not raisons:
+            continue
+        a, b = par_id[c["a"]["id"]], par_id[c["b"]["id"]]
+        for pe, autre in ((a, b), (b, a)):
+            sortie.setdefault(pe["id"], []).append({
+                "id": autre["id"], "slug": autre["slug"], "nom": autre["nom"],
+                "raison": i18n.sep_liste().join(i18n.t(fusion.SUGGESTIONS[r]) for r in raisons), **_gestes(a, b)})
+    return sortie
+
+
+def suggestions_de(con, personne_id):
+    """Les suggestions qui touchent cette personne ([] si aucune)."""
+    return suggestions(con).get(personne_id, []) if personne_id is not None else []
+
+
+def nombre_suggestions(con):
+    """Nombre de paires suggérées et pas encore tranchées."""
+    return sum(1 for c in _candidats(con)[1] if fusion.raisons_suggestion(c))
+
+
+def personne_distinguer(con, args, ctx):
+    """Deux fiches sont deux personnes : la paire n'est plus proposée. Réunir les fiches reste possible."""
+    a = resoudre_personne(con, args["personne"], ctx, exact=True)
+    b = resoudre_personne(con, args["autre"], ctx, exact=True)
+    if a["id"] == b["id"]:
+        raise ErreurUsage(i18n.t("msg.fusion.two_people_expected", id=a["id"]))
+    paire = {"personne_a_id": min(a["id"], b["id"]), "personne_b_id": max(a["id"], b["id"])}
+    with depot.transaction(con):
+        deja = depot.un(con, "SELECT id FROM personne_distincte WHERE personne_a_id=? AND personne_b_id=?",
+                        tuple(paire.values()))
+        if deja is None:
+            depot.inserer(con, "personne_distincte", dict(paire, par=ctx.par), par=ctx.par, tracer=True)
+    return {"personnes": [_brief(a), _brief(b)], "deja_distinctes": deja is not None}
+
+
+def personne_doublons(con, args, ctx):
+    personnes, paires = _candidats(con)
+    par_id = {p["id"]: p for p in personnes}
+    paires.sort(key=lambda c: not fusion.raisons_suggestion(c))      # les suggestions d'abord, l'ordre gardé ensuite
+    paires = [dict(c, **_gestes(par_id[c["a"]["id"]], par_id[c["b"]["id"]])) for c in paires]
     limite = args.get("limite") or 30
     return {"total": len(paires), "affiches": min(limite, len(paires)), "candidats": paires[:limite],
             "note": i18n.m("msg.services_fusion.duplicates_note")}
@@ -200,4 +269,6 @@ COMMANDES = [
      "fn": fusion_voir},
     {"nom": "personne doublons", "aide": "duplicate person candidates (name, alias, similar slug, shared identity); read-only, nothing merged",
      "args": [("--limite", {"type": int, "default": 30})], "fn": personne_doublons},
+    {"nom": "personne distinguer", "aide": "two records are two different people: the pair is no longer suggested",
+     "args": [("personne", {"help": "one person"}), ("autre", {"help": "the other person"})], "fn": personne_distinguer},
 ]

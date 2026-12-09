@@ -1,7 +1,7 @@
-"""Tests purs du lot N2 : rattachement des identités, résolution floue d'une personne, bornes du point."""
+"""Tests purs du lot N2 : résolution floue d'une personne, bornes du point."""
 import unittest
 
-from assistant import collecte, services_memoire as mem
+from assistant import services_memoire as mem
 from assistant.noyau import temps
 
 
@@ -11,42 +11,6 @@ def setUpModule():      # ces cas sont écrits pour Paris, quel que soit le fuse
 
 def tearDownModule():
     temps.configurer(None)
-
-
-class TestRattachementIdentites(unittest.TestCase):
-    d = staticmethod(collecte.decider_rattachement)
-    INT = "exemple.fr"
-
-    def test_domaine_de(self):
-        self.assertEqual(collecte.domaine_de("A.B@Exemple.FR"), "exemple.fr")
-        self.assertIsNone(collecte.domaine_de(None))
-        self.assertIsNone(collecte.domaine_de("pas-une-adresse"))
-
-    def test_mail_interne_nom_unique_sans_mail(self):
-        self.assertEqual(self.d("conversation_mail", None, False, {9}, "s.d@exemple.fr", self.INT, {9}), ("nom", 9))
-        self.assertEqual(self.d(None, None, False, {9}, "s.d@EXEMPLE.fr", self.INT, {9}), ("nom", 9))
-
-    def test_mail_externe_jamais_par_nom(self):
-        self.assertEqual(self.d("conversation_mail", None, False, {9}, "s.d@autre.fr", self.INT, {9}), ("creer", None))
-        self.assertEqual(self.d("conversation_mail", None, False, {9}, "s.d@sub.exemple.fr", self.INT, {9}), ("creer", None))
-
-    def test_mail_domaine_inconnu_ou_adresse_absente(self):
-        self.assertEqual(self.d("conversation_mail", None, False, {9}, "s.d@exemple.fr", None, {9}), ("creer", None))
-        self.assertEqual(self.d("conversation_mail", None, False, {9}, None, self.INT, {9}), ("creer", None))
-
-    def test_mail_personne_deja_avec_mail_ou_ambigu(self):
-        self.assertEqual(self.d("conversation_mail", None, False, {9}, "s.d@exemple.fr", self.INT, set()), ("creer", None))
-        self.assertEqual(self.d("conversation_mail", None, False, {9, 10}, "s.d@exemple.fr", self.INT, {9, 10}),
-                         ("creer", None))
-        self.assertEqual(self.d("conversation_mail", None, False, set(), "s.d@exemple.fr", self.INT, set()),
-                         ("creer", None))
-
-    def test_identite_prime_toujours(self):
-        self.assertEqual(self.d("conversation_mail", 5, False, {9}, "x@exemple.fr", self.INT, {9}), ("identite", 5))
-
-    def test_teams_inchange(self):
-        self.assertEqual(self.d("chat_1a1", None, False, {9}), ("nom", 9))
-        self.assertEqual(self.d("chat_1a1", None, True, {9}), ("creer", None))
 
 
 class TestResolutionPersonne(unittest.TestCase):

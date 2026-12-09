@@ -5,7 +5,7 @@
   (avec `ecritures.log` et la table `envoi`), texte complet, liens, **jamais de réveil** (on appelle le même
   `collecte._enregistrer_message` que la collecte, en mode amorçage, sans rien planifier).
 - Les inconnus sont créés « à qualifier » avec leurs identités (aad, mail) par les règles de rattachement de la collecte
-  (`collecte.rattacher_auteur` : jamais par le nom seul pour un mail externe). **Le titulaire n'est identifié que par son
+  (`collecte.rattacher_auteur` : par un identifiant certain, jamais par le nom). **Le titulaire n'est identifié que par son
   identité** (`de_titulaire` du connecteur : id AAD de `/me` pour Teams, adresses du compte pour un mail ; `personne.est_titulaire`
   en base) : jamais par un fragment de nom (un homonyme, un parent du même nom par exemple, n'est pas le titulaire).
 - **Ce qui est arrivé depuis la dernière passe est laissé à la collecte** (`laisses_a_la_collecte`) : versé ici, il serait
@@ -261,7 +261,7 @@ def _ecrire_page(con, lot, now, canaux, messages, curseur_cle, curseur, a_sec):
                 if ligne and not depot.un(con, "SELECT id FROM message_destinataire WHERE message_id=? LIMIT 1", (ligne["id"],)):
                     ajoutes = collecte.enregistrer_destinataires(
                         con, lot, ligne["id"], m["destinataires"], now,
-                        creer=bool(m.get("de_titulaire")) and canal_type == "conversation_mail")
+                        creer=bool(m.get("de_titulaire")) and canal_type == "conversation_mail", canal_id=canal_id)
             return tmp, ajoutes
 
         def toute_la_page():
@@ -402,8 +402,7 @@ def executer(con, ctx, connecteur, options=None, horloge=time.monotonic, dormir=
         if o.get("personne_id"):
             ident = _identites_personne(con, o["personne_id"])
             chats = [c for c in chats if chat_concerne(c["canal"], ident)]
-        # chats d'abord : un auteur Teams se rattache par son nom exact s'il est seul à le porter, ce qu'un mail d'adresse
-        # externe (qui crée un homonyme) rendrait ambigu ; puis les mails
+        # chats d'abord : leurs membres donnent à la fois l'id de compte et l'adresse d'une personne ; puis les mails
         for c in ordonner_sources(chats):
             if not chat_dans_fenetre(c.get("apercu"), debut):
                 rapport["sources"]["hors_fenetre"] += 1
@@ -422,7 +421,6 @@ def executer(con, ctx, connecteur, options=None, horloge=time.monotonic, dormir=
             src["cle"] = cle_bornee(src["cle"], jusqu_a)
 
         lot = collecte._nouveau_lot(con, registre.systeme(), now, None)
-        lot["domaine_interne"] = collecte._domaine_interne(connecteur)
         lot["adresses_titulaire"] = collecte.adresses_titulaire(connecteur)
         lot["ids_envoi"] = {r["ref_message"] for r in depot.tous(
             con, "SELECT ref_message FROM envoi WHERE ref_message IS NOT NULL")}
@@ -432,7 +430,7 @@ def executer(con, ctx, connecteur, options=None, horloge=time.monotonic, dormir=
             if not a_sec:
                 return lot
             neuf = collecte._nouveau_lot(con, registre.systeme(), now, None)   # à sec : rien ne survit à l'annulation
-            neuf.update({k: lot[k] for k in ("domaine_interne", "adresses_titulaire", "ids_envoi", "ecritures")})
+            neuf.update({k: lot[k] for k in ("adresses_titulaire", "ids_envoi", "ecritures")})
             return neuf
 
         for src in sources:

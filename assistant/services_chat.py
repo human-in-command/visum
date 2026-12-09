@@ -50,7 +50,23 @@ def chats_connus(con, personne_id):
             SELECT personne_id AS pid FROM canal_membre WHERE canal_id=? AND parti_le IS NULL AND personne_id IS NOT NULL
             UNION SELECT DISTINCT auteur_personne_id FROM message WHERE canal_id=? AND auteur_personne_id IS NOT NULL""",
                                                              (r["id"], r["id"]))})
+        if membre_inconnu(con, r["id"]):    # visum#144 : un compte sans fiche dans ce chat, ce n'est pas celui de la personne
+            r["membres"].append(INCONNU)
     return rows
+
+
+INCONNU = 0         # aucune fiche n'a cet id
+
+
+def membre_inconnu(con, canal_id):
+    """Un membre de ce chat, autre que le titulaire, a un compte noté mais pas de fiche (identité retirée)."""
+    from . import services_canal_membres
+    libres = depot.tous(con, "SELECT mail FROM canal_membre WHERE canal_id=? AND parti_le IS NULL AND personne_id IS NULL "
+                             "AND ref_compte IS NOT NULL", (canal_id,))
+    if not libres:
+        return False
+    moi = services_canal_membres.adresses_titulaire_en_base(con)
+    return any((r["mail"] or "").lower() not in moi for r in libres)
 
 
 def identites(con, personne_id):
@@ -404,7 +420,8 @@ def rattacher_chat_cree(con, ctx, canal, chat_id, titre, correspondance, membres
             else:
                 pid = next((c["personne_id"] for c in correspondance if ch._est(m, c.get("compte_id"), [c.get("mail")])), None)
             depot.inserer(con, "canal_membre", {"canal_id": cid, "personne_id": pid,
-                                                "mail": m.get("mail"), "nom": m.get("nom"), "attendu": 0, "vu_le": maintenant})
+                                                "mail": m.get("mail"), "nom": m.get("nom"), "attendu": 0, "vu_le": maintenant,
+                                                "ref_compte": m.get("compte_id")})
     return cid
 
 
@@ -456,7 +473,8 @@ def envoyer(con, args, ctx):
     if pseudo:      # membres relus APRÈS la création, avant de poster (connecteur) : rien ne part sur un écart
         membres_vus, attendus = None, []
     else:
-        membres_vus, attendus = se.membres_du_chat(conn, ctx, canal, cible, garde_membres)
+        membres_vus, attendus = se.membres_du_chat(conn, ctx, canal, cible, garde_membres,
+                                                   connus=se.comptes_des_membres(con, canal["id"]))
     maintenant = ctx.maintenant()
     demande = se.assembler_demande(
         mode, depot.reglage(con, "auto_suspendu", "0") == "1", cible,

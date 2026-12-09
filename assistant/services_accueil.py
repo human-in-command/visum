@@ -257,6 +257,8 @@ def cmd_accueil(con, args, ctx):
     lecons = depot.tous(con, "SELECT l.id, l.categorie, l.texte, l.parole_id, " + _COLONNES_PAROLE + " FROM lecon l "
                              "LEFT JOIN parole pa ON pa.id=l.parole_id WHERE l.statut='active' ORDER BY l.id")
     styles = depot.un(con, "SELECT COUNT(*) AS n FROM style_titulaire WHERE statut='propose' AND valide_au IS NULL")["n"]
+    from . import services_fusion       # visum#144 : suggestions « peut-être la même personne »
+    doublons = services_fusion.nombre_suggestions(con)
     from . import services_suivi        # visum#26 : the follow-up rules replace the urgency rules
     suivi_regles = services_suivi.lister(con)
     texte_role = role(titulaire(con)) + complement_local(ctx.conf, ctx.avertissements.append)
@@ -273,6 +275,7 @@ def cmd_accueil(con, args, ctx):
         **({"reveils_rates": [{"id": r["id"], "motif": r["motif"], "le": p(r["le"]),
                                "voir": "`%s wakeup show %d`" % (i18n.prog(), r["id"])} for r in rates]} if rates else {}),
         "a_traiter": _a_traiter(con),
+        **({"fiches_a_rapprocher": "%d (`%s person duplicates`)" % (doublons, i18n.prog())} if doublons else {}),
         "styles_a_valider": styles,
         "envois_incertains": [{"envoi": e["id"], "type": e["type"], "le": p(e["le"]), "canal": e["canal_id"],
                                "message": e["message_id"]} for e in incertains],

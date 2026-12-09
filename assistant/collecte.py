@@ -51,6 +51,7 @@ from .noyau import depot, noms, points, regles, suivi, temps, texte as mise_en_f
 from .noyau import emetteur as emetteur_mod
 from .noyau import reactions as reactions_mod
 from .noyau import lecture as lecture_mod
+from .noyau import membres as membres_mod
 from .noyau import triage as triage_mod
 
 DUREE_BOUCLE_MAX_S = 285            # 4 min 45 : la passe de 5 min suivante prend le relais (le flock évite tout chevauchement)
@@ -393,18 +394,6 @@ def _titulaire_id(con, lot):
     return lot["titulaire"]
 
 
-def _index_noms(con, lot):
-    if "noms" not in lot:
-        idx = {}
-        for r in depot.tous(con, "SELECT id, nom FROM personne WHERE archive_le IS NULL"):
-            idx.setdefault(noms.normaliser(r["nom"]), set()).add(r["id"])
-        for r in depot.tous(con, "SELECT a.personne_id AS id, a.alias_normalise AS a FROM personne_alias a "
-                                 "JOIN personne p ON p.id=a.personne_id WHERE p.archive_le IS NULL"):
-            idx.setdefault(r["a"], set()).add(r["id"])
-        lot["noms"] = idx
-    return lot["noms"]
-
-
 def _par_identite(con, type_, valeur):
     if not valeur:
         return None
@@ -413,43 +402,19 @@ def _par_identite(con, type_, valeur):
     return r["personne_id"] if r else None
 
 
-def _par_nom(con, lot, nom):
-    """Candidats par égalité normalisée stricte du nom ou d'un alias (jamais de proximité floue)."""
-    if not nom or not noms.normaliser(nom):
-        return set()
-    return set(_index_noms(con, lot).get(noms.normaliser(nom)) or ())
+def decider_rattachement(identifiants):
+    """Décision pure du rattachement d'un auteur : (voie, personne, identifiants à lui ajouter), visum#144.
 
-
-def domaine_de(adresse):
-    """Domaine (minuscules) d'une adresse mail, ou None."""
-    a = (adresse or "").strip().lower()
-    return a.rsplit("@", 1)[1] if "@" in a and a.rsplit("@", 1)[1] else None
-
-
-def decider_rattachement(canal_type, pid_identite, aad_connu, candidats_exacts, mail=None, domaine_interne=None,
-                         sans_mail=()):
-    """Décision pure du rattachement d'un auteur : ('identite', pid) | ('nom', pid) | ('creer', None).
-
-    Identité (mail ou compte_id connus) d'abord. Teams : par nom seulement si l'compte_id n'est dans aucune identité connue
-    ET qu'un seul candidat a exactement ce nom (égalité normalisée). Mail (ou source sans canal) : jamais par nom,
-    SAUF si l'adresse a exactement le domaine du titulaire (`domaine_interne`), qu'un seul candidat porte ce nom et que
-    ce candidat (dans `sans_mail`) n'a encore aucune identité mail ; une adresse d'un autre domaine ne rattache jamais
-    par le nom (règle de sécurité : un nom se copie, une adresse interne ne se forge pas)."""
-    if pid_identite is not None:
-        return "identite", pid_identite
-    candidats = set(candidats_exacts or ())
-    if canal_type == "conversation_mail" or canal_type is None:
-        d = domaine_de(mail)
-        if d and domaine_interne and d == domaine_interne.lower() and len(candidats) == 1:
-            pid = next(iter(candidats))
-            if pid in set(sans_mail or ()):
-                return "nom", pid
-        return "creer", None
-    if aad_connu:
-        return "creer", None
-    if len(candidats) == 1:
-        return "nom", next(iter(candidats))
-    return "creer", None
+    `identifiants` : [(type, valeur, personne qui le porte ou None)], le plus sûr d'abord (id de compte, puis adresse).
+    - ('identite', pid, libres) : la personne qui porte le premier identifiant connu ; elle reçoit ceux que personne ne
+      porte. Deux personnes différentes : rien ne passe de l'une à l'autre, c'est une suggestion (`noyau/fusion`).
+    - ('creer', None, tous) : aucun n'est connu -> une personne distincte, « à qualifier ».
+    - ('inconnu', None, []) : pas d'identifiant, donc personne. Un nom n'identifie jamais : au plus il suggère."""
+    if not identifiants:
+        return "inconnu", None, []
+    libres = [(t, v) for t, v, pid in identifiants if pid is None]
+    porteur = next((pid for _, _, pid in identifiants if pid is not None), None)
+    return ("creer" if porteur is None else "identite"), porteur, libres
 
 
 def _nature_de(con, pid):
@@ -457,20 +422,24 @@ def _nature_de(con, pid):
     return r["nature"] if r else "humain"
 
 
-def _lier_identites(con, pid, mail, compte_id, now):
-    """Ajoute l'identité observée si cette personne ne l'a pas déjà (quel que soit le système noté).
-    Rend les types ajoutés (l'adresse n'est écrite que dans `identite.valeur`, jamais dans l'historique)."""
-    ajoutes = []
-    for type_, valeur in (("mail", (mail or "").lower()), ("compte_id", compte_id or "")):
-        if not valeur:
-            continue
-        if depot.un(con, "SELECT id FROM identite WHERE personne_id=? AND type=? AND lower(valeur)=lower(?) "
-                         "AND valide_au IS NULL", (pid, type_, valeur)):
-            continue
-        depot.versionner(con, "identite", {"personne_id": pid, "systeme": registre.systeme(), "type": type_, "valeur": valeur},
-                         {}, le=now, par="code")
-        ajoutes.append(type_)
-    return ajoutes
+def _origine(con, lot, canal_id=None):
+    """(systeme, compte_id, espace_id) d'où vient ce qu'on lit (visum#144) : le compte du lot ; un lot sans compte
+    (rattrapage, réparation) : celui de la discussion."""
+    if lot.get("compte_id") is not None or canal_id is None:
+        return lot["systeme"], lot.get("compte_id"), lot.get("espace_id")
+    origines = lot.setdefault("origines", {})
+    if canal_id not in origines:
+        r = depot.un(con, "SELECT systeme, compte_id, espace_id FROM canal WHERE id=?", (canal_id,))
+        origines[canal_id] = (r["systeme"], r["compte_id"], r["espace_id"]) if r else (lot["systeme"], None, None)
+    return origines[canal_id]
+
+
+def _lier_identites(con, lot, pid, identifiants, now, canal_id=None):
+    """Ajoute à la personne les identifiants [(type, valeur)], avec le système et le compte où ils ont été vus."""
+    systeme, compte, espace = _origine(con, lot, canal_id)
+    for type_, valeur in identifiants:
+        depot.versionner(con, "identite", {"personne_id": pid, "systeme": systeme, "compte_id": compte,
+                                           "espace_id": espace, "type": type_, "valeur": valeur}, {}, le=now, par="code")
 
 
 def _slug_libre(con, base):
@@ -482,57 +451,64 @@ def _slug_libre(con, base):
     return slug
 
 
-def _creer_personne(con, lot, nom, mail, compte_id, now):
+def _creer_personne(con, lot, nom, mail, compte_id, now, identifiants=None, canal_id=None):
+    """Crée une personne « à qualifier » avec ses identifiants ([(type, valeur)] ; à défaut l'adresse et l'id de compte)."""
     nature = nature_auteur(nom, mail, compte_id)
     base = noms.slug(nom) if nom else ""
     if not base and mail:
         base = noms.slug(mail.split("@")[0].replace(".", " ").replace("_", " "))
     pid = depot.inserer(con, "personne", {"slug": _slug_libre(con, base), "nom": nom or mail or base,
                                           "nature": nature, "est_titulaire": 0}, par="code", tracer=True)
-    _lier_identites(con, pid, mail, compte_id, now)
+    if identifiants is None:
+        identifiants = _identifiants(mail, compte_id)
+    _lier_identites(con, lot, pid, identifiants, now, canal_id)
     depot.versionner(con, "confiance", {"personne_id": pid},
                      {"niveau": "a_qualifier", "raison": i18n.t("msg.collecte.created_unknown_author"), "source": "observe"},
                      le=now, par="code")
-    if nom:
-        _index_noms(con, lot).setdefault(noms.normaliser(nom), set()).add(pid)
     lot["creees"].add(pid)
     return pid, nature
 
 
-def rattacher_auteur(con, lot, nom, mail, compte_id, now, creer=True, canal_type=None):
-    """(personne_id|None, cree: bool, nature|None) : identité (mail, compte_id) -> nom exact (Teams seulement)
-    -> création `a_qualifier`. `canal_type` None est traité comme un mail (aucun rapprochement par nom)."""
-    if not (nom or mail or compte_id):
-        return None, False, None
-    cle = (mail or "").lower() or compte_id or noms.normaliser(nom)
+def _identifiants(mail, compte_id, application_id=None):
+    """Identifiants certains d'un auteur, le plus sûr d'abord : [(type, valeur)] (pur)."""
+    return [(t, v) for t, v in (("compte_id", compte_id), ("application_id", application_id),
+                                ("mail", (mail or "").strip().lower())) if v]
+
+
+def _lien_a_confirmer(con, lot, identifiant):
+    """Cet identifiant (type, valeur) a été rattaché par le nom seul et l'agent ne l'a pas confirmé : il désigne toujours sa
+    personne, sans lui en apporter d'autres (visum#144)."""
+    if "liens_a_confirmer" not in lot:
+        from . import services_identites
+        lot["liens_a_confirmer"] = services_identites.a_confirmer(con)
+    ids = lot["liens_a_confirmer"]
+    if not ids:
+        return False
+    r = depot.un(con, "SELECT id FROM identite WHERE type=? AND lower(valeur)=lower(?) AND valide_au IS NULL "
+                      "ORDER BY id DESC LIMIT 1", identifiant)
+    return bool(r) and r["id"] in ids
+
+
+def rattacher_auteur(con, lot, nom, mail, compte_id, now, creer=True, application_id=None, canal_id=None):
+    """(personne_id|None, cree: bool, nature|None) : par un identifiant certain (id de compte ou d'application, adresse),
+    jamais par le nom (visum#144) ; inconnu -> création `a_qualifier`. `canal_id` : la discussion où on l'a vu."""
+    identifiants = _identifiants(mail, compte_id, application_id)
+    if not identifiants:
+        return None, False, (nature_auteur(nom, mail, compte_id) if nom else None)
+    cle = tuple(identifiants)
     if cle in lot["auteurs"]:
         pid = lot["auteurs"][cle]
         return pid, pid in lot["creees"], _nature_de(con, pid)
-    pid_aad = _par_identite(con, "compte_id", compte_id)
-    pid_id = _par_identite(con, "mail", mail) or pid_aad
-    candidats = _par_nom(con, lot, nom) if pid_id is None else set()
-    domaine = lot.get("domaine_interne")
-    sans_mail = {c for c in candidats if not depot.un(
-        con, "SELECT id FROM identite WHERE personne_id=? AND type='mail' AND valide_au IS NULL", (c,))}
-    voie, pid = decider_rattachement(canal_type, pid_id, pid_aad is not None, candidats, mail, domaine, sans_mail)
-    cree = False
+    voie, pid, libres = decider_rattachement([(t, v, _par_identite(con, t, v)) for t, v in identifiants])
     if voie == "identite":
-        _lier_identites(con, pid, mail, compte_id, now)    # identité exacte : on complète l'autre
-    elif voie == "nom":
-        # rattachement par le nom : on enregistre l'identité observée pour que la suite passe par l'id.
-        # Teams : l'compte_id (et le mail seulement s'il est du domaine interne et que la personne n'en a pas) ;
-        # mail : le mail (décision déjà prise sur le domaine).
-        mail_ok = domaine_de(mail) == (domaine or "").lower() and domaine_de(mail) is not None and pid in sans_mail
-        for type_ in _lier_identites(con, pid, mail if mail_ok else None, compte_id, now):
-            depot.historiser(con, "personne", pid, "identite_rattachee", None, "graph:" + type_, par="code")
-    elif voie == "creer":
-        pid = None
-        if creer:
-            pid, _ = _creer_personne(con, lot, nom, mail, compte_id, now)
-            cree = True
-    if pid is not None:
-        lot["auteurs"][cle] = pid
-    return pid, cree, (_nature_de(con, pid) if pid is not None else None)
+        if libres and not _lien_a_confirmer(con, lot, next(x for x in identifiants if x not in libres)):
+            _lier_identites(con, lot, pid, libres, now, canal_id)
+    elif creer:
+        pid, _ = _creer_personne(con, lot, nom, mail, compte_id, now, identifiants, canal_id)
+    if pid is None:
+        return None, False, None
+    lot["auteurs"][cle] = pid
+    return pid, voie == "creer", _nature_de(con, pid)
 
 
 def _groupes_de(con, lot, pid):
@@ -603,35 +579,36 @@ def _canal(con, lot, ref, c, now):
 
 
 def rattacher_membres(con, lot, canal_id, membres, now, canal_type=None):
-    """Écrit `canal_membre` AVEC la personne (lot N11) : identité (mail, compte_id) -> nom exact (Teams, comme pour un auteur)
-    -> création `a_qualifier` dans un chat 1-à-1 (l'interlocuteur est forcément quelqu'un). Les adresses du titulaire le
-    rattachent au titulaire. Un membre déjà connu mais sans personne est rattaché à cette occasion (réparation à l'usage)."""
-    connus = {}
-    for r in depot.tous(con, "SELECT id, mail, nom, personne_id FROM canal_membre WHERE canal_id=? AND parti_le IS NULL",
-                        (canal_id,)):
-        connus[(r["mail"] or "").lower() or noms.normaliser(r["nom"])] = r
+    """Écrit `canal_membre` AVEC la personne (lot N11) : par identifiant (adresse, id de compte), jamais par le nom
+    (visum#144) -> création `a_qualifier` dans un chat 1-à-1 (l'interlocuteur est forcément quelqu'un). Les adresses du
+    titulaire le rattachent au titulaire. Un membre déjà connu mais sans personne, ou dont l'id de compte n'était pas noté,
+    est complété à cette occasion (réparation à l'usage). Une adresse que la source ne garantit pas (`mail_certain` faux)
+    est notée sur le membre, sans identifier personne."""
+    lignes = depot.tous(con, "SELECT id, mail, nom, personne_id, ref_compte FROM canal_membre WHERE canal_id=? "
+                             "AND parti_le IS NULL ORDER BY id", (canal_id,))
     adresses = lot.get("adresses_titulaire") or ()
     for m in membres:
-        mail = (m.get("mail") or "").lower()
-        cle = mail or noms.normaliser(m.get("nom"))
-        if not cle:
+        compte = m.get("compte_id") or None
+        if not (compte or (m.get("mail") or "").strip() or noms.normaliser(m.get("nom"))):
             continue
-        deja = connus.get(cle)
-        if deja is not None and deja["personne_id"] is not None:
+        deja = membres_mod.ligne_du_membre(lignes, m)
+        if deja is not None and deja["personne_id"] is not None and (deja["ref_compte"] or not compte):
             con.execute("UPDATE canal_membre SET vu_le=? WHERE id=?", (now, deja["id"]))
             continue
+        mail = (m.get("mail") or "").strip().lower() if m.get("mail_certain", True) else ""
         if mail and mail in adresses:
             pid = _titulaire_id(con, lot)
         else:
-            creer = canal_type == "chat_1a1" and bool(adresses) and bool(mail or m.get("compte_id"))
-            pid, _, _ = rattacher_auteur(con, lot, m.get("nom"), m.get("mail"), m.get("compte_id"), now, creer=creer,
-                                         canal_type=canal_type)
+            creer = canal_type == "chat_1a1" and bool(adresses) and (deja is None or deja["personne_id"] is None)
+            pid, _, _ = rattacher_auteur(con, lot, m.get("nom"), mail, compte, now, creer=creer, canal_id=canal_id)
         if deja is not None:
-            con.execute("UPDATE canal_membre SET vu_le=?, personne_id=COALESCE(?, personne_id) WHERE id=?",
-                        (now, pid, deja["id"]))
+            con.execute("UPDATE canal_membre SET vu_le=?, personne_id=COALESCE(personne_id, ?), "
+                        "ref_compte=COALESCE(ref_compte, ?) WHERE id=?", (now, pid, compte, deja["id"]))
+            deja.update(personne_id=deja["personne_id"] or pid, ref_compte=deja["ref_compte"] or compte)
             continue
-        depot.inserer(con, "canal_membre", {"canal_id": canal_id, "personne_id": pid, "mail": m.get("mail"),
-                                            "nom": m.get("nom"), "attendu": 0, "vu_le": now})
+        ligne = {"canal_id": canal_id, "personne_id": pid, "mail": m.get("mail"), "nom": m.get("nom"), "attendu": 0,
+                 "vu_le": now, "ref_compte": compte}
+        lignes.append(dict(ligne, id=depot.inserer(con, "canal_membre", ligne)))
 
 
 def _canal_agenda(con, lot, now):
@@ -649,7 +626,7 @@ def _ecrit_par_nous(con, gid, now, minutes=15):
     return bool(le) and temps.analyser(now) - temps.analyser(le) < timedelta(minutes=minutes)
 
 
-def _ecrire_champs_agenda(con, lot, eid, ev, now):
+def _ecrire_champs_agenda(con, lot, eid, ev, now, canal_id=None):
     """Champs d'agenda du lot N10 et participants (remplacés) d'un événement déjà en base."""
     con.execute("UPDATE evenement SET reponse_titulaire=?, est_organisateur=?, montre_comme=?, toute_journee=?, "
                 "type_evenement=?, signature_agenda=?, bloc=MAX(bloc, ?), agenda_id=?, agenda_nom=? WHERE id=?",
@@ -659,7 +636,7 @@ def _ecrire_champs_agenda(con, lot, eid, ev, now):
     con.execute("DELETE FROM evenement_participant WHERE evenement_id=?", (eid,))
     for p in ev.get("participants") or []:
         ppid, _, _ = rattacher_auteur(con, lot, p.get("nom"), p.get("mail"), None, now, creer=False,
-                                    canal_type="conversation_mail")
+                                      canal_id=canal_id)
         depot.inserer(con, "evenement_participant", {"evenement_id": eid, "personne_id": ppid, "nom": p.get("nom"),
                                                      "mail": p.get("mail"), "reponse": p.get("reponse"),
                                                      "role": p.get("role")})
@@ -687,13 +664,13 @@ def _enregistrer_evenement(con, lot, ev, now, amorce, infos):
                     "espace_id=COALESCE(espace_id, ?) WHERE id=?",
                     (now, canal_ag_id, compte_id, espace_id, ligne["id"]))
         if ligne["signature_agenda"] != ev.get("signature_agenda"):
-            _ecrire_champs_agenda(con, lot, ligne["id"], ev, now)
+            _ecrire_champs_agenda(con, lot, ligne["id"], ev, now, canal_ag_id)
         return "inchange"
     changement = "modifie" if ligne else "nouveau"
     if not ligne and ev.get("changement") == "inchange":
         changement = "inchange"                 # connu du curseur, pas de la base : on enregistre sans rien signaler
     pid, _, _ = rattacher_auteur(con, lot, ev.get("organisateur_nom"), ev.get("organisateur_mail"), None, now, creer=False,
-                                canal_type="conversation_mail")
+                                 canal_id=canal_ag_id)
     valeurs = {"ical_uid": ev.get("ical_uid"), "sujet": ev.get("sujet"), "debut": ev.get("debut"), "fin": ev.get("fin"),
                "organisateur_id": pid, "organisateur_nom": ev.get("organisateur_nom"),
                "en_ligne": int(bool(ev.get("en_ligne"))), "annule": int(bool(ev.get("annule"))),
@@ -706,7 +683,7 @@ def _enregistrer_evenement(con, lot, ev, now, amorce, infos):
         valeurs["ref_evenement"] = gid
         eid = depot.inserer(con, "evenement", valeurs)
         depot.lier(con, "evenement", eid, lot["systeme"], "event_id", gid)
-    _ecrire_champs_agenda(con, lot, eid, ev, now)
+    _ecrire_champs_agenda(con, lot, eid, ev, now, canal_ag_id)
     con.execute("UPDATE evenement SET vu_le=? WHERE id=?", (now, eid))
     if amorce or changement == "inchange":
         return changement
@@ -773,9 +750,9 @@ def corriger_emetteurs_envoyes(con):
           AND (emetteur IS NULL OR emetteur<>'assistant')""").rowcount
 
 
-def enregistrer_destinataires(con, lot, message_id, destinataires, now, creer=False):
+def enregistrer_destinataires(con, lot, message_id, destinataires, now, creer=False, canal_id=None):
     """Destinataires (to/cc) d'un mail dans `message_destinataire` (lot N9) ; idempotent (index unique). Rattachés comme
-    des auteurs de mail (jamais par le nom seul pour une adresse externe) ; `creer` : les inconnus sont créés
+    des auteurs de mail (par l'adresse, jamais par le nom) ; `creer` : les inconnus sont créés
     « à qualifier » (mails ENVOYÉS par le titulaire seulement : on ne crée pas une personne par adresse en copie d'un reçu).
     Rend le nombre de lignes ajoutées."""
     ajoutes = 0
@@ -786,7 +763,7 @@ def enregistrer_destinataires(con, lot, message_id, destinataires, now, creer=Fa
         # (`noyau/inventaire.agreger`), et on ne crée jamais sa fiche ici.
         est_titulaire = (d.get("mail") or "").lower() in (lot.get("adresses_titulaire") or ())
         pid, _, _ = rattacher_auteur(con, lot, d.get("nom"), d.get("mail"), None, now, creer=creer and not est_titulaire,
-                                     canal_type="conversation_mail")
+                                     canal_id=canal_id)
         cur = con.execute("INSERT OR IGNORE INTO message_destinataire (message_id, personne_id, nom, mail, role) "
                           "VALUES (?,?,?,?,?)", (message_id, pid, d.get("nom"), (d.get("mail") or "").lower() or None, d["role"]))
         ajoutes += cur.rowcount
@@ -832,7 +809,8 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
         pid, cree, nature = None, False, "humain"
     else:
         pid, cree, nature = rattacher_auteur(con, lot, m.get("auteur_nom"), m.get("auteur_mail"),
-                                             m.get("auteur_compte_id"), now, canal_type=canal_type)
+                                             m.get("auteur_compte_id"), now,
+                                             application_id=m.get("auteur_application_id"), canal_id=canal_id)
     sujet_id, dossier_id = _rattachement_canal(con, lot, canal_id)
     dossier = depot.un(con, "SELECT * FROM dossier WHERE id=?", (dossier_id,)) if dossier_id else None
     if notes:
@@ -878,7 +856,8 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
                                      "type": img.get("type"), "taille": img.get("taille"), "genre": "image"})
     depot.lier(con, "message", mid, registre.systeme(), "message_id", gid)
     if m.get("destinataires"):
-        enregistrer_destinataires(con, lot, mid, m["destinataires"], now, creer=de_titulaire and canal_type == "conversation_mail")
+        enregistrer_destinataires(con, lot, mid, m["destinataires"], now, creer=de_titulaire and canal_type == "conversation_mail",
+                                  canal_id=canal_id)
     compte["inseres"] += 1
     if clos_raison:
         depot.ajouter_etat(con, "message_statut", "message_id", mid, "clos", par="code", raison=clos_raison, le=now)
@@ -1028,7 +1007,7 @@ def _section_message(canal_type):
     return "mails" if canal_type == "conversation_mail" else "chats"
 
 
-_CACHES_LOT = ("auteurs", "creees", "noms", "groupes", "canaux", "rattachement", "sans_rattachement")
+_CACHES_LOT = ("auteurs", "creees", "groupes", "canaux", "rattachement", "sans_rattachement")
 
 
 def _sous_savepoint(con, lot, nom, fonction):
@@ -1293,18 +1272,6 @@ def niveau_message(con, lot, carac, defaut):
     """Niveau de suivi d'un message à la collecte (visum#26) : la règle qui s'applique, sinon `defaut` (les
     valeurs par défaut du code, `suivi.niveau_defaut`). -> {niveau, regle}"""
     return suivi.resoudre(lot.get("regles_suivi") or (), carac, defaut)
-
-
-def _domaine_interne(connecteur):
-    """Domaine de l'adresse du titulaire (`connecteur.moi()["mail"]`), None si on ne peut pas le savoir. Un connecteur
-    peut dire le sien (`domaine_interne()` : aucun pour une boîte grand public)."""
-    try:
-        propre = getattr(connecteur, "domaine_interne", None)
-        if callable(propre):
-            return propre()
-        return domaine_de((connecteur.moi() or {}).get("mail"))
-    except Exception:
-        return None
 
 
 def adresses_titulaire(connecteur):
@@ -1766,7 +1733,6 @@ def _transaction_lot(con, ctx, connecteur, resultat, erreur, mode, a_sec, passe_
                                                     "mode": "a_sec" if a_sec else mode})
         depot.expirer_mandats_echus(con, now)   # l'expiration par le temps s'écrit ici (et à l'envoi), jamais à la lecture
         lot = _nouveau_lot(con, systeme, now, passe_id, compte_id=compte_id, espace_id=espace_id)
-        lot["domaine_interne"] = _domaine_interne(connecteur) if resultat is not None else None
         lot["adresses_titulaire"] = adresses_titulaire(connecteur) if resultat is not None else set()
         if lot["adresses_titulaire"]:
             existantes = {a for a in (depot.reglage(con, "adresses_titulaire", "") or "").split(",") if a}

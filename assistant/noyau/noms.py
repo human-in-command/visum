@@ -78,3 +78,9 @@ def _distance_relative(a, b):
 def slug(nom):
     """« Camille Dupré » -> « camille-dupre » (même forme que les fichiers de fiches)."""
     return normaliser(nom).replace(" ", "-")
+
+
+def homonymes(nom, porteurs, sauf=None):
+    """Ids des personnes qui portent exactement ce nom (ou cet alias), autres que `sauf`. `porteurs` : [{id, nom}]."""
+    n = normaliser(nom)
+    return sorted({p["id"] for p in porteurs if n and p["id"] != sauf and normaliser(p["nom"]) == n})
