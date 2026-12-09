@@ -14,7 +14,9 @@ How a change moves from an issue to `main` and then to GitHub. External contribu
   ```
 
 - Before creating or editing any public GitHub issue or pull request, check the exact title and body with `tools/leak_gate.py text` (see [Leak Gate](#leak-gate)).
-- Every issue belongs on the organization's [Roadmap project](https://github.com/orgs/human-in-command/projects/1). Issues opened from the web forms are added automatically; from the CLI, pass the project explicitly: `gh issue create --project Roadmap …`. Closing an issue moves it to *Done* on its own.
+- Issues hold confirmed bugs and the topics the owner has accepted, nothing else. Ideas from the community go to [Discussions → Ideas](https://github.com/human-in-command/visum/discussions/categories/ideas); ideas from maintainers and agents are put to the owner first, outside GitHub, and only an accepted one becomes an issue.
+- Every issue belongs on the [Visum project](https://github.com/orgs/human-in-command/projects/3). Nothing is added to it automatically: from the CLI, pass the project explicitly (`gh issue create --project Visum …`). Closing an issue moves it to *Done* on its own.
+- A study carries the `study` label: it measures and reports, and opens no branch and no pull request until the owner decides.
 
 ## Agentic Workflow: One Batch, One Worktree
 
