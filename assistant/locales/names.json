@@ -1108,6 +1108,7 @@
   "regle_mode_id": "mode_rule_id",
   "regle_urgence": "urgency_rule",
   "regle_urgence_id": "urgency_rule_id",
+  "regle_suivi": "follow_rule",
   "regles": "rules",
   "regles_suivi": "follow_rules",
   "regles_urgence": "urgency_rules",

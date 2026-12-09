@@ -703,13 +703,13 @@ def _enregistrer_evenement(con, lot, ev, now, amorce, infos):
                                     "type": typ, "canal_type": "agenda", "compte_id": compte_id}, None)
     if res["regle"] is None or res["niveau"] not in ("urgent", "checkpoint"):
         return changement
-    u = {"urgence": suivi.urgence_de(res), "regle_urgence_id": res["regle"].get("regle_urgence_id")}
+    u = {"urgence": suivi.urgence_de(res), "regle_suivi_id": suivi.regle_d_urgence(res)}     # visum#137
     canal_id, canal_type = _canal_agenda(con, lot, now)
     mid = depot.inserer(con, "message", {
         "canal_id": canal_id, "ref_message": "evt:%s:%s" % (gid, ev["signature"]), "auteur_personne_id": pid,
         "auteur_nom": ev.get("organisateur_nom"), "auteur_mail": ev.get("organisateur_mail"), "de_titulaire": 0,
         "recu_le": ev.get("modifie_source_le") or now, "objet": objet, "corps_texte": corps, "a_pieces": 0,
-        "urgence": u["urgence"], "regle_urgence_id": u["regle_urgence_id"], "statut": "nouveau",
+        "urgence": u["urgence"], "regle_suivi_id": u["regle_suivi_id"], "statut": "nouveau",
         "passe_id": lot["passe_id"]})
     depot.ajouter_etat(con, "message_statut", "message_id", mid, "nouveau", par="code", raison="collecte (agenda)", le=now)
     infos.append({"id": mid, "canal_id": canal_id, "canal_type": canal_type, "urgence": u["urgence"],
@@ -829,7 +829,7 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
     if not clos_raison and not notes and not nue:
         niveau = _niveau_entrant(con, lot, m, canal_id, canal_type, pid, cree, nature, sujet_id, now)
         urgence = suivi.urgence_de(niveau)
-        regle_id = niveau["regle"].get("regle_urgence_id") if niveau["regle"] else None
+        regle_id = suivi.regle_d_urgence(niveau)        # visum#137
         if dossier:
             relance = regles.echeance_relance({"statut": "nouveau", "recu_le": m["recu_le"]}, dossier, now)
     repond = None
@@ -842,7 +842,7 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
         "auteur_nom": auteur_nom, "auteur_mail": m.get("auteur_mail"), "de_titulaire": int(de_titulaire),
         "emetteur": emetteur, "recu_le": m["recu_le"], "objet": m.get("objet"), "corps_texte": m.get("corps_texte"),
         "a_pieces": int(bool(m.get("a_pieces"))), "sujet_id": sujet_id, "dossier_id": dossier_id,
-        "sujet_source": "herite" if sujet_id is not None else None, "urgence": urgence, "regle_urgence_id": regle_id, "statut": "nouveau", "echeance_relance": relance,
+        "sujet_source": "herite" if sujet_id is not None else None, "urgence": urgence, "regle_suivi_id": regle_id, "statut": "nouveau", "echeance_relance": relance,
         "passe_id": lot["passe_id"], "source_class": classe_source_stockee(m.get("classe_source")),
         "meeting_response": reponse_reunion})
     depot.ajouter_etat(con, "message_statut", "message_id", mid, "nouveau", par="code", raison="collecte", le=now)

@@ -20,6 +20,9 @@ OPTIONS_AXE = (("personne", "sender"), ("changement", "event_change"), ("discuss
 def regles_actives(con):
     """The active follow rules, plus the topic perimeter `ne_pas_traiter` read as implicit `mute` rules."""
     regles = depot.tous(con, "SELECT * FROM follow_rule WHERE valide_au IS NULL ORDER BY id")
+    if any(r.get("remplace_id") for r in regles):
+        parents = {r["id"]: r["remplace_id"] for r in depot.tous(con, "SELECT id, remplace_id FROM follow_rule")}
+        regles = [dict(r, remplacees=suivi.lignee(r["id"], parents)) for r in regles]
     sujets = [r["id"] for r in depot.tous(con, "SELECT id FROM sujet WHERE perimetre='ne_pas_traiter'")]
     return regles + suivi.regles_implicites(sujets)
 
@@ -121,6 +124,11 @@ def retirer(con, ctx, rid, parole):
         depot.clore(con, "follow_rule", rid, maintenant)
         depot.historiser(con, "follow_rule", rid, "valide_au", None, maintenant, ctx.par, parole_id)
     return {"retiree": _une(con, rid)}
+
+
+def regle_du_message(con, m):
+    """The follow-up rule that gave `m` its urgency, as shown (`valide_au` when it has ended), or None (visum#137)."""
+    return _une(con, m["regle_suivi_id"]) if m.get("regle_suivi_id") is not None else None
 
 
 def _une(con, rid):
