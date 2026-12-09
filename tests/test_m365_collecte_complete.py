@@ -206,6 +206,9 @@ class TestCollectionBound(unittest.TestCase):
 
 class TestLeavingJunk(unittest.TestCase):
     """A mail taken out of junk keeps its old date and gets a new id."""
+    def setUp(self):
+        graph.reinitialiser_statistiques()      # a 429 counted by another test would stop the pass
+
     def mails(self, *plus):
         return [mail(n) for n in range(10, 20)] + list(plus)
 
@@ -335,6 +338,9 @@ class Fil:
 
 class TestChatBacklog(unittest.TestCase):
     """More than 100 new messages in one chat: the next passes resume where the read stopped."""
+    def setUp(self):
+        graph.reinitialiser_statistiques()      # a 429 counted by another test would stop the pass
+
     VU = ["2026-11-02T10:00:00Z", "k"]
 
     def passe(self, fil, chats):
