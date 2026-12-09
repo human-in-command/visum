@@ -148,6 +148,18 @@ def inspecter_piece(chemin, extensions, home=None, avec_contenu=True):
             "sha256": mp.sha256_octets(octets) if octets is not None else None, "mime": mime}, octets, []
 
 
+def lire_texte_fichier(chemin, home=None):
+    """The text of a `--file`, under the path rules of an attachment (visum#138): a file in a forbidden folder, a link or
+    a secret-looking name is refused (Refus); the caller's usage error covers a missing or non UTF-8 file (OSError,
+    ValueError)."""
+    absolu = os.path.abspath(os.path.expanduser(str(chemin)))
+    if not os.path.lexists(absolu):
+        raise FileNotFoundError(i18n.t("msg.mail.file_not_found"))
+    _, octets, refus = inspecter_piece(absolu, (), home)
+    _refus_dur(refus)
+    return octets.decode("utf-8").replace("\r\n", "\n")
+
+
 def inspecter_pieces(chemins, extensions, home=None):
     """Toutes les pièces -> (infos, contenus {nom: octets}, refus). Un nom de fichier en double est refusé."""
     infos, contenus, refus = [], {}, []

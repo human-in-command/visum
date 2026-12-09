@@ -801,10 +801,10 @@ def _texte(args):
     if args.get("texte") is not None and args.get("fichier"):
         raise ErreurUsage(i18n.t("msg.services_preflight.text_or_file"))
     if args.get("fichier"):
+        from . import services_mail
         try:
-            with open(args["fichier"], encoding="utf-8") as f:
-                return f.read()
-        except OSError as e:
+            return services_mail.lire_texte_fichier(args["fichier"])
+        except (OSError, ValueError) as e:
             raise ErreurUsage(i18n.t("msg.services_preflight.file_unreadable", erreur=e))
     return args.get("texte") or ""
 

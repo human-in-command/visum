@@ -272,10 +272,10 @@ def _texte_arg(args):
     if args.get("texte") and args.get("fichier"):
         raise ErreurUsage(i18n.t("msg.services_envoi.text_or_file"))
     if args.get("fichier"):
+        from . import services_mail
         try:
-            with open(args["fichier"], encoding="utf-8") as f:
-                return f.read().strip()
-        except OSError as e:
+            return services_mail.lire_texte_fichier(args["fichier"]).strip()
+        except (OSError, ValueError) as e:
             raise ErreurUsage(i18n.t("msg.services_envoi.file_unreadable", erreur=e))
     return (args.get("texte") or "").strip()
 
