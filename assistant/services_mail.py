@@ -705,26 +705,41 @@ def cmd_mail(con, args, ctx, operation):
     ref_envoyee = (res or {}).get("ref_message")
     se._journaliser(ctx, se._chemin_journal(), maintenant, type_journal, cible_journal, ref_parole, texte)
     rafale_close = []
+    refuses = list((res or {}).get("destinataires_refuses") or [])      # visum#140 : parti, mais pas pour tous
+    statut, raison = statut_apres_envoi(envoi_id, operation, refuses)
     with depot.transaction(con):
         con.execute("UPDATE envoi SET ref_message=?, http=?, le=? WHERE id=?",
                     (ref_envoyee, (res or {}).get("http") or 202, maintenant, envoi_id))
         if prop:
             depot.modifier(con, "proposition", prop["id"], {"action": "envoye", "etat": "envoyee"}, par=ctx.par)
         if message:
-            depot.ajouter_etat(con, "message_statut", "message_id", message["id"], "envoye", par=ctx.par,
-                               raison=i18n.t("msg.services_mail.status_reason_sent", id=envoi_id, operation=operation), le=maintenant)
+            depot.ajouter_etat(con, "message_statut", "message_id", message["id"], statut, par=ctx.par,
+                               raison=raison, le=maintenant)
             if operation == "repondre" or prop is not None:
                 rafale_close = se.clore_rafale_envoi(
                     con, ctx, canal["id"], message["id"], envoi_id, prop["id"] if prop else None, maintenant
                 )
         if ref_envoyee:
             depot.lier(con, "envoi", envoi_id, registre.systeme(), "message", ref_envoyee)
+        if refuses:
+            depot.historiser(con, "envoi", envoi_id, "destinataires_refuses", None, ", ".join(refuses), par=ctx.par)
+    if refuses:
+        resume["destinataires_refuses"] = refuses
+        ctx.avertir(i18n.t("msg.services_mail.partial_refusal", id=envoi_id, adresses=", ".join(refuses)))
     resume.update({"envoye": True, "envoi_id": envoi_id, "http": (res or {}).get("http"), "parole": ref_parole,
-                   "message_statut": "envoye" if message else None, "journal": se._chemin_journal(),
+                   "message_statut": statut if message else None, "journal": se._chemin_journal(),
                    "verification_brouillon": (res or {}).get("verification")})
     if rafale_close:
         resume["messages_clos_rafale"] = rafale_close
     return resume
+
+
+def statut_apres_envoi(envoi_id, operation, refuses):
+    """(statut du mail d'origine, raison) après un envoi (pur). Refusé pour une partie des destinataires : le mail reste à
+    traiter, quelqu'un ne l'a pas reçu."""
+    if refuses:
+        return "a_repondre", i18n.t("msg.services_mail.status_reason_partial", id=envoi_id)
+    return "envoye", i18n.t("msg.services_mail.status_reason_sent", id=envoi_id, operation=operation)
 
 
 def _deposer_brouillon(con, ctx, conn, operation, message, calc, objet, html, texte, pieces, origine, noirs, autorisation,
