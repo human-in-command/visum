@@ -1,3 +1,3 @@
 """Visum — Local-first, guardrailed multi-channel CLI for AI personal assistants."""
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
