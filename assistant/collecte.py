@@ -337,14 +337,15 @@ def doit_signer(dernier_signe, maintenant, echecs_consecutifs, delai_min=FUSION_
     return (temps.analyser(maintenant) - temps.analyser(dernier_signe)).total_seconds() >= delai_min * 60
 
 
-def reveils_a_resigner(reveils, maintenant, en_creneau=True, maximum=RESIGNES_PAR_PASSE):
+def reveils_a_resigner(reveils, maintenant, en_creneau=True, maximum=RESIGNES_PAR_PASSE, point_ouvert=False):
     """The unacknowledged wake-ups to signal again at this pass (pure, visum#127): most important reason first, then the
     most recent. `reveils`: id, motif, le, notify_ok, dernier_signe, echecs (in a row), reussites (delivered signals),
-    nouveaux (its messages nobody has handled), actuel (it carries the latest checkpoint or the latest health alert).
+    nouveaux (its messages nobody has handled), urgent_ouvert (one of them is urgent and its space is open), actuel (it carries the latest checkpoint or the latest health alert).
 
     - A wake-up with nothing left to say (messages handled, older checkpoint or alert) is left alone.
     - Not delivered: retried, spaced by `doit_signer`. Delivered but not acknowledged: reminded after 1 h, then 2, 4…
-    - Outside the window: the owner's own messages, and a failure less than an hour old (as before).
+    - Outside the window: the owner's own messages, a failure less than an hour old, an urgent message whose space is
+      open (visum#143), and a checkpoint inside its space's window (`point_ouvert`).
     - Never signalled: another process may be doing it right now, so it counts from its creation."""
     dus = []
     for r in reveils:
@@ -352,7 +353,8 @@ def reveils_a_resigner(reveils, maintenant, en_creneau=True, maximum=RESIGNES_PA
             continue
         remis = r.get("notify_ok") == 1
         age_min = (temps.analyser(maintenant) - temps.analyser(r["le"])).total_seconds() / 60
-        if not (en_creneau or r["motif"] == "titulaire" or (not remis and age_min < OUVERT_MAX_MIN)):
+        if not (en_creneau or r["motif"] == "titulaire" or r.get("urgent_ouvert")
+                or (point_ouvert and r["motif"] == "point") or (not remis and age_min < OUVERT_MAX_MIN)):
             continue
         if remis:
             delai = min(RAPPEL_MAX_MIN, RAPPEL_MIN * 2 ** min(max(0, (r.get("reussites") or 1) - 1), 10))
@@ -1413,6 +1415,21 @@ def horaire_passe(con, ctx, compte_id):
     return points.resoudre(r["slug"], r["espace"]), (debut, fin, jo)
 
 
+def canaux_ouverts(con, ctx, now, canal_ids, compte_id=None):
+    """The conversations, among `canal_ids`, whose space is open now (visum#143). A conversation without an account
+    follows the account of the pass."""
+    sortie, ouverts = set(), {}
+    for cid in canal_ids:
+        r = depot.un(con, "SELECT compte_id FROM canal WHERE id=?", (cid,))
+        compte = (r and r["compte_id"]) or compte_id
+        if compte not in ouverts:
+            debut, fin, ouvres = horaire_passe(con, ctx, compte)[1]
+            ouverts[compte] = temps.en_creneau(temps.analyser(now), debut, fin, jours_ouvres_seulement=ouvres)
+        if ouverts[compte]:
+            sortie.add(cid)
+    return sortie
+
+
 def _reveil_abouti(famille):
     """SQL condition on `reveil r`: the agent did get it (signal delivered, or acknowledged). A failed wake-up signalled
     nothing: its messages stay in the checkpoint (visum#127). A shadow wake-up is never signalled, so it counts as is."""
@@ -1627,7 +1644,7 @@ def _emettre_plan(con, plan, ouvert, now, famille, point, signer, titulaire_ouve
     return rapport, a_signer
 
 
-def _resigner(con, now, famille, deja, en_creneau):
+def _resigner(con, ctx, now, famille, deja, en_creneau, point_ouvert, compte_id=None):
     """The unacknowledged wake-ups to signal again (`reveils_a_resigner`), besides those this pass already handles
     (`deja`: ids). Returns (report lines, [(reveil_id, motif)]). Nothing is created."""
     depuis = temps.vers_utc_iso(temps.analyser(now) - timedelta(days=RESIGNE_JOURS))
@@ -1641,16 +1658,19 @@ def _resigner(con, now, famille, deja, en_creneau):
     actuels = {depot.un(con, "SELECT MAX(ligne_id) AS n FROM historique WHERE table_nom='reveil' AND champ='point' "
                              "AND avant=?", (famille,))["n"],
                depot.un(con, "SELECT MAX(id) AS n FROM reveil WHERE motif='sante' AND %s" % _filtre_famille(famille))["n"]}
-    liens = depot.tous(con, """SELECT rm.reveil_id, rm.message_id FROM reveil_message rm JOIN message m ON m.id=rm.message_id
+    liens = depot.tous(con, """SELECT rm.reveil_id, rm.message_id, m.urgence, m.canal_id FROM reveil_message rm JOIN message m ON m.id=rm.message_id
         WHERE rm.reveil_id IN (%s) AND m.statut='nouveau' AND NOT EXISTS (SELECT 1 FROM reveil_message x
         WHERE x.message_id=rm.message_id AND x.reveil_id>rm.reveil_id)""" % ",".join("?" * len(lignes)),
                        tuple(r["id"] for r in lignes))
     faits = repondus(con, [l["message_id"] for l in liens])     # visum#132 : déjà répondu = plus de rappel
+    urgents = [l for l in liens if l["urgence"] == "immediate" and l["message_id"] not in faits]
+    ouverts = canaux_ouverts(con, ctx, now, {l["canal_id"] for l in urgents}, compte_id)     # visum#143
     for r in lignes:
+        r["urgent_ouvert"] = any(l["reveil_id"] == r["id"] and l["canal_id"] in ouverts for l in urgents)
         r["nouveaux"] = sum(1 for l in liens if l["reveil_id"] == r["id"] and l["message_id"] not in faits)
         r["actuel"] = r["id"] in actuels
         r["dernier_signe"], r["echecs"] = _historique_signe(con, r["id"])
-    dus = reveils_a_resigner(lignes, now, en_creneau)
+    dus = reveils_a_resigner(lignes, now, en_creneau, point_ouvert=point_ouvert)
     return ([{"reveil_id": r["id"], "motif": r["motif"], "detail": i18n.t("msg.collecte.sign_retry_detail"),
               "messages": 0, "fusionne_dans_ouvert": True, "signe": i18n.t("msg.collecte.sign_yes_retry")} for r in dus],
             [(r["id"], r["motif"]) for r in dus])
@@ -1821,6 +1841,10 @@ def _transaction_lot(con, ctx, connecteur, resultat, erreur, mode, a_sec, passe_
                     depot.inserer(con, "historique", {"table_nom": "passe", "ligne_id": passe_id, "champ": "point",
                                                       "avant": famille, "apres": point, "par": "code", "le": now})
             etat["rafales"] = _rafales(con, etat["messages_nouveaux"] + etat["messages_reportes"])
+            if not creneau:     # visum#143 : l'urgent suit les heures de son espace
+                etat["canaux_ouverts"] = canaux_ouverts(
+                    con, ctx, now, {i["canal_id"] for i in etat["messages_nouveaux"] + etat["messages_reportes"]
+                                    if i.get("urgence") == "immediate"}, compte_id)
             etat["reactifs"] = {c["id"]: c["reactif_jusqu_a"] for c in canaux_reactifs(con, now)}   # 
             plan_complet = regles.planifier(etat)
             plan = plan_complet["reveils"]
@@ -1838,7 +1862,8 @@ def _transaction_lot(con, ctx, connecteur, resultat, erreur, mode, a_sec, passe_
                     depot.inserer(con, "historique", {"table_nom": "reveil", "ligne_id": rid, "champ": "avertissement",
                                                       "avant": famille, "apres": a["cle"], "par": "code", "le": now})
             if famille == "reel" and not a_sec:
-                lignes, repris = _resigner(con, now, famille, {rid for rid, _ in a_signer}, creneau or creneau_point)
+                lignes, repris = _resigner(con, ctx, now, famille, {rid for rid, _ in a_signer}, creneau,
+                                           creneau_point, compte_id)
                 reveils, a_signer = reveils + lignes, a_signer + repris
             _liberer_reportes(con, [i for item in plan for i in item["message_ids"]])
         con.execute("ROLLBACK" if a_sec else "COMMIT")

@@ -173,8 +173,12 @@ def cmd_collecter(con, args, ctx):
         return {"fait": False, "raison": i18n.t("msg.services_collecte.no_account_paused")}
     if teams:
         minute = temps.analyser(temps.heure_locale(now)).minute
-        voie = voie_teams(ctx.conf, creneau, force, minute)
-        if voie == "rien":
+        # visum#143 : Teams suit aussi les heures de l'espace de chaque compte, pour que l'urgent y soit lu
+        voies = {c["slug"]: voie_teams(ctx.conf, creneau or _creneau(ctx, now, c.get("_espace_cfg")), force, minute)
+                 for c in cibles}
+        cibles = [c for c in cibles if voies[c["slug"]] != "rien"]
+        voie = "teams" if "teams" in voies.values() else "notes"
+        if not cibles:
             return {"fait": False, "raison": i18n.t("msg.services_collecte.outside_hours", debut=ctx.conf.get(
                 "collecte", "heure_debut"), fin=ctx.conf.get("collecte", "heure_fin"))}
     else:
@@ -191,11 +195,12 @@ def cmd_collecter(con, args, ctx):
     mode, a_sec = _mode(con, args), bool(args.get("a_sec"))
     notifieur = _notifieur(con, ctx, mode == "reel" and not a_sec)
     if teams:
-        base_options = ({"seulement_teams": True, "forcer_canaux_equipe": bool(force)}
-                        if voie == "teams" else {"seulement_notes": True})
+        base_options = {s: {"seulement_teams": True, "forcer_canaux_equipe": bool(force)}
+                        if v == "teams" else {"seulement_notes": True} for s, v in voies.items()}
         limite = collecte.DUREE_BOUCLE_TEAMS_S
     else:
-        base_options, limite = {"sans_teams": True}, collecte.DUREE_BOUCLE_MAX_S
+        base_options = {c["slug"]: {"sans_teams": True} for c in cibles}
+        limite = collecte.DUREE_BOUCLE_MAX_S
     filtres_explicites = any(args.get(k) for k in ("espace", "categorie", "compte", "outil", "connecteur"))
     with _Verrou(con, "teams" if teams else "collecte") as libre:
         if not libre:
@@ -210,7 +215,7 @@ def cmd_collecter(con, args, ctx):
                 rapport = collecte.executer(
                     con, ctx, conn, notifieur, mode, a_sec,
                     conversation=teams and not args.get("sans_conversation"),
-                    options=_options_compte(base_options, cpt), limite_s=limite,
+                    options=_options_compte(base_options[cpt["slug"]], cpt), limite_s=limite,
                     compte_id=cpt.get("id"), espace_id=cpt.get("espace_id"),
                 )
                 stats = conn.statistiques() if hasattr(conn, "statistiques") else None
@@ -234,7 +239,7 @@ def cmd_collecter(con, args, ctx):
                     r = collecte.executer(
                         con, ctx, conn, notifieur, mode, a_sec,
                         conversation=teams and not args.get("sans_conversation"),
-                        options=_options_compte(base_options, cpt), limite_s=limite,
+                        options=_options_compte(base_options[cpt["slug"]], cpt), limite_s=limite,
                         compte_id=cpt.get("id"), espace_id=cpt.get("espace_id"),
                         indexer=est_dernier,
                     )
