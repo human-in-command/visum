@@ -36,7 +36,7 @@ def __getattr__(nom):
     raise AttributeError(nom)
 
 
-VUS_MAX = 500
+VUS_MAX = 500         # par dossier
 MIME_MAX = 20 * 1024 * 1024
 TIMEOUT_RESEAU = 30
 
@@ -162,10 +162,27 @@ def _split_ref(ref_message, dossier_defaut="INBOX"):
     return dossier_defaut, s
 
 
+def _version_dossier(cli):
+    """UIDVALIDITY du dossier qui vient d'être ouvert, ou None si le serveur ne le dit pas."""
+    lire = getattr(cli, "response", None)
+    data = lire("UIDVALIDITY")[1] if lire else None
+    v = data[-1] if data else None
+    return v.decode("ascii", errors="ignore").strip() or None if v else None
+
+
+def _uids(data):
+    return [u for u in (data[0].decode("ascii", errors="ignore").split() if data and data[0] else []) if u.isdigit()]
+
+
 def _fetch_brut(cli, dossier, uid):
-    typ, _ = cli.select(dossier, readonly=True)
+    """Les octets d'un mail. `dossier` peut porter sa version : si le serveur a renuméroté depuis, cet UID désigne un
+    autre mail, donc introuvable (404 : il est recherché par son internet message id)."""
+    nom, version = analyse.decouper_dossier(dossier)
+    typ, _ = cli.select(nom, readonly=True)
     if typ != "OK":
-        raise ErreurConnecteur(i18n.t("msg.imap_connecteur.folder_inaccessible", folder=dossier), statut=404)
+        raise ErreurConnecteur(i18n.t("msg.imap_connecteur.folder_inaccessible", folder=nom), statut=404)
+    if version and _version_dossier(cli) not in (None, version):
+        raise ErreurConnecteur(i18n.t("msg.imap_connecteur.uid_stale"), statut=404)
     typ, data = cli.uid("FETCH", str(uid), "(RFC822)")
     if typ != "OK" or not data:
         raise ErreurConnecteur(i18n.t("msg.imap_connecteur.uid_stale"), statut=404)
@@ -193,12 +210,13 @@ def lire_conversation(ref_conversation, apres_iso=None, top=30):
     try:
         typ, _ = cli.select(p["imap_folder"], readonly=True)
         if typ == "OK":
+            dossier = analyse.dossier_versionne(p["imap_folder"], _version_dossier(cli))
             typ, data = cli.uid("SEARCH", None, "ALL")
-            uids = (data[0].decode("ascii", errors="ignore").split() if typ == "OK" and data and data[0] else [])
+            uids = _uids(data) if typ == "OK" else []
             for uid in uids[-max(int(top) * 3, 50):]:
                 try:
-                    m = analyse.analyser_rfc822("%s:%s" % (p["imap_folder"], uid),
-                                                _fetch_brut(cli, p["imap_folder"], uid), [p["adresse"]])
+                    m = analyse.analyser_rfc822("%s:%s" % (dossier, uid),
+                                                _fetch_brut(cli, dossier, uid), [p["adresse"]])
                 except ErreurConnecteur:
                     continue
                 if m["ref_conversation"] == ref_conversation:
@@ -218,14 +236,15 @@ def chercher_mails(requete, top=20):
         typ, _ = cli.select(p["imap_folder"], readonly=True)
         if typ != "OK":
             raise ErreurConnecteur(i18n.t("msg.imap_connecteur.folder_inaccessible", folder=p["imap_folder"]))
+        dossier = analyse.dossier_versionne(p["imap_folder"], _version_dossier(cli))
         crit = ('TEXT "%s"' % terme) if terme else "ALL"
         typ, data = cli.uid("SEARCH", None, crit)
-        uids = (data[0].decode("ascii", errors="ignore").split() if typ == "OK" and data and data[0] else [])
+        uids = _uids(data) if typ == "OK" else []
         for uid in reversed(uids[-min(max(int(top), 1), 100):]):
             try:
                 out.append(analyse.analyser_rfc822(
-                    "%s:%s" % (p["imap_folder"], uid),
-                    _fetch_brut(cli, p["imap_folder"], uid),
+                    "%s:%s" % (dossier, uid),
+                    _fetch_brut(cli, dossier, uid),
                     [p["adresse"]],
                 ))
             except ErreurConnecteur:
@@ -245,15 +264,17 @@ def retrouver_mail(internet_message_id):
         typ, _ = cli.select(p["imap_folder"], readonly=True)
         if typ != "OK":
             return []
+        dossier = analyse.dossier_versionne(p["imap_folder"], _version_dossier(cli))
         typ, data = cli.uid("SEARCH", None, 'HEADER Message-ID "%s"' % valeur)
-        uids = (data[0].decode("ascii", errors="ignore").split() if typ == "OK" and data and data[0] else [])
-        return [{"id": "%s:%s" % (p["imap_folder"], u)} for u in uids[:5]]
+        uids = _uids(data) if typ == "OK" else []
+        return [{"id": "%s:%s" % (dossier, u)} for u in uids[:5]]
     finally:
         _fermer(cli)
 
 
 def collecter(curseurs, options=None):
-    """Collecte les nouveaux UID IMAP (INBOX + Sent optionnel) sans jamais marquer lu."""
+    """Collecte les nouveaux UID IMAP (INBOX + Sent optionnel) sans jamais marquer lu. `mails_vus` garde par dossier les UID
+    vus ; le plus petit est le plancher sous lequel un mail est ancien (visum#140, `analyse.uids_a_lire`)."""
     curseurs = dict(curseurs or {})
     options = options or {}
     sortie = {
@@ -267,7 +288,7 @@ def collecter(curseurs, options=None):
     top = min(max(int(options.get("top_mails", 25)), 1), 100)
     initiale = "mails_vus" not in curseurs
     vus = list(curseurs.get("mails_vus") or [])
-    connus = set(vus)
+    nouveaux_vus = []
     dossiers = [p["imap_folder"]]
     if p["imap_sent"] and p["imap_sent"] not in dossiers:
         dossiers.append(p["imap_sent"])
@@ -277,20 +298,28 @@ def collecter(curseurs, options=None):
     lus = []
     try:
         for dossier in dossiers:
-            typ, _ = cli.select(dossier, readonly=True)
+            typ, data = cli.select(dossier, readonly=True)
+            version = _version_dossier(cli) if typ == "OK" else None
+            if typ == "OK":
+                typ, data = cli.uid("SEARCH", None, "ALL")
             if typ != "OK":
                 sortie["avertissements"].append(i18n.t("msg.imap_connecteur.collect_folder_inaccessible", folder=dossier))
+                nouveaux_vus += [x for x in vus if analyse.decouper_dossier(str(x).rpartition(":")[0])[0] == dossier]
                 continue
-            typ, data = cli.uid("SEARCH", None, "ALL")
-            uids = (data[0].decode("ascii", errors="ignore").split() if typ == "OK" and data and data[0] else [])
-            a_lire = [u for u in reversed(uids) if ("%s:%s" % (dossier, u)) not in connus][:top]
+            uids = [int(u) for u in _uids(data)]
+            connus, renumerote = analyse.uids_connus(vus, dossier, version)
+            if renumerote:
+                sortie["avertissements"].append(i18n.t("msg.imap_connecteur.folder_renumbered", folder=dossier))
+            a_lire, plancher = analyse.uids_a_lire(uids, connus, initiale, top)
+            lus_dossier, prefixe = [], analyse.dossier_versionne(dossier, version)
             for uid in a_lire:
-                ref = "%s:%s" % (dossier, uid)
+                ref = "%s:%s" % (prefixe, uid)
                 try:
-                    msg = analyse.analyser_rfc822(ref, _fetch_brut(cli, dossier, uid), [p["adresse"]])
+                    msg = analyse.analyser_rfc822(ref, _fetch_brut(cli, prefixe, uid), [p["adresse"]])
                 except ErreurConnecteur as e:
                     sortie["avertissements"].append("imap %s : %s" % (ref, e))
                     continue
+                lus_dossier.append(uid)
                 lus.append(msg)
                 cref = msg["canal_ref"]
                 if cref not in canaux:
@@ -303,13 +332,13 @@ def collecter(curseurs, options=None):
                         "ref": cref, "type": "conversation_mail",
                         "titre": msg["objet"] or "(sans objet)", "membres": membres,  # fr-data
                     }
+            nouveaux_vus += ["%s:%s" % (prefixe, u) for u in analyse.uids_vus(connus, lus_dossier, plancher, VUS_MAX)]
     finally:
         _fermer(cli)
 
-    nouveaux_vus = [m["ref_message"] for m in lus] + [x for x in vus if x not in {m["ref_message"] for m in lus}]
     sortie["canaux"] = list(canaux.values())
     sortie["messages"] = sorted(lus, key=lambda m: m["recu_le"])
-    sortie["curseurs"]["mails_vus"] = nouveaux_vus[:VUS_MAX]
+    sortie["curseurs"]["mails_vus"] = nouveaux_vus
     if initiale:
         sortie["premiere_passe"] = True
         sortie["sections_initiales"].append("mails")
@@ -442,11 +471,11 @@ def _expedier_ou_brouillon(attendus, objet, corps_html, pieces, envoyer, en_tete
     smtp = _ouvrir_smtp(p)
     try:
         destinataires = attendus["to"] + attendus["cc"]
-        refuses = smtp.sendmail(p["adresse"], destinataires, octets)
-        if refuses:
-            raise ErreurConnecteur(i18n.t("msg.imap_connecteur.smtp_recipients_refused", addresses=", ".join(sorted(refuses))))
-    except ErreurConnecteur:
-        raise
+        # le serveur a pris le mail : les adresses refusées (toutes les autres l'ont reçu) sont rendues, jamais un échec
+        refuses = sorted(smtp.sendmail(p["adresse"], destinataires, octets) or ())
+    except smtplib.SMTPRecipientsRefused as e:      # toutes refusées : rien n'est parti
+        raise ErreurConnecteur(i18n.t("msg.imap_connecteur.smtp_recipients_refused",
+                                      addresses=", ".join(sorted(e.recipients)))) from e
     except Exception as e:
         raise ErreurEnvoiIncertain(i18n.t("msg.imap_connecteur.smtp_uncertain", type=type(e).__name__)) from e
     finally:
@@ -461,7 +490,8 @@ def _expedier_ou_brouillon(attendus, objet, corps_html, pieces, envoyer, en_tete
             pass
         finally:
             _fermer(cli)
-    return {"http": 200, "ref_message": vu["message_id"], "brouillon_id": None, "verification": verification}
+    return {"http": 200, "ref_message": vu["message_id"], "brouillon_id": None, "verification": verification,
+            "destinataires_refuses": refuses}
 
 
 def creer_mail(to, cc, objet, corps_html, *, autorisation=None, pieces=(), interdits=(), envoyer=True):

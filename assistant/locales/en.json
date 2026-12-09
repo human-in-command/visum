@@ -1925,5 +1925,8 @@
   "arg.message confirmer.issue": "settled: the reply answers, close them; to_reply: something is still expected (when in doubt)",
   "msg.services_envoi.decision_settled_sans_suite": "nothing is sent; message(s) {ids} closed",
   "msg.services_envoi.decision_settled_refuse": "nothing is sent; message(s) {ids} back to handle (to_reply)",
-  "msg.services_regles.scope_without_send": "{options}: nothing to apply it to without --send (or write the whole line with --line)"
+  "msg.services_regles.scope_without_send": "{options}: nothing to apply it to without --send (or write the whole line with --line)",
+  "msg.imap_connecteur.folder_renumbered": "imap: the server renumbered the folder {folder}; a mail received since the last pass may be missing",
+  "msg.services_mail.status_reason_partial": "partial send #{id}",
+  "msg.services_mail.partial_refusal": "send #{id} is partial: the server refused {adresses}; the others received it, do not send it again to them"
 }

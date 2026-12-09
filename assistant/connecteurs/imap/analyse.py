@@ -95,6 +95,54 @@ def _ref_conversation(msg, objet):
     return "thread:%s" % hashlib.sha256(cle.encode("utf-8")).hexdigest()[:16]
 
 
+# visum#140 : un mail est désigné par son dossier, le numéro de version du dossier (UIDVALIDITY, quand le serveur le
+# donne) et son UID : `INBOX;UIDVALIDITY=7:42`. Un serveur qui renumérote un dossier change ce numéro.
+_VERSION = ";UIDVALIDITY="
+
+
+def dossier_versionne(dossier, version):
+    return "%s%s%s" % (dossier, _VERSION, version) if version else dossier
+
+
+def decouper_dossier(texte):
+    """`INBOX;UIDVALIDITY=7` -> ("INBOX", "7") ; `INBOX` -> ("INBOX", None)."""
+    dossier, sep, version = str(texte or "").rpartition(_VERSION)
+    return (dossier, version) if sep else (version, None)
+
+
+def uids_connus(vus, dossier, version):
+    """Les UID de `dossier` déjà vus -> (ensemble, renuméroté). Une entrée d'une autre version du dossier ne désigne plus
+    rien : le dossier a été renuméroté, aucun UID n'est connu."""
+    connus = set()
+    for ref in vus or ():
+        prefixe, _, uid = str(ref).rpartition(":")
+        d, v = decouper_dossier(prefixe)
+        if d != dossier or not uid.isdigit():
+            continue
+        if v and version and v != version:
+            return set(), True
+        connus.add(int(uid))
+    return connus, False
+
+
+def uids_a_lire(uids, connus, initiale, top):
+    """(UID à lire, plancher) d'un dossier. Le plancher est le plus petit UID connu : ce qui est dessous est ancien et n'est
+    jamais lu. Au-dessus, les UID inconnus sont nouveaux (ou ont échoué), lus du plus ancien au plus récent.
+    Première passe : les `top` plus récents. Dossier découvert plus tard : rien, il sert de repère."""
+    uids = sorted(uids)
+    if connus:
+        plancher = min(connus)
+        return [u for u in uids if u > plancher and u not in connus][:top], plancher
+    if initiale:
+        return uids[-top:], uids[-top - 1] if len(uids) > top else 0
+    return [], uids[-1] if uids else 0
+
+
+def uids_vus(connus, lus, plancher, maximum):
+    """Les UID à garder au curseur, les plus récents d'abord ; le plus petit gardé devient le plancher."""
+    return sorted(set(connus) | set(lus) | {plancher}, reverse=True)[:maximum]
+
+
 def extraire_corps_et_pieces(msg):
     """Extrait `(corps_texte, pieces_meta, pieces_octets_par_id)` depuis un `email.message.Message`."""
     textes_plain, textes_html = [], []

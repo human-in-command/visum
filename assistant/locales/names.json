@@ -510,6 +510,7 @@
   "destinataires_defaut": "default_recipients",
   "destinataires_ids": "recipient_ids",
   "destinataires_mail": "recipient_emails",
+  "destinataires_refuses": "refused_recipients",
   "discussion": "conversation",
   "discussion_a_bouge": "conversation_moved",
   "discussion_a_plusieurs": "group_conversation",

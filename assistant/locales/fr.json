@@ -1925,5 +1925,8 @@
   "arg.message confirmer.issue": "settled : la réponse suffit, les clore ; to_reply : quelque chose est encore attendu (dans le doute)",
   "msg.services_envoi.decision_settled_sans_suite": "rien ne part ; message(s) {ids} clos",
   "msg.services_envoi.decision_settled_refuse": "rien ne part ; message(s) {ids} de nouveau à traiter (to_reply)",
-  "msg.services_regles.scope_without_send": "{options} : rien à quoi l'appliquer sans --send (ou écrire la ligne entière avec --line)"
+  "msg.services_regles.scope_without_send": "{options} : rien à quoi l'appliquer sans --send (ou écrire la ligne entière avec --line)",
+  "msg.imap_connecteur.folder_renumbered": "imap : le serveur a renuméroté le dossier {folder} ; un mail reçu depuis la dernière passe peut manquer",
+  "msg.services_mail.status_reason_partial": "envoi partiel #{id}",
+  "msg.services_mail.partial_refusal": "envoi #{id} partiel : le serveur a refusé {adresses} ; les autres l'ont reçu, ne le leur renvoie pas"
 }
