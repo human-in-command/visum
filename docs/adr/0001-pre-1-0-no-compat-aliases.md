@@ -20,4 +20,4 @@ Not covered by the rule: aliases of *people* (`personne_alias`, which is data th
 
 - Upgrading can break a script or a configuration file; the `## Breaking` section is what tells the owner how to migrate.
 - Reviewers refuse a pull request that adds an alias, a fallback key or a dual read.
-- Some compatibility aliases predate this record and are still in the code. They are not endorsed by it: each is to be removed in its own breaking change.
+- The compatibility aliases that predated this record were removed in one breaking change (visum#123). A removed setting or mode is refused with a message naming its replacement, never ignored.

@@ -1,8 +1,7 @@
 """Follow-up rules (visum#26): `follow list`, `follow set`, `follow remove`.
 
 One table, `follow_rule`; the pure resolution is `noyau/suivi.py`. Writing a rule needs the owner's approval, as the
-urgency rules did. `urgency list/set/remove` stay as aliases (`services_regles`): they read and write `follow_rule`;
-`regle_urgence` is kept read-only for history.
+urgency rules did. `regle_urgence` is kept read-only for history.
 """
 from . import i18n, paroles
 from .erreurs import ErreurUsage
@@ -25,10 +24,8 @@ def regles_actives(con):
     return regles + suivi.regles_implicites(sujets)
 
 
-def lister(con, tous=False, niveaux=None):
+def lister(con, tous=False):
     sql = SQL_REGLES + (" WHERE 1=1" if tous else " WHERE f.valide_au IS NULL")
-    if niveaux:
-        sql += " AND f.niveau IN (%s)" % ",".join("'%s'" % n for n in niveaux if n in suivi.NIVEAUX)
     return [_affichage(r) for r in depot.tous(con, sql + " ORDER BY f.id")]
 
 

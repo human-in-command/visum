@@ -1,45 +1,26 @@
-"""Data written under an older name stays usable: the project column of `sujet` and the link systems.
+"""Data written under an older name: the project column of `sujet` (renamed by migration 33) and the link systems.
 
-Pure: a fake connection answers the few queries involved; no database.
+Pure: no database.
 """
 import unittest
 
 from assistant import services_memoire as sm
+from assistant.noyau import schema
 from assistant.erreurs import ErreurUsage
 
 
-class _Curseur:
-    def __init__(self, lignes):
-        self.lignes = lignes
-
-    def fetchall(self):
-        return self.lignes
-
-    def fetchone(self):
-        return self.lignes[0] if self.lignes else None
-
-
-class FausseBase:
-    """`sujet` columns and the `(systeme, type)` of the stored links."""
-
-    def __init__(self, colonnes=(), liens=()):
-        self.colonnes, self.liens, self.requetes = list(colonnes), list(liens), []
-
-    def execute(self, sql, params=()):
-        self.requetes.append(sql)
-        if sql.startswith("PRAGMA table_info(sujet)"):
-            return _Curseur([(i, c) for i, c in enumerate(self.colonnes)])
-        if sql.startswith("SELECT 1 FROM lien WHERE systeme=?"):
-            return _Curseur([{"1": 1}] if any(s == params[0] for s, _ in self.liens) else [])
-        raise AssertionError("unexpected query: " + sql)
-
-
 class TestColonneProjet(unittest.TestCase):
-    def test_nom_actuel_puis_nom_ancien(self):
-        self.assertEqual(sm._colonne_projet(FausseBase(["id", "slug", "projet_tracker"])), "projet_tracker")
-        self.assertEqual(sm._colonne_projet(FausseBase(["id", "slug", "projet_ancien", "mots_cles"])), "projet_ancien")
-        self.assertEqual(sm._colonne_projet(FausseBase(["id", "projet_ancien", "projet_tracker"])), "projet_tracker")
-        self.assertEqual(sm._colonne_projet(FausseBase(["id", "slug"])), "projet_tracker")
+    """Migration 33: the code reads `projet_tracker` only; an older `projet_*` name is renamed once."""
+
+    def test_colonne_a_renommer(self):
+        f = schema.colonne_projet_a_renommer
+        self.assertIsNone(f(["id", "slug", "projet_tracker"]))
+        self.assertIsNone(f(["id", "projet_ancien", "projet_tracker"]))
+        self.assertIsNone(f(["id", "slug"]))
+        self.assertEqual(f(["id", "slug", "projet_ancien", "mots_cles"]), "projet_ancien")
+
+    def test_le_code_ne_lit_plus_que_projet_tracker(self):
+        self.assertFalse(hasattr(sm, "_colonne_projet"))
 
 
 class TestSystemesDeLien(unittest.TestCase):

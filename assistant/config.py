@@ -19,7 +19,7 @@ CHEMIN = plateforme.chemin_config()
 _DEFAUTS_COMMUNS = {
     "general": {
         "fuseau": "",                    # nom IANA (ex. Europe/Paris) ; vide = fuseau du système
-        "langue": i18n.DEFAUT,           # langue des messages utilisateur : en (défaut) ou fr (alias : lang)
+        "langue": i18n.DEFAUT,           # langue des messages utilisateur : en (défaut) ou fr
         "marque_defaut": regles.MARQUE_DEFAUT_INITIALE,  # marquee (défaut) ou ninja
     },
     "connecteur": {
@@ -44,7 +44,6 @@ _DEFAUTS_COMMUNS = {
     },
     "notification": {                    # how Visum notifies the agent and owner
         "mode": "notes",                 # notes (default) | command | bridge
-        "bridge_cmd": "",                # optional alias for [bridge] cmd
         "commande_reveil": "",           # mode command: executable + args (no shell), wake line appended
         "delai_s": "30",                 # mode command: timeout in seconds
         "plafond_heure": "20",           # modes notes / command: max notifications per hour in self-notes chat
@@ -103,6 +102,27 @@ def defauts(systeme=None, env=None, home=None):
 
 DEFAUTS = defauts()
 
+# Settings and values removed before 1.0 (visum#123): (section, option, value or None for the option itself, what to use).
+# A file that still holds one is refused with this list, never read as before and never ignored.
+REGLAGES_RETIRES = (
+    ("general", "lang", None, "[general] langue"),
+    ("notification", "bridge_cmd", None, "[bridge] cmd"),
+    ("notification", "mode", "commande", "[notification] mode = command"),
+)
+
+
+def reglages_retires(fichier):
+    """What a configuration file still holds of `REGLAGES_RETIRES`, one sentence each (pure: a parser in, strings out)."""
+    out = []
+    for section, option, valeur, remplacant in REGLAGES_RETIRES:
+        if not fichier.has_option(section, option):
+            continue
+        if valeur is None:
+            out.append("[%s] %s -> %s" % (section, option, remplacant))
+        elif fichier.get(section, option).strip().lower() == valeur:
+            out.append("[%s] %s = %s -> %s" % (section, option, valeur, remplacant))
+    return out
+
 
 def charger(chemin=None):
     c = configparser.ConfigParser()
@@ -111,8 +131,11 @@ def charger(chemin=None):
     fichier = configparser.ConfigParser()
     fichier.read(cible)
     c.read(cible)
-    if fichier.has_option("general", "lang") and not fichier.has_option("general", "langue"):
-        c.set("general", "langue", fichier.get("general", "lang"))
+    retires = reglages_retires(fichier)
+    if retires:
+        from .erreurs import ErreurUsage
+        raise ErreurUsage(i18n.t("erreur.config.reglage_retire", detail="; ".join(retires), chemin=cible),
+                          code="config_invalide")
     try:
         langue_env = i18n._langue_env()
         i18n.configurer(langue_env or c.get("general", "langue"))

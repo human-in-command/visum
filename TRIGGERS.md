@@ -6,7 +6,7 @@ Collection runs on a schedule (systemd user timers on Linux, LaunchAgents on mac
 
 - `owner`: a message from the owner in their self-notes chat;
 - `incoming_message`: a new incoming message from another person (during `adoption` phase);
-- `urgent`: a matching urgency rule (`visum urgency …`);
+- `urgent`: a matching `urgent` follow-up rule (`visum follow …`);
 - `auto_channel`: a message covered by an active automation mandate;
 - `topic_to_scope`, `checkpoint` (scheduled digests at 8:00, 13:00, 17:00 when non-empty), `health` (collection health alert).
 

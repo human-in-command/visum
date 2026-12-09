@@ -58,14 +58,6 @@ def systemes_lien():
     return registre.noms() + SYSTEMES_LIEN_FIXES
 
 
-def _colonne_projet(con):
-    """`projet_tracker` ; une base plus ancienne peut porter la même colonne sous un autre nom `projet_*`."""
-    cols = [r[1] for r in con.execute("PRAGMA table_info(sujet)").fetchall()]
-    if "projet_tracker" in cols:
-        return "projet_tracker"
-    return next((c for c in cols if c.startswith("projet_")), "projet_tracker")
-
-
 def exiger_systeme_lien(systeme):
     """Only documented link systems (registered connectors + fixed systems); no legacy tolerance."""
     if systeme not in systemes_lien():
@@ -960,11 +952,10 @@ def sujet_lister(con, args, ctx):
     if args.get("perimetre"):
         cond.append("s.perimetre=?")
         params.append(args["perimetre"])
-    col_projet = _colonne_projet(con)
     lignes = depot.tous(con, """SELECT s.*, d.nom AS depot_nom FROM sujet s LEFT JOIN depot d ON d.id=s.depot_id %s
         ORDER BY s.slug""" % ("WHERE " + " AND ".join(cond) if cond else ""), params)
     return {"sujets": [{"id": s["id"], "slug": s["slug"], "libelle": s["libelle"], "perimetre": s["perimetre"],
-                        "depot": s["depot_nom"], "projet_tracker": s[col_projet], "mots_cles": s["mots_cles"]}
+                        "depot": s["depot_nom"], "projet_tracker": s["projet_tracker"], "mots_cles": s["mots_cles"]}
                        for s in lignes]}
 
 
@@ -978,9 +969,8 @@ def sujet_poser(con, args, ctx):
         if d is None:
             raise ErreurUsage(i18n.t("msg.services_memoire.unknown_repo", depot=args["depot"]), code="introuvable")
         depot_id = d["id"]
-    col_projet = _colonne_projet(con)
     champs = {k: v for k, v in (("libelle", args.get("libelle")), ("perimetre", args.get("perimetre")),
-                                (col_projet, args.get("projet")), ("mots_cles", args.get("mots_cles")),
+                                ("projet_tracker", args.get("projet")), ("mots_cles", args.get("mots_cles")),
                                 ("depot_id", depot_id)) if v is not None}
     existant = depot.un(con, "SELECT * FROM sujet WHERE slug=?", (slug,))
     with depot.transaction(con):

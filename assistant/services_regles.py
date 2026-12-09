@@ -1,4 +1,4 @@
-"""Commandes des règles : paroles, modes (matrice), mandats, urgence, interrupteur, phase.
+"""Commandes des règles : paroles, modes (matrice), mandats, interrupteur, phase.
 
 Écritures « dites par le titulaire » : parole vérifiée via le canal de contrôle (`paroles.exiger`). Aucune règle fixe ne fabrique un
 mandat (Q3) : `mandat suggestions` rend les chiffres du registre, la suggestion relève du jugement de l'agent.
@@ -411,42 +411,6 @@ def cmd_mandat_suggestions(con, args, ctx):
             "note": i18n.t("msg.services_regles.suggestions_note")}
 
 
-# ====================================================================== urgence (alias of the follow-up rules, visum#26)
-
-NIVEAUX_URGENCE = ("urgent", "checkpoint", "mute")       # what an urgency effect becomes (suivi.NIVEAU_DEPUIS_EFFET)
-
-
-def cmd_urgence_lister(con, args, ctx):
-    """The follow-up rules an urgency rule maps to: levels urgent, checkpoint and mute, on any axis (visum#26)."""
-    from . import services_suivi
-    rows = services_suivi.lister(con, tous=args.get("tous"), niveaux=NIVEAUX_URGENCE)
-    return {"regles": rows, "total": len(rows)}
-
-
-def cmd_urgence_poser(con, args, ctx):
-    """Alias of `follow set`: personne -> sender, changement -> event_change; reveil_immediat -> urgent,
-    point_suivant -> checkpoint, ignorer -> mute."""
-    from . import services_suivi
-    from .noyau import suivi
-    personne = trouver_personne(con, args.get("personne"))
-    if args["type"] == "personne" and not personne:
-        raise ErreurUsage(i18n.t("msg.services_regles.person_rule_needs_person"))
-    axe = suivi.AXE_DEPUIS_TYPE_URGENCE[args["type"]]
-    regle = {"axe": axe, "cible": None, "personne_id": None, "canal_id": None, "sujet_id": None, "compte_id": None}
-    if axe == "sender":
-        regle["personne_id"] = personne["id"]
-    else:
-        regle["cible"] = suivi.changement_depuis_motif(args.get("motif") or (personne["nom"] if personne else None))
-    niveau = suivi.NIVEAU_DEPUIS_EFFET[args.get("effet") or "reveil_immediat"]
-    return services_suivi.poser(con, ctx, regle, niveau, args.get("parole"))
-
-
-def cmd_urgence_retirer(con, args, ctx):
-    """Alias of `follow remove`."""
-    from . import services_suivi
-    return services_suivi.retirer(con, ctx, args["id"], args.get("parole"))
-
-
 # ====================================================================== interrupteur et phase
 
 def _etat_auto(con, ctx):
@@ -570,15 +534,6 @@ COMMANDES = [
     {"nom": "mandat suggestions",
      "aide": "decision log stats by conversation x person x topic (no fixed rule: agent judgment)",
      "args": [], "fn": cmd_mandat_suggestions},
-    {"nom": "urgence lister", "aide": "alias: follow-up rules at level urgent, checkpoint or mute",
-     "args": [("--tous", {"action": "store_true"})], "fn": cmd_urgence_lister},
-    {"nom": "urgence poser", "aide": "alias of follow set: sender or event_change rule (verified word required)",
-     "args": [("--type", {"required": True, "choices": ("personne", "changement")}),
-              ("--personne", {}), ("--motif", {}),
-              ("--effet", {"choices": ("reveil_immediat", "point_suivant", "ignorer"), "default": "reveil_immediat"}),
-              _PAROLE_REQ], "fn": cmd_urgence_poser},
-    {"nom": "urgence retirer", "aide": "alias of follow remove (verified word required)",
-     "args": [("id", {"type": int}), _PAROLE_REQ], "fn": cmd_urgence_retirer},
     {"nom": "auto suspendre", "aide": "stop all automatic sending (global kill switch)",
      "args": [_PAROLE], "fn": cmd_auto_suspendre},
     {"nom": "auto reprendre", "aide": "re-enable automatic sending (verified word required)",

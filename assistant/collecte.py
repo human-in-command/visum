@@ -1541,7 +1541,7 @@ def _signer(con, ctx, notifieur, a_signer, horloge):
     resultats = []
     for rid, motif in a_signer:
         try:
-            ok, sortie = notifieur.signe(ctx.conf, regles.ligne_signe(rid, motif))
+            ok, sortie = notifieur.wake(ctx.conf, regles.ligne_signe(rid, motif))
         except Exception as e:      # un échec de signe est un état, pas une exception
             ok, sortie = False, "%s: %s" % (type(e).__name__, e)
         now = horloge()

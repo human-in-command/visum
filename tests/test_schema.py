@@ -411,12 +411,33 @@ class TestChaine(unittest.TestCase):
 
     def test_base_a_jour_ne_recoit_rien(self):
         con = base_a_jour()
-        cols = con.etat["table"]["sujet"]
-        cols[cols.index("projet_tracker")] = "projet_ancien"        # an older name of the column, kept as is
         avant = copy.deepcopy(con.etat)
         depot.migrer(con)
         self.assertEqual(con.ddl(), [])
         self.assertEqual(con.etat, avant)
+
+    def test_migration_33_colonne_deja_nommee_ne_fait_rien(self):
+        con = base_a_jour()
+        con.etat["version"] = 32
+        depot.migrer(con)
+        self.assertEqual(con.etat["version"], max(schema.MIGRATIONS))
+        self.assertEqual(con.ddl(), [])
+        self.assertEqual(con.forme(), ATTENDU)
+
+    def test_migration_33_renomme_une_ancienne_colonne_projet(self):
+        con = base_a_jour()
+        cols = con.etat["table"]["sujet"]
+        cols[cols.index("projet_tracker")] = "projet_ancien"        # an older name of the column
+        con.etat["version"] = 32
+        depot.migrer(con)
+        self.assertEqual(con.etat["version"], max(schema.MIGRATIONS))
+        self.assertEqual(len([s for s in con.ddl() if " RENAME COLUMN " in s]), 1)
+        self.assertEqual(con.forme(), ATTENDU)
+        avant = copy.deepcopy(con.etat)
+        con.etat["version"] = 32                                    # replayed: nothing left to rename
+        con.journal = []
+        depot.migrer(con)
+        self.assertEqual((con.ddl(), con.etat["table"]), ([], avant["table"]))
 
     def test_ancienne_base_a_24_prend_les_noms_generiques_du_routage(self):
         con = base_a_jour()
