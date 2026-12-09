@@ -1924,5 +1924,6 @@
   "arg.message confirmer.discussion": "id de la conversation, tel que listé par `to-handle`",
   "arg.message confirmer.issue": "settled : la réponse suffit, les clore ; to_reply : quelque chose est encore attendu (dans le doute)",
   "msg.services_envoi.decision_settled_sans_suite": "rien ne part ; message(s) {ids} clos",
-  "msg.services_envoi.decision_settled_refuse": "rien ne part ; message(s) {ids} de nouveau à traiter (to_reply)"
+  "msg.services_envoi.decision_settled_refuse": "rien ne part ; message(s) {ids} de nouveau à traiter (to_reply)",
+  "msg.services_regles.scope_without_send": "{options} : rien à quoi l'appliquer sans --send (ou écrire la ligne entière avec --line)"
 }

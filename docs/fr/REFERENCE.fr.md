@@ -166,7 +166,8 @@ calculé des messages) calculent l'état « expiré » sans l'écrire (`mandate 
 [L'accord du titulaire](#laccord-du-titulaire---approval). Les règles initiales (défauts de la matrice, mandats) vivent
 **en base seulement** : plus d'amorce dans le code ; une base neuve sans règle retombe sur `proposal`/`marked` (défaut codé,
 configurable via `[general] marque_defaut = marquee|ninja`), et chaque règle se pose par `mandate set` avec la parole du
-titulaire.
+titulaire. Une portée (`--channel`, `--channel-type`, `--person`, `--group`, `--topic`) ou une marque sans `--send` est refusée,
+jamais ignorée ; avec `--line`, elles s'écrivent dans la ligne.
 
 **Limite de `sender`** : Graph ne distingue pas l'auteur réel (tout message posté avec le jeton du titulaire est signé le nom du titulaire, agent compris). L'application ne reconnaît que ses propres envois (id Graph dans `send`), la marque « 🤖 Assistant » et, en présumé, les écritures listées dans `ecritures.log` ; un agent qui écrit sans trace ni marque reste vu comme `owner`.
 
@@ -279,6 +280,9 @@ bougé, envoi unique), pas contre un agent malveillant. Pour cela, activer `veri
   n'a pas été reconfirmé APRÈS la lecture. C'est un indicatif : l'agent juge, rien d'autre n'est bloqué ; Graph injoignable =
   un avertissement, jamais un blocage ; jamais pour le chat de notes ni un agenda ; `--dry-run` relit, rapporte
   (`discussion_a_bouge`) et n'exige ni n'écrit rien. Fonctions pures : `noyau/preflight.py` (`messages_a_montrer`, `decision_bouge`).
+  En mode `auto`, une réponse ou une réaction est aussi refusée (`owner_wrote`) si le titulaire a écrit après le message visé.
+- **Texte lu dans un fichier (`--file`)** : mêmes règles de chemin qu'une pièce jointe (dossiers bloqués, liens, noms de secret) :
+  `attachment_forbidden`.
 - **Membres confirmés au pre-flight** : répondre dans un **chat de groupe existant** (chat de réunion,
   2e message d'une discussion créée par …) n'a aucun membre « attendu » déclarable — aucune commande ne pose
   `expected=1` et la garde `membres_exacts` ne vaut que pour le Canal automatique (posée à la main à sa mise en
