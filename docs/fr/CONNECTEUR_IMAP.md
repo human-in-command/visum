@@ -2,7 +2,9 @@
 
 # Connecteur IMAP / SMTP : activation
 
-Accède à toute boîte mail standard via **IMAP** (`imaplib`) et **SMTP** (`smtplib`), en pure bibliothèque standard Python — compatible Fastmail, Proton Mail Bridge, iCloud Mail, Infomaniak, OVH, Postfix/Dovecot et tout fournisseur conforme RFC-5322.
+> **Pas encore testé sur une vraie boîte.** Ce connecteur n'a passé que des tests automatiques, sur des serveurs simulés. Commencez en mode brouillon et vérifiez le résultat dans votre client mail.
+
+Accède à toute boîte mail standard via **IMAP** (`imaplib`) et **SMTP** (`smtplib`), en pure bibliothèque standard Python — prévu pour Fastmail, Proton Mail Bridge, iCloud Mail, Infomaniak, OVH, Postfix/Dovecot et tout fournisseur conforme RFC-5322.
 
 Mêmes garde-fous `preflight` (SHA-256), même parole du titulaire (`--approval`), mêmes mandats et styles d'écriture.
 Aucun mail ne part seul, et **par défaut rien ne part du tout** : Visum dépose uniquement un brouillon dans le dossier Brouillons IMAP (`APPEND \Draft`).
@@ -112,14 +114,16 @@ Chaque écriture construit le message RFC-5322 / MIME, **le relit en mémoire** 
 | `… --dry-run` | rien | évalue les garde-fous et montre les appels prévus, n'écrit rien |
 | `… --draft` | pre-flight confirmé **et** proposition validée ou parole (`--approval`) | MIME vérifié, déposé dans `IMAP_DRAFTS_FOLDER` (`\Draft`) — **non envoyé** ; une seule fois par pre-flight |
 | sans `--draft`, `ENVOI=brouillon` | — | refus `mode_brouillon` |
-| sans `--draft`, `ENVOI=direct` | pre-flight confirmé **et** proposition validée ou parole (`--approval`) | MIME vérifié, envoyé via SMTP (et archivé dans `IMAP_SENT_FOLDER` si configuré) ; jamais rejoué sur erreur incertaine |
+| sans `--draft`, `ENVOI=direct` | pre-flight confirmé **et** proposition validée ou parole (`--approval`) | MIME vérifié, envoyé via SMTP (et archivé dans `IMAP_SENT_FOLDER` si configuré) ; jamais rejoué sur erreur incertaine. Si le serveur refuse une partie des destinataires, l'envoi est enregistré comme parti, `refused_recipients` les liste et le message d'origine revient en `to_reply` |
 
 `ENVOI=direct` ne se pose que sur ordre explicite du titulaire.
 
 ## 5. Limites
 
 - **Mails seuls** : ni chat, ni réactions, ni agenda (IMAP/SMTP standard uniquement).
-- **Pas de rattrapage historique** (`collection history`) ; le curseur mémorise jusqu'aux 500 derniers UID vus.
+- **Pas de rattrapage historique** (`collection history`). La première passe lit les derniers mails de chaque dossier ; ensuite, seuls ceux qui arrivent après sont collectés, jamais les plus anciens. Un dossier ajouté plus tard (`IMAP_SENT_FOLDER`) part de ce moment-là.
+- **Un mail déplacé vers la boîte de réception** compte comme nouveau, sauf si Visum l'a déjà.
+- **Un dossier renuméroté par son serveur** (`UIDVALIDITY`) repart de ce moment-là, avec un avertissement : un mail reçu depuis la dernière passe peut manquer.
 - **Domaines publics** (`gmail.com`, `fastmail.com`, `icloud.com`, `proton.me`, `outlook.com`, etc.) : pas de domaine « interne », tout destinataire est signalé comme externe. Les domaines propres d'entreprise ou personnels sont reconnus comme internes.
 - **Taille maximale MIME** : 20 Mo pièces jointes comprises.
 - **Une seule adresse principale** (`FROM_EMAIL`, par défaut `IMAP_USER`) : un mail adressé uniquement à un alias non configuré ne déclenche pas de réveil destinataire direct.

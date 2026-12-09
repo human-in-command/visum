@@ -16,7 +16,7 @@ Visum isolates every external messaging, mail, and calendar provider behind a mo
 |---|---|---|---|
 | `m365` | `assistant/connecteurs/m365/` | Teams 1:1/group chats, notes chat (`48:notes`), read-only team channels, Outlook mail, Calendar | Default provider; device-code OAuth; see [GRAPH_GOTCHAS.md](../GRAPH_GOTCHAS.md) |
 | `gmail` | `assistant/connecteurs/gmail/` | Gmail mail and Google Calendar (primary + shared) | OAuth PKCE; draft-first by default (`envoi_mode = brouillon`); see [docs/GMAIL_CONNECTOR.md](../docs/GMAIL_CONNECTOR.md) |
-| `imap` | `assistant/connecteurs/imap/` | Any RFC-5322 mailbox via `imaplib` / `smtplib` | Draft-first by default (`APPEND \Draft`); see [docs/IMAP_CONNECTOR.md](../docs/IMAP_CONNECTOR.md) |
+| `imap` | `assistant/connecteurs/imap/` | Any RFC-5322 mailbox via `imaplib` / `smtplib` | **Not tested on a real mailbox yet**; draft-first by default (`APPEND \Draft`); see [docs/IMAP_CONNECTOR.md](../docs/IMAP_CONNECTOR.md) |
 | `demo` | `assistant/connecteurs/demo/` | Trial database (`visum demo`) | Calls nothing, sends nothing, stores no secrets |
 
 Multi-account instances share one SQLite database and one `assistant.ini`. Note a current boundary documented in [docs/REFERENCE.md](../docs/REFERENCE.md#connectors): `ref_message` and `event_ref` are unique across the whole database, not scoped per connector.

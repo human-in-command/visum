@@ -79,7 +79,7 @@ Everything lives in a single private SQLite database (`0600` on POSIX, user-SID-
 
 ### 5. Harness-Agnostic & Modular Human Channels (Open Roadmap)
 - **Switch AI models anytime — keep 100% of your memory & guardrails**: works seamlessly with **Claude Code**, **Cursor**, **GitHub Copilot**, **Gemini**, **Codex**, or any CLI-capable agent.
-- **Any human channel**: **Microsoft 365** (Teams 1:1/group/self-notes + team channels read-only, Outlook email, Calendar, reactions, attachments), **Google / Gmail & Calendar** (threads, search, multi-calendar, **draft-first safety by default**), and **standard IMAP / SMTP** (Fastmail, Proton Bridge, iCloud, self-hosted, **draft-first safety by default**) ship today in pure Python stdlib.
+- **Any human channel**: **Microsoft 365** (Teams 1:1/group/self-notes + team channels read-only, Outlook email, Calendar, reactions, attachments), **Google / Gmail & Calendar** (threads, search, multi-calendar, **draft-first safety by default**), and **standard IMAP / SMTP** (Fastmail, Proton Bridge, iCloud, self-hosted, **draft-first safety by default**, *not tested on a real mailbox yet*) ship today in pure Python stdlib.
 - **Open Connector Roadmap**: The modular connector layer makes adding new channels straightforward — **Slack**, **WhatsApp**, **Telegram**, **Discord**, and an **MCP Server Wrapper** are open for PRs. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
@@ -338,7 +338,9 @@ Follow the full OAuth desktop setup in [docs/GMAIL_CONNECTOR.md](docs/GMAIL_CONN
 </details>
 
 <details>
-<summary><strong>Standard IMAP / SMTP (Fastmail, Proton Bridge, iCloud, Self-Hosted — Draft-First Default)</strong></summary>
+<summary><strong>Standard IMAP / SMTP (Fastmail, Proton Bridge, iCloud, Self-Hosted — Draft-First Default, Not Tested on a Real Mailbox Yet)</strong></summary>
+
+> **Not tested on a real mailbox yet.** This connector passes its automated tests against simulated servers only. Start with draft mode and check the result in your mail client.
 
 Add a `[compte.<slug>]` block with `provider = imap` inside `assistant.ini` and store the credentials in the database with `visum connection --settings --connector imap` (never in a file). Pure Python stdlib (`imaplib` + `smtplib`), read-only inbox polling, strict MIME read-back verification, and **draft-only mode** (`ENVOI=brouillon`) by default.
 
@@ -430,7 +432,7 @@ Every code, its family, exit code and fix: [`docs/ERRORS.md`](docs/ERRORS.md) (g
 | [GRAPH_GOTCHAS.md](GRAPH_GOTCHAS.md) | Known Microsoft Graph & tenant caveats ([FR](docs/fr/PIEGES_GRAPH.md)) |
 | [AGENTS.md](AGENTS.md) & [guides/ASSISTANT.md](guides/ASSISTANT.md) | AI agent entry point and role conduct rules ([FR](docs/fr/AGENTS.fr.md) · [FR](docs/fr/ASSISTANT.fr.md)) |
 | [docs/GMAIL_CONNECTOR.md](docs/GMAIL_CONNECTOR.md) | Gmail & Google Calendar connector setup, OAuth scopes, draft-first mode, and limits ([FR](docs/fr/CONNECTEUR_GMAIL.md)) |
-| [docs/IMAP_CONNECTOR.md](docs/IMAP_CONNECTOR.md) | Standard IMAP / SMTP connector setup, TLS/STARTTLS presets, draft-first mode, and limits ([FR](docs/fr/CONNECTEUR_IMAP.md)) |
+| [docs/IMAP_CONNECTOR.md](docs/IMAP_CONNECTOR.md) | Standard IMAP / SMTP connector setup, TLS/STARTTLS presets, draft-first mode, and limits; not tested on a real mailbox yet ([FR](docs/fr/CONNECTEUR_IMAP.md)) |
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | Linux, macOS, and Windows paths, user-only ACLs, and schedulers ([FR](docs/fr/PLATEFORMES.md)) |
 | [SECURITY.md](SECURITY.md) | Security model, hard-coded guardrails, and private vulnerability reporting |
 | [ACCESSIBILITY.md](ACCESSIBILITY.md) | Accessibility commitments, supported environments, and barrier reporting |

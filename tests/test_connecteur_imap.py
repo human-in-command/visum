@@ -2,6 +2,7 @@
 import email.message
 import json
 import os
+import smtplib
 import tempfile
 import unittest
 
@@ -204,6 +205,98 @@ class TestConnecteurImap(unittest.TestCase):
         # Recherche & retrouver_mail
         self.assertEqual(len(connecteur.chercher_mails("contrat")), 2)
         self.assertEqual(connecteur.retrouver_mail("<m1@partenaire.test>"), [{"id": "INBOX:10"}])
+
+    # ------------------------------------------------------------ visum#140
+    def _boite(self, *uids):
+        return {str(u): _faire_mail("claire@partenaire.test", "camille@exemple.test", "Mail %d" % u, "x",
+                                    mid="<u%d@partenaire.test>" % u) for u in uids}
+
+    def _passe(self, curseurs, top=3):
+        r = connecteur.collecter(curseurs, {"top_mails": top})
+        return sorted(m["ref_message"] for m in r["messages"]), r
+
+    def test_un_mail_ancien_n_est_jamais_presente_comme_nouveau(self):
+        self.faux_imap = FauxIMAP({"INBOX": self._boite(*range(1, 11)), "Sent": {}})
+        lus, r = self._passe({})
+        self.assertEqual(lus, ["INBOX:10", "INBOX:8", "INBOX:9"])
+        for _ in range(3):
+            lus, r = self._passe(r["curseurs"])
+            self.assertEqual(lus, [])
+        self.faux_imap.boites["INBOX"].update(self._boite(11, 12, 13, 14, 15))      # plus que le plafond d'une passe
+        lus, r = self._passe(r["curseurs"])
+        self.assertEqual(lus, ["INBOX:11", "INBOX:12", "INBOX:13"])
+        lus, r = self._passe(r["curseurs"])
+        self.assertEqual(lus, ["INBOX:14", "INBOX:15"])
+
+    def test_boite_vide_puis_premier_mail(self):
+        self.faux_imap = FauxIMAP({"INBOX": {}, "Sent": {}})
+        _, r = self._passe({})
+        self.faux_imap.boites["INBOX"].update(self._boite(1))
+        self.assertEqual(self._passe(r["curseurs"])[0], ["INBOX:1"])
+
+    def test_un_mail_en_echec_est_relu(self):
+        self.faux_imap = FauxIMAP({"INBOX": self._boite(1), "Sent": {}})
+        _, r = self._passe({})
+        self.faux_imap.boites["INBOX"].update(self._boite(2, 3))
+        _, r = self._passe(r["curseurs"])
+        r["curseurs"]["mails_vus"].remove("INBOX:2")          # ce que fait la collecte quand l'écriture échoue
+        self.assertEqual(self._passe(r["curseurs"])[0], ["INBOX:2"])
+
+    def test_dossier_decouvert_plus_tard_ou_injoignable(self):
+        self.faux_imap = FauxIMAP({"INBOX": self._boite(1)})
+        _, r = self._passe({})
+        self.faux_imap.boites["Sent"] = self._boite(5, 6)
+        lus, r = self._passe(r["curseurs"])
+        self.assertEqual(lus, [])
+        inbox = self.faux_imap.boites.pop("INBOX")
+        _, r = self._passe(r["curseurs"])
+        self.faux_imap.boites["INBOX"] = dict(inbox, **self._boite(2))
+        self.assertEqual(self._passe(r["curseurs"])[0], ["INBOX:2"])
+
+    def test_dossier_renumerote_par_le_serveur(self):
+        self.faux_imap = FauxIMAP({"INBOX": self._boite(8, 9), "Sent": {}})
+        self.faux_imap.response = lambda code: (code, [b"7"])
+        lus, r = self._passe({})
+        self.assertEqual(lus, ["INBOX;UIDVALIDITY=7:8", "INBOX;UIDVALIDITY=7:9"])
+        self.assertEqual(connecteur.lire_mail(lus[0])["ref_message"], lus[0])
+        self.faux_imap.boites["INBOX"] = self._boite(8, 9, 10)
+        self.faux_imap.response = lambda code: (code, [b"8"])
+        with self.assertRaises(base.ErreurConnecteur) as cm:        # cet UID désigne maintenant un autre mail
+            connecteur.lire_mail(lus[0])
+        self.assertTrue(connecteur.id_perime(cm.exception))
+        lus, r = self._passe(r["curseurs"])
+        self.assertEqual(lus, [])
+        self.assertTrue(any("INBOX" in a for a in r["avertissements"]))
+        self.faux_imap.boites["INBOX"].update(self._boite(11))
+        self.assertEqual(self._passe(r["curseurs"])[0], ["INBOX;UIDVALIDITY=8:11"])
+
+    def _envoyer_refus(self, sendmail):
+        self._ecrire_env(envoi="direct")
+        self.faux_smtp.sendmail = sendmail
+        return connecteur.creer_mail(["claire@partenaire.test"], ["marc@partenaire.test"], "Sujet", "<p>OK</p>",
+                                     autorisation=base.creer_autorisation("PF-9", "mail", "mail:creer"))
+
+    def test_refus_partiel_est_un_envoi(self):
+        r = self._envoyer_refus(lambda *a: {"marc@partenaire.test": (550, b"unknown")})
+        self.assertEqual((r["http"], r["destinataires_refuses"]), (200, ["marc@partenaire.test"]))
+
+    def test_refus_total_est_un_echec_certain(self):
+        def refuser(*_a):
+            raise smtplib.SMTPRecipientsRefused({"claire@partenaire.test": (550, b"unknown")})
+        with self.assertRaises(base.ErreurConnecteur) as cm:
+            self._envoyer_refus(refuser)
+        self.assertNotIsInstance(cm.exception, base.ErreurEnvoiIncertain)
+
+    def test_coupure_reste_incertaine(self):
+        def couper(*_a):
+            raise smtplib.SMTPServerDisconnected("x")
+        with self.assertRaises(base.ErreurEnvoiIncertain):
+            self._envoyer_refus(couper)
+
+    def test_statut_du_mail_d_origine(self):
+        from assistant import services_mail as sm
+        self.assertEqual(sm.statut_apres_envoi(4, "repondre", [])[0], "envoye")
+        self.assertEqual(sm.statut_apres_envoi(4, "repondre", ["marc@partenaire.test"])[0], "a_repondre")
 
     def test_domaine_interne(self):
         self.assertIsNone(analyse.domaine_interne("user@fastmail.com"))

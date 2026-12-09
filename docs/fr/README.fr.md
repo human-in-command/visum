@@ -79,7 +79,7 @@ Tout vit dans une seule base SQLite privée (`0600` sous POSIX, ACL réservées 
 
 ### 5. Indépendant du harnais, canaux humains modulaires (feuille de route ouverte)
 - **Changez de modèle d'IA quand vous voulez — gardez 100 % de votre mémoire et de vos garde-fous** : fonctionne avec **Claude Code**, **Cursor**, **GitHub Copilot**, **Gemini**, **Codex** ou tout agent capable d'appeler une CLI.
-- **N'importe quel canal humain** : **Microsoft 365** (Teams 1-à-1, groupes, chat de notes et canaux d'équipe en lecture seule, mails Outlook, agenda, réactions, pièces jointes), **Google / Gmail et Agenda** (fils, recherche, plusieurs agendas, **brouillon d'abord par défaut**) et **IMAP / SMTP standard** (Fastmail, Proton Bridge, iCloud, auto-hébergé, **brouillon d'abord par défaut**) sont livrés dès aujourd'hui, en Python pur sur la bibliothèque standard.
+- **N'importe quel canal humain** : **Microsoft 365** (Teams 1-à-1, groupes, chat de notes et canaux d'équipe en lecture seule, mails Outlook, agenda, réactions, pièces jointes), **Google / Gmail et Agenda** (fils, recherche, plusieurs agendas, **brouillon d'abord par défaut**) et **IMAP / SMTP standard** (Fastmail, Proton Bridge, iCloud, auto-hébergé, **brouillon d'abord par défaut**, *pas encore testé sur une vraie boîte*) sont livrés dès aujourd'hui, en Python pur sur la bibliothèque standard.
 - **Feuille de route ouverte des connecteurs** : la couche modulaire des connecteurs rend simple l'ajout de nouveaux canaux — **Slack**, **WhatsApp**, **Telegram**, **Discord** et un **wrapper de serveur MCP** sont ouverts aux contributions. Voir [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ---
@@ -338,7 +338,9 @@ Suivez la mise en place OAuth complète (application de bureau) dans [CONNECTEUR
 </details>
 
 <details>
-<summary><strong>IMAP / SMTP standard (Fastmail, Proton Bridge, iCloud, auto-hébergé — brouillon d'abord par défaut)</strong></summary>
+<summary><strong>IMAP / SMTP standard (Fastmail, Proton Bridge, iCloud, auto-hébergé — brouillon d'abord par défaut, pas encore testé sur une vraie boîte)</strong></summary>
+
+> **Pas encore testé sur une vraie boîte.** Ce connecteur n'a passé que des tests automatiques, sur des serveurs simulés. Commencez en mode brouillon et vérifiez le résultat dans votre client mail.
 
 Ajoutez un bloc `[compte.<slug>]` avec `provider = imap` dans `assistant.ini` et rangez les identifiants dans la base avec `visum connection --settings --connector imap` (jamais dans un fichier). Python pur sur la bibliothèque standard (`imaplib` + `smtplib`), lecture seule de la boîte de réception, relecture MIME stricte, et **mode brouillon seul** (`ENVOI=brouillon`) par défaut.
 
@@ -430,7 +432,7 @@ Chaque code, sa famille, son code de sortie et son remède : [`docs/ERRORS.md`](
 | [PIEGES_GRAPH.md](PIEGES_GRAPH.md) | Pièges connus de Microsoft Graph et des tenants ([EN](../../GRAPH_GOTCHAS.md)) |
 | [AGENTS.fr.md](AGENTS.fr.md) & [ASSISTANT.fr.md](ASSISTANT.fr.md) | Point d'entrée des agents IA et règles de conduite du rôle ([EN](../../AGENTS.md) · [EN](../../guides/ASSISTANT.md)) |
 | [CONNECTEUR_GMAIL.md](CONNECTEUR_GMAIL.md) | Mise en place du connecteur Gmail et Google Agenda, portées OAuth, mode brouillon d'abord et limites ([EN](../GMAIL_CONNECTOR.md)) |
-| [CONNECTEUR_IMAP.md](CONNECTEUR_IMAP.md) | Mise en place du connecteur IMAP / SMTP standard, préréglages TLS/STARTTLS, mode brouillon d'abord et limites ([EN](../IMAP_CONNECTOR.md)) |
+| [CONNECTEUR_IMAP.md](CONNECTEUR_IMAP.md) | Mise en place du connecteur IMAP / SMTP standard, préréglages TLS/STARTTLS, mode brouillon d'abord et limites ; pas encore testé sur une vraie boîte ([EN](../IMAP_CONNECTOR.md)) |
 | [PLATEFORMES.md](PLATEFORMES.md) | Chemins sous Linux, macOS et Windows, ACL réservées à l'utilisateur, et planificateurs ([EN](../PLATFORMS.md)) |
 | [SECURITY.md](../../SECURITY.md) | Modèle de sécurité, garde-fous codés en dur et signalement privé des vulnérabilités (en anglais) |
 | [ACCESSIBILITY.md](../../ACCESSIBILITY.md) | Engagements d'accessibilité, environnements pris en charge et signalement des obstacles (en anglais) |
