@@ -1924,5 +1924,6 @@
   "arg.message confirmer.discussion": "conversation id, as listed by `to-handle`",
   "arg.message confirmer.issue": "settled: the reply answers, close them; to_reply: something is still expected (when in doubt)",
   "msg.services_envoi.decision_settled_sans_suite": "nothing is sent; message(s) {ids} closed",
-  "msg.services_envoi.decision_settled_refuse": "nothing is sent; message(s) {ids} back to handle (to_reply)"
+  "msg.services_envoi.decision_settled_refuse": "nothing is sent; message(s) {ids} back to handle (to_reply)",
+  "msg.services_regles.scope_without_send": "{options}: nothing to apply it to without --send (or write the whole line with --line)"
 }

@@ -262,7 +262,17 @@ def _ligne(con, b):
     return ligne
 
 
+def controler_options_mandat(args):
+    """`mandate set`: a scope or a mark without `--send` describes no line, so it is refused (ErreurUsage), never ignored
+    (pur, visum#138)."""
+    seules = [k for k in PORTEES_LIGNE + ("marque", "texte_marque") if args.get(k) is not None]
+    if seules and not args.get("envoi"):
+        raise ErreurUsage(i18n.t("msg.services_regles.scope_without_send", options=", ".join(
+            i18n.nom_option_en("--" + k.replace("_", "-")) for k in seules)))
+
+
 def cmd_mandat_poser(con, args, ctx):
+    controler_options_mandat(args)
     lignes = []
     if args.get("envoi"):
         lignes.append(_ligne(con, {"canal": args.get("canal"), "canal_type": args.get("canal_type"),

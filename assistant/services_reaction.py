@@ -85,15 +85,16 @@ def cmd_reagir(con, args, ctx):
             "maintenant": maintenant})
         refus += refus_pf
     # ---- lot N18 : « la discussion a bougé » (indicatif), depuis l'ouverture du pre-flight
+    voie_auto = mode["envoi"] == "auto" and not demande["auto_suspendu"] and not parole       # parole, not its id: None in a dry run
     bouge = None
     if ligne_pf is not None and pfl.etat_effectif(ligne_pf, maintenant) == "confirme":
-        bouge = sp.controle_bouge(con, ctx, conn, ligne_pf, ligne_pf["cree_le"], simule=bool(args.get("simuler")))
+        bouge = sp.controle_bouge(con, ctx, conn, ligne_pf, ligne_pf["cree_le"], simule=bool(args.get("simuler")),
+                                  reponse_a=message["recu_le"] if voie_auto else None)     # visum#138
         refus += bouge["refus"]
     incertaine = depot.un(con, "SELECT * FROM envoi WHERE message_id=? AND type='reaction' AND simule=0 "
                                "AND ref_message IS NULL AND http IS NULL ORDER BY id DESC LIMIT 1", (message["id"],))
     if incertaine:
         refus.append(refus_reaction_incertaine(incertaine))
-    voie_auto = mode["envoi"] == "auto" and not demande["auto_suspendu"] and not parole       # parole, not its id: None in a dry run
     resume = {"autorise": not refus, "simule": bool(args.get("simuler")), "mode": mode["envoi"],
               "voie": "auto" if voie_auto else "valide", "reaction": reaction, "retirer": retirer,
               "refus": refus, "explication_mode": mode["explication"], "canal": canal.get("titre") or canal["ref_externe"],
