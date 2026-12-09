@@ -190,6 +190,9 @@ COMMON_WORDS = frozenset((
     "resultats", "ferme", "officer", "centre", "quarantine", "store",
     # Function words: a sender display name such as "Updates with ..." must not turn them into a name.
     "with", "from", "your", "this", "that", "have", "will", "about", "into", "avec", "sans", "chez", "vous", "votre",
+    # Department words in the display name of a shared mailbox ("Service sécurité", "Équipe informatique").
+    "securite", "informatique", "direction", "equipe", "contact", "assistance", "comptabilite", "facturation",
+    "commercial", "communication", "newsletter", "accueil", "helpdesk", "technique",
 ))
 # Common first names (those of the invented people of `visum demo` and of the tests included): caught only next to
 # another word of the same person's name.
