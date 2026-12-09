@@ -7,6 +7,7 @@ Un membre sans adresse se reconnaît à son id de compte, noté sur sa ligne (`c
 from . import noms
 
 SANS_ADRESSE = "(sans adresse)"      # fr-data
+ADRESSE_NON_SURE = "(unverified address)"     # même texte dans toutes les langues : il se compare
 
 # code de refus -> clé du catalogue (texte rendu par `i18n.t` à l'affichage)
 RAISONS = {
@@ -55,11 +56,17 @@ def ligne_du_membre(lignes, membre):
     return next((l for l in lignes if nom and not l["mail"] and noms.normaliser(l["nom"]) == nom), None)
 
 
+def adresse_sure(membre):
+    """L'adresse du membre, None s'il n'en a pas ou si la source ne la garantit pas (`mail_certain` faux)."""
+    return (membre.get("mail") or None) if membre.get("mail_certain", True) else None
+
+
 def etiquette(membre):
-    """Comment un membre relu s'écrit dans un contrôle d'envoi : son adresse, sinon son nom et son id de compte."""
-    if membre.get("mail"):
+    """Comment un membre relu s'écrit dans un contrôle d'envoi : son adresse si elle est sûre, sinon son adresse ou son nom
+    et son id de compte."""
+    if adresse_sure(membre):
         return membre["mail"]
-    texte = "%s %s" % (membre.get("nom") or "?", SANS_ADRESSE)
+    texte = "%s %s" % ((membre["mail"], ADRESSE_NON_SURE) if membre.get("mail") else (membre.get("nom") or "?", SANS_ADRESSE))
     return "%s [%s]" % (texte, membre["compte_id"]) if membre.get("compte_id") else texte
 
 

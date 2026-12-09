@@ -421,6 +421,7 @@
   "regles.mandat_sans_parole": "mandate has no owner approval",
   "regles.matrice_defaut": "matrix (default)",
   "regles.membre_absent": "expected member(s) missing from chat: {noms}",
+  "regles.membre_adresse_non_sure": "an address marked (unverified address) comes from another organization: only the account id in brackets identifies that member, so the check must list that whole entry",
   "regles.membre_inattendu": "{n} unexpected member(s) in chat: {noms}",
   "regles.membre_non_relu": "chat members not re-read: send refused as a precaution",
   "regles.membres_non_confirmes": "members not confirmed: reopen pre-flight (unguarded group chat membership must be confirmed at pre-flight)",

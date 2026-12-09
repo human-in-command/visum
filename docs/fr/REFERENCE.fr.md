@@ -292,7 +292,8 @@ bougé, envoi unique), pas contre un agent malveillant. Pour cela, activer `veri
   (`GET /chats/{id}/members`, lecture seule) et les **montre** (bloc `conversation_members` du contexte ; la question du
   titulaire de `propose` les cite : « Membres de la discussion (relus à l'instant) ») ; `preflight confirm` les
   relit une dernière fois et stocke dans `context` leur **empreinte** — sha256 de la liste triée, casse repliée, un
-  membre sans adresse s'écrit « nom (sans adresse) » (`membres_chat` + `members_fingerprint`, colonne JSON existante,
+  membre sans adresse s'écrit « nom (sans adresse) [id de compte] », un membre d'une autre organisation « adresse
+  (unverified address) [id de compte] » : son adresse seule ne satisfait aucun contrôle (`membres_chat` + `members_fingerprint`, colonne JSON existante,
   aucune migration). À l'`send` / `react` (membres relus comme toujours) : attendus = membres confirmés + le
   titulaire. Refus : **`membre_inattendu`** (membre apparu depuis la confirmation ; libellé de règle « pre-flight :
   membres confirmés », pas celui de la garde), **`preflight_membres_differents`** (empreinte différente à

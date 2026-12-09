@@ -9,6 +9,7 @@ canal pseudo prend l'identifiant réel (la collecte le retrouve alors comme tout
 import re
 
 from .. import i18n
+from . import membres as membres_mod
 
 PREFIXE_PSEUDO = "chat-nouveau:"
 _RE_PSEUDO = re.compile(r"chat-nouveau:(\d+)")
@@ -73,7 +74,8 @@ def _norm(x):
 def _est(membre, aad, mails):
     if aad and _norm(membre.get("compte_id")) == _norm(aad):
         return True
-    return bool(membre.get("mail")) and _norm(membre.get("mail")) in {_norm(m) for m in mails if m}
+    mail = membres_mod.adresse_sure(membre)
+    return bool(mail) and _norm(mail) in {_norm(m) for m in mails if m}
 
 
 def ecart_membres(membres, moi, cible):
@@ -94,7 +96,7 @@ def ecart_membres(membres, moi, cible):
               and not _est(m, (cible or {}).get("compte_id"), [cible_mail])]
     if autres:
         ecarts.append(i18n.t("msg.chat.unexpected_members", membres=", ".join(
-            m.get("mail") or m.get("nom") or m.get("compte_id") or "?" for m in autres)))
+            membres_mod.etiquette(m) if m.get("mail") else m.get("nom") or m.get("compte_id") or "?" for m in autres)))
     return ecarts
 
 
@@ -198,7 +200,7 @@ def ecart_membres_groupe(membres, moi, cibles):
     autres = [m for i, m in enumerate(membres) if not reconnus[i]]
     if autres:
         ecarts.append(i18n.t("msg.chat.unexpected_members", membres=", ".join(
-            m.get("mail") or m.get("nom") or m.get("compte_id") or "?" for m in autres)))
+            membres_mod.etiquette(m) if m.get("mail") else m.get("nom") or m.get("compte_id") or "?" for m in autres)))
     return ecarts
 
 
