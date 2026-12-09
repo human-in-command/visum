@@ -108,9 +108,9 @@ def niveau_regle(regles_suivi, m):
     urgency stored at collection carries it."""
     r = suivi.resoudre(regles_suivi, {
         "auteur_personne_id": m.get("auteur_personne_id"), "auteur_mail": m.get("auteur_mail"),
-        "texte": (m.get("objet") or "") + "\n" + (m.get("corps_texte") or ""), "canal_id": m.get("canal_id"),
-        "canal_type": m.get("canal_type"), "ref_externe": m.get("canal_ref"), "sujet_id": m.get("sujet_id"),
-        "compte_id": m.get("compte_id") or m.get("canal_compte_id"), "source_class": m.get("source_class")})
+        "canal_id": m.get("canal_id"), "canal_type": m.get("canal_type"), "ref_externe": m.get("canal_ref"),
+        "sujet_id": m.get("sujet_id"), "compte_id": m.get("compte_id") or m.get("canal_compte_id"),
+        "source_class": m.get("source_class")})
     return {"niveau": r["niveau"], "regle_suivi": suivi.libelle_regle(r["regle"])}
 
 

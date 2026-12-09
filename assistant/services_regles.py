@@ -424,24 +424,19 @@ def cmd_urgence_lister(con, args, ctx):
 
 
 def cmd_urgence_poser(con, args, ctx):
-    """Alias of `follow set`: personne -> sender, mot -> keyword, changement -> event_change; reveil_immediat ->
-    urgent, point_suivant -> checkpoint, ignorer -> mute."""
+    """Alias of `follow set`: personne -> sender, changement -> event_change; reveil_immediat -> urgent,
+    point_suivant -> checkpoint, ignorer -> mute."""
     from . import services_suivi
     from .noyau import suivi
     personne = trouver_personne(con, args.get("personne"))
     if args["type"] == "personne" and not personne:
         raise ErreurUsage(i18n.t("msg.services_regles.person_rule_needs_person"))
-    motif = args.get("motif") or (personne["nom"] if personne else None)
-    if not motif and args["type"] != "changement":
-        raise ErreurUsage(i18n.t("msg.services_regles.cause_required"))
     axe = suivi.AXE_DEPUIS_TYPE_URGENCE[args["type"]]
     regle = {"axe": axe, "cible": None, "personne_id": None, "canal_id": None, "sujet_id": None, "compte_id": None}
     if axe == "sender":
         regle["personne_id"] = personne["id"]
-    elif axe == "keyword":
-        regle["cible"] = motif
     else:
-        regle["cible"] = suivi.changement_depuis_motif(motif)
+        regle["cible"] = suivi.changement_depuis_motif(args.get("motif") or (personne["nom"] if personne else None))
     niveau = suivi.NIVEAU_DEPUIS_EFFET[args.get("effet") or "reveil_immediat"]
     return services_suivi.poser(con, ctx, regle, niveau, args.get("parole"))
 
@@ -577,8 +572,8 @@ COMMANDES = [
      "args": [], "fn": cmd_mandat_suggestions},
     {"nom": "urgence lister", "aide": "alias: follow-up rules at level urgent, checkpoint or mute",
      "args": [("--tous", {"action": "store_true"})], "fn": cmd_urgence_lister},
-    {"nom": "urgence poser", "aide": "alias of follow set: sender, keyword or event_change rule (verified word required)",
-     "args": [("--type", {"required": True, "choices": ("personne", "mot", "changement")}),
+    {"nom": "urgence poser", "aide": "alias of follow set: sender or event_change rule (verified word required)",
+     "args": [("--type", {"required": True, "choices": ("personne", "changement")}),
               ("--personne", {}), ("--motif", {}),
               ("--effet", {"choices": ("reveil_immediat", "point_suivant", "ignorer"), "default": "reveil_immediat"}),
               _PAROLE_REQ], "fn": cmd_urgence_poser},
