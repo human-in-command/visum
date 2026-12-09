@@ -81,6 +81,11 @@ class TestListeNoire(unittest.TestCase):
         self.assertEqual(lg.check_line("Ombeline Blanc", bl), {"person"})            # à côté d'un mot du même nom
         self.assertEqual(lg.check_line("Daniel Okafor", lg.Blacklist(people=[["Daniel Okafor"]])), set())  # fictif
 
+    def test_mot_outil_dans_un_nom_d_expediteur(self):
+        bl = lg.Blacklist(people=[["Updates with Zorblat Quenfa"]])          # fictif : nom affiché d'un expéditeur
+        self.assertEqual(lg.check_line("Post an image with one line of text.", bl), set())
+        self.assertEqual(lg.check_line("Zorblat wrote", bl), {"person"})
+
     def test_prenom_courant(self):
         bl = lg.Blacklist(people=[["Claire Vauquelin"]])
         self.assertEqual(lg.check_line("Claire a dit", bl), set())
