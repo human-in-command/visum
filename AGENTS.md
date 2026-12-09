@@ -4,6 +4,8 @@
 
 Entry point for any AI agent (Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot, or any CLI-capable agent) working with **Visum**, on any machine.
 
+**Vision**: the human is in command, the agent understands, Visum suggests and enforces what was decided, on certain facts and never on a resemblance. Read [VISION.md](VISION.md) first: it settles design choices.
+
 **What Visum is**: a headless, zero-port, zero-LLM CLI (`visum`, Python 3.12+ standard library and local SQLite only) giving an AI agent guardrailed access to an owner's messaging, email, and calendar accounts — collection, local memory, SHA-256 pre-flight, and revocable mandates. Rules live in code, not in prompts: any violation exits with code `3` and explains why.
 
 - **Operating Visum for an owner** (owner: you do not need to read this — hand this folder to your AI agent): lead setup and onboarding yourself by reading [GETTING_STARTED.md](GETTING_STARTED.md) → [INSTALL.md](INSTALL.md), then [guides/ASSISTANT.md](guides/ASSISTANT.md) and `visum welcome` at every session start. Only ask the owner for actions only they can perform (device-login code, app IDs, approvals, mandates, live-account actions, IT consent, privileged/scheduling scripts).
@@ -52,6 +54,7 @@ Before a development or maintenance task, pick the guides that apply and read th
 
 | Document | Contents |
 |---|---|
+| [VISION.md](VISION.md) | The six principles that settle design choices |
 | [GETTING_STARTED.md](GETTING_STARTED.md) | What Visum does, Day 1 onboarding, adoption phase, and earned autonomy |
 | [INSTALL.md](INSTALL.md) | Step-by-step workstation setup (binaries, `uv`/`pipx`, Docker, macOS, Windows) |
 | [guides/ASSISTANT.md](guides/ASSISTANT.md) | Assistant role conduct: judgment, tone, and etiquette (read at session start) |

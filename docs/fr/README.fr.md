@@ -24,6 +24,10 @@
 
 ---
 
+> **Visum permet à un agent IA de gérer vos messages, sans lui laisser les clés.** Il se souvient, il conseille et il fait respecter ce qui a été décidé. Il ne décide jamais à votre place. → [Notre vision, en six principes](VISION.fr.md)
+
+---
+
 ## Sans Visum, avec Visum
 
 > **Un prompt oublie après trois compactions de contexte. Un code déterministe, non.**
