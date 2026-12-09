@@ -145,9 +145,6 @@ def post(conf, channel, text, summary=None, reply_to=None, lanceur=None):
     return {"ok": True, "message_id": data.get("message_id"), "donnees": data}
 
 
-ecrire = post
-
-
 def ask(conf, channel, text, options=None, recommended=None, summary=None, to=None, lanceur=None):
     """Action 3: ask the owner (`{"action": "ask", ...}`). Returns {"ok": True, "message_id": ...}."""
     payload = {"action": "ask", "channel": str(channel), "text": text}
@@ -161,10 +158,6 @@ def ask(conf, channel, text, options=None, recommended=None, summary=None, to=No
         payload["to"] = to
     data = _exiger_ok(appeler(conf, payload, lanceur=lanceur))
     return {"ok": True, "message_id": data.get("message_id"), "donnees": data}
-
-
-def question(conf, fil, texte, options=None, recommande=None, resume=None, pour=None, lanceur=None):
-    return ask(conf, fil, texte, options=options, recommended=recommande, summary=resume, to=pour, lanceur=lanceur)
 
 
 def read(conf, channel, message_id, lanceur=None):
