@@ -24,6 +24,10 @@
 
 ---
 
+> **Visum lets an AI agent handle your messages without handing it the keys.** It remembers, it advises, and it enforces what was decided. It never decides in your place. → [Our vision, in six principles](VISION.md)
+
+---
+
 ## Without Visum vs. With Visum
 
 > **Prompts forget after three context compactions. Deterministic code does not.**
