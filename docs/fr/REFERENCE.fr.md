@@ -282,7 +282,7 @@ bougé, envoi unique), pas contre un agent malveillant. Pour cela, activer `veri
   (`discussion_a_bouge`) et n'exige ni n'écrit rien. Fonctions pures : `noyau/preflight.py` (`messages_a_montrer`, `decision_bouge`).
   En mode `auto`, une réponse ou une réaction est aussi refusée (`owner_wrote`) si le titulaire a écrit après le message visé.
 - **Texte lu dans un fichier (`--file`)** : mêmes règles de chemin qu'une pièce jointe (dossiers bloqués, liens, noms de secret) :
-  `piece_interdite`.
+  `attachment_forbidden`.
 - **Membres confirmés au pre-flight** : répondre dans un **chat de groupe existant** (chat de réunion,
   2e message d'une discussion créée par …) n'a aucun membre « attendu » déclarable — aucune commande ne pose
   `expected=1` et la garde `membres_exacts` ne vaut que pour le Canal automatique (posée à la main à sa mise en
