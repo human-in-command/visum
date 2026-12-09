@@ -91,7 +91,7 @@ python3 tools/leak_gate.py install-hook
 
 What `tools/leak_gate.py` checks (findings print only `path:line [category]` or `line N [category]`, never the matched value):
 
-1. **Generic rules (always on, including CI)**: forbidden files (`*.db`, `*.sqlite*`, `*.ini`, `*.env`, `.env*`, `app.env`, `*.pem`, `*.key`, `token*.json`, `*.migre`, `*.lock`, `*.log`, `*.jsonl`, `AGENT.local.md`, `CLAUDE.local.md`, `.mcp.json`), binaries outside `docs/assets/` and `site/`, assets over 1 MiB, text metadata inside PNG/JPEG/WebP images, private keys, tokens, bearer secrets, LAN IPs, GUIDs, and numbered discussion thread references.
+1. **Generic rules (always on, including CI)**: forbidden files (`*.db`, `*.sqlite*`, `*.ini`, `*.env`, `.env*`, `app.env`, `*.pem`, `*.key`, `token*.json`, `*.migre`, `*.lock`, `*.log`, `*.jsonl`, `AGENT.local.md`, `CLAUDE.local.md`, `.mcp.json`), binaries outside `docs/assets/` and `site/`, assets over 1 MiB, text metadata inside PNG/JPEG/WebP images, private keys, tokens, bearer secrets, private network IPs, GUIDs, and numbered discussion thread references.
 2. **Machine identity (local)**: current username, home directory, and hostname (read at run time, never stored).
 3. **Local Visum database blacklist (local, read-only, in memory)**: if a local database exists, checks against stored people, email addresses and non-generic domains, channel titles, connector IDs, routing hostnames, and project keys.
 4. **Owner terms (local, unversioned)**: optional regexes in `~/.config/assistant/leak-gate.txt` (`label<TAB>regex[<TAB>files]`).
