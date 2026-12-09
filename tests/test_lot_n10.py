@@ -428,7 +428,7 @@ class TestPersonnes(unittest.TestCase):
     def test_etiquettes(self):
         self.assertEqual(ag.etiquettes_personne("direction", {}), ["direction"])
         self.assertEqual(ag.etiquettes_personne(None, {"posture_direction": "x"}), ["direction"])
-        self.assertEqual(ag.etiquettes_personne(None, {"fonction": "Directeur des opérations"}), ["direction (d'après la fonction)"])
+        self.assertEqual(ag.etiquettes_personne(None, {"fonction": "Directeur des opérations"}), [])    # visum#132
         self.assertEqual(ag.etiquettes_personne("direction", {"lien_titulaire": "**Client, travaille chez Boréal**"}),
                          ["direction", "client"])
         self.assertEqual(ag.etiquettes_personne("externe", {"lien_titulaire": "Conseil Conseilia"}), ["externe"])

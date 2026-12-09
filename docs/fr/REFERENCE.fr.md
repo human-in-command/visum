@@ -830,7 +830,7 @@ poste_principal =       ; nom de ce poste, rangé en premier (défaut : nom d'h�
 
 - **`base`** (défaut, sans service externe) : les tables `sujet_depot` (sujet ↔ dépôt, rang 1 = principal), `depot_poste`
   (poste, ordre, chemin), `depot_agent` (agent habituel, fil), remplies par `topic repo`, `repo qualify` et `repo complete`.
-  Sujet exact > mots-clés du sujet dans le message ou le texte > sujets de la personne.
+  Sujet exact > sujets de la personne. Le texte lui-même n'est jamais rapproché ; un routeur externe le reçoit.
 - **`commande`** : un annuaire de projets externe ; contrat JSON dans `assistant/routeurs/commande.py`. Les résultats
   `out_of_scope` sont listés à part ; un dépôt aussi connu en base y prend son agent habituel. Outil absent, en échec,
   trop lent ou JSON illisible : le routeur de repli répond, avec un avertissement.
@@ -932,7 +932,7 @@ retient, un bloc posé en attendant l'invitation officielle se relie à elle (si
   l'assistant (`--source assistant`) est informative et **ne remplace jamais** une décision dite par le titulaire. `agenda conflicts` indique pour
   chaque conflit s'il est tranché par le titulaire.
 - **Invitations sans réponse** (`agenda pending`) : organisateur, personnes présentes marquées « direction » (catégorie, fait
-  `posture_direction`, sinon fonction) ou « client » (faits `lien_titulaire`, `relation`, `function`, `organisation`), conflits, décision, bloc lié. Les
+  `posture_direction`, ou catégorie) ou « client » (catégorie), conflits, décision, bloc lié. Les
   participants d'un événement ne sont pas rattachés à la collecte : on les retrouve à la lecture (adresse du titulaire, identité mail, puis nom exact,
   signalé « par le nom ») ; ce sont des indices, pas des preuves.
 - **Blocs** : `agenda create` pose un bloc (objet marqué `[Bloc assistant]`, **sans invité** : créer ne convoque personne). `agenda bloc lier BLOC

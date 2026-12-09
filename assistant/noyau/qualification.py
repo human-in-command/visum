@@ -19,10 +19,6 @@ DOMAINES_GRAND_PUBLIC = frozenset({
 ATTRIBUTS_LIEN_ROLE = frozenset({"lien_titulaire", "role", "fonction", "relation", "organisation"})
 NATURES_IGNOREES = frozenset({"machine", "liste"})
 
-_RE_TUTOIEMENT = re.compile(r"\b(?:tu|toi|ton|ta|tes|t'|peux-tu|as-tu|es-tu|vas-tu|dis-moi)\b", re.IGNORECASE)  # fr-data
-_RE_VOUVOIEMENT = re.compile(r"\b(?:vous|votre|vos|pouvez-vous|avez-vous|êtes-vous|veuillez|cordialement)\b", re.IGNORECASE)  # fr-data
-
-
 def _nom_famille(nom):
     """Dernier mot significatif (≥ 3 lettres) d'un nom complet, normalisé en minuscules."""
     mots = [m for m in re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿ]{3,}", str(nom or ""))]  # fr-data
@@ -34,25 +30,6 @@ def _domaine(adresse):
     if "@" in s:
         return s.rsplit("@", 1)[1]
     return None
-
-
-def observer_ton(echanges):
-    """Inspecte les échanges existants (hors messages de l'agent) pour observer tutoiement vs vouvoiement.
-    Rend `(ton|None, indice|None)`."""
-    tu = vous = 0
-    for e in echanges or ():
-        if e.get("agent") or e.get("sens") == "de_agent":
-            continue
-        texte = str(e.get("texte") or e.get("extrait") or "")
-        if not texte:
-            continue
-        tu += len(_RE_TUTOIEMENT.findall(texte))
-        vous += len(_RE_VOUVOIEMENT.findall(texte))
-    if tu == 0 and vous == 0:
-        return None, None
-    if tu >= vous and tu >= 1:
-        return "tutoiement", i18n.t("msg.qualification.tu_observed", n=tu)
-    return "vouvoiement", i18n.t("msg.qualification.vous_observed", n=vous)
 
 
 def est_personne_qualifiee(fiche):
@@ -73,7 +50,7 @@ def est_personne_qualifiee(fiche):
 
 
 def deduire_personne(fiche, *, adresses_titulaire=(), domaine_interne=None, nom_titulaire=None,
-                     echanges=(), categorie_espace=None):
+                     categorie_espace=None):
     """Construit l'entrée `personnes_a_qualifier` pour une personne non encore qualifiée (ou None si déjà qualifiée)."""
     if est_personne_qualifiee(fiche):
         return None
@@ -139,12 +116,6 @@ def deduire_personne(fiche, *, adresses_titulaire=(), domaine_interne=None, nom_
         ton_deduit = "tutoiement"
         indices.append(i18n.t("msg.qualification.personal_space"))
 
-    # 2. Ton observé dans les échanges existants (prime sur le défaut de domaine)
-    ton_obs, indice_ton = observer_ton(echanges)
-    if ton_obs:
-        ton_deduit = ton_obs
-        indices.append(indice_ton)
-
     if "lien_role" in champs_manquants and lien_deduit:
         propositions["lien_role"] = lien_deduit
     if "confiance" in champs_manquants:
@@ -179,25 +150,22 @@ def deduire_personne(fiche, *, adresses_titulaire=(), domaine_interne=None, nom_
 
 
 def evaluer_qualification(fiches_destinataires, sujet_info, *, adresses_titulaire=(), domaine_interne=None,
-                          nom_titulaire=None, echanges_par_personne=None, categorie_espace=None,
+                          nom_titulaire=None, categorie_espace=None,
                           espace_slug=None, sujet_par_defaut=False):
     """Évalue si le Pre-Flight nécessite une qualification à chaud.
 
     Rend `None` si tous les destinataires sont déjà qualifiés ET le sujet est déjà cadré (zéro friction),
     sinon un dict `qualification_requise` complet (personnes_a_qualifier, sujet_a_cadrer, commandes_suivantes, soupape).
     """
-    ech_map = echanges_par_personne or {}
     personnes_a_qualifier = []
     commandes = []
 
     for f in fiches_destinataires or ():
-        echs = ech_map.get(f.get("id")) or ech_map.get(f.get("slug")) or ()
         entree = deduire_personne(
             f,
             adresses_titulaire=adresses_titulaire,
             domaine_interne=domaine_interne,
             nom_titulaire=nom_titulaire,
-            echanges=echs,
             categorie_espace=categorie_espace,
         )
         if entree is not None:

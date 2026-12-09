@@ -292,7 +292,7 @@ poste_principal =       ; this machine's name, ranked first (default: host name)
 
 - **`base`** (default, no external service): the database tables `sujet_depot` (topic ↔ repository, rank 1 = primary),
   `depot_poste` (machine, order, path), `depot_agent` (usual agent, thread), filled by `topic repo`, `repo qualify` and
-  `repo complete`. Exact topic > topic keywords found in the message or text > topics of the person.
+  `repo complete`. Exact topic > topics of the person. The text itself is never matched; an external router receives it.
 - **`commande`**: an external directory of projects. Expected JSON (synonyms accepted, see `assistant/routeurs/commande.py`):
   `{"results": [{"display_name", "repository_id", "title", "mission", "match_kind": "handles"|"referred"|"out_of_scope",
   "score", "machines": [{"machine", "online"}], "referred_by"}]}` and, for the project list,
