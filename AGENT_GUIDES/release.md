@@ -5,7 +5,7 @@ How changes are recorded, how a version is cut, and what the GitHub Actions rele
 ## Versioning
 
 - [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`). While Visum is `0.x`, a minor bump (`0.x.0`) may change the CLI or behavior; a patch bump (`0.x.y`) does not.
-- **Pre-1.0 policy**: no compatibility aliases. A rename or removal ships atomically with all callers, docs, tests, and a breaking pull request (`feat!:` / `fix!:` / `perf!:` title and a `## Breaking` migration section in its description).
+- **Pre-1.0 policy** ([ADR 0001](../docs/adr/0001-pre-1-0-no-compat-aliases.md)): no compatibility aliases. A rename or removal ships atomically with all callers, docs, tests, and a breaking pull request (`feat!:` / `fix!:` / `perf!:` title and a `## Breaking` migration section in its description).
 - The Python package (`pyproject.toml` `version`, exposed by `visum --version`), standalone binaries, GitHub Release, and GHCR Docker image share one version carried by the Git tag `v<version>`.
 
 ## Release Notes and `changelog.json`
