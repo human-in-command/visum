@@ -50,6 +50,15 @@ class TestReglesGeneriques(unittest.TestCase):
         for ligne in ("fil 12 msg 3", "fils 15", "UTF-8 and ISO-8601", "file 1234", "a plain sentence"):
             self.assertEqual(lg.check_line(ligne), set(), ligne)
 
+    def test_reseaux_prives(self):
+        for reseau in ("10", "172"):
+            for suite in ((".0.0.1", ".255.12.200") if reseau == "10" else (".16.0.1", ".20.4.5", ".31.255.254")):
+                for forme in ("http://%s:8080/", "host=%s", "(%s/24)", "the server is %s.", "%s"):
+                    self.assertEqual(lg.check_line(forme % (reseau + suite)), {"lan address"}, reseau + suite)
+        for ligne in ("172." + "15.0.1", "172." + "32.0.1", "10." + "0.19041.1", "10." + "0.0.256", "version 10.2.3",
+                      "1.10." + "2.3.4", "10." + "2.3.4.5", "110." + "2.3.4", "8.8.8.8", "127.0.0.1"):
+            self.assertEqual(lg.check_line(ligne), set(), ligne)
+
     def test_fichiers(self):
         for chemin in ("data/x.db", "conf/.env.local", "a/app.env", "AGENT.local.md", "CLAUDE.local.md", "k.pem",
                        "logs/run.log", "token-gmail.json", ".mcp.json"):
@@ -87,6 +96,47 @@ class TestListeNoire(unittest.TestCase):
         self.assertEqual(lg.check_line("Zorblat wrote", bl), {"person"})
         bl = lg.Blacklist(people=[["Service sécurité Zorblat"]])               # fictif : boîte partagée
         self.assertEqual(lg.check_line("Contrôle de sécurité avant l'envoi.", bl), set())
+
+    def test_nom_de_service(self):
+        adresse = "no-reply@mail.orchardledger.example"
+        membres = [("Orchard Ledger", adresse)]
+        personnes, services = lg.split_members(membres, membres)
+        self.assertEqual((personnes, services), ([], [["Orchard Ledger"]]))
+        bl = lg.Blacklist(people=personnes, services=services)
+        for ligne in ("the orchard is green", "a ledger of orders"):
+            self.assertEqual(lg.check_line(ligne, bl), set(), ligne)
+        for ligne in ("Orchard Ledger wrote", "see orchard-ledger", "ledger: orchard"):
+            self.assertEqual(lg.check_line(ligne, bl), {"person"}, ligne)
+        # A person who bears one of these words is still caught by it alone, whatever the order of the sources.
+        bl = lg.Blacklist(people=[["Ysolde Orchard"]], services=services)
+        self.assertEqual(lg.check_line("orchard", bl), {"person"})
+        self.assertEqual(lg.check_line("ledger", bl), set())
+        # A service named by a single word has no second word to be caught with: it stays caught alone.
+        self.assertEqual(lg.check_line("brindille", lg.Blacklist(services=[["Brindille"]])), {"person"})
+
+    def test_un_vrai_nom_n_est_jamais_un_service(self):
+        def seul(nom, mail, machines):
+            personnes, services = lg.split_members([(nom, mail)], machines)
+            self.assertEqual((personnes, services), ([[nom]], []), nom)
+            return lg.Blacklist(people=personnes, services=services)
+
+        # A person seen through an automated address whose domain is not their name (a forge, a chat).
+        notif = ("Zéphyrin Quillard", "notifications@forge.example")
+        for ligne in ("Quillard", "quillard = 1", "zephyrin", "Zéphyrin Quillard"):
+            self.assertEqual(lg.check_line(ligne, seul(*notif, [notif])), {"person"}, ligne)
+        # A domain that spells the name, but no machine recorded with both this name and this address.
+        perso = ("Zéphyrin Quillard", "bonjour@zephyrinquillard.example")
+        for machines in ([], [("Zéphyrin Quillard", "noreply@autre.example")], [("Lettre", perso[1])]):
+            self.assertEqual(lg.check_line("Quillard", seul(*perso, machines)), {"person"})
+        # Half of the name, or a longer label, is not the name; no address at all neither.
+        for mail in ("noreply@quillard.example", "noreply@zephyrinquillard-conseil.example", "", None):
+            self.assertEqual(lg.check_line("Quillard", seul("Zéphyrin Quillard", mail, [("Zéphyrin Quillard", mail)])),
+                             {"person"}, mail)
+        # The same name also met under another address stays a person.
+        adresse = "no-reply@orchardledger.example"
+        personnes, services = lg.split_members([("Orchard Ledger", adresse), ("Orchard Ledger", "ol@autre.example")],
+                                               [("Orchard Ledger", adresse)])
+        self.assertEqual(lg.check_line("ledger", lg.Blacklist(people=personnes, services=services)), {"person"})
 
     def test_prenom_courant(self):
         bl = lg.Blacklist(people=[["Claire Vauquelin"]])

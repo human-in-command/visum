@@ -11,8 +11,8 @@ committer and message of every new commit. `check --rev` checks a whole tree, `c
 
 1. Generic rules, always (CI included): forbidden files (databases, env files, keys, logs, tokens, local agent
    notes), binaries outside docs/assets/ and site/, assets over 1 MiB, text metadata inside images (PNG text and
-   eXIf chunks, JPEG Exif and XMP, WebP EXIF and XMP), private keys, access tokens, bearer secrets, LAN addresses,
-   GUIDs, references to numbered discussion threads.
+   eXIf chunks, JPEG Exif and XMP, WebP EXIF and XMP), private keys, access tokens, bearer secrets, private
+   network addresses, GUIDs, references to numbered discussion threads.
 2. This machine's identity, outside CI: user name, home folder, host name (read at run time, never stored).
 3. The blacklist built from the local Visum database when there is one (read-only, in memory, never printed):
    people (names, aliases, channel members), mail addresses and their non-generic domains, channel titles,
@@ -51,6 +51,8 @@ SECRET_PATTERNS = (
     ("aws key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
     ("bearer secret", re.compile(r"\bBearer\s+[A-Za-z0-9._-]{24,}\b")),
     ("lan address", re.compile(r"\b192\.168\.\d{1,3}\.\d{1,3}\b")),
+    ("lan address", re.compile(r"(?<!\d\.)\b(?:10\.%(byte)s|172\.(?:1[6-9]|2\d|3[01]))\.%(byte)s\.%(byte)s\b(?!\.\d)"
+                               % {"byte": r"(?:25[0-5]|2[0-4]\d|1?\d?\d)"})),
     ("guid", re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.IGNORECASE)),
 )
 # Numbered discussion threads and messages ("fil" or "msg" and a number). The examples of the docs and tests use threads
@@ -243,9 +245,12 @@ class Blacklist:
     """What must not be published. Built in memory, never written, never printed (its repr gives counts only)."""
 
     def __init__(self, people=(), addresses=(), titles=(), identifiers=(), words_=(), substrings=(),
-                 ticket_keys=(), terms=()):
+                 ticket_keys=(), terms=(), services=()):
         self.by_word, self.person_words = {}, []
-        for names in people:
+        # Words of a service's name ("Orchard Ledger"), caught only next to another word of the same name. A service
+        # named by one word, or a word that a person's name also holds, stays caught alone.
+        own_words, service_words = set(), set()
+        for is_service, names in [(False, n) for n in people] + [(True, n) for n in services]:
             ws = set()
             for name in names:
                 ws.update(w for w in words(normalize(name or "")) if len(w) >= MIN_WORD and not w.isdigit())
@@ -253,6 +258,8 @@ class Blacklist:
                 for w in ws:
                     self.by_word.setdefault(w, set()).add(len(self.person_words))
                 self.person_words.append(ws)
+                (service_words if is_service and len(ws) > 1 else own_words).update(ws)
+        self.service_words = service_words - own_words
         self.addresses, self.domains = set(), set()
         for a in addresses:
             a = normalize((a or "").strip())
@@ -318,7 +325,7 @@ def check_line(line, bl=None, metadata=False):
         people = bl.by_word.get(w)
         if not people:
             continue
-        if w not in COMMON_WORDS and w not in FIRST_NAMES:
+        if w not in COMMON_WORDS and w not in FIRST_NAMES and w not in bl.service_words:
             found.add("person")
             break
         near = set(ws[max(0, i - 2):i]) | set(ws[i + 1:i + 3])
@@ -432,6 +439,26 @@ def ticket_keys(values):
     return {m.group(1) for v in values if v for m in re.finditer(r"\b([A-Z][A-Z0-9]{1,15})-[0-9]+\b", v)}
 
 
+def split_members(members, machines):
+    """(people, services) among channel members that no person is linked to. Pure.
+
+    `members`, `machines`: [(name, mail)], the latter from the senders recorded as machines. A member is a service only
+    on certain facts: a recorded machine has the same name and address, and that address's domain spells the whole
+    name. A person whose name comes through an automated address (a notification) stays a person."""
+    def key(name, mail):
+        return normalize(name or "").strip(), normalize(mail or "").strip()
+
+    known = {key(n, m) for n, m in machines}
+    people, services = [], []
+    for name, mail in members:
+        n, m = key(name, mail)
+        domain = re.sub(r"[^a-z0-9.]", "", m.rpartition("@")[2])
+        spelled = "".join(words(n))
+        is_service = (n, m) in known and spelled and spelled in domain.split(".")
+        (services if is_service else people).append([name])
+    return people, services
+
+
 def from_database(path):
     """The database's part of the blacklist (read-only). None when there is no database; SystemExit(2) when it exists
     but cannot be read."""
@@ -456,8 +483,10 @@ def from_database(path):
         for pid, alias in rows("SELECT a.personne_id, a.alias FROM personne_alias a JOIN personne p "
                                "ON p.id=a.personne_id WHERE p.nature IN ('humain','liste')"):
             people.setdefault(pid, []).append(alias)
-        for name, in rows("SELECT DISTINCT nom FROM canal_membre WHERE nom IS NOT NULL AND personne_id IS NULL"):
-            people.setdefault(("member", name), []).append(name)
+        members, services = split_members(
+            rows("SELECT DISTINCT nom, mail FROM canal_membre WHERE nom IS NOT NULL AND personne_id IS NULL"),
+            rows("SELECT p.nom, i.valeur FROM personne p JOIN identite i ON i.personne_id=p.id "
+                 "WHERE p.nature='machine' AND i.type='mail'"))
         addresses = [v for v, in rows("SELECT valeur FROM identite WHERE type='mail'")]
         addresses += [v for v, in rows("SELECT DISTINCT mail FROM canal_membre WHERE mail IS NOT NULL")]
         titles = [t for t, in rows("SELECT titre FROM canal WHERE titre IS NOT NULL AND type <> 'notes'")]
@@ -481,7 +510,8 @@ def from_database(path):
                                      "'web')")]
     finally:
         con.close()
-    return {"people": list(people.values()), "addresses": addresses, "titles": titles, "identifiers": identifiers,
+    return {"people": list(people.values()) + members, "services": services, "addresses": addresses,
+            "titles": titles, "identifiers": identifiers,
             "words": machines + sorted(systems - GENERIC_SYSTEMS), "substrings": agents,
             "ticket_keys": ticket_keys(tickets)}
 
@@ -503,7 +533,7 @@ def build_blacklist(ci, db_path, terms_path, say):
         say("leak gate: CI mode, generic rules only (no database, no machine identity, no owner terms)")
         return None
     parts = {"people": [], "addresses": [], "titles": [], "identifiers": [], "words": [], "substrings": [],
-             "ticket_keys": set()}
+             "ticket_keys": set(), "services": []}
     ident = machine_identity()
     parts["words"] += ident["words"]
     parts["substrings"] += ident["substrings"]
@@ -523,7 +553,7 @@ def build_blacklist(ci, db_path, terms_path, say):
     else:
         say("leak gate: no owner terms file (%s)" % terms_path)
     return Blacklist(parts["people"], parts["addresses"], parts["titles"], parts["identifiers"], parts["words"],
-                     parts["substrings"], parts["ticket_keys"], terms)
+                     parts["substrings"], parts["ticket_keys"], terms, parts["services"])
 
 
 # ---------------------------------------------------------------- git
