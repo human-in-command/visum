@@ -35,7 +35,7 @@ class TestRegleChangement(unittest.TestCase):
                      id=1)]
 
     def niveau(self, typ, r):
-        return suivi.resoudre(r, {"type": typ, "texte": "Weekly", "auteur_personne_id": 3})["niveau"]
+        return suivi.resoudre(r, {"type": typ, "auteur_personne_id": 3})["niveau"]
 
     def test_agenda_annule_ne_vise_que_les_annulations(self):
         r = self.regle("agenda annule")
