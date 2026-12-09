@@ -7,6 +7,9 @@ Point d'entrée de tout agent (Cursor, GitHub Copilot, Claude Code ou autre) qui
 
 > **Titulaire : vous n'avez rien à lire, donnez ce dossier à votre agent.**
 
+**Vision** : l'humain commande, l'agent comprend, Visum suggère et fait respecter ce qui a été décidé, sur des faits sûrs et
+jamais sur une ressemblance. À lire d'abord : [VISION.fr.md](VISION.fr.md), qui tranche les choix de conception.
+
 ## Ton rôle : tu mènes l'installation et le démarrage
 
 Le titulaire (la personne dont c'est le compte Microsoft 365) ne lit pas cette documentation : c'est toi, son agent,

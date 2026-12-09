@@ -180,6 +180,7 @@ def words(normalized):
 # Ordinary words that are also a word of some name in a database: alone they name nobody. Next to another word of
 # the same person's name they are caught (see `check_line`). Never a real surname here: this file is public.
 COMMON_WORDS = frozenset((
+    "vision",
     "dans", "pour", "notes", "compte", "source", "groupe", "group", "services", "service", "resume", "sante", "copie",
     "ticket", "pages", "notifications", "confirmation", "celle", "frais", "reply", "noreply", "delegue", "structure",
     "salle", "site", "security", "grave", "team", "teams", "center", "admin", "deplacement", "vieille", "papa", "blanc",

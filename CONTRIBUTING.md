@@ -2,6 +2,8 @@
 
 Thank you for your interest in contributing to **Visum** ([github.com/human-in-command/visum](https://github.com/human-in-command/visum)).
 
+Start with **[VISION.md](VISION.md)**: its six principles settle design choices.
+
 For architecture boundaries, coding conventions, pure unit testing, SQLite migrations, connectors, and leak-gate rules (shared by human and AI contributors alike), read **[AGENTS.md](AGENTS.md)** and the topic guides in **[AGENT_GUIDES/](AGENT_GUIDES/)**.
 
 ## Organization Guide & Tracking
