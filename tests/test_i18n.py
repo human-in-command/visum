@@ -120,15 +120,12 @@ class TestConfigLangue(_IsoleLangue):
         self.assertEqual(conf_fr.get("general", "langue"), "fr")
         self.assertEqual(i18n.langue(), "fr")
 
-    def test_alias_lang(self):
-        conf = self._charger("[general]\nlang = fr\n")
-        self.assertEqual(conf.get("general", "langue"), "fr")
-        self.assertEqual(i18n.langue(), "fr")
-
-        # si `langue` est explicitement posé, il prime sur `lang`
-        conf2 = self._charger("[general]\nlangue = en\nlang = fr\n")
-        self.assertEqual(conf2.get("general", "langue"), "en")
-        self.assertEqual(i18n.langue(), "en")
+    def test_reglage_lang_retire_refuse(self):
+        for texte in ("[general]\nlang = fr\n", "[general]\nlangue = en\nlang = fr\n"):
+            with self.assertRaises(ErreurUsage) as e:
+                self._charger(texte)
+            self.assertEqual(e.exception.code, "config_invalide")
+            self.assertIn("[general] lang -> [general] langue", str(e.exception))
 
     def test_env_prime_sur_fichier(self):
         os.environ[i18n.VAR_ENV] = "fr"
@@ -138,8 +135,6 @@ class TestConfigLangue(_IsoleLangue):
     def test_langue_invalide_refusee(self):
         with self.assertRaises(ErreurUsage):
             self._charger("[general]\nlangue = xx\n")
-        with self.assertRaises(ErreurUsage):
-            self._charger("[general]\nlang = xx\n")
         os.environ[i18n.VAR_ENV] = "xx"
         with self.assertRaises(ErreurUsage):
             self._charger("")

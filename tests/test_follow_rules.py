@@ -63,8 +63,7 @@ class TestNoWordMatching(unittest.TestCase):
         self.assertNotIn("keyword", [axe for _, axe in services_suivi.OPTIONS_AXE])
         suivi_poser = next(c for c in services_suivi.COMMANDES if c["nom"] == "suivi poser")
         self.assertNotIn("--mot", [a[0] for a in suivi_poser["args"]])
-        urgence = next(c for c in services_regles.COMMANDES if c["nom"] == "urgence poser")
-        self.assertEqual(dict(urgence["args"])["--type"]["choices"], ("personne", "changement"))
+        self.assertNotIn("urgence poser", [c["nom"] for c in services_regles.COMMANDES])
 
     def test_a_closed_word_rule_stays_readable(self):
         r = dict(_r(3, "keyword", "urgent", cible="outage"), valide_du="2026-01-01T00:00:00Z",

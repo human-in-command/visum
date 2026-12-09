@@ -29,12 +29,10 @@ TYPES_SOURCE = ("conversation_mail", "chat_1a1", "chat_groupe", "canal_equipe", 
 REVEILLENT = ("urgent", "follow")              # the levels that keep the agent's wake-ups
 CANAUX_GROUPE = ("chat_groupe", "canal_equipe")
 
-# urgency rules of before -> follow rules (migration 30, and the `urgency` commands kept as aliases). `mot` ->
+# urgency rules of before -> follow rules (migration 30 only). `mot` ->
 # `keyword` is for migration 30 only: migration 32 ends those rules (visum#119).
 AXE_DEPUIS_TYPE_URGENCE = {"personne": "sender", "mot": "keyword", "changement": "event_change"}
 NIVEAU_DEPUIS_EFFET = {"reveil_immediat": "urgent", "point_suivant": "checkpoint", "ignorer": "mute"}
-EFFET_DEPUIS_NIVEAU = {v: k for k, v in NIVEAU_DEPUIS_EFFET.items()}
-TYPE_URGENCE_DEPUIS_AXE = {v: k for k, v in AXE_DEPUIS_TYPE_URGENCE.items()}
 
 
 def changement_depuis_motif(motif):

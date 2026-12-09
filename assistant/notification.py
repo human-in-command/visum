@@ -3,7 +3,7 @@
 Two notification gestures route through this module:
 - Agent wake-up (`collecte`, via `notifieur`):
   - `notes`: a marked line in the owner's self-notes chat;
-  - `command` (FR alias `commande`): runs `[notification] commande_reveil` WITHOUT a shell, wake line as last arg;
+  - `command`: runs `[notification] commande_reveil` WITHOUT a shell, wake line as last arg;
   - `bridge`: invokes the external JSON stdin/stdout bridge (`assistant/pont.py`, action `wake`).
 - Automated-send reports (`compte_rendu`):
   - `bridge`: `pont.post` on `[bridge] owner_channel`;
@@ -26,7 +26,6 @@ from .erreurs import ErreurExterne, ErreurUsage, Refus
 from .noyau import depot, preflight as pfl, regles, temps
 
 MODES = ("notes", "command", "bridge")
-_MODE_ALIASES = {"commande": "command"}
 DELAI_DEFAUT_S = 30
 PLAFOND_DEFAUT = 20
 RETOUR_RETENU = "retenu"        # prefix of `reveil.notify_detail` when held by hourly rate limit
@@ -38,7 +37,8 @@ MOTIF_HORS_PONT = "sans_pont"
 def mode(conf):
     """Owner notification mode; defaults to `notes`. Unknown value raises ErreurUsage (never guessed)."""
     m = (conf.get("notification", "mode", fallback="notes") or "notes").strip().lower()
-    m = _MODE_ALIASES.get(m, m)
+    if m == "commande":
+        raise ErreurUsage(i18n.t("erreur.notification.mode_retire", mode=m, nouveau="command"), code="config_invalide")
     if m not in MODES:
         raise ErreurUsage(i18n.t("erreur.notification.mode_inconnu", mode=m, modes=" | ".join(MODES)),
                           code="config_invalide")
@@ -137,12 +137,12 @@ def executer_commande(argv, delai_s, executeur=None):
 
 
 class Commande:
-    """Wake notifier for `command` mode: same interface as `pont` (`signe(conf, ligne)`)."""
+    """Wake notifier for `command` mode: same interface as `pont` (`wake(conf, ligne)`)."""
 
     def __init__(self, executeur=None):
         self.executeur = executeur
 
-    def signe(self, conf, texte):
+    def wake(self, conf, texte):
         ligne = (texte or "").strip()
         if not ligne:
             return False, i18n.t("msg.notification.empty_wake_line")
@@ -228,12 +228,12 @@ def ecrire_notes(con, ctx, texte, nature, connecteur=None):
 
 
 class Notes:
-    """Wake notifier for `notes` mode: same interface as `pont` (`signe(conf, ligne)`)."""
+    """Wake notifier for `notes` mode: same interface as `pont` (`wake(conf, ligne)`)."""
 
     def __init__(self, con, ctx, connecteur=None):
         self.con, self.ctx, self.connecteur = con, ctx, connecteur
 
-    def signe(self, conf, texte):
+    def wake(self, conf, texte):
         r = ecrire_notes(self.con, self.ctx, texte, i18n.t("msg.notification.nature_wakeup"), self.connecteur)
         return r["ok"], (i18n.t("msg.notification.sent_ref", envoi=r["envoi_id"]) if r["ok"] else r["raison"])
 

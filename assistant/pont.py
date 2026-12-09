@@ -34,10 +34,8 @@ LANCEUR_DEFAUT = None     # injectable for tests: lanceur(argv: list[str], entre
 
 
 def commande_pont(conf):
-    """Parse `[bridge] cmd` (fallback `[notification] bridge_cmd`) without invoking a shell."""
+    """Parse `[bridge] cmd` without invoking a shell."""
     brut = (conf.get("bridge", "cmd", fallback="") or "").strip()
-    if not brut:
-        brut = (conf.get("notification", "bridge_cmd", fallback="") or "").strip()
     if not brut:
         raise ErreurUsage("missing [bridge] cmd setting: configure the external bridge executable",
                           code="config_invalide")
@@ -134,10 +132,6 @@ def wake(conf, text, lanceur=None):
     if res["ok"]:
         return True, str((res["data"] or {}).get("detail") or "ok")
     return False, res["error"] or "bridge wake failed"
-
-
-# Alias for collector compatibility (`notifieur.signe(conf, texte)`)
-signe = wake
 
 
 def post(conf, channel, text, summary=None, reply_to=None, lanceur=None):

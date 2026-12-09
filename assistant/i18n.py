@@ -3,7 +3,7 @@
 Bibliothèque standard seule, aucune dépendance tierce, aucun appel réseau.
 Résolution de la langue :
 1. variable d'environnement `ASSISTANT_LANG` (prioritaire si définie et non vide) ;
-2. réglage `[general] langue` (alias `[general] lang`) chargé par `config.charger()` ;
+2. réglage `[general] langue` chargé par `config.charger()` ;
 3. défaut : `"en"`.
 """
 import configparser
@@ -66,7 +66,7 @@ def langue():
 
 
 def charger_depuis_config_silencieux(chemin=None):
-    """Lit `[general] langue` (ou alias `lang`) sans échouer, pour que `--help` suive la config avant `config.charger()`."""
+    """Lit `[general] langue` sans échouer, pour que `--help` suive la config avant `config.charger()`."""
     if _langue_env():
         return langue()
     if _langue_configuree is not None:
@@ -80,11 +80,7 @@ def charger_depuis_config_silencieux(chemin=None):
         c.read(cible, encoding="utf-8")
     except (OSError, configparser.Error):
         return langue()
-    val = None
-    if c.has_option("general", "langue") and c.get("general", "langue").strip():
-        val = c.get("general", "langue")
-    elif c.has_option("general", "lang") and c.get("general", "lang").strip():
-        val = c.get("general", "lang")
+    val = c.get("general", "langue", fallback="").strip() if c.has_section("general") else ""
     if val:
         try:
             configurer(val)
