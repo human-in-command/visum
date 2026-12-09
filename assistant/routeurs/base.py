@@ -23,7 +23,7 @@ def agents_en_cours(con, depot_id=None):
 
 
 def sujets_depots(con):
-    return depot.tous(con, """SELECT sd.sujet_id, s.slug, s.libelle, s.mots_cles, sd.depot_id, d.nom AS depot, d.chemin,
+    return depot.tous(con, """SELECT sd.sujet_id, s.slug, s.libelle, sd.depot_id, d.nom AS depot, d.chemin,
         d.statut_routage, sd.rang, sd.raison, sd.source
         FROM sujet_depot sd JOIN sujet s ON s.id=sd.sujet_id JOIN depot d ON d.id=sd.depot_id
         WHERE sd.valide_au IS NULL AND d.valide_au IS NULL ORDER BY s.slug, sd.rang""")
@@ -35,8 +35,7 @@ def qui_gere(demande, env):
     sujets_perso = (personne or {}).get("sujets") or []
     sd = sujets_depots(con)
     candidats = routage.croiser(sujets_perso, sd, postes_en_cours(con), agents_en_cours(con),
-                                {"sujet_id": sujet["id"] if sujet else None, "texte": demande.get("texte"),
-                                 "canal_type": (demande.get("message") or {}).get("canal_type")})
+                                {"sujet_id": sujet["id"] if sujet else None, "canal_type": (demande.get("message") or {}).get("canal_type")})
     non_qualifie = []
     if sujet and not any(l["sujet_id"] == sujet["id"] for l in sd):
         non_qualifie.append({"type": "sujet_sans_depot", "ref": sujet["slug"],

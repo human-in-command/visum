@@ -881,10 +881,6 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
     if clos_raison:
         depot.ajouter_etat(con, "message_statut", "message_id", mid, "clos", par="code", raison=clos_raison, le=now)
         compte["de_titulaire" if de_titulaire else "amorces"] += 1
-        if de_titulaire and not amorce and not notes:
-            compte.setdefault("couverts_par_reponse", []).extend(clore_couverts_par_reponse(
-                con, canal_id, canal_type, {"id": mid, "recu_le": m["recu_le"], "emetteur": emetteur,
-                                            "de_titulaire": 1, "corps_texte": m.get("corps_texte")}, now))
         return
     if notes:       # Le titulaire parle à l'assistant : réveil immédiat `titulaire`, ni « à cadrer » ni urgence
         infos.append({"id": mid, "canal_id": canal_id, "canal_type": canal_type, "urgence": "aucune",
@@ -941,35 +937,37 @@ def _niveau_entrant(con, lot, m, canal_id, canal_type, pid, cree, nature, sujet_
         "compte_id": lot.get("compte_id") or canal.get("compte_id"), "source_class": classe}, defaut)
 
 
-def phrases_attente():
-    """Holding phrases of every locale (`regles.phrases_attente`): a reply may be written in either language."""
-    return regles.phrases_attente([i18n.charger_catalogue(code) for code in i18n.LANGUES])
+SQL_DISCUSSIONS = """SELECT m.id, m.canal_id, c.type AS canal_type, m.recu_le, m.emetteur, m.de_titulaire, m.statut,
+    m.auteur_personne_id, s.par AS statut_par, s.le AS statut_le
+    FROM message m JOIN canal c ON c.id=m.canal_id
+    LEFT JOIN message_statut s ON s.id=(SELECT s2.id FROM message_statut s2 WHERE s2.message_id=m.id
+                                        ORDER BY s2.le DESC, s2.id DESC LIMIT 1)
+    WHERE m.canal_id IN (SELECT canal_id FROM message WHERE id IN (%s))
+      AND m.recu_le>=(SELECT MIN(recu_le) FROM message WHERE id IN (%s))"""
 
 
-SQL_DISCUSSION_COUVERTURE = (
-    "SELECT m.id, m.canal_id, m.recu_le, m.emetteur, m.de_titulaire, m.statut, m.auteur_personne_id, "
-    "CASE WHEN m.de_titulaire=1 OR m.emetteur IN ('titulaire','assistant','assistant_presume') "
-    "THEN m.corps_texte END AS corps_texte, "
-    "(SELECT s.le FROM message_statut s WHERE s.message_id=m.id ORDER BY s.le DESC, s.id DESC LIMIT 1) AS statut_le "
-    "FROM message m ")
+def ids_repondus(lignes, ids):
+    """Among `ids`, the messages the owner answered soon after (`regles.REPONSE_DIRECTE`), pur: they do not wake the
+    agent, who settles them at the checkpoint (`to_confirm`, visum#132). `lignes` : rows of `SQL_DISCUSSIONS`."""
+    par_canal = {}
+    for l in lignes:
+        par_canal.setdefault(l["canal_id"], []).append(l)
+    sortie = set()
+    for l in lignes:
+        if l["id"] in ids:
+            c = regles.couverture(l, par_canal[l["canal_id"]], l["canal_type"])
+            if c and c["cause"] == regles.REPONSE_DIRECTE:
+                sortie.add(l["id"])
+    return sortie
 
 
-def clore_couverts_par_reponse(con, canal_id, canal_type, reponse, now):
-    """Close (`clos`, by `code`, reason `covered_by_reply #<reply id>`) the open messages of others that the collected
-    owner reply covers with certainty (`regles.messages_couverts`, visum#22). An uncertain coverage writes nothing: the
-    message stays open. Returns the closed ids."""
-    if canal_type not in regles.CANAUX_COUVERTURE_DIRECTE + regles.CANAUX_COUVERTURE_GROUPE:
-        return []
-    discussion = depot.tous(con, SQL_DISCUSSION_COUVERTURE + "WHERE m.canal_id=? ORDER BY m.recu_le DESC, m.id DESC "
-                                 "LIMIT 200", (canal_id,))
-    discussion = [d for d in discussion if d["id"] != reponse["id"]] + [reponse]
-    clos = []
-    for d in regles.messages_couverts(discussion, reponse, canal_type, phrases_attente()):
-        if d["decision"] == regles.COUVERTURE_CERTAINE:
-            depot.ajouter_etat(con, "message_statut", "message_id", d["message_id"], "clos", par="code",
-                               raison=regles.raison_couverture(reponse["id"]), le=now)
-            clos.append(d["message_id"])
-    return clos
+def repondus(con, ids):
+    """`ids_repondus` read from the database (nothing is written)."""
+    ids = {int(i) for i in ids}
+    if not ids:
+        return set()
+    marques = ",".join("?" * len(ids))
+    return ids_repondus(depot.tous(con, SQL_DISCUSSIONS % (marques, marques), (*ids, *ids)), ids)
 
 
 def participation_groupe(con, canal_id, depuis):
@@ -1083,7 +1081,7 @@ def ecrire_resultat(con, lot, resultat, now, sections_amorce):
     notée dans `lot["erreurs"]` (type d'exception + identifiant Graph, jamais le texte) et le chat / mail / événement
     concerné est mémorisé dans `lot["en_erreur"]` pour que son curseur n'avance pas. La passe continue."""
     infos = []
-    compte = {"inseres": 0, "deja_connus": 0, "deplaces": 0, "amorces": 0, "de_titulaire": 0, "couverts_par_reponse": [],
+    compte = {"inseres": 0, "deja_connus": 0, "deplaces": 0, "amorces": 0, "de_titulaire": 0,
               "evenements": {"nouveau": 0, "modifie": 0, "inchange": 0}}
     lot.setdefault("erreurs", [])
     err = lot.setdefault("en_erreur", {"chats": set(), "mails": set(), "evenements": set()})
@@ -1099,8 +1097,7 @@ def ecrire_resultat(con, lot, resultat, now, sections_amorce):
 
         def ecrire(m=m):
             canal_id, canal_type = _canal(con, lot, m["canal_ref"], canaux.get(m["canal_ref"]), now)
-            tmp_infos, tmp_compte = [], {"inseres": 0, "deja_connus": 0, "deplaces": 0, "amorces": 0, "de_titulaire": 0,
-                                         "couverts_par_reponse": []}
+            tmp_infos, tmp_compte = [], {"inseres": 0, "deja_connus": 0, "deplaces": 0, "amorces": 0, "de_titulaire": 0}
             _enregistrer_message(con, lot, m, canal_id, canal_type, now,
                                  _section_message(canal_type) in sections_amorce, tmp_infos, tmp_compte)
             return canal_type, tmp_infos, tmp_compte
@@ -1123,9 +1120,6 @@ def ecrire_resultat(con, lot, resultat, now, sections_amorce):
             err["evenements"].add(ev.get("ref_evenement"))
             continue
         compte["evenements"][c] += 1
-    if compte["couverts_par_reponse"]:     # un message couvert par une réponse du titulaire ne réveille pas
-        couverts = set(compte["couverts_par_reponse"])
-        infos = [i for i in infos if i.get("id") not in couverts]
     r, e = _sous_savepoint(con, lot, "reac", lambda: enregistrer_reactions(con, lot, resultat, now))
     if e is not None:       # jamais d'échec de la passe pour des réactions
         lot["erreurs"].append(i18n.t("msg.collecte.reactions_skipped", erreur=type(e).__name__))
@@ -1638,9 +1632,6 @@ def _resigner(con, now, famille, deja, en_creneau):
     (`deja`: ids). Returns (report lines, [(reveil_id, motif)]). Nothing is created."""
     depuis = temps.vers_utc_iso(temps.analyser(now) - timedelta(days=RESIGNE_JOURS))
     lignes = [r for r in depot.tous(con, """SELECT r.id, r.motif, r.le, r.notify_ok,
-        (SELECT COUNT(*) FROM reveil_message rm JOIN message m ON m.id=rm.message_id WHERE rm.reveil_id=r.id
-           AND m.statut='nouveau' AND NOT EXISTS (SELECT 1 FROM reveil_message x WHERE x.message_id=rm.message_id
-           AND x.reveil_id>r.id)) AS nouveaux,
         (SELECT COUNT(*) FROM historique h WHERE h.table_nom='reveil' AND h.ligne_id=r.id AND h.champ='signe'
            AND h.apres='1') AS reussites
         FROM reveil r WHERE r.pris_en_compte_le IS NULL AND r.suite IS NULL AND r.le>=? AND %s ORDER BY r.id"""
@@ -1650,7 +1641,13 @@ def _resigner(con, now, famille, deja, en_creneau):
     actuels = {depot.un(con, "SELECT MAX(ligne_id) AS n FROM historique WHERE table_nom='reveil' AND champ='point' "
                              "AND avant=?", (famille,))["n"],
                depot.un(con, "SELECT MAX(id) AS n FROM reveil WHERE motif='sante' AND %s" % _filtre_famille(famille))["n"]}
+    liens = depot.tous(con, """SELECT rm.reveil_id, rm.message_id FROM reveil_message rm JOIN message m ON m.id=rm.message_id
+        WHERE rm.reveil_id IN (%s) AND m.statut='nouveau' AND NOT EXISTS (SELECT 1 FROM reveil_message x
+        WHERE x.message_id=rm.message_id AND x.reveil_id>rm.reveil_id)""" % ",".join("?" * len(lignes)),
+                       tuple(r["id"] for r in lignes))
+    faits = repondus(con, [l["message_id"] for l in liens])     # visum#132 : déjà répondu = plus de rappel
     for r in lignes:
+        r["nouveaux"] = sum(1 for l in liens if l["reveil_id"] == r["id"] and l["message_id"] not in faits)
         r["actuel"] = r["id"] in actuels
         r["dernier_signe"], r["echecs"] = _historique_signe(con, r["id"])
     dus = reveils_a_resigner(lignes, now, en_creneau)
@@ -1763,9 +1760,11 @@ def _transaction_lot(con, ctx, connecteur, resultat, erreur, mode, a_sec, passe_
             depot.poser_reglage(con, "titulaire_nom", nom, par="code")
         lot["message_entrant_actif"] = message_entrant_actif(con)
         infos, compte = [], {"inseres": 0, "deja_connus": 0, "deplaces": 0, "amorces": 0, "de_titulaire": 0,
-                             "couverts_par_reponse": [], "evenements": {"nouveau": 0, "modifie": 0, "inchange": 0}}
+                             "evenements": {"nouveau": 0, "modifie": 0, "inchange": 0}}
         if resultat is not None:
             infos, compte = ecrire_resultat(con, lot, resultat, now, sections_amorce)
+            faits = repondus(con, [i["id"] for i in infos])     # visum#132 : déjà répondu = attend le point
+            infos = [i for i in infos if i["id"] not in faits]
             if resultat.get("curseurs") is not None:
                 en_erreur = lot.get("en_erreur") or {"chats": (), "mails": (), "evenements": ()}
                 actuels = lire_curseurs(con, systeme, compte_id=compte_id or 0)
@@ -1797,10 +1796,13 @@ def _transaction_lot(con, ctx, connecteur, resultat, erreur, mode, a_sec, passe_
                      "(SELECT compte_id FROM passe WHERE id=?) ORDER BY id DESC LIMIT 10",
                 (passe_id, etiquette, passe_id))]
             repetes = _avertissements_a_alerter(con, famille, etiquette, passe_id, statuts) if creneau else []
+            reportes_avant = _messages_reportes(con)
+            faits = repondus(con, [i["id"] for i in reportes_avant])    # visum#132 : répondu pendant le report
+            _liberer_reportes(con, faits)
             etat = {"maintenant": now,
                     "messages_nouveaux": [i for i in infos if not i["de_titulaire"] or i.get("notes_titulaire")],
                     "calme_min": regles.CALME_MIN, "report_max_min": regles.REPORT_MAX_MIN,
-                    "messages_reportes": _messages_reportes(con),
+                    "messages_reportes": [i for i in reportes_avant if i["id"] not in faits],
                     "reveil_ouvert": _reveil_ouvert(con, now, famille),
                     "reveil_titulaire_ouvert": _reveil_titulaire_ouvert(con, now, famille), "point_du_jour": point,
                     "points_emis": points_emis, "hors_creneau": not creneau,

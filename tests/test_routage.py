@@ -116,14 +116,8 @@ class TestCroiser(unittest.TestCase):
         self.assertEqual(g["postes"], [])
         self.assertIsNone(g["chemin"])         # rien d'inventé
 
-    def test_mots_cles_dans_le_texte(self):
-        c = r.croiser([], SD, POSTES, AGENTS, {"sujet_id": None, "texte": "Le build de l'image CI a échoué (buildkit)"})
-        self.assertEqual(c[0]["depot"], "forge-locale")
-        self.assertLess(c[0]["score"], r.SCORE_SUJET_EXACT)
-
-    def test_mot_court_et_sous_chaine_ne_comptent_pas(self):
-        self.assertEqual(r.croiser([], SD, POSTES, AGENTS, {"texte": "il a décidé d'en discuter"}), [])   # « ci »
-        self.assertEqual(r.croiser([], SD, POSTES, AGENTS, {"texte": "incubateurs"}), [])                 # mot entier
+    def test_le_texte_ne_designe_aucun_depot(self):       # visum#132 : aucun rapprochement par mots
+        self.assertEqual(r.croiser([], SD, POSTES, AGENTS, {"sujet_id": None, "texte": "Le build CI a échoué (buildkit)"}), [])
 
     def test_sujet_de_la_personne_en_dernier(self):
         perso = [{"sujet_id": 2, "slug": "ci", "libelle": "CI"}]

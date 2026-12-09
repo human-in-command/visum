@@ -6,7 +6,6 @@ du pre-flight confirmé, liée au texte (sha256), au canal, aux destinataires et
 une seule fois. Ce module décide ; `services_preflight.py` lit et écrit la base.
 """
 import hashlib
-import re
 from datetime import timedelta
 
 from .. import i18n
@@ -27,15 +26,6 @@ def __getattr__(nom):
     if nom == "RAPPEL_ENGAGEMENT":
         return rappel_engagement()
     raise AttributeError("module %r has no attribute %r" % (__name__, nom))
-
-
-# indices (jamais une preuve) qu'un message appelle le titulaire lui-même : le tri reste un jugement
-_INDICES_TITULAIRE = (
-    (re.compile(r"(?i)il faut qu.on parle|faut qu.on se parle|on peut s.appeler|peux[- ]tu m.appeler|appelle[- ]moi"),  # fr-data
-     "msg.preflight.hint_direct_exchange"),
-    (re.compile(r"(?i)\bconfidentiel|\bentre nous\b|\bà ne pas diffuser"), "msg.preflight.hint_confidential"),  # fr-data
-    (re.compile(r"(?i)\bdémission|\bdemission|\blicenci|\bplainte\b|\bavocat\b"), "msg.preflight.hint_sensitive"),  # fr-data
-)
 
 
 def normaliser_texte(texte):
@@ -243,12 +233,6 @@ def assembler_alertes(mode, sujet, sujet_libre, personnes, dossiers, message, ac
         elif p.get("style_validation") == "aucun":
             alerte("style_inconnu", "attention", i18n.t("preflight.alerte_style_inconnu", nom=p["nom"]))
             a_demander.append(i18n.t("preflight.demander_style_inconnu", nom=p["nom"]))
-    if message:
-        brut = "%s\n%s" % (message.get("objet") or "", message.get("corps_texte") or "")
-        for motif, raison in _INDICES_TITULAIRE:
-            if motif.search(brut):
-                alerte("message_necessite_titulaire", "attention", i18n.t("preflight.alerte_message_necessite_titulaire", raison=i18n.t(raison)))
-                break
     if "terme_interdit" in garde_types or "membres_exacts" in garde_types:
         alerte("canal_a_garde", "info", i18n.t("preflight.alerte_canal_a_garde"))
     if canal_type == "notes":

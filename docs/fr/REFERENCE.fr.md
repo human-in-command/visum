@@ -99,7 +99,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 | Où en est-on | `state` (version installée et dernière version accueillie, droits réels du jeton, collecte, mandats, réveils), `to-handle [--checkpoint [HH:MM\|current]] [--all] [--why ID…] [--messages] [--awaiting-reply [--since DATE]]` (lecture pure ; une ligne par conversation, états de traitement dérivés, voir plus bas), `checkpoint close [--checkpoint 8h\|13h\|17h]` |
 | Après un réveil | `wakeup show N` (premier appel ; motif `owner` : les messages du titulaire dans le chat de notes, texte intégral, à qui répondre par `send --message ID --text …`, marqué), `wakeup close N --follow-up acted\|nothing [--messages ignored\|closed\|…] [--dry-run]` (rend `open_messages` ; avec `--messages`, qualifie dans la même passe les messages encore ouverts du réveil avec les statuts et l'historique de `message qualify --status` et le motif `wakeup_closed`, réversible par message ; sur un réveil `checkpoint` : clôt aussi le point), `wakeup list` |
 | Lire | `message show ID [--fresh]`, `message search TEXTE`, `attachment read ID`, `context message\|person\|case ID` |
-| Qualifier | `message qualify ID --status … --topic … --case … --retry …`, `message backfill-bursts [--dry-run] [--apply]` (lecture par défaut ; avec `--apply`, clôt en `sent` avec le motif `burst_of_send #ID` les messages `proposed` d'une rafale restés ouverts après un envoi réussi), `message backfill-covered [--dry-run] [--apply] [--before DATE] [--since DATE] [--messages ID,ID] [--conversation ID]` (lecture par défaut ; avec `--apply`, sauvegarde la base puis clôt les messages ouverts qu'une réponse ultérieure du titulaire couvre avec certitude, motif `covered_by_reply #ID`) |
+| Qualifier | `message qualify ID --status … --topic … --case … --retry …`, `message backfill-bursts [--dry-run] [--apply]` (lecture par défaut ; avec `--apply`, clôt en `sent` avec le motif `burst_of_send #ID` les messages `proposed` d'une rafale restés ouverts après un envoi réussi), `message confirm CONVERSATION --outcome settled\|to_reply` (tranche d'un coup les messages `to_confirm` d'une conversation, après lecture de la réponse du titulaire) |
 | Personnes | `person search TEXTE` (dictée tolérée), `show`, `add`, `alias`, `fact`, `trust` |
 | Sujets d'une personne | `person topic PERSONNE SUJET [--role …] [--source …] [--remove]` (lien personne ↔ sujet, historisé ; alimente l'inventaire et le routage) |
 | Notes | `note list [--on table:id] [--all]`, `note remove ID --approval …` (ferme une note fausse, rien n'est effacé) |
@@ -420,44 +420,27 @@ pas proposer une réponse inutile.
 
 ## Messages couverts par une réponse du titulaire
 
-Quand le titulaire répond lui-même depuis sa messagerie, la collecte enregistre sa réponse (`sender` = `owner`) et clôt les
-messages d'autrui ouverts (`new`, `to_read`, `to_reply`) reçus avant elle dans la même discussion, **seulement quand la
-couverture est certaine** (règle pure `regles.couverture_par_reponse`) :
+Une réponse écrite directement par le titulaire (`sender = owner`) **ne clôt jamais rien à elle seule** (visum#132). Les
+messages d'autrui encore ouverts, reçus avant elle dans la même conversation, passent `to_confirm` (état calculé à la
+lecture, `regles.couverture` ; rien n'est écrit) : l'agent lit la réponse et tranche. Les mots ne sont jamais lus ; la cause
+dit seulement qui a répondu, où et quand :
 
-| Couverture | Certaine quand | Sinon |
-|---|---|---|
-| réponse du titulaire, chat à deux ou fil de mail | la réponse arrive moins de 7 jours après et ne contient aucune phrase d'attente | incertaine |
-| réponse du titulaire, chat de groupe ou canal d'équipe | personne d'autre n'a écrit entre les deux, et moins d'une heure | incertaine |
-| message de l'agent sans envoi tracé (`assistant_presume`) | jamais | incertaine |
-| envoi tracé (`send`, `mail reply`) | clos à l'envoi (`burst_of_send #ID`, plus haut) | — |
+| Cause | Quand |
+|---|---|
+| `owner_reply` | moins de 7 jours après, dans un chat à deux ou un fil de mail ; moins d'une heure après, sans personne d'autre entre les deux, dans un chat de groupe ou un canal d'équipe |
+| `late_reply` | plus tard que cela |
+| `group_interleaved` | quelqu'un d'autre a écrit entre les deux, dans un groupe |
+| `agent_without_send` | message de l'agent sans envoi tracé (`assistant_presume`) |
 
-- **Clôture** : `message_status` `closed`, par `code`, avec le motif codé `covered_by_reply #ID` (`ID` = le message qui
-  couvre) ; un message clos à la passe même ne réveille pas.
-- **Phrases d'attente** (« je regarde », « je reviens vers toi », « I'll look into it »…) : une liste par langue dans les
-  locales (`regles.holding_phrases`), l'anglaise et la française toujours lues toutes les deux. Une réponse qui en contient
-  une ne clôt rien.
-- **Couverture incertaine** : rien n'est écrit, le message reste ouvert.
-- **Réversible** : `message qualify ID --status to_reply` posé après la réponse qui couvre l'emporte (une réponse plus récente
-  le couvre de nouveau).
-- **Rattrapage** : `visum message backfill-covered [--dry-run] [--apply]` applique la même règle aux discussions passées ;
-  lecture par défaut (comptes, `conversations`, `ids`, `by_conversation` et, par message, `covered_by`), `--apply`
-  sauvegarde d'abord la base.
-- **Rattrapage par lots** : le plan se calcule toujours sur des discussions entières, puis se filtre : un filtre ne change
-  jamais la réponse qui couvre un message. Les filtres se combinent (ET) : `--before DATE` (reçus strictement avant ; une
-  date sans heure vaut minuit, heure locale), `--since DATE` (reçus à cette date ou après), `--messages ID,ID,…`
-  (répétable ; les ids d'un passage à sec), `--conversation ID` (répétable ; le `channel_id` d'un passage à sec). Le passage à
-  sec regroupe le résultat dans `by_conversation` : `channel_id`, `title`, `type`, `total`, `oldest` et `newest` (dates de
-  réception des messages à clore), `covered_by` (les réponses qui couvrent) et `ids`, la discussion la plus ancienne
-  d'abord. `--apply` avec les mêmes filtres clôt exactement ce que ce passage à sec liste, après une sauvegarde. Revue type :
-  `--before 2026-11-01 --dry-run`, puis `--apply` avec les mêmes filtres ; ensuite une `--conversation ID` à la fois pour
-  le reste.
-- **Bilan au point de reprise** : `to-handle --checkpoint` ajoute `closed_by_replies` quand des réponses du titulaire ont
-  clos des messages depuis le point précédent (le curseur `point_precedent` qu'avance `checkpoint close`) : `line`
-  (`N message(s) clos par vos réponses depuis <date>`), `total`, `since_local` et, par message, `id`, `channel` (`id`,
-  `title`, `type`), `author`, `received_at_local`, `closed_at_local`, `covered_by`, `reason` et `reopen`
-  (`message qualify ID --status to_reply`). Seules comptent les clôtures toujours en place : un message rouvert depuis
-  est écarté. `welcome` (et `welcome --short`) donne la ligne seule, en `closed_by_replies`. Les deux sont absents quand N = 0.
-  Rien n'est à valider : la clôture reste telle qu'écrite.
+- **Ce qui clôt encore** : un envoi tracé (`send`, `mail reply` : `burst_of_send #ID`, plus haut) et une réaction du titulaire.
+- **Trancher** : `message confirm CONVERSATION --outcome settled|to_reply` tranche d'un coup les messages `to_confirm` de la
+  conversation : `settled` les clôt (motif `settled_by_reply #ID`), `to_reply` les garde à traiter ; les messages reçus après
+  la réponse ne sont pas touchés. Tout statut posé par l'agent après la réponse tient, même inchangé
+  (`message qualify ID --status to_reply`) ; une réponse plus récente redemande.
+- **Réveils** : un message auquel le titulaire a vite répondu (`owner_reply`) ne cause ni réveil immédiat ni rappel : il
+  attend le point de reprise.
+- **Inchangés** : un message dont rien n'était attendu (`informational`) le reste, et les clôtures d'avant
+  (`covered_by_reply #ID`) restent closes.
 
 ## État de traitement dérivé et liste de tri commune
 
@@ -471,15 +454,15 @@ ne peuvent plus diverger.
 |---|---|---|
 | `to_handle` | un message d'autrui qui attend une action du titulaire (`known_sender`, `first_contact`, `urgent`, `case`, `explicit_to_reply`, `owner_note`) | `messages` |
 | `to_validate` | une proposition attend le titulaire (`proposed`) | `messages` |
-| `to_confirm` | couvert par une réponse **ambiguë** (`holding_reply`, `late_reply`, `group_interleaved`, `agent_without_send`) ; `covered_by` nomme cette réponse. Rien n'est clos : l'agent tranche | `to_confirm` |
+| `to_confirm` | une réponse du titulaire le couvre peut-être (`owner_reply`, `late_reply`, `group_interleaved`, `agent_without_send`) ; `covered_by` nomme cette réponse. Rien n'est clos : l'agent tranche | `to_confirm` |
 | `to_read` | rien à faire, mais d'un vrai correspondant : copie ou groupe où le titulaire n'écrit jamais, d'un expéditeur connu (`copy`, `group_owner_silent`, `explicit_to_read`, `to_read`) | `to_read` |
 | `informational` | automate, liste, ou copie / groupe muet **d'un expéditeur inconnu** (`automated_sender`, `copy_unknown_sender`, `group_unknown_sender`), ou réponse à une invitation sans commentaire (`meeting_response`) | masqué : compte dans `hidden`, liste avec `--all` |
-| `handled_by_owner` / `handled_auto` | couvert par une réponse certaine, une réaction ou un envoi (`covered_by_reply`, `owner_reply`, `owner_reaction`, `burst_of_send`, `sent`), d'après le message qui couvre ou `send.mode` | masqué : compte dans `hidden`, liste avec `--all` |
+| `handled_by_owner` / `handled_auto` | couvert par une réaction, un envoi, ou une réponse close avant visum#132 (`covered_by_reply`, `owner_reaction`, `burst_of_send`, `sent`), d'après le message qui couvre ou `send.mode` | masqué : compte dans `hidden`, liste avec `--all` |
 | `closed` | toute autre clôture (`explicit_status`, `closed_by_code`) | non |
 
-- **Priorité**, du plus fort au plus faible : un statut explicite (posé par un autre que `code` ; posé avant une réponse qui
-  le couvre avec certitude, il cède ; posé après, il l'emporte) ; un dossier (`case`) ; une couverture certaine ;
-  `to_confirm` ; une réponse de réunion sans commentaire ; l'urgence (urgence enregistrée ou règle de suivi `urgent`) ; une règle de suivi (visum#26) ; puis les valeurs par défaut du code : `informational` ; `to_read` ; `to_handle`. L'urgence
+- **Priorité**, du plus fort au plus faible : une proposition ; `to_confirm` (sauf si rien n'était attendu : `informational`) ;
+  un statut explicite (posé par un autre que `code` ; posé après la réponse, il tranche `to_confirm`) ; un dossier (`case`) ;
+  une réponse de réunion sans commentaire ; l'urgence (urgence enregistrée ou règle de suivi `urgent`) ; une règle de suivi (visum#26) ; puis les valeurs par défaut du code : `informational` ; `to_read` ; `to_handle`. L'urgence
   l'emporte sur `informational` et `to_read`, à une exception près : une réponse de réunion sans commentaire (Accepté /
   Refusé / Provisoire, corps vide) est `informational` même si une règle d'urgence vise son expéditeur, car elle n'écrit
   rien. Une réponse avec commentaire reste un message ordinaire.
@@ -550,10 +533,11 @@ ne peuvent plus diverger.
   `to_read` ; `--all` ajoute `informational` et `handled`. Dans une section : le plus urgent d'abord, puis le message en
   attente le plus ancien. Au plus `--limit` (50) par section.
 - **Une entrée** : `conversation`, `title`, `channel_type`, `state`, `cause`, `messages` (nombre), `ids`,
-  `last_received_local`, `urgency`, `first_contact`, plus `to_validate` (ids), `covered_by` (à confirmer) et `to_confirm`
+  `last_received_local`, `urgency`, `first_contact`, plus `to_validate` (ids), `covered_by` (la dernière réponse à lire, avec
+  `show`, la commande qui la lit, et `command`, celle qui tranche) et `to_confirm`
   (ids des messages à confirmer d'une conversation rangée dans une section plus forte : c'est toujours à l'agent de
   trancher). Les données portent aussi `total` (conversations à traiter, premiers contacts compris), `conversations`
-  (nombre par section), `states` (comptes de messages), `hidden`, `closed_by_replies` (depuis le point précédent) et
+  (nombre par section), `states` (comptes de messages), `hidden` et
   `cases` : une ligne par dossier actif à regarder (visum#28) : qui attend le titulaire, dont l'échéance est passée, ou
   avec un nouveau message dans sa discussion (`reasons` : `waiting_owner`, `due`, `new_messages` ; `new_messages` donne
   aussi le compte), avec son échéance en jours ouvrés (`working_days_left`, négatif en retard). Hors `--json`, la commande affiche son propre écran (une ligne de résumé, puis
@@ -830,7 +814,7 @@ poste_principal =       ; nom de ce poste, rangé en premier (défaut : nom d'h�
 
 - **`base`** (défaut, sans service externe) : les tables `sujet_depot` (sujet ↔ dépôt, rang 1 = principal), `depot_poste`
   (poste, ordre, chemin), `depot_agent` (agent habituel, fil), remplies par `topic repo`, `repo qualify` et `repo complete`.
-  Sujet exact > mots-clés du sujet dans le message ou le texte > sujets de la personne.
+  Sujet exact > sujets de la personne. Le texte lui-même n'est jamais rapproché ; un routeur externe le reçoit.
 - **`commande`** : un annuaire de projets externe ; contrat JSON dans `assistant/routeurs/commande.py`. Les résultats
   `out_of_scope` sont listés à part ; un dépôt aussi connu en base y prend son agent habituel. Outil absent, en échec,
   trop lent ou JSON illisible : le routeur de repli répond, avec un avertissement.
@@ -932,7 +916,7 @@ retient, un bloc posé en attendant l'invitation officielle se relie à elle (si
   l'assistant (`--source assistant`) est informative et **ne remplace jamais** une décision dite par le titulaire. `agenda conflicts` indique pour
   chaque conflit s'il est tranché par le titulaire.
 - **Invitations sans réponse** (`agenda pending`) : organisateur, personnes présentes marquées « direction » (catégorie, fait
-  `posture_direction`, sinon fonction) ou « client » (faits `lien_titulaire`, `relation`, `function`, `organisation`), conflits, décision, bloc lié. Les
+  `posture_direction`) ou « client » (catégorie), conflits, décision, bloc lié. Les
   participants d'un événement ne sont pas rattachés à la collecte : on les retrouve à la lecture (adresse du titulaire, identité mail, puis nom exact,
   signalé « par le nom ») ; ce sont des indices, pas des preuves.
 - **Blocs** : `agenda create` pose un bloc (objet marqué `[Bloc assistant]`, **sans invité** : créer ne convoque personne). `agenda bloc lier BLOC

@@ -24,7 +24,6 @@
   "connexion": "connection",
   "contexte": "context",
   "couverture": "coverage",
-  "couverture-reprendre": "backfill-covered",
   "creer": "create",
   "decider": "decide",
   "dedoublonner": "dedupe",
@@ -360,7 +359,6 @@
   "clos": "closed",
   "clos_le": "closed_at",
   "clos_le_paris": "closed_at_local",
-  "clos_par_reponses": "closed_by_replies",
   "cloture": "closing",
   "coche": "checkbox",
   "coche_annuaire": "directory_listed",
@@ -428,7 +426,6 @@
   "couvert_le": "covered_at",
   "couvert_par": "covered_by",
   "couvert_par_mandat_auto": "covered_by_auto_mandate",
-  "couverts_par_reponse": "covered_by_reply",
   "couverture": "coverage",
   "creation_du_chat": "chat_creation",
   "cree": "created",
@@ -1496,6 +1493,7 @@
   "valeur": "value"
  },
  "values": {
+  "conclu": "settled",
   "a_constater": "to_observe",
   "a_decider": "to_decide",
   "a_lire": "to_read",

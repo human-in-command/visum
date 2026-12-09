@@ -8,8 +8,8 @@ Un trou n'est jamais comblé par une supposition : un dépôt sans poste ou non 
 
 Formats communs :
 - une DEMANDE (ce que l'on cherche à router) : {personne: {id, slug, sujets: [{sujet_id, slug, libelle}]} | None,
-  sujet: {id, slug, libelle, mots_cles} | None, message: {id, objet, canal_type} | None,
-  texte: texte où chercher les mots-clés (objet et corps du message, texte libre) | None,
+  sujet: {id, slug, libelle} | None, message: {id, objet, canal_type} | None,
+  texte: objet et corps du message, texte libre, pour un routeur externe | None,
   texte_libre: le texte donné tel quel (`route --text`) | None} ;
 - un CANDIDAT (qui la gère) : {depot, chemin, score, raison, raisons, qualifie, mention, postes, agent, ...}.
 """
@@ -23,9 +23,7 @@ SOURCES = ("observe", "referentiel", "dit_titulaire", "suppose")
 SOURCES_FIABLES = ("observe", "referentiel", "dit_titulaire")     # une ligne `suppose` ne qualifie jamais un dépôt
 
 SCORE_SUJET_EXACT = 100
-SCORE_MOTS_CLES = 50
 SCORE_SUJET_PERSONNE = 20
-MOT_CLE_MIN = 3        # un mot-clé plus court (« ci », « ao », « ia ») ne se cherche pas dans un texte libre
 REQUETES_MAX = 3       # requêtes envoyées à un routeur externe pour une demande (sujets d'une personne)
 REQUETE_LONGUEUR_MAX = 200
 
@@ -54,19 +52,6 @@ def meme_depot(a, b):
 def est_pseudo(nom):
     """« sans repo (X) » : un regroupement de sujets, pas un dépôt de code."""
     return cle_depot(nom).startswith("sans repo")
-
-
-def mots_cles_de(texte):
-    """« démo, habilitations ; MCP » -> ['démo', 'habilitations', 'MCP'] (vides retirés)."""
-    return [m.strip() for m in re.split(r"[,;]", texte or "") if m.strip()]
-
-
-def contient_mot(texte_normalise, mot):
-    """Le mot (ou l'expression) normalisé figure-t-il tel quel, entre frontières de mots, dans le texte normalisé ?"""
-    m = noms.normaliser(mot)
-    if not m:
-        return False
-    return (" " + m + " ") in (" " + texte_normalise + " ")
 
 
 # ---------------------------------------------------------------- statut
@@ -103,15 +88,13 @@ def croiser(personne_sujets, sujets_depots, depot_postes, depot_agents, contexte
 
     personne_sujets : sujets de l'interlocuteur [{sujet_id, slug, libelle}].
     sujets_depots   : lignes sujet_depot en cours + infos du sujet et du dépôt
-                      [{sujet_id, slug, libelle, mots_cles, depot_id, depot, chemin, statut_routage, rang, raison, source}].
+                      [{sujet_id, slug, libelle, depot_id, depot, chemin, statut_routage, rang, raison, source}].
     depot_postes    : [{depot_id, poste, ordre, chemin, coche_annuaire, nom_annuaire, outil, modele, note, source}].
     depot_agents    : [{depot_id, role, adresse, fil, note, source}].
-    contexte        : {sujet_id: id du sujet exact ou None, texte: texte libre (objet + corps) ou None,
-                       canal_type: ou None}.
-    Sujet exact (100, moins 10 par rang) > mots-clés du sujet dans le texte (50) > sujet de la personne (20).
+    contexte        : {sujet_id: id du sujet exact ou None, canal_type: ou None}.
+    Sujet exact (100, moins 10 par rang) > sujet de la personne (20).
     Un dépôt cumulé par plusieurs raisons garde la meilleure comme `raison` et +1 par raison de plus."""
     sujet_exact = contexte.get("sujet_id")
-    texte = noms.normaliser(contexte.get("texte") or "")
     sujets_perso = {s["sujet_id"]: s for s in personne_sujets or []}
     par_depot = {}
 
@@ -124,12 +107,6 @@ def croiser(personne_sujets, sujets_depots, depot_postes, depot_agents, contexte
         if sujet_exact is not None and l["sujet_id"] == sujet_exact:
             noter(l, SCORE_SUJET_EXACT - 10 * (rang - 1), i18n.t("msg.routage.reason_exact_topic", sujet=l["slug"],
                                                                  rang=rang))
-        if texte:
-            trouves = [m for m in mots_cles_de(l.get("mots_cles"))
-                       if len(noms.normaliser(m)) >= MOT_CLE_MIN and contient_mot(texte, m)]
-            if trouves:
-                noter(l, SCORE_MOTS_CLES - 5 * (rang - 1) + 2 * (len(trouves) - 1),
-                      i18n.t("msg.routage.reason_keywords", sujet=l["slug"], mots=", ".join(trouves)))
         if l["sujet_id"] in sujets_perso:
             noter(l, SCORE_SUJET_PERSONNE - 2 * (rang - 1), i18n.t("msg.routage.reason_person_topic", sujet=l["slug"],
                                                                    rang=rang))

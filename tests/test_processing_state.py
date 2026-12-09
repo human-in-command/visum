@@ -7,7 +7,6 @@ import unittest
 from assistant import collecte, i18n, services_accueil as sa, services_etat as se, services_triage as st
 from assistant.noyau import regles, triage
 
-PHRASES = regles.phrases_attente([i18n.charger_catalogue(code) for code in i18n.LANGUES])
 NADIA, MARC, KOFI = 11, 12, 13        # invented people; Nadia and Marc are known, Kofi is not
 CONNUS = {NADIA, MARC}
 
@@ -26,7 +25,7 @@ def _rep(mid, recu_le, texte="Done, thanks.", emetteur="titulaire"):
 
 
 def _ctx(canal_type="chat_1a1", **kw):
-    return dict({"canal_type": canal_type, "connus": CONNUS, "titulaire_participe": True, "phrases": PHRASES,
+    return dict({"canal_type": canal_type, "connus": CONNUS, "titulaire_participe": True,
                  "niveau": None, "classe_source": None}, **kw)
 
 
@@ -53,26 +52,20 @@ class TestOpenStates(unittest.TestCase):
         self.assertEqual(_etat(_m(statut="propose", statut_par="assistant")),
                          {"state": "to_validate", "cause": "proposal", "covered_by": None})
 
-    def test_certain_coverage_is_handled_by_owner(self):
+    def test_an_owner_reply_is_to_confirm_whatever_it_says(self):
         m = _m()
-        e = _etat(m, [m, _rep(2, "2026-12-08T10:05:00Z")])
-        self.assertEqual(e, {"state": "handled_by_owner", "cause": "owner_reply", "covered_by": 2})
-
-    def test_uncertain_coverage_is_to_confirm_with_the_decision_of_22(self):
-        m = _m()
-        e = _etat(m, [m, _rep(2, "2026-12-08T10:05:00Z", "Je regarde et je reviens vers toi")])
-        self.assertEqual((e["state"], e["cause"], e["covered_by"]), ("to_confirm", "holding_reply", 2))
-        self.assertIn("phrase", e)
+        for texte in ("Done, thanks.", "Let me check"):
+            e = _etat(m, [m, _rep(2, "2026-12-08T10:05:00Z", texte)])
+            self.assertEqual(e, {"state": "to_confirm", "cause": "owner_reply", "covered_by": 2})
         e = _etat(m, [m, _rep(2, "2026-12-16T10:05:00Z")])
         self.assertEqual((e["state"], e["cause"]), ("to_confirm", "late_reply"))
         e = _etat(m, [m, _rep(2, "2026-12-08T10:05:00Z", emetteur="assistant_presume")])
         self.assertEqual((e["state"], e["cause"]), ("to_confirm", "agent_without_send"))
 
-    def test_a_certain_reply_after_an_uncertain_one_wins(self):
+    def test_the_owner_s_own_reply_is_named_before_an_untraced_agent_message(self):
         m = _m()
-        conv = [m, _rep(2, "2026-12-08T10:05:00Z", "Let me check"), _rep(3, "2026-12-08T11:00:00Z")]
-        self.assertEqual(_etat(m, conv)["covered_by"], 3)
-        self.assertEqual(_etat(m, conv)["state"], "handled_by_owner")
+        conv = [m, _rep(2, "2026-12-08T10:05:00Z", emetteur="assistant_presume"), _rep(3, "2026-12-08T11:00:00Z")]
+        self.assertEqual((_etat(m, conv)["covered_by"], _etat(m, conv)["cause"]), (3, "owner_reply"))
 
     def test_traced_send_is_not_a_signal_here(self):
         m = _m()
@@ -118,24 +111,31 @@ class TestPrecedence(unittest.TestCase):
         m = _m(statut="a_repondre", statut_par="assistant", statut_le="2026-12-08T11:00:00Z")
         self.assertEqual(_etat(m, [m, _rep(2, "2026-12-08T10:05:00Z")])["cause"], "explicit_to_reply")
 
-    def test_explicit_status_set_before_a_certain_reply_is_superseded(self):
+    def test_a_later_reply_asks_again(self):
+        for statut in ("a_repondre", "a_lire"):
+            m = _m(statut=statut, statut_par="assistant", statut_le="2026-12-08T10:10:00Z")
+            lues = [m, _rep(2, "2026-12-08T10:05:00Z")]
+            self.assertNotEqual(_etat(m, lues)["state"], "to_confirm", statut)
+            e = _etat(m, lues + [_rep(3, "2026-12-08T10:15:00Z")])
+            self.assertEqual((e["state"], e["covered_by"]), ("to_confirm", 3), statut)
+
+    def test_explicit_status_set_before_the_reply_waits_for_a_decision(self):
         m = _m(statut="a_repondre", statut_par="assistant", statut_le="2026-12-08T10:01:00Z")
-        self.assertEqual(_etat(m, [m, _rep(2, "2026-12-08T10:05:00Z")])["state"], "handled_by_owner")
+        self.assertEqual(_etat(m, [m, _rep(2, "2026-12-08T10:05:00Z")])["state"], "to_confirm")
 
-    def test_explicit_status_beats_case_uncertain_coverage_and_urgency(self):
+    def test_explicit_status_beats_case_and_urgency(self):
         m = _m(statut="a_lire", statut_par="assistant", dossier_id=4, dossier_etat="ouvert", urgence="immediate")
-        self.assertEqual(_etat(m, [m, _rep(2, "2026-12-08T10:05:00Z", "Let me check")])["cause"], "explicit_to_read")
+        self.assertEqual(_etat(m)["cause"], "explicit_to_read")
 
-    def test_case_beats_coverage(self):
+    def test_a_case_message_answered_is_to_confirm_and_names_its_case(self):
         m = _m(dossier_id=4, dossier_etat="attente_titulaire")
+        self.assertEqual((_etat(m)["state"], _etat(m)["cause"], _etat(m)["case"]), ("to_handle", "case", 4))
         e = _etat(m, [m, _rep(2, "2026-12-08T10:05:00Z")])
-        self.assertEqual((e["state"], e["cause"], e["case"]), ("to_handle", "case", 4))
-        clos = _m(dossier_id=4, dossier_etat="clos")
-        self.assertEqual(_etat(clos, [clos, _rep(2, "2026-12-08T10:05:00Z")])["state"], "handled_by_owner")
+        self.assertEqual((e["state"], e["cause"], e["case"]), ("to_confirm", "owner_reply", 4))
 
-    def test_certain_coverage_beats_to_confirm_urgency_and_informational(self):
-        m = _m(urgence="immediate", auteur_nature="machine")
-        self.assertEqual(_etat(m, [m, _rep(2, "2026-12-08T10:05:00Z")])["state"], "handled_by_owner")
+    def test_nothing_to_confirm_where_nothing_was_expected(self):
+        m = _m(auteur_nature="machine")
+        self.assertEqual(_etat(m, [m, _rep(2, "2026-12-08T10:05:00Z")])["state"], "informational")
 
     def test_to_confirm_beats_urgency(self):
         m = _m(urgence="immediate")
@@ -196,7 +196,7 @@ def _paires():
         (_m(1, "2026-12-08T09:00:00Z", urgence="immediate"), {"state": "to_handle", "cause": "urgent", "covered_by": None}),
         (_m(2, "2026-12-07T09:00:00Z"), {"state": "to_handle", "cause": "known_sender", "covered_by": None}),
         (_m(3, "2026-12-08T09:30:00Z", statut="propose"), {"state": "to_validate", "cause": "proposal", "covered_by": None}),
-        (_m(4, "2026-12-08T10:00:00Z"), {"state": "to_confirm", "cause": "holding_reply", "covered_by": 9}),
+        (_m(4, "2026-12-08T10:00:00Z"), {"state": "to_confirm", "cause": "owner_reply", "covered_by": 9}),
         (_m(5, "2026-12-08T10:30:00Z", statut="a_lire"), {"state": "to_read", "cause": "copy", "covered_by": None}),
         (_m(6, "2026-12-08T11:00:00Z"), {"state": "informational", "cause": "automated_sender", "covered_by": None}),
         (_m(7, "2026-12-08T11:30:00Z"), {"state": "handled_by_owner", "cause": "owner_reply", "covered_by": 8}),

@@ -936,85 +936,23 @@ def plan_rattrapage_rafales(envois, propositions, messages_par_canal, statuts_pr
     return sorted(par_message.values(), key=lambda x: (x["envoi_id"], x["message_id"]))
 
 
-# --- couverture par une réponse du titulaire (visum#22) ---
-# Une réponse du titulaire collectée clôt les messages d'autrui qu'elle couvre, mais seulement quand la couverture est
-# certaine. Une couverture incertaine ne fait rien ici : le message reste ouvert (#24 en fera le signal `to_confirm`).
+# --- couverture par une réponse du titulaire (visum#22, visum#132) ---
+# Une réponse du titulaire ne clôt jamais rien : le message devient `to_confirm` (`noyau/triage`), l'agent lit la réponse
+# et tranche. Rien n'est jugé d'après les mots : seulement qui a écrit, où et quand.
 # Un envoi tracé (`emetteur = assistant`) n'est pas jugé ici : `burst_of_send` (#23) clôt déjà ce qu'il couvre.
-RAISON_COUVERTURE = "covered_by_reply"
-COUVERTURE_CERTAINE, COUVERTURE_INCERTAINE, COUVERTURE_AUCUNE = "certain", "incertain", "non"
+RAISON_COUVERTURE = "covered_by_reply"          # closures written before visum#132, still read (never written again)
+REPONSE_DIRECTE = "owner_reply"     # la réponse suit de près : le message ne réveille plus, il attend le point
 COUVERTURE_DIRECTE_JOURS = 7        # chat 1-à-1 ou fil de mail : réponse moins de 7 jours après
 COUVERTURE_GROUPE_MIN = 60          # chat de groupe ou canal d'équipe : moins d'une heure, personne d'autre entre deux
 CANAUX_COUVERTURE_DIRECTE = ("chat_1a1", "conversation_mail")
 CANAUX_COUVERTURE_GROUPE = ("chat_groupe", "canal_equipe")
-CLE_PHRASES_ATTENTE = "regles.holding_phrases"     # une liste par langue dans les locales, phrases séparées par « | »
 _RE_RAISON_COUVERTURE = re.compile(r"^%s\s+#(\d+)\b" % RAISON_COUVERTURE)
-
-
-def raison_couverture(message_id):
-    """Coded `message_statut.raison` of a message closed by a covering reply: `covered_by_reply #<id>` (pur)."""
-    return "%s #%d" % (RAISON_COUVERTURE, int(message_id))
 
 
 def couvrant_de_raison(raison):
     """Id of the covering message named by a `covered_by_reply #<id>` reason, or None (pur)."""
     m = _RE_RAISON_COUVERTURE.match((raison or "").strip())
     return int(m.group(1)) if m else None
-
-
-def couverts_depuis(lignes, borne):
-    """Messages closed by a covering owner reply since `borne` (UTC ISO) and still closed (pur, visum#80).
-    `lignes` : one row per message with its current `statut` and its latest status row (`raison`, `le`). A message
-    reopened since (`to_reply` or any later status) is left out: its latest status is no longer the closure.
-    Returns the rows, oldest closure first, each with `couvert_par` (the covering message id)."""
-    b = temps.analyser(borne) if borne else None
-    sortie = []
-    for r in lignes or ():
-        couvrant = couvrant_de_raison(r.get("raison"))
-        if r.get("statut") != "clos" or couvrant is None or not r.get("le"):
-            continue
-        if b is not None and temps.analyser(r["le"]) <= b:
-            continue
-        sortie.append(dict(r, couvert_par=couvrant))
-    return sorted(sortie, key=lambda r: (temps.analyser(r["le"]), r.get("message_id") or 0))
-
-
-def ligne_couverts(n, depuis_local):
-    """The checkpoint / welcome line `N message(s) closed by your replies since <date>`, None when N = 0 (pur)."""
-    if not n:
-        return None
-    return i18n.t("msg.regles.closed_by_owner_replies", n=n, depuis=depuis_local)
-
-
-def _normaliser_phrase(texte):
-    """Minuscules, sans accents, apostrophes droites, espaces réduits : « Je reviens vers toi » = « je reviens  vers toi »."""
-    t = unicodedata.normalize("NFKD", str(texte or "")).replace("’", "'").replace("‘", "'").replace("`", "'")
-    t = "".join(c for c in t if not unicodedata.combining(c)).lower()
-    return re.sub(r"\s+", " ", t).strip()
-
-
-def phrases_attente(catalogues):
-    """Holding phrases of every given locale catalogue (`{key: text}`), normalized and deduplicated (pur). A reply may be
-    written in any language, whatever the interface language: the caller passes every catalogue."""
-    vues, sortie = set(), []
-    for cat in catalogues or ():
-        for p in str((cat or {}).get(CLE_PHRASES_ATTENTE) or "").split("|"):
-            n = _normaliser_phrase(p)
-            if n and n not in vues:
-                vues.add(n)
-                sortie.append(n)
-    return sortie
-
-
-def phrase_attente(texte, phrases):
-    """The first holding phrase found in `texte` (whole words, case and accents ignored), or None (pur)."""
-    t = _normaliser_phrase(texte)
-    if not t:
-        return None
-    for p in phrases or ():
-        n = _normaliser_phrase(p)
-        if n and re.search(r"(?<!\w)%s(?!\w)" % re.escape(n), t):
-            return n
-    return None
 
 
 def _cle_ordre(m):
@@ -1029,139 +967,58 @@ def _emetteur_reponse(m):
     return e if e in EMETTEURS_REPONSE else None
 
 
-def couverture_par_reponse(message, reponse, canal_type, discussion=(), phrases=()):
-    """Does `reponse` cover `message`? (pur) -> `{"decision", "cause"}` (+ `"phrase"` for a holding reply).
+def couverture_par_reponse(message, reponse, canal_type, discussion=()):
+    """Why `reponse` may cover `message` (pur), None when it does not. It never closes anything: the agent reads the reply
+    and decides (visum#132). Stable codes: `owner_reply` (soon after), `late_reply` (7 days or more in a one-to-one chat
+    or a mail thread, one hour or more in a group), `group_interleaved` (someone else wrote in between, in a group),
+    `agent_without_send` (an agent message without a traced send; a traced one closes by `burst_of_send`).
 
-    `decision` : `certain` (the caller closes the message), `incertain` (the message stays open; #24 turns it into the
-    `to_confirm` signal) or `non` (not covered). `cause` is a stable code:
-    - `certain` : `owner_reply`;
-    - `incertain` : `holding_reply` (the reply contains a holding phrase), `late_reply` (7 days or more in a one-to-one
-      chat or a mail thread, one hour or more in a group), `group_interleaved` (someone else wrote in between, in a group),
-      `agent_without_send` (an agent message without a traced send);
-    - `non` : `not_from_others`, `not_open`, `not_after`, `reopened` (`to_reply` set after the reply wins), `traced_send`
-      (closed at send time by `burst_of_send`), `not_a_reply`, `channel_type`.
+    A status set after the reply by anyone but the code (`statut_par`, `statut_le`) is a decision: that reply no longer
+    covers the message, a later one does.
 
-    `message` / `reponse` / `discussion` rows : id, recu_le, emetteur, de_titulaire, statut, auteur_personne_id ;
-    `message["statut_le"]` : time of its latest status ; `reponse["corps_texte"]` : the reply text. `discussion` : the
-    conversation (any order), to find who wrote between the two in a group. `phrases` : `phrases_attente(...)`."""
-    def non(cause):
-        return {"decision": COUVERTURE_AUCUNE, "cause": cause}
-
-    def incertain(cause, **extra):
-        return dict({"decision": COUVERTURE_INCERTAINE, "cause": cause}, **extra)
-
-    if _est_reponse(message):
-        return non("not_from_others")
-    if message.get("statut") not in STATUTS_ACTIFS:
-        return non("not_open")
+    `message` / `reponse` / `discussion` rows : id, recu_le, emetteur, de_titulaire, statut, auteur_personne_id.
+    `discussion` : the conversation (any order), to find who wrote between the two in a group."""
+    if _est_reponse(message) or message.get("statut") not in STATUTS_ACTIFS:
+        return None
     if _cle_ordre(reponse) <= _cle_ordre(message):
-        return non("not_after")
-    recu_reponse = temps.analyser(reponse["recu_le"])
-    if (message.get("statut") == "a_repondre" and message.get("statut_le")
-            and temps.analyser(message["statut_le"]) > recu_reponse):
-        return non("reopened")
-    emetteur = _emetteur_reponse(reponse)
-    if emetteur == "assistant":
-        return non("traced_send")
-    if emetteur is None:
-        return non("not_a_reply")
+        return None
     if canal_type not in CANAUX_COUVERTURE_DIRECTE + CANAUX_COUVERTURE_GROUPE:
-        return non("channel_type")
+        return None
+    recu_reponse = temps.analyser(reponse["recu_le"])
+    if (message.get("statut_par") not in (None, "code") and message.get("statut_le")
+            and temps.analyser(message["statut_le"]) > recu_reponse):
+        return None
+    emetteur = _emetteur_reponse(reponse)
+    if emetteur is None or emetteur == "assistant":
+        return None
     if emetteur == "assistant_presume":
-        return incertain("agent_without_send")
-    trouvee = phrase_attente(reponse.get("corps_texte"), phrases)
-    if trouvee:
-        return incertain("holding_reply", phrase=trouvee)
+        return "agent_without_send"
     delai = recu_reponse - temps.analyser(message["recu_le"])
     if canal_type in CANAUX_COUVERTURE_DIRECTE:
-        if delai >= timedelta(days=COUVERTURE_DIRECTE_JOURS):
-            return incertain("late_reply")
-        return {"decision": COUVERTURE_CERTAINE, "cause": "owner_reply"}
+        return "late_reply" if delai >= timedelta(days=COUVERTURE_DIRECTE_JOURS) else REPONSE_DIRECTE
     debut, fin = _cle_ordre(message), _cle_ordre(reponse)
     auteur = message.get("auteur_personne_id")
     for autre in discussion or ():
         if (debut < _cle_ordre(autre) < fin and not _est_reponse(autre)
                 and (auteur is None or autre.get("auteur_personne_id") != auteur)):
-            return incertain("group_interleaved")
-    if delai >= timedelta(minutes=COUVERTURE_GROUPE_MIN):
-        return incertain("late_reply")
-    return {"decision": COUVERTURE_CERTAINE, "cause": "owner_reply"}
+            return "group_interleaved"
+    return "late_reply" if delai >= timedelta(minutes=COUVERTURE_GROUPE_MIN) else REPONSE_DIRECTE
 
 
-def messages_couverts(discussion, reponse, canal_type, phrases=(), exclus=()):
-    """Coverage of every open message of others received before `reponse` in `discussion` (pur), chronological:
-    `[{"message_id", "decision", "cause"[, "phrase"]}]`, `non` decisions left out. Only `certain` ones are closed.
-    `exclus` : ids already closed (backfill plan), never judged again."""
-    sortie, exclus = [], set(exclus or ())
-    for m in sorted(discussion or (), key=_cle_ordre):
-        if (m["id"] == reponse["id"] or m["id"] in exclus or _est_reponse(m)
-                or m.get("statut") not in STATUTS_ACTIFS):
+def couverture(message, discussion, canal_type):
+    """The reply of `discussion` that may cover `message` (pur) -> `{"cause", "couvrant"}` or None: the first
+    `owner_reply`, else the first reply of any other cause."""
+    ordre = sorted(discussion or (), key=_cle_ordre)
+    premiere = None
+    for r in ordre:
+        if _emetteur_reponse(r) is None:
             continue
-        d = couverture_par_reponse(m, reponse, canal_type, discussion, phrases)
-        if d["decision"] != COUVERTURE_AUCUNE:
-            sortie.append(dict(d, message_id=m["id"]))
-    return sortie
-
-
-def plan_couverture(messages_par_canal, types_canal, phrases=()):
-    """Backfill plan of `covered_by_reply` (pur): for each conversation, each owner reply in chronological order closes
-    the open messages it covers with certainty; a message is closed once, by the first reply that covers it.
-    `messages_par_canal` : `{canal_id: [rows]}` (rows as in `couverture_par_reponse`, `corps_texte` on replies) ;
-    `types_canal` : `{canal_id: type}`. Returns `[{"message_id", "canal_id", "recu_le", "couvert_par", "couvert_le",
-    "raison"}]`, sorted (`recu_le` : the closed message, `couvert_le` : the covering reply)."""
-    plan = []
-    for canal_id in sorted(messages_par_canal or {}):
-        canal_type = (types_canal or {}).get(canal_id)
-        discussion = sorted(messages_par_canal[canal_id] or (), key=_cle_ordre)
-        clos, recu = set(), {m["id"]: m["recu_le"] for m in discussion}
-        for r in discussion:
-            if _emetteur_reponse(r) is None:
-                continue
-            for d in messages_couverts(discussion, r, canal_type, phrases, exclus=clos):
-                if d["decision"] == COUVERTURE_CERTAINE:
-                    clos.add(d["message_id"])
-                    plan.append({"message_id": d["message_id"], "canal_id": canal_id,
-                                 "recu_le": recu[d["message_id"]], "couvert_par": r["id"], "couvert_le": r["recu_le"],
-                                 "raison": raison_couverture(r["id"])})
-    return sorted(plan, key=lambda x: (x["canal_id"], x["message_id"]))
-
-
-def filtrer_plan_couverture(plan, avant=None, depuis=None, messages=None, discussions=None):
-    """Batch filters of `message backfill-covered` (pur, visum#79), combined with AND: messages received strictly before
-    `avant` and on or after `depuis` (ISO), among the ids `messages`, in the conversations `discussions` (None = no
-    filter). The plan is built on whole conversations first, so a filter never changes which reply covers a message."""
-    a = temps.analyser(avant) if avant else None
-    d = temps.analyser(depuis) if depuis else None
-    ids = set(messages) if messages is not None else None
-    canaux = set(discussions) if discussions is not None else None
-    sortie = []
-    for p in plan or ():
-        recu = temps.analyser(p["recu_le"])
-        if ((a is None or recu < a) and (d is None or recu >= d)
-                and (ids is None or p["message_id"] in ids) and (canaux is None or p["canal_id"] in canaux)):
-            sortie.append(p)
-    return sortie
-
-
-def plan_par_discussion(plan, canaux=None):
-    """Dry-run view grouped by conversation (pur, visum#79): `[{"canal_id", "titre", "type", "total", "plus_ancien",
-    "plus_recent", "couvert_par", "ids"}]`, the conversation with the oldest message first. `plus_ancien` /
-    `plus_recent` : received dates of the oldest and newest closed message ; `couvert_par` : the covering replies.
-    `canaux` : `{canal_id: {"titre", "type"}}` (optional)."""
-    groupes = {}
-    for p in sorted(plan or (), key=lambda x: (temps.analyser(x["recu_le"]), x["message_id"])):
-        g = groupes.get(p["canal_id"])
-        if g is None:
-            info = (canaux or {}).get(p["canal_id"]) or {}
-            g = groupes[p["canal_id"]] = {"canal_id": p["canal_id"], "titre": info.get("titre"), "type": info.get("type"),
-                                          "total": 0, "plus_ancien": p["recu_le"], "plus_recent": p["recu_le"],
-                                          "couvert_par": [], "ids": []}
-        g["total"] += 1
-        g["plus_recent"] = p["recu_le"]
-        g["ids"].append(p["message_id"])
-        if p["couvert_par"] not in g["couvert_par"]:
-            g["couvert_par"].append(p["couvert_par"])
-    return list(groupes.values())
+        cause = couverture_par_reponse(message, r, canal_type, ordre)
+        if cause == REPONSE_DIRECTE:
+            return {"cause": cause, "couvrant": r["id"]}
+        if cause and premiere is None:
+            premiere = {"cause": cause, "couvrant": r["id"]}
+    return premiere
 
 
 def doit_reporter(dernier_recu_le, reporte_le, maintenant, calme_min=CALME_MIN, report_max_min=REPORT_MAX_MIN):
