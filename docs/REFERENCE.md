@@ -122,7 +122,7 @@ Intentional exceptions (the only ones):
   | State | Meaning | In `to-handle` |
   |---|---|---|
   | `to_handle` | a message from someone else that expects action from the owner (`known_sender`, `first_contact`, `urgent`, `case`, `explicit_to_reply`, `owner_note`) | `messages` |
-  | `to_validate` | a proposal is waiting for the owner (`proposed`) | `messages` |
+  | `to_validate` | a proposal is waiting for the owner (`proposed`); their answer ends it: `no_follow_up` closes its messages, `refused` puts them back to `to_reply` | `messages` |
   | `to_confirm` | a reply of the owner may cover it (`owner_reply`, `late_reply`, `group_interleaved`, `agent_without_send`); `covered_by` names that reply. Nothing is closed: the agent decides | `to_confirm` |
   | `to_read` | nothing to do, but from a real correspondent: a copy or a group the owner never writes in, from a known sender (`copy`, `group_owner_silent`, `explicit_to_read`, `to_read`) | `to_read` |
   | `informational` | automated sender, list, or a copy / silent group **from an unknown sender** (`automated_sender`, `copy_unknown_sender`, `group_unknown_sender`), or an answer to a meeting invitation without a comment (`meeting_response`) | hidden: count in `hidden`, list with `--all` |
