@@ -7,6 +7,7 @@ Un mandat n'a pas de fin par défaut et passe en revue mensuelle (Q4) : `expire_
 from datetime import timedelta
 
 from . import i18n, paroles
+from .connecteurs.base import TYPES_CANAL
 from .erreurs import ErreurUsage, Refus
 from .noyau import depot, noms, regles, temps
 
@@ -225,7 +226,25 @@ def _ligne_depuis_texte(con, texte):
     return _ligne(con, brut)
 
 
+PORTEES_LIGNE = ("canal", "canal_type", "personne", "groupe", "sujet")
+
+
+def controler_portee(b):
+    """La portée d'une ligne de matrice, avant toute recherche en base (pur) : une portée donnée mais vide, un type de
+    canal inconnu, ou un envoi automatique sans aucune portée sont refusés (ErreurUsage)."""
+    donnees = [k for k in PORTEES_LIGNE if b.get(k) is not None]
+    for k in donnees:
+        if not str(b[k]).strip():
+            raise ErreurUsage(i18n.t("msg.services_regles.line_empty_scope", cle=i18n.nom_option_en("--" + k.replace("_", "-")).lstrip("-")))
+    if b.get("canal_type") is not None and b["canal_type"] not in TYPES_CANAL:
+        raise ErreurUsage(i18n.t("msg.services_regles.line_bad_channel_type", recu=b["canal_type"],
+                                 valides="|".join(TYPES_CANAL)))
+    if b.get("envoi") == "auto" and not donnees:
+        raise ErreurUsage(i18n.t("msg.services_regles.line_auto_needs_scope"))
+
+
 def _ligne(con, b):
+    controler_portee(b)
     envoi = b.get("envoi")
     if envoi not in ENVOIS:
         raise ErreurUsage(i18n.t("msg.services_regles.line_bad_send", valides="|".join(ENVOIS), recu=envoi))

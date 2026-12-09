@@ -625,8 +625,8 @@ class TestSendPathsCloseBurst(unittest.TestCase):
 
         for simuler in (True, False):
             con = _FakeCon()
-            with contextlib.ExitStack() as stack:
-                mock_close = stack.enter_context(patch.object(se, "clore_rafale_envoi", return_value=[101, 102]))
+            with contextlib.ExitStack() as patches:
+                mock_close = patches.enter_context(patch.object(se, "clore_rafale_envoi", return_value=[101, 102]))
                 for cm in (
                     patch.object(se, "_connecteur", return_value=_Conn()),
                     patch.object(se, "_proposition", return_value=prop),
@@ -655,7 +655,7 @@ class TestSendPathsCloseBurst(unittest.TestCase):
                     patch.object(sp, "controle_bouge", return_value={"refus": [], "nouveaux": []}),
                     patch.object(sp, "autorisation_envoi", return_value="AUTH"),
                 ):
-                    stack.enter_context(cm)
+                    patches.enter_context(cm)
                 res = se.cmd_envoyer(con, {"proposition": 7, "preflight": "PF-1", "simuler": simuler}, _ctx())
             if simuler:
                 mock_close.assert_not_called()
@@ -664,7 +664,8 @@ class TestSendPathsCloseBurst(unittest.TestCase):
                 self.assertEqual(sortie.traduire(res)["closed_burst_messages"], [101, 102])
 
     def test_mail_reply_closes_burst_on_success_not_on_dry_run(self):
-        prop = {"id": 9, "message_id": 203, "canal_id": 20, "etat": "decidee", "action": "propose"}
+        prop = {"id": 9, "message_id": 203, "canal_id": 20, "etat": "decidee", "action": "propose",
+                "texte": "Got it."}
         msg = _msg(203, "2026-12-08T09:55:00Z", statut="propose", auteur=2, canal_id=20)
         msg.update({"ref_message": "m-203", "auteur_mail": "daniel@example.com", "a_pieces": 0, "objet": "Update"})
         canal = {"id": 20, "systeme": "m365", "type": "conversation_mail", "ref_externe": "conv-20",
@@ -701,8 +702,8 @@ class TestSendPathsCloseBurst(unittest.TestCase):
         detail = {"daniel@example.com": {"adresse": "daniel@example.com", "personne_id": 2, "nom": "Daniel"}}
         for simuler in (True, False):
             con = _FakeCon()
-            with contextlib.ExitStack() as stack:
-                mock_close = stack.enter_context(patch.object(se, "clore_rafale_envoi", return_value=[201, 202]))
+            with contextlib.ExitStack() as patches:
+                mock_close = patches.enter_context(patch.object(se, "clore_rafale_envoi", return_value=[201, 202]))
                 for cm in (
                     patch.object(sm, "_message_mail", return_value=(msg, canal)),
                     patch.object(sm, "_connecteur_pour", return_value=(_MailConn(), "m365", None)),
@@ -734,7 +735,7 @@ class TestSendPathsCloseBurst(unittest.TestCase):
                     patch.object(sp, "consommer"),
                     patch.object(connecteurs, "avec_compte", fake_compte),
                 ):
-                    stack.enter_context(cm)
+                    patches.enter_context(cm)
                 args = {
                     "message": 203, "proposition": 9, "to": ["daniel@example.com"],
                     "texte": "Got it.", "preflight": "PF-2", "simuler": simuler,

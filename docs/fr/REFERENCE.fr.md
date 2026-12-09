@@ -208,7 +208,8 @@ bougé, envoi unique), pas contre un agent malveillant. Pour cela, activer `veri
 ## Les règles codées (`assistant/noyau/regles.py`, pur)
 
 - **Matrice des modes** : discussion × interlocuteur × sujet → `send` (`auto`, `proposal`, `never`) et `mark`
-  (`marked` = « 🤖 Assistant » en tête, imposée par le code ; `ninja` = sous le nom du titulaire). Ligne la plus spécifique,
+  (`marked` = « 🤖 Assistant » en tête, imposée par le code ; `ninja` = sous le nom du titulaire). Un `never` explicite (personne, groupe, canal, sujet) l'emporte
+  toujours, sauf sur une ligne plus étroite du même mandat ; sinon ligne la plus spécifique,
   à égalité la plus prudente. Défaut : `proposal`, `marked` (configurable via `[general] marque_defaut`). `send --mark` surcharge, tracé ; passer à `ninja`
   quand la matrice dit `marked` exige une parole du titulaire, et c'est interdit dans le canal automatique.
 - **Mandats** : seule façon d'ouvrir `auto`. Cycle `propose → actif → revoqué|expire|refusé`, activation par la parole du titulaire,
@@ -667,7 +668,8 @@ refus dur
 chiffrée n'est pas détectée.
 
 **Autorisation et envoi unique** : `--proposal ID` (décidée par le titulaire) OU `--approval "…"` (déclarée par défaut ; avec `[approval] verify`, `"fil N msg M"` / `"notes ID"` vérifiée, au fil du titulaire ;
-jamais réutilisée pour un autre mail). Réservation en base AVANT l'écriture (`envoi.type='mail'`, `mail_key` : opération, message,
+jamais réutilisée pour un autre mail). Une proposition ne couvre que la réponse validée : son texte, à l'expéditeur seul, sans autre objet ni
+pièce ; tout autre mail exige `--approval`. Réservation en base AVANT l'écriture (`envoi.type='mail'`, `mail_key` : opération, message,
 destinataires ; index unique tant que l'envoi n'est pas résolu) : un échec CERTAIN avant `send` la libère (brouillon supprimé) ; un échec ou
 délai sur `send` est INCERTAIN (brouillon conservé, réservation bloquante : `delivery uncertain` / `delivery resolve`, après vérification dans Outlook).
 Traces : ligne `send`, statut `sent` du message d'origine, `ecritures.log` (`mail-transfert`, `mail-reponse`, `mail-nouveau`, sans contenu).

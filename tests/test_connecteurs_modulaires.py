@@ -148,7 +148,7 @@ class TestCanalDeParole(unittest.TestCase):
 
     def test_hors_bridge_on_compare_les_heures(self):
         parole = {"source": "sms", "canal_fil": 0, "canal_msg": 3, "dite_le": "2026-10-16T09:00:00Z"}
-        refus = paroles.refus_liaison_decision(parole, "10", 99, False, question_le="2026-10-16T10:00:00Z")
+        refus = paroles.refus_liaison_decision(parole, "10", False, question_le="2026-10-16T10:00:00Z")
         self.assertEqual([r["code"] for r in refus], ["parole_anterieure"])
         self.assertEqual(paroles.refus_liaison_surcharge(parole, "10", False), [])
 

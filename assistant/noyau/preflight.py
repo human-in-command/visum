@@ -10,7 +10,7 @@ import re
 from datetime import timedelta
 
 from .. import i18n
-from . import echanges as ech, temps
+from . import echanges as ech, emetteur, temps
 
 DUREE_MINUTES = 20
 ACTIONS = ("message", "mail", "agenda", "reaction")
@@ -284,6 +284,7 @@ def comparer_journal_envois(lignes_journal, nb_envois, depuis_iso):
 
 MARGE_RELECTURE_MIN = 10        # on relit Graph un peu avant l'ouverture : un message reçu avant mais collecté après compte
 CODE_BOUGE = "discussion_a_bouge"
+CODE_TITULAIRE = "titulaire_a_ecrit"
 
 
 def depuis_pour_relecture(depuis_iso, marge_min=MARGE_RELECTURE_MIN):
@@ -311,13 +312,25 @@ def messages_a_montrer(messages_source, connus, depuis_iso, vus=()):
     return sorted(sortie, key=lambda m: (temps.analyser(m["recu_le"]), m["ref_message"]))
 
 
-def decision_bouge(a_reconfirmer, nouveaux, simule=False):
+def messages_du_titulaire(messages_source, depuis_iso, ids_envoi=()):
+    """Messages écrits par le titulaire lui-même après l'ouverture du pre-flight `depuis_iso`, du plus ancien au plus
+    récent (pur). `ids_envoi` : ids Graph envoyés par l'application, qui ne sont pas de lui."""
+    depuis = temps.analyser(depuis_iso)
+    sortie = [m for m in messages_source or [] if m.get("ref_message") and temps.analyser(m["recu_le"]) > depuis
+              and emetteur.decider_emetteur(m, ids_envoi) == "titulaire"]
+    return sorted(sortie, key=lambda m: (temps.analyser(m["recu_le"]), m["ref_message"]))
+
+
+def decision_bouge(a_reconfirmer, nouveaux, simule=False, du_titulaire=()):
     """Que fait `envoyer` / `reagir` de la relecture ? (pur)
+    'nouveau_preflight' : le titulaire a écrit lui-même depuis -> les montrer, ce pre-flight ne sert plus ;
     'montrer' : des messages d'autrui jamais montrés -> les afficher, les noter, exiger une reconfirmation ;
     'reconfirmer' : déjà montrés mais le pre-flight n'a pas été reconfirmé depuis -> refuser (sans nouveau texte) ;
     'ok'. En simulation rien n'est exigé : toujours 'ok' (le rapport liste quand même `nouveaux`)."""
     if simule:
         return "ok"
+    if du_titulaire:
+        return "nouveau_preflight"
     if nouveaux:
         return "montrer"
     return "reconfirmer" if a_reconfirmer else "ok"
@@ -337,12 +350,24 @@ def presenter_nouveaux(messages, quand_paris):
     return sortie
 
 
+def raison_titulaire(montres, auto=False, reponse_auto=False):
+    """Phrase du refus `titulaire_a_ecrit` avec les textes entiers (pur). `auto` : l'envoi serait parti sous mandat ;
+    `reponse_auto` : il répondrait à un message après lequel le titulaire a écrit."""
+    cle = "preflight.titulaire_a_repondu_auto" if reponse_auto else \
+        "preflight.titulaire_a_ecrit_auto" if auto else "preflight.titulaire_a_ecrit"
+    return "\n".join([i18n.t(cle, n=len(montres))] + _lignes_montrees(montres))
+
+
 def raison_bouge(montres, a_reconfirmer_seul=False):
     """Phrase du refus `discussion_a_bouge` avec les textes entiers (pur)."""
     if a_reconfirmer_seul:
         return i18n.t("preflight.bouge_reconfirmer")
-    lignes = [i18n.t("preflight.bouge_nouveaux", n=len(montres))]
+    return "\n".join([i18n.t("preflight.bouge_nouveaux", n=len(montres))] + _lignes_montrees(montres))
+
+
+def _lignes_montrees(montres):
+    lignes = []
     for m in montres:
         lignes.append("--- %s — %s%s" % (m["auteur"], m["quand_paris"], i18n.t("preflight.bouge_tronque") if m["tronque"] else ""))
         lignes.append(m["texte"])
-    return "\n".join(lignes)
+    return lignes

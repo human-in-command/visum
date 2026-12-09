@@ -104,7 +104,8 @@
 - **Une rafale, une réponse** : le réveil attend le calme de la discussion ; `propose` vise le dernier message de la
   rafale (`--exact` pour garder le message demandé). Un envoi réussi (`send` ou `mail reply`) clôt tous les messages
   `proposed` couverts par la proposition (statut `sent`, motif `burst_of_send #ID`) : inutile de clore les précédents
-  à la main. Si le pre-flight dit `discussion_a_bouge`, lire les nouveaux textes, juger, reconfirmer.
+  à la main. Si le pre-flight dit `discussion_a_bouge`, lire les nouveaux textes, juger, reconfirmer. S'il dit `owner_wrote`, le titulaire y a
+  écrit lui-même : vérifier qu'une réponse reste utile, puis ouvrir un nouveau pre-flight (jamais d'envoi automatique : proposer).
 - **Réponses écrites par le titulaire lui-même** : la collecte clôt les messages que sa réponse couvre avec certitude
   (motif `covered_by_reply #ID`) : chat à deux ou fil de mail répondu sous 7 jours, chat de groupe répondu sous une heure
   sans personne entre les deux. Inutile de les clore à la main. Une réponse d'attente (« je reviens vers toi », « let me
@@ -145,7 +146,7 @@
 
 ## Mails vers un tiers
 
-- Sur proposition validée par le titulaire (ou sa parole, `--approval`) : `visum mail forward|reply|create`.
+- Sur proposition validée par le titulaire : `visum mail reply --proposal ID`, le texte validé à l'expéditeur seul. Tout le reste (transfert, nouveau mail, copies, pièces jointes, autre objet) : son accord pour ce mail, `visum mail forward|reply|create --approval`.
 - Destinataires **toujours explicites** : ceux du mail d'origine ne sont jamais repris, jamais de copie cachée.
   Lire la liste exacte au pre-flight ; un destinataire hors domaine est un choix à confirmer.
 - **Jamais de marque sur un mail** : la marque « 🤖 Assistant » ne vaut que pour Teams.

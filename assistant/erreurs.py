@@ -95,6 +95,11 @@ CATALOGUE = (
     Code("discussion_a_bouge", "discussion_a_bouge", "conflit",
          "The conversation moved since the pre-flight: new messages from others arrived.",
          "read the new messages in `reason`, adapt the text, then `visum preflight confirm PF-N` again"),
+    Code("titulaire_a_ecrit", "owner_wrote", "conflit",
+         "The owner wrote in the conversation since the pre-flight was opened, or, for an automatic send, after the "
+         "message being answered.",
+         "read the messages in `reason`: the owner may have answered already; if a message is still needed, "
+         "propose it (`visum propose`) when sending would be automatic, otherwise " + _PF),
     Code("preflight_expire", "preflight_expired", "conflit", "The pre-flight expired (20 minutes).", _PF),
     # ------------------------------------------------------------------ authentication (7)
     Code("auth_requise", "auth_required", "auth",
@@ -181,6 +186,11 @@ CATALOGUE = (
          "The proposal is not approved by the owner (open, refused or already sent).", "`visum proposal show ID`"),
     Code("proposition_autre_message", "proposal_for_other_message", "refus",
          "The proposal answers another message.", "`visum proposal list`"),
+    Code("proposition_pas_mail", "proposal_not_an_email", "refus",
+         "The proposal is not a reply to an email.", "`visum proposal show ID`"),
+    Code("proposition_mail_different", "proposal_email_different", "refus",
+         "The email is not exactly the approved proposal (text, recipients, subject, attachments).",
+         "send the approved reply as is, or ask the owner to approve this email: `--approval` instead of `--proposal`"),
     Code("proposition_avec_message", "proposal_with_message", "refus",
          "The proposal answers a message: it is sent as a reply, not as a new chat.", ""),
     Code("mode_jamais", "mode_never", "refus", "The action matrix forbids any reply in this context.",

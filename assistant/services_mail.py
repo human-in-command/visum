@@ -463,15 +463,30 @@ def _appels_prevus(operation, message, calc, objet, html, pieces, conn=None):
     return registre.capacite("requetes_mail", conn)(operation, calc, objet, html, pieces)
 
 
+def _type_canal(con, prop, message, canal):
+    """Type du canal d'une proposition ; celui du mail d'origine quand c'est le même message."""
+    if message is not None and prop["message_id"] == message["id"]:
+        return canal["type"]
+    c = depot.un(con, "SELECT type FROM canal WHERE id=?", (prop["canal_id"],)) if prop.get("canal_id") else None
+    return c and c["type"]
+
+
 def cmd_mail(con, args, ctx, operation):
     from . import connecteurs
     maintenant = ctx.maintenant()
+    if args.get("proposition") and paroles.donnee(args.get("parole")):
+        raise ErreurUsage(i18n.t("msg.services_mail.proposal_or_approval"))
     texte = se._texte_arg(args)
+    prop = reponse = None
+    texte_valide = None
+    if args.get("proposition"):     # le texte qui part est celui que le titulaire a validé, comme pour `envoyer`
+        prop = se._proposition(con, args["proposition"])
+        reponse = depot.un(con, "SELECT * FROM reponse_titulaire WHERE proposition_id=? ORDER BY id DESC LIMIT 1", (prop["id"],))
+        texte_valide = ((reponse and reponse.get("texte_final")) or prop.get("texte") or "").strip()
+        texte = texte or texte_valide
     if not texte:
         raise ErreurUsage(i18n.t("msg.services_mail.body_required"))
     exiger_reperes(texte, args.get("inline"))        # visum#77 : avant tout appel
-    if args.get("proposition") and paroles.donnee(args.get("parole")):
-        raise ErreurUsage(i18n.t("msg.services_mail.proposal_or_approval"))
     if operation == "creer":
         if not args.get("objet"):
             raise ErreurUsage(i18n.t("msg.services_mail.subject_required"))
@@ -515,25 +530,20 @@ def cmd_mail(con, args, ctx, operation):
         {"envoi": "proposition", "marque": "ninja", "texte_marque": None, "regle_mode_id": None, "mandat_id": None,
          "explication": []}
     # ---- autorisation : proposition décidée par le titulaire, ou parole vérifiée
-    prop = reponse = parole = None
+    parole = None
     parole_id, parole_refusee = None, False
-    if args.get("proposition"):
-        prop = se._proposition(con, args["proposition"])
-        reponse = depot.un(con, "SELECT * FROM reponse_titulaire WHERE proposition_id=? ORDER BY id DESC LIMIT 1", (prop["id"],))
+    if prop:
         if reponse:
             parole = depot.un(con, "SELECT * FROM parole WHERE id=?", (reponse["parole_id"],))
             parole_id = reponse["parole_id"]
-        if message is not None and prop["message_id"] != message["id"]:
-            refus.append({"code": "proposition_autre_message", "regle": "proposition",
-                          "raison": i18n.t("msg.services_mail.proposal_other_message", proposition=prop["id"],
-                                           message=prop["message_id"], attendu=message["id"])})
+        refus += mp.verifier_proposition(prop, _type_canal(con, prop, message, canal), operation, message, texte,
+                                         texte_valide, objet, calc, infos, moi)
     elif paroles.donnee(args.get("parole")):        # given, even empty: the gate decides (one refusal)
         try:
             parole = paroles.exiger_ligne(con, ctx, args["parole"], simuler=bool(args.get("simuler")))   # dry run: rien d'écrit
             parole_id = parole["id"]
-            deja = parole_id is not None and depot.un(
-                con, "SELECT 1 AS x FROM envoi WHERE parole_id=? AND type='mail' AND simule=0", (parole_id,)) is not None
-            refus += mp.refus_parole_mail(parole, notification.fil_titulaire(ctx.conf), deja)
+            refus += mp.refus_parole_mail(parole, notification.fil_titulaire(ctx.conf),
+                                          se.parole_deja_utilisee(con, parole_id))
         except Refus as r:
             refus += r.refus
             parole_refusee = True

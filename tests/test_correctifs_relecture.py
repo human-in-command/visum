@@ -118,28 +118,26 @@ class TestEchecEnvoi(unittest.TestCase):
 
 
 class TestParolesLiees(unittest.TestCase):
-    P = {"canal_fil": 10, "canal_msg": 120}
+    P = {"canal_fil": 10, "canal_msg": 120, "dite_le": "2026-10-16T10:05:00Z"}
+    AVANT, APRES = "2026-10-16T10:00:00Z", "2026-10-16T10:06:00Z"
 
     def codes(self, r):
         return [x["code"] for x in r]
 
     def test_posterieure_au_fil_de_titulaire(self):
-        self.assertEqual(paroles.refus_liaison_decision(self.P, "10", 100, False), [])
+        self.assertEqual(paroles.refus_liaison_decision(self.P, "10", False, self.AVANT), [])
 
     def test_anterieure_ou_egale(self):
-        self.assertEqual(self.codes(paroles.refus_liaison_decision(self.P, "10", 120, False)), ["parole_anterieure"])
-        self.assertEqual(self.codes(paroles.refus_liaison_decision(self.P, "10", 150, False)), ["parole_anterieure"])
+        for question in (self.P["dite_le"], self.APRES):
+            self.assertEqual(self.codes(paroles.refus_liaison_decision(self.P, "10", False, question)),
+                             ["parole_anterieure"])
 
     def test_hors_fil(self):
-        self.assertEqual(self.codes(paroles.refus_liaison_decision({"canal_fil": 7, "canal_msg": 999}, "10", 100, False)),
+        self.assertEqual(self.codes(paroles.refus_liaison_decision(dict(self.P, canal_fil=7), "10", False, self.AVANT)),
                          ["parole_hors_fil"])
 
     def test_deja_utilisee(self):
-        self.assertEqual(self.codes(paroles.refus_liaison_decision(self.P, "10", 100, True)), ["parole_deja_utilisee"])
-
-    def test_sans_question_bridge_toute_parole_verifiee_non_reutilisee(self):
-        self.assertEqual(paroles.refus_liaison_decision({"canal_fil": 7, "canal_msg": 1}, "10", None, False), [])
-        self.assertEqual(self.codes(paroles.refus_liaison_decision(self.P, "10", None, True)),
+        self.assertEqual(self.codes(paroles.refus_liaison_decision(self.P, "10", True, self.AVANT)),
                          ["parole_deja_utilisee"])
 
     def test_surcharge(self):
