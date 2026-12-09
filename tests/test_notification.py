@@ -73,7 +73,7 @@ class TestReglages(unittest.TestCase):
     def test_mode_retire_refuse_avec_le_nouveau_nom(self):
         with self.assertRaises(ErreurUsage) as e:
             notification.mode(conf("commande"))
-        self.assertEqual(e.exception.code, "config_invalide")
+        self.assertEqual(e.exception.code_erreur, "config_invalide")
         self.assertIn("command", str(e.exception))
 
     def test_reglages_retires_nommes_jamais_ignores(self):

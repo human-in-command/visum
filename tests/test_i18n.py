@@ -124,7 +124,7 @@ class TestConfigLangue(_IsoleLangue):
         for texte in ("[general]\nlang = fr\n", "[general]\nlangue = en\nlang = fr\n"):
             with self.assertRaises(ErreurUsage) as e:
                 self._charger(texte)
-            self.assertEqual(e.exception.code, "config_invalide")
+            self.assertEqual(e.exception.code_erreur, "config_invalide")
             self.assertIn("[general] lang -> [general] langue", str(e.exception))
 
     def test_env_prime_sur_fichier(self):
