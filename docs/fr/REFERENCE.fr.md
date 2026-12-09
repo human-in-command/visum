@@ -453,7 +453,7 @@ ne peuvent plus diverger.
 | État | Sens | Dans `to-handle` |
 |---|---|---|
 | `to_handle` | un message d'autrui qui attend une action du titulaire (`known_sender`, `first_contact`, `urgent`, `case`, `explicit_to_reply`, `owner_note`) | `messages` |
-| `to_validate` | une proposition attend le titulaire (`proposed`) | `messages` |
+| `to_validate` | une proposition attend le titulaire (`proposed`) ; sa réponse y met fin : `no_follow_up` clôt ses messages, `refused` les remet en `to_reply` | `messages` |
 | `to_confirm` | une réponse du titulaire le couvre peut-être (`owner_reply`, `late_reply`, `group_interleaved`, `agent_without_send`) ; `covered_by` nomme cette réponse. Rien n'est clos : l'agent tranche | `to_confirm` |
 | `to_read` | rien à faire, mais d'un vrai correspondant : copie ou groupe où le titulaire n'écrit jamais, d'un expéditeur connu (`copy`, `group_owner_silent`, `explicit_to_read`, `to_read`) | `to_read` |
 | `informational` | automate, liste, ou copie / groupe muet **d'un expéditeur inconnu** (`automated_sender`, `copy_unknown_sender`, `group_unknown_sender`), ou réponse à une invitation sans commentaire (`meeting_response`) | masqué : compte dans `hidden`, liste avec `--all` |
