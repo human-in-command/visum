@@ -3,7 +3,7 @@ import unittest
 
 from assistant import collecte
 from assistant.connecteurs.m365 import analyse
-from assistant.noyau import regles
+from assistant.noyau import regles, suivi
 
 def _en_francais(fn):
     """Ce test vérifie le texte français, mot pour mot (installation réglée en `fr`)."""
@@ -41,7 +41,7 @@ class TestPerimetre(unittest.TestCase):
 
     def test_1a1_automate_ou_machine(self):
         self.assertFalse(concerne(m(auteur_nature="machine"), "chat_1a1"))
-        self.assertFalse(concerne(m(auteur_nom="Teams Notifications"), "chat_1a1"))
+        self.assertFalse(concerne(m(auteur_nom="Teams", auteur_mail="no-reply@x.fr"), "chat_1a1"))
 
     def test_mail_direct(self):
         self.assertTrue(concerne(mail(), "conversation_mail"))
@@ -53,9 +53,23 @@ class TestPerimetre(unittest.TestCase):
         self.assertFalse(concerne(mail(destinataires=[{"mail": "liste@x.fr", "role": "to"}]), "conversation_mail"))
 
     def test_mail_automate(self):
-        for a in ("noreply@ticketcenter.fr", "no-reply@jeux-gratuits.example", "newsletter@x.fr", "notification@x.fr",
+        for a in ("noreply@ticketcenter.fr", "no-reply@jeux-gratuits.example", "postmaster@x.fr",
                   "MAILER-DAEMON@x.fr"):
             self.assertFalse(concerne(mail(auteur_mail=a), "conversation_mail"), a)
+
+    def test_un_mot_ne_fait_pas_un_automate(self):
+        """visum#127: an ordinary word does not mute a correspondent the owner writes to."""
+        for nom, a in (("Nadia Newsletter", "nadia@example.com"), ("Marc", "marc@mailing.example"),
+                       ("Kofi", "kofi@notification.example")):
+            self.assertFalse(regles.est_automate(nom, a), a)
+
+    def test_un_automate_inconnu_ne_reveille_toujours_pas(self):
+        """visum#127: a sender the owner never wrote to stays silent whatever its address."""
+        for classe in ("other", "primary", None):
+            niveau = suivi.niveau_defaut({"connu": False, "automate": False, "auteur_nature": "humain",
+                                          "source_class": classe, "role_titulaire": "to",
+                                          "canal_type": "conversation_mail"})
+            self.assertNotIn(niveau, suivi.REVEILLENT, classe)
 
     def test_mail_nature_machine(self):
         self.assertFalse(concerne(mail(auteur_nature="machine"), "conversation_mail"))
@@ -74,7 +88,7 @@ class TestPerimetre(unittest.TestCase):
         self.assertTrue(concerne(m(), "chat_groupe", assistant_participe=True))
 
     def test_groupe_assistant_participe_mais_automate_ou_machine(self):
-        self.assertFalse(concerne(m(auteur_nom="Teams Notifications"), "chat_groupe", assistant_participe=True))
+        self.assertFalse(concerne(m(auteur_nom="Teams", auteur_mail="no-reply@x.fr"), "chat_groupe", assistant_participe=True))
         self.assertFalse(concerne(m(auteur_nature="machine"), "chat_groupe", assistant_participe=True))
 
     def test_groupe_mention(self):

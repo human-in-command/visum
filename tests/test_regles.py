@@ -415,6 +415,16 @@ class TestReveils(unittest.TestCase):
         self.assertEqual(self.motifs(self.sante(jeton_valide=False)), ["sante"])
         self.assertEqual(self.motifs(self.sante(signe_refuse=True)), ["sante"])
 
+    def test_sante_avertissement_repete(self):
+        repete = [{"cle": "k", "texte": "reactions skipped", "n": 5}]
+        r = regles.planifier_reveils(self.sante(avertissements_repetes=repete))
+        self.assertEqual([x["motif"] for x in r], ["sante"])
+        self.assertIn("reactions skipped", r[0]["detail"])
+        # not held back by the daily alert, which still silences the rest
+        r = regles.planifier_reveils(self.sante(avertissements_repetes=repete, collecte_echecs_consecutifs=4,
+                                                derniere_alerte_sante="2026-10-16T06:10:00Z"))
+        self.assertNotIn(",", r[0]["detail"])
+
     def test_sante_une_fois_par_jour(self):
         # déjà alerté ce matin (Paris) -> rien ; alerté hier -> alerte
         self.assertEqual(self.motifs(self.sante(jeton_valide=False, derniere_alerte_sante="2026-10-16T06:10:00Z")), [])

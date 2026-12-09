@@ -1924,5 +1924,6 @@
   "msg.services_envoi.inline_mail_use_mail_commands": "an image in the body of a mail goes through `{prog} mail forward|reply|create --inline`, not through send",
   "msg.services_preflight.inline_needs_message_or_mail": "--inline is for a Teams message (--action message) or a mail (--mail-operation)",
   "msg.chat.images_not_reread": "the posted message could not be re-read: check in Teams that its {n} image(s) are shown (nothing is sent again)",
-  "msg.chat.images_missing_after_send": "the posted message holds {vues} hosted image(s) for {n} declared: check it in Teams (nothing is sent again)"
+  "msg.chat.images_missing_after_send": "the posted message holds {vues} hosted image(s) for {n} declared: check it in Teams (nothing is sent again)",
+  "msg.regles.health_repeated_warning": "the same warning {n} passes in a row: {texte}"
 }

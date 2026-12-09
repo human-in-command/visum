@@ -238,6 +238,25 @@ class TestStateOfALevel(unittest.TestCase):
         e = self.etat({"urgence": "immediate"}, niveau="mute", regle_suivi={"id": 3, "axe": "sender", "cible": NADIA})
         self.assertEqual((e["state"], e["cause"]), ("to_handle", "urgent"))
 
+    def test_a_stored_urgency_does_not_outlive_its_rule(self):
+        """visum#127."""
+        u = triage.urgence_active
+        urgent = {"urgence": "immediate", "regle_urgence_id": 7, "canal_type": "chat_1a1"}
+        self.assertEqual(u(urgent, None, []), "aucune")
+        self.assertEqual(u(urgent, "mute", [{"axe": "sender", "niveau": "urgent", "regle_urgence_id": 8}]), "aucune")
+        self.assertEqual(u(urgent, None, [{"axe": "event_change", "niveau": "urgent", "regle_urgence_id": 7}]), "immediate")
+        sans_trace = dict(urgent, regle_urgence_id=None)
+        self.assertEqual(u(sans_trace, None, []), "aucune")
+        self.assertEqual(u(sans_trace, "urgent", []), "immediate")
+        self.assertEqual(u(dict(sans_trace, urgence="point"), "checkpoint", []), "point")
+        self.assertEqual(u(sans_trace, "checkpoint", []), "aucune")
+        agenda = dict(sans_trace, canal_type="agenda")
+        regle = {"axe": "event_change", "cible": "any", "niveau": "urgent"}
+        self.assertEqual(u(agenda, None, [regle]), "immediate")
+        self.assertEqual(u(sans_trace, None, [regle]), "aucune")
+        self.assertEqual(u(agenda, None, []), "aucune")
+        self.assertEqual(u({"urgence": "aucune"}, "urgent", []), "aucune")
+
 
 if __name__ == "__main__":
     unittest.main()

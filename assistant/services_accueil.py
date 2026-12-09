@@ -144,6 +144,12 @@ def _mandats(con, maintenant):
     return sortie
 
 
+def reveils_rates(reveils):
+    """The open wake-ups whose signal never got through and that nobody has acknowledged (pur, visum#127). A shadow
+    wake-up is never signalled: not a failure."""
+    return [r for r in reveils if not r["notify_ok"] and not r["pris_en_compte_le"] and r["detail"] != "ombre"]
+
+
 def resume_a_traiter(paires):
     """Welcome counts from the shared triage list (pur, visum#24): what needs the owner (to handle and to validate) by
     urgency, plus the to_confirm / to_read sections and what to-handle hides."""
@@ -252,6 +258,7 @@ def cmd_accueil(con, args, ctx):
     maintenant = ctx.maintenant()
     bloc_nouveautes = gerer_version_vue(con, court, par=ctx.par)
     reveils = depot.tous(con, "SELECT * FROM reveil WHERE suite IS NULL ORDER BY id")
+    rates = reveils_rates(reveils)
     incertains = depot.tous(con, "SELECT id, type, le, canal_id, message_id FROM envoi WHERE simule=0 AND http IS NULL AND "
                                  "ref_message IS NULL ORDER BY id")
     decisions = depot.tous(con, "SELECT d.*, " + _COLONNES_PAROLE + " FROM decision d LEFT JOIN parole pa ON "
@@ -273,6 +280,8 @@ def cmd_accueil(con, args, ctx):
         "mandats_actifs": _mandats(con, maintenant),
         "reveils_ouverts": [{"id": r["id"], "motif": r["motif"], "le": p(r["le"]), "pris_en_compte": bool(r["pris_en_compte_le"])}
                             for r in reveils],
+        **({"reveils_rates": [{"id": r["id"], "motif": r["motif"], "le": p(r["le"]),
+                               "voir": "`%s wakeup show %d`" % (i18n.prog(), r["id"])} for r in rates]} if rates else {}),
         "a_traiter": _a_traiter(con),
         **_clos_par_reponses(con, maintenant),
         "styles_a_valider": styles,

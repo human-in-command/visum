@@ -57,12 +57,18 @@ DUREE_BOUCLE_MAX_S = 285            # 4 min 45 : la passe de 5 min suivante pren
 FUSION_RESIGNE_MIN = 10             # un réveil ouvert n'est re-signé qu'après 10 min
 FUSION_RESIGNE_TITULAIRE_MIN = 2        # ... 2 min pour un réveil `titulaire` (conversation)
 OUVERT_MAX_MIN = 60                 # au-delà, un réveil jamais pris en compte n'absorbe plus les messages
-ECHECS_SIGNE_MAX = 3                # tentatives de signe consécutives ratées sur un même réveil
+RESIGNE_MAX_MIN = 60                # l'espacement entre deux tentatives ratées double, jusqu'à une heure
+RAPPEL_MIN = 60                     # un réveil remis mais pas pris en compte : rappel après 1 h, puis 2, 4… (24 h au plus)
+RAPPEL_MAX_MIN = 24 * 60
+RESIGNE_JOURS = 7                   # au-delà, un réveil jamais pris en compte reste visible mais n'est plus signé
+RESIGNES_PAR_PASSE = 3              # un canal en panne ne doit pas bloquer la passe
+SEUIL_AVERTISSEMENT = 5             # passes de suite avec le même avertissement avant l'alerte santé
 TYPES_CHAT = ("chat_1a1", "chat_groupe")
 PRIORITE_MOTIFS = ("titulaire", "canal_auto", "urgent", "message_entrant", "sujet_a_cadrer", "point", "sante")
 
-_RE_MACHINE = re.compile(r"(no[-_.]?reply|do[-_.]?not[-_.]?reply|notification|mailer-daemon|postmaster|bounce"
-                         r"|microsoft|teams\.mail)", re.I)
+# visum#127: technical mailboxes only, never an ordinary word a person or a company may bear
+_RE_MACHINE = re.compile(r"(no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|microsoftexchange[0-9a-f]{32}@"
+                         r"|teams\.mail)", re.I)
 
 
 # ======================================================================
@@ -79,7 +85,7 @@ def classe_source_stockee(valeur):
 
 
 def nature_auteur(nom, mail, compte_id=None):
-    """'machine' pour une adresse de type noreply/notification/microsoft, ou un auteur sans mail ni identifiant
+    """'machine' pour une adresse technique (noreply, mailer-daemon, postmaster), ou un auteur sans mail ni identifiant
     (application Teams) ; sinon 'humain'."""
     if _RE_MACHINE.search(" ".join(x for x in (nom, mail) if x)):
         return "machine"
@@ -267,11 +273,46 @@ def chats_illisibles_persistants(statuts, seuil=SEUIL_CHAT_ILLISIBLE):
     return sorted(communs)
 
 
+_PREFIXE_AVERTISSEMENTS = "avertissements : "  # fr-data
+
+
+def avertissements_dans(texte):
+    """{key: text} of the warnings held in a pass's errors (pure, see `texte_avertissements`). The key leaves the digits
+    out, so a warning that only differs by a count or a time is the same one. Unreadable chats have their own alert."""
+    sortie = {}
+    for bloc in (texte or "").split(" // "):
+        if not bloc.startswith(_PREFIXE_AVERTISSEMENTS):
+            continue
+        for a in bloc[len(_PREFIXE_AVERTISSEMENTS):].split(" | "):
+            cle = re.sub(r"\d+", "#", a).strip()
+            if cle and not _RE_ILLISIBLE.search(a):
+                sortie.setdefault(cle, a.strip())
+    return sortie
+
+
+def avertissements_repetes(statuts, seuil=SEUIL_AVERTISSEMENT):
+    """{key: text} of the warnings present in EACH of the last `seuil` passes (`statuts`: errors, most recent first)
+    (pure, visum#127). Empty with fewer passes."""
+    if len(statuts) < seuil:
+        return {}
+    communs = avertissements_dans(statuts[0])
+    for s in statuts[1:seuil]:
+        presents = avertissements_dans(s)
+        communs = {k: v for k, v in communs.items() if k in presents}
+    return communs
+
+
+def serie_interrompue(cle, statuts):
+    """Did the warning `cle` miss at least one of these passes (pure)? `statuts`: the errors of the passes since it was
+    last alerted. An unbroken streak is alerted once."""
+    return any(cle not in avertissements_dans(s) for s in statuts)
+
+
 def texte_avertissements(avertissements):
     """Texte d'erreurs d'une passe (600 caractères, 120 par avertissement) ; les « chat illisible » d'abord, pour que
     la santé les retrouve même quand la passe en porte beaucoup (pur)."""
     tries = sorted(avertissements, key=lambda a: not _RE_ILLISIBLE.search(a[:120]))
-    return ("avertissements : " + " | ".join(a[:120] for a in tries))[:600]
+    return (_PREFIXE_AVERTISSEMENTS + " | ".join(a[:120] for a in tries))[:600]
 
 
 def continuer_boucle(ecoule_s, refs_chauds, pause_s, limite_s=DUREE_BOUCLE_MAX_S, en_creneau=True):
@@ -286,13 +327,42 @@ def delai_resigne_min(motif):
 
 
 def doit_signer(dernier_signe, maintenant, echecs_consecutifs, delai_min=FUSION_RESIGNE_MIN):
-    """Signer (ou re-signer) un réveil ? Jamais tenté : oui. Sinon : pas après 3 échecs de suite, et pas avant
-    `delai_min` (10 par défaut, 2 pour `titulaire`) minutes après la dernière tentative."""
+    """Signer (ou re-signer) un réveil ? Jamais tenté : oui. Sinon pas avant `delai_min` (10 par défaut, 2 pour
+    `titulaire`) minutes après la dernière tentative ; chaque échec de suite double ce délai, jusqu'à `RESIGNE_MAX_MIN`.
+    On n'abandonne jamais (visum#127)."""
     if dernier_signe is None:
         return True
-    if echecs_consecutifs >= ECHECS_SIGNE_MAX:
-        return False
+    if echecs_consecutifs > 1:
+        delai_min = min(RESIGNE_MAX_MIN, delai_min * 2 ** min(echecs_consecutifs - 1, 10))
     return (temps.analyser(maintenant) - temps.analyser(dernier_signe)).total_seconds() >= delai_min * 60
+
+
+def reveils_a_resigner(reveils, maintenant, en_creneau=True, maximum=RESIGNES_PAR_PASSE):
+    """The unacknowledged wake-ups to signal again at this pass (pure, visum#127): most important reason first, then the
+    most recent. `reveils`: id, motif, le, notify_ok, dernier_signe, echecs (in a row), reussites (delivered signals),
+    nouveaux (its messages nobody has handled), actuel (it carries the latest checkpoint or the latest health alert).
+
+    - A wake-up with nothing left to say (messages handled, older checkpoint or alert) is left alone.
+    - Not delivered: retried, spaced by `doit_signer`. Delivered but not acknowledged: reminded after 1 h, then 2, 4…
+    - Outside the window: the owner's own messages, and a failure less than an hour old (as before).
+    - Never signalled: another process may be doing it right now, so it counts from its creation."""
+    dus = []
+    for r in reveils:
+        if not (r.get("nouveaux") or r.get("actuel")):
+            continue
+        remis = r.get("notify_ok") == 1
+        age_min = (temps.analyser(maintenant) - temps.analyser(r["le"])).total_seconds() / 60
+        if not (en_creneau or r["motif"] == "titulaire" or (not remis and age_min < OUVERT_MAX_MIN)):
+            continue
+        if remis:
+            delai = min(RAPPEL_MAX_MIN, RAPPEL_MIN * 2 ** min(max(0, (r.get("reussites") or 1) - 1), 10))
+            du = doit_signer(r.get("dernier_signe") or r["le"], maintenant, 0, delai)
+        else:
+            du = doit_signer(r.get("dernier_signe") or r["le"], maintenant, r.get("echecs") or 0,
+                             delai_resigne_min(r["motif"]))
+        if du:
+            dus.append(r)
+    return sorted(dus, key=lambda r: (PRIORITE_MOTIFS.index(r["motif"]), -r["id"]))[:maximum]
 
 
 def echecs_en_tete(statuts):
@@ -1274,7 +1344,10 @@ def _etat_sante(con, connecteur, now, famille, statuts_passes, genre="complete")
     except Exception:
         droits = None
     dernier_signe = depot.un(con, "SELECT notify_ok FROM reveil WHERE %s AND notify_ok IS NOT NULL ORDER BY id DESC LIMIT 1" % f)
-    alerte = depot.un(con, "SELECT le FROM reveil WHERE motif='sante' AND %s ORDER BY id DESC LIMIT 1" % f)
+    # an alert for a repeated warning does not use up the daily alert of a real failure (visum#127)
+    alerte = depot.un(con, "SELECT le FROM reveil WHERE motif='sante' AND %s AND NOT EXISTS (SELECT 1 FROM historique h "
+                           "WHERE h.table_nom='reveil' AND h.ligne_id=reveil.id AND h.champ='avertissement') "
+                           "ORDER BY id DESC LIMIT 1" % f)
     return {"collecte_echecs_consecutifs": echecs_sante(genre, statuts_passes),
             "jeton_valide": (droits.get("valide") if isinstance(droits, dict) else True) is not False,
             "signe_refuse": bool(dernier_signe and dernier_signe["notify_ok"] == 0),
@@ -1282,9 +1355,24 @@ def _etat_sante(con, connecteur, now, famille, statuts_passes, genre="complete")
             "chats_illisibles": chats_illisibles_persistants(statuts_passes)}
 
 
+def _avertissements_a_alerter(con, famille, etiquette, passe_id, statuts):
+    """[{"cle", "texte", "n"}]: the repeated warnings of this kind of pass not alerted yet in their current streak."""
+    sortie = []
+    for cle, texte in avertissements_repetes(statuts).items():
+        marque = "%s : %s" % (etiquette, cle)
+        deja = depot.un(con, "SELECT le FROM historique WHERE table_nom='reveil' AND champ='avertissement' AND avant=? "
+                             "AND apres=? ORDER BY id DESC LIMIT 1", (famille, marque))
+        if deja and not serie_interrompue(cle, [r["erreurs"] for r in depot.tous(
+                con, "SELECT DISTINCT erreurs FROM passe WHERE connecteur=? AND mode<>'a_sec' AND fin>? "
+                     "AND compte_id IS (SELECT compte_id FROM passe WHERE id=?)", (etiquette, deja["le"], passe_id))]):
+            continue
+        sortie.append({"cle": marque, "texte": texte, "n": SEUIL_AVERTISSEMENT})
+    return sortie
+
+
 def en_attente_point(paires, signales):
     """Pending count of a checkpoint wake-up (pur, visum#24): messages of the shared triage list that still wait for
-    someone (`to_handle`, `to_confirm`, `to_read`) and that no other wake-up has already signalled."""
+    someone (`to_handle`, `to_confirm`, `to_read`) and that no successful wake-up has already signalled."""
     return sum(1 for m, e in paires if e["state"] in triage_mod.EN_ATTENTE and m["id"] not in signales)
 
 
@@ -1331,12 +1419,19 @@ def horaire_passe(con, ctx, compte_id):
     return points.resoudre(r["slug"], r["espace"]), (debut, fin, jo)
 
 
+def _reveil_abouti(famille):
+    """SQL condition on `reveil r`: the agent did get it (signal delivered, or acknowledged). A failed wake-up signalled
+    nothing: its messages stay in the checkpoint (visum#127). A shadow wake-up is never signalled, so it counts as is."""
+    abouti = "(r.notify_ok=1 OR r.pris_en_compte_le IS NOT NULL)"
+    return "(%s OR COALESCE(r.detail,'')='ombre')" % abouti if famille == "ombre" else abouti
+
+
 def _en_attente(con, now, famille, point, phase, paires=None, horaire=None):
     f = _filtre_famille(famille)
     from . import services_triage       # visum#24 : le même compte que to-handle, welcome et le point
     signales = {r["message_id"] for r in depot.tous(
         con, "SELECT DISTINCT rm.message_id FROM reveil_message rm JOIN reveil r ON r.id=rm.reveil_id "
-             "WHERE r.motif<>'point'")}
+             "WHERE r.motif<>'point' AND %s" % _reveil_abouti(famille))}
     non_urgents = en_attente_point(services_triage.liste(con) if paires is None else paires, signales)
     messages = depot.tous(con, """
         SELECT m.id, m.statut, m.echeance_relance, COALESCE(d.ne_jamais_relancer,0) AS ne_jamais_relancer
@@ -1359,6 +1454,14 @@ def _points_emis(con, now, famille):
     return [r["apres"] for r in depot.tous(
         con, "SELECT apres, le FROM historique WHERE table_nom='reveil' AND champ='point' AND avant=?", (famille,))
         if _jour(r["le"]) == _jour(now)]
+
+
+def _points_examines(con, now, famille):
+    """The checkpoints of today a pass has already considered, emitted or not (visum#127)."""
+    depuis = temps.vers_utc_iso(temps.analyser(now) - timedelta(days=1))
+    return [r["apres"] for r in depot.tous(
+        con, "SELECT apres, le FROM historique WHERE table_nom='passe' AND champ='point' AND avant=? AND le>=?",
+        (famille, depuis)) if _jour(r["le"]) == _jour(now)]
 
 
 def _reveil_ouvert(con, now, famille):
@@ -1527,17 +1630,38 @@ def _emettre_plan(con, plan, ouvert, now, famille, point, signer, titulaire_ouve
         vus.add(ouvert["id"])
     for r in rapport:
         r["signe"] = statuts.get(r["reveil_id"], "-")
-    if ouvert and not autres and ouvert["id"] not in vus and ouvert.get("notify_ok") in (None, 0):
-        dernier, echecs = _historique_signe(con, ouvert["id"])
-        if doit_signer(dernier, now, echecs, delai_resigne_min(ouvert["motif"])):
-            a_signer.append((ouvert["id"], ouvert["motif"]))
-            rapport.append({"reveil_id": ouvert["id"], "motif": ouvert["motif"], "detail": i18n.t("msg.collecte.sign_retry_detail"),
-                            "messages": 0, "fusionne_dans_ouvert": True, "signe": i18n.t("msg.collecte.sign_yes_retry")})
     return rapport, a_signer
 
 
+def _resigner(con, now, famille, deja, en_creneau):
+    """The unacknowledged wake-ups to signal again (`reveils_a_resigner`), besides those this pass already handles
+    (`deja`: ids). Returns (report lines, [(reveil_id, motif)]). Nothing is created."""
+    depuis = temps.vers_utc_iso(temps.analyser(now) - timedelta(days=RESIGNE_JOURS))
+    lignes = [r for r in depot.tous(con, """SELECT r.id, r.motif, r.le, r.notify_ok,
+        (SELECT COUNT(*) FROM reveil_message rm JOIN message m ON m.id=rm.message_id WHERE rm.reveil_id=r.id
+           AND m.statut='nouveau' AND NOT EXISTS (SELECT 1 FROM reveil_message x WHERE x.message_id=rm.message_id
+           AND x.reveil_id>r.id)) AS nouveaux,
+        (SELECT COUNT(*) FROM historique h WHERE h.table_nom='reveil' AND h.ligne_id=r.id AND h.champ='signe'
+           AND h.apres='1') AS reussites
+        FROM reveil r WHERE r.pris_en_compte_le IS NULL AND r.suite IS NULL AND r.le>=? AND %s ORDER BY r.id"""
+        % _filtre_famille(famille), (depuis,)) if r["id"] not in deja and r["motif"] in PRIORITE_MOTIFS]
+    if not lignes:
+        return [], []
+    actuels = {depot.un(con, "SELECT MAX(ligne_id) AS n FROM historique WHERE table_nom='reveil' AND champ='point' "
+                             "AND avant=?", (famille,))["n"],
+               depot.un(con, "SELECT MAX(id) AS n FROM reveil WHERE motif='sante' AND %s" % _filtre_famille(famille))["n"]}
+    for r in lignes:
+        r["actuel"] = r["id"] in actuels
+        r["dernier_signe"], r["echecs"] = _historique_signe(con, r["id"])
+    dus = reveils_a_resigner(lignes, now, en_creneau)
+    return ([{"reveil_id": r["id"], "motif": r["motif"], "detail": i18n.t("msg.collecte.sign_retry_detail"),
+              "messages": 0, "fusionne_dans_ouvert": True, "signe": i18n.t("msg.collecte.sign_yes_retry")} for r in dus],
+            [(r["id"], r["motif"]) for r in dus])
+
+
 def _signer(con, ctx, notifieur, a_signer, horloge):
-    """Après validation de la transaction : un signe par réveil, résultat noté. Jamais de relance immédiate."""
+    """Après validation de la transaction : un signe par réveil, résultat noté. Jamais de relance immédiate :
+    `_resigner` reprend à une passe suivante."""
     resultats = []
     for rid, motif in a_signer:
         try:
@@ -1666,18 +1790,23 @@ def _transaction_lot(con, ctx, connecteur, resultat, erreur, mode, a_sec, passe_
                                        ctx.conf.getint("collecte", "heure_fin"))
             horaire, (h_debut, h_fin, ouvres) = horaire_passe(con, ctx, compte_id)     # visum#30
             creneau_point = temps.en_creneau(temps.analyser(now), h_debut, h_fin, jours_ouvres_seulement=ouvres)
-            point = points.point_du_jour(temps.analyser(now), horaire)
+            points_emis, points_examines = _points_emis(con, now, famille), _points_examines(con, now, famille)
+            point = points.point_a_emettre(temps.analyser(now), horaire, points_emis + points_examines)     # visum#127
             statuts = [r["erreurs"] for r in depot.tous(
-                con, "SELECT erreurs FROM passe WHERE (mode<>'a_sec' OR id=?) AND connecteur=? ORDER BY id DESC LIMIT 10",
-                (passe_id, etiquette))]
+                con, "SELECT erreurs FROM passe WHERE (mode<>'a_sec' OR id=?) AND connecteur=? AND compte_id IS "
+                     "(SELECT compte_id FROM passe WHERE id=?) ORDER BY id DESC LIMIT 10",
+                (passe_id, etiquette, passe_id))]
+            repetes = _avertissements_a_alerter(con, famille, etiquette, passe_id, statuts) if creneau else []
             etat = {"maintenant": now,
                     "messages_nouveaux": [i for i in infos if not i["de_titulaire"] or i.get("notes_titulaire")],
                     "calme_min": regles.CALME_MIN, "report_max_min": regles.REPORT_MAX_MIN,
                     "messages_reportes": _messages_reportes(con),
                     "reveil_ouvert": _reveil_ouvert(con, now, famille),
                     "reveil_titulaire_ouvert": _reveil_titulaire_ouvert(con, now, famille), "point_du_jour": point,
-                    "points_emis": _points_emis(con, now, famille), "hors_creneau": not creneau,
+                    "points_emis": points_emis, "hors_creneau": not creneau,
                     "sante": _etat_sante(con, connecteur, now, famille, statuts, genre) if creneau else {}}
+            if repetes:
+                etat["sante"]["avertissements_repetes"] = repetes
             ids_lecture = []
             etat["point_hors_creneau"] = bool(creneau_point and not creneau)      # visum#30 : fenêtre de l'espace
             if creneau_point and point and point not in etat["points_emis"]:
@@ -1686,6 +1815,9 @@ def _transaction_lot(con, ctx, connecteur, resultat, erreur, mode, a_sec, passe_
                 etat["en_attente_pour_point"] = _en_attente(con, now, famille, point,
                                                             depot.reglage(con, "phase", "adoption"), paires, horaire)
                 ids_lecture = services_lecture.ids_a_montrer(con, paires)    # visum#29 : ce que le point montre
+                if point not in points_examines:    # visum#127 : rien à dire maintenant = rien à rattraper plus tard
+                    depot.inserer(con, "historique", {"table_nom": "passe", "ligne_id": passe_id, "champ": "point",
+                                                      "avant": famille, "apres": point, "par": "code", "le": now})
             etat["rafales"] = _rafales(con, etat["messages_nouveaux"] + etat["messages_reportes"])
             etat["reactifs"] = {c["id"]: c["reactif_jusqu_a"] for c in canaux_reactifs(con, now)}   # 
             plan_complet = regles.planifier(etat)
@@ -1694,6 +1826,18 @@ def _transaction_lot(con, ctx, connecteur, resultat, erreur, mode, a_sec, passe_
             reveils, a_signer = _emettre_plan(con, plan, etat["reveil_ouvert"], now, famille, point,
                                               signer=(famille == "reel" and not a_sec),
                                               titulaire_ouvert=etat["reveil_titulaire_ouvert"], ids_lecture=ids_lecture)
+            for r in [r for r in reveils if r["motif"] == "sante" and repetes]:      # visum#127 : une alerte par série
+                rid = r["reveil_id"]
+                if r["fusionne_dans_ouvert"] and famille != "ombre":       # émise une fois : son texte ne doit pas se perdre
+                    avant = depot.un(con, "SELECT detail FROM reveil WHERE id=?", (rid,))["detail"]
+                    depot.modifier(con, "reveil", rid, {"detail": " ; ".join(x for x in (avant, r["detail"]) if x)},
+                                   par="code")
+                for a in repetes:
+                    depot.inserer(con, "historique", {"table_nom": "reveil", "ligne_id": rid, "champ": "avertissement",
+                                                      "avant": famille, "apres": a["cle"], "par": "code", "le": now})
+            if famille == "reel" and not a_sec:
+                lignes, repris = _resigner(con, now, famille, {rid for rid, _ in a_signer}, creneau or creneau_point)
+                reveils, a_signer = reveils + lignes, a_signer + repris
             _liberer_reportes(con, [i for item in plan for i in item["message_ids"]])
         con.execute("ROLLBACK" if a_sec else "COMMIT")
     except Exception:

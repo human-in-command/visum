@@ -161,6 +161,23 @@ class TestScopes(unittest.TestCase):
         finally:
             temps.configurer(None)
 
+    def test_a_missed_checkpoint_is_caught_up_once(self):
+        """visum#127: no pass within 12 minutes of a checkpoint does not lose it."""
+        h = points.resoudre(tab=self.tab)
+        try:
+            temps.configurer("Europe/Paris")
+            e = points.point_a_emettre
+            self.assertEqual(e("2026-12-08T07:05:00Z", h), "8h")
+            self.assertEqual(e("2026-12-08T07:05:00Z", h, ["8h"]), "8h")        # it rings: the planner skips what is emitted
+            self.assertEqual(e("2026-12-08T09:30:00Z", h), "8h")                # 10:30, never considered
+            self.assertIsNone(e("2026-12-08T09:30:00Z", h, ["8h"]))             # considered: what came after waits
+            self.assertEqual(e("2026-12-08T17:30:00Z", h, ["8h"]), "17h")       # 13h and 17h missed: the last one only
+            self.assertIsNone(e("2026-12-08T17:30:00Z", h, ["17h"]))
+            self.assertIsNone(e("2026-12-08T06:30:00Z", h))                     # 7:30, none due yet
+            self.assertIsNone(e("2026-12-12T09:30:00Z", h))                     # Saturday
+        finally:
+            temps.configurer(None)
+
     def test_weekly_review_of_any_scope_and_the_next_date(self):
         self.assertTrue(lecture.est_revue_hebdo("19h", "2026-12-13T18:00:00Z", self.tab))   # Sunday, personal
         self.assertTrue(lecture.est_revue_hebdo("8h", "2026-12-11T07:00:00Z", self.tab))    # Friday, default
