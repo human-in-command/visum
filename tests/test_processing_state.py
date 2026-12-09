@@ -34,6 +34,14 @@ def _etat(message, conversation=(), **ctx):
     return triage.processing_state(message, conversation, _ctx(**ctx))
 
 
+class TestFailedWakeups(unittest.TestCase):
+    def test_welcome_lists_undelivered_unacknowledged_wakeups(self):
+        def r(i, ok, vu=None, detail="x"):
+            return {"id": i, "notify_ok": ok, "pris_en_compte_le": vu, "detail": detail}
+        lus = sa.reveils_rates([r(1, 0), r(2, 1), r(3, 0, "2026-12-08T10:00:00Z"), r(4, None, detail="ombre"), r(5, None)])
+        self.assertEqual([x["id"] for x in lus], [1, 5])
+
+
 class TestOpenStates(unittest.TestCase):
     def test_known_and_first_contact_are_to_handle(self):
         self.assertEqual(_etat(_m())["state"], "to_handle")

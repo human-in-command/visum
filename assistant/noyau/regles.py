@@ -1203,7 +1203,8 @@ def planifier(etat):
     `titulaire` non pris en compte), pas dans un réveil d'un autre motif.
     Hors créneau : seulement `titulaire`. Si un réveil est ouvert (émis, non pris en compte), tout le reste lui est fusionné
     (fusionner_dans = son id). Point : seulement si quelque chose attend (comptes rendus compris).
-    Santé : une fois par jour local. Clé optionnelle etat["points_emis"] : points déjà émis aujourd'hui.
+    Santé : une fois par jour local, sauf un avertissement répété (`sante["avertissements_repetes"]`, visum#127) : la
+    collecte ne le transmet qu'une fois par série. Clé optionnelle etat["points_emis"] : points déjà émis aujourd'hui.
     Pas de motif `relance` seul : les relances dues passent par le point.
 
     CALME (lot N18), actif quand `etat["calme_min"]` est posé (sinon comportement inchangé) : les messages
@@ -1316,16 +1317,19 @@ def planifier(etat):
         pannes.append(i18n.t("msg.regles.health_bridge_signal_refused"))
     if sante.get("chats_illisibles"):      # un chat (ex. le chat de notes) illisible plusieurs passes de suite
         pannes.append(i18n.t("msg.regles.health_chats_unreadable", chats=", ".join(sante["chats_illisibles"])))
+    derniere = sante.get("derniere_alerte_sante")
+    if derniere and temps.jour_local(derniere) == temps.jour_local(maintenant):
+        pannes = []
+    pannes += [i18n.t("msg.regles.health_repeated_warning", n=a["n"], texte=a["texte"])
+               for a in sante.get("avertissements_repetes") or []]
     if pannes:
-        derniere = sante.get("derniere_alerte_sante")
-        if not derniere or temps.jour_local(derniere) != temps.jour_local(maintenant):
-            sortie.append({"motif": "sante", "message_ids": [], "fusionner_dans": fusion,
-                           "detail": ", ".join(pannes)})
+        sortie.append({"motif": "sante", "message_ids": [], "fusionner_dans": fusion, "detail": ", ".join(pannes)})
     return {"reveils": sortie, "reportes": reportes}
 
 
-_RE_AUTOMATE = re.compile(r"(no[-_.]?reply|do[-_.]?not[-_.]?reply|notifications?\b|newsletter|mailer-daemon|postmaster"
-                          r"|bounce|\bmailing\b|\bnews@)", re.I)
+# visum#127: technical mailboxes only (no-reply, mail system), never an ordinary word a person or a company may bear.
+_RE_AUTOMATE = re.compile(r"(no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|microsoftexchange[0-9a-f]{32}@"
+                          r"|\bnews@)", re.I)
 JOURS_PARTICIPATION = 120
 
 
@@ -1362,7 +1366,7 @@ def reponse_reunion_nue(message):
 
 
 def est_automate(nom, mail):
-    """Adresse ou nom d'un automate reconnu (noreply, notification, newsletter, mailer-daemon...) (pur)."""
+    """Adresse ou nom d'un automate reconnu à un signal technique (noreply, mailer-daemon, postmaster...) (pur)."""
     return bool(_RE_AUTOMATE.search(" ".join(x for x in (nom, mail) if x)))
 
 

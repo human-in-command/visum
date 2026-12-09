@@ -6,7 +6,7 @@ checkpoint and the wake-up planner, so they can no longer disagree.
 
 Precedence, from strongest to weakest: an explicit status (set by someone other than `code`, `to_reply` included), a
 case, a certain coverage, `to_confirm` (an uncertain coverage, decided by `regles.couverture_par_reponse` from #22),
-urgency (a stored urgency or an `urgent` follow-up rule), a follow-up rule (#26), then the code defaults:
+urgency (a stored urgency whose rule is still active, or an `urgent` follow-up rule), a follow-up rule (#26), then the code defaults:
 `informational`, `to_read`, `to_handle`. A closure written by `code` reads as a coverage
 (`handled_by_owner` / `handled_auto`).
 
@@ -21,6 +21,7 @@ import re
 from . import dossiers
 from . import emetteur as em
 from . import regles
+from . import suivi
 
 A_TRAITER, A_VALIDER, A_CONFIRMER = "to_handle", "to_validate", "to_confirm"
 A_LIRE, INFORMATIF = "to_read", "informational"
@@ -101,6 +102,29 @@ def _couverture(message, conversation, context):
         if d["decision"] == regles.COUVERTURE_INCERTAINE and incertaine is None:
             incertaine = dict(d, couvrant=r["id"])
     return incertaine
+
+
+def urgence_active(message, niveau, regles_suivi):
+    """The stored urgency of `message` if a rule still in force carries it, else `aucune` (pur, visum#127): an urgency
+    written at collection does not outlive its rule. `niveau`: the level the active rules give the message now
+    (`services_triage.niveau_regle`); `regles_suivi`: the active follow-up rules.
+
+    It counts when the rules of now give that urgency, when the rule recorded on the message (`regle_urgence_id`, the
+    urgency rules copied by migration 30) is still active, or, for a calendar change with no recorded rule (its kind is
+    not known again at read time), when an active `event_change` rule gives it."""
+    urgence = message.get("urgence")
+    if urgence not in ("immediate", "point"):
+        return urgence
+    if niveau == "urgent" or (niveau == "checkpoint" and urgence == "point"):
+        return urgence
+    trace = message.get("regle_urgence_id")
+    if trace is not None:
+        en_vigueur = any(r.get("regle_urgence_id") == trace for r in regles_suivi or ())
+    else:
+        en_vigueur = message.get("canal_type") == "agenda" and any(
+            r.get("axe") == "event_change" and suivi.urgence_de({"niveau": r.get("niveau"), "regle": r}) == urgence
+            for r in regles_suivi or ())
+    return urgence if en_vigueur else "aucune"
 
 
 def processing_state(message, conversation=(), context=None):

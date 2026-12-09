@@ -776,9 +776,9 @@ def a_traiter(con, args, ctx):
     resumes = _messages_resumes(con, [m for m, _ in arrives], canaux)
     for res, (_, e) in zip(resumes, arrives):
         res.update(_champs_etat(e))
-    for res, (m, _) in zip(resumes, arrives):    # lot N12 : ce qui a déjà réveillé (réveil non-point lié) n'est pas redit comme neuf
+    for res, (m, _) in zip(resumes, arrives):    # lot N12 : ce qui a déjà réveillé (réveil non-point lié, remis ou pris en compte) n'est pas redit comme neuf
         rv = depot.un(con, """SELECT r.id, r.motif, r.pris_en_compte_le FROM reveil_message rm JOIN reveil r ON r.id=rm.reveil_id
-            WHERE rm.message_id=? AND r.motif<>'point' ORDER BY r.id LIMIT 1""", (m["id"],))
+            WHERE rm.message_id=? AND r.motif<>'point' AND (r.notify_ok=1 OR r.pris_en_compte_le IS NOT NULL) ORDER BY r.id LIMIT 1""", (m["id"],))
         res["deja_signale"] = rv is not None
         if rv:
             res["signale_par_reveil"] = {"reveil": rv["id"], "motif": rv["motif"], "pris_en_compte": bool(rv["pris_en_compte_le"])}

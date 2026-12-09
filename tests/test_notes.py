@@ -85,7 +85,7 @@ class TestReveilTitulaire(unittest.TestCase):
         self.assertFalse(collecte.doit_signer("2026-10-16T09:59:00Z", NOW, 0, d))
         self.assertTrue(collecte.doit_signer("2026-10-16T09:58:00Z", NOW, 0, d))
         self.assertFalse(collecte.doit_signer("2026-10-16T09:58:00Z", NOW, 0))       # défaut : 10 min
-        self.assertFalse(collecte.doit_signer("2026-10-16T09:00:00Z", NOW, 3, d))    # 3 échecs : on arrête
+        self.assertTrue(collecte.doit_signer("2026-10-16T09:00:00Z", NOW, 3, d))     # visum#127 : on n'abandonne pas
 
     @_en_francais
     def test_ligne_de_signe_sans_contenu(self):
