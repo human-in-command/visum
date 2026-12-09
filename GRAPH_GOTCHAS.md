@@ -8,7 +8,8 @@ Observed in production and already handled in `assistant/connecteurs/m365/connec
 
 - **`lastUpdatedDateTime` on chats is unreliable** (active chats can report timestamps months old). Visum reads `lastMessagePreview` via `$expand=lastMessagePreview,members&$top=50` (paginated, up to 30 pages).
 - **Combining `$select` on `/me/chats` fails** (`400 BadRequest`): Visum uses the minimal URL without `$select`.
-- **Previews only retain the last message**: if the owner replied last, a preceding message from someone else would be hidden. Whenever a chat moves, Visum reads all messages newer than the cursor.
+- **Previews only retain the last message**: if the owner replied last, a preceding message from someone else would be hidden. Whenever a chat moves, Visum reads all messages newer than the cursor. Beyond 100, the older ones are read on the next passes (250 per chat and 20 pages in all per pass), down to where the previous read stopped.
+- **Chat messages only accept `lt` on `createdDateTime`**, with the matching descending `$orderby`.
 - **Some chats return `403`**: skipped with a warning while collection continues.
 - On some chats, `$select` on messages returns `400` or `500`: Visum falls back to an unfiltered call.
 - **Phantom `@odata.nextLink` on the self-notes chat**: Graph sometimes returns a `nextLink` on an incomplete page whose next page fails with `500`. Visum treats any page shorter than `$top` as the last page and gracefully closes on `5xx` with a warning (repeated failures raise a `health` alert).
@@ -26,7 +27,8 @@ Observed in production and already handled in `assistant/connecteurs/m365/connec
 
 ## Email & Calendar
 
-- Emails are collected from `/me/messages` (all folders), not just `/mailFolders/inbox`, so rules/folders do not hide notifications. Drafts, junk and deleted items (top-level folders) are left out. Each pass reads back to a known email or to the date already covered; beyond ten pages it warns and resumes from there on the next pass.
+- Emails are collected from `/me/messages` (all folders), not just `/mailFolders/inbox`, so rules/folders do not hide notifications. Drafts, junk and deleted items are left out, with all their subfolders (read through `childFolders`). Each pass reads back to a known email or to the date already covered; beyond ten pages it warns and resumes from there on the next pass.
+- **A mail taken out of junk keeps its old `receivedDateTime` and gets a new `id`**, so reading by date never sees it. Each pass lists the junk folders, remembers their mails (500 at most), and looks up by `internetMessageId` those that are gone.
 - **An owner reply is only recognized in Sent Items** (`parentFolderId`): the sender address alone can be a draft or spoofed. A received copy of a mail that is also in Sent Items counts too.
 - Calendar requests send `Prefer: outlook.timezone="UTC"`: Graph returns timestamps without an explicit offset, in UTC.
 - Meeting responses made directly in Outlook appear on the next collection pass.
