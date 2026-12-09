@@ -85,6 +85,8 @@ class TestListeNoire(unittest.TestCase):
         bl = lg.Blacklist(people=[["Updates with Zorblat Quenfa"]])          # fictif : nom affiché d'un expéditeur
         self.assertEqual(lg.check_line("Post an image with one line of text.", bl), set())
         self.assertEqual(lg.check_line("Zorblat wrote", bl), {"person"})
+        bl = lg.Blacklist(people=[["Service sécurité Zorblat"]])               # fictif : boîte partagée
+        self.assertEqual(lg.check_line("Contrôle de sécurité avant l'envoi.", bl), set())
 
     def test_prenom_courant(self):
         bl = lg.Blacklist(people=[["Claire Vauquelin"]])
