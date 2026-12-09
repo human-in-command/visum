@@ -486,7 +486,7 @@ def _qualification_a_chaud_active(conf, espace_slug=None):
     return _vrai(conf.get("preflight", "qualification_a_chaud", fallback="0"))
 
 
-def _evaluer_qualification(con, ctx, canal, personnes, fiches, echanges_personne, sujet_info, mail, sujet_par_defaut):
+def _evaluer_qualification(con, ctx, canal, personnes, fiches, sujet_info, mail, sujet_par_defaut):
     """Construit le bloc `qualification_requise` via le module pur `noyau/qualification.py` (ou None si rien à qualifier)."""
     from .noyau import qualification as qual_pur
     esp_row = depot.un(con, "SELECT slug, categorie FROM espace WHERE id=?", (canal.get("espace_id"),)) \
@@ -526,18 +526,11 @@ def _evaluer_qualification(con, ctx, canal, personnes, fiches, echanges_personne
                     "style_validation": None,
                 })
 
-    ech_map = {}
-    for bloc in echanges_personne or ():
-        pe_info = bloc.get("personne") or {}
-        if pe_info.get("id") is not None:
-            ech_map[pe_info["id"]] = bloc.get("echanges") or []
-
     return qual_pur.evaluer_qualification(
         fiches_enrichies,
         sujet_info,
         adresses_titulaire=adresses_tit,
         nom_titulaire=nom_tit,
-        echanges_par_personne=ech_map,
         categorie_espace=esp_cat,
         espace_slug=esp_slug,
         sujet_par_defaut=sujet_par_defaut,
@@ -713,7 +706,7 @@ def cmd_ouvrir(con, args, ctx):
     sujet_info = {"slug": sujet["slug"], "libelle": sujet["libelle"], "perimetre": sujet["perimetre"]} if sujet \
         else {"texte_libre": sujet_texte, "a_cadrer": True}
     qualif_bloc, esp_slug_qualif = _evaluer_qualification(
-        con, ctx, canal, personnes, fiches, echanges_personne, sujet_info, mail, sujet_par_defaut,
+        con, ctx, canal, personnes, fiches, sujet_info, mail, sujet_par_defaut,
     )
     qualif_differee = False
     if qualif_bloc is not None and _qualification_a_chaud_active(ctx.conf, esp_slug_qualif):

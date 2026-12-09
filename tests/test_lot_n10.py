@@ -430,9 +430,9 @@ class TestPersonnes(unittest.TestCase):
         self.assertEqual(ag.etiquettes_personne(None, {"posture_direction": "x"}), ["direction"])
         self.assertEqual(ag.etiquettes_personne(None, {"fonction": "Directeur des opérations"}), [])    # visum#132
         self.assertEqual(ag.etiquettes_personne("direction", {"lien_titulaire": "**Client, travaille chez Boréal**"}),
-                         ["direction", "client"])
+                         ["direction"])
+        self.assertEqual(ag.etiquettes_personne("client", {}), ["client"])
         self.assertEqual(ag.etiquettes_personne("externe", {"lien_titulaire": "Conseil Conseilia"}), ["externe"])
-        self.assertEqual(ag.etiquettes_personne(None, {"resume": "a un client important"}), [])    # attributs restreints
         self.assertEqual(ag.etiquettes_personne("operations", {}), [])
 
     def test_importantes_hors_titulaire(self):

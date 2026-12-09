@@ -170,16 +170,6 @@ def _a_traiter(con):
     return resume_a_traiter(services_triage.liste(con))
 
 
-def _clos_par_reponses(con, maintenant):
-    """`{"clos_par_reponses": line}` when owner replies closed messages since the previous checkpoint (visum#80), else
-    {}. The detail is in `to-handle --checkpoint`."""
-    from . import services_etat
-    couverts = services_etat.couverts_depuis_point(con, maintenant, detail=False)
-    if not couverts:
-        return {}
-    return {"clos_par_reponses": "%s (`%s to-handle --checkpoint`)" % (couverts["ligne"], i18n.prog())}
-
-
 def _personnes_cles(con, maintenant, limite, avec_historique=True):
     depuis = temps.vers_utc_iso(temps.analyser(maintenant) - timedelta(days=14))
     rows = depot.tous(con, """SELECT * FROM v_index WHERE nom IS NOT NULL AND (dossiers_ouverts>0 OR a_repondre>0
@@ -283,7 +273,6 @@ def cmd_accueil(con, args, ctx):
         **({"reveils_rates": [{"id": r["id"], "motif": r["motif"], "le": p(r["le"]),
                                "voir": "`%s wakeup show %d`" % (i18n.prog(), r["id"])} for r in rates]} if rates else {}),
         "a_traiter": _a_traiter(con),
-        **_clos_par_reponses(con, maintenant),
         "styles_a_valider": styles,
         "envois_incertains": [{"envoi": e["id"], "type": e["type"], "le": p(e["le"]), "canal": e["canal_id"],
                                "message": e["message_id"]} for e in incertains],

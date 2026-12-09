@@ -73,7 +73,7 @@ def _m(**kw):
 
 def _etat(m):
     return triage.processing_state(m, (), {"canal_type": "conversation_mail", "connus": {NADIA},
-                                           "titulaire_participe": True, "phrases": (), "niveau": None,
+                                           "titulaire_participe": True, "niveau": None,
                                            "classe_source": None})
 
 

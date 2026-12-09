@@ -33,10 +33,9 @@ SQL_CONNUS = """WITH rep AS (SELECT canal_id, MAX(recu_le) AS der FROM message r
 
 SQL_PARTICIPATION = "SELECT DISTINCT canal_id FROM message r WHERE " + REPONSE_SQL % ("r", "r", "r")
 
-# The conversation of each candidate, from its oldest candidate on (replies carry their text for the holding phrases).
+# The conversation of each candidate, from its oldest candidate on.
 SQL_CONVERSATIONS = """WITH b AS (SELECT o.canal_id, MIN(o.recu_le) AS d FROM message o WHERE %s GROUP BY o.canal_id)
-    SELECT m.id, m.canal_id, m.recu_le, m.emetteur, m.de_titulaire, m.statut, m.auteur_personne_id,
-    CASE WHEN %s THEN m.corps_texte END AS corps_texte
+    SELECT m.id, m.canal_id, m.recu_le, m.emetteur, m.de_titulaire, m.statut, m.auteur_personne_id
     FROM message m JOIN b ON b.canal_id=m.canal_id AND m.recu_le>=b.d"""
 
 
@@ -54,10 +53,9 @@ def personnes_connues(con):
 
 
 def _contexte_commun(con):
-    from . import collecte, services_canal_membres as scm, services_suivi
+    from . import services_canal_membres as scm, services_suivi
     return {"connus": personnes_connues(con), "regles_suivi": services_suivi.regles_actives(con),
             "participation": {r["canal_id"] for r in depot.tous(con, SQL_PARTICIPATION)},
-            "phrases": collecte.phrases_attente(),
             "adresses": scm.adresses_titulaire_en_base(con)}
 
 
@@ -68,7 +66,7 @@ def _lire(con, filtre_m, filtre_o, commun=None):
         return [], []
     commun = commun or _contexte_commun(con)
     conversations = {}
-    for r in depot.tous(con, SQL_CONVERSATIONS % (filtre_o, REPONSE_SQL % ("m", "m", "m"))):
+    for r in depot.tous(con, SQL_CONVERSATIONS % filtre_o):
         conversations.setdefault(r["canal_id"], []).append(r)
     destinataires = {}
     mails = [m["id"] for m in lignes if m.get("canal_type") == "conversation_mail"]
@@ -94,7 +92,7 @@ def _lire(con, filtre_m, filtre_o, commun=None):
             m["role_titulaire"] = triage.role_titulaire(destinataires.get(m["id"]), commun["adresses"])
         contexte = {"canal_type": m.get("canal_type"), "connus": commun["connus"],
                     "titulaire_participe": m.get("canal_id") in commun["participation"],
-                    "phrases": commun["phrases"], "classe_source": m.get("source_class"),
+                    "classe_source": m.get("source_class"),
                     "modes_envoi": modes, "modes_envoi_message": modes_message,
                     "reaction_titulaire": m["id"] in reactions, "echo_de": echos_de.get(m["id"])}
         contexte.update(niveau_regle(commun["regles_suivi"], m))
