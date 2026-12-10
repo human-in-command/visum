@@ -757,6 +757,7 @@
   "msg.regles.reactive_minutes_range": "--minutes: from 1 to {max} (default {defaut})",
   "msg.regles.wakeup_auto_channel": "message(s) to handle in a channel covered by an automatic mandate",
   "msg.regles.wakeup_checkpoint": "{point} checkpoint: {parts}",
+  "msg.regles.wakeup_already_seen": "; {n} earlier message(s) still open",
   "msg.regles.wakeup_detail": "{n} {libelle} ({canaux} conversation(s))",
   "msg.regles.wakeup_incoming": "incoming message(s) to review",
   "msg.regles.wakeup_owner_notes": "owner message(s) in the notes chat",

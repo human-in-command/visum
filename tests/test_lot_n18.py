@@ -60,6 +60,16 @@ class TestDoitReporter(unittest.TestCase):
 
 
 class TestPlanifierCalme(unittest.TestCase):
+    def test_deja_vus_comptes_pas_repetes(self):       # visum#175
+        rafales = raf(1, (1, -600), (2, -500), (3, 0))
+        rafales[1][0]["vu"] = rafales[1][1]["vu"] = True
+        r = regles.planifier(etat(iso(200), messages_nouveaux=[info(3, 0)], rafales=rafales))["reveils"][0]
+        self.assertEqual(r["message_ids"], [3])
+        self.assertIn("2", r["detail"])
+        rafales[1][2]["vu"] = True                      # a candidate is always carried
+        r = regles.planifier(etat(iso(200), messages_nouveaux=[info(3, 0)], rafales=rafales))["reveils"][0]
+        self.assertEqual(r["message_ids"], [3])
+
     def test_trois_messages_en_90_s_passe_1_reporte(self):
         msgs = [info(1, 0), info(2, 45), info(3, 90)]
         plan = regles.planifier(etat(iso(100), messages_nouveaux=msgs, rafales=raf(1, (1, 0), (2, 45), (3, 90))))

@@ -176,11 +176,13 @@ def participe(dernier_ecrit, recu_le, jours=regles.JOURS_PARTICIPATION):
 
 
 def reveille(resolution, canal_type=None, mentionne=False):
-    """May a message wake the agent (pure)? Its level decides (`REVEILLENT`). One exception (visum#134): a mention of
-    the owner in a group with no rule wakes, even when they never write there."""
+    """May a message wake the agent (pure)? Its level decides (`REVEILLENT`). One exception: in a group, a message that
+    names the owner (`mentionne` True; None means the connector cannot tell, and does not count) wakes with no rule, even
+    when they never write there (visum#134), and under a `checkpoint` rule (visum#175). `watch` and `mute` stay silent."""
     if resolution["niveau"] in REVEILLENT:
         return True
-    return bool(mentionne) and resolution.get("regle") is None and canal_type in CANAUX_GROUPE
+    return mentionne is True and canal_type in CANAUX_GROUPE \
+        and (resolution.get("regle") is None or resolution["niveau"] == "checkpoint")
 
 
 def groupe_decide(regles_suivi, canal):

@@ -351,6 +351,13 @@ def reveil_voir(con, args, ctx):
     deja = {x["canal_id"] for x in depot.tous(con, """SELECT DISTINCT m.canal_id FROM reveil_message rm
         JOIN message m ON m.id=rm.message_id WHERE rm.reveil_id<?""", (r["id"],))}
     groupes = services_suivi.lignes_groupes_lus(con, {m["canal_id"] for m in lignes} - deja)
+    vus = []        # visum#175 : les messages déjà vus de ces discussions, encore ouverts, sont comptés, pas répétés
+    if lignes:
+        propres = {m["id"] for m in lignes}
+        for cid, rafale in sorted(collecte._rafales(con, lignes).items()):
+            n = len(collecte.messages_vus(con, {x["id"] for x in rafale} - propres, avant=r["id"]))
+            if n:
+                vus.append({"canal_id": cid, "titre": (canaux.get(cid) or {}).get("titre"), "messages": n})
     premiere_fois = r["pris_en_compte_le"] is None
     if premiere_fois:
         with depot.transaction(con):
@@ -358,7 +365,7 @@ def reveil_voir(con, args, ctx):
     return {"reveil": r["id"], "motif": r["motif"], "detail": r["detail"], "le": p(r["le"]),
             "pris_en_compte_paris": p(r["pris_en_compte_le"] or ctx.maintenant()), "premier_appel": premiere_fois,
             "suite": r["suite"], **({"groupes_a_decider": list(groupes.values())} if groupes else {}),
-            "messages": messages}
+            **({"deja_vus_ouverts": vus} if vus else {}), "messages": messages}
 
 
 def cle_point(point, instant_iso):

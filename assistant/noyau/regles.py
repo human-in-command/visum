@@ -1113,8 +1113,9 @@ def planifier(etat):
     `reporte_le`) forment UN groupe. Tant que le dernier message d'autrui de la discussion a moins de `calme_min` minutes
     (`doit_reporter`), le groupe est REPORTÉ (rien n'est émis, `reportes` le liste) ; sinon il est émis, avec le motif le plus
     prioritaire du groupe (urgence comprise : regroupée et reportée de la même façon), et lie TOUTE la rafale de la
-    discussion (`etat["rafales"]` : {canal_id: [{"id","recu_le"}, …]}, messages d'autrui encore actifs depuis la dernière
-    réponse), pas seulement les candidats de la passe. Un groupe déjà reporté (`reporte_le`) n'est jamais reporté plus de
+    discussion (`etat["rafales"]` : {canal_id: [{"id","recu_le","vu"}, …]}, messages d'autrui encore actifs depuis la dernière
+    réponse), pas seulement les candidats de la passe, sauf ceux déjà vus (`vu` : dans un réveil pris en compte), que le
+    `detail` ne fait que compter (visum#175). Un groupe déjà reporté (`reporte_le`) n'est jamais reporté plus de
     `report_max_min` minutes.
 
     MODE RÉACTIF, clé optionnelle etat["reactifs"] : {canal_id: canal.reactif_jusqu_a}. Une discussion dont la
@@ -1134,6 +1135,7 @@ def planifier(etat):
     fermes = {}         # canal_id -> urgents dont l'espace est fermé : ils attendent son ouverture
     groupes = {}        # canal_id -> [(message, motif)] (calme actif)
     sans_calme = {}     # motif -> discussions émises sans attendre le calme (mode réactif)
+    deja_vus = {}       # motif -> messages encore ouverts de ces discussions, déjà dans un réveil pris en compte
     for m in list(etat.get("messages_nouveaux") or []) + list(etat.get("messages_reportes") or []):
         if m.get("notes_titulaire"):
             par_motif["titulaire"].append(m)
@@ -1173,8 +1175,11 @@ def planifier(etat):
             continue
         motif = min((mo for _, mo in membres), key=PRIORITE_MOTIFS_REVEIL.index)
         sans_calme[motif] = sans_calme.get(motif, 0) + (1 if cid in liberes else 0)
+        candidats = {m["id"] for m, _ in membres}
+        vus = {r["id"] for r in rafale_cid if r.get("vu")} - candidats
+        deja_vus[motif] = deja_vus.get(motif, 0) + len(vus)
         ids = []
-        for i in [r["id"] for r in rafale_cid] + [m["id"] for m, _ in membres]:
+        for i in [r["id"] for r in rafale_cid if r["id"] not in vus] + [m["id"] for m, _ in membres]:
             if i not in ids:
                 ids.append(i)
         a_qualifier = sorted({x for m, _ in membres for x in (m.get("sujets_a_qualifier") or [])})
@@ -1195,6 +1200,8 @@ def planifier(etat):
             detail += i18n.t("msg.regles.wakeup_topic_to_qualify", sujets=", ".join("#%s" % x for x in a_qualifier))
         if sans_calme.get(motif):                      # la rafale peut continuer
             detail += i18n.t("msg.regles.wakeup_reactive", n=sans_calme[motif])
+        if deja_vus.get(motif):
+            detail += i18n.t("msg.regles.wakeup_already_seen", n=deja_vus[motif])
         sortie.append({"motif": motif, "message_ids": [m["id"] for m in msgs], "fusionner_dans": cible,
                        "detail": detail})
     # visum#30 : hors créneau, pas de point de reprise, sauf `point_hors_creneau` : la collecte le pose quand la passe
@@ -1284,7 +1291,7 @@ def message_entrant_concerne(message, canal, contexte):
     message : emetteur, auteur_nom, auteur_mail, auteur_nature ('humain'|'machine'), destinataires [{mail, role}],
       classification (`inferenceClassification` d'un mail : 'focused'|'other'|None).
     canal : type. contexte : adresses_titulaire (ensemble de minuscules), groupe_suivi (`suivi.reveille` : le niveau du
-      message réveille, ou le titulaire est mentionné dans un groupe sans règle).
+      message réveille, ou le titulaire est mentionné dans un groupe sans règle ou sous une règle `checkpoint`).
     Périmètre : emetteur 'autrui' seulement ; (a) chat 1-à-1 ; (b) mail où le titulaire est destinataire direct `to` (ni copie, ni
     liste de diffusion), hors automate reconnu, hors auteur de nature machine, hors classification 'other' ; (c) groupe suivi
     (visum#134 : la règle posée, sinon la participation ou une mention). Auteur de nature `machine` : jamais. Le chat de notes garde son motif `titulaire`."""

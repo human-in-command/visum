@@ -17,6 +17,8 @@ Formats rendus (dicts JSON-sérialisables) :
                "destinataires":[{"nom","mail","role":"to|cc"}]  (mails seulement ; absent pour un chat),
                "classe_source": "primary" | "other"  (classement de la source : onglet Gmail, inferenceClassification
                Microsoft 365 ; absent ou None quand la source n'en a pas : chats, IMAP),
+               "mentionne_titulaire": True | False | None  (chats et canaux : le message nomme-t-il le titulaire, lui et non
+               « tout le canal » ? absent ou None = la source ne le dit pas, visum#175),
                +: "images":[{"id","nom","type","taille"}]  (images collées, sans contenu téléchargé ;
                chacune laisse un repère « [image N] » dans corps_texte et devient une ligne piece genre image)}
     Evenement {"ref_evenement", "ical_uid", "sujet", "debut", "fin", "organisateur_nom", "organisateur_mail",
