@@ -18,7 +18,8 @@ def _presentation(con):
     def ajouter(pids, raison):
         for pid in pids:
             raisons.setdefault(pid, []).append(raison)
-    ajouter(_ensemble(con, "SELECT portee_id FROM decision WHERE portee_table='personne'"), i18n.t("msg.services_inventaire.decision"))
+    ajouter(_ensemble(con, "SELECT t.personne_id FROM rule_target t JOIN rule r ON r.id=t.rule_id "
+                           "WHERE r.source='dit_titulaire'"), i18n.t("msg.services_inventaire.rule"))
     ajouter(_ensemble(con, "SELECT personne_id FROM style_titulaire WHERE statut='valide'"), i18n.t("msg.services_inventaire.style_validated"))
     ajouter(_ensemble(con, "SELECT personne_id FROM confiance WHERE source='dit_titulaire' OR parole_id IS NOT NULL"),
             i18n.t("msg.services_inventaire.trust_stated"))

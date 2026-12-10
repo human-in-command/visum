@@ -28,10 +28,10 @@ MODELES = {
                                               "prefixe_requete": "", "prefixe_document": ""},
 }
 MODELE_DEFAUT = "multilingual-e5-small"
-TYPES = ("message", "personne", "sujet", "dossier", "decision", "lecon", "note", "evenement")
-TYPES_REQUETE = ("message", "personne", "sujet", "dossier", "decision", "lecon", "note", "evenement")
+TYPES = ("message", "personne", "sujet", "dossier", "rule", "note", "evenement")
+TYPES_REQUETE = ("message", "personne", "sujet", "dossier", "rule", "note", "evenement")
 VERBE_LIEN = {"message": "message show %d", "personne": "person show %d", "sujet": "topic show %d",
-              "dossier": "case show %d", "decision": "decision list", "lecon": "lesson list",
+              "dossier": "case show %d", "rule": "rule show %d",
               "note": "note list --on %s", "evenement": "agenda list"}
 
 
@@ -164,12 +164,8 @@ def doc_dossier(d, n=MAX_CHARS):
     return document("dossier", d["id"], [_g(d, "titre"), _g(d, "sujet_libelle")], n)
 
 
-def doc_decision(d, n=MAX_CHARS):
-    return document("decision", d["id"], [_g(d, "texte")], n)
-
-
-def doc_lecon(l, n=MAX_CHARS):
-    return document("lecon", l["id"], [_g(l, "texte")], n)
+def doc_rule(r, n=MAX_CHARS):
+    return document("rule", r["id"], [_g(r, "texte")], n)
 
 
 def doc_note(x, n=MAX_CHARS):

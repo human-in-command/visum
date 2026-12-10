@@ -12,7 +12,7 @@ Visum is the human layer for AI agents: a local SQLite relational memory (`SPACE
 - **Always use `--json`** when calling `visum` so output is structured and deterministic.
 - **Read first, never guess**: check `visum state --json`, `visum person search`, `visum exchanges`, or `visum search` before drafting anything.
 - **Never bypass the Pre-Flight gate**: every external write (`mail`, `chat`, `agenda`) MUST follow the 3-step visa flow:
-  1. `visum preflight open ... --json` → inspect `people`, `style`, `lessons`, `mode` (`ninja` vs `mark`), `qualification_required`, and any human prompts (`to_ask_owner`).
+  1. `visum preflight open ... --json` → inspect `people`, `style`, `rules`, `mode` (`ninja` vs `mark`), `qualification_required`, and any human prompts (`to_ask_owner`).
   2. `visum preflight confirm PF-N --text "..." [--attach <file>] --json` (or `visum agenda confirm PF-N ...`) → binds the exact recipient, subject, text, and attachments by SHA-256.
   3. Execute the write with `--preflight PF-N --approval "<proof>"` (only after explicit human approval or under a matching active mandate). `<proof>` says where and when the human said yes (`"notes 42"`, `"phone call, 12/07"`): by default Visum records it as given without verifying it, so never cite an approval the human did not give; with `[approval] verify = notes | bridge` it must be a message Visum can verify.
 - **Respect exit code `3`**: a code `3` refusal is a structural safety stop (missing visa, commitment without mandate, space mismatch, or `qualification_required`). Never work around it — surface the exact refusal/questions to the human.
@@ -58,6 +58,6 @@ Your bridge script receives one JSON object on **stdin** and returns one JSON ob
 ## 6. Continuous Learning
 
 Whenever the human corrects your tone, reveals a relationship, or states a standing rule, persist it immediately:
-- `visum lesson add --category tone "<rule>" --approval "<proof>" --json`
+- `visum rule add "<rule>" --moment writing --approval "<proof>" --json`
 - `visum person trust <slug> --level high|medium --reason "..." --approval "<proof>" --json`
 - `visum person fact <slug> --attribute <key> --value "<value>" --source stated_by_owner --approval "<proof>" --json`

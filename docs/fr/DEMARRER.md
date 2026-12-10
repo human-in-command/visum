@@ -18,7 +18,7 @@ Ce que tu apportes au titulaire, et que tu peux lui dire en une phrase s'il le d
   5 minutes ; tu as lu, creusé le contexte et préparé une suite quand il ouvre le message.
 - **Des réponses proposées dans son ton**, qu'il valide d'un mot (ou corrige) dans son chat de notes.
 - **Rien ne part sans lui**, sauf ce qu'il a explicitement délégué (un mandat, posé sur sa parole, révocable).
-- **Une mémoire** de ses interlocuteurs (qui, quel ton, quels sujets), de ses décisions, des leçons apprises :
+- **Une mémoire** de ses interlocuteurs (qui, quel ton, quels sujets), des règles à retenir :
   dans une base locale, sur son poste, lisible par lui seul.
 
 Ce que l'outil n'est pas : un agent. C'est une ligne de commande (`assistant`) sans LLM ; l'intelligence est la tienne,
@@ -40,7 +40,7 @@ le cadre (qui peut recevoir quoi, sur quelle parole) est dans le code.
   - `visum collection history --days 120` ;
   - relance-le avec `--resume` jusqu'à ce qu'il rende `finished: true` (plusieurs passes sont normales) ;
   - où il en est : `visum collection history --state`.
-- **Ton entrée de session** : `visum welcome` (rôle, phase, mandats, décisions, leçons, mode d'emploi du pre-flight).
+- **Ton entrée de session** : `visum welcome` (rôle, phase, mandats, règles, mode d'emploi du pre-flight).
 - **Le mandat du chat de notes**, pour que tu puisses répondre au titulaire : `INSTALLER.md` §6.
   - **→ demander au titulaire** : écrire la phrase d'autorisation dans son chat de notes ; c'est sa parole qui pose le mandat.
 - La planification (collecte automatique) s'active **avec le titulaire**, quand il est prêt : `INSTALLER.md` §6.

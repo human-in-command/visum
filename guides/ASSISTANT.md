@@ -7,7 +7,7 @@
 
 ## Entering a session
 
-- `visum welcome`: everything you need to read, pulled from the database (mandates, decisions, lessons, key people, styles pending validation, uncertain sends, pre-flight instructions). After an upgrade, read the `new_since` section (compare and release-notes links, plus recent PR titles in a git clone) so new commands and behaviors are picked up right away; `visum welcome --short` shows a one-line notice without updating the last welcomed version.
+- `visum welcome`: everything you need to read, pulled from the database (mandates, rules, key people, styles pending validation, uncertain sends, pre-flight instructions). After an upgrade, read the `new_since` section (compare and release-notes links, plus recent PR titles in a git clone) so new commands and behaviors are picked up right away; `visum welcome --short` shows a one-line notice without updating the last welcomed version.
 - `visum state`: installed and last welcomed Visum versions, actual token permissions, collection status, global kill switch.
 - `visum to-handle`: what needs the account holder, **one line per conversation**, in sections. Read them in order:
   - `to_handle`: conversations to handle or to validate (`to_validate` names the proposals waiting for a decision), the most urgent first;
@@ -54,7 +54,7 @@
 ## Read at the source, never from summaries
 
 - The code **signals** ("wake N: reason"), the agent **reads everything at the source**: `visum wakeup show N` returns the full text. Never reply from a preview or summary — that is how you miss a language, a location, or a date. A wake carries the new messages; `earlier_open_messages` counts those you already saw that are still open in the same conversation (`visum to-handle` lists them).
-- **Dig before proposing**: `visum context message ID` (thread, contact card, topic, decisions, mandates, past sends), `visum attachment read ID`. A complete reply is well-researched, not long.
+- **Dig before proposing**: `visum context message ID` (thread, contact card, topic, rules, mandates, past sends), `visum attachment read ID`. A complete reply is well-researched, not long.
 - Snippets from `search` and pre-flight are **indicative**: check `message show` before quoting.
 - Local `search` and `exchanges` only cover collected history (`covered_since` in `collection state`, or the `coverage` block): before that date, query the source (`visum mail search`).
 
@@ -135,7 +135,12 @@
 
 ## Recording memory
 
-- Memory lives in the database: `log`, `decision`, `lesson`, `note`, `case`, `person fact`.
+- Memory lives in the database: `log`, `rule`, `note`, `case`, `person fact`.
+- **A rule** is one sentence the agent must remember (`visum rule add "<text>" --moment writing`): say **when** it matters (`--moment`) and **what** it concerns (a person, a group, a topic, a conversation, an account, a space; nothing: general), so that it comes out at that moment and not elsewhere.
+  - Stated by the account holder: add `--approval` (and `--quote` for their own sentence). Without it, the rule is inferred.
+  - Read `same_targets` and `similar` in the answer: rather than a second rule saying the same thing, write one that replaces both (`--replaces`, repeatable).
+  - A rule the account holder stated is reworded, ended or removed only with their approval. **Where it is attached** (`visum rule attach`) is yours to decide; when in doubt, ask them.
+  - `to_sort` marks the rules carried over from decisions and lessons: attach them as you meet them (`visum rule list --to-sort`).
 - Sensitive data (relational, family) exists **only** in the local database: never in a file, ticket, or third-party tool.
 - Measure wake usefulness (`wakeup close N --follow-up acted|nothing`) and propose tightening rules that wake for nothing. Without `--messages`, the result reports `open_messages`; pass `--messages ignored` (or another `message qualify --status` value, with `--dry-run` first if unsure) to qualify the wake-up's still-open messages in the same step (reason `wakeup_closed`, reversible per message) so busy group chats do not come back on the next wake-up.
 

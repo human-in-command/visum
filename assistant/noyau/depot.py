@@ -20,7 +20,7 @@ REGLAGES_DEFAUT = {
 
 TABLES_VERSIONNEES = {
     "identite", "fait_personne", "relation", "confiance", "groupe_membre", "personne_sujet",
-    "note", "decision", "canal_garde", "regle_urgence", "follow_rule", "depot", "style_titulaire",
+    "note", "canal_garde", "regle_urgence", "follow_rule", "depot", "style_titulaire",
     "depot_poste", "depot_agent", "sujet_depot", "reunion_decision",
 }
 

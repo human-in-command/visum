@@ -5,7 +5,7 @@ import os
 import unittest
 from unittest import mock
 
-from assistant import config, paroles, services_accueil, services_envoi as se
+from assistant import config, paroles, services_accueil, services_envoi as se, services_rule
 from assistant.cli import Contexte
 from assistant.erreurs import ErreurUsage, Refus
 from assistant.noyau import mail as mp, regles
@@ -153,10 +153,10 @@ class TestDeclaree(unittest.TestCase):
         ligne = {"parole_id": 41, "parole_source": "declaree", "parole_fil": -1, "parole_msg": 3,
                  "parole_citation": "oral, 07/12", "parole_statut": "non_verifiee"}
         with en("en"):
-            self.assertEqual(services_accueil.source_parole(ligne), "declared: oral, 07/12")
+            self.assertEqual(services_rule.source_parole(ligne), "declared: oral, 07/12")
             pont = {"parole_id": 2, "parole_source": "bridge", "parole_fil": 10, "parole_msg": 4,
                     "parole_statut": "non_verifiee"}
-            self.assertEqual(services_accueil.source_parole(pont), "thread 10 msg 4 (not verified)")
+            self.assertEqual(services_rule.source_parole(pont), "thread 10 msg 4 (not verified)")
 
 
 PONT = {"notification__mode": "bridge", "bridge__cmd": "/bin/false", "bridge__owner_channel": "10",

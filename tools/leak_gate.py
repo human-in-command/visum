@@ -507,7 +507,7 @@ def from_database(path):
         for table in ("lien", "identite", "canal"):
             systems.update(s for s, in rows("SELECT DISTINCT systeme FROM %s" % table) if s)
         tickets = []
-        for table in ("journal", "decision", "mandat"):
+        for table in ("journal", "decision", "rule", "mandat"):
             tickets += [t for t, in rows("SELECT ticket FROM %s WHERE ticket IS NOT NULL" % table)]
         tickets += [v for v, in rows("SELECT valeur FROM lien WHERE systeme NOT IN ('m365','gmail','imap','fichier',"
                                      "'web')")]

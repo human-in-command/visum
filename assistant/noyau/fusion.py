@@ -19,11 +19,10 @@ TRAITEES = {
     "canal_membre": ("personne_id",), "message": ("auteur_personne_id",), "message_destinataire": ("personne_id",),
     "evenement": ("organisateur_id",), "evenement_participant": ("personne_id",), "journal": ("personne_id",),
     "journal_personne": ("personne_id",), "regle_mode": ("personne_id",), "follow_rule": ("personne_id",),
-    "style_titulaire": ("personne_id",), "message_reaction": ("personne_id",),
+    "style_titulaire": ("personne_id",), "message_reaction": ("personne_id",), "rule_target": ("personne_id",),
 }
-# références polymorphes (objet_table / portee_table = 'personne', sans clé étrangère) : table -> (colonne de type, colonne id)
-POLYMORPHES = {"note": ("objet_table", "objet_id"), "decision": ("portee_table", "portee_id"),
-               "lien": ("objet_table", "objet_id")}
+# références polymorphes (objet_table = 'personne', sans clé étrangère) : table -> (colonne de type, colonne id)
+POLYMORPHES = {"note": ("objet_table", "objet_id"), "lien": ("objet_table", "objet_id")}
 # colonnes qui référencent personne(id) et qu'on ne déplace pas, avec la raison
 IGNOREES = {
     "personne.fusionnee_dans_id": "the merge itself",
@@ -39,7 +38,7 @@ SANS_PERSONNE = ("proposition", "reponse_titulaire", "envoi", "reveil_message", 
                  "preflight", "historique")
 
 TABLES_VERSIONNEES_FUSION = {"identite", "fait_personne", "confiance", "relation", "groupe_membre", "personne_sujet",
-                             "follow_rule", "style_titulaire", "note", "decision"}
+                             "follow_rule", "style_titulaire", "note"}
 ORDRE_CONFIANCE = ("a_qualifier", "moyenne", "haute")
 
 
@@ -206,7 +205,7 @@ def planifier_fusion(garde, absorbe, lignes_par_table):
 
     garde, absorbe : lignes `personne` (dict).
     lignes_par_table : {table: {"garde": [lignes qui touchent la gardée], "absorbe": [lignes qui touchent l'absorbée]}}
-      (relation : lignes dont l'une des deux colonnes vaut la personne ; note / decision / lien : celles qui portent sur
+      (relation : lignes dont l'une des deux colonnes vaut la personne ; note / lien : celles qui portent sur
       la personne ; une table absente = aucune ligne).
     Rend {"garde", "absorbe", "actions": [{table, colonne, id, action, raison}], "alias_a_ajouter": [{alias, alias_normalise,
     origine}], "categorie": str|None, "comptes": {table.colonne: {action: n}}, "conflits": [actions non « reporter »]}."""
@@ -240,8 +239,9 @@ def planifier_fusion(garde, absorbe, lignes_par_table):
     actions += _planifier_style(gid, g, a)
     g, a = lignes("note")
     actions += _planifier_versionnee("note", "objet_id", gid, g, a, lambda r: (r["texte"] or "").strip())
-    g, a = lignes("decision")
-    actions += _planifier_versionnee("decision", "portee_id", gid, g, a, lambda r: (r["texte"] or "").strip())
+    g, a = lignes("rule_target")
+    actions += _planifier_unique("rule_target", "personne_id", g, a, lambda r: r["rule_id"],
+                                 i18n.t("msg.fusion.rule_attached"))
     g, a = lignes("regle_mode")
     actions += _planifier_regle_mode(g, a)
     g, a = lignes("personne_alias")

@@ -9,7 +9,7 @@
 
 ## Entrer en session
 
-- `visum welcome` : tout ce qu'il faut lire, tiré de la base (mandats, décisions, leçons, personnes clés,
+- `visum welcome` : tout ce qu'il faut lire, tiré de la base (mandats, règles, personnes clés,
   styles à valider, envois incertains, mode d'emploi du pre-flight). Après une mise à jour, lire la section
   `new_since` (Nouveautés : liens de comparaison et note de version, plus titres des PR récentes dans un clone git)
   pour prendre en compte les nouvelles commandes et comportements ; `visum welcome --short` affiche une ligne de rappel
@@ -70,7 +70,7 @@
   intégral. Ne jamais répondre sur un aperçu ou un résumé : c'est ainsi qu'on rate une langue, un lieu, une date.
   Un réveil porte les nouveaux messages ; `earlier_open_messages` compte ceux déjà vus encore ouverts dans la même
   discussion (`visum to-handle` les liste).
-- **Creuser avant de proposer** : `visum context message ID` (discussion, fiche, dossier, décisions, mandats,
+- **Creuser avant de proposer** : `visum context message ID` (discussion, fiche, dossier, règles, mandats,
   envois passés), `visum attachment read ID`. Une réponse complète est creusée, pas longue.
 - Les extraits de `search` et du pre-flight sont **indicatifs** : se confronter à `message show` avant de citer.
 - Les commandes locales `search` et `exchanges` ne couvrent que l'historique collecté (`covered_since` dans `collection state`, ou le bloc `coverage`) : avant cette date, interroger la source (`visum mail search`).
@@ -172,7 +172,12 @@
 
 ## Tracer
 
-- La mémoire est dans la base : `log`, `decision`, `lesson`, `note`, `case`, `person fact`.
+- La mémoire est dans la base : `log`, `rule`, `note`, `case`, `person fact`.
+- **Une règle** est une phrase que l'agent doit retenir (`visum rule add "<texte>" --moment writing`) : dire **quand** elle compte (`--moment`) et **ce qu'elle concerne** (une personne, un groupe, un sujet, une discussion, un compte, un espace ; rien : générale), pour qu'elle sorte à ce moment-là et pas ailleurs.
+  - Dite par le titulaire : ajouter `--approval` (et `--quote` pour sa phrase). Sans cela, la règle est déduite.
+  - Lire `same_targets` et `similar` dans la réponse : plutôt qu'une deuxième règle qui dit la même chose, en écrire une qui remplace les deux (`--replaces`, répétable).
+  - Le texte ou la fin d'une règle dite par le titulaire ne change, et elle ne se retire, qu'avec sa parole. **Son rattachement** (`visum rule attach`) revient à l'agent ; dans le doute, il demande.
+  - `to_sort` marque les règles reprises des décisions et des leçons : les rattacher au fil de l'eau (`visum rule list --to-sort`).
 - Une donnée sensible (relationnel, famille) n'existe **que** dans la base locale : jamais dans un fichier, un ticket, un outil tiers.
 - Mesurer l'utilité des réveils (`wakeup close N --follow-up acted|nothing`) et proposer au titulaire de resserrer ceux qui réveillent pour rien. Sans `--messages`, le résultat indique `open_messages` ; passer `--messages ignored` (ou un autre statut de `message qualify --status`, avec `--dry-run` au besoin) qualifie dans la même passe les messages encore ouverts du réveil (motif `wakeup_closed`, réversible par message) pour éviter qu'un groupe actif ne revienne au réveil suivant.
 

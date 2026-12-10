@@ -34,7 +34,6 @@
   "distinguer": "distinct",
   "dossier": "case",
   "doublons": "duplicates",
-  "ecarter": "retire",
   "echanges": "exchanges",
   "emetteur": "sender",
   "emetteur-reprendre": "sender-backfill",
@@ -57,7 +56,6 @@
   "incertains": "uncertain",
   "inventaire": "inventory",
   "journal": "log",
-  "lecon": "lesson",
   "lecture": "reading",
   "lien": "link",
   "lier": "link",
@@ -113,7 +111,8 @@
   "veiller": "watch",
   "verifier": "verify",
   "voir": "show",
-  "vus": "seen"
+  "vus": "seen",
+  "rattacher": "attach"
  },
  "enum_keys": {
   "action": "action",
@@ -191,7 +190,8 @@
   "urgence": "urgency",
   "validation": "validation",
   "verdict": "verdict",
-  "voie": "path"
+  "voie": "path",
+  "type_discussion": "conversation_type"
  },
  "keys": {
   "a_cadrer": "to_scope",
@@ -787,8 +787,6 @@
   "le": "at",
   "le_paris": "at_local",
   "lecon": "lesson",
-  "lecons": "lessons",
-  "lecons_actives": "active_lessons",
   "lecture": "reading",
   "lecture_partielle": "partial_reading",
   "lecture_pure": "read_only",
@@ -1357,7 +1355,16 @@
   "vu": "seen",
   "vu_apres_s": "seen_after_s",
   "vu_le": "seen_at",
-  "vu_par_l_agent": "seen_by_agent"
+  "vu_par_l_agent": "seen_by_agent",
+  "a_trier": "to_sort",
+  "remplacees": "replaced",
+  "memes_cibles": "same_targets",
+  "ressemblantes": "similar",
+  "incertain": "uncertain",
+  "conseil": "advice",
+  "type_discussion": "conversation_type",
+  "regles_a_trier": "rules_to_sort",
+  "trace": "trace"
  },
  "options": {
   "--a-sec": "--dry-run",
@@ -1458,7 +1465,6 @@
   "--perimetre": "--scope",
   "--personne": "--person",
   "--point": "--checkpoint",
-  "--portee": "--reach",
   "--poste": "--machine",
   "--pourquoi": "--why",
   "--preuve": "--proof",
@@ -1474,7 +1480,6 @@
   "--relance": "--retry",
   "--remarque": "--remark",
   "--remplace": "--replaces",
-  "--remplacee-par": "--replaced-by",
   "--reponse": "--answer",
   "--reprendre": "--resume",
   "--resume": "--brief",
@@ -1527,7 +1532,11 @@
   "systeme": "system",
   "texte": "text",
   "titre": "title",
-  "valeur": "value"
+  "valeur": "value",
+  "--a-trier": "--to-sort",
+  "--citation": "--quote",
+  "--vider": "--clear",
+  "--type-discussion": "--conversation-type"
  },
  "values": {
   "consigne": "instruction",
