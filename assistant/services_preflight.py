@@ -17,7 +17,7 @@ from .connecteurs import base, registre
 from .erreurs import ErreurExterne, ErreurUsage, Refus
 from .noyau import contenu, depot, preflight as pf, recherche as rch, regles, temps, tone
 from .noyau import chat as chatpur, emetteur as em
-from .services_memoire import (apercu, historique_decisions, historique_personnes, historique_style,
+from .services_memoire import (apercu, faits_dits_destinataire, historique_decisions, historique_personnes, historique_style,
                                p, resoudre_personne, trouver, _parole_ligne)
 
 ACTIONS_CHAT = ("chat_1a1", "chat_groupe", "notes")
@@ -300,6 +300,7 @@ def _personne(con, pe, style_res, hist=None):
               "fonction": v.get("fonction"), "organisation": v.get("organisation"),
               "confiance": conf["niveau"] if conf else None,
               "confiance_detail": ({"raison": conf["raison"], "source": conf["source"]} if conf else None),
+              **faits_dits_destinataire(con, pe),
               "faits_non_certains": ["%s=%s (%s)" % (f["attribut"], f["valeur"], f["source"]) for f in incertains],
               "derniere_interaction": p(v.get("derniere_interaction")),
               "notes": [apercu(n["texte"], 300) for n in notes],

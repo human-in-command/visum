@@ -9,7 +9,7 @@ from datetime import datetime
 
 from . import coupure, i18n
 from .erreurs import ErreurUsage
-from .noyau import depot, dossiers as dossiers_mod, liens as liens_mod, noms, temps, versions
+from .noyau import depot, dossiers as dossiers_mod, liens as liens_mod, noms, preflight as preflight_pur, temps, versions
 
 SOURCES_FAIT = ("dit_titulaire", "referentiel", "observe", "deduit", "suppose")
 SYSTEMES_LIEN_FIXES = liens_mod.SYSTEMES_FIXES
@@ -325,7 +325,26 @@ def personne_alias(con, args, ctx):
 
 # Attributs de fait que le code lit (pre-flight : fonction, organisation ; lien au titulaire) : rendus sous leur nom
 # anglais (`function`…), acceptés sous ce nom en entrée. Tout autre attribut est un texte libre, gardé tel quel.
-ATTRIBUTS_CONNUS = ("fonction", "organisation", "entite", "lien_titulaire")
+ATTRIBUTS_CONNUS = ("fonction", "organisation", "entite", "lien_titulaire") + preflight_pur.ATTRIBUTS_CONSIGNE
+
+
+def faits_dits_destinataire(con, personne):
+    """Consignes et faits dits par le titulaire sur un destinataire (rien en base : lecture seule), voir `preflight.faits_dits`."""
+    faits = depot.tous(con, "SELECT attribut, valeur, source FROM fait_personne WHERE personne_id=? AND valide_au IS NULL "
+                            "AND source='dit_titulaire' ORDER BY attribut, id", (personne["id"],))
+    return preflight_pur.faits_dits(faits, bool(personne["est_titulaire"]), personne.get("slug"))
+
+
+def destinataires_faits_dits(con, personne_ids):
+    """`[{nom, consignes, faits_dits}]` pour `proposer` : les destinataires sur qui le titulaire a dit quelque chose (les autres
+    n'y figurent pas), à lire avant de rédiger."""
+    sortie = []
+    for pid in personne_ids:
+        pe = depot.un(con, "SELECT id, slug, nom, est_titulaire FROM personne WHERE id=?", (pid,))
+        dits = faits_dits_destinataire(con, pe) if pe else {}
+        if dits:
+            sortie.append(dict({"nom": pe["nom"]}, **dits))
+    return sortie
 
 
 def attribut_interne(nom):

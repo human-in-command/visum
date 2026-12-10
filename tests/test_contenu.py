@@ -458,6 +458,7 @@ class TestIntegrationPreflightEtPropose(_LangueEN):
             stack.enter_context(patch.object(sch, "cible_proposer", return_value=([personne], canal, {"groupe": False, "canal": canal})))
             stack.enter_context(patch.object(sch, "mode_personnes", return_value=mode))
             stack.enter_context(patch.object(sch, "rendu_resolution", return_value={"etat": "existant"}))
+            stack.enter_context(patch.object(sch, "destinataires_faits_dits", return_value=[]))
             stack.enter_context(patch.object(ss, "verifier_ton", return_value=None))
             stack.enter_context(patch.object(depot, "transaction", return_value=MagicMock()))
             stack.enter_context(patch.object(depot, "inserer", side_effect=fake_inserer))

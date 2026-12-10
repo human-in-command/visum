@@ -15,6 +15,44 @@ DUREE_MINUTES = 20
 ACTIONS = ("message", "mail", "agenda", "reaction")
 ENGAGEMENTS = ("oui", "non")
 
+# Faits dits par le titulaire sur un destinataire, rendus avant la rédaction. Une consigne se reconnaît à son attribut
+# (jamais à ses mots) ; ses attributs sont ceux que le code connaît déjà (`recherche.ORDRE_FAITS`).
+ATTRIBUTS_CONSIGNE = ("consigne", "regles_assistant")
+# déjà rendus ailleurs : fonction et organisation dans la fiche, style (ton, tutoiement) dans `style`
+ATTRIBUTS_DEJA_RENDUS = ("fonction", "organisation", "style_tutoiement", "style_ton", "style_moment")
+MAX_FAITS_DITS = 8
+MAX_CHARS_FAIT_DIT = 300
+
+
+def _coupe(texte, n):
+    """Texte sur une ligne, coupé à `n` caractères avec « … » (une coupe se voit)."""
+    t = " ".join(texte.split())
+    return t if len(t) <= n else t[: n - 1].rstrip() + "…"
+
+
+def faits_dits(faits, est_titulaire=False, slug=None):
+    """Ce que le titulaire a dit d'un destinataire, depuis ses faits courants `[{attribut, valeur, source}]` (pur).
+
+    `consignes` : valeur de chaque fait d'attribut consigne, MOT POUR MOT (jamais coupée). `faits_dits` : les autres
+    faits dits, en bref (« attribut: valeur », coupé avec « … » à MAX_CHARS_FAIT_DIT). Au-delà de MAX_FAITS_DITS, une
+    dernière ligne dit le total et la commande qui lit tout (`person show`). Clé absente quand vide ; le titulaire
+    n'est pas un destinataire : rien."""
+    if est_titulaire:
+        return {}
+    dits = [f for f in faits if f.get("source") == "dit_titulaire" and (f.get("valeur") or "").strip()]
+    consignes = [f["valeur"] for f in dits if f["attribut"] in ATTRIBUTS_CONSIGNE]
+    autres = ["%s: %s" % (i18n.nom_en("values", f["attribut"]), _coupe(f["valeur"], MAX_CHARS_FAIT_DIT))
+              for f in dits if f["attribut"] not in ATTRIBUTS_CONSIGNE and f["attribut"] not in ATTRIBUTS_DEJA_RENDUS]
+    sortie = {}
+    if consignes:
+        sortie["consignes"] = consignes
+    if autres:
+        sortie["faits_dits"] = autres[:MAX_FAITS_DITS]
+        if len(autres) > MAX_FAITS_DITS:
+            sortie["faits_dits"].append(i18n.m("msg.preflight.more_stated_facts", total=len(autres),
+                                               slug=slug or "SLUG"))
+    return sortie
+
 
 def rappel_engagement():
     """Rappel de la règle d'engagement, dans la langue active (évalué à l'appel, jamais au chargement)."""

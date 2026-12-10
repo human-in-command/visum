@@ -127,6 +127,7 @@
 
 1. `visum preflight open` : canal, destinataires, sujet, engagement (et l'action : `message`, `reaction`, `mail`, `agenda`).
 2. Lire ce qu'il rend : règles d'usage, style, faits sur les personnes, échanges récents, alertes, questions à poser.
+   Pour chaque destinataire, lis d'abord `instructions` : les consignes que le titulaire a données sur cette personne, mot pour mot (par exemple un sujet à ne jamais traiter sans lui). Elles s'imposent à ton brouillon. `stated_facts` est le reste de ce qu'il a dit, en bref ; `uncertain_facts` est ce que Visum a seulement supposé ou déduit. `propose` rend la même chose sous `recipients` : lis-le avant de rédiger.
 3. `visum preflight confirm PF-N --text …` : lie le texte exact.
 4. Envoyer avec `--preflight PF-N` (valable 20 minutes, une seule fois). `--dry-run` d'abord au moindre doute.
 

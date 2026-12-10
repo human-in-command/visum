@@ -956,6 +956,7 @@
   "msg.mail.unknown_operation": "opération inconnue {operation}",
   "msg.mail.unreadable_address": "adresse illisible : {adresse}",
   "msg.preflight.commitment_reminder": "Jamais d'engagement en votre nom (staffing, chiffres, coûts, participation à une réunion, prise en charge d'un sujet) sans mandat fort et explicite du titulaire. Répondre, préciser, aider reste libre. Si le texte engage le titulaire : --commitment yes n'est accepté que sous un mandat qui le porte.",
+  "msg.preflight.more_stated_facts": "… {total} faits dits au total, le reste n'est pas montré : {prog} person show {slug}",
   "msg.preflight.subject_line": "Objet : {objet}",
   "msg.qualification.cmd_fact": "{prog} person fact {slug} --attribute lien_titulaire --value \"{valeur}\"",
   "msg.qualification.cmd_topic_add": "{prog} topic set {slug} --caption \"{libelle}\"",
