@@ -187,6 +187,7 @@ def analyser_evenement(raw, cal, adresses_titulaire=()):
         "est_organisateur": est_orga,
         "montre_comme": montre_comme,
         "type_evenement": type_ev,
+        "serie": raw.get("recurringEventId") or None,
         "participants_requis": req,
         "participants_facultatifs": fac,
         "signature_agenda": sig_agenda,

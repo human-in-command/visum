@@ -177,6 +177,8 @@ def _etat_attendu(message, context):
     connu = message.get("auteur_personne_id") is not None and message["auteur_personne_id"] in (context.get("connus") or ())
     groupe_muet = context.get("canal_type") in CANAUX_GROUPE and not context.get("titulaire_participe")
     copie = message.get("role_titulaire") == "cc"
+    if context.get("canal_type") == "agenda" and statut == "nouveau":       # visum#167 : a meeting moved or cancelled
+        return _defaut(A_TRAITER, "meeting_change")
     if message.get("auteur_nature") in ("machine", "liste") or regles.est_automate(message.get("auteur_nom"),
                                                                                    message.get("auteur_mail")):
         return _defaut(INFORMATIF, "automated_sender")

@@ -40,6 +40,7 @@ REGLAGES = (
     Reglage("reply_late_days", "int", "2", "msg.reglages.reply_late_days", (1, 60)),
     Reglage("case_late_days", "int", str(dossiers.ATTENTE_TITULAIRE_JOURS), "msg.reglages.case_late_days", (1, 60),
             ini=("case", ("waiting_owner_days",))),
+    Reglage("meeting_change_days", "int", "7", "msg.reglages.meeting_change_days", (1, 14)),
 )
 PAR_NOM = {r.nom: r for r in REGLAGES}
 JOURS = {"mon-fri": "1", "mon-sun": "0"}        # wake_days -> jours_ouvres_seulement

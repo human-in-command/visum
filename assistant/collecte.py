@@ -49,6 +49,7 @@ from . import i18n, plateforme
 from .connecteurs import registre
 from .noyau import depot, noms, points, regles, reglages, suivi, temps, texte as mise_en_forme
 from .noyau import espaces as esp_pur
+from .noyau import agenda as ag_pur
 from .noyau import emetteur as emetteur_mod
 from .noyau import reactions as reactions_mod
 from .noyau import lecture as lecture_mod
@@ -644,8 +645,9 @@ def _ecrire_champs_agenda(con, lot, eid, ev, now, canal_id=None):
 
 def _enregistrer_evenement(con, lot, ev, now, amorce, infos):
     """Insère ou met à jour un événement ; rend 'nouveau'|'modifie'|'inchange'. Un changement notable hors
-    amorçage devient un message de l'agenda si une règle de suivi le met en `urgent` ou `checkpoint` (visum#26)
-    (sinon rien ne réveille)."""
+    amorçage devient un message de l'agenda si une règle de suivi le met en `urgent` ou `checkpoint` (visum#26), ou, sans
+    règle (ou en `follow`), si c'est une réunion déplacée ou annulée par un autre (visum#167) : elle réveille quand son
+    ancienne ou sa nouvelle heure est proche, sinon elle attend le point. Le reste ne dit rien."""
     gid = ev["ref_evenement"]
     ag_id = ev.get("agenda_id")
     ref_canal_ag = ("agenda:%s" % ag_id) if ag_id else "agenda"
@@ -654,25 +656,27 @@ def _enregistrer_evenement(con, lot, ev, now, amorce, infos):
     if compte_id is None:       # lecture hors d'une passe : l'événement a le compte de son agenda (visum#135)
         agenda = depot.un(con, "SELECT compte_id, espace_id FROM canal WHERE id=?", (canal_ag_id,)) or {}
         compte_id, espace_id = agenda.get("compte_id"), agenda.get("espace_id")
-    ligne = depot.un(con, "SELECT id, signature, signature_agenda FROM evenement WHERE canal_id=? AND ref_evenement=?",
-                     (canal_ag_id, gid))
+    champs = "id, signature, signature_agenda, debut, fin, annule, reponse_titulaire, organisateur_id"
+    ligne = depot.un(con, "SELECT %s FROM evenement WHERE canal_id=? AND ref_evenement=?" % champs, (canal_ag_id, gid))
     if ligne is None:
-        ligne = depot.un(con, "SELECT id, signature, signature_agenda FROM evenement WHERE canal_id IS NULL AND ref_evenement=?",
-                         (gid,))
+        ligne = depot.un(con, "SELECT %s FROM evenement WHERE canal_id IS NULL AND ref_evenement=?" % champs, (gid,))
     if ligne and ligne["signature"] == ev["signature"]:
         # lot N10 : même événement pour les réveils, mais les champs d'agenda (réponse du titulaire, showAs, rôles…) ont pu
         # changer ou n'avoir jamais été lus : mise à jour SILENCIEUSE (aucun message, aucun réveil)
-        con.execute("UPDATE evenement SET vu_le=?, canal_id=?, compte_id=COALESCE(?, compte_id), "
+        con.execute("UPDATE evenement SET vu_le=?, annule=?, canal_id=?, compte_id=COALESCE(?, compte_id), "
                     "espace_id=COALESCE(?, espace_id) WHERE id=?",
-                    (now, canal_ag_id, compte_id, espace_id, ligne["id"]))
+                    (now, int(bool(ev.get("annule"))), canal_ag_id, compte_id, espace_id, ligne["id"]))
         if ligne["signature_agenda"] != ev.get("signature_agenda"):
             _ecrire_champs_agenda(con, lot, ligne["id"], ev, now, canal_ag_id)
         return "inchange"
-    changement = "modifie" if ligne else "nouveau"
-    if not ligne and ev.get("changement") == "inchange":
+    avant = ligne or ev.get("ancien")       # visum#167 : la date que remplace celle d'une série déplacée
+    changement = "modifie" if avant else "nouveau"
+    if not avant and ev.get("changement") == "inchange":
         changement = "inchange"                 # connu du curseur, pas de la base : on enregistre sans rien signaler
     pid, _, _ = rattacher_auteur(con, lot, ev.get("organisateur_nom"), ev.get("organisateur_mail"), None, now, creer=False,
                                  canal_id=canal_ag_id)
+    if pid is None and ligne and ev.get("relu"):
+        pid = ligne["organisateur_id"]      # une annulation relue peut ne plus nommer l'organisateur
     valeurs = {"ical_uid": ev.get("ical_uid"), "sujet": ev.get("sujet"), "debut": ev.get("debut"), "fin": ev.get("fin"),
                "organisateur_id": pid, "organisateur_nom": ev.get("organisateur_nom"),
                "en_ligne": int(bool(ev.get("en_ligne"))), "annule": int(bool(ev.get("annule"))),
@@ -703,12 +707,32 @@ def _enregistrer_evenement(con, lot, ev, now, amorce, infos):
     # `checkpoint` (axe `event_change`, ou l'organisateur...), comme les règles d'urgence avant
     res = niveau_message(con, lot, {"auteur_personne_id": pid, "auteur_mail": ev.get("organisateur_mail"),
                                     "type": typ, "canal_type": "agenda", "compte_id": compte_id}, None)
-    if res["regle"] is None or res["niveau"] not in ("urgent", "checkpoint"):
+    mouvement = ag_pur.changement_reunion(avant, ev)
+    suite = ag_pur.suite_changement(
+        mouvement, bool(mouvement) and ag_pur.changement_proche(avant, ev, now, reglages.entier("meeting_change_days")),
+        res["niveau"], res["regle"] is not None)
+    if suite is None:
         return changement
-    u = {"urgence": suivi.urgence_de(res), "regle_suivi_id": suivi.regle_d_urgence(res)}     # visum#137
+    serie = ev.get("serie") or ev.get("ical_uid")
+    if serie:                               # un changement de toute une série : un seul message
+        if serie in lot.setdefault("series_agenda", set()):
+            return changement
+        lot["series_agenda"].add(serie)
+    if mouvement:
+        ancienne, nouvelle = (ag_pur.plage_claire(e["debut"], e["fin"]) for e in (avant, ev))
+        cle = "moved" if mouvement == "moved" else "gone" if ev.get("relu") else "cancelled"
+        corps = i18n.t("msg.collecte.meeting_" + cle, objet=objet or i18n.t("msg.collecte.untitled"), ancienne=ancienne,
+                       nouvelle=nouvelle)
+        if ev.get("serie"):
+            corps += i18n.t("msg.collecte.meeting_series")
+    u = {"urgence": "aucune", "regle_suivi_id": None} if suite != "rule" else {
+        "urgence": suivi.urgence_de(res), "regle_suivi_id": suivi.regle_d_urgence(res)}     # visum#137
+    ref = "evt:%s:%s" % (gid, ev["signature"])
+    if depot.un(con, "SELECT id FROM message WHERE ref_message=?", (ref,)):      # revenue à un état déjà signalé
+        ref += ":" + now
     canal_id, canal_type = _canal_agenda(con, lot, now)
     mid = depot.inserer(con, "message", {
-        "canal_id": canal_id, "ref_message": "evt:%s:%s" % (gid, ev["signature"]), "auteur_personne_id": pid,
+        "canal_id": canal_id, "ref_message": ref, "auteur_personne_id": pid,
         "auteur_nom": ev.get("organisateur_nom"), "auteur_mail": ev.get("organisateur_mail"), "de_titulaire": 0,
         "recu_le": ev.get("modifie_source_le") or now, "objet": objet, "corps_texte": corps, "a_pieces": 0,
         "urgence": u["urgence"], "regle_suivi_id": u["regle_suivi_id"], "statut": "nouveau",
@@ -716,8 +740,49 @@ def _enregistrer_evenement(con, lot, ev, now, amorce, infos):
     depot.ajouter_etat(con, "message_statut", "message_id", mid, "nouveau", par="code", raison="collecte (agenda)", le=now)
     infos.append({"id": mid, "canal_id": canal_id, "canal_type": canal_type, "urgence": u["urgence"],
                   "couvert_par_mandat_auto": False, "sujet_a_cadrer": False, "recu_le": now, "de_titulaire": False,
-                  "nature": "agenda"})
+                  "message_entrant": suite == "wake" and bool(lot.get("message_entrant_actif")), "nature": "agenda"})
     return changement
+
+
+def relire_absents(con, connecteur, resultat, now, opts, compte_id=None):
+    """Les réunions à venir connues que l'agenda, lu en entier, ne montre plus (visum#167) : déplacées hors de la fenêtre,
+    annulées, ou retirées. Chacune est relue par son id (lecture seule, `RELECTURES_PAR_PASSE` au plus) et rejoint les
+    événements du résultat ; une introuvable est notée retirée, sans rien signaler. Ne touche pas à la base."""
+    lire = getattr(connecteur, "lire_evenement", None)
+    if not resultat.get("agenda_lu") or lire is None:
+        return
+    systeme = getattr(connecteur, "NOM", None) or registre.systeme()
+    connus = depot.tous(con, "SELECT e.* FROM evenement e JOIN canal c ON c.id=e.canal_id WHERE c.systeme=? AND e.fin>? "
+                             "AND (? IS NULL OR e.compte_id=?)", (systeme, now, compte_id, compte_id))
+    evenements = resultat["evenements"]
+    manquants = ag_pur.absents(connus, {e["ref_evenement"] for e in evenements}, resultat["agenda_lu"], now)
+    retires, relus = resultat.setdefault("evenements_retires", []), resultat.setdefault("evenements_relus", [])
+    deplacees = ag_pur.series_deplacees(manquants, connus, evenements, now)
+    for ligne, neuf in deplacees.values():
+        neuf["ancien"] = {k: ligne[k] for k in ("debut", "fin", "annule", "reponse_titulaire")}
+    retires += [e["id"] for e in manquants if e.get("ical_uid") in deplacees]
+    limite = temps.vers_utc_iso(temps.analyser(now) - timedelta(hours=ag_pur.RELECTURE_HEURES))
+    a_lire = [e for e in manquants if e.get("ical_uid") not in deplacees and (
+        depot.lire_curseur(con, "agenda", "relu:%s" % e["ref_evenement"]) or "") < limite]
+    filtre = {"filtre": opts.get("agendas_gmail") or "*"} if getattr(connecteur, "FILTRE_AGENDAS", False) else {}
+    for ligne in a_lire[:ag_pur.RELECTURES_PAR_PASSE]:
+        try:
+            trouves = lire(ligne["ref_evenement"], **filtre)
+        except Exception as e:
+            if getattr(e, "statut", None) not in (404, 410):        # relue à la passe suivante
+                resultat.setdefault("avertissements", []).append(
+                    i18n.t("msg.collecte.meeting_reread_failed", erreur=type(e).__name__))
+                break
+            trouves = []
+        relus.append(ligne["ref_evenement"])
+        if not trouves:
+            retires.append(ligne["id"])
+            continue
+        ev = dict(trouves[0], ref_evenement=ligne["ref_evenement"], changement="modifie", relu=True)
+        for k in ("debut", "fin", "sujet", "ical_uid", "organisateur_nom", "agenda_id", "agenda_nom"):
+            ev[k] = ev.get(k) or ligne[k]           # une annulation peut revenir presque vide
+        if ev.get("annule") or ev["signature"] != ligne["signature"]:
+            evenements.append(ev)
 
 
 def _rattachement_canal(con, lot, canal_id):
@@ -1086,7 +1151,11 @@ def ecrire_resultat(con, lot, resultat, now, sections_amorce):
         infos += tmp_infos
         for k, v in tmp_compte.items():
             compte[k] += v
-    for ev in resultat.get("evenements") or []:
+    for eid in resultat.get("evenements_retires") or []:
+        depot.modifier(con, "evenement", eid, {"annule": 1}, par="code")
+    for ref in resultat.get("evenements_relus") or []:
+        depot.poser_curseur(con, "agenda", "relu:%s" % ref, now)
+    for ev in sorted(resultat.get("evenements") or [], key=lambda e: e.get("debut") or ""):
         c, e = _sous_savepoint(con, lot, "evt", lambda ev=ev: _enregistrer_evenement(
             con, lot, ev, now, "agenda" in sections_amorce, infos))
         if e is not None:
@@ -1870,6 +1939,8 @@ def une_passe(con, ctx, connecteur, notifieur, mode, a_sec, options=None, amorca
     resultat, erreur = None, None
     try:
         resultat = connecteur.collecter(curseurs, opts)
+        if not amorcage:
+            relire_absents(con, connecteur, resultat, debut, opts, compte_id)
     except Exception as e:
         erreur = "%s: %s" % (type(e).__name__, str(e)[:300])
     avertissements = list((resultat or {}).get("avertissements") or [])
