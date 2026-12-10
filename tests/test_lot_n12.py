@@ -101,8 +101,10 @@ class TestAnalyse(unittest.TestCase):
         self.assertTrue(analyse.analyser_message_chat(raw, "c", MOI)["mentionne_titulaire"])
         raw["mentions"] = [{"id": 0, "mentioned": {"user": {"id": "autre"}}}]
         self.assertFalse(analyse.analyser_message_chat(raw, "c", MOI)["mentionne_titulaire"])
+        raw["mentions"] = [{"id": 0, "mentioned": {"conversation": {"id": "c", "conversationIdentityType": "channel"}}}]
+        self.assertIs(analyse.analyser_message_chat(raw, "c", MOI)["mentionne_titulaire"], False)    # the whole channel
         raw.pop("mentions")
-        self.assertFalse(analyse.analyser_message_chat(raw, "c", MOI)["mentionne_titulaire"])
+        self.assertIsNone(analyse.analyser_message_chat(raw, "c", MOI)["mentionne_titulaire"])       # unknown (#175)
 
     def test_classification(self):
         raw = {"id": "1", "receivedDateTime": "2026-10-16T10:00:00Z", "from": {"emailAddress": {"address": "a@b.fr"}},

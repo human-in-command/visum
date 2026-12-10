@@ -50,7 +50,12 @@ class TestDecidedGroup(unittest.TestCase):
                     for mention in (False, True):
                         cas = (niveau, dernier, auteur, mention)
                         self.assertEqual(tri([regle(niveau)], dernier, auteur), (etat, niveau), cas)
-                        self.assertEqual(collecter([regle(niveau)], dernier, auteur, mention), (niveau, reveil), cas)
+                        attendu = reveil or (mention and niveau == "checkpoint")       # visum#175
+                        self.assertEqual(collecter([regle(niveau)], dernier, auteur, mention), (niveau, attendu), cas)
+
+    def test_an_unknown_mention_does_not_lift_a_checkpoint_rule(self):
+        self.assertFalse(collecter([regle("checkpoint")], ACTIF, mention=None)[1])
+        self.assertFalse(suivi.reveille({"niveau": "checkpoint", "regle": regle("checkpoint")}, "chat_1a1", True))
 
     def test_a_rule_on_the_sender_stays_stronger(self):
         regles = [regle("mute"), regle("follow", "sender", id=2, personne_id=NADIA)]
