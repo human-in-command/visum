@@ -1952,5 +1952,7 @@
   "msg.fusion.two_people_expected": "these are the same person (#{id}): give two people",
   "msg.identites.by_name_note": "some identifiers were linked by name alone: `{prog} person identities --by-name` lists them, then `{prog} person identity-confirm` keeps those that are right and `{prog} person identity-unlink` removes the others",
   "msg.identites.not_by_name": "{ref} is not a current identifier linked by name alone (see `{prog} person identities --by-name`)",
-  "msg.identites.unlinked_note": "past messages keep their author; the next one from this account or address gets its own person"
+  "msg.identites.unlinked_note": "past messages keep their author; the next one from this account or address gets its own person",
+  "msg.services_collecte.no_chat_account": "none of the selected accounts has chats to read",
+  "msg.services_collecte.purge_failed": "old passes not removed, the next collection will try again: {erreur}"
 }

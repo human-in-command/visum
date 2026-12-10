@@ -1952,5 +1952,7 @@
   "msg.fusion.two_people_expected": "c'est la même personne (#{id}) : en donner deux",
   "msg.identites.by_name_note": "des identifiants ont été rattachés par le nom seul : `{prog} person identities --by-name` les liste, puis `{prog} person identity-confirm` garde les bons et `{prog} person identity-unlink` retire les autres",
   "msg.identites.not_by_name": "{ref} n'est pas un identifiant en cours rattaché par le nom seul (voir `{prog} person identities --by-name`)",
-  "msg.identites.unlinked_note": "les messages passés gardent leur auteur ; le prochain de ce compte ou de cette adresse aura sa propre fiche"
+  "msg.identites.unlinked_note": "les messages passés gardent leur auteur ; le prochain de ce compte ou de cette adresse aura sa propre fiche",
+  "msg.services_collecte.no_chat_account": "aucun des comptes choisis n'a de chat à lire",
+  "msg.services_collecte.purge_failed": "anciennes passes non retirées, la prochaine collecte réessaiera : {erreur}"
 }
