@@ -49,7 +49,7 @@ _DEFAUTS_COMMUNS = {
         "plafond_heure": "20",           # modes notes / command: max notifications per hour in self-notes chat
     },
     "collecte": {
-        "heure_debut": "8", "heure_fin": "20",
+        "heure_debut": "8", "heure_fin": "20", "jours_ouvres_seulement": "1",
         "top_mails": "25", "jours_agenda": "14",
         "jours_canaux_equipe": "14",     # first pass history window for Teams team channels (days)
         "canaux_equipe_intervalle_min": "5",  # minimum minutes between two team channel sweeps (0 = every Teams pass)

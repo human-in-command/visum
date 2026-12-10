@@ -42,7 +42,7 @@
 
 - **Chaque espace ou compte peut avoir son propre rythme** (par exemple des points professionnels en semaine, un point personnel à 19:00 chaque jour). `visum checkpoint list` montre l'horaire effectif de chaque portée et ses prochains points ; lis-le avant de dire au titulaire quand une chose reviendra.
 - **Un message revient aux points de sa propre portée** : un message personnel attend le point personnel, pas le prochain point professionnel.
-- **Changer le rythme est le choix du titulaire** : propose les lignes pour `assistant.ini` (`[checkpoints]`, ou `checkpoint_*` dans `[espace.<slug>]` / `[compte.<slug>]`) ; ne modifie jamais le fichier toi-même. Si `checkpoint list` montre `weekly_off_schedule`, dis que ce moment hebdomadaire ne sonne jamais dans cette portée.
+- **Changer le rythme est le choix du titulaire** : quand il le demande, `visum setting set checkpoint_times "08:00, 13:00" [--space SLUG]` (`visum setting list` montre ce qui se règle, heures de réveil et délais compris). Pour le reste (jours, moments hebdomadaires, un seul compte), propose les lignes pour `assistant.ini` (`[checkpoints]`, ou `checkpoint_*` dans `[espace.<slug>]` / `[compte.<slug>]`) ; ne modifie jamais le fichier toi-même. Si `checkpoint list` montre `weekly_off_schedule`, dis que ce moment hebdomadaire ne sonne jamais dans cette portée.
 
 ## Synthèse de lecture : un `to_read` reste ouvert jusqu'à un signal
 

@@ -6,7 +6,7 @@ the rule itself is the pure `noyau/triage.processing_state`.
 """
 from . import i18n
 from .connecteurs import registre
-from .noyau import depot, suivi, triage
+from .noyau import depot, reglages, suivi, triage
 
 REPONSE_SQL = ("(%s.emetteur IN ('titulaire','assistant','assistant_presume') "
                "OR (%s.emetteur IS NULL AND %s.de_titulaire=1))")
@@ -102,7 +102,8 @@ def _lire(con, filtre_m, filtre_o, commun=None):
         if m.get("canal_type") == "conversation_mail":
             m["role_titulaire"] = triage.role_titulaire(destinataires.get(m["id"]), commun["adresses"])
         contexte = {"canal_type": m.get("canal_type"), "connus": commun["connus"],
-                    "titulaire_participe": suivi.participe(commun["derniers_ecrits"].get(m.get("canal_id")), m["recu_le"]),
+                    "titulaire_participe": suivi.participe(commun["derniers_ecrits"].get(m.get("canal_id")), m["recu_le"],
+                                                           reglages.entier("group_active_days")),
                     "classe_source": m.get("source_class"),
                     "reseau_social": registre.reseau_social(m.get("canal_systeme")),
                     "modes_envoi": modes, "modes_envoi_message": modes_message,

@@ -14,7 +14,7 @@ from datetime import timedelta
 from . import collecte, i18n, plateforme, services_memoire as mem, services_triage
 from .connecteurs import registre
 from .erreurs import ErreurUsage
-from .noyau import conversations as conv, depot, dossiers as dossiers_mod, nouveautes, points, regles, temps, triage
+from .noyau import conversations as conv, depot, dossiers as dossiers_mod, nouveautes, points, regles, reglages, temps, triage
 from .noyau import emetteur as em
 from .noyau.texte import meme_corps
 
@@ -487,7 +487,7 @@ def _relances(con, maintenant):
         WHERE m.statut IN ('a_repondre','propose','envoye')""")
     for m in cand:
         dossier = {"ne_jamais_relancer": m["ne_jamais_relancer"], "etat": m["dossier_etat"]} if m["dossier_id"] else None
-        m["echeance_relance"] = regles.echeance_relance(m, dossier, maintenant)
+        m["echeance_relance"] = regles.echeance_relance(m, dossier, maintenant, reglages.entier("reply_late_days"))
     return regles.relances_dues(cand, maintenant)
 
 
