@@ -909,12 +909,14 @@ def _niveau_entrant(con, lot, m, canal_id, canal_type, pid, cree, nature, sujet_
     defaut = suivi.niveau_defaut({
         "connu": connu, "automate": regles.est_automate(m.get("auteur_nom"), m.get("auteur_mail")),
         "auteur_nature": nature, "source_class": classe, "canal_type": canal_type, "titulaire_participe": participe,
+        "reseau_social": registre.reseau_social(lot.get("systeme")),
         "role_titulaire": triage_mod.role_titulaire(m.get("destinataires"), lot.get("adresses_titulaire"))
         if canal_type == "conversation_mail" else None})
     return niveau_message(con, lot, {
         "auteur_personne_id": pid, "auteur_mail": m.get("auteur_mail"),
         "canal_id": canal_id, "canal_type": canal_type, "ref_externe": canal.get("ref_externe"), "sujet_id": sujet_id,
-        "compte_id": lot.get("compte_id") or canal.get("compte_id"), "source_class": classe}, defaut)
+        "compte_id": lot.get("compte_id") or canal.get("compte_id"), "source_class": classe,
+        "reseau_social": registre.reseau_social(lot.get("systeme"))}, defaut)
 
 
 SQL_DISCUSSIONS = """SELECT m.id, m.canal_id, c.type AS canal_type, m.recu_le, m.emetteur, m.de_titulaire, m.statut,
