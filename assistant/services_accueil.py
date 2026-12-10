@@ -262,6 +262,8 @@ def cmd_accueil(con, args, ctx):
     from . import services_suivi        # visum#26 : the follow-up rules replace the urgency rules
     suivi_regles = services_suivi.lister(con)
     groupes = services_suivi.ligne_groupes(services_suivi.groupes_sans_decision(con, maintenant))       # visum#134
+    from . import services_rythme       # visum#174
+    rythmes = services_rythme.vue(con, maintenant)
     texte_role = role(titulaire(con)) + complement_local(ctx.conf, ctx.avertissements.append)
     sortie = {
         "titulaire": titulaire(con),
@@ -278,6 +280,7 @@ def cmd_accueil(con, args, ctx):
         "a_traiter": _a_traiter(con),
         **({"fiches_a_rapprocher": "%d (`%s person duplicates`)" % (doublons, i18n.prog())} if doublons else {}),
         **({"groupes_a_decider": groupes} if groupes else {}),
+        **({"rythmes_reveil": rythmes} if rythmes else {}),
         "styles_a_valider": styles,
         "envois_incertains": [{"envoi": e["id"], "type": e["type"], "le": p(e["le"]), "canal": e["canal_id"],
                                "message": e["message_id"]} for e in incertains],

@@ -1072,6 +1072,56 @@ def fin_mode_reactif(actuel, maintenant, minutes=REACTIF_MIN_DEFAUT):
     return temps.vers_utc_iso(nouvelle)
 
 
+# --- rythme de réveil d'un groupe, posé par l'agent (visum#174) ---
+RYTHME_MIN, RYTHME_MAX = 5, 240     # minutes entre deux réveils
+RYTHME_JOURS = 7                    # un rythme finit toujours, au plus tard dans 7 jours
+
+
+def minutes_rythme(texte):
+    """« 2h », « 90m », « 1h30 », « 45min » -> minutes (pur). ValueError si illisible ou hors bornes."""
+    m = re.fullmatch(r"(?:(\d{1,2})h(\d{2})?)|(?:(\d{1,3})\s*m(?:in)?)", str(texte or "").strip().lower().replace(" ", ""))
+    minutes = (int(m[3]) if m[3] else int(m[1]) * 60 + int(m[2] or 0)) if m else 0
+    if not RYTHME_MIN <= minutes <= RYTHME_MAX:
+        raise ValueError(i18n.t("msg.regles.pace_every", min=RYTHME_MIN, max=RYTHME_MAX // 60))
+    return minutes
+
+
+def fin_rythme(texte, maintenant):
+    """Fin d'un rythme, UTC ISO (pur) : sans texte, la fin de la journée locale ; une date seule, la fin de ce jour ; sinon
+    l'instant donné. ValueError si illisible, passée ou à plus de RYTHME_JOURS jours (la fin du dernier jour est ramenée à
+    cette limite)."""
+    now = temps.analyser(maintenant)
+    limite = now + timedelta(days=RYTHME_JOURS)
+    texte = str(texte or temps.jour_local(maintenant)).strip()
+    try:
+        fin = temps.analyser(temps.saisie_vers_utc_iso(texte))
+        if re.fullmatch(r"\d{4}-?\d{2}-?\d{2}", texte):        # une date : jusqu'au minuit qui la termine
+            debut = fin
+            fin = temps.analyser(temps.localiser(temps.vers_local(debut).replace(tzinfo=None) + timedelta(days=1)))
+            fin = min(fin, limite) if debut <= limite else fin
+    except ValueError:
+        raise ValueError(i18n.t("msg.regles.pace_until", jours=RYTHME_JOURS)) from None
+    if not now < fin <= limite:
+        raise ValueError(i18n.t("msg.regles.pace_until", jours=RYTHME_JOURS))
+    return temps.vers_utc_iso(fin)
+
+
+def echappe_au_rythme(m):
+    """Ce message réveille-t-il quel que soit le rythme de sa discussion (pur) ? Hors d'un groupe (message direct, mail,
+    agenda), urgent, nommant le titulaire, ou quand on ne sait pas s'il le nomme."""
+    return m.get("canal_type") not in CANAUX_COUVERTURE_GROUPE or m.get("urgence") == "immediate" \
+        or m.get("mentionne_titulaire") is not False
+
+
+def rythme_retient(rythme, maintenant):
+    """Le rythme d'une discussion retient-il encore (pur) ? `rythme` : {"minutes", "dernier_reveil"} ou None. Sans réveil
+    précédent, jamais ; sinon jusqu'à `minutes` après lui."""
+    if not rythme or not rythme.get("dernier_reveil"):
+        return False
+    ecoule = temps.analyser(maintenant) - temps.analyser(rythme["dernier_reveil"])
+    return ecoule.total_seconds() < rythme["minutes"] * 60
+
+
 def motif_message(m):
     """Motif de réveil d'un message d'autrui (hors chat de notes), ou None (pur) : canal_auto > urgent > message_entrant >
     sujet_a_cadrer."""
@@ -1122,7 +1172,12 @@ def planifier(etat):
     fenêtre est ouverte (`est_reactif`) n'attend pas : son groupe est émis à cette passe, qu'il soit neuf ou déjà reporté,
     avec le motif le plus prioritaire et toute sa rafale ; son `detail` le dit (« mode réactif ») — le réveil peut arriver en
     plein milieu d'une rafale. Les autres discussions, le chat de notes, hors créneau et la fusion dans un réveil ouvert ne
-    changent pas ; échéance atteinte, retour au calme sans rien écrire."""
+    changent pas ; échéance atteinte, retour au calme sans rien écrire.
+
+    RYTHME (visum#174), clé optionnelle etat["rythmes"] : {canal_id: {"minutes", "dernier_reveil"}}, les groupes où l'agent a
+    limité ses réveils. Tant que `rythme_retient`, leurs messages sont REPORTÉS comme pour le calme (donc gardés en base et
+    relus à chaque passe), sauf si l'un d'eux y échappe (`echappe_au_rythme`) : tout le groupe part alors. Le mode réactif
+    l'emporte sur le rythme."""
     maintenant = etat["maintenant"]
     ouvert = etat.get("reveil_ouvert")
     fusion = ouvert.get("id") if ouvert else None
@@ -1130,6 +1185,7 @@ def planifier(etat):
     calme_min = etat.get("calme_min")
     report_max = etat.get("report_max_min") or REPORT_MAX_MIN
     reactifs = etat.get("reactifs") or {}
+    rythmes = etat.get("rythmes") or {}
 
     par_motif = {"titulaire": [], "canal_auto": [], "urgent": [], "message_entrant": [], "sujet_a_cadrer": []}
     fermes = {}         # canal_id -> urgents dont l'espace est fermé : ils attendent son ouverture
@@ -1149,7 +1205,7 @@ def planifier(etat):
                 continue
         motif = motif_message(m)
         if motif is not None:
-            if calme_min:
+            if calme_min or m.get("canal_id") in rythmes:
                 groupes.setdefault(m.get("canal_id"), []).append((m, motif))
             else:
                 par_motif[motif].append(m)
@@ -1164,7 +1220,8 @@ def planifier(etat):
         dernier = max(recus, key=temps.analyser)
         anciens = [m["reporte_le"] for m, _ in membres if m.get("reporte_le")]
         premier_report = min(anciens, key=temps.analyser) if anciens else None
-        attendre = doit_reporter(dernier, premier_report, maintenant, calme_min, report_max)
+        attendre = doit_reporter(dernier, premier_report, maintenant, calme_min or 0, report_max) or (
+            rythme_retient(rythmes.get(cid), maintenant) and not any(echappe_au_rythme(m) for m, _ in membres))
         if attendre and est_reactif(reactifs.get(cid), maintenant):
             attendre = False
             liberes.add(cid)
