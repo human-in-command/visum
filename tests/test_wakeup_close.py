@@ -96,6 +96,7 @@ class TestReveilClore(unittest.TestCase):
         with patch.object(se, "_reveil", return_value=reveil), \
              patch.object(depot, "tous", return_value=lignes), \
              patch.object(se, "_a_confirmer", return_value=False), \
+             patch.object(se.services_brief, "regles_du_moment", return_value=([], [])), \
              patch.object(depot, "transaction", fake_tx), \
              patch.object(depot, "modifier", side_effect=lambda *a, **kw: modifies.append((a, kw))), \
              patch.object(depot, "ajouter_etat", side_effect=lambda *a, **kw: etats.append((a, kw))), \

@@ -12,18 +12,17 @@ import re
 
 from . import coupure, i18n
 from . import services_regles as sr
-from . import services_rule
+from . import services_brief
 from . import services_style as ss
 from .connecteurs import base, registre
 from .erreurs import ErreurExterne, ErreurUsage, Refus
-from .noyau import contenu, depot, preflight as pf, recherche as rch, regles, temps, tone
+from .noyau import contenu, depot, preflight as pf, regles, temps, tone
 from .noyau import chat as chatpur, emetteur as em
-from .services_memoire import (apercu, faits_dits_destinataire, historique_personnes, historique_style,
+from .services_memoire import (apercu, faits_dits_destinataire, historique_style,
                                p, resoudre_personne, trouver, _parole_ligne)
 
 ACTIONS_CHAT = ("chat_1a1", "chat_groupe", "notes")
 TYPE_CANAL_DE = {"message": ACTIONS_CHAT, "reaction": ACTIONS_CHAT, "mail": ("conversation_mail",), "agenda": ("agenda",)}
-EXTRAIT = 200
 
 
 # ====================================================================== accès base
@@ -289,7 +288,7 @@ def action_par_defaut(canal_type):
 
 # ====================================================================== contexte rendu
 
-def _personne(con, pe, style_res, hist=None):
+def _personne(con, pe, style_res):
     v = depot.un(con, "SELECT * FROM v_index WHERE personne_id=?", (pe["id"],)) or {}
     conf = depot.un(con, "SELECT niveau, raison, source FROM confiance WHERE personne_id=? AND valide_au IS NULL "
                          "ORDER BY id DESC LIMIT 1", (pe["id"],))
@@ -306,8 +305,6 @@ def _personne(con, pe, style_res, hist=None):
               "derniere_interaction": p(v.get("derniere_interaction")),
               "notes": [apercu(n["texte"], 300) for n in notes],
               "style_validation": style_res["validation"] if style_res else None}
-    if hist:
-        sortie["historique"] = hist
     return sortie
 
 
@@ -329,85 +326,6 @@ def _style(pe, res, hist=None):
     if hist:
         sortie["historique"] = hist
     return sortie
-
-
-def _echanges(con, canal_id, pids, sujet_texte, limite=6, espace_id=None):
-    """Références (message_id + extrait de 200 caractères) : FTS5 sur objet et corps (mots du sujet) restreint au canal ou
-    aux destinataires, isolés par `espace_id`, puis derniers messages du canal."""
-    sortie, vus = [], set()
-
-    def ajouter(m, via):
-        if m["id"] in vus or len(sortie) >= limite:
-            return
-        vus.add(m["id"])
-        sortie.append({"message_id": m["id"], "via": via, "recu_paris": p(m["recu_le"]), "auteur": em.auteur_affiche(m),
-                       "de_titulaire": em.est_de_titulaire(m), "emetteur": m["emetteur"],
-                       "agent": m["emetteur"] in em.DE_AGENT, "canal_id": m["canal_id"], "statut": m["statut"],
-                       "extrait": apercu(rch.masquer_secrets((m["corps_texte"] or m["objet"] or "")[:2000]), EXTRAIT)})
-    mots = [w for w in re.findall(r"\w+", sujet_texte or "") if len(w) >= 4][:6]
-    if mots:
-        q = " OR ".join('"%s"' % w for w in mots)
-        sql_fts = ("SELECT m.* FROM message_fts JOIN message m ON m.id=message_fts.rowid "
-                   "JOIN canal c ON c.id=m.canal_id WHERE message_fts MATCH ?")
-        params_fts = [q]
-        if espace_id is not None:
-            sql_fts += " AND c.espace_id=?"
-            params_fts.append(espace_id)
-        sql_fts += " ORDER BY m.recu_le DESC LIMIT 40"
-        for m in depot.tous(con, sql_fts, tuple(params_fts)):
-            if m["canal_id"] == canal_id or m["auteur_personne_id"] in pids:
-                ajouter(m, "fts")
-    for m in depot.tous(con, "SELECT * FROM message WHERE canal_id=? ORDER BY recu_le DESC LIMIT ?", (canal_id, 5)):
-        ajouter(m, "channel")      # valeur rendue telle quelle (`via` n'est pas une énumération : nom propre ailleurs)
-    return sortie
-
-
-def _echanges_personne(con, ctx, personnes, espace_id=None):
-    """Lot N17 : pour CHAQUE destinataire, ses derniers échanges avec le titulaire, tous canaux confondus, texte entier (voir
-    `services_echanges`). Isolé par `espace_id` (zéro fuite cross-espaces). Informe, ne bloque rien."""
-    from . import services_echanges as se
-    try:
-        n = max(1, int(ctx.conf.get("preflight", "echanges_n", fallback="4")))
-    except ValueError:
-        n = 4
-    sortie = []
-    for pe in personnes:
-        try:
-            sortie.append(se.derniers_echanges(con, pe, n, espace_id=espace_id))
-        except Exception as e:                                              # noqa: BLE001 : jamais bloquant
-            sortie.append({"personne": {"id": pe["id"], "nom": pe["nom"]}, "indisponible": str(e)[:160]})
-    return sortie
-
-
-def contexte_proche(con, ctx, sujet_texte, noms, message, echanges, limite=8, chercher=None, espace_id=None):
-    """Bloc INDICATIF (lot N15) : ce que la base contient de proche du sujet, des destinataires et du message auquel on
-    répond, par recherche sémantique locale fusionnée au lexical ; hors « derniers échanges » et isolé par `espace_id`."""
-    from . import embeddings as emb
-    from . import services_recherche as sr_
-    texte = " ".join(x for x in [sujet_texte or "", " ".join(noms), (message["corps_texte"] or message["objet"] or "")[:600]
-                                 if message else ""] if x).strip()
-    try:
-        if not texte:
-            raise emb.ErreurMoteur(i18n.t("msg.services_preflight.nothing_to_search"))
-        deja = {("message", e["message_id"]) for e in echanges}
-        fn = chercher or sr_.chercher
-        if message:
-            deja.add(("message", message["id"]))
-        deja |= {("message", i) for i in sr_.ids_automates(con)}              # newsletters, alertes : jamais en contexte
-        if espace_id is not None:
-            deja |= {("message", r["id"]) for r in depot.tous(
-                con, "SELECT m.id FROM message m JOIN canal c ON c.id=m.canal_id "
-                     "WHERE c.espace_id IS NOT NULL AND c.espace_id<>?", (espace_id,))}
-            deja |= {("evenement", r["id"]) for r in depot.tous(
-                con, "SELECT id FROM evenement WHERE espace_id IS NOT NULL AND espace_id<>?", (espace_id,))}
-        res = fn(con, emb.Reglages(ctx.conf), texte, None, limite, None, None, exclure=deja)
-        return {"indicatif": True, "note": i18n.t("msg.services_preflight.nearby_note"),
-                "personnes": res["personnes"][:5],
-                "resultats": [dict({k: v for k, v in r.items() if k not in ("rrf", "lexical")},
-                                   **({"extrait": apercu(rch.masquer_secrets(r["extrait"]), EXTRAIT)} if r.get("extrait") else {}))
-                              for r in res["resultats"]]}
-    except Exception as e:                                                  # noqa: BLE001 : jamais bloquant
-        return {"indisponible": i18n.t("msg.services_preflight.search_unavailable"), "raison": str(e)[:160]}
 
 
 def _mode(con, ctx, canal, pids, sujet_id, mail=False):
@@ -627,14 +545,13 @@ def cmd_ouvrir(con, args, ctx):
         LEFT JOIN dossier_personne dp ON dp.dossier_id=d.id WHERE d.etat NOT IN ('clos','abandonne') AND
         (dp.personne_id IN (%s) OR d.sujet_id IS ?) ORDER BY d.id""" % (",".join("?" * len(pids)) or "NULL"),
                           list(pids) + [sujet_id if sujet_id is not None else -1])
-    hist_pers = historique_personnes(con, [pe["id"] for pe in personnes], attributs=None)
     styles, fiches = [], []
     for pe in personnes:
         res = None
         if not pe["est_titulaire"]:
             res = ss.resoudre_pour(con, pe["id"], canal["id"], None, sujet_id)
             styles.append(_style(pe, res, historique_style(con, res["lignes_utilisees"])))
-        fiches.append(_personne(con, pe, res, hist_pers.get(pe["id"])))
+        fiches.append(_personne(con, pe, res))
     garde = {x["type"] for x in depot.tous(con, "SELECT type FROM canal_garde WHERE canal_id=? AND valide_au IS NULL",
                                            (canal["id"],))}
     # un groupe sans garde montre ses membres relus (le titulaire doit voir à qui l'on répond avant de
@@ -688,10 +605,6 @@ def cmd_ouvrir(con, args, ctx):
                    "mandat": mandat, "regle_mode": mode.get("regle_mode_id"), "explication": mode["explication"]}
     espace_id = canal.get("espace_id")
     compte_id = canal.get("compte_id")
-    echanges = _echanges(con, canal["id"], pids, sujet_texte, espace_id=espace_id)
-    echanges_personne = _echanges_personne(con, ctx, [x for x in personnes if not x["est_titulaire"]], espace_id=espace_id)
-    proche = contexte_proche(con, ctx, sujet_texte, [x["nom"] for x in personnes if not x["est_titulaire"]],
-                             message, echanges, espace_id=espace_id)
     sujet_info = {"slug": sujet["slug"], "libelle": sujet["libelle"], "perimetre": sujet["perimetre"]} if sujet \
         else {"texte_libre": sujet_texte, "a_cadrer": True}
     qualif_bloc, esp_slug_qualif = _evaluer_qualification(
@@ -717,16 +630,17 @@ def cmd_ouvrir(con, args, ctx):
                 "regle": regle_qualif,
                 "qualification_requise": qualif_bloc,
             }])
+    savoir, montrees = services_brief.a_savoir(
+        con, ctx, ("writing", "meeting") if action == "agenda" else ("writing",),
+        services_brief.situation(con, pids, canal, sujet_id, message, espace_id, [d["id"] for d in dossiers]),
+        a_trier=True)
     contexte = {
         "action": action, "canal": {"id": canal["id"], "titre": canal["titre"], "type": canal["type"],
                                     "compte_id": compte_id, "espace_id": espace_id, "outil": canal.get("outil")},
         "compte_id": compte_id, "espace_id": espace_id,
         "sujet": sujet_info,
         "engagement": args["engagement"],
-        "style": styles, "personnes": [{k: v for k, v in f.items() if k != "style_validation"} for f in fiches],
-        "regles": services_rule.pour_ecrire(con, ctx, services_rule.contexte(
-            con, pids, canal, sujet_id, [d["id"] for d in dossiers], message["id"] if message else None)),
-        "echanges_recents": echanges, "echanges_personne": echanges_personne, "contexte_proche": proche,
+        "style": styles, "a_savoir": savoir,
         "dossiers": [{"id": d["id"], "titre": d["titre"], "etat": d["etat"], "ne_jamais_relancer": bool(d["ne_jamais_relancer"])}
                      for d in dossiers],
         "alertes": alertes, "a_demander_au_titulaire": a_demander,
@@ -756,6 +670,7 @@ def cmd_ouvrir(con, args, ctx):
             "contexte": json.dumps(dict(contexte, mode=sortie_mode), ensure_ascii=False, default=str),
             "mode": json.dumps(mode, ensure_ascii=False, default=str), "etat": "ouvert", "par": ctx.par,
             "cree_le": maintenant, **colonnes_mail})
+    services_brief.tracer(con, ctx, montrees, services_brief.proposition_du_message(con, message))
     en_tete = {}
     if mail is not None:       # lot N19 : la liste EXACTE des destinataires et les alertes de domaine d'abord
         en_tete = {"mail": sm.rendu_ouverture(mail)}
@@ -768,9 +683,7 @@ def cmd_ouvrir(con, args, ctx):
             "canal": "%s (#%s, %s)" % (canal["titre"] or canal["ref_externe"], canal["id"], i18n.valeur(canal["type"])),
             "destinataires": [x["nom"] for x in destinataires], "sujet": sujet_texte,
             "engagement": args["engagement"], "mode": sortie_mode, "style": contexte["style"],
-            "personnes": contexte["personnes"], "regles": contexte["regles"],
-            "echanges_recents": contexte["echanges_recents"], "echanges_personne": echanges_personne,
-            "contexte_proche": proche,
+            "a_savoir": savoir,
             "dossiers": contexte["dossiers"], "alertes": alertes, "a_demander_au_titulaire": a_demander,
             **({"qualification_requise": qualif_bloc} if qualif_bloc is not None else {}),
             **({"qualification_differee": True} if qualif_differee else {}),

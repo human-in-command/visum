@@ -272,7 +272,7 @@ def cmd_accueil(con, args, ctx):
                        "suite": i18n.t("accueil.suite")})
         return sortie
     sortie.update({
-        "regles": regles,
+        "regles": regles, "regles_a_trier": sum(1 for r in regles if r.get("a_trier")),
         "personnes_cles": _personnes_cles(con, maintenant, 15),
         "regles_suivi": [{"id": r["id"], "axe": r["axe"], "cible": r["cible"], "niveau": r["niveau"]} for r in suivi_regles],
     })

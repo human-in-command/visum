@@ -1,7 +1,7 @@
 """`echanges --personne X` (lot N17) : fil chronologique des derniers échanges avec une personne, tous canaux
 confondus, texte ENTIER (borne de sécurité 6 000 caractères), secrets masqués. LECTURE PURE. Règles : `noyau/echanges.py`.
 
-Utilisé aussi par le pre-flight (bloc `echanges_personne`, en version courte). Le code ne qualifie jamais le ton : il rend les textes."""
+Le bloc « à savoir » s'en sert pour le dernier échange (`selection`). Le code ne qualifie jamais le ton : il rend les textes."""
 from . import i18n, services_collecte, services_echos, services_memoire as mem
 from .erreurs import ErreurUsage
 from .noyau import depot, echanges as ech, temps
@@ -62,29 +62,6 @@ def rendre(con, metas):
             entree["echo_de"] = echos_de[m["id"]]
         sortie.append(entree)
     return sortie
-
-
-def derniers_echanges(con, pe, n=ech.N_DEFAUT, espace_id=None):
-    """Bloc du pre-flight pour une personne (pas de refus : informe seulement ; isolé par `espace_id` si fourni).
-
-    Court : le nombre total, la date du dernier, les `n` derniers en bref ; une coupe est dite, avec la commande qui rend ces mêmes
-    échanges en entier (même espace). La sélection et les comptes restent complets : seul l'affichage raccourcit."""
-    trouves = selection(con, pe, espace_id=espace_id)
-    items = rendre(con, ech.derniers(trouves, n))
-    for i in items:
-        i["message_id"] = i.pop("id")
-    items, coupe = ech.abreger(items, len(trouves))
-    bloc = {"personne": {"id": pe["id"], "slug": pe["slug"], "nom": pe["nom"]}, "total": len(trouves),
-            "retourne": len(items), "dernier_quand_paris": items[-1]["quand_paris"] if items else None,
-            "ordre": i18n.t("msg.services_echanges.order_chrono"), "echanges": items, "coupe": coupe}
-    if coupe:
-        esp = depot.un(con, "SELECT slug FROM espace WHERE id=?", (espace_id,)) if espace_id is not None else None
-        bloc["pour_tout_lire"] = i18n.m("msg.services_echanges.read_all", slug=pe["slug"], n=max(len(items), 1),
-                                        espace=" --space %s" % esp["slug"] if esp else "")
-    note = ech.note_volume(len(items))
-    if note:
-        bloc["note"] = note
-    return bloc
 
 
 def _canaux_par_filtres(con, args):

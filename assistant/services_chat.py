@@ -24,10 +24,10 @@ import json
 import sqlite3
 
 from .connecteurs import registre
-from . import i18n, notification, paroles, services_envoi as se, services_preflight as sp, services_regles as sr, services_style as ss
+from . import i18n, notification, paroles, services_brief, services_envoi as se, services_preflight as sp, services_regles as sr, services_style as ss
 from .erreurs import ErreurExterne, ErreurUsage, Refus
 from .noyau import chat as ch, contenu, depot, mail as mailpur, preflight as pfl, regles, tone
-from .services_memoire import destinataires_faits_dits, resoudre_personne
+from .services_memoire import resoudre_personne
 
 
 
@@ -355,9 +355,12 @@ def cmd_proposer(con, args, ctx):
               **({"tone_check": tone_check} if tone_check is not None else {}),
               "content_check": content_check,
               "nouveau_chat": rendu_resolution(con, personnes, res), "bridge": None}
-    dits = destinataires_faits_dits(con, [x["id"] for x in personnes])
-    if dits:
-        sortie["destinataires"] = dits
+    sortie["carte"] = services_brief.carte(con, ctx, [], texte)
+    savoir, montrees = services_brief.a_savoir(
+        con, ctx, ("writing", "owner_card"), services_brief.situation(con, [x["id"] for x in personnes], canal),
+        sans_proposition=prop_id)
+    sortie["a_savoir"] = savoir
+    services_brief.tracer(con, ctx, montrees, prop_id)
     return sortie
 
 

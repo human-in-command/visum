@@ -72,7 +72,6 @@ _DEFAUTS_COMMUNS = {
         "timeout_s": "120",
     },
     "preflight": {
-        "echanges_n": "4",               # lot N17 : échanges récents rendus par destinataire (3 à 4)
         "qualification_a_chaud": "0",    # 1 : bloque `preflight ouvrir` (exit 3) si interlocuteur/sujet non qualifié (sauf --qualifier-plus-tard)
     },
     "apprentissage": {                   # signaux proactifs portés par preflight ouvrir & accueil
