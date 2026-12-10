@@ -136,5 +136,46 @@ class TestTexte(unittest.TestCase):
         self.assertIsNone(ech.note_volume(3))
 
 
+class TestAbreger(unittest.TestCase):
+    """Pre-flight block (visum: shorter reads): excerpts only, a cut is always said."""
+
+    def entree(self, i, texte, tronque=False):
+        return {"message_id": i, "quand_paris": "2026-10-0%d 10:00" % i, "texte": texte, "tronque": tronque}
+
+    def test_court_non_coupe(self):
+        sortie, coupe = ech.abreger([self.entree(1, "bonjour  tout\nle monde")], 1)
+        self.assertEqual(sortie[0]["texte"], "bonjour tout le monde")
+        self.assertFalse(sortie[0]["tronque"])
+        self.assertFalse(coupe)
+
+    def test_long_coupe_a_une_fin_de_mot(self):
+        sortie, coupe = ech.abreger([self.entree(1, "mot " * 200)], 1, borne=50)
+        self.assertTrue(coupe)
+        self.assertTrue(sortie[0]["tronque"])
+        self.assertTrue(sortie[0]["texte"].endswith("mot…"))
+        self.assertLessEqual(len(sortie[0]["texte"]), 51)
+
+    def test_moins_rendus_que_le_total_est_une_coupe(self):
+        sortie, coupe = ech.abreger([self.entree(1, "a"), self.entree(2, "b")], 7)
+        self.assertTrue(coupe)
+        self.assertFalse(any(x["tronque"] for x in sortie))
+
+    def test_la_coupe_de_securite_amont_reste_dite(self):
+        sortie, coupe = ech.abreger([self.entree(1, "court", tronque=True)], 1)
+        self.assertTrue(sortie[0]["tronque"])
+        self.assertTrue(coupe)
+
+    def test_metadonnees_conservees_et_entree_inchangee(self):
+        e = self.entree(3, "x" * 400)
+        sortie, _ = ech.abreger([e], 1)
+        self.assertEqual(sortie[0]["message_id"], 3)
+        self.assertEqual(len(e["texte"]), 400)
+
+    def test_extrait_sans_espace_coupe_net(self):
+        t, c = ech.extrait("x" * 400, 100)
+        self.assertTrue(c)
+        self.assertEqual(t, "x" * 100 + "…")
+
+
 if __name__ == "__main__":
     unittest.main()

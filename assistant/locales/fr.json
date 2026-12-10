@@ -1245,6 +1245,7 @@
   "msg.services_collecte.watch_teams_failed": "{prog} watch (teams) : {erreur}",
   "msg.services_echanges.channel_unresolved": "canal « {ref} » : ni type ({types}), ni id, ni titre exact",
   "msg.services_echanges.n_min": "--n : au moins 1",
+  "msg.services_echanges.read_all": "coupé : extraits seulement ; les échanges en entier : `{prog} exchanges --person {slug} --n {n}{espace}` (un message en entier : `{prog} message show ID`)",
   "msg.services_echanges.order_chrono": "chronologique (le plus ancien d'abord)",
   "arg.connexion.etat": "lecture seule : validité, expiration et scopes du jeton disque",
   "arg.recherche.a-sec": "indexer / installer : compte ou annonce, n'écrit rien",
