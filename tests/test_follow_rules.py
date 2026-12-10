@@ -1,6 +1,7 @@
 """Follow-up rules (visum#26): resolution (specificity, ties, `urgent` always wins), the axes, the code defaults, the
 copy of the urgency rules, and the state a level gives. Pure: no database, no server, no network."""
 import unittest
+from unittest.mock import patch
 
 from assistant import services_regles, services_suivi
 from assistant.noyau import schema, suivi, triage
@@ -256,6 +257,55 @@ class TestStateOfALevel(unittest.TestCase):
         self.assertEqual(u(sans_trace, None, [regle]), "aucune")
         self.assertEqual(u(agenda, None, []), "aucune")
         self.assertEqual(u({"urgence": "aucune"}, "urgent", []), "aucune")
+
+
+class TestRecordedRule(unittest.TestCase):
+    """visum#137: the rule that made a message urgent."""
+
+    def test_recorded_only_when_it_gives_the_urgency(self):
+        def rid(niveau, regle):
+            return suivi.regle_d_urgence({"niveau": niveau, "regle": regle})
+        self.assertEqual(rid("urgent", {"id": 4}), 4)
+        self.assertEqual(rid("checkpoint", {"id": 4}), 4)
+        self.assertIsNone(rid("follow", {"id": 4}))
+        self.assertIsNone(rid("urgent", None))
+
+    def test_a_calendar_change_follows_its_own_rule(self):
+        m = {"urgence": "immediate", "regle_suivi_id": 4, "canal_type": "agenda"}
+        def u(*regles, **kw):
+            return triage.urgence_active(dict(m, **kw), None, list(regles))
+        autre = _r(9, "event_change", "urgent", cible="modified")
+        self.assertEqual(u(_r(4, "event_change", "urgent")), "immediate")
+        self.assertEqual(u(autre), "aucune")
+        self.assertEqual(u(dict(autre, remplacees=[6, 4])), "immediate")
+        self.assertEqual(u(dict(autre, niveau="watch", remplacees=[4])), "aucune")
+        self.assertEqual(u(_r(4, "sender", "urgent"), canal_type="chat_1a1"), "aucune")     # the rules of now decide
+
+    def test_the_rules_a_rule_replaced(self):
+        self.assertEqual(suivi.lignee(9, {9: 6, 6: 4, 4: None}), [6, 4])
+        self.assertEqual(suivi.lignee(9, {9: 6, 6: 9}), [6, 9])
+
+    def test_why_names_the_recorded_rule(self):
+        e = triage.processing_state({"id": 1, "statut": "nouveau", "urgence": "immediate", "recu_le": "2026-12-09T08:00:00Z"},
+                                    (), {"canal_type": "agenda", "regle_urgence": {"id": 4}})
+        self.assertEqual((e["cause"], e["level"], e["rule"]), ("urgent", "urgent", {"id": 4}))
+
+    def test_shown_with_the_message(self):
+        with patch.object(services_suivi, "_une", side_effect=lambda _c, rid: {"id": rid}):
+            self.assertEqual(services_suivi.regle_du_message(None, {"regle_suivi_id": 4}), {"id": 4})
+            self.assertIsNone(services_suivi.regle_du_message(None, {"regle_suivi_id": None}))
+
+    def test_migration_35_adds_the_column_once(self):
+        for existantes, attendu in ((["id"], 1), (["id", "regle_suivi_id"], 0)):
+            ddl = []
+
+            class Con:
+                def execute(self, sql, params=()):
+                    if sql.startswith("PRAGMA"):
+                        return _Res([(i, c) for i, c in enumerate(existantes)])
+                    ddl.append(sql)
+            schema.MIGRATIONS[35](Con())
+            self.assertEqual(len(ddl), attendu)
 
 
 if __name__ == "__main__":

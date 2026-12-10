@@ -107,7 +107,7 @@ TABLES = {
         'auteur_personne_id', 'auteur_nom', 'auteur_mail', 'de_titulaire', 'recu_le', 'objet', 'corps_texte',
         'a_pieces', 'sujet_id', 'dossier_id', 'urgence', 'regle_urgence_id', 'statut', 'echeance_relance', 'passe_id',
         'sujet_source', 'emetteur', 'reveil_reporte_le', 'reveil_reporte_info', 'source_class',
-        'meeting_response'
+        'meeting_response', 'regle_suivi_id'
     ),
     'message_destinataire': ('id', 'cree_le', 'message_id', 'personne_id', 'nom', 'mail', 'role'),
     'message_fts': ('objet', 'corps_texte'),

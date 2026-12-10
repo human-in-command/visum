@@ -93,14 +93,17 @@ def urgence_active(message, niveau, regles_suivi):
 
     It counts when the rules of now give that urgency, when the rule recorded on the message (`regle_urgence_id`, the
     urgency rules copied by migration 30) is still active, or, for a calendar change with no recorded rule (its kind is
-    not known again at read time), when an active `event_change` rule gives it."""
+    not known again at read time), when an active `event_change` rule gives it. A calendar change that recorded its
+    follow-up rule (`regle_suivi_id`, visum#137) follows that rule, or the one that replaced it."""
     urgence = message.get("urgence")
     if urgence not in ("immediate", "point"):
         return urgence
     if niveau == "urgent" or (niveau == "checkpoint" and urgence == "point"):
         return urgence
-    trace = message.get("regle_urgence_id")
-    if trace is not None:
+    regle, trace = message.get("regle_suivi_id"), message.get("regle_urgence_id")
+    if regle is not None and message.get("canal_type") == "agenda":
+        en_vigueur = any(suivi.porte_urgence(r, regle, urgence) for r in regles_suivi or ())
+    elif trace is not None:
         en_vigueur = any(r.get("regle_urgence_id") == trace for r in regles_suivi or ())
     else:
         en_vigueur = message.get("canal_type") == "agenda" and any(
@@ -163,7 +166,8 @@ def _etat_attendu(message, context):
     # 4. urgency: a stored urgency, or an `urgent` follow-up rule (urgent always wins, on any axis)
     if message.get("urgence") in ("immediate", "point") or niveau == "urgent":
         if niveau != "urgent":          # the urgency stored at collection, whatever rule applies now
-            suivi = {"level": "urgent" if message.get("urgence") == "immediate" else "checkpoint", "rule": None}
+            suivi = {"level": "urgent" if message.get("urgence") == "immediate" else "checkpoint",
+                     "rule": context.get("regle_urgence")}      # the rule recorded then, if any (visum#137)
         return _etat(A_TRAITER, "urgent", **suivi)
     # 5. a follow-up rule (visum#26): the most specific rule wins over the code defaults below
     if niveau in NIVEAU_ETAT:

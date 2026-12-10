@@ -150,6 +150,27 @@ def urgence_de(resolution):
     return {"urgent": "immediate", "checkpoint": "point"}.get(resolution["niveau"], "aucune")
 
 
+def regle_d_urgence(resolution):
+    """Id of the follow-up rule to record on the message (pure, visum#137): the one that gives it its urgency, else None."""
+    return resolution["regle"].get("id") if urgence_de(resolution) != "aucune" else None
+
+
+def porte_urgence(regle, rid, urgence):
+    """Does the active `regle` still carry the `urgence` that rule `rid` gave (pure)? It is that rule, or one that replaced
+    it (`remplacees`, see `lignee`), at a level at least as urgent."""
+    return (regle.get("id") == rid or rid in (regle.get("remplacees") or ())) and \
+        (regle.get("niveau") == "urgent" or urgence_de({"niveau": regle.get("niveau"), "regle": regle}) == urgence)
+
+
+def lignee(rid, parents):
+    """The rules that rule `rid` replaced, directly or not (pure). `parents`: {id: id of the rule it replaced}."""
+    sortie, p = [], parents.get(rid)
+    while p is not None and p not in sortie:
+        sortie.append(p)
+        p = parents.get(p)
+    return sortie
+
+
 def regles_implicites(sujets_ne_pas_traiter):
     """The topic perimeter `ne_pas_traiter` as implicit `mute` rules on those topics (pure, no row, no id)."""
     return [{"id": None, "axe": "topic", "sujet_id": s, "niveau": "mute", "implicite": "do_not_handle"}

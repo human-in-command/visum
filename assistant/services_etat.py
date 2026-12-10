@@ -186,8 +186,15 @@ def mode_message(con, m, canal=None, matrice=None):
 def _messages_resumes(con, lignes, canaux=None):
     canaux = canaux or _canaux(con)
     matrice = depot.matrice_a(con, depot.maintenant())
-    return [resume_message(m, canaux.get(m["canal_id"]), mode_message(con, m, canaux.get(m["canal_id"]), matrice))
-            for m in lignes]
+    return [dict(resume_message(m, canaux.get(m["canal_id"]), mode_message(con, m, canaux.get(m["canal_id"]), matrice)),
+                 **_regle(con, m)) for m in lignes]
+
+
+def _regle(con, m):
+    """{"regle_suivi": …} : la règle de suivi qui a rendu le message urgent (visum#137), sinon rien."""
+    from . import services_suivi
+    regle = services_suivi.regle_du_message(con, m)
+    return {"regle_suivi": regle} if regle else {}
 
 
 def _message(con, ident):
@@ -814,7 +821,7 @@ def destinataires_mail(con, m):
 def message_voir(con, args, ctx):
     m = _message(con, args["id"])
     canal = depot.un(con, "SELECT * FROM canal WHERE id=?", (m["canal_id"],))
-    sortie = resume_message(m, canal, mode_message(con, m, canal))
+    sortie = dict(resume_message(m, canal, mode_message(con, m, canal)), **_regle(con, m))
     sortie["corps_texte"] = m["corps_texte"]
     sortie["source_class"] = m.get("source_class")
     from . import services_echos
@@ -1039,7 +1046,7 @@ def contexte_message(con, args, ctx):
     if suj:
         portees.append(("sujet", suj["id"]))
     return {
-        "message": dict(resume_message(m, canal, mode_message(con, m, canal)), corps_texte=m["corps_texte"]),
+        "message": dict(resume_message(m, canal, mode_message(con, m, canal)), corps_texte=m["corps_texte"], **_regle(con, m)),
         "discussion_recente": discussion_recente(con, m, 10),
         "personne": mem.fiche_personne(con, pe, historique=False) if pe else None,
         "dossier": mem.fiche_dossier(con, doss) if doss else None,

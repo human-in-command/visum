@@ -55,6 +55,7 @@ def personnes_connues(con):
 def _contexte_commun(con):
     from . import services_canal_membres as scm, services_suivi
     return {"connus": personnes_connues(con), "regles_suivi": services_suivi.regles_actives(con),
+            "par_id": {r["id"]: r for r in depot.tous(con, "SELECT * FROM follow_rule")},
             "participation": {r["canal_id"] for r in depot.tous(con, SQL_PARTICIPATION)},
             "adresses": scm.adresses_titulaire_en_base(con)}
 
@@ -98,6 +99,7 @@ def _lire(con, filtre_m, filtre_o, commun=None):
         contexte.update(niveau_regle(commun["regles_suivi"], m))
         # visum#127: every reader of this list sees the urgency as it counts now, not as it was stored
         m["urgence"] = triage.urgence_active(m, contexte["niveau"], commun["regles_suivi"])
+        contexte["regle_urgence"] = suivi.libelle_regle(commun["par_id"].get(m.get("regle_suivi_id")))
         resultats.append(triage.processing_state(m, conversations.get(m.get("canal_id")) or (), contexte))
     return lignes, resultats
 

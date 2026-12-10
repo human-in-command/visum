@@ -1012,6 +1012,16 @@ def _migration_34(con):
 MIGRATIONS[34] = _migration_34
 
 
+def _migration_35(con):
+    """`message.regle_suivi_id`: the follow-up rule that gave the message its urgency at collection (visum#137). The
+    messages already there keep none: nothing is guessed. Idempotent."""
+    if "regle_suivi_id" not in [r[1] for r in con.execute("PRAGMA table_info(message)").fetchall()]:
+        con.execute("ALTER TABLE message ADD COLUMN regle_suivi_id INTEGER REFERENCES follow_rule(id)")
+
+
+MIGRATIONS[35] = _migration_35
+
+
 # ---------------------------------------------------------------- recognising a database (pure)
 _CREATE_TABLE = re.compile(r'CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?', re.IGNORECASE)
 
