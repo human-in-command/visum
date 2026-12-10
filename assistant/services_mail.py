@@ -233,19 +233,18 @@ def _refus_dur(refus):
         raise Refus(refus[0]["code"], refus[0]["raison"], refus[0].get("regle"), refus=refus)
 
 
-def rafraichir_ref_message(con, ctx, m):
-    """`m` (ligne de `message`) porte un id Graph qui ne répond plus (404/ErrorItemNotFound : le mail a
-    changé de dossier et, ancien, la collecte ne le reverra jamais). Il est retrouvé en LECTURE SEULE par son
+def rafraichir_ref_message(con, ctx, m, conn):
+    """`m` (ligne de `message`) porte un id distant qui ne répond plus (404/ErrorItemNotFound : le mail a
+    changé de dossier et, ancien, la collecte ne le reverra jamais). Par `conn`, le connecteur de son compte, il est retrouvé en LECTURE SEULE par son
     `internet_message_id` (`connecteur.retrouver_mail` puis `lire_mail`), et la base prend le nouvel id Graph —
     message et pièces — exactement comme la collecte (`collecte._deplacer_mail` : trace `message_statut`, ni urgence
     ni réveil). Rend la ligne `message` relue. `ErreurExterne` claire si le mail ne peut pas être retrouvé : sans
     internet message id en base, ou 0 ou plusieurs résultats — jamais de devinette."""
     if not (m["internet_message_id"] or "").strip():
         raise ErreurExterne(i18n.t("msg.services_mail.stale_id_no_internet_id", id=m["id"]))
-    conn = se._connecteur()
     bruts = conn.retrouver_mail(m["internet_message_id"])
     try:
-        nouveau = registre.capacite("mail_retrouve")(bruts).get("id")
+        nouveau = registre.capacite("mail_retrouve", conn)(bruts).get("id")
     except ValueError as e:
         raise ErreurExterne("mail #%s : %s (internet message id %s)" % (m["id"], e, m["internet_message_id"])) from e
     if not nouveau:
@@ -257,17 +256,17 @@ def rafraichir_ref_message(con, ctx, m):
     return depot.un(con, "SELECT * FROM message WHERE id=?", (m["id"],))
 
 
-def lire_mail_avec_rattrapage(con, ctx, m, lecture):
-    """rend (résultat, ligne `message` à jour). `lecture(ref_message)` est exécutée ; si l'id Graph ne
+def lire_mail_avec_rattrapage(con, ctx, m, conn, lecture):
+    """rend (résultat, ligne `message` à jour). `lecture(ref_message)`, par `conn`, est exécutée ; si l'id distant ne
     répond plus (404/ErrorItemNotFound : mail déplacé), le mail est retrouvé par son internet_message_id, la base prend
     le nouvel id (`rafraichir_ref_message`) et `lecture` est refaite UNE seule fois avec. Toute autre erreur remonte telle
     quelle."""
     try:
         return lecture(m["ref_message"]), m
     except Exception as e:      # noqa: BLE001 : seul l'id Graph périmé déclenche le rattrapage
-        if not registre.capacite("id_perime")(e):
+        if not registre.capacite("id_perime", conn)(e):
             raise
-    frais = rafraichir_ref_message(con, ctx, m)
+    frais = rafraichir_ref_message(con, ctx, m, conn)
     return lecture(frais["ref_message"]), frais
 
 
@@ -277,7 +276,7 @@ def pieces_origine(con, ctx, conn, message):
     refait UNE fois ; l'envoi qui suit part du nouvel id."""
     def lister(gid):
         return [{"nom": x.get("nom"), "taille": x.get("taille")} for x in conn.lister_pieces(gid)]
-    return lire_mail_avec_rattrapage(con, ctx, message, lister)
+    return lire_mail_avec_rattrapage(con, ctx, message, conn, lister)
 
 
 def mode_mail(con, ctx, canal, message, personnes_ids):
@@ -354,10 +353,11 @@ def preparer_ouverture(con, ctx, args, message, canal):
     avert = []
     if operation == "transferer":
         try:
-            origine, message = pieces_origine(con, ctx, conn, message)     # ligne à jour si le mail a bougé
+            with connecteurs.avec_compte(cpt_cfg):
+                origine, message = pieces_origine(con, ctx, conn, message)     # ligne à jour si le mail a bougé
         except Exception as e:                      # noqa: BLE001 : lecture seule ; le message dit ce qui manque
-            avert.append(i18n.t("msg.services_mail.stale_id_check", detail=registre.capacite("MESSAGE_ID_PERIME"))
-                         if registre.capacite("id_perime")(e)
+            avert.append(i18n.t("msg.services_mail.stale_id_check", detail=registre.capacite("MESSAGE_ID_PERIME", conn))
+                         if registre.capacite("id_perime", conn)(e)
                          else i18n.t("msg.services_mail.original_attachments_not_read_check",
                                      erreur=str(e)[:200] if isinstance(e, ErreurExterne) else type(e).__name__))
     gros = mp.avertissement_total([i["taille"] for i in infos])
@@ -606,13 +606,15 @@ def cmd_mail(con, args, ctx, operation):
     origine, erreur_origine = [], None
     if operation == "transferer":
         try:
-            origine, message = pieces_origine(con, ctx, conn, message)     # ligne à jour si le mail a bougé
+            with connecteurs.avec_compte(cpt_cfg):
+                origine, message = pieces_origine(con, ctx, conn, message)     # ligne à jour si le mail a bougé
         except Exception as e:      # noqa: BLE001 : fail closed — on ne sait pas ce que le brouillon doit contenir
             erreur_origine = e
             if not args.get("simuler"):
                 refus.append({"code": "pieces_origine_illisibles", "regle": i18n.t("msg.services_mail.rule_draft_reread"),
-                              "raison": i18n.t("msg.services_mail.stale_id_no_forward", detail=registre.capacite("MESSAGE_ID_PERIME"))
-                              if registre.capacite("id_perime")(e)
+                              "raison": i18n.t("msg.services_mail.stale_id_no_forward",
+                                               detail=registre.capacite("MESSAGE_ID_PERIME", conn))
+                              if registre.capacite("id_perime", conn)(e)
                               else i18n.t("msg.services_mail.original_attachments_not_read_no_forward",
                                           erreur=str(e)[:200] if isinstance(e, ErreurExterne) else type(e).__name__)})
     resume = {"marque_calculee": regles.phrase_marque(marque, mode.get("texte_marque"), mail=True),
@@ -799,10 +801,10 @@ def cmd_fil(con, args, ctx):
     m, canal = _message_mail(con, args, "repondre")
     if not m.get("ref_conversation"):
         raise ErreurUsage(i18n.t("msg.services_mail.no_known_thread", id=m["id"]))
-    conn, prov, cpt_cfg = _connecteur_pour(con, ctx, canal=canal)
-    with connecteurs.avec_compte(cpt_cfg):
+    conn, compte = connecteurs.source_du_canal(con, ctx.conf, canal)
+    with connecteurs.avec_compte(compte):
         lus = registre.capacite("lire_conversation", conn)(m["ref_conversation"])
-    return {"message": m["id"], "connecteur": prov, "messages": [_apercu_source(con, x, entier=True) for x in lus]}
+    return {"message": m["id"], "connecteur": canal["systeme"], "messages": [_apercu_source(con, x, entier=True) for x in lus]}
 
 
 # ====================================================================== doublons de mails déplacés

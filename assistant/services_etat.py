@@ -864,16 +864,26 @@ def message_voir(con, args, ctx):
 
 
 def _relire(con, ctx, m, canal):
-    """Relit le message à Graph (lecture seule) ; erreurs externes remontées telles quelles (code 4).:
-    un mail dont l'id Graph ne répond plus (déplacé) est retrouvé par son internet_message_id, la base prend le
+    """Relit le message chez son compte (lecture seule) ; erreurs externes remontées telles quelles (code 4).:
+    un mail dont l'id distant ne répond plus (déplacé) est retrouvé par son internet_message_id, la base prend le
     nouvel id (message et pièces, trace `message_statut`) et la relecture est refaite UNE fois."""
     if not m["ref_message"]:
         raise ErreurUsage(i18n.t("msg.services_etat.no_graph_id"))
-    c = _connecteur()
-    if canal and canal["type"] == "conversation_mail":
+    from . import connecteurs
+    c, compte = connecteurs.source_du_canal(con, ctx.conf, canal)
+    with connecteurs.avec_compte(compte):
+        brut = _message_source(con, ctx, c, m, canal)
+    return {"objet": brut.get("objet"), "auteur": brut.get("auteur_nom"), "recu_paris": p(brut.get("recu_le")),
+            "corps_texte": brut.get("corps_texte"), "pieces": brut.get("pieces") or [],
+            "images": brut.get("images") or [], "destinataires": brut.get("destinataires"),
+            "identique": meme_corps(m["corps_texte"], brut.get("corps_texte"))}
+
+
+def _message_source(con, ctx, c, m, canal):
+    if canal["type"] == "conversation_mail":
         from . import services_mail
-        brut, m = services_mail.lire_mail_avec_rattrapage(con, ctx, m, c.lire_mail)
-    elif canal and canal["type"] == "canal_equipe":
+        brut, _ = services_mail.lire_mail_avec_rattrapage(con, ctx, m, c, c.lire_mail)
+    elif canal["type"] == "canal_equipe":
         parent_ref = None
         if m.get("repond_a_id"):
             parent = depot.un(con, "SELECT ref_message FROM message WHERE id=?", (m["repond_a_id"],))
@@ -888,10 +898,7 @@ def _relire(con, ctx, m, canal):
         if not trouves:
             raise ErreurUsage(i18n.t("msg.services_etat.not_found_in_graph"), code="message_introuvable")
         brut = trouves[0]
-    return {"objet": brut.get("objet"), "auteur": brut.get("auteur_nom"), "recu_paris": p(brut.get("recu_le")),
-            "corps_texte": brut.get("corps_texte"), "pieces": brut.get("pieces") or [],
-            "images": brut.get("images") or [], "destinataires": brut.get("destinataires"),
-            "identique": meme_corps(m["corps_texte"], brut.get("corps_texte"))}
+    return brut
 
 
 def discussion_recente(con, m, n=8):
@@ -965,10 +972,9 @@ def piece_lire(con, args, ctx):
     plateforme.proteger(dossier)
     canal = depot.un(con, "SELECT * FROM canal WHERE id=?", (m["canal_id"],))
     from . import connecteurs
-    prov, cpt_cfg = connecteurs.compte_de_objet(con, ctx.conf, canal=canal)
-    conn = registre.charger(prov) if prov else _connecteur()
+    conn, compte = connecteurs.source_du_canal(con, ctx.conf, canal)
     mail_joint = None
-    with connecteurs.avec_compte(cpt_cfg):
+    with connecteurs.avec_compte(compte):
         kw_parent = {}
         if canal and canal["type"] == "canal_equipe" and m.get("repond_a_id"):
             parent = depot.un(con, "SELECT ref_message FROM message WHERE id=?", (m["repond_a_id"],))
@@ -990,7 +996,7 @@ def piece_lire(con, args, ctx):
                 # mail déplacé, ancien (la collecte ne le reverra pas) : retrouvé par son internet_message_id,
                 # ids du message ET de ses pièces remis à jour en base (trace message_statut), puis UNE seconde tentative
                 from . import services_mail
-                m = services_mail.rafraichir_ref_message(con, ctx, m)
+                m = services_mail.rafraichir_ref_message(con, ctx, m, conn)
                 pc = depot.un(con, "SELECT * FROM piece WHERE id=?", (pc["id"],))     # l'id de la pièce a changé aussi
                 chemin, mail_joint = conn.telecharger_piece_detail(m["ref_message"], pc["ref_piece"], dossier)
     with depot.transaction(con):

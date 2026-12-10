@@ -906,8 +906,14 @@ tout passe par `connecteurs/registre.py` et `connecteurs/__init__.py`.
 
 ## Agenda
 
+**Une relecture va au compte de l'élément** (visum#159) : relire un événement, un mail (`message show --fresh`, `mail thread`),
+une pièce ou une image passe par le connecteur et le compte de son canal. Si ce compte n'est pas connu, rien n'est lu : erreur
+`account_unknown`, ou un avertissement quand la ligne en base d'un événement reste utilisable. Un événement absent de la base n'a
+pas de compte connu : seul le compte par défaut est lu, et l'erreur le dit. `agenda list --read-source` lit le compte choisi par
+`--account` (ou les autres filtres), sinon le compte par défaut.
+
 **Au-delà des 14 jours de la collecte** : un événement absent de la base, ou qui commence après la fenêtre de la
-collecte et n'a pas été lu depuis 5 minutes, est **lu à la demande dans Graph** (lecture seule : `GET /me/events/{id}`, repli sur
+collecte et n'a pas été lu depuis 5 minutes, est **lu à la demande chez son compte** (lecture seule ; Microsoft 365 : `GET /me/events/{id}`, repli sur
 `iCalUId`, plus les événements de son jour pour que les conflits soient évalués) puis versé en base, **sans rien signaler** (ni message
 ni réveil). Cela vaut pour `preflight open --action agenda --event E`, `agenda reply|modify|delete`, `agenda decision`,
 `agenda block link|remove|propose-removal` : mêmes contrôles ensuite (engagement, décisions du titulaire, conflits, relecture). Un

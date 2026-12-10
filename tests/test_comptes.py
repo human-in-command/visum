@@ -122,12 +122,10 @@ class TestBoucleDeConversation(unittest.TestCase):
 
 
 class TestAgendaLuHorsPasse(unittest.TestCase):
-    def test_compte_du_connecteur_lu(self):
-        ctx = types.SimpleNamespace(conf=None)
-        with patch.object(collecte, "compte_actif", return_value=3) as actif, \
-             patch.object(depot, "un", return_value={"id": 3, "espace_id": 20}):
-            self.assertEqual(services_agenda._source(None, ctx, types.SimpleNamespace(NOM="gmail")), ("gmail", 3, 20))
-        self.assertEqual(actif.call_args.args[2], "gmail")
+    def test_compte_lu(self):
+        conn = types.SimpleNamespace(NOM="gmail")
+        self.assertEqual(services_agenda._provenance(conn, {"id": 3, "espace_id": 20}), ("gmail", 3, 20))
+        self.assertEqual(services_agenda._provenance(conn, None), ("gmail", None, None))
 
     def test_aucun_compte_en_base(self):
         with patch.object(collecte, "compte_actif", return_value=0), patch.object(depot, "un", return_value=None):
