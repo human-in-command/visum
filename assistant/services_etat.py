@@ -777,6 +777,10 @@ def a_traiter(con, args, ctx):
         return sortie
     borne = borne_point(con, maintenant)
     sortie["point"] = point
+    from . import services_rythme       # visum#174 : les rythmes de réveil en vigueur
+    rythmes = services_rythme.vue(con, maintenant)
+    if rythmes:
+        sortie["rythmes_reveil"] = rythmes
     arrives = arrives_depuis(paires, borne, limite)
     resumes = _messages_resumes(con, [m for m, _ in arrives], canaux)
     for res, (_, e) in zip(resumes, arrives):

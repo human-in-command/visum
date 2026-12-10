@@ -43,6 +43,8 @@ ce que le connecteur sait faire (absent = la commande qui en a besoin le dit, `r
     chercher_mails(requete, top) -> [Message]                      recherche à la source (`mail chercher`)
     SOCIAL_NETWORK = True                                          ses conversations sont un réseau social, pas une
                                                                    messagerie : un premier contact n'y réveille pas (#165)
+    MENTIONS = True                                                ses messages portent `mentionne_titulaire` : sans lui, un
+                                                                   rythme de réveil est sans effet dans ses groupes (#174)
     CHATS = False                                                  pas de chat à lire : pas de passe `collect --teams`
     FILTRE_AGENDAS = True                                          `lire_agenda`, `lire_evenement` prennent `filtre` (agendas)
     BROUILLONS = True, `envoyer=False` des écritures de mail       brouillon relu sans envoi (`mail … --brouillon`)

@@ -75,6 +75,7 @@ JOURS_CANAUX_EQUIPE_DEFAUT = 14
 JOURS_ARRIERE_MAILS = 30  # arriéré sans date de couverture connue : jusqu'où remonter sous le plus ancien mail lu
 
 NOM = "m365"          # valeur de `canal.systeme`, `identite.systeme`, `lien.systeme`, `curseur.systeme`
+MENTIONS = True       # visum#174 : les messages de chat disent s'ils nomment le titulaire
 LIBELLE = "Graph"     # le système distant, tel que les messages le nomment
 COMMENTAIRE_EXIGE_ENVOI = True    # Graph : une réponse d'agenda non envoyée ne porte pas de commentaire (visum#71)
 
