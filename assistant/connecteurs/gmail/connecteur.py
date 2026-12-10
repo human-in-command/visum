@@ -195,6 +195,8 @@ def collecter(curseurs, options=None):
                 debut_iso, fin_iso, filtre=filtre_ag, adresses_titulaire=moi()["adresses"]
             )
             sortie["evenements"] = evs
+            if not tronque and not av_ag:
+                sortie["agenda_lu"] = (debut_iso, fin_iso)
             sortie["avertissements"].extend(av_ag)
             if tronque:
                 sortie["avertissements"].append(i18n.t("msg.gmail_connecteur.calendar_truncated", n=len(evs)))

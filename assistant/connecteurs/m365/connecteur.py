@@ -59,7 +59,7 @@ CHAMPS_MESSAGE_CHAT = ("id,createdDateTime,from,body,messageType,subject,replyTo
                        "reactions")
 TOP_REACTIONS = 10      # derniers messages relus par chat pour leurs réactions (un appel)
 CHAMPS_AGENDA = ("id,iCalUId,subject,start,end,lastModifiedDateTime,organizer,attendees,isCancelled,"
-                 "isOnlineMeeting,isAllDay,responseStatus,isOrganizer,showAs,type")
+                 "isOnlineMeeting,isAllDay,responseStatus,isOrganizer,showAs,type,seriesMasterId")
 PREFER_UTC = {"Prefer": 'outlook.timezone="UTC"'}
 PAGES_CHATS_MAX = 30
 PAGES_MAILS_MAX = 10      # par lecture : le haut de la liste, puis l'arriéré éventuel
@@ -677,6 +677,8 @@ def _collecter_agenda(curseurs, options, sortie):
         ev["changement"] = "nouveau" if ancien is None else ("inchange" if ancien == ev["signature"] else "modifie")
         sortie["evenements"].append(ev)
     sortie["curseurs"]["agenda"] = nouveau
+    if not tronque:
+        sortie["agenda_lu"] = (debut, fin)
     return initiale
 
 

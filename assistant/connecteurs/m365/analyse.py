@@ -915,7 +915,7 @@ def analyser_evenement(raw):
         "toute_journee": bool(raw.get("isAllDay")),
         "reponse_titulaire": reponse if reponse in REPONSES_TITULAIRE else None,
         "est_organisateur": bool(raw.get("isOrganizer")), "montre_comme": raw.get("showAs") or None,
-        "type_evenement": raw.get("type") or None,
+        "type_evenement": raw.get("type") or None, "serie": raw.get("seriesMasterId") or None,
     }
     ev["participants_requis"] = [p for p in participants if p["role"] == "requis"]
     ev["participants_facultatifs"] = [p for p in participants if p["role"] == "facultatif"]
