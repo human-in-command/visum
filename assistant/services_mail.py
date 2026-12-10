@@ -720,7 +720,7 @@ def cmd_mail(con, args, ctx, operation):
                     con, ctx, canal["id"], message["id"], envoi_id, prop["id"] if prop else None, maintenant
                 )
         if ref_envoyee:
-            depot.lier(con, "envoi", envoi_id, registre.systeme(), "message", ref_envoyee)
+            depot.lier(con, "envoi", envoi_id, canal["systeme"], "message", ref_envoyee)
         if refuses:
             depot.historiser(con, "envoi", envoi_id, "destinataires_refuses", None, ", ".join(refuses), par=ctx.par)
     if refuses:
@@ -852,7 +852,8 @@ def _absorber_doublon(con, ctx, paire, par_id, maintenant):
     dernier = par_id[paire["doublons"][-1]]
     depot.modifier(con, "message", garde["id"], {"ref_message": paire["nouvel_id"],
                                                  "a_pieces": dernier["a_pieces"]}, par=ctx.par)
-    depot.lier(con, "message", garde["id"], registre.systeme(), "message_id", paire["nouvel_id"])
+    canal = depot.un(con, "SELECT systeme FROM canal WHERE id=?", (garde["canal_id"],))
+    depot.lier(con, "message", garde["id"], canal["systeme"], "message_id", paire["nouvel_id"])
     fraiches = [{"id": x["ref_piece"], "nom": x["nom"], "type": x["type"], "taille": x["taille"],
                  "genre": x["genre"]} for x in depot.tous(
         con, "SELECT ref_piece, nom, type, taille, genre FROM piece WHERE message_id=?", (dernier["id"],))]

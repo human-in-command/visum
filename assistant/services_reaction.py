@@ -117,6 +117,7 @@ def cmd_reagir(con, args, ctx):
     with depot.transaction(con):      # réservation AVANT le POST : un échec incertain laisse une trace bloquante
         envoi_id = depot.inserer(con, "envoi", {
             "type": "reaction", "proposition_id": None, "message_id": message["id"], "canal_id": canal["id"],
+            "compte_id": canal.get("compte_id"), "espace_id": canal.get("espace_id"),
             "ref_message": None, "mode": "auto" if voie_auto else "valide", "marque": None,
             "mandat_id": mode["mandat_id"], "regle_mode_id": mode["regle_mode_id"],
             "parole_id": parole_trace and parole_trace["id"], "taille": len(reaction), "http": None,
