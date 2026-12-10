@@ -650,8 +650,10 @@ def _enregistrer_evenement(con, lot, ev, now, amorce, infos):
     ag_id = ev.get("agenda_id")
     ref_canal_ag = ("agenda:%s" % ag_id) if ag_id else "agenda"
     canal_ag_id, _ = _canal(con, lot, ref_canal_ag, {"type": "agenda", "titre": ev.get("agenda_nom") or "Agenda", "membres": []}, now)
-    compte_id = lot.get("compte_id")
-    espace_id = lot.get("espace_id")
+    compte_id, espace_id = lot.get("compte_id"), lot.get("espace_id")
+    if compte_id is None:       # lecture hors d'une passe : l'événement a le compte de son agenda (visum#135)
+        agenda = depot.un(con, "SELECT compte_id, espace_id FROM canal WHERE id=?", (canal_ag_id,)) or {}
+        compte_id, espace_id = agenda.get("compte_id"), agenda.get("espace_id")
     ligne = depot.un(con, "SELECT id, signature, signature_agenda FROM evenement WHERE canal_id=? AND ref_evenement=?",
                      (canal_ag_id, gid))
     if ligne is None:
@@ -660,8 +662,8 @@ def _enregistrer_evenement(con, lot, ev, now, amorce, infos):
     if ligne and ligne["signature"] == ev["signature"]:
         # lot N10 : même événement pour les réveils, mais les champs d'agenda (réponse du titulaire, showAs, rôles…) ont pu
         # changer ou n'avoir jamais été lus : mise à jour SILENCIEUSE (aucun message, aucun réveil)
-        con.execute("UPDATE evenement SET vu_le=?, canal_id=?, compte_id=COALESCE(compte_id, ?), "
-                    "espace_id=COALESCE(espace_id, ?) WHERE id=?",
+        con.execute("UPDATE evenement SET vu_le=?, canal_id=?, compte_id=COALESCE(?, compte_id), "
+                    "espace_id=COALESCE(?, espace_id) WHERE id=?",
                     (now, canal_ag_id, compte_id, espace_id, ligne["id"]))
         if ligne["signature_agenda"] != ev.get("signature_agenda"):
             _ecrire_champs_agenda(con, lot, ligne["id"], ev, now, canal_ag_id)
@@ -854,7 +856,7 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
         # SANS son contenu ; `ref_piece` = id du contenu hébergé (chat) ou de la pièce Graph (mail)
         depot.inserer(con, "piece", {"message_id": mid, "ref_piece": img.get("id"), "nom": img.get("nom"),
                                      "type": img.get("type"), "taille": img.get("taille"), "genre": "image"})
-    depot.lier(con, "message", mid, registre.systeme(), "message_id", gid)
+    depot.lier(con, "message", mid, lot["systeme"], "message_id", gid)
     if m.get("destinataires"):
         enregistrer_destinataires(con, lot, mid, m["destinataires"], now, creer=de_titulaire and canal_type == "conversation_mail",
                                   canal_id=canal_id)
@@ -974,14 +976,15 @@ def _deplacer_mail(con, message_id, m, now):
     """le mail a changé de dossier côté Outlook (même internet_message_id, nouvel id Graph) : le
     message existant garde tout (statut, sujet, dossier…), seuls changent son id Graph et ceux de ses pièces.
     Aucune règle d'urgence, aucun réveil ; trace en `message_statut`."""
-    statut = depot.un(con, "SELECT statut FROM message WHERE id=?", (message_id,))["statut"]
+    avant = depot.un(con, "SELECT m.statut, c.systeme FROM message m JOIN canal c ON c.id=m.canal_id WHERE m.id=?",
+                     (message_id,))
     depot.modifier(con, "message", message_id,
                    {"ref_message": m["ref_message"], "a_pieces": int(bool(m.get("a_pieces")))}, par="code")
-    depot.lier(con, "message", message_id, registre.systeme(), "message_id", m["ref_message"])
+    depot.lier(con, "message", message_id, avant["systeme"], "message_id", m["ref_message"])
     _maj_pieces_deplacees(con, message_id,
                           [dict(p, genre="fichier") for p in m.get("pieces") or []]
                           + [dict(i, genre="image") for i in m.get("images") or []])
-    depot.ajouter_etat(con, "message_statut", "message_id", message_id, statut, par="code",
+    depot.ajouter_etat(con, "message_statut", "message_id", message_id, avant["statut"], par="code",
                        raison=raison_id_maj(), le=now)
 
 
@@ -1218,6 +1221,13 @@ def compte_actif(con, conf, systeme):
             if ligne:
                 return ligne["id"]
     return 0
+
+
+def compte_lu(con, conf, systeme):
+    """(compte_id, espace_id) de ce qu'une commande lit ou écrit avec le connecteur par défaut `systeme`, hors d'une passe :
+    son premier compte actif ; (None, None) s'il n'est pas en base."""
+    ligne = depot.un(con, "SELECT id, espace_id FROM compte WHERE id=?", (compte_actif(con, conf, systeme),))
+    return (ligne["id"], ligne["espace_id"]) if ligne else (None, None)
 
 
 def ecrire_curseurs(con, systeme, curseurs, now, compte_id=0):
@@ -1689,14 +1699,20 @@ def canaux_chauds(con, now):
 def canaux_reactifs(con, now):
     """Lignes de `canal` en mode réactif, fenêtre ouverte. La collecte ne lit que cette colonne : `canal reactif`
     (CLI) est le seul à la poser, à la prolonger ou à la retirer."""
-    return depot.tous(con, "SELECT id, systeme, type, titre, ref_externe, reactif_jusqu_a FROM canal "
+    return depot.tous(con, "SELECT id, systeme, compte_id, type, titre, ref_externe, reactif_jusqu_a FROM canal "
                            "WHERE reactif_jusqu_a IS NOT NULL AND reactif_jusqu_a>?", (now,))
 
 
-def chats_a_relire(con, maintenant):
-    """Références des chats relus comme des chats chauds, sans doublon : chauds (mode conversation) et en mode réactif
-. La passe les relit même si leur aperçu n'a pas bougé ; la boucle de conversation les relit à chaque tour."""
-    canaux = canaux_chauds(con, maintenant) + canaux_reactifs(con, maintenant)
+def canaux_du_compte(canaux, systeme, compte_id=None):
+    """(pur) Les canaux que lit un compte : ceux de son système, sauf ceux d'un autre compte (visum#135)."""
+    return [c for c in canaux if c.get("systeme") == systeme
+            and (not compte_id or c.get("compte_id") in (None, compte_id))]
+
+
+def chats_a_relire(con, maintenant, systeme, compte_id=None):
+    """Références des chats du compte relus comme des chats chauds, sans doublon : chauds (mode conversation) et en mode
+    réactif. La passe les relit même si leur aperçu n'a pas bougé ; la boucle de conversation les relit à chaque tour."""
+    canaux = canaux_du_compte(canaux_chauds(con, maintenant) + canaux_reactifs(con, maintenant), systeme, compte_id)
     return list(dict.fromkeys(chats_chauds(canaux, maintenant) + chats_reactifs(canaux, maintenant)))
 
 
@@ -1841,7 +1857,7 @@ def une_passe(con, ctx, connecteur, notifieur, mode, a_sec, options=None, amorca
     opts = {"top_mails": conf.getint("collecte", "top_mails"), "jours_agenda": conf.getint("collecte", "jours_agenda"),
             "jours_canaux_equipe": conf.getint("collecte", "jours_canaux_equipe", fallback=14),
             "canaux_equipe_intervalle_min": 0 if amorcage else conf.getint("collecte", "canaux_equipe_intervalle_min", fallback=5),
-            "chats_chauds": chats_a_relire(con, debut), "complet_chats": False,
+            "chats_chauds": chats_a_relire(con, debut, systeme, compte_id), "complet_chats": False,
             "chats_notes": refs_notes_configurees(conf.get("collecte", "chats_notes")), "seulement_notes": False,
             "agendas_gmail": conf.get("gmail", "agendas", fallback="*")}
     opts.update(options or {})
@@ -1887,15 +1903,18 @@ def une_passe(con, ctx, connecteur, notifieur, mode, a_sec, options=None, amorca
 # ======================================================================
 
 def _lot_conversation(con, ctx, connecteur, notifieur, mode, a_sec, passe_id, horloge, refs, notes_refs=(),
-                      compte_id=0):
-    """Un tour de la boucle : relit les chats chauds, traite le neuf comme une passe, même chemin de réveil."""
+                      compte_id=None, espace_id=None):
+    """Un tour de la boucle : relit les chats chauds, traite le neuf comme une passe (même compte, donc mêmes horaires),
+    même chemin de réveil."""
     systeme = getattr(connecteur, "NOM", None) or registre.systeme()
     messages, erreurs = [], 0
     for ref in refs:
-        c = depot.un(con, "SELECT id FROM canal WHERE systeme=? AND ref_externe=?", (systeme, ref))
+        c = next(iter(canaux_du_compte(depot.tous(
+            con, "SELECT id, systeme, compte_id FROM canal WHERE systeme=? AND ref_externe=? "
+                 "ORDER BY compte_id IS NULL, id", (systeme, ref)), systeme, compte_id)), None)
         apres = depot.un(con, "SELECT MAX(recu_le) AS r FROM message WHERE canal_id=?", (c["id"],))["r"] if c else None
         if c and ref in notes_refs:
-            apres = apres_pour_lecture(apres, (lire_curseurs(con, systeme, compte_id=compte_id).get("notes")
+            apres = apres_pour_lecture(apres, (lire_curseurs(con, systeme, compte_id=compte_id or 0).get("notes")
                                                or {}).get(ref))
         try:
             messages += connecteur.lire_chat(ref, apres)
@@ -1906,7 +1925,8 @@ def _lot_conversation(con, ctx, connecteur, notifieur, mode, a_sec, passe_id, ho
     now = horloge()
     famille = "ombre" if mode == "ombre" else "reel"
     rapport, a_signer = _transaction_lot(con, ctx, connecteur, {"canaux": [], "messages": inconnus, "evenements": []},
-                                         None, mode, a_sec, passe_id, now, famille, [], False, set())
+                                         None, mode, a_sec, passe_id, now, famille, [], False, set(),
+                                         compte_id=compte_id, espace_id=espace_id)
     rapport["signes"] = _signer(con, ctx, notifieur, a_signer, horloge) if a_signer else []
     rapport["erreurs_lecture"] = erreurs
     return rapport
@@ -1940,7 +1960,7 @@ def executer(con, ctx, connecteur, notifieur, mode, a_sec=False, conversation=Tr
     while True:
         now = horloge()
         notes_refs = canaux_notes(con, ctx.conf, systeme, compte_id=compte_id or 0)
-        refs = refs_boucle(chats_a_relire(con, now), notes_refs)
+        refs = refs_boucle(chats_a_relire(con, now, systeme, compte_id), notes_refs)
         ecoule = (temps.analyser(now) - temps.analyser(debut)).total_seconds()
         if not continuer_boucle(ecoule, refs, pause, limite_s, temps.en_creneau(temps.analyser(now), h0, h1)):
             break
@@ -1950,7 +1970,7 @@ def executer(con, ctx, connecteur, notifieur, mode, a_sec=False, conversation=Tr
             rapport["avertissements"] += 1
             break
         tour = _lot_conversation(con, ctx, connecteur, notifieur, mode, a_sec, rapport["passe_id"], horloge, refs,
-                                 notes_refs, compte_id=compte_id or 0)
+                                 notes_refs, compte_id=compte_id, espace_id=espace_id)
         rapport["tours_conversation"] += 1
         rapport["messages"]["inseres"] += tour["messages"]["inseres"]
         rapport["reveils"] += tour["reveils"]

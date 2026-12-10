@@ -420,7 +420,8 @@ def executer(con, ctx, connecteur, options=None, horloge=time.monotonic, dormir=
             src["borne"] = _borne_collecte(con, connecteur, curseurs, derniere_passe, src)
             src["cle"] = cle_bornee(src["cle"], jusqu_a)
 
-        lot = collecte._nouveau_lot(con, registre.systeme(), now, None)
+        compte_id, espace_id = collecte.compte_lu(con, ctx.conf, systeme)
+        lot = collecte._nouveau_lot(con, systeme, now, None, compte_id=compte_id, espace_id=espace_id)
         lot["adresses_titulaire"] = collecte.adresses_titulaire(connecteur)
         lot["ids_envoi"] = {r["ref_message"] for r in depot.tous(
             con, "SELECT ref_message FROM envoi WHERE ref_message IS NOT NULL")}
@@ -429,7 +430,8 @@ def executer(con, ctx, connecteur, options=None, horloge=time.monotonic, dormir=
         def lot_pour_page():
             if not a_sec:
                 return lot
-            neuf = collecte._nouveau_lot(con, registre.systeme(), now, None)   # à sec : rien ne survit à l'annulation
+            # à sec : rien ne survit à l'annulation
+            neuf = collecte._nouveau_lot(con, systeme, now, None, compte_id=compte_id, espace_id=espace_id)
             neuf.update({k: lot[k] for k in ("adresses_titulaire", "ids_envoi", "ecritures")})
             return neuf
 

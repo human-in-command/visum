@@ -123,7 +123,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 | Recherche sémantique | `search "<texte>" [--types message,person,topic,case,decision,lesson,note,event] [--limit 10] [--since JJ/MM] [--person P]` (lecture pure, **indicatif**), `search index [--budget-seconds N] [--all] [--dry-run]`, `search state`, `search install [--dry-run] [--force]`. Section « Recherche sémantique » ci-dessous ; tables `embedding`, `embedding_etat` ; règles pures `noyau/recherche.py`, adaptateur `embeddings.py`, processus enfant `embeddings_travailleur.py`, service `services_recherche.py` |
 | Apprentissage proactif | `learning signals [--limit N] [--window J] [--family F] [--all]` (lecture pure ; 6 familles scorées par activité récente sur 30 j : `trust`, `card`, `style`, `topic`, `case`, `mandate`, plafond 5), `learning mark-done [--cooldown-days N] [--no-cooldown]` (clôt la passe : remet le délai d'entretien à zéro et pose un cooldown de 14 j sur les signaux non résolus du lot), `learning postpone CLE [--days N] [--reason …]`, `learning ignore CLE [--reason …]`, `learning reset CLE`. **Découplé du pont de contrôle** : quand le délai d'entretien (`[apprentissage] intervalle_jours = 3`) est échu et qu'il existe ≥ 1 signal actif hors cooldown, `preflight open` et `welcome` rendent le bloc `learning` (`from: true`, top 5 signaux, consigne). Table `signal_apprentissage` ; règles pures `noyau/apprentissage.py`, service `services_apprentissage.py` |
 | Paroles | `approval verify FIL MSG` (vérifiée via le pont de contrôle : le message existe et son auteur est le titulaire) |
-| Exploitation | `collect`, `collection state` (inclut `accounts` avec `covered_since`, date du plus ancien message stocké par compte), `backup` |
+| Exploitation | `collect`, `collection state` (inclut `accounts` avec `covered_since`, date du plus ancien message stocké par compte), `collection backfill-accounts [--dry-run] [--apply]` (lecture par défaut), `backup` |
 
 **Une lecture ne change jamais l'état** : toute commande de lecture (`state`, `to-handle` avec ou sans `--checkpoint`,
 `wakeup list`, `message show|search` (avec `--fresh` aussi), `context *`, `person search|show`, `case show|list`,
@@ -784,7 +784,7 @@ assistant/noyau/               cœur pur (aucune entrée-sortie) :
                                  schema.py (migrations), depot.py (seul chemin d'écriture en base),
                                  regles.py, preflight.py, mail.py, agenda.py, chat.py, membres.py,
                                  reactions.py, triage.py, conversations.py, dossiers.py, echos.py, lecture.py, points.py, suivi.py, echanges.py, style.py, tone.py, contenu.py, recherche.py, qualification.py,
-                                 apprentissage.py, fusion.py, inventaire.py, routage.py, espaces.py,
+                                 apprentissage.py, fusion.py, inventaire.py, routage.py, espaces.py, comptes.py,
                                  emetteur.py, texte.py, temps.py, noms.py, versions.py, nouveautes.py
 assistant/connecteurs/         __init__.py (espaces, comptes, connecteur d'un compte), base.py (contrat),
                                registre.py (connecteurs connus, connecteur par défaut)
@@ -848,6 +848,12 @@ tout passe par `connecteurs/registre.py` et `connecteurs/__init__.py`.
   (réponse, pièce, événement) va d'elle-même au compte qui le porte. Une configuration à un seul connecteur
   (`[connecteur] module = m365|gmail`, ou `[connecteurs] actifs = …`) reste lue. Exemple complet :
   [CONNECTEUR_GMAIL.md](CONNECTEUR_GMAIL.md).
+- **Le compte d'où vient une ligne** (visum#135) : chaque canal, événement et envoi garde son compte, et les liens d'un
+  message ou d'un envoi portent le système de son canal. Un agenda lu hors d'une passe, une réunion créée et
+  `collection history` notent aussi le compte ; la boucle des chats chauds suit les horaires de point du compte qu'elle lit.
+  `collection backfill-accounts` corrige les lignes plus anciennes d'après leur canal (`corrected` ; `--apply` écrit, chaque
+  changement reste dans `historique`) : un compte déjà noté n'est jamais remplacé, et une ligne dont le compte n'est pas
+  certain reste vide (`without_account`).
 - **Nom** : `NOM` est la valeur de `canal.systeme`, `identite.systeme`, `lien.systeme` et `curseur.systeme`.
 - **Identifiants neutres** : `ref_message`, `ref_conversation`, `event_ref`, `attachment_ref`, `source_modified_at`,
   `account_id`. Les sorties `--json` et les options n'emploient que ces noms.
