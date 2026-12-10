@@ -1245,6 +1245,7 @@
   "msg.services_collecte.watch_teams_failed": "{prog} watch (teams pass): {erreur}",
   "msg.services_echanges.channel_unresolved": "channel \"{ref}\": neither a type ({types}), nor an id, nor an exact title",
   "msg.services_echanges.n_min": "--n: at least 1",
+  "msg.services_echanges.read_all": "cut: excerpts only; the full exchanges: `{prog} exchanges --person {slug} --n {n}{espace}` (one message in full: `{prog} message show ID`)",
   "msg.services_echanges.order_chrono": "chronological (oldest first)",
   "arg.connexion.etat": "read-only: validity, expiry and scopes of the token on disk",
   "arg.recherche.a-sec": "index / install: count or announce, write nothing",
