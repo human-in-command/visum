@@ -1827,6 +1827,7 @@
   "valide_tel_quel": "validated_as_is",
   "verifiee": "verified",
   "vous": "formal_address",
-  "vu_par_signe": "seen_by_signed"
+  "vu_par_signe": "seen_by_signed",
+  "engagement_accord_requis": "owner_agreement_required"
  }
 }

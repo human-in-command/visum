@@ -524,9 +524,13 @@ def envoyer(con, args, ctx):
     if inc:
         refus.append({"code": "envoi_incertain", "regle": i18n.t("msg.services_chat.rule_single_send"),
                       "raison": i18n.m("msg.services_chat.uncertain_send_in_chat", envoi=inc["id"])})
+    # a discussion not created yet: the connector rereads its members, exactly these, before posting
+    accord = pfl.ecarts_accord(prop, reponse, parole, demande["verification"], texte, noms(personnes), bool(images),
+                               bool(pseudo) or canal["type"] not in ("chat_groupe", "canal_equipe") or bool(garde_membres))
     ligne_pf = None
     if args.get("preflight") or not args.get("simuler"):
         ligne_pf, refus_pf = sp.verifier(con, args.get("preflight"), {
+            "accord": accord,
             "action": "message", "canal_id": canal["id"], "texte_sha256": pfl.hash_texte(texte),
             "destinataires_ids": [x["id"] for x in personnes], "ignorer_ids": titulaire_ids(con), "message_id": None,
             "mandat_engagement": sp.engagement_du_mandat(con, mode), "maintenant": maintenant})
