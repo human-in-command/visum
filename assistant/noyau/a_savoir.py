@@ -1,12 +1,12 @@
 """The `to_know` block: what the agent should have in mind before acting. Pure: the choices, the order and the cuts; the
 reading is done by `services_brief.py`.
 
-Five parts, in this order, an empty one left out: the people, the rules, the state, what may have been forgotten, what
-may be useful. A cut part says so, with the command that gives the rest.
+Six parts, in this order, an empty one left out: the people, the rules, the state, what may have been forgotten, the
+one rule to check, what may be useful. A cut part says so, with the command that gives the rest.
 """
 from .. import i18n
 
-PARTIES = ("personnes", "regles", "etat", "oublis", "utile")
+PARTIES = ("personnes", "regles", "etat", "oublis", "a_verifier", "utile")
 MAX_PERSONNES = 5
 MAX_GENERALES = 7
 MAX_RESULTATS = 3

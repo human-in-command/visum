@@ -1,4 +1,4 @@
-"""Rules: `rule add`, `rule list`, `rule show`, `rule attach`, `rule remove`. The filter is pure, `noyau/rule.py`.
+"""Rules: `rule add`, `rule list`, `rule show`, `rule attach`, `rule confirm`, `rule remove`. The filter is pure, `noyau/rule.py`.
 
 A rule is what the agent must remember; it is read, it never blocks. It took the place of decisions and lessons, which
 stay in the database, read-only (migration 37).
@@ -223,7 +223,7 @@ def cmd_ajouter(con, args, ctx):
         rule.exige_parole(_trouver(regles, rid)) for rid in remplacees))
     dite_le = None
     if parole_id is not None:
-        dite_le = (depot.un(con, "SELECT dite_le FROM parole WHERE id=?", (parole_id,)) or {}).get("dite_le") or maintenant
+        dite_le = _dite_le(con, parole_id, maintenant)
     autres = [r for r in regles if r["id"] not in remplacees]
     memes = rule.memes_cibles(autres, cibles, moments, maintenant)
     proches = _ressemblantes(con, ctx, texte, {r["id"] for r in memes} | set(remplacees)
@@ -305,9 +305,10 @@ def cmd_voir(con, args, ctx):
     if remplacees:
         sortie["remplacees"] = _ascendance(con, remplacees)
     trace = depot.tous(con, "SELECT le, champ, avant, apres, par FROM historique WHERE table_nom='rule' AND ligne_id=? "
-                            "AND champ IN ('rattachement','retiree') ORDER BY id", (r["id"],))
+                            "AND (champ IN ('rattachement','retiree') OR (champ='source' AND avant IS NOT NULL)) ORDER BY id", (r["id"],))
     if trace:
-        sortie["trace"] = [dict(t, le=temps.heure_locale(t["le"])) for t in trace]
+        sortie["trace"] = [dict(t, le=temps.heure_locale(t["le"]), **(
+            {k: i18n.valeur(t[k]) for k in ("avant", "apres")} if t["champ"] == "source" else {})) for t in trace]
     return sortie
 
 
@@ -343,6 +344,25 @@ def cmd_rattacher(con, args, ctx):
         if avant != apres:
             depot.historiser(con, "rule", r["id"], "rattachement", avant, apres, ctx.par, parole_id)
     return {"regle": affichage(nouvelle), "avant": avant, "apres": apres}
+
+
+def _dite_le(con, parole_id, maintenant):
+    return (depot.un(con, "SELECT dite_le FROM parole WHERE id=?", (parole_id,)) or {}).get("dite_le") or maintenant
+
+
+def cmd_confirmer(con, args, ctx):
+    """The owner agrees with a rule the agent inferred: it becomes one they stated, its words and targets unchanged."""
+    from .services_memoire import _parole
+    r = _trouver(charger(con), args["id"])
+    _exiger_en_place(r)
+    if rule.exige_parole(r):
+        raise ErreurUsage(i18n.t("msg.services_rule.already_confirmed", id=r["id"]), code="etat_conflit")
+    parole_id = _parole(con, ctx, args["parole"], requise=True)
+    with depot.transaction(con):
+        depot.modifier(con, "rule", r["id"], {"source": rule.DITE, "parole_id": parole_id,
+                                              "dite_le": _dite_le(con, parole_id, ctx.maintenant())},
+                       par=ctx.par, parole_id=parole_id)
+    return {"regle": affichage(_trouver(charger(con), r["id"]))}
 
 
 def cmd_retirer(con, args, ctx):
@@ -396,6 +416,8 @@ COMMANDES = [
               ("--vider", {"action": "append", "choices": tuple(EFFACABLES), "help": "empty this, repeatable"}),
               ("--parole", {"help": "the owner's approval, to change the end of a rule they stated: where and when they said it"})],
      "fn": cmd_rattacher},
+    {"nom": "rule confirmer", "aide": "the owner confirms a rule you inferred: it becomes one they stated",
+     "args": [("id", {"type": int}), ("--parole", dict(_PAROLE[1], required=True))], "fn": cmd_confirmer},
     {"nom": "rule retirer", "aide": "remove a rule (owner's approval required when they stated it; nothing is deleted)",
      "args": [("id", {"type": int}), ("--raison", {}), _PAROLE], "fn": cmd_retirer},
 ]

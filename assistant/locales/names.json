@@ -1373,7 +1373,9 @@
   "carte": "card",
   "regles_montrees": "rules_shown",
   "agent_projet": "project_agent",
-  "derniers_messages": "recent_messages"
+  "derniers_messages": "recent_messages",
+  "reste_a_faire": "what_is_left",
+  "autre_rule_id": "other_rule_id"
  },
  "options": {
   "--a-sec": "--dry-run",

@@ -1132,6 +1132,23 @@ def _migration_38(con):
 MIGRATIONS[38] = _migration_38
 
 
+def _migration_39(con):
+    """The learning signals take a seventh family, `rule`. SQLite cannot change a CHECK: the table is made again, its
+    rows kept. Idempotent."""
+    ancienne = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='signal_apprentissage'").fetchone()[0]
+    if "'rule'" in ancienne:
+        return
+    nouvelle = ancienne.replace("'mandat')", "'mandat','rule')")
+    con.execute("ALTER TABLE signal_apprentissage RENAME TO signal_apprentissage_avant")
+    con.execute(nouvelle)
+    con.execute("INSERT INTO signal_apprentissage SELECT * FROM signal_apprentissage_avant")
+    con.execute("DROP TABLE signal_apprentissage_avant")
+    con.execute("CREATE INDEX signal_apprentissage_etat ON signal_apprentissage (etat, jusqu_a)")
+
+
+MIGRATIONS[39] = _migration_39
+
+
 # ---------------------------------------------------------------- recognising a database (pure)
 _CREATE_TABLE = re.compile(r'CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?', re.IGNORECASE)
 

@@ -7,10 +7,11 @@ from datetime import timedelta
 
 from . import i18n, services_echanges, services_rule, services_regles as sr
 from .erreurs import ErreurUsage
-from .noyau import a_savoir as pur, depot, echanges as ech, emetteur as em, recherche as rch, rule, temps
+from .noyau import a_savoir as pur, depot, echanges as ech, emetteur as em, recherche as rch, rule, rule_signals, temps
 from .services_memoire import apercu, faits_dits_destinataire, historique_personnes, p, trouver, trouver_sujet
 
 REFUS_REPONSES = ("corrige", "refuse")
+A_VERIFIER = "a_verifier"        # in a trace, in the place of the moment: the signal shown, not a rule
 
 
 # ---------------------------------------------------------------- the situation
@@ -230,9 +231,20 @@ def _utile(con, ctx, s):
         for r in res]}
 
 
-def a_savoir(con, ctx, moments, s, utile=True, a_trier=False, sans_proposition=None):
+def _a_verifier(con, ctx, trace):
+    """One line of upkeep at most, about a rule just shown, with its command; its key joins the trace."""
+    from . import services_apprentissage
+    signal = services_apprentissage.a_verifier(con, ctx, [i for i, _ in trace]) if trace else None
+    if signal is None:
+        return None
+    trace.append((signal["cle"], A_VERIFIER))
+    return i18n.m("msg.a_savoir.to_check", titre=signal["titre"], raison=signal["raison"], action=signal["action"],
+                  cle=signal["cle"], jours=rule_signals.JOURS_GARDER)
+
+
+def a_savoir(con, ctx, moments, s, utile=True, a_trier=False, sans_proposition=None, a_verifier=True):
     """(the block, the trace of the rules shown). `moments`: the first one is the main one. `utile`: with the search.
-    `a_trier`: with the rules still to sort (the pre-flight). Reading only."""
+    `a_trier`: with the rules still to sort (the pre-flight). `a_verifier`: with a line of upkeep. Reading only."""
     coupes = []
     regles, trace = _essayer(ctx, "regles", lambda: _regles(con, ctx, s, moments, a_trier, coupes), ([], []))
     parties = {
@@ -240,6 +252,7 @@ def a_savoir(con, ctx, moments, s, utile=True, a_trier=False, sans_proposition=N
         "regles": regles,
         "etat": _essayer(ctx, "etat", lambda: _etat(con, ctx, s, sans_proposition)),
         "oublis": _essayer(ctx, "oublis", lambda: _oublis(con, s)),
+        "a_verifier": _essayer(ctx, "a_verifier", lambda: _a_verifier(con, ctx, trace)) if a_verifier else None,
         "utile": _essayer(ctx, "utile", lambda: _utile(con, ctx, s)) if utile else None,
     }
     if s["personnes"] and _essayer(ctx, "etat", lambda: espace_incertain(con, s), False):
@@ -261,12 +274,28 @@ def regles_du_moment(con, ctx, moment, situations, garder=None):
     return _essayer(ctx, "regles", lire, ([], []))
 
 
+def reste_a_faire(con, ctx, situations):
+    """When something is closed: the messages from someone else whose topic has a tracker project and no ticket noted.
+    `situations`: a function that reads them."""
+    def lire():
+        ids = [s["message"]["id"] for s in situations() if s["message"].get("emetteur") in (None, "autrui")
+               and _ticket_absent(con, s)]
+        return i18n.m("msg.services_brief.what_is_left", ids=", ".join(map(str, ids)), id=ids[0]) if ids else None
+    reste = _essayer(ctx, "reste_a_faire", lire)
+    return {"reste_a_faire": reste} if reste else {}
+
+
 # ---------------------------------------------------------------- the trace of what was shown
 def tracer(con, ctx, trace, proposition_id=None):
-    """Writes which rules were shown, when, and for which proposal. Never stops the command that calls it."""
+    """Writes which rules (and which line of upkeep) were shown, when, and for which proposal. Never stops the command that calls it."""
+    from . import services_apprentissage
+
     def ecrire():
         with depot.transaction(con):
             for regle_id, moment in trace:
+                if moment == A_VERIFIER:
+                    services_apprentissage.noter_montre(con, ctx, regle_id)
+                    continue
                 con.execute("INSERT INTO rule_shown (rule_id, moment, proposition_id, cree_le) VALUES (?,?,?,?)",
                             (regle_id, moment, proposition_id, ctx.maintenant()))
     if trace:

@@ -13,7 +13,7 @@ import time
 
 from . import embeddings as emb, i18n, services_collecte
 from .erreurs import ErreurUsage
-from .noyau import depot, recherche as rch, temps
+from .noyau import depot, recherche as rch, rule, temps
 from .noyau import emetteur as em
 from .services_memoire import apercu, p
 
@@ -99,7 +99,8 @@ def documents(con, types=None, seulement_notes=False):
         for r in depot.tous(con, "SELECT d.id, d.titre, s.libelle AS sujet_libelle FROM dossier d LEFT JOIN sujet s ON s.id=d.sujet_id ORDER BY d.id"):
             ajouter(rch.doc_dossier(r))
     if "rule" in types and not seulement_notes:
-        for r in depot.tous(con, "SELECT id, texte FROM rule WHERE retiree_le IS NULL ORDER BY id"):
+        for r in depot.tous(con, "SELECT id, texte FROM rule WHERE retiree_le IS NULL AND (fin_le IS NULL OR fin_le>?) "
+                                "ORDER BY id", (depot.maintenant(),)):
             ajouter(rch.doc_rule(r))
     if "note" in types and not seulement_notes:
         for r in depot.tous(con, "SELECT id, texte FROM note WHERE valide_au IS NULL ORDER BY id"):
@@ -323,7 +324,7 @@ def _meta(con, table, oid):
                       "lien": "case show %d" % oid}
     if table in ("rule", "note"):
         r = depot.un(con, "SELECT * FROM %s WHERE id=?" % table, (oid,))
-        if not r:
+        if not r or (table == "rule" and not rule.active(r, depot.maintenant())):      # no longer in force
             return None
         meta = {"date": p(r["cree_le"]), "extrait": extrait(r["texte"]), "lien": "rule show %d" % oid}
         if table == "note":
