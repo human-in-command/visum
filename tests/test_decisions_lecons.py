@@ -57,7 +57,7 @@ class FakeDepot:
                 rows = [r for r in rows if r.get("statut") == "active"]
             rows.sort(key=lambda r: r["id"], reverse=True)
             limite = int(params[-1]) if params else 50
-            return [dict(r) for r in rows[:limite]]
+            return [dict(r) for r in (rows if limite < 0 else rows[:limite])]   # LIMIT -1: no limit
         if "FROM historique" in sql:
             ids = {int(x) for x in params}
             return [dict(h) for h in self.historique
