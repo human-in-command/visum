@@ -11,7 +11,7 @@ import os
 import re
 from datetime import timedelta
 
-from . import collecte, coupure, i18n, plateforme, services_memoire as mem, services_triage
+from . import collecte, coupure, i18n, plateforme, services_memoire as mem, services_rule, services_triage
 from .connecteurs import registre
 from .erreurs import ErreurUsage
 from .noyau import conversations as conv, depot, dossiers as dossiers_mod, nouveautes, points, regles, reglages, temps, triage
@@ -1072,20 +1072,15 @@ def contexte_message(con, args, ctx):
     pe = depot.un(con, "SELECT * FROM personne WHERE id=?", (m["auteur_personne_id"],)) if m["auteur_personne_id"] else None
     doss = depot.un(con, "SELECT * FROM dossier WHERE id=?", (m["dossier_id"],)) if m["dossier_id"] else None
     suj = depot.un(con, "SELECT * FROM sujet WHERE id=?", (m["sujet_id"],)) if m["sujet_id"] else None
-    portees = [("message", m["id"]), ("canal", m["canal_id"])]
-    if pe:
-        portees.append(("personne", pe["id"]))
-    if doss:
-        portees.append(("dossier", doss["id"]))
-    if suj:
-        portees.append(("sujet", suj["id"]))
     return {
         "message": dict(resume_message(m, canal, mode_message(con, m, canal)), corps_texte=m["corps_texte"], **_regle(con, m)),
         "discussion_recente": discussion_recente(con, m, 10),
         "personne": mem.fiche_personne(con, pe, historique=False) if pe else None,
         "dossier": mem.fiche_dossier(con, doss) if doss else None,
         "sujet": {"slug": suj["slug"], "libelle": suj["libelle"], "perimetre": suj["perimetre"]} if suj else None,
-        "decisions": mem.lignes_decisions(con, portees),
+        "regles": services_rule.du_contexte(con, ctx, services_rule.contexte(
+            con, [pe["id"]] if pe else [], canal or {"id": m["canal_id"]}, suj["id"] if suj else None,
+            [doss["id"]] if doss else [], m["id"])),
         "mandats_applicables": _mandats_applicables(con, m["canal_id"], canal["type"] if canal else None,
                                                     [pe["id"]] if pe else [], m["sujet_id"]),
         "historique_reponses": _historique_envois(con, [m["canal_id"]], [m["id"]]),
@@ -1105,7 +1100,8 @@ def contexte_personne(con, args, ctx):
         "personne": mem.fiche_personne(con, pe),
         "messages_recents": _messages_resumes(con, msgs, canaux),
         "dossiers_ouverts": [mem.resume_dossier(d) for d in doss],
-        "decisions": mem.lignes_decisions(con, [("personne", pe["id"])] + [("dossier", d["id"]) for d in doss]),
+        "regles": services_rule.du_contexte(con, ctx, services_rule.contexte(
+            con, [pe["id"]], dossiers=[d["id"] for d in doss])),
         "mandats_applicables": mandats,
         "historique_reponses": _historique_envois(con, canal_ids, [m["id"] for m in msgs]),
         "journal_recent": mem.journal_lister(con, {"personne": pe["id"], "limite": 10}, ctx, signaler=False)["entrees"],
@@ -1121,8 +1117,8 @@ def contexte_dossier(con, args, ctx):
         "dossier": mem.fiche_dossier(con, d),
         "personnes": [mem.fiche_personne(con, mem.trouver(con, "personne", i), historique=False) for i in pids],
         "messages_recents": _messages_resumes(con, msgs),
-        "decisions": mem.lignes_decisions(con, [("dossier", d["id"])] + [("personne", i) for i in pids]
-                                          + ([("sujet", d["sujet_id"])] if d["sujet_id"] else [])),
+        "regles": services_rule.du_contexte(con, ctx, services_rule.contexte(
+            con, pids, sujet_id=d["sujet_id"], dossiers=[d["id"]])),
         "mandats_applicables": _mandats_applicables(con, None, None, pids, d["sujet_id"]),
         "historique_reponses": _historique_envois(con, sorted({m["canal_id"] for m in msgs}), [m["id"] for m in msgs]),
         "journal_recent": mem.journal_lister(con, {"dossier": d["id"], "limite": 10}, ctx, signaler=False)["entrees"],

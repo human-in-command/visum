@@ -1,7 +1,7 @@
-"""`welcome` names the owner's word behind each decision and lesson (`source_parole`): pure, no database."""
+"""`welcome` names the owner's word behind each rule (`source_parole`): pure, no database."""
 import unittest
 
-from assistant import i18n, services_accueil as acc
+from assistant import i18n, services_rule as acc
 
 
 class TestSourceParole(unittest.TestCase):

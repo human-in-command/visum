@@ -1,9 +1,9 @@
 """One-line version history marker (visum#19): pure functions only (no database, no I/O, no clock).
 
 Builds an optional single-line marker (`v3 (n-1: ..., n-2: ...)`) once an entity reaches 3 or more
-versions, walking either forward `remplace_id` links (`confiance`, `fait_personne`, `decision`,
-`style_titulaire`) or inverted lesson replacement links kept in `historique` (where merging several
-lessons into one counts as a single step).
+versions, walking either forward `remplace_id` links (`confiance`, `fait_personne`, `style_titulaire`)
+or inverted rule replacement links (`rule.remplacee_par_id`, where merging several rules into one
+counts as a single step).
 """
 import re
 
@@ -61,21 +61,27 @@ def chaine_remplace(id_courant, lignes_par_id, extraire, limite=100):
     return chaine
 
 
-def predecesseurs_lecons(lignes_historique):
-    """Map replacement lesson id -> sorted list of retired lesson ids from `historique` rows (`apres='lecon:<id>'`)."""
+def lecons_remplacees(lignes_historique):
+    """{retired lesson id: id of the lesson that replaced it}, from `historique` rows (`apres='lecon:<id>'`), as lessons
+    recorded it before migration 37."""
     dernier = {}
     for r in lignes_historique or ():
         apres = r.get("apres") or ""
         if apres.startswith("lecon:") and apres[6:].isdigit():
             dernier[r["ligne_id"]] = int(apres[6:])
+    return dernier
+
+
+def predecesseurs(remplacees):
+    """Map replacement id -> sorted ids of what it replaced, from `{replaced id: replacement id}`."""
     preds = {}
-    for old_id, new_id in sorted(dernier.items()):
+    for old_id, new_id in sorted(remplacees.items()):
         preds.setdefault(new_id, []).append(old_id)
     return preds
 
 
-def chaine_lecon(id_courant, textes_par_id, predecesseurs_par_id, limite=100):
-    """Walk inverted lesson links level by level so merging several lessons into one counts as a single step."""
+def chaine_regle(id_courant, textes_par_id, predecesseurs_par_id, limite=100):
+    """Walk inverted replacement links level by level so merging several rules into one counts as a single step."""
     if id_courant not in textes_par_id:
         return []
     chaine = [textes_par_id[id_courant]]
@@ -83,8 +89,8 @@ def chaine_lecon(id_courant, textes_par_id, predecesseurs_par_id, limite=100):
     front = [id_courant]
     while front and len(chaine) < limite:
         suivants = []
-        for lid in front:
-            for pred in predecesseurs_par_id.get(lid, ()):
+        for rid in front:
+            for pred in predecesseurs_par_id.get(rid, ()):
                 if pred not in vus and pred in textes_par_id:
                     vus.add(pred)
                     suivants.append(pred)

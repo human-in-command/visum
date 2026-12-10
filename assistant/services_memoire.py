@@ -1,4 +1,4 @@
-"""Services de mémoire : personnes, dossiers, journal, leçons, notes, décisions, liens, sujets.
+"""Services de mémoire : personnes, dossiers, journal, notes, liens, sujets (les règles : services_rule.py).
 
 Toute écriture passe par `depot.*` dans `depot.transaction`. Une parole (« fil N msg M ») est vérifiée
 AVANT d'ouvrir la transaction (la vérification peut appeler le pont de contrôle et écrire elle-même).
@@ -581,9 +581,8 @@ def dossier_delier(con, args, ctx):
     }
 
 
-# ---------------------------------------------------------------- journal, leçons, notes, décisions
+# ---------------------------------------------------------------- journal, notes
 TYPES_JOURNAL = ("interaction", "correction", "lecon", "operation", "audit")
-CATEGORIES_LECON = ("outil", "tri", "ton", "fuseau", "verification", "pattern")
 
 
 def journal_ajouter(con, args, ctx):
@@ -626,89 +625,6 @@ def journal_lister(con, args, ctx, signaler=True):
     if signaler:
         sortie.update(coupure.signaler(con, ctx, len(lignes), "journal j " + ou, params))
     return sortie
-
-
-def lecon_ajouter(con, args, ctx):
-    texte = (args["texte"] or "").strip()
-    if not texte:
-        raise ErreurUsage(i18n.t("msg.services_memoire.empty_text"))
-    parole_id = _parole(con, ctx, args.get("parole"))
-    if args.get("journal"):
-        trouver(con, "journal", args["journal"])
-    with depot.transaction(con):
-        lid = depot.inserer(con, "lecon", {
-            "texte": texte, "categorie": args.get("categorie") or "pattern",
-            "journal_id": int(args["journal"]) if args.get("journal") else None, "parole_id": parole_id}, par=ctx.par)
-    return {"id": lid}
-
-
-def lecon_ecarter(con, args, ctx):
-    """Mark an active lesson as obsolete (nothing is deleted: statut='obsolete', obsolete_le + historique)."""
-    l = depot.un(con, "SELECT * FROM lecon WHERE id=?", (int(args["id"]),))
-    if l is None:
-        raise ErreurUsage(i18n.t("msg.services_memoire.lesson_not_found", id=args["id"]), code="introuvable")
-    if l["statut"] != "active" or l["obsolete_le"] is not None:
-        raise ErreurUsage(i18n.t("msg.services_memoire.lesson_already_obsolete", id=l["id"]), code="etat_conflit")
-    remp_id = int(args["remplacee_par"]) if args.get("remplacee_par") is not None else None
-    if remp_id is not None:
-        if remp_id == l["id"]:
-            raise ErreurUsage(i18n.t("msg.services_memoire.lesson_self_replace", id=l["id"]))
-        remp = depot.un(con, "SELECT * FROM lecon WHERE id=?", (remp_id,))
-        if remp is None:
-            raise ErreurUsage(i18n.t("msg.services_memoire.lesson_not_found", id=remp_id), code="introuvable")
-        if remp["statut"] != "active" or remp["obsolete_le"] is not None:
-            raise ErreurUsage(i18n.t("msg.services_memoire.lesson_already_obsolete", id=remp_id), code="etat_conflit")
-    maintenant = ctx.maintenant()
-    detail = ("lecon:%d" % remp_id) if remp_id is not None else "obsolete"
-    with depot.transaction(con):
-        depot.modifier(con, "lecon", l["id"], {"statut": "obsolete", "obsolete_le": maintenant})
-        depot.historiser(con, "lecon", l["id"], "obsolete", "active", detail, ctx.par)
-    out = {"id": l["id"], "statut": "obsolete", "obsolete_le": p(maintenant)}
-    if remp_id is not None:
-        out["remplacee_par_id"] = remp_id
-    return out
-
-
-def _remplacements_lecons(con, ids):
-    """Map obsolete lesson id -> replacement lesson id from historique (`apres='lecon:<id>'`)."""
-    if not ids:
-        return {}
-    marques = ",".join("?" for _ in ids)
-    lignes = depot.tous(
-        con,
-        "SELECT ligne_id, apres FROM historique WHERE table_nom='lecon' AND champ='obsolete' "
-        "AND ligne_id IN (%s) ORDER BY id ASC" % marques,
-        list(ids),
-    )
-    out = {}
-    for r in lignes:
-        apres = r.get("apres") or ""
-        if apres.startswith("lecon:") and apres[6:].isdigit():
-            out[r["ligne_id"]] = int(apres[6:])
-    return out
-
-
-def lecon_lister(con, args, ctx):
-    cond, params = [], []
-    toutes = bool(args.get("toutes"))
-    if not toutes:
-        cond.append("statut='active'")
-    if args.get("categorie"):
-        cond.append("categorie=?")
-        params.append(args["categorie"])
-    ou = "WHERE " + " AND ".join(cond) if cond else ""
-    lignes = depot.tous(con, "SELECT * FROM lecon %s ORDER BY id DESC LIMIT ?" % ou,
-                        params + [coupure.limite_sql(args, None)])
-    remps = _remplacements_lecons(con, [l["id"] for l in lignes if l["statut"] == "obsolete"]) if toutes else {}
-    out = []
-    for l in lignes:
-        item = {"id": l["id"], "categorie": l["categorie"], "texte": l["texte"], "statut": l["statut"],
-                "le": p(l["cree_le"])}
-        if toutes:
-            item["obsolete_le"] = p(l["obsolete_le"]) if l["obsolete_le"] else None
-            item["remplacee_par_id"] = remps.get(l["id"])
-        out.append(item)
-    return {"lecons": out, **coupure.signaler(con, ctx, len(lignes), "lecon " + ou, params)}
 
 
 def note_ajouter(con, args, ctx):
@@ -758,68 +674,6 @@ def note_retirer(con, args, ctx):
         depot.historiser(con, "note", n["id"], "retiree", "en cours",
                          "retirée : %s" % (args.get("raison") or "(sans raison)"), ctx.par, parole_id)  # fr-data
     return {"id": n["id"], "sur": "%s:%d" % (n["objet_table"], n["objet_id"]), "retiree": True}
-
-
-def decision_noter(con, args, ctx):
-    texte = (args["texte"] or "").strip()
-    if not texte:
-        raise ErreurUsage(i18n.t("msg.services_memoire.empty_text"))
-    table = ident = None
-    if args.get("portee"):
-        table, ident = parse_portee(args["portee"])
-        trouver(con, table, ident)
-    parole_id = _parole(con, ctx, args.get("parole"), requise=True)
-    ancienne = None
-    if args.get("remplace") is not None:
-        ancienne = depot.un(con, "SELECT * FROM decision WHERE id=?", (int(args["remplace"]),))
-        if ancienne is None:
-            raise ErreurUsage(i18n.t("msg.services_memoire.decision_not_found", id=args["remplace"]), code="introuvable")
-        if ancienne["valide_au"] is not None:
-            raise ErreurUsage(i18n.t("msg.services_memoire.decision_already_closed", id=ancienne["id"]), code="etat_conflit")
-    ligne = depot.un(con, "SELECT dite_le FROM parole WHERE id=?", (parole_id,)) or {}
-    maintenant = ctx.maintenant()
-    with depot.transaction(con):
-        if ancienne is not None:
-            depot.clore(con, "decision", ancienne["id"], maintenant)
-        did = depot.inserer(con, "decision", {
-            "texte": texte, "categorie": args.get("categorie") or "conduite", "portee_table": table,
-            "portee_id": ident, "parole_id": parole_id, "ticket": args.get("ticket"),
-            "dite_le": ligne.get("dite_le") or maintenant, "valide_du": maintenant,
-            "remplace_id": ancienne["id"] if ancienne is not None else None},
-            par=ctx.par, parole_id=parole_id, tracer=True)
-        if ancienne is not None:
-            depot.historiser(con, "decision", ancienne["id"], "remplacee", "en cours",
-                             "remplacée par decision:%d" % did, ctx.par, parole_id)  # fr-data
-    out = {"id": did, "parole": _parole_ligne(con, parole_id)}
-    if ancienne is not None:
-        out["remplace_id"] = ancienne["id"]
-    return out
-
-
-def lignes_decisions(con, filtres=None, toutes=False):
-    """Décisions en cours (ou historique complet si `toutes=True`) ; `filtres` : liste de (table, id)."""
-    sql = "SELECT * FROM decision %s ORDER BY id DESC" % ("" if toutes else "WHERE valide_au IS NULL")
-    lignes = depot.tous(con, sql)
-    if filtres is not None:
-        permis = set(filtres)
-        lignes = [d for d in lignes if d["portee_table"] is None or (d["portee_table"], d["portee_id"]) in permis]
-    out = []
-    for d in lignes:
-        item = {"id": d["id"], "texte": d["texte"], "categorie": d["categorie"],
-                "portee": ("%s:%s" % (d["portee_table"], d["portee_id"])) if d["portee_table"] else None,
-                "dite_le": p(d["dite_le"]), "parole": _parole_ligne(con, d["parole_id"]), "ticket": d["ticket"]}
-        if toutes:
-            item["valide_au"] = p(d["valide_au"]) if d["valide_au"] else None
-            item["remplace_id"] = d["remplace_id"]
-        out.append(item)
-    return out
-
-
-def decision_lister(con, args, ctx):
-    filtres = None
-    if args.get("portee"):
-        filtres = [parse_portee(args["portee"])]
-    return {"decisions": lignes_decisions(con, filtres, toutes=bool(args.get("toutes")))}
 
 
 # ---------------------------------------------------------------- repères de versions (visum#19)
@@ -893,50 +747,6 @@ def historique_personnes(con, personne_ids, attributs=None):
             m = versions.marqueur(chaine)
             if m:
                 out.setdefault(pid, {})[_nom_attribut_historique(attr)] = m
-    return out
-
-
-def historique_decisions(con, decision_ids):
-    """Thin SQL read: {decision_id: marker} for decisions with >= 3 versions (`remplace_id`)."""
-    ids = [int(i) for i in (decision_ids or ()) if i is not None]
-    if not ids:
-        return {}
-    rows = depot.tous(con, "SELECT id, texte, remplace_id FROM decision")
-    par_id = {r["id"]: r for r in rows}
-    out = {}
-    for did in ids:
-        cur = par_id.get(did)
-        if cur is None or cur["remplace_id"] is None:
-            continue
-        m = versions.marqueur(versions.chaine_remplace(did, par_id, lambda r: r["texte"]))
-        if m:
-            out[did] = m
-    return out
-
-
-def historique_lecons(con, lecon_ids):
-    """Thin SQL read: {lecon_id: marker} for lessons with >= 3 versions (inverted links in `historique`)."""
-    ids = [int(i) for i in (lecon_ids or ()) if i is not None]
-    if not ids:
-        return {}
-    liens = depot.tous(
-        con,
-        "SELECT ligne_id, apres FROM historique WHERE table_nom='lecon' AND champ='obsolete' "
-        "AND apres LIKE 'lecon:%' ORDER BY id ASC",
-    )
-    if not liens:
-        return {}
-    preds = versions.predecesseurs_lecons(liens)
-    if not any(lid in preds for lid in ids):
-        return {}
-    textes = {r["id"]: r["texte"] for r in depot.tous(con, "SELECT id, texte FROM lecon")}
-    out = {}
-    for lid in ids:
-        if lid not in preds:
-            continue
-        m = versions.marqueur(versions.chaine_lecon(lid, textes, preds))
-        if m:
-            out[lid] = m
     return out
 
 
@@ -1093,28 +903,9 @@ COMMANDES = [
     {"nom": "journal lister", "aide": "recent log entries",
      "args": [("--personne", {}), ("--dossier", {}), ("--type", {"choices": TYPES_JOURNAL}), _LIMITE],
      "fn": journal_lister},
-    {"nom": "lecon ajouter", "aide": "save a lesson learned",
-     "args": [("texte", {}), ("--categorie", {"choices": CATEGORIES_LECON}), ("--journal", {}), _PAROLE],
-     "fn": lecon_ajouter},
-    {"nom": "lecon lister", "aide": "active lessons (--toutes: include obsolete ones)",
-     "args": [("--categorie", {"choices": CATEGORIES_LECON}), ("--toutes", {"action": "store_true"}),
-              ("--limite", {"type": int, "help": "at most N lessons (default: all)"})], "fn": lecon_lister},
-    {"nom": "lecon ecarter", "aide": "retire an active lesson (mark it obsolete)",
-     "args": [("id", {"type": int}), ("--remplacee-par", {"type": int, "help": "id of the active lesson replacing this one"})],
-     "fn": lecon_ecarter},
     {"nom": "note ajouter", "aide": "add a note on a person, folder, topic, message, or channel",
      "args": [("sur", {"help": "<table>:<id>, e.g. person:3"}), ("texte", {}),
               ("--auteur", {"choices": ("assistant", "titulaire")}), ("--source", {}), _PAROLE], "fn": note_ajouter},
-    {"nom": "decision noter", "aide": "log a decision from the owner (owner's approval required)",
-     "args": [("texte", {}), ("--categorie", {"choices": ("conduite", "organisation", "outil", "relation")}),
-              ("--portee", {"help": "<table>:<id>"}), ("--ticket", {}),
-              ("--remplace", {"type": int, "help": "id of the active decision this one supersedes"}),
-              ("--parole", {"required": True, "help": "the owner's approval: where and when they said yes"})],
-     "fn": decision_noter},
-    {"nom": "decision lister", "aide": "current decisions (--toutes: include superseded ones)",
-     "args": [("--portee", {"help": "<table>:<id>: the ones of this scope plus the general ones"}),
-              ("--toutes", {"action": "store_true"})],
-     "fn": decision_lister},
     {"nom": "lien chercher", "aide": "find everything linked to an external object (e.g. tracker PROJECT-42)",
      "args": [("systeme", {"help": "|".join(systemes_lien())}), ("valeur", {})], "fn": lien_chercher},
     {"nom": "sujet lister", "aide": "known topics and their scope",

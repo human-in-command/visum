@@ -1,7 +1,7 @@
 """Pure unit tests for the one-line version history marker (`assistant/noyau/versions.py`).
 
 No database, no network, no files: tests chain -> marker formatting, truncation,
-`remplace_id` walking, inverted lesson links (with merges counting as one step),
+`remplace_id` walking, inverted rule links (with merges counting as one step),
 style summaries, and JSON key translation (`historique` -> `history`).
 """
 import unittest
@@ -81,53 +81,32 @@ class TestChaineRemplace(unittest.TestCase):
         self.assertEqual(versions.chaine_remplace(3, broken, lambda r: r["valeur"]), ["C"])
 
 
-class TestChaineLecon(unittest.TestCase):
-    def test_linear_inverted_chain_from_historique(self):
-        hist = [
-            {"ligne_id": 1, "apres": "lecon:2"},
-            {"ligne_id": 2, "apres": "lecon:3"},
-            {"ligne_id": 9, "apres": "obsolete"},
-        ]
-        textes = {1: "First rule", 2: "Second rule", 3: "Third rule", 9: "Retired alone"}
-        preds = versions.predecesseurs_lecons(hist)
-        chaine = versions.chaine_lecon(3, textes, preds)
+class TestChaineRegle(unittest.TestCase):
+    def test_links_lessons_kept_in_historique(self):
+        hist = [{"ligne_id": 1, "apres": "lecon:2"}, {"ligne_id": 2, "apres": "lecon:3"},
+                {"ligne_id": 9, "apres": "obsolete"}, {"ligne_id": 8, "apres": None}]
+        self.assertEqual(versions.lecons_remplacees(hist), {1: 2, 2: 3})
+
+    def test_linear_chain(self):
+        textes = {1: "First rule", 2: "Second rule", 3: "Third rule"}
+        chaine = versions.chaine_regle(3, textes, versions.predecesseurs({1: 2, 2: 3}))
         self.assertEqual(chaine, ["Third rule", "Second rule", "First rule"])
         self.assertEqual(versions.marqueur(chaine), "v3 (n-1: Second rule, n-2: First rule)")
 
-    def test_merge_of_two_lessons_counts_as_one_step(self):
-        hist = [
-            {"ligne_id": 1, "apres": "lecon:3"},
-            {"ligne_id": 2, "apres": "lecon:3"},
-        ]
+    def test_merge_of_two_rules_counts_as_one_step(self):
         textes = {1: "Rule A", 2: "Rule B", 3: "Combined rule"}
-        preds = versions.predecesseurs_lecons(hist)
-        chaine = versions.chaine_lecon(3, textes, preds)
+        chaine = versions.chaine_regle(3, textes, versions.predecesseurs({1: 3, 2: 3}))
         self.assertEqual(chaine, ["Combined rule", ["Rule A", "Rule B"]])
         self.assertIsNone(versions.marqueur(chaine))
 
     def test_chain_with_merge_reaches_v3(self):
-        hist = [
-            {"ligne_id": 1, "apres": "lecon:2"},
-            {"ligne_id": 2, "apres": "lecon:4"},
-            {"ligne_id": 3, "apres": "lecon:4"},
-        ]
         textes = {1: "Initial rule", 2: "Refined rule", 3: "Sibling rule", 4: "Merged rule"}
-        preds = versions.predecesseurs_lecons(hist)
-        chaine = versions.chaine_lecon(4, textes, preds)
+        chaine = versions.chaine_regle(4, textes, versions.predecesseurs({1: 2, 2: 4, 3: 4}))
         self.assertEqual(chaine, ["Merged rule", ["Refined rule", "Sibling rule"], "Initial rule"])
-        self.assertEqual(
-            versions.marqueur(chaine),
-            "v3 (n-1: Refined rule + Sibling rule, n-2: Initial rule)",
-        )
+        self.assertEqual(versions.marqueur(chaine), "v3 (n-1: Refined rule + Sibling rule, n-2: Initial rule)")
 
-    def test_lesson_cycle_terminates(self):
-        hist = [
-            {"ligne_id": 1, "apres": "lecon:2"},
-            {"ligne_id": 2, "apres": "lecon:1"},
-        ]
-        textes = {1: "A", 2: "B"}
-        preds = versions.predecesseurs_lecons(hist)
-        self.assertEqual(versions.chaine_lecon(1, textes, preds), ["A", "B"])
+    def test_cycle_terminates(self):
+        self.assertEqual(versions.chaine_regle(1, {1: "A", 2: "B"}, versions.predecesseurs({1: 2, 2: 1})), ["A", "B"])
 
 
 class TestStyleEtTraduction(unittest.TestCase):

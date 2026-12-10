@@ -1038,6 +1038,81 @@ def _migration_36(con):
 MIGRATIONS[36] = _migration_36
 
 
+RULE = """CREATE TABLE rule (
+  id INTEGER PRIMARY KEY, cree_le TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  texte TEXT NOT NULL, citation TEXT,
+  moments TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(moments)),
+  source TEXT NOT NULL CHECK (source IN ('dit_titulaire','deduit')),
+  parole_id INTEGER REFERENCES parole(id), dite_le TEXT, fin_le TEXT, rang INTEGER, ticket TEXT,
+  a_trier INTEGER NOT NULL DEFAULT 0 CHECK (a_trier IN (0,1)),
+  retiree_le TEXT, remplacee_par_id INTEGER REFERENCES rule(id),
+  origine_table TEXT CHECK (origine_table IN ('decision','lecon')), origine_id INTEGER, categorie TEXT,
+  CHECK (remplacee_par_id IS NULL OR retiree_le IS NOT NULL)
+)"""
+
+RULE_TARGET = """CREATE TABLE rule_target (
+  id INTEGER PRIMARY KEY, cree_le TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  rule_id INTEGER NOT NULL REFERENCES rule(id),
+  personne_id INTEGER REFERENCES personne(id), groupe_id INTEGER REFERENCES groupe(id),
+  sujet_id INTEGER REFERENCES sujet(id), canal_id INTEGER REFERENCES canal(id), canal_type TEXT,
+  compte_id INTEGER REFERENCES compte(id), espace_id INTEGER REFERENCES espace(id),
+  dossier_id INTEGER REFERENCES dossier(id), message_id INTEGER REFERENCES message(id),
+  CHECK ((personne_id IS NOT NULL) + (groupe_id IS NOT NULL) + (sujet_id IS NOT NULL) + (canal_id IS NOT NULL)
+    + (canal_type IS NOT NULL) + (compte_id IS NOT NULL) + (espace_id IS NOT NULL) + (dossier_id IS NOT NULL)
+    + (message_id IS NOT NULL) = 1)
+)"""
+
+
+def _migration_37(con):
+    """One kind of rule, `rule` and its targets `rule_target`: every decision and lesson becomes one (`rule.reprendre`),
+    its text kept to the letter; `decision` and `lecon` stay, read-only (triggers refuse any write). Idempotent."""
+    if con.execute("PRAGMA table_info(rule)").fetchall():
+        return
+    from . import rule, versions
+    con.execute(RULE)
+    con.execute(RULE_TARGET)
+    con.execute("CREATE INDEX rule_target_rule ON rule_target (rule_id)")
+    con.execute("CREATE UNIQUE INDEX rule_origine ON rule (origine_table, origine_id) WHERE origine_id IS NOT NULL")
+
+    def lire(table, colonnes, ordre="id"):
+        return [dict(zip(colonnes, tuple(r))) for r in con.execute(
+            "SELECT %s FROM %s ORDER BY %s" % (", ".join(colonnes), table, ordre)).fetchall()]
+    decisions = lire("decision", ("id", "cree_le", "texte", "categorie", "portee_table", "portee_id", "parole_id",
+                                  "ticket", "dite_le", "valide_au", "remplace_id"))
+    lecons = lire("lecon", ("id", "cree_le", "texte", "categorie", "journal_id", "parole_id", "statut",
+                            "obsolete_le"))
+    journaux = {}
+    for j in lire("journal", ("id", "personne_id", "sujet_id")):
+        journaux[j["id"]] = {axe: [j[c]] for axe, c in (("personne", "personne_id"), ("sujet", "sujet_id"))
+                             if j[c] is not None}
+    for jp in lire("journal_personne", ("journal_id", "personne_id")):
+        journaux.setdefault(jp["journal_id"], {}).setdefault("personne", []).append(jp["personne_id"])
+    existants = {axe: {r[0] for r in con.execute("SELECT id FROM %s" % table).fetchall()}
+                 for axe, table in rule.TABLES.items()}
+    hist = [dict(zip(("ligne_id", "apres"), tuple(r))) for r in con.execute(
+        "SELECT ligne_id, apres FROM historique WHERE table_nom='lecon' AND champ='obsolete' ORDER BY id").fetchall()]
+    regles = rule.reprendre(decisions, lecons, versions.lecons_remplacees(hist), journaux, existants)
+    colonnes = ("id", "cree_le", "texte", "source", "parole_id", "dite_le", "ticket", "a_trier", "retiree_le",
+                "origine_table", "origine_id", "categorie")
+    for r in regles:
+        con.execute("INSERT INTO rule (%s) VALUES (%s)" % (", ".join(colonnes), ", ".join("?" * len(colonnes))),
+                    [r[c] for c in colonnes])
+        for axe, i in r["cibles"]:
+            con.execute("INSERT INTO rule_target (rule_id, %s) VALUES (?, ?)" % rule.TOUTES_COLONNES[axe],
+                        (r["id"], i))
+    for r in regles:
+        if r["remplacee_par_id"] is not None:
+            con.execute("UPDATE rule SET remplacee_par_id=? WHERE id=?", (r["remplacee_par_id"], r["id"]))
+    for table in ("decision", "lecon"):
+        for operation in ("INSERT", "UPDATE", "DELETE"):
+            con.execute("CREATE TRIGGER %s_lecture_seule_%s BEFORE %s ON %s BEGIN "
+                        "SELECT RAISE(ABORT, '%s is read-only since migration 37: use rule'); END"
+                        % (table, operation.lower(), operation, table, table))
+
+
+MIGRATIONS[37] = _migration_37
+
+
 # ---------------------------------------------------------------- recognising a database (pure)
 _CREATE_TABLE = re.compile(r'CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?', re.IGNORECASE)
 

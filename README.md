@@ -65,7 +65,7 @@ Everything lives in a single private SQLite database (`0600` on POSIX, user-SID-
 | **Verified Facts** | Explicit facts vs. unverified hypotheses flagged before entering any draft |
 | **Per-Contact Writing Styles** | Validated tone rules per person so drafts never drift into generic "AI voice" |
 | **Past Exchanges** | Cross-channel message history indexed with FTS5 + local ONNX vectors |
-| **Commitments & Lessons Learned** | Commitments made in messages and explicit behavioral lessons injected into future sessions |
+| **Commitments & Rules** | Commitments made in messages, and the rules the agent must remember, shown when they matter |
 | **Active Mandates** | Scoped autonomy rules (`channel × contact × topic`) with optional commitment authority |
 
 - **Proactive Context-Enrichment Reminders**: Visum automatically detects learning signals (a new frequent contact, a missing writing style, an unmapped relationship) and prompts you to sharpen your twin's memory.
@@ -404,7 +404,7 @@ Every code, its family, exit code and fix: [`docs/ERRORS.md`](docs/ERRORS.md) (g
 
 | Phase | Command | Guarantee |
 |---|---|---|
-| **Session bootstrap** | `visum welcome --json` | Loads role state, active mandates, pending wake-ups, decisions, lessons, open pre-flights, and `new_since` after an upgrade (records the last welcomed version once; `--short` is pure read). |
+| **Session bootstrap** | `visum welcome --json` | Loads role state, active mandates, pending wake-ups, rules, open pre-flights, and `new_since` after an upgrade (records the last welcomed version once; `--short` is pure read). |
 | **Inspect inbox** | `visum to-handle --json` · `visum exchanges --person <person> --json` | Pure read — never mutates database state or marks messages read remotely. |
 | **Hybrid search** | `visum search "<query>" --json` | Pure read — fuses SQLite FTS5 + local ONNX vectors across memory and exchanges. |
 | **Propose to owner** | `visum propose <message-id> --text "..." --json` | Freezes mode, transitions message to `propose`, awaits the owner's approval. |

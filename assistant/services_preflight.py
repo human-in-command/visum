@@ -12,12 +12,13 @@ import re
 
 from . import coupure, i18n
 from . import services_regles as sr
+from . import services_rule
 from . import services_style as ss
 from .connecteurs import base, registre
 from .erreurs import ErreurExterne, ErreurUsage, Refus
 from .noyau import contenu, depot, preflight as pf, recherche as rch, regles, temps, tone
 from .noyau import chat as chatpur, emetteur as em
-from .services_memoire import (apercu, faits_dits_destinataire, historique_decisions, historique_personnes, historique_style,
+from .services_memoire import (apercu, faits_dits_destinataire, historique_personnes, historique_style,
                                p, resoudre_personne, trouver, _parole_ligne)
 
 ACTIONS_CHAT = ("chat_1a1", "chat_groupe", "notes")
@@ -328,31 +329,6 @@ def _style(pe, res, hist=None):
     if hist:
         sortie["historique"] = hist
     return sortie
-
-
-def _decisions(con, pids, canal_id, sujet_id, dossier_ids):
-    filtres = [("personne", i) for i in pids] + [("canal", canal_id)] + [("dossier", i) for i in dossier_ids]
-    if sujet_id is not None:
-        filtres.append(("sujet", sujet_id))
-    from .services_memoire import lignes_decisions
-    decs = [d for d in lignes_decisions(con, filtres) if d["portee"]]
-    hist = historique_decisions(con, [d["id"] for d in decs])
-    return [dict(d, historique=hist[d["id"]]) if d["id"] in hist else d for d in decs]
-
-
-def _lecons(con, pids, sujet_id):
-    cond, params = ["l.categorie='ton'"], []
-    if pids:
-        marques = ",".join("?" * len(pids))
-        cond.append("j.personne_id IN (%s)" % marques)
-        cond.append("l.journal_id IN (SELECT journal_id FROM journal_personne WHERE personne_id IN (%s))" % marques)
-        params += list(pids) * 2
-    if sujet_id is not None:
-        cond.append("j.sujet_id=?")
-        params.append(sujet_id)
-    rows = depot.tous(con, """SELECT l.id, l.categorie, l.texte FROM lecon l LEFT JOIN journal j ON j.id=l.journal_id
-        WHERE l.statut='active' AND (%s) ORDER BY l.id DESC LIMIT 10""" % " OR ".join(cond), params)
-    return [{"id": r["id"], "categorie": r["categorie"], "texte": r["texte"]} for r in rows]
 
 
 def _echanges(con, canal_id, pids, sujet_texte, limite=6, espace_id=None):
@@ -748,8 +724,8 @@ def cmd_ouvrir(con, args, ctx):
         "sujet": sujet_info,
         "engagement": args["engagement"],
         "style": styles, "personnes": [{k: v for k, v in f.items() if k != "style_validation"} for f in fiches],
-        "decisions": _decisions(con, pids, canal["id"], sujet_id, [d["id"] for d in dossiers]),
-        "lecons": _lecons(con, pids, sujet_id),
+        "regles": services_rule.pour_ecrire(con, ctx, services_rule.contexte(
+            con, pids, canal, sujet_id, [d["id"] for d in dossiers], message["id"] if message else None)),
         "echanges_recents": echanges, "echanges_personne": echanges_personne, "contexte_proche": proche,
         "dossiers": [{"id": d["id"], "titre": d["titre"], "etat": d["etat"], "ne_jamais_relancer": bool(d["ne_jamais_relancer"])}
                      for d in dossiers],
@@ -792,7 +768,7 @@ def cmd_ouvrir(con, args, ctx):
             "canal": "%s (#%s, %s)" % (canal["titre"] or canal["ref_externe"], canal["id"], i18n.valeur(canal["type"])),
             "destinataires": [x["nom"] for x in destinataires], "sujet": sujet_texte,
             "engagement": args["engagement"], "mode": sortie_mode, "style": contexte["style"],
-            "personnes": contexte["personnes"], "decisions": contexte["decisions"], "lecons": contexte["lecons"],
+            "personnes": contexte["personnes"], "regles": contexte["regles"],
             "echanges_recents": contexte["echanges_recents"], "echanges_personne": echanges_personne,
             "contexte_proche": proche,
             "dossiers": contexte["dossiers"], "alertes": alertes, "a_demander_au_titulaire": a_demander,

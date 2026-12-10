@@ -65,7 +65,7 @@ Tout vit dans une seule base SQLite privée (`0600` sous POSIX, ACL réservées 
 | **Faits vérifiés** | Les faits établis, distingués des hypothèses non vérifiées, signalées avant d'entrer dans un brouillon |
 | **Styles d'écriture par interlocuteur** | Des règles de ton validées pour chaque personne, pour que les brouillons ne glissent jamais vers une « voix d'IA » générique |
 | **Échanges passés** | L'historique des messages, tous canaux confondus, indexé par FTS5 et des vecteurs ONNX locaux |
-| **Engagements et leçons apprises** | Les engagements pris dans les messages et les leçons de conduite explicites, injectés dans les sessions suivantes |
+| **Engagements et règles** | Les engagements pris dans les messages, et les règles que l'agent doit retenir, rendues quand elles comptent |
 | **Mandats actifs** | Des règles d'autonomie bornées (`canal × interlocuteur × sujet`), avec ou sans pouvoir d'engagement |
 
 - **Rappels proactifs pour enrichir le contexte** : Visum détecte de lui-même les signaux d'apprentissage (un nouveau contact fréquent, un style d'écriture manquant, une relation non renseignée) et vous invite à affiner la mémoire de votre jumeau.
@@ -404,7 +404,7 @@ Chaque code, sa famille, son code de sortie et son remède : [`docs/ERRORS.md`](
 
 | Étape | Commande | Garantie |
 |---|---|---|
-| **Démarrage de session** | `visum welcome --json` | Charge l'état du rôle, les mandats actifs, les réveils en attente, les décisions, les leçons, les pre-flights ouverts et `new_since` après une mise à jour (enregistre la version vue une fois ; `--short` est en lecture pure). |
+| **Démarrage de session** | `visum welcome --json` | Charge l'état du rôle, les mandats actifs, les réveils en attente, les règles, les pre-flights ouverts et `new_since` après une mise à jour (enregistre la version vue une fois ; `--short` est en lecture pure). |
 | **Examiner la boîte** | `visum to-handle --json` · `visum exchanges --person <person> --json` | Lecture pure — ne modifie jamais la base et ne marque jamais un message comme lu à distance. |
 | **Recherche hybride** | `visum search "<query>" --json` | Lecture pure — fusionne SQLite FTS5 et les vecteurs ONNX locaux, sur la mémoire et les échanges. |
 | **Proposer au titulaire** | `visum propose <message-id> --text "..." --json` | Fige le mode, fait passer le message en `propose`, attend l'accord du titulaire. |
