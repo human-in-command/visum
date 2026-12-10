@@ -89,7 +89,7 @@ def cmd_reagir(con, args, ctx):
     voie_auto = mode["envoi"] == "auto" and not demande["auto_suspendu"] and not parole       # parole, not its id: None in a dry run
     bouge = None
     if ligne_pf is not None and pfl.etat_effectif(ligne_pf, maintenant) == "confirme":
-        bouge = sp.controle_bouge(con, ctx, conn, ligne_pf, ligne_pf["cree_le"], simule=bool(args.get("simuler")),
+        bouge = sp.controle_bouge(con, ctx, ligne_pf, ligne_pf["cree_le"], simule=bool(args.get("simuler")),
                                   reponse_a=message["recu_le"] if voie_auto else None)     # visum#138
         refus += bouge["refus"]
     incertaine = depot.un(con, "SELECT * FROM envoi WHERE message_id=? AND type='reaction' AND simule=0 "

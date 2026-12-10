@@ -61,7 +61,7 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
    groupe sans garde** : les membres sont relus à Graph à l'ouverture — montrés dans le contexte et dans la
    question au titulaire — et une dernière fois à la confirmation, qui lie leur **empreinte** (voir « Les règles
    codées »). **La discussion a bougé**
-   (indicatif, jamais définitif) : à `preflight confirm`, `send` et `react`, le code relit Graph (lecture) et
+   (indicatif, jamais définitif) : à `preflight confirm`, `send` et `react`, le code relit la discussion à la source (lecture) et
    montre les messages d'AUTRUI arrivés depuis l'ouverture du pre-flight (pour `send --proposal` : depuis la création
    de la proposition) que l'agent n'a pas encore vus ; il faut alors reconfirmer (voir plus bas). Les méthodes d'écriture du
    connecteur (`envoyer_chat`, `envoyer_mail_titulaire`, `react`…) exigent une `authorization` créée seulement par un pre-flight
@@ -275,14 +275,15 @@ bougé, envoi unique), pas contre un agent malveillant. Pour cela, activer `veri
     fusion dans un réveil **ouvert** (pas encore lu par `wakeup show`) et son re-signe à 10 min — la suite y est liée et se lit
     au même `wakeup show` ; un réveil lu, le suivant part dans un réveil neuf, signé aussitôt.
 - **La discussion a bougé** (indicatif) : `preflight confirm`, `send` et `react` (hors `--dry-run`) relisent le canal
-  du pre-flight à Graph (`lire_chat`, `lire_conversation` pour un mail ; **lecture seule**) et cherchent les messages d'AUTRUI
+  du pre-flight chez son compte, quel que soit le connecteur (`lire_chat`, `lire_conversation` pour un mail ; **lecture seule**) et cherchent les messages d'AUTRUI
   arrivés depuis l'ouverture (reçus après, ou entrés en base après) que l'agent n'a pas déjà vus (`preflight.messages_vus`).
   S'il y en a : refus **`discussion_a_bouge`** (code 6) qui porte leurs **textes entiers** (secrets masqués ; borne de sécurité de
   6 000 caractères par message, signalée), enregistrés comme montrés (`seen_messages`, `reread_at`, `to_reconfirm`) ; `preflight confirm`
   ne change alors rien d'autre (état et texte confirmés inchangés). Pour avancer : relancer `preflight confirm` (mêmes mots ou
   nouveaux) — la nouvelle empreinte remet le pre-flight `confirmed` à jour ; `send` / `react` refusent tant que le pre-flight
-  n'a pas été reconfirmé APRÈS la lecture. C'est un indicatif : l'agent juge, rien d'autre n'est bloqué ; Graph injoignable =
-  un avertissement, jamais un blocage ; jamais pour le chat de notes ni un agenda ; `--dry-run` relit, rapporte
+  n'a pas été reconfirmé APRÈS la lecture. C'est un indicatif : l'agent juge, rien d'autre n'est bloqué ; discussion
+  impossible à relire = envoi automatique refusé (`conversation_not_reread`), envoi validé par le titulaire maintenu avec un
+  avertissement ; jamais pour le chat de notes ni un agenda ; `--dry-run` relit, rapporte
   (`discussion_a_bouge`) et n'exige ni n'écrit rien. Fonctions pures : `noyau/preflight.py` (`messages_a_montrer`, `decision_bouge`).
   En mode `auto`, une réponse ou une réaction est aussi refusée (`owner_wrote`) si le titulaire a écrit après le message visé.
 - **Texte lu dans un fichier (`--file`)** : mêmes règles de chemin qu'une pièce jointe (dossiers bloqués, liens, noms de secret) :

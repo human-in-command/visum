@@ -269,6 +269,7 @@ def comparer_journal_envois(lignes_journal, nb_envois, depuis_iso):
 MARGE_RELECTURE_MIN = 10        # on relit Graph un peu avant l'ouverture : un message reçu avant mais collecté après compte
 CODE_BOUGE = "discussion_a_bouge"
 CODE_TITULAIRE = "titulaire_a_ecrit"
+CODE_NON_RELUE = "discussion_non_relue"
 
 
 def depuis_pour_relecture(depuis_iso, marge_min=MARGE_RELECTURE_MIN):
