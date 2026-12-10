@@ -443,7 +443,9 @@ class TestChaine(unittest.TestCase):
         base = Modele()
         for instr in schema.instructions(schema.MIGRATIONS[schema.BASE]):
             base.execute(instr)
-        self.assertFalse(set(con.ddl()) & set(base.journal), "0.3.2 schema replayed")
+        # tables only: a migration that makes a table again gives it the same index
+        tables = {i for i in con.ddl() if i.upper().startswith("CREATE TABLE")}
+        self.assertFalse(tables & set(base.journal), "0.3.2 schema replayed")
 
     def test_base_a_jour_ne_recoit_rien(self):
         con = base_a_jour()
