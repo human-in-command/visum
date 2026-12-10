@@ -6,7 +6,7 @@ Un mandat n'a pas de fin par défaut et passe en revue mensuelle (Q4) : `expire_
 """
 from datetime import timedelta
 
-from . import i18n, paroles
+from . import coupure, i18n, paroles
 from .connecteurs.base import TYPES_CANAL
 from .erreurs import ErreurUsage, Refus
 from .noyau import depot, noms, regles, temps
@@ -177,8 +177,9 @@ def cmd_parole_lister(con, args, ctx):
     if args.get("statut"):
         sql += " WHERE statut_verif=?"
         p.append(args["statut"])
-    rows = depot.tous(con, sql + " ORDER BY id DESC LIMIT ?", p + [args.get("limite") or 20])
-    return {"paroles": [paroles.pour_affichage(r) for r in rows], "total": len(rows)}
+    rows = depot.tous(con, sql + " ORDER BY id DESC LIMIT ?", p + [coupure.limite_sql(args, 20)])
+    return {"paroles": [paroles.pour_affichage(r) for r in rows],
+            **coupure.signaler(con, ctx, len(rows), sql[len("SELECT * FROM "):], p)}
 
 
 # ====================================================================== modes

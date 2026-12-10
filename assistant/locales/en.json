@@ -577,6 +577,7 @@
   "msg.agenda.unknown_answer": "unknown answer \"{answer}\" ({answers})",
   "msg.agenda.unknown_operation": "unknown operation \"{operation}\"",
   "msg.agenda.untitled": "untitled",
+  "msg.coupure.list_truncated": "showing {shown} of {total}, use --limit N (--limit 0: all)",
   "msg.gmail_agenda.calendar_ambiguous": "calendar \"{name}\" is ambiguous ({n} matches: {ids}); give its identifier",
   "msg.gmail_agenda.calendar_not_found": "Google calendar \"{name}\" not found (available calendars: {known})",
   "msg.gmail_agenda.calendar_unreadable": "calendar \"{name}\" unreadable ({detail})",

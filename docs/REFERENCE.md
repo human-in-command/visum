@@ -84,6 +84,8 @@ All timestamps are displayed in local time (`[general] fuseau` in `assistant.ini
 
 ### Pure-Read Guarantee
 
+**Cut lists (visum#172).** A list command with a limit (`case list`, `log`, `lesson list`, `note list`, `decision list`, `agenda decisions`, `wakeup list`, `preflight list`, `style list`, `approval list`, `proposal list`, `register show`) returns the true `total` and `truncated`, and warns `showing N of M, use --limit N (--limit 0: all)` when it shows only part of the list. `--limit 0` lists everything. `lesson list` has no default limit: it lists every lesson. Not covered: `to-handle` (a cap per section, `--limit`), `message search` and `search` (ranked results, not lists). Pure helper: `assistant/coupure.py`.
+
 Every read command (`state`, `to-handle`, `wakeup list`, `message show|search`, `context *`, `person *`, `case show|list`, `mode show|matrix`, `mandate list|suggestions`, `register show|summary`, `proposal list|show`, `channel list|reactive`, `report deliveries --reading`, `approval list`, `auto state`, `phase show`, `collection state`, `exchanges`, `search`) is **100% side-effect-free** and infinitely replayable.
 
 Intentional exceptions (the only ones):

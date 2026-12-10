@@ -8,7 +8,7 @@ Lecture pour le pre-flight d'envoi : `resoudre_pour(con, personne_id, canal_id=â
 import json
 import re
 
-from . import i18n, paroles
+from . import coupure, i18n, paroles
 from .erreurs import ErreurUsage, Refus
 from .noyau import depot, style, tone
 from .services_memoire import apercu, resoudre_personne, trouver, trouver_sujet
@@ -333,8 +333,9 @@ def _filtre_lister(con, args):
 
 def style_lister(con, args, ctx):
     ou, params = _filtre_lister(con, args)
-    lignes = depot.tous(con, "SELECT * FROM style_titulaire%s ORDER BY id DESC LIMIT ?" % ou, params + [args["limite"]])
-    return {"nombre": len(lignes), "lignes": [resume(con, l) for l in lignes]}
+    lignes = depot.tous(con, "SELECT * FROM style_titulaire%s ORDER BY id DESC LIMIT ?" % ou, params + [coupure.limite_sql(args, 50)])
+    info = coupure.signaler(con, ctx, len(lignes), "style_titulaire" + ou, params)
+    return {"nombre": len(lignes), **info, "lignes": [resume(con, l) for l in lignes]}
 
 
 def style_voir(con, args, ctx):

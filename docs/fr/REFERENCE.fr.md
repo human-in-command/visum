@@ -127,6 +127,8 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 | Paroles | `approval verify FIL MSG` (vérifiée via le pont de contrôle : le message existe et son auteur est le titulaire) |
 | Exploitation | `collect`, `collection state` (inclut `accounts` avec `covered_since`, date du plus ancien message stocké par compte), `collection backfill-accounts [--dry-run] [--apply]` (lecture par défaut), `backup` |
 
+**Listes coupées (visum#172).** Une commande de liste avec une limite (`case list`, `log`, `lesson list`, `note list`, `decision list`, `agenda decisions`, `wakeup list`, `preflight list`, `style list`, `approval list`, `proposal list`, `register show`) renvoie le vrai `total` et `truncated`, et avertit `affichage de N sur M, utilisez --limit N (--limit 0 : tout)` quand elle n'en montre qu'une partie. `--limit 0` liste tout. `lesson list` n'a pas de limite par défaut : elle liste toutes les leçons. Hors périmètre : `to-handle` (un plafond par section, `--limit`), `message search` et `search` (résultats classés, pas des listes). Utilitaire pur : `assistant/coupure.py`.
+
 **Une lecture ne change jamais l'état** : toute commande de lecture (`state`, `to-handle` avec ou sans `--checkpoint`,
 `wakeup list`, `message show|search` (avec `--fresh` aussi), `context *`, `person search|show`, `case show|list`,
 `mode show|matrix`, `mandate list|suggestions`, `register show|summary`, `candidates`, `proposal list|show`, `channel list`, `channel reactive`,

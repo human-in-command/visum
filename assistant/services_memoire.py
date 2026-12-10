@@ -7,7 +7,7 @@ import re
 from .connecteurs import registre
 from datetime import datetime
 
-from . import i18n
+from . import coupure, i18n
 from .erreurs import ErreurUsage
 from .noyau import depot, dossiers as dossiers_mod, liens as liens_mod, noms, temps, versions
 
@@ -521,9 +521,10 @@ def dossier_lister(con, args, ctx):
         params.append(args["etat"])
     elif not args.get("tous"):
         cond.append("etat NOT IN ('clos','abandonne')")
-    lignes = depot.tous(con, "SELECT * FROM dossier %s ORDER BY COALESCE(echeance,'9999'), id LIMIT ?" % (
-        "WHERE " + " AND ".join(cond) if cond else ""), params + [args.get("limite") or 50])
-    return {"dossiers": [resume_dossier(d) for d in lignes]}
+    ou = "WHERE " + " AND ".join(cond) if cond else ""
+    lignes = depot.tous(con, "SELECT * FROM dossier %s ORDER BY COALESCE(echeance,'9999'), id LIMIT ?" % ou,
+                        params + [coupure.limite_sql(args, 50)])
+    return {"dossiers": [resume_dossier(d) for d in lignes], **coupure.signaler(con, ctx, len(lignes), "dossier " + ou, params)}
 
 
 def _lier(con, ctx, table, ident, args):
@@ -585,7 +586,7 @@ def journal_ajouter(con, args, ctx):
     return {"id": jid, "le": p(le)}
 
 
-def journal_lister(con, args, ctx):
+def journal_lister(con, args, ctx, signaler=True):
     cond, params = [], []
     if args.get("personne"):
         pe = resoudre_personne(con, args["personne"], ctx)
@@ -597,10 +598,15 @@ def journal_lister(con, args, ctx):
     if args.get("type"):
         cond.append("j.type=?")
         params.append(args["type"])
-    sql = "SELECT j.* FROM journal j %s ORDER BY j.le DESC, j.id DESC LIMIT ?" % ("WHERE " + " AND ".join(cond) if cond else "")
-    return {"entrees": [{"id": j["id"], "le": p(j["le"]), "type": j["type"], "titre": j["titre"], "texte": j["texte"],
-                         "ticket": j["ticket"], "personne_id": j["personne_id"], "dossier_id": j["dossier_id"]}
-                        for j in depot.tous(con, sql, params + [args.get("limite") or 20])]}
+    ou = "WHERE " + " AND ".join(cond) if cond else ""
+    lignes = depot.tous(con, "SELECT j.* FROM journal j %s ORDER BY j.le DESC, j.id DESC LIMIT ?" % ou,
+                        params + [coupure.limite_sql(args, 20)])
+    sortie = {"entrees": [{"id": j["id"], "le": p(j["le"]), "type": j["type"], "titre": j["titre"], "texte": j["texte"],
+                           "ticket": j["ticket"], "personne_id": j["personne_id"], "dossier_id": j["dossier_id"]}
+                          for j in lignes]}
+    if signaler:
+        sortie.update(coupure.signaler(con, ctx, len(lignes), "journal j " + ou, params))
+    return sortie
 
 
 def lecon_ajouter(con, args, ctx):
@@ -671,8 +677,9 @@ def lecon_lister(con, args, ctx):
     if args.get("categorie"):
         cond.append("categorie=?")
         params.append(args["categorie"])
-    lignes = depot.tous(con, "SELECT * FROM lecon %s ORDER BY id DESC LIMIT ?" % (
-        "WHERE " + " AND ".join(cond) if cond else ""), params + [args.get("limite") or 50])
+    ou = "WHERE " + " AND ".join(cond) if cond else ""
+    lignes = depot.tous(con, "SELECT * FROM lecon %s ORDER BY id DESC LIMIT ?" % ou,
+                        params + [coupure.limite_sql(args, None)])
     remps = _remplacements_lecons(con, [l["id"] for l in lignes if l["statut"] == "obsolete"]) if toutes else {}
     out = []
     for l in lignes:
@@ -682,7 +689,7 @@ def lecon_lister(con, args, ctx):
             item["obsolete_le"] = p(l["obsolete_le"]) if l["obsolete_le"] else None
             item["remplacee_par_id"] = remps.get(l["id"])
         out.append(item)
-    return {"lecons": out}
+    return {"lecons": out, **coupure.signaler(con, ctx, len(lignes), "lecon " + ou, params)}
 
 
 def note_ajouter(con, args, ctx):
@@ -709,11 +716,13 @@ def note_lister(con, args, ctx):
     if not args.get("tous"):
         ou.append("valide_au IS NULL")
     lignes = depot.tous(con, "SELECT id, objet_table, objet_id, texte, auteur, source, valide_du, valide_au "
-                             "FROM note WHERE %s ORDER BY id DESC LIMIT ?" % " AND ".join(ou), p + [args.get("limite", 30)])
+                             "FROM note WHERE %s ORDER BY id DESC LIMIT ?" % " AND ".join(ou),
+                        p + [coupure.limite_sql(args, 30)])
+    info = coupure.signaler(con, ctx, len(lignes), "note WHERE " + " AND ".join(ou), p)
     for x in lignes:
         x["texte"] = apercu(x["texte"], 300)
         x["valide_du"], x["valide_au"] = temps.heure_locale(x["valide_du"]), (temps.heure_locale(x["valide_au"]) if x["valide_au"] else None)
-    return {"notes": lignes}
+    return {"notes": lignes, **info}
 
 
 def note_retirer(con, args, ctx):
@@ -1070,7 +1079,7 @@ COMMANDES = [
      "fn": lecon_ajouter},
     {"nom": "lecon lister", "aide": "active lessons (--toutes: include obsolete ones)",
      "args": [("--categorie", {"choices": CATEGORIES_LECON}), ("--toutes", {"action": "store_true"}),
-              ("--limite", {"type": int, "default": 50})], "fn": lecon_lister},
+              ("--limite", {"type": int, "help": "at most N lessons (default: all)"})], "fn": lecon_lister},
     {"nom": "lecon ecarter", "aide": "retire an active lesson (mark it obsolete)",
      "args": [("id", {"type": int}), ("--remplacee-par", {"type": int, "help": "id of the active lesson replacing this one"})],
      "fn": lecon_ecarter},

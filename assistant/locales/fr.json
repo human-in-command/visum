@@ -577,6 +577,7 @@
   "msg.agenda.unknown_answer": "réponse inconnue « {answer} » ({answers})",
   "msg.agenda.unknown_operation": "opération inconnue « {operation} »",
   "msg.agenda.untitled": "sans titre",
+  "msg.coupure.list_truncated": "affichage de {shown} sur {total}, utilisez --limit N (--limit 0 : tout)",
   "msg.gmail_agenda.calendar_ambiguous": "agenda « {name} » ambigu ({n} correspondances : {ids}) ; préciser son identifiant",
   "msg.gmail_agenda.calendar_not_found": "agenda Google « {name} » introuvable (agendas disponibles : {known})",
   "msg.gmail_agenda.calendar_unreadable": "agenda « {name} » illisible ({detail})",

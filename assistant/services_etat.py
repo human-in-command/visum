@@ -11,7 +11,7 @@ import os
 import re
 from datetime import timedelta
 
-from . import collecte, i18n, plateforme, services_memoire as mem, services_triage
+from . import collecte, coupure, i18n, plateforme, services_memoire as mem, services_triage
 from .connecteurs import registre
 from .erreurs import ErreurUsage
 from .noyau import conversations as conv, depot, dossiers as dossiers_mod, nouveautes, points, regles, reglages, temps, triage
@@ -472,11 +472,11 @@ def point_lister(con, args, ctx):
 
 def reveil_lister(con, args, ctx):
     cond = "" if args.get("tous") else "WHERE suite IS NULL"
-    lignes = depot.tous(con, "SELECT * FROM reveil %s ORDER BY id DESC LIMIT ?" % cond, (args.get("limite") or 30,))
+    lignes = depot.tous(con, "SELECT * FROM reveil %s ORDER BY id DESC LIMIT ?" % cond, (coupure.limite_sql(args, 30),))
     return {"reveils": [{"id": r["id"], "le": p(r["le"]), "motif": r["motif"], "detail": r["detail"],
                          "pris_en_compte": p(r["pris_en_compte_le"]), "suite": r["suite"],
                          "messages": depot.un(con, "SELECT COUNT(*) AS n FROM reveil_message WHERE reveil_id=?", (r["id"],))["n"]}
-                        for r in lignes]}
+                        for r in lignes], **coupure.signaler(con, ctx, len(lignes), "reveil " + cond)}
 
 
 # ---------------------------------------------------------------- a-traiter
@@ -1078,7 +1078,7 @@ def contexte_message(con, args, ctx):
         "mandats_applicables": _mandats_applicables(con, m["canal_id"], canal["type"] if canal else None,
                                                     [pe["id"]] if pe else [], m["sujet_id"]),
         "historique_reponses": _historique_envois(con, [m["canal_id"]], [m["id"]]),
-        "journal_recent": mem.journal_lister(con, {"personne": pe["id"], "limite": 5}, ctx)["entrees"] if pe else [],
+        "journal_recent": mem.journal_lister(con, {"personne": pe["id"], "limite": 5}, ctx, signaler=False)["entrees"] if pe else [],
     }
 
 
@@ -1097,7 +1097,7 @@ def contexte_personne(con, args, ctx):
         "decisions": mem.lignes_decisions(con, [("personne", pe["id"])] + [("dossier", d["id"]) for d in doss]),
         "mandats_applicables": mandats,
         "historique_reponses": _historique_envois(con, canal_ids, [m["id"] for m in msgs]),
-        "journal_recent": mem.journal_lister(con, {"personne": pe["id"], "limite": 10}, ctx)["entrees"],
+        "journal_recent": mem.journal_lister(con, {"personne": pe["id"], "limite": 10}, ctx, signaler=False)["entrees"],
     }
 
 
@@ -1114,7 +1114,7 @@ def contexte_dossier(con, args, ctx):
                                           + ([("sujet", d["sujet_id"])] if d["sujet_id"] else [])),
         "mandats_applicables": _mandats_applicables(con, None, None, pids, d["sujet_id"]),
         "historique_reponses": _historique_envois(con, sorted({m["canal_id"] for m in msgs}), [m["id"] for m in msgs]),
-        "journal_recent": mem.journal_lister(con, {"dossier": d["id"], "limite": 10}, ctx)["entrees"],
+        "journal_recent": mem.journal_lister(con, {"dossier": d["id"], "limite": 10}, ctx, signaler=False)["entrees"],
     }
 
 
@@ -1136,7 +1136,7 @@ COMMANDES = [
     {"nom": "point lister", "aide": "the effective checkpoint schedule per scope (default, spaces, accounts)",
      "args": [], "fn": point_lister},
     {"nom": "reveil lister", "aide": "open wake-ups (or --tous)",
-     "args": [("--tous", {"action": "store_true"}), ("--limite", {"type": int, "default": 30})], "fn": reveil_lister},
+     "args": [("--tous", {"action": "store_true"}), ("--limite", {"type": int, "help": "at most N wake-ups (default 30; 0: all)"})], "fn": reveil_lister},
     {"nom": "a-traiter", "aide": "conversations that need the owner, one line each, in sections (to handle, first contacts, to confirm, to read, cases); --messages: one line per message; --awaiting-reply: where the last word is yours or the assistant's; --checkpoint adds the check-in summary",
      "args": [("--point", {"nargs": "?", "const": "courant", "metavar": "HH:MM|current",
                            "help": "checkpoint summary: a configured time (13:00) or current (no value); read-only, "

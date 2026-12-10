@@ -12,7 +12,7 @@ contenu) et parole du titulaire. Règles pures : `noyau/agenda.py`, `regles.cont
 import sqlite3
 from datetime import timedelta
 
-from . import i18n, paroles, services_envoi as se, services_preflight as sp
+from . import coupure, i18n, paroles, services_envoi as se, services_preflight as sp
 from .connecteurs import base as base_connecteur, registre
 from .erreurs import ErreurExterne, ErreurUsage, Refus
 from .noyau import agenda as ag, texte as mise_en_forme
@@ -518,8 +518,10 @@ def cmd_decisions(con, args, ctx):
         params += cles
     if not args.get("historique"):
         cond.append("valide_au IS NULL")
-    rows = depot.tous(con, "SELECT * FROM reunion_decision %s ORDER BY id DESC LIMIT ?"
-                      % ("WHERE " + " AND ".join(cond) if cond else ""), params + [args.get("limite") or 50])
+    ou = "WHERE " + " AND ".join(cond) if cond else ""
+    rows = depot.tous(con, "SELECT * FROM reunion_decision %s ORDER BY id DESC LIMIT ?" % ou,
+                      params + [coupure.limite_sql(args, 50)])
+    info = coupure.signaler(con, ctx, len(rows), "reunion_decision " + ou, params)
     sortie = []
     for d in rows:
         e = depot.un(con, "SELECT sujet, debut, annule FROM evenement WHERE id=?", (d["evenement_id"],)) if d["evenement_id"] else None
@@ -528,7 +530,7 @@ def cmd_decisions(con, args, ctx):
                   "evenement": e and {"id": d["evenement_id"], "sujet": e["sujet"], "debut_paris": p(e["debut"]),
                                       "annule": bool(e["annule"])}, "parole": d["parole_id"]})
         sortie.append(r)
-    return {"total": len(sortie), "decisions": sortie}
+    return {"decisions": sortie, **info}
 
 
 # ====================================================================== blocs
@@ -1300,7 +1302,7 @@ COMMANDES = [
               ("--serie", {"action": "store_true", "help": "apply to the entire recurring series (ical_uid)"})],
      "fn": cmd_decision},
     {"nom": "agenda decisions", "aide": "owner's decisions on meetings (current or full history)",
-     "args": [("--evenement", {}), ("--historique", {"action": "store_true"}), ("--limite", {"type": int})],
+     "args": [("--evenement", {}), ("--historique", {"action": "store_true"}), ("--limite", {"type": int, "help": "at most N decisions (default 50; 0: all)"})],
      "fn": cmd_decisions},
     {"nom": "agenda bloc lier",
      "aide": "link an assistant-placed block to the official invitation that replaces it (marks block for removal proposal)",
