@@ -127,6 +127,16 @@ def lire_config(conf):
     return list(espaces.values()), comptes
 
 
+def compte_vise(comptes, provider, slug=None):
+    """(pur) Le compte configuré d'où vient un élément de ce provider : celui de ce slug, sinon le seul de ce provider ;
+    None si rien ne permet de le dire (visum#159)."""
+    du_provider = [c for c in comptes if c["provider"] == provider]
+    exacts = [c for c in du_provider if c["slug"] == slug]
+    if exacts:
+        return exacts[0]
+    return du_provider[0] if len(du_provider) == 1 else None
+
+
 def filtrer_comptes(comptes, espaces_par_slug, *, espace=None, categorie=None, compte=None,
                     outil=None, connecteur=None, seulement_actifs=True):
     """Filtre une liste de comptes selon les options CLI (`--espace`, `--categorie`, `--compte`, `--outil`, `--connecteur`)."""
