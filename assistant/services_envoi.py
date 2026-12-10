@@ -18,6 +18,7 @@ from . import coupure, i18n, notification, paroles, plateforme, services_preflig
 from .connecteurs import registre
 from .connecteurs.base import ErreurConnecteur, ErreurEnvoiIncertain
 from .erreurs import ErreurExterne, ErreurUsage, Refus
+from .services_memoire import destinataires_faits_dits
 from .noyau import chat as chatpur, contenu, depot, mail as mailpur, membres as membres_mod, preflight as pfl, regles, temps, texte as mise_en_forme, tone
 
 CONNECTEUR = None   # module connecteur de remplacement (tests, essais) ; sinon le connecteur actif du registre
@@ -446,6 +447,9 @@ def cmd_proposer(con, args, ctx):
               **({"tone_check": tone_check} if tone_check is not None else {}),
               "content_check": content_check,
               "bridge": None}
+    dits = destinataires_faits_dits(con, inter_ids)
+    if dits:
+        sortie["destinataires"] = dits
     if note_rafale or precedents:
         sortie["rafale"] = {"note": note_rafale, "message_vise": message["id"],
                             "precedents": [m["id"] for m in precedents]}

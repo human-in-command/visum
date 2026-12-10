@@ -216,6 +216,56 @@ class TestAlertes(unittest.TestCase):
         self.assertEqual(alertes[0]["gravite"], "bloquant")
 
 
+class TestFaitsDits(unittest.TestCase):
+    """Ce que le titulaire a dit d'un destinataire : consignes mot pour mot, autres faits en bref (pur)."""
+
+    def f(self, attribut, valeur, source="dit_titulaire"):
+        return {"attribut": attribut, "valeur": valeur, "source": source}
+
+    def test_consigne_reconnue_a_son_attribut_mot_pour_mot(self):
+        long = "x " * 200
+        r = pf.faits_dits([self.f("consigne", long), self.f("regles_assistant", "R2")])
+        self.assertEqual(r["consignes"], [long, "R2"])
+        self.assertNotIn("faits_dits", r)
+
+    def test_les_mots_ne_font_pas_la_consigne(self):
+        r = pf.faits_dits([self.f("contexte", "jamais sans moi")])
+        self.assertNotIn("consignes", r)
+        self.assertEqual(r["faits_dits"], ["contexte: jamais sans moi"])
+
+    def test_autres_faits_courts_plafonnes_et_sans_doublon_de_style(self):
+        faits = [self.f("contexte", "a" * (pf.MAX_CHARS_FAIT_DIT + 1)), self.f("style_ton", "chaleureux"), self.f("style_tutoiement", "tu"),
+                 self.f("fonction", "CTO"), self.f("organisation", "ACME")]
+        faits += [self.f("k%d" % i, "v") for i in range(20)]
+        r = pf.faits_dits(faits, slug="anne")
+        self.assertEqual(len(r["faits_dits"]), pf.MAX_FAITS_DITS + 1)
+        self.assertEqual(r["faits_dits"][0], "contexte: " + "a" * (pf.MAX_CHARS_FAIT_DIT - 1) + "…")
+        self.assertFalse(any(x.startswith(("style_", "fonction", "organisation")) for x in r["faits_dits"][:-1]))
+        self.assertIn("21", r["faits_dits"][-1])
+        self.assertIn("person show anne", r["faits_dits"][-1])
+
+    def test_lien_et_entite_restent_visibles(self):
+        r = pf.faits_dits([self.f("lien_titulaire", "ami"), self.f("entite", "Nord")])
+        self.assertEqual(r["faits_dits"], ["owner_link: ami", "entity: Nord"])
+
+    def test_faits_sous_le_plafond_sans_total(self):
+        r = pf.faits_dits([self.f("k%d" % i, "v") for i in range(pf.MAX_FAITS_DITS)])
+        self.assertEqual(len(r["faits_dits"]), pf.MAX_FAITS_DITS)
+
+    def test_seulement_dit_par_le_titulaire(self):
+        self.assertEqual(pf.faits_dits([self.f("consigne", "x", "suppose"), self.f("contexte", "y", "observe")]), {})
+
+    def test_titulaire_et_rien_a_dire(self):
+        self.assertEqual(pf.faits_dits([self.f("consigne", "x")], est_titulaire=True), {})
+        self.assertEqual(pf.faits_dits([]), {})
+        self.assertEqual(pf.faits_dits([self.f("consigne", "  ")]), {})
+
+    def test_attribut_consigne_connu_en_entree(self):
+        from assistant import services_memoire as sm
+        self.assertEqual(sm.attribut_interne("instruction"), "consigne")
+        self.assertEqual(sm.attribut_interne("assistant_rules"), "regles_assistant")
+
+
 class TestAudit(unittest.TestCase):
     def test_comparaison(self):
         lignes = ["2026-10-16 09:00:00Z\tteams-chat\tx\tp\t10 car.", "2026-10-10 09:00:00Z\tteams\tx\tp\t3 car.", "bruit"]

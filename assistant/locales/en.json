@@ -956,6 +956,7 @@
   "msg.mail.unknown_operation": "unknown operation {operation}",
   "msg.mail.unreadable_address": "unreadable address: {adresse}",
   "msg.preflight.commitment_reminder": "Never make a commitment on the owner's behalf (staffing, figures, costs, attending a meeting, taking ownership of a topic) without a strong, explicit mandate from the owner. Answering, clarifying and helping remain free. If the text commits the owner: --commitment yes is accepted only under a mandate that carries it.",
+  "msg.preflight.more_stated_facts": "… {total} stated facts in all, the rest not shown: {prog} person show {slug}",
   "msg.preflight.subject_line": "Subject: {objet}",
   "msg.qualification.cmd_fact": "{prog} person fact {slug} --attribute lien_titulaire --value \"{valeur}\"",
   "msg.qualification.cmd_topic_add": "{prog} topic set {slug} --caption \"{libelle}\"",
