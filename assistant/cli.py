@@ -52,7 +52,7 @@ _MODULES_SERVICES_SECOURS = (
     "services_etat", "services_fusion", "services_identites",
     "services_inventaire", "services_mail", "services_memoire",
     "services_preflight", "services_reaction", "services_recherche", "services_reglages",
-    "services_lecture", "services_regles", "services_routage", "services_rythme", "services_style", "services_suivi",
+    "services_lecture", "services_regles", "services_routage", "services_rule", "services_rythme", "services_style", "services_suivi",
 )
 
 
@@ -160,7 +160,7 @@ def _ajouter_par(parseur, defaut, aide):
 
 
 # Options dont la valeur libre porte des noms : liste « a,b », cible « table:id », paires « k=v;k=v ».
-FORMES_LIBRES = {"--types": "liste", "--champs": "liste", "--sur": "cible", "--portee": "cible",
+FORMES_LIBRES = {"--types": "liste", "--champs": "liste", "--sur": "cible",
                  "--ligne": "paires", "--corrige": "paires"}
 _INVERSES = {}
 

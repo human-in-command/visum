@@ -52,8 +52,7 @@ class TestDocuments(unittest.TestCase):
     def test_autres_types(self):
         self.assertEqual(rch.doc_sujet({"id": 1, "libelle": "Famille", "mots_cles": "parents frère"})["texte"], "Famille parents frère")
         self.assertEqual(rch.doc_dossier({"id": 1, "titre": "Dossier CIR", "sujet_libelle": None})["table"], "dossier")
-        self.assertEqual(rch.doc_decision({"id": 1, "texte": "Toujours vouvoyer"})["table"], "decision")
-        self.assertEqual(rch.doc_lecon({"id": 1, "texte": "Vérifier avant d'affirmer"})["table"], "lecon")
+        self.assertEqual(rch.doc_rule({"id": 1, "texte": "Toujours vouvoyer"})["table"], "rule")
         self.assertEqual(rch.doc_note({"id": 1, "texte": "Aime les réponses brèves"})["table"], "note")
         self.assertEqual(rch.doc_evenement({"id": 1, "sujet": "Comité de pilotage", "organisateur_nom": "A. B."})["texte"],
                          "Comité de pilotage A. B.")

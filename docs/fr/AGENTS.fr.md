@@ -35,7 +35,7 @@ qui la lis et qui agis.
 - Une **application en ligne de commande**, sans interface, sans port, sans LLM : `assistant`.
 - Elle donne à un agent un **accès cadré** au Microsoft 365 de son titulaire (la personne dont c'est le compte) :
   - **collecte** : chats Teams, chat de notes, mails, agenda, rangés dans une base SQLite locale ;
-  - **mémoire** : personnes, faits, dossiers, décisions, leçons, journal ;
+  - **mémoire** : personnes, faits, dossiers, règles, journal ;
   - **pre-flight** : toute écriture (message, mail, agenda, réaction) est déclarée, relue, confirmée avant de partir ;
   - **mandats** : ce que l'agent peut faire seul, posé par le titulaire et lui seul.
 - Python 3.12, bibliothèque standard seulement. Tout reste sur le poste du titulaire.
@@ -65,7 +65,7 @@ Commandes d'entrée :
 
 | Besoin | Commande |
 |---|---|
-| Début de session | `visum welcome` (rôle, mandats, décisions, leçons, mode d'emploi du pre-flight) |
+| Début de session | `visum welcome` (rôle, mandats, règles, mode d'emploi du pre-flight) |
 | Où en est-on | `visum state`, `visum to-handle` |
 | Après un réveil | `visum wakeup show N`, puis `visum wakeup close N --follow-up acted\|nothing` |
 | Lire à la source | `visum message show ID`, `visum context message ID`, `visum attachment read ID` |

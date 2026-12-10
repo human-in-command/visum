@@ -14,7 +14,7 @@ This guide is for you, the owner's AI agent (Claude Code, Cursor, Copilot, Gemin
 - **Context before they even open a thread**: chats and emails are collected locally every 1–5 minutes; by the time the owner looks, you have read the thread, checked past exchanges, and prepared a draft.
 - **Replies in their exact voice**: proposed drafts match the owner's validated per-contact tone and are approved or tweaked in one message.
 - **Nothing leaves without a visa**: every outbound write is locked behind SHA-256 pre-flight and owner approval, unless explicitly delegated via a revocable mandate.
-- **Private local memory**: contacts, tone profiles, commitments, decisions, and lessons learned live in a single local SQLite database on the owner's machine.
+- **Private local memory**: contacts, tone profiles, commitments, and rules live in a single local SQLite database on the owner's machine.
 
 Visum is not an LLM — it is a deterministic CLI (`visum`) that enforces guardrails in code while your AI agent provides the reasoning.
 
@@ -32,7 +32,7 @@ Visum is not an LLM — it is a deterministic CLI (`visum`) that enforces guardr
   - `visum collection history --days 120`
   - Re-run with `--resume` until `finished: true` (multiple passes are normal).
   - Check progress: `visum collection history --state`.
-- **Session entrypoint**: `visum welcome` (role, phase, active mandates, decisions, lessons, pre-flight guide).
+- **Session entrypoint**: `visum welcome` (role, phase, active mandates, rules, pre-flight guide).
 - **Self-notes chat mandate** so you can reply to the owner in their self-notes chat: see [`INSTALL.md`](INSTALL.md) §6.
   - **→ ask the owner**: write the authorization sentence in their self-notes chat: that is their approval, cited with `--approval`.
 - **Background scheduling**: activate only when the owner is ready ([`INSTALL.md`](INSTALL.md) §6).

@@ -15,7 +15,7 @@ from assistant.noyau import depot, schema
 
 # sha256 of the schema Visum 0.3.2 shipped (its `MIGRATIONS[1]`): MIGRATIONS[BASE] must stay that text, byte for byte.
 EMPREINTE_0_3_2 = "963068f56fc339d095c39dfcf25ebe2676e2e89a7aafaa170ac0ca8506a13d20"
-TABLES_AJOUTEES_APRES_0_3_2 = {"secret", "depot_poste", "depot_agent", "sujet_depot", "follow_rule", "personne_distincte",
+TABLES_AJOUTEES_APRES_0_3_2 = {"secret", "depot_poste", "depot_agent", "sujet_depot", "follow_rule", "personne_distincte", "rule", "rule_target",
                                "wake_pace"}
 
 TABLES = {
@@ -169,6 +169,14 @@ TABLES = {
         'id', 'cree_le', 'le', 'agent', 'motif', 'detail', 'notify_ok', 'notify_detail', 'pris_en_compte_le', 'suite'
     ),
     'reveil_message': ('id', 'cree_le', 'reveil_id', 'message_id'),
+    'rule': (
+        'id', 'cree_le', 'texte', 'citation', 'moments', 'source', 'parole_id', 'dite_le', 'fin_le', 'rang', 'ticket',
+        'a_trier', 'retiree_le', 'remplacee_par_id', 'origine_table', 'origine_id', 'categorie'
+    ),
+    'rule_target': (
+        'id', 'cree_le', 'rule_id', 'personne_id', 'groupe_id', 'sujet_id', 'canal_id', 'canal_type', 'compte_id',
+        'espace_id', 'dossier_id', 'message_id'
+    ),
     'secret': ('id', 'provider', 'compte', 'nature', 'valeur', 'source', 'cree_le', 'maj_le'),
     'signal_apprentissage': ('id', 'cree_le', 'cle', 'famille', 'etat', 'jusqu_a', 'raison', 'emis_le', 'maj_le'),
     'style_titulaire': (
@@ -194,11 +202,13 @@ INDEX = (
     'identite_val', 'lien_objet', 'lien_valeur', 'message_canal', 'message_conv', 'message_destinataire_m',
     'message_destinataire_p', 'message_destinataire_u', 'message_emetteur_i', 'message_reaction_m', 'message_reporte',
     'message_statut_i', 'message_statut_m', 'note_objet', 'preflight_envoi', 'preflight_etat', 'reunion_decision_cle',
-    'reunion_decision_evt', 'signal_apprentissage_etat', 'style_titulaire_en_cours', 'style_titulaire_perimetre',
+    'reunion_decision_evt', 'rule_origine', 'rule_target_rule', 'signal_apprentissage_etat', 'style_titulaire_en_cours', 'style_titulaire_perimetre',
     'style_titulaire_personne', 'sujet_depot_depot', 'sujet_depot_sujet'
 )
 VIEW = ('v_a_reevaluer', 'v_candidats', 'v_derniere_interaction', 'v_index', 'v_matrice', 'v_registre')
 TRIGGER = (
+    'decision_lecture_seule_delete', 'decision_lecture_seule_insert', 'decision_lecture_seule_update',
+    'lecon_lecture_seule_delete', 'lecon_lecture_seule_insert', 'lecon_lecture_seule_update',
     'message_ai', 'message_au', 'regle_urgence_lecture_seule_delete', 'regle_urgence_lecture_seule_insert',
     'regle_urgence_lecture_seule_update'
 )

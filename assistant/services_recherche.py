@@ -3,7 +3,7 @@
 
 INDICATIF : la recherche ne décide rien et ne bloque jamais. Les vecteurs (table `embedding`, migration 13) sont calculés par
 un processus enfant éphémère (voir embeddings.py), à la fin de chaque passe de collecte (`indexer`, budget borné) ou à la
-main. Une donnée écrite par la CLI (decision noter, lecon ajouter, note ajouter, personne fait…) est reprise à la passe
+main. Une donnée écrite par la CLI (rule ajouter, note ajouter, personne fait…) est reprise à la passe
 suivante (hash du texte indexé) : pas de hook synchrone. Les règles pures vivent dans noyau/recherche.py.
 """
 import json
@@ -98,12 +98,9 @@ def documents(con, types=None, seulement_notes=False):
     if "dossier" in types and not seulement_notes:
         for r in depot.tous(con, "SELECT d.id, d.titre, s.libelle AS sujet_libelle FROM dossier d LEFT JOIN sujet s ON s.id=d.sujet_id ORDER BY d.id"):
             ajouter(rch.doc_dossier(r))
-    if "decision" in types and not seulement_notes:
-        for r in depot.tous(con, "SELECT id, texte FROM decision WHERE valide_au IS NULL ORDER BY id"):
-            ajouter(rch.doc_decision(r))
-    if "lecon" in types and not seulement_notes:
-        for r in depot.tous(con, "SELECT id, texte FROM lecon WHERE statut='active' ORDER BY id"):
-            ajouter(rch.doc_lecon(r))
+    if "rule" in types and not seulement_notes:
+        for r in depot.tous(con, "SELECT id, texte FROM rule WHERE retiree_le IS NULL ORDER BY id"):
+            ajouter(rch.doc_rule(r))
     if "note" in types and not seulement_notes:
         for r in depot.tous(con, "SELECT id, texte FROM note WHERE valide_au IS NULL ORDER BY id"):
             ajouter(rch.doc_note(r))
@@ -256,7 +253,7 @@ def _ensemble_filtre(con, types, depuis, personne_id):
     if personne_id is not None:
         sans_date["personne"] = "SELECT id FROM personne WHERE id=%d"
         sans_date["note"] = "SELECT id FROM note WHERE objet_table='personne' AND objet_id=%d"
-        sans_date["decision"] = "SELECT id FROM decision WHERE portee_table='personne' AND portee_id=%d"
+        sans_date["rule"] = "SELECT rule_id FROM rule_target WHERE personne_id=%d"
         sans_date["dossier"] = "SELECT dossier_id FROM dossier_personne WHERE personne_id=%d"
         sans_date["sujet"] = "SELECT sujet_id FROM personne_sujet WHERE personne_id=%d AND valide_au IS NULL"
     for t in types:
@@ -287,7 +284,7 @@ def _lexical(con, texte, filtre_ids, automates=frozenset()):
 
 
 def _lexical_fiches(con, texte, types, ok, exclure):
-    """Classement lexical (mots de la requête dans le texte indexé) des fiches : personnes, sujets, dossiers, décisions, leçons,
+    """Classement lexical (mots de la requête dans le texte indexé) des fiches : personnes, sujets, dossiers, règles,
     notes, événements. Le texte d'une fiche est long et le petit modèle dilue un mot unique (« famille ») : les mots exacts
     compensent. Pas d'index : ces documents sont peu nombreux."""
     mots = rch.mots_utiles(texte)
@@ -324,19 +321,21 @@ def _meta(con, table, oid):
         r = depot.un(con, "SELECT * FROM dossier WHERE id=?", (oid,))
         return r and {"date": p(r["cree_le"]), "extrait": extrait("%s (%s)" % (r["titre"], r["etat"])),
                       "lien": "case show %d" % oid}
-    if table in ("decision", "lecon", "note"):
+    if table in ("rule", "note"):
         r = depot.un(con, "SELECT * FROM %s WHERE id=?" % table, (oid,))
         if not r:
             return None
-        meta = {"date": p(r["cree_le"]), "extrait": extrait(r["texte"]), "lien": "%s list" % i18n.nom_en("commands", table)}
+        meta = {"date": p(r["cree_le"]), "extrait": extrait(r["texte"]), "lien": "rule show %d" % oid}
         if table == "note":
             meta["lien"] = "note list --on %s:%d" % (r["objet_table"], r["objet_id"])
             if r["objet_table"] == "personne":
                 x = depot.un(con, "SELECT nom FROM personne WHERE id=?", (r["objet_id"],))
                 meta.update(personne=x["nom"] if x else None, personne_id=r["objet_id"])
-        if table == "decision" and r["portee_table"] == "personne":
-            x = depot.un(con, "SELECT nom FROM personne WHERE id=?", (r["portee_id"],))
-            meta.update(personne=x["nom"] if x else None, personne_id=r["portee_id"])
+        else:
+            x = depot.tous(con, "SELECT p.id, p.nom FROM rule_target t JOIN personne p ON p.id=t.personne_id "
+                                "WHERE t.rule_id=?", (oid,))
+            if len(x) == 1:
+                meta.update(personne=x[0]["nom"], personne_id=x[0]["id"])
         return meta
     if table == "evenement":
         r = depot.un(con, "SELECT * FROM evenement WHERE id=?", (oid,))
@@ -392,7 +391,7 @@ def chercher(con, reglages, texte, types=None, limite=10, depuis=None, personne_
     facteur = (lambda cle: rch.FACTEUR_AUTOMATE if cle[0] == "message" and cle[1] in auto else 1.0) if auto else None
     cands = [((r[0], r[1]), r[2]) for r in lignes if (not ok or r[1] in ok.get(r[0], ())) and (r[0], r[1]) not in exclure]
     # deux classements sémantiques : les messages (très nombreux, courts, cosinus plus hauts) et les fiches (personnes, sujets,
-    # dossiers, décisions, leçons, notes, événements), fusionnés ensuite : sinon la meilleure fiche est noyée sous les messages.
+    # dossiers, règles, notes, événements), fusionnés ensuite : sinon la meilleure fiche est noyée sous les messages.
     sem_msg = rch.classer(q, (c for c in cands if c[0][0] == "message"), CANDIDATS, facteur)
     pauto = set() if avec_automates or "personne" not in types else ids_personnes_automates(con)
     facteur_f = (lambda cle: rch.FACTEUR_AUTOMATE if cle[0] == "personne" and cle[1] in pauto else 1.0) if pauto else None
@@ -489,6 +488,7 @@ def cmd_recherche(con, args, ctx):
     r = emb.Reglages(ctx.conf)
     types = [t.strip() for t in args["types"].split(",")] if args.get("types") else None
     if types:
+        types = ["rule" if t == "regle" else t for t in types]      # the table keeps the English name
         mauvais = [t for t in types if t not in rch.TYPES_REQUETE]
         if mauvais:
             raise ErreurUsage(i18n.t("msg.services_recherche.unknown_types", types=", ".join(mauvais),
@@ -579,10 +579,10 @@ def ligne_etat(con, ctx):
 
 COMMANDES = [
     {"nom": "recherche",
-     "aide": "INDICATIVE local semantic search (messages, people, topics, cases, decisions, lessons, notes) fused with "
+     "aide": "INDICATIVE local semantic search (messages, people, topics, cases, rules, notes) fused with "
              "lexical search: `search \"<query>\"`, `search index`, `search state`, `search install`",
      "args": [("texte", {"nargs": "*", "help": "the query, or index | state | install"}),
-              ("--types", {"help": "comma-separated list among message,person,topic,case,decision,lesson,note,event (default: all)"}),
+              ("--types", {"help": "comma-separated list among message,person,topic,case,rule,note,event (default: all)"}),
               ("--limite", {"type": int, "default": 10}),
               ("--depuis", {"help": "DD/MM (or YYYY-MM-DD): messages and notes since this local day"}),
               ("--personne", {"help": "limit to objects linked to this person"}),
