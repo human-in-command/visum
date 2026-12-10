@@ -1,6 +1,7 @@
 """Commandes de collecte et de sauvegarde : collecter, collecte etat, collecte amorcer, sauvegarder."""
 import importlib
 import signal
+import sqlite3
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -151,6 +152,42 @@ def _comptes_collecte(con, ctx, args):
     return out
 
 
+def _sait_lire_chats(cpt):
+    """Le connecteur de ce compte lit-il des chats (visum#136) ? Seul `CHATS = False` dit non ; un connecteur qui ne se
+    charge pas reste dans la passe, qui dira son erreur."""
+    try:
+        return getattr(registre.charger(cpt["provider"]), "CHATS", True)
+    except Exception:       # noqa: BLE001 : la passe isole et dit l'erreur du compte
+        return True
+
+
+JOURS_PASSES = 7        # visum#136 : historique des passes gardé, en jours
+PASSES_GARDEES = 10     # les dernières de chaque lecteur restent toujours : santé et avertissements répétés
+LOT_PURGE = 500         # par collecte : le verrou d'écriture reste bref
+
+SQL_PURGE_PASSES = """DELETE FROM passe WHERE id IN (
+    SELECT id FROM passe WHERE debut<? AND id<>(SELECT MIN(id) FROM passe)
+      AND id NOT IN (SELECT passe_id FROM message WHERE passe_id IS NOT NULL)
+      AND id NOT IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (
+              PARTITION BY connecteur, compte_id ORDER BY id DESC) AS rang FROM passe WHERE mode<>'a_sec') WHERE rang<=?)
+      AND id NOT IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (
+              PARTITION BY connecteur, compte_id ORDER BY debut DESC) AS rang FROM passe WHERE mode<>'a_sec'
+              AND fin IS NOT NULL AND (erreurs IS NULL OR erreurs NOT LIKE 'ECHEC%')) WHERE rang=1)
+    ORDER BY id LIMIT ?)"""
+
+
+def purger_passes(con, ctx, maintenant):
+    """Retire les vieilles passes (visum#136), sauf ce qui se relit encore : la première (installation), celles d'où
+    vient un message, les dernières de chaque lecteur et leur dernière réussie (`collection history`). Un échec ne
+    bloque pas la collecte : la suivante réessaie."""
+    avant = temps.vers_utc_iso(temps.analyser(maintenant) - timedelta(days=JOURS_PASSES))
+    try:
+        with depot.transaction(con):
+            con.execute(SQL_PURGE_PASSES, (avant, PASSES_GARDEES, LOT_PURGE))
+    except sqlite3.Error as e:
+        ctx.avertir(i18n.t("msg.services_collecte.purge_failed", erreur=e))
+
+
 def _options_compte(base_opts, cpt):
     opts = dict(base_opts)
     if cpt.get("agendas"):
@@ -172,6 +209,9 @@ def cmd_collecter(con, args, ctx):
     if not cibles:
         return {"fait": False, "raison": i18n.t("msg.services_collecte.no_account_paused")}
     if teams:
+        cibles = [c for c in cibles if _sait_lire_chats(c)]     # visum#136
+        if not cibles:
+            return {"fait": False, "raison": i18n.t("msg.services_collecte.no_chat_account")}
         minute = temps.analyser(temps.heure_locale(now)).minute
         # visum#143 : Teams suit aussi les heures de l'espace de chaque compte, pour que l'urgent y soit lu
         voies = {c["slug"]: voie_teams(ctx.conf, creneau or _creneau(ctx, now, c.get("_espace_cfg")), force, minute)
@@ -206,6 +246,8 @@ def cmd_collecter(con, args, ctx):
         if not libre:
             return {"fait": False, "raison": i18n.t("msg.services_collecte.already_running_kind",
                                                      genre="Teams" if teams else "mails")}
+        if not teams and not a_sec:
+            purger_passes(con, ctx, now)
         if len(cibles) == 1:
             cpt = cibles[0]
             conn = _connecteur_compte(cpt, filtres_explicites)

@@ -50,7 +50,7 @@ Cibler ou filtrer un espace, un compte ou un outil depuis la CLI :
 ```bash
 visum connection --account google-perso
 visum collect --account google-perso
-visum collect                                  # collecte tous les comptes actifs (isolation d'erreur par compte)
+visum collect                                  # collecte tous les comptes actifs, erreurs isolées par compte (la passe planifiée : pas de minuteur par compte)
 visum agenda list --days 14                   # vue unifiée + conflits croisés pro/perso
 visum agenda list --category personal --agenda "Famille"
 ```

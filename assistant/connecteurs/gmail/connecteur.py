@@ -24,6 +24,7 @@ from .auth import droits  # noqa: F401  (contrat)
 
 NOM = "gmail"
 LIBELLE = "Gmail"
+CHATS = False             # visum#136 : pas de passe de chats
 BROUILLONS = True          # sait créer un brouillon sans l'envoyer (`mail … --brouillon`)
 IMAGES_EN_LIGNE = True     # visum#77 : images dans le corps d'un mail envoyé (`--inline`)
 VUS_MAX = 500

@@ -22,7 +22,9 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
 1. **Deux timers** : `assistant-teams.timer` (**chaque minute**, 24h/24) lance
    `visum collect --teams` (chats Teams + chat de notes + chats chauds), `assistant-collecte.timer` (toutes les 5 min)
    lance `visum collect` (mails + agenda + indexation). Chaque passe a son verrou, son recul sur 429 et ses sections de
-   curseurs (voir « Teams chaque minute »). Dans le créneau (jours ouvrés 8h-20h, heure locale, ou les heures de l'espace du compte) le code lit Microsoft 365, range
+   curseurs (voir « Teams chaque minute »). `visum collect` lit tous les comptes actifs : aucun compte n'a besoin de son
+   propre minuteur ; la passe Teams saute les comptes sans chat (Gmail, IMAP). Les passes de plus de 7 jours sont retirées,
+   sauf celles d'où vient un message et les dernières de chaque lecteur. Dans le créneau (jours ouvrés 8h-20h, heure locale, ou les heures de l'espace du compte) le code lit Microsoft 365, range
    tout en base, applique les règles d'urgence et **ne réveille l'agent que pour 6 motifs** : `owner` (message du titulaire dans
    son chat de notes), `auto_channel`, `urgent`, `topic_to_scope`, `checkpoint` (aux heures de l'horaire de la portée, 8h, 13h et 17h par défaut, seulement s'il y a quelque chose),
    `health`. Hors du créneau 8h-20h, un message **urgent** réveille encore l'agent tant que son espace est ouvert

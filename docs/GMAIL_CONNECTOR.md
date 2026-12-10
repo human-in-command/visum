@@ -49,7 +49,7 @@ Target or filter any space/account/tool from the CLI:
 ```bash
 visum connection --account google-perso
 visum collect --account google-perso
-visum collect                                  # collects all active accounts with per-account error isolation
+visum collect                                  # collects all active accounts with per-account error isolation (the scheduled pass: no timer per account)
 visum agenda list --days 14                   # unified view + cross-calendar pro/personal conflicts
 visum agenda list --category personal --agenda "Family"
 ```
