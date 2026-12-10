@@ -190,7 +190,7 @@ COMMON_WORDS = frozenset((
     "scaleway", "gmail", "google", "spam", "marques", "petit", "support", "parent", "frere", "recouvrement", "barre",
     "github", "barrier", "meet", "messaging", "online", "party", "visum", "human", "command", "code", "copilot",
     "client", "welcome", "product", "activity", "daily", "place", "record", "said", "domaine", "espace", "messager",
-    "resultats", "ferme", "officer", "centre", "quarantine", "store",
+    "resultats", "ferme", "officer", "centre", "quarantine", "store", "search", "live", "console",
     # Function words: a sender display name such as "Updates with ..." must not turn them into a name.
     "with", "from", "your", "this", "that", "have", "will", "about", "into", "avec", "sans", "chez", "vous", "votre",
     # Department words in the display name of a shared mailbox ("Service sécurité", "Équipe informatique").
@@ -253,6 +253,9 @@ class Blacklist:
         for is_service, names in [(False, n) for n in people] + [(True, n) for n in services]:
             ws = set()
             for name in names:
+                # A contact named by a mail address: the words before the "@" only; the domain's words are not part of
+                # a name (the whole address is watched as an address).
+                name = (name or "").split("@", 1)[0] if "@" in (name or "") else name
                 ws.update(w for w in words(normalize(name or "")) if len(w) >= MIN_WORD and not w.isdigit())
             if ws:
                 for w in ws:
