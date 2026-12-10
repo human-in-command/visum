@@ -29,6 +29,9 @@ class GmailCorpsVide(unittest.TestCase):
     def test_alt_de_l_image(self):
         self.assertEqual(gmail.texte_de_html('<p><img src="https://x.test/a.png" alt="Facture 12"></p>'), "Facture 12")
 
+    def test_alt_vide_ne_plante_pas(self):
+        self.assertEqual(gmail.texte_de_html('<p>Salut <img src="a.png" alt=""><img src="b.png"></p>'), "Salut")
+
     def test_html_sans_texte_reste_vide(self):
         self.assertEqual(gmail.texte_de_html('<img src="https://x.test/a.png">'), "")
 
@@ -37,6 +40,10 @@ class ImapCorpsVide(unittest.TestCase):
     def test_texte_vide_cede_au_html(self):
         corps, _, _ = imap.extraire_corps_et_pieces(_mime(" ", "<p>Bonjour</p>"))
         self.assertEqual(corps, "Bonjour")
+
+    def test_alt_vide_ne_plante_pas(self):
+        self.assertEqual(imap._html_vers_texte('<p>Salut <img src="a.png" alt=""></p>'), "Salut")
+        self.assertEqual(imap._html_vers_texte("<img alt='' src='a.png'>"), "")
 
     def test_texte_present_reste_prioritaire(self):
         corps, _, _ = imap.extraire_corps_et_pieces(_mime("Salut", "<p>Autre</p>"))
@@ -51,6 +58,10 @@ class AffichageSansTexte(unittest.TestCase):
         for vide in (None, "", " \n"):
             self.assertTrue(services_etat.sans_texte(vide))
         self.assertFalse(services_etat.sans_texte("Bonjour"))
+
+    def test_champ_en_anglais(self):
+        from assistant import i18n
+        self.assertEqual(i18n.nom_en("keys", "sans_texte"), "no_text")
 
 
 if __name__ == "__main__":

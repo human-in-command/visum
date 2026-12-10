@@ -43,7 +43,7 @@ def _html_vers_texte(source):
     s = _RE_SCRIPT_STYLE.sub("", source or "")
     s = re.sub(r"<br\s*/?>", "\n", s, flags=re.IGNORECASE)
     s = re.sub(r"</(?:p|div|li|tr|h[1-6])>", "\n", s, flags=re.IGNORECASE)
-    s = _RE_IMG_ALT.sub(lambda m: " %s " % (m.group(1) or m.group(2)).strip(), s)      # visum#163
+    s = _RE_IMG_ALT.sub(lambda m: " %s " % (m.group(1) or m.group(2) or "").strip(), s)      # visum#163
     s = _RE_BALISE.sub("", s)
     s = html.unescape(s)
     lignes = [l.rstrip() for l in s.splitlines()]

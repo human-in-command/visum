@@ -51,7 +51,7 @@ class _Texte(HTMLParser):
         elif balise in self.BLOCS:
             self.morceaux.append("\n")
         elif balise == "img" and not self.muet:        # visum#163 : le texte alternatif d'une image fait partie du texte
-            alt = (dict(attrs).get("alt") or "").strip()
+            alt = (dict(attrs).get("alt") or "").strip()      # alt="" ou absent : rien
             if alt:
                 self.morceaux.append(" %s " % alt)
 
