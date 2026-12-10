@@ -579,7 +579,11 @@ def cmd_mail(con, args, ctx, operation):
     # ---- pre-flight
     ligne_pf = None
     if canal is not None and (args.get("preflight") or not args.get("simuler")):
+        # an approval alone (`--approval`) is bound to no text; `verifier_proposition` binds the rest of the mail
+        accord = pfl.ecarts_accord(prop, reponse, parole, demande["verification"], texte, ajouts=bool(infos)) \
+            if operation == "repondre" else None
         ligne_pf, refus_pf = sp.verifier(con, args.get("preflight"), {
+            "accord": accord,
             "action": "mail", "canal_id": canal["id"], "compte_id": canal.get("compte_id"),
             "espace_id": canal.get("espace_id"),
             "texte_sha256": pfl.hash_texte(texte), "destinataires_ids": [],

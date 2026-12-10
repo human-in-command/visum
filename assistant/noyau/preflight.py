@@ -9,7 +9,7 @@ import hashlib
 from datetime import timedelta
 
 from .. import i18n
-from . import echanges as ech, emetteur, temps
+from . import echanges as ech, emetteur, regles, temps
 
 DUREE_MINUTES = 20
 ACTIONS = ("message", "mail", "agenda", "reaction")
@@ -142,13 +142,55 @@ def valider_declaration(d):
     return erreurs, avertissements
 
 
-def controler_engagement(engagement, mandat_engagement):
-    """Refus (liste) d'un engagement « oui » sans mandat qui le porte. `mandat_engagement` : vrai si un mandat actif
-    correspondant au contexte a `engagement` vrai (hors règle gagnante `jamais`)."""
-    if engagement == "oui" and not mandat_engagement:
-        return [{"code": "engagement_sans_mandat", "regle": i18n.t("preflight.engagement_regle"),
-                 "raison": i18n.t("preflight.engagement_sans_mandat")}]
-    return []
+def controler_engagement(engagement, mandat_engagement, accord=None):
+    """Refus (liste) d'un engagement « oui » que rien n'autorise. Deux choses l'autorisent :
+    `mandat_engagement`, vrai si un mandat actif correspondant au contexte a `engagement` vrai (hors règle gagnante
+    `jamais`) ; `accord`, celui du titulaire sur cet envoi précis (`ecarts_accord`) : une liste vide le couvre, une liste
+    d'écarts non, None (l'appelant n'en parle pas : réaction, agenda) non plus."""
+    if engagement != "oui" or mandat_engagement or accord == []:
+        return []
+    raison = i18n.t("preflight.engagement_sans_mandat")
+    if accord:
+        raison += " " + i18n.t("preflight.engagement_ecarts", ecarts=i18n.sep_liste().join(
+            i18n.t("preflight.engagement_ecart_" + e) for e in accord))
+    return [{"code": "engagement_sans_mandat", "regle": i18n.t("preflight.engagement_regle"), "raison": raison}]
+
+
+def engagement_sur_accord(action, envoi, operation_mail=None):
+    """Un texte qui engage peut-il se préparer sans mandat, dans l'attente de l'accord du titulaire ? Un message, ou la
+    réponse à un mail : ce qu'une proposition porte, mot pour mot. Jamais en mode `jamais`, ni pour une réaction, l'agenda,
+    un nouveau mail ou un transfert (pur)."""
+    return envoi != "jamais" and (action == "message" or (action == "mail" and operation_mail == "repondre"))
+
+
+def _noms(texte):
+    return sorted(x.strip() for x in (texte or "").split(",") if x.strip())
+
+
+REPONSES_ACCORD = ("valide_tel_quel", "corrige")     # the only answers that agree to a text
+
+
+def ecarts_accord(proposition, reponse, parole, verification, texte, destinataires=None, ajouts=False,
+                  membres_lies=True):
+    """Ce qui manque pour que l'accord du titulaire couvre cet envoi-ci (codes) ; vide = il le couvre (pur).
+
+    proposition, reponse, parole : les lignes en base (ou None) ; verification : `[approval] verify` ; texte : celui qui
+    part ; destinataires : les noms d'aujourd'hui, comparés à ceux de la proposition (None : liés par ailleurs) ;
+    ajouts : quelque chose part que la proposition ne montre pas (image) ; membres_lies : les membres d'un groupe sont
+    tenus par une garde ou par le pre-flight confirmé."""
+    etat = proposition and {"etat": proposition.get("etat"), "reponse": reponse and reponse.get("reponse")}
+    if not reponse or reponse.get("reponse") not in REPONSES_ACCORD or not regles.proposition_validee(etat, parole, verification):
+        return ["accord"]
+    sortie = []
+    if normaliser_texte(reponse.get("texte_final") or proposition.get("texte")) != normaliser_texte(texte):
+        sortie.append("texte")
+    if destinataires is not None and _noms(proposition.get("destinataires")) != _noms(destinataires):
+        sortie.append("destinataires")
+    if ajouts:
+        sortie.append("ajouts")
+    if not membres_lies:
+        sortie.append("membres")
+    return sortie
 
 
 def _refus(code, raison, regle="pre-flight"):
@@ -160,7 +202,7 @@ def verifier_consommation(preflight, demande, maintenant):
 
     preflight : ligne `preflight` (destinataires déjà décodés en liste de {personne_id, nom}) ou None.
     demande   : {action, canal_id, texte_sha256, destinataires_ids (réels, le titulaire exclu), ignorer_ids (le titulaire),
-                 message_id, mandat_engagement}."""
+                 message_id, mandat_engagement, accord (`ecarts_accord`, absent = aucun accord du titulaire)}."""
     if not preflight:
         return [_refus("preflight_absent", i18n.t("preflight.absent"))]
     refus = []
@@ -207,8 +249,8 @@ def verifier_consommation(preflight, demande, maintenant):
             and empreinte_confirmee != demande["empreinte_membres"]:       # groupe sans garde
         refus.append(_refus("preflight_membres_differents", i18n.t("preflight.membres_differents"),
                             i18n.t("regles.regle_membres_preflight")))
-    # ceinture et bretelles : un engagement « oui » n'est jamais consommé sans mandat qui le porte
-    refus += controler_engagement(preflight.get("engagement"), demande.get("mandat_engagement"))
+    # ceinture et bretelles : un engagement « oui » n'est jamais consommé sans mandat qui le porte, ni accord du titulaire
+    refus += controler_engagement(preflight.get("engagement"), demande.get("mandat_engagement"), demande.get("accord"))
     return refus
 
 
