@@ -97,6 +97,22 @@ class TestListeNoire(unittest.TestCase):
         bl = lg.Blacklist(people=[["Service sécurité Zorblat"]])               # fictif : boîte partagée
         self.assertEqual(lg.check_line("Contrôle de sécurité avant l'envoi.", bl), set())
 
+    def test_contact_nomme_par_une_adresse(self):
+        # A contact whose name is a mail address: only the words before the "@" are a name; a word of the domain is not.
+        bl = lg.Blacklist(people=[["zorblat.quenfa@live.example"]])
+        self.assertEqual(lg.check_line("a live demo", bl), set())
+        self.assertEqual(lg.check_line("Zorblat", bl), {"person"})
+        self.assertEqual(lg.check_line("quenfa", bl), {"person"})
+        self.assertEqual(lg.check_line("zorblat.quenfa", bl), {"person"})
+
+    def test_mot_courant_dans_un_nom_de_plusieurs_mots(self):
+        # "search", "live" and "console" are ordinary words: alone they name nobody, next to another word of the name they do.
+        for mot in ("search", "live", "console"):
+            bl = lg.Blacklist(people=[["Zorblat %s" % mot.capitalize()]])
+            self.assertEqual(lg.check_line("the %s box" % mot, bl), set(), mot)
+            self.assertEqual(lg.check_line("Zorblat", bl), {"person"}, mot)
+            self.assertEqual(lg.check_line("Zorblat %s" % mot, bl), {"person"}, mot)
+
     def test_nom_de_service(self):
         adresse = "no-reply@mail.orchardledger.example"
         membres = [("Orchard Ledger", adresse)]
