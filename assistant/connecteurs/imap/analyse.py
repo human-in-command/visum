@@ -36,10 +36,14 @@ def domaine_interne(adresse):
     return None if dom in DOMAINES_PUBLICS else dom
 
 
+_RE_IMG_ALT = re.compile(r"""<img\b[^>]*?\balt\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>""", re.I | re.S)
+
+
 def _html_vers_texte(source):
     s = _RE_SCRIPT_STYLE.sub("", source or "")
     s = re.sub(r"<br\s*/?>", "\n", s, flags=re.IGNORECASE)
     s = re.sub(r"</(?:p|div|li|tr|h[1-6])>", "\n", s, flags=re.IGNORECASE)
+    s = _RE_IMG_ALT.sub(lambda m: " %s " % (m.group(1) or m.group(2) or "").strip(), s)      # visum#163
     s = _RE_BALISE.sub("", s)
     s = html.unescape(s)
     lignes = [l.rstrip() for l in s.splitlines()]
@@ -182,12 +186,9 @@ def extraire_corps_et_pieces(msg):
         else:
             textes_plain.append(texte)
 
-    if textes_plain:
-        corps = "\n\n".join(t.strip() for t in textes_plain if t.strip())
-    elif textes_html:
-        corps = "\n\n".join(_html_vers_texte(h) for h in textes_html if h.strip())
-    else:
-        corps = ""
+    corps = "\n\n".join(t.strip() for t in textes_plain if t.strip())
+    if not corps:       # visum#163 : une partie texte vide cède la place au HTML
+        corps = "\n\n".join(t for t in (_html_vers_texte(h) for h in textes_html if h.strip()) if t)
     return corps[:CORPS_MAX], pieces_meta, pieces_data
 
 

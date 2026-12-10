@@ -1469,6 +1469,8 @@
   "msg.services_etat.no_graph_id": "this message has no Graph identifier: cannot re-read it",
   "msg.services_etat.not_found_in_graph": "message not found in Graph (deleted or outside the window)",
   "msg.services_etat.nothing_to_qualify": "nothing to qualify: give --status, --topic, --case and/or --retry",
+  "msg.services_etat.no_text_stored": "No text is stored for this message; `--fresh` re-reads it from the source.",
+  "msg.services_etat.no_text_source": "No text found at the source.",
   "msg.services_etat.owner_not_in_recipients": "The owner is not recorded among this mail's recipients: for a collected mail (19/10/2026) this is a gap in the database, NOT proof that they are not in To or Cc; `{prog} message show --fresh` re-reads the header from the source.",
   "msg.services_etat.read_attachment_cmd": "`{prog} attachment read {id}`",
   "msg.services_etat.read_only_checkpoint": "nothing is marked or advanced: `{prog} checkpoint close` (or `{prog} wakeup close N`) closes the checkpoint",
