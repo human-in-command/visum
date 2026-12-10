@@ -402,7 +402,7 @@ COMMANDES = [
     {"nom": "rule rattacher", "aide": "change when a rule matters and what it concerns (each axis given is replaced)",
      "args": [("id", {"type": int}), _moment_arg(), *_cibles_args(), _JUSQU_A, _RANG,
               ("--vider", {"action": "append", "choices": tuple(EFFACABLES), "help": "empty this, repeatable"}),
-              ("--parole", {"help": "the owner's approval, to change the end of a rule they stated"})],
+              ("--parole", {"help": "the owner's approval, to change the end of a rule they stated: where and when they said it"})],
      "fn": cmd_rattacher},
     {"nom": "rule retirer", "aide": "remove a rule (owner's approval required when they stated it; nothing is deleted)",
      "args": [("id", {"type": int}), ("--raison", {}), _PAROLE], "fn": cmd_retirer},

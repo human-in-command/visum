@@ -2044,7 +2044,7 @@
   "arg.rule lister.toutes": "avec les retirées et les finies",
   "arg.rule lister.limite": "au plus N règles (défaut : toutes)",
   "arg.rule rattacher.vider": "vide ceci, répétable",
-  "arg.rule rattacher.parole": "la parole du titulaire, pour changer la fin d'une règle qu'il a dite",
+  "arg.rule rattacher.parole": "la parole du titulaire, pour changer la fin d'une règle qu'il a dite : où et quand il l'a dit",
   "arg.rule retirer.parole": "la parole du titulaire : où et quand il l'a dit",
   "msg.services_rule.not_found": "règle #{id} introuvable",
   "msg.services_rule.already_removed": "règle #{id} déjà retirée ou remplacée",

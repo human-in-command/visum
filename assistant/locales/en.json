@@ -2044,7 +2044,7 @@
   "arg.rule lister.toutes": "removed and ended ones too",
   "arg.rule lister.limite": "at most N rules (default: all)",
   "arg.rule rattacher.vider": "empty this, repeatable",
-  "arg.rule rattacher.parole": "the owner's approval, to change the end of a rule they stated",
+  "arg.rule rattacher.parole": "the owner's approval, to change the end of a rule they stated: where and when they said it",
   "arg.rule retirer.parole": "the owner's approval: where and when they said it",
   "msg.services_rule.not_found": "rule #{id} not found",
   "msg.services_rule.already_removed": "rule #{id} is already removed or replaced",
