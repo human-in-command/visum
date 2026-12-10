@@ -14,7 +14,7 @@ import re
 import sqlite3
 from datetime import timedelta
 
-from . import i18n, notification, paroles, plateforme, services_preflight as sp, services_regles as sr, services_style as ss
+from . import coupure, i18n, notification, paroles, plateforme, services_preflight as sp, services_regles as sr, services_style as ss
 from .connecteurs import registre
 from .connecteurs.base import ErreurConnecteur, ErreurEnvoiIncertain
 from .erreurs import ErreurExterne, ErreurUsage, Refus
@@ -541,9 +541,9 @@ def cmd_proposition_lister(con, args, ctx):
     if args.get("message"):
         cond.append("pr.message_id=?")
         p.append(args["message"])
-    rows = depot.tous(con, sql + (" WHERE " + " AND ".join(cond) if cond else "") + " ORDER BY pr.id DESC LIMIT ?",
-                      p + [args.get("limite") or 30])
-    return {"propositions": rows, "total": len(rows)}
+    ou = " WHERE " + " AND ".join(cond) if cond else ""
+    rows = depot.tous(con, sql + ou + " ORDER BY pr.id DESC LIMIT ?", p + [coupure.limite_sql(args, 30)])
+    return {"propositions": rows, **coupure.signaler(con, ctx, len(rows), "proposition pr" + ou, p)}
 
 
 def cmd_proposition_voir(con, args, ctx):
@@ -1073,8 +1073,11 @@ def cmd_registre_voir(con, args, ctx):
       FROM v_registre r LEFT JOIN personne pe ON pe.id=r.personne_id LEFT JOIN sujet s ON s.id=r.sujet_id
       LEFT JOIN canal c ON c.id=r.canal_id LEFT JOIN proposition pr ON pr.id=r.proposition_id
       %s ORDER BY r.proposition_id DESC LIMIT ?""" % ("WHERE " + " AND ".join(cond) if cond else ""),
-                      p + [args.get("limite") or 30])
-    return {"lignes": rows, "total": len(rows)}
+                      p + [coupure.limite_sql(args, 30)])
+    info = coupure.signaler(con, ctx, len(rows), "v_registre r LEFT JOIN personne pe ON pe.id=r.personne_id "
+                            "LEFT JOIN sujet s ON s.id=r.sujet_id LEFT JOIN canal c ON c.id=r.canal_id "
+                            + ("WHERE " + " AND ".join(cond) if cond else ""), p)
+    return {"lignes": rows, **info}
 
 
 def cmd_registre_bilan(con, args, ctx):
