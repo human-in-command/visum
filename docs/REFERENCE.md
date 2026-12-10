@@ -318,7 +318,7 @@ One block, `to_know`, says what to have in mind before acting. Read-only; a part
 | Part | What it holds |
 | :--- | :--- |
 | `people` | Function, organisation, trust, what the owner said (`instructions` word for word, `stated_facts`), `uncertain_facts`, the latest note. Five at most, the author first. |
-| `rules` | Every rule attached to the situation, then seven general ones. |
+| `rules` | Every rule attached to the situation, then seven general ones: their number and text (`rule show` for the rest). |
 | `state` | `already_replied` (after this message, in the same conversation), `open_proposal`, `last_exchange`, `next_meeting` (within seven days). |
 | `maybe_forgotten` | No topic (with the ones already seen with this person or conversation), unread files, no ticket noted although the topic has a tracker project. Topic and ticket: only for a message from someone else. |
 | `to_verify` | One line of upkeep at most, about a rule just shown (see [Keeping the rules in order](#keeping-the-rules-in-order)). |
@@ -328,14 +328,16 @@ An empty part is left out. `cut_parts` says what was cut, with the command that 
 
 | Command | Moments of the rules | What it returns |
 | :--- | :--- | :--- |
-| `brief` | `writing`, or `--moment` | `to_know`, and `recent_messages` |
+| `brief` | `writing`, or `--moment`; `writing` too for the rules of a known topic | `to_know`, in short (everything about the first person, only who the others are and the owner's `instructions` about them; nothing said twice), `recent_messages`, and `meeting_at_stake` when a rule of the moment `meeting` holds here |
 | `wakeup show` | `message_received` | `to_know` per conversation, without `maybe_useful` |
 | `propose` | `writing`, `owner_card` | `to_know`, and `card`: the message received word for word, then the proposed reply, ready to show the owner |
 | `preflight open` | `writing`; `meeting` too for the calendar | `to_know`, with the rules still to sort |
-| `message qualify --topic` | `message_received` | `rules` of the topic, and `project_agent` |
+| `message qualify --topic` | `message_received`, `writing` | `rules` of the topic, and `project_agent` |
 | `message qualify --status closed\|ignored`, `wakeup close` | `closing` | `rules`; `what_is_left` when the topic has a tracker project and no ticket is noted (not for the owner's own messages, nor ignored ones) |
 | `proposal decide`, corrected or refused | | `rules_shown` for this proposal, and the question to ask oneself |
 | `welcome` | `resuming` | `rules`, and `rules_to_sort`, their number |
+
+`context message` is for digging: the whole text, ten messages, the person's card, the last three replies and log entries (their first words; `log list` for the rest). It gives no rules, and points to `brief`.
 
 The table `rule_shown` (migration 38) records each rule shown: the moment, the date, the proposal if there is one. Only commands that write anyway record it: never `brief`, nor a second `wakeup show`.
 
