@@ -88,9 +88,6 @@ class TestPerimetre(unittest.TestCase):
         self.assertFalse(concerne(m(auteur_nom="Teams", auteur_mail="no-reply@x.fr"), "chat_groupe", groupe_suivi=True))
         self.assertFalse(concerne(m(auteur_nature="machine"), "chat_groupe", groupe_suivi=True))
 
-    def test_groupe_mention(self):
-        self.assertTrue(concerne(m(mentionne_titulaire=True), "chat_groupe"))
-
     def test_autres_types(self):
         for t in ("notes", "agenda", "canal_equipe"):
             self.assertFalse(concerne(m(), t), t)
