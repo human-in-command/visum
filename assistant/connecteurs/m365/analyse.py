@@ -597,10 +597,11 @@ def analyser_canal(raw, moi=None):
 
 
 def _mentionne_moi(mentions, moi):
-    """`mentions` d'un chatMessage Graph (`mentioned.user.id`) : le titulaire est-il mentionné nommément ? (lot N12)"""
-    if not (moi and moi.get("compte_id")):
-        return False
-    return any(((m.get("mentioned") or {}).get("user") or {}).get("id") == moi["compte_id"] for m in mentions or [])
+    """`mentions` d'un chatMessage Graph (`mentioned.user.id`) : le titulaire est-il mentionné nommément ? (lot N12)
+    None (on ne sait pas) sans le champ (aperçu `lastMessagePreview`) ou sans l'identité du titulaire (visum#175)."""
+    if mentions is None or not (moi and moi.get("compte_id")):
+        return None
+    return any(((m.get("mentioned") or {}).get("user") or {}).get("id") == moi["compte_id"] for m in mentions)
 
 
 def analyser_message_chat(raw, chat_ref, moi=None, reply_to_id=None):

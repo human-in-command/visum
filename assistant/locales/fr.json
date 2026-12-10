@@ -757,6 +757,7 @@
   "msg.regles.reactive_minutes_range": "--minutes : de 1 à {max} (défaut {defaut})",
   "msg.regles.wakeup_auto_channel": "message(s) à traiter dans un canal couvert par un mandat automatique",
   "msg.regles.wakeup_checkpoint": "point de {point} : {parts}",
+  "msg.regles.wakeup_already_seen": " ; {n} message(s) déjà vu(s) encore ouvert(s)",
   "msg.regles.wakeup_detail": "{n} {libelle} ({canaux} discussion(s))",
   "msg.regles.wakeup_incoming": "message(s) entrant(s) à voir",
   "msg.regles.wakeup_owner_notes": "message(s) du titulaire dans le chat de notes",

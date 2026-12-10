@@ -959,7 +959,7 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
     # visum#26 : seuls `urgent` et `follow` gardent les réveils ; `checkpoint`, `watch` et `mute` ne réveillent plus
     reveille = niveau is None or suivi.reveille(niveau)
     entrant = False
-    # visum#134 : dans un groupe, la règle tranche seule ; sans règle, une mention du titulaire réveille toujours
+    # visum#134, #175 : dans un groupe, une mention du titulaire réveille sans règle, et sous une règle `checkpoint`
     candidat = reveille or suivi.reveille(niveau, canal_type, m.get("mentionne_titulaire"))
     if lot.get("message_entrant_actif") and not de_titulaire and candidat:
         entrant = regles.message_entrant_concerne(
@@ -1576,16 +1576,26 @@ def _messages_reportes(con):
     return sortie
 
 
+def messages_vus(con, ids, avant=None):
+    """Those of `ids` already in an acknowledged wake-up (visum#175); `avant`: only wake-ups before this one."""
+    ids = list(ids)
+    return {r["message_id"] for r in depot.tous(con, """SELECT DISTINCT rm.message_id FROM reveil_message rm
+        JOIN reveil r ON r.id=rm.reveil_id WHERE r.pris_en_compte_le IS NOT NULL AND (? IS NULL OR r.id<?)
+        AND rm.message_id IN (%s)""" % ",".join("?" * len(ids)), [avant, avant] + ids)} if ids else set()
+
+
 def _rafales(con, infos):
-    """{canal_id: [{"id","recu_le"}]} : la rafale (messages d'autrui actifs depuis la dernière réponse du titulaire ou de
-    l'agent) des discussions qui ont un candidat de réveil. Le chat de notes n'en a pas (réveil immédiat)."""
+    """{canal_id: [{"id","recu_le","vu"}]} : la rafale (messages d'autrui actifs depuis la dernière réponse du titulaire ou de
+    l'agent) des discussions qui ont un candidat de réveil. Le chat de notes n'en a pas (réveil immédiat). `vu` : déjà dans
+    un réveil pris en compte (visum#175)."""
     sortie = {}
     for cid in {i["canal_id"] for i in infos if not i.get("notes_titulaire")}:
         lignes = depot.tous(con, "SELECT id, recu_le, emetteur, de_titulaire, statut, auteur_personne_id FROM message "
                                  "WHERE canal_id=? ORDER BY recu_le DESC, id DESC LIMIT 200", (cid,))
         ids = regles.rafale(lignes)
         par_id = {l["id"]: l for l in lignes}
-        sortie[cid] = [{"id": i, "recu_le": par_id[i]["recu_le"]} for i in ids]
+        vus = messages_vus(con, ids)
+        sortie[cid] = [{"id": i, "recu_le": par_id[i]["recu_le"], "vu": i in vus} for i in ids]
     return sortie
 
 

@@ -24,7 +24,7 @@
 
 - Each message has a **level** (`--why ID` gives `level` and the `rule` that set it): `urgent` and `follow` wake you, `checkpoint` waits for the next checkpoint, `watch` goes to `to_read`, `mute` is only counted. Collection keeps everything: a muted message is still in memory and search.
 - **Propose a rule, never set one alone**: `visum follow set` needs the account holder's approval. Propose it when they say so ("never this shop", "this team on watch", "my personal mailbox: real people only"), with the narrowest axis that fits: a sender before a domain, a domain before an account.
-- **An undecided group**: `groups_to_decide` (in `welcome`, and at the first wake-up of a group) and `group_to_decide` (in `message show`) name the active groups with no rule. Ask the account holder, one group at a time, what they want to see of it, then run the command given, with their approval. Even "leave it as it is" is a decision: set `watch`. Until then, a group they write in wakes you, and a mention of them always does.
+- **An undecided group**: `groups_to_decide` (in `welcome`, and at the first wake-up of a group) and `group_to_decide` (in `message show`) name the active groups with no rule. Ask the account holder, one group at a time, what they want to see of it, then run the command given, with their approval. Even "leave it as it is" is a decision: set `watch`. Until then, a group they write in wakes you, and a mention of them always does. A mention also wakes you under a `checkpoint` rule, never under `watch` or `mute`.
 - **A group never read**: when a group conversation stays unread through three checkpoints in a row, propose `watch`; a `watch` group still unread after that, propose `mute`. Give the count and the rule you would write.
 
 ## Checkpoints per scope
@@ -52,7 +52,7 @@
 
 ## Read at the source, never from summaries
 
-- The code **signals** ("wake N: reason"), the agent **reads everything at the source**: `visum wakeup show N` returns the full text. Never reply from a preview or summary — that is how you miss a language, a location, or a date.
+- The code **signals** ("wake N: reason"), the agent **reads everything at the source**: `visum wakeup show N` returns the full text. Never reply from a preview or summary — that is how you miss a language, a location, or a date. A wake carries the new messages; `earlier_open_messages` counts those you already saw that are still open in the same conversation (`visum to-handle` lists them).
 - **Dig before proposing**: `visum context message ID` (thread, contact card, topic, decisions, mandates, past sends), `visum attachment read ID`. A complete reply is well-researched, not long.
 - Snippets from `search` and pre-flight are **indicative**: check `message show` before quoting.
 - Local `search` and `exchanges` only cover collected history (`covered_since` in `collection state`, or the `coverage` block): before that date, query the source (`visum mail search`).
