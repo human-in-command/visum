@@ -37,6 +37,8 @@ ce que le connecteur sait faire (absent = la commande qui en a besoin le dit, `r
     domaine_interne() -> str | None: domaine « interne » (défaut : celui du compte ;
                                                                    None pour une boîte grand public)
     chercher_mails(requete, top) -> [Message]                      recherche à la source (`mail chercher`)
+    SOCIAL_NETWORK = True                                          ses conversations sont un réseau social, pas une
+                                                                   messagerie : un premier contact n'y réveille pas (#165)
     CHATS = False                                                  pas de chat à lire : pas de passe `collect --teams`
     FILTRE_AGENDAS = True                                          `lire_agenda`, `lire_evenement` prennent `filtre` (agendas)
     BROUILLONS = True, `envoyer=False` des écritures de mail       brouillon relu sans envoi (`mail … --brouillon`)

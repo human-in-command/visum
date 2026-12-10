@@ -110,12 +110,72 @@ class TestCodeDefaults(unittest.TestCase):
         self.assertEqual(self.defaut(canal_type="conversation_mail", role_titulaire="cc"), "watch")
         self.assertEqual(self.defaut(canal_type="chat_groupe", titulaire_participe=False), "watch")
         self.assertEqual(self.defaut(canal_type="chat_groupe", titulaire_participe=True), "follow")
-        self.assertEqual(self.defaut(connu=False), "checkpoint")                          # unknown, directly
+        self.assertEqual(self.defaut(connu=False), "follow")                              # unknown, one to one chat (#165)
+        self.assertEqual(self.defaut(connu=False, canal_type="conversation_mail"), "checkpoint")   # unknown, a mail
         self.assertEqual(self.defaut(connu=False, automate=True), "mute")
         self.assertEqual(self.defaut(connu=True, auteur_nature="liste"), "mute")
         self.assertEqual(self.defaut(connu=False, source_class="other"), "mute")          # a promotion
         self.assertEqual(self.defaut(connu=True, source_class="other"), "follow")
         self.assertEqual(self.defaut(connu=False, canal_type="conversation_mail", role_titulaire="cc"), "mute")
+
+
+class TestChannelKinds(unittest.TestCase):
+    """visum#165: the first contact default depends on the kind of channel; collection and triage agree."""
+
+    def test_the_kind_of_a_channel(self):
+        for tipo, genre in (("chat_1a1", "instant_messaging"), ("chat_groupe", "instant_messaging"),
+                            ("canal_equipe", "instant_messaging"), ("conversation_mail", "mailbox"),
+                            ("agenda", "calendar"), ("notes", None)):
+            self.assertEqual(suivi.genre(tipo), genre, tipo)
+        self.assertEqual(suivi.genre("chat_1a1", True), "social_network")
+        self.assertEqual(suivi.genre("conversation_mail", True), "social_network")
+        self.assertEqual(suivi.genre("agenda", True), "calendar")
+
+    def test_a_first_contact_by_kind(self):
+        d = lambda **kw: suivi.niveau_defaut(dict({"connu": False, "auteur_nature": "humain"}, **kw))
+        self.assertEqual(d(canal_type="chat_1a1"), "follow")
+        self.assertEqual(d(canal_type="chat_1a1", reseau_social=True), "checkpoint")
+        self.assertEqual(d(canal_type="conversation_mail", role_titulaire="to"), "checkpoint")
+        self.assertEqual(d(canal_type="chat_groupe", titulaire_participe=True), "checkpoint")      # groups unchanged
+        self.assertEqual(d(canal_type="chat_groupe", titulaire_participe=False), "mute")
+        self.assertEqual(d(canal_type="chat_1a1", automate=True), "mute")                          # never wakes
+        self.assertEqual(d(canal_type="chat_1a1", auteur_nature="machine"), "mute")
+        self.assertIn(d(canal_type="chat_1a1"), suivi.REVEILLENT)
+
+    def test_triage_gives_the_level_collection_gives(self):
+        etat = lambda tipo, **ctx: triage.processing_state(
+            {"id": 1, "statut": "nouveau", "statut_par": "code", "emetteur": "autrui", "de_titulaire": 0,
+             "auteur_personne_id": KOFI, "auteur_nom": "Kofi", "auteur_mail": "kofi@example.com",
+             "auteur_nature": "humain", "urgence": "aucune", "recu_le": "2026-12-08T10:00:00Z"}, (),
+            dict({"canal_type": tipo, "connus": {NADIA}, "titulaire_participe": True}, **ctx))
+        for tipo, social in (("chat_1a1", False), ("chat_1a1", True), ("conversation_mail", False),
+                             ("chat_groupe", False)):
+            e = etat(tipo, reseau_social=social)
+            attendu = suivi.niveau_defaut({"connu": False, "canal_type": tipo, "reseau_social": social,
+                                           "titulaire_participe": True})
+            self.assertEqual((e["state"], e["cause"], e["level"]), ("to_handle", "first_contact", attendu))
+
+    def test_a_rule_on_a_kind(self):
+        regle = {"id": 1, "axe": "source_type", "cible": "instant_messaging", "niveau": "mute"}
+        self.assertTrue(suivi.touche(regle, _m(canal_type="chat_1a1")))
+        self.assertTrue(suivi.touche(regle, _m(canal_type="canal_equipe")))
+        self.assertFalse(suivi.touche(regle, _m(canal_type="conversation_mail")))
+        self.assertFalse(suivi.touche(regle, _m(canal_type="chat_1a1", reseau_social=True)))
+        social = {"id": 2, "axe": "source_type", "cible": "social_network", "niveau": "mute"}
+        self.assertTrue(suivi.touche(social, _m(canal_type="chat_1a1", reseau_social=True)))
+        self.assertIn("calendar", suivi.TYPES_SOURCE)
+
+    def test_a_narrow_value_comes_before_the_kind(self):
+        genre = {"id": 1, "axe": "source_type", "cible": "instant_messaging", "niveau": "mute"}
+        etroit = {"id": 2, "axe": "source_type", "cible": "chat_1a1", "niveau": "follow"}
+        for ordre in ([genre, etroit], [etroit, genre]):
+            r = suivi.resoudre(ordre, _m(canal_type="chat_1a1"), "checkpoint")
+            self.assertEqual((r["niveau"], r["regle"]["id"]), ("follow", 2))
+        r = suivi.resoudre([genre, etroit], _m(canal_type="chat_groupe"), "checkpoint")
+        self.assertEqual(r["niveau"], "mute")
+        # a more specific axis still wins over any source_type
+        domaine = {"id": 3, "axe": "domain", "cible": "shop.example", "niveau": "watch"}
+        self.assertEqual(suivi.resoudre([etroit, domaine], _m(canal_type="chat_1a1"), None)["niveau"], "watch")
 
 
 class TestUrgencyRulesCopy(unittest.TestCase):
@@ -231,6 +291,8 @@ class TestStateOfALevel(unittest.TestCase):
         e = self.etat()
         self.assertEqual((e["state"], e["cause"], e["level"], e["rule"]), ("to_handle", "known_sender", "follow", None))
         e = self.etat({"auteur_personne_id": KOFI})
+        self.assertEqual((e["cause"], e["level"]), ("first_contact", "follow"))      # one to one chat (visum#165)
+        e = self.etat({"auteur_personne_id": KOFI}, canal_type="conversation_mail")
         self.assertEqual((e["cause"], e["level"]), ("first_contact", "checkpoint"))
         e = self.etat({"auteur_nature": "machine"})
         self.assertEqual((e["state"], e["level"]), ("informational", "mute"))

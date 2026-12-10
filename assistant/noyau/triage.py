@@ -162,17 +162,17 @@ def _etat_attendu(message, context):
     if regles.reponse_reunion_nue(dict(message, canal_type=context.get("canal_type"))):
         return _etat(INFORMATIF, "meeting_response")
     niveau, regle = context.get("niveau"), context.get("regle_suivi")
-    suivi = {"level": niveau, "rule": regle} if niveau else {}
+    trace_suivi = {"level": niveau, "rule": regle} if niveau else {}
     # 4. urgency: a stored urgency, or an `urgent` follow-up rule (urgent always wins, on any axis)
     if message.get("urgence") in ("immediate", "point") or niveau == "urgent":
         if niveau != "urgent":          # the urgency stored at collection, whatever rule applies now
-            suivi = {"level": "urgent" if message.get("urgence") == "immediate" else "checkpoint",
+            trace_suivi = {"level": "urgent" if message.get("urgence") == "immediate" else "checkpoint",
                      "rule": context.get("regle_urgence")}      # the rule recorded then, if any (visum#137)
-        return _etat(A_TRAITER, "urgent", **suivi)
+        return _etat(A_TRAITER, "urgent", **trace_suivi)
     # 5. a follow-up rule (visum#26): the most specific rule wins over the code defaults below
     if niveau in NIVEAU_ETAT:
         etat, cause = NIVEAU_ETAT[niveau]
-        return _etat(etat, cause, **suivi)
+        return _etat(etat, cause, **trace_suivi)
     # 6. the code defaults, from the most quiet: informational (mute), to_read (watch), to_handle (checkpoint, follow)
     connu = message.get("auteur_personne_id") is not None and message["auteur_personne_id"] in (context.get("connus") or ())
     groupe_muet = context.get("canal_type") in CANAUX_GROUPE and not context.get("titulaire_participe")
@@ -192,7 +192,13 @@ def _etat_attendu(message, context):
         return _defaut(A_LIRE, "group_owner_silent")
     if statut == "a_lire":
         return _defaut(A_LIRE, "to_read")
-    return _defaut(A_TRAITER, "known_sender" if connu else "first_contact")
+    if connu:
+        return _defaut(A_TRAITER, "known_sender")
+    # the level of a first contact is the collection's (visum#165): one function decides both
+    niveau = suivi.niveau_defaut({"connu": False, "canal_type": context.get("canal_type"),
+                                  "titulaire_participe": context.get("titulaire_participe"),
+                                  "reseau_social": context.get("reseau_social")})
+    return _defaut(A_TRAITER, "first_contact", niveau)
 
 
 # visum#26: the state a follow-up rule's level gives, and the level each code default stands for
@@ -201,8 +207,8 @@ NIVEAU_ETAT = {"mute": (INFORMATIF, "mute"), "watch": (A_LIRE, "watch"), "checkp
 NIVEAU_DEFAUT = {A_TRAITER: "follow", A_LIRE: "watch", INFORMATIF: "mute"}
 
 
-def _defaut(state, cause):
-    niveau = "checkpoint" if cause == "first_contact" else NIVEAU_DEFAUT[state]
+def _defaut(state, cause, niveau=None):
+    niveau = niveau or ("checkpoint" if cause == "first_contact" else NIVEAU_DEFAUT[state])
     return _etat(state, cause, level=niveau, rule=None)
 
 

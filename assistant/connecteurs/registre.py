@@ -124,6 +124,17 @@ def libelle_capacite(nom):
     return i18n.t_ou("label.capacite." + nom, None) or i18n.t("label.capacite.defaut")
 
 
+def reseau_social(systeme):
+    """Le connecteur de ce système se déclare-t-il réseau social (attribut de module `SOCIAL_NETWORK = True`,
+    visum#165) ? Faux s'il ne se charge pas : le type du canal décide alors seul."""
+    if not systeme:
+        return False
+    try:
+        return bool(getattr(charger(systeme), "SOCIAL_NETWORK", False))
+    except Exception:       # noqa: BLE001 : un connecteur absent ne change pas le niveau par défaut
+        return False
+
+
 def capacite(nom, connecteur=None):
     """La fonction ou la valeur `nom` du connecteur demandé (actif par défaut) ; refus clair s'il ne sait pas le faire."""
     mod = charger(connecteur) if isinstance(connecteur, str) else (connecteur or actif())
