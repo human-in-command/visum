@@ -1,6 +1,6 @@
 # Visum
 
-> Visum is a local-first command-line tool: a memory that teaches any AI agent how to deal with your people (who they are, how you write to each, what you promised), and a gate in code that checks every message before it leaves. The owner's visa is required before any send. Visum contains no model; your own agent drafts.
+> Visum is a local-first command-line tool: a memory that teaches any AI agent how to deal with your people (who they are, how you write to each, what you promised), and a gate in code that checks every message before it leaves. Every send needs the owner's consent, or a mandate the owner has granted. Visum contains no model; your own agent drafts.
 
 - Open source, AGPL-3.0. Runs on your machine (Linux, macOS, Windows); no hosted service.
 - Connectors: Microsoft 365, Gmail and IMAP.
