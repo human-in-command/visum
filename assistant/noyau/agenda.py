@@ -135,6 +135,74 @@ def a_relire(ligne, maintenant_iso, jours=JOURS_COLLECTE, validite_min=VALIDITE_
     return not vu or (temps.analyser(maintenant_iso) - temps.analyser(vu)).total_seconds() > validite_min * 60
 
 
+# --- a meeting that someone else moves or cancels (visum#167)
+RELECTURES_PAR_PASSE = 10       # vanished meetings read again by id, per pass
+ABSENCE_JOURS = 7               # a meeting last seen before that is an old story
+RELECTURE_HEURES = 24           # the same vanished meeting is read again once a day at most
+
+
+def changement_reunion(avant, ev):
+    """`cancelled`, `moved`, or None: what a fresh reading `ev` changes of a known meeting `avant` (pure). An edit that
+    moves no time changes nothing; nor does anything in a meeting the owner declined."""
+    if not avant or avant.get("annule") or "declined" in (avant.get("reponse_titulaire"), ev.get("reponse_titulaire")):
+        return None
+    if ev.get("annule"):
+        return "cancelled"
+    return "moved" if (avant.get("debut"), avant.get("fin")) != (ev.get("debut"), ev.get("fin")) else None
+
+
+def changement_proche(avant, ev, maintenant, jours):
+    """Is the old or the new time of a changed meeting within the next `jours` days, one under way included (pure)?"""
+    borne = temps.vers_utc_iso(temps.analyser(maintenant) + timedelta(days=jours))
+    return any(e.get("debut") and e.get("fin") and e["debut"] <= borne and e["fin"] > maintenant for e in (avant, ev))
+
+
+def suite_changement(mouvement, proche, niveau, par_regle):
+    """What a calendar change gives (pure): `rule` (a follow-up rule makes it urgent or a checkpoint matter), `wake`,
+    `checkpoint`, or None. `mouvement`: `changement_reunion`; `niveau`: the level, when a rule gives one (`par_regle`).
+    A `follow` rule leaves a moved or cancelled meeting to the default; `watch` and `mute` silence it."""
+    if par_regle and niveau in ("urgent", "checkpoint"):
+        return "rule"
+    if not mouvement or (par_regle and niveau != "follow"):
+        return None
+    return "wake" if proche else "checkpoint"
+
+
+def plage_claire(debut, fin):
+    """`2026-12-11 14:00-15:00`, local time (pure)."""
+    d, f = temps.vers_local(debut), temps.vers_local(fin)
+    return "%s-%s" % (d.strftime("%Y-%m-%d %H:%M"), f.strftime("%H:%M" if d.date() == f.date() else "%Y-%m-%d %H:%M"))
+
+
+def absents(connus, lus, fenetre, maintenant):
+    """The known upcoming meetings a complete reading of `fenetre` (start, end) should have shown and did not (pure), the
+    earliest first. `connus`: rows of `evenement`; `lus`: the refs read."""
+    debut, fin = max(fenetre[0], maintenant), fenetre[1]
+    recent = temps.vers_utc_iso(temps.analyser(maintenant) - timedelta(days=ABSENCE_JOURS))
+    return sorted((e for e in connus
+                   if e["ref_evenement"] not in lus and e.get("debut") and debut < e["debut"] < fin
+                   and (e.get("vu_le") or "") >= recent and not e.get("annule") and not e.get("est_organisateur")
+                   and not e.get("bloc") and e.get("reponse_titulaire") != "declined"),
+                  key=lambda e: (e["debut"], e["id"]))
+
+
+def series_deplacees(manquants, connus, evenements, maintenant):
+    """The whole series that moved (pure): {ical_uid: (missing row, new event)}. Some sources give every date of a moved
+    series a new id: all the dates known to come are missing, and the same reading brings unknown ones instead."""
+    refs = {e["ref_evenement"] for e in connus}
+    sortie = {}
+    for ligne in manquants:
+        uid = ligne.get("ical_uid")
+        if not uid or uid in sortie:
+            continue
+        dates = [e for e in evenements if e.get("ical_uid") == uid and not e.get("annule")
+                 and (e.get("debut") or "") > maintenant]
+        neufs = [e for e in dates if e["ref_evenement"] not in refs]
+        if neufs and len(neufs) == len(dates):
+            sortie[uid] = (ligne, min(neufs, key=lambda e: e["debut"]))
+    return sortie
+
+
 def jour_de(debut_iso):
     """(début, fin) UTC ISO du jour local de cet instant (pur) : sert à relire les voisins d'un événement pour les conflits."""
     jour = temps.jour_local(debut_iso)

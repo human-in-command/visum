@@ -24,7 +24,9 @@ Formats rendus (dicts JSON-sérialisables) :
                "participants":[{"nom","mail","reponse","role"}]  (role : requis | facultatif | ressource),
                + lot N10 : "toute_journee", "reponse_titulaire" (none | organizer | tentativelyAccepted | accepted |
                declined | notResponded), "est_organisateur", "montre_comme" (showAs), "type_evenement",
-               "participants_requis", "participants_facultatifs", "signature_agenda"}
+               "participants_requis", "participants_facultatifs", "signature_agenda",
+               "serie" (id of the series of an occurrence, else None)}
+    `collecter` also gives `agenda_lu` = (start, end) UTC ISO when it read the whole calendar of that window (visum#167).
 
 Attributs et aides : `NOM` (valeur de `canal.systeme`), `LIBELLE` (système distant dans les messages), puis, selon
 ce que le connecteur sait faire (absent = la commande qui en a besoin le dit, `registre.capacite`) :

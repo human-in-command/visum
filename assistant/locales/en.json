@@ -1984,5 +1984,11 @@
   "msg.reglages.unknown": "unknown setting: {nom} (settings: {noms})",
   "msg.reglages.no_space": "{nom} is the same for every space: no --space",
   "msg.reglages.unknown_space": "unknown space: {espace} (spaces declared in assistant.ini: {espaces})",
-  "msg.reglages.invalid": "{nom}: invalid value {valeur!r} (expected: {attendu})"
+  "msg.reglages.invalid": "{nom}: invalid value {valeur!r} (expected: {attendu})",
+  "msg.reglages.meeting_change_days": "days ahead within which a meeting moved or cancelled by someone else wakes the agent",
+  "msg.collecte.meeting_moved": "Meeting moved: {objet}. Was: {ancienne}. Now: {nouvelle} (local time).",
+  "msg.collecte.meeting_cancelled": "Meeting cancelled: {objet}. It was planned: {ancienne} (local time).",
+  "msg.collecte.meeting_gone": "Meeting no longer on the calendar: {objet}. It was planned: {ancienne} (local time).",
+  "msg.collecte.meeting_series": " Recurring meeting: other dates may have changed too.",
+  "msg.collecte.meeting_reread_failed": "a meeting missing from the calendar could not be read again ({erreur}): next pass"
 }

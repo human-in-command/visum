@@ -1984,5 +1984,11 @@
   "msg.reglages.unknown": "réglage inconnu : {nom} (réglages : {noms})",
   "msg.reglages.no_space": "{nom} vaut pour tous les espaces : pas de --space",
   "msg.reglages.unknown_space": "espace inconnu : {espace} (espaces déclarés dans assistant.ini : {espaces})",
-  "msg.reglages.invalid": "{nom} : valeur invalide {valeur!r} (attendu : {attendu})"
+  "msg.reglages.invalid": "{nom} : valeur invalide {valeur!r} (attendu : {attendu})",
+  "msg.reglages.meeting_change_days": "jours à venir dans lesquels une réunion déplacée ou annulée par un autre réveille l'agent",
+  "msg.collecte.meeting_moved": "Réunion déplacée : {objet}. Avant : {ancienne}. Maintenant : {nouvelle} (heure locale).",
+  "msg.collecte.meeting_cancelled": "Réunion annulée : {objet}. Elle était prévue : {ancienne} (heure locale).",
+  "msg.collecte.meeting_gone": "Réunion qui n'est plus à l'agenda : {objet}. Elle était prévue : {ancienne} (heure locale).",
+  "msg.collecte.meeting_series": " Réunion récurrente : d'autres dates ont pu changer aussi.",
+  "msg.collecte.meeting_reread_failed": "une réunion absente de l'agenda n'a pas pu être relue ({erreur}) : prochaine passe"
 }
