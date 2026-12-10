@@ -1024,7 +1024,9 @@ MIGRATIONS[35] = _migration_35
 
 def _migration_36(con):
     """Wake-up paces, `wake_pace` (visum#174): how often a group wakes the agent, set by the agent. Idempotent."""
-    con.execute("""CREATE TABLE IF NOT EXISTS wake_pace (
+    if con.execute("PRAGMA table_info(wake_pace)").fetchall():
+        return
+    con.execute("""CREATE TABLE wake_pace (
   id INTEGER PRIMARY KEY, cree_le TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
   axe TEXT NOT NULL CHECK (axe IN ('conversation','team','topic','account')),
   cible TEXT, canal_id INTEGER REFERENCES canal(id), sujet_id INTEGER REFERENCES sujet(id),
