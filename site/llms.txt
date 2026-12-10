@@ -1,0 +1,15 @@
+# Visum
+
+> Visum is a local-first command-line tool: a memory that teaches any AI agent how to deal with your people (who they are, how you write to each, what you promised), and a gate in code that checks every message before it leaves. The owner's visa is required before any send. Visum contains no model; your own agent drafts.
+
+- Open source, AGPL-3.0. Runs on your machine (Linux, macOS, Windows); no hosted service.
+- Connectors: Microsoft 365, Gmail and IMAP.
+
+## Links
+
+- [Home page](https://human-in-command.github.io/visum/): what it does, five situations, the gate, earned autonomy, install
+- [Source and issues](https://github.com/human-in-command/visum)
+- [README](https://github.com/human-in-command/visum/blob/main/README.md)
+- [Getting started](https://github.com/human-in-command/visum/blob/main/GETTING_STARTED.md)
+- [Command reference](https://github.com/human-in-command/visum/blob/main/docs/REFERENCE.md)
+- [Error codes](https://github.com/human-in-command/visum/blob/main/docs/ERRORS.md)
