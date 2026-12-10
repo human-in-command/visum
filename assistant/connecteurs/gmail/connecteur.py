@@ -26,6 +26,7 @@ NOM = "gmail"
 LIBELLE = "Gmail"
 CHATS = False             # visum#136 : pas de passe de chats
 BROUILLONS = True          # sait créer un brouillon sans l'envoyer (`mail … --brouillon`)
+FILTRE_AGENDAS = True      # visum#159 : `lire_agenda` et `lire_evenement` prennent les agendas choisis (`filtre`)
 IMAGES_EN_LIGNE = True     # visum#77 : images dans le corps d'un mail envoyé (`--inline`)
 VUS_MAX = 500
 PAGES_COLLECTE_MAX = 4

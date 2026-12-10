@@ -84,6 +84,9 @@ CATALOGUE = (
     Code("evenement_introuvable", "event_not_found", "introuvable", "No such calendar event.", "`visum agenda list`"),
     Code("canal_introuvable", "channel_not_found", "introuvable", "No such channel (chat, mail thread).",
          "`visum channel list`"),
+    Code("compte_inconnu", "account_unknown", "introuvable",
+         "The account this item belongs to is not known: nothing was read.",
+         "check the `[compte.*]` sections of `assistant.ini`, then `visum collection backfill-accounts`"),
     Code("mandat_introuvable", "mandate_not_found", "introuvable", "No such mandate.", "`visum mandate list`"),
     Code("sujet_introuvable", "topic_not_found", "introuvable", "No such topic.", "`visum topic list`"),
     # ------------------------------------------------------------------ conflict or stale state (6)

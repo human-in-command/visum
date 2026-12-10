@@ -5,13 +5,14 @@ Point d'entrée unifié :
 - `actifs(conf)` : liste ordonnée des noms de providers actifs ;
 - `charger(conf, nom=None)` : charge le connecteur demandé (ou celui d'un compte/provider, défaut = 1er actif) ;
 - `synchroniser_base(con, conf)` : upsert idempotent des `espace` et `compte` en SQLite ;
+- `source(con, conf, systeme, compte_id)` : par quel connecteur et quel compte relire un élément à la source ;
 - `avec_compte(compte_cfg)` : contexte qui bascule les secrets (coffre) d'un compte multi-instance sans fuite.
 """
 import contextlib
 
 from . import registre
 from .. import i18n
-from ..erreurs import ErreurUsage
+from ..erreurs import ErreurExterne, ErreurUsage
 from ..noyau import depot, espaces as esp_pur
 
 
@@ -150,6 +151,33 @@ def compte_de_objet(con, conf, *, canal=None, evenement=None, args=None):
         if act:
             return act[0]["provider"], act[0]
     return registre.systeme(), None
+
+
+def source(con, conf, systeme=None, compte_id=None):
+    """(connecteur, compte) par où relire à la source un élément de ce système et de ce compte, ceux de son canal
+    (visum#159) ; sans eux, le compte par défaut. `compte` : sa configuration, plus `id` et `espace_id` (None s'il n'est pas en
+    base) ; None pour le connecteur par défaut sans compte. Compte inconnu : ErreurExterne, plutôt que de lire chez un autre."""
+    configures = comptes(conf) if conf is not None else []
+    ligne = depot.un(con, "SELECT slug, provider FROM compte WHERE id=?", (compte_id,)) if compte_id else None
+    systeme = systeme or (ligne and ligne["provider"])
+    if systeme is None:
+        systeme = registre.systeme()
+        choix = next((c for c in configures if c["actif"] and c["provider"] == systeme), None)
+    else:
+        choix = esp_pur.compte_vise(configures, systeme, ligne and ligne["slug"])
+        ambigu = any(c["provider"] == systeme for c in configures)
+        if choix is None and (ambigu or systeme != registre.systeme()):
+            raise ErreurExterne(i18n.t("msg.connecteurs.account_unknown", systeme=systeme,
+                                       comptes=", ".join(c["slug"] for c in configures) or "-"), code="compte_inconnu")
+    if choix is not None:
+        en_base = depot.un(con, "SELECT id, espace_id FROM compte WHERE slug=?", (choix["slug"],))
+        choix = dict(choix, **(en_base or {"id": None, "espace_id": None}))
+    return registre.charger(systeme), choix
+
+
+def source_du_canal(con, conf, canal):
+    """`source` pour un élément de ce canal (ligne de base)."""
+    return source(con, conf, canal["systeme"], canal.get("compte_id"))
 
 
 def _cfg_par_id(con, compte_id, conf):

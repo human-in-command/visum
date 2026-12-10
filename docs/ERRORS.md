@@ -146,6 +146,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 
 | Code | Meaning | Fix |
 |---|---|---|
+| `account_unknown` | The account this item belongs to is not known: nothing was read. | check the `[compte.*]` sections of `assistant.ini`, then `visum collection backfill-accounts` |
 | `channel_not_found` | No such channel (chat, mail thread). | `visum channel list` |
 | `event_not_found` | No such calendar event. | `visum agenda list` |
 | `mandate_not_found` | No such mandate. | `visum mandate list` |

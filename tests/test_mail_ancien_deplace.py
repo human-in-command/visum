@@ -57,7 +57,7 @@ class TestRafraichirIdGraph(unittest.TestCase):
 
     def test_sans_internet_message_id(self):
         with self.assertRaises(ErreurExterne) as cm:
-            services_mail.rafraichir_ref_message(None, None, {"id": 4821, "internet_message_id": None})
+            services_mail.rafraichir_ref_message(None, None, {"id": 4821, "internet_message_id": None}, None)
         self.assertIn("internet message id", str(cm.exception))
 
 

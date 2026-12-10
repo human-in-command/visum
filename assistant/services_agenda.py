@@ -81,40 +81,63 @@ def importer_depuis_connecteur(con, ctx, evenements, now, systeme, compte_id=Non
     return len(vus)
 
 
-def _source(con, ctx, conn):
-    """(systeme, compte_id, espace_id) de ce que lit `conn`, le connecteur par défaut."""
-    from . import collecte
-    systeme = getattr(conn, "NOM", None) or registre.systeme()
-    return (systeme, *collecte.compte_lu(con, ctx.conf, systeme))
+def _provenance(conn, compte):
+    """(systeme, compte_id, espace_id) de ce que lit `conn` chez `compte` (voir `connecteurs.source`)."""
+    c = compte or {}
+    return getattr(conn, "NOM", None) or registre.systeme(), c.get("id"), c.get("espace_id")
 
 
-def lire_a_la_demande(con, ctx, ref, conn=None):
-    """Lit dans Graph (LECTURE SEULE) l'événement `ref` (id Graph ou ical_uid) ET les événements de son jour (pour que les
-    conflits soient évalués), puis les verse en base. Rend le nombre d'événements versés. Lève ErreurUsage si Graph ne connaît pas
-    `ref`, ErreurExterne si Graph est injoignable."""
-    conn = conn or se._connecteur()
+def _agendas(ctx, conn, compte):
+    """Les agendas à lire, les mêmes qu'à la collecte, pour un connecteur qui les filtre."""
+    if not getattr(conn, "FILTRE_AGENDAS", False):
+        return {}
+    return {"filtre": (compte or {}).get("agendas") or ctx.conf.get("gmail", "agendas", fallback="*")}
+
+
+def _compte_demande(con, ctx, args):
+    """(systeme, compte_id) désignés par `--account` et les autres filtres ; () sans filtre : le compte par défaut."""
+    from . import connecteurs
+    if not any(args.get(k) for k in ("compte", "connecteur", "espace", "categorie", "outil")):
+        return ()
+    systeme, cfg = connecteurs.compte_de_objet(con, ctx.conf, args=args)
+    ligne = depot.un(con, "SELECT id FROM compte WHERE slug=?", (cfg["slug"],)) if cfg else None
+    return systeme, ligne and ligne["id"]
+
+
+def lire_a_la_demande(con, ctx, ref, ligne=None):
+    """Lit chez le compte de l'événement (LECTURE SEULE ; `ligne` : sa ligne en base, sinon le compte par défaut) l'événement
+    `ref` (id distant ou ical_uid) ET les événements de son jour (pour que les conflits soient évalués), puis les verse en
+    base. Rend le nombre d'événements versés (0 : pas trouvé). Lève ErreurExterne si le système est injoignable ou
+    si le compte n'est pas connu."""
+    from . import connecteurs
+    canal = depot.un(con, "SELECT systeme, compte_id FROM canal WHERE id=?", (ligne["canal_id"],)) if ligne else None
+    conn, compte = connecteurs.source(con, ctx.conf, canal and canal["systeme"],
+                                      (ligne and ligne["compte_id"]) or (canal and canal["compte_id"]))
+    agendas = _agendas(ctx, conn, compte)
     try:
-        evs = conn.lire_evenement(ref)
-        if not evs:
-            return 0
-        tous = list(evs)
-        for debut, fin in {ag.jour_de(e["debut"]) for e in evs if e.get("debut")}:
-            voisins, _ = conn.lire_agenda(debut, fin)
-            tous += voisins
+        with connecteurs.avec_compte(compte):
+            evs = registre.capacite("lire_evenement", conn)(ligne["ref_evenement"] if ligne else ref, **agendas)
+            if not evs:
+                return 0
+            tous = list(evs)
+            for debut, fin in {ag.jour_de(e["debut"]) for e in evs if e.get("debut")}:
+                voisins, _ = conn.lire_agenda(debut, fin, **agendas)
+                tous += voisins
     except base_connecteur.ErreurConnecteur as e:
         raise ErreurExterne(i18n.t("msg.services_agenda.event_read_failed", detail=e), code=e.code_erreur,
                             retry_after=e.retry_after)
-    return importer_depuis_connecteur(con, ctx, tous, ctx.maintenant(), *_source(con, ctx, conn))
+    return importer_depuis_connecteur(con, ctx, tous, ctx.maintenant(), *_provenance(conn, compte))
 
 
 def trouver_evenement(con, ref, ctx=None):
     """Événement par id de la base, id Graph ou ical_uid. Avec `ctx` : un événement absent de la base, ou hors de la
-    fenêtre de 14 jours de la collecte et pas lu depuis 5 minutes, est LU À LA DEMANDE dans Graph (lecture seule, jour entier
-    pour les conflits) puis versé en base ; les contrôles qui suivent sont ceux de tout événement."""
+    fenêtre de 14 jours de la collecte et pas lu depuis 5 minutes, est LU À LA DEMANDE chez son compte (lecture seule, jour
+    entier pour les conflits) puis versé en base ; les contrôles qui suivent sont ceux de tout événement. Absent de la base,
+    son compte n'est pas connu : seul le compte par défaut est lu, et le refus le dit."""
     ligne = _chercher_en_base(con, ref)
     if ctx is not None and ag.a_relire(ligne, ctx.maintenant()):
         try:
-            n = lire_a_la_demande(con, ctx, str(ref).strip())
+            n = lire_a_la_demande(con, ctx, str(ref).strip(), ligne)
         except ErreurExterne as e:
             if ligne is None:
                 raise
@@ -124,7 +147,7 @@ def trouver_evenement(con, ref, ctx=None):
                 ctx.avertir(i18n.t("msg.services_agenda.event_read_on_demand", n=n))
                 ligne = _chercher_en_base(con, ref) or ligne
     if ligne is None:
-        raise ErreurUsage(i18n.m("msg.services_agenda.event_not_found", ref=str(ref)[:30]),
+        raise ErreurUsage(i18n.m("msg.services_agenda.event_not_found", ref=str(ref)[:30], systeme=registre.libelle()),
                           code="evenement_introuvable")
     return ligne
 
@@ -290,13 +313,15 @@ def cmd_lister(con, args, ctx):
     if args.get("lire_source"):          # lecture seule, à la demande, au-delà de la fenêtre de la collecte
         if (temps.analyser(fin) - temps.analyser(debut)).days > 62:
             raise ErreurUsage(i18n.t("msg.services_agenda.read_source_max"))
-        conn = se._connecteur()
+        from . import connecteurs
+        conn, compte = connecteurs.source(con, ctx.conf, *_compte_demande(con, ctx, args))
         try:
-            evs_source, tronque = conn.lire_agenda(debut, fin)
+            with connecteurs.avec_compte(compte):
+                evs_source, tronque = registre.capacite("lire_agenda", conn)(debut, fin, **_agendas(ctx, conn, compte))
         except base_connecteur.ErreurConnecteur as e:
             raise ErreurExterne(i18n.t("msg.services_agenda.calendar_read_failed", detail=e), code=e.code_erreur,
                                 retry_after=e.retry_after)
-        n = importer_depuis_connecteur(con, ctx, evs_source, maintenant, *_source(con, ctx, conn)) if evs_source else 0
+        n = importer_depuis_connecteur(con, ctx, evs_source, maintenant, *_provenance(conn, compte)) if evs_source else 0
         ctx.avertir(i18n.t("msg.services_agenda.window_read", n=n,
                            truncated=i18n.t("msg.services_agenda.window_truncated") if tronque else ""))
     evs = evenements_fenetre(con, debut, fin)

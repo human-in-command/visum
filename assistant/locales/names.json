@@ -1549,6 +1549,7 @@
   "canal_equipe": "team_channel",
   "canal_garde": "guarded_channel",
   "canal_introuvable": "channel_not_found",
+  "compte_inconnu": "account_unknown",
   "canal_mail_absent": "mail_channel_missing",
   "canal_non_gere": "unsupported_channel",
   "canaux_equipe": "team_channels",
