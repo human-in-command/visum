@@ -103,6 +103,9 @@ CATALOGUE = (
          "message being answered.",
          "read the messages in `reason`: the owner may have answered already; if a message is still needed, "
          "propose it (`visum propose`) when sending would be automatic, otherwise " + _PF),
+    Code("discussion_non_relue", "conversation_not_reread", "conflit",
+         "An automatic send was refused: the conversation could not be read again at its source first.",
+         "retry later, or propose the message to the owner (`visum propose`)"),
     Code("preflight_expire", "preflight_expired", "conflit", "The pre-flight expired (20 minutes).", _PF),
     # ------------------------------------------------------------------ authentication (7)
     Code("auth_requise", "auth_required", "auth",

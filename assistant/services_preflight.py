@@ -128,12 +128,13 @@ def reponses_du_titulaire(con, canal_id, lus, reponse_a):
                                                                           if m.get("ref_message")]))
 
 
-def relire_discussion(con, conn, ligne, depuis_iso, reponse_a=None):
-    """LECTURE Graph (aucune écriture M365) des messages d'autrui arrivés dans le canal du pre-flight depuis `depuis_iso`,
+def relire_discussion(con, ctx, ligne, depuis_iso, reponse_a=None):
+    """LECTURE à la source, chez le compte du canal (aucune écriture), des messages d'autrui arrivés dans le canal du pre-flight
+    depuis `depuis_iso`,
     jamais montrés à l'agent (`ligne["messages_vus"]`), et des messages du titulaire lui-même depuis l'ouverture du
     pre-flight (`du_titulaire`). Rend {"nouveaux": [Message], "du_titulaire": [Message], "avertissement": str|None,
-    "ignore": str|None}. Jamais pour le chat de notes du titulaire, un agenda ou un canal hors M365. Graph injoignable (ou
-    connecteur sans relecture de conversation) : un avertissement, jamais un blocage.
+    "ignore": str|None}. Jamais pour le chat de notes du titulaire ni un agenda. Source injoignable, compte inconnu ou
+    connecteur sans relecture de conversation : un avertissement (`controle_bouge` en fait un refus d'envoi automatique).
     `reponse_a` (envoi automatique) : l'instant du message auquel on répond ; ajoute `reponses` (`reponses_du_titulaire`),
     la base comptant même quand la source est injoignable."""
     canal = depot.un(con, "SELECT * FROM canal WHERE id=?", (ligne["canal_id"],))
@@ -141,25 +142,29 @@ def relire_discussion(con, conn, ligne, depuis_iso, reponse_a=None):
         return {"nouveaux": [], "avertissement": None, "ignore": i18n.t("msg.services_preflight.ignore_new_mail")}
     if canal is not None and chatpur.est_ref_nouveau(canal["ref_externe"]):  # chat pas encore créé
         return {"nouveaux": [], "avertissement": None, "ignore": i18n.t("msg.services_preflight.ignore_new_chat")}
-    if canal is None or canal["type"] not in CHATS_RELUS + ("conversation_mail",) or canal["systeme"] != registre.systeme():
+    if canal is None or canal["type"] not in CHATS_RELUS + ("conversation_mail",):
         return {"nouveaux": [], "avertissement": None, "ignore": canal["type"] if canal else i18n.t("msg.services_preflight.channel_not_found")}
     def reponses(lus=()):
         return reponses_du_titulaire(con, canal["id"], list(lus), reponse_a) if reponse_a else []
 
     apres = pf.depuis_pour_relecture(depuis_iso)
     borne = min(apres, reponse_a, key=temps.analyser) if reponse_a else apres
+    from . import connecteurs
     try:
-        if canal["type"] in CHATS_RELUS:
-            lus = conn.lire_chat(canal["ref_externe"], borne, 50)
-        else:
-            lire = getattr(conn, "lire_conversation", None)
-            if lire is None:
-                return {"nouveaux": [], "ignore": None, "reponses": reponses(),
-                        "avertissement": i18n.t("msg.services_preflight.reread_unsupported")}
-            lus = [m for m in lire(canal["ref_externe"], borne) if m.get("recu_le") and m["recu_le"] > borne]
-    except Exception as e:      # Graph injoignable, 403, délai : l'indicatif tombe, l'envoi n'est pas bloqué
+        conn, compte = connecteurs.source_du_canal(con, ctx.conf, canal)
+        with connecteurs.avec_compte(compte):
+            if canal["type"] in CHATS_RELUS:
+                lus = conn.lire_chat(canal["ref_externe"], borne, 50)
+            else:
+                lire = getattr(conn, "lire_conversation", None)
+                if lire is None:
+                    return {"nouveaux": [], "ignore": None, "reponses": reponses(),
+                            "avertissement": i18n.t("msg.services_preflight.reread_unsupported")}
+                lus = [m for m in lire(canal["ref_externe"], borne) if m.get("recu_le") and m["recu_le"] > borne]
+    except Exception as e:      # source injoignable, 403, délai, compte inconnu : l'appelant décide
         return {"nouveaux": [], "ignore": None, "reponses": reponses(),
-                "avertissement": i18n.t("msg.services_preflight.reread_failed", erreur=type(e).__name__)}
+                "avertissement": i18n.t("msg.services_preflight.reread_failed", erreur=str(e)[:200]
+                                        if isinstance(e, ErreurExterne) else type(e).__name__)}
     gids = [m["ref_message"] for m in lus if m.get("ref_message")]
     connus = {}
     for i in range(0, len(gids), 200):
@@ -183,14 +188,17 @@ def noter_montres(con, ligne, nouveaux, maintenant):
                     (json.dumps(vus), maintenant, ligne["id"]))
 
 
-def controle_bouge(con, ctx, conn, ligne, depuis_iso, simule=False, reponse_a=None):
+def controle_bouge(con, ctx, ligne, depuis_iso, simule=False, reponse_a=None, auto=False):
     """Garde-fou INDICATIF de l'envoi (`envoyer`, `reagir`) : relit la discussion, montre les nouveaux messages d'autrui
     (texte entier, secrets masqués) et exige une reconfirmation. Si le titulaire a écrit lui-même depuis l'ouverture du
     pre-flight : ses messages sont montrés et il faut un nouveau pre-flight. Rend {"nouveaux": [présentés], "refus": [...]}. Simulation :
     relit, rapporte, n'exige rien et n'écrit rien.
     `reponse_a` : l'instant du message auquel un envoi AUTOMATIQUE répond. Si le titulaire a écrit après lui, l'envoi est
-    refusé, simulation comprise, et aucun nouveau pre-flight n'y change rien : il devient une proposition."""
-    rel = relire_discussion(con, conn, ligne, depuis_iso, reponse_a)
+    refusé, simulation comprise, et aucun nouveau pre-flight n'y change rien : il devient une proposition.
+    Discussion impossible à relire : un envoi automatique (`reponse_a`, ou `auto` quand il ne répond à aucun message) est refusé,
+    simulation comprise ; un envoi validé passe, avec un avertissement."""
+    rel = relire_discussion(con, ctx, ligne, depuis_iso, reponse_a)
+    auto = auto or reponse_a is not None
     if rel["avertissement"]:
         ctx.avertir(rel["avertissement"])
     montres = pf.presenter_nouveaux(rel["nouveaux"], p)
@@ -204,10 +212,14 @@ def controle_bouge(con, ctx, conn, ligne, depuis_iso, simule=False, reponse_a=No
         refus.append({"code": pf.CODE_TITULAIRE, "regle": i18n.t("msg.services_preflight.rule_owner_wrote"),
                       "raison": pf.raison_titulaire(du_titulaire, reponse_auto=True),
                       "messages": [m["ref_message"] for m in du_titulaire]})
+    elif auto and rel["avertissement"]:
+        decision = "proposition"
+        refus.append({"code": pf.CODE_NON_RELUE, "regle": i18n.t("msg.services_preflight.rule_not_reread"),
+                      "raison": i18n.t("msg.services_preflight.reread_auto_refused", detail=rel["avertissement"])})
     elif decision == "nouveau_preflight":
-        auto = (ligne.get("mode") or {}).get("envoi") == "auto"
+        mode_auto = (ligne.get("mode") or {}).get("envoi") == "auto"
         refus.append({"code": pf.CODE_TITULAIRE, "regle": i18n.t("msg.services_preflight.rule_owner_wrote"),
-                      "raison": pf.raison_titulaire(du_titulaire, auto),
+                      "raison": pf.raison_titulaire(du_titulaire, mode_auto),
                       "messages": [m["ref_message"] for m in du_titulaire]})
     if decision == "montrer":
         noter_montres(con, ligne, rel["nouveaux"], ctx.maintenant())
@@ -916,7 +928,7 @@ def cmd_confirmer(con, args, ctx):
             services_envoi.html_message(texte, mode_pf.get("marque"), mode_pf.get("texte_marque")), images_message))[0]
         if trop:
             raise Refus(trop[0]["code"], trop[0]["raison"], trop[0]["regle"], refus=trop)
-    bouge = controle_bouge(con, ctx, services_envoi._connecteur(), ligne, ligne["cree_le"])
+    bouge = controle_bouge(con, ctx, ligne, ligne["cree_le"])
     if bouge["decision"] in ("montrer", "nouveau_preflight"):
         r = bouge["refus"][0]
         raise Refus(r["code"], r["raison"], r["regle"], refus=bouge["refus"])

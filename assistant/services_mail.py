@@ -590,7 +590,7 @@ def cmd_mail(con, args, ctx, operation):
             refus += mp.verifier_liaison(_liaison_pf(ligne_pf), operation, objet, calc, infos)
     bouge = None
     if ligne_pf is not None and message is not None and pfl.etat_effectif(ligne_pf, maintenant) == "confirme":
-        bouge = sp.controle_bouge(con, ctx, conn, ligne_pf, ligne_pf["cree_le"], simule=bool(args.get("simuler")))
+        bouge = sp.controle_bouge(con, ctx, ligne_pf, ligne_pf["cree_le"], simule=bool(args.get("simuler")))
         refus += bouge["refus"]
     cle = mp.cle_reservation(operation, message["id"] if message else None, calc, objet, pfl.hash_texte(texte))
     inc = _incertain(con, cle)

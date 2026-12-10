@@ -530,13 +530,14 @@ def envoyer(con, args, ctx):
     # nom de la discussion : celui déclaré au pre-flight (lié à sa référence), jamais un autre
     titre_discussion = (((ligne_pf or {}).get("contexte") or {}).get("nouveau_chat") or {}).get("titre_discussion") \
         if groupe else None
+    voie_auto = mode["envoi"] == "auto" and not demande["auto_suspendu"]
     bouge = None
     if ligne_pf is not None and not pseudo and pfl.etat_effectif(ligne_pf, maintenant) == "confirme":
         depuis = min(prop["cree_le"], ligne_pf["cree_le"]) if prop else ligne_pf["cree_le"]
-        bouge = sp.controle_bouge(con, ctx, conn, ligne_pf, depuis, simule=bool(args.get("simuler")))
+        sans_accord = voie_auto and not regles.proposition_validee(demande["proposition"], parole, demande["verification"])
+        bouge = sp.controle_bouge(con, ctx, ligne_pf, depuis, simule=bool(args.get("simuler")), auto=sans_accord)
         refus += bouge["refus"]
     texte_marque = regles.marquer_texte(texte, mode["marque"], mode["texte_marque"])
-    voie_auto = mode["envoi"] == "auto" and not demande["auto_suspendu"]
     resume = {"marque_calculee": regles.phrase_marque(mode["marque"], mode["texte_marque"]),
               "autorise": not refus, "simule": bool(args.get("simuler")), "mode": mode["envoi"],
               "voie": "auto" if voie_auto else "valide", "marque": mode["marque"], "marque_defaut": marque_defaut,
