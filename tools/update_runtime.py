@@ -2,7 +2,7 @@
 """update_runtime.py: move a runtime checkout forward to a published, CI-green revision, and only then.
 
     python3 tools/update_runtime.py [--main] [--dry-run] [--json] [--checkout DIR] [--remote NAME] [--repo OWNER/NAME]
-                                    [--visum CMD] [--ignore-check NAME]
+                                    [--visum CMD] [--ignore-check NAME] [--wait SECONDS]
 
 A runtime checkout is the clone the `visum` launcher and the schedulers run from; nobody develops in it
 (AGENT_GUIDES/deployment.md). This script pulls the update from the host, CI never pushes it:
@@ -14,7 +14,8 @@ A runtime checkout is the clone the `visum` launcher and the schedulers run from
 5. check through the GitHub API (`gh api`) that CI passed on that exact commit: every non-ignored check run completed
    with success, neutral or skipped, at least one success, and no failing or pending commit status (non-code checks
    such as `deploy` are ignored by default; override with `--ignore-check`);
-6. `visum backup`, then `git merge --ff-only <target>`, then `visum state` (pending schema migrations apply);
+6. `visum backup`, then keep collection passes out (new ones wait, running ones finish, `--wait` seconds at most), then
+   `git merge --ff-only <target>`, then `visum state` (pending schema migrations apply);
 7. report the old and the new revision.
 
 --dry-run fetches and reads CI, then says what it would do: no backup, no move, no migration.
@@ -23,7 +24,7 @@ replaces it with another command line (for example a launcher).
 
 Requires git and an authenticated `gh` (read access is enough). Standard library only.
 Exit status: 0 updated or nothing to do, 1 refused (local changes, no tag, not a fast-forward, CI not green),
-2 a step failed (git, gh, `visum backup`, the move or `visum state`): the report says where it stopped.
+2 a step failed (git, gh, `visum backup`, a pass that does not end, the move or `visum state`): the report says where it stopped.
 """
 import argparse
 import json
@@ -32,7 +33,14 @@ import re
 import shlex
 import subprocess
 import sys
+import time
+from contextlib import contextmanager
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:         # Windows: no flock, passes are not kept out
+    fcntl = None
 
 OK_CONCLUSIONS = {"success", "neutral", "skipped"}
 DEFAULT_IGNORED_CHECKS = ("deploy",)
@@ -192,6 +200,32 @@ def read_ci(root, repo, sha, ignore_checks=DEFAULT_IGNORED_CHECKS):
     return ci_verdict(runs, status.get("state"), status.get("total_count") or 0, ignore_checks=ignore_checks)
 
 
+@contextmanager
+def passes_kept_out(root, wait):
+    """No collection pass runs in this block: see `visum/update_lock.py` for the two locks. Waits `wait` seconds at most
+    for the passes already running, and raises StepFailed when one does not end."""
+    held, limit = [], time.monotonic() + wait
+    try:
+        for path in (os.path.join(root, "visum"), root) if fcntl else ():       # the gate first: new passes wait there
+            fd = os.open(path, os.O_RDONLY)
+            held.append(fd)
+            while True:
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if time.monotonic() >= limit:
+                        raise StepFailed(f"a collection pass is still running after {wait} s: the code did not move, "
+                                         "run the update again") from None
+                    time.sleep(0.2)
+        yield
+    except OSError as e:
+        raise StepFailed(f"cannot keep collection passes out: {e}") from e
+    finally:
+        for fd in held:
+            os.close(fd)
+
+
 def update(args, report):
     root = git(args.checkout, "rev-parse", "--show-toplevel")
     if git(root, "status", "--porcelain", "--untracked-files=normal"):
@@ -232,14 +266,15 @@ def update(args, report):
         return 0
     must(visum + ["backup"], root, env)
     report["steps"].append("visum backup done")
-    git(root, "merge", "--ff-only", "--quiet", target)
-    report.update(new=describe(root, git(root, "rev-parse", "HEAD")))
-    report["steps"].append("fast-forwarded")
-    try:
-        must(visum + ["state"], root, env)
-    except StepFailed as e:
-        raise StepFailed(f"{e} (the code moved; to go back, restore the backup taken above together with "
-                         f"`git checkout {head[:12]}`, never delete the database)")
+    with passes_kept_out(root, args.wait):
+        git(root, "merge", "--ff-only", "--quiet", target)
+        report.update(new=describe(root, git(root, "rev-parse", "HEAD")))
+        report["steps"].append("fast-forwarded")
+        try:
+            must(visum + ["state"], root, env)
+        except StepFailed as e:
+            raise StepFailed(f"{e} (the code moved; to go back, restore the backup taken above together with "
+                             f"`git checkout {head[:12]}`, never delete the database)")
     report["steps"].append("visum state done (migrations applied)")
     report.update(outcome="updated")
     return 0
@@ -257,6 +292,8 @@ def main(argv=None):
     p.add_argument("--visum", help="command line that runs visum (default: this checkout's code)")
     p.add_argument("--ignore-check", action="append", metavar="NAME",
                    help="check-run name to ignore (repeatable or comma-separated; default: deploy; pass '' to check all)")
+    p.add_argument("--wait", type=int, default=90, metavar="SECONDS",
+                   help="how long to wait for a running collection pass (default: 90; a Teams pass lasts 50 s at most)")
     args = p.parse_args(argv)
     report = {"dry_run": args.dry_run, "steps": []}
     try:
