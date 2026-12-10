@@ -67,13 +67,22 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
    connecteur (`envoyer_chat`, `envoyer_mail_titulaire`, `react`…) exigent une `authorization` créée seulement par un pre-flight
    confirmé.
    **Engagement** : jamais d'engagement en son nom (staffing, chiffres, coûts, réunion, prise en charge
-   d'un sujet) sans mandat fort et explicite ; le mode d'envoi vient toujours de la règle gagnante (spécificité puis prudence),
+   d'un sujet) sans **son accord sur cet envoi précis**, ou un mandat fort et explicite ; le mode d'envoi vient toujours de la règle gagnante (spécificité puis prudence),
    tandis que `--commitment yes` est permis dès qu'une règle active correspondant au contexte porte un mandat avec
    `commitment` (`mandate set --commitment`, jamais par défaut, activation par la parole du titulaire) — sauf si la règle
    gagnante dit `never` (avec plusieurs interlocuteurs, chacun doit être couvert) ; l'explication du pre-flight nomme la règle
-   et le mandat qui accordent l'engagement, et tout engagement sans couverture est refusé (`commitment_without_mandate`) ;
+   et le mandat qui accordent l'engagement. Sans mandat, un message ou une réponse à un mail peut se préparer :
+   `preflight open` et `confirm` passent avec l'alerte `owner_agreement_required`, et l'envoi est refusé
+   (`commitment_without_mandate`) tant que le titulaire n'a pas décidé la proposition, `validated_as_is` ou `corrected`.
+   Son accord vaut pour ce texte et ces destinataires, une seule fois : un autre texte, quelqu'un d'autre, une image
+   ajoutée, ou un groupe dont ni une garde ni le pre-flight confirmé ne tient les membres, et l'envoi est refusé. Il ne
+   vaut jamais pour une réaction, l'agenda, un nouveau mail, un transfert, ni le mode `never` ; une parole donnée seule
+   (`mail reply --approval`) ne suffit pas non plus, n'étant liée à aucun texte. L'envoi garde la parole qui le fonde.
+   Ce que vaut cette parole suit `[approval] verify` : avec `none`, l'agent la déclare et Visum ne la vérifie pas, donc
+   **un agent qui déclarerait un accord jamais donné pourrait engager le titulaire** ; `notes` ou `bridge` ferme ce chemin.
+   Visum ne voit pas non plus un engagement déclaré `--commitment no` : sous un mandat automatique, ce message part ;
    répondre, préciser, aider reste libre. Pas de détection automatique d'engagement (aucune n'est fiable) :
-   la déclaration est celle de l'agent, revérifiée à l'envoi contre le mandat.
+   la déclaration est celle de l'agent, revérifiée à l'envoi contre le mandat ou l'accord.
    **Qualification à chaud (`qualification_required`)** : lorsqu'un `preflight open` vise un interlocuteur inconnu ou non qualifié (confiance absente / `to_qualify` ou aucun fait de rôle/lien) ou un sujet nouveau non cadré, Visum déduit et pré-remplit des propositions à partir des indices déjà en base (domaine interne/externe, même nom de famille, `tu`/`vous` observé dans les échanges, espace `pro`/`personal`) et rend `qualification_required` (propositions, questions concises et commandes prêtes). Avec `[preflight] qualification_a_chaud = 1` (ou par espace sous `[espace.<slug>]`), `preflight open` bloque en code de sortie `3` (`code: "qualification_requise"`) jusqu'à confirmation — sauf soupape d'urgence `--qualify-later` (trace un avertissement explicite).
    **Repère de versions (`history`)** : champ facultatif sur une seule ligne (`v3 (n-1: …, n-2: …)`, valeurs précédentes tronquées à 50 caractères), affiché seulement à partir de 3 versions via les liens natifs de remplacement (`remplace_id` ; lien inverse `remplacee_par_id` pour les règles, où un regroupement compte pour un seul pas). Présent dans `preflight open` (confiance et tous les faits de la personne cible, style résolu, règles) et dans `welcome` (règles, personnes clés : confiance, fonction, organisation) ; rien n'est ajouté à `welcome --short`, les champs énumérés tels que `trust` restent intacts et les mandats en sont exclus. Le détail complet reste dans `person show`, `rule show` et `style show`. Module pur : `assistant/noyau/versions.py`.
    **Alerte de ton d'un brouillon (`tone_check`)** : contrôle de forme non bloquant et indépendant de la langue, exécuté à `preflight confirm` (actions `message` et `mail`, hors `notes`) et à `propose`. Mesure les traits structurels et typographiques (puces, `:` suivi d'une liste, gras, titres, `;`, `!`, émojis, longueur relative) par rapport aux messages du titulaire (`sender = owner`) dans le même type de discussion, avec un repli bayésien quand l'historique est mince et les règles `style_titulaire` validées. Un message passé de plus de `FLATTENED_MIN_LENGTH` (200 caractères) sans retour à la ligne a une structure inconnue (les corps Microsoft 365 étaient stockés aplatis avant #67) : il sort des taux de puces, de liste après `:` et de titres, mais compte pour la longueur et les autres traits. Rend `tone_check` (`score`, `threshold`, `alert`, `features`, `contributions`, `sample_size`), émet un avertissement d'une ligne si `alert` vaut `true` et stocke le JSON sur `proposition.tone_check` (migration 27) afin que les issues de proposition permettent de calibrer le seuil (`ALERT_THRESHOLD`). Module pur : `assistant/noyau/tone.py`.
@@ -194,7 +203,8 @@ verify = none           ; none (défaut) | notes | bridge
   (`--approval "fil 12 msg 34"`, `--approval "oral, 07/12"`) est enregistré tel quel, sans vérification : une ligne
   `approval` par déclaration (`source: declared`, `check_status: unverified`, le texte dans `citation`), citée par l'envoi,
   la décision ou le mandat qu'elle autorise, et écrite dans `ecritures.log` sous la forme `déclarée : <texte>`. Un
-  `--approval` vide est refusé (`approval_missing`).
+  `--approval` vide est refusé (`approval_missing`). Cela vaut aussi pour un texte qui engage le titulaire : dans ce mode,
+  la protection repose sur la bonne foi de l'agent.
 - **`notes` : vérifié dans le chat de notes.** Seulement `--approval "notes <id>"` (id Graph à 13 chiffres, ou id de la
   ligne `message`), la parole prise dans le chat de notes : vérifiée **en base seulement** (le message existe, canal de type
   `notes`, `from_owner=1`, sans la marque, pas un envoi de l'application) ; la ligne `approval` porte `channel_thread=0`,

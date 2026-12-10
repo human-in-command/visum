@@ -533,7 +533,8 @@ def cmd_ouvrir(con, args, ctx):
         from .noyau import agenda as ag
         mode = ag.mode_agenda(mode, agenda["analyse"]["engagement"]["requis"])
     refus = pf.controler_engagement(args["engagement"], engagement_du_mandat(con, mode))
-    if refus:
+    accord_attendu = bool(refus) and pf.engagement_sur_accord(action, mode["envoi"], mail and mail["operation"])
+    if refus and not accord_attendu:
         raise Refus(refus[0]["code"], refus[0]["raison"], refus[0]["regle"], refus=refus)
 
     reels = [] if mail is not None else \
@@ -589,6 +590,10 @@ def cmd_ouvrir(con, args, ctx):
         a_demander = a_demander + agenda["analyse"]["a_demander"]
         ordre = {"bloquant": 0, "attention": 1, "info": 2}
         alertes.sort(key=lambda x: ordre[x["gravite"]])
+    if accord_attendu:      # the text commits the owner: it may be prepared, the send will need their agreement
+        alertes = [x for x in alertes if x["gravite"] == "bloquant"] + [{
+            "code": "engagement_accord_requis", "gravite": "attention",
+            "texte": i18n.m("preflight.alerte_engagement_accord")}] + [x for x in alertes if x["gravite"] != "bloquant"]
     for a in avertissements:
         ctx.avertir(a)
     if mail is not None:
@@ -727,7 +732,7 @@ def cmd_confirmer(con, args, ctx):
                     refus=[{"code": "preflight_alerte_bloquante:" + a["code"], "raison": a["texte"],
                             "regle": i18n.t("regle.preflight")} for a in bloquantes])
     refus = pf.controler_engagement(ligne["engagement"], engagement_du_mandat(con, ligne["mode"] or {}))
-    if refus:
+    if refus and not pf.engagement_sur_accord(ligne["action"], (ligne["mode"] or {}).get("envoi"), ligne.get("mail_operation")):
         raise Refus(refus[0]["code"], refus[0]["raison"], refus[0]["regle"], refus=refus)
     texte = pf.normaliser_texte(_texte(args))
     if ligne["action"] == "reaction":

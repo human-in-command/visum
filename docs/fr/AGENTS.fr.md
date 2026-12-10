@@ -79,7 +79,7 @@ Commandes d'entrée :
 - **Lire à la source**, jamais sur un aperçu ou un résumé : `wakeup show`, `message show`, `attachment read`.
 - **Mesuré, dit ou supposé** : chaque affirmation au titulaire dit d'où elle vient.
 - **Proposer par défaut** : rien ne part en automatique hors d'un mandat actif.
-- **Jamais d'engagement sans mandat fort** : staffing, chiffres, coûts, participation à une réunion, prise en charge
+- **Jamais d'engagement sans l'accord du titulaire sur le texte exact, ou un mandat fort** : staffing, chiffres, coûts, participation à une réunion, prise en charge
   d'un sujet. Répondre, préciser, aider reste libre.
 - **Pre-flight avant toute écriture.** Jamais d'appel direct à Microsoft Graph avec le jeton, même « pour tester ».
 - **Mandats et style** : posés ou validés par le titulaire seul, sur sa parole (`--approval "notes <id>"`).

@@ -96,7 +96,7 @@ La base démarre en phase `adoption` (`visum phase show`).
 
 Détail et raisons : `guides/ASSISTANT.md`.
 
-- **Pas d'engagement sans mandat** : staffing, chiffres, coûts, participation à une réunion, prise en charge d'un sujet.
+- **Pas d'engagement sans l'accord du titulaire sur le texte exact, ou un mandat** : staffing, chiffres, coûts, participation à une réunion, prise en charge d'un sujet.
   Répondre, préciser, aider reste libre ; une demande d'engagement monte au titulaire.
 - **Pas de test sur le Microsoft 365 du titulaire sans son accord**, même en lecture, hors des routines qu'il a décidées.
 - **Pas de secret hors du poste** : ni dans un fichier versionné, ni dans un journal, ni envoyé à un tiers.

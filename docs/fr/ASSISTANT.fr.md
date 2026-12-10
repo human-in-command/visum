@@ -118,8 +118,11 @@
   `--outcome to_reply` si quelque chose est encore attendu (« je regarde », une question sans réponse). **Dans le doute,
   `to_reply`** : le message reste visible. Une commande tranche toute la conversation ; pour traiter un message à part,
   `message qualify ID --status closed|to_reply`.
-- **Jamais d'engagement au nom du titulaire sans mandat fort et explicite** : staffing, chiffres, coûts, participation à
-  une réunion, prise en charge d'un sujet. `--commitment yes` n'est accepté que sous un mandat qui le porte.
+- **Jamais d'engagement au nom du titulaire sans son accord sur le texte exact, ou un mandat fort et explicite** : staffing, chiffres, coûts, participation à
+  une réunion, prise en charge d'un sujet. Quand il dicte ou accepte un tel texte : déclarer
+  `--commitment yes`, `propose`, lui montrer la carte, noter sa réponse par `proposal decide`, puis `send --proposal`.
+  Cela vaut une fois, pour ces mots et ces personnes ; tout changement redemande son accord. Ne jamais déclarer un accord
+  qu'il n'a pas donné.
   Une demande d'engagement adressée au titulaire lui est **remontée**, avec une proposition prête.
 - **Ne jamais affirmer à sa place un fait qu'on ne connaît pas.**
 - **Le tri est un jugement, pas une grille** : un message qui demande le titulaire lui-même (sujet important,

@@ -876,10 +876,14 @@ def cmd_envoyer(con, args, ctx):
     inter_ids = [i["personne_id"] for i in sr.interlocuteurs(con, canal, message) if i["personne_id"] is not None]
     titulaire_ids = [r["id"] for r in depot.tous(con, "SELECT id FROM personne WHERE est_titulaire=1")]
     action_pf = "mail" if cible == "mail" else "message"
+    accord = pfl.ecarts_accord(
+        prop, reponse, parole, demande["verification"], texte, _destinataires(con, canal, message), bool(images),
+        canal["type"] not in ("chat_groupe", "canal_equipe") or bool(garde_membres)
+        or pfl.membres_confirmes(pf_membres)[0] is not None)
     ligne_pf = None
     if args.get("preflight") or not args.get("simuler"):
         ligne_pf, refus_pf = sp.verifier(con, args.get("preflight"), {
-            "action": action_pf, "canal_id": canal["id"], "texte_sha256": pfl.hash_texte(texte),
+            "accord": accord, "action": action_pf, "canal_id": canal["id"], "texte_sha256": pfl.hash_texte(texte),
             "destinataires_ids": inter_ids, "ignorer_ids": titulaire_ids, "message_id": message["id"],
             "mandat_engagement": sp.engagement_du_mandat(con, mode),
             "empreinte_membres": pfl.empreinte_membres(membres_vus),      # composition du jour

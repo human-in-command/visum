@@ -77,7 +77,7 @@ New databases start in `adoption` phase (`visum phase show`).
 
 Full details in [`guides/ASSISTANT.md`](guides/ASSISTANT.md):
 
-- **No commitments without a commitment mandate** (staffing, numbers, budgets, meetings, owning topics).
+- **No commitments without the owner's agreement on the exact text, or a commitment mandate** (staffing, numbers, budgets, meetings, owning topics).
 - **No live tests** on the owner's accounts without permission.
 - **No secrets** in git, logs, or external messages.
 - **No writes without pre-flight**, no direct API calls bypassing Visum, no invented facts.
