@@ -326,15 +326,12 @@ class TestCoreAndRules(unittest.TestCase):
         self.assertEqual(res["canaux_equipe"], {"t1/c1": ["d1", "i1"]})
 
     def test_message_entrant_concerne_team_channel(self):
-        base = {"emetteur": "autrui", "auteur_nom": "Person One", "auteur_mail": None, "auteur_nature": "humain",
-                "mentionne_titulaire": False}
+        base = {"emetteur": "autrui", "auteur_nom": "Person One", "auteur_mail": None, "auteur_nature": "humain"}
         channel = {"type": "canal_equipe"}
         self.assertFalse(regles.message_entrant_concerne(base, channel, {}))
-        self.assertTrue(regles.message_entrant_concerne(dict(base, mentionne_titulaire=True), channel, {}))
-        self.assertTrue(regles.message_entrant_concerne(base, channel, {"titulaire_participe": True}))
-        self.assertTrue(regles.message_entrant_concerne(base, channel, {"assistant_participe": True}))
+        self.assertTrue(regles.message_entrant_concerne(base, channel, {"groupe_suivi": True}))
         self.assertFalse(regles.message_entrant_concerne(
-            dict(base, auteur_nature="machine", mentionne_titulaire=True), channel, {"titulaire_participe": True}))
+            dict(base, auteur_nature="machine"), channel, {"groupe_suivi": True}))
 
     def test_write_and_reaction_remain_out_of_scope(self):
         self.assertIsNone(services_envoi.type_cible("canal_equipe", False))

@@ -24,6 +24,7 @@
 
 - Each message has a **level** (`--why ID` gives `level` and the `rule` that set it): `urgent` and `follow` wake you, `checkpoint` waits for the next checkpoint, `watch` goes to `to_read`, `mute` is only counted. Collection keeps everything: a muted message is still in memory and search.
 - **Propose a rule, never set one alone**: `visum follow set` needs the account holder's approval. Propose it when they say so ("never this shop", "this team on watch", "my personal mailbox: real people only"), with the narrowest axis that fits: a sender before a domain, a domain before an account.
+- **An undecided group**: `groups_to_decide` (in `welcome`, and at the first wake-up of a group) and `group_to_decide` (in `message show`) name the active groups with no rule. Ask the account holder, one group at a time, what they want to see of it, then run the command given, with their approval. Even "leave it as it is" is a decision: set `watch`. Until then, a group they write in wakes you, and a mention of them always does.
 - **A group never read**: when a group conversation stays unread through three checkpoints in a row, propose `watch`; a `watch` group still unread after that, propose `mute`. Give the count and the rule you would write.
 
 ## Checkpoints per scope

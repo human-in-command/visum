@@ -1863,6 +1863,8 @@
   "arg.a-traiter.messages": "one line per message (the view before visum#25)",
   "msg.services_triage.hidden": "hidden: {informatifs} informational, {traites} already handled by a reply (`{prog} to-handle --all`, `{prog} to-handle --why ID`)",
   "msg.services_echos.partial_reading": "newer exchange with {nom} in {canal} ({quand}) outside this filter: see `{prog} exchanges --person {ref}`",
+  "msg.services_suivi.undecided_groups": "{n} active group(s) without a follow-up decision (last {days} days), the busiest: {groups}. Ask the account holder what they want to see of each, then {command}",
+  "msg.services_suivi.undecided_group": "no follow-up decision for the group {group}: ask the account holder what they want to see of it, then {command}",
   "msg.services_suivi.one_axis": "give exactly one axis: --person, --event-change, --conversation, --domain, --team, --topic, --account or --source-type",
   "msg.services_suivi.bad_target": "axis {axe}: expected one of {valeurs}",
   "msg.services_suivi.bad_level": "level: expected one of {valeurs}",

@@ -19,7 +19,9 @@ read-only for history.
 
 No rule reads the text of a message (visum#119): the `keyword` axis of before is kept in the closed rules, never evaluated.
 """
-from . import regles
+from datetime import timedelta
+
+from . import regles, temps
 
 NIVEAUX = ("urgent", "follow", "checkpoint", "watch", "mute")            # most attentive first
 AXES = ("sender", "event_change", "conversation", "domain", "team", "topic", "account", "source_type")
@@ -122,8 +124,8 @@ def niveau_defaut(m):
 
     - an automated sender, a list, or a promotion (`other`) from an unknown sender: `mute`;
     - a known correspondent in copy, or a group of known people the owner does not take part in: `watch`;
-    - an unknown sender in copy or in a group: `mute`;
-    - an unknown sender writing directly: `checkpoint`;
+    - an unknown sender in copy or in a group the owner does not take part in: `mute`;
+    - an unknown sender writing directly, or in a group the owner takes part in: `checkpoint`;
     - a known correspondent writing directly, or in a group the owner takes part in: `follow`."""
     connu = bool(m.get("connu"))
     if m.get("automate") or m.get("auteur_nature") in ("machine", "liste"):
@@ -132,13 +134,39 @@ def niveau_defaut(m):
         return "mute"
     copie = m.get("role_titulaire") == "cc"
     groupe = m.get("canal_type") in CANAUX_GROUPE
-    if not connu and (copie or groupe):
+    groupe_muet = groupe and not m.get("titulaire_participe")
+    if not connu and (copie or groupe_muet):
         return "mute"
     if not connu:
         return "checkpoint"
-    if copie or (groupe and not m.get("titulaire_participe")):
+    if copie or groupe_muet:
         return "watch"
     return "follow"
+
+
+def participe(dernier_ecrit, recu_le):
+    """Does the owner take part in the group a message arrived in (pure, visum#134)? THE definition, for collection
+    and for the triage list: they or their agent wrote in it (`dernier_ecrit`, the last time) within
+    `regles.JOURS_PARTICIPATION` days before the message (`recu_le`), or since. It only stands in for a decision: a
+    follow-up rule wins over it."""
+    if not dernier_ecrit or not recu_le:
+        return False
+    return temps.analyser(dernier_ecrit) >= temps.analyser(recu_le) - timedelta(days=regles.JOURS_PARTICIPATION)
+
+
+def reveille(resolution, canal_type=None, mentionne=False):
+    """May a message wake the agent (pure)? Its level decides (`REVEILLENT`). One exception (visum#134): a mention of
+    the owner in a group with no rule wakes, even when they never write there."""
+    if resolution["niveau"] in REVEILLENT:
+        return True
+    return bool(mentionne) and resolution.get("regle") is None and canal_type in CANAUX_GROUPE
+
+
+def groupe_decide(regles_suivi, canal):
+    """Is a group decided (pure, visum#134): does a follow-up rule apply to all that is written in it, whoever writes
+    (a rule on the conversation, its team, its topic, its account or its type)? `canal`: canal_id, canal_type,
+    ref_externe, sujet_id, compte_id."""
+    return resoudre(regles_suivi, canal)["regle"] is not None
 
 
 def urgence_de(resolution):
