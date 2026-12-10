@@ -47,7 +47,8 @@ from datetime import timedelta
 
 from . import i18n, plateforme
 from .connecteurs import registre
-from .noyau import depot, noms, points, regles, suivi, temps, texte as mise_en_forme
+from .noyau import depot, noms, points, regles, reglages, suivi, temps, texte as mise_en_forme
+from .noyau import espaces as esp_pur
 from .noyau import emetteur as emetteur_mod
 from .noyau import reactions as reactions_mod
 from .noyau import lecture as lecture_mod
@@ -545,7 +546,6 @@ def _canal(con, lot, ref, c, now):
     """(canal_id, type) : le crée (avec ses liens) ou le met à jour (titre) ; membres vus enregistrés."""
     if ref in lot["canaux"]:
         return lot["canaux"][ref]
-    from .noyau import espaces as esp_pur
     systeme = lot["systeme"]
     compte_id = lot.get("compte_id")
     espace_id = lot.get("espace_id")
@@ -833,7 +833,8 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
         urgence = suivi.urgence_de(niveau)
         regle_id = suivi.regle_d_urgence(niveau)        # visum#137
         if dossier:
-            relance = regles.echeance_relance({"statut": "nouveau", "recu_le": m["recu_le"]}, dossier, now)
+            relance = regles.echeance_relance({"statut": "nouveau", "recu_le": m["recu_le"]}, dossier, now,
+                                              reglages.entier("reply_late_days"))
     repond = None
     if m.get("repond_a_ref"):
         r = depot.un(con, "SELECT id FROM message WHERE ref_message=?", (m["repond_a_ref"],))
@@ -903,7 +904,8 @@ def _niveau_entrant(con, lot, m, canal_id, canal_type, pid, cree, nature, sujet_
     participe = False
     if canal_type in triage_mod.CANAUX_GROUPE:      # relu à chaque message : le lot peut contenir ceux du titulaire
         from . import services_triage
-        participe = suivi.participe(services_triage.dernier_ecrit(con, canal_id), m["recu_le"])
+        participe = suivi.participe(services_triage.dernier_ecrit(con, canal_id), m["recu_le"],
+                                    reglages.entier("group_active_days"))
     connu = pid is not None and not cree and pid in _connus(con, lot)
     classe = classe_source_stockee(m.get("classe_source"))
     defaut = suivi.niveau_defaut({
@@ -1215,7 +1217,6 @@ def lire_curseurs(con, systeme, compte_id=0):
 def compte_actif(con, conf, systeme):
     """Id (`compte.id`) du premier compte actif de `systeme`, dans l'ordre de la configuration, déjà connu en base ;
     0 sinon (on lit alors la ligne héritée). Lecture seule : ne synchronise pas `compte`, pour les commandes d'état."""
-    from .noyau import espaces as esp_pur
     esps, cpts = esp_pur.lire_config(conf)
     for c in esp_pur.filtrer_comptes(cpts, {e["slug"]: e for e in esps}, seulement_actifs=True):
         if c["provider"] == systeme:
@@ -1362,14 +1363,13 @@ def du_point(paires, point, now, horaires_comptes, defaut=None):
 def horaire_passe(con, ctx, compte_id):
     """(schedule, window) of a pass: its account's checkpoint schedule, and its space's collection window
     (`heure_debut`, `heure_fin`, `jours_ouvres_seulement`, else `[collecte]`)."""
-    debut, fin, jo = ctx.conf.getint("collecte", "heure_debut"), ctx.conf.getint("collecte", "heure_fin"), True
+    debut, fin, jo = esp_pur.fenetre(ctx.conf)
     if not compte_id:
         return points.resoudre(), (debut, fin, jo)
     r = depot.un(con, "SELECT c.slug, e.slug AS espace FROM compte c LEFT JOIN espace e ON e.id=c.espace_id "
                       "WHERE c.id=?", (compte_id,))
     if not r:
         return points.resoudre(), (debut, fin, jo)
-    from .noyau import espaces as esp_pur
     try:
         cfg = {e["slug"]: e for e in esp_pur.lire_config(ctx.conf)[0]}.get(r["espace"]) or {}
     except ValueError:
@@ -1775,8 +1775,7 @@ def _transaction_lot(con, ctx, connecteur, resultat, erreur, mode, a_sec, passe_
         chauds = mettre_a_jour_chauds(con, lot, lot["touches"], now)
         reveils, a_signer, reportes = [], [], []
         if plan_actif and not amorcage:
-            creneau = temps.en_creneau(temps.analyser(now), ctx.conf.getint("collecte", "heure_debut"),
-                                       ctx.conf.getint("collecte", "heure_fin"))
+            creneau = temps.en_creneau(temps.analyser(now), *esp_pur.fenetre(ctx.conf))
             horaire, (h_debut, h_fin, ouvres) = horaire_passe(con, ctx, compte_id)     # visum#30
             creneau_point = temps.en_creneau(temps.analyser(now), h_debut, h_fin, jours_ouvres_seulement=ouvres)
             points_emis, points_examines = _points_emis(con, now, famille), _points_examines(con, now, famille)
@@ -1787,11 +1786,12 @@ def _transaction_lot(con, ctx, connecteur, resultat, erreur, mode, a_sec, passe_
                 (passe_id, etiquette, passe_id))]
             repetes = _avertissements_a_alerter(con, famille, etiquette, passe_id, statuts) if creneau else []
             reportes_avant = _messages_reportes(con)
+            calme = reglages.entier("quiet_minutes")
             faits = repondus(con, [i["id"] for i in reportes_avant])    # visum#132 : répondu pendant le report
             _liberer_reportes(con, faits)
             etat = {"maintenant": now,
                     "messages_nouveaux": [i for i in infos if not i["de_titulaire"] or i.get("notes_titulaire")],
-                    "calme_min": regles.CALME_MIN, "report_max_min": regles.REPORT_MAX_MIN,
+                    "calme_min": calme, "report_max_min": max(regles.REPORT_MAX_MIN, 2 * calme),
                     "messages_reportes": [i for i in reportes_avant if i["id"] not in faits],
                     "reveil_ouvert": _reveil_ouvert(con, now, famille),
                     "reveil_titulaire_ouvert": _reveil_titulaire_ouvert(con, now, famille), "point_du_jour": point,
@@ -1957,14 +1957,14 @@ def executer(con, ctx, connecteur, notifieur, mode, a_sec=False, conversation=Tr
         return rapport
     pause = ctx.conf.getint("collecte", "conversation_secondes")
     systeme = getattr(connecteur, "NOM", None) or registre.systeme()
-    h0, h1 = ctx.conf.getint("collecte", "heure_debut"), ctx.conf.getint("collecte", "heure_fin")
+    fenetre = esp_pur.fenetre(ctx.conf)
     echecs = 0
     while True:
         now = horloge()
         notes_refs = canaux_notes(con, ctx.conf, systeme, compte_id=compte_id or 0)
         refs = refs_boucle(chats_a_relire(con, now, systeme, compte_id), notes_refs)
         ecoule = (temps.analyser(now) - temps.analyser(debut)).total_seconds()
-        if not continuer_boucle(ecoule, refs, pause, limite_s, temps.en_creneau(temps.analyser(now), h0, h1)):
+        if not continuer_boucle(ecoule, refs, pause, limite_s, temps.en_creneau(temps.analyser(now), *fenetre)):
             break
         dormir(pause)
         stats = getattr(connecteur, "statistiques", None)

@@ -73,7 +73,7 @@ All timestamps are displayed in local time (`[general] fuseau` in `assistant.ini
 | **Messaging & reactions** | `register note`, `propose [--exact]`, `propose --person P`, `send --person P`, `proposal decide\|list\|show`, `send --preflight PF-N [--inline NAME=PATH] [--dry-run] [--mark]`, `react --message ID --reaction 👍 --preflight PF-N [--remove] [--approval …] [--dry-run]` |
 | **Email** | `preflight open --action mail --mail-operation forward\|reply\|create --to ADDR\|PERSON [--cc …] [--attach F] [--inline NAME=PATH] --topic S --commitment yes\|no [--message ID]`, `preflight confirm PF-N --text T --subject O [--attach F] [--inline NAME=PATH]`, `mail forward\|reply --message ID` / `mail create --to … --subject O` (with `--text\|--file [--attach F] [--inline NAME=PATH] --preflight PF-N (--proposal ID \| --approval …) [--draft] [--dry-run]`), `mail search QUERY`, `mail thread --message ID`, `mail refetch-bodies [--since DATE] [--limit N] [--apply]` (Microsoft 365: restores line breaks and lists of emails stored flattened before #67; read-only `body` reads, throttled; dry run by default, `--apply` backs up the database first and never touches a body whose content changed at the source), `message refetch-source-class [--account SLUG] [--since DATE] [--limit N] [--apply]` (fills `source_class` of mails collected before #27 across every configured account whose connector supports it, or one with `--account`; read-only, dry run by default) |
 | **Calendar** | Reads: `agenda list [--days 7] [--from --to] [--conflicts] [--no-reply] [--read-source]`, `agenda conflicts [--days 14]`, `agenda pending`, `agenda decisions`, `agenda blocks [--all]`. Local decisions: `agenda decision EVT --decision … [--reason] [--approval] [--series]`, `agenda block link\|propose-removal`. M365 writes (pre-flight required): `preflight open --action agenda --operation reply\|create\|meeting\|modify\|delete …`, `agenda confirm PF-N …`, `agenda reply\|create\|meeting\|modify\|delete`, `agenda block remove` |
-| **Policy & mandates** | `mode show`, `mode matrix`, `mandate set\|confirm\|refuse\|revoke\|review\|list\|suggestions`, `follow list\|set\|remove`, `auto suspend\|resume\|state`, `phase`, `wakeup incoming state\|enable\|disable` |
+| **Policy & mandates** | `mode show`, `mode matrix`, `mandate set\|confirm\|refuse\|revoke\|review\|list\|suggestions`, `follow list\|set\|remove`, `auto suspend\|resume\|state`, `setting list\|set NAME VALUE\|reset NAME [--space S]` (below), `phase`, `wakeup incoming state\|enable\|disable` |
 | **Style** | `style import --file props.json [--dry-run]`, `style seed`, `style to-validate`, `style validate\|refuse ID --approval …`, `style list\|show\|resolve --person X [--channel Y\|--channel-type T] [--topic S]` |
 | **Reactive channels & members** | `channel make-reactive CANAL [--minutes 30] [--remove]`, `channel reactive`, `channel list [--type T] [--search TEXT] [--limit 30]` (returns `total` and `truncated`, with a one-line `showing N of M, use --limit` hint when capped), `channel attach-members [--dry-run]` |
 | **Sender attribution** | `message sender-backfill [--dry-run]`, `message sender ID --value owner\|assistant\|other_party [--approval …]` |
@@ -141,6 +141,21 @@ Intentional exceptions (the only ones):
   - A checkpoint is named by its local time (`8h`, `13h`, `12h30`). `--checkpoint` takes a configured time (`19:00` or `19h`), `current`, or one of the historical `8h`, `13h`, `17h`.
   - `checkpoint list` shows the effective schedule per scope (`schedules`: `scope`, `slug`, `times`, `days`, `weekly_report`, `weekly_review`, the next 3 checkpoints in `next`), and `weekly_off_schedule` when a weekly moment is not one of the scope's checkpoints (it would never fire there).
   - Deadlines counted in working days (a case waiting for the owner, follow-up reminders) use the `days` of the default schedule.
+- **Personal settings (visum#166, `noyau/reglages.py`, pure)**: `setting list` shows each setting in plain words with its value, its default and its origin (`set`, `assistant.ini` or `default`); `setting set NAME VALUE` checks the value and applies it from the next pass; `setting reset NAME` drops it. The agent may use them without an approval. A value set this way wins over the same value in `assistant.ini`, which wins over the default; it is stored in `reglage` (key `setting.NAME`, `setting.NAME@SPACE`), every change kept in `historique`.
+
+  | Setting | Value | Default | In `assistant.ini` |
+  |---|---|---|---|
+  | `wake_hours` | `8-20` (whole hours) | `8-20` | `[collecte] heure_debut`, `heure_fin` |
+  | `wake_days` | `mon-fri` or `mon-sun` | `mon-fri` | `[collecte] jours_ouvres_seulement` (1 or 0) |
+  | `checkpoint_times` | `"08:00, 13:00"` | `08:00, 13:00, 17:00` | `[checkpoints] times` |
+  | `quiet_minutes` | 0 to 30 | 2 | - |
+  | `group_active_days` | 1 to 3650 | 120 | - |
+  | `reply_late_days` | 1 to 60 working days | 2 | - |
+  | `case_late_days` | 1 to 60 working days | 5 | `[case] waiting_owner_days` |
+
+  - The first three take `--space SLUG`, for a space declared in `assistant.ini`. A space's own value wins over the general one, wherever each is set. Outside the general hours and days, a wider space still only lets `urgent` through, plus its checkpoints.
+  - Nothing that widens what may be sent (send modes, mandates, phase, suspended sending), no account and no secret is a setting: an unknown name is refused.
+  - A deadline already stored on a case or a message keeps the delay it was given.
 - **Reading summary of `to_read` (visum#29, `noyau/lecture.py`, pure)**: the code groups, caps, counts and dates; **it never closes a `to_read` on its own**, and neither acknowledging a checkpoint nor age is a reading signal.
   - Groups: one per conversation, with its source (the team of a team channel, otherwise the senders); a known sender first, then the most recent.
   - `to-handle --checkpoint` gives `reading_summary`: at most **5 groups** (`groups`, each with `shown`, the number of checkpoints that showed it), the rest as one line (`remaining`, `more_line`), and the old unread as a count (`old_unread_total`, `old_unread_line`) with the date of the weekly review.
@@ -315,7 +330,7 @@ visum/                         Public CLI entry point (`visum`, `python3 -m visu
 assistant/noyau/               Pure functional core (no I/O):
                                  schema.py (migrations), depot.py (sole DB write layer),
                                  regles.py, preflight.py, mail.py, agenda.py, chat.py,
-                                 reactions.py, triage.py, conversations.py, dossiers.py, echos.py, lecture.py, points.py, suivi.py, echanges.py, style.py, tone.py, contenu.py, recherche.py,
+                                 reactions.py, triage.py, conversations.py, dossiers.py, echos.py, lecture.py, points.py, reglages.py, suivi.py, echanges.py, style.py, tone.py, contenu.py, recherche.py,
                                  apprentissage.py, fusion.py, inventaire.py, routage.py,
                                  emetteur.py, comptes.py, texte.py, temps.py, noms.py, versions.py, nouveautes.py
 assistant/connecteurs/         __init__.py (spaces, accounts, connector of an account), base.py (contract),

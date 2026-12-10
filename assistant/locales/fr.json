@@ -1967,5 +1967,22 @@
   "msg.identites.not_by_name": "{ref} n'est pas un identifiant en cours rattaché par le nom seul (voir `{prog} person identities --by-name`)",
   "msg.identites.unlinked_note": "les messages passés gardent leur auteur ; le prochain de ce compte ou de cette adresse aura sa propre fiche",
   "msg.services_collecte.no_chat_account": "aucun des comptes choisis n'a de chat à lire",
-  "msg.services_collecte.purge_failed": "anciennes passes non retirées, la prochaine collecte réessaiera : {erreur}"
+  "msg.services_collecte.purge_failed": "anciennes passes non retirées, la prochaine collecte réessaiera : {erreur}",
+  "cmd.reglage lister": "réglages personnels : valeur, défaut et provenance de la valeur",
+  "cmd.reglage poser": "change un réglage personnel, dès la prochaine passe",
+  "cmd.reglage reinitialiser": "retire une valeur posée par `setting set` : retour à assistant.ini ou au défaut",
+  "grp.reglage": "réglages personnels : heures de réveil, points de reprise, délais",
+  "arg.reglage poser.espace": "seulement pour cet espace (slug)",
+  "arg.reglage reinitialiser.espace": "seulement pour cet espace (slug)",
+  "msg.reglages.wake_hours": "heures où l'agent peut être réveillé (première heure - heure de fin)",
+  "msg.reglages.wake_days": "jours où l'agent peut être réveillé : mon-fri (lundi à vendredi) ou mon-sun (tous les jours)",
+  "msg.reglages.checkpoint_times": "heures des points de reprise",
+  "msg.reglages.quiet_minutes": "minutes sans nouveau message avant qu'une conversation réveille l'agent (0 : sans attendre)",
+  "msg.reglages.group_active_days": "jours pendant lesquels un groupe compte comme actif après un message du titulaire",
+  "msg.reglages.reply_late_days": "jours ouvrés après lesquels un message sans réponse est en retard",
+  "msg.reglages.case_late_days": "jours ouvrés après lesquels un dossier qui attend le titulaire est en retard",
+  "msg.reglages.unknown": "réglage inconnu : {nom} (réglages : {noms})",
+  "msg.reglages.no_space": "{nom} vaut pour tous les espaces : pas de --space",
+  "msg.reglages.unknown_space": "espace inconnu : {espace} (espaces déclarés dans assistant.ini : {espaces})",
+  "msg.reglages.invalid": "{nom} : valeur invalide {valeur!r} (attendu : {attendu})"
 }

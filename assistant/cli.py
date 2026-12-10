@@ -21,6 +21,7 @@ from . import demo
 from . import sortie as sortie_mod
 from . import config as cfg
 from . import erreurs
+from . import services_reglages
 from .erreurs import CODE_USAGE, ErreurExterne, ErreurUsage, Refus
 from .noyau import depot, temps
 
@@ -30,6 +31,7 @@ class Contexte:
 
     def __init__(self, conf, par="assistant", maintenant=None):
         self.conf = conf
+        self.conf_fichier = conf        # without the personal settings (visum#166), which `self.conf` carries
         self.par = par
         self._maintenant = maintenant
         self.avertissements = []
@@ -49,7 +51,7 @@ _MODULES_SERVICES_SECOURS = (
     "services_emetteur", "services_envoi", "services_envoi_reprise",
     "services_etat", "services_fusion", "services_identites",
     "services_inventaire", "services_mail", "services_memoire",
-    "services_preflight", "services_reaction", "services_recherche",
+    "services_preflight", "services_reaction", "services_recherche", "services_reglages",
     "services_lecture", "services_regles", "services_routage", "services_style", "services_suivi",
 )
 
@@ -401,12 +403,13 @@ def main(argv=None, commandes=None):
             if demo.est_demo(con):
                 # base d'essai : configuration d'essai et connecteur `demo`, quelle que soit celle du poste ; aucun
                 # secret n'y est lu ni repris (coffre non lié)
-                ctx.conf = conf = cfg.charger_demo()
+                ctx.conf = ctx.conf_fichier = conf = cfg.charger_demo()
             else:
                 coffre.lier(con)
                 if coffre.base_par_defaut(con):
                     for r in coffre.reprendre(conf):
                         ctx.avertir(coffre.texte_reprise(r))
+            services_reglages.appliquer(con, ctx)
         donnees = commande["fn"](con, args, ctx)
         sortie = enveloppe_ok(ns._nom, donnees, ctx.avertissements, maintenant)
         if not args.get("json") and commande.get("texte"):

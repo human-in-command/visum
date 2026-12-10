@@ -1967,5 +1967,22 @@
   "msg.identites.not_by_name": "{ref} is not a current identifier linked by name alone (see `{prog} person identities --by-name`)",
   "msg.identites.unlinked_note": "past messages keep their author; the next one from this account or address gets its own person",
   "msg.services_collecte.no_chat_account": "none of the selected accounts has chats to read",
-  "msg.services_collecte.purge_failed": "old passes not removed, the next collection will try again: {erreur}"
+  "msg.services_collecte.purge_failed": "old passes not removed, the next collection will try again: {erreur}",
+  "cmd.reglage lister": "personal settings: value, default and where the value comes from",
+  "cmd.reglage poser": "change a personal setting, from the next pass on",
+  "cmd.reglage reinitialiser": "drop a value set with `setting set`: back to assistant.ini or the default",
+  "grp.reglage": "personal settings: wake hours, checkpoint times, delays",
+  "arg.reglage poser.espace": "only for this space (slug)",
+  "arg.reglage reinitialiser.espace": "only for this space (slug)",
+  "msg.reglages.wake_hours": "hours when the agent may be woken (first hour - end hour)",
+  "msg.reglages.wake_days": "days when the agent may be woken: mon-fri or mon-sun",
+  "msg.reglages.checkpoint_times": "times of the checkpoints",
+  "msg.reglages.quiet_minutes": "minutes without a new message before a conversation wakes the agent (0: no wait)",
+  "msg.reglages.group_active_days": "days a group counts as active after the owner wrote there",
+  "msg.reglages.reply_late_days": "working days after which a message without an answer is late",
+  "msg.reglages.case_late_days": "working days after which a case waiting for the owner is late",
+  "msg.reglages.unknown": "unknown setting: {nom} (settings: {noms})",
+  "msg.reglages.no_space": "{nom} is the same for every space: no --space",
+  "msg.reglages.unknown_space": "unknown space: {espace} (spaces declared in assistant.ini: {espaces})",
+  "msg.reglages.invalid": "{nom}: invalid value {valeur!r} (expected: {attendu})"
 }

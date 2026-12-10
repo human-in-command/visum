@@ -2,7 +2,7 @@
 réactif temporaire."""
 from .connecteurs import registre
 from . import collecte, erreurs, i18n
-from .noyau import depot, regles, temps
+from .noyau import depot, espaces, regles, temps
 from .services_preflight import trouver_canal
 
 TYPES = ("conversation_mail", "chat_1a1", "chat_groupe", "canal_equipe", "notes", "agenda")
@@ -98,8 +98,7 @@ def canal_reactif(con, args, ctx):
         return sortie
     if en_attente:
         sortie["note"] = i18n.t("msg.services_canal.released_next_pass", n=en_attente)
-    if not temps.en_creneau(temps.analyser(now), ctx.conf.getint("collecte", "heure_debut"),
-                            ctx.conf.getint("collecte", "heure_fin")):
+    if not temps.en_creneau(temps.analyser(now), *espaces.fenetre(ctx.conf)):
         ctx.avertir(i18n.t("msg.services_canal.outside_window", debut=ctx.conf.get("collecte", "heure_debut"),
                            fin=ctx.conf.get("collecte", "heure_fin")))
     return sortie
