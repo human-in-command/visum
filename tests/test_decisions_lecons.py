@@ -178,7 +178,8 @@ class TestLessonRetire(unittest.TestCase):
         self.fake._seq["lecon"] = 2
 
     def test_retire_without_and_with_replacement(self):
-        with mock.patch.object(mem, "depot", self.fake):
+        with mock.patch.object(mem, "depot", self.fake), \
+                mock.patch.object(mem.coupure, "signaler", return_value={"total": 0, "tronque": False}):
             res = mem.lecon_ecarter(None, {"id": 1, "remplacee_par": 2}, _ctx())
             active = mem.lecon_lister(None, {"toutes": False}, _ctx())["lecons"]
             all_rows = mem.lecon_lister(None, {"toutes": True}, _ctx())["lecons"]

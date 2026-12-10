@@ -10,7 +10,7 @@ réservation. Lecture pure sauf `ouvrir`, `confirmer`, `annuler` (les seules éc
 import json
 import re
 
-from . import i18n
+from . import coupure, i18n
 from . import services_regles as sr
 from . import services_style as ss
 from .connecteurs import base, registre
@@ -1025,11 +1025,12 @@ def cmd_annuler(con, args, ctx):
 
 def cmd_lister(con, args, ctx):
     maintenant = ctx.maintenant()
-    lignes = [decoder(x) for x in depot.tous(con, "SELECT * FROM preflight ORDER BY id DESC LIMIT ?", (args.get("limite") or 20,))]
+    lignes = [decoder(x) for x in depot.tous(con, "SELECT * FROM preflight ORDER BY id DESC LIMIT ?", (coupure.limite_sql(args, 20),))]
+    info = coupure.signaler(con, ctx, len(lignes), "preflight")
     sortie = [_resume(l, maintenant) for l in lignes]
     if args.get("etat"):
         sortie = [s for s in sortie if s["etat"] == args["etat"]]
-    return {"preflights": sortie, "total": len(sortie)}
+    return {"preflights": sortie, **info}
 
 
 _ENG = ("--engagement", {"choices": pf.ENGAGEMENTS, "help": "REQUIRED: does this text commit the owner (staffing, figures, "
@@ -1094,6 +1095,6 @@ COMMANDES = [
     {"nom": "preflight voir", "aide": "inspect a pre-flight, its rendered context, and its state", "args": [("reference", {})], "fn": cmd_voir},
     {"nom": "preflight annuler", "aide": "cancel an unconsumed pre-flight", "args": [("reference", {})], "fn": cmd_annuler},
     {"nom": "preflight lister", "aide": "recent pre-flights (live computed states)",
-     "args": [("--etat", {"choices": ("ouvert", "confirme", "consomme", "expire", "annule")}), ("--limite", {"type": int})],
+     "args": [("--etat", {"choices": ("ouvert", "confirme", "consomme", "expire", "annule")}), ("--limite", {"type": int, "help": "at most N pre-flights, the most recent first (default 20; 0: all)"})],
      "fn": cmd_lister},
 ]
