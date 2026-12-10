@@ -50,6 +50,10 @@ class _Texte(HTMLParser):
             self.muet += 1
         elif balise in self.BLOCS:
             self.morceaux.append("\n")
+        elif balise == "img" and not self.muet:        # visum#163 : le texte alternatif d'une image fait partie du texte
+            alt = (dict(attrs).get("alt") or "").strip()
+            if alt:
+                self.morceaux.append(" %s " % alt)
 
     def handle_endtag(self, balise):
         if balise in self.MUETS:
@@ -139,7 +143,7 @@ def _decoder_texte(partie, lire_partie):
 
 
 def corps_et_pieces(charge, lire_partie=None):
-    """(texte entier, pièces, images). `text/plain` d'abord, sinon le HTML dépouillé. Une image référencée par `cid:` dans
+    """(texte entier, pièces, images). `text/plain` d'abord, sinon (absent ou vide) le HTML dépouillé. Une image référencée par `cid:` dans
     le HTML est une « image » (marquée « [image N] » quand le texte vient du HTML), pas une pièce. `lire_partie(id)` ->
     base64 d'un texte trop gros pour être rendu avec le message."""
     feuilles = parties(charge or {})
@@ -152,9 +156,8 @@ def corps_et_pieces(charge, lire_partie=None):
             cids.append(m.group(1))
     images = [p for p in feuilles if _cid(p) in cids and (p.get("mimeType") or "").startswith("image/")]
     pieces = [p for p in feuilles if _est_piece(p) and p not in images]
-    if textes["text/plain"]:
-        texte = _espaces("\n".join(_decoder_texte(p, lire_partie) for p in textes["text/plain"]))
-    else:
+    texte = _espaces("\n".join(_decoder_texte(p, lire_partie) for p in textes["text/plain"]))
+    if not texte:       # visum#163 : une partie texte vide cède la place au HTML
         numeros = {_cid(p): n for n, p in enumerate(images, 1)}
         texte = texte_de_html(_RE_CID.sub(
             lambda m: " [image %d] " % numeros[m.group(1)] if m.group(1) in numeros else " ", html))

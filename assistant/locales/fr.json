@@ -1469,6 +1469,7 @@
   "msg.services_etat.no_graph_id": "ce message n'a pas d'identifiant Graph : relecture impossible",
   "msg.services_etat.not_found_in_graph": "message introuvable dans Graph (supprimé ou hors fenêtre)",
   "msg.services_etat.nothing_to_qualify": "rien à qualifier : donner --status, --topic, --case et/ou --retry",
+  "msg.services_etat.no_text": "Ce message n'a pas de texte : sa partie texte est vide et son HTML ne contient aucun texte (des images sans texte alternatif, par exemple). Rien n'a été écrit dans le corps enregistré.",
   "msg.services_etat.owner_not_in_recipients": "Le titulaire n'est pas enregistré parmi les destinataires de ce mail : pour un mail collecté (19/10/2026) c'est un manque de la base, PAS la preuve qu'il n'est pas en À ou en copie ; `{prog} message show --fresh` relit l'en-tête à Graph.",
   "msg.services_etat.read_attachment_cmd": "`{prog} attachment read {id}`",
   "msg.services_etat.read_only_checkpoint": "rien n'est marqué ni avancé : `{prog} checkpoint close` (ou `{prog} wakeup close N`) clôt le point",
