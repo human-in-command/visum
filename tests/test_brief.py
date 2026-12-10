@@ -22,6 +22,27 @@ class TestBlock(unittest.TestCase):
         self.assertEqual(a_savoir.couper(range(7), 5), ([0, 1, 2, 3, 4], 2))
         self.assertEqual(a_savoir.couper([1], 5), ([1], 0))
 
+    def test_brief_says_all_about_the_first_person_only(self):
+        fiche = {"id": 1, "nom": "Daniel", "fonction": "PM", "consignes": ["ask me first"], "faits_dits": ["x"], "note": "y"}
+        self.assertEqual(a_savoir.personnes_en_bref([fiche, fiche]),
+                         [fiche, {"id": 1, "nom": "Daniel", "fonction": "PM", "consignes": ["ask me first"]}])
+
+    def test_brief_never_gives_the_same_words_twice(self):
+        echange = {"message_id": 4, "auteur": "Daniel", "le": "09:00", "extrait": "hello"}
+        sans = {"message_id": 4, "le": "09:00"}
+        etat = {"deja_repondu": dict(echange), "dernier_echange": dict(echange), "prochain_rendez_vous": {"id": 4},
+                "proposition_ouverte": dict(echange)}
+        self.assertEqual(a_savoir.etat_sans_repeter(etat, []), dict(etat, dernier_echange=sans))
+        self.assertEqual(a_savoir.etat_sans_repeter(etat, [4])["deja_repondu"], sans)
+        self.assertEqual(a_savoir.etat_sans_repeter(etat, [4])["proposition_ouverte"], echange)   # words not sent yet
+        self.assertIn("extrait", etat["dernier_echange"])
+
+    def test_a_rule_is_its_number_and_its_text(self):
+        r = {"id": 3, "texte": "Ask first", "source": "dit_titulaire", "a_trier": False, "noms": {"personne": ["x"]},
+             "fin_le": None}
+        self.assertEqual(sb._regle(r), {"id": 3, "texte": "Ask first"})
+        self.assertEqual(sb._regle(dict(r, a_trier=True)), {"id": 3, "texte": "Ask first", "a_trier": True})
+
     def test_author_first(self):
         self.assertEqual(a_savoir.ordre_personnes(3, [1, 3, 1, 2]), [3, 1, 2])
         self.assertEqual(a_savoir.ordre_personnes(9, [1, 2]), [1, 2])

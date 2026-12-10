@@ -1089,7 +1089,7 @@ Un seul bloc, `to_know`, dit ce qu'il faut avoir en tête avant d'agir. Lecture 
 | Partie | Contenu |
 | :--- | :--- |
 | `people` | Fonction, organisation, confiance, ce que le titulaire a dit (`instructions` mot pour mot, `stated_facts`), `uncertain_facts`, la dernière note. Cinq au plus, l'auteur d'abord. |
-| `rules` | Toutes les règles rattachées à la situation, puis sept générales. |
+| `rules` | Toutes les règles rattachées à la situation, puis sept générales : leur numéro et leur texte (`rule show` pour le reste). |
 | `state` | `already_replied` (après ce message, même discussion), `open_proposal`, `last_exchange`, `next_meeting` (sous sept jours). |
 | `maybe_forgotten` | Sujet absent (avec ceux déjà vus avec cette personne ou cette discussion), pièces non lues, aucun ticket noté alors que le sujet a un projet de suivi. Sujet et ticket : seulement pour un message d'autrui. |
 | `to_verify` | Une ligne d'entretien au plus, sur une règle qu'on vient de montrer (voir [L'entretien des règles](#lentretien-des-règles)). |
@@ -1099,14 +1099,16 @@ Une partie vide ne sort pas. `cut_parts` dit ce qui est coupé, avec la commande
 
 | Commande | Moments des règles | Ce qu'elle rend |
 | :--- | :--- | :--- |
-| `brief` | `writing`, ou `--moment` | `to_know`, et `recent_messages` |
+| `brief` | `writing`, ou `--moment` ; `writing` aussi pour les règles d'un sujet connu | `to_know`, en court (tout sur la première personne, seulement qui sont les autres et les `instructions` du titulaire sur elles ; rien de dit deux fois), `recent_messages`, et `meeting_at_stake` quand une règle du moment `meeting` vaut ici |
 | `wakeup show` | `message_received` | `to_know` par discussion, sans `maybe_useful` |
 | `propose` | `writing`, `owner_card` | `to_know`, et `card` : le message reçu mot pour mot, puis la réponse proposée, prête à montrer au titulaire |
 | `preflight open` | `writing` ; `meeting` aussi pour l'agenda | `to_know`, avec les règles à trier |
-| `message qualify --topic` | `message_received` | `rules` du sujet, et `project_agent` |
+| `message qualify --topic` | `message_received`, `writing` | `rules` du sujet, et `project_agent` |
 | `message qualify --status closed\|ignored`, `wakeup close` | `closing` | `rules` ; `what_is_left` quand le sujet a un projet de suivi et qu'aucun ticket n'est noté (jamais pour un message du titulaire, ni ignoré) |
 | `proposal decide`, corrigée ou refusée | | `rules_shown` pour cette proposition, et la question à se poser |
 | `welcome` | `resuming` | `rules`, et `rules_to_sort`, leur nombre à trier |
+
+`context message` sert à creuser : le texte entier, dix messages, la fiche de la personne, les trois dernières réponses et entrées du journal (leur début ; `log list` pour la suite). Elle ne rend pas les règles, et renvoie à `brief`.
 
 La table `rule_shown` (migration 38) note chaque règle montrée : le moment, la date, la proposition s'il y en a une. Seules les commandes qui écrivent déjà la remplissent : jamais `brief`, ni un second `wakeup show`.
 

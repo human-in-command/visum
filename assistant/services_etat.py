@@ -470,7 +470,7 @@ def reveil_clore(con, args, ctx):
         sortie["message_statut"] = statut_messages
         sortie["raison"] = RAISON_REVEIL_CLOS
         sortie["messages_qualifies"] = len(a_qualifier)
-    regles_, montrees = services_brief.regles_du_moment(con, ctx, "closing", lambda: _situations_du_reveil(con, r["id"]))
+    regles_, montrees = services_brief.regles_du_moment(con, ctx, ("closing",), lambda: _situations_du_reveil(con, r["id"]))
     if regles_:
         sortie["regles"] = regles_
     if statut_messages != "ignore":
@@ -1004,7 +1004,7 @@ def _a_savoir_qualifie(con, ctx, m, args):
     situations = lambda: [_situation(m, _canaux(con).get(m["canal_id"]))]
     sortie, montrees = {}, []
     if args.get("sujet") is not None and m["sujet_id"] is not None:
-        regles_, trace = services_brief.regles_du_moment(con, ctx, "message_received", situations, garder="sujet")
+        regles_, trace = services_brief.regles_du_moment(con, ctx, ("message_received", "writing"), situations, garder="sujet")
         montrees += trace
         if regles_:
             sortie["regles"] = regles_
@@ -1012,7 +1012,7 @@ def _a_savoir_qualifie(con, ctx, m, args):
         if agent:
             sortie["agent_projet"] = agent
     if args.get("statut") in ("clos", "ignore"):
-        regles_, trace = services_brief.regles_du_moment(con, ctx, "closing", situations)
+        regles_, trace = services_brief.regles_du_moment(con, ctx, ("closing",), situations)
         montrees += trace
         if regles_:
             sortie["regles"] = sortie.get("regles", []) + regles_
@@ -1144,20 +1144,25 @@ def contexte_message(con, args, ctx):
     pe = depot.un(con, "SELECT * FROM personne WHERE id=?", (m["auteur_personne_id"],)) if m["auteur_personne_id"] else None
     doss = depot.un(con, "SELECT * FROM dossier WHERE id=?", (m["dossier_id"],)) if m["dossier_id"] else None
     suj = depot.un(con, "SELECT * FROM sujet WHERE id=?", (m["sujet_id"],)) if m["sujet_id"] else None
-    return {
-        "message": dict(resume_message(m, canal, mode_message(con, m, canal)), corps_texte=m["corps_texte"], **_regle(con, m)),
+    resume = resume_message(m, canal, mode_message(con, m, canal))
+    resume.pop("apercu", None)                               # the whole text follows
+    sortie = {
+        "message": dict(resume, corps_texte=m["corps_texte"], **_regle(con, m)),
         "discussion_recente": discussion_recente(con, m, 10),
         "personne": mem.fiche_personne(con, pe, historique=False) if pe else None,
         "dossier": mem.fiche_dossier(con, doss) if doss else None,
         "sujet": {"slug": suj["slug"], "libelle": suj["libelle"], "perimetre": suj["perimetre"]} if suj else None,
-        "regles": services_rule.du_contexte(con, ctx, services_rule.contexte(
-            con, [pe["id"]] if pe else [], canal or {"id": m["canal_id"]}, suj["id"] if suj else None,
-            [doss["id"]] if doss else [], m["id"])),
         "mandats_applicables": _mandats_applicables(con, m["canal_id"], canal["type"] if canal else None,
                                                     [pe["id"]] if pe else [], m["sujet_id"]),
-        "historique_reponses": _historique_envois(con, [m["canal_id"]], [m["id"]]),
-        "journal_recent": mem.journal_lister(con, {"personne": pe["id"], "limite": 5}, ctx, signaler=False)["entrees"] if pe else [],
+        "historique_reponses": _historique_envois(con, [m["canal_id"]], [m["id"]], 3),
+        "journal_recent": [dict(e, texte=apercu(e["texte"], 200)) for e in mem.journal_lister(
+            con, {"personne": pe["id"], "limite": 3}, ctx, signaler=False)["entrees"]] if pe else [],
     }
+    if pe and len(sortie["personne"].get("notes") or ()) > 1:
+        sortie["personne"]["notes"] = sortie["personne"]["notes"][:1]
+        sortie["personne"]["autres_notes"] = i18n.m("msg.services_etat.more_notes", slug=pe["slug"])
+    return dict({k: v for k, v in sortie.items() if v not in (None, [], {})},
+                suite=i18n.m("msg.services_etat.rules_in_brief", id=m["id"]))
 
 
 def contexte_personne(con, args, ctx):
@@ -1248,7 +1253,7 @@ COMMANDES = [
     {"nom": "piece lire", "aide": "download an attachment (mail or chat file) or pasted image, mark it read; "
                                   "delete after reading",
      "args": [("id", {})], "fn": piece_lire},
-    {"nom": "contexte message", "aide": "everything needed to dig into a message, in one call",
+    {"nom": "contexte message", "aide": "dig into a message: its conversation, the person, past replies (the rules: `brief --message ID`)",
      "args": [("id", {})], "fn": contexte_message},
     {"nom": "contexte personne", "aide": "everything needed to dig into a person, in one call",
      "args": [("id", {"help": "id or slug"})], "fn": contexte_personne},

@@ -33,7 +33,7 @@
   "accueil.role.1": "Tu es l'Assistant personnel de {nom} : Visum est une application SANS front et SANS LLM ; toi, l'agent, la pilotes par la CLI `{prog}`.",
   "accueil.role.10": "Les sujets « ne pas traiter » : ne jamais répondre. Ne jamais afficher ni écrire un secret.",
   "accueil.role.11": "Tout se trace : `{prog} log add`, `{prog} rule add` (avec la parole de {nom} si la règle vient de sa bouche), et les tickets de son suivi de projet.",
-  "accueil.role.2": "Le code signale (réveils « réveil N : motif »), tu lis tout à la source : `{prog} wakeup show N`, `{prog} to-handle`, `{prog} context message ID`.",
+  "accueil.role.2": "Le code signale (réveils « réveil N : motif »), tu lis tout à la source : `{prog} wakeup show N`, `{prog} to-handle`, `{prog} brief --message ID`.",
   "accueil.role.3": "Mode d'emploi complet et carte du code : `{readme}` ; les règles de ton rôle : `{agents}` et `{guide}` (fichiers livrés avec Visum), plus celles propres à {nom} : les règles ci-dessous (`{prog} rule attach` range celles marquées to_sort), tirées de la base.",
   "accueil.role.4": "Concis, visuel, en puces ; les questions à {nom} viennent avec options, impact et recommandation.",
   "accueil.role.5": "Avant de proposer un ton à quelqu'un, lis ses échanges récents avec {nom} : `{prog} exchanges --person X` (le pre-flight les rend aussi, bloc `person_exchanges`).",
@@ -2111,5 +2111,8 @@
   "preflight.engagement_ecart_destinataires": "les destinataires ne sont pas ceux qu'il a acceptés",
   "preflight.engagement_ecart_ajouts": "une image ou une pièce a été ajoutée, que la proposition ne montre pas",
   "preflight.engagement_ecart_membres": "rien ne confirme qui est dans ce groupe",
-  "preflight.alerte_engagement_accord": "ce texte engage le titulaire : il ne partira qu'avec son accord sur ces mots exacts, une seule fois. `{prog} propose`, montre-lui la carte, puis `{prog} proposal decide ID --answer validated_as_is --approval \"…\"`"
+  "preflight.alerte_engagement_accord": "ce texte engage le titulaire : il ne partira qu'avec son accord sur ces mots exacts, une seule fois. `{prog} propose`, montre-lui la carte, puis `{prog} proposal decide ID --answer validated_as_is --approval \"…\"`",
+  "msg.services_brief.meeting": "Un rendez-vous est en jeu ? `{prog} brief --message {id} --moment meeting`",
+  "msg.services_etat.more_notes": "les autres notes : `{prog} person show {slug}`",
+  "msg.services_etat.rules_in_brief": "les règles, et ce qu'il faut savoir avant de répondre : `{prog} brief --message {id}`"
 }

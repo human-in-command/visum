@@ -1375,7 +1375,8 @@
   "agent_projet": "project_agent",
   "derniers_messages": "recent_messages",
   "reste_a_faire": "what_is_left",
-  "autre_rule_id": "other_rule_id"
+  "autre_rule_id": "other_rule_id",
+  "rendez_vous_en_jeu": "meeting_at_stake"
  },
  "options": {
   "--a-sec": "--dry-run",
