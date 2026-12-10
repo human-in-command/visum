@@ -873,19 +873,16 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
     if canal_id not in lot["sans_rattachement"]:
         lot["sans_rattachement"][canal_id] = (sujet_id is None and dossier_id is None)
     # visum#26 : seuls `urgent` et `follow` gardent les réveils ; `checkpoint`, `watch` et `mute` ne réveillent plus
-    reveille = niveau is None or niveau["niveau"] in suivi.REVEILLENT
+    reveille = niveau is None or suivi.reveille(niveau)
     entrant = False
-    if lot.get("message_entrant_actif") and not de_titulaire and reveille:
-        titulaire_participe, assistant_participe = (False, False)
-        if canal_type in ("chat_groupe", "canal_equipe"):
-            depuis = temps.vers_utc_iso(temps.analyser(now) - timedelta(days=regles.JOURS_PARTICIPATION))
-            titulaire_participe, assistant_participe = participation_groupe(con, canal_id, depuis)
+    # visum#134 : dans un groupe, la règle tranche seule ; sans règle, une mention du titulaire réveille toujours
+    candidat = reveille or suivi.reveille(niveau, canal_type, m.get("mentionne_titulaire"))
+    if lot.get("message_entrant_actif") and not de_titulaire and candidat:
         entrant = regles.message_entrant_concerne(
             {"emetteur": emetteur, "auteur_nom": m.get("auteur_nom"), "auteur_mail": m.get("auteur_mail"),
-             "auteur_nature": nature, "destinataires": m.get("destinataires"), "classification": m.get("classification"),
-             "mentionne_titulaire": m.get("mentionne_titulaire")},
+             "auteur_nature": nature, "destinataires": m.get("destinataires"), "classification": m.get("classification")},
             {"type": canal_type}, {"adresses_titulaire": lot.get("adresses_titulaire") or (),
-                                   "titulaire_participe": titulaire_participe, "assistant_participe": assistant_participe})
+                                   "groupe_suivi": candidat})
     couvert, a_qualifier = couverture_mandat_auto(con, lot, canal_id, canal_type, pid, sujet_pressenti=sujet_id)
     infos.append({
         "id": mid, "canal_id": canal_id, "canal_type": canal_type, "urgence": urgence, "recu_le": m["recu_le"],
@@ -901,10 +898,10 @@ def _niveau_entrant(con, lot, m, canal_id, canal_type, pid, cree, nature, sujet_
         r = depot.un(con, "SELECT ref_externe, compte_id FROM canal WHERE id=?", (canal_id,))
         canaux[canal_id] = dict(r) if r else {}
     canal = canaux[canal_id]
-    if canal_type in triage_mod.CANAUX_GROUPE and "participe" not in canal:     # une fois par discussion et par lot
-        depuis = temps.vers_utc_iso(temps.analyser(now) - timedelta(days=regles.JOURS_PARTICIPATION))
-        canal["participe"] = any(participation_groupe(con, canal_id, depuis))
-    participe = bool(canal.get("participe"))
+    participe = False
+    if canal_type in triage_mod.CANAUX_GROUPE:      # relu à chaque message : le lot peut contenir ceux du titulaire
+        from . import services_triage
+        participe = suivi.participe(services_triage.dernier_ecrit(con, canal_id), m["recu_le"])
     connu = pid is not None and not cree and pid in _connus(con, lot)
     classe = classe_source_stockee(m.get("classe_source"))
     defaut = suivi.niveau_defaut({
@@ -949,17 +946,6 @@ def repondus(con, ids):
         return set()
     marques = ",".join("?" * len(ids))
     return ids_repondus(depot.tous(con, SQL_DISCUSSIONS % (marques, marques), (*ids, *ids)), ids)
-
-
-def participation_groupe(con, canal_id, depuis):
-    """(titulaire_participe, assistant_participe) dans un `chat_groupe` depuis `depuis` (UTC ISO)."""
-    lignes = depot.tous(
-        con, "SELECT DISTINCT emetteur, de_titulaire FROM message WHERE canal_id=? AND recu_le>=? "
-        "AND (emetteur IN ('titulaire','assistant','assistant_presume') OR (emetteur IS NULL AND de_titulaire=1))",
-        (canal_id, depuis))
-    titulaire = any(r["emetteur"] == "titulaire" or (r["emetteur"] is None and r["de_titulaire"]) for r in lignes)
-    assistant = any(r["emetteur"] in emetteur_mod.DE_AGENT for r in lignes)
-    return titulaire, assistant
 
 
 def _maj_pieces_deplacees(con, message_id, fraiches):

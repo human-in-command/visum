@@ -11,7 +11,7 @@ def _en_francais(fn):
 
 
 MOI = {"adresses": ["camille@x.fr"], "compte_id": "aad-titulaire", "mail": "camille@x.fr"}
-CTX = {"adresses_titulaire": {"camille@x.fr"}, "titulaire_participe": False, "assistant_participe": False}
+CTX = {"adresses_titulaire": {"camille@x.fr"}, "groupe_suivi": False}
 
 
 def m(**kw):
@@ -81,15 +81,12 @@ class TestPerimetre(unittest.TestCase):
     def test_groupe_muet(self):
         self.assertFalse(concerne(m(), "chat_groupe"))
 
-    def test_groupe_ou_titulaire_participe(self):
-        self.assertTrue(concerne(m(), "chat_groupe", titulaire_participe=True))
+    def test_groupe_suivi(self):
+        self.assertTrue(concerne(m(), "chat_groupe", groupe_suivi=True))
 
-    def test_groupe_ou_assistant_participe(self):
-        self.assertTrue(concerne(m(), "chat_groupe", assistant_participe=True))
-
-    def test_groupe_assistant_participe_mais_automate_ou_machine(self):
-        self.assertFalse(concerne(m(auteur_nom="Teams", auteur_mail="no-reply@x.fr"), "chat_groupe", assistant_participe=True))
-        self.assertFalse(concerne(m(auteur_nature="machine"), "chat_groupe", assistant_participe=True))
+    def test_groupe_suivi_mais_automate_ou_machine(self):
+        self.assertFalse(concerne(m(auteur_nom="Teams", auteur_mail="no-reply@x.fr"), "chat_groupe", groupe_suivi=True))
+        self.assertFalse(concerne(m(auteur_nature="machine"), "chat_groupe", groupe_suivi=True))
 
     def test_groupe_mention(self):
         self.assertTrue(concerne(m(mentionne_titulaire=True), "chat_groupe"))

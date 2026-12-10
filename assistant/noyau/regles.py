@@ -1282,12 +1282,12 @@ def message_entrant_concerne(message, canal, contexte):
     """Ce message d'autrui doit-il réveiller l'assistant (motif `message_entrant`, lot N12, décision n° 11) ? (pur)
 
     message : emetteur, auteur_nom, auteur_mail, auteur_nature ('humain'|'machine'), destinataires [{mail, role}],
-      classification (`inferenceClassification` d'un mail : 'focused'|'other'|None), mentionne_titulaire (bool).
-    canal : type. contexte : adresses_titulaire (ensemble de minuscules), titulaire_participe (le titulaire a écrit dans ce canal depuis
-      JOURS_PARTICIPATION jours), assistant_participe (l'assistant y a écrit depuis JOURS_PARTICIPATION jours).
+      classification (`inferenceClassification` d'un mail : 'focused'|'other'|None).
+    canal : type. contexte : adresses_titulaire (ensemble de minuscules), groupe_suivi (`suivi.reveille` : le niveau du
+      message réveille, ou le titulaire est mentionné dans un groupe sans règle).
     Périmètre : emetteur 'autrui' seulement ; (a) chat 1-à-1 ; (b) mail où le titulaire est destinataire direct `to` (ni copie, ni
-    liste de diffusion), hors automate reconnu, hors auteur de nature machine, hors classification 'other' ; (c) groupe où
-    le titulaire ou l'assistant participe, ou le titulaire est mentionné. Auteur de nature `machine` : jamais. Le chat de notes garde son motif `titulaire`."""
+    liste de diffusion), hors automate reconnu, hors auteur de nature machine, hors classification 'other' ; (c) groupe suivi
+    (visum#134 : la règle posée, sinon la participation ou une mention). Auteur de nature `machine` : jamais. Le chat de notes garde son motif `titulaire`."""
     if message.get("emetteur") != "autrui" or message.get("auteur_nature") == "machine":
         return False
     type_ = canal.get("type")
@@ -1296,9 +1296,7 @@ def message_entrant_concerne(message, canal, contexte):
     if type_ in ("chat_groupe", "canal_equipe"):
         if est_automate(message.get("auteur_nom"), message.get("auteur_mail")):
             return False
-        return (bool(contexte.get("titulaire_participe"))
-                or bool(contexte.get("assistant_participe"))
-                or bool(message.get("mentionne_titulaire")))
+        return bool(contexte.get("groupe_suivi"))
     if type_ == "conversation_mail":
         if est_automate(message.get("auteur_nom"), message.get("auteur_mail")):
             return False
