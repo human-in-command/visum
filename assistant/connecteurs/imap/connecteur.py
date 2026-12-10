@@ -24,6 +24,7 @@ from .auth import droits  # noqa: F401  (contrat)
 
 NOM = "imap"
 LIBELLE = "IMAP/SMTP"
+CHATS = False             # visum#136 : pas de passe de chats
 BROUILLONS = True
 
 
