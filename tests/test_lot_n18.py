@@ -317,9 +317,10 @@ class TestTitulaireAEcrit(unittest.TestCase):
 class TestReponseAutomatique(unittest.TestCase):
     """`controle_bouge` avec `reponse_a` (envoi automatique) : les lectures sont des doublures, aucune base."""
 
-    def lancer(self, lus=(), en_base=(), agent=(), reponse_a=iso(-900), simule=False, erreur=None):
+    def lancer(self, lus=(), en_base=(), agent=(), reponse_a=iso(-900), simule=False, erreur=None, auto=False,
+               systeme="m365", type_="chat_groupe", averti=None):
         from unittest.mock import patch
-        from assistant import services_preflight as sp
+        from assistant import connecteurs, services_preflight as sp
 
         class Conn:
             def lire_chat(self, _ref, _apres, _top):
@@ -327,8 +328,12 @@ class TestReponseAutomatique(unittest.TestCase):
                     raise erreur
                 return list(lus)
 
+            def lire_conversation(self, ref, _apres):
+                return self.lire_chat(ref, _apres, None)
+
         class Ctx:
-            avertir = staticmethod(lambda _t: None)
+            conf = None
+            avertir = staticmethod((averti if averti is not None else []).append)
             maintenant = staticmethod(lambda: iso(60))
 
         def tous(_con, sql, _params=()):
@@ -337,11 +342,30 @@ class TestReponseAutomatique(unittest.TestCase):
             if "canal_id=?" in sql:
                 return list(en_base)
             return []
-        canal = {"id": 1, "type": "chat_groupe", "systeme": "m365", "ref_externe": "c"}
+        canal = {"id": 1, "type": type_, "systeme": systeme, "ref_externe": "c"}
         ligne = {"id": 1, "canal_id": 1, "cree_le": OUVERTURE, "mode": {"envoi": "auto"}, "a_reconfirmer": 0}
         with patch.object(sp.depot, "un", return_value=canal), patch.object(sp.depot, "tous", side_effect=tous), \
-                patch.object(sp.registre, "systeme", return_value="m365"):
-            return sp.controle_bouge(None, Ctx, Conn(), ligne, OUVERTURE, simule, reponse_a)
+                patch.object(sp.registre, "systeme", return_value="m365"), \
+                patch.object(sp, "noter_montres"), \
+                patch.object(connecteurs, "source_du_canal", return_value=(Conn(), None)):
+            return sp.controle_bouge(None, Ctx, ligne, OUVERTURE, simule, reponse_a, auto)
+
+    def test_mail_d_un_autre_connecteur(self):
+        """The conversation is read from its own account, whatever the default connector."""
+        for nouveau, code in ((graph("a", 30), "discussion_a_bouge"), (graph("t", 30, True), "titulaire_a_ecrit")):
+            r = self.lancer(lus=[nouveau], reponse_a=None, systeme="gmail", type_="conversation_mail")
+            self.assertEqual([x["code"] for x in r["refus"]], [code])
+
+    def test_relecture_impossible(self):
+        for kw in ({}, {"reponse_a": None, "auto": True}, {"simule": True},
+                   {"systeme": "gmail", "type_": "conversation_mail"}):
+            r = self.lancer(erreur=OSError("x"), **kw)
+            self.assertEqual(([x["code"] for x in r["refus"]], r["decision"]), (["discussion_non_relue"], "proposition"), kw)
+
+    def test_relecture_impossible_envoi_valide(self):
+        averti = []
+        r = self.lancer(erreur=OSError("x"), reponse_a=None, averti=averti)
+        self.assertEqual((r["refus"], r["decision"], len(averti)), ([], "ok", 1))
 
     def test_le_titulaire_a_ecrit_avant_le_preflight(self):
         for kw in ({"lus": [graph("t", -300, True)]}, {"en_base": [graph("t", -300, True)]},

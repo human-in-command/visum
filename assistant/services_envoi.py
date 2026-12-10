@@ -887,7 +887,7 @@ def cmd_envoyer(con, args, ctx):
         depuis = min(prop["cree_le"], ligne_pf["cree_le"]) if prop else ligne_pf["cree_le"]
         # envoi automatique : le titulaire ne doit pas avoir écrit après le message auquel on répond
         sans_accord = voie_auto and not regles.proposition_validee(demande["proposition"], parole, demande["verification"])
-        bouge = sp.controle_bouge(con, ctx, conn, ligne_pf, depuis, simule=bool(args.get("simuler")),
+        bouge = sp.controle_bouge(con, ctx, ligne_pf, depuis, simule=bool(args.get("simuler")),
                                   reponse_a=message["recu_le"] if sans_accord else None)
         refus += bouge["refus"]
     texte_marque = regles.marquer_texte(texte, mode["marque"], mode["texte_marque"])
