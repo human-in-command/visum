@@ -1113,6 +1113,25 @@ def _migration_37(con):
 MIGRATIONS[37] = _migration_37
 
 
+RULE_SHOWN = """CREATE TABLE rule_shown (
+  id INTEGER PRIMARY KEY, cree_le TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  rule_id INTEGER NOT NULL REFERENCES rule(id), moment TEXT NOT NULL,
+  proposition_id INTEGER REFERENCES proposition(id)
+)"""
+
+
+def _migration_38(con):
+    """Which rules were shown, at which moment, when, and for which proposal. Idempotent."""
+    if con.execute("PRAGMA table_info(rule_shown)").fetchall():
+        return
+    con.execute(RULE_SHOWN)
+    con.execute("CREATE INDEX rule_shown_rule ON rule_shown (rule_id)")
+    con.execute("CREATE INDEX rule_shown_proposition ON rule_shown (proposition_id)")
+
+
+MIGRATIONS[38] = _migration_38
+
+
 # ---------------------------------------------------------------- recognising a database (pure)
 _CREATE_TABLE = re.compile(r'CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?', re.IGNORECASE)
 

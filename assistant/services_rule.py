@@ -109,14 +109,6 @@ def afficher(con, regles, toutes):
                       else None) for r in regles]
 
 
-def pour_ecrire(con, ctx, situation):
-    toutes = charger(con)
-    regles, restantes = rule.pour_ecrire(toutes, situation, ctx.maintenant())
-    if restantes:
-        ctx.avertir(i18n.m("msg.services_rule.more_to_sort", n=restantes))
-    return afficher(con, regles, toutes)
-
-
 def pour_accueil(con, maintenant):
     toutes = charger(con)
     return afficher(con, rule.pour_accueil(toutes, maintenant), toutes)
@@ -140,7 +132,7 @@ def _fin(texte, maintenant):
     return fin
 
 
-def _cible(con, axe, ref):
+def cible(con, axe, ref):
     """The id a target option names (ErreurUsage when it names nothing, or several things)."""
     from . import services_memoire as mem, services_regles as sr
     from .services_suivi import _trouver_compte
@@ -163,7 +155,7 @@ def _cible(con, axe, ref):
 
 def _cibles(con, args):
     """{axis: ids} of the target options given."""
-    return {axe: list(dict.fromkeys(_cible(con, axe, ref) for ref in args[option]))
+    return {axe: list(dict.fromkeys(cible(con, axe, ref) for ref in args[option]))
             for option, axe in OPTIONS_AXE.items() if args.get(option)}
 
 

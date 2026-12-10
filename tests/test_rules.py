@@ -49,14 +49,14 @@ class TestFilter(unittest.TestCase):
                   regle(2, a_trier=True, moments=[], origine_table="decision", categorie="conduite"),
                   regle(3, a_trier=True, moments=[], origine_table="lecon", categorie="ton"),
                   regle(4, a_trier=True, moments=[], origine_table="lecon", categorie="outil")]
-        self.assertEqual(ids(rule.pour_ecrire(regles, {"personne": [5]}, NOW)[0]), [1, 3])
-        self.assertEqual(ids(rule.pour_ecrire(regles, {"personne": [6]}, NOW)[0]), [3])
+        self.assertEqual(ids(rule.a_trier_pour_ecrire(regles, {"personne": [5]}, NOW)[0]), [1, 3])
+        self.assertEqual(ids(rule.a_trier_pour_ecrire(regles, {"personne": [6]}, NOW)[0]), [3])
         self.assertEqual(ids(rule.pour_accueil(regles, NOW)), [2, 3, 4])
         self.assertEqual(ids(rule.du_contexte(regles, {"personne": [5]}, NOW)), [1, 2])
 
     def test_lessons_left_out_of_a_preflight_are_counted(self):
         regles = [regle(i, a_trier=True, origine_table="lecon", categorie="ton") for i in range(1, 14)]
-        montrees, restantes = rule.pour_ecrire(regles, {}, NOW)
+        montrees, restantes = rule.a_trier_pour_ecrire(regles, {}, NOW)
         self.assertEqual((ids(montrees), restantes), (list(range(13, 3, -1)), 3))
 
     def test_same_targets(self):
@@ -69,6 +69,20 @@ class TestFilter(unittest.TestCase):
         haut = rule.ascendance(3, [a, b, c])
         self.assertEqual((haut[0]["id"], haut[0]["remplacees"][0]["id"]), (2, 1))
         self.assertEqual(ids(rule.ascendance(1, [dict(a), dict(regle(2, remplacee_par_id=1))])), [2])
+
+
+class TestShown(unittest.TestCase):
+    def test_every_attached_rule_then_seven_general_ones(self):
+        regles = [regle(i) for i in range(1, 10)] + [regle(i, cibles={"personne": [5]}) for i in range(20, 30)]
+        montrees, reste = rule.a_montrer(regles, ("writing",), {"personne": [5]}, NOW, 7)
+        self.assertEqual([r["id"] for r, _ in montrees], list(range(29, 19, -1)) + list(range(9, 2, -1)))
+        self.assertEqual(reste, 2)
+
+    def test_a_rule_of_two_moments_shows_once(self):
+        regles = [regle(1, moments=["writing", "owner_card"]), regle(2, moments=["owner_card"]),
+                  regle(3, moments=["writing"], a_trier=True)]
+        montrees, _ = rule.a_montrer(regles, ("writing", "owner_card"), {}, NOW, 7)
+        self.assertEqual([(r["id"], m) for r, m in montrees], [(2, "owner_card"), (1, "writing")])
 
 
 class TestMigrationPlan(unittest.TestCase):

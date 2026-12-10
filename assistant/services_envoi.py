@@ -14,11 +14,10 @@ import re
 import sqlite3
 from datetime import timedelta
 
-from . import coupure, i18n, notification, paroles, plateforme, services_preflight as sp, services_regles as sr, services_style as ss
+from . import coupure, i18n, notification, paroles, plateforme, services_brief, services_preflight as sp, services_regles as sr, services_style as ss
 from .connecteurs import registre
 from .connecteurs.base import ErreurConnecteur, ErreurEnvoiIncertain
 from .erreurs import ErreurExterne, ErreurUsage, Refus
-from .services_memoire import destinataires_faits_dits
 from .noyau import chat as chatpur, contenu, depot, mail as mailpur, membres as membres_mod, preflight as pfl, regles, temps, texte as mise_en_forme, tone
 
 CONNECTEUR = None   # module connecteur de remplacement (tests, essais) ; sinon le connecteur actif du registre
@@ -447,9 +446,12 @@ def cmd_proposer(con, args, ctx):
               **({"tone_check": tone_check} if tone_check is not None else {}),
               "content_check": content_check,
               "bridge": None}
-    dits = destinataires_faits_dits(con, inter_ids)
-    if dits:
-        sortie["destinataires"] = dits
+    sortie["carte"] = services_brief.carte(con, ctx, precedents + [message], texte)
+    savoir, montrees = services_brief.a_savoir(
+        con, ctx, ("writing", "owner_card"), services_brief.situation(con, inter_ids, canal, None, message,
+                                                                     precedents=precedents), sans_proposition=prop_id)
+    sortie["a_savoir"] = savoir
+    services_brief.tracer(con, ctx, montrees, prop_id)
     if note_rafale or precedents:
         sortie["rafale"] = {"note": note_rafale, "message_vise": message["id"],
                             "precedents": [m["id"] for m in precedents]}
@@ -527,7 +529,8 @@ def cmd_proposition_decider(con, args, ctx):
         depot.modifier(con, "proposition", prop["id"], {"etat": "decidee"}, par=ctx.par, parole_id=parole_id)
         regles_ids = _regler_messages(con, ctx, prop, reponse, parole_id) if reponse in STATUT_APRES_DECISION else []
     sortie = {"reponse_titulaire": depot.un(con, "SELECT * FROM reponse_titulaire WHERE id=?", (rid,)),
-              "proposition": _proposition(con, prop["id"]), "verdict": verdict}
+              "proposition": _proposition(con, prop["id"]), "verdict": verdict,
+              **services_brief.apres_decision(con, ctx, prop["id"], reponse)}
     if regles_ids:
         sortie["message_statut"], sortie["ids"] = STATUT_APRES_DECISION[reponse][0], regles_ids
         ctx.avertir(i18n.t("msg.services_envoi.decision_settled_" + reponse,
