@@ -12,7 +12,7 @@ Visum is the human layer for AI agents: a local SQLite relational memory (`SPACE
 - **Always use `--json`** when calling `visum` so output is structured and deterministic.
 - **Read first, never guess**: check `visum state --json`, `visum person search`, `visum exchanges`, or `visum search` before drafting anything.
 - **Never bypass the Pre-Flight gate**: every external write (`mail`, `chat`, `agenda`) MUST follow the 3-step visa flow:
-  1. `visum preflight open ... --json` → inspect `people`, `style`, `rules`, `mode` (`ninja` vs `mark`), `qualification_required`, and any human prompts (`to_ask_owner`).
+  1. `visum preflight open ... --json` → inspect `to_know` (people, rules, state), `style`, `mode` (`ninja` vs `mark`), `qualification_required`, and any human prompts (`to_ask_owner`).
   2. `visum preflight confirm PF-N --text "..." [--attach <file>] --json` (or `visum agenda confirm PF-N ...`) → binds the exact recipient, subject, text, and attachments by SHA-256.
   3. Execute the write with `--preflight PF-N --approval "<proof>"` (only after explicit human approval or under a matching active mandate). `<proof>` says where and when the human said yes (`"notes 42"`, `"phone call, 12/07"`): by default Visum records it as given without verifying it, so never cite an approval the human did not give; with `[approval] verify = notes | bridge` it must be a message Visum can verify.
 - **Respect exit code `3`**: a code `3` refusal is a structural safety stop (missing visa, commitment without mandate, space mismatch, or `qualification_required`). Never work around it — surface the exact refusal/questions to the human.

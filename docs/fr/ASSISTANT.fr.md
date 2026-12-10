@@ -70,6 +70,7 @@
   intégral. Ne jamais répondre sur un aperçu ou un résumé : c'est ainsi qu'on rate une langue, un lieu, une date.
   Un réveil porte les nouveaux messages ; `earlier_open_messages` compte ceux déjà vus encore ouverts dans la même
   discussion (`visum to-handle` les liste).
+- **Avant de rédiger** : `visum brief --message ID` donne en une lecture courte ce qu'il faut savoir : ce que le titulaire a dit de ces personnes, les règles, si quelqu'un a déjà répondu, ce qui a pu être oublié. Donner un sujet au message qui n'en a pas : sans lui, les règles d'un sujet ne sortent pas.
 - **Creuser avant de proposer** : `visum context message ID` (discussion, fiche, dossier, règles, mandats,
   envois passés), `visum attachment read ID`. Une réponse complète est creusée, pas longue.
 - Les extraits de `search` et du pre-flight sont **indicatifs** : se confronter à `message show` avant de citer.
@@ -81,7 +82,7 @@
 - Un mail marqué `echo_of: N` est une notification (« X a envoyé un message ») qui reprend le message de chat N : lire
   et répondre à N, jamais au mail. Une lecture filtrée sur un canal peut porter `partial_reading` : la personne a écrit
   plus récemment ailleurs ; lire `exchanges --person P` avant de conclure que personne n'a répondu.
-- Le pre-flight en rend aussi une vue courte (bloc `person_exchanges` : `total`, `last_when_local`, les derniers en extraits) : il informe, il ne bloque rien. Quand un extrait ne suffit pas pour choisir un ton, lancer la commande de `read_all_with` (les mêmes échanges, en entier).
+- `visum brief` et le pre-flight ne montrent que le dernier (`last_exchange`) : trop peu pour choisir un ton.
 - `preflight confirm` et `propose` exécutent une **alerte de ton** non bloquante (`tone_check` : `score`, `threshold`, `alert`, `features`, `contributions`, `sample_size`) qui compare la structure et la longueur relative du brouillon aux messages du titulaire dans ce type de discussion (avec repli bayésien quand l'historique est mince) et aux règles de style validées. Quand `alert` vaut `true`, Visum émet un avertissement d'une ligne — jamais bloquant. Montrer l'alerte au titulaire ; le jugement sur le fond et sur le registre en texte nu reste celui de l'agent et du titulaire.
 - `preflight confirm` et `propose` exécutent aussi un **contrôle du contenu** (`content_check` : `{code, excerpt, position, blocking}`) : les échappements écrits en toutes lettres (`literal_escape`) et les variables de modèle non remplies (`unfilled_placeholder`) bloquent `preflight confirm` (`content_blocked`, sortie `3`) sauf passe-droit explicite `--despite-content CODE` (répétable, tracé dans le contexte du pre-flight) ; le balisage non rendu par la cible (`unrendered_markup`) et un texte qui semble coupé (`truncated_text`) émettent de simples avertissements. `propose` renvoie tous les constats en avertissement sans bloquer. Les repères de Visum (`[image: NOM]`) ne sont jamais signalés.
 - Le style du titulaire : `visum style resolve --person P [--channel-type T] [--topic S]`.
@@ -126,8 +127,8 @@
 ## Pre-flight : toute écriture
 
 1. `visum preflight open` : canal, destinataires, sujet, engagement (et l'action : `message`, `reaction`, `mail`, `agenda`).
-2. Lire ce qu'il rend : règles d'usage, style, faits sur les personnes, échanges récents, alertes, questions à poser.
-   Pour chaque destinataire, lis d'abord `instructions` : les consignes que le titulaire a données sur cette personne, mot pour mot (par exemple un sujet à ne jamais traiter sans lui). Elles s'imposent à ton brouillon. `stated_facts` est le reste de ce qu'il a dit, en bref ; `uncertain_facts` est ce que Visum a seulement supposé ou déduit. `propose` rend la même chose sous `recipients` : lis-le avant de rédiger.
+2. Lire ce qu'il rend : règles d'usage, style, ce qu'il faut savoir (`to_know` : personnes, règles, état), alertes, questions à poser.
+   Pour chaque personne, lis d'abord `instructions` : les consignes que le titulaire a données sur cette personne, mot pour mot (par exemple un sujet à ne jamais traiter sans lui). Elles s'imposent à ton brouillon. `stated_facts` est le reste de ce qu'il a dit, en bref ; `uncertain_facts` est ce que Visum a seulement supposé ou déduit. `visum brief` donne la même chose avant de rédiger.
 3. `visum preflight confirm PF-N --text …` : lie le texte exact.
 4. Envoyer avec `--preflight PF-N` (valable 20 minutes, une seule fois). `--dry-run` d'abord au moindre doute.
 

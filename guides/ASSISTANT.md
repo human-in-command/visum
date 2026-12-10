@@ -54,6 +54,7 @@
 ## Read at the source, never from summaries
 
 - The code **signals** ("wake N: reason"), the agent **reads everything at the source**: `visum wakeup show N` returns the full text. Never reply from a preview or summary — that is how you miss a language, a location, or a date. A wake carries the new messages; `earlier_open_messages` counts those you already saw that are still open in the same conversation (`visum to-handle` lists them).
+- **Before drafting**: `visum brief --message ID` gives what to know in one short read: what the account holder said about these people, the rules, whether someone already replied, what you may be forgetting. Give the message a topic when it has none: the rules of a topic do not show without it.
 - **Dig before proposing**: `visum context message ID` (thread, contact card, topic, rules, mandates, past sends), `visum attachment read ID`. A complete reply is well-researched, not long.
 - Snippets from `search` and pre-flight are **indicative**: check `message show` before quoting.
 - Local `search` and `exchanges` only cover collected history (`covered_since` in `collection state`, or the `coverage` block): before that date, query the source (`visum mail search`).
@@ -62,7 +63,7 @@
 
 - Read recent exchanges with the person: `visum exchanges --person P` (full text, all channels, direction labeled).
 - A mail marked `echo_of: N` is a notification ("X sent a message") repeating chat message N: read and answer N, never the mail. A reading filtered on one channel may carry `partial_reading`: the person wrote more recently elsewhere; read `exchanges --person P` before concluding nobody replied.
-- Pre-flight also returns a short view of them (`person_exchanges` block: `total`, `last_when_local`, the latest as excerpts): it informs, never blocks. When an excerpt is not enough to choose a tone, run the command in `read_all_with` (same exchanges, in full).
+- `visum brief` and pre-flight show the latest one only (`last_exchange`): not enough to choose a tone.
 - `preflight confirm` and `propose` run a non-blocking **draft tone check** (`tone_check`: `score`, `threshold`, `alert`, `features`, `contributions`, `sample_size`) comparing the draft's structure and relative length against the account holder's own past messages in that channel type (with a Bayesian fallback when history is thin) and validated style rules. When `alert` is `true`, Visum emits a one-line warning — never blocking. Show the alert to the account holder; judging tone and plain-text formality remains human and agent judgment.
 - `preflight confirm` and `propose` also run a **draft content check** (`content_check`: `{code, excerpt, position, blocking}`): literal escapes (`literal_escape`) and unfilled template placeholders (`unfilled_placeholder`) block `preflight confirm` (`content_blocked`, exit `3`) unless explicitly overridden with `--despite-content CODE` (repeatable, recorded in the pre-flight context); unrendered markup for the target channel (`unrendered_markup`) and text that looks cut short (`truncated_text`) emit non-blocking warnings. `propose` reports all findings as warnings without blocking. Visum's own markers (`[image: NAME]`) are never flagged.
 - The account holder's style: `visum style resolve --person P [--channel-type T] [--topic S]`.
@@ -80,7 +81,7 @@
 
 ## Replying on the account holder's behalf
 
-- **Propose by default**, after digging, for every message that calls for a reply. `propose` is the agent's tool: it records the draft and returns feedback (send mode, `tone_check`, `content_check`, burst) without posting any card to the account holder. Ask the account holder yourself through your own channel, then record their answer with `visum proposal decide`. `no_follow_up` also closes the messages the proposal covered; `refused` puts them back to handle.
+- **Propose by default**, after digging, for every message that calls for a reply. `propose` is the agent's tool: it records the draft and returns feedback (send mode, `tone_check`, `content_check`, burst) without posting anything to the account holder. `card` is ready to show them: the message received, then your reply. Ask them yourself through your own channel, then record their answer with `visum proposal decide`. `no_follow_up` also closes the messages the proposal covered; `refused` puts them back to handle.
 - Every message calling for a reply gets a row in the register (`register note` or `propose`), with the judgment "auto YES/NO, because …", even when no action is taken.
 - **Zero automatic sends without a mandate.** `visum mode show` tells you what applies; the account holder decides case by case.
 - **One burst, one reply**: the wake waits for the conversation to settle; `propose` targets the last message of the burst (`--exact` to keep the requested message). A successful `send` or `mail reply` closes every `proposed` message the proposal covered (status `sent`, reason `burst_of_send #ID`), so earlier burst messages do not need to be closed by hand. If pre-flight reports `discussion_a_bouge`, read the new messages, reassess, and reconfirm. If it reports `owner_wrote`, the account holder wrote there themselves: check a reply is still needed, then open a new pre-flight (never an automatic send: propose).
@@ -92,8 +93,8 @@
 ## Pre-flight: every write
 
 1. `visum preflight open`: channel, recipients, subject, commitment (and action: `message`, `reaction`, `mail`, `agenda`).
-2. Read what it returns: usage rules, style, facts about the people, recent exchanges, alerts, questions to ask.
-   Per recipient, read `instructions` first: standing instructions the account holder gave about that person, verbatim (e.g. a topic never to handle without them). They bind your draft. `stated_facts` is what they said otherwise, in brief; `uncertain_facts` is what Visum only assumed or inferred. `propose` returns the same under `recipients`: read it before drafting.
+2. Read what it returns: usage rules, style, what to know (`to_know`: people, rules, state), alerts, questions to ask.
+   Per person, read `instructions` first: standing instructions the account holder gave about that person, verbatim (e.g. a topic never to handle without them). They bind your draft. `stated_facts` is what they said otherwise, in brief; `uncertain_facts` is what Visum only assumed or inferred. `visum brief` gives the same before drafting.
 3. `visum preflight confirm PF-N --text …`: binds the exact text via SHA-256.
 4. Send with `--preflight PF-N` (valid 20 minutes, single-use). Run `--dry-run` first at the slightest doubt.
 

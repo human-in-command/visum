@@ -15,8 +15,8 @@ from assistant.noyau import depot, schema
 
 # sha256 of the schema Visum 0.3.2 shipped (its `MIGRATIONS[1]`): MIGRATIONS[BASE] must stay that text, byte for byte.
 EMPREINTE_0_3_2 = "963068f56fc339d095c39dfcf25ebe2676e2e89a7aafaa170ac0ca8506a13d20"
-TABLES_AJOUTEES_APRES_0_3_2 = {"secret", "depot_poste", "depot_agent", "sujet_depot", "follow_rule", "personne_distincte", "rule", "rule_target",
-                               "wake_pace"}
+TABLES_AJOUTEES_APRES_0_3_2 = {"secret", "depot_poste", "depot_agent", "sujet_depot", "follow_rule", "personne_distincte", "rule", "rule_shown",
+                               "rule_target", "wake_pace"}
 
 TABLES = {
     'agenda_lien': (
@@ -173,6 +173,7 @@ TABLES = {
         'id', 'cree_le', 'texte', 'citation', 'moments', 'source', 'parole_id', 'dite_le', 'fin_le', 'rang', 'ticket',
         'a_trier', 'retiree_le', 'remplacee_par_id', 'origine_table', 'origine_id', 'categorie'
     ),
+    'rule_shown': ('id', 'cree_le', 'rule_id', 'moment', 'proposition_id'),
     'rule_target': (
         'id', 'cree_le', 'rule_id', 'personne_id', 'groupe_id', 'sujet_id', 'canal_id', 'canal_type', 'compte_id',
         'espace_id', 'dossier_id', 'message_id'
@@ -202,7 +203,7 @@ INDEX = (
     'identite_val', 'lien_objet', 'lien_valeur', 'message_canal', 'message_conv', 'message_destinataire_m',
     'message_destinataire_p', 'message_destinataire_u', 'message_emetteur_i', 'message_reaction_m', 'message_reporte',
     'message_statut_i', 'message_statut_m', 'note_objet', 'preflight_envoi', 'preflight_etat', 'reunion_decision_cle',
-    'reunion_decision_evt', 'rule_origine', 'rule_target_rule', 'signal_apprentissage_etat', 'style_titulaire_en_cours', 'style_titulaire_perimetre',
+    'reunion_decision_evt', 'rule_origine', 'rule_shown_proposition', 'rule_shown_rule', 'rule_target_rule', 'signal_apprentissage_etat', 'style_titulaire_en_cours', 'style_titulaire_perimetre',
     'style_titulaire_personne', 'sujet_depot_depot', 'sujet_depot_sujet'
 )
 VIEW = ('v_a_reevaluer', 'v_candidats', 'v_derniere_interaction', 'v_index', 'v_matrice', 'v_registre')

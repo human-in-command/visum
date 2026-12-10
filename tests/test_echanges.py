@@ -128,48 +128,13 @@ class TestTexte(unittest.TestCase):
         e = ech.presenter(m, "Point", "2026-10-01T12:00+02:00")
         self.assertEqual((e["sens"], e["texte"], e["tronque"]), ("de_titulaire", "Objet : Point\nBonjour", False))
 
-    @_en_francais
-    def test_note_volume(self):
-        self.assertIn("aucun échange en base", ech.note_volume(0))
-        self.assertEqual(ech.note_volume(2), "seulement 2 échanges connus")
-        self.assertEqual(ech.note_volume(1), "seulement 1 échange connu")
-        self.assertIsNone(ech.note_volume(3))
 
-
-class TestAbreger(unittest.TestCase):
-    """Pre-flight block (visum: shorter reads): excerpts only, a cut is always said."""
-
-    def entree(self, i, texte, tronque=False):
-        return {"message_id": i, "quand_paris": "2026-10-0%d 10:00" % i, "texte": texte, "tronque": tronque}
-
-    def test_court_non_coupe(self):
-        sortie, coupe = ech.abreger([self.entree(1, "bonjour  tout\nle monde")], 1)
-        self.assertEqual(sortie[0]["texte"], "bonjour tout le monde")
-        self.assertFalse(sortie[0]["tronque"])
-        self.assertFalse(coupe)
-
+class TestExtrait(unittest.TestCase):
     def test_long_coupe_a_une_fin_de_mot(self):
-        sortie, coupe = ech.abreger([self.entree(1, "mot " * 200)], 1, borne=50)
-        self.assertTrue(coupe)
-        self.assertTrue(sortie[0]["tronque"])
-        self.assertTrue(sortie[0]["texte"].endswith("mot…"))
-        self.assertLessEqual(len(sortie[0]["texte"]), 51)
-
-    def test_moins_rendus_que_le_total_est_une_coupe(self):
-        sortie, coupe = ech.abreger([self.entree(1, "a"), self.entree(2, "b")], 7)
-        self.assertTrue(coupe)
-        self.assertFalse(any(x["tronque"] for x in sortie))
-
-    def test_la_coupe_de_securite_amont_reste_dite(self):
-        sortie, coupe = ech.abreger([self.entree(1, "court", tronque=True)], 1)
-        self.assertTrue(sortie[0]["tronque"])
-        self.assertTrue(coupe)
-
-    def test_metadonnees_conservees_et_entree_inchangee(self):
-        e = self.entree(3, "x" * 400)
-        sortie, _ = ech.abreger([e], 1)
-        self.assertEqual(sortie[0]["message_id"], 3)
-        self.assertEqual(len(e["texte"]), 400)
+        t, c = ech.extrait("bonjour  tout\nle monde " + "mot " * 200, 50)
+        self.assertTrue(c and t.startswith("bonjour tout le monde") and t.endswith("mot…"))
+        self.assertLessEqual(len(t), 51)
+        self.assertEqual(ech.extrait("bonjour  tout\nle monde", 50), ("bonjour tout le monde", False))
 
     def test_extrait_sans_espace_coupe_net(self):
         t, c = ech.extrait("x" * 400, 100)

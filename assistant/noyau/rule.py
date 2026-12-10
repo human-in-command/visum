@@ -64,14 +64,26 @@ def filtrer(regles, moment, contexte, maintenant):
 # ---------------------------------------------------------------- the readers
 # A rule to sort (carried over by migration 37) has no moment yet: until the agent attaches it, it comes out exactly
 # where the decision or the lesson it was came out.
-def pour_ecrire(regles, contexte, maintenant):
-    """Pre-flight -> (rules, number of rules left out): the rules of the moment `writing`, then the ones to sort, the
-    newest first: the former decisions touching the context, and `MAX_LECONS` former lessons, touching it or on tone."""
+def a_montrer(regles, moments, contexte, maintenant, generales):
+    """([(rule, the moment it is shown for)], number of general rules left out): every rule attached to `contexte`, then
+    the general ones, `generales` at most."""
+    moment_de = {}
+    for moment in moments:
+        for r in filtrer(regles, moment, contexte, maintenant):
+            moment_de.setdefault(r["id"], moment)
+    choisies = ranger(r for r in regles if r["id"] in moment_de)
+    rattachees = [r for r in choisies if any(r["cibles"].values())]
+    libres = [r for r in choisies if not any(r["cibles"].values())]
+    return ([(r, moment_de[r["id"]]) for r in rattachees + libres[:generales]], len(libres[generales:]))
+
+
+def a_trier_pour_ecrire(regles, contexte, maintenant):
+    """Pre-flight -> (rules still to sort, number left out), the newest first: the former decisions touching the context,
+    and `MAX_LECONS` former lessons, touching it or on tone."""
     a_trier = [r for r in reversed(regles) if r["a_trier"] and active(r, maintenant)]
     decisions = [r for r in a_trier if r["origine_table"] != "lecon" and touche(r, contexte)]
     lecons = [r for r in a_trier if r["origine_table"] == "lecon" and (touche(r, contexte) or r["categorie"] == "ton")]
-    return (filtrer(regles, "writing", contexte, maintenant) + decisions + lecons[:MAX_LECONS],
-            len(lecons[MAX_LECONS:]))
+    return decisions + lecons[:MAX_LECONS], len(lecons[MAX_LECONS:])
 
 
 def pour_accueil(regles, maintenant):

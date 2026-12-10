@@ -335,18 +335,6 @@ def faits_dits_destinataire(con, personne):
     return preflight_pur.faits_dits(faits, bool(personne["est_titulaire"]), personne.get("slug"))
 
 
-def destinataires_faits_dits(con, personne_ids):
-    """`[{nom, consignes, faits_dits}]` pour `proposer` : les destinataires sur qui le titulaire a dit quelque chose (les autres
-    n'y figurent pas), à lire avant de rédiger."""
-    sortie = []
-    for pid in personne_ids:
-        pe = depot.un(con, "SELECT id, slug, nom, est_titulaire FROM personne WHERE id=?", (pid,))
-        dits = faits_dits_destinataire(con, pe) if pe else {}
-        if dits:
-            sortie.append(dict({"nom": pe["nom"]}, **dits))
-    return sortie
-
-
 def attribut_interne(nom):
     """`function` -> `fonction` ; un attribut libre passe tel quel (pur)."""
     return {i18n.nom_en("values", a): a for a in ATTRIBUTS_CONNUS}.get(nom, nom)

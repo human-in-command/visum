@@ -11,7 +11,7 @@ import os
 import re
 from datetime import timedelta
 
-from . import collecte, coupure, i18n, plateforme, services_memoire as mem, services_rule, services_triage
+from . import collecte, coupure, i18n, plateforme, services_brief, services_memoire as mem, services_rule, services_triage
 from .connecteurs import registre
 from .erreurs import ErreurUsage
 from .noyau import conversations as conv, depot, dossiers as dossiers_mod, nouveautes, points, regles, reglages, temps, triage
@@ -362,10 +362,32 @@ def reveil_voir(con, args, ctx):
     if premiere_fois:
         with depot.transaction(con):
             depot.modifier(con, "reveil", r["id"], {"pris_en_compte_le": ctx.maintenant()}, par=ctx.par)
+    savoir, montrees = _a_savoir_du_reveil(con, ctx, lignes, canaux)
+    if premiere_fois:
+        services_brief.tracer(con, ctx, montrees)
     return {"reveil": r["id"], "motif": r["motif"], "detail": r["detail"], "le": p(r["le"]),
             "pris_en_compte_paris": p(r["pris_en_compte_le"] or ctx.maintenant()), "premier_appel": premiere_fois,
             "suite": r["suite"], **({"groupes_a_decider": list(groupes.values())} if groupes else {}),
-            **({"deja_vus_ouverts": vus} if vus else {}), "messages": messages}
+            **({"deja_vus_ouverts": vus} if vus else {}), "messages": messages,
+            **({"a_savoir": savoir} if savoir else {})}
+
+
+def _a_savoir_du_reveil(con, ctx, lignes, canaux):
+    """(one `to_know` block per conversation of the wake-up, the trace of the rules shown): its last message, and the
+    people who wrote."""
+    blocs, trace, par_canal = [], [], {}
+    for m in lignes:
+        par_canal.setdefault(m["canal_id"], []).append(m)
+    for canal_id, messages in par_canal.items():
+        canal = canaux.get(canal_id) or {}
+        auteurs = list(dict.fromkeys(m["auteur_personne_id"] for m in reversed(messages) if m["auteur_personne_id"]))
+        bloc, montrees = services_brief.a_savoir(
+            con, ctx, ("message_received",), services_brief.situation(con, auteurs, canal, None, messages[-1],
+                                                                      precedents=messages[:-1]), utile=False)
+        trace += montrees
+        if bloc:
+            blocs.append(dict({"canal_id": canal_id, "titre": canal.get("titre")}, **bloc))
+    return blocs, trace
 
 
 def cle_point(point, instant_iso):
@@ -447,9 +469,26 @@ def reveil_clore(con, args, ctx):
         sortie["message_statut"] = statut_messages
         sortie["raison"] = RAISON_REVEIL_CLOS
         sortie["messages_qualifies"] = len(a_qualifier)
+    regles_, montrees = services_brief.regles_du_moment(con, ctx, "closing", _situations_du_reveil(con, r["id"]))
+    if regles_:
+        sortie["regles"] = regles_
+    if not a_sec:
+        services_brief.tracer(con, ctx, montrees)
     if not a_sec and r["motif"] == "point":
         sortie["point_clos"] = clore_point(con, ctx, _point_du_reveil(con, r), r["le"])
     return sortie
+
+
+def _situations_du_reveil(con, reveil_id):
+    """The situation of each message of a wake-up."""
+    lignes = depot.tous(con, "SELECT m.* FROM reveil_message rm JOIN message m ON m.id=rm.message_id WHERE rm.reveil_id=?",
+                        (reveil_id,))
+    canaux = _canaux(con)
+    return [_situation(m, canaux.get(m["canal_id"])) for m in lignes]
+
+
+def _situation(m, canal):
+    return services_brief.situation(None, [m["auteur_personne_id"]] if m["auteur_personne_id"] else [], canal, None, m)
 
 
 def _point_saisi(valeur, maintenant):
@@ -947,7 +986,30 @@ def message_qualifier(con, args, ctx):
             modifies.append("statut")
     apres = depot.un(con, "SELECT statut, sujet_id, dossier_id, echeance_relance FROM message WHERE id=?", (m["id"],))
     return {"id": m["id"], "modifies": modifies, "statut": apres["statut"], "sujet_id": apres["sujet_id"],
-            "dossier_id": apres["dossier_id"], "relance_paris": p(apres["echeance_relance"])}
+            "dossier_id": apres["dossier_id"], "relance_paris": p(apres["echeance_relance"]),
+            **_a_savoir_qualifie(con, ctx, dict(m, **apres), args)}
+
+
+def _a_savoir_qualifie(con, ctx, m, args):
+    """After `message qualify`: the rules of the topic just set and its project's agent; the closing rules when the
+    message is closed."""
+    situations = [_situation(m, _canaux(con).get(m["canal_id"]))]
+    sortie, montrees = {}, []
+    if args.get("sujet") is not None and m["sujet_id"] is not None:
+        regles_, trace = services_brief.regles_du_moment(con, ctx, "message_received", situations, garder="sujet")
+        montrees += trace
+        if regles_:
+            sortie["regles"] = regles_
+        agent = services_brief.agent_du_sujet(con, ctx, m["sujet_id"])
+        if agent:
+            sortie["agent_projet"] = agent
+    if args.get("statut") in ("clos", "ignore"):
+        regles_, trace = services_brief.regles_du_moment(con, ctx, "closing", situations)
+        montrees += trace
+        if regles_:
+            sortie["regles"] = sortie.get("regles", []) + regles_
+    services_brief.tracer(con, ctx, montrees)
+    return sortie
 
 
 RAISON_REPONSE_LUE = "settled_by_reply"         # visum#132: the agent read the reply and closed (`settled_by_reply #ID`)

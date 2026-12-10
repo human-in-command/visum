@@ -33,8 +33,6 @@ def __getattr__(nom):
         return mention_tronque()
     raise AttributeError(nom)
 FENETRE_REPONSE_H = 24
-N_DEFAUT = 4                # pre-flight
-EXTRAIT = 280               # pre-flight: characters kept of each exchange (the full text is one command away)
 N_COMMANDE = 10             # commande `echanges`
 N_DEPUIS = 50               # `--depuis` sans `--n` : plafond
 TYPES_CANAL = ("conversation_mail", "chat_1a1", "chat_groupe", "canal_equipe", "notes")
@@ -136,16 +134,7 @@ def presenter(m, canal_titre, quand_paris):
             "sens": sens(m), "emetteur": m.get("emetteur"), "texte": texte, "tronque": tronque}
 
 
-def note_volume(retourne, voulu=3):
-    """Phrase d'information sur le volume trouvé (pre-flight)."""
-    if retourne == 0:
-        return i18n.t("msg.echanges.none_in_base")
-    if retourne < voulu:
-        return i18n.t("msg.echanges.only_n_plural" if retourne > 1 else "msg.echanges.only_n_singular", n=retourne)
-    return None
-
-
-def extrait(texte, borne=EXTRAIT):
+def extrait(texte, borne):
     """(texte sur une ligne, coupé ?) : espaces réduits, coupé à une fin de mot, `…` ajouté si coupé. Pur."""
     t = " ".join((texte or "").split())
     if len(t) <= borne:
@@ -154,16 +143,3 @@ def extrait(texte, borne=EXTRAIT):
     if " " in coupe and t[borne] != " ":
         coupe = coupe.rsplit(" ", 1)[0]
     return coupe.rstrip(" ,;:.") + "…", True
-
-
-def abreger(entrees, total, borne=EXTRAIT):
-    """Version courte du bloc pre-flight d'une personne : `(entrées abrégées, coupé ?)`. Chaque entrée garde ses métadonnées
-    et son `texte` raccourci (`tronque` vrai si coupé, y compris par la borne de sécurité) ; `coupé` dit qu'il manque
-    quelque chose (texte raccourci ou échanges plus anciens non montrés, `total` > nombre rendu). Pur."""
-    sortie = []
-    coupe = len(entrees) < total
-    for e in entrees:
-        texte, c = extrait(e.get("texte"), borne)
-        sortie.append(dict(e, texte=texte, tronque=bool(e.get("tronque")) or c))
-        coupe = coupe or sortie[-1]["tronque"]
-    return sortie, coupe

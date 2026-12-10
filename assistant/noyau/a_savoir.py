@@ -1,0 +1,72 @@
+"""The `to_know` block: what the agent should have in mind before acting. Pure: the choices, the order and the cuts; the
+reading is done by `services_brief.py`.
+
+Five parts, in this order, an empty one left out: the people, the rules, the state, what may have been forgotten, what
+may be useful. A cut part says so, with the command that gives the rest.
+"""
+from .. import i18n
+
+PARTIES = ("personnes", "regles", "etat", "oublis", "utile")
+MAX_PERSONNES = 5
+MAX_GENERALES = 7
+MAX_RESULTATS = 3
+MAX_SUJETS = 4
+MAX_MESSAGES = 3
+EXTRAIT = 160               # characters kept of a message, of a note
+JOURS_RENDEZ_VOUS = 7
+
+
+def assembler(parties, coupes=()):
+    """The block: the parts that hold something, in the order of `PARTIES`, then the lines saying what was cut."""
+    bloc = {p: parties[p] for p in PARTIES if parties.get(p)}
+    coupes = [c for c in coupes if c]
+    if coupes:
+        bloc["coupes"] = coupes
+    return bloc
+
+
+def couper(elements, maximum):
+    """(the first `maximum` elements, how many are left out)."""
+    elements = list(elements)
+    return elements[:maximum], max(0, len(elements) - maximum)
+
+
+def ordre_personnes(auteur_id, ids):
+    """The author of the message first, then the others, each once."""
+    return list(dict.fromkeys(([auteur_id] if auteur_id in ids else []) + list(ids)))
+
+
+def oublis(sujet_absent=False, sujets_connus=(), message_id=None, pieces=(), ticket_absent=False):
+    """What may have been forgotten, one line each with its command: the topic first (without it, the rules of a topic
+    never show), then the unread files, then the missing ticket. `sujets_connus`: slugs of the person or conversation."""
+    lignes = []
+    if sujet_absent:
+        commande = i18n.m("msg.a_savoir.topic_of_message", id=message_id) if message_id is not None else "`--topic SLUG`"
+        connus, reste = couper(sujets_connus, MAX_SUJETS)
+        lignes.append(i18n.t("msg.a_savoir.no_topic_known", commande=commande,
+                             sujets=", ".join(connus) + (", …" if reste else "")) if connus
+                      else i18n.t("msg.a_savoir.no_topic", commande=commande))
+    if pieces:
+        lignes.append(i18n.m("msg.a_savoir.unread_files", n=len(pieces), ids=", ".join(str(i) for i in pieces)))
+    if ticket_absent:
+        lignes.append(i18n.m("msg.a_savoir.no_ticket", id=message_id))
+    return lignes
+
+
+def ticket_absent(projet, tickets):
+    """A topic followed in a tracker, and no ticket noted on the message or its case."""
+    return bool(projet) and not any(tickets)
+
+
+def carte(messages, reponse):
+    """The card to show the owner: each message received, word for word, then the proposed reply.
+    `messages`: [{auteur, quand, texte, pieces}], oldest first."""
+    blocs = []
+    for m in messages:
+        lignes = [i18n.t("msg.a_savoir.card_received", auteur=m["auteur"], quand=m["quand"])]
+        lignes += [("> " + l).rstrip() for l in (m["texte"] or "").splitlines()]
+        if m.get("pieces"):
+            lignes.append(i18n.t("msg.a_savoir.card_files", noms=", ".join(m["pieces"])))
+        blocs.append("\n".join(lignes))
+    blocs.append(i18n.t("msg.a_savoir.card_reply") + "\n" + reponse)
+    return "\n\n".join(blocs)
