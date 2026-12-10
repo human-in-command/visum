@@ -81,18 +81,16 @@ def _personnes(con, s, coupes):
 
 
 def _regle(r):
-    """A rule, in the block: what to do, who says so, what it is attached to."""
-    sortie = {"id": r["id"], "texte": r["texte"], "source": r["source"]}
+    """A rule, in the block: what to do. The rest (who said so, what it is attached to) is in `rule show`."""
+    sortie = {"id": r["id"], "texte": r["texte"]}
     if r["a_trier"]:
         sortie["a_trier"] = True
-    if r["noms"]:
-        sortie["cibles"] = r["noms"]
     if r["fin_le"]:
         sortie["fin_le"] = temps.heure_locale(r["fin_le"])
     return sortie
 
 
-def _regles(con, ctx, s, moments, a_trier, coupes):
+def _regles(con, ctx, s, moments, a_trier, coupes, bref=False):
     """(the rules shown, [(rule id, moment)] for the trace)."""
     maintenant = ctx.maintenant()
     toutes = services_rule.charger(con)
@@ -102,6 +100,11 @@ def _regles(con, ctx, s, moments, a_trier, coupes):
         coupes.append(i18n.m("msg.services_brief.more_rules", n=reste, moment=moments[0]))
     trace = [(r["id"], moment) for r, moment in montrees]
     regles = [r for r, _ in montrees]
+    if bref and s["sujet_id"] is not None and "writing" not in moments:     # a known topic: what to write about it too
+        for r, _ in rule.a_montrer(toutes, ("writing",), situation_, maintenant, 0)[0]:
+            if r["cibles"].get("sujet") and r not in regles:
+                regles.append(r)
+                trace.append((r["id"], "writing"))
     if a_trier:
         anciennes, reste = rule.a_trier_pour_ecrire(toutes, situation_, maintenant)
         if reste:
@@ -199,7 +202,7 @@ def _oublis(con, s):
                       d_autrui and _ticket_absent(con, s))
 
 
-def _utile(con, ctx, s):
+def _utile(con, ctx, s, n=pur.EXTRAIT):
     """At most three messages or meetings of the space that look related, by the local search. Uncertain."""
     from . import embeddings, services_recherche
     if espace_incertain(con, s):
@@ -227,7 +230,7 @@ def _utile(con, ctx, s):
     if not res:
         return None
     return {"incertain": True, "resultats": [
-        dict({k: r[k] for k in ("type", "id", "date", "personne") if r.get(k)}, extrait=_extrait(r.get("extrait")))
+        dict({k: r[k] for k in ("type", "id", "date", "personne") if r.get(k)}, extrait=_extrait(r.get("extrait"), n))
         for r in res]}
 
 
@@ -242,35 +245,37 @@ def _a_verifier(con, ctx, trace):
                   cle=signal["cle"], jours=rule_signals.JOURS_GARDER)
 
 
-def a_savoir(con, ctx, moments, s, utile=True, a_trier=False, sans_proposition=None, a_verifier=True):
+def a_savoir(con, ctx, moments, s, utile=True, a_trier=False, sans_proposition=None, a_verifier=True, bref=False):
     """(the block, the trace of the rules shown). `moments`: the first one is the main one. `utile`: with the search.
-    `a_trier`: with the rules still to sort (the pre-flight). `a_verifier`: with a line of upkeep. Reading only."""
+    `a_trier`: with the rules still to sort (the pre-flight). `a_verifier`: with a line of upkeep. `bref`: for `brief`,
+    the shortest form. Reading only."""
     coupes = []
-    regles, trace = _essayer(ctx, "regles", lambda: _regles(con, ctx, s, moments, a_trier, coupes), ([], []))
+    regles, trace = _essayer(ctx, "regles", lambda: _regles(con, ctx, s, moments, a_trier, coupes, bref), ([], []))
     parties = {
-        "personnes": _essayer(ctx, "personnes", lambda: _personnes(con, s, coupes)),
+        "personnes": _essayer(ctx, "personnes", lambda: pur.personnes_en_bref(_personnes(con, s, coupes)) if bref
+                              else _personnes(con, s, coupes)),
         "regles": regles,
         "etat": _essayer(ctx, "etat", lambda: _etat(con, ctx, s, sans_proposition)),
         "oublis": _essayer(ctx, "oublis", lambda: _oublis(con, s)),
         "a_verifier": _essayer(ctx, "a_verifier", lambda: _a_verifier(con, ctx, trace)) if a_verifier else None,
-        "utile": _essayer(ctx, "utile", lambda: _utile(con, ctx, s)) if utile else None,
+        "utile": _essayer(ctx, "utile", lambda: _utile(con, ctx, s, pur.EXTRAIT_COURT if bref else pur.EXTRAIT)) if utile else None,
     }
     if s["personnes"] and _essayer(ctx, "etat", lambda: espace_incertain(con, s), False):
         coupes.append(i18n.t("msg.services_brief.which_space"))
     return pur.assembler(parties, coupes), trace
 
 
-def regles_du_moment(con, ctx, moment, situations, garder=None):
-    """(the rules of `moment` for several situations, the trace): what a command shows when it shows nothing else.
+def regles_du_moment(con, ctx, moments, situations, garder=None):
+    """(the rules of `moments` for several situations, the trace): what a command shows when it shows nothing else.
     `situations`: a function that reads them, so that a failure there does not stop the command either.
     `garder`: keep only the rules attached to that axis."""
     def lire():
         toutes, maintenant, vues = services_rule.charger(con), ctx.maintenant(), {}
         for s in situations():
-            for r, m in rule.a_montrer(toutes, (moment,), contexte_regles(con, s), maintenant, pur.MAX_GENERALES)[0]:
+            for r, m in rule.a_montrer(toutes, moments, contexte_regles(con, s), maintenant, pur.MAX_GENERALES)[0]:
                 if garder is None or r["cibles"].get(garder):
-                    vues[r["id"]] = r
-        return [_regle(r) for r in vues.values()], [(i, moment) for i in vues]
+                    vues.setdefault(r["id"], (r, m))
+        return [_regle(r) for r, _ in vues.values()], [(i, m) for i, (_, m) in vues.items()]
     return _essayer(ctx, "regles", lire, ([], []))
 
 
@@ -353,6 +358,13 @@ def _derniers_messages(con, s):
              "extrait": _extrait(m["corps_texte"] or m["objet"])} for m in reversed(lignes)]
 
 
+def _rendez_vous(con, ctx, s, trace):
+    """Does a rule of the moment `meeting` hold here, that was not shown?"""
+    montrees = {i for i, _ in trace}
+    return any(r["id"] not in montrees for r in rule.filtrer(services_rule.charger(con), "meeting", contexte_regles(con, s),
+                                                              ctx.maintenant()))
+
+
 def cmd_brief(con, args, ctx):
     if not any(args.get(k) for k in ("message", "personne", "discussion", "sujet")):
         raise ErreurUsage(i18n.t("msg.services_brief.about_what"))
@@ -370,9 +382,15 @@ def cmd_brief(con, args, ctx):
         personnes = [i["personne_id"] for i in sr.interlocuteurs(con, canal, message) if i["personne_id"] is not None]
     sujet_id = trouver_sujet(con, args["sujet"])["id"] if args.get("sujet") else None
     s = situation(con, personnes, canal, sujet_id, message, espace_id)
-    bloc, _ = a_savoir(con, ctx, tuple(args.get("moment") or ("writing",)), s)
+    moments = tuple(args.get("moment") or ("writing",))
+    bloc, trace = a_savoir(con, ctx, moments, s, bref=True)
     derniers = _essayer(ctx, "derniers_messages", lambda: _derniers_messages(con, s))
-    return {"a_savoir": bloc, **({"derniers_messages": derniers} if derniers else {})}
+    if bloc.get("etat"):
+        bloc["etat"] = pur.etat_sans_repeter(bloc["etat"], [x["id"] for x in derniers or ()])
+    sortie = {"a_savoir": bloc, **({"derniers_messages": derniers} if derniers else {})}
+    if message and "meeting" not in moments and _essayer(ctx, "regles", lambda: _rendez_vous(con, ctx, s, trace), False):
+        sortie["rendez_vous_en_jeu"] = i18n.m("msg.services_brief.meeting", id=message["id"])
+    return sortie
 
 
 COMMANDES = [

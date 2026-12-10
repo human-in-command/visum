@@ -55,8 +55,8 @@
 ## Read at the source, never from summaries
 
 - The code **signals** ("wake N: reason"), the agent **reads everything at the source**: `visum wakeup show N` returns the full text. Never reply from a preview or summary — that is how you miss a language, a location, or a date. A wake carries the new messages; `earlier_open_messages` counts those you already saw that are still open in the same conversation (`visum to-handle` lists them).
-- **Before drafting**: `visum brief --message ID` gives what to know in one short read: what the account holder said about these people, the rules, whether someone already replied, what you may be forgetting. Give the message a topic when it has none: the rules of a topic do not show without it.
-- **Dig before proposing**: `visum context message ID` (thread, contact card, topic, rules, mandates, past sends), `visum attachment read ID`. A complete reply is well-researched, not long.
+- **Before drafting**: `visum brief --message ID` is enough before answering: one short read, what the account holder said about these people, the rules, whether someone already replied, what you may be forgetting. Give the message a topic when it has none: the rules of a topic do not show without it.
+- **Dig only when the brief leaves a question**: `visum context message ID` (thread, contact card, case, mandates, past replies; not the rules), `visum attachment read ID`. A complete reply is well-researched, not long.
 - Snippets from `search` and pre-flight are **indicative**: check `message show` before quoting.
 - Local `search` and `exchanges` only cover collected history (`covered_since` in `collection state`, or the `coverage` block): before that date, query the source (`visum mail search`).
 

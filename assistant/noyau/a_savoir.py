@@ -13,6 +13,8 @@ MAX_RESULTATS = 3
 MAX_SUJETS = 4
 MAX_MESSAGES = 3
 EXTRAIT = 160               # characters kept of a message, of a note
+EXTRAIT_COURT = 80          # `brief`: of a search result
+CLES_BREF = ("id", "nom", "fonction", "consignes")      # `brief`: what is said of the people after the first one
 JOURS_RENDEZ_VOUS = 7
 
 
@@ -23,6 +25,23 @@ def assembler(parties, coupes=()):
     if coupes:
         bloc["coupes"] = coupes
     return bloc
+
+
+def personnes_en_bref(fiches):
+    """`brief`: everything about the first person, and only who the others are, with what the owner asked about them."""
+    return [f if n == 0 else {k: f[k] for k in CLES_BREF if k in f} for n, f in enumerate(fiches)]
+
+
+def etat_sans_repeter(etat, ids):
+    """`brief`: the state, without the words of a message shown elsewhere in the answer (`ids`), or twice in it."""
+    vus, sortie = set(ids), {}
+    for cle, v in etat.items():
+        if isinstance(v, dict) and v.get("message_id") is not None and cle != "proposition_ouverte":
+            if v["message_id"] in vus:
+                v = {k: x for k, x in v.items() if k not in ("extrait", "auteur")}
+            vus.add(v["message_id"])
+        sortie[cle] = v
+    return sortie
 
 
 def couper(elements, maximum):
