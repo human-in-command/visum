@@ -199,7 +199,8 @@ def ecrire_notes(con, ctx, texte, nature, connecteur=None):
         ligne_pf = depot.un(con, "SELECT * FROM preflight WHERE id=?", (pid,))
         autorisation = sp.autorisation_envoi(ligne_pf, ref, maintenant)
         envoi_id = depot.inserer(con, "envoi", {
-            "canal_id": canal["id"], "mode": "auto", "marque": "marquee", "taille": len(texte_marque),
+            "canal_id": canal["id"], "compte_id": canal.get("compte_id"), "espace_id": canal.get("espace_id"),
+            "mode": "auto", "marque": "marquee", "taille": len(texte_marque),
             "le": maintenant, "simule": 0})
         sp.consommer(con, ligne_pf, pfl.hash_texte(texte), maintenant, envoi_id)
     conn = connecteur or _connecteur()
@@ -223,7 +224,7 @@ def ecrire_notes(con, ctx, texte, nature, connecteur=None):
     with depot.transaction(con):
         con.execute("UPDATE envoi SET ref_message=?, http=? WHERE id=?", (gid, res.get("http"), envoi_id))
         if gid:
-            depot.lier(con, "envoi", envoi_id, registre.systeme(), "message", gid)
+            depot.lier(con, "envoi", envoi_id, canal["systeme"], "message", gid)
     return {"ok": True, "raison": None, "envoi_id": envoi_id, "ref_message": gid}
 
 

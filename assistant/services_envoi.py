@@ -666,6 +666,7 @@ def _reserver(con, ctx, prop, message, canal, mode, destinataires, texte, voie_a
         try:
             envoi_id = depot.inserer(con, "envoi", {
                 "proposition_id": prop_id, "message_id": message["id"], "canal_id": canal["id"],
+                "compte_id": canal.get("compte_id"), "espace_id": canal.get("espace_id"),
                 "ref_message": None, "mode": "auto" if voie_auto else "valide", "marque": mode["marque"],
                 "mandat_id": mode["mandat_id"], "regle_mode_id": mode["regle_mode_id"],
                 "parole_id": parole_trace and parole_trace["id"], "taille": len(texte_marque),
@@ -959,7 +960,7 @@ def cmd_envoyer(con, args, ctx):
                            raison="envoi #%d" % envoi_id, le=maintenant)
         rafale_close = clore_rafale_envoi(con, ctx, canal["id"], message["id"], envoi_id, prop_id, maintenant)
         if ref_envoyee:
-            depot.lier(con, "envoi", envoi_id, registre.systeme(), "message", ref_envoyee)
+            depot.lier(con, "envoi", envoi_id, canal["systeme"], "message", ref_envoyee)
         if mode["marque"] != marque_defaut:
             depot.historiser(con, "envoi", envoi_id, "marque", marque_defaut, mode["marque"], ctx.par, parole_marque)
         marquer_canal_chaud(con, ctx, canal["id"], maintenant)

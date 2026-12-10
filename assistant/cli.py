@@ -45,7 +45,7 @@ class Contexte:
 _MODULES_SERVICES_SECOURS = (
     "services_accueil", "services_agenda", "services_apprentissage",
     "services_canal", "services_canal_membres", "services_chat",
-    "services_collecte", "services_connexion", "services_echanges",
+    "services_collecte", "services_comptes", "services_connexion", "services_echanges",
     "services_emetteur", "services_envoi", "services_envoi_reprise",
     "services_etat", "services_fusion", "services_identites",
     "services_inventaire", "services_mail", "services_memoire",

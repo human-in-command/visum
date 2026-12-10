@@ -63,11 +63,11 @@ def _chercher_en_base(con, ref):
     return None
 
 
-def importer_depuis_connecteur(con, ctx, evenements, now):
-    """Verse en base des événements lus à la demande, comme la collecte mais SANS rien signaler (amorçage : ni
+def importer_depuis_connecteur(con, ctx, evenements, now, systeme, compte_id=None, espace_id=None):
+    """Verse en base des événements de ce compte lus à la demande, comme la collecte mais SANS rien signaler (amorçage : ni
     message ni réveil). Rend le nombre d'événements versés."""
     from . import collecte
-    lot = collecte._nouveau_lot(con, registre.systeme(), now, None)
+    lot = collecte._nouveau_lot(con, systeme, now, None, compte_id=compte_id, espace_id=espace_id)
     lot["adresses_titulaire"] = {a for a in (depot.reglage(con, "adresses_titulaire", "") or "").split(",") if a}
     vus = {}
     for ev in evenements:
@@ -79,6 +79,13 @@ def importer_depuis_connecteur(con, ctx, evenements, now):
             if ancre and ev.get("debut") and ev["debut"] < limite:      # dans la fenêtre : c'est la collecte qui le relit
                 con.execute("UPDATE evenement SET vu_le=? WHERE ref_evenement=? AND vu_le>?", (ancre, ev["ref_evenement"], ancre))
     return len(vus)
+
+
+def _source(con, ctx, conn):
+    """(systeme, compte_id, espace_id) de ce que lit `conn`, le connecteur par défaut."""
+    from . import collecte
+    systeme = getattr(conn, "NOM", None) or registre.systeme()
+    return (systeme, *collecte.compte_lu(con, ctx.conf, systeme))
 
 
 def lire_a_la_demande(con, ctx, ref, conn=None):
@@ -97,7 +104,7 @@ def lire_a_la_demande(con, ctx, ref, conn=None):
     except base_connecteur.ErreurConnecteur as e:
         raise ErreurExterne(i18n.t("msg.services_agenda.event_read_failed", detail=e), code=e.code_erreur,
                             retry_after=e.retry_after)
-    return importer_depuis_connecteur(con, ctx, tous, ctx.maintenant())
+    return importer_depuis_connecteur(con, ctx, tous, ctx.maintenant(), *_source(con, ctx, conn))
 
 
 def trouver_evenement(con, ref, ctx=None):
@@ -283,12 +290,13 @@ def cmd_lister(con, args, ctx):
     if args.get("lire_source"):          # lecture seule, à la demande, au-delà de la fenêtre de la collecte
         if (temps.analyser(fin) - temps.analyser(debut)).days > 62:
             raise ErreurUsage(i18n.t("msg.services_agenda.read_source_max"))
+        conn = se._connecteur()
         try:
-            evs_source, tronque = se._connecteur().lire_agenda(debut, fin)
+            evs_source, tronque = conn.lire_agenda(debut, fin)
         except base_connecteur.ErreurConnecteur as e:
             raise ErreurExterne(i18n.t("msg.services_agenda.calendar_read_failed", detail=e), code=e.code_erreur,
                                 retry_after=e.retry_after)
-        n = importer_depuis_connecteur(con, ctx, evs_source, maintenant) if evs_source else 0
+        n = importer_depuis_connecteur(con, ctx, evs_source, maintenant, *_source(con, ctx, conn)) if evs_source else 0
         ctx.avertir(i18n.t("msg.services_agenda.window_read", n=n,
                            truncated=i18n.t("msg.services_agenda.window_truncated") if tronque else ""))
     evs = evenements_fenetre(con, debut, fin)
@@ -1112,21 +1120,23 @@ def _ecriture(con, args, ctx, operation):
                    "journal": journal, "ref_evenement": cree_id})
     if operation == "reunion":
         resume["lien_teams"] = (res or {}).get("lien_teams")
-        resume["suite"] = _verser_reunion(con, ctx, res, maintenant)
+        resume["suite"] = _verser_reunion(con, ctx, res, maintenant, canal)
         return resume
     if operation == "creer":
         resume["suite"] = i18n.m("msg.services_agenda.block_next")
     return resume
 
 
-def _verser_reunion(con, ctx, res, maintenant):
-    """Verse en base l'événement que Graph a rendu à la création (comme une lecture à la demande : sans réveil). Un échec ne
+def _verser_reunion(con, ctx, res, maintenant, agenda):
+    """Verse en base, sous le compte de l'`agenda` où elle est créée, l'événement que le connecteur a rendu à la création
+    (comme une lecture à la demande : sans réveil). Un échec ne
     défait rien (la réunion est créée) : la collecte le versera à sa prochaine passe."""
     ev = (res or {}).get("evenement")
     if not ev:
         return i18n.t("msg.services_agenda.meeting_later")
     try:
-        importer_depuis_connecteur(con, ctx, [ev], maintenant)
+        importer_depuis_connecteur(con, ctx, [ev], maintenant, agenda["systeme"], agenda.get("compte_id"),
+                                   agenda.get("espace_id"))
     except Exception as e:      # la réunion existe chez Microsoft : ne jamais laisser croire le contraire
         ctx.avertir(i18n.t("msg.services_agenda.meeting_not_saved", type=type(e).__name__, detail=str(e)[:120]))
         return i18n.t("msg.services_agenda.meeting_later")

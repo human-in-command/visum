@@ -73,27 +73,36 @@ def identites(con, personne_id):
     return depot.tous(con, "SELECT type, valeur FROM identite WHERE personne_id=? AND valide_au IS NULL", (personne_id,))
 
 
-def canal_pseudo(con, personne, creer=False):
+def _compte(con, ctx):
+    """Le compte et l'espace d'un canal pseudo : ceux du compte qui créera le chat (visum#135)."""
+    from . import collecte
+    compte_id, espace_id = collecte.compte_lu(con, ctx.conf, registre.systeme())
+    return {"compte_id": compte_id, "espace_id": espace_id}
+
+
+def canal_pseudo(con, personne, ctx=None):
+    """Le canal pseudo de cette personne ; avec `ctx`, créé s'il manque."""
     ref = ch.ref_pseudo(personne["id"])
     c = depot.un(con, "SELECT * FROM canal WHERE systeme=? AND ref_externe=?", (registre.systeme(), ref))
-    if c is None and creer:
+    if c is None and ctx is not None:
         with depot.transaction(con):
             cid = depot.inserer(con, "canal", {"systeme": registre.systeme(), "type": "chat_1a1", "ref_externe": ref,
-                                               "titre": i18n.t("msg.services_chat.pseudo_title", nom=personne["nom"])}, par="code", tracer=True)
+                                               "titre": i18n.t("msg.services_chat.pseudo_title", nom=personne["nom"]),
+                                               **_compte(con, ctx)}, par="code", tracer=True)
         c = depot.un(con, "SELECT * FROM canal WHERE id=?", (cid,))
     return c
 
 
-def chat_de_personne(con, personne, creer=False):
+def chat_de_personne(con, personne):
     """{canal, existant, pseudo, ecartes, cible}. `existant` : chat 1-à-1 déjà connu (réutilisé). Sinon le canal pseudo
-    (créé en base seulement si `creer`, c'est-à-dire au pre-flight), et la cible Graph de la création (`noyau.chat.cible_connecteur`)."""
+    (None s'il manque : seul le pre-flight le crée), et la cible Graph de la création (`noyau.chat.cible_connecteur`)."""
     if personne["est_titulaire"]:
         raise ErreurUsage(i18n.t("msg.services_chat.owner_himself"))
     choix = ch.choisir_chat_existant(chats_connus(con, personne["id"]), personne["id"], titulaire_ids(con))
     if choix["canal_id"] is not None:
         return {"canal": depot.un(con, "SELECT * FROM canal WHERE id=?", (choix["canal_id"],)), "existant": True,
                 "pseudo": False, "ecartes": choix["ecartes"], "cible": None}
-    return {"canal": canal_pseudo(con, personne, creer), "existant": False, "pseudo": True, "ecartes": [],
+    return {"canal": canal_pseudo(con, personne), "existant": False, "pseudo": True, "ecartes": [],
             "cible": ch.cible_connecteur(identites(con, personne["id"]))}
 
 
@@ -155,13 +164,14 @@ def titre_groupe(personnes):
     return i18n.t("msg.services_chat.group_title", noms=", ".join(x["nom"] for x in personnes))
 
 
-def canal_pseudo_groupe(con, personnes, creer=False):
+def canal_pseudo_groupe(con, personnes, ctx=None):
     ref = ch.ref_pseudo_groupe([x["id"] for x in personnes])
     c = depot.un(con, "SELECT * FROM canal WHERE systeme=? AND ref_externe=?", (registre.systeme(), ref))
-    if c is None and creer:
+    if c is None and ctx is not None:
         with depot.transaction(con):
             cid = depot.inserer(con, "canal", {"systeme": registre.systeme(), "type": "chat_groupe", "ref_externe": ref,
-                                               "titre": titre_groupe(personnes)}, par="code", tracer=True)
+                                               "titre": titre_groupe(personnes), **_compte(con, ctx)},
+                                par="code", tracer=True)
         c = depot.un(con, "SELECT * FROM canal WHERE id=?", (cid,))
     return c
 
@@ -220,12 +230,12 @@ def preparer_ouverture(con, ctx, args):
     if len(dest) != 1:
         raise ErreurUsage(i18n.t("msg.services_chat.first_message_recipients"))
     personne = resoudre_personne(con, dest[0], None, exact=True)
-    res = chat_de_personne(con, personne, creer=False)
+    res = chat_de_personne(con, personne)
     if res["pseudo"]:
         if res["cible"]["refus"]:
             raise Refus("nouveau_chat_impossible", "%s : %s" % (personne["nom"], res["cible"]["refus"]),
                         i18n.t("msg.services_chat.rule_pair_chat"))
-        res["canal"] = canal_pseudo(con, personne, creer=True)
+        res["canal"] = canal_pseudo(con, personne, ctx)
         if res["cible"]["avertissement"]:
             ctx.avertir(res["cible"]["avertissement"])
     else:
@@ -244,7 +254,7 @@ def preparer_groupe(con, ctx, personnes, titre_discussion=None):
     existants = groupes_connus(con, [x["id"] for x in personnes])
     if existants:
         ctx.avertir(i18n.t("msg.services_chat.group_same_members_known", ids=", ".join("#%s" % g["id"] for g in existants)))
-    canal = canal_pseudo_groupe(con, personnes, creer=True)
+    canal = canal_pseudo_groupe(con, personnes, ctx)
     titre = str(titre_discussion or "").strip() or None
     return {"canal": canal, "rendu": rendu_groupe(canal, personnes, cg, titre, existants, chat_cree_sans_message(con, canal))}
 
@@ -283,7 +293,7 @@ def cible_proposer(con, ctx, args):
     refs = _refs_personnes(args["personne"])
     personnes = resoudre_destinataires(con, refs)
     if len(personnes) >= 2:
-        canal = canal_pseudo_groupe(con, personnes, creer=False)
+        canal = canal_pseudo_groupe(con, personnes)
         if canal is None:
             raise ErreurUsage(i18n.m("msg.services_chat.no_group_prepared", noms=noms(personnes),
                                      destinataires=" ".join("--recipient %s" % x["id"] for x in personnes)))
@@ -295,7 +305,7 @@ def cible_proposer(con, ctx, args):
         raise ErreurUsage(i18n.t("msg.services_chat.person_count"))
     # le titulaire seul : refusé par `chat_de_personne` (son chat de notes se vise par --canal)
     personne = personnes[0] if personnes else resoudre_personne(con, refs[0], None, exact=True)
-    res = chat_de_personne(con, personne, creer=False)
+    res = chat_de_personne(con, personne)
     if res["canal"] is None:
         raise ErreurUsage(i18n.m("msg.services_chat.no_pair_chat", nom=personne["nom"], id=personne["id"]))
     if res["pseudo"] and res["cible"]["refus"]:
@@ -588,6 +598,7 @@ def envoyer(con, args, ctx):
                     raise Refus(r["code"], r["raison"], r["regle"])
             envoi_id = depot.inserer(con, "envoi", {
                 "proposition_id": prop_id, "message_id": None, "canal_id": canal["id"], "ref_message": None,
+                "compte_id": canal.get("compte_id"), "espace_id": canal.get("espace_id"),
                 "mode": "auto" if voie_auto else "valide", "marque": mode["marque"], "mandat_id": mode["mandat_id"],
                 "regle_mode_id": mode["regle_mode_id"], "parole_id": parole_trace and parole_trace["id"],
                 "taille": len(texte_marque), "http": None, "le": maintenant, "simule": 0}, par=ctx.par)
@@ -656,7 +667,7 @@ def envoyer(con, args, ctx):
             con.execute("UPDATE proposition SET canal_id=? WHERE id=?", (canal_final, prop_id))
         depot.modifier(con, "proposition", prop_id, {"action": "envoye", "etat": "envoyee"}, par=ctx.par)
         if ref_envoyee:
-            depot.lier(con, "envoi", envoi_id, registre.systeme(), "message", ref_envoyee)
+            depot.lier(con, "envoi", envoi_id, canal["systeme"], "message", ref_envoyee)
         if mode["marque"] != marque_defaut:
             depot.historiser(con, "envoi", envoi_id, "marque", marque_defaut, mode["marque"], ctx.par, parole_marque)
         se.marquer_canal_chaud(con, ctx, canal_final, maintenant)
