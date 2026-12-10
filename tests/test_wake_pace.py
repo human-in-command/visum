@@ -78,6 +78,13 @@ class TestBounds(unittest.TestCase):
         self.assertTrue(0 < (temps.analyser(fin) - temps.analyser(NOW)).total_seconds() <= 86400)
         self.assertEqual(regles.fin_rythme("2026-12-10T15:00:00Z", NOW), "2026-12-10T15:00:00Z")
         self.assertEqual(regles.fin_rythme(temps.jour_local(at(7 * 1440)), NOW), at(7 * 1440))      # 7 days at most
+        local = temps.vers_local(NOW)
+        for decalage, texte in ((1, "%H:%M"), (1, "%Hh%M"), (-1, "%H:%M")):      # a time alone: the next one to come
+            heure = local + regles.timedelta(hours=decalage)
+            attendu = heure if decalage > 0 else heure + regles.timedelta(days=1)
+            self.assertEqual(regles.fin_rythme(heure.strftime(texte), NOW), temps.vers_utc_iso(attendu))
+        with self.assertRaises(ValueError):
+            regles.fin_rythme("25:00", NOW)
         for texte in ("2026-12-09", "2026-12-10T11:00:00Z", "2026-12-19", "2026-12-17T12:00:01Z", "soon"):
             with self.assertRaises(ValueError, msg=texte):
                 regles.fin_rythme(texte, NOW)

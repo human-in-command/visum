@@ -1879,7 +1879,7 @@
   "msg.services_suivi.undecided_groups": "{n} groupe(s) actif(s) sans décision de suivi ({days} derniers jours), les plus actifs : {groups}. Demande au titulaire ce qu'il veut voir de chacun, puis {command}",
   "msg.services_suivi.undecided_group": "aucune décision de suivi pour le groupe {group} : demande au titulaire ce qu'il veut en voir, puis {command}",
   "msg.regles.pace_every": "--every : de {min}m à {max}h entre deux réveils (30m, 2h, 1h30)",
-  "msg.regles.pace_until": "--until : une date (AAAA-MM-JJ, jusqu'à la fin de ce jour) ou une heure, à venir et dans les {jours} jours",
+  "msg.regles.pace_until": "--until : une date (AAAA-MM-JJ, jusqu'à la fin de ce jour), une heure (20:00) ou les deux (AAAA-MM-JJTHH:MM), à venir et dans les {jours} jours",
   "msg.services_rythme.one_target": "donner une seule cible : --conversation, --team, --topic ou --account",
   "msg.services_rythme.not_a_group": "un rythme de réveil ne vaut que pour les groupes et canaux : un message direct ou un mail réveille toujours",
   "msg.services_rythme.reason_required": "--reason : dire pourquoi cette discussion réveille moins souvent",

@@ -1087,13 +1087,21 @@ def minutes_rythme(texte):
 
 
 def fin_rythme(texte, maintenant):
-    """Fin d'un rythme, UTC ISO (pur) : sans texte, la fin de la journée locale ; une date seule, la fin de ce jour ; sinon
-    l'instant donné. ValueError si illisible, passée ou à plus de RYTHME_JOURS jours (la fin du dernier jour est ramenée à
+    """Fin d'un rythme, UTC ISO (pur) : sans texte, la fin de la journée locale ; une date seule, la fin de ce jour ; une
+    heure seule (20:00, 20h), la prochaine à venir ; sinon l'instant donné. ValueError si illisible, passée ou à plus de RYTHME_JOURS jours (la fin du dernier jour est ramenée à
     cette limite)."""
     now = temps.analyser(maintenant)
     limite = now + timedelta(days=RYTHME_JOURS)
     texte = str(texte or temps.jour_local(maintenant)).strip()
+    heure = re.fullmatch(r"(\d{1,2})(?::(\d{2})|h(\d{2})?)", texte.lower())
     try:
+        if heure:       # une heure seule : la prochaine à venir
+            jour = temps.vers_local(now).replace(tzinfo=None, hour=int(heure[1]), minute=int(heure[2] or heure[3] or 0),
+                                                 second=0, microsecond=0)
+            fin = temps.analyser(temps.localiser(jour))
+            if fin <= now:
+                fin = temps.analyser(temps.localiser(jour + timedelta(days=1)))
+            return temps.vers_utc_iso(fin)
         fin = temps.analyser(temps.saisie_vers_utc_iso(texte))
         if re.fullmatch(r"\d{4}-?\d{2}-?\d{2}", texte):        # une date : jusqu'au minuit qui la termine
             debut = fin
