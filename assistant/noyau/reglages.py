@@ -130,8 +130,19 @@ def lire_ini(conf, reglage, espace=None):
 
 
 def appliquer(conf, poses):
-    """A copy of the configuration with the set values laid over it. A space that is no longer declared is left out."""
+    """A copy of the configuration with the set values laid over it. A value set without a space holds for every space
+    but those with their own set value: what the file says of the other spaces, and of the accounts of a space whose value
+    is set, gives way. A space that is no longer declared is left out."""
     conf = copy.deepcopy(conf)
+    for reglage in REGLAGES:
+        for section in conf.sections() if reglage.ini_espace else ():
+            nature, _, slug = section.partition(".")
+            if nature not in ("espace", "compte"):
+                continue
+            espace = slug if nature == "espace" else (conf.get(section, "espace", fallback="") or "defaut").strip()
+            if (reglage.nom, None) in poses or (reglage.nom, espace) in poses:
+                for c in reglage.ini_espace:
+                    conf.remove_option(section, c)
     for (nom, espace), valeur in poses.items():
         reglage = PAR_NOM[nom]
         if reglage.ini is None:

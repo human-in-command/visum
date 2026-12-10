@@ -153,7 +153,7 @@ Intentional exceptions (the only ones):
   | `reply_late_days` | 1 to 60 working days | 2 | - |
   | `case_late_days` | 1 to 60 working days | 5 | `[case] waiting_owner_days` |
 
-  - The first three take `--space SLUG`, for a space declared in `assistant.ini`. A space's own value wins over the general one, wherever each is set. Outside the general hours and days, a wider space still only lets `urgent` through, plus its checkpoints.
+  - The first three take `--space SLUG`, for a space declared in `assistant.ini`. A value set without `--space` holds for every space, whatever `assistant.ini` says of it, except a space with its own set value; `reset` gives the file's values back. Outside the general hours and days, a wider space still only lets `urgent` through, plus its checkpoints.
   - Nothing that widens what may be sent (send modes, mandates, phase, suspended sending), no account and no secret is a setting: an unknown name is refused.
   - A deadline already stored on a case or a message keeps the delay it was given.
 - **Reading summary of `to_read` (visum#29, `noyau/lecture.py`, pure)**: the code groups, caps, counts and dates; **it never closes a `to_read` on its own**, and neither acknowledging a checkpoint nor age is a reading signal.

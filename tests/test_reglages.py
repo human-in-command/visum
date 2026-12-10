@@ -79,14 +79,38 @@ class TestPriorite(unittest.TestCase):
         self.assertIsNone(_ligne(conf, {}, "wake_hours", "work"))
         poses = {("wake_hours", None): "9-18", ("wake_days", "home"): "mon-sun", ("checkpoint_times", "home"): "19:00",
                  ("wake_hours", "gone"): "1-2"}
-        self.assertEqual(_ligne(conf, poses, "wake_hours", "home"), ("9-22", "assistant.ini"))
+        self.assertIsNone(_ligne(conf, poses, "wake_hours", "home"))       # the general set value wins over the file
         self.assertEqual(_ligne(conf, poses, "wake_days", "home"), ("mon-sun", "set"))
         applique = reglages.appliquer(conf, poses)
         self.assertEqual(espaces.fenetre(applique), (9, 18, True))
         home = {e["slug"]: e for e in espaces.lire_config(applique)[0]}["home"]
-        self.assertEqual((home["heure_fin"], home["jours_ouvres_seulement"]), (22, False))
+        self.assertEqual((home["heure_fin"], home["jours_ouvres_seulement"]), (None, False))
         self.assertEqual(points.resoudre("a", tab=points.lire(applique))["times"], ((19, 0),))
         self.assertFalse(applique.has_section("espace.gone"))
+
+    def test_a_value_set_for_all_wins_over_the_file_of_each_space(self):
+        conf = _conf("[espace.home]\nheure_debut = 7\nheure_fin = 23\njours_ouvres_seulement = 0\ncheckpoint_times = 19:00\n"
+                     "[espace.work]\nheure_debut = 7\nheure_fin = 23\njours_ouvres_seulement = 0\n"
+                     "checkpoint_times = 10:00\n[compte.a]\nespace = home\ncheckpoint_times = 21:00\n"
+                     "[compte.b]\nespace = work\n")
+        poses = {("wake_hours", None): "9-19", ("wake_days", None): "mon-fri", ("checkpoint_times", None): "08:00"}
+
+        def lire(p):
+            applique = reglages.appliquer(conf, p)
+            general, horaires, sortie = espaces.fenetre(applique), points.lire(applique), {}
+            for e in espaces.lire_config(applique)[0]:
+                propre = (e["heure_debut"], e["heure_fin"], e["jours_ouvres_seulement"])
+                sortie[e["slug"]] = tuple(g if v is None else v for v, g in zip(propre, general))
+            return sortie, [points.resoudre(c, tab=horaires)["times"] for c in "ab"]
+
+        self.assertEqual(lire(poses), ({"home": (9, 19, True), "work": (9, 19, True)}, [((8, 0),), ((8, 0),)]))
+        # a space with its own set value keeps it
+        poses.update({("wake_hours", "home"): "6-22", ("wake_days", "home"): "mon-sun", ("checkpoint_times", "home"): "20:00"})
+        self.assertEqual(lire(poses), ({"home": (6, 22, False), "work": (9, 19, True)}, [((20, 0),), ((8, 0),)]))
+        self.assertEqual(_ligne(conf, poses, "wake_hours", "home"), ("6-22", "set"))
+        self.assertIsNone(_ligne(conf, poses, "wake_hours", "work"))
+        # `reset`: back to the file
+        self.assertEqual(lire({}), ({"home": (7, 23, False), "work": (7, 23, False)}, [((21, 0),), ((10, 0),)]))
 
     def test_general_days(self):
         applique = reglages.appliquer(_conf(), {("wake_days", None): "mon-sun"})

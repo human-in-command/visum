@@ -509,7 +509,7 @@ ne peuvent plus diverger.
   | `reply_late_days` | 1 à 60 jours ouvrés | 2 | - |
   | `case_late_days` | 1 à 60 jours ouvrés | 5 | `[case] waiting_owner_days` |
 
-  - Les trois premiers prennent `--space SLUG`, pour un espace déclaré dans `assistant.ini`. La valeur propre d'un espace l'emporte sur la valeur générale, où que chacune soit posée. Hors des heures et jours généraux, un espace plus large ne laisse passer que l'`urgent`, et ses points de reprise.
+  - Les trois premiers prennent `--space SLUG`, pour un espace déclaré dans `assistant.ini`. Une valeur posée sans `--space` vaut pour tous les espaces, quoi qu'en dise `assistant.ini`, sauf un espace qui a sa propre valeur posée ; `reset` rend les valeurs du fichier. Hors des heures et jours généraux, un espace plus large ne laisse passer que l'`urgent`, et ses points de reprise.
   - Rien de ce qui élargit les envois (modes d'envoi, mandats, phase, envois suspendus), aucun compte ni secret n'est un réglage : un nom inconnu est refusé.
   - Une échéance déjà inscrite sur un dossier ou un message garde le délai qu'elle a reçu.
 - **Synthèse de lecture des `to_read` (visum#29, `noyau/lecture.py`, pur)** : le code groupe, plafonne, compte et date ; **il ne clôt jamais un `to_read` de lui-même**, et ni l'acquittement d'un point de reprise ni l'âge ne sont des signaux de lecture.
