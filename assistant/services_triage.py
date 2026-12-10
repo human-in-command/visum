@@ -5,12 +5,13 @@ longer disagree. `pourquoi` explains any message (`to-handle --why`). Read-only:
 the rule itself is the pure `noyau/triage.processing_state`.
 """
 from . import i18n
+from .connecteurs import registre
 from .noyau import depot, suivi, triage
 
 REPONSE_SQL = ("(%s.emetteur IN ('titulaire','assistant','assistant_presume') "
                "OR (%s.emetteur IS NULL AND %s.de_titulaire=1))")
 
-SQL_MESSAGES = """SELECT m.*, c.type AS canal_type, c.ref_externe AS canal_ref, c.compte_id AS canal_compte_id,
+SQL_MESSAGES = """SELECT m.*, c.type AS canal_type, c.ref_externe AS canal_ref, c.compte_id AS canal_compte_id, c.systeme AS canal_systeme,
     pe.nature AS auteur_nature, d.etat AS dossier_etat,
     s.par AS statut_par, s.raison AS statut_raison, s.le AS statut_le
     FROM message m
@@ -103,6 +104,7 @@ def _lire(con, filtre_m, filtre_o, commun=None):
         contexte = {"canal_type": m.get("canal_type"), "connus": commun["connus"],
                     "titulaire_participe": suivi.participe(commun["derniers_ecrits"].get(m.get("canal_id")), m["recu_le"]),
                     "classe_source": m.get("source_class"),
+                    "reseau_social": registre.reseau_social(m.get("canal_systeme")),
                     "modes_envoi": modes, "modes_envoi_message": modes_message,
                     "reaction_titulaire": m["id"] in reactions, "echo_de": echos_de.get(m["id"])}
         contexte.update(niveau_regle(commun["regles_suivi"], m))
@@ -121,7 +123,8 @@ def niveau_regle(regles_suivi, m):
         "auteur_personne_id": m.get("auteur_personne_id"), "auteur_mail": m.get("auteur_mail"),
         "canal_id": m.get("canal_id"), "canal_type": m.get("canal_type"), "ref_externe": m.get("canal_ref"),
         "sujet_id": m.get("sujet_id"), "compte_id": m.get("compte_id") or m.get("canal_compte_id"),
-        "source_class": m.get("source_class")})
+        "source_class": m.get("source_class"),
+        "reseau_social": registre.reseau_social(m.get("canal_systeme"))})
     return {"niveau": r["niveau"], "regle_suivi": suivi.libelle_regle(r["regle"])}
 
 

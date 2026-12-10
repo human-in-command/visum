@@ -27,7 +27,8 @@ NIVEAUX = ("urgent", "follow", "checkpoint", "watch", "mute")            # most 
 AXES = ("sender", "event_change", "conversation", "domain", "team", "topic", "account", "source_type")
 CHANGEMENTS = {"cancelled": ("agenda_annule",), "modified": ("agenda_modifie",),
                "any": ("agenda_annule", "agenda_modifie")}
-TYPES_SOURCE = ("conversation_mail", "chat_1a1", "chat_groupe", "canal_equipe", "agenda", "other", "primary")
+GENRES = ("instant_messaging", "mailbox", "social_network", "calendar")      # the kind of a channel (visum#165)
+TYPES_SOURCE = ("conversation_mail", "chat_1a1", "chat_groupe", "canal_equipe", "agenda", "other", "primary") + GENRES
 REVEILLENT = ("urgent", "follow")              # the levels that keep the agent's wake-ups
 CANAUX_GROUPE = ("chat_groupe", "canal_equipe")
 
@@ -62,6 +63,17 @@ def depuis_urgence(r):
             "valide_au": r.get("valide_au"), "regle_urgence_id": r["id"]}
 
 
+def genre(canal_type, reseau_social=False):
+    """The kind of a channel (pure, visum#165), from its `canal.type`; a connector that declares itself a social
+    network (module attribute `SOCIAL_NETWORK`) makes its conversations `social_network`. None for any other type."""
+    if canal_type == "agenda":
+        return "calendar"
+    if canal_type in ("chat_1a1", "chat_groupe", "canal_equipe", "conversation_mail"):
+        return "social_network" if reseau_social else "mailbox" if canal_type == "conversation_mail" \
+            else "instant_messaging"
+    return None
+
+
 def equipe_de(canal_type, ref_externe):
     """The team of a team channel, from its reference `<team id>/<channel id>` (pure); None elsewhere."""
     if canal_type != "canal_equipe" or not ref_externe or "/" not in str(ref_externe):
@@ -76,7 +88,7 @@ def domaine_de(adresse):
 
 def touche(regle, m):
     """Does `regle` apply to the message features `m` (pure)? `m`: auteur_personne_id, type (calendar message
-    type), canal_id, auteur_mail, canal_type, ref_externe, sujet_id, compte_id, source_class."""
+    type), canal_id, auteur_mail, canal_type, ref_externe, sujet_id, compte_id, source_class, reseau_social (bool)."""
     axe, cible = regle.get("axe"), regle.get("cible")
     if axe == "sender":
         return regle.get("personne_id") is not None and regle["personne_id"] == m.get("auteur_personne_id")
@@ -93,12 +105,18 @@ def touche(regle, m):
     if axe == "account":
         return regle.get("compte_id") is not None and regle["compte_id"] == m.get("compte_id")
     if axe == "source_type":
-        return bool(cible) and cible in (m.get("canal_type"), m.get("source_class"))
+        return bool(cible) and cible in (m.get("canal_type"), m.get("source_class"),
+                                         genre(m.get("canal_type"), m.get("reseau_social")))
     return False
 
 
 def _rang_axe(r):
     return AXES.index(r["axe"]) if r.get("axe") in AXES else len(AXES)
+
+
+def _rang_precision(r):
+    """At equal axis, a narrow `source_type` value (a channel type) comes before a kind (visum#165)."""
+    return 1 if r.get("axe") == "source_type" and r.get("cible") in GENRES else 0
 
 
 def _rang_niveau(r):
@@ -114,18 +132,19 @@ def resoudre(liste, m, defaut=None):
     candidates = urgentes or touchees
     if not candidates:
         return {"niveau": defaut, "regle": None}
-    choisie = min(candidates, key=lambda r: (_rang_axe(r), _rang_niveau(r), r.get("id") or 0))
+    choisie = min(candidates, key=lambda r: (_rang_axe(r), _rang_precision(r), _rang_niveau(r), r.get("id") or 0))
     return {"niveau": choisie["niveau"], "regle": choisie}
 
 
 def niveau_defaut(m):
     """The code default level when no rule applies (pure). `m`: auteur_nature, automate (bool), connu (bool),
-    source_class, role_titulaire (`to` | `cc` | None), canal_type, titulaire_participe (bool).
+    source_class, role_titulaire (`to` | `cc` | None), canal_type, titulaire_participe (bool), reseau_social (bool).
 
     - an automated sender, a list, or a promotion (`other`) from an unknown sender: `mute`;
     - a known correspondent in copy, or a group of known people the owner does not take part in: `watch`;
     - an unknown sender in copy or in a group the owner does not take part in: `mute`;
-    - an unknown sender writing directly, or in a group the owner takes part in: `checkpoint`;
+    - an unknown sender writing one to one on an instant messaging channel (visum#165): `follow`, a first contact wakes;
+    - an unknown sender writing directly elsewhere, or in a group the owner takes part in: `checkpoint`;
     - a known correspondent writing directly, or in a group the owner takes part in: `follow`."""
     connu = bool(m.get("connu"))
     if m.get("automate") or m.get("auteur_nature") in ("machine", "liste"):
@@ -138,6 +157,8 @@ def niveau_defaut(m):
     if not connu and (copie or groupe_muet):
         return "mute"
     if not connu:
+        if m.get("canal_type") == "chat_1a1" and genre("chat_1a1", m.get("reseau_social")) == "instant_messaging":
+            return "follow"
         return "checkpoint"
     if copie or groupe_muet:
         return "watch"

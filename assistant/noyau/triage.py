@@ -192,7 +192,12 @@ def _etat_attendu(message, context):
         return _defaut(A_LIRE, "group_owner_silent")
     if statut == "a_lire":
         return _defaut(A_LIRE, "to_read")
-    return _defaut(A_TRAITER, "known_sender" if connu else "first_contact")
+    if connu:
+        return _defaut(A_TRAITER, "known_sender")
+    # the level of a first contact is the collection's (visum#165): one function decides both
+    niveau = suivi.niveau_defaut({"connu": False, "canal_type": context.get("canal_type"),
+                                  "reseau_social": context.get("reseau_social")})
+    return _defaut(A_TRAITER, "first_contact", niveau)
 
 
 # visum#26: the state a follow-up rule's level gives, and the level each code default stands for
@@ -201,8 +206,8 @@ NIVEAU_ETAT = {"mute": (INFORMATIF, "mute"), "watch": (A_LIRE, "watch"), "checkp
 NIVEAU_DEFAUT = {A_TRAITER: "follow", A_LIRE: "watch", INFORMATIF: "mute"}
 
 
-def _defaut(state, cause):
-    niveau = "checkpoint" if cause == "first_contact" else NIVEAU_DEFAUT[state]
+def _defaut(state, cause, niveau=None):
+    niveau = niveau or ("checkpoint" if cause == "first_contact" else NIVEAU_DEFAUT[state])
     return _etat(state, cause, level=niveau, rule=None)
 
 
