@@ -414,6 +414,7 @@
   "conserve_dit_titulaire": "kept_stated_by_owner",
   "conserves_dit_titulaire": "kept_stated_by_owner_count",
   "consigne": "instruction",
+  "consignes": "instructions",
   "consomme": "consumed",
   "consomme_le": "consumed_at",
   "consomme_paris": "consumed_at_local",
@@ -652,6 +653,7 @@
   "faits": "facts",
   "faits_en_cours": "current_facts",
   "faits_historique": "fact_history",
+  "faits_dits": "stated_facts",
   "faits_non_certains": "uncertain_facts",
   "faits_supposes": "assumed_facts",
   "famille": "family",
@@ -1528,6 +1530,8 @@
   "valeur": "value"
  },
  "values": {
+  "consigne": "instruction",
+  "regles_assistant": "assistant_rules",
   "conclu": "settled",
   "a_constater": "to_observe",
   "a_decider": "to_decide",
