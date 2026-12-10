@@ -286,7 +286,8 @@ class Modele:
     """What a SQLite database would hold after the statements it is given; refuses any statement it does not model."""
 
     def __init__(self, version=0):
-        self.etat = {"version": version, "table": {}, "index": {}, "view": set(), "trigger": set()}
+        self.etat = {"version": version, "table": {}, "index": {}, "view": set(), "trigger": set(),
+                     "sql": {}}
         self.sauve = None
         self.journal = []
 
@@ -330,6 +331,9 @@ class Modele:
             return Curseur()
         if s == depot.SQL_TABLES:
             return Curseur((t,) for t in e["table"])
+        m = re.fullmatch(r"SELECT sql FROM sqlite_master WHERE type='table' AND name='(\w+)'", s)
+        if m:
+            return Curseur([(e["sql"][m.group(1)],)] if m.group(1) in e["sql"] else [])
         m = re.match(r"INSERT (?:OR \w+ )?INTO " + _NOM, s, re.I)
         if m:
             self._table(m.group(1))
@@ -351,6 +355,7 @@ class Modele:
                     raise AssertionError("table already exists: %s" % m.group(2))
             else:
                 e["table"][m.group(2)] = colonnes(m.group(3))
+                e["sql"][m.group(2)] = s
             return Curseur()
         m = re.match(r"CREATE (?:UNIQUE )?INDEX (IF NOT EXISTS )?" + _NOM + " ON " + _NOM, s, re.I)
         if m:
@@ -362,6 +367,20 @@ class Modele:
         m = re.match(r"CREATE (VIEW|TRIGGER) " + _NOM, s, re.I)
         if m:
             e[m.group(1).lower()].add(m.group(2))
+            return Curseur()
+        m = re.fullmatch(r"ALTER TABLE " + _NOM + " RENAME TO " + _NOM, s, re.I)
+        if m:
+            self._table(m.group(1))
+            if m.group(2) in e["table"]:
+                raise AssertionError("table already exists: %s" % m.group(2))
+            e["table"][m.group(2)], e["sql"][m.group(2)] = e["table"].pop(m.group(1)), e["sql"].pop(m.group(1))
+            e["index"] = {i: m.group(2) if t == m.group(1) else t for i, t in e["index"].items()}
+            return Curseur()
+        m = re.fullmatch("DROP TABLE " + _NOM, s, re.I)
+        if m:
+            self._table(m.group(1))
+            del e["table"][m.group(1)], e["sql"][m.group(1)]
+            e["index"] = {i: t for i, t in e["index"].items() if t != m.group(1)}
             return Curseur()
         m = re.fullmatch(r"ALTER TABLE " + _NOM + r" RENAME COLUMN " + _NOM + " TO " + _NOM, s, re.I)
         if m:
