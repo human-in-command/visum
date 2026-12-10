@@ -298,6 +298,7 @@ A rule is what the agent must remember: one sentence, when it matters, what it c
 | `rule list` | Rules in force, the newest first; `--moment`, the targets, `--to-sort`, `--all` (removed and ended ones too), `--limit`. |
 | `rule show ID` | The rule, the words it came from, every rule it replaced back to the first one, and the trace of its changes. |
 | `rule attach ID` | Changes when it matters and what it concerns. Each axis given is replaced, the others stay; `--clear AXIS` empties one. |
+| `rule confirm ID --approval …` | The owner agrees with a rule you inferred: it becomes one they stated, words and targets unchanged. |
 | `rule remove ID` | Removes it. Nothing is deleted. |
 
 - **Moments** (`--moment`, repeatable, at least one): `message_received`, `writing`, `owner_card`, `closing`, `meeting`, `resuming`, `delegating`, `owner_word`. `delegating` and `owner_word` are accepted but not read yet; [What to know](#what-to-know) says where the others show.
@@ -320,6 +321,7 @@ One block, `to_know`, says what to have in mind before acting. Read-only; a part
 | `rules` | Every rule attached to the situation, then seven general ones. |
 | `state` | `already_replied` (after this message, in the same conversation), `open_proposal`, `last_exchange`, `next_meeting` (within seven days). |
 | `maybe_forgotten` | No topic (with the ones already seen with this person or conversation), unread files, no ticket noted although the topic has a tracker project. Topic and ticket: only for a message from someone else. |
+| `to_verify` | One line of upkeep at most, about a rule just shown (see [Keeping the rules in order](#keeping-the-rules-in-order)). |
 | `maybe_useful` | Three messages or meetings at most that look related, `uncertain`. |
 
 An empty part is left out. `cut_parts` says what was cut, with the command that gives the rest. Nothing crosses spaces: the space comes from the message, the conversation or `--space`; when several exist and none is known, the last exchange, the meetings and the search are left out, and the block says so.
@@ -331,13 +333,32 @@ An empty part is left out. `cut_parts` says what was cut, with the command that 
 | `propose` | `writing`, `owner_card` | `to_know`, and `card`: the message received word for word, then the proposed reply, ready to show the owner |
 | `preflight open` | `writing`; `meeting` too for the calendar | `to_know`, with the rules still to sort |
 | `message qualify --topic` | `message_received` | `rules` of the topic, and `project_agent` |
-| `message qualify --status closed\|ignored`, `wakeup close` | `closing` | `rules` |
+| `message qualify --status closed\|ignored`, `wakeup close` | `closing` | `rules`; `what_is_left` when the topic has a tracker project and no ticket is noted (not for the owner's own messages, nor ignored ones) |
 | `proposal decide`, corrected or refused | | `rules_shown` for this proposal, and the question to ask oneself |
 | `welcome` | `resuming` | `rules`, and `rules_to_sort`, their number |
 
 The table `rule_shown` (migration 38) records each rule shown: the moment, the date, the proposal if there is one. Only commands that write anyway record it: never `brief`, nor a second `wakeup show`.
 
 Pure core: `assistant/noyau/a_savoir.py`; reading: `assistant/services_brief.py`.
+
+## Keeping the rules in order
+
+The family `rule` of `learning signals` says which rules need care. A signal changes nothing: it gives the command. Everything is counted on dates, links and the trace `rule_shown`; only `duplicate` relies on the words, and says it is uncertain. Rules still to sort give one signal, their number.
+
+| Signal (key) | When |
+| :--- | :--- |
+| `rule:misfollowed:ID` | An attached rule, shown for two proposals the owner corrected or refused in 30 days |
+| `rule:correction:PROPOSAL` | The owner corrected or refused, and no rule, fact nor style was written within 24 hours (last 30 days) |
+| `rule:ended:ID` | Its end date has passed |
+| `rule:too_many:MOMENT` | More than seven general rules for a moment |
+| `rule:pointless:ID` | All its people are archived, or all its topics silent for 60 days |
+| `rule:unconfirmed:ID` | Inferred, not stated by the owner |
+| `rule:duplicate:ID-ID` | Two rules of the same moment look alike (needs the search model) |
+| `rule:unused:ID` | Never shown in 30 days, although its moment came up |
+| `rule:to_sort:all` | Rules carried over, not attached yet |
+
+- **Where**: `to_know.to_verify`, one line, not the same one twice in seven days; `learning` in the weekly review checkpoint, five signals of all families at most, with the total; `learning signals`, `welcome`. The best signal of each kind comes first.
+- **Answers**: keep (`learning postpone KEY --days 90`), attach (`rule attach`), replace (`rule add --replaces`), confirm (`rule confirm ID --approval …`), remove (`rule remove`).
 
 ## Database & Storage
 

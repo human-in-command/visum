@@ -74,7 +74,7 @@ _DEFAUTS_COMMUNS = {
     "preflight": {
         "qualification_a_chaud": "0",    # 1 : bloque `preflight ouvrir` (exit 3) si interlocuteur/sujet non qualifié (sauf --qualifier-plus-tard)
     },
-    "apprentissage": {                   # signaux proactifs portés par preflight ouvrir & accueil
+    "apprentissage": {                   # signaux proactifs (accueil, revue de la semaine)
         "intervalle_jours": "3",         # délai entre deux entretiens (~2x/semaine quand l'agent est actif)
         "fenetre_jours": "30",           # fenêtre glissante d'activité
         "plafond": "5",                  # signaux max présentés par lot

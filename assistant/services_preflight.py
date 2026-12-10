@@ -676,8 +676,6 @@ def cmd_ouvrir(con, args, ctx):
         en_tete = {"mail": sm.rendu_ouverture(mail)}
     marque_calculee = {} if agenda is not None else {
         "marque_calculee": regles.phrase_marque(mode["marque"], mode.get("texte_marque"), mail=mail is not None or canal["type"] == "conversation_mail")}
-    from . import services_apprentissage as sap
-    bloc_appr = sap.bloc_proactif(con, ctx, seulement_si_du=True)
     return {**marque_calculee, **en_tete, "rappel": pf.rappel_engagement(), "reference": libelle_reference(pid), "expire_paris": p(expire),
             "valide_minutes": pf.DUREE_MINUTES, "action": action,
             "canal": "%s (#%s, %s)" % (canal["titre"] or canal["ref_externe"], canal["id"], i18n.valeur(canal["type"])),
@@ -687,7 +685,6 @@ def cmd_ouvrir(con, args, ctx):
             "dossiers": contexte["dossiers"], "alertes": alertes, "a_demander_au_titulaire": a_demander,
             **({"qualification_requise": qualif_bloc} if qualif_bloc is not None else {}),
             **({"qualification_differee": True} if qualif_differee else {}),
-            **({"apprentissage": bloc_appr} if bloc_appr is not None else {}),
             **({"membres_discussion": membres_discussion} if a_confirmer else {}),
             **({"agenda": contexte["agenda"]} if agenda is not None else {}),
             **({"nouveau_chat": nouveau_chat["rendu"]} if nouveau_chat is not None else {}),

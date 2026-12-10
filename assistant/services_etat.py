@@ -14,7 +14,7 @@ from datetime import timedelta
 from . import collecte, coupure, i18n, plateforme, services_brief, services_memoire as mem, services_rule, services_triage
 from .connecteurs import registre
 from .erreurs import ErreurUsage
-from .noyau import conversations as conv, depot, dossiers as dossiers_mod, nouveautes, points, regles, reglages, temps, triage
+from .noyau import conversations as conv, depot, dossiers as dossiers_mod, lecture, nouveautes, points, regles, reglages, temps, triage
 from .noyau import emetteur as em
 from .noyau.texte import meme_corps
 
@@ -383,7 +383,8 @@ def _a_savoir_du_reveil(con, ctx, lignes, canaux):
         auteurs = list(dict.fromkeys(m["auteur_personne_id"] for m in reversed(messages) if m["auteur_personne_id"]))
         bloc, montrees = services_brief.a_savoir(
             con, ctx, ("message_received",), services_brief.situation(con, auteurs, canal, None, messages[-1],
-                                                                      precedents=messages[:-1]), utile=False)
+                                                                      precedents=messages[:-1]), utile=False,
+            a_verifier=not any(b.get("a_verifier") for b in blocs))
         trace += montrees
         if bloc:
             blocs.append(dict({"canal_id": canal_id, "titre": canal.get("titre")}, **bloc))
@@ -472,6 +473,8 @@ def reveil_clore(con, args, ctx):
     regles_, montrees = services_brief.regles_du_moment(con, ctx, "closing", lambda: _situations_du_reveil(con, r["id"]))
     if regles_:
         sortie["regles"] = regles_
+    if statut_messages != "ignore":
+        sortie.update(services_brief.reste_a_faire(con, ctx, lambda: _situations_du_reveil(con, r["id"])))
     if not a_sec:
         services_brief.tracer(con, ctx, montrees)
     if not a_sec and r["motif"] == "point":
@@ -843,6 +846,11 @@ def a_traiter(con, args, ctx):
         sortie["agenda_8h"] = sa.point_8h(con, maintenant)
     from . import services_lecture      # visum#29 : la synthèse de lecture (groupée, plafonnée, datée ; rien n'est clos)
     sortie["synthese_lecture"] = services_lecture.vue_point(con, paires, point, maintenant)
+    if lecture.est_revue_hebdo(point, maintenant):      # the upkeep of the week, never blocking
+        from . import services_apprentissage
+        revue = services_brief._essayer(ctx, "apprentissage", lambda: services_apprentissage.revue(con, ctx))
+        if revue:
+            sortie["apprentissage"] = revue
     sortie["relances_dues"] = _messages_resumes(con, _relances(con, maintenant), canaux)
     sortie["mandats_proposes"] = [
         {"id": m["id"], "titre": m["titre"], "origine": m["origine"], "justification": m["justification"],
@@ -1008,6 +1016,8 @@ def _a_savoir_qualifie(con, ctx, m, args):
         montrees += trace
         if regles_:
             sortie["regles"] = sortie.get("regles", []) + regles_
+    if args.get("statut") == "clos":
+        sortie.update(services_brief.reste_a_faire(con, ctx, situations))
     services_brief.tracer(con, ctx, montrees)
     return sortie
 

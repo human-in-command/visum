@@ -125,7 +125,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 | Doublons et fusion | `person duplicates [--limit N]` (candidats : même nom, alias partagé, slug proche, identité partagée ; lecture pure, **jamais de fusion automatique**), `person merge GARDE ABSORBE [--dry-run] [--force-nature]` (id, slug ou nom exact ; UNE transaction : reporte identités, alias, faits, confiance, relations, groupes, sujets, dossiers, membres de canal, auteurs et destinataires de messages, événements, journal, notes, règles, liens, règles de mode / d'urgence, styles ; un doublon exact est fermé « fusion » ou laissé sur l'absorbée, la gardée prévaut ; l'absorbée est archivée et `merged_into_id` posé ; refus : le titulaire, même personne, déjà fusionnée, natures différentes ; `--dry-run` rend le plan et les comptes avant / après sans rien écrire), `person distinct A B` (deux personnes différentes : la paire n'est plus proposée), `person merge-preview ID [--ids]` (détail par table et colonne, de quoi défaire à la main ; pas d'annulation automatique). Tables `fusion_personne`, `personne.fusionnee_dans_id`) ; règles pures `noyau/fusion.py`, service `services_fusion.py` ; un test échoue si une table référençant `person` n'est ni traitée ni ignorée explicitement |
 | Échanges avec une personne | `exchanges --person P [--n N \| --since 7j\|30j\|AAAA-MM-JJ] [--channel ID\|TITRE\|TYPE] [--json]` (lecture pure, n'écrit rien) : fil chronologique (le plus ancien d'abord) des derniers messages avec la personne, **tous canaux confondus**, texte **entier** (borne de sécurité 6 000 car. avec la mention `message show ID`), secrets masqués (`masquer_secrets`) ; chaque échange : `id`, `when_local`, `channel`, `channel_type`, `direction` (`from_owner` \| `de_la_personne` \| `from_agent` : un message `assistant` / `assistant_presume` est de l'agent, jamais du titulaire), `sender`, `text`, `truncated` ; `--n` défaut 10 (50 avec `--since`) ; personne résolue comme `person show` (avertissement « résolu depuis… », refus si plusieurs) ; bloc `coverage` et avertissement d'une ligne quand la couverture locale (`covered_since`) est postérieure à `--since` ou récente sans borne. **Sélection** : ses messages (auteur) ; les messages du titulaire dans son chat 1-à-1 ; les mails du titulaire dont elle est destinataire ; **groupes** : ses messages, plus ceux du titulaire qui lui répondent = après un de ses messages ET (dans les 24 h qui suivent OU avant un message suivant d'elle). Une personne `machine` / `list` : ses propres messages sont écartés. Le code ne qualifie jamais le ton : il rend les textes. Règles pures `noyau/echanges.py`, service `services_echanges.py` |
 | Recherche sémantique | `search "<texte>" [--types message,person,topic,case,rule,note,event] [--limit 10] [--since JJ/MM] [--person P]` (lecture pure, **indicatif**), `search index [--budget-seconds N] [--all] [--dry-run]`, `search state`, `search install [--dry-run] [--force]`. Section « Recherche sémantique » ci-dessous ; tables `embedding`, `embedding_etat` ; règles pures `noyau/recherche.py`, adaptateur `embeddings.py`, processus enfant `embeddings_travailleur.py`, service `services_recherche.py` |
-| Apprentissage proactif | `learning signals [--limit N] [--window J] [--family F] [--all]` (lecture pure ; 6 familles scorées par activité récente sur 30 j : `trust`, `card`, `style`, `topic`, `case`, `mandate`, plafond 5), `learning mark-done [--cooldown-days N] [--no-cooldown]` (clôt la passe : remet le délai d'entretien à zéro et pose un cooldown de 14 j sur les signaux non résolus du lot), `learning postpone CLE [--days N] [--reason …]`, `learning ignore CLE [--reason …]`, `learning reset CLE`. **Découplé du pont de contrôle** : quand le délai d'entretien (`[apprentissage] intervalle_jours = 3`) est échu et qu'il existe ≥ 1 signal actif hors cooldown, `preflight open` et `welcome` rendent le bloc `learning` (`from: true`, top 5 signaux, consigne). Table `signal_apprentissage` ; règles pures `noyau/apprentissage.py`, service `services_apprentissage.py` |
+| Apprentissage proactif | `learning signals [--limit N] [--window J] [--family F] [--all]` (lecture pure ; 7 familles scorées par activité récente sur 30 j : `trust`, `card`, `style`, `topic`, `case`, `mandate`, `rule`, plafond 5, la meilleure de chaque sorte d'abord), `learning mark-done [--cooldown-days N] [--no-cooldown]` (clôt la passe : remet le délai d'entretien à zéro et pose un cooldown de 14 j sur les signaux non résolus du lot), `learning postpone CLE [--days N] [--reason …]`, `learning ignore CLE [--reason …]`, `learning reset CLE`. **Découplé du pont de contrôle** : quand le délai d'entretien (`[apprentissage] intervalle_jours = 3`) est échu et qu'il existe ≥ 1 signal actif hors cooldown, `preflight open` et `welcome` rendent le bloc `learning` (`from: true`, top 5 signaux, consigne). Table `signal_apprentissage` ; règles pures `noyau/apprentissage.py`, service `services_apprentissage.py` |
 | Paroles | `approval verify FIL MSG` (vérifiée via le pont de contrôle : le message existe et son auteur est le titulaire) |
 | Exploitation | `collect`, `collection state` (inclut `accounts` avec `covered_since`, date du plus ancien message stocké par compte), `collection backfill-accounts [--dry-run] [--apply]` (lecture par défaut), `backup` |
 
@@ -1059,6 +1059,7 @@ Une règle est ce que l'agent doit retenir : une phrase, quand elle compte, ce q
 | `rule list` | Les règles en vigueur, la plus récente d'abord ; `--moment`, les cibles, `--to-sort`, `--all` (avec les retirées et les finies), `--limit`. |
 | `rule show ID` | La règle, les mots d'où elle vient, toutes celles qu'elle a remplacées jusqu'à la première, et la trace de ses changements. |
 | `rule attach ID` | Change quand elle compte et ce qu'elle concerne. Chaque axe donné est remplacé, les autres restent ; `--clear AXE` en vide un. |
+| `rule confirm ID --approval …` | Le titulaire est d'accord avec une règle déduite : elle devient une règle qu'il a dite, mots et cibles inchangés. |
 | `rule remove ID` | La retire. Rien n'est effacé. |
 
 - **Moments** (`--moment`, répétable, au moins un) : `message_received` (message reçu), `writing` (écrire), `owner_card` (carte au titulaire), `closing` (clôturer), `meeting` (réunion), `resuming` (reprendre), `delegating` (déléguer), `owner_word` (parole du titulaire). `delegating` et `owner_word` sont acceptés mais pas encore lus ; [À savoir](#à-savoir) dit où sortent les autres.
@@ -1081,6 +1082,7 @@ Un seul bloc, `to_know`, dit ce qu'il faut avoir en tête avant d'agir. Lecture 
 | `rules` | Toutes les règles rattachées à la situation, puis sept générales. |
 | `state` | `already_replied` (après ce message, même discussion), `open_proposal`, `last_exchange`, `next_meeting` (sous sept jours). |
 | `maybe_forgotten` | Sujet absent (avec ceux déjà vus avec cette personne ou cette discussion), pièces non lues, aucun ticket noté alors que le sujet a un projet de suivi. Sujet et ticket : seulement pour un message d'autrui. |
+| `to_verify` | Une ligne d'entretien au plus, sur une règle qu'on vient de montrer (voir [L'entretien des règles](#lentretien-des-règles)). |
 | `maybe_useful` | Trois messages ou rendez-vous au plus qui ressemblent, `uncertain`. |
 
 Une partie vide ne sort pas. `cut_parts` dit ce qui est coupé, avec la commande pour la suite. Rien ne traverse les espaces : l'espace vient du message, de la discussion ou de `--space` ; s'il y en a plusieurs et qu'aucun n'est connu, le dernier échange, les rendez-vous et la recherche ne sortent pas, et le bloc le dit.
@@ -1092,13 +1094,32 @@ Une partie vide ne sort pas. `cut_parts` dit ce qui est coupé, avec la commande
 | `propose` | `writing`, `owner_card` | `to_know`, et `card` : le message reçu mot pour mot, puis la réponse proposée, prête à montrer au titulaire |
 | `preflight open` | `writing` ; `meeting` aussi pour l'agenda | `to_know`, avec les règles à trier |
 | `message qualify --topic` | `message_received` | `rules` du sujet, et `project_agent` |
-| `message qualify --status closed\|ignored`, `wakeup close` | `closing` | `rules` |
+| `message qualify --status closed\|ignored`, `wakeup close` | `closing` | `rules` ; `what_is_left` quand le sujet a un projet de suivi et qu'aucun ticket n'est noté (jamais pour un message du titulaire, ni ignoré) |
 | `proposal decide`, corrigée ou refusée | | `rules_shown` pour cette proposition, et la question à se poser |
 | `welcome` | `resuming` | `rules`, et `rules_to_sort`, leur nombre à trier |
 
 La table `rule_shown` (migration 38) note chaque règle montrée : le moment, la date, la proposition s'il y en a une. Seules les commandes qui écrivent déjà la remplissent : jamais `brief`, ni un second `wakeup show`.
 
 Cœur pur : `assistant/noyau/a_savoir.py` ; lecture : `assistant/services_brief.py`.
+
+## L'entretien des règles
+
+La famille `rule` de `learning signals` dit quelles règles demandent un soin. Un signal ne change rien : il donne la commande. Tout se compte sur des dates, des liens et la trace `rule_shown` ; seul `duplicate` se fie aux mots, et se dit incertain. Les règles à trier ne donnent qu'un signal, leur nombre.
+
+| Signal (clé) | Quand |
+| :--- | :--- |
+| `rule:misfollowed:ID` | Une règle rattachée, montrée pour deux propositions corrigées ou refusées en 30 jours |
+| `rule:correction:PROPOSITION` | Le titulaire a corrigé ou refusé, et ni règle, ni fait, ni style n'a été noté sous 24 heures (30 derniers jours) |
+| `rule:ended:ID` | Sa date de fin est passée |
+| `rule:too_many:MOMENT` | Plus de sept règles générales pour un moment |
+| `rule:pointless:ID` | Toutes ses personnes sont archivées, ou tous ses sujets muets depuis 60 jours |
+| `rule:unconfirmed:ID` | Déduite, pas dite par le titulaire |
+| `rule:duplicate:ID-ID` | Deux règles du même moment se ressemblent (demande le modèle de recherche) |
+| `rule:unused:ID` | Jamais montrée en 30 jours, alors que son moment s'est présenté |
+| `rule:to_sort:all` | Règles reprises, pas encore rattachées |
+
+- **Où** : `to_know.to_verify`, une ligne, pas deux fois la même en sept jours ; `learning` au point de la revue hebdomadaire, cinq signaux au plus toutes familles confondues, avec le total ; `learning signals`, `welcome`. Le meilleur signal de chaque sorte vient d'abord.
+- **Répondre** : garder (`learning postpone CLE --days 90`), rattacher (`rule attach`), remplacer (`rule add --replaces`), confirmer (`rule confirm ID --approval …`), retirer (`rule remove`).
 
 ## Points de détail
 
