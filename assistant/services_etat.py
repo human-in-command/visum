@@ -823,11 +823,18 @@ def destinataires_mail(con, m):
     return {"liste": liste, "note": note}
 
 
+def sans_texte(corps):
+    """visum#163 : le corps enregistré (ou relu) est-il vide ? Affichage seulement, la base n'en garde rien."""
+    return not (corps or "").strip()
+
+
 def message_voir(con, args, ctx):
     m = _message(con, args["id"])
     canal = depot.un(con, "SELECT * FROM canal WHERE id=?", (m["canal_id"],))
     sortie = dict(resume_message(m, canal, mode_message(con, m, canal)), **_regle(con, m))
     sortie["corps_texte"] = m["corps_texte"]
+    if sans_texte(m["corps_texte"]):
+        sortie["sans_texte"] = i18n.m("msg.services_etat.no_text_stored")
     sortie["source_class"] = m.get("source_class")
     from . import services_echos
     echo = services_echos.originaux(con, [m]).get(m["id"]) if canal and canal["type"] == "conversation_mail" else None
@@ -876,7 +883,8 @@ def _relire(con, ctx, m, canal):
     return {"objet": brut.get("objet"), "auteur": brut.get("auteur_nom"), "recu_paris": p(brut.get("recu_le")),
             "corps_texte": brut.get("corps_texte"), "pieces": brut.get("pieces") or [],
             "images": brut.get("images") or [], "destinataires": brut.get("destinataires"),
-            "identique": meme_corps(m["corps_texte"], brut.get("corps_texte"))}
+            "identique": meme_corps(m["corps_texte"], brut.get("corps_texte")),
+            "sans_texte": i18n.m("msg.services_etat.no_text_source") if sans_texte(brut.get("corps_texte")) else None}
 
 
 def _message_source(con, ctx, c, m, canal):
