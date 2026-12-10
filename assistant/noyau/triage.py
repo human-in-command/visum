@@ -120,7 +120,7 @@ def processing_state(message, conversation=(), context=None):
     role_titulaire (`to` | `cc` | None, mails). `conversation` : the messages of its conversation from the oldest open
     one on (id, recu_le, emetteur, de_titulaire, statut, auteur_personne_id).
     `context` : canal_type, connus (ids of known people), titulaire_participe (the owner or the agent wrote in this
-    conversation), niveau (#26), classe_source (#27), modes_envoi ({send id: mode}),
+    group lately, `suivi.participe`), niveau (#26), classe_source (#27), modes_envoi ({send id: mode}),
     modes_envoi_message ({message id: mode}), reaction_titulaire (bool), echo_de (the collected chat message this
     notification mail repeats, visum#69)."""
     context = context or {}

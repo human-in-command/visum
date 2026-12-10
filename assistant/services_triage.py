@@ -31,7 +31,9 @@ SQL_CONNUS = """WITH rep AS (SELECT canal_id, MAX(recu_le) AS der FROM message r
     SELECT md.personne_id FROM message_destinataire md JOIN message r ON r.id=md.message_id
       WHERE md.personne_id IS NOT NULL AND %s""" % (REPONSE_SQL % ("r", "r", "r"), REPONSE_SQL % ("r", "r", "r"))
 
-SQL_PARTICIPATION = "SELECT DISTINCT canal_id FROM message r WHERE " + REPONSE_SQL % ("r", "r", "r")
+# The last message of the owner or the agent in each conversation (participation, `suivi.participe`, visum#134).
+SQL_DERNIERS_ECRITS = ("SELECT canal_id, MAX(recu_le) AS le FROM message r WHERE " + REPONSE_SQL % ("r", "r", "r")
+                       + " GROUP BY canal_id")
 
 # The conversation of each candidate, from its oldest candidate on.
 SQL_CONVERSATIONS = """WITH b AS (SELECT o.canal_id, MIN(o.recu_le) AS d FROM message o WHERE %s GROUP BY o.canal_id)
@@ -52,11 +54,18 @@ def personnes_connues(con):
     return {r["id"] for r in depot.tous(con, SQL_CONNUS)}
 
 
+def dernier_ecrit(con, canal_id):
+    """When the owner or the agent last wrote in this conversation, or None."""
+    r = depot.un(con, "SELECT MAX(recu_le) AS le FROM message r WHERE canal_id=? AND " + REPONSE_SQL % ("r", "r", "r"),
+                 (canal_id,))
+    return r["le"] if r else None
+
+
 def _contexte_commun(con):
     from . import services_canal_membres as scm, services_suivi
     return {"connus": personnes_connues(con), "regles_suivi": services_suivi.regles_actives(con),
             "par_id": {r["id"]: r for r in depot.tous(con, "SELECT * FROM follow_rule")},
-            "participation": {r["canal_id"] for r in depot.tous(con, SQL_PARTICIPATION)},
+            "derniers_ecrits": {r["canal_id"]: r["le"] for r in depot.tous(con, SQL_DERNIERS_ECRITS)},
             "adresses": scm.adresses_titulaire_en_base(con)}
 
 
@@ -92,7 +101,7 @@ def _lire(con, filtre_m, filtre_o, commun=None):
         if m.get("canal_type") == "conversation_mail":
             m["role_titulaire"] = triage.role_titulaire(destinataires.get(m["id"]), commun["adresses"])
         contexte = {"canal_type": m.get("canal_type"), "connus": commun["connus"],
-                    "titulaire_participe": m.get("canal_id") in commun["participation"],
+                    "titulaire_participe": suivi.participe(commun["derniers_ecrits"].get(m.get("canal_id")), m["recu_le"]),
                     "classe_source": m.get("source_class"),
                     "modes_envoi": modes, "modes_envoi_message": modes_message,
                     "reaction_titulaire": m["id"] in reactions, "echo_de": echos_de.get(m["id"])}

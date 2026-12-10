@@ -347,13 +347,18 @@ def reveil_voir(con, args, ctx):
         res["avant"] = [{"auteur": em.auteur_affiche(x), "emetteur": x["emetteur"], "recu_paris": p(x["recu_le"]),
                          "corps_texte": x["corps_texte"]} for x in reversed(recent)]
         res["liens"] = {"source_message": m["ref_message"], "source_conversation": m["ref_conversation"]}
+    from . import services_suivi        # visum#134 : dit au premier réveil d'un groupe sans décision, jamais répété
+    deja = {x["canal_id"] for x in depot.tous(con, """SELECT DISTINCT m.canal_id FROM reveil_message rm
+        JOIN message m ON m.id=rm.message_id WHERE rm.reveil_id<?""", (r["id"],))}
+    groupes = services_suivi.lignes_groupes_lus(con, {m["canal_id"] for m in lignes} - deja)
     premiere_fois = r["pris_en_compte_le"] is None
     if premiere_fois:
         with depot.transaction(con):
             depot.modifier(con, "reveil", r["id"], {"pris_en_compte_le": ctx.maintenant()}, par=ctx.par)
     return {"reveil": r["id"], "motif": r["motif"], "detail": r["detail"], "le": p(r["le"]),
             "pris_en_compte_paris": p(r["pris_en_compte_le"] or ctx.maintenant()), "premier_appel": premiere_fois,
-            "suite": r["suite"], "messages": messages}
+            "suite": r["suite"], **({"groupes_a_decider": list(groupes.values())} if groupes else {}),
+            "messages": messages}
 
 
 def cle_point(point, instant_iso):
@@ -835,6 +840,10 @@ def message_voir(con, args, ctx):
     peut_etre = services_fusion.suggestions_de(con, m["auteur_personne_id"])
     if peut_etre:
         sortie["peut_etre"] = peut_etre
+    from . import services_suivi        # visum#134 : groupe sans décision de suivi
+    groupe = services_suivi.lignes_groupes_lus(con, [m["canal_id"]]).get(m["canal_id"])
+    if groupe:
+        sortie["groupe_a_decider"] = groupe
     if canal and canal["type"] == "conversation_mail":
         sortie["destinataires"] = destinataires_mail(con, m)
     sortie["liens"] = {"source_message": m["ref_message"], "source_conversation": m["ref_conversation"],

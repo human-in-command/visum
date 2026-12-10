@@ -993,6 +993,8 @@
   "personnes_cles": "key_people",
   "personnes_creees": "created_people",
   "peut_etre": "maybe_same_as",
+  "groupe_a_decider": "group_to_decide",
+  "groupes_a_decider": "groups_to_decide",
   "piece": "attachment",
   "pieces": "attachments",
   "pieces_du_mail_d_origine": "original_mail_attachments",

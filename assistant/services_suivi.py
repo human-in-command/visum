@@ -3,9 +3,11 @@
 One table, `follow_rule`; the pure resolution is `noyau/suivi.py`. Writing a rule needs the owner's approval, as the
 urgency rules did. `regle_urgence` is kept read-only for history.
 """
+from datetime import timedelta
+
 from . import i18n, paroles
 from .erreurs import ErreurUsage
-from .noyau import depot, suivi
+from .noyau import depot, suivi, temps
 
 SQL_REGLES = """SELECT f.*, p.nom AS personne, c.titre AS canal, s.slug AS sujet, k.slug AS compte FROM follow_rule f
     LEFT JOIN personne p ON p.id=f.personne_id LEFT JOIN canal c ON c.id=f.canal_id
@@ -25,6 +27,55 @@ def regles_actives(con):
         regles = [dict(r, remplacees=suivi.lignee(r["id"], parents)) for r in regles]
     sujets = [r["id"] for r in depot.tous(con, "SELECT id FROM sujet WHERE perimetre='ne_pas_traiter'")]
     return regles + suivi.regles_implicites(sujets)
+
+
+# visum#134: the groups where somebody else wrote lately and that no rule decides yet. The topic is the one collection
+# gives a new message of the conversation: the last one attached in it.
+JOURS_GROUPE_ACTIF = 14
+GROUPES_MONTRES = 3
+SQL_GROUPES = """SELECT c.id AS canal_id, c.titre, c.type AS canal_type, c.ref_externe, c.compte_id,
+    (SELECT s.sujet_id FROM message s WHERE s.canal_id=c.id AND (s.sujet_id IS NOT NULL OR s.dossier_id IS NOT NULL)
+     ORDER BY s.recu_le DESC, s.id DESC LIMIT 1) AS sujet_id, %s AS messages
+    FROM canal c %s WHERE c.type IN ('chat_groupe','canal_equipe') AND %s"""
+
+
+def groupes_sans_decision(con, maintenant):
+    """The active groups with no decision, the busiest first. Read-only: deciding one is what takes it out."""
+    depuis = temps.vers_utc_iso(temps.analyser(maintenant) - timedelta(days=JOURS_GROUPE_ACTIF))
+    groupes = depot.tous(con, SQL_GROUPES % ("COUNT(*)", "JOIN message m ON m.canal_id=c.id",
+                                             "m.emetteur='autrui' AND m.recu_le>=? GROUP BY c.id "
+                                             "ORDER BY messages DESC, c.id"), (depuis,))
+    regles = regles_actives(con)
+    return [g for g in groupes if not suivi.groupe_decide(regles, g)]
+
+
+def ligne_groupes(groupes):
+    """One line for `welcome`: how many groups wait for a decision, the busiest ones, the command. None when none."""
+    if not groupes:
+        return None
+    noms = ", ".join("%s (#%d)" % (_titre(g), g["canal_id"]) for g in groupes[:GROUPES_MONTRES])
+    return i18n.t("msg.services_suivi.undecided_groups", n=len(groupes), days=JOURS_GROUPE_ACTIF, groups=noms,
+                  command=_commande("ID"))
+
+
+def lignes_groupes_lus(con, canaux):
+    """{channel id: the suggestion to make} for the undecided groups among the channels `canaux`."""
+    ids = sorted({int(c) for c in canaux if c is not None})
+    if not ids:
+        return {}
+    groupes = depot.tous(con, SQL_GROUPES % ("0", "", "c.id IN (%s)" % ",".join("?" * len(ids))), ids)
+    regles = regles_actives(con) if groupes else []
+    return {g["canal_id"]: i18n.t("msg.services_suivi.undecided_group", group=_titre(g), command=_commande(g["canal_id"]))
+            for g in groupes if not suivi.groupe_decide(regles, g)}
+
+
+def _titre(groupe):
+    titre = " ".join((groupe["titre"] or "").split())
+    return titre if len(titre) <= 40 else titre[:39] + "…"
+
+
+def _commande(canal):
+    return '`%s follow set --conversation %s --level %s --approval "…"`' % (i18n.prog(), canal, "|".join(suivi.NIVEAUX))
 
 
 def lister(con, tous=False):

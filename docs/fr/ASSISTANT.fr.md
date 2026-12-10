@@ -35,6 +35,7 @@
 
 - Chaque message a un **niveau** (`--why ID` donne `level` et la `rule` qui l'a posé) : `urgent` et `follow` te réveillent, `checkpoint` attend le prochain point de reprise, `watch` va dans `to_read`, `mute` n'est que compté. La collecte garde tout : un message muet reste en mémoire et dans la recherche.
 - **Propose une règle, ne la pose jamais seul** : `visum follow set` exige la parole du titulaire. Propose-la quand il le dit (« jamais cette boutique », « cette équipe en veille », « ma boîte perso : des vraies personnes seulement »), sur l'axe le plus étroit qui convient : une personne avant un domaine, un domaine avant un compte.
+- **Un groupe sans décision** : `groups_to_decide` (dans `welcome`, et au premier réveil d'un groupe) et `group_to_decide` (dans `message show`) nomment les groupes actifs sans règle. Demande au titulaire, un groupe à la fois, ce qu'il veut en voir, puis lance la commande donnée, avec sa parole. « Laisse comme ça » est aussi une décision : pose `watch`. D'ici là, un groupe où il écrit te réveille, et une mention de lui te réveille toujours.
 - **Un groupe jamais lu** : quand une discussion de groupe reste non lue trois points de reprise de suite, propose `watch` ; un groupe en `watch` toujours non lu ensuite, propose `mute`. Donne le compte et la règle que tu écrirais.
 
 ## Points de reprise par portée
