@@ -2,8 +2,8 @@
 guards written with a name, accounts of the identities. Pure: no database, no network."""
 import unittest
 
-from assistant import collecte
-from assistant.noyau import chat, fusion, identites as idn, membres, noms, schema
+from assistant import collecte, i18n
+from assistant.noyau import chat, fusion, identites as idn, membres, noms, regles, schema
 
 
 def _personne(i, nom, nature="humain", confiance="a_qualifier"):
@@ -123,6 +123,10 @@ class TestMembres(unittest.TestCase):
 
 
 class TestGardesParNom(unittest.TestCase):
+    def setUp(self):
+        i18n.configurer("en")
+        self.addCleanup(i18n.reinitialiser)
+
     GARDE = ["anne@exemple.fr", "Paul Durand (sans adresse)"]
     PAUL, HOMONYME = {"nom": "Paul Durand", "mail": None, "compte_id": "c2"}, {"nom": "Paul Durand", "mail": None, "compte_id": "c9"}
 
@@ -130,6 +134,27 @@ class TestGardesParNom(unittest.TestCase):
         self.assertEqual(membres.etiquette({"nom": "A", "mail": "a@x.fr", "compte_id": "c"}), "a@x.fr")
         self.assertEqual(membres.etiquette(self.PAUL), "Paul Durand (sans adresse) [c2]")
         self.assertEqual(membres.etiquette({"nom": None}), "? (sans adresse)")
+
+    def test_adresse_non_sure(self):
+        autre = {"nom": "A", "mail": "a@x.fr", "compte_id": "c", "mail_certain": False}
+        self.assertIsNone(membres.adresse_sure(autre))
+        self.assertEqual(membres.etiquette(autre), "a@x.fr (unverified address) [c]")
+
+    def test_refus_clair(self):
+        autre = membres.etiquette({"nom": "A", "mail": "a@x.fr", "compte_id": "c", "mail_certain": False})
+        demande = {"membres_vus": ["moi@x.fr", autre], "membres_attendus": ["moi@x.fr", "a@x.fr"]}
+        refus = regles._refus_membres(demande, "canal_groupe")
+        self.assertEqual([r["code"] for r in refus], ["membre_inattendu"])
+        self.assertIn("another organization", refus[0]["raison"])
+        demande["membres_attendus"] = ["moi@x.fr", autre]            # the whole entry: the account id identifies
+        self.assertEqual(regles._refus_membres(demande, "canal_groupe"), [])
+
+    def test_nouveau_chat(self):
+        moi = {"compte_id": "c0", "adresses": ["moi@x.fr"], "mail": "moi@x.fr"}
+        relus = [{"nom": "Moi", "mail": "moi@x.fr", "compte_id": "c0"},
+                 {"nom": "A", "mail": "a@x.fr", "compte_id": "c", "mail_certain": False}]
+        self.assertTrue(chat.ecart_membres(relus, moi, {"compte_id": None, "mail": "a@x.fr"}))
+        self.assertEqual(chat.ecart_membres(relus, moi, {"compte_id": "c", "mail": "a@x.fr"}), [])
 
     def _accepte(self, membre, relus, connus=()):
         return membres.etiquette(membre) in membres.gardes_par_compte(self.GARDE, relus, connus)
