@@ -135,6 +135,18 @@ class TestRelecture(unittest.TestCase):
             raise e
         self.assertEqual(self.relire(perdu)["evenements_retires"], [11])
 
+    def test_an_unexpected_failure_is_a_warning_and_leaves_the_reading_as_it_was(self):
+        conn = types.SimpleNamespace(NOM="m365", lire_evenement=lambda ref: [{"unexpected": True}])
+        lu = _ev(12, ref_evenement="n12", ical_uid="u11")
+        for panne in ({"side_effect": RuntimeError("database")}, {"return_value": [_ev(11), _ev(13)]}):
+            resultat = {"evenements": [lu], "messages": ["mail"], "agenda_lu": FENETRE}
+            with patch.object(collecte.depot, "tous", **panne), \
+                 patch.object(collecte.depot, "lire_curseur", return_value=None):
+                collecte.relire_absents_sans_risque(None, conn, resultat, NOW, {}, 1)
+            self.assertEqual(len(resultat.pop("avertissements")), 1)
+            self.assertEqual(resultat, {"evenements": [lu], "messages": ["mail"], "agenda_lu": FENETRE})
+            self.assertNotIn("ancien", lu)
+
     def test_bounds(self):
         appels = []
 

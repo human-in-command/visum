@@ -785,6 +785,22 @@ def relire_absents(con, connecteur, resultat, now, opts, compte_id=None):
             evenements.append(ev)
 
 
+def relire_absents_sans_risque(con, connecteur, resultat, now, opts, compte_id=None):
+    """`relire_absents`, dont un échec est un avertissement, jamais une passe ratée : le résultat reste celui de la
+    lecture, sans rien de partiel."""
+    evenements = list(resultat.get("evenements") or [])
+    try:
+        relire_absents(con, connecteur, resultat, now, opts, compte_id)
+    except Exception as e:
+        resultat["evenements"] = evenements
+        for ev in evenements:
+            ev.pop("ancien", None)
+        for cle in ("evenements_retires", "evenements_relus"):
+            resultat.pop(cle, None)
+        resultat.setdefault("avertissements", []).append(
+            i18n.t("msg.collecte.meeting_reread_failed", erreur=type(e).__name__))
+
+
 def _rattachement_canal(con, lot, canal_id):
     """Dernier (sujet_id, dossier_id) rattaché dans la discussion, ou (None, None)."""
     if canal_id not in lot["rattachement"]:
@@ -1939,10 +1955,10 @@ def une_passe(con, ctx, connecteur, notifieur, mode, a_sec, options=None, amorca
     resultat, erreur = None, None
     try:
         resultat = connecteur.collecter(curseurs, opts)
-        if not amorcage:
-            relire_absents(con, connecteur, resultat, debut, opts, compte_id)
     except Exception as e:
         erreur = "%s: %s" % (type(e).__name__, str(e)[:300])
+    if resultat is not None and not amorcage:
+        relire_absents_sans_risque(con, connecteur, resultat, debut, opts, compte_id)
     avertissements = list((resultat or {}).get("avertissements") or [])
     sections = {"mails", "chats", "canaux_equipe", "agenda"}
     if resultat is not None and not amorcage and "sections_initiales" in resultat:
