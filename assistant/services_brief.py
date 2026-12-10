@@ -249,10 +249,11 @@ def a_savoir(con, ctx, moments, s, utile=True, a_trier=False, sans_proposition=N
 
 def regles_du_moment(con, ctx, moment, situations, garder=None):
     """(the rules of `moment` for several situations, the trace): what a command shows when it shows nothing else.
+    `situations`: a function that reads them, so that a failure there does not stop the command either.
     `garder`: keep only the rules attached to that axis."""
     def lire():
         toutes, maintenant, vues = services_rule.charger(con), ctx.maintenant(), {}
-        for s in situations:
+        for s in situations():
             for r, m in rule.a_montrer(toutes, (moment,), contexte_regles(con, s), maintenant, pur.MAX_GENERALES)[0]:
                 if garder is None or r["cibles"].get(garder):
                     vues[r["id"]] = r

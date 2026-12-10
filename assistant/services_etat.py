@@ -469,7 +469,7 @@ def reveil_clore(con, args, ctx):
         sortie["message_statut"] = statut_messages
         sortie["raison"] = RAISON_REVEIL_CLOS
         sortie["messages_qualifies"] = len(a_qualifier)
-    regles_, montrees = services_brief.regles_du_moment(con, ctx, "closing", _situations_du_reveil(con, r["id"]))
+    regles_, montrees = services_brief.regles_du_moment(con, ctx, "closing", lambda: _situations_du_reveil(con, r["id"]))
     if regles_:
         sortie["regles"] = regles_
     if not a_sec:
@@ -993,7 +993,7 @@ def message_qualifier(con, args, ctx):
 def _a_savoir_qualifie(con, ctx, m, args):
     """After `message qualify`: the rules of the topic just set and its project's agent; the closing rules when the
     message is closed."""
-    situations = [_situation(m, _canaux(con).get(m["canal_id"]))]
+    situations = lambda: [_situation(m, _canaux(con).get(m["canal_id"]))]
     sortie, montrees = {}, []
     if args.get("sujet") is not None and m["sujet_id"] is not None:
         regles_, trace = services_brief.regles_du_moment(con, ctx, "message_received", situations, garder="sujet")
