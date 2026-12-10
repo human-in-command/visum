@@ -165,14 +165,14 @@ def niveau_defaut(m):
     return "follow"
 
 
-def participe(dernier_ecrit, recu_le):
+def participe(dernier_ecrit, recu_le, jours=regles.JOURS_PARTICIPATION):
     """Does the owner take part in the group a message arrived in (pure, visum#134)? THE definition, for collection
     and for the triage list: they or their agent wrote in it (`dernier_ecrit`, the last time) within
-    `regles.JOURS_PARTICIPATION` days before the message (`recu_le`), or since. It only stands in for a decision: a
+    `jours` days (setting `group_active_days`) before the message (`recu_le`), or since. It only stands in for a decision: a
     follow-up rule wins over it."""
     if not dernier_ecrit or not recu_le:
         return False
-    return temps.analyser(dernier_ecrit) >= temps.analyser(recu_le) - timedelta(days=regles.JOURS_PARTICIPATION)
+    return temps.analyser(dernier_ecrit) >= temps.analyser(recu_le) - timedelta(days=jours)
 
 
 def reveille(resolution, canal_type=None, mentionne=False):

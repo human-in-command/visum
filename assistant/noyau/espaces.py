@@ -26,6 +26,13 @@ def _int_ini_opt(valeur):
     return int(str(valeur).strip())
 
 
+def fenetre(conf):
+    """The general collection window, `[collecte] heure_debut/heure_fin/jours_ouvres_seulement` -> (start, end, working
+    days only); each space may override it."""
+    return (conf.getint("collecte", "heure_debut"), conf.getint("collecte", "heure_fin"),
+            _bool_ini(conf.get("collecte", "jours_ouvres_seulement", fallback=""), True))
+
+
 def outil_de(provider, canal_type):
     """Dérive le nom d'outil canonique depuis `(provider, canal_type)`."""
     p = (provider or "").strip().lower()

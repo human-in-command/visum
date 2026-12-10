@@ -5,10 +5,10 @@ import sqlite3
 import time
 from datetime import datetime, timedelta, timezone
 
-from . import collecte, historique, i18n, notification, plateforme, sauvegarde
+from . import collecte, historique, i18n, notification, plateforme, sauvegarde, services_reglages
 from .connecteurs import registre
 from .erreurs import ErreurExterne, ErreurUsage
-from .noyau import depot, recherche as rch, regles, temps
+from .noyau import depot, espaces, recherche as rch, regles, temps
 
 
 def _chemin_base(con):
@@ -74,15 +74,8 @@ def _mode(con, args):
 
 
 def _creneau(ctx, now, espace_cfg=None):
-    debut = (espace_cfg or {}).get("heure_debut")
-    if debut is None:
-        debut = ctx.conf.getint("collecte", "heure_debut")
-    fin = (espace_cfg or {}).get("heure_fin")
-    if fin is None:
-        fin = ctx.conf.getint("collecte", "heure_fin")
-    jo = (espace_cfg or {}).get("jours_ouvres_seulement")
-    if jo is None:
-        jo = True
+    propres = [(espace_cfg or {}).get(k) for k in ("heure_debut", "heure_fin", "jours_ouvres_seulement")]
+    debut, fin, jo = (g if p is None else p for p, g in zip(propres, espaces.fenetre(ctx.conf)))
     return temps.en_creneau(temps.analyser(now), debut, fin, jours_ouvres_seulement=jo)
 
 
@@ -535,6 +528,7 @@ def cmd_veiller(con, args, ctx):
                 tours += 1
                 fait_un_tour = True
                 try:
+                    services_reglages.appliquer(con, ctx)
                     dernier = cmd_collecter(con, dict(base_args, teams=False), ctx)
                 except Exception as e:      # noqa: BLE001 : résilience démon
                     erreurs += 1
@@ -545,6 +539,7 @@ def cmd_veiller(con, args, ctx):
                 tours += 1
                 fait_un_tour = True
                 try:
+                    services_reglages.appliquer(con, ctx)
                     dernier = cmd_collecter(con, dict(base_args, teams=True), ctx)
                 except Exception as e:      # noqa: BLE001
                     erreurs += 1

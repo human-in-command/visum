@@ -31,7 +31,7 @@
 
 - **Each space or account may have its own rhythm** (for example professional checkpoints on weekdays, a personal one at 19:00 every day). `visum checkpoint list` shows the effective schedule of each scope and its next checkpoints; read it before telling the account holder when something will come back.
 - **A message comes back at the checkpoints of its own scope**: a personal message waits for the personal checkpoint, not the next professional one.
-- **Changing the rhythm is the account holder's choice**: propose the lines for `assistant.ini` (`[checkpoints]`, or `checkpoint_*` in `[espace.<slug>]` / `[compte.<slug>]`); never edit the file yourself. If `checkpoint list` shows `weekly_off_schedule`, say that this weekly moment never fires in that scope.
+- **Changing the rhythm is the account holder's choice**: once they ask, use `visum setting set checkpoint_times "08:00, 13:00" [--space SLUG]` (`visum setting list` shows what can be set, wake hours and delays included). For the rest (days, weekly moments, one account), propose the lines for `assistant.ini` (`[checkpoints]`, or `checkpoint_*` in `[espace.<slug>]` / `[compte.<slug>]`); never edit the file yourself. If `checkpoint list` shows `weekly_off_schedule`, say that this weekly moment never fires in that scope.
 
 ## Reading summary: `to_read` stays open until a signal
 

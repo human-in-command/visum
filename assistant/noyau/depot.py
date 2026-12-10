@@ -174,6 +174,13 @@ def poser_reglage(con, cle, valeur, parole_id=None, par="assistant"):
     historiser(con, "reglage", 0, cle, avant, valeur, par, parole_id)
 
 
+def retirer_reglage(con, cle, par="assistant"):
+    avant = reglage(con, cle)
+    if avant is not None:
+        con.execute("DELETE FROM reglage WHERE cle=?", (cle,))
+        historiser(con, "reglage", 0, cle, avant, None, par)
+
+
 # ---------------------------------------------------------------- écriture
 def historiser(con, table, ligne_id, champ, avant, apres, par="code", parole_id=None):
     con.execute(
