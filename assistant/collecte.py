@@ -971,6 +971,7 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
     infos.append({
         "id": mid, "canal_id": canal_id, "canal_type": canal_type, "urgence": urgence, "recu_le": m["recu_le"],
         "de_titulaire": False, "nature": nature, "message_entrant": entrant,
+        "mentionne_titulaire": m.get("mentionne_titulaire"),
         "couvert_par_mandat_auto": couvert, "sujets_a_qualifier": a_qualifier,
         "sujet_a_cadrer": reveille and est_sujet_a_cadrer(urgence, nature, cree, lot["sans_rattachement"][canal_id])})
 
@@ -1599,6 +1600,18 @@ def _rafales(con, infos):
     return sortie
 
 
+def _rythmes(con, now, famille, infos, compte_id=None):
+    """{canal_id: {"minutes","dernier_reveil"}}: the wake-up pace of the groups that have a wake-up candidate
+    (visum#174), and the last wake-up that reached the agent for this conversation. Read at every pass."""
+    from . import services_rythme
+    rythmes = services_rythme.par_canal(con, now, {i["canal_id"] for i in infos if i.get("canal_type") in suivi.CANAUX_GROUPE},
+                                        compte_id)
+    return {cid: {"minutes": r["minutes"], "dernier_reveil": depot.un(con, """SELECT MAX(r.le) AS le FROM reveil r
+        JOIN reveil_message rm ON rm.reveil_id=r.id JOIN message m ON m.id=rm.message_id
+        WHERE m.canal_id=? AND %s AND %s""" % (_filtre_famille(famille), _reveil_abouti(famille)), (cid,))["le"]}
+        for cid, r in rythmes.items()}
+
+
 def _noter_reportes(con, reportes):
     """Écrit le report des messages reportés cette passe (leur premier report seulement : jamais renouvelé). Rend un
     résumé sans texte : [{"canal_id","messages","reporte_le","dernier_recu_le"}]."""
@@ -1607,7 +1620,7 @@ def _noter_reportes(con, reportes):
             if m.get("reporte_le"):
                 continue
             info = {k: m.get(k) for k in ("canal_id", "canal_type", "urgence", "recu_le", "de_titulaire", "nature",
-                                          "message_entrant", "couvert_par_mandat_auto", "sujets_a_qualifier",
+                                          "message_entrant", "mentionne_titulaire", "couvert_par_mandat_auto", "sujets_a_qualifier",
                                           "sujet_a_cadrer")}
             con.execute("UPDATE message SET reveil_reporte_le=?, reveil_reporte_info=? WHERE id=?",
                         (r["reporte_le"], json.dumps(info), m["id"]))
@@ -1911,6 +1924,8 @@ def _transaction_lot(con, ctx, connecteur, resultat, erreur, mode, a_sec, passe_
                     con, ctx, now, {i["canal_id"] for i in etat["messages_nouveaux"] + etat["messages_reportes"]
                                     if i.get("urgence") == "immediate"}, compte_id)
             etat["reactifs"] = {c["id"]: c["reactif_jusqu_a"] for c in canaux_reactifs(con, now)}   # 
+            etat["rythmes"] = _rythmes(con, now, famille, etat["messages_nouveaux"] + etat["messages_reportes"],
+                                       compte_id)      # visum#174
             plan_complet = regles.planifier(etat)
             plan = plan_complet["reveils"]
             reportes = _noter_reportes(con, plan_complet["reportes"])

@@ -135,6 +135,15 @@ def reseau_social(systeme):
         return False
 
 
+def signale_mentions(systeme):
+    """Le connecteur de ce système dit-il si un message nomme le titulaire (attribut de module `MENTIONS = True`,
+    visum#174) ? Faux s'il ne se charge pas."""
+    try:
+        return bool(systeme) and bool(getattr(charger(systeme), "MENTIONS", False))
+    except Exception:       # noqa: BLE001 : un connecteur absent ne dit rien
+        return False
+
+
 def capacite(nom, connecteur=None):
     """La fonction ou la valeur `nom` du connecteur demandé (actif par défaut) ; refus clair s'il ne sait pas le faire."""
     mod = charger(connecteur) if isinstance(connecteur, str) else (connecteur or actif())

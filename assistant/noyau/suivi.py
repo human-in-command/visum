@@ -185,6 +185,13 @@ def reveille(resolution, canal_type=None, mentionne=False):
         and (resolution.get("regle") is None or resolution["niveau"] == "checkpoint")
 
 
+def rythme_de(rythmes, canal):
+    """The wake-up pace of a group (pure, visum#174): the most specific one that targets it, the latest at equal axis;
+    None when none does."""
+    touches = [r for r in rythmes if touche(r, canal)]
+    return min(touches, key=lambda r: (_rang_axe(r), -r["id"])) if touches else None
+
+
 def groupe_decide(regles_suivi, canal):
     """Is a group decided (pure, visum#134): does a follow-up rule apply to all that is written in it, whoever writes
     (a rule on the conversation, its team, its topic, its account or its type)? `canal`: canal_id, canal_type,
