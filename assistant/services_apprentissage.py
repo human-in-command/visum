@@ -1,14 +1,14 @@
 """Signaux proactifs d'apprentissage : collecte SQL, bloc proactif et CLI.
 
-Lecture pure : `apprentissage signaux` (et le bloc rendu par `accueil` et `preflight ouvrir`) ne modifient rien en base.
+Lecture pure : `apprentissage signaux` (et ce qu'en rendent `accueil` et la revue hebdomadaire) ne modifient rien en base.
 Écritures explicites : `apprentissage marquer-fait`, `reporter`, `ignorer`, `reinitialiser` (tracées dans `historique`).
 """
 import json
 from datetime import timedelta
 
-from . import i18n
+from . import i18n, services_rule
 from .erreurs import ErreurUsage
-from .noyau import apprentissage as appr, depot, regles, temps
+from .noyau import apprentissage as appr, depot, regles, rule_signals, temps
 from .services_memoire import p
 
 SYSTEME_CURSEUR = "apprentissage"
@@ -191,8 +191,85 @@ def _donnees_mandats(con, maintenant_iso):
     return sortie
 
 
-def collecter_signaux(con, maintenant_iso, fenetre_jours=appr.FENETRE_JOURS):
-    """Tous les signaux bruts des 6 familles (lecture pure)."""
+def _paires_proches(con, modele, regles):
+    """[(id, id, likeness)] of the rules in force, from the vectors the local search already holds. Empty without them."""
+    from .noyau import recherche as rch
+    ids = {r["id"] for r in regles if not r["a_trier"] and not r["retiree_le"]}
+    vecteurs = [(v["objet_id"], rch.depuis_octets(v["vecteur"])) for v in depot.tous(
+        con, "SELECT objet_id, vecteur FROM embedding WHERE objet_table='rule' AND modele=? ORDER BY objet_id", (modele,))
+        if v["objet_id"] in ids]
+    return [(a, b, rch.produit_scalaire(x, y)) for i, (a, x) in enumerate(vecteurs) for b, y in vecteurs[i + 1:]]
+
+
+def signaux_rules(con, maintenant_iso, modele=None):
+    """Les signaux de la famille `rule` (lecture pure). `modele` : celui des vecteurs, pour les doubles probables."""
+    rs = rule_signals
+    toutes = services_rule.charger(con)
+    depuis = {j: temps.vers_utc_iso(temps.analyser(maintenant_iso) - timedelta(days=j))
+              for j in (rs.JOURS_MAL_SUIVIE, rs.JOURS_DORMANT, rs.JOURS_CORRECTION)}
+    refus = "rt.reponse IN ('corrige','refuse') AND rt.cree_le>=?"
+    corrections = [{"id": c["id"], "le": c["le"], "contexte": {
+        "personne": [x["personne_id"] for x in depot.tous(
+            con, "SELECT personne_id FROM canal_membre WHERE canal_id=? AND parti_le IS NULL AND personne_id IS NOT NULL",
+            (c["canal_id"],))] + [c["auteur"]] * (c["auteur"] is not None),
+        "discussion": [c["canal_id"]], "sujet": [c["sujet_id"]]}} for c in depot.tous(
+            con, "SELECT p.id, MAX(rt.cree_le) AS le, p.canal_id, m.auteur_personne_id AS auteur, m.sujet_id FROM "
+                 "reponse_titulaire rt JOIN proposition p ON p.id=rt.proposition_id LEFT JOIN message m ON m.id=p.message_id "
+                 "WHERE %s GROUP BY p.id ORDER BY p.id" % refus, (depuis[rs.JOURS_CORRECTION],))]
+    ecrits = [{"le": r["cree_le"], "cibles": r["cibles"]} for r in toutes]
+    for table in ("fait_personne", "style_titulaire"):
+        ecrits += [{"le": x["cree_le"], "cibles": {"personne": [x["personne_id"]]} if x["personne_id"] else {}}
+                   for x in depot.tous(con, "SELECT cree_le, personne_id FROM %s WHERE cree_le>=?" % table,
+                                       (depuis[rs.JOURS_CORRECTION],))]
+    return rs.detecter(
+        toutes, maintenant_iso,
+        trace=depot.tous(con, "SELECT rule_id, moment, MIN(cree_le) AS debut, MAX(cree_le) AS fin FROM rule_shown "
+                              "GROUP BY rule_id, moment"),
+        rattachees_le={r["ligne_id"]: r["le"] for r in depot.tous(
+            con, "SELECT ligne_id, MAX(le) AS le FROM historique WHERE table_nom='rule' AND champ='rattachement' "
+                 "GROUP BY ligne_id")},
+        archivees={r["id"] for r in depot.tous(con, "SELECT id FROM personne WHERE archive_le IS NOT NULL")},
+        sujets_dormants={r["id"] for r in depot.tous(
+            con, "SELECT id FROM sujet s WHERE cree_le<? AND NOT EXISTS (SELECT 1 FROM message m WHERE m.sujet_id=s.id "
+                 "AND m.recu_le>=?) AND NOT EXISTS (SELECT 1 FROM preflight p WHERE p.sujet_id=s.id AND p.cree_le>=?)",
+            (depuis[rs.JOURS_DORMANT],) * 3)},
+        mal_suivies={r["rule_id"]: r["n"] for r in depot.tous(
+            con, "SELECT x.rule_id, COUNT(DISTINCT x.proposition_id) AS n FROM rule_shown x JOIN reponse_titulaire rt "
+                 "ON rt.proposition_id=x.proposition_id WHERE %s GROUP BY x.rule_id" % refus,
+            (depuis[rs.JOURS_MAL_SUIVIE],))},
+        corrections=corrections, ecrits=ecrits, paires=_paires_proches(con, modele, toutes) if modele else ())
+
+
+def _modele(ctx):
+    from . import embeddings
+    return embeddings.Reglages(ctx.conf).modele if getattr(ctx, "conf", None) is not None else None
+
+
+def a_verifier(con, ctx, montrees):
+    """Le signal à montrer avec les règles `montrees` (ids), ou None (lecture pure)."""
+    maintenant = ctx.maintenant()
+    return rule_signals.a_montrer(signaux_rules(con, maintenant, _modele(ctx)), set(montrees), _suivis(con), maintenant)
+
+
+def noter_montre(con, ctx, cle):
+    """Ce signal vient d'être montré : pas de nouveau avant `JOURS_ENTRE_DEUX`. Il reste dans `apprentissage signaux`.
+    Dans la transaction de l'appelant."""
+    maintenant = ctx.maintenant()
+    _upsert_suivi(con, cle, rule_signals.FAMILLE, "emis", None, None, maintenant, emis_le=maintenant, par=ctx.par)
+
+
+def revue(con, ctx):
+    """Le point de la semaine : les signaux les plus utiles, toutes familles confondues, et leur nombre total."""
+    ev = evaluer(con, ctx)
+    if not ev["actifs"]:
+        return None
+    return {"nb_signaux": len(ev["actifs"]),
+            "signaux": [{k: s[k] for k in ("cle", "titre", "raison", "action")} for s in ev["selection"]],
+            "voir": i18n.m("msg.apprentissage.see_all_signals")}
+
+
+def collecter_signaux(con, maintenant_iso, fenetre_jours=appr.FENETRE_JOURS, modele=None):
+    """Tous les signaux bruts des 7 familles (lecture pure)."""
     depuis_iso = temps.vers_utc_iso(temps.analyser(maintenant_iso) - timedelta(days=int(fenetre_jours)))
     pfs_libres, connus = _donnees_sujets(con, depuis_iso)
     signaux = []
@@ -200,6 +277,7 @@ def collecter_signaux(con, maintenant_iso, fenetre_jours=appr.FENETRE_JOURS):
     signaux += appr.detecter_sujets(pfs_libres, connus, fenetre_jours=fenetre_jours)
     signaux += appr.detecter_dossiers(_donnees_dossiers(con), maintenant_iso)
     signaux += appr.detecter_mandats(_donnees_mandats(con, maintenant_iso))
+    signaux += signaux_rules(con, maintenant_iso, modele)
     return signaux
 
 
@@ -208,22 +286,19 @@ def evaluer(con, ctx, fenetre_jours=None, limite=None, famille=None, inclure_mas
     maintenant = ctx.maintenant()
     fenetre = int(fenetre_jours if fenetre_jours is not None else _conf_int(ctx, "fenetre_jours", appr.FENETRE_JOURS))
     plafond = int(limite if limite is not None else _conf_int(ctx, "plafond", appr.PLAFOND_DEFAUT))
-    bruts = collecter_signaux(con, maintenant, fenetre_jours=fenetre)
+    bruts = collecter_signaux(con, maintenant, fenetre_jours=fenetre, modele=_modele(ctx))
     res = appr.selectionner(bruts, _suivis(con), maintenant, limite=plafond, famille=famille,
                             inclure_masques=inclure_masques)
     return {"maintenant": maintenant, "fenetre_jours": fenetre, "plafond": plafond, **res}
 
 
-def bloc_proactif(con, ctx, seulement_si_du=False, court=False):
-    """Bloc `apprentissage` pour `accueil` et `preflight ouvrir` (lecture pure).
-    Si `seulement_si_du=True` et non dû (ou 0 signal actif), rend None."""
+def bloc_proactif(con, ctx, court=False):
+    """Bloc `apprentissage` pour `accueil` (lecture pure)."""
     ev = evaluer(con, ctx)
     dernier = dernier_entretien(con)
     intervalle = _conf_int(ctx, "intervalle_jours", appr.INTERVALLE_ENTRETIEN_JOURS)
     bloc = appr.bloc_proactif(ev, dernier, ev["maintenant"], intervalle_jours=intervalle,
                               dernier_paris=p(dernier))
-    if seulement_si_du and not bloc["echu"]:
-        return None
     if court:
         bloc = {k: v for k, v in bloc.items() if k not in ("signaux",)}
     return bloc
@@ -335,7 +410,7 @@ def cmd_reinitialiser(con, args, ctx):
 
 COMMANDES = [
     {"nom": "apprentissage signaux",
-     "aide": "proactive learning signals scored by recent activity (trust, profile, style, topic, folder, mandate); read-only",
+     "aide": "proactive learning signals scored by recent activity (trust, profile, style, topic, folder, mandate, rule); read-only",
      "args": [("--limite", {"type": int, "help": "maximum number of signals (default: 5, config key `plafond` in section [apprentissage]; 0 = all)"}),
               ("--fenetre", {"type": int, "help": "sliding window in days (default: 30)"}),
               ("--famille", {"choices": appr.FAMILLES, "help": "filter on one family"}),

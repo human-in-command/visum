@@ -113,6 +113,7 @@ class TestNeverClosedByTheCode(unittest.TestCase):
                 mock.patch.object(se, "clore_point", return_value={}), \
                 mock.patch.object(se, "_point_du_reveil", return_value="13h"), \
                 mock.patch.object(se.services_brief, "regles_du_moment", return_value=([], [])), \
+                mock.patch.object(se.services_brief, "reste_a_faire", return_value={}), \
                 mock.patch.object(se, "_qualifier_statut_message") as qualifier:
             sortie = se.reveil_clore(object(), {"numero": 9, "suite": "done"}, ctx)
         qualifier.assert_not_called()

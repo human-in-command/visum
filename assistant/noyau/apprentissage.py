@@ -4,21 +4,22 @@ Repère les manques de connaissance qui comptent sur les interlocuteurs, sujets,
 actifs, les score par activité récente, applique le cooldown / snooze / ignore et plafonne le lot pour ne pas noyer
 le titulaire.
 
-Six familles :
+Sept familles :
   1. `confiance` : interlocuteur actif (≥ 5 messages OU ≥ 3 pre-flights sur 30 j) encore `a_qualifier`.
   2. `fiche`     : interlocuteur actif sans `fait_personne` OU portant des faits `suppose`/`deduit`.
   3. `style`     : interlocuteur actif avec style `propose` en attente OU sans style propre (défaut `*` seul).
   4. `sujet`     : sujet libre récurrent en pre-flight (≥ 3 pre-flights sur ≥ 2 jours distincts, hors `agenda : …`).
   5. `dossier`   : dossier ouvert à échéance dépassée OU sans activité depuis ≥ 30 jours.
   6. `mandat`    : candidat `v_candidats` validé ≥ 5 fois tel quel, 0 refus, sans mandat `auto` actif ni proposé.
+  7. `rule`      : l'entretien des règles (`noyau/rule_signals.py`).
 """
 import re
 from datetime import timedelta
 
 from .. import i18n
-from . import noms, temps
+from . import noms, rule_signals, temps
 
-FAMILLES = ("confiance", "fiche", "style", "sujet", "dossier", "mandat")
+FAMILLES = ("confiance", "fiche", "style", "sujet", "dossier", "mandat", rule_signals.FAMILLE)
 FENETRE_JOURS = 30
 SEUIL_MESSAGES_PERSONNE = 5
 SEUIL_PREFLIGHTS_PERSONNE = 3
@@ -322,7 +323,7 @@ def detecter_mandats(candidats, seuil_validations=SEUIL_MANDAT_VALIDATIONS):
 
 
 def selectionner(signaux, suivis_par_cle, maintenant_iso, limite=PLAFOND_DEFAUT, famille=None, inclure_masques=False):
-    """Filtre, trie par score décroissant et applique le plafond (pur).
+    """Filtre, trie par score décroissant, mêle les sortes de signaux (`rule_signals.varier`) et applique le plafond (pur).
 
     Rend {"actifs": [...], "masques": [...], "selection": [...], "par_famille": {famille: n_actifs}}.
     """
@@ -345,7 +346,7 @@ def selectionner(signaux, suivis_par_cle, maintenant_iso, limite=PLAFOND_DEFAUT,
     par_famille = {}
     for s in actifs:
         par_famille[s["famille"]] = par_famille.get(s["famille"], 0) + 1
-    base = actifs + masques if inclure_masques else actifs
+    base = rule_signals.varier(actifs) + (rule_signals.varier(masques) if inclure_masques else [])
     selection = base[:limite] if limite and limite > 0 else base
     return {"actifs": actifs, "masques": masques, "selection": selection, "par_famille": par_famille}
 
@@ -360,7 +361,7 @@ def est_du(dernier_entretien_iso, maintenant_iso, intervalle_jours=INTERVALLE_EN
 
 def bloc_proactif(selection_res, dernier_entretien_iso, maintenant_iso,
                   intervalle_jours=INTERVALLE_ENTRETIEN_JOURS, dernier_paris=None):
-    """Bloc `apprentissage` rendu par `accueil` et (quand `du` est vrai) par `preflight ouvrir` (pur)."""
+    """Bloc `apprentissage` rendu par `accueil` (pur)."""
     nb_actifs = len(selection_res.get("actifs") or [])
     nb_masques = len(selection_res.get("masques") or [])
     du = nb_actifs > 0 and est_du(dernier_entretien_iso, maintenant_iso, intervalle_jours)

@@ -169,7 +169,7 @@ def ligne_recherche(con, ctx):
 
 def ligne_apprentissage(con, ctx, court=False):
     from . import services_apprentissage
-    return services_apprentissage.bloc_proactif(con, ctx, seulement_si_du=False, court=court)
+    return services_apprentissage.bloc_proactif(con, ctx, court=court)
 
 
 def version_installee():
