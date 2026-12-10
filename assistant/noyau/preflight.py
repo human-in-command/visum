@@ -40,7 +40,7 @@ def hash_texte(texte):
 # ---: membres d'un chat de groupe SANS garde, liés à la confirmation ---
 
 def membres_normalises(adresses):
-    """Liste triée, casse repliée, doublons et blancs fondus. Un membre sans adresse s'écrit « nom (sans adresse) »
+    """Liste triée, casse repliée, doublons et blancs fondus. Un membre sans adresse sûre s'écrit avec son id de compte
     (forme de `services_envoi.membres_vus_depuis_connecteur`) : il compte, distinct de toute adresse."""
     return sorted({str(m).strip().casefold() for m in (adresses or []) if m is not None and str(m).strip()})
 

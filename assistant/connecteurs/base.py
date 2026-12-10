@@ -52,7 +52,7 @@ Fonctions du contrat (voir `m365/connecteur.py` pour la documentation détaillé
                                       "premiere_passe", ...}
     lire_chat(chat_ref, apres_iso=None, top=20) -> [Message]
     lire_mail(ref_message) -> Message
-    membres_chat(chat_ref) -> [{"nom","mail","compte_id"}]
+    membres_chat(chat_ref) -> [{"nom","mail","compte_id"}] (+ "mail_certain": False, voir Canal)
     lister_pieces(ref_message) -> [{"id","nom","type","taille"}]
     telecharger_piece(ref_message, piece_id, dossier) -> chemin
     telecharger_piece_detail(ref_message, piece_id, dossier) -> (chemin, mail_joint | None)

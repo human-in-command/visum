@@ -557,6 +557,13 @@ def _membre_graph(m, organisation=None):
     return membre
 
 
+def membres_graph(bruts, moi=None):
+    """Membres bruts d'un chat Graph -> [{"nom","mail","compte_id"}] ; l'organisation du titulaire est celle de son compte
+    parmi ces membres (`_membre_graph`)."""
+    organisation = next((m.get("tenantId") for m in bruts if _aad_est_moi(m.get("userId"), moi)), None)
+    return [_membre_graph(m, organisation) for m in bruts]
+
+
 def _membre_mail(destinataire):
     ea = (destinataire or {}).get("emailAddress") or {}
     return {"nom": ea.get("name") or None, "mail": (ea.get("address") or None), "compte_id": None}
@@ -578,9 +585,7 @@ def type_canal(raw):
 
 def analyser_canal(raw, moi=None):
     """Chat Graph (avec `members` développés) -> Canal. Titre : le sujet, sinon les autres membres (3 au plus)."""
-    bruts = raw.get("members") or []
-    organisation = next((m.get("tenantId") for m in bruts if _aad_est_moi(m.get("userId"), moi)), None)
-    membres = [_membre_graph(m, organisation) for m in bruts]
+    membres = membres_graph(raw.get("members") or [], moi)
     titre = raw.get("topic") or None
     if not titre:
         autres = [m["nom"] or m["mail"] for m in membres

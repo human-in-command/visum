@@ -106,7 +106,7 @@ def nb_pieces_non_lues(a_pieces, pieces):
 
 
 def membres_vus_depuis_connecteur(membres):
-    """Adresses des membres relus à Graph ; un membre sans adresse s'écrit « nom (sans adresse) [id de compte] »."""
+    """Adresses des membres relus à Graph ; sans adresse sûre : nom ou adresse, et id de compte."""
     return [membres_mod.etiquette(m) for m in membres]
 
 

@@ -184,9 +184,10 @@ def lire_message_canal_equipe(canal_ref, ref_message, parent_ref=None):
 
 
 def membres_chat(chat_ref):
-    """Membres du chat, relus à Graph à chaque appel (garde-fou d'envoi) : [{"nom","mail","compte_id"}]."""
+    """Membres du chat, relus à Graph à chaque appel (garde-fou d'envoi) : [{"nom","mail","compte_id"}], avec `mail_certain` faux
+    pour l'adresse d'une autre organisation."""
     elements, _ = graph.pages("/chats/%s/members" % graph.quoter(chat_ref), max_pages=5)
-    return [analyse._membre_graph(m) for m in elements]
+    return analyse.membres_graph(elements, moi())
 
 
 def lister_pieces_brutes(ref_message):

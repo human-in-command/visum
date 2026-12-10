@@ -421,6 +421,7 @@
   "regles.mandat_sans_parole": "le mandat n'a pas de parole du titulaire",
   "regles.matrice_defaut": "matrice (défaut)",
   "regles.membre_absent": "membre(s) attendu(s) absent(s) du chat : {noms}",
+  "regles.membre_adresse_non_sure": "une adresse marquée (unverified address) vient d'une autre organisation : seul l'id de compte entre crochets identifie ce membre, la garde doit donc lister cette mention entière",
   "regles.membre_inattendu": "{n} membre(s) inattendu(s) dans le chat : {noms}",
   "regles.membre_non_relu": "membres du chat non relus : envoi refusé par précaution",
   "regles.membres_non_confirmes": "membres non confirmés : rouvrir le pre-flight (la composition d'une discussion de groupe sans garde se confirme au pre-flight)",

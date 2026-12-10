@@ -10,7 +10,7 @@ import unicodedata
 from .. import i18n
 from datetime import timedelta
 
-from . import temps
+from . import membres as membres_mod, temps
 
 # --- prudence : plus le rang est bas, plus c'est prudent ---
 _RANG_ENVOI = {"jamais": 0, "proposition": 1, "auto": 2}
@@ -386,9 +386,10 @@ def _refus_membres(demande, type_cible):
             attendus_norm = {str(m).strip().casefold() for m in (attendus or [])}
             en_trop = sorted({str(m).strip() for m in vus if str(m).strip().casefold() not in attendus_norm})
             if en_trop:
-                refus.append(_refus("membre_inattendu",
-                                    i18n.t("regles.membre_inattendu", n=len(en_trop), noms=", ".join(en_trop)),
-                                    regle))
+                raison = i18n.t("regles.membre_inattendu", n=len(en_trop), noms=", ".join(en_trop))
+                if any(membres_mod.ADRESSE_NON_SURE in m for m in en_trop):
+                    raison += i18n.sep_liste() + i18n.t("regles.membre_adresse_non_sure")
+                refus.append(_refus("membre_inattendu", raison, regle))
 
     if demande.get("chat_individuel") and type_cible in ("chat", "canal_groupe"):
         vus = demande.get("membres_vus")
