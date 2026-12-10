@@ -125,10 +125,15 @@ class TestAutres(unittest.TestCase):
         self.assertEqual(p["conflits"], [])
 
     def test_alias_nom_et_slug_de_l_absorbee(self):
-        p = plan(personne_alias=([{"id": 1, "alias_normalise": "dominique m"}], [{"id": 2, "alias_normalise": "dominique externe"}]))
+        p = plan(personne_alias=([{"id": 1, "alias_normalise": "dominique m"}], [{"id": 2, "alias_normalise": "dom"}]))
         self.assertEqual([a["alias"] for a in p["alias_a_ajouter"]], ["dominique-externe"])   # « Dominique M. » existe déjà
         self.assertEqual({a["origine"] for a in p["alias_a_ajouter"]}, {"import"})
         self.assertEqual(p["categorie"], "famille")
+
+    def test_alias_the_absorbed_person_already_carries(self):
+        p = plan(personne_alias=([], [{"id": 2, "alias_normalise": "dominique externe"}]))
+        self.assertEqual(len(actions(p, "personne_alias", "reporter")), 1)
+        self.assertEqual([a["alias"] for a in p["alias_a_ajouter"]], ["Dominique M."])      # not added twice
 
     def test_regrouper(self):
         p = plan(message=([], [{"id": 1}]), fait_personne=([{"id": 1, "attribut": "a", "valeur": "x", "valide_au": None}],

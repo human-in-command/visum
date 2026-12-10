@@ -266,7 +266,9 @@ def planifier_fusion(garde, absorbe, lignes_par_table):
         actions += [_action(table, colonne, r["id"], "reporter") for r in sorted(a, key=lambda x: x["id"])]
 
     # le nom et le slug de l'absorbée deviennent des alias de la gardée (origine « import »)
-    deja = {r["alias_normalise"] for r in lignes("personne_alias")[0]} | {noms.normaliser(garde["nom"])}
+    # sauf ceux qu'elle porte déjà, ou que l'absorbée lui apporte
+    g, a = lignes("personne_alias")
+    deja = {r["alias_normalise"] for r in g + a} | {noms.normaliser(garde["nom"])}
     alias = []
     for texte in (absorbe["nom"], absorbe["slug"]):
         n = noms.normaliser(texte)
