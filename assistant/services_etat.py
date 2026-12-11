@@ -768,6 +768,7 @@ def texte_a_traiter(donnees, maintenant):
                 _cellule(_type_court(x["canal_type"]), 7), _cellule(_quand_paris(x["derniere_reception_paris"],
                                                                                   maintenant), 12),
                 _cellule(i18n.t("msg.services_etat.th_msgs", n=x["messages"]), 10), note))
+            lignes += ["     → %s" % n for n in x.get("a_noter") or ()]
     if donnees.get("dossiers"):
         lignes.append("── " + i18n.t("msg.services_etat.th_section_dossiers"))
         for d in donnees["dossiers"]:
@@ -777,6 +778,14 @@ def texte_a_traiter(donnees, maintenant):
             lignes.append("   #%-6s %s %s · %s%s" % (d["dossier"], _cellule(d["titre"], 28),
                                                       i18n.valeur(d["dossier_etat"]),
                                                       _echeance_texte(d["jours_ouvres"]), note))
+    for nom in ("suites", "clos_sans_reponse"):
+        if donnees.get(nom):
+            lignes.append("── " + i18n.t("msg.services_etat.th_section_" + nom))
+            for x in donnees[nom]:
+                lignes.append("   %s · %s" % (i18n.t("msg.services_etat.th_message", id=x["message_id"], titre=_cellule(
+                    x["titre"], 28).strip()), " · ".join(v for v in (x.get("a_faire"), x.get("ticket"), x.get("recu_paris")
+                                                                     or x.get("relance_paris")) if v)))
+                lignes.append("     → %s" % x["suite"])
     return lignes
 
 
@@ -840,6 +849,9 @@ def a_traiter(con, args, ctx):
             notes = services_brouillon.notes_de(con, c["conversation"])
             if notes:
                 c["a_noter"] = notes
+    suites = services_suite.vue(con, maintenant)
+    if suites:
+        sortie["suites"] = suites
     if not point or point == points.premier_point():        # "what is left?", and the first checkpoint of the day
         sans = services_sans_reponse.vue(con, maintenant)
         if sans:
@@ -881,9 +893,6 @@ def a_traiter(con, args, ctx):
         if revue:
             sortie["apprentissage"] = revue
     sortie["relances_dues"] = _messages_resumes(con, _relances(con, maintenant), canaux)
-    suites = services_suite.vue(con, maintenant)
-    if suites:
-        sortie["suites"] = suites
     sortie["mandats_proposes"] = [
         {"id": m["id"], "titre": m["titre"], "origine": m["origine"], "justification": m["justification"],
          "propose_le": p(m["cree_le"])} for m in depot.tous(con, "SELECT * FROM mandat WHERE etat='propose' ORDER BY id")]
