@@ -1460,6 +1460,7 @@
   "msg.services_etat.no_text_stored": "Aucun texte enregistré pour ce message ; `--fresh` le relit à la source.",
   "msg.services_etat.no_text_source": "Aucun texte trouvé à la source.",
   "msg.services_etat.owner_not_in_recipients": "Le titulaire n'est pas enregistré parmi les destinataires de ce mail : pour un mail collecté (19/10/2026) c'est un manque de la base, PAS la preuve qu'il n'est pas en À ou en copie ; `{prog} message show --fresh` relit l'en-tête à Graph.",
+  "msg.services_etat.to_summarise": "Pas encore résumé : pièce {ids}. Une fois lue, dis en une phrase ce qu'elle contient, pour la retrouver : `{prog} note add attachment:{id} \"…\"` (dossier sensible : seulement de quoi il s'agit).",
   "msg.services_etat.read_attachment_cmd": "`{prog} attachment read {id}`",
   "msg.services_etat.read_only_checkpoint": "rien n'est marqué ni avancé : `{prog} checkpoint close` (ou `{prog} wakeup close N`) clôt le point",
   "msg.services_etat.th_bad_since": "date illisible pour --since : « {valeur} » (attendu par exemple 2026-11-01)",

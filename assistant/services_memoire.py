@@ -14,7 +14,7 @@ from .noyau import depot, dossiers as dossiers_mod, liens as liens_mod, noms, pr
 SOURCES_FAIT = ("dit_titulaire", "referentiel", "observe", "deduit", "suppose")
 SYSTEMES_LIEN_FIXES = liens_mod.SYSTEMES_FIXES
 TYPE_LIEN_DEFAUT = liens_mod.TYPE_DEFAUT
-TABLES_PORTEE = ("personne", "dossier", "sujet", "message", "canal")
+TABLES_PORTEE = ("personne", "dossier", "sujet", "message", "canal", "piece")
 SEUIL_RECHERCHE = 0.6
 
 
@@ -33,7 +33,7 @@ def parse_portee(texte):
     """« personne:3 » -> ("personne", 3). Lève ErreurUsage si illisible."""
     m = re.fullmatch(r"\s*([a-z_]+)\s*[:#/]\s*(\d+)\s*", texte or "")
     if not m or m.group(1) not in TABLES_PORTEE:
-        raise ErreurUsage(i18n.t("msg.services_memoire.bad_scope", texte=texte, tables="|".join(TABLES_PORTEE)))
+        raise ErreurUsage(i18n.t("msg.services_memoire.bad_scope", texte=texte, tables="|".join(i18n.nom_en("keys", x) for x in TABLES_PORTEE)))
     return m.group(1), int(m.group(2))
 
 
@@ -615,7 +615,12 @@ def journal_lister(con, args, ctx, signaler=True):
     return sortie
 
 
+def nom_portee(table, ident):
+    return "%s:%d" % (i18n.nom_en("keys", table), ident)
+
+
 def note_ajouter(con, args, ctx):
+    """What the agent saw in an attachment is a note on it, one at a time: a new one takes the place of the last."""
     table, ident = parse_portee(args["sur"])
     trouver(con, table, ident)
     texte = (args["texte"] or "").strip()
@@ -623,11 +628,21 @@ def note_ajouter(con, args, ctx):
         raise ErreurUsage(i18n.t("msg.services_memoire.empty_text"))
     auteur = args.get("auteur") or "assistant"
     parole_id = _parole(con, ctx, args.get("parole"), requise=(auteur == "titulaire"))
+    ancien = resume_piece(con, ident) if table == "piece" and auteur == "assistant" else None
     with depot.transaction(con):
+        if ancien:
+            depot.clore(con, "note", ancien["id"], ctx.maintenant())
         nid = depot.inserer(con, "note", {
             "objet_table": table, "objet_id": ident, "texte": texte, "auteur": auteur, "source": args.get("source"),
-            "parole_id": parole_id, "valide_du": ctx.maintenant()}, par=ctx.par, parole_id=parole_id)
-    return {"id": nid, "sur": "%s:%d" % (table, ident)}
+            "parole_id": parole_id, "valide_du": ctx.maintenant(), "remplace_id": ancien["id"] if ancien else None},
+            par=ctx.par, parole_id=parole_id)
+    return {"id": nid, "sur": nom_portee(table, ident), **({"remplace_id": ancien["id"]} if ancien else {})}
+
+
+def resume_piece(con, pid):
+    """The note where the agent says what an attachment holds, or None."""
+    return depot.un(con, "SELECT id, texte FROM note WHERE objet_table='piece' AND objet_id=? AND auteur='assistant' "
+                         "AND valide_au IS NULL ORDER BY id DESC LIMIT 1", (pid,))
 
 
 def note_lister(con, args, ctx):
@@ -643,7 +658,7 @@ def note_lister(con, args, ctx):
                         p + [coupure.limite_sql(args, 30)])
     info = coupure.signaler(con, ctx, len(lignes), "note WHERE " + " AND ".join(ou), p)
     for x in lignes:
-        x["texte"] = apercu(x["texte"], 300)
+        x["objet_table"], x["texte"] = i18n.nom_en("keys", x["objet_table"]), apercu(x["texte"], 300)
         x["valide_du"], x["valide_au"] = temps.heure_locale(x["valide_du"]), (temps.heure_locale(x["valide_au"]) if x["valide_au"] else None)
     return {"notes": lignes, **info}
 
@@ -661,7 +676,7 @@ def note_retirer(con, args, ctx):
         depot.clore(con, "note", n["id"], ctx.maintenant())
         depot.historiser(con, "note", n["id"], "retiree", "en cours",
                          "retirée : %s" % (args.get("raison") or "(sans raison)"), ctx.par, parole_id)  # fr-data
-    return {"id": n["id"], "sur": "%s:%d" % (n["objet_table"], n["objet_id"]), "retiree": True}
+    return {"id": n["id"], "sur": nom_portee(n["objet_table"], n["objet_id"]), "retiree": True}
 
 
 # ---------------------------------------------------------------- repères de versions (visum#19)
@@ -891,7 +906,7 @@ COMMANDES = [
     {"nom": "journal lister", "aide": "recent log entries",
      "args": [("--personne", {}), ("--dossier", {}), ("--type", {"choices": TYPES_JOURNAL}), _LIMITE],
      "fn": journal_lister},
-    {"nom": "note ajouter", "aide": "add a note on a person, folder, topic, message, or channel",
+    {"nom": "note ajouter", "aide": "add a note on a person, folder, topic, message, channel, or attachment (what it holds)",
      "args": [("sur", {"help": "<table>:<id>, e.g. person:3"}), ("texte", {}),
               ("--auteur", {"choices": ("assistant", "titulaire")}), ("--source", {}), _PAROLE], "fn": note_ajouter},
     {"nom": "lien chercher", "aide": "find everything linked to an external object (e.g. tracker PROJECT-42)",

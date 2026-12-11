@@ -957,8 +957,9 @@ def message_voir(con, args, ctx):
     sortie["liens"] = {"source_message": m["ref_message"], "source_conversation": m["ref_conversation"],
                        "internet_message": m["internet_message_id"]}
     sortie["pieces"] = [{"id": x["id"], "nom": x["nom"], "type": x["type"], "taille": x["taille"], "genre": x["genre"],
-                         "lue_paris": p(x["lue_le"])}
+                         "lue_paris": p(x["lue_le"]), **_resume_agent(con, x["id"])}
                         for x in depot.tous(con, "SELECT * FROM piece WHERE message_id=? ORDER BY id", (m["id"],))]
+    sortie.update(a_resumer(sortie["pieces"], bool(canal) and canal["type"] == "conversation_mail"))
     sortie["images"] = ligne_images([x for x in sortie["pieces"] if x["genre"] == "image"])     # 
     sortie["historique_statut"] = [{"statut": s["statut"], "le": p(s["le"]), "par": s["par"], "raison": s["raison"]}
                                    for s in depot.tous(con, "SELECT * FROM message_statut WHERE message_id=? ORDER BY id", (m["id"],))]
@@ -1118,6 +1119,19 @@ def message_chercher(con, args, ctx):
 
 
 # ---------------------------------------------------------------- pièces
+def _resume_agent(con, pid):
+    note = mem.resume_piece(con, pid)
+    return {"resume_agent": note["texte"]} if note else {}
+
+
+def a_resumer(pieces, mail, lue=False):
+    """{"a_resumer": one sentence} when the agent has not yet said what an attachment holds, else {} (pur). An image of a
+    mail may be a logo or a signature: it counts once read, never before."""
+    ids = [x["id"] for x in pieces if not x.get("resume_agent")
+           and (lue or x.get("lue_paris") or not (mail and x["genre"] == "image"))]
+    return {"a_resumer": i18n.m("msg.services_etat.to_summarise", id=ids[0], ids=", ".join(map(str, ids)))} if ids else {}
+
+
 def piece_lire(con, args, ctx):
     pc = mem.trouver(con, "piece", args["id"], i18n.t("msg.services_etat.attachment_label"))
     m = _message(con, pc["message_id"])
@@ -1163,6 +1177,8 @@ def piece_lire(con, args, ctx):
         mail_joint = dict(mail_joint)
         mail_joint["date_paris"] = p(mail_joint.pop("date")) if mail_joint.get("date") else None
         sortie["mail_joint"] = mail_joint
+    sortie.update(_resume_agent(con, pc["id"]))
+    sortie.update(a_resumer([dict(id=pc["id"], genre=pc["genre"], resume_agent=sortie.get("resume_agent"))], False, lue=True))
     return sortie
 
 

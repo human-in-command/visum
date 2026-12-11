@@ -1390,7 +1390,9 @@
   "a_decouper_avant": "to_split_before",
   "decoupes_cette_passe": "split_this_pass",
   "fiches": "records",
-  "automatiques": "automated"
+  "automatiques": "automated",
+  "resume_agent": "agent_summary",
+  "a_resumer": "to_summarise"
  },
  "options": {
   "--a-sec": "--dry-run",
