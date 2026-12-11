@@ -14,6 +14,7 @@ from datetime import timedelta
 from . import collecte, coupure, i18n, plateforme, services_brief, services_memoire as mem, services_rule, services_triage
 from .connecteurs import registre
 from .erreurs import ErreurUsage
+from . import services_sans_reponse
 from .noyau import citation, conversations as conv, depot, dossiers as dossiers_mod, lecture, nouveautes, points, regles, reglages, temps, triage
 from .noyau import emetteur as em
 from .noyau.texte import meme_corps
@@ -868,6 +869,9 @@ def a_traiter(con, args, ctx):
     if point and point == points.premier_point():       # lot N10 (visum#30 : le premier point du jour) : conflits d'agenda (jour + 2 suivants) et invitations sans réponse
         from . import services_agenda as sa
         sortie["agenda_8h"] = sa.point_8h(con, maintenant)
+        sans = services_sans_reponse.vue(con, maintenant)
+        if sans:
+            sortie["clos_sans_reponse"] = sans
     from . import services_lecture      # visum#29 : la synthèse de lecture (groupée, plafonnée, datée ; rien n'est clos)
     sortie["synthese_lecture"] = services_lecture.vue_point(con, paires, point, maintenant)
     if lecture.est_revue_hebdo(point, maintenant):      # the upkeep of the week, never blocking
@@ -1001,8 +1005,11 @@ def discussion_recente(con, m, n=8):
 
 def message_qualifier(con, args, ctx):
     m = _message(con, args["id"])
-    if not any(args.get(k) is not None for k in ("statut", "sujet", "dossier", "relance")):
+    sans_reponse = bool(args.get("sans_reponse"))
+    if not sans_reponse and not any(args.get(k) is not None for k in ("statut", "sujet", "dossier", "relance")):
         raise ErreurUsage(i18n.t("msg.services_etat.nothing_to_qualify"))
+    if sans_reponse and args.get("statut") not in (None, "clos"):
+        raise ErreurUsage(i18n.t("msg.services_etat.no_reply_closes"))
     changements = {}
     if args.get("sujet") is not None:
         changements["sujet_id"] = None if args["sujet"] == "aucun" else mem.trouver_sujet(con, args["sujet"])["id"]
@@ -1014,7 +1021,11 @@ def message_qualifier(con, args, ctx):
     parole_id = mem._parole(con, ctx, args.get("parole"))
     with depot.transaction(con):
         modifies = depot.modifier(con, "message", m["id"], changements, par=ctx.par, parole_id=parole_id) if changements else []
-        if _qualifier_statut_message(con, m, args.get("statut"), ctx, raison=args.get("raison"), parole_id=parole_id):
+        if sans_reponse:        # written even on a message already closed: it answers the checkpoint
+            depot.ajouter_etat(con, "message_statut", "message_id", m["id"], "clos", par=ctx.par, parole_id=parole_id,
+                               raison=services_sans_reponse.raison(args.get("raison")), le=ctx.maintenant())
+            modifies.append("statut")
+        elif _qualifier_statut_message(con, m, args.get("statut"), ctx, raison=args.get("raison"), parole_id=parole_id):
             modifies.append("statut")
     apres = depot.un(con, "SELECT statut, sujet_id, dossier_id, echeance_relance FROM message WHERE id=?", (m["id"],))
     return {"id": m["id"], "modifies": modifies, "statut": apres["statut"], "sujet_id": apres["sujet_id"],
@@ -1266,6 +1277,7 @@ COMMANDES = [
      "fn": message_voir},
     {"nom": "message qualifier", "aide": "set status, topic, case, or follow-up on a message (logged in the message status history)",
      "args": [("id", {}), ("--statut", {"choices": STATUTS_MESSAGE}), ("--sujet", {"help": "slug, id or `none`"}),
+              ("--sans-reponse", {"action": "store_true", "help": "no answer is needed: close it, and never list it as closed without a reply"}),
               ("--dossier", {"help": "id or `none`"}), ("--relance", {"help": "YYYY-MM-DD, ISO or `none`"}),
               ("--raison", {}), ("--parole", {"help": "the owner's approval (optional)"})], "fn": message_qualifier},
     {"nom": "message confirmer", "aide": "settle the messages of a conversation that a reply of the owner may cover "

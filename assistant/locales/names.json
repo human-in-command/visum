@@ -1382,7 +1382,8 @@
   "rendez_vous_en_jeu": "meeting_at_stake",
   "cite": "quoted",
   "proposition_depassee": "outdated_proposal",
-  "a_noter": "to_note"
+  "a_noter": "to_note",
+  "clos_sans_reponse": "closed_without_reply"
  },
  "options": {
   "--a-sec": "--dry-run",
