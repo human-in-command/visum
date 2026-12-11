@@ -319,7 +319,7 @@ One block, `to_know`, says what to have in mind before acting. Read-only; a part
 | Part | What it holds |
 | :--- | :--- |
 | `people` | Function, organisation, trust, what the owner said (`instructions` word for word, `stated_facts`), `uncertain_facts`, the latest note. Five at most, the author first. |
-| `rules` | Every rule attached to the situation, then seven general ones: their number and text (`rule show` for the rest). |
+| `rules` | Every rule attached to the situation, then seven general ones for each moment: their number and text (`rule show` for the rest). |
 | `state` | `already_replied` (after this message, in the same conversation), `open_proposal`, `last_exchange`, `next_meeting` (within seven days). |
 | `maybe_forgotten` | No topic (with the ones already seen with this person or conversation), unread files, no ticket noted although the topic has a tracker project. Topic and ticket: only for a message from someone else. |
 | `to_verify` | One line of upkeep at most, about a rule just shown (see [Keeping the rules in order](#keeping-the-rules-in-order)). |

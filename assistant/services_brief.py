@@ -96,8 +96,8 @@ def _regles(con, ctx, s, moments, a_trier, coupes, bref=False):
     toutes = services_rule.charger(con)
     situation_ = contexte_regles(con, s)
     montrees, reste = rule.a_montrer(toutes, moments, situation_, maintenant, pur.MAX_GENERALES)
-    if reste:
-        coupes.append(i18n.m("msg.services_brief.more_rules", n=reste, moment=moments[0]))
+    for moment, n in reste.items():
+        coupes.append(i18n.m("msg.services_brief.more_rules", n=n, moment=moment))
     trace = [(r["id"], moment) for r, moment in montrees]
     regles = [r for r, _ in montrees]
     if bref and s["sujet_id"] is not None and "writing" not in moments:     # a known topic: what to write about it too
