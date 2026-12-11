@@ -1,0 +1,265 @@
+"""The two views of `brief`: `--today` (what is left to do) and `--meeting ID` (what to have in mind for a meeting).
+
+Reading only. They gather what took dozens of calls; they neither score nor sort by importance: the order is that of
+`to-handle`, of the clock, or of the people. Whatever is left out is counted, with the command that gives it.
+"""
+from datetime import timedelta
+
+from . import i18n, services_agenda as sa, services_brief as sb, services_echanges, services_etat as se, \
+    services_rule, services_sans_reponse, services_suite, services_triage
+from .noyau import agenda as ag, conversations as conv, depot, emetteur as em, recherche as rch, rule, temps, triage, vues as pur
+from .services_memoire import p
+
+JOURS_COLLECTE = 7
+
+
+def _t(cle, **kw):
+    return i18n.m("msg.services_vues." + cle, **kw)
+
+
+def _message(con, mid, canaux):
+    """A message in brief: the beginning of what it says, without the quoted end nor the secrets."""
+    m = depot.un(con, "SELECT * FROM message WHERE id=?", (mid,))
+    canal = canaux.get(m["canal_id"])
+    texte = rch.sans_bandeau(se.corps_lisible(con, m, canal)["corps_texte"]) or m["objet"]
+    n = pur.MOTS_TITULAIRE if _du_titulaire(m) else pur.MOTS
+    return {"id": m["id"], "auteur": em.auteur_affiche(m), "le": p(m["recu_le"]),
+            "extrait": pur.premiers_mots(rch.masquer_secrets(texte or ""), n)}
+
+
+def _du_titulaire(m):
+    return bool(m["de_titulaire"]) or m["emetteur"] in ("titulaire", "assistant", "assistant_presume")
+
+
+def _regles(con, ctx, moment, s):
+    toutes = services_rule.charger(con)
+    montrees, _ = rule.a_montrer(toutes, (moment,), sb.contexte_regles(con, s), ctx.maintenant(), len(toutes))
+    regles, reste = pur.couper([r for r, _ in montrees], pur.REGLES)
+    return {"regles": [sb._regle(r) for r in regles],
+            **({"regles_autres": _t("more_rules", n=reste, moment=moment)} if reste else {})}
+
+
+def _liste(cle, autres, lignes, texte, maximum=pur.LISTE):
+    gardees, reste = pur.couper(lignes, maximum)
+    return {**({cle: gardees} if gardees else {}), **({autres: _t(texte, n=reste)} if reste else {})}
+
+
+# ---------------------------------------------------------------- the day
+def _collecte(con, maintenant):
+    """When each source was last read to the end."""
+    depuis = temps.vers_utc_iso(temps.analyser(maintenant) - timedelta(days=JOURS_COLLECTE))
+    return [{"connecteur": x["connecteur"], "le": p(x["fin"])} for x in depot.tous(
+        con, "SELECT connecteur, MAX(fin) AS fin FROM passe WHERE mode<>'a_sec' AND erreurs IS NULL AND fin>? "
+             "GROUP BY connecteur ORDER BY fin DESC", (depuis,))]
+
+
+def _agenda(con, maintenant):
+    """The meetings of the day that are not over yet, the cancelled ones too."""
+    debut, fin = se.bornes_jour_paris(maintenant)
+    evs = sa.evenements_fenetre(con, maintenant, fin, annules=True)
+    heurts = {}
+    for c in ag.conflits([e for e in evs if not e["annule"]], sa.paires_liees(con)):
+        heurts.setdefault(c["a"]["id"], []).append(c["b"]["id"])
+        heurts.setdefault(c["b"]["id"], []).append(c["a"]["id"])
+    return [{"id": e["id"], "debut_paris": p(e["debut"]), "fin_paris": p(e["fin"]), "sujet": e["sujet"],
+             "organisateur": e["organisateur_nom"], "toute_journee": bool(e["toute_journee"]), "annule": bool(e["annule"]),
+             **({"bloc": True} if e["bloc"] else {}),
+             **({"en_conflit_avec": heurts[e["id"]]} if e["id"] in heurts else {})} for e in evs]
+
+
+def _suite_notee(con, ids):
+    """{"a_faire", "ticket"}: what was noted about these messages."""
+    marques, sortie = ",".join("?" * len(ids)), {}
+    for i in ids:
+        jid = services_suite.courante(con, i)
+        j = depot.un(con, "SELECT titre, ticket FROM journal WHERE id=?", (jid,)) if jid else None
+        if j:
+            sortie["a_faire"] = j["titre"]
+    t = depot.un(con, "SELECT ticket FROM journal WHERE ticket IS NOT NULL AND message_id IN (%s) ORDER BY id DESC LIMIT 1"
+                 % marques, ids) or depot.un(
+        con, "SELECT valeur AS ticket FROM lien WHERE objet_table='message' AND systeme IN ('tracker','forge') AND "
+             "objet_id IN (%s) ORDER BY id DESC LIMIT 1" % marques, ids)
+    if t:
+        sortie["ticket"] = t["ticket"]
+    return sortie
+
+
+def _point(con, c, canaux):
+    dernier = c["ids"][-1]
+    sortie = {"conversation": c["conversation"], "titre": c["titre"], "canal_type": c["canal_type"], "etat": c["etat"],
+              "urgence": c["urgence"], "messages": c["messages"], "dernier_message": _message(con, dernier, canaux)}
+    mot = depot.un(con, "SELECT m.id, m.recu_le FROM message m WHERE m.canal_id=? AND %s ORDER BY m.recu_le DESC, m.id DESC "
+                        "LIMIT 1" % services_echanges.COTE_TITULAIRE, (c["conversation"],))
+    if mot:
+        sortie["dernier_mot_titulaire"] = _message(con, mot["id"], canaux)
+    prop = depot.un(con, "SELECT id FROM proposition WHERE canal_id=? AND etat='ouverte' AND action='propose' "
+                         "ORDER BY id DESC LIMIT 1", (c["conversation"],))
+    if prop:
+        sortie["proposition"] = prop["id"]
+    return {**sortie, **_suite_notee(con, c["ids"])}
+
+
+def vue_jour(con, ctx):
+    maintenant, canaux = ctx.maintenant(), se._canaux(con)
+    paires = services_triage.liste(con)
+    v = se.vue_conversations(paires, canaux, len(paires), maintenant,
+                             dossiers=depot.tous(con, se.SQL_DOSSIERS_ATTENTE))
+    ouverts = [c for nom in (conv.A_TRAITER, conv.PREMIERS_CONTACTS, conv.A_CONFIRMER) for c in v[nom]]
+    points, reste = pur.couper(ouverts, pur.POINTS)
+    attente = se.a_traiter(con, {"attente_reponse": True}, ctx)["total"]
+    brouillons = depot.un(con, "SELECT COUNT(*) AS n FROM proposition WHERE etat='ouverte' AND action='propose'")["n"]
+    dossiers = depot.un(con, "SELECT COUNT(*) AS n FROM dossier WHERE etat IN ('ouvert','attente_titulaire','attente_tiers')")["n"]
+    lire = v["conversations"][conv.A_LIRE]
+    return {"vue": "today", "derniere_collecte": _collecte(con, maintenant),
+            **_liste("agenda", "agenda_autres", _agenda(con, maintenant), "more_meetings", pur.REUNIONS),
+            "points_total": len(ouverts), "points": [_point(con, c, canaux) for c in points],
+            **({"points_autres": _t("more_points", n=reste)} if reste else {}),
+            **_liste("dossiers", "dossiers_autres", v["dossiers"], "more_cases"),
+            **_liste("suites", "suites_autres", services_suite.vue(con, maintenant), "more_follow_ups"),
+            **_liste("clos_sans_reponse", "clos_autres", services_sans_reponse.vue(con, maintenant), "more_closed"),
+            "aussi": [_t(cle, n=n) for cle, n in (("awaiting", attente), ("drafts", brouillons), ("cases", dossiers),
+                                                   ("to_read", lire)) if n],
+            **_regles(con, ctx, "resuming", sb.situation(con))}
+
+
+# ---------------------------------------------------------------- a meeting
+def _echanges(con, pe, espace_id, proche, maintenant, vus, canaux):
+    depuis = temps.vers_utc_iso(temps.analyser(maintenant) - timedelta(
+        days=pur.JOURS_PROCHES if proche else pur.JOURS_AUTRES))
+    ids = [m["id"] for m in services_echanges.selection(con, pe, depuis, espace_id=espace_id)][-200:]
+    lignes = depot.tous(con, "SELECT m.id, m.recu_le, m.de_titulaire, m.emetteur, c.type FROM message m JOIN canal c ON "
+                             "c.id=m.canal_id WHERE m.id IN (%s) ORDER BY m.recu_le, m.id" % ",".join("?" * len(ids)), ids)
+    gardes = pur.derniers_echanges([dict(m, du_titulaire=_du_titulaire(m), direct=m["type"] == "chat_1a1")
+                                    for m in lignes], proche, depuis, vus)
+    vus.update(m["id"] for m in gardes)
+    return [_message(con, m["id"], canaux) for m in gardes]
+
+
+def vue_reunion(con, ctx, ref, sujet_id=None):
+    maintenant, canaux = ctx.maintenant(), se._canaux(con)
+    ev = sa.trouver_evenement(con, ref)
+    resume = sa.resume_evenement(ev, sa.decisions_en_cours(con))
+    presents = [x for x in sa.presents(con, ev) if not x["est_titulaire"]]
+    noms, reste_noms = pur.couper(presents, pur.PRESENTS)
+    sortie = {"vue": "meeting", "evenement": {k: resume[k] for k in (
+                  "id", "sujet", "debut_paris", "fin_paris", "annule", "organisateur", "reponse_titulaire", "decision")},
+              "presents": [{"nom": x["nom"], **({"reponse": x["reponse"]} if x["reponse"] else {}),
+                            **({"role": x["role"]} if x["role"] != "requis" else {})} for x in noms],
+              **({"presents_autres": _t("more_present", n=reste_noms)} if reste_noms else {})}
+    ids = [x["personne_id"] for x in presents if x["personne_id"] is not None]
+    s = sb.situation(con, ids, None, sujet_id, None, ev.get("espace_id"))
+    if sb.espace_incertain(con, s):
+        sortie["sans_echanges"] = _t("no_space")
+    else:
+        sortie.update(_personnes(con, ev, presents, ids, maintenant, canaux))
+    regles_s = dict(s, canal={"espace_id": ev.get("espace_id")})
+    return {**sortie, **_regles(con, ctx, "meeting", regles_s)}
+
+
+def _personnes(con, ev, presents, ids, maintenant, canaux):
+    ouverts = {}                    # what is open with each: the ids of their messages to handle, in this space
+    for m, e in services_triage.liste(con):
+        if m.get("auteur_personne_id") in ids and e["state"] in (triage.A_TRAITER, triage.A_CONFIRMER, triage.A_VALIDER) \
+                and (canaux.get(m["canal_id"]) or {}).get("espace_id") == ev.get("espace_id"):
+            ouverts.setdefault(m["auteur_personne_id"], []).append(m["id"])
+    organisateur = next((x["personne_id"] for x in presents if x["role"] == "organisateur"), None)
+    ordre = pur.ordre_presents(ids, organisateur, ouverts)
+    vus, fiches, reste = set(), [], []
+    for pid in ordre:
+        if len(fiches) == pur.PERSONNES:
+            reste.append(pid)
+            continue
+        pe = depot.un(con, "SELECT * FROM personne WHERE id=?", (pid,))
+        echanges = _echanges(con, pe, ev.get("espace_id"), pid == organisateur or len(presents) == 1, maintenant, vus, canaux)
+        dossiers = [{"id": d["id"], "titre": d["titre"]} for d in depot.tous(
+            con, "SELECT d.id, d.titre FROM dossier d JOIN dossier_personne x ON x.dossier_id=d.id WHERE x.personne_id=? "
+                 "AND d.etat IN ('ouvert','attente_titulaire','attente_tiers') ORDER BY d.id DESC LIMIT ?", (pid, pur.LISTE))]
+        fiches.append({"id": pid, "nom": pe["nom"], "slug": pe["slug"], **({"echanges": echanges} if echanges else {}),
+                       **({"ouverts": ouverts[pid]} if pid in ouverts else {}), **({"dossiers": dossiers} if dossiers else {})})
+    return {"personnes": fiches, **({"personnes_autres": _t("more_people", n=len(reste))} if reste else {})}
+
+
+# ---------------------------------------------------------------- the screen
+def _ligne_message(x):
+    return "     #%d %s, %s : %s" % (x["id"], x["auteur"], _court(x["le"]), x["extrait"])
+
+
+def _court(local):
+    """"2026-12-11T09:30+01:00" -> "11/12 09:30"."""
+    return "%s/%s %s" % (local[8:10], local[5:7], local[11:16]) if local else "-"
+
+
+def _section(lignes, cle, contenu, autres=None):
+    if contenu or autres:
+        lignes.append("── " + _t("section_" + cle))
+        lignes += contenu
+        if autres:
+            lignes.append("   " + autres)
+
+
+def texte(donnees, maintenant):
+    """The screen of the two views, or None for the other forms of `brief`."""
+    vue = donnees.get("vue")
+    if vue == "today":
+        return _texte_jour(donnees)
+    return _texte_reunion(donnees) if vue == "meeting" else None
+
+
+def _lignes_regles(d):
+    return ["   #%d %s" % (r["id"], r["texte"]) for r in d["regles"]]
+
+
+def _texte_jour(d):
+    lignes = [_t("collected", sources=", ".join("%s %s" % (x["connecteur"], _court(x["le"])) for x in d["derniere_collecte"]) or "-")]
+    agenda = []
+    for e in d.get("agenda", ()):
+        notes = [] if e.get("bloc") else [e["organisateur"] or "-"]
+        notes += [_t("cancelled")] if e["annule"] else []
+        notes += [_t("conflict", ids=", ".join(map(str, e["en_conflit_avec"])))] if e.get("en_conflit_avec") else []
+        notes += [] if e.get("bloc") or e["annule"] else [_t("prepare", id=e["id"])]
+        quand = _t("all_day") if e["toute_journee"] else "%s-%s" % (e["debut_paris"][11:16], e["fin_paris"][11:16])
+        agenda.append("   %s %s" % (quand, " · ".join([e["sujet"] or "-"] + notes)))
+    _section(lignes, "agenda", agenda, d.get("agenda_autres"))
+    points = []
+    for x in d["points"]:
+        points.append(" %s %s · %s%s" % ("!" if x["urgence"] == "immediate" else " ", x["titre"] or "#%d" % x["conversation"],
+                                         i18n.valeur(x["etat"]), _t("several", n=x["messages"]) if x["messages"] > 1 else ""))
+        points.append(_ligne_message(x["dernier_message"]))
+        if x.get("dernier_mot_titulaire"):
+            points.append(_ligne_message(x["dernier_mot_titulaire"]))
+        notes = [_t("draft", id=x["proposition"])] if x.get("proposition") else []
+        notes += [v for v in (x.get("a_faire"), x.get("ticket")) if v]
+        points += ["     → " + " · ".join(notes)] if notes else []
+    _section(lignes, "points", points, d.get("points_autres"))
+    _section(lignes, "dossiers", ["   #%d %s · %s" % (x["dossier"], x["titre"], i18n.valeur(x["dossier_etat"]))
+                                  for x in d.get("dossiers", ())], d.get("dossiers_autres"))
+    for cle, autres in (("suites", "suites_autres"), ("clos_sans_reponse", "clos_autres")):
+        _section(lignes, cle, ["   #%d %s · %s" % (x["message_id"], x["titre"] or x["auteur"], " · ".join(
+            v for v in (x.get("a_faire"), x.get("ticket"), _court(x.get("recu_paris") or x.get("relance_paris"))) if v))
+            for x in d.get(cle, ())], d.get(autres))
+    _section(lignes, "aussi", ["   " + x for x in d["aussi"]])
+    _section(lignes, "regles", _lignes_regles(d), d.get("regles_autres"))
+    return lignes
+
+
+def _texte_reunion(d):
+    e = d["evenement"]
+    lignes = ["%s · %s-%s · %s" % (e["sujet"], _court(e["debut_paris"]), e["fin_paris"][11:16], e["organisateur"] or "-")]
+    if e["annule"]:
+        lignes.append("! " + _t("cancelled"))
+    if e["reponse_titulaire"] and e["reponse_titulaire"] != "organizer":
+        lignes.append(_t("owner_answer", reponse=e["reponse_titulaire"]))
+    if e["decision"]:
+        lignes.append(_t("owner_decision", decision=e["decision"]["libelle"]))
+    _section(lignes, "presents", ["   " + ", ".join(x["nom"] + (" (%s)" % i18n.valeur(x["reponse"]) if x.get("reponse") else "")
+                                                  for x in d["presents"])] if d["presents"] else [], d.get("presents_autres"))
+    qui = []
+    for x in d.get("personnes", ()):
+        notes = [_t("open_with", ids=", ".join(map(str, x["ouverts"][-3:])), n=len(x["ouverts"]))] if x.get("ouverts") else []
+        notes += [_t("case", id=y["id"], titre=y["titre"]) for y in x.get("dossiers", ())]
+        if notes or x.get("echanges"):
+            qui.append("   " + " · ".join([x["nom"]] + notes))
+            qui += [_ligne_message(m) for m in x.get("echanges", ())]
+    _section(lignes, "echanges", qui, d.get("personnes_autres") or d.get("sans_echanges"))
+    _section(lignes, "regles", _lignes_regles(d), d.get("regles_autres"))
+    return lignes
