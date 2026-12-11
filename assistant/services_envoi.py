@@ -293,9 +293,12 @@ def marque_imposee(canal_type, marque):
     return "marquee" if canal_type == "notes" else marque
 
 
-def _mode(con, ctx, canal, message):
+def _mode(con, ctx, canal, message, reaction=False, declares=()):
+    """Mode of a message (or of a `reaction`) about `message`; `declares`: the topic its pre-flight declared."""
     sr.expirer_echus(con, ctx)
     mode = regles.resoudre_mode(sr.charger_matrice(con), sr.contexte_mode(con, canal, message))
+    if not reaction:
+        mode = sr.en_reponse(con, mode, canal, message, *declares)
     if canal["type"] == "conversation_mail":
         mode = regles.sans_marque_mail(mode)
     if marque_imposee(canal["type"], mode["marque"]) != mode["marque"]:
@@ -831,7 +834,8 @@ def cmd_envoyer(con, args, ctx):
         raise ErreurUsage(i18n.t("msg.services_envoi.empty_text"))
     exiger_reperes_message(texte, args.get("inline"))        # visum#113 : avant tout appel
 
-    mode = _mode(con, ctx, canal, message)
+    declare = sp.charger(con, args["preflight"]) if args.get("preflight") else None
+    mode = _mode(con, ctx, canal, message, declares=(declare["sujet_id"],) if declare else ())
     marque_defaut = mode["marque"]
     types_garde = _types_garde(con, canal["id"])
     surcharge, refus_marque, parole_marque = surcharge_marque(con, ctx, args, marque_defaut, types_garde, canal["type"])

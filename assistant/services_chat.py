@@ -275,7 +275,7 @@ def mode_personnes(con, ctx, canal, personnes, lecture=False):
     mode = regles.resoudre_mode(sr.charger_matrice(con, ctx.maintenant() if lecture else None), contexte)
     mode["explication"] = list(mode["explication"]) + [
         i18n.t("msg.services_chat.mode_first_message", noms=noms(personnes))]
-    return mode
+    return sr.en_reponse(con, mode, canal, None)
 
 
 def mode_personne(con, ctx, canal, personne, lecture=False):

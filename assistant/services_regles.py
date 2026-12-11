@@ -156,6 +156,23 @@ def contexte_mode(con, canal, message=None, sujet_id=None, personne_id=None, can
             "sujet_id": sujet_id, "interlocuteurs": inter}
 
 
+def en_reponse(con, mode, canal, message, *sujets):
+    """The mode of a MESSAGE (neither a reaction nor the calendar): `auto` only to answer someone, on an allowed topic;
+    otherwise a proposal, with why. `message`: the one it answers, or None. Read only."""
+    if mode["envoi"] != "auto" or not canal:
+        return mode
+    apres = False
+    if message is not None:
+        auteur = message.get("auteur_personne_id")
+        if auteur and (depot.un(con, "SELECT est_titulaire FROM personne WHERE id=?", (auteur,)) or {}).get("est_titulaire"):
+            message = dict(message, de_titulaire=1)
+        apres = bool(depot.un(con, """SELECT 1 AS n FROM message WHERE canal_id=:c AND recu_le>:le
+              AND (de_titulaire=1 OR emetteur IN ('titulaire','assistant','assistant_presume'))
+            UNION ALL SELECT 1 FROM envoi WHERE canal_id=:c AND type='message' AND simule=0 AND le>:le LIMIT 1""",
+                              {"c": canal["id"], "le": message["recu_le"]}))
+    return regles.sur_accord(mode, regles.obstacle_auto(mode, canal["type"], message, apres, *sujets), message)
+
+
 def candidats(con):
     """Chiffres de `v_candidats` avec noms (canal × personne × sujet). Q3 : aucune règle, aucun seuil."""
     return depot.tous(con, """
@@ -192,6 +209,11 @@ def cmd_mode_voir(con, args, ctx):
         ctx.avertir(i18n.t("msg.services_regles.no_conversation_given"))
     contexte = contexte_mode(con, canal, None, _id(sujet), _id(personne), args.get("canal_type"))
     mode = regles.resoudre_mode(charger_matrice(con, ctx.maintenant()), contexte)
+    if mode["envoi"] == "auto" and contexte["canal_type"] not in regles.SANS_CONDITION:
+        if mode["sans_sujet"]:
+            mode = regles.sur_accord(mode, "sans_sujet")
+        else:
+            mode["explication"].append(i18n.t("regles.auto_conditions"))
     return {"mode": mode, "contexte": contexte,
             "canal": canal and canal.get("titre"), "personne": personne and personne["nom"],
             "sujet": sujet and sujet["slug"]}
@@ -314,6 +336,8 @@ def cmd_mandat_poser(con, args, ctx):
             depot.inserer(con, "regle_mode", l, par=ctx.par, parole_id=parole_id, tracer=True)
         if parole_id:
             _activer(con, ctx, mid, parole_id, maintenant, i18n.t("msg.services_regles.set_on_owner_word"))
+    if _lignes_sans_sujet(con, mid):
+        ctx.avertir(i18n.m("msg.services_regles.auto_line_without_topic", id=mid))
     if args.get("engagement") and not parole_id:
         ctx.avertir(i18n.m("msg.services_regles.commitment_mandate_stays_proposed", id=mid))
     return {"mandat": _mandat_complet(con, mid), "actif": bool(parole_id)}
@@ -380,6 +404,39 @@ def _changer_etat(con, args, ctx, depart, arrivee, raison_defaut):
             _tracer_parole_notes(con, ctx, m["id"], parole_id)
             depot.ajouter_etat(con, "mandat_etat", "mandat_id", m["id"], arrivee, par=ctx.par,
                                raison=args.get("raison") or raison_defaut, parole_id=parole_id, le=maintenant)
+    return {"mandat": _mandat_complet(con, m["id"])}
+
+
+def _lignes_sans_sujet(con, mid):
+    """The automatic lines of a mandate that name no topic, the owner's notes and the calendar aside."""
+    return depot.tous(con, """SELECT r.* FROM regle_mode r LEFT JOIN canal c ON c.id=r.canal_id WHERE r.mandat_id=?
+        AND r.envoi='auto' AND r.sujet_id IS NULL AND COALESCE(c.type, r.canal_type, '') NOT IN ('notes','agenda')
+        ORDER BY r.id""", (mid,))
+
+
+def cmd_mandat_sujets(con, args, ctx):
+    """`mandate topics`: the topics a mandate answers on its own, added to its lines: its title, its words and its other
+    lines stay as they are."""
+    m = _mandat(con, args["id"])
+    if m["etat"] not in ("actif", "propose"):
+        raise ErreurUsage(i18n.t("msg.services_regles.mandate_bad_state", id=m["id"], etat=i18n.valeur(m["etat"]),
+                                 attendu="|".join(i18n.valeur(e) for e in ("actif", "propose"))), code="etat_conflit")
+    sujets = [trouver_sujet(con, s) for s in args["sujet"]]
+    modeles = _lignes_sans_sujet(con, m["id"]) or depot.tous(
+        con, "SELECT * FROM regle_mode WHERE mandat_id=? AND envoi='auto' AND sujet_id IS NOT NULL ORDER BY id", (m["id"],))
+    if not modeles:
+        raise ErreurUsage(i18n.t("msg.services_regles.no_auto_line", id=m["id"]))
+    parole_id = paroles.exiger(con, ctx, args.get("parole"))
+    portee = lambda l: tuple(l[k] for k in ("canal_id", "canal_type", "personne_id", "groupe_id", "compte_id", "espace_id", "outil"))
+    with depot.transaction(con):
+        _tracer_parole_notes(con, ctx, m["id"], parole_id)
+        deja = {(portee(l), l["sujet_id"]) for l in _lignes_mandat(con, m["id"])}
+        for l in modeles:
+            for s in sujets:
+                if (portee(l), s["id"]) not in deja:
+                    deja.add((portee(l), s["id"]))
+                    depot.inserer(con, "regle_mode", {**{k: v for k, v in l.items() if k not in ("id", "cree_le")},
+                                                      "sujet_id": s["id"]}, par=ctx.par, parole_id=parole_id, tracer=True)
     return {"mandat": _mandat_complet(con, m["id"])}
 
 
@@ -571,6 +628,9 @@ COMMANDES = [
      "args": [("id", {"type": int}), _PAROLE_REQ, ("--raison", {})], "fn": cmd_mandat_revoquer},
     {"nom": "mandat revoir", "aide": "monthly review: owner keeps an active mandate",
      "args": [("id", {"type": int}), _PAROLE_REQ, ("--remarque", {})], "fn": cmd_mandat_revoir},
+    {"nom": "mandat sujets", "aide": "add to a mandate the topics it answers on its own (owner's approval required); its words do not change",
+     "args": [("id", {"type": int}), ("--sujet", {"action": "append", "required": True, "help": "slug or id (repeatable)"}),
+              _PAROLE_REQ], "fn": cmd_mandat_sujets},
     {"nom": "mandat lister", "aide": "active and proposed mandates (--all: full history); flags due reviews",
      "args": [("--tous", {"action": "store_true"})], "fn": cmd_mandat_lister},
     {"nom": "mandat suggestions",

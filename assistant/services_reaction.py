@@ -44,7 +44,7 @@ def cmd_reagir(con, args, ctx):
     conn = se._connecteur()
     message, canal = se._message(con, args["message"])
 
-    mode = se._mode(con, ctx, canal, message)
+    mode = se._mode(con, ctx, canal, message, reaction=True)
     mandat = depot.un(con, "SELECT m.*, p.statut_verif AS parole_statut, p.source AS parole_source FROM mandat m "
                            "LEFT JOIN parole p ON p.id=m.parole_id WHERE m.id=?",
                       (mode["mandat_id"],)) if mode["mandat_id"] else None

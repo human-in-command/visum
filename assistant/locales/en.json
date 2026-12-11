@@ -1748,7 +1748,7 @@
   "grp.journal": "log: what was said and done",
   "grp.lien": "links between records: search",
   "grp.mail": "mail: search, thread, reply, forward, create",
-  "grp.mandat": "mandates: what the owner authorizes, under which conditions",
+  "grp.mandat": "mandates: what the owner authorizes, under which conditions (a message goes out alone only to answer someone, on an allowed topic)",
   "grp.message": "messages: search, show, qualify, sender",
   "grp.mode": "send mode: the rule matrix and what applies to a conversation",
   "grp.note": "free notes attached to records",
@@ -2218,5 +2218,16 @@
   "msg.agenda.called_off": "this meeting is noted as: {label}{reason} ({ref}). No answer may leave. If it is on after all, note what the owner says of it",
   "msg.services_agenda.called_off_is_a_note": "called_off is a fact the agent notes, not a decision of the owner: without --approval nor --source. What the owner decides is another choice (skip_without_reply, declining…)",
   "msg.services_agenda.effect_called_off": "your note: not a decision of the owner; no answer to the invitation may leave while it holds",
-  "msg.coffre.connection_refused": "connection refused by the provider since {le}: the owner must log in again with `{prog} connection {cible}`"
+  "msg.coffre.connection_refused": "connection refused by the provider since {le}: the owner must log in again with `{prog} connection {cible}`",
+  "regles.accord_proposer": "show the owner the text and wait for their agreement: `{prog} propose {id}`",
+  "regles.accord_proposer_personne": "show the owner the text and wait for their agreement: `{prog} propose`",
+  "regles.accord_personne_n_attend": "nobody asked for this message: {suite}",
+  "regles.accord_message_clos": "this message is closed, nobody is waiting for an answer: {suite}",
+  "regles.accord_deja_repondu": "someone on your side already wrote after this message: {suite}",
+  "regles.accord_sans_sujet": "this topic is not one that gets automatic answers (the owner can allow it: `{prog} mandate topics`): {suite}",
+  "regles.accord_sujet_a_dire": "the message and the pre-flight do not name the same allowed topic. If it is this one, `{prog} message qualify {id} --topic …` and the same `--topic` at the pre-flight; otherwise {suite}",
+  "regles.auto_conditions": "sent alone only to answer a message received and still open, on this topic; otherwise, with the owner's agreement",
+  "msg.services_regles.auto_line_without_topic": "mandate #{id}: an automatic line names no topic, so nothing goes out alone with it. With the owner's approval: `{prog} mandate topics {id} --topic …`",
+  "msg.services_regles.no_auto_line": "mandate #{id} has no automatic line to add a topic to",
+  "cmd.mandat sujets": "add to a mandate the topics it answers on its own (owner's approval required); its words do not change"
 }

@@ -138,6 +138,7 @@
 ## Mandates
 
 - An authorization exists only if the account holder says so: `visum mandate set … --approval "notes <id>"`.
+- **A message goes out alone only to answer someone, on an allowed topic**: show the text and wait for the agreement in every other case, text dictated by the account holder included. `visum mandate topics ID --topic T --approval …` adds a topic to a mandate.
 - The tool supplies the metrics (`mandate suggestions`, `register summary`); **suggesting** a mandate is the agent's judgment, and the account holder always confirms. Monthly review (`mandate review`).
 - Cut all automation at once: `visum auto suspend` (`auto resume` to resume).
 

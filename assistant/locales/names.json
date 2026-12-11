@@ -115,7 +115,8 @@
   "rattacher": "attach",
   "groupe": "group",
   "membre": "member",
-  "abandonner": "drop"
+  "abandonner": "drop",
+  "sujets": "topics"
  },
  "enum_keys": {
   "action": "action",
@@ -1430,7 +1431,8 @@
   "noms_proches": "similar_names",
   "automatiques_autres": "more_automated_senders",
   "rendez_vous_a_deux": "next_one_to_one",
-  "annulee_organisateur": "called_off"
+  "annulee_organisateur": "called_off",
+  "sur_accord": "on_agreement"
  },
  "options": {
   "--a-sec": "--dry-run",

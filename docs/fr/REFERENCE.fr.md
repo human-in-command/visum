@@ -128,7 +128,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 | **D'abord** (toute écriture) | `preflight open [--channel C, déduit de --message] --recipient P (répétable) --topic S --commitment yes\|no [--message ID] [--action message\|reaction\|mail\|agenda]`, `preflight confirm PF-N --text T [--seen …]`, `preflight show\|cancel\|list` ; `welcome [--short]` (entrée d'une session neuve) |
 | Mails | `preflight open --action mail --mail-operation forward\|reply\|create --to ADRESSE\|PERSONNE (répétable) [--cc …] [--attach F] [--inline NOM=CHEMIN] --topic S --commitment yes\|no [--message ID]`, `preflight confirm PF-N --text T --subject O [--attach F] [--inline NOM=CHEMIN]`, `mail forward\|reply --message ID [--to … --cc …]` / `mail create --to … --cc … --subject O`, chacun `(--text T \| --file F) [--subject O] [--attach F] [--inline NOM=CHEMIN] --preflight PF-N (--proposal ID \| --approval …) [--dry-run]` |
 | Répondre | `register note` (même sans action), `propose [--exact]` (vise le dernier message de la rafale), `propose --person P` / `send --person P` (premier message, chat à deux : voir plus bas), `proposal decide\|list\|show`, `proposal drop ID… [--messages closed\|to_reply] [--reason …]` (range un brouillon qui n'a plus lieu d'être : rien ne part, sans accord ; ses messages reviennent à traiter), `send --preflight PF-N [--inline NOM=CHEMIN] [--dry-run] [--mark]`, `react --message ID --reaction 👍 --preflight PF-N [--remove] [--approval …] [--dry-run]` (vraie réaction Teams, sans message : mêmes garde-fous qu'un envoi, `auto` = mandat actif, `proposition` = `--approval` du titulaire, `never` refuse ; ligne `send` de type `reaction`, ignorée par `report deliveries`) |
-| Règles | `mode show` (explique la ligne gagnante), `mode matrix`, `mandate set\|confirm\|refuse\|revoke\|review\|list\|suggestions`, `follow list\|set\|remove`, `auto suspend\|resume\|state`, `setting list\|set NAME VALUE\|reset NAME [--space S]` (plus bas), `phase`, `wakeup incoming state\|enable\|disable` (parole pour les deux derniers), `wakeup pace set\|list\|stop` (sans parole) |
+| Règles | `mode show` (explique la ligne gagnante), `mode matrix`, `mandate set\|topics\|confirm\|refuse\|revoke\|review\|list\|suggestions`, `follow list\|set\|remove`, `auto suspend\|resume\|state`, `setting list\|set NAME VALUE\|reset NAME [--space S]` (plus bas), `phase`, `wakeup incoming state\|enable\|disable` (parole pour les deux derniers), `wakeup pace set\|list\|stop` (sans parole) |
 | Bilans | `register show\|summary`, `candidates`, `report deliveries` |
 | Style du titulaire | `style import --file props.json [--dry-run]` (propositions d'analyse -> lignes `propose`, rejouable, rejets listés), `style seed` (depuis les faits `style_*`), `style to-validate` (texte prêt pour le pont de contrôle (`ask`)), `style validate ID --approval … [--correct champ=valeur]`, `style refuse ID --approval …`, `style list\|show\|resolve --person X [--channel Y\|--channel-type T] [--topic S]` (pre-flight : personne > groupe, sujet > tous, canal > type > tous ; `validation` = `valid`\|`not_validated`\|`none`). Table `owner_style` (versionnée) ; module pur `noyau/style.py` |
 | Router (qui gère ce sujet) | `route --person P`, `--topic S`, `--message ID` ou `--text "…"` : **données** seulement (routeur, dépôt, chemin, postes `order` 1 = principal puis replis, agent habituel `{role, address, thread}`, raison, `qualified`, mention « à qualifier », `out_of_scope` pour un annuaire externe), **jamais une commande de lancement**. `repo list\|show [--status]`, `repo qualify DEPOT --machine … --order … --path … --directory-name … --directory-listed 0\|1 --tool … --role … --address … --thread … --source reference_data\|stated_by_owner\|assumed [--approval]` (`stated_by_owner` exige la parole du titulaire ; sans `--source` : `assumed`), `repo complete [--dry-run]` (remplit depuis l'annuaire du routeur et les dossiers git de `[routage] dossiers`, sans rien inventer, rejouable, ne touche pas une ligne `stated_by_owner`), `routing coverage` (routeur actif ; sujets sans dépôt, dépôts sans poste / agent / sujet), `topic repo SUJET DEPOT --rank N --reason …`. Voir « Routage » plus bas |
@@ -239,6 +239,10 @@ bougé, envoi unique), pas contre un agent malveillant. Pour cela, activer `veri
   quand la matrice dit `marked` exige une parole du titulaire, et c'est interdit dans le canal automatique.
 - **Mandats** : seule façon d'ouvrir `auto`. Cycle `propose → actif → revoqué|expire|refusé`, activation par la parole du titulaire,
   pas de fin par défaut, revue mensuelle. Pas de règle fixe qui en fabrique : `mandate suggestions` donne des chiffres.
+  Un message ne part seul que pour répondre à quelqu'un, sur un sujet autorisé : il répond à un message (`--message`) reçu d'un
+  autre et encore ouvert, personne du côté du titulaire n'a écrit après lui, et la ligne du mandat nomme un sujet, le même sur le
+  message et au pre-flight. Sinon c'est une proposition, et le pre-flight dit pourquoi. `mandate topics ID --topic T --approval …`
+  ajoute des sujets à un mandat sans changer ses mots. Le chat de notes, les réactions et l'agenda ne sont pas concernés.
 - **Envoi** : interrupteur général, mode, proposition validée, parole du titulaire (déclarée par défaut ; avec
   `[approval] verify`, vérifiée : postérieure à la question, au fil du titulaire, non réutilisée), mandat actif sur une
   parole acceptée, membres relus à Graph à chaque envoi (un groupe sans
@@ -390,8 +394,8 @@ proposition validée ou mandat actif, marque, engagement, interrupteur, pre-flig
   compte, avec avertissement ; aucune identité : refus `nouveau_chat_impossible`). **Aucun appel Graph au pre-flight.**
 - `propose --person P --text … --judgment … --reason …` : proposition **sans message d'origine** (`message_id` NULL, canal = le
   chat connu ou le pseudo, qui doit exister : le pre-flight le prépare) ; aucune carte posée au titulaire (l'agent lui demande
-  sur son propre canal, puis `proposal decide`), `send --proposal ID --preflight PF-N` (`--dry-run` montre les appels prévus). Sous mandat seulement :
-  `send --person P --text … --preflight PF-N`.
+  sur son propre canal, puis `proposal decide`), `send --proposal ID --preflight PF-N` (`--dry-run` montre les appels prévus). Un premier message ne
+  répond à personne : il ne part jamais seul, même sous mandat.
 - **À l'envoi, chat pseudo** (`connecteur.envoyer_nouveau_chat`) : `POST /chats` oneOnOne (titulaire + P ; Graph rend le chat
   existant s'il y en a déjà un : **jamais de doublon**), le chat rendu doit être `oneOnOne`, membres relus (`GET /chats/{id}/members`) :
   exactement le titulaire et P, sinon **rien ne part** (`membre_inattendu`, réservation libérée) ; puis `POST /chats/{id}/messages`.
@@ -419,7 +423,6 @@ interrupteur, pre-flight consommé une fois, réservation avant l'écriture, auc
   `--conversation-title` (le `topic` Teams) est lié au pre-flight : l'envoi prend celui-là, jamais un autre.
 - `propose --person A --person B --text|--file … --judgment … --reason …`, `proposal decide`, puis
   `send --proposal ID --preflight PF-N` (`--dry-run` d'abord : membres, `topic`, appels prévus, `html_teams`, tailles).
-  Sous mandat seulement : `send --person A --person B --text … --preflight PF-N`.
 - **À l'envoi** (`connecteur.envoyer_nouveau_groupe`) : `POST /chats` group (titulaire et destinataires, tous `owner`, `topic` si
   donné) ; le chat rendu doit être `group` ; membres relus (`GET /chats/{id}/members`) : **exactement** le titulaire et chaque
   destinataire, une fois chacun, personne d'autre (règle pure `noyau.chat.ecart_membres_groupe`), sinon **rien ne part**

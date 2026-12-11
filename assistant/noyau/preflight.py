@@ -272,7 +272,7 @@ def assembler_alertes(mode, sujet, sujet_libre, personnes, dossiers, message, ac
     if mode.get("envoi") == "jamais":
         alerte("mode_jamais", "bloquant", i18n.t("preflight.alerte_mode_jamais"))
     elif mode.get("envoi") == "proposition":
-        alerte("validation_requise", "attention", i18n.t("preflight.alerte_validation_requise"))
+        alerte("validation_requise", "attention", mode.get("sur_accord") or i18n.t("preflight.alerte_validation_requise"))
     if auto_suspendu:
         alerte("auto_suspendu", "attention", i18n.t("preflight.alerte_auto_suspendu"))
     if sujet:
