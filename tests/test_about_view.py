@@ -27,6 +27,16 @@ class TestSaysIt(unittest.TestCase):
         self.assertTrue(dit("the Servex case"))
 
 
+class TestHyphen(unittest.TestCase):
+    def test_a_name_with_a_hyphen_is_whole(self):
+        nom, = rch.noms_composes("the FAR-IT project")
+        for texte in ("far-it", "a far it", "farit"):
+            self.assertTrue(nom.search(texte))
+        for texte in ("it is far", "far italy", "far from it"):
+            self.assertIsNone(nom.search(texte))
+        self.assertEqual(rch.noms_composes("Acme"), [])
+
+
 class TestReadable(unittest.TestCase):
     def test_padding_and_entities(self):
         self.assertEqual(rch.nettoyer(rch.lisible("&#8199; &#847; &#8199;Tom &amp; Jerry\u200b")), "Tom & Jerry")
