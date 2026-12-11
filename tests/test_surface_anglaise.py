@@ -12,6 +12,7 @@ from assistant import cli, i18n, paroles, sauvegarde, services_memoire, services
 from assistant.connecteurs import registre
 from assistant.connecteurs.demo import connecteur as demo_connecteur
 from assistant.erreurs import ErreurExterne, ErreurUsage
+from assistant.noyau import depot, regles
 
 RACINE = Path(__file__).resolve().parent.parent
 _COMMANDES = None

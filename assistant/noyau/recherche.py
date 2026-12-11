@@ -417,7 +417,7 @@ def ordonner(scores, limite, facteur=None):
 FACTEUR_AUTOMATE = 0.5
 
 
-# words that say nothing of what is looked for, without accents: French and English
+# fr-data: words that say nothing of what is looked for, without accents, French and English
 MOTS_VIDES = frozenset("""
 avec dans pour dont plus sont cette cela nous vous elle leur mais que qui quoi les des une est pas sur par aux ces ses mes
 nos son ont ete etait avait avoir etre fait faire moi toi lui eux tout tous toute toutes alors donc ils elles on je tu il
