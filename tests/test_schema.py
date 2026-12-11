@@ -16,6 +16,7 @@ from assistant.noyau import depot, schema
 # sha256 of the schema Visum 0.3.2 shipped (its `MIGRATIONS[1]`): MIGRATIONS[BASE] must stay that text, byte for byte.
 EMPREINTE_0_3_2 = "963068f56fc339d095c39dfcf25ebe2676e2e89a7aafaa170ac0ca8506a13d20"
 TABLES_AJOUTEES_APRES_0_3_2 = {"secret", "depot_poste", "depot_agent", "sujet_depot", "follow_rule", "personne_distincte", "rule", "rule_shown",
+                               "embedding_objet", "embedding_passage",
                                "rule_target", "wake_pace"}
 
 TABLES = {
@@ -60,6 +61,8 @@ TABLES = {
     'dossier_personne': ('id', 'cree_le', 'dossier_id', 'personne_id', 'role'),
     'embedding': ('id', 'cree_le', 'objet_table', 'objet_id', 'modele', 'dim', 'hash_texte', 'vecteur', 'maj_le'),
     'embedding_etat': ('cle', 'valeur', 'maj_le'),
+    'embedding_objet': ('objet_table', 'objet_id', 'modele', 'source', 'passages'),
+    'embedding_passage': ('id', 'objet_table', 'objet_id', 'modele', 'rang', 'hash_texte', 'vecteur'),
     'envoi': (
         'id', 'cree_le', 'proposition_id', 'message_id', 'canal_id', 'ref_message', 'mode', 'marque', 'mandat_id',
         'regle_mode_id', 'parole_id', 'taille', 'http', 'le', 'simule', 'type', 'evenement_id', 'operation',
@@ -197,7 +200,7 @@ TABLES = {
 }
 INDEX = (
     'agenda_lien_inv', 'agenda_lien_u', 'alias_norm', 'canal_compte', 'canal_espace', 'canal_membre_c',
-    'compte_espace', 'confiance_pers', 'depot_agent_depot', 'depot_poste_depot', 'embedding_modele', 'embedding_u',
+    'compte_espace', 'confiance_pers', 'depot_agent_depot', 'depot_poste_depot', 'embedding_modele', 'embedding_passage_u', 'embedding_u',
     'envoi_agenda_en_cours', 'envoi_agenda_evt', 'envoi_mail_cle', 'envoi_mail_en_cours', 'envoi_reel_unique',
     'envoi_ref', 'evenement_canal', 'evenement_espace', 'fait_pers', 'follow_rule_actives', 'fusion_personne_absorbe', 'historique_l',
     'identite_val', 'lien_objet', 'lien_valeur', 'message_canal', 'message_conv', 'message_destinataire_m',

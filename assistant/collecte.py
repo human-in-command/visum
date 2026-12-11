@@ -2066,7 +2066,7 @@ def executer(con, ctx, connecteur, notifieur, mode, a_sec=False, conversation=Tr
         from . import services_recherche
         restant = limite_s - (temps.analyser(horloge()) - temps.analyser(debut)).total_seconds()
         notes = bool((options or {}).get("seulement_notes"))
-        rapport["indexation"] = services_recherche.indexer_fin_de_passe(con, ctx, not notes, notes, restant)
+        rapport["indexation"] = services_recherche.indexer_fin_de_passe(con, ctx, not notes, restant)
     if a_sec or amorcage or not conversation or rapport.get("erreur"):
         return rapport
     pause = ctx.conf.getint("collecte", "conversation_secondes")

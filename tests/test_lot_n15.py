@@ -89,11 +89,10 @@ class TestIndexation(unittest.TestCase):
         self.assertEqual(rch.budget_restant(None, 30), float("inf"))
 
     def test_budget_de_passe(self):
-        self.assertEqual(rch.budget_passe(True, False, 20, 100), 20)
-        self.assertEqual(rch.budget_passe(True, False, 20, 7), 7)
-        self.assertEqual(rch.budget_passe(False, False, 20, 100), 0)         # hors créneau : rien
-        self.assertEqual(rch.budget_passe(False, True, 20, 100), 5)          # hors créneau, chat de notes : petit budget
-        self.assertEqual(rch.budget_passe(True, False, 20, -3), 0)
+        self.assertEqual(rch.budget_passe(True, 20, 100), 20)
+        self.assertEqual(rch.budget_passe(True, 20, 7), 7)
+        self.assertEqual(rch.budget_passe(False, 20, 100), 5)                # hors créneau : un petit budget
+        self.assertEqual(rch.budget_passe(True, 20, -3), 0)
 
 
 class TestVecteurs(unittest.TestCase):

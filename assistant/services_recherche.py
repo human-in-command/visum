@@ -4,11 +4,12 @@
 INDICATIF : la recherche ne décide rien et ne bloque jamais. Les vecteurs (table `embedding`, migration 13) sont calculés par
 un processus enfant éphémère (voir embeddings.py), à la fin de chaque passe de collecte (`indexer`, budget borné) ou à la
 main. Une donnée écrite par la CLI (rule ajouter, note ajouter, personne fait…) est reprise à la passe
-suivante (hash du texte indexé) : pas de hook synchrone. Les règles pures vivent dans noyau/recherche.py.
+suivante (hash du texte indexé), ou par la recherche elle-même (`_nouveautes`). Les règles pures vivent dans noyau/recherche.py.
 """
 import json
 import os
 import re
+import sqlite3
 import time
 
 from . import embeddings as emb, i18n, services_collecte
@@ -20,6 +21,8 @@ from .services_memoire import apercu, p
 DELAI_REPRISE_S = 15 * 60          # après un échec du moteur, la collecte n'insiste pas avant ce délai
 EXTRAIT = 200
 AVANT_MASQUE = 2000                # caractères de la source masqués avant la troncature de l'extrait (un secret coupé ne fuit pas)
+PASSAGE = 350                      # the passage shown as the excerpt
+SEPARE = "\u2029"
 CANDIDATS = 60                     # taille de chaque classement avant fusion
 
 
@@ -52,16 +55,18 @@ def _faits(con, personne_id):
         (personne_id,))]
 
 
-def documents(con, types=None, seulement_notes=False):
-    """Tous les documents indexables (liste de dicts {table, id, texte, hash}), non-messages d'abord, messages du plus
-    récent au plus ancien. `seulement_notes` : les seuls messages des canaux de type `notes`."""
+def documents(con, types=None):
+    """Tous les documents indexables (voir `rch.document`), non-messages d'abord, messages du plus récent au plus ancien.
+
+    Left out on purpose: `decision` and `lecon` (every one of them is a rule now), and the proposals that were sent and
+    collected (the message is there)."""
     types = set(types or rch.TYPES)
     docs = []
 
     def ajouter(d):
         if d:
             docs.append(d)
-    if "personne" in types and not seulement_notes:
+    if "personne" in types:
         v = {r["personne_id"]: r for r in depot.tous(con, "SELECT personne_id, fonction, organisation, confiance FROM v_index")}
         par = {k: {} for k in ("notes", "sujets", "rels", "faits", "alias", "groupes", "dossiers")}
         for r in depot.tous(con, "SELECT objet_id, texte FROM note WHERE objet_table='personne' AND valide_au IS NULL ORDER BY id"):
@@ -92,25 +97,32 @@ def documents(con, types=None, seulement_notes=False):
                                       "faits": par["faits"].get(i), "notes": par["notes"].get(i), "sujets": par["sujets"].get(i),
                                       "relations": par["rels"].get(i), "groupes": par["groupes"].get(i),
                                       "dossiers": par["dossiers"].get(i), "confiance": x.get("confiance")}))
-    if "sujet" in types and not seulement_notes:
+    if "sujet" in types:
         for r in depot.tous(con, "SELECT id, libelle, mots_cles FROM sujet ORDER BY id"):
             ajouter(rch.doc_sujet(r))
-    if "dossier" in types and not seulement_notes:
+    if "dossier" in types:
         for r in depot.tous(con, "SELECT d.id, d.titre, s.libelle AS sujet_libelle FROM dossier d LEFT JOIN sujet s ON s.id=d.sujet_id ORDER BY d.id"):
             ajouter(rch.doc_dossier(r))
-    if "rule" in types and not seulement_notes:
+    if "rule" in types:
         for r in depot.tous(con, "SELECT id, texte FROM rule WHERE retiree_le IS NULL AND (fin_le IS NULL OR fin_le>?) "
                                 "ORDER BY id", (depot.maintenant(),)):
             ajouter(rch.doc_rule(r))
-    if "note" in types and not seulement_notes:
+    if "note" in types:
         for r in depot.tous(con, "SELECT id, texte FROM note WHERE valide_au IS NULL ORDER BY id"):
             ajouter(rch.doc_note(r))
-    if "evenement" in types and not seulement_notes:
+    if "journal" in types:
+        for r in depot.tous(con, "SELECT id, titre, texte FROM journal ORDER BY id"):
+            ajouter(rch.doc_journal(r))
+    if "proposition" in types:
+        for r in depot.tous(con, """SELECT id, destinataires, texte FROM proposition p WHERE texte IS NOT NULL AND action<>'rien'
+                AND NOT EXISTS (SELECT 1 FROM envoi e JOIN message m ON m.ref_message=e.ref_message AND m.canal_id=e.canal_id
+                                WHERE e.proposition_id=p.id AND e.simule=0) ORDER BY id"""):
+            ajouter(rch.doc_proposition(r))
+    if "evenement" in types:
         for r in depot.tous(con, "SELECT id, sujet, organisateur_nom FROM evenement WHERE annule=0 ORDER BY id"):
             ajouter(rch.doc_evenement(r))
     if "message" in types:
-        filtre = " JOIN canal c ON c.id=m.canal_id WHERE c.type='notes'" if seulement_notes else ""
-        for r in con.execute("SELECT m.id, m.objet, m.corps_texte FROM message m%s ORDER BY m.recu_le DESC, m.id DESC" % filtre):
+        for r in con.execute("SELECT m.id, m.objet, m.corps_texte FROM message m ORDER BY m.recu_le DESC, m.id DESC"):
             ajouter(rch.doc_message(r))
     return docs
 
@@ -121,6 +133,28 @@ def _existants(con, modele, tables=None):
         sql += " AND objet_table IN (%s)" % ",".join("?" * len(tables))
         params += list(tables)
     return {(r["objet_table"], r["objet_id"]): r["hash_texte"] for r in con.execute(sql, params)}
+
+
+def _decoupes(con, modele):
+    """{(table, id): which text its passages were made from}."""
+    return {(r["objet_table"], r["objet_id"]): r["source"] for r in con.execute(
+        "SELECT objet_table, objet_id, source FROM embedding_objet WHERE modele=?", (modele,))}
+
+
+def _a_jour(d, decoupes):
+    return decoupes.get((d["table"], d["id"])) == d["source"]
+
+
+def _lisible(con, d):
+    """The document without the quoted end of a mail that repeats an earlier one: those words have their own vectors."""
+    if d["table"] != "message":
+        return d
+    m = depot.un(con, "SELECT m.id, m.canal_id, m.objet, m.corps_texte, m.recu_le, c.type FROM message m "
+                      "JOIN canal c ON c.id=m.canal_id WHERE m.id=?", (d["id"],))
+    if not m:
+        return d
+    from . import services_etat
+    return dict(d, corps=services_etat.corps_lisible(con, m, {"type": m["type"]})["corps_texte"] or "")
 
 
 # ====================================================================== état
@@ -139,6 +173,9 @@ def compter(con, reglages):
     docs = documents(con)
     existants = _existants(con, reglages.modele)
     a_faire, comptes, orphelins = rch.plan_indexation(docs, existants)
+    decoupes = _decoupes(con, reglages.modele)
+    vus = {(d["table"], d["id"]) for d in a_faire}
+    a_decouper = sum(1 for d in docs if (d["table"], d["id"]) not in vus and not _a_jour(d, decoupes))
     par_type = {}
     for d in docs:
         t = par_type.setdefault(d["table"], {"documents": 0, "indexes": 0, "en_attente": 0})
@@ -148,11 +185,12 @@ def compter(con, reglages):
     for t in par_type.values():
         t["indexes"] = t["documents"] - t["en_attente"]
     return {"par_type": par_type, "documents": len(docs), "indexes": len(docs) - len(a_faire),
-            "en_attente": len(a_faire), "modifies": comptes["modifie"], "orphelins": len(orphelins)}
+            "en_attente": len(a_faire), "modifies": comptes["modifie"], "orphelins": len(orphelins),
+            "a_decouper": a_decouper}
 
 
 # ====================================================================== indexation
-def indexer(con, reglages, budget_s=None, lot=None, tout=False, a_sec=False, seulement_notes=False, moteur=None,
+def indexer(con, reglages, budget_s=None, lot=None, tout=False, a_sec=False, moteur=None,
             horloge=time.monotonic, dormir=time.sleep, maintenant=None, forcer=False):
     """Indexe les documents nouveaux ou modifiés, par lots, dans le budget. NE LÈVE JAMAIS à cause du moteur : un moteur
     absent ou en échec reporte l'indexation (rapport `reporte` + raison). `budget_s` None avec `tout` : sans limite.
@@ -170,36 +208,42 @@ def indexer(con, reglages, budget_s=None, lot=None, tout=False, a_sec=False, seu
             (temps.analyser(maintenant) - temps.analyser(quand)).total_seconds() < DELAI_REPRISE_S:
         return dict(rapport, reporte=True, raison=i18n.t("msg.services_recherche.recent_failure",
                                                              detail=echec.get("raison", "")[:120]))
-    docs = documents(con, seulement_notes=seulement_notes)
-    existants = _existants(con, reglages.modele, ["message"] if seulement_notes else None)
+    docs = documents(con)
+    existants = _existants(con, reglages.modele)
     a_faire, comptes, orphelins = rch.plan_indexation(docs, existants)
+    decoupes = _decoupes(con, reglages.modele)
+    tetes = {(d["table"], d["id"]) for d in a_faire}
+    a_decouper = [d for d in docs if (d["table"], d["id"]) not in tetes and not _a_jour(d, decoupes)]
     rapport.update({"documents": len(docs), "nouveaux": comptes["nouveau"], "modifies": comptes["modifie"],
-                    "inchanges": comptes["inchange"], "orphelins": len(orphelins), "en_attente_avant": len(a_faire)})
+                    "inchanges": comptes["inchange"], "orphelins": len(orphelins), "en_attente_avant": len(a_faire), "a_decouper_avant": len(a_decouper)})
     if a_sec:
         return dict(rapport, a_sec=True)
-    if orphelins and not seulement_notes:
+    perdus = sorted(set(orphelins) | set(decoupes) - {(d["table"], d["id"]) for d in docs})
+    if perdus:
         with depot.transaction(con):
-            con.executemany("DELETE FROM embedding WHERE modele=? AND objet_table=? AND objet_id=?",
-                            [(reglages.modele, t, i) for t, i in orphelins])
-    if not a_faire:
+            for table in ("embedding", "embedding_passage", "embedding_objet"):
+                con.executemany("DELETE FROM %s WHERE modele=? AND objet_table=? AND objet_id=?" % table,
+                                [(reglages.modele, t, i) for t, i in perdus])
+    if not a_faire and not a_decouper:
         return rapport
     fabrique = moteur or (lambda r: emb.Moteur(r))
-    fait = 0
+    fait = decoupe = 0
+    reste = lambda: rch.budget_restant(budget_s, horloge() - debut)
     try:
         with fabrique(reglages) as m:
-            for morceau in rch.decouper_lots(a_faire, lot):
-                if rch.budget_restant(budget_s, horloge() - debut) <= 0:
+            for morceau in rch.decouper_lots(a_faire, lot):     # what has no vector yet comes first
+                if reste() <= 0:
                     break
-                vecs = m.embarquer([d["texte"] for d in morceau], "document")
-                with depot.transaction(con):
-                    for d, v in zip(morceau, vecs):
-                        con.execute("""INSERT INTO embedding (objet_table, objet_id, modele, dim, hash_texte, vecteur, maj_le)
-                            VALUES (?,?,?,?,?,?,?) ON CONFLICT(objet_table, objet_id, modele) DO UPDATE SET dim=excluded.dim,
-                            hash_texte=excluded.hash_texte, vecteur=excluded.vecteur, maj_le=excluded.maj_le""",
-                                    (d["table"], d["id"], reglages.modele, len(v), d["hash"], rch.vers_octets(v), maintenant))
+                _ecrire_tetes(con, reglages, morceau, m.embarquer([d["texte"] for d in morceau], "document"), maintenant)
                 fait += len(morceau)
                 if reglages.pause_ms:
                     dormir(reglages.pause_ms / 1000.0)
+            for morceau in _lots_de_passages(con, (d for d in a_faire[:fait] + (a_decouper if fait == len(a_faire) else [])
+                                                   if not _a_jour(d, decoupes)), lot):
+                if reste() <= 0:
+                    break
+                _decouper_lot(con, reglages, m, morceau, lot, dormir)
+                decoupe += len(morceau)
             rapport["rss_ko"] = getattr(getattr(m, "proc", None), "rss_ko", lambda: None)()
     except emb.ErreurMoteur as e:
         rapport.update(reporte=True, raison=str(e)[:300])
@@ -214,7 +258,7 @@ def indexer(con, reglages, budget_s=None, lot=None, tout=False, a_sec=False, seu
         con.execute("DELETE FROM embedding_etat WHERE cle IN ('dernier_echec','non_installe')")
     duree = horloge() - debut
     rapport.update(indexes_cette_passe=fait, duree_s=round(duree, 2), debit_par_s=round(fait / duree, 2) if duree > 0 and fait else None,
-                   en_attente_apres=len(a_faire) - fait)
+                   en_attente_apres=len(a_faire) - fait, decoupes_cette_passe=decoupe)
     if fait:
         _poser_etat(con, "dernier_lot", {"le": maintenant, "documents": fait, "duree_s": rapport["duree_s"],
                                          "debit_par_s": rapport["debit_par_s"], "en_attente_apres": rapport["en_attente_apres"]},
@@ -222,14 +266,71 @@ def indexer(con, reglages, budget_s=None, lot=None, tout=False, a_sec=False, seu
     return rapport
 
 
-def indexer_fin_de_passe(con, ctx, dans_creneau, seulement_notes, restant_s, **kw):
+def _ecrire_tetes(con, reglages, docs, vecteurs, maintenant):
+    with depot.transaction(con):
+        for d, v in zip(docs, vecteurs):
+            con.execute("""INSERT INTO embedding (objet_table, objet_id, modele, dim, hash_texte, vecteur, maj_le)
+                VALUES (?,?,?,?,?,?,?) ON CONFLICT(objet_table, objet_id, modele) DO UPDATE SET dim=excluded.dim,
+                hash_texte=excluded.hash_texte, vecteur=excluded.vecteur, maj_le=excluded.maj_le""",
+                        (d["table"], d["id"], reglages.modele, len(v), d["hash"], rch.vers_octets(v), maintenant))
+
+
+OBJETS_PAR_LOT = 200        # objects without passages written together, at most
+
+
+def _lots_de_passages(con, docs, lot):
+    """Groups of (document, passages) that make about one batch for the model. Read as they go: nothing waits."""
+    groupe, n = [], 0
+    for d in docs:
+        ps = rch.passages_de(_lisible(con, d))
+        groupe.append((d, ps))
+        n += len(ps)
+        if n >= lot or len(groupe) >= OBJETS_PAR_LOT:
+            yield groupe
+            groupe, n = [], 0
+    if groupe:
+        yield groupe
+
+
+def _decouper_lot(con, reglages, m, groupe, lot, dormir=None):
+    """Writes the passages of these documents, each document whole: a stop loses nothing but the group at hand. The
+    vector of a passage that did not change is kept."""
+    textes = {}
+    for d, ps in groupe:
+        for x in ps:
+            t = rch.texte_passage(d, x)
+            textes[rch.hash_texte(t)] = t
+    vecteurs = {}
+    for d, ps in groupe:
+        for r in con.execute("SELECT hash_texte, vecteur FROM embedding_passage WHERE modele=? AND objet_table=? AND "
+                             "objet_id=?", (reglages.modele, d["table"], d["id"])):
+            if r["hash_texte"] in textes:
+                vecteurs[r["hash_texte"]] = r["vecteur"]
+    manque = sorted((h for h in textes if h not in vecteurs), key=lambda h: len(textes[h]))      # alike lengths together
+    for morceau in rch.decouper_lots(manque, lot):
+        for h, v in zip(morceau, m.embarquer([textes[h] for h in morceau], "document")):
+            vecteurs[h] = rch.vers_octets(v)
+        if dormir and reglages.pause_ms:
+            dormir(reglages.pause_ms / 1000.0)
+    with depot.transaction(con):
+        for d, ps in groupe:
+            cle = (reglages.modele, d["table"], d["id"])
+            con.execute("DELETE FROM embedding_passage WHERE modele=? AND objet_table=? AND objet_id=?", cle)
+            hs = [rch.hash_texte(rch.texte_passage(d, x)) for x in ps]
+            con.executemany("INSERT INTO embedding_passage (modele, objet_table, objet_id, rang, hash_texte, vecteur) "
+                            "VALUES (?,?,?,?,?,?)", [cle + (i, h, vecteurs[h]) for i, h in enumerate(hs)])
+            con.execute("INSERT OR REPLACE INTO embedding_objet (modele, objet_table, objet_id, source, passages) "
+                        "VALUES (?,?,?,?,?)", cle + (d["source"], len(ps)))
+
+
+def indexer_fin_de_passe(con, ctx, dans_creneau, restant_s, **kw):
     """Appelée par la collecte après le commit du lot. Ne lève jamais."""
     try:
         r = emb.Reglages(ctx.conf)
-        budget = rch.budget_passe(dans_creneau, seulement_notes, r.budget_passe_s, restant_s)
+        budget = rch.budget_passe(dans_creneau, r.budget_passe_s, restant_s)
         if budget <= 0:
             return {"saute": True}
-        return indexer(con, r, budget_s=budget, seulement_notes=seulement_notes and not dans_creneau, **kw)
+        return indexer(con, r, budget_s=budget, **kw)
     except Exception as e:                                                  # noqa: BLE001 : la collecte n'échoue jamais pour ça
         return {"reporte": True, "raison": "%s: %s" % (type(e).__name__, str(e)[:200])}
 
@@ -257,8 +358,16 @@ def _ensemble_filtre(con, types, depuis, personne_id):
         sans_date["rule"] = "SELECT rule_id FROM rule_target WHERE personne_id=%d"
         sans_date["dossier"] = "SELECT dossier_id FROM dossier_personne WHERE personne_id=%d"
         sans_date["sujet"] = "SELECT sujet_id FROM personne_sujet WHERE personne_id=%d AND valide_au IS NULL"
+    for t, date, qui in (("journal", "le", "personne_id=%d OR id IN (SELECT journal_id FROM journal_personne WHERE personne_id=%d)"),
+                         ("proposition", "cree_le", "message_id IN (SELECT id FROM message WHERE auteur_personne_id=%d) OR "
+                          "canal_id IN (SELECT canal_id FROM canal_membre WHERE personne_id=%d)")):
+        if t in types:
+            cond = (["%s>=?" % date] if depuis else []) + (["(%s)" % qui.replace("%d", str(int(personne_id)))]
+                                                           if personne_id is not None else [])
+            ok[t] = {r[0] for r in con.execute("SELECT id FROM %s WHERE %s" % (t, " AND ".join(cond)),
+                                               [depuis] if depuis else [])}
     for t in types:
-        if t == "message":
+        if t in ("message", "journal", "proposition"):
             continue
         if depuis and t in ("personne", "sujet"):
             ok[t] = set()                      # pas de date : exclus quand on filtre par date
@@ -284,14 +393,14 @@ def _lexical(con, texte, filtre_ids, automates=frozenset()):
     return cles[:CANDIDATS]
 
 
-def _lexical_fiches(con, texte, types, ok, exclure):
+def _lexical_fiches(texte, fiches, ok, exclure):
     """Classement lexical (mots de la requête dans le texte indexé) des fiches : personnes, sujets, dossiers, règles,
     notes, événements. Le texte d'une fiche est long et le petit modèle dilue un mot unique (« famille ») : les mots exacts
     compensent. Pas d'index : ces documents sont peu nombreux."""
     mots = rch.mots_utiles(texte)
-    if not mots or not types:
+    if not mots or not fiches:
         return []
-    docs = [((d["table"], d["id"]), d["texte"]) for d in documents(con, types=types)
+    docs = [((d["table"], d["id"]), rch.texte_entier(d)) for d in fiches
             if (d["table"], d["id"]) not in exclure and (not ok or d["id"] in ok.get(d["table"], ()))]
     return rch.classer_lexical(mots, docs, CANDIDATS)
 
@@ -338,11 +447,77 @@ def _meta(con, table, oid):
             if len(x) == 1:
                 meta.update(personne=x[0]["nom"], personne_id=x[0]["id"])
         return meta
+    if table == "journal":
+        r = depot.un(con, "SELECT * FROM journal WHERE id=?", (oid,))
+        return r and {"date": p(r["le"]), "extrait": extrait(" · ".join(x for x in (r["titre"], r["texte"]) if x)),
+                      "lien": "log list", "personne_id": r["personne_id"]}
+    if table == "proposition":
+        r = depot.un(con, "SELECT p.*, (SELECT reponse FROM reponse_titulaire WHERE proposition_id=p.id ORDER BY id DESC "
+                          "LIMIT 1) AS reponse FROM proposition p WHERE id=?", (oid,))
+        return r and {"date": p(r["cree_le"]), "personne": r["destinataires"], "etat": r["etat"], "reponse": r["reponse"],
+                      "extrait": extrait(r["texte"]), "lien": "proposal show %d" % oid}
     if table == "evenement":
         r = depot.un(con, "SELECT * FROM evenement WHERE id=?", (oid,))
         return r and {"date": p(r["debut"]), "personne": r["organisateur_nom"],
                       "extrait": extrait(r["sujet"]), "lien": "agenda list"}
     return None
+
+
+def _extrait_passage(con, cle, rang, fiches):
+    """The passage of this object that answers best, its secrets hidden, or None. A label may end the passage before
+    ("password:") and its value start this one: both are read together to hide it."""
+    if cle[0] == "message":
+        r = depot.un(con, "SELECT id, objet, corps_texte FROM message WHERE id=?", (cle[1],))
+        doc = rch.doc_message(r) if r else None
+        doc = _lisible(con, doc) if doc else None
+    else:
+        doc = fiches.get(cle)
+    ps = rch.passages_de(doc) if doc else []
+    if rang is None or rang >= len(ps):
+        return None
+    avant = ps[rang - 1] if rang else ""
+    return apercu(rch.masquer_secrets(avant + SEPARE + ps[rang]).split(SEPARE, 1)[-1], PASSAGE)
+
+
+NOUVEAUTES = 24             # passages a search makes by itself, at most
+NOUVEAUTES_S = 1.0          # and no longer than that
+
+
+def _nouveautes(con, reglages, m, fiches, types):
+    """[(key, None, vector)] of the little things written since the last indexing, made here while the engine is open: a
+    rule or a note can be found at once. A few, quickly, kept if the database can be written: it never fails a search."""
+    sortie = []
+    try:
+        t0, existants = time.monotonic(), _existants(con, reglages.modele)
+        docs = [d for d in fiches if existants.get((d["table"], d["id"])) != d["hash"]]
+        if "message" in types:
+            docs += [d for d in (rch.doc_message(r) for r in con.execute(
+                "SELECT m.id, m.objet, m.corps_texte FROM message m WHERE NOT EXISTS (SELECT 1 FROM embedding e WHERE "
+                "e.objet_table='message' AND e.objet_id=m.id AND e.modele=?) ORDER BY m.id DESC LIMIT ?",
+                (reglages.modele, NOUVEAUTES))) if d]
+        for morceau in rch.decouper_lots(docs[:NOUVEAUTES], reglages.lot):
+            if time.monotonic() - t0 > NOUVEAUTES_S:
+                break
+            vecs = m.embarquer([d["texte"] for d in morceau], "document")
+            sortie += [((d["table"], d["id"]), None, rch.vers_octets(v)) for d, v in zip(morceau, vecs)]
+            _garder(con, reglages, morceau, vecs)
+    except Exception:                                                       # noqa: BLE001 : a search never fails for this
+        pass
+    return sortie
+
+
+def _garder(con, reglages, docs, vecteurs):
+    """Keeps these vectors, unless the database is busy or read-only: the next indexing makes them."""
+    if con.in_transaction:
+        return
+    attente = con.execute("PRAGMA busy_timeout").fetchone()[0]
+    try:
+        con.execute("PRAGMA busy_timeout=100")
+        _ecrire_tetes(con, reglages, docs, vecteurs, depot.maintenant())
+    except sqlite3.Error:
+        pass
+    finally:
+        con.execute("PRAGMA busy_timeout=%d" % attente)
 
 
 def _interlocuteurs(con, meta):
@@ -369,7 +544,8 @@ def chercher(con, reglages, texte, types=None, limite=10, depuis=None, personne_
     if not rch.nettoyer(texte):
         raise ErreurUsage(i18n.t("msg.services_recherche.empty_query"))
     t0 = time.monotonic()
-    q, panne = None, None
+    q, panne, neuves = None, None, []
+    fiches = documents(con, types=set(types) - {"message"})
     try:
         n = depot.un(con, "SELECT COUNT(*) AS n FROM embedding WHERE modele=?", (reglages.modele,))["n"]
         if n == 0:
@@ -377,6 +553,7 @@ def chercher(con, reglages, texte, types=None, limite=10, depuis=None, personne_
         fabrique = moteur or (lambda r: emb.Moteur(r))
         with fabrique(reglages) as m:
             q = m.embarquer([texte[:rch.MAX_CHARS]], "requete")[0]
+            neuves = _nouveautes(con, reglages, m, fiches, types)
     except emb.ErreurMoteur as e:
         if not repli_lexical:
             raise
@@ -384,32 +561,37 @@ def chercher(con, reglages, texte, types=None, limite=10, depuis=None, personne_
     t_requete = time.monotonic() - t0
     ok = _ensemble_filtre(con, set(types), depuis, personne_id)
     marques = ",".join("?" * len(types))
-    lignes = [] if q is None else con.execute(
-        "SELECT objet_table, objet_id, vecteur FROM embedding WHERE modele=? AND objet_table IN (%s)" % marques,
-        [reglages.modele] + types)
+    admis = lambda cle: (not ok or cle[1] in ok.get(cle[0], ())) and cle not in exclure
+    frais = {c for c, _, _ in neuves}
+    lignes = [] if q is None else [x for x in neuves if admis(x[0])]
     t1 = time.monotonic()
     auto = set() if avec_automates or "message" not in types else ids_automates(con)
     facteur = (lambda cle: rch.FACTEUR_AUTOMATE if cle[0] == "message" and cle[1] in auto else 1.0) if auto else None
-    cands = [((r[0], r[1]), r[2]) for r in lignes if (not ok or r[1] in ok.get(r[0], ())) and (r[0], r[1]) not in exclure]
+    if q is not None:
+        for sql in ("SELECT objet_table, objet_id, NULL, vecteur FROM embedding WHERE modele=? AND objet_table IN (%s)",
+                    "SELECT objet_table, objet_id, rang, vecteur FROM embedding_passage WHERE modele=? AND objet_table IN (%s)"):
+            lignes += [((r[0], r[1]), r[2], r[3]) for r in con.execute(sql % marques, [reglages.modele] + types)
+                       if admis((r[0], r[1])) and (r[0], r[1]) not in frais]
+    tous, rangs = rch.meilleurs(q, lignes) if q is not None else ({}, {})      # the best passage speaks for the object
     # deux classements sémantiques : les messages (très nombreux, courts, cosinus plus hauts) et les fiches (personnes, sujets,
     # dossiers, règles, notes, événements), fusionnés ensuite : sinon la meilleure fiche est noyée sous les messages.
-    sem_msg = rch.classer(q, (c for c in cands if c[0][0] == "message"), CANDIDATS, facteur)
+    sem_msg = rch.ordonner({c: s for c, s in tous.items() if c[0] == "message"}, CANDIDATS, facteur)
     pauto = set() if avec_automates or "personne" not in types else ids_personnes_automates(con)
     facteur_f = (lambda cle: rch.FACTEUR_AUTOMATE if cle[0] == "personne" and cle[1] in pauto else 1.0) if pauto else None
-    sem_fiches = rch.classer(q, (c for c in cands if c[0][0] != "message"), CANDIDATS, facteur_f)
+    sem_fiches = rch.ordonner({c: s for c, s in tous.items() if c[0] != "message"}, CANDIDATS, facteur_f)
     t_cos = time.monotonic() - t1
     sem_cles = [c for _, c in sem_msg]
     fiches_cles = [c for _, c in sem_fiches]
-    scores = {c: (s / facteur(c) if facteur else s) for s, c in sem_msg}      # score affiché : cosinus brut
-    scores.update({c: (s / facteur_f(c) if facteur_f else s) for s, c in sem_fiches})
+    scores = {c: tous[c] for c in sem_cles + fiches_cles}                      # score affiché : cosinus brut
     lex = _lexical(con, texte, ok.get("message") if ok else None, auto) if "message" in types else []
     lex = [c for c in lex if c not in exclure]
-    lex_fiches = _lexical_fiches(con, texte, set(types) - {"message"}, ok, exclure)
+    lex_fiches = _lexical_fiches(texte, fiches, ok, exclure)
     if pauto:
         lex_fiches = rch.deprioriser(lex_fiches, {("personne", i) for i in pauto})
     fusion = fusion_classements(sem_cles, fiches_cles, lex, lex_fiches)
     lex = lex + lex_fiches                                    # « lexical » : trouvé par les mots exacts (message ou fiche)
     resultats, personnes = [], {}
+    par_cle = {(d["table"], d["id"]): d for d in fiches}
     for cle, rrf in fusion:
         if len(resultats) >= max(1, limite):
             break
@@ -419,14 +601,15 @@ def chercher(con, reglages, texte, types=None, limite=10, depuis=None, personne_
         if cle not in scores and q is None:
             scores[cle] = None
         elif cle not in scores:           # trouvé seulement par le lexical : son cosinus quand même
-            r = depot.un(con, "SELECT vecteur FROM embedding WHERE modele=? AND objet_table=? AND objet_id=?",
-                         (reglages.modele, cle[0], cle[1]))
-            scores[cle] = rch.produit_scalaire(q, rch.depuis_octets(r["vecteur"])) if r else None
+            scores[cle] = tous.get(cle)
         sortie = {"type": cle[0], "id": cle[1], "score": round(scores[cle], 4) if scores[cle] is not None else None,
                   "rrf": round(rrf, 5), "lexical": cle in lex}
         if (cle[0] == "message" and cle[1] in auto) or (cle[0] == "personne" and cle[1] in pauto):
             sortie["automate"] = True
-        for k in ("date", "personne", "personne_id", "canal", "emetteur", "agent", "extrait", "lien"):
+        passage = _extrait_passage(con, cle, rangs.get(cle), par_cle)
+        if passage:
+            meta["extrait"] = passage
+        for k in ("date", "personne", "personne_id", "canal", "emetteur", "agent", "etat", "reponse", "extrait", "lien"):
             if meta.get(k) is not None:
                 sortie[k] = meta[k]
         resultats.append(sortie)
@@ -506,6 +689,10 @@ def cmd_recherche(con, args, ctx):
                     if r["canal_id"] not in canaux_ok}
         exclure |= {("evenement", r["id"]) for r in depot.tous(con, "SELECT id, canal_id FROM evenement")
                     if r["canal_id"] not in canaux_ok}
+        exclure |= {(t, r["id"]) for t, sql in (         # no conversation known: no space known, so not shown
+            ("proposition", "SELECT id, canal_id FROM proposition"),
+            ("journal", "SELECT j.id, m.canal_id FROM journal j LEFT JOIN message m ON m.id=j.message_id"))
+            for r in depot.tous(con, sql) if r["canal_id"] not in canaux_ok}
     depuis = _parse_depuis(args.get("depuis"))
     res = chercher(con, r, texte, types, int(args.get("limite") or 10), depuis, pid,
                    exclure=exclure, avec_automates=bool(args.get("avec_automates")), repli_lexical=True)
@@ -549,7 +736,7 @@ def cmd_etat(con, args, ctx):
     echec, q_echec = _lire_etat(con, "dernier_echec")
     taille = depot.un(con, "SELECT COALESCE(SUM(LENGTH(vecteur)),0) AS o, COUNT(*) AS n FROM embedding WHERE modele=?", (r.modele,))
     sortie = {"installation": inst.etat_installation(r), "modele": r.modele, "documents": c["documents"],
-              "indexes": c["indexes"], "en_attente": c["en_attente"], "modifies_a_reindexer": c["modifies"],
+              "indexes": c["indexes"], "en_attente": c["en_attente"], "a_decouper": c["a_decouper"], "modifies_a_reindexer": c["modifies"],
               "orphelins": c["orphelins"], "par_type": c["par_type"], "octets_vecteurs": taille["o"],
               "dernier_lot": dict(lot, le_paris=p(lot["le"])) if lot else None}
     if echec:
@@ -580,10 +767,10 @@ def ligne_etat(con, ctx):
 
 COMMANDES = [
     {"nom": "recherche",
-     "aide": "INDICATIVE local semantic search (messages, people, topics, cases, rules, notes) fused with "
+     "aide": "INDICATIVE local semantic search (messages, people, topics, cases, rules, notes, log, proposals) fused with "
              "lexical search: `search \"<query>\"`, `search index`, `search state`, `search install`",
      "args": [("texte", {"nargs": "*", "help": "the query, or index | state | install"}),
-              ("--types", {"help": "comma-separated list among message,person,topic,case,rule,note,event (default: all)"}),
+              ("--types", {"help": "comma-separated list among message,person,topic,case,rule,note,event,log,proposal (default: all)"}),
               ("--limite", {"type": int, "default": 10}),
               ("--depuis", {"help": "DD/MM (or YYYY-MM-DD): messages and notes since this local day"}),
               ("--personne", {"help": "limit to objects linked to this person"}),

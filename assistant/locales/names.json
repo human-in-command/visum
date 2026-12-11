@@ -1385,7 +1385,10 @@
   "a_noter": "to_note",
   "clos_sans_reponse": "closed_without_reply",
   "suites": "follow_ups",
-  "a_faire": "todo"
+  "a_faire": "todo",
+  "a_decouper": "to_split",
+  "a_decouper_avant": "to_split_before",
+  "decoupes_cette_passe": "split_this_pass"
  },
  "options": {
   "--a-sec": "--dry-run",
@@ -1840,6 +1843,7 @@
   "verifiee": "verified",
   "vous": "formal_address",
   "vu_par_signe": "seen_by_signed",
-  "engagement_accord_requis": "owner_agreement_required"
+  "engagement_accord_requis": "owner_agreement_required",
+  "journal": "log"
  }
 }
