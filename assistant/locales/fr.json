@@ -2167,7 +2167,6 @@
   "msg.services_vues.prepare": "`{prog} brief --meeting {id}`",
   "msg.services_vues.several": " ({n} messages)",
   "msg.services_vues.draft": "brouillon {id} en attente (`{prog} proposal show {id}`)",
-  "msg.services_vues.awaiting": "en attente des autres : {n} (`{prog} to-handle --awaiting-reply`)",
   "msg.services_vues.drafts": "brouillons en attente : {n} (`{prog} proposal list`)",
   "msg.services_vues.to_read": "à lire : {n} (`{prog} to-handle`)",
   "msg.services_vues.more_meetings": "{n} autres : `{prog} agenda list`",
@@ -2185,5 +2184,8 @@
   "msg.services_vues.case": "dossier {id} {titre}",
   "arg.brief.aujourdhui": "ce qu'il reste à faire : les réunions du jour, les points ouverts, les suites, les règles",
   "arg.brief.reunion": "une réunion (id de `agenda list`) : tient-elle, qui y sera, les derniers échanges, ce qui reste ouvert, les règles",
-  "msg.services_vues.cases": "dossiers ouverts : {n} (`{prog} case list`)"
+  "msg.services_vues.cases": "dossiers ouverts : {n} (`{prog} case list`)",
+  "msg.services_vues.section_attente": "En attente des autres",
+  "msg.services_vues.more_awaiting": "{n} autres : `{prog} to-handle --awaiting-reply`",
+  "msg.services_vues.agent_note": "noté par l'agent"
 }

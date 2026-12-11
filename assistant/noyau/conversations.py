@@ -140,6 +140,8 @@ def attente_reponse(derniers, depuis, maintenant, echeances=None):
     sortie = []
     for d in derniers:
         qui = EMETTEURS_DERNIER_MOT.get(d.get("emetteur"))
+        if d.get("meeting_response"):                   # the answer to an invitation awaits nothing
+            continue
         if not qui or d.get("canal_type") in CANAUX_SANS_ATTENTE or (d.get("recu_le") or "") < (depuis or ""):
             continue
         dossier, echeance = echeances.get(d["canal_id"], (None, None))
