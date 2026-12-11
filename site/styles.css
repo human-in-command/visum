@@ -32,9 +32,9 @@ h1{display:flex;justify-content:center;gap:0 .6em;padding-top:16px;font-size:cla
 .say{grid-area:say;align-self:end;padding-bottom:calc(var(--r)*.155);font:460 clamp(17px,1.8vw,26px)/1.4 var(--serif);color:#f3ecdb}.say p{white-space:nowrap}.say .ag{color:#b7b3ff;font-style:italic}.say .you{color:#e6bd6c}.say .it{font-style:italic}
 .cut{text-decoration:none;color:#938f84;background:linear-gradient(#e4674b,#e4674b) no-repeat 0 56%/100% 2px}
 .ring{grid-area:ring;display:grid;place-items:center;width:var(--r);height:var(--r);margin:calc(var(--r)*.105) 0;color:#e6bd6c;position:relative}.ring:before{content:"";position:absolute;inset:-12.5%;background:url(assets/ring.webp) center/contain no-repeat}.ring svg{width:74%;height:74%}.ring use{clip-path:circle(60px)}.drawn .ring:before{display:none}.drawn .ring svg{display:none}
-.rings h2{grid-area:cap;padding:calc(var(--r)*.2) 0 34px;font:450 clamp(16px,1.46vw,21px)/1.3 var(--sans);letter-spacing:0;color:#aea99b}.rings h2 b{display:block;margin-top:4px;font:480 clamp(27px,2.92vw,42px)/1.15 var(--serif);letter-spacing:-.02em;color:#f6f1e4}
+.rings h2{grid-area:cap;padding:calc(var(--r)*.2) 0 18px;font:450 clamp(16px,1.46vw,21px)/1.3 var(--sans);letter-spacing:0;color:#aea99b}.rings h2 b{display:block;margin-top:4px;font:480 clamp(27px,2.92vw,42px)/1.15 var(--serif);letter-spacing:-.02em;color:#f6f1e4}
 .bar{position:relative;border-top:1px solid rgba(224,180,92,.32)}
-.bar .wrap{display:flex;flex-wrap:wrap;gap:4px 36px;align-items:center;min-height:54px;font-size:16px;color:#b5b0a3}.bar button{margin-left:auto;background:none;border:0;padding:8px 0;min-height:44px;text-decoration:underline;text-underline-offset:4px;color:#f3ecdb}
+.bar .wrap{position:relative;display:flex;flex-wrap:wrap;gap:1px 36px;padding-block:10px 11px;font-size:16px;color:#b5b0a3}.bar b{flex:0 0 100%;font-weight:560;color:#f3ecdb}.bar button{position:absolute;right:var(--pad);top:50%;translate:0 -50%;background:none;border:0;padding:8px 0;min-height:44px;text-decoration:underline;text-underline-offset:4px;color:#f3ecdb}
 /* the film, only when motion is welcome: without it, everything is shown at once */
 [data-at]{transition:opacity .6s,translate .6s cubic-bezier(.2,.7,.3,1)}.rolling [data-at]:not(.on){opacity:0;translate:0 8px}
 .cut[data-at]{transition:background-size .5s,color .5s;display:inline}.rolling .cut[data-at]:not(.on){opacity:1;translate:none;background-size:0 2px;color:inherit}
@@ -90,12 +90,12 @@ pre{font:450 15px/1.75 "Geist Mono",ui-monospace,monospace;color:#f6f1e4;backgro
   .scene{padding-top:clamp(36px,7svh,74px)}.rings{grid-template-columns:1fr;gap:clamp(12px,3.4svh,44px);--r:clamp(74px,min(11.6svh,25vw),150px)}
   .rings li{grid-template:"ring cap" auto "ring say" 1fr/calc(var(--r) + 26px) 1fr;justify-items:start;text-align:left;min-height:calc(var(--r)*1.4)}.ring{margin:0 0 0 12px;align-self:start}
   .rings h2{padding:0 0 8px;font-size:16px}.rings h2 b{margin-top:0;font-size:28px}.say{align-self:start;padding:0;font-size:18px;line-height:1.36}.say p{white-space:normal}.rings li:last-child{padding-bottom:14px}
-  .bar .wrap{display:block;padding-top:14px;padding-bottom:14px}.bar span{display:block;padding-bottom:6px}
+  .bar .wrap{display:block;padding-top:14px;padding-bottom:14px}.bar b,.bar span{display:block;padding-bottom:6px}.bar button{position:static;translate:none}
   .day,.voices,.checks{grid-template-columns:1fr}.qs button{padding:11px 0 11px 18px;font-size:23px}.checks{gap:44px}}
 @media (max-width:560px){.rings{--r:clamp(70px,min(11.6svh,22vw),150px)}.rings h2{padding:0 0 2px;font-size:15px;line-height:1.2}.rings h2 b{font-size:25px;line-height:1.1}.say{font-size:clamp(14.5px,4.1vw,18px);line-height:1.28}body{font-size:17px}.org .wrap{gap:14px;font-size:14px}.org img{margin-right:-10px}.nav .wrap{gap:14px;min-height:58px}.brand{font-size:26px;gap:8px;margin:0}.brand svg{width:32px;height:32px}.nav .btn{padding:0 14px;font-size:15px}.fates,.thanks,.slips ul{grid-template-columns:1fr}.let{min-height:0}.wake b,.auto tbody th{font-size:22px}.auto td,.auto tbody th{padding:16px 8px 16px 0}.auto{font-size:16px}.lv{min-width:0;padding:4px 10px;font-size:15px}pre{font-size:13.5px;padding:16px;white-space:pre;overflow-x:auto}.foot .sp{display:none}}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 .inst>div{min-width:0}
 @media (max-width:380px){.nav .wrap{gap:9px}.nav .btn{padding:0 10px;font-size:14px}.brand{font-size:22px;gap:6px}.brand svg{width:26px;height:26px}.org .wrap{gap:10px}}
 html:not(.js) .go button{display:none}
-@media (min-width:901px) and (max-height:860px){.rings{--r:clamp(140px,14vw,200px)}.rings li{grid-template-rows:190px}.rings h2{padding-bottom:26px}h1{padding-top:4px}}
+@media (min-width:901px) and (max-height:860px){.rings{--r:clamp(140px,14vw,200px)}.rings li{grid-template-rows:190px}.rings h2{padding-bottom:16px}h1{padding-top:4px}}
 @media (max-width:340px){.nav .wrap{gap:6px}.brand{font-size:19px}.nav .btn{font-size:13px;padding:0 8px}.lang{font-size:14px}.org a[aria-current]{display:none}}
