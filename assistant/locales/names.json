@@ -114,7 +114,8 @@
   "vus": "seen",
   "rattacher": "attach",
   "groupe": "group",
-  "membre": "member"
+  "membre": "member",
+  "abandonner": "drop"
  },
  "enum_keys": {
   "action": "action",
@@ -1379,7 +1380,9 @@
   "reste_a_faire": "what_is_left",
   "autre_rule_id": "other_rule_id",
   "rendez_vous_en_jeu": "meeting_at_stake",
-  "cite": "quoted"
+  "cite": "quoted",
+  "proposition_depassee": "outdated_proposal",
+  "a_noter": "to_note"
  },
  "options": {
   "--a-sec": "--dry-run",

@@ -492,10 +492,10 @@ def parole_deja_utilisee(con, parole_id):
 STATUT_APRES_DECISION = {"sans_suite": ("clos", "proposal_no_follow_up"), "refuse": ("a_repondre", "proposal_refused")}
 
 
-def _regler_messages(con, ctx, prop, reponse, parole_id):
-    """The decision also settles the messages the proposal held in `to_validate`: "no follow-up" closes them, "refused"
-    puts them back to handle. Caller must hold the transaction. Returns the ids."""
-    statut, code = STATUT_APRES_DECISION[reponse]
+def regler_messages(con, ctx, prop, statut, code, parole_id=None):
+    """Settles the messages the proposal held in `to_validate`, with the coded reason: a decision of the owner ("no
+    follow-up" closes them, "refused" puts them back to handle), or the agent putting the draft away. Caller must hold
+    the transaction. Returns the ids."""
     statuts = depot.tous(con, "SELECT s.id, s.message_id, s.le, s.raison FROM message_statut s JOIN message m "
                               "ON m.id=s.message_id WHERE m.statut='propose' AND s.statut='propose' "
                               "AND (m.canal_id=? OR m.id=?) ORDER BY s.le, s.id", (prop["canal_id"], prop["message_id"]))
@@ -527,7 +527,7 @@ def cmd_proposition_decider(con, args, ctx):
             "parole_id": parole_id, "verdict": verdict, "remarque": args.get("remarque")},
             par=ctx.par, parole_id=parole_id)
         depot.modifier(con, "proposition", prop["id"], {"etat": "decidee"}, par=ctx.par, parole_id=parole_id)
-        regles_ids = _regler_messages(con, ctx, prop, reponse, parole_id) if reponse in STATUT_APRES_DECISION else []
+        regles_ids = regler_messages(con, ctx, prop, *STATUT_APRES_DECISION[reponse], parole_id) if reponse in STATUT_APRES_DECISION else []
     sortie = {"reponse_titulaire": depot.un(con, "SELECT * FROM reponse_titulaire WHERE id=?", (rid,)),
               "proposition": _proposition(con, prop["id"]), "verdict": verdict,
               **services_brief.apres_decision(con, ctx, prop["id"], reponse)}
@@ -539,7 +539,7 @@ def cmd_proposition_decider(con, args, ctx):
 
 
 def cmd_proposition_lister(con, args, ctx):
-    sql, p = ("SELECT pr.id, pr.cree_le, pr.message_id, pr.destinataires, pr.action, pr.etat, pr.envoi_calcule, "
+    sql, p = ("SELECT pr.id, pr.cree_le, pr.message_id, pr.canal_id, pr.destinataires, pr.action, pr.etat, pr.envoi_calcule, "
               "pr.jugement_auto, pr.canal_fil, pr.canal_msg FROM proposition pr"), []
     cond = []
     if args.get("etat"):
@@ -548,8 +548,15 @@ def cmd_proposition_lister(con, args, ctx):
     if args.get("message"):
         cond.append("pr.message_id=?")
         p.append(args["message"])
+    if not args.get("toutes"):      # the entries of the decision log are not drafts (`register show`)
+        cond.append("pr.action<>'rien'")
     ou = " WHERE " + " AND ".join(cond) if cond else ""
     rows = depot.tous(con, sql + ou + " ORDER BY pr.id DESC LIMIT ?", p + [coupure.limite_sql(args, 30)])
+    from . import services_brouillon
+    for r in rows:
+        note = services_brouillon.etat(con, r)[1] if r["etat"] == "ouverte" and r["action"] == "propose" else None
+        if note:
+            r["a_noter"] = note
     return {"propositions": rows, **coupure.signaler(con, ctx, len(rows), "proposition pr" + ou, p)}
 
 
@@ -1171,9 +1178,11 @@ COMMANDES = [
               ("--reponse", {"required": True, "choices": ("valide_tel_quel", "corrige", "refuse", "sans_suite")}),
               ("--parole", {"required": True, "help": "the owner's approval: where and when they said yes"}),
               ("--texte-final", {}), ("--remarque", {})], "fn": cmd_proposition_decider},
-    {"nom": "proposition lister", "aide": "proposals in the decision log",
+    {"nom": "proposition lister", "aide": "the replies proposed (--all: every entry of the decision log)",
      "args": [("--etat", {"choices": ("ouverte", "decidee", "envoyee", "abandonnee")}),
-              ("--message", {"type": int}), ("--limite", {"type": int})], "fn": cmd_proposition_lister},
+              ("--message", {"type": int}), ("--limite", {"type": int}),
+              ("--toutes", {"action": "store_true", "help": "with the entries of the decision log that propose nothing"})],
+     "fn": cmd_proposition_lister},
     {"nom": "proposition voir", "aide": "inspect a proposal, the owner's answers, and sends",
      "args": [("id", {"type": int})], "fn": cmd_proposition_voir},
     {"nom": "envoyer",

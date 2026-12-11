@@ -134,11 +134,14 @@ def _etat(con, ctx, s, sans_proposition=None):
             sortie["deja_repondu"] = {"message_id": r["id"], "par": i18n.valeur(r["emetteur"]), "le": p(r["recu_le"]),
                                       "extrait": _extrait(r["corps_texte"])}
     if canal:
-        pr = depot.un(con, "SELECT id, cree_le, message_id, texte FROM proposition WHERE canal_id=? AND etat='ouverte' AND "
+        pr = depot.un(con, "SELECT id, cree_le, message_id, canal_id, texte FROM proposition WHERE canal_id=? AND etat='ouverte' AND "
                            "action='propose' AND id IS NOT ? ORDER BY id DESC LIMIT 1", (canal["id"], sans_proposition))
         if pr:
-            sortie["proposition_ouverte"] = {"id": pr["id"], "le": p(pr["cree_le"]), "message_id": pr["message_id"],
-                                             "extrait": _extrait(pr["texte"])}
+            from . import services_brouillon
+            depassee, note = services_brouillon.etat(con, pr)
+            sortie["proposition_depassee" if depassee else "proposition_ouverte"] = {
+                "id": pr["id"], "le": p(pr["cree_le"]), "message_id": pr["message_id"],
+                **({"a_noter": note} if note else {}), "extrait": _extrait(pr["texte"])}
     if not s["personnes"] or espace_incertain(con, s):
         return sortie
     pe = depot.un(con, "SELECT * FROM personne WHERE id=?", (s["personnes"][0],))
