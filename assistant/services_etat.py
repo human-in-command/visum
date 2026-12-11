@@ -14,7 +14,7 @@ from datetime import timedelta
 from . import collecte, coupure, i18n, plateforme, services_brief, services_memoire as mem, services_rule, services_triage
 from .connecteurs import registre
 from .erreurs import ErreurUsage
-from .noyau import conversations as conv, depot, dossiers as dossiers_mod, lecture, nouveautes, points, regles, reglages, temps, triage
+from .noyau import citation, conversations as conv, depot, dossiers as dossiers_mod, lecture, nouveautes, points, regles, reglages, temps, triage
 from .noyau import emetteur as em
 from .noyau.texte import meme_corps
 
@@ -317,6 +317,25 @@ def etat(con, args, ctx):
     }
 
 
+MAX_PRECEDENTS = 50         # earlier mails a quote is compared with, the latest first
+
+
+def corps_lisible(con, m, canal):
+    """{"corps_texte"}: the text of a message to read; for a mail whose end surely repeats an earlier one of the same
+    conversation (so of the same space), only the new part, with `cite` saying how much is left out and where it is."""
+    texte = m["corps_texte"]
+    if not texte or (canal or {}).get("type") != "conversation_mail":
+        return {"corps_texte": texte}
+    trouve = citation.trouver(texte, m["objet"], depot.tous(
+        con, "SELECT id, objet, corps_texte FROM message WHERE canal_id=? AND id<>? AND recu_le<? "
+             "ORDER BY recu_le DESC LIMIT ?", (m["canal_id"], m["id"], m["recu_le"], MAX_PRECEDENTS)))
+    if trouve is None:
+        return {"corps_texte": texte}
+    debut, source = trouve
+    return {"corps_texte": texte[:debut].rstrip(), "cite": i18n.m(
+        "msg.services_etat.quoted", n=len(texte[debut:].split()), source=source, id=m["id"])}
+
+
 # ---------------------------------------------------------------- réveils
 def _reveil(con, n):
     return mem.trouver(con, "reveil", n, i18n.t("msg.services_etat.wakeup_label"))
@@ -340,12 +359,12 @@ def reveil_voir(con, args, ctx):
             res["peut_etre"] = suggestions[m["auteur_personne_id"]]
         # décision du titulaire (16/10) : le code signale, l'agent lit TOUT à la source — texte intégral, pas d'aperçu
         res.pop("apercu", None)
-        res["corps_texte"] = m["corps_texte"]
+        res.update(corps_lisible(con, m, canaux.get(m["canal_id"])))
         res["images"] = ligne_images(images_par_message.get(m["id"]))     # 
-        recent = depot.tous(con, """SELECT auteur_nom, de_titulaire, emetteur, recu_le, corps_texte FROM message
+        recent = depot.tous(con, """SELECT id, canal_id, objet, auteur_nom, de_titulaire, emetteur, recu_le, corps_texte FROM message
             WHERE canal_id=? AND recu_le<? AND id<>? ORDER BY recu_le DESC LIMIT 3""", (m["canal_id"], m["recu_le"], m["id"]))
         res["avant"] = [{"auteur": em.auteur_affiche(x), "emetteur": x["emetteur"], "recu_paris": p(x["recu_le"]),
-                         "corps_texte": x["corps_texte"]} for x in reversed(recent)]
+                         **corps_lisible(con, x, canaux.get(m["canal_id"]))} for x in reversed(recent)]
         res["liens"] = {"source_message": m["ref_message"], "source_conversation": m["ref_conversation"]}
     from . import services_suivi        # visum#134 : dit au premier réveil d'un groupe sans décision, jamais répété
     deja = {x["canal_id"] for x in depot.tous(con, """SELECT DISTINCT m.canal_id FROM reveil_message rm
@@ -890,7 +909,7 @@ def message_voir(con, args, ctx):
     m = _message(con, args["id"])
     canal = depot.un(con, "SELECT * FROM canal WHERE id=?", (m["canal_id"],))
     sortie = dict(resume_message(m, canal, mode_message(con, m, canal)), **_regle(con, m))
-    sortie["corps_texte"] = m["corps_texte"]
+    sortie.update({"corps_texte": m["corps_texte"]} if args.get("entier") else corps_lisible(con, m, canal))
     if sans_texte(m["corps_texte"]):
         sortie["sans_texte"] = i18n.m("msg.services_etat.no_text_stored")
     sortie["source_class"] = m.get("source_class")
@@ -1147,7 +1166,7 @@ def contexte_message(con, args, ctx):
     resume = resume_message(m, canal, mode_message(con, m, canal))
     resume.pop("apercu", None)                               # the whole text follows
     sortie = {
-        "message": dict(resume, corps_texte=m["corps_texte"], **_regle(con, m)),
+        "message": dict(resume, **corps_lisible(con, m, canal), **_regle(con, m)),
         "discussion_recente": discussion_recente(con, m, 10),
         "personne": mem.fiche_personne(con, pe, historique=False) if pe else None,
         "dossier": mem.fiche_dossier(con, doss) if doss else None,
@@ -1237,7 +1256,9 @@ COMMANDES = [
                                     "days)"})],
      "fn": a_traiter, "texte": texte_a_traiter},
     {"nom": "message voir", "aide": "message details, conversation, links; --frais re-reads from the connector",
-     "args": [("id", {}), ("--frais", {"action": "store_true"})], "fn": message_voir},
+     "args": [("id", {}), ("--frais", {"action": "store_true"}),
+              ("--entier", {"action": "store_true", "help": "the whole text, with the quoted history of a mail"})],
+     "fn": message_voir},
     {"nom": "message qualifier", "aide": "set status, topic, case, or follow-up on a message (logged in the message status history)",
      "args": [("id", {}), ("--statut", {"choices": STATUTS_MESSAGE}), ("--sujet", {"help": "slug, id or `none`"}),
               ("--dossier", {"help": "id or `none`"}), ("--relance", {"help": "YYYY-MM-DD, ISO or `none`"}),

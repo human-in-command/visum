@@ -68,7 +68,7 @@
 ## Lire à la source, ne pas résumer
 
 - Le code **signale** (« réveil N : motif »), l'agent **lit tout à la source** : `visum wakeup show N` donne le texte
-  intégral. Ne jamais répondre sur un aperçu ou un résumé : c'est ainsi qu'on rate une langue, un lieu, une date.
+  intégral (sauf la fin citée d'un mail déjà en base : `quoted` dit où la lire). Ne jamais répondre sur un aperçu ou un résumé : c'est ainsi qu'on rate une langue, un lieu, une date.
   Un réveil porte les nouveaux messages ; `earlier_open_messages` compte ceux déjà vus encore ouverts dans la même
   discussion (`visum to-handle` les liste).
 - **Avant de rédiger** : `visum brief --message ID` suffit avant de répondre : une lecture courte, ce que le titulaire a dit de ces personnes, les règles, si quelqu'un a déjà répondu, ce qui a pu être oublié. Donner un sujet au message qui n'en a pas : sans lui, les règles d'un sujet ne sortent pas.

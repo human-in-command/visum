@@ -2128,5 +2128,7 @@
   "arg.groupe membre.parole": "the owner's approval: where and when they said it",
   "cmd.groupe lister": "the groups and who is in them",
   "cmd.groupe voir": "a group: who is in it, the mandates and rules that use it, its trace",
-  "arg.groupe voir.ref": "the group (id or slug)"
+  "arg.groupe voir.ref": "the group (id or slug)",
+  "msg.services_etat.quoted": "{n} words quoted, already in message {source}. The whole text: `{prog} message show {id} --full`",
+  "arg.message voir.entier": "the whole text, with the quoted history of a mail"
 }
