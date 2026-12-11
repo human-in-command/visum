@@ -2213,5 +2213,9 @@
   "msg.services_vues.look_alike": "Names that look like it: {noms}.",
   "msg.services_vues.section_proches": "Closest in meaning, perhaps unrelated",
   "msg.services_vues.automated": "Automated mails, or never answered, that say it (how many, the last): {qui}",
-  "msg.services_brief.one_to_one": "If this message cancels or moves it, note it: `{prog} agenda decision {id}`"
+  "msg.services_brief.one_to_one": "If this message cancels or moves it, note it: `{prog} agenda decision {id} --decision called_off --reason \"…\"`",
+  "msg.agenda.decision_annulee_organisateur": "CANCELLED or moved by the organizer",
+  "msg.agenda.called_off": "this meeting is noted as: {label}{reason} ({ref}). No answer may leave. If it is on after all, note what the owner says of it",
+  "msg.services_agenda.called_off_is_a_note": "called_off is a fact the agent notes, not a decision of the owner: without --approval nor --source. What the owner decides is another choice (skip_without_reply, declining…)",
+  "msg.services_agenda.effect_called_off": "your note: not a decision of the owner; no answer to the invitation may leave while it holds"
 }
