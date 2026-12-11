@@ -201,15 +201,18 @@
   };
 
   const button = $('#film'), lines = $$('#scene [data-at]');
-  let now = END, last = 0, playing = false, visible = true;
+  const GATE = 8.1;                                                                // the film waits here until the third ring is in view
+  let now = END, last = 0, playing = false, visible = true, reached = false;
   const settle = () => { playing = false; now = END; root.classList.remove('rolling'); root.classList.add('done'); button.textContent = button.dataset.again; draw(END); };
   const tick = time => {
     if (!playing) return;
+    const before = now;
     if (visible) now += Math.min(.1, (time - last) / 1000);
+    if (!reached && now > GATE) now = Math.max(before, GATE);
     last = time;
     if (now >= END) return settle();
     lines.forEach(l => l.classList.toggle('on', now >= l.dataset.at));
-    if (visible) draw(now);
+    if (visible && now !== before) draw(now);
     requestAnimationFrame(tick);
   };
   const roll = () => {
@@ -227,6 +230,7 @@
     new ResizeObserver(() => { measure(); draw(now); }).observe(scene);
     if (!moving) return draw(END);
     button.addEventListener('click', () => playing ? settle() : roll());
+    new IntersectionObserver(es => { reached = es[es.length - 1].isIntersecting; }, {threshold: .6}).observe(rings[2]);
     new IntersectionObserver(es => { visible = es[es.length - 1].isIntersecting; }, {threshold: .05}).observe(scene);
     roll();
   }, () => root.classList.add('done'));

@@ -85,13 +85,14 @@ pre{font:450 15px/1.75 "Geist Mono",ui-monospace,monospace;color:#f6f1e4;backgro
 
 @media (max-width:1080px){.fates{grid-template-columns:1fr 1fr}.panel,.inst{grid-template-columns:1fr}.panel .sheet{min-height:0}.thanks{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}.slips ul{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.nav .l{display:none}.sh{grid-template-columns:1fr}}
 @media (max-width:900px){
-  h1{display:block;white-space:normal;text-wrap:balance;font-size:clamp(33px,9.6vw,62px);padding-top:10px}h1 span,h1 em{display:block}
-  .scene{padding-top:74px}.rings{grid-template-columns:1fr;gap:clamp(26px,8vw,44px);--r:clamp(88px,25vw,150px)}
-  .rings li{grid-template:"ring cap" auto "ring say" 1fr/calc(var(--r) + 34px) 1fr;justify-items:start;text-align:left;min-height:calc(var(--r)*1.5)}.ring{margin:0 0 0 18px;align-self:start}
-  .rings h2{padding:0 0 8px;font-size:16px}.rings h2 b{margin-top:0;font-size:28px}.say{align-self:start;padding:0;font-size:18px;line-height:1.36}.say p{white-space:normal}.rings li:last-child{min-height:calc(var(--r)*1.9)}
+  /* the whole story in one phone screen: each sentence on one line, rings sized by the visible height */
+  h1{display:block;font-size:min(62px,calc((100vw - 2*var(--pad))/12.4));padding-top:4px}h1 span,h1 em{display:block}
+  .scene{padding-top:clamp(36px,7svh,74px)}.rings{grid-template-columns:1fr;gap:clamp(12px,3.4svh,44px);--r:clamp(74px,min(11.6svh,25vw),150px)}
+  .rings li{grid-template:"ring cap" auto "ring say" 1fr/calc(var(--r) + 26px) 1fr;justify-items:start;text-align:left;min-height:calc(var(--r)*1.4)}.ring{margin:0 0 0 12px;align-self:start}
+  .rings h2{padding:0 0 8px;font-size:16px}.rings h2 b{margin-top:0;font-size:28px}.say{align-self:start;padding:0;font-size:18px;line-height:1.36}.say p{white-space:normal}.rings li:last-child{padding-bottom:14px}
   .bar .wrap{display:block;padding-top:14px;padding-bottom:14px}.bar span{display:block;padding-bottom:6px}
   .day,.voices,.checks{grid-template-columns:1fr}.qs button{padding:11px 0 11px 18px;font-size:23px}.checks{gap:44px}}
-@media (max-width:560px){body{font-size:17px}.org .wrap{gap:14px;font-size:14px}.org img{margin-right:-10px}.nav .wrap{gap:14px;min-height:64px}.brand{font-size:26px;gap:8px;margin:0}.brand svg{width:32px;height:32px}.nav .btn{padding:0 14px;font-size:15px}.fates,.thanks,.slips ul{grid-template-columns:1fr}.let{min-height:0}.wake b,.auto tbody th{font-size:22px}.auto td,.auto tbody th{padding:16px 8px 16px 0}.auto{font-size:16px}.lv{min-width:0;padding:4px 10px;font-size:15px}pre{font-size:13.5px;padding:16px;white-space:pre;overflow-x:auto}.foot .sp{display:none}}
+@media (max-width:560px){.rings{--r:clamp(70px,min(11.6svh,22vw),150px)}.rings h2{padding:0 0 2px;font-size:15px;line-height:1.2}.rings h2 b{font-size:25px;line-height:1.1}.say{font-size:clamp(14.5px,4.1vw,18px);line-height:1.28}body{font-size:17px}.org .wrap{gap:14px;font-size:14px}.org img{margin-right:-10px}.nav .wrap{gap:14px;min-height:58px}.brand{font-size:26px;gap:8px;margin:0}.brand svg{width:32px;height:32px}.nav .btn{padding:0 14px;font-size:15px}.fates,.thanks,.slips ul{grid-template-columns:1fr}.let{min-height:0}.wake b,.auto tbody th{font-size:22px}.auto td,.auto tbody th{padding:16px 8px 16px 0}.auto{font-size:16px}.lv{min-width:0;padding:4px 10px;font-size:15px}pre{font-size:13.5px;padding:16px;white-space:pre;overflow-x:auto}.foot .sp{display:none}}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 .inst>div{min-width:0}
 @media (max-width:380px){.nav .wrap{gap:9px}.nav .btn{padding:0 10px;font-size:14px}.brand{font-size:22px;gap:6px}.brand svg{width:26px;height:26px}.org .wrap{gap:10px}}
