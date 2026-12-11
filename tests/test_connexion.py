@@ -155,6 +155,21 @@ class TestCommande(unittest.TestCase):
         self.assertNotIn(JETON_SECRET, json.dumps(r))
         self.assertNotIn("tenant-t", json.dumps(r))
 
+    def test_a_refused_renewal_shows_until_the_next_login(self):
+        jeton = {"access_token": JETON_SECRET, "refresh_token": REFRESH_SECRET, "expires_at": 1}
+        coffre.ecrire("m365", "app", ENV)
+        coffre.ecrire("m365", "jeton", jeton)
+        for erreur, valide in (("temporarily_unavailable", True), ("invalid_grant", False)):
+            with self.assertRaises(ErreurAuth):
+                auth.renouveler(jeton, poster=lambda *a: (400, {"error": erreur}))
+            self.assertEqual(auth.droits()["valide"], valide)
+        self.assertIn("connection --connector m365", auth.droits()["erreur"])
+        auth.ecrire_jeton(auth.jeton_depuis_reponse(OK, coffre.lire("m365", "jeton")))
+        self.assertTrue(auth.droits()["valide"])
+        with self.assertRaises(ErreurAuth):            # an older token, replaced meanwhile, leaves the new one alone
+            auth.renouveler(dict(jeton, refresh_token="OLD"), poster=lambda *a: (400, {"error": "invalid_grant"}))
+        self.assertTrue(auth.droits()["valide"])
+
     def test_commande_complete_avec_faux_client(self):
         coffre.ecrire("m365", "app", ENV)
         http, h, lignes = FauxHttp((200, DC), (200, OK)), Horloge(), []
