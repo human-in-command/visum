@@ -489,6 +489,13 @@ class Mots:
         return sum(w for m, motif, w in self.poids if m in t and motif.search(t)) / self.total
 
 
+def noms_composes(texte):
+    """The names written with a hyphen ("Far-It"), each as a pattern: all its parts, in order, joined, hyphenated or apart
+    (pur)."""
+    return [re.compile(r"\b%s(?:s|x|es)?\b" % r"[-\s]?".join(map(re.escape, n.split("-"))))
+            for n in re.findall(r"\w+(?:-\w+)+", sans_accent(texte))]
+
+
 POIDS_MOTS = 1.0            # what all the words of the question are worth together: as much as the best cosine
 
 

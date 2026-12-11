@@ -4,7 +4,6 @@ Reading only. What decides is whether a text says X (`vues.SEUIL_MOTS` of the we
 meaning it is: the model always finds something near, whether X exists or not. The search only chooses which
 conversations to show when there are too many; they are shown by date. Nothing else is scored.
 """
-from collections import Counter
 from datetime import timedelta
 
 from . import services_agenda as sa, services_brief as sb, services_etat as se, services_recherche as sre, \
@@ -26,7 +25,8 @@ def vue(con, ctx, texte, espace_id=None):
         raise ErreurUsage(i18n.t("msg.services_vues.about_what"))
     total = depot.un(con, "SELECT COUNT(*) AS n FROM message")["n"]
     parle = rch.Mots(rch.poids_des_mots({m: sre._compte_mot(con, m) for m in mots}, total), entiers=True)
-    dit = lambda t: parle.part(t or "") >= pur.SEUIL_MOTS
+    composes = rch.noms_composes(texte)
+    dit = lambda t: parle.part(t or "") >= pur.SEUIL_MOTS and all(c.search(rch.sans_accent(t)) for c in composes)
     maintenant, canaux = ctx.maintenant(), se._canaux(con)
     visibles = {i for i, c in canaux.items() if c["type"] != "agenda" and espace_id in (None, c["espace_id"])}
     personnes, sujets = _personnes(con, texte), _sujets(con, texte)
@@ -112,7 +112,7 @@ def _fiche(con, pe):
 # ---------------------------------------------------------------- the conversations
 def _messages(con, ctx, texte, dit, visibles, canaux):
     """The messages that say X, the best first [{id, canal_id, recu_le, passage}]; the three closest in meaning
-    [(id, conversation)], whether they say it or not; the automated senders that say X [{auteur, messages}], the most
+    [(id, conversation)], whether they say it or not; the automated senders that say X [{auteur, messages, dernier}], the most
     first; the conversations these alone speak of it in."""
     ailleurs = {("message", r["id"]) for r in con.execute("SELECT id, canal_id FROM message") if r["canal_id"] not in visibles}
     res = sre.chercher(con, emb.Reglages(ctx.conf), texte, ["message"], CHERCHES, exclure=ailleurs, avec_automates=True,
@@ -120,13 +120,13 @@ def _messages(con, ctx, texte, dit, visibles, canaux):
     if res.get("semantique") == "indisponible":
         ctx.avertir(i18n.t("msg.services_recherche.lexical_only", raison=res.get("raison_semantique")))
     auto = sre.ids_automates(con) | _sens_unique(con)
-    sortie, proches, senders, a_part = [], [], Counter(), set()
+    sortie, proches, senders, a_part = [], [], {}, set()
     for x in res["resultats"]:
         m = depot.un(con, "SELECT id, canal_id, recu_le, objet, corps_texte, auteur_nom, auteur_mail FROM message WHERE id=?", (x["id"],))
         corps = rch.masquer_secrets(rch.lisible(rch.sans_bandeau(m["corps_texte"]) or ""))
         if m["id"] in auto:
             if dit("%s %s" % (m["objet"] or "", corps)):
-                senders[m["auteur_nom"] or m["auteur_mail"] or "?"] += 1
+                senders.setdefault(m["auteur_nom"] or m["auteur_mail"] or "?", []).append((m["recu_le"], m["id"]))
                 a_part.add(m["canal_id"])
             continue
         if len(proches) < pur.LISTE and m["canal_id"] not in [c for _, c in proches]:
@@ -136,7 +136,8 @@ def _messages(con, ctx, texte, dit, visibles, canaux):
             sortie.append({"id": m["id"], "canal_id": m["canal_id"], "recu_le": m["recu_le"],
                            "passage": passage if dit(passage) else corps})
     a_part -= {m["canal_id"] for m in sortie}
-    return sortie, proches, [{"auteur": a, "messages": n} for a, n in senders.most_common()], a_part
+    automatiques = [{"auteur": a, "messages": len(x), "dernier": max(x)[1]} for a, x in senders.items()]
+    return sortie, proches, sorted(automatiques, key=lambda x: -x["messages"]), a_part
 
 
 def _sens_unique(con):
@@ -293,7 +294,7 @@ def texte(d):
             ecran.append("     → " + suite)
     _section(lignes, "discussions", ecran, d.get("discussions_autres"))
     if d.get("automatiques"):
-        lignes.append("── " + _t("automated", qui=", ".join("%s (%d)" % (x["auteur"], x["messages"]) for x in d["automatiques"])
+        lignes.append("── " + _t("automated", qui=", ".join("%s (%d, #%d)" % (x["auteur"], x["messages"], x["dernier"]) for x in d["automatiques"])
                                  + (" " + d["automatiques_autres"] if d.get("automatiques_autres") else "")))
     _section(lignes, "reunions", ["   %s · %s" % (_court(x["debut_paris"]), " · ".join(
         [x["sujet"] or "-"] + ([_t("cancelled")] if x["annule"] else []) + ([_dit(x["decision"])] if x.get("decision") else [])
