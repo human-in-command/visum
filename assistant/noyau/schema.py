@@ -1172,6 +1172,27 @@ def _migration_40(con):
 MIGRATIONS[40] = _migration_40
 
 
+def _migration_41(con):
+    """A meeting may be called off by its organiser (`annulee_organisateur`): a note of the agent, never a decision of
+    the owner. SQLite cannot change a CHECK: the table is made again, its rows kept. Idempotent."""
+    ancienne = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='reunion_decision'").fetchone()[0]
+    if "'annulee_organisateur'" in ancienne:
+        return
+    nouvelle = ancienne.replace("'provisoire')", "'provisoire','annulee_organisateur')").replace(
+        "CHECK (source <> 'dit_titulaire' OR parole_id IS NOT NULL)",
+        "CHECK (source <> 'dit_titulaire' OR parole_id IS NOT NULL),\n"
+        "  CHECK (decision <> 'annulee_organisateur' OR source = 'assistant')")
+    con.execute("ALTER TABLE reunion_decision RENAME TO reunion_decision_avant")
+    con.execute(nouvelle)
+    con.execute("INSERT INTO reunion_decision SELECT * FROM reunion_decision_avant")
+    con.execute("DROP TABLE reunion_decision_avant")
+    con.execute("CREATE INDEX reunion_decision_cle ON reunion_decision (cle, valide_au)")
+    con.execute("CREATE INDEX reunion_decision_evt ON reunion_decision (evenement_id)")
+
+
+MIGRATIONS[41] = _migration_41
+
+
 # ---------------------------------------------------------------- recognising a database (pure)
 _CREATE_TABLE = re.compile(r'CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?', re.IGNORECASE)
 

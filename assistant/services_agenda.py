@@ -482,6 +482,8 @@ def cmd_decision(con, args, ctx):
     source = args.get("source") or ("dit_titulaire" if paroles.donnee(args.get("parole")) else "assistant")
     if source not in ("dit_titulaire", "assistant"):
         raise ErreurUsage(i18n.t("msg.services_agenda.source_choices"))
+    if args["decision"] == ag.ANNULEE and source != "assistant":
+        raise ErreurUsage(i18n.t("msg.services_agenda.called_off_is_a_note"))
     parole_id = _parole_pour(con, ctx, args, source)          # avant toute écriture
     try:
         cle = ag.cle_decision(ev, args.get("serie"))
@@ -489,6 +491,8 @@ def cmd_decision(con, args, ctx):
         raise ErreurUsage(str(e))
     with depot.transaction(con):
         courant = depot.un(con, "SELECT * FROM reunion_decision WHERE cle=? AND valide_au IS NULL ORDER BY id DESC LIMIT 1", (cle,))
+        if args["decision"] == ag.ANNULEE:          # what the owner said of the whole series holds for each meeting
+            courant = ag.decision_du_titulaire(ag.decision_courante(ev, decisions_en_cours(con))) or courant
         if courant and courant["source"] == "dit_titulaire" and source != "dit_titulaire":
             raise Refus("decision_dite_par_titulaire", i18n.t("msg.services_agenda.decision_stated_by_owner", id=courant["id"]),
                         "reunion_decision")
@@ -505,8 +509,8 @@ def cmd_decision(con, args, ctx):
             "resultat": "ecrite" if cree else "inchangee",
             "conflits_concernes": [{"avec": (c["b"] if c["a"]["id"] == ev["id"] else c["a"])["sujet"],
                                     "minutes": c["minutes"]} for c in pairs],
-            "effet": i18n.t("msg.services_agenda.effect_owner")
-                     if source == "dit_titulaire" else i18n.t("msg.services_agenda.effect_assistant")}
+            "effet": i18n.t("msg.services_agenda.effect_owner") if source == "dit_titulaire"
+                     else i18n.t("msg.services_agenda.effect_called_off") if args["decision"] == ag.ANNULEE else i18n.t("msg.services_agenda.effect_assistant")}
 
 
 def cmd_decisions(con, args, ctx):

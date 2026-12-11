@@ -131,7 +131,7 @@
 
 - Writing to the calendar goes through pre-flight (`preflight open --action agenda`, `agenda confirm`, then the write).
 - **Accepting, replying "tentative", or creating an event commits the account holder**: never without a mandate covering commitments. Declining does not commit them, unless it contradicts a decision they stated.
-- Whatever they decide about a meeting is recorded (`agenda decision`, with their authorization). Not replying is a decision, not an oversight.
+- Whatever they decide about a meeting is recorded (`agenda decision`, with their authorization). Not replying is a decision, not an oversight. A meeting the organizer cancels or moves in a message: note it at once, `visum agenda decision ID --decision called_off --reason "…"`; it is your note, not their decision.
 
 ## Mandates
 

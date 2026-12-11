@@ -384,6 +384,14 @@ class TestDecisions(unittest.TestCase):
         self.assertIsNone(ag.decision_courante(e, [ds[2]]))
         self.assertIsNone(ag.decision_courante(evt(9, "2026-10-16T14:00:00Z", "2026-10-16T15:00:00Z"), ds))
 
+    def test_no_answer_to_a_meeting_called_off(self):
+        d = self.dec(1, "x", ag.ANNULEE, source="assistant")
+        for reponse in ag.REPONSES:
+            self.assertIsNotNone(ag.contradiction("repondre", reponse, d))
+        self.assertIsNone(ag.contradiction("supprimer", None, d))
+        self.assertIsNone(ag.decision_du_titulaire(d))
+        self.assertTrue(ag.sans_le_titulaire(d))
+
     @_en_francais
     def test_contradiction_seulement_decision_dite_par_titulaire(self):
         d = self.dec(1, "serie:U1", "j_y_vais")

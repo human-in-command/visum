@@ -84,7 +84,9 @@ def _urgences(con, maintenant):
         lignes.append(_t("reply_late", id=m["id"], titre=pur.premiers_mots(m["objet"] or m["auteur_nom"], 12)))
     if len(retards) > pur.LISTE:
         lignes.append(_t("replies_late", n=len(retards) - pur.LISTE))
-    invitations = sa.invitations_sans_reponse(con, maintenant)
+    decisions = sa.decisions_en_cours(con)
+    invitations = [e for e in sa.invitations_sans_reponse(con, maintenant)
+                   if (ag.decision_courante(e, decisions) or {}).get("decision") not in ag.SANS_REPONSE]
     for e in invitations[:pur.LISTE]:
         lignes.append(_t("invitation", id=e["id"], sujet=e["sujet"] or "-", le=_court(p(e["debut"]))))
     if len(invitations) > pur.LISTE:
@@ -347,7 +349,8 @@ def _texte_reunion(d):
     if e["reponse_titulaire"] and e["reponse_titulaire"] != "organizer":
         lignes.append(_t("owner_answer", reponse=e["reponse_titulaire"]))
     if e["decision"]:
-        lignes.append(_t("owner_decision", decision=_dit(e["decision"])))
+        annulee = e["decision"]["decision"] == ag.ANNULEE          # noted by the agent: not a decision of the owner
+        lignes.append("! " + _dit(e["decision"]) if annulee else _t("owner_decision", decision=_dit(e["decision"])))
     _section(lignes, "presents", ["   " + ", ".join(x["nom"] + (" (%s)" % i18n.valeur(x["reponse"]) if x.get("reponse") else "")
                                                   for x in d["presents"])] if d["presents"] else [], d.get("presents_autres"))
     qui = []

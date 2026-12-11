@@ -24,7 +24,9 @@ from datetime import datetime, timedelta, timezone
 from .. import i18n
 from . import temps
 
-DECISIONS = ("j_y_vais", "je_n_y_vais_pas_sans_repondre", "je_decline", "je_delegue", "a_decider", "provisoire")
+DECISIONS = ("j_y_vais", "je_n_y_vais_pas_sans_repondre", "je_decline", "je_delegue", "a_decider", "provisoire",
+             "annulee_organisateur")
+ANNULEE = "annulee_organisateur"     # a fact the agent noted, never a decision of the owner; no answer may leave
 
 
 class _LibellesDecision(Mapping):
@@ -46,8 +48,10 @@ LIBELLES_DECISION = _LibellesDecision()
 # Réponses compatibles avec une décision du titulaire (`repondre`) ; vide = aucune réponse ne doit partir.
 REPONSES_PERMISES = {
     "j_y_vais": {"accepter", "provisoire"}, "provisoire": {"provisoire"}, "je_decline": {"decliner"},
-    "je_delegue": {"decliner"}, "je_n_y_vais_pas_sans_repondre": set(), "a_decider": set()}
-SANS_LE_TITULAIRE = ("je_decline", "je_delegue", "je_n_y_vais_pas_sans_repondre")
+    "je_delegue": {"decliner"}, "je_n_y_vais_pas_sans_repondre": set(), "a_decider": set(),
+    ANNULEE: set()}
+SANS_LE_TITULAIRE = ("je_decline", "je_delegue", "je_n_y_vais_pas_sans_repondre", ANNULEE)
+SANS_REPONSE = ("je_n_y_vais_pas_sans_repondre", ANNULEE)
 OPERATIONS = ("repondre", "creer", "modifier", "supprimer", "reunion")
 # une réunion est une création (POST /me/events) ; la table `envoi` garde `creer` (pas de migration), la clé de
 # réservation et la ligne `ecritures.log` (`agenda-reunion`) la distinguent d'un bloc.
@@ -356,7 +360,12 @@ def decision_du_titulaire(decision):
 
 def contradiction(operation, reponse, decision):
     """Texte du refus si l'opération contredit une décision DITE par le titulaire, sinon None. Seule `repondre` est concernée : une
-    réponse à une invitation ne part pas contre ce que le titulaire a décidé (y compris « ne pas répondre »)."""
+    réponse à une invitation ne part pas contre ce que le titulaire a décidé (y compris « ne pas répondre »). Nor does any answer leave to a
+    meeting noted as called off, even by the agent: the owner's word about it lifts that."""
+    if operation == "repondre" and decision and decision["decision"] == ANNULEE:
+        return i18n.t("msg.agenda.called_off", label=LIBELLES_DECISION[ANNULEE],
+                      reason=" — %s" % decision["raison"] if decision.get("raison") else "",
+                      ref=i18n.t("msg.agenda.decision_ref", id=decision["id"]))
     d = decision_du_titulaire(decision)
     if not d or operation != "repondre":
         return None

@@ -2213,5 +2213,9 @@
   "msg.services_vues.look_alike": "Noms qui y ressemblent : {noms}.",
   "msg.services_vues.section_proches": "Les plus proches par le sens, peut-être sans rapport",
   "msg.services_vues.automated": "Mails automatiques, ou jamais suivis de réponse, qui le disent (combien, le dernier) : {qui}",
-  "msg.services_brief.one_to_one": "Si ce message l'annule ou la déplace, le noter : `{prog} agenda decision {id}`"
+  "msg.services_brief.one_to_one": "Si ce message l'annule ou la déplace, le noter : `{prog} agenda decision {id} --decision called_off --reason \"…\"`",
+  "msg.agenda.decision_annulee_organisateur": "ANNULÉE ou déplacée par l'organisateur",
+  "msg.agenda.called_off": "cette réunion est notée : {label}{reason} ({ref}). Aucune réponse ne doit partir. Si elle a lieu quand même, noter ce que le titulaire en dit",
+  "msg.services_agenda.called_off_is_a_note": "called_off est un fait que l'agent note, pas une décision du titulaire : sans --approval ni --source. Ce que le titulaire décide est un autre choix (skip_without_reply, declining…)",
+  "msg.services_agenda.effect_called_off": "ta note : pas une décision du titulaire ; aucune réponse à l'invitation ne part tant qu'elle tient"
 }
