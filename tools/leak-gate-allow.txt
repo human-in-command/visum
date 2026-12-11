@@ -4,6 +4,13 @@
 
 # The showcase site links to the organisation's other public project.
 site/index.html	<a href="https://human-in-command.github.io/agora/">Agora</a>
+site/fr/index.html	<a href="https://human-in-command.github.io/agora/">Agora</a>
+
+# The showcase site thanks the task tracker it recommends, a public project: these exact links, nothing wider.
+site/index.html	<a href="https://itsaplan.dev">It’s a Plan</a>
+site/index.html	<a href="https://github.com/croffasia/itsaplan">its code</a>
+site/fr/index.html	<a href="https://itsaplan.dev">It’s a Plan</a>
+site/fr/index.html	<a href="https://github.com/croffasia/itsaplan">son code</a>
 
 # Common English words that are also display names in some owners' contact lists: the code uses them in their plain sense.
 assistant/routeurs/commande.py	JOKER
