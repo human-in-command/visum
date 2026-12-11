@@ -38,13 +38,14 @@ def parse_portee(texte):
 
 
 def parse_instant(texte, defaut_heure=9):
-    """« 2026-10-20 » (jour local, 9h) ou ISO complet -> UTC ISO. Lève ErreurUsage."""
+    """A date typed by the agent or the owner: « 2026-10-20 » (local day, 9h), or a time, local unless it says its zone
+    -> UTC ISO. Lève ErreurUsage."""
     t = (texte or "").strip()
     try:
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", t):
             d = temps.localiser(datetime.strptime(t, "%Y-%m-%d").replace(hour=defaut_heure))
             return temps.vers_utc_iso(d)
-        return temps.vers_utc_iso(temps.analyser(t))
+        return temps.saisie_vers_utc_iso(t)
     except ValueError:
         raise ErreurUsage(i18n.t("msg.services_memoire.bad_date", texte=texte))
 

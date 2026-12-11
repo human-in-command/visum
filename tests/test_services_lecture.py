@@ -78,6 +78,10 @@ class TestMemoire(unittest.TestCase):
     def test_parse_instant(self):
         self.assertEqual(m.parse_instant("2026-10-20"), "2026-10-20T07:00:00Z")       # 9h Paris, été
         self.assertEqual(m.parse_instant("2026-12-01"), "2026-12-01T08:00:00Z")       # 9h Paris, hiver
+        self.assertEqual(m.parse_instant("2026-07-11T15:00"), "2026-07-11T13:00:00Z")       # a bare time is local: summer
+        self.assertEqual(m.parse_instant("2026-12-11T15:00"), "2026-12-11T14:00:00Z")       # winter
+        self.assertEqual(m.parse_instant("2026-12-11 15:00"), "2026-12-11T14:00:00Z")
+        self.assertEqual(m.parse_instant("2026-12-11T15:00+02:00"), "2026-12-11T13:00:00Z")
         self.assertEqual(m.parse_instant("2026-10-20T10:00:00Z"), "2026-10-20T10:00:00Z")
         with self.assertRaises(ErreurUsage):
             m.parse_instant("demain")
