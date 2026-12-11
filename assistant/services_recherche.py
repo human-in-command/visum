@@ -112,7 +112,8 @@ def documents(con, types=None):
                                 "ORDER BY id", (depot.maintenant(),)):
             ajouter(rch.doc_rule(r))
     if "note" in types:
-        for r in depot.tous(con, "SELECT id, texte FROM note WHERE valide_au IS NULL ORDER BY id"):
+        for r in depot.tous(con, "SELECT n.id, n.texte, p.nom AS piece FROM note n LEFT JOIN piece p ON "
+                                 "n.objet_table='piece' AND p.id=n.objet_id WHERE n.valide_au IS NULL ORDER BY n.id"):
             ajouter(rch.doc_note(r))
     if "journal" in types:
         for r in depot.tous(con, "SELECT id, titre, texte FROM journal ORDER BY id"):
@@ -361,7 +362,9 @@ def _ensemble_filtre(con, types, depuis, personne_id):
     sans_date = {}
     if personne_id is not None:
         sans_date["personne"] = "SELECT id FROM personne WHERE id=%d"
-        sans_date["note"] = "SELECT id FROM note WHERE objet_table='personne' AND objet_id=%d"
+        sans_date["note"] = """SELECT n.id FROM note n, (SELECT %d AS qui)
+            WHERE (n.objet_table='personne' AND n.objet_id=qui) OR (n.objet_table='piece' AND n.objet_id IN (
+                SELECT p.id FROM piece p JOIN message m ON m.id=p.message_id WHERE m.auteur_personne_id=qui))"""
         sans_date["rule"] = "SELECT rule_id FROM rule_target WHERE personne_id=%d"
         sans_date["dossier"] = "SELECT dossier_id FROM dossier_personne WHERE personne_id=%d"
         sans_date["sujet"] = "SELECT sujet_id FROM personne_sujet WHERE personne_id=%d AND valide_au IS NULL"
@@ -455,10 +458,17 @@ def _meta(con, table, oid):
             return None
         meta = {"date": p(r["cree_le"]), "extrait": extrait(r["texte"]), "lien": "rule show %d" % oid}
         if table == "note":
-            meta["lien"] = "note list --on %s:%d" % (r["objet_table"], r["objet_id"])
+            meta["lien"] = "note list --on %s:%d" % (i18n.nom_en("keys", r["objet_table"]), r["objet_id"])
             if r["objet_table"] == "personne":
                 x = depot.un(con, "SELECT nom FROM personne WHERE id=?", (r["objet_id"],))
                 meta.update(personne=x["nom"] if x else None, personne_id=r["objet_id"])
+            elif r["objet_table"] == "piece":       # what the agent says of an attachment: the message holds the real one
+                x = depot.un(con, "SELECT p.nom, p.message_id, m.auteur_nom, m.auteur_personne_id FROM piece p "
+                                  "JOIN message m ON m.id=p.message_id WHERE p.id=?", (r["objet_id"],))
+                if x:
+                    meta.update(piece=x["nom"], message_id=x["message_id"], auteur=r["auteur"],
+                                personne=x["auteur_nom"], personne_id=x["auteur_personne_id"],
+                                lien="message show %d" % x["message_id"])
         else:
             x = depot.tous(con, "SELECT p.id, p.nom FROM rule_target t JOIN personne p ON p.id=t.personne_id "
                                 "WHERE t.rule_id=?", (oid,))
@@ -637,7 +647,8 @@ def chercher(con, reglages, texte, types=None, limite=10, depuis=None, personne_
         passage = _extrait_passage(docs[cle], rangs[cle])
         if passage:
             meta["extrait"] = passage
-        for k in ("date", "personne", "personne_id", "canal", "emetteur", "agent", "etat", "reponse", "extrait", "lien"):
+        for k in ("date", "personne", "personne_id", "canal", "emetteur", "agent", "etat", "reponse", "piece",
+                  "message_id", "auteur", "extrait", "lien"):
             if meta.get(k) is not None:
                 sortie[k] = meta[k]
         liste.append(sortie)
@@ -728,7 +739,10 @@ def cmd_recherche(con, args, ctx):
                     if r["canal_id"] not in canaux_ok}
         exclure |= {(t, r["id"]) for t, sql in (         # no conversation known: no space known, so not shown
             ("proposition", "SELECT id, canal_id FROM proposition"),
-            ("journal", "SELECT j.id, m.canal_id FROM journal j LEFT JOIN message m ON m.id=j.message_id"))
+            ("journal", "SELECT j.id, m.canal_id FROM journal j LEFT JOIN message m ON m.id=j.message_id"),
+            ("note", "SELECT n.id, m.canal_id FROM note n LEFT JOIN piece p ON n.objet_table='piece' AND p.id=n.objet_id "
+                     "JOIN message m ON m.id=CASE n.objet_table WHEN 'message' THEN n.objet_id ELSE p.message_id END "
+                     "WHERE n.objet_table IN ('message', 'piece')"))
             for r in depot.tous(con, sql) if r["canal_id"] not in canaux_ok}
     depuis = _parse_depuis(args.get("depuis"))
     res = chercher(con, r, texte, types, int(args.get("limite") or 10), depuis, pid,
