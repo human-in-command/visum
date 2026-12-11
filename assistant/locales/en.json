@@ -2136,5 +2136,8 @@
   "cmd.proposition abandonner": "put away a draft that is no longer wanted (nothing is sent, no approval needed)",
   "arg.proposition abandonner.messages": "what its messages become (default: back to handle)",
   "arg.proposition abandonner.raison": "why, kept in the history",
-  "arg.proposition lister.toutes": "with the entries of the decision log that propose nothing"
+  "arg.proposition lister.toutes": "with the entries of the decision log that propose nothing",
+  "msg.services_sans_reponse.next": "answer, or say that no answer is needed: `{prog} message qualify {id} --no-reply`",
+  "msg.services_etat.no_reply_closes": "--no-reply closes the message: leave --status out, or give `closed`",
+  "arg.message qualifier.sans-reponse": "no answer is needed: close it, and never list it as closed without a reply"
 }
