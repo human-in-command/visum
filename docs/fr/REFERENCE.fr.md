@@ -71,13 +71,15 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
    tandis que `--commitment yes` est permis dès qu'une règle active correspondant au contexte porte un mandat avec
    `commitment` (`mandate set --commitment`, jamais par défaut, activation par la parole du titulaire) — sauf si la règle
    gagnante dit `never` (avec plusieurs interlocuteurs, chacun doit être couvert) ; l'explication du pre-flight nomme la règle
-   et le mandat qui accordent l'engagement. Sans mandat, un message ou une réponse à un mail peut se préparer :
+   et le mandat qui accordent l'engagement. Sans mandat, un message ou un mail (réponse, nouveau mail, transfert) peut se préparer :
    `preflight open` et `confirm` passent avec l'alerte `owner_agreement_required`, et l'envoi est refusé
    (`commitment_without_mandate`) tant que le titulaire n'a pas décidé la proposition, `validated_as_is` ou `corrected`.
    Son accord vaut pour ce texte et ces destinataires, une seule fois : un autre texte, quelqu'un d'autre, une image
    ajoutée, ou un groupe dont ni une garde ni le pre-flight confirmé ne tient les membres, et l'envoi est refusé. Il ne
-   vaut jamais pour une réaction, l'agenda, un nouveau mail, un transfert, ni le mode `never` ; une parole donnée seule
-   (`mail reply --approval`) ne suffit pas non plus, n'étant liée à aucun texte : la donner avec la proposition (`--proposal ID --approval`). L'envoi garde la parole qui le fonde.
+   vaut jamais pour une réaction, l'agenda, ni le mode `never`. Pour une réponse, une parole donnée seule
+   (`mail reply --approval`) ne suffit pas, n'étant liée à aucun texte : la donner avec la proposition (`--proposal ID --approval`).
+   Un nouveau mail ou un transfert n'a pas de proposition (il ne répond à rien) : `mail create` ou `mail forward` avec
+   `--approval "…" --preflight PF-N`, le pre-flight confirmé liant le texte et les destinataires exacts. L'envoi garde la parole qui le fonde.
    Ce que vaut cette parole suit `[approval] verify` : avec `none`, l'agent la déclare et Visum ne la vérifie pas, donc
    **un agent qui déclarerait un accord jamais donné pourrait engager le titulaire** ; `notes` ou `bridge` ferme ce chemin.
    Visum ne voit pas non plus un engagement déclaré `--commitment no` : sous un mandat automatique, ce message part ;
