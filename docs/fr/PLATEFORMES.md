@@ -126,7 +126,8 @@ arrière) :
    (`https://microsoft.com/devicelogin`) et un code, à saisir dans le navigateur avec le compte du titulaire ; elle
    attend la validation (15 min au plus) puis range le jeton dans la base ;
 3. `visum connection --state` : validité, expiration et droits du jeton, noms des réglages rangés (lecture de la base,
-   sans appel réseau).
+   sans appel réseau ; une connexion que le fournisseur a refusé de renouveler est dite telle, avec la commande pour se
+   reconnecter).
 
 La connexion demande une liste **fixe** de droits (`auth.SCOPES_CONNEXION`) : `SCOPES_DEFAUT` plus
 `Calendars.ReadWrite` et `Mail.ReadWrite`, rien de plus (le tenant interdit le consentement utilisateur : un droit hors
