@@ -465,9 +465,11 @@ def poids_des_mots(nombres, total):
 class Mots:
     """The words of a question and what each weighs; `part(texte)`: the share of that weight a text holds, from 0 to 1."""
 
-    def __init__(self, poids):
+    def __init__(self, poids, entiers=False):
+        """`entiers`: the word itself or its plural, not any word that begins like it."""
         self.total = sum(poids.values())
-        self.poids = [(m, re.compile(r"\b%s%s" % (re.escape(m), r"\b" if _entier(m) else "")), w) for m, w in poids.items()]
+        fin = lambda m: r"(?:s|x|es)?\b" if entiers else r"\b" if _entier(m) else ""
+        self.poids = [(m, re.compile(r"\b%s%s" % (re.escape(m), fin(m))), w) for m, w in poids.items()]
 
     def part(self, texte):
         if not self.total:

@@ -370,6 +370,10 @@ def _rendez_vous(con, ctx, s, trace):
 
 
 def cmd_brief(con, args, ctx):
+    if args.get("propos"):
+        from . import services_propos
+        return services_propos.vue(con, ctx, " ".join(args["propos"]),
+                                   services_rule.cible(con, "espace", args["espace"]) if args.get("espace") else None)
     if args.get("aujourdhui") or args.get("reunion"):
         from . import services_vues
         if args.get("aujourdhui"):
@@ -409,9 +413,10 @@ def _texte(donnees, maintenant):
 
 
 COMMANDES = [
-    {"nom": "brief", "aide": "what to know: today (what is left to do), before a meeting, or before drafting (read-only)",
+    {"nom": "brief", "aide": "what to know: today (what is left to do), about a client or a topic, before a meeting, or before drafting (read-only)",
      "args": [("--aujourdhui", {"action": "store_true", "help": "what is left to do: today's meetings, the open points, the follow-ups, the rules"}),
               ("--reunion", {"help": "a meeting (id of `agenda list`): is it on, who is there, the last exchanges, what is open, the rules"}),
+              ("--propos", {"nargs": "+", "help": "a client, a topic, a person: where things stand, in one read"}),
               ("--message", {"help": "the message you are about to answer (it gives the people, the conversation, the topic)"}),
               ("--personne", {"action": "append", "help": "a person (id, slug or exact name), repeatable"}),
               ("--discussion", {"help": "a conversation (id, title or external ref)"}),

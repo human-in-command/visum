@@ -3,7 +3,7 @@
 Reading only. They gather what took dozens of calls; they neither score nor sort by importance: the order is that of
 `to-handle`, of the clock, or of the people. Whatever is left out is counted, with the command that gives it.
 """
-from datetime import timedelta
+from datetime import date, timedelta
 
 from . import collecte, i18n, services_agenda as sa, services_brief as sb, services_echanges, services_envoi_reprise, \
     services_etat as se, services_rule, services_sans_reponse, services_suite, services_triage
@@ -280,6 +280,9 @@ def texte(donnees, maintenant):
     vue = donnees.get("vue")
     if vue == "today":
         return _texte_jour(donnees)
+    if vue == "about":
+        from . import services_propos
+        return services_propos.texte(donnees)
     return _texte_reunion(donnees) if vue == "meeting" else None
 
 
@@ -289,8 +292,7 @@ def _lignes_regles(d):
 
 def _date(local):
     """"Friday 11/12 09:05"."""
-    t = temps.analyser(local)
-    return _t("date", jour=_t("days").split()[t.weekday()], le=_court(local))
+    return _t("date", jour=_t("days").split()[date.fromisoformat(local[:10]).weekday()], le=_court(local))
 
 
 def _texte_jour(d):
