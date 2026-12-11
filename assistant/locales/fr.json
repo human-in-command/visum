@@ -2146,5 +2146,8 @@
   "msg.services_suite.after_commitment": "le titulaire vient de s'engager : une suite à noter ? `{prog} message qualify {id} --retry DATE --todo \"…\" --ticket T`",
   "arg.message qualifier.a-faire": "ce qui reste à faire à cette date, même sur un message clos : le point le ressort",
   "arg.message qualifier.ticket": "le ticket noté pour ce message",
-  "msg.services_suite.date_chosen": "sans date donnée : elle ressort le {le}, jour de la revue de la semaine. Un autre jour : `{prog} message qualify {id} --retry DATE`"
+  "msg.services_suite.date_chosen": "sans date donnée : elle ressort le {le}, jour de la revue de la semaine. Un autre jour : `{prog} message qualify {id} --retry DATE`",
+  "msg.services_etat.th_section_suites": "Suites à faire",
+  "msg.services_etat.th_section_clos_sans_reponse": "Rangé, mais sans réponse",
+  "msg.services_etat.th_message": "message #{id} {titre}"
 }

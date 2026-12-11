@@ -2146,5 +2146,8 @@
   "msg.services_suite.after_commitment": "the owner has just committed: a follow-up to note? `{prog} message qualify {id} --retry DATE --todo \"…\" --ticket T`",
   "arg.message qualifier.a-faire": "what is left to do at that date, even on a closed message: the checkpoint brings it back",
   "arg.message qualifier.ticket": "the ticket noted for this message",
-  "msg.services_suite.date_chosen": "no date given: it comes back on {le}, the day of the weekly review. Another day: `{prog} message qualify {id} --retry DATE`"
+  "msg.services_suite.date_chosen": "no date given: it comes back on {le}, the day of the weekly review. Another day: `{prog} message qualify {id} --retry DATE`",
+  "msg.services_etat.th_section_suites": "Follow-ups due",
+  "msg.services_etat.th_section_clos_sans_reponse": "Closed without a reply",
+  "msg.services_etat.th_message": "message #{id} {titre}"
 }
