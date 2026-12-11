@@ -65,21 +65,24 @@ class TestScreen(unittest.TestCase):
 
     def test_the_day(self):
         lignes = services_vues.texte({
-            "vue": "today", "derniere_collecte": [{"connecteur": "demo", "le": "2026-12-11T09:00+01:00"}],
+            "vue": "today", "consigne": "Read", "en_entier": "full",
+            "derniere_collecte": [{"connecteur": "demo", "le": "2026-12-11T09:00+01:00"}],
             "agenda": [{"id": 5, "debut_paris": "2026-12-11T10:00+01:00", "fin_paris": "2026-12-11T11:00+01:00", "sujet": "Budget",
                         "organisateur": "Nadia", "toute_journee": False, "annule": True}],
-            "points": [], "dossiers": [], "aussi": [], "regles": []}, None)
-        self.assertEqual(lignes, ["Collected: demo 11/12 09:00", "── Meetings today", "   10:00-11:00 Budget · Nadia · CANCELLED"])
+            "points": [], "dossiers": [], "regles": []}, None)
+        self.assertEqual(lignes, ["Read", "Collected: demo 11/12 09:00", "── Meetings today",
+                                  "   10:00-11:00 Budget · Nadia · CANCELLED", "full"])
 
     def test_a_meeting_the_owner_will_not_attend(self):
         e = {"id": 5, "debut_paris": "2026-12-11T10:00+01:00", "fin_paris": "2026-12-11T11:00+01:00", "sujet": "Budget",
              "organisateur": "Nadia", "toute_journee": False, "annule": False,
              "decision": {"decision": "je_decline", "libelle": "declined", "source": "assistant", "raison": "put off"}}
-        lignes = services_vues.texte({"vue": "today", "derniere_collecte": [], "agenda": [e], "points": [], "aussi": [],
+        lignes = services_vues.texte({"vue": "today", "consigne": "Read", "en_entier": "full",
+                                      "derniere_collecte": [], "agenda": [e], "points": [],
                                       "attente": [{"conversation": 7, "titre": "Order", "le": "2026-12-10T10:00+01:00"}],
                                       "regles": []}, None)
-        self.assertIn("declined — put off (noted by the agent)", lignes[2])
-        self.assertIn("   #7 Order · 10/12 10:00", lignes)
+        self.assertIn("declined — put off (noted by the agent)", lignes[3])
+        self.assertIn("   Order · 10/12 10:00 · conversation 7", lignes)
 
     def test_who_will_not_be_there(self):
         for decision, attendu in (("je_decline", True), ("je_n_y_vais_pas_sans_repondre", True), ("j_y_vais", False),
@@ -89,9 +92,10 @@ class TestScreen(unittest.TestCase):
 
     def test_a_meeting(self):
         lignes = services_vues.texte({
-            "vue": "meeting", "evenement": {"sujet": "Budget", "debut_paris": "2026-12-11T10:00+01:00", "annule": False,
-                                            "fin_paris": "2026-12-11T11:00+01:00", "organisateur": "Nadia",
-                                            "reponse_titulaire": None, "decision": None},
+            "vue": "meeting",
+            "evenement": {"sujet": "Budget", "debut_paris": "2026-12-11T10:00+01:00", "annule": False,
+                          "fin_paris": "2026-12-11T11:00+01:00", "organisateur": "Nadia",
+                          "reponse_titulaire": None, "decision": None},
             "presents": [{"nom": "Nadia"}], "regles": [{"id": 3, "texte": "Be on time"}],
             "personnes": [{"nom": "Nadia", "echanges": [{"id": 12, "auteur": "Nadia", "le": "2026-12-08T10:00+01:00",
                                                          "extrait": "not this week"}]}]}, None)
