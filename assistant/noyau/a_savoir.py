@@ -36,7 +36,7 @@ def etat_sans_repeter(etat, ids):
     """`brief`: the state, without the words of a message shown elsewhere in the answer (`ids`), or twice in it."""
     vus, sortie = set(ids), {}
     for cle, v in etat.items():
-        if isinstance(v, dict) and v.get("message_id") is not None and cle != "proposition_ouverte":
+        if isinstance(v, dict) and v.get("message_id") is not None and not cle.startswith("proposition_"):
             if v["message_id"] in vus:
                 v = {k: x for k, x in v.items() if k not in ("extrait", "auteur")}
             vus.add(v["message_id"])

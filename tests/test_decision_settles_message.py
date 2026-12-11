@@ -33,7 +33,8 @@ class TestSettle(unittest.TestCase):
         with patch.object(depot, "tous", return_value=[_s(1, 10, "proposal #7")]), \
              patch.object(depot, "ajouter_etat", side_effect=lambda *a, **kw: ecrits.append((a[3], a[4], kw["raison"],
                                                                                              kw["parole_id"]))):
-            ids = se._regler_messages(None, ctx, {"id": 7, "message_id": 10, "canal_id": 1}, reponse, 3)
+            ids = se.regler_messages(None, ctx, {"id": 7, "message_id": 10, "canal_id": 1},
+                                     *se.STATUT_APRES_DECISION[reponse], 3)
         return ids, ecrits
 
     def test_no_follow_up_closes(self):

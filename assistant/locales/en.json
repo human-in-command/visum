@@ -256,7 +256,7 @@
   "cmd.preflight voir": "inspect a pre-flight, its rendered context, and its state",
   "cmd.proposer": "propose a reply to the owner: locks the mode, marks the message as proposed, posts the question",
   "cmd.proposition decider": "log the owner's answer (owner's approval) and compute the verdict",
-  "cmd.proposition lister": "proposals in the decision log",
+  "cmd.proposition lister": "the replies proposed (--all: every entry of the decision log)",
   "cmd.proposition voir": "inspect a proposal, the owner's answers, and sends",
   "cmd.reagir": "react (👍, ✅...) to a Teams message without sending text, according to the matrix; --dry-run writes nothing",
   "cmd.recherche": "INDICATIVE local semantic search (messages, people, topics, cases, rules, notes) fused with lexical search: `search \"<query>\"`, `search index`, `search state`, `search install`",
@@ -2130,5 +2130,11 @@
   "cmd.groupe voir": "a group: who is in it, the mandates and rules that use it, its trace",
   "arg.groupe voir.ref": "the group (id or slug)",
   "msg.services_etat.quoted": "{n} words quoted, already in message {source}. The whole text: `{prog} message show {id} --full`",
-  "arg.message voir.entier": "the whole text, with the quoted history of a mail"
+  "arg.message voir.entier": "the whole text, with the quoted history of a mail",
+  "msg.services_brouillon.outdated": "draft {id} is older than the last answer ({par}, {le}). To put it away: `{prog} proposal drop {id}`",
+  "msg.services_brouillon.group": "someone answered for the owner in this group after draft {id} ({par}, {le}). If it is no longer wanted: `{prog} proposal drop {id}`",
+  "cmd.proposition abandonner": "put away a draft that is no longer wanted (nothing is sent, no approval needed)",
+  "arg.proposition abandonner.messages": "what its messages become (default: back to handle)",
+  "arg.proposition abandonner.raison": "why, kept in the history",
+  "arg.proposition lister.toutes": "with the entries of the decision log that propose nothing"
 }

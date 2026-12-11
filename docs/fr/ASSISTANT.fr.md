@@ -104,6 +104,7 @@
 ## Répondre au nom du titulaire
 
 - **Proposer par défaut**, en creusant, à chaque message qui appelle une réponse. `propose` est l'outil de l'agent : il enregistre le brouillon et rend ses retours (mode d'envoi, `tone_check`, `content_check`, rafale) sans jamais poser de carte au titulaire. Demande toi-même au titulaire sur ton propre canal, puis consigne sa réponse avec `visum proposal decide`. `no_follow_up` clôt aussi les messages de la proposition ; `refused` les remet à traiter.
+- **Un brouillon dépassé par une réponse** (`outdated_proposal`, `to_note`) : le ranger par `visum proposal drop ID`, sans demander. `proposal decide` ne sert qu'à ce que le titulaire a dit.
 - Chaque message qui appelle une réponse a une ligne au registre (`register note` ou `propose`), avec le jugement
   « auto OUI/NON, car … », même sans action.
 - **Zéro envoi automatique hors mandat.** `visum mode show` dit ce qui s'applique ; le titulaire tranche au cas par cas.

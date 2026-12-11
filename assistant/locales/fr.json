@@ -256,7 +256,7 @@
   "cmd.preflight voir": "un pre-flight, son contexte rendu et son état",
   "cmd.proposer": "propose une réponse au titulaire : fige le mode, passe le message en « proposé », pose la question au titulaire",
   "cmd.proposition decider": "consigne la réponse du titulaire (sa parole) et calcule le verdict",
-  "cmd.proposition lister": "propositions du registre",
+  "cmd.proposition lister": "les réponses proposées (--all : tout le registre)",
   "cmd.proposition voir": "une proposition, les réponses du titulaire, les envois",
   "cmd.reagir": "réagit (👍, ✅…) à un message Teams sans écrire de message, selon la matrice ; --dry-run n'écrit rien",
   "cmd.recherche": "Recherche sémantique locale INDICATIVE (messages, personnes, sujets, dossiers, règles, notes), fusionnée avec la recherche lexicale : `search \"<texte>\"` ; `search index` (rattrapage), `search state`, `search install` (venv + modèle, rejouable).",
@@ -2130,5 +2130,11 @@
   "cmd.groupe voir": "un groupe : qui est dedans, les mandats et règles qui s'en servent, sa trace",
   "arg.groupe voir.ref": "le groupe (id ou slug)",
   "msg.services_etat.quoted": "{n} mots cités, déjà dans le message {source}. Tout le texte : `{prog} message show {id} --full`",
-  "arg.message voir.entier": "tout le texte, avec l'historique cité d'un mail"
+  "arg.message voir.entier": "tout le texte, avec l'historique cité d'un mail",
+  "msg.services_brouillon.outdated": "le brouillon {id} est plus ancien que la dernière réponse ({par}, {le}). Pour le ranger : `{prog} proposal drop {id}`",
+  "msg.services_brouillon.group": "quelqu'un a répondu pour le titulaire dans ce groupe après le brouillon {id} ({par}, {le}). S'il n'a plus lieu d'être : `{prog} proposal drop {id}`",
+  "cmd.proposition abandonner": "range un brouillon qui n'a plus lieu d'être (rien ne part, sans accord)",
+  "arg.proposition abandonner.messages": "ce que deviennent ses messages (défaut : de nouveau à traiter)",
+  "arg.proposition abandonner.raison": "pourquoi, gardé dans l'historique",
+  "arg.proposition lister.toutes": "avec les entrées du registre qui ne proposent rien"
 }

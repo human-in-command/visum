@@ -834,6 +834,11 @@ def a_traiter(con, args, ctx):
     else:
         sortie = vue_conversations(paires, canaux, limite, maintenant, tous=bool(args.get("tous")),
                                    dossiers=depot.tous(con, SQL_DOSSIERS_ATTENTE))
+        from . import services_brouillon
+        for c in (x for v in sortie.values() if isinstance(v, list) for x in v if x.get("a_valider")):
+            notes = services_brouillon.notes_de(con, c["conversation"])
+            if notes:
+                c["a_noter"] = notes
     if not point:
         return sortie
     borne = borne_point(con, maintenant)
