@@ -324,12 +324,15 @@ def echec(nom, exc, maintenant_iso):
     """(sortie, bloc `error`, code de sortie) d'une erreur de l'application (pur). Le code de sortie vient du catalogue :
     pour des refus, du premier."""
     code = erreurs.code_de(exc)
+    remede = None
     if isinstance(exc, Refus):
-        sortie = enveloppe_refus(nom, exc.refus, maintenant_iso)
-        raison = exc.refus[0].get("raison") if exc.refus else str(exc)
+        remede = exc.refus[0].get("fix") if exc.refus else None
+        refus = [{k: v for k, v in r.items() if k != "fix"} for r in exc.refus]
+        sortie = enveloppe_refus(nom, refus, maintenant_iso)
+        raison = refus[0].get("raison") if refus else str(exc)
     else:
         sortie, raison = {"ok": False, "commande": nom}, str(exc)
-    return sortie, erreurs.bloc_erreur(code, raison, getattr(exc, "retry_after", None)), erreurs.sortie(code)
+    return sortie, erreurs.bloc_erreur(code, raison, getattr(exc, "retry_after", None), fix=remede), erreurs.sortie(code)
 
 
 def rendre_texte(obj, indent=0):
