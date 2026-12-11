@@ -26,6 +26,7 @@ JOURS_AUTRES = 30           # of the others: the last message, when it is not ol
 SEUIL_MOTS = 0.6            # of the weight of the words of X: a text that says as much is about X
 DISCUSSIONS = 5             # of a topic
 MEILLEURES = 2              # of them, those that say it best; the others, those that said it last
+FILS_SENS_UNIQUE = 3        # mails nobody ever answered, in as many conversations: an automated sender
 PEU = 2                     # so few conversations: more of each
 MESSAGES_PEU = 5
 MESSAGES_BEAUCOUP = 2
