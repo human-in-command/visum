@@ -47,6 +47,7 @@ LIBELLES_DECISION = _LibellesDecision()
 REPONSES_PERMISES = {
     "j_y_vais": {"accepter", "provisoire"}, "provisoire": {"provisoire"}, "je_decline": {"decliner"},
     "je_delegue": {"decliner"}, "je_n_y_vais_pas_sans_repondre": set(), "a_decider": set()}
+SANS_LE_TITULAIRE = ("je_decline", "je_delegue", "je_n_y_vais_pas_sans_repondre")
 OPERATIONS = ("repondre", "creer", "modifier", "supprimer", "reunion")
 # une réunion est une création (POST /me/events) ; la table `envoi` garde `creer` (pas de migration), la clé de
 # réservation et la ligne `ecritures.log` (`agenda-reunion`) la distinguent d'un bloc.
@@ -341,6 +342,11 @@ def decision_courante(ev, decisions):
         for d in sorted((x for x in en_cours if x["cle"] == cle), key=lambda x: x["id"], reverse=True):
             return d
     return None
+
+
+def sans_le_titulaire(decision):
+    """Whether this decision, whoever noted it, says the owner will not be there (pur)."""
+    return bool(decision) and decision["decision"] in SANS_LE_TITULAIRE
 
 
 def decision_du_titulaire(decision):
