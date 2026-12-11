@@ -106,8 +106,8 @@ class TestListeNoire(unittest.TestCase):
         self.assertEqual(lg.check_line("zorblat.quenfa", bl), {"person"})
 
     def test_mot_courant_dans_un_nom_de_plusieurs_mots(self):
-        # "search", "live" and "console" are ordinary words: alone they name nobody, next to another word of the name they do.
-        for mot in ("search", "live", "console"):
+        # Ordinary words: alone they name nobody, next to another word of the name they do.
+        for mot in ("search", "live", "console", "global", "digital", "pulse"):
             bl = lg.Blacklist(people=[["Zorblat %s" % mot.capitalize()]])
             self.assertEqual(lg.check_line("the %s box" % mot, bl), set(), mot)
             self.assertEqual(lg.check_line("Zorblat", bl), {"person"}, mot)
@@ -155,9 +155,11 @@ class TestListeNoire(unittest.TestCase):
         self.assertEqual(lg.check_line("ledger", lg.Blacklist(people=personnes, services=services)), {"person"})
 
     def test_prenom_courant(self):
-        bl = lg.Blacklist(people=[["Claire Vauquelin"]])
-        self.assertEqual(lg.check_line("Claire a dit", bl), set())
-        self.assertEqual(lg.check_line("Claire Vauquelin a dit", bl), {"person"})
+        for prenom in ("Claire", "Camille"):
+            bl = lg.Blacklist(people=[["%s Vauquelin" % prenom]])
+            self.assertEqual(lg.check_line("%s a dit" % prenom, bl), set(), prenom)
+            self.assertEqual(lg.check_line("Vauquelin a dit", bl), {"person"}, prenom)
+            self.assertEqual(lg.check_line("%s Vauquelin a dit" % prenom, bl), {"person"}, prenom)
 
     def test_adresses_domaines_titres_identifiants(self):
         bl = liste()

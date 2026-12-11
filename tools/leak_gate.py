@@ -191,6 +191,7 @@ COMMON_WORDS = frozenset((
     "github", "barrier", "meet", "messaging", "online", "party", "visum", "human", "command", "code", "copilot",
     "client", "welcome", "product", "activity", "daily", "place", "record", "said", "domaine", "espace", "messager",
     "resultats", "ferme", "officer", "centre", "quarantine", "store", "search", "live", "console",
+    "global", "digital", "pulse",
     # Function words: a sender display name such as "Updates with ..." must not turn them into a name.
     "with", "from", "your", "this", "that", "have", "will", "about", "into", "avec", "sans", "chez", "vous", "votre",
     # Department words in the display name of a shared mailbox ("Service sécurité", "Équipe informatique").
@@ -201,8 +202,8 @@ COMMON_WORDS = frozenset((
 # another word of the same person's name.
 FIRST_NAMES = frozenset((
     "daniel", "nadia", "sofia", "marc", "marcus", "priya", "hannah", "elena", "leila", "kofi", "tomas",
-    "alex", "anne", "aziz", "benoit", "bruno", "claire", "gaspard", "helene", "henri", "hugo", "jean", "jerome", "lise",
-    "marie", "mathieu", "olivier", "paul", "philippe", "sacha", "stephane", "victor", "yves",
+    "alex", "anne", "aziz", "benoit", "bruno", "camille", "claire", "gaspard", "helene", "henri", "hugo", "jean", "jerome",
+    "lise", "marie", "mathieu", "olivier", "paul", "philippe", "sacha", "stephane", "victor", "yves",
 ))
 def _demo_names():
     """The invented people of `visum demo` (assistant/demo.py, PERSONNES): quoted all over the docs."""
