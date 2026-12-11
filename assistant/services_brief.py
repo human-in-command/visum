@@ -115,7 +115,7 @@ def _regles(con, ctx, s, moments, a_trier, coupes, bref=False):
 
 
 def _extrait(texte, n=pur.EXTRAIT):
-    return ech.extrait(rch.masquer_secrets(texte or ""), n)[0]
+    return ech.extrait(rch.masquer_secrets(rch.lisible(texte or "")), n)[0]
 
 
 def espace_incertain(con, s):
@@ -163,7 +163,28 @@ def _etat(con, ctx, s, sans_proposition=None):
                   [maintenant, fin, s["espace_id"], s["espace_id"], *ids])
     if ev:
         sortie["prochain_rendez_vous"] = {"id": ev["id"], "sujet": ev["sujet"], "le": p(ev["debut"])}
+    seul = _a_deux(con, s, maintenant) if m and m["auteur_personne_id"] == s["personnes"][0] else None
+    if seul:
+        if ev and ev["id"] == seul["id"]:
+            del sortie["prochain_rendez_vous"]
+        sortie["rendez_vous_a_deux"] = {"id": seul["id"], "sujet": seul["sujet"], "le": p(seul["debut"]),
+                                        "suite": i18n.m("msg.services_brief.one_to_one", id=seul["id"])}
     return sortie
+
+
+def _a_deux(con, s, maintenant):
+    """Their next meeting of two, soon, that nothing was decided about: a message often cancels it, and the calendar
+    does not know."""
+    from . import services_agenda as sa
+    from .noyau import agenda as ag
+    fin = temps.vers_utc_iso(temps.analyser(maintenant) + timedelta(days=pur.JOURS_A_DEUX))
+    decisions, infos = sa.decisions_en_cours(con), sa._Infos(con)
+    for e in sa.evenements_fenetre(con, maintenant, fin):
+        if e["bloc"] or s["espace_id"] not in (None, e["espace_id"]) or ag.decision_courante(e, decisions):
+            continue
+        if [x["personne_id"] for x in sa.presents(con, e, infos) if not x["est_titulaire"]] == s["personnes"][:1]:
+            return e
+    return None
 
 
 def _sujets_connus(con, s):

@@ -27,6 +27,13 @@ class TestSaysIt(unittest.TestCase):
         self.assertTrue(dit("the Servex case"))
 
 
+class TestReadable(unittest.TestCase):
+    def test_padding_and_entities(self):
+        self.assertEqual(rch.nettoyer(rch.lisible("&#8199; &#847; &#8199;Tom &amp; Jerry\u200b")), "Tom & Jerry")
+        self.assertEqual(rch.lisible("a & b"), "a & b")
+        self.assertIsNone(rch.lisible(None))
+
+
 class TestKept(unittest.TestCase):
     def test_around_the_word(self):
         dit = lambda t: "Acme" in t

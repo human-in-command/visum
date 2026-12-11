@@ -4,6 +4,7 @@ Reading only. What decides is whether a text says X (`vues.SEUIL_MOTS` of the we
 meaning it is: the model always finds something near, whether X exists or not. The search only chooses which
 conversations to show when there are too many; they are shown by date. Nothing else is scored.
 """
+from collections import Counter
 from datetime import timedelta
 
 from . import services_agenda as sa, services_brief as sb, services_etat as se, services_recherche as sre, \
@@ -30,12 +31,13 @@ def vue(con, ctx, texte, espace_id=None):
     visibles = {i for i, c in canaux.items() if c["type"] != "agenda" and espace_id in (None, c["espace_id"])}
     personnes, sujets = _personnes(con, texte), _sujets(con, texte)
     pid = personnes[0]["id"] if len(personnes) == 1 else None
-    trouves, proches = _messages(con, ctx, texte, dit, visibles, canaux)
+    trouves, proches, automatiques, a_part = _messages(con, ctx, texte, dit, visibles, canaux)
     surs = _de_la_personne(con, pid, maintenant, visibles) if pid else []
     surs += _des_sujets(con, [s["id"] for s in sujets], visibles)
     par_recherche = list(dict.fromkeys(m["canal_id"] for m in trouves))
     recentes = list(dict.fromkeys(m["canal_id"] for m in sorted(trouves, key=lambda m: m["recu_le"], reverse=True)))
-    par_recherche += [i for i in sorted(visibles, reverse=True) if i not in par_recherche and dit(canaux[i]["titre"])]
+    par_recherche += [i for i in sorted(visibles, reverse=True) if i not in par_recherche and i not in a_part
+                      and dit(canaux[i]["titre"])]
     choix, reste = pur.choisir(surs, par_recherche, recentes)
     sortie = {"vue": "about", "sujet": texte}
     if pid:
@@ -49,10 +51,12 @@ def vue(con, ctx, texte, espace_id=None):
     sortie["discussions"] = sorted((f for f in fiches if f), key=lambda f: f["messages"][-1]["le"], reverse=True)
     if reste:
         sortie["discussions_autres"] = _t("more", n=reste)
+    sortie.update(_liste("automatiques", "automatiques_autres", automatiques))
     sortie.update(_reunions(con, dit, pid, espace_id, maintenant))
     sortie.update(_liste("traces", "traces_autres", _traces(con, dit, espace_id, visibles), pur.TRACES))
     sortie.update(_liste("regles", "regles_autres", _regles(con, dit, pid, sujets, espace_id, maintenant), pur.REGLES))
-    vide = not any(sortie.get(k) for k in ("personne", "personnes", "discussions", "reunions", "traces", "regles"))
+    vide = not any(sortie.get(k) for k in ("personne", "personnes", "discussions", "automatiques", "reunions", "traces",
+                                           "regles"))
     if not vide:
         return {**sortie, "consigne": _t("about_found")}
     noms = pur.noms_proches(texte, _noms(con, canaux, visibles))
@@ -107,23 +111,52 @@ def _fiche(con, pe):
 
 # ---------------------------------------------------------------- the conversations
 def _messages(con, ctx, texte, dit, visibles, canaux):
-    """The messages that say X, the best first [{id, canal_id, recu_le, passage}]; and the three closest in meaning
-    [(id, conversation)], whether they say it or not."""
+    """The messages that say X, the best first [{id, canal_id, recu_le, passage}]; the three closest in meaning
+    [(id, conversation)], whether they say it or not; the automated senders that say X [{auteur, messages}], the most
+    first; the conversations these alone speak of it in."""
     ailleurs = {("message", r["id"]) for r in con.execute("SELECT id, canal_id FROM message") if r["canal_id"] not in visibles}
-    res = sre.chercher(con, emb.Reglages(ctx.conf), texte, ["message"], CHERCHES, exclure=ailleurs, repli_lexical=True)
+    res = sre.chercher(con, emb.Reglages(ctx.conf), texte, ["message"], CHERCHES, exclure=ailleurs, avec_automates=True,
+                       repli_lexical=True)
     if res.get("semantique") == "indisponible":
         ctx.avertir(i18n.t("msg.services_recherche.lexical_only", raison=res.get("raison_semantique")))
-    sortie, proches = [], []
+    auto = sre.ids_automates(con) | _sens_unique(con)
+    sortie, proches, senders, a_part = [], [], Counter(), set()
     for x in res["resultats"]:
-        m = depot.un(con, "SELECT id, canal_id, recu_le, objet, corps_texte FROM message WHERE id=?", (x["id"],))
-        corps = rch.sans_bandeau(m["corps_texte"]) or ""
+        m = depot.un(con, "SELECT id, canal_id, recu_le, objet, corps_texte, auteur_nom, auteur_mail FROM message WHERE id=?", (x["id"],))
+        corps = rch.masquer_secrets(rch.lisible(rch.sans_bandeau(m["corps_texte"]) or ""))
+        if m["id"] in auto:
+            if dit("%s %s" % (m["objet"] or "", corps)):
+                senders[m["auteur_nom"] or m["auteur_mail"] or "?"] += 1
+                a_part.add(m["canal_id"])
+            continue
         if len(proches) < pur.LISTE and m["canal_id"] not in [c for _, c in proches]:
             proches.append((m["id"], m["canal_id"]))
         if dit("%s %s" % (m["objet"] or "", corps)):
             passage = x.get("extrait") or ""
             sortie.append({"id": m["id"], "canal_id": m["canal_id"], "recu_le": m["recu_le"],
                            "passage": passage if dit(passage) else corps})
-    return sortie, proches
+    a_part -= {m["canal_id"] for m in sortie}
+    return sortie, proches, [{"auteur": a, "messages": n} for a, n in senders.most_common()], a_part
+
+
+def _sens_unique(con):
+    """The mails of those who write and write again to someone who never wrote to them: in three conversations or more,
+    the owner in none. No newsletter has to be recognised by its words."""
+    from .services_triage import personnes_connues
+    connus = personnes_connues(con)
+    fils = {r["canal_id"] for r in con.execute("SELECT DISTINCT canal_id FROM message WHERE de_titulaire=1 OR emetteur IN "
+                                               "('titulaire','assistant','assistant_presume')")}
+    par = {}
+    for r in con.execute("SELECT m.id, m.canal_id, m.auteur_personne_id FROM message m JOIN canal c ON c.id=m.canal_id "
+                         "WHERE c.type='conversation_mail' AND m.auteur_personne_id IS NOT NULL"):
+        if r["auteur_personne_id"] not in connus:
+            par.setdefault(r["auteur_personne_id"], []).append((r["id"], r["canal_id"]))
+    sortie = set()
+    for mails in par.values():
+        siens = {c for _, c in mails}
+        if len(siens) >= pur.FILS_SENS_UNIQUE and not siens & fils:
+            sortie.update(i for i, _ in mails)
+    return sortie
 
 
 def _de_la_personne(con, pid, maintenant, visibles):
@@ -154,18 +187,17 @@ def _discussion(con, canal_id, canaux, au_coeur, trouves, pid, sure, etats, dit)
         return None
     canal = canaux[canal_id]
     n, longueur = (pur.MESSAGES_PEU, pur.MOTS) if au_coeur else (pur.MESSAGES_BEAUCOUP, pur.MOTS_BEAUCOUP)
-    messages = [_message(con, i, canaux) for i in reversed(ids[:n])]
-    for m in messages:
-        m["extrait"] = pur.premiers_mots(m["extrait"], longueur)
+    messages = [_message(con, i, canaux, longueur, dit) for i in reversed(ids[:n])]
     espace = depot.un(con, "SELECT nom FROM espace WHERE id=?", (canal["espace_id"],)) if canal["espace_id"] else None
     sortie = {"conversation": canal_id, "titre": canal["titre"], **({"espace": espace["nom"]} if espace else {}),
-              **({"etat": etats[canal_id]} if canal_id in etats else {}), **({} if sure else {"incertain": True}),
+              **({"etat": etats[canal_id]} if canal_id in etats else {}), **({} if sure or dit(canal["titre"]) else {"incertain": True}),
               "dernier_mot": messages[-1]["auteur"], "messages": messages, **_suite_notee(con, ids)}
     montres = set(ids[:n])
     passage = next((t for t in trouves if t["canal_id"] == canal_id), None)
-    if passage and not (pid and sure) and not any(t["id"] in montres for t in trouves):
-        sortie["passage"] = dict(_message(con, passage["id"], canaux), extrait=rch.masquer_secrets(
-            pur.autour(passage["passage"], dit, pur.MOTS_TITULAIRE)))
+    vu = any(dit(m["extrait"]) for m in messages) or (dit(canal["titre"]) and any(t["id"] in montres for t in trouves))
+    if passage and not (pid and sure) and not vu:
+        sortie["passage"] = dict(_message(con, passage["id"], canaux), extrait=pur.autour(
+            passage["passage"], dit, pur.MOTS_TITULAIRE))
     elif pid and sure:
         m = depot.un(con, "SELECT id FROM message WHERE canal_id=? AND auteur_personne_id=? ORDER BY recu_le DESC, id DESC "
                           "LIMIT 1", (canal_id, pid))
@@ -210,7 +242,7 @@ def _traces(con, dit, espace_id, visibles):
             continue
         meta = sre._meta(con, doc["table"], doc["id"]) or {}
         sortie.append({"type": doc["table"], "id": doc["id"], "le": meta.get("date"),
-                       "extrait": rch.masquer_secrets(pur.autour(rch.masquer_secrets(doc["texte"]), dit, pur.MOTS_TITULAIRE)),
+                       "extrait": pur.autour(rch.masquer_secrets(rch.lisible(doc["texte"])), dit, pur.MOTS_TITULAIRE),
                        **_etat_dossier(con, doc)})
     return sorted(sortie, key=lambda x: (x.get("etat") == "ouvert", x["le"] or ""), reverse=True)
 
@@ -260,6 +292,9 @@ def texte(d):
         if suite:
             ecran.append("     → " + suite)
     _section(lignes, "discussions", ecran, d.get("discussions_autres"))
+    if d.get("automatiques"):
+        lignes.append("── " + _t("automated", qui=", ".join("%s (%d)" % (x["auteur"], x["messages"]) for x in d["automatiques"])
+                                 + (" " + d["automatiques_autres"] if d.get("automatiques_autres") else "")))
     _section(lignes, "reunions", ["   %s · %s" % (_court(x["debut_paris"]), " · ".join(
         [x["sujet"] or "-"] + ([_t("cancelled")] if x["annule"] else []) + ([_dit(x["decision"])] if x.get("decision") else [])
         + [_t("meeting", id=x["id"])])) for x in d.get("reunions", ())], d.get("reunions_autres"))

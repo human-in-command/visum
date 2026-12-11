@@ -1427,7 +1427,9 @@
   "organisation": "organization",
   "messages": "messages",
   "proches": "closest",
-  "noms_proches": "similar_names"
+  "noms_proches": "similar_names",
+  "automatiques_autres": "more_automated_senders",
+  "rendez_vous_a_deux": "next_one_to_one"
  },
  "options": {
   "--a-sec": "--dry-run",

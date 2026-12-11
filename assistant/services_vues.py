@@ -17,14 +17,16 @@ def _t(cle, **kw):
     return i18n.m("msg.services_vues." + cle, **kw)
 
 
-def _message(con, mid, canaux):
-    """A message in brief: the beginning of what it says, without the quoted end nor the secrets."""
+def _message(con, mid, canaux, n=None, dit=None):
+    """A message in brief: the beginning of what it says, without the quoted end nor the secrets.
+    `n`: how many words at most; `dit`: shown around the place where it holds."""
     m = depot.un(con, "SELECT * FROM message WHERE id=?", (mid,))
     canal = canaux.get(m["canal_id"])
     texte = rch.sans_bandeau(se.corps_lisible(con, m, canal)["corps_texte"]) or m["objet"]
-    n = pur.MOTS_TITULAIRE if _du_titulaire(m) else pur.MOTS
+    n = min(n or pur.MOTS, pur.MOTS_TITULAIRE if _du_titulaire(m) else pur.MOTS)
+    texte = rch.masquer_secrets(rch.lisible(texte or ""))
     return {"id": m["id"], "auteur": em.auteur_affiche(m), "le": p(m["recu_le"]),
-            "extrait": pur.premiers_mots(rch.masquer_secrets(texte or ""), n)}
+            "extrait": pur.autour(texte, dit, n) if dit else pur.premiers_mots(texte, n)}
 
 
 def _du_titulaire(m):

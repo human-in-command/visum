@@ -16,6 +16,7 @@ EXTRAIT = 160               # characters kept of a message, of a note
 EXTRAIT_COURT = 80          # `brief`: of a search result
 CLES_BREF = ("id", "nom", "fonction", "consignes")      # `brief`: what is said of the people after the first one
 JOURS_RENDEZ_VOUS = 7
+JOURS_A_DEUX = 10           # a meeting of two a message may change
 
 
 def assembler(parties, coupes=()):

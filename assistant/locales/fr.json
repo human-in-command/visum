@@ -2211,5 +2211,7 @@
   "arg.brief.propos": "un client, un sujet, une personne : où on en est, en une lecture",
   "msg.services_vues.about_nothing_here": "Rien de ce que Visum a lu dans cet espace ne dit « {sujet} ». Sans `--space`, ou avec d'autres mots (`{prog} search`), il y a peut-être quelque chose.",
   "msg.services_vues.look_alike": "Noms qui y ressemblent : {noms}.",
-  "msg.services_vues.section_proches": "Les plus proches par le sens, peut-être sans rapport"
+  "msg.services_vues.section_proches": "Les plus proches par le sens, peut-être sans rapport",
+  "msg.services_vues.automated": "Mails automatiques, ou jamais suivis de réponse, qui le disent : {qui}",
+  "msg.services_brief.one_to_one": "Si ce message l'annule ou la déplace, le noter : `{prog} agenda decision {id}`"
 }

@@ -32,17 +32,21 @@ AUTOMATIQUES = 3                   # automated messages, shown after the others
 
 def extrait(texte, n=EXTRAIT):
     """Extrait affiché : les secrets reconnaissables sont masqués AVANT la troncature (le texte complet reste lisible à la source)."""
-    return apercu(rch.masquer_secrets((texte or "")[:AVANT_MASQUE]), n)
+    return apercu(rch.masquer_secrets(rch.lisible(texte or "")[:AVANT_MASQUE]), n)
 
 
 def ids_automates(con):
-    """Ids des messages dont l'auteur est une personne de nature `machine` ou `liste`, ou dont le nom ou l'adresse correspond au
+    """What a machine sent, and what the source itself calls a promotion (`source_class`) from someone unknown, as in the
+    triage. Ids des messages dont l'auteur est une personne de nature `machine` ou `liste`, ou dont le nom ou l'adresse correspond au
     motif d'automate de regles.est_automate (noreply, notification, newsletter…)."""
     from .noyau import regles
-    sortie = set()
-    for r in con.execute("""SELECT m.id, m.auteur_nom, m.auteur_mail, pe.nature FROM message m
+    from .services_triage import personnes_connues
+    sortie, connus = set(), personnes_connues(con)
+    for r in con.execute("""SELECT m.id, m.auteur_nom, m.auteur_mail, m.auteur_personne_id, m.source_class, m.de_titulaire,
+            pe.nature FROM message m
             LEFT JOIN personne pe ON pe.id=m.auteur_personne_id"""):
-        if r["nature"] in ("machine", "liste") or regles.est_automate(r["auteur_nom"], r["auteur_mail"]):
+        promotion = r["source_class"] == "other" and not r["de_titulaire"] and r["auteur_personne_id"] not in connus
+        if promotion or r["nature"] in ("machine", "liste") or regles.est_automate(r["auteur_nom"], r["auteur_mail"]):
             sortie.add(r["id"])
     return sortie
 
@@ -497,8 +501,8 @@ def _extrait_passage(doc, rang):
     ps = rch.passages_de(doc) if doc else []
     if rang is None or rang >= len(ps):
         return None
-    avant = ps[rang - 1] if rang else ""
-    return apercu(rch.masquer_secrets(avant + SEPARE + ps[rang]).split(SEPARE, 1)[-1], PASSAGE)
+    avant, texte = (rch.lisible(x).replace(SEPARE, " ") for x in (ps[rang - 1] if rang else "", ps[rang]))
+    return apercu(rch.masquer_secrets(avant + SEPARE + texte).split(SEPARE, 1)[-1], PASSAGE)
 
 
 NOUVEAUTES = 24             # passages a search makes by itself, at most

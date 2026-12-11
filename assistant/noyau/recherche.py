@@ -6,6 +6,7 @@ découpage en lots et budget, vecteurs (octets float32, normalisation, produit s
 """
 import hashlib
 import heapq
+import html
 import math
 import re
 import unicodedata
@@ -44,6 +45,16 @@ def prefixe(modele, genre):
 
 def nettoyer(texte):
     return re.sub(r"\s+", " ", texte or "").strip()
+
+
+_INVISIBLES = re.compile("[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
+
+
+def lisible(texte):
+    """A text to be shown: its HTML entities read, without the invisible characters mails are padded with (pur)."""
+    if not texte:
+        return texte
+    return _INVISIBLES.sub("", html.unescape(texte) if "&" in texte else texte)
 
 
 def tronquer(texte, n=MAX_CHARS):
