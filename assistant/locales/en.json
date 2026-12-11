@@ -185,7 +185,7 @@
   "cmd.compte-rendu envois": "automatic sends not yet reported to the owner, marked as reported (daily check-in)",
   "cmd.connexion": "connect the app to the owner's account on the active connector provider (e.g. device code flow); token never displayed; --state shows token scopes",
   "cmd.contexte dossier": "everything needed to dig into a case, in one call",
-  "cmd.contexte message": "everything needed to dig into a message, in one call",
+  "cmd.contexte message": "dig into a message: its conversation, the person, past replies (the rules: `brief --message ID`)",
   "cmd.contexte personne": "everything needed to dig into a person, in one call",
   "cmd.depot completer": "fill repositories from live sources (the router's directory, git folders of [routage] dossiers) without guessing",
   "cmd.depot lister": "repositories, their routing status, machines and agents",
@@ -2117,5 +2117,16 @@
   "msg.services_etat.rules_in_brief": "the rules, and what to know before answering: `{prog} brief --message {id}`",
   "msg.services_groupe.exists": "group `{slug}` already exists: `{prog} group member {slug} --person P`",
   "msg.services_groupe.in_use": "group {nom} is used by: {usages}. Changing who is in it changes what may be sent without the owner: their approval is required (--approval).",
-  "grp.groupe": "groups of people, to name them once in rules and mandates"
+  "grp.groupe": "groups of people, to name them once in rules and mandates",
+  "cmd.groupe ajouter": "create a group of people, to name them once in rules and mandates",
+  "arg.groupe ajouter.nom": "its name; its slug comes from it",
+  "arg.groupe ajouter.personne": "a person to put in it (id, slug or exact name), repeatable",
+  "cmd.groupe membre": "put people in a group, or take them out (the owner's approval when a mode or a mandate uses it)",
+  "arg.groupe membre.ref": "the group (id or slug)",
+  "arg.groupe membre.personne": "a person (id, slug or exact name), repeatable",
+  "arg.groupe membre.retirer": "take them out",
+  "arg.groupe membre.parole": "the owner's approval: where and when they said it",
+  "cmd.groupe lister": "the groups and who is in them",
+  "cmd.groupe voir": "a group: who is in it, the mandates and rules that use it, its trace",
+  "arg.groupe voir.ref": "the group (id or slug)"
 }
