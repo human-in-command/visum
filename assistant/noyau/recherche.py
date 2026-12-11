@@ -11,10 +11,9 @@ import re
 import unicodedata
 from array import array
 from datetime import timedelta
-from operator import mul
 
 from .. import i18n
-from . import temps
+from . import passages, temps
 
 MAX_CHARS = 1500            # texte d'un document tronqué ici (le modèle coupe de toute façon à 512 jetons)
 MIN_UTILE = 8               # moins de caractères alphanumériques : non indexé
@@ -28,11 +27,12 @@ MODELES = {
                                               "prefixe_requete": "", "prefixe_document": ""},
 }
 MODELE_DEFAUT = "multilingual-e5-small"
-TYPES = ("message", "personne", "sujet", "dossier", "rule", "note", "evenement")
-TYPES_REQUETE = ("message", "personne", "sujet", "dossier", "rule", "note", "evenement")
+TYPES = ("message", "personne", "sujet", "dossier", "rule", "note", "evenement", "journal", "proposition")
+TYPES_REQUETE = TYPES
 VERBE_LIEN = {"message": "message show %d", "personne": "person show %d", "sujet": "topic show %d",
               "dossier": "case show %d", "rule": "rule show %d",
-              "note": "note list --on %s", "evenement": "agenda list"}
+              "note": "note list --on %s", "evenement": "agenda list", "journal": "log list",
+              "proposition": "proposal show %d"}
 
 
 # ---------------------------------------------------------------- texte
@@ -68,17 +68,41 @@ def _g(d, cle):
         return None
 
 
-def document(table, objet_id, morceaux, n=MAX_CHARS):
-    """Document à indexer {table, id, texte, hash} ; None si le texte utile est trop court."""
+def document(table, objet_id, morceaux, n=MAX_CHARS, titre=None, corps=None):
+    """Document à indexer {table, id, texte, hash, titre, corps, source} ; None si le texte utile est trop court. `texte` :
+    the head, which has its own vector; `corps`: the whole text, cut into passages that have theirs (`passages_de`);
+    `source`: what changes when the passages are to be made again."""
     texte = tronquer(" ".join(nettoyer(m) for m in morceaux if m and nettoyer(m)), n)
     if caracteres_utiles(texte) < MIN_UTILE:
         return None
-    return {"table": table, "id": objet_id, "texte": texte, "hash": hash_texte(texte)}
+    titre = nettoyer(titre)
+    return {"table": table, "id": objet_id, "texte": texte, "hash": hash_texte(texte), "titre": titre, "corps": corps or "",
+            "source": hash_texte("%d\n%s\n%s" % (passages.VERSION, titre, corps or ""))}
+
+
+def passages_de(doc):
+    """The passages of a document that deserve a vector of their own, in order; none when the head says it all (pur)."""
+    if not doc["corps"]:
+        return []
+    xs = passages.decouper(doc["corps"])
+    if len(xs) < 2 and len(nettoyer(doc["corps"])) <= MAX_CHARS:
+        return []
+    return [x for x in xs if caracteres_utiles(x) >= MIN_UTILE]
+
+
+def texte_passage(doc, passage):
+    """What the model reads of a passage: its title in front (pur)."""
+    return "%s. %s" % (doc["titre"], passage) if doc["titre"] else passage
+
+
+def texte_entier(doc):
+    return " ".join(x for x in (doc["titre"], doc["corps"]) if x) or doc["texte"]
 
 
 def doc_message(m, n=MAX_CHARS):
     """m : objet, corps_texte. L'émetteur n'entre pas dans le texte (il vit dans les métadonnées du résultat)."""
-    return document("message", m["id"], [_g(m, "objet"), (_g(m, "corps_texte") or "")[:3 * n]], n)
+    return document("message", m["id"], [_g(m, "objet"), (_g(m, "corps_texte") or "")[:3 * n]], n, _g(m, "objet"),
+                    _g(m, "corps_texte"))
 
 
 GLOSE_RELATION = {"parent_de": ("parent (père, mère, famille) de", "enfant (famille) de"),  # fr-data
@@ -153,7 +177,10 @@ def doc_personne(p, n=MAX_CHARS_PERSONNE):
                 _liste("groupes", _g(p, "groupes") or [], CAP_SECTION["groupes"]),
                 _liste("dossiers ouverts", _g(p, "dossiers") or [], CAP_SECTION["dossiers"]),
                 "confiance %s" % p["confiance"] if _g(p, "confiance") else None]
-    return document("personne", p["id"], sections, n)
+    longs = [x for x in [" · ".join(nettoyer(x) for x in ident if x and nettoyer(x))]
+             + ["%s : %s" % (a.replace("_", " "), v) for a, v in reste] + list(_g(p, "relations") or ())
+             + [texte_sujet_personne(s) for s in _g(p, "sujets") or []] if x]
+    return document("personne", p["id"], sections, n, _g(p, "nom"), "\n\n".join(longs))
 
 
 def doc_sujet(s, n=MAX_CHARS):
@@ -165,11 +192,21 @@ def doc_dossier(d, n=MAX_CHARS):
 
 
 def doc_rule(r, n=MAX_CHARS):
-    return document("rule", r["id"], [_g(r, "texte")], n)
+    return document("rule", r["id"], [_g(r, "texte")], n, None, _g(r, "texte"))
 
 
 def doc_note(x, n=MAX_CHARS):
-    return document("note", x["id"], [_g(x, "texte")], n)
+    return document("note", x["id"], [_g(x, "texte")], n, None, _g(x, "texte"))
+
+
+def doc_journal(j, n=MAX_CHARS):
+    return document("journal", j["id"], [_g(j, "titre"), _g(j, "texte")], n, _g(j, "titre"), _g(j, "texte"))
+
+
+def doc_proposition(x, n=MAX_CHARS):
+    """x: id, destinataires, texte: what was proposed to whom, sent or not."""
+    return document("proposition", x["id"], [_g(x, "destinataires"), _g(x, "texte")], n, _g(x, "destinataires"),
+                    _g(x, "texte"))
 
 
 def doc_evenement(e, n=MAX_CHARS):
@@ -304,11 +341,9 @@ def budget_restant(budget_s, ecoule_s):
     return max(0.0, budget_s - ecoule_s)
 
 
-def budget_passe(dans_creneau, seulement_notes, plafond_s, restant_s):
-    """Budget d'indexation d'une passe de collecte : 0 hors créneau sauf le chat de notes (plafond/4), sinon le plafond,
-    toujours borné par le temps restant à la passe."""
-    if not dans_creneau and not seulement_notes:
-        return 0.0
+def budget_passe(dans_creneau, plafond_s, restant_s):
+    """Budget d'indexation d'une passe de collecte : le plafond, un quart hors créneau (what is new at night is found at
+    night), toujours borné par le temps restant à la passe."""
     base = plafond_s if dans_creneau else plafond_s / 4.0
     return max(0.0, min(base, restant_s))
 
@@ -332,7 +367,7 @@ def depuis_octets(b):
 
 def produit_scalaire(a, b):
     """Cosinus si les deux vecteurs sont normalisés."""
-    return sum(map(mul, a, b))
+    return math.sumprod(a, b)
 
 
 def classer(requete, candidats, limite, facteur=None):
@@ -340,6 +375,25 @@ def classer(requete, candidats, limite, facteur=None):
     appliqué au cosinus avant le tri (déclassement : 0,5 pour un message d'automate)."""
     return heapq.nlargest(limite, ((produit_scalaire(requete, depuis_octets(b)) * (facteur(cle) if facteur else 1.0), cle)
                                    for cle, b in candidats), key=lambda x: x[0])
+
+
+def meilleurs(requete, lignes):
+    """The best of each object (pur). `lignes`: (key, rank of the passage or None for the head, bytes of the vector).
+    Returns ({key: best cosine}, {key: rank of its best passage})."""
+    scores, rangs, vus = {}, {}, {}
+    for cle, rang, octets in lignes:
+        s = produit_scalaire(requete, depuis_octets(octets))
+        if s > scores.get(cle, -2.0):
+            scores[cle] = s
+        if rang is not None and s > vus.get(cle, -2.0):
+            vus[cle], rangs[cle] = s, rang
+    return scores, rangs
+
+
+def ordonner(scores, limite, facteur=None):
+    """[(score, key)] from {key: score}, best first, at most `limite`, the factor applied (pur)."""
+    return heapq.nlargest(limite, ((s * (facteur(c) if facteur else 1.0), c) for c, s in scores.items()),
+                          key=lambda x: x[0])
 
 
 FACTEUR_AUTOMATE = 0.5
