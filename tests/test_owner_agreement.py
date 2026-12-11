@@ -96,6 +96,39 @@ class TestOpening(unittest.TestCase):
         self.assertEqual(pf.ecarts_accord_parole(None, "notes"), ["accord"])
         self.assertEqual(pf.ecarts_accord_parole(declaree, "notes"), ["accord"])
 
+class TestWording(unittest.TestCase):
+    def raison(self, **kw):
+        return pf.controler_engagement("oui", False, **kw)[0]["raison"]
+
+    def test_the_mode_never_promises_no_way_out(self):
+        for operation in (None, "creer", "transferer", "repondre"):
+            raison = self.raison(accord=["accord"], envoi="jamais", operation_mail=operation)
+            self.assertNotIn("--approval", raison, operation)
+            self.assertNotIn("--preflight", raison, operation)
+            self.assertNotIn("proposal", raison, operation)
+
+    def test_a_new_mail_or_a_forward_misses_the_approval_not_a_proposal(self):
+        for operation in ("creer", "transferer"):
+            raison = self.raison(accord=["accord"], operation_mail=operation)
+            self.assertTrue(raison.endswith("the owner's approval is missing (`--approval`, accepted)."), raison)
+            self.assertNotIn("no proposal they agreed to", raison)
+
+    def test_a_reply_or_a_message_still_misses_a_proposal(self):
+        for operation in (None, "repondre"):
+            self.assertIn("no proposal they agreed to", self.raison(accord=["accord"], operation_mail=operation))
+
+    def test_the_alert_of_a_new_mail_or_a_forward_names_no_proposal_command(self):
+        for operation in ("creer", "transferer"):
+            texte = pf.texte_alerte_accord(operation)
+            self.assertNotIn("propose", texte.replace("proposal answers", ""))
+            self.assertNotIn("proposal decide", texte)
+            self.assertIn("--approval", texte)
+            self.assertIn("mail " + {"creer": "create", "transferer": "forward"}[operation], texte)
+
+    def test_the_alert_of_a_reply_keeps_the_proposal_path(self):
+        self.assertIn("proposal decide", pf.texte_alerte_accord("repondre"))
+        self.assertIn("--proposal ID --approval", pf.texte_alerte_accord("repondre", True, 12))
+
 
 if __name__ == "__main__":
     unittest.main()
