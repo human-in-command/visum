@@ -152,14 +152,15 @@ def controler_engagement(engagement, mandat_engagement, accord=None, envoi=None,
     if engagement != "oui" or mandat_engagement or accord == []:
         return []
     if envoi == "jamais":
-        raison = i18n.t("preflight.engagement_jamais")
-    else:
-        raison = i18n.t("preflight.engagement_sans_mandat")
-        if accord:
-            sans_proposition = operation_mail in ("creer", "transferer")
-            raison += " " + i18n.t("preflight.engagement_ecarts", ecarts=i18n.sep_liste().join(
-                i18n.t("preflight.engagement_ecart_" + ("parole" if e == "accord" and sans_proposition else e))
-                for e in accord))
+        return [{"code": "engagement_sans_mandat", "regle": i18n.t("preflight.engagement_regle"),
+                 "raison": i18n.t("preflight.engagement_jamais"),
+                 "fix": i18n.t("preflight.engagement_jamais_remede")}]
+    raison = i18n.t("preflight.engagement_sans_mandat")
+    if accord:
+        sans_proposition = operation_mail in ("creer", "transferer")
+        raison += " " + i18n.t("preflight.engagement_ecarts", ecarts=i18n.sep_liste().join(
+            i18n.t("preflight.engagement_ecart_" + ("parole" if e == "accord" and sans_proposition else e))
+            for e in accord))
     return [{"code": "engagement_sans_mandat", "regle": i18n.t("preflight.engagement_regle"), "raison": raison}]
 
 
@@ -169,7 +170,22 @@ def texte_alerte_accord(operation_mail=None, depasse_proposition=False, message_
     if operation_mail in ("creer", "transferer"):
         return i18n.m("preflight.alerte_engagement_mail_seul", operation=i18n.nom_en("commands", operation_mail))
     return i18n.m("preflight.alerte_engagement_accord") + (
-        " " + i18n.m("preflight.alerte_engagement_reponse", message=message_id) if depasse_proposition else "")
+        " " + i18n.m("preflight.alerte_engagement_reponse", message=message_id)
+        if depasse_proposition and message_id is not None else "")
+
+
+def alerte_accord(mail=None):
+    """Alerte `engagement_accord_requis` à l'ouverture d'un pré-vol qui engage. Un nouveau mail n'a pas de message
+    d'origine (`mail["message"]` vaut None) (pur)."""
+    msg = mail.get("message") if mail else None
+    return {
+        "code": "engagement_accord_requis", "gravite": "attention",
+        "texte": texte_alerte_accord(
+            mail.get("operation") if mail else None,
+            bool(mail.get("depasse_proposition")) if mail else False,
+            msg["id"] if msg else None,
+        ),
+    }
 
 
 def engagement_sur_accord(action, envoi, operation_mail=None):

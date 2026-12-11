@@ -168,7 +168,7 @@ CATALOGUE = (
          "show it to the owner (`visum propose`), record their answer (`visum proposal decide`), then `visum send --proposal`. For an email: "
          "`visum mail reply --proposal ID`, plus `--approval \"…\"` when it goes to anyone but the sender, or with "
          "another subject or files; a new email or a forward: `visum mail create` or `visum mail forward` with "
-         "`--approval \"…\" --preflight PF-N`. In the mode `never` nothing of this sends it"),
+         "`--approval \"…\" --preflight PF-N`"),
     Code("engagement_sous_declare", "undeclared_commitment", "refus",
          "The text commits the owner but the pre-flight declared `--commitment no`.",
          "reopen the pre-flight with `--commitment yes`"),
@@ -327,7 +327,7 @@ def sortie(code):
     return FAMILLES[entree(code).famille].sortie
 
 
-def bloc_erreur(code, raison, retry_after=None):
+def bloc_erreur(code, raison, retry_after=None, fix=None):
     """`error` de l'enveloppe (clés et code publics, anglais) : code, exit, message, fix, reason, family ; subcode et
     retry_after quand ils sont connus (pur)."""
     base, sous = scinder(code)
@@ -335,7 +335,7 @@ def bloc_erreur(code, raison, retry_after=None):
     if e is None:                  # défaut : un code hors catalogue (le test l'interdit) garde son nom
         e = Code(base, base, PAR_INTERNE["usage"].famille, PAR_INTERNE["usage"].message, PAR_INTERNE["usage"].fix)
     bloc = {"code": e.public, "exit": FAMILLES[e.famille].sortie, "family": FAMILLES[e.famille].public,
-            "message": e.message, "reason": raison, "fix": e.fix or None}
+            "message": e.message, "reason": raison, "fix": (fix if fix is not None else e.fix) or None}
     if sous:
         bloc["subcode"] = sous
     if retry_after is not None:
