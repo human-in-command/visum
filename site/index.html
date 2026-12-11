@@ -3,21 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Visum — it writes the way you do, nothing leaves without your visa</title>
-<meta name="description" content="Visum is a local memory that teaches any AI agent how to deal with your people, and a gate in code that checks every message before it leaves.">
+<title>Visum — Nothing leaves without you</title>
+<meta name="description" content="Visum is the visa of your messages. Before writing, your AI agent asks it who people are and what was said. Before sending, your agent needs your OK.">
 <link rel="canonical" href="https://human-in-command.github.io/visum/">
+<link rel="alternate" hreflang="en" href="https://human-in-command.github.io/visum/">
+<link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/visum/fr/">
+<link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/visum/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Visum">
-<meta property="og:title" content="Visum — it writes the way you do, nothing leaves without your visa">
-<meta property="og:description" content="Visum is a local memory that teaches any AI agent how to deal with your people, and a gate in code that checks every message before it leaves.">
+<meta property="og:title" content="Visum — Nothing leaves without you">
+<meta property="og:description" content="Visum is the visa of your messages. Before writing, your AI agent asks it who people are and what was said. Before sending, your agent needs your OK.">
 <meta property="og:url" content="https://human-in-command.github.io/visum/">
 <meta property="og:image" content="https://human-in-command.github.io/visum/assets/share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Visum: it writes the way you do. Nothing leaves without your visa.">
+<meta property="og:image:alt" content="Visum knows who said what. Nothing leaves without you. Visum answers, speaks up, holds.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Visum — it writes the way you do, nothing leaves without your visa">
-<meta name="twitter:description" content="Visum is a local memory that teaches any AI agent how to deal with your people, and a gate in code that checks every message before it leaves.">
+<meta name="twitter:title" content="Visum — Nothing leaves without you">
+<meta name="twitter:description" content="Visum is the visa of your messages. Before writing, your AI agent asks it who people are and what was said. Before sending, your agent needs your OK.">
 <meta name="twitter:image" content="https://human-in-command.github.io/visum/assets/share.png">
 <script type="application/ld+json">
 {
@@ -25,7 +28,7 @@
   "@type": "SoftwareApplication",
   "name": "Visum",
   "url": "https://human-in-command.github.io/visum/",
-  "description": "Visum is a local memory that teaches any AI agent how to deal with your people, and a gate in code that checks every message before it leaves.",
+  "description": "Visum is the visa of your messages. Before writing, your AI agent asks it who people are and what was said. Before sending, your agent needs your OK.",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Linux, macOS, Windows",
   "license": "https://www.gnu.org/licenses/agpl-3.0.html",
@@ -35,167 +38,169 @@
   "author": {"@type": "Organization", "name": "Human in Command", "url": "https://github.com/human-in-command"}
 }
 </script>
-<link rel="icon" href="assets/favicon.ico">
+<script>
+// A French browser goes to the French page, unless the visitor has already chosen a language.
+try{if(!localStorage.getItem('visum.site.lang')&&(navigator.language||'').toLowerCase().startsWith('fr'))location.replace('fr/'+location.hash)}catch(e){/* storage may be blocked */}
+document.documentElement.classList.add('js');
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.documentElement.classList.add('film')
+</script>
+<link rel="icon" href="assets/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="preload" href="assets/ring.webp" as="image" type="image/webp">
+<link rel="preload" href="assets/fonts/Newsreader.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
+<script src="site.js" defer></script>
 </head>
 <body>
-<div class="org"><div class="wrap"><img src="assets/hic.png" alt=""><b>Human in Command</b><span class="sp"></span><a href="https://human-in-command.github.io/agora/">Agora</a><a class="on" href="./">Visum</a><a href="https://github.com/human-in-command">GitHub ↗</a></div></div>
-<nav class="nav"><div class="wrap">
-  <a class="brand" href="#top"><img src="assets/visum-256.png" alt="">Visum</a>
-  <a class="l" href="#situations" data-fr="Cinq situations">Five situations</a><a class="l" href="#memory" data-fr="La mémoire">The memory</a><a class="l" href="#gate" data-fr="La porte">The gate</a><a class="l" href="#autonomy" data-fr="L'autonomie gagnée">Earned autonomy</a><a class="l" href="#install" data-fr="Installer">Install</a>
-  <span class="sp"></span><button class="lang" id="lang" type="button" aria-label="Language"><b data-l="en">EN</b><i>/</i><b data-l="fr">FR</b></button><a class="btn sm" href="https://github.com/human-in-command/visum">GitHub · AGPL-3.0</a>
+<a class="skip" href="#top">Skip to content</a>
+<svg class="defs" aria-hidden="true" focusable="false"><defs>
+  <symbol id="v" viewBox="-124 -124 248 248"><g fill="none" stroke="currentColor"><circle r="112" stroke-width="11"/><circle r="91" stroke-width="4"/></g><path fill="currentColor" d="M-41.1 -40.7 -51.1 -43.9V-46H-5.1V-43.9L-16.2 -40.9L15 28.4L11.2 30L36 -40.9L24.8 -43.9V-46H51.1V-43.9L41.3 -40.7L10 46H-1.5Z"/></symbol>
+  <symbol id="visa" viewBox="-124 -124 248 248"><g fill="none" stroke="currentColor"><circle r="114" stroke-width="7"/><circle r="97" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 10.16"/><circle r="84" stroke-width="3"/></g><path fill="currentColor" transform="scale(1.06)" d="M-41.1 -40.7 -51.1 -43.9V-46H-5.1V-43.9L-16.2 -40.9L15 28.4L11.2 30L36 -40.9L24.8 -43.9V-46H51.1V-43.9L41.3 -40.7L10 46H-1.5Z"/></symbol>
+</defs></svg>
+
+<header class="org"><div class="wrap"><img src="assets/hic.png" alt="" width="20" height="20"><b>Human in Command</b><span class="sp"></span><a href="https://human-in-command.github.io/agora/">Agora</a><a class="on" href="./" aria-current="page">Visum</a><a href="https://github.com/human-in-command/visum">GitHub</a></div></header>
+<nav class="nav" aria-label="Page"><div class="wrap">
+  <a class="brand" href="#top"><svg width="38" height="38" aria-hidden="true"><use href="#v"/></svg>Visum</a>
+  <a class="l" href="#messages">Your messages</a><a class="l" href="#day">Every day</a><a class="l" href="#voice">Your voice</a><a class="l" href="#autonomy">Autonomy</a>
+  <span class="sp"></span><a class="lang" href="fr/" hreflang="fr" lang="fr">Français</a><a class="btn" href="#install">Try the demo</a>
 </div></nav>
 
+<main>
 <header class="hero" id="top"><div class="wrap">
-  <div>
-    <div class="kick rv" data-fr="Visum, en latin : « cela a été vu »">Visum, Latin: “it has been seen”</div>
-    <h1 class="serif rv" style="--d:.15s" data-fr="Il écrit comme vous. Rien ne part sans votre <em class=&quot;g&quot;>visa.</em>">It writes the way you do. Nothing leaves without your <em class="g">visa.</em></h1>
-    <p class="sub rv" style="--d:.3s" data-fr="Une mémoire locale qui apprend à n'importe quel agent IA comment s'adresser à vos interlocuteurs : qui ils sont, comment vous écrivez à chacun, ce que vous avez promis. Au début, vous validez chaque message. Ensuite, vous accordez des mandats, contact par contact. <b>La porte contrôle chaque envoi dans tous les cas</b>, dans le code et non dans une consigne.">A local memory that teaches any AI agent how to deal with your people: who they are, how you write to each of them, what you promised. At first you approve every message. Later you grant mandates, contact by contact. <b>The gate checks every send either way</b>, in code rather than in a prompt.</p>
-    <div class="cta rv" style="--d:.45s"><a class="btn h" href="#situations" data-fr="Voir cinq situations réelles">See five real situations</a><span class="cmd"><i>$</i>./visum --version</span></div>
-  </div>
-  <div class="viz">
-    <div class="sheet">
-      <div class="hd" data-fr="<b>Brouillon</b>Teams · à Alex Morgan"><b>Draft</b>Teams · to Alex Morgan</div>
-      <div class="row"><div class="note" style="--d:1.3s" data-fr="déjà salué à 9 h 30<b>leçon 64</b>">greeted at 9:30 today<b>lesson 64</b></div><p data-fr="<s style=&quot;--d:1s&quot;>Salut Alex !</s> <ins style=&quot;--d:1.3s&quot;>Alex,</ins>"><s style="--d:1s">Hi Alex!</s> <ins style="--d:1.3s">Alex,</ins></p></div>
-      <div class="row"><div class="note" style="--d:2.2s" data-fr="formule bannie<b>votre ton avec Alex : bref</b>">banned opening<b>your tone with Alex: terse</b></div><p data-fr="<s style=&quot;--d:1.9s&quot;>J'espère que tu vas bien.</s> Merci pour le contrat. Je le relis demain matin."><s style="--d:1.9s">I hope this message finds you well.</s> Thanks for the contract. I will review it tomorrow morning.</p></div>
-      <div class="row"><div class="note" style="--d:3.1s" data-fr="engage le propriétaire<b>aucun mandat sur les prix</b>">commits the owner<b>no mandate on pricing</b></div><p data-fr="<s style=&quot;--d:2.8s&quot;>Nous nous engageons à livrer vendredi pour 50 k€.</s> <ins style=&quot;--d:3.1s&quot;>Je confirme la date après l'avoir lu.</ins>"><s style="--d:2.8s">We commit to shipping on Friday for €50k.</s> <ins style="--d:3.1s">I will confirm the date once I have read it.</ins></p></div>
-      <div class="seal" style="--d:3.6s" data-fr="<b>sha256 9f4c…e2a1</b> · texte exact verrouillé"><b>sha256 9f4c…e2a1</b> · exact wording locked</div>
-      <div class="sig" style="--d:4s" data-fr="vu, vas-y<small>Parole du propriétaire</small>">seen, go ahead<small>Owner’s word</small></div>
-      <svg class="stamp" viewBox="0 0 236 236" aria-label="Visum stamp"><defs><path id="arc" d="M118 118m-88 0a88 88 0 1 1 176 0a88 88 0 1 1-176 0"/><filter id="r"><feTurbulence baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.1 .95"/><feComposite in="SourceGraphic" operator="in"/></filter></defs>
-        <g filter="url(#r)" fill="none" stroke="#8f6f33"><circle cx="118" cy="118" r="112" stroke-width="5"/><circle cx="118" cy="118" r="70" stroke-width="2"/>
-        <text font-family="Geist Mono" font-size="15.5" font-weight="600" letter-spacing="10.2" fill="#8f6f33" stroke="none"><textPath href="#arc">SEEN · SEALED · SENT ONCE · </textPath></text>
-        <text x="118" y="128" text-anchor="middle" font-family="Fraunces" font-size="40" font-weight="600" letter-spacing="2" fill="#8f6f33" stroke="none">VISUM</text>
-        <text x="118" y="152" text-anchor="middle" font-family="Geist Mono" font-size="12" font-weight="600" letter-spacing="2" fill="#8f6f33" stroke="none">EXIT 0 · PF-1</text></g></svg>
+  <h1><span>Visum knows who said what.</span> <em>Nothing leaves without you.</em></h1>
+</div>
+<div class="scene" id="scene" data-ring="assets/ring.webp"><canvas id="thread" aria-hidden="true"></canvas><div class="wrap"><ol class="rings">
+    <li><h2><span data-at="0.9">Your agent asks.</span> <b data-at="2.3">Visum answers.</b></h2><div class="say"><p class="ag" data-at="1.7">“Who is Daniel?”</p><p data-at="2.5">Your client. Keep it formal.</p></div><i class="ring" aria-hidden="true"></i></li>
+    <li><h2><span data-at="4.6">Your agent forgets.</span> <b data-at="5.4">Visum speaks up.</b></h2><div class="say"><p class="you" data-at="5.5">Daniel wrote to you.</p><p class="you" data-at="5.5">You owe an update.</p></div><i class="ring" aria-hidden="true"></i></li>
+    <li><h2><span data-at="8.2">Your agent rushes.</span> <b data-at="9.3">Visum holds it.</b></h2><div class="say"><p class="ag" data-at="8.5">“<s class="cut" data-at="10.7">We deliver on Friday.</s>”</p><p class="you it" data-at="10.2">You: “no date”</p><p class="ag" data-at="11.5">“I will come back to you on the date.”</p><p class="you it" data-at="12.8">You: “seen, go ahead”</p></div><i class="ring" aria-hidden="true"><svg><use href="#v"/></svg></i></li>
+</ol></div></div>
+<div class="bar"><div class="wrap"><span>With Claude Code, Codex, Gemini, Cursor or GitHub Copilot. For Microsoft 365 and Gmail.</span><span>Free software. Your messages are kept on your machine.</span><button type="button" id="film" data-skip="Skip" data-again="Watch again" hidden></button></div></div>
+</header>
+
+<section class="dark" id="messages"><div class="wrap">
+  <h2>A message comes in. <em>Four ways to go.</em></h2>
+  <p class="lead">Visum knows who is writing, what was said and what you allow. Your agent follows your rules.</p>
+  <ul class="fates">
+    <li class="quiet"><div class="let"><small>Mail, a shop</small><p>“Winter sale: last days”</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V92"/><image href="assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><path class="th" pathLength="1" d="M150 0V58"/><circle class="dot" cx="150" cy="92" r="5"/></svg><h3>stay quiet</h3><p>Nothing urgent. Kept, without disturbing you.</p></li>
+    <li class="ag"><div class="let"><small>Teams, Priya, colleague</small><p>“Are we still on for 10 o’clock?”</p><p class="r">Yes, see you at 10.</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V60C150 84 160 92 184 92H300"/><image href="assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><path class="th" pathLength="1" d="M150 0V60"/><circle class="dot" cx="300" cy="92" r="4.5"/></svg><h3>reply</h3><p>You allowed this topic. Your agent replies alone, on Teams.</p></li>
+    <li class="you"><div class="let"><small>Teams, Daniel, client</small><p>“Can you deliver on Friday?”</p><p class="r">Draft ready.</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V44C150 56 141 62 133 74"/><image href="assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><path class="th" pathLength="1" d="M150 0V44C150 56 141 62 133 74"/><path class="th vv" pathLength="1" d="M133 73L150 115L167 73"/></svg><h3>ask you</h3><p>It commits you. You read, you say yes.</p></li>
+    <li class="ag"><div class="let"><small>Mail, Elena, client</small><p>“We have a question on clause 4.”</p><p class="r">For Hannah.</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V60C150 84 160 92 184 92H272"/><image href="assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><image href="assets/ring.webp" x="242" y="62" width="60" height="60"/><path class="th" pathLength="1" d="M150 0V60"/><circle class="dot" cx="272" cy="92" r="4.5"/></svg><h3>hand over</h3><p>Someone already handles it. Your agent hands it over, with what was said.</p></li>
+  </ul>
+</div></section>
+
+<section id="day"><div class="wrap">
+  <div class="sh"><h2>Ask your agent <em>where things stand.</em></h2><p>Visum finds what was said. Your agent answers.</p></div>
+  <div class="day">
+    <div class="qs" role="tablist" aria-label="Three questions to ask">
+      <button type="button" role="tab" id="t1" aria-controls="q1">“What do I have left?”</button>
+      <button type="button" role="tab" id="t2" aria-controls="q2">“Where are we with Brightwater?”</button>
+      <button type="button" role="tab" id="t3" aria-controls="q3">“Get me ready for the meeting.”</button>
+    </div>
+    <div class="ans">
+      <div class="panel on" id="q1"><p class="alone">“What do I have left?”</p>
+        <div class="sheet"><p class="who">Your agent answers</p><p class="big">Four things. Start with Daniel.</p><ul>
+          <li><b>Daniel</b> wants a dashboard update before Friday. A draft is waiting for you.</li>
+          <li><b>Hannah</b> needs your Q3 forecast by Thursday.</li>
+          <li><b>Elena</b> asks you to check page 4 of the contract.</li>
+          <li><b>Brightwater meeting</b>, tomorrow at 9:30: you have not said if you are coming.</li>
+        </ul></div>
+        <div class="slips"><h3>What Visum gave it</h3><ul>
+          <li><b>Teams</b> Daniel Okafor, 1 draft waiting</li>
+          <li><b>Mail</b> Q3 budget review, Hannah Becker</li>
+          <li><b>Mail</b> Contract renewal, Elena Petrova</li>
+          <li><b>Calendar</b> Invitation without an answer</li>
+        </ul></div>
+      </div>
+      <div class="panel" id="q2"><p class="alone">“Where are we with Brightwater?”</p>
+        <div class="sheet"><p class="who">Your agent answers</p><p class="big">The dashboard moves. The contract waits for you.</p><ul>
+          <li><b>Dashboard:</b> Daniel found the first draft promising. Last night’s data load went fine.</li>
+          <li><b>Contract:</b> Elena sent the renewal. She needs the service levels confirmed.</li>
+          <li><b>Easy to miss:</b> Kofi told Daniel you would confirm the renewal date.</li>
+        </ul><p>You meet them tomorrow at 9:30.</p></div>
+        <div class="slips"><h3>What Visum gave it</h3><ul>
+          <li><b>Teams</b> Daniel: “Thanks Alex, looks promising.”</li>
+          <li><b>Team chat</b> Kofi: “I said Alex would confirm.”</li>
+          <li><b>Mail</b> Elena: “Could you confirm the service levels on page 4?”</li>
+        </ul></div>
+      </div>
+      <div class="panel" id="q3"><p class="alone">“Get me ready for the meeting.”</p>
+        <div class="sheet"><p class="who">Your agent answers</p><p class="big">Daniel and Marcus will be there. Expect the renewal date.</p><p>I also rewrote your reply to Daniel, in your tone:</p><p class="msg">Hi Daniel, the first draft is ready and last night’s data load ran without errors. The new chart colours are in. Best, Alex</p>
+          <div class="go"><button type="button" class="btn" id="go" aria-pressed="false">Seen, go ahead</button><span id="said" role="status" data-no="Waiting for you. Nothing has left." data-yes="Sent once, exactly as written.">Waiting for you. Nothing has left.</span></div>
+          <svg class="stamp" aria-hidden="true"><use href="#visa"/></svg></div>
+        <div class="slips"><h3>What Visum gave it</h3><ul>
+          <li><b>Calendar</b> Marcus Chen accepted, you have not answered</li>
+          <li><b>Teams</b> Daniel’s question is still open</li>
+          <li><b>Your tone</b> Formal, short, no emojis, “Hi Daniel”</li>
+        </ul></div>
+      </div>
     </div>
   </div>
-</div></header>
+</div></section>
 
-<div class="strip"><div class="wrap"><span data-fr="UNE MÉMOIRE, N'IMPORTE QUEL AGENT">ONE MEMORY, ANY AGENT</span><b>Claude Code</b><b>Cursor</b><b>Gemini</b><b>Codex</b><b>GitHub Copilot</b><span class="sp"></span><span data-fr="Microsoft 365, Gmail et IMAP (pas encore testé sur une vraie boîte) · tout reste sur votre machine">Microsoft 365, Gmail and IMAP (not tested on a real mailbox yet) · everything stays on your machine</span></div></div>
+<section id="wakes" class="tint"><div class="wrap two">
+  <div><h2>Visum wakes your agent <em>when it matters.</em></h2><p class="lead">You say who counts. Visum watches your messages.</p><p class="aside">Someone too noisy, or too important to miss? Tell your agent once. Visum applies it.</p></div>
+  <ul class="wake">
+    <li><b>A client writes to you</b><span class="lv on">wakes</span><span>Once their messages stop coming.</span></li>
+    <li><b>Tomorrow’s meeting moves</b><span class="lv on">wakes</span><span>With the old time and the new one.</span></li>
+    <li><b>A stranger sends you a mail</b><span class="lv ">waits</span><span>You see it the next time you take stock.</span></li>
+    <li><b>You are in copy</b><span class="lv ">waits</span><span>It goes into a summary to read.</span></li>
+    <li><b>A newsletter arrives</b><span class="lv off">silent</span><span>Counted, kept, and found when you search.</span></li>
+  </ul>
+</div></section>
 
-<section id="situations"><div class="wrap">
-  <div class="sh"><div><div class="num" data-fr="01 — CINQ SITUATIONS">01 — FIVE SITUATIONS</div><h2 class="serif rv" data-fr="Les petites erreurs <em class=&quot;g&quot;>que les gens remarquent.</em>">The small mistakes <em class="g">people notice.</em></h2></div><p class="rv" data-fr="Un agent compétent salue encore deux fois un collègue, ou répond à un fil qui a avancé. Ouvrez le dossier et comparez.">A capable agent still greets a colleague twice, or answers a thread that has moved on. Open the file and compare.</p></div>
-  <div class="tabs rv" id="tabs"></div>
-  <div class="folder rv"><div class="mem"><b data-fr="EN MÉMOIRE">FROM MEMORY</b><span id="mem"></span></div>
-    <div class="two"><div class="a"><h4><span data-fr="SANS VISUM">WITHOUT VISUM</span><b id="ab"></b></h4><blockquote id="am"></blockquote><ul id="ap"></ul></div>
-    <div class="b"><h4><span data-fr="AVEC VISUM">WITH VISUM</span><b id="bb"></b></h4><blockquote id="bm"></blockquote><ul id="bp"></ul></div></div></div>
-  <div class="more">
-    <div class="m rv"><div class="k" data-fr="INDÉPENDANT">FREELANCE</div><h4 data-fr="Trois clients, trois registres">Three clients, three registers</h4><p data-fr="Soutenu avec l'un, deux lignes avec l'autre. L'agent écrit à chacun comme vous le faites déjà.">Formal with one, two lines with another. The agent writes to each the way you already do.</p></div>
-    <div class="m rv" style="--d:.06s"><div class="k" data-fr="RESPONSABLE D'ÉQUIPE">TEAM LEAD</div><h4 data-fr="La messagerie d'équipe, avec votre voix">Team chat, in your voice</h4><p data-fr="Des réponses courtes à des collègues proches, sans formule toute faite ni bonjour répété.">Short replies to close colleagues, without stock phrases or a second hello.</p></div>
-    <div class="m rv" style="--d:.12s"><div class="k" data-fr="SUIVI CLIENT">ACCOUNTS</div><h4 data-fr="Ce que vous avez promis, sous les yeux">What you promised, on record</h4><p data-fr="Avant chaque réponse, l'agent retrouve les engagements pris et les relances déjà envoyées.">Before each reply, the agent finds the commitments you made and the reminders already sent.</p></div>
-    <div class="m rv" style="--d:.18s"><div class="k" data-fr="EN DÉPLACEMENT">AWAY</div><h4 data-fr="Des mandats pendant votre absence">Mandates while you are away</h4><p data-fr="Les points d'avancement partent seuls vers les personnes choisies. Tout ce qui touche au prix vous attend.">Status updates go out alone to the people you chose. Anything about price waits for you.</p></div>
+<section id="voice"><div class="wrap">
+  <div class="sh"><h2>Your agent writes the way you do, <em>to each person.</em></h2><p>Visum remembers your tone with each contact. Your agent reads it before it writes.</p></div>
+  <div class="voices">
+    <article class="sheet"><div class="hd"><h3>Daniel Okafor</h3><span>Client, operations director</span></div><p class="keeps"><b>Visum remembers:</b> formal and short. No emojis. Opens with “Hi Daniel”, closes with “Best, Alex”.</p><blockquote><small>Your agent drafts</small>Hi Daniel,<br>The new charts are ready for your review.<br>Best, Alex</blockquote></article>
+    <article class="sheet"><div class="hd"><h3>Tomás Ibarra</h3><span>Colleague, product designer</span></div><p class="keeps"><b>Visum remembers:</b> casual. One line. No greeting, no signature.</p><blockquote><small>Your agent drafts</small>Love the new colours. Sending them to Daniel.</blockquote></article>
   </div>
-  <div class="more">
-    <div class="m rv" style="--d:0s"><div class="k" data-fr="PREMIER CONTACT">FIRST CONTACT</div><h4 data-fr="Un inconnu ? Il vous demande une fois">Someone new? It asks you once</h4><p data-fr="Rien à préparer. La première fois qu'un contact apparaît, Visum vous demande qui il est et s'en souvient.">No setup beforehand. The first time a contact appears, Visum asks who they are and remembers.</p></div>
-    <div class="m rv" style="--d:0.06s"><div class="k" data-fr="SIGNÉ OU DISCRET">SIGNED OR DISCREET</div><h4 data-fr="Vous choisissez qui le sait">You choose who knows</h4><p data-fr="Par contact, un message de messagerie d'équipe peut porter la marque de l'assistant. Les e-mails partent toujours sans.">Per contact, a team chat message can carry an assistant mark. Emails always leave clean.</p></div>
-    <div class="m rv" style="--d:0.12s"><div class="k" data-fr="ESPACES">SPACES</div><h4 data-fr="Le travail et le personnel, séparés">Work and personal, kept apart</h4><p data-fr="Chaque espace a ses comptes, ses contacts et ses règles. Vous en mettez un en pause sans toucher à l'autre.">Each space has its accounts, its contacts and its rules. You can pause one without touching the other.</p></div>
-    <div class="m rv" style="--d:0.18s"><div class="k" data-fr="POUR VOTRE AGENT">FOR YOUR AGENT</div><h4 data-fr="Une compétence prête à l'emploi">A ready-made skill</h4><p data-fr="Un fichier apprend les règles à votre agent : lire d'abord, verrouiller le texte, attendre votre parole.">One file teaches your agent the rules: read first, lock the wording, wait for your word.</p></div>
+  <p class="aside">When you correct a draft, your agent can suggest a new rule. You approve it, and Visum keeps it.</p>
+</div></section>
+
+<section id="visa" class="dark"><div class="wrap">
+  <div class="sh"><h2>What you saw <em>is what leaves.</em></h2><p>In Latin, <i lang="la">visum</i> means “it has been seen”. Between your OK and the sending, Visum checks again.</p></div>
+  <ul class="checks">
+    <li><svg viewBox="50 8 190 156" aria-hidden="true" class="d1"><path class="iris" d="M170.0 84.0L87.6 122.1M169.5 91.1L82.5 117.1M168.0 98.1L78.2 111.5M165.5 104.8L74.7 105.2M162.1 111.0L72.2 98.6M157.8 116.7L70.6 91.6M152.7 121.8L70.0 84.5M147.0 126.1L70.4 77.4M140.8 129.5L71.9 70.4M134.1 132.0L74.3 63.7M127.1 133.5L77.7 57.4M120.0 134.0L81.9 51.6M112.9 133.5L86.9 46.5M105.9 132.0L92.5 42.2M99.2 129.5L98.8 38.7M93.0 126.1L105.4 36.2M87.3 121.8L112.4 34.6M82.2 116.7L119.5 34.0M77.9 111.0L126.6 34.4M74.5 104.8L133.6 35.9M72.0 98.1L140.3 38.3M70.5 91.1L146.6 41.7M70.0 84.0L152.4 45.9M70.5 76.9L157.5 50.9M72.0 69.9L161.8 56.5M74.5 63.2L165.3 62.8M77.9 57.0L167.8 69.4M82.2 51.3L169.4 76.4M87.3 46.2L170.0 83.5M93.0 41.9L169.6 90.6M99.2 38.5L168.1 97.6M105.9 36.0L165.7 104.3M112.9 34.5L162.3 110.6M120.0 34.0L158.1 116.4M127.1 34.5L153.1 121.5M134.1 36.0L147.5 125.8M140.8 38.5L141.2 129.3M147.0 41.9L134.6 131.8M152.7 46.2L127.6 133.4M157.8 51.3L120.5 134.0M162.1 57.0L113.4 133.6M165.5 63.2L106.4 132.1M168.0 69.9L99.7 129.7M169.5 76.9L93.4 126.3"/><image href="assets/ring.webp" x="50" y="14" width="140" height="140"/><g transform="translate(120 85) scale(.33)"><path class="hit" fill="#f0cf85" d="M-41.1 -40.7 -51.1 -43.9V-46H-5.1V-43.9L-16.2 -40.9L15 28.4L11.2 30L36 -40.9L24.8 -43.9V-46H51.1V-43.9L41.3 -40.7L10 46H-1.5Z"/></g></svg><h3>The words are locked</h3><p>If one character changes, Visum refuses.</p></li>
+    <li><svg viewBox="50 8 190 156" aria-hidden="true" class="d2"><image href="assets/ring.webp" x="50" y="14" width="140" height="140"/><g class="ol"><g><circle cx="103" cy="74" r="8"/><path d="M89 102a14 14 0 0 1 28 0"/></g><g><circle cx="137" cy="74" r="8"/><path d="M123 102a14 14 0 0 1 28 0"/></g></g><g class="ol bad hit"><g><circle cx="216" cy="74" r="8"/><path d="M202 102a14 14 0 0 1 28 0"/></g></g></svg><h3>Someone joined the chat?</h3><p>Visum checks who will read it. An unexpected person stops the message.</p></li>
+    <li><svg viewBox="50 8 190 156" aria-hidden="true" class="d3"><image href="assets/ring.webp" x="50" y="14" width="140" height="140"/><g class="ol"><rect x="90" y="62" width="60" height="38" rx="8"/><path d="M101 76h38M101 87h24M102 100v12l12-12"/></g><g class="ol gold hit"><rect x="160" y="98" width="72" height="42" rx="8"/><path d="M172 113h48M172 125h30M220 140v12l-13-12"/></g></svg><h3>They replied in the meantime?</h3><p>Visum reads the conversation again. If it has moved, your agent must read it too.</p></li>
+  </ul>
+</div></section>
+
+<section id="autonomy"><div class="wrap two">
+  <div><h2>More freedom, <em>one contact at a time.</em></h2><p class="lead">At first, every message waits for you. Then you choose who your agent can reply to alone, and about what.</p><p class="aside">Emails always wait for your OK. And one command stops all automatic sending.</p></div>
+  <table class="auto"><thead><tr><th scope="col">With</th><th scope="col">About</th><th scope="col">Your agent</th></tr></thead><tbody>
+    <tr><th scope="row">Priya, colleague</th><td>Progress updates on Teams</td><td><span class="lv on">replies</span></td></tr>
+    <tr><th scope="row">Daniel, client</th><td>Dashboard status</td><td><span class="lv ">asks you</span></td></tr>
+    <tr><th scope="row">Any recruiter</th><td>Job offers</td><td><span class="lv off">never</span></td></tr>
+  </tbody></table>
+</div></section>
+
+<section id="install" class="tint"><div class="wrap">
+  <div class="sh"><h2>Start with <em>an invented morning.</em></h2><p>The demo needs no account. It has the same people as this page, and nothing can be sent from it.</p></div>
+  <div class="inst">
+    <div class="term"><h3>Try the demo</h3>
+<pre tabindex="0"><code><span># install, with Python</span>
+pipx install "git+https://github.com/human-in-command/visum.git"
+<span># create the demo, then ask what is left</span>
+visum demo
+visum --db visum-demo/demo.db brief --today</code></pre>
+      <p>No Python? Download <a href="https://github.com/human-in-command/visum/releases/latest">the single file for Linux, macOS or Windows</a>.</p></div>
+    <div><h3>Connect your accounts</h3><p>Work and personal accounts stay apart.<br><a href="https://github.com/human-in-command/visum/blob/main/INSTALL.md">Microsoft 365 guide</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/GMAIL_CONNECTOR.md">Gmail guide</a></p></div>
+    <div><h3>Tell your agent</h3><p>One file teaches it how to use Visum.<br><a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">Instructions for your agent</a></p></div>
   </div>
 </div></section>
 
-<section id="memory" style="padding-top:0"><div class="wrap">
-  <div class="sh"><div><div class="num" data-fr="02 — LA MÉMOIRE">02 — THE MEMORY</div><h2 class="serif rv" data-fr="Un fichier sur votre disque <em class=&quot;g&quot;>qui connaît vos interlocuteurs.</em>">One file on your disk <em class="g">that knows your people.</em></h2></div><p class="rv" data-fr="Une base SQLite locale, lisible par vous seul. Pas de serveur, pas de port ouvert, pas de modèle à l'intérieur. Votre agent lui pose des questions.">A local SQLite database, readable only by you. No server, no open port, no model inside. Your agent asks it questions.</p></div>
-  <div class="dossier rv">
-    <div class="tabl" data-fr="FICHE CONTACT">CONTACT FILE</div>
-    <div class="dh"><h3>Alex Morgan</h3><span data-fr="collègue · interne · Teams">colleague · internal · Teams</span></div>
-    <div class="dg">
-      <div><b data-fr="TON">TONE</b><p data-fr="Bref, direct. Pas de point d'exclamation, pas de formule d'ouverture.">Terse, direct. No exclamation marks, no opening formula.</p></div>
-      <div><b data-fr="LEÇONS">LESSONS</b><p data-fr="64 · ne jamais saluer deux fois le même jour<br>71 · répondre dans le fil, pas en privé">64 · never greet twice on the same day<br>71 · reply in the thread, not in private</p></div>
-      <div><b data-fr="ENGAGEMENTS">COMMITMENTS</b><p data-fr="Relire le contrat demain matin.<br>Aucune date de livraison donnée.">Review the contract tomorrow morning.<br>No delivery date given.</p></div>
-      <div class="au"><b data-fr="AUTONOMIE">AUTONOMY</b>
-        <p><i class="lv a" data-fr="automatique">automatic</i><span data-fr="Points d'avancement">Status updates</span></p>
-        <p><i class="lv p" data-fr="proposer">propose</i><span data-fr="Tout le reste">Everything else</span></p>
-        <p><i class="lv n" data-fr="jamais">never</i><span data-fr="Prix et délais">Pricing and deadlines</span></p></div>
-    </div>
-  </div>
-  <div class="cols">
-    <div class="box rv"><div class="st" data-fr="QUI ILS SONT">WHO THEY ARE</div><h3 data-fr="Contacts et relations">Contacts and relationships</h3><p data-fr="Construits à partir de vos conversations et courriels passés : personnes, alias, qui est interne, qui est client, à quel espace chacun appartient.">Built from your past chats and emails: people, aliases, who is internal, who is a client, which space they belong to.</p><div class="ex" data-fr="Claire · directrice des achats · externe · 4 courriels">Claire · VP Procurement · external · 4 emails</div></div>
-    <div class="box rv" style="--d:.08s"><div class="st" data-fr="COMMENT VOUS ÉCRIVEZ À CHACUN">HOW YOU WRITE TO EACH</div><h3 data-fr="Un ton par personne">A tone per person</h3><p data-fr="Soutenu ou familier, bref ou détaillé, les formules que vous n'employez jamais. Chaque correction que vous faites devient une leçon.">Formal or casual, short or detailed, the openings you never use. Every correction you make becomes a lesson.</p><div class="ex" data-fr="Alex · bref · pas deux bonjours le même jour">Alex · terse · no greeting twice a day</div></div>
-    <div class="box rv" style="--d:.16s"><div class="st" data-fr="CE QUE VOUS AVEZ PROMIS">WHAT YOU PROMISED</div><h3 data-fr="Engagements et relances">Commitments and follow-ups</h3><p data-fr="Recherche par mot-clé ou par le sens, hors ligne : SQLite FTS5 et, en option, des plongements ONNX locaux. Les secrets sont masqués.">Search by keyword or by meaning, offline: SQLite FTS5 with optional local ONNX embeddings. Secrets are redacted.</p><div class="ex" data-fr="Paul · facture signée · relances des 12 et 19 novembre">Paul · signed invoice · reminders Nov 12, Nov 19</div></div>
-  </div>
+<section id="thanks"><div class="wrap">
+  <h2>Thanks to</h2>
+  <ul class="thanks">
+          <li><b><a href="https://itsaplan.dev">It’s a Plan</a></b> The task tracker we recommend. It is free software: <a href="https://github.com/croffasia/itsaplan">its code</a>.</li>
+          <li><b><a href="https://sqlite.org/">SQLite</a></b> The file where Visum keeps your messages.</li>
+          <li><b><a href="https://onnxruntime.ai/">ONNX Runtime</a></b> The search by meaning, on your machine.</li>
+          <li><b><a href="https://human-in-command.github.io/agora/">Agora</a></b> The room where our agents talk to each other.</li>
+        </ul>
 </div></section>
+</main>
 
-<section id="gate" style="padding-top:0"><div class="wrap">
-  <div class="sh"><div><div class="num" data-fr="03 — LA PORTE">03 — THE GATE</div><h2 class="serif rv" data-fr="Contrôlé dans le code, <em class=&quot;g&quot;>pas dans une consigne.</em>">Checked in code, <em class="g">not in a prompt.</em></h2></div><p class="rv" data-fr="Chaque message sortant passe les trois mêmes étapes. Un refus signifie que rien n'est parti.">Every outbound message passes the same three steps. A refusal means nothing was sent.</p></div>
-  <div class="steps rv">
-    <div><b data-fr="ÉTAPE 1 · L'AGENT">STEP 1 · THE AGENT</b><h3 data-fr="Ouvrir le contrôle avant envoi">Open the pre-flight</h3><p data-fr="Visum relit le fil en direct, les destinataires, vos règles et votre ton pour ce contact.">Visum re-reads the live thread, the recipients, your rules and your tone for this contact.</p></div>
-    <div><b data-fr="ÉTAPE 2 · L'AGENT">STEP 2 · THE AGENT</b><h3 data-fr="Verrouiller le texte">Lock the wording</h3><p data-fr="Le texte exact est scellé par une empreinte SHA-256, pièces jointes et rendez-vous d'agenda compris. Changez un caractère et le sceau se brise.">The exact text is sealed with a SHA-256 hash, attachments and calendar events included. Change one character and the seal breaks.</p></div>
-    <div><b data-fr="ÉTAPE 3 · VOUS">STEP 3 · YOU</b><h3 data-fr="Donner votre parole">Give your word</h3><p data-fr="L'envoi exige un jeton à usage unique et l'accord du propriétaire, ou un mandat accordé auparavant.">The send needs a single-use token and the owner's consent, or a mandate you granted earlier.</p><i data-fr="vu, vas-y">seen, go ahead</i></div>
-  </div>
-  <table class="ex rv"><tr><th data-fr="CODE">EXIT</th><th data-fr="SENS">MEANING</th><th data-fr="CE QUI S'EST PASSÉ">WHAT HAPPENED</th></tr>
-    <tr class="ok"><td>0</td><td data-fr="Succès">Success</td><td data-fr="Envoyé une fois, exactement tel que scellé.">Sent once, exactly as sealed.</td></tr>
-    <tr><td>2</td><td data-fr="Erreur d'usage">Usage error</td><td data-fr="Arguments invalides. Rien n'est parti.">Invalid arguments. Nothing sent.</td></tr>
-    <tr class="x"><td>3</td><td data-fr="Refus du garde-fou">Guardrail refusal</td><td data-fr="Un participant a été ajouté, le texte a changé ou l'accord manque. Rien n'est parti.">A participant was added, the wording changed, or consent is missing. Nothing sent.</td></tr>
-    <tr><td>4</td><td data-fr="Erreur externe">External error</td><td data-fr="Le service de courriel ou de messagerie a échoué.">The mail or chat service failed.</td></tr>
-    <tr><td>5</td><td data-fr="Introuvable">Not found</td><td data-fr="Le message, la personne ou le pre-flight n'existe pas. Rien n'est parti.">The message, person or pre-flight does not exist. Nothing sent.</td></tr>
-    <tr class="x"><td>6</td><td data-fr="État périmé">Stale state</td><td data-fr="Le fil a avancé ou le pre-flight a expiré : relire, puis reconfirmer. Rien n'est parti.">The thread moved or the pre-flight expired: re-read, then reconfirm. Nothing sent.</td></tr>
-    <tr><td>7</td><td data-fr="Authentification">Authentication</td><td data-fr="Le compte n'est plus connecté : le propriétaire se reconnecte.">The account is no longer connected: the owner signs in again.</td></tr>
-    <tr><td>8</td><td data-fr="Limite de débit">Rate limit</td><td data-fr="Le service demande d'attendre : réessayer après le délai donné.">The service asks to wait: retry after the given delay.</td></tr></table>
-  <p class="rv"><a href="https://github.com/human-in-command/visum/blob/main/docs/ERRORS.md" data-fr="Tous les codes d'erreur, avec leur remède">Every error code, with its fix</a></p>
-</div></section>
-
-<section id="autonomy" style="padding-top:0"><div class="wrap">
-  <div class="sh"><div><div class="num" data-fr="04 — L'AUTONOMIE GAGNÉE">04 — EARNED AUTONOMY</div><h2 class="serif rv" data-fr="La confiance s'accorde, <em class=&quot;g&quot;>contact par contact.</em>">Trust is granted, <em class="g">contact by contact.</em></h2></div><p class="rv" data-fr="Trois niveaux par contact et par sujet : jamais, proposer, automatique. C'est vous qui les déplacez. Un arrêt d'urgence coupe tout d'un coup.">Three levels per contact and per topic: never, propose, automatic. You move them. A kill switch stops everything at once.</p></div>
-  <div class="cols">
-    <div class="box hu rv"><div class="st" data-fr="JOUR 1">DAY 1</div><h3 data-fr="Lire et cartographier">Ingest and map</h3><p data-fr="Visum lit en local votre historique Teams, Outlook ou Gmail et cartographie contacts, styles d'écriture et engagements passés.">Visum reads your Teams, Outlook or Gmail history locally and maps contacts, writing styles and past commitments.</p></div>
-    <div class="box hu rv" style="--d:.08s"><div class="st" data-fr="SEMAINE 1">WEEK 1</div><h3 data-fr="Valider et enseigner">Approve and teach</h3><p data-fr="Chaque message attend votre visa. Chaque correction est gardée comme leçon pour ce contact.">Every message waits for your visa. Each correction is saved as a lesson for that contact.</p></div>
-    <div class="box hu rv" style="--d:.16s"><div class="st" data-fr="À PARTIR DU PREMIER MOIS">MONTH 1 AND AFTER</div><h3 data-fr="Accorder des mandats">Grant mandates</h3><p data-fr="Autorisez l'envoi automatique pour un contact et un sujet. La porte contrôle toujours chaque message.">Unlock automatic sending for one contact and one topic. The gate still runs on every message.</p></div>
-  </div>
-  <table class="ex rv"><tr><th data-fr="NIVEAU">LEVEL</th><th data-fr="RÉVEILLE L'AGENT">WAKES THE AGENT</th><th data-fr="CE QUE VOUS VOYEZ">WHAT YOU SEE</th></tr>
-    <tr class="ok"><td>urgent</td><td data-fr="Tout de suite">At once</td><td data-fr="En tête de la liste à traiter, rappelé jusqu'à traitement.">At the top of what to handle, reminded until handled.</td></tr>
-    <tr><td>follow</td><td data-fr="Après un court calme">After a short calm</td><td data-fr="Dans la liste à traiter, rappelé en cas de retard. Le défaut pour vos correspondants connus.">In what to handle, reminded when late. The default for people you know.</td></tr>
-    <tr><td>checkpoint</td><td data-fr="Non">No</td><td data-fr="Au prochain point de reprise. Le défaut pour un inconnu qui vous écrit directement.">At the next checkpoint. The default for a stranger writing to you directly.</td></tr>
-    <tr><td>watch</td><td data-fr="Non">No</td><td data-fr="Dans un résumé de lecture : copies, groupes où vous ne parlez pas.">In a reading summary: copies, groups you do not talk in.</td></tr>
-    <tr><td>mute</td><td data-fr="Non">No</td><td data-fr="Compté seulement : automates, listes, promotions. Gardé en mémoire et dans la recherche.">Counted only: automated senders, lists, promotions. Kept in memory and search.</td></tr></table>
-  <p class="rv" data-fr="Une règle par personne, changement d'agenda, discussion, domaine, équipe, sujet, compte ou type de source, toujours avec votre accord.">One rule per sender, calendar change, conversation, domain, team, topic, account or source type, always with your approval.</p>
-  <div class="lim rv" style="margin-top:26px">
-    <div data-fr="<b>Trois connecteurs aujourd'hui.</b>Microsoft 365, Gmail et IMAP, où Visum dépose un brouillon par défaut. L'IMAP n'a pas encore été testé sur une vraie boîte. Slack, WhatsApp, Telegram et Discord sont sur la feuille de route publique."><b>Three connectors today.</b>Microsoft 365, Gmail and IMAP, where Visum leaves a draft by default. IMAP has not been tested on a real mailbox yet. Slack, WhatsApp, Telegram and Discord are on the open roadmap.</div>
-    <div data-fr="<b>Aucun modèle à l'intérieur.</b>Visum n'écrit pas. Votre agent rédige ; Visum lui donne le contexte et tient la porte."><b>No model inside.</b>Visum does not write. Your own agent drafts; Visum gives it context and holds the gate.</div>
-    <div data-fr="<b>La ligne de commande d'abord.</b>Les agents lui parlent en JSON structuré. Aucun service hébergé où s'inscrire."><b>Command line first.</b>Agents talk to it through structured JSON. There is no hosted service to sign up for.</div>
-  </div>
-</div></section>
-
-<section id="install" style="padding-top:0"><div class="wrap">
-  <div class="sh"><div><div class="num" data-fr="05 — INSTALLER">05 — INSTALL</div><h2 class="serif rv" data-fr="Un seul fichier. <em class=&quot;g&quot;>Rien à héberger.</em>">One file. <em class="g">Nothing to host.</em></h2></div><p class="rv" data-fr="Un exécutable pour Linux, macOS ou Windows et un fichier SQLite local. Vos espaces professionnel et personnel restent séparés. Logiciel libre sous GNU AGPL-3.0.">One executable for Linux, macOS or Windows and a local SQLite file. Your work and personal spaces stay separate. Free software under the GNU AGPL-3.0.</p></div>
-  <div class="cols" style="grid-template-columns:1fr 1.4fr">
-    <div class="box rv"><div class="st" data-fr="1 · INSTALLER">1 · INSTALL</div><h3 data-fr="Télécharger et lancer">Download and run</h3><pre><span class="c"># from the latest release: linux, macos or windows</span>
-chmod +x visum-linux-x86_64
-./visum-linux-x86_64 --version
-<span class="c"># or from source, Python 3.12</span>
-pipx install .</pre></div>
-    <div class="box rv" style="--d:.08s"><div class="st" data-fr="2 · ENVOYER EN SÛRETÉ">2 · SEND SAFELY</div><h3 data-fr="Les trois étapes, en commandes">The three steps, as commands</h3><pre><span class="c"># 1. open the pre-flight</span>
-visum preflight open --message 42 --topic status --commitment no --json
-<span class="c"># 2. lock the exact text</span>
-visum preflight confirm PF-1 --text "I'll review tomorrow." --json
-<span class="c"># 3. send once, with the owner's word</span>
-visum send --message 42 --text "I'll review tomorrow." --preflight PF-1 --approval "notes 108" --json</pre></div>
-  </div>
-</div></section>
-
-<footer><div class="wrap"><img src="assets/visum-256.png" alt=""><span data-fr="Visum · mémoire locale et visas pour assistants IA · GNU AGPL-3.0">Visum · local memory and visas for AI assistants · GNU AGPL-3.0</span><span class="sp"></span><a href="https://github.com/human-in-command/visum">GitHub</a><a href="https://github.com/human-in-command">Human in Command</a></div></footer>
-
-<script>
-// Each situation exists in English and in French; the page follows the browser language.
-const SITUATIONS={en:[
- {t:"Same-day reply",mem:"You already talked with Alex at 9:30 this morning. Lesson 64: never greet a colleague twice on the same day.",ab:"REPEATS THE GREETING",am:"“Hi Alex! Hope your afternoon is going well! I'd be happy to review that pull request for you shortly.”",ap:["Says “Hi Alex!” although you spoke at 9:30.","A polite filler tone that does not match your team chats.","Reads like an automated reply to a close colleague."],bb:"YOUR VOICE",bm:"“On it, reviewing the PR now.”",bp:["Skips the greeting, thanks to this morning's history.","Short and plain, like your real messages to Alex.","No exclamation marks, no filler."]},
- {t:"Formal external contact",mem:"Four emails with Claire, VP Procurement. Validated style: formal, concise, no exclamation marks.",ab:"TOO CASUAL",am:"“Hey Claire! Thanks for reaching out! Everything looks good on our end, we'll get the updated numbers over to you later this week!”",ap:["“Hey!” and three exclamation marks with a formal external contact.","A vague timeline instead of a commitment.","Ignores the register of the four previous emails."],bb:"FORMAL AND CONCISE",bm:"“Hello Claire, thank you for following up. Our figures are finalized; I will send the updated breakdown by Thursday at 5 PM.”",bp:["Applies the style you validated for Claire.","Clear, accountable phrasing.","Goes through your visa before sending."]},
- {t:"Third follow-up",mem:"Two unanswered reminders about the signed invoice, sent on Nov 12 and Nov 19.",ab:"FORGETS HISTORY",am:"“Hi Paul, hope you're doing well! Just gently circling back to check if you had a chance to look at the invoice.”",ap:["A third soft reminder, written as if it were the first.","No mention of Nov 12 or Nov 19.","No deadline."],bb:"FIRM AND FACTUAL",bm:"“Hello Paul — following up for the third time after my reminders on Nov 12 and Nov 19. Could you confirm when the signed invoice will be sent? We need it by Friday noon.”",bp:["Recalls the exact dates from local memory.","Firm and factual, never rude.","States a clear deadline."]},
- {t:"Thread moved mid-draft",mem:"Live check at send time: Sam replied two minutes ago that the deployment issue is already resolved.",ab:"OUTDATED REPLY SENT",am:"“Hi Sam, I'm still investigating the deployment issue — let's hop on a 30-minute debug call this afternoon.”",ap:["Answers a problem Sam has already closed.","Wastes a teammate's time.","Most agents do not re-read the thread when sending."],bb:"BLOCKED · EXIT 6",bm:"Pre-flight refused: the thread moved. Sam replied 2 min ago: “Fixed in commit a94c, no call needed.” Send paused, no call made.",ref:1,bp:["Re-reads the live thread right before sending.","Refuses, so you never reply out of sync.","The agent must re-read before proposing a new draft."]},
- {t:"New participant added",mem:"Live check at send time: an external stakeholder, VP Legal, was added in copy after the draft was opened.",ab:"INTERNAL NOTE LEAKED",am:"“Between us, their legal team is slow. Let's push the date and tell them later.”",ap:["An internal remark reaches someone outside the company.","The recipient list changed after the draft was written.","Nobody was asked again."],bb:"BLOCKED · EXIT 3",bm:"Pre-flight refused: the recipients changed since the draft was opened. Send paused, no call made.",ref:1,bp:["Compares the recipients at send time with those at draft time.","Refuses until the owner has seen the new list.","Nothing leaves in the meantime."]}],
-fr:[{"t": "Réponse le même jour", "mem": "Vous avez déjà parlé avec Alex à 9 h 30 ce matin. Leçon 64 : ne jamais saluer deux fois un collègue le même jour.", "ab": "RÉPÈTE LE BONJOUR", "am": "« Salut Alex ! J'espère que ton après-midi se passe bien ! Je serais ravi de relire cette demande de fusion pour toi très bientôt. »", "ap": ["Dit « Salut Alex ! » alors que vous vous êtes parlé à 9 h 30.", "Un ton poli de remplissage, loin de vos échanges d'équipe.", "Se lit comme une réponse automatique à un collègue proche."], "bb": "VOTRE VOIX", "bm": "« Je m'en occupe, je relis la PR. »", "bp": ["Saute le bonjour, grâce à l'historique du matin.", "Court et simple, comme vos vrais messages à Alex.", "Pas de point d'exclamation, pas de remplissage."]}, {"t": "Contact externe formel", "mem": "Quatre courriels avec Claire, directrice des achats. Style validé : soutenu, concis, sans point d'exclamation.", "ab": "TROP FAMILIER", "am": "« Coucou Claire ! Merci pour ton message ! Tout est bon de notre côté, on t'envoie les chiffres à jour dans la semaine ! »", "ap": ["« Coucou ! » et trois points d'exclamation avec un contact externe formel.", "Une échéance vague au lieu d'un engagement.", "Ignore le registre des quatre courriels précédents."], "bb": "SOUTENU ET CONCIS", "bm": "« Bonjour Claire, merci pour votre relance. Nos chiffres sont arrêtés ; je vous envoie le détail à jour jeudi avant 17 h. »", "bp": ["Applique le style que vous avez validé pour Claire.", "Une formulation claire, qui engage.", "Passe par votre visa avant l'envoi."]}, {"t": "Troisième relance", "mem": "Deux relances sans réponse au sujet de la facture signée, envoyées les 12 et 19 novembre.", "ab": "OUBLIE L'HISTORIQUE", "am": "« Bonjour Paul, j'espère que vous allez bien ! Je me permets de revenir vers vous pour savoir si vous avez pu regarder la facture. »", "ap": ["Une troisième relance douce, écrite comme si c'était la première.", "Aucune mention du 12 ni du 19 novembre.", "Aucune échéance."], "bb": "FERME ET FACTUEL", "bm": "« Bonjour Paul, je vous relance pour la troisième fois, après mes messages des 12 et 19 novembre. Pouvez-vous me confirmer la date d'envoi de la facture signée ? Il nous la faut vendredi midi. »", "bp": ["Retrouve les dates exactes dans la mémoire locale.", "Ferme et factuel, jamais désagréable.", "Donne une échéance claire."]}, {"t": "Le fil a bougé", "mem": "Contrôle en direct à l'envoi : Sam a répondu il y a deux minutes que le problème de déploiement est déjà réglé.", "ab": "RÉPONSE PÉRIMÉE ENVOYÉE", "am": "« Salut Sam, je cherche toujours la cause du problème de déploiement, on se fait un appel de 30 minutes cet après-midi ? »", "ap": ["Répond à un problème que Sam a déjà clos.", "Fait perdre du temps à un collègue.", "La plupart des agents ne relisent pas le fil au moment d'envoyer."], "bb": "BLOQUÉ · CODE 6", "bm": "Contrôle refusé : le fil a bougé. Sam a répondu il y a 2 min : « Corrigé dans le commit a94c, pas besoin d'appel. » Envoi suspendu, rien n'est parti.", "ref": 1, "bp": ["Relit le fil en direct juste avant l'envoi.", "Refuse, pour que vous ne répondiez jamais à contretemps.", "L'agent doit relire avant de proposer un nouveau brouillon."]}, {"t": "Nouveau participant", "mem": "Contrôle en direct à l'envoi : une personne externe, directrice juridique, a été mise en copie après l'ouverture du brouillon.", "ab": "REMARQUE INTERNE DIVULGUÉE", "am": "« Entre nous, leur service juridique est lent. Décalons la date et prévenons-les plus tard. »", "ap": ["Une remarque interne arrive chez quelqu'un d'extérieur à l'entreprise.", "La liste des destinataires a changé après la rédaction.", "Personne n'a été consulté de nouveau."], "bb": "BLOQUÉ · CODE 3", "bm": "Contrôle refusé : les destinataires ont changé depuis l'ouverture du brouillon. Envoi suspendu, rien n'est parti.", "ref": 1, "bp": ["Compare les destinataires à l'envoi avec ceux du brouillon.", "Refuse tant que le propriétaire n'a pas vu la nouvelle liste.", "Rien ne part entre-temps."]}]};
-const $=i=>document.getElementById(i),tabs=$('tabs'),root=document.documentElement;
-let lang='en',current=0;
-function show(n){current=n;const s=SITUATIONS[lang][n];[...tabs.children].forEach((b,i)=>{b.classList.toggle('on',i===n);b.textContent=(i+1)+' · '+SITUATIONS[lang][i].t});$('mem').textContent=s.mem;$('ab').textContent=s.ab;$('am').textContent=s.am;$('bb').textContent=s.bb;$('bm').textContent=s.bm;$('bm').className=s.ref?'ref':'';
- for(const k of['ap','bp']){$(k).innerHTML='';s[k].forEach(x=>{const li=document.createElement('li');li.textContent=x;$(k).append(li)})}}
-SITUATIONS.en.forEach((s,i)=>{const b=document.createElement('button');b.className='tab';b.type='button';b.onclick=()=>show(i);tabs.append(b)});
-const nodes=[...document.querySelectorAll('[data-fr]')];nodes.forEach(n=>{n.dataset.en=n.innerHTML});
-function setLang(l){lang=l;root.lang=l;nodes.forEach(n=>{n.innerHTML=l==='fr'?n.dataset.fr:n.dataset.en});document.querySelectorAll('#lang b').forEach(b=>b.classList.toggle('on',b.dataset.l===l));show(current)}
-let saved=null;try{saved=localStorage.getItem('visum.site.lang')}catch(e){/* storage may be blocked */}
-setLang(saved||((navigator.language||'en').toLowerCase().startsWith('fr')?'fr':'en'));
-$('lang').addEventListener('click',()=>{const l=lang==='fr'?'en':'fr';try{localStorage.setItem('visum.site.lang',l)}catch(e){/* keep the choice for this visit only */}setLang(l)});
-root.classList.add('ready');
-const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
-document.querySelectorAll('.rv').forEach(e=>io.observe(e));
-</script>
+<footer class="foot"><div class="wrap"><svg width="30" height="30" aria-hidden="true"><use href="#v"/></svg><span>Visum, free software, GNU AGPL-3.0</span><span class="sp"></span><a href="https://github.com/human-in-command/visum">GitHub</a><a href="https://github.com/human-in-command/visum/blob/main/docs/REFERENCE.md">Reference</a><a href="https://github.com/human-in-command/visum/blob/main/docs/ERRORS.md">Error codes</a><a href="https://github.com/human-in-command">Human in Command</a></div></footer>
 </body>
 </html>

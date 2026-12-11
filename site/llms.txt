@@ -1,15 +1,20 @@
 # Visum
 
-> Visum is a local-first command-line tool: a memory that teaches any AI agent how to deal with your people (who they are, how you write to each, what you promised), and a gate in code that checks every message before it leaves. Every send needs the owner's consent, or a mandate the owner has granted. Visum contains no model; your own agent drafts.
+> Visum knows who said what. Nothing leaves without you. It is a command-line tool that links an AI agent to its owner's mail, Teams and calendar. Before writing, the agent asks Visum who people are, what was said and how the owner writes to them. Before sending, the agent needs the owner's OK, or a permission the owner has given for replies to one contact on one topic. Emails always need an OK.
 
-- Open source, AGPL-3.0. Runs on your machine (Linux, macOS, Windows); no hosted service.
-- Connectors: Microsoft 365, Gmail and IMAP.
+- Visum contains no AI model: the agent reads and writes; Visum remembers and checks.
+- It answers three everyday questions: "What do I have left?" (`visum brief --today`), "Where are we with this client?" (`visum brief --about NAME`), "Get me ready for the meeting" (`visum brief --meeting ID`).
+- It wakes the agent when a message matters, by the rules the owner has set.
+- Works with Microsoft 365 and Gmail, and with any agent that can run a command: Claude Code, Codex, Gemini, Cursor, GitHub Copilot.
+- The exchanges it remembers are kept in one file on the owner's machine (Linux, macOS, Windows). Free software, GNU AGPL-3.0.
+- To try it without an account: `visum demo`.
 
 ## Links
 
-- [Home page](https://human-in-command.github.io/visum/): what it does, five situations, the gate, earned autonomy, install
+- [Home page](https://human-in-command.github.io/visum/): what it does, in pictures ([in French](https://human-in-command.github.io/visum/fr/))
 - [Source and issues](https://github.com/human-in-command/visum)
-- [README](https://github.com/human-in-command/visum/blob/main/README.md)
-- [Getting started](https://github.com/human-in-command/visum/blob/main/GETTING_STARTED.md)
+- [README](https://github.com/human-in-command/visum/blob/main/README.md): install, demo, how it works
+- [Getting started](https://github.com/human-in-command/visum/blob/main/GETTING_STARTED.md): connect an account
+- [Skill file](https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md): instructions for an agent
 - [Command reference](https://github.com/human-in-command/visum/blob/main/docs/REFERENCE.md)
 - [Error codes](https://github.com/human-in-command/visum/blob/main/docs/ERRORS.md)
