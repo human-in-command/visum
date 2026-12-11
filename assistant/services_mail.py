@@ -599,7 +599,7 @@ def cmd_mail(con, args, ctx, operation):
         # included
         accord = pfl.ecarts_accord(prop, reponse, parole, demande["verification"], texte,
                                    ajouts=bool(infos) and accord_mail is None) \
-            if operation == "repondre" else None
+            if operation == "repondre" else pfl.ecarts_accord_parole(parole, demande["verification"])
         ligne_pf, refus_pf = sp.verifier(con, args.get("preflight"), {
             "accord": accord,
             "action": "mail", "canal_id": canal["id"], "compte_id": canal.get("compte_id"),

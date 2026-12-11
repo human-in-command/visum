@@ -167,7 +167,8 @@ CATALOGUE = (
          "The text commits the owner, and neither their agreement on this exact send nor an active mandate allows it.",
          "show it to the owner (`visum propose`), record their answer (`visum proposal decide`), then `visum send --proposal`. For an email: "
          "`visum mail reply --proposal ID`, plus `--approval \"…\"` when it goes to anyone but the sender, or with "
-         "another subject or files"),
+         "another subject or files; a new email or a forward: `visum mail create` or `visum mail forward` with "
+         "`--approval \"…\" --preflight PF-N`"),
     Code("engagement_sous_declare", "undeclared_commitment", "refus",
          "The text commits the owner but the pre-flight declared `--commitment no`.",
          "reopen the pre-flight with `--commitment yes`"),
