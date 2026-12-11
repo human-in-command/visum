@@ -25,6 +25,12 @@ class TestToday(unittest.TestCase):
                                         ("attente_titulaire", None, "waiting")):
             self.assertEqual(vues.raison_dossier(etat, echeance, "2026-12-11T09:05+01:00"), attendu)
 
+    def test_the_day_of_the_week_is_the_local_one(self):
+        with mock.patch.dict(os.environ, {"VISUM_LANG": "en", "ASSISTANT_CONF": "/nonexistent/visum.ini"}):
+            i18n.reinitialiser()
+            self.assertEqual(services_vues._date("2026-12-12T00:30+01:00"), "Saturday 12/12 00:30")
+        i18n.reinitialiser()
+
     def test_a_source_that_fails(self):
         self.assertTrue(vues.en_panne(["x"] * 3, "warning"))
         self.assertFalse(vues.en_panne(["x", None, "x"], "warning"))
