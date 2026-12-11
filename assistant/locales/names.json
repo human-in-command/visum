@@ -1392,7 +1392,24 @@
   "fiches": "records",
   "automatiques": "automated",
   "resume_agent": "agent_summary",
-  "a_resumer": "to_summarise"
+  "a_resumer": "to_summarise",
+  "vue": "view",
+  "agenda_autres": "more_meetings",
+  "points_total": "open_total",
+  "points": "open_points",
+  "points_autres": "more_points",
+  "dernier_message": "last_message",
+  "dernier_mot_titulaire": "owner_last_word",
+  "dossiers_autres": "more_cases",
+  "suites_autres": "more_follow_ups",
+  "clos_autres": "more_closed_messages",
+  "aussi": "also",
+  "regles_autres": "more_rules",
+  "presents_autres": "more_present",
+  "personnes_autres": "more_people",
+  "sans_echanges": "no_exchanges",
+  "ouverts": "open_messages",
+  "derniere_collecte": "last_collected"
  },
  "options": {
   "--a-sec": "--dry-run",
@@ -1566,7 +1583,9 @@
   "--vider": "--clear",
   "--type-discussion": "--conversation-type",
   "--entier": "--full",
-  "--a-faire": "--todo"
+  "--a-faire": "--todo",
+  "--aujourdhui": "--today",
+  "--reunion": "--meeting"
  },
  "values": {
   "consigne": "instruction",
