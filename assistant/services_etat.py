@@ -13,6 +13,7 @@ from datetime import timedelta
 
 from . import collecte, coupure, i18n, plateforme, services_brief, services_memoire as mem, services_rule, services_triage
 from .connecteurs import registre
+from .connecteurs.base import CORPS_MAX
 from .erreurs import ErreurUsage
 from . import services_sans_reponse, services_suite
 from .noyau import citation, conversations as conv, depot, dossiers as dossiers_mod, lecture, nouveautes, points, regles, reglages, temps, triage
@@ -329,7 +330,8 @@ def corps_lisible(con, m, canal):
         return {"corps_texte": texte}
     trouve = citation.trouver(texte, m["objet"], depot.tous(
         con, "SELECT id, objet, corps_texte FROM message WHERE canal_id=? AND id<>? AND recu_le<? "
-             "ORDER BY recu_le DESC LIMIT ?", (m["canal_id"], m["id"], m["recu_le"], MAX_PRECEDENTS)))
+             "ORDER BY recu_le DESC LIMIT ?", (m["canal_id"], m["id"], m["recu_le"], MAX_PRECEDENTS)),
+        coupe=len(texte) >= CORPS_MAX)
     if trouve is None:
         return {"corps_texte": texte}
     debut, source = trouve

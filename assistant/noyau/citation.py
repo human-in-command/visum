@@ -4,7 +4,7 @@ Two things are required, or the whole text is shown:
   1. a sure mark: the first complete Outlook header (From / Sent / To / Subject, or in French), with new words before it;
   2. a proof: all that follows, down to the last word, is word for word an earlier mail of the same conversation, which
      the database holds. An answer written inside the quote, an added word, sign, link or image, a cut quote: the texts
-     differ, and nothing is left out.
+     differ, and nothing is left out. One exception: a text cut short at collection, whose quote is the beginning.
 A forward is never cut: what it carries is the point.
 """
 import re
@@ -20,6 +20,7 @@ _PREFIXES = re.compile(r"^\s*(?:(?:re|ré|réf|aw)\s*:\s*)+", re.I)  # fr-data
 _IMAGE = re.compile(r"\[image[^\]]*\]", re.I)
 _LIEN = re.compile(r"<?(?:https?://|mailto:)\S+", re.I)
 MAX_DE = 20                 # "From:" tried before giving up
+MIN_DEBUT = 20              # words a quote cut short must hold to prove anything
 
 
 def mots(texte):
@@ -73,9 +74,16 @@ def _apres_objet(texte, fin, objet_cite):
     return sortie
 
 
-def trouver(texte, objet, precedents):
+def _debut_de(court, entier):
+    """Whether `court` is the beginning of `entier`, its last word perhaps cut."""
+    n = len(court) - 1
+    return MIN_DEBUT <= n < len(entier) and court[:n] == entier[:n] and entier[n].startswith(court[n])
+
+
+def trouver(texte, objet, precedents, coupe=False):
     """(where the quote starts in `texte`, the id of the mail it repeats), or None: show everything.
-    `precedents`: earlier mails of the same conversation [{id, objet, corps_texte}]."""
+    `precedents`: earlier mails of the same conversation [{id, objet, corps_texte}]. `coupe`: the text was cut short at
+    collection, so its quote has no end: the beginning of the earlier mail is the proof."""
     if not texte or not precedents or est_transfert(objet):
         return None
     trouve = entete(texte)
@@ -84,6 +92,7 @@ def trouver(texte, objet, precedents):
     debut, fin = trouve
     for p in precedents:
         attendu = mots(p["corps_texte"])
-        if attendu and attendu in _apres_objet(texte, fin, p["objet"]):
+        cites = _apres_objet(texte, fin, p["objet"])
+        if attendu and (attendu in cites or (coupe and any(_debut_de(x, attendu) for x in cites))):
             return debut, p["id"]
     return None
