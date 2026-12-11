@@ -8,7 +8,7 @@ from datetime import timedelta
 from . import i18n, services_echanges, services_rule, services_regles as sr
 from .erreurs import ErreurUsage
 from .noyau import a_savoir as pur, depot, echanges as ech, emetteur as em, recherche as rch, rule, rule_signals, temps
-from .services_memoire import apercu, faits_dits_destinataire, historique_personnes, p, trouver, trouver_sujet
+from .services_memoire import apercu, faits_dits_destinataire, historique_personnes, note_pieces_a_lister, p, trouver, trouver_sujet
 
 REFUS_REPONSES = ("corrige", "refuse")
 A_VERIFIER = "a_verifier"        # in a trace, in the place of the moment: the signal shown, not a rule
@@ -223,7 +223,7 @@ def _oublis(con, s):
     d_autrui = m is None or m.get("emetteur") in (None, "autrui")       # the owner's notes need neither topic nor ticket
     absent = d_autrui and s["sujet_id"] is None
     return pur.oublis(absent, _sujets_connus(con, s) if absent else (), m["id"] if m else None, pieces,
-                      d_autrui and _ticket_absent(con, s))
+                      d_autrui and _ticket_absent(con, s), note_pieces_a_lister(con, m) if m else None)
 
 
 def _utile(con, ctx, s, n=pur.EXTRAIT):

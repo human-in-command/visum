@@ -77,7 +77,7 @@
   discussion (`visum to-handle` les liste).
 - **Avant de rédiger** : `visum brief --message ID` suffit avant de répondre : une lecture courte, ce que le titulaire a dit de ces personnes, les règles, si quelqu'un a déjà répondu, ce qui a pu être oublié. Donner un sujet au message qui n'en a pas : sans lui, les règles d'un sujet ne sortent pas.
 - **Creuser seulement si le brief laisse une question** : `visum context message ID` (discussion, fiche, dossier, mandats,
-  réponses passées ; pas les règles), `visum attachment read ID`. Une réponse complète est creusée, pas longue.
+  réponses passées ; pas les règles), `visum attachment read ID`. « Pièces non listées » sur un mail ancien ne veut pas dire aucune : `visum attachment list MESSAGE`, puis les lire. Une réponse complète est creusée, pas longue.
 - Les extraits de `search` et du pre-flight sont **indicatifs** : se confronter à `message show` avant de citer.
 - Les commandes locales `search` et `exchanges` ne couvrent que l'historique collecté (`covered_since` dans `collection state`, ou le bloc `coverage`) : avant cette date, interroger la source (`visum mail search`).
 

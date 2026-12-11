@@ -54,6 +54,7 @@ class TestBlock(unittest.TestCase):
         self.assertIn("message qualify 42 --topic", lignes[0])
         self.assertIn("7", lignes[1])
         self.assertIn("--message 42", lignes[2])
+        self.assertEqual(a_savoir.oublis(a_lister="not listed"), ["not listed"])
         self.assertEqual(a_savoir.oublis(), [])
 
     def test_ticket_only_when_the_topic_has_a_tracker(self):

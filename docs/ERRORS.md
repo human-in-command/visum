@@ -63,7 +63,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `approval_unverified` | The owner's approval could not be verified. | `visum approval verify`; cite a message the owner wrote |
 | `attachment_forbidden` | An attachment is refused (missing, link, secret-like, forbidden folder or extension, size). | pick another file |
 | `attachments_mismatch` | The draft re-read before sending does not have the declared attachments: nothing was sent. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
-| `attachments_unread` | Attachments were not read before replying. | `visum attachment read ID` |
+| `attachments_unread` | Attachments were not read before replying. | `visum attachment read ID` (no id yet: `visum attachment list MESSAGE`) |
 | `auto_mail_forbidden` | Mail is never sent automatically. | `visum propose`, or an owner approval |
 | `auto_suspended` | The automatic-sending kill switch is on. | `visum auto state`; only the owner resumes: `visum auto resume` |
 | `blind_copy` | Blind copy (bcc) is not allowed. | drop the blind-copy recipients |
