@@ -157,10 +157,19 @@ def controler_engagement(engagement, mandat_engagement, accord=None):
 
 
 def engagement_sur_accord(action, envoi, operation_mail=None):
-    """Un texte qui engage peut-il se préparer sans mandat, dans l'attente de l'accord du titulaire ? Un message, ou la
-    réponse à un mail : ce qu'une proposition porte, mot pour mot. Jamais en mode `jamais`, ni pour une réaction, l'agenda,
-    un nouveau mail ou un transfert (pur)."""
-    return envoi != "jamais" and (action == "message" or (action == "mail" and operation_mail == "repondre"))
+    """Un texte qui engage peut-il se préparer sans mandat, dans l'attente de l'accord du titulaire ? Un message, ou un
+    mail (réponse, nouveau mail, transfert) : ce que le titulaire accepte, mot pour mot. Jamais en mode `jamais`, ni pour
+    une réaction ou l'agenda (pur)."""
+    return envoi != "jamais" and (action == "message" or (action == "mail" and operation_mail in OPERATIONS_MAIL_SUR_ACCORD))
+
+
+OPERATIONS_MAIL_SUR_ACCORD = ("repondre", "creer", "transferer")
+
+
+def ecarts_accord_parole(parole, verification):
+    """Écarts de l'accord du titulaire sur un mail sans proposition (nouveau mail, transfert) : `--approval` seul ; le
+    pre-flight confirmé lie le texte et les destinataires exacts. Vide = la parole est acceptée (pur)."""
+    return [] if regles.parole_acceptee(parole, verification) else ["accord"]
 
 
 def _noms(texte):

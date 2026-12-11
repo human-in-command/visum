@@ -598,7 +598,9 @@ def cmd_ouvrir(con, args, ctx):
             "code": "engagement_accord_requis", "gravite": "attention",
             "texte": i18n.m("preflight.alerte_engagement_accord") +
             (" " + i18n.m("preflight.alerte_engagement_reponse", message=mail["message"]["id"])
-             if mail is not None and mail["depasse_proposition"] else "")}] + [x for x in alertes if x["gravite"] != "bloquant"]
+             if mail is not None and mail["depasse_proposition"] else "") +
+            (" " + i18n.m("preflight.alerte_engagement_mail_seul", operation=i18n.nom_en("commands", mail["operation"]))
+             if mail is not None and mail["operation"] != "repondre" else "")}] + [x for x in alertes if x["gravite"] != "bloquant"]
     for a in avertissements:
         ctx.avertir(a)
     if mail is not None:

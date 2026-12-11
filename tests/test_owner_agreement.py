@@ -79,13 +79,22 @@ class TestOpening(unittest.TestCase):
     def test_what_can_be_prepared(self):
         self.assertTrue(pf.engagement_sur_accord("message", "proposition"))
         self.assertTrue(pf.engagement_sur_accord("message", "auto"))
-        self.assertTrue(pf.engagement_sur_accord("mail", "proposition", "repondre"))
+        for operation in ("repondre", "creer", "transferer"):
+            self.assertTrue(pf.engagement_sur_accord("mail", "proposition", operation), operation)
+            self.assertTrue(pf.engagement_sur_accord("mail", "auto", operation), operation)
 
     def test_what_cannot(self):
-        for cas in (("message", "jamais"), ("mail", "jamais", "repondre"), ("reaction", "proposition"),
-                    ("agenda", "proposition"), ("mail", "proposition", "creer"), ("mail", "proposition", "transferer"),
-                    ("mail", "proposition", None)):
+        for cas in (("message", "jamais"), ("mail", "jamais", "repondre"), ("mail", "jamais", "creer"),
+                    ("mail", "jamais", "transferer"), ("reaction", "proposition"), ("agenda", "proposition"),
+                    ("mail", "proposition", None), ("mail", "proposition", "supprimer")):
             self.assertFalse(pf.engagement_sur_accord(*cas), cas)
+
+    def test_an_approval_alone_agrees_to_a_new_mail_or_a_forward(self):
+        verifiee = {"statut_verif": "verifiee", "source": "notes"}
+        declaree = {"statut_verif": "declaree", "source": "declaree"}
+        self.assertEqual(pf.ecarts_accord_parole(verifiee, "notes"), [])
+        self.assertEqual(pf.ecarts_accord_parole(None, "notes"), ["accord"])
+        self.assertEqual(pf.ecarts_accord_parole(declaree, "notes"), ["accord"])
 
 
 if __name__ == "__main__":
