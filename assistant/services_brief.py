@@ -370,6 +370,12 @@ def _rendez_vous(con, ctx, s, trace):
 
 
 def cmd_brief(con, args, ctx):
+    if args.get("aujourdhui") or args.get("reunion"):
+        from . import services_vues
+        if args.get("aujourdhui"):
+            return services_vues.vue_jour(con, ctx)
+        return services_vues.vue_reunion(con, ctx, args["reunion"],
+                                         trouver_sujet(con, args["sujet"])["id"] if args.get("sujet") else None)
     if not any(args.get(k) for k in ("message", "personne", "discussion", "sujet")):
         raise ErreurUsage(i18n.t("msg.services_brief.about_what"))
     message = trouver(con, "message", args["message"], "message") if args.get("message") else None
@@ -397,14 +403,21 @@ def cmd_brief(con, args, ctx):
     return sortie
 
 
+def _texte(donnees, maintenant):
+    from . import services_vues
+    return services_vues.texte(donnees, maintenant)
+
+
 COMMANDES = [
-    {"nom": "brief", "aide": "what to know before drafting: the people, the rules, the state, what may be forgotten (read-only)",
-     "args": [("--message", {"help": "the message you are about to answer (it gives the people, the conversation, the topic)"}),
+    {"nom": "brief", "aide": "what to know: today (what is left to do), before a meeting, or before drafting (read-only)",
+     "args": [("--aujourdhui", {"action": "store_true", "help": "what is left to do: today's meetings, the open points, the follow-ups, the rules"}),
+              ("--reunion", {"help": "a meeting (id of `agenda list`): is it on, who is there, the last exchanges, what is open, the rules"}),
+              ("--message", {"help": "the message you are about to answer (it gives the people, the conversation, the topic)"}),
               ("--personne", {"action": "append", "help": "a person (id, slug or exact name), repeatable"}),
               ("--discussion", {"help": "a conversation (id, title or external ref)"}),
               ("--sujet", {"help": "a topic (id or slug)"}),
               ("--espace", {"help": "the space (id or slug), when the rest does not say it"}),
               ("--moment", {"action": "append", "choices": rule.MOMENTS,
                             "help": "the moment whose rules are wanted (default: writing), repeatable"})],
-     "fn": cmd_brief},
+     "fn": cmd_brief, "texte": _texte},
 ]
