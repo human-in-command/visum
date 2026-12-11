@@ -229,7 +229,8 @@ def _utile(con, ctx, s, n=pur.EXTRAIT):
         exclus |= {("evenement", r["id"]) for r in depot.tous(
             con, "SELECT id FROM evenement WHERE espace_id IS NOT ?", (s["espace_id"],))}
     res = services_recherche.chercher(con, embeddings.Reglages(ctx.conf), texte, types=["message", "evenement"],
-                                      limite=pur.MAX_RESULTATS, exclure=exclus, repli_lexical=True)["resultats"]
+                                      limite=pur.MAX_RESULTATS, exclure=exclus, repli_lexical=True,
+                                      separer=False)["resultats"]
     if not res:
         return None
     return {"incertain": True, "resultats": [

@@ -497,7 +497,7 @@
   "arg.proposer.exact": "vise exactement ce message (pas le dernier de la rafale de la même personne dans la discussion)",
   "arg.proposer.malgre-reaction": "proposer même si le titulaire a déjà réagi au message",
   "arg.recherche.types": "liste séparée par des virgules parmi message,person,topic,case,rule,note,event,log,proposal (défaut : tous)",
-  "arg.recherche.avec-automates": "ne pas déclasser les messages d'automates (newsletters, alertes, notifications, personnes `machine` ou `list`)",
+  "arg.recherche.avec-automates": "laisser les messages d'automates parmi les autres (newsletters, alertes, notifications, personnes `machine` ou `list`)",
   "arg.recherche.forcer": "installer : réinstalle même si déjà installé",
   "arg.registre noter.jugement": "jugement « auto OUI/NON » : cette réponse aurait pu partir seule ?",
   "arg.registre noter.options": "option proposée au titulaire (répétable)",

@@ -497,7 +497,7 @@
   "arg.proposer.exact": "target exactly this message (not the last one of the same person's burst in the conversation)",
   "arg.proposer.malgre-reaction": "propose even if the owner already reacted to the message",
   "arg.recherche.types": "comma-separated list among message,person,topic,case,rule,note,event,log,proposal (default: all)",
-  "arg.recherche.avec-automates": "do not demote automated messages (newsletters, alerts, notifications, `machine` or `list` people)",
+  "arg.recherche.avec-automates": "leave automated messages among the others (newsletters, alerts, notifications, `machine` or `list` people)",
   "arg.recherche.forcer": "install: reinstall even if already installed",
   "arg.registre noter.jugement": "`auto YES/NO` judgment: could this reply have been sent on its own?",
   "arg.registre noter.options": "option offered to the owner (repeatable)",
