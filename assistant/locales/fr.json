@@ -2165,7 +2165,6 @@
   "msg.services_vues.all_day": "journée",
   "msg.services_vues.several": " ({n} messages)",
   "msg.services_vues.draft": "brouillon {id} en attente",
-  "msg.services_vues.drafts": "Brouillons en attente : {n}",
   "msg.services_vues.no_space": "l'espace de cette réunion est inconnu : aucun échange n'est montré",
   "msg.services_vues.owner_answer": "Sa réponse : {reponse}",
   "msg.services_vues.owner_decision": "Sa décision : {decision}",
@@ -2175,10 +2174,12 @@
   "arg.brief.reunion": "une réunion (id de `agenda list`) : tient-elle, qui y sera, les derniers échanges, ce qui reste ouvert, les règles",
   "msg.services_vues.section_attente": "En attente des autres",
   "msg.services_vues.agent_note": "noté par l'agent",
-  "msg.services_vues.all_here": "Tout est là : aucune autre liste à lancer. N'ouvrir un message que pour un doute précis.",
+  "msg.services_vues.all_here": "Tout ce que Visum sait est là, à la date de la collecte : aucune autre liste de Visum à lancer. N'ouvrir un message que pour un doute précis.",
   "msg.services_vues.more": "et {n} de plus",
   "msg.services_vues.in_full": "(En entier, seulement si on le demande : `{prog} to-handle`, `{prog} to-handle --awaiting-reply`. Avant une réunion : `{prog} brief --meeting ID`.)",
   "msg.services_vues.section_a_lire": "À lire",
   "msg.services_vues.meeting": "réunion {id}",
-  "msg.services_vues.conversation": "conversation {id}"
+  "msg.services_vues.conversation": "conversation {id}",
+  "msg.services_vues.section_brouillons": "Brouillons en attente",
+  "msg.services_vues.proposal": "proposition {id}"
 }

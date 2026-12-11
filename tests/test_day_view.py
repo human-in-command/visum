@@ -92,7 +92,7 @@ class TestScreen(unittest.TestCase):
 
     def test_a_meeting(self):
         lignes = services_vues.texte({
-            "vue": "meeting", "consigne": "Read",
+            "vue": "meeting",
             "evenement": {"sujet": "Budget", "debut_paris": "2026-12-11T10:00+01:00", "annule": False,
                           "fin_paris": "2026-12-11T11:00+01:00", "organisateur": "Nadia",
                           "reponse_titulaire": None, "decision": None},

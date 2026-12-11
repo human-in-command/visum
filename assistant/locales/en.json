@@ -2165,7 +2165,6 @@
   "msg.services_vues.all_day": "all day",
   "msg.services_vues.several": " ({n} messages)",
   "msg.services_vues.draft": "draft {id} waiting",
-  "msg.services_vues.drafts": "Drafts waiting: {n}",
   "msg.services_vues.no_space": "the space of this meeting is not known: no exchange is shown",
   "msg.services_vues.owner_answer": "Their answer: {reponse}",
   "msg.services_vues.owner_decision": "Their decision: {decision}",
@@ -2175,10 +2174,12 @@
   "arg.brief.reunion": "a meeting (id of `agenda list`): is it on, who is there, the last exchanges, what is open, the rules",
   "msg.services_vues.section_attente": "Waiting for others",
   "msg.services_vues.agent_note": "noted by the agent",
-  "msg.services_vues.all_here": "Everything is here: no other list to run. Open a message only for a precise doubt.",
+  "msg.services_vues.all_here": "Everything Visum knows is here, as of the collection below: no other list of Visum to run. Open a message only for a precise doubt.",
   "msg.services_vues.more": "and {n} more",
   "msg.services_vues.in_full": "(In full, only if asked: `{prog} to-handle`, `{prog} to-handle --awaiting-reply`. Before a meeting: `{prog} brief --meeting ID`.)",
   "msg.services_vues.section_a_lire": "To read",
   "msg.services_vues.meeting": "meeting {id}",
-  "msg.services_vues.conversation": "conversation {id}"
+  "msg.services_vues.conversation": "conversation {id}",
+  "msg.services_vues.section_brouillons": "Drafts waiting",
+  "msg.services_vues.proposal": "proposal {id}"
 }

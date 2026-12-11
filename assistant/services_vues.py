@@ -121,7 +121,9 @@ def vue_jour(con, ctx):
     points, reste = pur.couper(ouverts, pur.POINTS)
     attente = [{"conversation": x["conversation"], "titre": x["titre"], "le": x["dernier_paris"]}
                for x in reversed(se.a_traiter(con, {"attente_reponse": True}, ctx)["attente_reponse"])]
-    brouillons = depot.un(con, "SELECT COUNT(*) AS n FROM proposition WHERE etat='ouverte' AND action='propose'")["n"]
+    brouillons = [{"proposition": p["id"], "destinataires": p["destinataires"] or p["titre"]} for p in depot.tous(
+        con, "SELECT p.id, p.destinataires, c.titre FROM proposition p LEFT JOIN canal c ON c.id=p.canal_id "
+             "WHERE p.etat='ouverte' AND p.action='propose' ORDER BY p.id DESC")]
     lire = [{"conversation": c["conversation"], "titre": c["titre"]} for c in v[conv.A_LIRE]]
     return {"vue": "today", "consigne": _t("all_here"), "derniere_collecte": _collecte(con, maintenant),
             **_liste("agenda", "agenda_autres", _agenda(con, maintenant), pur.REUNIONS),
@@ -132,7 +134,7 @@ def vue_jour(con, ctx):
             **_liste("clos_sans_reponse", "clos_autres", services_sans_reponse.vue(con, maintenant)),
             **_liste("attente", "attente_autres", attente, pur.ATTENTE),
             **_liste("a_lire", "a_lire_autres", lire),
-            **({"brouillons_en_attente": brouillons} if brouillons else {}),
+            **_liste("brouillons", "brouillons_autres", brouillons),
             **_regles(con, ctx, "resuming", sb.situation(con)), "en_entier": _t("in_full")}
 
 
@@ -163,7 +165,7 @@ def vue_reunion(con, ctx, ref, sujet_id=None):
     resume = sa.resume_evenement(ev, sa.decisions_en_cours(con))
     presents = [x for x in sa.presents(con, ev) if not x["est_titulaire"]]
     noms, reste_noms = pur.couper(presents, pur.PRESENTS)
-    sortie = {"vue": "meeting", "consigne": _t("all_here"), "evenement": {k: resume[k] for k in (
+    sortie = {"vue": "meeting", "evenement": {k: resume[k] for k in (
                   "id", "sujet", "debut_paris", "fin_paris", "annule", "organisateur", "reponse_titulaire", "decision")},
               "presents": [{"nom": x["nom"], **({"reponse": x["reponse"]} if x["reponse"] else {}),
                             **({"role": x["role"]} if x["role"] != "requis" else {})} for x in noms],
@@ -266,16 +268,15 @@ def _texte_jour(d):
     _section(lignes, "a_lire", ["   %s · %s" % (x["titre"] or "-", _t("conversation", id=x["conversation"]))
                                 for x in d.get("a_lire", ())],
              d.get("a_lire_autres"))
-    if d.get("brouillons_en_attente"):
-        lignes.append("── " + _t("drafts", n=d["brouillons_en_attente"]))
+    _section(lignes, "brouillons", ["   %s · %s" % (x["destinataires"] or "-", _t("proposal", id=x["proposition"]))
+                                    for x in d.get("brouillons", ())], d.get("brouillons_autres"))
     _section(lignes, "regles", _lignes_regles(d), d.get("regles_autres"))
     return lignes + [d["en_entier"]]
 
 
 def _texte_reunion(d):
     e = d["evenement"]
-    lignes = [d["consigne"],
-              "%s · %s-%s · %s" % (e["sujet"], _court(e["debut_paris"]), e["fin_paris"][11:16], e["organisateur"] or "-")]
+    lignes = ["%s · %s-%s · %s" % (e["sujet"], _court(e["debut_paris"]), e["fin_paris"][11:16], e["organisateur"] or "-")]
     if e["annule"]:
         lignes.append("! " + _t("cancelled"))
     if e["reponse_titulaire"] and e["reponse_titulaire"] != "organizer":

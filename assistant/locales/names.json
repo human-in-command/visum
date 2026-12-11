@@ -1411,9 +1411,10 @@
   "derniere_collecte": "last_collected",
   "attente": "awaiting",
   "attente_autres": "more_awaiting_replies",
-  "a_lire_autres": "more_to_read",
-  "brouillons_en_attente": "pending_drafts",
-  "en_entier": "in_full"
+  "a_lire_autres": "more_to_read_messages",
+  "en_entier": "in_full",
+  "brouillons": "drafts",
+  "brouillons_autres": "more_drafts"
  },
  "options": {
   "--a-sec": "--dry-run",
