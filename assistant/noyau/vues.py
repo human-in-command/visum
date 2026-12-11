@@ -6,6 +6,9 @@ ATTENTE = 5                 # conversations where the owner waits for the others
 REUNIONS = 12               # meetings of the day
 REGLES = 5
 DOSSIERS = 5
+URGENCES = 8
+PASSES_EN_PANNE = 3         # passes of a source failed in a row
+RAISONS_DOSSIER = ("late", "today", "waiting")
 PERSONNES = 6               # people whose exchanges a meeting shows
 PRESENTS = 12               # names
 MOTS = 40                   # of a message of someone else
@@ -25,6 +28,20 @@ def couper(elements, maximum):
     """(the first `maximum`, how many are left out)."""
     elements = list(elements)
     return elements[:maximum], max(0, len(elements) - maximum)
+
+
+def en_panne(erreurs, avertissement):
+    """Whether a source is failing: its last passes (`erreurs`, the latest first) all ended in an error, which is not a
+    mere warning (`avertissement`: how those begin)."""
+    return len(erreurs) >= PASSES_EN_PANNE and all(e and not e.startswith(avertissement) for e in erreurs)
+
+
+def raison_dossier(etat, echeance, maintenant):
+    """Why an open case is to be seen today: `late`, `today` or `waiting` (for the owner); None when it is not. Local
+    times."""
+    if echeance and echeance[:10] <= maintenant[:10]:
+        return "today" if echeance[:10] == maintenant[:10] else "late"
+    return "waiting" if etat == "attente_titulaire" else None
 
 
 def ordre_presents(presents, organisateur, ouverts):
