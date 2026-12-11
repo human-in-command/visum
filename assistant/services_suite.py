@@ -5,9 +5,11 @@ until `--retry none`. Only a declared follow-up comes back: an old retry date le
 Kept without a column of its own: the date in `message.echeance_relance`, what is to be done in `journal`, and the link
 between the two in `historique` (message, `suite`).
 """
+from datetime import timedelta
+
 from . import i18n
 from .erreurs import ErreurUsage
-from .noyau import depot, temps
+from .noyau import depot, lecture, temps
 from .services_memoire import TYPE_LIEN_DEFAUT, p
 
 REGLES = ("clos", "ignore", "envoye")       # the statuses `due_retries` leaves out
@@ -21,13 +23,21 @@ SQL = """SELECT m.id, m.canal_id, m.auteur_nom, m.echeance_relance, c.titre, j.t
 
 
 def controler(statut, relance, a_faire, deja):
-    """The gesture must be complete (pur): what to do needs a date, and a date on a settled message needs what to do,
-    unless a follow-up is already there (`deja`) and only its date moves."""
+    """The gesture must be coherent (pur): what to do does not go with `none`, and a date on a settled message needs what
+    to do, unless a follow-up is already there (`deja`) and only its date moves."""
     pose = relance is not None and relance != "aucune"
-    if a_faire and not pose:
+    if a_faire and relance == "aucune":
         raise ErreurUsage(i18n.t("msg.services_suite.needs_date"))
     if pose and statut in REGLES and not a_faire and not deja:
         raise ErreurUsage(i18n.t("msg.services_suite.needs_todo"))
+
+
+def date_par_defaut(relance, a_faire, deja_le, maintenant):
+    """The day Visum gives to what is to be done when the agent names none (pur): that of the next weekly review, after
+    today. None when there is a date, the one given or the one the declared follow-up already has (`deja_le`)."""
+    if not a_faire or relance is not None or deja_le:
+        return None
+    return lecture.prochaine_revue(temps.vers_utc_iso(temps.analyser(maintenant) + timedelta(days=1)))
 
 
 def courante(con, message_id):
