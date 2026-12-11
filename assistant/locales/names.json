@@ -1013,6 +1013,7 @@
   "pieces": "attachments",
   "pieces_du_mail_d_origine": "original_mail_attachments",
   "pieces_jointes": "attachments",
+  "pieces_non_listees": "attachments_not_listed",
   "pieces_non_lues": "unread_attachments",
   "pieces_origine": "source_attachments",
   "plafond": "cap",

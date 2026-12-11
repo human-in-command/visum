@@ -783,13 +783,28 @@ def _deposer_brouillon(con, ctx, conn, operation, message, calc, objet, html, te
 
 # ====================================================================== recherche et fil à la source
 
+def _pieces_du_fil(con, m, local):
+    """The attachments of a mail read in its thread. A provider that only says the mail has some (Microsoft 365): those
+    already known here, else "not listed"; never an empty list."""
+    if not mp.pieces_a_lister(m.get("a_pieces"), m.get("pieces") or m.get("images")):
+        return {"pieces": m.get("pieces")}
+    connues = depot.tous(con, "SELECT id, nom, type, taille FROM piece WHERE message_id=? ORDER BY id",
+                         (local["id"],)) if local else []
+    if connues:
+        return {"pieces": connues}
+    return {"pieces": None, "pieces_non_listees":
+            i18n.m("msg.services_memoire.attachments_not_listed", id=local["id"]) if local
+            else i18n.t("msg.services_mail.attachments_not_collected")}
+
+
 def _apercu_source(con, m, entier=False):
-    local = depot.un(con, "SELECT id FROM message WHERE ref_message=?", (m["ref_message"],))
+    local = depot.un(con, "SELECT id, a_pieces FROM message WHERE ref_message=?", (m["ref_message"],))
     texte_ = m.get("corps_texte") or ""
     return {"message_id": local["id"] if local else None, "ref_message": m["ref_message"],
             "ref_conversation": m.get("ref_conversation"), "auteur": m.get("auteur_nom"), "mail": m.get("auteur_mail"),
             "recu_le": m.get("recu_le"), "objet": m.get("objet"),
-            **({"corps_texte": texte_, "destinataires": m.get("destinataires"), "pieces": m.get("pieces")} if entier
+            **({"corps_texte": texte_, "destinataires": m.get("destinataires"),
+                **_pieces_du_fil(con, m, local)} if entier
                else {"extrait": se.apercu(rch.masquer_secrets(texte_))})}
 
 

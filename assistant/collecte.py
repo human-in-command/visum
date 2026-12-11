@@ -1034,25 +1034,46 @@ def repondus(con, ids):
     return ids_repondus(depot.tous(con, SQL_DISCUSSIONS % (marques, marques), (*ids, *ids)), ids)
 
 
+def apparier_pieces(lignes, fraiches):
+    """[(fresh attachment, id of its known row or None)] (pure): by remote id first, then by name among the rows no
+    fresh id claims. The same listing twice pairs everything: nothing is added."""
+    par_id = {l["ref_piece"]: l["id"] for l in lignes if l["ref_piece"]}
+    pris = {par_id[f["id"]] for f in fraiches if f.get("id") in par_id}
+    sortie = []
+    for f in fraiches:
+        pid = par_id.get(f.get("id"))
+        if pid is None:
+            pid = next((l["id"] for l in lignes if l["id"] not in pris and l["nom"] == f.get("nom")), None)
+            pris.add(pid)
+        sortie.append((f, pid))
+    return sortie
+
+
+def _pieces_du_message(m):
+    return ([dict(p, genre="fichier") for p in m.get("pieces") or []]
+            + [dict(i, genre="image") for i in m.get("images") or []])
+
+
+def enregistrer_pieces(con, message_id, m):
+    """The attachments of one message just read at the source, as the collection stores them, without duplicates.
+    `a_pieces` follows: a mail that turns out to have none no longer counts as unread. Call inside a transaction."""
+    _maj_pieces_deplacees(con, message_id, _pieces_du_message(m))
+    connues = depot.un(con, "SELECT 1 FROM piece WHERE message_id=? LIMIT 1", (message_id,))
+    depot.modifier(con, "message", message_id, {"a_pieces": int(bool(m.get("a_pieces") or connues))}, par="code")
+
+
 def _maj_pieces_deplacees(con, message_id, fraiches):
     """id Graph des pièces d'un message déplacé — l'id d'une pièce dépend du message. `fraiches` :
     [{"id","nom","type","taille","genre"}] du listage frais (le plus récent). Par id s'il est déjà le bon, sinon
     par nom ; une pièce jamais vue est ajoutée ; une ligne sans correspond reste (un listage partiel ne doit pas
     perdre ce qui est su)."""
     lignes = depot.tous(con, "SELECT id, ref_piece, nom FROM piece WHERE message_id=?", (message_id,))
-    par_id = {l["ref_piece"]: l["id"] for l in lignes if l["ref_piece"]}
-    pris = set()
-    for p in fraiches:
-        pid = par_id.get(p.get("id"))
-        if pid is None:
-            libres = [l for l in lignes if l["id"] not in pris and l["nom"] == p.get("nom")]
-            pid = libres[0]["id"] if libres else None
+    for p, pid in apparier_pieces(lignes, fraiches):
         if pid is None:
             depot.inserer(con, "piece", {"message_id": message_id, "ref_piece": p.get("id"),
                                          "nom": p.get("nom"), "type": p.get("type"), "taille": p.get("taille"),
                                          "genre": p.get("genre") or "fichier"})
             continue
-        pris.add(pid)
         depot.modifier(con, "piece", pid, {"ref_piece": p.get("id")}, par="code")
 
 
@@ -1065,9 +1086,7 @@ def _deplacer_mail(con, message_id, m, now):
     depot.modifier(con, "message", message_id,
                    {"ref_message": m["ref_message"], "a_pieces": int(bool(m.get("a_pieces")))}, par="code")
     depot.lier(con, "message", message_id, avant["systeme"], "message_id", m["ref_message"])
-    _maj_pieces_deplacees(con, message_id,
-                          [dict(p, genre="fichier") for p in m.get("pieces") or []]
-                          + [dict(i, genre="image") for i in m.get("images") or []])
+    _maj_pieces_deplacees(con, message_id, _pieces_du_message(m))
     depot.ajouter_etat(con, "message_statut", "message_id", message_id, avant["statut"], par="code",
                        raison=raison_id_maj(), le=now)
 

@@ -56,9 +56,10 @@ def ordre_personnes(auteur_id, ids):
     return list(dict.fromkeys(([auteur_id] if auteur_id in ids else []) + list(ids)))
 
 
-def oublis(sujet_absent=False, sujets_connus=(), message_id=None, pieces=(), ticket_absent=False):
+def oublis(sujet_absent=False, sujets_connus=(), message_id=None, pieces=(), ticket_absent=False, a_lister=None):
     """What may have been forgotten, one line each with its command: the topic first (without it, the rules of a topic
-    never show), then the unread files, then the missing ticket. `sujets_connus`: slugs of the person or conversation."""
+    never show), then the unread files, then the missing ticket. `sujets_connus`: slugs of the person or conversation.
+    `a_lister`: the sentence about attachments nobody listed yet."""
     lignes = []
     if sujet_absent:
         commande = i18n.m("msg.a_savoir.topic_of_message", id=message_id) if message_id is not None else "`--topic SLUG`"
@@ -68,6 +69,8 @@ def oublis(sujet_absent=False, sujets_connus=(), message_id=None, pieces=(), tic
                       else i18n.t("msg.a_savoir.no_topic", commande=commande))
     if pieces:
         lignes.append(i18n.m("msg.a_savoir.unread_files", n=len(pieces), ids=", ".join(str(i) for i in pieces)))
+    if a_lister:
+        lignes.append(a_lister)
     if ticket_absent:
         lignes.append(i18n.m("msg.a_savoir.no_ticket", id=message_id))
     return lignes
