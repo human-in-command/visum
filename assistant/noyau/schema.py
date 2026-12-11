@@ -1152,12 +1152,12 @@ MIGRATIONS[39] = _migration_39
 # Search by passages: the vectors of the passages of an object (`embedding` keeps the one of its head), and, for each
 # object, which text they were made from. Both can be made again (`search index --all`).
 MIGRATIONS[40] = """
-CREATE TABLE embedding_passage (
+CREATE TABLE IF NOT EXISTS embedding_passage (
   id INTEGER PRIMARY KEY, objet_table TEXT NOT NULL, objet_id INTEGER NOT NULL, modele TEXT NOT NULL,
   rang INTEGER NOT NULL, hash_texte TEXT NOT NULL, vecteur BLOB NOT NULL
 );
-CREATE UNIQUE INDEX embedding_passage_u ON embedding_passage (objet_table, objet_id, modele, rang);
-CREATE TABLE embedding_objet (
+CREATE UNIQUE INDEX IF NOT EXISTS embedding_passage_u ON embedding_passage (objet_table, objet_id, modele, rang);
+CREATE TABLE IF NOT EXISTS embedding_objet (
   objet_table TEXT NOT NULL, objet_id INTEGER NOT NULL, modele TEXT NOT NULL, source TEXT NOT NULL,
   passages INTEGER NOT NULL, PRIMARY KEY (objet_table, objet_id, modele)
 );
