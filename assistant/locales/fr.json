@@ -2114,5 +2114,8 @@
   "preflight.alerte_engagement_accord": "ce texte engage le titulaire : il ne partira qu'avec son accord sur ces mots exacts, une seule fois. `{prog} propose`, montre-lui la carte, puis `{prog} proposal decide ID --answer validated_as_is --approval \"…\"`",
   "msg.services_brief.meeting": "Un rendez-vous est en jeu ? `{prog} brief --message {id} --moment meeting`",
   "msg.services_etat.more_notes": "les autres notes : `{prog} person show {slug}`",
-  "msg.services_etat.rules_in_brief": "les règles, et ce qu'il faut savoir avant de répondre : `{prog} brief --message {id}`"
+  "msg.services_etat.rules_in_brief": "les règles, et ce qu'il faut savoir avant de répondre : `{prog} brief --message {id}`",
+  "msg.services_groupe.exists": "le groupe `{slug}` existe déjà : `{prog} group member {slug} --person P`",
+  "msg.services_groupe.in_use": "le groupe {nom} sert à : {usages}. Changer qui est dedans change ce qui part sans le titulaire : sa parole est exigée (--approval).",
+  "grp.groupe": "groupes de personnes, pour les nommer une fois dans les règles et les mandats"
 }

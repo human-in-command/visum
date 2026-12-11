@@ -2114,5 +2114,8 @@
   "preflight.alerte_engagement_accord": "this text commits the owner: it will only be sent with their agreement on these exact words, once. `{prog} propose`, show them the card, then `{prog} proposal decide ID --answer validated_as_is --approval \"…\"`",
   "msg.services_brief.meeting": "A meeting is at stake? `{prog} brief --message {id} --moment meeting`",
   "msg.services_etat.more_notes": "the other notes: `{prog} person show {slug}`",
-  "msg.services_etat.rules_in_brief": "the rules, and what to know before answering: `{prog} brief --message {id}`"
+  "msg.services_etat.rules_in_brief": "the rules, and what to know before answering: `{prog} brief --message {id}`",
+  "msg.services_groupe.exists": "group `{slug}` already exists: `{prog} group member {slug} --person P`",
+  "msg.services_groupe.in_use": "group {nom} is used by: {usages}. Changing who is in it changes what may be sent without the owner: their approval is required (--approval).",
+  "grp.groupe": "groups of people, to name them once in rules and mandates"
 }
