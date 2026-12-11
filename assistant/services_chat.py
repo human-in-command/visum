@@ -705,7 +705,8 @@ def envoyer(con, args, ctx):
                 ctx.avertir(i18n.m("msg.services_chat.report_not_sent", erreur=e))
     resume.update({"envoye": True, "envoi_id": envoi_id, "proposition_id": prop_id, "ref_message": ref_envoyee,
                    "http": (res or {}).get("http"), "canal_id": canal_final, "chat": (res or {}).get("chat_id"),
-                   "parole": ref_parole, "journal": se._chemin_journal(), "compte_rendu": compte_rendu, "html": html})
+                   "parole": ref_parole, "journal": se._chemin_journal(), "compte_rendu": compte_rendu, "html": html,
+                   **se.services_suite.apres_envoi(con, envoi_id)})
     controle_images = se.relecture_images(ctx, images, res)
     if controle_images is not None:
         resume["controle_images"] = controle_images
