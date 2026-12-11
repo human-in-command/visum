@@ -285,8 +285,10 @@ In `bridge` mode, `assistant/pont.py` invokes an external executable (`[bridge] 
 
 ## Hybrid Local Search (`assistant/noyau/recherche.py`, `assistant/embeddings.py`)
 
-100% local semantic + lexical search across messages, people, topics, folders, rules, notes, and events:
+100% local semantic + lexical search across messages, people, topics, folders, rules, notes, events, the log, and proposals:
 - **Model**: quantized ONNX `multilingual-e5-small` (~118 MB, 384-dim float32 unit vectors), executed in a short-lived child process (`nice -n 15`, 2 threads, JSON-lines stdin/stdout) inside `~/.local/share/assistant/venv` — zero background daemon, zero open port, zero network calls after install.
+- **Passages (`noyau/passages.py`, pure; migration 40)**: an object has one vector for its head (the first 1,500 characters, table `embedding`) and one for each passage of its whole text (about 350 characters, cut at empty lines, list items and ends of sentences, title in front; tables `embedding_passage` and `embedding_objet`). An object's score is that of its best passage, which is the `excerpt` shown: one result per object. The quoted end of a mail that repeats an earlier one is not indexed twice. Left out: decisions and lessons (they are rules), a proposal whose sent message was collected, attachments and the body of meetings (not stored). A text over 20,000 characters is stored, so searched, only up to there.
+- **Catch-up**: `visum search index --all` (low priority, resumable, whole objects). Meanwhile search works with the vectors there are; `search state` gives `to_split`. New rules, notes or messages are found at once: a search makes the few vectors missing (24 and one second at most) while the model is open.
 - **Install**: `visum search install` (Linux & macOS; optional — Visum runs cleanly without it using FTS5).
 - **Ranking**: Reciprocal Rank Fusion (`k=60`) across 4 lists: semantic messages, semantic cards, FTS5 lexical messages, and lightweight lexical cards. Bot/automate messages are demoted (`×0.5` cosine) and excluded from `maybe_useful` in a `to_know` block.
 - **Secret redaction**: `masquer_secrets` masks passwords, tokens, bearer headers, JWTs, API keys, and 32+ char hex/base64 strings (`••••`) in all search snippets and pre-flight excerpts before truncation.

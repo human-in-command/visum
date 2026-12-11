@@ -1149,6 +1149,29 @@ def _migration_39(con):
 MIGRATIONS[39] = _migration_39
 
 
+EMBEDDING_PASSAGE = """CREATE TABLE embedding_passage (
+  id INTEGER PRIMARY KEY, objet_table TEXT NOT NULL, objet_id INTEGER NOT NULL, modele TEXT NOT NULL,
+  rang INTEGER NOT NULL, hash_texte TEXT NOT NULL, vecteur BLOB NOT NULL
+)"""
+EMBEDDING_OBJET = """CREATE TABLE embedding_objet (
+  objet_table TEXT NOT NULL, objet_id INTEGER NOT NULL, modele TEXT NOT NULL, source TEXT NOT NULL,
+  passages INTEGER NOT NULL, PRIMARY KEY (objet_table, objet_id, modele)
+)"""
+
+
+def _migration_40(con):
+    """Search by passages: the vectors of the passages of an object (`embedding` keeps the one of its head), and, for
+    each object, which text they were made from. Both can be made again (`search index --all`). Idempotent."""
+    if con.execute("PRAGMA table_info(embedding_passage)").fetchall():
+        return
+    con.execute(EMBEDDING_PASSAGE)
+    con.execute("CREATE UNIQUE INDEX embedding_passage_u ON embedding_passage (objet_table, objet_id, modele, rang)")
+    con.execute(EMBEDDING_OBJET)
+
+
+MIGRATIONS[40] = _migration_40
+
+
 # ---------------------------------------------------------------- recognising a database (pure)
 _CREATE_TABLE = re.compile(r'CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?', re.IGNORECASE)
 
