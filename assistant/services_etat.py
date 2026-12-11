@@ -840,6 +840,10 @@ def a_traiter(con, args, ctx):
             notes = services_brouillon.notes_de(con, c["conversation"])
             if notes:
                 c["a_noter"] = notes
+    if not point or point == points.premier_point():        # "what is left?", and the first checkpoint of the day
+        sans = services_sans_reponse.vue(con, maintenant)
+        if sans:
+            sortie["clos_sans_reponse"] = sans
     if not point:
         return sortie
     borne = borne_point(con, maintenant)
@@ -869,9 +873,6 @@ def a_traiter(con, args, ctx):
     if point and point == points.premier_point():       # lot N10 (visum#30 : le premier point du jour) : conflits d'agenda (jour + 2 suivants) et invitations sans réponse
         from . import services_agenda as sa
         sortie["agenda_8h"] = sa.point_8h(con, maintenant)
-        sans = services_sans_reponse.vue(con, maintenant)
-        if sans:
-            sortie["clos_sans_reponse"] = sans
     from . import services_lecture      # visum#29 : la synthèse de lecture (groupée, plafonnée, datée ; rien n'est clos)
     sortie["synthese_lecture"] = services_lecture.vue_point(con, paires, point, maintenant)
     if lecture.est_revue_hebdo(point, maintenant):      # the upkeep of the week, never blocking
@@ -1018,8 +1019,12 @@ def message_qualifier(con, args, ctx):
     if sans_reponse and args.get("statut") not in (None, "clos"):
         raise ErreurUsage(i18n.t("msg.services_etat.no_reply_closes"))
     a_faire, ticket = (args.get("a_faire") or "").strip() or None, (args.get("ticket") or "").strip() or None
-    services_suite.controler("clos" if sans_reponse else args.get("statut") or m["statut"], args.get("relance"), a_faire,
-                             services_suite.courante(con, m["id"]))
+    deja = services_suite.courante(con, m["id"])
+    date_choisie = services_suite.date_par_defaut(args.get("relance"), a_faire, deja and m["echeance_relance"],
+                                                  ctx.maintenant())
+    if date_choisie:
+        args["relance"] = date_choisie
+    services_suite.controler("clos" if sans_reponse else args.get("statut") or m["statut"], args.get("relance"), a_faire, deja)
     changements = {}
     if args.get("sujet") is not None:
         changements["sujet_id"] = None if args["sujet"] == "aucun" else mem.trouver_sujet(con, args["sujet"])["id"]
@@ -1041,7 +1046,9 @@ def message_qualifier(con, args, ctx):
     apres = depot.un(con, "SELECT statut, sujet_id, dossier_id, echeance_relance FROM message WHERE id=?", (m["id"],))
     return {"id": m["id"], "modifies": modifies, "statut": apres["statut"], "sujet_id": apres["sujet_id"],
             "dossier_id": apres["dossier_id"], "relance_paris": p(apres["echeance_relance"]),
-            **({"a_faire": a_faire} if a_faire else {}), **({"ticket": ticket} if ticket else {}),
+            **({"a_faire": a_faire} if a_faire else {}),
+            **({"a_noter": i18n.m("msg.services_suite.date_chosen", le=date_choisie, id=m["id"])} if date_choisie else {}),
+            **({"ticket": ticket} if ticket else {}),
             **_a_savoir_qualifie(con, ctx, dict(m, **apres), args)}
 
 

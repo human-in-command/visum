@@ -2140,10 +2140,11 @@
   "msg.services_sans_reponse.next": "answer, or say that no answer is needed: `{prog} message qualify {id} --no-reply`",
   "msg.services_etat.no_reply_closes": "--no-reply closes the message: leave --status out, or give `closed`",
   "arg.message qualifier.sans-reponse": "no answer is needed: close it, and never list it as closed without a reply",
-  "msg.services_suite.needs_date": "--todo goes with a date: add --retry YYYY-MM-DD",
+  "msg.services_suite.needs_date": "--todo does not go with --retry none: give a date, or leave --retry out",
   "msg.services_suite.needs_todo": "on a message that is settled, --retry needs what is to be done: add --todo",
   "msg.services_suite.next": "done: `{prog} message qualify {id} --retry none`; later: `--retry DATE`",
   "msg.services_suite.after_commitment": "the owner has just committed: a follow-up to note? `{prog} message qualify {id} --retry DATE --todo \"…\" --ticket T`",
   "arg.message qualifier.a-faire": "what is left to do at that date, even on a closed message: the checkpoint brings it back",
-  "arg.message qualifier.ticket": "the ticket noted for this message"
+  "arg.message qualifier.ticket": "the ticket noted for this message",
+  "msg.services_suite.date_chosen": "no date given: it comes back on {le}, the day of the weekly review. Another day: `{prog} message qualify {id} --retry DATE`"
 }
