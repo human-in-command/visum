@@ -146,7 +146,7 @@
 
 ## Mails vers un tiers
 
-- Sur proposition validée par le titulaire : `visum mail reply --proposal ID`, le texte validé à l'expéditeur seul. Tout le reste (transfert, nouveau mail, copies, pièces jointes, autre objet) : son accord pour ce mail, `visum mail forward|reply|create --approval`.
+- Sur proposition validée par le titulaire : `visum mail reply --proposal ID`, le texte validé à l'expéditeur seul. Tout le reste (transfert, nouveau mail, copies, pièces jointes, autre objet) : son accord pour ce mail, `visum mail forward|reply|create --approval`. Une réponse qui l'engage et part à d'autres que l'expéditeur prend les deux : `visum mail reply --proposal ID --approval "…"`.
 - Destinataires **toujours explicites** : ceux du mail d'origine ne sont jamais repris, jamais de copie cachée.
   Lire la liste exacte au pre-flight ; un destinataire hors domaine est un choix à confirmer.
 - **Jamais de marque sur un mail** : la marque « 🤖 Assistant » ne vaut que pour Teams.

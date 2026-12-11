@@ -487,11 +487,13 @@ def texte_de_la_decision(reponse, texte_propose, texte_final):
     return texte_propose
 
 
-def parole_deja_utilisee(con, parole_id):
-    """Une parole ne sert qu'une fois : ni deux décisions, ni deux mails, ni l'une puis l'autre."""
+def parole_deja_utilisee(con, parole_id, proposition_id=None):
+    """Une parole ne sert qu'une fois : ni deux décisions, ni deux mails, ni l'une puis l'autre. `proposition_id` : la
+    proposition envoyée avec cette parole ; l'avoir décidée n'est pas un autre usage."""
     if parole_id is None:
         return False
-    return depot.un(con, "SELECT id FROM reponse_titulaire WHERE parole_id=?", (parole_id,)) is not None or depot.un(
+    return depot.un(con, "SELECT id FROM reponse_titulaire WHERE parole_id=? AND proposition_id IS NOT ?",
+                    (parole_id, proposition_id)) is not None or depot.un(
         con, "SELECT id FROM envoi WHERE parole_id=? AND type='mail' AND simule=0", (parole_id,)) is not None
 
 

@@ -310,7 +310,7 @@ class TestControlerMail(unittest.TestCase):
         d.update(kw)
         return [r["code"] for r in mp.verifier_proposition(
             proposition or {"id": 1, "message_id": 5}, canal_type, operation, d["message"], texte, "Bonjour", d["objet"],
-            {"to": d["to"], "cc": d["cc"], "bcc": []}, d["pieces"], MOI)]
+            {"to": d["to"], "cc": d["cc"], "bcc": []}, d["pieces"], MOI, accord=d.get("accord", False))]
 
     def test_proposition_le_mail_valide_et_lui_seul(self):
         self.assertEqual(self.liaison(), [])
@@ -319,6 +319,24 @@ class TestControlerMail(unittest.TestCase):
                       {"objet": "Autre objet"}, {"pieces": [{"nom": "a.pdf"}]}, {"operation": "transferer"},
                       {"operation": "creer", "message": None}):
             self.assertEqual(self.liaison(**ecart), ["proposition_mail_different"], ecart)
+
+    def test_proposal_with_an_approval(self):
+        """The approval covers what the proposal does not show, never another text, message or operation."""
+        for ecart in ({"to": ["paul@exemple.net", "autre@exemple.net"]}, {"cc": ["autre@exemple.net"]},
+                      {"objet": "Autre objet"}, {"pieces": [{"nom": "a.pdf"}]}):
+            self.assertEqual(self.liaison(accord=True, **ecart), [], ecart)
+        for ecart in ({"texte": "Autre"}, {"operation": "transferer"}, {"operation": "creer", "message": None}):
+            self.assertEqual(self.liaison(accord=True, cc=["autre@exemple.net"], **ecart),
+                             ["proposition_mail_different"], ecart)
+        self.assertEqual(self.liaison({"id": 1, "message_id": 6}, accord=True), ["proposition_autre_message"])
+        self.assertEqual(self.liaison(canal_type="chat_1a1", accord=True), ["proposition_pas_mail"])
+
+    def test_the_refusal_gives_the_command(self):
+        message = {"id": 5, "auteur_mail": "paul@exemple.net", "de_titulaire": 0, "objet": "Devis"}
+        refus = mp.verifier_proposition({"id": 1, "message_id": 5}, "conversation_mail", "repondre", message, "Bonjour",
+                                        "Bonjour", "Re: Devis", {"to": ["paul@exemple.net"], "cc": ["a@x.fr"], "bcc": []},
+                                        [], MOI)
+        self.assertIn('mail reply --message 5 --proposal 1 --approval "…"', refus[0]["raison"])
 
     def test_proposition_d_un_autre_genre_ou_message(self):
         self.assertEqual(self.liaison(canal_type="chat_1a1"), ["proposition_pas_mail"])

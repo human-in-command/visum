@@ -165,7 +165,9 @@ CATALOGUE = (
          "answer the questions in `reason` with the owner, record them, then reopen the pre-flight"),
     Code("engagement_sans_mandat", "commitment_without_mandate", "refus",
          "The text commits the owner, and neither their agreement on this exact send nor an active mandate allows it.",
-         "show it to the owner (`visum propose`), record their answer (`visum proposal decide`), then `visum send --proposal`"),
+         "show it to the owner (`visum propose`), record their answer (`visum proposal decide`), then `visum send --proposal`. For an email: "
+         "`visum mail reply --proposal ID`, plus `--approval \"…\"` when it goes to anyone but the sender, or with "
+         "another subject or files"),
     Code("engagement_sous_declare", "undeclared_commitment", "refus",
          "The text commits the owner but the pre-flight declared `--commitment no`.",
          "reopen the pre-flight with `--commitment yes`"),
@@ -196,7 +198,8 @@ CATALOGUE = (
          "The proposal is not a reply to an email.", "`visum proposal show ID`"),
     Code("proposition_mail_different", "proposal_email_different", "refus",
          "The email is not exactly the approved proposal (text, recipients, subject, attachments).",
-         "send the approved reply as is, or ask the owner to approve this email: `--approval` instead of `--proposal`"),
+         "for a reply with the approved text, keep the proposal and add the owner's approval for the rest: "
+         "`visum mail reply --message N --proposal ID --approval \"…\" --preflight PF-N`"),
     Code("proposition_avec_message", "proposal_with_message", "refus",
          "The proposal answers a message: it is sent as a reply, not as a new chat.", ""),
     Code("mode_jamais", "mode_never", "refus", "The action matrix forbids any reply in this context.",

@@ -110,7 +110,7 @@
 
 ## Emails to third parties
 
-- On a proposal validated by the account holder: `visum mail reply --proposal ID`, the approved text to the sender alone. Anything else (forward, new email, copies, attachments, another subject): their approval for that email, `visum mail forward|reply|create --approval`.
+- On a proposal validated by the account holder: `visum mail reply --proposal ID`, the approved text to the sender alone. Anything else (forward, new email, copies, attachments, another subject): their approval for that email, `visum mail forward|reply|create --approval`. A reply that commits them and goes beyond the sender takes both: `visum mail reply --proposal ID --approval "…"`.
 - Recipients are **always explicit**: original email recipients are never silently carried over, never BCC. Read the exact recipient list in pre-flight; any external-domain recipient is a choice to confirm.
 - **Never add the assistant mark to an email**: the "🤖 Assistant" mark applies to Teams only.
 - Attachments totaling over 20 MB: the tenant may reject the email — tell the account holder.

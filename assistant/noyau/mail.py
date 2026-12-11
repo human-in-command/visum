@@ -539,14 +539,22 @@ def controler_mail(demande):
     return sortie
 
 
+def a_l_expediteur_seul(message, destinataires, moi):
+    """True when the reply goes to the sender of the original mail and nobody else: what a proposal shows (pure)."""
+    attendus = calculer_destinataires("repondre", {"auteur_mail": message.get("auteur_mail"),
+                                                   "de_titulaire": bool(message.get("de_titulaire"))}, [], [], moi)
+    return not attendus["erreurs"] and comparer_destinataires(attendus, destinataires)["ok"]
+
+
 def verifier_proposition(proposition, canal_type, operation, message, texte, texte_valide, objet, destinataires, pieces,
-                         moi):
+                         moi, accord=False):
     """Refus (liste) quand le mail à envoyer n'est pas celui de la proposition décidée (pur).
 
     Une proposition porte une RÉPONSE : le message d'origine, son expéditeur, un texte. Tout le reste (transfert, nouveau
     mail, autre destinataire, copie, autre objet, pièce ou image) n'y figure pas : il faut un accord pour ce mail-là.
     proposition : {id, message_id} ; canal_type : type de son canal ; message : le mail d'origine ou None ; texte_valide :
-    le texte décidé par le titulaire."""
+    le texte décidé par le titulaire ; accord : un accord accepté accompagne la proposition : sur une réponse, il autorise
+    ce qu'elle ne montre pas (destinataires, copie, objet, pièces), jamais un autre texte ni un autre message."""
     if canal_type != "conversation_mail" or proposition.get("message_id") is None:
         return [{"code": "proposition_pas_mail", "regle": "proposition",
                  "raison": i18n.t("mail.proposition_pas_mail", id=proposition["id"])}]
@@ -555,28 +563,32 @@ def verifier_proposition(proposition, canal_type, operation, message, texte, tex
                  "raison": i18n.t("msg.services_mail.proposal_other_message", proposition=proposition["id"],
                                   message=proposition["message_id"], attendu=message["id"])}]
     ecarts = []
-    if normaliser_texte(texte) != normaliser_texte(texte_valide):
+    autre_texte = normaliser_texte(texte) != normaliser_texte(texte_valide)
+    if autre_texte:
         ecarts.append(i18n.t("mail.proposition_ecart_texte"))
-    if operation != "repondre" or message is None:
+    reponse = operation == "repondre" and message is not None
+    accord = accord and reponse
+    if not reponse:
         ecarts.append(i18n.t("mail.proposition_ecart_operation"))
-    else:
-        attendus = calculer_destinataires("repondre", {"auteur_mail": message.get("auteur_mail"),
-                                                       "de_titulaire": bool(message.get("de_titulaire"))}, [], [], moi)
-        if attendus["erreurs"] or not comparer_destinataires(attendus, destinataires)["ok"]:
+    elif not accord:
+        if not a_l_expediteur_seul(message, destinataires, moi):
             ecarts.append(i18n.t("mail.proposition_ecart_destinataires"))
         if objet != objet_final("repondre", None, message.get("objet")):
             ecarts.append(i18n.t("mail.proposition_ecart_objet"))
-    if pieces:
+    if pieces and not accord:
         ecarts.append(i18n.t("mail.proposition_ecart_pieces"))
     if not ecarts:
         return []
+    voie = "mail.proposition_voie_autre" if not reponse else \
+        "mail.proposition_voie_texte" if autre_texte else "mail.proposition_voie_reponse"
     return [{"code": "proposition_mail_different", "regle": "proposition",
              "raison": i18n.t("mail.proposition_differente", id=proposition["id"],
-                              ecarts=i18n.sep_liste().join(ecarts))}]
+                              ecarts=i18n.sep_liste().join(ecarts),
+                              voie=i18n.m(voie, id=proposition["id"], message=message["id"] if message else None))}]
 
 
 def refus_parole_mail(parole, fil_titulaire, deja_utilisee):
-    """Refus (liste) de la parole qui autorise SEULE un mail (sans proposition) : au canal de contrôle du titulaire ou dans son chat de notes,
+    """Refus (liste) de la parole (`--approval`) qui autorise un mail, seule ou avec une proposition : au canal de contrôle du titulaire ou dans son chat de notes,
     jamais déjà utilisée pour un autre mail (pur). Un accord déclaré n'a pas de fil : seul son usage unique se contrôle."""
     refus = []
     if (parole.get("source") or "bridge") not in ("notes", SOURCE_DECLAREE) \
