@@ -191,7 +191,7 @@ COMMON_WORDS = frozenset((
     "github", "barrier", "meet", "messaging", "online", "party", "visum", "human", "command", "code", "copilot",
     "client", "welcome", "product", "activity", "daily", "place", "record", "said", "domaine", "espace", "messager",
     "resultats", "ferme", "officer", "centre", "quarantine", "store", "search", "live", "console",
-    "global", "digital", "pulse",
+    "global", "digital", "pulse", "poste", "request", "instant", "joker", "digest",
     # Function words: a sender display name such as "Updates with ..." must not turn them into a name.
     "with", "from", "your", "this", "that", "have", "will", "about", "into", "avec", "sans", "chez", "vous", "votre",
     # Department words in the display name of a shared mailbox ("Service sécurité", "Équipe informatique").
@@ -226,6 +226,7 @@ GENERIC_DOMAINS = frozenset((
     "gmail.com", "googlemail.com", "yahoo.com", "yahoo.fr", "icloud.com", "me.com", "orange.fr", "wanadoo.fr",
     "free.fr", "sfr.fr", "laposte.net", "proton.me", "protonmail.com", "example.com", "exemple.fr", "teams.ms",
     "microsoftonline.com", "office.com", "office365.com", "sharepoint.com", "github.com", "google.com",
+    "accounts.google.com",
 ))
 # Link and identity systems that the code itself names: not personal.
 GENERIC_SYSTEMS = frozenset((
