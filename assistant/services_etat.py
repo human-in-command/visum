@@ -14,7 +14,7 @@ from datetime import timedelta
 from . import collecte, coupure, i18n, plateforme, services_brief, services_memoire as mem, services_rule, services_triage
 from .connecteurs import registre
 from .erreurs import ErreurUsage
-from . import services_sans_reponse
+from . import services_sans_reponse, services_suite
 from .noyau import citation, conversations as conv, depot, dossiers as dossiers_mod, lecture, nouveautes, points, regles, reglages, temps, triage
 from .noyau import emetteur as em
 from .noyau.texte import meme_corps
@@ -880,6 +880,9 @@ def a_traiter(con, args, ctx):
         if revue:
             sortie["apprentissage"] = revue
     sortie["relances_dues"] = _messages_resumes(con, _relances(con, maintenant), canaux)
+    suites = services_suite.vue(con, maintenant)
+    if suites:
+        sortie["suites"] = suites
     sortie["mandats_proposes"] = [
         {"id": m["id"], "titre": m["titre"], "origine": m["origine"], "justification": m["justification"],
          "propose_le": p(m["cree_le"])} for m in depot.tous(con, "SELECT * FROM mandat WHERE etat='propose' ORDER BY id")]
@@ -1005,11 +1008,18 @@ def discussion_recente(con, m, n=8):
 
 def message_qualifier(con, args, ctx):
     m = _message(con, args["id"])
+    args = dict(args)
+    for k, vide in (("sujet", "aucun"), ("dossier", "aucun"), ("relance", "aucune")):
+        if args.get(k) == "none":       # the word the help gives
+            args[k] = vide
     sans_reponse = bool(args.get("sans_reponse"))
-    if not sans_reponse and not any(args.get(k) is not None for k in ("statut", "sujet", "dossier", "relance")):
+    if not sans_reponse and not any(args.get(k) is not None for k in ("statut", "sujet", "dossier", "relance", "a_faire", "ticket")):
         raise ErreurUsage(i18n.t("msg.services_etat.nothing_to_qualify"))
     if sans_reponse and args.get("statut") not in (None, "clos"):
         raise ErreurUsage(i18n.t("msg.services_etat.no_reply_closes"))
+    a_faire, ticket = (args.get("a_faire") or "").strip() or None, (args.get("ticket") or "").strip() or None
+    services_suite.controler("clos" if sans_reponse else args.get("statut") or m["statut"], args.get("relance"), a_faire,
+                             services_suite.courante(con, m["id"]))
     changements = {}
     if args.get("sujet") is not None:
         changements["sujet_id"] = None if args["sujet"] == "aucun" else mem.trouver_sujet(con, args["sujet"])["id"]
@@ -1027,9 +1037,11 @@ def message_qualifier(con, args, ctx):
             modifies.append("statut")
         elif _qualifier_statut_message(con, m, args.get("statut"), ctx, raison=args.get("raison"), parole_id=parole_id):
             modifies.append("statut")
+        services_suite.noter(con, ctx, dict(m, **changements), args.get("relance"), a_faire, ticket, parole_id)
     apres = depot.un(con, "SELECT statut, sujet_id, dossier_id, echeance_relance FROM message WHERE id=?", (m["id"],))
     return {"id": m["id"], "modifies": modifies, "statut": apres["statut"], "sujet_id": apres["sujet_id"],
             "dossier_id": apres["dossier_id"], "relance_paris": p(apres["echeance_relance"]),
+            **({"a_faire": a_faire} if a_faire else {}), **({"ticket": ticket} if ticket else {}),
             **_a_savoir_qualifie(con, ctx, dict(m, **apres), args)}
 
 
@@ -1279,6 +1291,8 @@ COMMANDES = [
      "args": [("id", {}), ("--statut", {"choices": STATUTS_MESSAGE}), ("--sujet", {"help": "slug, id or `none`"}),
               ("--sans-reponse", {"action": "store_true", "help": "no answer is needed: close it, and never list it as closed without a reply"}),
               ("--dossier", {"help": "id or `none`"}), ("--relance", {"help": "YYYY-MM-DD, ISO or `none`"}),
+              ("--a-faire", {"help": "what is left to do at that date, even on a closed message: the checkpoint brings it back"}),
+              ("--ticket", {"help": "the ticket noted for this message"}),
               ("--raison", {}), ("--parole", {"help": "the owner's approval (optional)"})], "fn": message_qualifier},
     {"nom": "message confirmer", "aide": "settle the messages of a conversation that a reply of the owner may cover "
                                          "(`to_confirm`), after reading that reply",

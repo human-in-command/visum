@@ -14,7 +14,7 @@ import re
 import sqlite3
 from datetime import timedelta
 
-from . import coupure, i18n, notification, paroles, plateforme, services_brief, services_preflight as sp, services_regles as sr, services_style as ss
+from . import coupure, i18n, notification, paroles, plateforme, services_brief, services_preflight as sp, services_regles as sr, services_style as ss, services_suite
 from .connecteurs import registre
 from .connecteurs.base import ErreurConnecteur, ErreurEnvoiIncertain
 from .erreurs import ErreurExterne, ErreurUsage, Refus
@@ -1009,7 +1009,8 @@ def cmd_envoyer(con, args, ctx):
                 ctx.avertir(i18n.m("msg.services_envoi.report_not_sent", erreur=e))
     resume.update({"envoye": True, "envoi_id": envoi_id, "proposition_id": prop_id, "ref_message": ref_envoyee,
                    "http": (res or {}).get("http"), "message_statut": "envoye", "parole": ref_parole,
-                   "journal": traces["journal"], "compte_rendu": compte_rendu, "html": html})
+                   "journal": traces["journal"], "compte_rendu": compte_rendu, "html": html,
+                   **services_suite.apres_envoi(con, envoi_id, message["id"] if message else None)})
     controle_images = relecture_images(ctx, images, res)
     if controle_images is not None:
         resume["controle_images"] = controle_images
