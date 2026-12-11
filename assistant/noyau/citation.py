@@ -14,9 +14,9 @@ _ETIQUETTE = r"[ \t\xa0]*:"
 _DE = re.compile(r"\b(?:De|From)" + _ETIQUETTE, re.I)
 # what must follow, in that order, each within so many characters (recipients can be many)
 _SUITE = [(re.compile(r"\b%s%s" % (mots, _ETIQUETTE), re.I), portee) for mots, portee in
-          ((r"(?:Envoyé|Sent|Date)", 300), (r"(?:À|To)", 200), (r"(?:Objet|Subject|Sujet)", 4000))]
+          ((r"(?:Envoyé|Sent|Date)", 300), (r"(?:À|To)", 200), (r"(?:Objet|Subject|Sujet)", 4000))]  # fr-data
 _TRANSFERT = re.compile(r"(?:^|:)\s*(?:tr|fw|fwd|wg|transf\w*)\s*:", re.I)
-_PREFIXES = re.compile(r"^\s*(?:(?:re|ré|réf|aw)\s*:\s*)+", re.I)
+_PREFIXES = re.compile(r"^\s*(?:(?:re|ré|réf|aw)\s*:\s*)+", re.I)  # fr-data
 _IMAGE = re.compile(r"\[image[^\]]*\]", re.I)
 _LIEN = re.compile(r"<?(?:https?://|mailto:)\S+", re.I)
 MAX_DE = 20                 # "From:" tried before giving up
@@ -67,7 +67,7 @@ def _apres_objet(texte, fin, objet_cite):
     sortie = [mots(reste)]
     tout = mots(texte[fin:])
     nu = mots(_PREFIXES.sub("", objet_cite or ""))
-    for objet in (mots(objet_cite), nu, ["re"] + nu, ["ré"] + nu):
+    for objet in (mots(objet_cite), nu, ["re"] + nu, ["ré"] + nu):  # fr-data
         if tout[:len(objet)] == objet:
             sortie.append(tout[len(objet):])
     return sortie
