@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="../assets/visum-banner.png" alt="Visum — Il écrit comme vous. Rien ne part sans votre visa." width="100%">
+  <img src="../assets/visum-banner-fr.png" alt="Visum connaît vos échanges. Rien ne part sans vous." width="100%">
 </p>
 
 <p align="center">
@@ -11,83 +11,249 @@
 </p>
 
 <p align="center">
-  <em>Un contexte relationnel local, un apprentissage continu à partir de vos corrections, et un visa humain obligatoire avant toute action vers l'extérieur.<br>
-  <strong>Gardez vos skills centrés sur votre métier</strong> — Visum s'occupe de la couche humaine.</em><br>
+  Vous utilisez déjà un agent IA. Visum lui ouvre vos mails, Teams et votre agenda : il répond, il prévient, il retient.
+</p>
+
+<p align="center">
   <a href="https://human-in-command.github.io/visum/"><strong>Vitrine (EN / FR)</strong></a> ·
   <a href="REFERENCE.fr.md">Référence technique complète</a> ·
   <a href="../../README.md">English version</a>
 </p>
 
 <p align="center">
-  <img src="../assets/visum-overview-diagram.png" alt="Vue d'ensemble de Visum en 3 colonnes — canaux humains, cœur de Visum (mémoire et ton, recherche locale, porte du visa) et n'importe quel agent IA" width="100%">
+  <img src="../assets/visum-demo-fr.svg" alt="Trois questions posées à un agent IA relié à Visum. Qu'est-ce qu'il me reste ? Quatre choses, en commençant par Daniel. Où on en est avec Brightwater ? Le tableau de bord avance, le contrat vous attend. Prépare ma réunion et ma réponse à Daniel : l'agent rédige une réponse, et rien ne part avant votre accord." width="100%">
 </p>
-
----
 
 > **Visum permet à un agent IA de gérer vos messages, sans lui laisser les clés.** Il se souvient, il conseille et il fait respecter ce qui a été décidé. Il ne décide jamais à votre place. → [Notre vision, en six principes](VISION.fr.md)
 
 ---
 
-## Sans Visum, avec Visum
+## Ce que vous pouvez demander
 
-> **Un prompt oublie après trois compactions de contexte. Un code déterministe, non.**
+Visum relie l'agent que vous utilisez déjà à vos mails, à Teams et à votre agenda. Vous demandez avec vos mots :
 
-Donner à un agent IA les accès bruts à l'API de vos messages et lui demander gentiment dans un prompt système *« demande-moi toujours avant d'envoyer »* n'est pas une frontière de sécurité — et les réponses génériques d'IA, pleines de points d'exclamation, d'emojis et de `"Hi!"` répétés, trahissent aussitôt que ce n'était pas vous.
+- **« Qu'est-ce qu'il me reste ? »** Qui attend une réponse, quels brouillons vous attendent, à quelles invitations vous n'avez pas répondu. (`visum brief --today`)
+- **« Où on en est avec Brightwater ? »** Ce qui s'est dit par mail et par messagerie, et les réunions autour. (`visum brief --about Brightwater`)
+- **« Prépare ma réunion. »** Qui sera là, vos derniers échanges, ce qui reste ouvert. (`visum brief --meeting 1`)
+
+Votre agent lit et rédige. Visum ne contient pas d'IA : il répond, il prévient, il retient.
+
+---
+
+## Commencer
+
+### Installer
+
+Avec Python 3.12 ou plus récent :
+
+```bash
+pipx install "git+https://github.com/human-in-command/visum.git"
+```
+
+Sans Python : téléchargez [le fichier pour Linux, macOS ou Windows](https://github.com/human-in-command/visum/releases/latest).
+
+<details>
+<summary><strong>En détail : le fichier unique, <code>uv</code>, <code>pipx</code>, les sources, Docker</strong></summary>
+
+#### Binaire autonome (sans Python — Linux, macOS Apple Silicon, Windows)
+
+Téléchargez l'exécutable de votre système depuis la [dernière release GitHub](https://github.com/human-in-command/visum/releases) (`visum-linux-x86_64`, `visum-macos-arm64` ou `visum-windows-x86_64.exe`), vérifiez `SHA256SUMS.txt`, puis lancez :
+
+```bash
+sha256sum -c SHA256SUMS.txt --ignore-missing   # macOS : shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+chmod +x visum-linux-x86_64
+mv visum-linux-x86_64 ~/.local/bin/visum      # ou n'importe où dans votre PATH
+visum --version
+visum demo                                    # essai avec des données inventées, sans compte
+```
+
+Les binaires ne sont pas encore signés. Sous macOS, si Gatekeeper bloque le fichier après la vérification de sa somme de contrôle : `xattr -d com.apple.quarantine visum-macos-arm64`. Sous Windows, SmartScreen peut demander une confirmation (« Informations complémentaires » → « Exécuter quand même »). Une fois un compte branché, `visum watch --interval 300` lance la collecte en arrière-plan sur n'importe quel système.
+
+#### Installation en une commande (`uv tool` / `pipx`)
+
+```bash
+# Avec uv (recommandé) — depuis une wheel de release GitHub ou directement depuis git
+uv tool install "git+https://github.com/human-in-command/visum.git"
+
+# Ou avec pipx
+pipx install "git+https://github.com/human-in-command/visum.git"
+
+# Ou depuis une wheel de release téléchargée (vérifiez-la d'abord avec SHA256SUMS.txt)
+pipx install visum-*.whl
+
+# Ou installation modifiable depuis un clone local
+python3 -m pip install -e .
+
+# Vérifier l'installation et lancer la suite de tests purs, hors ligne
+visum --version
+python3 -m unittest discover -s tests -q
+```
+
+#### Docker (GHCR — `linux/amd64`, `linux/arm64`)
+
+Image légère `python:3.12-slim`, lancée sous l'utilisateur non root `visum` (uid `1000`), avec des volumes stricts en `0700` : `/config` (`XDG_CONFIG_HOME`) et `/data` (`XDG_STATE_HOME`) :
+
+```bash
+# créez d'abord les dossiers : si Docker les crée, ils appartiennent à root et Visum ne peut pas y écrire
+mkdir -p ~/.config/visum ~/.local/state/visum
+docker run --rm \
+  -v ~/.config/visum:/config \
+  -v ~/.local/state/visum:/data \
+  ghcr.io/human-in-command/visum:latest --help
+```
+
+*(Options facultatives : `pip install -e ".[search]"` pour la recherche sémantique ONNX locale ; `tzdata` sous Windows pour poser un fuseau IANA explicite dans `assistant.ini`. La langue par défaut est l'anglais ; posez `VISUM_LANG=fr` ou `[general] langue = fr` pour le français.)*
+
+</details>
+
+### Essayer la démo
+
+Aucun compte nécessaire. Tout y est inventé, en anglais, et rien ne peut en partir.
+
+```bash
+# Créer la démo, dans ./visum-demo
+visum demo
+
+# Qu'est-ce qu'il me reste ?
+visum --db visum-demo/demo.db brief --today
+
+# Où on en est avec Brightwater ?
+visum --db visum-demo/demo.db brief --about Brightwater
+
+# Prépare ma réunion
+visum --db visum-demo/demo.db brief --meeting 1
+
+# Un agent tente d'envoyer sans votre accord : refusé (sortie 3), rien n'est parti
+visum --db visum-demo/demo.db send --message 42 --text "Approved — we'll ship Friday for €50k."  # sortie 3
+```
+
+Voici ce que lit votre agent pour « Qu'est-ce qu'il me reste ? » (raccourci ; les dates suivent le jour où vous créez la démo ; `VISUM_LANG=fr` met les titres en français) :
+
+```text
+── To settle today
+   ! invitation without an answer: Brightwater dashboard review, 12/12 09:30 (meeting 1)
+── Open points
+   Daniel Okafor · to_validate
+     #42 Daniel Okafor, 11/12 06:30 : Hi Alex, could you send me a short status update on the Brightwater dashboard before Friday? Our board meets on Monday.
+     → draft 1 waiting
+   Brightwater contract renewal · to_handle
+     #48 Elena Petrova, 10/12 08:30 : Please find the renewal draft attached. Could you confirm the service levels on page 4?
+   Q3 budget review · to_handle
+     #46 Hannah Becker, 10/12 12:30 : Alex, please send me your delivery forecast for Q3 by Thursday. Numbers only, I will consolidate.
+```
+
+`visum demo --dir` choisit un autre dossier ; `visum demo --force` recommence la démo. Votre propre base n'est jamais ouverte.
+
+### Brancher vos comptes
+
+Ouvrez celui que vous utilisez. Le travail et le personnel peuvent cohabiter, bien séparés.
+
+<details>
+<summary><strong>Microsoft 365 (Teams, Outlook, Agenda)</strong></summary>
+
+1. Créez `~/.config/assistant/assistant.ini` (Windows : `%APPDATA%\assistant\assistant.ini`) :
+
+   ```ini
+   [notification]
+   mode = notes
+
+   [collecte]
+   chats_notes = 48:notes
+   ```
+
+2. Rangez les réglages de l'application **dans la base** (aucun fichier secret sur le disque) : lancez `visum connection --settings`, tapez chaque ligne (la saisie est masquée), puis une ligne vide :
+
+   ```ini
+   TENANT_ID=<id-de-votre-tenant-entra>
+   CLIENT_ID=<id-de-votre-application-cliente-publique>
+   ```
+
+   Jetons et réglages vivent dans la table `secret` de `assistant.db` (mode `600`) ; aucune commande ne les affiche, et `visum backup` les emporte. En venant d'une ancienne version : la première commande verse `~/.config/m365/app.env` et `token.json` dans la base et les renomme `*.migre` (supprimez ces copies une fois que tout fonctionne).
+
+3. Authentifiez-vous par code d'appareil et lancez la synchronisation initiale (elle marque les messages existants comme vus, sans déclencher de réveil) :
+
+   ```bash
+   visum connection
+   visum connection --state
+   visum collection seed
+   visum collect
+   visum state --json
+   ```
+
+</details>
+
+<details>
+<summary><strong>Google / Gmail &amp; Google Agenda (multi-espaces unifiés, brouillon d'abord par défaut)</strong></summary>
+
+Ajoutez un bloc `[compte.<slug>]` avec `provider = gmail` dans le même `assistant.ini` (isolé dans son propre `[espace.<slug>]`, par exemple `personal`), en **mode brouillon seul** par défaut (`envoi_mode = brouillon`) tant que vous n'activez pas explicitement l'envoi direct. Fils Gmail, pièces jointes, et lecture comme écriture de Google Agenda, derrière le même pre-flight SHA-256.
+
+Suivez la mise en place OAuth complète (application de bureau) dans [CONNECTEUR_GMAIL.md](CONNECTEUR_GMAIL.md).
+
+</details>
+
+<details>
+<summary><strong>IMAP / SMTP standard (Fastmail, Proton Bridge, iCloud, auto-hébergé — brouillon d'abord par défaut, pas encore testé sur une vraie boîte)</strong></summary>
+
+> **Pas encore testé sur une vraie boîte.** Ce connecteur n'a passé que des tests automatiques, sur des serveurs simulés. Commencez en mode brouillon et vérifiez le résultat dans votre client mail.
+
+Ajoutez un bloc `[compte.<slug>]` avec `provider = imap` dans `assistant.ini` et rangez les identifiants dans la base avec `visum connection --settings --connector imap` (jamais dans un fichier). Python pur sur la bibliothèque standard (`imaplib` + `smtplib`), lecture seule de la boîte de réception, relecture MIME stricte, et **mode brouillon seul** (`ENVOI=brouillon`) par défaut.
+
+Suivez le guide complet dans [CONNECTEUR_IMAP.md](CONNECTEUR_IMAP.md).
+
+</details>
+
+### Le dire à votre agent
+
+Donnez à votre agent [skills/visum/SKILL.md](../../skills/visum/SKILL.md) : un fichier qui lui apprend à se servir de Visum. Cela marche avec Claude Code, Codex, Gemini, Cursor, GitHub Copilot et tout agent capable de lancer une commande.
+
+### Mettre à jour
+
+Votre base, votre configuration et vos jetons vivent hors du programme, dans votre profil (`~/.local/state/assistant/`, `~/.config/assistant/` ; voir [INSTALLER.md](INSTALLER.md)) : une mise à jour n'y touche jamais. Le schéma de la base est migré automatiquement la première fois que la nouvelle version l'ouvre. Faites-en d'abord une copie si vous voulez : `visum backup`.
+
+- **Binaire** : téléchargez le nouveau fichier depuis la [dernière release](https://github.com/human-in-command/visum/releases/latest), vérifiez-le avec `SHA256SUMS.txt` et remplacez l'ancien.
+- **uv / pipx, installé depuis git** : `uv tool upgrade visum` ou `pipx upgrade visum`. **Installé depuis une wheel** : `pipx install --force visum-<nouvelle version>-py3-none-any.whl` (ou `uv tool install --force …`).
+- **Docker** : `docker pull ghcr.io/human-in-command/visum:latest`.
+
+Visum ne cherche jamais de mise à jour de lui-même (aucun appel réseau que vous n'avez pas demandé) : suivez les releases du dépôt sur GitHub pour être prévenu. Lisez les notes des [releases GitHub](https://github.com/human-in-command/visum/releases) avant de passer une version mineure (`0.x`) : elles listent les changements de la ligne de commande et les ruptures.
+
+---
+
+## Ce qu'il fait pour vous
+
+Votre agent peut oublier de demander. Même alors, vous pouvez compter sur Visum.
+
+### Visum répond
+
+Votre agent demande qui est Daniel, ce que vous vous êtes dit, comment vous lui écrivez. Visum le sait : soutenu avec un client, une ligne avec un collègue. Quand vous corrigez un brouillon, votre agent peut proposer une règle ; elle compte une fois que vous l'avez approuvée.
+
+### Visum prévient
+
+Daniel écrit : Visum réveille votre agent et lui dit déjà qui c'est, ce qui s'est dit et les règles que vous avez posées. Quand plusieurs messages se suivent, il attend le dernier. Une lettre d'information arrive : silence, mais vous pourrez la retrouver. Vous choisissez qui compte, personne par personne ou groupe par groupe.
+
+### Visum retient
+
+Votre agent veut envoyer : le message attend votre accord. Visum vérifie ensuite que les mots sont ceux que vous avez approuvés, que personne d'imprévu n'a rejoint la discussion et que personne n'a répondu entre-temps. Si quelque chose a changé, il refuse. Le détail est dans [Comment part un message](#comment-part-un-message).
+
+### Plus de liberté, un contact à la fois
+
+Au début, chaque message vous attend. Ensuite, vous choisissez à qui votre agent peut répondre seul, et sur quoi. Il n'ouvre jamais une conversation seul : un message automatique répond toujours à quelqu'un. Les mails attendent toujours votre accord. `visum auto suspend` arrête tous les envois automatiques.
 
 <p align="center">
-  <img src="../assets/visum-before-after.png" alt="Sans Visum, avec Visum — les erreurs robotiques d'une IA face à votre jumeau numérique privé" width="100%">
+  <img src="../assets/visum-earned-autonomy-fr.png" alt="Au début, chaque message vous attend. Puis vous corrigez, et Visum garde les règles que vous approuvez. Quand vous voulez, votre agent répond seul, à une personne, sur un sujet." width="100%">
 </p>
 
 ---
 
-## Ce qui fait de Visum un vrai jumeau numérique
-
-**Visum** est une **CLI sans interface, sans port et sans LLM**, écrite avec la seule bibliothèque standard de Python 3.12 et SQLite. Elle relie **n'importe quel agent IA capable d'appeler une CLI** à vos canaux humains, tout en gardant pour elle votre mémoire privée, la recherche hybride et les garde-fous des envois.
-
-### 1. Prise en main dès le premier jour et votre vrai ton d'écriture
-Visum ingère l'historique de vos messages et le parcourt avec vous, pour que votre jumeau numérique sache :
-- **Qui sont les gens** (collègues, interlocuteurs externes, clients, proches, alias et rôles),
-- **Les échanges passés et les engagements pris dans les messages**,
-- **Votre ton exact avec chaque interlocuteur** — vouvoiement ou tutoiement, bref avec l'équipe, net avec l'extérieur, aucun point d'exclamation, pas deux fois la même salutation dans la journée, clichés d'IA proscrits — pour que chaque brouillon sonne vraiment comme **vous**.
-
-### 2. Recherche hybride 100 % locale (SQLite FTS5 + ONNX embarqué)
-Retrouvez une promesse, une relance ou un échange enfoui d'il y a six mois — par mot exact **ou** par le sens :
-- Fusionne la recherche lexicale **SQLite FTS5** et des **plongements vectoriels ONNX calculés localement**,
-- Tourne **100 % hors ligne** sur votre machine (aucune base vectorielle externe, aucune API dans le cloud),
-- **Masque automatiquement les secrets** avant l'indexation, pour que jetons et identifiants ne fuient jamais dans les résultats.
-
-### 3. Une mémoire relationnelle locale prête à l'emploi et un apprentissage proactif
-Tout vit dans une seule base SQLite privée (`0600` sous POSIX, ACL réservées au SID de l'utilisateur sous Windows), avec un magasin relationnel structuré prêt dès l'installation :
-
-| Table du magasin relationnel | Ce qu'elle contient, et pourquoi c'est utile |
-|---|---|
-| **Personnes et alias** | Les contacts sur tous les canaux, rôles, relations, et le rapprochement d'une même identité d'un canal à l'autre |
-| **Faits vérifiés** | Les faits établis, distingués des hypothèses non vérifiées, signalées avant d'entrer dans un brouillon |
-| **Styles d'écriture par interlocuteur** | Des règles de ton validées pour chaque personne, pour que les brouillons ne glissent jamais vers une « voix d'IA » générique |
-| **Échanges passés** | L'historique des messages, tous canaux confondus, indexé par FTS5 et des vecteurs ONNX locaux |
-| **Engagements et règles** | Les engagements pris dans les messages, et les règles que l'agent doit retenir, rendues quand elles comptent |
-| **Mandats actifs** | Des règles d'autonomie bornées (`canal × interlocuteur × sujet`), avec ou sans pouvoir d'engagement |
-
-- **Rappels proactifs pour enrichir le contexte** : Visum détecte de lui-même les signaux d'apprentissage (un nouveau contact fréquent, un style d'écriture manquant, une relation non renseignée) et vous invite à affiner la mémoire de votre jumeau.
-- **Regroupement des rafales et fenêtres réactives** : les messages de chat envoyés en rafale sont regroupés jusqu'à ce que la conversation se calme, pour que votre agent ne soit pas réveillé à chaque message partiel.
-
-### 4. Une autonomie méritée, à votre rythme
+## Sous le capot
 
 <p align="center">
-  <img src="../assets/visum-earned-autonomy.png" alt="Autonomie méritée avec Visum — jour 1 : ingérer et cartographier ; semaine 1 : approuver et apprendre ; mois 1 et après : autonomie méritée" width="100%">
+  <img src="../assets/visum-overview-diagram-fr.png" alt="Visum lit vos messages et retient qui sont les gens, ce qui s'est dit, votre ton et ce que vous permettez. Votre agent IA demande et rédige ; Visum envoie avec votre visa." width="100%">
 </p>
 
-### 5. Indépendant du harnais, canaux humains modulaires (feuille de route ouverte)
-- **Changez de modèle d'IA quand vous voulez — gardez 100 % de votre mémoire et de vos garde-fous** : fonctionne avec **Claude Code**, **Cursor**, **GitHub Copilot**, **Gemini**, **Codex** ou tout agent capable d'appeler une CLI.
-- **N'importe quel canal humain** : **Microsoft 365** (Teams 1-à-1, groupes, chat de notes et canaux d'équipe en lecture seule, mails Outlook, agenda, réactions, pièces jointes), **Google / Gmail et Agenda** (fils, recherche, plusieurs agendas, **brouillon d'abord par défaut**) et **IMAP / SMTP standard** (Fastmail, Proton Bridge, iCloud, auto-hébergé, **brouillon d'abord par défaut**, *pas encore testé sur une vraie boîte*) sont livrés dès aujourd'hui, en Python pur sur la bibliothèque standard.
-- **Feuille de route ouverte des connecteurs** : la couche modulaire des connecteurs rend simple l'ajout de nouveaux canaux — **Slack**, **WhatsApp**, **Telegram**, **Discord** et un **wrapper de serveur MCP** sont ouverts aux contributions. Voir [CONTRIBUTING.md](../../CONTRIBUTING.md).
-
----
-
-## Comment fonctionne la porte du visa, codée en dur
+### Comment part un message
 
 <p align="center">
-  <img src="../assets/visum-preflight-flow.png" alt="Le pre-flight obligatoire de Visum, en deux étapes, scellé par SHA-256" width="100%">
+  <img src="../assets/visum-preflight-flow-fr.png" alt="Votre agent demande, le texte est scellé, vous dites oui, Visum vérifie encore. Le message part une fois, ou Visum le refuse." width="100%">
 </p>
 
 Toute écriture vers l'extérieur — message, réaction, mail ou changement d'agenda — doit franchir une **porte cryptographique en trois temps**, appliquée en Python pur :
@@ -106,7 +272,7 @@ Avec l'accord déclaré (le défaut), Visum protège contre les erreurs (texte s
 <details>
 <summary><strong>Trace technique : que se passe-t-il quand un agent tente d'envoyer sans visa ? (JSON de sortie 3 + séquence)</strong></summary>
 
-Sortie réelle, sur la base d'essai créée par `visum demo` (voir [Essayer sans connecter de compte](#2-essayer-sans-connecter-de-compte)) :
+Sortie réelle, sur la base d'essai créée par `visum demo` (voir [Essayer la démo](#essayer-la-démo)) :
 
 ```bash
 $ visum --db visum-demo/demo.db send --message 42 --text "Approved — we'll ship Friday for €50k." --json
@@ -171,185 +337,6 @@ sequenceDiagram
 
 </details>
 
----
-
-## Une architecture locale d'abord
-
-<p align="center">
-  <img src="../assets/visum-architecture.png" alt="Architecture locale d'abord et multicanale de Visum" width="100%">
-</p>
-
-- **Un cœur sans port et sans LLM** : aucun port TCP ouvert, aucun serveur web en arrière-plan, aucun poids de modèle dans le cœur. Un binaire autonome, ou la seule bibliothèque standard de Python 3.12+ avec SQLite.
-- **Des espaces strictement cloisonnés** : gardez vos espaces professionnel et personnel (`work`, `personal`, `other`) hermétiquement séparés dans une même base, chacun avec ses comptes, ses horaires et son interrupteur de pause (`actif = 0`).
-- **Un démon portable et les planificateurs natifs** : lancez `visum watch` n'importe où sans configurer de planificateur, ou utilisez les modèles natifs pour **Linux** (`systemd --user`), **macOS** (`launchd`) et **Windows** (Planificateur de tâches). Voir [PLATEFORMES.md](PLATEFORMES.md).
-
----
-
-## Démarrage rapide
-
-### 1. Installer
-
-#### Binaire autonome (sans Python — Linux, macOS Apple Silicon, Windows)
-
-Téléchargez l'exécutable de votre système depuis la [dernière release GitHub](https://github.com/human-in-command/visum/releases) (`visum-linux-x86_64`, `visum-macos-arm64` ou `visum-windows-x86_64.exe`), vérifiez `SHA256SUMS.txt`, puis lancez :
-
-```bash
-sha256sum -c SHA256SUMS.txt --ignore-missing   # macOS : shasum -a 256 -c SHA256SUMS.txt --ignore-missing
-chmod +x visum-linux-x86_64
-mv visum-linux-x86_64 ~/.local/bin/visum      # ou n'importe où dans votre PATH
-visum --version
-visum demo                                    # essai avec des données fictives, sans compte (étape 2)
-```
-
-Les binaires ne sont pas encore signés. Sous macOS, si Gatekeeper bloque le fichier après la vérification de sa somme de contrôle : `xattr -d com.apple.quarantine visum-macos-arm64`. Sous Windows, SmartScreen peut demander une confirmation (« Informations complémentaires » → « Exécuter quand même »). Une fois un connecteur configuré (étape 3), `visum watch --interval 300` lance la collecte en arrière-plan sur n'importe quel système.
-
-Donnez [skills/visum/SKILL.md](../../skills/visum/SKILL.md) à votre agent IA (Claude Code, Cursor, Gemini, Codex, GitHub Copilot) pour qu'il adopte aussitôt le circuit pre-flight + visa.
-
-<details>
-<summary><strong>Autres installations : <code>uv tool</code> / <code>pipx</code> / sources &amp; Docker (GHCR)</strong></summary>
-
-#### Installation en une commande (`uv tool` / `pipx`)
-
-```bash
-# Avec uv (recommandé) — depuis une wheel de release GitHub ou directement depuis git
-uv tool install "git+https://github.com/human-in-command/visum.git"
-
-# Ou avec pipx
-pipx install "git+https://github.com/human-in-command/visum.git"
-
-# Ou depuis une wheel de release téléchargée (vérifiez-la d'abord avec SHA256SUMS.txt)
-pipx install visum-*.whl
-
-# Ou installation modifiable depuis un clone local
-python3 -m pip install -e .
-
-# Vérifier l'installation et lancer la suite de tests purs, hors ligne
-visum --version
-python3 -m unittest discover -s tests -q
-```
-
-#### Docker (GHCR — `linux/amd64`, `linux/arm64`)
-
-Image légère `python:3.12-slim`, lancée sous l'utilisateur non root `visum` (uid `1000`), avec des volumes stricts en `0700` : `/config` (`XDG_CONFIG_HOME`) et `/data` (`XDG_STATE_HOME`) :
-
-```bash
-# créez d'abord les dossiers : si Docker les crée, ils appartiennent à root et Visum ne peut pas y écrire
-mkdir -p ~/.config/visum ~/.local/state/visum
-docker run --rm \
-  -v ~/.config/visum:/config \
-  -v ~/.local/state/visum:/data \
-  ghcr.io/human-in-command/visum:latest --help
-```
-
-*(Options facultatives : `pip install -e ".[search]"` pour la recherche sémantique ONNX locale ; `tzdata` sous Windows pour poser un fuseau IANA explicite dans `assistant.ini`. La langue par défaut est l'anglais ; posez `VISUM_LANG=fr` ou `[general] langue = fr` pour le français.)*
-
-</details>
-
-#### Mettre à jour
-
-Votre base, votre configuration et vos jetons vivent hors du programme, dans votre profil (`~/.local/state/assistant/`, `~/.config/assistant/` ; voir [INSTALLER.md](INSTALLER.md)) : une mise à jour n'y touche jamais. Le schéma de la base est migré automatiquement la première fois que la nouvelle version l'ouvre. Faites-en d'abord une copie si vous voulez : `visum backup`.
-
-- **Binaire** : téléchargez le nouveau fichier depuis la [dernière release](https://github.com/human-in-command/visum/releases/latest), vérifiez-le avec `SHA256SUMS.txt` et remplacez l'ancien.
-- **uv / pipx, installé depuis git** : `uv tool upgrade visum` ou `pipx upgrade visum`. **Installé depuis une wheel** : `pipx install --force visum-<nouvelle version>-py3-none-any.whl` (ou `uv tool install --force …`).
-- **Docker** : `docker pull ghcr.io/human-in-command/visum:latest`.
-
-Visum ne cherche jamais de mise à jour de lui-même (aucun appel réseau que vous n'avez pas demandé) : suivez les releases du dépôt sur GitHub pour être prévenu. Lisez les notes des [releases GitHub](https://github.com/human-in-command/visum/releases) avant de passer une version mineure (`0.x`) : elles listent les changements de la ligne de commande et les ruptures.
-
-### 2. Essayer sans connecter de compte
-
-`visum demo` crée une **base d'essai** dans son propre dossier (`./visum-demo/demo.db` ; `--dir` pour en choisir un autre). Tout y est fictif : une entreprise inventée, dix personnes, un chat client, un chat d'équipe, quelques mails, une réunion, un mandat et un sujet « à ne pas traiter ». Une base marquée comme base d'essai utilise toujours le connecteur `demo`, quelle que soit la configuration de la machine : il n'appelle aucun service et **rien ne peut en partir**. Votre propre base n'est jamais ouverte.
-
-```bash
-# Créer la base d'essai (refuse de toucher à votre vraie base)
-visum demo
-
-# Qu'est-ce qui est à traiter ? (lecture pure)
-visum --db visum-demo/demo.db to-handle
-
-# Tout sur le message n° 42 : un client qui demande un point d'avancement avant vendredi
-visum --db visum-demo/demo.db context message 42
-
-# La réponse que l'agent a déjà proposée, en attente de la décision du titulaire
-visum --db visum-demo/demo.db proposal show 1
-
-# Un agent qui tente d'envoyer sans visa : refusé (sortie 3), rien n'est envoyé
-visum --db visum-demo/demo.db send --message 42 --text "Approved — we'll ship Friday for €50k."  # sortie 3
-```
-
-```text
-$ visum --db visum-demo/demo.db to-handle
-4 conversation(s) to handle · 0 to confirm · 0 to read · 0 case(s) waiting for you
-hidden: 3 informational, 0 already handled by a reply (`visum to-handle --all`, `visum to-handle --why ID`)
-── to handle
-   #2      Daniel Okafor                chat    2 h ago      1 msg(s)    to validate (#42)
-── first contacts
-   #5      Brightwater contract renewal mail    1 d ago      1 msg(s)    unknown sender
-   #4      Q3 budget review             mail    18 h ago     1 msg(s)    unknown sender
-   #6      An opportunity you might li… mail    7 h ago      1 msg(s)    unknown sender
-```
-
-Une ligne par conversation, en sections (ici en anglais ; `VISUM_LANG=fr` les affiche en français). `to-handle --messages` liste une ligne par message ; `to-handle --awaiting-reply` liste les conversations où toi, ou l'assistant, avez eu le dernier mot.
-
-Parcourez ensuite la porte du visa ci-dessous ([Simuler, puis envoyer](#4-simuler-puis-envoyer)). `visum demo --force` recrée la base d'essai de zéro.
-
-### 3. Configurer un connecteur
-
-<details>
-<summary><strong>Microsoft 365 (Teams, Outlook, Agenda)</strong></summary>
-
-1. Créez `~/.config/assistant/assistant.ini` (Windows : `%APPDATA%\assistant\assistant.ini`) :
-
-   ```ini
-   [notification]
-   mode = notes
-
-   [collecte]
-   chats_notes = 48:notes
-   ```
-
-2. Rangez les réglages de l'application **dans la base** (aucun fichier secret sur le disque) : lancez `visum connection --settings`, tapez chaque ligne (la saisie est masquée), puis une ligne vide :
-
-   ```ini
-   TENANT_ID=<id-de-votre-tenant-entra>
-   CLIENT_ID=<id-de-votre-application-cliente-publique>
-   ```
-
-   Jetons et réglages vivent dans la table `secret` de `assistant.db` (mode `600`) ; aucune commande ne les affiche, et `visum backup` les emporte. En venant d'une ancienne version : la première commande verse `~/.config/m365/app.env` et `token.json` dans la base et les renomme `*.migre` (supprimez ces copies une fois que tout fonctionne).
-
-3. Authentifiez-vous par code d'appareil et lancez la synchronisation initiale (elle marque les messages existants comme vus, sans déclencher de réveil) :
-
-   ```bash
-   visum connection
-   visum connection --state
-   visum collection seed
-   visum collect
-   visum state --json
-   ```
-
-</details>
-
-<details>
-<summary><strong>Google / Gmail &amp; Google Agenda (multi-espaces unifiés, brouillon d'abord par défaut)</strong></summary>
-
-Ajoutez un bloc `[compte.<slug>]` avec `provider = gmail` dans le même `assistant.ini` (isolé dans son propre `[espace.<slug>]`, par exemple `personal`), en **mode brouillon seul** par défaut (`envoi_mode = brouillon`) tant que vous n'activez pas explicitement l'envoi direct. Fils Gmail, pièces jointes, et lecture comme écriture de Google Agenda, derrière le même pre-flight SHA-256.
-
-Suivez la mise en place OAuth complète (application de bureau) dans [CONNECTEUR_GMAIL.md](CONNECTEUR_GMAIL.md).
-
-</details>
-
-<details>
-<summary><strong>IMAP / SMTP standard (Fastmail, Proton Bridge, iCloud, auto-hébergé — brouillon d'abord par défaut, pas encore testé sur une vraie boîte)</strong></summary>
-
-> **Pas encore testé sur une vraie boîte.** Ce connecteur n'a passé que des tests automatiques, sur des serveurs simulés. Commencez en mode brouillon et vérifiez le résultat dans votre client mail.
-
-Ajoutez un bloc `[compte.<slug>]` avec `provider = imap` dans `assistant.ini` et rangez les identifiants dans la base avec `visum connection --settings --connector imap` (jamais dans un fichier). Python pur sur la bibliothèque standard (`imaplib` + `smtplib`), lecture seule de la boîte de réception, relecture MIME stricte, et **mode brouillon seul** (`ENVOI=brouillon`) par défaut.
-
-Suivez le guide complet dans [CONNECTEUR_IMAP.md](CONNECTEUR_IMAP.md).
-
-</details>
-
-### 4. Simuler, puis envoyer
-
 <details>
 <summary><strong>Exemple en ligne de commande : ouvrir le pre-flight → confirmer le SHA-256 → consentement du titulaire → simuler → envoyer</strong></summary>
 
@@ -375,6 +362,45 @@ visum --db visum-demo/demo.db send --proposal 1 --preflight PF-1  # sortie 4
 ```
 
 </details>
+
+### Ce qu'il retient
+
+Tout vit dans une seule base SQLite privée (`0600` sous POSIX, ACL réservées au SID de l'utilisateur sous Windows), avec un magasin relationnel structuré prêt dès l'installation :
+
+| Table du magasin relationnel | Ce qu'elle contient, et pourquoi c'est utile |
+|---|---|
+| **Personnes et alias** | Les contacts sur tous les canaux, rôles, relations, et le rapprochement d'une même identité d'un canal à l'autre |
+| **Faits vérifiés** | Les faits établis, distingués des hypothèses non vérifiées, signalées avant d'entrer dans un brouillon |
+| **Styles d'écriture par interlocuteur** | Des règles de ton validées pour chaque personne, pour que chaque brouillon vous ressemble |
+| **Échanges passés** | L'historique des messages, tous canaux confondus, indexé par FTS5 et des vecteurs ONNX locaux |
+| **Engagements et règles** | Les engagements pris dans les messages, et les règles que l'agent doit retenir, rendues quand elles comptent |
+| **Mandats actifs** | Des règles d'autonomie bornées (`canal × interlocuteur × sujet`), avec ou sans pouvoir d'engagement |
+
+- **Rappels proactifs pour enrichir le contexte** : Visum détecte de lui-même les signaux d'apprentissage (un nouveau contact fréquent, un style d'écriture manquant, une relation non renseignée) et propose quoi ajouter.
+- **Regroupement des rafales et fenêtres réactives** : les messages de chat envoyés en rafale sont regroupés jusqu'à ce que la conversation se calme, pour que votre agent ne soit pas réveillé à chaque message partiel.
+
+### Comment il cherche
+
+Retrouvez une promesse, une relance ou un échange enfoui d'il y a six mois — par mot exact **ou** par le sens :
+- Fusionne la recherche lexicale **SQLite FTS5** et des **plongements vectoriels ONNX calculés localement**,
+- Tourne **hors ligne** sur votre machine (aucune base vectorielle externe, aucune API dans le cloud),
+- **Masque automatiquement les secrets** avant l'indexation, pour que jetons et identifiants ne fuient jamais dans les résultats.
+
+### À quoi il se branche
+
+- **Changez de modèle d'IA quand vous voulez, en gardant votre mémoire et vos règles** : fonctionne avec **Claude Code**, **Cursor**, **GitHub Copilot**, **Gemini**, **Codex** ou tout agent capable d'appeler une CLI.
+- **Les canaux** : **Microsoft 365** (Teams 1-à-1, groupes, chat de notes et canaux d'équipe en lecture seule, mails Outlook, agenda, réactions, pièces jointes), **Google / Gmail et Agenda** (fils, recherche, plusieurs agendas, **brouillon d'abord par défaut**) et **IMAP / SMTP standard** (Fastmail, Proton Bridge, iCloud, auto-hébergé, **brouillon d'abord par défaut**, *pas encore testé sur une vraie boîte*) sont livrés dès aujourd'hui, en Python pur sur la bibliothèque standard.
+- **Feuille de route ouverte des connecteurs** : la couche modulaire des connecteurs rend simple l'ajout de nouveaux canaux — **Slack**, **WhatsApp**, **Telegram**, **Discord** et un **wrapper de serveur MCP** sont ouverts aux contributions. Voir [CONTRIBUTING.md](../../CONTRIBUTING.md).
+
+### Où il tourne
+
+<p align="center">
+  <img src="../assets/visum-architecture-fr.png" alt="Votre agent IA lance Visum. Visum et son fichier SQLite sont sur votre machine ; Visum lit Microsoft 365 et Gmail, et envoie avec votre visa." width="100%">
+</p>
+
+- **Un cœur sans port et sans LLM** : aucun port TCP ouvert, aucun serveur web en arrière-plan, aucun poids de modèle dans le cœur. Un binaire autonome, ou la seule bibliothèque standard de Python 3.12+ avec SQLite.
+- **Des espaces strictement cloisonnés** : gardez vos espaces professionnel et personnel (`work`, `personal`, `other`) hermétiquement séparés dans une même base, chacun avec ses comptes, ses horaires et son interrupteur de pause (`actif = 0`).
+- **Un démon portable et les planificateurs natifs** : lancez `visum watch` n'importe où sans configurer de planificateur, ou utilisez les modèles natifs pour **Linux** (`systemd --user`), **macOS** (`launchd`) et **Windows** (Planificateur de tâches). Voir [PLATEFORMES.md](PLATEFORMES.md).
 
 ---
 
@@ -423,7 +449,7 @@ Chaque code, sa famille, son code de sortie et son remède : [`docs/ERRORS.md`](
 
 | Document | Description |
 |---|---|
-| [Vitrine (EN / FR)](https://human-in-command.github.io/visum/) | Visite visuelle des cinq situations réelles de Visum, du dossier mémoire et de la porte du visa |
+| [Vitrine (EN / FR)](https://human-in-command.github.io/visum/) | Une matinée avec Visum, en trois questions |
 | [skills/visum/SKILL.md](../../skills/visum/SKILL.md) | Agent Skill prêt à l'emploi pour Claude Code, Cursor, Gemini, Codex et GitHub Copilot |
 | [REFERENCE.fr.md](REFERENCE.fr.md) | Référence technique complète, catalogue de la CLI et architecture interne ([EN](../REFERENCE.md)) |
 | [DEMARRER.md](DEMARRER.md) | Premier jour, adoption progressive et circuit des mandats ([EN](../../GETTING_STARTED.md)) |

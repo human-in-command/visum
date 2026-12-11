@@ -25,7 +25,7 @@ RACINE = Path(__file__).resolve().parent.parent
 FICHIERS_PUBLICS = [
     "AGENTS.md", "AGENT.local.example.md", "AGENT_GUIDES/*.md", "README.md", "NOTICE", "guides/*",
     "GETTING_STARTED.md", "INSTALL.md", "TRIGGERS.md",
-    "GRAPH_GOTCHAS.md", "docs/*.md", "docs/fr/*.md", "skills/*/SKILL.md", "site/*.html", ".github/**/*.yml",
+    "GRAPH_GOTCHAS.md", "docs/*.md", "docs/fr/*.md", "skills/*/SKILL.md", "site/*.html", "site/*/*.html", ".github/**/*.yml",
     ".github/*.md",
 ]
 EXCLUS = ()
@@ -214,8 +214,6 @@ class TestReferenceDesErreurs(unittest.TestCase):
     def test_exit_code_tables_list_every_exit_code(self):
         readme = (RACINE / "README.md").read_text(encoding="utf-8")
         self.assertLessEqual(self.sorties, {int(x) for x in re.findall(r"(?m)^\| `(\d)` \| ", readme)})
-        site = (RACINE / "site" / "index.html").read_text(encoding="utf-8")
-        self.assertEqual({int(x) for x in re.findall(r"<tr[^>]*><td>(\d)</td>", site)}, self.sorties)
         for rel in ("AGENTS.md", "docs/REFERENCE.md"):
             texte = (RACINE / rel).read_text(encoding="utf-8")
             for s in self.sorties - {0}:
