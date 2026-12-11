@@ -69,7 +69,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `blind_copy` | Blind copy (bcc) is not allowed. | drop the blind-copy recipients |
 | `calendar_channel_missing` | No calendar channel is known for this account. | `visum collect` |
 | `cannot_create_chat` | A new chat cannot be created for these recipients. | — |
-| `commitment_without_mandate` | The text commits the owner, and neither their agreement on this exact send nor an active mandate allows it. | show it to the owner (`visum propose`), record their answer (`visum proposal decide`), then `visum send --proposal` |
+| `commitment_without_mandate` | The text commits the owner, and neither their agreement on this exact send nor an active mandate allows it. | show it to the owner (`visum propose`), record their answer (`visum proposal decide`), then `visum send --proposal`. For an email: `visum mail reply --proposal ID`, plus `--approval "…"` when it goes to anyone but the sender, or with another subject or files |
 | `content_blocked` | The draft has a blocking content defect (literal escape or unfilled placeholder). `subcode` is the finding code. | fix the text, or pass `--despite-content CODE` to `visum preflight confirm PF-N` if intentional |
 | `decision_stated_by_owner` | The owner stated this meeting decision: only the owner changes it. | ask the owner |
 | `draft_mode` | This connector does not send mail from drafts. | — |
@@ -110,7 +110,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `preflight_space_different` | The write targets another space than the pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `preflight_subject_different` | The mail subject differs from the pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `preflight_text_different` | The text does not match the confirmed SHA-256 hash. | `visum preflight confirm PF-N` with the final text |
-| `proposal_email_different` | The email is not exactly the approved proposal (text, recipients, subject, attachments). | send the approved reply as is, or ask the owner to approve this email: `--approval` instead of `--proposal` |
+| `proposal_email_different` | The email is not exactly the approved proposal (text, recipients, subject, attachments). | for a reply with the approved text, keep the proposal and add the owner's approval for the rest: `visum mail reply --message N --proposal ID --approval "…" --preflight PF-N` |
 | `proposal_for_other_message` | The proposal answers another message. | `visum proposal list` |
 | `proposal_missing` | Proposal mode needs an approved proposal. | `visum propose`, then the owner decides: `visum proposal decide` |
 | `proposal_not_an_email` | The proposal is not a reply to an email. | `visum proposal show ID` |

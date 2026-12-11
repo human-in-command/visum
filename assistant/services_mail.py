@@ -369,6 +369,7 @@ def preparer_ouverture(con, ctx, args, message, canal):
     return {"canal": canal, "message": message, "operation": operation, "destinataires": calc, "detail": detail,
             "alertes_domaine": alertes, "pieces": infos, "pieces_origine": origine, "avertissements": avert,
             "objet_defaut": mp.objet_final(operation, None, message and message.get("objet")),
+            "depasse_proposition": operation == "repondre" and (bool(infos) or not mp.a_l_expediteur_seul(message, calc, moi)),
             "domaine_titulaire": domaine_titulaire}
 
 
@@ -483,10 +484,15 @@ def _type_canal(con, prop, message, canal):
     return c and c["type"]
 
 
+def trace_paroles(*lignes):
+    """The approvals a mail rests on, as the journal shows them, each once; "-" when there is none (pure)."""
+    return " + ".join(dict.fromkeys(paroles.libelle(x) for x in lignes if x)) or "-"
+
+
 def cmd_mail(con, args, ctx, operation):
     from . import connecteurs
     maintenant = ctx.maintenant()
-    if args.get("proposition") and paroles.donnee(args.get("parole")):
+    if args.get("proposition") and paroles.donnee(args.get("parole")) and operation != "repondre":
         raise ErreurUsage(i18n.t("msg.services_mail.proposal_or_approval"))
     texte = se._texte_arg(args)
     prop = reponse = None
@@ -544,12 +550,22 @@ def cmd_mail(con, args, ctx, operation):
     # ---- autorisation : proposition décidée par le titulaire, ou parole vérifiée
     parole = None
     parole_id, parole_refusee = None, False
+    accord_mail = None          # reply with both: the proposal binds the text, this approval covers what it does not show
     if prop:
         if reponse:
             parole = depot.un(con, "SELECT * FROM parole WHERE id=?", (reponse["parole_id"],))
             parole_id = reponse["parole_id"]
+        if paroles.donnee(args.get("parole")):
+            try:
+                accord_mail = paroles.exiger_ligne(con, ctx, args["parole"], simuler=bool(args.get("simuler")))
+                parole_id = accord_mail["id"]       # the proposal keeps its own approval (`reponse_titulaire`)
+                refus += mp.refus_parole_mail(accord_mail, notification.fil_titulaire(ctx.conf),
+                                              se.parole_deja_utilisee(con, parole_id, prop["id"]))
+            except Refus as r:
+                refus += r.refus
         refus += mp.verifier_proposition(prop, _type_canal(con, prop, message, canal), operation, message, texte,
-                                         texte_valide, objet, calc, infos, moi)
+                                         texte_valide, objet, calc, infos, moi,
+                                         accord=regles.parole_acceptee(accord_mail, paroles.verification(ctx.conf)))
     elif paroles.donnee(args.get("parole")):        # given, even empty: the gate decides (one refusal)
         try:
             parole = paroles.exiger_ligne(con, ctx, args["parole"], simuler=bool(args.get("simuler")))   # dry run: rien d'écrit
@@ -579,8 +595,10 @@ def cmd_mail(con, args, ctx, operation):
     # ---- pre-flight
     ligne_pf = None
     if canal is not None and (args.get("preflight") or not args.get("simuler")):
-        # an approval alone (`--approval`) is bound to no text; `verifier_proposition` binds the rest of the mail
-        accord = pfl.ecarts_accord(prop, reponse, parole, demande["verification"], texte, ajouts=bool(infos)) \
+        # an approval alone (`--approval`) is bound to no text; `verifier_proposition` binds the rest of the mail, files
+        # included
+        accord = pfl.ecarts_accord(prop, reponse, parole, demande["verification"], texte,
+                                   ajouts=bool(infos) and accord_mail is None) \
             if operation == "repondre" else None
         ligne_pf, refus_pf = sp.verifier(con, args.get("preflight"), {
             "accord": accord,
@@ -646,15 +664,14 @@ def cmd_mail(con, args, ctx, operation):
     if refus:
         raise Refus(refus[0]["code"], refus[0]["raison"], refus[0].get("regle"), refus=refus)
     autorisation = sp.autorisation_envoi(ligne_pf, "mail:%s" % operation, maintenant)
+    ref_parole = trace_paroles(parole, accord_mail) + " ; %s" % sp.libelle_reference(ligne_pf["id"])
 
     if brouillon:
         pieces_brouillon = [_a_envoyer(x, contenus) for x in infos]
         with connecteurs.avec_compte(cpt_cfg):
             return _deposer_brouillon(con, ctx, conn, operation, message, calc, objet, html, texte, pieces_brouillon, origine,
-                                      noirs, autorisation, ligne_pf, parole, resume)
+                                      noirs, autorisation, ligne_pf, ref_parole, resume)
     # ---- RÉSERVATION atomique AVANT l'écriture : un seul envoi par cible, jamais de rejeu
-    parole_trace = parole
-    ref_parole = (paroles.libelle(parole_trace) if parole_trace else "-") + " ; %s" % sp.libelle_reference(ligne_pf["id"])
     try:
         with depot.transaction(con):
             envoi_id = depot.inserer(con, "envoi", {
@@ -750,7 +767,7 @@ def statut_apres_envoi(envoi_id, operation, refuses):
 
 
 def _deposer_brouillon(con, ctx, conn, operation, message, calc, objet, html, texte, pieces, origine, noirs, autorisation,
-                       ligne_pf, parole, resume):
+                       ligne_pf, reference, resume):
     """crée un brouillon relu, SANS envoi. Mêmes contrôles qu'un envoi (pre-flight confirmé, proposition ou
     parole) ; le pre-flight est consommé (une fois). Ni ligne `envoi`, ni statut « envoyé » : rien n'est parti."""
     maintenant = ctx.maintenant()
@@ -770,7 +787,6 @@ def _deposer_brouillon(con, ctx, conn, operation, message, calc, objet, html, te
             con.execute("UPDATE preflight SET etat='confirme', consomme_le=NULL WHERE id=? AND envoi_id IS NULL",
                         (ligne_pf["id"],))
         raise
-    reference = (paroles.libelle(parole) if parole else "-") + " ; %s" % sp.libelle_reference(ligne_pf["id"])
     se._journaliser(ctx, se._chemin_journal(), maintenant, "mail-brouillon",
                     "msg-%s" % message["id"] if message else "creation", reference, texte)
     with depot.transaction(con):
