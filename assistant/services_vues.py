@@ -5,8 +5,8 @@ Reading only. They gather what took dozens of calls; they neither score nor sort
 """
 from datetime import timedelta
 
-from . import i18n, services_agenda as sa, services_brief as sb, services_echanges, services_etat as se, \
-    services_rule, services_sans_reponse, services_suite, services_triage
+from . import collecte, i18n, services_agenda as sa, services_brief as sb, services_echanges, services_envoi_reprise, \
+    services_etat as se, services_rule, services_sans_reponse, services_suite, services_triage
 from .noyau import agenda as ag, conversations as conv, depot, emetteur as em, recherche as rch, rule, temps, triage, vues as pur
 from .services_memoire import p
 
@@ -51,6 +51,56 @@ def _collecte(con, maintenant):
     return [{"connecteur": x["connecteur"], "le": p(x["fin"])} for x in depot.tous(
         con, "SELECT connecteur, MAX(fin) AS fin FROM passe WHERE mode<>'a_sec' AND erreurs IS NULL AND fin>? "
              "GROUP BY connecteur ORDER BY fin DESC", (depuis,))]
+
+
+def _urgences(con, maintenant):
+    """What asks for a gesture today and shows nowhere else in the view: one line each, the gravest first."""
+    lignes, depuis = [], temps.vers_utc_iso(temps.analyser(maintenant) - timedelta(days=JOURS_COLLECTE))
+    for x in (x for x in services_envoi_reprise._incertains(con) if x["le"] > depuis):
+        lignes.append(_t("uncertain_send", id=x["id"], ou=x["canal"] or "-"))
+    for c in depot.tous(con, "SELECT DISTINCT connecteur FROM passe WHERE mode<>'a_sec' AND debut>?",
+                        (depuis,)):
+        passes = depot.tous(con, "SELECT erreurs FROM passe WHERE connecteur IS ? AND mode<>'a_sec' ORDER BY id DESC "
+                                 "LIMIT ?", (c["connecteur"], pur.PASSES_EN_PANNE))
+        if pur.en_panne([x["erreurs"] for x in passes], collecte._PREFIXE_AVERTISSEMENTS):
+            lignes.append(_t("collection_failing", source=c["connecteur"]))
+    if depot.reglage(con, "auto_suspendu") == "1":
+        lignes.append(_t("auto_suspended"))
+    for x in _accords_non_envoyes(con, maintenant):
+        lignes.append(_t("approved_not_sent", id=x["id"], ou=x["destinataires"] or x["titre"] or "-"))
+    reveils = depot.tous(con, "SELECT id FROM reveil WHERE suite IS NULL AND pris_en_compte_le IS NULL "
+                              "AND COALESCE(detail,'')<>'ombre' ORDER BY id DESC")
+    if reveils:
+        lignes.append(_t("wakeups", n=len(reveils), id=reveils[0]["id"]))
+    for x in depot.tous(con, "SELECT id, titre FROM mandat WHERE etat='propose' ORDER BY id"):
+        lignes.append(_t("mandate_proposed", id=x["id"], titre=x["titre"]))
+    n = len(depot.envois_auto_non_rapportes(con))
+    if n:
+        lignes.append(_t("to_report", n=n))
+    retards = se._relances(con, maintenant)
+    for m in retards[:pur.LISTE]:
+        lignes.append(_t("reply_late", id=m["id"], titre=pur.premiers_mots(m["objet"] or m["auteur_nom"], 12)))
+    if len(retards) > pur.LISTE:
+        lignes.append(_t("replies_late", n=len(retards) - pur.LISTE))
+    invitations = sa.invitations_sans_reponse(con, maintenant)
+    for e in invitations[:pur.LISTE]:
+        lignes.append(_t("invitation", id=e["id"], sujet=e["sujet"] or "-", le=_court(p(e["debut"]))))
+    if len(invitations) > pur.LISTE:
+        lignes.append(_t("invitations", n=len(invitations) - pur.LISTE))
+    return lignes
+
+
+def _accords_non_envoyes(con, maintenant):
+    """The drafts the owner approved lately, with nothing sent or written on their side in that conversation since."""
+    depuis = temps.vers_utc_iso(temps.analyser(maintenant) - timedelta(days=JOURS_COLLECTE))
+    return depot.tous(con, """SELECT p.id, p.destinataires, c.titre FROM proposition p
+        JOIN reponse_titulaire r ON r.id=(SELECT MAX(id) FROM reponse_titulaire WHERE proposition_id=p.id)
+        LEFT JOIN canal c ON c.id=p.canal_id
+        WHERE p.etat='decidee' AND r.reponse IN ('valide_tel_quel','corrige') AND r.cree_le>?
+          AND NOT EXISTS (SELECT 1 FROM envoi e WHERE e.simule=0
+                          AND (e.proposition_id=p.id OR (e.canal_id=p.canal_id AND e.le>=r.cree_le)))
+          AND NOT EXISTS (SELECT 1 FROM message m WHERE m.canal_id=p.canal_id AND m.recu_le>=r.cree_le
+                          AND m.emetteur IN ('titulaire','assistant','assistant_presume')) ORDER BY p.id""", (depuis,))
 
 
 def _agenda(con, maintenant):
@@ -125,11 +175,13 @@ def vue_jour(con, ctx):
         con, "SELECT p.id, p.destinataires, c.titre FROM proposition p LEFT JOIN canal c ON c.id=p.canal_id "
              "WHERE p.etat='ouverte' AND p.action='propose' ORDER BY p.id DESC")]
     lire = [{"conversation": c["conversation"], "titre": c["titre"]} for c in v[conv.A_LIRE]]
-    return {"vue": "today", "consigne": _t("all_here"), "derniere_collecte": _collecte(con, maintenant),
+    return {"vue": "today", "consigne": _t("all_here"), "maintenant": p(maintenant),
+            "derniere_collecte": _collecte(con, maintenant),
+            **_liste("urgences", "urgences_autres", _urgences(con, maintenant), pur.URGENCES),
             **_liste("agenda", "agenda_autres", _agenda(con, maintenant), pur.REUNIONS),
             "points_total": len(ouverts), "points": [_point(con, c, canaux) for c in points],
             **({"points_autres": _t("more", n=reste)} if reste else {}),
-            **_liste("dossiers", "dossiers_autres", _dossiers(con, v["dossiers"]), pur.DOSSIERS),
+            **_liste("dossiers", "dossiers_autres", _dossiers(con, maintenant), pur.DOSSIERS),
             **_liste("suites", "suites_autres", services_suite.vue(con, maintenant)),
             **_liste("clos_sans_reponse", "clos_autres", services_sans_reponse.vue(con, maintenant)),
             **_liste("attente", "attente_autres", attente, pur.ATTENTE),
@@ -138,12 +190,14 @@ def vue_jour(con, ctx):
             **_regles(con, ctx, "resuming", sb.situation(con)), "en_entier": _t("in_full")}
 
 
-def _dossiers(con, urgents):
-    """The open cases, those waiting for the owner, due or with something new first."""
-    premiers = {d["dossier"]: i for i, d in enumerate(urgents)}
-    tous = [{"dossier": d["id"], "titre": d["titre"], "dossier_etat": d["etat"]} for d in depot.tous(
-        con, se.SQL_DOSSIERS_ATTENTE)]
-    return sorted(tous, key=lambda d: (premiers.get(d["dossier"], len(premiers)), -d["dossier"]))
+def _dossiers(con, maintenant):
+    """The cases late, due today, or waiting for the owner, in that order; the others ask for nothing today."""
+    sortie = []
+    for d in depot.tous(con, se.SQL_DOSSIERS_ATTENTE):
+        raison = pur.raison_dossier(d["etat"], p(d["echeance"]), p(maintenant))
+        if raison:
+            sortie.append({"dossier": d["id"], "titre": d["titre"], "raison": raison})
+    return sorted(sortie, key=lambda d: pur.RAISONS_DOSSIER.index(d["raison"]))
 
 
 # ---------------------------------------------------------------- a meeting
@@ -233,9 +287,16 @@ def _lignes_regles(d):
     return ["   #%d %s" % (r["id"], r["texte"]) for r in d["regles"]]
 
 
+def _date(local):
+    """"Friday 11/12 09:05"."""
+    t = temps.analyser(local)
+    return _t("date", jour=_t("days").split()[t.weekday()], le=_court(local))
+
+
 def _texte_jour(d):
     sources = ", ".join("%s %s" % (x["connecteur"], _court(x["le"])) for x in d["derniere_collecte"])
-    lignes = [d["consigne"], _t("collected", sources=sources or "-")]
+    lignes = [_date(d["maintenant"]), d["consigne"], _t("collected", sources=sources or "-")]
+    _section(lignes, "urgences", ["   ! " + x for x in d.get("urgences", ())], d.get("urgences_autres"))
     agenda = []
     for e in d.get("agenda", ()):
         notes = [] if e.get("bloc") else [e["organisateur"] or "-"]
@@ -257,7 +318,7 @@ def _texte_jour(d):
         notes += [v for v in (x.get("a_faire"), x.get("ticket")) if v]
         points += ["     → " + " · ".join(notes)] if notes else []
     _section(lignes, "points", points, d.get("points_autres"))
-    _section(lignes, "dossiers", ["   #%d %s · %s" % (x["dossier"], x["titre"], i18n.valeur(x["dossier_etat"]))
+    _section(lignes, "dossiers", ["   #%d %s · %s" % (x["dossier"], x["titre"], _t("case_" + x["raison"]))
                                   for x in d.get("dossiers", ())], d.get("dossiers_autres"))
     for cle, autres in (("suites", "suites_autres"), ("clos_sans_reponse", "clos_autres")):
         _section(lignes, cle, ["   #%d %s · %s" % (x["message_id"], x["titre"] or x["auteur"], " · ".join(

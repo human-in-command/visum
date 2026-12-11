@@ -1414,7 +1414,9 @@
   "a_lire_autres": "more_to_read_messages",
   "en_entier": "in_full",
   "brouillons": "drafts",
-  "brouillons_autres": "more_drafts"
+  "brouillons_autres": "more_drafts",
+  "urgences": "to_do_today",
+  "urgences_autres": "more_to_do_today"
  },
  "options": {
   "--a-sec": "--dry-run",

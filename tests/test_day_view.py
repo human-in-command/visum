@@ -18,6 +18,20 @@ class TestCut(unittest.TestCase):
         self.assertEqual(vues.couper([], 3), ([], 0))
 
 
+class TestToday(unittest.TestCase):
+    def test_a_case_shows_only_when_it_asks_for_something(self):
+        for etat, echeance, attendu in (("ouvert", "2026-12-11T18:00+01:00", "today"), ("ouvert", "2026-12-10T18:00+01:00", "late"),
+                                        ("ouvert", "2026-12-12T08:00+01:00", None), ("ouvert", None, None),
+                                        ("attente_titulaire", None, "waiting")):
+            self.assertEqual(vues.raison_dossier(etat, echeance, "2026-12-11T09:05+01:00"), attendu)
+
+    def test_a_source_that_fails(self):
+        self.assertTrue(vues.en_panne(["x"] * 3, "warning"))
+        self.assertFalse(vues.en_panne(["x", None, "x"], "warning"))
+        self.assertFalse(vues.en_panne(["warning: slow"] * 3, "warning"))
+        self.assertFalse(vues.en_panne(["x"], "warning"))
+
+
 class TestMeeting(unittest.TestCase):
     @staticmethod
     def m(i, jour, titulaire=False, direct=True):
@@ -65,23 +79,23 @@ class TestScreen(unittest.TestCase):
 
     def test_the_day(self):
         lignes = services_vues.texte({
-            "vue": "today", "consigne": "Read", "en_entier": "full",
+            "vue": "today", "maintenant": "2026-12-11T09:05+01:00", "consigne": "Read", "en_entier": "full",
             "derniere_collecte": [{"connecteur": "demo", "le": "2026-12-11T09:00+01:00"}],
             "agenda": [{"id": 5, "debut_paris": "2026-12-11T10:00+01:00", "fin_paris": "2026-12-11T11:00+01:00", "sujet": "Budget",
                         "organisateur": "Nadia", "toute_journee": False, "annule": True}],
             "points": [], "dossiers": [], "regles": []}, None)
-        self.assertEqual(lignes, ["Read", "Collected: demo 11/12 09:00", "── Meetings today",
+        self.assertEqual(lignes, ["Friday 11/12 09:05", "Read", "Collected: demo 11/12 09:00", "── Meetings today",
                                   "   10:00-11:00 Budget · Nadia · CANCELLED", "full"])
 
     def test_a_meeting_the_owner_will_not_attend(self):
         e = {"id": 5, "debut_paris": "2026-12-11T10:00+01:00", "fin_paris": "2026-12-11T11:00+01:00", "sujet": "Budget",
              "organisateur": "Nadia", "toute_journee": False, "annule": False,
              "decision": {"decision": "je_decline", "libelle": "declined", "source": "assistant", "raison": "put off"}}
-        lignes = services_vues.texte({"vue": "today", "consigne": "Read", "en_entier": "full",
+        lignes = services_vues.texte({"vue": "today", "maintenant": "2026-12-11T09:05+01:00", "consigne": "Read", "en_entier": "full",
                                       "derniere_collecte": [], "agenda": [e], "points": [],
                                       "attente": [{"conversation": 7, "titre": "Order", "le": "2026-12-10T10:00+01:00"}],
                                       "regles": []}, None)
-        self.assertIn("declined — put off (noted by the agent)", lignes[3])
+        self.assertIn("declined — put off (noted by the agent)", lignes[4])
         self.assertIn("   Order · 10/12 10:00 · conversation 7", lignes)
 
     def test_who_will_not_be_there(self):
