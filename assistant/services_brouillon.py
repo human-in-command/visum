@@ -51,26 +51,29 @@ def notes_de(con, canal_id):
 
 
 def cmd_ranger(con, args, ctx):
-    """Puts away a draft nobody needs any more. It sends nothing and says nothing in the owner's name: no approval, no
+    """Puts away the drafts nobody needs any more. It sends nothing and says nothing in the owner's name: no approval, no
     answer of theirs recorded, so the statistics of their decisions do not move."""
     from . import services_envoi as se
-    prop = se._proposition(con, args["id"])
-    if prop["etat"] != "ouverte" or prop["action"] != "propose":
-        raise ErreurUsage(i18n.t("msg.services_envoi.decide_bad_state", id=prop["id"], etat=i18n.valeur(prop["etat"]),
-                                 action=i18n.valeur(prop["action"])), code="etat_conflit")
-    statut = args.get("messages") or "a_repondre"
+    props = [se._proposition(con, i) for i in dict.fromkeys(args["id"])]
+    for prop in props:              # all of them or none
+        if prop["etat"] != "ouverte" or prop["action"] != "propose":
+            raise ErreurUsage(i18n.t("msg.services_envoi.decide_bad_state", id=prop["id"], etat=i18n.valeur(prop["etat"]),
+                                     action=i18n.valeur(prop["action"])), code="etat_conflit")
+    statut, sortie = args.get("messages") or "a_repondre", []
     with depot.transaction(con):
-        depot.modifier(con, "proposition", prop["id"], {"etat": "abandonnee"}, par=ctx.par)
-        if args.get("raison"):
-            depot.historiser(con, "proposition", prop["id"], "abandon", None, args["raison"], ctx.par)
-        ids = se.regler_messages(con, ctx, prop, statut, RAISON)
-    return {"id": prop["id"], "etat": "abandonnee", **({"message_statut": statut, "ids": ids} if ids else {})}
+        for prop in props:
+            depot.modifier(con, "proposition", prop["id"], {"etat": "abandonnee"}, par=ctx.par)
+            if args.get("raison"):
+                depot.historiser(con, "proposition", prop["id"], "abandon", None, args["raison"], ctx.par)
+            ids = se.regler_messages(con, ctx, prop, statut, RAISON)
+            sortie.append({"id": prop["id"], "etat": "abandonnee", **({"message_statut": statut, "ids": ids} if ids else {})})
+    return sortie[0] if len(sortie) == 1 else {"propositions": sortie}
 
 
 COMMANDES = [
-    {"nom": "proposition abandonner", "aide": "put away a draft that is no longer wanted (nothing is sent, no approval "
+    {"nom": "proposition abandonner", "aide": "put away drafts that are no longer wanted (nothing is sent, no approval "
                                               "needed)",
-     "args": [("id", {"type": int}),
+     "args": [("id", {"type": int, "nargs": "+"}),
               ("--messages", {"choices": ("clos", "a_repondre"),
                               "help": "what its messages become (default: back to handle)"}),
               ("--raison", {"help": "why, kept in the history"})], "fn": cmd_ranger},

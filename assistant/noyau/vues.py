@@ -5,6 +5,7 @@ LISTE = 3                   # of each shorter list
 ATTENTE = 5                 # conversations where the owner waits for the others, the latest
 REUNIONS = 12               # meetings of the day
 REGLES = 5
+DOSSIERS = 5
 PERSONNES = 6               # people whose exchanges a meeting shows
 PRESENTS = 12               # names
 MOTS = 40                   # of a message of someone else

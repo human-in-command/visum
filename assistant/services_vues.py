@@ -36,12 +36,12 @@ def _regles(con, ctx, moment, s):
     montrees, _ = rule.a_montrer(toutes, (moment,), sb.contexte_regles(con, s), ctx.maintenant(), len(toutes))
     regles, reste = pur.couper([r for r, _ in montrees], pur.REGLES)
     return {"regles": [sb._regle(r) for r in regles],
-            **({"regles_autres": _t("more_rules", n=reste, moment=moment)} if reste else {})}
+            **({"regles_autres": _t("more", n=reste)} if reste else {})}
 
 
-def _liste(cle, autres, lignes, texte, maximum=pur.LISTE):
+def _liste(cle, autres, lignes, maximum=pur.LISTE):
     gardees, reste = pur.couper(lignes, maximum)
-    return {**({cle: gardees} if gardees else {}), **({autres: _t(texte, n=reste)} if reste else {})}
+    return {**({cle: gardees} if gardees else {}), **({autres: _t("more", n=reste)} if reste else {})}
 
 
 # ---------------------------------------------------------------- the day
@@ -122,19 +122,26 @@ def vue_jour(con, ctx):
     attente = [{"conversation": x["conversation"], "titre": x["titre"], "le": x["dernier_paris"]}
                for x in reversed(se.a_traiter(con, {"attente_reponse": True}, ctx)["attente_reponse"])]
     brouillons = depot.un(con, "SELECT COUNT(*) AS n FROM proposition WHERE etat='ouverte' AND action='propose'")["n"]
-    dossiers = depot.un(con, "SELECT COUNT(*) AS n FROM dossier WHERE etat IN ('ouvert','attente_titulaire','attente_tiers')")["n"]
-    lire = v["conversations"][conv.A_LIRE]
-    return {"vue": "today", "derniere_collecte": _collecte(con, maintenant),
-            **_liste("agenda", "agenda_autres", _agenda(con, maintenant), "more_meetings", pur.REUNIONS),
+    lire = [{"conversation": c["conversation"], "titre": c["titre"]} for c in v[conv.A_LIRE]]
+    return {"vue": "today", "consigne": _t("all_here"), "derniere_collecte": _collecte(con, maintenant),
+            **_liste("agenda", "agenda_autres", _agenda(con, maintenant), pur.REUNIONS),
             "points_total": len(ouverts), "points": [_point(con, c, canaux) for c in points],
-            **({"points_autres": _t("more_points", n=reste)} if reste else {}),
-            **_liste("dossiers", "dossiers_autres", v["dossiers"], "more_cases"),
-            **_liste("suites", "suites_autres", services_suite.vue(con, maintenant), "more_follow_ups"),
-            **_liste("clos_sans_reponse", "clos_autres", services_sans_reponse.vue(con, maintenant), "more_closed"),
-            **_liste("attente", "attente_autres", attente, "more_awaiting", pur.ATTENTE),
-            "aussi": [_t(cle, n=n) for cle, n in (("drafts", brouillons), ("cases", dossiers),
-                                                   ("to_read", lire)) if n],
-            **_regles(con, ctx, "resuming", sb.situation(con))}
+            **({"points_autres": _t("more", n=reste)} if reste else {}),
+            **_liste("dossiers", "dossiers_autres", _dossiers(con, v["dossiers"]), pur.DOSSIERS),
+            **_liste("suites", "suites_autres", services_suite.vue(con, maintenant)),
+            **_liste("clos_sans_reponse", "clos_autres", services_sans_reponse.vue(con, maintenant)),
+            **_liste("attente", "attente_autres", attente, pur.ATTENTE),
+            **_liste("a_lire", "a_lire_autres", lire),
+            **({"brouillons_en_attente": brouillons} if brouillons else {}),
+            **_regles(con, ctx, "resuming", sb.situation(con)), "en_entier": _t("in_full")}
+
+
+def _dossiers(con, urgents):
+    """The open cases, those waiting for the owner, due or with something new first."""
+    premiers = {d["dossier"]: i for i, d in enumerate(urgents)}
+    tous = [{"dossier": d["id"], "titre": d["titre"], "dossier_etat": d["etat"]} for d in depot.tous(
+        con, se.SQL_DOSSIERS_ATTENTE)]
+    return sorted(tous, key=lambda d: (premiers.get(d["dossier"], len(premiers)), -d["dossier"]))
 
 
 # ---------------------------------------------------------------- a meeting
@@ -156,11 +163,11 @@ def vue_reunion(con, ctx, ref, sujet_id=None):
     resume = sa.resume_evenement(ev, sa.decisions_en_cours(con))
     presents = [x for x in sa.presents(con, ev) if not x["est_titulaire"]]
     noms, reste_noms = pur.couper(presents, pur.PRESENTS)
-    sortie = {"vue": "meeting", "evenement": {k: resume[k] for k in (
+    sortie = {"vue": "meeting", "consigne": _t("all_here"), "evenement": {k: resume[k] for k in (
                   "id", "sujet", "debut_paris", "fin_paris", "annule", "organisateur", "reponse_titulaire", "decision")},
               "presents": [{"nom": x["nom"], **({"reponse": x["reponse"]} if x["reponse"] else {}),
                             **({"role": x["role"]} if x["role"] != "requis" else {})} for x in noms],
-              **({"presents_autres": _t("more_present", n=reste_noms)} if reste_noms else {})}
+              **({"presents_autres": _t("more", n=reste_noms)} if reste_noms else {})}
     ids = [x["personne_id"] for x in presents if x["personne_id"] is not None]
     s = sb.situation(con, ids, None, sujet_id, None, ev.get("espace_id"))
     if sb.espace_incertain(con, s):
@@ -191,7 +198,7 @@ def _personnes(con, ev, presents, ids, maintenant, canaux):
                  "AND d.etat IN ('ouvert','attente_titulaire','attente_tiers') ORDER BY d.id DESC LIMIT ?", (pid, pur.LISTE))]
         fiches.append({"id": pid, "nom": pe["nom"], "slug": pe["slug"], **({"echanges": echanges} if echanges else {}),
                        **({"ouverts": ouverts[pid]} if pid in ouverts else {}), **({"dossiers": dossiers} if dossiers else {})})
-    return {"personnes": fiches, **({"personnes_autres": _t("more_people", n=len(reste))} if reste else {})}
+    return {"personnes": fiches, **({"personnes_autres": _t("more", n=len(reste))} if reste else {})}
 
 
 # ---------------------------------------------------------------- the screen
@@ -225,14 +232,15 @@ def _lignes_regles(d):
 
 
 def _texte_jour(d):
-    lignes = [_t("collected", sources=", ".join("%s %s" % (x["connecteur"], _court(x["le"])) for x in d["derniere_collecte"]) or "-")]
+    sources = ", ".join("%s %s" % (x["connecteur"], _court(x["le"])) for x in d["derniere_collecte"])
+    lignes = [d["consigne"], _t("collected", sources=sources or "-")]
     agenda = []
     for e in d.get("agenda", ()):
         notes = [] if e.get("bloc") else [e["organisateur"] or "-"]
         notes += [_t("cancelled")] if e["annule"] else []
         notes += [_dit(e["decision"])] if e.get("decision") else []
         notes += [_t("conflict", ids=", ".join(map(str, e["en_conflit_avec"])))] if e.get("en_conflit_avec") else []
-        notes += [] if e.get("bloc") or e["annule"] else [_t("prepare", id=e["id"])]
+        notes += [] if e.get("bloc") or e["annule"] else [_t("meeting", id=e["id"])]
         quand = _t("all_day") if e["toute_journee"] else "%s-%s" % (e["debut_paris"][11:16], e["fin_paris"][11:16])
         agenda.append("   %s %s" % (quand, " · ".join([e["sujet"] or "-"] + notes)))
     _section(lignes, "agenda", agenda, d.get("agenda_autres"))
@@ -253,16 +261,21 @@ def _texte_jour(d):
         _section(lignes, cle, ["   #%d %s · %s" % (x["message_id"], x["titre"] or x["auteur"], " · ".join(
             v for v in (x.get("a_faire"), x.get("ticket"), _court(x.get("recu_paris") or x.get("relance_paris"))) if v))
             for x in d.get(cle, ())], d.get(autres))
-    _section(lignes, "attente", ["   #%d %s · %s" % (x["conversation"], x["titre"] or "-", _court(x["le"]))
+    _section(lignes, "attente", ["   %s · %s · %s" % (x["titre"] or "-", _court(x["le"]), _t("conversation", id=x["conversation"]))
                                  for x in d.get("attente", ())], d.get("attente_autres"))
-    _section(lignes, "aussi", ["   " + x for x in d["aussi"]])
+    _section(lignes, "a_lire", ["   %s · %s" % (x["titre"] or "-", _t("conversation", id=x["conversation"]))
+                                for x in d.get("a_lire", ())],
+             d.get("a_lire_autres"))
+    if d.get("brouillons_en_attente"):
+        lignes.append("── " + _t("drafts", n=d["brouillons_en_attente"]))
     _section(lignes, "regles", _lignes_regles(d), d.get("regles_autres"))
-    return lignes
+    return lignes + [d["en_entier"]]
 
 
 def _texte_reunion(d):
     e = d["evenement"]
-    lignes = ["%s · %s-%s · %s" % (e["sujet"], _court(e["debut_paris"]), e["fin_paris"][11:16], e["organisateur"] or "-")]
+    lignes = [d["consigne"],
+              "%s · %s-%s · %s" % (e["sujet"], _court(e["debut_paris"]), e["fin_paris"][11:16], e["organisateur"] or "-")]
     if e["annule"]:
         lignes.append("! " + _t("cancelled"))
     if e["reponse_titulaire"] and e["reponse_titulaire"] != "organizer":

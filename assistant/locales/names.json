@@ -1403,7 +1403,6 @@
   "dossiers_autres": "more_cases",
   "suites_autres": "more_follow_ups",
   "clos_autres": "more_closed_messages",
-  "aussi": "also",
   "regles_autres": "more_rules",
   "presents_autres": "more_present",
   "personnes_autres": "more_people",
@@ -1411,7 +1410,10 @@
   "ouverts": "open_messages",
   "derniere_collecte": "last_collected",
   "attente": "awaiting",
-  "attente_autres": "more_awaiting_replies"
+  "attente_autres": "more_awaiting_replies",
+  "a_lire_autres": "more_to_read",
+  "brouillons_en_attente": "pending_drafts",
+  "en_entier": "in_full"
  },
  "options": {
   "--a-sec": "--dry-run",
