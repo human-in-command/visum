@@ -57,9 +57,10 @@ def vue(con, ctx, texte, espace_id=None):
         return {**sortie, "consigne": _t("about_found")}
     noms = pur.noms_proches(texte, _noms(con, canaux, visibles))
     semblables = [x for x in scorer_personnes(con, texte) if x["score"] >= SEUIL_RECHERCHE]      # as `person search`
+    semblables = sorted(semblables, key=lambda x: (-x["score"], x["nom"])) + [x for n in noms for x in _personnes(con, n)]
     if semblables:
-        semblables.sort(key=lambda x: (-x["score"], x["nom"]))
-        sortie["personnes"] = [{"id": x["id"], "nom": x["nom"]} for x in semblables[:pur.LISTE]]
+        uniques = {x["id"]: {"id": x["id"], "nom": x["nom"]} for x in reversed(semblables)}
+        sortie["personnes"] = list(reversed(uniques.values()))[:pur.LISTE]
     return {**sortie, "consigne": _t("about_nothing" if espace_id is None else "about_nothing_here", sujet=texte),
             **({"noms_proches": noms} if noms else {}),
             **({"proches": [dict(_message(con, i, canaux), titre=canaux[c]["titre"], conversation=c) for i, c in proches]}
