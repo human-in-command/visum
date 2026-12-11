@@ -169,7 +169,7 @@
 - Écrire dans l'agenda passe par le pre-flight (`preflight open --action agenda`, `agenda confirm`, puis l'écriture).
 - **Accepter, répondre « provisoire » ou créer engage le titulaire** : jamais sans mandat qui porte l'engagement.
   Décliner ne l'engage pas, sauf contre une décision qu'il a dite.
-- Ce qu'il tranche d'une réunion se trace (`agenda decision`, avec sa parole). Ne pas répondre est une décision, pas un oubli.
+- Ce qu'il tranche d'une réunion se trace (`agenda decision`, avec sa parole). Ne pas répondre est une décision, pas un oubli. Une réunion que l'organisateur annule ou déplace par message : la noter aussitôt, `visum agenda decision ID --decision called_off --reason "…"` ; c'est ta note, pas sa décision.
 
 ## Mandats
 

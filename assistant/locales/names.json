@@ -1429,7 +1429,8 @@
   "proches": "closest",
   "noms_proches": "similar_names",
   "automatiques_autres": "more_automated_senders",
-  "rendez_vous_a_deux": "next_one_to_one"
+  "rendez_vous_a_deux": "next_one_to_one",
+  "annulee_organisateur": "called_off"
  },
  "options": {
   "--a-sec": "--dry-run",
@@ -1888,6 +1889,7 @@
   "vous": "formal_address",
   "vu_par_signe": "seen_by_signed",
   "engagement_accord_requis": "owner_agreement_required",
-  "journal": "log"
+  "journal": "log",
+  "annulee_organisateur": "called_off"
  }
 }
