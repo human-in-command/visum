@@ -2136,5 +2136,8 @@
   "cmd.proposition abandonner": "range un brouillon qui n'a plus lieu d'être (rien ne part, sans accord)",
   "arg.proposition abandonner.messages": "ce que deviennent ses messages (défaut : de nouveau à traiter)",
   "arg.proposition abandonner.raison": "pourquoi, gardé dans l'historique",
-  "arg.proposition lister.toutes": "avec les entrées du registre qui ne proposent rien"
+  "arg.proposition lister.toutes": "avec les entrées du registre qui ne proposent rien",
+  "msg.services_sans_reponse.next": "répondre, ou dire qu'aucune réponse n'est à faire : `{prog} message qualify {id} --no-reply`",
+  "msg.services_etat.no_reply_closes": "--no-reply ferme le message : omettre --status, ou donner `closed`",
+  "arg.message qualifier.sans-reponse": "aucune réponse à faire : le fermer, et ne jamais le lister comme fermé sans réponse"
 }
