@@ -1,5 +1,5 @@
 """Messages put away while nobody answered: closed lately, with a ticket noted, and nothing from the owner since in the
-conversation. Dates, states and what the agent declared; no word is read. Reading only.
+conversation; not when a follow-up is declared, the agent has it in hand. Dates, states and what the agent declared; no word is read. Reading only.
 
 Shown once a day, at the first checkpoint, one line per conversation, until someone answers, the week is over, or the
 agent says that no answer is needed (`message qualify ID --no-reply`).
@@ -36,6 +36,9 @@ SQL = """SELECT m.id, m.canal_id, m.recu_le, m.auteur_nom, c.titre, """ + _TICKE
                       x.retiree_le IS NULL)
       AND NOT EXISTS (SELECT 1 FROM message d JOIN message_statut n ON n.message_id=d.id WHERE d.canal_id=m.canal_id AND
                       d.recu_le>=m.recu_le AND n.raison LIKE '""" + RAISON + """%')
+      AND NOT EXISTS (SELECT 1 FROM message d WHERE d.canal_id=m.canal_id AND d.recu_le>=m.recu_le AND d.echeance_relance
+                      IS NOT NULL AND (SELECT h.apres FROM historique h WHERE h.table_nom='message' AND h.ligne_id=d.id
+                      AND h.champ='suite' ORDER BY h.id DESC LIMIT 1) IS NOT NULL)
     ORDER BY m.recu_le, m.id"""
 
 

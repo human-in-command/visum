@@ -167,6 +167,17 @@ class TestEcran(unittest.TestCase):
         self.assertTrue(lignes[0].startswith("4 "))
         self.assertTrue(any(l.startswith(" ! #30") for l in lignes))
 
+    def test_what_the_agent_must_see_is_on_the_screen(self):
+        vue = se.vue_conversations(PAIRES, CANAUX, 50, MAINTENANT)
+        vue["a_traiter"][0]["a_noter"] = ["draft note"]
+        vue["suites"] = [{"message_id": 7, "titre": "T", "a_faire": "call back", "ticket": "X-1",
+                          "relance_paris": "2026-12-10T09:00+01:00", "suite": "settle it"}]
+        vue["clos_sans_reponse"] = [{"message_id": 8, "titre": "U", "ticket": "X-2", "recu_paris": "2026-12-09T09:00+01:00",
+                                     "suite": "answer it"}]
+        ecran = "\n".join(se.texte_a_traiter(vue, MAINTENANT))
+        for attendu in ("→ draft note", "#7", "call back", "X-1", "→ settle it", "#8", "X-2", "→ answer it"):
+            self.assertIn(attendu, ecran)
+
     def test_generic_rendering_kept_for_the_other_views(self):
         self.assertIsNone(se.texte_a_traiter({"messages": [], "total": 0}, MAINTENANT))
         self.assertIsNone(se.texte_a_traiter({"pourquoi": []}, MAINTENANT))
