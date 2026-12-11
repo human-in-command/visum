@@ -198,13 +198,18 @@ def cmd_mode_voir(con, args, ctx):
 
 
 def cmd_mode_matrice(con, args, ctx):
+    from . import services_groupe
     lignes = depot.tous(con, """
       SELECT m.id, m.envoi, m.marque, m.texte_marque, m.mandat_id, m.mandat_titre, m.defaut_systeme,
-             c.titre AS canal, m.canal_type, p.nom AS personne, g.slug AS groupe, s.slug AS sujet
+             c.titre AS canal, m.canal_type, p.nom AS personne, g.slug AS groupe, m.groupe_id,
+             s.slug AS sujet
       FROM v_matrice m LEFT JOIN canal c ON c.id=m.canal_id LEFT JOIN personne p ON p.id=m.personne_id
       LEFT JOIN groupe g ON g.id=m.groupe_id LEFT JOIN sujet s ON s.id=m.sujet_id
       WHERE m.mandat_id IS NULL OR m.mandat_id NOT IN
         (SELECT id FROM mandat WHERE expire_le IS NOT NULL AND expire_le<=?) ORDER BY m.id""", (ctx.maintenant(),))
+    services_groupe.avec_membres(con, lignes)
+    for l in lignes:
+        l.pop("groupe_id")
     return {"lignes": lignes, "total": len(lignes),
             "defaut_si_aucune_regle": {"envoi": "proposition", "marque": regles.marque_defaut()}}
 
@@ -345,10 +350,17 @@ def _mandat(con, mid):
     return m
 
 
+def _lignes_mandat(con, mid):
+    """The lines of a mandate, with who is in the group of each one that names a group."""
+    from . import services_groupe
+    return services_groupe.avec_membres(
+        con, depot.tous(con, "SELECT * FROM regle_mode WHERE mandat_id=? ORDER BY id", (mid,)))
+
+
 def _mandat_complet(con, mid):
     m = _mandat(con, mid)
     m["expire_paris"] = temps.heure_locale(m["expire_le"]) if m.get("expire_le") else None
-    m["lignes"] = depot.tous(con, "SELECT * FROM regle_mode WHERE mandat_id=? ORDER BY id", (mid,))
+    m["lignes"] = _lignes_mandat(con, mid)
     m["etats"] = depot.tous(con, "SELECT etat, le, par, raison, parole_id FROM mandat_etat WHERE mandat_id=? "
                                  "ORDER BY id", (mid,))
     return m
@@ -415,7 +427,7 @@ def cmd_mandat_lister(con, args, ctx):
             if not args.get("tous"):
                 continue
         m["expire_paris"] = temps.heure_locale(m["expire_le"]) if m.get("expire_le") else None
-        m["lignes"] = depot.tous(con, "SELECT * FROM regle_mode WHERE mandat_id=? ORDER BY id", (m["id"],))
+        m["lignes"] = _lignes_mandat(con, m["id"])
         if m["etat"] == "actif":
             rev = _derniere_revue(con, m)
             m["derniere_revue"] = rev

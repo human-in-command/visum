@@ -112,7 +112,9 @@
   "verifier": "verify",
   "voir": "show",
   "vus": "seen",
-  "rattacher": "attach"
+  "rattacher": "attach",
+  "groupe": "group",
+  "membre": "member"
  },
  "enum_keys": {
   "action": "action",
