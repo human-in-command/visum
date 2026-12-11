@@ -113,6 +113,7 @@ def renouveler(jeton, poster=_poster_oauth):
         "grant_type": "refresh_token", "client_id": env["CLIENT_ID"],
         "refresh_token": jeton["refresh_token"], "scope": jeton.get("scope") or SCOPES_DEFAUT})
     if statut != 200:
+        coffre.noter_refus(PROVIDER, jeton, r.get("error"))
         raise ErreurAuth(i18n.t("msg.m365_auth.refresh_refused", detail=message_erreur_oauth(r)), statut=statut)
     return jeton_depuis_reponse(r, jeton)
 
@@ -157,7 +158,9 @@ def droits(maintenant=None):
     expire_le = _iso_utc(exp) if isinstance(exp, (int, float)) else None
     renouvelable = bool(jeton.get("refresh_token"))
     valide = bool(jeton.get("access_token")) and (not jeton_expire(jeton, maintenant) or renouvelable)
-    erreur = None
-    if not valide:
+    erreur = coffre.texte_refus(PROVIDER, jeton)
+    if erreur:
+        valide = False
+    elif not valide:
         erreur = i18n.t("msg.m365_auth.token_expired") if jeton.get("access_token") else i18n.t("msg.m365_auth.token_empty")
     return {"valide": valide, "expire_le": expire_le, "scopes": scopes, "erreur": erreur}

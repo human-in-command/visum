@@ -25,7 +25,8 @@ import os
 import sqlite3
 from datetime import datetime, timezone
 
-from . import plateforme
+from . import i18n, plateforme
+from .noyau import temps
 
 PROVIDERS = ("m365", "gmail", "imap")
 NATURES = ("jeton", "app")
@@ -181,6 +182,30 @@ def ecrire(provider, nature, valeur, source="connexion", compte=None):
                    ON CONFLICT(provider, compte, nature)
                    DO UPDATE SET valeur=excluded.valeur, source=excluded.source, maj_le=excluded.maj_le""",
                 (p, c, n, texte, source, maintenant, maintenant))
+
+
+REFUS_DEFINITIFS = ("invalid_grant", "interaction_required")    # OAuth: only the owner's login gets out of these
+
+
+def noter_refus(provider, jeton, erreur):
+    """The provider refused for good to renew `jeton`: keep the date with it (`refuse_le`), so that the state of the
+    connection tells it without a call. A new token does not carry it. Never hides the failure that brings here."""
+    if erreur not in REFUS_DEFINITIFS:
+        return
+    try:
+        en_base = lire(provider, "jeton")
+        if en_base and not en_base.get("refuse_le") and en_base.get("refresh_token") == jeton.get("refresh_token"):
+            ecrire(provider, "jeton", dict(en_base, refuse_le=_maintenant()), source="refus")
+    except (sqlite3.Error, CoffreAbsent):
+        pass
+
+
+def texte_refus(provider, jeton):
+    """What to say of a refused connection, with the command that renews it; None when it is not refused."""
+    if not jeton.get("refuse_le"):
+        return None
+    cible = "--account %s" % compte_courant() if compte_courant() else "--connector %s" % provider
+    return i18n.m("msg.coffre.connection_refused", le=temps.heure_locale(jeton["refuse_le"]), cible=cible)
 
 
 def fusionner_app(provider, valeurs, compte=None):

@@ -107,6 +107,7 @@ def renouveler(jeton, poster=None):
         "grant_type": "refresh_token", "client_id": env["CLIENT_ID"], "client_secret": env["CLIENT_SECRET"],
         "refresh_token": jeton["refresh_token"]})
     if statut != 200 or not r.get("access_token"):
+        coffre.noter_refus(PROVIDER, jeton, r.get("error"))
         raise ErreurAuth(i18n.m("msg.gmail_auth.renewal_refused", detail=message_erreur_oauth(r)), statut=statut)
     return jeton_depuis_reponse(r, jeton)
 
@@ -147,9 +148,11 @@ def droits(maintenant=None):
     expire_le = datetime.fromtimestamp(exp, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") \
         if isinstance(exp, (int, float)) else None
     valide = bool(jeton.get("access_token")) and (not jeton_expire(jeton, maintenant) or bool(jeton.get("refresh_token")))
+    refus = coffre.texte_refus(PROVIDER, jeton)
+    valide = valide and not refus
     agenda_ok = a_scope_agenda(jeton)
     res = {"valide": valide, "expire_le": expire_le, "scopes": scopes, "agenda_actif": agenda_ok,
-           "erreur": None if valide else i18n.t("msg.gmail_auth.expired_no_refresh")}
+           "erreur": None if valide else refus or i18n.t("msg.gmail_auth.expired_no_refresh")}
     if valide and not agenda_ok:
         res["avertissement"] = i18n.m("msg.gmail_auth.calendar_scope_missing")
     return res

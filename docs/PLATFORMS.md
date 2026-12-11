@@ -101,7 +101,7 @@ The installer is idempotent: re-running it reapplies ACLs and recreates the task
 
 1. Run `visum connection --settings` and type `TENANT_ID=…` and `CLIENT_ID=…` (obtained through a secure channel; input is hidden), then an empty line. They are stored in the database, never in a file.
 2. Run `visum connection` (Windows: `bin\visum.cmd connection`): prints a URL (`https://microsoft.com/devicelogin`) and a code to enter in a browser with the account holder's account; waits up to 15 minutes and stores the token in the database.
-3. Run `visum connection --state`: validity, expiration, granted scopes, and the names of the stored settings (reads the database, no network call).
+3. Run `visum connection --state`: validity, expiration, granted scopes, and the names of the stored settings (reads the database, no network call; a connection the provider refused to renew is told as such, with the command to log in again).
 
 Sign-in requests a **fixed** list of scopes (`auth.SCOPES_CONNEXION`): `SCOPES_DEFAUT` plus `Calendars.ReadWrite` and `Mail.ReadWrite`, nothing more (corporate tenants often disable user consent: any scope outside admin consent blocks sign-in). Access tokens, refresh tokens, and device codes are never printed or returned; a Microsoft refusal returns its `AADSTS…` code and message.
 The token refreshes automatically afterward; if it expires permanently, re-run `visum connection`.

@@ -2217,5 +2217,6 @@
   "msg.agenda.decision_annulee_organisateur": "CANCELLED or moved by the organizer",
   "msg.agenda.called_off": "this meeting is noted as: {label}{reason} ({ref}). No answer may leave. If it is on after all, note what the owner says of it",
   "msg.services_agenda.called_off_is_a_note": "called_off is a fact the agent notes, not a decision of the owner: without --approval nor --source. What the owner decides is another choice (skip_without_reply, declining…)",
-  "msg.services_agenda.effect_called_off": "your note: not a decision of the owner; no answer to the invitation may leave while it holds"
+  "msg.services_agenda.effect_called_off": "your note: not a decision of the owner; no answer to the invitation may leave while it holds",
+  "msg.coffre.connection_refused": "connection refused by the provider since {le}: the owner must log in again with `{prog} connection {cible}`"
 }

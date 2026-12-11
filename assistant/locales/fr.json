@@ -2217,5 +2217,6 @@
   "msg.agenda.decision_annulee_organisateur": "ANNULÉE ou déplacée par l'organisateur",
   "msg.agenda.called_off": "cette réunion est notée : {label}{reason} ({ref}). Aucune réponse ne doit partir. Si elle a lieu quand même, noter ce que le titulaire en dit",
   "msg.services_agenda.called_off_is_a_note": "called_off est un fait que l'agent note, pas une décision du titulaire : sans --approval ni --source. Ce que le titulaire décide est un autre choix (skip_without_reply, declining…)",
-  "msg.services_agenda.effect_called_off": "ta note : pas une décision du titulaire ; aucune réponse à l'invitation ne part tant qu'elle tient"
+  "msg.services_agenda.effect_called_off": "ta note : pas une décision du titulaire ; aucune réponse à l'invitation ne part tant qu'elle tient",
+  "msg.coffre.connection_refused": "connexion refusée par le fournisseur depuis le {le} : le titulaire doit se reconnecter avec `{prog} connection {cible}`"
 }
