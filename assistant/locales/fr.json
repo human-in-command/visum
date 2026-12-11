@@ -2128,5 +2128,7 @@
   "arg.groupe membre.parole": "l'accord du titulaire : où et quand il l'a dit",
   "cmd.groupe lister": "les groupes et qui est dedans",
   "cmd.groupe voir": "un groupe : qui est dedans, les mandats et règles qui s'en servent, sa trace",
-  "arg.groupe voir.ref": "le groupe (id ou slug)"
+  "arg.groupe voir.ref": "le groupe (id ou slug)",
+  "msg.services_etat.quoted": "{n} mots cités, déjà dans le message {source}. Tout le texte : `{prog} message show {id} --full`",
+  "arg.message voir.entier": "tout le texte, avec l'historique cité d'un mail"
 }

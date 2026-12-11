@@ -1378,7 +1378,8 @@
   "derniers_messages": "recent_messages",
   "reste_a_faire": "what_is_left",
   "autre_rule_id": "other_rule_id",
-  "rendez_vous_en_jeu": "meeting_at_stake"
+  "rendez_vous_en_jeu": "meeting_at_stake",
+  "cite": "quoted"
  },
  "options": {
   "--a-sec": "--dry-run",
@@ -1550,7 +1551,8 @@
   "--a-trier": "--to-sort",
   "--citation": "--quote",
   "--vider": "--clear",
-  "--type-discussion": "--conversation-type"
+  "--type-discussion": "--conversation-type",
+  "--entier": "--full"
  },
  "values": {
   "consigne": "instruction",
