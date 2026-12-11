@@ -17,7 +17,6 @@ from . import passages, temps
 
 MAX_CHARS = 1500            # texte d'un document tronqué ici (le modèle coupe de toute façon à 512 jetons)
 MIN_UTILE = 8               # moins de caractères alphanumériques : non indexé
-RRF_K = 60
 
 # Modèles connus : préfixes de tâche (le modèle e5 en exige ; MiniLM aucun), fichier ONNX, dimension.
 MODELES = {
@@ -53,7 +52,7 @@ def tronquer(texte, n=MAX_CHARS):
 
 
 def caracteres_utiles(texte):
-    return sum(1 for c in texte or "" if c.isalnum())
+    return sum(map(str.isalnum, texte or ""))
 
 
 def hash_texte(texte):
@@ -99,10 +98,19 @@ def texte_entier(doc):
     return " ".join(x for x in (doc["titre"], doc["corps"]) if x) or doc["texte"]
 
 
+_BANDEAU = re.compile(r"\b(\w{6,})BannerStart\b.*?\b\1BannerEnd\b", re.DOTALL)
+
+
+def sans_bandeau(texte):
+    """A text without the security banner a mail filter puts in the mails from outside: what stands between its own two
+    marks, and nothing else (pur)."""
+    return _BANDEAU.sub("", texte) if texte and "BannerStart" in texte else texte
+
+
 def doc_message(m, n=MAX_CHARS):
     """m : objet, corps_texte. L'émetteur n'entre pas dans le texte (il vit dans les métadonnées du résultat)."""
-    return document("message", m["id"], [_g(m, "objet"), (_g(m, "corps_texte") or "")[:3 * n]], n, _g(m, "objet"),
-                    _g(m, "corps_texte"))
+    corps = sans_bandeau(_g(m, "corps_texte") or "")
+    return document("message", m["id"], [_g(m, "objet"), corps[:3 * n]], n, _g(m, "objet"), corps)
 
 
 GLOSE_RELATION = {"parent_de": ("parent (père, mère, famille) de", "enfant (famille) de"),  # fr-data
@@ -207,6 +215,27 @@ def doc_proposition(x, n=MAX_CHARS):
     """x: id, destinataires, texte: what was proposed to whom, sent or not."""
     return document("proposition", x["id"], [_g(x, "destinataires"), _g(x, "texte")], n, _g(x, "destinataires"),
                     _g(x, "texte"))
+
+
+def _memes_mots(a, b):
+    return 2 * len(a & b) >= len(a | b) > 0
+
+
+def dernieres_versions(propositions):
+    """The proposals to search, in order, only one of the versions of a same text: the one sent, or else the last; one
+    made after the sending is a new text (pur). Two are versions of one another in the same conversation, when they
+    answer the same message or share at least half of their words. x: id, canal_id, message_id, texte, envoyee."""
+    groupes = []                    # [proposal kept, its words]
+    for x in sorted(propositions, key=lambda x: x["id"]):
+        mots = frozenset(re.findall(r"\w+", (x["texte"] or "").lower()))
+        for g in reversed(groupes):
+            if not g[0]["envoyee"] and g[0]["canal_id"] == x["canal_id"] and (
+                    (x["message_id"] is not None and x["message_id"] == g[0]["message_id"]) or _memes_mots(mots, g[1])):
+                g[:] = [x, mots]
+                break
+        else:
+            groupes.append([x, mots])
+    return [g[0] for g in groupes]
 
 
 def doc_evenement(e, n=MAX_CHARS):
@@ -370,24 +399,13 @@ def produit_scalaire(a, b):
     return math.sumprod(a, b)
 
 
-def classer(requete, candidats, limite, facteur=None):
-    """candidats : itérable de (cle, octets) ; rend [(score, cle)] décroissant, au plus `limite`. `facteur` : cle -> coefficient
-    appliqué au cosinus avant le tri (déclassement : 0,5 pour un message d'automate)."""
-    return heapq.nlargest(limite, ((produit_scalaire(requete, depuis_octets(b)) * (facteur(cle) if facteur else 1.0), cle)
-                                   for cle, b in candidats), key=lambda x: x[0])
-
-
-def meilleurs(requete, lignes):
-    """The best of each object (pur). `lignes`: (key, rank of the passage or None for the head, bytes of the vector).
-    Returns ({key: best cosine}, {key: rank of its best passage})."""
-    scores, rangs, vus = {}, {}, {}
+def cosinus(requete, lignes):
+    """{key: {rank: cosine}}: how close each passage of each object is to the question (pur). `lignes`: (key, rank of the
+    passage or None for the head, bytes of the vector)."""
+    sortie = {}
     for cle, rang, octets in lignes:
-        s = produit_scalaire(requete, depuis_octets(octets))
-        if s > scores.get(cle, -2.0):
-            scores[cle] = s
-        if rang is not None and s > vus.get(cle, -2.0):
-            vus[cle], rangs[cle] = s, rang
-    return scores, rangs
+        sortie.setdefault(cle, {})[rang] = produit_scalaire(requete, depuis_octets(octets))
+    return sortie
 
 
 def ordonner(scores, limite, facteur=None):
@@ -399,68 +417,98 @@ def ordonner(scores, limite, facteur=None):
 FACTEUR_AUTOMATE = 0.5
 
 
-def deprioriser(cles, automates):
-    """Liste de clés (classement lexical) où les clés `automates` passent après les autres, ordre relatif conservé."""
-    return [c for c in cles if c not in automates] + [c for c in cles if c in automates]
+# fr-data: words that say nothing of what is looked for, without accents, French and English
+MOTS_VIDES = frozenset("""
+avec dans pour dont plus sont cette cela nous vous elle leur mais que qui quoi les des une est pas sur par aux ces ses mes
+nos son ont ete etait avait avoir etre fait faire moi toi lui eux tout tous toute toutes alors donc ils elles on je tu il
+le la un de du et ou en au se sa ma ta ne si ce comment quand quel quelle quels quelles
+the and for that this with from have will your about what when where who which was were are is it of to in on at by an as be
+do does did has had not""".split())
+MAX_MOTS = 24
 
 
-def fusion_rrf(classements, k=RRF_K, poids=None):
-    """Reciprocal rank fusion. classements : listes de clés (meilleure d'abord). Rend [(cle, score)] décroissant ;
-    à égalité, l'ordre d'apparition (le premier classement prime)."""
-    poids = poids or [1.0] * len(classements)
-    score, ordre = {}, {}
-    for c, w in zip(classements, poids):
-        for rang, cle in enumerate(c, 1):
-            score[cle] = score.get(cle, 0.0) + w / (k + rang)
-            ordre.setdefault(cle, len(ordre))
-    return sorted(score.items(), key=lambda x: (-x[1], ordre[x[0]]))
+def sans_accent(texte):
+    t = (texte or "").lower()
+    return t if t.isascii() else re.sub("[\u0300-\u036f]+", "", unicodedata.normalize("NFD", t))
 
 
-MOTS_VIDES = {"avec", "dans", "pour", "dont", "plus", "sont", "cette", "cela", "nous", "vous", "elle", "leur", "mais",
-              "that", "this", "with", "from", "have", "will", "your", "about", "what", "when", "where"}
-
-
-def mots_utiles(texte, maximum=8):
-    """Mots utiles (≥ 4 caractères, sans mots vides, sans doublon) d'un texte libre."""
+def mots_utiles(texte, maximum=MAX_MOTS):
+    """The words of a question that count (pur): no accent, no empty word, no plural mark, each once. A word of two
+    letters counts when it is a number or written in capitals."""
     sortie = []
     for w in re.findall(r"\w+", texte or "", flags=re.UNICODE):
-        if len(w) >= 4 and w.lower() not in MOTS_VIDES and w.lower() not in [x.lower() for x in sortie]:
-            sortie.append(w)
+        m = sans_accent(w)
+        sigle = len(w) > 1 and w.isupper() and not texte.isupper()             # "IT" is not "it"
+        if len(m) < 2 or (not sigle and (m in MOTS_VIDES or (len(m) == 2 and not w.isdigit()))):
+            continue
+        m = m[:-1] if len(m) > 4 and m[-1] in "sx" else m
+        if m not in sortie:
+            sortie.append(m)
     return sortie[:maximum]
 
 
-def requete_lexicale(texte, maximum=8):
-    """Mots utiles d'un texte libre, pour une requête FTS5 OU."""
-    return " OR ".join('"%s"' % w for w in mots_utiles(texte, maximum))
+def _entier(mot):
+    """A short word is looked for as it is; a longer one, by its beginning (its plural, its feminine)."""
+    return len(mot) < 4
 
 
-def _racine(mot):
-    """Mot sans accent, en minuscules, réduit à ses 5 premières lettres s'il en a 6 ou plus (famille/familial, canada/canadien)."""
-    m = unicodedata.normalize("NFD", mot.lower())
-    m = "".join(c for c in m if not unicodedata.combining(c))
-    return m[:5] if len(m) >= 6 else m
+def requete_lexicale(mots):
+    """The FTS5 query of these words, any of them (pur)."""
+    return " OR ".join('"%s"%s' % (m, "" if _entier(m) else "*") for m in mots)
 
 
-def classer_lexical(mots, documents, limite, k1=1.2, b=0.75):
-    """Classement lexical (BM25 simplifié, mots à la racine) des fiches. mots : mots de la requête ; documents : [(cle, texte)] ;
-    rend les clés (meilleure d'abord) des documents qui contiennent au moins un mot, au plus `limite`. Pur, sans index."""
-    racines = [r for r in dict.fromkeys(_racine(w) for w in mots) if r]
-    if not racines or not documents:
-        return []
-    freqs, longueurs = [], []
-    for _, texte in documents:
-        toks = [_racine(t) for t in re.findall(r"\w+", texte or "", flags=re.UNICODE)]
-        longueurs.append(len(toks))
-        freqs.append({r: toks.count(r) for r in racines if r in toks})
-    n = len(documents)
-    moyenne = (sum(longueurs) / n) or 1.0
-    idf = {r: math.log(1 + (n - sum(1 for f in freqs if r in f) + 0.5) / (sum(1 for f in freqs if r in f) + 0.5)) for r in racines}
-    scores = []
-    for i, f in enumerate(freqs):
-        if f:
-            sc = sum(idf[r] * tf * (k1 + 1) / (tf + k1 * (1 - b + b * longueurs[i] / moyenne)) for r, tf in f.items())
-            scores.append((-sc, i))
-    return [documents[i][0] for _, i in sorted(scores)[:limite]]
+def poids_des_mots(nombres, total):
+    """{word: weight} from {word: how many messages hold it} (pur): a rare word counts, an ordinary one hardly does."""
+    return {m: math.log(1 + total / (1 + n)) for m, n in nombres.items()}
+
+
+class Mots:
+    """The words of a question and what each weighs; `part(texte)`: the share of that weight a text holds, from 0 to 1."""
+
+    def __init__(self, poids):
+        self.total = sum(poids.values())
+        self.poids = [(m, re.compile(r"\b%s%s" % (re.escape(m), r"\b" if _entier(m) else "")), w) for m, w in poids.items()]
+
+    def part(self, texte):
+        if not self.total:
+            return 0.0
+        t = sans_accent(texte)
+        return sum(w for m, motif, w in self.poids if m in t and motif.search(t)) / self.total
+
+
+POIDS_MOTS = 1.0            # what all the words of the question are worth together: as much as the best cosine
+
+
+def echelle(valeurs):
+    """(low, high) of the cosines of a question (pur): its median and its best. The model keeps them all in a narrow
+    band, so a cosine means something only next to the others."""
+    if not valeurs:
+        return 0.0, 1.0
+    v = sorted(valeurs)
+    return v[len(v) // 2], v[-1]
+
+
+def a_l_echelle(cosinus_, echelle_):
+    """A cosine brought between 0 (the median of the question, or less) and 1 (its best) (pur)."""
+    bas, haut = echelle_
+    return max(0.0, (cosinus_ - bas) / (haut - bas)) if haut > bas else 0.0
+
+
+def noter(cosinus_, textes, mots, echelle_):
+    """(score, rank of the passage to show) of an object (pur): its best passage, by what it means and the words it holds.
+    `cosinus_`: {rank or None: cosine}; `textes`: {rank or None: text}. The words of a head count only when it has no
+    passage: a long text holds many words, close to nothing."""
+    cles = set(cosinus_) | set(textes)
+    seul = not any(k is not None for k in cles)
+    notes = {}
+    for k in cles:
+        c = cosinus_.get(k, cosinus_.get(None))         # a passage without a vector yet: that of the head
+        sens = a_l_echelle(c, echelle_) if c is not None else 0.0
+        notes[k] = sens + (POIDS_MOTS * mots.part(textes.get(k, "")) if k is not None or seul else 0.0)
+    if not notes:
+        return 0.0, None
+    rangs = [k for k in notes if k is not None]
+    return max(notes.values()), max(rangs, key=lambda k: (notes[k], -k)) if rangs else None
 
 
 # ---------------------------------------------------------------- couverture locale
