@@ -4,7 +4,7 @@ import unittest
 from unittest import mock
 
 from assistant import i18n, services_vues
-from assistant.noyau import vues
+from assistant.noyau import agenda, conversations, vues
 
 
 class TestCut(unittest.TestCase):
@@ -43,6 +43,16 @@ class TestMeeting(unittest.TestCase):
         self.assertEqual(vues.ordre_presents([4, 7], None, {}), [4, 7])
 
 
+class TestAwaiting(unittest.TestCase):
+    def test_the_answer_to_an_invitation_awaits_nothing(self):
+        def mot(canal, **kw):
+            return dict({"canal_id": canal, "titre": "t", "canal_type": "conversation_mail", "emetteur": "titulaire",
+                         "recu_le": "2026-12-10T09:00:00Z"}, **kw)
+        vus = conversations.attente_reponse([mot(1), mot(2, meeting_response="accepted")], "2026-12-01T00:00:00Z",
+                                            "2026-12-11T09:00:00Z")
+        self.assertEqual([x["conversation"] for x in vus], [1])
+
+
 class TestScreen(unittest.TestCase):
     def setUp(self):
         self._env = mock.patch.dict(os.environ, {"VISUM_LANG": "en", "ASSISTANT_CONF": "/nonexistent/visum.ini"})
@@ -60,6 +70,22 @@ class TestScreen(unittest.TestCase):
                         "organisateur": "Nadia", "toute_journee": False, "annule": True}],
             "points": [], "dossiers": [], "aussi": [], "regles": []}, None)
         self.assertEqual(lignes, ["Collected: demo 11/12 09:00", "── Meetings today", "   10:00-11:00 Budget · Nadia · CANCELLED"])
+
+    def test_a_meeting_the_owner_will_not_attend(self):
+        e = {"id": 5, "debut_paris": "2026-12-11T10:00+01:00", "fin_paris": "2026-12-11T11:00+01:00", "sujet": "Budget",
+             "organisateur": "Nadia", "toute_journee": False, "annule": False,
+             "decision": {"decision": "je_decline", "libelle": "declined", "source": "assistant", "raison": "put off"}}
+        lignes = services_vues.texte({"vue": "today", "derniere_collecte": [], "agenda": [e], "points": [], "aussi": [],
+                                      "attente": [{"conversation": 7, "titre": "Order", "le": "2026-12-10T10:00+01:00"}],
+                                      "regles": []}, None)
+        self.assertIn("declined — put off (noted by the agent)", lignes[2])
+        self.assertIn("   #7 Order · 10/12 10:00", lignes)
+
+    def test_who_will_not_be_there(self):
+        for decision, attendu in (("je_decline", True), ("je_n_y_vais_pas_sans_repondre", True), ("j_y_vais", False),
+                                  ("a_decider", False)):
+            self.assertIs(agenda.sans_le_titulaire({"decision": decision}), attendu)
+        self.assertFalse(agenda.sans_le_titulaire(None))
 
     def test_a_meeting(self):
         lignes = services_vues.texte({

@@ -2,6 +2,7 @@
 
 POINTS = 8                  # open points of the day
 LISTE = 3                   # of each shorter list
+ATTENTE = 5                 # conversations where the owner waits for the others, the latest
 REUNIONS = 12               # meetings of the day
 REGLES = 5
 PERSONNES = 6               # people whose exchanges a meeting shows

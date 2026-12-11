@@ -57,14 +57,27 @@ def _agenda(con, maintenant):
     """The meetings of the day that are not over yet, the cancelled ones too."""
     debut, fin = se.bornes_jour_paris(maintenant)
     evs = sa.evenements_fenetre(con, maintenant, fin, annules=True)
-    heurts = {}
-    for c in ag.conflits([e for e in evs if not e["annule"]], sa.paires_liees(con)):
+    decisions, heurts = sa.decisions_en_cours(con), {}
+    prises = {e["id"]: ag.decision_courante(e, decisions) for e in evs}
+    for c in ag.conflits([e for e in evs if not ag.sans_le_titulaire(prises[e["id"]])], sa.paires_liees(con)):
         heurts.setdefault(c["a"]["id"], []).append(c["b"]["id"])
         heurts.setdefault(c["b"]["id"], []).append(c["a"]["id"])
     return [{"id": e["id"], "debut_paris": p(e["debut"]), "fin_paris": p(e["fin"]), "sujet": e["sujet"],
              "organisateur": e["organisateur_nom"], "toute_journee": bool(e["toute_journee"]), "annule": bool(e["annule"]),
              **({"bloc": True} if e["bloc"] else {}),
+             **({"decision": _decision(prises[e["id"]])} if prises[e["id"]] else {}),
              **({"en_conflit_avec": heurts[e["id"]]} if e["id"] in heurts else {})} for e in evs]
+
+
+def _decision(d):
+    """What was decided about a meeting, why, and whether it is only a note of the agent."""
+    return {"decision": d["decision"], "libelle": ag.LIBELLES_DECISION[d["decision"]], "source": d["source"],
+            **({"raison": d["raison"]} if d["raison"] else {})}
+
+
+def _dit(d):
+    return " — ".join(x for x in (d["libelle"], d.get("raison")) if x) + (
+        " (%s)" % _t("agent_note") if d["source"] != "dit_titulaire" else "")
 
 
 def _suite_notee(con, ids):
@@ -106,7 +119,8 @@ def vue_jour(con, ctx):
                              dossiers=depot.tous(con, se.SQL_DOSSIERS_ATTENTE))
     ouverts = [c for nom in (conv.A_TRAITER, conv.PREMIERS_CONTACTS, conv.A_CONFIRMER) for c in v[nom]]
     points, reste = pur.couper(ouverts, pur.POINTS)
-    attente = se.a_traiter(con, {"attente_reponse": True}, ctx)["total"]
+    attente = [{"conversation": x["conversation"], "titre": x["titre"], "le": x["dernier_paris"]}
+               for x in reversed(se.a_traiter(con, {"attente_reponse": True}, ctx)["attente_reponse"])]
     brouillons = depot.un(con, "SELECT COUNT(*) AS n FROM proposition WHERE etat='ouverte' AND action='propose'")["n"]
     dossiers = depot.un(con, "SELECT COUNT(*) AS n FROM dossier WHERE etat IN ('ouvert','attente_titulaire','attente_tiers')")["n"]
     lire = v["conversations"][conv.A_LIRE]
@@ -117,7 +131,8 @@ def vue_jour(con, ctx):
             **_liste("dossiers", "dossiers_autres", v["dossiers"], "more_cases"),
             **_liste("suites", "suites_autres", services_suite.vue(con, maintenant), "more_follow_ups"),
             **_liste("clos_sans_reponse", "clos_autres", services_sans_reponse.vue(con, maintenant), "more_closed"),
-            "aussi": [_t(cle, n=n) for cle, n in (("awaiting", attente), ("drafts", brouillons), ("cases", dossiers),
+            **_liste("attente", "attente_autres", attente, "more_awaiting", pur.ATTENTE),
+            "aussi": [_t(cle, n=n) for cle, n in (("drafts", brouillons), ("cases", dossiers),
                                                    ("to_read", lire)) if n],
             **_regles(con, ctx, "resuming", sb.situation(con))}
 
@@ -215,6 +230,7 @@ def _texte_jour(d):
     for e in d.get("agenda", ()):
         notes = [] if e.get("bloc") else [e["organisateur"] or "-"]
         notes += [_t("cancelled")] if e["annule"] else []
+        notes += [_dit(e["decision"])] if e.get("decision") else []
         notes += [_t("conflict", ids=", ".join(map(str, e["en_conflit_avec"])))] if e.get("en_conflit_avec") else []
         notes += [] if e.get("bloc") or e["annule"] else [_t("prepare", id=e["id"])]
         quand = _t("all_day") if e["toute_journee"] else "%s-%s" % (e["debut_paris"][11:16], e["fin_paris"][11:16])
@@ -237,6 +253,8 @@ def _texte_jour(d):
         _section(lignes, cle, ["   #%d %s · %s" % (x["message_id"], x["titre"] or x["auteur"], " · ".join(
             v for v in (x.get("a_faire"), x.get("ticket"), _court(x.get("recu_paris") or x.get("relance_paris"))) if v))
             for x in d.get(cle, ())], d.get(autres))
+    _section(lignes, "attente", ["   #%d %s · %s" % (x["conversation"], x["titre"] or "-", _court(x["le"]))
+                                 for x in d.get("attente", ())], d.get("attente_autres"))
     _section(lignes, "aussi", ["   " + x for x in d["aussi"]])
     _section(lignes, "regles", _lignes_regles(d), d.get("regles_autres"))
     return lignes
@@ -250,7 +268,7 @@ def _texte_reunion(d):
     if e["reponse_titulaire"] and e["reponse_titulaire"] != "organizer":
         lignes.append(_t("owner_answer", reponse=e["reponse_titulaire"]))
     if e["decision"]:
-        lignes.append(_t("owner_decision", decision=e["decision"]["libelle"]))
+        lignes.append(_t("owner_decision", decision=_dit(e["decision"])))
     _section(lignes, "presents", ["   " + ", ".join(x["nom"] + (" (%s)" % i18n.valeur(x["reponse"]) if x.get("reponse") else "")
                                                   for x in d["presents"])] if d["presents"] else [], d.get("presents_autres"))
     qui = []

@@ -1409,7 +1409,9 @@
   "personnes_autres": "more_people",
   "sans_echanges": "no_exchanges",
   "ouverts": "open_messages",
-  "derniere_collecte": "last_collected"
+  "derniere_collecte": "last_collected",
+  "attente": "awaiting",
+  "attente_autres": "more_awaiting_replies"
  },
  "options": {
   "--a-sec": "--dry-run",

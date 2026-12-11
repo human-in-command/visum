@@ -2167,7 +2167,6 @@
   "msg.services_vues.prepare": "`{prog} brief --meeting {id}`",
   "msg.services_vues.several": " ({n} messages)",
   "msg.services_vues.draft": "draft {id} waiting (`{prog} proposal show {id}`)",
-  "msg.services_vues.awaiting": "waiting for others: {n} (`{prog} to-handle --awaiting-reply`)",
   "msg.services_vues.drafts": "drafts waiting: {n} (`{prog} proposal list`)",
   "msg.services_vues.to_read": "to read: {n} (`{prog} to-handle`)",
   "msg.services_vues.more_meetings": "{n} more: `{prog} agenda list`",
@@ -2185,5 +2184,8 @@
   "msg.services_vues.case": "case {id} {titre}",
   "arg.brief.aujourdhui": "what is left to do: today's meetings, the open points, the follow-ups, the rules",
   "arg.brief.reunion": "a meeting (id of `agenda list`): is it on, who is there, the last exchanges, what is open, the rules",
-  "msg.services_vues.cases": "open cases: {n} (`{prog} case list`)"
+  "msg.services_vues.cases": "open cases: {n} (`{prog} case list`)",
+  "msg.services_vues.section_attente": "Waiting for others",
+  "msg.services_vues.more_awaiting": "{n} more: `{prog} to-handle --awaiting-reply`",
+  "msg.services_vues.agent_note": "noted by the agent"
 }
