@@ -529,10 +529,8 @@ def couverture_mandat_auto(con, lot, canal_id, canal_type, pid, sujet_pressenti=
     contexte = {"canal_id": canal_id, "canal_type": canal_type, "sujet_id": None,
                 "interlocuteurs": [{"personne_id": pid, "groupes": _groupes_de(con, lot, pid)}]}
     mode = regles.resoudre_mode(lot["matrice"], contexte)
-    if mode["envoi"] == "auto" and mode["mandat_id"] is not None:
-        return True, []
     sujets = [s["sujet_id"] for s in regles.auto_si_qualifie(lot["matrice"], contexte, sujet_pressenti)]
-    return bool(sujets), sujets
+    return bool(sujets) or (mode["envoi"] == "auto" and mode["mandat_id"] is not None), sujets
 
 
 def couvert_par_mandat_auto(con, lot, canal_id, canal_type, pid):
