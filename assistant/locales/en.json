@@ -2219,7 +2219,7 @@
   "msg.services_agenda.called_off_is_a_note": "called_off is a fact the agent notes, not a decision of the owner: without --approval nor --source. What the owner decides is another choice (skip_without_reply, declining…)",
   "msg.services_agenda.effect_called_off": "your note: not a decision of the owner; no answer to the invitation may leave while it holds",
   "msg.coffre.connection_refused": "connection refused by the provider since {le}: the owner must log in again with `{prog} connection {cible}`",
-  "regles.accord_proposer": "show the owner the text and wait for their agreement: `{prog} propose --message {id}`",
+  "regles.accord_proposer": "show the owner the text and wait for their agreement: `{prog} propose {id}`",
   "regles.accord_proposer_personne": "show the owner the text and wait for their agreement: `{prog} propose`",
   "regles.accord_personne_n_attend": "nobody asked for this message: {suite}",
   "regles.accord_message_clos": "this message is closed, nobody is waiting for an answer: {suite}",

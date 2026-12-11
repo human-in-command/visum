@@ -2219,7 +2219,7 @@
   "msg.services_agenda.called_off_is_a_note": "called_off est un fait que l'agent note, pas une décision du titulaire : sans --approval ni --source. Ce que le titulaire décide est un autre choix (skip_without_reply, declining…)",
   "msg.services_agenda.effect_called_off": "ta note : pas une décision du titulaire ; aucune réponse à l'invitation ne part tant qu'elle tient",
   "msg.coffre.connection_refused": "connexion refusée par le fournisseur depuis le {le} : le titulaire doit se reconnecter avec `{prog} connection {cible}`",
-  "regles.accord_proposer": "montrer le texte au titulaire et attendre son accord : `{prog} propose --message {id}`",
+  "regles.accord_proposer": "montrer le texte au titulaire et attendre son accord : `{prog} propose {id}`",
   "regles.accord_proposer_personne": "montrer le texte au titulaire et attendre son accord : `{prog} propose`",
   "regles.accord_personne_n_attend": "personne n'a sollicité ce message : {suite}",
   "regles.accord_message_clos": "ce message est clos, personne n'attend de réponse : {suite}",
