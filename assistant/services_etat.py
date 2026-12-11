@@ -167,7 +167,8 @@ def mode_message(con, m, canal=None, matrice=None):
         contexte = {"canal_id": m["canal_id"], "canal_type": canal["type"] if canal else None,
                     "sujet_id": m.get("sujet_id") if m.get("sujet_source") == "explicite" else None,
                     "interlocuteurs": [{"personne_id": pid, "groupes": groupes}]}
-        mode = regles.resoudre_mode(matrice, contexte)
+        from .services_regles import en_reponse
+        mode = en_reponse(con, regles.resoudre_mode(matrice, contexte), canal, m)
         parole = None
         if mode.get("mandat_id"):
             ma = depot.un(con, "SELECT parole_id FROM mandat WHERE id=?", (mode["mandat_id"],))

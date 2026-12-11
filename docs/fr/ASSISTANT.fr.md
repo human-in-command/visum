@@ -176,6 +176,7 @@
 ## Mandats
 
 - Une autorisation n'existe que si le titulaire la dit : `visum mandate set … --approval "notes <id>"`.
+- **Un message ne part seul que pour répondre à quelqu'un, sur un sujet autorisé** : dans tous les autres cas, montre le texte et attends l'accord, même pour un texte dicté par le titulaire. `visum mandate topics ID --topic T --approval …` ajoute un sujet à un mandat.
 - L'outil donne les chiffres (`mandate suggestions`, `register summary`) ; **suggérer** un mandat est un jugement de l'agent,
   le titulaire confirme toujours. Revue mensuelle (`mandate review`).
 - Couper tout l'automatique d'un coup : `visum auto suspend` (`auto resume` pour rouvrir).

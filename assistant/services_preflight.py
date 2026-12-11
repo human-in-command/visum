@@ -526,6 +526,9 @@ def cmd_ouvrir(con, args, ctx):
     sujet_id = sujet["id"] if sujet else None
 
     mode = _mode(con, ctx, canal, agenda["pids_mode"] if agenda is not None else pids, sujet_id, mail=mail is not None)
+    if action == "message":
+        explicite = message and (message["sujet_id"] if message["sujet_source"] == "explicite" else None)
+        mode = sr.en_reponse(con, mode, canal, message, *((explicite,) if message else ()))
     if mail is not None and mode["envoi"] == "auto":
         mode["envoi"] = "proposition"
         mode["explication"].append(i18n.t("msg.services_preflight.mail_never_auto"))
@@ -602,7 +605,7 @@ def cmd_ouvrir(con, args, ctx):
     maintenant = ctx.maintenant()
     expire = pf.calculer_expiration(maintenant)
     mandat = _mandat(con, mode)
-    sortie_mode = {"envoi": mode["envoi"], "implication": implication_mode(mode), "marque": mode["marque"],
+    sortie_mode = {"envoi": mode["envoi"], "implication": mode.get("sur_accord") or implication_mode(mode), "marque": mode["marque"],
                    "texte_marque": (mode.get("texte_marque") or regles.MARQUE_PAR_DEFAUT) if mode["marque"] == "marquee" else None,
                    "marque_regle": i18n.t("msg.services_preflight.tag_rule_marked",
                                           marque=mode.get("texte_marque") or regles.MARQUE_PAR_DEFAUT)

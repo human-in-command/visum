@@ -18,6 +18,38 @@ MATRICE = [regle(1, defaut=1),
            regle(8, "jamais", canal_id=10, mandat_id=4, mandat_etat="actif")]
 
 
+class TestAutomaticReply(unittest.TestCase):
+    MODE = regles.resoudre_mode(MATRICE, ctx(sujet_id=77))
+    RECU = {"id": 5, "de_titulaire": 0, "emetteur": "autrui", "statut": "a_repondre"}
+
+    def obstacle(self, mode=None, canal_type="chat_1a1", message=None, apres=False, sujets=(77, 77)):
+        return regles.obstacle_auto(mode or self.MODE, canal_type, message, apres, *sujets)
+
+    def test_answers_someone_still_waiting_on_an_allowed_topic(self):
+        self.assertEqual(self.MODE["envoi"], "auto")
+        self.assertIsNone(self.obstacle(message=self.RECU))
+        self.assertEqual(self.obstacle(), "personne_n_attend")
+        for message in ({"de_titulaire": 1}, {"emetteur": "assistant"}):
+            self.assertEqual(self.obstacle(message=dict(self.RECU, **message)), "personne_n_attend")
+        self.assertEqual(self.obstacle(message=dict(self.RECU, statut="clos")), "message_clos")
+        self.assertEqual(self.obstacle(message=self.RECU, apres=True), "deja_repondu")
+        self.assertEqual(self.obstacle(message=self.RECU, sujets=(77, 23)), "sujet_a_dire")
+        sans = regles.resoudre_mode([regle(2, "auto", canal_id=10, mandat_id=1, mandat_etat="actif")], ctx(sujet_id=77))
+        self.assertEqual(self.obstacle(sans, message=self.RECU), "sans_sujet")
+
+    def test_notes_calendar_and_other_modes_are_untouched(self):
+        for canal_type in ("notes", "agenda"):
+            self.assertIsNone(self.obstacle(canal_type=canal_type))
+        self.assertIsNone(self.obstacle(dict(self.MODE, envoi="jamais")))
+
+    def test_an_obstacle_makes_a_proposal_that_says_why(self):
+        mode = regles.sur_accord(self.MODE, "personne_n_attend")
+        refus = regles.controler_envoi({"mode": mode})
+        self.assertEqual((mode["envoi"], mode["marque"]), ("proposition", "marquee"))
+        self.assertIn(mode["sur_accord"], [r["raison"] for r in refus])
+        self.assertIs(regles.sur_accord(self.MODE, None), self.MODE)
+
+
 class TestAutoSiQualifie(unittest.TestCase):
     def test_sans_sujet_jamais_mais_auto_si_qualifie(self):
         c = ctx(sujet_id=None)
@@ -34,6 +66,7 @@ class TestAutoSiQualifie(unittest.TestCase):
         self.assertEqual(regles.auto_si_qualifie(MATRICE, ctx(sujet_id=23)), [])
         auto = [regle(2, "auto", canal_id=10, mandat_id=1, mandat_etat="actif")]
         self.assertEqual(regles.auto_si_qualifie(auto, ctx(sujet_id=None)), [])
+        self.assertEqual(len(regles.auto_si_qualifie(auto + MATRICE[:2], ctx(sujet_id=None))), 1)
 
     def test_mandat_suspendu_ou_autre_canal(self):
         suspendu = [dict(r, mandat_etat="suspendu") if r["mandat_id"] else r for r in MATRICE]

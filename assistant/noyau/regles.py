@@ -290,12 +290,13 @@ def _resoudre_mode(regles, contexte):
     g = resultats[meilleur]
     if g is None:
         res = {"envoi": "proposition", "marque": defaut_m, "texte_marque": None,
-               "regle_mode_id": None, "mandat_id": None, "explication": explication}
+               "regle_mode_id": None, "mandat_id": None, "sujet_id": None, "sans_sujet": False, "explication": explication}
     else:
         marque = g["marque"]
         res = {"envoi": g["envoi"], "marque": marque,
                "texte_marque": g.get("texte_marque") if marque == "marquee" else None,
-               "regle_mode_id": g.get("id"), "mandat_id": g.get("mandat_id"), "explication": explication}
+               "regle_mode_id": g.get("id"), "mandat_id": g.get("mandat_id"), "sujet_id": g.get("sujet_id"),
+               "sans_sujet": any(r is not None and r.get("sujet_id") is None for r in resultats), "explication": explication}
     eng = _resoudre_engagement_pour_mode(regles, contexte, res["envoi"])
     res["engagement_regle_mode_id"] = eng["regle_mode_id"]
     res["engagement_mandat_id"] = eng["mandat_id"]
@@ -304,9 +305,42 @@ def _resoudre_mode(regles, contexte):
     return res
 
 
+STATUTS_FERMES = ("clos", "ignore")
+SANS_CONDITION = ("notes", "agenda")      # the owner's own notes, and the calendar, which has its own rules
+
+
+def obstacle_auto(mode, canal_type, message, nous_apres, *sujets):
+    """Why a message whose mode is `auto` waits for the owner's agreement all the same, or None (pur). An automatic message
+    answers somebody, on an allowed topic: `message` was received from someone else, is still open, nobody on our side
+    wrote after it (`nous_apres`), the line names a topic, and it is the one declared (`sujets`)."""
+    if mode.get("envoi") != "auto" or canal_type in SANS_CONDITION:
+        return None
+    if message is None or message.get("de_titulaire") or message.get("emetteur") in ("titulaire", "assistant", "assistant_presume"):
+        return "personne_n_attend"
+    if message.get("statut") in STATUTS_FERMES:
+        return "message_clos"
+    if nous_apres:
+        return "deja_repondu"
+    if mode.get("sans_sujet"):
+        return "sans_sujet"
+    if any(s != mode.get("sujet_id") for s in sujets):
+        return "sujet_a_dire"
+    return None
+
+
+def sur_accord(mode, obstacle, message=None):
+    """The mode once an obstacle is met: a proposal, with the sentence that says why (pur)."""
+    if obstacle is None:
+        return mode
+    ident = (message or {}).get("id")
+    raison = i18n.m("regles.accord_" + obstacle, id=ident or "ID", suite=i18n.m(
+        "regles.accord_proposer" if ident else "regles.accord_proposer_personne", id=ident))
+    return dict(mode, envoi="proposition", sur_accord=raison, explication=list(mode.get("explication") or []) + [raison])
+
+
 def auto_si_qualifie(regles, contexte, sujet_pressenti=None):
     """Sujets qui, s'ils étaient qualifiés (`message qualifier --sujet`), rendraient le message automatique sous mandat
-    (pur). Vide si le contexte porte déjà un sujet ou si le mode sans sujet est déjà automatique.
+    (pur). Vide si le contexte porte déjà un sujet, et dans le chat de notes ou l'agenda.
 
     Ne change rien à « seul un sujet explicite engage la matrice » : sert à réveiller (`canal_auto`, sous réserve de
     qualifier) et à dire au lecteur ce que deviendrait le mode, jamais à envoyer. Candidats : les sujets des règles
@@ -314,8 +348,7 @@ def auto_si_qualifie(regles, contexte, sujet_pressenti=None):
     (hérité de la discussion) vient en tête. Rend [{"sujet_id","envoi","marque","mandat_id","regle_mode_id"}]."""
     if contexte.get("sujet_id") is not None:
         return []
-    sans = resoudre_mode(regles, contexte)
-    if sans["envoi"] == "auto" and sans["mandat_id"] is not None:
+    if contexte.get("canal_type") in SANS_CONDITION:
         return []
     candidats = sorted({r["sujet_id"] for r in regles
                         if r.get("sujet_id") is not None and r.get("envoi") == "auto" and r.get("mandat_id") is not None},
@@ -438,7 +471,7 @@ def controler_envoi(demande):
 
     if voie == "proposition":
         if not prop:
-            refus.append(_refus("proposition_absente", i18n.t("regles.proposition_absente"), regle_mode))
+            refus.append(_refus("proposition_absente", mode.get("sur_accord") or i18n.t("regles.proposition_absente"), regle_mode))
         else:
             if prop.get("etat") not in ("decidee", "validee") or prop.get("reponse") in ("refuse", "sans_suite"):
                 detail = i18n.t("regles.proposition_deja_envoyee") if prop.get("etat") == "envoyee" else i18n.t("regles.proposition_non_validee_detail")
