@@ -382,6 +382,11 @@ def cid_image(nom, sha256):
     return "img-%s@inline" % hashlib.sha256(("%s|%s" % (nom, sha256)).encode("utf-8")).hexdigest()[:16]
 
 
+def pieces_a_lister(a_pieces, connues):
+    """The mail has attachments and none is known (pure): the history backfill notes them without listing them."""
+    return bool(a_pieces) and not connues
+
+
 def est_en_ligne(piece):
     return bool((piece or {}).get("cid"))
 

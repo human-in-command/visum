@@ -239,7 +239,7 @@ CATALOGUE = (
     Code("reaction_du_titulaire", "owner_reaction", "refus",
          "The owner already reacted to this message: no proposal is made.", ""),
     Code("pieces_non_lues", "attachments_unread", "refus", "Attachments were not read before replying.",
-         "`visum attachment read ID`"),
+         "`visum attachment read ID` (no id yet: `visum attachment list MESSAGE`)"),
     # signature mark
     Code("marque_manuelle", "manual_mark", "refus", "The signature mark must never be written by hand.",
          "remove it: Visum adds it"),

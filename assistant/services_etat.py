@@ -3,7 +3,7 @@
 Le SQL vit ici ; la mise en forme est isolée en fonctions pures (testées dans tests/test_services_lecture.py).
 Écritures : `depot.*` dans `depot.transaction`, seulement pour la prise en compte d'un réveil, le statut
 d'un message, la marque « pièce lue », la remise à jour de l'id Graph d'un mail déplacé (:
-`piece lire`, `message voir --frais` sur un id périmé) et la clôture d'un point (`clore_point`). Une lecture ne
+`piece lire`, `piece lister`, `message voir --frais` sur un id périmé), les pièces listées à la demande (`piece lister`) et la clôture d'un point (`clore_point`). Une lecture ne
 change jamais l'état (exceptions voulues : `reveil voir`, `piece lire`, `message voir --frais` sur un id Graph
 périmé) ; le README les liste.
 """
@@ -365,6 +365,7 @@ def reveil_voir(con, args, ctx):
         res.pop("apercu", None)
         res.update(corps_lisible(con, m, canaux.get(m["canal_id"])))
         res["images"] = ligne_images(images_par_message.get(m["id"]))     # 
+        res.update(_non_listees(con, m))
         recent = depot.tous(con, """SELECT id, canal_id, objet, auteur_nom, de_titulaire, emetteur, recu_le, corps_texte FROM message
             WHERE canal_id=? AND recu_le<? AND id<>? ORDER BY recu_le DESC LIMIT 3""", (m["canal_id"], m["recu_le"], m["id"]))
         res["avant"] = [{"auteur": em.auteur_affiche(x), "emetteur": x["emetteur"], "recu_paris": p(x["recu_le"]),
@@ -930,6 +931,24 @@ def sans_texte(corps):
     return not (corps or "").strip()
 
 
+def _non_listees(con, m):
+    note = mem.note_pieces_a_lister(con, m)
+    return {"pieces_non_listees": note} if note else {}
+
+
+def _pieces_connues(con, m, canal):
+    """The attachments known for a message, read in the database only. A mail that has some, none of them listed, says
+    so: `pieces` is then None, never an empty list that reads as "no attachment"."""
+    a_lister = mem.note_pieces_a_lister(con, m)
+    if a_lister:
+        return {"pieces": None, "pieces_non_listees": a_lister, "images": None}
+    pieces = [{"id": x["id"], "nom": x["nom"], "type": x["type"], "taille": x["taille"], "genre": x["genre"],
+               "lue_paris": p(x["lue_le"]), **_resume_agent(con, x["id"])}
+              for x in depot.tous(con, "SELECT * FROM piece WHERE message_id=? ORDER BY id", (m["id"],))]
+    return {"pieces": pieces, **a_resumer(pieces, bool(canal) and canal["type"] == "conversation_mail"),
+            "images": ligne_images([x for x in pieces if x["genre"] == "image"])}
+
+
 def message_voir(con, args, ctx):
     m = _message(con, args["id"])
     canal = depot.un(con, "SELECT * FROM canal WHERE id=?", (m["canal_id"],))
@@ -957,11 +976,7 @@ def message_voir(con, args, ctx):
         sortie["destinataires"] = destinataires_mail(con, m)
     sortie["liens"] = {"source_message": m["ref_message"], "source_conversation": m["ref_conversation"],
                        "internet_message": m["internet_message_id"]}
-    sortie["pieces"] = [{"id": x["id"], "nom": x["nom"], "type": x["type"], "taille": x["taille"], "genre": x["genre"],
-                         "lue_paris": p(x["lue_le"]), **_resume_agent(con, x["id"])}
-                        for x in depot.tous(con, "SELECT * FROM piece WHERE message_id=? ORDER BY id", (m["id"],))]
-    sortie.update(a_resumer(sortie["pieces"], bool(canal) and canal["type"] == "conversation_mail"))
-    sortie["images"] = ligne_images([x for x in sortie["pieces"] if x["genre"] == "image"])     # 
+    sortie.update(_pieces_connues(con, m, canal))
     sortie["historique_statut"] = [{"statut": s["statut"], "le": p(s["le"]), "par": s["par"], "raison": s["raison"]}
                                    for s in depot.tous(con, "SELECT * FROM message_statut WHERE message_id=? ORDER BY id", (m["id"],))]
     sortie["reactions"] = [{"reaction": x["reaction"], "nom": x["nom"], "emetteur": x["emetteur"], "le": p(x["le"]),
@@ -1133,6 +1148,27 @@ def a_resumer(pieces, mail, lue=False):
     return {"a_resumer": i18n.m("msg.services_etat.to_summarise", id=ids[0], ids=", ".join(map(str, ids)))} if ids else {}
 
 
+def piece_lister(con, args, ctx):
+    """Reads the attachments of this one message at the source and records them, as the collection does. Never called by a
+    read command. Replayable: an attachment already known keeps its id and its read mark."""
+    m = _message(con, args["id"])
+    if not m["ref_message"]:
+        raise ErreurUsage(i18n.t("msg.services_etat.no_graph_id"))
+    canal = depot.un(con, "SELECT * FROM canal WHERE id=?", (m["canal_id"],))
+    from . import connecteurs
+    conn, compte = connecteurs.source_du_canal(con, ctx.conf, canal)
+    with connecteurs.avec_compte(compte):
+        brut = _message_source(con, ctx, conn, m, canal)
+    if not brut:
+        raise ErreurUsage(i18n.t("msg.services_etat.not_found_in_graph"), code="message_introuvable")
+    with depot.transaction(con):
+        collecte.enregistrer_pieces(con, m["id"], brut)
+    sortie = {"message": m["id"], "objet": m["objet"], **_pieces_connues(con, _message(con, m["id"]), canal)}
+    if not sortie["pieces"]:
+        sortie["note"] = i18n.t("msg.services_etat.no_attachment_at_source")
+    return sortie
+
+
 def piece_lire(con, args, ctx):
     pc = mem.trouver(con, "piece", args["id"], i18n.t("msg.services_etat.attachment_label"))
     m = _message(con, pc["message_id"])
@@ -1229,7 +1265,7 @@ def contexte_message(con, args, ctx):
     resume = resume_message(m, canal, mode_message(con, m, canal))
     resume.pop("apercu", None)                               # the whole text follows
     sortie = {
-        "message": dict(resume, **corps_lisible(con, m, canal), **_regle(con, m)),
+        "message": dict(resume, **corps_lisible(con, m, canal), **_regle(con, m), **_non_listees(con, m)),
         "discussion_recente": discussion_recente(con, m, 10),
         "personne": mem.fiche_personne(con, pe, historique=False) if pe else None,
         "dossier": mem.fiche_dossier(con, doss) if doss else None,
@@ -1337,6 +1373,9 @@ COMMANDES = [
                                    "(when in doubt)"})], "fn": message_confirmer},
     {"nom": "message chercher", "aide": "full-text search (subject and body)",
      "args": [("texte", {}), ("--limite", {"type": int, "default": 10})], "fn": message_chercher},
+    {"nom": "piece lister", "aide": "list the attachments of one message at the source and record them, to read them next "
+                                    "(an old mail shows \"attachments not listed\")",
+     "args": [("id", {"help": "message id"})], "fn": piece_lister},
     {"nom": "piece lire", "aide": "download an attachment (mail or chat file) or pasted image, mark it read; "
                                   "delete after reading",
      "args": [("id", {})], "fn": piece_lire},

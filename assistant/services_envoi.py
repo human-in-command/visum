@@ -18,6 +18,7 @@ from . import coupure, i18n, notification, paroles, plateforme, services_brief, 
 from .connecteurs import registre
 from .connecteurs.base import ErreurConnecteur, ErreurEnvoiIncertain
 from .erreurs import ErreurExterne, ErreurUsage, Refus
+from .services_memoire import note_pieces_a_lister
 from .noyau import chat as chatpur, contenu, depot, mail as mailpur, membres as membres_mod, preflight as pfl, regles, temps, texte as mise_en_forme, tone
 
 CONNECTEUR = None   # module connecteur de remplacement (tests, essais) ; sinon le connecteur actif du registre
@@ -408,7 +409,10 @@ def cmd_proposer(con, args, ctx):
     refus = []
     nb = sum(nb_pieces_non_lues(m["a_pieces"], _pieces(con, m)) for m in precedents + [message])
     if nb:
-        refus.append({"code": "pieces_non_lues", "raison": i18n.m("msg.services_envoi.unread_attachments", n=nb),
+        a_lister = [x for x in (note_pieces_a_lister(con, m) for m in precedents + [message]) if x]
+        refus.append({"code": "pieces_non_lues",
+                      "raison": " ".join([i18n.m("msg.services_envoi.unread_attachments", n=nb) + ("." if a_lister else "")]
+                                         + a_lister),
                       "regle": i18n.t("regle.piece_lue")})
     if mode["envoi"] == "jamais":
         refus.append({"code": "mode_jamais", "raison": i18n.t("msg.services_envoi.mode_never_propose"),

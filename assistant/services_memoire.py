@@ -9,7 +9,7 @@ from datetime import datetime
 
 from . import coupure, i18n
 from .erreurs import ErreurUsage
-from .noyau import depot, dossiers as dossiers_mod, liens as liens_mod, noms, preflight as preflight_pur, temps, versions
+from .noyau import depot, dossiers as dossiers_mod, liens as liens_mod, mail as mail_pur, noms, preflight as preflight_pur, temps, versions
 
 SOURCES_FAIT = ("dit_titulaire", "referentiel", "observe", "deduit", "suppose")
 SYSTEMES_LIEN_FIXES = liens_mod.SYSTEMES_FIXES
@@ -638,6 +638,15 @@ def note_ajouter(con, args, ctx):
             "parole_id": parole_id, "valide_du": ctx.maintenant(), "remplace_id": ancien["id"] if ancien else None},
             par=ctx.par, parole_id=parole_id)
     return {"id": nid, "sur": nom_portee(table, ident), **({"remplace_id": ancien["id"]} if ancien else {})}
+
+
+def note_pieces_a_lister(con, m):
+    """"Attachments not listed", with the command to type, or None. Reads the database only, never the source."""
+    if not m.get("a_pieces"):
+        return None
+    connues = depot.un(con, "SELECT 1 FROM piece WHERE message_id=? LIMIT 1", (m["id"],))
+    return i18n.m("msg.services_memoire.attachments_not_listed", id=m["id"]) if mail_pur.pieces_a_lister(
+        m["a_pieces"], connues) else None
 
 
 def resume_piece(con, pid):
