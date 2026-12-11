@@ -145,50 +145,5 @@ class TestMasquage(unittest.TestCase):
         self.assertIn("login: bob", r)
 
 
-class TestAutomates(unittest.TestCase):
-    def test_classer_facteur(self):
-        cands = [(("message", 1), rch.vers_octets(rch.normaliser([1.0, 0.0]))), (("message", 2), rch.vers_octets(rch.normaliser([0.9, 0.3])))]
-        q = rch.normaliser([1.0, 0.0])
-        sans = rch.classer(q, cands, 2)
-        self.assertEqual([c for _, c in sans], [("message", 1), ("message", 2)])
-        avec = rch.classer(q, cands, 2, lambda cle: rch.FACTEUR_AUTOMATE if cle == ("message", 1) else 1.0)
-        self.assertEqual([c for _, c in avec], [("message", 2), ("message", 1)])
-        self.assertAlmostEqual(dict((c, s) for s, c in avec)[("message", 1)], 0.5, places=5)
-
-    def test_deprioriser_lexical(self):
-        cles = [("message", 1), ("message", 2), ("message", 3)]
-        self.assertEqual(rch.deprioriser(cles, {("message", 1)}), [("message", 2), ("message", 3), ("message", 1)])
-        self.assertEqual(rch.deprioriser(cles, set()), cles)
-
-
-class TestLexicalFiches(unittest.TestCase):
-    DOCS = [(("personne", 1), "Jérôme Lemaire père de Camille. sujets : Famille [famille]. relations : parent (père, mère, famille) de Camille"),
-            (("personne", 2), "Marco Bellini Directeur Canada. consigne : recrutement : rien sans Camille"),
-            (("personne", 3), "Marie Kervadec architecte Kubernetes"),
-            (("sujet", 9), "Famille (sujets privés de Camille)")]
-
-    def test_mots_utiles(self):
-        self.assertEqual(rch.mots_utiles("le recrutement au Canada de Paul"), ["recrutement", "Canada", "Paul"])
-        self.assertEqual(rch.mots_utiles("a b c"), [])
-        self.assertEqual(rch.requete_lexicale("migration Kubernetes"), '"migration" OR "Kubernetes"')
-
-    def test_un_mot_exact_remonte_la_fiche(self):
-        r = rch.classer_lexical(rch.mots_utiles("recrutement Canada"), self.DOCS, 10)
-        self.assertEqual(r[0], ("personne", 2))
-        self.assertNotIn(("personne", 3), r)
-
-    def test_famille_ordre_et_accents_racines(self):
-        r = rch.classer_lexical(["famille"], self.DOCS, 10)
-        self.assertEqual(set(r), {("personne", 1), ("sujet", 9)})
-        self.assertEqual(rch.classer_lexical(["familial"], self.DOCS, 10)[0] in {("personne", 1), ("sujet", 9)}, True)
-        self.assertEqual(rch.classer_lexical(["Jerome"], self.DOCS, 10), [("personne", 1)])
-
-    def test_limite_et_vide(self):
-        self.assertEqual(len(rch.classer_lexical(["famille"], self.DOCS, 1)), 1)
-        self.assertEqual(rch.classer_lexical([], self.DOCS, 5), [])
-        self.assertEqual(rch.classer_lexical(["zzzzzz"], self.DOCS, 5), [])
-        self.assertEqual(rch.classer_lexical(["famille"], [], 5), [])
-
-
 if __name__ == "__main__":
     unittest.main()

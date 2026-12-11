@@ -1388,7 +1388,9 @@
   "a_faire": "todo",
   "a_decouper": "to_split",
   "a_decouper_avant": "to_split_before",
-  "decoupes_cette_passe": "split_this_pass"
+  "decoupes_cette_passe": "split_this_pass",
+  "fiches": "records",
+  "automatiques": "automated"
  },
  "options": {
   "--a-sec": "--dry-run",

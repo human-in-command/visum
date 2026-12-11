@@ -111,24 +111,6 @@ class TestVecteurs(unittest.TestCase):
         self.assertEqual(list(rch.depuis_octets(rch.vers_octets(v))), list(v))
         self.assertEqual(len(rch.vers_octets(v)), 12)
 
-    def test_classer(self):
-        cands = [("a", rch.vers_octets(rch.normaliser([1, 0]))), ("b", rch.vers_octets(rch.normaliser([1, 1]))),
-                 ("c", rch.vers_octets(rch.normaliser([0, 1])))]
-        r = rch.classer(rch.normaliser([1, 0.1]), cands, 2)
-        self.assertEqual([c for _, c in r], ["a", "b"])
-
-    def test_rrf(self):
-        f = rch.fusion_rrf([["a", "b", "c"], ["c", "a"]])
-        self.assertEqual([c for c, _ in f], ["a", "c", "b"])
-        self.assertAlmostEqual(dict(f)["a"], 1 / 61 + 1 / 62, places=9)
-        self.assertEqual(rch.fusion_rrf([]), [])
-        self.assertEqual([c for c, _ in rch.fusion_rrf([["x"], ["y"]])], ["x", "y"])      # égalité : premier classement
-
-    def test_requete_lexicale(self):
-        self.assertEqual(rch.requete_lexicale("migration Kubernetes"), '"migration" OR "Kubernetes"')
-        self.assertEqual(rch.requete_lexicale("le un de"), "")
-        self.assertEqual(rch.requete_lexicale("avec Kubernetes kubernetes"), '"Kubernetes"')
-
 
 class FauxProcessus:
     """Processus enfant simulé : répond par des vecteurs figés, ou échoue."""

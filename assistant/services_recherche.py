@@ -6,11 +6,13 @@ un processus enfant éphémère (voir embeddings.py), à la fin de chaque passe 
 main. Une donnée écrite par la CLI (rule ajouter, note ajouter, personne fait…) est reprise à la passe
 suivante (hash du texte indexé), ou par la recherche elle-même (`_nouveautes`). Les règles pures vivent dans noyau/recherche.py.
 """
+import contextlib
 import json
 import os
 import re
 import sqlite3
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from . import embeddings as emb, i18n, services_collecte
 from .erreurs import ErreurUsage
@@ -23,7 +25,9 @@ EXTRAIT = 200
 AVANT_MASQUE = 2000                # caractères de la source masqués avant la troncature de l'extrait (un secret coupé ne fuit pas)
 PASSAGE = 350                      # the passage shown as the excerpt
 SEPARE = "\u2029"
-CANDIDATS = 60                     # taille de chaque classement avant fusion
+CANDIDATS = 200                    # messages looked at closely, by meaning, and as many again by their words
+FICHES = 5                         # what is not a message, shown after the messages
+AUTOMATIQUES = 3                   # automated messages, shown after the others
 
 
 def extrait(texte, n=EXTRAIT):
@@ -114,10 +118,13 @@ def documents(con, types=None):
         for r in depot.tous(con, "SELECT id, titre, texte FROM journal ORDER BY id"):
             ajouter(rch.doc_journal(r))
     if "proposition" in types:
-        for r in depot.tous(con, """SELECT id, destinataires, texte FROM proposition p WHERE texte IS NOT NULL AND action<>'rien'
-                AND NOT EXISTS (SELECT 1 FROM envoi e JOIN message m ON m.ref_message=e.ref_message AND m.canal_id=e.canal_id
-                                WHERE e.proposition_id=p.id AND e.simule=0) ORDER BY id"""):
-            ajouter(rch.doc_proposition(r))
+        lignes = depot.tous(con, """SELECT id, destinataires, texte, message_id, canal_id, etat='envoyee' AS envoyee,
+                EXISTS (SELECT 1 FROM envoi e JOIN message m ON m.ref_message=e.ref_message AND m.canal_id=e.canal_id
+                        WHERE e.proposition_id=p.id AND e.simule=0) AS collectee
+                FROM proposition p WHERE texte IS NOT NULL AND action<>'rien' ORDER BY id""")
+        for r in rch.dernieres_versions(lignes):
+            if not r["collectee"]:                                           # else its message is searched
+                ajouter(rch.doc_proposition(r))
     if "evenement" in types:
         for r in depot.tous(con, "SELECT id, sujet, organisateur_nom FROM evenement WHERE annule=0 ORDER BY id"):
             ajouter(rch.doc_evenement(r))
@@ -154,7 +161,7 @@ def _lisible(con, d):
     if not m:
         return d
     from . import services_etat
-    return dict(d, corps=services_etat.corps_lisible(con, m, {"type": m["type"]})["corps_texte"] or "")
+    return dict(d, corps=rch.sans_bandeau(services_etat.corps_lisible(con, m, {"type": m["type"]})["corps_texte"] or ""))
 
 
 # ====================================================================== état
@@ -378,31 +385,42 @@ def _ensemble_filtre(con, types, depuis, personne_id):
     return ok
 
 
-def _lexical(con, texte, filtre_ids, automates=frozenset()):
-    q = rch.requete_lexicale(texte)
-    if not q:
+def _mots(con, texte):
+    """The words of the question, each weighing by how rare it is in the messages."""
+    mots = rch.mots_utiles(texte)
+    total = depot.un(con, "SELECT COUNT(*) AS n FROM message")["n"]
+    return rch.Mots(rch.poids_des_mots({m: _compte_mot(con, m) for m in mots}, total)), mots
+
+
+def _compte_mot(con, mot):
+    try:
+        return con.execute("SELECT COUNT(*) FROM message_fts WHERE message_fts MATCH ?",
+                           (rch.requete_lexicale([mot]),)).fetchone()[0]
+    except sqlite3.Error:
+        return 0
+
+
+def _lexical(con, mots):
+    """The messages that hold words of the question, the best first."""
+    if not mots:
         return []
     try:
-        ids = [r[0] for r in con.execute("""SELECT message_fts.rowid FROM message_fts WHERE message_fts MATCH ?
-            ORDER BY bm25(message_fts) LIMIT ?""", (q, CANDIDATS * 3))]
-    except Exception:                                                       # noqa: BLE001 : requête FTS5 invalide => pas de lexical
+        return [("message", r[0]) for r in con.execute("""SELECT message_fts.rowid FROM message_fts WHERE message_fts MATCH ?
+            ORDER BY bm25(message_fts) LIMIT ?""", (rch.requete_lexicale(mots), CANDIDATS * 3))]
+    except sqlite3.Error:                                                    # FTS5 refuses the query: no words
         return []
-    if filtre_ids is not None:
-        ids = [i for i in ids if i in filtre_ids]
-    cles = rch.deprioriser([("message", i) for i in ids], {("message", i) for i in automates})
-    return cles[:CANDIDATS]
 
 
-def _lexical_fiches(texte, fiches, ok, exclure):
-    """Classement lexical (mots de la requête dans le texte indexé) des fiches : personnes, sujets, dossiers, règles,
-    notes, événements. Le texte d'une fiche est long et le petit modèle dilue un mot unique (« famille ») : les mots exacts
-    compensent. Pas d'index : ces documents sont peu nombreux."""
-    mots = rch.mots_utiles(texte)
-    if not mots or not fiches:
-        return []
-    docs = [((d["table"], d["id"]), rch.texte_entier(d)) for d in fiches
-            if (d["table"], d["id"]) not in exclure and (not ok or d["id"] in ok.get(d["table"], ()))]
-    return rch.classer_lexical(mots, docs, CANDIDATS)
+def _textes(doc, cosinus):
+    """{rank or None: text} of the passages of a document, the head under None; the passages that have a vector, or all of
+    them when the object has none yet."""
+    if not doc:
+        return {}
+    ps = {i: rch.texte_passage(doc, x) for i, x in enumerate(rch.passages_de(doc))}
+    vecteurs = {k for k in cosinus if k is not None}
+    if vecteurs:
+        ps = {i: x for i, x in ps.items() if i in vecteurs}
+    return {None: doc["texte"], **ps}
 
 
 def _meta(con, table, oid):
@@ -415,7 +433,7 @@ def _meta(con, table, oid):
         pers = m["auteur_nom"]
         return {"date": p(m["recu_le"]), "personne": pers, "personne_id": m["auteur_personne_id"],
                 "canal": m["canal_titre"], "canal_type": m["canal_type"], "emetteur": m["emetteur"],
-                "agent": m["emetteur"] in em.DE_AGENT, "extrait": extrait(m["corps_texte"] or m["objet"]),
+                "agent": m["emetteur"] in em.DE_AGENT, "extrait": extrait(rch.sans_bandeau(m["corps_texte"]) or m["objet"]),
                 "lien": "message show %d" % oid, "_m": m}
     if table == "personne":
         r = depot.un(con, "SELECT * FROM v_index WHERE personne_id=?", (oid,))
@@ -463,15 +481,9 @@ def _meta(con, table, oid):
     return None
 
 
-def _extrait_passage(con, cle, rang, fiches):
-    """The passage of this object that answers best, its secrets hidden, or None. A label may end the passage before
+def _extrait_passage(doc, rang):
+    """The passage of this document that answers best, its secrets hidden, or None. A label may end the passage before
     ("password:") and its value start this one: both are read together to hide it."""
-    if cle[0] == "message":
-        r = depot.un(con, "SELECT id, objet, corps_texte FROM message WHERE id=?", (cle[1],))
-        doc = rch.doc_message(r) if r else None
-        doc = _lisible(con, doc) if doc else None
-    else:
-        doc = fiches.get(cle)
     ps = rch.passages_de(doc) if doc else []
     if rang is None or rang >= len(ps):
         return None
@@ -533,86 +545,104 @@ def _interlocuteurs(con, meta):
 
 
 def chercher(con, reglages, texte, types=None, limite=10, depuis=None, personne_id=None, exclure=(), moteur=None,
-             timeout_s=None, avec_automates=False, repli_lexical=False):
-    """Recherche hybride. Rend {resultats, personnes, ...}. Lève emb.ErreurMoteur si le moteur est absent (l'appelant décide),
-    sauf `repli_lexical` : la recherche par mots exacts répond seule, marquée `semantique: indisponible`.
-    exclure : ensemble de (table, id) retirés des résultats. Les messages d'automates (voir ids_automates) sont DÉCLASSÉS
-    (cosinus × 0,5 avant le tri, rang lexical après les autres) sauf `avec_automates` ; le résultat porte alors `automate`."""
+             timeout_s=None, avec_automates=False, repli_lexical=False, separer=True):
+    """Recherche hybride. Rend {resultats, fiches, personnes, ...}. Lève emb.ErreurMoteur si le moteur est absent (l'appelant
+    décide), sauf `repli_lexical` : la recherche par mots exacts répond seule, marquée `semantique: indisponible`.
+
+    One score per object, that of its best passage: what it means (its cosine, brought to the scale of this question)
+    plus the words it holds (`rch.noter`). The messages come first; the rest (people, rules, notes…) in `fiches`, five at
+    most, unless no message was asked for, or with `separer` False. exclure : ensemble de (table, id) retirés des
+    résultats. Les messages d'automates (voir ids_automates) sont à part dans `automatiques` (trois au plus), ou avec
+    `separer` False déclassés (score × 0,5) ; `avec_automates` les laisse parmi les autres."""
     types = [t for t in (types or rch.TYPES_REQUETE) if t in rch.TYPES_REQUETE]
     if not types:
         raise ErreurUsage(i18n.t("msg.services_recherche.no_valid_type", types=", ".join(rch.TYPES_REQUETE)))
     if not rch.nettoyer(texte):
         raise ErreurUsage(i18n.t("msg.services_recherche.empty_query"))
     t0 = time.monotonic()
-    q, panne, neuves = None, None, []
-    fiches = documents(con, types=set(types) - {"message"})
+    q, panne, neuves, fiches = None, None, [], None
     try:
         n = depot.un(con, "SELECT COUNT(*) AS n FROM embedding WHERE modele=?", (reglages.modele,))["n"]
         if n == 0:
             raise emb.ErreurMoteur(i18n.m("msg.services_recherche.empty_index"))
         fabrique = moteur or (lambda r: emb.Moteur(r))
-        with fabrique(reglages) as m:
-            q = m.embarquer([texte[:rch.MAX_CHARS]], "requete")[0]
+        with contextlib.ExitStack() as pile, ThreadPoolExecutor(1) as fil:      # the model starts while the base is read
+            m = fabrique(reglages)
+            pile.push(m)
+            pret = fil.submit(lambda: m.__enter__().embarquer([texte[:rch.MAX_CHARS]], "requete"))
+            fiches = documents(con, types=set(types) - {"message"})
+            q = pret.result()[0]
             neuves = _nouveautes(con, reglages, m, fiches, types)
     except emb.ErreurMoteur as e:
         if not repli_lexical:
             raise
+        fiches = documents(con, types=set(types) - {"message"}) if fiches is None else fiches
         panne = str(e)       # partie sémantique indisponible : la recherche par mots exacts (FTS5) répond seule
     t_requete = time.monotonic() - t0
+    t1 = time.monotonic()
     ok = _ensemble_filtre(con, set(types), depuis, personne_id)
     marques = ",".join("?" * len(types))
     admis = lambda cle: (not ok or cle[1] in ok.get(cle[0], ())) and cle not in exclure
-    frais = {c for c, _, _ in neuves}
-    lignes = [] if q is None else [x for x in neuves if admis(x[0])]
-    t1 = time.monotonic()
-    auto = set() if avec_automates or "message" not in types else ids_automates(con)
-    facteur = (lambda cle: rch.FACTEUR_AUTOMATE if cle[0] == "message" and cle[1] in auto else 1.0) if auto else None
+    lignes = []
     if q is not None:
+        frais = {c for c, _, _ in neuves}
+        lignes = [x for x in neuves if admis(x[0])]
         for sql in ("SELECT objet_table, objet_id, NULL, vecteur FROM embedding WHERE modele=? AND objet_table IN (%s)",
                     "SELECT objet_table, objet_id, rang, vecteur FROM embedding_passage WHERE modele=? AND objet_table IN (%s)"):
             lignes += [((r[0], r[1]), r[2], r[3]) for r in con.execute(sql % marques, [reglages.modele] + types)
                        if admis((r[0], r[1])) and (r[0], r[1]) not in frais]
-    tous, rangs = rch.meilleurs(q, lignes) if q is not None else ({}, {})      # the best passage speaks for the object
-    # deux classements sémantiques : les messages (très nombreux, courts, cosinus plus hauts) et les fiches (personnes, sujets,
-    # dossiers, règles, notes, événements), fusionnés ensuite : sinon la meilleure fiche est noyée sous les messages.
-    sem_msg = rch.ordonner({c: s for c, s in tous.items() if c[0] == "message"}, CANDIDATS, facteur)
-    pauto = set() if avec_automates or "personne" not in types else ids_personnes_automates(con)
-    facteur_f = (lambda cle: rch.FACTEUR_AUTOMATE if cle[0] == "personne" and cle[1] in pauto else 1.0) if pauto else None
-    sem_fiches = rch.ordonner({c: s for c, s in tous.items() if c[0] != "message"}, CANDIDATS, facteur_f)
+    sens = rch.cosinus(q, lignes) if q is not None else {}
+    meilleurs = {c: max(x.values()) for c, x in sens.items()}
+    auto = set() if avec_automates or "message" not in types else {("message", i) for i in ids_automates(con)}
+    if not avec_automates and "personne" in types:
+        auto |= {("personne", i) for i in ids_personnes_automates(con)}
+    facteur = lambda cle: rch.FACTEUR_AUTOMATE if cle in auto else 1.0
+    poids, mots = _mots(con, texte)
+    docs = {(d["table"], d["id"]): d for d in fiches if admis((d["table"], d["id"]))}
+    candidats = [c for a_machine in (False, True) for _, c in rch.ordonner(
+        {c: s for c, s in meilleurs.items() if c[0] == "message" and (c in auto) is a_machine}, CANDIDATS)]
+    if "message" in types:
+        candidats += [c for c in _lexical(con, mots) if admis(c)]
+        docs.update(_docs_messages(con, {i for _, i in candidats}))
+    echelle = rch.echelle(list(meilleurs.values()))
+    notes, rangs, par_mots = {}, {}, set()
+    for cle, doc in docs.items():
+        textes = {}
+        if poids.part(rch.texte_entier(doc)):            # no word of the question: no need to cut it
+            par_mots.add(cle)
+            textes = _textes(doc, sens.get(cle, {}))
+        note, rangs[cle] = rch.noter(sens.get(cle, {}), textes, poids, echelle)
+        if note > 0:
+            notes[cle] = note
     t_cos = time.monotonic() - t1
-    sem_cles = [c for _, c in sem_msg]
-    fiches_cles = [c for _, c in sem_fiches]
-    scores = {c: tous[c] for c in sem_cles + fiches_cles}                      # score affiché : cosinus brut
-    lex = _lexical(con, texte, ok.get("message") if ok else None, auto) if "message" in types else []
-    lex = [c for c in lex if c not in exclure]
-    lex_fiches = _lexical_fiches(texte, fiches, ok, exclure)
-    if pauto:
-        lex_fiches = rch.deprioriser(lex_fiches, {("personne", i) for i in pauto})
-    fusion = fusion_classements(sem_cles, fiches_cles, lex, lex_fiches)
-    lex = lex + lex_fiches                                    # « lexical » : trouvé par les mots exacts (message ou fiche)
-    resultats, personnes = [], {}
-    par_cle = {(d["table"], d["id"]): d for d in fiches}
-    for cle, rrf in fusion:
-        if len(resultats) >= max(1, limite):
-            break
+    resultats, a_part, automatiques, personnes = [], [], [], {}
+    limite = max(1, limite)
+    separer = separer and "message" in types
+    for _, cle in rch.ordonner(notes, len(notes), facteur):
+        liste, place = resultats, limite
+        if separer and cle[0] != "message":
+            liste, place = a_part, FICHES
+        elif separer and cle in auto:
+            liste, place = automatiques, AUTOMATIQUES
+        if len(liste) >= place:
+            continue
         meta = _meta(con, cle[0], cle[1])
         if not meta:
             continue
-        if cle not in scores and q is None:
-            scores[cle] = None
-        elif cle not in scores:           # trouvé seulement par le lexical : son cosinus quand même
-            scores[cle] = tous.get(cle)
-        sortie = {"type": cle[0], "id": cle[1], "score": round(scores[cle], 4) if scores[cle] is not None else None,
-                  "rrf": round(rrf, 5), "lexical": cle in lex}
-        if (cle[0] == "message" and cle[1] in auto) or (cle[0] == "personne" and cle[1] in pauto):
+        score = meilleurs.get(cle)
+        sortie = {"type": cle[0], "id": cle[1], "score": round(score, 4) if score is not None else None,
+                  "lexical": cle in par_mots}
+        if cle in auto:
             sortie["automate"] = True
-        passage = _extrait_passage(con, cle, rangs.get(cle), par_cle)
+        passage = _extrait_passage(docs[cle], rangs[cle])
         if passage:
             meta["extrait"] = passage
         for k in ("date", "personne", "personne_id", "canal", "emetteur", "agent", "etat", "reponse", "extrait", "lien"):
             if meta.get(k) is not None:
                 sortie[k] = meta[k]
-        resultats.append(sortie)
+        liste.append(sortie)
+        if liste is automatiques:
+            continue
         if cle[0] == "message":
             for pid, nom in _interlocuteurs(con, meta):
                 e = personnes.setdefault(pid, {"personne_id": pid, "nom": nom, "messages": 0, "meilleur_score": 0})
@@ -622,18 +652,25 @@ def chercher(con, reglages, texte, types=None, limite=10, depuis=None, personne_
             e = personnes.setdefault(cle[1], {"personne_id": cle[1], "nom": meta["personne"], "messages": 0, "meilleur_score": 0})
             e["fiche"] = True
             e["meilleur_score"] = max(e["meilleur_score"], sortie["score"] or 0)
-    sortie = {"requete_chars": len(texte), "types": types, "resultats": resultats,
+    if not resultats:               # nothing but these: they are the answer
+        resultats, a_part, automatiques = (automatiques, a_part, []) if automatiques else (a_part, [], [])
+    sortie = {"requete_chars": len(texte), "types": types, "resultats": resultats, 
+              **{k: v for k, v in (("automatiques", automatiques), ("fiches", a_part)) if v},
               "personnes": sorted(personnes.values(), key=lambda e: (-e["messages"], -e["meilleur_score"]))[:10],
-              "mesures": {"candidats_classes": len(scores), "demarrage_et_embedding_requete_s": round(t_requete, 2),
+              "mesures": {"candidats_classes": len(docs), "demarrage_et_embedding_requete_s": round(t_requete, 2),
                           "classement_s": round(t_cos, 2), "automates_declasses": len(auto)},
               "indicatif": True}
     return marquer_semantique(sortie, panne)
 
 
-def fusion_classements(sem_messages, sem_fiches, lex_messages, lex_fiches):
-    """Fusion RRF des classements (pur). Un classement vide (partie sémantique indisponible) ne compte pas : les
-    classements lexicaux répondent seuls, dans leur ordre."""
-    return rch.fusion_rrf([c for c in (sem_messages, sem_fiches, lex_messages, lex_fiches) if c])
+def _docs_messages(con, ids):
+    sortie = {}
+    for lot in rch.decouper_lots(sorted(ids), 500):
+        for r in con.execute("SELECT id, objet, corps_texte FROM message WHERE id IN (%s)" % ",".join("?" * len(lot)), lot):
+            d = rch.doc_message(r)
+            if d:
+                sortie["message", r["id"]] = d
+    return sortie
 
 
 def marquer_semantique(sortie, panne):

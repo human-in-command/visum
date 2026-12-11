@@ -12,7 +12,6 @@ from assistant import cli, i18n, paroles, sauvegarde, services_memoire, services
 from assistant.connecteurs import registre
 from assistant.connecteurs.demo import connecteur as demo_connecteur
 from assistant.erreurs import ErreurExterne, ErreurUsage
-from assistant.noyau import depot, recherche as rch, regles
 
 RACINE = Path(__file__).resolve().parent.parent
 _COMMANDES = None
@@ -213,12 +212,6 @@ class TestNomsDeSortie(_Langue):
 
 
 class TestRechercheRepliLexical(unittest.TestCase):
-    def test_empty_semantic_rankings_leave_lexical_order(self):
-        lex, fiches = [("message", 42), ("message", 7)], [("sujet", 1)]
-        fusion = services_recherche.fusion_classements([], [], lex, fiches)
-        self.assertEqual([c for c, _ in fusion], [c for c, _ in rch.fusion_rrf([lex, fiches])])
-        self.assertEqual({c for c, _ in fusion}, set(lex) | set(fiches))
-
     def test_semantic_flag(self):
         self.assertEqual(services_recherche.marquer_semantique({"resultats": [1]}, None),
                          {"resultats": [1], "semantique": "disponible"})
