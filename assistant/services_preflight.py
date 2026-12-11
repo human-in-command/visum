@@ -596,7 +596,9 @@ def cmd_ouvrir(con, args, ctx):
     if accord_attendu:      # the text commits the owner: it may be prepared, the send will need their agreement
         alertes = [x for x in alertes if x["gravite"] == "bloquant"] + [{
             "code": "engagement_accord_requis", "gravite": "attention",
-            "texte": i18n.m("preflight.alerte_engagement_accord")}] + [x for x in alertes if x["gravite"] != "bloquant"]
+            "texte": i18n.m("preflight.alerte_engagement_accord") +
+            (" " + i18n.m("preflight.alerte_engagement_reponse", message=mail["message"]["id"])
+             if mail is not None and mail["depasse_proposition"] else "")}] + [x for x in alertes if x["gravite"] != "bloquant"]
     for a in avertissements:
         ctx.avertir(a)
     if mail is not None:
