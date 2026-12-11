@@ -76,7 +76,17 @@ class TestShown(unittest.TestCase):
         regles = [regle(i) for i in range(1, 10)] + [regle(i, cibles={"personne": [5]}) for i in range(20, 30)]
         montrees, reste = rule.a_montrer(regles, ("writing",), {"personne": [5]}, NOW, 7)
         self.assertEqual([r["id"] for r, _ in montrees], list(range(29, 19, -1)) + list(range(9, 2, -1)))
-        self.assertEqual(reste, 2)
+        self.assertEqual(reste, {"writing": 2})
+
+    def test_seven_general_rules_for_each_moment(self):
+        regles = [regle(i) for i in range(1, 10)] + [regle(i, moments=["meeting"]) for i in range(11, 20)]
+        montrees, reste = rule.a_montrer(regles, ("writing", "meeting"), {}, NOW, 7)
+        self.assertEqual([r["id"] for r, _ in montrees], list(range(19, 12, -1)) + list(range(9, 2, -1)))
+        self.assertEqual(reste, {"writing": 2, "meeting": 2})
+        regles.append(regle(30, moments=["writing", "meeting"], rang=1))    # shown once, counted once
+        montrees, reste = rule.a_montrer(regles, ("writing", "meeting"), {}, NOW, 7)
+        self.assertEqual([r["id"] for r, _ in montrees].count(30), 1)
+        self.assertEqual((len(montrees), reste), (13, {"writing": 3, "meeting": 3}))
 
     def test_a_rule_of_two_moments_shows_once(self):
         regles = [regle(1, moments=["writing", "owner_card"]), regle(2, moments=["owner_card"]),
