@@ -1090,7 +1090,7 @@ Un seul bloc, `to_know`, dit ce qu'il faut avoir en tête avant d'agir. Lecture 
 | Partie | Contenu |
 | :--- | :--- |
 | `people` | Fonction, organisation, confiance, ce que le titulaire a dit (`instructions` mot pour mot, `stated_facts`), `uncertain_facts`, la dernière note. Cinq au plus, l'auteur d'abord. |
-| `rules` | Toutes les règles rattachées à la situation, puis sept générales : leur numéro et leur texte (`rule show` pour le reste). |
+| `rules` | Toutes les règles rattachées à la situation, puis sept générales par moment : leur numéro et leur texte (`rule show` pour le reste). |
 | `state` | `already_replied` (après ce message, même discussion), `open_proposal`, `last_exchange`, `next_meeting` (sous sept jours). |
 | `maybe_forgotten` | Sujet absent (avec ceux déjà vus avec cette personne ou cette discussion), pièces non lues, aucun ticket noté alors que le sujet a un projet de suivi. Sujet et ticket : seulement pour un message d'autrui. |
 | `to_verify` | Une ligne d'entretien au plus, sur une règle qu'on vient de montrer (voir [L'entretien des règles](#lentretien-des-règles)). |

@@ -65,16 +65,18 @@ def filtrer(regles, moment, contexte, maintenant):
 # A rule to sort (carried over by migration 37) has no moment yet: until the agent attaches it, it comes out exactly
 # where the decision or the lesson it was came out.
 def a_montrer(regles, moments, contexte, maintenant, generales):
-    """([(rule, the moment it is shown for)], number of general rules left out): every rule attached to `contexte`, then
-    the general ones, `generales` at most."""
-    moment_de = {}
+    """([(rule, the moment it is shown for)], {moment: number of its general rules left out}): every rule attached to
+    `contexte`, then the general ones, `generales` at most for each moment; a rule of several moments shows once."""
+    moment_de, de_moment = {}, {}
     for moment in moments:
-        for r in filtrer(regles, moment, contexte, maintenant):
+        trouvees = filtrer(regles, moment, contexte, maintenant)
+        rattachees = [r for r in trouvees if any(r["cibles"].values())]
+        de_moment[moment] = [r for r in trouvees if not any(r["cibles"].values())]
+        for r in rattachees + de_moment[moment][:generales]:
             moment_de.setdefault(r["id"], moment)
     choisies = ranger(r for r in regles if r["id"] in moment_de)
-    rattachees = [r for r in choisies if any(r["cibles"].values())]
-    libres = [r for r in choisies if not any(r["cibles"].values())]
-    return ([(r, moment_de[r["id"]]) for r in rattachees + libres[:generales]], len(libres[generales:]))
+    restes = {m: sum(r["id"] not in moment_de for r in libres) for m, libres in de_moment.items()}
+    return [(r, moment_de[r["id"]]) for r in choisies], {m: n for m, n in restes.items() if n}
 
 
 def a_trier_pour_ecrire(regles, contexte, maintenant):
