@@ -1500,6 +1500,8 @@ def _en_attente(con, now, famille, point, phase, paires=None, horaire=None):
         FROM message m LEFT JOIN dossier d ON d.id=m.dossier_id
         WHERE m.echeance_relance IS NOT NULL AND m.statut NOT IN ('clos','ignore','envoye')""")
     relances = len(regles.relances_dues(messages, now))
+    from . import services_suite
+    suites = len(services_suite.a_faire(con, now))
     proposes = depot.un(con, "SELECT COUNT(*) AS n FROM mandat WHERE etat='propose'")["n"]
     from .noyau import dossiers as dossiers_mod     # visum#28 : un dossier qui attend le titulaire, échéance passée
     dossiers_dus = len(dossiers_mod.dus(depot.tous(
@@ -1508,7 +1510,7 @@ def _en_attente(con, now, famille, point, phase, paires=None, horaire=None):
     comptes = 0
     if cr["quotidien"] or (cr["hebdo"] and points.est_hebdo("weekly_report", point, now, horaire)):
         comptes = len(depot.envois_auto_non_rapportes(con))
-    return {"non_urgents": non_urgents, "relances_dues": relances, "dossiers_dus": dossiers_dus,
+    return {"non_urgents": non_urgents, "relances_dues": relances, "suites": suites, "dossiers_dus": dossiers_dus,
             "mandats_proposes": proposes, "comptes_rendus": comptes}
 
 

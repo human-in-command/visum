@@ -734,7 +734,8 @@ def cmd_mail(con, args, ctx, operation):
         ctx.avertir(i18n.t("msg.services_mail.partial_refusal", id=envoi_id, adresses=", ".join(refuses)))
     resume.update({"envoye": True, "envoi_id": envoi_id, "http": (res or {}).get("http"), "parole": ref_parole,
                    "message_statut": statut if message else None, "journal": se._chemin_journal(),
-                   "verification_brouillon": (res or {}).get("verification")})
+                   "verification_brouillon": (res or {}).get("verification"),
+                   **se.services_suite.apres_envoi(con, envoi_id, message["id"] if message else None)})
     if rafale_close:
         resume["messages_clos_rafale"] = rafale_close
     return resume
