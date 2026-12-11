@@ -160,7 +160,7 @@ def _ajouter_par(parseur, defaut, aide):
 
 
 # Options dont la valeur libre porte des noms : liste « a,b », cible « table:id », paires « k=v;k=v ».
-FORMES_LIBRES = {"--types": "liste", "--champs": "liste", "--sur": "cible",
+FORMES_LIBRES = {"--types": "liste", "--champs": "liste", "--sur": "cible", "sur": "cible",
                  "--ligne": "paires", "--corrige": "paires"}
 _INVERSES = {}
 

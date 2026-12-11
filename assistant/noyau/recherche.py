@@ -204,7 +204,7 @@ def doc_rule(r, n=MAX_CHARS):
 
 
 def doc_note(x, n=MAX_CHARS):
-    return document("note", x["id"], [_g(x, "texte")], n, None, _g(x, "texte"))
+    return document("note", x["id"], [_g(x, "piece"), _g(x, "texte")], n, _g(x, "piece"), _g(x, "texte"))
 
 
 def doc_journal(j, n=MAX_CHARS):
