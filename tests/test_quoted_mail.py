@@ -67,6 +67,15 @@ class TestCut(unittest.TestCase):
         texte = "Thanks.\n" + ENTETE + MAIL
         self.assertEqual(trouver(texte, precedents=[chaine, ANCIEN]), (8, 44))
 
+    def test_a_text_cut_short_at_collection(self):
+        long = dict(ANCIEN, corps_texte=" ".join("word%d" % i for i in range(60)))
+        entier = "Yes.\n" + ENTETE + long["corps_texte"]
+        for n, trouve in ((len(entier) - 100, True), (len(entier) - 102, True), (len(entier) - 350, False)):
+            vu = citation.trouver(entier[:n] + "…", "RE: Budget", [long], coupe=True)
+            self.assertEqual(vu, (entier.index("From:"), 41) if trouve else None)
+            self.assertIsNone(citation.trouver(entier[:n], "RE: Budget", [long]))
+        self.assertIsNone(citation.trouver(entier[:300] + " an answer " + entier[300:400], "RE: Budget", [long], coupe=True))
+
     def test_a_hostile_mail_stays_quick(self):
         self.assertIsNone(trouver("From: " * 5000 + "Sent: " * 5000 + "To: " * 5000))
 
