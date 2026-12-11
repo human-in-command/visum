@@ -142,18 +142,34 @@ def valider_declaration(d):
     return erreurs, avertissements
 
 
-def controler_engagement(engagement, mandat_engagement, accord=None):
+def controler_engagement(engagement, mandat_engagement, accord=None, envoi=None, operation_mail=None):
     """Refus (liste) d'un engagement « oui » que rien n'autorise. Deux choses l'autorisent :
     `mandat_engagement`, vrai si un mandat actif correspondant au contexte a `engagement` vrai (hors règle gagnante
     `jamais`) ; `accord`, celui du titulaire sur cet envoi précis (`ecarts_accord`) : une liste vide le couvre, une liste
-    d'écarts non, None (l'appelant n'en parle pas : réaction, agenda) non plus."""
+    d'écarts non, None (l'appelant n'en parle pas : réaction, agenda) non plus. `envoi` : le mode, `jamais` ne laisse aucune
+    voie (la raison n'en promet pas) ; `operation_mail` : un nouveau mail ou un transfert n'a pas de proposition, ce qui
+    manque est la parole du titulaire (pur)."""
     if engagement != "oui" or mandat_engagement or accord == []:
         return []
-    raison = i18n.t("preflight.engagement_sans_mandat")
-    if accord:
-        raison += " " + i18n.t("preflight.engagement_ecarts", ecarts=i18n.sep_liste().join(
-            i18n.t("preflight.engagement_ecart_" + e) for e in accord))
+    if envoi == "jamais":
+        raison = i18n.t("preflight.engagement_jamais")
+    else:
+        raison = i18n.t("preflight.engagement_sans_mandat")
+        if accord:
+            sans_proposition = operation_mail in ("creer", "transferer")
+            raison += " " + i18n.t("preflight.engagement_ecarts", ecarts=i18n.sep_liste().join(
+                i18n.t("preflight.engagement_ecart_" + ("parole" if e == "accord" and sans_proposition else e))
+                for e in accord))
     return [{"code": "engagement_sans_mandat", "regle": i18n.t("preflight.engagement_regle"), "raison": raison}]
+
+
+def texte_alerte_accord(operation_mail=None, depasse_proposition=False, message_id=None):
+    """Texte de l'alerte `engagement_accord_requis` à l'ouverture. Un nouveau mail ou un transfert n'a pas de proposition :
+    seule la phrase de la parole du titulaire reste (pur)."""
+    if operation_mail in ("creer", "transferer"):
+        return i18n.m("preflight.alerte_engagement_mail_seul", operation=i18n.nom_en("commands", operation_mail))
+    return i18n.m("preflight.alerte_engagement_accord") + (
+        " " + i18n.m("preflight.alerte_engagement_reponse", message=message_id) if depasse_proposition else "")
 
 
 def engagement_sur_accord(action, envoi, operation_mail=None):
@@ -259,7 +275,8 @@ def verifier_consommation(preflight, demande, maintenant):
         refus.append(_refus("preflight_membres_differents", i18n.t("preflight.membres_differents"),
                             i18n.t("regles.regle_membres_preflight")))
     # ceinture et bretelles : un engagement « oui » n'est jamais consommé sans mandat qui le porte, ni accord du titulaire
-    refus += controler_engagement(preflight.get("engagement"), demande.get("mandat_engagement"), demande.get("accord"))
+    refus += controler_engagement(preflight.get("engagement"), demande.get("mandat_engagement"), demande.get("accord"),
+                                  operation_mail=demande.get("operation_mail"))
     return refus
 
 

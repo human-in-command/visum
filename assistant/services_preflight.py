@@ -535,7 +535,7 @@ def cmd_ouvrir(con, args, ctx):
     if agenda is not None:
         from .noyau import agenda as ag
         mode = ag.mode_agenda(mode, agenda["analyse"]["engagement"]["requis"])
-    refus = pf.controler_engagement(args["engagement"], engagement_du_mandat(con, mode))
+    refus = pf.controler_engagement(args["engagement"], engagement_du_mandat(con, mode), envoi=mode["envoi"])
     accord_attendu = bool(refus) and pf.engagement_sur_accord(action, mode["envoi"], mail and mail["operation"])
     if refus and not accord_attendu:
         raise Refus(refus[0]["code"], refus[0]["raison"], refus[0]["regle"], refus=refus)
@@ -596,11 +596,8 @@ def cmd_ouvrir(con, args, ctx):
     if accord_attendu:      # the text commits the owner: it may be prepared, the send will need their agreement
         alertes = [x for x in alertes if x["gravite"] == "bloquant"] + [{
             "code": "engagement_accord_requis", "gravite": "attention",
-            "texte": i18n.m("preflight.alerte_engagement_accord") +
-            (" " + i18n.m("preflight.alerte_engagement_reponse", message=mail["message"]["id"])
-             if mail is not None and mail["depasse_proposition"] else "") +
-            (" " + i18n.m("preflight.alerte_engagement_mail_seul", operation=i18n.nom_en("commands", mail["operation"]))
-             if mail is not None and mail["operation"] != "repondre" else "")}] + [x for x in alertes if x["gravite"] != "bloquant"]
+            "texte": pf.texte_alerte_accord(mail and mail["operation"], bool(mail and mail["depasse_proposition"]),
+                                            mail and mail["message"]["id"])}] + [x for x in alertes if x["gravite"] != "bloquant"]
     for a in avertissements:
         ctx.avertir(a)
     if mail is not None:
@@ -738,7 +735,8 @@ def cmd_confirmer(con, args, ctx):
                     i18n.t("regle.preflight"),
                     refus=[{"code": "preflight_alerte_bloquante:" + a["code"], "raison": a["texte"],
                             "regle": i18n.t("regle.preflight")} for a in bloquantes])
-    refus = pf.controler_engagement(ligne["engagement"], engagement_du_mandat(con, ligne["mode"] or {}))
+    refus = pf.controler_engagement(ligne["engagement"], engagement_du_mandat(con, ligne["mode"] or {}),
+                                    envoi=(ligne["mode"] or {}).get("envoi"))
     if refus and not pf.engagement_sur_accord(ligne["action"], (ligne["mode"] or {}).get("envoi"), ligne.get("mail_operation")):
         raise Refus(refus[0]["code"], refus[0]["raison"], refus[0]["regle"], refus=refus)
     texte = pf.normaliser_texte(_texte(args))

@@ -601,7 +601,7 @@ def cmd_mail(con, args, ctx, operation):
                                    ajouts=bool(infos) and accord_mail is None) \
             if operation == "repondre" else pfl.ecarts_accord_parole(parole, demande["verification"])
         ligne_pf, refus_pf = sp.verifier(con, args.get("preflight"), {
-            "accord": accord,
+            "accord": accord, "operation_mail": operation,
             "action": "mail", "canal_id": canal["id"], "compte_id": canal.get("compte_id"),
             "espace_id": canal.get("espace_id"),
             "texte_sha256": pfl.hash_texte(texte), "destinataires_ids": [],
