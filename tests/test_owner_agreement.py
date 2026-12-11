@@ -2,7 +2,7 @@
 pass comes first. Pure: no database, no network."""
 import unittest
 
-from assistant import i18n
+from assistant import cli, erreurs, i18n
 from assistant.noyau import preflight as pf
 
 T0 = "2026-12-10T10:00:00Z"
@@ -108,10 +108,48 @@ class TestWording(unittest.TestCase):
             self.assertNotIn("proposal", raison, operation)
 
     def test_a_new_mail_or_a_forward_misses_the_approval_not_a_proposal(self):
+        self.addCleanup(i18n.reinitialiser)
         for operation in ("creer", "transferer"):
+            i18n.configurer("en")
             raison = self.raison(accord=["accord"], operation_mail=operation)
-            self.assertTrue(raison.endswith("the owner's approval is missing (`--approval`, accepted)."), raison)
+            self.assertTrue(raison.endswith("What is missing: the owner's approval (`--approval`, accepted)."), raison)
+            self.assertEqual(raison.lower().count("missing"), 1, raison)
             self.assertNotIn("no proposal they agreed to", raison)
+            i18n.configurer("fr")
+            raison_fr = self.raison(accord=["accord"], operation_mail=operation)
+            self.assertTrue(raison_fr.endswith("Ce qui manque : la parole du titulaire (`--approval`, acceptée)."),
+                            raison_fr)
+            self.assertEqual(raison_fr.lower().count("manque"), 1, raison_fr)
+
+    def test_the_mode_never_remedy_stays_in_the_active_language_and_promises_no_proposal(self):
+        self.addCleanup(i18n.reinitialiser)
+        for lang, attendu, interdit in (
+            ("en", "another mode", ()),
+            ("fr", "autre mode", ("In the mode", "never")),
+        ):
+            i18n.configurer(lang)
+            refus = pf.controler_engagement("oui", False, envoi="jamais")
+            exc = erreurs.Refus(refus[0]["code"], refus[0]["raison"], refus[0]["regle"], refus=refus)
+            sortie, bloc, code = cli.echec("preflight ouvrir", exc, T0)
+            self.assertEqual(code, 3)
+            self.assertEqual(bloc["code"], "commitment_without_mandate")
+            self.assertNotIn("fix", sortie["refus"])
+            fix = bloc["fix"]
+            self.assertIn(attendu, fix)
+            for mot in ("propose", "proposal decide", "--approval", "--preflight", *interdit):
+                self.assertNotIn(mot, fix, (lang, mot, fix))
+
+    def test_alert_for_a_new_email_without_source_message(self):
+        alerte = pf.alerte_accord({"operation": "creer", "depasse_proposition": False, "message": None})
+        self.assertEqual(alerte["code"], "engagement_accord_requis")
+        self.assertEqual(alerte["gravite"], "attention")
+        self.assertIn("mail create", alerte["texte"])
+        self.assertIn("--approval", alerte["texte"])
+        alerte_fwd = pf.alerte_accord({"operation": "transferer", "depasse_proposition": False, "message": {"id": 9}})
+        self.assertIn("mail forward", alerte_fwd["texte"])
+        alerte_rep = pf.alerte_accord({"operation": "repondre", "depasse_proposition": True, "message": {"id": 12}})
+        self.assertIn("--message 12 --proposal ID --approval", alerte_rep["texte"])
+        self.assertIn("proposal decide", pf.alerte_accord(None)["texte"])
 
     def test_a_reply_or_a_message_still_misses_a_proposal(self):
         for operation in (None, "repondre"):

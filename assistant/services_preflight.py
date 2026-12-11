@@ -594,10 +594,8 @@ def cmd_ouvrir(con, args, ctx):
         ordre = {"bloquant": 0, "attention": 1, "info": 2}
         alertes.sort(key=lambda x: ordre[x["gravite"]])
     if accord_attendu:      # the text commits the owner: it may be prepared, the send will need their agreement
-        alertes = [x for x in alertes if x["gravite"] == "bloquant"] + [{
-            "code": "engagement_accord_requis", "gravite": "attention",
-            "texte": pf.texte_alerte_accord(mail and mail["operation"], bool(mail and mail["depasse_proposition"]),
-                                            mail and mail["message"]["id"])}] + [x for x in alertes if x["gravite"] != "bloquant"]
+        alertes = [x for x in alertes if x["gravite"] == "bloquant"] + [
+            pf.alerte_accord(mail)] + [x for x in alertes if x["gravite"] != "bloquant"]
     for a in avertissements:
         ctx.avertir(a)
     if mail is not None:
