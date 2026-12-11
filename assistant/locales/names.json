@@ -1416,7 +1416,18 @@
   "brouillons": "drafts",
   "brouillons_autres": "more_drafts",
   "urgences": "to_do_today",
-  "urgences_autres": "more_to_do_today"
+  "urgences_autres": "more_to_do_today",
+  "passage": "passage",
+  "discussions_autres": "more_conversations",
+  "reunions": "meetings",
+  "reunions_autres": "more_meetings_about",
+  "traces": "mentions",
+  "traces_autres": "more_mentions",
+  "dit_par_titulaire": "stated_by_owner",
+  "organisation": "organization",
+  "messages": "messages",
+  "proches": "closest",
+  "noms_proches": "similar_names"
  },
  "options": {
   "--a-sec": "--dry-run",
@@ -1592,7 +1603,8 @@
   "--entier": "--full",
   "--a-faire": "--todo",
   "--aujourdhui": "--today",
-  "--reunion": "--meeting"
+  "--reunion": "--meeting",
+  "--propos": "--about"
  },
  "values": {
   "consigne": "instruction",
