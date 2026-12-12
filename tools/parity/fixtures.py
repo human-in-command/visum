@@ -19,6 +19,7 @@ reserved domains (`.example`, `.test`) and opaque identifiers (`fx-msg-001`...).
 
 `assistant` is imported inside the builders only: the harness isolates the process environment first.
 """
+import json
 import os
 import shutil
 import sqlite3
@@ -437,34 +438,40 @@ def _populated_rows(w):
     w("envoi", message_id=update, canal_id=team, mode="valide", taille=4, http=201, le=at(hours=-4), type="reaction",
       compte_id=m365, espace_id=pro)
 
-    common = dict(destinataires='["%s"]' % DANIEL[2], sujet_id=dashboard, sujet_texte="Fixture dashboard",
-                  engagement="non", compte_id=m365, espace_id=pro)
+    def declared(*membres, mail=False):
+        """`preflight.destinataires` as `preflight open` writes it: one {personne_id, nom} per person, `adresse` too
+        for a mail."""
+        return json.dumps([dict(personne_id=people[m[0]], nom=m[1], **({"adresse": m[2]} if mail else {}))
+                           for m in membres], ensure_ascii=False)
+
+    common = dict(sujet_id=dashboard, sujet_texte="Fixture dashboard", engagement="non", compte_id=m365, espace_id=pro)
     w("preflight", **dict(common, cree_le=at(minutes=-5), expire_le=at(minutes=15), action="message", canal_id=chat,
-                          destinataires='["%s"]' % CAMILLE[2], message_id=request, etat="ouvert"))
+                          destinataires=declared(CAMILLE), message_id=request, etat="ouvert"))
     offer_reply = "Thank you, I am not looking for a new position."
     to_priya = {"to": [PRIYA[2]], "cc": []}
     w("preflight", **dict(common, cree_le=at(minutes=-4), expire_le=at(minutes=16), action="mail", canal_id=private,
-                          destinataires='["%s"]' % PRIYA[2], sujet_id=None, sujet_texte="An opportunity",
+                          destinataires=declared(PRIYA, mail=True), sujet_id=None, sujet_texte="An opportunity",
                           message_id=offer, etat="confirme", texte_sha256=preflight.hash_texte(offer_reply),
                           texte_confirme=offer_reply, confirme_le=at(minutes=-3), mail_operation="repondre",
                           destinataires_mail='{"to": ["%s"], "cc": []}' % PRIYA[2], objet_confirme="RE: An opportunity",
                           pieces_jointes="[]", mail_sha256=mail.hash_mail("RE: An opportunity", to_priya, []),
                           compte_id=gmail, espace_id=home))
     w("preflight", **dict(common, cree_le=at(minutes=-3), expire_le=at(minutes=17), action="reaction", canal_id=team,
-                          destinataires='["%s"]' % CLAIRE[2], message_id=update, etat="confirme",
+                          destinataires=declared(CLAIRE), message_id=update, etat="confirme",
                           texte_sha256=preflight.hash_texte(preflight.texte_de_reaction("like")),
                           texte_confirme=preflight.texte_de_reaction("like"), confirme_le=at(minutes=-2)))
     w("preflight", **dict(common, cree_le=at(hours=-1, minutes=-10), expire_le=at(hours=-1, minutes=10),
                           action="mail", canal_id=conversation, message_id=renewal, etat="consomme",
+                          destinataires=declared(DANIEL, CLAIRE, mail=True),
                           texte_sha256=preflight.hash_texte(reply), texte_confirme=reply, confirme_le=at(hours=-1),
                           consomme_le=at(hours=-1), envoi_id=delivery, mail_operation="repondre",
                           destinataires_mail='{"to": ["%s"], "cc": ["%s"]}' % (DANIEL[2], CLAIRE[2]),
                           objet_confirme="RE: Fixture renewal", pieces_jointes="[]",
                           mail_sha256=mail.hash_mail("RE: Fixture renewal", to_daniel, [])))
     w("preflight", **dict(common, cree_le=at(days=-1), expire_le=at(days=-1, minutes=20), action="message",
-                          canal_id=chat, destinataires='["%s"]' % CAMILLE[2], message_id=request, etat="expire"))
+                          canal_id=chat, destinataires=declared(CAMILLE), message_id=request, etat="expire"))
     w("preflight", **dict(common, cree_le=at(days=-2), expire_le=at(days=-2, minutes=20), action="agenda",
-                          canal_id=calendar, destinataires='["%s"]' % CAMILLE[2], evenement_id=event, etat="annule"))
+                          canal_id=calendar, destinataires=declared(CAMILLE), evenement_id=event, etat="annule"))
     w("proposition", message_id=offer, canal_id=private, destinataires='["%s"]' % PRIYA[2], texte=offer_reply,
       regle_mode_id=default_rule, envoi_calcule="proposition", marque_calculee="marquee", jugement_auto="non",
       jugement_raison="personal topic", action="rien", etat="abandonnee")
