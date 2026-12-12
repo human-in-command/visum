@@ -79,18 +79,18 @@ func usageEnvelope(reason string) envelope {
 // then the command word and its own arguments.
 type request struct {
 	option  string // "help" or "version": a global option that answers by itself ends the reading
-	inJSON  bool   // --json came before any --
 	command string // the first word that is neither a global option nor the value of one; "" when there is none
 }
 
-// scan reads argv, without the program name. Pure.
+// scan reads argv, without the program name, up to the command word. Pure.
 func scan(argv []string) request {
 	var r request
 	for i := 0; i < len(argv); i++ {
 		arg := argv[i]
+		if arg == "--json" {
+			continue // wantsJSON reads it on the whole command line, after the command too
+		}
 		switch arg {
-		case "--json":
-			r.inJSON = true
 		case "--help", "-h":
 			r.option = "help"
 			return r
@@ -114,6 +114,21 @@ func scan(argv []string) request {
 		}
 	}
 	return r
+}
+
+// wantsJSON reports whether --json comes before any --, wherever it stands. Like json_demande in the Python
+// implementation, the request for JSON is read on the whole command line: the flag is also accepted after the
+// command.
+func wantsJSON(argv []string) bool {
+	for _, arg := range argv {
+		switch arg {
+		case "--":
+			return false
+		case "--json":
+			return true
+		}
+	}
+	return false
 }
 
 // usageReason says what is wrong with the call, in the vocabulary of the Python parser.
@@ -141,7 +156,7 @@ func run(argv []string, stdout, stderr io.Writer) int {
 		return outcome(exitOK, err)
 	}
 	reason := usageReason(r)
-	if r.inJSON {
+	if wantsJSON(argv) {
 		// As in Python: with --json, the failure of a call is an envelope on stdout, and nothing on stderr.
 		enc := json.NewEncoder(stdout)
 		enc.SetEscapeHTML(false) // the < and > of the fix stay as written

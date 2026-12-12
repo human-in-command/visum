@@ -28,19 +28,40 @@ func TestScan(t *testing.T) {
 		want request
 	}{
 		{argv: nil, want: request{}},
-		{argv: []string{"--json"}, want: request{inJSON: true}},
+		{argv: []string{"--json"}, want: request{}},
 		{argv: []string{"--help"}, want: request{option: "help"}},
 		{argv: []string{"-h"}, want: request{option: "help"}},
-		{argv: []string{"--json", "--version"}, want: request{option: "version", inJSON: true}},
+		{argv: []string{"--json", "--version"}, want: request{option: "version"}},
 		{argv: []string{"--version", "--help"}, want: request{option: "version"}},
 		{argv: []string{"--db", "PATH", "--as=owner", "--json", "state", "--json"},
-			want: request{inJSON: true, command: "state"}},
+			want: request{command: "state"}},
 		{argv: []string{"--", "--json"}, want: request{command: "--json"}},
-		{argv: []string{"--json", "--", "nope", "--json"}, want: request{inJSON: true, command: "nope"}},
+		{argv: []string{"--json", "--", "nope", "--json"}, want: request{command: "nope"}},
 		{argv: []string{"--db"}, want: request{}},
 	} {
 		if got := scan(c.argv); got != c.want {
 			t.Errorf("%q: got %+v, want %+v", c.argv, got, c.want)
+		}
+	}
+}
+
+func TestWantsJSON(t *testing.T) {
+	for _, c := range []struct {
+		argv []string
+		want bool
+	}{
+		{argv: nil, want: false},
+		{argv: []string{"nope"}, want: false},
+		{argv: []string{"--json"}, want: true},
+		{argv: []string{"--json", "nope"}, want: true},
+		{argv: []string{"nope", "--json"}, want: true},
+		{argv: []string{"--db", "PATH", "nope", "--json"}, want: true},
+		{argv: []string{"--json", "--", "nope"}, want: true},
+		{argv: []string{"--", "--json"}, want: false},
+		{argv: []string{"nope", "--", "--json"}, want: false},
+	} {
+		if got := wantsJSON(c.argv); got != c.want {
+			t.Errorf("%q: got %t, want %t", c.argv, got, c.want)
 		}
 	}
 }
