@@ -421,11 +421,11 @@ def _populated_rows(w):
     # proposals, deliveries and the five pre-flight states
     reply = "Thanks Daniel, the renewal draft works for us."
     to_daniel = {"to": [DANIEL[2]], "cc": [CLAIRE[2]]}
-    open_proposal = w("proposition", message_id=request, canal_id=chat, destinataires='["%s"]' % CAMILLE[2],
+    open_proposal = w("proposition", message_id=request, canal_id=chat, destinataires=CAMILLE[1],
                       texte="Hello Camille, the status will follow tomorrow morning. Best, Nadia",
                       regle_mode_id=mandate_rule, envoi_calcule="auto", marque_calculee="marquee", jugement_auto="non",
                       jugement_raison="the reply would name a date", action="propose", etat="ouverte")
-    sent_proposal = w("proposition", message_id=renewal, canal_id=conversation, destinataires='["%s"]' % DANIEL[2],
+    sent_proposal = w("proposition", message_id=renewal, canal_id=conversation, destinataires=DANIEL[1],
                       texte=reply, regle_mode_id=default_rule, envoi_calcule="proposition", marque_calculee="marquee",
                       jugement_auto="non", jugement_raison="no mandate on this conversation", action="envoye",
                       etat="envoyee")
@@ -472,7 +472,7 @@ def _populated_rows(w):
                           canal_id=chat, destinataires=declared(CAMILLE), message_id=request, etat="expire"))
     w("preflight", **dict(common, cree_le=at(days=-2), expire_le=at(days=-2, minutes=20), action="agenda",
                           canal_id=calendar, destinataires=declared(CAMILLE), evenement_id=event, etat="annule"))
-    w("proposition", message_id=offer, canal_id=private, destinataires='["%s"]' % PRIYA[2], texte=offer_reply,
+    w("proposition", message_id=offer, canal_id=private, destinataires=PRIYA[1], texte=offer_reply,
       regle_mode_id=default_rule, envoi_calcule="proposition", marque_calculee="marquee", jugement_auto="non",
       jugement_raison="personal topic", action="rien", etat="abandonnee")
 
