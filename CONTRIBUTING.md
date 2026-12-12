@@ -17,10 +17,11 @@ Visum follows the [Human in Command contribution guide](https://github.com/human
 
 ## Quick Development Setup
 
-1. Clone the repository and check **Python 3.12+**:
+1. Clone the repository and check **Python 3.12+** and **Go 1.24+** (during the incremental Python-to-Go migration documented in [ADR 0002](docs/adr/0002-go-incremental-migration.md); end users installing Visum do not need Go):
 
    ```bash
    python3 --version
+   go version
    ```
 
 2. Install the leak-gate `pre-push` hook once per clone:
@@ -29,10 +30,11 @@ Visum follows the [Human in Command contribution guide](https://github.com/human
    python3 tools/leak_gate.py install-hook
    ```
 
-3. Run the offline pure unit test suite (no credentials, network, or local database required):
+3. Run the offline pure unit test suites (no credentials, network, or local database required):
 
    ```bash
    HOME="$(mktemp -d)" ASSISTANT_CONF=/nonexistent/visum.ini python3 -m unittest discover -s tests -q
+   GOTOOLCHAIN=local go test -race ./...
    ```
 
    On Windows:
@@ -48,6 +50,6 @@ External contributors open a pull request from a fork targeting `main`. `main` i
 1. The offline pure unit test suite passes completely (`python3 -m unittest discover -s tests -q`).
 2. No mandatory third-party runtime dependencies were added to `assistant/`.
 3. Any SQLite schema change adds a new numbered migration (`N + 1`) in `assistant/noyau/schema.py` without editing released migrations, and updates `tests/test_schema.py`.
-4. Any new `error.code` is registered in `assistant/erreurs.py` and `docs/ERRORS.md` is regenerated (`python3 -m assistant.erreurs > docs/ERRORS.md`).
+4. Any new `error.code` is registered in `assistant/locales/errors.json` (loaded by `assistant/erreurs.py` and Go) and `docs/ERRORS.md` is regenerated (`python3 -m assistant.erreurs > docs/ERRORS.md`).
 5. `python3 tools/leak_gate.py check` passes on the diff, and `python3 tools/leak_gate.py text` passes on your issue/PR title and body.
 6. The pull request title follows the normalized format (with a `## Breaking` section when `!` is used), behavioral changes are documented in `README.md` and `docs/` as appropriate, and your contribution is compatible with the [GNU AGPL-3.0](LICENSE) license.

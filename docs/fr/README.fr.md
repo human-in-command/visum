@@ -398,7 +398,7 @@ Retrouvez une promesse, une relance ou un échange enfoui d'il y a six mois — 
   <img src="../assets/visum-architecture-fr.png" alt="Votre agent IA lance Visum. Visum et son fichier SQLite sont sur votre machine ; Visum lit Microsoft 365 et Gmail, et envoie avec votre visa." width="100%">
 </p>
 
-- **Un cœur sans port et sans LLM** : aucun port TCP ouvert, aucun serveur web en arrière-plan, aucun poids de modèle dans le cœur. Un binaire autonome, ou la seule bibliothèque standard de Python 3.12+ avec SQLite.
+- **Un cœur sans port et sans LLM** : aucun port TCP ouvert, aucun serveur web en arrière-plan, aucun poids de modèle dans le cœur. Un binaire autonome, ou la seule bibliothèque standard de Python 3.12+ avec SQLite (les contributeurs qui participent à la migration incrémentale vers Go décrite dans [ADR 0002](../adr/0002-go-incremental-migration.md) ont besoin de Python 3.12+ et Go 1.24+ ; les utilisateurs n'ont pas besoin de Go).
 - **Des espaces strictement cloisonnés** : gardez vos espaces professionnel et personnel (`work`, `personal`, `other`) hermétiquement séparés dans une même base, chacun avec ses comptes, ses horaires et son interrupteur de pause (`actif = 0`).
 - **Un démon portable et les planificateurs natifs** : lancez `visum watch` n'importe où sans configurer de planificateur, ou utilisez les modèles natifs pour **Linux** (`systemd --user`), **macOS** (`launchd`) et **Windows** (Planificateur de tâches). Voir [PLATEFORMES.md](PLATEFORMES.md).
 
