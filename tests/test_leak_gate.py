@@ -108,7 +108,7 @@ class TestListeNoire(unittest.TestCase):
     def test_mot_courant_dans_un_nom_de_plusieurs_mots(self):
         # Ordinary words: alone they name nobody, next to another word of the name they do.
         for mot in ("search", "live", "console", "global", "digital", "pulse", "poste", "request", "instant", "joker",
-                    "digest", "link", "officielle", "boutique"):
+                    "digest", "link", "officielle", "boutique", "anthropic"):
             bl = lg.Blacklist(people=[["Zorblat %s" % mot.capitalize()]])
             self.assertEqual(lg.check_line("the %s box" % mot, bl), set(), mot)
             self.assertEqual(lg.check_line("Zorblat", bl), {"person"}, mot)
