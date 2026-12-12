@@ -50,7 +50,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `agenda_decision_contraire` | The answer contradicts a recorded meeting decision. | `visum agenda decisions` |
 | `agenda_evenement_annule` | The event is cancelled. | — |
 | `agenda_evenement_bloc` | The event is a focus block, not an invitation. | — |
-| `agenda_pas_un_bloc` | The event is not a focus block. | — |
+| `agenda_pas_un_bloc` | The event is neither organized by the owner nor a focus block. | — |
 | `agenda_titulaire_organisateur` | The owner organizes this event: answering it makes no sense. | — |
 | `agenda_uncertain` | A previous calendar write is uncertain. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
 | `already_merged` | The person was already merged. | — |

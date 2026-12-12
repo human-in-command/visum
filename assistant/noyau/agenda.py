@@ -380,10 +380,19 @@ def contradiction(operation, reponse, decision):
                   ref=i18n.t("msg.agenda.decision_ref", id=d["id"]), answer=i18n.valeur(reponse), expected=attendu)
 
 
-def engagement_requis(operation, reponse=None, decision=None, champs=None):
+CHAMPS_HORAIRE = frozenset(("debut", "fin", "montre_comme", "journee", "start", "end", "shown_as", "shown-as", "day"))
+
+
+def est_modifiable(ev):
+    """Can this event be modified or deleted by the assistant (pure)? Only an assistant block or an event the owner
+    organizes; someone else's meeting is declined, never modified or deleted."""
+    return bool(ev) and bool(ev.get("bloc") or ev.get("est_organisateur"))
+
+
+def engagement_requis(operation, reponse=None, decision=None, champs=None, ev=None):
     """{"requis": "oui"|"non", "raison": texte}. Accepter, répondre « provisoire » ou créer une réunion engage le titulaire ;
     décliner et ne pas répondre non, SAUF si la décision du titulaire dit le contraire (décliner alors qu'il y va) ; supprimer un
-    bloc non ; modifier un bloc oui seulement si l'horaire ou l'occupation change."""
+    bloc ou un événement non ; modifier oui seulement si l'horaire ou l'occupation change."""
     d = decision_du_titulaire(decision)
     if operation == "repondre":
         if reponse in ("accepter", "provisoire"):
@@ -401,10 +410,12 @@ def engagement_requis(operation, reponse=None, decision=None, champs=None):
         qui = "%d" % n if n else "attendees"
         return {"requis": "oui", "raison": i18n.t("agenda.eng_reunion", invites=qui)}
     if operation == "modifier":
-        if set(champs or {}) & {"debut", "fin", "montre_comme"}:
+        if set(champs or {}) & CHAMPS_HORAIRE:
             return {"requis": "oui", "raison": i18n.t("agenda.eng_modifier_horaire")}
         return {"requis": "non", "raison": i18n.t("agenda.eng_modifier_sans_effet")}
     if operation == "supprimer":
+        if ev is not None and not ev.get("bloc"):
+            return {"requis": "non", "raison": i18n.t("agenda.eng_supprimer_evenement")}
         return {"requis": "non", "raison": i18n.t("agenda.eng_retirer_bloc")}
     raise ValueError(i18n.t("msg.agenda.unknown_operation", operation=operation))
 
@@ -481,13 +492,18 @@ def operation_envoi(operation):
     return OPERATION_ENVOI.get(operation, operation)
 
 
-def mode_agenda(mode, engagement):
+def mode_agenda(mode, engagement, operation=None, ev=None):
     """Mode d'envoi pour l'agenda (pur). Aucune règle de la matrice ne s'applique (`regle_mode_id` vide) : **jamais** pour ce qui
-    engage le titulaire, `proposition` (parole du titulaire) pour le reste. Une règle posée par mandat (canal agenda) prime."""
+    engage le titulaire, `proposition` (parole du titulaire) pour le reste. Une règle posée par mandat (canal agenda) prime,
+    sauf pour modifier ou supprimer un événement qui n'est pas un bloc de l'assistant : jamais automatique, exige la parole
+    du titulaire."""
     mode = dict(mode, explication=list(mode.get("explication") or []))
     if mode.get("regle_mode_id") is None:
         mode["envoi"] = "jamais" if engagement == "oui" else "proposition"
         mode["explication"].append(i18n.t("agenda.mode_defaut", mode=i18n.valeur(mode["envoi"])))
+    if operation in ("modifier", "supprimer") and ev is not None and not ev.get("bloc") and mode.get("envoi") == "auto":
+        mode["envoi"] = "proposition"
+        mode["explication"].append(i18n.t("agenda.mode_hors_bloc"))
     return mode
 
 
@@ -518,8 +534,15 @@ def alertes(operation, reponse, ev, presents, engages, leves, decision, engageme
             a("titulaire_organisateur", "bloquant", i18n.t("msg.agenda.alert_owner_organizer"))
         elif ev.get("bloc"):
             a("evenement_bloc", "bloquant", i18n.t("msg.agenda.alert_is_block"))
-    if operation in ("modifier", "supprimer") and ev is not None and not ev.get("bloc"):
+    if operation in ("modifier", "supprimer") and ev is not None and not est_modifiable(ev):
         a("pas_un_bloc", "bloquant", i18n.m("msg.agenda.alert_not_a_block"))
+    autres_presents = [p for p in (presents or []) if not p.get("est_titulaire")]
+    if operation == "supprimer" and est_modifiable(ev) and autres_presents:
+        noms_presents = i18n.sep_liste().join(p.get("nom") or "?" for p in autres_presents)
+        a("cancels_for_attendees", "attention", i18n.t("msg.agenda.alert_delete_with_attendees", attendees=noms_presents))
+    if operation == "modifier" and est_modifiable(ev) and autres_presents:
+        noms_presents = i18n.sep_liste().join(p.get("nom") or "?" for p in autres_presents)
+        a("updates_for_attendees", "attention", i18n.t("msg.agenda.alert_modify_with_attendees", attendees=noms_presents))
     contra = contradiction(operation, reponse, decision)
     if contra:
         a("decision_contraire", "bloquant", contra)

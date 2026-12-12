@@ -534,7 +534,7 @@ def cmd_ouvrir(con, args, ctx):
         mode["explication"].append(i18n.t("msg.services_preflight.mail_never_auto"))
     if agenda is not None:
         from .noyau import agenda as ag
-        mode = ag.mode_agenda(mode, agenda["analyse"]["engagement"]["requis"])
+        mode = ag.mode_agenda(mode, agenda["analyse"]["engagement"]["requis"], agenda["operation"], agenda["evenement"])
     refus = pf.controler_engagement(args["engagement"], engagement_du_mandat(con, mode), envoi=mode["envoi"])
     accord_attendu = bool(refus) and pf.engagement_sur_accord(action, mode["envoi"], mail and mail["operation"])
     if refus and not accord_attendu:
