@@ -8,6 +8,7 @@ the catalogue and a few exception objects; no database, no network.
 import ast
 import json
 import re
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -193,6 +194,97 @@ class TestCatalogue(unittest.TestCase):
                    "discussion_a_bouge", "qualification_required", "preflight_expired", "mode_never",
                    "preflight_blocking_alert", "unexpected_member", "send_uncertain", "nature_differente"}
         self.assertEqual(anciens - set(erreurs.PAR_PUBLIC), set())
+
+
+class TestSharedCatalogueFile(unittest.TestCase):
+    """`assistant/locales/errors.json`: the one source of the catalogue. The Python implementation reads it as data
+    (`erreurs.charger_catalogue`) and the Go one embeds it (`embed.go`), so its schema is checked on the file itself."""
+
+    PUBLIC_EXITS = {"usage": 2, "guardrail": 3, "external": 4, "not_found": 5, "conflict": 6, "auth": 7, "rate_limit": 8}
+    FAMILY_FIELDS = {"name", "internal", "exit", "meaning"}
+    CODE_FIELDS = {"internal", "code", "family", "message", "fix"}
+    # Published before the catalogue, under the name that stayed their public one: a calling script relies on it.
+    HISTORICAL = ("discussion_a_bouge", "message_sans_id_graph", "reaction_incertaine", "agenda_evenement_annule",
+                  "agenda_titulaire_organisateur", "agenda_evenement_bloc", "agenda_pas_un_bloc",
+                  "agenda_decision_contraire", "nature_differente", "sans_pont")
+    # A remedy shared by several codes, written in full in each of them: the file holds text, never a reference.
+    SHARED_FIXES = ("open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N`",
+                    "ask the owner for an approval, then pass `--approval \"notes <id>\"`",
+                    "check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve`")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.path = RACINE / "assistant" / "locales" / "errors.json"
+        cls.doc = json.loads(cls.path.read_text(encoding="utf-8"))
+
+    def test_schema(self):
+        self.assertEqual(set(self.doc), {"schema_version", "families", "codes"})
+        self.assertIs(type(self.doc["schema_version"]), int)
+        self.assertEqual(self.doc["schema_version"], erreurs.SCHEMA_CATALOGUE)
+        families, codes = self.doc["families"], self.doc["codes"]
+        self.assertIsInstance(families, list)
+        self.assertIsInstance(codes, list)
+        self.assertTrue(families and codes)
+        for family in families:
+            self.assertEqual(set(family), self.FAMILY_FIELDS, family)
+            self.assertIs(type(family["exit"]), int, family)       # `2.0` or `true` would print the same
+            for field in ("name", "internal", "meaning"):
+                self.assertIs(type(family[field]), str, family)
+            self.assertTrue(family["meaning"].strip(), family)
+        for code in codes:
+            self.assertEqual(set(code), self.CODE_FIELDS, code)
+            self.assertEqual({type(value) for value in code.values()}, {str}, code)   # `fix`: "" when absent, never null
+            self.assertTrue(code["message"].strip(), code)
+
+    def test_families_are_the_decided_exits(self):
+        families = self.doc["families"]
+        self.assertEqual(len(families), len(SORTIES))
+        self.assertEqual(len({f["name"] for f in families}), len(families))
+        self.assertEqual(len({f["internal"] for f in families}), len(families))
+        self.assertEqual({f["name"]: f["exit"] for f in families}, self.PUBLIC_EXITS)
+        self.assertEqual({f["internal"]: f["exit"] for f in families}, SORTIES)
+
+    def test_codes_are_well_formed_and_unique(self):
+        codes = self.doc["codes"]
+        internals = [c["internal"] for c in codes]
+        publics = [c["code"] for c in codes]
+        self.assertEqual(len(set(internals)), len(internals))
+        self.assertEqual(len(set(publics)), len(publics))
+        self.assertEqual({c["family"] for c in codes}, {f["name"] for f in self.doc["families"]})   # every family has codes
+        for c in codes:                                   # lower-case words: no name can hold the `:` of a subcode
+            self.assertRegex(c["internal"], r"^[a-z][a-z0-9_]*$", c)
+            self.assertRegex(c["code"], r"^[a-z][a-z0-9_]*$", c)
+
+    def test_the_module_reads_this_file(self):
+        self.assertEqual(erreurs.CHEMIN_CATALOGUE, self.path)
+        self.assertEqual(erreurs.charger_catalogue(), (erreurs.FAMILLES, erreurs.CATALOGUE))
+        families, codes = self.doc["families"], self.doc["codes"]
+        self.assertEqual({f["internal"]: (f["name"], f["exit"], f["meaning"]) for f in families},
+                         {key: (f.public, f.sortie, f.sens) for key, f in erreurs.FAMILLES.items()})
+        self.assertEqual([(c["internal"], c["code"], c["family"], c["message"], c["fix"]) for c in codes],
+                         [(c.interne, c.public, erreurs.FAMILLES[c.famille].public, c.message, c.fix)
+                          for c in erreurs.CATALOGUE])
+        self.assertEqual(list(erreurs.PAR_INTERNE), [c["internal"] for c in codes])
+        self.assertEqual(list(erreurs.PAR_PUBLIC), [c["code"] for c in codes])
+
+    def test_historical_codes_keep_the_public_name(self):
+        publics = {c["internal"]: c["code"] for c in self.doc["codes"]}
+        self.assertEqual({name: publics[name] for name in self.HISTORICAL}, {name: name for name in self.HISTORICAL})
+
+    def test_shared_fixes_are_written_in_full(self):
+        fixes = [c["fix"] for c in self.doc["codes"]]
+        for shared in self.SHARED_FIXES:
+            self.assertGreaterEqual(sum(1 for fix in fixes if fix.endswith(shared)), 3, shared)
+        self.assertIn("ask the owner, then pass `--approval \"<where and when they agreed>\"`; with `[approval] verify`, "
+                      "a reference Visum can verify (`notes <id>`)", fixes)
+
+    def test_the_file_is_refused_when_its_schema_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "errors.json"
+            for version in (2, None):
+                path.write_text(json.dumps(dict(self.doc, schema_version=version)), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    erreurs.charger_catalogue(path)
 
 
 class TestEnveloppe(unittest.TestCase):
