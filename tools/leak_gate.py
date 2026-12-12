@@ -62,6 +62,10 @@ THREAD_REFS = (
     ("thread reference", re.compile(r"\bfils? (?:n° ?)?\d+", re.IGNORECASE)),
     ("message reference", re.compile(r"\bmsgs? ?(?:n° ?)?\d+", re.IGNORECASE)),
 )
+# A line of a go.sum file: the module and its version, then the H1 hash the Go tooling derives from that module (43
+# characters in base 64). The hash is computed public data: left to the rules, 44 random characters would sooner or
+# later look like a key or a name. So a well-formed line is read up to its hash; any other line is read whole.
+_GO_SUM_LINE = re.compile(r"^([A-Za-z0-9._~/-]+ v[0-9]+\.[0-9]+\.[0-9]+[^\s]*)\s+h1:[A-Za-z0-9+/]{43}=$")
 FORBIDDEN_FILES = (
     "*.db", "*.db-wal", "*.db-shm", "*.sqlite", "*.sqlite3", "*.ini", "*.env", ".env*", "app.env", "*.pem", "*.key",
     "token*.json", "*.migre", "*.migre.*", "*.lock", "*.log", "*.jsonl", "*.mp4", "*.pdf", "canal-auto.json",
@@ -192,7 +196,7 @@ COMMON_WORDS = frozenset((
     "client", "welcome", "product", "activity", "daily", "place", "record", "said", "domaine", "espace", "messager",
     "resultats", "ferme", "officer", "centre", "quarantine", "store", "search", "live", "console",
     "global", "digital", "pulse", "poste", "request", "instant", "joker", "digest", "link", "officielle", "boutique",
-    "anthropic",
+    "anthropic", "author",
     # Function words: a sender display name such as "Updates with ..." must not turn them into a name.
     "with", "from", "your", "this", "that", "have", "will", "about", "into", "avec", "sans", "chez", "vous", "votre",
     # Department words in the display name of a shared mailbox ("Service sécurité", "Équipe informatique").
@@ -374,6 +378,16 @@ def read_allowances(text):
     return out
 
 
+def checked_text(path, line):
+    """The part of a line the rules read: the module and its version for a well-formed line of a go.sum file, the whole
+    line otherwise (a pasted secret, an address: nothing that is not a hash escapes). Pure."""
+    if path == "go.sum" or path.endswith("/go.sum"):
+        m = _GO_SUM_LINE.match(line)
+        if m:
+            return m.group(1)
+    return line
+
+
 def check_blob(path, data, bl=None, allowances=()):
     """Findings for one file: [(line number, category)] (0 = the path or the file itself). Pure."""
     out = [(0, c) for c in sorted(check_path(path, bl))]
@@ -388,7 +402,7 @@ def check_blob(path, data, bl=None, allowances=()):
     for no, line in enumerate(text.splitlines(), 1):
         for exact in erase:
             line = line.replace(exact, " ")
-        out += [(no, c) for c in sorted(check_line(line, bl))]
+        out += [(no, c) for c in sorted(check_line(checked_text(path, line), bl))]
     return out
 
 
