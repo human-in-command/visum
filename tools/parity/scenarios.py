@@ -61,7 +61,9 @@ _EPIC_0 = (
 # Declared ahead (#295 store, #296 read-only commands): run by --self-check against Python only for now.
 _STATE = tuple(
     Scenario("state-%s" % fixture, 2, False, ("--json", "state"), fixture=fixture, check_db_schema=True,
-             expect_exit=0, note="opening the database migrates it to the latest version first")
+             volatile_paths=("$.data.write_audit.since",), expect_exit=0,
+             note="opening the database migrates it to the latest version first; the write audit starts 24 h before "
+                  "the wall clock")
     for fixture in ("fresh", "v0_3_2", "v41_populated", "demo")
 )
 
