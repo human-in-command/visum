@@ -437,7 +437,7 @@ def etiquettes_personne(categorie, faits):
 
 def importantes(personnes):
     """Les présents qui comptent pour une décision : direction ou client (hors le titulaire)."""
-    return [p for p in personnes if not p.get("est_titulaire")
+    return [p for p in personnes or () if not p.get("est_titulaire")
             and any(e in ("direction", "client") for e in p.get("etiquettes") or [])]
 
 
