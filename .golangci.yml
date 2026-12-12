@@ -1,0 +1,22 @@
+# golangci-lint (v2 configuration) of the Go module.
+#
+# The standard set, plus misspell, errorlint, bodyclose and nilerr: an error is never dropped nor replaced by a nil
+# one, compared or wrapped by hand, and an HTTP response body is always closed (ADR 0002).
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - errcheck
+    - govet
+    - staticcheck
+    - ineffassign
+    - unused
+    - misspell
+    - errorlint
+    - bodyclose
+    - nilerr
+
+formatters:
+  enable:
+    - gofmt
