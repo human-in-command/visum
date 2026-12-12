@@ -56,6 +56,30 @@ jobs:
           visum --help
           python -m visum --help
 
+  parity:
+    name: CLI/JSON Parity (Python vs Go)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      # The Go toolchain preinstalled on the runner: nothing is downloaded, and go.mod says which version it must be.
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the Go binary
+        run: go build -o "$RUNNER_TEMP/visum-go" ./cmd/visum
+
+      - name: Self-check of the harness (fixtures, manifest, determinism, comparator)
+        run: python tools/parity/run.py --self-check
+
+      - name: Compare the Go binary with the Python reference
+        run: python tools/parity/run.py --go-bin "$RUNNER_TEMP/visum-go"
+
   release-matrix:
     name: Release matrix (${{ matrix.os }}, Python 3.12)
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
