@@ -123,7 +123,9 @@ class TestCorpsGraph(unittest.TestCase):
     def test_modification(self):
         c = analyse.corps_modification({"debut": "2026-10-20T14:00:00Z", "fin": "2026-10-20T15:00:00Z", "sujet": "Autre"})
         self.assertEqual(set(c), {"start", "end", "subject"})
-        self.assertEqual(c["subject"], "[Bloc assistant] Autre")
+        self.assertEqual(c["subject"], "Autre")
+        c_bloc = analyse.corps_modification({"sujet": "[Bloc assistant] Autre"})
+        self.assertEqual(c_bloc["subject"], "[Bloc assistant] Autre")
         for mauvais in ({}, {"organisateur": "x"}, {"debut": "2026-10-20T14:00:00Z", "fin": "2026-10-20T13:00:00Z"}):
             with self.assertRaises(ValueError):
                 analyse.corps_modification(mauvais)

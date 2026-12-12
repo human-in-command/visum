@@ -289,7 +289,8 @@ CATALOGUE = (
          "The owner organizes this event: answering it makes no sense.", ""),
     Code("agenda_evenement_bloc", "agenda_evenement_bloc", "refus", "The event is a focus block, not an invitation.",
          ""),
-    Code("agenda_pas_un_bloc", "agenda_pas_un_bloc", "refus", "The event is not a focus block.", ""),
+    Code("agenda_pas_un_bloc", "agenda_pas_un_bloc", "refus",
+         "The event is neither organized by the owner nor a focus block.", ""),
     Code("agenda_decision_contraire", "agenda_decision_contraire", "refus",
          "The answer contradicts a recorded meeting decision.", "`visum agenda decisions`"),
     # people merge

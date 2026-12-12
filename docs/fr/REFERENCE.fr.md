@@ -1046,9 +1046,15 @@ retient, un bloc posé en attendant l'invitation officielle se relie à elle (si
     l'autorisation du pre-flight). **À vérifier au réel** : le lien Teams rendu dans la réponse du `POST` et la réception de l'invitation.
 - **Écritures vers Microsoft 365** : mêmes garde-fous qu'un envoi. Canal pseudo `agenda` (type `agenda`, créé par `preflight open`) ; mode de la
   matrice, avec comme interlocuteur l'**organisateur** seulement (pas chaque invité) ; **défaut codé quand aucune règle ne s'applique : `never`
-  pour ce qui engage le titulaire, `proposal` (parole du titulaire) pour le reste** ; un mandat avec ligne `canal-type agenda` ouvre `auto`. **Engagement
-  calculé par le code** (la déclaration ne peut pas être plus basse) : accepter, répondre « provisoire », créer un bloc, déplacer un bloc =
-  `yes` (refusé sans mandat portant `commitment`) ; décliner, retirer un bloc, ne pas répondre = `no`, sauf décliner alors que la décision dite
+  pour ce qui engage le titulaire, `proposal` (parole du titulaire) pour le reste** ; un mandat avec ligne `canal-type agenda` ouvre `auto`,
+  sauf pour modifier ou supprimer un événement qui n'est pas un bloc de l'assistant (jamais automatique : ramené en `proposal`, `never` restant
+  `never`). `agenda modify` et `agenda delete` portent sur les blocs de l'assistant **et** sur tout événement organisé par le titulaire (sur tous
+  les connecteurs d'agenda qui le gèrent, Microsoft 365 et Google Calendar), avec pre-flight confirmé et `--approval` (vérifiée quand
+  `[approval] verify` est actif) ; le sujet d'un événement hors bloc n'est pas marqué `[Bloc assistant]`. Une réunion organisée par autrui se
+  décline (`agenda reply --answer decline`), elle ne se modifie ni ne se supprime (`agenda_pas_un_bloc`). Supprimer un événement avec des
+  participants annule la réunion pour eux (et la modifier les prévient) : le pre-flight le signale en alerte avant l'accord. **Engagement
+  calculé par le code** (la déclaration ne peut pas être plus basse) : accepter, répondre « provisoire », créer un bloc, déplacer un événement =
+  `yes` (refusé sans mandat portant `commitment`) ; décliner, supprimer un bloc ou un événement, ne pas répondre = `no`, sauf décliner alors que la décision dite
   par le titulaire est d'y aller. Une réponse **contraire à une décision dite par le titulaire** (y compris « ne pas répondre ») est refusée.
   Pre-flight d'action `agenda` : `preflight open --action agenda --operation … --event …` rend règles d'usage, présents (direction,
   client), conflits que l'action engagerait ou lèverait, décision en cours, mention « engagement », bloc lié ; `agenda confirm PF-N` lie par
