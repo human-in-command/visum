@@ -6,7 +6,7 @@ Entry point for any AI agent (Claude Code, Codex, Gemini CLI, Cursor, GitHub Cop
 
 **Vision**: the human is in command, the agent understands, Visum suggests and enforces what was decided, on certain facts and never on a resemblance. Read [VISION.md](VISION.md) first: it settles design choices.
 
-**What Visum is**: a headless, zero-port, zero-LLM CLI (`visum`, Python 3.12+ standard library and local SQLite only) giving an AI agent guardrailed access to an owner's messaging, email, and calendar accounts — collection, local memory, SHA-256 pre-flight, and revocable mandates. Rules live in code, not in prompts: any violation exits with code `3` and explains why.
+**What Visum is**: a headless, zero-port, zero-LLM CLI (`visum`, Python 3.12+ standard library and local SQLite only; see [README.md](README.md)) giving an AI agent guardrailed access to an owner's messaging, email, and calendar accounts — collection, local memory, SHA-256 pre-flight, and revocable mandates. Rules live in code, not in prompts: any violation exits with code `3` and explains why.
 
 - **Operating Visum for an owner** (owner: you do not need to read this — hand this folder to your AI agent): lead setup and onboarding yourself by reading [GETTING_STARTED.md](GETTING_STARTED.md) → [INSTALL.md](INSTALL.md), then [guides/ASSISTANT.md](guides/ASSISTANT.md) and `visum welcome` at every session start. Only ask the owner for actions only they can perform (device-login code, app IDs, approvals, mandates, live-account actions, IT consent, privileged/scheduling scripts).
 - **Developing or maintaining Visum**: pick the applicable guides in [AGENT_GUIDES/](AGENT_GUIDES/) below before writing code. Human contributors start with [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -25,6 +25,11 @@ Entry point for any AI agent (Claude Code, Codex, Gemini CLI, Cursor, GitHub Cop
 8. **Nothing private in Git or public text**: never place tokens, credentials, databases, logs, personal data, machine paths, or private tracker IDs in Git, logs, or outbound messages. Agent batches go through a branch, a pull request (`Closes #N`) with a normalized title (`feat: … (#N)`, `fix: … (#N)`, `perf: … (#N)`, `feat!:` / `fix!:` / `perf!:` with a `## Breaking` section, or `refactor:` / `docs:` / `ci:` / `chore:` / `test:`), and GitHub CI; an agent never merges its own pull request and `main` only moves through a pull request with the required check green. Run `python3 tools/leak_gate.py check` before every push and `python3 tools/leak_gate.py text` before posting any GitHub issue or pull request. → [development-workflow](AGENT_GUIDES/development-workflow.md)
 9. **No unfixed vulnerability in public**: report and coordinate security weaknesses privately via GitHub Security Advisories, never in a public issue, PR, or commit message before the fix ships. → [security](AGENT_GUIDES/security.md)
 10. **Host-specific state stays out of Git**: machine paths, local schedulers, publication windows, and operator preferences belong in `AGENT.local.md`. → [AGENT.local.example.md](AGENT.local.example.md)
+
+## Autonomy & Verification
+
+- **Updating these files**: update a measured fact (path, command, count) only in the same PR as the code change that moved it; report any out-of-scope discrepancy to the maintainer before editing. Adding, changing, or relaxing a rule — or touching Non-Negotiable Rules or this clause — requires maintainer approval.
+- **Verification**: `python3 -m compileall -q visum assistant tests tools`, `HOME="$(mktemp -d)" ASSISTANT_CONF=/nonexistent/visum.ini python3 -m unittest discover -s tests -q`, and `python3 tools/leak_gate.py check` (or follow `AGENT.local.md` when CI runs tests).
 
 ## CLI Contract
 
