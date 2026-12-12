@@ -635,9 +635,9 @@ def cmd_bloc_proposer_retrait(con, args, ctx):
 
 # ====================================================================== écritures : paramètres
 
-def _champs(args, operation, invites=None):
-    """Champs d'un bloc à créer ou modifier, ou d'une réunion (`invites` déjà résolus), normalisés (heures en UTC
-    ISO). Seuls les champs donnés."""
+def _champs(args, operation, invites=None, ev=None):
+    """Champs d'un bloc à créer ou d'un événement à modifier, ou d'une réunion (`invites` déjà résolus), normalisés
+    (heures en UTC ISO). Seuls les champs donnés ; la marque `[Bloc assistant]` n'est posée que pour un bloc."""
     if operation == "reunion":
         return _champs_reunion(args, invites)
     if invites:
@@ -660,7 +660,12 @@ def _champs(args, operation, invites=None):
     if args.get("prive"):
         champs["prive"] = True
     if "sujet" in champs:
-        champs["sujet"] = mise_en_forme.sujet_de_bloc(champs["sujet"])
+        if operation == "creer" or (ev is not None and ev.get("bloc")):
+            champs["sujet"] = mise_en_forme.sujet_de_bloc(champs["sujet"])
+        else:
+            champs["sujet"] = champs["sujet"].strip()
+            if not champs["sujet"]:
+                raise ErreurUsage(i18n.t("msg.services_agenda.modify_nothing"))
     if operation == "creer":
         manque = [k for k in ("sujet", "debut", "fin") if k not in champs]
         if manque:
@@ -795,7 +800,7 @@ def analyse_action(con, operation, ev, reponse, champs, maintenant, infos=None, 
     decision = ag.decision_courante(ev, decisions) if ev else None
     if reunion is not None:
         champs = dict(champs, invites=reunion["invites"])
-    eng = ag.engagement_requis(operation, reponse, decision, drapeaux if drapeaux is not None else champs)
+    eng = ag.engagement_requis(operation, reponse, decision, drapeaux if drapeaux is not None else champs, ev=ev)
     pr = presents(con, ev, infos) if ev else \
         presents_reunion(con, reunion["invites"], reunion["detail"], infos) if reunion is not None else []
     debut, fin = ag.fenetre_jours(maintenant, 3650)
@@ -985,7 +990,7 @@ def cmd_confirmer(con, args, ctx):
                                                        for i in ecart["manquants"]) or aucun))
     elif args.get("invite") or args.get("facultatif") or args.get("sans_teams"):
         raise ErreurUsage(i18n.t("msg.services_agenda.invitee_options_meeting_only"))
-    champs = _champs(args, operation, reunion and reunion["invites"]) if operation in ("creer", "modifier", "reunion") else {}
+    champs = _champs(args, operation, reunion and reunion["invites"], ev=ev) if operation in ("creer", "modifier", "reunion") else {}
     if reunion is not None:
         rendu = {"reunion": rendu_reunion(champs, reunion["detail"], reunion["domaines_titulaire"])}
     texte = ag.texte_operation(operation, ev["ref_evenement"] if ev else None, reponse, args.get("commentaire"),
@@ -1028,7 +1033,7 @@ def _ecriture(con, args, ctx, operation):
     if commentaire and not envoyer_reponse and getattr(conn, "COMMENTAIRE_EXIGE_ENVOI", False):
         raise ErreurUsage(i18n.t("msg.services_agenda.comment_needs_send"))    # avant tout appel (visum#71)
     reunion = resoudre_invites(con, args, ctx) if operation == "reunion" else None
-    champs = _champs(args, operation, reunion and reunion["invites"]) if operation in ("creer", "modifier", "reunion") else {}
+    champs = _champs(args, operation, reunion and reunion["invites"], ev=ev) if operation in ("creer", "modifier", "reunion") else {}
     gid = ev["ref_evenement"] if ev else None
     texte = ag.texte_operation(operation, gid, reponse, commentaire, envoyer_reponse, champs)
     sha = pfl.hash_texte(texte)
@@ -1043,9 +1048,9 @@ def _ecriture(con, args, ctx, operation):
             refus.append({"code": "preflight_absent", "regle": "pre-flight",
                           "raison": i18n.m("msg.services_agenda.preflight_missing")})
         mode = ag.mode_agenda({"envoi": "proposition", "marque": "ninja", "texte_marque": None, "regle_mode_id": None,
-                               "mandat_id": None, "explication": []}, eng["requis"])
+                               "mandat_id": None, "explication": []}, eng["requis"], operation, ev)
     else:
-        mode = ag.mode_agenda(sp._mode(con, ctx, canal, pids, None), eng["requis"])
+        mode = ag.mode_agenda(sp._mode(con, ctx, canal, pids, None), eng["requis"], operation, ev)
     mandat = depot.un(con, "SELECT m.*, p.statut_verif AS parole_statut, p.source AS parole_source FROM mandat m "
                            "LEFT JOIN parole p ON p.id=m.parole_id WHERE m.id=?",
                       (mode["mandat_id"],)) if mode.get("mandat_id") else None
@@ -1334,8 +1339,8 @@ COMMANDES = [
      "aide": "create a MEETING with explicit attendees and a Teams link (untagged subject; pre-flight --operation meeting, "
              "COMMITS the owner)",
      "args": [*_CHAMPS_REUNION, *_FILTRES_AGENDA, *_COMMUNS_ECRITURE], "fn": cmd_reunion},
-    {"nom": "agenda modifier", "aide": "modify an assistant block (pre-flight)",
+    {"nom": "agenda modifier", "aide": "modify an assistant block or an event the owner organizes (pre-flight)",
      "args": [("evenement", {}), *_CHAMPS_BLOC, *_COMMUNS_ECRITURE], "fn": cmd_modifier},
-    {"nom": "agenda supprimer", "aide": "delete an assistant block (pre-flight)",
+    {"nom": "agenda supprimer", "aide": "delete an assistant block or an event the owner organizes (pre-flight)",
      "args": [("evenement", {}), *_COMMUNS_ECRITURE], "fn": cmd_supprimer},
 ]

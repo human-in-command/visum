@@ -232,7 +232,9 @@ def corps_modification(champs):
     body = {}
     journee = bool(champs.get("journee"))
     if "sujet" in champs and champs["sujet"] is not None:
-        body["summary"] = champs["sujet"]
+        s = str(champs["sujet"]).strip()
+        if s:
+            body["summary"] = s
     if "debut" in champs and champs["debut"] is not None:
         body["start"] = _corps_date(champs["debut"], journee=journee)
     if "fin" in champs and champs["fin"] is not None:

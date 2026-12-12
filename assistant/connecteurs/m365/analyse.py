@@ -1049,13 +1049,17 @@ CHAMPS_MODIFIABLES = ("sujet", "debut", "fin", "corps", "lieu", "montre_comme", 
 
 def corps_modification(champs):
     """Corps de `PATCH /me/events/{id}` depuis `{sujet, debut (UTC ISO), fin, corps, lieu, montre_comme}` (seuls les champs
-    donnés). Le sujet d'un bloc garde sa marque. ValueError si rien à changer ou champ inconnu."""
+    donnés). Le sujet est envoyé tel quel (`services_agenda._champs` garde la marque d'un bloc). ValueError si rien à
+    changer ou champ inconnu."""
     inconnus = set(champs) - set(CHAMPS_MODIFIABLES)
     if inconnus:
         raise ValueError(i18n.t("msg.m365_analyse.fields_not_modifiable", fields=", ".join(sorted(inconnus))))
     c = {}
     if champs.get("sujet") is not None:
-        c["subject"] = sujet_de_bloc(champs["sujet"])
+        s = str(champs["sujet"]).strip()
+        if not s:
+            raise ValueError(i18n.t("msg.m365_analyse.nothing_to_change"))
+        c["subject"] = s
     horaire = _horaire_journee if champs.get("journee") else _horaire
     if champs.get("debut") is not None:
         c["start"] = horaire(champs["debut"])
