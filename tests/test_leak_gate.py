@@ -108,7 +108,7 @@ class TestListeNoire(unittest.TestCase):
     def test_mot_courant_dans_un_nom_de_plusieurs_mots(self):
         # Ordinary words: alone they name nobody, next to another word of the name they do.
         for mot in ("search", "live", "console", "global", "digital", "pulse", "poste", "request", "instant", "joker",
-                    "digest", "link", "officielle", "boutique", "anthropic"):
+                    "digest", "link", "officielle", "boutique", "anthropic", "author"):
             bl = lg.Blacklist(people=[["Zorblat %s" % mot.capitalize()]])
             self.assertEqual(lg.check_line("the %s box" % mot, bl), set(), mot)
             self.assertEqual(lg.check_line("Zorblat", bl), {"person"}, mot)
@@ -218,6 +218,36 @@ class TestOutils(unittest.TestCase):
         propre = b"# why\nsite/*.html\t<a>Brumaire</a>\n"
         self.assertEqual(lg.check_blob(lg.ALLOW_PATH, propre, bl, []), [])          # it quotes what it allows
         self.assertEqual(lg.check_blob(lg.ALLOW_PATH, propre + b"# brumaire\n", bl, []), [(3, "local name")])
+
+    def test_go_sum(self):
+        """Une ligne de go.sum n'est lue que sur son module et sa version : le hash `h1:` est une donnée publique
+        calculée, et 44 caractères aléatoires finissent par ressembler à une clé ou à un nom."""
+        bl = liste()
+
+        def h1(milieu=""):
+            return "h1:+" + milieu + "+" + "x" * (41 - len(milieu)) + "="    # 43 caractères de base 64, puis le bourrage
+
+        cle = "AK" + "IA" + "ABCDEFGHIJKLMNOP"                             # la forme d'une clé aws
+        nom, fausse_cle = "example.com/mymod v1.2.3 " + h1("Brumaire"), "example.com/mymod v1.2.4 " + h1(cle)
+        for chemin in ("go.sum", "vendor/go.sum"):
+            for ligne, attendu in ((nom, "local name"), (fausse_cle, "aws key")):
+                self.assertIn(attendu, lg.check_line(ligne, bl), ligne)     # lue entière, la ligne déclencherait
+                self.assertEqual(lg.check_blob(chemin, ligne.encode(), bl), [], chemin)
+        self.assertEqual(lg.check_blob("go.mod", nom.encode(), bl), [(1, "local name")])      # ailleurs, tout se lit
+        self.assertEqual(lg.check_blob("go.mod", fausse_cle.encode(), None), [(1, "aws key")])
+        fichier = "example.com/mymod v1.2.3 %s\nexample.com/mymod v1.2.3/go.mod %s\n" % (h1(), h1())
+        self.assertEqual(lg.check_blob("go.sum", fichier.encode(), bl), [])
+        # Le reste se lit toujours : le chemin du module, une ligne mal formée, un secret collé.
+        prive = "git.vergetier-conseil.test/outil v1.0.0 " + h1()
+        self.assertEqual(lg.check_blob("go.sum", prive.encode(), bl), [(1, "mail domain")])
+        self.assertEqual(lg.check_blob("go.sum", ("example.com/" + cle + "/x v1.0.0 " + h1()).encode(), None),
+                         [(1, "aws key")])
+        pas_un_hash = "example.com/m v1.0.0 h1:" + "192" + ".168.1.20"
+        self.assertEqual(lg.check_blob("go.sum", pas_un_hash.encode(), None), [(1, "lan address")])
+        jeton = "gh" + "p_" + "z" * 30
+        self.assertEqual(lg.check_blob("go.sum", (jeton + "\n").encode(), None), [(1, "github token")])
+        self.assertEqual(lg.check_blob("go.sum", b"\x00\x01", bl), [(0, "binary file")])           # ni le genre,
+        self.assertEqual(lg.check_blob("tuile_12/go.sum", b"\n", bl), [(0, "ticket reference")])  # ni le chemin
 
     def test_pre_push(self):
         z = "0" * 40
