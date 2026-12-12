@@ -397,9 +397,9 @@ func TestCatalogueIsRefusedWhenInvalid(t *testing.T) {
 	}{
 		{"another schema version", changed(valid, `"schema_version":1`, `"schema_version":2`), "schema version 2"},
 		{"no schema version", changed(valid, `"schema_version":1,`, ``), "schema version 0"},
-		{"a key the schema does not declare", changed(valid, `"fix":"fix"}`, `"fix":"fix","note":"x"`), `unknown field "note"`},
+		{"a key the schema does not declare", changed(valid, `"fix":"fix"}`, `"fix":"fix","note":"x"}`), `unknown field "note"`},
 		{"data after the document", valid + "{}", "after the end"},
-		{"a truncated document", valid[:len(valid)-1], "unexpected end"},
+		{"a truncated document", valid[:len(valid)-1], "unexpected EOF"},
 		{"no family", document("", codeUsage+","+codeB), "no family"},
 		{"no code", document(familyUsage, ""), "no code"},
 		{"a family outside the exit codes", document(changed(familyUsage, `"exit":2`, `"exit":9`), codeUsage+","+codeB),
