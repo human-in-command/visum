@@ -27,6 +27,6 @@ concurrency:
 jobs:
   check:
     name: Issue template check
-    uses: human-in-command/.github/.github/workflows/issue-template.yml@6dd005a7d8b41970819a82a0ed2466dd059303c6
+    uses: human-in-command/.github/.github/workflows/issue-template.yml@fe8c7256615d64b66af69798c75e1749a0857d53
     with:
       issue-number: ${{ fromJSON(github.event.issue.number || inputs.issue-number) }}

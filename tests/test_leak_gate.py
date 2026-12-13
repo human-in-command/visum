@@ -6,13 +6,16 @@ strings are assembled from pieces, so that this file itself passes the gate.
 import contextlib
 import importlib.util
 import io
+import os
+import subprocess
 import tempfile
 import unittest
 import zlib
 from pathlib import Path
 from unittest import mock
 
-CHEMIN = Path(__file__).resolve().parent.parent / "tools" / "leak_gate.py"
+ROOT = Path(__file__).resolve().parent.parent
+CHEMIN = ROOT / "tools" / "leak_gate.py"
 _spec = importlib.util.spec_from_file_location("leak_gate", CHEMIN)
 lg = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(lg)
@@ -318,6 +321,54 @@ class TestActionText(unittest.TestCase):
             code, _, err = self._run_main(["text", "--ci", missing])
         self.assertEqual(code, 2)
         self.assertIn("cannot read", err)
+
+
+class TestCoAuthoredByGuardrails(unittest.TestCase):
+    def test_check_commit_blocks_co_authored_by_trailers(self):
+        variants = (
+            "feat: sample change\n\nCo-Authored-By: Example Author <author@example.test>\n",
+            "fix: sample change\n\nco-authored-by: Example Author <author@example.test>\n",
+            "chore: sample change\n\n  CO-AUTHORED-BY : Example Author <author@example.test>\n",
+        )
+        for msg in variants:
+            self.assertEqual(
+                lg.check_commit("abc1234", [("message", msg)], bl=None),
+                [("message", "co-authored-by trailer")],
+                msg,
+            )
+
+    def test_co_authored_by_ignored_outside_metadata_and_in_prose(self):
+        trailer = "Co-Authored-By: Example Author <author@example.test>"
+        self.assertEqual(lg.check_line(trailer, bl=None, metadata=False), set())
+        prose = "chore: reject Co-Authored-By: trailers in commit messages\n"
+        self.assertEqual(lg.check_commit("abc1234", [("message", prose)], bl=None), [])
+
+    def test_versioned_githooks_exist_and_executable(self):
+        commit_msg = ROOT / ".githooks" / "commit-msg"
+        pre_push = ROOT / ".githooks" / "pre-push"
+        for hook in (commit_msg, pre_push):
+            self.assertTrue(hook.is_file(), str(hook))
+            if os.name != "nt":
+                self.assertTrue(os.access(hook, os.X_OK), str(hook))
+        self.assertEqual(pre_push.read_text(encoding="utf-8"), lg.HOOK)
+
+    @unittest.skipIf(os.name == "nt", "POSIX shell hook")
+    def test_commit_msg_hook_execution(self):
+        hook = ROOT / ".githooks" / "commit-msg"
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "COMMIT_EDITMSG_BAD"
+            bad.write_text(
+                "chore: test\n\nCo-Authored-By: Example Author <author@example.test>\n",
+                encoding="utf-8",
+            )
+            res_bad = subprocess.run([str(hook), str(bad)], capture_output=True, text=True)
+            self.assertNotEqual(res_bad.returncode, 0)
+            self.assertIn("Co-Authored-By", res_bad.stderr)
+
+            good = Path(tmp) / "COMMIT_EDITMSG_GOOD"
+            good.write_text("chore: clean commit message\n", encoding="utf-8")
+            res_good = subprocess.run([str(hook), str(good)], capture_output=True, text=True)
+            self.assertEqual(res_good.returncode, 0)
 
 
 if __name__ == "__main__":
