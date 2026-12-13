@@ -1,0 +1,5 @@
+#!/bin/sh
+# Installed by tools/leak_gate.py install-hook: nothing leaves this clone without the leak gate.
+root=$(git rev-parse --show-toplevel) || exit 2
+if command -v python3 >/dev/null 2>&1; then py=python3; else py=python; fi
+exec "$py" "$root/tools/leak_gate.py" pre-push "$@"

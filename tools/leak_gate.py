@@ -12,7 +12,7 @@ committer and message of every new commit. `check --rev` checks a whole tree, `c
 1. Generic rules, always (CI included): forbidden files (databases, env files, keys, logs, tokens, local agent
    notes), binaries outside docs/assets/ and site/, assets over 1 MiB, text metadata inside images (PNG text and
    eXIf chunks, JPEG Exif and XMP, WebP EXIF and XMP), private keys, access tokens, bearer secrets, private
-   network addresses, GUIDs, references to numbered discussion threads.
+   network addresses, GUIDs, references to numbered discussion threads, and Co-Authored-By trailers in commit metadata.
 2. This machine's identity, outside CI: user name, home folder, host name (read at run time, never stored).
 3. The blacklist built from the local Visum database when there is one (read-only, in memory, never printed):
    people (names, aliases, channel members), mail addresses and their non-generic domains, channel titles,
@@ -62,6 +62,7 @@ THREAD_REFS = (
     ("thread reference", re.compile(r"\bfils? (?:n° ?)?\d+", re.IGNORECASE)),
     ("message reference", re.compile(r"\bmsgs? ?(?:n° ?)?\d+", re.IGNORECASE)),
 )
+_CO_AUTHORED_BY = re.compile(r"^\s*co-authored-by\s*:", re.IGNORECASE)
 # A line of a go.sum file: the module and its version, then the H1 hash the Go tooling derives from that module (43
 # characters in base 64). The hash is computed public data: left to the rules, 44 random characters would sooner or
 # later look like a key or a name. So a well-formed line is read up to its hash; any other line is read whole.
@@ -327,6 +328,8 @@ def check_line(line, bl=None, metadata=False):
     for label, rx in THREAD_REFS:
         if rx.search(without_examples):
             found.add(label)
+    if metadata and _CO_AUTHORED_BY.search(line):
+        found.add("co-authored-by trailer")
     if bl is None:
         return found
     n = normalize(line)
