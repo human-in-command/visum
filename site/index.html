@@ -74,7 +74,7 @@ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.documentEleme
     <li><h2><span data-at="4.6">Your agent forgets.</span> <b data-at="5.4">Visum speaks up.</b></h2><div class="say"><p class="you" data-at="5.5">Daniel wrote to you.</p><p class="you" data-at="5.5">You owe an update.</p></div><i class="ring" aria-hidden="true"></i></li>
     <li><h2><span data-at="8.2">Your agent rushes.</span> <b data-at="9.3">Visum holds it.</b></h2><div class="say"><p class="ag" data-at="8.5">“<s class="cut" data-at="10.7">We deliver on Friday.</s>”</p><p class="you it" data-at="10.2">You: “no date”</p><p class="ag" data-at="11.5">“I will come back to you on the date.”</p><p class="you it" data-at="12.8">You: “seen, go ahead”</p></div><i class="ring" aria-hidden="true"><svg><use href="#v"/></svg></i></li>
 </ol></div></div>
-<div class="bar"><div class="wrap"><b>Visum is not an AI: yours does the work.</b><span>With Claude Code, Codex, Gemini, Cursor or GitHub Copilot. For Microsoft 365 and Gmail.</span><span>Free software. Your messages are kept on your machine.</span><button type="button" id="film" data-skip="Skip" data-again="Watch again" hidden></button></div></div>
+<div class="bar"><div class="wrap"><b>Visum is not an AI: yours does the work, under your rules.</b><span>Claude Code, Codex, Gemini, Cursor, GitHub Copilot, or local models (Ollama, vLLM).</span><span>Microsoft 365, Gmail, or any communication connector (extensible). Free software, everything stays on your machine.</span><button type="button" id="film" data-skip="Skip" data-again="Watch again" hidden></button></div></div>
 </header>
 
 <section class="dark" id="messages"><div class="wrap">
@@ -154,7 +154,13 @@ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.documentEleme
     <article class="sheet"><div class="hd"><h3>Daniel Okafor</h3><span>Client, operations director</span></div><p class="keeps"><b>Visum remembers:</b> formal and short. No emojis. Opens with “Hi Daniel”, closes with “Best, Alex”.</p><blockquote><small>Your agent drafts</small>Hi Daniel,<br>The new charts are ready for your review.<br>Best, Alex</blockquote></article>
     <article class="sheet"><div class="hd"><h3>Tomás Ibarra</h3><span>Colleague, product designer</span></div><p class="keeps"><b>Visum remembers:</b> casual. One line. No greeting, no signature.</p><blockquote><small>Your agent drafts</small>Love the new colours. Sending them to Daniel.</blockquote></article>
   </div>
-  <p class="aside">When you correct a draft, your agent can suggest a new rule. You approve it, and Visum keeps it.</p>
+  <div class="voice-foot">
+    <p class="aside">When you correct a draft, your agent can suggest a new rule. You approve it, and Visum keeps it.</p>
+    <div>
+      <h3>And when a draft reads <em>too AI</em>, Visum flags it.</h3>
+      <p>Before it reaches you, Visum compares its shape — bullets, headings, bold, length — to your own past messages. Purely local, with no extra AI call.</p>
+    </div>
+  </div>
 </div></section>
 
 <section id="visa" class="dark"><div class="wrap">
@@ -164,15 +170,32 @@ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.documentEleme
     <li><svg viewBox="50 8 190 156" aria-hidden="true" class="d2"><image href="assets/ring.webp" x="50" y="14" width="140" height="140"/><g class="ol"><g><circle cx="103" cy="74" r="8"/><path d="M89 102a14 14 0 0 1 28 0"/></g><g><circle cx="137" cy="74" r="8"/><path d="M123 102a14 14 0 0 1 28 0"/></g></g><g class="ol bad hit"><g><circle cx="216" cy="74" r="8"/><path d="M202 102a14 14 0 0 1 28 0"/></g></g></svg><h3>Someone joined the chat?</h3><p>Visum checks who will read it. An unexpected person stops the message.</p></li>
     <li><svg viewBox="50 8 190 156" aria-hidden="true" class="d3"><image href="assets/ring.webp" x="50" y="14" width="140" height="140"/><g class="ol"><rect x="90" y="62" width="60" height="38" rx="8"/><path d="M101 76h38M101 87h24M102 100v12l12-12"/></g><g class="ol gold hit"><rect x="160" y="98" width="72" height="42" rx="8"/><path d="M172 113h48M172 125h30M220 140v12l-13-12"/></g></svg><h3>They replied in the meantime?</h3><p>Visum reads the conversation again. If it has moved, your agent must read it too.</p></li>
   </ul>
+  <div class="visa-foot">
+    <div>
+      <h3>Even against a poisoned email, <em>code stops it cold.</em></h3>
+      <p>If hidden instructions push your agent to attach a sensitive file (SSH key, environment file) or send an unfinished draft, Visum blocks it before anything leaves.</p>
+    </div>
+    <div>
+      <h3>Two levels of defense, <em>matched to your risk.</em></h3>
+      <p>By default, Visum protects against agent mistakes and drift. To guard against a hijacked agent as well, turn on external verification of your approval: Visum checks your “yes” directly instead of taking the agent’s word for it.</p>
+      <p class="more"><a href="https://github.com/human-in-command/visum/blob/main/SECURITY.md">Threat model and refusal codes →</a></p>
+    </div>
+  </div>
 </div></section>
 
-<section id="autonomy"><div class="wrap two">
-  <div><h2>More freedom, <em>one contact at a time.</em></h2><p class="lead">At first, every message waits for you. Then you choose who your agent can reply to alone, and about what.</p><p class="aside">Emails always wait for your OK. And one command stops all automatic sending.</p></div>
-  <table class="auto"><thead><tr><th scope="col">With</th><th scope="col">About</th><th scope="col">Your agent</th></tr></thead><tbody>
-    <tr><th scope="row">Priya, colleague</th><td>Progress updates on Teams</td><td><span class="lv on">replies</span></td></tr>
-    <tr><th scope="row">Daniel, client</th><td>Dashboard status</td><td><span class="lv ">asks you</span></td></tr>
-    <tr><th scope="row">Any recruiter</th><td>Job offers</td><td><span class="lv off">never</span></td></tr>
-  </tbody></table>
+<section id="autonomy"><div class="wrap">
+  <div class="two">
+    <div><h2>More freedom, <em>one contact at a time.</em></h2><p class="lead">At first, every message waits for you. Then you choose who your agent can reply to alone, and about what.</p><p class="aside">Emails always wait for your OK. And one command stops all automatic sending.</p></div>
+    <table class="auto"><thead><tr><th scope="col">With</th><th scope="col">About</th><th scope="col">Your agent</th></tr></thead><tbody>
+      <tr><th scope="row">Priya, colleague</th><td>Progress updates on Teams</td><td><span class="lv on">replies</span></td></tr>
+      <tr><th scope="row">Daniel, client</th><td>Dashboard status</td><td><span class="lv ">asks you</span></td></tr>
+      <tr><th scope="row">Any recruiter</th><td>Job offers</td><td><span class="lv off">never</span></td></tr>
+    </tbody></table>
+  </div>
+  <div class="thesis">
+    <h3>Not another skill pack <em>bloating your prompts.</em></h3>
+    <p>Your agent stays focused on its real job instead of memorizing what it is allowed to do. <strong>The platform enforces the boundary</strong> — configured by you through mandates, rules, and isolated spaces, never hardcoded.</p>
+  </div>
 </div></section>
 
 <section id="install" class="tint"><div class="wrap">

@@ -11,7 +11,8 @@
 </p>
 
 <p align="center">
-  You already use an AI agent. Visum gives it your mail, Teams and calendar: it answers, it speaks up, it holds what is not approved.
+  <strong>Local SQLite relational memory</strong> and a <strong>code-enforced visa (<code>exit 3</code>)</strong> for your AI agent's mail, Teams and calendar.<br>
+  Works with Claude Code, Codex, Gemini, Cursor, GitHub Copilot, and local models (Ollama, vLLM).
 </p>
 
 <p align="center">
@@ -44,20 +45,9 @@ Your agent reads and writes. Visum has no AI inside: it answers, it speaks up, i
 
 ### Install
 
-With Python 3.12 or later:
+#### Standalone binary (no Python required — Linux, macOS Apple Silicon, Windows)
 
-```bash
-pipx install "git+https://github.com/human-in-command/visum.git"
-```
-
-Without Python: download [the file for Linux, macOS or Windows](https://github.com/human-in-command/visum/releases/latest).
-
-<details>
-<summary><strong>Details: the single file, <code>uv</code>, <code>pipx</code>, source, Docker</strong></summary>
-
-#### Standalone Binary (Zero Python Required — Linux, macOS Apple Silicon, Windows)
-
-Download the single executable for your OS from the [latest GitHub Release](https://github.com/human-in-command/visum/releases) (`visum-linux-x86_64`, `visum-macos-arm64`, or `visum-windows-x86_64.exe`), verify `SHA256SUMS.txt`, and run:
+Download the single executable for your OS from the [latest GitHub Release](https://github.com/human-in-command/visum/releases/latest) (`visum-linux-x86_64`, `visum-macos-arm64`, or `visum-windows-x86_64.exe`), verify `SHA256SUMS.txt`, and run:
 
 ```bash
 sha256sum -c SHA256SUMS.txt --ignore-missing   # macOS: shasum -a 256 -c SHA256SUMS.txt --ignore-missing
@@ -68,6 +58,15 @@ visum demo                                    # try it with invented data, no ac
 ```
 
 The binaries are not code-signed yet. On macOS, if Gatekeeper blocks the file after you checked its checksum: `xattr -d com.apple.quarantine visum-macos-arm64`. On Windows, SmartScreen may ask for confirmation ("More info" → "Run anyway"). Once an account is connected, `visum watch --interval 300` runs the collection in the background on any OS.
+
+Or install with Python 3.12+:
+
+```bash
+pipx install "git+https://github.com/human-in-command/visum.git"
+```
+
+<details>
+<summary><strong>Other install options: <code>uv</code>, release wheel, source, Docker</strong></summary>
 
 #### One-shot install (`uv tool` / `pipx`)
 
@@ -124,10 +123,45 @@ visum --db visum-demo/demo.db brief --about Brightwater
 visum --db visum-demo/demo.db brief --meeting 1
 
 # An agent tries to send without your OK: refused (exit 3), nothing sent
-visum --db visum-demo/demo.db send --message 42 --text "Approved — we'll ship Friday for €50k."  # exit 3
+visum --db visum-demo/demo.db send --message 42 --text "Approved — we'll ship Friday for €50k." --json
 ```
 
-This is what your agent reads for “What do I have left?” (shortened; the dates follow the day you create the demo):
+**Proof in one command (`exit 3`, zero network call):** when an agent tries to send without your OK, Visum refuses in code and returns every violated rule in `refusals[]` ([every error code](docs/ERRORS.md)):
+
+```json
+{
+ "ok": false,
+ "command": "send",
+ "local_time": "2026-12-06T23:02+00:00",
+ "error": {
+  "code": "proposal_missing",
+  "exit": 3,
+  "family": "guardrail",
+  "message": "Proposal mode needs an approved proposal.",
+  "reason": "proposal mode requires an approved proposal",
+  "fix": "`visum propose`, then the owner decides: `visum proposal decide`"
+ },
+ "refusal": {
+  "code": "proposal_missing",
+  "reason": "proposal mode requires an approved proposal",
+  "rule": "matrix (default)"
+ },
+ "refusals": [
+  {
+   "code": "proposal_missing",
+   "reason": "proposal mode requires an approved proposal",
+   "rule": "matrix (default)"
+  },
+  {
+   "code": "preflight_missing",
+   "reason": "no pre-flight: run `visum preflight open`, then `preflight confirm`, then pass `--preflight <ref>`",
+   "rule": "pre-flight"
+  }
+ ]
+}
+```
+
+And this is what your agent reads for “What do I have left?” (shortened; the dates follow the day you create the demo):
 
 ```text
 ── To settle today
@@ -204,7 +238,9 @@ Follow the full setup guide in [docs/IMAP_CONNECTOR.md](docs/IMAP_CONNECTOR.md).
 
 ### Tell your agent
 
-Give your agent [skills/visum/SKILL.md](skills/visum/SKILL.md): one file that teaches it how to use Visum. It works with Claude Code, Codex, Gemini, Cursor, GitHub Copilot, and any agent that can run a command.
+Give your agent [skills/visum/SKILL.md](skills/visum/SKILL.md): one file that teaches it how to use Visum. It works with Claude Code, Codex, Gemini, Cursor, GitHub Copilot, local models (Ollama, vLLM), and any agent that can run a command.
+
+**Not another skill pack bloating your prompts:** your agent stays focused on its real job instead of memorizing what it is allowed to do. The platform — configured by you through mandates, rules, and isolated spaces, never hardcoded — only lets it do what you allow.
 
 ### Upgrading
 
@@ -259,59 +295,18 @@ At first, every message waits for you. Then you choose who your agent can reply 
 Every outbound write — message, reaction, email, or calendar change — must pass a **three-stage cryptographic gate** enforced in pure Python:
 
 1. **Open Pre-Flight** — Declares channel, recipients, topic, and whether the message commits the owner (`--commitment yes|no`). Visum resolves the action matrix (`never`, `propose`, or `auto`), loads active mandates, validated writing style, recent cross-channel exchanges, and snapshots the thread & group members.
-2. **Confirm & Seal (SHA-256)** — Computes and locks the **SHA-256 digest** of the exact outbound text (single-use, 20-minute TTL), runs a non-blocking **draft tone check** (`tone_check`) warning if the draft's form clearly departs from your usual style in that channel type, and rejects unresolved blocking alerts or unauthorized commitments.
+2. **Confirm & Seal (SHA-256)** — Computes and locks the **SHA-256 digest** of the exact outbound text (single-use, 20-minute TTL), blocks malformed drafts (`content_blocked`, exit `3`: unfilled `{name}` placeholders or literal `\n` escapes) and forbidden attachments (`attachment_forbidden`, exit `3`: `~/.ssh`, `.env`, symlinks, secret-like files), runs a zero-LLM Bayesian **anti-*Claude-speak* tone check** ([`tone_check`](assistant/noyau/tone.py) — non-blocking, 100% local, zero cloud call), and rejects unresolved blocking alerts or unauthorized commitments.
 3. **Execute + Live Re-Check** — Before touching any external API, Visum verifies:
-   - Byte-for-byte **SHA-256 match** (any silent edit after approval is refused),
-   - the **owner's approval** (`--approval`): declared by the agent and recorded as given by default; checked against a real message from the owner when `[approval] verify` is on,
-   - **Live thread check** (refuses if someone replied while the agent was drafting),
+   - Byte-for-byte **SHA-256 match** (any silent edit after approval is refused, exit `3`),
+   - the **owner's approval** (`--approval`): declarative by default (`[approval] verify = none`), or verified in code against a real message written by the owner (`[approval] verify = notes | bridge`),
+   - **Live thread check** (`discussion_a_bouge`, exit `6`: refuses if someone replied while the agent was drafting),
    - **Live group membership check** (refuses if an unexpected participant joined the chat),
    - **Emergency kill switch** (`visum auto suspend` immediately halts all automated sends).
 
-With the default declared approval, Visum protects against mistakes (sealed text, recipients, a thread that moved, a single send), not against a malicious agent: for that, turn on `[approval] verify` (see [Owner approval](docs/REFERENCE.md#owner-approval---approval)).
+**Two-tier threat model:** with the default `[approval] verify = none`, Visum protects against mistakes (sealed text, recipients, a thread that moved, a single send), not against a compromised agent. Turn on `[approval] verify = notes | bridge` to defend against a compromised or prompt-injected agent (see [Owner approval](docs/REFERENCE.md#owner-approval---approval)).
 
 <details>
-<summary><strong>Technical trace: what happens when an agent tries to send without a visa? (exit 3 JSON + sequence)</strong></summary>
-
-Real output, on the trial database created by `visum demo` (see [Try the demo](#try-the-demo)):
-
-```bash
-$ visum --db visum-demo/demo.db send --message 42 --text "Approved — we'll ship Friday for €50k." --json
-```
-
-```json
-{
- "ok": false,
- "command": "send",
- "local_time": "2026-12-06T23:02+00:00",
- "error": {
-  "code": "proposal_missing",
-  "exit": 3,
-  "family": "guardrail",
-  "message": "Proposal mode needs an approved proposal.",
-  "reason": "proposal mode requires an approved proposal",
-  "fix": "`visum propose`, then the owner decides: `visum proposal decide`"
- },
- "refusal": {
-  "code": "proposal_missing",
-  "reason": "proposal mode requires an approved proposal",
-  "rule": "matrix (default)"
- },
- "refusals": [
-  {
-   "code": "proposal_missing",
-   "reason": "proposal mode requires an approved proposal",
-   "rule": "matrix (default)"
-  },
-  {
-   "code": "preflight_missing",
-   "reason": "no pre-flight: run `visum preflight open`, then `preflight confirm`, then pass `--preflight <ref>`",
-   "rule": "pre-flight"
-  }
- ]
-}
-```
-
-**Exit code `3`.** Zero network calls made. Every violated rule is returned together in `refusals[]` so both human and agent know *exactly* why the gate stayed shut; `error` names the first one with its fix ([every error code](docs/ERRORS.md)).
+<summary><strong>Technical trace: pre-flight sequence diagram (Mermaid)</strong></summary>
 
 ```mermaid
 sequenceDiagram
@@ -388,7 +383,7 @@ Find any promise, past follow-up, or buried exchange from six months ago by exac
 
 ### What it connects to
 
-- **Switch AI models anytime and keep your memory and rules**: works with **Claude Code**, **Cursor**, **GitHub Copilot**, **Gemini**, **Codex**, or any CLI-capable agent.
+- **Switch AI models anytime and keep your memory and rules**: works with **Claude Code**, **Cursor**, **GitHub Copilot**, **Gemini**, **Codex**, local models (**Ollama**, **vLLM**), or any CLI-capable agent.
 - **Channels**: **Microsoft 365** (Teams 1:1/group/self-notes + team channels read-only, Outlook email, Calendar, reactions, attachments), **Google / Gmail & Calendar** (threads, search, multi-calendar, **draft-first safety by default**), and **standard IMAP / SMTP** (Fastmail, Proton Bridge, iCloud, self-hosted, **draft-first safety by default**, *not tested on a real mailbox yet*) ship today in pure Python stdlib.
 - **Open Connector Roadmap**: The modular connector layer makes adding new channels straightforward — **Slack**, **WhatsApp**, **Telegram**, **Discord**, and an **MCP Server Wrapper** are open for PRs. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -450,7 +445,7 @@ Every code, its family, exit code and fix: [`docs/ERRORS.md`](docs/ERRORS.md) (g
 | Document | Description |
 |---|---|
 | [Showcase (EN / FR)](https://human-in-command.github.io/visum/) | A morning with Visum, in three questions |
-| [skills/visum/SKILL.md](skills/visum/SKILL.md) | Ready-to-use Agent Skill for Claude Code, Cursor, Gemini, Codex, and GitHub Copilot |
+| [skills/visum/SKILL.md](skills/visum/SKILL.md) | Ready-to-use Agent Skill for Claude Code, Cursor, Gemini, Codex, GitHub Copilot, and local models (Ollama, vLLM) |
 | [docs/REFERENCE.md](docs/REFERENCE.md) | Full technical reference, complete CLI catalog, and internal architecture ([FR](docs/fr/REFERENCE.fr.md)) |
 | [GETTING_STARTED.md](GETTING_STARTED.md) | Day-1 onboarding, progressive adoption, and mandate workflow ([FR](docs/fr/DEMARRER.md)) |
 | [INSTALL.md](INSTALL.md) | Step-by-step installation for macOS & Windows + Entra ID IT request template ([FR](docs/fr/INSTALLER.md)) |
