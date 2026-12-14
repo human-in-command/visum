@@ -1,0 +1,161 @@
+== agenda_lien
+== canal
+1 | '2025-01-01T08:00:00Z' | 'm365' | 'conversation_mail' | 'conv-1' | 'Budget' | NULL | NULL | 1 | 1 | NULL | 'ecriture'
+2 | '2025-01-01T08:00:00Z' | 'gmail' | 'conversation_mail' | 'conv-2' | 'Travel' | NULL | NULL | 2 | 1 | NULL | 'ecriture'
+3 | '2025-01-01T08:00:00Z' | 'm365' | 'chat_groupe' | 'chat-1' | 'Team' | NULL | NULL | 1 | 1 | NULL | 'ecriture'
+4 | '2025-01-01T08:00:00Z' | 'm365' | 'chat_1a1' | 'chat-2' | NULL | NULL | NULL | NULL | 1 | NULL | 'ecriture'
+== canal_garde
+== canal_membre
+1 | '2025-01-01T08:00:00Z' | 3 | 4 | NULL | 'Carol Example' | 0 | NULL | NULL | NULL
+== compte
+1 | '2025-01-01T08:00:00Z' | 'acct-a' | 1 | 'm365' | 'owner@example.com' | 'brouillon' | 1
+2 | '2025-01-01T08:00:00Z' | 'acct-b' | 1 | 'gmail' | 'owner@example.org' | 'brouillon' | 1
+3 | '2025-01-01T08:00:00Z' | 'acct-old' | 1 | 'imap' | 'old@example.net' | 'brouillon' | 0
+== confiance
+== curseur
+2 | '2025-01-01T08:00:00Z' | 'm365' | 'delta' | 'account-token' | NULL | 1
+3 | '2025-01-01T08:00:00Z' | 'gmail' | 'sync' | 'legacy-history' | NULL | 0
+4 | '2025-01-01T08:00:00Z' | 'gmail' | 'sync' | 'inactive-history' | NULL | 3
+5 | '2025-01-01T08:00:00Z' | 'imap' | 'uid' | 'legacy-uid' | NULL | 0
+== decision
+1 | '2025-01-05T10:00:00Z' | 'Answer Erin in French' | 'relation' | 'personne' | 2 | 1 | 'T-1' | '2025-01-05T09:00:00Z' | '2025-01-05T10:00:00Z' | NULL | NULL
+2 | '2025-01-02T10:00:00Z' | 'Old wording for the budget channel' | 'conduite' | 'canal' | 1 | NULL | NULL | NULL | '2025-01-02T10:00:00Z' | '2025-01-05T10:00:00Z' | NULL
+3 | '2025-01-05T10:00:00Z' | 'New wording for the budget channel' | 'conduite' | 'canal' | 1 | NULL | NULL | NULL | '2025-01-05T10:00:00Z' | NULL | 2
+4 | '2025-01-06T10:00:00Z' | 'Scoped to someone no longer here' | 'relation' | 'personne' | 77 | NULL | NULL | NULL | '2025-01-06T10:00:00Z' | NULL | NULL
+5 | '2025-01-06T11:00:00Z' | 'General conduct' | 'conduite' | NULL | NULL | NULL | NULL | NULL | '2025-01-06T11:00:00Z' | NULL | NULL
+== depot
+== depot_agent
+== depot_poste
+== dossier
+== dossier_etat
+== dossier_personne
+== embedding
+== embedding_etat
+== embedding_objet
+== embedding_passage
+== envoi
+== espace
+1 | '2025-01-01T08:00:00Z' | 'work' | 'Work' | 'pro' | 1
+== evenement
+== evenement_participant
+== fait_personne
+== follow_rule
+1 | <now> | 'sender' | NULL | 2 | NULL | NULL | NULL | 'urgent' | 1 | '2025-01-01T08:00:00Z' | NULL | NULL | 1
+2 | <now> | 'keyword' | 'budget' | NULL | NULL | NULL | NULL | 'checkpoint' | NULL | '2025-01-01T08:00:00Z' | <now> | NULL | 2
+3 | <now> | 'event_change' | 'cancelled' | NULL | NULL | NULL | NULL | 'urgent' | NULL | '2025-01-01T08:00:00Z' | NULL | NULL | 3
+4 | <now> | 'event_change' | 'modified' | NULL | NULL | NULL | NULL | 'mute' | NULL | '2025-01-01T08:00:00Z' | NULL | NULL | 4
+5 | <now> | 'event_change' | 'any' | NULL | NULL | NULL | NULL | 'checkpoint' | NULL | '2025-01-01T09:30:00Z' | NULL | NULL | 5
+6 | <now> | 'keyword' | 'urgent' | NULL | NULL | NULL | NULL | 'urgent' | NULL | '2025-01-01T08:00:00Z' | '2025-03-01T00:00:00Z' | NULL | 6
+== fusion_personne
+== groupe
+== groupe_membre
+== historique
+1 | '2025-02-01T00:00:00Z' | 'lecon' | 2 | 'obsolete' | NULL | 'lecon:3' | 'assistant' | NULL | '2025-02-01T00:00:00Z'
+2 | <now> | 'follow_rule' | 2 | 'valide_au' | NULL | <now> | 'code' | NULL | <now>
+3 | <now> | 'identite' | 1 | 'systeme' | 'legacy' | 'm365' | 'code' | NULL | <now>
+4 | <now> | 'identite' | 1 | 'compte_id' | NULL | '1' | 'code' | NULL | <now>
+5 | <now> | 'identite' | 3 | 'compte_id' | NULL | '1' | 'code' | NULL | <now>
+6 | <now> | 'identite' | 5 | 'compte_id' | NULL | '1' | 'code' | NULL | <now>
+== identite
+1 | '2025-01-01T08:00:00Z' | 2 | 'm365' | 'mail' | 'erin@example.com' | '2025-01-01T08:00:00Z' | NULL | NULL | NULL | 1 | 1
+2 | '2025-01-01T08:00:00Z' | 3 | 'm365' | 'mail' | 'bob@example.com' | '2025-01-01T08:00:00Z' | NULL | NULL | NULL | NULL | NULL
+3 | '2025-01-01T08:00:00Z' | 4 | 'm365' | 'compte_id' | 'acc-carol' | '2025-01-01T08:00:00Z' | NULL | NULL | NULL | 1 | 1
+4 | '2025-01-01T08:00:00Z' | 2 | 'm365' | 'compte_id' | 'acc-erin' | '2025-01-01T08:00:00Z' | NULL | NULL | NULL | NULL | NULL
+5 | '2025-01-01T08:00:00Z' | 4 | 'm365' | 'mail' | 'carol@example.com' | '2025-01-01T08:00:00Z' | NULL | NULL | NULL | 1 | 1
+== journal
+1 | '2025-01-03T08:00:00Z' | '2025-01-03T08:00:00Z' | 'lecon' | 'Tone with Erin' | NULL | 2 | NULL | 1 | NULL | NULL | NULL
+2 | '2025-01-04T08:00:00Z' | '2025-01-04T08:00:00Z' | 'lecon' | 'Register' | NULL | NULL | NULL | NULL | NULL | NULL | NULL
+3 | '2025-01-04T08:30:00Z' | '2025-01-04T08:30:00Z' | 'lecon' | 'Topic only' | NULL | NULL | NULL | 1 | NULL | NULL | NULL
+== journal_personne
+1 | '2025-01-03T08:00:00Z' | 1 | 3
+2 | '2025-01-04T08:00:00Z' | 2 | 4
+3 | '2025-01-04T08:30:00Z' | 3 | 2
+4 | '2025-01-04T08:30:00Z' | 1 | 2
+== lecon
+1 | '2025-01-03T08:00:00Z' | 'Keep mails to Erin short' | 'ton' | 1 | NULL | 'active' | NULL
+2 | '2025-01-04T08:00:00Z' | 'Use the formal register' | 'ton' | 2 | 1 | 'obsolete' | '2025-02-01T00:00:00Z'
+3 | '2025-02-01T00:00:00Z' | 'Use the neutral register' | 'ton' | NULL | NULL | 'active' | NULL
+4 | '2025-01-04T08:30:00Z' | 'Check the topic first' | 'verification' | 3 | NULL | 'obsolete' | NULL
+== lien
+2 | '2025-01-01T08:00:00Z' | 'personne' | 2 | 'bridge' | 'fil' | '42' | 'thread 42'
+3 | '2025-01-01T08:00:00Z' | 'personne' | 3 | 'bridge' | 'msg' | '43' | NULL
+5 | '2025-01-01T08:00:00Z' | 'sujet' | 1 | 'mixed' | 'fil' | '7' | NULL
+6 | '2025-01-01T08:00:00Z' | 'sujet' | 1 | 'mixed' | 'ticket' | 'BUD-2' | NULL
+7 | '2025-01-01T08:00:00Z' | 'personne' | 2 | 'gmail' | 'fil' | '44' | NULL
+9 | '2025-01-01T08:00:00Z' | 'sujet' | 1 | 'tracker' | 'ticket' | 'BUD-1' | 'Budget issue'
+== mandat
+== mandat_etat
+== message
+1 | '2025-01-02T08:00:00Z' | 1 | 'msg-1' | NULL | NULL | NULL | 2 | 'Erin Example' | ' Erin@Example.com ' | 0 | '2025-01-02T08:00:00Z' | 'Quarterly budget' | 'Please review the quarterly budget before Friday.' | 0 | NULL | NULL | 'aucune' | NULL | 'a_repondre' | NULL | NULL | NULL | 'autrui' | NULL | NULL | NULL | NULL | NULL
+2 | '2025-01-02T09:00:00Z' | 2 | 'msg-2' | NULL | NULL | NULL | 3 | 'Bob Example' | 'bob@example.com' | 0 | '2025-01-02T09:00:00Z' | 'Travel plans' | 'The train leaves at nine.' | 0 | NULL | NULL | 'aucune' | NULL | 'a_lire' | NULL | NULL | NULL | 'autrui' | NULL | NULL | NULL | NULL | NULL
+3 | '2025-01-02T10:00:00Z' | 1 | 'msg-3' | NULL | NULL | NULL | 3 | 'Bob Example' | 'bob@example.com' | 0 | '2025-01-02T10:00:00Z' | 'Re: Quarterly budget' | 'Numbers attached.' | 0 | NULL | NULL | 'aucune' | NULL | 'nouveau' | NULL | NULL | NULL | 'autrui' | NULL | NULL | NULL | NULL | NULL
+4 | '2025-01-02T11:00:00Z' | 3 | 'msg-4' | NULL | NULL | NULL | 4 | 'Carol Example' | NULL | 0 | '2025-01-02T11:00:00Z' | NULL | 'Standup moved to ten.' | 0 | NULL | NULL | 'aucune' | NULL | 'nouveau' | NULL | NULL | NULL | 'autrui' | NULL | NULL | NULL | NULL | NULL
+5 | '2025-01-02T12:00:00Z' | 4 | 'msg-5' | NULL | NULL | NULL | 2 | 'Erin Example' | NULL | 0 | '2025-01-02T12:00:00Z' | NULL | 'Lunch today?' | 0 | NULL | NULL | 'aucune' | NULL | 'nouveau' | NULL | NULL | NULL | 'autrui' | NULL | NULL | NULL | NULL | NULL
+== message_destinataire
+1 | '2025-01-02T08:00:00Z' | 1 | 4 | 'Carol Example' | 'carol@example.com' | 'to'
+== message_reaction
+== message_statut
+== note
+== parole
+1 | '2025-01-04T09:00:00Z' | 10 | 20 | 'owner' | '2025-01-04T09:00:00Z' | 'Use the formal register' | 'verifiee' | NULL | 'bridge' | NULL
+== passe
+== personne
+1 | '2025-01-01T08:00:00Z' | 'owner' | 'Owner Example' | 'humain' | NULL | 1 | NULL | NULL
+2 | '2025-01-01T08:00:00Z' | 'erin-example' | 'Erin Example' | 'humain' | NULL | 0 | NULL | NULL
+3 | '2025-01-01T08:00:00Z' | 'bob-example' | 'Bob Example' | 'humain' | NULL | 0 | NULL | NULL
+4 | '2025-01-01T08:00:00Z' | 'carol-example' | 'Carol Example' | 'humain' | NULL | 0 | NULL | NULL
+== personne_alias
+== personne_distincte
+== personne_sujet
+== piece
+== preflight
+== proposition
+== qualification_differee
+== reglage
+1 | '2025-01-01T08:00:00Z' | 'phase' | 'croisiere' | '2025-01-01T08:00:00Z' | NULL
+2 | <now> | 'auto_suspendu' | '0' | <now> | NULL
+3 | <now> | 'mode_collecte' | 'reel' | <now> | NULL
+4 | <now> | 'reveil_message_entrant' | '1' | <now> | NULL
+== regle_mode
+== regle_urgence
+1 | '2025-01-01T08:00:00Z' | 'personne' | 2 | 'erin-example' | 'reveil_immediat' | 1 | '2025-01-01T08:00:00Z' | NULL | NULL
+2 | '2025-01-01T08:00:00Z' | 'mot' | NULL | 'budget' | 'point_suivant' | NULL | '2025-01-01T08:00:00Z' | NULL | NULL
+3 | '2025-01-01T08:00:00Z' | 'changement' | NULL | 'Agenda annulé' | 'reveil_immediat' | NULL | '2025-01-01T08:00:00Z' | NULL | NULL
+4 | '2025-01-01T08:00:00Z' | 'changement' | NULL | 'MODIFIÉ' | 'ignorer' | NULL | '2025-01-01T08:00:00Z' | NULL | NULL
+5 | '2025-01-01T09:30:00Z' | 'changement' | NULL | 'tout changement' | 'point_suivant' | NULL | '' | NULL | NULL
+6 | '2025-01-01T08:00:00Z' | 'mot' | NULL | 'urgent' | 'reveil_immediat' | NULL | '2025-01-01T08:00:00Z' | '2025-03-01T00:00:00Z' | NULL
+== relation
+== reponse_titulaire
+== reunion_decision
+1 | '2025-01-08T08:00:00Z' | 'meeting-1' | NULL | 'ical-1' | 'a_decider' | NULL | 'assistant' | NULL | '2025-01-08T08:00:00Z' | NULL | NULL
+== reveil
+== reveil_message
+== rule
+1 | '2025-01-02T10:00:00Z' | 'Old wording for the budget channel' | NULL | '[]' | 'dit_titulaire' | NULL | NULL | NULL | NULL | NULL | 0 | '2025-01-05T10:00:00Z' | 6 | 'decision' | 2 | 'conduite'
+2 | '2025-01-03T08:00:00Z' | 'Keep mails to Erin short' | NULL | '[]' | 'deduit' | NULL | NULL | NULL | NULL | NULL | 1 | NULL | NULL | 'lecon' | 1 | 'ton'
+3 | '2025-01-04T08:00:00Z' | 'Use the formal register' | NULL | '[]' | 'dit_titulaire' | 1 | NULL | NULL | NULL | NULL | 0 | '2025-02-01T00:00:00Z' | 9 | 'lecon' | 2 | 'ton'
+4 | '2025-01-04T08:30:00Z' | 'Check the topic first' | NULL | '[]' | 'deduit' | NULL | NULL | NULL | NULL | NULL | 0 | '2025-01-04T08:30:00Z' | NULL | 'lecon' | 4 | 'verification'
+5 | '2025-01-05T10:00:00Z' | 'Answer Erin in French' | NULL | '[]' | 'dit_titulaire' | 1 | '2025-01-05T09:00:00Z' | NULL | NULL | 'T-1' | 1 | NULL | NULL | 'decision' | 1 | 'relation'
+6 | '2025-01-05T10:00:00Z' | 'New wording for the budget channel' | NULL | '[]' | 'dit_titulaire' | NULL | NULL | NULL | NULL | NULL | 1 | NULL | NULL | 'decision' | 3 | 'conduite'
+7 | '2025-01-06T10:00:00Z' | 'Scoped to someone no longer here' | NULL | '[]' | 'dit_titulaire' | NULL | NULL | NULL | NULL | NULL | 1 | NULL | NULL | 'decision' | 4 | 'relation'
+8 | '2025-01-06T11:00:00Z' | 'General conduct' | NULL | '[]' | 'dit_titulaire' | NULL | NULL | NULL | NULL | NULL | 1 | NULL | NULL | 'decision' | 5 | 'conduite'
+9 | '2025-02-01T00:00:00Z' | 'Use the neutral register' | NULL | '[]' | 'deduit' | NULL | NULL | NULL | NULL | NULL | 1 | NULL | NULL | 'lecon' | 3 | 'ton'
+== rule_shown
+== rule_target
+1 | <now> | 1 | NULL | NULL | NULL | 1 | NULL | NULL | NULL | NULL | NULL
+2 | <now> | 2 | 2 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL
+3 | <now> | 2 | 3 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL
+4 | <now> | 2 | NULL | NULL | 1 | NULL | NULL | NULL | NULL | NULL | NULL
+5 | <now> | 3 | 4 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL
+6 | <now> | 4 | NULL | NULL | 1 | NULL | NULL | NULL | NULL | NULL | NULL
+7 | <now> | 4 | 2 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL
+8 | <now> | 5 | 2 | NULL | NULL | NULL | NULL | NULL | NULL | NULL | NULL
+9 | <now> | 6 | NULL | NULL | NULL | 1 | NULL | NULL | NULL | NULL | NULL
+== secret
+== signal_apprentissage
+1 | '2025-01-07T08:00:00Z' | 'style:erin' | 'style' | 'emis' | NULL | NULL | NULL | '2025-01-07T08:00:00Z'
+== style_titulaire
+== sujet
+1 | '2025-01-01T08:00:00Z' | 'budget' | 'Budget' | NULL | 'assistant' | NULL | NULL
+== sujet_depot
+== wake_pace

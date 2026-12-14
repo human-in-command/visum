@@ -14,7 +14,7 @@ import re
 import sqlite3
 from datetime import timedelta
 
-from . import coupure, i18n, notification, paroles, plateforme, services_brief, services_preflight as sp, services_regles as sr, services_style as ss, services_suite
+from . import coupure, i18n, notification, paroles, plateforme, services_brief, services_memory_prompts, services_preflight as sp, services_regles as sr, services_style as ss, services_suite
 from . import services_qualification
 from .connecteurs import registre
 from .connecteurs.base import ErreurConnecteur, ErreurEnvoiIncertain
@@ -1032,6 +1032,9 @@ def cmd_envoyer(con, args, ctx):
         resume["messages_clos_rafale"] = rafale_close
     if differee:
         resume["qualification_differee"] = differee
+    resume.update(services_brief._essayer(ctx, "memory_prompts", lambda: services_memory_prompts.pour_envoi(
+        con, ctx, canal=canal, message=message, preflight=ligne_pf, destinataires_ids=inter_ids,
+        exclure_non_qualifies=bool((resume.get("qualification_differee") or {}).get("contacts"))), {}))
     return resume
 
 
