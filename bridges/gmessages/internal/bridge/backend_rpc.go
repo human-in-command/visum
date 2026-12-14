@@ -8,16 +8,26 @@ import (
 	"go.mau.fi/mautrix-gmessages/pkg/libgm/gmproto"
 )
 
+func (b *LiveBackend) observeRPC(err error) {
+	if err != nil && isLibGMCredentialError(err) {
+		b.markRevoked("rpc_credential_error")
+		return
+	}
+	b.flushDirtyCookies()
+}
+
 func (b *LiveBackend) ListConversations(ctx context.Context, folder gmproto.ListConversationsRequest_Folder, limit int64, cursor *gmproto.Cursor) (*gmproto.ListConversationsResponse, error) {
 	cli, err := b.activeClient()
 	if err != nil {
 		return nil, err
 	}
-	return cli.ListConversations(ctx, &gmproto.ListConversationsRequest{
+	resp, err := cli.ListConversations(ctx, &gmproto.ListConversationsRequest{
 		Count:  limit,
 		Folder: folder,
 		Cursor: cursor,
 	})
+	b.observeRPC(err)
+	return resp, err
 }
 
 func (b *LiveBackend) GetConversation(ctx context.Context, conversationID string) (*gmproto.Conversation, error) {
@@ -25,7 +35,9 @@ func (b *LiveBackend) GetConversation(ctx context.Context, conversationID string
 	if err != nil {
 		return nil, err
 	}
-	return cli.GetConversation(ctx, conversationID)
+	conv, err := cli.GetConversation(ctx, conversationID)
+	b.observeRPC(err)
+	return conv, err
 }
 
 func (b *LiveBackend) GetOrCreateConversation(ctx context.Context, phone string) (*gmproto.Conversation, error) {
@@ -40,6 +52,7 @@ func (b *LiveBackend) GetOrCreateConversation(ctx context.Context, phone string)
 			Number2:       phone,
 		}},
 	})
+	b.observeRPC(err)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +64,9 @@ func (b *LiveBackend) FetchMessages(ctx context.Context, conversationID string, 
 	if err != nil {
 		return nil, err
 	}
-	return cli.FetchMessages(ctx, conversationID, limit, cursor)
+	resp, err := cli.FetchMessages(ctx, conversationID, limit, cursor)
+	b.observeRPC(err)
+	return resp, err
 }
 
 func (b *LiveBackend) SendMessage(ctx context.Context, req *gmproto.SendMessageRequest) (*gmproto.SendMessageResponse, error) {
@@ -60,7 +75,9 @@ func (b *LiveBackend) SendMessage(ctx context.Context, req *gmproto.SendMessageR
 		return nil, err
 	}
 	noRetryCtx := context.WithValue(ctx, noRetryOnSendContextKey{}, struct{}{})
-	return cli.SendMessage(noRetryCtx, req)
+	resp, err := cli.SendMessage(noRetryCtx, req)
+	b.observeRPC(err)
+	return resp, err
 }
 
 func (b *LiveBackend) MarkRead(ctx context.Context, conversationID, messageID string) error {
@@ -68,7 +85,9 @@ func (b *LiveBackend) MarkRead(ctx context.Context, conversationID, messageID st
 	if err != nil {
 		return err
 	}
-	return cli.MarkRead(ctx, conversationID, messageID)
+	err = cli.MarkRead(ctx, conversationID, messageID)
+	b.observeRPC(err)
+	return err
 }
 
 func (b *LiveBackend) DownloadMedia(ctx context.Context, mediaID string, key []byte) (io.ReadCloser, error) {
@@ -76,7 +95,9 @@ func (b *LiveBackend) DownloadMedia(ctx context.Context, mediaID string, key []b
 	if err != nil {
 		return nil, err
 	}
-	return cli.DownloadMedia(ctx, mediaID, key)
+	rc, err := cli.DownloadMedia(ctx, mediaID, key)
+	b.observeRPC(err)
+	return rc, err
 }
 
 func (b *LiveBackend) GetFullSizeImage(ctx context.Context, messageID, actionMessageID string) (*gmproto.Message, error) {
@@ -84,7 +105,9 @@ func (b *LiveBackend) GetFullSizeImage(ctx context.Context, messageID, actionMes
 	if err != nil {
 		return nil, err
 	}
-	return cli.GetFullSizeImage(ctx, messageID, actionMessageID)
+	msg, err := cli.GetFullSizeImage(ctx, messageID, actionMessageID)
+	b.observeRPC(err)
+	return msg, err
 }
 
 // ResolveSIMPayload picks the best SIMPayload for outgoing messages on conv from conversation metadata or Settings.

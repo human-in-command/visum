@@ -25,7 +25,7 @@ func TestCLIVersionHelpAndGuards(t *testing.T) {
 	if code := runCLI([]string{"--help"}, nil, &out, &errBuf); code != 0 {
 		t.Fatalf("--help exit = %d, want 0", code)
 	}
-	if !strings.Contains(out.String(), "pair") || !strings.Contains(out.String(), "serve") {
+	if !strings.Contains(out.String(), "pair") || !strings.Contains(out.String(), "reauth") || !strings.Contains(out.String(), "serve") {
 		t.Errorf("--help output missing subcommands: %q", out.String())
 	}
 
@@ -44,11 +44,16 @@ func TestCLIVersionHelpAndGuards(t *testing.T) {
 		t.Fatalf("missing auth token serve exit = %d, want 2 (stderr=%q)", code, errBuf.String())
 	}
 
-	// Refuse pair without --cookies-file.
+	// Refuse pair and reauth without --cookies-file.
 	out.Reset()
 	errBuf.Reset()
 	if code := runCLI([]string{"pair"}, nil, &out, &errBuf); code != 2 {
 		t.Fatalf("pair without cookies exit = %d, want 2", code)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := runCLI([]string{"reauth"}, nil, &out, &errBuf); code != 2 {
+		t.Fatalf("reauth without cookies exit = %d, want 2", code)
 	}
 
 	// token-gen --out writes a 64-hex-char 0600 file.

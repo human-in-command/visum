@@ -46,6 +46,7 @@ func printUsage(w io.Writer) {
 Usage:
   visum-gmessages-bridge serve [flags]      Start the loopback-only authenticated REST API
   visum-gmessages-bridge pair [flags]       Pair via Google account + emoji (no QR available)
+  visum-gmessages-bridge reauth [flags]     Refresh Google cookies on an existing paired session
   visum-gmessages-bridge token-gen [flags]  Generate a 32-byte random Bearer token
   visum-gmessages-bridge --version          Print bridge version
   visum-gmessages-bridge --help             Show this help
@@ -66,6 +67,8 @@ func runCLI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 0
 	case "pair":
 		return cmdPair(args[1:], stdin, stdout, stderr)
+	case "reauth":
+		return cmdReauth(args[1:], stdin, stdout, stderr)
 	case "serve":
 		return cmdServe(args[1:], stderr)
 	case "token-gen":
@@ -110,6 +113,43 @@ func cmdPair(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		Stdin:        stdin,
 		Stdout:       stdout,
 		Stderr:       stderr,
+	})
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func cmdReauth(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("reauth", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	sessPath := fs.String("session", defaultSessionPath(), "existing paired session JSON path (0600)")
+	cookiesFile := fs.String("cookies-file", "", "0600 file containing fresh Google cookies JSON or Cookie header, or '-' for stdin")
+	timeout := fs.Duration("timeout", 45*time.Second, "max wait for web config and reconnect verification")
+	jsonOut := fs.Bool("json", false, "emit JSON lines on stdout")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if *cookiesFile == "" {
+		_, _ = fmt.Fprintln(stderr, "error: --cookies-file is required (pass '-' for stdin)")
+		return 2
+	}
+
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+
+	err := pair.Reauth(ctx, pair.ReauthOptions{
+		SessionPath: *sessPath,
+		CookiesFile: *cookiesFile,
+		Timeout:     *timeout,
+		JSONOutput:  *jsonOut,
+		Stdin:       stdin,
+		Stdout:      stdout,
+		Stderr:      stderr,
 	})
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "error: %v\n", err)

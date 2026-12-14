@@ -37,7 +37,14 @@ CGO_ENABLED=0 go build -o visum-gmessages-bridge ./cmd/visum-gmessages-bridge
 
 ### 2. Pair via Google account + emoji (no QR available)
 
-Google Messages on Google-account-linked phones uses Google account (Gaia) emoji pairing rather than QR codes. Export the required Google cookies (`SID`, `HSID`, `OSID`, `SSID`, `APISID`, `SAPISID`) into a `0600` file (or pipe them on stdin with `--cookies-file -`), then run:
+Google Messages on Google-account-linked phones uses Google account (Gaia) emoji pairing rather than QR codes.
+
+> **Important — export cookies from Firefox, never Chrome:**
+> - Sign into `https://messages.google.com/web/config` in an **isolated Firefox profile** (or dedicated Firefox window), export the Google cookies (`SID`, `HSID`, `OSID`, `SSID`, `APISID`, `SAPISID`, plus `__Secure-1PSIDTS` if present), and **close Firefox without clicking "Sign out"**.
+> - **Never export cookies from Chrome/Chromium:** Chrome enables Google DBSC (Device Bound Session Credentials) and rotates short-lived `__Secure-1PSIDTS` cookies in the background, which `libgm` does not rotate. Cookies copied from Chrome fail with `HTTP 401` after roughly 20–30 minutes even though the phone pairing remains intact.
+> - Do not keep that browser session open or sign out of it, or Google will invalidate the exported cookies.
+
+Write the exported cookies into a `0600` file (or pipe them on stdin with `--cookies-file -`), then run:
 
 ```bash
 ./visum-gmessages-bridge pair \
@@ -47,7 +54,19 @@ Google Messages on Google-account-linked phones uses Google account (Gaia) emoji
 
 When the command prints `EMOJI=...`, open Google Messages on your phone, accept the pairing prompt, and tap the matching emoji. Once completed, the session is written atomically in `0600` and you can shred the temporary cookies file.
 
-### 3. Start the loopback REST daemon
+### 3. Refresh expired cookies without re-pairing (`reauth`)
+
+If Google invalidates the cookies while the phone pairing is still intact (`GET /status` reports `state: "revoked"` / `session_revoked: true`), you can inject fresh Firefox cookies without redoing emoji pairing on the phone:
+
+```bash
+./visum-gmessages-bridge reauth \
+  --session ~/.config/visum-gmessages/session.json \
+  --cookies-file ~/.config/visum-gmessages/cookies.json
+```
+
+The command validates the cookies against `/web/config`, verifies they match the paired Google account, confirms reconnection, and atomically updates `session.json` in `0600`. Restart `visum-gmessages-bridge serve` afterwards and shred the temporary cookies file.
+
+### 4. Start the loopback REST daemon
 
 ```bash
 ./visum-gmessages-bridge serve \

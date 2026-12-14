@@ -7,17 +7,18 @@ package bridge
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/rs/zerolog"
 	"go.mau.fi/mautrix-gmessages/pkg/libgm"
-	"go.mau.fi/mautrix-gmessages/pkg/libgm/events"
 	"go.mau.fi/mautrix-gmessages/pkg/libgm/gmproto"
 	"go.mau.fi/util/exhttp"
 )
@@ -25,6 +26,7 @@ import (
 const (
 	maxCachedConversations = 1024
 	maxCachedMedia         = 4096
+	configFetchTimeout     = 20 * time.Second
 )
 
 // ErrNotPaired indicates that no paired Google Messages session is loaded.
@@ -39,13 +41,17 @@ var ErrUpstreamServerError = errors.New("upstream google messages returned serve
 type noRetryOnSendContextKey struct{}
 
 type noRetryWriteTransport struct {
-	base http.RoundTripper
+	base        http.RoundTripper
+	onSetCookie func()
 }
 
 func (t *noRetryWriteTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	res, err := t.base.RoundTrip(req)
 	if err != nil {
 		return res, err
+	}
+	if res != nil && res.Header != nil && len(res.Header.Values("Set-Cookie")) > 0 && t.onSetCookie != nil {
+		t.onSetCookie()
 	}
 	if req.Context().Value(noRetryOnSendContextKey{}) != nil && res != nil && res.StatusCode >= http.StatusInternalServerError {
 		if res.Body != nil {
@@ -56,14 +62,21 @@ func (t *noRetryWriteTransport) RoundTrip(req *http.Request) (*http.Response, er
 	return res, nil
 }
 
+func newLibGMHTTPSettingsWithHook(onSetCookie func()) exhttp.ClientSettings {
+	settings := exhttp.SensibleClientSettings.WithGlobalTimeout(60 * time.Second)
+	settings.TransportOverride = func(cs exhttp.ClientSettings) http.RoundTripper {
+		return &noRetryWriteTransport{
+			base:        cs.Configure(&http.Transport{}),
+			onSetCookie: onSetCookie,
+		}
+	}
+	return settings
+}
+
 // NewLibGMHTTPSettings returns bounded HTTP settings for libgm with a transport that aborts HTTP 5xx
 // immediately on outbound send contexts so libgm's internal 3x retry loop can never replay a send.
 func NewLibGMHTTPSettings() exhttp.ClientSettings {
-	settings := exhttp.SensibleClientSettings.WithGlobalTimeout(60 * time.Second)
-	settings.TransportOverride = func(cs exhttp.ClientSettings) http.RoundTripper {
-		return &noRetryWriteTransport{base: cs.Configure(&http.Transport{})}
-	}
-	return settings
+	return newLibGMHTTPSettingsWithHook(nil)
 }
 
 // Backend abstracts libgm operations so the HTTP server can be tested completely offline.
@@ -127,6 +140,7 @@ type LiveBackend struct {
 	paired           bool
 	revoked          bool
 	tempDisconnected bool
+	browserInactive  bool
 	phoneResponding  bool
 	lastErrorCode    string
 	lastEventAt      time.Time
@@ -134,7 +148,12 @@ type LiveBackend struct {
 	simCards         []*gmproto.SIMCard
 	isDefaultSMSApp  *bool
 
-	saveMu sync.Mutex
+	cookiesDirty  atomic.Bool
+	saveMu        sync.Mutex
+	lastSavedHash [32]byte
+	hasSavedHash  bool
+	disconnectMu  sync.Mutex
+	bgWG          sync.WaitGroup
 
 	convMu    sync.RWMutex
 	convCache map[string]*gmproto.Conversation
@@ -175,8 +194,19 @@ func NewLiveBackend(sessionPath string, readOnly bool, logger *SafeLogger) (*Liv
 	if err != nil {
 		return nil, err
 	}
+	if !isSessionComplete(ad) {
+		logger.Event("session_incomplete", "session_unpaired")
+		return b, nil
+	}
+	if canon, marshalErr := json.Marshal(ad); marshalErr == nil {
+		b.lastSavedHash = sha256.Sum256(canon)
+		b.hasSavedHash = true
+	}
 	// zerolog.Nop() guarantees libgm never logs message content, phone numbers, cookies, or keys.
-	cli := libgm.NewClient(ad, nil, zerolog.Nop(), NewLibGMHTTPSettings())
+	httpSettings := newLibGMHTTPSettingsWithHook(func() {
+		b.cookiesDirty.Store(true)
+	})
+	cli := libgm.NewClient(ad, nil, zerolog.Nop(), httpSettings)
 	cli.SetEventHandler(b.handleEvent)
 	b.cli = cli
 	b.paired = true
@@ -184,7 +214,8 @@ func NewLiveBackend(sessionPath string, readOnly bool, logger *SafeLogger) (*Liv
 	return b, nil
 }
 
-// Start opens the long-poll connection when a paired session is loaded.
+// Start refreshes web config (detecting signed-out Google cookies early and persisting updated
+// cookies/SessionID) and opens the long-poll connection when a paired session is loaded.
 func (b *LiveBackend) Start(ctx context.Context) error {
 	b.mu.RLock()
 	cli := b.cli
@@ -192,31 +223,54 @@ func (b *LiveBackend) Start(ctx context.Context) error {
 	if cli == nil {
 		return nil
 	}
+	fetchCtx, fetchCancel := context.WithTimeout(ctx, configFetchTimeout)
+	fetchErr := cli.FetchConfig(fetchCtx)
+	fetchCancel()
+	if fetchErr != nil {
+		if isLibGMCredentialError(fetchErr) {
+			b.markRevoked("config_fetch_revoked")
+			return ErrSessionRevoked
+		}
+		b.logger.Event("config_fetch_failed", "bridge_disconnected")
+	} else {
+		if cli.AuthData != nil && cli.AuthData.IsGoogleAccount() && cli.Config.GetDeviceInfo().GetEmail() == "" {
+			b.markRevoked("session_no_email_in_config")
+			return ErrSessionRevoked
+		}
+		b.cookiesDirty.Store(false)
+		b.persistSessionIfChanged(cli.AuthData)
+	}
 	if err := cli.Connect(ctx); err != nil {
+		if isFatalListenCredentialError(err) {
+			b.markRevoked("session_connect_failed")
+			return ErrSessionRevoked
+		}
 		b.mu.Lock()
-		b.revoked = true
-		b.lastErrorCode = "session_revoked"
+		b.tempDisconnected = true
+		b.lastErrorCode = "bridge_disconnected"
 		b.mu.Unlock()
-		b.logger.Event("session_connect_failed", "session_revoked")
-		return ErrSessionRevoked
+		b.logger.Event("session_connect_failed", "bridge_disconnected")
+		return err
 	}
 	b.logger.Event("bridge_connected", "")
 	return nil
 }
 
-// Close disconnects the live client and persists refreshed auth tokens in 0600 mode.
+// Close disconnects the live client, waits for pending async saves, and persists refreshed tokens/cookies in 0600 mode.
 func (b *LiveBackend) Close() {
 	b.mu.RLock()
 	cli := b.cli
+	b.mu.RUnlock()
+
+	b.disconnectClient(cli)
+	b.bgWG.Wait()
+
+	b.mu.RLock()
 	revoked := b.revoked
 	path := b.sessionPath
 	b.mu.RUnlock()
-
-	if cli != nil {
-		cli.Disconnect()
-		if !revoked && path != "" && cli.AuthData != nil {
-			b.persistSession(cli.AuthData)
-		}
+	if cli != nil && !revoked && path != "" && cli.AuthData != nil {
+		b.persistSessionIfChanged(cli.AuthData)
 	}
 	b.echoMu.Lock()
 	for k, ch := range b.echoWaiters {
@@ -226,127 +280,83 @@ func (b *LiveBackend) Close() {
 	b.echoMu.Unlock()
 }
 
-func (b *LiveBackend) persistSession(ad *libgm.AuthData) {
+func (b *LiveBackend) disconnectClient(cli *libgm.Client) {
+	if cli == nil {
+		return
+	}
+	b.disconnectMu.Lock()
+	defer b.disconnectMu.Unlock()
+	cli.Disconnect()
+}
+
+func (b *LiveBackend) runAsync(fn func()) {
+	b.bgWG.Add(1)
+	go func() {
+		defer b.bgWG.Done()
+		fn()
+	}()
+}
+
+func (b *LiveBackend) markRevoked(eventName string) {
+	b.mu.Lock()
+	already := b.revoked
+	b.revoked = true
+	b.lastErrorCode = "session_revoked"
+	b.lastEventAt = time.Now().UTC()
+	cli := b.cli
+	b.mu.Unlock()
+	if !already {
+		b.logger.Event(eventName, "session_revoked")
+	}
+	if cli != nil {
+		b.runAsync(func() {
+			b.disconnectClient(cli)
+		})
+	}
+}
+
+func (b *LiveBackend) persistSessionIfChanged(ad *libgm.AuthData) {
 	if b.sessionPath == "" || ad == nil {
 		return
 	}
 	b.saveMu.Lock()
 	defer b.saveMu.Unlock()
-	if err := SaveSession(b.sessionPath, ad); err != nil {
+	b.mu.RLock()
+	revoked := b.revoked
+	b.mu.RUnlock()
+	if revoked {
+		return
+	}
+	raw, err := json.Marshal(ad)
+	if err != nil {
+		b.logger.Event("session_save_failed", "encode_error")
+		return
+	}
+	sum := sha256.Sum256(raw)
+	if b.hasSavedHash && sum == b.lastSavedHash {
+		return
+	}
+	if err := WritePrivateFile(b.sessionPath, raw); err != nil {
 		b.logger.Event("session_save_failed", "io_error")
 		return
 	}
+	b.lastSavedHash = sum
+	b.hasSavedHash = true
 	b.logger.Event("session_saved", "")
 }
 
-func isLibGMCredentialError(err error) bool {
-	if err == nil {
-		return false
+func (b *LiveBackend) flushDirtyCookies() {
+	if !b.cookiesDirty.Swap(false) {
+		return
 	}
-	if errors.Is(err, events.ErrInvalidCredentials) ||
-		errors.Is(err, events.ErrRequestedEntityNotFound) ||
-		errors.Is(err, libgm.ErrPairingPermissionDenied) ||
-		errors.Is(err, libgm.ErrPairingKeysRejected) {
-		return true
-	}
-	var httpErr events.HTTPError
-	return errors.As(err, &httpErr) && httpErr.Resp != nil && httpErr.Resp.StatusCode == http.StatusUnauthorized
-}
-
-func (b *LiveBackend) handleEvent(rawEvt any) {
-	now := time.Now().UTC()
-	switch evt := rawEvt.(type) {
-	case *events.AuthTokenRefreshed:
-		b.mu.Lock()
-		b.lastEventAt = now
-		cli := b.cli
-		b.mu.Unlock()
-		b.logger.Event("auth_token_refreshed", "")
-		if cli != nil && cli.AuthData != nil {
-			go b.persistSession(cli.AuthData)
-		}
-	case *events.ListenFatalError:
-		b.mu.Lock()
-		b.lastEventAt = now
-		if isLibGMCredentialError(evt.Error) {
-			b.revoked = true
-			b.lastErrorCode = "session_revoked"
-		} else {
-			b.tempDisconnected = true
-			b.lastErrorCode = "bridge_disconnected"
-		}
-		code := b.lastErrorCode
-		b.mu.Unlock()
-		b.logger.Event("listen_fatal_error", code)
-	case *events.ListenTemporaryError:
-		b.mu.Lock()
-		b.lastEventAt = now
-		b.tempDisconnected = true
-		b.lastErrorCode = "bridge_disconnected"
-		b.mu.Unlock()
-		b.logger.Event("listen_temporary_error", "bridge_disconnected")
-	case *events.ListenRecovered:
-		b.mu.Lock()
-		b.lastEventAt = now
-		b.tempDisconnected = false
-		if b.lastErrorCode == "bridge_disconnected" {
-			b.lastErrorCode = ""
-		}
-		b.mu.Unlock()
-		b.logger.Event("listen_recovered", "")
-	case *events.PhoneNotResponding:
-		b.mu.Lock()
-		b.lastEventAt = now
-		b.phoneResponding = false
-		b.lastErrorCode = "phone_unreachable"
-		b.mu.Unlock()
-		b.logger.Event("phone_not_responding", "phone_unreachable")
-	case *events.PhoneRespondingAgain:
-		b.mu.Lock()
-		b.lastEventAt = now
-		b.phoneResponding = true
-		if b.lastErrorCode == "phone_unreachable" {
-			b.lastErrorCode = ""
-		}
-		b.mu.Unlock()
-		b.logger.Event("phone_responding", "")
-	case *events.GaiaLoggedOut, *gmproto.RevokePairData:
-		b.mu.Lock()
-		b.lastEventAt = now
-		b.revoked = true
-		b.lastErrorCode = "session_revoked"
-		b.mu.Unlock()
-		b.logger.Event("session_revoked", "session_revoked")
-	case *events.AccountChange:
-		b.mu.Lock()
-		b.lastEventAt = now
-		b.lastErrorCode = "account_switch_required"
-		b.mu.Unlock()
-		b.logger.Event("account_change", "account_switch_required")
-	case *gmproto.Settings:
-		sims, isDefault := MapSettings(evt)
-		b.mu.Lock()
-		b.lastEventAt = now
-		b.sims = sims
-		b.simCards = append([]*gmproto.SIMCard(nil), evt.GetSIMCards()...)
-		if isDefault != nil {
-			v := *isDefault
-			b.isDefaultSMSApp = &v
-		}
-		b.mu.Unlock()
-		b.logger.Event("settings_updated", "")
-	case *gmproto.Conversation:
-		b.mu.Lock()
-		b.lastEventAt = now
-		b.mu.Unlock()
-		b.CacheConversation(evt)
-	case *libgm.WrappedMessage:
-		b.mu.Lock()
-		b.lastEventAt = now
-		b.mu.Unlock()
-		if evt != nil && evt.Message != nil {
-			b.deliverEcho(evt.Message)
-		}
+	b.mu.RLock()
+	cli := b.cli
+	revoked := b.revoked
+	b.mu.RUnlock()
+	if cli != nil && !revoked && cli.AuthData != nil {
+		b.runAsync(func() {
+			b.persistSessionIfChanged(cli.AuthData)
+		})
 	}
 }
 
@@ -405,7 +415,7 @@ func (b *LiveBackend) Status() StatusResult {
 	defer b.mu.RUnlock()
 
 	loggedIn := b.cli != nil && !b.revoked && b.cli.IsLoggedIn()
-	connected := loggedIn && !b.tempDisconnected && b.cli.IsConnected()
+	connected := loggedIn && !b.tempDisconnected && !b.browserInactive && b.cli.IsConnected()
 	isGoogle := b.cli != nil && b.cli.AuthData != nil && b.cli.AuthData.IsGoogleAccount()
 
 	state := "connected"
@@ -416,7 +426,7 @@ func (b *LiveBackend) Status() StatusResult {
 		state = "revoked"
 	case !loggedIn:
 		state = "unpaired"
-	case b.tempDisconnected:
+	case b.tempDisconnected || b.browserInactive:
 		state = "disconnected"
 	case !connected:
 		state = "connecting"
