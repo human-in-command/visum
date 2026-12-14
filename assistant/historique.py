@@ -346,10 +346,10 @@ class _Progres:
         if not self.actif or (not force and self.horloge() - self.dernier < self.tous_s):
             return
         self.dernier = self.horloge()
-        ligne = {"progression": {"sources": rapport["sources"], "messages": rapport["messages"],
-                                 "appels_connecteur": rapport["appels_connecteur"]}}
-        if sortie_noms.mode() == "en":         # mêmes noms que la réponse finale
-            ligne = sortie_noms.traduire(ligne)
+        ligne = sortie_noms.traduire({
+            "progression": {"sources": rapport["sources"], "messages": rapport["messages"],
+                            "appels_connecteur": rapport["appels_connecteur"]},
+        })
         print(json.dumps(ligne, ensure_ascii=False), file=sys.stderr, flush=True)
 
 
@@ -380,13 +380,18 @@ def executer(con, ctx, connecteur, options=None, horloge=time.monotonic, dormir=
     t0 = horloge()
     now = ctx.maintenant()
     debut, jusqu_a = debut_fenetre(now, jours), o.get("jusqu_a")
+    cle_ins = "a_inserer" if a_sec else "inseres"
+    cle_pers = "personnes_a_creer" if a_sec else "personnes_creees"
+    cle_dest = "destinataires_a_ajouter" if a_sec else "destinataires_ajoutes"
     rapport = {"mode": "a_sec" if a_sec else "reel", "jours": jours, "depuis": temps.heure_locale(debut),
                "sources": {"total": 0, "faites": 0, "reprises": 0, "sautees": 0, "illisibles_403": 0, "en_echec": 0,
                            "hors_fenetre": 0, "restantes": 0},
-               "messages": {"lus": 0, "inseres": 0, "deja_connus": 0, "hors_fenetre": 0,
+               "messages": {"lus": 0, cle_ins: 0, "deja_connus": 0, "hors_fenetre": 0,
                             "laisses_a_la_collecte": 0, "erreurs": 0},
-               "personnes_creees": 0, "destinataires_ajoutes": 0, "appels_connecteur": 0, "arret": "termine",
+               cle_pers: 0, cle_dest: 0, "appels_connecteur": 0, "arret": "termine",
                "termine": False}
+    if a_sec:
+        rapport["note"] = i18n.t("msg.historique.dry_run_note")
     if jusqu_a:
         rapport["jusqu_a"] = temps.heure_locale(jusqu_a)
     prog = _Progres(progression, horloge)
@@ -549,10 +554,11 @@ def executer(con, ctx, connecteur, options=None, horloge=time.monotonic, dormir=
                     rapport.setdefault("erreurs_ecriture", []).append(type(e).__name__)
                     break
                 inseres += c["inseres"]
-                for k_src in ("inseres", "deja_connus", "erreurs"):
+                rapport["messages"][cle_ins] += c["inseres"]
+                for k_src in ("deja_connus", "erreurs"):
                     rapport["messages"][k_src] += c[k_src]
-                rapport["destinataires_ajoutes"] += c["destinataires"]
-                rapport["personnes_creees"] += c["personnes_creees"]
+                rapport[cle_dest] += c["destinataires"]
+                rapport[cle_pers] += c["personnes_creees"]
                 etat["echecs"] = 0
                 avant, suite, fini = plus_ancien_suivant, page.get("suite"), terminee
                 prog.emettre(rapport)

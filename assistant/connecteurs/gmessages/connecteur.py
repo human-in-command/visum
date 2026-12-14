@@ -121,17 +121,22 @@ def _membre_titulaire():
 
 
 def _fusion_membres(*groupes):
-    vus, out = set(), []
+    vus, out = {}, []
     for groupe in groupes:
         for m in groupe or ():
             if not isinstance(m, dict):
                 continue
             cle = m.get("messagerie_id") or m.get("telephone") or m.get("compte_id") or m.get("mail")
             if cle and cle in vus:
+                existant = vus[cle]
+                if (analyse.est_nom_numero(existant.get("nom"), tel=existant.get("telephone"))
+                        and not analyse.est_nom_numero(m.get("nom"), tel=m.get("telephone"))):
+                    existant["nom"] = m["nom"]
                 continue
+            copie = dict(m)
             if cle:
-                vus.add(cle)
-            out.append(m)
+                vus[cle] = copie
+            out.append(copie)
     return out
 
 
@@ -581,6 +586,7 @@ def membres_chat(chat_ref, opener=None):
         "GET", "/chats/%s/participants" % urllib.parse.quote(conv_id, safe=""),
         p=p, opener=opener)
     data, _pag = analyse.extraire_resultats(rep)
+    chat_meta = _cache_chats_histo.get((p["url"], conv_id))
     membres = []
     for item in data:
         if not isinstance(item, dict):
@@ -592,7 +598,7 @@ def membres_chat(chat_ref, opener=None):
                 analyse.telephone_participant(item.get("number"), item.get("formatted_number"),
                                               item.get("identifier_type"))
             ])
-        m = analyse.analyser_participant(item)
+        m = analyse.analyser_participant(item, chat=chat_meta, participants=data)
         if m.get("telephone") or m.get("messagerie_id"):
             membres.append(m)
     titulaire = _membre_titulaire()

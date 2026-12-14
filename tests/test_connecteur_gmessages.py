@@ -22,8 +22,9 @@ import urllib.error
 import urllib.parse
 from unittest.mock import patch
 
-from assistant import coffre, collecte, config, connecteurs, erreurs, historique, i18n
-from assistant import services_collecte, services_envoi as se, services_etat, services_preflight as sp
+from assistant import coffre, collecte, config, connecteurs, erreurs, historique, i18n, sortie
+from assistant import (services_collecte, services_envoi as se, services_etat,
+                       services_inventaire, services_memoire, services_preflight as sp)
 from assistant.cli import Contexte
 from assistant.connecteurs import base, registre
 from assistant.connecteurs import gmessages as gm_pkg
@@ -415,6 +416,148 @@ class TestAnalysePure(unittest.TestCase):
         c = analyse.analyser_chat(grp)
         self.assertEqual((c["ref"], c["type"], c["titre"], c["non_lu"]), ("gm:200", "chat_groupe", "Family", True))
 
+    def test_expediteurs_automates_tous_genres(self):
+        # Every non-human IdentifierType, short code, bot, toll-free, RBM `.goog`, marker,
+        # and alphanumeric sender never gets a phone identity (even with identifier_type="phone").
+        cas = (
+            ("phone_short_no_country", "38000", "38000", ""),
+            ("phone_short_with_country", "+33380001", "+33 380001", ""),
+            ("phone", "+33380001", "+33 380001", ""),
+            ("unknown", "38656", "38656", ""),
+            ("unknown", "38000", "+33639980199", ""),
+            ("alpha_short_no_country", "MyBank", "MyBank", "MyBank"),
+            ("alpha_short_with_country", "ParcelSvc", "ParcelSvc", ""),
+            ("phone", "MyBank", "+33639980199", "MyBank"),
+            ("bot", "rcs-bot", "", "Delivery Bot"),
+            ("penpal_bot", "+18339913448", "+1 833-991-3448", "Penpal Bot"),
+            ("phone", "+18339913448", "", "Penpal Bot"),
+            ("phone", "shop@rbm.goog", "+33639980199", "Shop RCS"),
+            ("phone_toll_free", "+33800123456", "0800 12 34 56", "Support"),
+            ("phone", "+33800123456", "", "Support"),
+            ("phone", "0800 12 34 56", "", "Support"),
+            ("phone", "+18005550199", "", "TollFree"),
+            ("phone_emergency", "112", "112", ""),
+            ("satellite_esp", "+12025550199", "", "Satellite"),
+            ("unknown_sender", "UNKNOWN_SENDER!", "", ""),
+            ("phone", "UNKNOWN_SENDER!", "+33639980199", ""),
+            ("unknown_dialable", "+33639980199", "", "Carrier"),
+            ("phone_invalid_too_short", "+33639980199", "", ""),
+            ("phone_invalid_length", "+33639980199", "", ""),
+            ("email", "alerts@example.test", "", "Alerts"),
+        )
+        for stype, num, fmt, nom in cas:
+            with self.subTest(stype=stype, num=num):
+                self.assertIsNone(analyse.telephone_participant(num, fmt, stype))
+                brut = _msg_in(sender_num=num, sender_type=stype, sender_name=nom)
+                brut["sender_formatted_number"] = fmt
+                m = analyse.analyser_message(brut)
+                self.assertIsNone(m["auteur_telephone"])
+                self.assertIsNone(m["auteur_messagerie_id"])
+
+        # 1-on-1 read-only service conversation carrying a 10-digit E.164 number is automated
+        svc_tel = "+33639980155"
+        chat_ro = {
+            "id": "310", "name": "Bank Alerts", "is_group": False, "protocol": "sms",
+            "status": "active", "read_only": True, "unread": True, "pinned": False,
+            "last_message_id": "9001", "last_message_timestamp": "2026-12-14T21:10:00Z",
+            "participants": [
+                {"id": "1", "number": OWNER_TEL, "formatted_number": "+33 6 39 98 01 01",
+                 "identifier_type": "phone", "name": "", "is_me": True, "is_visible": True},
+                {"id": "77", "number": svc_tel, "formatted_number": "+33 6 39 98 01 55",
+                 "identifier_type": "phone", "name": "", "is_me": False, "is_visible": True},
+            ],
+        }
+        canal_ro = analyse.analyser_chat(chat_ro)
+        self.assertEqual([m["telephone"] for m in canal_ro["membres"]], [OWNER_TEL])
+        msg_ro = _msg_in(mid="9001", cid="310", sender_num=svc_tel, sender_type="phone", sender_name="")
+        msg_ro["sender_participant_id"] = "77"
+        norm_ro = analyse.analyser_message(msg_ro, chat=chat_ro)
+        self.assertIsNone(norm_ro["auteur_telephone"])
+        self.assertIsNone(norm_ro["auteur_messagerie_id"])
+        self.assertEqual(norm_ro["auteur_nom"], "Bank Alerts")
+
+        # Group chat marked read_only still preserves human participants
+        grp_ro = {
+            "id": "311", "name": "Old Group", "is_group": True, "protocol": "rcs",
+            "status": "active", "read_only": True, "unread": False, "pinned": False,
+            "participants": [
+                {"id": "1", "number": OWNER_TEL, "identifier_type": "phone", "is_me": True, "is_visible": True},
+                {"id": "43", "number": CLAIRE_TEL, "identifier_type": "phone", "name": "Claire Essai",
+                 "is_me": False, "is_visible": True},
+            ],
+        }
+        canal_grp_ro = analyse.analyser_chat(grp_ro)
+        self.assertEqual({m["telephone"] for m in canal_grp_ro["membres"]}, {OWNER_TEL, CLAIRE_TEL})
+
+    def test_noms_contacts_depuis_chat_et_participants(self):
+        # 1-on-1 chat where participant.name is empty and sender_name is empty -> inherits chat.name
+        chat_vide = _chat_1a1(cid="320")
+        chat_vide["participants"][1]["name"] = ""
+        chat_vide["participants"][1]["first_name"] = ""
+        c_vide = analyse.analyser_chat(chat_vide)
+        par_tel = {m["telephone"]: m["nom"] for m in c_vide["membres"]}
+        self.assertEqual(par_tel[NADIA_TEL], "Nadia Essai")
+        m_vide = analyse.analyser_message(_msg_in(cid="320", sender_name=""), chat=chat_vide)
+        self.assertEqual(m_vide["auteur_nom"], "Nadia Essai")
+
+        # BiDi-wrapped formatted phone number in participant.name & national number in sender_name -> still uses chat.name
+        chat_num = _chat_1a1(cid="321")
+        chat_num["participants"][1]["name"] = "\u202a+33 6 39 98 01 02\u202c"
+        chat_num["participants"][1]["first_name"] = ""
+        c_num = analyse.analyser_chat(chat_num)
+        self.assertEqual({m["telephone"]: m["nom"] for m in c_num["membres"]}[NADIA_TEL], "Nadia Essai")
+        m_num = analyse.analyser_message(_msg_in(cid="321", sender_name="06 39 98 01 02"), chat=chat_num)
+        self.assertEqual(m_num["auteur_nom"], "Nadia Essai")
+
+        # Numeric participant.name with real first_name and numeric chat.name -> uses first_name
+        chat_prenom = _chat_1a1(cid="322")
+        chat_prenom["name"] = "+33 6 39 98 01 02"
+        chat_prenom["participants"][1]["name"] = "+33 6 39 98 01 02"
+        chat_prenom["participants"][1]["first_name"] = "Nadia"
+        self.assertEqual(
+            analyse.analyser_participant(chat_prenom["participants"][1], chat=chat_prenom)["nom"],
+            "Nadia",
+        )
+
+        # Split visible/invisible participant entries (e.g. SMS + RCS in a group): invisible carries the name
+        grp_split = {
+            "id": "323", "name": "Family", "is_group": True, "protocol": "rcs",
+            "status": "active", "read_only": False, "unread": False, "pinned": False,
+            "participants": [
+                {"id": "1", "number": OWNER_TEL, "identifier_type": "phone", "is_me": True, "is_visible": True},
+                {"id": "41", "number": NADIA_TEL, "identifier_type": "phone", "name": "Nadia Essai",
+                 "is_me": False, "is_visible": False},
+                {"id": "42", "number": NADIA_TEL, "identifier_type": "phone", "name": "",
+                 "is_me": False, "is_visible": True},
+                {"id": "43", "number": CLAIRE_TEL, "identifier_type": "phone", "name": "",
+                 "is_me": False, "is_visible": True},
+            ],
+        }
+        c_split = analyse.analyser_chat(grp_split)
+        noms_grp = {m["telephone"]: m["nom"] for m in c_split["membres"]}
+        self.assertEqual(noms_grp[NADIA_TEL], "Nadia Essai")
+        # Nameless member in a group NEVER inherits the group title "Family"
+        self.assertEqual(noms_grp[CLAIRE_TEL], CLAIRE_TEL)
+
+        # Owner outgoing message without sender_name NEVER inherits the counterpart's 1-on-1 chat.name
+        m_out = analyse.analyser_message(_msg_out(cid="320"), chat=chat_vide)
+        self.assertEqual(m_out["auteur_nom"], OWNER_TEL)
+
+        # Genuinely unsaved 1-on-1 contact (chat.name is also the formatted number) falls back to E.164
+        chat_inconnu = _chat_1a1(cid="324")
+        chat_inconnu["name"] = "+33 6 39 98 01 03"
+        chat_inconnu["participants"][1].update(number=CLAIRE_TEL, formatted_number="+33 6 39 98 01 03", name="", first_name="")
+        c_inc = analyse.analyser_chat(chat_inconnu)
+        self.assertEqual({m["telephone"]: m["nom"] for m in c_inc["membres"]}[CLAIRE_TEL], CLAIRE_TEL)
+
+        # Bridge conversation cache miss (empty sender_number/sender_name) recovers via sender_participant_id
+        brut_sans_num = _msg_in(cid="320", sender_num="", sender_type="", sender_name="")
+        brut_sans_num["sender_formatted_number"] = ""
+        m_rec = analyse.analyser_message(brut_sans_num, chat=chat_vide)
+        self.assertEqual(m_rec["auteur_telephone"], NADIA_TEL)
+        self.assertEqual(m_rec["auteur_messagerie_id"], "gm:" + NADIA_TEL)
+        self.assertEqual(m_rec["auteur_nom"], "Nadia Essai")
+
 
 class TestAuthEtConnexion(unittest.TestCase):
     def setUp(self):
@@ -735,6 +878,160 @@ envoi_mode = brouillon
             })
         self.assertEqual(historique._derniere_passe(con, "gmessages"), "2026-12-14T21:00:00Z")
         self.assertEqual(connecteur.borne_collecte({"v": 1, "chats": {}}, "chat", "gm:101"), (True, None))
+
+    def test_collecte_automates_noms_contacts_reclassement_et_historique_a_sec(self):
+        con = sqlite3.connect(":memory:", isolation_level=None)
+        con.row_factory = sqlite3.Row
+        con.execute("PRAGMA foreign_keys=ON")
+        depot.migrer(con)
+        self.addCleanup(con.close)
+
+        conf = configparser.ConfigParser()
+        conf.read_dict(config.DEFAUTS)
+        conf.read_string("""
+[espace.perso]
+nom = Personal
+categorie = perso
+actif = 1
+
+[compte.gm-perso]
+espace = perso
+provider = gmessages
+envoi_mode = brouillon
+""")
+        now = "2026-12-14T21:15:00Z"
+        with depot.transaction(con):
+            sync = connecteurs.synchroniser_base(con, conf)
+            depot.inserer(con, "personne", {"slug": "owner", "nom": "Alex Morgan", "nature": "humain", "est_titulaire": 1})
+        cpt = sync["comptes"]["gm-perso"]
+        ctx = Contexte(conf, par="assistant", maintenant=lambda: now)
+
+        # 1. Human 1-on-1 contact whose participant.name is empty and sender_name is raw formatted number
+        c_human = _chat_1a1(cid="201", unread=True, last_id="8001", last_ts="2026-12-14T21:10:00Z")
+        c_human["participants"][1]["name"] = ""
+        c_human["participants"][1]["first_name"] = ""
+
+        # 2. Automated senders: short code, alphanumeric, penpal_bot, 1-on-1 read-only service, toll-free
+        def _chat_auto(cid, titre, num, stype, mid, read_only=False):
+            return {
+                "id": cid, "name": titre, "is_group": False, "protocol": "sms",
+                "status": "active", "read_only": read_only, "unread": True, "pinned": False,
+                "last_message_id": mid, "last_message_timestamp": "2026-12-14T21:10:00Z",
+                "participants": [
+                    {"id": "1", "number": OWNER_TEL, "identifier_type": "phone", "is_me": True, "is_visible": True},
+                    {"id": "p-" + cid, "number": num, "formatted_number": num, "identifier_type": stype,
+                     "name": "", "is_me": False, "is_visible": True},
+                ],
+            }
+
+        c_short = _chat_auto("202", "38000", "38000", "phone_short_no_country", "8002")
+        c_alpha = _chat_auto("203", "MyBank", "MyBank", "alpha_short_no_country", "8003", read_only=True)
+        c_bot = _chat_auto("204", "Penpal Bot", "+18339913448", "penpal_bot", "8004")
+        c_ro = _chat_auto("205", "Parcel Alert", "+33639980155", "phone", "8005", read_only=True)
+        c_toll = _chat_auto("206", "Support Line", "+33800123456", "phone_toll_free", "8006")
+
+        # 3. Archived human chat for history --dry-run check
+        c_arch = _chat_1a1(cid="207", unread=False, last_id="8007", last_ts="2026-11-25T10:00:00Z", status="archived")
+        c_arch["name"] = "Claire Essai"
+        c_arch["participants"][1].update(
+            id="43", number=CLAIRE_TEL, formatted_number="+33 6 39 98 01 03", name="", first_name="",
+        )
+
+        pont = _FauxBridge(
+            chats=[c_human, c_short, c_alpha, c_bot, c_ro, c_toll],
+            archive=[c_arch],
+            messages={
+                "201": [_msg_in(mid="8001", cid="201", ts="2026-12-14T21:10:00Z",
+                                sender_num=NADIA_TEL, sender_type="phone", sender_name="+33 6 39 98 01 02")],
+                "202": [_msg_in(mid="8002", cid="202", ts="2026-12-14T21:10:00Z",
+                                sender_num="38000", sender_type="phone_short_no_country", sender_name="")],
+                "203": [_msg_in(mid="8003", cid="203", ts="2026-12-14T21:10:00Z",
+                                sender_num="MyBank", sender_type="alpha_short_no_country", sender_name="")],
+                "204": [_msg_in(mid="8004", cid="204", ts="2026-12-14T21:10:00Z",
+                                sender_num="+18339913448", sender_type="penpal_bot", sender_name="Penpal Bot")],
+                "205": [_msg_in(mid="8005", cid="205", ts="2026-12-14T21:10:00Z",
+                                sender_num="+33639980155", sender_type="phone", sender_name="")],
+                "206": [_msg_in(mid="8006", cid="206", ts="2026-12-14T21:10:00Z",
+                                sender_num="+33800123456", sender_type="phone_toll_free", sender_name="")],
+                "207": [_msg_in(mid="8007", cid="207", ts="2026-11-25T10:00:00Z",
+                                sender_num=CLAIRE_TEL, sender_type="phone", sender_name="",
+                                status="INCOMING_DISPLAYED")],
+            },
+        )
+        # Seed cursor on 201 so the pass runs as normal live collection (not bootstrap)
+        with depot.transaction(con):
+            collecte.ecrire_curseurs(con, "gmessages", {
+                "v": 1,
+                "chats": {"gm:201": {"ts": "2026-12-14T20:00:00Z", "vus": [], "non_lu": False, "dernier_id": "8000"}},
+            }, now, compte_id=cpt["id"])
+
+        orig_requete = auth.requete
+
+        def _req(*a, **k):
+            k["opener"] = pont
+            return orig_requete(*a, **k)
+
+        with patch.object(auth, "requete", side_effect=_req):
+            rap = collecte.une_passe(con, ctx, connecteur, None, "ombre", False,
+                                     compte_id=cpt["id"], espace_id=cpt["espace_id"])
+            self.assertEqual(rap["messages"]["inseres"], 6)
+
+            # ONLY the real human contact was created, named from the phone contact (not raw number)
+            pers = depot.tous(con, "SELECT id, slug, nom, nature FROM personne WHERE est_titulaire=0 ORDER BY id")
+            self.assertEqual(len(pers), 1)
+            self.assertEqual((pers[0]["nom"], pers[0]["nature"]), ("Nadia Essai", "humain"))
+
+            # All 5 automated messages are stored without creating human person records
+            for ref, attendu_nom in (
+                ("gm:8002", "38000"),
+                ("gm:8003", "MyBank"),
+                ("gm:8004", "Penpal Bot"),
+                ("gm:8005", "Parcel Alert"),
+                ("gm:8006", "Support Line"),
+            ):
+                row_m = depot.un(con, "SELECT auteur_personne_id, auteur_nom FROM message WHERE ref_message=?", (ref,))
+                self.assertIsNotNone(row_m, ref)
+                self.assertIsNone(row_m["auteur_personne_id"], ref)
+                self.assertEqual(row_m["auteur_nom"], attendu_nom, ref)
+
+            # History --dry-run clearly labels counts as what WOULD be inserted and writes nothing
+            rap_sec = services_collecte.cmd_historique(
+                con, {"connecteur": "gmessages", "jours": 30, "a_sec": True, "pause": 0.0}, ctx)
+            self.assertEqual(rap_sec["mode"], "a_sec")
+            self.assertIn("nothing was written", rap_sec["note"])
+            self.assertEqual(rap_sec["messages"]["a_inserer"], 1)
+            self.assertNotIn("inseres", rap_sec["messages"])
+            self.assertEqual(rap_sec["personnes_a_creer"], 1)
+            self.assertNotIn("personnes_creees", rap_sec)
+            self.assertIn("destinataires_a_ajouter", rap_sec)
+            self.assertNotIn("destinataires_ajoutes", rap_sec)
+            tr = sortie.traduire(rap_sec)
+            self.assertEqual(tr["mode"], "dry_run")
+            self.assertEqual(tr["messages"]["would_insert"], 1)
+            self.assertNotIn("inserted", tr["messages"])
+            self.assertEqual(tr["would_create_people"], 1)
+            self.assertEqual(tr["would_add_recipients"], 0)
+            # Nothing written to DB by --dry-run
+            self.assertIsNone(depot.un(con, "SELECT id FROM message WHERE ref_message='gm:8007'"))
+            self.assertEqual(len(depot.tous(con, "SELECT id FROM personne WHERE est_titulaire=0")), 1)
+
+            # French dry-run note also explicitly says nothing was written
+            i18n.configurer("fr")
+            rap_sec_fr = services_collecte.cmd_historique(
+                con, {"connecteur": "gmessages", "jours": 30, "a_sec": True, "pause": 0.0}, ctx)
+            self.assertIn("rien n'a été écrit", rap_sec_fr["note"])
+            i18n.configurer("en")
+
+        # Existing command `person nature --nature machine` reclassifies a wrongly-created record
+        with depot.transaction(con):
+            pid_wrong = depot.inserer(con, "personne", {
+                "slug": "service-38000", "nom": "38000", "nature": "humain", "est_titulaire": 0,
+            })
+        self.assertIn(pid_wrong, {l["id"] for l in services_inventaire.lignes_inventaire(con)})
+        res_nat = services_memoire.personne_nature(con, {"ref": str(pid_wrong), "nature": "machine"}, ctx)
+        self.assertTrue(res_nat["change"])
+        self.assertEqual(depot.un(con, "SELECT nature FROM personne WHERE id=?", (pid_wrong,))["nature"], "machine")
+        self.assertNotIn(pid_wrong, {l["id"] for l in services_inventaire.lignes_inventaire(con)})
 
 
 class TestLecturesEtPieces(unittest.TestCase):

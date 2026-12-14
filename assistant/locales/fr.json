@@ -1149,6 +1149,7 @@
   "msg.echanges.subject_line": "Objet : {objet}\n{corps}",
   "msg.echanges.truncated_note": "[tronqué à 6 000 car. ; `{prog} message show ID` pour le texte complet]",
   "msg.historique.already_running": "un autre rattrapage historique est en cours",
+  "msg.historique.dry_run_note": "à sec : rien n'a été écrit en base ; les comptes indiquent ce qui serait inséré",
   "msg.historique.no_chat_match": "aucun chat ne correspond à {refs} (id Graph ou titre exact)",
   "msg.memory_prompts.unqualified_person": "person:{id} ({nom}) encore à qualifier : `{prog} person trust {slug} --level medium --reason \"…\"` ; `{prog} person fact {slug} --attribute owner_link --value \"<rôle ou lien>\" --source observed`",
   "msg.memory_prompts.unqualified_raw": "{adresse} (adresse sans fiche personne) encore à qualifier : créer la fiche d'abord : `{prog} person add \"{adresse}\"`, puis `{prog} person trust {adresse} --level medium --reason \"…\"` ; `{prog} person fact {adresse} --attribute owner_link --value \"<rôle ou lien>\" --source observed`",

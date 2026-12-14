@@ -39,10 +39,11 @@ CGO_ENABLED=0 go build -o visum-gmessages-bridge ./cmd/visum-gmessages-bridge
 
 Google Messages on Google-account-linked phones uses Google account (Gaia) emoji pairing rather than QR codes.
 
-> **Important — export cookies from Firefox, never Chrome:**
-> - Sign into `https://messages.google.com/web/config` in an **isolated Firefox profile** (or dedicated Firefox window), export the Google cookies (`SID`, `HSID`, `OSID`, `SSID`, `APISID`, `SAPISID`, plus `__Secure-1PSIDTS` if present), and **close Firefox without clicking "Sign out"**.
-> - **Never export cookies from Chrome/Chromium:** Chrome enables Google DBSC (Device Bound Session Credentials) and rotates short-lived `__Secure-1PSIDTS` cookies in the background, which `libgm` does not rotate. Cookies copied from Chrome fail with `HTTP 401` after roughly 20–30 minutes even though the phone pairing remains intact.
-> - Do not keep that browser session open or sign out of it, or Google will invalidate the exported cookies.
+> **Important — export cookies from an isolated Firefox profile (or isolated Chrome with DBSC disabled):**
+> - **Option A (Firefox):** sign into `https://messages.google.com/web/config` in an **isolated Firefox profile** (or dedicated Firefox window), export the Google cookies (`SID`, `HSID`, `OSID`, `SSID`, `APISID`, `SAPISID`, plus `__Secure-1PSIDTS` if present), and **close Firefox without clicking "Sign out"**.
+> - **Option B (isolated Chrome/Chromium with DBSC disabled):** launch Chrome/Chromium with a disposable `--user-data-dir` and `--disable-features=DeviceBoundSessions,EnableBoundSessionCredentials`, sign into `https://messages.google.com/web/config`, export the Google cookies, and **close the browser without clicking "Sign out"**.
+> - **Never export cookies from a regular Chrome/Chromium profile:** by default Chrome enables Google DBSC (Device Bound Session Credentials) and rotates short-lived `__Secure-1PSIDTS` cookies in the background, which `libgm` does not rotate. Cookies copied from a standard Chrome profile fail with `HTTP 401` after roughly 20–30 minutes even though the phone pairing remains intact.
+> - Do not keep that isolated browser session open or sign out of it, or Google will invalidate the exported cookies.
 
 Write the exported cookies into a `0600` file (or pipe them on stdin with `--cookies-file -`), then run:
 
@@ -56,7 +57,7 @@ When the command prints `EMOJI=...`, open Google Messages on your phone, accept 
 
 ### 3. Refresh expired cookies without re-pairing (`reauth`)
 
-If Google invalidates the cookies while the phone pairing is still intact (`GET /status` reports `state: "revoked"` / `session_revoked: true`), you can inject fresh Firefox cookies without redoing emoji pairing on the phone:
+If Google invalidates the cookies while the phone pairing is still intact (`GET /status` reports `state: "revoked"` / `session_revoked: true`), you can inject fresh cookies (from an isolated Firefox profile or DBSC-disabled isolated Chrome) without redoing emoji pairing on the phone:
 
 ```bash
 ./visum-gmessages-bridge reauth \

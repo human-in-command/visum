@@ -28,7 +28,7 @@ If any of these trade-offs is unacceptable for a phone number, do not pair it he
 
 Pairing uses a Google account cookie set and an interactive emoji tap on the phone, so it is exposed **only** through the bridge CLI (`visum-gmessages-bridge pair`), never over HTTP:
 
-- Extract the Google cookies from **Firefox** in a dedicated isolated profile, then **close the profile without signing out** — **never use Chrome** (Chrome cookies expire in ~30 minutes).
+- Extract the Google cookies from **Firefox** in a dedicated isolated profile, then **close the profile without signing out** — or from an **isolated Chrome/Chromium profile with DBSC disabled** (launched with a disposable `--user-data-dir` and `--disable-features=DeviceBoundSessions,EnableBoundSessionCredentials`, then closed without signing out). **Never export cookies from a regular Chrome profile** (DBSC rotates `__Secure-1PSIDTS`, causing `HTTP 401` after ~20–30 minutes).
 - Pair once on the bridge host (`visum-gmessages-bridge pair`), keeping cookies in a `0600` file (or piping on stdin) and storing the resulting session atomically in `0600` inside a `0700` directory.
 - When cookies later need to be refreshed without re-pairing the phone, renew them with `visum-gmessages-bridge reauth` and restart `visum-gmessages-bridge serve`.
 - See [`bridges/gmessages/README.md`](../bridges/gmessages/README.md) for building and running the bridge, and [`bridges/gmessages/API.md`](../bridges/gmessages/API.md) for the REST API contract.
@@ -114,7 +114,7 @@ Messages newer than or equal to the live collection cursor are left to regular c
 - **Collection** lists inbox conversations (`GET /chats?folder=inbox`, cursor-paginated and bounded), then fetches messages (`GET /chats/{conversation_id}/messages`, cursor-paginated with `since`) for new or changed conversations. The first pass is closed bootstrap (`sections_initiales = ["chats"]`), never waking anyone for old messages. Deleted, spam, blocked, and trash conversations, as well as tombstones and deleted messages, are skipped. One failing conversation warns and freezes only its own cursor; all others continue.
 - **Read/unread state (`source_read` / `source_unread`)** is collected without ever marking conversations read on the phone (no `GET` route calls `POST /chats/{id}/read`). When the owner reads a conversation on the phone or marks it unread, Visum records the updated state (visible in `visum to-handle`, `visum wakeup show N`, `visum context message ID`, and `visum message show ID --json`) without closing the message automatically: reading a text is a fact, not a reply.
 - **Messages sent from the phone** (`is_from_me`) are collected as the owner's (`de_titulaire = 1`, `emetteur = "titulaire"`), closed as owner messages without waking the agent, and recognized as owner replies covering preceding incoming messages.
-- **Sender attribution** uses phone-like numbers only (`assistant/noyau/telephone.py`), never display names. Short codes, alphanumeric senders, bots, and emails never receive a phone identity and are treated as automated senders.
+- **Sender attribution and contact names** use normalizable human phone numbers only (`assistant/noyau/telephone.py`), never display names. Short codes, alphanumeric senders, bots (`bot`, `penpal_bot`, `*.goog`), toll-free/emergency/invalid numbers, emails, and 1-on-1 read-only service conversations never receive a phone identity and are treated as automated senders (no human person record is created). When a contact display name is known by the phone (`participants[].name` / `first_name`, or `chat.name` on a 1-on-1 conversation when not a raw phone number), it is used to name the record while identity matching stays strictly on the E.164 phone number.
 - **Attachments** (MMS/RCS photos, audio, documents) are collected as pieces and downloaded on demand (`GET /chats/{conversation_id}/messages/{message_id}/attachments/{part_id}`), decrypted by the bridge, capped at 25 MiB, and written via `rest.ecrire_piece` (`0600` files in `0700` directories, no overwrites, forbidden extensions refused).
 - **Sending** executes a single `POST /send` per message (`conversation_id` for existing 1-on-1 or group chats, `phone` for new 1-on-1 chats) with an `Idempotency-Key` derived from the confirmed pre-flight, and never replays blindly. Sending is refused with zero HTTP calls until `ENVOI=direct` is set in the vault.
   - `200 OK` with a final `message_id` succeeds.
@@ -125,3 +125,38 @@ Messages newer than or equal to the live collection cursor are left to regular c
 ## Phone identities & routing
 
 Multi-account routing reuses the shared phone rules (`assistant/noyau/telephone.py`): `gmessages` advertises `PREFIXE = "gm"`, `ENVOI_PAR_CANAL = True`, `TEXTE_BRUT = True`, and `TEXTE_MAX = 4096`. Existing 1-on-1 and group chats route by their stored `gm:<conversation_id>` channel; starting a brand-new 1-on-1 conversation requires a unique E.164 phone number on the person record (ambiguity or missing phone is refused, never guessed).
+
+## Correcting already-created records
+
+If an earlier collection (or a service sending from an ordinary 10-digit writable number) already created records that need cleanup, use the existing `person` commands — never edit SQLite by hand:
+
+1. **List unverified human records to review:**
+
+```bash
+visum person inventory --status to_qualify --limit 0
+visum person show <ref>
+```
+
+2. **Reclassify an automated sender (short code, service, or bot) created as `human`:**
+
+```bash
+visum person nature <ref> --nature machine
+```
+
+This stops wake-ups for that sender, classifies its messages as `informational` in `visum to-handle`, and removes it from `visum person inventory`.
+
+3. **Replace a raw phone number name with the real contact name** (preserving all messages, channel memberships, and phone identities):
+   - If the contact already has a named record in Visum, preview and merge the phone-named record into it:
+
+```bash
+visum person merge <kept> <absorbed> --dry-run
+visum person merge <kept> <absorbed>
+```
+
+   - If no named record exists yet, create it and merge the raw-number record into it (or add a searchable alias without changing the record ID via `visum person alias <ref> "Full Name"`):
+
+```bash
+visum person add "Full Name"
+visum person merge <new-slug> <raw-number-ref> --dry-run
+visum person merge <new-slug> <raw-number-ref>
+```

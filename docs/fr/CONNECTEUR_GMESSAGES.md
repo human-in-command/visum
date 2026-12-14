@@ -28,7 +28,7 @@ Si l’un de ces compromis n’est pas acceptable pour un numéro, ne l’appair
 
 L’appairage utilise des cookies de compte Google et une confirmation par emoji sur le téléphone ; il n’est donc exposé **que** par la CLI du pont (`visum-gmessages-bridge pair`), jamais par HTTP :
 
-- Extrayez les cookies Google depuis **Firefox** dans un profil isolé dédié, puis **fermez ce profil sans vous déconnecter** — **jamais depuis Chrome** (les cookies Chrome expirent en ~30 minutes).
+- Extrayez les cookies Google depuis **Firefox** dans un profil isolé dédié, puis **fermez ce profil sans vous déconnecter** — ou depuis un **Chrome/Chromium isolé avec DBSC désactivé** (lancé avec un `--user-data-dir` jetable et `--disable-features=DeviceBoundSessions,EnableBoundSessionCredentials`, puis fermé sans vous déconnecter). **N’exportez jamais depuis un profil Chrome ordinaire** (DBSC fait tourner `__Secure-1PSIDTS`, provoquant `HTTP 401` au bout de ~20–30 minutes).
 - Appairez une fois sur l’hôte du pont (`visum-gmessages-bridge pair`), en gardant les cookies dans un fichier `0600` (ou sur l’entrée standard) et en écrivant la session de façon atomique en `0600` dans un dossier `0700`.
 - Quand les cookies doivent être renouvelés plus tard sans réappairer le téléphone, utilisez la sous-commande `visum-gmessages-bridge reauth`, puis redémarrez `visum-gmessages-bridge serve`.
 - Compilation et référence complète du pont : [`bridges/gmessages/README.md`](../../bridges/gmessages/README.md) et [`bridges/gmessages/API.md`](../../bridges/gmessages/API.md).
@@ -114,7 +114,7 @@ Les messages plus récents que le curseur de collecte courante sont laissés à 
 - **Collecte** : liste les conversations de la boîte de réception (`GET /chats?folder=inbox`, pagination par curseur bornée), puis lit les messages (`GET /chats/{conversation_id}/messages`, pagination par curseur avec `since`) pour les conversations nouvelles ou modifiées. La première passe est un amorçage clos (`sections_initiales = ["chats"]`), sans réveil pour les anciens messages. Les conversations supprimées, indésirables, bloquées ou en corbeille, ainsi que les événements système (tombstones) et messages supprimés, sont écartés. Une conversation en échec avertit et gèle uniquement son propre curseur ; les autres continuent.
 - **État lu/non lu (`source_read` / `source_unread`)** : collecté sans jamais marquer les conversations comme lues sur le téléphone (aucune route `GET` n’appelle `POST /chats/{id}/read`). Quand le titulaire lit une conversation sur le téléphone ou la marque non lue, Visum met à jour cet état (visible dans `visum to-handle`, `visum wakeup show N`, `visum context message ID` et `visum message show ID --json`) sans clore le message automatiquement : avoir lu un message est un fait, pas une réponse.
 - **Messages envoyés depuis le téléphone** (`is_from_me`) : collectés comme ceux du titulaire (`de_titulaire = 1`, `emetteur = "titulaire"`), clos comme messages du titulaire sans réveiller l’agent, et reconnus comme réponses couvrant les messages entrants précédents.
-- **Attribution des auteurs** : par numéro téléphonique normalisable uniquement (`assistant/noyau/telephone.py`), jamais par nom affiché. Les numéros courts, expéditeurs alphanumériques, bots et adresses mail ne reçoivent jamais d’identité téléphonique et sont traités comme des automates.
+- **Attribution des auteurs et noms de contacts** : par numéro téléphonique humain normalisable uniquement (`assistant/noyau/telephone.py`), jamais par nom affiché. Les numéros courts, expéditeurs alphanumériques, bots (`bot`, `penpal_bot`, `*.goog`), numéros verts/d’urgence/invalides, adresses mail et conversations 1-à-1 en lecture seule ne reçoivent jamais d’identité téléphonique et sont traités comme des automates (aucune fiche humaine créée). Quand le téléphone connaît le nom du contact (`participants[].name` / `first_name`, ou `chat.name` sur un chat 1-à-1 s’il ne s’agit pas d’un numéro brut), ce nom est repris sur la fiche tandis que le rattachement d’identité reste strictement sur le numéro E.164.
 - **Pièces jointes** (photos, audio, documents MMS/RCS) : collectées comme pièces et téléchargées à la demande (`GET /chats/{conversation_id}/messages/{message_id}/attachments/{part_id}`), déchiffrées par le pont, bornées à 25 Mio et écrites via `rest.ecrire_piece` (fichiers `0600` dans des dossiers `0700`, sans écrasement, extensions interdites refusées).
 - **Envois** : un seul `POST /send` par message (`conversation_id` pour les chats 1-à-1 ou groupes existants, `phone` pour un nouveau 1-à-1) avec un `Idempotency-Key` dérivé du pre-flight confirmé, sans jamais rejouer aveuglément. L’envoi est refusé sans aucun appel réseau tant que `ENVOI=direct` n’est pas posé dans le coffre.
   - `200 OK` avec un `message_id` final réussit.
@@ -125,3 +125,38 @@ Les messages plus récents que le curseur de collecte courante sont laissés à 
 ## Numéros & routage
 
 Le routage multi-comptes réutilise les règles téléphoniques partagées (`assistant/noyau/telephone.py`) : `gmessages` annonce `PREFIXE = "gm"`, `ENVOI_PAR_CANAL = True`, `TEXTE_BRUT = True` et `TEXTE_MAX = 4096`. Les conversations 1-à-1 et groupes existants sont routés par leur canal `gm:<conversation_id>` ; démarrer une nouvelle conversation 1-à-1 exige un unique numéro E.164 sur la fiche personne (ambiguïté ou absence = refus, jamais une devinette).
+
+## Corriger des fiches déjà créées
+
+Si une première collecte (ou un service émettant depuis un numéro ordinaire à 10 chiffres joignable) a déjà créé des fiches à nettoyer, utilisez les commandes `person` existantes — sans jamais modifier SQLite à la main :
+
+1. **Lister les fiches humaines à qualifier :**
+
+```bash
+visum person inventory --status to_qualify --limit 0
+visum person show <ref>
+```
+
+2. **Reclasser un automate (numéro court, service ou bot) créé en `human` :**
+
+```bash
+visum person nature <ref> --nature machine
+```
+
+Cela coupe les réveils pour cet expéditeur, classe ses messages en `informational` dans `visum to-handle` et le retire de `visum person inventory`.
+
+3. **Remplacer un numéro brut par le vrai nom du contact** (en conservant tous les messages, appartenances aux canaux et identités téléphoniques) :
+   - Si le contact a déjà une fiche nommée dans Visum, prévisualisez puis fusionnez la fiche portant le numéro dedans :
+
+```bash
+visum person merge <kept> <absorbed> --dry-run
+visum person merge <kept> <absorbed>
+```
+
+   - Si aucune fiche nommée n’existe encore, créez-la puis fusionnez la fiche portant le numéro dedans (ou ajoutez un alias recherchable sans changer l’identifiant via `visum person alias <ref> "Nom complet"`) :
+
+```bash
+visum person add "Nom complet"
+visum person merge <new-slug> <raw-number-ref> --dry-run
+visum person merge <new-slug> <raw-number-ref>
+```

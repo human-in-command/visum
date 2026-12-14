@@ -1149,6 +1149,7 @@
   "msg.echanges.subject_line": "Subject: {objet}\n{corps}",
   "msg.echanges.truncated_note": "[truncated at 6,000 chars; `{prog} message show ID` for the full text]",
   "msg.historique.already_running": "another history backfill is in progress",
+  "msg.historique.dry_run_note": "dry run: nothing was written to the database; counts show what would be inserted",
   "msg.historique.no_chat_match": "no chat matches {refs} (Graph id or exact title)",
   "msg.memory_prompts.unqualified_person": "person:{id} ({nom}) still to qualify: `{prog} person trust {slug} --level medium --reason \"…\"` ; `{prog} person fact {slug} --attribute owner_link --value \"<role or link>\" --source observed`",
   "msg.memory_prompts.unqualified_raw": "{adresse} (address with no person record yet) still to qualify: create the record first: `{prog} person add \"{adresse}\"`, then `{prog} person trust {adresse} --level medium --reason \"…\"` ; `{prog} person fact {adresse} --attribute owner_link --value \"<role or link>\" --source observed`",
