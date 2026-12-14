@@ -616,13 +616,27 @@ def _collecter_mails(curseurs, options, identite, sortie):
             [m for m in bruts if m.get("parentFolderId") in analyse.dossiers_indesirables(dossiers)]))
     canaux, lus = {}, []
     for msg, m in _mails_retenus(bruts, identite, connus=() if initiale else vus, voisins=bruts):
+        evenement = None
+        if analyse.type_message_reunion(m):
+            # visum#320: the event linked to an invite mail, read apart (never in CHAMPS_MAIL:
+            # an $expand there costs 400/500 on ordinary mail lists). Absent or 404: None, the
+            # mail is collected without identifiers, never blocking.
+            try:
+                evenement = graph.obtenir("/me/messages/%s/microsoft.graph.eventMessage/event?$select=id,iCalUId"
+                                          % graph.quoter(m["id"]))
+            except ErreurConnecteur:
+                evenement = None
         if analyse.pieces_a_lister(m):       # hasAttachments OU cid: (les pièces « inline » ne comptent pas dedans)
             try:
                 # le listage rend aussi les images « inline » (cid:), marquées dans le corps du texte
                 msg = analyse.analyser_mail(m, identite, attachments=lister_pieces_brutes(m["id"]),
-                                            envoye=msg["de_titulaire"])
+                                            envoye=msg["de_titulaire"], evenement=evenement)
             except ErreurConnecteur as e:
                 sortie["avertissements"].append(i18n.t("msg.m365_connecteur.mail_attachments_unreadable", mail=m["id"][:12], error=e))
+                if evenement is not None:     # visum#320: keep the linked event despite the failed listing
+                    msg = analyse.analyser_mail(m, identite, envoye=msg["de_titulaire"], evenement=evenement)
+        elif analyse.type_message_reunion(m):
+            msg = analyse.analyser_mail(m, identite, envoye=msg["de_titulaire"], evenement=evenement)
         sortie["messages"].append(msg)
         lus.append(m["id"])
         canal = analyse.canal_mail(m)

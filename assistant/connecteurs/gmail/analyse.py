@@ -11,6 +11,7 @@ from email.utils import getaddresses
 from html.parser import HTMLParser
 
 from ... import i18n
+from ...noyau import agenda as agenda_pur
 from ..base import CORPS_MAX
 
 # onglets de Gmail qui ne sont pas la boîte « principale » : comme `inferenceClassification = other`, aucun réveil
@@ -189,6 +190,20 @@ def analyser_message(raw, mes_adresses=(), lire_partie=None):
     texte, pieces, images = corps_et_pieces(raw.get("payload"), lire_partie)
     if len(texte) > CORPS_MAX:
         texte = texte[:CORPS_MAX] + "…"
+    ical = {"ical_uid": None, "type_message_reunion": None}
+    for partie in parties(raw.get("payload") or {}):
+        if (partie.get("mimeType") or "").lower() != "text/calendar":
+            continue
+        donnees = (partie.get("body") or {}).get("data")       # inline only: no part fetch (visum#320)
+        if not donnees:
+            continue
+        try:
+            texte_cal = b64_octets(donnees).decode(_charset(partie), "replace")
+        except LookupError:
+            texte_cal = b64_octets(donnees).decode("utf-8", "replace")
+        ical = agenda_pur.extraire_ical(texte_cal)
+        if ical["ical_uid"]:
+            break
     return {
         "canal_ref": raw.get("threadId") or raw.get("id"), "ref_message": raw.get("id"),
         "ref_conversation": raw.get("threadId"), "internet_message_id": h.get("message-id", "").strip() or None,
@@ -199,6 +214,8 @@ def analyser_message(raw, mes_adresses=(), lire_partie=None):
         "pieces": pieces, "images": images, "repond_a_ref": None, "destinataires": destinataires,
         "classification": "other" if set(libelles) & set(CATEGORIES_AUTRES) else None,
         "classe_source": classe_source(libelles),
+        "ical_uid": ical["ical_uid"], "evenement_ref": None,
+        "type_message_reunion": ical["type_message_reunion"],
     }
 
 

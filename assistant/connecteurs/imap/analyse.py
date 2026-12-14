@@ -13,6 +13,7 @@ import re
 from datetime import datetime, timezone
 
 from ..base import CORPS_MAX
+from ...noyau import agenda as agenda_pur
 from ...noyau import mail as mailpur
 
 DOMAINES_PUBLICS = frozenset({
@@ -203,6 +204,19 @@ def analyser_rfc822(ref_message, octets, adresses_titulaire=()):
     de_titulaire = bool(auteur_mail and auteur_mail in moi_set)
     dests = _adresses(msg.get("To"), "to") + _adresses(msg.get("Cc"), "cc")
     corps, pieces, _ = extraire_corps_et_pieces(msg)
+    ical = {"ical_uid": None, "type_message_reunion": None}
+    for partie in msg.walk():
+        if partie.is_multipart() or (partie.get_content_type() or "").lower() != "text/calendar":
+            continue
+        payload = partie.get_payload(decode=True) or b""
+        charset = partie.get_content_charset() or "utf-8"
+        try:
+            texte_cal = payload.decode(charset, errors="replace")
+        except LookupError:
+            texte_cal = payload.decode("utf-8", errors="replace")
+        ical = agenda_pur.extraire_ical(texte_cal)
+        if ical["ical_uid"]:
+            break
     ref_conv = _ref_conversation(msg, objet)
     mid = str(msg.get("Message-ID") or "").strip()
     irt = str(msg.get("In-Reply-To") or "").strip() or None
@@ -223,6 +237,8 @@ def analyser_rfc822(ref_message, octets, adresses_titulaire=()):
         "repond_a_ref": irt,
         "destinataires": dests,
         "images": [],
+        "ical_uid": ical["ical_uid"], "evenement_ref": None,
+        "type_message_reunion": ical["type_message_reunion"],
     }
 
 

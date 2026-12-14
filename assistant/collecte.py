@@ -641,6 +641,99 @@ def _ecrire_champs_agenda(con, lot, eid, ev, now, canal_id=None):
                                                      "role": p.get("role")})
 
 
+def _etendre_identifiants(con, lot, ids):
+    """Identifiers bridged through the `evenement` table (scope of the lot): an `event_id` gains
+    the row's `ical_uid`, an `ical_uid` gains the row's `ref_evenement`. Deterministic only:
+    a row outside `(systeme, compte_id, espace_id)` never bridges."""
+    ids = set(ids or ())
+    if not ids:
+        return ids
+    refs = [v for t, v in ids if t == "event_id"]
+    uids = [v for t, v in ids if t == "ical_uid"]
+    clauses, params = [], [lot["systeme"], lot.get("compte_id"), lot.get("espace_id")]
+    if refs:
+        clauses.append("e.ref_evenement IN (%s)" % ",".join("?" * len(refs)))
+        params += refs
+    if uids:
+        clauses.append("e.ical_uid IN (%s)" % ",".join("?" * len(uids)))
+        params += uids
+    if not clauses:
+        return ids
+    for r in depot.tous(con, "SELECT e.ref_evenement, e.ical_uid FROM evenement e "
+                             "JOIN canal c ON c.id=e.canal_id WHERE c.systeme=? "
+                             "AND (e.compte_id IS ?) AND (e.espace_id IS ?) AND (%s)"
+                             % " OR ".join(clauses), params):
+        if r.get("ical_uid") and r["ref_evenement"] in refs:
+            ids.add(("ical_uid", r["ical_uid"]))
+        if r.get("ref_evenement") and r["ical_uid"] in uids:
+            ids.add(("event_id", r["ref_evenement"]))
+    return ids
+
+
+def _candidats_dedup_base(con, lot, sorte):
+    """Messages already stored that a calendar dedup may pair with (visum#320): rows of `lien`
+    (`ical_uid`/`event_id`) on a mail canal (`mails`) or on the agenda canal (`agenda`), in the
+    lot's `(systeme, compte_id, espace_id)` scope, not ignored, not from the owner, and not
+    already paired (`agenda_dedup` link; a handled first wake-up still pairs within the window).
+    `[{message_id, identifiants, recu_le, apparie}]`."""
+    systeme, compte_id, espace_id = lot["systeme"], lot.get("compte_id"), lot.get("espace_id")
+    canal_type = "conversation_mail" if sorte == "mails" else "agenda"
+    lignes = depot.tous(con, """
+        SELECT l.objet_id AS message_id, l.type AS type_lien, l.valeur, m.recu_le
+        FROM lien l JOIN message m ON m.id=l.objet_id JOIN canal c ON c.id=m.canal_id
+        WHERE l.objet_table='message' AND l.systeme=? AND l.type IN ('ical_uid','event_id')
+          AND c.systeme=? AND c.type=? AND (c.compte_id IS ?) AND (c.espace_id IS ?)
+          AND m.statut <> 'ignore' AND m.de_titulaire = 0""",
+                        (systeme, systeme, canal_type, compte_id, espace_id))
+    if not lignes:
+        return []
+    dedup = depot.tous(con, "SELECT objet_id, valeur FROM lien WHERE objet_table='message' "
+                            "AND systeme=? AND type='agenda_dedup'", (systeme,))
+    apparies = {r["objet_id"] for r in dedup}
+    if sorte == "agenda":       # an Ordre 2 link sits on the mail, its value naming the agenda message
+        for r in dedup:
+            try:
+                apparies.add(int(r["valeur"]))
+            except (TypeError, ValueError):
+                pass
+    par_id = {}
+    for l in lignes:
+        e = par_id.setdefault(l["message_id"], {"message_id": l["message_id"], "identifiants": set(),
+                                                "recu_le": l["recu_le"],
+                                                "apparie": l["message_id"] in apparies})
+        e["identifiants"].add((l["type_lien"], l["valeur"]))
+    return list(par_id.values())
+
+
+def _existants_dedup(con, lot, sorte):
+    """Candidates of one kind (`mails`/`agenda`) from this pass's lot and from the database,
+    merged by message id, identifiers bridged through `evenement`."""
+    cle = "reunions_mails" if sorte == "mails" else "reunions_agenda"
+    par_id = {}
+    for e in lot.get(cle) or ():
+        par_id[e["message_id"]] = {"message_id": e["message_id"],
+                                   "identifiants": set(e.get("identifiants") or ()),
+                                   "recu_le": e.get("recu_le"), "apparie": bool(e.get("apparie"))}
+    for e in _candidats_dedup_base(con, lot, sorte):
+        deja = par_id.get(e["message_id"])
+        if deja is None:
+            par_id[e["message_id"]] = e
+        else:
+            deja["identifiants"] |= e["identifiants"]
+            deja["apparie"] = deja["apparie"] or e["apparie"]
+            deja["recu_le"] = deja["recu_le"] or e["recu_le"]
+    sortie = list(par_id.values())
+    for e in sortie:
+        e["identifiants"] = _etendre_identifiants(con, lot, e["identifiants"])
+    return sortie
+
+
+def _marquer_apparie(lot, cle, message_id):
+    for e in lot.get(cle) or ():
+        if e["message_id"] == message_id:
+            e["apparie"] = True
+
+
 def _enregistrer_evenement(con, lot, ev, now, amorce, infos):
     """Insère ou met à jour un événement ; rend 'nouveau'|'modifie'|'inchange'. Un changement notable hors
     amorçage devient un message de l'agenda si une règle de suivi le met en `urgent` ou `checkpoint` (visum#26), ou, sans
@@ -725,6 +818,17 @@ def _enregistrer_evenement(con, lot, ev, now, amorce, infos):
             corps += i18n.t("msg.collecte.meeting_series")
     u = {"urgence": "aucune", "regle_suivi_id": None} if suite != "rule" else {
         "urgence": suivi.urgence_de(res), "regle_suivi_id": suivi.regle_d_urgence(res)}     # visum#137
+    ids_agenda = ag_pur.identifiants_evenement(ev.get("ical_uid"), gid)     # visum#320
+    if changement != "nouveau":
+        # Ordre 1 (mail then agenda): a meeting mail already collected covers this reschedule
+        # or cancellation; the event above stays updated, no second synthetic wake-up is made.
+        mail_mid = ag_pur.correspond_evenement(
+            _etendre_identifiants(con, lot, ids_agenda), ev.get("modifie_source_le") or now,
+            _existants_dedup(con, lot, "mails"))
+        if mail_mid:
+            _marquer_apparie(lot, "reunions_mails", mail_mid)
+            depot.lier(con, "message", mail_mid, lot["systeme"], "agenda_dedup", ev["signature"])
+            return changement
     ref = "evt:%s:%s" % (gid, ev["signature"])
     if depot.un(con, "SELECT id FROM message WHERE ref_message=?", (ref,)):      # revenue à un état déjà signalé
         ref += ":" + now
@@ -736,6 +840,11 @@ def _enregistrer_evenement(con, lot, ev, now, amorce, infos):
         "urgence": u["urgence"], "regle_suivi_id": u["regle_suivi_id"], "statut": "nouveau",
         "passe_id": lot["passe_id"]})
     depot.ajouter_etat(con, "message_statut", "message_id", mid, "nouveau", par="code", raison="collecte (agenda)", le=now)
+    for type_, valeur in sorted(ids_agenda):       # visum#320: a later invite mail may pair with this one
+        depot.lier(con, "message", mid, lot["systeme"], type_, valeur)
+    lot.setdefault("reunions_agenda", []).append(
+        {"message_id": mid, "identifiants": set(ids_agenda),
+         "recu_le": ev.get("modifie_source_le") or now, "apparie": False})
     infos.append({"id": mid, "canal_id": canal_id, "canal_type": canal_type, "urgence": u["urgence"],
                   "couvert_par_mandat_auto": False, "sujet_a_cadrer": False, "recu_le": now, "de_titulaire": False,
                   "message_entrant": suite == "wake" and bool(lot.get("message_entrant_actif")), "nature": "agenda"})
@@ -937,6 +1046,7 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
         depot.inserer(con, "piece", {"message_id": mid, "ref_piece": img.get("id"), "nom": img.get("nom"),
                                      "type": img.get("type"), "taille": img.get("taille"), "genre": "image"})
     depot.lier(con, "message", mid, lot["systeme"], "message_id", gid)
+    ids_mail = ag_pur.identifiants_evenement(m.get("ical_uid"), m.get("evenement_ref"))     # visum#320
     if m.get("destinataires"):
         enregistrer_destinataires(con, lot, mid, m["destinataires"], now, creer=de_titulaire and canal_type == "conversation_mail",
                                   canal_id=canal_id)
@@ -952,6 +1062,25 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
         return
     if nue:         # visum#88 : rien à signaler, le tri la range en `informational`
         return
+    if m.get("type_message_reunion") in ("request", "cancel"):
+        # visum#320: identity links only for a meeting invite or cancellation mail; an
+        # informational calendar part (no type) never pairs and never suppresses a wake-up.
+        for type_, valeur in sorted(ids_mail):
+            depot.lier(con, "message", mid, lot["systeme"], type_, valeur)
+        # Ordre 2 (agenda then mail, visum#320): a synthetic agenda message already collected
+        # covers this invite mail. The mail stays in base, closed by code, and wakes nothing;
+        # an ordinary or human mail (no type) never reaches here and is never closed by this.
+        agenda_mid = ag_pur.correspond_evenement(
+            _etendre_identifiants(con, lot, ids_mail), m["recu_le"],
+            _existants_dedup(con, lot, "agenda")) if ids_mail else None
+        if agenda_mid:
+            _marquer_apparie(lot, "reunions_agenda", agenda_mid)
+            depot.ajouter_etat(con, "message_statut", "message_id", mid, "clos", par="code",
+                               raison=ag_pur.raison_doublon_agenda(agenda_mid), le=now)
+            depot.lier(con, "message", mid, lot["systeme"], "agenda_dedup", str(agenda_mid))
+            return
+        lot.setdefault("reunions_mails", []).append(
+            {"message_id": mid, "identifiants": set(ids_mail), "recu_le": m["recu_le"], "apparie": False})
     if canal_id not in lot["sans_rattachement"]:
         lot["sans_rattachement"][canal_id] = (sujet_id is None and dossier_id is None)
     # visum#26 : seuls `urgent` et `follow` gardent les réveils ; `checkpoint`, `watch` et `mute` ne réveillent plus
@@ -1099,7 +1228,8 @@ def _section_message(canal_type):
     return "mails" if canal_type == "conversation_mail" else "chats"
 
 
-_CACHES_LOT = ("auteurs", "creees", "groupes", "canaux", "rattachement", "sans_rattachement")
+_CACHES_LOT = ("auteurs", "creees", "groupes", "canaux", "rattachement", "sans_rattachement",
+               "reunions_mails", "reunions_agenda", "series_agenda")
 
 
 def _sous_savepoint(con, lot, nom, fonction):
