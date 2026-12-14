@@ -15,7 +15,7 @@ from . import collecte, coupure, i18n, plateforme, services_brief, services_memo
 from .connecteurs import registre
 from .connecteurs.base import CORPS_MAX
 from .erreurs import ErreurUsage
-from . import services_sans_reponse, services_suite
+from . import services_qualification, services_sans_reponse, services_suite
 from .noyau import citation, conversations as conv, depot, dossiers as dossiers_mod, lecture, nouveautes, points, regles, reglages, temps, triage
 from .noyau import emetteur as em
 from .noyau.texte import meme_corps
@@ -790,6 +790,12 @@ def texte_a_traiter(donnees, maintenant):
                     x["titre"], 28).strip()), " · ".join(v for v in (x.get("a_faire"), x.get("ticket"), x.get("recu_paris")
                                                                      or x.get("relance_paris")) if v)))
                 lignes.append("     → %s" % x["suite"])
+    differee = donnees.get("qualification_differee")
+    if differee:
+        lignes.append("── " + i18n.t("msg.services_etat.th_section_qualification_differee"))
+        noms = [x["nom"] for x in differee.get("contacts", []) + differee.get("sujets", [])]
+        lignes.append("   " + ", ".join(noms))
+        lignes += ["     → " + c for c in differee["commandes_suivantes"]]
     return lignes
 
 
@@ -856,6 +862,9 @@ def a_traiter(con, args, ctx):
     suites = services_suite.vue(con, maintenant)
     if suites:
         sortie["suites"] = suites
+    differee = services_qualification.dettes_actives(con)
+    if differee:
+        sortie["qualification_differee"] = differee
     if not point or point == points.premier_point():        # "what is left?", and the first checkpoint of the day
         sans = services_sans_reponse.vue(con, maintenant)
         if sans:

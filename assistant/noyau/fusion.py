@@ -20,6 +20,7 @@ TRAITEES = {
     "evenement": ("organisateur_id",), "evenement_participant": ("personne_id",), "journal": ("personne_id",),
     "journal_personne": ("personne_id",), "regle_mode": ("personne_id",), "follow_rule": ("personne_id",),
     "style_titulaire": ("personne_id",), "message_reaction": ("personne_id",), "rule_target": ("personne_id",),
+    "qualification_differee": ("personne_id",),
 }
 # références polymorphes (objet_table = 'personne', sans clé étrangère) : table -> (colonne de type, colonne id)
 POLYMORPHES = {"note": ("objet_table", "objet_id"), "lien": ("objet_table", "objet_id")}
@@ -261,7 +262,8 @@ def planifier_fusion(garde, absorbe, lignes_par_table):
                                  i18n.t("msg.fusion.link_exists"))
     for table, colonne in (("canal_membre", "personne_id"), ("message", "auteur_personne_id"),
                            ("message_destinataire", "personne_id"), ("evenement", "organisateur_id"),
-                           ("journal", "personne_id"), ("message_reaction", "personne_id")):
+                           ("journal", "personne_id"), ("message_reaction", "personne_id"),
+                           ("qualification_differee", "personne_id")):
         _, a = lignes(table)
         actions += [_action(table, colonne, r["id"], "reporter") for r in sorted(a, key=lambda x: x["id"])]
 

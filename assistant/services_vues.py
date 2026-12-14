@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from . import collecte, i18n, services_agenda as sa, services_brief as sb, services_echanges, services_envoi_reprise, \
     services_etat as se, services_rule, services_sans_reponse, services_suite, services_triage
 from .noyau import agenda as ag, conversations as conv, depot, emetteur as em, recherche as rch, rule, temps, triage, vues as pur
+from . import services_qualification
 from .services_memoire import p
 
 JOURS_COLLECTE = 7
@@ -76,6 +77,10 @@ def _urgences(con, maintenant):
         lignes.append(_t("wakeups", n=len(reveils), id=reveils[0]["id"]))
     for x in depot.tous(con, "SELECT id, titre FROM mandat WHERE etat='propose' ORDER BY id"):
         lignes.append(_t("mandate_proposed", id=x["id"], titre=x["titre"]))
+    differee = services_qualification.dettes_actives(con)
+    if differee:
+        lignes.append(_t("deferred_qualification",
+                         n=len(differee.get("contacts", ())) + len(differee.get("sujets", ()))))
     n = len(depot.envois_auto_non_rapportes(con))
     if n:
         lignes.append(_t("to_report", n=n))
@@ -179,12 +184,14 @@ def vue_jour(con, ctx):
         con, "SELECT p.id, p.destinataires, c.titre FROM proposition p LEFT JOIN canal c ON c.id=p.canal_id "
              "WHERE p.etat='ouverte' AND p.action='propose' ORDER BY p.id DESC")]
     lire = [{"conversation": c["conversation"], "titre": c["titre"]} for c in v[conv.A_LIRE]]
+    differee = services_qualification.dettes_actives(con)
     return {"vue": "today", "consigne": _t("all_here"), "maintenant": p(maintenant),
             "derniere_collecte": _collecte(con, maintenant),
             **_liste("urgences", "urgences_autres", _urgences(con, maintenant), pur.URGENCES),
             **_liste("agenda", "agenda_autres", _agenda(con, maintenant), pur.REUNIONS),
             "points_total": len(ouverts), "points": [_point(con, c, canaux) for c in points],
             **({"points_autres": _t("more", n=reste)} if reste else {}),
+            **({"qualification_differee": differee} if differee else {}),
             **_liste("dossiers", "dossiers_autres", _dossiers(con, maintenant), pur.DOSSIERS),
             **_liste("suites", "suites_autres", services_suite.vue(con, maintenant)),
             **_liste("clos_sans_reponse", "clos_autres", services_sans_reponse.vue(con, maintenant)),
@@ -324,6 +331,11 @@ def _texte_jour(d):
         notes += [v for v in (x.get("a_faire"), x.get("ticket")) if v]
         points += ["     → " + " · ".join(notes)] if notes else []
     _section(lignes, "points", points, d.get("points_autres"))
+    differee = d.get("qualification_differee")
+    if differee:
+        noms = [x["nom"] for x in differee.get("contacts", []) + differee.get("sujets", [])]
+        _section(lignes, "qualification_differee",
+                 ["   " + ", ".join(noms)] + ["     → " + c for c in differee["commandes_suivantes"]])
     _section(lignes, "dossiers", ["   #%d %s · %s" % (x["dossier"], x["titre"], _t("case_" + x["raison"]))
                                   for x in d.get("dossiers", ())], d.get("dossiers_autres"))
     for cle, autres in (("suites", "suites_autres"), ("clos_sans_reponse", "clos_autres")):

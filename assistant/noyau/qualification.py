@@ -140,6 +140,7 @@ def deduire_personne(fiche, *, adresses_titulaire=(), domaine_interne=None, nom_
 
     return {
         "slug": slug,
+        "personne_id": fiche.get("id"),
         "nom": nom,
         "identifiant": identifiant,
         "champs_manquants": champs_manquants,
@@ -198,3 +199,90 @@ def evaluer_qualification(fiches_destinataires, sujet_info, *, adresses_titulair
         "commandes_suivantes": commandes,
         "soupape": "--qualify-later",
     }
+
+
+# ---------------------------------------------------------------- qualifications put off (`--qualify-later`)
+def extraire_dettes_bloc(qualif_bloc, espace_id=None):
+    """The rows to keep for a `qualification_requise` block: one per contact and one for the topic, without repeats."""
+    bloc = qualif_bloc or {}
+    dettes, vus = [], set()
+    for e in bloc.get("personnes_a_qualifier") or ():
+        d = {"type": "personne", "personne_id": e.get("personne_id"), "identifiant": str(e.get("identifiant") or ""),
+             "libelle": e.get("nom"), "espace_id": espace_id}
+        cle = (d["type"], cle_contact(d))
+        if (d["personne_id"] is not None or d["identifiant"]) and cle not in vus:
+            vus.add(cle)
+            dettes.append(d)
+    sujet = bloc.get("sujet_a_cadrer")
+    if sujet:
+        slug = (sujet.get("proposition_pre_remplie") or {}).get("slug") or sujet.get("nom")
+        if slug:
+            dettes.append({"type": "sujet", "personne_id": None, "identifiant": slug, "libelle": sujet.get("nom"),
+                           "espace_id": espace_id})
+    return dettes
+
+
+def cle_contact(dette):
+    """What makes two rows the same contact: the person, or else the address as typed, whatever its case."""
+    pid = dette.get("personne_id")
+    return pid if pid is not None else str(dette.get("identifiant") or "").casefold()
+
+
+def commandes_dette(dette):
+    """The commands that settle one row (`slug`: the person's, when the database knows it)."""
+    if dette["type"] == "sujet":
+        return [i18n.m("msg.qualification.cmd_topic_add", slug=dette["identifiant"],
+                       libelle=dette.get("libelle") or dette["identifiant"])]
+    slug = dette.get("slug") or dette["identifiant"]
+    return [i18n.m("msg.qualification.cmd_trust", slug=slug, niveau=i18n.nom_en("values", "moyenne")),
+            i18n.m("msg.qualification.cmd_fact", slug=slug, valeur=i18n.t("msg.qualification.role_placeholder"))]
+
+
+def _resume(dettes, occurrences):
+    """`contacts`, `sujets` and `commandes_suivantes` of rows still owed; None when nothing is."""
+    contacts, sujets, commandes = {}, {}, []
+    for d in dettes:
+        cle = cle_contact(d)
+        groupe = sujets if d["type"] == "sujet" else contacts
+        if cle in groupe:
+            continue
+        nom = d.get("libelle") or d["identifiant"]
+        entree = {"nom": nom, "identifiant": d["identifiant"]}
+        if d["type"] != "sujet":
+            if d.get("personne_id") is not None:
+                entree["personne_id"] = d["personne_id"]
+            n = occurrences.get(cle, 1)
+            entree.update(occurrences=n, repeated=n >= 2)
+        groupe[cle] = entree
+        commandes += [c for c in commandes_dette(d) if c not in commandes]
+    if not contacts and not sujets:
+        return None
+    return {**({"contacts": list(contacts.values())} if contacts else {}),
+            **({"sujets": list(sujets.values())} if sujets else {}),
+            "commandes_suivantes": commandes}
+
+
+def construire_rappel_envoi(dettes_restantes, comptages_contact):
+    """The reminder that ends the answer of a send (`rappel`: the sentence; stronger from the second send to the same
+    contact), or None when everything was qualified in the meantime."""
+    resume = _resume(dettes_restantes, comptages_contact)
+    if resume is None:
+        return None
+    repetes = [c for c in resume.get("contacts", ()) if c["repeated"]]
+    commandes = " ; ".join("`%s`" % c for c in resume["commandes_suivantes"])
+    if repetes:
+        phrase = i18n.m("msg.qualification.reminder_repeated", commandes=commandes,
+                        noms=", ".join("%s (%d)" % (c["nom"], c["occurrences"]) for c in repetes))
+    else:
+        noms = [c["nom"] for c in resume.get("contacts", ())] + [s["nom"] for s in resume.get("sujets", ())]
+        phrase = i18n.m("msg.qualification.reminder", noms=", ".join(noms), commandes=commandes)
+    return {"rappel": phrase, **resume}
+
+
+def resumer_dettes_actives(dettes_actives):
+    """What the views show of the rows still owed after a send; the count of a contact is its number of sends."""
+    envois = {}
+    for d in dettes_actives:
+        if d["type"] == "personne":
+            envois.setdefault(cle_contact(d), set()).add(d.get("envoi_id"))
+    return _resume(dettes_actives, {cle: len(v) for cle, v in envois.items()})

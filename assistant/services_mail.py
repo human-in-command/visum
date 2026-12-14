@@ -16,6 +16,7 @@ import os
 import sqlite3
 
 from . import collecte, i18n, notification, paroles, services_envoi as se, services_preflight as sp, services_regles as sr
+from . import services_qualification
 from .connecteurs import base as base_connecteur, registre
 from .connecteurs.base import ErreurDestinatairesEcart, ErreurPiecesEcart
 from .erreurs import ErreurExterne, ErreurUsage, Refus
@@ -746,6 +747,7 @@ def cmd_mail(con, args, ctx, operation):
             depot.lier(con, "envoi", envoi_id, canal["systeme"], "message", ref_envoyee)
         if refuses:
             depot.historiser(con, "envoi", envoi_id, "destinataires_refuses", None, ", ".join(refuses), par=ctx.par)
+        differee = services_qualification.attacher_envoi(con, ctx, ligne_pf["id"], envoi_id, maintenant)
     if refuses:
         resume["destinataires_refuses"] = refuses
         ctx.avertir(i18n.t("msg.services_mail.partial_refusal", id=envoi_id, adresses=", ".join(refuses)))
@@ -755,6 +757,8 @@ def cmd_mail(con, args, ctx, operation):
                    **se.services_suite.apres_envoi(con, envoi_id, message["id"] if message else None)})
     if rafale_close:
         resume["messages_clos_rafale"] = rafale_close
+    if differee:
+        resume["qualification_differee"] = differee
     return resume
 
 

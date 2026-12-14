@@ -13,6 +13,7 @@ import re
 from . import coupure, i18n
 from . import services_regles as sr
 from . import services_brief
+from . import services_qualification
 from . import services_style as ss
 from .connecteurs import base, registre
 from .erreurs import ErreurExterne, ErreurUsage, Refus
@@ -677,6 +678,13 @@ def cmd_ouvrir(con, args, ctx):
             "contexte": json.dumps(dict(contexte, mode=sortie_mode), ensure_ascii=False, default=str),
             "mode": json.dumps(mode, ensure_ascii=False, default=str), "etat": "ouvert", "par": ctx.par,
             "cree_le": maintenant, **colonnes_mail})
+        dettes = services_qualification.enregistrer_ouverture(con, pid, qualif_bloc, espace_id, maintenant) \
+            if qualif_bloc is not None and args.get("qualifier_plus_tard") else []
+    for d in dettes:
+        if d["type"] == "personne":
+            n = services_qualification.usages_precedents_contact(con, d["personne_id"], d["identifiant"])
+            if n >= 1:
+                ctx.avertir(i18n.m("msg.qualification.already_deferred", nom=d["libelle"] or d["identifiant"], n=n))
     services_brief.tracer(con, ctx, montrees, services_brief.proposition_du_message(con, message))
     en_tete = {}
     if mail is not None:       # lot N19 : la liste EXACTE des destinataires et les alertes de domaine d'abord

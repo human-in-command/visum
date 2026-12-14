@@ -3,7 +3,7 @@
 La réservation d'envoi (ligne `envoi` sans id Graph ni code HTTP) bloque tout nouvel envoi de la même proposition
 jusqu'à ce que l'agent ait VÉRIFIÉ dans le chat (lecture : `connecteur.lire_chat`) si le message est parti.
 """
-from . import erreurs, i18n, services_envoi
+from . import erreurs, i18n, services_envoi, services_qualification
 from .noyau import depot, temps
 
 
@@ -28,7 +28,7 @@ def envoi_resoudre(con, args, ctx):
         raise erreurs.ErreurUsage(i18n.t("msg.services_envoi_reprise.not_uncertain", id=args["id"]),
                                   code="etat_conflit")
     now = ctx.maintenant()
-    rafale_close = []
+    rafale_close, differee = [], None
     with depot.transaction(con):
         if args["issue"] == "envoye":
             con.execute("UPDATE envoi SET ref_message=?, http=? WHERE id=?",
@@ -42,6 +42,9 @@ def envoi_resoudre(con, args, ctx):
                     con, ctx, e["canal_id"], e["message_id"], e["id"], e["proposition_id"], now,
                     envoi_le=e.get("le") or now,
                 )
+            pf = depot.un(con, "SELECT id FROM preflight WHERE envoi_id=?", (e["id"],))
+            if pf:
+                differee = services_qualification.attacher_envoi(con, ctx, pf["id"], e["id"], now)
         else:
             # le pre-flight consommé par cette réservation (clé étrangère, index unique) est annulé : un nouvel envoi exige un
             # nouveau pre-flight (lot N10 : valable aussi pour une écriture d'agenda)
@@ -51,6 +54,8 @@ def envoi_resoudre(con, args, ctx):
     sortie = {"envoi": e["id"], "issue": args["issue"]}
     if rafale_close:
         sortie["messages_clos_rafale"] = rafale_close
+    if differee:
+        sortie["qualification_differee"] = differee
     return sortie
 
 
