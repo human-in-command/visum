@@ -15,7 +15,7 @@ from . import collecte, coupure, i18n, plateforme, services_brief, services_memo
 from .connecteurs import registre
 from .connecteurs.base import CORPS_MAX
 from .erreurs import ErreurUsage
-from . import services_qualification, services_sans_reponse, services_suite
+from . import services_memory_prompts, services_qualification, services_sans_reponse, services_suite
 from .noyau import (a_savoir as pur_savoir, actions_requises as ar_pur, citation, conversations as conv, depot,
                     dossiers as dossiers_mod, lecture, nouveautes, points, qualification as qualif_pur, regles,
                     reglages, routage as routage_pur, temps, triage)
@@ -616,6 +616,8 @@ def reveil_clore(con, args, ctx):
         services_brief.tracer(con, ctx, montrees)
     if not a_sec and r["motif"] == "point":
         sortie["point_clos"] = clore_point(con, ctx, _point_du_reveil(con, r), r["le"])
+    sortie.update(services_brief._essayer(ctx, "memory_prompts", lambda: services_memory_prompts.pour_reveil(
+        con, ctx, r["id"], suite=args["suite"], statut_messages=statut_messages, a_sec=a_sec), {}))
     return sortie
 
 

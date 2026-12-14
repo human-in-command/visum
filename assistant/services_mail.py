@@ -15,7 +15,7 @@ import mimetypes
 import os
 import sqlite3
 
-from . import collecte, i18n, notification, paroles, services_envoi as se, services_preflight as sp, services_regles as sr
+from . import collecte, i18n, notification, paroles, services_brief, services_envoi as se, services_memory_prompts, services_preflight as sp, services_regles as sr
 from . import services_qualification
 from .connecteurs import base as base_connecteur, registre
 from .connecteurs.base import ErreurDestinatairesEcart, ErreurPiecesEcart
@@ -759,6 +759,11 @@ def cmd_mail(con, args, ctx, operation):
         resume["messages_clos_rafale"] = rafale_close
     if differee:
         resume["qualification_differee"] = differee
+    bruts = [a for a in calc["to"] + calc["cc"] if detail[a]["personne_id"] is None]
+    resume.update(services_brief._essayer(ctx, "memory_prompts", lambda: services_memory_prompts.pour_envoi(
+        con, ctx, canal=canal, message=message, preflight=ligne_pf, destinataires_ids=pids,
+        destinataires_bruts=bruts, exclure_non_qualifies=bool(
+            (resume.get("qualification_differee") or {}).get("contacts"))), {}))
     return resume
 
 
