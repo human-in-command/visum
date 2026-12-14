@@ -6,20 +6,24 @@ QR-free pairing (code never stored), collection (bootstrap, incremental, partial
 failure), guarded sending (authorization, draft mode, uncertain classification with
 exactly one POST), pieces/voice notes (size and safe path), and secret redaction.
 """
+import configparser
 import io
 import json
 import os
+import sqlite3
 import tempfile
 import unittest
 import urllib.error
 import urllib.parse
+from unittest.mock import patch
 
-from assistant import coffre, i18n
+from assistant import coffre, collecte, config, connecteurs, historique, i18n, services_collecte
+from assistant.cli import Contexte
 from assistant.connecteurs import base, registre
 from assistant.connecteurs import whatsapp as wa_pkg
 from assistant.connecteurs.base import ErreurAutorisation, ErreurConnecteur, ErreurEnvoiIncertain
 from assistant.connecteurs.whatsapp import analyse, auth, connecteur
-from assistant.noyau import telephone
+from assistant.noyau import depot, telephone
 from tests.coffre_essai import epingler
 
 OWNER_TEL = "+33639980001"
@@ -74,6 +78,7 @@ class _FauxGOWA:
         self.dl_chemin = "statics/media/33639980002/note.ogg"
         self.dl_url = "http://127.0.0.1:3000/statics/media/33639980002/note.ogg"
         self.dl_taille = None  # None -> len(dl_octets)
+        self.page_size_override = None
 
     def open(self, req, timeout=None):
         url = req.full_url
@@ -150,6 +155,8 @@ class _FauxGOWA:
             offset = int(q.get("offset") or 0)
         except ValueError:
             limite, offset = 100, 0
+        if self.page_size_override is not None:
+            limite = min(limite, self.page_size_override)
         tranche = items[offset:offset + limite]
         res = {"data": tranche,
                "pagination": {"limit": limite, "offset": offset, "total": len(items)}}
@@ -776,6 +783,203 @@ class TestPiecesEtMembres(_BaseWa):
         self.assertEqual(faux.appels, [])
 
 
+class TestHistorique(_BaseWa):
+    def test_lister_chats_historique_pagination_et_troncature(self):
+        chats = [
+            _chat(NADIA_JID, "Nadia Essai"),
+            {"jid": GROUPE_JID, "name": "Family", "last_message_time": "2026-12-05T10:00:00Z", "archived": True},
+            {"jid": "33639980002:4@s.whatsapp.net", "name": "Nadia Dup", "last_message_time": "2026-12-09T09:00:00Z"},
+            _chat("status@broadcast", "Status"),
+            _chat("12036300999@newsletter", "Newsletter"),
+            {"jid": CLAIRE_JID, "name": "Claire Essai", "last_message_time": "2026-11-20T08:00:00Z"},
+        ]
+        faux = _FauxGOWA(chats)
+        faux.page_size_override = 2
+
+        sortie, tronque = connecteur.lister_chats_historique(opener=faux)
+        self.assertFalse(tronque)
+        self.assertEqual(
+            [c["canal"]["ref"] for c in sortie],
+            ["wa:" + NADIA_JID, "wa:" + GROUPE_JID, "wa:" + CLAIRE_JID],
+        )
+        self.assertEqual(sortie[0]["apercu"], "2026-12-10T09:00:00Z")
+        self.assertEqual(sortie[1]["apercu"], "2026-12-05T10:00:00Z")
+        self.assertEqual(
+            {m["telephone"] for m in sortie[0]["canal"]["membres"]},
+            {OWNER_TEL, "+33639980002"},
+        )
+        # Active and archived chats are returned in one listing without filtering `archived=`
+        appels = faux.appels_sur("/chats", "GET")
+        self.assertEqual(len(appels), 3)
+        self.assertTrue(all("archived=" not in a["url"] for a in appels))
+
+        # Bounded page cap flags truncation cleanly
+        faux2 = _FauxGOWA(chats)
+        faux2.page_size_override = 2
+        with patch.object(connecteur, "PAGES_CHATS_HISTO", 1):
+            sortie2, tronque2 = connecteur.lister_chats_historique(opener=faux2)
+        self.assertTrue(tronque2)
+        self.assertEqual(len(faux2.appels_sur("/chats", "GET")), 1)
+        self.assertEqual(len(sortie2), 2)
+
+    def test_page_messages_chat_et_borne_collecte(self):
+        msgs = [
+            _msg("WAMSG-H3", NADIA_JID, NADIA_JID, "Nadia Essai", "Recent", "2026-12-10T10:00:00Z"),
+            _msg("WAMSG-CALL", NADIA_JID, NADIA_JID, "Nadia Essai", "", "2026-11-25T10:00:00Z", media_type="call"),
+            _msg("WAMSG-H1", NADIA_JID, NADIA_JID, "Nadia Essai", "Older", "2026-10-20T10:00:00Z"),
+        ]
+        faux = _FauxGOWA([_chat(NADIA_JID, "Nadia Essai")], {NADIA_JID: msgs})
+        faux.page_size_override = 2
+
+        p1 = connecteur.page_messages_chat("wa:" + NADIA_JID, opener=faux)
+        self.assertEqual(len(faux.appels), 1)
+        self.assertEqual([m["ref_message"] for m in p1["messages"]], ["wa:WAMSG-H3"])
+        self.assertEqual(p1["plus_ancien"], "2026-11-25T10:00:00Z")
+        self.assertEqual(p1["suite"], "off:2")
+        self.assertNotIn("end_time=", faux.appels[0]["url"])
+
+        p2 = connecteur.page_messages_chat("wa:" + NADIA_JID, suite=p1["suite"], opener=faux)
+        self.assertEqual(len(faux.appels), 2)
+        self.assertIn("offset=2", faux.appels[1]["url"])
+        self.assertEqual([m["ref_message"] for m in p2["messages"]], ["wa:WAMSG-H1"])
+        self.assertEqual(p2["plus_ancien"], "2026-10-20T10:00:00Z")
+        self.assertIsNone(p2["suite"])
+
+        # Ignored chats make zero HTTP calls; invalid refs raise ErreurConnecteur
+        faux.appels.clear()
+        self.assertEqual(
+            connecteur.page_messages_chat("wa:status@broadcast", opener=faux),
+            {"messages": [], "suite": None, "plus_ancien": None},
+        )
+        self.assertEqual(
+            connecteur.page_messages_chat("wa:12036300999@newsletter", opener=faux),
+            {"messages": [], "suite": None, "plus_ancien": None},
+        )
+        self.assertEqual(faux.appels, [])
+        with self.assertRaises(ErreurConnecteur):
+            connecteur.page_messages_chat("", opener=faux)
+
+        # Watermark `borne_collecte`
+        self.assertEqual(connecteur.borne_collecte({}, "chat", "wa:" + NADIA_JID), (False, None))
+        cur = {"v": 1, "chats": {"wa:" + NADIA_JID: {"ts": "2026-12-10T09:05:00Z", "vus": []}}}
+        self.assertEqual(connecteur.borne_collecte(cur, "chat", "wa:" + NADIA_JID), (True, "2026-12-10T09:05:00Z"))
+        self.assertEqual(connecteur.borne_collecte(cur, "chat", "wa:" + CLAIRE_JID), (True, "2026-12-10T08:05:00Z"))
+        self.assertEqual(connecteur.borne_collecte({"v": 1, "chats": {}}, "chat", "wa:" + NADIA_JID), (True, None))
+        self.assertEqual(connecteur.borne_collecte(cur, "mails"), (False, None))
+
+    def test_historique_integration_reprise_dry_run_et_borne_collecte(self):
+        con = sqlite3.connect(":memory:", isolation_level=None)
+        con.row_factory = sqlite3.Row
+        con.execute("PRAGMA foreign_keys=ON")
+        depot.migrer(con)
+        self.addCleanup(con.close)
+
+        conf = configparser.ConfigParser()
+        conf.read_dict(config.DEFAUTS)
+        conf.read_string("""
+[espace.perso]
+nom = Personal
+categorie = perso
+actif = 1
+
+[compte.wa-perso]
+espace = perso
+provider = whatsapp
+envoi_mode = brouillon
+""")
+        now = "2026-12-14T21:15:00Z"
+        with depot.transaction(con):
+            sync = connecteurs.synchroniser_base(con, conf)
+            depot.inserer(con, "personne", {"slug": "owner", "nom": "Alex Morgan", "nature": "humain", "est_titulaire": 1})
+        cpt = sync["comptes"]["wa-perso"]
+        ctx = Contexte(conf, par="assistant", maintenant=lambda: now)
+
+        # Seed live collection cursor on Nadia's chat at 20:00Z so newer messages stay with live collection
+        with depot.transaction(con):
+            collecte.ecrire_curseurs(con, "whatsapp", {
+                "v": 1,
+                "chats": {"wa:" + NADIA_JID: {"ts": "2026-12-14T20:00:00Z", "vus": []}},
+            }, now, compte_id=cpt["id"])
+
+        chats = [
+            {"jid": NADIA_JID, "name": "Nadia Essai", "last_message_time": "2026-12-14T21:00:00Z"},
+            {"jid": GROUPE_JID, "name": "Family", "last_message_time": "2026-12-05T10:00:00Z", "archived": True},
+        ]
+        messages = {
+            NADIA_JID: [
+                _msg("H-LIVE", NADIA_JID, NADIA_JID, "Nadia Essai", "Live msg", "2026-12-14T21:00:00Z"),
+                _msg("H-DEC10", NADIA_JID, NADIA_JID, "Nadia Essai", "Dec 10", "2026-12-10T10:00:00Z"),
+                _msg("H-NOV25", NADIA_JID, "33639980001:4@s.whatsapp.net", "Owner", "Nov 25 reply",
+                     "2026-11-25T10:00:00Z", de_moi=True),
+                _msg("H-OCT20", NADIA_JID, NADIA_JID, "Nadia Essai", "Oct 20", "2026-10-20T10:00:00Z"),
+            ],
+            GROUPE_JID: [
+                _msg("H-GRP1", GROUPE_JID, "9988776655@lid", "Opaque Sender", "Group hi", "2026-12-05T10:00:00Z"),
+            ],
+        }
+        faux = _FauxGOWA(chats, messages)
+        faux.page_size_override = 1
+
+        orig_requete = auth.requete
+
+        def _req(*a, **k):
+            k["opener"] = faux
+            return orig_requete(*a, **k)
+
+        with patch.object(auth, "requete", side_effect=_req):
+            # 1. Dry run counts 3 messages to insert, leaves H-LIVE to live collection, writes nothing to DB
+            rap_dry = services_collecte.cmd_historique(
+                con, {"connecteur": "whatsapp", "jours": 30, "a_sec": True, "pause": 0.0}, ctx)
+            self.assertEqual(rap_dry["mode"], "a_sec")
+            self.assertEqual(rap_dry["messages"].get("a_inserer", rap_dry["messages"].get("inseres")), 3)
+            self.assertEqual(rap_dry["messages"]["laisses_a_la_collecte"], 1)
+            self.assertEqual(depot.tous(con, "SELECT id FROM message"), [])
+            self.assertEqual(depot.tous(con, "SELECT id FROM curseur WHERE systeme='historique'"), [])
+
+            # 2. Real 30-day run: inserts 3 closed historical messages, leaves H-LIVE untouched, zero wake-ups
+            rap1 = services_collecte.cmd_historique(
+                con, {"connecteur": "whatsapp", "jours": 30, "pause": 0.0}, ctx)
+            self.assertTrue(rap1["fait"])
+            self.assertEqual(rap1["messages"]["inseres"], 3)
+            self.assertEqual(rap1["messages"]["laisses_a_la_collecte"], 1)
+            self.assertIsNone(depot.un(con, "SELECT id FROM message WHERE ref_message='wa:H-LIVE'"))
+            self.assertIsNone(depot.un(con, "SELECT id FROM message WHERE ref_message='wa:H-OCT20'"))
+            self.assertEqual(depot.tous(con, "SELECT id FROM reveil"), [])
+            self.assertEqual(faux.appels_sur("/send", "POST"), [])
+            for ref in ("wa:H-DEC10", "wa:H-NOV25", "wa:H-GRP1"):
+                row = depot.un(con, "SELECT statut, de_titulaire FROM message WHERE ref_message=?", (ref,))
+                self.assertEqual(row["statut"], "clos", ref)
+            self.assertEqual(
+                depot.un(con, "SELECT de_titulaire FROM message WHERE ref_message='wa:H-NOV25'")["de_titulaire"], 1)
+            canal = depot.un(con, "SELECT compte_id, espace_id FROM canal WHERE ref_externe=?", ("wa:" + NADIA_JID,))
+            self.assertEqual((canal["compte_id"], canal["espace_id"]), (cpt["id"], cpt["espace_id"]))
+
+            # 3. Replay without --resume is idempotent (zero duplicates)
+            rap_idem = services_collecte.cmd_historique(
+                con, {"connecteur": "whatsapp", "jours": 30, "pause": 0.0}, ctx)
+            self.assertEqual(rap_idem["messages"]["inseres"], 0)
+            self.assertEqual(rap_idem["messages"]["deja_connus"], 3)
+
+            # 4. Widen to 90 days with --resume: resumes Nadia at offset=3 with zero gap and inserts H-OCT20
+            faux.appels.clear()
+            rap2 = services_collecte.cmd_historique(
+                con, {"connecteur": "whatsapp", "jours": 90, "reprendre": True, "pause": 0.0}, ctx)
+            self.assertEqual(rap2["messages"]["inseres"], 1)
+            self.assertEqual(
+                depot.un(con, "SELECT statut FROM message WHERE ref_message='wa:H-OCT20'")["statut"], "clos")
+            nadia_calls = faux.appels_sur(urllib.parse.quote(NADIA_JID, safe=""), "GET")
+            self.assertEqual(len(nadia_calls), 1)
+            self.assertIn("offset=3", nadia_calls[0]["url"])
+
+        # Empty bootstrap with `whatsapp:teams` pass protects post-bootstrap messages via `_derniere_passe`
+        with depot.transaction(con):
+            depot.inserer(con, "passe", {
+                "debut": "2026-12-14T21:00:00Z", "fin": "2026-12-14T21:00:05Z",
+                "connecteur": "whatsapp:teams", "mode": "reel", "nouveaux": 0,
+            })
+        self.assertEqual(historique._derniere_passe(con, "whatsapp"), "2026-12-14T21:00:00Z")
+
+
 class TestContrat(_BaseWa):
     def test_constantes_et_contrat(self):
         self.assertEqual((wa_pkg.NOM, wa_pkg.PREFIXE), ("whatsapp", "wa"))
@@ -793,6 +997,9 @@ class TestContrat(_BaseWa):
         self.assertEqual(connecteur.voie_piece("chat_1a1"), "mail")
         self.assertFalse(connecteur.id_perime(ErreurConnecteur("x", statut=404)))
         self.assertFalse(connecteur.id_perime(ErreurConnecteur("x", statut=500)))
+        self.assertTrue(callable(wa_pkg.lister_chats_historique))
+        self.assertTrue(callable(wa_pkg.page_messages_chat))
+        self.assertTrue(callable(wa_pkg.borne_collecte))
 
     def test_aucun_secret_dans_les_sorties(self):
         d = auth.droits()

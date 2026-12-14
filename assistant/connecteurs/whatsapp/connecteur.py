@@ -2,6 +2,8 @@
 
 Reading: chats list (`GET /chats`) then, per chat, its messages (`GET /chat/{jid}/messages`),
 bounded pagination, per-chat cursors (`{"v": 1, "chats": {<jid>: {"ts", "vus"}}}`).
+Historical backfill: `lister_chats_historique`, `page_messages_chat`, `borne_collecte` plug
+directly into `visum collection history` (read-only, resumable, bounded, zero wake-ups).
 Writing: ONE `POST /send/message` per send (`ecriture=True` through `rest.py`, optional
 `Idempotency-Key` derived from the pre-flight), never replayed; a 2xx reply without a
 `message_id` is `ErreurEnvoiIncertain`. Direct sending stays closed unless the owner set
@@ -38,6 +40,7 @@ TEXTE_MAX = 4096
 connexion = auth.connexion
 
 PAGES_CHATS_MAX = 5
+PAGES_CHATS_HISTO = 20
 PAGES_MESSAGES_MAX = 3
 PAGES_PARTICIPANTS_MAX = 5
 TAILLE_PAGE = 100
@@ -304,6 +307,129 @@ def collecter(curseurs, options=None, opener=None):
         sortie["sections_initiales"] = ["chats"]
         sortie["premiere_passe"] = True
     return sortie
+
+
+# ------------------------------------------------------------------ historical backfill
+
+def _offset_depuis_suite(suite):
+    """Decode opaque `"off:<N>"` pagination cursor -> non-negative integer offset (pure)."""
+    s = str(suite or "").strip()
+    if not s:
+        return 0
+    if s.startswith("off:"):
+        s = s[4:]
+    try:
+        return max(0, int(s))
+    except ValueError:
+        return 0
+
+
+def lister_chats_historique(opener=None):
+    """List all GOWA chats (active and archived) for `visum collection history` (read-only, bounded)."""
+    p = auth.parametres()
+    vus = set()
+    sortie = []
+    tronque = False
+    titulaire = _membre_titulaire()
+    offset = 0
+    for page in range(PAGES_CHATS_HISTO):
+        params = {"limit": TAILLE_PAGE, "offset": offset}
+        _statut, rep = auth.requete("GET", "/chats", p=p, params=params, opener=opener)
+        data, pag = analyse.extraire_resultats(rep)
+        if not data:
+            break
+        for brut in data:
+            if not isinstance(brut, dict):
+                continue
+            jid_nu = analyse.normaliser_jid(brut.get("jid") or brut.get("chat_jid") or brut.get("id"))
+            if not jid_nu or jid_nu in vus or analyse.est_ignore(jid_nu):
+                continue
+            vus.add(jid_nu)
+            canal = analyse.analyser_chat(brut)
+            if canal is None:
+                continue
+            canal["membres"] = _fusion_membres([titulaire] if titulaire else [], canal["membres"])
+            sortie.append({"canal": canal, "apercu": analyse.apercu_chat(brut)})
+        offset += len(data)
+        total = pag.get("total") if isinstance(pag, dict) else None
+        if isinstance(total, int) and not isinstance(total, bool) and total >= 0:
+            if offset >= total:
+                break
+        else:
+            lim_eff = pag.get("limit") if isinstance(pag, dict) else None
+            seuil = (lim_eff if isinstance(lim_eff, int) and not isinstance(lim_eff, bool) and lim_eff > 0
+                     else TAILLE_PAGE)
+            if len(data) < seuil:
+                break
+        if page + 1 >= PAGES_CHATS_HISTO:
+            tronque = True
+            break
+    return sortie, tronque
+
+
+def page_messages_chat(chat_ref, suite=None, avant_raw=None, top=TAILLE_PAGE, opener=None):
+    """One bounded history page of a WhatsApp chat (`visum collection history`), newest first.
+
+    Returns `{"messages": [Message], "suite": "off:<N>"|None, "plus_ancien": oldest_iso|None}`.
+    Performs ONE `GET /chat/{jid}/messages` call per invocation so `historique.py` controls
+    pauses, `--budget-seconds`, `429` handling, and cursor persistence. Paginates strictly by
+    `limit` + `offset` (no `end_time` query filter) so history-sync rows with mixed timezone
+    offsets in GOWA's local SQLite store are never skipped and live arrivals only overlap
+    idempotently.
+    """
+    jid_nu = _jid_depuis_ref(chat_ref)
+    if not jid_nu:
+        raise _cible_invalide(chat_ref)
+    if analyse.est_ignore(jid_nu):
+        return {"messages": [], "suite": None, "plus_ancien": None}
+    p = auth.parametres()
+    limite = min(max(int(top), 1), TAILLE_PAGE)
+    offset = _offset_depuis_suite(suite)
+    chemin = "/chat/%s/messages" % urllib.parse.quote(jid_nu, safe="")
+    _s, rep = auth.requete("GET", chemin, p=p, params={"limit": limite, "offset": offset}, opener=opener)
+    data, pag = analyse.extraire_resultats(rep)
+    items = [x for x in data if isinstance(x, dict)]
+
+    suivant = None
+    if data:
+        prochain = offset + len(data)
+        total = pag.get("total") if isinstance(pag, dict) else None
+        if isinstance(total, int) and not isinstance(total, bool) and total >= 0:
+            if prochain < total:
+                suivant = "off:%d" % prochain
+        else:
+            lim_eff = pag.get("limit") if isinstance(pag, dict) else None
+            seuil = (lim_eff if isinstance(lim_eff, int) and not isinstance(lim_eff, bool) and lim_eff > 0
+                     else limite)
+            if len(data) >= seuil:
+                suivant = "off:%d" % prochain
+
+    dates = [d for d in (analyse.horodatage_message(x) for x in items) if d]
+    plus_ancien = min(dates) if dates else None
+    msgs = [m for m in (analyse.analyser_message(x, chat_jid=jid_nu) for x in items) if m]
+    return {
+        "messages": msgs,
+        "suite": suivant,
+        "plus_ancien": plus_ancien,
+    }
+
+
+def borne_collecte(curseurs, genre, ref=None):
+    """Collection watermark for `visum collection history` (pure): `(seeded, utc_iso_or_None)`.
+
+    Messages newer than or equal to this watermark belong to live collection and are
+    left untouched by historical backfill so they can still wake the agent.
+    """
+    curseurs = curseurs or {}
+    if genre != "chat" or not isinstance(curseurs.get("chats"), dict):
+        return False, None
+    chats = curseurs["chats"]
+    jid_nu = analyse.normaliser_jid(ref) if ref else ""
+    cle = (PREFIXE + ":" + jid_nu) if jid_nu else ""
+    cur = chats.get(cle) or chats.get(jid_nu) or chats.get(ref)
+    if isinstance(cur, dict) and cur.get("ts"):
+        return True, cur["ts"]
+    return True, _seuil_chat_inconnu(chats)
 
 
 # ------------------------------------------------------------------ lecture unitaire

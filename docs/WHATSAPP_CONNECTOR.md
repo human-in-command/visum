@@ -103,9 +103,23 @@ visum propose --person <person> --account wa-perso --text "Hello" --judgment no 
 visum send --proposal ID --preflight PF-N
 ```
 
+### 6. Optional bounded historical backfill
+
+To import older WhatsApp messages stored by GOWA into Visum as closed historical messages (read-only, resumable, bounded, zero wake-ups):
+
+```bash
+visum collection history --connector whatsapp --days 30 --dry-run
+visum collection history --connector whatsapp --days 30
+visum collection history --connector whatsapp --days 90 --resume
+```
+
+Messages newer than or equal to the live collection cursor are left to regular collection so they can still wake the agent.
+
+**How far back GOWA can go:** GOWA's `GET /chats` (all active and archived chats) and `GET /chat/{chat_jid}/messages` (`limit` / `offset`, up to 100 messages per page) query GOWA's local storage database without triggering on-demand WhatsApp history sync. Depth is therefore whatever WhatsApp pushed during multi-device pairing (`HistorySync`) plus messages seen since GOWA has been running: a few days to a few weeks with GOWA's default browser-like sync, or up to a year or more when GOWA is paired with `WHATSAPP_FULL_HISTORY_SYNC=true` (`WHATSAPP_FULL_HISTORY_DAYS`).
+
 ## How collection and sending behave
 
-- **Collection** lists chats (`GET /chats`), then fetches each non-ignored chat's messages (`GET /chat/{chat_jid}/messages`) with bounded pagination and a per-chat cursor. The first pass is closed history (`sections_initiales = ["chats"]`): it marks each chat without waking anyone for old messages. One chat failing warns and freezes only that chat's cursor; the others still collect. `status@broadcast` and `@newsletter` chats are ignored.
+- **Collection** lists chats (`GET /chats`), then fetches each non-ignored chat's messages (`GET /chat/{chat_jid}/messages`) with bounded pagination and a per-chat cursor. The first pass is closed history (`sections_initiales = ["chats"]`): it marks each chat without waking anyone for old messages. One chat failing warns and freezes only that chat's cursor; the others still collect. `status@broadcast` and `@newsletter` chats are ignored. Historical backfill (`visum collection history --connector whatsapp`) walks active and archived chats page by page (`limit`/`offset`), writes older messages as closed history with zero wake-ups, and leaves messages at or above the live collection cursor untouched.
 - **Sender attribution** is by JID, never by display name. Device suffixes (`:4` and friends) are stripped. A phone number is derived only from an `@s.whatsapp.net` JID or an explicit phone field from GOWA. **`@lid` identities are opaque**: a contact known only as `something@lid` keeps that identifier (`wa:something@lid`) and is *never* merged with another person because of a shared push name; attach a phone number explicitly (step 5) to link them. Your own messages (`is_from_me`) are marked as the owner's.
 - **Attachments** (images, documents, voice notes/audio) are collected as pieces and downloaded on demand (`GET /message/{message_id}/download?phone=<chat_jid>`), with size checks before and after transfer and a safe-path check on the server-reported file path. Writes always go through the safe attachment writer (`rest.ecrire_piece` in `assistant/connecteurs/rest.py`): `0600` files, no overwrites, forbidden extensions refused.
 - **Sending** is a single `POST /send/message` per message, with an `Idempotency-Key` derived from the confirmed pre-flight; it is never retried blindly. A timeout, a `5xx`, or a `2xx` reply without a message id is classified uncertain (`ErreurEnvoiIncertain`) so the send reservation locks instead of double-sending. `4xx` replies are certain failures. Sending is refused outright (zero network calls) until `ENVOI=direct` is set in the vault by the owner.

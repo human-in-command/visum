@@ -103,9 +103,23 @@ visum propose --person <person> --account wa-perso --text "Bonjour" --judgment n
 visum send --proposal ID --preflight PF-N
 ```
 
+### 6. Rattrapage historique borné (optionnel)
+
+Pour importer les anciens messages WhatsApp stockés par GOWA dans Visum comme messages clos (lecture seule, reprenable, borné, aucun réveil) :
+
+```bash
+visum collection history --connector whatsapp --days 30 --dry-run
+visum collection history --connector whatsapp --days 30
+visum collection history --connector whatsapp --days 90 --resume
+```
+
+Les messages plus récents que le curseur de collecte courante sont laissés à la collecte normale afin de pouvoir encore réveiller l’agent.
+
+**Jusqu’où GOWA permet de remonter :** `GET /chats` (tous les chats actifs et archivés) et `GET /chat/{chat_jid}/messages` (`limit` / `offset`, jusqu’à 100 messages par page) lisent la base locale de GOWA sans déclencher de synchronisation WhatsApp à la demande. La profondeur disponible dépend donc de ce que le téléphone a poussé lors de l’appairage multi-appareil (`HistorySync`) plus les messages reçus depuis le démarrage de GOWA : quelques jours à quelques semaines avec la synchronisation standard de GOWA, ou un an et plus si GOWA a été appairé avec `WHATSAPP_FULL_HISTORY_SYNC=true` (`WHATSAPP_FULL_HISTORY_DAYS`).
+
 ## Comportement de la collecte et des envois
 
-- **Collecte** : la liste des chats (`GET /chats`), puis, pour chaque chat non ignoré, ses messages (`GET /chat/{chat_jid}/messages`), avec pagination bornée et un curseur par chat. La première passe est un historique clos (`sections_initiales = ["chats"]`) : elle marque chaque chat sans réveiller personne pour d’anciens messages. Un chat en échec avertit et gèle le curseur de CE chat seul ; les autres continuent. Les chats `status@broadcast` et `@newsletter` sont ignorés.
+- **Collecte** : la liste des chats (`GET /chats`), puis, pour chaque chat non ignoré, ses messages (`GET /chat/{chat_jid}/messages`), avec pagination bornée et un curseur par chat. La première passe est un historique clos (`sections_initiales = ["chats"]`) : elle marque chaque chat sans réveiller personne pour d’anciens messages. Un chat en échec avertit et gèle le curseur de CE chat seul ; les autres continuent. Les chats `status@broadcast` et `@newsletter` sont ignorés. Le rattrapage historique (`visum collection history --connector whatsapp`) parcourt les chats actifs et archivés page par page (`limit`/`offset`), enregistre les anciens messages en historique clos sans réveil et laisse intacts les messages à partir du curseur de collecte courante.
 - **Attribution des auteurs** par JID, jamais par nom affiché. Les suffixes d’appareil (`:4` et suivants) sont retirés. Un numéro de téléphone n’est dérivé que d’un JID `@s.whatsapp.net` ou d’un champ numéro explicite de GOWA. **Les identités `@lid` sont opaques** : un contact connu seulement comme `quelquechose@lid` garde cet identifiant (`wa:quelquechose@lid`) et n’est *jamais* fusionné avec une autre personne sous prétexte d’un même nom poussé (push name) ; rattachez un numéro explicitement (étape 5) pour les relier. Vos propres messages (`is_from_me`) sont marqués comme ceux du titulaire.
 - **Pièces jointes** (images, documents, notes vocales/audio) : collectées comme pièces et téléchargées à la demande (`GET /message/{message_id}/download?phone=<chat_jid>`), avec contrôles de taille avant et après transfert et vérification du chemin de fichier rapporté par le serveur. Les écritures passent toujours par l’écriture sûre de pièces (`rest.ecrire_piece` dans `assistant/connecteurs/rest.py`) : fichiers `0600`, aucun écrasement, extensions interdites refusées.
 - **Envois** : un seul `POST /send/message` par message, avec un `Idempotency-Key` dérivé du pre-flight confirmé ; jamais de rejeu aveugle. Un délai, un `5xx`, ou une réponse `2xx` sans `message_id` est classé incertain (`ErreurEnvoiIncertain`) pour que la réservation d’envoi se verrouille au lieu d’envoyer en double. Les réponses `4xx` sont des échecs certains. L’envoi est refusé net (zéro appel réseau) tant que `ENVOI=direct` n’est pas posé par le titulaire dans le coffre.

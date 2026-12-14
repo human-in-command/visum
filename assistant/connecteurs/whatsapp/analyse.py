@@ -280,6 +280,20 @@ def _repond_a(brut):
     return None
 
 
+def apercu_chat(brut):
+    """Latest message timestamp of a GOWA `Chat` dict as UTC `…Z`, or None when absent/unreadable (pure)."""
+    if not isinstance(brut, dict):
+        return None
+    return instant_iso(_champ(brut, "last_message_time", "last_message_timestamp", "updated_at", "timestamp"))
+
+
+def horodatage_message(brut):
+    """Timestamp of a GOWA `ChatMessage` dict as UTC `…Z`, or None when absent/unreadable (pure)."""
+    if not isinstance(brut, dict):
+        return None
+    return instant_iso(_champ(brut, "timestamp", "created_at", "time", "date"))
+
+
 def analyser_message(brut, chat_jid=None):
     """One `ChatMessage` -> neutral `Message` dict (`base.py`), or None when ignored/unusable (pure)."""
     if not isinstance(brut, dict):
@@ -296,7 +310,7 @@ def analyser_message(brut, chat_jid=None):
     exp_nu = normaliser_jid(_champ(brut, "sender_jid", "senderJid", "sender", "from_jid", "auteur_jid"))
     if exp_nu == "status@broadcast":
         return None
-    recu = instant_iso(_champ(brut, "timestamp", "created_at", "time", "date"))
+    recu = horodatage_message(brut)
     if recu is None:
         return None
     de_titulaire = bool(_champ(brut, "is_from_me", "from_me", "isFromMe"))
