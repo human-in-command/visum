@@ -264,12 +264,12 @@ func TestTranslateEnumListsAndExoticCollisions(t *testing.T) {
 	// An enumeration key holding a list: each known name in it translates.
 	out := Translate(ObjectValue(NewOrderedObject(
 		Field{Key: "code", Value: ListValue([]Value{
-			StringValue("preflight_expire"), StringValue("inconnu"), IntValue(3), //nolint:misspell // French internal catalogue key
+			StringValue("preflight_expire"), StringValue("unlisted_code"), IntValue(3), //nolint:misspell // French internal catalogue key
 		})},
 		Field{Key: "etat", Value: IntValue(3)}, //nolint:misspell // French internal catalogue key
 	)), tr)
 	codes := getField(t, out.Object, "code").List
-	want := []Value{StringValue("preflight_expired"), StringValue("inconnu"), IntValue(3)}
+	want := []Value{StringValue("preflight_expired"), StringValue("unlisted_code"), IntValue(3)}
 	if len(codes) != len(want) {
 		t.Fatalf("codes: got %d values, want %d", len(codes), len(want))
 	}
