@@ -13,6 +13,7 @@ import sqlite3
 from datetime import timedelta
 
 from . import coupure, i18n, paroles, services_envoi as se, services_preflight as sp
+from . import services_qualification
 from .connecteurs import base as base_connecteur, registre
 from .erreurs import ErreurExterne, ErreurUsage, Refus
 from .noyau import agenda as ag, texte as mise_en_forme
@@ -1152,8 +1153,11 @@ def _ecriture(con, args, ctx, operation):
         con.execute("UPDATE envoi SET http=?, le=?, ref_message=? WHERE id=?",
                     ((res or {}).get("http") or 200, maintenant, cree_id, envoi_id))
         _maj_locale(con, ctx, operation, ev, reponse, champs, maintenant, parole_id, cree_id or gid)
+        differee = services_qualification.attacher_envoi(con, ctx, ligne_pf["id"], envoi_id, maintenant)
     resume.update({"envoye": True, "envoi_id": envoi_id, "http": (res or {}).get("http"), "parole": ref_parole,
                    "journal": journal, "ref_evenement": cree_id})
+    if differee:
+        resume["qualification_differee"] = differee
     if operation == "reunion":
         resume["lien_teams"] = (res or {}).get("lien_teams")
         resume["suite"] = _verser_reunion(con, ctx, res, maintenant, canal)

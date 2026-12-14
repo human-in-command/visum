@@ -20,6 +20,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from ... import i18n
+from ...noyau import agenda as agenda_pur
 from ...noyau import regles, temps
 from ...noyau.texte import (MARQUE_BLOC, MONTRE_COMME, est_bloc, markdown_vers_html, meme_corps, sujet_de_bloc,
                             texte_vers_html)  # partagés avec le cœur, réexportés ici
@@ -723,7 +724,7 @@ def mail_envoye(raw, dossiers, vrais=()):
     return bool(envoyes and raw.get("parentFolderId") == envoyes) or raw.get("internetMessageId") in vrais
 
 
-def analyser_mail(raw, moi=None, attachments=None, envoye=None):
+def analyser_mail(raw, moi=None, attachments=None, envoye=None, evenement=None):
     """Mail Graph -> Message. `from` absent (brouillon, expéditeur supprimé) : auteur None. Si `attachments` est donné
     (pièces listées à part, comme à la collecte) ou développé dans `raw`, `pieces` = les pièces non « inline » ET
     `images` = les pièces « inline » référencées par `cid:` dans le HTML du corps, chacune marquée « [image N] »
@@ -757,7 +758,43 @@ def analyser_mail(raw, moi=None, attachments=None, envoye=None):
         "classification": raw.get("inferenceClassification") or None,
         "classe_source": classe_source(raw.get("inferenceClassification")),
         "reponse_reunion": reponse_reunion(raw),
+        "ical_uid": next((v for t, v in identifiants_evenement_mail(raw, evenement) if t == "ical_uid"), None),
+        "evenement_ref": next((v for t, v in identifiants_evenement_mail(raw, evenement)
+                               if t == "event_id"), None),
+        "type_message_reunion": type_message_reunion(raw),
     }
+
+
+def type_message_reunion(raw):
+    """Meeting invite mail kind (pure, visum#320): `eventMessageRequest` -> `request`, or `cancel`
+    when `meetingMessageType` is `meetingCancelled`; a plain `eventMessage` -> `request`/`cancel`
+    for `meetingRequest`/`meetingCancelled`; None for an ordinary `message` and for an
+    `eventMessageResponse` (an answer, never an invite)."""
+    raw = raw or {}
+    genre = str(raw.get("meetingMessageType") or "").lower()
+    otype = raw.get("@odata.type") or ""
+    if otype == "#microsoft.graph.eventMessageRequest":
+        return "cancel" if genre == "meetingcancelled" else "request"
+    if otype == "#microsoft.graph.eventMessage":
+        if genre == "meetingcancelled":
+            return "cancel"
+        if genre == "meetingrequest":
+            return "request"
+    return None
+
+
+def identifiants_evenement_mail(raw, evenement=None):
+    """Deterministic event identifiers of a meeting mail (pure, visum#320): the pairs of
+    `noyau.agenda.identifiants_evenement` from the linked Graph event (`evenement`, a raw event
+    with `id`/`iCalUId` or an analysed one with `ref_evenement`/`ical_uid`) or from an `event`
+    expanded on the mail itself. Empty when the event could not be read: never the subject."""
+    source = evenement if isinstance(evenement, dict) else None
+    if source is None and isinstance((raw or {}).get("event"), dict):
+        source = raw["event"]
+    if not source:
+        return set()
+    return agenda_pur.identifiants_evenement(source.get("iCalUId") or source.get("ical_uid"),
+                                             source.get("id") or source.get("ref_evenement"))
 
 
 _TYPES_REPONSE = {"accepted": "accepted", "declined": "declined", "tentativelyaccepted": "tentative",

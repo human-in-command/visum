@@ -1,12 +1,13 @@
 """The `to_know` block: what the agent should have in mind before acting. Pure: the choices, the order and the cuts; the
 reading is done by `services_brief.py`.
 
-Six parts, in this order, an empty one left out: the people, the rules, the state, what may have been forgotten, the
-one rule to check, what may be useful. A cut part says so, with the command that gives the rest.
+Seven parts, in this order, an empty one left out: the people, the rules, the general rules already applied (one
+compact line), the state, what may have been forgotten, the one rule to check, what may be useful. A cut part says so,
+with the command that gives the rest.
 """
 from .. import i18n
 
-PARTIES = ("personnes", "regles", "etat", "oublis", "a_verifier", "utile")
+PARTIES = ("personnes", "regles", "general_rules_applied", "etat", "oublis", "a_verifier", "utile")
 MAX_PERSONNES = 5
 MAX_GENERALES = 7
 MAX_RESULTATS = 3
@@ -26,6 +27,14 @@ def assembler(parties, coupes=()):
     if coupes:
         bloc["coupes"] = coupes
     return bloc
+
+
+def ligne_regles_generales(ids):
+    """The one compact line naming the general rules already applied (their ids), or None when there are none."""
+    ids = list(ids or ())
+    if not ids:
+        return None
+    return i18n.m("msg.a_savoir.general_rules_applied", ids=", ".join("#%d" % i for i in ids))
 
 
 def personnes_en_bref(fiches):

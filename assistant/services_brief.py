@@ -90,8 +90,10 @@ def _regle(r):
     return sortie
 
 
-def _regles(con, ctx, s, moments, a_trier, coupes, bref=False):
-    """(the rules shown, [(rule id, moment)] for the trace)."""
+def _regles(con, ctx, s, moments, a_trier, coupes, bref=False, compact_generales=False):
+    """(the rules shown, the trace of ALL the rules shown, the ids of the general ones left out when compact).
+    Compact: the general rules of `montrees` leave the shown list for one line of ids; the trace keeps them, so
+    `rule_shown` and the upkeep signals still see every rule that applied."""
     maintenant = ctx.maintenant()
     toutes = services_rule.charger(con)
     situation_ = contexte_regles(con, s)
@@ -100,6 +102,11 @@ def _regles(con, ctx, s, moments, a_trier, coupes, bref=False):
         coupes.append(i18n.m("msg.services_brief.more_rules", n=n, moment=moment))
     trace = [(r["id"], moment) for r, moment in montrees]
     regles = [r for r, _ in montrees]
+    gen_ids = []
+    if compact_generales:
+        _, gen_ids = rule.separer_generales(montrees)
+        if gen_ids:
+            regles = [r for r in regles if not rule.est_generale(r)]
     if bref and s["sujet_id"] is not None and "writing" not in moments:     # a known topic: what to write about it too
         for r, _ in rule.a_montrer(toutes, ("writing",), situation_, maintenant, 0)[0]:
             if r["cibles"].get("sujet") and r not in regles:
@@ -111,7 +118,7 @@ def _regles(con, ctx, s, moments, a_trier, coupes, bref=False):
             coupes.append(i18n.m("msg.services_rule.more_to_sort", n=reste))
         regles += anciennes
         trace += [(r["id"], moments[0]) for r in anciennes]
-    return [_regle(r) for r in regles], trace
+    return [_regle(r) for r in regles], trace, gen_ids
 
 
 def _extrait(texte, n=pur.EXTRAIT):
@@ -270,16 +277,21 @@ def _a_verifier(con, ctx, trace):
                   cle=signal["cle"], jours=rule_signals.JOURS_GARDER)
 
 
-def a_savoir(con, ctx, moments, s, utile=True, a_trier=False, sans_proposition=None, a_verifier=True, bref=False):
+def a_savoir(con, ctx, moments, s, utile=True, a_trier=False, sans_proposition=None, a_verifier=True, bref=False,
+             compact_generales=False):
     """(the block, the trace of the rules shown). `moments`: the first one is the main one. `utile`: with the search.
     `a_trier`: with the rules still to sort (the pre-flight). `a_verifier`: with a line of upkeep. `bref`: for `brief`,
-    the shortest form. Reading only."""
+    the shortest form. `compact_generales`: the general rules as one line of ids (`wakeup show`, `message qualify`).
+    Reading only."""
     coupes = []
-    regles, trace = _essayer(ctx, "regles", lambda: _regles(con, ctx, s, moments, a_trier, coupes, bref), ([], []))
+    regles, trace, gen_ids = _essayer(ctx, "regles",
+                                      lambda: _regles(con, ctx, s, moments, a_trier, coupes, bref, compact_generales),
+                                      ([], [], []))
     parties = {
         "personnes": _essayer(ctx, "personnes", lambda: pur.personnes_en_bref(_personnes(con, s, coupes)) if bref
                               else _personnes(con, s, coupes)),
         "regles": regles,
+        "general_rules_applied": pur.ligne_regles_generales(gen_ids),
         "etat": _essayer(ctx, "etat", lambda: _etat(con, ctx, s, sans_proposition)),
         "oublis": _essayer(ctx, "oublis", lambda: _oublis(con, s)),
         "a_verifier": _essayer(ctx, "a_verifier", lambda: _a_verifier(con, ctx, trace)) if a_verifier else None,
@@ -294,14 +306,27 @@ def regles_du_moment(con, ctx, moments, situations, garder=None):
     """(the rules of `moments` for several situations, the trace): what a command shows when it shows nothing else.
     `situations`: a function that reads them, so that a failure there does not stop the command either.
     `garder`: keep only the rules attached to that axis."""
+    regles, _gen_ids, trace = regles_du_moment_compactes(con, ctx, moments, situations, garder, compact=False)
+    return regles, trace
+
+
+def regles_du_moment_compactes(con, ctx, moments, situations, garder=None, compact=True):
+    """(shown rules, ids of the general ones compacted away, trace of ALL shown): `regles_du_moment` with the compact
+    rendering (`message qualify`): in compact mode the general rules leave the shown list, their ids come back here
+    for the one-line summary; the trace always keeps every rule shown."""
     def lire():
         toutes, maintenant, vues = services_rule.charger(con), ctx.maintenant(), {}
         for s in situations():
             for r, m in rule.a_montrer(toutes, moments, contexte_regles(con, s), maintenant, pur.MAX_GENERALES)[0]:
                 if garder is None or r["cibles"].get(garder):
                     vues.setdefault(r["id"], (r, m))
-        return [_regle(r) for r, _ in vues.values()], [(i, m) for i, (_, m) in vues.items()]
-    return _essayer(ctx, "regles", lire, ([], []))
+        paires = list(vues.values())
+        if compact:
+            paires, gen_ids = rule.separer_generales(paires)
+        else:
+            gen_ids = []
+        return [_regle(r) for r, _ in paires], gen_ids, [(i, m) for i, (_, m) in vues.items()]
+    return _essayer(ctx, "regles", lire, ([], [], []))
 
 
 def reste_a_faire(con, ctx, situations):

@@ -10,7 +10,7 @@ import re
 
 from . import coupure, i18n, paroles
 from .erreurs import ErreurUsage, Refus
-from .noyau import depot, style, tone
+from .noyau import depot, preflight as pf, style, tone
 from .services_memoire import apercu, resoudre_personne, trouver, trouver_sujet
 from .services_regles import trouver_groupe
 
@@ -158,6 +158,118 @@ def verifier_ton(con, texte, canal, styles=None, personne_ids=None, sujet_id=Non
             for pid in personne_ids
         ]
     return tone.evaluer_ton(texte, canal_type=canal["type"], historique=historique, styles=styles)
+
+
+def _tone_cache_parse(valeur):
+    """Parses a stored `tone_check` (JSON string or dict); None when unreadable. Never raises."""
+    if isinstance(valeur, dict):
+        return valeur
+    if isinstance(valeur, str) and valeur.strip():
+        try:
+            parsed = json.loads(valeur)
+        except ValueError:
+            return None
+        return parsed if isinstance(parsed, dict) else None
+    return None
+
+
+def _contexte_preflight(ligne):
+    """The decoded `contexte` of a preflight row (stored JSON or already decoded), or None."""
+    if not isinstance(ligne, dict):
+        return None
+    contexte = ligne.get("contexte")
+    if isinstance(contexte, dict):
+        return contexte
+    if isinstance(contexte, str) and contexte.strip():
+        try:
+            parsed = json.loads(contexte)
+        except ValueError:
+            return None
+        return parsed if isinstance(parsed, dict) else None
+    return None
+
+
+def _cached_at_preflight(ligne):
+    return ligne.get("confirme_le") or ligne.get("consomme_le") or ligne.get("cree_le")
+
+
+def verifier_ton_ou_reutiliser(con, texte, canal, styles=None, personne_ids=None, sujet_id=None,
+                               message_id=None, preflight=None):
+    """Reuse a recent `tone_check` for the same normalized text and channel, or compute it (visum#319).
+
+    A cached result is reused only when it is complete and still fresh: no owner style rule changed
+    (`style_titulaire`, its history included: validating a rule in place leaves neither `cree_le` nor
+    `valide_au` changed) and no owner message was stored in the same channel type (and space) since it
+    was computed. Any miss, staleness, or unreadable cache falls back to `verifier_ton`, so the cache is
+    purely an optimization and never changes the result otherwise.
+    """
+    if not canal or canal.get("type") in ("notes", "agenda"):
+        return None
+    norm = pf.normaliser_texte(texte)
+    sha = pf.hash_texte(norm)
+    candidats = []
+    if con is not None:
+        try:
+            if isinstance(preflight, dict) and preflight.get("texte_sha256") == sha:
+                contexte_pf = _contexte_preflight(preflight)
+                tc = _tone_cache_parse(contexte_pf.get("tone_check")) if contexte_pf else None
+                if tc is not None:
+                    candidats.append((tc, _cached_at_preflight(preflight)))
+            # Shared pseudo-channel of new mails (`services_mail.CANAL_NOUVEAU_REF`): its recipients and
+            # their validated styles differ per preflight, so only the cache carried by the preflight
+            # provided above may be reused there — never another preflight's or a proposition's.
+            if canal.get("ref_externe") != "mail-nouveau":
+                sql_prop = "SELECT * FROM proposition WHERE canal_id=? AND tone_check IS NOT NULL"
+                params_prop = [canal["id"]]
+                if message_id is not None:
+                    sql_prop += " AND message_id=?"
+                    params_prop.append(message_id)
+                sql_prop += " ORDER BY id DESC LIMIT 50"
+                for p in depot.tous(con, sql_prop, tuple(params_prop)):
+                    if pf.normaliser_texte(p.get("texte")) == norm:
+                        tc = _tone_cache_parse(p.get("tone_check"))
+                        if tc is not None:
+                            candidats.append((tc, p.get("cree_le")))
+                        break
+                for ligne_pf in depot.tous(
+                        con, "SELECT * FROM preflight WHERE canal_id=? AND texte_sha256=? "
+                             "AND etat IN ('confirme','consomme') ORDER BY id DESC LIMIT 50",
+                        (canal["id"], sha)):
+                    contexte_pf = _contexte_preflight(ligne_pf)
+                    tc = _tone_cache_parse(contexte_pf.get("tone_check")) if contexte_pf else None
+                    if tc is not None:
+                        candidats.append((tc, _cached_at_preflight(ligne_pf)))
+                        break
+        except Exception:  # noqa: BLE001 - a failed cache lookup must fall back to a full computation
+            candidats = []
+    gardes = None
+    for cached_tc, cached_at in candidats:
+        if not tone.peut_reutiliser_cache(cached_tc, cached_at):
+            continue
+        if gardes is None:
+            try:
+                # Validating a style row in place (`style_valider` without a correction) changes
+                # neither `cree_le` nor `valide_au`, only its `historique` rows: the style bound is
+                # the newest of the row dates and of `historique.le` for `style_titulaire`.
+                ligne_style = depot.un(
+                    con, "SELECT MAX(v) AS v FROM ("
+                         "SELECT MAX(COALESCE(valide_au, cree_le)) AS v FROM style_titulaire "
+                         "UNION ALL SELECT MAX(le) FROM historique WHERE table_nom='style_titulaire')")
+                # Stored at collection (`cree_le`), not received: a message sent before the cached
+                # computation but collected after it does enter the owner's reference.
+                ligne_msg = depot.un(
+                    con, "SELECT MAX(m.cree_le) AS v FROM message m JOIN canal c ON c.id=m.canal_id "
+                         "WHERE m.de_titulaire=1 AND c.type=? AND c.espace_id IS ?",
+                    (canal["type"], canal.get("espace_id")))
+                gardes = ((ligne_style.get("v") if isinstance(ligne_style, dict) else None),
+                          (ligne_msg.get("v") if isinstance(ligne_msg, dict) else None))
+            except Exception:  # noqa: BLE001 - freshness unknown: recompute below
+                gardes = False
+        if gardes is False:
+            break
+        if tone.peut_reutiliser_cache(cached_tc, cached_at, gardes[0], gardes[1]):
+            return cached_tc
+    return verifier_ton(con, texte, canal, styles=styles, personne_ids=personne_ids, sujet_id=sujet_id)
 
 
 def trouver_canal(con, ref):

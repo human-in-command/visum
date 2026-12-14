@@ -10,7 +10,7 @@ from .noyau import depot, fusion
 from .services_memoire import resoudre_personne
 
 SIMPLES = ("canal_membre", "message", "message_destinataire", "evenement", "journal",
-           "message_reaction")      # seuls les ids comptent (l'auteur d'une réaction suit la personne)
+           "message_reaction", "qualification_differee")      # seuls les ids comptent (l'auteur d'une réaction suit la personne)
 PAQUET = 400
 
 

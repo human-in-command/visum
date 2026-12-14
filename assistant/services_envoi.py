@@ -15,6 +15,7 @@ import sqlite3
 from datetime import timedelta
 
 from . import coupure, i18n, notification, paroles, plateforme, services_brief, services_preflight as sp, services_regles as sr, services_style as ss, services_suite
+from . import services_qualification
 from .connecteurs import registre
 from .connecteurs.base import ErreurConnecteur, ErreurEnvoiIncertain
 from .erreurs import ErreurExterne, ErreurUsage, Refus
@@ -433,7 +434,8 @@ def cmd_proposer(con, args, ctx):
     for w in contenu.avertissements(content_check, inclure_bloquants=True):
         ctx.avertir(w)
     inter_ids = [i["personne_id"] for i in sr.interlocuteurs(con, canal, message) if i["personne_id"] is not None]
-    tone_check = ss.verifier_ton(con, texte, canal, personne_ids=inter_ids, sujet_id=message.get("sujet_id"))
+    tone_check = ss.verifier_ton_ou_reutiliser(con, texte, canal, personne_ids=inter_ids,
+                                             sujet_id=message.get("sujet_id"), message_id=message.get("id"))
     if tone_check is not None:
         alerte_ton = tone.avertissement(tone_check)
         if alerte_ton:
@@ -456,7 +458,8 @@ def cmd_proposer(con, args, ctx):
     sortie["carte"] = services_brief.carte(con, ctx, precedents + [message], texte)
     savoir, montrees = services_brief.a_savoir(
         con, ctx, ("writing", "owner_card"), services_brief.situation(con, inter_ids, canal, None, message,
-                                                                     precedents=precedents), sans_proposition=prop_id)
+                                                                     precedents=precedents), sans_proposition=prop_id,
+        utile=False, a_verifier=False)
     sortie["a_savoir"] = savoir
     services_brief.tracer(con, ctx, montrees, prop_id)
     if note_rafale or precedents:
@@ -855,7 +858,7 @@ def cmd_envoyer(con, args, ctx):
     groupe_sans_garde = canal["type"] == "chat_groupe" and not garde_membres
     # les membres confirmés au pre-flight se chargent AVANT la lecture Graph (attendus d'un groupe sans
     # garde) ; le pre-flight lui-même est vérifié plus bas, tous les refus ensemble
-    pf_membres = sp.charger(con, args.get("preflight")) if groupe_sans_garde else None
+    pf_membres = declare if groupe_sans_garde else None
     membres_vus, attendus = membres_du_chat(conn, ctx, canal, cible, garde_membres, preflight=pf_membres,
                                             connus=lambda: comptes_des_membres(con, canal["id"]))
     auteur_est_titulaire = bool(message["de_titulaire"]) or bool(
@@ -904,7 +907,7 @@ def cmd_envoyer(con, args, ctx):
             "destinataires_ids": inter_ids, "ignorer_ids": titulaire_ids, "message_id": message["id"],
             "mandat_engagement": sp.engagement_du_mandat(con, mode),
             "empreinte_membres": pfl.empreinte_membres(membres_vus),      # composition du jour
-            "maintenant": maintenant})
+            "maintenant": maintenant}, ligne=declare)
         refus += refus_pf
         if ligne_pf is not None:        # visum#113 : les images sont celles scellées à la confirmation
             refus += mailpur.verifier_images_scellees(images_scellees(ligne_pf), images)
@@ -992,6 +995,7 @@ def cmd_envoyer(con, args, ctx):
         if mode["marque"] != marque_defaut:
             depot.historiser(con, "envoi", envoi_id, "marque", marque_defaut, mode["marque"], ctx.par, parole_marque)
         marquer_canal_chaud(con, ctx, canal["id"], maintenant)
+        differee = services_qualification.attacher_envoi(con, ctx, ligne_pf["id"], envoi_id, maintenant)
 
     compte_rendu = None
     if voie_auto:
@@ -1026,6 +1030,8 @@ def cmd_envoyer(con, args, ctx):
         resume["controle_images"] = controle_images
     if rafale_close:
         resume["messages_clos_rafale"] = rafale_close
+    if differee:
+        resume["qualification_differee"] = differee
     return resume
 
 

@@ -25,6 +25,7 @@ import sqlite3
 
 from .connecteurs import registre
 from . import i18n, notification, paroles, services_brief, services_envoi as se, services_preflight as sp, services_regles as sr, services_style as ss
+from . import services_qualification
 from .erreurs import ErreurExterne, ErreurUsage, Refus
 from .noyau import chat as ch, contenu, depot, mail as mailpur, preflight as pfl, regles, tone
 from .services_memoire import resoudre_personne
@@ -337,7 +338,7 @@ def cmd_proposer(con, args, ctx):
     content_check = contenu.controler_contenu(texte, cible=contenu.CIBLE_TEAMS, marque=marque_eff)
     for w in contenu.avertissements(content_check, inclure_bloquants=True):
         ctx.avertir(w)
-    tone_check = ss.verifier_ton(con, texte, canal, personne_ids=[x["id"] for x in personnes])
+    tone_check = ss.verifier_ton_ou_reutiliser(con, texte, canal, personne_ids=[x["id"] for x in personnes])
     if tone_check is not None:
         alerte_ton = tone.avertissement(tone_check)
         if alerte_ton:
@@ -358,7 +359,7 @@ def cmd_proposer(con, args, ctx):
     sortie["carte"] = services_brief.carte(con, ctx, [], texte)
     savoir, montrees = services_brief.a_savoir(
         con, ctx, ("writing", "owner_card"), services_brief.situation(con, [x["id"] for x in personnes], canal),
-        sans_proposition=prop_id)
+        sans_proposition=prop_id, utile=False, a_verifier=False)
     sortie["a_savoir"] = savoir
     services_brief.tracer(con, ctx, montrees, prop_id)
     return sortie
@@ -682,6 +683,7 @@ def envoyer(con, args, ctx):
         if mode["marque"] != marque_defaut:
             depot.historiser(con, "envoi", envoi_id, "marque", marque_defaut, mode["marque"], ctx.par, parole_marque)
         se.marquer_canal_chaud(con, ctx, canal_final, maintenant)
+        differee = services_qualification.attacher_envoi(con, ctx, ligne_pf["id"], envoi_id, maintenant)
 
     compte_rendu = None
     if voie_auto:
@@ -710,4 +712,6 @@ def envoyer(con, args, ctx):
     controle_images = se.relecture_images(ctx, images, res)
     if controle_images is not None:
         resume["controle_images"] = controle_images
+    if differee:
+        resume["qualification_differee"] = differee
     return resume

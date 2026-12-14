@@ -14,6 +14,7 @@ from assistant import (
     services_envoi_reprise as ser,
     services_mail as sm,
     services_preflight as sp,
+    services_qualification,
     services_regles as sr,
     sortie,
 )
@@ -570,7 +571,8 @@ class TestSendPathsCloseBurst(unittest.TestCase):
             yield
 
         con = _FakeCon()
-        with patch.object(depot, "un", return_value=envoi), \
+        with patch.object(depot, "un", side_effect=lambda _c, sql, _p=(): {"id": 3} if "FROM preflight" in sql else envoi), \
+             patch.object(services_qualification, "attacher_envoi", return_value={"rappel": "owed"}) as mock_owed, \
              patch.object(depot, "transaction", fake_tx), \
              patch.object(depot, "modifier"), \
              patch.object(depot, "ajouter_etat"), \
@@ -580,6 +582,8 @@ class TestSendPathsCloseBurst(unittest.TestCase):
             con, ANY, 10, 103, 60, 7, NOW, envoi_le="2026-12-08T11:00:00Z"
         )
         self.assertEqual(sortie.traduire(res)["closed_burst_messages"], [101, 102])
+        mock_owed.assert_called_once_with(con, ANY, 3, 60, NOW)
+        self.assertEqual(sortie.traduire(res)["deferred_qualification"], {"reminder": "owed"})
 
         con2 = _FakeCon()
         with patch.object(depot, "un", return_value=envoi), \
@@ -627,6 +631,8 @@ class TestSendPathsCloseBurst(unittest.TestCase):
             con = _FakeCon()
             with contextlib.ExitStack() as patches:
                 mock_close = patches.enter_context(patch.object(se, "clore_rafale_envoi", return_value=[101, 102]))
+                mock_owed = patches.enter_context(patch.object(
+                    services_qualification, "attacher_envoi", return_value={"rappel": "owed"}))
                 for cm in (
                     patch.object(se, "_connecteur", return_value=_Conn()),
                     patch.object(se, "_proposition", return_value=prop),
@@ -659,8 +665,11 @@ class TestSendPathsCloseBurst(unittest.TestCase):
                 res = se.cmd_envoyer(con, {"proposition": 7, "preflight": "PF-1", "simuler": simuler}, _ctx())
             if simuler:
                 mock_close.assert_not_called()
+                mock_owed.assert_not_called()
             else:
                 mock_close.assert_called_once_with(con, ANY, 10, 103, 55, 7, NOW)
+                mock_owed.assert_called_once()
+                self.assertEqual(sortie.traduire(res)["deferred_qualification"], {"reminder": "owed"})
                 self.assertEqual(sortie.traduire(res)["closed_burst_messages"], [101, 102])
 
     def test_mail_reply_closes_burst_on_success_not_on_dry_run(self):
@@ -704,6 +713,8 @@ class TestSendPathsCloseBurst(unittest.TestCase):
             con = _FakeCon()
             with contextlib.ExitStack() as patches:
                 mock_close = patches.enter_context(patch.object(se, "clore_rafale_envoi", return_value=[201, 202]))
+                mock_owed = patches.enter_context(patch.object(
+                    services_qualification, "attacher_envoi", return_value={"rappel": "owed"}))
                 for cm in (
                     patch.object(sm, "_message_mail", return_value=(msg, canal)),
                     patch.object(sm, "_connecteur_pour", return_value=(_MailConn(), "m365", None)),
@@ -743,8 +754,11 @@ class TestSendPathsCloseBurst(unittest.TestCase):
                 res = sm.cmd_mail(con, args, _ctx(), "repondre")
             if simuler:
                 mock_close.assert_not_called()
+                mock_owed.assert_not_called()
             else:
                 mock_close.assert_called_once_with(con, ANY, 20, 203, 77, 9, NOW)
+                mock_owed.assert_called_once()
+                self.assertEqual(sortie.traduire(res)["deferred_qualification"], {"reminder": "owed"})
                 self.assertEqual(sortie.traduire(res)["closed_burst_messages"], [201, 202])
 
 

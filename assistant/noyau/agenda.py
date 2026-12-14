@@ -173,6 +173,124 @@ def suite_changement(mouvement, proche, niveau, par_regle):
     return "wake" if proche else "checkpoint"
 
 
+# --- calendar dedup: one reschedule, one wake-up (visum#320)
+FENETRE_DEDUP_AGENDA_MINUTES = 120
+
+
+def extraire_ical(texte):
+    """iCalendar text -> {"ical_uid", "type_message_reunion"} (pure). RFC 5545 unfolding first
+    (`\\r?\\n[ \\t]` removed); `UID` only inside a `VEVENT` and outside any `VALARM`;
+    `METHOD` `REQUEST` -> `"request"`, `CANCEL` -> `"cancel"`, anything else None.
+    Never a fallback on a subject: no `UID` line, no identifier."""
+    if isinstance(texte, bytes):
+        texte = texte.decode("utf-8", "replace")
+    if not texte:
+        return {"ical_uid": None, "type_message_reunion": None}
+    deplie = re.sub(r"\r?\n[ \t]", "", str(texte))
+    uid, methode, dans_vevent, dans_valarm = None, None, False, False
+    for ligne in re.split(r"\r\n|\n|\r", deplie):
+        s = ligne.strip()
+        haut = s.upper()
+        if haut == "BEGIN:VEVENT":
+            dans_vevent, dans_valarm = True, False
+            continue
+        if haut == "END:VEVENT":
+            dans_vevent = dans_valarm = False
+            continue
+        if haut == "BEGIN:VALARM":
+            dans_valarm = dans_vevent
+            continue
+        if haut == "END:VALARM":
+            dans_valarm = False
+            continue
+        if dans_valarm or ":" not in s:
+            continue
+        nom = s.split(":", 1)[0].split(";", 1)[0].strip().upper()
+        valeur = s.split(":", 1)[1].strip()
+        if nom == "METHOD" and methode is None:
+            methode = {"REQUEST": "request", "CANCEL": "cancel"}.get(valeur.upper())
+        elif nom == "UID" and dans_vevent and uid is None and valeur:
+            uid = valeur
+    return {"ical_uid": uid, "type_message_reunion": methode}
+
+
+def identifiants_evenement(ical_uid=None, evenement_ref=None):
+    """Deterministic identifiers of one event (pure): a set of `("ical_uid", uid)` /
+    `("event_id", ref)` pairs, blank values dropped."""
+    sortie = set()
+    if ical_uid and str(ical_uid).strip():
+        sortie.add(("ical_uid", str(ical_uid).strip()))
+    if evenement_ref and str(evenement_ref).strip():
+        sortie.add(("event_id", str(evenement_ref).strip()))
+    return sortie
+
+
+def _paires_identifiants(valeur):
+    if isinstance(valeur, Mapping):
+        return identifiants_evenement(valeur.get("ical_uid"), valeur.get("evenement_ref"))
+    sortie = set()
+    for paire in valeur or ():
+        try:
+            type_, val = paire
+        except (TypeError, ValueError):
+            continue
+        if type_ and val:
+            sortie.add((str(type_), str(val).strip()))
+    return sortie
+
+
+def correspond_evenement(candidat_ids, candidat_le, existants, fenetre_min=FENETRE_DEDUP_AGENDA_MINUTES):
+    """Message id of the exact, not-yet-paired match for a candidate event (pure), else None.
+    `candidat_ids`: pairs from `identifiants_evenement` (or an `ical_uid`/`evenement_ref` dict);
+    `candidat_le`: the candidate's received/modified time (UTC ISO). `existants`: mappings
+    `{"message_id", "identifiants", "recu_le", "apparie"}` (aliases `id`/`ids` accepted) or
+    `(message_id, identifiants, recu_le[, apparie])` tuples. A match shares at least one
+    identifier and lies within `fenetre_min` minutes; the closest wins, then the smallest id."""
+    candidat = _paires_identifiants(candidat_ids)
+    if not candidat or not candidat_le:
+        return None
+    try:
+        candidat_dt = temps.analyser(candidat_le)
+    except Exception:
+        return None
+    meilleurs = []
+    for e in existants or ():
+        if isinstance(e, Mapping):
+            mid = e.get("message_id", e.get("id"))
+            ids = _paires_identifiants(e.get("identifiants", e.get("ids")))
+            le = e.get("recu_le") or e.get("le") or e.get("date")
+            apparie = bool(e.get("apparie") or e.get("paired"))
+        else:
+            try:
+                mid, brut, le = e[0], e[1], e[2]
+                apparie = bool(e[3]) if len(e) > 3 else False
+            except (TypeError, IndexError, KeyError):
+                continue
+            ids = _paires_identifiants(brut)
+        if mid is None or apparie or not ids or not (ids & candidat):
+            continue
+        try:
+            ecart = abs((candidat_dt - temps.analyser(le)).total_seconds()) / 60.0
+        except Exception:
+            continue
+        if ecart <= fenetre_min:
+            try:
+                mid = int(mid)
+            except (TypeError, ValueError):
+                pass
+            meilleurs.append((ecart, mid))
+    if not meilleurs:
+        return None
+    meilleurs.sort(key=lambda x: (x[0], x[1] if isinstance(x[1], int) else 0, str(x[1])))
+    return meilleurs[0][1]
+
+
+def raison_doublon_agenda(message_id):
+    """Stable closure reason code naming the calendar message that covers a duplicate invite
+    mail (pure, never translated): `covered_by_calendar_event #<id>`."""
+    return "covered_by_calendar_event #%d" % int(message_id)
+
+
 def plage_claire(debut, fin):
     """`2026-12-11 14:00-15:00`, local time (pure)."""
     d, f = temps.vers_local(debut), temps.vers_local(fin)

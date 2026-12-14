@@ -17,6 +17,13 @@ Formats rendus (dicts JSON-sérialisables) :
                "destinataires":[{"nom","mail","role":"to|cc"}]  (mails seulement ; absent pour un chat),
                "classe_source": "primary" | "other"  (classement de la source : onglet Gmail, inferenceClassification
                Microsoft 365 ; absent ou None quand la source n'en a pas : chats, IMAP),
+               "ical_uid" (optional: the iCalendar UID of a meeting invite mail, from its inline
+               text/calendar part or from the linked Graph event; None or absent otherwise),
+               "evenement_ref" (optional: the connector's event id linked to a meeting invite mail;
+               None or absent otherwise),
+               "type_message_reunion": "request" | "cancel" | None  (optional: a meeting invite or
+               cancellation mail as classified by the source; None for an ordinary mail, a human
+               reply and a meeting answer),
                "mentionne_titulaire": True | False | None  (chats et canaux : le message nomme-t-il le titulaire, lui et non
                « tout le canal » ? absent ou None = la source ne le dit pas, visum#175),
                +: "images":[{"id","nom","type","taille"}]  (images collées, sans contenu téléchargé ;
