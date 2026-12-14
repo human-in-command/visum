@@ -22,8 +22,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/visum-overview-diagram.png" alt="Visum reads your messages and remembers who people are, what was said, how you write, and what you allow. Your AI agent asks and drafts; Visum sends with your visa." width="100%">
+  <img src="docs/assets/visum-architecture.png" alt="Your AI agent runs Visum. Visum and its SQLite file are on your machine; Visum reads Microsoft 365 and Gmail, and sends with your visa." width="100%">
 </p>
+
+<p align="center"><em>No open port, no AI model inside — your agent calls <code>visum --json</code>, while Visum and its single SQLite file stay on your machine.</em></p>
 
 ---
 

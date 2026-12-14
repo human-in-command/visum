@@ -35,7 +35,7 @@
   "isAccessibleForFree": true,
   "image": "https://human-in-command.github.io/visum/assets/share.png",
   "sameAs": "https://github.com/human-in-command/visum",
-  "author": {"@type": "Organization", "name": "Human in Command", "url": "https://github.com/human-in-command"}
+  "author": {"@type": "Organization", "name": "Human in Command", "url": "https://human-in-command.github.io/"}
 }
 </script>
 <script>
@@ -87,6 +87,13 @@ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.documentEleme
     <li class="ag"><div class="let"><small>Mail, Elena, client</small><p>“We have a question on clause 4.”</p><p class="r">For Hannah.</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V60C150 84 160 92 184 92H272"/><image href="assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><image href="assets/ring.webp" x="242" y="62" width="60" height="60"/><path class="th" pathLength="1" d="M150 0V60"/><circle class="dot" cx="272" cy="92" r="4.5"/></svg><h3>hand over</h3><p>Someone already handles it. Your agent hands it over, with what was said.</p></li>
   </ul>
 </div></section>
+
+<section class="dark" id="architecture"><div class="wrap">
+  <div class="sh"><h2>On your machine, <em>under your rules.</em></h2><p>Your AI agent calls <code>visum --json</code>. Visum and its SQLite file stay local — no open port, no AI model inside, no third-party mail SaaS.</p></div>
+  <img class="arch" src="assets/visum-architecture.png" alt="Your AI agent runs Visum. Visum and its SQLite file are on your machine; Visum reads Microsoft 365 and Gmail, and sends with your visa." width="2560" height="1412" decoding="async">
+</div></section>
+
+<div class="fade d2l" aria-hidden="true"></div>
 
 <section id="day"><div class="wrap">
   <div class="sh"><h2>Ask your agent <em>where things stand.</em></h2><p>Visum finds what was said. Your agent answers.</p></div>
@@ -163,6 +170,8 @@ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.documentEleme
   </div>
 </div></section>
 
+<div class="fade l2d" aria-hidden="true"></div>
+
 <section id="visa" class="dark"><div class="wrap">
   <div class="sh"><h2>What you saw <em>is what leaves.</em></h2><p>In Latin, <i lang="la">visum</i> means “it has been seen”. Between your OK and the sending, Visum checks again.</p></div>
   <ul class="checks">
@@ -182,6 +191,8 @@ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.documentEleme
     </div>
   </div>
 </div></section>
+
+<div class="fade d2l" aria-hidden="true"></div>
 
 <section id="autonomy"><div class="wrap">
   <div class="two">

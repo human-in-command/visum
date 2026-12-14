@@ -17,7 +17,7 @@
 <meta property="og:image" content="https://human-in-command.github.io/visum/assets/share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Visum knows who said what. Nothing leaves without you. Visum answers, speaks up, holds.">
+<meta property="og:image:alt" content="Visum connaît vos échanges. Rien ne part sans vous. Visum répond, prévient, retient.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Visum — Rien ne part sans vous">
 <meta name="twitter:description" content="Visum est le visa de vos échanges. Avant d’écrire, votre agent IA lui demande qui sont les gens et ce qui s’est dit. Avant d’envoyer, votre agent demande votre accord.">
@@ -35,7 +35,7 @@
   "isAccessibleForFree": true,
   "image": "https://human-in-command.github.io/visum/assets/share.png",
   "sameAs": "https://github.com/human-in-command/visum",
-  "author": {"@type": "Organization", "name": "Human in Command", "url": "https://github.com/human-in-command"}
+  "author": {"@type": "Organization", "name": "Human in Command", "url": "https://human-in-command.github.io/"}
 }
 </script>
 <script>
@@ -85,6 +85,13 @@ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.documentEleme
     <li class="ag"><div class="let"><small>Mail, Elena, cliente</small><p>« La clause 4 nous pose question. »</p><p class="r">Pour Hannah.</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V60C150 84 160 92 184 92H272"/><image href="../assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><image href="../assets/ring.webp" x="242" y="62" width="60" height="60"/><path class="th" pathLength="1" d="M150 0V60"/><circle class="dot" cx="272" cy="92" r="4.5"/></svg><h3>passer la main</h3><p>Quelqu’un s’en occupe déjà. Votre agent lui confie le sujet, avec vos échanges.</p></li>
   </ul>
 </div></section>
+
+<section class="dark" id="architecture"><div class="wrap">
+  <div class="sh"><h2>Sur votre machine, <em>sous vos règles.</em></h2><p>Votre agent IA appelle <code>visum --json</code>. Visum et son fichier SQLite restent en local — aucun port ouvert, aucun modèle d’IA dedans, aucun SaaS mail tiers.</p></div>
+  <img class="arch" src="../assets/visum-architecture-fr.png" alt="Votre agent IA lance Visum. Visum et son fichier SQLite sont sur votre machine ; Visum lit Microsoft 365 et Gmail, et envoie avec votre visa." width="2560" height="1412" decoding="async">
+</div></section>
+
+<div class="fade d2l" aria-hidden="true"></div>
 
 <section id="day"><div class="wrap">
   <div class="sh"><h2>Demandez à votre agent <em>où vous en êtes.</em></h2><p>Visum retrouve ce qui s’est dit. Votre agent vous répond.</p></div>
@@ -161,6 +168,8 @@ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.documentEleme
   </div>
 </div></section>
 
+<div class="fade l2d" aria-hidden="true"></div>
+
 <section id="visa" class="dark"><div class="wrap">
   <div class="sh"><h2>Ce que vous avez vu <em>est ce qui part.</em></h2><p>En latin, <i lang="la">visum</i> veut dire « cela a été vu ». Entre votre accord et l’envoi, Visum vérifie encore.</p></div>
   <ul class="checks">
@@ -180,6 +189,8 @@ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.documentEleme
     </div>
   </div>
 </div></section>
+
+<div class="fade d2l" aria-hidden="true"></div>
 
 <section id="autonomy"><div class="wrap">
   <div class="two">

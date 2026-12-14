@@ -1,20 +1,28 @@
 # Visum
 
-> Visum knows who said what. Nothing leaves without you. It is a command-line tool that links an AI agent to its owner's mail, Teams and calendar. Before writing, the agent asks Visum who people are, what was said and how the owner writes to them. Before sending, the agent needs the owner's OK, or a permission the owner has given for replies to one contact on one topic. Emails always need an OK.
+> Visum knows who said what. Nothing leaves without you. It is a local command-line tool (`visum --json`) that links an AI agent to its owner's mail, Teams and calendar. Before writing, the agent asks Visum who people are, what was said and how the owner writes to them. Before sending, the agent needs the owner's OK, or a mandate the owner has granted for replies to one contact on one topic. Emails always need an OK.
 
-- Visum contains no AI model: the agent reads and writes; Visum remembers and checks.
-- It answers three everyday questions: "What do I have left?" (`visum brief --today`), "Where are we with this client?" (`visum brief --about NAME`), "Get me ready for the meeting" (`visum brief --meeting ID`).
-- It wakes the agent when a message matters, by the rules the owner has set.
-- Works with Microsoft 365 and Gmail, and with any agent that can run a command: Claude Code, Codex, Gemini, Cursor, GitHub Copilot.
-- The exchanges it remembers are kept in one file on the owner's machine (Linux, macOS, Windows). Free software, GNU AGPL-3.0.
+- Zero embedded AI, zero open port, zero third-party mail SaaS: your agent reads and drafts; Visum remembers in one local SQLite file and enforces boundaries in code (`exit 3`) inside the configurable platform rather than in prompts.
+- Local zero-LLM anti-AI-tone check compares each draft's structure against your own sent messages before it reaches you.
+- Answers three everyday questions: "What do I have left?" (`visum brief --today`), "Where are we with this client?" (`visum brief --about NAME`), "Get me ready for the meeting" (`visum brief --meeting ID`).
+- Wakes the agent when a message matters, by the rules the owner has set.
+- Works with Microsoft 365, Google / Gmail & Calendar, and standard IMAP / SMTP (draft-first by default), and with any CLI-capable agent: Claude Code, Codex, Gemini, Cursor, GitHub Copilot, and local models (Ollama, vLLM).
+- Runs locally on Linux, macOS and Windows (standalone binary or Python 3.12+ standard library). Free software, GNU AGPL-3.0.
 - To try it without an account: `visum demo`.
 
 ## Links
 
 - [Home page](https://human-in-command.github.io/visum/): what it does, in pictures ([in French](https://human-in-command.github.io/visum/fr/))
 - [Source and issues](https://github.com/human-in-command/visum)
-- [README](https://github.com/human-in-command/visum/blob/main/README.md): install, demo, how it works
-- [Getting started](https://github.com/human-in-command/visum/blob/main/GETTING_STARTED.md): connect an account
+- [README](https://github.com/human-in-command/visum/blob/main/README.md): overview, 30-second demo, and code-enforced guardrails
+- [Install](https://github.com/human-in-command/visum/blob/main/INSTALL.md): standalone binaries, Python, Docker, and account setup
+- [Getting started](https://github.com/human-in-command/visum/blob/main/GETTING_STARTED.md): demo walkthrough, onboarding, and earned autonomy
+- [How it works](https://github.com/human-in-command/visum/blob/main/docs/HOW_IT_WORKS.md): pre-flight sequence, SQLite memory, hybrid local search, and architecture
+- [Security](https://github.com/human-in-command/visum/blob/main/SECURITY.md): two-tier threat model, hardcoded guardrails, and vulnerability reporting
 - [Skill file](https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md): instructions for an agent
 - [Command reference](https://github.com/human-in-command/visum/blob/main/docs/REFERENCE.md)
 - [Error codes](https://github.com/human-in-command/visum/blob/main/docs/ERRORS.md)
+
+## Related
+
+- [Human in Command](https://human-in-command.github.io/): open-source tools where humans stay in command of AI workflows
