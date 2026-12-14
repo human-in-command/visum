@@ -24,6 +24,7 @@ INTEGRES = {"m365": "assistant.connecteurs.m365.connecteur",
             "imap": "assistant.connecteurs.imap.connecteur",
             "sms_gateway": "assistant.connecteurs.sms_gateway",
             "whatsapp": "assistant.connecteurs.whatsapp",
+            "gmessages": "assistant.connecteurs.gmessages",
             "demo": "assistant.connecteurs.demo.connecteur"}
 
 _cibles = dict(INTEGRES)      # nom -> chemin de module (texte) ou module / objet déjà chargé

@@ -2188,6 +2188,8 @@
   "msg.services_etat.th_section_clos_sans_reponse": "Closed without a reply",
   "msg.services_etat.th_message": "message #{id} {titre}",
   "msg.services_etat.th_section_qualification_differee": "deferred qualifications",
+  "msg.services_etat.th_source_read": "read at source",
+  "msg.services_etat.th_source_unread": "unread at source",
   "msg.services_vues.collected": "Collected: {sources}",
   "msg.services_vues.section_agenda": "Meetings today",
   "msg.services_vues.section_points": "Open points",
@@ -2316,5 +2318,14 @@
   "msg.whatsapp.invalid_target": "invalid WhatsApp target {cible!r}",
   "msg.whatsapp.pairing_needed": "WhatsApp device is not paired: run `{prog} connection --connector whatsapp`",
   "msg.whatsapp.pairing_failed": "WhatsApp pairing failed: {detail}",
-  "msg.whatsapp.attachment_not_found": "WhatsApp attachment {id} not found"
+  "msg.whatsapp.attachment_not_found": "WhatsApp attachment {id} not found",
+  "msg.gmessages.settings_missing": "Google Messages settings missing ({cles}): configure them with `{prog} connection --settings --connector gmessages`",
+  "msg.gmessages.send_disabled": "direct Google Messages sending is disabled: only the owner enables it (`ENVOI=direct` via `{prog} connection --settings --connector gmessages`)",
+  "msg.gmessages.unsupported": "this operation is not supported by Google Messages",
+  "msg.gmessages.call_send": "send Google Messages message to {cible}",
+  "msg.gmessages.invalid_target": "invalid Google Messages target {cible!r}",
+  "msg.gmessages.pairing_needed": "Google Messages bridge session is not paired or has been revoked: refresh cookies (`visum-gmessages-bridge reauth`) or pair on the bridge host (`visum-gmessages-bridge pair`), then check `{prog} connection --state --connector gmessages`",
+  "msg.gmessages.bridge_unavailable": "Google Messages bridge is not ready (state: {state})",
+  "msg.gmessages.attachment_not_found": "Google Messages attachment {id} not found",
+  "msg.gmessages.send_pending": "Google Messages send accepted as pending without a confirmed message id (HTTP {statut}): check on the phone before settling"
 }

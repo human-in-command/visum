@@ -2188,6 +2188,8 @@
   "msg.services_etat.th_section_clos_sans_reponse": "Rangé, mais sans réponse",
   "msg.services_etat.th_message": "message #{id} {titre}",
   "msg.services_etat.th_section_qualification_differee": "qualifications différées",
+  "msg.services_etat.th_source_read": "lu à la source",
+  "msg.services_etat.th_source_unread": "non lu à la source",
   "msg.services_vues.collected": "Collecté : {sources}",
   "msg.services_vues.section_agenda": "Réunions du jour",
   "msg.services_vues.section_points": "Points ouverts",
@@ -2316,5 +2318,14 @@
   "msg.whatsapp.invalid_target": "cible WhatsApp invalide {cible!r}",
   "msg.whatsapp.pairing_needed": "l'appareil WhatsApp n'est pas appairé : lancer `{prog} connection --connector whatsapp`",
   "msg.whatsapp.pairing_failed": "échec de l'appairage WhatsApp : {detail}",
-  "msg.whatsapp.attachment_not_found": "pièce jointe WhatsApp {id} introuvable"
+  "msg.whatsapp.attachment_not_found": "pièce jointe WhatsApp {id} introuvable",
+  "msg.gmessages.settings_missing": "réglages Google Messages manquants ({cles}) : les enregistrer avec `{prog} connection --settings --connector gmessages`",
+  "msg.gmessages.send_disabled": "l'envoi direct Google Messages est fermé : seul le titulaire l'ouvre (`ENVOI=direct` via `{prog} connection --settings --connector gmessages`)",
+  "msg.gmessages.unsupported": "cette opération n'est pas prise en charge par Google Messages",
+  "msg.gmessages.call_send": "envoyer un message Google Messages à {cible}",
+  "msg.gmessages.invalid_target": "cible Google Messages invalide {cible!r}",
+  "msg.gmessages.pairing_needed": "la session du pont Google Messages n'est pas appairée ou a été révoquée : renouveler les cookies (`visum-gmessages-bridge reauth`) ou appairer sur l'hôte du pont (`visum-gmessages-bridge pair`), puis vérifier `{prog} connection --state --connector gmessages`",
+  "msg.gmessages.bridge_unavailable": "le pont Google Messages n'est pas prêt (état : {state})",
+  "msg.gmessages.attachment_not_found": "pièce jointe Google Messages {id} introuvable",
+  "msg.gmessages.send_pending": "envoi Google Messages accepté en attente sans identifiant confirmé (HTTP {statut}) : vérifier sur le téléphone avant de trancher"
 }

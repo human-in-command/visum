@@ -188,11 +188,38 @@ def mode_message(con, m, canal=None, matrice=None):
         return None
 
 
+def _lus_source_messages(con, message_ids):
+    """`{message_id: bool}` from `lien` (`type='lu_source'`), empty when none stored."""
+    ids = sorted({int(i) for i in (message_ids or ()) if i is not None})
+    if not ids:
+        return {}
+    lignes = depot.tous(con, "SELECT objet_id, valeur FROM lien WHERE objet_table='message' AND type='lu_source' "
+                             "AND objet_id IN (%s) ORDER BY id" % ",".join("?" * len(ids)), ids)
+    return {r["objet_id"]: (r["valeur"] == "1") for r in lignes}
+
+
+def _non_lus_source_canaux(con, canal_ids):
+    """`{canal_id: bool}` from `lien` (`type='non_lu_source'`), empty when none stored."""
+    ids = sorted({int(i) for i in (canal_ids or ()) if i is not None})
+    if not ids:
+        return {}
+    lignes = depot.tous(con, "SELECT objet_id, valeur FROM lien WHERE objet_table='canal' AND type='non_lu_source' "
+                             "AND objet_id IN (%s) ORDER BY id" % ",".join("?" * len(ids)), ids)
+    return {r["objet_id"]: (r["valeur"] == "1") for r in lignes}
+
+
 def _messages_resumes(con, lignes, canaux=None):
     canaux = canaux or _canaux(con)
     matrice = depot.matrice_a(con, depot.maintenant())
-    return [dict(resume_message(m, canaux.get(m["canal_id"]), mode_message(con, m, canaux.get(m["canal_id"]), matrice)),
-                 **_regle(con, m)) for m in lignes]
+    lus = _lus_source_messages(con, [m["id"] for m in lignes])
+    sortie = []
+    for m in lignes:
+        r = dict(resume_message(m, canaux.get(m["canal_id"]), mode_message(con, m, canaux.get(m["canal_id"]), matrice)),
+                 **_regle(con, m))
+        if m["id"] in lus:
+            r["source_read"] = lus[m["id"]]
+        sortie.append(r)
+    return sortie
 
 
 def _regle(con, m):
@@ -882,6 +909,10 @@ def texte_a_traiter(donnees, maintenant):
             if x.get("a_confirmer"):
                 note = (note + " · " if note else "") + i18n.t("msg.services_etat.th_plus_to_confirm",
                                                                n=len(x["a_confirmer"]))
+            if "source_unread" in x:
+                marque_lu = i18n.t("msg.services_etat.th_source_unread" if x["source_unread"]
+                                   else "msg.services_etat.th_source_read")
+                note = (note + " · " if note else "") + marque_lu
             lignes.append(" %s #%-6s %s %s %s %s  %s" % (
                 "!" if x["urgence"] == "immediate" else " ", x["conversation"], _cellule(x["titre"], 28),
                 _cellule(_type_court(x["canal_type"]), 7), _cellule(_quand_paris(x["derniere_reception_paris"],
@@ -970,10 +1001,16 @@ def a_traiter(con, args, ctx):
         sortie = vue_conversations(paires, canaux, limite, maintenant, tous=bool(args.get("tous")),
                                    dossiers=depot.tous(con, SQL_DOSSIERS_ATTENTE))
         from . import services_brouillon
-        for c in (x for v in sortie.values() if isinstance(v, list) for x in v if x.get("a_valider")):
-            notes = services_brouillon.notes_de(con, c["conversation"])
-            if notes:
-                c["a_noter"] = notes
+        convs_sortie = [x for v in sortie.values() if isinstance(v, list)
+                        for x in v if isinstance(x, dict) and "conversation" in x]
+        non_lus = _non_lus_source_canaux(con, [c["conversation"] for c in convs_sortie])
+        for c in convs_sortie:
+            if c["conversation"] in non_lus:
+                c["source_unread"] = non_lus[c["conversation"]]
+            if c.get("a_valider"):
+                notes = services_brouillon.notes_de(con, c["conversation"])
+                if notes:
+                    c["a_noter"] = notes
     suites = services_suite.vue(con, maintenant)
     if suites:
         sortie["suites"] = suites
@@ -1081,6 +1118,9 @@ def message_voir(con, args, ctx):
     if sans_texte(m["corps_texte"]):
         sortie["sans_texte"] = i18n.m("msg.services_etat.no_text_stored")
     sortie["source_class"] = m.get("source_class")
+    lus = _lus_source_messages(con, [m["id"]])
+    if m["id"] in lus:
+        sortie["source_read"] = lus[m["id"]]
     from . import services_echos
     echo = services_echos.originaux(con, [m]).get(m["id"]) if canal and canal["type"] == "conversation_mail" else None
     if echo:            # visum#69 : ce mail de notification reprend un message de chat déjà collecté
@@ -1122,11 +1162,14 @@ def _relire(con, ctx, m, canal):
     c, compte = connecteurs.source_du_canal(con, ctx.conf, canal)
     with connecteurs.avec_compte(compte):
         brut = _message_source(con, ctx, c, m, canal)
-    return {"objet": brut.get("objet"), "auteur": brut.get("auteur_nom"), "recu_paris": p(brut.get("recu_le")),
-            "corps_texte": brut.get("corps_texte"), "pieces": brut.get("pieces") or [],
-            "images": brut.get("images") or [], "destinataires": brut.get("destinataires"),
-            "identique": meme_corps(m["corps_texte"], brut.get("corps_texte")),
-            "sans_texte": i18n.m("msg.services_etat.no_text_source") if sans_texte(brut.get("corps_texte")) else None}
+    retour = {"objet": brut.get("objet"), "auteur": brut.get("auteur_nom"), "recu_paris": p(brut.get("recu_le")),
+              "corps_texte": brut.get("corps_texte"), "pieces": brut.get("pieces") or [],
+              "images": brut.get("images") or [], "destinataires": brut.get("destinataires"),
+              "identique": meme_corps(m["corps_texte"], brut.get("corps_texte")),
+              "sans_texte": i18n.m("msg.services_etat.no_text_source") if sans_texte(brut.get("corps_texte")) else None}
+    if brut.get("lu") is not None:
+        retour["source_read"] = bool(brut["lu"])
+    return retour
 
 
 def _message_source(con, ctx, c, m, canal):
@@ -1401,6 +1444,9 @@ def contexte_message(con, args, ctx):
     suj = depot.un(con, "SELECT * FROM sujet WHERE id=?", (m["sujet_id"],)) if m["sujet_id"] else None
     resume = resume_message(m, canal, mode_message(con, m, canal))
     resume.pop("apercu", None)                               # the whole text follows
+    lus = _lus_source_messages(con, [m["id"]])
+    if m["id"] in lus:
+        resume["source_read"] = lus[m["id"]]
     sortie = {
         "message": dict(resume, **corps_lisible(con, m, canal), **_regle(con, m), **_non_listees(con, m)),
         "discussion_recente": discussion_recente(con, m, 10),

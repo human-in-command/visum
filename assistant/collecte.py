@@ -557,6 +557,78 @@ def couvert_par_mandat_auto(con, lot, canal_id, canal_type, pid):
 # Canaux, événements, messages
 # ======================================================================
 
+def _poser_lien_unique(con, objet_table, objet_id, systeme, type_, valeur):
+    """Stores or updates a single metadata link in `lien` (no schema migration, no duplicate)."""
+    r = depot.un(con, "SELECT id, valeur FROM lien WHERE objet_table=? AND objet_id=? AND systeme=? AND type=? "
+                      "ORDER BY id DESC LIMIT 1", (objet_table, objet_id, systeme, type_))
+    if r is None:
+        depot.inserer(con, "lien", {"objet_table": objet_table, "objet_id": objet_id, "systeme": systeme,
+                                    "type": type_, "valeur": str(valeur)})
+    elif r["valeur"] != str(valeur):
+        con.execute("UPDATE lien SET valeur=? WHERE id=?", (str(valeur), r["id"]))
+
+
+def _appliquer_etats_lecture(con, lot, resultat):
+    """Updates source read/unread metadata links (`non_lu_source` on channels, `lu_source` on messages)
+    without closing any message (reading at the source is a fact, never an automatic closure).
+
+    Supports both conversation-level updates (`{"canal_ref", "non_lu", "dernier_message_ref"}`)
+    and message-level updates (`{"canal_ref", "ref_message", "lu"}`).
+    """
+    etats = resultat.get("etats_lecture") or ()
+    if not etats:
+        return
+    systeme = lot["systeme"]
+    compte_id = lot.get("compte_id")
+    for item in etats:
+        if not isinstance(item, dict):
+            continue
+        ref = item.get("canal_ref")
+        if not ref:
+            continue
+        if compte_id is not None:
+            row = depot.un(con, "SELECT id FROM canal WHERE systeme=? AND compte_id=? AND ref_externe=?",
+                           (systeme, compte_id, ref))
+            if row is None:
+                row = depot.un(con, "SELECT id FROM canal WHERE systeme=? AND compte_id IS NULL AND ref_externe=?",
+                               (systeme, ref))
+        else:
+            row = depot.un(con, "SELECT id FROM canal WHERE systeme=? AND ref_externe=? ORDER BY id LIMIT 1",
+                           (systeme, ref))
+        if row is None:
+            continue
+        cid = row["id"]
+        if "ref_message" in item and isinstance(item.get("lu"), bool):
+            cible = depot.un(con, "SELECT id, recu_le FROM message WHERE canal_id=? AND ref_message=? AND de_titulaire=0",
+                             (cid, item["ref_message"]))
+            if cible is None:
+                continue
+            if item["lu"]:
+                for msg in depot.tous(con, "SELECT id FROM message WHERE canal_id=? AND de_titulaire=0 AND recu_le<=?",
+                                      (cid, cible["recu_le"])):
+                    _poser_lien_unique(con, "message", msg["id"], systeme, "lu_source", "1")
+            else:
+                _poser_lien_unique(con, "message", cible["id"], systeme, "lu_source", "0")
+            continue
+        non_lu = item.get("non_lu")
+        if not isinstance(non_lu, bool):
+            continue
+        _poser_lien_unique(con, "canal", cid, systeme, "non_lu_source", "1" if non_lu else "0")
+        if not non_lu:
+            for msg in depot.tous(con, "SELECT id FROM message WHERE canal_id=? AND de_titulaire=0", (cid,)):
+                _poser_lien_unique(con, "message", msg["id"], systeme, "lu_source", "1")
+        else:
+            dernier_ref = item.get("dernier_message_ref")
+            cible = (depot.un(con, "SELECT id FROM message WHERE canal_id=? AND ref_message=? AND de_titulaire=0",
+                              (cid, dernier_ref))
+                     if dernier_ref else None)
+            if cible is None:
+                cible = depot.un(con, "SELECT id FROM message WHERE canal_id=? AND de_titulaire=0 "
+                                      "ORDER BY recu_le DESC, id DESC LIMIT 1", (cid,))
+            if cible is not None:
+                _poser_lien_unique(con, "message", cible["id"], systeme, "lu_source", "0")
+
+
 def _canal(con, lot, ref, c, now):
     """(canal_id, type) : le crée (avec ses liens) ou le met à jour (titre) ; membres vus enregistrés."""
     if ref in lot["canaux"]:
@@ -590,6 +662,8 @@ def _canal(con, lot, ref, c, now):
     lot["canaux"][ref] = (row["id"], row["type"])
     if c:
         rattacher_membres(con, lot, row["id"], c.get("membres") or [], now, row["type"])
+        if isinstance(c.get("non_lu"), bool):
+            _poser_lien_unique(con, "canal", row["id"], systeme, "non_lu_source", "1" if c["non_lu"] else "0")
     return lot["canaux"][ref]
 
 
@@ -1071,6 +1145,8 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
         depot.inserer(con, "piece", {"message_id": mid, "ref_piece": img.get("id"), "nom": img.get("nom"),
                                      "type": img.get("type"), "taille": img.get("taille"), "genre": "image"})
     depot.lier(con, "message", mid, lot["systeme"], "message_id", gid)
+    if m.get("lu") is not None:
+        _poser_lien_unique(con, "message", mid, lot["systeme"], "lu_source", "1" if m["lu"] else "0")
     ids_mail = ag_pur.identifiants_evenement(m.get("ical_uid"), m.get("evenement_ref"))     # visum#320
     if m.get("destinataires"):
         enregistrer_destinataires(con, lot, mid, m["destinataires"], now, creer=de_titulaire and canal_type == "conversation_mail",
@@ -1359,6 +1435,8 @@ def ecrire_resultat(con, lot, resultat, now, sections_amorce):
         compte["reactions"] = r
         if r["clos"]:       # un message « pris en compte » par une réaction du titulaire ne réveille pas
             infos = [i for i in infos if i.get("id") not in set(r["clos"])]
+    if resultat.get("etats_lecture"):
+        _sous_savepoint(con, lot, "lu", lambda: _appliquer_etats_lecture(con, lot, resultat))
     lot["touches"] = {cid for cid, _ in lot["canaux"].values()}
     return infos, compte
 

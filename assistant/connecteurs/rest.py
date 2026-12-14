@@ -166,10 +166,12 @@ def _classer_statut(statut, cible, ecriture, entetes=None):
 
 
 def requete(methode, url, *, auth, entetes=None, corps=None, ecriture=False,
-            delai=DELAI_DEFAUT, max_octets=MAX_OCTETS_DEFAUT, binaire=False, opener=None):
+            delai=DELAI_DEFAUT, max_octets=MAX_OCTETS_DEFAUT, binaire=False, opener=None,
+            avec_entetes=False):
     """Exécute UNE requête HTTP (sans redirection, sans proxy, sans rejeu).
 
-    Rend `(statut, donnees)` (JSON décodé, ou `bytes` si `binaire=True`).
+    Rend `(statut, donnees)` (JSON décodé, ou `bytes` si `binaire=True`), ou
+    `(statut, donnees, entetes_bas)` si `avec_entetes=True`.
     Sur `ecriture=True` : 4xx, 3xx, connexion refusée, DNS, certificat TLS → `ErreurConnecteur` (certain) ;
     timeout, coupure réseau, 5xx, réponse 2xx illisible ou tronquée → `ErreurEnvoiIncertain`.
     """
@@ -235,13 +237,15 @@ def requete(methode, url, *, auth, entetes=None, corps=None, ecriture=False,
                                        statut=statut)
         raise ErreurConnecteur(i18n.t("msg.rest.response_too_large", max=int(max_octets)), statut=statut)
 
+    entetes_bas = {str(k).lower(): str(v) for k, v in (rep_entetes or {}).items()}
     if binaire:
-        return statut, brut
+        return (statut, brut, entetes_bas) if avec_entetes else (statut, brut)
 
     if not brut or not brut.strip():
-        return statut, {}
+        return (statut, {}, entetes_bas) if avec_entetes else (statut, {})
     try:
-        return statut, json.loads(brut.decode("utf-8"))
+        decode = json.loads(brut.decode("utf-8"))
+        return (statut, decode, entetes_bas) if avec_entetes else (statut, decode)
     except (UnicodeDecodeError, ValueError) as e:
         if ecriture:
             raise ErreurEnvoiIncertain(i18n.t("msg.rest.write_reply_unreadable", statut=statut, cible=cible),

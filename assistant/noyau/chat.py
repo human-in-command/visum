@@ -68,10 +68,10 @@ def cible_connecteur(identites):
 
 
 def cible_messagerie(identites, prefixe):
-    """Qui joindre sur un connecteur de messagerie téléphonique (`prefixe`: `'sms'` ou `'wa'`), depuis les identités
-    en cours de la personne ([{type, valeur}]). Pur.
+    """Qui joindre sur un connecteur de messagerie téléphonique (`prefixe`: `'sms'`, `'wa'` ou `'gm'`), depuis les
+    identités en cours de la personne ([{type, valeur}]). Pur.
 
-    - `sms` : un unique numéro `telephone` normalisé E.164.
+    - `sms`, `gm` : un unique numéro `telephone` normalisé E.164 (un premier message 1-à-1 cible le numéro).
     - `wa` : un unique `messagerie_id` commençant par `wa:`, sinon `<chiffres>@s.whatsapp.net` depuis un unique
       `telephone`.
     - Plusieurs valeurs ou aucune : refus explicite, jamais deviné.
@@ -87,9 +87,9 @@ def cible_messagerie(identites, prefixe):
     sortie = {"utilisateur": None, "par": None, "compte_id": None, "mail": None,
               "telephone": tels[0] if len(tels) == 1 else None, "ref_externe": None,
               "avertissement": None, "refus": None}
-    if pref == "sms":
+    if pref in ("sms", "gm"):
         if len(tels) == 1:
-            sortie.update(utilisateur=tels[0], par="telephone", ref_externe="sms:" + tels[0])
+            sortie.update(utilisateur=tels[0], par="telephone", ref_externe="%s:%s" % (pref, tels[0]))
         elif len(tels) > 1:
             sortie["refus"] = i18n.t("msg.chat.several_phones")
         else:

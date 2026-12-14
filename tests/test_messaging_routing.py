@@ -12,7 +12,7 @@ from unittest.mock import patch
 from assistant import cli, coffre, config, connecteurs, erreurs, i18n
 from assistant import services_chat, services_envoi as se, services_preflight as sp
 from assistant.cli import Contexte
-from assistant.connecteurs import base, registre, sms_gateway as stub_sms, whatsapp as stub_wa
+from assistant.connecteurs import base, gmessages as stub_gm, registre, sms_gateway as stub_sms, whatsapp as stub_wa
 from assistant.erreurs import ErreurExterne, Refus
 from assistant.noyau import chat, depot, telephone
 
@@ -108,6 +108,22 @@ class TestCibleMessagerieEtChoixCompte(unittest.TestCase):
         # Nothing -> refusal
         self.assertIsNotNone(chat.cible_messagerie([], "wa")["refus"])
 
+    def test_cible_messagerie_gmessages(self):
+        c = chat.cible_messagerie([{"type": "telephone", "valeur": "+33639980102"}], "gm")
+        self.assertEqual((c["utilisateur"], c["par"], c["ref_externe"], c["refus"]),
+                         ("+33639980102", "telephone", "gm:+33639980102", None))
+        # Missing phone -> refusal (even with gm: or mail)
+        c_vide = chat.cible_messagerie([{"type": "mail", "valeur": "nadia@example.test"}], "gm")
+        self.assertIsNone(c_vide["utilisateur"])
+        self.assertIsNotNone(c_vide["refus"])
+        # Multiple phones -> refusal
+        c_dup = chat.cible_messagerie([
+            {"type": "telephone", "valeur": "+33639980102"},
+            {"type": "telephone", "valeur": "+33639980103"},
+        ], "gm")
+        self.assertIsNone(c_dup["utilisateur"])
+        self.assertIsNotNone(c_dup["refus"])
+
     def test_wa_ne_rentre_jamais_dans_cible_connecteur(self):
         c = chat.cible_connecteur([
             {"type": "messagerie_id", "valeur": "wa:33639980102@s.whatsapp.net"},
@@ -145,6 +161,7 @@ class TestStubsEtCoffre(unittest.TestCase):
         for nom, mod, pref, tmax in (
             ("sms_gateway", stub_sms, "sms", 1600),
             ("whatsapp", stub_wa, "wa", 4096),
+            ("gmessages", stub_gm, "gm", 4096),
         ):
             self.assertIn(nom, registre.INTEGRES)
             self.assertIn(nom, coffre.PROVIDERS)
@@ -152,19 +169,23 @@ class TestStubsEtCoffre(unittest.TestCase):
             self.assertEqual(base.manque_au_contrat(mod), [])
             self.assertEqual((mod.NOM, mod.PREFIXE, mod.ENVOI_PAR_CANAL, mod.TEXTE_BRUT, mod.TEXTE_MAX),
                              (nom, pref, True, True, tmax))
-        # sms_gateway (#325) et whatsapp (#326) sont des connecteurs réels : contrat tenu,
-        # droits sans réglages = invalide (plus de boucle bouchon).
+        # sms_gateway (#325), whatsapp (#326) et gmessages (#345) sont des connecteurs réels :
+        # contrat tenu, droits sans réglages = invalide (plus de boucle bouchon).
         self.assertTrue(stub_sms.CHATS)
         self.assertTrue(stub_wa.CHATS)
+        self.assertTrue(stub_gm.CHATS)
         ancien = coffre._source["con"]
         coffre.lier({})
         self.addCleanup(coffre.lier, ancien)
         self.assertIs(stub_sms.droits()["valide"], False)
         self.assertIs(stub_wa.droits()["valide"], False)
+        self.assertIs(stub_gm.droits()["valide"], False)
         self.assertEqual(coffre.CLES_APP["sms_gateway"],
                          ("SMS_GATEWAY_URL", "SMS_GATEWAY_USER", "SMS_GATEWAY_PASSWORD", "SMS_GATEWAY_PHONE", "ENVOI"))
         self.assertEqual(coffre.CLES_APP["whatsapp"],
                          ("WHATSAPP_URL", "WHATSAPP_USER", "WHATSAPP_PASSWORD", "WHATSAPP_DEVICE", "WHATSAPP_PHONE", "ENVOI"))
+        self.assertEqual(coffre.CLES_APP["gmessages"],
+                         ("GMESSAGES_URL", "GMESSAGES_TOKEN", "GMESSAGES_PHONE", "ENVOI"))
 
 
 class TestRoutageEtEnvoiMultiComptes(unittest.TestCase):

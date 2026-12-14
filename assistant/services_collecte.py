@@ -454,10 +454,32 @@ def cmd_historique(con, args, ctx):
     if args.get("personne"):
         from .services_memoire import resoudre_personne
         o["personne_id"] = resoudre_personne(con, args["personne"], ctx)["id"]
-    connecteur = _connecteur()
-    if not hasattr(connecteur, "page_mails"):        # 
-        raise ErreurExterne(i18n.t("msg.services_collecte.no_history_backfill", connecteur=registre.systeme()))
-    return historique.executer(con, ctx, connecteur, o, progression=bool(args.get("progression")))
+    from . import connecteurs as conn_mod
+    filtre_explicite = any(args.get(k) for k in ("compte", "connecteur", "espace", "categorie", "outil"))
+    cpt_cfg = None
+    if filtre_explicite:
+        prov, cpt_cfg = conn_mod.compte_de_objet(con, ctx.conf if ctx is not None else None, args=args)
+        connecteur = registre.charger(prov)
+        if cpt_cfg and cpt_cfg.get("slug"):
+            o["compte_slug"] = cpt_cfg["slug"]
+    else:
+        connecteur = _connecteur()
+    sys_nom = getattr(connecteur, "NOM", None) or registre.systeme()
+    a_chats = callable(getattr(connecteur, "lister_chats_historique", None)) and callable(
+        getattr(connecteur, "page_messages_chat", None))
+    a_mails = callable(getattr(connecteur, "page_mails", None))
+    if not (a_chats or a_mails) or (args.get("seulement") == "mails" and not a_mails) or (
+            args.get("seulement") == "chats" and not a_chats):
+        raise ErreurExterne(i18n.t("msg.services_collecte.no_history_backfill", connecteur=sys_nom))
+    if not a_mails:
+        o["mails"] = False
+    if not a_chats:
+        o["chats"] = False
+    if ctx is not None and ctx.conf is not None and not o["a_sec"]:
+        with depot.transaction(con):
+            conn_mod.synchroniser_base(con, ctx.conf)
+    with conn_mod.avec_compte(cpt_cfg):
+        return historique.executer(con, ctx, connecteur, o, progression=bool(args.get("progression")))
 
 
 def cmd_sauvegarder(con, args, ctx):
@@ -626,7 +648,8 @@ COMMANDES = [
               ("--a-sec", {"action": "store_true", "help": "dry run: read and count, write nothing"}),
               ("--pause", {"type": float, "help": "seconds between two Graph calls (default %.2f)" % historique.PAUSE_DEFAUT_S}),
               ("--progression", {"action": "store_true", "help": "emit one JSON progress line on stderr every 30s"}),
-              ("--etat", {"action": "store_true", "help": "read-only: sources by state, counts, last update"})],
+              ("--etat", {"action": "store_true", "help": "read-only: sources by state, counts, last update"}),
+              *_FILTRES_COLLECTE],
      "fn": cmd_historique},
     {"nom": "sauvegarder", "aide": "consistent database backup (keeps the last 5 backups, and the first one of each of the last 7 days)",
      "args": [("--dossier", {"help": "default: sauvegardes/ next to the database"}),

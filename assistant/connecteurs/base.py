@@ -73,7 +73,7 @@ ce que le connecteur sait faire (absent = la commande qui en a besoin le dit, `r
                                                                    (`connecteurs.source_du_canal` + `avec_compte`)
     TEXTE_BRUT = True                                              envoi en texte brut (`html=False`), images refusées
     TEXTE_MAX = int                                                limite de caractères du texte marqué (remplace Teams)
-    PREFIXE = "sms" | "wa"                                         préfixe d'identifiant messagerie et de `ref_externe`
+    PREFIXE = "sms" | "wa" | "gm"                                  préfixe d'identifiant messagerie et de `ref_externe`
     appels_prevus(cible) -> [dict]                                 appels prévus affichés par `--dry-run`
 
 Fonctions du contrat (voir `m365/connecteur.py` pour la documentation détaillée) :

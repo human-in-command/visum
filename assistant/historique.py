@@ -27,7 +27,7 @@ from .connecteurs import registre
 from . import collecte, i18n, plateforme
 from . import sortie as sortie_noms
 from .erreurs import ErreurExterne, ErreurUsage
-from .noyau import depot, temps
+from .noyau import depot, telephone as telephone_mod, temps
 
 SYSTEME = "historique"
 RAISON = "historique"
@@ -90,8 +90,29 @@ def cle_chat(ref):
     return "chat:" + ref
 
 
+def _suite_reutilisable(valeur):
+    """An opaque pagination cursor (not an expiring http(s) nextLink URL) can be resumed directly."""
+    s = str(valeur or "").strip()
+    if not s or s.startswith(("http://", "https://")):
+        return None
+    return s
+
+
+def _plus_ancien_borne(a, b):
+    """Older of two timestamps (monotonic cursor progress: never moves forward on resume). Pure."""
+    if not a:
+        return b
+    if not b:
+        return a
+    try:
+        return a if temps.analyser(a) <= temps.analyser(b) else b
+    except (ValueError, TypeError):
+        return a
+
+
 def decision_reprise(curseur, reprendre, debut_iso):
-    """Que faire d'une source ? -> {"action": "faire"|"reprendre"|"sauter", "avant": date brute|None, "raison"}.
+    """Que faire d'une source ? -> {"action": "faire"|"reprendre"|"sauter", "avant": date brute|None, "raison"}
+    (+ `"suite"` when an opaque non-URL pagination cursor was saved).
     Sans `reprendre` : on repart du haut (rejeu, idempotent). Avec : un curseur `fait` qui couvre la fenêtre est sauté ;
     `fait` mais sur une fenêtre plus courte (on élargit) ou `en_cours` : on reprend sous le plus ancien déjà lu ;
     `illisible` (403) : sauté."""
@@ -103,8 +124,13 @@ def decision_reprise(curseur, reprendre, debut_iso):
                 "illisible": True}
     if etat == "fait" and curseur.get("debut") and temps.analyser(curseur["debut"]) <= temps.analyser(debut_iso):
         return {"action": "sauter", "avant": None, "raison": i18n.t("msg.historique.resume_already_done")}
-    if curseur.get("plus_ancien"):
-        return {"action": "reprendre", "avant": curseur["plus_ancien"], "raison": i18n.t("msg.historique.resume_resume_below_oldest")}
+    suite = _suite_reutilisable(curseur.get("suite"))
+    if curseur.get("plus_ancien") or suite:
+        rep = {"action": "reprendre", "avant": curseur.get("plus_ancien"),
+               "raison": i18n.t("msg.historique.resume_resume_below_oldest")}
+        if suite:
+            rep["suite"] = suite
+        return rep
     return {"action": "faire", "avant": None, "raison": i18n.t("msg.historique.resume_cursor_without_position")}
 
 
@@ -116,10 +142,17 @@ def chat_dans_fenetre(apercu_iso, debut_iso):
 
 
 def chat_concerne(canal, identites):
-    """Le chat a-t-il pour membre l'une de ces identités ({"aad":set,"mail":set(minuscules)}) ? Par identité seulement."""
-    aads, mails = set(identites.get("aad") or ()), {x.lower() for x in identites.get("mail") or ()}
+    """Le chat a-t-il pour membre l'une de ces identités (`aad`, `mail`, `telephone`, `messagerie_id`) ? Par identité seulement."""
+    aads = set(identites.get("aad") or ())
+    mails = {x.lower() for x in identites.get("mail") or ()}
+    tels = {t for x in identites.get("telephone") or () for t in (telephone_mod.essayer(x),) if t}
+    mids = {str(x).strip().lower() for x in identites.get("messagerie_id") or () if str(x or "").strip()}
     for m in canal.get("membres") or []:
         if (m.get("compte_id") and m["compte_id"] in aads) or (m.get("mail") and m["mail"].lower() in mails):
+            return True
+        if tels and m.get("telephone") and telephone_mod.essayer(m["telephone"]) in tels:
+            return True
+        if mids and m.get("messagerie_id") and str(m["messagerie_id"]).strip().lower() in mids:
             return True
     return False
 
@@ -228,9 +261,9 @@ def _borne_collecte(con, connecteur, curseurs, derniere_passe, src):
 
 
 def _derniere_passe(con, systeme):
-    """Début de la dernière passe de mails réussie (couverture d'un curseur d'avant `mails_reprise`)."""
-    r = depot.un(con, "SELECT MAX(debut) AS d FROM passe WHERE connecteur=? AND mode<>'a_sec' AND fin IS NOT NULL "
-                      "AND (erreurs IS NULL OR erreurs NOT LIKE 'ECHEC%')", (systeme,))
+    """Début de la dernière passe réussie (complète, mails ou `:teams`), pour la borne après amorçage vide."""
+    r = depot.un(con, "SELECT MAX(debut) AS d FROM passe WHERE connecteur IN (?, ?) AND mode<>'a_sec' AND fin IS NOT NULL "
+                      "AND (erreurs IS NULL OR erreurs NOT LIKE 'ECHEC%')", (systeme, systeme + ":teams"))
     return r["d"] if r else None
 
 
@@ -321,12 +354,18 @@ class _Progres:
 
 
 def _identites_personne(con, personne_id):
-    ident = {"aad": set(), "mail": set()}
+    ident = {"aad": set(), "mail": set(), "telephone": set(), "messagerie_id": set()}
     for i in depot.tous(con, "SELECT type, valeur FROM identite WHERE personne_id=? AND valide_au IS NULL", (personne_id,)):
         if i["type"] == "compte_id":
             ident["aad"].add(i["valeur"])
         elif i["type"] == "mail":
             ident["mail"].add(i["valeur"].lower())
+        elif i["type"] == "telephone":
+            tel = telephone_mod.essayer(i["valeur"])
+            if tel:
+                ident["telephone"].add(tel)
+        elif i["type"] == "messagerie_id" and str(i["valeur"] or "").strip():
+            ident["messagerie_id"].add(str(i["valeur"]).strip().lower())
     return ident
 
 
@@ -385,7 +424,7 @@ def executer(con, ctx, connecteur, options=None, horloge=time.monotonic, dormir=
         # --- sources ---
         sources = []
         chats = []
-        if veut_chats:
+        if veut_chats and callable(getattr(connecteur, "lister_chats_historique", None)):
             liste, err = appeler(connecteur.lister_chats_historique)
             if err is not None:
                 rapport["erreur_liste_chats"] = "%s" % type(err).__name__
@@ -408,21 +447,32 @@ def executer(con, ctx, connecteur, options=None, horloge=time.monotonic, dormir=
                 rapport["sources"]["hors_fenetre"] += 1
                 continue
             sources.append({"cle": cle_chat(c["canal"]["ref"]), "genre": "chat", "canal": c["canal"]})
-        if veut_mails and not refs_chat and not o.get("personne_id"):
+        if veut_mails and callable(getattr(connecteur, "page_mails", None)) and not refs_chat and not o.get("personne_id"):
             for cle, dossier in SOURCES_MAILS:
                 sources.append({"cle": cle, "genre": "mails", "dossier_mail": dossier})
         rapport["sources"]["total"] = len(sources)
         # lu AVANT les pages : une collecte qui avance pendant le rattrapage ne fait que rendre cette borne plus prudente
-        systeme = registre.systeme()
-        curseurs = collecte.lire_curseurs(con, systeme, collecte.compte_actif(con, ctx.conf, systeme))
+        systeme = getattr(connecteur, "NOM", None) or registre.systeme()
+        compte_id_cur = None
+        if o.get("compte_slug"):
+            ligne_cpt = depot.un(con, "SELECT id, espace_id FROM compte WHERE slug=?", (o["compte_slug"],))
+            if ligne_cpt:
+                compte_id_cur = ligne_cpt["id"]
+                compte_id, espace_id = ligne_cpt["id"], ligne_cpt["espace_id"]
+            else:
+                compte_id, espace_id = collecte.compte_lu(con, ctx.conf, systeme)
+        else:
+            compte_id, espace_id = collecte.compte_lu(con, ctx.conf, systeme)
+        curseurs = collecte.lire_curseurs(con, systeme, compte_id_cur if compte_id_cur is not None
+                                          else collecte.compte_actif(con, ctx.conf, systeme))
         derniere_passe = _derniere_passe(con, systeme)
         for src in sources:
             src["borne"] = _borne_collecte(con, connecteur, curseurs, derniere_passe, src)
             src["cle"] = cle_bornee(src["cle"], jusqu_a)
 
-        compte_id, espace_id = collecte.compte_lu(con, ctx.conf, systeme)
         lot = collecte._nouveau_lot(con, systeme, now, None, compte_id=compte_id, espace_id=espace_id)
         lot["adresses_titulaire"] = collecte.adresses_titulaire(connecteur)
+        lot["telephones_titulaire"] = collecte.telephones_titulaire(connecteur)
         lot["ids_envoi"] = {r["ref_message"] for r in depot.tous(
             con, "SELECT ref_message FROM envoi WHERE ref_message IS NOT NULL")}
         lot["ecritures"] = collecte.lire_journal_ecritures()
@@ -432,7 +482,7 @@ def executer(con, ctx, connecteur, options=None, horloge=time.monotonic, dormir=
                 return lot
             # à sec : rien ne survit à l'annulation
             neuf = collecte._nouveau_lot(con, systeme, now, None, compte_id=compte_id, espace_id=espace_id)
-            neuf.update({k: lot[k] for k in ("adresses_titulaire", "ids_envoi", "ecritures")})
+            neuf.update({k: lot[k] for k in ("adresses_titulaire", "telephones_titulaire", "ids_envoi", "ecritures")})
             return neuf
 
         for src in sources:
@@ -445,7 +495,7 @@ def executer(con, ctx, connecteur, options=None, horloge=time.monotonic, dormir=
                 if dec.get("illisible"):
                     rapport["sources"]["illisibles_403"] += 1
                 continue
-            avant, suite = dec["avant"] or jusqu_a, None
+            avant, suite = dec["avant"] or jusqu_a, dec.get("suite")
             ancien = (lire_curseur(con, cle) or {}) if dec["action"] == "reprendre" else {}
             lus, inseres = ancien.get("lus", 0), ancien.get("inseres", 0)
             fini, echec, illisible = False, False, False
@@ -481,11 +531,17 @@ def executer(con, ctx, connecteur, options=None, horloge=time.monotonic, dormir=
                     terminee = page_terminee(page.get("plus_ancien"), debut, page.get("suite"), avant)
                 lus += len(msgs)
                 p_lot = lot_pour_page()
+                plus_ancien_suivant = _plus_ancien_borne(page.get("plus_ancien"), avant)
+                suite_sauvee = (_suite_reutilisable(suite) if (terminee and ecartes)
+                                else _suite_reutilisable(page.get("suite")))
                 try:
                     c = _ecrire_page(con, p_lot, now, canaux, gardes, cle,
-                                     lambda cpt, terminee=terminee, lus=lus, inseres=inseres, page=page, avant=avant: {
+                                     lambda cpt, terminee=terminee, lus=lus, inseres=inseres,
+                                     plus_ancien_suivant=plus_ancien_suivant, suite_sauvee=suite_sauvee: {
                                          "etat": "fait" if terminee else "en_cours",
-                                         "plus_ancien": page.get("plus_ancien") or avant, "debut": debut, "lus": lus,
+                                         "plus_ancien": plus_ancien_suivant,
+                                         **({"suite": suite_sauvee} if suite_sauvee else {}),
+                                         "debut": debut, "lus": lus,
                                          "inseres": inseres + cpt["inseres"], "maj": now}, a_sec)
                 except Exception as e:             # l'écriture de la page a échoué : source en échec, on continue
                     rapport["messages"]["erreurs"] += len(gardes)
@@ -498,7 +554,7 @@ def executer(con, ctx, connecteur, options=None, horloge=time.monotonic, dormir=
                 rapport["destinataires_ajoutes"] += c["destinataires"]
                 rapport["personnes_creees"] += c["personnes_creees"]
                 etat["echecs"] = 0
-                avant, suite, fini = page.get("plus_ancien") or avant, page.get("suite"), terminee
+                avant, suite, fini = plus_ancien_suivant, page.get("suite"), terminee
                 prog.emettre(rapport)
             if etat["stop"] == "budget" or (etat["stop"] == "limite_429"):
                 break

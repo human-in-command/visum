@@ -388,6 +388,7 @@ The default connector is the provider of the first `[compte.*]`, else `[connecte
 - **IMAP / SMTP** (`imap`): standard mailboxes, draft-only by default. **Not tested on a real mailbox yet.** See [`docs/IMAP_CONNECTOR.md`](IMAP_CONNECTOR.md).
 - **SMS Gateway** (`sms_gateway`): SMS and MMS through a self-hosted Android SMS gateway (`CHATS`, `ENVOI_PAR_CANAL`, plain text). See [`docs/SMS_CONNECTOR.md`](SMS_CONNECTOR.md).
 - **WhatsApp** (`whatsapp`): chats and plain-text messages through a self-hosted GOWA bridge (`CHATS`, `ENVOI_PAR_CANAL`, `TEXTE_BRUT`); direct sending closed until `ENVOI=direct`. See [`docs/WHATSAPP_CONNECTOR.md`](WHATSAPP_CONNECTOR.md).
+- **Google Messages** (`gmessages`): SMS, MMS, and RCS chats with read/unread state, messages sent from the phone, and bounded history backfill through a self-hosted loopback bridge (`CHATS`, `ENVOI_PAR_CANAL`, `TEXTE_BRUT`); direct sending closed until `ENVOI=direct`. See [`docs/GMESSAGES_CONNECTOR.md`](GMESSAGES_CONNECTOR.md).
 - **Demo** (`demo`): the trial database of `visum demo` only; calls nothing, sends nothing.
 - **Several accounts and connectors in one instance**: one database and one `assistant.ini`, with `[espace.<slug>]` (category, hours, pause with `actif = 0`) and `[compte.<slug>]` (`espace`, `provider`, `identifiant`, `envoi_mode`). Collection passes every active account with per-account error isolation; `--space`, `--category`, `--account`, `--tool` and `--connector` filter it. An operation on an existing object (reply, attachment, event) goes to the account that holds it. A single-connector configuration (`[connecteur] module = m365|gmail`) is still read.
 - **The account a row comes from** (visum#135): every channel, event and send keeps its account, and the links of a message or a send carry the system of its channel. A calendar read outside a pass, a new meeting and `collection history` record the account too, and the hot-chat loop follows the checkpoint schedule of the account it reads. `collection backfill-accounts` corrects older rows from their channel (`corrected`; `--apply` writes, each change kept in `historique`): a recorded account is never replaced, and a row whose account is not certain stays empty (`without_account`).
@@ -444,6 +445,7 @@ assistant/connecteurs/gmail/   auth, connexion (OAuth PKCE), api, agenda, analys
 assistant/connecteurs/imap/    auth, analyse (pure), connecteur
 assistant/connecteurs/sms_gateway/  SMS gateway connector (auth, analyse (pure), connecteur)
 assistant/connecteurs/whatsapp/     WhatsApp (GOWA) connector (auth, analyse (pure), connecteur)
+assistant/connecteurs/gmessages/    Google Messages connector (auth, analyse (pure), connecteur)
 assistant/connecteurs/demo/    trial-database connector (`visum demo`): calls nothing, sends nothing
 assistant/                     cli.py, collecte.py, historique.py, pont.py, notification.py,
                                paroles.py, sauvegarde.py, plateforme.py, embeddings.py,

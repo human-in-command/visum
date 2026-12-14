@@ -909,7 +909,7 @@ aucun connecteur n'est le cœur. Hors de `connecteurs/<nom>/`, aucun module n'en
 tout passe par `connecteurs/registre.py` et `connecteurs/__init__.py`.
 
 - **Connecteurs livrés** : `m365` (Teams 1-à-1, groupes et chat de notes ; mails Outlook ; agenda), `gmail` (mails Gmail et
-  agendas Google), `imap` (IMAP / SMTP standard, **pas encore testé sur une vraie boîte**), `sms_gateway` (SMS/MMS via passerelle Android auto-hébergée), `whatsapp` (chats WhatsApp via pont GOWA auto-hébergé), `demo` (base d'essai seulement). Un autre connecteur : le chemin d'un module
+  agendas Google), `imap` (IMAP / SMTP standard, **pas encore testé sur une vraie boîte**), `sms_gateway` (SMS/MMS via passerelle Android auto-hébergée), `whatsapp` (chats WhatsApp via pont GOWA auto-hébergé), `gmessages` (SMS/MMS/RCS via pont Google Messages local, voir [CONNECTEUR_GMESSAGES.md](CONNECTEUR_GMESSAGES.md)), `demo` (base d'essai seulement). Un autre connecteur : le chemin d'un module
   qui tient le contrat (`connecteurs/base.py`) et porte son `NOM`.
 - **Plusieurs comptes et connecteurs dans une même instance** : une seule base et un seul `assistant.ini`, avec des
   `[espace.<slug>]` (catégorie, créneau, pause `actif = 0`) et des `[compte.<slug>]` (`espace`, `provider`, `identifiant`,
