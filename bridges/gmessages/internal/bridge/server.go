@@ -282,7 +282,7 @@ func (s *Server) writeMethodNotAllowed(rt *responseTracker, allow string) {
 
 func (s *Server) handleHealth(rt *responseTracker) {
 	st := s.backend.Status()
-	healthStatus := "disconnected"
+	var healthStatus string
 	switch st.State {
 	case "connected":
 		healthStatus = "ready"

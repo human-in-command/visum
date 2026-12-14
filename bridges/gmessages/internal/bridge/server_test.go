@@ -408,16 +408,13 @@ func TestSendIdempotencyEchoPendingAndFailureClassification(t *testing.T) {
 		Type:              gmproto.ConversationType_RCS,
 	})
 	fb.sendMsgFn = func(_ context.Context, req *gmproto.SendMessageRequest) (*gmproto.SendMessageResponse, error) {
-		go func() {
-			time.Sleep(5 * time.Millisecond)
-			fb.pushEcho(&gmproto.Message{
-				MessageID:      "9001",
-				ConversationID: req.GetConversationID(),
-				TmpID:          req.GetTmpID(),
-				Timestamp:      time.Date(2026, 12, 14, 21, 30, 0, 0, time.UTC).UnixMicro(),
-				MessageStatus:  &gmproto.MessageStatus{Status: gmproto.MessageStatusType_OUTGOING_COMPLETE},
-			})
-		}()
+		fb.pushEcho(&gmproto.Message{
+			MessageID:      "9001",
+			ConversationID: req.GetConversationID(),
+			TmpID:          req.GetTmpID(),
+			Timestamp:      time.Date(2026, 12, 14, 21, 30, 0, 0, time.UTC).UnixMicro(),
+			MessageStatus:  &gmproto.MessageStatus{Status: gmproto.MessageStatusType_OUTGOING_COMPLETE},
+		})
 		return &gmproto.SendMessageResponse{Status: gmproto.SendMessageResponse_SUCCESS}, nil
 	}
 
