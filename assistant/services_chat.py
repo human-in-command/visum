@@ -24,7 +24,7 @@ import json
 import sqlite3
 
 from .connecteurs import registre
-from . import i18n, notification, paroles, services_brief, services_envoi as se, services_preflight as sp, services_regles as sr, services_style as ss
+from . import i18n, notification, paroles, services_brief, services_envoi as se, services_memory_prompts, services_preflight as sp, services_regles as sr, services_style as ss
 from . import services_qualification
 from .erreurs import ErreurExterne, ErreurUsage, Refus
 from .noyau import chat as ch, contenu, depot, mail as mailpur, preflight as pfl, regles, tone
@@ -714,4 +714,8 @@ def envoyer(con, args, ctx):
         resume["controle_images"] = controle_images
     if differee:
         resume["qualification_differee"] = differee
+    resume.update(services_brief._essayer(ctx, "memory_prompts", lambda: services_memory_prompts.pour_envoi(
+        con, ctx, canal=canal, message=None, preflight=ligne_pf,
+        destinataires_ids=[x["id"] for x in personnes],
+        exclure_non_qualifies=bool((resume.get("qualification_differee") or {}).get("contacts"))), {}))
     return resume
