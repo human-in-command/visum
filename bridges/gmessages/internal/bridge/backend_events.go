@@ -80,9 +80,8 @@ func isFatalListenCredentialError(err error) bool {
 }
 
 func (b *LiveBackend) handleUserAlert(evt *gmproto.UserAlertEvent, now time.Time) {
-	alert := evt.GetAlertType()
-	switch {
-	case alert == gmproto.AlertType_BROWSER_ACTIVE:
+	switch evt.GetAlertType() {
+	case gmproto.AlertType_BROWSER_ACTIVE:
 		b.mu.Lock()
 		b.lastEventAt = now
 		b.browserInactive = false
@@ -91,15 +90,39 @@ func (b *LiveBackend) handleUserAlert(evt *gmproto.UserAlertEvent, now time.Time
 		}
 		b.mu.Unlock()
 		b.logger.Event("browser_active", "")
-	case alert == gmproto.AlertType_BROWSER_INACTIVE ||
-		alert == gmproto.AlertType_BROWSER_INACTIVE_FROM_TIMEOUT ||
-		alert == gmproto.AlertType_BROWSER_INACTIVE_FROM_INACTIVITY:
+	case gmproto.AlertType_BROWSER_INACTIVE,
+		gmproto.AlertType_BROWSER_INACTIVE_FROM_TIMEOUT,
+		gmproto.AlertType_BROWSER_INACTIVE_FROM_INACTIVITY:
 		b.mu.Lock()
 		b.lastEventAt = now
 		b.browserInactive = true
 		b.lastErrorCode = "bridge_disconnected"
 		b.mu.Unlock()
 		b.logger.Event("browser_inactive", "bridge_disconnected")
+	case gmproto.AlertType_ALERT_TYPE_UNKNOWN,
+		gmproto.AlertType_MOBILE_DATA_CONNECTION,
+		gmproto.AlertType_MOBILE_WIFI_CONNECTION,
+		gmproto.AlertType_MOBILE_BATTERY_LOW,
+		gmproto.AlertType_MOBILE_BATTERY_RESTORED,
+		gmproto.AlertType_RCS_CONNECTION,
+		gmproto.AlertType_OBSERVER_REGISTERED,
+		gmproto.AlertType_MOBILE_DATABASE_SYNCING,
+		gmproto.AlertType_MOBILE_DATABASE_SYNC_COMPLETE,
+		gmproto.AlertType_MOBILE_DATABASE_SYNC_STARTED,
+		gmproto.AlertType_MOBILE_DATABASE_PARTIAL_SYNC_COMPLETED,
+		gmproto.AlertType_MOBILE_DATABASE_PARTIAL_SYNC_STARTED,
+		gmproto.AlertType_CONTACTS_REFRESH_STARTED,
+		gmproto.AlertType_CONTACTS_REFRESH_COMPLETED,
+		gmproto.AlertType_DISCONNECTED_FROM_SATELLITE,
+		gmproto.AlertType_BR_MESSAGE_RESTORING,
+		gmproto.AlertType_BR_MESSAGE_RESTORE_COMPLETED,
+		gmproto.AlertType_BR_MESSAGE_RESTORE_STARTED,
+		gmproto.AlertType_PUSH_THROTTLING,
+		gmproto.AlertType_PUSH_THROTTLE_STARTED,
+		gmproto.AlertType_PUSH_THROTTLE_ENDED,
+		gmproto.AlertType_PUSH_THROTTLE_STARTED_IN_DARK_LAUNCH,
+		gmproto.AlertType_PUSH_THROTTLE_ENDED_IN_DARK_LAUNCH,
+		gmproto.AlertType_PUSH_THROTTLING_IN_DARK_LAUNCH:
 	}
 }
 
