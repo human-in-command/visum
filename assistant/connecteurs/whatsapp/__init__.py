@@ -1,30 +1,42 @@
-"""Bouchon du connecteur WhatsApp (`whatsapp`) — socle #324 (l'implémentation complète arrive en #326).
+"""WhatsApp connector (`whatsapp`) via a self-hosted GOWA REST bridge.
 
-Tient le contrat `FONCTIONS_CONTRAT` de `connecteurs/base.py` ; chaque appel lève `ErreurConnecteur`.
+The registry loads this package (`registre.INTEGRES["whatsapp"]`), so the full
+`connecteurs/base.py` contract is re-exported here: see `connecteur.py` for the
+transport, `analyse.py` for the pure GOWA payload analysis, `auth.py` for vault
+settings and QR-free pairing, and `docs/WHATSAPP_CONNECTOR.md` for setup. GOWA
+(`aldinokemal/go-whatsapp-web-multidevice`, MIT) runs BESIDE Visum; it is never
+embedded in Visum.
 """
-from ... import i18n
-from ..base import ErreurConnecteur
-
-NOM = "whatsapp"
-LIBELLE = "WhatsApp"
-PREFIXE = "wa"
-ENVOI_PAR_CANAL = True
-TEXTE_BRUT = True
-TEXTE_MAX = 4096
-
-
-def _non_implemente(*_a, **_k):
-    raise ErreurConnecteur(i18n.t("msg.whatsapp.not_implemented"))
-
-
-droits = _non_implemente
-collecter = _non_implemente
-lire_chat = _non_implemente
-lire_mail = _non_implemente
-membres_chat = _non_implemente
-lister_pieces = _non_implemente
-telecharger_piece = _non_implemente
-envoyer_chat = _non_implemente
-envoyer_mail_titulaire = _non_implemente
-envoyer_nouveau_chat = _non_implemente
-connexion = _non_implemente
+from .auth import droits, refus_envoi, connexion, envoi_direct, parametres  # noqa: F401
+from .connecteur import (  # noqa: F401
+    CHATS,
+    ENVOI_PAR_CANAL,
+    LIBELLE,
+    MENTIONS,
+    NOM,
+    PREFIXE,
+    RESEAU_SOCIAL,
+    SOCIAL_NETWORK,
+    TEXTE_BRUT,
+    TEXTE_MAX,
+    appels_prevus,
+    collecter,
+    creer_mail,
+    envoyer_chat,
+    envoyer_mail_titulaire,
+    envoyer_nouveau_chat,
+    envoyer_nouveau_groupe,
+    id_perime,
+    lister_pieces,
+    lire_chat,
+    lire_mail,
+    membres_chat,
+    moi,
+    reagir,
+    repondre_mail,
+    retrouver_mail,
+    telecharger_piece,
+    telecharger_piece_detail,
+    transferer_mail,
+    voie_piece,
+)

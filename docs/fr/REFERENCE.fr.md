@@ -903,7 +903,7 @@ aucun connecteur n'est le cœur. Hors de `connecteurs/<nom>/`, aucun module n'en
 tout passe par `connecteurs/registre.py` et `connecteurs/__init__.py`.
 
 - **Connecteurs livrés** : `m365` (Teams 1-à-1, groupes et chat de notes ; mails Outlook ; agenda), `gmail` (mails Gmail et
-  agendas Google), `imap` (IMAP / SMTP standard, **pas encore testé sur une vraie boîte**), `sms_gateway` (bouchon socle SMS), `whatsapp` (bouchon socle WhatsApp), `demo` (base d'essai seulement). Un autre connecteur : le chemin d'un module
+  agendas Google), `imap` (IMAP / SMTP standard, **pas encore testé sur une vraie boîte**), `sms_gateway` (SMS/MMS via passerelle Android auto-hébergée), `whatsapp` (chats WhatsApp via pont GOWA auto-hébergé), `demo` (base d'essai seulement). Un autre connecteur : le chemin d'un module
   qui tient le contrat (`connecteurs/base.py`) et porte son `NOM`.
 - **Plusieurs comptes et connecteurs dans une même instance** : une seule base et un seul `assistant.ini`, avec des
   `[espace.<slug>]` (catégorie, créneau, pause `actif = 0`) et des `[compte.<slug>]` (`espace`, `provider`, `identifiant`,
@@ -924,7 +924,7 @@ tout passe par `connecteurs/registre.py` et `connecteurs/__init__.py`.
 - **Canaux de parole** (`paroles.enregistrer_canal_parole`) : le pont de contrôle (« fil N msg M ») et le chat de notes
   (`notes <id>`) ; tout autre canal désigne un message du titulaire déjà en base.
 - **Gmail et IMAP** : mode brouillon par défaut (rien ne part tant que l'envoi direct n'est pas posé). Activation et limites :
-  [CONNECTEUR_GMAIL.md](CONNECTEUR_GMAIL.md), [CONNECTEUR_IMAP.md](CONNECTEUR_IMAP.md). Socle téléphonique et bouchons :
+  [CONNECTEUR_GMAIL.md](CONNECTEUR_GMAIL.md), [CONNECTEUR_IMAP.md](CONNECTEUR_IMAP.md). Messagerie téléphonique :
   [CONNECTEUR_SMS.md](CONNECTEUR_SMS.md), [CONNECTEUR_WHATSAPP.md](CONNECTEUR_WHATSAPP.md).
 - **Commandes propres aux connecteurs** : `mail … --draft` (brouillon relu, non envoyé ; mêmes pre-flight et parole ;
   connecteur qui le propose), `mail search` (recherche à la source), `mail thread --message ID` (fil lu à la source), `mail refetch-bodies [--since DATE] [--limit N] [--apply]` (Microsoft 365 : rend leurs lignes et leurs listes aux mails stockés aplatis avant #67 ; lecture seule du champ `body`, cadencée ; à sec par défaut, `--apply` sauvegarde d'abord la base et ne touche jamais un corps dont le contenu a changé à la source), `message refetch-source-class [--account SLUG] [--since DATE] [--limit N] [--apply]` (remplit `source_class` des mails collectés avant #27 sur tous les comptes configurés dont le connecteur le propose, ou un seul avec `--account` ; lecture seule, à sec par défaut).

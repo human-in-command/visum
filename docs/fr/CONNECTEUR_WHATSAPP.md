@@ -1,16 +1,54 @@
 > 🇬🇧 [English version](../WHATSAPP_CONNECTOR.md)
 
-# Connecteur WhatsApp (`whatsapp`)
+# Connecteur WhatsApp (`whatsapp`) via GOWA
 
-> **Socle uniquement (bouchon).** La normalisation E.164 (`assistant/noyau/telephone.py`), le rattachement par numéro, le routage multi-comptes et le client REST partagé (`assistant/connecteurs/rest.py`) sont en place ; le transport complet arrive dans le lot suivant.
+> **Merci, GOWA.** Ce connecteur parle au projet [**aldinokemal/go-whatsapp-web-multidevice** (`GOWA`)](https://github.com/aldinokemal/go-whatsapp-web-multidevice) (MIT), l’API REST WhatsApp open source sur laquelle cette intégration est construite. Tout le travail de protocole WhatsApp est le leur ; Visum ne fait que consommer leur API REST.
 
-Connecte Visum à une passerelle REST **WhatsApp** auto-hébergée en HTTP/HTTPS, en pure bibliothèque standard Python (`assistant/connecteurs/whatsapp/`).
+Connecte Visum à une passerelle WhatsApp auto-hébergée en HTTP/HTTPS, en pure bibliothèque standard Python (`assistant/connecteurs/whatsapp/`), via le client REST partagé (`assistant/connecteurs/rest.py`).
 
-Mêmes garde-fous `preflight` (SHA-256), même parole du titulaire (`--approval`), mêmes mandats et styles. Texte brut uniquement (`TEXTE_BRUT = True`, `TEXTE_MAX = 4096`), images refusées, pas de création de groupe, et **l'envoi direct reste fermé tant que le titulaire ne pose pas `ENVOI=direct`**.
+Ce connecteur est **100 % optionnel** : il se compose librement à côté des comptes Microsoft 365, Gmail, IMAP et SMS, dans la même base Visum et le même `assistant.ini`. **GOWA tourne à côté de Visum, jamais dans Visum** — Visum n’embarque ni démon WhatsApp, ni magasin de médias, ni session d’appairage propre.
 
-## Configuration
+Mêmes garde-fous `preflight` (SHA-256), même parole du titulaire (`--approval`), mêmes mandats et styles. Texte brut uniquement (`TEXTE_BRUT = True`, `TEXTE_MAX = 4096`), pas d’images en ligne, pas de mail, pas de réactions, pas de création de groupe, et **l’envoi direct reste fermé tant que le titulaire ne pose pas `ENVOI=direct`** dans le coffre.
 
-`~/.config/assistant/assistant.ini` :
+## ⚠️ À lire d’abord : un client non officiel, hors des conditions de Meta
+
+GOWA est un **client WhatsApp Web non officiel** (il parle le protocole WhatsApp Web aux serveurs WhatsApp ; il n’est ni construit ni approuvé par Meta). L’utiliser se situe **hors des conditions d’utilisation grand public de Meta** : un numéro appairé par ce biais conserve donc un **risque résiduel de restriction ou de suspension par WhatsApp/Meta** que Visum ne peut pas supprimer. Les atténuations qui dépendent de vous : faire tourner GOWA comme un démon local stable et toujours actif, sur une connexion résidentielle (pas de reconnexions ni d’appairages en rafale, pas de blasts, pas d’automatisation à grande échelle), garder chaque envoi derrière le pre-flight validé par un humain dans Visum, et prévoir le repli sur l’application du téléphone si WhatsApp remet un jour la session en question. Si ce risque n’est pas acceptable pour un numéro, ne l’appairez pas ici.
+
+## Installation pas à pas (humain ou agent IA, sur n’importe quel poste)
+
+### 1. Faire tourner GOWA en local, loopback uniquement
+
+Option A — Docker (fichier compose sur votre propre disque ; épinglez un tag de release depuis la page des releases amont plutôt qu’un tag flottant) :
+
+```yaml
+services:
+  gowa:
+    image: aldinokemal2104/go-whatsapp-web-multidevice:latest
+    container_name: gowa
+    restart: unless-stopped
+    environment:
+      # Dans le conteneur, le serveur doit écouter sur toutes les interfaces pour
+      # que le port publié l’atteigne ; le côté HÔTE ci-dessous reste loopback only.
+      APP_HOST: "0.0.0.0"
+      APP_PORT: "3000"
+      APP_BASIC_AUTH: "visum:<choisissez-un-mot-de-passe>"
+      APP_STATICS_REQUIRE_AUTH: "true"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./gowa-data:/app/storages
+      - ./gowa-statics:/app/statics
+```
+
+Démarrez avec `docker compose up -d`, puis vérifiez la sonde de santé depuis la même machine : `curl -u visum:<choisissez-un-mot-de-passe> http://127.0.0.1:3000/health`. Ne publiez jamais le port GOWA sur un réseau local ni sur Internet : un port joignable signifie que quiconque devine le mot de passe Basic Auth possède votre session WhatsApp. Sur une machine multi-appareils, restreignez-le par pare-feu hôte ou liaison `127.0.0.1`, exactement comme ci-dessus.
+
+Option B — binaire unique : téléchargez un binaire de release depuis le projet amont, puis lancez-le avec `APP_HOST=127.0.0.1`, `APP_PORT=3000`, le même `APP_BASIC_AUTH` et `APP_STATICS_REQUIRE_AUTH=true` dans son environnement. Le raccourci mono-hôte le garde loopback-only par construction. Gardez son répertoire de données sauvegardé comme une base : il contient les clés de session WhatsApp.
+
+Dans les deux cas : **un serveur GOWA par numéro de téléphone** appairé via Visum, un stockage stable sur disque (jamais en mémoire), et les logs de debug éteints en usage normal (GOWA prévient que les traces de debug peuvent contenir des numéros de téléphone).
+
+### 2. Déclarer le compte dans Visum
+
+Dans `~/.config/assistant/assistant.ini` (un numéro de téléphone est nécessaire pour que Visum vous reconnaisse comme titulaire ; voir « Numéros & routage » ci-dessous) :
 
 ```ini
 [general]
@@ -27,26 +65,52 @@ provider = whatsapp
 envoi_mode = brouillon
 ```
 
-Enregistrer les identifiants dans le coffre SQLite (jamais dans `assistant.ini`) :
+### 3. Ranger les réglages de la passerelle dans le coffre (jamais dans `assistant.ini`)
 
 ```bash
 visum connection --settings --connector whatsapp
 ```
 
-Clés admises : `WHATSAPP_URL`, `WHATSAPP_USER`, `WHATSAPP_PASSWORD`, `WHATSAPP_DEVICE`, `WHATSAPP_PHONE`, `ENVOI`. `http://` n'est autorisé que vers loopback (`127.0.0.1`, `localhost`, `::1`), les réseaux privés RFC 1918, `100.64.0.0/10` et `*.ts.net` ; tout hôte public exige `https://`.
+Clés admises, une ligne `CLE=VALEUR` par ligne sur l’entrée standard : `WHATSAPP_URL` (par exemple `http://127.0.0.1:3000`), `WHATSAPP_USER`, `WHATSAPP_PASSWORD`, `WHATSAPP_DEVICE` (l’identifiant du slot d’appareil GOWA, envoyé comme en-tête `X-Device-Id` ; vide si un seul slot GOWA), `WHATSAPP_PHONE` (votre numéro en E.164, par exemple `+33639980102`), et `ENVOI` (`direct` uniquement lorsque vous ouvrez délibérément l’envoi direct ; toute autre valeur garde les envois fermés). `http://` n’est autorisé que vers loopback (`127.0.0.1`, `localhost`, `::1`), les réseaux privés RFC 1918, `100.64.0.0/10` et `*.ts.net` ; tout hôte public exige `https://`. Le connecteur vérifie l’URL avec `rest.verifier_url` (`assistant/connecteurs/rest.py`) avant chaque appel.
 
-## Numéros & routage
+### 4. Appairage par code — pas de scan QR
 
-Rattacher un numéro E.164 à une fiche existante (WhatsApp utilise un identifiant `wa:` unique, sinon `<chiffres>@s.whatsapp.net` depuis un numéro unique) :
+```bash
+visum connection --connector whatsapp
+```
+
+Visum demande à GOWA de démarrer l’appairage par numéro de téléphone pour le slot d’appareil configuré et vous affiche un code d’appairage à usage unique (jamais rangé dans le coffre ni en base). Sur le téléphone : **WhatsApp > Appareils connectés > Connecter un appareil > Connecter avec un numéro de téléphone**, puis saisissez le code. Si l’appareil est déjà appairé, la commande se contente de rapporter l’état connecté au lieu de recommencer. Vérifiez l’état rangé, en lecture seule, avec :
+
+```bash
+visum connection --state --connector whatsapp
+```
+
+Cette vue d’état montre les *noms* des réglages, les scopes et si l’envoi est ouvert — jamais le mot de passe, jamais un code d’appairage.
+
+### 5. Rattacher les identités téléphoniques
+
+Rattacher un numéro E.164 à une fiche existante (WhatsApp utilise un identifiant `wa:` connu, sinon `<chiffres>@s.whatsapp.net` depuis un numéro unique) :
 
 ```bash
 visum person identity-add <person> --phone +33639980102
 ```
 
-Pour un premier message 1-à-1, cibler explicitement le compte WhatsApp avec `--account` :
+Faites-le pour vous-même (depuis `WHATSAPP_PHONE`) et pour chaque contact habituel. Pour un premier message 1-à-1, ciblez explicitement le compte WhatsApp avec `--account` :
 
 ```bash
 visum preflight open --action message --recipient <person> --account wa-perso --topic general --commitment no
 visum propose --person <person> --account wa-perso --text "Bonjour" --judgment no --reason "accord titulaire"
 visum send --proposal ID --preflight PF-N
 ```
+
+## Comportement de la collecte et des envois
+
+- **Collecte** : la liste des chats (`GET /chats`), puis, pour chaque chat non ignoré, ses messages (`GET /chat/{chat_jid}/messages`), avec pagination bornée et un curseur par chat. La première passe est un historique clos (`sections_initiales = ["chats"]`) : elle marque chaque chat sans réveiller personne pour d’anciens messages. Un chat en échec avertit et gèle le curseur de CE chat seul ; les autres continuent. Les chats `status@broadcast` et `@newsletter` sont ignorés.
+- **Attribution des auteurs** par JID, jamais par nom affiché. Les suffixes d’appareil (`:4` et suivants) sont retirés. Un numéro de téléphone n’est dérivé que d’un JID `@s.whatsapp.net` ou d’un champ numéro explicite de GOWA. **Les identités `@lid` sont opaques** : un contact connu seulement comme `quelquechose@lid` garde cet identifiant (`wa:quelquechose@lid`) et n’est *jamais* fusionné avec une autre personne sous prétexte d’un même nom poussé (push name) ; rattachez un numéro explicitement (étape 5) pour les relier. Vos propres messages (`is_from_me`) sont marqués comme ceux du titulaire.
+- **Pièces jointes** (images, documents, notes vocales/audio) : collectées comme pièces et téléchargées à la demande (`GET /message/{message_id}/download?phone=<chat_jid>`), avec contrôles de taille avant et après transfert et vérification du chemin de fichier rapporté par le serveur. Les écritures passent toujours par l’écriture sûre de pièces (`rest.ecrire_piece` dans `assistant/connecteurs/rest.py`) : fichiers `0600`, aucun écrasement, extensions interdites refusées.
+- **Envois** : un seul `POST /send/message` par message, avec un `Idempotency-Key` dérivé du pre-flight confirmé ; jamais de rejeu aveugle. Un délai, un `5xx`, ou une réponse `2xx` sans `message_id` est classé incertain (`ErreurEnvoiIncertain`) pour que la réservation d’envoi se verrouille au lieu d’envoyer en double. Les réponses `4xx` sont des échecs certains. L’envoi est refusé net (zéro appel réseau) tant que `ENVOI=direct` n’est pas posé par le titulaire dans le coffre.
+- **Non pris en charge**, refusé de façon classée : les opérations de mail, les réactions et la création de groupe. Les groupes WhatsApp dont vous faites déjà partie sont collectés en lecture ou écrits comme n’importe quel autre chat.
+
+## Numéros & routage
+
+Le routage multi-comptes réutilise les règles téléphoniques partagées (`assistant/noyau/telephone.py`) : le connecteur `whatsapp` annonce `PREFIXE = "wa"`, donc un identifiant de messagerie `wa:` connu gagne, sinon `<chiffres>@s.whatsapp.net` est dérivé du numéro E.164 unique de la personne. Comme la collecte peut faire remonter des expéditeurs `@lid` sans aucun numéro, une telle personne peut tout de même recevoir une *réponse dans le même chat* — mais un nouveau 1-à-1 exige un identifiant `wa:` ou un numéro sur la fiche personne, exactement comme pour le SMS. Une ambiguïté (plusieurs identifiants `wa:`, plusieurs numéros) est un refus, jamais une devinette.
