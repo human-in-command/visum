@@ -61,6 +61,23 @@ def filtrer(regles, moment, contexte, maintenant):
                   and concerne(r, contexte))
 
 
+def est_generale(regle):
+    """A general rule: no target on any axis, so it applies wherever its moment does."""
+    return not any((regle.get("cibles") or {}).values())
+
+
+def separer_generales(regles_avec_moment):
+    """([(rule, moment)] contextual, [ids of the general ones]): the split behind the compact rendering, the order
+    of each side kept."""
+    contextuelles, generales = [], []
+    for r, m in regles_avec_moment:
+        if est_generale(r):
+            generales.append(r["id"])
+        else:
+            contextuelles.append((r, m))
+    return contextuelles, generales
+
+
 # ---------------------------------------------------------------- the readers
 # A rule to sort (carried over by migration 37) has no moment yet: until the agent attaches it, it comes out exactly
 # where the decision or the lesson it was came out.
