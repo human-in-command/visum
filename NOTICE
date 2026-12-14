@@ -12,8 +12,12 @@ See LICENSE for the full license text.
 Core Runtime
 ------------------------------------------------------------------------
 
-The Visum core CLI (`visum` / `assistant`) uses only the Python 3.12+
-standard library and SQLite. It bundles no third-party runtime packages.
+The Python core CLI uses only the Python 3.12+ standard library and
+SQLite. It bundles no third-party runtime packages.
+
+The Go implementation embeds the locale catalogues and uses the
+pure-Go SQLite driver modernc.org/sqlite (BSD-3-Clause), so its binary
+stays static with CGO_ENABLED=0 and bundles that driver.
 
 ------------------------------------------------------------------------
 Optional Local Semantic Search Components (not bundled)

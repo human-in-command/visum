@@ -18,6 +18,8 @@ jobs:
     env:
       # The Go toolchain preinstalled on the runner: nothing is downloaded, and go.mod says which version it must be.
       GOTOOLCHAIN: local
+      # The SQLite driver is pure Go: the binary builds static, with no C toolchain (ADR 0002).
+      CGO_ENABLED: "0"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -30,7 +32,21 @@ jobs:
       - name: Go vet
         run: go vet ./...
 
-      - name: Run Go unit tests
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: latest
+
+      - name: Run Go unit tests (pure Go, no cgo)
+        # The driver tests run here exactly as the shipped binary is built: no cgo at all.
+        env:
+          CGO_ENABLED: "0"
+        run: go test ./...
+
+      - name: Run Go unit tests with the race detector
+        # The race detector needs cgo; the driver and the binary built below do not, and stay at CGO_ENABLED=0.
+        env:
+          CGO_ENABLED: "1"
         run: go test -race ./...
 
       - name: Build the binary and smoke-test it

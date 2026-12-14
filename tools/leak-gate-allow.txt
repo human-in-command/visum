@@ -22,3 +22,8 @@ assistant/connecteurs/gmail/connexion.py	digest
 
 # Microsoft Teams' public no-reply notification sender: the code recognises its mails as echoes of chat messages (visum#69).
 assistant/noyau/echos.py	no-reply@teams.mail.microsoft
+
+# Common English words that are also display names in some owners' contact lists: the Go CI workflow uses them
+# in their plain sense (building the binary, go build).
+.github/workflows/go.yml	build
+.github/workflows/go.yml	Build
