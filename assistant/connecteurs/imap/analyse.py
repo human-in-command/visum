@@ -242,13 +242,17 @@ def analyser_rfc822(ref_message, octets, adresses_titulaire=()):
     }
 
 
-def construire_mime(from_addr, to, cc, objet, corps_html, pieces=(), en_tetes=None):
-    """Construit un message RFC-5322 (`bytes`) multipart/alternative (+ pièces jointes)."""
+def construire_mime(from_addr, to, cc, objet, corps_html, pieces=(), en_tetes=None, bcc=()):
+    """Construit un message RFC-5322 (`bytes`) multipart/alternative (+ pièces jointes). `bcc` : la copie cachée déclarée,
+    en en-tête `Bcc` pour le brouillon et la copie des envoyés ; elle ne part jamais telle quelle par SMTP
+    (`sans_copie_cachee`)."""
     em = email.message.EmailMessage()
     em["From"] = from_addr
     em["To"] = ", ".join(to)
     if cc:
         em["Cc"] = ", ".join(cc)
+    if bcc:
+        em["Bcc"] = ", ".join(bcc)
     em["Subject"] = objet or ""
     em["Date"] = email.utils.formatdate(usegmt=True)
     dom = from_addr.split("@", 1)[1] if "@" in (from_addr or "") else "visum.local"
@@ -271,6 +275,25 @@ def construire_mime(from_addr, to, cc, objet, corps_html, pieces=(), en_tetes=No
             filename=p["nom"],
         )
     return em.as_bytes()
+
+
+_FIN_ENTETES = re.compile(rb"\r?\n(?=\r?\n)")
+
+
+def sans_copie_cachee(octets):
+    """Les octets remis par SMTP (pur) : le message sans son en-tête `Bcc` (lignes de continuation comprises), le reste
+    octet pour octet. Les destinataires en copie cachée sont dans l'enveloppe SMTP, jamais dans le message remis : sinon
+    chacun verrait la copie cachée."""
+    fin = _FIN_ENTETES.search(octets)
+    entetes, corps = (octets[:fin.end()], octets[fin.end():]) if fin else (octets, b"")
+    gardees, dans_bcc = [], False
+    for ligne in entetes.splitlines(keepends=True):
+        if ligne[:1] in (b" ", b"\t") and dans_bcc:
+            continue
+        dans_bcc = ligne[:4].lower() == b"bcc:"
+        if not dans_bcc:
+            gardees.append(ligne)
+    return b"".join(gardees) + corps
 
 
 def lire_mime(octets):

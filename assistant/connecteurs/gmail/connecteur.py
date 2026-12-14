@@ -28,6 +28,7 @@ CHATS = False             # visum#136 : pas de passe de chats
 BROUILLONS = True          # sait créer un brouillon sans l'envoyer (`mail … --brouillon`)
 FILTRE_AGENDAS = True      # visum#159 : `lire_agenda` et `lire_evenement` prennent les agendas choisis (`filtre`)
 IMAGES_EN_LIGNE = True     # visum#77 : images dans le corps d'un mail envoyé (`--inline`)
+COPIE_CACHEE = True        # copie cachée déclarée (`--bcc`) : en-tête `Bcc` du brouillon, relu avant l'envoi
 VUS_MAX = 500
 PAGES_COLLECTE_MAX = 4
 MIME_MAX = 5 * 1024 * 1024      # octets : au-delà il faudrait l'envoi « upload » de Gmail, non fait
@@ -351,9 +352,9 @@ def _supprimer_brouillon(draft_id):
         return False
 
 
-def _controle_entrees(to, cc, pieces, interdits):
+def _controle_entrees(to, cc, pieces, interdits, bcc=()):
     attendus = {"to": [], "cc": [], "bcc": []}
-    for role, liste in (("to", to), ("cc", cc)):
+    for role, liste in (("to", to), ("cc", cc), ("bcc", bcc)):
         for a in liste or []:
             n = mailpur.normaliser_adresse(a)
             if n is None:
@@ -372,7 +373,7 @@ def _controle_entrees(to, cc, pieces, interdits):
 def _brouillon(attendus, objet, html, pieces, envoyer, en_tetes=None, fil=None):
     """Crée le brouillon, le relit, compare, puis l'envoie si `envoyer`. Tout échec avant l'envoi est CERTAIN."""
     try:
-        octets = analyse.construire_mime(attendus["to"], attendus["cc"], objet, html, pieces, en_tetes)
+        octets = analyse.construire_mime(attendus["to"], attendus["cc"], objet, html, pieces, en_tetes, attendus["bcc"])
     except (ValueError, TypeError) as e:
         raise ErreurConnecteur(i18n.t("msg.gmail_connecteur.message_not_buildable", detail=e))
     if len(octets) > MIME_MAX:
@@ -437,9 +438,9 @@ def _ecriture(operation, autorisation, envoyer):
         raise ErreurConnecteur(refus_envoi())
 
 
-def creer_mail(to, cc, objet, corps_html, *, autorisation=None, pieces=(), interdits=(), envoyer=True):
+def creer_mail(to, cc, objet, corps_html, *, autorisation=None, pieces=(), interdits=(), envoyer=True, bcc=()):
     _ecriture("creer", autorisation, envoyer)
-    return _brouillon(_controle_entrees(to, cc, pieces, interdits), objet, corps_html, list(pieces), envoyer)
+    return _brouillon(_controle_entrees(to, cc, pieces, interdits, bcc), objet, corps_html, list(pieces), envoyer)
 
 
 def _origine(ref_message):
@@ -450,10 +451,11 @@ def _origine(ref_message):
 
 
 def repondre_mail(ref_message, to_supplementaires, cc, commentaire_html, objet=None, *, autorisation=None, pieces=(),
-                  interdits=(), envoyer=True):
-    """Réponse à `to` + `cc` EXACTEMENT (jamais « répondre à tous »), rattachée au fil si le sujet est le même."""
+                  interdits=(), envoyer=True, bcc=()):
+    """Réponse à `to` + `cc` (+ `bcc` déclaré) EXACTEMENT (jamais « répondre à tous »), rattachée au fil si le sujet est le
+    même."""
     _ecriture("repondre", autorisation, envoyer)
-    attendus = _controle_entrees(to_supplementaires, cc, pieces, interdits)
+    attendus = _controle_entrees(to_supplementaires, cc, pieces, interdits, bcc)
     raw = _origine(ref_message)
     h = analyse.entetes(raw.get("payload") or {})
     objet_origine = analyse.decoder_entete(h.get("subject"))
@@ -467,10 +469,10 @@ def repondre_mail(ref_message, to_supplementaires, cc, commentaire_html, objet=N
 
 
 def transferer_mail(ref_message, to, cc, commentaire_html, objet=None, *, autorisation=None, pieces=(),
-                    pieces_origine=(), interdits=(), envoyer=True):
+                    pieces_origine=(), interdits=(), envoyer=True, bcc=()):
     """Transfert : notre texte, puis l'original cité en texte, et ses pièces reprises (celles annoncées au pre-flight)."""
     _ecriture("transferer", autorisation, envoyer)
-    attendus = _controle_entrees(to, cc, pieces, interdits)
+    attendus = _controle_entrees(to, cc, pieces, interdits, bcc)
     raw = _origine(ref_message)
     try:
         texte, decrites, _ = analyse.corps_et_pieces(raw.get("payload"), _lire_partie(ref_message))
@@ -502,7 +504,7 @@ def requetes_mail(operation, calc, objet, html, pieces):
     appels = [] if operation == "creer" else [{"methode": "GET", "chemin": "/messages/{id}",
                                                "role": i18n.t("msg.gmail_connecteur.role_original")}]
     appels += [{"methode": "POST", "chemin": "/drafts",
-                "corps": {"to": calc["to"], "cc": calc["cc"], "bcc": [], "objet": objet, "html": html,
+                "corps": {"to": calc["to"], "cc": calc["cc"], "bcc": list(calc.get("bcc") or []), "objet": objet, "html": html,
                           "pieces": [i18n.t("msg.gmail_connecteur.attachment_size", name=p["nom"], size=p["taille"])
                                      for p in pieces if not p.get("cid")],
                           "images_en_ligne": [i18n.t("msg.gmail_connecteur.inline_image", name=p["nom"], size=p["taille"],

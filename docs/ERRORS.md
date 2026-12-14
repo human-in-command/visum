@@ -66,7 +66,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `attachments_unread` | Attachments were not read before replying. | `visum attachment read ID` (no id yet: `visum attachment list MESSAGE`) |
 | `auto_mail_forbidden` | Mail is never sent automatically. | `visum propose`, or an owner approval |
 | `auto_suspended` | The automatic-sending kill switch is on. | `visum auto state`; only the owner resumes: `visum auto resume` |
-| `blind_copy` | Blind copy (bcc) is not allowed. | drop the blind-copy recipients |
+| `blind_copy` | Blind copy (bcc) is not supported by this mail connector. | drop --bcc, or send from an account whose connector supports blind copy (Microsoft 365, Gmail, IMAP) |
 | `calendar_channel_missing` | No calendar channel is known for this account. | `visum collect` |
 | `cannot_create_chat` | A new chat cannot be created for these recipients. | — |
 | `commitment_without_mandate` | The text commits the owner, and neither their agreement on this exact send nor an active mandate allows it. | show it to the owner (`visum propose`), record their answer (`visum proposal decide`), then `visum send --proposal`. For an email: `visum mail reply --proposal ID`, plus `--approval "…"` when it goes to anyone but the sender, or with another subject or files; a new email or a forward: `visum mail create` or `visum mail forward` with `--approval "…" --preflight PF-N` |

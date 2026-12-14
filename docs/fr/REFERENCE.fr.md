@@ -128,7 +128,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 | Notes | `note list [--on table:id] [--all]`, `note remove ID --approval …` (ferme une note fausse, rien n'est effacé) |
 | Dossiers, mémoire | `case open\|show\|state\|list\|link` (systèmes de lien stricts : connecteurs configurés, `bridge`, `tracker`, `forge`, `web`, `fichier`), `case unlink ID --approval …` (retire un lien d'un dossier, parole du titulaire exigée), `log`, `rule add\|list\|show\|attach\|remove` (voir [Règles](#règles)), `note`, `link search`, `topic` |
 | **D'abord** (toute écriture) | `preflight open [--channel C, déduit de --message] --recipient P (répétable) --topic S --commitment yes\|no [--message ID] [--action message\|reaction\|mail\|agenda]`, `preflight confirm PF-N --text T [--seen …]`, `preflight show\|cancel\|list` ; `welcome [--short]` (entrée d'une session neuve) |
-| Mails | `preflight open --action mail --mail-operation forward\|reply\|create --to ADRESSE\|PERSONNE (répétable) [--cc …] [--attach F] [--inline NOM=CHEMIN] --topic S --commitment yes\|no [--message ID]`, `preflight confirm PF-N --text T --subject O [--attach F] [--inline NOM=CHEMIN]`, `mail forward\|reply --message ID [--to … --cc …]` / `mail create --to … --cc … --subject O`, chacun `(--text T \| --file F) [--subject O] [--attach F] [--inline NOM=CHEMIN] --preflight PF-N (--proposal ID \| --approval … ; `reply` accepte les deux) [--dry-run]` |
+| Mails | `preflight open --action mail --mail-operation forward\|reply\|create --to ADRESSE\|PERSONNE (répétable) [--cc …] [--bcc …] [--attach F] [--inline NOM=CHEMIN] --topic S --commitment yes\|no [--message ID]`, `preflight confirm PF-N --text T --subject O [--attach F] [--inline NOM=CHEMIN]`, `mail forward\|reply --message ID [--to … --cc … --bcc …]` / `mail create --to … --cc … [--bcc …] --subject O`, chacun `(--text T \| --file F) [--subject O] [--attach F] [--inline NOM=CHEMIN] --preflight PF-N (--proposal ID \| --approval … ; `reply` accepte les deux) [--dry-run]` |
 | Répondre | `register note` (même sans action), `propose [--exact]` (vise le dernier message de la rafale), `propose --person P` / `send --person P` (premier message, chat à deux : voir plus bas), `proposal decide\|list\|show`, `proposal drop ID… [--messages closed\|to_reply] [--reason …]` (range un brouillon qui n'a plus lieu d'être : rien ne part, sans accord ; ses messages reviennent à traiter), `send --preflight PF-N [--inline NOM=CHEMIN] [--dry-run] [--mark]`, `react --message ID --reaction 👍 --preflight PF-N [--remove] [--approval …] [--dry-run]` (vraie réaction Teams, sans message : mêmes garde-fous qu'un envoi, `auto` = mandat actif, `proposition` = `--approval` du titulaire, `never` refuse ; ligne `send` de type `reaction`, ignorée par `report deliveries`) |
 | Règles | `mode show` (explique la ligne gagnante), `mode matrix`, `mandate set\|topics\|confirm\|refuse\|revoke\|review\|list\|suggestions`, `follow list\|set\|remove`, `auto suspend\|resume\|state`, `setting list\|set NAME VALUE\|reset NAME [--space S]` (plus bas), `phase`, `wakeup incoming state\|enable\|disable` (parole pour les deux derniers), `wakeup pace set\|list\|stop` (sans parole) |
 | Bilans | `register show\|summary`, `candidates`, `report deliveries` |
@@ -671,10 +671,16 @@ de marcher pour le titulaire ; pour tout autre destinataire il renvoie `mail_hor
 | `create` (nouveau mail) | `POST /me/messages` (brouillon HTML) -> pièces -> relecture -> `send` |
 
 **Prudence extrême sur les destinataires** :
-- seuls les `to` / `cc` **déclarés au pre-flight** reçoivent le mail ; ceux du mail d'origine ne sont JAMAIS repris ; `toRecipients`,
-  `ccRecipients` ET `bccRecipients` sont posés explicitement (`bcc` toujours vide) ; une réponse sans `--to` va à l'expéditeur
-  d'origine seul ; l'adresse du titulaire n'est jamais ajoutée en copie ;
-- `--to` / `--cc` : une adresse, ou une personne (son identité mail ; sans adresse connue c'est une erreur, jamais devinée) ;
+- seuls les `to` / `cc` / `bcc` **déclarés au pre-flight** reçoivent le mail ; ceux du mail d'origine ne sont JAMAIS repris ;
+  `toRecipients`, `ccRecipients` ET `bccRecipients` sont posés explicitement (`bcc` vide sauf `--bcc`, jamais hérité d'un mail
+  auquel on répond ou qu'on transfère) ; une réponse sans `--to` va à l'expéditeur d'origine seul ; l'adresse du titulaire n'est
+  jamais ajoutée en copie ni en copie cachée, et une adresse déjà en `to` ou `cc` est retirée de la copie cachée ;
+- `--to` / `--cc` / `--bcc` : une adresse, ou une personne (son identité mail ; sans adresse connue c'est une erreur, jamais
+  devinée) ;
+- la copie cachée est scellée comme le reste (objet, to/cc, pièces) : ajoutée, retirée ou changée après la confirmation, l'envoi est
+  refusé (`preflight_destinataires_differents`) ; elle passe la même liste noire, les mêmes alertes de domaine, les mêmes règles de
+  mode et la même qualification que `--to` et `--cc` ; Microsoft 365 (`bccRecipients`), Gmail (en-tête `Bcc` du brouillon) et
+  IMAP (enveloppe SMTP seulement, jamais dans le mail remis) la savent ; tout autre connecteur la refuse (`blind_copy`) ;
 - le pre-flight affiche la liste EXACTE (`mail.partiront_a`) ; un destinataire **hors du domaine du titulaire** est un avertissement
   (`AVERTISSEMENTS_DESTINATAIRES`), pas un blocage ; la liste noire `[mail] jamais_ecrire` (assistant.ini, adresses ou domaines,
   vide par défaut) est un refus dur (`destinataire_interdit`) au pre-flight, à la confirmation, à l'envoi et dans le connecteur ;

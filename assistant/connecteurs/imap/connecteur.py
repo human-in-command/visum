@@ -26,6 +26,7 @@ NOM = "imap"
 LIBELLE = "IMAP/SMTP"
 CHATS = False             # visum#136 : pas de passe de chats
 BROUILLONS = True
+COPIE_CACHEE = True        # copie cachée déclarée (`--bcc`) : enveloppe SMTP, jamais dans le message remis
 
 
 def __getattr__(nom):
@@ -410,9 +411,9 @@ def reagir(chat_ref, ref_message, reaction, retirer=False, *, autorisation=None)
 
 # ---------------------------------------------------------------- écritures (gardées par pre-flight)
 
-def _controle_entrees(to, cc, pieces, interdits):
+def _controle_entrees(to, cc, pieces, interdits, bcc=()):
     attendus = {"to": [], "cc": [], "bcc": []}
-    for role, liste in (("to", to), ("cc", cc)):
+    for role, liste in (("to", to), ("cc", cc), ("bcc", bcc)):
         for a in liste or []:
             n = mailpur.normaliser_adresse(a)
             if n is None:
@@ -435,7 +436,8 @@ def _ecriture(operation, autorisation, envoyer):
 
 def _expedier_ou_brouillon(attendus, objet, corps_html, pieces, envoyer, en_tetes=None):
     p = auth.parametres()
-    octets = analyse.construire_mime(p["adresse"], attendus["to"], attendus["cc"], objet, corps_html, pieces, en_tetes)
+    octets = analyse.construire_mime(p["adresse"], attendus["to"], attendus["cc"], objet, corps_html, pieces, en_tetes,
+                                     attendus["bcc"])
     if len(octets) > MIME_MAX:
         raise ErreurConnecteur(i18n.t("msg.imap_connecteur.message_too_large", size=len(octets), limit=MIME_MAX))
     vu = analyse.lire_mime(octets)
@@ -469,11 +471,20 @@ def _expedier_ou_brouillon(attendus, objet, corps_html, pieces, envoyer, en_tete
             "verification": verification,
         }
 
+    remis = analyse.sans_copie_cachee(octets)
+    vu_remis = analyse.lire_mime(remis)
+    attendus_remis = dict(attendus, bcc=[])
+    reels_remis = {k: vu_remis[k] for k in ("to", "cc", "bcc")}
+    if not mailpur.comparer_destinataires(attendus_remis, reels_remis)["ok"] or vu_remis["pieces"] != vu["pieces"]:
+        raise base.ErreurDestinatairesEcart(       # fail closed : le message remis montrerait autre chose que la déclaration
+            i18n.t("msg.imap_connecteur.recipients_differ", gaps=mailpur.libelle_ecart(attendus_remis, reels_remis)),
+            attendus_remis, reels_remis, mailpur.comparer_destinataires(attendus_remis, reels_remis)["ecarts"],
+        )
     smtp = _ouvrir_smtp(p)
     try:
-        destinataires = attendus["to"] + attendus["cc"]
+        destinataires = attendus["to"] + attendus["cc"] + attendus["bcc"]      # la copie cachée : enveloppe seulement
         # le serveur a pris le mail : les adresses refusées (toutes les autres l'ont reçu) sont rendues, jamais un échec
-        refuses = sorted(smtp.sendmail(p["adresse"], destinataires, octets) or ())
+        refuses = sorted(smtp.sendmail(p["adresse"], destinataires, remis) or ())
     except smtplib.SMTPRecipientsRefused as e:      # toutes refusées : rien n'est parti
         raise ErreurConnecteur(i18n.t("msg.imap_connecteur.smtp_recipients_refused",
                                       addresses=", ".join(sorted(e.recipients)))) from e
@@ -495,15 +506,15 @@ def _expedier_ou_brouillon(attendus, objet, corps_html, pieces, envoyer, en_tete
             "destinataires_refuses": refuses}
 
 
-def creer_mail(to, cc, objet, corps_html, *, autorisation=None, pieces=(), interdits=(), envoyer=True):
+def creer_mail(to, cc, objet, corps_html, *, autorisation=None, pieces=(), interdits=(), envoyer=True, bcc=()):
     _ecriture("creer", autorisation, envoyer)
-    return _expedier_ou_brouillon(_controle_entrees(to, cc, pieces, interdits), objet, corps_html, list(pieces), envoyer)
+    return _expedier_ou_brouillon(_controle_entrees(to, cc, pieces, interdits, bcc), objet, corps_html, list(pieces), envoyer)
 
 
 def repondre_mail(ref_message, to_supplementaires, cc, commentaire_html, objet=None, *, autorisation=None, pieces=(),
-                  interdits=(), envoyer=True):
+                  interdits=(), envoyer=True, bcc=()):
     _ecriture("repondre", autorisation, envoyer)
-    attendus = _controle_entrees(to_supplementaires, cc, pieces, interdits)
+    attendus = _controle_entrees(to_supplementaires, cc, pieces, interdits, bcc)
     orig = lire_mail(ref_message)
     objet = objet or mailpur.objet_final("repondre", None, orig["objet"])
     suite = {}
@@ -513,9 +524,9 @@ def repondre_mail(ref_message, to_supplementaires, cc, commentaire_html, objet=N
 
 
 def transferer_mail(ref_message, to, cc, commentaire_html, objet=None, *, autorisation=None, pieces=(),
-                    pieces_origine=(), interdits=(), envoyer=True):
+                    pieces_origine=(), interdits=(), envoyer=True, bcc=()):
     _ecriture("transferer", autorisation, envoyer)
-    attendus = _controle_entrees(to, cc, pieces, interdits)
+    attendus = _controle_entrees(to, cc, pieces, interdits, bcc)
     p = auth.parametres()
     dossier_imap, uid = _split_ref(ref_message, p["imap_folder"])
     cli = _ouvrir_imap(p)
@@ -547,7 +558,7 @@ def requetes_mail(operation, calc, objet, corps_html, pieces):
     appels.append({
         "methode": "IMAP APPEND / SMTP SEND",
         "chemin": i18n.t("msg.imap_connecteur.sim_drafts_or_smtp"),
-        "corps": {"to": calc["to"], "cc": calc["cc"], "bcc": [], "objet": objet,
+        "corps": {"to": calc["to"], "cc": calc["cc"], "bcc": list(calc.get("bcc") or []), "objet": objet,
                   "pieces": [i18n.t("msg.imap_connecteur.sim_attachment", name=x["nom"], size=x["taille"]) for x in pieces]},
     })
     return appels

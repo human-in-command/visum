@@ -241,14 +241,15 @@ def meme_fil(objet, objet_origine):
     return _sujet_nu(objet) == _sujet_nu(objet_origine)
 
 
-def construire_mime(to, cc, objet, html, pieces=(), en_tetes=None):
-    """Octets du message d'un brouillon : destinataires EXACTS, jamais de copie cachée ; texte brut et HTML ; pièces
+def construire_mime(to, cc, objet, html, pieces=(), en_tetes=None, bcc=()):
+    """Octets du message d'un brouillon : destinataires EXACTS ; copie cachée (`Bcc`) seulement déclarée, jamais héritée
+    (Gmail la garde dans le brouillon et la retire du mail remis) ; texte brut et HTML ; pièces
     [{"nom","mime","contenu"}]. Une pièce qui porte `cid` est une image du corps (visum#77) : elle va, avec le HTML, dans
     une partie `multipart/related` (`Content-ID`, disposition `inline`). ValueError : en-tête illégal (saut de ligne
     injecté)."""
     msg = EmailMessage(policy=policy.SMTP)
-    for nom, valeur in [("To", ", ".join(to)), ("Cc", ", ".join(cc)), ("Subject", objet or "")] + \
-            sorted((en_tetes or {}).items()):
+    for nom, valeur in [("To", ", ".join(to)), ("Cc", ", ".join(cc)), ("Bcc", ", ".join(bcc or ())),
+                        ("Subject", objet or "")] + sorted((en_tetes or {}).items()):
         if "\r" in (valeur or "") or "\n" in (valeur or ""):
             raise ValueError(i18n.t("msg.gmail_analyse.header_newline", name=nom))
         if valeur:

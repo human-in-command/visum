@@ -457,30 +457,31 @@ def _destinataires_graph(adresses):
     return [{"emailAddress": {"address": a}} for a in adresses or []]
 
 
-def _message_destinataires(to, cc, objet=None):
-    """Destinataires POSÉS EXPLICITEMENT : `toRecipients`, `ccRecipients` et `bccRecipients` (vide si aucun). Rien n'est hérité
-    du mail d'origine : seuls ces destinataires reçoivent le mail."""
-    m = {"toRecipients": _destinataires_graph(to), "ccRecipients": _destinataires_graph(cc), "bccRecipients": []}
+def _message_destinataires(to, cc, objet=None, bcc=()):
+    """Destinataires POSÉS EXPLICITEMENT : `toRecipients`, `ccRecipients` et `bccRecipients` (la copie cachée déclarée, vide
+    si aucune). Rien n'est hérité du mail d'origine : seuls ces destinataires reçoivent le mail."""
+    m = {"toRecipients": _destinataires_graph(to), "ccRecipients": _destinataires_graph(cc),
+         "bccRecipients": _destinataires_graph(bcc)}
     if objet:
         m["subject"] = objet
     return m
 
 
-def corps_forward(to, cc, commentaire_html, objet=None):
+def corps_forward(to, cc, commentaire_html, objet=None, bcc=()):
     """Corps de `POST /me/messages/{id}/createForward` : `message` (to/cc/bcc explicites, objet) + `comment` (notre texte HTML,
     placé au-dessus du fil d'origine ; les pièces d'origine sont reprises par Graph). Jamais `createReplyAll`."""
-    return {"message": _message_destinataires(to, cc, objet), "comment": commentaire_html or ""}
+    return {"message": _message_destinataires(to, cc, objet, bcc), "comment": commentaire_html or ""}
 
 
-def corps_reply(to, cc, commentaire_html, objet=None):
+def corps_reply(to, cc, commentaire_html, objet=None, bcc=()):
     """Corps de `POST /me/messages/{id}/createReply` (jamais `createReplyAll`) : to/cc/bcc explicites ; les destinataires du
     mail d'origine ne sont pas repris."""
-    return {"message": _message_destinataires(to, cc, objet), "comment": commentaire_html or ""}
+    return {"message": _message_destinataires(to, cc, objet, bcc), "comment": commentaire_html or ""}
 
 
-def corps_brouillon(to, cc, objet, corps_html):
+def corps_brouillon(to, cc, objet, corps_html, bcc=()):
     """Corps de `POST /me/messages` (brouillon d'un NOUVEAU mail, HTML, to/cc/bcc explicites)."""
-    m = _message_destinataires(to, cc, objet or "")
+    m = _message_destinataires(to, cc, objet or "", bcc)
     m["subject"] = objet or ""
     m["body"] = {"contentType": "HTML", "content": corps_html or ""}
     return m

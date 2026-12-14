@@ -184,6 +184,18 @@ class TestConnecteurImap(unittest.TestCase):
         self.assertEqual(env["verification"]["pieces"], [{"nom": "note.txt", "taille": 5}])
         self.assertEqual(self.faux_imap.appends[-1][0], "Sent")
 
+    def test_copie_cachee_dans_l_enveloppe_jamais_dans_le_mail_remis(self):
+        self._ecrire_env(envoi="direct")
+        auto = base.creer_autorisation("PF-4", "mail", "mail:creer")
+        env = connecteur.creer_mail(["claire@partenaire.test"], [], "Sujet", "<p>OK</p>", autorisation=auto,
+                                    bcc=["archive@exemple.test"])
+        _, enveloppe, remis = self.faux_smtp.envoyes[-1]
+        self.assertEqual(enveloppe, ["claire@partenaire.test", "archive@exemple.test"])
+        self.assertNotIn(b"archive@exemple.test", remis)
+        self.assertEqual(env["verification"]["destinataires"]["bcc"], ["archive@exemple.test"])
+        self.assertEqual(self.faux_imap.appends[-1][0], "Sent")
+        self.assertIn(b"Bcc: archive@exemple.test", self.faux_imap.appends[-1][2])
+
     def test_repondre_transferer_et_rechercher(self):
         self._ecrire_env(envoi="direct")
         auto_rep = base.creer_autorisation("PF-2", "mail", "mail:repondre")

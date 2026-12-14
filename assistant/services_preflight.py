@@ -478,7 +478,7 @@ def cmd_ouvrir(con, args, ctx):
         canal = mail["canal"]
         message = mail["message"]
         args = dict(args, canal=str(canal["id"]), destinataire=[x["adresse"] for x in sm.pids_et_destinataires(mail)[1]])
-    elif action == "mail" and (args.get("to") or args.get("cc") or args.get("joindre") or args.get("inline")):
+    elif action == "mail" and (args.get("to") or args.get("cc") or args.get("bcc") or args.get("joindre") or args.get("inline")):
         raise ErreurUsage(i18n.t("msg.services_preflight.mail_options_need_operation"))
     images_message, colonne_images = [], None
     if args.get("inline") and mail is None:      # visum#113 : images dans un message Teams, lues et montrées ici
@@ -995,9 +995,10 @@ COMMANDES = [
                                          "help": "escape hatch: open pre-flight even if a recipient or topic is not yet qualified"}),
               ("--mail-operation", {"choices": ("transferer", "repondre", "creer"), "dest": "mail_operation",
                                     "help": "mail (--action mail): forward a received email, reply to it or create one; "
-                                            "EXPLICIT --to / --cc (address or person), never those of the original email"}),
+                                            "EXPLICIT --to / --cc / --bcc (address or person), never those of the original email"}),
               ("--to", {"action": "append", "help": "mail: primary recipient, address or person (repeatable)"}),
               ("--cc", {"action": "append", "help": "mail: CC, address or person (repeatable)"}),
+              ("--bcc", {"action": "append", "help": "mail: BCC, address or person (repeatable); explicit, never inherited"}),
               ("--joindre", {"action": "append", "help": "mail: local file to attach (repeatable), shown with its sha256"}),
               ("--inline", {"action": "append", "metavar": "NAME=PATH",
                             "help": "mail or Teams message: image shown in the body at [image: NAME] (PNG, JPEG, GIF; "

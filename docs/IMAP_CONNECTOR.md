@@ -107,7 +107,7 @@ visum preflight confirm PF-N --text "…"
 visum mail reply --message ID --text "…" --preflight PF-N --approval "notes <id>" --draft
 ```
 
-Every write builds the RFC-5322 / MIME payload, **parses it back in memory**, and strictly verifies recipients (including blacklist checks), attachments, and subject **before** any IMAP `APPEND` or SMTP `sendmail` call.
+Every write builds the RFC-5322 / MIME payload, **parses it back in memory**, and strictly verifies recipients (including blacklist checks), attachments, and subject **before** any IMAP `APPEND` or SMTP `sendmail` call. A blind copy (`--bcc`) is kept in the draft and in the `IMAP_SENT_FOLDER` copy, sent through the SMTP envelope only, and stripped from the delivered message (checked again before `sendmail`): other recipients never see it.
 
 | Action | Requires | Effect |
 |---|---|---|

@@ -107,7 +107,7 @@ visum preflight confirm PF-N --text "…"
 visum mail reply --message ID --text "…" --preflight PF-N --approval "notes <id>" --draft
 ```
 
-Chaque écriture construit le message RFC-5322 / MIME, **le relit en mémoire** et compare strictement destinataires (avec contrôle de liste noire), pièces jointes et sujet **avant** tout appel IMAP `APPEND` ou SMTP `sendmail`.
+Chaque écriture construit le message RFC-5322 / MIME, **le relit en mémoire** et compare strictement destinataires (avec contrôle de liste noire), pièces jointes et sujet **avant** tout appel IMAP `APPEND` ou SMTP `sendmail`. Une copie cachée (`--bcc`) reste dans le brouillon et dans la copie de `IMAP_SENT_FOLDER`, part par l'enveloppe SMTP seulement et est retirée du mail remis (vérifié à nouveau avant `sendmail`) : les autres destinataires ne la voient jamais.
 
 | Geste | Exige | Effet |
 |---|---|---|

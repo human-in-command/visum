@@ -52,6 +52,7 @@ from ...noyau import mail as mailpur
 from .auth import droits  # noqa: F401  (ré-exporté : fait partie du contrat)
 
 IMAGES_EN_LIGNE = True     # visum#77 : images dans le corps d'un mail envoyé (`--inline`)
+COPIE_CACHEE = True        # copie cachée déclarée (`--bcc`) : `bccRecipients` posé, relu avant l'envoi
 IMAGES_CHAT = True         # visum#113 : images dans le corps d'un message Teams (`hostedContents`)
 CHAMPS_MAIL = ("id,receivedDateTime,sentDateTime,subject,from,toRecipients,ccRecipients,bodyPreview,body,"
                "hasAttachments,conversationId,internetMessageId,isRead,inferenceClassification,isDraft,parentFolderId")
@@ -1442,7 +1443,8 @@ def envoyer_mail_titulaire(sujet, texte, *, autorisation=None):
 # ---- ÉCRITURES DE MAIL (lot N19) : transférer, répondre, créer ------------------------------
 # Prudence extrême sur les destinataires :
 # 1. brouillon créé par Graph (`createForward`, `createReply` — jamais `createReplyAll` — ou `POST /me/messages`), avec
-#    `toRecipients`, `ccRecipients` ET `bccRecipients` posés explicitement (vides si aucun) : rien n'est hérité de l'origine ;
+#    `toRecipients`, `ccRecipients` ET `bccRecipients` posés explicitement (la liste déclarée, vide si aucune) : rien n'est
+#    hérité de l'origine ;
 # 2. pièces locales ajoutées (`POST /me/messages/{brouillon}/attachments`, fileAttachment) ;
 # 3. brouillon RELU (`GET /me/messages/{brouillon}?$select=toRecipients,ccRecipients,bccRecipients,subject,hasAttachments`
 #    et `/attachments?$select=name,size,isInline`) et comparé à la déclaration : tout écart de destinataires ou de pièces, ou
@@ -1475,9 +1477,9 @@ def _avant_envoi(brouillon_id, fn):
             brouillon_id=brouillon_id, brouillon_supprime=sup) from e
 
 
-def _controle_entrees(to, cc, pieces, interdits):
+def _controle_entrees(to, cc, pieces, interdits, bcc=()):
     attendus = {"to": [], "cc": [], "bcc": []}
-    for role, liste in (("to", to), ("cc", cc)):
+    for role, liste in (("to", to), ("cc", cc), ("bcc", bcc)):
         for a in liste or []:
             n = mailpur.normaliser_adresse(a)
             if n is None:
@@ -1579,15 +1581,16 @@ def _canal_mail(operation):
 
 
 def transferer_mail(ref_message, to, cc, commentaire_html, objet=None, *, autorisation=None, pieces=(),
-                    pieces_origine=(), interdits=()):
+                    pieces_origine=(), interdits=(), bcc=()):
     """ÉCRITURE : transfère un mail reçu (`createForward`, `message` = to / cc / bcc explicites + objet, `comment` = notre HTML
     au-dessus du fil d'origine ; les pièces d'origine sont reprises par Graph), ajoute `pieces` ({"nom","mime","contenu"}),
     relit le brouillon, vérifie, envoie. `pieces_origine` : [{"nom","taille"}] annoncées par `lister_pieces` (attendues dans
     le brouillon). `autorisation` : pre-flight d'action `mail`, canal `mail:transferer`. Rend {"http","brouillon_id","verification"}."""
     base.exiger_autorisation(autorisation, "mail", _canal_mail("transferer"))
-    attendus = _controle_entrees(to, cc, pieces, interdits)
+    attendus = _controle_entrees(to, cc, pieces, interdits, bcc)
     _, r = _avant_envoi(None, lambda: graph.poster("/me/messages/%s/createForward" % graph.quoter(ref_message),
-                                                    analyse.corps_forward(attendus["to"], attendus["cc"], commentaire_html, objet)))
+                                                    analyse.corps_forward(attendus["to"], attendus["cc"], commentaire_html, objet,
+                                                                          attendus["bcc"])))
     bid = (r or {}).get("id")
     if not bid:
         raise base.ErreurBrouillon(i18n.t("msg.m365_connecteur.no_draft_id", call="createForward"))
@@ -1595,26 +1598,27 @@ def transferer_mail(ref_message, to, cc, commentaire_html, objet=None, *, autori
 
 
 def repondre_mail(ref_message, to_supplementaires, cc, commentaire_html, objet=None, *, autorisation=None, pieces=(),
-                  interdits=()):
+                  interdits=(), bcc=()):
     """ÉCRITURE : répond par mail (`createReply`, jamais `createReplyAll`) à `to_supplementaires` + `cc` EXACTEMENT (rien n'est
     repris des destinataires d'origine), objet modifiable. Même relecture et même envoi que `transferer_mail`."""
     base.exiger_autorisation(autorisation, "mail", _canal_mail("repondre"))
-    attendus = _controle_entrees(to_supplementaires, cc, pieces, interdits)
+    attendus = _controle_entrees(to_supplementaires, cc, pieces, interdits, bcc)
     _, r = _avant_envoi(None, lambda: graph.poster("/me/messages/%s/createReply" % graph.quoter(ref_message),
-                                                    analyse.corps_reply(attendus["to"], attendus["cc"], commentaire_html, objet)))
+                                                    analyse.corps_reply(attendus["to"], attendus["cc"], commentaire_html, objet,
+                                                                        attendus["bcc"])))
     bid = (r or {}).get("id")
     if not bid:
         raise base.ErreurBrouillon(i18n.t("msg.m365_connecteur.no_draft_id", call="createReply"))
     return _verifier_et_envoyer(bid, attendus, pieces, ())
 
 
-def creer_mail(to, cc, objet, corps_html, *, autorisation=None, pieces=(), interdits=()):
+def creer_mail(to, cc, objet, corps_html, *, autorisation=None, pieces=(), interdits=(), bcc=()):
     """ÉCRITURE : un NOUVEAU mail. Brouillon (`POST /me/messages`), pièces, relecture, envoi (jamais `sendMail` direct : la
     même vérification s'applique)."""
     base.exiger_autorisation(autorisation, "mail", _canal_mail("creer"))
-    attendus = _controle_entrees(to, cc, pieces, interdits)
+    attendus = _controle_entrees(to, cc, pieces, interdits, bcc)
     _, r = _avant_envoi(None, lambda: graph.poster("/me/messages", analyse.corps_brouillon(attendus["to"], attendus["cc"], objet,
-                                                                                      corps_html)))
+                                                                                      corps_html, attendus["bcc"])))
     bid = (r or {}).get("id")
     if not bid:
         raise base.ErreurBrouillon(i18n.t("msg.m365_connecteur.draft_creation_no_id"))
@@ -1727,12 +1731,13 @@ def requetes_mail(operation, calc, objet, html, pieces):
     """Les appels Graph que `--simuler` MONTRE sans les faire (le contenu des pièces n'est pas affiché)."""
     if operation == "transferer":
         creation = {"methode": "POST", "chemin": "/me/messages/{id}/createForward",
-                    "corps": analyse.corps_forward(calc["to"], calc["cc"], html, objet)}
+                    "corps": analyse.corps_forward(calc["to"], calc["cc"], html, objet, calc.get("bcc") or ())}
     elif operation == "repondre":
         creation = {"methode": "POST", "chemin": "/me/messages/{id}/createReply" + i18n.t("msg.m365_connecteur.sim_never_reply_all"),
-                    "corps": analyse.corps_reply(calc["to"], calc["cc"], html, objet)}
+                    "corps": analyse.corps_reply(calc["to"], calc["cc"], html, objet, calc.get("bcc") or ())}
     else:
-        creation = {"methode": "POST", "chemin": "/me/messages", "corps": analyse.corps_brouillon(calc["to"], calc["cc"], objet, html)}
+        creation = {"methode": "POST", "chemin": "/me/messages",
+                    "corps": analyse.corps_brouillon(calc["to"], calc["cc"], objet, html, calc.get("bcc") or ())}
     appels = [creation]
     for x in pieces:
         if x.get("cid"):        # visum#77 : image dans le corps

@@ -3,7 +3,7 @@
 
 Sur proposition validée par le titulaire (ou parole vérifiée du titulaire) l'outil écrit à qui il faut ; SEUL le mode automatique garde
 ses limites (aucun mandat n'ouvre l'envoi automatique d'un mail). Chaîne : `preflight ouvrir --action mail --mail-operation …`
-(destinataires EXACTS, alertes de domaine, pièces) -> `preflight confirmer PF-N --texte … --objet …` (lie texte, objet, to/cc,
+(destinataires EXACTS, alertes de domaine, pièces) -> `preflight confirmer PF-N --texte … --objet …` (lie texte, objet, to/cc/bcc,
 pièces) -> `mail … --preflight PF-N (--proposition ID | --parole …)`.
 
 Les règles pures sont dans `noyau/mail.py`, la construction des corps Graph et le Markdown dans `connecteurs/m365/analyse.py`,
@@ -117,6 +117,35 @@ def resoudre_listes(con, to, cc):
             detail[r["adresse"]] = r
             cible.append(r["adresse"])
     return a_to, a_cc, detail
+
+
+def resoudre_bcc(con, refs):
+    """Les références --bcc (adresse ou personne, comme --to) -> (adresses, détail par adresse). Vide sans --bcc : la copie
+    cachée n'est jamais héritée."""
+    detail, adresses = {}, []
+    for ref in refs or []:
+        r = resoudre_destinataire(con, ref)
+        detail[r["adresse"]] = r
+        adresses.append(r["adresse"])
+    return adresses, detail
+
+
+def copie_cachee_possible(conn):
+    """Le connecteur sait poser une copie cachée et la relire dans le brouillon avant l'envoi (`COPIE_CACHEE`)."""
+    return bool(getattr(conn, "COPIE_CACHEE", False))
+
+
+def refus_copie_cachee(calc, conn, prov):
+    """Refus (liste) d'une copie cachée déclarée vers un connecteur qui ne sait pas l'envoyer (fail closed)."""
+    if not calc.get("bcc") or copie_cachee_possible(conn):
+        return []
+    return [{"code": "copie_cachee", "regle": "destinataires",
+             "raison": i18n.t("msg.services_mail.bcc_not_supported", connecteur=prov)}]
+
+
+def _avec_bcc(calc):
+    """Argument `bcc` des écritures de mail, passé au connecteur seulement quand une copie cachée est déclarée."""
+    return {"bcc": list(calc["bcc"])} if calc.get("bcc") else {}
 
 
 def inspecter_piece(chemin, extensions, home=None, avec_contenu=True):
@@ -337,12 +366,15 @@ def preparer_ouverture(con, ctx, args, message, canal):
     with connecteurs.avec_compte(cpt_cfg):
         moi, domaine_titulaire = adresses_de_titulaire(con, conn, ctx)
     a_to, a_cc, detail = resoudre_listes(con, args.get("to"), args.get("cc"))
+    a_bcc, detail_bcc = resoudre_bcc(con, args.get("bcc"))
+    detail = {**detail_bcc, **detail}
     calc = mp.calculer_destinataires(operation, message and {"auteur_mail": message.get("auteur_mail"),
                                                              "de_titulaire": bool(message.get("de_titulaire"))},
-                                     a_to, a_cc, moi)
+                                     a_to, a_cc, moi, a_bcc)
     if calc["erreurs"]:
         raise ErreurUsage(i18n.t("msg.services_mail.recipients_errors", erreurs=i18n.sep_liste().join(calc["erreurs"])))
-    for a in calc["to"] + calc["cc"]:
+    _refus_dur(refus_copie_cachee(calc, conn, prov))
+    for a in calc["to"] + calc["cc"] + calc["bcc"]:
         if a not in detail:
             pid, nom = _personne_de_adresse(con, a)
             detail[a] = {"adresse": a, "personne_id": pid, "nom": nom or a}
@@ -380,9 +412,10 @@ def _avertissement_domaine(alerte):
 
 
 def pids_et_destinataires(prep):
-    """(ids de personnes connues hors le titulaire -> pour le mode, lignes `preflight.destinataires`, personnes pour le contexte)."""
+    """(ids de personnes connues hors le titulaire -> pour le mode, lignes `preflight.destinataires`, personnes pour le contexte).
+    La copie cachée y entre : ses destinataires passent les mêmes règles, la même qualification et la même confiance."""
     lignes, pids, vus = [], [], set()
-    for a in prep["destinataires"]["to"] + prep["destinataires"]["cc"]:
+    for a in prep["destinataires"]["to"] + prep["destinataires"]["cc"] + (prep["destinataires"].get("bcc") or []):
         d = prep["detail"][a]
         lignes.append({"personne_id": d["personne_id"], "nom": d["nom"] if d["personne_id"] is not None else a, "adresse": a})
         if d["personne_id"] is not None and d["personne_id"] not in vus:
@@ -397,7 +430,7 @@ def rendu_ouverture(prep):
     domaine = {_avertissement_domaine(a) for a in prep["alertes_domaine"]}
     return {"operation": prep["operation"],
             "AVERTISSEMENTS_DESTINATAIRES": [a for a in prep["avertissements"] if a in domaine],
-            "partiront_a": {"to": d["to"], "cc": d["cc"], "bcc": []},
+            "partiront_a": {"to": d["to"], "cc": d["cc"], "bcc": d["bcc"]},
             "jamais_repris": i18n.t("msg.services_mail.never_reused"),
             "retires": d["retires"], "objet_par_defaut": prep["objet_defaut"],
             "pieces_jointes": jointes(prep["pieces"]),
@@ -408,7 +441,8 @@ def rendu_ouverture(prep):
 
 def donnees_pf(prep):
     return {"mail_operation": prep["operation"],
-            "destinataires_mail": json.dumps({"to": prep["destinataires"]["to"], "cc": prep["destinataires"]["cc"], "bcc": []}),
+            "destinataires_mail": json.dumps({"to": prep["destinataires"]["to"], "cc": prep["destinataires"]["cc"],
+                                              "bcc": prep["destinataires"]["bcc"]}),
             "pieces_jointes": json.dumps(prep["pieces"], ensure_ascii=False)}
 
 
@@ -465,7 +499,7 @@ def _a_envoyer(x, contenus):
 
 
 def _brouillon_attendu(operation, objet, calc, pieces, origine):
-    return {"sujet": objet, "to": calc["to"], "cc": calc["cc"], "bcc": [],
+    return {"sujet": objet, "to": calc["to"], "cc": calc["cc"], "bcc": list(calc.get("bcc") or []),
             "pieces": [{"nom": x["nom"], "taille": x["taille"]} for x in pieces if not mp.est_en_ligne(x)] +
                       [{"nom": x["nom"], "taille": x["taille"], "origine": True} for x in origine],
             "images_en_ligne": [{"nom": x["nom"], "taille": x["taille"], "cid": x["cid"]}
@@ -523,12 +557,15 @@ def cmd_mail(con, args, ctx, operation):
         refus.append({"code": "canal_mail_absent", "regle": "pre-flight",
                       "raison": i18n.m("msg.services_mail.no_new_mail_channel")})
     a_to, a_cc, detail = resoudre_listes(con, args.get("to"), args.get("cc"))
+    a_bcc, detail_bcc = resoudre_bcc(con, args.get("bcc"))
+    detail = {**detail_bcc, **detail}
     moi, domaine_titulaire = adresses_de_titulaire(con, conn, ctx)
     calc = mp.calculer_destinataires(operation, message and {"auteur_mail": message.get("auteur_mail"),
-                                                             "de_titulaire": bool(message.get("de_titulaire"))}, a_to, a_cc, moi)
+                                                             "de_titulaire": bool(message.get("de_titulaire"))}, a_to, a_cc, moi,
+                                     a_bcc)
     for e in calc["erreurs"]:
         refus.append({"code": "destinataires_invalides", "raison": e, "regle": i18n.t("msg.services_mail.rule_explicit_recipients")})
-    for a in calc["to"] + calc["cc"]:
+    for a in calc["to"] + calc["cc"] + calc["bcc"]:
         if a not in detail:
             pid, nom = _personne_de_adresse(con, a)
             detail[a] = {"adresse": a, "personne_id": pid, "nom": nom or a}
@@ -541,7 +578,7 @@ def cmd_mail(con, args, ctx, operation):
                       "raison": i18n.t("msg.services_mail.inline_not_supported", connecteur=prov)})
     objet = mp.objet_final(operation, args.get("objet"), message and message.get("objet"))
     pids = []
-    for a in calc["to"] + calc["cc"]:
+    for a in calc["to"] + calc["cc"] + calc["bcc"]:
         pid = detail[a]["personne_id"]
         if pid is not None and pid not in pids and not depot.un(con, "SELECT est_titulaire FROM personne WHERE id=?", (pid,))["est_titulaire"]:
             pids.append(pid)
@@ -580,7 +617,7 @@ def cmd_mail(con, args, ctx, operation):
                "proposition": prop and {"etat": prop["etat"], "reponse": reponse and reponse["reponse"]},
                "parole": parole, "parole_refusee": parole_refusee, "destinataires": calc, "liste_noire": [],
                "pieces_non_lues": se.nb_pieces_non_lues(message["a_pieces"], se._pieces(con, message)) if message else 0,
-               "verification": paroles.verification(ctx.conf)}
+               "verification": paroles.verification(ctx.conf), "copie_cachee_possible": copie_cachee_possible(conn)}
     refus += mp.controler_mail(demande)
     # ----: brouillon sans envoi (mêmes contrôles), ou envoi fermé par le connecteur
     brouillon = bool(args.get("brouillon"))
@@ -642,7 +679,7 @@ def cmd_mail(con, args, ctx, operation):
                                           erreur=str(e)[:200] if isinstance(e, ErreurExterne) else type(e).__name__)})
     resume = {"marque_calculee": regles.phrase_marque(marque, mode.get("texte_marque"), mail=True),
               "autorise": not refus, "simule": bool(args.get("simuler")), "operation": operation, "brouillon": brouillon,
-              "destinataires": {"to": calc["to"], "cc": calc["cc"], "bcc": []},
+              "destinataires": {"to": calc["to"], "cc": calc["cc"], "bcc": calc["bcc"]},
               "alertes_domaine": mp.alertes_domaine(calc, domaine_titulaire),
               "objet_final": objet, "corps_html": html, "marque": marque, "mode": mode["envoi"],
               "pieces_jointes": jointes(infos), "images_en_ligne": images_en_ligne(infos),
@@ -695,13 +732,14 @@ def cmd_mail(con, args, ctx, operation):
         with connecteurs.avec_compte(cpt_cfg):
             if operation == "transferer":
                 res = conn.transferer_mail(message["ref_message"], calc["to"], calc["cc"], html, objet,
-                                           autorisation=autorisation, pieces=pieces_envoi, pieces_origine=origine, interdits=noirs)
+                                           autorisation=autorisation, pieces=pieces_envoi, pieces_origine=origine, interdits=noirs,
+                                           **_avec_bcc(calc))
             elif operation == "repondre":
                 res = conn.repondre_mail(message["ref_message"], calc["to"], calc["cc"], html, objet,
-                                         autorisation=autorisation, pieces=pieces_envoi, interdits=noirs)
+                                         autorisation=autorisation, pieces=pieces_envoi, interdits=noirs, **_avec_bcc(calc))
             else:
                 res = conn.creer_mail(calc["to"], calc["cc"], objet, html, autorisation=autorisation, pieces=pieces_envoi,
-                                      interdits=noirs)
+                                      interdits=noirs, **_avec_bcc(calc))
         http = (res or {}).get("http")
         if http and http >= 300:
             if http >= 500:
@@ -759,7 +797,7 @@ def cmd_mail(con, args, ctx, operation):
         resume["messages_clos_rafale"] = rafale_close
     if differee:
         resume["qualification_differee"] = differee
-    bruts = [a for a in calc["to"] + calc["cc"] if detail[a]["personne_id"] is None]
+    bruts = [a for a in calc["to"] + calc["cc"] + calc["bcc"] if detail[a]["personne_id"] is None]
     resume.update(services_brief._essayer(ctx, "memory_prompts", lambda: services_memory_prompts.pour_envoi(
         con, ctx, canal=canal, message=message, preflight=ligne_pf, destinataires_ids=pids,
         destinataires_bruts=bruts, exclure_non_qualifies=bool(
@@ -782,7 +820,7 @@ def _deposer_brouillon(con, ctx, conn, operation, message, calc, objet, html, te
     maintenant = ctx.maintenant()
     with depot.transaction(con):
         sp.consommer(con, ligne_pf, pfl.hash_texte(texte), maintenant, None)
-    communs = {"autorisation": autorisation, "pieces": pieces, "interdits": noirs, "envoyer": False}
+    communs = {"autorisation": autorisation, "pieces": pieces, "interdits": noirs, "envoyer": False, **_avec_bcc(calc)}
     try:
         if operation == "transferer":
             res = conn.transferer_mail(message["ref_message"], calc["to"], calc["cc"], html, objet,
@@ -1240,6 +1278,8 @@ def cmd_creer(con, args, ctx):
 _COMMUNS = [("--to", {"action": "append", "help": "primary recipient: address or person (repeatable); EXPLICIT, never "
                                                   "taken from the original email"}),
             ("--cc", {"action": "append", "help": "CC: address or person (repeatable)"}),
+            ("--bcc", {"action": "append", "help": "BCC: address or person (repeatable); explicit, never inherited from the "
+                                                   "original email; bound to the pre-flight like --to and --cc"}),
             ("--texte", {"help": "body in simple Markdown (paragraphs, \"- \" lists, **bold**, *italic*, [text](url))"}),
             ("--fichier", {}),
             ("--objet", {"help": "email subject (editable, including on a reply or a forward)"}),

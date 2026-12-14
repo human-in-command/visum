@@ -5,8 +5,8 @@ modifiable) et `creer` (un nouveau mail). Règle du titulaire : sur proposition 
 le titulaire (ou sa parole vérifiée) l'outil écrit à qui il faut ; SEUL le mode automatique garde ses limites (aucun mandat
 n'ouvre l'envoi automatique d'un mail). Prudence extrême sur les destinataires :
 
-- seuls les destinataires `to` / `cc` DÉCLARÉS au pre-flight reçoivent le mail ; jamais ceux du mail d'origine, jamais de
-  copie cachée (`bcc` vide, toujours posé explicitement) ;
+- seuls les destinataires `to` / `cc` / `bcc` DÉCLARÉS au pre-flight reçoivent le mail ; jamais ceux du mail d'origine ;
+  la copie cachée n'est jamais héritée : elle est vide sauf `--bcc` explicite, et toujours posée explicitement ;
 - le brouillon créé chez Graph est RELU avant l'envoi et comparé à la déclaration (`comparer_destinataires`,
   `comparer_pieces`) : tout écart = aucun envoi ;
 - une liste noire configurable (`[mail] jamais_ecrire`) est un refus dur.
@@ -62,21 +62,24 @@ def _liste(adresses):
     return sortie
 
 
-def calculer_destinataires(operation, original, to, cc, moi):
-    """Destinataires EXACTS d'un mail -> {"to","cc","bcc":[],"erreurs":[…],"retires":[…]}.
+def calculer_destinataires(operation, original, to, cc, moi, bcc=()):
+    """Destinataires EXACTS d'un mail -> {"to","cc","bcc","erreurs":[…],"retires":[…]}.
 
-    original : le mail d'origine ({"auteur_mail","de_titulaire"}) ou None ; moi : adresse(s) du titulaire.
-    - jamais les autres destinataires du mail d'origine, jamais de copie cachée ;
+    original : le mail d'origine ({"auteur_mail","de_titulaire"}) ou None ; moi : adresse(s) du titulaire ; bcc : la copie
+    cachée DÉCLARÉE (`--bcc`), vide par défaut.
+    - jamais les autres destinataires du mail d'origine ; la copie cachée n'est jamais héritée, seulement déclarée ;
     - `repondre` sans `to` : l'expéditeur d'origine (sauf s'il est le titulaire : `--to` obligatoire) ;
     - `transferer` et `creer` : `to` obligatoire ;
     - l'adresse du titulaire n'est jamais ajoutée en copie (retirée de `cc`, signalée dans `retires`) ;
-    - une adresse en `to` et en `cc` n'est gardée qu'en `to`."""
+    - une adresse en `to` et en `cc` n'est gardée qu'en `to` ;
+    - en copie cachée, l'adresse du titulaire et une adresse déjà en `to` ou `cc` sont retirées (signalées dans `retires`) :
+      une même adresse n'est jamais à la fois visible et cachée."""
     erreurs, retires = [], []
     if operation not in OPERATIONS:
         return {"to": [], "cc": [], "bcc": [], "erreurs": [i18n.t("msg.mail.unknown_operation", operation=repr(operation))], "retires": []}
     mes = {m.strip().lower() for m in ([moi] if isinstance(moi, str) else (moi or [])) if m}
     try:
-        a_to, a_cc = _liste(to), _liste(cc)
+        a_to, a_cc, a_bcc = _liste(to), _liste(cc), _liste(bcc)
     except ValueError as e:
         return {"to": [], "cc": [], "bcc": [], "erreurs": [str(e)], "retires": []}
     if operation == "repondre" and not a_to:
@@ -94,7 +97,14 @@ def calculer_destinataires(operation, original, to, cc, moi):
         elif a in a_to:
             a_cc.remove(a)
             retires.append(i18n.t("msg.mail.already_in_to", adresse=a))
-    return {"to": a_to, "cc": a_cc, "bcc": [], "erreurs": erreurs, "retires": retires}
+    for a in list(a_bcc):
+        if a in mes:
+            a_bcc.remove(a)
+            retires.append(i18n.t("msg.mail.owner_removed_from_bcc", adresse=a))
+        elif a in a_to or a in a_cc:
+            a_bcc.remove(a)
+            retires.append(i18n.t("msg.mail.already_visible", adresse=a))
+    return {"to": a_to, "cc": a_cc, "bcc": a_bcc, "erreurs": erreurs, "retires": retires}
 
 
 def domaine(adresse):
@@ -438,8 +448,9 @@ def comparer_images(attendues, reelles):
 # ====================================================================== liaison à la confirmation
 
 def hash_mail(objet, destinataires, pieces):
-    """Empreinte liée à la confirmation : objet + to/cc (+ bcc vide) + pièces (nom, taille, sha256) + images en ligne
-    (nom, taille, sha256, cid ; visum#77). Sans image, l'empreinte est celle d'avant."""
+    """Empreinte liée à la confirmation : objet + to/cc/bcc + pièces (nom, taille, sha256) + images en ligne
+    (nom, taille, sha256, cid ; visum#77). Sans image, l'empreinte est celle d'avant ; sans copie cachée, la ligne `bcc=`
+    reste vide : l'empreinte est celle d'avant `--bcc`."""
     jointes = [p for p in pieces or [] if not est_en_ligne(p)]
     images = sorted((p["nom"], int(p["taille"]), p["sha256"], p["cid"]) for p in pieces or [] if est_en_ligne(p))
     brut = "\n".join(["objet=" + (objet or ""),
@@ -452,7 +463,8 @@ def hash_mail(objet, destinataires, pieces):
 
 
 def verifier_liaison(preflight, operation, objet, destinataires, pieces):
-    """Refus (liste) quand l'objet, les listes to/cc ou les pièces de l'envoi ne sont pas ceux de la confirmation.
+    """Refus (liste) quand l'objet, les listes to/cc/bcc ou les pièces de l'envoi ne sont pas ceux de la confirmation (une
+    copie cachée ajoutée, retirée ou changée après la confirmation est refusée).
     preflight : ligne décodée avec `mail_operation`, `destinataires_mail` ({to,cc,bcc}), `objet_confirme`,
     `pieces_jointes` (liste), `mail_sha256`."""
     refus = []
@@ -486,7 +498,9 @@ def controler_mail(demande):
     """Liste de TOUS les refus applicables à un mail (transfert, réponse, création) ; vide = autorisé (pur).
 
     demande : {operation, mode:{envoi, regle_mode_id}, auto_suspendu, proposition, parole, parole_refusee, destinataires:{to,cc,bcc},
-               liste_noire:[{adresse,motif}], pieces_non_lues, verification}
+               liste_noire:[{adresse,motif}], pieces_non_lues, verification, copie_cachee_possible}
+    - une copie cachée n'est permise que si le connecteur du compte sait la poser et la relire (`copie_cachee_possible`,
+      faux par défaut : refus `copie_cachee`) ;
     - sur proposition validée par le titulaire OU parole acceptée (`regles.parole_acceptee` : vérifiée, ou déclarée quand
       `verification` vaut `none`), l'outil écrit à qui il faut (plus de limite « mail au titulaire seul ») ; la proposition
       seule ne suffit que décidée, sur une parole acceptée ;
@@ -525,7 +539,7 @@ def controler_mail(demande):
     d = demande.get("destinataires") or {}
     if not (d.get("to") or []):
         r.append(refus("destinataire_absent", i18n.t("mail.destinataire_absent"), "pre-flight"))
-    if (d.get("bcc") or []):
+    if (d.get("bcc") or []) and not demande.get("copie_cachee_possible"):
         r.append(refus("copie_cachee", i18n.t("mail.copie_cachee"), "destinataires"))
     if demande.get("operation") == "transferer" and (demande.get("pieces_non_lues") or 0) > 0:
         r.append(refus("pieces_non_lues", i18n.t("mail.pieces_non_lues", n=demande["pieces_non_lues"]), "piece.lue_le"))
@@ -603,7 +617,9 @@ def refus_parole_mail(parole, fil_titulaire, deja_utilisee):
 
 def cle_reservation(operation, message_id, destinataires, objet=None, texte_sha=None):
     """Clé de la réservation d'envoi : opération | message | empreinte des destinataires (to/cc) ; pour une création (aucun
-    message), l'objet et l'empreinte du texte y entrent aussi (deux mails différents au même destinataire restent possibles)."""
+    message), l'objet et l'empreinte du texte y entrent aussi (deux mails différents au même destinataire restent possibles).
+    La copie cachée n'y entre pas, exprès : un envoi incertain bloque aussi le même mail avec une autre copie cachée (les
+    destinataires visibles le recevraient deux fois), et la clé d'un mail sans copie cachée reste celle d'avant."""
     d = hashlib.sha256((",".join(sorted(destinataires.get("to") or [])) + "|" +
                         ",".join(sorted(destinataires.get("cc") or []))).encode()).hexdigest()[:24]
     cle = "%s|%s|%s" % (operation, message_id if message_id is not None else "-", d)
