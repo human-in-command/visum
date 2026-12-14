@@ -787,7 +787,7 @@ def cmd_confirmer(con, args, ctx):
     from . import services_envoi
     conn_pf = (services_envoi.connecteur_du_canal(con, ctx, canal_pf)[0]
                if canal_pf is not None and ligne["action"] == "message" and not ligne.get("mail_operation") else None)
-    texte_brut_pf = bool(conn_pf is not None and getattr(conn_pf, "TEXTE_BRUT", False))
+    texte_brut_pf = conn_pf is not None and getattr(conn_pf, "TEXTE_BRUT", False) is True
     content_check = None
     content_overrides = []
     if ligne["action"] in ("message", "mail"):
@@ -839,7 +839,7 @@ def cmd_confirmer(con, args, ctx):
         if texte_brut_pf:
             texte_marque_pf = regles.marquer_texte(texte, mode_pf.get("marque"), mode_pf.get("texte_marque"))
             limite_pf = getattr(conn_pf, "TEXTE_MAX", None)
-            trop = services_envoi.controle_taille_texte(texte_marque_pf, limite_pf)[0] if limite_pf else []
+            trop = services_envoi.controle_taille_texte(texte_marque_pf, limite_pf)[0] if isinstance(limite_pf, int) else []
         else:
             trop = services_envoi.controle_taille_teams(services_envoi.html_avec_images(
                 services_envoi.html_message(texte, mode_pf.get("marque"), mode_pf.get("texte_marque")), images_message))[0]
@@ -892,7 +892,7 @@ def cmd_confirmer(con, args, ctx):
             texte_marque_pf = regles.marquer_texte(texte, mode_pf.get("marque"), mode_pf.get("texte_marque"))
             rendu_teams = {"texte_final": texte_marque_pf, "taille_texte": len(texte_marque_pf)}
             limite_pf = getattr(conn_pf, "TEXTE_MAX", None)
-            if limite_pf:
+            if isinstance(limite_pf, int):
                 rendu_teams["limite"] = limite_pf
         else:
             html = services_envoi.html_avec_images(

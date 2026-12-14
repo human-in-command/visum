@@ -65,12 +65,12 @@ def connecteur_du_canal(con, ctx, canal):
             mod = registre.charger(sys_canal)
         except Exception:
             return _connecteur(), None
-        if getattr(mod, "ENVOI_PAR_CANAL", False):
+        if getattr(mod, "ENVOI_PAR_CANAL", False) is True:
             from . import connecteurs
             return connecteurs.source_du_canal(con, ctx.conf if ctx is not None else None, canal)
         return _connecteur(), None
     conn = _connecteur()
-    if getattr(conn, "ENVOI_PAR_CANAL", False):
+    if getattr(conn, "ENVOI_PAR_CANAL", False) is True:
         from . import connecteurs
         return connecteurs.source_du_canal(con, ctx.conf if ctx is not None else None, canal)
     return conn, None
@@ -167,7 +167,7 @@ def controle_taille_teams(html):
 def controle_taille_texte(texte, limite):
     """(refus, avertissement) pour la taille en caractères d'un message en texte brut (`TEXTE_MAX`) (pur)."""
     n = len(texte or "")
-    if limite and n > limite:
+    if isinstance(limite, int) and not isinstance(limite, bool) and limite and n > limite:
         return [{"code": "message_trop_long", "regle": i18n.t("regle.limite_texte"),
                  "raison": i18n.t("msg.services_envoi.text_too_long", n=n, limite=limite)}], None
     return [], None
@@ -177,14 +177,14 @@ def controles_locaux(canal, texte, mode, html=None, conn=None, texte_marque=None
     """Refus propres à l'envoi, ajoutés à ceux de `regles.controler_envoi`. `html` : le HTML Teams qui partira (contrôle de
     taille). Avec `conn` : respecte `ENVOI_PAR_CANAL`, `TEXTE_BRUT`/`TEXTE_MAX` et `refus_envoi()`."""
     refus = []
-    texte_brut = bool(conn is not None and getattr(conn, "TEXTE_BRUT", False))
+    texte_brut = conn is not None and getattr(conn, "TEXTE_BRUT", False) is True
     if texte_brut:
         limite = getattr(conn, "TEXTE_MAX", None)
-        if limite and texte_marque is not None:
+        if texte_marque is not None:
             refus += controle_taille_texte(texte_marque, limite)[0]
     elif html is not None:
         refus += controle_taille_teams(html)[0]
-    par_canal = bool(conn is not None and getattr(conn, "ENVOI_PAR_CANAL", False)
+    par_canal = bool(conn is not None and getattr(conn, "ENVOI_PAR_CANAL", False) is True
                      and getattr(conn, "NOM", None) == canal["systeme"])
     if canal["systeme"] != registre.systeme() and not par_canal:
         refus.append({"code": "canal_non_gere",
@@ -201,7 +201,7 @@ def controles_locaux(canal, texte, mode, html=None, conn=None, texte_marque=None
     ferme = getattr(conn, "refus_envoi", None) if conn is not None else None
     if callable(ferme):
         motif = ferme()
-        if motif:
+        if isinstance(motif, str) and motif:
             refus.append({"code": "canal_non_gere", "regle": "connecteur", "raison": motif})
     return refus
 
@@ -223,7 +223,7 @@ def inspecter_images_message(ctx, conn, inline):
         return [], {}, []
     from . import services_mail as sm
     infos, contenus, refus = sm.inspecter_images(inline, sm.reglages(ctx)[1])
-    if infos and conn is not None and (getattr(conn, "TEXTE_BRUT", False) or not getattr(conn, "IMAGES_CHAT", False)):
+    if infos and conn is not None and (getattr(conn, "TEXTE_BRUT", False) is True or not getattr(conn, "IMAGES_CHAT", False)):
         refus.append({"code": "image_refusee", "regle": i18n.t("msg.mail.rule_inline_images"),
                       "raison": i18n.t("msg.services_envoi.inline_not_supported",
                                        connecteur=getattr(conn, "LIBELLE", None) or getattr(conn, "NOM", "?"))})
@@ -477,7 +477,7 @@ def cmd_proposer(con, args, ctx):
     for w in avertissements_texte(texte):
         ctx.avertir(w)
     conn_prop, _ = connecteur_du_canal(con, ctx, canal)
-    cible_contenu = (contenu.CIBLE_TEXTE_BRUT if getattr(conn_prop, "TEXTE_BRUT", False)
+    cible_contenu = (contenu.CIBLE_TEXTE_BRUT if getattr(conn_prop, "TEXTE_BRUT", False) is True
                      else contenu.cible_de(canal["type"], mail_operation=True if canal["type"] == "conversation_mail" else None))
     marque_eff = mode.get("texte_marque") if mode.get("marque") == "marquee" else None
     content_check = contenu.controler_contenu(texte, cible=cible_contenu, marque=marque_eff)
@@ -892,7 +892,7 @@ def cmd_envoyer(con, args, ctx):
         raise ErreurUsage(i18n.t("msg.services_envoi.empty_text"))
     exiger_reperes_message(texte, args.get("inline"))        # visum#113 : avant tout appel
     conn, compte_cfg = connecteur_du_canal(con, ctx, canal)
-    texte_brut = bool(getattr(conn, "TEXTE_BRUT", False))
+    texte_brut = getattr(conn, "TEXTE_BRUT", False) is True
 
     declare = sp.charger(con, args["preflight"]) if args.get("preflight") else None
     mode = _mode(con, ctx, canal, message, declares=(declare["sujet_id"],) if declare else ())

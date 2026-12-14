@@ -84,7 +84,7 @@ def identites(con, personne_id):
 
 def _cible_pour_connecteur(idents, conn):
     prefixe = getattr(conn, "PREFIXE", None) if conn is not None else None
-    if prefixe:
+    if isinstance(prefixe, str) and prefixe:
         return ch.cible_messagerie(idents, prefixe)
     return ch.cible_connecteur(idents)
 
@@ -182,7 +182,7 @@ def resoudre_compte_groupe(con, ctx, demande=None):
         defaut_sys = registre.systeme()
         entree = next((e for e in entrees if e["provider"] == defaut_sys), entrees[0])
     conn = entree["conn"]
-    if getattr(conn, "PREFIXE", None) or (getattr(conn, "ENVOI_PAR_CANAL", False)
+    if isinstance(getattr(conn, "PREFIXE", None), str) or (getattr(conn, "ENVOI_PAR_CANAL", False) is True
                                           and not callable(getattr(conn, "envoyer_nouveau_groupe", None))):
         raise Refus("nouveau_chat_impossible",
                     i18n.t("msg.chat.no_group_here", connecteur=getattr(conn, "LIBELLE", None) or entree["provider"]),
@@ -487,7 +487,7 @@ def cmd_proposer(con, args, ctx):
     for w in se.avertissements_texte(texte):
         ctx.avertir(w)
     conn_prop, _ = se.connecteur_du_canal(con, ctx, canal)
-    cible_contenu = contenu.CIBLE_TEXTE_BRUT if getattr(conn_prop, "TEXTE_BRUT", False) else contenu.CIBLE_TEAMS
+    cible_contenu = contenu.CIBLE_TEXTE_BRUT if getattr(conn_prop, "TEXTE_BRUT", False) is True else contenu.CIBLE_TEAMS
     marque_eff = mode.get("texte_marque") if mode.get("marque") == "marquee" else None
     content_check = contenu.controler_contenu(texte, cible=cible_contenu, marque=marque_eff)
     for w in contenu.avertissements(content_check, inclure_bloquants=True):
@@ -635,7 +635,7 @@ def envoyer(con, args, ctx):
         raise ErreurUsage(i18n.t("msg.services_chat.empty_text"))
     se.exiger_reperes_message(texte, args.get("inline"))        # visum#113 : avant tout appel
     conn, compte_cfg = se.connecteur_du_canal(con, ctx, canal)
-    texte_brut = bool(getattr(conn, "TEXTE_BRUT", False))
+    texte_brut = getattr(conn, "TEXTE_BRUT", False) is True
     groupe = ch.est_ref_pseudo_groupe(canal["ref_externe"])
     pseudo = groupe or ch.est_ref_pseudo(canal["ref_externe"])
     personne = personnes[0]
@@ -730,7 +730,7 @@ def envoyer(con, args, ctx):
               "preflight": args.get("preflight") or i18n.m("msg.services_chat.preflight_missing")}
     if texte_brut:
         limite_texte = getattr(conn, "TEXTE_MAX", None)
-        if limite_texte:
+        if isinstance(limite_texte, int):
             resume["limite"] = limite_texte
     else:
         resume["taille_html_octets"] = len(html.encode("utf-8"))
