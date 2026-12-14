@@ -919,6 +919,7 @@ envoi_mode = direct
             mid = depot.inserer(con, "message", {
                 "canal_id": cid, "ref_message": "gm:5002", "auteur_personne_id": nadia,
                 "auteur_nom": "Nadia Essai", "de_titulaire": 0, "recu_le": "2026-12-14T21:10:00Z",
+                "cree_le": "2026-12-14T21:10:30Z",
                 "corps_texte": "Hello?", "a_pieces": 0, "urgence": "aucune", "statut": "nouveau",
             })
         ctx = Contexte(conf, par="assistant", maintenant=lambda: now)
@@ -940,6 +941,8 @@ envoi_mode = direct
         with patch.object(se, "JOURNAL_ECRITURES", os.path.join(tmp.name, "ecritures.log")), \
                 patch.object(auth, "requete", side_effect=_req):
             prop_id = se.cmd_proposer(con, {"message": mid, "texte": "On my way", "jugement": "non", "raison": "ask"}, ctx)["proposition"]["id"]
+            with depot.transaction(con):
+                con.execute("UPDATE proposition SET cree_le=? WHERE id=?", (now, prop_id))
             se.cmd_proposition_decider(con, {"id": prop_id, "reponse": "valide_tel_quel", "parole": "notes 1"}, ctx)
             pf1 = sp.cmd_ouvrir(con, {"message": mid, "destinataire": [str(nadia)], "sujet": "general", "engagement": "non", "action": "message"}, ctx)["reference"]
             sp.cmd_confirmer(con, {"reference": pf1, "texte": "On my way"}, ctx)
