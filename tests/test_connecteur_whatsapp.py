@@ -188,7 +188,7 @@ def _jeu_collecte():
     messages = {
         NADIA_JID: [
             _msg("WAMSG001", NADIA_JID, NADIA_JID, "Nadia Essai", "Hello", "2026-12-10T09:00:00Z"),
-            _msg("WAMSG002", NADIA_JID, OWNER_JID + ":4", "Owner", "See you at five",
+            _msg("WAMSG002", NADIA_JID, "33639980001:4@s.whatsapp.net", "Owner", "See you at five",
                  "2026-12-10T09:05:00Z", de_moi=True),
         ],
         GROUPE_JID: [
@@ -196,7 +196,7 @@ def _jeu_collecte():
                  "2026-12-10T08:00:00Z"),
             _msg("WAMSG102", GROUPE_JID, "1122334455@lid", "Same Name", "Morning",
                  "2026-12-10T08:05:00Z"),
-            _msg("WAMSG103", GROUPE_JID, CLAIRE_JID + ":2", "Claire Essai", "Coffee?",
+            _msg("WAMSG103", GROUPE_JID, "33639980003:2@s.whatsapp.net", "Claire Essai", "Coffee?",
                  "2026-12-10T08:10:00Z"),
         ],
     }
@@ -238,7 +238,7 @@ class TestAnalyseJid(_BaseWa):
         self.assertEqual(analyse.normaliser_jid(""), "")
 
     def test_message_normal_telephone_depuis_jid_uniquement(self):
-        m = analyse.analyser_message(_msg("WAMSG001", NADIA_JID, NADIA_JID + ":7",
+        m = analyse.analyser_message(_msg("WAMSG001", NADIA_JID, "33639980002:7@s.whatsapp.net",
                                           "Nadia Essai", "Hello", "2026-12-10T09:00:00Z"))
         self.assertEqual(m["ref_message"], "wa:WAMSG001")
         self.assertEqual(m["canal_ref"], "wa:" + NADIA_JID)
@@ -249,7 +249,7 @@ class TestAnalyseJid(_BaseWa):
         self.assertIsNone(m["auteur_mail"])
 
     def test_message_du_titulaire_from_me(self):
-        m = analyse.analyser_message(_msg("WAMSG002", NADIA_JID, OWNER_JID + ":4", "Owner",
+        m = analyse.analyser_message(_msg("WAMSG002", NADIA_JID, "33639980001:4@s.whatsapp.net", "Owner",
                                           "Mine", "2026-12-10T09:05:00Z", de_moi=True))
         self.assertTrue(m["de_titulaire"])
         self.assertEqual(m["auteur_messagerie_id"], "wa:" + OWNER_JID)
@@ -361,7 +361,7 @@ class TestAuthEtMoi(_BaseWa):
 
     def test_connexion_etat_session_appareillee(self):
         faux = _FauxGOWA()
-        faux.etat_appareil = {"is_connected": True, "is_logged_in": True, "jid": OWNER_JID + ":3"}
+        faux.etat_appareil = {"is_connected": True, "is_logged_in": True, "jid": "33639980001:3@s.whatsapp.net"}
         r = connecteur.connexion(True, opener=faux)
         self.assertTrue(r["connecte"])
         self.assertEqual(r["jid"], OWNER_JID)
