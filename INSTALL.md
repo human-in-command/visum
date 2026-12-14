@@ -15,20 +15,27 @@ Allow about 20 minutes. No application secret is needed: it is a public client.
 If you want to run Visum without installing Python or configuring OS-specific schedulers:
 
 - **Standalone binary (zero Python required — Linux, macOS Apple Silicon, Windows)**:
-  Download `visum-linux-x86_64`, `visum-macos-arm64`, or `visum-windows-x86_64.exe` from the [latest GitHub Release](https://github.com/human-in-command/visum/releases), verify `SHA256SUMS.txt`, and run:
+  Download `visum-linux-x86_64`, `visum-macos-arm64`, or `visum-windows-x86_64.exe` from the [latest GitHub Release](https://github.com/human-in-command/visum/releases/latest), verify `SHA256SUMS.txt`, and run:
   ```bash
-  ./visum --version
-  ./visum watch --interval 300   # OS-independent background polling daemon
+  sha256sum -c SHA256SUMS.txt --ignore-missing   # macOS: shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+  chmod +x visum-linux-x86_64
+  mv visum-linux-x86_64 ~/.local/bin/visum      # or anywhere on your PATH
+  visum --version
+  visum demo                                    # try it with invented data, no account needed
+  visum watch --interval 300                    # OS-independent background polling daemon
   ```
-- **One-shot install (`uv tool` / `pipx`)**:
+  The binaries are not code-signed yet. On macOS, if Gatekeeper blocks the file after checking its checksum: `xattr -d com.apple.quarantine visum-macos-arm64`. On Windows, SmartScreen may ask for confirmation ("More info" → "Run anyway").
+- **One-shot install (`uv tool` / `pipx` / local clone)**:
   ```bash
   uv tool install "git+https://github.com/human-in-command/visum.git"
   # or: pipx install "git+https://github.com/human-in-command/visum.git"
   # or from a GitHub Release wheel (after checking SHA256SUMS.txt):
   # pipx install visum-*.whl
+  # or editable install from a local clone:
+  # python3 -m pip install -e .
   visum --version
   ```
-- **Docker (GHCR, `linux/amd64` & `linux/arm64`)**: non-root `visum` user (uid `1000`), `XDG_CONFIG_HOME=/config`, `XDG_STATE_HOME=/data`:
+- **Docker (GHCR, `linux/amd64` & `linux/arm64`)**: lightweight `python:3.12-slim` image running as non-root `visum` user (uid `1000`), with strict `0700` volumes `/config` (`XDG_CONFIG_HOME`) and `/data` (`XDG_STATE_HOME`):
   ```bash
   # create the folders first: if Docker creates them, they belong to root and Visum cannot write
   mkdir -p ~/.config/visum ~/.local/state/visum
@@ -37,6 +44,7 @@ If you want to run Visum without installing Python or configuring OS-specific sc
     -v ~/.local/state/visum:/data \
     ghcr.io/human-in-command/visum:latest --help
   ```
+- **Optional extras & contributors**: `pip install -e ".[search]"` adds local ONNX semantic search; `tzdata` is needed on Windows when setting an explicit IANA timezone in `assistant.ini`; default language is English (set `VISUM_LANG=fr` or `[general] langue = fr` for French). Contributors working on the incremental Go migration ([ADR 0002](docs/adr/0002-go-incremental-migration.md)) need both Python 3.12+ and Go 1.24+; end users do not need Go.
 
 For full workstation setup with native schedulers (`launchd` / Task Scheduler), follow steps 1–9 below.
 
@@ -294,14 +302,26 @@ Thank you,
 - The permission list in the template matches `SCOPES_CONNEXION` as of this release: copy it from `assistant/connecteurs/m365/auth.py` if the code changed.
 - After approval (usually a Microsoft Entra email "Access request … approved", which the account holder will mention): re-run `visum connection` (**→ ask the account holder** to enter the new code), then `visum connection --state` to inspect the granted permissions, and `visum state`.
 
+## Other Connectors: Gmail & Standard IMAP / SMTP
+
+Work and personal accounts can live side by side in the same `assistant.ini`, strictly isolated in separate spaces (`[espace.<slug>]`).
+
+- **Google / Gmail & Google Calendar (Draft-First Default)**: add a `[compte.<slug>]` block with `provider = gmail` in `assistant.ini` (isolated in its own `[espace.<slug>]`, e.g. `personal`). Defaults to **draft-only mode** (`envoi_mode = brouillon`) until you explicitly enable direct sending. Supports Gmail threads, attachments, and Google Calendar sync/writes through the same SHA-256 pre-flight gate. Full OAuth desktop setup: [docs/GMAIL_CONNECTOR.md](docs/GMAIL_CONNECTOR.md).
+- **Standard IMAP / SMTP (Fastmail, Proton Bridge, iCloud, Self-Hosted — Draft-First Default, Not Tested on a Real Mailbox Yet)**: *not tested on a real mailbox yet* — this connector passes automated tests against simulated servers only; start in draft mode and check the result in your mail client. Add a `[compte.<slug>]` block with `provider = imap` in `assistant.ini` and store credentials in the database with `visum connection --settings --connector imap` (never in a file). Pure Python stdlib (`imaplib` + `smtplib`), read-only inbox polling, strict MIME read-back verification, and **draft-only mode** (`ENVOI=brouillon`) by default. Full guide: [docs/IMAP_CONNECTOR.md](docs/IMAP_CONNECTOR.md).
+
 ## Updating
+
+Your database, configuration, and tokens live outside the program in your user profile (`~/.local/state/assistant/`, `~/.config/assistant/`; see §7 above), so upgrading never touches them. The database schema migrates automatically the first time the new version opens it. Take a backup first if desired: `visum backup`.
 
 The folder the CLI and the schedulers run from is a **runtime checkout**: nobody develops in it, it only follows the published state (the latest version tag, or `origin/main`) and moves when the account holder or the maintainer decides. Development, if any, happens in another clone. Details: [AGENT_GUIDES/deployment.md](AGENT_GUIDES/deployment.md#runtime-checkout-run-the-published-state-only).
 
+- **Binary**: download the new file from the [latest release](https://github.com/human-in-command/visum/releases/latest), verify it against `SHA256SUMS.txt`, replace the old binary, and run `visum state`.
+- **`uv tool` / `pipx`**: from git, run `uv tool upgrade visum` or `pipx upgrade visum`. From a release wheel, run `pipx install --force visum-<new version>-py3-none-any.whl` (or `uv tool install --force …`). Then run `visum state`.
+- **Docker**: run `docker pull ghcr.io/human-in-command/visum:latest`, then run `visum state`.
 - **Git checkout**: `python3 tools/update_runtime.py --dry-run` says what would happen; `python3 tools/update_runtime.py` then refuses local changes, picks the latest `vX.Y.Z` tag (`--main` for `origin/main`), checks that CI passed on that exact commit, runs `visum backup`, moves with `git merge --ff-only`, runs `visum state` (schema migrations), and reports the old and the new revision. It needs `git` and an authenticated `gh`. It stops on any doubt: read its report before trying again.
 - **Unpacked archive** (no `.git` folder): run `visum backup`, unpack the new release next to the old folder, move it in place of the old one (same path, so the schedulers keep working), then run `visum state`.
-- **Binary, `uv tool` / `pipx`, Docker**: run `visum backup`, upgrade as described in [README.md](README.md#upgrading), then run `visum state`.
-- Before upgrading across a minor version (`0.x`), read the [GitHub Releases](https://github.com/human-in-command/visum/releases) notes. If the scheduler templates changed, re-run the step 6 installer: **→ ask the account holder** first, as for the first installation.
+
+Visum never checks for updates by itself (no network call you did not ask for): watch the repository's releases on GitHub to be notified. Before upgrading across a minor version (`0.x`), read the [GitHub Releases](https://github.com/human-in-command/visum/releases) notes for command-line and breaking changes. If the scheduler templates changed, re-run the step 6 installer: **→ ask the account holder** first, as for the first installation.
 
 ## After installation
 

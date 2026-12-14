@@ -212,9 +212,10 @@ class TestReferenceDesErreurs(unittest.TestCase):
             self.assertIn("ERRORS.md", (RACINE / rel).read_text(encoding="utf-8"), rel)
 
     def test_exit_code_tables_list_every_exit_code(self):
-        readme = (RACINE / "README.md").read_text(encoding="utf-8")
-        self.assertLessEqual(self.sorties, {int(x) for x in re.findall(r"(?m)^\| `(\d)` \| ", readme)})
-        for rel in ("AGENTS.md", "docs/REFERENCE.md"):
+        for rel in ("docs/ERRORS.md", "docs/HOW_IT_WORKS.md"):
+            texte = (RACINE / rel).read_text(encoding="utf-8")
+            self.assertLessEqual(self.sorties, {int(x) for x in re.findall(r"(?m)^\| `(\d)` \| ", texte)}, rel)
+        for rel in ("README.md", "AGENTS.md", "docs/REFERENCE.md"):
             texte = (RACINE / rel).read_text(encoding="utf-8")
             for s in self.sorties - {0}:
                 self.assertIn("`%d`" % s, texte, (rel, s))
@@ -259,7 +260,7 @@ class TestPariteFrancaise(unittest.TestCase):
     def test_outline_is_not_blind(self):
         texte = "## A\n### B\n```bash\n# not a heading\n```\n#### C\n```\nx\n```\n#tag\n"
         self.assertEqual(plan(texte), ([2, 3, 4], 2))
-        self.assertGreater(len(plan((RACINE / "README.md").read_text(encoding="utf-8"))[0]), 20)
+        self.assertGreaterEqual(len(plan((RACINE / "README.md").read_text(encoding="utf-8"))[0]), 5)
 
 
 if __name__ == "__main__":

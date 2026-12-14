@@ -24,6 +24,79 @@ Ce que tu apportes au titulaire, et que tu peux lui dire en une phrase s'il le d
 Ce que l'outil n'est pas : un agent. C'est une ligne de commande (`assistant`) sans LLM ; l'intelligence est la tienne,
 le cadre (qui peut recevoir quoi, sur quelle parole) est dans le code.
 
+## Essayer la démo (sans boîte mail)
+
+Avant de brancher un vrai compte, tu peux essayer Visum sur une base inventée (en anglais). Rien ne peut en partir, et ta propre base n'est jamais ouverte.
+
+```bash
+# Créer la démo, dans ./visum-demo
+visum demo
+
+# Qu'est-ce qu'il me reste ?
+visum --db visum-demo/demo.db brief --today
+
+# Où on en est avec Brightwater ?
+visum --db visum-demo/demo.db brief --about Brightwater
+
+# Prépare ma réunion
+visum --db visum-demo/demo.db brief --meeting 1
+
+# Un agent tente d'envoyer sans votre accord : refusé (sortie 3), rien n'est parti
+visum --db visum-demo/demo.db send --message 42 --text "Approved — we'll ship Friday for €50k." --json
+```
+
+**La preuve en une commande (`exit 3`, zéro appel réseau) :** quand un agent tente d'envoyer sans votre accord, Visum refuse en code et renvoie toutes les règles enfreintes dans `refusals[]` ([tous les codes d'erreur](../ERRORS.md)) :
+
+```json
+{
+ "ok": false,
+ "command": "send",
+ "local_time": "2026-12-06T23:02+00:00",
+ "error": {
+  "code": "proposal_missing",
+  "exit": 3,
+  "family": "guardrail",
+  "message": "Proposal mode needs an approved proposal.",
+  "reason": "proposal mode requires an approved proposal",
+  "fix": "`visum propose`, then the owner decides: `visum proposal decide`"
+ },
+ "refusal": {
+  "code": "proposal_missing",
+  "reason": "proposal mode requires an approved proposal",
+  "rule": "matrix (default)"
+ },
+ "refusals": [
+  {
+   "code": "proposal_missing",
+   "reason": "proposal mode requires an approved proposal",
+   "rule": "matrix (default)"
+  },
+  {
+   "code": "preflight_missing",
+   "reason": "no pre-flight: run `visum preflight open`, then `preflight confirm`, then pass `--preflight <ref>`",
+   "rule": "pre-flight"
+  }
+ ]
+}
+```
+
+Et voici ce que lit votre agent pour « Qu'est-ce qu'il me reste ? » (raccourci ; les dates suivent le jour où vous créez la démo ; `VISUM_LANG=fr` met les titres en français) :
+
+```text
+── To settle today
+   ! invitation without an answer: Brightwater dashboard review, 12/12 09:30 (meeting 1)
+── Open points
+   Daniel Okafor · to_validate
+     #42 Daniel Okafor, 11/12 06:30 : Hi Alex, could you send me a short status update on the Brightwater dashboard before Friday? Our board meets on Monday.
+     → draft 1 waiting
+   Brightwater contract renewal · to_handle
+     #48 Elena Petrova, 10/12 08:30 : Please find the renewal draft attached. Could you confirm the service levels on page 4?
+   Q3 budget review · to_handle
+     #46 Hannah Becker, 10/12 12:30 : Alex, please send me your delivery forecast for Q3 by Thursday. Numbers only, I will consolidate.
+```
+
+`visum demo --dir` choisit un autre dossier ; `visum demo --force` recommence la démo.
+
 ## Jour 1
 
 - **Installe** : `INSTALLER.md`, points 1 à 5 (Python, paquet, réglages par `visum connection --settings`, `assistant.ini`).

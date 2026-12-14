@@ -18,6 +18,79 @@ This guide is for you, the owner's AI agent (Claude Code, Cursor, Copilot, Gemin
 
 Visum is not an LLM — it is a deterministic CLI (`visum`) that enforces guardrails in code while your AI agent provides the reasoning.
 
+## Try the Demo (No Mailbox Needed)
+
+Before connecting any live account, you can try Visum on an invented database. Nothing can be sent from it, and your own database is never opened.
+
+```bash
+# Create the demo in ./visum-demo
+visum demo
+
+# What do I have left?
+visum --db visum-demo/demo.db brief --today
+
+# Where are we with Brightwater?
+visum --db visum-demo/demo.db brief --about Brightwater
+
+# Get me ready for the meeting
+visum --db visum-demo/demo.db brief --meeting 1
+
+# An agent tries to send without your OK: refused (exit 3), nothing sent
+visum --db visum-demo/demo.db send --message 42 --text "Approved — we'll ship Friday for €50k." --json
+```
+
+**Proof in one command (`exit 3`, zero network call):** when an agent tries to send without approval, Visum refuses in code and returns every violated rule in `refusals[]` ([every error code](docs/ERRORS.md)):
+
+```json
+{
+ "ok": false,
+ "command": "send",
+ "local_time": "2026-12-06T23:02+00:00",
+ "error": {
+  "code": "proposal_missing",
+  "exit": 3,
+  "family": "guardrail",
+  "message": "Proposal mode needs an approved proposal.",
+  "reason": "proposal mode requires an approved proposal",
+  "fix": "`visum propose`, then the owner decides: `visum proposal decide`"
+ },
+ "refusal": {
+  "code": "proposal_missing",
+  "reason": "proposal mode requires an approved proposal",
+  "rule": "matrix (default)"
+ },
+ "refusals": [
+  {
+   "code": "proposal_missing",
+   "reason": "proposal mode requires an approved proposal",
+   "rule": "matrix (default)"
+  },
+  {
+   "code": "preflight_missing",
+   "reason": "no pre-flight: run `visum preflight open`, then `preflight confirm`, then pass `--preflight <ref>`",
+   "rule": "pre-flight"
+  }
+ ]
+}
+```
+
+And this is what your agent reads for "What do I have left?" (shortened; dates follow the day you create the demo):
+
+```text
+── To settle today
+   ! invitation without an answer: Brightwater dashboard review, 12/12 09:30 (meeting 1)
+── Open points
+   Daniel Okafor · to_validate
+     #42 Daniel Okafor, 11/12 06:30 : Hi Alex, could you send me a short status update on the Brightwater dashboard before Friday? Our board meets on Monday.
+     → draft 1 waiting
+   Brightwater contract renewal · to_handle
+     #48 Elena Petrova, 10/12 08:30 : Please find the renewal draft attached. Could you confirm the service levels on page 4?
+   Q3 budget review · to_handle
+     #46 Hannah Becker, 10/12 12:30 : Alex, please send me your delivery forecast for Q3 by Thursday. Numbers only, I will consolidate.
+```
+
+`visum demo --dir` chooses another folder; `visum demo --force` starts the demo again.
+
 ## Day 1
 
 - **Install**: follow [`INSTALL.md`](INSTALL.md) steps 1–5 (Python 3.12+, package/CLI, app settings via `visum connection --settings`, `assistant.ini`).

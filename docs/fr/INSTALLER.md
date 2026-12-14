@@ -16,26 +16,36 @@ Compter 20 minutes. Aucun secret d'application : c'est un client public.
 Si vous souhaitez exécuter Visum sans installer Python ni configurer de planificateur système :
 
 - **Binaire autonome (zéro Python requis — Linux, macOS Apple Silicon, Windows)** :
-  Téléchargez `visum-linux-x86_64`, `visum-macos-arm64` ou `visum-windows-x86_64.exe` depuis la [dernière GitHub Release](https://github.com/human-in-command/visum/releases), vérifiez `SHA256SUMS.txt`, puis lancez :
+  Téléchargez `visum-linux-x86_64`, `visum-macos-arm64` ou `visum-windows-x86_64.exe` depuis la [dernière release GitHub](https://github.com/human-in-command/visum/releases/latest), vérifiez `SHA256SUMS.txt`, puis lancez :
   ```bash
-  ./visum --version
-  ./visum watch --interval 300   # démon de veille portable, sans systemd/cron
+  sha256sum -c SHA256SUMS.txt --ignore-missing   # macOS : shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+  chmod +x visum-linux-x86_64
+  mv visum-linux-x86_64 ~/.local/bin/visum      # ou n'importe où dans votre PATH
+  visum --version
+  visum demo                                    # essai avec des données inventées, sans compte
+  visum watch --interval 300                    # démon de veille portable, sans systemd/cron
   ```
-- **Installation en une commande (`uv tool` / `pipx`)** :
+  Les binaires ne sont pas encore signés. Sous macOS, si Gatekeeper bloque le fichier après la vérification de sa somme de contrôle : `xattr -d com.apple.quarantine visum-macos-arm64`. Sous Windows, SmartScreen peut demander une confirmation (« Informations complémentaires » → « Exécuter quand même »).
+- **Installation en une commande (`uv tool` / `pipx` / clone local)** :
   ```bash
   uv tool install "git+https://github.com/human-in-command/visum.git"
   # ou : pipx install "git+https://github.com/human-in-command/visum.git"
   # ou depuis une wheel GitHub Release (après vérification de SHA256SUMS.txt) :
   # pipx install visum-*.whl
+  # ou installation modifiable depuis un clone local :
+  # python3 -m pip install -e .
   visum --version
   ```
-- **Docker (GHCR, `linux/amd64` et `linux/arm64`)** : utilisateur non-root `visum` (uid `1000`), `XDG_CONFIG_HOME=/config`, `XDG_STATE_HOME=/data` :
+- **Docker (GHCR, `linux/amd64` et `linux/arm64`)** : image légère `python:3.12-slim`, lancée sous l'utilisateur non-root `visum` (uid `1000`), avec des volumes stricts en `0700` : `/config` (`XDG_CONFIG_HOME`) et `/data` (`XDG_STATE_HOME`) :
   ```bash
+  # créez d'abord les dossiers : si Docker les crée, ils appartiennent à root et Visum ne peut pas y écrire
+  mkdir -p ~/.config/visum ~/.local/state/visum
   docker run --rm \
     -v ~/.config/visum:/config \
     -v ~/.local/state/visum:/data \
     ghcr.io/human-in-command/visum:latest --help
   ```
+- **Options facultatives et contributeurs** : `pip install -e ".[search]"` ajoute la recherche sémantique ONNX locale ; `tzdata` est nécessaire sous Windows pour poser un fuseau IANA explicite dans `assistant.ini` ; la langue par défaut est l'anglais (posez `VISUM_LANG=fr` ou `[general] langue = fr` pour le français). Les contributeurs travaillant sur la migration incrémentale vers Go ([ADR 0002](../adr/0002-go-incremental-migration.md)) ont besoin de Python 3.12+ et Go 1.24+ ; les utilisateurs n'ont pas besoin de Go.
 
 Pour l'installation complète sur poste avec planification native (`launchd` / Planificateur de tâches), suivez les étapes 1 à 9 ci-dessous.
 
@@ -340,14 +350,26 @@ Merci,
 - Après l'approbation (souvent un mail de Microsoft Entra « Demande d'accès … approuvée », que le titulaire te signale) :
   relance `visum connection` (**→ demander au titulaire** de saisir le nouveau code), puis `visum connection --state` pour lire les droits réellement accordés ; `visum state` aussi.
 
+## Autres connecteurs : Gmail et IMAP / SMTP standard
+
+Le travail et le personnel peuvent cohabiter dans le même `assistant.ini`, strictement cloisonnés dans des espaces séparés (`[espace.<slug>]`).
+
+- **Google / Gmail & Google Agenda (brouillon d'abord par défaut)** : ajoutez un bloc `[compte.<slug>]` avec `provider = gmail` dans `assistant.ini` (isolé dans son propre `[espace.<slug>]`, par exemple `personal`), en **mode brouillon seul** par défaut (`envoi_mode = brouillon`) tant que vous n'activez pas explicitement l'envoi direct. Fils Gmail, pièces jointes, et lecture comme écriture de Google Agenda derrière le même pre-flight SHA-256. Guide OAuth complet : [CONNECTEUR_GMAIL.md](CONNECTEUR_GMAIL.md).
+- **IMAP / SMTP standard (Fastmail, Proton Bridge, iCloud, auto-hébergé — brouillon d'abord par défaut, pas encore testé sur une vraie boîte)** : *pas encore testé sur une vraie boîte* — ce connecteur n'a passé que des tests automatiques sur des serveurs simulés ; commencez en mode brouillon et vérifiez le résultat dans votre client mail. Ajoutez un bloc `[compte.<slug>]` avec `provider = imap` dans `assistant.ini` et rangez les identifiants dans la base avec `visum connection --settings --connector imap` (jamais dans un fichier). Python pur sur la bibliothèque standard (`imaplib` + `smtplib`), lecture seule de la boîte de réception, relecture MIME stricte et **mode brouillon seul** (`ENVOI=brouillon`) par défaut. Guide complet : [CONNECTEUR_IMAP.md](CONNECTEUR_IMAP.md).
+
 ## Mettre à jour
+
+Votre base, votre configuration et vos jetons vivent hors du programme, dans votre profil (`~/.local/state/assistant/`, `~/.config/assistant/` ; voir §7 ci-dessus) : une mise à jour n'y touche jamais. Le schéma de la base est migré automatiquement la première fois que la nouvelle version l'ouvre. Faites-en d'abord une copie si vous voulez : `visum backup`.
 
 Le dossier d'où tournent la CLI et les planificateurs est un **clone d'exécution** : personne n'y développe, il suit seulement l'état publié (le dernier tag de version, ou `origin/main`) et n'avance que sur décision du titulaire ou du mainteneur. Le développement, s'il y en a, se fait dans un autre clone. Détails (en anglais) : [AGENT_GUIDES/deployment.md](../../AGENT_GUIDES/deployment.md#runtime-checkout-run-the-published-state-only).
 
+- **Binaire** : téléchargez le nouveau fichier depuis la [dernière release](https://github.com/human-in-command/visum/releases/latest), vérifiez-le avec `SHA256SUMS.txt`, remplacez l'ancien binaire, puis lancez `visum state`.
+- **`uv tool` / `pipx`** : installé depuis git, lancez `uv tool upgrade visum` ou `pipx upgrade visum`. Installé depuis une wheel, lancez `pipx install --force visum-<nouvelle version>-py3-none-any.whl` (ou `uv tool install --force …`). Lancez ensuite `visum state`.
+- **Docker** : lancez `docker pull ghcr.io/human-in-command/visum:latest`, puis `visum state`.
 - **Clone Git** : `python3 tools/update_runtime.py --dry-run` dit ce qui se passerait ; `python3 tools/update_runtime.py` refuse alors un arbre modifié, choisit le dernier tag `vX.Y.Z` (`--main` pour `origin/main`), vérifie que la CI est passée sur ce commit précis, lance `visum backup`, avance par `git merge --ff-only`, lance `visum state` (migrations du schéma) et rend compte de l'ancienne et de la nouvelle révision. Il lui faut `git` et un `gh` authentifié. Au moindre doute il s'arrête : lis son rapport avant de recommencer.
 - **Archive décompressée** (pas de dossier `.git`) : `visum backup`, décompresse la nouvelle version à côté de l'ancienne, mets-la à la place de l'ancienne (même chemin, pour que les planificateurs continuent de marcher), puis `visum state`.
-- **Binaire, `uv tool` / `pipx`, Docker** : `visum backup`, mise à jour comme le décrit le [README](README.fr.md#mettre-à-jour), puis `visum state`.
-- Avant de passer une version mineure (`0.x`), lis les notes des [releases GitHub](https://github.com/human-in-command/visum/releases). Si les modèles des planificateurs ont changé, relance l'installateur de l'étape 6 : **→ demander au titulaire** d'abord, comme à la première installation.
+
+Visum ne cherche jamais de mise à jour de lui-même (aucun appel réseau que vous n'avez pas demandé) : suivez les releases du dépôt sur GitHub pour être prévenu. Avant de passer une version mineure (`0.x`), lis les notes des [releases GitHub](https://github.com/human-in-command/visum/releases) : elles listent les changements de la ligne de commande et les ruptures. Si les modèles des planificateurs ont changé, relance l'installateur de l'étape 6 : **→ demander au titulaire** d'abord, comme à la première installation.
 
 ## Après l'installation
 
