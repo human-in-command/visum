@@ -28,7 +28,7 @@ from datetime import datetime, timezone
 from . import i18n, plateforme
 from .noyau import temps
 
-PROVIDERS = ("m365", "gmail", "imap")
+PROVIDERS = ("m365", "gmail", "imap", "sms_gateway", "whatsapp")
 NATURES = ("jeton", "app")
 # réglages `app` admis par `connection --settings` (les clés des anciens app.env, rien d'autre)
 CLES_APP = {
@@ -37,6 +37,8 @@ CLES_APP = {
     "imap": ("IMAP_HOST", "IMAP_PORT", "IMAP_USER", "IMAP_PASSWORD", "IMAP_SSL", "IMAP_FOLDER", "IMAP_DRAFTS_FOLDER",
              "IMAP_SENT_FOLDER", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "SMTP_SSL", "FROM_EMAIL",
              "ENVOI"),
+    "sms_gateway": ("SMS_GATEWAY_URL", "SMS_GATEWAY_USER", "SMS_GATEWAY_PASSWORD", "SMS_GATEWAY_PHONE", "ENVOI"),
+    "whatsapp": ("WHATSAPP_URL", "WHATSAPP_USER", "WHATSAPP_PASSWORD", "WHATSAPP_DEVICE", "WHATSAPP_PHONE", "ENVOI"),
 }
 SUFFIXE_MIGRE = ".migre"
 

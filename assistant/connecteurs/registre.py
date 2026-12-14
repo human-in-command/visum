@@ -22,6 +22,8 @@ DEFAUT = "m365"
 INTEGRES = {"m365": "assistant.connecteurs.m365.connecteur",
             "gmail": "assistant.connecteurs.gmail.connecteur",
             "imap": "assistant.connecteurs.imap.connecteur",
+            "sms_gateway": "assistant.connecteurs.sms_gateway",
+            "whatsapp": "assistant.connecteurs.whatsapp",
             "demo": "assistant.connecteurs.demo.connecteur"}
 
 _cibles = dict(INTEGRES)      # nom -> chemin de module (texte) ou module / objet déjà chargé

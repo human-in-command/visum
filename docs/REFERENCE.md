@@ -386,6 +386,8 @@ The default connector is the provider of the first `[compte.*]`, else `[connecte
 - **Microsoft 365** (`m365`): Teams 1-on-1/group chats, notes chat, Outlook mail (read, reply, forward, create, drafts, attachments), Calendar (read, conflicts, respond, blocks, meetings).
 - **Gmail** (`gmail`): Gmail mail and Google Calendar (the calendars chosen by `agendas`, `*` for every visible one; reads, and writes through the same pre-flight), draft-only by default (`envoi_mode = brouillon`). See [`docs/GMAIL_CONNECTOR.md`](GMAIL_CONNECTOR.md).
 - **IMAP / SMTP** (`imap`): standard mailboxes, draft-only by default. **Not tested on a real mailbox yet.** See [`docs/IMAP_CONNECTOR.md`](IMAP_CONNECTOR.md).
+- **SMS Gateway** (`sms_gateway`): foundation stub for self-hosted SMS gateways (`ENVOI_PAR_CANAL`, plain text). See [`docs/SMS_CONNECTOR.md`](SMS_CONNECTOR.md).
+- **WhatsApp** (`whatsapp`): foundation stub for self-hosted WhatsApp bridges (`ENVOI_PAR_CANAL`, plain text). See [`docs/WHATSAPP_CONNECTOR.md`](WHATSAPP_CONNECTOR.md).
 - **Demo** (`demo`): the trial database of `visum demo` only; calls nothing, sends nothing.
 - **Several accounts and connectors in one instance**: one database and one `assistant.ini`, with `[espace.<slug>]` (category, hours, pause with `actif = 0`) and `[compte.<slug>]` (`espace`, `provider`, `identifiant`, `envoi_mode`). Collection passes every active account with per-account error isolation; `--space`, `--category`, `--account`, `--tool` and `--connector` filter it. An operation on an existing object (reply, attachment, event) goes to the account that holds it. A single-connector configuration (`[connecteur] module = m365|gmail`) is still read.
 - **The account a row comes from** (visum#135): every channel, event and send keeps its account, and the links of a message or a send carry the system of its channel. A calendar read outside a pass, a new meeting and `collection history` record the account too, and the hot-chat loop follows the checkpoint schedule of the account it reads. `collection backfill-accounts` corrects older rows from their channel (`corrected`; `--apply` writes, each change kept in `historique`): a recorded account is never replaced, and a row whose account is not certain stays empty (`without_account`).
@@ -433,13 +435,15 @@ assistant/noyau/               Pure functional core (no I/O):
                                  regles.py, preflight.py, mail.py, agenda.py, chat.py,
                                  reactions.py, triage.py, conversations.py, dossiers.py, echos.py, lecture.py, points.py, reglages.py, suivi.py, echanges.py, style.py, tone.py, contenu.py, recherche.py,
                                  apprentissage.py, fusion.py, inventaire.py, routage.py,
-                                 emetteur.py, comptes.py, texte.py, temps.py, noms.py, versions.py, nouveautes.py
+                                 emetteur.py, comptes.py, texte.py, telephone.py, temps.py, noms.py, versions.py, nouveautes.py
 assistant/connecteurs/         __init__.py (spaces, accounts, connector of an account), base.py (contract),
-                               registre.py (known connectors, default connector)
+                               registre.py (known connectors, default connector), rest.py (shared HTTP REST client)
 assistant/routeurs/            registre.py (active router, contract), base.py (database), commande.py (external)
 assistant/connecteurs/m365/    auth, connexion, graph, analyse (pure), connecteur
 assistant/connecteurs/gmail/   auth, connexion (OAuth PKCE), api, agenda, analyse (pure), connecteur
 assistant/connecteurs/imap/    auth, analyse (pure), connecteur
+assistant/connecteurs/sms_gateway/  stub connector for SMS Gateway
+assistant/connecteurs/whatsapp/     stub connector for WhatsApp
 assistant/connecteurs/demo/    trial-database connector (`visum demo`): calls nothing, sends nothing
 assistant/                     cli.py, collecte.py, historique.py, pont.py, notification.py,
                                paroles.py, sauvegarde.py, plateforme.py, embeddings.py,

@@ -42,9 +42,11 @@ def decider_repli(auteurs, titulaire_id, deja_rattaches=(), membres_libres=1):
 
 def ligne_du_membre(lignes, membre):
     """La ligne `canal_membre` de ce membre, sinon None (visum#144). `lignes` : lignes du chat (mail, nom, ref_compte),
-    par id. L'id de compte d'abord, puis l'adresse. Le nom seul ne sert qu'entre deux membres sans adresse, pour une ligne
-    qui n'a pas encore d'id de compte ; une ligne qui porte un autre compte est quelqu'un d'autre, même nom ou non."""
-    compte, mail = membre.get("compte_id"), (membre.get("mail") or "").strip().lower()
+    par id. L'id de compte (ou `messagerie_id`) d'abord, puis l'adresse. Le nom seul ne sert qu'entre deux membres sans
+    adresse, pour une ligne qui n'a pas encore d'id de compte ; une ligne qui porte un autre compte est quelqu'un
+    d'autre, même nom ou non."""
+    compte = membre.get("compte_id") or membre.get("messagerie_id")
+    mail = (membre.get("mail") or "").strip().lower()
     if compte:
         for l in lignes:
             if l["ref_compte"] == compte:
@@ -63,11 +65,12 @@ def adresse_sure(membre):
 
 def etiquette(membre):
     """Comment un membre relu s'écrit dans un contrôle d'envoi : son adresse si elle est sûre, sinon son adresse ou son nom
-    et son id de compte."""
+    et son id de compte ou identifiant messagerie."""
     if adresse_sure(membre):
         return membre["mail"]
+    ref = membre.get("compte_id") or membre.get("messagerie_id")
     texte = "%s %s" % ((membre["mail"], ADRESSE_NON_SURE) if membre.get("mail") else (membre.get("nom") or "?", SANS_ADRESSE))
-    return "%s [%s]" % (texte, membre["compte_id"]) if membre.get("compte_id") else texte
+    return "%s [%s]" % (texte, ref) if ref else texte
 
 
 def par_nom(attendu):

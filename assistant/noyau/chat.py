@@ -9,7 +9,7 @@ canal pseudo prend l'identifiant réel (la collecte le retrouve alors comme tout
 import re
 
 from .. import i18n
-from . import membres as membres_mod
+from . import membres as membres_mod, telephone as telephone_mod
 
 PREFIXE_PSEUDO = "chat-nouveau:"
 _RE_PSEUDO = re.compile(r"chat-nouveau:(\d+)")
@@ -65,6 +65,89 @@ def cible_connecteur(identites):
     else:
         sortie["refus"] = i18n.t("msg.chat.no_identity")
     return sortie
+
+
+def cible_messagerie(identites, prefixe):
+    """Qui joindre sur un connecteur de messagerie téléphonique (`prefixe`: `'sms'` ou `'wa'`), depuis les identités
+    en cours de la personne ([{type, valeur}]). Pur.
+
+    - `sms` : un unique numéro `telephone` normalisé E.164.
+    - `wa` : un unique `messagerie_id` commençant par `wa:`, sinon `<chiffres>@s.whatsapp.net` depuis un unique
+      `telephone`.
+    - Plusieurs valeurs ou aucune : refus explicite, jamais deviné.
+    """
+    pref = (prefixe or "").strip().lower().rstrip(":")
+    tag = pref + ":"
+    tels = sorted({t for i in (identites or ()) if i.get("type") == "telephone"
+                   for t in (telephone_mod.essayer(i.get("valeur")),) if t})
+    mids = sorted({str(i["valeur"]).strip() for i in (identites or ())
+                   if i.get("type") == "messagerie_id"
+                   and str(i.get("valeur") or "").strip().startswith(tag)
+                   and len(str(i.get("valeur") or "").strip()) > len(tag)})
+    sortie = {"utilisateur": None, "par": None, "compte_id": None, "mail": None,
+              "telephone": tels[0] if len(tels) == 1 else None, "ref_externe": None,
+              "avertissement": None, "refus": None}
+    if pref == "sms":
+        if len(tels) == 1:
+            sortie.update(utilisateur=tels[0], par="telephone", ref_externe="sms:" + tels[0])
+        elif len(tels) > 1:
+            sortie["refus"] = i18n.t("msg.chat.several_phones")
+        else:
+            sortie["refus"] = i18n.t("msg.chat.no_phone")
+        return sortie
+    if pref == "wa":
+        if len(mids) == 1:
+            jid = mids[0][len(tag):]
+            sortie.update(utilisateur=jid, par="messagerie_id", ref_externe=mids[0])
+        elif len(mids) > 1:
+            sortie["refus"] = i18n.t("msg.chat.several_phones")
+        elif len(tels) == 1:
+            jid = "%s@s.whatsapp.net" % tels[0].lstrip("+")
+            sortie.update(utilisateur=jid, par="telephone", ref_externe="wa:" + jid)
+        elif len(tels) > 1:
+            sortie["refus"] = i18n.t("msg.chat.several_phones")
+        else:
+            sortie["refus"] = i18n.t("msg.chat.no_phone")
+        return sortie
+    if len(mids) == 1:
+        val = mids[0][len(tag):]
+        sortie.update(utilisateur=val, par="messagerie_id", ref_externe=mids[0])
+    elif len(mids) > 1:
+        sortie["refus"] = i18n.t("msg.chat.several_phones")
+    elif len(tels) == 1:
+        sortie.update(utilisateur=tels[0], par="telephone", ref_externe="%s:%s" % (pref, tels[0]))
+    elif len(tels) > 1:
+        sortie["refus"] = i18n.t("msg.chat.several_phones")
+    else:
+        sortie["refus"] = i18n.t("msg.chat.no_phone")
+    return sortie
+
+
+def choisir_compte(demande, defaut_atteint, autres_atteignant):
+    """Choisit le compte de chat à utiliser pour joindre une personne (pur, jamais de choix arbitraire).
+
+    - `demande` (`--account`) : gagne s'il atteint la personne, sinon refus explicite.
+    - Sinon `defaut_atteint` (slug du compte par défaut s'il atteint la personne, sinon None) : comportement actuel
+      strictement inchangé.
+    - Sinon l'unique compte de `autres_atteignant`.
+    - Plusieurs autres sans compte par défaut : refus qui les liste.
+    - Aucun compte n'atteint sans demande : `{"compte": None, "refus": None}` (l'appelant rend le refus d'identité).
+    """
+    dem = (demande or "").strip() or None
+    defaut = (defaut_atteint or "").strip() or None
+    autres = list(dict.fromkeys(str(c).strip() for c in (autres_atteignant or ()) if str(c or "").strip() and str(c).strip() != defaut))
+    atteignants = ([defaut] if defaut else []) + autres
+    if dem is not None:
+        if dem in atteignants:
+            return {"compte": dem, "refus": None}
+        return {"compte": None, "refus": i18n.t("msg.chat.account_cannot_reach", compte=dem)}
+    if defaut is not None:
+        return {"compte": defaut, "refus": None}
+    if len(autres) == 1:
+        return {"compte": autres[0], "refus": None}
+    if len(autres) > 1:
+        return {"compte": None, "refus": i18n.t("msg.chat.several_accounts", comptes=", ".join(autres))}
+    return {"compte": None, "refus": None}
 
 
 def _norm(x):

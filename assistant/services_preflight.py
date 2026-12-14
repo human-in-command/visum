@@ -247,13 +247,16 @@ def membres_a_confirmer(con, canal, action):
                                   "AND valide_au IS NULL", (canal["id"],)))
 
 
-def lire_membres_groupe(ctx, canal):
-    """membres d'un chat de groupe relus à Graph (lecture seule), même forme qu'à l'envoi
+def lire_membres_groupe(ctx, canal, con=None):
+    """membres d'un chat de groupe relus au connecteur (lecture seule), même forme qu'à l'envoi
     (`services_envoi.membres_vus_depuis_connecteur`). Rend (liste ou None si illisible, avertissement ou None) : jamais
     bloquant ici, la confirmation et l'envoi refusent sans eux."""
-    from .services_envoi import _connecteur, membres_vus_depuis_connecteur
+    from . import connecteurs
+    from .services_envoi import connecteur_du_canal, membres_vus_depuis_connecteur
     try:
-        return membres_vus_depuis_connecteur(_connecteur().membres_chat(canal["ref_externe"])), None
+        conn, compte = connecteur_du_canal(con, ctx, canal)
+        with connecteurs.avec_compte(compte):
+            return membres_vus_depuis_connecteur(conn.membres_chat(canal["ref_externe"])), None
     except ErreurExterne as e:
         return None, i18n.t("msg.services_preflight.members_not_read", erreur=e)
 
@@ -482,7 +485,8 @@ def cmd_ouvrir(con, args, ctx):
         if action != "message":
             raise ErreurUsage(i18n.t("msg.services_preflight.inline_needs_message_or_mail"))
         from . import services_envoi as se_images
-        images_message, colonne_images = se_images.images_pour_preflight(ctx, args["inline"])
+        conn_open, _ = se_images.connecteur_du_canal(con, ctx, canal) if canal is not None else (None, None)
+        images_message, colonne_images = se_images.images_pour_preflight(ctx, args["inline"], conn=conn_open)
     agenda = None
     sujet_par_defaut = False
     if action == "agenda":       # lot N10 : écriture d'agenda (canal, destinataires et engagement se déduisent de l'action)
@@ -566,7 +570,7 @@ def cmd_ouvrir(con, args, ctx):
     a_confirmer = membres_a_confirmer(con, canal, action)
     membres_discussion = avertissement_membres = None
     if a_confirmer:
-        membres_discussion, avertissement_membres = lire_membres_groupe(ctx, canal)
+        membres_discussion, avertissement_membres = lire_membres_groupe(ctx, canal, con=con)
         if avertissement_membres:
             ctx.avertir(avertissement_membres)
     alertes, a_demander = pf.assembler_alertes(
@@ -780,14 +784,18 @@ def cmd_confirmer(con, args, ctx):
     if args.get("vu"):
         contexte["vu_par_l_agent"] = args["vu"]
     canal_pf = depot.un(con, "SELECT * FROM canal WHERE id=?", (ligne["canal_id"],))
+    from . import services_envoi
+    conn_pf = (services_envoi.connecteur_du_canal(con, ctx, canal_pf)[0]
+               if canal_pf is not None and ligne["action"] == "message" and not ligne.get("mail_operation") else None)
+    texte_brut_pf = bool(conn_pf is not None and getattr(conn_pf, "TEXTE_BRUT", False))
     content_check = None
     content_overrides = []
     if ligne["action"] in ("message", "mail"):
         canal_type = (canal_pf["type"] if canal_pf is not None else None) or (contexte.get("canal") or {}).get("type")
-        cible = contenu.cible_de(
+        cible = (contenu.CIBLE_TEXTE_BRUT if texte_brut_pf else contenu.cible_de(
             canal_type,
             mail_operation=bool(ligne.get("mail_operation")) if ligne["action"] == "mail" else None,
-        )
+        ))
         mode_pf = ligne["mode"] or {}
         marque_eff = mode_pf.get("texte_marque") if mode_pf.get("marque") == "marquee" else None
         content_check = contenu.controler_contenu(texte, cible=cible, marque=marque_eff)
@@ -821,16 +829,20 @@ def cmd_confirmer(con, args, ctx):
         from . import services_mail as sm
         colonnes_mail, rendu_mail = sm.preparer_confirmation(con, ctx, ligne, dict(args, _texte=texte))
     # lot N18 : la discussion a-t-elle bougé depuis l'ouverture ? Indicatif : on montre, on note, l'agent reconfirme.
-    from . import services_envoi
     images_message = []
-    if ligne["action"] == "message" and not ligne.get("mail_operation"):     # trop long pour Teams, rien à confirmer
+    if ligne["action"] == "message" and not ligne.get("mail_operation"):     # trop long pour le connecteur, rien à confirmer
         # visum#113 : repères contrôlés avant toute lecture, images relues et scellées (nom, taille, sha256)
         images_message, colonne_images = services_envoi.images_pour_preflight(
-            ctx, args.get("inline"), texte, services_envoi.images_scellees(ligne))
+            ctx, args.get("inline"), texte, services_envoi.images_scellees(ligne), conn=conn_pf)
         colonnes_mail = {"pieces_jointes": colonne_images}
         mode_pf = ligne["mode"] or {}
-        trop = services_envoi.controle_taille_teams(services_envoi.html_avec_images(
-            services_envoi.html_message(texte, mode_pf.get("marque"), mode_pf.get("texte_marque")), images_message))[0]
+        if texte_brut_pf:
+            texte_marque_pf = regles.marquer_texte(texte, mode_pf.get("marque"), mode_pf.get("texte_marque"))
+            limite_pf = getattr(conn_pf, "TEXTE_MAX", None)
+            trop = services_envoi.controle_taille_texte(texte_marque_pf, limite_pf)[0] if limite_pf else []
+        else:
+            trop = services_envoi.controle_taille_teams(services_envoi.html_avec_images(
+                services_envoi.html_message(texte, mode_pf.get("marque"), mode_pf.get("texte_marque")), images_message))[0]
         if trop:
             raise Refus(trop[0]["code"], trop[0]["raison"], trop[0]["regle"], refus=trop)
     bouge = controle_bouge(con, ctx, ligne, ligne["cree_le"])
@@ -851,7 +863,7 @@ def cmd_confirmer(con, args, ctx):
     a_confirmer_pf = membres_a_confirmer(con, canal_pf, ligne["action"])
     membres_confirmes = None
     if a_confirmer_pf:
-        membres, avertissement_membres = lire_membres_groupe(ctx, canal_pf)
+        membres, avertissement_membres = lire_membres_groupe(ctx, canal_pf, con=con)
         if avertissement_membres:
             ctx.avertir(avertissement_membres)
         membres_confirmes = pf.membres_normalises(membres) if membres else None
@@ -874,16 +886,23 @@ def cmd_confirmer(con, args, ctx):
         if cur.rowcount != 1:
             raise Refus("preflight_deja_utilise", i18n.t("refus.preflight.deja_consomme"), i18n.t("regle.preflight"))
     rendu_teams = {}
-    if ligne["action"] == "message" and not ligne.get("mail_operation"):     # le HTML qui partira, à relire
+    if ligne["action"] == "message" and not ligne.get("mail_operation"):     # le rendu qui partira, à relire
         mode_pf = ligne["mode"] or {}
-        html = services_envoi.html_avec_images(
-            services_envoi.html_message(texte, mode_pf.get("marque"), mode_pf.get("texte_marque")), images_message)
-        rendu_teams = {"html_teams": html, "taille_html_octets": len(html.encode("utf-8")),
-                       "limite_html_octets": services_envoi.LIMITE_HTML_TEAMS}
-        if images_message:
-            rendu_teams["images_en_ligne"] = services_envoi.public_images(images_message)
-        if services_envoi.controle_taille_teams(html)[1]:      # le refus, lui, est rendu avant toute écriture
-            ctx.avertir(services_envoi.controle_taille_teams(html)[1])
+        if texte_brut_pf:
+            texte_marque_pf = regles.marquer_texte(texte, mode_pf.get("marque"), mode_pf.get("texte_marque"))
+            rendu_teams = {"texte_final": texte_marque_pf, "taille_texte": len(texte_marque_pf)}
+            limite_pf = getattr(conn_pf, "TEXTE_MAX", None)
+            if limite_pf:
+                rendu_teams["limite"] = limite_pf
+        else:
+            html = services_envoi.html_avec_images(
+                services_envoi.html_message(texte, mode_pf.get("marque"), mode_pf.get("texte_marque")), images_message)
+            rendu_teams = {"html_teams": html, "taille_html_octets": len(html.encode("utf-8")),
+                           "limite_html_octets": services_envoi.LIMITE_HTML_TEAMS}
+            if images_message:
+                rendu_teams["images_en_ligne"] = services_envoi.public_images(images_message)
+            if services_envoi.controle_taille_teams(html)[1]:      # le refus, lui, est rendu avant toute écriture
+                ctx.avertir(services_envoi.controle_taille_teams(html)[1])
     return {**({"mail": rendu_mail} if rendu_mail else {}), **rendu_teams,
             **({"membres_confirmes": membres_confirmes} if a_confirmer_pf else {}),
             **({"tone_check": tone_check} if tone_check is not None else {}),

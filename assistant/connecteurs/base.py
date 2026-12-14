@@ -7,13 +7,19 @@ par lequel le cœur l'atteint. Les identifiants sont NEUTRES (`ref_message`, `co
 
 Formats rendus (dicts JSON-sérialisables) :
 
-    Canal     {"ref", "type", "titre", "membres":[{"nom","mail","compte_id"}]}
-              membre : "mail_certain": False quand la source ne garantit pas que cette adresse est la sienne
+    Canal     {"ref", "type", "titre", "membres":[{"nom","mail","compte_id","telephone","messagerie_id"}]}
+              membre : "mail_certain": False quand la source ne garantit pas que cette adresse est la sienne ;
+              "telephone" (normalisé E.164 si valide), "messagerie_id" (ex. "sms:+…", "wa:<jid>", jamais écrit comme
+              `compte_id`)
+              ref chat : "sms:+…" / "wa:<jid>" pour les connecteurs de messagerie téléphonique
               type : conversation_mail | chat_1a1 | chat_groupe | canal_equipe | notes | agenda
     Message   {"canal_ref", "ref_message", "ref_conversation", "internet_message_id",
-               "auteur_nom", "auteur_mail", "auteur_compte_id", "de_titulaire", "recu_le", "objet",
+               "auteur_nom", "auteur_mail", "auteur_compte_id", "auteur_telephone", "auteur_messagerie_id",
+               "de_titulaire", "recu_le", "objet",
                "corps_texte", "a_pieces", "pieces":[{"id","nom","type","taille"}], "repond_a_ref",
                "auteur_application_id" (facultatif : l'id de l'application, quand ce n'est pas un compte qui écrit),
+               "auteur_telephone" (facultatif : numéro brut ou E.164 de l'auteur),
+               "auteur_messagerie_id" (facultatif : "sms:+…" ou "wa:<jid>", jamais écrit comme `compte_id`),
                "destinataires":[{"nom","mail","role":"to|cc"}]  (mails seulement ; absent pour un chat),
                "classe_source": "primary" | "other"  (classement de la source : onglet Gmail, inferenceClassification
                Microsoft 365 ; absent ou None quand la source n'en a pas : chats, IMAP),
@@ -61,6 +67,12 @@ ce que le connecteur sait faire (absent = la commande qui en a besoin le dit, `r
                                                                    décision de réécriture (`mail relire-corps`)
     lire_classe_source(ref) -> "primary" | "other" | None          classement d'un mail relu à la source, lecture
                                                                    seule (`message relire-classe-source`)
+    ENVOI_PAR_CANAL = True                                         routage d'envoi multi-comptes par le canal
+                                                                   (`connecteurs.source_du_canal` + `avec_compte`)
+    TEXTE_BRUT = True                                              envoi en texte brut (`html=False`), images refusées
+    TEXTE_MAX = int                                                limite de caractères du texte marqué (remplace Teams)
+    PREFIXE = "sms" | "wa"                                         préfixe d'identifiant messagerie et de `ref_externe`
+    appels_prevus(cible) -> [dict]                                 appels prévus affichés par `--dry-run`
 
 Fonctions du contrat (voir `m365/connecteur.py` pour la documentation détaillée) :
 

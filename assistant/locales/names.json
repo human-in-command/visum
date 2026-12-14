@@ -48,6 +48,7 @@
   "fusion-voir": "merge-preview",
   "fusionner": "merge",
   "historique": "history",
+  "identite-ajouter": "identity-add",
   "identite-confirmer": "identity-confirm",
   "identite-retirer": "identity-unlink",
   "identites": "identities",
@@ -1433,7 +1434,12 @@
   "automatiques_autres": "more_automated_senders",
   "rendez_vous_a_deux": "next_one_to_one",
   "annulee_organisateur": "called_off",
-  "sur_accord": "on_agreement"
+  "sur_accord": "on_agreement",
+  "appairage": "pairing",
+  "code_appairage": "pairing_code",
+  "serveur": "server",
+  "telephone": "phone",
+  "messagerie_id": "messaging_id"
  },
  "options": {
   "--a-sec": "--dry-run",
@@ -1568,6 +1574,7 @@
   "--sujet": "--topic",
   "--sur": "--on",
   "--systeme": "--system",
+  "--telephone": "--phone",
   "--texte": "--text",
   "--texte-final": "--final-text",
   "--texte-marque": "--marked-text",

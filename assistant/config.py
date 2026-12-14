@@ -12,7 +12,7 @@ import os
 
 from . import i18n, plateforme
 from .connecteurs import registre
-from .noyau import points, regles, temps
+from .noyau import points, regles, telephone, temps
 
 CHEMIN = plateforme.chemin_config()
 
@@ -21,6 +21,7 @@ _DEFAUTS_COMMUNS = {
         "fuseau": "",                    # nom IANA (ex. Europe/Paris) ; vide = fuseau du système
         "langue": i18n.DEFAUT,           # langue des messages utilisateur : en (défaut) ou fr
         "marque_defaut": regles.MARQUE_DEFAUT_INITIALE,  # marquee (défaut) ou ninja
+        "default_country_code": "",      # indicatif téléphonique national (ex. 33) ; vide = E.164 explicite requis
     },
     "connecteur": {
         "module": "m365",                # nom d'un connecteur livré, ou chemin d'un module qui tient le contrat
@@ -147,6 +148,11 @@ def charger(chemin=None):
         from .erreurs import ErreurUsage
         raise ErreurUsage(i18n.t("erreur.config.fuseau", detail=e), code="config_invalide")
     try:
+        telephone.configurer(c.get("general", "default_country_code"))
+    except ValueError as e:
+        from .erreurs import ErreurUsage
+        raise ErreurUsage(i18n.t("erreur.config.default_country_code", detail=e), code="config_invalide")
+    try:
         regles.configurer_marque_defaut(c.get("general", "marque_defaut"))
     except ValueError as e:
         from .erreurs import ErreurUsage
@@ -178,6 +184,7 @@ def charger_demo():
     c.set("connecteurs", "actifs", "")
     c.set("recherche", "actif", "0")
     points.configurer()
+    telephone.configurer("")
     registre.configurer("demo")
     registre.verrouiller("demo")
     return c

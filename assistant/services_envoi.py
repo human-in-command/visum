@@ -49,6 +49,33 @@ def _connecteur():
     return registre.actif()
 
 
+def connecteur_du_canal(con, ctx, canal):
+    """(connecteur, compte_cfg) pour un canal.
+    Si le connecteur du canal déclare `ENVOI_PAR_CANAL`, résout par `connecteurs.source_du_canal` (routage
+    multi-comptes) ; sinon garde le chemin existant (`_connecteur()`, préservant le double de test `CONNECTEUR`)."""
+    if canal is None:
+        return _connecteur(), None
+    if CONNECTEUR is not None:
+        nom_double = getattr(CONNECTEUR, "NOM", None)
+        if nom_double is None or nom_double == canal["systeme"] or canal["systeme"] == registre.systeme():
+            return CONNECTEUR, None
+    sys_canal = canal["systeme"]
+    if sys_canal != registre.systeme():
+        try:
+            mod = registre.charger(sys_canal)
+        except Exception:
+            return _connecteur(), None
+        if getattr(mod, "ENVOI_PAR_CANAL", False):
+            from . import connecteurs
+            return connecteurs.source_du_canal(con, ctx.conf if ctx is not None else None, canal)
+        return _connecteur(), None
+    conn = _connecteur()
+    if getattr(conn, "ENVOI_PAR_CANAL", False):
+        from . import connecteurs
+        return connecteurs.source_du_canal(con, ctx.conf if ctx is not None else None, canal)
+    return conn, None
+
+
 def _chemin_journal():
     return os.environ.get("ASSISTANT_ECRITURES_LOG") or JOURNAL_ECRITURES
 
@@ -137,13 +164,29 @@ def controle_taille_teams(html):
     return [], None
 
 
-def controles_locaux(canal, texte, mode, html=None):
+def controle_taille_texte(texte, limite):
+    """(refus, avertissement) pour la taille en caractères d'un message en texte brut (`TEXTE_MAX`) (pur)."""
+    n = len(texte or "")
+    if limite and n > limite:
+        return [{"code": "message_trop_long", "regle": i18n.t("regle.limite_texte"),
+                 "raison": i18n.t("msg.services_envoi.text_too_long", n=n, limite=limite)}], None
+    return [], None
+
+
+def controles_locaux(canal, texte, mode, html=None, conn=None, texte_marque=None):
     """Refus propres à l'envoi, ajoutés à ceux de `regles.controler_envoi`. `html` : le HTML Teams qui partira (contrôle de
-    taille)."""
+    taille). Avec `conn` : respecte `ENVOI_PAR_CANAL`, `TEXTE_BRUT`/`TEXTE_MAX` et `refus_envoi()`."""
     refus = []
-    if html is not None:
+    texte_brut = bool(conn is not None and getattr(conn, "TEXTE_BRUT", False))
+    if texte_brut:
+        limite = getattr(conn, "TEXTE_MAX", None)
+        if limite and texte_marque is not None:
+            refus += controle_taille_texte(texte_marque, limite)[0]
+    elif html is not None:
         refus += controle_taille_teams(html)[0]
-    if canal["systeme"] != registre.systeme():
+    par_canal = bool(conn is not None and getattr(conn, "ENVOI_PAR_CANAL", False)
+                     and getattr(conn, "NOM", None) == canal["systeme"])
+    if canal["systeme"] != registre.systeme() and not par_canal:
         refus.append({"code": "canal_non_gere",
                       "raison": i18n.t("msg.services_envoi.no_send_connector", systeme=canal["systeme"]),
                       "regle": "connecteurs"})
@@ -155,6 +198,11 @@ def controles_locaux(canal, texte, mode, html=None):
         refus.append({"code": "marque_manuelle",
                       "raison": i18n.t("refus.preflight.marque_manuelle", marque=regles.MARQUE_PAR_DEFAUT),
                       "regle": i18n.t("regle.marque_manuelle")})
+    ferme = getattr(conn, "refus_envoi", None) if conn is not None else None
+    if callable(ferme):
+        motif = ferme()
+        if motif:
+            refus.append({"code": "canal_non_gere", "regle": "connecteur", "raison": motif})
     return refus
 
 
@@ -175,7 +223,7 @@ def inspecter_images_message(ctx, conn, inline):
         return [], {}, []
     from . import services_mail as sm
     infos, contenus, refus = sm.inspecter_images(inline, sm.reglages(ctx)[1])
-    if infos and conn is not None and not getattr(conn, "IMAGES_CHAT", False):
+    if infos and conn is not None and (getattr(conn, "TEXTE_BRUT", False) or not getattr(conn, "IMAGES_CHAT", False)):
         refus.append({"code": "image_refusee", "regle": i18n.t("msg.mail.rule_inline_images"),
                       "raison": i18n.t("msg.services_envoi.inline_not_supported",
                                        connecteur=getattr(conn, "LIBELLE", None) or getattr(conn, "NOM", "?"))})
@@ -215,7 +263,7 @@ def relecture_images(ctx, images, res):
     return {"declarees": len(images), "hebergees": vues, "ecart": ecart}
 
 
-def images_pour_preflight(ctx, inline, texte=None, declarees=()):
+def images_pour_preflight(ctx, inline, texte=None, declarees=(), conn=None):
     """Les images d'un message Teams au pre-flight -> (images, colonne `pieces_jointes` en JSON ou None). À l'ouverture,
     `texte` est inconnu ; à la confirmation, les repères du texte sont contrôlés AVANT toute lecture de fichier, et les
     images sont relues (sha256 à cet instant) : re-déclarées par `--inline`, sinon celles déclarées à l'ouverture.
@@ -223,7 +271,7 @@ def images_pour_preflight(ctx, inline, texte=None, declarees=()):
     inline = inline or ["%s=%s" % (x["nom"], x["chemin"]) for x in declarees or ()]
     if texte is not None:
         exiger_reperes_message(texte, inline)
-    images, _, refus = inspecter_images_message(ctx, _connecteur(), inline)
+    images, _, refus = inspecter_images_message(ctx, conn if conn is not None else _connecteur(), inline)
     if refus:
         raise Refus(refus[0]["code"], refus[0]["raison"], refus[0].get("regle"), refus=refus)
     return images, (json.dumps(images, ensure_ascii=False) if images else None)
@@ -428,7 +476,9 @@ def cmd_proposer(con, args, ctx):
         ctx.avertir(i18n.t("msg.services_envoi.proposed_despite_reaction", reactions=phrase_reactions(reac)))
     for w in avertissements_texte(texte):
         ctx.avertir(w)
-    cible_contenu = contenu.cible_de(canal["type"], mail_operation=True if canal["type"] == "conversation_mail" else None)
+    conn_prop, _ = connecteur_du_canal(con, ctx, canal)
+    cible_contenu = (contenu.CIBLE_TEXTE_BRUT if getattr(conn_prop, "TEXTE_BRUT", False)
+                     else contenu.cible_de(canal["type"], mail_operation=True if canal["type"] == "conversation_mail" else None))
     marque_eff = mode.get("texte_marque") if mode.get("marque") == "marquee" else None
     content_check = contenu.controler_contenu(texte, cible=cible_contenu, marque=marque_eff)
     for w in contenu.avertissements(content_check, inclure_bloquants=True):
@@ -823,7 +873,6 @@ def cmd_envoyer(con, args, ctx):
         raise ErreurUsage(i18n.t("msg.services_envoi.send_exactly_one", id=args.get("proposition")))
     if args.get("fichier"):
         raise ErreurUsage(i18n.t("msg.services_envoi.file_only_with_person"))
-    conn = _connecteur()
     prop = reponse = parole = None
     if args.get("proposition"):
         if args.get("texte"):
@@ -842,6 +891,8 @@ def cmd_envoyer(con, args, ctx):
     if not texte:
         raise ErreurUsage(i18n.t("msg.services_envoi.empty_text"))
     exiger_reperes_message(texte, args.get("inline"))        # visum#113 : avant tout appel
+    conn, compte_cfg = connecteur_du_canal(con, ctx, canal)
+    texte_brut = bool(getattr(conn, "TEXTE_BRUT", False))
 
     declare = sp.charger(con, args["preflight"]) if args.get("preflight") else None
     mode = _mode(con, ctx, canal, message, declares=(declare["sujet_id"],) if declare else ())
@@ -859,8 +910,18 @@ def cmd_envoyer(con, args, ctx):
     # les membres confirmés au pre-flight se chargent AVANT la lecture Graph (attendus d'un groupe sans
     # garde) ; le pre-flight lui-même est vérifié plus bas, tous les refus ensemble
     pf_membres = declare if groupe_sans_garde else None
-    membres_vus, attendus = membres_du_chat(conn, ctx, canal, cible, garde_membres, preflight=pf_membres,
-                                            connus=lambda: comptes_des_membres(con, canal["id"]))
+    from . import connecteurs
+    with connecteurs.avec_compte(compte_cfg):
+        membres_vus, attendus = membres_du_chat(conn, ctx, canal, cible, garde_membres, preflight=pf_membres,
+                                                connus=lambda: comptes_des_membres(con, canal["id"]))
+        texte_marque = regles.marquer_texte(texte, mode["marque"], mode["texte_marque"])
+        images, contenus_images, refus_images = inspecter_images_message(ctx, conn, args.get("inline"))
+        if images and cible == "mail":
+            refus_images.append({"code": "image_refusee", "regle": i18n.t("msg.mail.rule_inline_images"),
+                                 "raison": i18n.m("msg.services_envoi.inline_mail_use_mail_commands")})
+        html = (None if (cible == "mail" or texte_brut)
+                else html_avec_images(html_message(texte, mode["marque"], mode["texte_marque"]), images))
+        refus_loc = controles_locaux(canal, texte, mode, html, conn=conn, texte_marque=texte_marque)
     auteur_est_titulaire = bool(message["de_titulaire"]) or bool(
         message["auteur_personne_id"] and depot.un(
             con, "SELECT est_titulaire FROM personne WHERE id=?", (message["auteur_personne_id"],))["est_titulaire"])
@@ -874,12 +935,7 @@ def cmd_envoyer(con, args, ctx):
         verification=paroles.verification(ctx.conf))
     demande["chat_individuel"] = chat_individuel
     demande["membres_pre_flight"] = groupe_sans_garde       # attendus = membres confirmés au pre-flight
-    images, contenus_images, refus_images = inspecter_images_message(ctx, conn, args.get("inline"))
-    if images and cible == "mail":
-        refus_images.append({"code": "image_refusee", "regle": i18n.t("msg.mail.rule_inline_images"),
-                             "raison": i18n.m("msg.services_envoi.inline_mail_use_mail_commands")})
-    html = html_avec_images(html_message(texte, mode["marque"], mode["texte_marque"]), images) if cible != "mail" else None
-    refus = regles.controler_envoi(demande) + controles_locaux(canal, texte, mode, html) + refus_marque + refus_images
+    refus = regles.controler_envoi(demande) + refus_loc + refus_marque + refus_images
     if html is not None and controle_taille_teams(html)[1]:
         ctx.avertir(controle_taille_teams(html)[1])
     if prop and not any(r["code"] == "proposition_non_validee" for r in refus):
@@ -954,20 +1010,24 @@ def cmd_envoyer(con, args, ctx):
         con, ctx, prop, message, canal, mode, destinataires, texte, voie_auto, parole_trace, texte_marque, maintenant,
         preflight=ligne_pf)
 
-    # ---- écriture M365 : seulement ici, après tous les contrôles et la réservation
+    # ---- écriture externe : seulement ici, après tous les contrôles et la réservation
+    libelle = getattr(conn, "LIBELLE", None) or canal["systeme"]
     try:
-        if cible == "mail":
-            sujet = args.get("objet") or "Re: %s" % (message.get("objet") or "")
-            res = conn.envoyer_mail_titulaire(sujet, texte_marque, autorisation=autorisation)
-        else:
-            extra = {"images": images_pour_connecteur(images, contenus_images)} if images else {}
-            res = conn.envoyer_chat(canal["ref_externe"], html, html=True, autorisation=autorisation, **extra)
+        with connecteurs.avec_compte(compte_cfg):
+            if cible == "mail":
+                sujet = args.get("objet") or "Re: %s" % (message.get("objet") or "")
+                res = conn.envoyer_mail_titulaire(sujet, texte_marque, autorisation=autorisation)
+            elif texte_brut:
+                res = conn.envoyer_chat(canal["ref_externe"], texte_marque, html=False, autorisation=autorisation)
+            else:
+                extra = {"images": images_pour_connecteur(images, contenus_images)} if images else {}
+                res = conn.envoyer_chat(canal["ref_externe"], html, html=True, autorisation=autorisation, **extra)
         http = (res or {}).get("http")
         if http and http >= 300:
             if http >= 500:
-                raise ErreurEnvoiIncertain(i18n.t("msg.services_envoi.http_error_on_send", connecteur=registre.libelle(),
+                raise ErreurEnvoiIncertain(i18n.t("msg.services_envoi.http_error_on_send", connecteur=libelle,
                                                   http=http), statut=http)
-            raise ErreurExterne(i18n.t("msg.services_envoi.http_error_on_send", connecteur=registre.libelle(), http=http))
+            raise ErreurExterne(i18n.t("msg.services_envoi.http_error_on_send", connecteur=libelle, http=http))
     except Exception as e:
         # certain : refus 4xx, erreur classée du connecteur avant le POST. Incertain : timeout, 5xx, tout le reste.
         certain = echec_certain(e)
@@ -1187,6 +1247,7 @@ COMMANDES = [
               ("--personne", {"action": "append",
                               "help": "first message to this person, without an original message (existing one-to-one "
                                       "chat, otherwise created at send time); repeatable: new group conversation"}),
+              ("--compte", {"help": "target account (slug or identifier), with --person"}),
               ("--texte", {}), ("--fichier", {}), *_JUGEMENT,
               ("--exact", {"action": "store_true", "help": "target exactly this message (not the last one of the same "
                                                            "person's burst in the conversation)"}),
@@ -1211,6 +1272,7 @@ COMMANDES = [
               ("--personne", {"action": "append",
                               "help": "first message to this person (one-to-one chat; under a mandate, with --text); "
                                       "repeatable: group conversation"}),
+              ("--compte", {"help": "target account (slug or identifier), with --person"}),
               ("--texte", {}), ("--fichier", {"help": "with --person: read the text from a file"}),
               ("--marque", {"choices": ("marquee", "ninja"),
                             "help": "override the matrix mark; switching to ninja (matrix: marked) requires --approval"}),

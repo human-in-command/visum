@@ -5,7 +5,7 @@ vu. Les rattachements faits par le nom seul, avant visum#144, restent valables :
 retire ceux qui sont faux. Règles pures : `noyau/identites.py`."""
 from . import i18n
 from .erreurs import ErreurUsage
-from .noyau import depot, identites as idn, temps
+from .noyau import depot, identites as idn, telephone, temps
 from .services_fusion import fusions_faites
 from .services_memoire import resoudre_personne
 
@@ -86,6 +86,35 @@ def identite_retirer(con, args, ctx):
     return {"retires": [r["id"] for r in choisies], "note": i18n.t("msg.identites.unlinked_note")}
 
 
+def identite_ajouter(con, args, ctx):
+    """Ajoute un numéro de téléphone normalisé (E.164) à une personne existante (`systeme='visum'`, `type='telephone'`).
+    Refusé si déjà porté par une autre fiche ; idempotent sur la même fiche."""
+    pe = resoudre_personne(con, args["personne"], ctx, exact=True)
+    try:
+        numero = telephone.normaliser(args.get("telephone"))
+    except telephone.NumeroInvalide as e:
+        raise ErreurUsage(str(e))
+    existant = depot.un(con, "SELECT id, personne_id, systeme FROM identite WHERE type='telephone' AND valeur=? "
+                             "AND valide_au IS NULL ORDER BY id DESC LIMIT 1", (numero,))
+    if existant is not None:
+        if existant["personne_id"] != pe["id"]:
+            autre = depot.un(con, "SELECT id, nom FROM personne WHERE id=?", (existant["personne_id"],))
+            raise ErreurUsage(i18n.t("msg.services_identites.phone_taken", numero=numero,
+                                     nom=autre["nom"] if autre else "?", id=existant["personne_id"]),
+                              code="deja_existant")
+        return {"id": existant["id"], "personne": {"id": pe["id"], "slug": pe["slug"], "nom": pe["nom"]},
+                "systeme": existant["systeme"], "type": "telephone", "valeur": numero, "cree": False}
+    now = ctx.maintenant()
+    with depot.transaction(con):
+        ident_id, cree = depot.versionner(
+            con, "identite",
+            {"personne_id": pe["id"], "systeme": "visum", "type": "telephone", "valeur": numero},
+            {}, le=now, par=ctx.par,
+        )
+    return {"id": ident_id, "personne": {"id": pe["id"], "slug": pe["slug"], "nom": pe["nom"]},
+            "systeme": "visum", "type": "telephone", "valeur": numero, "cree": cree}
+
+
 _IDS = ("identite", {"nargs": "+", "help": "identity ids (see `person identities`)"})
 
 COMMANDES = [
@@ -94,6 +123,11 @@ COMMANDES = [
      "args": [("personne", {"nargs": "?", "help": "only this person"}),
               ("--par-nom", {"action": "store_true", "help": "only those linked by name alone and not confirmed yet"})],
      "fn": personne_identites},
+    {"nom": "personne identite-ajouter",
+     "aide": "attach a phone number (E.164) to a known person; idempotent on the same person",
+     "args": [("personne", {"help": "person (id, slug, or exact name)"}),
+              ("--telephone", {"required": True, "help": "phone number (normalized to E.164)"})],
+     "fn": identite_ajouter},
     {"nom": "personne identite-confirmer", "aide": "confirm identifiers that were linked to a person by name alone",
      "args": [_IDS], "fn": identite_confirmer},
     {"nom": "personne identite-retirer",

@@ -9,6 +9,7 @@ Visum isolates every external messaging, mail, and calendar provider behind a mo
 | `assistant/connecteurs/base.py` | Module contract (`FONCTIONS_CONTRAT`, `FONCTIONS_ECRITURE`), normalized neutral dicts (`Canal`, `Message`, `Evenement` — UTC ISO timestamps, plain text bodies), and error classes (`ErreurConnecteur`, `ErreurEnvoiIncertain`, `ErreurMembresEcart`, `ErreurAutorisation`, `ErreurBrouillon`) |
 | `assistant/connecteurs/registre.py` | Built-in registry (`INTEGRES`), lazy import on demand, `enregistrer` / `charger` / `capacite`, and `verrouiller` (locks trial databases to `demo` so no real connector can load) |
 | `assistant/connecteurs/__init__.py` | Multi-space (`[espace.<slug>]`) and multi-account (`[compte.<slug>]`) resolution; per-account error isolation during `visum collect`; automatic routing of existing objects (replies, attachments, events) to their owning account |
+| `assistant/connecteurs/rest.py` | Shared stdlib REST client (`verifier_url`, `requete` with no redirects/proxy and strict `ErreurEnvoiIncertain` write classification, safe `ecrire_piece`) |
 
 ## Built-In Connectors
 
@@ -17,6 +18,8 @@ Visum isolates every external messaging, mail, and calendar provider behind a mo
 | `m365` | `assistant/connecteurs/m365/` | Teams 1:1/group chats, notes chat (`48:notes`), read-only team channels, Outlook mail, Calendar | Default provider; device-code OAuth; see [GRAPH_GOTCHAS.md](../GRAPH_GOTCHAS.md) |
 | `gmail` | `assistant/connecteurs/gmail/` | Gmail mail and Google Calendar (primary + shared) | OAuth PKCE; draft-first by default (`envoi_mode = brouillon`); see [docs/GMAIL_CONNECTOR.md](../docs/GMAIL_CONNECTOR.md) |
 | `imap` | `assistant/connecteurs/imap/` | Any RFC-5322 mailbox via `imaplib` / `smtplib` | **Not tested on a real mailbox yet**; draft-first by default (`APPEND \Draft`); see [docs/IMAP_CONNECTOR.md](../docs/IMAP_CONNECTOR.md) |
+| `sms_gateway` | `assistant/connecteurs/sms_gateway/` | Self-hosted SMS gateway (stub) | Foundation stub (`ENVOI_PAR_CANAL`, `TEXTE_BRUT`, `PREFIXE = "sms"`); see [docs/SMS_CONNECTOR.md](../docs/SMS_CONNECTOR.md) |
+| `whatsapp` | `assistant/connecteurs/whatsapp/` | Self-hosted WhatsApp bridge (stub) | Foundation stub (`ENVOI_PAR_CANAL`, `TEXTE_BRUT`, `PREFIXE = "wa"`); see [docs/WHATSAPP_CONNECTOR.md](../docs/WHATSAPP_CONNECTOR.md) |
 | `demo` | `assistant/connecteurs/demo/` | Trial database (`visum demo`) | Calls nothing, sends nothing, stores no secrets |
 
 Multi-account instances share one SQLite database and one `assistant.ini`. Note a current boundary documented in [docs/REFERENCE.md](../docs/REFERENCE.md#connectors): `ref_message` and `event_ref` are unique across the whole database, not scoped per connector.
