@@ -229,7 +229,7 @@ envoi_mode = brouillon
             }, {}, le=self.now, par="code")
             depot.versionner(self.con, "confiance", {"personne_id": self.nadia_id},
                              {"niveau": "moyenne", "raison": "known", "source": "dit_titulaire"}, le=self.now, par="code")
-            depot.inserer(self.con, "sujet", {"slug": "general", "libelle": "General", "perimetre": "suivi"})
+            depot.inserer(self.con, "sujet", {"slug": "general", "libelle": "General", "perimetre": "assistant"})
         registre.configurer("m365")
         self.ctx = Contexte(self.conf, par="assistant", maintenant=lambda: self.now)
 

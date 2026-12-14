@@ -110,10 +110,9 @@ class TestRequeteEtClassement(unittest.TestCase):
         self.assertTrue(op.appels[0]["entetes"]["authorization"].startswith("Basic "))
         self.assertEqual(op.appels[0]["entetes"]["content-type"], "application/json")
         self.assertEqual(op.appels[0]["timeout"], 15)
-        # Default opener has ProxyHandler({}) and _SansRedirection
+        # Default opener has no active proxy (an empty ProxyHandler may not be registered) and no redirection
         defaut = rest._opener_defaut()
-        proxy_h = next(h for h in defaut.handlers if isinstance(h, urllib.request.ProxyHandler))
-        self.assertEqual(proxy_h.proxies, {})
+        self.assertTrue(all(not isinstance(h, urllib.request.ProxyHandler) or h.proxies == {} for h in defaut.handlers))
         redir_h = next(h for h in defaut.handlers if isinstance(h, rest._SansRedirection))
         self.assertIsNone(redir_h.redirect_request(None, None, 302, "Found", {}, "https://other.example.test"))
 

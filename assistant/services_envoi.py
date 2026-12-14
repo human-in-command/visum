@@ -53,7 +53,7 @@ def connecteur_du_canal(con, ctx, canal):
     """(connecteur, compte_cfg) pour un canal.
     Si le connecteur du canal déclare `ENVOI_PAR_CANAL`, résout par `connecteurs.source_du_canal` (routage
     multi-comptes) ; sinon garde le chemin existant (`_connecteur()`, préservant le double de test `CONNECTEUR`)."""
-    if canal is None:
+    if canal is None or not canal.get("systeme"):
         return _connecteur(), None
     if CONNECTEUR is not None:
         nom_double = getattr(CONNECTEUR, "NOM", None)
