@@ -36,3 +36,6 @@ bridges/gmessages/cmd/visum-gmessages-bridge/main.go	make(chan error, 1)
 bridges/gmessages/internal/bridge/backend.go	chan *gmproto.Message
 bridges/gmessages/internal/bridge/send_handler.go	<-chan *gmproto.Message
 bridges/gmessages/internal/bridge/server_test.go	chan *gmproto.Message
+
+# The gate's own function name collides with the same display name.
+tools/leak_gate.py	build_blacklist

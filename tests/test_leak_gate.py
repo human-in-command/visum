@@ -206,6 +206,13 @@ class TestListeNoire(unittest.TestCase):
                          [("author", "mail address"), ("author", "mail domain"), ("author", "person")])
 
 
+class TestConnectorSystemNames(unittest.TestCase):
+    def test_connector_names_are_generic_systems(self):
+        """A connected messaging account records its system name: it must not become a forbidden word."""
+        for name in ("m365", "gmail", "imap", "whatsapp", "gmessages", "sms_gateway", "sms"):
+            self.assertIn(name, lg.GENERIC_SYSTEMS)
+
+
 class TestOutils(unittest.TestCase):
     def test_automate(self):
         s = lg.Strings([("he", 1), ("she", 2), ("hers", 3), ("his", 4)])

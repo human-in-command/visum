@@ -237,7 +237,7 @@ GENERIC_DOMAINS = frozenset((
 # Link and identity systems that the code itself names: not personal.
 GENERIC_SYSTEMS = frozenset((
     "m365", "gmail", "imap", "graph", "teams", "bridge", "tracker", "forge", "web", "fichier", "notes", "mail",
-    "aad_id", "teams_id", "google", "outlook", "calendar",
+    "aad_id", "teams_id", "google", "outlook", "calendar", "whatsapp", "gmessages", "sms_gateway", "sms",
 ))
 # Titles the application gives its own channels: in every database, not personal.
 GENERIC_TITLES = frozenset(("nouveaux mails (assistant)",))
