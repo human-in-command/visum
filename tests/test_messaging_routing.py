@@ -152,9 +152,16 @@ class TestStubsEtCoffre(unittest.TestCase):
             self.assertEqual(base.manque_au_contrat(mod), [])
             self.assertEqual((mod.NOM, mod.PREFIXE, mod.ENVOI_PAR_CANAL, mod.TEXTE_BRUT, mod.TEXTE_MAX),
                              (nom, pref, True, True, tmax))
-            for fn in base.FONCTIONS_CONTRAT:
-                with self.assertRaises(base.ErreurConnecteur):
-                    getattr(mod, fn)()
+        # whatsapp est encore un bouchon (#326) : chaque fonction du contrat lève.
+        for fn in base.FONCTIONS_CONTRAT:
+            with self.assertRaises(base.ErreurConnecteur):
+                getattr(stub_wa, fn)()
+        # sms_gateway est un connecteur réel (#325) : contrat tenu, droits sans réglages = invalide.
+        self.assertTrue(stub_sms.CHATS)
+        ancien = coffre._source["con"]
+        coffre.lier({})
+        self.addCleanup(coffre.lier, ancien)
+        self.assertIs(stub_sms.droits()["valide"], False)
         self.assertEqual(coffre.CLES_APP["sms_gateway"],
                          ("SMS_GATEWAY_URL", "SMS_GATEWAY_USER", "SMS_GATEWAY_PASSWORD", "SMS_GATEWAY_PHONE", "ENVOI"))
         self.assertEqual(coffre.CLES_APP["whatsapp"],
