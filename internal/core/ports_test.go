@@ -22,10 +22,10 @@ func TestSecretMapRedactsEveryRendering(t *testing.T) {
 	})
 
 	rendered := []string{
-		fmt.Sprintf("%s", m),
+		fmt.Sprintf("val=%s", m),
 		fmt.Sprintf("%v", m),
 		fmt.Sprintf("%#v", m),
-		fmt.Sprintf("%s", &m),
+		fmt.Sprintf("ptr=%s", &m),
 		fmt.Sprintf("%#v", &m),
 		fmt.Sprintf("%v", []SecretMap{m}),
 		fmt.Errorf("secrets: %v", m).Error(),

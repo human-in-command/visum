@@ -57,7 +57,7 @@ func TestCatalogueHoldsTheSevenFamiliesAndEveryCode(t *testing.T) {
 		{Name: "guardrail", Internal: "refus", Exit: ExitGuardrail},
 		{Name: "external", Internal: "externe", Exit: ExitExternal},
 		{Name: "not_found", Internal: "introuvable", Exit: ExitNotFound},
-		{Name: "conflict", Internal: "conflit", Exit: ExitConflict},
+		{Name: "conflict", Internal: "conflit", Exit: ExitConflict}, //nolint:misspell // French internal key from errors.json
 		{Name: "auth", Internal: "auth", Exit: ExitAuth},
 		{Name: "rate_limit", Internal: "limite", Exit: ExitRateLimit},
 	}
@@ -165,7 +165,7 @@ func TestHistoricalCodesKeepTheirName(t *testing.T) {
 		{"agenda_evenement_bloc", ExitGuardrail},
 		{"agenda_pas_un_bloc", ExitGuardrail},
 		{"agenda_decision_contraire", ExitGuardrail},
-		{"nature_differente", ExitGuardrail},
+		{"nature_differente", ExitGuardrail}, //nolint:misspell // French internal key from errors.json
 		{"sans_pont", ExitGuardrail},
 	} {
 		e, ok := Lookup(c.name)
