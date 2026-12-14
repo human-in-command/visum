@@ -7,6 +7,7 @@ reste vide : il désigne les messages que nous avons postés), une ligne d'histo
 `ecritures.log` (`teams-reaction`, sans contenu). `message_statut` ne change pas.
 """
 from . import i18n, paroles, services_envoi as se, services_preflight as sp, services_regles as sr
+from . import services_qualification
 from .connecteurs import registre
 from .erreurs import ErreurExterne, ErreurUsage, Refus
 from .noyau import depot, preflight as pfl, regles
@@ -147,8 +148,11 @@ def cmd_reagir(con, args, ctx):
         con.execute("UPDATE envoi SET http=?, le=? WHERE id=?", ((res or {}).get("http") or 204, maintenant, envoi_id))
         depot.historiser(con, "envoi", envoi_id, "reaction", reaction if retirer else None,
                          None if retirer else reaction, ctx.par, parole_id)
+        differee = services_qualification.attacher_envoi(con, ctx, ligne_pf["id"], envoi_id, maintenant)
     resume.update({"envoye": True, "envoi_id": envoi_id, "http": (res or {}).get("http"), "parole": ref_parole,
                    "journal": journal, "message_statut": "inchange"})
+    if differee:
+        resume["qualification_differee"] = differee
     return resume
 
 

@@ -15,6 +15,7 @@ import sqlite3
 from datetime import timedelta
 
 from . import coupure, i18n, notification, paroles, plateforme, services_brief, services_preflight as sp, services_regles as sr, services_style as ss, services_suite
+from . import services_qualification
 from .connecteurs import registre
 from .connecteurs.base import ErreurConnecteur, ErreurEnvoiIncertain
 from .erreurs import ErreurExterne, ErreurUsage, Refus
@@ -992,6 +993,7 @@ def cmd_envoyer(con, args, ctx):
         if mode["marque"] != marque_defaut:
             depot.historiser(con, "envoi", envoi_id, "marque", marque_defaut, mode["marque"], ctx.par, parole_marque)
         marquer_canal_chaud(con, ctx, canal["id"], maintenant)
+        differee = services_qualification.attacher_envoi(con, ctx, ligne_pf["id"], envoi_id, maintenant)
 
     compte_rendu = None
     if voie_auto:
@@ -1026,6 +1028,8 @@ def cmd_envoyer(con, args, ctx):
         resume["controle_images"] = controle_images
     if rafale_close:
         resume["messages_clos_rafale"] = rafale_close
+    if differee:
+        resume["qualification_differee"] = differee
     return resume
 
 

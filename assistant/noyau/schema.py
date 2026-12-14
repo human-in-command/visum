@@ -1193,6 +1193,29 @@ def _migration_41(con):
 MIGRATIONS[41] = _migration_41
 
 
+QUALIFICATION_DIFFEREE = """CREATE TABLE qualification_differee (
+  id INTEGER PRIMARY KEY, cree_le TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  preflight_id INTEGER NOT NULL REFERENCES preflight(id), envoi_id INTEGER REFERENCES envoi(id),
+  type TEXT NOT NULL CHECK (type IN ('personne','sujet')), personne_id INTEGER REFERENCES personne(id),
+  identifiant TEXT NOT NULL, libelle TEXT, espace_id INTEGER REFERENCES espace(id), levee_le TEXT,
+  CHECK (type <> 'personne' OR personne_id IS NOT NULL OR identifiant <> ''),
+  CHECK (type <> 'sujet' OR identifiant <> '')
+)"""
+
+
+def _migration_42(con):
+    """Qualifications put off with `--qualify-later` are kept: one row per contact or topic of a pre-flight, shown from
+    the send on (`envoi_id`) until resolved. Idempotent."""
+    if con.execute("PRAGMA table_info(qualification_differee)").fetchall():
+        return
+    con.execute(QUALIFICATION_DIFFEREE)
+    con.execute("CREATE INDEX qualification_differee_active ON qualification_differee (levee_le, envoi_id)")
+    con.execute("CREATE INDEX qualification_differee_pers ON qualification_differee (personne_id, identifiant)")
+
+
+MIGRATIONS[42] = _migration_42
+
+
 # ---------------------------------------------------------------- recognising a database (pure)
 _CREATE_TABLE = re.compile(r'CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?', re.IGNORECASE)
 

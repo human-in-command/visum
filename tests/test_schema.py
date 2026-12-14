@@ -17,7 +17,7 @@ from assistant.noyau import depot, schema
 EMPREINTE_0_3_2 = "963068f56fc339d095c39dfcf25ebe2676e2e89a7aafaa170ac0ca8506a13d20"
 TABLES_AJOUTEES_APRES_0_3_2 = {"secret", "depot_poste", "depot_agent", "sujet_depot", "follow_rule", "personne_distincte", "rule", "rule_shown",
                                "embedding_objet", "embedding_passage",
-                               "rule_target", "wake_pace"}
+                               "rule_target", "wake_pace", "qualification_differee"}
 
 TABLES = {
     'agenda_lien': (
@@ -149,6 +149,10 @@ TABLES = {
         'envoi_calcule', 'marque_calculee', 'jugement_auto', 'jugement_raison', 'action', 'canal_fil', 'canal_msg',
         'etat', 'tone_check'
     ),
+    'qualification_differee': (
+        'id', 'cree_le', 'preflight_id', 'envoi_id', 'type', 'personne_id', 'identifiant', 'libelle', 'espace_id',
+        'levee_le'
+    ),
     'reglage': ('id', 'cree_le', 'cle', 'valeur', 'maj_le', 'parole_id'),
     'regle_mode': (
         'id', 'cree_le', 'mandat_id', 'canal_id', 'canal_type', 'personne_id', 'groupe_id', 'sujet_id', 'envoi',
@@ -205,7 +209,8 @@ INDEX = (
     'envoi_ref', 'evenement_canal', 'evenement_espace', 'fait_pers', 'follow_rule_actives', 'fusion_personne_absorbe', 'historique_l',
     'identite_val', 'lien_objet', 'lien_valeur', 'message_canal', 'message_conv', 'message_destinataire_m',
     'message_destinataire_p', 'message_destinataire_u', 'message_emetteur_i', 'message_reaction_m', 'message_reporte',
-    'message_statut_i', 'message_statut_m', 'note_objet', 'preflight_envoi', 'preflight_etat', 'reunion_decision_cle',
+    'message_statut_i', 'message_statut_m', 'note_objet', 'preflight_envoi', 'preflight_etat',
+    'qualification_differee_active', 'qualification_differee_pers', 'reunion_decision_cle',
     'reunion_decision_evt', 'rule_origine', 'rule_shown_proposition', 'rule_shown_rule', 'rule_target_rule', 'signal_apprentissage_etat', 'style_titulaire_en_cours', 'style_titulaire_perimetre',
     'style_titulaire_personne', 'sujet_depot_depot', 'sujet_depot_sujet'
 )
@@ -456,6 +461,19 @@ class TestChaine(unittest.TestCase):
         depot.migrer(con)
         self.assertEqual(con.ddl(), [])
         self.assertEqual(con.etat, avant)
+
+    def test_migration_42_adds_the_deferred_qualifications_once(self):
+        con = base_a_jour()
+        del con.etat["table"]["qualification_differee"], con.etat["sql"]["qualification_differee"]
+        con.etat["index"] = {i: t for i, t in con.etat["index"].items() if t != "qualification_differee"}
+        con.etat["version"] = 41
+        depot.migrer(con)
+        self.assertEqual(con.etat["version"], max(schema.MIGRATIONS))
+        self.assertEqual(con.forme(), ATTENDU)
+        con.etat["version"] = 41                                    # replayed: the table is there
+        con.journal = []
+        depot.migrer(con)
+        self.assertEqual(con.ddl(), [])
 
     def test_migration_33_colonne_deja_nommee_ne_fait_rien(self):
         con = base_a_jour()
