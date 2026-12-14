@@ -1,0 +1,66 @@
+name: Gmessages Bridge CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths:
+      - "bridges/gmessages/**"
+      - ".github/workflows/gmessages-bridge.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "bridges/gmessages/**"
+      - ".github/workflows/gmessages-bridge.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bridge:
+    name: Gmessages Bridge CI (ubuntu-latest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bridges/gmessages
+    env:
+      # Use the runner's preinstalled Go toolchain when >= go.mod (1.26.0), otherwise download the official toolchain.
+      GOTOOLCHAIN: auto
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Show the Go toolchain
+        run: go version
+
+      - name: Check formatting
+        run: test -z "$(gofmt -l .)"
+
+      - name: Go vet
+        run: go vet ./...
+
+      - name: golangci-lint
+        # The organization Actions policy does not allow third-party actions, so the pinned official binary is
+        # downloaded and verified by its SHA-256 instead of the golangci-lint action.
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/golangci-lint.tar.gz" "https://github.com/golangci/golangci-lint/releases/download/v2.16.0/golangci-lint-2.16.0-linux-amd64.tar.gz"
+          printf '%s  %s\n' "9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758" "$RUNNER_TEMP/golangci-lint.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/golangci-lint.tar.gz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/golangci-lint-2.16.0-linux-amd64/golangci-lint" run
+
+      - name: Run unit tests (no cgo)
+        env:
+          CGO_ENABLED: "0"
+        run: go test ./...
+
+      - name: Run unit tests with the race detector
+        env:
+          CGO_ENABLED: "1"
+        run: go test -race ./...
+
+      - name: Compile the bridge binary and smoke-test it
+        run: |
+          go build -o "$RUNNER_TEMP/visum-gmessages-bridge" ./cmd/visum-gmessages-bridge
+          "$RUNNER_TEMP/visum-gmessages-bridge" --version
+          "$RUNNER_TEMP/visum-gmessages-bridge" --help > /dev/null

@@ -27,3 +27,12 @@ assistant/noyau/echos.py	no-reply@teams.mail.microsoft
 # in their plain sense (building the binary, go build).
 .github/workflows/go.yml	build
 .github/workflows/go.yml	Build
+
+# Go syntax and toolchain commands that collide with a display name in some owners' contact lists: used strictly
+# inside the standalone Google Messages bridge module and its CI job.
+.github/workflows/gmessages-bridge.yml	go build
+bridges/gmessages/README.md	go build
+bridges/gmessages/cmd/visum-gmessages-bridge/main.go	make(chan error, 1)
+bridges/gmessages/internal/bridge/backend.go	chan *gmproto.Message
+bridges/gmessages/internal/bridge/send_handler.go	<-chan *gmproto.Message
+bridges/gmessages/internal/bridge/server_test.go	chan *gmproto.Message

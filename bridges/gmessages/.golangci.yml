@@ -1,0 +1,20 @@
+# golangci-lint (v2 configuration) of the separate Google Messages bridge module.
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - errcheck
+    - exhaustive
+    - govet
+    - staticcheck
+    - ineffassign
+    - unused
+    - misspell
+    - errorlint
+    - bodyclose
+    - nilerr
+
+formatters:
+  enable:
+    - gofmt
