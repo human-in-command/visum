@@ -60,9 +60,11 @@ def charger(con, reference):
     return decoder(depot.un(con, "SELECT * FROM preflight WHERE id=?", (pid,)))
 
 
-def verifier(con, reference, demande):
-    """Lecture : (pre-flight ou None, refus). `demande` : voir `pf.verifier_consommation` ; `maintenant` y est ajouté ici."""
-    ligne = charger(con, reference)
+def verifier(con, reference, demande, ligne=None):
+    """Lecture : (pre-flight ou None, refus). `demande` : voir `pf.verifier_consommation` ; `maintenant` y est ajouté ici.
+    `ligne` : pre-flight déjà chargé par l'appelant (évite une relecture, visum#319) ; chargé ici quand absent."""
+    if ligne is None:
+        ligne = charger(con, reference)
     return ligne, pf.verifier_consommation(ligne, demande, demande["maintenant"])
 
 
@@ -641,7 +643,7 @@ def cmd_ouvrir(con, args, ctx):
     savoir, montrees = services_brief.a_savoir(
         con, ctx, ("writing", "meeting") if action == "agenda" else ("writing",),
         services_brief.situation(con, pids, canal, sujet_id, message, espace_id, [d["id"] for d in dossiers]),
-        a_trier=True)
+        a_trier=True, utile=False, a_verifier=False)
     contexte = {
         "action": action, "canal": {"id": canal["id"], "titre": canal["titre"], "type": canal["type"],
                                     "compte_id": compte_id, "espace_id": espace_id, "outil": canal.get("outil")},
@@ -839,7 +841,8 @@ def cmd_confirmer(con, args, ctx):
     # un membre apparu ensuite (entre ici et l'envoi) = refus à l'envoi
     tone_check = None
     if ligne["action"] in ("message", "mail") and canal_pf is not None:
-        tone_check = ss.verifier_ton(con, texte, canal_pf, styles=contexte.get("style"))
+        tone_check = ss.verifier_ton_ou_reutiliser(con, texte, canal_pf, styles=contexte.get("style"),
+                                                   message_id=ligne.get("message_id"), preflight=ligne)
         if tone_check is not None:
             contexte["tone_check"] = tone_check
             alerte_ton = tone.avertissement(tone_check)

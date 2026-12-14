@@ -341,8 +341,8 @@ An empty part is left out. `cut_parts` says what was cut, with the command that 
 | :--- | :--- | :--- |
 | `brief` | `writing`, or `--moment`; `writing` too for the rules of a known topic | `to_know`, in short (everything about the first person, only who the others are and the owner's `instructions` about them; nothing said twice), `recent_messages`, and `meeting_at_stake` when a rule of the moment `meeting` holds here |
 | `wakeup show` | `message_received` | `to_know` per conversation, without `maybe_useful` |
-| `propose` | `writing`, `owner_card` | `to_know`, and `card`: the message received word for word, then the proposed reply, ready to show the owner |
-| `preflight open` | `writing`; `meeting` too for the calendar | `to_know`, with the rules still to sort |
+| `propose` | `writing`, `owner_card` | `to_know` (without `maybe_useful` or `to_verify`, kept for `brief`), and `card`: the message received word for word, then the proposed reply, ready to show the owner |
+| `preflight open` | `writing`; `meeting` too for the calendar | `to_know` (without `maybe_useful` or `to_verify`, kept for `brief`), with the rules still to sort |
 | `message qualify --topic` | `message_received`, `writing` | `rules` of the topic, and `project_agent` |
 | `message qualify --status closed\|ignored`, `wakeup close` | `closing` | `rules`; `what_is_left` when the topic has a tracker project and no ticket is noted (not for the owner's own messages, nor ignored ones) |
 | `proposal decide`, corrected or refused | | `rules_shown` for this proposal, and the question to ask oneself |

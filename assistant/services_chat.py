@@ -338,7 +338,7 @@ def cmd_proposer(con, args, ctx):
     content_check = contenu.controler_contenu(texte, cible=contenu.CIBLE_TEAMS, marque=marque_eff)
     for w in contenu.avertissements(content_check, inclure_bloquants=True):
         ctx.avertir(w)
-    tone_check = ss.verifier_ton(con, texte, canal, personne_ids=[x["id"] for x in personnes])
+    tone_check = ss.verifier_ton_ou_reutiliser(con, texte, canal, personne_ids=[x["id"] for x in personnes])
     if tone_check is not None:
         alerte_ton = tone.avertissement(tone_check)
         if alerte_ton:
@@ -359,7 +359,7 @@ def cmd_proposer(con, args, ctx):
     sortie["carte"] = services_brief.carte(con, ctx, [], texte)
     savoir, montrees = services_brief.a_savoir(
         con, ctx, ("writing", "owner_card"), services_brief.situation(con, [x["id"] for x in personnes], canal),
-        sans_proposition=prop_id)
+        sans_proposition=prop_id, utile=False, a_verifier=False)
     sortie["a_savoir"] = savoir
     services_brief.tracer(con, ctx, montrees, prop_id)
     return sortie

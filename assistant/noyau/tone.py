@@ -221,7 +221,7 @@ def _styles_valides(styles):
 
 
 def construire_reference(historique=None, canal_type=None, styles=None):
-    """Build the owner's Bayesian reference profile for `canal_type` from past messages and validated style rules."""
+    """Compute the owner's Bayesian reference profile for `canal_type` from past messages and validated style rules."""
     prior = CHANNEL_PRIORS.get(canal_type, DEFAULT_PRIOR)
     textes = [_normaliser_fins_de_ligne(t) for t in (historique or ()) if t and str(t).strip()]
     n = len(textes)
@@ -319,6 +319,50 @@ def evaluer_ton(texte, canal_type=None, historique=None, styles=None, seuil=ALER
         "contributions": contributions,
         "sample_size": ref["sample_size"],
     }
+
+
+CLEFS_TONE_CHECK = ("score", "threshold", "alert", "features", "contributions", "sample_size")
+
+
+def _est_nombre(valeur):
+    return isinstance(valeur, (int, float)) and not isinstance(valeur, bool)
+
+
+def peut_reutiliser_cache(cached, cached_at, derniere_modif_style=None, dernier_msg_titulaire=None):
+    """True when a cached `tone_check` may be reused instead of recomputing (pure, visum#319).
+
+    `cached` must be a complete, well-typed `evaluer_ton` result, `cached_at` a non-empty timestamp,
+    and neither freshness bound (`derniere_modif_style`, `dernier_msg_titulaire`) may be strictly after
+    `cached_at`. A missing or corrupt cache entry always recomputes.
+    """
+    if not isinstance(cached, dict) or any(k not in cached for k in CLEFS_TONE_CHECK):
+        return False
+    if not _est_nombre(cached["score"]) or not 0.0 <= float(cached["score"]) <= 1.0:
+        return False
+    if not _est_nombre(cached["threshold"]) or float(cached["threshold"]) <= 0.0:
+        return False
+    if not isinstance(cached["alert"], bool):
+        return False
+    if not isinstance(cached["features"], (list, tuple)) or not all(isinstance(f, str) for f in cached["features"]):
+        return False
+    if not isinstance(cached["contributions"], dict) or not all(
+            isinstance(k, str) and _est_nombre(v) for k, v in cached["contributions"].items()):
+        return False
+    if not isinstance(cached["sample_size"], int) or isinstance(cached["sample_size"], bool) \
+            or cached["sample_size"] < 0:
+        return False
+    if cached_at is None:
+        return False
+    marque = cached_at.strip() if isinstance(cached_at, str) else str(cached_at).strip()
+    if not marque:
+        return False
+    for borne in (derniere_modif_style, dernier_msg_titulaire):
+        if borne is None:
+            continue
+        b = borne.strip() if isinstance(borne, str) else str(borne).strip()
+        if b and b > marque:
+            return False
+    return True
 
 
 def avertissement(resultat):

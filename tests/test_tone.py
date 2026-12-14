@@ -469,5 +469,46 @@ class TestWiringSansBase(_LangueEN):
         self.assertEqual(sum(1 for s in con.executed if "ALTER TABLE proposition" in s), 1)
 
 
+class TestPeutReutiliserCache(unittest.TestCase):
+    """visum#319: pure freshness gate for a cached `tone_check` (no database)."""
+
+    def cached(self, **kw):
+        tc = {"score": 0.42, "threshold": 0.30, "alert": True, "features": ["bullets"],
+              "contributions": {"bullets": 0.18}, "sample_size": 12}
+        tc.update(kw)
+        return tc
+
+    def test_valid_cache_without_newer_bounds_is_reusable(self):
+        at = "2026-12-08T10:00:00Z"
+        self.assertTrue(tone.peut_reutiliser_cache(self.cached(), at))
+        self.assertTrue(tone.peut_reutiliser_cache(
+            self.cached(), at, derniere_modif_style="2026-12-08T09:00:00Z",
+            dernier_msg_titulaire="2026-12-08T09:30:00Z"))
+        # A bound exactly at the computation instant does not invalidate it (strictly after only).
+        self.assertTrue(tone.peut_reutiliser_cache(self.cached(), at, derniere_modif_style=at))
+
+    def test_newer_style_or_owner_message_invalidates(self):
+        at = "2026-12-08T10:00:00Z"
+        self.assertFalse(tone.peut_reutiliser_cache(
+            self.cached(), at, derniere_modif_style="2026-12-08T10:00:01Z"))
+        self.assertFalse(tone.peut_reutiliser_cache(
+            self.cached(), at, dernier_msg_titulaire="2026-12-08T11:00:00Z"))
+
+    def test_missing_or_corrupt_cache_is_never_reusable(self):
+        at = "2026-12-08T10:00:00Z"
+        for mauvais in (None, {}, [], "tone_check", {"score": 0.42},
+                        self.cached(score="high"), self.cached(alert="yes"),
+                        self.cached(features="bullets"), self.cached(contributions=[]),
+                        self.cached(sample_size=-1)):
+            self.assertFalse(tone.peut_reutiliser_cache(mauvais, at), mauvais)
+        for marque in (None, "", "   "):
+            self.assertFalse(tone.peut_reutiliser_cache(self.cached(), marque), marque)
+
+    def test_verifier_ton_ou_reutiliser_skips_notes_agenda_and_no_channel_without_db(self):
+        for ctype in ("notes", "agenda"):
+            self.assertIsNone(ss.verifier_ton_ou_reutiliser(None, OFF_TONE_STRONG, {"id": 1, "type": ctype}))
+        self.assertIsNone(ss.verifier_ton_ou_reutiliser(None, OFF_TONE_STRONG, None))
+
+
 if __name__ == "__main__":
     unittest.main()
