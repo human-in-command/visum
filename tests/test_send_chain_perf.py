@@ -215,13 +215,26 @@ class TestCacheTonEnBase(_LangueEN):
         self.assertNotEqual(res["sample_size"], 777)
 
     def test_corrupt_or_incomplete_cache_recomputes(self):
-        for brut in ("{broken-json", '{"score": 0.42}', '{"score": "high"}'):
+        # Stored in DB the cache must satisfy `json_valid(tone_check)`: use valid JSON that is
+        # incomplete or mistyped there, and exercise a syntactically corrupt cache in memory only.
+        for brut in ("{}", "[]", '{"score": "bad"}', '{"score": 0.42}'):
             with self.subTest(brut=brut):
                 self.con.execute("DELETE FROM proposition")
                 self._proposition(ALERT_TEXT, brut)
                 with patch.object(ss, "verifier_ton", wraps=_VERIFIER_TON_ORIGINAL) as mock_vt:
                     res = ss.verifier_ton_ou_reutiliser(self.con, ALERT_TEXT, self.canal,
                                                         personne_ids=[2], message_id=42)
+                mock_vt.assert_called_once()
+                self.assertNotEqual(res.get("sample_size"), 777)
+        self.con.execute("DELETE FROM proposition")
+        for contexte in ("{corrupt", {"tone_check": "{corrupt"}):
+            with self.subTest(contexte=contexte):
+                faux_pf = {"texte_sha256": pf.hash_texte(ALERT_TEXT),
+                           "contexte": contexte, "confirme_le": CACHED_AT}
+                with patch.object(ss, "verifier_ton", wraps=_VERIFIER_TON_ORIGINAL) as mock_vt:
+                    res = ss.verifier_ton_ou_reutiliser(self.con, ALERT_TEXT, self.canal,
+                                                        personne_ids=[2], message_id=42,
+                                                        preflight=faux_pf)
                 mock_vt.assert_called_once()
                 self.assertNotEqual(res.get("sample_size"), 777)
 
@@ -539,7 +552,7 @@ class TestPreflightVerifierLigneEtGardeFous(_LangueEN):
                  "titre": "Nadia Test", "espace_id": 1, "compte_id": None, "outil": None}
         mode = {"envoi": "proposition", "marque": "ninja", "texte_marque": None,
                 "regle_mode_id": None, "mandat_id": None, "explication": []}
-        declare = {"id": 1, "etat": "confirme", "cree_le": "2026-12-08T11:55:00Z",
+        declare = {"id": 1, "etat": "confirme", "canal_id": 7, "cree_le": "2026-12-08T11:55:00Z",
                    "expire_le": "2026-12-08T12:15:00Z", "sujet_id": None, "contexte": {},
                    "pieces_jointes": None}
 
