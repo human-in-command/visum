@@ -16,7 +16,9 @@ from .connecteurs import registre
 from .connecteurs.base import CORPS_MAX
 from .erreurs import ErreurUsage
 from . import services_qualification, services_sans_reponse, services_suite
-from .noyau import citation, conversations as conv, depot, dossiers as dossiers_mod, lecture, nouveautes, points, regles, reglages, temps, triage
+from .noyau import (a_savoir as pur_savoir, actions_requises as ar_pur, citation, conversations as conv, depot,
+                    dossiers as dossiers_mod, lecture, nouveautes, points, qualification as qualif_pur, regles,
+                    reglages, routage as routage_pur, temps, triage)
 from .noyau import emetteur as em
 from .noyau.texte import meme_corps
 
@@ -386,17 +388,128 @@ def reveil_voir(con, args, ctx):
     if premiere_fois:
         with depot.transaction(con):
             depot.modifier(con, "reveil", r["id"], {"pris_en_compte_le": ctx.maintenant()}, par=ctx.par)
-    savoir, montrees = _a_savoir_du_reveil(con, ctx, lignes, canaux)
+    savoir, montrees = _a_savoir_du_reveil(con, ctx, lignes, canaux, compact=not args.get("full_rules"))
     if premiere_fois:
         services_brief.tracer(con, ctx, montrees)
-    return {"reveil": r["id"], "motif": r["motif"], "detail": r["detail"], "le": p(r["le"]),
-            "pris_en_compte_paris": p(r["pris_en_compte_le"] or ctx.maintenant()), "premier_appel": premiere_fois,
-            "suite": r["suite"], **({"groupes_a_decider": list(groupes.values())} if groupes else {}),
-            **({"deja_vus_ouverts": vus} if vus else {}), "messages": messages,
-            **({"a_savoir": savoir} if savoir else {})}
+    sortie = {"reveil": r["id"], "motif": r["motif"], "detail": r["detail"], "le": p(r["le"]),
+              "pris_en_compte_paris": p(r["pris_en_compte_le"] or ctx.maintenant()), "premier_appel": premiere_fois,
+              "suite": r["suite"], **({"groupes_a_decider": list(groupes.values())} if groupes else {}),
+              **({"deja_vus_ouverts": vus} if vus else {}), "messages": messages,
+              **({"a_savoir": savoir} if savoir else {})}
+    actions = _actions_requises(con, lignes, canaux, groupes_deja=groupes)
+    if actions:
+        sortie["required_actions"] = actions
+    return sortie
 
 
-def _a_savoir_du_reveil(con, ctx, lignes, canaux):
+def _sujets_connus_message(con, m):
+    """Slugs of the topics already seen in this message's conversation, then of its author: what the missing one may be."""
+    slugs = []
+    if m.get("canal_id") is not None:
+        slugs += [x["slug"] for x in depot.tous(
+            con, "SELECT s.slug FROM message mm JOIN sujet s ON s.id=mm.sujet_id WHERE mm.canal_id=? GROUP BY s.id "
+                 "ORDER BY MAX(mm.recu_le) DESC", (m["canal_id"],))]
+    if m.get("auteur_personne_id") is not None:
+        slugs += [x["slug"] for x in depot.tous(
+            con, "SELECT s.slug FROM personne_sujet ps JOIN sujet s ON s.id=ps.sujet_id WHERE ps.personne_id=? AND "
+                 "ps.valide_au IS NULL ORDER BY ps.id", (m["auteur_personne_id"],))]
+    return pur_savoir.couper(list(dict.fromkeys(slugs)), pur_savoir.MAX_SUJETS)[0]
+
+
+def _actions_requises(con, messages, canaux, groupes_deja=None):
+    """The trailing `required_actions` block for `messages` (read-only): authors not qualified yet (with the exact
+    `person trust` / `person fact` commands), groups still to decide, attachments unread or not listed, messages of
+    others without a topic (with the known slugs and the command), topics whose repository is not qualified yet (from
+    the database only, never an external router). Scoped to these messages; None when there is nothing to do.
+    `groupes_deja`: the undecided-group lines already computed by the caller ({channel id: line}), reused as they are."""
+    messages = list(messages or [])
+    canaux = canaux or {}
+    if not messages:
+        return None
+    a_qualifier, vus = [], set()
+    for m in messages:
+        pid = m.get("auteur_personne_id")
+        if pid is None or pid in vus:
+            continue
+        vus.add(pid)
+        pe = depot.un(con, "SELECT * FROM personne WHERE id=?", (pid,))
+        if pe is None or pe["est_titulaire"] or pe["archive_le"]:
+            continue
+        vue = depot.un(con, "SELECT fonction, organisation FROM v_index WHERE personne_id=?", (pid,)) or {}
+        conf = depot.un(con, "SELECT niveau FROM confiance WHERE personne_id=? AND valide_au IS NULL "
+                             "ORDER BY id DESC LIMIT 1", (pid,))
+        faits = depot.tous(con, "SELECT attribut, valeur FROM fait_personne WHERE personne_id=? AND valide_au IS NULL",
+                           (pid,))
+        if qualif_pur.est_personne_qualifiee({"nature": pe["nature"], "est_titulaire": pe["est_titulaire"],
+                                               "confiance": conf["niveau"] if conf else None, "faits": faits,
+                                               "fonction": vue.get("fonction"), "organisation": vue.get("organisation")}):
+            continue
+        mail = depot.un(con, "SELECT valeur FROM identite WHERE type='mail' AND personne_id=? AND valide_au IS NULL "
+                             "ORDER BY id DESC LIMIT 1", (pid,))
+        identifiant = mail["valeur"] if mail else pe["slug"]
+        a_qualifier.append({"person_id": pid, "slug": pe["slug"], "nom": pe["nom"], "identifiant": identifiant,
+                            "commandes_suivantes": qualif_pur.commandes_dette(
+                                {"type": "personne", "personne_id": pid, "identifiant": identifiant,
+                                 "slug": pe["slug"]})})
+    if groupes_deja is not None:
+        groupes = list(groupes_deja.values()) if isinstance(groupes_deja, dict) else list(groupes_deja)
+    else:
+        from . import services_suivi
+        groupes = list(services_suivi.lignes_groupes_lus(con, {m["canal_id"] for m in messages}).values())
+    non_lues, ids = {}, [m["id"] for m in messages]
+    for x in depot.tous(con, "SELECT id, message_id FROM piece WHERE message_id IN (%s) AND lue_le IS NULL ORDER BY id"
+                       % ",".join("?" * len(ids)), ids):
+        non_lues.setdefault(x["message_id"], []).append(x["id"])
+    pieces = []
+    for m in messages:
+        pids, note = non_lues.get(m["id"]) or [], mem.note_pieces_a_lister(con, m)
+        if not pids and not note:
+            continue
+        entree = {"message_id": m["id"]}
+        if pids:
+            entree["pieces"] = pids
+            entree["message"] = i18n.m("msg.a_savoir.unread_files", n=len(pids), ids=", ".join(map(str, pids)))
+        if note:
+            entree["to_list"] = note
+        pieces.append(entree)
+    sans_sujet = []
+    for m in messages:
+        canal = canaux.get(m["canal_id"]) or {}
+        if m.get("sujet_id") is not None or m.get("emetteur") not in (None, "autrui") \
+                or m.get("statut") in ("ignore", "clos") or canal.get("type") == "notes":
+            continue
+        sans_sujet.append({"message_id": m["id"], "sujets": _sujets_connus_message(con, m),
+                           "commande": i18n.m("msg.a_savoir.topic_of_message", id=m["id"])})
+    routage_a_qualifier, sujets = [], list(dict.fromkeys(m["sujet_id"] for m in messages if m.get("sujet_id") is not None))
+    if sujets:
+        from .routeurs import base as routeur_base
+        lignes = depot.tous(con, "SELECT sd.sujet_id, s.slug, sd.depot_id, d.nom AS depot FROM sujet_depot sd "
+                             "JOIN sujet s ON s.id=sd.sujet_id JOIN depot d ON d.id=sd.depot_id "
+                             "WHERE sd.valide_au IS NULL AND d.valide_au IS NULL AND d.statut_routage<>'qualifie' "
+                             "AND sd.sujet_id IN (%s) ORDER BY s.slug, sd.rang, sd.depot_id" % ",".join("?" * len(sujets)),
+                            sujets)
+        if lignes:
+            postes, agents = {}, {}
+            for x in routeur_base.postes_en_cours(con):
+                postes.setdefault(x["depot_id"], []).append(x)
+            for x in routeur_base.agents_en_cours(con):
+                agents.setdefault(x["depot_id"], []).append(x)
+            pourvus = set()
+            for x in lignes:
+                cle = (x["sujet_id"], x["depot_id"])
+                if cle in pourvus:
+                    continue
+                pourvus.add(cle)
+                routage_a_qualifier.append({
+                    "sujet_id": x["sujet_id"], "slug": x["slug"], "depot_id": x["depot_id"], "depot": x["depot"],
+                    "manque": routage_pur.lacunes({"nom": x["depot"]}, postes.get(x["depot_id"], []),
+                                                  agents.get(x["depot_id"], [])),
+                    "commande": i18n.m("msg.actions_requises.repo_qualify_command", repo=x["depot"])})
+    return ar_pur.assembler(to_qualify=a_qualifier, groups_to_decide=groupes, unread_attachments=pieces,
+                            topic_to_frame=sans_sujet, routing_to_qualify=routage_a_qualifier)
+
+
+def _a_savoir_du_reveil(con, ctx, lignes, canaux, compact=True):
     """(one `to_know` block per conversation of the wake-up, the trace of the rules shown): its last message, and the
     people who wrote."""
     blocs, trace, par_canal = [], [], {}
@@ -408,7 +521,7 @@ def _a_savoir_du_reveil(con, ctx, lignes, canaux):
         bloc, montrees = services_brief.a_savoir(
             con, ctx, ("message_received",), services_brief.situation(con, auteurs, canal, None, messages[-1],
                                                                       precedents=messages[:-1]), utile=False,
-            a_verifier=not any(b.get("a_verifier") for b in blocs))
+            a_verifier=not any(b.get("a_verifier") for b in blocs), compact_generales=compact)
         trace += montrees
         if bloc:
             blocs.append(dict({"canal_id": canal_id, "titre": canal.get("titre")}, **bloc))
@@ -1081,32 +1194,45 @@ def message_qualifier(con, args, ctx):
             modifies.append("statut")
         services_suite.noter(con, ctx, dict(m, **changements), args.get("relance"), a_faire, ticket, parole_id)
     apres = depot.un(con, "SELECT statut, sujet_id, dossier_id, echeance_relance FROM message WHERE id=?", (m["id"],))
-    return {"id": m["id"], "modifies": modifies, "statut": apres["statut"], "sujet_id": apres["sujet_id"],
-            "dossier_id": apres["dossier_id"], "relance_paris": p(apres["echeance_relance"]),
-            **({"a_faire": a_faire} if a_faire else {}),
-            **({"a_noter": i18n.m("msg.services_suite.date_chosen", le=date_choisie, id=m["id"])} if date_choisie else {}),
-            **({"ticket": ticket} if ticket else {}),
-            **_a_savoir_qualifie(con, ctx, dict(m, **apres), args)}
+    message_apres = dict(m, **apres)
+    sortie = {"id": m["id"], "modifies": modifies, "statut": apres["statut"], "sujet_id": apres["sujet_id"],
+              "dossier_id": apres["dossier_id"], "relance_paris": p(apres["echeance_relance"]),
+              **({"a_faire": a_faire} if a_faire else {}),
+              **({"a_noter": i18n.m("msg.services_suite.date_chosen", le=date_choisie, id=m["id"])} if date_choisie else {}),
+              **({"ticket": ticket} if ticket else {}),
+              **_a_savoir_qualifie(con, ctx, message_apres, args)}
+    actions = _actions_requises(con, [message_apres], _canaux(con))
+    if actions:
+        sortie["required_actions"] = actions
+    return sortie
 
 
 def _a_savoir_qualifie(con, ctx, m, args):
     """After `message qualify`: the rules of the topic just set and its project's agent; the closing rules when the
-    message is closed."""
+    message is closed. Compact (`--full-rules` off, the default): the general rules are one line of ids."""
     situations = lambda: [_situation(m, _canaux(con).get(m["canal_id"]))]
-    sortie, montrees = {}, []
+    sortie, montrees, gen_ids = {}, [], []
+    compact = not args.get("full_rules")
     if args.get("sujet") is not None and m["sujet_id"] is not None:
-        regles_, trace = services_brief.regles_du_moment(con, ctx, ("message_received", "writing"), situations, garder="sujet")
+        regles_, gen_, trace = services_brief.regles_du_moment_compactes(
+            con, ctx, ("message_received", "writing"), situations, garder="sujet", compact=compact)
         montrees += trace
+        gen_ids += gen_
         if regles_:
             sortie["regles"] = regles_
         agent = services_brief.agent_du_sujet(con, ctx, m["sujet_id"])
         if agent:
             sortie["agent_projet"] = agent
     if args.get("statut") in ("clos", "ignore"):
-        regles_, trace = services_brief.regles_du_moment(con, ctx, ("closing",), situations)
+        regles_, gen_, trace = services_brief.regles_du_moment_compactes(
+            con, ctx, ("closing",), situations, compact=compact)
         montrees += trace
+        gen_ids += gen_
         if regles_:
             sortie["regles"] = sortie.get("regles", []) + regles_
+    ligne = pur_savoir.ligne_regles_generales(gen_ids)
+    if ligne:
+        sortie["general_rules_applied"] = ligne
     if args.get("statut") == "clos":
         sortie.update(services_brief.reste_a_faire(con, ctx, situations))
     services_brief.tracer(con, ctx, montrees)
@@ -1334,7 +1460,9 @@ COMMANDES = [
     {"nom": "etat", "aide": "application status: collection, auto mode, phase, mandates, wake-ups, token scopes, database",
      "args": [], "fn": etat},
     {"nom": "reveil voir", "aide": "first call after a wake-up: reason, messages, short context; marks as acknowledged",
-     "args": [("numero", {})], "fn": reveil_voir},
+     "args": [("numero", {}), ("--full-rules", {"action": "store_true",
+                                              "help": "expand general global rules in full instead of a compact ID line"})],
+     "fn": reveil_voir},
     {"nom": "reveil clore", "aide": "close a wake-up (acted or nothing to do); optionally qualify its open messages",
      "args": [("numero", {}), ("--suite", {"required": True, "choices": ("agi", "rien")}),
               ("--messages", {"choices": STATUTS_MESSAGE,
@@ -1373,7 +1501,10 @@ COMMANDES = [
               ("--dossier", {"help": "id or `none`"}), ("--relance", {"help": "YYYY-MM-DD, ISO or `none`"}),
               ("--a-faire", {"help": "what is left to do at that date, even on a closed message: the checkpoint brings it back"}),
               ("--ticket", {"help": "the ticket noted for this message"}),
-              ("--raison", {}), ("--parole", {"help": "the owner's approval (optional)"})], "fn": message_qualifier},
+              ("--raison", {}), ("--parole", {"help": "the owner's approval (optional)"}),
+              ("--full-rules", {"action": "store_true",
+                                "help": "expand general global rules in full instead of a compact ID line"})],
+     "fn": message_qualifier},
     {"nom": "message confirmer", "aide": "settle the messages of a conversation that a reply of the owner may cover "
                                          "(`to_confirm`), after reading that reply",
      "args": [("discussion", {"type": int, "help": "conversation id, as listed by `to-handle`"}),
