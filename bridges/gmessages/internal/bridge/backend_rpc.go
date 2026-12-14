@@ -13,7 +13,7 @@ func (b *LiveBackend) observeRPC(err error) {
 		b.markRevoked("rpc_credential_error")
 		return
 	}
-	b.flushDirtyCookies()
+	b.persistSessionAsync()
 }
 
 func (b *LiveBackend) ListConversations(ctx context.Context, folder gmproto.ListConversationsRequest_Folder, limit int64, cursor *gmproto.Cursor) (*gmproto.ListConversationsResponse, error) {

@@ -4,6 +4,7 @@ package bridge
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"go.mau.fi/mautrix-gmessages/pkg/libgm"
@@ -34,6 +35,9 @@ func isSessionComplete(ad *libgm.AuthData) bool {
 // refreshed with new cookies without repeating emoji pairing on the phone.
 func CanReauthSession(ad *libgm.AuthData) bool {
 	if ad == nil || ad.Browser == nil || ad.Mobile == nil || len(ad.TachyonAuthToken) == 0 {
+		return false
+	}
+	if strings.TrimSpace(ad.Mobile.GetSourceID()) == "" {
 		return false
 	}
 	return ad.IsGoogleAccount() && !isZeroBytes(ad.PairingID[:])
@@ -105,15 +109,9 @@ func (b *LiveBackend) handleEvent(rawEvt any) {
 	case *events.AuthTokenRefreshed:
 		b.mu.Lock()
 		b.lastEventAt = now
-		cli := b.cli
 		b.mu.Unlock()
-		b.cookiesDirty.Store(false)
 		b.logger.Event("auth_token_refreshed", "")
-		if cli != nil && cli.AuthData != nil {
-			b.runAsync(func() {
-				b.persistSessionIfChanged(cli.AuthData)
-			})
-		}
+		b.persistSessionAsync()
 	case *events.ListenFatalError:
 		var fatalErr error
 		if evt != nil {
@@ -160,7 +158,7 @@ func (b *LiveBackend) handleEvent(rawEvt any) {
 		}
 		b.mu.Unlock()
 		b.logger.Event("listen_recovered", "")
-		b.flushDirtyCookies()
+		b.persistSessionAsync()
 	case *events.PhoneNotResponding:
 		b.mu.Lock()
 		b.lastEventAt = now
@@ -172,7 +170,7 @@ func (b *LiveBackend) handleEvent(rawEvt any) {
 		b.mu.Lock()
 		b.lastEventAt = now
 		b.phoneResponding = true
-		if b.lastErrorCode == "phone_unreachable" {
+		if b.lastErrorCode == "phone_unreachable" || (!b.tempDisconnected && !b.browserInactive && b.lastErrorCode == "bridge_disconnected") {
 			b.lastErrorCode = ""
 		}
 		b.mu.Unlock()
@@ -199,13 +197,12 @@ func (b *LiveBackend) handleEvent(rawEvt any) {
 		}
 		b.mu.Unlock()
 		b.logger.Event("settings_updated", "")
-		b.flushDirtyCookies()
+		b.persistSessionAsync()
 	case *gmproto.Conversation:
 		b.mu.Lock()
 		b.lastEventAt = now
 		b.mu.Unlock()
 		b.CacheConversation(evt)
-		b.flushDirtyCookies()
 	case *libgm.WrappedMessage:
 		b.mu.Lock()
 		b.lastEventAt = now
@@ -213,6 +210,5 @@ func (b *LiveBackend) handleEvent(rawEvt any) {
 		if evt != nil && evt.Message != nil {
 			b.deliverEcho(evt.Message)
 		}
-		b.flushDirtyCookies()
 	}
 }

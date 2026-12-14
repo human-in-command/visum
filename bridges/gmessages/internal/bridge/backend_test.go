@@ -2,14 +2,12 @@ package bridge
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"go.mau.fi/mautrix-gmessages/pkg/libgm"
@@ -69,6 +67,13 @@ func TestSessionCompletenessAndCanReauth(t *testing.T) {
 		t.Error("session without TachyonAuthToken must fail both checks")
 	}
 
+	// Missing Mobile.SourceID: fail-closed, must not be reauth-eligible.
+	emptyMobileID := makeCompleteGaiaAuthData()
+	emptyMobileID.Mobile = &gmproto.Device{SourceID: "   "}
+	if CanReauthSession(emptyMobileID) {
+		t.Error("Gaia session with empty Mobile.SourceID must not be reauth-eligible")
+	}
+
 	// Non-Gaia session (zero DestRegID): complete without cookies, not Gaia-reauth-eligible.
 	qr := libgm.NewAuthData()
 	qr.Browser = &gmproto.Device{SourceID: "browser-qr"}
@@ -120,50 +125,6 @@ func TestCredentialErrorClassification(t *testing.T) {
 	}
 }
 
-func TestNoRetryWriteTransportDetectsSetCookieHeader(t *testing.T) {
-	var hits atomic.Int32
-	tr := &noRetryWriteTransport{
-		base: roundTripFunc(func(req *http.Request) (*http.Response, error) {
-			hdr := make(http.Header)
-			if strings.HasSuffix(req.URL.Path, "/with-cookie") {
-				hdr.Add("Set-Cookie", "SID=CANARY_COOKIE_ROTATED; Path=/; HttpOnly")
-			}
-			return &http.Response{
-				StatusCode: http.StatusOK,
-				Header:     hdr,
-				Body:       &trackingBody{Reader: strings.NewReader("ok")},
-			}, nil
-		}),
-		onSetCookie: func() {
-			hits.Add(1)
-		},
-	}
-
-	reqNo, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://example.invalid/no-cookie", nil)
-	if err != nil {
-		t.Fatalf("NewRequest: %v", err)
-	}
-	resNo, err := tr.RoundTrip(reqNo)
-	if resNo != nil && resNo.Body != nil {
-		defer func() { _ = resNo.Body.Close() }()
-	}
-	if err != nil || hits.Load() != 0 {
-		t.Fatalf("without Set-Cookie: err=%v hits=%d, want 0", err, hits.Load())
-	}
-
-	reqYes, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://example.invalid/with-cookie", nil)
-	if err != nil {
-		t.Fatalf("NewRequest: %v", err)
-	}
-	resYes, err := tr.RoundTrip(reqYes)
-	if resYes != nil && resYes.Body != nil {
-		defer func() { _ = resYes.Body.Close() }()
-	}
-	if err != nil || hits.Load() != 1 {
-		t.Fatalf("with Set-Cookie: err=%v hits=%d, want 1", err, hits.Load())
-	}
-}
-
 func TestLiveBackendRotationPersistenceEventsAndRPCRevocation(t *testing.T) {
 	var logs bytes.Buffer
 	logger := NewSafeLogger(&logs)
@@ -183,7 +144,7 @@ func TestLiveBackendRotationPersistenceEventsAndRPCRevocation(t *testing.T) {
 		t.Fatalf("unexpected initial status: %+v", st)
 	}
 
-	// Cookie rotation marked by transport hook is persisted in 0600 on next event.
+	// Cookie rotation after UpdateCookiesFromResponse is persisted in 0600 on observeRPC (no lossy dirty flag).
 	rotatedCookie := "CANARY_ROTATED_SID_VAL"
 	b.cli.AuthData.SetCookies(map[string]string{
 		"SID":     rotatedCookie,
@@ -193,13 +154,12 @@ func TestLiveBackendRotationPersistenceEventsAndRPCRevocation(t *testing.T) {
 		"APISID":  "apisid-v1",
 		"SAPISID": "sapisid-v1",
 	})
-	b.cookiesDirty.Store(true)
-	b.handleEvent(&events.ListenRecovered{})
+	b.observeRPC(nil)
 	b.bgWG.Wait()
 
 	reloaded, err := LoadSession(sessPath)
 	if err != nil {
-		t.Fatalf("LoadSession after cookie rotation: %v", err)
+		t.Fatalf("LoadSession after RPC cookie rotation: %v", err)
 	}
 	if reloaded.Cookies["SID"] != rotatedCookie {
 		t.Fatalf("rotated cookie not persisted on disk: got %q", reloaded.Cookies["SID"])
@@ -209,6 +169,27 @@ func TestLiveBackendRotationPersistenceEventsAndRPCRevocation(t *testing.T) {
 		if err != nil || fi.Mode().Perm() != 0o600 {
 			t.Errorf("session file mode after rotation = %v (%v), want 0600", fi, err)
 		}
+	}
+
+	// Second cookie rotation via long-poll ListenRecovered is also persisted in 0600.
+	rotatedCookie2 := "CANARY_ROTATED_SID_VAL_2"
+	b.cli.AuthData.SetCookies(map[string]string{
+		"SID":     rotatedCookie2,
+		"HSID":    "hsid-v1",
+		"OSID":    "osid-v1",
+		"SSID":    "ssid-v1",
+		"APISID":  "apisid-v1",
+		"SAPISID": "sapisid-v1",
+	})
+	b.handleEvent(&events.ListenRecovered{})
+	b.bgWG.Wait()
+
+	reloaded, err = LoadSession(sessPath)
+	if err != nil {
+		t.Fatalf("LoadSession after ListenRecovered cookie rotation: %v", err)
+	}
+	if reloaded.Cookies["SID"] != rotatedCookie2 {
+		t.Fatalf("second rotated cookie not persisted on disk: got %q", reloaded.Cookies["SID"])
 	}
 
 	// AuthTokenRefreshed persists rotated Tachyon token.
@@ -237,7 +218,7 @@ func TestLiveBackendRotationPersistenceEventsAndRPCRevocation(t *testing.T) {
 		t.Fatalf("BROWSER_ACTIVE did not clear last_error_code: %+v", st)
 	}
 
-	// First transient PingFailed is ignored; repeated sets bridge_disconnected; credential error revokes.
+	// First transient PingFailed is ignored; repeated sets bridge_disconnected, cleared by PhoneRespondingAgain.
 	b.handleEvent(&events.PingFailed{Error: errors.New("temporary"), ErrorCount: 1})
 	if st := b.Status(); st.LastErrorCode != "" || st.SessionRevoked {
 		t.Fatalf("first transient PingFailed changed status unexpectedly: %+v", st)
@@ -245,6 +226,10 @@ func TestLiveBackendRotationPersistenceEventsAndRPCRevocation(t *testing.T) {
 	b.handleEvent(&events.PingFailed{Error: errors.New("temporary"), ErrorCount: 2})
 	if st := b.Status(); st.LastErrorCode != "bridge_disconnected" || st.SessionRevoked {
 		t.Fatalf("repeated PingFailed status = %+v, want bridge_disconnected", st)
+	}
+	b.handleEvent(&events.PhoneRespondingAgain{})
+	if st := b.Status(); st.LastErrorCode != "" {
+		t.Fatalf("PhoneRespondingAgain did not clear ping failure last_error_code: %+v", st)
 	}
 	b.handleEvent(&events.PingFailed{Error: events.ErrRequestedEntityNotFound, ErrorCount: 1})
 	b.bgWG.Wait()
@@ -300,9 +285,14 @@ func TestLiveBackendRotationPersistenceEventsAndRPCRevocation(t *testing.T) {
 		t.Fatalf("incomplete session status = %+v, want unpaired", st)
 	}
 
+	// Events or RPC observations after Close must not race or panic on WaitGroup.
+	b.Close()
+	b.handleEvent(&events.AuthTokenRefreshed{})
+	b.observeRPC(nil)
+
 	// Logs must never contain rotated cookie or token values.
 	logText := logs.String()
-	for _, secret := range []string{rotatedCookie, rotatedTok, "owner@example.invalid"} {
+	for _, secret := range []string{rotatedCookie, rotatedCookie2, rotatedTok, "owner@example.invalid"} {
 		if strings.Contains(logText, secret) {
 			t.Errorf("LiveBackend logs leaked sensitive value %q:\n%s", secret, logText)
 		}

@@ -68,6 +68,23 @@ func TestReauthOfflineValidationGuards(t *testing.T) {
 		t.Errorf("incomplete session Reauth error = %v, want guidance to run pair", err)
 	}
 
+	// Paired session missing Mobile.SourceID must fail closed (cannot verify account identity).
+	noSourceID := samplePairedAuthData()
+	noSourceID.Mobile = &gmproto.Device{SourceID: ""}
+	noSourcePath := filepath.Join(t.TempDir(), "no-source-id.json")
+	if err := bridge.SaveSession(noSourcePath, noSourceID); err != nil {
+		t.Fatalf("SaveSession no-source-id: %v", err)
+	}
+	if err := Reauth(ctx, ReauthOptions{
+		SessionPath: noSourcePath,
+		CookiesFile: "-",
+		Stdin:       strings.NewReader("{}"),
+		Stdout:      &out,
+		Stderr:      &errBuf,
+	}); err == nil || !strings.Contains(err.Error(), "pair") {
+		t.Errorf("empty Mobile.SourceID Reauth error = %v, want rejection", err)
+	}
+
 	// Valid paired session: reject incomplete cookies without leaking canary value.
 	sessPath := filepath.Join(t.TempDir(), "session.json")
 	if err := bridge.SaveSession(sessPath, samplePairedAuthData()); err != nil {
@@ -102,5 +119,25 @@ func TestReauthOfflineValidationGuards(t *testing.T) {
 		}); err == nil {
 			t.Error("Reauth accepted 0644 cookies file, want error")
 		}
+	}
+}
+
+func TestVerifyReauthAccountEmail(t *testing.T) {
+	if err := verifyReauthAccountEmail("owner@example.invalid", "OWNER@EXAMPLE.INVALID"); err != nil {
+		t.Errorf("same account (case-insensitive) failed: %v", err)
+	}
+	if err := verifyReauthAccountEmail("owner@example.invalid", "other@example.invalid"); err == nil {
+		t.Error("different account accepted, want error")
+	} else if strings.Contains(err.Error(), "example.invalid") {
+		t.Errorf("account mismatch error leaked email address: %v", err)
+	}
+	if err := verifyReauthAccountEmail("owner@example.invalid", ""); err == nil {
+		t.Error("empty actual email accepted, want error")
+	}
+	if err := verifyReauthAccountEmail("", "owner@example.invalid"); err == nil {
+		t.Error("empty expected Mobile.SourceID accepted (fail-open), want error")
+	}
+	if err := verifyReauthAccountEmail("   ", "owner@example.invalid"); err == nil {
+		t.Error("whitespace expected Mobile.SourceID accepted (fail-open), want error")
 	}
 }

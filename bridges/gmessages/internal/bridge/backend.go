@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"os"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/rs/zerolog"
@@ -41,17 +40,13 @@ var ErrUpstreamServerError = errors.New("upstream google messages returned serve
 type noRetryOnSendContextKey struct{}
 
 type noRetryWriteTransport struct {
-	base        http.RoundTripper
-	onSetCookie func()
+	base http.RoundTripper
 }
 
 func (t *noRetryWriteTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	res, err := t.base.RoundTrip(req)
 	if err != nil {
 		return res, err
-	}
-	if res != nil && res.Header != nil && len(res.Header.Values("Set-Cookie")) > 0 && t.onSetCookie != nil {
-		t.onSetCookie()
 	}
 	if req.Context().Value(noRetryOnSendContextKey{}) != nil && res != nil && res.StatusCode >= http.StatusInternalServerError {
 		if res.Body != nil {
@@ -62,21 +57,14 @@ func (t *noRetryWriteTransport) RoundTrip(req *http.Request) (*http.Response, er
 	return res, nil
 }
 
-func newLibGMHTTPSettingsWithHook(onSetCookie func()) exhttp.ClientSettings {
-	settings := exhttp.SensibleClientSettings.WithGlobalTimeout(60 * time.Second)
-	settings.TransportOverride = func(cs exhttp.ClientSettings) http.RoundTripper {
-		return &noRetryWriteTransport{
-			base:        cs.Configure(&http.Transport{}),
-			onSetCookie: onSetCookie,
-		}
-	}
-	return settings
-}
-
 // NewLibGMHTTPSettings returns bounded HTTP settings for libgm with a transport that aborts HTTP 5xx
 // immediately on outbound send contexts so libgm's internal 3x retry loop can never replay a send.
 func NewLibGMHTTPSettings() exhttp.ClientSettings {
-	return newLibGMHTTPSettingsWithHook(nil)
+	settings := exhttp.SensibleClientSettings.WithGlobalTimeout(60 * time.Second)
+	settings.TransportOverride = func(cs exhttp.ClientSettings) http.RoundTripper {
+		return &noRetryWriteTransport{base: cs.Configure(&http.Transport{})}
+	}
+	return settings
 }
 
 // Backend abstracts libgm operations so the HTTP server can be tested completely offline.
@@ -148,11 +136,12 @@ type LiveBackend struct {
 	simCards         []*gmproto.SIMCard
 	isDefaultSMSApp  *bool
 
-	cookiesDirty  atomic.Bool
 	saveMu        sync.Mutex
 	lastSavedHash [32]byte
 	hasSavedHash  bool
 	disconnectMu  sync.Mutex
+	bgMu          sync.Mutex
+	bgClosing     bool
 	bgWG          sync.WaitGroup
 
 	convMu    sync.RWMutex
@@ -203,10 +192,7 @@ func NewLiveBackend(sessionPath string, readOnly bool, logger *SafeLogger) (*Liv
 		b.hasSavedHash = true
 	}
 	// zerolog.Nop() guarantees libgm never logs message content, phone numbers, cookies, or keys.
-	httpSettings := newLibGMHTTPSettingsWithHook(func() {
-		b.cookiesDirty.Store(true)
-	})
-	cli := libgm.NewClient(ad, nil, zerolog.Nop(), httpSettings)
+	cli := libgm.NewClient(ad, nil, zerolog.Nop(), NewLibGMHTTPSettings())
 	cli.SetEventHandler(b.handleEvent)
 	b.cli = cli
 	b.paired = true
@@ -237,7 +223,6 @@ func (b *LiveBackend) Start(ctx context.Context) error {
 			b.markRevoked("session_no_email_in_config")
 			return ErrSessionRevoked
 		}
-		b.cookiesDirty.Store(false)
 		b.persistSessionIfChanged(cli.AuthData)
 	}
 	if err := cli.Connect(ctx); err != nil {
@@ -261,6 +246,10 @@ func (b *LiveBackend) Close() {
 	b.mu.RLock()
 	cli := b.cli
 	b.mu.RUnlock()
+
+	b.bgMu.Lock()
+	b.bgClosing = true
+	b.bgMu.Unlock()
 
 	b.disconnectClient(cli)
 	b.bgWG.Wait()
@@ -290,7 +279,13 @@ func (b *LiveBackend) disconnectClient(cli *libgm.Client) {
 }
 
 func (b *LiveBackend) runAsync(fn func()) {
+	b.bgMu.Lock()
+	if b.bgClosing {
+		b.bgMu.Unlock()
+		return
+	}
 	b.bgWG.Add(1)
+	b.bgMu.Unlock()
 	go func() {
 		defer b.bgWG.Done()
 		fn()
@@ -345,10 +340,7 @@ func (b *LiveBackend) persistSessionIfChanged(ad *libgm.AuthData) {
 	b.logger.Event("session_saved", "")
 }
 
-func (b *LiveBackend) flushDirtyCookies() {
-	if !b.cookiesDirty.Swap(false) {
-		return
-	}
+func (b *LiveBackend) persistSessionAsync() {
 	b.mu.RLock()
 	cli := b.cli
 	revoked := b.revoked

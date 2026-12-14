@@ -13,10 +13,13 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/rs/zerolog"
 	"go.mau.fi/mautrix-gmessages/pkg/libgm"
+	"go.mau.fi/mautrix-gmessages/pkg/libgm/events"
+	"go.mau.fi/mautrix-gmessages/pkg/libgm/gmproto"
 
 	"github.com/human-in-command/visum/bridges/gmessages/internal/bridge"
 )
@@ -183,8 +186,21 @@ func Run(ctx context.Context, opts Options) error {
 	return nil
 }
 
+func verifyReauthAccountEmail(expected, actual string) error {
+	exp := strings.TrimSpace(expected)
+	act := strings.TrimSpace(actual)
+	if act == "" {
+		return errors.New("new cookies are not signed into a Google account (export cookies from an isolated Firefox profile without signing out)")
+	}
+	if exp == "" || !strings.EqualFold(act, exp) {
+		return errors.New("new cookies belong to a different Google account than the paired session")
+	}
+	return nil
+}
+
 // Reauth replaces the Google cookies on an existing paired session without repeating emoji pairing,
-// verifying the cookies against /web/config, account ownership, and Connect before saving atomically in 0600.
+// verifying the cookies against /web/config, account ownership, and a synchronous long-poll check
+// before saving atomically in 0600.
 func Reauth(ctx context.Context, opts ReauthOptions) error {
 	if opts.Stdout == nil {
 		opts.Stdout = os.Stdout
@@ -222,7 +238,6 @@ func Reauth(ctx context.Context, opts ReauthOptions) error {
 	ad.SetCookies(cookies)
 	// zerolog.Nop() ensures libgm never logs cookies, account emails, or pairing keys.
 	cli := libgm.NewClient(ad, nil, zerolog.Nop(), bridge.NewLibGMHTTPSettings())
-	cli.SetEventHandler(func(any) {})
 
 	opCtx, opCancel := context.WithTimeout(ctx, opts.Timeout)
 	defer opCancel()
@@ -230,18 +245,30 @@ func Reauth(ctx context.Context, opts ReauthOptions) error {
 	if err := cli.FetchConfig(opCtx); err != nil {
 		return errors.New("failed to fetch Google Messages web configuration with new cookies")
 	}
-	email := strings.TrimSpace(cli.Config.GetDeviceInfo().GetEmail())
-	if email == "" {
-		return errors.New("new cookies are not signed into a Google account (export cookies from an isolated Firefox profile without signing out)")
+	if err := verifyReauthAccountEmail(ad.Mobile.GetSourceID(), cli.Config.GetDeviceInfo().GetEmail()); err != nil {
+		return err
 	}
-	if expected := strings.TrimSpace(ad.Mobile.GetSourceID()); expected != "" && !strings.EqualFold(email, expected) {
-		return errors.New("new cookies belong to a different Google account than the paired session")
-	}
-	if err := cli.Connect(opCtx); err != nil {
-		cli.Disconnect()
+
+	probeCtx, probeCancel := context.WithCancel(opCtx)
+	defer probeCancel()
+
+	var recovered, revoked atomic.Bool
+	cli.SetEventHandler(func(rawEvt any) {
+		switch rawEvt.(type) {
+		case *events.ListenRecovered:
+			recovered.Store(true)
+			probeCancel()
+		case *events.ListenFatalError, *events.GaiaLoggedOut, *gmproto.RevokePairData:
+			revoked.Store(true)
+			probeCancel()
+		}
+	})
+
+	_ = cli.ConnectBackground(probeCtx)
+	cli.Disconnect()
+	if revoked.Load() || !recovered.Load() {
 		return errors.New("existing pairing could not reconnect with new cookies; run 'pair' to re-pair")
 	}
-	cli.Disconnect()
 
 	if err := bridge.SaveSession(opts.SessionPath, cli.AuthData); err != nil {
 		return fmt.Errorf("save session: %w", err)
