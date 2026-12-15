@@ -1,11 +1,9 @@
-// Tests of the native `wakeup list` and `wakeup show` commands on a seeded temporary database:
-// the listing, the read-only showing (a second show still reads as a first call, nothing is
-// acknowledged in the database), the not-found and usage refusals, and close delegation.
+// Tests of the native `wakeup list` command on a seeded temporary database, and of the delegation
+// of `wakeup show` and `wakeup close` to Python until their brief blocks are ported.
 package main
 
 import (
 	"context"
-	"strings"
 	"testing"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -71,61 +69,19 @@ func TestWakeupListNative(t *testing.T) {
 	}
 }
 
-func TestWakeupShowIsReadOnly(t *testing.T) {
+func TestWakeupShowAndCloseDelegate(t *testing.T) {
 	_, dbPath := settingEnv(t)
 	seedWakeupCmd(t, dbPath)
-	for attempt := 0; attempt < 2; attempt++ {
-		stdout, _, code := call(t, "--json", "wakeup", "show", "1")
-		if code != 0 {
-			t.Fatalf("show: exit %d stdout %s", code, stdout)
-		}
-		doc := decodeEnvelope(t, stdout)
-		if doc["command"] != "wakeup show" {
-			t.Fatalf("command: %v", doc["command"])
-		}
-		data := dataOf(t, doc)
-		if data["first_call"] != true {
-			t.Fatalf("a read-only show never acknowledges, attempt %d: %+v", attempt, data["first_call"])
-		}
-		messages, _ := data["messages"].([]any)
-		if len(messages) != 1 {
-			t.Fatalf("one message: %v", data["messages"])
-		}
-		msg, _ := messages[0].(map[string]any)
-		if msg["body_text"] != "Please renew the contract." {
-			t.Errorf("body: %v", msg["body_text"])
-		}
-		if images, _ := msg["images"].(string); !strings.Contains(images, "attachment read") {
-			t.Errorf("images line: %v", msg["images"])
-		}
-		before, _ := msg["before"].([]any)
-		if len(before) != 1 {
-			t.Errorf("one previous message: %v", msg["before"])
+	for _, argv := range [][]string{
+		{"wakeup", "show", "1"},
+		{"--json", "wakeup", "show", "999"},
+		{"wakeup", "close", "1", "--suite", "agi"},
+	} {
+		if _, _, code := call(t, argv...); code != 42 {
+			t.Fatalf("%v must delegate to Python, exit %d", argv, code)
 		}
 	}
-}
-
-func TestWakeupShowRefusalsAndCloseDelegation(t *testing.T) {
-	_, dbPath := settingEnv(t)
-	seedWakeupCmd(t, dbPath)
-	stdout, _, code := call(t, "--json", "wakeup", "show", "999")
-	if code != 5 {
-		t.Fatalf("unknown wake-up: exit %d stdout %s", code, stdout)
-	}
-	doc := decodeEnvelope(t, stdout)
-	if codeName, reason := errorReason(t, doc); codeName != "not_found" || !strings.Contains(reason, "wake-up #999") {
-		t.Fatalf("not found: %s %q", codeName, reason)
-	}
-	stdout, _, code = call(t, "--json", "wakeup", "show", "abc")
-	if code != 2 {
-		t.Fatalf("non-numeric id: exit %d stdout %s", code, stdout)
-	}
-	_, _, code = call(t, "wakeup", "close", "1", "--suite", "agi")
-	if code != 42 {
-		t.Fatalf("close must delegate to Python, exit %d", code)
-	}
-	_, _, code = call(t, "wakeup", "list", "--help")
-	if code != 42 {
+	if _, _, code := call(t, "wakeup", "list", "--help"); code != 42 {
 		t.Fatalf("leaf help must delegate to Python, exit %d", code)
 	}
 }

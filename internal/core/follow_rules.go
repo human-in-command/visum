@@ -53,7 +53,7 @@ func ChannelKind(channelType string, socialNetwork bool) (string, bool) {
 	}
 }
 
-// FollowFeatures is what the code-default level reads (`suivi.niveau_defaut`).
+// FollowFeatures is what the code-default follow level reads.
 type FollowFeatures struct {
 	Known             bool
 	Automated         bool

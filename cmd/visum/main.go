@@ -1,7 +1,7 @@
 // Command visum is the Go entry point of the Visum CLI.
 //
 // Strangler Fig pre-router (ADR 0002): the global options --version and --help are answered here, the
-// commands setting, demo, state, wakeup list/show and checkpoint list run natively in Go, and every
+// commands setting, demo, state, wakeup list and checkpoint list run natively in Go, and every
 // other command line is handed unchanged to the Python implementation (exec on Unix, a subprocess on
 // Windows). VISUM_FORCE_PYTHON=1 hands even the native commands to Python. A collection pass holds
 // the shared update locks before anything runs.
@@ -38,7 +38,7 @@ Global options, read before the command:
   --db PATH    path to the SQLite database
   --as WHO     actor for the audit history
 
-This binary answers --version and --help itself, runs the setting, demo, state, wakeup list/show and
+This binary answers --version and --help itself, runs the setting, demo, state, wakeup list and
 checkpoint list commands natively, and hands every other command to the Python implementation.
 `
 

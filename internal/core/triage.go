@@ -4,7 +4,7 @@
 // may cover the message, an explicit status, a case, urgency, a follow-up rule, then the code defaults
 // (informational, to read, to handle). The small pieces of the rules module the state reads (coverage by
 // a reply, a bare meeting answer, an automated sender) live here with it, as do the follow-up level
-// defaults of `suivi.niveau_defaut`.
+// defaults.
 
 package core
 
@@ -328,7 +328,7 @@ func expectedState(m TriageMessage, ctx TriageContext) ProcessingState {
 	known := m.AuthorPersonID != nil && ctx.Known[*m.AuthorPersonID]
 	groupSilent := containsString(GroupChannelTypes, ctx.ChannelType) && !ctx.OwnerParticipates
 	copie := m.OwnerRole == "cc"
-	defaut := func(state, cause, niveau string) ProcessingState {
+	fallback := func(state, cause, niveau string) ProcessingState {
 		lvl := niveau
 		if lvl == "" {
 			if cause == "first_contact" {
@@ -341,30 +341,30 @@ func expectedState(m TriageMessage, ctx TriageContext) ProcessingState {
 	}
 	switch {
 	case ctx.ChannelType == "agenda" && m.Status == "nouveau": //nolint:misspell // stored status value, shared with Python
-		return defaut(StateToHandle, "meeting_change", "")
+		return fallback(StateToHandle, "meeting_change", "")
 	case m.AuthorNature == "machine" || m.AuthorNature == "liste" ||
 		IsAutomatedSender(m.AuthorName, m.AuthorMail):
-		return defaut(StateInformational, "automated_sender", "")
+		return fallback(StateInformational, "automated_sender", "")
 	case !known && ctx.SourceClass == "other":
-		return defaut(StateInformational, "promotion", "")
+		return fallback(StateInformational, "promotion", "")
 	case !known && copie:
-		return defaut(StateInformational, "copy_unknown_sender", "")
+		return fallback(StateInformational, "copy_unknown_sender", "")
 	case !known && groupSilent:
-		return defaut(StateInformational, "group_unknown_sender", "")
+		return fallback(StateInformational, "group_unknown_sender", "")
 	case copie:
-		return defaut(StateToRead, "copy", "")
+		return fallback(StateToRead, "copy", "")
 	case groupSilent:
-		return defaut(StateToRead, "group_owner_silent", "")
+		return fallback(StateToRead, "group_owner_silent", "")
 	case m.Status == "a_lire": //nolint:misspell // stored status value, shared with Python
-		return defaut(StateToRead, "to_read", "")
+		return fallback(StateToRead, "to_read", "")
 	case known:
-		return defaut(StateToHandle, "known_sender", "")
+		return fallback(StateToHandle, "known_sender", "")
 	default:
 		lvl := DefaultFollowLevel(FollowFeatures{
 			ChannelType: ctx.ChannelType, OwnerParticipates: ctx.OwnerParticipates,
 			SocialNetwork: ctx.SocialNetwork,
 		})
-		return defaut(StateToHandle, "first_contact", lvl)
+		return fallback(StateToHandle, "first_contact", lvl)
 	}
 }
 

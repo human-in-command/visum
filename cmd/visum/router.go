@@ -103,12 +103,11 @@ func isNegativeNumber(token string) bool {
 
 // leafSpec declares the value options one native command accepts after its verb.
 type leafSpec struct {
-	allowSpace     bool
-	allowDir       bool
-	allowForce     bool
-	allowAll       bool
-	allowLimit     bool
-	allowFullRules bool
+	allowSpace bool
+	allowDir   bool
+	allowForce bool
+	allowAll   bool
+	allowLimit bool
 }
 
 // leafParse is the reading of the tokens after a native command word.
@@ -123,7 +122,6 @@ type leafParse struct {
 	all         bool
 	limit       string
 	limitSet    bool
-	fullRules   bool
 	help        bool   // -h or --help stood in option position: the caller hands the line to Python
 	missingOpt  string // a value option left without its value ("--space", "--db", ...)
 	invalidAs   string // an --as value outside the closed list
@@ -172,8 +170,6 @@ func parseLeaf(tokens []string, before globalOpts, spec leafSpec) leafParse {
 			parsed.force = true
 		case spec.allowAll && token == "--all":
 			parsed.all = true
-		case spec.allowFullRules && token == "--full-rules":
-			parsed.fullRules = true
 		case spec.allowLimit && strings.HasPrefix(token, "--limit="):
 			parsed.limit = strings.TrimPrefix(token, "--limit=")
 			parsed.limitSet = true

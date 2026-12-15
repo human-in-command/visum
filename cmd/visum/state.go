@@ -9,6 +9,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -23,7 +24,7 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// auditSinceFloor is the lower bound of the write audit window (`AUDIT_DEPUIS`).
+// auditSinceFloor is the lower bound of the write audit window.
 const auditSinceFloor = "2026-10-16T11:35:00Z"
 
 // nativeRead is one opened native read: runtime, depot, effective configuration and the call time.
@@ -141,7 +142,7 @@ func activeAccountSlugs(conf *core.INIFile, system string) []string {
 	return slugs
 }
 
-// notesRefs are the configured notes chat references (`collecte.chats_notes`).
+// notesRefs are the configured notes chat references of the collection settings.
 func notesRefs(conf *core.INIFile) []string {
 	refs := []string{}
 	for _, ref := range strings.Split(conf.Opt(core.CollectSection, "chats_notes"), ",") {
@@ -401,7 +402,7 @@ func stateData(native nativeRead, snap store.StateSnapshot, notes []store.StateN
 		core.Field{Key: "derniere_passe", Value: passValue(snap.LastPass)},
 		core.Field{Key: "echecs_recents", Value: core.ListValue(failures)},
 		core.Field{Key: "echecs_consecutifs", Value: core.IntValue(int64(snap.ConsecutiveFailures))},
-		core.Field{Key: "mode_collecte", Value: nullableTextValue(snap.CollectMode)},
+		core.Field{Key: "mode_collecte", Value: nullableTextValue(snap.CollectMode)}, //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "auto_suspendu", Value: core.BoolValue(snap.AutoSuspended)},
 		core.Field{Key: "phase", Value: nullableTextValue(snap.Phase)},
 		core.Field{Key: "mandats_actifs", Value: core.ListValue(mandates)},
@@ -480,7 +481,8 @@ func windowsFolderProblems(dbPath string, tr *core.Translator) []folderProblem {
 		output, runErr := exec.Command("icacls", folder).Output()
 		if runErr != nil {
 			detail := "OSError"
-			if exitErr, ok := runErr.(*exec.ExitError); ok {
+			var exitErr *exec.ExitError
+			if errors.As(runErr, &exitErr) {
 				problems = append(problems, folderProblem{warning: tr.T("msg.services_etat.folder_protection",
 					core.StringParam("dossier", folder),
 					core.StringParam("probleme", tr.T("msg.plateforme.acl_not_checkable_code",

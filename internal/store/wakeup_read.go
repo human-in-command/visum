@@ -11,6 +11,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 )
 
@@ -104,6 +105,7 @@ type WakeupMessageRow struct {
 
 // WakeupPreviousRow is one of the three messages before a wake-up message.
 type WakeupPreviousRow struct {
+	ID         int64
 	AuthorName *string
 	AuthorMail *string
 	FromOwner  bool
@@ -209,7 +211,7 @@ func (d *DB) fillWakeupMessage(ctx context.Context, c *sql.Conn, msg *WakeupMess
 		err = c.QueryRowContext(ctx, "SELECT 1 FROM piece WHERE message_id=? LIMIT 1", msg.ID).Scan(&anyPiece)
 		if err == nil {
 			msg.AttachNotListed = false
-		} else if err == sql.ErrNoRows {
+		} else if errors.Is(err, sql.ErrNoRows) {
 			msg.AttachNotListed = true
 		} else {
 			return fmt.Errorf("read the attachments of message %d: %w", msg.ID, err)
@@ -229,6 +231,7 @@ func (d *DB) fillWakeupMessage(ctx context.Context, c *sql.Conn, msg *WakeupMess
 	// Python reverses the newest-first three: read them oldest first, as shown.
 	for i := len(rows) - 1; i >= 0; i-- {
 		prev := WakeupPreviousRow{
+			ID:         rowIntValue(rows[i], "id"),
 			AuthorName: rowTextPtr(rows[i], "auteur_nom"), AuthorMail: rowTextPtr(rows[i], "auteur_mail"),
 			FromOwner: rowIntValue(rows[i], "de_titulaire") != 0, Sender: rowTextPtr(rows[i], "emetteur"),
 			ReceivedAt: rowTextPtr(rows[i], "recu_le"), Body: rowTextPtr(rows[i], "corps_texte"),
