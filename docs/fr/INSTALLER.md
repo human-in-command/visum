@@ -49,6 +49,8 @@ Si vous souhaitez exécuter Visum sans installer Python ni configurer de planifi
 
 Pour l'installation complète sur poste avec planification native (`launchd` / Planificateur de tâches), suivez les étapes 1 à 9 ci-dessous.
 
+Ces liens pointent toujours sur la release stable. Pour essayer une version de test (`-rc`) : téléchargez les binaires depuis les [Pre-releases GitHub](https://github.com/human-in-command/visum/releases) ou tirez `ghcr.io/human-in-command/visum:rc`.
+
 ## 1. Python 3.12
 
 Commence par vérifier ce qui est déjà là (`python3 --version`, ou `py -3.12 --version` sous Windows) : seul, sans risque.

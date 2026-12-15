@@ -48,6 +48,8 @@ If you want to run Visum without installing Python or configuring OS-specific sc
 
 For full workstation setup with native schedulers (`launchd` / Task Scheduler), follow steps 1–9 below.
 
+Those links always point to the stable release. To try a test version (`-rc`) instead: download the binaries from the [GitHub Pre-releases](https://github.com/human-in-command/visum/releases) or pull `ghcr.io/human-in-command/visum:rc`.
+
 ## 1. Python 3.12
 
 Start by checking what is already installed (`python3 --version`, or `py -3.12 --version` on Windows): safe to run on your own.

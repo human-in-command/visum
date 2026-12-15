@@ -15,6 +15,8 @@ LIMITE_LIGNES = 15
 TYPES_CONNUS = frozenset({"feat", "fix", "perf", "refactor", "docs", "ci", "chore", "test"})
 TYPES_RETENUS = frozenset({"feat", "fix", "perf"})
 
+_RC_RE = re.compile(r"^-?rc\.?(\d+)$", re.IGNORECASE)
+
 _VERSION_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(.*)$", re.IGNORECASE)
 _TITRE_RE = re.compile(r"^(?P<type>[a-z]+)(?P<bang>!)?:\s+(?P<reste>.+)$")
 _SUFFIXE_PR_RE = re.compile(r"\s+\(#\d+\)$")
@@ -34,13 +36,30 @@ def normaliser_version(version):
 
 
 def tag_version(version):
-    """Git/GitHub version tag (`0.4.1` -> `v0.4.1`), or None when empty."""
+    """Git/GitHub version tag (`0.4.1` -> `v0.4.1`), or None when empty.
+
+    Pre-release versions written PEP 440-style (`0.22.0rc1`) become Git SemVer
+    tags (`v0.22.0-rc.1`); already-dotted forms (`0.22.0-rc.1`) and stable
+    versions (`0.22.0`) keep the same result as before.
+    """
     v = normaliser_version(version)
-    return ("v%s" % v) if v else None
+    if not v:
+        return None
+    m = _VERSION_RE.match(v)
+    if m:
+        suffixe = (m.group(4) or "").strip()
+        rc = _RC_RE.match(suffixe)
+        if rc:
+            return "v%s.%s.%s-rc.%s" % (m.group(1), m.group(2), m.group(3), rc.group(1))
+    return "v%s" % v
 
 
 def cle_version(version):
-    """Comparable semver key `(major, minor, patch, release_rank, suffix)`, or None when unparseable."""
+    """Comparable semver key `(major, minor, patch, release_rank, suffix_sort_key)`, or None when unparseable.
+
+    An RC suffix (`rc<N>` or `-rc.<N>`) sorts numerically (so `rc10 > rc2`), under
+    the matching stable; an RC and its dotted form compare equal (`0.22.0rc1 == 0.22.0-rc.1`).
+    """
     v = normaliser_version(version)
     if not v:
         return None
@@ -48,7 +67,12 @@ def cle_version(version):
     if not m:
         return None
     suffixe = (m.group(4) or "").strip()
-    return (int(m.group(1)), int(m.group(2)), int(m.group(3)), 0 if suffixe else 1, suffixe)
+    if suffixe:
+        rc_match = _RC_RE.match(suffixe)
+        if rc_match:
+            return (int(m.group(1)), int(m.group(2)), int(m.group(3)), 0, (2, int(rc_match.group(1))))
+        return (int(m.group(1)), int(m.group(2)), int(m.group(3)), 0, (1, suffixe.lower()))
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3)), 1, ())
 
 
 def est_plus_recente(version_installee, version_vue):

@@ -59,3 +59,12 @@ cmd/visum/main.go	This build implements
 cmd/visum/main.go	global options come first
 pyproject.toml	[build-system]
 pyproject.toml	build-backend = "setuptools.build_meta"
+
+# Common English words that are also display names in some owners' contact lists: the release pipeline, its guide
+# and the install docs use them in their plain sense (build jobs, building binaries, a greeting in a template).
+.github/workflows/release.yml	build
+.github/workflows/release.yml	Build
+AGENT_GUIDES/release.md	build
+INSTALL.md	build
+INSTALL.md	Hello,
+assistant/noyau/nouveautes.py	Build

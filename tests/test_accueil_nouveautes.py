@@ -279,5 +279,59 @@ class TestIntegrationPureAccueil(unittest.TestCase):
         self.assertEqual(appels_git, [])
 
 
+class TestPreReleaseVersions(unittest.TestCase):
+    def test_tag_version_pre_release_pep440_et_semver(self):
+        self.assertEqual(nv.tag_version("0.22.0rc1"), "v0.22.0-rc.1")
+        self.assertEqual(nv.tag_version("v0.22.0rc1"), "v0.22.0-rc.1")
+        self.assertEqual(nv.tag_version("0.22.0rc2"), "v0.22.0-rc.2")
+        self.assertEqual(nv.tag_version("0.22.0rc10"), "v0.22.0-rc.10")
+        self.assertEqual(nv.tag_version("0.22.0-rc.1"), "v0.22.0-rc.1")
+        self.assertEqual(nv.tag_version("0.22.0"), "v0.22.0")
+        self.assertEqual(nv.tag_version("v0.22.0"), "v0.22.0")
+        self.assertIsNone(nv.tag_version(""))
+
+    def test_cle_version_ordre_rc_et_stable(self):
+        self.assertLess(nv.cle_version("0.21.0"), nv.cle_version("0.22.0rc1"))
+        self.assertEqual(nv.cle_version("0.22.0rc1"), nv.cle_version("0.22.0-rc.1"))
+        self.assertLess(nv.cle_version("0.22.0rc1"), nv.cle_version("0.22.0rc2"))
+        self.assertLess(nv.cle_version("0.22.0-rc.1"), nv.cle_version("0.22.0rc2"))
+        self.assertLess(nv.cle_version("0.22.0rc2"), nv.cle_version("0.22.0"))
+        self.assertGreater(nv.cle_version("0.22.0rc10"), nv.cle_version("0.22.0rc2"))
+        self.assertEqual(nv.cle_version("0.22.0rc1"), (0, 22, 0, 0, (2, 1)))
+        self.assertEqual(nv.cle_version("0.22.0"), (0, 22, 0, 1, ()))
+
+    def test_est_plus_recente_rc_et_passage_stable(self):
+        self.assertTrue(nv.est_plus_recente("0.22.0rc1", "0.21.0"))
+        self.assertTrue(nv.est_plus_recente("0.22.0", "0.22.0rc2"))
+        self.assertTrue(nv.est_plus_recente("0.22.0-rc.2", "0.22.0rc1"))
+        self.assertFalse(nv.est_plus_recente("0.22.0rc1", "0.22.0-rc.1"))
+        self.assertFalse(nv.est_plus_recente("0.22.0rc1", "0.22.0"))
+
+    def test_liens_rc_vers_stable(self):
+        urls = nv.liens("0.21.0", "0.22.0rc1")
+        self.assertEqual(
+            urls["comparaison"],
+            "https://github.com/human-in-command/visum/compare/v0.21.0...v0.22.0-rc.1",
+        )
+        self.assertEqual(
+            urls["note_de_version"],
+            "https://github.com/human-in-command/visum/releases/tag/v0.22.0-rc.1",
+        )
+        urls_stable = nv.liens("0.22.0rc2", "0.22.0")
+        self.assertEqual(
+            urls_stable["comparaison"],
+            "https://github.com/human-in-command/visum/compare/v0.22.0-rc.2...v0.22.0",
+        )
+        self.assertEqual(
+            urls_stable["note_de_version"],
+            "https://github.com/human-in-command/visum/releases/tag/v0.22.0",
+        )
+        section = nv.section("0.22.0rc2", "0.22.0", titres=None, court=False)
+        self.assertEqual(section["note_de_version"],
+                         "https://github.com/human-in-command/visum/releases/tag/v0.22.0")
+        self.assertEqual(section["comparaison"],
+                         "https://github.com/human-in-command/visum/compare/v0.22.0-rc.2...v0.22.0")
+
+
 if __name__ == "__main__":
     unittest.main()
