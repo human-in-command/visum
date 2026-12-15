@@ -1,0 +1,26 @@
+name: Commit hygiene check
+
+# Enforces the organization's commit hygiene on pull requests: the reusable
+# workflow of human-in-command/.github rejects a pull request whose body (the
+# squash-merge commit message) or commits carry Co-Authored-By trailers or
+# auto-injected AI attribution banners. Pinned by commit SHA, like every
+# external workflow.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: commit-hygiene-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Commit hygiene check
+    uses: human-in-command/.github/.github/workflows/commit-hygiene.yml@96f8a3c759893b9ca1e85aed1de7b1ebd3ff03cc
+    with:
+      pr-number: ${{ github.event.pull_request.number }}

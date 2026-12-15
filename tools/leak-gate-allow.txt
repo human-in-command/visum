@@ -2,15 +2,19 @@
 # Format: path glob<TAB>exact text. The text is erased from the lines of the matching files before they are checked.
 # Each entry says why it is public.
 
-# The showcase site links to the organisation's other public project.
-site/index.html	<a href="https://human-in-command.github.io/agora/">Agora</a>
-site/fr/index.html	<a href="https://human-in-command.github.io/agora/">Agora</a>
-
-# The showcase site thanks the task tracker it recommends, a public project: these exact links, nothing wider.
-site/index.html	<a href="https://itsaplan.dev">It’s a Plan</a>
-site/index.html	<a href="https://github.com/croffasia/itsaplan">its code</a>
-site/fr/index.html	<a href="https://itsaplan.dev">It’s a Plan</a>
-site/fr/index.html	<a href="https://github.com/croffasia/itsaplan">son code</a>
+# Common words that are also display names in some owners' contact lists, in already published documentation and
+# showcase lines: these exact phrases only, in their plain sense.
+docs/HOW_IT_WORKS.md	messages come in
+docs/REFERENCE.md	The messages come first
+docs/REFERENCE.md	the line does not come back
+docs/fr/REFERENCE.fr.md	ne chasse pas les suivantes
+docs/fr/REFERENCE.fr.md	délai d'entretien
+docs/fr/REFERENCE.fr.md	Une ligne d'entretien
+docs/fr/REFERENCE.fr.md	L'entretien des règles
+site/index.html	I will come back to you on the date
+site/fr/index.html	directeur des opérations
+site/styles.css	animation-name:come;
+site/styles.css	@keyframes come{
 
 # Common English words that are also display names in some owners' contact lists: the code uses them in their plain sense.
 assistant/routeurs/commande.py	JOKER

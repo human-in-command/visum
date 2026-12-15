@@ -1,5 +1,13 @@
 # Security Policy — Visum
 
+> **A guardrail, not a vault.**
+>
+> - **Protects against**: everyday mistakes (wrong recipient, unintended commitment, a thread that moved) and ordinary prompt injections, while the agent stays cooperative and calls Visum.
+> - **Does not protect against**: a fully hostile agent running with full access to your OS user account. It can bypass the CLI, read `assistant.db` and its tokens, or spoof what it shows you, since it is your interface.
+> - **Practical local hardening**: run the agent without root privileges, or inside a sandbox. Isolating Visum under a separate system account, still 100% local, is planned ([#338](https://github.com/human-in-command/visum/issues/338)).
+>
+> What else is not done yet: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+
 ## Supported Versions
 
 Security fixes for **Visum** ([github.com/human-in-command/visum](https://github.com/human-in-command/visum)) are applied to the `main` branch and shipped in the next release.
@@ -30,7 +38,7 @@ This application is designed to let an AI coding agent interact with a user's pe
 ### 1. Local-First, Zero-Port, Zero-LLM Architecture
 
 - **No network listener**: the application exposes no HTTP server, no open port, and no web UI.
-- **No built-in LLM**: at run time, outbound connections go only to the connector you configured (Microsoft Graph, Gmail API, or your own IMAP/SMTP server). Two optional, explicit exceptions: `visum search install` downloads a small embedding model and its Python packages once; a `bridge` or notification command you configure yourself is run as a local process.
+- **No built-in LLM**: at run time, outbound connections go only to the connector you configured (Microsoft Graph, Gmail API, your own IMAP/SMTP server, or a bridge you host yourself for SMS, WhatsApp or Google Messages). Two optional, explicit exceptions: `visum search install` downloads a small embedding model and its Python packages once; a `bridge` or notification command you configure yourself is run as a local process.
 - **Standard library core**: Python 3.12+ standard library and SQLite only, minimizing supply-chain surface.
 
 ### 2. Mandatory Two-Step Pre-Flight (`preflight`)

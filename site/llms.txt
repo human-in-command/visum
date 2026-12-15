@@ -3,11 +3,11 @@
 > Visum knows who said what. Nothing leaves without you. It is a local command-line tool (`visum --json`) that links an AI agent to its owner's mail, Teams and calendar. Before writing, the agent asks Visum who people are, what was said and how the owner writes to them. Before sending, the agent needs the owner's OK, or a mandate the owner has granted for replies to one contact on one topic. Emails always need an OK.
 
 - Zero embedded AI, zero open port, zero third-party mail SaaS: your agent reads and drafts; Visum remembers in one local SQLite file and enforces boundaries in code (`exit 3`) inside the configurable platform rather than in prompts.
-- Local zero-LLM anti-AI-tone check compares each draft's structure against your own sent messages before it reaches you.
+- Local zero-LLM voice/style-consistency check compares each draft's structure against your own sent messages before it reaches you, to keep your usual voice (a marked signature stays the default).
 - Answers three everyday questions: "What do I have left?" (`visum brief --today`), "Where are we with this client?" (`visum brief --about NAME`), "Get me ready for the meeting" (`visum brief --meeting ID`).
 - Wakes the agent when a message matters, by the rules the owner has set.
-- Works with Microsoft 365, Google / Gmail & Calendar, and standard IMAP / SMTP (draft-first by default), and with any CLI-capable agent: Claude Code, Codex, Gemini, Cursor, GitHub Copilot, and local models (Ollama, vLLM).
-- Runs locally on Linux, macOS and Windows (standalone binary or Python 3.12+ standard library). Free software, GNU AGPL-3.0.
+- Works with Microsoft 365, Google / Gmail & Calendar, standard IMAP / SMTP (draft-first by default), and, through optional self-hosted bridges, SMS (Android SMS Gateway), WhatsApp (GOWA) and Google Messages (a bridge built on mautrix-gmessages), and with any CLI-capable agent: Claude Code, Codex, Gemini, Cursor, GitHub Copilot, and local models (Ollama, vLLM).
+- Runs locally on Linux, macOS and Windows (standalone binary or Python 3.12+ standard library). Free software, GNU AGPL-3.0. Pre-1.0 (0.x): see the known limitations.
 - To try it without an account: `visum demo`.
 
 ## Links
@@ -22,7 +22,12 @@
 - [Skill file](https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md): instructions for an agent
 - [Command reference](https://github.com/human-in-command/visum/blob/main/docs/REFERENCE.md)
 - [Error codes](https://github.com/human-in-command/visum/blob/main/docs/ERRORS.md)
+- [Limitations](https://github.com/human-in-command/visum/blob/main/docs/LIMITATIONS.md): what Visum does not protect against, and what is not done yet
+- [Roadmap](https://github.com/human-in-command/visum/blob/main/docs/ROADMAP.md): planned work, without dates
+- [Changelog](https://github.com/human-in-command/visum/blob/main/CHANGELOG.md): where the release history lives
+- Connector guides: [Gmail](https://github.com/human-in-command/visum/blob/main/docs/GMAIL_CONNECTOR.md), [IMAP](https://github.com/human-in-command/visum/blob/main/docs/IMAP_CONNECTOR.md), [SMS](https://github.com/human-in-command/visum/blob/main/docs/SMS_CONNECTOR.md), [WhatsApp](https://github.com/human-in-command/visum/blob/main/docs/WHATSAPP_CONNECTOR.md), [Google Messages](https://github.com/human-in-command/visum/blob/main/docs/GMESSAGES_CONNECTOR.md)
 
 ## Related
 
 - [Human in Command](https://human-in-command.github.io/): open-source tools where humans stay in command of AI workflows
+- [Odea](https://human-in-command.github.io/odea/): multi-agent orchestration and messaging hub, from the same organization

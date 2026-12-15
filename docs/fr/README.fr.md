@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/human-in-command/visum/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/human-in-command/visum/ci.yml?branch=main&label=CI&style=flat-square&color=8f6f33" alt="État de la CI"></a>
+  <a href="LIMITES.md"><img src="https://img.shields.io/badge/status-0.x%20beta-141618?style=flat-square" alt="Bêta pré-1.0 (0.x)"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-8f6f33?style=flat-square" alt="Licence AGPL-3.0"></a>
   <img src="https://img.shields.io/badge/python-3.12%2B-141618?style=flat-square" alt="Python 3.12+">
   <img src="https://img.shields.io/badge/core%20deps-stdlib%20only-141618?style=flat-square" alt="Aucune dépendance externe dans le cœur">
@@ -80,7 +81,7 @@ Champs clés sur `exit 3` (JSON complet, sortie `brief --today`, `--about`, `--m
 
 - **Scellement SHA-256 et revérification en direct** : chaque écriture sortante scelle texte exact, destinataires et pièces jointes dans un pre-flight à usage unique de 20 minutes (`PF-N`) et relit le fil et les membres du groupe avant l'envoi (`discussion_a_bouge`, `exit 6`).
 - **Filet de sécurité `exit 3`** : bloque variables non remplies ou échappements `\n` bruts (`content_blocked`) et refuse les pièces jointes interdites (`attachment_forbidden` sur `~/.ssh`, `.env`, liens symboliques, fichiers de secrets) ; `visum auto suspend` coupe aussitôt tout envoi automatique.
-- **Détecteur bayésien anti-ton IA 100 % local sans LLM** : [`tone_check`](../../assistant/noyau/tone.py) compare chaque brouillon à vos messages envoyés pour signaler les tournures robotiques — zéro appel cloud, zéro LLM.
+- **Contrôle de cohérence avec votre voix, 100 % local et sans LLM** : [`tone_check`](../../assistant/noyau/tone.py) compare chaque brouillon à vos messages envoyés, avec un modèle bayésien local, pour signaler une forme qui ne vous ressemble pas (sans chercher à cacher l'outil : la signature marquée reste le défaut) — zéro appel cloud, zéro LLM.
 - **Modèle de menace assumé à deux niveaux** : `[approval] verify = none` (déclaratif par défaut) protège contre les erreurs ; activez `[approval] verify = notes | bridge` pour vérifier l'accord en code contre un agent compromis — voir [SECURITY.md](../../SECURITY.md).
 
 Architecture, mémoire SQLite, recherche hybride FTS5 + ONNX local et autonomie progressive : [docs/HOW_IT_WORKS.md](../HOW_IT_WORKS.md) (EN) · [VISION.fr.md](VISION.fr.md).
@@ -90,6 +91,7 @@ Architecture, mémoire SQLite, recherche hybride FTS5 + ONNX local et autonomie 
 ## Brancher vos comptes et prévenir votre agent
 
 - **Comptes** : **Microsoft 365** (Teams, Outlook, Agenda), **Google / Gmail & Agenda** (brouillon d'abord par défaut) et **IMAP / SMTP** (Fastmail, Proton Bridge, iCloud, auto-hébergé — brouillon d'abord par défaut, pas encore testé sur une vraie boîte) cohabitent dans des espaces cloisonnés. Guides : [INSTALLER.md](INSTALLER.md), [CONNECTEUR_GMAIL.md](CONNECTEUR_GMAIL.md), [CONNECTEUR_IMAP.md](CONNECTEUR_IMAP.md).
+- **Messagerie du téléphone (en option, ponts auto-hébergés)** : **SMS** via [android-sms-gateway](https://github.com/capcom6/android-sms-gateway) de capcom6, **WhatsApp** via [GOWA](https://github.com/aldinokemal/go-whatsapp-web-multidevice), et **Google Messages** (SMS, MMS, RCS) via un pont local bâti sur [mautrix/gmessages](https://github.com/mautrix/gmessages) — merci à ces projets. WhatsApp et Google Messages passent par des clients non officiels. Guides : [SMS](CONNECTEUR_SMS.md), [WhatsApp](CONNECTEUR_WHATSAPP.md), [Google Messages](CONNECTEUR_GMESSAGES.md) ; limites : [LIMITES.md](LIMITES.md).
 - **Prévenir votre agent** : donnez-lui [skills/visum/SKILL.md](../../skills/visum/SKILL.md) — un seul fichier lui apprend le contrat pendant que Visum applique mandats, règles et espaces en code.
 - **Mettre à jour** : base, configuration et jetons vivent hors du binaire et migrent automatiquement (`visum backup` d'abord si souhaité) — voir [INSTALLER.md](INSTALLER.md#mettre-à-jour).
 
@@ -107,7 +109,10 @@ Architecture, mémoire SQLite, recherche hybride FTS5 + ONNX local et autonomie 
 | [docs/HOW_IT_WORKS.md](../HOW_IT_WORKS.md) | Séquence pre-flight, mémoire relationnelle SQLite, recherche hybride et architecture locale (EN) |
 | [REFERENCE.fr.md](REFERENCE.fr.md) | Référence technique complète, catalogue de la CLI et matrice des règles |
 | [docs/ERRORS.md](../ERRORS.md) | Chaque `error.code`, code de sortie et remède (généré depuis le code, EN) |
-| [SECURITY.md](../../SECURITY.md) | Modèle de menace à deux niveaux, garde-fous en code et signalement privé (EN) |
+| [SECURITY.md](../../SECURITY.md) | Un garde-fou, pas un coffre-fort : modèle de menace à deux niveaux, garde-fous en code et signalement privé (EN) |
+| [LIMITES.md](LIMITES.md) | Ce contre quoi Visum ne protège pas, et ce qui n'est pas encore fait (pré-1.0) |
+| [FEUILLE_DE_ROUTE.md](FEUILLE_DE_ROUTE.md) | Ce qui est prévu, sans date, une issue par point |
+| [JOURNAL_DES_VERSIONS.md](JOURNAL_DES_VERSIONS.md) | Où vit l'historique des versions (GitHub Releases, `changelog.json`) |
 
 **Par Human in Command** : projet de **[Human in Command](https://human-in-command.github.io/)** — des outils open source où l'humain reste aux commandes des flux IA.
 

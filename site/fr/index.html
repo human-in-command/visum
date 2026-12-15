@@ -56,7 +56,7 @@ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.documentEleme
   <symbol id="visa" viewBox="-124 -124 248 248"><g fill="none" stroke="currentColor"><circle r="114" stroke-width="7"/><circle r="97" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 10.16"/><circle r="84" stroke-width="3"/></g><path fill="currentColor" transform="scale(1.06)" d="M-41.1 -40.7 -51.1 -43.9V-46H-5.1V-43.9L-16.2 -40.9L15 28.4L11.2 30L36 -40.9L24.8 -43.9V-46H51.1V-43.9L41.3 -40.7L10 46H-1.5Z"/></symbol>
 </defs></svg>
 
-<header class="org"><div class="wrap"><img src="../assets/hic.png" alt="" width="20" height="20"><b>Human in Command</b><span class="sp"></span><a href="https://human-in-command.github.io/agora/">Agora</a><a class="on" href="../fr/" aria-current="page">Visum</a><a href="https://github.com/human-in-command/visum">GitHub</a></div></header>
+<header class="org"><div class="wrap"><img src="../assets/hic.png" alt="" width="20" height="20"><b>Human in Command</b><span class="sp"></span><a href="https://human-in-command.github.io/odea/">Odea</a><a class="on" href="../fr/" aria-current="page">Visum</a><a href="https://github.com/human-in-command/visum">GitHub</a></div></header>
 <nav class="nav" aria-label="Page"><div class="wrap">
   <a class="brand" href="#top"><svg width="38" height="38" aria-hidden="true"><use href="#v"/></svg>Visum</a>
   <a class="l" href="#messages">Vos messages</a><a class="l" href="#day">Au quotidien</a><a class="l" href="#voice">Votre ton</a><a class="l" href="#autonomy">L’autonomie</a>
@@ -72,7 +72,7 @@ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.documentEleme
     <li><h2><span data-at="4.6">L’agent oublie.</span> <b data-at="5.4">Visum prévient.</b></h2><div class="say"><p class="you" data-at="5.5">Daniel vous a écrit.</p><p class="you" data-at="5.5">Vous lui devez un point.</p></div><i class="ring" aria-hidden="true"></i></li>
     <li><h2><span data-at="8.2">L’agent se précipite.</span> <b data-at="9.3">Visum retient.</b></h2><div class="say"><p class="ag" data-at="8.5">« <s class="cut" data-at="10.7">On livre vendredi.</s> »</p><p class="you it" data-at="10.2">Vous : « pas de date »</p><p class="ag" data-at="11.5">« Je reviens vers vous pour la date. »</p><p class="you it" data-at="12.8">Vous : « vu, vas-y »</p></div><i class="ring" aria-hidden="true"><svg><use href="#v"/></svg></i></li>
 </ol></div></div>
-<div class="bar"><div class="wrap"><b>Visum n’est pas une IA : c’est la vôtre qui travaille, sous vos règles.</b><span>Claude Code, Codex, Gemini, Cursor, GitHub Copilot ou modèles locaux (Ollama, vLLM).</span><span>Microsoft 365, Gmail et tout connecteur de communication (extensible). Logiciel libre, tout reste sur votre machine.</span><button type="button" id="film" data-skip="Passer" data-again="Revoir" hidden></button></div></div>
+<div class="bar"><div class="wrap"><b>Visum n’est pas une IA : c’est la vôtre qui travaille, sous vos règles.</b><span>Claude Code, Codex, Gemini, Cursor, GitHub Copilot ou modèles locaux (Ollama, vLLM).</span><span>Microsoft 365, Gmail, IMAP, SMS, WhatsApp, Google Messages et tout connecteur (extensible). Logiciel libre, tout reste sur votre machine.</span><button type="button" id="film" data-skip="Passer" data-again="Revoir" hidden></button></div></div>
 </header>
 
 <section class="dark" id="messages"><div class="wrap">
@@ -162,8 +162,8 @@ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.documentEleme
   <div class="voice-foot">
     <p class="aside">Quand vous corrigez un brouillon, votre agent peut proposer une règle. Vous l’approuvez, Visum la garde.</p>
     <div>
-      <h3>Et quand un brouillon sonne <em>trop IA</em>, Visum le signale.</h3>
-      <p>Avant qu’il ne vous arrive, Visum compare sa forme — puces, titres, gras, longueur — à vos propres messages passés. Tout se calcule en local, sans aucune IA en plus.</p>
+      <h3>Et quand un brouillon ne vous <em>ressemble pas</em>, Visum le signale.</h3>
+      <p>Avant qu’il ne vous arrive, Visum compare sa forme — puces, titres, gras, longueur — à vos propres messages passés, pour garder votre ton habituel (sans chercher à cacher l’outil : une signature marquée reste proposée par défaut). Tout se calcule en local, sans aucune IA en plus.</p>
     </div>
   </div>
 </div></section>
@@ -179,13 +179,13 @@ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.documentEleme
   </ul>
   <div class="visa-foot">
     <div>
-      <h3>Même face à un mail piégé, <em>le code coupe court.</em></h3>
+      <h3>Même face à un mail piégé, <em>le garde-fou coupe court.</em></h3>
       <p>Si une consigne cachée pousse l’agent à joindre un fichier sensible (clé SSH, fichier d’environnement) ou à envoyer un brouillon inachevé, Visum bloque avant tout envoi.</p>
     </div>
     <div>
-      <h3>Deux niveaux de garde, <em>selon votre exigence.</em></h3>
-      <p>Par défaut, Visum protège des erreurs et dérives de l’agent. Pour vous prémunir aussi d’un agent détourné, activez la vérification externe de votre accord : Visum contrôle directement votre « oui » sans croire l’agent sur parole.</p>
-      <p class="more"><a href="https://github.com/human-in-command/visum/blob/main/SECURITY.md">Modèle de menace et codes de refus →</a></p>
+      <h3>Un garde-fou local, <em>à deux niveaux.</em></h3>
+      <p>Par défaut, Visum protège des erreurs et dérives du quotidien. En activant la vérification externe, il contrôle directement votre « oui » sans croire l’agent sur parole — tout en restant un garde-fou, pas un coffre-fort face à un agent hostile ayant tous les droits sur la machine.</p>
+      <p class="more"><a href="https://github.com/human-in-command/visum/blob/main/SECURITY.md">Modèle de menace et limites →</a></p>
     </div>
   </div>
 </div></section>
@@ -194,7 +194,7 @@ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.documentEleme
 
 <section id="autonomy"><div class="wrap">
   <div class="two">
-    <div><h2>Plus de liberté, <em>un contact à la fois.</em></h2><p class="lead">Au début, chaque message vous attend. Ensuite, vous choisissez à qui votre agent peut répondre seul, et sur quoi.</p><p class="aside">Les mails attendent toujours votre accord. Et une commande arrête tous les envois automatiques.</p></div>
+    <div><h2>Plus de liberté, <em>un contact à la fois.</em></h2><p class="lead">Au début, chaque message vous attend. Ensuite, vous choisissez à qui votre agent peut répondre seul, et sur quoi.</p><p class="aside">L’automatique ne répond qu’aux contacts et sujets que vous avez ouverts — jamais de premier message seul, jamais de mail, jamais d’engagement sans mandat. Et une commande coupe tout instantanément.</p></div>
     <table class="auto"><thead><tr><th scope="col">Avec</th><th scope="col">Sujet</th><th scope="col">Votre agent</th></tr></thead><tbody>
       <tr><th scope="row">Priya, collègue</th><td>Points d’avancement sur Teams</td><td><span class="lv on">répond</span></td></tr>
       <tr><th scope="row">Daniel, client</th><td>Suivi du tableau de bord</td><td><span class="lv ">demande</span></td></tr>
@@ -217,7 +217,7 @@ pipx install "git+https://github.com/human-in-command/visum.git"
 visum demo
 visum --db visum-demo/demo.db brief --today</code></pre>
       <p>Sans Python ? Téléchargez <a href="https://github.com/human-in-command/visum/releases/latest">le fichier unique pour Linux, macOS ou Windows</a>.</p></div>
-    <div><h3>Branchez vos comptes</h3><p>Le travail et le personnel restent séparés.<br><a href="https://github.com/human-in-command/visum/blob/main/docs/fr/INSTALLER.md">Guide Microsoft 365</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/fr/CONNECTEUR_GMAIL.md">Guide Gmail</a></p></div>
+    <div><h3>Branchez vos comptes</h3><p>Le travail et le personnel restent séparés.<br><a href="https://github.com/human-in-command/visum/blob/main/docs/fr/INSTALLER.md">Guide Microsoft 365</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/fr/CONNECTEUR_GMAIL.md">Guide Gmail</a><br>Aussi <a href="https://github.com/human-in-command/visum/blob/main/docs/fr/CONNECTEUR_IMAP.md">IMAP</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/fr/CONNECTEUR_SMS.md">SMS</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/fr/CONNECTEUR_WHATSAPP.md">WhatsApp</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/fr/CONNECTEUR_GMESSAGES.md">Google Messages</a></p></div>
     <div><h3>Prévenez votre agent</h3><p>Un fichier lui apprend à se servir de Visum.<br><a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">Instructions pour votre agent</a></p></div>
   </div>
 </div></section>
@@ -225,14 +225,16 @@ visum --db visum-demo/demo.db brief --today</code></pre>
 <section id="thanks"><div class="wrap">
   <h2>Merci à</h2>
   <ul class="thanks">
-          <li><b><a href="https://itsaplan.dev">It’s a Plan</a></b> Le suivi des tâches que nous conseillons. C’est un logiciel libre : <a href="https://github.com/croffasia/itsaplan">son code</a>.</li>
           <li><b><a href="https://sqlite.org/">SQLite</a></b> Le fichier où Visum garde vos échanges.</li>
           <li><b><a href="https://onnxruntime.ai/">ONNX Runtime</a></b> La recherche par le sens, sur votre machine.</li>
-          <li><b><a href="https://human-in-command.github.io/agora/">Agora</a></b> Le lieu où nos agents se parlent.</li>
+          <li><b><a href="https://github.com/capcom6/android-sms-gateway">SMS Gateway for Android</a></b> L’application qui permet à Visum de lire et d’envoyer les SMS de votre téléphone.</li>
+          <li><b><a href="https://github.com/aldinokemal/go-whatsapp-web-multidevice">GOWA</a></b> Le pont WhatsApp auquel parle le connecteur WhatsApp.</li>
+          <li><b><a href="https://github.com/mautrix/gmessages">mautrix-gmessages</a></b> Le travail sur le protocole Google Messages sur lequel repose notre pont.</li>
+          <li><b><a href="https://human-in-command.github.io/odea/">Odea</a></b> Le lieu où nos agents se parlent.</li>
         </ul>
 </div></section>
 </main>
 
-<footer class="foot"><div class="wrap"><svg width="30" height="30" aria-hidden="true"><use href="#v"/></svg><span>Visum, logiciel libre, GNU AGPL-3.0</span><span class="sp"></span><a href="https://github.com/human-in-command/visum">GitHub</a><a href="https://github.com/human-in-command/visum/blob/main/docs/fr/REFERENCE.fr.md">Référence</a><a href="https://github.com/human-in-command/visum/blob/main/docs/ERRORS.md">Codes d’erreur</a><a href="https://github.com/human-in-command">Human in Command</a></div></footer>
+<footer class="foot"><div class="wrap"><svg width="30" height="30" aria-hidden="true"><use href="#v"/></svg><span>Visum, logiciel libre, GNU AGPL-3.0 · Pré-1.0 (0.x)</span><span class="sp"></span><a href="https://github.com/human-in-command/visum">GitHub</a><a href="https://github.com/human-in-command/visum/blob/main/docs/fr/REFERENCE.fr.md">Référence</a><a href="https://github.com/human-in-command/visum/blob/main/docs/ERRORS.md">Codes d’erreur</a><a href="https://github.com/human-in-command/visum/blob/main/docs/fr/LIMITES.md">Limites</a><a href="https://github.com/human-in-command">Human in Command</a></div></footer>
 </body>
 </html>

@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/human-in-command/visum/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/human-in-command/visum/ci.yml?branch=main&label=CI&style=flat-square&color=8f6f33" alt="CI status"></a>
+  <a href="docs/LIMITATIONS.md"><img src="https://img.shields.io/badge/status-0.x%20beta-141618?style=flat-square" alt="Pre-1.0 beta (0.x)"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-8f6f33?style=flat-square" alt="AGPL-3.0 License"></a>
   <img src="https://img.shields.io/badge/python-3.12%2B-141618?style=flat-square" alt="Python 3.12+">
   <img src="https://img.shields.io/badge/core%20deps-stdlib%20only-141618?style=flat-square" alt="Zero external core dependencies">
@@ -80,7 +81,7 @@ Key fields on `exit 3` (full JSON, `brief --today` output, `--about`, `--meeting
 
 - **SHA-256 sealing & live re-check**: every outbound write seals exact text, recipients, and attachments in a single-use 20-minute pre-flight (`PF-N`) and re-reads the live thread and group members before sending (`discussion_a_bouge`, `exit 6`).
 - **Hard `exit 3` safety net**: blocks unfilled placeholders or raw `\n` escapes (`content_blocked`) and rejects forbidden attachments (`attachment_forbidden` on `~/.ssh`, `.env`, symlinks, secret-like paths); `visum auto suspend` halts all automated sends immediately.
-- **100% local zero-LLM anti-AI-tone check**: [`tone_check`](assistant/noyau/tone.py) uses a local Bayesian model calibrated on your sent messages to flag robotic formatting — zero cloud call, zero LLM.
+- **100% local zero-LLM voice/style-consistency check**: [`tone_check`](assistant/noyau/tone.py) uses a local Bayesian model calibrated on your sent messages to flag a draft whose shape does not match your usual voice (not to hide the tool: the marked signature stays the default) — zero cloud call, zero LLM.
 - **Explicit two-tier threat model**: `[approval] verify = none` (default, declarative) guards against mistakes; enable `[approval] verify = notes | bridge` to verify owner consent in code against a compromised agent — see [SECURITY.md](SECURITY.md).
 
 Architecture, SQLite memory, hybrid FTS5 + local ONNX search, and earned autonomy: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) · [VISION.md](VISION.md).
@@ -90,6 +91,7 @@ Architecture, SQLite memory, hybrid FTS5 + local ONNX search, and earned autonom
 ## Connect & Tell your agent
 
 - **Accounts**: **Microsoft 365** (Teams, Outlook, Calendar), **Google / Gmail & Calendar** (draft-first by default), and **IMAP / SMTP** (Fastmail, Proton Bridge, iCloud, self-hosted — draft-first by default, not tested on a real mailbox yet) run side by side in isolated spaces. Setup: [INSTALL.md](INSTALL.md), [docs/GMAIL_CONNECTOR.md](docs/GMAIL_CONNECTOR.md), [docs/IMAP_CONNECTOR.md](docs/IMAP_CONNECTOR.md).
+- **Phone messaging (optional, self-hosted bridges)**: **SMS** through [android-sms-gateway](https://github.com/capcom6/android-sms-gateway) by capcom6, **WhatsApp** through [GOWA](https://github.com/aldinokemal/go-whatsapp-web-multidevice), and **Google Messages** (SMS, MMS, RCS) through a loopback bridge built on [mautrix/gmessages](https://github.com/mautrix/gmessages) — thanks to these projects. WhatsApp and Google Messages use unofficial clients. Guides: [SMS](docs/SMS_CONNECTOR.md), [WhatsApp](docs/WHATSAPP_CONNECTOR.md), [Google Messages](docs/GMESSAGES_CONNECTOR.md); limits: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 - **Tell your agent**: hand it [skills/visum/SKILL.md](skills/visum/SKILL.md) — one file teaches any CLI-capable agent the contract while Visum enforces mandates, rules, and spaces in code.
 - **Upgrading**: database, config, and tokens live outside the binary and migrate automatically (`visum backup` first if desired) — see [INSTALL.md](INSTALL.md#updating).
 
@@ -107,7 +109,10 @@ Architecture, SQLite memory, hybrid FTS5 + local ONNX search, and earned autonom
 | [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) | Pre-flight sequence, SQLite relational memory, hybrid search, and local architecture |
 | [docs/REFERENCE.md](docs/REFERENCE.md) | Complete technical reference, CLI catalog, and policy matrix |
 | [docs/ERRORS.md](docs/ERRORS.md) | Every `error.code`, exit code, and fix (generated from code) |
-| [SECURITY.md](SECURITY.md) | Two-tier threat model, hardcoded guardrails, and private vulnerability reporting |
+| [SECURITY.md](SECURITY.md) | A guardrail, not a vault: two-tier threat model, hardcoded guardrails, and private vulnerability reporting |
+| [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | What Visum does not protect against, and what is not done yet (pre-1.0) |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Planned work, without dates, one issue per item |
+| [CHANGELOG.md](CHANGELOG.md) | Where the release history lives (GitHub Releases, `changelog.json`) |
 
 **From Human in Command**: part of **[Human in Command](https://human-in-command.github.io/)** — open-source tools where humans stay in command of AI workflows.
 

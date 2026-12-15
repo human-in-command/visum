@@ -59,7 +59,7 @@ At first, every message waits for you. Then you choose who your agent can reply 
 Every outbound write — message, reaction, email, or calendar change — must pass a **three-stage cryptographic gate** enforced in pure Python:
 
 1. **Open Pre-Flight** — Declares channel, recipients, topic, and whether the message commits the owner (`--commitment yes|no`). Visum resolves the action matrix (`never`, `propose`, or `auto`), loads active mandates, validated writing style, and recent cross-channel exchanges, and snapshots the thread and group members.
-2. **Confirm & Seal (SHA-256)** — Computes and locks the **SHA-256 digest** of the exact outbound text (single-use, 20-minute TTL), blocks malformed drafts (`content_blocked`, exit `3`: unfilled `{name}` placeholders or literal `\n` escapes) and forbidden attachments (`attachment_forbidden`, exit `3`: `~/.ssh`, `.env`, symlinks, secret-like files), runs a zero-LLM Bayesian **anti-*Claude-speak* tone check** ([`tone_check`](../assistant/noyau/tone.py) — non-blocking, 100% local, zero cloud call), and rejects unresolved blocking alerts or unauthorized commitments.
+2. **Confirm & Seal (SHA-256)** — Computes and locks the **SHA-256 digest** of the exact outbound text (single-use, 20-minute TTL), blocks malformed drafts (`content_blocked`, exit `3`: unfilled `{name}` placeholders or literal `\n` escapes) and forbidden attachments (`attachment_forbidden`, exit `3`: `~/.ssh`, `.env`, symlinks, secret-like files), runs a zero-LLM Bayesian **voice/style-consistency check** ([`tone_check`](../assistant/noyau/tone.py) — compares the draft's shape to your own sent messages to keep your usual voice, not to hide the tool; non-blocking, 100% local, zero cloud call), and rejects unresolved blocking alerts or unauthorized commitments.
 3. **Execute + Live Re-Check** — Before touching any external API, Visum verifies:
    - Byte-for-byte **SHA-256 match** (any silent edit after approval is refused, exit `3`),
    - The **owner's approval** (`--approval`): declarative by default (`[approval] verify = none`), or verified in code against a real message written by the owner (`[approval] verify = notes | bridge`),
@@ -150,7 +150,8 @@ Find any promise, past follow-up, or buried exchange from six months ago by exac
 
 - **Switch AI models anytime and keep your memory and rules**: works with **Claude Code**, **Cursor**, **GitHub Copilot**, **Gemini**, **Codex**, local models (**Ollama**, **vLLM**), or any CLI-capable agent.
 - **Channels**: **Microsoft 365** (Teams 1:1/group/self-notes + team channels read-only, Outlook email, Calendar, reactions, attachments), **Google / Gmail & Calendar** (threads, search, multi-calendar, **draft-first safety by default**), and **standard IMAP / SMTP** (Fastmail, Proton Bridge, iCloud, self-hosted, **draft-first safety by default**, *not tested on a real mailbox yet*) ship today in pure Python stdlib.
-- **Open Connector Roadmap**: The modular connector layer makes adding new channels straightforward — **Slack**, **WhatsApp**, **Telegram**, **Discord**, and an **MCP Server Wrapper** are open for PRs. See [CONTRIBUTING.md](../CONTRIBUTING.md).
+- **Phone messaging (optional, through bridges you host)**: **SMS** via [android-sms-gateway](https://github.com/capcom6/android-sms-gateway) (capcom6), **WhatsApp** via [GOWA](https://github.com/aldinokemal/go-whatsapp-web-multidevice), and **Google Messages** (SMS, MMS, RCS) via `visum-gmessages-bridge`, built on [mautrix/gmessages](https://github.com/mautrix/gmessages). Plain text, direct sending closed until the owner opens it; WhatsApp and Google Messages rely on unofficial clients ([LIMITATIONS.md](LIMITATIONS.md)).
+- **Open Connector Roadmap**: The modular connector layer makes adding new channels straightforward — **Slack**, **Telegram**, **Discord**, and an **MCP Server Wrapper** are open for PRs. See [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ---
 
@@ -211,6 +212,8 @@ Structured JSON interface for AI agents (see also [skills/visum/SKILL.md](../ski
 | [AGENTS.md](../AGENTS.md) & [guides/ASSISTANT.md](../guides/ASSISTANT.md) | AI agent entry point and role conduct rules |
 | [GMAIL_CONNECTOR.md](GMAIL_CONNECTOR.md) | Gmail & Google Calendar setup, OAuth scopes, draft-first mode, and limits |
 | [IMAP_CONNECTOR.md](IMAP_CONNECTOR.md) | Standard IMAP / SMTP setup, TLS/STARTTLS presets, draft-first mode, and limits |
+| [SMS_CONNECTOR.md](SMS_CONNECTOR.md), [WHATSAPP_CONNECTOR.md](WHATSAPP_CONNECTOR.md), [GMESSAGES_CONNECTOR.md](GMESSAGES_CONNECTOR.md) | SMS, WhatsApp, and Google Messages setup through self-hosted bridges, risks, and limits |
+| [LIMITATIONS.md](LIMITATIONS.md) & [ROADMAP.md](ROADMAP.md) | What is not done yet, and what is planned |
 | [PLATFORMS.md](PLATFORMS.md) | Linux, macOS, and Windows paths, user-only ACLs, and schedulers |
 | [ACCESSIBILITY.md](../ACCESSIBILITY.md) | Accessibility commitments, supported environments, and barrier reporting |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | Contribution guidelines, connector roadmap, pure testing rules, and privacy hygiene |

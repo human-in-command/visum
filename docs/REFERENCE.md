@@ -459,6 +459,8 @@ tests/                         Pure unit test suite (`python3 -m unittest discov
 
 ## Known Limitations
 
+Product-level limits (security model, automatic mode, connectors, maturity): [LIMITATIONS.md](LIMITATIONS.md). Technical details:
+
 - **Pre-flight boundary**: Visum enforces pre-flight across all its own commands and connector methods, and `visum state` audits `ecritures.log` against DB `send` rows over 24 h. It cannot stop an external script that reads the token from the database directly and calls Graph bypassing Visum.
 - **Teams team channel writes**: team channel messages and replies are collected read-only (14-day initial window, per-channel cursor); posting or reacting in a team channel is not supported yet.
 - **Meeting transcripts**: disabled by most tenants; not collected.
