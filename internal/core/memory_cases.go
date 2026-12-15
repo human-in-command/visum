@@ -18,7 +18,7 @@ const (
 	CaseStateWaitingOwner      = "attente_titulaire"
 	CaseStateWaitingThirdParty = "attente_tiers"
 	CaseStateClosed            = "clos"
-	CaseStateAbandoned         = "abandonne"
+	CaseStateAbandoned         = "abandonne" //nolint:misspell // SQLite state value shared with Python
 )
 
 // ActiveCaseStates are the states in which a case is still handled (`ACTIFS`).
@@ -27,11 +27,10 @@ var ActiveCaseStates = []string{CaseStateOpen, CaseStateWaitingOwner, CaseStateW
 // ClosedCaseStates are the states in which a case is done (`FERMES`).
 var ClosedCaseStates = []string{CaseStateClosed, CaseStateAbandoned}
 
-// OpenMessageStatuses are the message states a case still carries (`STATUTS_OUVERTS`).
+// OpenMessageStatuses are the message states a case still carries.
 var OpenMessageStatuses = []string{"nouveau", "a_lire", "a_repondre", "propose"}
 
-// ReplySenders are the stored senders of a reply written by the owner or the agent
-// (`EMETTEURS_REPONSE`).
+// ReplySenders are the stored senders of a reply written by the owner or the agent.
 var ReplySenders = []string{"titulaire", "assistant", "assistant_presume"}
 
 // DefaultWaitingOwnerDays is the default of `[case] waiting_owner_days`.
@@ -73,8 +72,8 @@ type CaseMessage struct {
 	CaseKnown bool
 }
 
-// IsReplyMessage says whether a message is someone's reply: the owner or the agent wrote it
-// (`dossiers.est_reponse`). A NULL sender falls back to de_titulaire.
+// IsReplyMessage says whether a message is someone's reply: the owner or the agent wrote it.
+// A NULL sender falls back to the from-owner flag.
 func IsReplyMessage(m CaseMessage) bool {
 	if m.Known {
 		return containsString(ReplySenders, m.Sender)

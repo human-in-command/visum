@@ -272,6 +272,8 @@ func resolvePersonOnConn(ctx context.Context, c *sql.Conn, ref string) (map[stri
 			parts = append(parts, fmt.Sprintf("#%d %s [%s] (%.2f)", id, personNameOf(row), rowString(row, "slug"), bestScore[id]))
 		}
 		return nil, "", fmt.Errorf("%w: %q matches several people: %s (specify the id or slug)", ErrAmbiguousPerson, ref, strings.Join(parts, "; "))
+	case core.ResolutionNone:
+		return nil, "", fmt.Errorf("%w: %s", ErrPersonNotFound, ref)
 	default:
 		return nil, "", fmt.Errorf("%w: %s", ErrPersonNotFound, ref)
 	}

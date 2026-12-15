@@ -41,7 +41,7 @@ const (
 	SenderKindOther = "other_party"
 )
 
-// InventoryStatusTags are the status tags of a contact (`inventaire.STATUTS`).
+// InventoryStatusTags are the status tags of a contact.
 var InventoryStatusTags = []string{"jamais_presente", "sans_fiche", "style_non_valide", "sans_mandat", "a_qualifier"}
 
 // InventorySorts are the inventory sort orders (`inventaire.TRIS`).
@@ -373,11 +373,12 @@ func AggregateInventory(messages []InventoryMessage, mailRecipients map[int64][]
 				continue
 			}
 			e := entryOf(pid)
-			if fam == FamilyGroup {
+			switch fam {
+			case FamilyGroup:
 				e.SentGroups++
-			} else if fam == FamilyMail {
+			case FamilyMail:
 				e.SentMail++
-			} else {
+			default:
 				e.SentChat++
 			}
 			addChannel(e, fam, m.ChannelID)

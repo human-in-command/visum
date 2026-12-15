@@ -1,7 +1,7 @@
 // Identifiers attached to a person by name alone (ported from
 // `assistant/noyau/identites.py`): before the identifier attachment, collection linked an
-// unknown account or address to the person of the same name, with one history line (table
-// « personne », field « identite_rattachee », value « graph:type »). Those attachments
+// unknown account or address to the person of the same name, with one history line naming
+// the attached field. Those attachments
 // stay: the agent rereads them here, confirms or removes them. Pure: journal rows and
 // identities in, the linked-by-name set out.
 
@@ -11,7 +11,7 @@ import "math"
 
 // The history fields and decisions of a by-name attachment (`identites.CHAMP` and friends).
 const (
-	IdentityAttachedField = "identite_rattachee"
+	IdentityAttachedField = "identite_rattachee" //nolint:misspell // SQLite field name shared with Python
 	IdentityDecisionField = "lien_par_le_nom"
 	IdentityConfirmed     = "confirme"
 	IdentityRemoved       = "retire"
@@ -107,9 +107,8 @@ func lastColon(s string) int {
 	return -1
 }
 
-// KnownFactAttributes are the person-fact attributes the code reads by name
-// (`services_memoire.ATTRIBUTS_CONNUS`): function and organisation feed the pre-flight, the
-// rest are free text stored as given.
+// KnownFactAttributes are the person-fact attributes the code reads by name: function and
+// organisation feed the pre-flight, the rest are free text stored as given.
 var KnownFactAttributes = []string{"fonction", "organisation", "entite", "lien_titulaire", "consigne", "regles_assistant"}
 
 // factAttributeEnglish names a known attribute in English (the `values` of names.json).
