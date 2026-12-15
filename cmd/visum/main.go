@@ -1,8 +1,9 @@
 // Command visum is the Go entry point of the Visum CLI.
 //
-// This first step of the migration (ADR 0002) answers the global options only: the version, the help, and the usage
-// error of a missing or unknown command, in the envelope of the Python implementation. It implements no command yet:
-// the installed launcher still runs Python.
+// Strangler Fig pre-router (ADR 0002): the global options --version and --help are answered here, the
+// commands setting and demo run natively in Go, and every other command line is handed unchanged to the
+// Python implementation (exec on Unix, a subprocess on Windows). VISUM_FORCE_PYTHON=1 hands even the
+// native commands to Python. A collection pass holds the shared update locks before anything runs.
 package main
 
 import (
@@ -10,6 +11,8 @@ import (
 	"io"
 	"os"
 	"strings"
+
+	"github.com/human-in-command/visum/internal/core"
 )
 
 // version is the one of the Python package, which this binary is released with (pyproject.toml).
@@ -17,16 +20,10 @@ const version = "0.22.0rc1"
 
 // The exit codes of the CLI contract, and the one of a message that could not be written.
 const (
-	exitOK    = 0
-	exitUsage = 2
-	exitCrash = 1
-)
-
-// usageMessage and usageFix quote the `usage` entry of the public catalogue (assistant/erreurs.py): a published
-// message or fix is never reworded.
-const (
-	usageMessage = "Invalid arguments or command."
-	usageFix     = "`visum --help`, `visum <object> <verb> --help`"
+	exitOK       = 0
+	exitCrash    = 1
+	exitUsage    = 2
+	exitExternal = 4
 )
 
 const helpText = `usage: visum [--json] <object> <verb> [options]
@@ -40,51 +37,35 @@ Global options, read before the command:
   --db PATH    path to the SQLite database
   --as WHO     actor for the audit history
 
-This build implements no command yet: every command still comes from the Python implementation.
+This binary answers --version and --help itself, runs the setting and demo commands natively, and hands
+every other command to the Python implementation.
 `
 
-// envelope is the JSON answer of a failed call. The field order is the one the Python implementation prints.
+// envelope is the JSON answer of a failed call that ran no command. The field order is the one the Python
+// implementation prints.
 type envelope struct {
-	OK      bool       `json:"ok"`
-	Command *string    `json:"command"` // null: a failed call ran no command
-	Error   errorBlock `json:"error"`
+	OK      bool            `json:"ok"`
+	Command *string         `json:"command"` // null: a failed call ran no command
+	Error   core.ErrorBlock `json:"error"`
 }
 
-// errorBlock is the `error` object of the envelope.
-type errorBlock struct {
-	Code    string `json:"code"`
-	Exit    int    `json:"exit"`
-	Family  string `json:"family"`
-	Message string `json:"message"`
-	Reason  string `json:"reason"`
-	Fix     string `json:"fix"`
-}
+// delegateFunc hands one whole command line to the Python implementation and answers its exit code.
+type delegateFunc func(argv []string, stdout, stderr io.Writer) int
 
-// usageEnvelope is the failure of a call that ran no command: only its reason changes.
-func usageEnvelope(reason string) envelope {
-	return envelope{
-		OK: false,
-		Error: errorBlock{
-			Code:    "usage",
-			Exit:    exitUsage,
-			Family:  "usage",
-			Message: usageMessage,
-			Reason:  reason,
-			Fix:     usageFix,
-		},
-	}
-}
+// pythonDelegate is the hand-over of an unported command (tests replace it with a stand-in).
+var pythonDelegate delegateFunc = delegateToPython
 
-// request is what a command line asks for, read the way the Python parser reads it: the global options come first,
-// then the command word and its own arguments.
+// request is what a command line asks for, read the way the Python parser reads it up to the command word.
 type request struct {
 	option  string // "help" or "version": a global option that answers by itself ends the reading
 	command string // the first word that is neither a global option nor the value of one; "" when there is none
+	index   int    // index of command in argv, len(argv) when there is none
+	missing string // "--db" or "--as" whose value is absent, before any command
 }
 
 // scan reads argv, without the program name, up to the command word. Pure.
 func scan(argv []string) request {
-	var r request
+	r := request{index: len(argv)}
 	for i := 0; i < len(argv); i++ {
 		arg := argv[i]
 		if arg == "--json" {
@@ -93,16 +74,24 @@ func scan(argv []string) request {
 		switch arg {
 		case "--help", "-h":
 			r.option = "help"
+			r.index = i
 			return r
 		case "--version":
 			r.option = "version"
+			r.index = i
 			return r
 		case "--db", "--as":
+			if i+1 >= len(argv) {
+				r.missing = arg
+				r.index = len(argv)
+				return r
+			}
 			i++ // the value of the option is never the command
 		case "--":
 			// Everything after -- is positional: the next word is the command, whatever it looks like.
 			if i+1 < len(argv) {
 				r.command = argv[i+1]
+				r.index = i + 1
 			}
 			return r
 		default:
@@ -110,15 +99,14 @@ func scan(argv []string) request {
 				continue
 			}
 			r.command = arg
+			r.index = i
 			return r
 		}
 	}
 	return r
 }
 
-// wantsJSON reports whether --json comes before any --, wherever it stands. Like json_demande in the Python
-// implementation, the request for JSON is read on the whole command line: the flag is also accepted after the
-// command.
+// wantsJSON reports whether --json stands before any --, wherever it stands, as json_demande does in Python.
 func wantsJSON(argv []string) bool {
 	for _, arg := range argv {
 		switch arg {
@@ -131,9 +119,11 @@ func wantsJSON(argv []string) bool {
 	return false
 }
 
-// usageReason says what is wrong with the call, in the vocabulary of the Python parser.
+// usageReason says what is wrong with a call that ran no command, in the vocabulary of the Python parser.
 func usageReason(r request) string {
 	switch {
+	case r.missing != "":
+		return "argument " + r.missing + ": expected one argument"
 	case r.command == "":
 		return "missing command"
 	case strings.HasPrefix(r.command, "-"):
@@ -143,9 +133,37 @@ func usageReason(r request) string {
 	}
 }
 
-// run answers one command line and returns its exit code. It reads nothing but argv, and writes only to the two
-// streams it is given.
+// writeUsage writes a usage failure: the JSON envelope on stdout with --json, the two-line form on stderr
+// without. command is the public command name, or nil when no command ran.
+func writeUsage(argv []string, command *string, reason string, stdout, stderr io.Writer) int {
+	block := core.NewErrorBlock("usage", reason, nil, nil)
+	if wantsJSON(argv) {
+		enc := json.NewEncoder(stdout)
+		enc.SetEscapeHTML(false)
+		enc.SetIndent("", " ")
+		return outcome(exitUsage, enc.Encode(envelope{OK: false, Command: command, Error: block}))
+	}
+	fix := ""
+	if block.Fix != nil {
+		fix = *block.Fix
+	}
+	_, err := io.WriteString(stderr, "visum: error: "+reason+"\n  fix: "+fix+"\n")
+	return outcome(exitUsage, err)
+}
+
+// stringPointer is the command of a usage envelope.
+func stringPointer(s string) *string { return &s }
+
+// run answers one command line and returns its exit code.
 func run(argv []string, stdout, stderr io.Writer) int {
+	return runArgs(argv, "visum", stdout, stderr)
+}
+
+// runArgs is run with the program name as invoked, for the {prog} of the texts.
+func runArgs(argv []string, prog0 string, stdout, stderr io.Writer) int {
+	if os.Getenv("VISUM_FORCE_PYTHON") == "1" {
+		return pythonDelegate(argv, stdout, stderr)
+	}
 	r := scan(argv)
 	switch r.option {
 	case "version":
@@ -155,16 +173,20 @@ func run(argv []string, stdout, stderr io.Writer) int {
 		_, err := io.WriteString(stdout, helpText)
 		return outcome(exitOK, err)
 	}
-	reason := usageReason(r)
-	if wantsJSON(argv) {
-		// As in Python: with --json, the failure of a call is an envelope on stdout, and nothing on stderr.
-		enc := json.NewEncoder(stdout)
-		enc.SetEscapeHTML(false) // the < and > of the fix stay as written
-		enc.SetIndent("", " ")   // json.dumps(..., indent=1): one space per level
-		return outcome(exitUsage, enc.Encode(usageEnvelope(reason)))
+	if r.missing != "" {
+		return writeUsage(argv, nil, usageReason(r), stdout, stderr)
 	}
-	_, err := io.WriteString(stderr, "visum: error: "+reason+"\n  fix: "+usageFix+"\n")
-	return outcome(exitUsage, err)
+	if r.command == "" || !strings.HasPrefix(r.command, "-") {
+		switch r.command {
+		case "setting":
+			return runSetting(argv, r, prog0, stdout, stderr)
+		case "demo":
+			return runDemo(argv, r, prog0, stdout, stderr)
+		}
+		// No command, or a command this binary does not port: Python answers, unchanged.
+		return pythonDelegate(argv, stdout, stderr)
+	}
+	return writeUsage(argv, nil, usageReason(r), stdout, stderr)
 }
 
 // outcome is the exit code of the call: the one it earned, unless its message could not be written.
@@ -176,5 +198,8 @@ func outcome(code int, err error) int {
 }
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	held := holdUpdateLock(os.Args[1:])
+	code := runArgs(os.Args[1:], os.Args[0], os.Stdout, os.Stderr)
+	releaseUpdateLock(held)
+	os.Exit(code)
 }

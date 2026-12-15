@@ -1,0 +1,202 @@
+// Tests of the native setting command end to end on a temporary database: the envelope is the
+// Python one, byte shapes included, and the writes land in the reglage table.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/store"
+)
+
+// settingEnv isolates one setting test in a temporary home, config and database.
+func settingEnv(t *testing.T) (dir, dbPath string) {
+	t.Helper()
+	dir = t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("ASSISTANT_CONF", filepath.Join(dir, "absent", "visum.ini"))
+	dbPath = filepath.Join(dir, "work", "visum.db")
+	t.Setenv("ASSISTANT_DB", dbPath)
+	t.Setenv("VISUM_LANG", "en")
+	t.Setenv("TZ", "UTC")
+	return dir, dbPath
+}
+
+func decodeEnvelope(t *testing.T, stdout string) map[string]any {
+	t.Helper()
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
+	}
+	return doc
+}
+
+func settingsOf(t *testing.T, doc map[string]any) []any {
+	t.Helper()
+	data, _ := doc["data"].(map[string]any)
+	settings, _ := data["settings"].([]any)
+	if settings == nil {
+		t.Fatalf("no settings in %+v", doc)
+	}
+	return settings
+}
+
+func errorReason(t *testing.T, doc map[string]any) (string, string) {
+	t.Helper()
+	block, _ := doc["error"].(map[string]any)
+	reason, _ := block["reason"].(string)
+	code, _ := block["code"].(string)
+	return code, reason
+}
+
+func TestSettingListOnAFreshDatabase(t *testing.T) {
+	_, dbPath := settingEnv(t)
+	stdout, stderr, code := call(t, "--json", "setting", "list")
+	if code != 0 || stderr != "" {
+		t.Fatalf("exit %d, stderr %q", code, stderr)
+	}
+	doc := decodeEnvelope(t, stdout)
+	if doc["ok"] != true || doc["command"] != "setting list" {
+		t.Fatalf("envelope head: %+v", doc)
+	}
+	settings := settingsOf(t, doc)
+	if len(settings) != 8 {
+		t.Fatalf("eight settings: %d", len(settings))
+	}
+	first, _ := settings[0].(map[string]any)
+	if first["name"] != "wake_hours" || first["value"] != "8-20" || first["space"] != nil {
+		t.Errorf("first line: %+v", first)
+	}
+	// Opening migrated the fresh file to the latest version.
+	db, err := store.OpenDepot(context.Background(), dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	var version int64
+	err = db.Tx(context.Background(), func(ops core.StoreOps) error {
+		var qerr error
+		version, qerr = ops.QueryInt64(context.Background(), "PRAGMA user_version")
+		return qerr
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if version != store.LatestVersion {
+		t.Errorf("migrated version %d, want %d", version, store.LatestVersion)
+	}
+}
+
+func TestSettingSetAndReset(t *testing.T) {
+	_, _ = settingEnv(t)
+	stdout, _, code := call(t, "--json", "setting", "set", "quiet_minutes", "5")
+	if code != 0 {
+		t.Fatalf("set: exit %d, stdout %s", code, stdout)
+	}
+	lines := settingsOf(t, decodeEnvelope(t, stdout))
+	if len(lines) != 1 {
+		t.Fatalf("set answers one line: %d", len(lines))
+	}
+	line, _ := lines[0].(map[string]any)
+	if line["value"] != "5" || line["origin"] != "set" || line["default"] != "2" {
+		t.Errorf("set line: %+v", line)
+	}
+	stdout, _, code = call(t, "--json", "setting", "reset", "quiet_minutes")
+	if code != 0 {
+		t.Fatalf("reset: exit %d, stdout %s", code, stdout)
+	}
+	line, _ = settingsOf(t, decodeEnvelope(t, stdout))[0].(map[string]any)
+	if line["value"] != "2" || line["origin"] != "default" {
+		t.Errorf("after reset the default holds: %+v", line)
+	}
+	// Text mode renders the same lines without the envelope.
+	stdout, _, code = call(t, "setting", "list")
+	if code != 0 || !strings.Contains(stdout, "name: wake_hours") || !strings.Contains(stdout, "settings:") {
+		t.Errorf("text list: exit %d\n%s", code, stdout)
+	}
+}
+
+func TestSettingRefusalsCarryThePythonSentences(t *testing.T) {
+	_, _ = settingEnv(t)
+	for _, c := range []struct {
+		name   string
+		argv   []string
+		reason string
+	}{
+		{"invalid value", []string{"--json", "setting", "set", "quiet_minutes", "99"},
+			"quiet_minutes: invalid value '99' (expected: 0-30)"},
+		{"unknown setting", []string{"--json", "setting", "set", "nope", "5"},
+			"unknown setting: nope (settings: wake_hours, wake_days, checkpoint_times, quiet_minutes, group_active_days, reply_late_days, case_late_days, meeting_change_days)"},
+		{"space on a setting without spaces", []string{"--json", "setting", "set", "quiet_minutes", "5", "--space", "home"},
+			"quiet_minutes is the same for every space: no --space"},
+		{"undeclared space", []string{"--json", "setting", "set", "wake_hours", "9-18", "--space", "home"},
+			"unknown space: home (spaces declared in assistant.ini: -)"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			stdout, _, code := call(t, c.argv...)
+			if code != 2 {
+				t.Fatalf("exit %d, stdout %s", code, stdout)
+			}
+			doc := decodeEnvelope(t, stdout)
+			if _, reason := errorReason(t, doc); reason != c.reason {
+				t.Errorf("reason %q, want %q", reason, c.reason)
+			}
+			if doc["command"] != "setting set" {
+				t.Errorf("command %v", doc["command"])
+			}
+		})
+	}
+}
+
+func TestSettingParserFailures(t *testing.T) {
+	_, _ = settingEnv(t)
+	for _, c := range []struct {
+		name    string
+		argv    []string
+		command any
+		reason  string
+	}{
+		{"no verb", []string{"--json", "setting"}, "setting", "the following arguments are required: <verb>"},
+		{"bad verb", []string{"--json", "setting", "bogus"}, "setting",
+			"argument <verb>: invalid choice: 'bogus' (choose from list, reset, set)"},
+		{"missing value", []string{"--json", "setting", "set", "quiet_minutes"}, "setting set",
+			"the following arguments are required: value"},
+		{"missing name and value", []string{"--json", "setting", "set"}, "setting set",
+			"the following arguments are required: name, value"},
+		{"space without value", []string{"--json", "setting", "set", "quiet_minutes", "5", "--space"}, "setting set",
+			"argument --space: expected one argument"},
+		{"extra positional", []string{"--json", "setting", "list", "extra"}, nil,
+			"unrecognized arguments: extra"},
+		{"bad actor", []string{"--json", "--as", "bogus", "setting", "list"}, nil,
+			"argument --as: invalid value 'bogus' (choose from: assistant, owner, code)"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			stdout, _, code := call(t, c.argv...)
+			if code != 2 {
+				t.Fatalf("exit %d, stdout %s", code, stdout)
+			}
+			doc := decodeEnvelope(t, stdout)
+			if doc["command"] != c.command {
+				t.Errorf("command %v, want %v", doc["command"], c.command)
+			}
+			if _, reason := errorReason(t, doc); reason != c.reason {
+				t.Errorf("reason %q, want %q", reason, c.reason)
+			}
+		})
+	}
+}
+
+func TestSettingLeafHelpIsHandedToPython(t *testing.T) {
+	_, _ = settingEnv(t)
+	_, _, code := call(t, "setting", "list", "--help")
+	if code != 42 {
+		t.Errorf("leaf help delegation: exit %d", code)
+	}
+	if len(delegatedArgv) != 3 || delegatedArgv[2] != "--help" {
+		t.Errorf("delegated: %v", delegatedArgv)
+	}
+}

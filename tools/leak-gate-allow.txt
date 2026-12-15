@@ -78,3 +78,14 @@ site/fr/index.html	<a href="https://human-in-command.github.io/odea/">Odea</a>
 internal/platform/lock_unix.go	//go:build unix
 internal/platform/lock_unix_test.go	//go:build unix
 internal/platform/lock_windows.go	//go:build windows
+
+# Go build directives of the CLI pre-router's platform files, and the fixture builder name in the
+# parity tests: Go and harness syntax, public by construction (the trial greeting is the fictional
+# demo message ported from assistant/demo.py, word for word).
+cmd/visum/delegate_unix.go	//go:build unix
+cmd/visum/delegate_windows.go	//go:build windows
+cmd/visum/update_lock_unix.go	//go:build unix
+cmd/visum/update_lock_unix_test.go	//go:build unix
+cmd/visum/update_lock_windows.go	//go:build windows
+cmd/visum/demo_data.go	Hello Alex,
+tests/test_parity.py	build

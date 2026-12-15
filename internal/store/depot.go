@@ -382,6 +382,49 @@ func (d *DB) Setting(ctx context.Context, key string) (string, bool, error) {
 	return value, true, nil
 }
 
+// SettingRows answers every row of the reglage table whose key starts with prefix, as a map
+// (the rows `services_reglages.poses` reads for the setting prefix).
+func (d *DB) SettingRows(ctx context.Context, prefix string) (out map[string]string, err error) {
+	out = map[string]string{}
+	err = d.readConn(ctx, func(c *sql.Conn) error {
+		rows, qerr := rowMap(ctx, c,
+			"SELECT cle, valeur FROM reglage WHERE substr(cle, 1, ?)=?", len(prefix), prefix)
+		if qerr != nil {
+			return qerr
+		}
+		for _, entry := range rows {
+			key, failure := rowText(entry["cle"])
+			if failure != nil {
+				return failure
+			}
+			value, failure := rowText(entry["valeur"])
+			if failure != nil {
+				return failure
+			}
+			out[key] = value
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read the settings with prefix %s: %w", prefix, err)
+	}
+	return out, nil
+}
+
+// rowText reads a stored text value, refusing anything else.
+func rowText(v any) (string, error) {
+	switch value := v.(type) {
+	case string:
+		return value, nil
+	case []byte:
+		return string(value), nil
+	case nil:
+		return "", fmt.Errorf("read a setting row: a NULL is not a text")
+	default:
+		return "", fmt.Errorf("read a setting row: expected text, got %T", v)
+	}
+}
+
 // SetSetting writes one setting and leaves the previous value in the history journal
 // (depot.poser_reglage). An empty paroleID writes NULL.
 func (d *DB) SetSetting(ctx context.Context, key, value, by string, paroleID int64) error {

@@ -51,19 +51,55 @@ _EPIC_0 = (
     Scenario("version", 0, True, ("--version",), stdout="text", expect_exit=0),
     Scenario("help", 0, True, ("--help",), stdout="nonempty", expect_exit=0,
              note="the Go skeleton prints its own help: the full help text is ported with the entry point (epic 1)"),
-    Scenario("json-no-command", 0, True, ("--json",), check_reason=False, expect_exit=2,
-             note="usage envelope; the Python reason names `visum --help`, the Go skeleton says `missing command` "
-                  "(aligned with the entry point, epic 1)"),
-    Scenario("json-unknown-command", 0, True, ("--json", "unknown-cmd"), check_reason=False, expect_exit=2,
-             note="usage envelope; the Python reason lists every command, the Go skeleton does not"),
+    Scenario("json-no-command", 0, True, ("--json",), expect_exit=2,
+             note="usage envelope handed to Python by the Go pre-router (epic 1)"),
+    Scenario("json-unknown-command", 0, True, ("--json", "unknown-cmd"), expect_exit=2,
+             note="usage envelope handed to Python by the Go pre-router (epic 1)"),
 )
 
-# Declared ahead (#295 store, #296 read-only commands): run by --self-check against Python only for now.
+# Epic 1 (#312): native setting and demo in Go, state handed to Python by the pre-router.
+_EPIC_1 = (
+    Scenario("setting-list-fresh", 1, True, ("--json", "setting", "list"), fixture="fresh",
+             check_db_schema=True, expect_exit=0,
+             note="native Go: opening the fresh copy migrates it to the latest version, schema compared"),
+    Scenario("setting-list-v0_3_2", 1, True, ("--json", "setting", "list"), fixture="v0_3_2",
+             check_db_schema=True, expect_exit=0,
+             note="native Go: the 0.3.2 copy migrates to the latest version, schema compared"),
+    Scenario("setting-list-demo", 1, True, ("--json", "setting", "list"), fixture="demo",
+             check_db_schema=True, expect_exit=0,
+             note="native Go on a trial database: the isolated demo configuration answers"),
+    Scenario("setting-list-json-after", 1, True, ("setting", "list", "--json"), fixture="fresh",
+             check_db_schema=True, expect_exit=0,
+             note="the global --json is also accepted after the command"),
+    Scenario("setting-set-fresh", 1, True, ("--json", "setting", "set", "quiet_minutes", "5"),
+             fixture="fresh", check_db_schema=True, expect_exit=0,
+             note="native Go: the value is normalized, written, and shown back"),
+    Scenario("setting-set-as-owner", 1, True,
+             ("--json", "setting", "set", "quiet_minutes", "5", "--as", "owner"),
+             fixture="fresh", check_db_schema=True, expect_exit=0,
+             note="the global --as is also accepted after the command"),
+    Scenario("setting-set-invalid", 1, True, ("--json", "setting", "set", "quiet_minutes", "99"),
+             fixture="fresh", check_db_schema=True, expect_exit=2,
+             note="native Go refuses an out-of-range value before any write; the copy still migrated"),
+    Scenario("setting-set-space-refused", 1, True,
+             ("--json", "setting", "set", "wake_hours", "9-18", "--space", "home"),
+             fixture="fresh", expect_exit=2,
+             note="no space is declared by the absent configuration, so the space is refused"),
+    Scenario("setting-reset-fresh", 1, True, ("--json", "setting", "reset", "quiet_minutes"),
+             fixture="fresh", check_db_schema=True, expect_exit=0,
+             note="native Go: dropping an unset value answers the default line"),
+    Scenario("demo", 1, True, ("--json", "demo"), expect_exit=0,
+             note="native Go creates ./visum-demo/demo.db in the run folder and opens no database"),
+    Scenario("demo-dir-force", 1, True, ("--json", "demo", "--dir", "trial", "--force"), expect_exit=0,
+             note="native Go creates trial/demo.db; --force accepts a folder without a trial database yet"),
+)
+
+# State (declared ahead for #296): enabled in epic 1 through delegation to Python by the pre-router.
 _STATE = tuple(
-    Scenario("state-%s" % fixture, 2, False, ("--json", "state"), fixture=fixture, check_db_schema=True,
+    Scenario("state-%s" % fixture, 1, True, ("--json", "state"), fixture=fixture, check_db_schema=True,
              volatile_paths=("$.data.write_audit.since",), expect_exit=0,
-             note="opening the database migrates it to the latest version first; the write audit starts 24 h before "
-                  "the wall clock")
+             note="handed to Python by the Go pre-router; opening the database migrates it to the latest "
+                  "version first; the write audit starts 24 h before the wall clock")
     for fixture in ("fresh", "v0_3_2", "v41_populated", "demo")
 )
 
@@ -81,7 +117,7 @@ _READS = tuple(
     )
 )
 
-SCENARIOS = _EPIC_0 + _STATE + _READS
+SCENARIOS = _EPIC_0 + _EPIC_1 + _STATE + _READS
 
 
 def by_id():

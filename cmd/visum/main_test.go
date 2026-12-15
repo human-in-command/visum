@@ -4,14 +4,33 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
 )
 
-// call runs one command line on two buffers and returns what it printed, and its exit code. Nothing else is touched.
+// delegatedArgv records the last command line handed to the Python stand-in.
+var delegatedArgv []string
+
+// fakeDelegate is the Python stand-in of the tests: it records argv, prints a marker, exits 42.
+func fakeDelegate(argv []string, stdout, _ io.Writer) int {
+	delegatedArgv = append([]string{}, argv...)
+	_, _ = io.WriteString(stdout, "delegated\n")
+	return 42
+}
+
+func TestMain(m *testing.M) {
+	pythonDelegate = fakeDelegate
+	os.Exit(m.Run())
+}
+
+// call runs one command line on two buffers and returns what it printed, and its exit code.
 func call(t *testing.T, argv ...string) (stdout, stderr string, code int) {
 	t.Helper()
+	t.Setenv("VISUM_FORCE_PYTHON", "")
+	delegatedArgv = nil
 	var out, errs bytes.Buffer
 	code = run(argv, &out, &errs)
 	return out.String(), errs.String(), code
@@ -27,17 +46,18 @@ func TestScan(t *testing.T) {
 		argv []string
 		want request
 	}{
-		{argv: nil, want: request{}},
-		{argv: []string{"--json"}, want: request{}},
-		{argv: []string{"--help"}, want: request{option: "help"}},
-		{argv: []string{"-h"}, want: request{option: "help"}},
-		{argv: []string{"--json", "--version"}, want: request{option: "version"}},
-		{argv: []string{"--version", "--help"}, want: request{option: "version"}},
+		{argv: nil, want: request{index: 0}},
+		{argv: []string{"--json"}, want: request{index: 1}},
+		{argv: []string{"--help"}, want: request{option: "help", index: 0}},
+		{argv: []string{"-h"}, want: request{option: "help", index: 0}},
+		{argv: []string{"--json", "--version"}, want: request{option: "version", index: 1}},
+		{argv: []string{"--version", "--help"}, want: request{option: "version", index: 0}},
 		{argv: []string{"--db", "PATH", "--as=owner", "--json", "state", "--json"},
-			want: request{command: "state"}},
-		{argv: []string{"--", "--json"}, want: request{command: "--json"}},
-		{argv: []string{"--json", "--", "nope", "--json"}, want: request{command: "nope"}},
-		{argv: []string{"--db"}, want: request{}},
+			want: request{command: "state", index: 4}},
+		{argv: []string{"--", "--json"}, want: request{command: "--json", index: 1}},
+		{argv: []string{"--json", "--", "nope", "--json"}, want: request{command: "nope", index: 2}},
+		{argv: []string{"--db"}, want: request{missing: "--db", index: 1}},
+		{argv: []string{"--json", "--db"}, want: request{missing: "--db", index: 2}},
 	} {
 		if got := scan(c.argv); got != c.want {
 			t.Errorf("%q: got %+v, want %+v", c.argv, got, c.want)
@@ -88,6 +108,39 @@ func TestHelp(t *testing.T) {
 	}
 }
 
+// A command this binary does not port, an unknown word, and a missing command are all handed to Python
+// unchanged, with its exit code.
+func TestDelegation(t *testing.T) {
+	for _, argv := range [][]string{
+		{"state"},
+		{"--json", "state"},
+		{"--json", "nope"},
+		{"nope", "--json"},
+		{"--json"},
+		{},
+		{"--db", "PATH", "collect", "--teams"},
+	} {
+		stdout, stderr, code := call(t, argv...)
+		if code != 42 || stdout != "delegated\n" || stderr != "" {
+			t.Errorf("%v: exit %d, stdout %q, stderr %q", argv, code, stdout, stderr)
+		}
+		if !reflect.DeepEqual(delegatedArgv, argv) {
+			t.Errorf("%v: delegated argv %v", argv, delegatedArgv)
+		}
+	}
+}
+
+func TestForcePythonDelegatesEvenNativeCommands(t *testing.T) {
+	t.Setenv("VISUM_FORCE_PYTHON", "1")
+	delegatedArgv = nil
+	var out, errs bytes.Buffer
+	code := run([]string{"--json", "setting", "list"}, &out, &errs)
+	if code != 42 || !reflect.DeepEqual(delegatedArgv, []string{"--json", "setting", "list"}) {
+		t.Errorf("forced delegation: exit %d, argv %v", code, delegatedArgv)
+	}
+}
+
+// The failures the Go pre-router answers itself keep the envelope of the Python parser.
 func TestUsageErrors(t *testing.T) {
 	const fix = "`visum --help`, `visum <object> <verb> --help`"
 	for _, c := range []struct {
@@ -95,16 +148,16 @@ func TestUsageErrors(t *testing.T) {
 		argv         []string
 		inJSON       bool
 	}{
-		{name: "no command", reason: "missing command"},
-		{name: "option without its value", argv: []string{"--db"}, reason: "missing command"},
-		{name: "no command, json", argv: []string{"--json"}, reason: "missing command", inJSON: true},
-		{name: "unknown command", argv: []string{"nope"}, reason: "invalid choice: 'nope'"},
-		{name: "unknown command, json first", argv: []string{"--json", "nope"}, reason: "invalid choice: 'nope'", inJSON: true},
-		{name: "unknown command, json last", argv: []string{"nope", "--json"}, reason: "invalid choice: 'nope'", inJSON: true},
+		{name: "option without its value", argv: []string{"--db"}, reason: "argument --db: expected one argument"},
+		{name: "option without its value, json", argv: []string{"--json", "--db"},
+			reason: "argument --db: expected one argument", inJSON: true},
 		{name: "unknown option", argv: []string{"--bogus"}, reason: "unrecognized arguments: --bogus"},
-		{name: "unknown option, json", argv: []string{"--json", "--bogus"}, reason: "unrecognized arguments: --bogus", inJSON: true},
-		{name: "json asked before --", argv: []string{"--json", "--", "nope"}, reason: "invalid choice: 'nope'", inJSON: true},
-		{name: "json after -- is a command word", argv: []string{"--", "--json"}, reason: "unrecognized arguments: --json"},
+		{name: "unknown option, json", argv: []string{"--json", "--bogus"},
+			reason: "unrecognized arguments: --bogus", inJSON: true},
+		{name: "unknown option, json last", argv: []string{"--bogus", "--json"},
+			reason: "unrecognized arguments: --bogus", inJSON: true},
+		{name: "json after -- is a command word", argv: []string{"--", "--json"},
+			reason: "unrecognized arguments: --json"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			stdout, stderr, code := call(t, c.argv...)
@@ -141,10 +194,10 @@ func TestUsageErrors(t *testing.T) {
 	}
 }
 
-// The envelope is printed as the Python implementation prints it: one space of indentation per level, the angle
-// brackets of the fix left as written. The two answers can be compared byte for byte.
+// The envelope is printed as the Python implementation prints it: one space of indentation per level, the
+// angle brackets of the fix left as written. The two answers can be compared byte for byte.
 func TestEnvelopeIsPrintedAsPythonPrintsIt(t *testing.T) {
-	stdout, stderr, code := call(t, "--json", "nope")
+	stdout, stderr, code := call(t, "--json", "--bogus")
 	want := "{\n" +
 		" \"ok\": false,\n" +
 		" \"command\": null,\n" +
@@ -153,7 +206,7 @@ func TestEnvelopeIsPrintedAsPythonPrintsIt(t *testing.T) {
 		"  \"exit\": 2,\n" +
 		"  \"family\": \"usage\",\n" +
 		"  \"message\": \"Invalid arguments or command.\",\n" +
-		"  \"reason\": \"invalid choice: 'nope'\",\n" +
+		"  \"reason\": \"unrecognized arguments: --bogus\",\n" +
 		"  \"fix\": \"`visum --help`, `visum <object> <verb> --help`\"\n" +
 		" }\n" +
 		"}\n"
@@ -163,8 +216,8 @@ func TestEnvelopeIsPrintedAsPythonPrintsIt(t *testing.T) {
 }
 
 func TestEnvelopeKeepsAngleBracketsAsWritten(t *testing.T) {
-	stdout, _, code := call(t, "--json", "a<b>&c")
-	if code != exitUsage || !strings.Contains(stdout, "\"reason\": \"invalid choice: 'a<b>&c'\"") {
+	stdout, _, code := call(t, "--json", "--bogus<a<b>&c>")
+	if code != exitUsage || !strings.Contains(stdout, "\"reason\": \"unrecognized arguments: --bogus<a<b>&c>\"") {
 		t.Errorf("exit %d, stdout:\n%s", code, stdout)
 	}
 	if strings.Contains(stdout, `\u00`) {
@@ -173,7 +226,8 @@ func TestEnvelopeKeepsAngleBracketsAsWritten(t *testing.T) {
 }
 
 func TestAMessageThatCannotBeWrittenIsACrash(t *testing.T) {
-	for _, argv := range [][]string{{"--version"}, {"--help"}, {"nope"}, {"--json", "nope"}} {
+	t.Setenv("VISUM_FORCE_PYTHON", "")
+	for _, argv := range [][]string{{"--version"}, {"--help"}, {"--bogus"}, {"--json", "--bogus"}} {
 		if code := run(argv, closedWriter{}, closedWriter{}); code != exitCrash {
 			t.Errorf("%s: exit %d, want %d", strings.Join(argv, " "), code, exitCrash)
 		}

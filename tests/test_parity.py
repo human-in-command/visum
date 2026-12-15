@@ -356,14 +356,35 @@ class TestManifest(unittest.TestCase):
 
     def test_epic_0_enables_the_global_options(self):
         enabled = {s.id: s for s in scenarios.select()}
-        self.assertEqual(sorted(enabled), ["help", "json-no-command", "json-unknown-command", "version"])
-        self.assertFalse(enabled["json-unknown-command"].check_reason)
-        self.assertEqual({s.epic for s in enabled.values()}, {0})
+        for name in ("help", "json-no-command", "json-unknown-command", "version"):
+            self.assertIn(name, enabled)
+            self.assertEqual(enabled[name].epic, 0, name)
+        # Handed to Python by the pre-router since epic 1, the usage reasons are compared in full.
+        self.assertTrue(enabled["json-unknown-command"].check_reason)
+        self.assertTrue(enabled["json-no-command"].check_reason)
+
+    def test_epic_1_enables_setting_demo_and_delegated_state(self):
+        epic1 = [s for s in scenarios.SCENARIOS if s.epic == 1]
+        self.assertTrue(epic1)
+        self.assertTrue(all(s.enabled for s in epic1))
+        by_id = scenarios.by_id()
+        self.assertEqual({by_id["setting-list-%s" % name].fixture for name in ("fresh", "v0_3_2", "demo")},
+                         {"fresh", "v0_3_2", "demo"})
+        self.assertTrue(all(by_id["setting-list-%s" % name].check_db_schema
+                            for name in ("fresh", "v0_3_2", "demo")))
+        for name in ("setting-set-fresh", "setting-reset-fresh"):
+            self.assertTrue(by_id[name].check_db_schema, name)
+            self.assertEqual(by_id[name].expect_exit, 0, name)
+        self.assertEqual(by_id["setting-set-invalid"].expect_exit, 2)
+        self.assertIsNone(by_id["demo"].fixture)
+        self.assertFalse(by_id["demo"].check_db_schema)
+        self.assertEqual({s.fixture for s in epic1 if s.argv == ("--json", "state")}, set(fixtures.NAMES))
+        self.assertTrue(all(s.check_db_schema for s in epic1 if s.argv == ("--json", "state")))
 
     def test_the_commands_declared_ahead_are_disabled(self):
         ahead = [s for s in scenarios.SCENARIOS if not s.enabled]
-        self.assertEqual({s.fixture for s in ahead if s.argv == ("--json", "state")}, set(fixtures.NAMES))
-        self.assertTrue(all(s.check_db_schema for s in ahead if s.argv == ("--json", "state")))
+        self.assertTrue(ahead)
+        self.assertEqual({s.epic for s in ahead}, {2})
         self.assertTrue(all(s.expect_exit == 0 for s in ahead))
 
     def test_every_declared_command_exists_under_its_english_name(self):
@@ -372,7 +393,12 @@ class TestManifest(unittest.TestCase):
             words = tuple(a for a in s.argv if not a.startswith("-"))
             if s.id == "json-unknown-command" or not words:
                 continue
-            self.assertIn(words, english, s.id)
+            if words[:1] == ("setting",):            # a setting scenario also carries its value words
+                self.assertIn(words[:2], english, s.id)
+            elif words[:1] == ("demo",):             # demo is a single-word command with options
+                self.assertIn(words[:1], english, s.id)
+            else:
+                self.assertIn(words, english, s.id)
 
     def test_selection(self):
         self.assertEqual([s.id for s in scenarios.select(ids=["state-demo"])], ["state-demo"])
