@@ -55,3 +55,7 @@ assistant/locales/names.json	dernier_entretien_paris
 assistant/connecteurs/gmessages/analyse.py	alpha_
 tests/test_connecteur_gmessages.py	alpha_short
 tests/test_connecteur_gmessages.py	c_alpha
+cmd/visum/main.go	This build implements
+cmd/visum/main.go	global options come first
+pyproject.toml	[build-system]
+pyproject.toml	build-backend = "setuptools.build_meta"
