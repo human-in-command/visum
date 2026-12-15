@@ -72,3 +72,9 @@ assistant/noyau/nouveautes.py	Build
 # Sibling Human in Command public project link on the showcase (matches a display name in some owners' contact lists).
 site/index.html	<a href="https://human-in-command.github.io/odea/">Odea</a>
 site/fr/index.html	<a href="https://human-in-command.github.io/odea/">Odea</a>
+
+# Go build directives of the platform layer's tagged files: `unix`/`windows` collide with display names
+# in some owners' contact lists; the directive is Go syntax, public by construction.
+internal/platform/lock_unix.go	//go:build unix
+internal/platform/lock_unix_test.go	//go:build unix
+internal/platform/lock_windows.go	//go:build windows

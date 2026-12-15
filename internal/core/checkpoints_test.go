@@ -1,0 +1,254 @@
+// Tests of the checkpoint schedules, ported from the Python `tests/test_checkpoint_config.py`: parsing,
+// scope resolution (account > space > defaults), the catch-up of a missed checkpoint, the weekly moments,
+// and the CLI values.
+package core
+
+import (
+	"reflect"
+	"testing"
+	"time"
+)
+
+func paris(t *testing.T) *time.Location {
+	t.Helper()
+	loc, err := LoadLocation("Europe/Paris")
+	if err != nil {
+		t.Fatalf("load Europe/Paris: %v", err)
+	}
+	return loc
+}
+
+func TestCheckpointParsing(t *testing.T) {
+	times, err := ParseCheckpointTimes("17:00, 08:00,13h", "times")
+	if err != nil {
+		t.Fatalf("times: %v", err)
+	}
+	want := []TimeOfDay{{Hour: 8}, {Hour: 13}, {Hour: 17}}
+	if !sameTimes(times, want) {
+		t.Errorf("times: %+v", times)
+	}
+	days, err := ParseCheckpointDays("fri-mon", "days")
+	if err != nil || !reflect.DeepEqual(days, []int{0, 4, 5, 6}) {
+		t.Errorf("a wrapping range: %v %v", days, err)
+	}
+	days, err = ParseCheckpointDays("sat, sun", "days")
+	if err != nil || !reflect.DeepEqual(days, []int{5, 6}) {
+		t.Errorf("a list: %v %v", days, err)
+	}
+	w, err := ParseWeeklyMoment("sun 19:00", "weekly_report")
+	if err != nil || w.Day != 6 || w.Time != (TimeOfDay{Hour: 19}) {
+		t.Errorf("weekly: %+v %v", w, err)
+	}
+	if got := (TimeOfDay{Hour: 12, Minute: 30}).Label(); got != "12h30" {
+		t.Errorf("label: %q", got)
+	}
+	if got := FormatCheckpointDays([]int{0, 1, 2, 3, 4}); got != "mon-fri" {
+		t.Errorf("days text: %q", got)
+	}
+	if got := FormatCheckpointDays([]int{5, 6}); got != "sat,sun" {
+		t.Errorf("days text list: %q", got)
+	}
+}
+
+func TestCheckpointUnreadableValuesAreRefused(t *testing.T) {
+	if _, err := ParseCheckpointTimes("25:00", "times"); err == nil {
+		t.Error("25:00 was accepted")
+	}
+	if _, err := ParseCheckpointTimes("", "times"); err == nil {
+		t.Error("empty times were accepted")
+	}
+	if _, err := ParseCheckpointDays("monday-xyz", "days"); err == nil {
+		t.Error("an unknown day was accepted")
+	}
+	if _, err := ParseWeeklyMoment("friday", "weekly_report"); err == nil {
+		t.Error("a one-field weekly moment was accepted")
+	}
+}
+
+// persoTable is the PERSO fixture of the Python tests: one space, two accounts.
+func persoTable(t *testing.T) *ScheduleTable {
+	t.Helper()
+	f := mustParseINI(t, `
+[espace.personal]
+checkpoint_times = 19:00
+checkpoint_days = mon-sun
+checkpoint_weekly_review = sun 19:00
+[compte.nadia-gmail]
+espace = personal
+[compte.marc-pro]
+checkpoint_times = 12:30
+`)
+	table, err := ReadScheduleTable(f)
+	if err != nil {
+		t.Fatalf("read the schedule table: %v", err)
+	}
+	return table
+}
+
+func TestScopesAccountOverSpaceOverDefaults(t *testing.T) {
+	table := persoTable(t)
+	gmail := table.ResolveSchedule("nadia-gmail", "")
+	if !sameTimes(gmail.Times, []TimeOfDay{{Hour: 19}}) {
+		t.Errorf("account times follow its space: %+v", gmail.Times)
+	}
+	if !reflect.DeepEqual(gmail.Days, []int{0, 1, 2, 3, 4, 5, 6}) {
+		t.Errorf("space days: %v", gmail.Days)
+	}
+	if gmail.WeeklyReview != (WeeklyMoment{Day: 6, Time: TimeOfDay{Hour: 19}}) {
+		t.Errorf("space weekly review: %+v", gmail.WeeklyReview)
+	}
+	if gmail.WeeklyReport != (WeeklyMoment{Day: 4, Time: TimeOfDay{Hour: 17}}) {
+		t.Errorf("weekly report is inherited from the defaults: %+v", gmail.WeeklyReport)
+	}
+	if got := WeeklyOutOfSchedule(gmail); !reflect.DeepEqual(got, []string{"weekly_report"}) {
+		t.Errorf("a weekly moment outside the schedule never fires: %v", got)
+	}
+	pro := table.ResolveSchedule("marc-pro", "")
+	if !sameTimes(pro.Times, []TimeOfDay{{Hour: 12, Minute: 30}}) {
+		t.Errorf("account times win over the space: %+v", pro.Times)
+	}
+	unknown := table.ResolveSchedule("kofi-unknown", "")
+	if !reflect.DeepEqual(unknown, table.ResolveSchedule("", "")) {
+		t.Errorf("an unknown account falls back to the defaults")
+	}
+	scopes := table.Scopes()
+	if len(scopes) != 3 || scopes[0].Kind != "default" || scopes[1].Kind != "space" ||
+		scopes[1].Slug != "personal" || scopes[2].Kind != "account" || scopes[2].Slug != "marc-pro" {
+		t.Errorf("scopes: %+v", scopes)
+	}
+}
+
+func TestNoConfigurationIsTheBuiltInSchedule(t *testing.T) {
+	table, err := ReadScheduleTable(NewINI())
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	def := table.ResolveSchedule("", "")
+	want := DefaultSchedule()
+	if !reflect.DeepEqual(def, want) {
+		t.Errorf("defaults: %+v", def)
+	}
+	if table.FirstCheckpoint() != "8h" {
+		t.Errorf("first checkpoint: %q", table.FirstCheckpoint())
+	}
+	if got := FormatCheckpointDays(table.WorkingDays()); got != "mon-fri" {
+		t.Errorf("working days: %q", got)
+	}
+}
+
+func TestCheckpointDefaultSectionOverrides(t *testing.T) {
+	table, err := ReadScheduleTable(mustParseINI(t, "[checkpoints]\ntimes = 9h\ndays = sat,sun\n"))
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	def := table.ResolveSchedule("", "")
+	if !sameTimes(def.Times, []TimeOfDay{{Hour: 9}}) || !reflect.DeepEqual(def.Days, []int{5, 6}) {
+		t.Errorf("[checkpoints] over the built-ins: %+v", def)
+	}
+}
+
+func TestAMissedCheckpointIsCaughtUpOnce(t *testing.T) {
+	loc := paris(t)
+	h := DefaultSchedule()
+	must := map[string]string{
+		"2026-12-08T07:05:00Z": "8h",  // it just rang
+		"2026-12-08T09:30:00Z": "8h",  // 10:30 local, never considered
+		"2026-12-08T17:30:00Z": "17h", // 13h and 17h missed: the last one only
+		"2026-12-08T06:30:00Z": "",    // none due yet
+		"2026-12-12T09:30:00Z": "",    // a Saturday
+	}
+	for nowISO, want := range must {
+		now, err := ParseUTC(nowISO)
+		if err != nil {
+			t.Fatalf("parse %s: %v", nowISO, err)
+		}
+		if got := CheckpointToEmit(now, loc, h, nil); got != want {
+			t.Errorf("%s: got %q, want %q", nowISO, got, want)
+		}
+	}
+	now, _ := ParseUTC("2026-12-08T09:30:00Z")
+	if got := CheckpointToEmit(now, loc, h, []string{"8h"}); got != "" {
+		t.Errorf("already considered: %q", got)
+	}
+	now, _ = ParseUTC("2026-12-08T17:30:00Z")
+	if got := CheckpointToEmit(now, loc, h, []string{"8h"}); got != "17h" {
+		t.Errorf("catch-up covers only the latest: %q", got)
+	}
+	if got := CheckpointToEmit(now, loc, h, []string{"17h"}); got != "" {
+		t.Errorf("the latest considered: %q", got)
+	}
+}
+
+func TestAcceptCheckpoint(t *testing.T) {
+	table := persoTable(t)
+	cases := map[string]string{
+		"8h": "8h", "13h": "13h", "17h": "17h", "13:00": "13h",
+		"current": "courant", "": "courant", "courant": "courant",
+		"19:00": "19h", "12:30": "12h30",
+		"21:00": "", "noon": "",
+	}
+	for in, want := range cases {
+		if got := table.AcceptCheckpoint(in); got != want {
+			t.Errorf("AcceptCheckpoint(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestWeeklyMoments(t *testing.T) {
+	loc := paris(t)
+	h := DefaultSchedule()
+	now, _ := ParseUTC("2026-12-11T16:00:00Z") // a Friday 17:00 in Paris
+	if !IsWeeklyMoment("weekly_report", "17h", now, loc, h) {
+		t.Error("Friday 17:00 is the weekly report")
+	}
+	nowThu, _ := ParseUTC("2026-12-10T16:00:00Z")
+	if IsWeeklyMoment("weekly_report", "17h", nowThu, loc, h) {
+		t.Error("a Thursday is not")
+	}
+	if IsWeeklyMoment("weekly_review", "17h", now, loc, h) {
+		t.Error("17h is not the weekly review time")
+	}
+	table := persoTable(t)
+	nowSun, _ := ParseUTC("2026-12-13T18:00:00Z") // a Sunday 19:00 in Paris
+	if !IsWeeklyMoment("weekly_review", "19h", nowSun, loc, table.ResolveSchedule("nadia-gmail", "")) {
+		t.Error("the personal scope holds a Sunday review")
+	}
+	if got := table.NextWeeklyDate("weekly_review", nowSun, loc); got != "2026-12-13" {
+		t.Errorf("next review date, today included: %q", got)
+	}
+}
+
+func TestNextCheckpointsAcrossDaysAndZones(t *testing.T) {
+	loc := paris(t)
+	table := persoTable(t)
+	gmail := table.ResolveSchedule("nadia-gmail", "")
+	now, _ := ParseUTC("2026-12-11T18:30:00Z")
+	got := NextCheckpoints(now, loc, gmail, 2)
+	want := []string{"2026-12-12T19:00+01:00", "2026-12-13T19:00+01:00"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("next of the personal schedule: %v", got)
+	}
+	nowFri, _ := ParseUTC("2026-12-11T16:30:00Z")
+	got = NextCheckpoints(nowFri, loc, table.ResolveSchedule("", ""), 2)
+	want = []string{"2026-12-14T08:00+01:00", "2026-12-14T13:00+01:00"} // Friday 17:30 -> Monday
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("across the weekend: %v", got)
+	}
+}
+
+func TestCheckpointOfDayAtAScope(t *testing.T) {
+	table := persoTable(t)
+	gmail := table.ResolveSchedule("nadia-gmail", "")
+	now, _ := ParseUTC("2026-12-13T18:05:00Z")
+	if got := CheckpointOfDay(now, paris(t), scheduleToTimes(gmail), DefaultCheckpointToleranceMinutes); got != "19h" {
+		t.Errorf("a Sunday of the personal scope: %q", got)
+	}
+	ny, _ := LoadLocation("America/New_York")
+	if got := CheckpointOfDay(now, ny, scheduleToTimes(gmail), DefaultCheckpointToleranceMinutes); got != "" {
+		t.Errorf("13:05 in New York is no checkpoint: %q", got)
+	}
+	nowNY, _ := ParseUTC("2026-12-14T00:05:00Z")
+	if got := CheckpointOfDay(nowNY, ny, scheduleToTimes(gmail), DefaultCheckpointToleranceMinutes); got != "19h" {
+		t.Errorf("Sunday 19:05 in New York: %q", got)
+	}
+}

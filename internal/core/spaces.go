@@ -1,0 +1,350 @@
+// The relational ontology as the pure core sees it (ported from `assistant/noyau/espaces.py`): spaces and
+// accounts read from `[espace.<slug>]` and `[compte.<slug>]` of the configuration, fully backward
+// compatible with the single-connector shapes (`[connecteur] module`, `[connecteurs] actifs`), the
+// collection window, the canonical tool of a channel, the account an item came through, and the CLI
+// filters. Pure: a parsed configuration in, named values out.
+
+package core
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+// SpaceCategories is the closed list of space categories (`CATEGORIES_ESPACE`).
+var SpaceCategories = []string{"perso", "pro", "autre"}
+
+// SendModes is the closed list of send modes (`MODES_ENVOI`).
+var SendModes = []string{"brouillon", "direct"}
+
+// ToolsByProvider is the canonical tool names a provider answers (`OUTILS_PAR_PROVIDER`).
+var ToolsByProvider = map[string][]string{
+	"m365":  {"outlook", "teams", "outlook_cal"},
+	"gmail": {"gmail", "gcal"},
+}
+
+// Espace is one space of the configuration. HourStart, HourEnd and WeekdaysOnly are the space's own
+// window overrides: nil when the space says nothing and the general window holds.
+type Espace struct {
+	Slug         string
+	Name         string
+	Category     string
+	Active       bool
+	HourStart    *int
+	HourEnd      *int
+	WeekdaysOnly *bool
+}
+
+// Compte is one account of the configuration. Identity, CredFolder, Agendas and ChatsNotes are "" when
+// the account says nothing (the Python None).
+type Compte struct {
+	Slug       string
+	Space      string
+	Provider   string
+	Identity   string
+	SendMode   string
+	Active     bool
+	CredFolder string
+	Agendas    string
+	ChatsNotes string
+}
+
+// SpaceAccounts is the answer of ReadSpaces: the spaces (in file order, then any implicit one) and the
+// accounts (in file order).
+type SpaceAccounts struct {
+	Spaces   []Espace
+	Accounts []Compte
+}
+
+// intINIOpt reads an optional whole number: nil when the value is absent or blank, an error when it is
+// present but unreadable (`_int_ini_opt`).
+func intINIOpt(f *INIFile, section, key string) (*int, error) {
+	v := strings.TrimSpace(f.Opt(section, key))
+	if v == "" {
+		return nil, nil
+	}
+	n, err := parseINIInt(v)
+	if err != nil {
+		return nil, fmt.Errorf("[%s] %s: %w", section, key, err)
+	}
+	return &n, nil
+}
+
+// parseINIInt reads a whole number as the Python `int()` does on a trimmed string.
+func parseINIInt(v string) (int, error) {
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return 0, fmt.Errorf("%q is not a whole number", v)
+	}
+	return n, nil
+}
+
+// CollectionWindow is the general collection window (`fenetre`): the collection section's start and end
+// hours and working-days key, the defaults when the file says nothing.
+func CollectionWindow(f *INIFile) (start, end int, weekdaysOnly bool, err error) {
+	startOpt, err := intINIOpt(f, CollectSection, "heure_debut")
+	if err != nil {
+		return 0, 0, false, err
+	}
+	endOpt, err := intINIOpt(f, CollectSection, "heure_fin")
+	if err != nil {
+		return 0, 0, false, err
+	}
+	start, end = 8, 20
+	if startOpt != nil {
+		start = *startOpt
+	}
+	if endOpt != nil {
+		end = *endOpt
+	}
+	weekdaysOnly = BoolINI(f.Opt(CollectSection, "jours_ouvres_seulement"), true)
+	return start, end, weekdaysOnly, nil
+}
+
+// ToolFor derives the canonical tool name from a provider and a channel type (`outil_de`).
+func ToolFor(provider, channelType string) string {
+	p := strings.ToLower(strings.TrimSpace(provider))
+	t := strings.ToLower(strings.TrimSpace(channelType))
+	switch p {
+	case "gmail":
+		if t == "agenda" {
+			return "gcal"
+		}
+		return "gmail"
+	case "m365":
+		switch t {
+		case "conversation_mail":
+			return "outlook"
+		case "agenda":
+			return "outlook_cal"
+		default:
+			return "teams"
+		}
+	default:
+		if p != "" {
+			return p
+		}
+		return "autre"
+	}
+}
+
+// capitalize answers the slug with its first rune upper-cased (`str.capitalize`), the shape of an
+// implicit space's name.
+func capitalize(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// defaultSpace is the implicit space of an account whose space is not declared.
+func defaultSpace(slug string) Espace {
+	return Espace{Slug: slug, Name: capitalize(slug), Category: "pro", Active: true}
+}
+
+// ReadSpaces extracts the spaces and accounts of a configuration (`lire_config`), fully backward
+// compatible: `[espace.*]`/`[compte.*]` sections win when any exists; otherwise a `defaut` space (pro)
+// holds one account per active provider of `[connecteurs] actifs` (or `[connecteur] module`).
+func ReadSpaces(f *INIFile) (SpaceAccounts, error) {
+	out := SpaceAccounts{}
+	espaces := map[string]int{} // slug -> index in out.Spaces
+	addSpace := func(e Espace) {
+		if _, seen := espaces[e.Slug]; !seen {
+			espaces[e.Slug] = len(out.Spaces)
+			out.Spaces = append(out.Spaces, e)
+		}
+	}
+
+	for _, section := range f.Sections() {
+		slug, ok := strings.CutPrefix(section, "espace.")
+		slug = strings.TrimSpace(slug)
+		if !ok || slug == "" {
+			continue
+		}
+		cat := strings.ToLower(strings.TrimSpace(orDefault(f.Opt(section, "categorie"), "pro")))
+		if !containsString(SpaceCategories, cat) {
+			return out, fmt.Errorf("space %q: unknown category %q (expected one of %s)",
+				slug, cat, strings.Join(SpaceCategories, "|"))
+		}
+		e := Espace{
+			Slug:     slug,
+			Name:     orDefault(strings.TrimSpace(f.Opt(section, "nom")), slug),
+			Category: cat,
+			Active:   BoolINI(f.Opt(section, "actif"), true),
+		}
+		var err error
+		if e.HourStart, err = intINIOpt(f, section, "heure_debut"); err != nil {
+			return out, err
+		}
+		if e.HourEnd, err = intINIOpt(f, section, "heure_fin"); err != nil {
+			return out, err
+		}
+		if jo := strings.TrimSpace(f.Opt(section, "jours_ouvres_seulement")); jo != "" {
+			b := BoolINI(jo, true)
+			e.WeekdaysOnly = &b
+		}
+		addSpace(e)
+	}
+
+	for _, section := range f.Sections() {
+		slug, ok := strings.CutPrefix(section, "compte.")
+		slug = strings.TrimSpace(slug)
+		if !ok || slug == "" {
+			continue
+		}
+		espSlug := orDefault(strings.TrimSpace(f.Opt(section, "espace")), "defaut")
+		if _, seen := espaces[espSlug]; !seen {
+			addSpace(defaultSpace(espSlug))
+		}
+		provider := strings.TrimSpace(orDefault(f.Opt(section, "provider"), "m365"))
+		sendDefault := "brouillon"
+		if provider == "m365" {
+			sendDefault = "direct"
+		}
+		sendMode := strings.ToLower(orDefault(strings.TrimSpace(f.Opt(section, "envoi_mode")), sendDefault))
+		if !containsString(SendModes, sendMode) {
+			return out, fmt.Errorf("account %q: unknown send mode %q (expected one of %s)",
+				slug, sendMode, strings.Join(SendModes, "|"))
+		}
+		out.Accounts = append(out.Accounts, Compte{
+			Slug:       slug,
+			Space:      espSlug,
+			Provider:   provider,
+			Identity:   strings.TrimSpace(f.Opt(section, "identifiant")),
+			SendMode:   sendMode,
+			Active:     BoolINI(f.Opt(section, "actif"), true),
+			CredFolder: strings.TrimSpace(f.Opt(section, "dossier")),
+			Agendas:    strings.TrimSpace(f.Opt(section, "agendas")),
+			ChatsNotes: strings.TrimSpace(f.Opt(section, "chats_notes")),
+		})
+	}
+
+	if len(out.Accounts) == 0 {
+		if _, seen := espaces["defaut"]; !seen {
+			addSpace(Espace{Slug: "defaut", Name: "Default", Category: "pro", Active: true})
+		}
+		actifsCSV := strings.TrimSpace(f.Opt("connecteurs", "actifs"))
+		providers := []string{}
+		if actifsCSV != "" {
+			for _, p := range strings.Split(actifsCSV, ",") {
+				if p = strings.TrimSpace(p); p != "" {
+					providers = append(providers, p)
+				}
+			}
+		} else {
+			providers = append(providers, strings.TrimSpace(orDefault(f.Opt("connecteur", "module"), "m365")))
+		}
+		seen := map[string]bool{}
+		for _, prov := range providers {
+			if seen[prov] {
+				continue
+			}
+			seen[prov] = true
+			c := Compte{
+				Slug: prov, Space: "defaut", Provider: prov, Active: true,
+				SendMode: "brouillon",
+			}
+			switch prov {
+			case "m365":
+				c.SendMode = "direct"
+			case "gmail":
+				c.Agendas = orDefault(f.Opt("gmail", "agendas"), "*")
+			}
+			out.Accounts = append(out.Accounts, c)
+		}
+	}
+	return out, nil
+}
+
+// orDefault answers v when it is not blank, def otherwise.
+func orDefault(v, def string) string {
+	if strings.TrimSpace(v) != "" {
+		return v
+	}
+	return def
+}
+
+// containsString reports whether the list holds the value.
+func containsString(list []string, v string) bool {
+	for _, s := range list {
+		if s == v {
+			return true
+		}
+	}
+	return false
+}
+
+// AccountFor is the configured account an item of this provider came through (`compte_vise`, visum#159):
+// the one of this slug, else the only one of the provider; nil when nothing says (no account, or several
+// of the provider and no slug).
+func AccountFor(accounts []Compte, provider, slug string) *Compte {
+	var ofProvider []*Compte
+	for i := range accounts {
+		if accounts[i].Provider == provider {
+			ofProvider = append(ofProvider, &accounts[i])
+		}
+	}
+	for _, c := range ofProvider {
+		if c.Slug == slug {
+			return c
+		}
+	}
+	if len(ofProvider) == 1 {
+		return ofProvider[0]
+	}
+	return nil
+}
+
+// AccountFilter is the CLI filters of the account selection (`filtrer_comptes`): each empty filter holds
+// for every account.
+type AccountFilter struct {
+	Space     string
+	Category  string
+	Account   string
+	Tool      string
+	Connector string
+}
+
+// FilterAccounts filters accounts by the CLI options (`filtrer_comptes`): only the active ones by default,
+// each non-empty filter must hold. SpacesBySlug is the spaces as ReadSpaces returned them.
+func FilterAccounts(accounts []Compte, spacesBySlug map[string]Espace, filter AccountFilter, activeOnly bool) []Compte {
+	fSpace := strings.ToLower(strings.TrimSpace(filter.Space))
+	fCat := strings.ToLower(strings.TrimSpace(filter.Category))
+	fCpt := strings.ToLower(strings.TrimSpace(filter.Account))
+	fTool := strings.ToLower(strings.TrimSpace(filter.Tool))
+	fCon := strings.ToLower(strings.TrimSpace(filter.Connector))
+	out := []Compte{}
+	for _, c := range accounts {
+		esp, known := spacesBySlug[c.Space]
+		if !known {
+			esp = Espace{Slug: c.Space, Category: "pro", Active: true}
+		}
+		if activeOnly && (!c.Active || !esp.Active) {
+			continue
+		}
+		if fSpace != "" && !strings.EqualFold(c.Space, fSpace) && !strings.EqualFold(esp.Name, fSpace) {
+			continue
+		}
+		if fCat != "" && !strings.EqualFold(esp.Category, fCat) {
+			continue
+		}
+		if fCpt != "" && !strings.EqualFold(c.Slug, fCpt) && !strings.EqualFold(c.Identity, fCpt) {
+			continue
+		}
+		if fCon != "" && !strings.EqualFold(c.Provider, fCon) && !strings.EqualFold(c.Slug, fCon) {
+			continue
+		}
+		if fTool != "" {
+			tools, known := ToolsByProvider[strings.ToLower(c.Provider)]
+			if !known {
+				tools = []string{strings.ToLower(c.Provider)}
+			}
+			if !containsString(tools, fTool) {
+				continue
+			}
+		}
+		out = append(out, c)
+	}
+	return out
+}
