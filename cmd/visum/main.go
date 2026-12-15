@@ -13,7 +13,7 @@ import (
 )
 
 // version is the one of the Python package, which this binary is released with (pyproject.toml).
-const version = "0.21.0"
+const version = "0.22.0rc1"
 
 // The exit codes of the CLI contract, and the one of a message that could not be written.
 const (
