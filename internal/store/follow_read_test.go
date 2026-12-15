@@ -29,6 +29,9 @@ func TestFollowListActiveAndAll(t *testing.T) {
 	insertFollow(1, "sender", Field{Name: "personne_id", Value: int64(1)})
 	insertFollow(2, "conversation", Field{Name: "canal_id", Value: int64(10)},
 		Field{Name: "valide_au", Value: "2026-11-10T08:00:00Z"})
+	// The legacy urgency table is read-only since migration 30; this in-memory fixture only
+	// seeds the row the follow rule points to, so its insert trigger comes off first.
+	execState(t, db, "DROP TRIGGER IF EXISTS regle_urgence_lecture_seule_insert")
 	insertRow(t, db, "regle_urgence",
 		Field{Name: "id", Value: int64(9)}, Field{Name: "type", Value: "personne"},
 		Field{Name: "motif", Value: "fixture"}, Field{Name: "valide_du", Value: "2026-10-01T08:00:00Z"})

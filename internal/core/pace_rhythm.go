@@ -76,7 +76,7 @@ func PaceForChannel(paces []WakePace, m FollowMessageFeatures) *WakePace {
 	return best
 }
 
-var paceMinutesPattern = regexp.MustCompile(`^(?:(\d{1,2})h(\d{2})?)|(?:(\d{1,3})\s*m(?:in)?)$`)
+var paceMinutesPattern = regexp.MustCompile(`^(?:(\d{1,2})h(\d{2})?|(\d{1,3})\s*m(?:in)?)$`)
 
 // ParsePaceMinutes reads a shortest time between wake-ups (`minutes_rythme`): "2h", "90m", "1h30",
 // "45min". An unreadable text, or minutes outside the bounds, is refused.

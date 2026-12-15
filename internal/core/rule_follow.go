@@ -115,7 +115,9 @@ func FollowRuleTouches(rule FollowRule, m FollowMessageFeatures) bool {
 			return false
 		}
 		domain, ok := FollowDomainOf(m.AuthorMail)
-		return ok && domain == strings.TrimSpace(strings.ToLower(rule.Target))
+		target := strings.TrimSpace(strings.ToLower(rule.Target))
+		target = strings.TrimSpace(strings.TrimLeft(target, "@"))
+		return ok && domain == target
 	case "team":
 		if rule.Target == "" {
 			return false
@@ -241,7 +243,7 @@ func ImplicitFollowRules(topicIDs []int64) []FollowRule {
 // rule it replaced. A loop in the links stops the walk.
 func FollowLineage(id int64, parents map[int64]int64) []int64 {
 	lineage := []int64{}
-	seen := map[int64]bool{}
+	seen := map[int64]bool{id: true}
 	current, ok := parents[id]
 	for ok && !seen[current] {
 		lineage = append(lineage, current)

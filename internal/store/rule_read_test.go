@@ -22,6 +22,9 @@ func seedRulesFixture(t *testing.T, db *DB) {
 		Field{Name: "id", Value: int64(1)}, Field{Name: "canal_fil", Value: int64(12)},
 		Field{Name: "canal_msg", Value: int64(34)}, Field{Name: "statut_verif", Value: "verifiee"},
 		Field{Name: "source", Value: "bridge"}, Field{Name: "dite_le", Value: "2026-11-01T09:00:00Z"})
+	// The legacy decision table is read-only since migration 37; this in-memory fixture only
+	// seeds the row a carried-over rule came from, so its insert trigger comes off first.
+	execState(t, db, "DROP TRIGGER IF EXISTS decision_lecture_seule_insert")
 	insertRow(t, db, "decision",
 		Field{Name: "id", Value: int64(3)}, Field{Name: "texte", Value: "Earlier decision words."},
 		Field{Name: "valide_du", Value: "2026-10-01T08:00:00Z"})

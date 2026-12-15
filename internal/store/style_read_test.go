@@ -37,14 +37,33 @@ func seedStyleFixture(t *testing.T, db *DB) {
 		Field{Name: "dite_le", Value: "2026-11-01T09:00:00Z"}, Field{Name: "statut_verif", Value: "verifiee"},
 		Field{Name: "source", Value: "notes"}, Field{Name: "citation", Value: "short answers"})
 	insertStyle := func(id int64, status string, extra ...Field) {
+		// A validated line must cite the owner's word (schema check): source stated by the
+		// owner, approval row 1 above. Extra fields win over these defaults on the same column.
+		source := "observe"
 		fields := []Field{
 			{Name: "id", Value: id}, {Name: "statut", Value: status},
-			{Name: "source", Value: "observe"}, {Name: "valide_du", Value: "2026-10-01T08:00:00Z"},
+			{Name: "source", Value: source}, {Name: "valide_du", Value: "2026-10-01T08:00:00Z"},
 			{Name: "tutoiement", Value: "tu"}, {Name: "registre", Value: "familier"},
 			{Name: "longueur", Value: "courte"}, {Name: "emojis", Value: "inconnu"},
 			{Name: "confiance", Value: "haute"},
 		}
-		insertRow(t, db, "style_titulaire", append(fields, extra...)...)
+		if status == "valide" {
+			fields[2] = Field{Name: "source", Value: "dit_titulaire"}
+			fields = append(fields, Field{Name: "parole_id", Value: int64(1)})
+		}
+		for _, candidate := range extra {
+			replaced := false
+			for i := range fields {
+				if fields[i].Name == candidate.Name {
+					fields[i] = candidate
+					replaced = true
+				}
+			}
+			if !replaced {
+				fields = append(fields, candidate)
+			}
+		}
+		insertRow(t, db, "style_titulaire", fields...)
 	}
 	// 1: older validated line for person 1, replaced by 5. 2: proposed for person 1.
 	insertStyle(1, "valide", Field{Name: "personne_id", Value: int64(1)})
