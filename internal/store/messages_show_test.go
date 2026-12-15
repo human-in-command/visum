@@ -62,7 +62,7 @@ func seedMessagesFixture(t *testing.T, db *DB) messagesFixture {
 	quoted := "Here is the signed copy.\n\nFrom: Nadia Essai\nSent: Monday 19 October 2026 09:12\nTo: Nadia Essai\nSubject: Renewal\n" + earlierBody
 	fx.mailMsg = insertMessage(fx.mailID, "mail-ref-1", "thread-fixture-1", "2026-10-19T09:12:00Z", "Renewal", quoted, 1, &author, nil)
 	fx.mailSecond = insertMessage(fx.mailID, "mail-ref-2", "thread-fixture-1", "2026-10-20T06:00:00Z", "Renewal",
-		"Thanks, contract secret-token: fixture-secret-value-never-printed inside.", 1, &author, nil)
+		"Thanks, contract secret: fixture-secret-value-never-printed inside.", 1, &author, nil)
 	execState(t, db, "INSERT INTO piece (message_id, nom, type, taille, genre) VALUES (?,?,?,?,?)",
 		fx.chatMsg, "scan.pdf", "application/pdf", 1200, "fichier")
 	execState(t, db, "INSERT INTO piece (message_id, nom, type, taille, genre) VALUES (?,?,?,?,?)",
