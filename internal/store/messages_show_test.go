@@ -77,8 +77,8 @@ func seedMessagesFixture(t *testing.T, db *DB) messagesFixture {
 		"INSERT INTO message_statut (message_id, statut, le, par, raison) VALUES (?,?,?,?,?)",
 		fx.chatMsg, "a_lire", "2026-10-20T08:05:00Z", "agent", "fixture") //nolint:misspell // stored status value, shared with Python
 	execState(t, db,
-		"INSERT INTO message_reaction (message_id, reaction, nom, emetteur, le) VALUES (?,?,?,?,?)",
-		fx.chatMsg, "thumbs_up", "Nadia Essai", "autrui", "2026-10-20T08:06:00Z") //nolint:misspell // stored sender value, shared with Python
+		"INSERT INTO message_reaction (message_id, reaction, compte_id, nom, emetteur, le, vu_le) VALUES (?,?,?,?,?,?,?)",
+		fx.chatMsg, "thumbs_up", "fixture-account", "Nadia Essai", "autrui", "2026-10-20T08:06:00Z", "2026-10-20T08:06:00Z") //nolint:misspell // stored sender value, shared with Python
 	insertMessage(fx.groupID, "group-ref-pending", nil, "2026-10-20T09:00:00Z", "Pending",
 		"A postponed group message.", 0, &author, `{"fixture":true}`)
 	return fx

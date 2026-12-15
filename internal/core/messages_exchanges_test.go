@@ -95,13 +95,14 @@ func TestCombineFilterAndLastExchanges(t *testing.T) {
 	author := []ExchangeCandidate{exchangeCand(1, 10, "2026-10-20T08:00:00Z", "", false)}
 	direct := []ExchangeCandidate{exchangeCand(2, 11, "2026-10-20T09:00:00Z", "titulaire", true)} //nolint:misspell // stored sender value, shared with Python
 	direct[0].ChannelType = "chat_1a1"                                                            //nolint:misspell // stored channel type, shared with Python
+	// Excluding an automated author's own messages drops only hers: the direct owner reply stands.
 	combined := CombineExchanges(author, direct, nil, true, 24)
-	if len(combined) != 2 || combined[0].ID != 1 || combined[1].ID != 2 {
-		t.Fatalf("an automated person's own messages are set aside only when asked: %+v", combined)
+	if len(combined) != 1 || combined[0].ID != 2 {
+		t.Fatalf("an automated person's own messages are set aside when asked: %+v", combined)
 	}
 	withoutAuto := CombineExchanges(author, direct, nil, false, 24)
-	if len(withoutAuto) != 2 {
-		t.Fatalf("kept when not asked: %+v", withoutAuto)
+	if len(withoutAuto) != 2 || withoutAuto[0].ID != 1 || withoutAuto[1].ID != 2 {
+		t.Fatalf("kept when not asked, oldest first: %+v", withoutAuto)
 	}
 	selfAuthor := ExchangeCandidate{ID: 5, ChannelID: 10, ChannelType: "chat_groupe", ReceivedAt: "2026-10-20T07:00:00Z"} //nolint:misspell // stored channel type, shared with Python
 	dropped := CombineExchanges([]ExchangeCandidate{selfAuthor}, nil, nil, true, 24)

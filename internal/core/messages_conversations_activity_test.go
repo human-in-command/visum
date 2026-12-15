@@ -156,15 +156,17 @@ func TestSelectActivityPreviewAndAfterOpen(t *testing.T) {
 		PersonIDs: []int64{7}, ChannelID: &current, SinceISO: &since,
 		Mode: ActivityModeAfterOpen, MaxOpenID: &maxOpen, Seen: []string{"msg:3"},
 	})
-	if len(after) != 0 {
+	// After opening, the reference keeps an unseen message received after the bound OR past the
+	// snapshot id: the seen one (past the snapshot) is skipped, the unseen received one stands.
+	if len(after) != 1 || after[0].ID != 2 {
 		t.Fatalf("seen after opening are skipped: %+v", after)
 	}
 	after = SelectActivity(candidates, ActivitySelection{
 		PersonIDs: []int64{7}, ChannelID: &current, SinceISO: &since,
 		Mode: ActivityModeAfterOpen, MaxOpenID: &maxOpen,
 	})
-	if len(after) != 1 || after[0].ID != 3 || len(after[0].Reasons) != 1 {
-		t.Fatalf("after opening, past the snapshot: %+v", after)
+	if len(after) != 2 || after[0].ID != 2 || after[1].ID != 3 || len(after[0].Reasons) != 1 {
+		t.Fatalf("after opening, oldest first: %+v", after)
 	}
 	block := PreviewActivity(preview, 1, func(string) string { return "2026-10-20T12:00+02:00" }, func(id int64) string {
 		return "visum message show 3"
