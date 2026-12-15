@@ -9,7 +9,7 @@ import (
 )
 
 func TestParseLeafReadsGlobalsAfterTheCommand(t *testing.T) {
-	before, invalid := parseBeforeGlobals([]string{"--json", "--db", "before.db", "--as", "owner"}, 4)
+	before, invalid := parseBeforeGlobals([]string{"--json", "--db", "before.db", "--as", "owner"}, 5)
 	if invalid != "" || !before.json || before.db != "before.db" || before.actor != "titulaire" {
 		t.Fatalf("before globals: %+v invalid %q", before, invalid)
 	}
