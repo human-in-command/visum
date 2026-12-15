@@ -3,6 +3,7 @@
 // UTC ISO string. This file owns the database, the transactions and the settings; the versioned rows,
 // the state journals and the cursors live in depot_ops.go.
 
+//nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
 import (
