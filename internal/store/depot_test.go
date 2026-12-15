@@ -390,7 +390,8 @@ func TestListCutoffCountsAndWarnsWhenCut(t *testing.T) {
 	ctx := context.Background()
 	for i := 0; i < 5; i++ {
 		if _, err := db.Insert(ctx, "personne", "code", 0, false,
-			Field{Name: "slug", Value: fmt.Sprintf("acc-%d", i)}); err != nil {
+			Field{Name: "slug", Value: fmt.Sprintf("acc-%d", i)},
+			Field{Name: "nom", Value: fmt.Sprintf("name-%d", i)}); err != nil {
 			t.Fatalf("insert: %v", err)
 		}
 	}
