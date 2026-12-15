@@ -68,35 +68,35 @@ func (d *DB) summarizeMessages(ctx context.Context, rows []map[string]any, opts 
 	if err != nil {
 		return nil, err
 	}
-	if rulesErr != nil {
-		return out, nil
-	}
-	for i, row := range rows {
-		var channelID *int64
-		if id, ok := mapInt(row, "canal_id"); ok {
-			channelID = &id
-		}
-		channelType := textPtr(row, "canal_type")
-		var topicID *int64
-		if rowString(row, "sujet_source") == "explicite" { //nolint:misspell // stored topic source, shared with Python
-			topicID = intPtr(row, "sujet_id")
-		}
-		interlocutors := []core.SendInterlocutor{}
-		if authorID, ok := mapInt(row, "auteur_personne_id"); ok && authorID != 0 {
-			pid := authorID
-			interlocutors = append(interlocutors, core.SendInterlocutor{PersonID: &pid, Groups: groupsByPerson[authorID]})
-		}
-		mode := core.ResolveSendMode(rules, core.SendContext{
-			ChannelID: channelID, ChannelType: channelType, TopicID: topicID, Interlocutors: interlocutors,
-		}, defMark)
-		if mode.Send == core.SendAuto && channelType != nil && *channelType != core.ChannelNotes && *channelType != core.ChannelAgenda {
-			if mode.WithoutTopic {
-				mode = core.OnOwnerAgreement(mode, core.AutoObstacleNoTopic, nil)
-			} else {
-				mode.Explanation = append(mode.Explanation, core.AutoConditionsNote)
+	// A matrix that cannot be read leaves the modes empty: a comfort of reading, never a failure.
+	if rulesErr == nil {
+		for i, row := range rows {
+			var channelID *int64
+			if id, ok := mapInt(row, "canal_id"); ok {
+				channelID = &id
 			}
+			channelType := textPtr(row, "canal_type")
+			var topicID *int64
+			if rowString(row, "sujet_source") == "explicite" { //nolint:misspell // stored topic source, shared with Python
+				topicID = intPtr(row, "sujet_id")
+			}
+			interlocutors := []core.SendInterlocutor{}
+			if authorID, ok := mapInt(row, "auteur_personne_id"); ok && authorID != 0 {
+				pid := authorID
+				interlocutors = append(interlocutors, core.SendInterlocutor{PersonID: &pid, Groups: groupsByPerson[authorID]})
+			}
+			mode := core.ResolveSendMode(rules, core.SendContext{
+				ChannelID: channelID, ChannelType: channelType, TopicID: topicID, Interlocutors: interlocutors,
+			}, defMark)
+			if mode.Send == core.SendAuto && channelType != nil && *channelType != core.ChannelNotes && *channelType != core.ChannelAgenda {
+				if mode.WithoutTopic {
+					mode = core.OnOwnerAgreement(mode, core.AutoObstacleNoTopic, nil)
+				} else {
+					mode.Explanation = append(mode.Explanation, core.AutoConditionsNote)
+				}
+			}
+			out[i].Mode = &mode
 		}
-		out[i].Mode = &mode
 	}
 	return out, nil
 }

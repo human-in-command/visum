@@ -160,7 +160,7 @@ func CloseNames(text string, names []string) []string {
 // nameWordRuns splits a folded name into its word runs.
 func nameWordRuns(text string) []string {
 	return strings.FieldsFunc(text, func(r rune) bool {
-		return !(r == '_' || (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9'))
+		return r != '_' && (r < 'a' || r > 'z') && (r < '0' || r > '9')
 	})
 }
 

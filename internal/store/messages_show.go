@@ -442,7 +442,7 @@ func (d *DB) messageEchoOf(ctx context.Context, c *sql.Conn, row map[string]any)
 	}
 	from, to, err := core.EchoWindow(rowString(row, "recu_le"))
 	if err != nil {
-		return nil, nil
+		return nil, fmt.Errorf("read the echo window of message %d: %w", mustInt(row, "id"), err)
 	}
 	args := []any{}
 	for _, channelType := range types {

@@ -1,5 +1,5 @@
-// The applicable-mandate filter of the message context (ported from `_mandats_applicables` of
-// `assistant/services_etat.py`), pure: the matrix rules that aim at this channel, this type, these
+// The applicable-mandate filter of the message context (ported from the
+// applicable-mandates helper of `assistant/services_etat.py`), pure: the matrix rules that aim at this channel, this type, these
 // people (or their groups) or this topic — plus the pure system defaults, which aim everywhere. It
 // lists what applies; it resolves nothing and decides no send.
 
