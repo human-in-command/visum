@@ -21,12 +21,12 @@ func seedContextFixture(t *testing.T, db *DB) messagesFixture {
 			"VALUES (?,?,?,?,?,?,?,?,?)",
 		fx.chatID, "chat-ref-owner", "Owner Fixture", 1, "titulaire", "2026-10-20T08:30:00Z", "Renewal",
 		"I will renew it tomorrow.", "envoye") //nolint:misspell // stored sender and status values, shared with Python
-	ownerMail := scalar(t, db, "SELECT MAX(id) FROM message")
 	execState(t, db,
 		"INSERT INTO message (canal_id, ref_message, auteur_nom, de_titulaire, emetteur, recu_le, objet, corps_texte, statut) "+
 			"VALUES (?,?,?,?,?,?,?,?,?)",
 		fx.mailID, "mail-ref-owner", "Owner Fixture", 1, "titulaire", "2026-10-19T10:00:00Z", "Renewal",
 		"The signed copy is attached.", "envoye") //nolint:misspell // stored sender and status values, shared with Python
+	ownerMail := scalar(t, db, "SELECT MAX(id) FROM message")
 	execState(t, db,
 		"INSERT INTO message_destinataire (message_id, nom, mail, role, personne_id) VALUES (?,?,?,?,?)",
 		ownerMail, "Nadia Essai", "nadia@fixture.test", "to", int64(31))
