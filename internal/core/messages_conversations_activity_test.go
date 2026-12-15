@@ -1,0 +1,242 @@
+// Pure unit tests of the conversation grouping and the cross-channel freshness: sections and leaders,
+// working days, the last-word list, strict id matching (never a name), the two selection modes, and the
+// collection staleness report.
+package core
+
+import (
+	"strings"
+	"testing"
+)
+
+func convPair(id, channel int64, state, cause, received string) ConversationPair {
+	ch := channel
+	return ConversationPair{
+		Message: ConversationMessage{ID: id, ChannelID: &ch, ReceivedAt: received, Urgency: "aucune"}, //nolint:misspell // stored urgency value, shared with Python
+		State:   state, Cause: cause,
+	}
+}
+
+func TestConversationSectionAndGrouping(t *testing.T) {
+	if ConversationSectionOf(StateToHandle, []string{"first_contact"}) != ConversationSectionFirstContacts {
+		t.Fatal("all first contacts make the first-contacts section")
+	}
+	if ConversationSectionOf(StateToHandle, []string{"first_contact", "other"}) != ConversationSectionToHandle {
+		t.Fatal("a mixed cause stays in to-handle")
+	}
+	if ConversationSectionOf(StateClosed, nil) != "" {
+		t.Fatal("closed has no section")
+	}
+	covered := int64(90)
+	pairs := []ConversationPair{
+		convPair(1, 10, StateToHandle, "first_contact", "2026-10-20T08:00:00Z"),
+		convPair(2, 10, StateToConfirm, "", "2026-10-20T09:00:00Z"),
+		convPair(3, 20, StateToRead, "", "2026-10-20T07:00:00Z"),
+		convPair(4, 20, StateClosed, "", "2026-10-20T06:00:00Z"),
+	}
+	pairs[1].CoveredBy = &covered
+	entries := GroupConversations(pairs, map[int64]ConversationChannel{
+		10: {Type: "chat_1a1"}, //nolint:misspell // stored channel type, shared with Python
+	})
+	if len(entries) != 2 {
+		t.Fatalf("one entry per conversation: %+v", entries)
+	}
+	first := entries[0]
+	if first.Section != ConversationSectionFirstContacts || first.State != StateToHandle || first.Messages != 1 {
+		t.Fatalf("the leading entry: %+v", first)
+	}
+	if len(first.ToConfirmIDs) != 1 || first.CoveredByReply == nil || *first.CoveredByReply != 90 {
+		t.Fatalf("a covered confirmation is kept, not dropped: %+v", first)
+	}
+	counts := ConversationSectionCounts(entries)
+	if counts[ConversationSectionFirstContacts] != 1 || counts[ConversationSectionToRead] != 1 {
+		t.Fatalf("counts: %v", counts)
+	}
+	bySection := ConversationsBySection(entries, false)
+	if _, hidden := bySection[ConversationSectionHandled]; hidden {
+		t.Fatal("handled stays hidden without all")
+	}
+}
+
+func TestWorkingDaysBetweenAcrossAWeekend(t *testing.T) {
+	loc, err := LoadLocation("Europe/Paris")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Friday 2026-10-16 to Monday 2026-10-19: only Monday counts.
+	days, err := WorkingDaysBetween("2026-10-16T10:00:00Z", "2026-10-19T10:00:00Z", loc)
+	if err != nil || days != 1 {
+		t.Fatalf("friday to monday: %d %v", days, err)
+	}
+	back, err := WorkingDaysBetween("2026-10-19T10:00:00Z", "2026-10-16T10:00:00Z", loc)
+	if err != nil || back != -1 {
+		t.Fatalf("negative the other way: %d %v", back, err)
+	}
+	same, err := WorkingDaysBetween("2026-10-19T08:00:00Z", "2026-10-19T20:00:00Z", loc)
+	if err != nil || same != 0 {
+		t.Fatalf("same day: %d %v", same, err)
+	}
+}
+
+func TestLastWordEntriesSkipMeetingAnswersAndOldOnes(t *testing.T) {
+	loc, err := LoadLocation("Europe/Paris")
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := "titulaire" //nolint:misspell // stored sender value, shared with Python
+	agent := "assistant" //nolint:misspell // stored sender value, shared with Python
+	old := "2026-09-01T08:00:00Z"
+	recent := "2026-10-19T08:00:00Z"
+	last := []LastWordInput{
+		{ChannelID: 1, Sender: &owner, ReceivedAt: &recent, ChannelType: "chat_1a1"},                           //nolint:misspell // stored channel type, shared with Python
+		{ChannelID: 2, Sender: &agent, ReceivedAt: &recent, ChannelType: "chat_groupe", MeetingResponse: true}, //nolint:misspell // stored channel type, shared with Python
+		{ChannelID: 3, Sender: &owner, ReceivedAt: &old, ChannelType: "chat_1a1"},                              //nolint:misspell // stored channel type, shared with Python
+		{ChannelID: 4, Sender: &owner, ReceivedAt: &recent, ChannelType: "notes"},                              //nolint:misspell // stored channel type, shared with Python
+	}
+	entries := LastWordEntries(last, "2026-10-01T00:00:00Z", "2026-10-20T10:00:00Z", loc, nil)
+	if len(entries) != 1 || entries[0].Conversation != 1 || entries[0].LastWord != "owner" {
+		t.Fatalf("only the recent owner last word: %+v", entries)
+	}
+	unit, n, err := ElapsedParts("2026-10-20T09:30:00Z", "2026-10-20T10:00:00Z")
+	if err != nil || unit != "min" || n != 30 {
+		t.Fatalf("elapsed: %s %d %v", unit, n, err)
+	}
+}
+
+func activityCand(id int64, received string) ActivityCandidate {
+	channel := int64(10)
+	author := int64(7)
+	c := ActivityCandidate{
+		ID: id, ChannelID: &channel, ChannelType: "chat_groupe", ReceivedAt: received, //nolint:misspell // stored channel type, shared with Python
+		AuthorPersonID: &author, AuthorLabel: "Nadia Essai",
+	}
+	return c
+}
+
+func TestActivityMatchingIsStrictIDOnly(t *testing.T) {
+	c := activityCand(1, "2026-10-20T09:00:00Z")
+	current := int64(99)
+	reasons := MatchReasons(c, []int64{7}, nil, &current, nil)
+	if len(reasons) != 1 || reasons[0] != ActivityReasonSamePerson {
+		t.Fatalf("same person on another channel: %v", reasons)
+	}
+	sameChannel := MatchReasons(c, []int64{7}, nil, c.ChannelID, nil)
+	if len(sameChannel) != 0 {
+		t.Fatalf("the current channel is not cross-channel: %v", sameChannel)
+	}
+	topic := int64(42)
+	c.TopicID = &topic
+	if got := MatchReasons(c, nil, []int64{42}, &current, nil); len(got) != 1 || got[0] != ActivityReasonSameTopic {
+		t.Fatalf("same topic anywhere: %v", got)
+	}
+	notes := c
+	notes.ChannelType = "notes" //nolint:misspell // stored channel type, shared with Python
+	if got := MatchReasons(notes, []int64{7}, []int64{42}, &current, nil); len(got) != 0 {
+		t.Fatalf("notes never match: %v", got)
+	}
+	ownerExcluded := MatchReasons(c, []int64{8}, nil, &current, []int64{8})
+	if len(ownerExcluded) != 0 {
+		t.Fatalf("owner ids are removed from the person ids: %v", ownerExcluded)
+	}
+}
+
+func TestSelectActivityPreviewAndAfterOpen(t *testing.T) {
+	current := int64(99)
+	since := "2026-10-20T08:00:00Z"
+	candidates := []ActivityCandidate{
+		activityCand(1, "2026-10-20T07:00:00Z"),
+		activityCand(2, "2026-10-20T09:00:00Z"),
+		activityCand(3, "2026-10-20T10:00:00Z"),
+	}
+	preview := SelectActivity(candidates, ActivitySelection{PersonIDs: []int64{7}, ChannelID: &current, SinceISO: &since, Mode: ActivityModePreview})
+	if len(preview) != 2 || preview[0].ID != 3 || preview[1].ID != 2 {
+		t.Fatalf("preview is newest first, strictly after: %+v", preview)
+	}
+	maxOpen := int64(2)
+	after := SelectActivity(candidates, ActivitySelection{
+		PersonIDs: []int64{7}, ChannelID: &current, SinceISO: &since,
+		Mode: ActivityModeAfterOpen, MaxOpenID: &maxOpen, Seen: []string{"msg:3"},
+	})
+	if len(after) != 0 {
+		t.Fatalf("seen after opening are skipped: %+v", after)
+	}
+	after = SelectActivity(candidates, ActivitySelection{
+		PersonIDs: []int64{7}, ChannelID: &current, SinceISO: &since,
+		Mode: ActivityModeAfterOpen, MaxOpenID: &maxOpen,
+	})
+	if len(after) != 1 || after[0].ID != 3 || len(after[0].Reasons) != 1 {
+		t.Fatalf("after opening, past the snapshot: %+v", after)
+	}
+	block := PreviewActivity(preview, 1, func(string) string { return "2026-10-20T12:00+02:00" }, func(id int64) string {
+		return "visum message show 3"
+	})
+	if block == nil || block.Total != 2 || block.Remaining != 1 || len(block.Messages) != 1 {
+		t.Fatalf("preview block cut: %+v", block)
+	}
+	if got := TrackingKey(nil, 5); got != "msg:5" {
+		t.Fatalf("tracking key: %q", got)
+	}
+}
+
+func TestCollectionFreshnessReport(t *testing.T) {
+	loc, err := LoadLocation("Europe/Paris")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fresh := "2026-10-20T09:30:00Z"
+	staleAt := "2026-10-20T07:00:00Z"
+	report := EvaluateCollectionFreshness([]CollectionPass{
+		{Connector: "zeta", FinishedAt: &fresh},
+		{Connector: "src1", FinishedAt: &staleAt},
+		{Connector: "mu"},
+	}, "2026-10-20T10:00:00Z", loc, 60)
+	if report == nil || len(report.Sources) != 2 {
+		t.Fatalf("stale and never-finished: %+v", report)
+	}
+	if !strings.Contains(report.Warning, "src1") || !strings.Contains(report.Warning, "mu") {
+		t.Fatalf("the warning names the sources: %q", report.Warning)
+	}
+	if got := EvaluateCollectionFreshness([]CollectionPass{{Connector: "zeta", FinishedAt: &fresh}}, "2026-10-20T10:00:00Z", loc, 60); got != nil {
+		t.Fatalf("fresh is silent: %+v", got)
+	}
+	start, err := RecentWindowStart("2026-10-20T10:00:00Z", 7)
+	if err != nil || start != "2026-10-13T10:00:00Z" {
+		t.Fatalf("recent window: %q %v", start, err)
+	}
+}
+
+func TestMailReadHelpers(t *testing.T) {
+	if normalized, ok := NormalizeMailAddress("  Nadia@Example.Test "); !ok || normalized != "nadia@example.test" {
+		t.Fatalf("normalized: %q %v", normalized, ok)
+	}
+	if _, ok := NormalizeMailAddress("not an address"); ok {
+		t.Fatal("an unreadable address is refused")
+	}
+	if domain, ok := MailDomain("a@sub.example.test"); !ok || domain != "sub.example.test" {
+		t.Fatalf("domain: %q %v", domain, ok)
+	}
+	alerts := DomainAlerts(MailRecipients{To: []string{"a@other.test"}, Cc: []string{"b@example.test"}}, "example.test")
+	if len(alerts) != 1 || alerts[0].Role != "to" {
+		t.Fatalf("outside the owner domain: %+v", alerts)
+	}
+	if got := ParseBlocklist("Blocked.Test, x@y.test; z.test"); len(got) != 3 {
+		t.Fatalf("blocklist parse: %v", got)
+	}
+	hits := BlocklistHits(MailRecipients{To: []string{"a@sub.blocked.test", "b@fine.test"}, Bcc: []string{"x@y.test"}}, []string{"@blocked.test", "x@y.test"})
+	if len(hits) != 2 {
+		t.Fatalf("domain and exact hits: %+v", hits)
+	}
+	if !AttachmentsToList(true, 0) || AttachmentsToList(true, 1) || AttachmentsToList(false, 0) {
+		t.Fatal("the not-listed signal")
+	}
+	query, err := FTSQuery("renewal; contract 2026")
+	if err != nil || query != `"renewal" "contract" "2026"` {
+		t.Fatalf("safe query: %q %v", query, err)
+	}
+	if _, err := FTSQuery("  ;;  "); err == nil {
+		t.Fatal("an empty query is refused")
+	}
+	cid := "img-1"
+	if !HasInlineMark(&cid) || HasInlineMark(nil) {
+		t.Fatal("the inline mark")
+	}
+}
