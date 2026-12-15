@@ -24,6 +24,10 @@ How a change moves from an issue to `main` and then to GitHub. External contribu
   - No contributor label: complex or architectural work, urgent items, or anything touching security, access control, outbound guardrails, or sensitive data (kept by maintainers).
   - Every labeled issue must be self-contained: state the problem, the exact files to look at, the expected result, and how to verify it.
   - Before taking back a labeled issue internally, verify that no external contributor has opened a pull request or volunteered to work on it, then remove the label. If someone is working on it, leave it to them.
+- **Issue assignment**:
+  - Before starting work on an issue, verify that nobody is assigned to it and no open pull request addresses it, then assign it to the repository maintainer account (`gh issue edit <n> --add-assignee @me`).
+  - Unassign it if work stops. When multiple internal agent sessions share the maintainer account, the project owner tracks which session owns each assigned issue.
+  - Never work on an issue assigned to an external contributor.
 
 ## Agentic Workflow: One Batch, One Worktree
 

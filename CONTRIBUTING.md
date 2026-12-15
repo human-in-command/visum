@@ -15,6 +15,10 @@ Visum follows the [Human in Command contribution guide](https://github.com/human
 - **Pre-1.0 policy**: no compatibility aliases — renames ship atomically with callers, docs, and tests.
 - **Security**: never report unfixed vulnerabilities in public issues or pull requests; see [SECURITY.md](SECURITY.md).
 
+**Want to take an issue?** Check first that nobody is assigned to it: we assign ourselves to the issues we work on. Then comment on it, and we will assign it to you for 14 days. Tell us if you need more time; otherwise we free it for someone else.
+
+You can also open a pull request directly on an issue nobody is assigned to. In that case, you take the risk that someone else is working on it at the same time, and the person assigned goes first.
+
 ## Quick Development Setup
 
 1. Clone the repository and check **Python 3.12+** and **Go 1.24+** (during the incremental Python-to-Go migration documented in [ADR 0002](docs/adr/0002-go-incremental-migration.md); end users installing Visum do not need Go):
