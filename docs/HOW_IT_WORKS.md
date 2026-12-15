@@ -158,7 +158,7 @@ Find any promise, past follow-up, or buried exchange from six months ago by exac
 ## Where it runs
 
 <p align="center">
-  <img src="assets/visum-architecture.png" alt="Your AI agent runs Visum. Visum and its SQLite file are on your machine; Visum reads Microsoft 365 and Gmail, and sends with your visa." width="100%">
+  <img src="assets/visum-architecture.png" alt="Your AI agent runs Visum. Visum and its SQLite file are on your machine; Visum reads Microsoft 365, Gmail and your phone (SMS, WhatsApp, Google Messages), and sends with your visa." width="100%">
 </p>
 
 - **Zero-Port, Zero-LLM Core**: no open TCP port, no background web server, no model weights inside the core, and zero third-party mail SaaS storing your inbox. Single standalone binary or pure Python 3.12+ standard library + SQLite (contributors working on the incremental Go migration in [ADR 0002](adr/0002-go-incremental-migration.md) need both Python 3.12+ and Go 1.24+; end users do not need Go).
