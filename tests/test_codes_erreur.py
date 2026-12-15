@@ -393,7 +393,7 @@ class TestSansAlias(unittest.TestCase):
         adr = RACINE / "docs" / "adr" / "0001-pre-1-0-no-compat-aliases.md"
         self.assertTrue(adr.is_file())
         for guide in ("engineering.md", "release.md"):
-            self.assertIn("docs/adr/0001-pre-1-0-no-compat-aliases.md",
+            self.assertIn("../adr/0001-pre-1-0-no-compat-aliases.md",
                           (RACINE / "docs" / "agents" / guide).read_text(encoding="utf-8"), guide)
 
 

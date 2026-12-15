@@ -120,7 +120,7 @@ class TestCommandesCitees(unittest.TestCase):
         """macOS LaunchAgents (argv list after `-m assistant`) and Windows tasks (`Args = "…"`): no launcher word in
         front of the command, so the pattern above does not see them."""
         vus, fautes = 0, []
-        for f in sorted((RACINE / "plateforme").glob("macos/*.plist")):
+        for f in sorted((RACINE / "deploy").glob("macos/*.plist")):
             chaines = re.findall(r"<string>([^<]*)</string>", f.read_text(encoding="utf-8"))
             if "assistant" in chaines and "-m" in chaines:
                 argv = chaines[chaines.index("assistant") + 1:]
@@ -128,7 +128,7 @@ class TestCommandesCitees(unittest.TestCase):
                 vus += 1
                 fautes += ["%s: %s" % (f.name, x) for x in self.arbre.verifier(" ".join(argv))]
                 self.assertTrue(argv and argv[0] in self.arbre.mots_en, (f.name, argv))
-        ps1 = RACINE / "plateforme" / "windows" / "installer.ps1"
+        ps1 = RACINE / "deploy" / "windows" / "installer.ps1"
         if ps1.is_file():
             for args in re.findall(r'Args = "([^"]*)"', ps1.read_text(encoding="utf-8")):
                 vus += 1

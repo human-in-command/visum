@@ -49,7 +49,7 @@ visum [--json] <object> <verb> [options]
 - `7` — authentication (token absent or expired: the owner reconnects with `visum connection`)
 - `8` — rate limit (`retry_after` when the service gave it)
 
-Every `error.code`, with its family, exit code and fix: [`ERRORS.md`](ERRORS.md) (generated from `assistant/erreurs.py`).
+Every `error.code`, with its family, exit code and fix: [`docs/reference/ERRORS.md`](ERRORS.md) (generated from `assistant/erreurs.py`).
 
 With `--json`, every command emits a uniform envelope:
 - Success: `{ok: true, command, local_time, data, warnings}`
