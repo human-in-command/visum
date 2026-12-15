@@ -363,7 +363,7 @@ class TestManifest(unittest.TestCase):
         self.assertTrue(enabled["json-unknown-command"].check_reason)
         self.assertTrue(enabled["json-no-command"].check_reason)
 
-    def test_epic_1_enables_setting_demo_and_delegated_state(self):
+    def test_epic_1_enables_setting_and_demo(self):
         epic1 = [s for s in scenarios.SCENARIOS if s.epic == 1]
         self.assertTrue(epic1)
         self.assertTrue(all(s.enabled for s in epic1))
@@ -378,8 +378,19 @@ class TestManifest(unittest.TestCase):
         self.assertEqual(by_id["setting-set-invalid"].expect_exit, 2)
         self.assertIsNone(by_id["demo"].fixture)
         self.assertFalse(by_id["demo"].check_db_schema)
-        self.assertEqual({s.fixture for s in epic1 if s.argv == ("--json", "state")}, set(fixtures.NAMES))
-        self.assertTrue(all(s.check_db_schema for s in epic1 if s.argv == ("--json", "state")))
+
+    def test_epic_2_enables_native_state_wakeup_and_checkpoint(self):
+        by_id = scenarios.by_id()
+        epic2_enabled = {s.id for s in scenarios.SCENARIOS if s.epic == 2 and s.enabled}
+        self.assertEqual({by_id["state-%s" % name].fixture for name in fixtures.NAMES}, set(fixtures.NAMES))
+        self.assertTrue(all(by_id["state-%s" % name].enabled and by_id["state-%s" % name].check_db_schema
+                            for name in fixtures.NAMES))
+        self.assertTrue(all(by_id["state-%s" % name].volatile_paths == ("$.data.write_audit.since",)
+                            for name in fixtures.NAMES))
+        for name in ("wakeup-list-v41_populated", "checkpoint-list-v41_populated"):
+            self.assertIn(name, epic2_enabled, name)
+            self.assertEqual(by_id[name].epic, 2, name)
+            self.assertEqual(by_id[name].expect_exit, 0, name)
 
     def test_the_commands_declared_ahead_are_disabled(self):
         ahead = [s for s in scenarios.SCENARIOS if not s.enabled]
@@ -402,7 +413,8 @@ class TestManifest(unittest.TestCase):
 
     def test_selection(self):
         self.assertEqual([s.id for s in scenarios.select(ids=["state-demo"])], ["state-demo"])
-        self.assertEqual(scenarios.select(epics=[2]), [])
+        self.assertEqual([s.id for s in scenarios.select(epics=[2])],
+                         [s.id for s in scenarios.SCENARIOS if s.epic == 2 and s.enabled])
         self.assertEqual(len(scenarios.select(epics=[2], only_enabled=False)),
                          len([s for s in scenarios.SCENARIOS if s.epic == 2]))
         self.assertEqual(len(scenarios.select(only_enabled=False)), len(scenarios.SCENARIOS))

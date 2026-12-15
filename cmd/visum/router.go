@@ -103,9 +103,12 @@ func isNegativeNumber(token string) bool {
 
 // leafSpec declares the value options one native command accepts after its verb.
 type leafSpec struct {
-	allowSpace bool
-	allowDir   bool
-	allowForce bool
+	allowSpace     bool
+	allowDir       bool
+	allowForce     bool
+	allowAll       bool
+	allowLimit     bool
+	allowFullRules bool
 }
 
 // leafParse is the reading of the tokens after a native command word.
@@ -117,6 +120,10 @@ type leafParse struct {
 	dir         string
 	dirSet      bool
 	force       bool
+	all         bool
+	limit       string
+	limitSet    bool
+	fullRules   bool
 	help        bool   // -h or --help stood in option position: the caller hands the line to Python
 	missingOpt  string // a value option left without its value ("--space", "--db", ...)
 	invalidAs   string // an --as value outside the closed list
@@ -143,7 +150,8 @@ func parseLeaf(tokens []string, before globalOpts, spec leafSpec) leafParse {
 			parsed.globals.json = true
 		case token == "--db" || token == "--as" ||
 			(spec.allowSpace && token == "--space") ||
-			(spec.allowDir && token == "--dir"):
+			(spec.allowDir && token == "--dir") ||
+			(spec.allowLimit && token == "--limit"):
 			value, consumed := optionValue(tokens, i)
 			if !consumed {
 				parsed.missingOpt = token
@@ -162,6 +170,13 @@ func parseLeaf(tokens []string, before globalOpts, spec leafSpec) leafParse {
 			parsed.dirSet = true
 		case spec.allowForce && token == "--force":
 			parsed.force = true
+		case spec.allowAll && token == "--all":
+			parsed.all = true
+		case spec.allowFullRules && token == "--full-rules":
+			parsed.fullRules = true
+		case spec.allowLimit && strings.HasPrefix(token, "--limit="):
+			parsed.limit = strings.TrimPrefix(token, "--limit=")
+			parsed.limitSet = true
 		case looksLikeOption(token):
 			parsed.unknown = append(parsed.unknown, token)
 		default:
@@ -192,6 +207,9 @@ func applyValueOption(parsed *leafParse, option, value string) {
 	case "--dir":
 		parsed.dir = value
 		parsed.dirSet = true
+	case "--limit":
+		parsed.limit = value
+		parsed.limitSet = true
 	}
 }
 
@@ -415,6 +433,105 @@ func exitFromRun(err error, stderr io.Writer) int {
 	}
 	_, _ = fmt.Fprintf(stderr, "visum: error: cannot start the Python implementation: %v\n", err)
 	return exitExternal
+}
+
+// groupVerb is the reading of the tokens between a group command word and its verb.
+type groupVerb struct {
+	verb       string
+	at         int // index of the verb in the tokens, -1 when there is none
+	globals    globalOpts
+	unknown    []string // option-like tokens before the verb the group does not accept
+	help       bool     // -h or --help stood before the verb: the caller hands the line to Python
+	missingOpt string   // a value option left without its value ("--db", "--as", ...)
+	invalidAs  string   // an --as value outside the closed list
+}
+
+// readGroupVerb reads up to the verb of a group command: global options stand there too, -h hands
+// the line to Python, and anything else option-like is collected for the caller to refuse.
+func readGroupVerb(rest []string, before globalOpts) groupVerb {
+	parsed := groupVerb{at: -1, globals: before}
+	afterDash := false
+	for i := 0; i < len(rest); i++ {
+		token := rest[i]
+		if !afterDash && token == "--" {
+			afterDash = true
+			continue
+		}
+		if !afterDash && (token == "-h" || token == "--help") {
+			parsed.help = true
+			return parsed
+		}
+		if !afterDash && isGroupGlobal(token) {
+			value, consumed, missing := groupGlobalValue(token, rest, i)
+			if missing != "" {
+				parsed.missingOpt = token
+				return parsed
+			}
+			if consumed {
+				i++
+			}
+			applyGroupGlobal(&parsed.globals, token, value)
+			if token == "--as" || strings.HasPrefix(token, "--as=") {
+				candidate := value
+				if strings.HasPrefix(token, "--as=") {
+					candidate = strings.TrimPrefix(token, "--as=")
+				}
+				if _, ok := actorByEnglish[candidate]; !ok {
+					parsed.invalidAs = candidate
+				}
+			}
+			continue
+		}
+		if !afterDash && looksLikeOption(token) {
+			parsed.unknown = append(parsed.unknown, token)
+			continue
+		}
+		parsed.verb = token
+		parsed.at = i
+		return parsed
+	}
+	return parsed
+}
+
+// isGroupGlobal reports whether token is a global option read before a verb.
+func isGroupGlobal(token string) bool {
+	switch token {
+	case "--json", "--db", "--as":
+		return true
+	}
+	return strings.HasPrefix(token, "--db=") || strings.HasPrefix(token, "--as=")
+}
+
+// groupGlobalValue reads the value of a global option before a verb.
+func groupGlobalValue(token string, tokens []string, i int) (string, bool, string) {
+	if strings.HasPrefix(token, "--db=") {
+		return strings.TrimPrefix(token, "--db="), false, ""
+	}
+	if strings.HasPrefix(token, "--as=") {
+		return strings.TrimPrefix(token, "--as="), false, ""
+	}
+	if token == "--json" {
+		return "", false, ""
+	}
+	value, ok := optionValue(tokens, i)
+	if !ok {
+		return "", false, token
+	}
+	return value, true, ""
+}
+
+// applyGroupGlobal records one global option read before a verb.
+func applyGroupGlobal(opts *globalOpts, token, value string) {
+	switch {
+	case token == "--json":
+		opts.json = true
+	case token == "--db" || strings.HasPrefix(token, "--db="):
+		opts.db = value
+	case token == "--as" || strings.HasPrefix(token, "--as="):
+		if internal, ok := actorByEnglish[value]; ok {
+			opts.actor = internal
+		}
+	}
 }
 
 // absolutePath is filepath.Abs, keeping the path as written when the working directory is unreadable.

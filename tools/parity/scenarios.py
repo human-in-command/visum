@@ -94,13 +94,23 @@ _EPIC_1 = (
              note="native Go creates trial/demo.db; --force accepts a folder without a trial database yet"),
 )
 
-# State (declared ahead for #296): enabled in epic 1 through delegation to Python by the pre-router.
+# State was delegated to Python in epic 1; native in Go since epic 2 (#382).
 _STATE = tuple(
-    Scenario("state-%s" % fixture, 1, True, ("--json", "state"), fixture=fixture, check_db_schema=True,
+    Scenario("state-%s" % fixture, 2, True, ("--json", "state"), fixture=fixture, check_db_schema=True,
              volatile_paths=("$.data.write_audit.since",), expect_exit=0,
-             note="handed to Python by the Go pre-router; opening the database migrates it to the latest "
-                  "version first; the write audit starts 24 h before the wall clock")
+             note="native Go (#382); opening the database migrates it to the latest version first; "
+                  "the write audit starts 24 h before the wall clock")
     for fixture in ("fresh", "v0_3_2", "v41_populated", "demo")
+)
+
+# Epic 2 (#382): the first native read-only wake-up and checkpoint listings.
+_EPIC_2 = (
+    Scenario("wakeup-list-v41_populated", 2, True, ("--json", "wakeup", "list"),
+             fixture="v41_populated", expect_exit=0,
+             note="native Go (#382): open wake-ups newest first, with message counts and the true total"),
+    Scenario("checkpoint-list-v41_populated", 2, True, ("--json", "checkpoint", "list"),
+             fixture="v41_populated", expect_exit=0,
+             note="native Go (#382): the effective schedule per scope of the absent configuration"),
 )
 
 _READS = tuple(
@@ -112,12 +122,11 @@ _READS = tuple(
         (("topic", "list"), "v41_populated"),
         (("preflight", "list"), "v41_populated"),
         (("mandate", "list"), "v41_populated"),
-        (("wakeup", "list"), "v41_populated"),
         (("proposal", "list"), "v41_populated"),
     )
 )
 
-SCENARIOS = _EPIC_0 + _EPIC_1 + _STATE + _READS
+SCENARIOS = _EPIC_0 + _EPIC_1 + _STATE + _EPIC_2 + _READS
 
 
 def by_id():

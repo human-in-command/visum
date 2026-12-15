@@ -89,3 +89,10 @@ cmd/visum/update_lock_unix_test.go	//go:build unix
 cmd/visum/update_lock_windows.go	//go:build windows
 cmd/visum/demo_data.go	Hello Alex,
 tests/test_parity.py	build
+
+# Microsoft Teams' public no-reply notification senders, recognised as chat echoes in Go as in
+# assistant/noyau/echos.py (visum#69).
+internal/core/echoes.go	no-reply@teams.mail.microsoft
+internal/core/echoes.go	noreply@email.teams.microsoft.com
+internal/core/echoes_test.go	no-reply@teams.mail.microsoft
+internal/core/echoes_test.go	noreply@email.teams.microsoft.com
