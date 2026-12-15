@@ -68,3 +68,7 @@ AGENT_GUIDES/release.md	build
 INSTALL.md	build
 INSTALL.md	Hello,
 assistant/noyau/nouveautes.py	Build
+
+# Sibling Human in Command public project link on the showcase (matches a display name in some owners' contact lists).
+site/index.html	<a href="https://human-in-command.github.io/odea/">Odea</a>
+site/fr/index.html	<a href="https://human-in-command.github.io/odea/">Odea</a>
