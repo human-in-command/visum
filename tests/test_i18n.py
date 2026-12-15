@@ -68,6 +68,22 @@ class TestCataloguesParite(_IsoleLangue):
             self.assertIn(cle, en, "commande absente de en.json : %s" % nom)
             self.assertIn(cle, fr, "commande absente de fr.json : %s" % nom)
 
+    def test_fr_cite_les_noms_anglais_des_options_de_suivi(self):
+        """visum#359 : les options des commandes `suivi` doivent être citées sous leur nom anglais, seul accepté
+        par la CLI (`--tous`/`--personne`/... n'existent pas : `assistant/cli.py` n'enregistre que l'anglais)."""
+        fr = i18n.charger_catalogue("fr")
+        lister = fr["cmd.suivi lister"]
+        self.assertNotIn("--tous", lister,
+                         "cmd.suivi lister cite --tous (fr) au lieu de --all (en) : %r" % lister)
+
+        one_axis = fr["msg.services_suivi.one_axis"]
+        pour_fr = ("--personne", "--changement", "--discussion", "--domaine", "--equipe", "--sujet", "--compte",
+                   "--type-source")
+        trouves = [d for d in pour_fr if d in one_axis]
+        self.assertEqual(trouves, [],
+                         "msg.services_suivi.one_axis cite des noms d'options français : %r dans %r" %
+                         (trouves, one_axis))
+
 
 class TestResolutionLangue(_IsoleLangue):
     def test_defaut_anglais(self):

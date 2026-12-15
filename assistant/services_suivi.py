@@ -212,7 +212,7 @@ _AXES_ARGS = [
 ]
 
 COMMANDES = [
-    {"nom": "suivi lister", "aide": "active follow-up rules (--tous: removed ones too)",
+    {"nom": "suivi lister", "aide": "active follow-up rules (--all: removed ones too)",
      "args": [("--tous", {"action": "store_true"})], "fn": cmd_suivi_lister},
     {"nom": "suivi poser", "aide": "set a follow-up rule on one axis (verified word required)",
      "args": _AXES_ARGS + [("--niveau", {"required": True, "choices": suivi.NIVEAUX}), _PAROLE_REQ],
