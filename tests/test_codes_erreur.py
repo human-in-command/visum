@@ -394,7 +394,7 @@ class TestSansAlias(unittest.TestCase):
         self.assertTrue(adr.is_file())
         for guide in ("engineering.md", "release.md"):
             self.assertIn("docs/adr/0001-pre-1-0-no-compat-aliases.md",
-                          (RACINE / "AGENT_GUIDES" / guide).read_text(encoding="utf-8"), guide)
+                          (RACINE / "docs" / "agents" / guide).read_text(encoding="utf-8"), guide)
 
 
 if __name__ == "__main__":

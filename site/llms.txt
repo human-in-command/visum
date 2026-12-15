@@ -15,17 +15,17 @@
 - [Home page](https://human-in-command.github.io/visum/): what it does, in pictures ([in French](https://human-in-command.github.io/visum/fr/))
 - [Source and issues](https://github.com/human-in-command/visum)
 - [README](https://github.com/human-in-command/visum/blob/main/README.md): overview, 30-second demo, and code-enforced guardrails
-- [Install](https://github.com/human-in-command/visum/blob/main/INSTALL.md): standalone binaries, Python, Docker, and account setup
-- [Getting started](https://github.com/human-in-command/visum/blob/main/GETTING_STARTED.md): demo walkthrough, onboarding, and earned autonomy
-- [How it works](https://github.com/human-in-command/visum/blob/main/docs/HOW_IT_WORKS.md): pre-flight sequence, SQLite memory, hybrid local search, and architecture
-- [Security](https://github.com/human-in-command/visum/blob/main/SECURITY.md): two-tier threat model, hardcoded guardrails, and vulnerability reporting
+- [Install](https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md): standalone binaries, Python, Docker, and account setup
+- [Getting started](https://github.com/human-in-command/visum/blob/main/docs/guides/GETTING_STARTED.md): demo walkthrough, onboarding, and earned autonomy
+- [How it works](https://github.com/human-in-command/visum/blob/main/docs/reference/HOW_IT_WORKS.md): pre-flight sequence, SQLite memory, hybrid local search, and architecture
+- [Security](https://github.com/human-in-command/visum/blob/main/.github/SECURITY.md): two-tier threat model, hardcoded guardrails, and vulnerability reporting
 - [Skill file](https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md): instructions for an agent
-- [Command reference](https://github.com/human-in-command/visum/blob/main/docs/REFERENCE.md)
-- [Error codes](https://github.com/human-in-command/visum/blob/main/docs/ERRORS.md)
-- [Limitations](https://github.com/human-in-command/visum/blob/main/docs/LIMITATIONS.md): what Visum does not protect against, and what is not done yet
-- [Roadmap](https://github.com/human-in-command/visum/blob/main/docs/ROADMAP.md): planned work, without dates
+- [Command reference](https://github.com/human-in-command/visum/blob/main/docs/reference/REFERENCE.md)
+- [Error codes](https://github.com/human-in-command/visum/blob/main/docs/reference/ERRORS.md)
+- [Limitations](https://github.com/human-in-command/visum/blob/main/docs/reference/LIMITATIONS.md): what Visum does not protect against, and what is not done yet
+- [Roadmap](https://github.com/human-in-command/visum/blob/main/docs/reference/ROADMAP.md): planned work, without dates
 - [Changelog](https://github.com/human-in-command/visum/blob/main/CHANGELOG.md): where the release history lives
-- Connector guides: [Gmail](https://github.com/human-in-command/visum/blob/main/docs/GMAIL_CONNECTOR.md), [IMAP](https://github.com/human-in-command/visum/blob/main/docs/IMAP_CONNECTOR.md), [SMS](https://github.com/human-in-command/visum/blob/main/docs/SMS_CONNECTOR.md), [WhatsApp](https://github.com/human-in-command/visum/blob/main/docs/WHATSAPP_CONNECTOR.md), [Google Messages](https://github.com/human-in-command/visum/blob/main/docs/GMESSAGES_CONNECTOR.md)
+- Connector guides: [Gmail](https://github.com/human-in-command/visum/blob/main/docs/guides/GMAIL_CONNECTOR.md), [IMAP](https://github.com/human-in-command/visum/blob/main/docs/guides/IMAP_CONNECTOR.md), [SMS](https://github.com/human-in-command/visum/blob/main/docs/guides/SMS_CONNECTOR.md), [WhatsApp](https://github.com/human-in-command/visum/blob/main/docs/guides/WHATSAPP_CONNECTOR.md), [Google Messages](https://github.com/human-in-command/visum/blob/main/docs/guides/GMESSAGES_CONNECTOR.md)
 
 ## Related
 

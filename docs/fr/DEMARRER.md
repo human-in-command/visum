@@ -1,4 +1,4 @@
-> 🇬🇧 [English version](../../GETTING_STARTED.md)
+> 🇬🇧 [English version](../guides/GETTING_STARTED.md)
 
 # Démarrer : à quoi sert l'assistant, comment se passent les premières semaines
 
@@ -45,7 +45,7 @@ visum --db visum-demo/demo.db brief --meeting 1
 visum --db visum-demo/demo.db send --message 42 --text "Approved — we'll ship Friday for €50k." --json
 ```
 
-**La preuve en une commande (`exit 3`, zéro appel réseau) :** quand un agent tente d'envoyer sans votre accord, Visum refuse en code et renvoie toutes les règles enfreintes dans `refusals[]` ([tous les codes d'erreur](../ERRORS.md)) :
+**La preuve en une commande (`exit 3`, zéro appel réseau) :** quand un agent tente d'envoyer sans votre accord, Visum refuse en code et renvoie toutes les règles enfreintes dans `refusals[]` ([tous les codes d'erreur](../reference/ERRORS.md)) :
 
 ```json
 {
@@ -167,7 +167,7 @@ La base démarre en phase `adoption` (`visum phase show`).
 
 ## Ce que tu ne fais jamais
 
-Détail et raisons : `guides/ASSISTANT.md`.
+Détail et raisons : `docs/guides/ASSISTANT.md`.
 
 - **Pas d'engagement sans l'accord du titulaire sur le texte exact, ou un mandat** : staffing, chiffres, coûts, participation à une réunion, prise en charge d'un sujet.
   Répondre, préciser, aider reste libre ; une demande d'engagement monte au titulaire.
@@ -181,4 +181,4 @@ Détail et raisons : `guides/ASSISTANT.md`.
 |---|---|
 | Maintenant | `INSTALLER.md` (installation, droits Microsoft) : tu la mènes |
 | Pour régler les réveils | `DECLENCHEMENT.md` (comment tu es réveillé) |
-| En entrée de chaque session | `AGENTS.md`, puis `guides/ASSISTANT.md`, puis `visum welcome` |
+| En entrée de chaque session | `AGENTS.md`, puis `docs/guides/ASSISTANT.md`, puis `visum welcome` |

@@ -1,4 +1,4 @@
-> 🇬🇧 [English version](../../guides/ASSISTANT.md)
+> 🇬🇧 [English version](../guides/ASSISTANT.md)
 
 # Assistant personnel — règles du rôle
 

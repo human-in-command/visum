@@ -54,7 +54,7 @@ visum [--json] <objet> <verbe> [options]
 - Codes de sortie : `0` succès, `2` usage, `3` **refus d'un garde-fou**, `4` erreur d'un connecteur ou du pont, `5` introuvable,
   `6` conflit ou état périmé (relire, puis refaire l'étape), `7` authentification (le titulaire se reconnecte), `8` limite de
   débit (attendre `retry_after`). Chaque `error.code`, son code de sortie et son remède :
-  [`docs/ERRORS.md`](../ERRORS.md) (en anglais). Agir sur `code` et `fix`, jamais sur le texte de `reason`.
+  [`docs/reference/ERRORS.md`](../reference/ERRORS.md) (en anglais). Agir sur `code` et `fix`, jamais sur le texte de `reason`.
 - Heures rendues en heure locale (`[general] fuseau`, sinon celle du poste) ; la base stocke l'UTC. Les heures sortent sous des
   clés `*_local`.
 - Une **lecture ne change jamais l'état** : elle se rejoue sans risque.
@@ -97,7 +97,7 @@ Commandes d'entrée :
 |---|---|
 | `DEMARRER.md` | à quoi sert l'outil, le jour 1, la phase d'adoption, la suite : à lire juste après ce fichier |
 | `INSTALLER.md` | installation pas à pas, Mac et Windows : à lire ensuite, et à mener |
-| `guides/ASSISTANT.md` | le rôle : savoir-être et jugement, à lire en entrée de session |
+| `docs/guides/ASSISTANT.md` | le rôle : savoir-être et jugement, à lire en entrée de session |
 | `DECLENCHEMENT.md` | comment l'agent est réveillé (chat de notes, commande, ou à la demande) |
 | `PIEGES_GRAPH.md` | les pièges connus de Microsoft Graph et du tenant |
 | `README.md` | mode d'emploi complet de l'application et carte du code |

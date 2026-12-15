@@ -1,6 +1,6 @@
 # GitHub Copilot Instructions
 
-Before taking any action in this workspace, read `AGENTS.md` at the repository root, then `guides/ASSISTANT.md`.
+Before taking any action in this workspace, read `AGENTS.md` at the repository root, then `docs/guides/ASSISTANT.md`.
 
 Quick reminders (`AGENTS.md` is authoritative):
 - Drive the tool exclusively via `visum … --json`; never call Microsoft Graph or Gmail APIs directly.

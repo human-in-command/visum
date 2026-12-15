@@ -3,8 +3,8 @@
 Chaque échec d'une commande porte un code (`error.code` de l'enveloppe `--json`). Les codes ont une seule source, le
 fichier déclaratif `locales/errors.json` (ADR 0002) : famille, code de sortie, message générique et remède (`fix`, la
 commande à lancer quand il y en a une). Ce module le charge dans `FAMILLES` et `CATALOGUE`, et l'implémentation Go
-embarque le même fichier (`embed.go`, à la racine du module). La référence publique `docs/ERRORS.md` en est générée
-(`python3 -m assistant.erreurs > docs/ERRORS.md`) ; le test `tests/test_codes_erreur.py` parcourt le code source :
+embarque le même fichier (`embed.go`, à la racine du module). La référence publique `docs/reference/ERRORS.md` en est générée
+(`python3 -m assistant.erreurs > docs/reference/ERRORS.md`) ; le test `tests/test_codes_erreur.py` parcourt le code source :
 aucun code émis hors du catalogue, aucun code du catalogue jamais émis.
 
 Le code interne reste en français (comme le reste du code) ; le code public est son nom anglais, le même que celui que
@@ -148,12 +148,12 @@ def code_de(exc):
     return getattr(exc, "code_erreur", None) or "usage"
 
 
-# ====================================================================== référence publique (docs/ERRORS.md)
+# ====================================================================== référence publique (docs/reference/ERRORS.md)
 
 def reference_markdown():
-    """La référence publique des codes, en Markdown (pur) : `python3 -m assistant.erreurs > docs/ERRORS.md`."""
+    """La référence publique des codes, en Markdown (pur) : `python3 -m assistant.erreurs > docs/reference/ERRORS.md`."""
     l = ["# Error codes", "",
-         "<!-- Generated from `assistant/erreurs.py` (`python3 -m assistant.erreurs > docs/ERRORS.md`): do not edit. -->",
+         "<!-- Generated from `assistant/erreurs.py` (`python3 -m assistant.erreurs > docs/reference/ERRORS.md`): do not edit. -->",
          "",
          "Every failed command carries an error code. With `--json`, the envelope is:", "",
          "```json",

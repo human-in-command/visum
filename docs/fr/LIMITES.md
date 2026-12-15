@@ -1,4 +1,4 @@
-> 🇬🇧 [English version](../LIMITATIONS.md)
+> 🇬🇧 [English version](../reference/LIMITATIONS.md)
 
 # Limites connues
 
@@ -6,7 +6,7 @@ Visum est en pré-1.0 (0.x). Cette page dit franchement ce qu’il ne fait pas, 
 
 ## Sécurité
 
-- **Un garde-fou, pas un coffre-fort.** Visum arrête les erreurs du quotidien et les injections de consignes ordinaires, tant que l’agent continue de l’appeler. Il ne tient pas face à un agent hostile qui a tous les droits sur votre compte utilisateur : un tel agent peut contourner la commande ou lire la base. Voir [SECURITY.md](../../SECURITY.md) (en anglais).
+- **Un garde-fou, pas un coffre-fort.** Visum arrête les erreurs du quotidien et les injections de consignes ordinaires, tant que l’agent continue de l’appeler. Il ne tient pas face à un agent hostile qui a tous les droits sur votre compte utilisateur : un tel agent peut contourner la commande ou lire la base. Voir [.github/SECURITY.md](../../.github/SECURITY.md) (en anglais).
 - **Votre accord est déclaré par défaut.** Avec `[approval] verify = none`, l’agent indique où et quand vous avez dit oui, et Visum l’enregistre sans le vérifier. Activez `verify = notes` ou `verify = bridge` pour que votre « oui » soit contrôlé sur un message écrit par vous.
 - **Visum tourne sous votre propre compte.** Il n’a pas encore d’utilisateur système à part : qui peut lire vos fichiers peut lire `assistant.db` et ses jetons ([#338](https://github.com/human-in-command/visum/issues/338)).
 

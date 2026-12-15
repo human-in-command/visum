@@ -1,4 +1,4 @@
-> 🇬🇧 [English version](../../GRAPH_GOTCHAS.md)
+> 🇬🇧 [English version](../reference/GRAPH_GOTCHAS.md)
 
 # Pièges de Microsoft Graph et du tenant
 

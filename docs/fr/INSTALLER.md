@@ -1,4 +1,4 @@
-> 🇬🇧 [English version](../../INSTALL.md)
+> 🇬🇧 [English version](../guides/INSTALL.md)
 
 # Installer l'assistant (Mac et Windows)
 
@@ -77,8 +77,8 @@ dossier de téléchargements temporaire) ; sinon, propose-lui de le déplacer av
 - Décompresse le paquet dans un dossier stable, par exemple :
   - Mac : `~/assistant`
   - Windows : `%USERPROFILE%\assistant`
-- On y trouve, à la racine : `AGENTS.md` (à lire en premier), `DEMARRER.md`, ce fichier, `DECLENCHEMENT.md`, `PIEGES_GRAPH.md`, `README.md`, `guides/`,
-  `assistant/` (le code), `bin/`, `plateforme/`, `systemd/` (Linux seulement), `docs/fr/PLATEFORMES.md`, `tests/`.
+- On y trouve, à la racine : `AGENTS.md` (à lire en premier), `README.md`, `docs/fr/` (`DEMARRER.md`, ce fichier, `DECLENCHEMENT.md`, `PIEGES_GRAPH.md`, `PLATEFORMES.md`), `docs/guides/`,
+  `assistant/` (le code), `bin/`, `deploy/` (planificateurs natifs ; unités systemd Linux sous `deploy/linux-systemd/`), `tests/`.
   Les planificateurs lancent l'application depuis ce dossier : ne pas le déplacer après le point 6 (sinon, rejoue l'installateur).
 - Rends la commande accessible :
   - **Mac** : `ln -s ~/assistant/bin/visum ~/.local/bin/visum` (avec `~/.local/bin` dans le `PATH`).
@@ -207,7 +207,7 @@ le code ; deux passes ne se chevauchent jamais. **Aucun installateur n'active ri
 L'installateur peut aussi se lancer avant le point 3 : il crée et protège les dossiers ; rejoué après, il les reprotège,
 contenu compris.
 
-- **Mac** : `sh plateforme/macos/installer.sh` (ou `ASSISTANT_PYTHON=/chemin/python3.12 sh plateforme/macos/installer.sh`)
+- **Mac** : `sh deploy/macos/installer.sh` (ou `ASSISTANT_PYTHON=/chemin/python3.12 sh deploy/macos/installer.sh`)
   - retient le premier Python 3.12 ou plus (`python3.12`, `python3.13`, `python3.14`, puis `python3`) ;
   - crée `~/.config/assistant`, `~/.config/m365`, `~/.local/state/assistant/journaux` et `~/.local/state/m365` (droits 700) ;
   - copie dans `~/Library/LaunchAgents/` trois agents (`local.assistant.collecte`, `local.assistant.teams`,
@@ -363,7 +363,7 @@ Le travail et le personnel peuvent cohabiter dans le même `assistant.ini`, stri
 
 Votre base, votre configuration et vos jetons vivent hors du programme, dans votre profil (`~/.local/state/assistant/`, `~/.config/assistant/` ; voir §7 ci-dessus) : une mise à jour n'y touche jamais. Le schéma de la base est migré automatiquement la première fois que la nouvelle version l'ouvre. Faites-en d'abord une copie si vous voulez : `visum backup`.
 
-Le dossier d'où tournent la CLI et les planificateurs est un **clone d'exécution** : personne n'y développe, il suit seulement l'état publié (le dernier tag de version, ou `origin/main`) et n'avance que sur décision du titulaire ou du mainteneur. Le développement, s'il y en a, se fait dans un autre clone. Détails (en anglais) : [AGENT_GUIDES/deployment.md](../../AGENT_GUIDES/deployment.md#runtime-checkout-run-the-published-state-only).
+Le dossier d'où tournent la CLI et les planificateurs est un **clone d'exécution** : personne n'y développe, il suit seulement l'état publié (le dernier tag de version, ou `origin/main`) et n'avance que sur décision du titulaire ou du mainteneur. Le développement, s'il y en a, se fait dans un autre clone. Détails (en anglais) : [docs/agents/deployment.md](../agents/deployment.md#runtime-checkout-run-the-published-state-only).
 
 - **Binaire** : téléchargez le nouveau fichier depuis la [dernière release](https://github.com/human-in-command/visum/releases/latest), vérifiez-le avec `SHA256SUMS.txt`, remplacez l'ancien binaire, puis lancez `visum state`.
 - **`uv tool` / `pipx`** : installé depuis git, lancez `uv tool upgrade visum` ou `pipx upgrade visum`. Installé depuis une wheel, lancez `pipx install --force visum-<nouvelle version>-py3-none-any.whl` (ou `uv tool install --force …`). Lancez ensuite `visum state`.
@@ -376,5 +376,5 @@ Visum ne cherche jamais de mise à jour de lui-même (aucun appel réseau que vo
 ## Après l'installation
 
 - Reprends `DEMARRER.md` (jour 1, puis l'adoption) : tu mènes le démarrage.
-- En entrée de chaque session : `AGENTS.md`, puis `guides/ASSISTANT.md`, puis `visum welcome`.
+- En entrée de chaque session : `AGENTS.md`, puis `docs/guides/ASSISTANT.md`, puis `visum welcome`.
 - Comment tu es réveillé : `DECLENCHEMENT.md`.

@@ -8,4 +8,4 @@ Visum keeps no hand-written changelog: the history is generated from merged pull
 - **Machine-readable**: every release carries a `changelog.json` (version, previous version, date, and one entry per pull request with its type, issue and breaking note), next to `SHA256SUMS.txt`.
 - **Versions**: SemVer tags, pre-1.0 (0.x); release candidates (`vX.Y.Z-rc.N`) are published as pre-releases.
 
-How releases are built: [AGENT_GUIDES/release.md](AGENT_GUIDES/release.md). What is not done yet: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+How releases are built: [docs/agents/release.md](docs/agents/release.md). What is not done yet: [docs/reference/LIMITATIONS.md](docs/reference/LIMITATIONS.md).

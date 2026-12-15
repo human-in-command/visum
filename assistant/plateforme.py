@@ -7,7 +7,7 @@
   `ASSISTANT_ECRITURES_LOG`, `ASSISTANT_PIECES`) gardent la priorité : elles sont lues par les appelants, avant ces défauts ;
 - `Verrou` : verrou exclusif sur un fichier, bloquant ou non (fcntl sous POSIX, msvcrt sous Windows) ;
 - `proteger` : chmod 600 (fichier) / 700 (dossier) sous POSIX ; rien sous Windows, où `chmod` ne protège rien : l'ACL
-  réservée à l'utilisateur est posée sur les dossiers par `plateforme/windows/installer.ps1`, et `alertes_protection`
+  réservée à l'utilisateur est posée sur les dossiers par `deploy/windows/installer.ps1`, et `alertes_protection`
   (lue par `assistant etat`) dit si elle manque.
 
 Pur, sauf `Verrou`, `proteger` et le lancement d'`icacls` (injectable).

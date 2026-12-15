@@ -1,6 +1,6 @@
 // File protection of the platform layer (ported from `proteger` of `assistant/plateforme.py`): chmod 700
 // (directory) / 600 (file) under POSIX; nothing under Windows, where chmod protects nothing — the
-// user-only ACL is set on the directories by `plateforme/windows/installer.ps1`, and the alerts of a
+// user-only ACL is set on the directories by `deploy/windows/installer.ps1`, and the alerts of a
 // missing ACL are read by the pure core (`core.ParseICACLS`).
 
 // Package platform holds the system adapters of the Go binary: the parts that touch the machine the

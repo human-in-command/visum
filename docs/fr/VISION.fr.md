@@ -1,4 +1,4 @@
-> 🇬🇧 [English version](../../VISION.md)
+> 🇬🇧 [English version](../guides/VISION.md)
 
 # Vision
 

@@ -1,4 +1,4 @@
-> 🇬🇧 [English version](../GMAIL_CONNECTOR.md)
+> 🇬🇧 [English version](../guides/GMAIL_CONNECTOR.md)
 
 # Connecteur Gmail & Google Calendar : activation
 

@@ -1,4 +1,4 @@
-> 🇬🇧 [English version](../../TRIGGERS.md)
+> 🇬🇧 [English version](../guides/TRIGGERS.md)
 
 # Déclenchement : comment l'agent est réveillé
 

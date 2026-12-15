@@ -1,4 +1,4 @@
-> 🇬🇧 [English version](../SMS_CONNECTOR.md)
+> 🇬🇧 [English version](../guides/SMS_CONNECTOR.md)
 
 # Connecteur SMS Gateway (`sms_gateway`)
 

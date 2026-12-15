@@ -4,7 +4,7 @@ The registry loads this package (`registre.INTEGRES["gmessages"]`), so the full
 `connecteurs/base.py` contract is re-exported here: see `connecteur.py` for the
 transport and bounded collection/backfill, `analyse.py` for pure payload analysis,
 `auth.py` for vault settings and read-only bridge status, and
-`docs/GMESSAGES_CONNECTOR.md` for setup and risks.
+`docs/guides/GMESSAGES_CONNECTOR.md` for setup and risks.
 
 Protocol credit: the companion bridge (`visum-gmessages-bridge`) runs BESIDE Visum
 and relies on `mautrix/gmessages` (`pkg/libgm`, AGPL-3.0-or-later); Visum itself

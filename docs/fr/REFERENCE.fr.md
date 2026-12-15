@@ -1,4 +1,4 @@
-> 🇬🇧 [English version](../REFERENCE.md)
+> 🇬🇧 [English version](../reference/REFERENCE.md)
 
 # Visum — l'application de l'assistant personnel du titulaire
 
@@ -6,7 +6,7 @@
 
 > **Rôle de ce fichier** : référence technique complète et carte du code de l'application (ce que le
 > [README](README.fr.md) présente). Règles du rôle (savoir-être) : le guide du rôle
-> (dans le paquet : `guides/ASSISTANT.md`).
+> (dans le paquet : `docs/guides/ASSISTANT.md`).
 > Les **règles d'action** (qui peut envoyer quoi, à qui, avec quelle marque) vivent dans
 > le code et dans la base, pas dans les guides : l'outil refuse et dit pourquoi.
 
@@ -102,7 +102,7 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
 contrôle `ChannelBridge` ; `write_uncertain` : une écriture est peut-être partie), 5 introuvable, 6 conflit
 ou état périmé, 7 authentification, 8 limite de débit. `--json` : une enveloppe unique
 `{ok, command, local_time, data, warnings}` ou `{ok:false, error:{code, exit, message, reason, fix}, …}` (clés toujours en
-anglais ; un refus garde aussi `refusal:{code, reason, rule}` et `refusals:[…]`). Tous les codes : [`docs/ERRORS.md`](../ERRORS.md).
+anglais ; un refus garde aussi `refusal:{code, reason, rule}` et `refusals:[…]`). Tous les codes : [`docs/reference/ERRORS.md`](../reference/ERRORS.md).
 Toutes les heures sortent en heure locale ; la base stocke l'UTC.
 
 **Fuseau** : `[general] fuseau` dans `assistant.ini` (nom IANA, ex. `Europe/Paris`) ; vide = fuseau du système.
@@ -821,7 +821,7 @@ plafond_heure = 20      ; modes notes et commande : écritures au plus par heure
 | `route`, `repo …`, `routing coverage`, `topic repo` | disponibles | disponibles | disponibles |
 | Réglages `[bridge]` | exigés | non exigés | non exigés |
 
-En mode `bridge`, le contrat JSON du pont est décrit dans [`TRIGGERS.md`](../../TRIGGERS.md) ([FR](DECLENCHEMENT.md)) ;
+En mode `bridge`, le contrat JSON du pont est décrit dans [`docs/guides/TRIGGERS.md`](../guides/TRIGGERS.md) ([FR](DECLENCHEMENT.md)) ;
 la porte du chat de notes y est inatteignable (`tests/test_notification.py`). Sans pont de contrôle, une proposition se décide par une parole du chat de
 notes **postérieure** à la proposition ; le titulaire répond dans son chat de notes, ce qui réveille l'agent (motif `owner`).
 Le mode `command` exige `[collecte] chats_notes` pour les comptes rendus ; la commande de réveil reçoit la ligne
@@ -867,9 +867,9 @@ assistant/                     cli.py, collecte.py, historique.py, pont.py, noti
                                sauvegarde.py, coffre.py, plateforme.py, embeddings.py, erreurs.py, i18n.py,
                                locales/{en,fr}.json, services_*.py (les commandes)
 bin/                           visum, visum.cmd (lanceurs)
-systemd/                       unités systemd user (Linux) + installer.sh
-plateforme/macos/              agents launchd (macOS) + installer.sh
-plateforme/windows/            Planificateur de tâches + droits (installer.ps1)
+deploy/linux-systemd/          unités systemd user (Linux) + installer.sh
+deploy/macos/                  agents launchd (macOS) + installer.sh
+deploy/windows/                Planificateur de tâches + droits (installer.ps1)
 tests/                         tests purs (`python3 -m unittest discover -s tests`)
 ```
 
@@ -940,7 +940,7 @@ tout passe par `connecteurs/registre.py` et `connecteurs/__init__.py`.
 
 ## Exploitation
 
-- Installer : `bin/visum` lié dans `~/.local/bin/visum` ; `systemd/installer.sh` copie les unités (n'active rien) ;
+- Installer : `bin/visum` lié dans `~/.local/bin/visum` ; `deploy/linux-systemd/installer.sh` copie les unités (n'active rien) ;
   activer : `systemctl --user enable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer`.
 - Premier passage : `visum collection seed` (messages existants marqués `closed`, aucun réveil).
 - Voir ce qui tourne : `systemctl --user list-timers 'assistant-*'`, `journalctl --user -u assistant-collecte -u assistant-teams`, `visum state`.
@@ -1085,7 +1085,7 @@ But : retrouver **par le sens** (FR et EN) ce que la base contient, sans que rie
 
 - **Ce qui est indexé** (table `embedding`, un vecteur float32 de 384 dimensions, norme 1, pour le début de chaque objet, et un par passage : voir « Passages ») : tous les `message` (texte tronqué à 1 500 caractères, y compris clos / historique ; les messages d'agent sont indexés mais **marqués `agent`** dans les résultats, jamais de la parole du titulaire), UN document agrégé par `person` (voir « Document personne » ci-dessous), `topic`, `case`, `rule` (non retirées), `note` (aussi dans la personne), `event`, `log`, `proposal`. Moins de 8 caractères utiles : non indexé. Le hash sha256 du texte décide : nouveau, modifié (ré-indexé), inchangé ; un objet disparu ou fusionné est purgé.
 - **Passages** (`noyau/passages.py`, pur ; migration 40) : chaque passage du texte **entier** a son vecteur (350 caractères environ, coupé aux lignes vides, listes et fins de phrase, titre devant ; tables `embedding_passage` et `embedding_objet`). Le score d'un objet est celui de son meilleur passage, montré en extrait : un résultat par objet. La fin citée d'un mail qui en répète un autre n'est pas indexée deux fois. Dehors : les décisions et leçons (ce sont des règles), une proposition dont le message envoyé est collecté, les versions d'une proposition sauf celle envoyée ou, à défaut, la dernière, les pièces jointes et le corps des rendez-vous (absents de la base). Un texte de plus de 20 000 caractères n'est gardé, donc cherché, que jusque-là. Le bandeau de sécurité qu'un filtre ajoute aux mails externes est ôté (ce qui est entre ses deux marques).
-- **Moteur** : modèle `multilingual-e5-small` (ONNX quantifié, ~118 Mo ; préfixes de tâche `query: ` / `passage: ` ; pooling moyen masqué + L2), lancé **le temps d'un lot dans un processus enfant** (`venv/bin/python -I assistant/embeddings_travailleur.py`, `nice -n 15`, 2 threads, JSON lignes sur stdin / stdout) puis terminé. **Aucun service permanent, aucun port, aucun appel réseau** (le seul réseau est le téléchargement de l'installation). Le programme reste stdlib seulement : numpy, onnxruntime, tokenizers ne vivent que dans le venv (`recherche-requirements.txt`, versions épinglées). Le lanceur est injectable (`embeddings.Moteur(reglages, lanceur=…)`) : un autre moteur qui parle le même protocole le remplace sans toucher au reste.
+- **Moteur** : modèle `multilingual-e5-small` (ONNX quantifié, ~118 Mo ; préfixes de tâche `query: ` / `passage: ` ; pooling moyen masqué + L2), lancé **le temps d'un lot dans un processus enfant** (`venv/bin/python -I assistant/embeddings_travailleur.py`, `nice -n 15`, 2 threads, JSON lignes sur stdin / stdout) puis terminé. **Aucun service permanent, aucun port, aucun appel réseau** (le seul réseau est le téléchargement de l'installation). Le programme reste stdlib seulement : numpy, onnxruntime, tokenizers ne vivent que dans le venv (`deploy/search-requirements.txt`, versions épinglées). Le lanceur est injectable (`embeddings.Moteur(reglages, lanceur=…)`) : un autre moteur qui parle le même protocole le remplace sans toucher au reste.
 - **Installation** (une commande, rejouable, idempotente) : `visum search install [--dry-run] [--force]` crée `~/.local/share/assistant/venv`, installe les paquets, télécharge modèle + tokenizer dans `~/.local/share/assistant/modeles/multilingual-e5-small/` (reprise, sha256 vérifié puis noté dans `manifeste.json`), puis test de fumée. Chemins et réglages : `assistant.ini`, section `[recherche]` (`venv`, `modeles`, `modele`, `threads`=2, `nice`=15, `lot`=8, `pause_ms`=100, `budget_passe_s`=20, `timeout_s`, `actif`). Sans installation : l'indexation est reportée (« recherche non installée : `visum search install` »), la requête et le bloc du pre-flight le disent, rien n'échoue.
 - **Indexation** : à la fin de chaque passe de collecte (`collecte.executer`, après le commit du lot, jamais plus de `budget_passe_s` = 20 s, déduit du temps restant de la passe ; hors créneau : 5 s) ; d'abord les nouveaux et modifiés, puis les passages de ce qui reste, par objets entiers, jusqu'à tout indexer (`search state` : `to_split`). Un échec du moteur n'interrompt jamais la collecte et diffère la reprise de 15 min. **Une donnée écrite par la CLI** (`rule add`, `note add`, `person fact`…) est trouvée tout de suite : `search` calcule lui-même les quelques vecteurs qui manquent (24 et une seconde au plus), le moteur étant déjà ouvert, et n'échoue jamais pour cela. À la main : `search index [--budget-seconds N] [--all] [--dry-run]`, `search state` (installation, documents / indexés / en attente par type, dernier lot et débit, octets de vecteurs).
 - **Requête** : `search "<texte>"` embarque la requête, classe par cosinus (produit scalaire, Python pur, `array`) tous les vecteurs du ou des types ; les 200 messages les plus proches et les 600 que trouvent les mots (FTS5) sont ensuite notés de près (voir « Classement »). Chaque résultat : `type`, `id`, `score` (cosinus), `lexical` (il contient un mot de la question), `date` (Paris), `person`, `channel`, `sender` / `agent`, `excerpt` (le meilleur passage, 350 caractères, sinon le début, 200 ; pas plus que `message show` / `person show`), `link` (la commande de lecture pour le retrouver) ; `people` : les interlocuteurs qui ressortent des messages (auteur tiers, ou l'autre membre d'un 1-à-1). Lecture pure.

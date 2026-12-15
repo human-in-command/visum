@@ -15,10 +15,10 @@ from unittest import mock
 from assistant import cli, francais, i18n
 
 RACINE = Path(__file__).resolve().parent.parent
-DOCS_ANGLAISES = ["README.md", "SECURITY.md", "CONTRIBUTING.md", "ACCESSIBILITY.md", "CODE_OF_CONDUCT.md",
-                  "docs/GMAIL_CONNECTOR.md", "docs/IMAP_CONNECTOR.md", "docs/PLATFORMS.md", "docs/REFERENCE.md",
-                  "AGENTS.md", "AGENT.local.example.md", "GETTING_STARTED.md", "GRAPH_GOTCHAS.md", "INSTALL.md",
-                  "TRIGGERS.md", "guides/ASSISTANT.md", "skills/visum/SKILL.md"]
+DOCS_ANGLAISES = ["README.md", ".github/SECURITY.md", ".github/CONTRIBUTING.md", "docs/reference/ACCESSIBILITY.md", ".github/CODE_OF_CONDUCT.md",
+                  "docs/guides/GMAIL_CONNECTOR.md", "docs/guides/IMAP_CONNECTOR.md", "docs/reference/PLATFORMS.md", "docs/reference/REFERENCE.md",
+                  "AGENTS.md", "docs/agents/AGENT.local.example.md", "docs/guides/GETTING_STARTED.md", "docs/reference/GRAPH_GOTCHAS.md", "docs/guides/INSTALL.md",
+                  "docs/guides/TRIGGERS.md", "docs/guides/ASSISTANT.md", "skills/visum/SKILL.md"]
 
 
 def docstrings(arbre):
@@ -84,7 +84,7 @@ class TestGardeFrancais(unittest.TestCase):
 
     def test_english_docs_are_not_french(self):
         trouves = []
-        guides = sorted(p.relative_to(RACINE).as_posix() for p in (RACINE / "AGENT_GUIDES").glob("*.md"))
+        guides = sorted(p.relative_to(RACINE).as_posix() for p in (RACINE / "docs" / "agents").glob("*.md"))
         for rel in DOCS_ANGLAISES + guides:
             chemin = RACINE / rel
             if not chemin.exists():

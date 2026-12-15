@@ -43,13 +43,13 @@ class RoleTest(unittest.TestCase):
                 i18n.reinitialiser()
             base = "https://github.com/human-in-command/visum/blob/v9.9.9/"
             self.assertEqual(docs, {"readme": base + "README.md", "agents": base + "AGENTS.md",
-                                    "guide": base + "guides/ASSISTANT.md"})
+                                    "guide": base + "docs/guides/ASSISTANT.md"})
             for u in docs.values():
                 self.assertIn(u, texte)
 
     def test_fichiers_presents_tout_en_chemin_absolu(self):
         docs = services_accueil.chemins_docs("/opt/visum", existe=lambda c: True, version="9.9.9")
-        for rel, chemin in zip(("README.md", "AGENTS.md", "guides/ASSISTANT.md"), (docs["readme"], docs["agents"], docs["guide"])):
+        for rel, chemin in zip(("README.md", "AGENTS.md", "docs/guides/ASSISTANT.md"), (docs["readme"], docs["agents"], docs["guide"])):
             self.assertEqual(chemin, os.path.join(os.path.abspath("/opt/visum"), *rel.split("/")))
             self.assertTrue(os.path.isabs(chemin))
 

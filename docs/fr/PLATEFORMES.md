@@ -1,4 +1,4 @@
-> 🇬🇧 [English version](../PLATFORMS.md)
+> 🇬🇧 [English version](../reference/PLATFORMS.md)
 
 # L'assistant sous Linux, macOS et Windows
 
@@ -50,7 +50,7 @@ l'activation est la bascule, décidée avec le titulaire.
 
 ### Linux (poste d'origine, inchangé)
 
-`systemd/installer.sh` copie les unités user, puis
+`deploy/linux-systemd/installer.sh` copie les unités user, puis
 `systemctl --user enable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer`.
 
 ### macOS (launchd)
@@ -58,7 +58,7 @@ l'activation est la bascule, décidée avec le titulaire.
 Prérequis : Python **3.12 ou plus** (python.org ou Homebrew ; le `python3` d'Apple, en 3.9, est refusé).
 
 ```sh
-sh plateforme/macos/installer.sh                 # ou ASSISTANT_PYTHON=/chemin/python3.12 sh plateforme/macos/installer.sh
+sh deploy/macos/installer.sh                 # ou ASSISTANT_PYTHON=/chemin/python3.12 sh deploy/macos/installer.sh
 ```
 
 Il crée `~/.config/assistant`, `~/.config/m365`, `~/.local/state/assistant/journaux` et `~/.local/state/m365` en `700`,

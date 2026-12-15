@@ -82,9 +82,9 @@ Champs clés sur `exit 3` (JSON complet, sortie `brief --today`, `--about`, `--m
 - **Scellement SHA-256 et revérification en direct** : chaque écriture sortante scelle texte exact, destinataires et pièces jointes dans un pre-flight à usage unique de 20 minutes (`PF-N`) et relit le fil et les membres du groupe avant l'envoi (`discussion_a_bouge`, `exit 6`).
 - **Filet de sécurité `exit 3`** : bloque variables non remplies ou échappements `\n` bruts (`content_blocked`) et refuse les pièces jointes interdites (`attachment_forbidden` sur `~/.ssh`, `.env`, liens symboliques, fichiers de secrets) ; `visum auto suspend` coupe aussitôt tout envoi automatique.
 - **Contrôle de cohérence avec votre voix, 100 % local et sans LLM** : [`tone_check`](../../assistant/noyau/tone.py) compare chaque brouillon à vos messages envoyés, avec un modèle bayésien local, pour signaler une forme qui ne vous ressemble pas (sans chercher à cacher l'outil : la signature marquée reste le défaut) — zéro appel cloud, zéro LLM.
-- **Modèle de menace assumé à deux niveaux** : `[approval] verify = none` (déclaratif par défaut) protège contre les erreurs ; activez `[approval] verify = notes | bridge` pour vérifier l'accord en code contre un agent compromis — voir [SECURITY.md](../../SECURITY.md).
+- **Modèle de menace assumé à deux niveaux** : `[approval] verify = none` (déclaratif par défaut) protège contre les erreurs ; activez `[approval] verify = notes | bridge` pour vérifier l'accord en code contre un agent compromis — voir [.github/SECURITY.md](../../.github/SECURITY.md).
 
-Architecture, mémoire SQLite, recherche hybride FTS5 + ONNX local et autonomie progressive : [docs/HOW_IT_WORKS.md](../HOW_IT_WORKS.md) (EN) · [VISION.fr.md](VISION.fr.md).
+Architecture, mémoire SQLite, recherche hybride FTS5 + ONNX local et autonomie progressive : [docs/reference/HOW_IT_WORKS.md](../reference/HOW_IT_WORKS.md) (EN) · [VISION.fr.md](VISION.fr.md).
 
 ---
 
@@ -99,17 +99,17 @@ Architecture, mémoire SQLite, recherche hybride FTS5 + ONNX local et autonomie 
 
 ## Documentation et écosystème
 
-**Contrat avec les agents IA (`visum --json`)** : enveloppe JSON uniforme sur les codes `0` succès, `2` usage, **`3` refus d'un garde-fou (rien n'est envoyé)**, `4` erreur externe, `5` introuvable, `6` conflit ou état périmé, `7` authentification, `8` limite de débit. Chaque `error.code` et son remède : [docs/ERRORS.md](../ERRORS.md) ; catalogue CLI complet et lecture pure : [REFERENCE.fr.md](REFERENCE.fr.md).
+**Contrat avec les agents IA (`visum --json`)** : enveloppe JSON uniforme sur les codes `0` succès, `2` usage, **`3` refus d'un garde-fou (rien n'est envoyé)**, `4` erreur externe, `5` introuvable, `6` conflit ou état périmé, `7` authentification, `8` limite de débit. Chaque `error.code` et son remède : [docs/reference/ERRORS.md](../reference/ERRORS.md) ; catalogue CLI complet et lecture pure : [REFERENCE.fr.md](REFERENCE.fr.md).
 
 | Document | Description |
 |---|---|
 | [Vitrine (EN / FR)](https://human-in-command.github.io/visum/) | Une matinée avec Visum, en trois questions |
 | [DEMARRER.md](DEMARRER.md) | Démo complète, premier jour, phase d'adoption et autonomie progressive |
 | [INSTALLER.md](INSTALLER.md) | Binaire, `uv` / `pipx`, Docker, M365 / Gmail / IMAP, planificateurs et mise à jour |
-| [docs/HOW_IT_WORKS.md](../HOW_IT_WORKS.md) | Séquence pre-flight, mémoire relationnelle SQLite, recherche hybride et architecture locale (EN) |
+| [docs/reference/HOW_IT_WORKS.md](../reference/HOW_IT_WORKS.md) | Séquence pre-flight, mémoire relationnelle SQLite, recherche hybride et architecture locale (EN) |
 | [REFERENCE.fr.md](REFERENCE.fr.md) | Référence technique complète, catalogue de la CLI et matrice des règles |
-| [docs/ERRORS.md](../ERRORS.md) | Chaque `error.code`, code de sortie et remède (généré depuis le code, EN) |
-| [SECURITY.md](../../SECURITY.md) | Un garde-fou, pas un coffre-fort : modèle de menace à deux niveaux, garde-fous en code et signalement privé (EN) |
+| [docs/reference/ERRORS.md](../reference/ERRORS.md) | Chaque `error.code`, code de sortie et remède (généré depuis le code, EN) |
+| [.github/SECURITY.md](../../.github/SECURITY.md) | Un garde-fou, pas un coffre-fort : modèle de menace à deux niveaux, garde-fous en code et signalement privé (EN) |
 | [LIMITES.md](LIMITES.md) | Ce contre quoi Visum ne protège pas, et ce qui n'est pas encore fait (pré-1.0) |
 | [FEUILLE_DE_ROUTE.md](FEUILLE_DE_ROUTE.md) | Ce qui est prévu, sans date, une issue par point |
 | [JOURNAL_DES_VERSIONS.md](JOURNAL_DES_VERSIONS.md) | Où vit l'historique des versions (GitHub Releases, `changelog.json`) |

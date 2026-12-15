@@ -8,8 +8,10 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -259,6 +261,220 @@ func hasStringAnyMap(expr ast.Expr) bool {
 		return true
 	})
 	return found
+}
+
+// allowedRootFiles and allowedRootDirs are the closed allowlist of the repository root (issue #391): only
+// what toolchains or GitHub discover automatically, plus the temporary Python-era entries kept until the migration
+// ends. Anything else at the root fails TestRepositoryRootLayout and must move under docs/guides/, docs/reference/,
+// docs/agents/, deploy/, tools/, tests/ or .github/.
+var allowedRootFiles = map[string]bool{
+	".dockerignore": true, ".gitignore": true, ".golangci.yml": true,
+	"AGENTS.md": true, "CHANGELOG.md": true, "CLAUDE.md": true, "Dockerfile": true,
+	"LICENSE": true, "NOTICE": true, "README.md": true,
+	"embed.go": true, "go.mod": true, "go.sum": true, "pyproject.toml": true,
+}
+
+var allowedRootDirs = map[string]bool{
+	".githooks": true, ".github": true,
+	"assistant": true, "bin": true, "bridges": true, "cmd": true, "deploy": true,
+	"docs": true, "internal": true, "site": true, "skills": true, "tests": true,
+	"tools": true, "visum": true,
+}
+
+// ignoredRootEntries are local, gitignored artifacts that never get published: the walk skips them by name so a
+// maintainer machine (or a worktree, where .git is a file) never fails the guard for unpublished state.
+var ignoredRootEntries = map[string]bool{
+	".git": true, ".worktrees": true, ".claude": true, ".playwright-mcp": true,
+	".venv": true, "venv": true, "__pycache__": true, ".mcp.json": true,
+	"AGENT.local.md": true, "CLAUDE.local.md": true,
+	"build": true, "dist": true, "pieces": true, "visum-demo": true, ".DS_Store": true,
+}
+
+// legacyRootNames are the pre-#391 root names, kept spelled out so a regression fails with the name of the move
+// that was undone instead of a bare allowlist complaint.
+var legacyRootNames = map[string]bool{
+	"AGENT_GUIDES":               true,
+	"guides":                     true,
+	"plateforme":                 true,
+	"recherche-requirements.txt": true,
+	"systemd":                    true,
+}
+
+const rootLayoutHint = "move it under docs/guides/, docs/reference/, docs/agents/, deploy/, tools/, tests/ or .github/"
+
+func TestRepositoryRootLayout(t *testing.T) {
+	root := moduleRoot(t)
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatalf("read the repository root: %v", err)
+	}
+	checked := 0
+	for _, entry := range entries {
+		name := entry.Name()
+		if ignoredRootEntries[name] {
+			continue
+		}
+		checked++
+		if legacyRootNames[name] {
+			t.Errorf("root entry %q: legacy root name removed by the #391 cleanup: %s", name, rootLayoutHint)
+			continue
+		}
+		if entry.IsDir() {
+			if !allowedRootDirs[name] {
+				t.Errorf("root directory %q is not in the closed allowlist: %s", name, rootLayoutHint)
+			}
+			continue
+		}
+		if !allowedRootFiles[name] {
+			t.Errorf("root file %q is not in the closed allowlist: %s", name, rootLayoutHint)
+		}
+	}
+	if checked == 0 {
+		t.Fatal("no root entry checked: the guard would pass blind")
+	}
+	for _, name := range []string{"AGENTS.md", "CLAUDE.md", "README.md"} {
+		if _, err := os.Stat(filepath.Join(root, name)); err != nil {
+			t.Errorf("required root file %s is missing: %v", name, err)
+		}
+	}
+}
+
+var markdownLinkPattern = regexp.MustCompile(`\]\(([^)]+)\)`)
+
+// markdownLinkFiles lists the Markdown pages whose relative links must resolve: the root entry points, every page
+// under .github/, and every page under docs/.
+func markdownLinkFiles(t *testing.T, root string) []string {
+	t.Helper()
+	files := []string{"AGENTS.md", "CLAUDE.md", "README.md"}
+	for _, dir := range []string{".github", "docs"} {
+		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, entry os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
+				return nil
+			}
+			rel, relErr := filepath.Rel(root, path)
+			if relErr != nil {
+				return relErr
+			}
+			files = append(files, filepath.ToSlash(rel))
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("walk %s: %v", dir, err)
+		}
+	}
+	sort.Strings(files)
+	return files
+}
+
+// stripInlineCode drops backtick-delimited spans from one line: a bracketed target inside backticks is an
+// example to copy, not a link to follow.
+func stripInlineCode(line string) string {
+	kept := []byte{}
+	for i := 0; i < len(line); {
+		if line[i] != '`' {
+			kept = append(kept, line[i])
+			i++
+			continue
+		}
+		run := 1
+		for i+run < len(line) && line[i+run] == '`' {
+			run++
+		}
+		end := -1
+		for j := i + run; j < len(line); {
+			if line[j] != '`' {
+				j++
+				continue
+			}
+			closing := 1
+			for j+closing < len(line) && line[j+closing] == '`' {
+				closing++
+			}
+			if closing == run {
+				end = j + closing
+				break
+			}
+			j += closing
+		}
+		if end < 0 {
+			break
+		}
+		i = end
+	}
+	return string(kept)
+}
+
+// markdownLinkPath extracts the file path of one raw link target, reporting false when the target is external,
+// a pure anchor, or empty once its anchor and query are dropped.
+func markdownLinkPath(raw string) (string, bool) {
+	target := strings.TrimSpace(raw)
+	if strings.HasPrefix(target, "<") {
+		if end := strings.Index(target, ">"); end >= 0 {
+			target = target[1:end]
+		}
+	} else if fields := strings.Fields(target); len(fields) > 0 {
+		target = fields[0]
+	}
+	lower := strings.ToLower(target)
+	for _, prefix := range []string{"http://", "https://", "mailto:", "tel:", "data:", "//", "#"} {
+		if strings.HasPrefix(lower, prefix) {
+			return "", false
+		}
+	}
+	if cut := strings.IndexAny(target, "#?"); cut >= 0 {
+		target = target[:cut]
+	}
+	if target == "" {
+		return "", false
+	}
+	if unescaped, err := url.PathUnescape(target); err == nil {
+		target = unescaped
+	}
+	return target, true
+}
+
+func TestInternalMarkdownLinks(t *testing.T) {
+	root := moduleRoot(t)
+	files := markdownLinkFiles(t, root)
+	checked := 0
+	for _, rel := range files {
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+		if err != nil {
+			t.Errorf("%s: required Markdown page is missing: %v", rel, err)
+			continue
+		}
+		fence := ""
+		for n, line := range strings.Split(string(data), "\n") {
+			trimmed := strings.TrimSpace(line)
+			if fence != "" {
+				if strings.HasPrefix(trimmed, fence) {
+					fence = ""
+				}
+				continue
+			}
+			if strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~") {
+				fence = trimmed[:3]
+				continue
+			}
+			for _, match := range markdownLinkPattern.FindAllStringSubmatch(stripInlineCode(line), -1) {
+				target, ok := markdownLinkPath(match[1])
+				if !ok {
+					continue
+				}
+				checked++
+				resolved := filepath.Join(root, filepath.Dir(filepath.FromSlash(rel)), filepath.FromSlash(target))
+				if _, err := os.Stat(resolved); err != nil {
+					t.Errorf("%s:%d: link %q does not resolve to an existing file", rel, n+1, match[1])
+				}
+			}
+		}
+	}
+	if checked == 0 {
+		t.Fatal("no internal Markdown link checked: the guard would pass blind")
+	}
 }
 
 // TestArchitectureCoreExportedSignatures refuses an untyped map in the core's exported surface: the pure core

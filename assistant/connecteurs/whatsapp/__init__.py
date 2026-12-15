@@ -3,7 +3,7 @@
 The registry loads this package (`registre.INTEGRES["whatsapp"]`), so the full
 `connecteurs/base.py` contract is re-exported here: see `connecteur.py` for the
 transport, `analyse.py` for the pure GOWA payload analysis, `auth.py` for vault
-settings and QR-free pairing, and `docs/WHATSAPP_CONNECTOR.md` for setup. GOWA
+settings and QR-free pairing, and `docs/guides/WHATSAPP_CONNECTOR.md` for setup. GOWA
 (`aldinokemal/go-whatsapp-web-multidevice`, MIT) runs BESIDE Visum; it is never
 embedded in Visum.
 """

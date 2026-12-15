@@ -15,10 +15,8 @@ venv/
 site/
 tests/
 docs/
-plateforme/
-systemd/
+deploy/
 tools/
-guides/
 m365/
 m365-watch/
 bin/

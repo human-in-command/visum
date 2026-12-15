@@ -1,4 +1,4 @@
-> 🇬🇧 [English version](../WHATSAPP_CONNECTOR.md)
+> 🇬🇧 [English version](../guides/WHATSAPP_CONNECTOR.md)
 
 # Connecteur WhatsApp (`whatsapp`) via GOWA
 

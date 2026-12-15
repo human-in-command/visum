@@ -1,0 +1,79 @@
+# Security Policy — Visum
+
+> **A guardrail, not a vault.**
+>
+> - **Protects against**: everyday mistakes (wrong recipient, unintended commitment, a thread that moved) and ordinary prompt injections, while the agent stays cooperative and calls Visum.
+> - **Does not protect against**: a fully hostile agent running with full access to your OS user account. It can bypass the CLI, read `assistant.db` and its tokens, or spoof what it shows you, since it is your interface.
+> - **Practical local hardening**: run the agent without root privileges, or inside a sandbox. Isolating Visum under a separate system account, still 100% local, is planned ([#338](https://github.com/human-in-command/visum/issues/338)).
+>
+> What else is not done yet: [docs/reference/LIMITATIONS.md](../docs/reference/LIMITATIONS.md).
+
+## Supported Versions
+
+Security fixes for **Visum** ([github.com/human-in-command/visum](https://github.com/human-in-command/visum)) are applied to the `main` branch and shipped in the next release.
+
+| Version | Supported |
+|---|---|
+| Latest release and `main` | Yes |
+| Older releases | No: upgrade to the latest release |
+
+## Reporting a Vulnerability
+
+**Please do not report security vulnerabilities through public issues or pull requests.**
+
+Instead, report them privately using GitHub's **Private Vulnerability Reporting** ([Security Advisories](https://github.com/human-in-command/visum/security/advisories)).
+
+When reporting an issue, please include:
+
+- A clear description of the vulnerability and its potential impact (e.g., guardrail bypass, token exposure, unauthorized outbound action, path traversal, or data leak).
+- Minimal steps to reproduce (using synthetic/fictitious data only).
+- Any suggested fix or mitigation, if you have one.
+
+Maintainers aim to acknowledge receipt within **72 hours** and will coordinate remediation and disclosure with the reporter.
+
+## Security Model & Guardrails
+
+This application is designed to let an AI coding agent interact with a user's personal messaging, email, and calendar accounts **without trusting the agent with unrestricted write access**. All enforcement lives in Python code and the local SQLite database — not in prompts.
+
+### 1. Local-First, Zero-Port, Zero-LLM Architecture
+
+- **No network listener**: the application exposes no HTTP server, no open port, and no web UI.
+- **No built-in LLM**: at run time, outbound connections go only to the connector you configured (Microsoft Graph, Gmail API, your own IMAP/SMTP server, or a bridge you host yourself for SMS, WhatsApp or Google Messages). Two optional, explicit exceptions: `visum search install` downloads a small embedding model and its Python packages once; a `bridge` or notification command you configure yourself is run as a local process.
+- **Standard library core**: Python 3.12+ standard library and SQLite only, minimizing supply-chain surface.
+
+### 2. Mandatory Two-Step Pre-Flight (`preflight`)
+
+Every outbound write (chat message, reaction, email draft/send, calendar change) must go through an explicit two-step pre-flight:
+
+1. **`preflight open`**: declares the channel, recipients, topic, action type, and whether the action carries a commitment (`--commitment yes|no`). Returns full context (action rules, tone/style, recent exchanges, group members).
+2. **`preflight confirm PF-N`**: binds the exact outbound payload (text, subject, attachments) via **SHA-256** and records a **group-membership fingerprint** for group chats.
+3. **Execution (`send`, `react`, `mail …`, `agenda …`)**: requires `--preflight PF-N`. The pre-flight token is **single-use** (consumed inside the reservation transaction), valid for **20 minutes**, and refuses execution (exit code `3`; `6` for an expired pre-flight or a moved conversation, see [`docs/reference/ERRORS.md`](../docs/reference/ERRORS.md)) if:
+   - the text, channel, recipients, or action differs from the confirmed hash;
+   - the conversation moved since confirmation (`discussion_a_bouge` live check);
+   - group chat membership changed since confirmation (`membre_inattendu`, `preflight_membres_differents`).
+
+### 3. Owner Approval (`--approval`) & Mandates
+
+- **Default-safe mode**: every unconfigured channel/contact/topic defaults to `proposal` (human-in-the-loop) with the explicit `marked` signature mark (`[general] marque_defaut = marquee|ninja`). Nothing is sent automatically unless an explicit, revocable **mandate** has been activated by the owner.
+- **Owner approval (`--approval`)**: granting or modifying mandates, deciding proposals, changing operating phases, or bypassing default restrictions requires the owner's approval. By default (`[approval] verify = none`) the agent declares it: any non-empty text saying where and when the owner agreed, recorded as given in the trace (send, decision, mandate) and not verified; an empty one is refused. With `[approval] verify = notes` (or `bridge`), it must instead point to an explicit owner message (for example `--approval "notes <id>"` in the owner's self-notes chat, or a message in the owner's thread through the control bridge), which Visum verifies; a declared approval then authorizes nothing, mandates granted on one included.
+- **Threat model**: with a declared approval, Visum protects against mistakes (sealed text, recipients, a thread that moved, a single send), not against a malicious agent. For that, turn on `[approval] verify`.
+- **Commitment barrier**: actions declared with `--commitment yes` (staffing, budgets, costs, meetings, taking ownership of a topic) are blocked (`commitment_without_mandate`) unless an active mandate matching the context explicitly authorizes commitments, or the owner agreed to this exact text, for these recipients, once (and the winning mode rule is not `never`). With `[approval] verify = none`, that agreement is declared by the agent and not verified: use `notes` or `bridge` to have it checked.
+- **Draft-first Gmail**: the Gmail connector defaults to `ENVOI=brouillon` (creates drafts only and refuses direct send unless the owner explicitly enables `ENVOI=direct`).
+- **Kill switch**: `visum auto suspend` immediately halts all automated sends.
+- **`--dry-run` writes nothing, but may read**: to give a faithful answer it can still read from the connector (chat members, whether the thread moved, attachments of the original mail), and with `[approval] verify = bridge` the owner's approval through the bridge; the approval is checked but not recorded. Use the `demo` database to try commands with no account at all.
+
+### 4. Secrets, File Permissions & Attachment Guards
+
+- **Connector secrets live in the database, nowhere else**: OAuth tokens, app settings (tenant and client IDs, Google client secret) and IMAP/SMTP passwords are stored in the `secret` table of `assistant.db`, not in separate files. They are set with `visum connection` and `visum connection --settings` (standard input, hidden on a terminal), read only by the connectors, and never printed: `state`, `connection --state` and every `--json` output show at most the *names* of the stored settings.
+- **Backups carry the secrets**: `visum backup` copies the whole database, tokens included, in mode `0600`. Treat every backup, and any copy of `assistant.db`, like a password file.
+- **Upgrading from files**: on the default database, the first command moves the old `token.json` / `app.env` files into the database and renames them `*.migre` (kept for rollback, never overwritten). Delete those copies once everything works; to roll back, rename them back and use the previous version. Any other database (`--db`, `ASSISTANT_DB`) takes them only on `visum connection --import-files`. The trial database of `visum demo` never holds a secret.
+- **Everything out of the repository**: SQLite databases (`assistant.db`), backups, write logs (`ecritures.log`), and downloaded attachments live exclusively in user profile directories (`~/.local/state/` on Linux/macOS; `%LOCALAPPDATA%` on Windows); the configuration (`assistant.ini`, no secret) in `~/.config/assistant/` (`%APPDATA%` on Windows).
+- **Strict file permissions**:
+  - Linux / macOS: directories `0700`, databases/tokens/attachments `0600`.
+  - Windows: user-SID-only ACLs with inheritance removed (`icacls`), applied by `deploy/windows/installer.ps1`. The standalone `.exe` does not set ACLs by itself: keep its folders under your own profile, or run the installer.
+- **Attachment exfiltration guard**: `--attach` refuses to attach any file located under secret or state directories (`~/.config`, `~/.ssh`, `~/.gnupg`, `~/.local/state/assistant`, `~/.local/state/m365*`, or their Windows equivalents).
+- **Read commands** do not change your messages, people, mandates or decisions; a few of them record that they were run (e.g. `wakeup show` marks the wake-up as acknowledged), as documented in `docs/reference/REFERENCE.md`.
+
+### 5. Privacy & Release Hygiene
+
+Before distributing a release or opening a pull request, all source files and test fixtures must remain strictly free of real personal data, email addresses, private domains, tenant/client IDs, tokens, databases, and logs.

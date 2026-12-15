@@ -4,7 +4,7 @@ Status: accepted
 
 ## Context
 
-Visum is pre-1.0. Its public surface (CLI commands and options, JSON keys, error codes, configuration keys) is still being shaped, and callers are few and known. Every alias kept "just in case" doubles what the code, the docs and the tests must describe, and nothing ever forces its removal. The rule existed only as a line in `AGENTS.md`, `CONTRIBUTING.md` and `AGENT_GUIDES/release.md`; this record gives it a reason and a scope.
+Visum is pre-1.0. Its public surface (CLI commands and options, JSON keys, error codes, configuration keys) is still being shaped, and callers are few and known. Every alias kept "just in case" doubles what the code, the docs and the tests must describe, and nothing ever forces its removal. The rule existed only as a line in `AGENTS.md`, `.github/CONTRIBUTING.md` and `docs/agents/release.md`; this record gives it a reason and a scope.
 
 ## Decision
 

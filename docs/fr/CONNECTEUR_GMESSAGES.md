@@ -1,4 +1,4 @@
-> 🇬🇧 [English version](../GMESSAGES_CONNECTOR.md)
+> 🇬🇧 [English version](../guides/GMESSAGES_CONNECTOR.md)
 
 # Connecteur Google Messages (`gmessages`)
 

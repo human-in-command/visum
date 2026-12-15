@@ -1,6 +1,6 @@
 """Installation rejouable de la recherche sémantique (lot N15) : `assistant recherche installer [--a-sec] [--forcer]`.
 
-Crée le venv (hors git), installe les versions épinglées (`recherche-requirements.txt`), télécharge le modèle ONNX
+Crée le venv (hors git), installe les versions épinglées (`deploy/search-requirements.txt`), télécharge le modèle ONNX
 quantifié et son tokenizer (reprise, somme sha256 vérifiée puis enregistrée), puis un test de fumée (deux phrases FR / EN
 proches, une troisième sans rapport). Idempotent : rien n'est refait si tout est en place. Réseau : huggingface.co, pypi.org.
 """
@@ -15,7 +15,7 @@ from . import embeddings as emb, i18n
 from .noyau import recherche as rch
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REQUIREMENTS = os.path.join(RACINE, "recherche-requirements.txt")
+REQUIREMENTS = os.path.join(RACINE, "deploy", "search-requirements.txt")
 URL = "https://huggingface.co/%s/resolve/main/%s"
 FICHIERS_DISTANTS = {emb.FICHIER_MODELE: "onnx/model_quantized.onnx", emb.FICHIER_TOKENIZER: "tokenizer.json"}
 # sommes sha256 vérifiées au téléchargement (relevées le 16/10/2026)

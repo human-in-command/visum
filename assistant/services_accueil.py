@@ -26,7 +26,7 @@ RACINE_INSTALLATION = os.path.dirname(os.path.dirname(os.path.abspath(__file__))
 
 
 DEPOT_URL = "https://github.com/human-in-command/visum"
-DOCS = {"readme": "README.md", "agents": "AGENTS.md", "guide": "guides/ASSISTANT.md"}
+DOCS = {"readme": "README.md", "agents": "AGENTS.md", "guide": "docs/guides/ASSISTANT.md"}
 
 
 def chemins_docs(racine=None, existe=os.path.isfile, version=None):

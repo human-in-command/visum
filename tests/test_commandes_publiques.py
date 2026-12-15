@@ -23,9 +23,9 @@ RACINE = Path(__file__).resolve().parent.parent
 
 # The public surface: the whole repository is public; these are the files a stranger reads.
 FICHIERS_PUBLICS = [
-    "AGENTS.md", "AGENT.local.example.md", "AGENT_GUIDES/*.md", "README.md", "NOTICE", "guides/*",
-    "GETTING_STARTED.md", "INSTALL.md", "TRIGGERS.md",
-    "GRAPH_GOTCHAS.md", "docs/*.md", "docs/fr/*.md", "skills/*/SKILL.md", "site/*.html", "site/*/*.html", ".github/**/*.yml",
+    "AGENTS.md", "docs/agents/AGENT.local.example.md", "docs/agents/*.md", "README.md", "NOTICE", "docs/guides/*",
+    "docs/guides/GETTING_STARTED.md", "docs/guides/INSTALL.md", "docs/guides/TRIGGERS.md",
+    "docs/reference/GRAPH_GOTCHAS.md", "docs/reference/*.md", "docs/fr/*.md", "skills/*/SKILL.md", "site/*.html", "site/*/*.html", ".github/**/*.yml",
     ".github/*.md",
 ]
 EXCLUS = ()
@@ -192,10 +192,10 @@ class TestCheminsCites(unittest.TestCase):
 
 
 class TestReferenceDesErreurs(unittest.TestCase):
-    """The error reference (`docs/ERRORS.md`) is generated from the catalogue, and the public pages point to it."""
+    """The error reference (`docs/reference/ERRORS.md`) is generated from the catalogue, and the public pages point to it."""
 
     # README, site and the agents' guide (and their French versions) send the reader to the reference.
-    RENVOIS = ("README.md", "AGENTS.md", "docs/REFERENCE.md", "site/index.html", "skills/visum/SKILL.md",
+    RENVOIS = ("README.md", "AGENTS.md", "docs/reference/REFERENCE.md", "site/index.html", "skills/visum/SKILL.md",
                "docs/fr/README.fr.md", "docs/fr/REFERENCE.fr.md", "docs/fr/AGENTS.fr.md")
 
     @classmethod
@@ -204,18 +204,18 @@ class TestReferenceDesErreurs(unittest.TestCase):
         cls.sorties = {0} | {f.sortie for f in erreurs.FAMILLES.values()}
 
     def test_reference_is_generated_from_the_catalogue(self):
-        self.assertEqual((RACINE / "docs" / "ERRORS.md").read_text(encoding="utf-8"), erreurs.reference_markdown(),
-                         "regenerate it: python3 -m assistant.erreurs > docs/ERRORS.md")
+        self.assertEqual((RACINE / "docs" / "reference" / "ERRORS.md").read_text(encoding="utf-8"), erreurs.reference_markdown(),
+                         "regenerate it: python3 -m assistant.erreurs > docs/reference/ERRORS.md")
 
     def test_public_pages_point_to_the_reference(self):
         for rel in self.RENVOIS:
-            self.assertIn("ERRORS.md", (RACINE / rel).read_text(encoding="utf-8"), rel)
+            self.assertIn("docs/reference/ERRORS.md", (RACINE / rel).read_text(encoding="utf-8"), rel)
 
     def test_exit_code_tables_list_every_exit_code(self):
-        for rel in ("docs/ERRORS.md", "docs/HOW_IT_WORKS.md"):
+        for rel in ("docs/reference/ERRORS.md", "docs/reference/HOW_IT_WORKS.md"):
             texte = (RACINE / rel).read_text(encoding="utf-8")
             self.assertLessEqual(self.sorties, {int(x) for x in re.findall(r"(?m)^\| `(\d)` \| ", texte)}, rel)
-        for rel in ("README.md", "AGENTS.md", "docs/REFERENCE.md"):
+        for rel in ("README.md", "AGENTS.md", "docs/reference/REFERENCE.md"):
             texte = (RACINE / rel).read_text(encoding="utf-8")
             for s in self.sorties - {0}:
                 self.assertIn("`%d`" % s, texte, (rel, s))

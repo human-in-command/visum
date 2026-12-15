@@ -1,6 +1,6 @@
 """Cross-channel and same-topic freshness check (visum#333): PURE rules (no DB, no network, no clock).
 
-Strict certain-fact matching only (`VISION.md` principle 4):
+Strict certain-fact matching only (`docs/guides/VISION.md` principle 4):
 - Same person across other channels: strict `person_id` match (authored by or addressed to target `person_id`(s)
   on channels other than the current conversation). Never fuzzy display-name, email-string, or subject matching.
 - Same topic across all channels: strict `sujet_id` match (including exchanges with other participants) on any

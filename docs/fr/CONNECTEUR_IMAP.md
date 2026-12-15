@@ -1,4 +1,4 @@
-> 🇬🇧 [English version](../IMAP_CONNECTOR.md)
+> 🇬🇧 [English version](../guides/IMAP_CONNECTOR.md)
 
 # Connecteur IMAP / SMTP : activation
 

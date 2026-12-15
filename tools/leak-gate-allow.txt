@@ -4,9 +4,9 @@
 
 # Common words that are also display names in some owners' contact lists, in already published documentation and
 # showcase lines: these exact phrases only, in their plain sense.
-docs/HOW_IT_WORKS.md	messages come in
-docs/REFERENCE.md	The messages come first
-docs/REFERENCE.md	the line does not come back
+docs/reference/HOW_IT_WORKS.md	messages come in
+docs/reference/REFERENCE.md	The messages come first
+docs/reference/REFERENCE.md	the line does not come back
 docs/fr/REFERENCE.fr.md	ne chasse pas les suivantes
 docs/fr/REFERENCE.fr.md	délai d'entretien
 docs/fr/REFERENCE.fr.md	Une ligne d'entretien
@@ -21,7 +21,7 @@ assistant/routeurs/commande.py	JOKER
 assistant/routeurs/commande.py	joker
 tests/test_routage.py	joker
 README.md	digest
-GETTING_STARTED.md	digest
+docs/guides/GETTING_STARTED.md	digest
 assistant/connecteurs/gmail/connexion.py	digest
 
 # Microsoft Teams' public no-reply notification sender: the code recognises its mails as echoes of chat messages (visum#69).
@@ -64,9 +64,9 @@ pyproject.toml	build-backend = "setuptools.build_meta"
 # and the install docs use them in their plain sense (build jobs, building binaries, a greeting in a template).
 .github/workflows/release.yml	build
 .github/workflows/release.yml	Build
-AGENT_GUIDES/release.md	build
-INSTALL.md	build
-INSTALL.md	Hello,
+docs/agents/release.md	build
+docs/guides/INSTALL.md	build
+docs/guides/INSTALL.md	Hello,
 assistant/noyau/nouveautes.py	Build
 
 # Sibling Human in Command public project link on the showcase (matches a display name in some owners' contact lists).
@@ -96,3 +96,19 @@ internal/core/echoes.go	no-reply@teams.mail.microsoft
 internal/core/echoes.go	noreply@email.teams.microsoft.com
 internal/core/echoes_test.go	no-reply@teams.mail.microsoft
 internal/core/echoes_test.go	noreply@email.teams.microsoft.com
+
+# Root cleanup (#391): already published lines in moved files whose plain wording collides with a
+# display name in some owners' contact lists; each entry keeps the published line unchanged.
+.dockerignore	build
+docs/agents/engineering.md	come from
+docs/guides/ASSISTANT.md	come together
+docs/guides/ASSISTANT.md	come back
+docs/guides/GMESSAGES_CONNECTOR.md	Hello
+docs/guides/SMS_CONNECTOR.md	Hello
+docs/guides/SMS_CONNECTOR.md	come back
+docs/guides/WHATSAPP_CONNECTOR.md	Hello
+internal/architecture_test.go	build
+site/llms.txt	Odea
+site/llms.txt	odea
+tests/test_codes_erreur.py	come out
+tests/test_repo_layout.py	build
