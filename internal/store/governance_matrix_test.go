@@ -75,7 +75,7 @@ func seedGovernanceBase(t *testing.T, db *DB) {
 	rule := func(id int64, mandate *int64, send, mark string, extra ...Field) {
 		t.Helper()
 		fields := []Field{
-			Field{Name: "id", Value: id}, Field{Name: "envoi", Value: send}, Field{Name: "marque", Value: mark},
+			{Name: "id", Value: id}, {Name: "envoi", Value: send}, {Name: "marque", Value: mark},
 		}
 		if mandate != nil {
 			fields = append(fields, Field{Name: "mandat_id", Value: *mandate})
@@ -192,9 +192,9 @@ func TestApprovalListFiltersAndCutoff(t *testing.T) {
 	}
 	for _, row := range seed {
 		fields := []Field{
-			Field{Name: "id", Value: row.id}, Field{Name: "canal_fil", Value: row.fil},
-			Field{Name: "canal_msg", Value: row.msg}, Field{Name: "statut_verif", Value: row.statut},
-			Field{Name: "source", Value: row.source},
+			{Name: "id", Value: row.id}, {Name: "canal_fil", Value: row.fil},
+			{Name: "canal_msg", Value: row.msg}, {Name: "statut_verif", Value: row.statut},
+			{Name: "source", Value: row.source},
 		}
 		if row.auteur != "" {
 			fields = append(fields, Field{Name: "auteur", Value: row.auteur})

@@ -26,8 +26,8 @@ func seedGovMessage(t *testing.T, db *DB, id, canalID int64, recu, statut, emett
 func seedGovSend(t *testing.T, db *DB, id int64, canalID int64, mode, sendType, le string, fields ...Field) {
 	t.Helper()
 	base := []Field{
-		Field{Name: "id", Value: id}, Field{Name: "canal_id", Value: canalID},
-		Field{Name: "mode", Value: mode}, Field{Name: "type", Value: sendType}, Field{Name: "le", Value: le},
+		{Name: "id", Value: id}, {Name: "canal_id", Value: canalID},
+		{Name: "mode", Value: mode}, {Name: "type", Value: sendType}, {Name: "le", Value: le},
 	}
 	insertRow(t, db, "envoi", append(base, fields...)...)
 }
@@ -41,11 +41,11 @@ func seedDeliveriesBase(t *testing.T, db *DB) {
 	proposal := func(id int64, created, action, state, judgment string, extra ...Field) {
 		t.Helper()
 		fields := []Field{
-			Field{Name: "id", Value: id}, Field{Name: "cree_le", Value: created},
-			Field{Name: "message_id", Value: int64(1)}, Field{Name: "canal_id", Value: int64(1)},
-			Field{Name: "destinataires", Value: "Example One"}, Field{Name: "texte", Value: "a reply text"},
-			Field{Name: "jugement_auto", Value: judgment}, Field{Name: "action", Value: action},
-			Field{Name: "etat", Value: state},
+			{Name: "id", Value: id}, {Name: "cree_le", Value: created},
+			{Name: "message_id", Value: int64(1)}, {Name: "canal_id", Value: int64(1)},
+			{Name: "destinataires", Value: "Example One"}, {Name: "texte", Value: "a reply text"},
+			{Name: "jugement_auto", Value: judgment}, {Name: "action", Value: action},
+			{Name: "etat", Value: state},
 		}
 		insertRow(t, db, "proposition", append(fields, extra...)...)
 	}
