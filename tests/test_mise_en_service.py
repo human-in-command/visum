@@ -192,6 +192,23 @@ class TestServiceLecture(unittest.TestCase):
         self.con.execute("UPDATE compte SET actif=0")
         self.assertIsNone(smes.bloc(self.con, NOW))
 
+    def test_provider_suffixe_ne_cree_pas_de_source_fantome(self):
+        # visum#376: an active account whose provider carries a `:teams` suffix must match its own
+        # real passes (connecteur `m365:teams`) instead of spawning a phantom 0-pass source.
+        espace = self._inserer("INSERT INTO espace (slug, nom, cree_le) VALUES ('pro','Pro','2026-12-08T09:00:00Z')")
+        compte = self._inserer("INSERT INTO compte (slug, espace_id, provider, cree_le) "
+                               "VALUES ('boite-teams', ?, 'm365:teams', '2026-12-08T09:00:00Z')", (espace,))
+        self._inserer("INSERT INTO passe (debut, fin, connecteur, compte_id, mode, cree_le) VALUES "
+                      "('2026-12-08T09:05:00Z','2026-12-08T09:06:00Z','m365:teams',?, 'reel','2026-12-08T09:05:00Z')",
+                      (compte,))
+        sources = smes._sources(self.con, NOW)
+        self.assertEqual(len(sources), 1)
+        self.assertEqual(sources[0]["connecteur"], "m365")
+        self.assertEqual(sources[0]["passes"], 1)
+        self.assertEqual(sources[0]["personnes_a_qualifier"], 0)
+        self.assertEqual(sources[0]["groupes_a_decider"], 0)
+        self.assertIsNone(smes.bloc(self.con, NOW))
+
     def test_lecture_ne_modifie_rien(self):
         self._base_fraiche()
         avant = self.con.execute("SELECT COUNT(*) AS n FROM historique").fetchone()["n"]

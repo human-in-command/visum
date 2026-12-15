@@ -20,16 +20,24 @@ from .services_memoire import p
 RAISONS_AMORCAGE = ("seeding", "amorçage")  # fr-data
 
 
+def _cle_source(compte_id, etiquette):
+    """Source key `(compte_id ou 0, systeme)` for a connector/provider/channel label, folded to its base
+    system like `passe.connecteur` (`m365:teams` -> `m365`): a suffixed `compte.provider` or
+    `canal.systeme` must match the account's own passes, never spawn a phantom 0-pass source. None
+    when the label is empty."""
+    systeme = pur.systeme_depuis_etiquette(etiquette)
+    return (compte_id or 0, systeme) if systeme is not None else None
+
+
 def _cles_sources(con):
     """Measured per-source keys `(compte_id ou 0, systeme)` from passes and channels, and the grouped
     first-pass / first-channel dates (UTC ISO) behind them."""
     passes = {}
     for r in depot.tous(con, "SELECT connecteur, compte_id, MIN(debut) AS debut, COUNT(*) AS n FROM passe "
                              "WHERE mode<>'a_sec' GROUP BY connecteur, compte_id"):
-        systeme = pur.systeme_depuis_etiquette(r["connecteur"])
-        if systeme is None:
+        cle = _cle_source(r["compte_id"], r["connecteur"])
+        if cle is None:
             continue
-        cle = (r["compte_id"] or 0, systeme)
         courant = passes.get(cle)
         if courant is None:
             passes[cle] = {"debut": r["debut"], "n": r["n"]}
@@ -39,7 +47,14 @@ def _cles_sources(con):
     canaux = {}
     for r in depot.tous(con, "SELECT compte_id, systeme, MIN(cree_le) AS cree FROM canal "
                              "GROUP BY compte_id, systeme"):
-        canaux[(r["compte_id"] or 0, r["systeme"])] = r["cree"]
+        cle = _cle_source(r["compte_id"], r["systeme"])
+        if cle is None:
+            continue
+        if cle in canaux:
+            dates = [d for d in (canaux[cle], r["cree"]) if d]
+            canaux[cle] = min(dates) if dates else None
+        else:
+            canaux[cle] = r["cree"]
     return passes, canaux
 
 
@@ -55,23 +70,26 @@ def _comptages(con):
     sortie = {}
 
     def ajouter(cle, champ, valeur):
-        sortie.setdefault(cle, {})[champ] = valeur
+        if cle is None:
+            return
+        entree = sortie.setdefault(cle, {})
+        entree[champ] = entree.get(champ, 0) + valeur
 
     for r in depot.tous(con, "SELECT c.compte_id, c.systeme, COUNT(*) AS n FROM message m "
                              "JOIN canal c ON c.id=m.canal_id GROUP BY c.compte_id, c.systeme"):
-        ajouter((r["compte_id"] or 0, r["systeme"]), "messages", r["n"])
+        ajouter(_cle_source(r["compte_id"], r["systeme"]), "messages", r["n"])
     for r in depot.tous(con, "SELECT c.compte_id, c.systeme, COUNT(DISTINCT m.auteur_personne_id) AS n "
                              "FROM message m JOIN canal c ON c.id=m.canal_id "
                              "JOIN personne pe ON pe.id=m.auteur_personne_id "
                              "WHERE pe.est_titulaire=0 GROUP BY c.compte_id, c.systeme"):
-        ajouter((r["compte_id"] or 0, r["systeme"]), "personnes", r["n"])
+        ajouter(_cle_source(r["compte_id"], r["systeme"]), "personnes", r["n"])
     marques = ",".join("?" * len(RAISONS_AMORCAGE))
     for r in depot.tous(con, "SELECT c.compte_id, c.systeme, COUNT(DISTINCT m.id) AS n FROM message m "
                              "JOIN canal c ON c.id=m.canal_id "
                              "JOIN message_statut ms ON ms.message_id=m.id "
                              "WHERE m.statut='clos' AND ms.raison IN (%s) "
                              "GROUP BY c.compte_id, c.systeme" % marques, RAISONS_AMORCAGE):
-        ajouter((r["compte_id"] or 0, r["systeme"]), "historique_initial", r["n"])
+        ajouter(_cle_source(r["compte_id"], r["systeme"]), "historique_initial", r["n"])
     attributs = sorted(qualif_pur.ATTRIBUTS_LIEN_ROLE)
     for r in depot.tous(con, """SELECT c.compte_id, c.systeme, COUNT(DISTINCT m.auteur_personne_id) AS n
         FROM message m JOIN canal c ON c.id=m.canal_id
@@ -85,7 +103,7 @@ def _comptages(con):
             AND EXISTS (SELECT 1 FROM fait_personne f WHERE f.personne_id=pe.id
                           AND f.valide_au IS NULL AND f.attribut IN (%s)))
         GROUP BY c.compte_id, c.systeme""" % ",".join("?" * len(attributs)), attributs):
-        ajouter((r["compte_id"] or 0, r["systeme"]), "personnes_a_qualifier", r["n"])
+        ajouter(_cle_source(r["compte_id"], r["systeme"]), "personnes_a_qualifier", r["n"])
     return sortie
 
 
@@ -96,8 +114,12 @@ def _groupes_a_decider(con, maintenant, comptages):
     if not groupes:
         return
     ids = [g["canal_id"] for g in groupes]
-    canaux = {r["id"]: (r["compte_id"] or 0, r["systeme"]) for r in depot.tous(
-        con, "SELECT id, compte_id, systeme FROM canal WHERE id IN (%s)" % ",".join("?" * len(ids)), ids)}
+    canaux = {}
+    for r in depot.tous(con, "SELECT id, compte_id, systeme FROM canal WHERE id IN (%s)"
+                         % ",".join("?" * len(ids)), ids):
+        cle = _cle_source(r["compte_id"], r["systeme"])
+        if cle is not None:
+            canaux[r["id"]] = cle
     for g in groupes:
         cle = canaux.get(g["canal_id"])
         if cle is not None:
@@ -111,7 +133,12 @@ def _sources(con, maintenant):
     comptages = _comptages(con)
     _groupes_a_decider(con, maintenant, comptages)
     cles = set(passes) | set(canaux) | set(comptages)
-    cles |= {(cid, r["provider"]) for cid, r in comptes.items() if r["actif"]}
+    for cid, r in comptes.items():
+        if not r["actif"]:
+            continue
+        cle = _cle_source(cid, r["provider"])
+        if cle is not None:
+            cles.add(cle)
     sortie = []
     for cle in cles:
         compte_id, systeme = cle
