@@ -72,7 +72,7 @@ func replySender(m TriageMessage) string {
 // CoverageByReply is why reply may cover message, or false when it does not. It never closes
 // anything: the agent reads the reply and decides.
 func CoverageByReply(message, reply TriageMessage, channelType string, discussion []TriageMessage) (string, bool) {
-	if IsReplyMessage(message) || !containsString([]string{"nouveau", "a_lire", "a_repondre"}, message.Status) { //nolint:misspell // stored status values, shared with Python
+	if IsTriageReplyMessage(message) || !containsString([]string{"nouveau", "a_lire", "a_repondre"}, message.Status) { //nolint:misspell // stored status values, shared with Python
 		return "", false
 	}
 	mTime, mID := orderKey(message)
@@ -105,7 +105,7 @@ func CoverageByReply(message, reply TriageMessage, channelType string, discussio
 	for _, other := range discussion {
 		oTime, oID := orderKey(other)
 		between := beforeKey(mTime, mID, oTime, oID) && beforeKey(oTime, oID, rTime, rID)
-		if between && !IsReplyMessage(other) &&
+		if between && !IsTriageReplyMessage(other) &&
 			(message.AuthorPersonID == nil || other.AuthorPersonID == nil || *other.AuthorPersonID != *message.AuthorPersonID) {
 			return CoverageGroupInterleaved, true
 		}

@@ -38,12 +38,9 @@ var (
 	TriageVisibleStates     = []string{StateToHandle, StateToValidate}
 	TriageSectionStates     = []string{StateToConfirm, StateToRead}
 	TriageWaitingStates     = []string{StateToHandle, StateToConfirm, StateToRead}
-	OpenMessageStatuses     = []string{"nouveau", "a_lire", "a_repondre", "propose"}   //nolint:misspell // stored status values, shared with Python
-	TerminalMessageStatuses = []string{"envoye", "clos", "ignore"}                     //nolint:misspell // stored status values, shared with Python
-	ActiveCaseStates        = []string{"ouvert", "attente_titulaire", "attente_tiers"} //nolint:misspell // stored case states, shared with Python
-	GroupChannelTypes       = []string{"chat_groupe", "canal_equipe"}                  //nolint:misspell // stored channel types, shared with Python
+	TerminalMessageStatuses = []string{"envoye", "clos", "ignore"}    //nolint:misspell // stored status values, shared with Python
+	GroupChannelTypes       = []string{"chat_groupe", "canal_equipe"} //nolint:misspell // stored channel types, shared with Python
 	AgentSenders            = []string{"assistant", "assistant_presume"}
-	ReplySenders            = []string{"titulaire", "assistant", "assistant_presume"} //nolint:misspell // stored sender values, shared with Python
 )
 
 // TriageMessage is one message as the processing state reads it. StatusBy is nil when no status row
@@ -142,9 +139,8 @@ func RecipientRole(recipients []MessageRecipient, ownerAddresses []string) strin
 }
 
 var (
-	burstSendReasonPattern  = regexp.MustCompile(`^burst_of_send\s+#(\d+)\b`)
-	caseClosedReasonPattern = regexp.MustCompile(`^case_closed\s+#(\d+)\b`)
-	coveredByReasonPattern  = regexp.MustCompile(`^covered_by_reply\s+#(\d+)\b`)
+	burstSendReasonPattern = regexp.MustCompile(`^burst_of_send\s+#(\d+)\b`)
+	coveredByReasonPattern = regexp.MustCompile(`^covered_by_reply\s+#(\d+)\b`)
 )
 
 // reasonID reads the id of a coded reason (`burst_of_send #N`), false when it names none.
@@ -173,8 +169,8 @@ func CoveringIDFromReason(reason string) (int64, bool) {
 	return reasonID(coveredByReasonPattern, reason)
 }
 
-// IsReplyMessage reports whether the message is a reply of the owner or the agent.
-func IsReplyMessage(m TriageMessage) bool {
+// IsTriageReplyMessage reports whether the message is a reply of the owner or the agent.
+func IsTriageReplyMessage(m TriageMessage) bool {
 	if m.HasSender {
 		return containsString(ReplySenders, m.Sender)
 	}
@@ -374,7 +370,7 @@ func ProcessingStateOf(m TriageMessage, conversation []TriageMessage, ctx Triage
 	if ctx.ChannelType == "notes" && containsString(OpenMessageStatuses, m.Status) && IsOwnerMessage(m) {
 		return ProcessingState{State: StateToHandle, Cause: "owner_note"}
 	}
-	if IsReplyMessage(m) {
+	if IsTriageReplyMessage(m) {
 		state := StateHandledByOwner
 		if m.HasSender && containsString(AgentSenders, m.Sender) {
 			state = StateHandledAuto
