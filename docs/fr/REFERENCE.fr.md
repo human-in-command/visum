@@ -315,18 +315,18 @@ bougé, envoi unique), pas contre un agent malveillant. Pour cela, activer `veri
     reporté, le chat n'est pas relu : le mode ne prend effet que dans le créneau, un avertissement le dit à l'activation) ; la
     fusion dans un réveil **ouvert** (pas encore lu par `wakeup show`) et son re-signe à 10 min — la suite y est liée et se lit
     au même `wakeup show` ; un réveil lu, le suivant part dans un réveil neuf, signé aussitôt.
-- **La discussion a bougé** (indicatif) : `preflight confirm`, `send` et `react` (hors `--dry-run`) relisent le canal
-  du pre-flight chez son compte, quel que soit le connecteur (`lire_chat`, `lire_conversation` pour un mail ; **lecture seule**) et cherchent les messages d'AUTRUI
-  arrivés depuis l'ouverture (reçus après, ou entrés en base après) que l'agent n'a pas déjà vus (`preflight.messages_vus`).
+- **La discussion a bougé** (indicatif) : `preflight confirm`, `send`, `mail create`, `mail reply`, `mail forward` et `react` (hors `--dry-run`) relisent le canal
+  du pre-flight chez son compte, quel que soit le connecteur (`lire_chat`, `lire_conversation` pour un mail ; **lecture seule**, hors canaux pseudo) et contrôlent en base locale les nouveaux messages cross-canal (même `person_id`) ou sur le même sujet (`sujet_id`) arrivés après `preflight open`, que l'agent n'a pas déjà vus (`preflight.messages_vus`).
   S'il y en a : refus **`discussion_a_bouge`** (code 6) qui porte leurs **textes entiers** (secrets masqués ; borne de sécurité de
   6 000 caractères par message, signalée), enregistrés comme montrés (`seen_messages`, `reread_at`, `to_reconfirm`) ; `preflight confirm`
   ne change alors rien d'autre (état et texte confirmés inchangés). Pour avancer : relancer `preflight confirm` (mêmes mots ou
-  nouveaux) — la nouvelle empreinte remet le pre-flight `confirmed` à jour ; `send` / `react` refusent tant que le pre-flight
+  nouveaux) — la nouvelle empreinte remet le pre-flight `confirmed` à jour ; `send` / `mail …` / `react` refusent tant que le pre-flight
   n'a pas été reconfirmé APRÈS la lecture. C'est un indicatif : l'agent juge, rien d'autre n'est bloqué ; discussion
   impossible à relire = envoi automatique refusé (`conversation_not_reread`), envoi validé par le titulaire maintenu avec un
   avertissement ; jamais pour le chat de notes ni un agenda ; `--dry-run` relit, rapporte
-  (`discussion_a_bouge`) et n'exige ni n'écrit rien. Fonctions pures : `noyau/preflight.py` (`messages_a_montrer`, `decision_bouge`).
+  (`discussion_a_bouge`) et n'exige ni n'écrit rien. Fonctions pures : `noyau/preflight.py` (`messages_a_montrer`, `decision_bouge`), `noyau/activite.py` (`selectionner_activite`, `evaluer_fraicheur_collecte`).
   En mode `auto`, une réponse ou une réaction est aussi refusée (`owner_wrote`) si le titulaire a écrit après le message visé.
+- **Contrôle cross-canal et même sujet (`cross_channel_activity`, `collection_freshness`)** : contrôle déterministe sur faits certains uniquement (`assistant/noyau/activite.py`, sans migration SQLite) câblé sur `preflight open`, `propose` et `controle_bouge` (`preflight confirm`, `send`, `mail create`, `mail reply`, `mail forward`, `react` — réponses, nouveaux chats et `mail-nouveau` compris). Correspondance stricte par `person_id` sur les autres canaux (messages écrits par ou adressés à la personne via `message_destinataire` ou chat 1-à-1) et par `sujet_id` sur tout canal hors notes/agenda (y compris avec d'autres participants) — jamais de recherche floue par nom d'affichage ou objet ressemblant. `preflight open` et `propose` remontent de façon concise (`cross_channel_activity` : id, canal, date, auteur, raisons, extrait, `visum message show ID`) les messages récents. Après `preflight open`, tout nouveau message correspondant en base locale déclenche `discussion_a_bouge` (code 6) exigeant une reconfirmation. Si la dernière passe de collecte terminée (`passe`) d'une source dépasse `[preflight] collection_freshness_min` (60 minutes par défaut), Visum avertit visiblement (`collection_freshness`, `visum collect`) et **ne bloque jamais** sur un seuil de fraîcheur de collecte.
 - **Texte lu dans un fichier (`--file`)** : mêmes règles de chemin qu'une pièce jointe (dossiers bloqués, liens, noms de secret) :
   `attachment_forbidden`.
 - **Membres confirmés au pre-flight** : répondre dans un **chat de groupe existant** (chat de réunion,

@@ -2337,5 +2337,9 @@
   "msg.gmessages.pairing_needed": "Google Messages bridge session is not paired or has been revoked: refresh cookies (`visum-gmessages-bridge reauth`) or pair on the bridge host (`visum-gmessages-bridge pair`), then check `{prog} connection --state --connector gmessages`",
   "msg.gmessages.bridge_unavailable": "Google Messages bridge is not ready (state: {state})",
   "msg.gmessages.attachment_not_found": "Google Messages attachment {id} not found",
-  "msg.gmessages.send_pending": "Google Messages send accepted as pending without a confirmed message id (HTTP {statut}): check on the phone before settling"
+  "msg.gmessages.send_pending": "Google Messages send accepted as pending without a confirmed message id (HTTP {statut}): check on the phone before settling",
+  "msg.activite.recent_found": "{n} recent cross-channel or same-topic message(s) found ({exemples}): read at the source before writing",
+  "msg.activite.source_never_finished": "{source} (no finished collection pass)",
+  "msg.activite.source_stale": "{source} ({age} min ago, {quand})",
+  "msg.activite.collection_stale": "local collection may be stale (>{seuil} min): {sources}. Run `{prog} collect` to refresh before sending (warning only, does not block)"
 }

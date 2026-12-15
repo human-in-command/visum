@@ -74,6 +74,7 @@ _DEFAUTS_COMMUNS = {
     },
     "preflight": {
         "qualification_a_chaud": "0",    # 1 : bloque `preflight ouvrir` (exit 3) si interlocuteur/sujet non qualifié (sauf --qualifier-plus-tard)
+        "collection_freshness_min": "60",  # minutes before warning about stale local collection (warning only, never blocks)
     },
     "apprentissage": {                   # signaux proactifs (accueil, revue de la semaine)
         "intervalle_jours": "3",         # délai entre deux entretiens (~2x/semaine quand l'agent est actif)

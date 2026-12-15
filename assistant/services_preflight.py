@@ -7,6 +7,7 @@ leçons, derniers échanges, alertes) ; l'agent adapte son texte puis CONFIRME (
 `reagir` exigent `--preflight <référence>` et la consomment (une fois, validité courte) dans la transaction de
 réservation. Lecture pure sauf `ouvrir`, `confirmer`, `annuler` (les seules écritures). Règles pures : noyau/preflight.py.
 """
+from datetime import timedelta
 import json
 import re
 
@@ -17,7 +18,7 @@ from . import services_qualification
 from . import services_style as ss
 from .connecteurs import base, registre
 from .erreurs import ErreurExterne, ErreurUsage, Refus
-from .noyau import contenu, depot, preflight as pf, regles, temps, tone
+from .noyau import activite, contenu, depot, preflight as pf, regles, temps, tone
 from .noyau import chat as chatpur, emetteur as em
 from .services_memoire import (apercu, faits_dits_destinataire, historique_style,
                                p, resoudre_personne, trouver, _parole_ligne)
@@ -131,6 +132,231 @@ def reponses_du_titulaire(con, canal_id, lus, reponse_a):
                                                                           if m.get("ref_message")]))
 
 
+def _seuil_fraicheur_min(ctx):
+    """Configured collection staleness threshold in minutes (`[preflight] collection_freshness_min`)."""
+    conf = getattr(ctx, "conf", None) if ctx is not None else None
+    if conf is None:
+        return activite.SEUIL_FRAICHEUR_MIN
+    try:
+        return conf.getint("preflight", "collection_freshness_min", fallback=activite.SEUIL_FRAICHEUR_MIN)
+    except (TypeError, ValueError):
+        return activite.SEUIL_FRAICHEUR_MIN
+
+
+def _titulaire_ids(con):
+    if con is None:
+        return set()
+    return {
+        int(r["id"]) for r in depot.tous(con, "SELECT id FROM personne WHERE est_titulaire=1")
+        if isinstance(r, dict) and r.get("id") is not None
+    }
+
+
+def max_message_id(con):
+    """Current highest `message.id` in SQLite (snapshot recorded at `preflight open`), or None."""
+    if con is None:
+        return None
+    r = depot.un(con, "SELECT COALESCE(MAX(id), 0) AS max_id FROM message")
+    if isinstance(r, dict) and r.get("max_id") is not None:
+        return int(r["max_id"])
+    return None
+
+
+def dernier_recu_du_canal(con, canal_id):
+    """Latest `recu_le` in `canal_id`, or None when empty."""
+    if con is None or canal_id is None:
+        return None
+    r = depot.un(con, "SELECT MAX(recu_le) AS dernier FROM message WHERE canal_id=?", (canal_id,))
+    if isinstance(r, dict) and r.get("dernier"):
+        return r["dernier"]
+    return None
+
+
+def passes_fraicheur(con):
+    """Latest finished collection timestamp per connector from `passe` (dry runs and inactive accounts excluded)."""
+    if con is None:
+        return []
+    rows = depot.tous(
+        con,
+        "SELECT p.connecteur, MAX(p.fin) AS fin "
+        "FROM passe p LEFT JOIN compte cp ON cp.id = p.compte_id "
+        "WHERE p.mode <> 'a_sec' AND (p.compte_id IS NULL OR cp.actif = 1) "
+        "GROUP BY p.connecteur ORDER BY p.connecteur",
+    )
+    return [
+        {"connecteur": r["connecteur"], "fin": r.get("fin")}
+        for r in rows if isinstance(r, dict) and r.get("connecteur")
+    ]
+
+
+def verifier_fraicheur_collecte(con, ctx, maintenant):
+    """Non-blocking collection freshness check from `passe`; returns None when fresh or empty."""
+    passes = passes_fraicheur(con)
+    return activite.evaluer_fraicheur_collecte(passes, maintenant, p, seuil_min=_seuil_fraicheur_min(ctx))
+
+
+def candidats_activite(con, personne_ids=(), sujet_ids=(), canal_id=None, depuis_iso=None,
+                       min_id=None, post_preflight=False, limite=200):
+    """Read-only SQLite fetch of cross-channel / same-topic candidate messages for pure `noyau.activite` filtering."""
+    if con is None:
+        return []
+    pids = sorted({int(i) for i in (personne_ids or ()) if i is not None and not isinstance(i, bool)})
+    sids = sorted({int(i) for i in (sujet_ids or ()) if i is not None and not isinstance(i, bool)})
+    if not pids and not sids:
+        return []
+
+    branches, params = [], []
+    if pids:
+        ph_p = ",".join("?" * len(pids))
+        cond_autre = " AND m.canal_id<>?" if canal_id is not None else ""
+        arg_autre = [int(canal_id)] if canal_id is not None else []
+        branches.append("(m.auteur_personne_id IN (%s)%s)" % (ph_p, cond_autre))
+        params.extend(pids + arg_autre)
+        branches.append(
+            "(m.id IN (SELECT message_id FROM message_destinataire WHERE personne_id IN (%s))%s)" % (ph_p, cond_autre)
+        )
+        params.extend(pids + arg_autre)
+        branches.append(
+            "(c.type='chat_1a1'%s AND ("
+            "m.canal_id IN (SELECT canal_id FROM canal_membre WHERE personne_id IN (%s) AND parti_le IS NULL) "
+            "OR m.canal_id IN (SELECT canal_id FROM message WHERE auteur_personne_id IN (%s))"
+            "))" % (cond_autre, ph_p, ph_p)
+        )
+        params.extend(arg_autre + pids + pids)
+    if sids:
+        ph_s = ",".join("?" * len(sids))
+        branches.append("(m.sujet_id IN (%s))" % ph_s)
+        params.extend(sids)
+
+    conds = ["c.type NOT IN ('notes','agenda')", "(" + " OR ".join(branches) + ")"]
+    if depuis_iso:
+        borne_sql = temps.vers_utc_iso(temps.analyser(depuis_iso) - timedelta(days=1))[:19]
+        if post_preflight:
+            if min_id is not None:
+                conds.append("(m.recu_le>=? OR m.id>?)")
+                params.extend([borne_sql, int(min_id)])
+            else:
+                conds.append("(m.recu_le>=? OR m.cree_le>=?)")
+                params.extend([borne_sql, borne_sql])
+        else:
+            conds.append("m.recu_le>=?")
+            params.append(borne_sql)
+
+    sql = (
+        "SELECT m.id, m.canal_id, c.type AS canal_type, c.titre AS canal_titre, c.ref_externe AS canal_ref, "
+        "m.ref_message, m.recu_le, m.cree_le, m.auteur_personne_id, "
+        "COALESCE(m.auteur_nom, pe.nom) AS auteur_nom, m.auteur_mail, "
+        "m.de_titulaire, m.emetteur, m.sujet_id, m.objet, m.corps_texte "
+        "FROM message m JOIN canal c ON c.id=m.canal_id "
+        "LEFT JOIN personne pe ON pe.id=m.auteur_personne_id "
+        "WHERE " + " AND ".join(conds) + " ORDER BY m.recu_le DESC, m.id DESC LIMIT ?"
+    )
+    rows = [
+        dict(r) for r in depot.tous(con, sql, params + [int(limite)])
+        if isinstance(r, dict) and r.get("id") is not None and r.get("canal_id") is not None and r.get("recu_le")
+    ]
+    if not rows:
+        return []
+
+    mids = [int(r["id"]) for r in rows]
+    dest_par_msg = {}
+    for i in range(0, len(mids), 200):
+        morceau = mids[i:i + 200]
+        for r in depot.tous(
+            con,
+            "SELECT message_id, personne_id FROM message_destinataire "
+            "WHERE personne_id IS NOT NULL AND message_id IN (%s)" % ",".join("?" * len(morceau)),
+            morceau,
+        ):
+            if isinstance(r, dict) and r.get("message_id") is not None and r.get("personne_id") is not None:
+                dest_par_msg.setdefault(int(r["message_id"]), set()).add(int(r["personne_id"]))
+
+    cids_1a1 = sorted({int(r["canal_id"]) for r in rows if r.get("canal_type") == "chat_1a1"})
+    membres_par_1a1 = {}
+    for i in range(0, len(cids_1a1), 200):
+        morceau = cids_1a1[i:i + 200]
+        ph = ",".join("?" * len(morceau))
+        for r in depot.tous(
+            con,
+            "SELECT canal_id, personne_id FROM canal_membre "
+            "WHERE parti_le IS NULL AND personne_id IS NOT NULL AND canal_id IN (%s) "
+            "UNION "
+            "SELECT canal_id, auteur_personne_id AS personne_id FROM message "
+            "WHERE auteur_personne_id IS NOT NULL AND canal_id IN (%s)" % (ph, ph),
+            morceau + morceau,
+        ):
+            if isinstance(r, dict) and r.get("canal_id") is not None and r.get("personne_id") is not None:
+                membres_par_1a1.setdefault(int(r["canal_id"]), set()).add(int(r["personne_id"]))
+
+    for r in rows:
+        r["destinataire_personne_ids"] = sorted(dest_par_msg.get(int(r["id"]), ()))
+        if r.get("canal_type") == "chat_1a1":
+            r["chat_1a1_membre_ids"] = sorted(membres_par_1a1.get(int(r["canal_id"]), ()))
+    return rows
+
+
+def activite_et_fraicheur(con, ctx, canal, personne_ids, sujet_ids, depuis_iso, exclure_message_ids=(),
+                          maintenant=None):
+    """Cross-channel / same-topic overview + non-blocking collection freshness for `preflight open` and `propose`."""
+    if con is None or canal is None or canal.get("type") in activite.CANAUX_EXCLUS:
+        return None, None
+    maintenant = maintenant or ctx.maintenant()
+    titulaires = _titulaire_ids(con)
+    pids = [int(i) for i in (personne_ids or ()) if i is not None and int(i) not in titulaires]
+    sids = [int(i) for i in (sujet_ids or ()) if i is not None]
+    candidats = candidats_activite(con, pids, sids, canal_id=canal["id"], depuis_iso=depuis_iso, post_preflight=False)
+    trouves = activite.selectionner_activite(
+        candidats, personne_ids=pids, sujet_ids=sids, canal_id=canal["id"],
+        depuis_iso=depuis_iso, exclure_message_ids=exclure_message_ids,
+        titulaire_ids=titulaires, mode="apercu",
+    )
+    return activite.presenter_apercu(trouves, p), verifier_fraicheur_collecte(con, ctx, maintenant)
+
+
+def _cibles_activite_preflight(con, ligne):
+    """Target `(personne_ids, sujet_ids, exclure_message_ids)` for a preflight row."""
+    titulaires = _titulaire_ids(con)
+    dests = ligne.get("destinataires") or []
+    pids = sorted({
+        int(d["personne_id"]) for d in dests
+        if isinstance(d, dict) and d.get("personne_id") is not None and int(d["personne_id"]) not in titulaires
+    })
+    sids = []
+    if ligne.get("sujet_id") is not None:
+        sids.append(int(ligne["sujet_id"]))
+    mid = ligne.get("message_id")
+    if mid is not None and con is not None:
+        m_row = depot.un(con, "SELECT sujet_id FROM message WHERE id=?", (mid,))
+        if isinstance(m_row, dict) and m_row.get("sujet_id") is not None and int(m_row["sujet_id"]) not in sids:
+            sids.append(int(m_row["sujet_id"]))
+    exclus = {int(mid)} if mid is not None else set()
+    return pids, sids, exclus
+
+
+def relire_activite_locale(con, ctx, ligne, canal, vus_supplementaires=()):
+    """Local SQLite cross-channel & same-topic check after `preflight open` + non-blocking collection freshness."""
+    if con is None or canal is None or ligne.get("action") == "agenda" or canal.get("type") in activite.CANAUX_EXCLUS:
+        return {"nouveaux": [], "fraicheur": None, "actif": False}
+    pids, sids, exclus = _cibles_activite_preflight(con, ligne)
+    fraicheur = verifier_fraicheur_collecte(con, ctx, ctx.maintenant())
+    if not pids and not sids:
+        return {"nouveaux": [], "fraicheur": fraicheur, "actif": True}
+    contexte = ligne.get("contexte") or {}
+    max_id_ouverture = contexte.get("activite_max_message_id") if isinstance(contexte, dict) else None
+    depuis_pf = ligne.get("cree_le")
+    vus = set(ligne.get("messages_vus") or ()) | set(vus_supplementaires or ())
+    candidats = candidats_activite(
+        con, pids, sids, canal_id=canal["id"], depuis_iso=depuis_pf,
+        min_id=max_id_ouverture, post_preflight=True,
+    )
+    nouveaux = activite.selectionner_activite(
+        candidats, personne_ids=pids, sujet_ids=sids, canal_id=canal["id"],
+        depuis_iso=depuis_pf, exclure_message_ids=exclus,
+        mode="post_preflight", max_id_ouverture=max_id_ouverture, vus=vus,
+    )
+    return {"nouveaux": nouveaux, "fraicheur": fraicheur, "actif": True}
+
+
 def relire_discussion(con, ctx, ligne, depuis_iso, reponse_a=None):
     """LECTURE à la source, chez le compte du canal (aucune écriture), des messages d'autrui arrivés dans le canal du pre-flight
     depuis `depuis_iso`,
@@ -140,13 +366,15 @@ def relire_discussion(con, ctx, ligne, depuis_iso, reponse_a=None):
     connecteur sans relecture de conversation : un avertissement (`controle_bouge` en fait un refus d'envoi automatique).
     `reponse_a` (envoi automatique) : l'instant du message auquel on répond ; ajoute `reponses` (`reponses_du_titulaire`),
     la base comptant même quand la source est injoignable."""
-    canal = depot.un(con, "SELECT * FROM canal WHERE id=?", (ligne["canal_id"],))
+    canal_id = ligne.get("canal_id")
+    canal = depot.un(con, "SELECT * FROM canal WHERE id=?", (canal_id,)) if canal_id is not None else None
     if canal is not None and canal["ref_externe"] == "mail-nouveau":       # canal pseudo des nouveaux mails (lot N19)
-        return {"nouveaux": [], "avertissement": None, "ignore": i18n.t("msg.services_preflight.ignore_new_mail")}
+        return {"nouveaux": [], "avertissement": None, "ignore": i18n.t("msg.services_preflight.ignore_new_mail"), "canal": canal}
     if canal is not None and chatpur.est_ref_nouveau(canal["ref_externe"]):  # chat pas encore créé
-        return {"nouveaux": [], "avertissement": None, "ignore": i18n.t("msg.services_preflight.ignore_new_chat")}
+        return {"nouveaux": [], "avertissement": None, "ignore": i18n.t("msg.services_preflight.ignore_new_chat"), "canal": canal}
     if canal is None or canal["type"] not in CHATS_RELUS + ("conversation_mail",):
-        return {"nouveaux": [], "avertissement": None, "ignore": canal["type"] if canal else i18n.t("msg.services_preflight.channel_not_found")}
+        return {"nouveaux": [], "avertissement": None,
+                "ignore": canal["type"] if canal else i18n.t("msg.services_preflight.channel_not_found"), "canal": canal}
     def reponses(lus=()):
         return reponses_du_titulaire(con, canal["id"], list(lus), reponse_a) if reponse_a else []
 
@@ -161,11 +389,11 @@ def relire_discussion(con, ctx, ligne, depuis_iso, reponse_a=None):
             else:
                 lire = getattr(conn, "lire_conversation", None)
                 if lire is None:
-                    return {"nouveaux": [], "ignore": None, "reponses": reponses(),
+                    return {"nouveaux": [], "ignore": None, "reponses": reponses(), "canal": canal,
                             "avertissement": i18n.t("msg.services_preflight.reread_unsupported")}
                 lus = [m for m in lire(canal["ref_externe"], borne) if m.get("recu_le") and m["recu_le"] > borne]
     except Exception as e:      # source injoignable, 403, délai, compte inconnu : l'appelant décide
-        return {"nouveaux": [], "ignore": None, "reponses": reponses(),
+        return {"nouveaux": [], "ignore": None, "reponses": reponses(), "canal": canal,
                 "avertissement": i18n.t("msg.services_preflight.reread_failed", erreur=str(e)[:200]
                                         if isinstance(e, ErreurExterne) else type(e).__name__)}
     gids = [m["ref_message"] for m in lus if m.get("ref_message")]
@@ -178,7 +406,7 @@ def relire_discussion(con, ctx, ligne, depuis_iso, reponse_a=None):
     recents = [m for m in lus if temps.analyser(m["recu_le"]) > temps.analyser(apres)]
     return {"du_titulaire": pf.messages_du_titulaire(lus, ligne["cree_le"], _ids_de_l_agent(con, gids)),
             "nouveaux": pf.messages_a_montrer(recents, connus, depuis_iso, ligne.get("messages_vus")),
-            "reponses": reponses(lus),
+            "reponses": reponses(lus), "canal": canal,
             "avertissement": None, "ignore": None}
 
 
@@ -192,10 +420,12 @@ def noter_montres(con, ligne, nouveaux, maintenant):
 
 
 def controle_bouge(con, ctx, ligne, depuis_iso, simule=False, reponse_a=None, auto=False):
-    """Garde-fou INDICATIF de l'envoi (`envoyer`, `reagir`) : relit la discussion, montre les nouveaux messages d'autrui
-    (texte entier, secrets masqués) et exige une reconfirmation. Si le titulaire a écrit lui-même depuis l'ouverture du
-    pre-flight : ses messages sont montrés et il faut un nouveau pre-flight. Rend {"nouveaux": [présentés], "refus": [...]}. Simulation :
-    relit, rapporte, n'exige rien et n'écrit rien.
+    """Garde-fou INDICATIF de l'envoi (`envoyer`, `reagir`, `mail …`) : relit la discussion et vérifie en base locale
+    l'activité cross-canal (même `person_id`) ou même `sujet_id` arrivée après l'ouverture du pre-flight ; montre les
+    nouveaux messages (texte entier, secrets masqués) et exige une reconfirmation. Si le titulaire a écrit lui-même
+    dans le fil depuis l'ouverture du pre-flight : ses messages sont montrés et il faut un nouveau pre-flight.
+    Fraîcheur de collecte : avertit visiblement si la dernière passe date, sans jamais bloquer.
+    Rend {"nouveaux": [présentés], "refus": [...]}. Simulation : relit, rapporte, n'exige rien et n'écrit rien.
     `reponse_a` : l'instant du message auquel un envoi AUTOMATIQUE répond. Si le titulaire a écrit après lui, l'envoi est
     refusé, simulation comprise, et aucun nouveau pre-flight n'y change rien : il devient une proposition.
     Discussion impossible à relire : un envoi automatique (`reponse_a`, ou `auto` quand il ne répond à aucun message) est refusé,
@@ -204,8 +434,18 @@ def controle_bouge(con, ctx, ligne, depuis_iso, simule=False, reponse_a=None, au
     auto = auto or reponse_a is not None
     if rel["avertissement"]:
         ctx.avertir(rel["avertissement"])
-    montres = pf.presenter_nouveaux(rel["nouveaux"], p)
-    decision = pf.decision_bouge(bool(ligne.get("a_reconfirmer")) and rel["ignore"] is None, rel["nouveaux"], simule,
+    deja_relus = {
+        m["ref_message"]
+        for liste in (rel["nouveaux"], rel.get("du_titulaire") or (), rel.get("reponses") or ())
+        for m in liste if m.get("ref_message")
+    }
+    local = relire_activite_locale(con, ctx, ligne, rel.get("canal"), vus_supplementaires=deja_relus)
+    if local["fraicheur"]:
+        ctx.avertir(local["fraicheur"]["avertissement"])
+    tous_nouveaux = list(rel["nouveaux"]) + list(local["nouveaux"])
+    montres = pf.presenter_nouveaux(rel["nouveaux"], p) + activite.presenter_bouge(local["nouveaux"], p)
+    controle_actif = (rel["ignore"] is None) or local["actif"]
+    decision = pf.decision_bouge(bool(ligne.get("a_reconfirmer")) and controle_actif, tous_nouveaux, simule,
                                  rel.get("du_titulaire"))
     reponses = rel.get("reponses") or []
     du_titulaire = pf.presenter_nouveaux(reponses or rel.get("du_titulaire") or [], p)
@@ -225,7 +465,7 @@ def controle_bouge(con, ctx, ligne, depuis_iso, simule=False, reponse_a=None, au
                       "raison": pf.raison_titulaire(du_titulaire, mode_auto),
                       "messages": [m["ref_message"] for m in du_titulaire]})
     if decision == "montrer":
-        noter_montres(con, ligne, rel["nouveaux"], ctx.maintenant())
+        noter_montres(con, ligne, tous_nouveaux, ctx.maintenant())
         refus.append({"code": pf.CODE_BOUGE, "regle": i18n.t("msg.services_preflight.rule_moved"),
                       "raison": pf.raison_bouge(montres), "messages": [m["ref_message"] for m in montres]})
     elif decision == "reconfirmer":
@@ -609,6 +849,39 @@ def cmd_ouvrir(con, args, ctx):
         for a in mail["avertissements"]:
             ctx.avertir(a)
     maintenant = ctx.maintenant()
+    activite_bloc = fraicheur_bloc = None
+    activite_max_id = None
+    if action != "agenda" and canal["type"] not in activite.CANAUX_EXCLUS:
+        sujets_activite = [x for x in dict.fromkeys((sujet_id, message.get("sujet_id") if message else None))
+                           if x is not None]
+        est_pseudo = canal["ref_externe"] == "mail-nouveau" or chatpur.est_ref_nouveau(canal["ref_externe"])
+        if message is not None:
+            depuis_act = message["recu_le"]
+        elif not est_pseudo:
+            depuis_act = dernier_recu_du_canal(con, canal["id"]) or activite.depuis_fenetre_recente(maintenant)
+        else:
+            depuis_act = activite.depuis_fenetre_recente(maintenant)
+        activite_bloc, fraicheur_bloc = activite_et_fraicheur(
+            con, ctx, canal, pids, sujets_activite, depuis_act,
+            {message["id"]} if message else set(), maintenant=maintenant,
+        )
+        activite_max_id = max_message_id(con)
+        if activite_bloc is not None:
+            alertes = list(alertes) + [{
+                "code": "activite_externe",
+                "gravite": "attention",
+                "texte": activite.texte_alerte_activite(activite_bloc),
+            }]
+        if fraicheur_bloc is not None:
+            ctx.avertir(fraicheur_bloc["avertissement"])
+            alertes = list(alertes) + [{
+                "code": "collecte_obsolete",
+                "gravite": "attention",
+                "texte": fraicheur_bloc["avertissement"],
+            }]
+        if activite_bloc is not None or fraicheur_bloc is not None:
+            ordre = {"bloquant": 0, "attention": 1, "info": 2}
+            alertes.sort(key=lambda x: ordre[x["gravite"]])
     expire = pf.calculer_expiration(maintenant)
     mandat = _mandat(con, mode)
     sortie_mode = {"envoi": mode["envoi"], "implication": mode.get("sur_accord") or implication_mode(mode), "marque": mode["marque"],
@@ -665,6 +938,12 @@ def cmd_ouvrir(con, args, ctx):
         contexte["nouveau_chat"] = nouveau_chat["rendu"]
     if a_confirmer:
         contexte["membres_chat"] = membres_discussion
+    if activite_bloc is not None:
+        contexte["activite_externe"] = activite_bloc
+    if fraicheur_bloc is not None:
+        contexte["fraicheur_collecte"] = fraicheur_bloc
+    if activite_max_id is not None:
+        contexte["activite_max_message_id"] = activite_max_id
     destinataires = [{"personne_id": x["id"], "nom": x["nom"]} for x in personnes]
     colonnes_mail = {}
     if mail is not None:
@@ -704,6 +983,8 @@ def cmd_ouvrir(con, args, ctx):
             "engagement": args["engagement"], "mode": sortie_mode, "style": contexte["style"],
             "a_savoir": savoir,
             "dossiers": contexte["dossiers"], "alertes": alertes, "a_demander_au_titulaire": a_demander,
+            **({"activite_externe": activite_bloc} if activite_bloc is not None else {}),
+            **({"fraicheur_collecte": fraicheur_bloc} if fraicheur_bloc is not None else {}),
             **({"qualification_requise": qualif_bloc} if qualif_bloc is not None else {}),
             **({"qualification_differee": True} if qualif_differee else {}),
             **({"membres_discussion": membres_discussion} if a_confirmer else {}),

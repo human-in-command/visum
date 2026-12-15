@@ -2337,5 +2337,9 @@
   "msg.gmessages.pairing_needed": "la session du pont Google Messages n'est pas appairée ou a été révoquée : renouveler les cookies (`visum-gmessages-bridge reauth`) ou appairer sur l'hôte du pont (`visum-gmessages-bridge pair`), puis vérifier `{prog} connection --state --connector gmessages`",
   "msg.gmessages.bridge_unavailable": "le pont Google Messages n'est pas prêt (état : {state})",
   "msg.gmessages.attachment_not_found": "pièce jointe Google Messages {id} introuvable",
-  "msg.gmessages.send_pending": "envoi Google Messages accepté en attente sans identifiant confirmé (HTTP {statut}) : vérifier sur le téléphone avant de trancher"
+  "msg.gmessages.send_pending": "envoi Google Messages accepté en attente sans identifiant confirmé (HTTP {statut}) : vérifier sur le téléphone avant de trancher",
+  "msg.activite.recent_found": "{n} message(s) récent(s) cross-canal ou sur le même sujet trouvé(s) ({exemples}) : lire à la source avant d'écrire",
+  "msg.activite.source_never_finished": "{source} (aucune passe de collecte terminée)",
+  "msg.activite.source_stale": "{source} (il y a {age} min, {quand})",
+  "msg.activite.collection_stale": "la collecte locale date peut-être (>{seuil} min) : {sources}. Lancer `{prog} collect` pour rafraîchir avant d'envoyer (avertissement seul, non bloquant)"
 }

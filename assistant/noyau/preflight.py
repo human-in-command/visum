@@ -475,6 +475,13 @@ def raison_bouge(montres, a_reconfirmer_seul=False):
 def _lignes_montrees(montres):
     lignes = []
     for m in montres:
-        lignes.append("--- %s — %s%s" % (m["auteur"], m["quand_paris"], i18n.t("preflight.bouge_tronque") if m["tronque"] else ""))
+        extra = ""
+        if m.get("canal"):
+            raisons = ", ".join(m.get("raisons") or ())
+            etiquette = "%s (%s)" % (m["canal"], raisons) if raisons else m["canal"]
+            cmd = " — %s" % m["commande"] if m.get("commande") else ""
+            extra = " [%s%s]" % (etiquette, cmd)
+        lignes.append("--- %s — %s%s%s" % (m["auteur"], m["quand_paris"], extra,
+                                           i18n.t("preflight.bouge_tronque") if m["tronque"] else ""))
         lignes.append(m["texte"])
     return lignes

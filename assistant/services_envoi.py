@@ -20,7 +20,7 @@ from .connecteurs import registre
 from .connecteurs.base import ErreurConnecteur, ErreurEnvoiIncertain
 from .erreurs import ErreurExterne, ErreurUsage, Refus
 from .services_memoire import note_pieces_a_lister
-from .noyau import chat as chatpur, contenu, depot, mail as mailpur, membres as membres_mod, preflight as pfl, regles, temps, texte as mise_en_forme, tone
+from .noyau import activite, chat as chatpur, contenu, depot, mail as mailpur, membres as membres_mod, preflight as pfl, regles, temps, texte as mise_en_forme, tone
 
 CONNECTEUR = None   # module connecteur de remplacement (tests, essais) ; sinon le connecteur actif du registre
 JOURNAL_ECRITURES = plateforme.chemin_ecritures_log()   # Windows : %LOCALAPPDATA%\\m365\\ecritures.log
@@ -512,6 +512,17 @@ def cmd_proposer(con, args, ctx):
         utile=False, a_verifier=False)
     sortie["a_savoir"] = savoir
     services_brief.tracer(con, ctx, montrees, prop_id)
+    sujets_act = [message["sujet_id"]] if message.get("sujet_id") is not None else []
+    exclus_act = {message["id"]} | {m["id"] for m in precedents}
+    activite_bloc, fraicheur_bloc = sp.activite_et_fraicheur(
+        con, ctx, canal, inter_ids, sujets_act, message["recu_le"], exclus_act, maintenant=ctx.maintenant(),
+    )
+    if activite_bloc is not None:
+        sortie["activite_externe"] = activite_bloc
+        ctx.avertir(activite.texte_alerte_activite(activite_bloc))
+    if fraicheur_bloc is not None:
+        sortie["fraicheur_collecte"] = fraicheur_bloc
+        ctx.avertir(fraicheur_bloc["avertissement"])
     if note_rafale or precedents:
         sortie["rafale"] = {"note": note_rafale, "message_vise": message["id"],
                             "precedents": [m["id"] for m in precedents]}

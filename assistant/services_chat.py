@@ -27,7 +27,7 @@ from .connecteurs import registre
 from . import i18n, notification, paroles, services_brief, services_envoi as se, services_memory_prompts, services_preflight as sp, services_regles as sr, services_style as ss
 from . import services_qualification
 from .erreurs import ErreurExterne, ErreurUsage, Refus
-from .noyau import chat as ch, contenu, depot, espaces as esp_pur, mail as mailpur, preflight as pfl, regles, telephone as telephone_mod, tone
+from .noyau import activite, chat as ch, contenu, depot, espaces as esp_pur, mail as mailpur, preflight as pfl, regles, telephone as telephone_mod, tone
 from .services_memoire import resoudre_personne
 
 
@@ -516,6 +516,20 @@ def cmd_proposer(con, args, ctx):
         sans_proposition=prop_id, utile=False, a_verifier=False)
     sortie["a_savoir"] = savoir
     services_brief.tracer(con, ctx, montrees, prop_id)
+    maintenant_act = ctx.maintenant()
+    depuis_act = (
+        (None if res.get("pseudo") else sp.dernier_recu_du_canal(con, canal["id"]))
+        or activite.depuis_fenetre_recente(maintenant_act)
+    )
+    activite_bloc, fraicheur_bloc = sp.activite_et_fraicheur(
+        con, ctx, canal, [x["id"] for x in personnes], [], depuis_act, set(), maintenant=maintenant_act,
+    )
+    if activite_bloc is not None:
+        sortie["activite_externe"] = activite_bloc
+        ctx.avertir(activite.texte_alerte_activite(activite_bloc))
+    if fraicheur_bloc is not None:
+        sortie["fraicheur_collecte"] = fraicheur_bloc
+        ctx.avertir(fraicheur_bloc["avertissement"])
     return sortie
 
 
@@ -715,7 +729,7 @@ def envoyer(con, args, ctx):
         if groupe else None
     voie_auto = mode["envoi"] == "auto" and not demande["auto_suspendu"]
     bouge = None
-    if ligne_pf is not None and not pseudo and pfl.etat_effectif(ligne_pf, maintenant) == "confirme":
+    if ligne_pf is not None and pfl.etat_effectif(ligne_pf, maintenant) == "confirme":
         depuis = min(prop["cree_le"], ligne_pf["cree_le"]) if prop else ligne_pf["cree_le"]
         sans_accord = voie_auto and not regles.proposition_validee(demande["proposition"], parole, demande["verification"])
         bouge = sp.controle_bouge(con, ctx, ligne_pf, depuis, simule=bool(args.get("simuler")), auto=sans_accord)

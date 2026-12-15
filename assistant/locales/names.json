@@ -1449,7 +1449,13 @@
   "code_appairage": "pairing_code",
   "serveur": "server",
   "telephone": "phone",
-  "messagerie_id": "messaging_id"
+  "messagerie_id": "messaging_id",
+  "activite_externe": "cross_channel_activity",
+  "fraicheur_collecte": "collection_freshness",
+  "seuil_minutes": "threshold_minutes",
+  "derniere_collecte_paris": "last_collected_local",
+  "age_minutes": "age_minutes",
+  "activite_max_message_id": "activity_max_message_id"
  },
  "options": {
   "--a-sec": "--dry-run",
@@ -1911,6 +1917,8 @@
   "vu_par_signe": "seen_by_signed",
   "engagement_accord_requis": "owner_agreement_required",
   "journal": "log",
-  "annulee_organisateur": "called_off"
+  "annulee_organisateur": "called_off",
+  "activite_externe": "cross_channel_activity",
+  "collecte_obsolete": "stale_collection"
  }
 }
