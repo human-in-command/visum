@@ -18,6 +18,12 @@ How a change moves from an issue to `main` and then to GitHub. External contribu
 - A new issue reproduces the `###` headings of one of the organization's forms (`human-in-command/.github`: Bug report, Feature or task, Epic), including from the CLI. The `issue-template` workflow checks opened and edited issues: one that does not conform gets the `needs-template` label and a comment listing the missing sections. Bots and epics are exempt; tasks and studies follow the Feature form.
 - Every issue belongs on the [Visum project](https://github.com/orgs/human-in-command/projects/3). Nothing is added to it automatically: from the CLI, pass the project explicitly (`gh issue create --project Visum …`). Closing an issue moves it to *Done* on its own.
 - A study carries the `study` label: it measures and reports, and opens no branch and no pull request until the owner decides.
+- **Contributor labels (`good first issue` / `help wanted`)**: do not manufacture artificial starter tasks, and fix right away what maintainers can handle immediately. When a simple issue is deferred to the backlog, offer it to contributors at creation time:
+  - `good first issue`: bounded to one clear spot, little context needed.
+  - `help wanted`: doable from the outside with moderate context.
+  - No contributor label: complex or architectural work, urgent items, or anything touching security, access control, outbound guardrails, or sensitive data (kept by maintainers).
+  - Every labeled issue must be self-contained: state the problem, the exact files to look at, the expected result, and how to verify it.
+  - Before taking back a labeled issue internally, verify that no external contributor has opened a pull request or volunteered to work on it, then remove the label. If someone is working on it, leave it to them.
 
 ## Agentic Workflow: One Batch, One Worktree
 
