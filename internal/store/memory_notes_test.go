@@ -27,7 +27,7 @@ func TestTopicList(t *testing.T) {
 	before := historiqueRows(t, db)
 
 	all, err := db.TopicList(context.Background(), "")
-	if err != nil || len(all.Topics) != 2 || all.Topics[0].Slug != "first-test" {
+	if err != nil || len(all.Topics) != 2 || all.Topics[0].Slug != "beta-test" || all.Topics[1].Slug != "first-test" {
 		t.Fatalf("by slug: %+v err=%v", all, err)
 	}
 	scoped, err := db.TopicList(context.Background(), "assistant")
