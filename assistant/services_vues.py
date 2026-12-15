@@ -6,7 +6,7 @@ Reading only. They gather what took dozens of calls; they neither score nor sort
 from datetime import date, timedelta
 
 from . import collecte, i18n, services_agenda as sa, services_brief as sb, services_echanges, services_envoi_reprise, \
-    services_etat as se, services_rule, services_sans_reponse, services_suite, services_triage
+    services_etat as se, services_mise_en_service, services_rule, services_sans_reponse, services_suite, services_triage
 from .noyau import agenda as ag, conversations as conv, depot, emetteur as em, recherche as rch, rule, temps, triage, vues as pur
 from . import services_qualification
 from .services_memoire import p
@@ -185,7 +185,10 @@ def vue_jour(con, ctx):
              "WHERE p.etat='ouverte' AND p.action='propose' ORDER BY p.id DESC")]
     lire = [{"conversation": c["conversation"], "titre": c["titre"]} for c in v[conv.A_LIRE]]
     differee = services_qualification.dettes_actives(con)
-    return {"vue": "today", "consigne": _t("all_here"), "maintenant": p(maintenant),
+    bloc_mise = sb._essayer(ctx, "mise_en_service",              # visum#342 : l'amorçage en tête, jamais bloquant
+                            lambda: services_mise_en_service.bloc(con, maintenant))
+    return {"vue": "today", "consigne": _t("all_here"),
+            **({"mise_en_service": bloc_mise} if bloc_mise else {}), "maintenant": p(maintenant),
             "derniere_collecte": _collecte(con, maintenant),
             **_liste("urgences", "urgences_autres", _urgences(con, maintenant), pur.URGENCES),
             **_liste("agenda", "agenda_autres", _agenda(con, maintenant), pur.REUNIONS),
@@ -309,6 +312,7 @@ def _date(local):
 def _texte_jour(d):
     sources = ", ".join("%s %s" % (x["connecteur"], _court(x["le"])) for x in d["derniere_collecte"])
     lignes = [_date(d["maintenant"]), d["consigne"], _t("collected", sources=sources or "-")]
+    _section(lignes, "mise_en_service", ["   " + x for x in (d.get("mise_en_service") or {}).get("lignes", ())])
     _section(lignes, "urgences", ["   ! " + x for x in d.get("urgences", ())], d.get("urgences_autres"))
     agenda = []
     for e in d.get("agenda", ()):

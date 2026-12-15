@@ -241,9 +241,13 @@ def cmd_accueil(con, args, ctx):
     from . import services_rythme       # visum#174
     rythmes = services_rythme.vue(con, maintenant)
     texte_role = role(titulaire(con)) + complement_local(ctx.conf, ctx.avertissements.append)
+    from . import services_brief, services_mise_en_service     # visum#342 : l'amorçage en tête, jamais bloquant
+    bloc_mise = services_brief._essayer(ctx, "mise_en_service",
+                                        lambda: services_mise_en_service.bloc(con, maintenant))
     sortie = {
         "titulaire": titulaire(con),
         **({"nouveautes": bloc_nouveautes} if bloc_nouveautes is not None else {}),
+        **({"mise_en_service": bloc_mise} if bloc_mise else {}),
         "role": (texte_role[:4] + texte_role[11:]) if court else texte_role,   # le complément local reste en court
         "phase": depot.reglage(con, "phase"),
         "interrupteur_auto": i18n.t("accueil.interrupteur_coupe") if depot.reglage(con, "auto_suspendu") == "1" else i18n.t("accueil.interrupteur_actif"),

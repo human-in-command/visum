@@ -50,7 +50,7 @@ _MODULES_SERVICES_SECOURS = (
     "services_collecte", "services_comptes", "services_connexion", "services_echanges",
     "services_emetteur", "services_envoi", "services_envoi_reprise",
     "services_etat", "services_fusion", "services_groupe", "services_identites",
-    "services_inventaire", "services_mail", "services_memoire",
+    "services_inventaire", "services_mail", "services_memoire", "services_mise_en_service",
     "services_preflight", "services_reaction", "services_recherche", "services_reglages",
     "services_lecture", "services_regles", "services_routage", "services_rule", "services_rythme", "services_style", "services_suivi",
 )

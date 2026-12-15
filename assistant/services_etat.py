@@ -15,7 +15,8 @@ from . import collecte, coupure, i18n, plateforme, services_brief, services_memo
 from .connecteurs import registre
 from .connecteurs.base import CORPS_MAX
 from .erreurs import ErreurUsage
-from . import services_memory_prompts, services_qualification, services_sans_reponse, services_suite
+from . import services_memory_prompts, services_mise_en_service, services_qualification, services_sans_reponse, \
+    services_suite
 from .noyau import (a_savoir as pur_savoir, actions_requises as ar_pur, citation, conversations as conv, depot,
                     dossiers as dossiers_mod, lecture, nouveautes, points, qualification as qualif_pur, regles,
                     reglages, routage as routage_pur, temps, triage)
@@ -887,8 +888,13 @@ def texte_a_traiter(donnees, maintenant):
     if "conversations" not in donnees or "point" in donnees:
         return None
     c = donnees["conversations"]
-    lignes = [i18n.t("msg.services_etat.th_summary", a_traiter=donnees["total"], a_confirmer=c[conv.A_CONFIRMER],
-                     a_lire=c[conv.A_LIRE], dossiers=donnees["dossiers_en_attente"])]
+    lignes = []
+    bloc_mise = donnees.get("mise_en_service")          # visum#342 : l'amorçage d'abord, avant le résumé
+    if bloc_mise:
+        lignes.append("── " + i18n.t("msg.services_etat.th_section_mise_en_service"))
+        lignes += ["   " + x for x in bloc_mise.get("lignes", ())]
+    lignes.append(i18n.t("msg.services_etat.th_summary", a_traiter=donnees["total"], a_confirmer=c[conv.A_CONFIRMER],
+                         a_lire=c[conv.A_LIRE], dossiers=donnees["dossiers_en_attente"]))
     if donnees.get("caches"):
         lignes.append(donnees["caches"])
     for nom in conv.SECTIONS_TOUS:
@@ -1017,6 +1023,10 @@ def a_traiter(con, args, ctx):
     differee = services_qualification.dettes_actives(con)
     if differee:
         sortie["qualification_differee"] = differee
+    bloc_mise = services_brief._essayer(ctx, "mise_en_service",      # visum#342 : l'amorçage en tête, jamais bloquant
+                                        lambda: services_mise_en_service.bloc(con, maintenant))
+    if bloc_mise:
+        sortie["mise_en_service"] = bloc_mise
     if not point or point == points.premier_point():        # "what is left?", and the first checkpoint of the day
         sans = services_sans_reponse.vue(con, maintenant)
         if sans:
