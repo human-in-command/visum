@@ -26,10 +26,10 @@ func SplitCommand(text string) ([]string, error) {
 	}
 	for i := 0; i < len(runes); i++ {
 		ch := runes[i]
-		switch {
-		case ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r':
+		switch ch {
+		case ' ', '\t', '\n', '\r':
 			flush()
-		case ch == '\'':
+		case '\'':
 			started = true
 			closed := false
 			for i++; i < len(runes); i++ {
@@ -40,9 +40,9 @@ func SplitCommand(text string) ([]string, error) {
 				current.WriteRune(runes[i])
 			}
 			if !closed {
-				return nil, errors.New("No closing quotation")
+				return nil, errors.New("no closing quotation")
 			}
-		case ch == '"':
+		case '"':
 			started = true
 			closed := false
 			for i++; i < len(runes); i++ {
@@ -65,11 +65,11 @@ func SplitCommand(text string) ([]string, error) {
 				current.WriteRune(runes[i])
 			}
 			if !closed {
-				return nil, errors.New("No closing quotation")
+				return nil, errors.New("no closing quotation")
 			}
-		case ch == '\\':
+		case '\\':
 			if i+1 >= len(runes) {
-				return nil, errors.New("No escaped character")
+				return nil, errors.New("no escaped character")
 			}
 			started = true
 			i++

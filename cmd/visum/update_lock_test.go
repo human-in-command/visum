@@ -23,7 +23,7 @@ func TestIsCollect(t *testing.T) {
 		{"--db", "collect"},
 	} {
 		// {"--db", "collect"} names the word as a value: Python still counts it, and so does this port.
-		if argv != nil && len(argv) == 2 && argv[0] == "--db" {
+		if len(argv) == 2 && argv[0] == "--db" {
 			continue
 		}
 		if isCollect(argv) {

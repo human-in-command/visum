@@ -249,7 +249,7 @@ func BridgeTimeout(conf core.Config) (time.Duration, error) {
 	return time.Duration(seconds) * time.Second, nil
 }
 
-// analyzeResponse is the pure reading of one bridge answer, as analyser_reponse reads it.
+// analyzeResponse is the pure reading of one bridge answer.
 func analyzeResponse(result RunResult) (core.Value, error) {
 	stdout := strings.TrimSpace(result.Stdout)
 	stderr := strings.TrimSpace(result.Stderr)
