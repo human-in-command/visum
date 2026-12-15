@@ -42,13 +42,14 @@ func seedRulesFixture(t *testing.T, db *DB) {
 		Field{Name: "ticket", Value: "PROJ-1"}, Field{Name: "rang", Value: int64(2)})
 	insertRule(3, "Ended rule text.", `["writing"]`, "deduit",
 		Field{Name: "fin_le", Value: "2026-11-10T08:00:00Z"})
+	// Newest first: remplacee_par_id points at the next version, a foreign key.
+	insertRule(6, "Current wording.", `["writing"]`, "dit_titulaire",
+		Field{Name: "parole_id", Value: int64(1)})
+	insertRule(5, "Second wording.", `["writing"]`, "deduit",
+		Field{Name: "retiree_le", Value: "2026-11-12T08:00:00Z"}, Field{Name: "remplacee_par_id", Value: int64(6)})
 	insertRule(4, "First wording.", `["writing"]`, "deduit",
 		Field{Name: "retiree_le", Value: "2026-11-10T08:00:00Z"}, Field{Name: "remplacee_par_id", Value: int64(5)},
 		Field{Name: "origine_table", Value: "decision"}, Field{Name: "origine_id", Value: int64(3)})
-	insertRule(5, "Second wording.", `["writing"]`, "deduit",
-		Field{Name: "retiree_le", Value: "2026-11-12T08:00:00Z"}, Field{Name: "remplacee_par_id", Value: int64(6)})
-	insertRule(6, "Current wording.", `["writing"]`, "dit_titulaire",
-		Field{Name: "parole_id", Value: int64(1)})
 	insertRule(7, "Still to sort wording.", `[]`, "deduit", Field{Name: "a_trier", Value: int64(1)})
 	insertRow(t, db, "rule_target",
 		Field{Name: "id", Value: int64(1)}, Field{Name: "rule_id", Value: int64(2)},

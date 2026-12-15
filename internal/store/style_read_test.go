@@ -65,8 +65,10 @@ func seedStyleFixture(t *testing.T, db *DB) {
 		}
 		insertRow(t, db, "style_titulaire", fields...)
 	}
-	// 1: older validated line for person 1, replaced by 5. 2: proposed for person 1.
-	insertStyle(1, "valide", Field{Name: "personne_id", Value: int64(1)})
+	// 1: older validated line for person 1, replaced by 5 and closed when 5 took over (the
+	// perimetre index only holds open lines). 2: proposed for person 1.
+	insertStyle(1, "valide", Field{Name: "personne_id", Value: int64(1)},
+		Field{Name: "valide_au", Value: "2026-11-02T08:00:00Z"})
 	insertStyle(2, "propose", Field{Name: "personne_id", Value: int64(1)},
 		Field{Name: "registre", Value: "formel"}, Field{Name: "exemples", Value: `["a short example"]`})
 	// 3: closed validated line for person 1 with a topic. 4: general (everyone) validated line.
@@ -100,7 +102,7 @@ func TestStyleListFiltersAndCutoff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if active.Count != 6 || active.Total != 6 || active.Truncated {
+	if active.Count != 5 || active.Total != 5 || active.Truncated {
 		t.Fatalf("current lines by default (closed excluded): %+v", active)
 	}
 	if active.Lines[0].ID != 7 {
@@ -128,7 +130,7 @@ func TestStyleListFiltersAndCutoff(t *testing.T) {
 		t.Fatalf("by status: %+v err %v", proposed, err)
 	}
 	byPerson, _, err := db.StyleList(ctx, StyleListOptions{PersonRef: "acc-1", Translator: tr})
-	if err != nil || len(byPerson.Lines) != 4 {
+	if err != nil || len(byPerson.Lines) != 3 {
 		t.Fatalf("by person (closed excluded): %+v err %v", byPerson, err)
 	}
 	byTopic, _, err := db.StyleList(ctx, StyleListOptions{TopicRef: "fixture-topic", Translator: tr})
@@ -138,7 +140,7 @@ func TestStyleListFiltersAndCutoff(t *testing.T) {
 	one := 2
 	warned := ""
 	cut, _, err := db.StyleList(ctx, StyleListOptions{Limit: &one, Translator: tr, Warn: func(msg string) { warned = msg }})
-	if err != nil || len(cut.Lines) != 2 || cut.Total != 6 || !cut.Truncated || warned == "" {
+	if err != nil || len(cut.Lines) != 2 || cut.Total != 5 || !cut.Truncated || warned == "" {
 		t.Fatalf("cut list: %+v warned=%q err=%v", cut, warned, err)
 	}
 	if _, _, err := db.StyleList(ctx, StyleListOptions{Status: "maybe", Translator: tr}); !errors.Is(err, ErrInvalidStyleStatus) {

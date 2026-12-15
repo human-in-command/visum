@@ -94,7 +94,7 @@ func TestImplicitLineageWakeAndParticipation(t *testing.T) {
 	if !FollowWakeAllowed(FollowResolution{Level: "follow"}, "chat_groupe", false) {
 		t.Fatal("a follow level wakes")
 	}
-	if FollowWakeAllowed(FollowResolution{Level: "watch"}, "chat_groupe", true) {
+	if FollowWakeAllowed(FollowResolution{Level: "watch", Rule: &FollowRule{Level: "watch"}}, "chat_groupe", true) {
 		t.Fatal("watch stays silent even when mentioned")
 	}
 	if !FollowWakeAllowed(FollowResolution{Level: "checkpoint"}, "chat_groupe", true) {
