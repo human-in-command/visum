@@ -45,7 +45,11 @@ Visum follows the [Human in Command contribution guide](https://github.com/human
 
 ## Pull Request Checklist
 
-External contributors open a pull request from a fork targeting `main`. `main` is protected: it needs a pull request and the passing `Fast CI (ubuntu-latest, Python 3.12)` check, and merges are squash or rebase only. The pull request template lists what to fill in. Before opening a pull request, verify:
+External contributors open a pull request from a fork targeting `main`. `main` is protected: it needs a pull request and the passing `Fast CI (ubuntu-latest, Python 3.12)` check, and merges are squash or rebase only. The pull request template lists what to fill in.
+
+**Draft or ready?** Open your pull request as a draft while you are still working on it: we may comment, but we will not merge it. When it is finished, click "Ready for review". Only you decide that, never a maintainer. We then review it, and merge it or tell you what is missing.
+
+Before opening a pull request, verify:
 
 1. The offline pure unit test suite passes completely (`python3 -m unittest discover -s tests -q`).
 2. No mandatory third-party runtime dependencies were added to `assistant/`.
