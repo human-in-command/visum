@@ -41,12 +41,20 @@ func TestGroupReadingAndSummary(t *testing.T) {
 		t.Fatalf("group shape: %+v", groups[1])
 	}
 	rows := []ReadingHistoryRow{
-		{ID: ptr(int64(1)), After: "[1]"},
-		{ID: ptr(int64(2)), After: "[1]"},
+		{ID: ptr(int64(1)), After: "[1, 2]"},
+		{ID: ptr(int64(2)), After: "[1, 2]"},
 	}
 	shown := ReadingShownCounts(rows, groups)
 	if shown[10] != 2 || shown[20] != 0 {
 		t.Fatalf("shown counts: %v", shown)
+	}
+	// A message never shown makes its group fresh again: the count is the minimum per message.
+	partialRows := []ReadingHistoryRow{
+		{ID: ptr(int64(1)), After: "[1]"},
+		{ID: ptr(int64(2)), After: "[1]"},
+	}
+	if got := ReadingShownCounts(partialRows, groups); got[10] != 0 {
+		t.Fatalf("unshown message resets the group count: %v", got)
 	}
 	summary := SummarizeReading(groups, shown, ReadingGroupsMax)
 	if len(summary.Groups) != 1 || len(summary.Old) != 1 {

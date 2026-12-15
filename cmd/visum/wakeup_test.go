@@ -64,7 +64,7 @@ func TestWakeupListNative(t *testing.T) {
 		t.Fatalf("list data: %+v", data)
 	}
 	item, _ := wakeups[0].(map[string]any)
-	if item["messages"] != float64(1) || item["cause"] != "message_entrant" {
+	if item["messages"] != float64(1) || item["cause"] != "incoming_message" {
 		t.Errorf("item: %+v", item)
 	}
 }

@@ -112,8 +112,8 @@ func TestHelp(t *testing.T) {
 // unchanged, with its exit code.
 func TestDelegation(t *testing.T) {
 	for _, argv := range [][]string{
-		{"state"},
-		{"--json", "state"},
+		{"welcome"},
+		{"--json", "welcome"},
 		{"--json", "nope"},
 		{"nope", "--json"},
 		{"--json"},
