@@ -120,4 +120,6 @@ Architecture, SQLite memory, hybrid FTS5 + local ONNX search, and earned autonom
 
 ## License
 
+Microsoft 365, Teams, Gmail, WhatsApp and Google Messages are trademarks of their respective owners. Visum is not affiliated with any of them.
+
 **Visum** is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)** — see [LICENSE](LICENSE).

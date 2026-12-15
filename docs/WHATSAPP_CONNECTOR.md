@@ -16,6 +16,8 @@ GOWA is an **unofficial WhatsApp Web client** (it speaks the WhatsApp Web protoc
 
 ## Step-by-step setup (human or AI agent, on any machine)
 
+Prefer a secondary number: WhatsApp may restrict a number linked to an unofficial client.
+
 ### 1. Run GOWA locally, loopback only
 
 Option A — Docker (compose file on your own disk; pin a release tag from the upstream releases page instead of a floating tag):

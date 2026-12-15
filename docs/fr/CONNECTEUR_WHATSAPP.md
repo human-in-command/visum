@@ -16,6 +16,8 @@ GOWA est un **client WhatsApp Web non officiel** (il parle le protocole WhatsApp
 
 ## Installation pas à pas (humain ou agent IA, sur n’importe quel poste)
 
+Utilisez de préférence un numéro secondaire : WhatsApp peut restreindre un numéro relié à un client non officiel.
+
 ### 1. Faire tourner GOWA en local, loopback uniquement
 
 Option A — Docker (fichier compose sur votre propre disque ; épinglez un tag de release depuis la page des releases amont plutôt qu’un tag flottant) :
