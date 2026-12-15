@@ -470,7 +470,7 @@ class TestHarness(unittest.TestCase):
         self.assertEqual(self._main("--go-bin", os.path.join(tempfile.gettempdir(), "visum-no-such-bin"))[0],
                          run.EXIT_USAGE)
         self.assertEqual(self._main("--self-check", "--epic", "zero")[0], run.EXIT_USAGE)
-        self.assertEqual(self._main("--go-bin", sys.executable, "--epic", "2")[0], run.EXIT_USAGE)
+        self.assertEqual(self._main("--go-bin", sys.executable, "--epic", "99")[0], run.EXIT_USAGE)
 
     def test_self_check_end_to_end(self):
         code, out = self._main("--self-check", "--epic", "0", "--scenario", "state-v0_3_2")

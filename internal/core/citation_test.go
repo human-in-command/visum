@@ -21,9 +21,7 @@ func TestFindQuotedCutsWordForWordQuote(t *testing.T) {
 }
 
 func TestFindQuotedKeepsTextWhenQuoteDiffers(t *testing.T) {
-	text := citationMail("I signed it this morning, plus one added sentence inside the quote.\nExtra line of mine.")
-	// The added line sits before the header in this shape; craft the differing quote directly.
-	text = "I signed it this morning.\n\nFrom: Nadia Essai\nSent: Monday 19 October 2026 09:12\nTo: Nadia Essai\nSubject: Renewal\n" +
+	text := "I signed it this morning.\n\nFrom: Nadia Essai\nSent: Monday 19 October 2026 09:12\nTo: Nadia Essai\nSubject: Renewal\n" +
 		citationEarlier + "\nOne more word from me."
 	if _, _, ok := FindQuoted(text, "Re: Renewal", []QuotedPrecedent{
 		{ID: 4, Subject: "Renewal", Body: citationEarlier},

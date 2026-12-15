@@ -46,6 +46,8 @@ type ToKnowParts struct {
 // and empty object hold nothing.
 func truthyValue(v Value) bool {
 	switch v.Kind {
+	case ValueNull:
+		return false
 	case ValueBool:
 		return v.Bool
 	case ValueString:

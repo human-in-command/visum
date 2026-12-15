@@ -405,7 +405,7 @@ func stateData(native nativeRead, snap store.StateSnapshot, notes []store.StateN
 		core.Field{Key: "mode_collecte", Value: nullableTextValue(snap.CollectMode)}, //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "auto_suspendu", Value: core.BoolValue(snap.AutoSuspended)},
 		core.Field{Key: "phase", Value: nullableTextValue(snap.Phase)},
-		core.Field{Key: "mandats_actifs", Value: core.ListValue(mandates)},
+		core.Field{Key: "mandats_actifs", Value: core.ListValue(mandates)}, //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "reveils_ouverts", Value: core.ListValue(wakeups)},
 		core.Field{Key: "chats_notes", Value: core.ListValue(notesValues)},
 		core.Field{Key: "canaux_reactifs", Value: core.ListValue(reactiveValues)},

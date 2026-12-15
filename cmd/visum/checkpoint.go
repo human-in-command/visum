@@ -88,7 +88,7 @@ func runCheckpoint(argv []string, req request, prog0 string, stdout, stderr io.W
 			slug = core.StringValue(scope.Slug)
 		}
 		values[i] = core.ObjectValue(core.NewOrderedObject(
-			core.Field{Key: "perimetre", Value: core.StringValue(scope.Kind)},
+			core.Field{Key: "perimetre", Value: core.StringValue(scope.Kind)}, //nolint:misspell // internal key, translated at the boundary
 			core.Field{Key: "slug", Value: slug},
 			core.Field{Key: "heures", Value: core.ListValue(times)},
 			core.Field{Key: "jours", Value: core.StringValue(core.FormatCheckpointDays(scope.Schedule.Days))},
