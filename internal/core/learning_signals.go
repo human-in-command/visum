@@ -334,7 +334,7 @@ func LearningProactiveBlockFor(selection LearningSelection, lastISO string, last
 	}
 }
 
-// learningActivitySummary is the activity sentence of a person signal (`_resume_activite`).
+// learningActivitySummary is the activity sentence of a person signal.
 func learningActivitySummary(person LearningPerson, windowDays int, tr *Translator) string {
 	parts := []string{}
 	if person.Messages != 0 {

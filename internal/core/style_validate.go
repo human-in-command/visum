@@ -23,7 +23,7 @@ var StyleProposalFields = []string{
 // StyleTextMax is the length bound of each free-text field (`MAX_TEXTE`).
 var StyleTextMax = map[string]int{"ouverture": 120, "cloture": 120, "langue": 20, "notes": 600} //nolint:misspell // stored field names, shared with Python
 
-// The bounds on examples (`MAX_EXEMPLES`, `MAX_EXEMPLE`).
+// The bounds on examples.
 const (
 	StyleExamplesMax       = 10
 	StyleExampleMaxRunes   = 240

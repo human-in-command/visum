@@ -197,14 +197,14 @@ func ruleApprovalLabel(entry loadedRule, tr *core.Translator) *string {
 	}
 	tr = ruleTranslator(tr)
 	var label string
-	switch {
-	case entry.approvalSource == "declaree":
+	switch entry.approvalSource {
+	case "declaree":
 		citation := ""
 		if entry.approvalCitation != nil {
 			citation = *entry.approvalCitation
 		}
 		label = tr.T("paroles.libelle_declaree", core.StringParam("texte", citation)) //nolint:misspell // message parameter name, shared with Python
-	case entry.approvalSource == "notes":
+	case "notes":
 		ref := ""
 		if entry.approvalRef != nil && *entry.approvalRef != "" {
 			ref = *entry.approvalRef

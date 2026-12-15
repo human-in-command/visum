@@ -416,7 +416,7 @@ func WelcomeRules(rules []StoredRule, nowISO string) []StoredRule {
 	}
 	out := SortRulesPrecision(resuming)
 	for _, rule := range active {
-		if rule.ToSort && !(rule.OriginTable == "decision" && rule.Category == "relation") {
+		if rule.ToSort && (rule.OriginTable != "decision" || rule.Category != "relation") {
 			out = append(out, rule)
 		}
 	}

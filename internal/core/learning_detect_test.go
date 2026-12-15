@@ -130,7 +130,7 @@ func TestDetectLearningCases(t *testing.T) {
 	if len(keys) != 3 || keys[0] != "dossier:1" || keys[1] != "dossier:2" || keys[2] != "dossier:5" {
 		t.Fatalf("overdue, dormant and untouched cases signal: %v", keys)
 	}
-	if !(signals[0].Score > signals[1].Score) {
+	if signals[0].Score <= signals[1].Score {
 		t.Fatalf("an overdue case outscores a dormant one: %+v", signals)
 	}
 	if signals[2].Metrics.InactiveDays != nil {

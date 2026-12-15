@@ -285,7 +285,7 @@ func FollowWakeAllowed(resolution FollowResolution, channelType string, mentione
 	return resolution.Rule == nil || resolution.Level == "checkpoint"
 }
 
-// FollowOwnerParticipates says whether the owner takes part in the group (`participe`): they or their
+// FollowOwnerParticipates says whether the owner takes part in the group: they or their
 // agent wrote in it (lastWrittenISO) within days before the message (receivedISO), or since. This only
 // stands in for a decision: a follow-up rule wins over it. An unreadable instant never participates.
 func FollowOwnerParticipates(lastWrittenISO, receivedISO string, days int) bool {

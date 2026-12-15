@@ -1,5 +1,5 @@
-// Collecting the mandate candidates and the rule signals (ported from `_donnees_mandats`,
-// `signaux_rules` and `_paires_proches` of `assistant/services_apprentissage.py`). The mandate
+// Collecting the mandate candidates and the rule signals (ported from `signaux_rules`
+// and `_paires_proches` of `assistant/services_apprentissage.py`). The mandate
 // coverage reads the mode matrix the way `regles.resoudre_mode` decides it for one interlocutor —
 // the shared matrix resolution itself belongs to the governance unit; here only its winning send
 // mode matters. Strictly read-only.
@@ -87,7 +87,7 @@ func learningMarkRank(mark string) int {
 
 // learningMatrixMatches is `_correspond` plus `_regle_active` for one interlocutor.
 func learningMatrixMatches(row learningMatrixRow, channelID int64, channelType string, topicID *int64, personID *int64, groups map[int64]bool) bool {
-	if !(row.systemDefault || row.mandateID == nil || (row.mandateState != nil && *row.mandateState == "actif")) {
+	if !row.systemDefault && row.mandateID != nil && (row.mandateState == nil || *row.mandateState != "actif") {
 		return false
 	}
 	if row.channelID != nil && *row.channelID != channelID {
