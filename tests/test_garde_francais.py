@@ -15,7 +15,7 @@ from unittest import mock
 from assistant import cli, francais, i18n
 
 RACINE = Path(__file__).resolve().parent.parent
-DOCS_ANGLAISES = ["README.md", ".github/SECURITY.md", ".github/CONTRIBUTING.md", "docs/reference/ACCESSIBILITY.md", ".github/CODE_OF_CONDUCT.md",
+DOCS_ANGLAISES = ["README.md", ".github/SECURITY.md", ".github/CONTRIBUTING.md", ".github/ACCESSIBILITY.md", ".github/CODE_OF_CONDUCT.md",
                   "docs/guides/GMAIL_CONNECTOR.md", "docs/guides/IMAP_CONNECTOR.md", "docs/reference/PLATFORMS.md", "docs/reference/REFERENCE.md",
                   "AGENTS.md", "docs/agents/AGENT.local.example.md", "docs/guides/GETTING_STARTED.md", "docs/reference/GRAPH_GOTCHAS.md", "docs/guides/INSTALL.md",
                   "docs/guides/TRIGGERS.md", "docs/guides/ASSISTANT.md", "skills/visum/SKILL.md"]

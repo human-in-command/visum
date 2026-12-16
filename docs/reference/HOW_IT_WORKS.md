@@ -215,6 +215,6 @@ Structured JSON interface for AI agents (see also [skills/visum/SKILL.md](../../
 | [docs/guides/SMS_CONNECTOR.md](../guides/SMS_CONNECTOR.md), [docs/guides/WHATSAPP_CONNECTOR.md](../guides/WHATSAPP_CONNECTOR.md), [docs/guides/GMESSAGES_CONNECTOR.md](../guides/GMESSAGES_CONNECTOR.md) | SMS, WhatsApp, and Google Messages setup through self-hosted bridges, risks, and limits |
 | [LIMITATIONS.md](LIMITATIONS.md) & [ROADMAP.md](ROADMAP.md) | What is not done yet, and what is planned |
 | [PLATFORMS.md](PLATFORMS.md) | Linux, macOS, and Windows paths, user-only ACLs, and schedulers |
-| [ACCESSIBILITY.md](ACCESSIBILITY.md) | Accessibility commitments, supported environments, and barrier reporting |
+| [.github/ACCESSIBILITY.md](../../.github/ACCESSIBILITY.md) | Accessibility commitments, supported environments, and barrier reporting |
 | [.github/CONTRIBUTING.md](../../.github/CONTRIBUTING.md) | Contribution guidelines, connector roadmap, pure testing rules, and privacy hygiene |
 | [.github/CODE_OF_CONDUCT.md](../../.github/CODE_OF_CONDUCT.md) | Contributor Covenant Code of Conduct |
