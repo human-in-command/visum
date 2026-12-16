@@ -103,28 +103,43 @@ func isNegativeNumber(token string) bool {
 
 // leafSpec declares the value options one native command accepts after its verb.
 type leafSpec struct {
-	allowSpace bool
-	allowDir   bool
-	allowForce bool
-	allowAll   bool
-	allowLimit bool
+	allowSpace      bool
+	allowDir        bool
+	allowForce      bool
+	allowAll        bool
+	allowLimit      bool
+	allowCheckpoint bool // --checkpoint with an optional value
+	allowWhy        bool // --why with one or more values
+	allowMessages   bool // --messages flag
+	allowAwaiting   bool // --awaiting-reply flag
+	allowSince      bool // --since with a value
+	allowShort      bool // --short flag
 }
 
 // leafParse is the reading of the tokens after a native command word.
 type leafParse struct {
-	globals     globalOpts
-	positionals []string
-	unknown     []string // option-like tokens the command does not accept
-	space       string
-	dir         string
-	dirSet      bool
-	force       bool
-	all         bool
-	limit       string
-	limitSet    bool
-	help        bool   // -h or --help stood in option position: the caller hands the line to Python
-	missingOpt  string // a value option left without its value ("--space", "--db", ...)
-	invalidAs   string // an --as value outside the closed list
+	globals       globalOpts
+	positionals   []string
+	unknown       []string // option-like tokens the command does not accept
+	space         string
+	dir           string
+	dirSet        bool
+	force         bool
+	all           bool
+	limit         string
+	limitSet      bool
+	checkpoint    string
+	checkpointSet bool
+	why           []string
+	whyMissing    bool // --why stood with no value at all
+	messages      bool
+	awaiting      bool
+	since         string
+	sinceSet      bool
+	short         bool
+	help          bool   // -h or --help stood in option position: the caller hands the line to Python
+	missingOpt    string // a value option left without its value ("--space", "--db", ...)
+	invalidAs     string // an --as value outside the closed list
 }
 
 // parseLeaf reads tokens (after the command word, or after the verb of setting) against spec. before
@@ -146,9 +161,30 @@ func parseLeaf(tokens []string, before globalOpts, spec leafSpec) leafParse {
 			return parsed
 		case token == "--json":
 			parsed.globals.json = true
+		case spec.allowCheckpoint && token == "--checkpoint":
+			parsed.checkpoint = "current"
+			parsed.checkpointSet = true
+			if value, consumed := optionValue(tokens, i); consumed {
+				parsed.checkpoint = value
+				i++
+			}
+		case spec.allowWhy && token == "--why":
+			parsed.whyMissing = true
+			for i+1 < len(tokens) && !looksLikeOption(tokens[i+1]) {
+				i++
+				parsed.why = append(parsed.why, tokens[i])
+				parsed.whyMissing = false
+			}
+		case spec.allowMessages && token == "--messages":
+			parsed.messages = true
+		case spec.allowAwaiting && token == "--awaiting-reply":
+			parsed.awaiting = true
+		case spec.allowShort && token == "--short":
+			parsed.short = true
 		case token == "--db" || token == "--as" ||
 			(spec.allowSpace && token == "--space") ||
 			(spec.allowDir && token == "--dir") ||
+			(spec.allowSince && token == "--since") ||
 			(spec.allowLimit && token == "--limit"):
 			value, consumed := optionValue(tokens, i)
 			if !consumed {
@@ -173,6 +209,12 @@ func parseLeaf(tokens []string, before globalOpts, spec leafSpec) leafParse {
 		case spec.allowLimit && strings.HasPrefix(token, "--limit="):
 			parsed.limit = strings.TrimPrefix(token, "--limit=")
 			parsed.limitSet = true
+		case spec.allowCheckpoint && strings.HasPrefix(token, "--checkpoint="):
+			parsed.checkpoint = strings.TrimPrefix(token, "--checkpoint=")
+			parsed.checkpointSet = true
+		case spec.allowSince && strings.HasPrefix(token, "--since="):
+			parsed.since = strings.TrimPrefix(token, "--since=")
+			parsed.sinceSet = true
 		case looksLikeOption(token):
 			parsed.unknown = append(parsed.unknown, token)
 		default:
@@ -206,6 +248,9 @@ func applyValueOption(parsed *leafParse, option, value string) {
 	case "--limit":
 		parsed.limit = value
 		parsed.limitSet = true
+	case "--since":
+		parsed.since = value
+		parsed.sinceSet = true
 	}
 }
 

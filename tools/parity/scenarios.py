@@ -111,13 +111,42 @@ _EPIC_2 = (
     Scenario("checkpoint-list-v41_populated", 2, True, ("--json", "checkpoint", "list"),
              fixture="v41_populated", expect_exit=0,
              note="native Go (#382): the effective schedule per scope of the absent configuration"),
+    # Native Go (#396): the grouped to-handle view and the short welcome. The working-days
+    # counts, the onboarding stamps and the learning relative days depend on the wall clock
+    # of the run, so they are declared volatile; everything else is compared exactly.
+    Scenario("to-handle-v41_populated", 2, True, ("--json", "to-handle"),
+             fixture="v41_populated", expect_exit=0,
+             volatile_paths=("$.data.cases[*].working_days_left",),
+             note="native Go (#396): conversations by section, case reasons and message states from the "
+                  "shared triage list; strictly read-only"),
+    Scenario("to-handle-demo", 2, True, ("--json", "to-handle"),
+             fixture="demo", expect_exit=0,
+             volatile_paths=("$.data.cases[*].working_days_left",
+                             "$.data.onboarding.sources[*].commissioned_at",
+                             "$.data.onboarding.sources[*].age_days",
+                             "$.data.onboarding.lines[*]"),
+             note="native Go (#396) on a trial database: first contacts and the onboarding block; "
+                  "the commissioning stamps derive from the fixture creation, hence volatile"),
+    Scenario("welcome-short-v41_populated", 2, True, ("--json", "welcome", "--short"),
+             fixture="v41_populated", expect_exit=0,
+             volatile_paths=("$.data.learning.signals[*].metrics.delay_days",
+                             "$.data.learning.signals[*].metrics.inactive_days"),
+             note="native Go (#396): the short welcome is a pure read in both implementations "
+                  "(no welcomed-version recording), so it is the read-only parity coverage"),
+    Scenario("welcome-short-demo", 2, True, ("--json", "welcome", "--short"),
+             fixture="demo", expect_exit=0,
+             volatile_paths=("$.data.onboarding.sources[*].commissioned_at",
+                             "$.data.onboarding.sources[*].age_days",
+                             "$.data.onboarding.lines[*]",
+                             "$.data.learning.signals[*].metrics.delay_days",
+                             "$.data.learning.signals[*].metrics.inactive_days"),
+             note="native Go (#396) on a trial database: short welcome with the onboarding block; "
+                  "see to-handle-demo for the volatile stamps"),
 )
 
 _READS = tuple(
     Scenario("%s-%s" % ("-".join(argv), fixture), 2, False, ("--json",) + argv, fixture=fixture, expect_exit=0)
     for argv, fixture in (
-        (("to-handle",), "v41_populated"),
-        (("to-handle",), "demo"),
         (("person", "inventory"), "v41_populated"),
         (("topic", "list"), "v41_populated"),
         (("preflight", "list"), "v41_populated"),
