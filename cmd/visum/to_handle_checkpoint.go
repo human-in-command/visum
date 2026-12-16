@@ -30,7 +30,10 @@ func appendCheckpointBlocks(obj *core.OrderedObject, extras *store.CheckpointExt
 			core.Field{Key: "en_ligne", Value: core.BoolValue(entry.Online)},           //nolint:misspell // internal key, translated at the boundary
 		))
 	}
-	obj.Set("agenda_du_jour", core.ListValue(agenda))         //nolint:misspell // internal key, translated at the boundary
+	obj.Set("agenda_du_jour", core.ListValue(agenda)) //nolint:misspell // internal key, translated at the boundary
+	if extras.MorningPoint != nil {
+		obj.Set("agenda_8h", agendaMorningValue(*extras.MorningPoint)) //nolint:misspell // internal key, translated at the boundary
+	}
 	obj.Set("synthese_lecture", readingValue(extras.Reading)) //nolint:misspell // internal key, translated at the boundary
 	if extras.WeeklyReview != nil {
 		obj.Set("apprentissage", weeklyReviewValue(*extras.WeeklyReview)) //nolint:misspell // internal key, translated at the boundary

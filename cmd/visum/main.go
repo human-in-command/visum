@@ -2,11 +2,12 @@
 //
 // Strangler Fig pre-router (ADR 0002): the global options --version and --help are answered here, the
 // commands setting, demo, state, wakeup list, checkpoint list, to-handle, welcome, rule/follow,
-// style/learning, person/topic/case/group reads and the governance reads (approval, mode, mandate,
-// auto, phase, preflight, proposal, register, candidates, delivery, report) run natively in Go, and
-// every other command line is handed unchanged to the Python implementation (exec on Unix, a
-// subprocess on Windows). VISUM_FORCE_PYTHON=1 hands even the native commands to Python. A collection
-// pass holds the shared update locks before anything runs.
+// style/learning, person/topic/case/group reads, the governance reads (approval, mode, mandate,
+// auto, phase, preflight, proposal, register, candidates, delivery, report), the message/context/
+// channel/exchanges reads, search, the local agenda reads, the brief views and the routing/repo
+// reads run natively in Go, and every other command line is handed unchanged to the Python
+// implementation (exec on Unix, a subprocess on Windows). VISUM_FORCE_PYTHON=1 hands even the
+// native commands to Python. A collection pass holds the shared update locks before anything runs.
 package main
 
 import (
@@ -41,11 +42,12 @@ Global options, read before the command:
   --as WHO     actor for the audit history
 
 This binary answers --version and --help itself, runs the setting, demo, state, wakeup list,
-checkpoint list, to-handle, welcome, rule/follow, style/learning, person/topic/case/group reads and
+checkpoint list, to-handle, welcome, rule/follow, style/learning, person/topic/case/group reads,
 the governance reads (approval list, mode show/matrix, mandate list/suggestions, auto state, phase
 show, preflight list/show, proposal list/show, register show/summary, candidates, delivery
-uncertain, report deliveries --reading) natively, and hands every other command to the Python
-implementation.
+uncertain, report deliveries --reading), the message/context/channel/exchanges reads, search, the
+local agenda reads, the brief views (--today, --meeting) and the routing/repo reads natively, and
+hands every other command to the Python implementation.
 `
 
 // envelope is the JSON answer of a failed call that ran no command. The field order is the one the Python
@@ -237,6 +239,28 @@ func runArgs(argv []string, prog0 string, stdout, stderr io.Writer) int {
 			return runDelivery(argv, r, prog0, stdout, stderr)
 		case "report":
 			return runReport(argv, r, prog0, stdout, stderr)
+		case "message":
+			return runMessage(argv, r, prog0, stdout, stderr)
+		case "context":
+			return runContext(argv, r, prog0, stdout, stderr)
+		case "channel":
+			return runChannel(argv, r, prog0, stdout, stderr)
+		case "exchanges":
+			return runExchanges(argv, r, prog0, stdout, stderr)
+		case "mail":
+			return runMail(argv, r, prog0, stdout, stderr)
+		case "search":
+			return runSearch(argv, r, prog0, stdout, stderr)
+		case "agenda":
+			return runAgenda(argv, r, prog0, stdout, stderr)
+		case "brief":
+			return runBrief(argv, r, prog0, stdout, stderr)
+		case "route":
+			return runRoute(argv, r, prog0, stdout, stderr)
+		case "routing":
+			return runRouting(argv, r, prog0, stdout, stderr)
+		case "repo":
+			return runRepo(argv, r, prog0, stdout, stderr)
 		}
 		// No command, or a command this binary does not port: Python answers, unchanged.
 		return pythonDelegate(argv, stdout, stderr)

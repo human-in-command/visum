@@ -1,0 +1,404 @@
+// The native read-only message commands (issue #402): `message show` (without --fresh) and
+// `message search`, the three `context` readings, `channel list` and `channel reactive`, and
+// `exchanges`. Every write verb stays with Python, as do `message show --fresh` and the whole
+// `mail` group: in the reference, mail search and thread always read at the source connector.
+package main
+
+import (
+	"context"
+	"errors"
+	"io"
+	"strconv"
+	"strings"
+
+	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/store"
+)
+
+// --- message ---
+
+// runMessage answers the `message` group.
+func runMessage(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
+	return runGroup(argv, req, prog0, stdout, stderr, messageGroupDecl())
+}
+
+func messageGroupDecl() groupDecl {
+	verbs := map[string]verbDecl{
+		"confirm":              {internal: "message confirmer"},            //nolint:misspell // internal command name, translated at the boundary
+		"refetch-source-class": {internal: "message relire-classe-source"}, //nolint:misspell // internal command name, translated at the boundary
+		"search": {
+			internal: "message chercher", //nolint:misspell // internal command name, translated at the boundary
+			decl: commandDecl{
+				positionals: []posDecl{{name: "texte", required: true}},                 //nolint:misspell // internal positional name
+				options:     []optDecl{{flag: "--limit", dest: "limite", kind: optInt}}, //nolint:misspell // internal dest name
+			},
+			native: messageSearchVerb,
+		},
+		"sender":          {internal: "message emetteur"},           //nolint:misspell // internal command name, translated at the boundary
+		"sender-backfill": {internal: "message emetteur-reprendre"}, //nolint:misspell // internal command name, translated at the boundary
+		"burst-backfill":  {internal: "message rafale-reprendre"},   //nolint:misspell // internal command name, translated at the boundary
+		"qualify":         {internal: "message qualifier"},          //nolint:misspell // internal command name, translated at the boundary
+		"show": {
+			internal: "message voir", //nolint:misspell // internal command name, translated at the boundary
+			decl: commandDecl{
+				positionals: []posDecl{{name: "id", required: true, isInt: false}},
+				options: []optDecl{
+					{flag: "--fresh", dest: "frais", kind: optFlag}, //nolint:misspell // internal dest name
+					{flag: "--full", dest: "entier", kind: optFlag}, //nolint:misspell // internal dest name
+				},
+			},
+			when:   func(v *leafValues) bool { return !v.flag("frais") }, //nolint:misspell // internal dest name
+			native: messageShowVerb,
+		},
+	}
+	return groupDecl{object: "message", verbs: verbs, order: sortedVerbs(verbs)}
+}
+
+// parseStrictInt is int() of the reference on one identifier token.
+func parseStrictInt(ref string) (int64, error) {
+	return strconv.ParseInt(strings.TrimSpace(ref), 10, 64)
+}
+
+// messageNotFoundRefusal is the `message_introuvable` refusal of one absent id.
+func messageNotFoundRefusal(native nativeRead, id int64) (string, string) {
+	reason := native.rt.tr.T("msg.services_memoire.not_found", //nolint:misspell // internal message key
+		core.StringParam("nom", native.rt.tr.T("label.table.message")), core.IntParam("id", id)) //nolint:misspell // internal param name
+	return "message_introuvable", reason //nolint:misspell // internal error code
+}
+
+// messageFailure maps a message resolution error of the store to its catalogue refusal.
+func messageFailure(native nativeRead, internal string, err error, wantJSON bool, stdout, stderr io.Writer) int {
+	if errors.Is(err, store.ErrMessageNotFound) {
+		code, reason := messageNotFoundRefusal(native, messageIDOf(err))
+		return failCode(native, internal, code, reason, wantJSON, stdout, stderr)
+	}
+	if errors.Is(err, store.ErrEmptyMessageSearch) {
+		reason := native.rt.tr.T("msg.services_memoire.empty_search") //nolint:misspell // internal message key
+		return failUsage(native, internal, reason, wantJSON, stdout, stderr)
+	}
+	return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+}
+
+// messageIDOf is the id a wrapped not-found error names (the store appends "#<id>").
+func messageIDOf(err error) int64 {
+	text := err.Error()
+	at := strings.LastIndex(text, "#")
+	if at < 0 {
+		return 0
+	}
+	id, perr := parseStrictInt(text[at+1:])
+	if perr != nil {
+		return 0
+	}
+	return id
+}
+
+// messageShowVerb answers `message show` natively (without --fresh, which stays with Python).
+func messageShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	ref := strings.TrimSpace(v.pos(0))
+	id, err := parseStrictInt(ref)
+	if err != nil {
+		return contextIDFailure(native, internal, ref, "label.table.message", wantJSON, stdout, stderr)
+	}
+	result, err := native.db.MessageShow(context.Background(), id, store.MessageShowOptions{
+		Full: v.flag("entier"), Location: native.rt.loc, Now: nowISO(native), DefaultMark: defaultMarkOf(native), //nolint:misspell // internal dest name
+	})
+	if err != nil {
+		return messageFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	return succeed(native, internal, messageShowValue(result, native), nil, wantJSON, stdout, stderr)
+}
+
+// messageSearchVerb answers `message search` natively.
+func messageSearchVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	text := v.pos(0)
+	limit := 10
+	if value := v.limitPtr("limite"); value != nil && *value != 0 { //nolint:misspell // internal dest name
+		limit = *value
+	}
+	result, err := native.db.MessageSearch(context.Background(), text, limit, native.rt.loc)
+	if err != nil {
+		return messageFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	values := make([]core.Value, len(result.Results))
+	for i, hit := range result.Results {
+		obj := messageSummaryObject(hit.MessageSummaryLine, true)
+		obj.Set("extrait", core.StringValue(hit.Excerpt)) //nolint:misspell // internal key, translated at the boundary
+		values[i] = core.ObjectValue(obj)
+	}
+	data := objectOf(
+		fld("requete", core.StringValue(result.Query)), //nolint:misspell // internal key, translated at the boundary
+		fld("resultats", core.ListValue(values)),       //nolint:misspell // internal key, translated at the boundary
+	)
+	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+}
+
+// --- context ---
+
+// runContext answers the `context` group.
+func runContext(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
+	return runGroup(argv, req, prog0, stdout, stderr, contextGroupDecl())
+}
+
+func contextGroupDecl() groupDecl {
+	verbs := map[string]verbDecl{
+		"case": {
+			internal: "contexte dossier", //nolint:misspell // internal command name, translated at the boundary
+			decl:     commandDecl{positionals: []posDecl{{name: "id", required: true}}},
+			native:   contextCaseVerb,
+		},
+		"message": {
+			internal: "contexte message", //nolint:misspell // internal command name, translated at the boundary
+			decl:     commandDecl{positionals: []posDecl{{name: "id", required: true}}},
+			native:   contextMessageVerb,
+		},
+		"person": {
+			internal: "contexte personne", //nolint:misspell // internal command name, translated at the boundary
+			decl:     commandDecl{positionals: []posDecl{{name: "id", required: true}}},
+			native:   contextPersonVerb,
+		},
+	}
+	return groupDecl{object: "context", verbs: verbs, order: sortedVerbs(verbs)}
+}
+
+func contextOptionsOf(native nativeRead) store.ContextOptions {
+	return store.ContextOptions{
+		Location: native.rt.loc, Now: nowISO(native), DefaultMark: defaultMarkOf(native), Translator: native.rt.tr,
+	}
+}
+
+// contextIDFailure is the usage refusal of a non-numeric context identifier.
+func contextIDFailure(native nativeRead, internal, ref, labelKey string, wantJSON bool, stdout, stderr io.Writer) int {
+	reason := native.rt.tr.T("msg.services_memoire.numeric_id_expected", //nolint:misspell // internal message key
+		core.StringParam("nom", native.rt.tr.T(labelKey)), core.StringParam("valeur", ref)) //nolint:misspell // internal param names
+	return failUsage(native, internal, reason, wantJSON, stdout, stderr)
+}
+
+// contextMessageVerb answers `context message` natively.
+func contextMessageVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	ref := strings.TrimSpace(v.pos(0))
+	id, err := parseStrictInt(ref)
+	if err != nil {
+		return contextIDFailure(native, internal, ref, "label.table.message", wantJSON, stdout, stderr)
+	}
+	result, err := native.db.ContextMessage(context.Background(), id, contextOptionsOf(native))
+	if err != nil {
+		return messageFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	return succeed(native, internal, contextMessageValue(result, native), nil, wantJSON, stdout, stderr)
+}
+
+// contextPersonVerb answers `context person` natively.
+func contextPersonVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	ref := strings.TrimSpace(v.pos(0))
+	result, err := native.db.ContextPerson(context.Background(), ref, contextOptionsOf(native))
+	if err != nil {
+		return personFailure(native, internal, ref, err, wantJSON, stdout, stderr)
+	}
+	var warnings []string
+	if result.ResolutionNote != "" {
+		profile := result.Person
+		warnings = append(warnings, personResolvedWarning(native, ref, profile.ID, profile.Name, profile.Slug))
+	}
+	return succeed(native, internal, contextPersonValue(result, native), warnings, wantJSON, stdout, stderr)
+}
+
+// contextCaseVerb answers `context case` natively.
+func contextCaseVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	ref := strings.TrimSpace(v.pos(0))
+	id, err := parseStrictInt(ref)
+	if err != nil {
+		return contextIDFailure(native, internal, ref, "label.table.dossier", wantJSON, stdout, stderr) //nolint:misspell // internal table label key
+	}
+	result, err := native.db.ContextCase(context.Background(), id, contextOptionsOf(native))
+	if err != nil {
+		return caseFailure(native, internal, id, err, wantJSON, stdout, stderr)
+	}
+	return succeed(native, internal, contextCaseValue(result, native), nil, wantJSON, stdout, stderr)
+}
+
+// caseFailure maps a case resolution error of the store to its catalogue refusal.
+func caseFailure(native nativeRead, internal string, id int64, err error, wantJSON bool, stdout, stderr io.Writer) int {
+	if errors.Is(err, store.ErrCaseNotFound) {
+		reason := native.rt.tr.T("msg.services_memoire.not_found", //nolint:misspell // internal message key
+			core.StringParam("nom", native.rt.tr.T("label.table.dossier")), core.IntParam("id", id)) //nolint:misspell // internal param name
+		return failCode(native, internal, "introuvable", reason, wantJSON, stdout, stderr) //nolint:misspell // internal error code
+	}
+	return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+}
+
+// --- channel ---
+
+// runChannel answers the `channel` group.
+func runChannel(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
+	return runGroup(argv, req, prog0, stdout, stderr, channelGroupDecl())
+}
+
+func channelGroupDecl() groupDecl {
+	verbs := map[string]verbDecl{
+		"attach-members": {internal: "canal membres-rattacher"}, //nolint:misspell // internal command name, translated at the boundary
+		"list": {
+			internal: "canal lister", //nolint:misspell // internal command name, translated at the boundary
+			decl: commandDecl{options: []optDecl{
+				{flag: "--type", dest: "type", kind: optChoice, choices: store.ChannelTypes},
+				{flag: "--search", dest: "cherche", kind: optText}, //nolint:misspell // internal dest name
+				{flag: "--limit", dest: "limite", kind: optInt},    //nolint:misspell // internal dest name
+			}},
+			native: channelListVerb,
+		},
+		"make-reactive": {internal: "canal reactif"}, //nolint:misspell // internal command name, translated at the boundary
+		"reactive": {
+			internal: "canal reactifs", //nolint:misspell // internal command name, translated at the boundary
+			native:   channelReactiveVerb,
+		},
+		"set": {internal: "canal poser"}, //nolint:misspell // internal command name, translated at the boundary
+	}
+	return groupDecl{object: "channel", verbs: verbs, order: sortedVerbs(verbs)}
+}
+
+// channelListVerb answers `channel list` natively.
+func channelListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	result, err := native.db.ChannelList(context.Background(), store.ChannelListOptions{
+		Type: textOptPtr(v, "type"), Search: textOptPtr(v, "cherche"), Limit: v.limitPtr("limite"), //nolint:misspell // internal dest names
+		Location: native.rt.loc, Now: nowISO(native),
+	})
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	values := make([]core.Value, len(result.Channels))
+	for i, line := range result.Channels {
+		values[i] = channelLineValue(line)
+	}
+	data := objectOf(
+		fld("canaux", core.ListValue(values)), //nolint:misspell // internal key, translated at the boundary
+		fld("total", core.IntValue(int64(result.Total))),
+		fld("tronque", core.BoolValue(result.Truncated)), //nolint:misspell // internal key, translated at the boundary
+	)
+	var warnings []string
+	if result.Truncated {
+		warnings = append(warnings, native.rt.tr.T("msg.services_canal.list_truncated", //nolint:misspell // internal message key
+			core.IntParam("shown", int64(len(result.Channels))), core.IntParam("total", int64(result.Total))))
+	}
+	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
+}
+
+// channelReactiveVerb answers `channel reactive` natively (the read form; setting the mode is a write).
+func channelReactiveVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	result, err := native.db.ReactiveChannelList(context.Background(), nowISO(native), native.rt.loc)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	values := make([]core.Value, len(result.Channels))
+	for i, line := range result.Channels {
+		values[i] = reactiveChannelValue(line)
+	}
+	data := objectOf(fld("canaux", core.ListValue(values))) //nolint:misspell // internal key, translated at the boundary
+	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+}
+
+// --- exchanges ---
+
+// runExchanges answers the bare `exchanges` command.
+func runExchanges(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
+	return runBare(argv, req, prog0, stdout, stderr, verbDecl{
+		internal: "echanges", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{options: []optDecl{
+			{flag: "--person", dest: "personne", kind: optText, required: true}, //nolint:misspell // internal dest name
+			{flag: "--n", dest: "n", kind: optInt},
+			{flag: "--since", dest: "depuis", kind: optText},                                                     //nolint:misspell // internal dest name
+			{flag: "--channel", dest: "canal", kind: optText},                                                    //nolint:misspell // internal dest name
+			{flag: "--space", dest: "espace", kind: optText},                                                     //nolint:misspell // internal dest name
+			{flag: "--category", dest: "categorie", kind: optChoice, choices: []string{"perso", "pro", "autre"}}, //nolint:misspell // internal dest name and stored category values, shared with Python
+			{flag: "--account", dest: "compte", kind: optText},                                                   //nolint:misspell // internal dest name
+			{flag: "--tool", dest: "outil", kind: optText},                                                       //nolint:misspell // internal dest name
+		}},
+		native: exchangesVerb,
+	})
+}
+
+// exchangesVerb answers `exchanges` natively.
+func exchangesVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	opts := store.ExchangeOptions{
+		PersonRef:  strings.TrimSpace(v.text("personne")), //nolint:misspell // internal dest name
+		N:          v.limitPtr("n"),
+		Since:      textOptPtr(v, "depuis"),    //nolint:misspell // internal dest name
+		ChannelRef: textOptPtr(v, "canal"),     //nolint:misspell // internal dest name
+		Space:      textOptPtr(v, "espace"),    //nolint:misspell // internal dest name
+		Category:   textOptPtr(v, "categorie"), //nolint:misspell // internal dest name
+		Account:    textOptPtr(v, "compte"),    //nolint:misspell // internal dest name
+		Tool:       textOptPtr(v, "outil"),     //nolint:misspell // internal dest name
+		Location:   native.rt.loc,
+		Now:        nowISO(native),
+	}
+	result, err := native.db.Exchanges(context.Background(), opts)
+	if err != nil {
+		return exchangesFailure(native, internal, opts.PersonRef, channelRefOf(opts), err, wantJSON, stdout, stderr)
+	}
+	var warnings []string
+	if result.ResolutionNote != "" {
+		warnings = append(warnings, personResolvedWarning(native, opts.PersonRef,
+			result.Person.ID, result.Person.Name, result.Person.Slug))
+	}
+	coverage, err := native.db.CollectionCoverage(context.Background(), coverageFiltersOf(v), opts.Since, nowISO(native), native.rt.loc, native.rt.tr)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	if coverage != nil {
+		warnings = append(warnings, coverage.Warning)
+	}
+	return succeed(native, internal, exchangesValue(result, native, coverage), warnings, wantJSON, stdout, stderr)
+}
+
+// coverageFiltersOf is the space, category, account and tool cuts of a bare command.
+func coverageFiltersOf(v *leafValues) store.CoverageFilters {
+	return store.CoverageFilters{
+		Space: textOptPtr(v, "espace"), Category: textOptPtr(v, "categorie"), //nolint:misspell // internal dest names
+		Account: textOptPtr(v, "compte"), Tool: textOptPtr(v, "outil"), //nolint:misspell // internal dest names
+	}
+}
+
+// channelRefOf is the --channel value of an exchanges call, "" when it never stood.
+func channelRefOf(opts store.ExchangeOptions) string {
+	if opts.ChannelRef == nil {
+		return ""
+	}
+	return *opts.ChannelRef
+}
+
+// exchangesFailure maps an exchanges refusal of the store to its catalogue refusal.
+func exchangesFailure(native nativeRead, internal, ref, channelRef string, err error, wantJSON bool, stdout, stderr io.Writer) int {
+	switch {
+	case errors.Is(err, store.ErrChannelNotFound):
+		reason := native.rt.tr.T("msg.services_echanges.channel_unresolved", //nolint:misspell // internal message key
+			core.StringParam("ref", channelRef), core.StringParam("types", channelTypesText())) //nolint:misspell // internal param names
+		return failCode(native, internal, "canal_introuvable", reason, wantJSON, stdout, stderr) //nolint:misspell // internal error code
+	case errors.Is(err, store.ErrInvalidExchangeCount):
+		reason := native.rt.tr.T("msg.services_echanges.n_min") //nolint:misspell // internal message key
+		return failUsage(native, internal, reason, wantJSON, stdout, stderr)
+	default:
+		return personFailure(native, internal, ref, err, wantJSON, stdout, stderr)
+	}
+}
+
+// channelTypesText is the exchange channel types cited by the unresolved-channel refusal.
+func channelTypesText() string { return strings.Join(core.ExchangeChannelTypes, ", ") }
+
+// --- mail (delegated: the reference always reads at the source connector) ---
+
+// runMail answers the `mail` group: every verb stays with Python.
+func runMail(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
+	return runGroup(argv, req, prog0, stdout, stderr, mailGroupDecl())
+}
+
+func mailGroupDecl() groupDecl {
+	verbs := map[string]verbDecl{
+		"create":         {internal: "mail creer"},        //nolint:misspell // internal command name, translated at the boundary
+		"dedupe":         {internal: "mail dedoublonner"}, //nolint:misspell // internal command name, translated at the boundary
+		"forward":        {internal: "mail transferer"},   //nolint:misspell // internal command name, translated at the boundary
+		"refetch-bodies": {internal: "mail relire-corps"}, //nolint:misspell // internal command name, translated at the boundary
+		"reply":          {internal: "mail repondre"},     //nolint:misspell // internal command name, translated at the boundary
+		"search":         {internal: "mail chercher"},     //nolint:misspell // internal command name, translated at the boundary
+		"thread":         {internal: "mail fil"},          //nolint:misspell // internal command name, translated at the boundary
+	}
+	return groupDecl{object: "mail", verbs: verbs, order: sortedVerbs(verbs)}
+}

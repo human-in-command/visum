@@ -1,7 +1,8 @@
 // The meeting view of `brief` (ported from `vue_reunion` of `assistant/services_vues.py`): what to
-// have in mind for a meeting — the event, its people, their recent exchanges and open cases, and the
-// rules for the meeting. Reading only. Recent exchanges are read through the ported exchange selection; the
-// "open with them" triage mapping awaits the triage store unit, which owns the processing states.
+// have in mind for a meeting — the event, its people, their recent exchanges, what is open with them
+// (from the shared triage list) and their open cases, and the rules for the meeting. Reading only.
+// This file also carries the helpers shared by the two brief views (rules shown, list cuts, late
+// replies, the day points and cases).
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -9,22 +10,36 @@ package store
 import (
 	"context"
 	"database/sql"
+	"fmt"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/human-in-command/visum/internal/core"
 )
 
+// BriefMeetingDecisionLine is the standing decision of the meeting event (`_resume_decision`).
+type BriefMeetingDecisionLine struct {
+	ID         int64   `json:"id"`
+	Decision   string  `json:"decision"`
+	Label      string  `json:"label"`
+	Source     string  `json:"source"`
+	Reason     *string `json:"reason"`
+	SinceLocal *string `json:"since_local"`
+	Scope      string  `json:"scope"`
+}
+
 // BriefMeetingEventLine is the event of the meeting view.
 type BriefMeetingEventLine struct {
-	ID          int64              `json:"id"`
-	Subject     *string            `json:"subject"`
-	StartLocal  *string            `json:"start_local"`
-	EndLocal    *string            `json:"end_local"`
-	Cancelled   bool               `json:"cancelled"`
-	Organizer   *string            `json:"organizer"`
-	OwnerAnswer *string            `json:"owner_answer"`
-	Decision    *BriefDecisionLine `json:"decision"`
+	ID          int64                     `json:"id"`
+	Subject     *string                   `json:"subject"`
+	StartLocal  *string                   `json:"start_local"`
+	EndLocal    *string                   `json:"end_local"`
+	Cancelled   bool                      `json:"cancelled"`
+	Organizer   *string                   `json:"organizer"`
+	OwnerAnswer *string                   `json:"owner_answer"`
+	Decision    *BriefMeetingDecisionLine `json:"decision"`
 }
 
 // BriefAttendeeLine is one person at the meeting.
@@ -50,11 +65,12 @@ type BriefCaseRef struct {
 
 // BriefPersonLine is one person of the meeting with what is open or recent with them.
 type BriefPersonLine struct {
-	ID        int64              `json:"id"`
-	Name      string             `json:"name"`
-	Slug      string             `json:"slug"`
-	Exchanges []BriefMessageLine `json:"exchanges,omitempty"`
-	Cases     []BriefCaseRef     `json:"cases,omitempty"`
+	ID           int64              `json:"id"`
+	Name         string             `json:"name"`
+	Slug         string             `json:"slug"`
+	Exchanges    []BriefMessageLine `json:"exchanges,omitempty"`
+	OpenMessages []int64            `json:"open_messages,omitempty"`
+	Cases        []BriefCaseRef     `json:"cases,omitempty"`
 }
 
 // BriefMeetingResult is the answer of `brief meeting` (`vue_reunion`).
@@ -72,13 +88,26 @@ type BriefMeetingResult struct {
 
 const briefNoSpaceText = "the space of this meeting is not known: no exchange is shown"
 
-// briefMessageLineOf renders one message for the brief (`_message` without the readable-body cut:
-// the stored text, banner and secrets removed, then the first words — more for the owner's own).
-func briefMessageLineOf(row map[string]any, loc *time.Location) BriefMessageLine {
+// briefAuthorLabel is `auteur_affiche`: “[agent]” for an agent, the owner label for the owner's own.
+func briefAuthorLabel(row map[string]any, tr *core.Translator) string {
+	sender := rowString(row, "emetteur")
+	if containsString(core.AgentSenders, sender) {
+		return "[agent]"
+	}
+	if sender == "titulaire" || sender == "" && mustInt(row, "de_titulaire") != 0 { //nolint:misspell // stored sender value, shared with Python
+		return ruleTranslator(tr).T("msg.emetteur.owner_label")
+	}
 	author := rowString(row, "auteur_nom")
 	if author == "" {
 		author = rowString(row, "auteur_mail")
 	}
+	return author
+}
+
+// briefMessageLineOf renders one message for the brief (`_message` without the readable-body cut:
+// the stored text, banner and secrets removed, then the first words — more for the owner's own).
+func briefMessageLineOf(row map[string]any, loc *time.Location, tr *core.Translator) BriefMessageLine {
+	author := briefAuthorLabel(row, tr)
 	text := rowString(row, "corps_texte")
 	if stripped := core.StripBanner(text); stripped != "" {
 		text = stripped
@@ -103,7 +132,7 @@ func briefMessageLineOf(row map[string]any, loc *time.Location) BriefMessageLine
 	return BriefMessageLine{ID: mustInt(row, "id"), Author: author, AtLocal: at, Excerpt: core.FirstWords(text, words)}
 }
 
-func briefExchangesOf(ctx context.Context, c *sql.Conn, personID int64, nature string, spaceID *int64, closePerson bool, sinceISO string, seen map[int64]bool, loc *time.Location) ([]BriefMessageLine, error) {
+func briefExchangesOf(ctx context.Context, c *sql.Conn, personID int64, nature string, spaceID *int64, closePerson bool, sinceISO string, seen map[int64]bool, loc *time.Location, tr *core.Translator) ([]BriefMessageLine, error) {
 	candidates, err := exchangeSelection(ctx, c, personID, nature, spaceID, &sinceISO, nil, nil)
 	if err != nil {
 		return nil, err
@@ -131,24 +160,28 @@ func briefExchangesOf(ctx context.Context, c *sql.Conn, personID int64, nature s
 		if row == nil {
 			continue
 		}
-		out = append(out, briefMessageLineOf(row, loc))
+		out = append(out, briefMessageLineOf(row, loc, tr))
 	}
 	return out, nil
 }
 
-func briefMeetingPeople(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, attendees []core.AgendaAttendee, nowISO string, loc *time.Location) ([]BriefPersonLine, *string, error) {
+func briefMeetingPeople(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, attendees []core.AgendaAttendee, nowISO string, loc *time.Location, tr *core.Translator, ouverts map[int64][]int64) ([]BriefPersonLine, *string, error) {
 	presentIDs := []int64{}
 	var organizerID *int64
 	for _, attendee := range attendees {
 		if attendee.PersonID != nil {
 			presentIDs = append(presentIDs, *attendee.PersonID)
-			if attendee.Role == "organizer" {
+			if attendee.Role == "organizer" || attendee.Role == "organisateur" { //nolint:misspell // stored participant role, shared with Python
 				id := *attendee.PersonID
 				organizerID = &id
 			}
 		}
 	}
-	ordered := core.OrderAttendees(presentIDs, organizerID, map[int64]bool{})
+	openSet := map[int64]bool{}
+	for personID := range ouverts {
+		openSet[personID] = true
+	}
+	ordered := core.OrderAttendees(presentIDs, organizerID, openSet)
 	seen := map[int64]bool{}
 	people := []BriefPersonLine{}
 	leftPeople := 0
@@ -174,20 +207,20 @@ func briefMeetingPeople(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, a
 			daysBack = core.ViewNearDays
 		}
 		sinceISO := core.ToUTCISO(now.AddDate(0, 0, -daysBack))
-		exchanges, err := briefExchangesOf(ctx, c, personID, rowString(row, "nature"), ev.SpaceID, closePerson, sinceISO, seen, loc)
+		exchanges, err := briefExchangesOf(ctx, c, personID, rowString(row, "nature"), ev.SpaceID, closePerson, sinceISO, seen, loc, tr)
 		if err != nil {
 			return nil, nil, err
 		}
-		caseRows, err := rowMap(ctx, c,
-			"SELECT d.id, d.titre FROM dossier d JOIN dossier_personne x ON x.dossier_id=d.id "+
-				"WHERE x.personne_id=? AND d.etat IN ('ouvert','attente_titulaire','attente_tiers') ORDER BY d.id DESC LIMIT ?",
-			personID, core.ViewShortList) //nolint:misspell // stored case states, shared with Python
+		caseRows, err := rowMap(ctx, c, "SELECT d.id, d.titre FROM dossier d JOIN dossier_personne x ON x.dossier_id=d.id WHERE x.personne_id=? AND d.etat IN ('ouvert','attente_titulaire','attente_tiers') ORDER BY d.id DESC LIMIT ?", personID, core.ViewShortList) //nolint:misspell // stored case states, shared with Python
 		if err != nil {
 			return nil, nil, err
 		}
 		line := BriefPersonLine{ID: personID, Name: rowString(row, "nom"), Slug: rowString(row, "slug")}
 		if len(exchanges) > 0 {
 			line.Exchanges = exchanges
+		}
+		if open, ok := ouverts[personID]; ok && len(open) > 0 {
+			line.OpenMessages = open
 		}
 		for _, caseRow := range caseRows {
 			line.Cases = append(line.Cases, BriefCaseRef{ID: mustInt(caseRow, "id"), Title: textPtr(caseRow, "titre")})
@@ -201,10 +234,23 @@ func briefMeetingPeople(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, a
 	return people, more, nil
 }
 
+// briefMeetingDecisionOf renders the standing decision of the meeting event (`_resume_decision`).
+func briefMeetingDecisionOf(decision *core.AgendaDecision, loc *time.Location) *BriefMeetingDecisionLine {
+	if decision == nil {
+		return nil
+	}
+	return &BriefMeetingDecisionLine{ID: decision.ID, Decision: decision.Decision, Label: core.AgendaDecisionLabel(decision.Decision),
+		Source: decision.Source, Reason: decision.Reason, SinceLocal: localPtr(decision.ValidFrom, loc), Scope: decisionScopeOf(*decision)}
+}
+
 // BriefMeeting is `brief meeting` (`vue_reunion`) for the event a reference names.
-func (d *DB) BriefMeeting(ctx context.Context, ref string, nowISO string, loc *time.Location) (BriefMeetingResult, error) {
+func (d *DB) BriefMeeting(ctx context.Context, ref string, nowISO string, loc *time.Location, tr *core.Translator) (BriefMeetingResult, error) {
 	result := BriefMeetingResult{View: "meeting", Attendees: []BriefAttendeeLine{}, Rules: []BriefRuleLine{}}
-	err := d.readConn(ctx, func(c *sql.Conn) error {
+	pairs, err := d.TriageList(ctx, TriageOptions{})
+	if err != nil {
+		return BriefMeetingResult{}, err
+	}
+	err = d.readConn(ctx, func(c *sql.Conn) error {
 		ev, err := agendaEventByRefOnConn(ctx, c, ref)
 		if err != nil {
 			return err
@@ -220,7 +266,7 @@ func (d *DB) BriefMeeting(ctx context.Context, ref string, nowISO string, loc *t
 			ID: ev.ID, Subject: ev.Subject, StartLocal: localPtr(ev.StartISO, loc),
 			EndLocal: localPtr(ev.EndISO, loc), Cancelled: ev.Cancelled, Organizer: ev.OrganizerName,
 			OwnerAnswer: ev.OwnerAnswer,
-			Decision:    briefDecisionLineOf(core.CurrentAgendaDecision(*ev, decisions)),
+			Decision:    briefMeetingDecisionOf(core.CurrentAgendaDecision(*ev, decisions), loc),
 		}
 		infos, err := newAgendaPeopleInfo(ctx, c)
 		if err != nil {
@@ -239,8 +285,11 @@ func (d *DB) BriefMeeting(ctx context.Context, ref string, nowISO string, loc *t
 		shownAttendees, leftAttendees := core.CutList(others, core.ViewAttendeesShown)
 		for _, attendee := range shownAttendees {
 			line := BriefAttendeeLine{Name: attendee.Name, Answer: attendee.Answer}
-			if attendee.Role != "" && attendee.Role != "required" {
-				role := attendee.Role
+			role := attendee.Role
+			if role == "organizer" {
+				role = "organisateur" //nolint:misspell // stored participant role, shared with Python
+			}
+			if role != "" && role != "required" && role != "requis" { //nolint:misspell // stored participant role, shared with Python
 				line.Role = &role
 			}
 			result.Attendees = append(result.Attendees, line)
@@ -248,11 +297,25 @@ func (d *DB) BriefMeeting(ctx context.Context, ref string, nowISO string, loc *t
 		if leftAttendees > 0 {
 			result.MoreAttendees = briefMore(leftAttendees)
 		}
-		if ev.SpaceID == nil {
+		spaceRow, err := oneRow(ctx, c, "SELECT COUNT(*) AS n FROM espace WHERE actif=1")
+		if err != nil {
+			return err
+		}
+		activeSpaces := 0
+		if spaceRow != nil {
+			if n, ok := mapInt(spaceRow, "n"); ok {
+				activeSpaces = int(n)
+			}
+		}
+		if ev.SpaceID == nil && activeSpaces > 1 {
 			text := briefNoSpaceText
 			result.NoExchanges = &text
 		} else {
-			people, morePeople, err := briefMeetingPeople(ctx, c, *ev, others, nowISO, loc)
+			ouverts, err := briefOpenWithThem(ctx, c, *ev, others, pairs)
+			if err != nil {
+				return err
+			}
+			people, morePeople, err := briefMeetingPeople(ctx, c, *ev, others, nowISO, loc, tr, ouverts)
 			if err != nil {
 				return err
 			}
@@ -282,10 +345,254 @@ func (d *DB) BriefMeeting(ctx context.Context, ref string, nowISO string, loc *t
 	return result, nil
 }
 
+// briefOpenWithThem is the « open with them » mapping of `vue_reunion`, from the shared triage list.
+func briefOpenWithThem(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, attendees []core.AgendaAttendee, pairs []TriagePair) (map[int64][]int64, error) {
+	present := map[int64]bool{}
+	for _, attendee := range attendees {
+		if attendee.PersonID != nil {
+			present[*attendee.PersonID] = true
+		}
+	}
+	spaceRows, err := rowMap(ctx, c, "SELECT id, espace_id FROM canal")
+	if err != nil {
+		return nil, err
+	}
+	channelSpaces := map[int64]*int64{}
+	for _, row := range spaceRows {
+		channelSpaces[mustInt(row, "id")] = intPtr(row, "espace_id")
+	}
+	ouverts := map[int64][]int64{}
+	for _, pair := range pairs {
+		author := pair.Message.AuthorPersonID
+		if author == nil || !present[*author] || pair.Message.ChannelID == nil {
+			continue
+		}
+		switch pair.State.State {
+		case core.StateToHandle, core.StateToConfirm, core.StateToValidate:
+		default:
+			continue
+		}
+		space := channelSpaces[*pair.Message.ChannelID]
+		if (space == nil) != (ev.SpaceID == nil) || space != nil && ev.SpaceID != nil && *space != *ev.SpaceID {
+			continue
+		}
+		ouverts[*author] = append(ouverts[*author], pair.Message.ID)
+	}
+	return ouverts, nil
+}
+
+// --- shared brief helpers (both views cut and count the same way) ---
+func briefMore(n int) *string {
+	text := fmt.Sprintf("and %d more", n)
+	return &text
+}
+
+// briefShortLocal renders a local ISO time as `11/12 09:30` (`_court`).
+func briefShortLocal(local string) string {
+	if len(local) < 16 {
+		return "-"
+	}
+	return local[8:10] + "/" + local[5:7] + " " + local[11:16]
+}
+
+// briefRulesFor loads the rules and picks those a moment shows (`_regles`): at most ViewRulesShown,
+// the rest counted.
+func briefRulesFor(ctx context.Context, c *sql.Conn, moment string, targetSet core.RuleTargetSet, nowISO string, loc *time.Location) ([]BriefRuleLine, *string, error) {
+	loaded, err := loadRulesOnConn(ctx, c)
+	if err != nil {
+		return nil, nil, err
+	}
+	rules := storedRulesOf(loaded)
+	shown, _ := core.RulesToShow(rules, []string{moment}, targetSet, nowISO, len(rules))
+	shownRules := make([]core.StoredRule, 0, len(shown))
+	for _, pair := range shown {
+		shownRules = append(shownRules, pair.Rule)
+	}
+	cut, left := core.CutList(shownRules, core.ViewRulesShown)
+	out := []BriefRuleLine{}
+	byID := loadedRulesByID(loaded)
+	for _, rule := range cut {
+		line := BriefRuleLine{ID: rule.ID, Text: rule.Text, ToSort: rule.ToSort}
+		if entry, ok := byID[rule.ID]; ok {
+			line.EndsAt = localPtr(entry.rule.EndsAt, loc)
+		}
+		out = append(out, line)
+	}
+	var more *string
+	if left > 0 {
+		more = briefMore(left)
+	}
+	return out, more, nil
+}
+
+func briefListCut[T any](items []T, maximum int) ([]T, *string) {
+	cut, left := core.CutList(items, maximum)
+	var more *string
+	if left > 0 {
+		more = briefMore(left)
+	}
+	return cut, more
+}
+
+// briefReplyLateDays is the reply-late delay of the settings (`reply_late_days`, default 2).
+func briefReplyLateDays(ctx context.Context, c *sql.Conn) int {
+	value, ok, err := agendaSettingOnConn(ctx, c, "reply_late_days")
+	if err != nil || !ok {
+		return 2
+	}
+	days, err := strconv.Atoi(strings.TrimSpace(value))
+	if err != nil || days < 0 {
+		return 2
+	}
+	return days
+}
+
+type briefLateMessage struct {
+	id       int64
+	deadline string
+	title    string
+}
+
+// briefLateReplies is `_relances` reduced to its lines: waiting messages whose follow-up deadline
+// has passed, earliest deadline first.
+func briefLateReplies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location) ([]briefLateMessage, error) {
+	rows, err := rowMap(ctx, c,
+		"SELECT m.id, m.objet, m.auteur_nom, m.statut, m.recu_le, m.echeance_relance, "+
+			"d.ne_jamais_relancer AS ne_jamais_relancer, d.etat AS dossier_etat "+
+			"FROM message m LEFT JOIN dossier d ON d.id=m.dossier_id "+
+			"WHERE m.statut IN ('a_repondre','propose')") //nolint:misspell // stored message statuses, shared with Python: sent messages never retry
+	if err != nil {
+		return nil, err
+	}
+	delayDays := briefReplyLateDays(ctx, c)
+	out := []briefLateMessage{}
+	for _, row := range rows {
+		if mustInt(row, "ne_jamais_relancer") != 0 {
+			continue
+		}
+		if state := rowString(row, "dossier_etat"); state == "clos" || state == "abandonne" { //nolint:misspell // stored case states, shared with Python
+			continue
+		}
+		deadline := rowString(row, "echeance_relance")
+		if deadline == "" {
+			received := rowString(row, "recu_le")
+			if received == "" {
+				received = nowISO
+			}
+			computed, err := core.AddWorkingDays(received, delayDays, loc, nil)
+			if err != nil {
+				continue
+			}
+			deadline = computed
+		}
+		if deadline > nowISO {
+			continue
+		}
+		title := rowString(row, "objet")
+		if title == "" {
+			title = rowString(row, "auteur_nom")
+		}
+		out = append(out, briefLateMessage{id: mustInt(row, "id"), deadline: deadline, title: core.FirstWords(title, 12)})
+	}
+	for i := 1; i < len(out); i++ {
+		for j := i; j > 0 && out[j].deadline < out[j-1].deadline; j-- {
+			out[j], out[j-1] = out[j-1], out[j]
+		}
+	}
+	return out, nil
+}
+
 func agendaEventNotFound(ref string) error {
 	short := strings.TrimSpace(ref)
 	if len([]rune(short)) > 30 {
 		short = string([]rune(short)[:30])
 	}
 	return &core.AppError{Code: "evenement_introuvable", Reason: "event \"" + short + "\": no match in the database (see `visum agenda list`)"} //nolint:misspell // catalogue internal code
+}
+
+// briefDayCases is `_dossiers`: the waiting cases late, due today or waiting for the owner.
+func briefDayCases(rows []core.CaseRow, nowISO string, loc *time.Location) []BriefCaseDayLine {
+	nowLocal := textValue(localPtr(nowISO, loc))
+	out := []BriefCaseDayLine{}
+	for _, row := range rows {
+		reason := core.CaseReason(row.State, textValue(localPtr(row.Deadline, loc)), nowLocal)
+		if reason == "" {
+			continue
+		}
+		out = append(out, BriefCaseDayLine{CaseID: row.ID, Title: row.Title, Reason: reason})
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		return indexOfString(core.ViewCaseReasons, out[i].Reason) < indexOfString(core.ViewCaseReasons, out[j].Reason)
+	})
+	return out
+}
+
+// briefPointLineOf is `_point`: one open conversation with its last message and noted follow-up.
+func briefPointLineOf(ctx context.Context, c *sql.Conn, entry ToHandleConversation, loc *time.Location, tr *core.Translator) (BriefPointLine, error) {
+	line := BriefPointLine{
+		Conversation: entry.Conversation, Title: entry.Title, ChannelType: entry.ChannelType,
+		State: entry.State, Urgency: entry.Urgency, Messages: entry.Messages,
+	}
+	if len(entry.IDs) == 0 || entry.Conversation == nil {
+		return line, nil
+	}
+	lastID := entry.IDs[len(entry.IDs)-1]
+	row, err := oneRow(ctx, c, "SELECT * FROM message WHERE id=?", lastID)
+	if err != nil {
+		return line, err
+	}
+	if row != nil {
+		line.LastMessage = briefMessageLineOf(row, loc, tr)
+	}
+	ownerRow, err := oneRow(ctx, c, "SELECT * FROM message WHERE canal_id=? AND (de_titulaire=1 OR emetteur IN ('titulaire','assistant','assistant_presume')) ORDER BY recu_le DESC, id DESC LIMIT 1", *entry.Conversation) //nolint:misspell // stored sender values, shared with Python
+	if err != nil {
+		return line, err
+	}
+	if ownerRow != nil {
+		word := briefMessageLineOf(ownerRow, loc, tr)
+		line.OwnerLastWord = &word
+	}
+	propRow, err := oneRow(ctx, c, "SELECT id FROM proposition WHERE canal_id=? AND etat='ouverte' AND action='propose' ORDER BY id DESC LIMIT 1", *entry.Conversation)
+	if err != nil {
+		return line, err
+	}
+	if propRow != nil {
+		id := mustInt(propRow, "id")
+		line.Proposal = &id
+	}
+	for _, id := range entry.IDs {
+		historyRow, err := oneRow(ctx, c, "SELECT apres FROM historique WHERE table_nom='message' AND ligne_id=? AND champ='suite' ORDER BY id DESC LIMIT 1", id)
+		if err != nil {
+			return line, err
+		}
+		if historyRow == nil {
+			continue
+		}
+		journalRow, err := oneRow(ctx, c, "SELECT titre FROM journal WHERE id=?", rowString(historyRow, "apres"))
+		if err != nil {
+			return line, err
+		}
+		if journalRow != nil {
+			line.ToDo = textPtr(journalRow, "titre")
+		}
+	}
+	args := make([]any, len(entry.IDs))
+	for i, id := range entry.IDs {
+		args[i] = id
+	}
+	ticketRow, err := oneRow(ctx, c, "SELECT ticket FROM journal WHERE ticket IS NOT NULL AND message_id IN ("+placeHolders(len(entry.IDs))+") ORDER BY id DESC LIMIT 1", args...)
+	if err != nil {
+		return line, err
+	}
+	if ticketRow == nil {
+		ticketRow, err = oneRow(ctx, c,
+			"SELECT valeur AS ticket FROM lien WHERE objet_table='message' AND systeme IN ('tracker','forge') AND objet_id IN ("+placeHolders(len(entry.IDs))+") ORDER BY id DESC LIMIT 1", args...)
+		if err != nil {
+			return line, err
+		}
+	}
+	if ticketRow != nil {
+		line.Ticket = textPtr(ticketRow, "ticket")
+	}
+	return line, nil
 }

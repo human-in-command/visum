@@ -409,8 +409,8 @@ class TestManifest(unittest.TestCase):
                 self.assertIn(words[:2], english, s.id)
             elif words[:1] == ("demo",):             # demo is a single-word command with options
                 self.assertIn(words[:1], english, s.id)
-            else:
-                self.assertIn(words, english, s.id)
+            else:                                    # positional arguments (ids, queries) may follow the command words
+                self.assertTrue(any(words[:n] in english for n in range(len(words), 0, -1)), s.id)
 
     def test_selection(self):
         self.assertEqual([s.id for s in scenarios.select(ids=["state-demo"])], ["state-demo"])

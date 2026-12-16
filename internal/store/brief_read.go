@@ -1,8 +1,9 @@
 // The day view of `brief` (ported from `vue_jour` of `assistant/services_vues.py`): what is left to
-// do today — last collection, urgencies, today's meetings, waiting drafts, deferred qualifications and
-// the rules for resuming. Reading only, and it neither scores nor sorts by importance: what is left
-// out is counted, with the notice that says so. The open-points sections of the reference (triage
-// conversations, cases, follow-ups) belong to the triage store unit and are not recomputed here.
+// do today — last collection, urgencies, today's meetings, the open points of the shared triage
+// list with their last messages, the cases that ask for something today, follow-ups, the matters
+// closed without a reply, the conversations awaiting a third party, waiting drafts, deferred
+// qualifications and the rules for resuming. Reading only, and it neither scores nor sorts by
+// importance: what is left out is counted, with the notice that says so.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -11,7 +12,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -58,10 +58,40 @@ type BriefDraftLine struct {
 	Recipients *string `json:"recipients"`
 }
 
-// BriefDeferredQualification counts the qualifications put off, by kind.
-type BriefDeferredQualification struct {
-	Contacts int `json:"contacts"`
-	Topics   int `json:"topics"`
+// BriefPointLine is one open point of the day view (`_point`): a conversation to handle with its
+// last message, the owner's last word in it, an open draft and what was noted on its messages.
+type BriefPointLine struct {
+	Conversation  *int64            `json:"conversation"`
+	Title         *string           `json:"title"`
+	ChannelType   string            `json:"channel_type"`
+	State         string            `json:"state"`
+	Urgency       string            `json:"urgency"`
+	Messages      int               `json:"messages"`
+	LastMessage   BriefMessageLine  `json:"last_message"`
+	OwnerLastWord *BriefMessageLine `json:"owner_last_word,omitempty"`
+	Proposal      *int64            `json:"proposal,omitempty"`
+	ToDo          *string           `json:"to_do,omitempty"`
+	Ticket        *string           `json:"ticket,omitempty"`
+}
+
+// BriefCaseDayLine is one case asking for something today (`_dossiers`).
+type BriefCaseDayLine struct {
+	CaseID int64  `json:"case_id"`
+	Title  string `json:"title"`
+	Reason string `json:"reason"`
+}
+
+// BriefAwaitingLine is one conversation where the owner waits for the others.
+type BriefAwaitingLine struct {
+	Conversation *int64  `json:"conversation"`
+	Title        *string `json:"title"`
+	AtLocal      *string `json:"at_local"`
+}
+
+// BriefToReadLine is one conversation to read.
+type BriefToReadLine struct {
+	Conversation *int64  `json:"conversation"`
+	Title        *string `json:"title"`
 }
 
 // BriefRuleLine is one rule in the brief block (`_regle`).
@@ -72,223 +102,43 @@ type BriefRuleLine struct {
 	EndsAt *string `json:"ends_at,omitempty"`
 }
 
-// BriefDayResult is the answer of `brief day` (`vue_jour`), agenda and urgencies complete, the
-// triage-driven sections awaiting their store unit.
+// BriefDayResult is the answer of `brief day` (`vue_jour`): every section read.
 type BriefDayResult struct {
-	View                  string                      `json:"view"`
-	Instruction           string                      `json:"instruction"`
-	NowLocal              *string                     `json:"now"`
-	LastCollected         []BriefSourceLine           `json:"last_collected"`
-	Urgencies             []string                    `json:"urgencies"`
-	MoreUrgencies         *string                     `json:"more_urgencies,omitempty"`
-	Agenda                []BriefAgendaLine           `json:"agenda"`
-	MoreMeetings          *string                     `json:"more_meetings,omitempty"`
-	Drafts                []BriefDraftLine            `json:"drafts"`
-	MoreDrafts            *string                     `json:"more_drafts,omitempty"`
-	DeferredQualification *BriefDeferredQualification `json:"deferred_qualification,omitempty"`
-	Rules                 []BriefRuleLine             `json:"rules"`
-	MoreRules             *string                     `json:"more_rules,omitempty"`
-	InFull                string                      `json:"in_full"`
+	View                  string                 `json:"view"`
+	Instruction           string                 `json:"instruction"`
+	Onboarding            *core.OnboardingBlock  `json:"onboarding,omitempty"`
+	NowLocal              *string                `json:"now"`
+	LastCollected         []BriefSourceLine      `json:"last_collected"`
+	Urgencies             []string               `json:"urgencies"`
+	MoreUrgencies         *string                `json:"more_urgencies,omitempty"`
+	Agenda                []BriefAgendaLine      `json:"agenda"`
+	MoreMeetings          *string                `json:"more_meetings,omitempty"`
+	OpenTotal             int                    `json:"open_total"`
+	OpenPoints            []BriefPointLine       `json:"open_points"`
+	MoreOpenPoints        *string                `json:"more_open_points,omitempty"`
+	DeferredQualification *DeferredQualification `json:"deferred_qualification,omitempty"`
+	Cases                 []BriefCaseDayLine     `json:"cases,omitempty"`
+	MoreCases             *string                `json:"more_cases,omitempty"`
+	FollowUps             []SuiteEntry           `json:"follow_ups,omitempty"`
+	MoreFollowUps         *string                `json:"more_follow_ups,omitempty"`
+	ClosedNoReply         []NoReplyEntry         `json:"closed_no_reply,omitempty"`
+	MoreClosedNoReply     *string                `json:"more_closed_no_reply,omitempty"`
+	Awaiting              []BriefAwaitingLine    `json:"awaiting,omitempty"`
+	MoreAwaiting          *string                `json:"more_awaiting,omitempty"`
+	ToRead                []BriefToReadLine      `json:"to_read,omitempty"`
+	MoreToRead            *string                `json:"more_to_read,omitempty"`
+	Drafts                []BriefDraftLine       `json:"drafts"`
+	MoreDrafts            *string                `json:"more_drafts,omitempty"`
+	Rules                 []BriefRuleLine        `json:"rules"`
+	MoreRules             *string                `json:"more_rules,omitempty"`
+	InFull                string                 `json:"in_full"`
 }
 
 const briefInstruction = "Everything Visum knows is here, as of the collection below: no other list of Visum to run. Open a message only for a precise doubt."
 const briefInFull = "(In full, only if asked: `visum to-handle`, `visum to-handle --awaiting-reply`. Before a meeting: `visum brief --meeting ID`.)"
 
-func briefMore(n int) *string {
-	text := fmt.Sprintf("and %d more", n)
-	return &text
-}
-
-// briefShortLocal renders a local ISO time as `11/12 09:30` (`_court`).
-func briefShortLocal(local string) string {
-	if len(local) < 16 {
-		return "-"
-	}
-	return local[8:10] + "/" + local[5:7] + " " + local[11:16]
-}
-
-// briefDecisionLineOf is `_decision`.
-func briefDecisionLineOf(decision *core.AgendaDecision) *BriefDecisionLine {
-	if decision == nil {
-		return nil
-	}
-	return &BriefDecisionLine{
-		Decision: decision.Decision, Label: core.AgendaDecisionLabel(decision.Decision),
-		Source: decision.Source, Reason: decision.Reason,
-	}
-}
-
-// briefRulesFor loads the rules and picks those a moment shows (`_regles`): at most ViewRulesShown,
-// the rest counted.
-func briefRulesFor(ctx context.Context, c *sql.Conn, moment string, targetSet core.RuleTargetSet, nowISO string, loc *time.Location) ([]BriefRuleLine, *string, error) {
-	loaded, err := loadRulesOnConn(ctx, c)
-	if err != nil {
-		return nil, nil, err
-	}
-	rules := storedRulesOf(loaded)
-	shown, _ := core.RulesToShow(rules, []string{moment}, targetSet, nowISO, len(rules))
-	shownRules := make([]core.StoredRule, 0, len(shown))
-	for _, pair := range shown {
-		shownRules = append(shownRules, pair.Rule)
-	}
-	cut, left := core.CutList(shownRules, core.ViewRulesShown)
-	out := []BriefRuleLine{}
-	byID := loadedRulesByID(loaded)
-	for _, rule := range cut {
-		line := BriefRuleLine{ID: rule.ID, Text: rule.Text, ToSort: rule.ToSort}
-		if entry, ok := byID[rule.ID]; ok {
-			line.EndsAt = localPtr(entry.rule.EndsAt, loc)
-		}
-		out = append(out, line)
-	}
-	var more *string
-	if left > 0 {
-		more = briefMore(left)
-	}
-	return out, more, nil
-}
-
-func briefListCut[T any](items []T, maximum int) ([]T, *string) {
-	cut, left := core.CutList(items, maximum)
-	var more *string
-	if left > 0 {
-		more = briefMore(left)
-	}
-	return cut, more
-}
-
-// briefAgendaOfDay is today's meetings, cancelled included (`_agenda`).
-func briefAgendaOfDay(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location) ([]BriefAgendaLine, error) {
-	now, err := core.ParseUTC(nowISO)
-	if err != nil {
-		return nil, err
-	}
-	day := core.LocalDay(now, loc)
-	_, endISO, err := core.DatesWindow(day, day, loc)
-	if err != nil {
-		return nil, err
-	}
-	events, err := agendaEventsQuery(ctx, c, nowISO, endISO, nowISO, true, loc)
-	if err != nil {
-		return nil, err
-	}
-	decisions, err := agendaDecisionsOnConn(ctx, c)
-	if err != nil {
-		return nil, err
-	}
-	linked, err := agendaLinkedPairsOnConn(ctx, c)
-	if err != nil {
-		return nil, err
-	}
-	standingDecision := map[int64]*core.AgendaDecision{}
-	counted := []core.AgendaEvent{}
-	for _, ev := range events {
-		decision := core.CurrentAgendaDecision(ev, decisions)
-		standingDecision[ev.ID] = decision
-		if !core.DecisionWithoutOwner(decision) {
-			counted = append(counted, ev)
-		}
-	}
-	pairs, err := core.FindConflicts(counted, linked, loc)
-	if err != nil {
-		return nil, err
-	}
-	conflictsWith := map[int64][]int64{}
-	for _, pair := range pairs {
-		conflictsWith[pair.A.ID] = append(conflictsWith[pair.A.ID], pair.B.ID)
-		conflictsWith[pair.B.ID] = append(conflictsWith[pair.B.ID], pair.A.ID)
-	}
-	out := []BriefAgendaLine{}
-	for _, ev := range events {
-		line := BriefAgendaLine{
-			ID: ev.ID, StartLocal: localPtr(ev.StartISO, loc), EndLocal: localPtr(ev.EndISO, loc),
-			Subject: ev.Subject, Organizer: ev.OrganizerName, AllDay: ev.AllDay, Cancelled: ev.Cancelled,
-		}
-		if ev.Block {
-			block := true
-			line.Block = &block
-		}
-		if decision := briefDecisionLineOf(standingDecision[ev.ID]); decision != nil {
-			line.Decision = decision
-		}
-		if others, ok := conflictsWith[ev.ID]; ok {
-			line.ConflictsWith = others
-		}
-		out = append(out, line)
-	}
-	return out, nil
-}
-
-// briefReplyLateDays is the reply-late delay of the settings (`reply_late_days`, default 2).
-func briefReplyLateDays(ctx context.Context, c *sql.Conn) int {
-	value, ok, err := agendaSettingOnConn(ctx, c, "reply_late_days")
-	if err != nil || !ok {
-		return 2
-	}
-	days, err := strconv.Atoi(strings.TrimSpace(value))
-	if err != nil || days < 0 {
-		return 2
-	}
-	return days
-}
-
-type briefLateMessage struct {
-	id       int64
-	deadline string
-	title    string
-}
-
-// briefLateReplies is `_relances` reduced to its lines: waiting messages whose follow-up deadline
-// has passed, earliest deadline first.
-func briefLateReplies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location) ([]briefLateMessage, error) {
-	rows, err := rowMap(ctx, c,
-		"SELECT m.id, m.objet, m.auteur_nom, m.statut, m.recu_le, m.echeance_relance, "+
-			"d.ne_jamais_relancer AS ne_jamais_relancer, d.etat AS dossier_etat "+
-			"FROM message m LEFT JOIN dossier d ON d.id=m.dossier_id "+
-			"WHERE m.statut IN ('a_repondre','propose','envoye')") //nolint:misspell // stored message statuses, shared with Python
-	if err != nil {
-		return nil, err
-	}
-	delayDays := briefReplyLateDays(ctx, c)
-	out := []briefLateMessage{}
-	for _, row := range rows {
-		if mustInt(row, "ne_jamais_relancer") != 0 {
-			continue
-		}
-		if state := rowString(row, "dossier_etat"); state == "clos" || state == "abandonne" { //nolint:misspell // stored case states, shared with Python
-			continue
-		}
-		deadline := rowString(row, "echeance_relance")
-		if deadline == "" {
-			received := rowString(row, "recu_le")
-			if received == "" {
-				received = nowISO
-			}
-			computed, err := core.AddWorkingDays(received, delayDays, loc, nil)
-			if err != nil {
-				continue
-			}
-			deadline = computed
-		}
-		if deadline > nowISO {
-			continue
-		}
-		title := rowString(row, "objet")
-		if title == "" {
-			title = rowString(row, "auteur_nom")
-		}
-		out = append(out, briefLateMessage{id: mustInt(row, "id"), deadline: deadline, title: core.FirstWords(title, 12)})
-	}
-	for i := 1; i < len(out); i++ {
-		for j := i; j > 0 && out[j].deadline < out[j-1].deadline; j-- {
-			out[j], out[j-1] = out[j-1], out[j]
-		}
-	}
-	return out, nil
-}
-
 // briefUrgencies is `_urgences` (the parts the ported store reads answer).
-func briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location) ([]string, *BriefDeferredQualification, error) {
+func briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator) ([]string, *DeferredQualification, error) {
 	lines := []string{}
 	sinceRow := ""
 	if now, err := core.ParseUTC(nowISO); err == nil {
@@ -375,27 +225,13 @@ func briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.L
 	for _, row := range mandateRows {
 		lines = append(lines, fmt.Sprintf("mandate %d waits for the owner: %s", mustInt(row, "id"), rowString(row, "titre")))
 	}
-	deferred := &BriefDeferredQualification{}
-	debtRows, err := rowMap(ctx, c,
-		"SELECT type, COUNT(*) AS n FROM qualification_differee WHERE envoi_id IS NOT NULL AND levee_le IS NULL GROUP BY type")
+	deferred, err := deferredQualifications(ctx, c, tr)
 	if err != nil {
 		return nil, nil, err
 	}
-	for _, row := range debtRows {
-		n, _ := mapInt(row, "n")
-		switch rowString(row, "type") {
-		case "personne": //nolint:misspell // stored debt kind, shared with Python
-			deferred.Contacts += int(n)
-		case "sujet": //nolint:misspell // stored debt kind, shared with Python
-			deferred.Topics += int(n)
-		default:
-		}
-	}
-	if deferred.Contacts+deferred.Topics > 0 {
+	if deferred != nil {
 		lines = append(lines, fmt.Sprintf("%d qualification(s) put off on sent messages, still to do",
-			deferred.Contacts+deferred.Topics))
-	} else {
-		deferred = nil
+			len(deferred.Contacts)+len(deferred.Subjects)))
 	}
 	unreportedRow, err := oneRow(ctx, c, `
 		SELECT COUNT(*) AS n FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id
@@ -458,13 +294,14 @@ func briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.L
 	return lines, deferred, nil
 }
 
-// BriefDay is `brief day` (`vue_jour`): the agenda and urgency sections are read from the local store;
-// the triage-built sections await the triage store unit (see the file header).
-func (d *DB) BriefDay(ctx context.Context, nowISO string, loc *time.Location) (BriefDayResult, error) {
+// BriefDay is `brief day` (`vue_jour`): the collection, urgency, agenda, draft and rule sections
+// on one read connection; the triage sections (open points, cases, follow-ups, closed without a
+// reply, awaiting, to read, onboarding) from the shared triage list and the conversations view.
+func (d *DB) BriefDay(ctx context.Context, nowISO string, loc *time.Location, tr *core.Translator) (BriefDayResult, error) {
 	result := BriefDayResult{
 		View: "today", Instruction: briefInstruction, NowLocal: localPtr(nowISO, loc),
 		LastCollected: []BriefSourceLine{}, Urgencies: []string{}, Agenda: []BriefAgendaLine{},
-		Drafts: []BriefDraftLine{}, Rules: []BriefRuleLine{}, InFull: briefInFull,
+		OpenPoints: []BriefPointLine{}, Drafts: []BriefDraftLine{}, Rules: []BriefRuleLine{}, InFull: briefInFull,
 	}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		since := ""
@@ -482,7 +319,7 @@ func (d *DB) BriefDay(ctx context.Context, nowISO string, loc *time.Location) (B
 				Connector: rowString(row, "connecteur"), AtLocal: localPtr(rowString(row, "fin"), loc),
 			})
 		}
-		urgencies, deferred, err := briefUrgencies(ctx, c, nowISO, loc)
+		urgencies, deferred, err := briefUrgencies(ctx, c, nowISO, loc, tr)
 		if err != nil {
 			return err
 		}
@@ -519,5 +356,240 @@ func (d *DB) BriefDay(ctx context.Context, nowISO string, loc *time.Location) (B
 	if err != nil {
 		return BriefDayResult{}, err
 	}
+	if err := d.briefDayTriage(ctx, nowISO, loc, tr, &result); err != nil {
+		return BriefDayResult{}, err
+	}
 	return result, nil
+}
+
+// briefDayTriage fills the triage-built sections of the day view (`vue_conversations` over the
+// shared list, the cases of `_dossiers`, the awaiting view and the onboarding block).
+func (d *DB) briefDayTriage(ctx context.Context, nowISO string, loc *time.Location, tr *core.Translator, result *BriefDayResult) error {
+	pairs, err := d.TriageList(ctx, TriageOptions{})
+	if err != nil {
+		return err
+	}
+	opts := ToHandleOptions{NowISO: nowISO, Location: loc, Translator: tr, Limit: len(pairs)}
+	view, err := d.conversationsView(ctx, pairs, opts, true)
+	if err != nil {
+		return err
+	}
+	block, _ := d.OnboardingBlockGuarded(ctx, nowISO, loc, tr)
+	result.Onboarding = block
+	ouverts := []ToHandleConversation{}
+	for _, name := range []string{core.ConversationSectionToHandle, core.ConversationSectionFirstContacts, core.ConversationSectionToConfirm} {
+		ouverts = append(ouverts, view.Sections[name]...)
+	}
+	result.OpenTotal = len(ouverts)
+	shown, more := briefListCut(ouverts, core.ViewOpenPoints)
+	result.MoreOpenPoints = more
+	result.FollowUps, result.MoreFollowUps = briefListCut(view.Suites, core.ViewShortList)
+	result.ClosedNoReply, result.MoreClosedNoReply = briefListCut(view.ClosedNoReply, core.ViewShortList)
+	toRead := []BriefToReadLine{}
+	for _, entry := range view.Sections[core.ConversationSectionToRead] {
+		toRead = append(toRead, BriefToReadLine{Conversation: entry.Conversation, Title: entry.Title})
+	}
+	result.ToRead, result.MoreToRead = briefListCut(toRead, core.ViewShortList)
+	sinceISO := ""
+	if now, perr := core.ParseUTC(nowISO); perr == nil {
+		sinceISO = core.ToUTCISO(now.AddDate(0, 0, -30))
+	}
+	awaiting, err := d.ToHandleAwaiting(ctx, sinceISO, opts)
+	if err != nil {
+		return err
+	}
+	attente := []BriefAwaitingLine{}
+	for i := len(awaiting.Entries) - 1; i >= 0; i-- {
+		entry := awaiting.Entries[i]
+		at := localPtr(textValue(entry.LastAt), loc)
+		attente = append(attente, BriefAwaitingLine{Conversation: &entry.Conversation, Title: entry.Title, AtLocal: at})
+	}
+	result.Awaiting, result.MoreAwaiting = briefListCut(attente, core.ViewWaitingConversations)
+	err = d.readConn(ctx, func(c *sql.Conn) error {
+		for _, entry := range shown {
+			point, err := briefPointLineOf(ctx, c, entry, loc, tr)
+			if err != nil {
+				return err
+			}
+			result.OpenPoints = append(result.OpenPoints, point)
+		}
+		caseRows, err := waitingCaseRows(ctx, c)
+		if err != nil {
+			return err
+		}
+		cases := briefDayCases(caseRows, nowISO, loc)
+		result.Cases, result.MoreCases = briefListCut(cases, core.ViewCasesShown)
+		return nil
+	})
+	return err
+}
+
+// --- collection coverage and calendar anchor (shared by the exchanges, search and agenda reads) ---
+
+// CoverageFilters are the space, category, account and tool cuts of a filtered reading.
+type CoverageFilters struct {
+	Space    *string
+	Category *string
+	Account  *string
+	Tool     *string
+}
+
+// CoverageAccountLine is one flagged account of the coverage block.
+type CoverageAccountLine struct {
+	Account           string
+	Provider          string
+	CoveredSinceLocal *string
+}
+
+// CollectionCoverageBlock is the `couverture` block: the flagged accounts and its warning sentence.
+type CollectionCoverageBlock struct {
+	Accounts []CoverageAccountLine
+	Warning  string
+}
+
+// coverageRecentDays is how recent a coverage counts without a since bound (`COUVERTURE_RECENTE_J`).
+const coverageRecentDays = 90
+
+func coverageFold(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return strings.ToLower(strings.TrimSpace(*value))
+}
+
+// CollectionCoverage is `bloc_couverture`: the accounts whose local coverage may be incomplete for
+// the reading, or nil when none is flagged.
+func (d *DB) CollectionCoverage(ctx context.Context, filters CoverageFilters, sinceISO *string, nowISO string, loc *time.Location, tr *core.Translator) (*CollectionCoverageBlock, error) {
+	accounts := []core.CoverageAccount{}
+	locals := map[string]*string{}
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		rows, err := coverageAccountRows(ctx, c, filters)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			account := core.CoverageAccount{Account: rowString(row, "compte"), Provider: rowString(row, "provider")}
+			if since := rowString(row, "couvert_depuis"); since != "" {
+				if parsed, perr := core.ParseUTC(since); perr == nil {
+					account.CoveredSince = &parsed
+					locals[account.Account] = localPtr(since, loc)
+				}
+			}
+			accounts = append(accounts, account)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	var sinceTime, nowTime *time.Time
+	if sinceISO != nil && *sinceISO != "" {
+		if parsed, perr := core.ParseUTC(*sinceISO); perr == nil {
+			sinceTime = &parsed
+		}
+	}
+	if parsed, perr := core.ParseUTC(nowISO); perr == nil {
+		nowTime = &parsed
+	}
+	flagged := core.FlaggedCoverageAccounts(accounts, sinceTime, nowTime, coverageRecentDays)
+	if len(flagged) == 0 {
+		return nil, nil
+	}
+	block := &CollectionCoverageBlock{}
+	details := []string{}
+	for _, account := range flagged {
+		local := locals[account.Account]
+		block.Accounts = append(block.Accounts, CoverageAccountLine{Account: account.Account, Provider: account.Provider, CoveredSinceLocal: local})
+		day := ""
+		if local != nil && len(*local) >= 10 {
+			day = (*local)[:10]
+		}
+		details = append(details, fmt.Sprintf("%s: %s", account.Account, day))
+	}
+	block.Warning = ruleTranslator(tr).T("msg.services_recherche.coverage_partial", core.StringParam("details", strings.Join(details, ", ")))
+	return block, nil
+}
+
+// coverageAccountRows is `couverture_comptes`: the oldest stored message per active account, or per
+// system for the channels without an account when no account row stands and no account cut was asked.
+func coverageAccountRows(ctx context.Context, c *sql.Conn, filters CoverageFilters) ([]map[string]any, error) {
+	where := []string{"cp.actif=1"}
+	params := []any{}
+	if folded := coverageFold(filters.Space); folded != "" {
+		where = append(where, "(lower(e.slug)=? OR lower(e.nom)=?)")
+		params = append(params, folded, folded)
+	}
+	if folded := coverageFold(filters.Category); folded != "" {
+		where = append(where, "lower(e.categorie)=?")
+		params = append(params, folded)
+	}
+	if folded := coverageFold(filters.Account); folded != "" {
+		where = append(where, "(lower(cp.slug)=? OR lower(cp.identifiant)=?)")
+		params = append(params, folded, folded)
+	}
+	toolJoin := ""
+	if folded := coverageFold(filters.Tool); folded != "" {
+		toolJoin = " AND lower(c.outil)=?"
+		params = append(params, folded)
+	}
+	rows, err := rowMap(ctx, c, "SELECT cp.slug AS compte, cp.provider, MIN(m.recu_le) AS couvert_depuis "+
+		"FROM compte cp LEFT JOIN espace e ON e.id=cp.espace_id LEFT JOIN canal c ON c.compte_id=cp.id"+toolJoin+
+		" LEFT JOIN message m ON m.canal_id=c.id WHERE "+strings.Join(where, " AND ")+" GROUP BY cp.id ORDER BY cp.id", params...)
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) > 0 || coverageFold(filters.Space) != "" || coverageFold(filters.Category) != "" || coverageFold(filters.Account) != "" {
+		return rows, nil
+	}
+	whereC := []string{"c.compte_id IS NULL"}
+	paramsC := []any{}
+	if folded := coverageFold(filters.Tool); folded != "" {
+		whereC = append(whereC, "lower(c.outil)=?")
+		paramsC = append(paramsC, folded)
+	}
+	return rowMap(ctx, c, "SELECT c.systeme AS compte, c.systeme AS provider, MIN(m.recu_le) AS couvert_depuis "+
+		"FROM canal c LEFT JOIN message m ON m.canal_id=c.id WHERE "+strings.Join(whereC, " AND ")+" GROUP BY c.systeme ORDER BY c.systeme", paramsC...)
+}
+
+// AgendaAnchorWarning is `_avertir_couverture`: the calendar was never read, or was last read more
+// than six hours ago, as a warning sentence; "" when the anchor is fresh.
+func (d *DB) AgendaAnchorWarning(ctx context.Context, nowISO string, loc *time.Location, tr *core.Translator) (string, error) {
+	translator := ruleTranslator(tr)
+	var warning string
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		row, err := oneRow(ctx, c, "SELECT MAX(vu_le) AS m FROM evenement WHERE debut<?", agendaCollectionEnd(nowISO, loc))
+		if err != nil {
+			return err
+		}
+		anchor := ""
+		if row != nil {
+			anchor = rowString(row, "m")
+		}
+		if anchor == "" {
+			warning = translator.T("msg.services_agenda.calendar_never_read")
+			return nil
+		}
+		anchorTime, err := core.ParseUTC(anchor)
+		if err != nil {
+			return err
+		}
+		now, err := core.ParseUTC(nowISO)
+		if err != nil {
+			return err
+		}
+		if now.Sub(anchorTime) > 6*time.Hour {
+			warning = translator.T("msg.services_agenda.calendar_stale", core.StringParam("at", textValue(localPtr(anchor, loc))))
+		}
+		return nil
+	})
+	return warning, err
+}
+
+func indexOfString(values []string, want string) int {
+	for i, value := range values {
+		if value == want {
+			return i
+		}
+	}
+	return len(values)
 }

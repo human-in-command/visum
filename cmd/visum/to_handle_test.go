@@ -96,11 +96,11 @@ func TestToHandleParserRefusals(t *testing.T) {
 	}
 }
 
-func TestToHandleFirstCheckpointDelegates(t *testing.T) {
+func TestToHandleFirstCheckpointIsNative(t *testing.T) {
 	settingEnv(t)
 	stdout, _, code := call(t, "--json", "to-handle", "--checkpoint", "8h")
-	if code != 42 || stdout != "delegated\n" {
-		t.Fatalf("the first checkpoint stays with Python: exit %d stdout %q", code, stdout)
+	if code != 0 {
+		t.Fatalf("the first checkpoint runs natively: exit %d stdout %s", code, stdout)
 	}
 	stdout, _, code = call(t, "--json", "to-handle", "--checkpoint", "13h")
 	if code != 0 {

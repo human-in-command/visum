@@ -238,9 +238,24 @@ type ScoredKey struct {
 	Score float64
 }
 
+// searchTypeOrder is the order the reference loads its documents in (`documents`): on an
+// equal score the heap rank keeps that loading order, people first, messages last.
+var searchTypeOrder = []string{"personne", "sujet", "dossier", "rule", "note", "journal", "proposition", "evenement", "message"} //nolint:misspell // stored table names, shared with Python
+
+// searchTypeRank is the loading rank of one table, unknown tables last in name order.
+func searchTypeRank(table string) int {
+	for rank, candidate := range searchTypeOrder {
+		if candidate == table {
+			return rank
+		}
+	}
+	return len(searchTypeOrder)
+}
+
 // OrderScores ranks keys by their score, best first, at most limit of them, the factor of each key
-// applied before the rank (`ordonner`). A factor may be nil (every key counts 1). Ties break on the key
-// itself, table then id ascending, so the rank is reproducible; a negative limit keeps every key.
+// applied before the rank (`ordonner`). A factor may be nil (every key counts 1). Ties keep the
+// reference loading order of the tables, then the id, so the rank is reproducible; a negative
+// limit keeps every key.
 func OrderScores(scores map[SearchKey]float64, limit int, factor func(SearchKey) float64) []ScoredKey {
 	ranked := make([]ScoredKey, 0, len(scores))
 	for key, score := range scores {
@@ -252,6 +267,9 @@ func OrderScores(scores map[SearchKey]float64, limit int, factor func(SearchKey)
 	sort.Slice(ranked, func(i, j int) bool {
 		if ranked[i].Score != ranked[j].Score {
 			return ranked[i].Score > ranked[j].Score
+		}
+		if ri, rj := searchTypeRank(ranked[i].Key.Table), searchTypeRank(ranked[j].Key.Table); ri != rj {
+			return ri < rj
 		}
 		if ranked[i].Key.Table != ranked[j].Key.Table {
 			return ranked[i].Key.Table < ranked[j].Key.Table

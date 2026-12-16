@@ -23,6 +23,7 @@ type CheckpointExtras struct {
 	Label            string
 	Since            SinceCheckpoint
 	TodayAgenda      []TodayAgendaEntry
+	MorningPoint     *AgendaMorningPointResult
 	Reading          ReadingBlock
 	DueRetries       []TriageSummary
 	ProposedMandates []ProposedMandate
@@ -184,6 +185,13 @@ func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHa
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the checkpoint blocks: %w", err)
+	}
+	if extras.FirstCheckpoint {
+		morning, err := d.AgendaMorningPoint(ctx, opts.NowISO, opts.Location)
+		if err != nil {
+			return nil, err
+		}
+		extras.MorningPoint = &morning
 	}
 	summaryOpts := TriageSummaryOptions{
 		NowISO: opts.NowISO, DefaultMark: opts.DefaultMark, Location: opts.Location, Translator: opts.Translator,
@@ -480,6 +488,79 @@ func autoReports(ctx context.Context, c *sql.Conn, loc *time.Location) ([]AutoRe
 			Http:    intPtr(row, "http"),
 			Reports: core.PhaseReportsFor(phase, rowString(row, "supervision")),
 		})
+	}
+	return out, nil
+}
+
+// briefDecisionLineOf is `_decision`.
+func briefDecisionLineOf(decision *core.AgendaDecision) *BriefDecisionLine {
+	if decision == nil {
+		return nil
+	}
+	return &BriefDecisionLine{
+		Decision: decision.Decision, Label: core.AgendaDecisionLabel(decision.Decision),
+		Source: decision.Source, Reason: decision.Reason,
+	}
+}
+
+// briefAgendaOfDay is today's meetings, cancelled included (`_agenda`).
+func briefAgendaOfDay(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location) ([]BriefAgendaLine, error) {
+	now, err := core.ParseUTC(nowISO)
+	if err != nil {
+		return nil, err
+	}
+	day := core.LocalDay(now, loc)
+	_, endISO, err := core.DatesWindow(day, day, loc)
+	if err != nil {
+		return nil, err
+	}
+	events, err := agendaEventsQuery(ctx, c, nowISO, endISO, nowISO, true, loc)
+	if err != nil {
+		return nil, err
+	}
+	decisions, err := agendaDecisionsOnConn(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	linked, err := agendaLinkedPairsOnConn(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	standingDecision := map[int64]*core.AgendaDecision{}
+	counted := []core.AgendaEvent{}
+	for _, ev := range events {
+		decision := core.CurrentAgendaDecision(ev, decisions)
+		standingDecision[ev.ID] = decision
+		if !core.DecisionWithoutOwner(decision) {
+			counted = append(counted, ev)
+		}
+	}
+	pairs, err := core.FindConflicts(counted, linked, loc)
+	if err != nil {
+		return nil, err
+	}
+	conflictsWith := map[int64][]int64{}
+	for _, pair := range pairs {
+		conflictsWith[pair.A.ID] = append(conflictsWith[pair.A.ID], pair.B.ID)
+		conflictsWith[pair.B.ID] = append(conflictsWith[pair.B.ID], pair.A.ID)
+	}
+	out := []BriefAgendaLine{}
+	for _, ev := range events {
+		line := BriefAgendaLine{
+			ID: ev.ID, StartLocal: localPtr(ev.StartISO, loc), EndLocal: localPtr(ev.EndISO, loc),
+			Subject: ev.Subject, Organizer: ev.OrganizerName, AllDay: ev.AllDay, Cancelled: ev.Cancelled,
+		}
+		if ev.Block {
+			block := true
+			line.Block = &block
+		}
+		if decision := briefDecisionLineOf(standingDecision[ev.ID]); decision != nil {
+			line.Decision = decision
+		}
+		if others, ok := conflictsWith[ev.ID]; ok {
+			line.ConflictsWith = others
+		}
+		out = append(out, line)
 	}
 	return out, nil
 }

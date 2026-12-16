@@ -2,9 +2,8 @@
 // conversations that need the owner, one line each, in sections — or one line per message
 // with `--messages`, the explained state with `--why`, the awaiting-reply view, and the
 // checkpoint summary with `--checkpoint`. Strictly read-only in every form: nothing is
-// marked or advanced by reading. The first checkpoint of the day stays delegated to Python:
-// its agenda block (`agenda_8h`, conflicts and unanswered invitations) belongs to the agenda
-// unit (E2-5), which is not ported yet, and routing it natively would silently drop it.
+// marked or advanced by reading. Every checkpoint runs natively, the first of the day
+// included: its agenda block (`agenda_8h`) is wired from the agenda morning point.
 package main
 
 import (
@@ -144,10 +143,6 @@ func runToHandle(argv []string, req request, prog0 string, stdout, stderr io.Wri
 		} else {
 			label = accepted
 		}
-	}
-	if label != "" && opts.Schedule != nil && label == opts.Schedule.FirstCheckpoint() {
-		_ = native.db.Close()
-		return pythonDelegate(argv, stdout, stderr)
 	}
 	if len(parsed.why) > 0 {
 		return toHandleWhy(native, ctx, whyIDs, opts, wantJSON, stdout, stderr)

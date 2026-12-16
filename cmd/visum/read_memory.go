@@ -125,6 +125,12 @@ func personShowVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 
 // personProfileValue is the full card of a person, as the reference builds it.
 func personProfileValue(profile store.PersonProfile) core.Value {
+	return personProfileValueHist(profile, true)
+}
+
+// personProfileValueHist is the card, with its fact and trust histories when withHistory holds
+// (the context readings show the card without its histories).
+func personProfileValueHist(profile store.PersonProfile, withHistory bool) core.Value {
 	obj := core.NewOrderedObject(
 		fld("id", core.IntValue(profile.ID)),
 		fld("slug", core.StringValue(profile.Slug)),
@@ -191,12 +197,14 @@ func personProfileValue(profile store.PersonProfile) core.Value {
 	}
 	obj.Set("notes", core.ListValue(notes))
 	obj.Set("derniere_interaction", nullableTextValue(profile.LastInteraction)) //nolint:misspell // internal key, translated at the boundary
-	obj.Set("faits_historique", personFactsValue(profile.FactHistory))          //nolint:misspell // internal key, translated at the boundary
-	trustHistory := make([]core.Value, len(profile.TrustHistory))
-	for i, trust := range profile.TrustHistory {
-		trustHistory[i] = personTrustValue(trust)
+	if withHistory {
+		obj.Set("faits_historique", personFactsValue(profile.FactHistory)) //nolint:misspell // internal key, translated at the boundary
+		trustHistory := make([]core.Value, len(profile.TrustHistory))
+		for i, trust := range profile.TrustHistory {
+			trustHistory[i] = personTrustValue(trust)
+		}
+		obj.Set("confiance_historique", core.ListValue(trustHistory)) //nolint:misspell // internal key, translated at the boundary
 	}
-	obj.Set("confiance_historique", core.ListValue(trustHistory)) //nolint:misspell // internal key, translated at the boundary
 	return core.ObjectValue(obj)
 }
 

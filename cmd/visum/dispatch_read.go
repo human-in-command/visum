@@ -41,6 +41,7 @@ type posDecl struct {
 	name     string // internal name, cited by parser errors
 	required bool
 	isInt    bool
+	variadic bool // the last declared slot collects every further token (nargs="*")
 }
 
 // commandDecl declares the options and positionals one leaf command accepts.
@@ -223,8 +224,12 @@ func (v *leafValues) applyGlobal(option, value string) {
 func (v *leafValues) addPositional(token string, decl commandDecl) bool {
 	slot := len(v.positionals)
 	if slot >= len(decl.positionals) {
-		v.unknown = append(v.unknown, token)
-		return true
+		if last := len(decl.positionals) - 1; last >= 0 && decl.positionals[last].variadic {
+			slot = last
+		} else {
+			v.unknown = append(v.unknown, token)
+			return true
+		}
 	}
 	if decl.positionals[slot].isInt {
 		if _, err := strconv.Atoi(strings.TrimSpace(token)); err != nil {

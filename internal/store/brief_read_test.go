@@ -39,7 +39,7 @@ func TestBriefDay(t *testing.T) {
 	loc := parisLoc(t)
 	ctx := context.Background()
 	before := historiqueRows(t, db)
-	day, err := db.BriefDay(ctx, agendaFixtureNow, loc)
+	day, err := db.BriefDay(ctx, agendaFixtureNow, loc, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestBriefMeeting(t *testing.T) {
 	loc := parisLoc(t)
 	ctx := context.Background()
 	before := historiqueRows(t, db)
-	meeting, err := db.BriefMeeting(ctx, "ref-e2", agendaFixtureNow, loc)
+	meeting, err := db.BriefMeeting(ctx, "ref-e2", agendaFixtureNow, loc, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestBriefMeeting(t *testing.T) {
 	if len(excerpt) < 5 || excerpt[:5] != "Weekl" {
 		t.Fatalf("excerpt: %q", excerpt)
 	}
-	if _, err := db.BriefMeeting(ctx, "missing-ref", agendaFixtureNow, loc); err == nil {
+	if _, err := db.BriefMeeting(ctx, "missing-ref", agendaFixtureNow, loc, nil); err == nil {
 		t.Fatal("an absent meeting is refused")
 	}
 	if got := historiqueRows(t, db); got != before {
