@@ -1,5 +1,6 @@
 // The native read-only governance commands, middle part (issue #401): the automatic-send switch,
-// the adoption phase and pre-flights. Write verbs stay with Python.
+// the adoption phase and pre-flights. The switch and phase writes are native since #408
+// (write_settings.go); the pre-flight writes stay with Python.
 package main
 
 import (
@@ -20,12 +21,12 @@ func runAuto(argv []string, req request, prog0 string, stdout, stderr io.Writer)
 
 func autoGroupDecl() groupDecl {
 	verbs := map[string]verbDecl{
-		"resume": {internal: "auto reprendre"}, //nolint:misspell // internal command name, translated at the boundary
+		"resume": autoResumeDecl(),
 		"state": {
 			internal: "auto etat", //nolint:misspell // internal command name, translated at the boundary
 			native:   autoStateVerb,
 		},
-		"suspend": {internal: "auto suspendre"}, //nolint:misspell // internal command name, translated at the boundary
+		"suspend": autoSuspendDecl(),
 	}
 	return groupDecl{object: "auto", verbs: verbs, order: sortedVerbs(verbs)}
 }
@@ -53,7 +54,7 @@ func runPhase(argv []string, req request, prog0 string, stdout, stderr io.Writer
 
 func phaseGroupDecl() groupDecl {
 	verbs := map[string]verbDecl{
-		"set": {internal: "phase poser"}, //nolint:misspell // internal command name, translated at the boundary
+		"set": phaseSetDecl(),
 		"show": {
 			internal: "phase voir", //nolint:misspell // internal command name, translated at the boundary
 			native:   phaseShowVerb,

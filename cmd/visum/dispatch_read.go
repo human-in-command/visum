@@ -34,6 +34,9 @@ type optDecl struct {
 	kind     optKind  // what the option takes
 	choices  []string // internal values, for the choice kinds
 	required bool     // the option must stand
+	// convert, when set, turns a text value into its internal form at the token, as an argparse `type`
+	// does; its error is the refusal of the parser, cited after the option name.
+	convert func(string) (string, error)
 }
 
 // posDecl declares one positional of a leaf command.
@@ -41,7 +44,8 @@ type posDecl struct {
 	name     string // internal name, cited by parser errors
 	required bool
 	isInt    bool
-	variadic bool // the last declared slot collects every further token (nargs="*")
+	variadic bool     // the last declared slot collects every further token (nargs="*")
+	choices  []string // internal values of a positional with a closed list, cited by name
 }
 
 // commandDecl declares the options and positionals one leaf command accepts.
@@ -61,6 +65,7 @@ type leafValues struct {
 	invalidAs   string // an --as value outside the closed list
 	errReason   string // an argparse-style refusal naming the command
 	unknown     []string
+	argv        []string // the whole command line, for a native verb that must hand it to Python
 }
 
 // flag reports whether a boolean option stood.
@@ -238,6 +243,15 @@ func (v *leafValues) addPositional(token string, decl commandDecl) bool {
 			return false
 		}
 	}
+	if choices := decl.positionals[slot].choices; choices != nil {
+		internal, ok := choiceInternal(choices, token)
+		if !ok {
+			v.errReason = "argument " + decl.positionals[slot].name + ": invalid value '" + token +
+				"' (choose from: " + choiceList(choices) + ")"
+			return false
+		}
+		token = internal
+	}
 	v.positionals = append(v.positionals, token)
 	return true
 }
@@ -279,7 +293,14 @@ func (v *leafValues) applyOption(opt optDecl, tokens []string, i *int, inline st
 	case optFlag:
 		// handled above, never reaches the switch
 	case optText, optAppendText:
-		// free text stands as written
+		if opt.convert != nil {
+			converted, err := opt.convert(value)
+			if err != nil {
+				v.errReason = "argument " + opt.flag + ": " + err.Error()
+				return false
+			}
+			value = converted
+		}
 	default:
 		// exhaustive over optKind
 	}
@@ -384,6 +405,7 @@ func runGroup(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	public := g.object + " " + group.verb
 	tokens := argv[req.index+1:]
 	parsed := parseCommandArgs(tokens[group.at+1:], group.globals, decl.decl)
+	parsed.argv = argv
 	if parsed.help {
 		return pythonDelegate(argv, stdout, stderr)
 	}
@@ -420,6 +442,7 @@ func runBare(argv []string, req request, prog0 string, stdout, stderr io.Writer,
 		return writeUsage(argv, nil, invalidActorReason(invalidBefore), stdout, stderr)
 	}
 	parsed := parseCommandArgs(argv[req.index+1:], before, decl.decl)
+	parsed.argv = argv
 	if parsed.help {
 		return pythonDelegate(argv, stdout, stderr)
 	}

@@ -4,7 +4,8 @@
 // the first read and enriches the answer with brief blocks (send mode, follow-up rule, knowledge,
 // required actions) that are not ported yet (E2-5/E3-4a), so routing it natively would silently
 // regress it. The read-only store query it will reuse is ready in `store.WakeupShow`. `wakeup
-// close` is likewise delegated, as are leaf `--help` lines.
+// close` is likewise delegated, as are leaf `--help` lines. `wakeup incoming` is native since #408
+// (write_settings.go).
 package main
 
 import (
@@ -39,6 +40,11 @@ func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Write
 	}
 	if group.verb == "pace" {
 		return runWakeupPace(argv, req, prog0, group, stdout, stderr)
+	}
+	if group.verb == "incoming" {
+		tokens := argv[req.index+1:]
+		return runLeafVerb(argv, prog0, "wakeup incoming", tokens[group.at+1:], group.globals, group.unknown,
+			wakeupIncomingDecl(), stdout, stderr)
 	}
 	if group.verb == "" {
 		if len(group.unknown) > 0 {

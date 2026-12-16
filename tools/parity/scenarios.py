@@ -277,6 +277,88 @@ _EPIC_2_READS_2 = (
 SCENARIOS = _EPIC_0 + _EPIC_1 + _STATE + _EPIC_2 + _READS + _EPIC_2_READS_2
 
 
+# Epic 3 (#408): the native Go approval gate, the rule-service writes and the backup. The configuration is absent,
+# so `[approval] verify = none`: an approval is declared and recorded as given. The instants a write stamps with
+# the wall clock are declared volatile; ids, states, counts, codes and reasons are always compared.
+_MANDATE_STAMPS = ("$.data.mandate.created_at", "$.data.mandate.active_from", "$.data.mandate.states[*].at",
+                   "$.data.mandate.lines[*].created_at")
+
+
+def _write(sid, argv, fixture, exit_code, note, volatile=()):
+    return Scenario(sid, 3, True, ("--json",) + argv, fixture=fixture, check_db_schema=True,
+                    volatile_paths=volatile, expect_exit=exit_code, note=note)
+
+
+_EPIC_3 = (
+    _write("approval-verify-no-bridge-fresh", ("approval", "verify", "3", "4"), "fresh", 3,
+           "native Go (#408): without a control bridge a thread reference is refused (approval_outside_mode)"),
+    _write("mandate-set-declared-fresh",
+           ("mandate", "set", "--title", "Fixture replies", "--send", "auto", "--channel-type", "notes",
+            "--approval", "oral, fixture", "--commitment"), "fresh", 0,
+           "native Go (#408): a declared approval activates the mandate at once, lines and states journaled",
+           _MANDATE_STAMPS),
+    _write("mandate-set-proposed-warnings-fresh",
+           ("mandate", "set", "--title", "Fixture proposal", "--send", "auto", "--channel-type", "one_on_one_chat",
+            "--commitment"), "fresh", 0,
+           "native Go (#408): without approval the mandate stays proposed, with both warnings", _MANDATE_STAMPS),
+    _write("mandate-set-no-line-fresh", ("mandate", "set", "--title", "Fixture"), "fresh", 2,
+           "native Go (#408): a mandate without any matrix line is a usage error, nothing written"),
+    _write("mandate-set-scope-without-send-fresh", ("mandate", "set", "--title", "Fixture", "--mark", "ninja"),
+           "fresh", 2, "native Go (#408): a mark without --send describes no line"),
+    _write("mandate-set-line-send-fresh", ("mandate", "set", "--title", "Fixture", "--line", "send=auto"),
+           "fresh", 2, "native Go (#408): `send` is ambiguous in the English name tables, so a --line never "
+                       "carries it (Python behavior, reproduced; follow-up ticket)"),
+    _write("mandate-set-empty-approval-fresh",
+           ("mandate", "set", "--title", "Fixture", "--send", "never", "--approval", " "), "fresh", 3,
+           "native Go (#408): a blank --approval is refused (approval_missing), never ignored"),
+    _write("mandate-set-unknown-person-fresh",
+           ("mandate", "set", "--title", "Fixture", "--send", "auto", "--person", "nobody-fixture"), "fresh", 5,
+           "native Go (#408): an unknown reference of a line is refused before any write"),
+    _write("mandate-confirm-unknown-fresh", ("mandate", "confirm", "9", "--approval", "yes"), "fresh", 5,
+           "native Go (#408): an unknown mandate is refused (mandate_not_found) before the approval is recorded"),
+    _write("mandate-confirm-active-v41_populated", ("mandate", "confirm", "1", "--approval", "yes"),
+           "v41_populated", 6, "native Go (#408): confirming an active mandate is a state conflict"),
+    _write("mandate-refuse-revoked-v41_populated", ("mandate", "refuse", "2", "--approval", "no"),
+           "v41_populated", 6, "native Go (#408): refusing a revoked mandate is a state conflict"),
+    _write("mandate-review-v41_populated", ("mandate", "review", "1", "--approval", "kept", "--remark", "fine"),
+           "v41_populated", 0, "native Go (#408): the monthly review keeps the active mandate", _MANDATE_STAMPS),
+    _write("mandate-topics-v41_populated",
+           ("mandate", "topics", "1", "--topic", "fx-budget", "--topic", "fx-dashboard", "--approval", "yes"),
+           "v41_populated", 0, "native Go (#408): the automatic line is copied for the new topic only",
+           _MANDATE_STAMPS),
+    _write("mandate-revoke-v41_populated", ("mandate", "revoke", "1", "--approval", "stop", "--reason", "fixture"),
+           "v41_populated", 0, "native Go (#408): revoking keeps the lines, the journal says why",
+           _MANDATE_STAMPS),
+    _write("auto-suspend-fresh", ("auto", "suspend"), "fresh", 0,
+           "native Go (#408): the kill switch needs no approval"),
+    _write("auto-suspend-blank-approval-fresh", ("auto", "suspend", "--approval", " "), "fresh", 0,
+           "native Go (#408): the kill switch never fails on a blank approval: ignored with a warning"),
+    _write("auto-resume-empty-approval-v41_populated", ("auto", "resume", "--approval", ""), "v41_populated", 3,
+           "native Go (#408): resuming automatic sends needs the owner's approval (approval_missing)"),
+    _write("auto-resume-declared-v41_populated", ("auto", "resume", "--approval", "oral, fixture"),
+           "v41_populated", 0, "native Go (#408): a declared approval resumes automatic sends"),
+    _write("phase-set-cruise-fresh", ("phase", "set", "cruise", "--approval", "oral, fixture"), "fresh", 0,
+           "native Go (#408): the cruise phase with its note"),
+    _write("phase-set-missing-approval-fresh", ("phase", "set", "cruise"), "fresh", 2,
+           "native Go (#408): --approval is required by the parser"),
+    _write("wakeup-incoming-state-fresh", ("wakeup", "incoming", "state"), "fresh", 0,
+           "native Go (#408): reading the incoming wake-up needs no approval (was a usage error in Go before)"),
+    _write("wakeup-incoming-state-v41_populated", ("wakeup", "incoming", "state"), "v41_populated", 0,
+           "native Go (#408): the incoming wake-up state on the populated fixture"),
+    _write("wakeup-incoming-enable-refused-fresh", ("wakeup", "incoming", "enable"), "fresh", 3,
+           "native Go (#408): enabling without the owner's approval is refused"),
+    _write("wakeup-incoming-disable-fresh", ("wakeup", "incoming", "disable", "--approval", "oral, fixture"),
+           "fresh", 0, "native Go (#408): disabling on a declared approval"),
+    _write("backup-fresh", ("backup",), "fresh", 0,
+           "native Go (#408): online backup next to the database; the copy name carries the minute of the run",
+           ("$.data.path", "$.data.kept[*]")),
+    _write("backup-keep-invalid-fresh", ("backup", "--keep", "many"), "fresh", 2,
+           "native Go (#408): --keep takes an integer"),
+)
+
+SCENARIOS = SCENARIOS + _EPIC_3
+
+
 def by_id():
     return {s.id: s for s in SCENARIOS}
 

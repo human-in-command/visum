@@ -1,6 +1,7 @@
 // The native read-only governance commands (issue #401): approvals, the send mode and matrix,
 // mandates, the automatic-send switch and phase, pre-flights, proposals, the decision register,
-// candidates, uncertain deliveries and the deliveries report. Every write verb stays with Python;
+// candidates, uncertain deliveries and the deliveries report. The approval and mandate writes are
+// native since #408 (write_approval.go, write_mandate*.go); the other write verbs stay with Python;
 // `report deliveries` answers natively only in its read-only --reading form, the marking form
 // staying with Python.
 package main
@@ -76,7 +77,7 @@ func approvalGroupDecl() groupDecl {
 			}},
 			native: approvalListVerb,
 		},
-		"verify": {internal: "parole verifier"}, //nolint:misspell // internal command name, translated at the boundary
+		"verify": approvalVerifyDecl(),
 	}
 	return groupDecl{object: "approval", verbs: verbs, order: sortedVerbs(verbs)}
 }
@@ -285,7 +286,7 @@ func runMandate(argv []string, req request, prog0 string, stdout, stderr io.Writ
 
 func mandateGroupDecl() groupDecl {
 	verbs := map[string]verbDecl{
-		"confirm": {internal: "mandat confirmer"}, //nolint:misspell // internal command name, translated at the boundary
+		"confirm": mandateDecideDecl("mandat confirmer", "--reason", "raison", mandateConfirmVerb), //nolint:misspell // internal names, translated at the boundary
 		"list": {
 			internal: "mandat lister", //nolint:misspell // internal command name, translated at the boundary
 			decl: commandDecl{options: []optDecl{
@@ -293,15 +294,15 @@ func mandateGroupDecl() groupDecl {
 			}},
 			native: mandateListVerb,
 		},
-		"refuse": {internal: "mandat refuser"},  //nolint:misspell // internal command name, translated at the boundary
-		"review": {internal: "mandat revoir"},   //nolint:misspell // internal command name, translated at the boundary
-		"revoke": {internal: "mandat revoquer"}, //nolint:misspell // internal command name, translated at the boundary
-		"set":    {internal: "mandat poser"},    //nolint:misspell // internal command name, translated at the boundary
+		"refuse": mandateDecideDecl("mandat refuser", "--reason", "raison", mandateRefuseVerb),  //nolint:misspell // internal names, translated at the boundary
+		"review": mandateDecideDecl("mandat revoir", "--remark", "remarque", mandateReviewVerb), //nolint:misspell // internal names, translated at the boundary
+		"revoke": mandateDecideDecl("mandat revoquer", "--reason", "raison", mandateRevokeVerb), //nolint:misspell // internal names, translated at the boundary
+		"set":    mandateSetDecl(),
 		"suggestions": {
 			internal: "mandat suggestions", //nolint:misspell // internal command name, translated at the boundary
 			native:   mandateSuggestionsVerb,
 		},
-		"topics": {internal: "mandat sujets"}, //nolint:misspell // internal command name, translated at the boundary
+		"topics": mandateTopicsDecl(),
 	}
 	return groupDecl{object: "mandate", verbs: verbs, order: sortedVerbs(verbs)}
 }

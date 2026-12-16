@@ -1,0 +1,85 @@
+// The reading of a structured free value of the command line (ported from `convertir_libre` of `assistant/cli.py`,
+// the `pairs` form of `--line`): its English key and value names become the internal ones at the token, and an old
+// internal name that has another English name is refused, as the Python parser does.
+package main
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/human-in-command/visum/internal/core"
+)
+
+// inverseNames is `_inverse`: English name to internal name over the given categories, dashes stripped on both
+// sides; an English name two internal names share is left out, so it is never translated.
+func inverseNames(categories ...string) map[string]string {
+	inverse := map[string]string{}
+	ambiguous := map[string]bool{}
+	for _, category := range categories {
+		table, _ := englishNames().NameTable(category)
+		for french, english := range table {
+			english = strings.TrimLeft(english, "-")
+			french = strings.TrimLeft(french, "-")
+			if known, ok := inverse[english]; ok && known != french {
+				ambiguous[english] = true
+			}
+			inverse[english] = french
+		}
+	}
+	for english := range ambiguous {
+		delete(inverse, english)
+	}
+	return inverse
+}
+
+// internalName is `_interne`: the internal name of an English name; an internal name that has another English
+// name is refused; anything else (a text, an id) stands as written.
+func internalName(token string, inverse map[string]string, categories ...string) (string, error) {
+	if internal, ok := inverse[token]; ok {
+		return internal, nil
+	}
+	for _, category := range categories {
+		table, _ := englishNames().NameTable(category)
+		if english, ok := table[token]; ok && strings.TrimLeft(english, "-") != strings.TrimLeft(token, "-") {
+			return "", fmt.Errorf("invalid value '%s' (choose from: %s)", token, strings.TrimLeft(english, "-"))
+		}
+	}
+	return token, nil
+}
+
+// pythonStrip is str.strip(): the Unicode spaces and the information separators Python also strips.
+func pythonStrip(text string) string {
+	return strings.TrimFunc(text, func(r rune) bool {
+		return r == ' ' || (r >= '\t' && r <= '\r') || (r >= 0x1c && r <= 0x1f) || r == 0x85 || r == 0xa0 ||
+			r == 0x1680 || (r >= 0x2000 && r <= 0x200a) || r == 0x2028 || r == 0x2029 || r == 0x202f ||
+			r == 0x205f || r == 0x3000
+	})
+}
+
+// convertPairs reads a `key=value;key=value` value (`convertir_libre(\"paires\", ...)`): each key becomes its
+// internal name among the options and keys, each value its internal name among the values. A part without `=`
+// stands as written. The style fields' own value tables are not consulted: a mandate line has no such key, and an
+// unknown key is refused by the line reading whatever its value.
+func convertPairs(value string) (string, error) {
+	keys := inverseNames(core.CategoryOptions, core.CategoryKeys)
+	values := inverseNames(core.CategoryValues)
+	parts := strings.Split(value, ";")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		key, val, found := strings.Cut(part, "=")
+		if !found {
+			out = append(out, part)
+			continue
+		}
+		internal, err := internalName(pythonStrip(key), keys, core.CategoryOptions, core.CategoryKeys)
+		if err != nil {
+			return "", err
+		}
+		val = pythonStrip(val)
+		if mapped, ok := values[val]; ok {
+			val = mapped
+		}
+		out = append(out, internal+"="+val)
+	}
+	return strings.Join(out, ";"), nil
+}
