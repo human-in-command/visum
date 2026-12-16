@@ -64,6 +64,7 @@ type InventoryLine struct {
 	Received            InventoryReceived `json:"received"`
 	Sent                InventorySent     `json:"sent"`
 	SentGroups          int               `json:"sent_groups"`
+	Volume              int               `json:"volume"`
 	First               *string           `json:"first"`
 	Last                *string           `json:"last"`
 	Channels            map[string]int    `json:"channels"`
@@ -458,6 +459,7 @@ func (d *DB) PersonInventory(ctx context.Context, opts InventoryOptions) (Invent
 				Received:   InventoryReceived{Mail: entry.ReceivedMail, Chat1a1: entry.ReceivedChat, Group: entry.ReceivedGroup, Total: entry.ReceivedTotal()},
 				Sent:       InventorySent{Mail: entry.SentMail, Chat1a1: entry.SentChat, Total: entry.SentTotal()},
 				SentGroups: entry.SentGroups,
+				Volume:     entry.Volume(),
 				First:      localPtr(entry.First, loc), Last: localPtr(entry.Last, loc),
 				Channels: map[string]int{
 					core.FamilyMail:    len(entry.ChannelIDs[core.FamilyMail]),

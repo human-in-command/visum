@@ -52,6 +52,7 @@ assistant/locales/fr.json	Entretien d'apprentissage
 assistant/locales/fr.json	délai d'entretien
 assistant/locales/fr.json	compteur d'entretien
 assistant/locales/names.json	dernier_entretien_paris
+cmd/visum/read_style.go	dernier_entretien_paris
 assistant/connecteurs/gmessages/analyse.py	alpha_
 tests/test_connecteur_gmessages.py	alpha_short
 tests/test_connecteur_gmessages.py	c_alpha

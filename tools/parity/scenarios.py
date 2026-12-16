@@ -144,15 +144,43 @@ _EPIC_2 = (
                   "see to-handle-demo for the volatile stamps"),
 )
 
+# Epic 2 (#401): the native Go read-only memory, governance, rule and style commands. The five
+# scenarios declared ahead are enabled, with representative bare forms of every wired family on the
+# populated fixture; option and positional variants are covered by the manual smoke parity runs.
 _READS = tuple(
-    Scenario("%s-%s" % ("-".join(argv), fixture), 2, False, ("--json",) + argv, fixture=fixture, expect_exit=0)
+    Scenario("%s-%s" % ("-".join(argv), fixture), 2, True, ("--json",) + argv, fixture=fixture, expect_exit=0)
     for argv, fixture in (
         (("person", "inventory"), "v41_populated"),
         (("topic", "list"), "v41_populated"),
+        (("case", "list"), "v41_populated"),
+        (("group", "list"), "v41_populated"),
         (("preflight", "list"), "v41_populated"),
         (("mandate", "list"), "v41_populated"),
+        (("mandate", "suggestions"), "v41_populated"),
         (("proposal", "list"), "v41_populated"),
+        (("approval", "list"), "v41_populated"),
+        (("mode", "show"), "v41_populated"),
+        (("mode", "matrix"), "v41_populated"),
+        (("auto", "state"), "v41_populated"),
+        (("phase", "show"), "v41_populated"),
+        (("register", "show"), "v41_populated"),
+        (("register", "summary"), "v41_populated"),
+        (("candidates",), "v41_populated"),
+        (("delivery", "uncertain"), "v41_populated"),
+        (("report", "deliveries", "--reading"), "v41_populated"),
+        (("rule", "list"), "v41_populated"),
+        (("follow", "list"), "v41_populated"),
+        (("style", "list"), "v41_populated"),
+        (("person", "inventory"), "demo"),
+        (("topic", "list"), "demo"),
+        (("mandate", "list"), "demo"),
+        (("mode", "matrix"), "demo"),
+        (("candidates",), "demo"),
     )
+) + (
+    Scenario("candidates-bogus-option-v41_populated", 2, True,
+             ("--json", "candidates", "--bogus"), fixture="v41_populated", expect_exit=2,
+             note="native Go refuses an unknown option as a usage error, before any read"),
 )
 
 SCENARIOS = _EPIC_0 + _EPIC_1 + _STATE + _EPIC_2 + _READS

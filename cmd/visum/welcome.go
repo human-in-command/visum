@@ -267,7 +267,9 @@ func ruleLineValue(rule store.RuleLine) core.Value {
 		}
 		sort.Strings(axes)
 		for _, axis := range axes {
-			targets.Set(axis, strListValue(rule.Targets[axis]))
+			// The store keys the axes in English; the shown value carries the internal names so the
+			// boundary translation renames the keys and the enumerated conversation types alike.
+			targets.Set(ruleTargetAxisInternal(axis), strListValue(rule.Targets[axis])) //nolint:misspell // internal axis name, translated at the boundary
 		}
 		obj.Set("cibles", core.ObjectValue(targets)) //nolint:misspell // internal key, translated at the boundary
 	}

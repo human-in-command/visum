@@ -392,11 +392,12 @@ class TestManifest(unittest.TestCase):
             self.assertEqual(by_id[name].epic, 2, name)
             self.assertEqual(by_id[name].expect_exit, 0, name)
 
-    def test_the_commands_declared_ahead_are_disabled(self):
+    def test_epic_2_reads_are_enabled(self):
+        # Since #401 every declared scenario is enabled: the commands declared ahead
+        # (memory, governance, rule and style reads) are now ported natively in Go.
         ahead = [s for s in scenarios.SCENARIOS if not s.enabled]
-        self.assertTrue(ahead)
-        self.assertEqual({s.epic for s in ahead}, {2})
-        self.assertTrue(all(s.expect_exit == 0 for s in ahead))
+        self.assertEqual(ahead, [])
+        self.assertTrue(all(s.expect_exit is not None for s in scenarios.SCENARIOS))
 
     def test_every_declared_command_exists_under_its_english_name(self):
         english = {tuple(i18n.nom_en("commands", m) for m in nom.split()) for nom in cli.charger_commandes()}

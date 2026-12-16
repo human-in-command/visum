@@ -196,6 +196,7 @@ type ProposalProfile struct {
 type OwnerAnswer struct {
 	ID         int64   `json:"id"`
 	CreatedAt  string  `json:"created_at"`
+	ProposalID *int64  `json:"proposal_id"`
 	FinalText  *string `json:"final_text"`
 	ApprovalID *int64  `json:"approval_id"`
 	Answer     string  `json:"answer"`
@@ -223,6 +224,10 @@ type ProposalSend struct {
 	Type       string  `json:"type"`
 	EventID    *int64  `json:"event_id"`
 	Operation  *string `json:"operation"`
+	AgendaKey  *string `json:"agenda_key"`
+	MailKey    *string `json:"mail_key"`
+	AccountID  *int64  `json:"account_id"`
+	SpaceID    *int64  `json:"space_id"`
 }
 
 // ProposalMessageBrief is the message a proposal answers, as `proposal show` shows it.
@@ -282,7 +287,8 @@ func (d *DB) ProposalShow(ctx context.Context, proposalID int64) (ProposalShowRe
 		for _, answerRow := range answerRows {
 			result.Answers = append(result.Answers, OwnerAnswer{
 				ID: mustInt(answerRow, "id"), CreatedAt: rowString(answerRow, "cree_le"),
-				FinalText: textPtr(answerRow, "texte_final"), ApprovalID: intPtr(answerRow, "parole_id"),
+				ProposalID: intPtr(answerRow, "proposition_id"),
+				FinalText:  textPtr(answerRow, "texte_final"), ApprovalID: intPtr(answerRow, "parole_id"),
 				Answer: rowString(answerRow, "reponse"), Verdict: rowString(answerRow, "verdict"),
 				Remark: textPtr(answerRow, "remarque"),
 			})
@@ -301,6 +307,8 @@ func (d *DB) ProposalShow(ctx context.Context, proposalID int64) (ProposalShowRe
 				Size: intPtr(sendRow, "taille"), Http: intPtr(sendRow, "http"), At: rowString(sendRow, "le"),
 				Simulated: mustInt(sendRow, "simule") != 0, Type: rowString(sendRow, "type"),
 				EventID: intPtr(sendRow, "evenement_id"), Operation: textPtr(sendRow, "operation"),
+				AgendaKey: textPtr(sendRow, "cle_agenda"), MailKey: textPtr(sendRow, "cle_mail"),
+				AccountID: intPtr(sendRow, "compte_id"), SpaceID: intPtr(sendRow, "espace_id"),
 			})
 		}
 		if profile.MessageID != nil {

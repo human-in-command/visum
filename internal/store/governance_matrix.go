@@ -190,10 +190,36 @@ type governanceEntity struct {
 	Name string
 }
 
+// GovernanceEntityError is a refused entity reference (`_unique` of the reference): its kind
+// ("channel", "person" or "topic"), the reference as written, and, when several answer, the
+// "#id name" candidates (at most six). It matches ErrGovernanceEntityNotFound or
+// ErrGovernanceEntityAmbiguous under errors.Is, so callers read the kind and candidates while
+// existing checks keep working.
+type GovernanceEntityError struct {
+	Kind       string
+	Ref        string
+	Ambiguous  bool
+	Candidates []string
+}
+
+func (e *GovernanceEntityError) Error() string {
+	if e.Ambiguous {
+		return fmt.Sprintf("%s: %s %q matches several: %s", ErrGovernanceEntityAmbiguous, e.Kind, e.Ref, strings.Join(e.Candidates, "; "))
+	}
+	return fmt.Sprintf("%s: %s %q not found", ErrGovernanceEntityNotFound, e.Kind, e.Ref)
+}
+
+func (e *GovernanceEntityError) Is(target error) bool {
+	if e.Ambiguous {
+		return target == ErrGovernanceEntityAmbiguous
+	}
+	return target == ErrGovernanceEntityNotFound
+}
+
 // uniqueGovernanceEntity refuses zero or several candidates the way the Python `_unique` does.
 func uniqueGovernanceEntity(kind string, candidates []governanceEntity, ref string) (governanceEntity, error) {
 	if len(candidates) == 0 {
-		return governanceEntity{}, fmt.Errorf("%w: %s %q not found", ErrGovernanceEntityNotFound, kind, ref)
+		return governanceEntity{}, &GovernanceEntityError{Kind: kind, Ref: ref}
 	}
 	if len(candidates) > 1 {
 		parts := []string{}
@@ -203,7 +229,7 @@ func uniqueGovernanceEntity(kind string, candidates []governanceEntity, ref stri
 			}
 			parts = append(parts, fmt.Sprintf("#%d %s", cand.ID, cand.Name))
 		}
-		return governanceEntity{}, fmt.Errorf("%w: %s %q matches several: %s", ErrGovernanceEntityAmbiguous, kind, ref, strings.Join(parts, "; "))
+		return governanceEntity{}, &GovernanceEntityError{Kind: kind, Ref: ref, Ambiguous: true, Candidates: parts}
 	}
 	return candidates[0], nil
 }
@@ -436,141 +462,4 @@ func governanceInterlocutors(ctx context.Context, c *sql.Conn, channel map[strin
 		out = append(out, core.SendInterlocutor{PersonID: &pid, Groups: groups})
 	}
 	return out, nil
-}
-
-// ModeShowInterlocutor is one contact of a `mode show` context, as answered.
-type ModeShowInterlocutor struct {
-	PersonID *int64  `json:"person_id"`
-	Groups   []int64 `json:"groups"`
-}
-
-// ModeShowContext is the context a `mode show` resolution ran on.
-type ModeShowContext struct {
-	ChannelID     *int64                 `json:"channel_id"`
-	ChannelType   *string                `json:"channel_type"`
-	TopicID       *int64                 `json:"topic_id"`
-	Interlocutors []ModeShowInterlocutor `json:"interlocutors"`
-}
-
-// ModeShowResult is the answer of `mode show`.
-type ModeShowResult struct {
-	Mode    core.SendMode   `json:"mode"`
-	Context ModeShowContext `json:"context"`
-	Channel *string         `json:"channel"`
-	Person  *string         `json:"person"`
-	Topic   *string         `json:"topic"`
-}
-
-// ModeShowOptions is the read of `mode show`: channel, type, person and topic references.
-type ModeShowOptions struct {
-	Channel     *string
-	ChannelType *string
-	Person      *string
-	Topic       *string
-	DefaultMark string
-	Now         string
-	Warn        func(string)
-}
-
-// ModeShow is `mode show` (cmd_mode_voir): the explained resolution for a context. An
-// automatic mode without a topic becomes a proposal with its reason, as in Python.
-func (d *DB) ModeShow(ctx context.Context, opts ModeShowOptions) (ModeShowResult, error) {
-	if opts.ChannelType != nil && !containsString(validChannelTypes, *opts.ChannelType) {
-		return ModeShowResult{}, fmt.Errorf("%w: %q", ErrInvalidChannelType, *opts.ChannelType)
-	}
-	defMark, err := checkedDefaultMark(opts.DefaultMark)
-	if err != nil {
-		return ModeShowResult{}, err
-	}
-	now := d.governanceNow(opts.Now)
-	var channelRow, personRow, topicRow map[string]any
-	var interlocutors []core.SendInterlocutor
-	err = d.readConn(ctx, func(c *sql.Conn) error {
-		var err error
-		channelRow, err = findGovernanceChannel(ctx, c, opts.Channel)
-		if err != nil {
-			return err
-		}
-		personRow, err = findGovernancePerson(ctx, c, opts.Person)
-		if err != nil {
-			return err
-		}
-		topicRow, err = findGovernanceTopic(ctx, c, opts.Topic)
-		if err != nil {
-			return err
-		}
-		if personRow != nil {
-			pid := mustInt(personRow, "id")
-			groups, err := governanceGroupIDs(ctx, c, &pid)
-			if err != nil {
-				return err
-			}
-			interlocutors = []core.SendInterlocutor{{PersonID: &pid, Groups: groups}}
-		} else {
-			interlocutors, err = governanceInterlocutors(ctx, c, channelRow)
-			if err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return ModeShowResult{}, err
-	}
-	if channelRow == nil && opts.ChannelType == nil && opts.Warn != nil {
-		opts.Warn("no conversation given: the coded default and broad rules only")
-	}
-	var channelID, topicID *int64
-	var channelType *string
-	if channelRow != nil {
-		id := mustInt(channelRow, "id")
-		channelID = &id
-		ctype := rowString(channelRow, "type")
-		channelType = &ctype
-	} else {
-		channelType = opts.ChannelType
-	}
-	if topicRow != nil {
-		id := mustInt(topicRow, "id")
-		topicID = &id
-	}
-	rules, err := d.sendRules(ctx, now)
-	if err != nil {
-		return ModeShowResult{}, err
-	}
-	sendCtx := core.SendContext{ChannelID: channelID, ChannelType: channelType, TopicID: topicID, Interlocutors: interlocutors}
-	mode := core.ResolveSendMode(rules, sendCtx, defMark)
-	ctypeText := ""
-	if channelType != nil {
-		ctypeText = *channelType
-	}
-	if mode.Send == core.SendAuto && ctypeText != core.ChannelNotes && ctypeText != core.ChannelAgenda {
-		if mode.WithoutTopic {
-			mode = core.OnOwnerAgreement(mode, core.AutoObstacleNoTopic, nil)
-		} else {
-			mode.Explanation = append(mode.Explanation, core.AutoConditionsNote)
-		}
-	}
-	shown := make([]ModeShowInterlocutor, 0, len(interlocutors))
-	for _, who := range interlocutors {
-		groups := who.Groups
-		if groups == nil {
-			groups = []int64{}
-		}
-		shown = append(shown, ModeShowInterlocutor{PersonID: who.PersonID, Groups: groups})
-	}
-	result := ModeShowResult{
-		Mode:    mode,
-		Context: ModeShowContext{ChannelID: channelID, ChannelType: channelType, TopicID: topicID, Interlocutors: shown},
-	}
-	if channelRow != nil {
-		result.Channel = textPtr(channelRow, "titre")
-	}
-	if personRow != nil {
-		result.Person = textPtr(personRow, "nom")
-	}
-	if topicRow != nil {
-		result.Topic = textPtr(topicRow, "slug")
-	}
-	return result, nil
 }

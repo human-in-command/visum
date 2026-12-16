@@ -37,6 +37,9 @@ func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Write
 	if group.invalidAs != "" {
 		return writeUsage(argv, stringPointer("wakeup"), invalidActorReason(group.invalidAs), stdout, stderr)
 	}
+	if group.verb == "pace" {
+		return runWakeupPace(argv, req, prog0, group, stdout, stderr)
+	}
 	if group.verb == "" {
 		if len(group.unknown) > 0 {
 			return writeUsage(argv, nil, unrecognizedReason(group.unknown), stdout, stderr)
@@ -46,7 +49,7 @@ func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Write
 	}
 	if !slices.Contains([]string{"list"}, group.verb) {
 		return writeUsage(argv, stringPointer("wakeup"),
-			"argument <verb>: invalid choice: "+core.PythonRepr(group.verb)+" (choose from list, show, close)",
+			"argument <verb>: invalid choice: '"+group.verb+"' (choose from close, incoming, list, pace, show)",
 			stdout, stderr)
 	}
 	internal := "reveil lister" //nolint:misspell // internal command name, translated at the boundary
@@ -88,6 +91,59 @@ func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Write
 	}
 	defer func() { _ = native.db.Close() }()
 	return wakeupList(native, context.Background(), internal, parsed.all, limit, wantJSON, stdout, stderr)
+}
+
+// runWakeupPace answers `wakeup pace list` natively and hands the other pace verbs to Python.
+func runWakeupPace(argv []string, req request, prog0 string, group groupVerb,
+	stdout, stderr io.Writer) int {
+	tokens := argv[req.index+1:]
+	sub := readGroupVerb(tokens[group.at+1:], group.globals)
+	if sub.help {
+		return pythonDelegate(argv, stdout, stderr)
+	}
+	if sub.missingOpt != "" {
+		return writeUsage(argv, stringPointer("wakeup pace"),
+			"argument "+sub.missingOpt+": expected one argument", stdout, stderr)
+	}
+	if sub.invalidAs != "" {
+		return writeUsage(argv, stringPointer("wakeup pace"), invalidActorReason(sub.invalidAs), stdout, stderr)
+	}
+	if sub.verb == "" {
+		if len(sub.unknown) > 0 {
+			return writeUsage(argv, nil, unrecognizedReason(sub.unknown), stdout, stderr)
+		}
+		return writeUsage(argv, stringPointer("wakeup pace"),
+			"the following arguments are required: <verb>", stdout, stderr)
+	}
+	if sub.verb != "list" {
+		return pythonDelegate(argv, stdout, stderr)
+	}
+	parsed := parseCommandArgs(tokens[group.at+1:][sub.at+1:], sub.globals, commandDecl{})
+	if parsed.help {
+		return pythonDelegate(argv, stdout, stderr)
+	}
+	if parsed.missingOpt != "" {
+		return writeUsage(argv, stringPointer("wakeup pace list"),
+			"argument "+parsed.missingOpt+": expected one argument", stdout, stderr)
+	}
+	if parsed.invalidAs != "" {
+		return writeUsage(argv, stringPointer("wakeup pace list"), invalidActorReason(parsed.invalidAs), stdout, stderr)
+	}
+	if parsed.errReason != "" {
+		return writeUsage(argv, stringPointer("wakeup pace list"), parsed.errReason, stdout, stderr)
+	}
+	unrecognized := append(append([]string{}, sub.unknown...), parsed.unknown...)
+	if len(unrecognized) > 0 {
+		return writeUsage(argv, nil, unrecognizedReason(unrecognized), stdout, stderr)
+	}
+	wantJSON := parsed.globals.json
+	internal := "reveil rythme lister" //nolint:misspell // internal command name, translated at the boundary
+	native, code, ok := openNativeRead(prog0, internal, argv, parsed.globals, wantJSON, stdout, stderr)
+	if !ok {
+		return code
+	}
+	defer func() { _ = native.db.Close() }()
+	return paceListVerb(native, &parsed, internal, wantJSON, stdout, stderr)
 }
 
 // wakeupList answers `wakeup list` natively.
