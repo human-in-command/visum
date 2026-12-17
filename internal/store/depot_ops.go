@@ -138,9 +138,36 @@ func (d *DB) Update(ctx context.Context, table string, lineID int64, by string, 
 // the current id comes back with created false. At, when not empty, is the version time.
 func (d *DB) Version(ctx context.Context, table string, key []Field, values []Field, at, by string,
 	paroleID int64) (int64, bool, error) {
+	if err := d.checkVersioned(table); err != nil {
+		return 0, false, err
+	}
+	var id int64
+	var created bool
+	err := d.tx(ctx, func(c *sql.Conn) error {
+		var err error
+		id, created, err = d.versionOnConn(ctx, c, table, key, values, at, by, paroleID)
+		return err
+	})
+	if err != nil {
+		return 0, false, err
+	}
+	return id, created, nil
+}
+
+// checkVersioned refuses a version write on a table outside the sixteen versioned tables.
+func (d *DB) checkVersioned(table string) error {
 	if !versionedTables[table] {
-		return 0, false, fmt.Errorf("%w: %s (versioned: %s)", ErrNotVersioned, table,
+		return fmt.Errorf("%w: %s (versioned: %s)", ErrNotVersioned, table,
 			strings.Join(VersionedTables(), ", "))
+	}
+	return nil
+}
+
+// versionOnConn is Version on an open transaction connection.
+func (d *DB) versionOnConn(ctx context.Context, c *sql.Conn, table string, key []Field, values []Field, at, by string,
+	paroleID int64) (int64, bool, error) {
+	if err := d.checkVersioned(table); err != nil {
+		return 0, false, err
 	}
 	if at == "" {
 		at = d.nowISO()
@@ -149,97 +176,88 @@ func (d *DB) Version(ctx context.Context, table string, key []Field, values []Fi
 		return 0, false, fmt.Errorf("version %s: an empty key names nothing", table)
 	}
 	var id int64
-	created := false
-	err := d.tx(ctx, func(c *sql.Conn) error {
-		where := make([]string, 0, len(key))
-		args := make([]any, 0, len(key))
-		for _, f := range key {
-			if err := checkIdentifier(f.Name); err != nil {
-				return err
-			}
-			where = append(where, f.Name+"=?")
-			args = append(args, f.Value)
+	where := make([]string, 0, len(key))
+	args := make([]any, 0, len(key))
+	for _, f := range key {
+		if err := checkIdentifier(f.Name); err != nil {
+			return 0, false, err
 		}
-		current, err := oneRow(ctx, c, fmt.Sprintf(
-			"SELECT * FROM %s WHERE %s AND valide_au IS NULL ORDER BY id DESC LIMIT 1",
-			table, strings.Join(where, " AND ")), args...)
-		if err != nil {
-			return err
-		}
-		if current != nil {
-			same := true
-			for _, f := range values {
-				if !sameValue(current[f.Name], f.Value) {
-					same = false
-					break
-				}
-			}
-			if same {
-				currentID, err := asInt64(current["id"])
-				if err != nil {
-					return err
-				}
-				id = currentID
-				return nil
-			}
-		}
-		var replaces any
-		if current != nil {
-			if _, err := c.ExecContext(ctx, fmt.Sprintf("UPDATE %s SET valide_au=? WHERE id=?", table),
-				at, current["id"]); err != nil {
-				return fmt.Errorf("close the current %s version: %w", table, err)
-			}
-			replaces = current["id"]
-		}
-		all := append([]Field{}, key...)
-		all = append(all, values...)
-		all = append(all,
-			Field{Name: "valide_du", Value: at},
-			Field{Name: "remplace_id", Value: replaces},
-		)
-		names, insertArgs, err := fields(all)
-		if err != nil {
-			return err
-		}
-		if paroleID != 0 {
-			cols, err := tableColumns(ctx, c, table)
-			if err != nil {
-				return err
-			}
-			hasParole := false
-			for _, name := range names {
-				if name == "parole_id" {
-					hasParole = true
-				}
-			}
-			if !hasParole && containsString(cols, "parole_id") {
-				names = append(names, "parole_id")
-				insertArgs = append(insertArgs, paroleID)
-			}
-		}
-		if _, err := c.ExecContext(ctx, fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)",
-			table, strings.Join(names, ","), placeHolders(len(names))), insertArgs...); err != nil {
-			return fmt.Errorf("insert the new %s version: %w", table, err)
-		}
-		if err := c.QueryRowContext(ctx, "SELECT last_insert_rowid()").Scan(&id); err != nil {
-			return fmt.Errorf("read the id of the new %s version: %w", table, err)
-		}
-		for _, f := range values {
-			var before any
-			if current != nil {
-				before = current[f.Name]
-			}
-			if err := d.historizeOnConn(ctx, c, table, id, f.Name, before, f.Value, by, paroleID); err != nil {
-				return err
-			}
-		}
-		created = true
-		return nil
-	})
+		where = append(where, f.Name+"=?")
+		args = append(args, f.Value)
+	}
+	current, err := oneRow(ctx, c, fmt.Sprintf(
+		"SELECT * FROM %s WHERE %s AND valide_au IS NULL ORDER BY id DESC LIMIT 1",
+		table, strings.Join(where, " AND ")), args...)
 	if err != nil {
 		return 0, false, err
 	}
-	return id, created, err
+	if current != nil {
+		same := true
+		for _, f := range values {
+			if !sameValue(current[f.Name], f.Value) {
+				same = false
+				break
+			}
+		}
+		if same {
+			currentID, err := asInt64(current["id"])
+			if err != nil {
+				return 0, false, err
+			}
+			return currentID, false, nil
+		}
+	}
+	var replaces any
+	if current != nil {
+		if _, err := c.ExecContext(ctx, fmt.Sprintf("UPDATE %s SET valide_au=? WHERE id=?", table),
+			at, current["id"]); err != nil {
+			return 0, false, fmt.Errorf("close the current %s version: %w", table, err)
+		}
+		replaces = current["id"]
+	}
+	all := append([]Field{}, key...)
+	all = append(all, values...)
+	all = append(all,
+		Field{Name: "valide_du", Value: at},
+		Field{Name: "remplace_id", Value: replaces},
+	)
+	names, insertArgs, err := fields(all)
+	if err != nil {
+		return 0, false, err
+	}
+	if paroleID != 0 {
+		cols, err := tableColumns(ctx, c, table)
+		if err != nil {
+			return 0, false, err
+		}
+		hasParole := false
+		for _, name := range names {
+			if name == "parole_id" {
+				hasParole = true
+			}
+		}
+		if !hasParole && containsString(cols, "parole_id") {
+			names = append(names, "parole_id")
+			insertArgs = append(insertArgs, paroleID)
+		}
+	}
+	if _, err := c.ExecContext(ctx, fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)",
+		table, strings.Join(names, ","), placeHolders(len(names))), insertArgs...); err != nil {
+		return 0, false, fmt.Errorf("insert the new %s version: %w", table, err)
+	}
+	if err := c.QueryRowContext(ctx, "SELECT last_insert_rowid()").Scan(&id); err != nil {
+		return 0, false, fmt.Errorf("read the id of the new %s version: %w", table, err)
+	}
+	for _, f := range values {
+		var before any
+		if current != nil {
+			before = current[f.Name]
+		}
+		if err := d.historizeOnConn(ctx, c, table, id, f.Name, before, f.Value, by, paroleID); err != nil {
+			return 0, false, err
+		}
+	}
+	return id, true, nil
 }
 
 // CloseVersion closes one version (valide_au) without opening a new one: a removal
@@ -248,17 +266,25 @@ func (d *DB) CloseVersion(ctx context.Context, table string, lineID int64, at st
 	if err := checkIdentifier(table); err != nil {
 		return err
 	}
+	return d.tx(ctx, func(c *sql.Conn) error {
+		return d.CloseVersionOnConn(ctx, c, table, lineID, at)
+	})
+}
+
+// CloseVersionOnConn is CloseVersion on an open transaction connection.
+func (d *DB) CloseVersionOnConn(ctx context.Context, c *sql.Conn, table string, lineID int64, at string) error {
+	if err := checkIdentifier(table); err != nil {
+		return err
+	}
 	if at == "" {
 		at = d.nowISO()
 	}
-	return d.tx(ctx, func(c *sql.Conn) error {
-		if _, err := c.ExecContext(ctx,
-			fmt.Sprintf("UPDATE %s SET valide_au=? WHERE id=? AND valide_au IS NULL", table),
-			at, lineID); err != nil {
-			return fmt.Errorf("close the %s version #%d: %w", table, lineID, err)
-		}
-		return nil
-	})
+	if _, err := c.ExecContext(ctx,
+		fmt.Sprintf("UPDATE %s SET valide_au=? WHERE id=? AND valide_au IS NULL", table),
+		at, lineID); err != nil {
+		return fmt.Errorf("close the %s version #%d: %w", table, lineID, err)
+	}
+	return nil
 }
 
 // stateJournal is the shape of one state journal table: the column that names the object, the state
