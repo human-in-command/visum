@@ -729,7 +729,8 @@ CALME_MIN = 2               # le réveil attend que le dernier message d'autrui 
 REPORT_MAX_MIN = 4          # un report ne dure jamais plus de 4 min (la passe suivante du timer de 5 min libère)
 EMETTEURS_REPONSE = ("titulaire", "assistant", "assistant_presume")     # une réponse coupe la rafale
 STATUTS_ACTIFS = ("nouveau", "a_lire", "a_repondre")
-PRIORITE_MOTIFS_REVEIL = ("titulaire", "canal_auto", "urgent", "message_entrant", "sujet_a_cadrer")
+PRIORITE_MOTIFS_REVEIL = ("titulaire", "canal_auto", "urgent", "message_entrant", "sujet_a_cadrer",
+                          "echange_titulaire")
 
 
 def _est_reponse(m):
@@ -1209,6 +1210,13 @@ def planifier(etat):
     `detail` ne fait que compter (visum#175). Un groupe déjà reporté (`reporte_le`) n'est jamais reporté plus de
     `report_max_min` minutes.
 
+    ÉCHANGE DU TITULAIRE (visum#416) : un candidat marqué `deja_repondu` (auquel le titulaire a répondu de près : il ne
+    réveille plus en `message_entrant`, il attendait le point) OU un message du titulaire (`de_titulaire`, hors chat de
+    notes) forme, par discussion, un groupe `echange_titulaire` : même attente du calme (`doit_reporter`, libéré par le
+    mode réactif, sans rythme), un seul réveil par passe pour toutes ces discussions. Il lie les messages de
+    l'échange (titulaire et réponses comprises) ; son `detail` dit que seuls les messages du titulaire sont des demandes.
+    Hors créneau, il n'émet rien.
+
     MODE RÉACTIF, clé optionnelle etat["reactifs"] : {canal_id: canal.reactif_jusqu_a}. Une discussion dont la
     fenêtre est ouverte (`est_reactif`) n'attend pas : son groupe est émis à cette passe, qu'il soit neuf ou déjà reporté,
     avec le motif le plus prioritaire et toute sa rafale ; son `detail` le dit (« mode réactif ») — le réveil peut arriver en
@@ -1229,6 +1237,7 @@ def planifier(etat):
     rythmes = etat.get("rythmes") or {}
 
     par_motif = {"titulaire": [], "canal_auto": [], "urgent": [], "message_entrant": [], "sujet_a_cadrer": []}
+    echanges = {}         # canal_id -> [m] (visum#416 : messages du titulaire et réponses déjà données)
     fermes = {}         # canal_id -> urgents dont l'espace est fermé : ils attendent son ouverture
     groupes = {}        # canal_id -> [(message, motif)] (calme actif)
     sans_calme = {}     # motif -> discussions émises sans attendre le calme (mode réactif)
@@ -1238,12 +1247,17 @@ def planifier(etat):
             par_motif["titulaire"].append(m)
             continue
         if etat.get("hors_creneau"):
+            if m.get("deja_repondu") or m.get("de_titulaire"):
+                continue                     # visum#416 : l'échange du titulaire attend la fenêtre
             ouverts = etat.get("canaux_ouverts")
             if ouverts is None or m.get("urgence") != "immediate":
                 continue
             if m.get("canal_id") not in ouverts:
                 fermes.setdefault(m.get("canal_id"), []).append(m)
                 continue
+        if m.get("deja_repondu") or m.get("de_titulaire"):
+            echanges.setdefault(m.get("canal_id"), []).append(m)
+            continue
         motif = motif_message(m)
         if motif is not None:
             if calme_min or m.get("canal_id") in rythmes:
@@ -1283,6 +1297,25 @@ def planifier(etat):
         a_qualifier = sorted({x for m, _ in membres for x in (m.get("sujets_a_qualifier") or [])})
         par_motif[motif] += [{"id": i, "canal_id": cid, "sujets_a_qualifier": a_qualifier} for i in ids]
 
+    # visum#416 : les groupes d'échange du titulaire attendent le calme de leur discussion comme les autres,
+    # mais sans rythme ; le mode réactif les libère aussi.
+    echanges_emis = []
+    for cid, membres in echanges.items():
+        rafale_cid = (etat.get("rafales") or {}).get(cid) or []
+        recus = [r["recu_le"] for r in rafale_cid] + [m["recu_le"] for m in membres]
+        dernier = max(recus, key=temps.analyser)
+        anciens = [m["reporte_le"] for m in membres if m.get("reporte_le")]
+        premier_report = min(anciens, key=temps.analyser) if anciens else None
+        attendre = doit_reporter(dernier, premier_report, maintenant, calme_min or 0, report_max)
+        if attendre and est_reactif(reactifs.get(cid), maintenant):
+            attendre = False
+        if attendre:
+            reportes.append({"canal_id": cid, "message_ids": [m["id"] for m in membres],
+                             "reporte_le": premier_report or maintenant, "dernier_recu_le": dernier,
+                             "messages": membres})
+            continue
+        echanges_emis.append((cid, membres))
+
     sortie = []
     libelles = {"titulaire": "msg.regles.wakeup_owner_notes", "canal_auto": "msg.regles.wakeup_auto_channel",
                 "urgent": "msg.regles.wakeup_urgent", "message_entrant": "msg.regles.wakeup_incoming",
@@ -1302,6 +1335,18 @@ def planifier(etat):
             detail += i18n.t("msg.regles.wakeup_already_seen", n=deja_vus[motif])
         sortie.append({"motif": motif, "message_ids": [m["id"] for m in msgs], "fusionner_dans": cible,
                        "detail": detail})
+
+    # visum#416 : l'échange du titulaire — un seul réveil par passe, toutes discussions confondues. Son texte dit
+    # que seuls les messages du titulaire sont des demandes ; il compte les messages déjà répondus par le titulaire.
+    if echanges_emis:
+        liens = sorted((m for _, membres in echanges_emis for m in membres),
+                       key=lambda m: (temps.analyser(m["recu_le"]), m["id"]))
+        repondus = sum(1 for m in liens if m.get("deja_repondu"))
+        detail = i18n.t("msg.regles.wakeup_echange", n=len(liens), canaux=len(echanges_emis))
+        if repondus:
+            detail += i18n.t("msg.regles.wakeup_echange_answered", n=repondus)
+        sortie.append({"motif": "echange_titulaire", "message_ids": [m["id"] for m in liens],
+                       "fusionner_dans": fusion, "detail": detail})
     # visum#30 : hors créneau, pas de point de reprise, sauf `point_hors_creneau` : la collecte le pose quand la passe
     # est hors du créneau global mais dans la fenêtre de l'espace de son compte (un point personnel à 19:00 un dimanche).
     if etat.get("hors_creneau") and not etat.get("point_hors_creneau"):

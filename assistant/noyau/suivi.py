@@ -185,6 +185,17 @@ def reveille(resolution, canal_type=None, mentionne=False):
         and (resolution.get("regle") is None or resolution["niveau"] == "checkpoint")
 
 
+NIVEAUX_MUETS = ("mute", "watch")            # the levels that stay silent, whatever is written (visum#416)
+
+
+def conversation_peut_reveiller(regles_suivi, canal, defaut="follow"):
+    """May this conversation wake the agent on the owner's own exchange (pure, visum#416)? `canal` : the conversation
+    features `touche` reads (canal_id, canal_type, ref_externe, sujet_id, compte_id) — a rule of a person or of an
+    event never decides a conversation, so a sender rule does not silence it. A follow rule settled at `mute` or
+    `watch` keeps it silent; otherwise it wakes (the owner is a known participant: the code default is `follow`)."""
+    return resoudre(regles_suivi, canal, defaut)["niveau"] not in NIVEAUX_MUETS
+
+
 def rythme_de(rythmes, canal):
     """The wake-up pace of a group (pure, visum#174): the most specific one that targets it, the latest at equal axis;
     None when none does."""
