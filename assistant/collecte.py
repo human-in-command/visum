@@ -1291,6 +1291,16 @@ def marquer_repondus(infos, faits):
     return infos
 
 
+def compter_nouveaux(infos):
+    """Le travail neuf d'une passe (`passe.nouveaux`, `nouveaux_a_traiter`) : le compte d'avant visum#416 (pur). Les
+    candidats d'échange (messages du titulaire clos, sans `notes_titulaire`) et les messages déjà répondus
+    (`deja_repondu`) ne demandent rien — le réveil les porte, mais ils ne sont pas du neuf à traiter ; les messages
+    du titulaire du chat de notes (`notes_titulaire`) et les messages d'autrui neuves comptent, comme avant."""
+    return sum(1 for i in infos
+               if not i.get("deja_repondu")
+               and not (i.get("de_titulaire") and not i.get("notes_titulaire")))
+
+
 def apparier_pieces(lignes, fraiches):
     """[(fresh attachment, id of its known row or None)] (pure): by remote id first, then by name among the rows no
     fresh id claims. The same listing twice pairs everything: nothing is added."""
@@ -2203,7 +2213,7 @@ def _transaction_lot(con, ctx, connecteur, resultat, erreur, mode, a_sec, passe_
                     en_erreur["chats"], en_erreur["mails"], en_erreur["evenements"]), now, compte_id=compte_id or 0)
             avertissements = list(avertissements or []) + lot.get("erreurs", [])
         corriger_emetteurs_envoyes(con)     # course : id d'envoi écrit après la collecte du message
-        nouveaux_reels = len(infos)
+        nouveaux_reels = compter_nouveaux(infos)     # visum#416 (revue) : ni candidats d'échange, ni déjà répondus
         texte_erreur = None
         if erreur:
             texte_erreur = "ECHEC : " + erreur[:400]

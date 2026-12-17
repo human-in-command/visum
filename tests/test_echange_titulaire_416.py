@@ -258,6 +258,27 @@ class TestMarquerRepondus(unittest.TestCase):
         self.assertEqual(collecte.marquer_repondus(infos, set()), infos)
 
 
+class TestCompterNouveaux(unittest.TestCase):
+    """`collecte.compter_nouveaux` : le travail neuf d'une passe (`passe.nouveaux`, `nouveaux_a_traiter`) — le compte
+    d'avant visum#416 : les candidats d'échange (messages du titulaire clos) et les messages déjà répondus ne comptent
+    pas, les notes du titulaire et les messages d'autrui neuves comptent."""
+
+    def test_candidats_echange_et_deja_repondus_ne_comptent_pas(self):
+        # revue visum#416 : l'échange et les répondus sont dans le réveil mais ne sont pas du neuf à traiter —
+        # sinon `passe.nouveaux` et `nouveaux_a_traiter` sont gonflés alors qu'il n'y a rien à traiter.
+        infos = [
+            {"id": 1, "de_titulaire": True, "notes_titulaire": True},    # notes du titulaire : compte
+            {"id": 2, "de_titulaire": True, "emetteur": "titulaire"},    # candidat d'échange : ne compte pas
+            {"id": 3, "message_entrant": True},                          # message d'autrui neuf : compte
+            {"id": 4, "message_entrant": True, "deja_repondu": True},    # déjà répondu : ne compte pas
+            {"id": 5, "sujet_a_cadrer": True},                           # neuf à cadrer : compte
+        ]
+        self.assertEqual(collecte.compter_nouveaux(infos), 3)
+
+    def test_liste_vide(self):
+        self.assertEqual(collecte.compter_nouveaux([]), 0)
+
+
 NOW = iso(0)
 
 
