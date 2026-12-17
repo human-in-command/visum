@@ -23,14 +23,14 @@ const (
 	ReactiveMaxMinutes     = 120
 )
 
-// The reasons of a wake-up, as stored.
+// The reasons of a wake-up, as stored. The owner's exchange (visum#416) leaves as `message_entrant`: the stored-reason
+// set is fixed, so it carries no reason of its own — its text tells that only the owner's messages are requests.
 const (
 	WakeupOwner        = "titulaire"  //nolint:misspell // stored reason shared with Python
 	WakeupAutoChannel  = "canal_auto" //nolint:misspell // stored reason shared with Python
 	WakeupUrgent       = "urgent"
-	WakeupIncoming     = "message_entrant"   //nolint:misspell // stored reason shared with Python
-	WakeupTopicToScope = "sujet_a_cadrer"    //nolint:misspell // stored reason shared with Python
-	WakeupExchange     = "echange_titulaire" //nolint:misspell // stored reason shared with Python
+	WakeupIncoming     = "message_entrant" //nolint:misspell // stored reason shared with Python
+	WakeupTopicToScope = "sujet_a_cadrer"  //nolint:misspell // stored reason shared with Python
 	WakeupCheckpoint   = "point"
 	WakeupHealth       = "sante" //nolint:misspell // stored reason shared with Python
 	urgencyImmediate   = "immediate"

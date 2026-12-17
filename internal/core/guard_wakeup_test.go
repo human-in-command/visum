@@ -35,7 +35,7 @@ func ownerMsg(id int64, seconds int, changes ...func(*WakeupMessage)) WakeupMess
 	return m
 }
 func answeredMsg(id int64, seconds int, changes ...func(*WakeupMessage)) WakeupMessage {
-	m := WakeupMessage{ID: id, ChannelID: 1, ChannelType: ChannelTypeChat1a1, Answered: true, ReceivedAt: wakeAt(seconds)}
+	m := WakeupMessage{ID: id, ChannelID: 1, ChannelType: ChannelTypeChat1a1, Incoming: true, Answered: true, ReceivedAt: wakeAt(seconds)}
 	for _, change := range changes {
 		change(&m)
 	}
@@ -114,15 +114,17 @@ func TestPlanWakeups(t *testing.T) {
 		{"a silent message wakes nobody", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{incoming(1, 0, withoutReason)}}, []string{}},
 
 		// The owner's exchange (visum#416).
-		{"the owner's exchange wakes at quiet", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 0)}}, []string{"echange_titulaire [1]"}}, //nolint:misspell // stored reason
+		{"the exchange joins the incoming wake-up", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{incoming(1, 0), ownerMsg(2, 0)}}, []string{"message_entrant [1 2]"}}, //nolint:misspell // stored reason
+		{"an answered message that would not wake stays silent", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{answeredMsg(1, 0, withoutReason)}}, []string{}},
+		{"the owner's exchange wakes at quiet", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 0)}}, []string{"message_entrant [1]"}}, //nolint:misspell // stored reason
 		{"the owner's exchange still moving waits", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 390)}}, []string{"wait 1 [1]"}},
-		{"an answered message wakes with the owner", WakeupState{Now: wakeAt(0), CalmMinutes: 2, PostponedMessages: []WakeupMessage{answeredMsg(1, -300, postponedAt(-200))}, NewMessages: []WakeupMessage{ownerMsg(2, -150)}}, []string{"echange_titulaire [1 2]"}}, //nolint:misspell // stored reason
-		{"an answered message alone wakes at quiet", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{answeredMsg(1, 0)}}, []string{"echange_titulaire [1]"}},                                                                              //nolint:misspell // stored reason
-		{"two exchanges, one wake-up", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 0), ownerMsg(2, 0, inChannel(2))}}, []string{"echange_titulaire [1 2]"}},                                                               //nolint:misspell // stored reason
+		{"an answered message wakes with the owner", WakeupState{Now: wakeAt(0), CalmMinutes: 2, PostponedMessages: []WakeupMessage{answeredMsg(1, -300, postponedAt(-200))}, NewMessages: []WakeupMessage{ownerMsg(2, -150)}}, []string{"message_entrant [1 2]"}}, //nolint:misspell // stored reason
+		{"an answered message alone wakes at quiet", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{answeredMsg(1, 0)}}, []string{"message_entrant [1]"}},                                                                              //nolint:misspell // stored reason
+		{"two exchanges, one wake-up", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 0), ownerMsg(2, 0, inChannel(2))}}, []string{"message_entrant [1 2]"}},                                                               //nolint:misspell // stored reason
 		{"the owner's exchange outside hours", WakeupState{Now: wakeAt(400), CalmMinutes: 2, OutsideHours: true, NewMessages: []WakeupMessage{ownerMsg(1, 0), incoming(2, 0, urgent)}}, []string{}},
-		{"reactive frees the owner's exchange", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 390)}, ReactiveUntil: map[int64]string{1: wakeAt(1800)}}, []string{"echange_titulaire [1]"}},                                //nolint:misspell // stored reason
-		{"a pace never holds the owner's exchange", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 0)}, Paces: map[int64]ConversationPace{1: {Minutes: 120, LastWakeupAt: wakeAt(0)}}}, []string{"echange_titulaire [1]"}}, //nolint:misspell // stored reason
-		{"the owner's notes stay immediate", WakeupState{Now: wakeAt(0), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 0, ownerNotes)}}, []string{"titulaire [1]"}},                                                                                     //nolint:misspell // stored reason
+		{"reactive frees the owner's exchange", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 390)}, ReactiveUntil: map[int64]string{1: wakeAt(1800)}}, []string{"message_entrant [1]"}},                                //nolint:misspell // stored reason
+		{"a pace never holds the owner's exchange", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 0)}, Paces: map[int64]ConversationPace{1: {Minutes: 120, LastWakeupAt: wakeAt(0)}}}, []string{"message_entrant [1]"}}, //nolint:misspell // stored reason
+		{"the owner's notes stay immediate", WakeupState{Now: wakeAt(0), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 0, ownerNotes)}}, []string{"titulaire [1]"}},                                                                                   //nolint:misspell // stored reason
 
 		// Reactive window.
 		{"reactive, still moving", WakeupState{Now: wakeAt(100), CalmMinutes: 2, NewMessages: three, Bursts: burst, ReactiveUntil: map[int64]string{1: wakeAt(1800)}}, []string{"message_entrant [1 2 3]"}}, //nolint:misspell // stored reason

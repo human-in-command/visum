@@ -230,7 +230,14 @@ func sortWakeupMessages(state WakeupState) wakeupSorting {
 				continue
 			}
 		}
-		if isOwnerExchange(m) {
+		if m.Owner {
+			sorting.exchange.add(m)
+			continue
+		}
+		if m.Answered {
+			if WakeupReasonOf(m) == "" {
+				continue // answered but silent on its own: a muted or observed conversation stays silent (visum#416 review)
+			}
 			sorting.exchange.add(m)
 			continue
 		}
@@ -487,9 +494,10 @@ func decideExchanges(state WakeupState, sorting wakeupSorting) ([]*conversationG
 	return fired, postponed, nil
 }
 
-// exchangeWakeup writes the wake-up of the owner's exchange (visum#416): one wake-up for every conversation that
-// left, its messages carried in reception order, its text telling that only the owner's messages are requests, and
-// counting the messages the owner already answered.
+// exchangeWakeup writes the wake-up of the owner's exchange (visum#416): it leaves as `message_entrant` — the stored
+// reason is fixed, no new one — carrying every conversation that left, its messages in reception order, its text
+// telling that only the owner's messages are requests, and counting the messages the owner already answered. PlanWakeups
+// merges it into the pass's `message_entrant` wake-up when one exists, so a pass holds one item per reason.
 func exchangeWakeup(groups []*conversationGroup, mergeInto *int64, tr *Translator) (PlannedWakeup, error) {
 	messages, channels, answered := []WakeupMessage{}, map[int64]bool{}, int64(0)
 	for _, group := range groups {
@@ -524,7 +532,7 @@ func exchangeWakeup(groups []*conversationGroup, mergeInto *int64, tr *Translato
 	if answered > 0 {
 		detail += tr.T("msg.regles.wakeup_echange_answered", IntParam("n", answered)) //nolint:misspell // catalogue parameter shared with Python
 	}
-	return PlannedWakeup{Reason: WakeupExchange, MessageIDs: ids, MergeInto: cloneInt64Ptr(mergeInto), Detail: detail}, nil
+	return PlannedWakeup{Reason: WakeupIncoming, MessageIDs: ids, MergeInto: cloneInt64Ptr(mergeInto), Detail: detail}, nil
 }
 
 // PlanWakeups decides the wake-ups of a pass and the conversations that wait (`planifier`).
@@ -540,6 +548,7 @@ func PlanWakeups(state WakeupState, tr *Translator) (WakeupPlan, error) {
 	}
 	plan := WakeupPlan{Wakeups: []PlannedWakeup{},
 		Postponed: append(append([]PostponedConversation{}, postponed...), waitingExchange...)}
+	incomingIdx := -1
 	for _, reason := range wakeupPriority {
 		bucket := sorting.buckets[reason]
 		if len(bucket.ids) == 0 {
@@ -549,6 +558,9 @@ func PlanWakeups(state WakeupState, tr *Translator) (WakeupPlan, error) {
 		if reason == WakeupOwner {
 			merge = state.OpenOwnerWakeupID
 		}
+		if reason == WakeupIncoming {
+			incomingIdx = len(plan.Wakeups)
+		}
 		plan.Wakeups = append(plan.Wakeups, PlannedWakeup{Reason: reason, MessageIDs: bucket.ids,
 			MergeInto: cloneInt64Ptr(merge), Detail: wakeupDetail(reason, bucket, tr)})
 	}
@@ -557,7 +569,12 @@ func PlanWakeups(state WakeupState, tr *Translator) (WakeupPlan, error) {
 		if err != nil {
 			return WakeupPlan{}, fmt.Errorf("plan the wake-ups: %w", err)
 		}
-		plan.Wakeups = append(plan.Wakeups, exchange)
+		if incomingIdx >= 0 { // one item per reason: the exchange joins the pass's incoming wake-up
+			plan.Wakeups[incomingIdx].MessageIDs = append(plan.Wakeups[incomingIdx].MessageIDs, exchange.MessageIDs...)
+			plan.Wakeups[incomingIdx].Detail += " ; " + exchange.Detail
+		} else {
+			plan.Wakeups = append(plan.Wakeups, exchange)
+		}
 	}
 	if state.OutsideHours && !state.CheckpointOutsideHours {
 		return plan, nil
