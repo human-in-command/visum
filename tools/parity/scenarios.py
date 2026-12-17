@@ -284,8 +284,10 @@ _MANDATE_STAMPS = ("$.data.mandate.created_at", "$.data.mandate.active_from", "$
                    "$.data.mandate.lines[*].created_at")
 
 
-def _write(sid, argv, fixture, exit_code, note, volatile=()):
-    return Scenario(sid, 3, True, ("--json",) + argv, fixture=fixture, check_db_schema=True,
+def _write(sid, argv, fixture, exit_code, note, volatile=(), schema=True):
+    # `schema=False` for a command the parser refuses before it opens the database: neither implementation
+    # migrates the copy, so there is no schema to compare (as `setting-set-space-refused` and `demo` above).
+    return Scenario(sid, 3, True, ("--json",) + argv, fixture=fixture, check_db_schema=schema,
                     volatile_paths=volatile, expect_exit=exit_code, note=note)
 
 
@@ -340,7 +342,7 @@ _EPIC_3 = (
     _write("phase-set-cruise-fresh", ("phase", "set", "cruise", "--approval", "oral, fixture"), "fresh", 0,
            "native Go (#408): the cruise phase with its note"),
     _write("phase-set-missing-approval-fresh", ("phase", "set", "cruise"), "fresh", 2,
-           "native Go (#408): --approval is required by the parser"),
+           "native Go (#408): --approval is required by the parser, before any database is opened", schema=False),
     _write("wakeup-incoming-state-fresh", ("wakeup", "incoming", "state"), "fresh", 0,
            "native Go (#408): reading the incoming wake-up needs no approval (was a usage error in Go before)"),
     _write("wakeup-incoming-state-v41_populated", ("wakeup", "incoming", "state"), "v41_populated", 0,
@@ -352,8 +354,9 @@ _EPIC_3 = (
     _write("backup-fresh", ("backup",), "fresh", 0,
            "native Go (#408): online backup next to the database; the copy name carries the minute of the run",
            ("$.data.path", "$.data.kept[*]")),
-    _write("backup-keep-invalid-fresh", ("backup", "--keep", "many"), "fresh", 2,
-           "native Go (#408): --keep takes an integer"),
+     _write("backup-keep-invalid-fresh", ("backup", "--keep", "many"), "fresh", 2,
+           "native Go (#408): --keep takes an integer, refused by the parser before any database is opened",
+           schema=False),
 )
 
 SCENARIOS = SCENARIOS + _EPIC_3

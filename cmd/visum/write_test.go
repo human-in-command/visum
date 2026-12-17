@@ -102,7 +102,11 @@ func TestNotesModeRefusesDeclaredAndThreadApprovals(t *testing.T) {
 	if n := writeCount(t, dbPath, "SELECT COUNT(*) FROM parole"); n != 0 {
 		t.Fatalf("a refused approval writes nothing: %d", n)
 	}
-	if n := writeCount(t, dbPath, "SELECT COUNT(*) FROM reglage WHERE cle='phase'"); n != 0 {
+	// The migration seeds the four default settings (`depot.REGLAGES_DEFAUT`), `phase` included, in both
+	// implementations: a refused phase change must leave the seeded row as it is, never write the new phase
+	// on it nor attach an approval to it.
+	if n := writeCount(t, dbPath,
+		"SELECT COUNT(*) FROM reglage WHERE cle='phase' AND (valeur<>'adoption' OR parole_id IS NOT NULL)"); n != 0 {
 		t.Fatalf("a refused phase change writes nothing: %d", n)
 	}
 }
