@@ -26,6 +26,7 @@ Changes in these areas must include negative unit tests proving that invalid, un
 ## Everyday Hygiene
 
 - Never commit real names, email addresses, private domains, tenant/client IDs, tokens, databases, or logs; use synthetic fixtures everywhere.
+- No check sees a name or a situation told in prose: the author rereads each text, above all tickets and pull requests, and writes no personal data at all.
 - Keep zero mandatory third-party runtime dependencies in `assistant/`; pin GitHub Actions by commit SHA.
 - Run `python3 tools/leak_gate.py check` before every push and `python3 tools/leak_gate.py text` before posting or editing any GitHub issue or pull request.
 - Never weaken a guardrail (`preflight`, `--approval`, attachment check, leak-gate rule) to make a test or workflow pass.

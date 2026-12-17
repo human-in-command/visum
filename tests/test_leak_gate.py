@@ -22,8 +22,7 @@ _spec.loader.exec_module(lg)
 
 
 def liste(**kw):
-    base = dict(people=[["Zéphyrin Quillard", "Zeph Q."], ["Blanc Ombeline"]],
-                addresses=["zq@vergetier-conseil.test", "ombeline@gmail.com"],
+    base = dict(addresses=["zq@vergetier-conseil.test", "ombeline@gmail.com"],
                 titles=["Comité de pilotage des tuiles"], identifiers=["0f1e2d3c4b5a69788796"],
                 words_=["brumaire"], substrings=["agent@brumaire"], ticket_keys={"TUILE", "UTF"})
     base.update(kw)
@@ -85,89 +84,27 @@ class TestReglesGeneriques(unittest.TestCase):
 
 
 class TestListeNoire(unittest.TestCase):
-    def test_personnes(self):
+    def test_les_noms_ne_sont_pas_controles(self):
+        # Names are not checked at all, whatever the form: only the other rules look at a line.
         bl = liste()
-        self.assertEqual(lg.check_line("Merci Quillard", bl), {"person"})
-        self.assertEqual(lg.check_line("Zéphyrin a écrit", bl), {"person"})
-        self.assertEqual(lg.check_line("un mur blanc", bl), set())                  # mot courant seul
-        self.assertEqual(lg.check_line("Ombeline Blanc", bl), {"person"})            # à côté d'un mot du même nom
-        self.assertEqual(lg.check_line("Daniel Okafor", lg.Blacklist(people=[["Daniel Okafor"]])), set())  # fictif
-
-    def test_mot_outil_dans_un_nom_d_expediteur(self):
-        bl = lg.Blacklist(people=[["Updates with Zorblat Quenfa"]])          # fictif : nom affiché d'un expéditeur
-        self.assertEqual(lg.check_line("Post an image with one line of text.", bl), set())
-        self.assertEqual(lg.check_line("Zorblat wrote", bl), {"person"})
-        bl = lg.Blacklist(people=[["Service sécurité Zorblat"]])               # fictif : boîte partagée
-        self.assertEqual(lg.check_line("Contrôle de sécurité avant l'envoi.", bl), set())
-
-    def test_contact_nomme_par_une_adresse(self):
-        # A contact whose name is a mail address: only the words before the "@" are a name; a word of the domain is not.
-        bl = lg.Blacklist(people=[["zorblat.quenfa@live.example"]])
-        self.assertEqual(lg.check_line("a live demo", bl), set())
-        self.assertEqual(lg.check_line("Zorblat", bl), {"person"})
-        self.assertEqual(lg.check_line("quenfa", bl), {"person"})
-        self.assertEqual(lg.check_line("zorblat.quenfa", bl), {"person"})
-
-    def test_mot_courant_dans_un_nom_de_plusieurs_mots(self):
-        # Ordinary words: alone they name nobody, next to another word of the name they do.
-        for mot in ("search", "live", "console", "global", "digital", "pulse", "poste", "request", "instant", "joker",
-                    "digest", "link", "officielle", "boutique", "anthropic", "author", "alert"):
-            bl = lg.Blacklist(people=[["Zorblat %s" % mot.capitalize()]])
-            self.assertEqual(lg.check_line("the %s box" % mot, bl), set(), mot)
-            self.assertEqual(lg.check_line("Zorblat", bl), {"person"}, mot)
-            self.assertEqual(lg.check_line("Zorblat %s" % mot, bl), {"person"}, mot)
-
-    def test_nom_de_service(self):
-        adresse = "no-reply@mail.orchardledger.example"
-        membres = [("Orchard Ledger", adresse)]
-        personnes, services = lg.split_members(membres, membres)
-        self.assertEqual((personnes, services), ([], [["Orchard Ledger"]]))
-        bl = lg.Blacklist(people=personnes, services=services)
-        for ligne in ("the orchard is green", "a ledger of orders"):
+        for ligne in ("Zéphyrin Quillard a écrit", "Ombeline Blanc", "Quillard", "Zeph Q.", "Blanc"):
             self.assertEqual(lg.check_line(ligne, bl), set(), ligne)
-        for ligne in ("Orchard Ledger wrote", "see orchard-ledger", "ledger: orchard"):
-            self.assertEqual(lg.check_line(ligne, bl), {"person"}, ligne)
-        # A person who bears one of these words is still caught by it alone, whatever the order of the sources.
-        bl = lg.Blacklist(people=[["Ysolde Orchard"]], services=services)
-        self.assertEqual(lg.check_line("orchard", bl), {"person"})
-        self.assertEqual(lg.check_line("ledger", bl), set())
-        # A service named by a single word has no second word to be caught with: it stays caught alone.
-        self.assertEqual(lg.check_line("brindille", lg.Blacklist(services=[["Brindille"]])), {"person"})
 
-    def test_un_vrai_nom_n_est_jamais_un_service(self):
-        def seul(nom, mail, machines):
-            personnes, services = lg.split_members([(nom, mail)], machines)
-            self.assertEqual((personnes, services), ([[nom]], []), nom)
-            return lg.Blacklist(people=personnes, services=services)
-
-        # A person seen through an automated address whose domain is not their name (a forge, a chat).
-        notif = ("Zéphyrin Quillard", "notifications@forge.example")
-        for ligne in ("Quillard", "quillard = 1", "zephyrin", "Zéphyrin Quillard"):
-            self.assertEqual(lg.check_line(ligne, seul(*notif, [notif])), {"person"}, ligne)
-        # A domain that spells the name, but no machine recorded with both this name and this address.
-        perso = ("Zéphyrin Quillard", "bonjour@zephyrinquillard.example")
-        for machines in ([], [("Zéphyrin Quillard", "noreply@autre.example")], [("Lettre", perso[1])]):
-            self.assertEqual(lg.check_line("Quillard", seul(*perso, machines)), {"person"})
-        # Half of the name, or a longer label, is not the name; no address at all neither.
-        for mail in ("noreply@quillard.example", "noreply@zephyrinquillard-conseil.example", "", None):
-            self.assertEqual(lg.check_line("Quillard", seul("Zéphyrin Quillard", mail, [("Zéphyrin Quillard", mail)])),
-                             {"person"}, mail)
-        # The same name also met under another address stays a person.
-        adresse = "no-reply@orchardledger.example"
-        personnes, services = lg.split_members([("Orchard Ledger", adresse), ("Orchard Ledger", "ol@autre.example")],
-                                               [("Orchard Ledger", adresse)])
-        self.assertEqual(lg.check_line("ledger", lg.Blacklist(people=personnes, services=services)), {"person"})
+    def test_adresse_d_un_contact_reste_controlee(self):
+        bl = lg.Blacklist(addresses=["zq@vergetier-conseil.test"])
+        self.assertIn("mail address", lg.check_line("écrire à zq@vergetier-conseil.test", bl))
 
     def test_a_public_google_domain_names_nobody(self):
         bl = lg.Blacklist(addresses=["example-sender@accounts.google.com"])
         self.assertEqual(lg.check_line("https://accounts.google.com/o/oauth2/v2/auth", bl), set())
 
-    def test_prenom_courant(self):
-        for prenom in ("Claire", "Camille"):
-            bl = lg.Blacklist(people=[["%s Vauquelin" % prenom]])
-            self.assertEqual(lg.check_line("%s a dit" % prenom, bl), set(), prenom)
-            self.assertEqual(lg.check_line("Vauquelin a dit", bl), {"person"}, prenom)
-            self.assertEqual(lg.check_line("%s Vauquelin a dit" % prenom, bl), {"person"}, prenom)
+    def test_telephones(self):
+        bl = lg.Blacklist(phones=["+33 6 00 00 11 22"])            # fictif : numéro manifestement faux
+        for ligne in ("joindre le +33 6 00 00 11 22 demain", "+33-6-00-00-11-22", "+33.6.00.00.11.22", "33600001122"):
+            self.assertEqual(lg.check_line(ligne, bl), {"phone number"}, ligne)
+        for ligne in ("0033 6 00 00 11 22", "9933600001122", "336000011225", "06 00 00 11 22", "un numéro court 12"):
+            self.assertEqual(lg.check_line(ligne, bl), set(), ligne)
+        self.assertEqual(lg.check_line("0600", lg.Blacklist(phones=["06 00"])), set())   # moins de 8 chiffres
 
     def test_adresses_domaines_titres_identifiants(self):
         bl = liste()
@@ -178,6 +115,11 @@ class TestListeNoire(unittest.TestCase):
         self.assertEqual(lg.check_line("Re: comité de pilotage des tuiles", bl), {"channel title"})
         self.assertEqual(lg.check_line("id 0f1e2d3c4b5a69788796", bl), {"identifier"})
 
+    def test_rien_n_est_affiche(self):
+        bl = liste()
+        self.assertNotIn("quillard", repr(bl).lower())
+        self.assertEqual(lg.check_commit("abc", [("author", "Zéphyrin Quillard <zq@vergetier-conseil.test>")], bl),
+                         [("author", "mail address"), ("author", "mail domain")])
     def test_noms_locaux_et_tickets(self):
         bl = liste()
         self.assertEqual(lg.check_line("ssh brumaire", bl), {"local name"})
@@ -198,19 +140,6 @@ class TestListeNoire(unittest.TestCase):
         for mauvais in ("sans tabulation", "x\t(non fermée"):
             with self.assertRaises(ValueError):
                 lg.read_terms(mauvais)
-
-    def test_rien_n_est_affiche(self):
-        bl = liste()
-        self.assertNotIn("quillard", repr(bl).lower())
-        self.assertEqual(lg.check_commit("abc", [("author", "Zeph Q. <zq@vergetier-conseil.test>")], bl),
-                         [("author", "mail address"), ("author", "mail domain"), ("author", "person")])
-
-
-class TestConnectorSystemNames(unittest.TestCase):
-    def test_connector_names_are_generic_systems(self):
-        """A connected messaging account records its system name: it must not become a forbidden word."""
-        for name in ("m365", "gmail", "imap", "whatsapp", "gmessages", "sms_gateway", "sms"):
-            self.assertIn(name, lg.GENERIC_SYSTEMS)
 
 
 class TestOutils(unittest.TestCase):

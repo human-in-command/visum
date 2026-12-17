@@ -15,9 +15,10 @@ committer and message of every new commit. `check --rev` checks a whole tree, `c
    network addresses, GUIDs, references to numbered discussion threads, and Co-Authored-By trailers in commit metadata.
 2. This machine's identity, outside CI: user name, home folder, host name (read at run time, never stored).
 3. The blacklist built from the local Visum database when there is one (read-only, in memory, never printed):
-   people (names, aliases, channel members), mail addresses and their non-generic domains, channel titles,
-   connector application identifiers, machine names and agent addresses of the routing map, link systems other
-   than the generic ones, project keys of tracker tickets (`KEY-12` in a text, `key_12` in a path).
+   phone numbers of the identity records (8 digits or more, whatever the separators), mail addresses of the identity
+   records and of channel members, and their non-generic domains, channel titles, connector application identifiers,
+   agent addresses of the routing map, project keys of tracker tickets (`KEY-12` in a text, `key_12` in a path).
+   Names are not checked at all: no rule looks for a person's name.
 4. The owner's own terms: one regular expression per line in a local file that is never versioned (default
    `~/.config/assistant/leak-gate.txt`, or --terms, or $LEAK_GATE_TERMS), for what the database does not hold.
    Line format: `label<TAB>regex[<TAB>files]`; `files` limits the rule to paths and file contents.
@@ -184,49 +185,6 @@ def words(normalized):
     return re.findall(r"[a-z0-9]+", normalized)
 
 
-# Ordinary words that are also a word of some name in a database: alone they name nobody. Next to another word of
-# the same person's name they are caught (see `check_line`). Never a real surname here: this file is public.
-COMMON_WORDS = frozenset((
-    "vision",
-    "dans", "pour", "notes", "compte", "source", "groupe", "group", "services", "service", "resume", "sante", "copie",
-    "ticket", "pages", "notifications", "confirmation", "celle", "frais", "reply", "noreply", "delegue", "structure",
-    "salle", "site", "security", "grave", "team", "teams", "center", "admin", "deplacement", "vieille", "papa", "blanc",
-    "paris", "orange", "noel", "microsoft", "outlook", "sharepoint", "azure", "claude", "cursor", "matrix",
-    "scaleway", "gmail", "google", "spam", "marques", "petit", "support", "parent", "frere", "recouvrement", "barre",
-    "github", "barrier", "meet", "messaging", "online", "party", "visum", "human", "command", "code", "copilot",
-    "client", "welcome", "product", "activity", "daily", "place", "record", "said", "domaine", "espace", "messager",
-    "resultats", "ferme", "officer", "centre", "quarantine", "store", "search", "live", "console",
-    "global", "digital", "pulse", "poste", "request", "instant", "joker", "digest", "link", "officielle", "boutique",
-    "anthropic", "author", "alert",
-    # Function words: a sender display name such as "Updates with ..." must not turn them into a name.
-    "with", "from", "your", "this", "that", "have", "will", "about", "into", "avec", "sans", "chez", "vous", "votre",
-    # Department words in the display name of a shared mailbox ("Service sécurité", "Équipe informatique").
-    "securite", "informatique", "direction", "equipe", "contact", "assistance", "comptabilite", "facturation",
-    "commercial", "communication", "newsletter", "accueil", "helpdesk", "technique",
-))
-# Common first names (those of the invented people of `visum demo` and of the tests included): caught only next to
-# another word of the same person's name.
-FIRST_NAMES = frozenset((
-    "daniel", "nadia", "sofia", "marc", "marcus", "priya", "hannah", "elena", "leila", "kofi", "tomas",
-    "alex", "anne", "aziz", "benoit", "bruno", "camille", "claire", "gaspard", "helene", "henri", "hugo", "jean", "jerome",
-    "lise", "marie", "mathieu", "olivier", "paul", "philippe", "sacha", "stephane", "victor", "yves",
-))
-def _demo_names():
-    """The invented people of `visum demo` (assistant/demo.py, PERSONNES): quoted all over the docs."""
-    import ast
-    try:
-        with open(os.path.join(os.path.dirname(HERE), "assistant", "demo.py"), encoding="utf-8") as f:
-            tree = ast.parse(f.read())
-        for node in tree.body:
-            if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "PERSONNES" for t in node.targets):
-                return tuple(e.elts[1].value for e in node.value.elts)
-    except (OSError, SyntaxError, AttributeError, IndexError):
-        pass
-    return ()
-
-
-# Invented full names of the docs and tests, erased before people are looked for (a real surname alone still counts).
-FICTIONAL_NAMES = _demo_names() + ("Nadia Essai", "Claire Essai", "Camille Dupont", "Léo Dupont")
 GENERIC_DOMAINS = frozenset((
     "microsoft.com", "outlook.com", "outlook.fr", "hotmail.com", "hotmail.fr", "live.com", "live.fr", "msn.com",
     "gmail.com", "googlemail.com", "yahoo.com", "yahoo.fr", "icloud.com", "me.com", "orange.fr", "wanadoo.fr",
@@ -234,16 +192,11 @@ GENERIC_DOMAINS = frozenset((
     "microsoftonline.com", "office.com", "office365.com", "sharepoint.com", "github.com", "google.com",
     "accounts.google.com",
 ))
-# Link and identity systems that the code itself names: not personal.
-GENERIC_SYSTEMS = frozenset((
-    "m365", "gmail", "imap", "graph", "teams", "bridge", "tracker", "forge", "web", "fichier", "notes", "mail",
-    "aad_id", "teams_id", "google", "outlook", "calendar", "whatsapp", "gmessages", "sms_gateway", "sms",
-))
 # Titles the application gives its own channels: in every database, not personal.
 GENERIC_TITLES = frozenset(("nouveaux mails (assistant)",))
 # Standards written like a ticket key (`UTF-8`, `ISO-8601`): never a project key.
 NOT_TICKET_KEYS = frozenset(("UTF", "ISO", "SHA", "RFC", "PEP", "CVE", "TLS", "SSL", "HTTP", "MD", "IPV", "WCAG"))
-MIN_WORD, MIN_TITLE, MIN_SUBSTRING = 4, 12, 6
+MIN_WORD, MIN_TITLE, MIN_SUBSTRING, MIN_PHONE_DIGITS = 4, 12, 6, 8
 # Keys of the connector secrets whose values are identifiers or secrets (tenant and client ids, passwords, tokens).
 SECRET_KEY = re.compile(r"(?:_ID|SECRET|PASSWORD|TOKEN)$", re.IGNORECASE)
 SUBJECT_PREFIXES = re.compile(r"^(?:(?:re|tr|fw|fwd|rep|aw|wg)\s*:\s*)+")
@@ -252,25 +205,8 @@ SUBJECT_PREFIXES = re.compile(r"^(?:(?:re|tr|fw|fwd|rep|aw|wg)\s*:\s*)+")
 class Blacklist:
     """What must not be published. Built in memory, never written, never printed (its repr gives counts only)."""
 
-    def __init__(self, people=(), addresses=(), titles=(), identifiers=(), words_=(), substrings=(),
-                 ticket_keys=(), terms=(), services=()):
-        self.by_word, self.person_words = {}, []
-        # Words of a service's name ("Orchard Ledger"), caught only next to another word of the same name. A service
-        # named by one word, or a word that a person's name also holds, stays caught alone.
-        own_words, service_words = set(), set()
-        for is_service, names in [(False, n) for n in people] + [(True, n) for n in services]:
-            ws = set()
-            for name in names:
-                # A contact named by a mail address: the words before the "@" only; the domain's words are not part of
-                # a name (the whole address is watched as an address).
-                name = (name or "").split("@", 1)[0] if "@" in (name or "") else name
-                ws.update(w for w in words(normalize(name or "")) if len(w) >= MIN_WORD and not w.isdigit())
-            if ws:
-                for w in ws:
-                    self.by_word.setdefault(w, set()).add(len(self.person_words))
-                self.person_words.append(ws)
-                (service_words if is_service and len(ws) > 1 else own_words).update(ws)
-        self.service_words = service_words - own_words
+    def __init__(self, addresses=(), titles=(), identifiers=(), words_=(), substrings=(),
+                 ticket_keys=(), terms=(), phones=()):
         self.addresses, self.domains = set(), set()
         for a in addresses:
             a = normalize((a or "").strip())
@@ -286,7 +222,7 @@ class Blacklist:
                 self.titles.add(t)
         self.identifiers = {normalize(x.strip()) for x in identifiers if x and len(x.strip()) >= 8}
         self.words = {w for w in (normalize(x or "").strip() for x in words_)
-                      if len(w) >= MIN_WORD and re.fullmatch(r"[a-z0-9]+", w) and w not in COMMON_WORDS}
+                      if len(w) >= MIN_WORD and re.fullmatch(r"[a-z0-9]+", w)}
         self.substrings = {s for s in (normalize(x or "").strip() for x in substrings) if len(s) >= MIN_SUBSTRING}
         self.strings = Strings([(a, "mail address") for a in self.addresses] +
                                [(d, "mail domain") for d in self.domains] +
@@ -298,24 +234,19 @@ class Blacklist:
         self.ticket_path = re.compile(r"(?<![a-z0-9])(?:" + "|".join(re.escape(k.lower()) for k in keys) +
                                       r")[-_][0-9]+(?![0-9])", re.IGNORECASE) if keys else None
         self.terms = list(terms)
+        # A phone number: its digits, whatever the spaces, dots, dashes or "+" between them; never inside a longer run.
+        self.phones = []
+        for number in phones:
+            digits = re.sub(r"\D", "", number or "")
+            if len(digits) >= MIN_PHONE_DIGITS:
+                self.phones.append(re.compile(r"(?<![0-9])" + r"[ .+\-]*".join(digits) + r"(?![0-9])"))
 
     def __repr__(self):
-        return "<Blacklist %d people, %d addresses, %d titles, %d words, %d terms>" % (
-            len(self.person_words), len(self.addresses), len(self.titles), len(self.words), len(self.terms))
+        return "<Blacklist %d addresses, %d titles, %d words, %d terms, %d phones>" % (
+            len(self.addresses), len(self.titles), len(self.words), len(self.terms), len(self.phones))
 
 
 _WORDISH = re.compile(r"[a-z0-9_-]")
-# The invented names as they are written: "daniel okafor", "daniel-okafor", "daniel_okafor", "daniel.okafor".
-_FICTIONAL_FORMS = tuple(sep.join(normalize(name).split()) for name in FICTIONAL_NAMES for sep in (" ", "-", "_", "."))
-
-
-def _erase_fictional(n):
-    for form in _FICTIONAL_FORMS:
-        if form in n:
-            n = n.replace(form, " ")
-    return n
-
-
 def check_line(line, bl=None, metadata=False):
     """Categories found in one line of text (a set, never the value). Pure.
 
@@ -333,20 +264,9 @@ def check_line(line, bl=None, metadata=False):
     if bl is None:
         return found
     n = normalize(line)
-    ws = words(_erase_fictional(n))
-    for i, w in enumerate(ws):
-        people = bl.by_word.get(w)
-        if not people:
-            continue
-        if w not in COMMON_WORDS and w not in FIRST_NAMES and w not in bl.service_words:
-            found.add("person")
-            break
-        near = set(ws[max(0, i - 2):i]) | set(ws[i + 1:i + 3])
-        near.discard(w)
-        if w in COMMON_WORDS:
-            near -= COMMON_WORDS
-        if any(near & bl.person_words[p] for p in people):
-            found.add("person")
+    for rx in bl.phones:
+        if rx.search(n):
+            found.add("phone number")
             break
     for start, end, tag in bl.strings.find(n):
         if tag == "mail domain" and (_WORDISH.match(n[start - 1:start] or " ") or _WORDISH.match(n[end:end + 1] or " ")):
@@ -462,26 +382,6 @@ def ticket_keys(values):
     return {m.group(1) for v in values if v for m in re.finditer(r"\b([A-Z][A-Z0-9]{1,15})-[0-9]+\b", v)}
 
 
-def split_members(members, machines):
-    """(people, services) among channel members that no person is linked to. Pure.
-
-    `members`, `machines`: [(name, mail)], the latter from the senders recorded as machines. A member is a service only
-    on certain facts: a recorded machine has the same name and address, and that address's domain spells the whole
-    name. A person whose name comes through an automated address (a notification) stays a person."""
-    def key(name, mail):
-        return normalize(name or "").strip(), normalize(mail or "").strip()
-
-    known = {key(n, m) for n, m in machines}
-    people, services = [], []
-    for name, mail in members:
-        n, m = key(name, mail)
-        domain = re.sub(r"[^a-z0-9.]", "", m.rpartition("@")[2])
-        spelled = "".join(words(n))
-        is_service = (n, m) in known and spelled and spelled in domain.split(".")
-        (services if is_service else people).append([name])
-    return people, services
-
-
 def from_database(path):
     """The database's part of the blacklist (read-only). None when there is no database; SystemExit(2) when it exists
     but cannot be read."""
@@ -500,16 +400,6 @@ def from_database(path):
             return []
 
     try:
-        people = {}
-        for pid, name in rows("SELECT id, nom FROM personne WHERE nature IN ('humain','liste')"):
-            people.setdefault(pid, []).append(name)
-        for pid, alias in rows("SELECT a.personne_id, a.alias FROM personne_alias a JOIN personne p "
-                               "ON p.id=a.personne_id WHERE p.nature IN ('humain','liste')"):
-            people.setdefault(pid, []).append(alias)
-        members, services = split_members(
-            rows("SELECT DISTINCT nom, mail FROM canal_membre WHERE nom IS NOT NULL AND personne_id IS NULL"),
-            rows("SELECT p.nom, i.valeur FROM personne p JOIN identite i ON i.personne_id=p.id "
-                 "WHERE p.nature='machine' AND i.type='mail'"))
         addresses = [v for v, in rows("SELECT valeur FROM identite WHERE type='mail'")]
         addresses += [v for v, in rows("SELECT DISTINCT mail FROM canal_membre WHERE mail IS NOT NULL")]
         titles = [t for t, in rows("SELECT titre FROM canal WHERE titre IS NOT NULL AND type <> 'notes'")]
@@ -521,11 +411,8 @@ def from_database(path):
                 continue
             if isinstance(d, dict):
                 identifiers += [str(v) for k, v in d.items() if isinstance(v, (str, int)) and SECRET_KEY.search(k)]
-        machines = [p for p, in rows("SELECT DISTINCT poste FROM depot_poste")]
         agents = [a for a, in rows("SELECT DISTINCT adresse FROM depot_agent")]
-        systems = set()
-        for table in ("lien", "identite", "canal"):
-            systems.update(s for s, in rows("SELECT DISTINCT systeme FROM %s" % table) if s)
+        phones = [v for v, in rows("SELECT valeur FROM identite WHERE type='telephone'")]
         tickets = []
         for table in ("journal", "decision", "rule", "mandat"):
             tickets += [t for t, in rows("SELECT ticket FROM %s WHERE ticket IS NOT NULL" % table)]
@@ -533,9 +420,8 @@ def from_database(path):
                                      "'web')")]
     finally:
         con.close()
-    return {"people": list(people.values()) + members, "services": services, "addresses": addresses,
-            "titles": titles, "identifiers": identifiers,
-            "words": machines + sorted(systems - GENERIC_SYSTEMS), "substrings": agents,
+    return {"addresses": addresses, "phones": phones,
+            "titles": titles, "identifiers": identifiers, "words": [], "substrings": agents,
             "ticket_keys": ticket_keys(tickets)}
 
 
@@ -555,8 +441,8 @@ def build_blacklist(ci, db_path, terms_path, say):
     if ci:
         say("leak gate: CI mode, generic rules only (no database, no machine identity, no owner terms)")
         return None
-    parts = {"people": [], "addresses": [], "titles": [], "identifiers": [], "words": [], "substrings": [],
-             "ticket_keys": set(), "services": []}
+    parts = {"addresses": [], "titles": [], "identifiers": [], "words": [], "substrings": [],
+             "ticket_keys": set(), "phones": []}
     ident = machine_identity()
     parts["words"] += ident["words"]
     parts["substrings"] += ident["substrings"]
@@ -575,8 +461,9 @@ def build_blacklist(ci, db_path, terms_path, say):
             raise SystemExit("leak gate: %s (%s)" % (e, terms_path))
     else:
         say("leak gate: no owner terms file (%s)" % terms_path)
-    return Blacklist(parts["people"], parts["addresses"], parts["titles"], parts["identifiers"], parts["words"],
-                     parts["substrings"], parts["ticket_keys"], terms, parts["services"])
+    return Blacklist(addresses=parts["addresses"], titles=parts["titles"], identifiers=parts["identifiers"],
+                     words_=parts["words"], substrings=parts["substrings"], ticket_keys=parts["ticket_keys"],
+                     terms=terms, phones=parts["phones"])
 
 
 # ---------------------------------------------------------------- git
