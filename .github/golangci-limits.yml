@@ -1,0 +1,26 @@
+# Size limits of a Go function, applied by Go CI to the lines a change touches (--new-from-rev): code already
+# on main is not refused until someone rewrites it. The other linters stay in .golangci.yml, on the whole code.
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - funlen
+    - gocognit
+  settings:
+    funlen:
+      lines: 120
+      statements: 80
+      ignore-comments: true
+    gocognit:
+      min-complexity: 25
+  exclusions:
+    rules:
+      - path: _test\.go$
+        linters:
+          - funlen
+          - gocognit
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
