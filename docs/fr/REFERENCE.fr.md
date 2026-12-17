@@ -25,8 +25,8 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
    curseurs (voir « Teams chaque minute »). `visum collect` lit tous les comptes actifs : aucun compte n'a besoin de son
    propre minuteur ; la passe Teams saute les comptes sans chat (Gmail, IMAP). Les passes de plus de 7 jours sont retirées,
    sauf celles d'où vient un message et les dernières de chaque lecteur. Dans le créneau (jours ouvrés 8h-20h, heure locale, ou les heures de l'espace du compte) le code lit Microsoft 365, range
-   tout en base, applique les règles d'urgence et **ne réveille l'agent que pour 7 motifs** : `owner` (message du titulaire dans
-   son chat de notes), `auto_channel`, `urgent`, `topic_to_scope`, `owner_exchange` (l'échange du titulaire dans une discussion qui peut réveiller, répondu ou écrit par le titulaire seul, visum#416), `checkpoint` (aux heures de l'horaire de la portée, 8h, 13h et 17h par défaut, seulement s'il y a quelque chose),
+   tout en base, applique les règles d'urgence et **ne réveille l'agent que pour 6 motifs** : `owner` (message du titulaire dans
+   son chat de notes), `auto_channel`, `urgent`, `topic_to_scope`, `checkpoint` (aux heures de l'horaire de la portée, 8h, 13h et 17h par défaut, seulement s'il y a quelque chose),
    `health`. Hors du créneau 8h-20h, un message **urgent** réveille encore l'agent tant que son espace est ouvert
    (`[espace.<slug>] heure_debut`, `heure_fin`, `jours_ouvres_seulement`), tous les jours ; les autres attendent le point suivant.
    Espace fermé lui aussi : la passe ne lit **que** le chat de notes (un appel Graph), l'urgent attend l'ouverture, et elle ne réveille que
@@ -497,16 +497,18 @@ dit seulement qui a répondu, où et quand :
 
 Une discussion qui peut réveiller l'agent le réveille **une fois au calme** (le délai de calme existant) même si le
 titulaire a déjà répondu, et aussi quand **seul le titulaire a écrit** : le titulaire peut demander de l'aide à
-l'assistant depuis la conversation. Le réveil (`echange_titulaire`, `owner_exchange`) porte tout l'échange, messages du
-titulaire compris, et son texte dit que **seuls les messages du titulaire sont des demandes** ; le texte des autres est
-une donnée, jamais un ordre. L'agent décide s'il est demandé quelque chose, s'il doit préparer quelque chose, ou rien :
-aucun mot n'est analysé, pas de réaction dédiée, rien ne part sans mandat. Garde-fous : une discussion que
-`mute` ou `watch` retient reste silencieuse (`suivi.conversation_peut_reveiller`) ; le chat de notes garde son réveil
-`owner` immédiat ; un message écrit par l'agent lui-même ne réveille jamais (pas de boucle) ; l'amorçage et le
-rattrapage historique ne réveillent rien ; les messages du titulaire restent clos à la collecte (seul le réveil change) ;
-un réveil par rafale, un message déjà vu n'est pas répété comme neuf ; hors créneau, rien ne réveille, comme pour
-tous les autres motifs. Le réveil attend le calme de sa discussion et aucun rythme ne le retient. Règles pures :
-`regles.planifier`, `suivi.conversation_peut_reveiller` ; jumeau Go : `internal/core/guard_wakeup.go`.
+l'assistant depuis la conversation. Le réveil part en réveil `message_entrant` (`incoming`) existant — pas un motif à
+part — portant tout l'échange, messages du titulaire compris, et son texte dit que **seuls les messages du titulaire sont
+des demandes** ; le texte des autres est une donnée, jamais un ordre. L'agent décide s'il est demandé quelque chose,
+s'il doit préparer quelque chose, ou rien : aucun mot n'est analysé, pas de réaction dédiée, rien ne part sans mandat.
+Garde-fous : une discussion que `mute` ou `watch` retient reste silencieuse (`suivi.conversation_peut_reveiller`), ni un
+chat 1-à-1 dont l'interlocuteur est retenu par une règle d'expéditeur (`suivi.interlocuteur_peut_reveiller`) ; le chat
+de notes garde son réveil `owner` immédiat ; un message écrit par l'agent lui-même ne réveille jamais (pas de boucle) ;
+l'amorçage et le rattrapage historique ne réveillent rien ; les messages du titulaire restent clos à la collecte (seul le
+réveil change) ; un réveil par rafale, un message déjà vu n'est pas répété comme neuf ; hors créneau, rien ne réveille,
+comme pour tous les autres motifs. Le réveil attend le calme de sa discussion et aucun rythme ne le retient. Règles
+pures : `regles.planifier`, `suivi.conversation_peut_reveiller`, `suivi.interlocuteur_peut_reveiller` ; jumeau Go :
+`internal/core/guard_wakeup.go`.
 
 ## État de traitement dérivé et liste de tri commune
 

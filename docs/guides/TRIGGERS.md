@@ -5,7 +5,6 @@
 Collection runs on a schedule (systemd user timers on Linux, LaunchAgents on macOS, Task Scheduler on Windows). It syncs your messaging channels into SQLite and only wakes the agent for explicit reasons:
 
 - `owner`: a message from the owner in their self-notes chat;
-- `owner_exchange`: the owner's exchange in a conversation that may wake — answered by the owner, or written by the owner alone (visum#416); the wake carries the exchange and says only the owner's messages are requests;
 - `incoming_message`: a new incoming message from another person (during `adoption` phase);
 - `urgent`: a matching `urgent` follow-up rule (`visum follow …`);
 - `auto_channel`: a message covered by an active automation mandate;

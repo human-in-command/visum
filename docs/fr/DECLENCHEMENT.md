@@ -6,8 +6,6 @@ La collecte est du code planifié (LaunchAgents sur Mac, tâches planifiées sou
 range tout en base, et ne réveille l'agent que pour quelques motifs :
 
 - `owner` : un message du titulaire dans son chat de notes ;
-- `owner_exchange` : l'échange du titulaire dans une discussion qui peut réveiller — répondu par le titulaire, ou écrit
-  par le titulaire seul (visum#416) ; le réveil porte l'échange et dit que seuls les messages du titulaire sont des demandes ;
 - `incoming_message` : un nouveau message d'autrui (phase d'adoption) ;
 - `urgent` : une règle de suivi `urgent` posée en base (`visum follow …`) ;
 - `auto_channel` : un message qu'un mandat permet de traiter seul ;
