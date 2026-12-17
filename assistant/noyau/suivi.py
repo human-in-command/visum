@@ -196,6 +196,18 @@ def conversation_peut_reveiller(regles_suivi, canal, defaut="follow"):
     return resoudre(regles_suivi, canal, defaut)["niveau"] not in NIVEAUX_MUETS
 
 
+def interlocuteur_peut_reveiller(regles_suivi, interlocuteur_id, canal):
+    """In a one-to-one chat, does the exchange with this interlocutor still wake the agent (pure, visum#416)? A sender
+    rule holding the interlocutor (`mute`/`watch`) makes the conversation silent both ways — the owner's messages and
+    theirs. `canal` : the conversation features; `interlocuteur_id` : None when nobody is known (no evidence of a
+    held interlocutor, so it wakes). A conversation rule is already settled by `conversation_peut_reveiller`."""
+    if interlocuteur_id is None:
+        return True
+    caractere = dict(canal or {})
+    caractere["auteur_personne_id"] = interlocuteur_id
+    return resoudre(regles_suivi, caractere)["niveau"] not in NIVEAUX_MUETS
+
+
 def rythme_de(rythmes, canal):
     """The wake-up pace of a group (pure, visum#174): the most specific one that targets it, the latest at equal axis;
     None when none does."""

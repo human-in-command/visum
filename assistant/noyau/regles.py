@@ -729,8 +729,7 @@ CALME_MIN = 2               # le réveil attend que le dernier message d'autrui 
 REPORT_MAX_MIN = 4          # un report ne dure jamais plus de 4 min (la passe suivante du timer de 5 min libère)
 EMETTEURS_REPONSE = ("titulaire", "assistant", "assistant_presume")     # une réponse coupe la rafale
 STATUTS_ACTIFS = ("nouveau", "a_lire", "a_repondre")
-PRIORITE_MOTIFS_REVEIL = ("titulaire", "canal_auto", "urgent", "message_entrant", "sujet_a_cadrer",
-                          "echange_titulaire")
+PRIORITE_MOTIFS_REVEIL = ("titulaire", "canal_auto", "urgent", "message_entrant", "sujet_a_cadrer")
 
 
 def _est_reponse(m):
@@ -1212,10 +1211,11 @@ def planifier(etat):
 
     ÉCHANGE DU TITULAIRE (visum#416) : un candidat marqué `deja_repondu` (auquel le titulaire a répondu de près : il ne
     réveille plus en `message_entrant`, il attendait le point) OU un message du titulaire (`de_titulaire`, hors chat de
-    notes) forme, par discussion, un groupe `echange_titulaire` : même attente du calme (`doit_reporter`, libéré par le
-    mode réactif, sans rythme), un seul réveil par passe pour toutes ces discussions. Il lie les messages de
-    l'échange (titulaire et réponses comprises) ; son `detail` dit que seuls les messages du titulaire sont des demandes.
-    Hors créneau, il n'émet rien.
+    notes) forme, par discussion, un groupe d'échange : même attente du calme (`doit_reporter`, libéré par le mode
+    réactif, sans rythme). Un message d'autrui déjà répondu n'y entre que s'il réveillait de lui-même (`motif_message`) :
+    une discussion muette ou observée reste silencieuse. Le groupe sort en `message_entrant` (le CHECK de
+    `reveil.motif` est immuable, pas de motif neuf) — un seul élément par passe, réuni à un `message_entrant` normal ;
+    son `detail` dit que seuls les messages du titulaire sont des demandes. Hors créneau, il n'émet rien.
 
     MODE RÉACTIF, clé optionnelle etat["reactifs"] : {canal_id: canal.reactif_jusqu_a}. Une discussion dont la
     fenêtre est ouverte (`est_reactif`) n'attend pas : son groupe est émis à cette passe, qu'il soit neuf ou déjà reporté,
@@ -1256,6 +1256,10 @@ def planifier(etat):
                 fermes.setdefault(m.get("canal_id"), []).append(m)
                 continue
         if m.get("deja_repondu") or m.get("de_titulaire"):
+            # visum#416 : un message d'autrui déjà répondu ne réveille que s'il réveillait de lui-même (un motif de
+            # réveil) : une discussion muette ou observée, ou un expéditeur retenu, reste silencieux, réponse comprise.
+            if m.get("deja_repondu") and motif_message(m) is None:
+                continue
             echanges.setdefault(m.get("canal_id"), []).append(m)
             continue
         motif = motif_message(m)
@@ -1336,8 +1340,10 @@ def planifier(etat):
         sortie.append({"motif": motif, "message_ids": [m["id"] for m in msgs], "fusionner_dans": cible,
                        "detail": detail})
 
-    # visum#416 : l'échange du titulaire — un seul réveil par passe, toutes discussions confondues. Son texte dit
-    # que seuls les messages du titulaire sont des demandes ; il compte les messages déjà répondus par le titulaire.
+    # visum#416 : l'échange du titulaire sort en `message_entrant` — le CHECK de `reveil.motif` est immuable, pas de
+    # motif neuf. Un seul élément par motif : ses messages et son texte se réunissent à un `message_entrant` normal de
+    # la passe. Son texte dit que seuls les messages du titulaire sont des demandes, et compte les messages déjà
+    # répondus par le titulaire. Conséquence voulue : `wakeup incoming` coupé coupe aussi l'échange.
     if echanges_emis:
         liens = sorted((m for _, membres in echanges_emis for m in membres),
                        key=lambda m: (temps.analyser(m["recu_le"]), m["id"]))
@@ -1345,8 +1351,14 @@ def planifier(etat):
         detail = i18n.t("msg.regles.wakeup_echange", n=len(liens), canaux=len(echanges_emis))
         if repondus:
             detail += i18n.t("msg.regles.wakeup_echange_answered", n=repondus)
-        sortie.append({"motif": "echange_titulaire", "message_ids": [m["id"] for m in liens],
-                       "fusionner_dans": fusion, "detail": detail})
+        entrant = next((s for s in sortie if s["motif"] == "message_entrant"), None)
+        if entrant is not None:
+            entrant["message_ids"] += [m["id"] for m in liens]
+            entrant["detail"] += " ; " + detail
+        else:
+            sortie.append({"motif": "message_entrant", "message_ids": [m["id"] for m in liens],
+                           "fusionner_dans": fusion, "detail": detail})
+
     # visum#30 : hors créneau, pas de point de reprise, sauf `point_hors_creneau` : la collecte le pose quand la passe
     # est hors du créneau global mais dans la fenêtre de l'espace de son compte (un point personnel à 19:00 un dimanche).
     if etat.get("hors_creneau") and not etat.get("point_hors_creneau"):

@@ -35,10 +35,11 @@ sinon le titulaire, `de_titulaire=1`, statut `nouveau`, réveil immédiat de mot
 le créneau (relu à chaque tour de la boucle) ; hors créneau la passe ne lit que lui (`notes_hors_creneau`).
 
 ÉCHANGE DU TITULAIRE (visum#416) : le message du titulaire d'une discussion qui peut réveiller (chats et mails, pas une
-discussion muette ou observée, `suivi.conversation_peut_reveiller`) reste clos à la collecte mais devient candidat d'un réveil
-`echange_titulaire` émis au calme de la discussion — même quand il a déjà répondu, et même seul. Les messages d'autrui déjà
-répondus par le titulaire (`deja_repondu`, visum#132 les écartait) le rejoignent au lieu d'attendre le point. Le réveil dit que
-seuls les messages du titulaire sont des demandes ; un message de l'agent ne réveille jamais (pas de boucle).
+discussion muette ou observée, `suivi.conversation_peut_reveiller`, ni dans un chat 1-à-1 un expéditeur tenant
+l'interlocuteur) reste clos à la collecte mais devient candidat d'un réveil `message_entrant` émis au calme de la discussion
+— même quand il a déjà répondu, et même seul. Les messages d'autrui déjà répondus par le titulaire (`deja_repondu`, visum#132
+les écartait) le rejoignent au lieu d'attendre le point, s'ils réveillaient de lui-même. Le réveil dit que seuls les messages
+du titulaire sont des demandes ; un message de l'agent ne réveille jamais (pas de boucle).
 
 Écritures : `depot.inserer/modifier/versionner/ajouter_etat/lier` partout où la table est de référence ou
 historisée ; UPDATE directs réservés à l'état opérationnel volatil (`curseur`, `passe`, `canal.chaud_jusqu_a`).
@@ -73,8 +74,7 @@ RESIGNE_JOURS = 7                   # au-delà, un réveil jamais pris en compte
 RESIGNES_PAR_PASSE = 3              # un canal en panne ne doit pas bloquer la passe
 SEUIL_AVERTISSEMENT = 5             # passes de suite avec le même avertissement avant l'alerte santé
 TYPES_CHAT = ("chat_1a1", "chat_groupe")
-PRIORITE_MOTIFS = ("titulaire", "canal_auto", "urgent", "message_entrant", "sujet_a_cadrer", "echange_titulaire",
-                   "point", "sante")
+PRIORITE_MOTIFS = ("titulaire", "canal_auto", "urgent", "message_entrant", "sujet_a_cadrer", "point", "sante")
 
 # visum#127: technical mailboxes only, never an ordinary word a person or a company may bear
 _RE_MACHINE = re.compile(r"(no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|microsoftexchange[0-9a-f]{32}@"
@@ -1163,8 +1163,9 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
         depot.ajouter_etat(con, "message_statut", "message_id", mid, "clos", par="code", raison=clos_raison, le=now)
         compte["de_titulaire" if de_titulaire else "amorces"] += 1
         # visum#416 : le message du titulaire reste clos (seul le réveil change) : il devient candidat du réveil
-        # `echange_titulaire` de sa discussion — jamais un message de l'agent (pas de boucle), ni à l'amorçage,
-        # ni en rattrapage historique, ni une réponse de réunion nue (visum#88), ni dans une discussion muette.
+        # `message_entrant` de sa discussion — jamais un message de l'agent (pas de boucle), ni à l'amorçage,
+        # ni en rattrapage historique, ni une réponse de réunion nue (visum#88), ni dans une discussion muette,
+        # observée, ou un chat 1-à-1 dont l'interlocuteur est retenu par une règle d'expéditeur.
         if (de_titulaire and not notes and not amorce and not raison_amorce and not nue
                 and emetteur not in emetteur_mod.DE_AGENT
                 and peut_reveiller_echange(con, lot, canal_id, canal_type, sujet_id)):
@@ -1282,7 +1283,7 @@ def repondus(con, ids):
 
 def marquer_repondus(infos, faits):
     """visum#416 : les candidats déjà répondus par le titulaire (`faits`) sont MARQUÉS `deja_repondu` au lieu d'être
-    écartés du plan (visum#132 les attendait au point) : le réveil `echange_titulaire` les porte, en disant que seuls
+    écartés du plan (visum#132 les attendait au point) : le réveil `message_entrant` les porte, en disant que seuls
     les messages du titulaire sont des demandes. Rend la liste (les dicts sont marqués sur place)."""
     for i in infos:
         if i["id"] in faits:
@@ -1363,13 +1364,34 @@ CANAUX_ECHANGE = ("chat_1a1", "chat_groupe", "canal_equipe", "conversation_mail"
 def peut_reveiller_echange(con, lot, canal_id, canal_type, sujet_id=None):
     """visum#416 : cette discussion peut-elle réveiller l'agent sur l'échange du titulaire ? Une discussion muette
     ou observée reste silencieuse (`suivi.conversation_peut_reveiller`) ; seules les discussions de `CANAUX_ECHANGE`
-    ont un échange. Lecture seule."""
+    ont un échange. Dans un chat 1-à-1, une règle d'expéditeur tenant l'interlocuteur (mute/watch) rend la discussion
+    silencieuse dans les deux sens (`suivi.interlocuteur_peut_reveiller`). Lecture seule."""
     if canal_type not in CANAUX_ECHANGE:
         return False
     ref = depot.un(con, "SELECT ref_externe, compte_id FROM canal WHERE id=?", (canal_id,)) or {}
     canal = {"canal_id": canal_id, "canal_type": canal_type, "ref_externe": ref.get("ref_externe"),
              "sujet_id": sujet_id, "compte_id": lot.get("compte_id") or ref.get("compte_id")}
-    return suivi.conversation_peut_reveiller(lot["regles_suivi"], canal)
+    if not suivi.conversation_peut_reveiller(lot["regles_suivi"], canal):
+        return False
+    if canal_type != "chat_1a1":
+        return True
+    return suivi.interlocuteur_peut_reveiller(lot["regles_suivi"], _interlocuteur_1a1(con, lot, canal_id), canal)
+
+
+def _interlocuteur_1a1(con, lot, canal_id):
+    """visum#416 : la personne de l'autre côté d'un chat 1-à-1, sinon None. D'abord le membre du canal qui n'est pas
+    le titulaire (`canal_membre`) ; sinon l'unique auteur `autrui` du canal. Un nom n'identifie jamais."""
+    titulaire = _titulaire_id(con, lot)
+    membres = depot.tous(con, "SELECT DISTINCT personne_id FROM canal_membre WHERE canal_id=? "
+                              "AND parti_le IS NULL AND personne_id IS NOT NULL", (canal_id,))
+    candidats = [m["personne_id"] for m in membres if m["personne_id"] != titulaire]
+    if len(candidats) == 1:
+        return candidats[0]
+    autrui = depot.tous(con, "SELECT DISTINCT auteur_personne_id FROM message WHERE canal_id=? "
+                             "AND emetteur='autrui' AND auteur_personne_id IS NOT NULL", (canal_id,))
+    if len(autrui) == 1:
+        return autrui[0]["auteur_personne_id"]
+    return None
 
 
 _CACHES_LOT = ("auteurs", "creees", "groupes", "canaux", "rattachement", "sans_rattachement",

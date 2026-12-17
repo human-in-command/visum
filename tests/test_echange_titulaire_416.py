@@ -3,12 +3,14 @@
 Une discussion qui peut réveiller l'agent émet UN réveil au calme même si le titulaire a déjà répondu, et aussi
 quand seul le titulaire a écrit ; le réveil dit que seuls les messages du titulaire sont des demandes. Ni base (sauf
 la dernière classe, SQLite en mémoire, comme `test_calendar_dedup`), ni serveur, ni horloge réelle."""
+import re
 import sqlite3
 import unittest
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from assistant import collecte
-from assistant.noyau import depot, regles, suivi, temps
+from assistant.noyau import depot, regles, schema, suivi, temps
 
 T0 = datetime(2026, 10, 16, 16, 0, 0, tzinfo=timezone.utc)      # 18h00 Paris, un vendredi, dans le créneau
 
@@ -93,11 +95,25 @@ class TestPerimetreDiscussion(unittest.TestCase):
         self.assertTrue(suivi.conversation_peut_reveiller(
             [self.regle(axe="sender", personne_id=9)], self.canal()))
 
+    def test_interlocuteur_retenu_par_regle_d_auteur_ne_reveille_pas(self):
+        # visum#416 (revue) : dans un chat 1-à-1, une règle d'expéditeur tenant l'interlocuteur (mute/watch) rend la
+        # discussion silencieuse dans les deux sens ; un interlocuteur inconnu (None), ou retenu par follow, réveille.
+        canal = self.canal(canal_type="chat_1a1")
+        for niveau in ("mute", "watch"):
+            self.assertFalse(suivi.interlocuteur_peut_reveiller(
+                [self.regle(axe="sender", personne_id=9, niveau=niveau)], 9, canal), niveau)
+        self.assertTrue(suivi.interlocuteur_peut_reveiller(
+            [self.regle(axe="sender", personne_id=9, niveau="follow")], 9, canal))
+        self.assertTrue(suivi.interlocuteur_peut_reveiller([], None, canal))        # personne inconnue : réveille
+        self.assertTrue(suivi.interlocuteur_peut_reveiller(
+            [self.regle(axe="sender", personne_id=9, niveau="mute")], 8, canal))    # autre personne : ne vise pas
+
 
 class TestPlanifierEchange(unittest.TestCase):
-    """Le réveil `echange_titulaire` du planificateur."""
+    """Le réveil de l'échange du titulaire du planificateur : il sort en `message_entrant` (le CHECK de
+    `reveil.motif` est immuable, pas de motif neuf), réuni à un `message_entrant` normal de la passe."""
 
-    def reveil(self, plan, motif="echange_titulaire"):
+    def reveil(self, plan, motif="message_entrant"):
         return next((r for r in plan["reveils"] if r["motif"] == motif), None)
 
     def test_reponse_deja_donnee_reveille_au_calme(self):
@@ -106,11 +122,11 @@ class TestPlanifierEchange(unittest.TestCase):
         r1 = titulaire(2, -150)
         plan = regles.planifier(etat(iso(0), messages_reportes=[m1], messages_nouveaux=[r1]))
         self.assertEqual(plan["reportes"], [])
-        self.assertEqual([(r["motif"], r["message_ids"]) for r in plan["reveils"]], [("echange_titulaire", [1, 2])])
+        self.assertEqual([(r["motif"], r["message_ids"]) for r in plan["reveils"]], [("message_entrant", [1, 2])])
 
     def test_titulaire_seul_reveille_au_calme(self):
         plan = regles.planifier(etat(iso(0), messages_nouveaux=[titulaire(1, -150)]))
-        self.assertEqual([(r["motif"], r["message_ids"]) for r in plan["reveils"]], [("echange_titulaire", [1])])
+        self.assertEqual([(r["motif"], r["message_ids"]) for r in plan["reveils"]], [("message_entrant", [1])])
 
     def test_reporte_tant_que_la_discussion_bouge(self):
         plan = regles.planifier(etat(iso(0), messages_nouveaux=[titulaire(1, -30)]))
@@ -124,7 +140,7 @@ class TestPlanifierEchange(unittest.TestCase):
         plan = regles.planifier(etat(iso(0), messages_reportes=[m1], messages_nouveaux=[r1]))
         self.assertEqual(plan["reportes"], [])      # … mais le report a déjà 5 min : il part
         self.assertEqual([(r["motif"], r["message_ids"]) for r in plan["reveils"]],
-                         [("echange_titulaire", [1, 2])])
+                         [("message_entrant", [1, 2])])
 
     def test_le_calme_attend_vraiment(self):
         m1 = dict(autrui(1, -300), deja_repondu=True, reporte_le=iso(-200))
@@ -136,7 +152,7 @@ class TestPlanifierEchange(unittest.TestCase):
     def test_mode_reactif_libere_l_echange(self):
         plan = regles.planifier(etat(iso(0), messages_nouveaux=[titulaire(1, -30)],
                                      reactifs={1: iso(1800)}))
-        self.assertEqual([(r["motif"], r["message_ids"]) for r in plan["reveils"]], [("echange_titulaire", [1])])
+        self.assertEqual([(r["motif"], r["message_ids"]) for r in plan["reveils"]], [("message_entrant", [1])])
 
     def test_hors_creneau_pas_d_echange(self):
         plan = regles.planifier(etat(iso(0), hors_creneau=True,
@@ -155,13 +171,14 @@ class TestPlanifierEchange(unittest.TestCase):
         self.assertEqual([(r["motif"], r["message_ids"]) for r in plan["reveils"]], [("message_entrant", [1])])
 
     def test_echange_et_message_non_repondu_concomitants(self):
+        # un seul élément par motif : l'échange se réunit au message_entrant normal de la passe
         plan = regles.planifier(etat(iso(0), messages_nouveaux=[autrui(1, -150), titulaire(2, -150)]))
         self.assertEqual([(r["motif"], r["message_ids"]) for r in plan["reveils"]],
-                         [("message_entrant", [1]), ("echange_titulaire", [2])])
+                         [("message_entrant", [1, 2])])
 
     def test_deux_discussions_un_seul_reveil(self):
         plan = regles.planifier(etat(iso(0), messages_nouveaux=[titulaire(1, -150), titulaire(2, -150, canal=2)]))
-        self.assertEqual([(r["motif"], r["message_ids"]) for r in plan["reveils"]], [("echange_titulaire", [1, 2])])
+        self.assertEqual([(r["motif"], r["message_ids"]) for r in plan["reveils"]], [("message_entrant", [1, 2])])
         self.assertIn("2", plan["reveils"][0]["detail"])        # deux discussions comptées
 
     def test_urgence_non_repondue_gagne_le_motif_de_sa_discussion(self):
@@ -169,13 +186,13 @@ class TestPlanifierEchange(unittest.TestCase):
         plan = regles.planifier(etat(iso(0), messages_nouveaux=[dict(autrui(1, -150), urgence="immediate"),
                                                                 titulaire(2, -150)]))
         self.assertEqual([(r["motif"], r["message_ids"]) for r in plan["reveils"]],
-                         [("urgent", [1]), ("echange_titulaire", [2])])
+                         [("urgent", [1]), ("message_entrant", [2])])
 
     def test_fusion_dans_un_reveil_ouvert(self):
         plan = regles.planifier(etat(iso(0), reveil_ouvert={"id": 42, "motifs": ["message_entrant"]},
                                      messages_nouveaux=[titulaire(1, -150)]))
         self.assertEqual((plan["reveils"][0]["motif"], plan["reveils"][0]["fusionner_dans"]),
-                         ("echange_titulaire", 42))
+                         ("message_entrant", 42))
 
     @_en_francais
     def test_le_detail_dit_que_seuls_les_messages_du_titulaire_sont_des_demandes(self):
@@ -198,9 +215,33 @@ class TestPlanifierEchange(unittest.TestCase):
         plan = regles.planifier(etat(iso(0), messages_nouveaux=[titulaire(1, -150)]))
         self.assertNotIn("déjà répondu", plan["reveils"][0]["detail"])
 
-    def test_le_motif_est_dans_les_priorites(self):
-        self.assertIn("echange_titulaire", regles.PRIORITE_MOTIFS_REVEIL)
-        self.assertIn("echange_titulaire", collecte.PRIORITE_MOTIFS)
+    def test_l_echange_sort_en_message_entrant_dans_les_priorites(self):
+        # l'échange du titulaire émet `message_entrant` : le CHECK de `reveil.motif` est immuable, pas de motif neuf
+        self.assertIn("message_entrant", regles.PRIORITE_MOTIFS_REVEIL)
+        self.assertIn("message_entrant", collecte.PRIORITE_MOTIFS)
+
+    def test_tout_motif_emis_est_permis_par_le_check_du_schema(self):
+        """Le CHECK de `reveil.motif` est immuable (visum#416, revue) : tout motif que `planifier` peut émettre doit
+        figurer dans la liste, sinon l'`INSERT` du réveil échoue en base. Les motifs émis sont ceux de `par_motif` ;
+        la liste du CHECK est lue du texte de `schema.py`."""
+        source_regles = Path(regles.__file__).read_text(encoding="utf-8")
+        source_schema = Path(schema.__file__).read_text(encoding="utf-8")
+        init = re.search(r"par_motif = \{([^}]*)\}", source_regles)
+        check = re.search(r"CHECK \(motif IN \(([^)]*)\)\)", source_schema)
+        self.assertIsNotNone(init, "`par_motif` introuvable dans regles.py")
+        self.assertIsNotNone(check, "CHECK de reveil.motif introuvable dans schema.py")
+        emis = set(re.findall(r'"([a-z_]+)":', init.group(1)))
+        permis = {motif.strip().strip("'") for motif in check.group(1).split(",")}
+        self.assertTrue(emis, "aucun motif lu dans par_motif")
+        self.assertTrue(emis <= permis, f"motifs émis absents du CHECK : {sorted(emis - permis)}")
+
+    def test_message_deja_repondu_sans_motif_ne_reveille_pas(self):
+        # visum#416 (revue) : un message d'autrui déjà répondu qui n'aurait pas réveillé de lui-même (aucun motif :
+        # ni urgence, ni entrée, ni sujet à cadrer, ni mandat) ne forme pas d'échange — une discussion muette ou
+        # observée reste silencieuse, réponse comprise.
+        m1 = dict(autrui(1, -300), deja_repondu=True, reporte_le=iso(-200), message_entrant=False)
+        plan = regles.planifier(etat(iso(0), messages_reportes=[m1], messages_nouveaux=[]))
+        self.assertEqual(plan, {"reveils": [], "reportes": []})
 
 
 class TestMarquerRepondus(unittest.TestCase):
@@ -322,6 +363,34 @@ class TestCollecteEchange(unittest.TestCase):
     def test_mail_du_titulaire_candidat(self):
         lot = self._lot()
         canal_id, canal_type = self._canal(lot, "conv-1", type_="conversation_mail")
+        infos = self._ecrire(lot, [self._message("19:m1", de_titulaire=True)], canal_id, canal_type)
+        self.assertEqual([i["id"] for i in infos], [1])
+
+    def _chat_1a1_avec(self, niveau):
+        """Un chat 1-à-1 dont l'interlocuteur (Nadia) est une personne connue, régie par une règle d'expéditeur
+        au `niveau` donné ; rend (lot, canal_id, canal_type)."""
+        lot = self._lot()
+        canal_id, canal_type = self._canal(lot, "19:chat1")
+        interlocuteur_id = depot.inserer(self.con, "personne", {"slug": "nadia", "nom": "Nadia", "nature": "humain"})
+        depot.inserer(self.con, "canal_membre", {"canal_id": canal_id, "personne_id": interlocuteur_id})
+        depot.inserer(self.con, "follow_rule", {"axe": "sender", "personne_id": interlocuteur_id,
+                                                "niveau": niveau, "valide_du": NOW})
+        lot["regles_suivi"] = depot.tous(self.con, "SELECT * FROM follow_rule WHERE valide_au IS NULL ORDER BY id")
+        return lot, canal_id, canal_type
+
+    def test_interlocuteur_muet_par_regle_d_auteur_pas_de_candidat(self):
+        # visum#416 (revue) : dans un chat 1-à-1, une règle d'expéditeur tenant l'interlocuteur (mute) rend la
+        # discussion silencieuse dans les deux sens — le message du titulaire ne réveille pas non plus.
+        lot, canal_id, canal_type = self._chat_1a1_avec("mute")
+        self.assertEqual(self._ecrire(lot, [self._message("19:m1", de_titulaire=True)], canal_id, canal_type), [])
+
+    def test_interlocuteur_observe_par_regle_d_auteur_pas_de_candidat(self):
+        lot, canal_id, canal_type = self._chat_1a1_avec("watch")
+        self.assertEqual(self._ecrire(lot, [self._message("19:m1", de_titulaire=True)], canal_id, canal_type), [])
+
+    def test_interlocuteur_suivi_reveille_le_titulaire(self):
+        # contrôle positif : l'interlocuteur n'est pas retenu (follow), le message du titulaire réveille
+        lot, canal_id, canal_type = self._chat_1a1_avec("follow")
         infos = self._ecrire(lot, [self._message("19:m1", de_titulaire=True)], canal_id, canal_type)
         self.assertEqual([i["id"] for i in infos], [1])
 
