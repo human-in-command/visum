@@ -27,6 +27,20 @@ func withoutReason(m *WakeupMessage) { m.Incoming = false }
 func ownerNotes(m *WakeupMessage) {
 	m.Incoming, m.OwnerNotes, m.ChannelType = false, true, ChannelNotes
 }
+func ownerMsg(id int64, seconds int, changes ...func(*WakeupMessage)) WakeupMessage {
+	m := WakeupMessage{ID: id, ChannelID: 1, ChannelType: ChannelTypeChat1a1, Owner: true, ReceivedAt: wakeAt(seconds)}
+	for _, change := range changes {
+		change(&m)
+	}
+	return m
+}
+func answeredMsg(id int64, seconds int, changes ...func(*WakeupMessage)) WakeupMessage {
+	m := WakeupMessage{ID: id, ChannelID: 1, ChannelType: ChannelTypeChat1a1, Answered: true, ReceivedAt: wakeAt(seconds)}
+	for _, change := range changes {
+		change(&m)
+	}
+	return m
+}
 func unnamedInGroup(m *WakeupMessage) {
 	m.ChannelType, m.MentionsOwner = ChannelTypeGroupChat, ptr(false)
 }
@@ -98,6 +112,17 @@ func TestPlanWakeups(t *testing.T) {
 		{"two conversations apart", WakeupState{Now: wakeAt(130), CalmMinutes: 2, NewMessages: []WakeupMessage{incoming(1, 0), incoming(2, 125, inChannel(2))}}, []string{"message_entrant [1]", "wait 2 [2]"}},                            //nolint:misspell // stored reason
 		{"the owner's notes never wait", WakeupState{Now: wakeAt(100), CalmMinutes: 2, NewMessages: []WakeupMessage{incoming(9, 99, ownerNotes, inChannel(7)), incoming(1, 95)}}, []string{"titulaire [9]", "wait 1 [1]"}},                 //nolint:misspell // stored reason
 		{"a silent message wakes nobody", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{incoming(1, 0, withoutReason)}}, []string{}},
+
+		// The owner's exchange (visum#416).
+		{"the owner's exchange wakes at quiet", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 0)}}, []string{"echange_titulaire [1]"}}, //nolint:misspell // stored reason
+		{"the owner's exchange still moving waits", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 390)}}, []string{"wait 1 [1]"}},
+		{"an answered message wakes with the owner", WakeupState{Now: wakeAt(0), CalmMinutes: 2, PostponedMessages: []WakeupMessage{answeredMsg(1, -300, postponedAt(-200))}, NewMessages: []WakeupMessage{ownerMsg(2, -150)}}, []string{"echange_titulaire [1 2]"}}, //nolint:misspell // stored reason
+		{"an answered message alone wakes at quiet", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{answeredMsg(1, 0)}}, []string{"echange_titulaire [1]"}},                                                                              //nolint:misspell // stored reason
+		{"two exchanges, one wake-up", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 0), ownerMsg(2, 0, inChannel(2))}}, []string{"echange_titulaire [1 2]"}},                                                               //nolint:misspell // stored reason
+		{"the owner's exchange outside hours", WakeupState{Now: wakeAt(400), CalmMinutes: 2, OutsideHours: true, NewMessages: []WakeupMessage{ownerMsg(1, 0), incoming(2, 0, urgent)}}, []string{}},
+		{"reactive frees the owner's exchange", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 390)}, ReactiveUntil: map[int64]string{1: wakeAt(1800)}}, []string{"echange_titulaire [1]"}},                                //nolint:misspell // stored reason
+		{"a pace never holds the owner's exchange", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 0)}, Paces: map[int64]ConversationPace{1: {Minutes: 120, LastWakeupAt: wakeAt(0)}}}, []string{"echange_titulaire [1]"}}, //nolint:misspell // stored reason
+		{"the owner's notes stay immediate", WakeupState{Now: wakeAt(0), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 0, ownerNotes)}}, []string{"titulaire [1]"}},                                                                                     //nolint:misspell // stored reason
 
 		// Reactive window.
 		{"reactive, still moving", WakeupState{Now: wakeAt(100), CalmMinutes: 2, NewMessages: three, Bursts: burst, ReactiveUntil: map[int64]string{1: wakeAt(1800)}}, []string{"message_entrant [1 2 3]"}}, //nolint:misspell // stored reason
@@ -183,6 +208,20 @@ func TestWakeupDetail(t *testing.T) {
 	if detail, _ := detailOf(state); !strings.Contains(detail, "#3, #12") {
 		t.Errorf("topics to qualify: %q", detail)
 	}
+	// The owner's exchange (visum#416): the instruction and the answered count.
+	state = WakeupState{Now: wakeAt(0), CalmMinutes: 2,
+		PostponedMessages: []WakeupMessage{answeredMsg(1, -300), answeredMsg(2, -290)},
+		NewMessages:       []WakeupMessage{ownerMsg(3, -150)}}
+	detail, ids = detailOf(state)
+	if !reflect.DeepEqual(ids, []int64{1, 2, 3}) ||
+		!strings.HasPrefix(detail, tr.T("msg.regles.wakeup_echange", IntParam("n", 3), IntParam("canaux", 1))) || //nolint:misspell // catalogue parameter shared with Python
+		!strings.HasSuffix(detail, tr.T("msg.regles.wakeup_echange_answered", IntParam("n", 2))) { //nolint:misspell // catalogue parameter shared with Python
+		t.Errorf("exchange detail: %v, %q", ids, detail)
+	}
+	state = WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 0)}}
+	if detail, _ := detailOf(state); strings.Contains(detail, tr.T("msg.regles.wakeup_echange_answered", IntParam("n", 1))) { //nolint:misspell // catalogue parameter shared with Python
+		t.Errorf("an exchange nobody answered is not told as answered: %q", detail)
+	}
 }
 
 func TestCheckpointWakeup(t *testing.T) {
@@ -267,6 +306,7 @@ func TestPlanWakeupsUnreadable(t *testing.T) {
 		"current instant":   {CalmMinutes: 2, NewMessages: []WakeupMessage{incoming(1, 0)}},
 		"reactive window":   {Now: wakeAt(0), CalmMinutes: 2, NewMessages: []WakeupMessage{incoming(1, 0)}, ReactiveUntil: map[int64]string{1: "later"}},
 		"pace":              {Now: wakeAt(600), NewMessages: []WakeupMessage{incoming(1, 0)}, Paces: map[int64]ConversationPace{1: {Minutes: 5, LastWakeupAt: "before"}}},
+		"owner exchange":    {Now: wakeAt(0), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 0, unread)}},
 		"last health alert": {Now: wakeAt(0), Health: CollectionHealth{LastAlertAt: "before"}},
 		"health, no now":    {Health: CollectionHealth{LastAlertAt: wakeAt(0)}},
 	} {

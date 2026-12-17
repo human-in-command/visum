@@ -194,13 +194,20 @@ func postponedConversation(group *conversationGroup, first, last, nowISO string)
 
 // wakeupSorting is how a pass splits its messages before any decision on a whole conversation.
 type wakeupSorting struct {
-	buckets map[string]*reasonBucket
-	waiting groupByChannel // calm or pace: decided conversation by conversation
-	closed  groupByChannel // urgent, in a space that is closed: waits for its opening
+	buckets  map[string]*reasonBucket
+	waiting  groupByChannel // calm or pace: decided conversation by conversation
+	closed   groupByChannel // urgent, in a space that is closed: waits for its opening
+	exchange groupByChannel // the owner's exchange (visum#416): calm alone holds it
+}
+
+// isOwnerExchange says whether a message belongs to the owner's exchange wake-up (visum#416): a message of the
+// owner in a conversation that may wake, or one the owner already answered.
+func isOwnerExchange(m WakeupMessage) bool {
+	return m.Owner || m.Answered
 }
 
 // sortWakeupMessages gives each message its way: the owner's notes always leave at once; outside working hours only
-// the urgent messages of open spaces go on.
+// the urgent messages of open spaces go on, and the owner's exchange waits for the window.
 func sortWakeupMessages(state WakeupState) wakeupSorting {
 	sorting := wakeupSorting{buckets: map[string]*reasonBucket{}}
 	for _, reason := range wakeupPriority {
@@ -212,6 +219,9 @@ func sortWakeupMessages(state WakeupState) wakeupSorting {
 			continue
 		}
 		if state.OutsideHours {
+			if isOwnerExchange(m) {
+				continue // the owner's exchange waits for the window (visum#416)
+			}
 			if state.OpenChannels == nil || m.Urgency != urgencyImmediate {
 				continue
 			}
@@ -219,6 +229,10 @@ func sortWakeupMessages(state WakeupState) wakeupSorting {
 				sorting.closed.add(m)
 				continue
 			}
+		}
+		if isOwnerExchange(m) {
+			sorting.exchange.add(m)
+			continue
 		}
 		reason := WakeupReasonOf(m)
 		if reason == "" {
@@ -439,6 +453,80 @@ func decideConversations(state WakeupState, sorting wakeupSorting) ([]PostponedC
 	return postponed, nil
 }
 
+// decideExchanges settles the conversations of the owner's exchange (visum#416): the calm rule alone holds them —
+// no pace does — and the reactive window frees them. It returns the conversations that leave and those that wait.
+func decideExchanges(state WakeupState, sorting wakeupSorting) ([]*conversationGroup, []PostponedConversation, error) {
+	fired, postponed := []*conversationGroup{}, []PostponedConversation{}
+	for _, group := range sorting.exchange.groups {
+		burst := state.Bursts[group.channelID]
+		first, last, err := waitingSince(group.messages, burst)
+		if err != nil {
+			return nil, nil, err
+		}
+		maxPostpone := state.MaxPostponeMinutes
+		if maxPostpone == 0 {
+			maxPostpone = MaxPostponeMinutes
+		}
+		waits, err := ShouldPostpone(last, first, state.Now, state.CalmMinutes, maxPostpone)
+		if err != nil {
+			return nil, nil, err
+		}
+		if waits {
+			freed, err := IsReactive(state.ReactiveUntil[group.channelID], state.Now)
+			if err != nil {
+				return nil, nil, err
+			}
+			waits = !freed
+		}
+		if waits {
+			postponed = append(postponed, postponedConversation(group, first, last, state.Now))
+			continue
+		}
+		fired = append(fired, group)
+	}
+	return fired, postponed, nil
+}
+
+// exchangeWakeup writes the wake-up of the owner's exchange (visum#416): one wake-up for every conversation that
+// left, its messages carried in reception order, its text telling that only the owner's messages are requests, and
+// counting the messages the owner already answered.
+func exchangeWakeup(groups []*conversationGroup, mergeInto *int64, tr *Translator) (PlannedWakeup, error) {
+	messages, channels, answered := []WakeupMessage{}, map[int64]bool{}, int64(0)
+	for _, group := range groups {
+		channels[group.channelID] = true
+		messages = append(messages, group.messages...)
+	}
+	at := make([]time.Time, len(messages))
+	for i, m := range messages {
+		if m.Answered {
+			answered++
+		}
+		parsed, err := ParseUTC(m.ReceivedAt)
+		if err != nil {
+			return PlannedWakeup{}, err
+		}
+		at[i] = parsed
+	}
+	order := make([]int, len(messages))
+	for i := range order {
+		order[i] = i
+	}
+	sort.Slice(order, func(i, j int) bool {
+		return at[order[i]].Before(at[order[j]]) ||
+			(at[order[i]].Equal(at[order[j]]) && messages[order[i]].ID < messages[order[j]].ID)
+	})
+	ids := []int64{}
+	for _, i := range order {
+		ids = append(ids, messages[i].ID)
+	}
+	detail := tr.T("msg.regles.wakeup_echange", IntParam("n", int64(len(ids))), //nolint:misspell // catalogue parameter shared with Python
+		IntParam("canaux", int64(len(channels)))) //nolint:misspell // catalogue parameter shared with Python
+	if answered > 0 {
+		detail += tr.T("msg.regles.wakeup_echange_answered", IntParam("n", answered)) //nolint:misspell // catalogue parameter shared with Python
+	}
+	return PlannedWakeup{Reason: WakeupExchange, MessageIDs: ids, MergeInto: cloneInt64Ptr(mergeInto), Detail: detail}, nil
+}
+
 // PlanWakeups decides the wake-ups of a pass and the conversations that wait (`planifier`).
 func PlanWakeups(state WakeupState, tr *Translator) (WakeupPlan, error) {
 	sorting := sortWakeupMessages(state)
@@ -446,7 +534,12 @@ func PlanWakeups(state WakeupState, tr *Translator) (WakeupPlan, error) {
 	if err != nil {
 		return WakeupPlan{}, fmt.Errorf("plan the wake-ups: %w", err)
 	}
-	plan := WakeupPlan{Wakeups: []PlannedWakeup{}, Postponed: postponed}
+	fired, waitingExchange, err := decideExchanges(state, sorting)
+	if err != nil {
+		return WakeupPlan{}, fmt.Errorf("plan the wake-ups: %w", err)
+	}
+	plan := WakeupPlan{Wakeups: []PlannedWakeup{},
+		Postponed: append(append([]PostponedConversation{}, postponed...), waitingExchange...)}
 	for _, reason := range wakeupPriority {
 		bucket := sorting.buckets[reason]
 		if len(bucket.ids) == 0 {
@@ -458,6 +551,13 @@ func PlanWakeups(state WakeupState, tr *Translator) (WakeupPlan, error) {
 		}
 		plan.Wakeups = append(plan.Wakeups, PlannedWakeup{Reason: reason, MessageIDs: bucket.ids,
 			MergeInto: cloneInt64Ptr(merge), Detail: wakeupDetail(reason, bucket, tr)})
+	}
+	if len(fired) > 0 {
+		exchange, err := exchangeWakeup(fired, state.OpenWakeupID, tr)
+		if err != nil {
+			return WakeupPlan{}, fmt.Errorf("plan the wake-ups: %w", err)
+		}
+		plan.Wakeups = append(plan.Wakeups, exchange)
 	}
 	if state.OutsideHours && !state.CheckpointOutsideHours {
 		return plan, nil
