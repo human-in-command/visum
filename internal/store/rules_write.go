@@ -462,6 +462,33 @@ func lineScopeKey(row OrderedRow) string {
 	return strings.Join(parts, "\x1f")
 }
 
+// addTopicModelOnConn copies one model line once for one topic, as it is (`cmd_mandat_sujets`): the line id and
+// its creation instant are dropped, the topic replaces any topic of the model, and the scope is marked seen, so a
+// later model of the same scope answers nothing for that topic.
+func (d *DB) addTopicModelOnConn(ctx context.Context, c *sql.Conn, by string, approval MandateApproval,
+	model OrderedRow, topicID int64, seen map[string]bool) error {
+	key := lineScopeKey(model) + "|" + fmt.Sprintf("%v", topicID)
+	if seen[key] {
+		return nil
+	}
+	seen[key] = true
+	copied := []Field{}
+	for _, f := range model {
+		switch f.Name {
+		case "id", "cree_le":
+			continue
+		case "sujet_id":
+			copied = append(copied, Field{Name: f.Name, Value: topicID})
+		default:
+			copied = append(copied, f)
+		}
+	}
+	if _, err := d.insertTracedOnConn(ctx, c, "regle_mode", by, approval.ID, true, copied...); err != nil {
+		return err
+	}
+	return nil
+}
+
 // MandateAddTopics adds to a mandate the topics it answers on its own (`cmd_mandat_sujets`): each model line is
 // copied once per topic, as it is, unless the same scope already answers that topic. It answers the automatic
 // lines opened outside the notes chat for an approval of the notes chat.
@@ -487,23 +514,7 @@ func (d *DB) MandateAddTopics(ctx context.Context, id int64, topicIDs []int64, b
 		}
 		for _, model := range models {
 			for _, topicID := range topicIDs {
-				key := lineScopeKey(model) + "|" + fmt.Sprintf("%v", topicID)
-				if seen[key] {
-					continue
-				}
-				seen[key] = true
-				copied := []Field{}
-				for _, f := range model {
-					switch f.Name {
-					case "id", "cree_le":
-						continue
-					case "sujet_id":
-						copied = append(copied, Field{Name: f.Name, Value: topicID})
-					default:
-						copied = append(copied, f)
-					}
-				}
-				if _, err := d.insertTracedOnConn(ctx, c, "regle_mode", by, approval.ID, true, copied...); err != nil {
+				if err := d.addTopicModelOnConn(ctx, c, by, approval, model, topicID, seen); err != nil {
 					return err
 				}
 			}

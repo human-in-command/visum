@@ -48,8 +48,6 @@ const (
 	CodeProposalNotAnEmail      = "proposal_not_an_email"
 	CodeProposalForOtherMessage = "proposal_for_other_message"
 	CodeProposalEmailDifferent  = "proposal_email_different"
-	CodeApprovalOutsideThread   = "approval_outside_thread"
-	CodeApprovalAlreadyUsed     = "approval_already_used"
 )
 
 // CodeCannotCreateChat is the code of a conversation that cannot be opened for these recipients (exit 3).

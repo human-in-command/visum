@@ -100,6 +100,65 @@ func notesMessageOnConn(ctx context.Context, c *sql.Conn, notesID string) (map[s
 	return oneRow(ctx, c, "SELECT * FROM message WHERE id=?", id)
 }
 
+// notesMessageForCheckOnConn builds the pure reading of one stored message for the notes check: the channel type,
+// whether the owner said it, its text, its reception instant, and whether the application sent it. nil when the
+// message row is not there: the check then refuses it as not found.
+func notesMessageForCheckOnConn(ctx context.Context, c *sql.Conn,
+	message map[string]any) (*core.NotesMessage, error) {
+	if message == nil {
+		return nil, nil
+	}
+	channelType := ""
+	if channelID, ok := mapInt(message, "canal_id"); ok {
+		channel, err := oneRow(ctx, c, "SELECT type FROM canal WHERE id=?", channelID)
+		if err != nil {
+			return nil, err
+		}
+		if channel != nil {
+			channelType = rowString(channel, "type")
+		}
+	}
+	sent := false
+	if ref := rowString(message, "ref_message"); ref != "" {
+		hit, err := oneRow(ctx, c, "SELECT 1 AS x FROM envoi WHERE ref_message=?", ref)
+		if err != nil {
+			return nil, err
+		}
+		sent = hit != nil
+	}
+	fromOwner, _ := mapInt(message, "de_titulaire")
+	return &core.NotesMessage{ChannelType: channelType, FromOwner: fromOwner != 0,
+		Text: rowString(message, "corps_texte"), ReceivedAt: rowString(message, "recu_le"),
+		SentByApplication: sent}, nil
+}
+
+// recordNotesApprovalOnConn answers the stored approval of a verified notes message: the one already verified for
+// that message when there is one, else a new row dated now.
+func recordNotesApprovalOnConn(ctx context.Context, c *sql.Conn, message map[string]any, quote,
+	now string) (int64, error) {
+	messageID := mustInt(message, "id")
+	existing, err := oneRow(ctx, c, "SELECT * FROM parole WHERE canal_fil=0 AND canal_msg=?", messageID)
+	if err != nil {
+		return 0, err
+	}
+	if existing != nil && rowString(existing, "statut_verif") == core.ApprovalStatusVerified &&
+		rowString(existing, "source") == core.ApprovalSourceNotes {
+		return mustInt(existing, "id"), nil
+	}
+	if _, err := c.ExecContext(ctx,
+		"INSERT INTO parole (auteur, dite_le, citation, statut_verif, verifiee_le, source, ref_externe, "+
+			"canal_fil, canal_msg) VALUES (?,?,?,?,?,?,?,?,?)",
+		core.ApprovalAuthorNotes, message["recu_le"], quote, core.ApprovalStatusVerified, now,
+		core.ApprovalSourceNotes, message["ref_message"], 0, messageID); err != nil {
+		return 0, fmt.Errorf("record the notes approval: %w", err)
+	}
+	var id int64
+	if err := c.QueryRowContext(ctx, "SELECT last_insert_rowid()").Scan(&id); err != nil {
+		return 0, err
+	}
+	return id, nil
+}
+
 // CheckNotesApproval verifies an approval of the owner's notes chat locally (`controler_notes`): the message
 // exists, in a notes chat, from the owner, unmarked, not sent by the application. A refused check answers the
 // refusal of the core; a verified one answers the id of the stored approval, the one already verified for that
@@ -111,53 +170,20 @@ func (d *DB) CheckNotesApproval(ctx context.Context, notesID, now string, tr *co
 		if err != nil {
 			return err
 		}
-		var msg *core.NotesMessage
-		if message != nil {
-			channelType := ""
-			if channelID, ok := mapInt(message, "canal_id"); ok {
-				channel, err := oneRow(ctx, c, "SELECT type FROM canal WHERE id=?", channelID)
-				if err != nil {
-					return err
-				}
-				if channel != nil {
-					channelType = rowString(channel, "type")
-				}
-			}
-			sent := false
-			if ref := rowString(message, "ref_message"); ref != "" {
-				hit, err := oneRow(ctx, c, "SELECT 1 AS x FROM envoi WHERE ref_message=?", ref)
-				if err != nil {
-					return err
-				}
-				sent = hit != nil
-			}
-			fromOwner, _ := mapInt(message, "de_titulaire")
-			msg = &core.NotesMessage{ChannelType: channelType, FromOwner: fromOwner != 0,
-				Text: rowString(message, "corps_texte"), ReceivedAt: rowString(message, "recu_le"),
-				SentByApplication: sent}
+		msg, err := notesMessageForCheckOnConn(ctx, c, message)
+		if err != nil {
+			return err
 		}
 		check := core.VerifyNotesApproval(msg, tr)
 		if check.Status != core.ApprovalStatusVerified {
 			return core.NotesApprovalRefusal(check, notesID, tr)
 		}
-		messageID := mustInt(message, "id")
-		existing, err := oneRow(ctx, c, "SELECT * FROM parole WHERE canal_fil=0 AND canal_msg=?", messageID)
+		recorded, err := recordNotesApprovalOnConn(ctx, c, message, check.Quote, now)
 		if err != nil {
 			return err
 		}
-		if existing != nil && rowString(existing, "statut_verif") == core.ApprovalStatusVerified &&
-			rowString(existing, "source") == core.ApprovalSourceNotes {
-			id = mustInt(existing, "id")
-			return nil
-		}
-		if _, err := c.ExecContext(ctx,
-			"INSERT INTO parole (auteur, dite_le, citation, statut_verif, verifiee_le, source, ref_externe, "+
-				"canal_fil, canal_msg) VALUES (?,?,?,?,?,?,?,?,?)",
-			core.ApprovalAuthorNotes, message["recu_le"], check.Quote, core.ApprovalStatusVerified, now,
-			core.ApprovalSourceNotes, message["ref_message"], 0, messageID); err != nil {
-			return fmt.Errorf("record the notes approval: %w", err)
-		}
-		return c.QueryRowContext(ctx, "SELECT last_insert_rowid()").Scan(&id)
+		id = recorded
+		return nil
 	})
 	if err != nil {
 		return 0, err
