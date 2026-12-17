@@ -429,8 +429,8 @@ class TestAnalysePure(unittest.TestCase):
             ("alpha_short_with_country", "ParcelSvc", "ParcelSvc", ""),
             ("phone", "MyBank", "+33639980199", "MyBank"),
             ("bot", "rcs-bot", "", "Delivery Bot"),
-            ("penpal_bot", "+15550100199", "+1 555 010 0199", "Penpal Bot"),
-            ("phone", "+15550100199", "", "Penpal Bot"),
+            ("penpal_bot", "+18335550199", "+1 833-555-0199", "Penpal Bot"),
+            ("phone", "+18335550199", "", "Penpal Bot"),
             ("phone", "shop@rbm.goog", "+33639980199", "Shop RCS"),
             ("phone_toll_free", "+33800123456", "0800 12 34 56", "Support"),
             ("phone", "+33800123456", "", "Support"),
@@ -926,7 +926,7 @@ envoi_mode = brouillon
 
         c_short = _chat_auto("202", "38000", "38000", "phone_short_no_country", "8002")
         c_alpha = _chat_auto("203", "MyBank", "MyBank", "alpha_short_no_country", "8003", read_only=True)
-        c_bot = _chat_auto("204", "Penpal Bot", "+15550100199", "penpal_bot", "8004")
+        c_bot = _chat_auto("204", "Penpal Bot", "+18335550199", "penpal_bot", "8004")
         c_ro = _chat_auto("205", "Parcel Alert", "+33639980155", "phone", "8005", read_only=True)
         c_toll = _chat_auto("206", "Support Line", "+33800123456", "phone_toll_free", "8006")
 
@@ -948,7 +948,7 @@ envoi_mode = brouillon
                 "203": [_msg_in(mid="8003", cid="203", ts="2026-12-14T21:10:00Z",
                                 sender_num="MyBank", sender_type="alpha_short_no_country", sender_name="")],
                 "204": [_msg_in(mid="8004", cid="204", ts="2026-12-14T21:10:00Z",
-                                sender_num="+15550100199", sender_type="penpal_bot", sender_name="Penpal Bot")],
+                                sender_num="+18335550199", sender_type="penpal_bot", sender_name="Penpal Bot")],
                 "205": [_msg_in(mid="8005", cid="205", ts="2026-12-14T21:10:00Z",
                                 sender_num="+33639980155", sender_type="phone", sender_name="")],
                 "206": [_msg_in(mid="8006", cid="206", ts="2026-12-14T21:10:00Z",
