@@ -1,0 +1,100 @@
+"""The CLI command inventory (``tools/parity/inventory.py``): pure logic, no server, no database.
+
+Verifies that every Python-declared command is classified (native to Go vs delegated to Python,
+covered by a parity scenario or not) and that the readable report renders its totals and the list
+of Go native commands without a scenario.
+"""
+import io
+import sys
+import unittest
+from pathlib import Path
+
+RACINE = Path(__file__).resolve().parent.parent
+if str(RACINE / "tools") not in sys.path:
+    sys.path.insert(0, str(RACINE / "tools"))
+
+from assistant import cli  # noqa: E402
+from parity import inventory  # noqa: E402
+
+
+def _entry(inventory_, nom_fr):
+    for c in inventory_:
+        if c["nom_fr"] == nom_fr:
+            return c
+    return None
+
+
+class TestInventory(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = inventory.build_inventory()
+
+    def test_every_declared_command_is_classified(self):
+        self.assertEqual(len(self.data), len(cli.charger_commandes()))
+        for c in self.data:
+            self.assertIn("nom_fr", c)
+            self.assertIn("nom_en", c)
+            self.assertIn("mots", c)
+            self.assertIn("objet", c)
+            self.assertIn("go_native", c)
+            self.assertIn("covered", c)
+            self.assertIn("scenario_enabled", c)
+            self.assertIn("scenario_disabled", c)
+            self.assertTrue(c["nom_en"])
+            self.assertEqual(c["objet"], c["mots"][0])
+            # nativity is a boolean: native or delegated, never both / never neither.
+            self.assertIsInstance(c["go_native"], bool)
+
+    def test_go_native_matches_the_object_in_the_run_args_switch(self):
+        native_objects = inventory.go_native_objects()
+        for c in self.data:
+            self.assertEqual(c["go_native"], c["objet"] in native_objects)
+
+    def test_known_native_objects_are_native(self):
+        native_objects = inventory.go_native_objects()
+        for objet in ("setting", "demo", "state", "wakeup", "welcome", "person", "backup",
+                      "report", "routing", "repo"):
+            self.assertIn(objet, native_objects, objet)
+
+    def test_known_delegated_objects_are_not_native(self):
+        native_objects = inventory.go_native_objects()
+        for objet in ("collect", "send", "note", "journal", "reading", "link", "attachment",
+                      "connection", "propose", "react", "watch"):
+            self.assertNotIn(objet, native_objects, objet)
+
+    def test_person_inventory_is_native_and_covered(self):
+        c = _entry(self.data, "personne inventaire")
+        self.assertIsNotNone(c)
+        self.assertTrue(c["go_native"])
+        self.assertTrue(c["covered"])
+        self.assertTrue(c["scenario_enabled"])
+
+    def test_a_command_without_any_scenario_is_not_covered(self):
+        c = _entry(self.data, "agenda bloc lier")
+        self.assertIsNotNone(c)
+        self.assertEqual(c["nom_en"], "agenda block link")
+        self.assertTrue(c["go_native"])
+        self.assertFalse(c["covered"])
+
+    def test_delegated_commands_have_no_enabled_scenario(self):
+        for c in self.data:
+            if not c["go_native"]:
+                self.assertFalse(c["scenario_enabled"], c["nom_en"])
+
+    def test_report_renders_totals_and_native_without_section(self):
+        out = io.StringIO()
+        inventory.main(out=out)
+        text = out.getvalue()
+        self.assertIn("Totals", text)
+        self.assertIn("commands declared in Python: %d" % len(self.data), text)
+        self.assertIn("served natively by Go:", text)
+        self.assertIn("delegated to Python:", text)
+        self.assertIn("Go native commands without a scenario", text)
+
+    def test_report_never_fails_on_missing_coverage(self):
+        # Report only: the entry point returns 0 even when many commands lack a scenario.
+        self.assertEqual(inventory.main(out=io.StringIO()), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

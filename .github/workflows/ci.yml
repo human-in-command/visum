@@ -80,6 +80,9 @@ jobs:
       - name: Compare the Go binary with the Python reference
         run: python tools/parity/run.py --go-bin "$RUNNER_TEMP/visum-go"
 
+      - name: Inventory of the CLI commands (report only, never fails on missing coverage)
+        run: python3 tools/parity/inventory.py
+
   release-matrix:
     name: Release matrix (${{ matrix.os }}, Python 3.12)
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
