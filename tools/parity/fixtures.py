@@ -485,6 +485,56 @@ def _populated_rows(w):
     w("reveil", le=at(minutes=-5), agent="fx-agent", motif="sante", detail="fixture: source unavailable",
       notify_ok=0, notify_detail="bridge unreachable")
 
+    # Two records, one person: the duplicate candidate of `person duplicates`, the pair `person distinct` dismisses.
+    w("personne", slug="sam-same-one", nom="Sam Same")
+    w("personne", slug="sam-same-two", nom="Sam Same")
+
+    # An identifier collection attached to Priya by name alone: the journal line and the identity
+    # are born at the same instant, so `person identities --by-name` lists it and
+    # `person identity-confirm|identity-unlink` have something to decide on.
+    w("identite", personne_id=priya, systeme="visum", type="compte_id",
+      valeur="fx-priya-account", valide_du=at(days=-10), cree_le=at(days=-10))
+    w("historique", table_nom="personne", ligne_id=priya, champ="identite_rattachee",
+      apres="graph:compte_id", le=at(days=-10), par="assistant")
+
+    # A merge that already happened, for `person merge-preview`: `Fixture Gone` was absorbed by
+    # `Fixture Keeper`. The rows tell the story: the gone identifier moved to the kept one, the
+    # gone fact closed (the kept one held the attribute) and moved, the gone name and slug became
+    # aliases. The stored plan is the record `merge-preview` renders.
+    keeper = w("personne", slug="fixture-merge-keeper", nom="Fixture Keeper")
+    gone = w("personne", slug="fixture-merge-gone", nom="Fixture Gone",
+             archive_le=at(days=-20), fusionnee_dans_id=keeper)
+    gone_identite = w("identite", personne_id=keeper, systeme="visum", type="mail",
+                      valeur="fixture.gone@fixture.test", valide_du=at(days=-40))
+    w("fait_personne", personne_id=keeper, attribut="fonction", valeur="Fixture lead",
+      source="referentiel", valide_du=at(days=-50))
+    gone_fact = w("fait_personne", personne_id=keeper, attribut="fonction", valeur="Fixture lead",
+                  source="referentiel", valide_du=at(days=-40), valide_au=at(days=-20))
+    w("personne_alias", personne_id=keeper, alias="Fixture Gone", alias_normalise="fixture gone",
+      origine="import")
+    w("personne_alias", personne_id=keeper, alias="fixture-merge-gone",
+      alias_normalise="fixture merge gone", origine="import")
+    deplacements = {
+        "actions": {
+            "identite.personne_id": {"reporter": [gone_identite]},
+            "fait_personne.personne_id": {
+                "fermer": [{"id": gone_fact,
+                            "raison": 'merge (fonction: "Fixture lead"; the kept person keeps "Fixture lead")'}],
+            },
+        },
+        "alias_ajoutes": [{"alias": "Fixture Gone", "alias_normalise": "fixture gone", "origine": "import"},
+                          {"alias": "fixture-merge-gone", "alias_normalise": "fixture merge gone",
+                           "origine": "import"}],
+        "categorie_reprise": None,
+        "comptes_avant": {"identite.personne_id": {"garde": 0, "absorbe": 1},
+                          "fait_personne.personne_id": {"garde": 1, "absorbe": 1}},
+        "comptes_apres": {"identite.personne_id": {"garde": 1, "absorbe": 0},
+                          "fait_personne.personne_id": {"garde": 2, "absorbe": 0},
+                          "personne_alias.personne_id": {"garde": 2, "absorbe": 0}},
+    }
+    w("fusion_personne", garde_id=keeper, absorbe_id=gone, par="titulaire", a_sec=0,
+      deplacements=json.dumps(deplacements, ensure_ascii=False))
+
     w("signal_apprentissage", cle="fx-signal-001", famille="rule", etat="reporte", jusqu_a=at(days=3),
       raison="later", maj_le=at(days=-1))
     w("reglage", cle="titulaire_nom", valeur=OWNER[1], maj_le=FIXED_NOW)
