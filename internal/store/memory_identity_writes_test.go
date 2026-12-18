@@ -38,7 +38,7 @@ func TestIdentityAddAttachesAPhoneIdempotently(t *testing.T) {
 	}
 	again, err := db.IdentityAdd(ctx, IdentityAddInput{
 		PersonID: 1, Number: "+33123456789", By: "assistant", Now: "2026-12-17T11:00:00Z"})
-	if err != nil || again.Existed || again.ID != first.ID {
+	if err != nil || !again.Existed || again.Created || again.ID != first.ID {
 		t.Fatalf("the same person holds it already: %+v %v", again, err)
 	}
 	identities := storeMany(t, db, "SELECT * FROM identite")

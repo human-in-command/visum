@@ -310,6 +310,7 @@ func (d *DB) PersonTopicLink(ctx context.Context, in PersonTopicLinkInput) (Pers
 			if current == nil {
 				return nil
 			}
+			out.HadLink, out.Removed = true, true
 			id := mustInt(current, "id")
 			if err := d.CloseVersionOnConn(ctx, c, "personne_sujet", id, in.Now); err != nil {
 				return err

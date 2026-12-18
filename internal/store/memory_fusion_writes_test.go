@@ -219,13 +219,14 @@ func TestMergePreviewRendersTheStoredRecord(t *testing.T) {
 	if len(preview.AliasAdded) != 1 || preview.AliasAdded[0] != "Gone Person" {
 		t.Errorf("the new aliases: %v", preview.AliasAdded)
 	}
-	// Without --ids, the postponed ids are counted.
+	// Without --ids, the postponed ids are counted: the gone identifier is reported, the shared
+	// one closed (the kept person already holds it, in another case).
 	identite, ok := preview.Actions.Get("identite.personne_id")
 	if !ok || identite.Kind != core.ValueObject {
 		t.Fatalf("the actions carry the table: %v", preview.Actions.Keys())
 	}
 	reported, _ := identite.Object.Get("reporter")
-	if reported.Kind != core.ValueInt || reported.Int != 2 {
+	if reported.Kind != core.ValueInt || reported.Int != 1 {
 		t.Errorf("the postponed are counted: %v", reported)
 	}
 	whole, err := db.MergePreview(ctx, "1", true, loc)
@@ -234,7 +235,7 @@ func TestMergePreviewRendersTheStoredRecord(t *testing.T) {
 	}
 	identite, _ = whole.Actions.Get("identite.personne_id")
 	reported, _ = identite.Object.Get("reporter")
-	if reported.Kind != core.ValueList || len(reported.List) != 2 {
+	if reported.Kind != core.ValueList || len(reported.List) != 1 || reported.List[0].Int != 11 {
 		t.Errorf("--ids lists them whole: %v", reported)
 	}
 	// The refusals: a reference that is not a number, a record that is not there.

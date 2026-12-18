@@ -467,6 +467,7 @@ func (d *DB) MergePerson(ctx context.Context, in MergePersonInput, tr *core.Tran
 		if err != nil {
 			return err
 		}
+		var fusionID *int64
 		if !in.DryRun {
 			deplacements := core.NewOrderedObject(
 				core.Field{Key: "actions", Value: core.ObjectValue(core.FusionRegroup(plan.Actions))},
@@ -479,7 +480,7 @@ func (d *DB) MergePerson(ctx context.Context, in MergePersonInput, tr *core.Tran
 			if err != nil {
 				return err
 			}
-			fusionID, err := d.insertTracedOnConn(ctx, c, "fusion_personne", in.By, 0, false,
+			id, err := d.insertTracedOnConn(ctx, c, "fusion_personne", in.By, 0, false,
 				Field{Name: "garde_id", Value: in.GardeID},
 				Field{Name: "absorbe_id", Value: in.AbsorbeID},
 				Field{Name: "par", Value: in.By},
@@ -488,13 +489,14 @@ func (d *DB) MergePerson(ctx context.Context, in MergePersonInput, tr *core.Tran
 			if err != nil {
 				return err
 			}
-			out.FusionID = &fusionID
+			fusionID = &id
 		}
 		out = MergePersonResult{
-			DryRun:  in.DryRun,
-			Garde:   fusionBriefOf(gardeRow),
-			Absorbe: fusionBriefOf(absorbeRow),
-			Counts:  plan.Counts, Before: before, After: after,
+			DryRun:   in.DryRun,
+			FusionID: fusionID,
+			Garde:    fusionBriefOf(gardeRow),
+			Absorbe:  fusionBriefOf(absorbeRow),
+			Counts:   plan.Counts, Before: before, After: after,
 			Conflicts: plan.Conflicts, AliasAdded: plan.AliasToAdd,
 		}
 		if in.DryRun {
