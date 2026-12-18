@@ -1,7 +1,7 @@
 // The native read-only memory commands over people (issue #401): `person search`, `person show`
 // and `person identities`. The merge-suggestion block of the Python card is not ported by the
-// store read, so it stands absent here as in the store; the person writes are native since #419
-// (write_memory_person.go), the merge family stays with Python.
+// store read, so it stands absent here as in the store; the person writes and the merge family
+// are native since #419 (write_memory_person.go, write_memory_fusion.go).
 package main
 
 import (
@@ -23,16 +23,16 @@ func personGroupDecl() groupDecl {
 	verbs := map[string]verbDecl{
 		"add":              {internal: "personne ajouter", decl: personAddDecl(), native: personAddVerb},                                                                                                                         //nolint:misspell // internal command name, translated at the boundary
 		"alias":            {internal: "personne alias", decl: personAliasDecl(), native: personAliasVerb},                                                                                                                       //nolint:misspell // internal command name, translated at the boundary
-		"distinct":         {internal: "personne distinguer"},                                                                                                                                                                    //nolint:misspell // internal command name, translated at the boundary
-		"duplicates":       {internal: "personne doublons"},                                                                                                                                                                      //nolint:misspell // internal command name, translated at the boundary
+		"distinct":         {internal: "personne distinguer", decl: distinctDecl(), native: distinctVerb},                                                                                                                        //nolint:misspell // internal command name, translated at the boundary
+		"duplicates":       {internal: "personne doublons", decl: duplicatesDecl(), native: duplicatesVerb},                                                                                                                      //nolint:misspell // internal command name, translated at the boundary
 		"fact":             {internal: "personne fait", decl: personFactDecl(), native: personFactVerb},                                                                                                                          //nolint:misspell // internal command name, translated at the boundary
 		"identities":       {internal: "personne identites", decl: commandDecl{positionals: []posDecl{{name: "person"}}, options: []optDecl{{flag: "--by-name", dest: "par_nom", kind: optFlag}}}, native: personIdentitiesVerb}, //nolint:misspell // internal command name and dest name
 		"identity-add":     {internal: "personne identite-ajouter", decl: identityAddDecl(), native: identityAddVerb},                                                                                                            //nolint:misspell // internal command name, translated at the boundary
 		"identity-confirm": {internal: "personne identite-confirmer", decl: identityDecisionDecl(), native: identityConfirmVerb},                                                                                                 //nolint:misspell // internal command name, translated at the boundary
 		"identity-unlink":  {internal: "personne identite-retirer", decl: identityDecisionDecl(), native: identityUnlinkVerb},                                                                                                    //nolint:misspell // internal command name, translated at the boundary
 		"inventory":        {internal: "personne inventaire", decl: personInventoryDecl(), native: personInventoryVerb},                                                                                                          //nolint:misspell // internal command name, translated at the boundary
-		"merge":            {internal: "personne fusionner"},                                                                                                                                                                     //nolint:misspell // internal command name, translated at the boundary
-		"merge-preview":    {internal: "personne fusion-voir"},                                                                                                                                                                   //nolint:misspell // internal command name, translated at the boundary
+		"merge":            {internal: "personne fusionner", decl: mergeDecl(), native: mergeVerb},                                                                                                                               //nolint:misspell // internal command name, translated at the boundary
+		"merge-preview":    {internal: "personne fusion-voir", decl: mergePreviewDecl(), native: mergePreviewVerb},                                                                                                               //nolint:misspell // internal command name, translated at the boundary
 		"nature":           {internal: "personne nature", decl: personNatureDecl(), native: personNatureVerb},                                                                                                                    //nolint:misspell // internal command name, translated at the boundary
 		"search": {
 			internal: "personne chercher", //nolint:misspell // internal command name, translated at the boundary

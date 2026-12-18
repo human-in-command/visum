@@ -25,13 +25,15 @@ var (
 // PersonWriteRef is a person reference as a write resolves it: the identity, and whether a fuzzy
 // reference resolved it (with its score, so the caller can refuse an approximate match).
 type PersonWriteRef struct {
-	ID       int64
-	Slug     string
-	Name     string
-	Fuzzy    bool
-	Score    float64
-	IsOwner  bool
-	Archived bool
+	ID         int64
+	Slug       string
+	Name       string
+	Nature     string
+	Fuzzy      bool
+	Score      float64
+	IsOwner    bool
+	Archived   bool
+	MergedInto *int64 // fusionnee_dans_id, for the merge check
 }
 
 // ResolvePersonWrite resolves a person reference the way an exact write does
@@ -48,7 +50,8 @@ func (d *DB) ResolvePersonWrite(ctx context.Context, ref string) (PersonWriteRef
 		}
 		id := mustInt(row, "id")
 		out = PersonWriteRef{ID: id, Slug: rowString(row, "slug"), Name: personNameOf(row),
-			IsOwner: mustInt(row, "est_titulaire") != 0, Archived: row["archive_le"] != nil}
+			Nature: rowString(row, "nature"), IsOwner: mustInt(row, "est_titulaire") != 0,
+			Archived: row["archive_le"] != nil, MergedInto: intPtr(row, "fusionnee_dans_id")}
 		if note == "" {
 			return nil
 		}
