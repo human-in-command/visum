@@ -1062,14 +1062,12 @@ def _collecter_canaux_equipe(curseurs, options, identite, sortie):
             i18n.t("msg.m365_connecteur.team_channels_throttled_429",
                    read=lus, remaining=restants, equipes=equipes_manquantes))
         sortie["curseurs"]["canaux_equipe"] = nouveaux
-        if attente > 0:
-            sortie["curseurs"]["canaux_equipe_pause_jusqu_a"] = _iso_apres_s(maintenant_iso, attente)
-        else:
-            sortie["curseurs"].pop("canaux_equipe_pause_jusqu_a", None)
+        sortie["curseurs"]["canaux_equipe_pause_jusqu_a"] = (
+            _iso_apres_s(maintenant_iso, attente) if attente > 0 else None)
         if equipe_reprise:
             sortie["curseurs"]["canaux_equipe_reprise_depuis"] = equipe_reprise
         else:
-            sortie["curseurs"].pop("canaux_equipe_reprise_depuis", None)
+            sortie["curseurs"]["canaux_equipe_reprise_depuis"] = None
         if initiale:
             sortie["curseurs"]["canaux_equipe_incomplet"] = True
         return initiale
@@ -1212,8 +1210,8 @@ def _collecter_canaux_equipe(curseurs, options, identite, sortie):
     sortie["curseurs"]["canaux_equipe"] = nouveaux
     sortie["curseurs"]["canaux_equipe_le"] = maintenant_iso
     sortie["curseurs"].pop("canaux_equipe_incomplet", None)
-    sortie["curseurs"].pop("canaux_equipe_pause_jusqu_a", None)
-    sortie["curseurs"].pop("canaux_equipe_reprise_depuis", None)
+    sortie["curseurs"]["canaux_equipe_pause_jusqu_a"] = None
+    sortie["curseurs"]["canaux_equipe_reprise_depuis"] = None
     return initiale
 
 

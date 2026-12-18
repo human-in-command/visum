@@ -270,9 +270,9 @@ class TestCollectTeamChannels(unittest.TestCase):
         self.assertTrue(any("429" in w for w in res["avertissements"]))
 
     def test_complete_sweep_clears_pause_keys(self):
-        # After a complete (non-429) sweep, _collecter_canaux_equipe pops
-        # canaux_equipe_pause_jusqu_a and canaux_equipe_reprise_depuis so they
-        # do not persist as stale values.
+        # After a complete (non-429) sweep, _collecter_canaux_equipe sets
+        # canaux_equipe_pause_jusqu_a and canaux_equipe_reprise_depuis to None
+        # so they do not persist as stale values (None clears via fusion_curseurs).
         old_cur = {
             "v": 1, "chats": {}, "canaux_equipe": {},
             "canaux_equipe_pause_jusqu_a": "2026-12-07T11:00:00Z",
@@ -280,8 +280,8 @@ class TestCollectTeamChannels(unittest.TestCase):
         }
         fake = FakeGraph({"/me/joinedTeams": {"value": []}})
         res = self._run(fake, curseurs=old_cur)
-        self.assertNotIn("canaux_equipe_pause_jusqu_a", res["curseurs"])
-        self.assertNotIn("canaux_equipe_reprise_depuis", res["curseurs"])
+        self.assertIsNone(res["curseurs"]["canaux_equipe_pause_jusqu_a"])
+        self.assertIsNone(res["curseurs"]["canaux_equipe_reprise_depuis"])
 
     def test_interval_throttle_skips_until_due_or_forced(self):
         fake = FakeGraph({"/me/joinedTeams": {"value": []}})
@@ -382,6 +382,21 @@ class TestCoreAndRules(unittest.TestCase):
         nouveaux = {"canaux_equipe": {"t1/c1": ["d2", "i2"], "t1/c2": ["d3", "i3"]}}
         res = collecte.curseurs_apres_erreurs(anciens, nouveaux, {"t1/c1", "t1/c2"}, set(), set())
         self.assertEqual(res["canaux_equipe"], {"t1/c1": ["d1", "i1"]})
+
+    def test_fusion_curseurs_none_efface_anciennes_valeurs(self):
+        # fusion_curseurs copie None littéralement : une ancienne pause/reprise
+        # présente dans actuels est effacée par la valeur None de nouveaux.
+        actuels = {"v": 1, "chats": {}, "canaux_equipe": {}, "notes": {},
+                   "canaux_equipe_pause_jusqu_a": "2026-12-07T12:01:00Z",
+                   "canaux_equipe_reprise_depuis": "t1"}
+        nouveau = {
+            "v": 1, "chats": {}, "canaux_equipe": {}, "notes": {},
+            "canaux_equipe_pause_jusqu_a": None,
+            "canaux_equipe_reprise_depuis": None,
+        }
+        merged = collecte.fusion_curseurs(actuels, nouveau, collecte.SECTIONS_CURSEURS["complete"])
+        self.assertIsNone(merged["canaux_equipe_pause_jusqu_a"])
+        self.assertIsNone(merged["canaux_equipe_reprise_depuis"])
 
     def test_message_entrant_concerne_team_channel(self):
         base = {"emetteur": "autrui", "auteur_nom": "Person One", "auteur_mail": None, "auteur_nature": "humain"}
