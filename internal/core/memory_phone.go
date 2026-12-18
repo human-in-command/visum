@@ -17,6 +17,57 @@ import (
 // (`telephone.NumeroInvalide`).
 var ErrInvalidPhoneNumber = errors.New("phone number cannot be normalized to E.164")
 
+// The kinds of a phone refusal: where the normalization failed, so a write can render the
+// catalogue message of `telephone.normaliser` with the right parameters.
+const (
+	PhoneRefusalEmpty             = "empty"
+	PhoneRefusalChars             = "chars"
+	PhoneRefusalInternational     = "international"
+	PhoneRefusalCountryCodeNeeded = "country_code"
+	PhoneRefusalNational          = "national"
+)
+
+// PhoneRefusal is the structured refusal of NormalizePhoneNumber: the kind of failure, and the
+// human error it carries.
+type PhoneRefusal struct {
+	Kind string
+	Err  error
+}
+
+func (r *PhoneRefusal) Error() string { return r.Err.Error() }
+
+// Unwrap keeps the catalogue error: `errors.Is(err, ErrInvalidPhoneNumber)` still holds.
+func (r *PhoneRefusal) Unwrap() error { return ErrInvalidPhoneNumber }
+
+// PhoneRefusalFailure renders the catalogue refusal of a phone normalization failure, exactly as
+// `telephone.normaliser` raises it (`ErreurUsage(str(e))`): the translated message, with the text
+// as given and the country code applied. An error that is not a PhoneRefusal passes through.
+func PhoneRefusalFailure(failure error, text, defaultCode string, tr *Translator) error {
+	var refusal *PhoneRefusal
+	if !errors.As(failure, &refusal) {
+		return failure
+	}
+	code, err := ValidateCountryCode(defaultCode)
+	if err != nil {
+		code = ""
+	}
+	switch refusal.Kind {
+	case PhoneRefusalEmpty:
+		return &AppError{Code: "usage", Reason: tr.T("msg.telephone.empty")} //nolint:misspell // internal error code
+	case PhoneRefusalChars:
+		return &AppError{Code: "usage", Reason: tr.T("msg.telephone.invalid_chars", StringParam("texte", text))} //nolint:misspell // locale parameter name
+	case PhoneRefusalInternational:
+		return &AppError{Code: "usage", Reason: tr.T("msg.telephone.invalid_international", StringParam("texte", text))} //nolint:misspell // locale parameter name
+	case PhoneRefusalCountryCodeNeeded:
+		return &AppError{Code: "usage", Reason: tr.T("msg.telephone.country_code_required", StringParam("texte", text))} //nolint:misspell // locale parameter name
+	case PhoneRefusalNational:
+		return &AppError{Code: "usage", Reason: tr.T("msg.telephone.invalid_national",
+			StringParam("texte", text), StringParam("indicatif", code))} //nolint:misspell // locale parameter name
+	default:
+		return &AppError{Code: "usage", Reason: refusal.Err.Error()}
+	}
+}
+
 // ErrInvalidCountryCode refuses a country code outside 1 to 3 digits not starting with 0 (the
 // ValueError of `telephone._valider_indicatif`).
 var ErrInvalidCountryCode = errors.New("invalid country code")
@@ -80,15 +131,15 @@ func stripPhoneSeparators(s string) string {
 //
 // Pure: the caller resolves which code applies and passes both.
 func NormalizePhoneNumber(text string, countryCode *string, defaultCountryCode string) (string, error) {
-	fail := func(reason string) (string, error) {
-		return "", fmt.Errorf("%w: %s", ErrInvalidPhoneNumber, reason)
+	fail := func(kind, reason string) (string, error) {
+		return "", &PhoneRefusal{Kind: kind, Err: fmt.Errorf("%w: %s", ErrInvalidPhoneNumber, reason)}
 	}
 	s := strings.TrimSpace(text)
 	if s == "" {
-		return fail("empty number")
+		return fail(PhoneRefusalEmpty, "empty number")
 	}
 	if !phoneCharsAllowed(s) || strings.Contains(s[1:], "+") {
-		return fail("invalid characters")
+		return fail(PhoneRefusalChars, "invalid characters")
 	}
 
 	rest := s
@@ -104,7 +155,7 @@ func NormalizePhoneNumber(text string, countryCode *string, defaultCountryCode s
 		rest = zeroInParens.ReplaceAllString(rest, "$1")
 		digits := stripPhoneSeparators(rest)
 		if len(digits) < 8 || len(digits) > 15 || strings.HasPrefix(digits, "0") {
-			return fail("invalid international number")
+			return fail(PhoneRefusalInternational, "invalid international number")
 		}
 		return "+" + digits, nil
 	}
@@ -118,18 +169,18 @@ func NormalizePhoneNumber(text string, countryCode *string, defaultCountryCode s
 		return "", fmt.Errorf("%w: %w", ErrInvalidPhoneNumber, err)
 	}
 	if code == "" {
-		return fail("a country code is required for a national number")
+		return fail(PhoneRefusalCountryCodeNeeded, "a country code is required for a national number")
 	}
 
 	digits := stripPhoneSeparators(rest)
 	if digits == "" {
-		return fail("empty number")
+		return fail(PhoneRefusalEmpty, "empty number")
 	}
 	var national string
 	switch {
 	case code == "1":
 		if len(digits) != 10 || strings.HasPrefix(digits, "0") {
-			return fail("invalid national number for country code 1")
+			return fail(PhoneRefusalNational, "invalid national number for country code 1")
 		}
 		national = digits
 	case strings.HasPrefix(digits, "0"):
@@ -138,15 +189,15 @@ func NormalizePhoneNumber(text string, countryCode *string, defaultCountryCode s
 		} else {
 			national = digits[1:]
 			if national == "" || strings.HasPrefix(national, "0") {
-				return fail("invalid national number")
+				return fail(PhoneRefusalNational, "invalid national number")
 			}
 		}
 	default:
-		return fail("invalid national number")
+		return fail(PhoneRefusalNational, "invalid national number")
 	}
 	complete := code + national
 	if len(complete) < 8 || len(complete) > 15 {
-		return fail("invalid national number")
+		return fail(PhoneRefusalNational, "invalid national number")
 	}
 	return "+" + complete, nil
 }
