@@ -269,6 +269,20 @@ class TestCollectTeamChannels(unittest.TestCase):
         self.assertEqual(res["sections_en_echec"], [])
         self.assertTrue(any("429" in w for w in res["avertissements"]))
 
+    def test_complete_sweep_clears_pause_keys(self):
+        # After a complete (non-429) sweep, _collecter_canaux_equipe pops
+        # canaux_equipe_pause_jusqu_a and canaux_equipe_reprise_depuis so they
+        # do not persist as stale values.
+        old_cur = {
+            "v": 1, "chats": {}, "canaux_equipe": {},
+            "canaux_equipe_pause_jusqu_a": "2026-12-07T11:00:00Z",
+            "canaux_equipe_reprise_depuis": "t1",
+        }
+        fake = FakeGraph({"/me/joinedTeams": {"value": []}})
+        res = self._run(fake, curseurs=old_cur)
+        self.assertNotIn("canaux_equipe_pause_jusqu_a", res["curseurs"])
+        self.assertNotIn("canaux_equipe_reprise_depuis", res["curseurs"])
+
     def test_interval_throttle_skips_until_due_or_forced(self):
         fake = FakeGraph({"/me/joinedTeams": {"value": []}})
         cur = {
@@ -383,6 +397,28 @@ class TestCoreAndRules(unittest.TestCase):
         refus = services_reaction.controles_locaux_reaction({"systeme": "m365", "type": "canal_equipe"}, {"ref_message": "m1"})
         self.assertTrue(any(r["code"] == "canal_non_gere" for r in refus))
 
+    def test_fusion_curseurs_preserves_pause_et_reprise(self):
+        # Test that fusion_curseurs preserves the new cursor keys for genres "complete" and "teams"
+        for genre in ("complete", "teams"):
+            ecrites = collecte.SECTIONS_CURSEURS[genre]
+            self.assertIn("canaux_equipe_pause_jusqu_a", ecrites)
+            self.assertIn("canaux_equipe_reprise_depuis", ecrites)
+
+        actuels = {"v": 1, "chats": {}, "canaux_equipe": {}, "notes": {},
+                   "canaux_equipe_le": "2026-12-07T10:00:00Z"}
+        nouveau = {
+            "v": 1, "chats": {}, "canaux_equipe": {}, "notes": {},
+            "canaux_equipe_le": "2026-12-07T12:00:00Z",
+            "canaux_equipe_pause_jusqu_a": "2026-12-07T12:01:00Z",
+            "canaux_equipe_reprise_depuis": "t1",
+        }
+        merged = collecte.fusion_curseurs(actuels, nouveau, collecte.SECTIONS_CURSEURS["complete"])
+        self.assertEqual(merged["canaux_equipe_pause_jusqu_a"], "2026-12-07T12:01:00Z")
+        self.assertEqual(merged["canaux_equipe_reprise_depuis"], "t1")
+
+        merged2 = collecte.fusion_curseurs(actuels, nouveau, collecte.SECTIONS_CURSEURS["teams"])
+        self.assertEqual(merged2["canaux_equipe_pause_jusqu_a"], "2026-12-07T12:01:00Z")
+        self.assertEqual(merged2["canaux_equipe_reprise_depuis"], "t1")
 
 class TestReadOnlyChannelHelpers(unittest.TestCase):
     def test_fresh_read_root_and_reply(self):
