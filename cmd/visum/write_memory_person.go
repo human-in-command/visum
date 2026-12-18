@@ -67,7 +67,7 @@ func memoryApproval(native nativeRead, v *leafValues, internal string, required 
 // personAddDecl is the native `person add`.
 func personAddDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "nom", required: true}},
+		positionals: []posDecl{{name: "name", required: true}},
 		options: []optDecl{
 			{flag: "--slug", dest: "slug", kind: optText},
 			{flag: "--nature", dest: "nature", kind: optChoice, choices: core.PersonNatures}, //nolint:misspell // internal dest name
@@ -290,7 +290,7 @@ func personFactVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 // personTopicDecl is the native `person topic`.
 func personTopicDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "ref", required: true}, {name: "sujet", required: true}},
+		positionals: []posDecl{{name: "ref", required: true}, {name: "topic", required: true}},
 		options: []optDecl{
 			{flag: "--role", dest: "role", kind: optText},                                  //nolint:misspell // internal dest name
 			{flag: "--source", dest: "source", kind: optChoice, choices: core.FactSources}, //nolint:misspell // internal dest name
