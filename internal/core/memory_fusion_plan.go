@@ -14,13 +14,29 @@ import (
 // order of the actions is the order the reference plans them, and the store applies them in that
 // order (closings first, then reports).
 func PlanFusion(input FusionPlanInput, tr *Translator) FusionPlan {
-	gid, aid := input.Garde.ID, input.Absorbe.ID
 	rows := func(table string) ([]FusionRow, []FusionRow) {
 		t := input.Rows[table]
 		return t.Garde, t.Absorbe
 	}
-	actions := []FusionAction{}
+	actions := fusionPlanTables(rows, input, tr)
+	actions = append(actions, fusionPlanUniqueTables(rows, input, tr)...)
+	actions = append(actions, fusionPlanIdTables(rows)...)
+	counts, conflicts := fusionPlanCounts(actions)
+	return FusionPlan{
+		GardeID: input.Garde.ID, AbsorbeID: input.Absorbe.ID,
+		Actions:    actions,
+		AliasToAdd: fusionPlanAliases(rows, input),
+		Category:   fusionTakeoverCategory(input),
+		Counts:     counts,
+		Conflicts:  conflicts,
+	}
+}
 
+// fusionPlanTables plans the versioned tables and the kept-wins ones, in the order the reference
+// plans them: identities, facts, trust, relations, group memberships, topics, rules to follow, the
+// owner's style and notes.
+func fusionPlanTables(rows func(string) ([]FusionRow, []FusionRow), input FusionPlanInput, tr *Translator) []FusionAction {
+	actions := []FusionAction{}
 	g, a := rows("identite")
 	actions = append(actions, fusionPlanVersioned("identite", "personne_id", g, a, //nolint:misspell // table name, shared with Python
 		func(r FusionRow) [2]string {
@@ -29,29 +45,13 @@ func PlanFusion(input FusionPlanInput, tr *Translator) FusionPlan {
 		func(r FusionRow) string { return fusionText(r.Type) + " " + fusionText(r.Value) }, tr)...)
 
 	g, a = rows("fait_personne")
-	gardeByAttribute := map[string]*string{}
-	for i := range g {
-		if fusionCurrent(g[i]) && g[i].Attribute != nil {
-			value := fusionText(g[i].Value)
-			gardeByAttribute[*g[i].Attribute] = &value
-		}
-	}
-	actions = append(actions, fusionPlanVersioned("fait_personne", "personne_id", g, a, //nolint:misspell // table name, shared with Python
-		func(r FusionRow) string { return fusionText(r.Attribute) },
-		func(r FusionRow) string {
-			kept := ""
-			if value, ok := gardeByAttribute[fusionText(r.Attribute)]; ok && value != nil {
-				kept = *value
-			}
-			return tr.T("msg.fusion.fact_kept", StringParam("attribut", fusionText(r.Attribute)), //nolint:misspell // internal message key
-				StringParam("valeur", fusionText(r.Value)), StringParam("garde", kept))
-		}, tr)...)
+	actions = append(actions, fusionPlanFacts(g, a, tr)...)
 
 	g, a = rows("confiance")
 	actions = append(actions, fusionPlanConfiance(g, a, tr)...)
 
 	g, a = rows("relation")
-	actions = append(actions, fusionPlanRelation(gid, aid, g, a, tr)...)
+	actions = append(actions, fusionPlanRelation(input.Garde.ID, input.Absorbe.ID, g, a, tr)...)
 
 	g, a = rows("groupe_membre")
 	actions = append(actions, fusionPlanVersioned("groupe_membre", "personne_id", g, a, //nolint:misspell // table name, shared with Python
@@ -71,8 +71,36 @@ func PlanFusion(input FusionPlanInput, tr *Translator) FusionPlan {
 	g, a = rows("note")
 	actions = append(actions, fusionPlanVersioned("note", "objet_id", g, a, //nolint:misspell // table name, shared with Python
 		func(r FusionRow) string { return strings.TrimSpace(fusionText(r.Text)) }, nil, tr)...)
+	return actions
+}
 
-	g, a = rows("rule_target")
+// fusionPlanFacts plans the person facts: the kept's current value of an attribute wins, every
+// other fact is reported with the kept value in its reason.
+func fusionPlanFacts(kept, absorbed []FusionRow, tr *Translator) []FusionAction {
+	gardeByAttribute := map[string]*string{}
+	for i := range kept {
+		if fusionCurrent(kept[i]) && kept[i].Attribute != nil {
+			value := fusionText(kept[i].Value)
+			gardeByAttribute[*kept[i].Attribute] = &value
+		}
+	}
+	return fusionPlanVersioned("fait_personne", "personne_id", kept, absorbed, //nolint:misspell // table name, shared with Python
+		func(r FusionRow) string { return fusionText(r.Attribute) },
+		func(r FusionRow) string {
+			carried := ""
+			if value, ok := gardeByAttribute[fusionText(r.Attribute)]; ok && value != nil {
+				carried = *value
+			}
+			return tr.T("msg.fusion.fact_kept", StringParam("attribut", fusionText(r.Attribute)), //nolint:misspell // internal message key
+				StringParam("valeur", fusionText(r.Value)), StringParam("garde", carried))
+		}, tr)
+}
+
+// fusionPlanUniqueTables plans the tables where one row wins: the exact duplicate is left alone,
+// the rest is reported. Rule modes take the kept one's place when the absorbed holds the mode.
+func fusionPlanUniqueTables(rows func(string) ([]FusionRow, []FusionRow), input FusionPlanInput, tr *Translator) []FusionAction {
+	actions := []FusionAction{}
+	g, a := rows("rule_target")
 	actions = append(actions, fusionPlanUnique("rule_target", "personne_id", g, a, //nolint:misspell // table name, shared with Python
 		func(r FusionRow) int64 { return fusionID(r.RuleID) },
 		tr.T("msg.fusion.rule_attached"))...) //nolint:misspell // internal message key
@@ -106,8 +134,12 @@ func PlanFusion(input FusionPlanInput, tr *Translator) FusionPlan {
 			return [3]string{fusionText(r.System), fusionText(r.Type), fusionText(r.Value)}
 		},
 		tr.T("msg.fusion.link_exists"))...) //nolint:misspell // internal message key
+	return actions
+}
 
-	// The tables where only the ids count: every absorbed row is reported as it stands.
+// fusionPlanIdTables reports every absorbed row of the tables where only the ids count, in id order.
+func fusionPlanIdTables(rows func(string) ([]FusionRow, []FusionRow)) []FusionAction {
+	actions := []FusionAction{}
 	for _, pair := range []struct{ table, column string }{
 		{"canal_membre", "personne_id"}, {"message", "auteur_personne_id"},
 		{"message_destinataire", "personne_id"}, {"evenement", "organisateur_id"},
@@ -120,8 +152,13 @@ func PlanFusion(input FusionPlanInput, tr *Translator) FusionPlan {
 		}
 	}
 
-	// The absorbed name and slug become aliases of the kept one (origin import), unless already
-	// carried by one of the two or brought by the absorbed itself.
+	return actions
+}
+
+// fusionPlanAliases gives the absorbed name and slug to the kept one as aliases (origin import),
+// unless one of the two already carries that normalized value.
+func fusionPlanAliases(rows func(string) ([]FusionRow, []FusionRow), input FusionPlanInput) []FusionNewAlias {
+	g, a := rows("personne_alias")
 	held := map[string]bool{}
 	for _, r := range append(append([]FusionRow{}, g...), a...) {
 		if r.Normalized != nil {
@@ -137,14 +174,22 @@ func PlanFusion(input FusionPlanInput, tr *Translator) FusionPlan {
 			alias = append(alias, FusionNewAlias{Alias: text, Normalized: normalized, Origin: "import"}) //nolint:misspell // stored origin, shared with Python
 		}
 	}
+	return alias
+}
 
-	var category *string
+// fusionTakeoverCategory is the category the absorbed brings when the kept one holds none.
+func fusionTakeoverCategory(input FusionPlanInput) *string {
 	keptHasCategory := input.Garde.Category != nil && *input.Garde.Category != ""
 	absorbedHasCategory := input.Absorbe.Category != nil && *input.Absorbe.Category != ""
 	if !keptHasCategory && absorbedHasCategory {
-		category = input.Absorbe.Category
+		return input.Absorbe.Category
 	}
+	return nil
+}
 
+// fusionPlanCounts counts the actions per table and column, and keeps the conflicts: every action
+// that is not a report.
+func fusionPlanCounts(actions []FusionAction) (OrderedObject, []FusionAction) {
 	counts := NewOrderedObject()
 	conflicts := []FusionAction{}
 	for _, x := range actions {
@@ -163,8 +208,7 @@ func PlanFusion(input FusionPlanInput, tr *Translator) FusionPlan {
 			conflicts = append(conflicts, x)
 		}
 	}
-	return FusionPlan{GardeID: gid, AbsorbeID: aid, Actions: actions, AliasToAdd: alias,
-		Category: category, Counts: counts, Conflicts: conflicts}
+	return counts, conflicts
 }
 
 // fusionPlanVersioned is `_planifier_versionnee`: the history of the absorbed is reported; a

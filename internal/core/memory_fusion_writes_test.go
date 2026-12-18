@@ -470,6 +470,26 @@ func TestPlanFusionKeepsTheCategoryAlreadyHeld(t *testing.T) {
 	}
 }
 
+func TestPlanFusionAliasAlreadyCarriedIsNotAdded(t *testing.T) {
+	tr := fusionTestTranslator(t)
+	input := FusionPlanInput{
+		Garde:   FusionMergePerson{ID: 1, Slug: "kept", Name: "Kept Person"},
+		Absorbe: FusionMergePerson{ID: 2, Slug: "gone", Name: "Gone Person"},
+		Rows: map[string]FusionTableRows{
+			"personne_alias": {
+				Garde: []FusionRow{
+					fusionPlanRow(51, func(r *FusionRow) { r.Normalized = fusionTextPtr("gone person") }),
+					fusionPlanRow(52, func(r *FusionRow) { r.Normalized = fusionTextPtr("gone") }),
+				},
+			},
+		},
+	}
+	// The absorbed name and slug already exist as aliases: neither is added again.
+	if plan := PlanFusion(input, tr); len(plan.AliasToAdd) != 0 {
+		t.Fatalf("no alias to add: %v", plan.AliasToAdd)
+	}
+}
+
 func TestFusionRegroupKeepsTheStoredShape(t *testing.T) {
 	history := "historique"
 	reason := "merge"
