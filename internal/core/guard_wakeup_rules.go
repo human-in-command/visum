@@ -124,7 +124,7 @@ type WakeupMessage struct {
 	Owner           bool
 	Answered        bool
 	Urgency         string
-	AutoMandate     bool
+	AutoMandate     bool // covered by an automatic mandate AND the follow level wakes (visum#432, as assistant/collecte.py)
 	Incoming        bool
 	ToScope         bool
 	MentionsOwner   *bool

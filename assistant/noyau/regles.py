@@ -1163,6 +1163,13 @@ def rythme_retient(rythme, maintenant):
     return ecoule.total_seconds() < rythme["minutes"] * 60
 
 
+def couverture_reveil(couvert, sujets_a_qualifier, reveille):
+    """(couvert, sujets à qualifier) retenus pour le réveil `canal_auto` d'un message (pur, visum#432) : un mandat
+    automatique ne réveille pas un message dont le niveau de suivi ne réveille pas (`mute`, `watch`, `checkpoint` sauf
+    mention du titulaire, voir `suivi.reveille`). Rien à retenir alors : ni couverture, ni sujet à qualifier."""
+    return (couvert, sujets_a_qualifier) if reveille else (False, [])
+
+
 def motif_message(m):
     """Motif de réveil d'un message d'autrui (hors chat de notes), ou None (pur) : canal_auto > urgent > message_entrant >
     sujet_a_cadrer."""

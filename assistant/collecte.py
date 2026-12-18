@@ -1213,6 +1213,8 @@ def _enregistrer_message(con, lot, m, canal_id, canal_type, now, amorce, infos, 
             {"type": canal_type}, {"adresses_titulaire": lot.get("adresses_titulaire") or (),
                                    "groupe_suivi": candidat})
     couvert, a_qualifier = couverture_mandat_auto(con, lot, canal_id, canal_type, pid, sujet_pressenti=sujet_id)
+    # visum#432 : un mandat auto ne lève `canal_auto` que si le niveau de suivi réveille (`candidat`, mention comprise)
+    couvert, a_qualifier = regles.couverture_reveil(couvert, a_qualifier, candidat)
     infos.append({
         "id": mid, "canal_id": canal_id, "canal_type": canal_type, "urgence": urgence, "recu_le": m["recu_le"],
         "de_titulaire": False, "nature": nature, "message_entrant": entrant,
