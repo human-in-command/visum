@@ -197,27 +197,27 @@ func (d *DB) insertTracedOnConn(ctx context.Context, c *sql.Conn, table, by stri
 }
 
 // updateTracedOnConn is depot.modifier on an open transaction: the columns that really change, each leaving one
-// journal line.
+// journal line; it answers the changed fields, in the order they were given.
 func (d *DB) updateTracedOnConn(ctx context.Context, c *sql.Conn, table string, lineID int64, by string,
-	paroleID int64, changes ...Field) error {
+	paroleID int64, changes ...Field) ([]Field, error) {
 	before, err := oneRow(ctx, c, fmt.Sprintf("SELECT * FROM %s WHERE id=?", table), lineID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if before == nil {
-		return fmt.Errorf("%w: %s #%d", ErrRowNotFound, table, lineID)
+		return nil, fmt.Errorf("%w: %s #%d", ErrRowNotFound, table, lineID)
 	}
 	changed := []Field{}
 	for _, f := range changes {
 		if err := checkIdentifier(f.Name); err != nil {
-			return err
+			return nil, err
 		}
 		if !sameValue(before[f.Name], f.Value) {
 			changed = append(changed, f)
 		}
 	}
 	if len(changed) == 0 {
-		return nil
+		return nil, nil
 	}
 	sets := make([]string, 0, len(changed))
 	args := make([]any, 0, len(changed)+1)
@@ -227,14 +227,14 @@ func (d *DB) updateTracedOnConn(ctx context.Context, c *sql.Conn, table string, 
 	}
 	if _, err := c.ExecContext(ctx, fmt.Sprintf("UPDATE %s SET %s WHERE id=?", table, strings.Join(sets, ",")),
 		append(args, lineID)...); err != nil {
-		return fmt.Errorf("update %s #%d: %w", table, lineID, err)
+		return nil, fmt.Errorf("update %s #%d: %w", table, lineID, err)
 	}
 	for _, f := range changed {
 		if err := d.historizeOnConn(ctx, c, table, lineID, f.Name, before[f.Name], f.Value, by, paroleID); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return changed, nil
 }
 
 // MandateApproval is the approval behind an owner decision on a mandate: its id (0 for none) and, when it comes
@@ -277,8 +277,9 @@ func (d *DB) activateOnConn(ctx context.Context, c *sql.Conn, mandateID int64, b
 		approval.ID, now); err != nil {
 		return 0, err
 	}
-	return outside, d.updateTracedOnConn(ctx, c, "mandat", mandateID, by, approval.ID,
+	_, err = d.updateTracedOnConn(ctx, c, "mandat", mandateID, by, approval.ID,
 		Field{Name: "parole_id", Value: approval.ID}, Field{Name: "actif_du", Value: now})
+	return outside, err
 }
 
 // MandateLineRow is one resolved matrix line to write.

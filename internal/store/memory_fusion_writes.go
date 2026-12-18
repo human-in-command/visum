@@ -446,12 +446,12 @@ func (d *DB) MergePerson(ctx context.Context, in MergePersonInput, tr *core.Tran
 			return err
 		}
 		if plan.Category != nil {
-			if err := d.updateTracedOnConn(ctx, c, "personne", in.GardeID, in.By, 0,
+			if _, err := d.updateTracedOnConn(ctx, c, "personne", in.GardeID, in.By, 0,
 				Field{Name: "categorie", Value: *plan.Category}); err != nil {
 				return err
 			}
 		}
-		if err := d.updateTracedOnConn(ctx, c, "personne", in.AbsorbeID, in.By, 0,
+		if _, err := d.updateTracedOnConn(ctx, c, "personne", in.AbsorbeID, in.By, 0,
 			Field{Name: "archive_le", Value: in.Now}); err != nil {
 			return err
 		}

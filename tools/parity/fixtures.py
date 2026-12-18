@@ -497,6 +497,10 @@ def _populated_rows(w):
     w("historique", table_nom="personne", ligne_id=priya, champ="identite_rattachee",
       apres="graph:compte_id", le=at(days=-10), par="assistant")
 
+    # A repository, for `topic repo`: its name carries punctuation, so the comparison key
+    # (`cle_depot`) differs from the stored name.
+    w("depot", nom="Fixture/Repo-Example")
+
     # A merge that already happened, for `person merge-preview`: `Fixture Gone` was absorbed by
     # `Fixture Keeper`. The rows tell the story: the gone identifier moved to the kept one, the
     # gone fact closed (the kept one held the attribute) and moved, the gone name and slug became

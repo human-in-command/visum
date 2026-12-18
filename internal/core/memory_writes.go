@@ -20,6 +20,10 @@ var TrustLevels = []string{"a_qualifier", "moyenne", "haute"}
 // FactSources are the stored sources of a person fact (`fait_personne.source`, the `--source` choices).
 var FactSources = []string{"dit_titulaire", "referentiel", "observe", "deduit", "suppose"}
 
+// TopicRepoSources are the stored sources of a topic-repository link (`sujet_depot.source`, the
+// `--source` choices of `topic repo`): the reference data, the owner's statement, the assumption.
+var TopicRepoSources = []string{"referentiel", "dit_titulaire", "suppose"}
+
 // AliasOrigins are the stored origins of a person alias (`personne_alias.origine`, the `--origin` choices).
 var AliasOrigins = []string{"dictee", "annuaire", "signature", "correction_titulaire", "import"}
 

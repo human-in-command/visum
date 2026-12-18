@@ -1,6 +1,6 @@
-// The native read-only memory commands over topics, cases and groups, and the contact
-// inventory (issue #401): `person inventory`, `topic list`, `case list|show` and
-// `group list|show`. Write verbs stay with Python.
+// The native memory commands over topics, cases and groups, and the contact inventory (issue
+// #401): `person inventory`, `topic list`, `case list|show` and `group list|show`. The topic
+// writes are native since #419 (write_memory_topic.go); the case and group writes stay with Python.
 package main
 
 import (
@@ -213,8 +213,8 @@ func topicGroupDecl() groupDecl {
 			}},
 			native: topicListVerb,
 		},
-		"repo": {internal: "sujet depot"}, //nolint:misspell // internal command name, translated at the boundary
-		"set":  {internal: "sujet poser"}, //nolint:misspell // internal command name, translated at the boundary
+		"repo": {internal: "sujet depot", decl: topicRepoDecl(), native: topicRepoVerb}, //nolint:misspell // internal command name, translated at the boundary
+		"set":  {internal: "sujet poser", decl: topicSetDecl(), native: topicSetVerb},   //nolint:misspell // internal command name, translated at the boundary
 	}
 	return groupDecl{object: "topic", verbs: verbs, order: sortedVerbs(verbs)}
 }
