@@ -553,9 +553,9 @@ _EPIC_3 = (
     _write("case-link-unknown-case-v41_populated", ("case", "link", "99", "tracker", "x"), "v41_populated", 5,
            "native Go (#419): a case that is not there is refused (not_found)"),
     _write("case-unlink-missing-v41_populated",
-           ("case", "unlink", "1", "--approval", "oral, fixture"), "v41_populated", 5,
+           ("case", "unlink", "99", "--approval", "oral, fixture"), "v41_populated", 5,
            "native Go (#419): a link that is not there is refused (not_found)"),
-    _write("case-unlink-order-v41_populated", ("case", "unlink", "1", "--approval", " "), "v41_populated", 5,
+    _write("case-unlink-order-v41_populated", ("case", "unlink", "99", "--approval", " "), "v41_populated", 5,
            "native Go (#419): the link is read before the approval gate: a missing link is refused even on a "
            "blank approval"),
     _write("case-unlink-nonnumeric-fresh", ("case", "unlink", "abc"), "fresh", 2,
@@ -601,6 +601,25 @@ _EPIC_3 = (
     _write("group-member-unknown-person-v41_populated",
            ("group", "member", "fx-delivery", "--person", "99"), "v41_populated", 5,
            "native Go (#419): a person that is not there is refused (person_not_found)"),
+    # Issue #423 (Epic 3): the missing parity scenarios. A link stated by the owner is conserved
+    # against a weaker source (`topic repo`), an existing case link is removed on approval
+    # (`case unlink` success), a real change in a group a mode uses is refused without approval
+    # (`group member`), and the alias table lines of an absorbed person move to the kept person
+    # (`person merge`).
+    _write("topic-repo-protected-v41_populated",
+           ("topic", "repo", "fx-recruiting", "Fixture/Repo-Example"), "v41_populated", 0,
+           "native Go (#419): a link stated by the owner is conserved against a weaker source; "
+           "no approval is needed for a non-stated source"),
+    _write("case-unlink-success-v41_populated",
+           ("case", "unlink", "1", "--approval", "oral, fixture"), "v41_populated", 0,
+           "native Go (#419): an existing case link is removed on the owner's approval"),
+    _write("group-member-refused-no-approval-v41_populated",
+           ("group", "member", "fx-guard", "--person", "3"), "v41_populated", 3,
+           "native Go (#419): a real change in a group a mode uses needs the owner's approval "
+           "(parole_absente)"),
+    _write("person-merge-alias-v41_populated",
+           ("person", "merge", "4", "2"), "v41_populated", 0,
+           "native Go (#419): the alias table lines of the absorbed person move to the kept person"),
 )
 
 SCENARIOS = SCENARIOS + _EPIC_3

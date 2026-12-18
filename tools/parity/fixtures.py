@@ -273,6 +273,9 @@ def _populated_rows(w):
     group = w("groupe", slug="fx-delivery", nom="Fixture delivery team")
     for person in (claire, daniel):
         w("groupe_membre", groupe_id=group, personne_id=person, valide_du=at(days=-60))
+    # A group used by a mode rule, for `group member` refusal without approval.
+    guard_group = w("groupe", slug="fx-guard", nom="Fixture guarded group")
+    w("regle_mode", groupe_id=guard_group, envoi="auto", marque="marquee")
 
     approvals = [w("parole", canal_fil=0, canal_msg=n, auteur="titulaire (notes)", dite_le=at(days=-n),
                    citation=quote, statut_verif="verifiee", verifiee_le=at(days=-n), source="notes",
@@ -298,6 +301,10 @@ def _populated_rows(w):
     w("dossier_personne", dossier_id=case, personne_id=camille, role="client")
     w("note", objet_table="personne", objet_id=camille, texte="Prefers mails to chats.", auteur="titulaire",
       source="notes", valide_du=at(days=-30))
+
+    # An external link on the fixture case, for `case unlink` success.
+    w("lien", objet_table="dossier", objet_id=case, systeme="tracker", type="ticket", valeur="fx-issue-1",
+      libelle="Fixture issue")
 
     def channel(account, space, type_, ref, title, tool):
         return w("canal", systeme="gmail" if account == gmail else "m365", type=type_, ref_externe=ref, titre=title,
@@ -500,6 +507,10 @@ def _populated_rows(w):
     # A repository, for `topic repo`: its name carries punctuation, so the comparison key
     # (`cle_depot`) differs from the stored name.
     w("depot", nom="Fixture/Repo-Example")
+
+    # A link stated by the owner on the fixture repository, for `topic repo` protection:
+    # an owner-stated link is conserved against a weaker source, no approval needed.
+    w("sujet_depot", sujet_id=3, depot_id=1, source="dit_titulaire", parole_id=1, valide_du=FIXED_NOW)
 
     # A merge that already happened, for `person merge-preview`: `Fixture Gone` was absorbed by
     # `Fixture Keeper`. The rows tell the story: the gone identifier moved to the kept one, the
