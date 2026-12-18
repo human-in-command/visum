@@ -1410,7 +1410,7 @@
   "msg.m365_connecteur.team_channel_page_unreadable": "canal d'équipe {channel} (page {page}) : {error} — arrêté aux {n} message(s) déjà lus",
   "msg.m365_connecteur.team_channel_reread_failed": "{mark} {channel} (canal d'équipe, relecture échouée, curseur inchangé) : {error}",
   "msg.m365_connecteur.team_channels_list_failed": "{mark} {team} (canaux d'équipe illisibles) : {error}",
-  "msg.m365_connecteur.team_channels_throttled_429": "canaux d'équipe mis en pause sur HTTP 429 ({read} canal(aux) lu(s), {remaining} reporté(s) à la passe suivante)",
+  "msg.m365_connecteur.team_channels_throttled_429": "canaux d'équipe mis en pause sur HTTP 429 ({read} canal(aux) lu(s), {remaining} canal(aux) reporté(s) pour cette équipe, {equipes} équipe(s) non atteinte(s))",
   "msg.m365_connecteur.team_channels_truncated": "liste des équipes/canaux Teams tronquée à {pages} pages",
   "msg.m365_connecteur.team_channels_unreadable_403_404": "{n} canal(aux) d'équipe illisible(s) (403/404), ignoré(s)",
   "msg.m365_connexion.microsoft_refused": "refus Microsoft : {detail}",

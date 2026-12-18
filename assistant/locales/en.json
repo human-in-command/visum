@@ -1410,7 +1410,7 @@
   "msg.m365_connecteur.team_channel_page_unreadable": "team channel {channel} (page {page}): {error} — stopped at {n} message(s) already read",
   "msg.m365_connecteur.team_channel_reread_failed": "{mark} {channel} (team channel, re-read failed, cursor unchanged): {error}",
   "msg.m365_connecteur.team_channels_list_failed": "{mark} {team} (team channels unreadable): {error}",
-  "msg.m365_connecteur.team_channels_throttled_429": "team channels paused on HTTP 429 ({read} channel(s) read, {remaining} deferred to next pass)",
+  "msg.m365_connecteur.team_channels_throttled_429": "team channels paused on HTTP 429 ({read} channel(s) read, {remaining} channel(s) deferred for this team, {equipes} team(s) not reached)",
   "msg.m365_connecteur.team_channels_truncated": "Teams joined teams/channels list truncated at {pages} pages",
   "msg.m365_connecteur.team_channels_unreadable_403_404": "{n} team channel(s) unreadable (403/404), skipped",
   "msg.m365_connexion.microsoft_refused": "refused by Microsoft: {detail}",

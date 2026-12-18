@@ -986,17 +986,65 @@ def _lire_reponses_canal(team_id, channel_id, message_id, apres_iso=None, top=50
     return brut
 
 
+def _attente_canaux_equipe_apres_429(retry_after_s, intervalle_min):
+    """Seconds to wait before the next team channel sweep after a 429-interrupted one (pure): the `Retry-After`
+    asked by Graph when known, else `intervalle_min` minutes. 0 when neither (no pause)."""
+    if retry_after_s is not None:
+        attente = int(retry_after_s)
+        if attente < retry_after_s:
+            attente += 1
+        return max(0, attente)
+    return int(intervalle_min or 0) * 60
+
+
+def _iso_apres_s(instant_iso, secondes):
+    """ISO UTC `secondes` after `instant_iso` (pure)."""
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(analyse.epoch(instant_iso) + secondes))
+
+
+def _equipes_a_partir_de(equipes, reprise_depuis):
+    """Team list rotated so the team interrupted by a 429 (`reprise_depuis`, its id) comes first: its deferred
+    channels are read before the others on the next sweep (pure). Unknown id: order unchanged."""
+    if not reprise_depuis:
+        return equipes
+    for idx, equipe in enumerate(equipes):
+        if equipe.get("id") == reprise_depuis:
+            return equipes[idx:] + equipes[:idx]
+    return equipes
+
+
+def _nb_canaux_reports(canaux_eq, idx_c, illisibles, tid):
+    """Exact number of the team's channels not yet read when the sweep stopped at `idx_c` (pure): channels
+    without an id and those already marked 403/404 are not deferred."""
+    n = 0
+    for j in range(idx_c, len(canaux_eq)):
+        cid = (canaux_eq[j] or {}).get("id")
+        if cid and analyse.ref_canal_equipe(tid, cid) not in illisibles:
+            n += 1
+    return n
+
+
 def _collecter_canaux_equipe(curseurs, options, identite, sortie):
     """Read-only collection of Teams team channels (standard, private, shared) from `/me/joinedTeams`.
     - Per-channel cursor in `curseurs["canaux_equipe"]["{team_id}/{channel_id}"] = [date_raw, msg_id]`.
     - First pass bounded to `jours_canaux_equipe` days (default 14).
     - 403/404 skipped and counted in warnings; 5xx/network recorded with `MARQUE_ILLISIBLE` (health).
     - HTTP 429 yields the rest of the pass cleanly without failing collection; partial cursors are kept,
-      and if the initial pass is interrupted, `canaux_equipe_incomplet` keeps seeding active on next pass."""
+      and if the initial pass is interrupted, `canaux_equipe_incomplet` keeps seeding active on next pass.
+    - After a 429-interrupted sweep, `canaux_equipe_pause_jusqu_a` holds the next sweep back (the `Retry-After`
+      when known, else `canaux_equipe_intervalle_min` minutes) and `canaux_equipe_reprise_depuis` (the team
+      interrupted) is swept first, so deferred channels are read within a bounded number of sweeps; the warning
+      counts deferred channels exactly for the teams listed, teams not reached are counted separately."""
     maintenant_iso = options.get("maintenant_iso") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     initiale = ("canaux_equipe" not in curseurs) or bool(curseurs.get("canaux_equipe_incomplet"))
     intervalle_min = int(options.get("canaux_equipe_intervalle_min") or 0)
-    if intervalle_min > 0 and not initiale and not options.get("forcer_canaux_equipe"):
+    forcer = bool(options.get("forcer_canaux_equipe"))
+    pause_jusqu_a = curseurs.get("canaux_equipe_pause_jusqu_a")
+    if pause_jusqu_a and not forcer and analyse.epoch(maintenant_iso) < analyse.epoch(pause_jusqu_a):
+        sortie["curseurs"]["canaux_equipe"] = dict(curseurs.get("canaux_equipe") or {})
+        sortie["curseurs"]["canaux_equipe_le"] = curseurs.get("canaux_equipe_le")
+        return initiale
+    if intervalle_min > 0 and not initiale and not forcer:
         dernier_le = curseurs.get("canaux_equipe_le")
         if dernier_le and (analyse.epoch(maintenant_iso) - analyse.epoch(dernier_le)) < intervalle_min * 60:
             sortie["curseurs"]["canaux_equipe"] = dict(curseurs.get("canaux_equipe") or {})
@@ -1008,42 +1056,52 @@ def _collecter_canaux_equipe(curseurs, options, identite, sortie):
     jours = int(options.get("jours_canaux_equipe", JOURS_CANAUX_EQUIPE_DEFAUT))
     fenetre_init = analyse.il_y_a_jours(jours, maintenant_iso)
 
-    def _ceder_429(lus, restants):
+    def _ceder_429(lus, restants, equipes_manquantes, retry_after_s=None, equipe_reprise=None):
+        attente = _attente_canaux_equipe_apres_429(retry_after_s, intervalle_min)
         sortie["avertissements"].append(
-            i18n.t("msg.m365_connecteur.team_channels_throttled_429", read=lus, remaining=restants))
+            i18n.t("msg.m365_connecteur.team_channels_throttled_429",
+                   read=lus, remaining=restants, equipes=equipes_manquantes))
         sortie["curseurs"]["canaux_equipe"] = nouveaux
+        sortie["curseurs"]["canaux_equipe_pause_jusqu_a"] = (
+            _iso_apres_s(maintenant_iso, attente) if attente > 0 else None)
+        if equipe_reprise:
+            sortie["curseurs"]["canaux_equipe_reprise_depuis"] = equipe_reprise
         if initiale:
             sortie["curseurs"]["canaux_equipe_incomplet"] = True
         return initiale
 
     if graph.STATS["par_statut"].get(429):
-        return _ceder_429(0, "?")
+        return _ceder_429(0, "?", "?", retry_after_s=graph.STATS.get("retry_after_max") or None)
     try:
         equipes, tronque_eq = graph.pages("/me/joinedTeams", PAGES_EQUIPES_MAX)
     except graph.ErreurGraph as e:
         if e.statut == 429:
-            return _ceder_429(0, "?")
+            return _ceder_429(0, "?", "?", retry_after_s=getattr(e, "retry_after", None))
         raise
     if tronque_eq:
         sortie["avertissements"].append(
             i18n.t("msg.m365_connecteur.team_channels_truncated", pages=PAGES_EQUIPES_MAX))
+    equipes = _equipes_a_partir_de(equipes, curseurs.get("canaux_equipe_reprise_depuis"))
 
     illisibles_403_404 = set()
-    canaux_lus, canaux_restants, interrompu_429 = 0, 0, False
+    canaux_lus, interrompu_429 = 0, False
+    restants, equipes_manquantes, retry_after_429, equipe_reprise = 0, 0, None, None
     for idx_eq, equipe in enumerate(equipes):
         tid = equipe.get("id")
         if not tid:
             continue
+        equipe_reprise = tid
         if graph.STATS["par_statut"].get(429):
             interrompu_429 = True
-            canaux_restants += len(equipes) - idx_eq
+            restants, equipes_manquantes = "?", len(equipes) - idx_eq
             break
         try:
             canaux_eq, tronque_c = graph.pages("/teams/%s/channels" % graph.quoter(tid), PAGES_CANAUX_EQUIPE_MAX)
         except graph.ErreurGraph as e:
             if e.statut == 429:
                 interrompu_429 = True
-                canaux_restants += len(equipes) - idx_eq
+                restants, equipes_manquantes = "?", len(equipes) - idx_eq
+                retry_after_429 = getattr(e, "retry_after", None)
                 break
             if e.statut in (403, 404):
                 illisibles_403_404.add(tid)
@@ -1060,7 +1118,8 @@ def _collecter_canaux_equipe(curseurs, options, identite, sortie):
                 continue
             if graph.STATS["par_statut"].get(429):
                 interrompu_429 = True
-                canaux_restants += (len(canaux_eq) - idx_c) + max(0, len(equipes) - idx_eq - 1)
+                restants = _nb_canaux_reports(canaux_eq, idx_c, illisibles_403_404, tid)
+                equipes_manquantes = max(0, len(equipes) - idx_eq - 1)
                 break
             canal_ref = analyse.ref_canal_equipe(tid, cid)
             cur = cur_canaux.get(canal_ref)
@@ -1071,7 +1130,9 @@ def _collecter_canaux_equipe(curseurs, options, identite, sortie):
             except graph.ErreurGraph as e:
                 if e.statut == 429:
                     interrompu_429 = True
-                    canaux_restants += (len(canaux_eq) - idx_c) + max(0, len(equipes) - idx_eq - 1)
+                    restants = _nb_canaux_reports(canaux_eq, idx_c, illisibles_403_404, tid)
+                    equipes_manquantes = max(0, len(equipes) - idx_eq - 1)
+                    retry_after_429 = getattr(e, "retry_after", None)
                     break
                 if e.statut in (403, 404):
                     illisibles_403_404.add(canal_ref)
@@ -1098,6 +1159,7 @@ def _collecter_canaux_equipe(curseurs, options, identite, sortie):
                 except graph.ErreurGraph as e:
                     if e.statut == 429:
                         interrompu_429, canal_echoue = True, True
+                        retry_after_429 = getattr(e, "retry_after", None)
                         break
                     if e.statut in (403, 404):
                         illisibles_403_404.add(canal_ref)
@@ -1111,7 +1173,8 @@ def _collecter_canaux_equipe(curseurs, options, identite, sortie):
                 reponses_par_parent.append((mid, reps))
             if canal_echoue:
                 if interrompu_429:
-                    canaux_restants += (len(canaux_eq) - idx_c) + max(0, len(equipes) - idx_eq - 1)
+                    restants = _nb_canaux_reports(canaux_eq, idx_c, illisibles_403_404, tid)
+                    equipes_manquantes = max(0, len(equipes) - idx_eq - 1)
                     break
                 continue
             msgs = []
@@ -1140,10 +1203,13 @@ def _collecter_canaux_equipe(curseurs, options, identite, sortie):
         sortie["avertissements"].append(
             i18n.t("msg.m365_connecteur.team_channels_unreadable_403_404", n=len(illisibles_403_404)))
     if interrompu_429:
-        return _ceder_429(canaux_lus, canaux_restants or "?")
+        return _ceder_429(canaux_lus, restants, equipes_manquantes,
+                          retry_after_s=retry_after_429, equipe_reprise=equipe_reprise)
     sortie["curseurs"]["canaux_equipe"] = nouveaux
     sortie["curseurs"]["canaux_equipe_le"] = maintenant_iso
     sortie["curseurs"].pop("canaux_equipe_incomplet", None)
+    sortie["curseurs"]["canaux_equipe_pause_jusqu_a"] = None
+    sortie["curseurs"]["canaux_equipe_reprise_depuis"] = None
     return initiale
 
 
@@ -1211,11 +1277,13 @@ def collecter(curseurs, options=None):
     options = options or {}
     identite = moi()
     sortie = {"canaux": [], "messages": [], "evenements": [], "avertissements": [], "reactions": [],
-              "curseurs": {"v": 1, "mails_vus": curseurs.get("mails_vus"),
+               "curseurs": {"v": 1, "mails_vus": curseurs.get("mails_vus"),
                            "mails_reprise": curseurs.get("mails_reprise"),
                            "mails_indesirables": curseurs.get("mails_indesirables"), "chats": curseurs.get("chats"),
                            "canaux_equipe": curseurs.get("canaux_equipe"),
                            "canaux_equipe_le": curseurs.get("canaux_equipe_le"),
+                           "canaux_equipe_pause_jusqu_a": curseurs.get("canaux_equipe_pause_jusqu_a"),
+                           "canaux_equipe_reprise_depuis": curseurs.get("canaux_equipe_reprise_depuis"),
                            "agenda": curseurs.get("agenda"), "notes": curseurs.get("notes"),
                            "limites_signalees": list(curseurs.get("limites_signalees") or [])},
               "sections_initiales": [], "sections_en_echec": []}
