@@ -4,6 +4,7 @@
 package core
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -97,8 +98,8 @@ func TestPhoneRefusalRendersTheCatalogueMessage(t *testing.T) {
 		if err == nil {
 			t.Fatalf("%q must be refused", c.input)
 		}
-		refusal, ok := PhoneRefusalFailure(err, c.input, "", tr).(*AppError)
-		if !ok {
+		var refusal *AppError
+		if !errors.As(PhoneRefusalFailure(err, c.input, "", tr), &refusal) {
 			t.Fatalf("%q: the refusal is an application error: %v", c.input, err)
 		}
 		if refusal.Code != c.code || refusal.Reason != c.reason {
@@ -110,8 +111,8 @@ func TestPhoneRefusalRendersTheCatalogueMessage(t *testing.T) {
 	if err == nil {
 		t.Fatal("a short national number must be refused")
 	}
-	refusal, ok := PhoneRefusalFailure(err, "0123", "33", tr).(*AppError)
-	if !ok {
+	var refusal *AppError
+	if !errors.As(PhoneRefusalFailure(err, "0123", "33", tr), &refusal) {
 		t.Fatalf("the national refusal: %v", err)
 	}
 	if refusal.Reason != "unusable national phone number '0123' for country code +33 (short codes and ambiguous numbers are refused)" {

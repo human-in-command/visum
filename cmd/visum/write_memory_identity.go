@@ -23,7 +23,7 @@ func identityAddDecl() commandDecl {
 	}
 }
 
-// identityAddVerb answers `person identity-add` (`identite_ajouter`).
+// identityAddVerb answers `person identity-add`.
 func identityAddVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	person, code, ok := resolveWritePerson(native, v.pos(0), internal, wantJSON, stdout, stderr)
 	if !ok {
@@ -97,7 +97,7 @@ func identityChoices(native nativeRead, internal string, refs []string, wantJSON
 	return choices, 0, true
 }
 
-// identityConfirmVerb answers `person identity-confirm` (`identite_confirmer`).
+// identityConfirmVerb answers `person identity-confirm`.
 func identityConfirmVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	refs := identityRefs(v)
 	choices, code, ok := identityChoices(native, internal, refs, wantJSON, stdout, stderr)
@@ -122,7 +122,7 @@ func identityConfirmVerb(native nativeRead, v *leafValues, internal string, want
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// identityUnlinkVerb answers `person identity-unlink` (`identite_retirer`).
+// identityUnlinkVerb answers `person identity-unlink`.
 func identityUnlinkVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	refs := identityRefs(v)
 	choices, code, ok := identityChoices(native, internal, refs, wantJSON, stdout, stderr)
