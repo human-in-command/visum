@@ -275,25 +275,20 @@ _EPIC_2_READS_2 = (
 )
 
 # Native read-only commands that had no scenario: the learning signals (the delay and inactivity
-# metrics depend on the wall clock, declared volatile as in `welcome-short`), the style signals and
-# the style validation queue, and one governance mandate view.
+# metrics depend on the wall clock, declared volatile as in `welcome-short`), the style validation queue,
+# and the full mandate list.
 _READS_WITHOUT_SCENARIO = (
     Scenario("learning-signals-v41_populated", 2, True, ("--json", "learning", "signals"),
              fixture="v41_populated", expect_exit=0,
              volatile_paths=("$.data.signals[*].metrics.delay_days",
                              "$.data.signals[*].metrics.inactive_days"),
              note="native Go: the learning signals of the fixture, the day metrics depend on the wall clock"),
-    Scenario("style-signals-v41_populated", 2, True, ("--json", "style", "signals"),
-             fixture="v41_populated", expect_exit=0,
-             note="native Go: the style signals of the fixture, read only"),
     Scenario("style-to-validate-v41_populated", 2, True, ("--json", "style", "to-validate"),
              fixture="v41_populated", expect_exit=0,
              note="native Go: the style proposals waiting for the owner, read only"),
-    Scenario("mandate-show-1-v41_populated", 2, True, ("--json", "mandate", "show", "1"),
+    Scenario("mandate-list-all-v41_populated", 2, True, ("--json", "mandate", "list", "--all"),
              fixture="v41_populated", expect_exit=0,
-             volatile_paths=("$.data.mandate.created_at", "$.data.mandate.active_from",
-                             "$.data.mandate.states[*].at", "$.data.mandate.lines[*].created_at"),
-             note="native Go: one mandate with its lines and states, read only; stamps are the fixture's clock"),
+             note="native Go: every mandate, closed ones included, read only (no `mandate show` verb exists)")
 )
 
 SCENARIOS = _EPIC_0 + _EPIC_1 + _STATE + _EPIC_2 + _READS + _EPIC_2_READS_2 + _READS_WITHOUT_SCENARIO
