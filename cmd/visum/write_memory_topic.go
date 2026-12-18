@@ -87,9 +87,9 @@ func topicRepoVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	if !ok {
 		return code
 	}
-	rank := 1
+	rank := int64(1)
 	if value := int64OptPtr(v, "rang"); value != nil { //nolint:misspell // internal dest name
-		rank = int(*value)
+		rank = *value
 	}
 	result, err := native.db.TopicRepoSet(context.Background(), store.TopicRepoSetInput{
 		TopicRef: v.pos(0), RepoRef: v.pos(1), Rank: rank, Reason: textOptPtr(v, "raison"), //nolint:misspell // internal dest names
@@ -116,7 +116,7 @@ func topicRepoVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 		fld("depot", core.StringValue(result.RepoName)),  //nolint:misspell // internal key, translated at the boundary
 	}
 	if !result.Conserved {
-		fields = append(fields, fld("rang", core.IntValue(int64(result.Rank)))) //nolint:misspell // internal key, translated at the boundary
+		fields = append(fields, fld("rang", core.IntValue(result.Rank))) //nolint:misspell // internal key, translated at the boundary
 	}
 	outcome := "inchange" //nolint:misspell // stored outcome, shared with Python
 	if result.Wrote {

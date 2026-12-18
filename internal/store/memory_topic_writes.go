@@ -151,7 +151,7 @@ func (d *DB) topicCreateOnConn(ctx context.Context, c *sql.Conn, in TopicSetInpu
 type TopicRepoSetInput struct {
 	TopicRef string
 	RepoRef  string
-	Rank     int
+	Rank     int64
 	Reason   *string
 	Source   string
 	ParoleID int64
@@ -165,7 +165,7 @@ type TopicRepoSetInput struct {
 type TopicRepoSetResult struct {
 	TopicSlug string
 	RepoName  string
-	Rank      int
+	Rank      int64
 	Conserved bool
 	Wrote     bool
 }
@@ -212,7 +212,7 @@ func (d *DB) TopicRepoSet(ctx context.Context, in TopicRepoSetInput) (TopicRepoS
 		}
 		_, cree, err := d.versionOnConn(ctx, c, "sujet_depot",
 			[]Field{{Name: "sujet_id", Value: sujetID}, {Name: "depot_id", Value: repoID}},
-			[]Field{{Name: "rang", Value: int64(rang)}, {Name: "raison", Value: optionalText(raison)},
+			[]Field{{Name: "rang", Value: rang}, {Name: "raison", Value: optionalText(raison)},
 				{Name: "source", Value: source}, {Name: "parole_id", Value: nullInt64(in.ParoleID)}},
 			in.Now, in.By, in.ParoleID)
 		if err != nil {
