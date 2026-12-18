@@ -419,12 +419,12 @@ func runGroupAnswers(argv []string, req request, prog0 string, stdout, stderr io
 
 func groupAnswerDecl() groupDecl {
 	verbs := map[string]verbDecl{
-		"add": {internal: "groupe ajouter"}, //nolint:misspell // internal command name, translated at the boundary
+		"add": {internal: "groupe ajouter", decl: groupAddDecl(), native: groupAddVerb}, //nolint:misspell // internal command name, translated at the boundary
 		"list": {
 			internal: "groupe lister", //nolint:misspell // internal command name, translated at the boundary
 			native:   groupListVerb,
 		},
-		"member": {internal: "groupe membre"}, //nolint:misspell // internal command name, translated at the boundary
+		"member": {internal: "groupe membre", decl: groupMemberDecl(), native: groupMemberVerb}, //nolint:misspell // internal command name, translated at the boundary
 		"show": {
 			internal: "groupe voir", //nolint:misspell // internal command name, translated at the boundary
 			decl:     commandDecl{positionals: []posDecl{{name: "ref", required: true}}},
@@ -468,36 +468,7 @@ func groupShowVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 		}
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	obj := core.NewOrderedObject(
-		fld("id", core.IntValue(profile.ID)),
-		fld("slug", core.StringValue(profile.Slug)),
-		fld("nom", core.StringValue(profile.Name)), //nolint:misspell // internal key, translated at the boundary
-	)
-	members := make([]core.Value, len(profile.Members))
-	for i, member := range profile.Members {
-		members[i] = objectOf(
-			fld("id", core.IntValue(member.ID)),
-			fld("slug", core.StringValue(member.Slug)),
-			fld("nom", core.StringValue(member.Name)),      //nolint:misspell // internal key, translated at the boundary
-			fld("depuis", nullableTextValue(member.Since)), //nolint:misspell // internal key, translated at the boundary
-		)
-	}
-	obj.Set("membres", core.ListValue(members)) //nolint:misspell // internal key, translated at the boundary
-	mandates := make([]core.Value, len(profile.Mandates))
-	for i, usage := range profile.Mandates {
-		mandates[i] = objectOf(
-			fld("mandat", int64PtrValue(usage.Mandate)),  //nolint:misspell // internal key, translated at the boundary
-			fld("titre", nullableTextValue(usage.Title)), //nolint:misspell // internal key, translated at the boundary
-			fld("etat", nullableTextValue(usage.State)),  //nolint:misspell // internal key, translated at the boundary
-			fld("envoi", core.StringValue(usage.Send)),   //nolint:misspell // internal key, translated at the boundary
-		)
-	}
-	obj.Set("mandats", core.ListValue(mandates)) //nolint:misspell // internal key, translated at the boundary
-	ruleIDs := make([]core.Value, len(profile.Rules))
-	for i, id := range profile.Rules {
-		ruleIDs[i] = core.IntValue(id)
-	}
-	obj.Set("regles", core.ListValue(ruleIDs)) //nolint:misspell // internal key, translated at the boundary
+	obj := groupCardObject(profile)
 	if len(profile.Trace) > 0 {
 		trace := make([]core.Value, len(profile.Trace))
 		for i, line := range profile.Trace {

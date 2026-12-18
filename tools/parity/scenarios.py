@@ -564,6 +564,43 @@ _EPIC_3 = (
     _write("case-unlink-no-approval-fresh", ("case", "unlink", "1"), "fresh", 2,
            "native Go (#419): the owner's approval is required by the parser, before any database is opened",
            schema=False),
+    # The group writes: `group add` and `group member` on the fixture group (its slug is
+    # `fx-delivery`, its members Claire and Daniel; its archived neighbour is the absorbed person
+    # of the merge fixtures). The approval path needs a group a mode or a mandate uses; the
+    # fixture has none, so it is covered by the store unit tests.
+    _write("group-add-fresh", ("group", "add", "Fixture team"), "fresh", 0,
+           "native Go (#419): a new group, its slug from its name, the card answered"),
+    _write("group-add-members-v41_populated",
+           ("group", "add", "Fixture  team", "--person", "3"), "v41_populated", 0,
+           "native Go (#419): the name compressed, the person joined at birth"),
+    _write("group-add-empty-fresh", ("group", "add", ""), "fresh", 2,
+           "native Go (#419): an empty name is refused before any write"),
+    _write("group-add-taken-v41_populated", ("group", "add", "Fx delivery"), "v41_populated", 6,
+           "native Go (#419): a group whose slug is there is refused (state_conflict)"),
+    _write("group-add-unknown-person-v41_populated",
+           ("group", "add", "Fixture team", "--person", "99"), "v41_populated", 5,
+           "native Go (#419): a person that is not there is refused (person_not_found)"),
+    _write("group-add-archived-person-v41_populated",
+           ("group", "add", "Fixture team", "--person", "9"), "v41_populated", 5,
+           "native Go (#419): an archived person is not there for a group"),
+    _write("group-member-add-v41_populated", ("group", "member", "fx-delivery", "--person", "3"),
+           "v41_populated", 0,
+           "native Go (#419): a person joins the fixture group, the card answers"),
+    _write("group-member-remove-v41_populated",
+           ("group", "member", "fx-delivery", "--person", "2", "--remove"), "v41_populated", 0,
+           "native Go (#419): a member is taken out, the membership line closed"),
+    _write("group-member-noop-v41_populated", ("group", "member", "fx-delivery", "--person", "2"),
+           "v41_populated", 0,
+           "native Go (#419): a member asked again changes nothing"),
+    _write("group-member-unknown-group-v41_populated", ("group", "member", "nope", "--person", "3"),
+           "v41_populated", 5,
+           "native Go (#419): a group that is not there is refused (not_found)"),
+    _write("group-member-missing-person-v41_populated", ("group", "member", "fx-delivery"), "v41_populated", 2,
+           "native Go (#419): the person is required by the parser, before any database is opened",
+           schema=False),
+    _write("group-member-unknown-person-v41_populated",
+           ("group", "member", "fx-delivery", "--person", "99"), "v41_populated", 5,
+           "native Go (#419): a person that is not there is refused (person_not_found)"),
 )
 
 SCENARIOS = SCENARIOS + _EPIC_3

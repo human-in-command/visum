@@ -139,6 +139,57 @@ func (d *DB) GroupList(ctx context.Context, loc *time.Location) (GroupListResult
 	return result, nil
 }
 
+// groupUsagesOnConn reads the mode-matrix lines about a group (`services_groupe.usages`): the
+// system ones, those of active mandates, and of proposed ones.
+func groupUsagesOnConn(ctx context.Context, c *sql.Conn, groupID int64, nowISO string) ([]GroupUsageLine, error) {
+	usageRows, err := rowMap(ctx, c,
+		"SELECT r.mandat_id, m.titre, m.etat, r.envoi FROM regle_mode r LEFT JOIN mandat m ON m.id=r.mandat_id "+
+			"WHERE r.groupe_id=? AND (r.mandat_id IS NULL OR (m.etat IN ('actif','propose') AND (m.expire_le IS NULL OR m.expire_le>?))) ORDER BY r.id",
+		groupID, nowISO)
+	if err != nil {
+		return nil, err
+	}
+	usages := []GroupUsageLine{}
+	for _, row := range usageRows {
+		usages = append(usages, GroupUsageLine{
+			Mandate: intPtr(row, "mandat_id"), Title: textPtr(row, "titre"),
+			State: textPtr(row, "etat"), Send: rowString(row, "envoi"),
+		})
+	}
+	return usages, nil
+}
+
+// groupCardOnConn reads the card of a group (`services_groupe._fiche`): its members, the mandates
+// and the rules that use it, by the injected now.
+func groupCardOnConn(ctx context.Context, c *sql.Conn, group map[string]any, nowISO string,
+	loc *time.Location) (GroupProfile, error) {
+	gid := mustInt(group, "id")
+	profile := GroupProfile{
+		ID: gid, Slug: rowString(group, "slug"), Name: rowString(group, "nom"),
+		Members: []GroupMemberLine{}, Mandates: []GroupUsageLine{}, Rules: []int64{},
+	}
+	members, err := groupMembersOnConn(ctx, c, gid, loc)
+	if err != nil {
+		return GroupProfile{}, err
+	}
+	profile.Members = members
+	profile.Mandates, err = groupUsagesOnConn(ctx, c, gid, nowISO)
+	if err != nil {
+		return GroupProfile{}, err
+	}
+	ruleRows, err := rowMap(ctx, c,
+		"SELECT DISTINCT r.id FROM rule r JOIN rule_target t ON t.rule_id=r.id "+
+			"WHERE t.groupe_id=? AND r.retiree_le IS NULL AND (r.fin_le IS NULL OR r.fin_le>?) ORDER BY r.id",
+		gid, nowISO)
+	if err != nil {
+		return GroupProfile{}, err
+	}
+	for _, row := range ruleRows {
+		profile.Rules = append(profile.Rules, mustInt(row, "id"))
+	}
+	return profile, nil
+}
+
 // GroupShow is `group show` (groupe cmd_voir). nowISO is the injected « now » that decides
 // which mandates and rules still count.
 func (d *DB) GroupShow(ctx context.Context, ref string, nowISO string, loc *time.Location) (GroupProfile, error) {
@@ -148,43 +199,14 @@ func (d *DB) GroupShow(ctx context.Context, ref string, nowISO string, loc *time
 		if err != nil {
 			return err
 		}
-		gid := mustInt(group, "id")
-		profile = GroupProfile{
-			ID: gid, Slug: rowString(group, "slug"), Name: rowString(group, "nom"),
-			Members: []GroupMemberLine{}, Mandates: []GroupUsageLine{}, Rules: []int64{},
-		}
-		members, err := groupMembersOnConn(ctx, c, gid, loc)
+		profile, err = groupCardOnConn(ctx, c, group, nowISO, loc)
 		if err != nil {
 			return err
-		}
-		profile.Members = members
-		usageRows, err := rowMap(ctx, c,
-			"SELECT r.mandat_id, m.titre, m.etat, r.envoi FROM regle_mode r LEFT JOIN mandat m ON m.id=r.mandat_id "+
-				"WHERE r.groupe_id=? AND (r.mandat_id IS NULL OR (m.etat IN ('actif','propose') AND (m.expire_le IS NULL OR m.expire_le>?))) ORDER BY r.id",
-			gid, nowISO)
-		if err != nil {
-			return err
-		}
-		for _, row := range usageRows {
-			profile.Mandates = append(profile.Mandates, GroupUsageLine{
-				Mandate: intPtr(row, "mandat_id"), Title: textPtr(row, "titre"),
-				State: textPtr(row, "etat"), Send: rowString(row, "envoi"),
-			})
-		}
-		ruleRows, err := rowMap(ctx, c,
-			"SELECT DISTINCT r.id FROM rule r JOIN rule_target t ON t.rule_id=r.id "+
-				"WHERE t.groupe_id=? AND r.retiree_le IS NULL AND (r.fin_le IS NULL OR r.fin_le>?) ORDER BY r.id",
-			gid, nowISO)
-		if err != nil {
-			return err
-		}
-		for _, row := range ruleRows {
-			profile.Rules = append(profile.Rules, mustInt(row, "id"))
 		}
 		traceRows, err := rowMap(ctx, c,
 			"SELECT h.le, pe.nom AS personne, CASE WHEN h.apres IS NULL THEN 1 ELSE 0 END AS retire, h.par "+
 				"FROM historique h JOIN groupe_membre gm ON gm.id=h.ligne_id JOIN personne pe ON pe.id=gm.personne_id "+
-				"WHERE h.table_nom='groupe_membre' AND h.champ='membre' AND gm.groupe_id=? ORDER BY h.id", gid)
+				"WHERE h.table_nom='groupe_membre' AND h.champ='membre' AND gm.groupe_id=? ORDER BY h.id", profile.ID)
 		if err != nil {
 			return err
 		}
