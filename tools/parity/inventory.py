@@ -5,10 +5,11 @@ Generated from the code: the Python CLI declarations (``assistant.cli``) and the
 delegates it to the Python implementation, and whether a scenario of
 ``tools/parity/scenarios.py`` covers it (enabled or not).
 
-Go nativity is reported at the object (first word) level, as decided by the ``runArgs`` pre-router
-in ``cmd/visum/main.go``: objects listed in its command switch are served by a native Go handler,
-every other command line is handed unchanged to the Python implementation (``delegateToPython``).
-Sub-command refinements inside a native object are not split in this first report.
+Go nativity is reported at the command level: an object listed in the ``runArgs`` pre-router of
+``cmd/visum/main.go`` is served by a native Go handler, but individual verbs within that object
+may still be handed to Python (``decl.native == nil`` in ``runGroup``, or explicit
+``pythonDelegate`` calls in custom runners such as ``wakeup`` or ``checkpoint``). Commands whose
+object is not in the pre-router are always delegated.
 
 Report only: printing the inventory never fails on missing coverage. Standard library only.
 """
@@ -40,6 +41,98 @@ def go_native_objects(path=_MAIN_GO):
     objects.discard("version")
     objects.discard("help")
     return objects
+
+
+# Commands (English word tuples) that are delegated to Python even though their object is served
+# natively by Go. A tuple matches a command when it is a prefix of the command's mots:
+# ``("agenda", "block")`` covers ``agenda bloc lier``; ``("agenda", "blocks")`` does not match
+# (``blocks`` != ``block``) and stays native. Entries of length 2 match two-word commands and any
+# longer command starting with those two words; entries of length 3 match three-word commands
+# (sub-groups such as ``wakeup pace set``).
+DELEGATED_COMMANDS = {
+    # agenda: writes and sub-commands stay with Python
+    ("agenda", "block"),
+    ("agenda", "confirm"),
+    ("agenda", "create"),
+    ("agenda", "decision"),
+    ("agenda", "delete"),
+    ("agenda", "meeting"),
+    ("agenda", "modify"),
+    ("agenda", "reply"),
+    # message: writes and sender backfills stay with Python
+    ("message", "confirm"),
+    ("message", "refetch-source-class"),
+    ("message", "sender"),
+    ("message", "sender-backfill"),
+    ("message", "burst-backfill"),
+    ("message", "qualify"),
+    # channel: writes stay with Python
+    ("channel", "attach-members"),
+    ("channel", "set"),
+    ("channel", "make-reactive"),
+    # mail: every verb reads at the source connector
+    ("mail", "search"),
+    ("mail", "create"),
+    ("mail", "dedupe"),
+    ("mail", "thread"),
+    ("mail", "refetch-bodies"),
+    ("mail", "reply"),
+    ("mail", "forward"),
+    # learning: writes stay with Python
+    ("learning", "ignore"),
+    ("learning", "mark-done"),
+    ("learning", "postpone"),
+    ("learning", "reset"),
+    # checkpoint: close is a write
+    ("checkpoint", "close"),
+    # wakeup: show/close are writes; pace set/stop are writes
+    ("wakeup", "show"),
+    ("wakeup", "close"),
+    ("wakeup", "pace", "set"),
+    ("wakeup", "pace", "stop"),
+    # preflight: cancel/confirm/open are writes
+    ("preflight", "cancel"),
+    ("preflight", "confirm"),
+    ("preflight", "open"),
+    # proposal: decide is a write
+    ("proposal", "decide"),
+    # rule: writes stay with Python
+    ("rule", "add"),
+    ("rule", "attach"),
+    ("rule", "confirm"),
+    ("rule", "remove"),
+    # follow: writes stay with Python
+    ("follow", "remove"),
+    ("follow", "set"),
+    # style: writes stay with Python
+    ("style", "import"),
+    ("style", "refuse"),
+    ("style", "resolve"),
+    ("style", "seed"),
+    ("style", "validate"),
+    # delivery: resolve is a write
+    ("delivery", "resolve"),
+    # register: note is a write
+    ("register", "note"),
+    # repo: complete/qualify are writes
+    ("repo", "complete"),
+    ("repo", "qualify"),
+}
+
+
+def is_command_delegated(mots, native_objects):
+    """Whether one command (its English mots) is delegated to Python.
+
+    A command is delegated when its object is not in the Go pre-router, or when one of its word
+    prefixes is in ``DELEGATED_COMMANDS`` (verbs without a native Go handler inside a native
+    object).
+    """
+    if mots[0] not in native_objects:
+        return True
+    for i in range(2, len(mots) + 1):
+        if tuple(mots[:i]) in DELEGATED_COMMANDS:
+            return True
+    return False
 
 
 def python_commands():
@@ -76,7 +169,7 @@ def build_inventory():
         mots = c["mots"]
         covering = [s for s, words in zip(scenarios.SCENARIOS, scenario_words)
                     if len(words) >= len(mots) and words[:len(mots)] == mots]
-        c["go_native"] = c["objet"] in native
+        c["go_native"] = not is_command_delegated(mots, native)
         c["scenario_enabled"] = any(s.id in enabled for s in covering)
         c["scenario_disabled"] = any(s.id not in enabled for s in covering)
         c["covered"] = bool(covering)
@@ -103,8 +196,9 @@ def render_report(inventory):
         "  served natively by Go:       %d" % len(native),
         "  delegated to Python:         %d" % len(delegated),
         "",
-        "  (Go nativity is decided at the object / first-word level by the runArgs pre-router of "
-        "cmd/visum/main.go.)",
+        "  (Go nativity is decided per command: objects listed in the runArgs pre-router of "
+        "cmd/visum/main.go are served by a native Go handler, but individual verbs within a "
+        "native object may still be delegated to Python when they have no native handler.)",
         "",
         "Scenario coverage (tools/parity/scenarios.py)",
         "---------------------------------------------",

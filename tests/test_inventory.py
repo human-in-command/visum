@@ -45,10 +45,33 @@ class TestInventory(unittest.TestCase):
             # nativity is a boolean: native or delegated, never both / never neither.
             self.assertIsInstance(c["go_native"], bool)
 
-    def test_go_native_matches_the_object_in_the_run_args_switch(self):
+    def test_go_native_requires_a_native_object(self):
         native_objects = inventory.go_native_objects()
         for c in self.data:
-            self.assertEqual(c["go_native"], c["objet"] in native_objects)
+            if c["go_native"]:
+                self.assertIn(c["objet"], native_objects, c["nom_en"])
+
+    def test_delegated_verbs_inside_native_objects(self):
+        c = _entry(self.data, "agenda creer")
+        self.assertIsNotNone(c)
+        self.assertEqual(c["nom_en"], "agenda create")
+        self.assertTrue(c["objet"] in inventory.go_native_objects(), c["nom_en"])
+        self.assertFalse(c["go_native"], c["nom_en"])
+
+        c = _entry(self.data, "agenda lister")
+        self.assertIsNotNone(c)
+        self.assertEqual(c["nom_en"], "agenda list")
+        self.assertTrue(c["go_native"], c["nom_en"])
+
+        c = _entry(self.data, "reveil rythme lister")
+        self.assertIsNotNone(c)
+        self.assertEqual(c["nom_en"], "wakeup pace list")
+        self.assertTrue(c["go_native"], c["nom_en"])
+
+        c = _entry(self.data, "reveil rythme poser")
+        self.assertIsNotNone(c)
+        self.assertEqual(c["nom_en"], "wakeup pace set")
+        self.assertFalse(c["go_native"], c["nom_en"])
 
     def test_known_native_objects_are_native(self):
         native_objects = inventory.go_native_objects()
@@ -73,7 +96,7 @@ class TestInventory(unittest.TestCase):
         c = _entry(self.data, "agenda bloc lier")
         self.assertIsNotNone(c)
         self.assertEqual(c["nom_en"], "agenda block link")
-        self.assertTrue(c["go_native"])
+        self.assertFalse(c["go_native"])
         self.assertFalse(c["covered"])
 
     def test_delegated_commands_have_no_enabled_scenario(self):
