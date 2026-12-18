@@ -285,89 +285,6 @@ func (d *DB) FusionCounts(ctx context.Context, gardeID, absorbeID int64) (core.O
 	return out, err
 }
 
-// fusionApplyOnConn is `_appliquer`: the plan applied — the closings first (they free the unique
-// indexes), then the reports in batches of 400, then the new aliases, each traced.
-func (d *DB) fusionApplyOnConn(ctx context.Context, c *sql.Conn, plan core.FusionPlan, by, now string) error {
-	type groupKey struct{ table, column, action string }
-	groups := []groupKey{}
-	members := map[groupKey][]core.FusionAction{}
-	for _, x := range plan.Actions {
-		key := groupKey{x.Table, x.Column, x.Action}
-		if _, seen := members[key]; !seen {
-			groups = append(groups, key)
-		}
-		members[key] = append(members[key], x)
-	}
-	for _, key := range groups {
-		if key.action != "fermer" {
-			continue
-		}
-		if err := checkIdentifier(key.table); err != nil {
-			return err
-		}
-		if err := checkIdentifier(key.column); err != nil {
-			return err
-		}
-		for _, x := range members[key] {
-			if _, err := c.ExecContext(ctx,
-				fmt.Sprintf("UPDATE %s SET valide_au=? WHERE id=? AND valide_au IS NULL", key.table), now, x.ID); err != nil {
-				return fmt.Errorf("close %s #%d: %w", key.table, x.ID, err)
-			}
-			if err := d.historizeOnConn(ctx, c, key.table, x.ID, "valide_au", nil, now, by, 0); err != nil {
-				return err
-			}
-			why := "None"
-			if x.Reason != nil {
-				why = *x.Reason
-			}
-			if err := d.historizeOnConn(ctx, c, key.table, x.ID, "fermee_par", nil,
-				fmt.Sprintf("fusion #%d : %s", plan.AbsorbeID, why), by, 0); err != nil {
-				return err
-			}
-			if !x.Reste { // the closed version follows the kept one: its history stays readable there
-				if _, err := c.ExecContext(ctx,
-					fmt.Sprintf("UPDATE %s SET %s=? WHERE id=?", key.table, key.column), plan.GardeID, x.ID); err != nil {
-					return fmt.Errorf("move %s #%d: %w", key.table, x.ID, err)
-				}
-			}
-		}
-	}
-	for _, key := range groups {
-		if key.action != "reporter" {
-			continue
-		}
-		ids := make([]any, 0, len(members[key]))
-		for _, x := range members[key] {
-			ids = append(ids, x.ID)
-		}
-		if err := checkIdentifier(key.table); err != nil {
-			return err
-		}
-		if err := checkIdentifier(key.column); err != nil {
-			return err
-		}
-		for start := 0; start < len(ids); start += fusionBatch {
-			end := min(start+fusionBatch, len(ids))
-			placeholders := strings.TrimSuffix(strings.Repeat("?,", end-start), ",")
-			args := append([]any{plan.GardeID}, ids[start:end]...)
-			if _, err := c.ExecContext(ctx, fmt.Sprintf(
-				"UPDATE %s SET %s=? WHERE id IN (%s)", key.table, key.column, placeholders), args...); err != nil {
-				return fmt.Errorf("report %s rows: %w", key.table, err)
-			}
-		}
-	}
-	for _, alias := range plan.AliasToAdd {
-		if _, err := d.insertTracedOnConn(ctx, c, "personne_alias", by, 0, true,
-			Field{Name: "personne_id", Value: plan.GardeID},
-			Field{Name: "alias", Value: alias.Alias},
-			Field{Name: "alias_normalise", Value: alias.Normalized},
-			Field{Name: "origine", Value: alias.Origin}); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // MergePersonInput is one merge, both people already resolved exactly.
 type MergePersonInput struct {
 	GardeID   int64
@@ -420,16 +337,9 @@ func (d *DB) MergePerson(ctx context.Context, in MergePersonInput, tr *core.Tran
 		if err != nil {
 			return err
 		}
-		gardeRow, err := oneRow(ctx, c, "SELECT * FROM personne WHERE id=?", in.GardeID)
+		gardeRow, absorbeRow, err := fusionPeopleOnConn(ctx, c, in.GardeID, in.AbsorbeID)
 		if err != nil {
 			return err
-		}
-		absorbeRow, err := oneRow(ctx, c, "SELECT * FROM personne WHERE id=?", in.AbsorbeID)
-		if err != nil {
-			return err
-		}
-		if gardeRow == nil || absorbeRow == nil {
-			return fmt.Errorf("%w: merge people %d and %d", ErrPersonNotFound, in.GardeID, in.AbsorbeID)
 		}
 		plan := core.PlanFusion(core.FusionPlanInput{
 			Garde: core.FusionMergePerson{
@@ -445,51 +355,16 @@ func (d *DB) MergePerson(ctx context.Context, in MergePersonInput, tr *core.Tran
 		if err := d.fusionApplyOnConn(ctx, c, plan, in.By, in.Now); err != nil {
 			return err
 		}
-		if plan.Category != nil {
-			if _, err := d.updateTracedOnConn(ctx, c, "personne", in.GardeID, in.By, 0,
-				Field{Name: "categorie", Value: *plan.Category}); err != nil {
-				return err
-			}
-		}
-		if _, err := d.updateTracedOnConn(ctx, c, "personne", in.AbsorbeID, in.By, 0,
-			Field{Name: "archive_le", Value: in.Now}); err != nil {
-			return err
-		}
-		if _, err := c.ExecContext(ctx, "UPDATE personne SET fusionnee_dans_id=? WHERE id=?",
-			in.GardeID, in.AbsorbeID); err != nil {
-			return err
-		}
-		if err := d.historizeOnConn(ctx, c, "personne", in.AbsorbeID, "fusionnee_dans", nil,
-			in.GardeID, in.By, 0); err != nil {
+		if err := d.fusionArchiveOnConn(ctx, c, plan, in); err != nil {
 			return err
 		}
 		after, err := d.fusionCountsOnConn(ctx, c, in.GardeID, in.AbsorbeID)
 		if err != nil {
 			return err
 		}
-		var fusionID *int64
-		if !in.DryRun {
-			deplacements := core.NewOrderedObject(
-				core.Field{Key: "actions", Value: core.ObjectValue(core.FusionRegroup(plan.Actions))},
-				core.Field{Key: "alias_ajoutes", Value: fusionAliasListValue(plan.AliasToAdd)},  //nolint:misspell // internal key, stored as Python writes it
-				core.Field{Key: "categorie_reprise", Value: fusionCategoryValue(plan.Category)}, //nolint:misspell // internal key, stored as Python writes it
-				core.Field{Key: "comptes_avant", Value: core.ObjectValue(before)},               //nolint:misspell // internal key, stored as Python writes it
-				core.Field{Key: "comptes_apres", Value: core.ObjectValue(after)},                //nolint:misspell // internal key, stored as Python writes it
-			)
-			encoded, err := core.EncodeJSON(core.ObjectValue(deplacements), false)
-			if err != nil {
-				return err
-			}
-			id, err := d.insertTracedOnConn(ctx, c, "fusion_personne", in.By, 0, false,
-				Field{Name: "garde_id", Value: in.GardeID},
-				Field{Name: "absorbe_id", Value: in.AbsorbeID},
-				Field{Name: "par", Value: in.By},
-				Field{Name: "a_sec", Value: int64(0)},
-				Field{Name: "deplacements", Value: encoded})
-			if err != nil {
-				return err
-			}
-			fusionID = &id
+		fusionID, err := d.fusionRecordOnConn(ctx, c, in, plan, before, after)
+		if err != nil {
+			return err
 		}
 		out = MergePersonResult{
 			DryRun:   in.DryRun,

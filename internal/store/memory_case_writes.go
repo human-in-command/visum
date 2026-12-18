@@ -232,39 +232,46 @@ func (d *DB) CaseState(ctx context.Context, in CaseStateInput) (CaseStateResult,
 		if err := plan(c); err != nil {
 			return err
 		}
-		if out.Before != in.State {
-			reason := ""
-			if in.Reason != nil {
-				reason = *in.Reason
-			}
-			if err := d.AddStateOnConn(ctx, c, "dossier_etat", in.CaseID, in.State, in.By,
-				reason, in.ParoleID, in.Now); err != nil {
-				return err
-			}
-			closLe := any(nil)
-			if containsString(core.ClosedCaseStates, in.State) {
-				closLe = in.Now
-			}
-			if _, err := d.updateTracedOnConn(ctx, c, "dossier", in.CaseID, in.By, in.ParoleID,
-				Field{Name: "clos_le", Value: closLe}); err != nil {
-				return err
-			}
-		}
-		if in.Deadline != "" {
-			if _, err := d.updateTracedOnConn(ctx, c, "dossier", in.CaseID, in.By, in.ParoleID,
-				Field{Name: "echeance", Value: in.Deadline}); err != nil {
-				return err
-			}
-		}
-		for _, messageID := range out.Closed { // visum#28: the case's open messages close with it
-			if err := d.AddStateOnConn(ctx, c, "message_statut", messageID, "clos", in.By, out.Reason,
-				in.ParoleID, in.Now); err != nil {
-				return err
-			}
-		}
-		return nil
+		return d.caseStateWriteOnConn(ctx, c, in, &out)
 	})
 	return out, err
+}
+
+// caseStateWriteOnConn journals the state change and applies what the plan read: the close stamp
+// when the state closes, the deadline when it stands, and the cascade that closes the case's open
+// messages.
+func (d *DB) caseStateWriteOnConn(ctx context.Context, c *sql.Conn, in CaseStateInput, out *CaseStateResult) error {
+	if out.Before != in.State {
+		reason := ""
+		if in.Reason != nil {
+			reason = *in.Reason
+		}
+		if err := d.AddStateOnConn(ctx, c, "dossier_etat", in.CaseID, in.State, in.By,
+			reason, in.ParoleID, in.Now); err != nil {
+			return err
+		}
+		closLe := any(nil)
+		if containsString(core.ClosedCaseStates, in.State) {
+			closLe = in.Now
+		}
+		if _, err := d.updateTracedOnConn(ctx, c, "dossier", in.CaseID, in.By, in.ParoleID,
+			Field{Name: "clos_le", Value: closLe}); err != nil {
+			return err
+		}
+	}
+	if in.Deadline != "" {
+		if _, err := d.updateTracedOnConn(ctx, c, "dossier", in.CaseID, in.By, in.ParoleID,
+			Field{Name: "echeance", Value: in.Deadline}); err != nil {
+			return err
+		}
+	}
+	for _, messageID := range out.Closed { // visum#28: the case's open messages close with it
+		if err := d.AddStateOnConn(ctx, c, "message_statut", messageID, "clos", in.By, out.Reason,
+			in.ParoleID, in.Now); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // LinkInfo is one `lien` row as the unlink reads it.

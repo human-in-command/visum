@@ -126,13 +126,9 @@ func (d *DB) GroupMember(ctx context.Context, in GroupMemberInput) (GroupMemberR
 			return err
 		}
 		gid := mustInt(group, "id")
-		links := map[int64]int64{}
-		rows, err := rowMap(ctx, c, "SELECT id, personne_id FROM groupe_membre WHERE groupe_id=? AND valide_au IS NULL", gid)
+		links, err := groupLinksOnConn(ctx, c, gid)
 		if err != nil {
 			return err
-		}
-		for _, row := range rows {
-			links[mustInt(row, "personne_id")] = mustInt(row, "id")
 		}
 		members := make(map[int64]bool, len(links))
 		for personID := range links {
@@ -140,18 +136,8 @@ func (d *DB) GroupMember(ctx context.Context, in GroupMemberInput) (GroupMemberR
 		}
 		changes := core.GroupChanges(members, in.PeopleIDs, in.Remove)
 		for _, personID := range changes {
-			if in.Remove {
-				lienID := links[personID]
-				if err := d.CloseVersionOnConn(ctx, c, "groupe_membre", lienID, in.Now); err != nil {
-					return err
-				}
-				if err := d.historizeOnConn(ctx, c, "groupe_membre", lienID, "membre",
-					personID, nil, in.By, in.ParoleID); err != nil {
-					return err
-				}
-				continue
-			}
-			if err := d.groupMemberAddOnConn(ctx, c, gid, personID, in.ParoleID, in.By, in.Now); err != nil {
+			if err := d.groupMembershipOnConn(ctx, c, gid, links, personID, in.Remove,
+				in.ParoleID, in.By, in.Now); err != nil {
 				return err
 			}
 		}
@@ -163,6 +149,34 @@ func (d *DB) GroupMember(ctx context.Context, in GroupMemberInput) (GroupMemberR
 		return nil
 	})
 	return out, err
+}
+
+// groupLinksOnConn reads the current membership links of a group: person id to link id.
+func groupLinksOnConn(ctx context.Context, c *sql.Conn, groupID int64) (map[int64]int64, error) {
+	rows, err := rowMap(ctx, c,
+		"SELECT id, personne_id FROM groupe_membre WHERE groupe_id=? AND valide_au IS NULL", groupID)
+	if err != nil {
+		return nil, err
+	}
+	links := map[int64]int64{}
+	for _, row := range rows {
+		links[mustInt(row, "personne_id")] = mustInt(row, "id")
+	}
+	return links, nil
+}
+
+// groupMembershipOnConn applies one membership change: the line is closed and journaled when the
+// person leaves, joined and journaled when they arrive.
+func (d *DB) groupMembershipOnConn(ctx context.Context, c *sql.Conn, groupID int64, links map[int64]int64,
+	personID int64, remove bool, paroleID int64, by, now string) error {
+	if !remove {
+		return d.groupMemberAddOnConn(ctx, c, groupID, personID, paroleID, by, now)
+	}
+	lienID := links[personID]
+	if err := d.CloseVersionOnConn(ctx, c, "groupe_membre", lienID, now); err != nil {
+		return err
+	}
+	return d.historizeOnConn(ctx, c, "groupe_membre", lienID, "membre", personID, nil, by, paroleID)
 }
 
 // groupMemberAddOnConn joins one person to a group (`_ajouter_membre`): the current membership

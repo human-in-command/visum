@@ -55,65 +55,94 @@ type TopicSetResult struct {
 func (d *DB) TopicSet(ctx context.Context, in TopicSetInput) (TopicSetResult, error) {
 	var out TopicSetResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		var depotValue any
-		if in.Repo != nil && *in.Repo != "" {
-			row, err := oneRow(ctx, c, "SELECT id FROM depot WHERE nom=?", *in.Repo)
-			if err != nil {
-				return err
-			}
-			if row == nil {
-				return fmt.Errorf("%w: %s", ErrRepoUnknown, *in.Repo)
-			}
-			depotValue = mustInt(row, "id")
+		depotValue, err := topicRepoValueOnConn(ctx, c, in.Repo)
+		if err != nil {
+			return err
 		}
-		// The columns the reference considers, in its order; the absent ones are left out.
-		changes := []Field{}
-		if in.Caption != nil {
-			changes = append(changes, Field{Name: "libelle", Value: *in.Caption})
-		}
-		if in.Scope != nil {
-			changes = append(changes, Field{Name: "perimetre", Value: *in.Scope})
-		}
-		if in.Project != nil {
-			changes = append(changes, Field{Name: "projet_tracker", Value: *in.Project})
-		}
-		if in.Keywords != nil {
-			changes = append(changes, Field{Name: "mots_cles", Value: *in.Keywords})
-		}
-		if depotValue != nil {
-			changes = append(changes, Field{Name: "depot_id", Value: depotValue})
-		}
+		changes := topicSetChanges(in, depotValue)
 		existant, err := oneRow(ctx, c, "SELECT * FROM sujet WHERE slug=?", in.Slug)
 		if err != nil {
 			return err
 		}
 		if existant != nil {
-			id := mustInt(existant, "id")
-			out = TopicSetResult{ID: id, Slug: in.Slug, Modified: []string{}}
-			if len(changes) == 0 {
-				return nil
-			}
-			changed, err := d.updateTracedOnConn(ctx, c, "sujet", id, in.By, 0, changes...)
-			if err != nil {
-				return err
-			}
-			for _, field := range changed {
-				out.Modified = append(out.Modified, field.Name)
-			}
-			return nil
-		}
-		if in.Caption == nil || *in.Caption == "" {
-			return ErrTopicCaptionRequired
-		}
-		fields := append(append([]Field{}, changes...), Field{Name: "slug", Value: in.Slug})
-		id, err := d.insertTracedOnConn(ctx, c, "sujet", in.By, 0, true, fields...)
-		if err != nil {
+			out, err = d.topicUpdateOnConn(ctx, c, in, existant, changes)
 			return err
 		}
-		out = TopicSetResult{ID: id, Slug: in.Slug, Created: true}
-		return nil
+		out, err = d.topicCreateOnConn(ctx, c, in, changes)
+		return err
 	})
 	return out, err
+}
+
+// topicRepoValueOnConn resolves the repository of `--repo` by its exact name: its id, or nil when
+// the option never stood. An unknown name refuses (`ErrRepoUnknown`).
+func topicRepoValueOnConn(ctx context.Context, c *sql.Conn, repo *string) (any, error) {
+	if repo == nil || *repo == "" {
+		return nil, nil
+	}
+	row, err := oneRow(ctx, c, "SELECT id FROM depot WHERE nom=?", *repo)
+	if err != nil {
+		return nil, err
+	}
+	if row == nil {
+		return nil, fmt.Errorf("%w: %s", ErrRepoUnknown, *repo)
+	}
+	return mustInt(row, "id"), nil
+}
+
+// topicSetChanges lists the columns the reference considers, in its order; the absent ones are left
+// out, the resolved repository last.
+func topicSetChanges(in TopicSetInput, depotValue any) []Field {
+	changes := []Field{}
+	if in.Caption != nil {
+		changes = append(changes, Field{Name: "libelle", Value: *in.Caption})
+	}
+	if in.Scope != nil {
+		changes = append(changes, Field{Name: "perimetre", Value: *in.Scope})
+	}
+	if in.Project != nil {
+		changes = append(changes, Field{Name: "projet_tracker", Value: *in.Project})
+	}
+	if in.Keywords != nil {
+		changes = append(changes, Field{Name: "mots_cles", Value: *in.Keywords})
+	}
+	if depotValue != nil {
+		changes = append(changes, Field{Name: "depot_id", Value: depotValue})
+	}
+	return changes
+}
+
+// topicUpdateOnConn updates an existing topic with the given columns only, journaled; no column
+// given changes nothing.
+func (d *DB) topicUpdateOnConn(ctx context.Context, c *sql.Conn, in TopicSetInput,
+	existant map[string]any, changes []Field) (TopicSetResult, error) {
+	id := mustInt(existant, "id")
+	out := TopicSetResult{ID: id, Slug: in.Slug, Modified: []string{}}
+	if len(changes) == 0 {
+		return out, nil
+	}
+	changed, err := d.updateTracedOnConn(ctx, c, "sujet", id, in.By, 0, changes...)
+	if err != nil {
+		return out, err
+	}
+	for _, field := range changed {
+		out.Modified = append(out.Modified, field.Name)
+	}
+	return out, nil
+}
+
+// topicCreateOnConn inserts a new topic, traced; it needs a caption.
+func (d *DB) topicCreateOnConn(ctx context.Context, c *sql.Conn, in TopicSetInput,
+	changes []Field) (TopicSetResult, error) {
+	if in.Caption == nil || *in.Caption == "" {
+		return TopicSetResult{}, ErrTopicCaptionRequired
+	}
+	fields := append(append([]Field{}, changes...), Field{Name: "slug", Value: in.Slug})
+	id, err := d.insertTracedOnConn(ctx, c, "sujet", in.By, 0, true, fields...)
+	if err != nil {
+		return TopicSetResult{}, err
+	}
+	return TopicSetResult{ID: id, Slug: in.Slug, Created: true}, nil
 }
 
 // TopicRepoSetInput is one `topic repo` link: the references as written, the rank as given (0 when

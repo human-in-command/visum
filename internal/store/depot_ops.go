@@ -175,15 +175,9 @@ func (d *DB) versionOnConn(ctx context.Context, c *sql.Conn, table string, key [
 	if len(key) == 0 {
 		return 0, false, fmt.Errorf("version %s: an empty key names nothing", table)
 	}
-	var id int64
-	where := make([]string, 0, len(key))
-	args := make([]any, 0, len(key))
-	for _, f := range key {
-		if err := checkIdentifier(f.Name); err != nil {
-			return 0, false, err
-		}
-		where = append(where, f.Name+"=?")
-		args = append(args, f.Value)
+	where, args, err := versionKeyWhere(key)
+	if err != nil {
+		return 0, false, err
 	}
 	current, err := oneRow(ctx, c, fmt.Sprintf(
 		"SELECT * FROM %s WHERE %s AND valide_au IS NULL ORDER BY id DESC LIMIT 1",
@@ -191,30 +185,60 @@ func (d *DB) versionOnConn(ctx context.Context, c *sql.Conn, table string, key [
 	if err != nil {
 		return 0, false, err
 	}
-	if current != nil {
-		same := true
-		for _, f := range values {
-			if !sameValue(current[f.Name], f.Value) {
-				same = false
-				break
-			}
+	if current != nil && versionUnchanged(current, values) {
+		currentID, err := asInt64(current["id"])
+		if err != nil {
+			return 0, false, err
 		}
-		if same {
-			currentID, err := asInt64(current["id"])
-			if err != nil {
-				return 0, false, err
-			}
-			return currentID, false, nil
+		return currentID, false, nil
+	}
+	replaces, err := d.closeCurrentVersionOnConn(ctx, c, table, current, at)
+	if err != nil {
+		return 0, false, err
+	}
+	return d.insertVersionOnConn(ctx, c, table, key, values, at, by, paroleID, current, replaces)
+}
+
+// versionKeyWhere builds the key condition of the current-version read.
+func versionKeyWhere(key []Field) ([]string, []any, error) {
+	where := make([]string, 0, len(key))
+	args := make([]any, 0, len(key))
+	for _, f := range key {
+		if err := checkIdentifier(f.Name); err != nil {
+			return nil, nil, err
+		}
+		where = append(where, f.Name+"=?")
+		args = append(args, f.Value)
+	}
+	return where, args, nil
+}
+
+// versionUnchanged reports whether the current version already holds every given value.
+func versionUnchanged(current map[string]any, values []Field) bool {
+	for _, f := range values {
+		if !sameValue(current[f.Name], f.Value) {
+			return false
 		}
 	}
-	var replaces any
-	if current != nil {
-		if _, err := c.ExecContext(ctx, fmt.Sprintf("UPDATE %s SET valide_au=? WHERE id=?", table),
-			at, current["id"]); err != nil {
-			return 0, false, fmt.Errorf("close the current %s version: %w", table, err)
-		}
-		replaces = current["id"]
+	return true
+}
+
+// closeCurrentVersionOnConn closes the current version when there is one; it answers its id, or nil.
+func (d *DB) closeCurrentVersionOnConn(ctx context.Context, c *sql.Conn, table string,
+	current map[string]any, at string) (any, error) {
+	if current == nil {
+		return nil, nil
 	}
+	if _, err := c.ExecContext(ctx, fmt.Sprintf("UPDATE %s SET valide_au=? WHERE id=?", table),
+		at, current["id"]); err != nil {
+		return nil, fmt.Errorf("close the current %s version: %w", table, err)
+	}
+	return current["id"], nil
+}
+
+// insertVersionOnConn opens the new version of the line and journals every given value.
+func (d *DB) insertVersionOnConn(ctx context.Context, c *sql.Conn, table string, key, values []Field,
+	at, by string, paroleID int64, current map[string]any, replaces any) (int64, bool, error) {
 	all := append([]Field{}, key...)
 	all = append(all, values...)
 	all = append(all,
@@ -226,21 +250,12 @@ func (d *DB) versionOnConn(ctx context.Context, c *sql.Conn, table string, key [
 		return 0, false, err
 	}
 	if paroleID != 0 {
-		cols, err := tableColumns(ctx, c, table)
+		names, insertArgs, err = versionParoleColumn(ctx, c, table, names, insertArgs, paroleID)
 		if err != nil {
 			return 0, false, err
 		}
-		hasParole := false
-		for _, name := range names {
-			if name == "parole_id" {
-				hasParole = true
-			}
-		}
-		if !hasParole && containsString(cols, "parole_id") {
-			names = append(names, "parole_id")
-			insertArgs = append(insertArgs, paroleID)
-		}
 	}
+	var id int64
 	if _, err := c.ExecContext(ctx, fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)",
 		table, strings.Join(names, ","), placeHolders(len(names))), insertArgs...); err != nil {
 		return 0, false, fmt.Errorf("insert the new %s version: %w", table, err)
@@ -248,16 +263,46 @@ func (d *DB) versionOnConn(ctx context.Context, c *sql.Conn, table string, key [
 	if err := c.QueryRowContext(ctx, "SELECT last_insert_rowid()").Scan(&id); err != nil {
 		return 0, false, fmt.Errorf("read the id of the new %s version: %w", table, err)
 	}
+	if err := d.historizeVersionOnConn(ctx, c, table, id, values, by, paroleID, current); err != nil {
+		return 0, false, err
+	}
+	return id, true, nil
+}
+
+// versionParoleColumn adds the parole_id column when the table holds one and the given values do
+// not carry it.
+func versionParoleColumn(ctx context.Context, c *sql.Conn, table string, names []string, insertArgs []any,
+	paroleID int64) ([]string, []any, error) {
+	cols, err := tableColumns(ctx, c, table)
+	if err != nil {
+		return nil, nil, err
+	}
+	hasParole := false
+	for _, name := range names {
+		if name == "parole_id" {
+			hasParole = true
+		}
+	}
+	if !hasParole && containsString(cols, "parole_id") {
+		names = append(names, "parole_id")
+		insertArgs = append(insertArgs, paroleID)
+	}
+	return names, insertArgs, nil
+}
+
+// historizeVersionOnConn journals every given value against the version it came from.
+func (d *DB) historizeVersionOnConn(ctx context.Context, c *sql.Conn, table string, id int64,
+	values []Field, by string, paroleID int64, current map[string]any) error {
 	for _, f := range values {
 		var before any
 		if current != nil {
 			before = current[f.Name]
 		}
 		if err := d.historizeOnConn(ctx, c, table, id, f.Name, before, f.Value, by, paroleID); err != nil {
-			return 0, false, err
+			return err
 		}
 	}
-	return id, true, nil
+	return nil
 }
 
 // CloseVersion closes one version (valide_au) without opening a new one: a removal
