@@ -17,6 +17,10 @@ import (
 // (`liens.SYSTEMES_FIXES`).
 var FixedLinkSystems = []string{"bridge", "tracker", "forge", "web", "fichier"}
 
+// IntegratedConnectors are the connectors the registry delivers (`registre.INTEGRES`), sorted:
+// the systems a link may name beyond the fixed ones (`services_memoire.systemes_lien`).
+var IntegratedConnectors = []string{"demo", "gmail", "gmessages", "imap", "m365", "sms_gateway", "whatsapp"}
+
 // DefaultLinkTypes is the link type of a fixed system when none is given
 // (`liens.TYPE_DEFAUT`).
 var DefaultLinkTypes = map[string]string{

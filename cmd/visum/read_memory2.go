@@ -1,6 +1,7 @@
 // The native memory commands over topics, cases and groups, and the contact inventory (issue
 // #401): `person inventory`, `topic list`, `case list|show` and `group list|show`. The topic
-// writes are native since #419 (write_memory_topic.go); the case and group writes stay with Python.
+// writes are native since #419 (write_memory_topic.go) and the case writes since #419
+// (write_memory_case.go); the group writes stay with Python.
 package main
 
 import (
@@ -254,7 +255,7 @@ func runCase(argv []string, req request, prog0 string, stdout, stderr io.Writer)
 
 func caseGroupDecl() groupDecl {
 	verbs := map[string]verbDecl{
-		"link": {internal: "dossier lier"}, //nolint:misspell // internal command name, translated at the boundary
+		"link": {internal: "dossier lier", decl: caseLinkDecl(), native: caseLinkVerb}, //nolint:misspell // internal command name, translated at the boundary
 		"list": {
 			internal: "dossier lister", //nolint:misspell // internal command name, translated at the boundary
 			decl: commandDecl{options: []optDecl{
@@ -264,14 +265,14 @@ func caseGroupDecl() groupDecl {
 			}},
 			native: caseListVerb,
 		},
-		"open": {internal: "dossier ouvrir"}, //nolint:misspell // internal command name, translated at the boundary
+		"open": {internal: "dossier ouvrir", decl: caseOpenDecl(), native: caseOpenVerb}, //nolint:misspell // internal command name, translated at the boundary
 		"show": {
 			internal: "dossier voir", //nolint:misspell // internal command name, translated at the boundary
 			decl:     commandDecl{positionals: []posDecl{{name: "id", required: true}}},
 			native:   caseShowVerb,
 		},
-		"state":  {internal: "dossier etat"},   //nolint:misspell // internal command name, translated at the boundary
-		"unlink": {internal: "dossier delier"}, //nolint:misspell // internal command name, translated at the boundary
+		"state":  {internal: "dossier etat", decl: caseStateDecl(), native: caseStateVerb},     //nolint:misspell // internal command name, translated at the boundary
+		"unlink": {internal: "dossier delier", decl: caseUnlinkDecl(), native: caseUnlinkVerb}, //nolint:misspell // internal command name, translated at the boundary
 	}
 	return groupDecl{object: "case", verbs: verbs, order: sortedVerbs(verbs)}
 }

@@ -360,7 +360,8 @@ _EPIC_3 = (
     # Issue #419 (Epic 3, unit E3-3): the memory writes, native in Go. The fixtures carry what the
     # scenarios need: two records of one person (`person duplicates`, `person distinct`), one
     # identifier attached by name alone (`person identity-confirm|unlink`), one merge already done
-    # (`person merge-preview`) and one repository whose name carries punctuation (`topic repo`).
+    # (`person merge-preview`), one repository whose name carries punctuation (`topic repo`) and one
+    # case with a conversation (`case open --from-message`, `case state`).
     _write("person-add-fresh", ("person", "add", "Jean Test"), "fresh", 0,
            "native Go (#419): a person with its signature alias and its first trust level"),
     _write("person-add-categorized-fresh",
@@ -496,6 +497,73 @@ _EPIC_3 = (
            ("topic", "repo", "fx-budget", "Fixture/Repo-Example", "--source", "observed"), "fresh", 2,
            "native Go (#419): a source outside the routing list is refused by the parser, before any database "
            "is opened", schema=False),
+    # The case writes: `case open` with its burst, `case state` with its closure cascade, `case
+    # link` and `case unlink`. The fixture carries no link, so `case unlink` answers its refusal;
+    # the success path is covered by the store unit tests.
+    _write("case-open-fresh", ("case", "open", "Fixture new"), "fresh", 0,
+           "native Go (#419): a new case, open by default, its journal and opening state line"),
+    _write("case-open-full-v41_populated",
+           ("case", "open", "Fixture smoke", "--topic", "fx-budget", "--person", "3", "--deadline", "2026-12-31"),
+           "v41_populated", 0,
+           "native Go (#419): the case with its topic, its person and its deadline at 9h local"),
+    _write("case-open-empty-fresh", ("case", "open", ""), "fresh", 2,
+           "native Go (#419): an empty title is refused before any write"),
+    _write("case-open-bad-deadline-fresh", ("case", "open", "T", "--deadline", "bad"), "fresh", 2,
+           "native Go (#419): an unreadable deadline is refused before any write"),
+    _write("case-open-unknown-topic-v41_populated", ("case", "open", "T", "--topic", "nope"), "v41_populated", 5,
+           "native Go (#419): a topic that is not there is refused (topic_not_found)"),
+    _write("case-open-unknown-person-v41_populated", ("case", "open", "T", "--person", "99"), "v41_populated", 5,
+           "native Go (#419): a person that is not there is refused (person_not_found)"),
+    _write("case-open-from-message-v41_populated", ("case", "open", "From message", "--from-message", "1"),
+           "v41_populated", 0,
+           "native Go (#419): the case opens from the message and attaches the open burst of its conversation"),
+    _write("case-open-from-message-nonnumeric-v41_populated", ("case", "open", "T", "--from-message", "abc"),
+           "v41_populated", 2,
+           "native Go (#419): a message reference that is not a number is a usage error"),
+    _write("case-open-from-message-missing-v41_populated", ("case", "open", "T", "--from-message", "99"),
+           "v41_populated", 5,
+           "native Go (#419): a message that is not there is refused (message_not_found)"),
+    _write("case-open-state-invalid-fresh", ("case", "open", "T", "--state", "ninja"), "fresh", 2,
+           "native Go (#419): an unknown state is refused by the parser, before any database is opened",
+           schema=False),
+    _write("case-state-v41_populated",
+           ("case", "state", "1", "--state", "closed", "--reason", "fixture"), "v41_populated", 0,
+           "native Go (#419): the case closes, its open messages with it, the journal says why"),
+    _write("case-state-dry-run-v41_populated",
+           ("case", "state", "1", "--state", "closed", "--deadline", "2026-12-31", "--dry-run"),
+           "v41_populated", 0,
+           "native Go (#419): the same plan, nothing written"),
+    _write("case-state-unknown-v41_populated", ("case", "state", "99", "--state", "closed"), "v41_populated", 5,
+           "native Go (#419): a case that is not there is refused (not_found)"),
+    _write("case-state-nonnumeric-v41_populated", ("case", "state", "abc", "--state", "closed"), "v41_populated", 2,
+           "native Go (#419): a case reference that is not a number is a usage error"),
+    _write("case-state-missing-v41_populated", ("case", "state", "1"), "v41_populated", 2,
+           "native Go (#419): the new state is required by the parser, before any database is opened",
+           schema=False),
+    _write("case-link-v41_populated", ("case", "link", "1", "tracker", "fx-issue-1"), "v41_populated", 0,
+           "native Go (#419): a link to the issue tracker, its type the system default"),
+    _write("case-link-caption-v41_populated",
+           ("case", "link", "1", "tracker", "fx-issue-1", "--caption", "Issue one"), "v41_populated", 0,
+           "native Go (#419): the link with its label"),
+    _write("case-link-missing-fresh", ("case", "link"), "fresh", 2,
+           "native Go (#419): the three references are required by the parser, before any database is opened",
+           schema=False),
+    _write("case-link-unknown-system-v41_populated", ("case", "link", "1", "bogus", "x"), "v41_populated", 2,
+           "native Go (#419): an undocumented link system is refused, the documented ones cited"),
+    _write("case-link-unknown-case-v41_populated", ("case", "link", "99", "tracker", "x"), "v41_populated", 5,
+           "native Go (#419): a case that is not there is refused (not_found)"),
+    _write("case-unlink-missing-v41_populated",
+           ("case", "unlink", "1", "--approval", "oral, fixture"), "v41_populated", 5,
+           "native Go (#419): a link that is not there is refused (not_found)"),
+    _write("case-unlink-order-v41_populated", ("case", "unlink", "1", "--approval", " "), "v41_populated", 5,
+           "native Go (#419): the link is read before the approval gate: a missing link is refused even on a "
+           "blank approval"),
+    _write("case-unlink-nonnumeric-fresh", ("case", "unlink", "abc"), "fresh", 2,
+           "native Go (#419): a link reference that is not a number is refused by the parser",
+           schema=False),
+    _write("case-unlink-no-approval-fresh", ("case", "unlink", "1"), "fresh", 2,
+           "native Go (#419): the owner's approval is required by the parser, before any database is opened",
+           schema=False),
 )
 
 SCENARIOS = SCENARIOS + _EPIC_3
