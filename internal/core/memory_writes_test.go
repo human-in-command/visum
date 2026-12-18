@@ -76,3 +76,45 @@ func TestStoredVocabulariesMatchTheSchemaChecks(t *testing.T) {
 		}
 	}
 }
+
+func TestPhoneRefusalRendersTheCatalogueMessage(t *testing.T) {
+	tr, err := NewTranslator("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		input  string
+		code   string
+		reason string
+	}{
+		{"", "usage", "empty phone number"},
+		{"abc", "usage", "phone number 'abc' contains disallowed characters (letters or symbols)"},
+		{"+123", "usage", "invalid international phone number '+123' (expected 8 to 15 digits after +, not starting with 0)"},
+		{"0123456789", "usage", "national phone number '0123456789' requires [general] default_country_code (or pass E.164 with +)"},
+	}
+	for _, c := range cases {
+		_, err := NormalizePhoneNumber(c.input, nil, "")
+		if err == nil {
+			t.Fatalf("%q must be refused", c.input)
+		}
+		refusal, ok := PhoneRefusalFailure(err, c.input, "", tr).(*AppError)
+		if !ok {
+			t.Fatalf("%q: the refusal is an application error: %v", c.input, err)
+		}
+		if refusal.Code != c.code || refusal.Reason != c.reason {
+			t.Errorf("%q: got %s %q, want %s %q", c.input, refusal.Code, refusal.Reason, c.code, c.reason)
+		}
+	}
+	// A national number with a country code that reads as none carries it in the message.
+	_, err = NormalizePhoneNumber("0123", nil, "33")
+	if err == nil {
+		t.Fatal("a short national number must be refused")
+	}
+	refusal, ok := PhoneRefusalFailure(err, "0123", "33", tr).(*AppError)
+	if !ok {
+		t.Fatalf("the national refusal: %v", err)
+	}
+	if refusal.Reason != "unusable national phone number '0123' for country code +33 (short codes and ambiguous numbers are refused)" {
+		t.Errorf("the national refusal: %q", refusal.Reason)
+	}
+}
