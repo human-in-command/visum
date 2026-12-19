@@ -392,9 +392,9 @@ class TestSansAlias(unittest.TestCase):
     def test_the_rule_is_written_down(self):
         adr = RACINE / "docs" / "adr" / "0001-pre-1-0-no-compat-aliases.md"
         self.assertTrue(adr.is_file())
-        for guide in ("engineering.md", "release.md"):
-            self.assertIn("../adr/0001-pre-1-0-no-compat-aliases.md",
-                          (RACINE / "docs" / "agents" / guide).read_text(encoding="utf-8"), guide)
+        for guide in ("command-contract.md", "release.md"):
+            self.assertIn("../docs/adr/0001-pre-1-0-no-compat-aliases.md",
+                          (RACINE / "AGENT_GUIDES" / guide).read_text(encoding="utf-8"), guide)
 
 
 if __name__ == "__main__":
