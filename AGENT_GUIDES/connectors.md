@@ -15,15 +15,15 @@ Visum isolates every external messaging, mail, and calendar provider behind a mo
 
 | Name | Package | Scope | Notes & docs |
 |---|---|---|---|
-| `m365` | `assistant/connecteurs/m365/` | Teams 1:1/group chats, notes chat (`48:notes`), read-only team channels, Outlook mail, Calendar | Default provider; device-code OAuth; see [docs/reference/GRAPH_GOTCHAS.md](../reference/GRAPH_GOTCHAS.md) |
-| `gmail` | `assistant/connecteurs/gmail/` | Gmail mail and Google Calendar (primary + shared) | OAuth PKCE; draft-first by default (`envoi_mode = brouillon`); see [docs/guides/GMAIL_CONNECTOR.md](../guides/GMAIL_CONNECTOR.md) |
-| `imap` | `assistant/connecteurs/imap/` | Any RFC-5322 mailbox via `imaplib` / `smtplib` | **Not tested on a real mailbox yet**; draft-first by default (`APPEND \Draft`); see [docs/guides/IMAP_CONNECTOR.md](../guides/IMAP_CONNECTOR.md) |
-| `sms_gateway` | `assistant/connecteurs/sms_gateway/` | Self-hosted SMS gateway | SMS/MMS chats (`CHATS`, `ENVOI_PAR_CANAL`, `TEXTE_BRUT`, `PREFIXE = "sms"`); see [docs/guides/SMS_CONNECTOR.md](../guides/SMS_CONNECTOR.md) |
-| `whatsapp` | `assistant/connecteurs/whatsapp/` | Self-hosted WhatsApp bridge (GOWA) | Chats and plain-text messages via the GOWA REST API (`CHATS`, `ENVOI_PAR_CANAL`, `TEXTE_BRUT`, `PREFIXE = "wa"`); direct sending only with `ENVOI=direct`; see [docs/guides/WHATSAPP_CONNECTOR.md](../guides/WHATSAPP_CONNECTOR.md) |
-| `gmessages` | `assistant/connecteurs/gmessages/` | Self-hosted Google Messages bridge | SMS/MMS/RCS chats, read/unread state, phone-sent messages, and bounded history backfill via the loopback REST bridge (`CHATS`, `ENVOI_PAR_CANAL`, `TEXTE_BRUT`, `PREFIXE = "gm"`); direct sending only with `ENVOI=direct`; see [docs/guides/GMESSAGES_CONNECTOR.md](../guides/GMESSAGES_CONNECTOR.md) |
+| `m365` | `assistant/connecteurs/m365/` | Teams 1:1/group chats, notes chat (`48:notes`), read-only team channels, Outlook mail, Calendar | Default provider; device-code OAuth; see [docs/reference/GRAPH_GOTCHAS.md](../docs/reference/GRAPH_GOTCHAS.md) |
+| `gmail` | `assistant/connecteurs/gmail/` | Gmail mail and Google Calendar (primary + shared) | OAuth PKCE; draft-first by default (`envoi_mode = brouillon`); see [docs/guides/GMAIL_CONNECTOR.md](../docs/guides/GMAIL_CONNECTOR.md) |
+| `imap` | `assistant/connecteurs/imap/` | Any RFC-5322 mailbox via `imaplib` / `smtplib` | **Not tested on a real mailbox yet**; draft-first by default (`APPEND \Draft`); see [docs/guides/IMAP_CONNECTOR.md](../docs/guides/IMAP_CONNECTOR.md) |
+| `sms_gateway` | `assistant/connecteurs/sms_gateway/` | Self-hosted SMS gateway | SMS/MMS chats (`CHATS`, `ENVOI_PAR_CANAL`, `TEXTE_BRUT`, `PREFIXE = "sms"`); see [docs/guides/SMS_CONNECTOR.md](../docs/guides/SMS_CONNECTOR.md) |
+| `whatsapp` | `assistant/connecteurs/whatsapp/` | Self-hosted WhatsApp bridge (GOWA) | Chats and plain-text messages via the GOWA REST API (`CHATS`, `ENVOI_PAR_CANAL`, `TEXTE_BRUT`, `PREFIXE = "wa"`); direct sending only with `ENVOI=direct`; see [docs/guides/WHATSAPP_CONNECTOR.md](../docs/guides/WHATSAPP_CONNECTOR.md) |
+| `gmessages` | `assistant/connecteurs/gmessages/` | Self-hosted Google Messages bridge | SMS/MMS/RCS chats, read/unread state, phone-sent messages, and bounded history backfill via the loopback REST bridge (`CHATS`, `ENVOI_PAR_CANAL`, `TEXTE_BRUT`, `PREFIXE = "gm"`); direct sending only with `ENVOI=direct`; see [docs/guides/GMESSAGES_CONNECTOR.md](../docs/guides/GMESSAGES_CONNECTOR.md) |
 | `demo` | `assistant/connecteurs/demo/` | Trial database (`visum demo`) | Calls nothing, sends nothing, stores no secrets |
 
-Multi-account instances share one SQLite database and one `assistant.ini`. Note a current boundary documented in [docs/reference/REFERENCE.md](../reference/REFERENCE.md#connectors): `ref_message` and `event_ref` are unique across the whole database, not scoped per connector.
+Multi-account instances share one SQLite database and one `assistant.ini`. Note a current boundary documented in [docs/reference/REFERENCE.md](../docs/reference/REFERENCE.md#connectors): `ref_message` and `event_ref` are unique across the whole database, not scoped per connector.
 
 ## Adding a New Connector
 

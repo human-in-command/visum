@@ -5,7 +5,7 @@
                                     [--visum CMD] [--ignore-check NAME] [--wait SECONDS]
 
 A runtime checkout is the clone the `visum` launcher and the schedulers run from; nobody develops in it
-(docs/agents/deployment.md). This script pulls the update from the host, CI never pushes it:
+(AGENT_GUIDES/deployment.md). This script pulls the update from the host, CI never pushes it:
 
 1. refuse a checkout with local changes (modified, staged or untracked files);
 2. `git fetch --tags` the remote;

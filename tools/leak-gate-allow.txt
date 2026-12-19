@@ -65,7 +65,7 @@ pyproject.toml	build-backend = "setuptools.build_meta"
 # and the install docs use them in their plain sense (build jobs, building binaries, a greeting in a template).
 .github/workflows/release.yml	build
 .github/workflows/release.yml	Build
-docs/agents/release.md	build
+AGENT_GUIDES/release.md	build
 docs/guides/INSTALL.md	build
 docs/guides/INSTALL.md	Hello,
 assistant/noyau/nouveautes.py	Build
@@ -101,7 +101,7 @@ internal/core/echoes_test.go	noreply@email.teams.microsoft.com
 # Root cleanup (#391): already published lines in moved files whose plain wording collides with a
 # display name in some owners' contact lists; each entry keeps the published line unchanged.
 .dockerignore	build
-docs/agents/engineering.md	come from
+AGENT_GUIDES/architecture.md	come from
 docs/guides/ASSISTANT.md	come together
 docs/guides/ASSISTANT.md	come back
 docs/guides/GMESSAGES_CONNECTOR.md	Hello

@@ -1,6 +1,6 @@
 # Security: Reporting, Disclosure, Guardrails, and Sensitive Code
 
-Visum gives an AI agent controlled access to an owner's messaging, email, and calendar accounts without granting unrestricted write authority. The full threat model, security architecture, and known limitations live in [.github/SECURITY.md](../../.github/SECURITY.md); this guide covers how agents handle vulnerabilities and which code areas require extra care.
+Visum gives an AI agent controlled access to an owner's messaging, email, and calendar accounts without granting unrestricted write authority. The full threat model, security architecture, and known limitations live in [.github/SECURITY.md](../.github/SECURITY.md); this guide covers how agents handle vulnerabilities and which code areas require extra care.
 
 ## Handling a Vulnerability
 

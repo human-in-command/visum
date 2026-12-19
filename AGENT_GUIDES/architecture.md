@@ -1,0 +1,31 @@
+# Architecture: Repository Layout and Where Logic Goes
+
+How code is organized in Visum, where each kind of logic belongs, and which rules to apply before writing code. Full system architecture and the CLI catalog live in [docs/reference/REFERENCE.md](../docs/reference/REFERENCE.md).
+
+## Repository Layout
+
+| Path | What it is | Read first |
+|---|---|---|
+| `visum/` | Public CLI entry point (`visum`, `python3 -m visum`) | [docs/reference/REFERENCE.md](../docs/reference/REFERENCE.md) |
+| `assistant/noyau/` | Pure functional core: guardrails (`regles.py`, `preflight.py`), domain logic (`mail.py`, `agenda.py`, `chat.py`, `style.py`, `tone.py`, `recherche.py`, `routage.py`), schema migrations (`schema.py`), sole DB write layer (`depot.py`) | [docs/reference/REFERENCE.md](../docs/reference/REFERENCE.md#code-map) |
+| `assistant/connecteurs/` | Connector contract (`base.py`), registry (`registre.py`), multi-space/multi-account resolution (`__init__.py`), built-in adapters (`m365/`, `gmail/`, `imap/`, `demo/`) | [connectors](connectors.md) |
+| `assistant/routeurs/` | Modular topic-to-repository routers (`registre.py`, `base.py`, `commande.py`) | [docs/reference/REFERENCE.md](../docs/reference/REFERENCE.md#routing-who-handles-a-topic) |
+| `assistant/` | CLI parser (`cli.py`), command handlers (`services_*.py`), collection (`collecte.py`), approvals (`paroles.py`), notifications/bridge (`notification.py`, `pont.py`), error catalogue (`erreurs.py`), i18n (`i18n.py`, `locales/`), platform helpers (`plateforme.py`) | [docs/reference/REFERENCE.md](../docs/reference/REFERENCE.md) |
+| `bin/` | Local CLI launchers (`bin/visum`, `bin/visum.cmd`) | [deployment](deployment.md) |
+| `deploy/linux-systemd/`, `deploy/macos/`, `deploy/windows/` | Native schedulers: Linux systemd user units (`deploy/linux-systemd/`), macOS LaunchAgents (`deploy/macos/`), Windows Task Scheduler + ACLs (`deploy/windows/`) | [deployment](deployment.md), [docs/reference/PLATFORMS.md](../docs/reference/PLATFORMS.md) |
+| `tools/` | `tools/leak_gate.py` and `tools/leak-gate-allow.txt`; `tools/update_runtime.py` (runtime checkout update); `tools/release_notes.py` (PR title check, type labels, `changelog.json`) | [workflow](workflow.md), [deployment](deployment.md), [release](release.md) |
+| `tests/` | Offline pure `unittest` suite and isolation/doc/i18n/error guards | [testing](testing.md) |
+| `docs/guides/`, `docs/`, `site/` | Assistant conduct guide (`docs/guides/ASSISTANT.md`), EN/FR documentation (`docs/`), showcase site (`site/`) | [AGENTS.md](../AGENTS.md) |
+
+## Where Logic Goes
+
+- **Python 3.12+ standard library only**: keep `dependencies = []` in `pyproject.toml`. Do not add mandatory third-party runtime dependencies to `assistant/` or `visum/` (optional extras: `[search]` for local ONNX embeddings and `[windows]` for `tzdata`).
+- **Pure functional core**: keep business rules, guardrails, and decision logic in pure modules under `assistant/noyau/` — no I/O, no network, no clock reads, no database calls. Inject timestamps and state. Side effects belong in `assistant/services_*.py`, `assistant/noyau/depot.py`, and connector adapters.
+- **Safety by code, not by prompt**: guardrails (`preflight`, `--approval`, policy matrix, mandates, commitment barrier, attachment blocks) must be enforced in Python code and covered by negative unit tests.
+- **Prefer derived states to stored ones**: a state that can be computed from what is stored (the processing state of a message, `noyau/triage.processing_state`) is derived at read time, not stored in a new column. Every reader of the triage (`to-handle`, `welcome`, the checkpoint, the wake-up planner) goes through the one shared list, `assistant/services_triage.py` (`liste`), never a query of its own.
+- **No schedule constant in code**: checkpoint times, days and the weekly moments come from the configuration (`noyau/points.py`, `[checkpoints]`, overridden per space and account). Code names "the first checkpoint of the day" or "the weekly review", never `8h` or Friday.
+- **The code never closes `to_read`**: a message to read is closed by a reading signal the agent judges (a reply or reaction, a quote, the owner naming the group) or by the owner's bulk "seen" (`reading seen`, reason `seen_per_owner`), never by the code because it was shown or because it aged. The code groups, caps, counts and dates (`noyau/lecture.py`); what a checkpoint showed is recorded in `historique`, not as a wake-up link.
+- **One rule model for what the owner wants to see**: follow-up rules (`follow_rule`, pure resolution in `noyau/suivi.py`) are the one place where attention is set: a rule targets one axis and sets one of five levels. Resolution is by specificity (sender > event_change > conversation > domain > team > topic > account > source_type > code default), `urgent` always winning and ties going to the most attentive level. No rule reads the text of a message (visum#119). A new kind of attention setting is a new axis or a new level here, not a flag on a channel or a person. The send-mode rules (what the agent may send) stay a separate model.
+- **Store a source fact that cannot be recomputed**: the exception to derived states. How the provider classified a mail (`message.source_class`, Gmail category tab or Microsoft 365 `inferenceClassification`) is known only at collection; dropping it means calling the provider again. Such a fact gets its own column, written once at collection and never updated; a backfill reads the provider read-only and fills only rows still `NULL`.
+- **Read-only commands stay read-only**: every read command must be safely replayable without mutating SQLite state (the only documented exceptions are listed in [docs/reference/REFERENCE.md](../docs/reference/REFERENCE.md#pure-read-guarantee)).
+- **JSON output contract**: every command supports `--json` with the English-only envelope `{ok: true, command, local_time, data, warnings}` or `{ok: false, command, error: {code, exit, family, message, reason, fix}}` (refusals also keep `refusal` and `refusals`).

@@ -1,6 +1,6 @@
 # AGENT.local.md — Local Rules for This Machine (example)
 
-Copy this file to `AGENT.local.md` at the root of your main checkout (it is gitignored) and adapt it. Agents read it after [AGENTS.md](../../AGENTS.md). Keep here only what is specific to this machine or operator: it may add constraints, never relax a rule from `AGENTS.md`. Every value below is a placeholder.
+Copy this file to `AGENT.local.md` at the root of your main checkout (it is gitignored) and adapt it. Agents read it after [AGENTS.md](../AGENTS.md). Keep here only what is specific to this machine or operator: it may add constraints, never relax a rule from `AGENTS.md`. Every value below is a placeholder.
 
 ## Operator
 

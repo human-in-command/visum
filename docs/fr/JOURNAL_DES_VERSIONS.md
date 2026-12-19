@@ -8,4 +8,4 @@ Visum ne tient pas de journal écrit à la main : l’historique est généré �
 - **Lisible par une machine** : chaque version porte un `changelog.json` (version, version précédente, date, et une entrée par pull request avec son type, son issue et sa note d’incompatibilité), à côté de `SHA256SUMS.txt`.
 - **Versions** : étiquettes SemVer, pré-1.0 (0.x) ; les versions candidates (`vX.Y.Z-rc.N`) sont publiées comme préversions.
 
-Comment les versions sont construites : [docs/agents/release.md](../agents/release.md) (en anglais). Ce qui n’est pas encore fait : [LIMITES.md](LIMITES.md).
+Comment les versions sont construites : [AGENT_GUIDES/release.md](../../AGENT_GUIDES/release.md) (en anglais). Ce qui n’est pas encore fait : [LIMITES.md](LIMITES.md).

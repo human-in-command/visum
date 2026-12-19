@@ -266,7 +266,7 @@ func hasStringAnyMap(expr ast.Expr) bool {
 // allowedRootFiles and allowedRootDirs are the closed allowlist of the repository root (issue #391): only
 // what toolchains or GitHub discover automatically, plus the temporary Python-era entries kept until the migration
 // ends. Anything else at the root fails TestRepositoryRootLayout and must move under docs/guides/, docs/reference/,
-// docs/agents/, deploy/, tools/, tests/ or .github/.
+// AGENT_GUIDES/, deploy/, tools/, tests/ or .github/.
 var allowedRootFiles = map[string]bool{
 	".dockerignore": true, ".gitignore": true, ".golangci.yml": true,
 	"AGENTS.md": true, "CHANGELOG.md": true, "CLAUDE.md": true, "Dockerfile": true,
@@ -279,6 +279,7 @@ var allowedRootDirs = map[string]bool{
 	"assistant": true, "bin": true, "bridges": true, "cmd": true, "deploy": true,
 	"docs": true, "internal": true, "site": true, "skills": true, "tests": true,
 	"tools": true, "visum": true,
+	"AGENT_GUIDES": true,
 }
 
 // ignoredRootEntries are local, gitignored artifacts that never get published: the walk skips them by name so a
@@ -293,14 +294,13 @@ var ignoredRootEntries = map[string]bool{
 // legacyRootNames are the pre-#391 root names, kept spelled out so a regression fails with the name of the move
 // that was undone instead of a bare allowlist complaint.
 var legacyRootNames = map[string]bool{
-	"AGENT_GUIDES":               true,
 	"guides":                     true,
 	"plateforme":                 true,
 	"recherche-requirements.txt": true,
 	"systemd":                    true,
 }
 
-const rootLayoutHint = "move it under docs/guides/, docs/reference/, docs/agents/, deploy/, tools/, tests/ or .github/"
+const rootLayoutHint = "move it under docs/guides/, docs/reference/, AGENT_GUIDES/, deploy/, tools/, tests/ or .github/"
 
 func TestRepositoryRootLayout(t *testing.T) {
 	root := moduleRoot(t)

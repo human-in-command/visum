@@ -315,7 +315,7 @@ Work and personal accounts can live side by side in the same `assistant.ini`, st
 
 Your database, configuration, and tokens live outside the program in your user profile (`~/.local/state/assistant/`, `~/.config/assistant/`; see §7 above), so upgrading never touches them. The database schema migrates automatically the first time the new version opens it. Take a backup first if desired: `visum backup`.
 
-The folder the CLI and the schedulers run from is a **runtime checkout**: nobody develops in it, it only follows the published state (the latest version tag, or `origin/main`) and moves when the account holder or the maintainer decides. Development, if any, happens in another clone. Details: [docs/agents/deployment.md](../agents/deployment.md#runtime-checkout-run-the-published-state-only).
+The folder the CLI and the schedulers run from is a **runtime checkout**: nobody develops in it, it only follows the published state (the latest version tag, or `origin/main`) and moves when the account holder or the maintainer decides. Development, if any, happens in another clone. Details: [AGENT_GUIDES/deployment.md](../../AGENT_GUIDES/deployment.md#runtime-checkout-run-the-published-state-only).
 
 - **Binary**: download the new file from the [latest release](https://github.com/human-in-command/visum/releases/latest), verify it against `SHA256SUMS.txt`, replace the old binary, and run `visum state`.
 - **`uv tool` / `pipx`**: from git, run `uv tool upgrade visum` or `pipx upgrade visum`. From a release wheel, run `pipx install --force visum-<new version>-py3-none-any.whl` (or `uv tool install --force …`). Then run `visum state`.

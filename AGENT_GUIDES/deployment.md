@@ -2,7 +2,7 @@
 
 Generic ways to install, schedule, run, back up, and upgrade Visum on any host (Linux, macOS, Windows, or Docker). Host-specific paths, active timers, and operator preferences belong in `AGENT.local.md`, never here.
 
-Owner onboarding walkthrough: [docs/guides/INSTALL.md](../guides/INSTALL.md) and [docs/guides/GETTING_STARTED.md](../guides/GETTING_STARTED.md). Per-OS internals (paths, ACLs, locks, limitations): [docs/reference/PLATFORMS.md](../reference/PLATFORMS.md). Wake-up modes (`notes`, `command`, `bridge`): [docs/guides/TRIGGERS.md](../guides/TRIGGERS.md).
+Owner onboarding walkthrough: [docs/guides/INSTALL.md](../docs/guides/INSTALL.md) and [docs/guides/GETTING_STARTED.md](../docs/guides/GETTING_STARTED.md). Per-OS internals (paths, ACLs, locks, limitations): [docs/reference/PLATFORMS.md](../docs/reference/PLATFORMS.md). Wake-up modes (`notes`, `command`, `bridge`): [docs/guides/TRIGGERS.md](../docs/guides/TRIGGERS.md).
 
 ## Ways to Install the `visum` CLI
 
@@ -112,7 +112,7 @@ Checks Python 3.12 and `tzdata`, creates secured folders with user-SID NTFS ACLs
 
 ## Initial Account Setup Sequence
 
-Recommended order on a fresh machine (see [docs/guides/INSTALL.md](../guides/INSTALL.md) for owner-prompt markers):
+Recommended order on a fresh machine (see [docs/guides/INSTALL.md](../docs/guides/INSTALL.md) for owner-prompt markers):
 
 1. Run the platform installer (creates secured folders without enabling timers).
 2. Create `assistant.ini` (spaces, accounts, `[notification] mode = notes | command | bridge`; never put secrets in `assistant.ini`).

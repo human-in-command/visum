@@ -13,7 +13,7 @@ RACINE = Path(__file__).resolve().parent.parent
 
 # Only what toolchains or GitHub discover automatically, plus the temporary Python-era entries kept
 # until the migration ends. Anything else at the root must move under docs/guides/, docs/reference/,
-# docs/agents/, deploy/, tools/, tests/ or .github/.
+# AGENT_GUIDES/, deploy/, tools/, tests/ or .github/.
 ALLOWED_ROOT_FILES = {
     ".dockerignore", ".gitignore", ".golangci.yml",
     "AGENTS.md", "CHANGELOG.md", "CLAUDE.md", "Dockerfile",
@@ -25,6 +25,7 @@ ALLOWED_ROOT_DIRS = {
     "assistant", "bin", "bridges", "cmd", "deploy",
     "docs", "internal", "site", "skills", "tests",
     "tools", "visum",
+    "AGENT_GUIDES",
 }
 # Local, gitignored artifacts that never get published (a worktree root holds .git as a file).
 IGNORED_ROOT_ENTRIES = {
@@ -34,9 +35,9 @@ IGNORED_ROOT_ENTRIES = {
     "build", "dist", "pieces", "visum-demo", ".DS_Store",
 }
 # Pre-#391 root names, spelled out so a regression names the move that was undone.
-LEGACY_ROOT_NAMES = {"AGENT_GUIDES", "guides", "plateforme", "recherche-requirements.txt", "systemd"}
+LEGACY_ROOT_NAMES = {"guides", "plateforme", "recherche-requirements.txt", "systemd"}
 REQUIRED_ROOT_FILES = ("AGENTS.md", "CLAUDE.md", "README.md")
-ROOT_HINT = "move it under docs/guides/, docs/reference/, docs/agents/, deploy/, tools/, tests/ or .github/"
+ROOT_HINT = "move it under docs/guides/, docs/reference/, AGENT_GUIDES/, deploy/, tools/, tests/ or .github/"
 
 LINK_RE = re.compile(r"\]\(([^)]+)\)")
 EXTERNAL_PREFIXES = ("http://", "https://", "mailto:", "tel:", "data:", "//", "#")

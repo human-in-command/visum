@@ -9,22 +9,22 @@ Entry point for any AI agent (Claude Code, Codex, Gemini CLI, Cursor, GitHub Cop
 **What Visum is**: a headless, zero-port, zero-LLM CLI (`visum`, Python 3.12+ standard library and local SQLite only; see [README.md](README.md)) giving an AI agent guardrailed access to an owner's messaging, email, and calendar accounts — collection, local memory, SHA-256 pre-flight, and revocable mandates. Rules live in code, not in prompts: any violation exits with code `3` and explains why.
 
 - **Operating Visum for an owner** (owner: you do not need to read this — hand this folder to your AI agent): lead setup and onboarding yourself by reading [docs/guides/GETTING_STARTED.md](docs/guides/GETTING_STARTED.md) → [docs/guides/INSTALL.md](docs/guides/INSTALL.md), then [docs/guides/ASSISTANT.md](docs/guides/ASSISTANT.md) and `visum welcome` at every session start. Only ask the owner for actions only they can perform (device-login code, app IDs, approvals, mandates, live-account actions, IT consent, privileged/scheduling scripts).
-- **Developing or maintaining Visum**: pick the applicable guides in [docs/agents/](docs/agents/) below before writing code. Human contributors start with [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md).
+- **Developing or maintaining Visum**: pick the applicable guides in [AGENT_GUIDES/](AGENT_GUIDES/) below before writing code. Human contributors start with [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
-**Local rules**: if an `AGENT.local.md` exists at the root of the main checkout (gitignored), read it too: it holds what is specific to one machine or operator (publication window, local scheduler, operator preferences). It complements this file and never weakens a rule below. From a worktree: `"$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/AGENT.local.md"`. Template: [docs/agents/AGENT.local.example.md](docs/agents/AGENT.local.example.md).
+**Local rules**: if an `AGENT.local.md` exists at the root of the main checkout (gitignored), read it too: it holds what is specific to one machine or operator (publication window, local scheduler, operator preferences). It complements this file and never weakens a rule below. From a worktree: `"$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/AGENT.local.md"`. Template: [AGENT_GUIDES/AGENT.local.example.md](AGENT_GUIDES/AGENT.local.example.md).
 
 ## Non-Negotiable Rules
 
-1. **Propose by default, pre-flight before every write**: nothing sends automatically outside an active mandate; never commit the owner (staffing, numbers, budgets, meetings, owning topics) without their agreement on the exact text or an explicit commitment mandate; every outbound write goes through `visum preflight open` → `visum preflight confirm` → `--preflight PF-N`. Never call Microsoft Graph, Gmail, or IMAP/SMTP APIs directly bypassing Visum. → [security](docs/agents/security.md), [docs/guides/ASSISTANT.md](docs/guides/ASSISTANT.md)
-2. **Owner approval (`--approval`) and mandates**: mandates and writing styles are granted or validated by the owner alone. Say where and when the owner agreed; never declare an approval the owner did not give (`[approval] verify = notes | bridge` enforces verification). → [security](docs/agents/security.md), [docs/reference/REFERENCE.md](docs/reference/REFERENCE.md)
+1. **Propose by default, pre-flight before every write**: nothing sends automatically outside an active mandate; never commit the owner (staffing, numbers, budgets, meetings, owning topics) without their agreement on the exact text or an explicit commitment mandate; every outbound write goes through `visum preflight open` → `visum preflight confirm` → `--preflight PF-N`. Never call Microsoft Graph, Gmail, or IMAP/SMTP APIs directly bypassing Visum. → [security](AGENT_GUIDES/security.md), [docs/guides/ASSISTANT.md](docs/guides/ASSISTANT.md)
+2. **Owner approval (`--approval`) and mandates**: mandates and writing styles are granted or validated by the owner alone. Say where and when the owner agreed; never declare an approval the owner did not give (`[approval] verify = notes | bridge` enforces verification). → [security](AGENT_GUIDES/security.md), [docs/reference/REFERENCE.md](docs/reference/REFERENCE.md)
 3. **Read at the source and attribute accurately**: never act on a preview or summary (`visum wakeup show`, `visum message show`, `visum attachment read`); always read `sender`, never the display name; label every claim to the owner as measured, stated, or assumed. → [docs/guides/ASSISTANT.md](docs/guides/ASSISTANT.md)
-4. **No live tests on owner accounts**: never run tests (even read-only) against live accounts outside agreed routines without explicit permission; repository tests are pure and offline. → [engineering](docs/agents/engineering.md)
-5. **Python 3.12+ standard library and pure functional core**: no mandatory third-party runtime dependencies in `assistant/`; business rules and guardrails live in pure modules under `assistant/noyau/`; read commands stay side-effect-free. → [engineering](docs/agents/engineering.md)
-6. **Immutable, numbered SQLite migrations**: never edit a released migration in `assistant/noyau/schema.py` (`BASE` included); add migration `N + 1` and update `tests/test_schema.py`. → [engineering](docs/agents/engineering.md)
-7. **English-only public surface and pre-1.0 policy**: CLI commands, options, JSON keys, error codes (`assistant/erreurs.py` → [docs/reference/ERRORS.md](docs/reference/ERRORS.md)), commits, and public docs are English; no compatibility aliases before `1.0`. → [engineering](docs/agents/engineering.md), [release](docs/agents/release.md)
-8. **Nothing private in Git or public text**: never place tokens, credentials, databases, logs, personal data, machine paths, or private tracker IDs in Git, logs, or outbound messages. Agent batches go through a branch, a pull request (`Closes #N`) with a normalized title (`feat: … (#N)`, `fix: … (#N)`, `perf: … (#N)`, `feat!:` / `fix!:` / `perf!:` with a `## Breaking` section, or `refactor:` / `docs:` / `ci:` / `chore:` / `test:`), and GitHub CI; an agent never merges its own pull request and `main` only moves through a pull request with the required check green. Run `python3 tools/leak_gate.py check` before every push and `python3 tools/leak_gate.py text` before posting any GitHub issue or pull request. → [development-workflow](docs/agents/development-workflow.md)
-9. **No unfixed vulnerability in public**: report and coordinate security weaknesses privately via GitHub Security Advisories, never in a public issue, PR, or commit message before the fix ships. → [security](docs/agents/security.md)
-10. **Host-specific state stays out of Git**: machine paths, local schedulers, publication windows, and operator preferences belong in `AGENT.local.md`. → [docs/agents/AGENT.local.example.md](docs/agents/AGENT.local.example.md)
+4. **No live tests on owner accounts**: never run tests (even read-only) against live accounts outside agreed routines without explicit permission; repository tests are pure and offline. → [testing](AGENT_GUIDES/testing.md)
+5. **Python 3.12+ standard library and pure functional core**: no mandatory third-party runtime dependencies in `assistant/`; business rules and guardrails live in pure modules under `assistant/noyau/`; read commands stay side-effect-free. → [architecture](AGENT_GUIDES/architecture.md)
+6. **Immutable, numbered SQLite migrations**: never edit a released migration in `assistant/noyau/schema.py` (`BASE` included); add migration `N + 1` and update `tests/test_schema.py`. → [database](AGENT_GUIDES/database.md)
+7. **English-only public surface and pre-1.0 policy**: CLI commands, options, JSON keys, error codes (`assistant/erreurs.py` → [docs/reference/ERRORS.md](docs/reference/ERRORS.md)), commits, and public docs are English; no compatibility aliases before `1.0`. → [command-contract](AGENT_GUIDES/command-contract.md), [release](AGENT_GUIDES/release.md)
+8. **Nothing private in Git or public text**: never place tokens, credentials, databases, logs, personal data, machine paths, or private tracker IDs in Git, logs, or outbound messages. Agent batches go through a branch, a pull request (`Closes #N`) with a normalized title (`feat: … (#N)`, `fix: … (#N)`, `perf: … (#N)`, `feat!:` / `fix!:` / `perf!:` with a `## Breaking` section, or `refactor:` / `docs:` / `ci:` / `chore:` / `test:`), and GitHub CI; an agent never merges its own pull request and `main` only moves through a pull request with the required check green. Run `python3 tools/leak_gate.py check` before every push and `python3 tools/leak_gate.py text` before posting any GitHub issue or pull request. → [workflow](AGENT_GUIDES/workflow.md)
+9. **No unfixed vulnerability in public**: report and coordinate security weaknesses privately via GitHub Security Advisories, never in a public issue, PR, or commit message before the fix ships. → [security](AGENT_GUIDES/security.md)
+10. **Host-specific state stays out of Git**: machine paths, local schedulers, publication windows, and operator preferences belong in `AGENT.local.md`. → [AGENT_GUIDES/AGENT.local.example.md](AGENT_GUIDES/AGENT.local.example.md)
 
 ## Autonomy & Verification
 
@@ -46,14 +46,17 @@ visum [--json] <object> <verb> [options]
 
 Before a development or maintenance task, pick the guides that apply and read them first.
 
-| Guide (`docs/agents/`) | Read when… |
+| Guide (`AGENT_GUIDES/`) | Read when… |
 |---|---|
-| [engineering.md](docs/agents/engineering.md) | always before writing code: architecture, conventions, i18n, error codes, SQLite migrations, and pure unit tests |
-| [development-workflow.md](docs/agents/development-workflow.md) | you open an issue, create a worktree or branch, commit, open a pull request, follow CI, push, or run `tools/leak_gate.py` |
-| [deployment.md](docs/agents/deployment.md) | you install, schedule, run, back up, or upgrade Visum on Linux, macOS, Windows, or Docker |
-| [release.md](docs/agents/release.md) | you bump a version, tag a release, or publish GitHub release notes, `changelog.json`, binaries, and GHCR images |
-| [security.md](docs/agents/security.md) | you touch guardrails, pre-flight, approvals, secrets, attachments, or handle a vulnerability |
-| [connectors.md](docs/agents/connectors.md) | you work on `m365`, `gmail`, `imap`, `demo`, multi-account routing, or add a new connector |
+| [architecture.md](AGENT_GUIDES/architecture.md) | always before writing code: repository layout, where logic goes, domain and guardrails |
+| [database.md](AGENT_GUIDES/database.md) | local database and migrations: SQLite schema, immutable numbered migrations |
+| [command-contract.md](AGENT_GUIDES/command-contract.md) | command contract, i18n, error codes, JSON output envelope |
+| [testing.md](AGENT_GUIDES/testing.md) | pure offline unit tests, negative guardrail tests, running the suite |
+| [workflow.md](AGENT_GUIDES/workflow.md) | issues, worktrees, branches, pull requests, CI, leak gate, change discipline |
+| [deployment.md](AGENT_GUIDES/deployment.md) | install, schedule, run, back up, or upgrade on Linux, macOS, Windows, Docker |
+| [release.md](AGENT_GUIDES/release.md) | versions, release notes, `changelog.json`, tags, binaries, GHCR image |
+| [security.md](AGENT_GUIDES/security.md) | guardrails, pre-flight, approvals, secrets, attachments, vulnerability disclosure |
+| [connectors.md](AGENT_GUIDES/connectors.md) | connectors, multi-account routing, adding a provider |
 
 ## Reference Documents
 

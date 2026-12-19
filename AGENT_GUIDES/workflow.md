@@ -1,6 +1,6 @@
 # Development Workflow: Issues, Worktrees, Merging, and Leak Gate
 
-How a change moves from an issue to `main` and then to GitHub. External contributors follow the fork-and-PR checklist in [.github/CONTRIBUTING.md](../../.github/CONTRIBUTING.md#pull-request-checklist); this guide covers tracking, the agentic worktree flow, the branch, pull request, and CI flow, the protection of `main`, and the leak gate.
+How a change moves from an issue to `main` and then to GitHub. External contributors follow the fork-and-PR checklist in [.github/CONTRIBUTING.md](../.github/CONTRIBUTING.md#pull-request-checklist); this guide covers tracking, the agentic worktree flow, the branch, pull request, and CI flow, the protection of `main`, and the leak gate. Change discipline (one concern per commit, docs moving with behavior) comes from [architecture](architecture.md).
 
 ## Source of Truth and Issue Tracking
 
@@ -121,3 +121,10 @@ python3 tools/leak_gate.py text < draft-issue.md
 ```
 
 Fix real findings at the source. Only add a reviewed false positive to `tools/leak-gate-allow.txt` (`glob<TAB>exact text`) with a clear reason.
+
+## Change Discipline
+
+- **Read before editing**: inspect the relevant pure module under `assistant/noyau/`, its service handler, and nearby tests first.
+- **One concern per commit**: avoid unrelated refactors or formatting churn in the same diff.
+- **Docs move with behavior**: update `README.md`, `docs/`, and affected guides in the same change as any CLI, config, or behavior change.
+- **Comments explain why**, not what the code already says.
