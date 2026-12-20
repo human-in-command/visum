@@ -146,10 +146,12 @@ func logListVerb(native nativeRead, v *leafValues, internal string, wantJSON boo
 		fld("total", core.IntValue(int64(result.Total))),
 		fld("tronque", core.BoolValue(result.Truncated)), //nolint:misspell // internal key, translated at the boundary
 	)
-	warnings := sink.lines
+	// the reference warns in resolution order: the person note first, the cut notice last
+	warnings := []string{}
 	if extraNote != "" {
 		warnings = append(warnings, extraNote)
 	}
+	warnings = append(warnings, sink.lines...)
 	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
 }
 
@@ -194,10 +196,11 @@ func linkSearchVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 		fld("valeur", core.StringValue(result.Value)),             //nolint:misspell // internal key, translated at the boundary
 		fld("liens", core.ListValue(linkHitValues(result.Links))), //nolint:misspell // internal key, translated at the boundary
 	)
-	if len(result.Messages) > 0 {
+	// a complement block stands as soon as it applies, even empty: an absent block is not an empty one
+	if result.Messages != nil {
 		data.Object.Set("messages", core.ListValue(linkMessageValues(result.Messages)))
 	}
-	if len(result.Log) > 0 {
+	if result.Log != nil {
 		data.Object.Set("journal", core.ListValue(linkLogValues(result.Log))) //nolint:misspell // internal key, translated at the boundary
 	}
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
