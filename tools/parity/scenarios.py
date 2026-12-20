@@ -602,6 +602,35 @@ _STYLE_FACTS = (
 
 
 _EPIC_3 = (
+    # Issue #469: native Go `attachment list` and `attachment read`. The purely local failures are answered before the
+    # connector is opened, as the reference answers them; the demo connector of a trial database is the one both
+    # implementations open without an account — its source holds none of the trial messages (a chat miss) and refuses
+    # every download. The missing remote ids are seeded: no command line reaches them.
+    Scenario("attachment-list-unknown-message-demo", 3, True, ("--json", "attachment", "list", "999"),
+             fixture="demo", check_db_schema=True, expect_exit=5,
+             note="native Go (#469): an unknown message is answered before the connector is opened"),
+    Scenario("attachment-list-non-numeric-demo", 3, True, ("--json", "attachment", "list", "abc"),
+             fixture="demo", check_db_schema=True, expect_exit=2,
+             note="native Go (#469): a non-numeric message id is the parser's numeric-id refusal"),
+    Scenario("attachment-list-no-source-id-v41_populated", 3, True, ("--json", "attachment", "list", "6"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=2,
+             seed=("UPDATE message SET ref_message=NULL WHERE id=6",),
+             note="native Go (#469): a message without a remote id cannot be read at the source"),
+    Scenario("attachment-list-source-miss-demo", 3, True, ("--json", "attachment", "list", "1"),
+             fixture="demo", check_db_schema=True, expect_exit=5,
+             note="native Go (#469): the demo source holds none of the trial messages: not found in Graph"),
+    Scenario("attachment-read-unknown-piece-demo", 3, True, ("--json", "attachment", "read", "999"),
+             fixture="demo", check_db_schema=True, expect_exit=5,
+             note="native Go (#469): an unknown attachment is answered before the connector is opened"),
+    Scenario("attachment-read-no-piece-id-v41_populated", 3, True, ("--json", "attachment", "read", "1"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=2,
+             seed=("UPDATE piece SET ref_piece=NULL WHERE id=1",),
+             note="native Go (#469): an attachment without a remote id cannot be downloaded"),
+    Scenario("attachment-read-demo-refused", 3, True, ("--json", "attachment", "read", "1"),
+             fixture="demo", check_db_schema=True, expect_exit=4,
+             seed=("INSERT INTO piece (message_id, ref_piece, nom, type, taille, genre) VALUES "
+                   "(1, 'demo-piece-001', 'notes.txt', 'text/plain', 64, 'fichier')",),
+             note="native Go (#469): the trial database refuses the download of any file"),
     # Issue #455: native Go `delivery resolve`. A send confirmed as gone is completed and closes the burst it covers; a send
     # that did not go out frees its pre-flight and is deleted. The effects are read back by a command after the resolution.
     _resolve("delivery-resolve-sent-v41_populated",

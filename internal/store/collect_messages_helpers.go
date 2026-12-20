@@ -44,6 +44,14 @@ func (b *ingestBatch) tryMoveMail(ctx context.Context, c *sql.Conn, m core.Sourc
 }
 
 func (b *ingestBatch) moveMail(ctx context.Context, c *sql.Conn, messageID int64, m core.SourceMessage) error {
+	return b.db.moveMailOnConn(ctx, c, messageID, m, b.now, b.tr.T("msg.collecte.graph_id_updated"))
+}
+
+// moveMailOnConn is the moved-mail write shared by the collection and the on-demand refresh of `attachment read`
+// (`collecte._deplacer_mail`): the remote ids move — message and pieces — everything else is kept, and the trace
+// stands in `message_statut`.
+func (d *DB) moveMailOnConn(ctx context.Context, c *sql.Conn, messageID int64, m core.SourceMessage,
+	at, reason string) error {
 	before, err := oneRow(ctx, c,
 		"SELECT m.statut, c.systeme FROM message m JOIN canal c ON c.id=m.canal_id WHERE m.id=?", messageID)
 	if err != nil {
@@ -52,7 +60,7 @@ func (b *ingestBatch) moveMail(ctx context.Context, c *sql.Conn, messageID int64
 	if before == nil {
 		return fmt.Errorf("%w: message #%d", ErrRowNotFound, messageID)
 	}
-	if _, err := b.db.updateOnConn(ctx, c, "message", messageID, "code", 0,
+	if _, err := d.updateOnConn(ctx, c, "message", messageID, "code", 0,
 		Field{Name: "ref_message", Value: m.Ref},
 		Field{Name: "a_pieces", Value: boolToInt(m.HasAttachments)},
 	); err != nil {
@@ -61,17 +69,15 @@ func (b *ingestBatch) moveMail(ctx context.Context, c *sql.Conn, messageID int64
 	if _, err := linkOnConn(ctx, c, "message", messageID, rowString(before, "systeme"), "message_id", m.Ref, ""); err != nil {
 		return err
 	}
-	if err := b.db.updateMovedAttachmentsOnConn(ctx, c, messageID, messageIngestFiles(m)); err != nil {
+	if err := d.updateMovedAttachmentsOnConn(ctx, c, messageID, messageIngestFiles(m)); err != nil {
 		return err
 	}
-	return b.db.AddStateOnConn(ctx, c, "message_statut", messageID, rowString(before, "statut"),
-		"code", b.tr.T("msg.collecte.graph_id_updated"), 0, b.now)
+	return d.AddStateOnConn(ctx, c, "message_statut", messageID, rowString(before, "statut"), "code", reason, 0, at)
 }
 
-// updateMovedAttachmentsOnConn retargets the stored attachment rows of one message to the fresh
-// listing of a moved mail (`collecte._maj_pieces_deplacees`): by remote ref first, then by name
-// among the rows no fresh ref claims. A fresh row with no stored match is inserted; a stored row
-// without a match stays (a partial listing must not lose what is known).
+// updateMovedAttachmentsOnConn pairs a fresh listing against the stored rows and writes what moved
+// (`collecte._maj_pieces_deplacees`): by remote id first, then by name; a never-seen file is added, a row without a
+// counterpart stays (a partial listing must not lose what is known).
 func (d *DB) updateMovedAttachmentsOnConn(ctx context.Context, c *sql.Conn,
 	messageID int64, fresh []core.IngestFile) error {
 	rows, err := rowMap(ctx, c, "SELECT id, ref_piece, nom FROM piece WHERE message_id=?", messageID)
