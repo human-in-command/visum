@@ -38,6 +38,7 @@ type PreflightFacts struct {
 	ConfirmedAt    string
 	ConsumedAt     string
 	Attachments    string // the stored images and files, "" when none
+	SendID         *int64 // the send that consumed it, nil while none did
 }
 
 // PreflightFactsOf reads one pre-flight by its reference (`charger`). An unreadable or absent reference is
@@ -65,7 +66,7 @@ func (d *DB) PreflightFactsOf(ctx context.Context, reference string) (PreflightF
 			TopicID: intPtr(row, "sujet_id"), Recipients: rowString(row, "destinataires"),
 			SeenMessages: rowString(row, "messages_vus"), TextSeal: rowString(row, "texte_sha256"),
 			ConfirmedAt: rowString(row, "confirme_le"), ConsumedAt: rowString(row, "consomme_le"),
-			Attachments: rowString(row, "pieces_jointes"),
+			Attachments: rowString(row, "pieces_jointes"), SendID: intPtr(row, "envoi_id"),
 		}
 		reconfirm, _ := mapInt(row, "a_reconfirmer")
 		facts.ToReconfirm = reconfirm != 0

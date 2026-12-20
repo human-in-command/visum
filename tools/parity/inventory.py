@@ -48,7 +48,7 @@ def go_native_objects(path=_MAIN_GO):
 # ``("agenda", "block", "remove")`` covers only ``agenda block remove`` (link and propose-removal are native Go, #476);
 # ``("agenda", "blocks")`` stays native. Entries of length 2 match two-word commands and any
 # longer command starting with those two words; entries of length 3 match three-word commands
-# (sub-groups such as ``wakeup pace set``).
+# (sub-groups such as ``wakeup pace set``); an entry of length 1 is a one-word command (``send``).
 DELEGATED_COMMANDS = {
     # agenda: writes and sub-commands stay with Python
     ("agenda", "block", "remove"),
@@ -70,6 +70,8 @@ DELEGATED_COMMANDS = {
     ("mail", "forward"),
     # proposal: drop is a write
     ("proposal", "drop"),
+    # send: in part, see PARTLY_NATIVE_COMMANDS
+    ("send",),
     # style: all verbs are native Go (#401, #445, #446)
     # repo: complete and qualify are native Go (#451)
 }
@@ -77,7 +79,11 @@ DELEGATED_COMMANDS = {
 # Delegated commands ported piece by piece: Go serves some of their cases and hands the others to
 # Python. They stay in ``DELEGATED_COMMANDS`` until the last case is native, yet their native cases
 # already have enabled scenarios. Both entries go together.
-PARTLY_NATIVE_COMMANDS = set()
+PARTLY_NATIVE_COMMANDS = {
+    # the checks, the refusals and --dry-run of a reply on a chat connector or on the trial database are native (#473);
+    # a first message, inline images, a mail with a mark asked, other connectors and the real send are Python's
+    ("send",),
+}
 
 
 def is_command_delegated(mots, native_objects):
@@ -89,7 +95,7 @@ def is_command_delegated(mots, native_objects):
     """
     if mots[0] not in native_objects:
         return True
-    for i in range(2, len(mots) + 1):
+    for i in range(1, len(mots) + 1):
         if tuple(mots[:i]) in DELEGATED_COMMANDS:
             return True
     return False
