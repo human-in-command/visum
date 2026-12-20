@@ -32,10 +32,18 @@ func (r *preflightOpenRun) buildAndPersist(ctx context.Context, topic *store.Pre
 	if isMail {
 		mailOp = r.mailPrep.Operation
 	}
-	modeRes, err := r.native.db.PreflightModeFor(ctx, *r.channel, pids, topicID, r.msg, r.action,
+	modePIDs := pids
+	if r.agendaPrep != nil {
+		modePIDs = r.agendaPrep.ModePIDs
+	}
+	modeRes, err := r.native.db.PreflightModeFor(ctx, *r.channel, modePIDs, topicID, r.msg, r.action,
 		isMail, defaultMark, now, r.native.rt.loc, tr)
 	if err != nil {
 		return r.failStore(err)
+	}
+	if r.agendaPrep != nil {
+		modeRes.Mode = core.CalendarModeFor(modeRes.Mode, r.agendaPrep.Commitment.Required,
+			r.agendaPrep.Operation, r.agendaPrep.Event, tr)
 	}
 	refusals := core.CommitmentRefusals(core.CommitmentCheck{
 		Commitment: commitment, Mandate: modeRes.CommitmentMandate, Send: modeRes.Mode.Send,
@@ -62,9 +70,13 @@ func (r *preflightOpenRun) buildAndPersist(ctx context.Context, topic *store.Pre
 	for i, c := range bundle.Cases {
 		caseIDs[i] = c.ID
 	}
+	moments := []string{"writing"}
+	if r.action == core.PreflightActionAgenda {
+		moments = []string{"writing", "meeting"}
+	}
 	toKnow := r.native.db.PreflightToKnow(ctx, store.PreflightToKnowOptions{
 		Channel: *r.channel, PIDs: pids, TopicID: topicID, Message: r.msg,
-		CaseIDs: caseIDs, Moments: []string{"writing"}, NowISO: now, Location: r.native.rt.loc,
+		CaseIDs: caseIDs, Moments: moments, NowISO: now, Location: r.native.rt.loc,
 	}, tr)
 	r.warnings = append(r.warnings, toKnow.Warnings...)
 
@@ -134,6 +146,14 @@ func (r *preflightOpenRun) assembleAlerts(topic *store.PreflightTopicRow, topicT
 			}}, alerts...)
 		}
 	}
+	if r.agendaPrep != nil {
+		if r.defaultTopic {
+			alerts, toAsk = core.FilterDefaultAgendaTopicAlerts(alerts, toAsk, topicText, tr)
+		}
+		alerts = append(alerts, r.agendaPrep.Alerts...)
+		toAsk = append(toAsk, r.agendaPrep.ToAsk...)
+		alerts = core.SortPreflightAlerts(alerts)
+	}
 	if agreementExpected {
 		var declaredMail *core.DeclaredMail
 		if r.mailPrep != nil {
@@ -182,6 +202,7 @@ func (r *preflightOpenRun) checkQualification(topic *store.PreflightTopicRow, to
 	qualReq := core.EvaluateQualification(bundle.QualCards, declTopic, core.QualificationContext{
 		OwnerAddresses: bundle.OwnerAddresses, OwnerName: bundle.OwnerName,
 		SpaceCategory: bundle.SpaceCategory, SpaceSlug: bundle.SpaceSlug,
+		DefaultTopic: r.defaultTopic,
 	}, tr)
 	if qualReq == nil || !core.HotQualificationEnabled(r.native.conf, bundle.SpaceSlug) {
 		return qualReq, false, 0, false
@@ -238,6 +259,11 @@ func (r *preflightOpenRun) insertAndRender(ctx context.Context, in openRenderInp
 		id := r.msg.ID
 		msgIDPtr = &id
 	}
+	var eventIDPtr *int64
+	if r.agendaPrep != nil && r.agendaPrep.Event != nil {
+		id := r.agendaPrep.Event.ID
+		eventIDPtr = &id
+	}
 	var deferred []core.DeferredQualification
 	if in.qualReq != nil && r.v.flag("qualifier_plus_tard") { //nolint:misspell // internal dest name
 		deferred = core.DeferredFromRequest(in.qualReq, r.channel.SpaceID)
@@ -247,7 +273,7 @@ func (r *preflightOpenRun) insertAndRender(ctx context.Context, in openRenderInp
 		Now: in.now, ExpiresAt: expiresAt, Action: r.action, ChannelID: r.channel.ID,
 		AccountID: r.channel.AccountID, SpaceID: r.channel.SpaceID, RecipientsJSON: recipJSON,
 		TopicID: in.topicID, TopicText: in.topicText, Commitment: in.commitment,
-		MessageID: msgIDPtr, ContextJSON: ctxJSON, ModeJSON: modeJSON, By: by,
+		MessageID: msgIDPtr, EventID: eventIDPtr, ContextJSON: ctxJSON, ModeJSON: modeJSON, By: by,
 		MailOperation: mailOpPtr, MailRecipientsJSON: mailRecipJSONPtr,
 		Attachments: attachmentsJSON, Deferred: deferred,
 	}, tr)
@@ -340,6 +366,9 @@ func (r *preflightOpenRun) buildStoredContext(in openRenderInput, outputMode, ca
 		fld("alertes", alertsVal),                          //nolint:misspell // stored key shared with Python
 		fld("a_demander_au_titulaire", stringListValue(in.toAsk)),
 	)
+	if r.agendaPrep != nil {
+		obj.Set("agenda", core.AgendaContextValue(*r.agendaPrep, r.native.rt.loc, r.native.rt.tr))
+	}
 	if r.newChatRender != nil {
 		obj.Set("nouveau_chat", *r.newChatRender) //nolint:misspell // stored key shared with Python
 	}
@@ -364,9 +393,10 @@ func (r *preflightOpenRun) buildOutputValue(pid int64, expiresAt string, recipNa
 	tr := r.native.rt.tr
 	ref := core.FormatPreflightReference(pid)
 	chanLabel := fmt.Sprintf("%s (#%d, %s)", cmp.Or(r.channel.Title, r.channel.Ref), r.channel.ID, tr.Value(r.channel.Type))
-	markPhrase := core.MarkSentence(in.modeRes.Mode.Mark, in.modeRes.Mode.MarkedText, r.mailPrep != nil || r.channel.Type == core.ChannelMail, tr)
-	fields := []core.Field{
-		fld("marque_calculee", core.StringValue(markPhrase)), //nolint:misspell // internal key, translated at the boundary
+	var fields []core.Field
+	if r.agendaPrep == nil {
+		markPhrase := core.MarkSentence(in.modeRes.Mode.Mark, in.modeRes.Mode.MarkedText, r.mailPrep != nil || r.channel.Type == core.ChannelMail, tr)
+		fields = append(fields, fld("marque_calculee", core.StringValue(markPhrase))) //nolint:misspell // internal key, translated at the boundary
 	}
 	if r.mailPrep != nil {
 		fields = append(fields, fld("mail", core.MailOpenRenderValue(*r.mailPrep, tr)))
@@ -403,6 +433,9 @@ func (r *preflightOpenRun) buildOutputValue(pid int64, expiresAt string, recipNa
 	if r.needConfirmMembers {
 		fields = append(fields, fld("membres_discussion", in.groupMembers)) //nolint:misspell // internal key, translated at the boundary
 	}
+	if r.agendaPrep != nil {
+		fields = append(fields, fld("agenda", core.AgendaContextValue(*r.agendaPrep, r.native.rt.loc, tr)))
+	}
 	if r.newChatRender != nil {
 		fields = append(fields, fld("nouveau_chat", *r.newChatRender)) //nolint:misspell // internal key, translated at the boundary
 	}
@@ -410,7 +443,9 @@ func (r *preflightOpenRun) buildOutputValue(pid int64, expiresAt string, recipNa
 		fields = append(fields, fld("images_en_ligne", core.AttachmentPublicValue(r.inlineImages))) //nolint:misspell // internal key, translated at the boundary
 	}
 	nextStep := core.NextStepMessage(ref, tr)
-	if r.mailPrep != nil {
+	if r.agendaPrep != nil {
+		nextStep = core.AgendaOpenNextStep(ref, tr)
+	} else if r.mailPrep != nil {
 		nextStep = core.MailOpenNextStep(ref, r.mailPrep.Operation, tr)
 	}
 	fields = append(fields, fld("etape_suivante", core.StringValue(nextStep))) //nolint:misspell // internal key, translated at the boundary
