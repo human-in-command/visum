@@ -256,6 +256,7 @@ type RuleLine struct {
 	ToSort       bool                `json:"to_sort,omitempty"`
 	Moments      []string            `json:"moments,omitempty"`
 	Targets      map[string][]string `json:"targets,omitempty"`
+	TargetOrder  []string            `json:"-"` // the axes of Targets in the order of the stored target rows, as Python's dict keeps them
 	Approval     *string             `json:"approval,omitempty"`
 	Citation     *string             `json:"citation,omitempty"`
 	Rank         *int64              `json:"rank,omitempty"`
@@ -284,6 +285,9 @@ func ruleLineOf(entry loadedRule, loc *time.Location, tr *core.Translator, histo
 		line.Targets = make(map[string][]string, len(rule.Names))
 		for axis, names := range rule.Names {
 			line.Targets[ruleTargetAxisEnglish(axis)] = names
+		}
+		for _, axis := range entry.axisOrder {
+			line.TargetOrder = append(line.TargetOrder, ruleTargetAxisEnglish(axis))
 		}
 	}
 	if label := ruleApprovalLabel(entry, tr); label != nil {
