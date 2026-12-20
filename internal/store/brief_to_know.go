@@ -315,7 +315,7 @@ func (d *DB) briefUseful(ctx context.Context, sit ToKnowSituation, opts BriefToK
 		return core.NullValue(), err
 	}
 	answer, err := d.Search(ctx, SearchOptions{
-		Query: text, Types: []string{"message", "evenement"}, Limit: core.ToKnowMaxResults,
+		Query: text, Types: []string{"message", "evenement"}, Limit: core.ToKnowMaxResults, Mixed: true,
 		Embedder: opts.Embedder, Model: opts.Model, Location: opts.Location, Exclude: exclude,
 	})
 	if err != nil {
@@ -424,6 +424,10 @@ func (d *DB) briefSpace(ctx context.Context, sit ToKnowSituation) (*bool, error)
 	return uncertain, err
 }
 
+// briefUsefulBodyChars is the head of the message body the related query takes: 600 characters, as
+// `_utile` cuts it.
+const briefUsefulBodyChars = 600
+
 // briefUsefulText is the query of the related search: the topic, the names of the people, the head
 // of the message body (`_utile`).
 func (d *DB) briefUsefulText(ctx context.Context, sit ToKnowSituation, opts BriefToKnowOptions) (string, error) {
@@ -454,8 +458,8 @@ func (d *DB) briefUsefulText(ctx context.Context, sit ToKnowSituation, opts Brie
 			if body == "" {
 				body = rowString(sit.Message, "objet")
 			}
-			if max := core.ToKnowExcerpt * 4; len(body) > max { //nolint:mnd // 600: the head of the body Python cuts
-				body = body[:max]
+			if runes := []rune(body); len(runes) > briefUsefulBodyChars {
+				body = string(runes[:briefUsefulBodyChars])
 			}
 			parts = append(parts, body)
 		}
