@@ -21,42 +21,43 @@ var rereadChannelTypes = []string{"chat_1a1", "chat_groupe", ChannelMail}
 
 // ConfirmFacts is what is known of a confirmation before anyone answers it. ChannelType is "" when the channel is not
 // in the database. Readable says the stored mode and context could be read. SourceNative says the connector of the
-// channel is one Go answers for, with the account it is read through. ReactionNative says the active connector for
-// reaction validation is ported to Go. Images says the call, or the pre-flight, carries images; MailOptions that the
-// call carries a subject or an attachment.
+// channel is one Go answers for on chats, MailSourceNative on mail conversations. ReactionNative says the active
+// connector for reaction validation is ported to Go.
 type ConfirmFacts struct {
-	Action         string
-	MailOperation  string
-	ChannelType    string
-	Text           string
-	Seen           string
-	FromFile       bool
-	Readable       bool
-	SourceNative   bool
-	ReactionNative bool
-	Images         bool
-	MailOptions    bool
+	Action           string
+	MailOperation    string
+	ChannelType      string
+	ChannelRef       string
+	Text             string
+	Seen             string
+	FilePath         string
+	Readable         bool
+	SourceNative     bool
+	MailSourceNative bool
+	ReactionNative   bool
 }
 
 // ConfirmsNatively says whether the confirmation is answered natively (`true`) or by Python. It is decided from the
-// stored facts, before anything is written or printed: a check that is not ported is never skipped. Native: a calendar
-// pre-flight on a channel nobody reads again, a message on a one-to-one or group chat whose source Go reads (with no
-// image and no file), or a reaction on a chat whose source and active connector Go reads; in all cases, no mail
-// operation and texts the database holds as they are.
+// stored facts, before anything is written or printed: a check that is not ported is never skipped. Native: calendar,
+// one-to-one or group chat messages on native sources, reactions on native chat/notes sources, and mail confirmations
+// when no unported source needs to be read again (`m365` / `gmail` stay with Python for source rereads).
 func ConfirmsNatively(f ConfirmFacts) bool {
-	if f.MailOperation != "" || f.FromFile || !f.Readable || !storable(f.Text) || !storable(f.Seen) {
+	if !f.Readable || !storable(f.Text) || !storable(f.Seen) || !storable(f.FilePath) {
 		return false
 	}
 	switch f.Action {
 	case PreflightActionAgenda:
-		return !containsString(rereadChannelTypes, f.ChannelType)
+		return f.MailOperation == "" && !containsString(rereadChannelTypes, f.ChannelType)
 	case PreflightActionMessage:
-		return (f.ChannelType == ChannelTypeChat1a1 || f.ChannelType == ChannelTypeGroupChat) &&
-			f.SourceNative && !f.Images && !f.MailOptions &&
-			!strings.Contains(strings.ToLower(f.Text), "[image:") && DisclaimerCertain(f.Text)
+		return f.MailOperation == "" &&
+			(f.ChannelType == ChannelTypeChat1a1 || f.ChannelType == ChannelTypeGroupChat || f.ChannelType == ChannelNotes) &&
+			f.SourceNative && DisclaimerCertain(f.Text)
 	case PreflightActionReaction:
-		return f.ReactionNative && f.SourceNative &&
+		return f.MailOperation == "" && f.ReactionNative && f.SourceNative &&
 			(f.ChannelType == ChannelTypeChat1a1 || f.ChannelType == ChannelTypeGroupChat || f.ChannelType == ChannelNotes)
+	case PreflightActionMail:
+		return (f.ChannelRef == NewMailChannelRef || (f.ChannelType == ChannelMail && f.MailSourceNative)) &&
+			DisclaimerCertain(f.Text)
 	default:
 		return false
 	}

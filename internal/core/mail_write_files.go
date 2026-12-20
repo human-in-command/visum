@@ -134,18 +134,20 @@ type LocalFile struct {
 	IsLink    bool
 }
 
-// LocalFileRules is what the files are checked against. An empty list of extensions is the default one.
+// LocalFileRules is what the files are checked against. An empty list of extensions is the default one, unless
+// SkipExtensionCheck is set (`inspecter_piece` with `()` for `--file`).
 type LocalFileRules struct {
 	Home                string
 	System              System
 	ForbiddenExtensions []string
+	SkipExtensionCheck  bool
 }
 
 // EvaluateAttachment answers every reason why a local file may not be attached (`controler_piece`).
 func EvaluateAttachment(file LocalFile, rules LocalFileRules, tr *Translator) []Refusal {
 	refusals := []Refusal{}
 	refuse := func(key string, params ...Param) {
-		refusals = append(refusals, Refusal{Code: CodeAttachmentForbidden, Rule: tr.T("msg.mail.rule_attachments"),
+		refusals = append(refusals, Refusal{Code: CodeAttachmentForbidden, RuleFirst: true, Rule: tr.T("msg.mail.rule_attachments"),
 			Reason: file.Path + " : " + tr.T(key, params...)})
 	}
 	// A path that resolves to nothing known cannot be compared with the forbidden folders.
@@ -170,15 +172,17 @@ func EvaluateAttachment(file LocalFile, rules LocalFileRules, tr *Translator) []
 	if slices.ContainsFunc(names, looksLikeSecretName) {
 		refuse("msg.mail.secret_like_name")
 	}
-	forbidden := rules.ForbiddenExtensions
-	if len(forbidden) == 0 {
-		forbidden = DefaultForbiddenExtensions
-	}
-	for _, name := range names {
-		extension := fileExtension(name)
-		if slices.ContainsFunc(forbidden, func(f string) bool { return foldCase(f) == extension }) {
-			refuse("msg.mail.forbidden_extension", StringParam("extension", extension))
-			break
+	if !rules.SkipExtensionCheck {
+		forbidden := rules.ForbiddenExtensions
+		if len(forbidden) == 0 {
+			forbidden = DefaultForbiddenExtensions
+		}
+		for _, name := range names {
+			extension := fileExtension(name)
+			if slices.ContainsFunc(forbidden, func(f string) bool { return foldCase(f) == extension }) {
+				refuse("msg.mail.forbidden_extension", StringParam("extension", extension))
+				break
+			}
 		}
 	}
 	if file.Size > MailFileMax {
@@ -214,7 +218,7 @@ func EvaluateAttachmentsTotal(sizes []int64, tr *Translator) []Refusal {
 	if total <= MailFilesTotalMax {
 		return []Refusal{}
 	}
-	return []Refusal{{Code: CodeAttachmentForbidden, Rule: tr.T("msg.mail.rule_attachments"), Reason: tr.T("msg.mail.total_too_big",
+	return []Refusal{{Code: CodeAttachmentForbidden, RuleFirst: true, Rule: tr.T("msg.mail.rule_attachments"), Reason: tr.T("msg.mail.total_too_big",
 		IntParam("taille", total/mebibyte), IntParam("max", MailFilesTotalMax/mebibyte))}}
 }
 
