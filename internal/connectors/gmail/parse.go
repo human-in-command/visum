@@ -255,8 +255,8 @@ func decodePartText(part *gmailPart, fetch partFetcher) (string, error) {
 			return "", err
 		}
 	}
-	raw, err := decodeBase64URL(data)
-	if err != nil {
+	raw, _ := decodeBase64URL(data)
+	if len(raw) == 0 {
 		return "", nil
 	}
 	return wire.DecodeCharset(raw, partCharset(part)), nil

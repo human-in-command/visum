@@ -19,7 +19,7 @@ import (
 
 const (
 	defaultMailLimit = 25
-	maxCollectPages  = 4   // PAGES_COLLECTE_MAX
+	maxCollectPages  = 4   // max pages per pass
 	maxSeenMails     = 500 // VUS_MAX
 
 	sectionMails = "mails"

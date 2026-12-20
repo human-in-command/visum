@@ -143,20 +143,6 @@ func formatOAuthError(code, description string, status int) string {
 	}
 }
 
-// hasCalendarScope reports whether the token carries Google Calendar access.
-func hasCalendarScope(token core.ConnectorToken) bool {
-	for _, raw := range strings.Fields(token.Scope) {
-		if raw == scopeCalendar {
-			return true
-		}
-		short := raw[strings.LastIndex(raw, "/")+1:]
-		if short == "calendar" || short == "calendar.events" {
-			return true
-		}
-	}
-	return false
-}
-
 // tokenRights inspects the stored token without a network call and without exposing any secret.
 func tokenRights(token core.ConnectorToken, environment connectors.Environment) core.ConnectorRights {
 	tr, now := environment.Translator, environment.Clock.Now()
