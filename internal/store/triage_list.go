@@ -244,50 +244,60 @@ func (d *DB) triageRead(ctx context.Context, opts TriageOptions, filterRows, fil
 	}
 	var pairs []TriagePair
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		rows, err := rowMap(ctx, c, fmt.Sprintf(triageMessagesSQL, filterRows), rowArgs...)
-		if err != nil {
-			return err
-		}
-		if len(rows) == 0 {
-			pairs = []TriagePair{}
-			return nil
-		}
-		common, err := triageCommon(ctx, c)
-		if err != nil {
-			return err
-		}
-		conversations, err := triageConversations(ctx, c, filterConv, convArgs)
-		if err != nil {
-			return err
-		}
-		mails := make([]int64, 0)
-		for _, row := range rows {
-			if rowString(row, "canal_type") == "conversation_mail" { //nolint:misspell // stored channel type, shared with Python
-				mails = append(mails, mustInt(row, "id"))
-			}
-		}
-		recipients, err := triageRecipients(ctx, c, mails)
-		if err != nil {
-			return err
-		}
-		terminals := make([]int64, 0)
-		for _, row := range rows {
-			if containsString(core.TerminalMessageStatuses, rowString(row, "statut")) {
-				terminals = append(terminals, mustInt(row, "id"))
-			}
-		}
-		modes, modesByMessage, reactions, err := triageSendContext(ctx, c, terminals)
-		if err != nil {
-			return err
-		}
-		echoes, err := triageEchoes(ctx, c, rows)
-		if err != nil {
-			return err
-		}
-		return triagePairs(rows, common, conversations, recipients, modes, modesByMessage, reactions, echoes, days, &pairs)
+		var rerr error
+		pairs, rerr = triageReadOnConn(ctx, c, days, filterRows, filterConv, rowArgs, convArgs)
+		return rerr
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the triage list: %w", err)
+	}
+	return pairs, nil
+}
+
+func triageReadOnConn(ctx context.Context, c *sql.Conn, days int, filterRows, filterConv string,
+	rowArgs, convArgs []any) ([]TriagePair, error) {
+	rows, err := rowMap(ctx, c, fmt.Sprintf(triageMessagesSQL, filterRows), rowArgs...)
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return []TriagePair{}, nil
+	}
+	common, err := triageCommon(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	conversations, err := triageConversations(ctx, c, filterConv, convArgs)
+	if err != nil {
+		return nil, err
+	}
+	mails := make([]int64, 0)
+	for _, row := range rows {
+		if rowString(row, "canal_type") == "conversation_mail" { //nolint:misspell // stored channel type, shared with Python
+			mails = append(mails, mustInt(row, "id"))
+		}
+	}
+	recipients, err := triageRecipients(ctx, c, mails)
+	if err != nil {
+		return nil, err
+	}
+	terminals := make([]int64, 0)
+	for _, row := range rows {
+		if containsString(core.TerminalMessageStatuses, rowString(row, "statut")) {
+			terminals = append(terminals, mustInt(row, "id"))
+		}
+	}
+	modes, modesByMessage, reactions, err := triageSendContext(ctx, c, terminals)
+	if err != nil {
+		return nil, err
+	}
+	echoes, err := triageEchoes(ctx, c, rows)
+	if err != nil {
+		return nil, err
+	}
+	var pairs []TriagePair
+	if err := triagePairs(rows, common, conversations, recipients, modes, modesByMessage, reactions, echoes, days, &pairs); err != nil {
+		return nil, err
 	}
 	if pairs == nil {
 		pairs = []TriagePair{}
