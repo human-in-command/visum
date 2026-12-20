@@ -388,7 +388,23 @@ def _collect(sid, argv, fixture, exit_code, note, volatile=()):
                     volatile_paths=volatile, expect_exit=exit_code, note=note)
 
 
+def _watch(sid, argv, fixture, exit_code, note, volatile=()):
+    return Scenario(sid, 3, True, ("--json", "watch") + argv, fixture=fixture, check_db_schema=True,
+                    volatile_paths=volatile, expect_exit=exit_code, note=note)
+
+
 _EPIC_3 = (
+    # Issue #467: native Go `watch`. One round (`--turns 1`) of the same pass as `collect`, on the trial database.
+    _watch("watch-dry-run-demo", ("--turns", "1", "--dry-run", "--force"), "demo", 0,
+           "native Go (#467): one dry-run round on the trial database, the report of the last pass"),
+    _watch("watch-teams-shadow-demo", ("--turns", "1", "--with-teams", "--shadow", "--force", "--no-conversation"),
+           "demo", 0, "native Go (#467): the first round is the full pass, the Teams pass waits for its interval"),
+    _watch("watch-no-account-demo", ("--turns", "1", "--account", "nobody"), "demo", 0,
+           "native Go (#467): no account matches the filters, the round has nothing to do"),
+    _watch("watch-bad-interval-demo", ("--interval", "soon"), "demo", 2,
+           "native Go (#467): an interval that is not a number is a usage error"),
+    _watch("watch-m365-v41_populated", ("--turns", "1", "--dry-run", "--force"), "v41_populated", 0,
+           "native Go (#467): the default m365 account is not ported, the whole line goes to Python"),
     # Issue #467: native Go `collect`. A call whose accounts depend on a connector not ported (m365, gmail), or that
     # signals through the notes chat, is handed to Python before anything is written; the trial database answers
     # natively with the demo connector. Shadow mode and --dry-run signal nothing.

@@ -249,7 +249,7 @@ func searchVerb(native nativeRead, v *leafValues, internal string, wantJSON bool
 	if !ok {
 		return code
 	}
-	settings := searchONNXSettings(native.rt.conf)
+	settings := searchONNXSettings(native.conf)
 	embedder, closer, startupSeconds, engineInitErr := openSearchEmbedderForQuery(ctx, native, settings)
 	if closer != nil {
 		defer func() { _ = closer() }()
