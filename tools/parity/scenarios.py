@@ -600,8 +600,89 @@ _STYLE_FACTS = (
      "--source", "observed"),
 )
 
+# Issue #479: the seeds of `message sender-backfill` — an unset sender from the owner, a marked text, a
+# send to correct to the assistant (its ref names the fixture delivery), and a presumed item to confirm.
+_SENDER_BACKFILL_SEED = (
+    "INSERT INTO message (id, canal_id, ref_message, auteur_personne_id, auteur_nom, auteur_mail, de_titulaire, "
+    "emetteur, recu_le, corps_texte, statut, passe_id) VALUES "
+    "(9010, 2, 'fx-seed-9010', 1, 'Nadia Essai', 'nadia.essai@fixture.example', 1, NULL, "
+    "'2026-10-21T09:00:00Z', 'The dashboard draft is ready.', 'clos', 1), "
+    "(9011, 2, 'fx-seed-9011', 1, 'Nadia Essai', 'nadia.essai@fixture.example', 1, NULL, "
+    "'2026-10-21T09:05:00Z', '🤖 Assistant\nStatus sent to Camille.', 'clos', 1), "
+    "(9012, 2, 'fx-msg-sent-001', 1, 'Nadia Essai', 'nadia.essai@fixture.example', 1, 'titulaire', "
+    "'2026-10-21T09:10:00Z', 'Reply the app sent.', 'clos', 1), "
+    "(9013, 2, 'fx-seed-9013', 1, 'Nadia Essai', 'nadia.essai@fixture.example', 1, 'assistant_presume', "
+    "'2026-10-21T09:15:00Z', 'Sent near a traced write.', 'clos', 1)",
+)
+
+# Issue #479: the seeds of `channel attach-members` — five one-to-one chats, one member each way: a known
+# mail (Camille's identity), a stranger whose person is created, a nameless member the sole author covers,
+# two authors nobody can choose between, and a quiet chat where the owner wrote alone.
+_ATTACH_MEMBERS_SEED = (
+    "INSERT INTO canal (id, systeme, type, ref_externe, titre, compte_id, espace_id, outil) VALUES "
+    "(900, 'm365', 'chat_1a1', 'fx-seed-chat-900', 'Fixture known mail chat', 1, 1, 'teams'), "
+    "(901, 'm365', 'chat_1a1', 'fx-seed-chat-901', 'Fixture stranger chat', 1, 1, 'teams'), "
+    "(902, 'm365', 'chat_1a1', 'fx-seed-chat-902', 'Fixture author chat', 1, 1, 'teams'), "
+    "(903, 'm365', 'chat_1a1', 'fx-seed-chat-903', 'Fixture two authors chat', 1, 1, 'teams'), "
+    "(904, 'm365', 'chat_1a1', 'fx-seed-chat-904', 'Fixture quiet chat', 1, 1, 'teams')",
+    "INSERT INTO canal_membre (canal_id, personne_id, mail, nom, vu_le, ref_compte) VALUES "
+    "(900, 1, 'nadia.essai@fixture.example', 'Nadia Essai', '2026-10-10T10:00:00Z', 'fx-account-nadia-essai'), "
+    "(900, NULL, 'camille.dupont@client.example', 'Camille Dupont', '2026-10-10T10:00:00Z', NULL), "
+    "(901, 1, 'nadia.essai@fixture.example', 'Nadia Essai', '2026-10-10T10:00:00Z', 'fx-account-nadia-essai'), "
+    "(901, NULL, 'fx-stranger@fixture.example', 'Fixture Stranger', '2026-10-10T10:00:00Z', NULL), "
+    "(902, 1, 'nadia.essai@fixture.example', 'Nadia Essai', '2026-10-10T10:00:00Z', 'fx-account-nadia-essai'), "
+    "(902, NULL, NULL, 'Fixture Nobody', '2026-10-10T10:00:00Z', NULL), "
+    "(903, 1, 'nadia.essai@fixture.example', 'Nadia Essai', '2026-10-10T10:00:00Z', 'fx-account-nadia-essai'), "
+    "(903, NULL, 'fx-unknown@fixture.example', 'Fixture Unknown', '2026-10-10T10:00:00Z', NULL), "
+    "(904, NULL, NULL, 'Fixture Quiet', '2026-10-10T10:00:00Z', NULL)",
+    "INSERT INTO message (id, canal_id, ref_message, auteur_personne_id, auteur_nom, auteur_mail, de_titulaire, "
+    "emetteur, recu_le, corps_texte, statut, passe_id) VALUES "
+    "(9020, 902, 'fx-seed-9020', 3, 'Camille Dupont', 'camille.dupont@client.example', 0, 'autrui', "
+    "'2026-10-21T10:00:00Z', 'A question for the owner.', 'a_lire', 1), "
+    "(9030, 903, 'fx-seed-9030', 3, 'Camille Dupont', 'camille.dupont@client.example', 0, 'autrui', "
+    "'2026-10-21T10:05:00Z', 'First of two.', 'a_lire', 1), "
+    "(9031, 903, 'fx-seed-9031', 4, 'Daniel Okafor', 'daniel.okafor@brightwater-foods.example', 0, 'autrui', "
+    "'2026-10-21T10:06:00Z', 'Second of two.', 'a_lire', 1), "
+    "(9040, 904, 'fx-seed-9040', 1, 'Nadia Essai', 'nadia.essai@fixture.example', 1, 'titulaire', "
+    "'2026-10-21T10:10:00Z', 'Anyone there?', 'clos', 1)",
+)
+
 
 _EPIC_3 = (
+    # Issue #479: native Go `message sender-backfill` and `channel attach-members`. Both write by default and
+    # `--dry-run` rolls the same plan back (the counts are computed on the applied state, inside the transaction).
+    # No write journal exists in the harness folder, so nothing is presumed from it: the journal rules stay with
+    # the pure tests of `core.SenderBackfillPlan`. The seeds give the backfill an unset sender, a marked text, a
+    # send to correct and a presumed item to confirm, and the attachment one member each way — a known mail, a
+    # stranger whose person is created, a sole author, two authors nobody can choose between (refused), and a
+    # quiet chat the owner wrote in alone (refused, with no registered member).
+    Scenario("sender-backfill-dry-run-v41_populated", 3, True, ("--json", "message", "sender-backfill", "--dry-run"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0,
+             note="native Go (#479): dry run, nothing written; no fixture message misses its sender"),
+    Scenario("sender-backfill-v41_populated", 3, True, ("--json", "message", "sender-backfill"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0,
+             note="native Go (#479): every sender is already set, the transaction writes nothing"),
+    Scenario("sender-backfill-seeded-dry-run-v41_populated", 3, True, ("--json", "message", "sender-backfill", "--dry-run"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0, seed=_SENDER_BACKFILL_SEED,
+             note="native Go (#479): the projected plan — an unset owner message, a marked text, a send "
+                  "corrected to the assistant — and one presumed item to confirm, nothing written"),
+    Scenario("sender-backfill-seeded-v41_populated", 3, True, ("--json", "message", "sender-backfill"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0, seed=_SENDER_BACKFILL_SEED,
+             note="native Go (#479): the same plan applied; the presumed item stays to confirm"),
+    Scenario("channel-attach-members-dry-run-v41_populated", 3, True, ("--json", "channel", "attach-members", "--dry-run"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0,
+             note="native Go (#479): dry run, nothing written; every fixture member is already linked"),
+    Scenario("channel-attach-members-v41_populated", 3, True, ("--json", "channel", "attach-members"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0,
+             note="native Go (#479): nothing to link, the transaction writes nothing"),
+    Scenario("channel-attach-members-seeded-dry-run-v41_populated", 3, True, ("--json", "channel", "attach-members", "--dry-run"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0, seed=_ATTACH_MEMBERS_SEED,
+             note="native Go (#479): the projected links — by mail, by sole author, a created stranger — "
+                  "and the two refused chats, nothing written"),
+    Scenario("channel-attach-members-seeded-v41_populated", 3, True, ("--json", "channel", "attach-members"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0, seed=_ATTACH_MEMBERS_SEED,
+             note="native Go (#479): the same links applied; the stranger is created to qualify"),
+    # Issue #455: native Go `delivery resolve`. A send confirmed as gone is completed and closes the burst it covers; a send
     # Issue #455: native Go `delivery resolve`. A send confirmed as gone is completed and closes the burst it covers; a send
     # that did not go out frees its pre-flight and is deleted. The effects are read back by a command after the resolution.
     _resolve("delivery-resolve-sent-v41_populated",
