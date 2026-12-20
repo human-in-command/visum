@@ -1,0 +1,34 @@
+[
+  {
+    "method": "POST",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts",
+    "status": 200,
+    "json": {
+      "id": "draft-1"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts/draft-1?format=raw",
+    "status": 200,
+    "json": {
+      "id": "draft-1",
+      "message": {
+        "id": "msg-d1",
+        "raw": "VG86IGFsZXhAZXhhbXBsZS50ZXN0DQpCY2M6IHJvYmluQGV4YW1wbGUudGVzdA0KU3ViamVjdDogUGxhbg0KTUlNRS1WZXJzaW9uOiAxLjANCkNvbnRlbnQtVHlwZTogbXVsdGlwYXJ0L21peGVkOyBib3VuZGFyeT0ibWl4Ig0KDQotLW1peA0KQ29udGVudC1UeXBlOiBtdWx0aXBhcnQvcmVsYXRlZDsgYm91bmRhcnk9InJlbCINCg0KLS1yZWwNCkNvbnRlbnQtVHlwZTogdGV4dC9odG1sOyBjaGFyc2V0PSJ1dGYtOCINCg0KPHA-UGxhbjwvcD48aW1nIHNyYz0iY2lkOmxvZ29AdmlzdW0iPg0KLS1yZWwNCkNvbnRlbnQtVHlwZTogaW1hZ2UvcG5nOyBuYW1lPSJsb2dvLnBuZyINCkNvbnRlbnQtSUQ6IDxsb2dvQHZpc3VtPg0KQ29udGVudC1EaXNwb3NpdGlvbjogaW5saW5lOyBmaWxlbmFtZT0ibG9nby5wbmciDQoNCnBuZw0KLS1yZWwtLQ0KLS1taXgNCkNvbnRlbnQtVHlwZTogYXBwbGljYXRpb24vb2N0ZXQtc3RyZWFtOyBuYW1lPSJwbGFuLnR4dCINCkNvbnRlbnQtRGlzcG9zaXRpb246IGF0dGFjaG1lbnQ7IGZpbGVuYW1lPSJwbGFuLnR4dCINCg0KaGVsbG8NCi0tbWl4LS0NCg"
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts/send",
+    "request_json": {
+      "id": "draft-1"
+    },
+    "status": 200,
+    "json": {
+      "id": "msg-2"
+    },
+    "commits": true
+  }
+]

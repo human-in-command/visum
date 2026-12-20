@@ -1,0 +1,59 @@
+[
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/mail-1?format=full",
+    "status": 200,
+    "json": {
+      "id": "mail-1",
+      "threadId": "thread-1",
+      "labelIds": ["INBOX"],
+      "internalDate": "1768377662000",
+      "snippet": "See the plan",
+      "payload": {
+        "mimeType": "text/plain",
+        "headers": [
+          {"name": "From", "value": "Alex Sample <alex@example.test>"},
+          {"name": "To", "value": "Camille Demo <camille.demo@example.test>"},
+          {"name": "Subject", "value": "Quote"},
+          {"name": "Message-ID", "value": "<quote@example.test>"}
+        ],
+        "body": {
+          "size": 12,
+          "data": "U2VlIHRoZSBwbGFu"
+        }
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts",
+    "status": 200,
+    "json": {
+      "id": "draft-1"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts/draft-1?format=raw",
+    "status": 200,
+    "json": {
+      "id": "draft-1",
+      "message": {
+        "id": "msg-d1",
+        "raw": "VG86IGFsZXhAZXhhbXBsZS50ZXN0DQpDYzogcm9iaW5AZXhhbXBsZS50ZXN0DQpTdWJqZWN0OiBSZTogUXVvdGUNCk1JTUUtVmVyc2lvbjogMS4wDQpDb250ZW50LVR5cGU6IHRleHQvcGxhaW47IGNoYXJzZXQ9InV0Zi04Ig0KDQpTZWUgYmVsb3c"
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts/send",
+    "request_json": {
+      "id": "draft-1"
+    },
+    "status": 200,
+    "json": {
+      "id": "msg-3"
+    },
+    "commits": true
+  }
+]

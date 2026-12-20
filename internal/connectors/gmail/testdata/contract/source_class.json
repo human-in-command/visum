@@ -1,0 +1,12 @@
+[
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/mail-1?format=minimal",
+    "status": 200,
+    "json": {
+      "id": "mail-1",
+      "threadId": "thread-1",
+      "labelIds": ["INBOX", "CATEGORY_UPDATES"]
+    }
+  }
+]

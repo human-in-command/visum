@@ -1,0 +1,13 @@
+[
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/profile",
+    "status": 200,
+    "json": {
+      "emailAddress": "Camille.Demo@example.test",
+      "messagesTotal": 42,
+      "threadsTotal": 17,
+      "historyId": "1001"
+    }
+  }
+]
