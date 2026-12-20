@@ -24,6 +24,10 @@ func runBrief(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	const internal = "brief"
 	const public = "brief"
 	tokens := argv[req.index+1:]
+	helpDecl := briefHelpDecl()
+	if parseCommandArgs(tokens, before, helpDecl).help {
+		return writeCommandHelp(prog0, "brief", helpDecl, stdout)
+	}
 	if briefDelegates(tokens) {
 		return pythonDelegate(argv, stdout, stderr)
 	}
@@ -33,7 +37,7 @@ func runBrief(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	}}
 	parsed := parseCommandArgs(tokens, before, decl)
 	if parsed.help {
-		return pythonDelegate(argv, stdout, stderr)
+		return writeCommandHelp(prog0, "brief", decl, stdout)
 	}
 	if parsed.missingOpt != "" {
 		return writeUsage(argv, stringPointer(public), "argument "+parsed.missingOpt+": expected one argument", stdout, stderr)

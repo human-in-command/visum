@@ -29,11 +29,15 @@ const (
 
 // optDecl declares one option of a leaf command, by its English flag name.
 type optDecl struct {
-	flag     string   // English flag, e.g. "--limit"
-	dest     string   // internal name, e.g. "limite"
-	kind     optKind  // what the option takes
-	choices  []string // internal values, for the choice kinds
-	required bool     // the option must stand
+	flag          string   // English flag, e.g. "--limit"
+	dest          string   // internal name, e.g. "limite"
+	kind          optKind  // what the option takes
+	choices       []string // internal values, for the choice kinds
+	required      bool     // the option must stand
+	help          string   // one-line description shown by --help
+	metavar       string   // explicit value placeholder, e.g. "ID..."
+	optionalValue bool     // the value may be omitted, as for --checkpoint
+	variadicValue bool     // the option collects several values, as for --why
 	// convert, when set, turns a text value into its internal form at the token, as an argparse `type`
 	// does; its error is the refusal of the parser, cited after the option name.
 	convert func(string) (string, error)
@@ -46,10 +50,13 @@ type posDecl struct {
 	isInt    bool
 	variadic bool     // the last declared slot collects every further token (nargs="*")
 	choices  []string // internal values of a positional with a closed list, cited by name
+	help     string   // one-line description shown by --help
+	metavar  string   // explicit placeholder shown by --help
 }
 
 // commandDecl declares the options and positionals one leaf command accepts.
 type commandDecl struct {
+	description string
 	options     []optDecl
 	positionals []posDecl
 }
@@ -355,10 +362,11 @@ type verbFunc func(native nativeRead, v *leafValues, internal string, wantJSON b
 // verbDecl declares one verb of a group: its internal name, its leaf reading, and its native answer
 // (nil hands the verb to Python; when, when set, gates the native answer on the parsed line).
 type verbDecl struct {
-	internal string
-	decl     commandDecl
-	native   verbFunc
-	when     func(v *leafValues) bool
+	internal    string
+	decl        commandDecl
+	native      verbFunc
+	when        func(v *leafValues) bool
+	description string
 }
 
 // groupDecl declares one object group of the dispatch.
@@ -377,7 +385,7 @@ func runGroup(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	}
 	group := readGroupVerb(argv[req.index+1:], before)
 	if group.help {
-		return pythonDelegate(argv, stdout, stderr)
+		return writeGroupHelp(prog0, g.object, g, stdout)
 	}
 	if group.missingOpt != "" {
 		return writeUsage(argv, stringPointer(g.object),
@@ -407,6 +415,9 @@ func runGroup(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	parsed := parseCommandArgs(tokens[group.at+1:], group.globals, decl.decl)
 	parsed.argv = argv
 	if parsed.help {
+		if declHasMetadata(decl.decl) || decl.native != nil {
+			return writeVerbHelp(prog0, public, decl, stdout)
+		}
 		return pythonDelegate(argv, stdout, stderr)
 	}
 	if parsed.missingOpt != "" {
@@ -444,6 +455,9 @@ func runBare(argv []string, req request, prog0 string, stdout, stderr io.Writer,
 	parsed := parseCommandArgs(argv[req.index+1:], before, decl.decl)
 	parsed.argv = argv
 	if parsed.help {
+		if declHasMetadata(decl.decl) || decl.native != nil {
+			return writeVerbHelp(prog0, req.command, decl, stdout)
+		}
 		return pythonDelegate(argv, stdout, stderr)
 	}
 	if parsed.missingOpt != "" {

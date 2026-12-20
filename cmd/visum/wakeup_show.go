@@ -20,8 +20,8 @@ func wakeupShowDecl() verbDecl {
 	return verbDecl{
 		internal: "reveil voir", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
-			positionals: []posDecl{{name: "number", required: true}},
-			options:     []optDecl{{flag: "--full-rules", dest: "full_rules", kind: optFlag}},
+			positionals: []posDecl{{name: "number", required: true, help: "wake-up number"}},
+			options:     []optDecl{{flag: "--full-rules", dest: "full_rules", kind: optFlag, help: "expand the general rules in full instead of a compact ID line"}},
 		},
 		native: wakeupShowVerb,
 	}

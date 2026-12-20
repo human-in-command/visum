@@ -212,7 +212,7 @@ func runState(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	}
 	parsed := parseLeaf(argv[req.index+1:], before, leafSpec{})
 	if parsed.help {
-		return pythonDelegate(argv, stdout, stderr)
+		return writeCommandHelp(prog0, "state", stateHelpDecl(), stdout)
 	}
 	if parsed.missingOpt != "" {
 		return writeUsage(argv, stringPointer("state"),

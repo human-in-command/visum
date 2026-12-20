@@ -28,7 +28,7 @@ func runDemo(argv []string, req request, prog0 string, stdout, stderr io.Writer)
 	spec := leafSpec{allowDir: true, allowForce: true}
 	parsed := parseLeaf(argv[req.index+1:], before, spec)
 	if parsed.help {
-		return pythonDelegate(argv, stdout, stderr)
+		return writeCommandHelp(prog0, "demo", demoHelpDecl(), stdout)
 	}
 	if parsed.missingOpt != "" {
 		return writeUsage(argv, stringPointer("demo"),

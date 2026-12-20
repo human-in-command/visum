@@ -69,7 +69,7 @@ func runToHandle(argv []string, req request, prog0 string, stdout, stderr io.Wri
 		allowWhy: true, allowMessages: true, allowAwaiting: true, allowSince: true}
 	parsed := parseLeaf(argv[req.index+1:], before, spec)
 	if parsed.help {
-		return pythonDelegate(argv, stdout, stderr)
+		return writeCommandHelp(prog0, "to-handle", toHandleHelpDecl(), stdout)
 	}
 	if parsed.missingOpt != "" {
 		return writeUsage(argv, stringPointer(public),

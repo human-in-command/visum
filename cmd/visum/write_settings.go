@@ -14,7 +14,7 @@ import (
 
 // approvalOption is the `--approval` option, required or not.
 func approvalOption(required bool) optDecl {
-	return optDecl{flag: "--approval", dest: "parole", kind: optText, required: required} //nolint:misspell // internal dest name
+	return optDecl{flag: "--approval", dest: "parole", kind: optText, required: required, help: "the owner's approval reference (where and when they stated it)"} //nolint:misspell // internal dest name
 }
 
 // autoStateAnswer writes the switch state after a write (`_etat_auto`).
@@ -150,9 +150,8 @@ func wakeupIncomingDecl() verbDecl {
 	return verbDecl{
 		internal: "reveil entrants", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
-			options: []optDecl{approvalOption(false)},
-			positionals: []posDecl{{name: "{enable,disable,state}", required: true,
-				choices: core.IncomingWakeupActions}},
+			options:     []optDecl{approvalOption(false)},
+			positionals: []posDecl{{name: "action", required: true, choices: core.IncomingWakeupActions, help: "incoming-message action"}},
 		},
 		native: wakeupIncomingVerb,
 	}
@@ -190,6 +189,9 @@ func runLeafVerb(argv []string, prog0, public string, tokens []string, globals g
 	parsed := parseCommandArgs(tokens, globals, decl.decl)
 	parsed.argv = argv
 	if parsed.help {
+		if declHasMetadata(decl.decl) || decl.native != nil {
+			return writeVerbHelp(prog0, public, decl, stdout)
+		}
 		return pythonDelegate(argv, stdout, stderr)
 	}
 	if parsed.missingOpt != "" {
