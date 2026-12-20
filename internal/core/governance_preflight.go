@@ -74,7 +74,7 @@ func FormatPreflightReference(id int64) string {
 func NormalizePreflightText(text string) string {
 	text = strings.ReplaceAll(text, "\r\n", "\n")
 	text = strings.ReplaceAll(text, "\r", "\n")
-	return strings.TrimSpace(text)
+	return pythonStrip(text)
 }
 
 // NormalizedMembers is an address list sorted, case-folded, with blanks and duplicates gone.
@@ -82,7 +82,7 @@ func NormalizedMembers(addresses []string) []string {
 	seen := map[string]bool{}
 	out := []string{}
 	for _, a := range addresses {
-		v := strings.ToLower(strings.TrimSpace(a))
+		v := foldKey(a)
 		if v == "" || seen[v] {
 			continue
 		}

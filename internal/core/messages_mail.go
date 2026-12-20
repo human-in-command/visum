@@ -12,12 +12,16 @@ import (
 	"unicode"
 )
 
+// mailAddressPart is one address part's negated class: one @, the Python `\s` set (`guardSpaceSet`: Go's `\s` is
+// ASCII only) and the separators a plausible address excludes.
+var mailAddressPart = "[^@" + guardSpaceSet + "<>,;\"']"
+
 // The address shape of the reference: no spaces or separators around one @ and a dot in the domain.
-var mailAddressPattern = regexp.MustCompile(`^[^@\s<>,;"']+@[^@\s<>,;"']+\.[^@\s<>,;"']+$`)
+var mailAddressPattern = regexp.MustCompile("^" + mailAddressPart + "+@" + mailAddressPart + "+\\." + mailAddressPart + "+$")
 
 // NormalizeMailAddress is a lower-case trimmed address, or false when it is not a plausible address.
 func NormalizeMailAddress(address string) (string, bool) {
-	normalized := strings.ToLower(strings.TrimSpace(address))
+	normalized := lowerText(pythonStrip(address))
 	if mailAddressPattern.MatchString(normalized) {
 		return normalized, true
 	}
