@@ -76,12 +76,13 @@ func collectTeams(ctx context.Context, p *pass, found *core.Collection) (bool, e
 	if s.waits() {
 		return s.initial, nil
 	}
+	resume, _ := cursor[string](p.request.Cursors, cursorTeamsResume)
 	if p.graph.throttle.limited() {
-		return s.initial, s.giveWay(teamStop{unknownCount, unknownCount, p.graph.throttle.wait()}, "")
+		return s.initial, s.giveWay(teamStop{unknownCount, unknownCount, p.graph.throttle.wait()}, resume)
 	}
 	teams, truncated, err := getPages[graphTeam](ctx, p.graph, "/me/joinedTeams", maxTeamPages, nil)
 	if hasStatus(err, http.StatusTooManyRequests) {
-		return s.initial, s.giveWay(teamStop{unknownCount, unknownCount, asFailure(err).RetryAfter}, "")
+		return s.initial, s.giveWay(teamStop{unknownCount, unknownCount, asFailure(err).RetryAfter}, resume)
 	}
 	if err != nil {
 		return false, err
@@ -89,7 +90,6 @@ func collectTeams(ctx context.Context, p *pass, found *core.Collection) (bool, e
 	if truncated {
 		s.warn("msg.m365_connecteur.team_channels_truncated", core.IntParam("pages", maxTeamPages)) //nolint:misspell // catalogue key shared with Python
 	}
-	resume, _ := cursor[string](p.request.Cursors, cursorTeamsResume)
 	teams = startingFrom(teams, resume)
 	for i, team := range teams {
 		if team.ID == "" {
@@ -230,7 +230,7 @@ func (s *teamSweep) readChannel(ctx context.Context, team, channel graphTeam) er
 		after = seen.at
 	}
 	path, short := teamChannelPath(team.ID, channel.ID), wire.TruncateRunes(team.ID, 8)+"/"+shortRef(channel.ID)
-	roots, err := s.channelMessages(ctx, path, after, short, lastActivity)
+	roots, err := s.channelMessages(ctx, path, after, short, "", lastActivity)
 	if err != nil {
 		return s.skipChannel(ctx, ref, short, err)
 	}
@@ -247,7 +247,7 @@ func (s *teamSweep) readChannel(ctx context.Context, team, channel graphTeam) er
 		if s.graph.throttle.limited() {
 			return errThrottled
 		}
-		replies, err := s.channelMessages(ctx, path+"/"+escapeID(root.ID)+"/replies", after, short, createdAt)
+		replies, err := s.channelMessages(ctx, path+"/"+escapeID(root.ID)+"/replies", after, short, root.ID, createdAt)
 		if hasStatus(err, http.StatusForbidden, http.StatusNotFound) {
 			s.unreadable[ref] = true
 			continue
@@ -284,15 +284,21 @@ func (s *teamSweep) skipChannel(ctx context.Context, ref, short string, err erro
 }
 
 // channelMessages reads the messages of a channel, or the replies to one, whose instant is after a bound, the oldest
-// first. It stops on a 429, and ends on what it has when a later page meets a server error.
-func (s *teamSweep) channelMessages(ctx context.Context, path, after, short string, at func(graphChatMessage) string) ([]graphChatMessage, error) {
+// first. It stops on a 429, warns when hitting maxTeamMessagePages with older items unread, and ends on what it has
+// when a later page meets a server error.
+func (s *teamSweep) channelMessages(ctx context.Context, path, after, short, messageID string,
+	at func(graphChatMessage) string) ([]graphChatMessage, error) {
 	page, next, err := getPage[graphChatMessage](ctx, s.graph, fmt.Sprintf("%s?$top=%d", path, maxChatLimit), nil)
 	if err != nil {
 		return nil, err
 	}
 	messages := page
-	for pages := 1; next != "" && pages < maxTeamMessagePages && len(page) >= maxChatLimit && !s.graph.throttle.limited(); pages++ {
+	for pages := 1; after != "" && next != "" && len(page) >= maxChatLimit && !s.graph.throttle.limited(); pages++ {
 		if !instant(at(page[len(page)-1])).After(instant(after)) {
+			break
+		}
+		if pages >= maxTeamMessagePages {
+			s.warnTooMany(short, messageID, len(messages))
 			break
 		}
 		page, next, err = getPage[graphChatMessage](ctx, s.graph, next, nil)
@@ -307,6 +313,16 @@ func (s *teamSweep) channelMessages(ctx context.Context, path, after, short stri
 		messages = append(messages, page...)
 	}
 	return since(messages, after, at), nil
+}
+
+func (s *teamSweep) warnTooMany(channel, messageID string, count int) {
+	if messageID != "" {
+		s.warn("msg.m365_connecteur.team_channel_replies_too_many", core.StringParam("channel", channel), //nolint:misspell // catalogue key shared with Python
+			core.StringParam("message", shortRef(messageID)), core.IntParam("n", int64(count)))
+		return
+	}
+	s.warn("msg.m365_connecteur.team_channel_too_many", core.StringParam("channel", channel), //nolint:misspell // catalogue key shared with Python
+		core.IntParam("n", int64(count)))
 }
 
 // lastActivity is the last time a message moved: a reply moves the message it answers.
