@@ -437,8 +437,8 @@ func followGroupDecl() groupDecl {
 			}},
 			native: followListVerb,
 		},
-		"remove": {internal: "suivi retirer"}, //nolint:misspell // internal command name, translated at the boundary
-		"set":    {internal: "suivi poser"},   //nolint:misspell // internal command name, translated at the boundary
+		"remove": followRemoveDecl(),
+		"set":    followSetDecl(),
 	}
 	return groupDecl{object: "follow", verbs: verbs, order: sortedVerbs(verbs)}
 }
