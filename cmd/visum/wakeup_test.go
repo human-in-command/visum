@@ -1,5 +1,5 @@
-// Tests of the native `wakeup list` and `wakeup close` commands on a seeded temporary database,
-// and of the delegation of `wakeup show` and leaf help to Python.
+// Tests of the native `wakeup list` command on a seeded temporary database, and of the delegation
+// of `wakeup show` and leaf help to Python (`wakeup close` is covered by the parity scenarios).
 package main
 
 import (
@@ -69,7 +69,7 @@ func TestWakeupListNative(t *testing.T) {
 	}
 }
 
-func TestWakeupShowAndCloseDelegate(t *testing.T) {
+func TestWakeupShowAndLeafHelpDelegate(t *testing.T) {
 	_, dbPath := settingEnv(t)
 	seedWakeupCmd(t, dbPath)
 	for _, argv := range [][]string{
@@ -81,17 +81,5 @@ func TestWakeupShowAndCloseDelegate(t *testing.T) {
 		if _, _, code := call(t, argv...); code != 42 {
 			t.Fatalf("%v must delegate to Python, exit %d", argv, code)
 		}
-	}
-	stdout, stderr, code := call(t, "--json", "wakeup", "close", "1", "--follow-up", "nothing", "--messages", "ignored", "--dry-run")
-	if code != 0 {
-		t.Fatalf("close dry-run: exit %d stdout %s stderr %q", code, stdout, stderr)
-	}
-	doc := decodeEnvelope(t, stdout)
-	if doc["command"] != "wakeup close" {
-		t.Fatalf("command: %v", doc["command"])
-	}
-	data := dataOf(t, doc)
-	if data["wakeup"] != float64(1) || data["follow_up"] != "nothing" || data["dry_run"] != true || data["qualified_messages"] != float64(1) {
-		t.Errorf("close dry-run data: %+v", data)
 	}
 }
