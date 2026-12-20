@@ -83,8 +83,6 @@ DELEGATED_COMMANDS = {
     ("learning", "mark-done"),
     ("learning", "postpone"),
     ("learning", "reset"),
-    # checkpoint: close is a write
-    ("checkpoint", "close"),
     # wakeup: show/close are writes; pace set/stop are writes
     ("wakeup", "show"),
     ("wakeup", "close"),

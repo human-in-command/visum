@@ -179,6 +179,33 @@ func (t *ScheduleTable) AcceptCheckpoint(text string) string {
 	return ""
 }
 
+// CheckpointKey formats the per-day checkpoint key (`cle_point`): `YYYY-MM-DD 8h` in the caller's
+// local date.
+func CheckpointKey(point string, at time.Time, loc *time.Location) string {
+	return LocalDay(at, loc) + " " + point
+}
+
+// ResolveCheckpointArg resolves a `--checkpoint` flag value (`_point_saisi`): `current`/`courant`/""
+// maps to CurrentCheckpointLabel, a configured or historical time maps to its canonical label
+// (`8h`, `12h30`), and an unknown value returns ok=false.
+func ResolveCheckpointArg(table *ScheduleTable, value string, now time.Time, loc *time.Location) (string, bool) {
+	if table == nil {
+		table = &ScheduleTable{
+			Default:  DefaultSchedule(),
+			Spaces:   map[string]ScheduleOverride{},
+			Accounts: map[string]AccountSchedule{},
+		}
+	}
+	accepted := table.AcceptCheckpoint(value)
+	if accepted == "" {
+		return "", false
+	}
+	if accepted == "courant" {
+		return table.CurrentCheckpointLabel(now, loc), true
+	}
+	return accepted, true
+}
+
 // DueCheckpoint is the latest checkpoint of the schedule already due today, local time, however long ago,
 // on a day of the schedule ("" when none) (`point_echu`).
 func DueCheckpoint(now time.Time, loc *time.Location, schedule Schedule) string {
