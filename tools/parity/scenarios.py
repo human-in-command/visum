@@ -808,6 +808,37 @@ _PREFLIGHT_OPEN_PR2_MAIL_SCENARIOS = (
 )
 
 _EPIC_3 = (
+    # Issue #485 (part 1): native Go `rule list --account/--space`, `message show --fresh` and the
+    # on-demand source reads of `agenda list --read-source`. Rule filters are read-only; the fresh
+    # reread of a message whose id does not exist is refused before any connector is opened; the
+    # trial chat read of the notes conversation finds no line at the source; a read-source window
+    # beyond 62 days is refused before any connector is opened.
+    Scenario("rule-list-space-v41_populated", 3, True,
+             ("--json", "rule", "list", "--space", "fx-pro"), fixture="v41_populated", expect_exit=0,
+             note="native Go (#485): rule list narrowed to a space by its slug"),
+    Scenario("rule-list-account-v41_populated", 3, True,
+             ("--json", "rule", "list", "--account", "fx-m365"), fixture="v41_populated", expect_exit=0,
+             note="native Go (#485): rule list narrowed to an account by its slug"),
+    Scenario("rule-list-space-unknown-v41_populated", 3, True,
+             ("--json", "rule", "list", "--space", "fx-nobody"), fixture="v41_populated", expect_exit=5,
+             note="native Go (#485): an unknown space is refused with not_found, as the target resolution does"),
+    Scenario("rule-list-account-unknown-v41_populated", 3, True,
+             ("--json", "rule", "list", "--account", "fx-nobody"), fixture="v41_populated", expect_exit=5,
+             note="native Go (#485): an unknown account is refused with not_found, as the target resolution does"),
+    Scenario("message-show-fresh-missing-v41_populated", 3, True,
+             ("--json", "message", "show", "99999", "--fresh"), fixture="v41_populated", expect_exit=5,
+             note="native Go (#485): --fresh on an unknown message is refused with message_not_found before the reread"),
+    Scenario("message-show-fresh-chat-demo", 3, True,
+             ("--json", "message", "show", "108", "--fresh"), fixture="demo", expect_exit=5,
+             note="native Go (#485) on a trial database: the notes chat message is reread through the demo "
+                  "connector, whose chat read holds no line, so the reread finds nothing (message_not_found)"),
+    Scenario("agenda-list-read-source-days-too-wide-v41_populated", 3, True,
+             ("--json", "agenda", "list", "--read-source", "--days", "90"), fixture="v41_populated", expect_exit=2,
+             note="native Go (#485): a read-source window beyond 62 days is refused as a usage error"),
+    Scenario("agenda-list-read-source-dates-too-wide-v41_populated", 3, True,
+             ("--json", "agenda", "list", "--read-source", "--from", "2026-01-01", "--to", "2026-12-31"),
+             fixture="v41_populated", expect_exit=2,
+             note="native Go (#485): a read-source window given by dates beyond 62 days is refused as a usage error"),
     # Issue #446: native Go `style resolve`, `style validate` and `style refuse`.
     Scenario("style-resolve-validated-v41_populated", 3, True,
              ("--json", "style", "resolve", "--person", "camille-dupont"),
