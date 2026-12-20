@@ -867,11 +867,13 @@ _AGENDA_BLOCK_SEED = (
 )
 _AGENDA_OWNER_DECISION = ("--json", "agenda", "decision", "1", "--decision", "attending", "--approval", "oral, fixture")
 _AGENDA_LINK = ("--json", "agenda", "block", "link", "9001", "1")
+_AGENDA_MANDATE = ("--json", "mandate", "set", "--title", "Calendar writes", "--send", "proposal",
+                   "--channel-type", "agenda", "--approval", "oral, fixture", "--commitment")
 _AGENDA_MEETING_OPEN = ("--json", "preflight", "open", "--action", "agenda", "--operation", "meeting",
                         "--start", "2026-10-22T09:00", "--end", "2026-10-22T10:00",
                         "--invitee", "camille.dupont@client.example", "--commitment", "yes")
 _AGENDA_BLOCK_OPEN = ("--json", "preflight", "open", "--action", "agenda", "--operation", "create",
-                      "--start", "2026-10-22T09:00", "--end", "2026-10-22T10:00", "--commitment", "no")
+                      "--start", "2026-10-22T09:00", "--end", "2026-10-22T10:00", "--commitment", "yes")
 
 
 def _agenda_write(sid, argv, exit_code, note, setup=(), seed=(), volatile=()):
@@ -967,22 +969,20 @@ _AGENDA_WRITES = (
                   "native Go (#476): no such pre-flight"),
     _agenda_write("agenda-confirm-create-block-missing-end-v41_populated",
                   ("confirm", "PF-7", "--topic", "Focus", "--start", "2026-10-22T09:00"), 2,
-                  "native Go (#476): a block without its end is refused", setup=(_AGENDA_BLOCK_OPEN,)),
+                  "native Go (#476): a block without its end is refused", setup=(_AGENDA_MANDATE, _AGENDA_BLOCK_OPEN)),
     _agenda_write("agenda-confirm-meeting-invitees-mismatch-v41_populated",
                   ("confirm", "PF-7", "--topic", "Review", "--start", "2026-10-22T09:00", "--end", "2026-10-22T10:00",
                    "--invitee", "camille.dupont@client.example", "--optional", "someone@fixture.example"),
                   2, "native Go (#476): the invitees must be exactly the declared ones",
-                  setup=(_AGENDA_MEETING_OPEN,)),
+                  setup=(_AGENDA_MANDATE, _AGENDA_MEETING_OPEN)),
     _agenda_write("agenda-confirm-meeting-without-invitee-v41_populated",
                   ("confirm", "PF-7", "--topic", "Review", "--start", "2026-10-22T09:00", "--end", "2026-10-22T10:00"),
                   2, "native Go (#476): a meeting confirmed without its invitees is refused",
-                  setup=(_AGENDA_MEETING_OPEN,)),
+                  setup=(_AGENDA_MANDATE, _AGENDA_MEETING_OPEN)),
 )
 
 # Issue #471 PR 3: native Go `preflight open` calendar opener (`reply`, `create`, `meeting`, `modify`,
 # `delete`, standing decisions, mandate vs default-never commitment guardrails, and usage/external errors).
-_AGENDA_MANDATE = ("--json", "mandate", "set", "--title", "Calendar writes", "--send", "proposal",
-                   "--channel-type", "agenda", "--approval", "oral, fixture", "--commitment")
 _AGENDA_DECISION_ATTENDING = ("--json", "agenda", "decision", "1", "--decision", "attending",
                               "--approval", "oral, fixture")
 _AGENDA_DECISION_DECLINING = ("--json", "agenda", "decision", "1", "--decision", "declining",
@@ -1112,6 +1112,31 @@ _PREFLIGHT_OPEN_PR3_AGENDA_SCENARIOS = (
 
 _EPIC_3 = (
     *_AGENDA_WRITES,
+    # Issue #468, PR 2: native Go `collection history`. `--state` is a pure read of the saved cursors; the run
+    # validates its options before anything is written, the demo connector (registered without any history
+    # ability) is refused by name, and a line whose account depends on a connector that answers in Python —
+    # outside the Go registry (m365) or with a history not yet ported (whatsapp, gmessages) — goes to Python
+    # whole. The status answer carries the local time of the last cursor update: volatile.
+    _collection("collection-history-state-fresh", ("history", "--state"), "fresh", 0,
+                "native Go (#468 PR 2): the cursors of the backfill of an empty database",
+                volatile=("$.data.last_update",)),
+    _collection("collection-history-state-demo", ("history", "--state"), "demo", 0,
+                "native Go (#468 PR 2): the cursors of the backfill of the trial database",
+                volatile=("$.data.last_update",)),
+    _collection("collection-history-exclusive-filters-demo", ("history", "--chat", "a", "--person", "b"),
+                "demo", 2,
+                "native Go (#468 PR 2): --chat, --person and --all together are a usage error, nothing written"),
+    _collection("collection-history-days-range-demo", ("history", "--days", "0"), "demo", 2,
+                "native Go (#468 PR 2): --days outside 1..800 is a usage error, nothing written"),
+    _collection("collection-history-bad-until-demo", ("history", "--until", "soon"), "demo", 2,
+                "native Go (#468 PR 2): an unreadable --until is a usage error, nothing written"),
+    _collection("collection-history-empty-window-demo", ("history", "--until", "2020-01-01"), "demo", 2,
+                "native Go (#468 PR 2): a bound before the start of the window leaves nothing to backfill"),
+    _collection("collection-history-no-history-demo", ("history",), "demo", 4,
+                "native Go (#468 PR 2): the demo connector reads no history, refused by name"),
+    _collection("collection-history-m365-v41_populated", ("history", "--dry-run"), "v41_populated", 0,
+                "native Go (#468 PR 2): the default m365 account is not ported, the whole line goes to Python",
+                volatile=("$.data.since", "$.data.duration_s")),
     *_PREFLIGHT_OPEN_PR3_AGENDA_SCENARIOS,
     # Issue #479: native Go `message sender-backfill` and `channel attach-members`. Both write by default and
     # `--dry-run` rolls the same plan back (the counts are computed on the applied state, inside the transaction).

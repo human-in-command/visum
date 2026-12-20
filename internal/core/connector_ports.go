@@ -134,3 +134,68 @@ type ConnectorCalendarRead interface {
 	// ReadEvent gives an event by its reference or its iCalendar UID: several for a series, none when it is unknown.
 	ReadEvent(ctx context.Context, ref, calendars string) ([]SourceEvent, error)
 }
+
+// HistoryChat is one chat of an account, for the historical backfill: the channel with its members, and the
+// UTC ISO date of its last message, "" when the source does not tell.
+type HistoryChat struct {
+	Channel SourceChannel
+	Preview string
+}
+
+// HistoryChatPage is one page of the messages of a chat, newest first. Oldest is the raw date of the last
+// element of the page ("" when it held nothing): a resume starts under it.
+type HistoryChatPage struct {
+	Messages []SourceMessage
+	Next     string // the nextLink of the page, "" when the chat is exhausted
+	Oldest   string
+}
+
+// HistoryMailPage is one page of mails of one folder, newest first, with the channel of each mail kept.
+// Done says the page crossed the window start: there is nothing older to read.
+type HistoryMailPage struct {
+	Messages []SourceMessage // with their recipients
+	Channels []SourceChannel
+	Next     string
+	Oldest   string
+	Done     bool
+}
+
+// ConnectorHistoryChats is the chat half of the historical backfill (`lister_chats_historique` and
+// `page_messages_chat`): every chat with its members, then the pages of their messages, read-only at the source.
+// A connector that does not implement it has no chat backfill (`a_chats`): the caller leaves the chats out, or
+// refuses the whole call when it has no mail half either.
+type ConnectorHistoryChats interface {
+	// ListHistoryChats lists every chat of the account, and whether the source cut the list.
+	ListHistoryChats(ctx context.Context) (chats []HistoryChat, truncated bool, err error)
+	// PageHistoryChat reads one page of the messages of a chat, newest first. suite is the nextLink the
+	// previous page answered, before the raw date of the oldest item already read (a resume).
+	PageHistoryChat(ctx context.Context, chatRef, suite, before string) (HistoryChatPage, error)
+}
+
+// ConnectorHistoryMails is the mail half of the historical backfill (`page_mails`): the pages of the mails,
+// read-only at the source. A connector that does not implement it has no mail backfill (`a_mails`).
+type ConnectorHistoryMails interface {
+	// PageHistoryMails reads one page of one mail folder ("recus" or "envoyes"), newest first, down to the
+	// window start. suite and before are those of ConnectorHistoryChats.
+	PageHistoryMails(ctx context.Context, folder, suite, before, startISO string) (HistoryMailPage, error)
+}
+
+// ConnectorHistoryBound is what the current collection already covered of one source,
+// read from its cursors alone. A connector without it leaves nothing to the collection: the backfill keeps
+// everything it reads.
+type ConnectorHistoryBound interface {
+	// HistoryCollectionBound answers whether the collection ever read the source, and the UTC ISO date from
+	// which the source is still the collection's, "" when that is unknown.
+	HistoryCollectionBound(cursors ConnectorCursors, kind, ref string) (seeded bool, bound string)
+}
+
+// HistoryAbilities is what one connector reads of its past: each half is nil when the connector does not
+// implement it, exactly as the reference asks `callable(getattr(connecteur, ...))`.
+type HistoryAbilities struct {
+	Chats ConnectorHistoryChats // nil: no chat backfill
+	Mails ConnectorHistoryMails // nil: no mail backfill
+	Bound ConnectorHistoryBound // nil: nothing is left to the collection
+}
+
+// Any says whether the connector reads any history at all.
+func (h HistoryAbilities) Any() bool { return h.Chats != nil || h.Mails != nil }
