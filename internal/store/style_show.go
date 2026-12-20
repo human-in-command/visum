@@ -121,9 +121,9 @@ func (d *DB) StyleShow(ctx context.Context, id int64, tr *core.Translator) (Styl
 	return result, nil
 }
 
-// findStyleChannelOnConn is `trouver_canal` of the style service: by numeric id, else by exact
+// FindStyleChannelOnConn is `trouver_canal` of the style service: by numeric id, else by exact
 // title, an ambiguous title refused.
-func findStyleChannelOnConn(ctx context.Context, c *sql.Conn, ref string, tr *core.Translator) (map[string]any, error) {
+func FindStyleChannelOnConn(ctx context.Context, c *sql.Conn, ref string, tr *core.Translator) (map[string]any, error) {
 	ref = strings.TrimSpace(ref)
 	translator := ruleTranslator(tr)
 	if isDigits(ref) {
@@ -201,7 +201,7 @@ func (d *DB) StyleResolve(ctx context.Context, opts StyleResolveOptions) (StyleR
 		personID := mustInt(person, "id")
 		var channel map[string]any
 		if opts.ChannelRef != "" {
-			channel, err = findStyleChannelOnConn(ctx, c, opts.ChannelRef, tr)
+			channel, err = FindStyleChannelOnConn(ctx, c, opts.ChannelRef, tr)
 			if err != nil {
 				return err
 			}
@@ -215,7 +215,7 @@ func (d *DB) StyleResolve(ctx context.Context, opts StyleResolveOptions) (StyleR
 		}
 		var topic map[string]any
 		if opts.TopicRef != "" {
-			topic, err = resolveStyleTopicOnConn(ctx, c, opts.TopicRef)
+			topic, err = ResolveStyleTopicOnConn(ctx, c, opts.TopicRef)
 			if err != nil {
 				return err
 			}

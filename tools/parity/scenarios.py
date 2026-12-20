@@ -25,9 +25,13 @@ Fields:
 - `expect_exit`: the exit code the reference must give (checked by `--self-check`);
 - `note`: why the scenario is shaped the way it is.
 """
+import os
 from dataclasses import dataclass
 
 STDOUT_MODES = ("json", "text", "nonempty")
+
+# The shared data files some scenarios read (both implementations run from a throwaway folder).
+_PARITY_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 @dataclass(frozen=True)
@@ -550,6 +554,16 @@ def _collection(sid, argv, fixture, exit_code, note, volatile=(), schema=True):
 # default; --apply writes, and --dry-run --apply is refused before anything is written.
 _COLLECTION_STATE_VOLATILE = ("$.data.in_slot",)
 
+
+# Issue #445: the style facts the seed scenarios create with `person fact` in their setup.
+_STYLE_FACTS = (
+    ("--json", "person", "fact", "claire-essai", "--attribute", "style_ton", "--value", "cordial",
+     "--source", "assumed"),
+    ("--json", "person", "fact", "daniel-okafor", "--attribute", "style_tutoiement", "--value", "tu",
+     "--source", "observed"),
+)
+
+
 _EPIC_3 = (
     *_MAIL_AND_FILE_SCENARIOS,
     # Issue #455: native Go `proposal decide`. The configuration is absent, so the approval is declared (`verify =
@@ -734,6 +748,45 @@ _EPIC_3 = (
            "native Go (#467): an interval that is not a number is a usage error"),
     _watch("watch-m365-v41_populated", ("--turns", "1", "--dry-run", "--force"), "v41_populated", 0,
            "native Go (#467): the default m365 account is not ported, the whole line goes to Python"),
+    # Issue #445: native Go `style import` and `style seed`.
+    Scenario("style-import-file-missing", 3, True, ("--json", "style", "import", "--file", "missing.json"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=2, check_reason=False,
+             note="native Go (#445): an unreadable --file is a usage error; the OS wording of the failure "
+                  "differs between the two implementations, only error.code is compared"),
+    Scenario("style-import-broken-json", 3, True,
+             ("--json", "style", "import", "--file",
+              os.path.join(_PARITY_DIR, "data", "style_import_broken.json")),
+             fixture="v41_populated", check_db_schema=True, expect_exit=2, check_reason=False,
+             note="native Go (#445): a file that is not valid JSON is a usage error (file_unreadable); the "
+                  "parser wording differs, only error.code is compared"),
+    _write("style-import-not-a-list", ("style", "import", "--file",
+                                       os.path.join(_PARITY_DIR, "data", "style_import_object.json")),
+           "v41_populated", 2,
+           "native Go (#445): a JSON document that is not a list is a usage error (not_a_list)"),
+    _write("style-import-dry-run", ("style", "import", "--file",
+                                    os.path.join(_PARITY_DIR, "data", "style_import.json"), "--dry-run"),
+           "v41_populated", 0,
+           "native Go (#445): the dry run computes the whole plan (created, unchanged against the fixture's "
+           "validated line for Camille, rejected unknown person and duplicate scope) and writes nothing"),
+    _write("style-import-write", ("style", "import", "--file",
+                                  os.path.join(_PARITY_DIR, "data", "style_import.json")),
+           "v41_populated", 0,
+           "native Go (#445): the same plan written for real; the validated line of the fixture is never touched"),
+    _write("style-import-idempotent", ("style", "import", "--file",
+                                       os.path.join(_PARITY_DIR, "data", "style_import.json")),
+           "v41_populated", 0,
+           "native Go (#445): a replay of the same file proposes nothing new: every kept scope is unchanged",
+           setup=(("--json", "style", "import", "--file",
+                   os.path.join(_PARITY_DIR, "data", "style_import.json")),)),
+    _write("style-seed-empty", ("style", "seed"), "v41_populated", 0,
+           "native Go (#445): no style facts in the fixture, nothing proposed, exit 0"),
+    _write("style-seed-write", ("style", "seed"), "v41_populated", 0,
+           "native Go (#445): profile facts (tone, informal address) become weak low-trust proposals, "
+           "the weakest source (assumed) names the row",
+           setup=_STYLE_FACTS),
+    _write("style-seed-idempotent", ("style", "seed"), "v41_populated", 0,
+           "native Go (#445): a replay of the seed after the same facts proposes nothing new",
+           setup=_STYLE_FACTS + (("--json", "style", "seed"),)),
     # Issue #467: native Go `collect`. A call whose accounts depend on a connector not ported (m365, gmail), or that
     # signals through the notes chat, is handed to Python before anything is written; the trial database answers
     # natively with the demo connector. Shadow mode and --dry-run signal nothing.

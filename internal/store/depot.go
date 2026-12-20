@@ -205,6 +205,12 @@ func (d *DB) Tx(ctx context.Context, fn func(core.StoreOps) error) error {
 	})
 }
 
+// TxConn runs fn on one transaction connection: on error the work is rolled back, otherwise committed.
+// The connection handed to fn lives for the duration of the call only.
+func (d *DB) TxConn(ctx context.Context, fn func(*sql.Conn) error) error {
+	return d.tx(ctx, fn)
+}
+
 // connOps is the smallest statement port over the transaction connection.
 type connOps struct {
 	conn *sql.Conn
