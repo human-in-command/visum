@@ -294,3 +294,141 @@ func (d *DB) CollectionPasses(ctx context.Context) ([]core.CollectionPass, error
 	})
 	return passes, err
 }
+
+// readOpenActivity runs `activite_et_fraicheur` and snapshots `max_message_id` for `preflight open`.
+func (d *DB) readOpenActivity(ctx context.Context, channel PreflightChannelFull, pids []int64, topicID *int64,
+	msg *PreflightMessageRow, now string, freshnessMin int, loc *time.Location, tr *core.Translator,
+	out *PreflightContextBundle) error {
+	owners, err := d.OwnerPersonIDs(ctx)
+	if err != nil {
+		return err
+	}
+	nonOwnerPIDs := make([]int64, 0, len(pids))
+	for _, id := range pids {
+		if !slices.Contains(owners, id) {
+			nonOwnerPIDs = append(nonOwnerPIDs, id)
+		}
+	}
+	var topicIDs []int64
+	if topicID != nil {
+		topicIDs = append(topicIDs, *topicID)
+	}
+	if msg != nil && msg.TopicID != nil && !slices.Contains(topicIDs, *msg.TopicID) {
+		topicIDs = append(topicIDs, *msg.TopicID)
+	}
+	since, err := d.openActivitySince(ctx, channel, msg, now)
+	if err != nil {
+		return err
+	}
+	candidates, err := d.openActivityCandidates(ctx, nonOwnerPIDs, topicIDs, channel.ID, since, tr)
+	if err != nil {
+		return err
+	}
+	var exclude []int64
+	if msg != nil {
+		exclude = []int64{msg.ID}
+	}
+	cid := channel.ID
+	selected := core.SelectActivity(candidates, core.ActivitySelection{
+		PersonIDs: nonOwnerPIDs, TopicIDs: topicIDs, ChannelID: &cid, SinceISO: &since,
+		ExcludeIDs: exclude, OwnerIDs: owners, Mode: core.ActivityModePreview,
+	})
+	out.ActivityPreview = core.PreviewActivity(selected, core.ActivityPreviewMax, func(iso string) string {
+		if parsed, perr := core.ParseUTC(iso); perr == nil {
+			return core.LocalISO(parsed, loc)
+		}
+		return iso
+	}, func(id int64) string { return fmt.Sprintf("%s message show %d", tr.Prog, id) })
+	passes, err := d.CollectionPasses(ctx)
+	if err != nil {
+		return err
+	}
+	out.FreshnessReport = core.EvaluateCollectionFreshness(passes, now, loc, freshnessMin, tr)
+	return d.readConn(ctx, func(c *sql.Conn) error {
+		row, err := oneRow(ctx, c, "SELECT COALESCE(MAX(id), 0) AS max_id FROM message")
+		if err != nil || row == nil {
+			return err
+		}
+		if maxID, ok := mapInt(row, "max_id"); ok {
+			out.ActivityMaxID = &maxID
+		}
+		return nil
+	})
+}
+
+func (d *DB) openActivitySince(ctx context.Context, channel PreflightChannelFull, msg *PreflightMessageRow,
+	now string) (string, error) {
+	if msg != nil {
+		return msg.ReceivedAt, nil
+	}
+	isPseudo := channel.Ref == core.NewMailChannelRef || core.IsNewChatRef(channel.Ref)
+	if !isPseudo {
+		since := ""
+		if err := d.readConn(ctx, func(c *sql.Conn) error {
+			row, err := oneRow(ctx, c, "SELECT MAX(recu_le) AS dernier FROM message WHERE canal_id=?", channel.ID)
+			if err == nil && row != nil {
+				since = rowString(row, "dernier")
+			}
+			return err
+		}); err != nil {
+			return "", err
+		}
+		if since != "" {
+			return since, nil
+		}
+	}
+	return core.RecentWindowStart(now, core.RecentActivityDays)
+}
+
+// openActivityCandidates queries `candidats_activite` in pre-open mode (`post_preflight=False`).
+func (d *DB) openActivityCandidates(ctx context.Context, pids, topicIDs []int64, channelID int64,
+	since string, tr *core.Translator) ([]core.ActivityCandidate, error) {
+	if len(pids) == 0 && len(topicIDs) == 0 {
+		return nil, nil
+	}
+	var branches []string
+	var params []any
+	if len(pids) > 0 {
+		marks := placeHolders(len(pids))
+		other := " AND m.canal_id<>?"
+		branches = append(branches, "(m.auteur_personne_id IN ("+marks+")"+other+")",
+			"(m.id IN (SELECT message_id FROM message_destinataire WHERE personne_id IN ("+marks+"))"+other+")",
+			"(c.type='chat_1a1'"+other+" AND (m.canal_id IN (SELECT canal_id FROM canal_membre WHERE personne_id IN ("+marks+
+				") AND parti_le IS NULL) OR m.canal_id IN (SELECT canal_id FROM message WHERE auteur_personne_id IN ("+marks+"))))")
+		params = append(params, intArgs(pids)...)
+		params = append(params, channelID)
+		params = append(params, intArgs(pids)...)
+		params = append(params, channelID, channelID)
+		params = append(params, intArgs(pids)...)
+		params = append(params, intArgs(pids)...)
+	}
+	if len(topicIDs) > 0 {
+		branches = append(branches, "(m.sujet_id IN ("+placeHolders(len(topicIDs))+"))")
+		params = append(params, intArgs(topicIDs)...)
+	}
+	conds := []string{"c.type NOT IN ('notes','agenda')", "(" + strings.Join(branches, " OR ") + ")"}
+	if since != "" {
+		parsed, err := core.ParseUTC(since)
+		if err != nil {
+			return nil, err
+		}
+		conds = append(conds, "m.recu_le>=?")
+		params = append(params, core.ToUTCISO(parsed.Add(-24 * time.Hour))[:19])
+	}
+	params = append(params, activityCandidateLimit)
+	var out []core.ActivityCandidate
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		rows, err := rowMap(ctx, c, "SELECT m.id, m.canal_id, c.type AS canal_type, c.titre AS canal_titre, "+
+			"c.ref_externe AS canal_ref, m.ref_message, m.recu_le, m.cree_le, m.auteur_personne_id, "+
+			"COALESCE(m.auteur_nom, pe.nom) AS auteur_nom, m.auteur_mail, m.de_titulaire, m.emetteur, m.sujet_id, "+
+			"m.objet, m.corps_texte FROM message m JOIN canal c ON c.id=m.canal_id "+
+			"LEFT JOIN personne pe ON pe.id=m.auteur_personne_id WHERE "+strings.Join(conds, " AND ")+
+			" ORDER BY m.recu_le DESC, m.id DESC LIMIT ?", params...)
+		if err != nil {
+			return err
+		}
+		out, err = hydrateActivity(ctx, c, rows, tr)
+		return err
+	})
+	return out, err
+}
