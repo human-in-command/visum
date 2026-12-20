@@ -198,3 +198,21 @@ func TestKeeperNeverQuotesTheStore(t *testing.T) {
 		}
 	}
 }
+
+// TestKeeperStoresANewConnection: it replaces whatever a renewal of the old one stored while the lock was awaited.
+func TestKeeperStoresANewConnection(t *testing.T) {
+	signedIn := storedToken("signed-in", time.Hour)
+	tokens := contracttest.NewTokens(keptConnector, storedToken("first", -time.Hour))
+	tokens.OnLock = func(s *contracttest.Tokens) {
+		_ = s.WriteToken(context.Background(), keptConnector, storedToken("renewed", time.Hour))
+	}
+	kept, provider := keeper(t, tokens, core.ConnectorToken{}, nil)
+	given := signedIn
+	given.RefusedAt = "2026-01-14T08:00:00Z"
+	if err := kept.Store(context.Background(), given); err != nil || provider.calls != 0 {
+		t.Fatalf("err=%v, %d renewals", err, provider.calls)
+	}
+	if current(t, tokens) != signedIn || tokens.Held() {
+		t.Errorf("the new connection is not the one stored, or the lock is kept (held=%t)", tokens.Held())
+	}
+}
