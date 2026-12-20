@@ -49,5 +49,8 @@ func applyNice(nice int) {
 	if nice <= 0 {
 		return
 	}
+	if nice > 19 {
+		nice = 19
+	}
 	_ = syscall.Setpriority(syscall.PRIO_PROCESS, 0, nice)
 }

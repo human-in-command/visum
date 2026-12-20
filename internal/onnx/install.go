@@ -253,20 +253,29 @@ func downloadAttempt(ctx context.Context, client *http.Client, url, partPath str
 	if info, err := os.Stat(partPath); err == nil {
 		existingSize = info.Size()
 	}
+	status, err := fetchIntoPart(ctx, client, url, partPath, existingSize)
+	if existingSize > 0 && status == http.StatusRequestedRangeNotSatisfiable {
+		_ = os.Remove(partPath)
+		_, err = fetchIntoPart(ctx, client, url, partPath, 0)
+	}
+	return err
+}
+
+func fetchIntoPart(ctx context.Context, client *http.Client, url, partPath string, existingSize int64) (int, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if existingSize > 0 {
 		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", existingSize))
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
-		return fmt.Errorf("HTTP %d", resp.StatusCode)
+		return resp.StatusCode, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	flags := os.O_CREATE | os.O_WRONLY | os.O_TRUNC
 	if existingSize > 0 && resp.StatusCode == http.StatusPartialContent {
@@ -274,14 +283,14 @@ func downloadAttempt(ctx context.Context, client *http.Client, url, partPath str
 	}
 	f, err := os.OpenFile(partPath, flags, 0o644)
 	if err != nil {
-		return err
+		return resp.StatusCode, err
 	}
 	_, copyErr := io.Copy(f, resp.Body)
 	closeErr := f.Close()
 	if copyErr != nil {
-		return copyErr
+		return resp.StatusCode, copyErr
 	}
-	return closeErr
+	return resp.StatusCode, closeErr
 }
 
 // isRuntimeLibraryEntry reports whether a tar/zip entry name matches the target shared library

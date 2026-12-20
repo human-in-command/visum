@@ -16,18 +16,23 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/human-in-command/visum/internal/core"
 )
 
 type stubRoundTripper struct {
-	payloads map[string][]byte
-	calls    int
+	payloads     map[string][]byte
+	calls        int
+	rangeHeaders []string
 }
 
 func (s *stubRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 	s.calls++
+	rng := req.Header.Get("Range")
+	s.rangeHeaders = append(s.rangeHeaders, rng)
 	body, ok := s.payloads[req.URL.String()]
 	if !ok {
 		return &http.Response{
@@ -35,6 +40,16 @@ func (s *stubRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) 
 			Body:       io.NopCloser(bytes.NewReader(nil)),
 			Header:     make(http.Header),
 		}, nil
+	}
+	if strings.HasPrefix(rng, "bytes=") && strings.HasSuffix(rng, "-") {
+		offset, err := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(rng, "bytes="), "-"))
+		if err == nil && offset >= len(body) {
+			return &http.Response{
+				StatusCode: http.StatusRequestedRangeNotSatisfiable,
+				Body:       io.NopCloser(bytes.NewReader(nil)),
+				Header:     make(http.Header),
+			}, nil
+		}
 	}
 	return &http.Response{
 		StatusCode: http.StatusOK,
@@ -100,6 +115,41 @@ func TestDownloadVerifiedChecksumPassAndReject(t *testing.T) {
 	}
 	if _, err := os.Stat(destBad + ".part"); !os.IsNotExist(err) {
 		t.Errorf("bad checksum left .part behind")
+	}
+}
+
+func TestDownloadVerifiedResetsStalePartOn416(t *testing.T) {
+	dir := t.TempDir()
+	good := []byte("verified-onnx-fixture-bytes")
+	sum := sha256.Sum256(good)
+	goodHex := hex.EncodeToString(sum[:])
+
+	rt := &stubRoundTripper{
+		payloads: map[string][]byte{
+			"https://example.test/resume.bin": good,
+		},
+	}
+	inst := &Installer{HTTPClient: &http.Client{Transport: rt}}
+	dest := filepath.Join(dir, "resume.bin")
+	// Leave a complete-length stale .part from an interrupted run so the first request gets 416.
+	stale := bytes.Repeat([]byte("X"), len(good))
+	if err := os.WriteFile(dest+".part", stale, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	downloaded, err := inst.downloadVerified(context.Background(), "https://example.test/resume.bin", dest, goodHex, nil)
+	if err != nil || !downloaded {
+		t.Fatalf("resume after 416: downloaded=%v err=%v", downloaded, err)
+	}
+	if rt.calls != 2 || rt.rangeHeaders[0] == "" || rt.rangeHeaders[1] != "" {
+		t.Fatalf("expected Range request (416) followed by full GET, got calls=%d ranges=%v", rt.calls, rt.rangeHeaders)
+	}
+	got, err := os.ReadFile(dest)
+	if err != nil || !bytes.Equal(got, good) {
+		t.Fatalf("installed payload: %q err=%v", got, err)
+	}
+	if _, err := os.Stat(dest + ".part"); !os.IsNotExist(err) {
+		t.Errorf("stale .part still present after recovery")
 	}
 }
 

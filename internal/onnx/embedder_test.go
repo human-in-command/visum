@@ -200,3 +200,18 @@ func TestMissingFilesAndInspectInstallation(t *testing.T) {
 		t.Errorf("installed status: %+v", status)
 	}
 }
+
+func TestClampOrtThreads(t *testing.T) {
+	if got := clampOrtThreads(-5); got != 1 {
+		t.Errorf("clampOrtThreads(-5) = %d, want 1", got)
+	}
+	if got := clampOrtThreads(0); got != 1 {
+		t.Errorf("clampOrtThreads(0) = %d, want 1", got)
+	}
+	if got := clampOrtThreads(4); got != 4 {
+		t.Errorf("clampOrtThreads(4) = %d, want 4", got)
+	}
+	if got := clampOrtThreads(math.MaxInt); got != maxOrtThreads {
+		t.Errorf("clampOrtThreads(MaxInt) = %d, want %d", got, maxOrtThreads)
+	}
+}

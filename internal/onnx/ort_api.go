@@ -19,6 +19,7 @@ import (
 // and static_assert(offsetof(OrtApi, ReleaseCustomOpDomain) / sizeof(void*) == 101)).
 const (
 	ortAPIVersion1 = 1
+	maxOrtThreads  = 1024
 
 	slotGetErrorMessage                = 2
 	slotCreateEnv                      = 3
@@ -194,13 +195,21 @@ func resolveOrtAPI(lib uintptr) (*[ortVtableSize]uintptr, string, error) {
 	return api, version, nil
 }
 
+func clampOrtThreads(threads int) int32 {
+	if threads < 1 {
+		return 1
+	}
+	if threads > maxOrtThreads {
+		return maxOrtThreads
+	}
+	return int32(threads)
+}
+
 // NewSession dynamically loads libPath, creates a CPU inference session for modelPath with bounded
 // threads (intraOp = threads, interOp = 1), and inspects its input/output metadata.
 func NewSession(libPath, modelPath string, threads int) (*Session, error) {
-	if threads < 1 {
-		threads = 1
-	}
-	_ = os.Setenv("OMP_NUM_THREADS", strconv.Itoa(threads))
+	bounded := clampOrtThreads(threads)
+	_ = os.Setenv("OMP_NUM_THREADS", strconv.Itoa(int(bounded)))
 	lib, err := openLibrary(libPath)
 	if err != nil {
 		return nil, err
@@ -211,7 +220,7 @@ func NewSession(libPath, modelPath string, threads int) (*Session, error) {
 		return nil, err
 	}
 	s := &Session{lib: lib, fn: bindOrtFuncs(vtable), version: version}
-	if err := s.initHandles(modelPath, threads); err != nil {
+	if err := s.initHandles(modelPath, bounded); err != nil {
 		_ = s.Close()
 		return nil, err
 	}
@@ -222,14 +231,14 @@ func NewSession(libPath, modelPath string, threads int) (*Session, error) {
 	return s, nil
 }
 
-func (s *Session) initHandles(modelPath string, threads int) error {
+func (s *Session) initHandles(modelPath string, threads int32) error {
 	if err := s.fn.checkStatus(s.fn.createEnv(ortLoggingLevelError, "visum", &s.env), "CreateEnv"); err != nil {
 		return err
 	}
 	if err := s.fn.checkStatus(s.fn.createSessionOptions(&s.opts), "CreateSessionOptions"); err != nil {
 		return err
 	}
-	if err := s.fn.checkStatus(s.fn.setIntraOpNumThreads(s.opts, int32(threads)), "SetIntraOpNumThreads"); err != nil {
+	if err := s.fn.checkStatus(s.fn.setIntraOpNumThreads(s.opts, threads), "SetIntraOpNumThreads"); err != nil {
 		return err
 	}
 	if err := s.fn.checkStatus(s.fn.setInterOpNumThreads(s.opts, 1), "SetInterOpNumThreads"); err != nil {
