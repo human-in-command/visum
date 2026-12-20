@@ -24,7 +24,7 @@ const (
 const (
 	settingClientID     = "CLIENT_ID"
 	settingClientSecret = "CLIENT_SECRET"
-	settingSendMode     = "ENVOI"
+	settingSendMode     = "ENVOI" //nolint:misspell // setting name shared with Python
 	directSendValue     = "direct"
 )
 

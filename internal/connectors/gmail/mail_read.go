@@ -25,7 +25,7 @@ const (
 	defaultSearchLimit       = 20
 	maxResultsLimit          = 100
 	maxFoundMails            = 5
-	maxFileBytes             = 100 << 20 // PIECE_LECTURE_MAX
+	maxFileBytes             = 100 << 20
 )
 
 var (
