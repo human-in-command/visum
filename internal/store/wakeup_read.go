@@ -83,6 +83,7 @@ type WakeupMessageRow struct {
 	ChannelType     string
 	AuthorName      *string
 	AuthorMail      *string
+	AuthorPersonID  *int64
 	FromOwner       bool
 	Sender          *string
 	ReceivedAt      *string
@@ -163,7 +164,8 @@ func (d *DB) WakeupShow(ctx context.Context, id int64) (data WakeupShowData, fou
 				ID: rowIntValue(row, "id"), ChannelID: rowIntValue(row, "canal_id"),
 				ChannelTitle: rowTextPtr(row, "canal_titre"), ChannelType: rowTextValue(row, "canal_type"),
 				AuthorName: rowTextPtr(row, "auteur_nom"), AuthorMail: rowTextPtr(row, "auteur_mail"),
-				FromOwner: rowIntValue(row, "de_titulaire") != 0, Sender: rowTextPtr(row, "emetteur"),
+				AuthorPersonID: optIntPtr(row, "auteur_personne_id"),
+				FromOwner:      rowIntValue(row, "de_titulaire") != 0, Sender: rowTextPtr(row, "emetteur"),
 				ReceivedAt: rowTextPtr(row, "recu_le"), Subject: rowTextPtr(row, "objet"),
 				Body: rowTextPtr(row, "corps_texte"), Status: rowTextPtr(row, "statut"),
 				Urgency: rowTextPtr(row, "urgence"), HasAttachments: rowIntValue(row, "a_pieces") != 0,
@@ -269,4 +271,11 @@ func textValue(text *string) string {
 		return ""
 	}
 	return *text
+}
+
+// Required is what `required_actions` reads of this message.
+func (m WakeupMessageRow) Required() RequiredMessage {
+	return RequiredMessage{ID: m.ID, ChannelID: m.ChannelID, ChannelType: m.ChannelType,
+		AuthorPersonID: m.AuthorPersonID, TopicID: m.TopicID, Sender: m.Sender,
+		Status: textValue(m.Status), HasAttachments: m.HasAttachments}
 }
