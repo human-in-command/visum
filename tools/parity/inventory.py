@@ -85,8 +85,6 @@ DELEGATED_COMMANDS = {
     # proposal: decide and drop are writes
     ("proposal", "decide"),
     ("proposal", "drop"),
-    # rule: writes stay with Python
-    ("rule", "add"),
     # style: writes stay with Python
     ("style", "import"),
     ("style", "refuse"),
