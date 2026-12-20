@@ -11,7 +11,7 @@ func TestSenderBackfillPlanSetsTheUnsetAndCorrectsTheSent(t *testing.T) {
 	sent := map[string]bool{"m-sent": true}
 	lines := []SenderBackfillLine{
 		{ID: 1, Ref: "m-1", Sender: "", SenderSet: false, Body: "The dashboard draft is ready.",
-			ReceivedAt: "2026-10-16T10:00:00Z", ChannelTitle: "Project Alpha", FromOwner: true},
+			ReceivedAt: "2026-10-16T10:15:00Z", ChannelTitle: "Project Alpha", FromOwner: true},
 		{ID: 2, Ref: "m-2", Sender: "", SenderSet: false, Body: "🤖 Assistant\nStatus sent.",
 			ReceivedAt: "2026-10-16T10:01:00Z", ChannelTitle: "Project Alpha", FromOwner: true},
 		{ID: 3, Ref: "m-3", Sender: "autrui", SenderSet: true, Body: "Question.",
