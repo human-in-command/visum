@@ -45,13 +45,13 @@ func collectionHistoryVerb(native nativeRead, v *leafValues, internal string, wa
 		return failUsage(native, internal, tr.T("msg.services_collecte.exclusive_filters"), wantJSON, stdout, stderr)
 	}
 	daysCount, daysGiven := v.intValue("jours") //nolint:misspell // internal dest name
-	days := int(daysCount)
 	if !daysGiven {
-		days = core.HistoryDefaultDays
+		daysCount = core.HistoryDefaultDays
 	}
-	if days < 1 || days > 800 {
+	if daysCount < 1 || daysCount > 800 {
 		return failUsage(native, internal, tr.T("msg.services_collecte.days_range"), wantJSON, stdout, stderr)
 	}
+	days := int(daysCount) // bounded above, so the cast cannot narrow
 	until, err := historyUntil(native, v)
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
