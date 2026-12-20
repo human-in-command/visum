@@ -48,9 +48,23 @@ func TestValidatePaceStopChoice(t *testing.T) {
 	}
 }
 
+func TestSignalsMentions(t *testing.T) {
+	if !SignalsMentions("m365") {
+		t.Fatal("m365 must signal mentions")
+	}
+	for _, sys := range []string{"", "gmail", "imap", "sms_gateway", "whatsapp", "gmessages", "demo"} {
+		if SignalsMentions(sys) {
+			t.Errorf("%q must not signal mentions", sys)
+		}
+	}
+}
+
 func TestCountBlindGroups(t *testing.T) {
-	if got := CountBlindGroups([]string{"m365", "gmail", "whatsapp"}); got != 3 {
-		t.Fatalf("expected 3 blind groups, got %d", got)
+	if got := CountBlindGroups([]string{"m365"}); got != 0 {
+		t.Fatalf("expected 0 blind groups for m365, got %d", got)
+	}
+	if got := CountBlindGroups([]string{"m365", "gmail", "whatsapp"}); got != 2 {
+		t.Fatalf("expected 2 blind groups, got %d", got)
 	}
 	if got := CountBlindGroups(nil); got != 0 {
 		t.Fatalf("expected 0 blind groups, got %d", got)

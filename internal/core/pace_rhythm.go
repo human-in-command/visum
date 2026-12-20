@@ -201,10 +201,9 @@ func ValidatePaceStopChoice(id *int64, all bool) bool {
 }
 
 // SignalsMentions reports whether a connector flags owner mentions on group messages
-// (`registre.signale_mentions`). None of the built-in connectors currently do.
+// (`registre.signale_mentions`). Only `m365` declares `MENTIONS = True`.
 func SignalsMentions(system string) bool {
-	_ = system
-	return false
+	return system == "m365"
 }
 
 // CountBlindGroups counts how many touched groups use a connector that cannot signal mentions.
