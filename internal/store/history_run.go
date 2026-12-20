@@ -152,7 +152,39 @@ func (d *DB) RunHistory(ctx context.Context, cfg HistoryConfig, abilities core.H
 // does not read is left out, exactly as the reference turns `o["chats"]` or `o["mails"]` off.
 func (r *historyRun) plan(ctx context.Context) ([]historySource, error) {
 	cfg := r.cfg
-	chats, sources := []core.HistoryChat{}, []historySource{}
+	chats, err := r.planChats(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ordered := make([]core.HistorySourceChat, 0, len(chats))
+	for _, chat := range chats {
+		ordered = append(ordered, core.HistorySourceChat(chat))
+	}
+	sources := []historySource{}
+	for _, chat := range core.OrderHistorySources(ordered) {
+		if !core.HistoryChatInWindow(chat.Preview, r.start) {
+			r.report.Sources.OutsideWindow++
+			continue
+		}
+		sources = append(sources, historySource{key: core.HistoryChatKey(chat.Channel.Ref), kind: "chat",
+			channelRef: chat.Channel.Ref, channel: chat.Channel})
+	}
+	if cfg.WantsMails && r.abilities.Mails != nil && len(cfg.ChatRefs) == 0 && cfg.PersonID == nil {
+		for _, mail := range core.HistoryMailSources {
+			sources = append(sources, historySource{key: mail.Key, kind: "mails", folder: mail.Folder})
+		}
+	}
+	r.report.Sources.Total = len(sources)
+	for i := range sources {
+		sources[i].key = core.HistoryBoundedKey(sources[i].key, cfg.UntilISO)
+	}
+	return sources, nil
+}
+
+// planChats lists and filters the chat sources requested by the run.
+func (r *historyRun) planChats(ctx context.Context) ([]core.HistoryChat, error) {
+	cfg := r.cfg
+	chats := []core.HistoryChat{}
 	if cfg.WantsChats && r.abilities.Chats != nil {
 		listed, truncated, err := r.callListChats(ctx)
 		switch {
@@ -188,28 +220,7 @@ func (r *historyRun) plan(ctx context.Context) ([]historySource, error) {
 			return !core.HistoryChatConcerned(c.Channel, idents)
 		})
 	}
-	ordered := make([]core.HistorySourceChat, 0, len(chats))
-	for _, chat := range chats {
-		ordered = append(ordered, core.HistorySourceChat(chat))
-	}
-	for _, chat := range core.OrderHistorySources(ordered) {
-		if !core.HistoryChatInWindow(chat.Preview, r.start) {
-			r.report.Sources.OutsideWindow++
-			continue
-		}
-		sources = append(sources, historySource{key: core.HistoryChatKey(chat.Channel.Ref), kind: "chat",
-			channelRef: chat.Channel.Ref, channel: chat.Channel})
-	}
-	if cfg.WantsMails && r.abilities.Mails != nil && len(cfg.ChatRefs) == 0 && cfg.PersonID == nil {
-		for _, mail := range core.HistoryMailSources {
-			sources = append(sources, historySource{key: mail.Key, kind: "mails", folder: mail.Folder})
-		}
-	}
-	r.report.Sources.Total = len(sources)
-	for i := range sources {
-		sources[i].key = core.HistoryBoundedKey(sources[i].key, cfg.UntilISO)
-	}
-	return sources, nil
+	return chats, nil
 }
 
 // callListChats lists the chats under the conduct of a call: the budget first, one pause after.
