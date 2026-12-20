@@ -1,0 +1,61 @@
+[
+  {
+    "method": "GET",
+    "url": "http://127.0.0.1:8765/chats/conv-group/messages?limit=50",
+    "status": 200,
+    "json": {
+      "ok": true,
+      "results": {
+        "conversation_id": "conv-group",
+        "data": [
+          {
+            "id": "msg-g1",
+            "conversation_id": "conv-group",
+            "timestamp": "2026-01-15T08:10:00Z",
+            "protocol": "rcs",
+            "direction": "incoming",
+            "is_from_me": false,
+            "is_tombstone": false,
+            "is_deleted": false,
+            "status": "INCOMING_DISPLAYED",
+            "sender_participant_id": "p-claire",
+            "sender_number": "+33639980003",
+            "sender_formatted_number": "+33639980003",
+            "sender_identifier_type": "phone",
+            "sender_name": "Claire Essai",
+            "subject": "",
+            "text": "Regardez",
+            "reply_to_id": "",
+            "attachments": [
+              {
+                "id": "part-1",
+                "filename": "photo.jpg",
+                "mime_type": "image/jpeg",
+                "size": 15,
+                "available": true,
+                "is_thumbnail_only": false,
+                "download_path": ""
+              }
+            ]
+          }
+        ],
+        "pagination": {
+          "limit": 50,
+          "count": 1,
+          "has_more": false,
+          "next_cursor": ""
+        }
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "url": "http://127.0.0.1:8765/chats/conv-group/messages/msg-g1/attachments/part-1",
+    "status": 200,
+    "text": "0123456789abcde",
+    "header": {
+      "X-Attachment-Filename": "photo.jpg",
+      "Content-Type": "image/jpeg"
+    }
+  }
+]

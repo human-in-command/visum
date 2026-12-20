@@ -4,10 +4,8 @@
 package whatsapp
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
-	"io"
 	"math"
 	"mime"
 	"path"
@@ -16,8 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
+	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -73,7 +71,7 @@ func parseInstantISO(raw any) string {
 		if s == "" {
 			return ""
 		}
-		if isAllDigits(s) {
+		if wire.IsAllDigits(s) {
 			n, err := strconv.ParseInt(s, 10, 64)
 			if err != nil {
 				return ""
@@ -105,27 +103,13 @@ func unixInstantISO(seconds float64) string {
 	return core.ToUTCISO(t)
 }
 
-func decodeJSONValue(body []byte) (any, bool) {
-	dec := json.NewDecoder(bytes.NewReader(body))
-	dec.UseNumber()
-	var out any
-	if err := dec.Decode(&out); err != nil {
-		return nil, false
-	}
-	var trailing any
-	if err := dec.Decode(&trailing); !errors.Is(err, io.EOF) {
-		return nil, false
-	}
-	return out, true
-}
-
 func extractResults(body []byte) ([]map[string]any, *listPagination) {
-	decoded, ok := decodeJSONValue(body)
+	decoded, ok := wire.DecodeJSON(body)
 	if !ok {
 		return nil, nil
 	}
 	if list, isList := decoded.([]any); isList {
-		return toObjectSlice(list), nil
+		return wire.ToObjects(list), nil
 	}
 	obj, isObj := decoded.(map[string]any)
 	if !isObj {
@@ -135,22 +119,22 @@ func extractResults(body []byte) ([]map[string]any, *listPagination) {
 		if resObj, ok := res.(map[string]any); ok {
 			pag := parsePagination(resObj["pagination"])
 			if data, ok := resObj["data"].([]any); ok {
-				return toObjectSlice(data), pag
+				return wire.ToObjects(data), pag
 			}
 			return nil, pag
 		}
 		if resList, ok := res.([]any); ok {
-			return toObjectSlice(resList), nil
+			return wire.ToObjects(resList), nil
 		}
 	}
 	if data, ok := obj["data"].([]any); ok {
-		return toObjectSlice(data), parsePagination(obj["pagination"])
+		return wire.ToObjects(data), parsePagination(obj["pagination"])
 	}
 	return nil, nil
 }
 
 func resultsObject(body []byte) (map[string]any, bool) {
-	decoded, ok := decodeJSONValue(body)
+	decoded, ok := wire.DecodeJSON(body)
 	if !ok {
 		return nil, false
 	}
@@ -176,33 +160,10 @@ func parsePagination(raw any) *listPagination {
 		return nil
 	}
 	return &listPagination{
-		Total:  intField(m["total"]),
-		Limit:  intField(m["limit"]),
-		Offset: intField(m["offset"]),
+		Total:  wire.Int(m["total"]),
+		Limit:  wire.Int(m["limit"]),
+		Offset: wire.Int(m["offset"]),
 	}
-}
-
-func toObjectSlice(items []any) []map[string]any {
-	out := make([]map[string]any, 0, len(items))
-	for _, item := range items {
-		if m, ok := item.(map[string]any); ok {
-			out = append(out, m)
-		}
-	}
-	return out
-}
-
-func safeFileName(name string) string {
-	clean := strings.ReplaceAll(name, "\x00", "")
-	clean = strings.ReplaceAll(clean, "\\", "/")
-	clean = path.Base(clean)
-	clean = controlCharsRe.ReplaceAllString(clean, "_")
-	clean = strings.TrimSpace(clean)
-	clean = strings.TrimLeft(clean, ".")
-	if clean == "" || clean == "/" {
-		return "attachment"
-	}
-	return clean
 }
 
 func mimeType(mediaType, filename string) string {
@@ -264,13 +225,13 @@ func memberFromParticipant(item map[string]any) core.SourcePerson {
 	if item == nil {
 		return core.SourcePerson{}
 	}
-	rawID := firstField(item, "jid", "lid")
-	jid := normalizeJID(stringField(rawID))
+	rawID := wire.FirstField(item, "jid", "lid")
+	jid := normalizeJID(wire.String(rawID))
 	phone := explicitPhone(item["phone_number"])
 	if phone == "" {
 		phone = phoneFromJID(jid)
 	}
-	display := strings.TrimSpace(stringField(item["display_name"]))
+	display := strings.TrimSpace(wire.String(item["display_name"]))
 	if display == "" {
 		display = jidLocal(jid)
 	}
@@ -282,28 +243,28 @@ func memberFromParticipant(item map[string]any) core.SourcePerson {
 }
 
 func parseAttachment(raw map[string]any, chatJID, msgID string) (core.SourceFile, bool) {
-	mediaType := strings.ToLower(strings.TrimSpace(stringField(raw["media_type"])))
+	mediaType := strings.ToLower(strings.TrimSpace(wire.String(raw["media_type"])))
 	media, _ := raw["media"].(map[string]any)
-	filename := stringField(raw["filename"])
+	filename := wire.String(raw["filename"])
 	if filename == "" && media != nil {
-		filename = stringField(media["filename"])
+		filename = wire.String(media["filename"])
 	}
-	sizeVal := firstNonNil(raw["file_length"], mapField(media, "file_length"), mapField(media, "size"))
-	if mediaType == "" && filename == "" && isZeroOrEmpty(sizeVal) {
+	sizeVal := wire.FirstNonNil(raw["file_length"], wire.MapField(media, "file_length"), wire.MapField(media, "size"))
+	if mediaType == "" && filename == "" && wire.IsZeroOrEmpty(sizeVal) {
 		return core.SourceFile{}, false
 	}
 	size := int64(0)
-	if parsed := int64Field(sizeVal); parsed != nil && *parsed > 0 {
+	if parsed := wire.Int64(sizeVal); parsed != nil && *parsed > 0 {
 		size = *parsed
 	}
-	name := safeFileName(filename)
+	name := wire.SafeFileName(filename)
 	guessedFor := name
 	if filename == "" {
 		prefix := mediaType
 		if prefix == "" {
 			prefix = "media"
 		}
-		name = safeFileName(prefix + "-" + msgID)
+		name = wire.SafeFileName(prefix + "-" + msgID)
 		guessedFor = ""
 	}
 	return core.SourceFile{
@@ -315,7 +276,7 @@ func parseAttachment(raw map[string]any, chatJID, msgID string) (core.SourceFile
 }
 
 func parseReplyTo(raw map[string]any) string {
-	if direct := stringField(firstField(raw, "replied_to_id", "reply_to_id", "quoted_message_id")); direct != "" {
+	if direct := wire.String(wire.FirstField(raw, "replied_to_id", "reply_to_id", "quoted_message_id")); direct != "" {
 		return RefPrefix + ":" + strings.TrimPrefix(direct, RefPrefix+":")
 	}
 	meta := raw["context_metadata"]
@@ -323,7 +284,7 @@ func parseReplyTo(raw map[string]any) string {
 	switch v := meta.(type) {
 	case string:
 		if strings.TrimSpace(v) != "" {
-			if decoded, ok := decodeJSONValue([]byte(v)); ok {
+			if decoded, ok := wire.DecodeJSON([]byte(v)); ok {
 				obj, _ = decoded.(map[string]any)
 			}
 		}
@@ -331,7 +292,7 @@ func parseReplyTo(raw map[string]any) string {
 		obj = v
 	}
 	if obj != nil {
-		if rid := stringField(firstField(obj, "replied_to_id", "reply_to_id")); rid != "" {
+		if rid := wire.String(wire.FirstField(obj, "replied_to_id", "reply_to_id")); rid != "" {
 			return RefPrefix + ":" + strings.TrimPrefix(rid, RefPrefix+":")
 		}
 	}
@@ -342,39 +303,39 @@ func parseMessage(raw map[string]any, fallbackChatJID string) (core.SourceMessag
 	if raw == nil {
 		return core.SourceMessage{}, false
 	}
-	rawID := stringField(firstField(raw, "id", "message_id"))
+	rawID := wire.String(wire.FirstField(raw, "id", "message_id"))
 	if rawID == "" {
 		return core.SourceMessage{}, false
 	}
 	chatRaw := fallbackChatJID
 	if chatRaw == "" {
-		chatRaw = stringField(firstField(raw, "chat_jid", "chatJid", "jid"))
+		chatRaw = wire.String(wire.FirstField(raw, "chat_jid", "chatJid", "jid"))
 	}
 	chatJID := normalizeJID(chatRaw)
 	if chatJID == "" || isIgnoredJID(chatJID) {
 		return core.SourceMessage{}, false
 	}
-	if strings.EqualFold(strings.TrimSpace(stringField(raw["media_type"])), "call") {
+	if strings.EqualFold(strings.TrimSpace(wire.String(raw["media_type"])), "call") {
 		return core.SourceMessage{}, false
 	}
-	senderJID := normalizeJID(stringField(firstField(raw, "sender_jid", "senderJid", "sender", "from_jid", "auteur_jid"))) //nolint:misspell // legacy payload field alias shared with Python
+	senderJID := normalizeJID(wire.String(wire.FirstField(raw, "sender_jid", "senderJid", "sender", "from_jid", "auteur_jid"))) //nolint:misspell // legacy payload field alias shared with Python
 	if senderJID == "status@broadcast" {
 		return core.SourceMessage{}, false
 	}
-	receivedAt := parseInstantISO(firstField(raw, "timestamp", "created_at", "time", "date"))
+	receivedAt := parseInstantISO(wire.FirstField(raw, "timestamp", "created_at", "time", "date"))
 	if receivedAt == "" {
 		return core.SourceMessage{}, false
 	}
-	fromOwner := boolField(firstField(raw, "is_from_me", "from_me", "isFromMe"))
-	phone := explicitPhone(firstField(raw, "sender_phone", "phone_number", "sender_phone_number"))
+	fromOwner := wire.Bool(wire.FirstField(raw, "is_from_me", "from_me", "isFromMe"))
+	phone := explicitPhone(wire.FirstField(raw, "sender_phone", "phone_number", "sender_phone_number"))
 	if phone == "" {
 		phone = phoneFromJID(senderJID)
 	}
-	name := stringField(firstField(raw, "sender_display_name", "senderDisplayName", "pushname", "sender_name"))
+	name := wire.String(wire.FirstField(raw, "sender_display_name", "senderDisplayName", "pushname", "sender_name"))
 	if name == "" {
 		name = jidLocal(senderJID)
 	}
-	body := truncateRunes(rawStringField(firstField(raw, "content", "message", "text", "body")), core.SourceBodyMaxRunes)
+	body := wire.TruncateRunes(wire.RawString(wire.FirstField(raw, "content", "message", "text", "body")), core.SourceBodyMaxRunes)
 	var attachments []core.SourceFile
 	if file, ok := parseAttachment(raw, chatJID, rawID); ok {
 		attachments = []core.SourceFile{file}
@@ -417,42 +378,15 @@ func membersFromMessages(messages []core.SourceMessage) []core.SourcePerson {
 	return out
 }
 
-func mergeMembers(groups ...[]core.SourcePerson) []core.SourcePerson {
-	seen := map[string]bool{}
-	out := []core.SourcePerson{}
-	for _, group := range groups {
-		for _, member := range group {
-			key := memberKey(member)
-			if key != "" && seen[key] {
-				continue
-			}
-			if key != "" {
-				seen[key] = true
-			}
-			out = append(out, member)
-		}
-	}
-	return out
-}
-
-func memberKey(m core.SourcePerson) string {
-	for _, key := range []string{m.MessagingID, m.Phone, m.AccountID, m.Mail} {
-		if key != "" {
-			return key
-		}
-	}
-	return ""
-}
-
 func parseChannel(raw map[string]any, messages []core.SourceMessage) (core.SourceChannel, bool) {
 	if raw == nil {
 		return core.SourceChannel{}, false
 	}
-	jid := normalizeJID(stringField(firstField(raw, "jid", "chat_jid", "id")))
+	jid := normalizeJID(wire.String(wire.FirstField(raw, "jid", "chat_jid", "id")))
 	if jid == "" || isIgnoredJID(jid) {
 		return core.SourceChannel{}, false
 	}
-	title := stringField(firstField(raw, "name", "display_name", "title"))
+	title := wire.String(wire.FirstField(raw, "name", "display_name", "title"))
 	members := membersFromMessages(messages)
 	kind := chatType(jid)
 	if kind == core.ChannelTypeChat1a1 {
@@ -481,18 +415,4 @@ func parseChannel(raw map[string]any, messages []core.SourceMessage) (core.Sourc
 		Title:   title,
 		Members: members,
 	}, true
-}
-
-func truncateRunes(s string, maxRunes int) string {
-	if maxRunes <= 0 || utf8.RuneCountInString(s) <= maxRunes {
-		return s
-	}
-	count := 0
-	for index := range s {
-		if count == maxRunes {
-			return s[:index]
-		}
-		count++
-	}
-	return s
 }

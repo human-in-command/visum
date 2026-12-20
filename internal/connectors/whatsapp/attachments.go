@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors"
+	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -26,7 +27,7 @@ func (c *Connector) ListAttachments(ctx context.Context, messageRef string) ([]c
 		return nil, err
 	}
 	for _, raw := range rawChats {
-		jid := normalizeJID(stringField(firstField(raw, "jid", "chat_jid", "id")))
+		jid := normalizeJID(wire.String(wire.FirstField(raw, "jid", "chat_jid", "id")))
 		if jid == "" || isIgnoredJID(jid) {
 			continue
 		}
@@ -54,7 +55,7 @@ func (c *Connector) ReadAttachment(ctx context.Context, query core.AttachmentQue
 		maxBytes = defaultAttachmentMaxBytes
 	}
 	params := url.Values{"phone": {chatJID}}
-	downloadPath := "/message/" + quotePath(messageID) + "/download"
+	downloadPath := "/message/" + wire.QuotePath(messageID) + "/download"
 	req, resp, err := c.doGet(ctx, downloadPath, params, maxBytes)
 	if err != nil {
 		return core.AttachmentContent{}, err
@@ -79,7 +80,7 @@ func (c *Connector) readJSONAttachment(
 	ctx context.Context, req connectors.Request, resp *connectors.Response,
 	query core.AttachmentQuery, chatJID string, maxBytes int64,
 ) (core.AttachmentContent, error) {
-	if _, ok := decodeJSONValue(resp.Body); !ok {
+	if _, ok := wire.DecodeJSON(resp.Body); !ok {
 		return core.AttachmentContent{}, c.client.UnreadableReply(req, resp.Status)
 	}
 	res, _ := resultsObject(resp.Body)
@@ -87,7 +88,7 @@ func (c *Connector) readJSONAttachment(
 		return core.AttachmentContent{}, c.attachmentNotFound(query.FileID)
 	}
 	serverPath := ""
-	if rawPath := stringField(res["file_path"]); rawPath != "" {
+	if rawPath := wire.String(res["file_path"]); rawPath != "" {
 		var err error
 		serverPath, err = safeServerPath(rawPath)
 		if err != nil {
@@ -95,7 +96,7 @@ func (c *Connector) readJSONAttachment(
 		}
 	}
 	var expectedSize int64
-	if parsed := int64Field(res["file_size"]); parsed != nil && *parsed > 0 {
+	if parsed := wire.Int64(res["file_size"]); parsed != nil && *parsed > 0 {
 		expectedSize = *parsed
 	}
 	if expectedSize > maxBytes {
@@ -105,7 +106,7 @@ func (c *Connector) readJSONAttachment(
 		}
 	}
 	fileName := c.resolveAttachmentName(ctx, res, serverPath, chatJID, query)
-	fileURL, ok := c.resolveDownloadURL(stringField(res["file_url"]), serverPath)
+	fileURL, ok := c.resolveDownloadURL(wire.String(res["file_url"]), serverPath)
 	if !ok || !c.sameOriginDownloadURL(fileURL) {
 		return core.AttachmentContent{}, c.attachmentNotFound(query.FileID)
 	}
@@ -147,14 +148,14 @@ func (c *Connector) findAttachmentMeta(
 func (c *Connector) resolveAttachmentName(
 	ctx context.Context, res map[string]any, serverPath, chatJID string, query core.AttachmentQuery,
 ) string {
-	if name := stringField(res["filename"]); name != "" {
-		return safeFileName(name)
+	if name := wire.String(res["filename"]); name != "" {
+		return wire.SafeFileName(name)
 	}
 	if serverPath != "" {
-		return safeFileName(path.Base(serverPath))
+		return wire.SafeFileName(path.Base(serverPath))
 	}
 	if meta := c.findAttachmentMeta(ctx, chatJID, query.MessageRef, query.FileID); meta != nil {
-		return safeFileName(meta.Name)
+		return wire.SafeFileName(meta.Name)
 	}
 	return "attachment"
 }

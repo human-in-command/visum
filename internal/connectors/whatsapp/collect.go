@@ -4,14 +4,11 @@
 package whatsapp
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-	"maps"
 	"slices"
 	"strings"
-	"time"
 
+	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -34,9 +31,9 @@ type collectState struct {
 // Collect runs one incremental chats pass across non-ignored GOWA chats.
 func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (core.Collection, error) {
 	if request.Scope == core.CollectWithoutTeams || request.Scope == core.CollectNotes {
-		return core.Collection{Cursors: cloneCursors(request.Cursors)}, nil
+		return core.Collection{Cursors: wire.CloneCursors(request.Cursors)}, nil
 	}
-	prev, initial := parseChatCursors(request.Cursors)
+	prev, initial := wire.ParseChatCursors[chatCursor](request.Cursors, normalizeJID)
 	next := copyChatCursorsWithPrefix(prev)
 	unknownThreshold := unknownChatThreshold(prev, nil)
 
@@ -75,7 +72,7 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 func (c *Connector) collectChats(ctx context.Context, rawChats []map[string]any, state *collectState) {
 	owner, hasOwner := c.settings.ownerMember()
 	for _, raw := range rawChats {
-		jid := normalizeJID(stringField(firstField(raw, "jid", "chat_jid", "id")))
+		jid := normalizeJID(wire.String(wire.FirstField(raw, "jid", "chat_jid", "id")))
 		if jid == "" || isIgnoredJID(jid) {
 			continue
 		}
@@ -97,32 +94,13 @@ func (c *Connector) collectChats(ctx context.Context, rawChats []map[string]any,
 			continue
 		}
 		if hasOwner {
-			channel.Members = mergeMembers([]core.SourcePerson{owner}, channel.Members)
+			channel.Members = wire.MergePeople([]core.SourcePerson{owner}, channel.Members)
 		}
 		if _, exists := state.channelsByRef[channel.Ref]; !exists {
 			state.channelsByRef[channel.Ref] = channel
 			state.channels = append(state.channels, channel)
 		}
 	}
-}
-
-func parseChatCursors(cursors core.ConnectorCursors) (prev map[string]chatCursor, initial bool) {
-	prev = map[string]chatCursor{}
-	rawChats, ok := cursors["chats"]
-	trimmed := bytes.TrimSpace(rawChats)
-	if !ok || len(trimmed) == 0 || string(trimmed) == "null" {
-		return prev, true
-	}
-	var decoded map[string]chatCursor
-	if err := json.Unmarshal(trimmed, &decoded); err != nil || decoded == nil {
-		return prev, true
-	}
-	for key, cur := range decoded {
-		if jid := normalizeJID(key); jid != "" {
-			prev[jid] = chatCursor{TS: cur.TS, Seen: slices.Clone(cur.Seen)}
-		}
-	}
-	return prev, false
 }
 
 func copyChatCursorsWithPrefix(prev map[string]chatCursor) map[string]chatCursor {
@@ -134,29 +112,15 @@ func copyChatCursorsWithPrefix(prev map[string]chatCursor) map[string]chatCursor
 }
 
 func unknownChatThreshold(prev map[string]chatCursor, readMsgs []core.SourceMessage) string {
-	pivot := ""
-	delta := time.Hour
+	cursorTimes := make([]string, 0, len(prev))
 	for _, cur := range prev {
-		if cur.TS > pivot {
-			pivot = cur.TS
-		}
+		cursorTimes = append(cursorTimes, cur.TS)
 	}
-	if pivot == "" {
-		delta = 24 * time.Hour
-		for _, msg := range readMsgs {
-			if msg.ReceivedAt > pivot {
-				pivot = msg.ReceivedAt
-			}
-		}
+	messageTimes := make([]string, 0, len(readMsgs))
+	for _, msg := range readMsgs {
+		messageTimes = append(messageTimes, msg.ReceivedAt)
 	}
-	if pivot == "" {
-		return ""
-	}
-	t, err := core.ParseUTC(pivot)
-	if err != nil {
-		return ""
-	}
-	return core.ToUTCISO(t.Add(-delta))
+	return wire.UnknownChatThreshold(cursorTimes, messageTimes)
 }
 
 func filterCollectedMessages(
@@ -225,19 +189,10 @@ func updateChatCursor(
 	next[key] = chatCursor{TS: latestTS, Seen: seen}
 }
 
-func cloneCursors(src core.ConnectorCursors) core.ConnectorCursors {
-	out := make(core.ConnectorCursors, len(src))
-	maps.Copy(out, src)
-	return out
-}
-
 func buildCollectionCursors(base core.ConnectorCursors, chats map[string]chatCursor) (core.ConnectorCursors, error) {
-	cursors := cloneCursors(base)
-	encodedChats, err := json.Marshal(chats)
+	cursors, err := wire.SetChatCursors(base, chats)
 	if err != nil {
 		return nil, &core.ConnectorError{Code: core.CodeExternal, Reason: "encode whatsapp cursors"}
 	}
-	cursors["v"] = json.RawMessage("1")
-	cursors["chats"] = encodedChats
 	return cursors, nil
 }

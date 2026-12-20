@@ -1,0 +1,22 @@
+[
+  {
+    "method": "POST",
+    "url": "http://127.0.0.1:8765/send",
+    "request_json": {
+      "phone": "+33639980002",
+      "text": "First hello"
+    },
+    "status": 200,
+    "commits": true,
+    "json": {
+      "ok": true,
+      "results": {
+        "conversation_id": "conv-nadia",
+        "message_id": "msg-open-1",
+        "tmp_id": "tmp-2",
+        "status": "sent",
+        "pending": false
+      }
+    }
+  }
+]
