@@ -48,12 +48,6 @@ type posDecl struct {
 	choices  []string // internal values of a positional with a closed list, cited by name
 }
 
-// declHasMetadata reports whether a declaration carries options or positionals worth rendering
-// natively in --help; without it there is no native answer beyond -h/--help.
-func declHasMetadata(decl commandDecl) bool {
-	return len(decl.options) > 0 || len(decl.positionals) > 0
-}
-
 // commandDecl declares the options and positionals one leaf command accepts.
 type commandDecl struct {
 	options     []optDecl
@@ -383,7 +377,7 @@ func runGroup(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	}
 	group := readGroupVerb(argv[req.index+1:], before)
 	if group.help {
-		return writeGroupHelp(prog0, g.object, g, stdout)
+		return writeHelp(argv, g.object, stdout, stderr)
 	}
 	if group.missingOpt != "" {
 		return writeUsage(argv, stringPointer(g.object),
@@ -405,17 +399,15 @@ func runGroup(argv []string, req request, prog0 string, stdout, stderr io.Writer
 			"argument <verb>: invalid choice: '"+group.verb+"'"+
 				" (choose from "+strings.Join(g.order, ", ")+")", stdout, stderr)
 	}
-	if decl.native == nil {
-		return pythonDelegate(argv, stdout, stderr)
-	}
 	public := g.object + " " + group.verb
 	tokens := argv[req.index+1:]
 	parsed := parseCommandArgs(tokens[group.at+1:], group.globals, decl.decl)
 	parsed.argv = argv
 	if parsed.help {
-		if declHasMetadata(decl.decl) || decl.native != nil {
-			return writeVerbHelp(prog0, public, decl, stdout)
-		}
+		// Help is native for every verb of a native object, ported or still delegated.
+		return writeHelp(argv, public, stdout, stderr)
+	}
+	if decl.native == nil {
 		return pythonDelegate(argv, stdout, stderr)
 	}
 	if parsed.missingOpt != "" {
@@ -453,10 +445,7 @@ func runBare(argv []string, req request, prog0 string, stdout, stderr io.Writer,
 	parsed := parseCommandArgs(argv[req.index+1:], before, decl.decl)
 	parsed.argv = argv
 	if parsed.help {
-		if declHasMetadata(decl.decl) || decl.native != nil {
-			return writeVerbHelp(prog0, req.command, decl, stdout)
-		}
-		return pythonDelegate(argv, stdout, stderr)
+		return writeHelp(argv, req.command, stdout, stderr)
 	}
 	if parsed.missingOpt != "" {
 		return writeUsage(argv, stringPointer(req.command),

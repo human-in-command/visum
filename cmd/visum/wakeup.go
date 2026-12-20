@@ -23,7 +23,7 @@ func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Write
 	}
 	group := readGroupVerb(argv[req.index+1:], before)
 	if group.help {
-		return writeGroupHelp(prog0, "wakeup", wakeupGroupForHelp(), stdout)
+		return writeHelp(argv, "wakeup", stdout, stderr)
 	}
 	if group.verb == "show" {
 		tokens := argv[req.index+1:]
@@ -68,7 +68,7 @@ func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Write
 	tokens := argv[req.index+1:]
 	parsed := parseLeaf(tokens[group.at+1:], group.globals, spec)
 	if parsed.help {
-		return writeCommandHelp(prog0, "wakeup list", wakeupListHelpDecl(), stdout)
+		return writeHelp(argv, "wakeup list", stdout, stderr)
 	}
 	if parsed.missingOpt != "" {
 		return writeUsage(argv, stringPointer(public),
@@ -110,12 +110,9 @@ func runWakeupPace(argv []string, req request, prog0 string, group groupVerb,
 	sub := readGroupVerb(tokens[group.at+1:], group.globals)
 	if sub.help {
 		if sub.verb == "" {
-			return writeGroupHelp(prog0, "wakeup pace", paceGroupForHelp(), stdout)
+			return writeHelp(argv, "wakeup pace", stdout, stderr)
 		}
-		if decl, ok := paceSubDecl(sub.verb); ok && declHasMetadata(decl.decl) {
-			return writeVerbHelp(prog0, "wakeup pace "+sub.verb, decl, stdout)
-		}
-		return pythonDelegate(argv, stdout, stderr)
+		return writeHelp(argv, "wakeup pace "+sub.verb, stdout, stderr)
 	}
 	if sub.missingOpt != "" {
 		return writeUsage(argv, stringPointer("wakeup pace"),

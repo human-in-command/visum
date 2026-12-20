@@ -38,7 +38,7 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	const public = "welcome"
 	parsed := parseLeaf(argv[req.index+1:], before, leafSpec{allowShort: true})
 	if parsed.help {
-		return writeCommandHelp(prog0, "welcome", welcomeHelpDecl(), stdout)
+		return writeHelp(argv, "welcome", stdout, stderr)
 	}
 	if parsed.missingOpt != "" {
 		return writeUsage(argv, stringPointer(public),

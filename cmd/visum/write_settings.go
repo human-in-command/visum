@@ -151,7 +151,7 @@ func wakeupIncomingDecl() verbDecl {
 		internal: "reveil entrants", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
 			options:     []optDecl{approvalOption(false)},
-			positionals: []posDecl{{name: "action", required: true, choices: core.IncomingWakeupActions}},
+			positionals: []posDecl{{name: "{enable,disable,state}", required: true, choices: core.IncomingWakeupActions}},
 		},
 		native: wakeupIncomingVerb,
 	}
@@ -189,10 +189,7 @@ func runLeafVerb(argv []string, prog0, public string, tokens []string, globals g
 	parsed := parseCommandArgs(tokens, globals, decl.decl)
 	parsed.argv = argv
 	if parsed.help {
-		if declHasMetadata(decl.decl) || decl.native != nil {
-			return writeVerbHelp(prog0, public, decl, stdout)
-		}
-		return pythonDelegate(argv, stdout, stderr)
+		return writeHelp(argv, public, stdout, stderr)
 	}
 	if parsed.missingOpt != "" {
 		return writeUsage(argv, stringPointer(public), "argument "+parsed.missingOpt+": expected one argument",

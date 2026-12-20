@@ -131,23 +131,18 @@ func TestRouteHelpIsNative(t *testing.T) {
 	}
 }
 
-// TestUndeclaredHelpStillDelegates locks the fallback: a non-native verb whose declaration is not
-// filled yet keeps its Python help.
-func TestUndeclaredHelpStillDelegates(t *testing.T) {
-	delegatedArgv = nil
-	stdout, _, code := call(t, "preflight", "open", "--help")
-	if code != 42 {
-		t.Fatalf("undeclared help must delegate, exit %d stdout %q", code, stdout)
-	}
-	if len(delegatedArgv) != 3 || delegatedArgv[2] != "--help" {
-		t.Fatalf("delegated argv: %v", delegatedArgv)
-	}
+// TestDelegatedVerbHelpIsNative locks the round-two rule: a verb still delegated to Python for its
+// answer (preflight open) renders its --help natively, from the catalogue.
+func TestDelegatedVerbHelpIsNative(t *testing.T) {
+	requireNativeHelp(t, "preflight", "open", "--help")
+	requireNativeHelp(t, "mandate", "set", "--help")
+	requireNativeHelp(t, "preflight", "confirm", "--help")
 }
 
 // TestDeclaredArgumentsHaveCatalogueEntries guards the single source of help texts: every option
-// and positional declared by a native group or command must exist in the embedded catalogue, so
-// the rendered help says at least as much as the Python parser. A missing entry means the Go
-// declaration drifted from assistant/cli.py.
+// and positional declared by a native group or verb must exist in the embedded catalogue, so the
+// rendered help says at least as much as the Python parser. A positional is matched by its public
+// name or by the English translation of its internal name.
 func TestDeclaredArgumentsHaveCatalogueEntries(t *testing.T) {
 	groups := map[string]groupDecl{
 		"agenda": agendaGroupDecl(), "auto": autoGroupDecl(), "phase": phaseGroupDecl(),
@@ -159,23 +154,23 @@ func TestDeclaredArgumentsHaveCatalogueEntries(t *testing.T) {
 		"note": noteGroupDecl(), "log": logGroupDecl(), "link": linkGroupDecl(),
 		"routing": routingGroupDecl(), "repo": repoGroupDecl(), "rule": ruleGroupDecl(),
 		"follow": followGroupDecl(), "style": styleGroupDecl(), "learning": learningGroupDecl(),
-		"checkpoint": checkpointGroupDecl(), "setting": settingGroupDecl(),
-		"wakeup": wakeupGroupForHelp(), "wakeup pace": paceGroupForHelp(),
+		"checkpoint": checkpointGroupDecl(),
 	}
 	for object, g := range groups {
 		for _, verb := range g.order {
 			decl := g.verbs[verb]
-			if !declHasMetadata(decl.decl) {
+			if len(decl.decl.options) == 0 && len(decl.decl.positionals) == 0 {
 				continue
 			}
 			requireCatalogueArguments(t, object+" "+verb, decl.decl, decl.internal)
 		}
 	}
-	for public, decl := range map[string]commandDecl{
-		"state": stateHelpDecl(), "brief": briefHelpDecl(), "to-handle": toHandleHelpDecl(),
-		"welcome": welcomeHelpDecl(), "demo": demoHelpDecl(), "wakeup list": wakeupListHelpDecl(),
+	for public, decl := range map[string]verbDecl{
+		"wakeup show": wakeupShowDecl(), "wakeup close": wakeupCloseDecl(),
+		"wakeup incoming": wakeupIncomingDecl(), "wakeup pace set": paceSetDecl(),
+		"wakeup pace list": paceListDecl(), "wakeup pace stop": paceStopDecl(),
 	} {
-		requireCatalogueArguments(t, public, decl, "")
+		requireCatalogueArguments(t, public, decl.decl, decl.internal)
 	}
 }
 
@@ -189,7 +184,7 @@ func requireCatalogueArguments(t *testing.T, public string, decl commandDecl, in
 		return
 	}
 	if entry.Kind != "leaf" {
-		// A group entry (wakeup pace inside the wakeup group) is covered by its own group decl.
+		// A group entry (wakeup pace inside the wakeup group) is covered by its own verbs.
 		return
 	}
 	for _, opt := range decl.options {
@@ -207,16 +202,37 @@ func requireCatalogueArguments(t *testing.T, public string, decl commandDecl, in
 	for _, pos := range decl.positionals {
 		found := false
 		for _, cat := range entry.Positionals {
-			// A positional's public name is its metavar, the English translation of its
-			// internal name when argparse has one.
-			if cat.Name == pos.name || cat.Dest == pos.name ||
-				englishNames().OptionName(cat.Dest, internal) == pos.name {
+			// The declared name is internal or public: both readings must find the entry.
+			if cat.Name == pos.name || englishNames().OptionName(pos.name, internal) == cat.Name ||
+				choiceEnglish(cat.Name) == pos.name {
 				found = true
 				break
 			}
 		}
 		if !found {
 			t.Errorf("%s: positional %s missing from the catalogue", public, pos.name)
+		}
+	}
+}
+
+// TestHelpLinesFitTheWidth renders the help of every catalogued command and checks that no line
+// runs past the help width, unless a single word is too long to be broken.
+func TestHelpLinesFitTheWidth(t *testing.T) {
+	c, err := loadHelpCatalogue()
+	if err != nil {
+		t.Fatalf("catalogue: %v", err)
+	}
+	for public, entry := range c.Commands {
+		rendered := &strings.Builder{}
+		if entry.Kind == "group" {
+			writeGroupHelp(public, entry, rendered)
+		} else {
+			writeLeafHelp(public, entry, rendered)
+		}
+		for _, line := range strings.Split(rendered.String(), "\n") {
+			if len(line) > helpWidth && len(strings.Fields(line)) > 1 {
+				t.Errorf("%s: help line over %d columns: %q", public, helpWidth, line)
+			}
 		}
 	}
 }

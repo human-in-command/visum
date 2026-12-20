@@ -62,7 +62,7 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 			continue
 		}
 		if !afterDash && (token == "-h" || token == "--help") {
-			return writeGroupHelp(prog0, "setting", settingGroupDecl(), stdout)
+			return writeHelp(argv, "setting", stdout, stderr)
 		}
 		if !afterDash && isSettingGlobal(token, rest, i) {
 			value, consumed, missing := settingGlobalValue(token, rest, i)
@@ -117,7 +117,7 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	spec := leafSpec{allowSpace: verb != "list"}
 	parsed := parseLeaf(rest[verbAt+1:], globals, spec)
 	if parsed.help {
-		return writeVerbHelp(prog0, public, settingGroupDecl().verbs[verb], stdout)
+		return writeHelp(argv, public, stdout, stderr)
 	}
 	if parsed.missingOpt != "" {
 		return writeUsage(argv, stringPointer(public),

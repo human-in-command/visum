@@ -1,29 +1,29 @@
 #!/usr/bin/env python3
-"""Génère le catalogue des textes d'aide (cmd/visum/help_texts.json) à partir du
-parseur argparse de assistant/cli.py.
+"""Generate the help text catalogue (cmd/visum/help_texts.json) from the argparse
+parser of assistant/cli.py.
 
-Le catalogue est la source unique des textes d'aide affichés par le rendu natif Go.
-Il couvre toutes les commandes déclarées, y compris celles encore déléguées à Python,
-afin que l'aide de groupe d'une commande native liste une phrase par verbe même pour
-les verbes non encore portés.
+The catalogue is the single source of the help texts rendered natively by the Go
+binary. It covers every public command, including verbs still delegated to Python,
+so the group help of a native object lists one phrase per verb even for verbs not
+ported yet. Only non-empty and true fields are written, to keep the file small.
 
 Usage:
     python3 tools/help_catalogue.py [--out cmd/visum/help_texts.json]
-    python3 tools/help_catalogue.py --check        # régénère en mémoire et compare
+    python3 tools/help_catalogue.py --check        # rebuild in memory and compare
 """
 
 import argparse
 import json
 import sys
+from pathlib import Path
 
-REPO_ROOT = sys.path[0] + "/.." if sys.path[0] == "tools" else "."
-if REPO_ROOT not in sys.path:
-    sys.path.insert(0, REPO_ROOT)
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 from assistant import i18n, cli  # noqa: E402  (import after sys.path insert)
 
-# Options globales gérées par le binaire Go lui-même : elles n'ont pas leur place
-# dans le catalogue par commande.
+# Global options handled by the Go binary itself: they do not belong in a per-command catalogue.
 GLOBALS = {"--help", "--json", "--db", "--as"}
 
 
@@ -31,61 +31,45 @@ def _is_global(action):
     return any(flag in GLOBALS for flag in (action.option_strings or []))
 
 
-def _action_entry(action):
-    """Convertit une action argparse en entrée de catalogue (texte déjà en anglais)."""
-    flags = list(action.option_strings or [])
-    help_text = action.help if action.help not in (None, argparse.SUPPRESS) else ""
-    metavar = action.metavar if action.metavar not in (None, argparse.SUPPRESS) else ""
-    nargs = action.nargs
-    action_type = type(action).__name__
-    is_flag = action_type in ("StoreTrueAction", "StoreFalseAction", "CountAction",
-                              "HelpAction", "VersionAction", "_HelpAction")
-    is_repeatable = action_type == "append"
-    is_optional_value = nargs == "?"
-    is_variadic_value = nargs in ("*", "+")
-    choices = _choices_of(action)
-    return {
-        "flags": flags,
-        "dest": action.dest,
-        "help": help_text,
-        "metavar": metavar,
+def _help_of(action):
+    return action.help if action.help not in (None, argparse.SUPPRESS) else ""
+
+
+def _metavar_of(action):
+    return action.metavar if action.metavar not in (None, argparse.SUPPRESS) else ""
+
+
+def _prune(entry):
+    """Drop empty strings and false flags: the catalogue stays small."""
+    return {key: value for key, value in entry.items() if value not in ("", False, None)}
+
+
+def _option_entry(action):
+    """Turn one argparse option into a catalogue entry (English text)."""
+    return _prune({
+        "flags": list(action.option_strings or []),
+        "help": _help_of(action),
+        "metavar": _metavar_of(action),
         "required": bool(action.required),
-        "flag": is_flag,
-        "repeatable": is_repeatable,
-        "optionalValue": is_optional_value,
-        "variadicValue": is_variadic_value,
-        "choices": choices,
-    }
-
-
-def _choices_of(action):
-    if action.choices is None:
-        return None
-    # Certains choix sont des nombres (ids de règle) : le catalogue ne porte que des chaînes.
-    valeurs = action.choices.keys() if isinstance(action.choices, dict) else action.choices
-    return sorted(str(v) for v in valeurs)
+        "optionalValue": action.nargs == "?",
+        "variadicValue": action.nargs in ("*", "+"),
+    })
 
 
 def _positional_entry(action):
-    help_text = action.help if action.help not in (None, argparse.SUPPRESS) else ""
-    metavar = action.metavar if action.metavar not in (None, argparse.SUPPRESS) else ""
-    nargs = action.nargs
-    choices = _choices_of(action)
-    return {
-        # Le nom public anglais du positionnel : le metavar quand argparse en a un,
-        # sinon le nom interne (dest) qui est déjà public.
+    """Turn one argparse positional into a catalogue entry; its public name is the metavar,
+    the internal dest when argparse has none."""
+    metavar = _metavar_of(action)
+    return _prune({
         "name": metavar if metavar else action.dest,
-        "dest": action.dest,
-        "metavar": metavar,
-        "help": help_text,
+        "help": _help_of(action),
         "required": bool(action.required),
-        "variadic": nargs in ("*", "+"),
-        "choices": choices,
-    }
+        "variadic": action.nargs in ("*", "+"),
+    })
 
 
 def walk(parser, path, commands):
-    """Parcourt récursivement l'arbre argparse et remplit `commands`."""
+    """Walk the argparse tree recursively and fill `commands`."""
     subparsers_action = None
     for action in parser._actions:
         if isinstance(action, argparse._SubParsersAction):
@@ -96,52 +80,47 @@ def walk(parser, path, commands):
     description = parser.description if parser.description not in (None, argparse.SUPPRESS) else ""
 
     if subparsers_action is None:
-        # Feuille : options et positionnels propres à la commande.
+        # Leaf: the options and positionals of the command itself.
         options = []
         positionals = []
         for action in parser._actions:
-            if isinstance(action, argparse._SubParsersAction):
-                continue
-            if _is_global(action):
+            if isinstance(action, argparse._SubParsersAction) or _is_global(action):
                 continue
             if action.option_strings:
-                options.append(_action_entry(action))
+                options.append(_option_entry(action))
             else:
                 positionals.append(_positional_entry(action))
-        commands[key] = {
+        commands[key] = _prune({
             "kind": "leaf",
             "description": description,
             "positionals": positionals,
             "options": options,
-        }
+        })
     else:
-        # Groupe : une phrase par verbe (la description du sous-parseur).
+        # Group: one phrase per verb (the description of its subparser).
         verbs = {}
         for name, subparser in subparsers_action.choices.items():
-            phrase = (
-                subparser.description
-                if subparser.description not in (None, argparse.SUPPRESS)
-                else ""
-            )
+            phrase = (subparser.description
+                      if subparser.description not in (None, argparse.SUPPRESS) else "")
             verbs[name] = phrase
             walk(subparser, path + [name], commands)
-        commands[key] = {
+        commands[key] = _prune({
             "kind": "group",
             "description": description,
             "verbs": verbs,
-        }
+        })
 
 
 def build():
-    # Texte d'aide en anglais (surface publique), quelle que soit la langue de l'environnement.
-    import os as _os
+    """Build the catalogue in memory, with the English public texts."""
+    import os
 
-    _os.environ["VISUM_LANG"] = "en"
+    os.environ["VISUM_LANG"] = "en"
     i18n.charger_depuis_config_silencieux()
     commandes = cli.charger_commandes()
     parser = cli.construire_parseur(commandes)
     commands = {}
-    # Les sous-parseurs de la racine sont les objets de premier plan.
+    # The subparsers of the root are the first-level objects.
     for action in parser._actions:
         if isinstance(action, argparse._SubParsersAction):
             for name, subparser in action.choices.items():
@@ -150,34 +129,33 @@ def build():
 
 
 def main(argv=None):
-    import argparse as _argparse
-
-    ap = _argparse.ArgumentParser(description="Génère le catalogue des textes d'aide.")
+    ap = argparse.ArgumentParser(description="Generate the help text catalogue.")
     ap.add_argument("--out", default="cmd/visum/help_texts.json",
-                    help="chemin du fichier JSON à produire")
+                    help="path of the JSON file to write (relative to the repository root)")
     ap.add_argument("--check", action="store_true",
-                    help="vérifie que le fichier existe et est à jour (code 1 sinon)")
+                    help="check that the file exists and is up to date (exit 1 otherwise)")
     args = ap.parse_args(argv)
 
     catalogue = build()
+    out = Path(args.out)
+    if not out.is_absolute():
+        out = REPO_ROOT / out
 
     if args.check:
         try:
-            with open(args.out, "r", encoding="utf-8") as f:
-                existing = json.load(f)
+            existing = json.loads(out.read_text(encoding="utf-8"))
         except FileNotFoundError:
-            print(f"catalogue manquant: {args.out}", file=sys.stderr)
+            print(f"missing catalogue: {out}", file=sys.stderr)
             return 1
         if existing != catalogue:
-            print(f"catalogue obsolète: régénérez {args.out}", file=sys.stderr)
+            print(f"stale catalogue: regenerate {out}", file=sys.stderr)
             return 1
-        print(f"catalogue à jour: {args.out} ({len(catalogue['commands'])} commandes)")
+        print(f"catalogue up to date: {out} ({len(catalogue['commands'])} commands)")
         return 0
 
-    with open(args.out, "w", encoding="utf-8") as f:
-        json.dump(catalogue, f, ensure_ascii=False, indent=1, sort_keys=True)
-        f.write("\n")
-    print(f"catalogue écrit: {args.out} ({len(catalogue['commands'])} commandes)")
+    out.write_text(json.dumps(catalogue, ensure_ascii=False, indent=1, sort_keys=True) + "\n",
+                   encoding="utf-8")
+    print(f"catalogue written: {out} ({len(catalogue['commands'])} commands)")
     return 0
 
 
