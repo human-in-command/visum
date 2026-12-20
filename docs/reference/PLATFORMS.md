@@ -70,14 +70,14 @@ The `bin/visum` launcher (same as on Linux) invokes `python3` from `PATH`: on ma
 
 ### Windows (Task Scheduler)
 
-Prerequisite: Python **3.12** from python.org, **with the `py` launcher**.
+Prerequisite: the standalone `visum.exe` (no Python), by default at `%LOCALAPPDATA%\visum\visum.exe` (`python tools\update_runtime.py --binary` installs it).
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File plateforme\windows\installer.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\installer.ps1
 ```
 
 It:
-1. checks Python 3.12 (`py -3.12`, or `-Python C:\…\python.exe`) and the configured timezone: without `[general] fuseau`, Windows local time is used; with an IANA name, since Windows has no timezone database readable by Python, it installs **`tzdata`** (`pip install --user tzdata`) if needed;
+1. finds `visum.exe` (`-Visum C:\…\visum.exe`, `VISUM_BIN`, the default path, then `PATH`);
 2. creates `%APPDATA%\assistant`, `%APPDATA%\m365`, `%LOCALAPPDATA%\assistant`, `%LOCALAPPDATA%\m365` and applies the ACL;
 3. creates, **disabled**, the tasks under `\Assistant\` in Task Scheduler:
 
@@ -87,7 +87,7 @@ It:
 | `\Assistant\teams` | `collect --teams` | every minute | 3 min |
 | `\Assistant\sauvegarde` | `backup` | daily at 12:30 (runs on catch-up if off) | 30 min |
 
-They run `pythonw.exe -X utf8 -m assistant …` (no console window), working directory = repository root, low priority, single instance, and only while the user is logged in. Enable and stop:
+They run `visum.exe …` (a console window may flash), low priority, single instance, and only while the user is logged in. Enable and stop:
 
 ```powershell
 Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte     # same for teams, sauvegarde

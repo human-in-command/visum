@@ -117,17 +117,21 @@ class TestCommandesCitees(unittest.TestCase):
         self.assertEqual(fautes, [])
 
     def test_scheduled_tasks_are_english(self):
-        """macOS LaunchAgents (argv list after `-m assistant`) and Windows tasks (`Args = "…"`): no launcher word in
-        front of the command, so the pattern above does not see them."""
+        """macOS LaunchAgents (argv list after `@VISUM@`, or after `-m assistant`) and Windows tasks
+        (`Args = "…"`): no launcher word in front of the command, so the pattern above does not see them."""
         vus, fautes = 0, []
         for f in sorted((RACINE / "deploy").glob("macos/*.plist")):
             chaines = re.findall(r"<string>([^<]*)</string>", f.read_text(encoding="utf-8"))
-            if "assistant" in chaines and "-m" in chaines:
+            if "@VISUM@" in chaines:                 # standalone binary: argv follows the @VISUM@ placeholder
+                argv = chaines[chaines.index("@VISUM@") + 1:]
+            elif "assistant" in chaines and "-m" in chaines:
                 argv = chaines[chaines.index("assistant") + 1:]
-                argv = argv[:next((i for i, a in enumerate(argv) if a.startswith("/") or "@" in a), len(argv))]
-                vus += 1
-                fautes += ["%s: %s" % (f.name, x) for x in self.arbre.verifier(" ".join(argv))]
-                self.assertTrue(argv and argv[0] in self.arbre.mots_en, (f.name, argv))
+            else:
+                continue
+            argv = argv[:next((i for i, a in enumerate(argv) if a.startswith("/") or "@" in a), len(argv))]
+            vus += 1
+            fautes += ["%s: %s" % (f.name, x) for x in self.arbre.verifier(" ".join(argv))]
+            self.assertTrue(argv and argv[0] in self.arbre.mots_en, (f.name, argv))
         ps1 = RACINE / "deploy" / "windows" / "installer.ps1"
         if ps1.is_file():
             for args in re.findall(r'Args = "([^"]*)"', ps1.read_text(encoding="utf-8")):

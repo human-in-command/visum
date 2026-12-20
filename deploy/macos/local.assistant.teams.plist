@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  assistant : collecte Teams (chats, chat de notes, chats chauds) chaque minute, comme deploy/linux-systemd/assistant-teams.timer.
-  Une passe dure 50 s au plus ; launchd ne lance pas une deuxieme instance tant que la premiere tourne, et le verrou
-  propre a Teams (a cote de la base) evite tout chevauchement. Sur un 429 de Microsoft, la commande recule d'elle-meme.
-  Gabarit : @PYTHON@, @RACINE@ et @JOURNAUX@ sont remplaces par installer.sh.
+  Visum: Teams collection pass (chats, notes chat, hot chats) every minute, like deploy/linux-systemd/assistant-teams.timer.
+  A pass lasts 50 s at most; launchd starts no second instance while the first runs, and the Teams lock next to the
+  database prevents any overlap. On a Microsoft 429 the command backs off by itself.
+  Template: installer.sh replaces @VISUM@ (the standalone visum binary) and @LOGS@ (the log folder).
 -->
 <plist version="1.0">
 <dict>
@@ -12,21 +12,10 @@
 	<string>local.assistant.teams</string>
 	<key>ProgramArguments</key>
 	<array>
-		<string>@PYTHON@</string>
-		<string>-m</string>
-		<string>assistant</string>
+		<string>@VISUM@</string>
 		<string>collect</string>
 		<string>--teams</string>
 	</array>
-	<key>WorkingDirectory</key>
-	<string>@RACINE@</string>
-	<key>EnvironmentVariables</key>
-	<dict>
-		<key>PYTHONPATH</key>
-		<string>@RACINE@</string>
-		<key>PYTHONUTF8</key>
-		<string>1</string>
-	</dict>
 	<key>StartInterval</key>
 	<integer>60</integer>
 	<key>RunAtLoad</key>
@@ -40,6 +29,6 @@
 	<key>StandardOutPath</key>
 	<string>/dev/null</string>
 	<key>StandardErrorPath</key>
-	<string>@JOURNAUX@/teams.log</string>
+	<string>@LOGS@/teams.log</string>
 </dict>
 </plist>

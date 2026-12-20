@@ -184,16 +184,16 @@ Two passes: Teams every minute (`visum collect --teams`), mail and calendar ever
 - Activating the schedule: **→ ask the account holder** when they are ready, then activate.
 The installer can also be run before step 3: it creates and secures the folders; re-running it later re-secures them including contents.
 
-- **macOS**: `sh deploy/macos/installer.sh` (or `ASSISTANT_PYTHON=/path/to/python3.12 sh deploy/macos/installer.sh`)
-  - Picks the first Python 3.12+ (`python3.12`, `python3.13`, `python3.14`, then `python3`);
+- **macOS**: `sh deploy/macos/installer.sh` (or `VISUM_BIN=/path/to/visum sh deploy/macos/installer.sh`)
+  - Needs no Python: picks the first executable standalone `visum` among `~/.local/bin/visum`, `/usr/local/bin/visum`, `/opt/homebrew/bin/visum` and `PATH` (install it with `python3 tools/update_runtime.py --binary`);
   - Creates `~/.config/assistant`, `~/.config/m365`, `~/.local/state/assistant/journaux`, and `~/.local/state/m365` (mode `700`);
-  - Copies three agents into `~/Library/LaunchAgents/` (`local.assistant.collecte`, `local.assistant.teams`, `local.assistant.sauvegarde` — daily at 12:30), bound to the chosen Python and package folder;
+  - Copies three agents into `~/Library/LaunchAgents/` (`local.assistant.collecte`, `local.assistant.teams`, `local.assistant.sauvegarde` — daily at 12:30), each running the chosen `visum` binary;
   - Does not load them. Activate: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.assistant.collecte.plist` (same for `teams`, `sauvegarde`); verify: `launchctl list | grep assistant`;
   - Pass error logs: `~/.local/state/assistant/journaux/<agent>.log`.
-- **Windows**: `powershell -NoProfile -ExecutionPolicy Bypass -File plateforme\windows\installer.ps1`, in the account holder's session (`-Python C:\…\python.exe` to pin an interpreter)
-  - Checks Python 3.12 (`py -3.12`) and the configured timezone; installs `tzdata` if an IANA name is set and unreadable;
+- **Windows**: `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\installer.ps1`, in the account holder's session (`-Visum C:\…\visum.exe` to pin the binary)
+  - Needs no Python: finds `visum.exe` (`-Visum`, `VISUM_BIN`, `%LOCALAPPDATA%\visum\visum.exe`, then `PATH`);
   - Creates `%APPDATA%\assistant`, `%APPDATA%\m365`, `%LOCALAPPDATA%\assistant`, `%LOCALAPPDATA%\m365` and sets an ACL restricted to the account holder;
-  - Creates, **disabled**, the tasks `\Assistant\collecte`, `\Assistant\teams`, and `\Assistant\sauvegarde` (12:30); they run `pythonw.exe -X utf8 -m assistant …` (windowless), from the package folder, only while logged in;
+  - Creates, **disabled**, the tasks `\Assistant\collecte`, `\Assistant\teams`, and `\Assistant\sauvegarde` (12:30); they run `visum.exe …` (a console window may flash), only while logged in;
   - Activate: `Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte` (same for `teams`, `sauvegarde`);
   - Re-runnable: reapplies ACLs and recreates tasks in disabled state.
 - Stop (on your own if the account holder asks or if there is a problem, while telling them): `launchctl bootout gui/$(id -u)/local.assistant.collecte` (same for the others) or `Disable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte`. `visum auto suspend` additionally cuts all automatic writes immediately.
