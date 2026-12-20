@@ -7,7 +7,6 @@ package m365
 import (
 	"cmp"
 	"fmt"
-	"html"
 	"regexp"
 	"strings"
 
@@ -80,7 +79,7 @@ func plainText(source string) string {
 	t = listItemEndTag.ReplaceAllString(t, bulletEnd)
 	t = blockTag.ReplaceAllString(t, softBreak)
 	t = anyTag.ReplaceAllString(t, " ")
-	t = html.UnescapeString(t)
+	t = core.UnescapeHTML(t)
 	t = emptyLineBlocks(t)
 	t = blankRun.ReplaceAllString(t, " ")
 	t = spacedMark.ReplaceAllString(t, "${1}")

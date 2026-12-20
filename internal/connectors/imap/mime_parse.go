@@ -7,8 +7,8 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
-	"html"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -73,7 +73,7 @@ func HTMLToText(source string) string {
 		return " " + strings.TrimSpace(alt) + " "
 	})
 	s = reAnyTag.ReplaceAllString(s, "")
-	s = html.UnescapeString(s)
+	s = core.UnescapeHTML(s)
 	lines := strings.Split(s, "\n")
 	for i, line := range lines {
 		lines[i] = strings.TrimRight(line, " \t\r")
@@ -218,7 +218,7 @@ func extractMIMEParts(contentType, disposition, encoding string, body []byte) ex
 
 func (a *mimeAccumulator) walkPart(ct, cd, cte string, raw []byte) {
 	mediaType, params, err := mime.ParseMediaType(ct)
-	if err != nil || mediaType == "" {
+	if (err != nil && !errors.Is(err, mime.ErrInvalidMediaParameter)) || mediaType == "" {
 		mediaType = "text/plain"
 		params = map[string]string{}
 	}

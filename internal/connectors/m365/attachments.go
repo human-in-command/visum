@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"errors"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -145,7 +146,7 @@ type partHeader interface{ Get(key string) string }
 
 func (p *mailParts) add(header partHeader, raw []byte, depth int) {
 	kind, parameters, err := mime.ParseMediaType(header.Get("Content-Type"))
-	if err != nil || kind == "" {
+	if (err != nil && !errors.Is(err, mime.ErrInvalidMediaParameter)) || kind == "" {
 		kind, parameters = "text/plain", map[string]string{}
 	}
 	if strings.HasPrefix(kind, "multipart/") && parameters["boundary"] != "" && depth < maxPartDepth {

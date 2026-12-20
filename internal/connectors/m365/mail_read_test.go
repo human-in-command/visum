@@ -164,6 +164,10 @@ func TestAttachedMailIsRead(t *testing.T) {
 	if page.Body != "Hi you" || page.HasAttachments {
 		t.Errorf("got %+v", page)
 	}
+	page = attachedMail([]byte("From: a@example.com\r\nContent-Type: text/html; charset=utf-8; x\r\n\r\n<p>Hi</p>"))
+	if page.Body != "Hi" {
+		t.Errorf("a type with one bad parameter is read as %q", page.Body)
+	}
 	if empty := attachedMail(nil); empty.Body != "" || empty.HasAttachments {
 		t.Errorf("got %+v", empty)
 	}

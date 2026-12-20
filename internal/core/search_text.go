@@ -8,7 +8,6 @@ package core
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"html"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -81,9 +80,7 @@ func ReadableSearchText(text string) string {
 	if text == "" {
 		return text
 	}
-	if strings.Contains(text, "&") {
-		text = html.UnescapeString(text)
-	}
+	text = UnescapeHTML(text)
 	var out strings.Builder
 	out.Grow(len(text))
 	for _, r := range text {
