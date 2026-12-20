@@ -215,6 +215,12 @@ func logAddCaseID(native nativeRead, v *leafValues, internal string, wantJSON bo
 	if raw == "" {
 		return 0, 0, true
 	}
+	return caseIDOfRef(native, raw, internal, wantJSON, stdout, stderr)
+}
+
+// caseIDOfRef resolves a case reference (`trouver` on the dossier table): numeric, and there.
+func caseIDOfRef(native nativeRead, raw, internal string, wantJSON bool,
+	stdout, stderr io.Writer) (int64, int, bool) {
 	id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
 	if err != nil {
 		reason := numericIDReason(native, caseLabel(native), raw)
@@ -238,6 +244,12 @@ func logAddTopicID(native nativeRead, v *leafValues, internal string, wantJSON b
 	if ref == "" {
 		return 0, 0, true
 	}
+	return topicIDOfRef(native, ref, internal, wantJSON, stdout, stderr)
+}
+
+// topicIDOfRef resolves a topic reference (`trouver_sujet`): a slug or an id of a topic that is there.
+func topicIDOfRef(native nativeRead, ref, internal string, wantJSON bool,
+	stdout, stderr io.Writer) (int64, int, bool) {
 	topic, err := native.db.TopicFindExact(context.Background(), ref)
 	if err != nil {
 		if errors.Is(err, store.ErrTopicNotFound) {
