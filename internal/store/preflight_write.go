@@ -28,9 +28,12 @@ type PreflightFacts struct {
 	ChannelType    string
 	CreatedAt      string
 	ChannelID      *int64
+	SpaceID        *int64
+	AccountID      *int64
 	EventID        *int64 // the calendar event an agenda action is about
 	MessageID      *int64 // the message a reply answers
 	TopicID        *int64
+	SendID         *int64
 	Recipients     string // the stored JSON list
 	SeenMessages   string // the stored JSON list of the references already shown, "" when none
 	ToReconfirm    bool
@@ -61,8 +64,9 @@ func (d *DB) PreflightFactsOf(ctx context.Context, reference string) (PreflightF
 			Action: rowString(row, "action"), Commitment: rowString(row, "engagement"),
 			MailOperation: rowString(row, "mail_operation"), MailRecipients: rowString(row, "destinataires_mail"),
 			Mode: rowString(row, "mode"), Context: rowString(row, "contexte"),
-			CreatedAt: rowString(row, "cree_le"), ChannelID: intPtr(row, "canal_id"), EventID: intPtr(row, "evenement_id"), MessageID: intPtr(row, "message_id"),
-			TopicID: intPtr(row, "sujet_id"), Recipients: rowString(row, "destinataires"),
+			CreatedAt: rowString(row, "cree_le"), ChannelID: intPtr(row, "canal_id"), SpaceID: intPtr(row, "espace_id"),
+			AccountID: intPtr(row, "compte_id"), EventID: intPtr(row, "evenement_id"), MessageID: intPtr(row, "message_id"),
+			TopicID: intPtr(row, "sujet_id"), SendID: intPtr(row, "envoi_id"), Recipients: rowString(row, "destinataires"),
 			SeenMessages: rowString(row, "messages_vus"), TextSeal: rowString(row, "texte_sha256"),
 			ConfirmedAt: rowString(row, "confirme_le"), ConsumedAt: rowString(row, "consomme_le"),
 			Attachments: rowString(row, "pieces_jointes"),

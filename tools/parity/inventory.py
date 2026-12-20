@@ -77,7 +77,14 @@ DELEGATED_COMMANDS = {
 # Delegated commands ported piece by piece: Go serves some of their cases and hands the others to
 # Python. They stay in ``DELEGATED_COMMANDS`` until the last case is native, yet their native cases
 # already have enabled scenarios. Both entries go together.
-PARTLY_NATIVE_COMMANDS = set()
+PARTLY_NATIVE_COMMANDS = {
+    ("agenda", "block", "remove"),
+    ("agenda", "create"),
+    ("agenda", "delete"),
+    ("agenda", "meeting"),
+    ("agenda", "modify"),
+    ("agenda", "reply"),
+}
 
 
 def is_command_delegated(mots, native_objects):

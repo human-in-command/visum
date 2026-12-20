@@ -1,0 +1,177 @@
+// Read-only approval check, request preview dispatch, and `--dry-run` summary rendering for the native
+// calendar write commands (`cmd/visum/write_agenda.go`).
+package main
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/human-in-command/visum/internal/connectors/demo"
+	"github.com/human-in-command/visum/internal/connectors/gmail"
+	"github.com/human-in-command/visum/internal/connectors/m365"
+	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/store"
+)
+
+func (c *agendaWriteCall) checkApprovalReadOnly(ctx context.Context) (core.ApprovalEvidence, []core.Refusal, error) {
+	if !c.v.has("parole") { //nolint:misspell // internal dest name
+		return core.ApprovalEvidence{}, nil, nil
+	}
+	tr := c.native.rt.tr
+	plan, err := core.PlanApproval(c.native.conf.Opt("approval", "verify"),
+		c.native.conf.Opt("notification", "mode"), textOptPtr(c.v, "parole"), tr) //nolint:misspell // internal dest name
+	if err != nil {
+		var refErr *core.RefusalsError
+		if errors.As(err, &refErr) {
+			return core.ApprovalEvidence{}, refErr.Refusals, nil
+		}
+		return core.ApprovalEvidence{}, nil, err
+	}
+	var rec store.ApprovalRecord
+	switch plan.Step {
+	case core.ApprovalDeclare:
+		return core.ApprovalEvidence{
+			Present: true, CheckStatus: core.ApprovalStatusUnverified, Source: core.ApprovalSourceDeclared,
+		}, nil, nil
+	case core.ApprovalCheckNotes:
+		rec, err = c.native.db.CheckNotesApprovalDryRun(ctx, plan.NotesID, tr)
+	case core.ApprovalAskBridge:
+		rec, err = checkBridgeApprovalDryRun(ctx, c.native, plan.Thread, plan.Message)
+	}
+	if err != nil {
+		var refErr *core.RefusalsError
+		if errors.As(err, &refErr) {
+			return core.ApprovalEvidence{}, refErr.Refusals, nil
+		}
+		return core.ApprovalEvidence{}, nil, err
+	}
+	return core.ApprovalEvidence{Present: true, CheckStatus: rec.CheckStatus, Source: rec.Source}, nil, nil
+}
+
+func checkBridgeApprovalDryRun(ctx context.Context, native nativeRead, thread, message int64) (store.ApprovalRecord, error) {
+	owner, err := bridgeSetting(native, "owner_channel")
+	if err != nil {
+		return store.ApprovalRecord{}, err
+	}
+	tr := native.rt.tr
+	if warning, outside := core.OutsideOwnerThreadWarning(thread, owner, tr); outside {
+		native.gateWarnings.add(warning)
+	}
+	record, err := native.db.CheckBridgeApprovalDryRun(ctx, store.BridgeApprovalRequest{
+		Thread: thread, Message: message, Now: nowISO(native),
+		ExpectedAuthor: func() (string, error) { return bridgeSetting(native, "owner_author") },
+		Read:           readBridgeApproval(native, thread, message),
+	})
+	if err != nil {
+		return store.ApprovalRecord{}, err
+	}
+	if record.CheckStatus == core.ApprovalStatusVerified {
+		return record, nil
+	}
+	expected, err := bridgeSetting(native, "owner_author")
+	if err != nil {
+		return store.ApprovalRecord{}, err
+	}
+	author := ""
+	if record.Author != nil {
+		author = *record.Author
+	}
+	if refusal := core.BridgeApprovalRefusal(core.ApprovalCheck{Status: record.CheckStatus, Author: author},
+		thread, message, expected, tr); refusal != nil {
+		return store.ApprovalRecord{}, refusal
+	}
+	return record, nil
+}
+
+func (c *agendaWriteCall) buildPreview() (core.CalendarRequestPreview, int, bool) {
+	tr := c.native.rt.tr
+	if c.trial || c.provider == demo.Name {
+		capLabel := tr.TOr("label.capacite.requete_agenda", tr.T("label.capacite.defaut")) //nolint:misspell // catalogue keys
+		detail := tr.T("msg.registre.capability_missing",
+			core.StringParam("connector", demo.Name), core.StringParam("capability", capLabel))
+		return core.CalendarRequestPreview{}, failCode(c.native, c.internal, "externe", detail, c.wantJSON, c.stdout, c.stderr), false
+	}
+	var preview core.CalendarRequestPreview
+	var err error
+	switch c.provider {
+	case m365.Name:
+		preview, err = m365.PreviewCalendarRequest(c.write, c.native.rt.loc, tr)
+	case gmail.Name:
+		preview, err = gmail.PreviewCalendarRequest(c.write, c.native.rt.loc, tr)
+	default:
+		return core.CalendarRequestPreview{}, handToPython(c.native, c.v, c.stdout, c.stderr), false
+	}
+	if err != nil {
+		return core.CalendarRequestPreview{}, c.fail(err), false
+	}
+	return preview, 0, true
+}
+
+func (c *agendaWriteCall) writeDryRun(mode core.SendMode, action core.ActionRequest,
+	commitment core.CalendarCommitment, preview core.CalendarRequestPreview, alerts []core.PreflightAlert,
+	refusals []core.Refusal, committed, lifted []core.AgendaOverlap) int {
+	tr := c.native.rt.tr
+	voieAuto := mode.Send == core.SendAuto && !action.AutoSuspended && !action.Approval.Present
+	pathWay := "valide" //nolint:misspell // internal value, translated at the boundary
+	if voieAuto {
+		pathWay = "auto"
+	}
+	evVal := core.NullValue()
+	if c.event != nil {
+		evVal = eventBrief(c.native, *c.event, false)
+	}
+	refusalVals := make([]core.Value, len(refusals))
+	for i, r := range refusals {
+		refusalVals[i] = calendarRefusalValue(r)
+	}
+	preflightText := strings.TrimSpace(c.v.text("preflight"))
+	if preflightText == "" {
+		preflightText = tr.M("msg.services_agenda.preflight_absent_display")
+	}
+	obj := core.NewOrderedObject(
+		fld("autorise", core.BoolValue(len(refusals) == 0)),   //nolint:misspell // internal key, translated at the boundary
+		fld("simule", core.BoolValue(true)),                   //nolint:misspell // internal key, translated at the boundary
+		fld("operation", core.StringValue(c.op)),              //nolint:misspell // internal key, translated at the boundary
+		fld("mode", core.StringValue(mode.Send)),              //nolint:misspell // internal key, translated at the boundary
+		fld("voie", core.StringValue(pathWay)),                //nolint:misspell // internal key, translated at the boundary
+		fld("evenement", evVal),                               //nolint:misspell // internal key, translated at the boundary
+		fld("appel_prevu", preview.Value()),                   //nolint:misspell // internal key, translated at the boundary
+		fld("texte_canonique", core.StringValue(c.canonical)), //nolint:misspell // internal key, translated at the boundary
+		fld("engagement", objectOf(fld("requis", core.StringValue(commitment.Required)), fld("raison", core.StringValue(commitment.Reason)))), //nolint:misspell // internal keys, translated at the boundary
+		fld("refus", core.ListValue(refusalVals)),                  //nolint:misspell // internal key, translated at the boundary
+		fld("alertes", core.PreflightAlertsValue(alerts)),          //nolint:misspell // internal key, translated at the boundary
+		fld("explication_mode", stringListValue(mode.Explanation)), //nolint:misspell // internal key, translated at the boundary
+		fld("conflits_engages", overlapSubjectList(committed)),     //nolint:misspell // internal key, translated at the boundary
+		fld("conflits_leves", overlapSubjectList(lifted)),          //nolint:misspell // internal key, translated at the boundary
+		fld("preflight", core.StringValue(preflightText)),
+	)
+	if c.meeting != nil {
+		obj.Set("reunion", core.AgendaMeetingRenderValue(c.fields, c.meeting.names, c.ownerDomains, c.native.rt.loc, tr)) //nolint:misspell // internal key, translated at the boundary
+	}
+	return succeed(c.native, c.internal, core.ObjectValue(obj), c.warnings, c.wantJSON, c.stdout, c.stderr)
+}
+
+func calendarRefusalValue(r core.Refusal) core.Value {
+	rule := core.NullValue()
+	if r.Rule != "" {
+		rule = core.StringValue(r.Rule)
+	}
+	fields := []core.Field{
+		{Key: "code", Value: core.StringValue(core.PublicCode(r.Code))},
+		{Key: "reason", Value: core.StringValue(r.Reason)},
+		{Key: "rule", Value: rule},
+	}
+	if r.RuleFirst {
+		fields[1], fields[2] = fields[2], fields[1]
+	}
+	return core.ObjectValue(core.NewOrderedObject(fields...))
+}
+
+func overlapSubjectList(overlaps []core.AgendaOverlap) core.Value {
+	items := make([]core.Value, len(overlaps))
+	for i, o := range overlaps {
+		items[i] = nullableTextValue(o.Event.Subject)
+	}
+	return core.ListValue(items)
+}
