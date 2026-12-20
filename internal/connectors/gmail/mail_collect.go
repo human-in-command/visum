@@ -127,7 +127,7 @@ func (c *Connector) collectCalendarSection(
 		End:   core.ToUTCISO(nowTime.Add(time.Duration(days) * 24 * time.Hour)),
 	}
 	filter := cmp.Or(request.Calendars, "*")
-	events, truncated, warnings, firstErr, failedCount, totalCals := c.collectCalendars(ctx, window, filter, owner.Addresses)
+	events, truncated, warnings, failedCount, totalCals, firstErr := c.collectCalendars(ctx, window, filter, owner.Addresses)
 	if endsPass(ctx, firstErr) {
 		return true, firstErr
 	}

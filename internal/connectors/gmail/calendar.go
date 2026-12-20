@@ -218,7 +218,7 @@ func (c *Connector) ReadCalendar(ctx context.Context, window core.TimeSpan, cale
 	if err != nil {
 		return nil, false, err
 	}
-	events, truncated, warnings, firstErr, failedCount, totalCals := c.collectCalendars(ctx, window, calendars, owner.Addresses)
+	events, truncated, warnings, failedCount, totalCals, firstErr := c.collectCalendars(ctx, window, calendars, owner.Addresses)
 	if totalCals > 0 && failedCount == totalCals && firstErr != nil {
 		return nil, false, firstErr
 	}
@@ -308,10 +308,10 @@ func (c *Connector) collectCalendars(
 	window core.TimeSpan,
 	filter string,
 	ownerAddresses []string,
-) (events []core.SourceEvent, truncated bool, warnings []string, firstErr error, failedCount int, totalCals int) {
+) (events []core.SourceEvent, truncated bool, warnings []string, failedCount int, totalCals int, firstErr error) {
 	agendas, err := c.listCalendars(ctx, filter)
 	if err != nil {
-		return nil, false, nil, err, 1, 1
+		return nil, false, nil, 1, 1, err
 	}
 	loc := zone(c.environment.Config)
 	events = []core.SourceEvent{}
@@ -319,7 +319,7 @@ func (c *Connector) collectCalendars(
 		calEvents, calTruncated, calErr := c.collectOneCalendar(ctx, cal, window, ownerAddresses, loc, maxCalendarEvents-len(events))
 		if calErr != nil {
 			if endsPass(ctx, calErr) {
-				return nil, false, nil, calErr, 1, len(agendas)
+				return nil, false, nil, 1, len(agendas), calErr
 			}
 			if firstErr == nil {
 				firstErr = calErr
@@ -334,10 +334,10 @@ func (c *Connector) collectCalendars(
 		}
 		events = append(events, calEvents...)
 		if calTruncated || len(events) >= maxCalendarEvents {
-			return events, true, warnings, firstErr, failedCount, len(agendas)
+			return events, true, warnings, failedCount, len(agendas), firstErr
 		}
 	}
-	return events, false, warnings, firstErr, failedCount, len(agendas)
+	return events, false, warnings, failedCount, len(agendas), firstErr
 }
 
 func (c *Connector) collectOneCalendar(
