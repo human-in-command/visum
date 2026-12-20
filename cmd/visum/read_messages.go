@@ -1,8 +1,9 @@
 // The native read-only message commands (issue #402): `message show` (without --fresh) and
 // `message search`, the three `context` readings, `channel list` and `channel reactive`, and
-// `exchanges`. Of the writes, `message confirm` and `message sender` run natively too (#453); the
-// other write verbs stay with Python, as do `message show --fresh` and the whole `mail` group: in
-// the reference, mail search and thread always read at the source connector.
+// `exchanges`. Of the writes, `message confirm` and `message sender` run natively too (#453),
+// as does `mail dedupe` (#457); the other write verbs stay with Python, as do `message show
+// --fresh` and the rest of the `mail` group: in the reference, mail search and thread always read
+// at the source connector.
 package main
 
 import (
@@ -395,15 +396,17 @@ func channelTypesText() string { return strings.Join(core.ExchangeChannelTypes, 
 
 // --- mail (delegated: the reference always reads at the source connector) ---
 
-// runMail answers the `mail` group: every verb stays with Python.
+// runMail answers the `mail` group: `dedupe` runs natively (#457), every other verb stays with
+// Python (it reads at the source connector).
 func runMail(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	return runGroup(argv, req, prog0, stdout, stderr, mailGroupDecl())
 }
 
 func mailGroupDecl() groupDecl {
 	verbs := map[string]verbDecl{
-		"create":         {internal: "mail creer"},        //nolint:misspell // internal command name, translated at the boundary
-		"dedupe":         {internal: "mail dedoublonner"}, //nolint:misspell // internal command name, translated at the boundary
+		"create": {internal: "mail creer"}, //nolint:misspell // internal command name, translated at the boundary
+		"dedupe": {internal: "mail dedoublonner", //nolint:misspell // internal command name, translated at the boundary
+			decl: mailDedupeDecl(), native: mailDedupeVerb},
 		"forward":        {internal: "mail transferer"},   //nolint:misspell // internal command name, translated at the boundary
 		"refetch-bodies": {internal: "mail relire-corps"}, //nolint:misspell // internal command name, translated at the boundary
 		"reply":          {internal: "mail repondre"},     //nolint:misspell // internal command name, translated at the boundary

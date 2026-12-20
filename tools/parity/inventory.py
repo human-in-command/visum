@@ -68,10 +68,9 @@ DELEGATED_COMMANDS = {
     ("collection", "history"),
     # channel: attach-members stays with Python; set and make-reactive are native Go (#452)
     ("channel", "attach-members"),
-    # mail: every verb reads at the source connector
+    # mail: every verb reads at the source connector; dedupe is native Go (#457)
     ("mail", "search"),
     ("mail", "create"),
-    ("mail", "dedupe"),
     ("mail", "thread"),
     ("mail", "refetch-bodies"),
     ("mail", "reply"),
