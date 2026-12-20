@@ -1,7 +1,7 @@
-// The native `visum note list`, `log list` and `link search` reads (issue #437): ported from
-// `assistant/services_memoire.py` (`note_lister`, `journal_lister`, `lien_chercher`). The other
-// verbs of the three objects stay with Python: they are declared here without a native handler,
-// so the group hands them over unchanged.
+// The native `visum note` and `log` commands (issue #437 for the reads, issue #442 for the writes):
+// `note list`, `note add`, `note remove` and `log list`, `log add`, ported from
+// `assistant/services_memoire.py` (`note_lister`, `note_ajouter`, `note_retirer`, `journal_lister`,
+// `journal_ajouter`), plus the native `link search` (`lien_chercher`).
 
 //nolint:misspell // the internal command and dest names cited in the comments are French, shared with Python
 package main
@@ -19,22 +19,24 @@ import (
 // journalTypeValues are the stored journal type values for `log list --type` (TYPES_JOURNAL).
 var journalTypeValues = []string{"interaction", "correction", "lecon", "operation", "audit"}
 
-// noteGroupDecl declares the `note` object: only `note list` is native.
+// noteGroupDecl declares the `note` object: `note list`, `note add` and `note remove` are native.
 func noteGroupDecl() groupDecl {
 	verbs := map[string]verbDecl{
-		"add":    {internal: "note ajouter"}, // delegated to Python
+		"add":    {internal: "note ajouter", decl: noteAddDecl(), native: noteAddVerb}, //nolint:misspell // internal verb name
 		"list":   {internal: "note lister", decl: noteListDecl(), native: noteListVerb},
-		"remove": {internal: "note retirer"}, // delegated to Python
+		"remove": {internal: "note retirer", decl: noteRemoveDecl(), native: noteRemoveVerb}, //nolint:misspell // internal verb name
 	}
 	return groupDecl{object: "note", verbs: verbs, order: sortedVerbs(verbs)}
 }
 
-// noteListDecl is the leaf reading of `note list`.
+// noteListDecl is the leaf reading of `note list`. The `--on` scope is read at the token: the
+// public table word becomes the internal one, and an internal word is refused, as the Python
+// parser does (`convertir_libre`'s target form).
 func noteListDecl() commandDecl {
 	return commandDecl{options: []optDecl{
-		{flag: "--on", dest: "sur", kind: optText},      //nolint:misspell // internal dest name
-		{flag: "--all", dest: "tous", kind: optFlag},    //nolint:misspell // internal dest name
-		{flag: "--limit", dest: "limite", kind: optInt}, //nolint:misspell // internal dest name
+		{flag: "--on", dest: "sur", kind: optText, convert: convertScopeToken}, //nolint:misspell // internal dest name
+		{flag: "--all", dest: "tous", kind: optFlag},                           //nolint:misspell // internal dest name
+		{flag: "--limit", dest: "limite", kind: optInt},                        //nolint:misspell // internal dest name
 	}}
 }
 
@@ -93,10 +95,10 @@ func englishScopeTables() string {
 	return strings.Join(names, "|")
 }
 
-// logGroupDecl declares the `log` object: only `log list` is native.
+// logGroupDecl declares the `log` object: `log list` and `log add` are native.
 func logGroupDecl() groupDecl {
 	verbs := map[string]verbDecl{
-		"add":  {internal: "journal ajouter"}, // delegated to Python
+		"add":  {internal: "journal ajouter", decl: logAddDecl(), native: logAddVerb}, //nolint:misspell // internal verb name
 		"list": {internal: "journal lister", decl: logListDecl(), native: logListVerb},
 	}
 	return groupDecl{object: "log", verbs: verbs, order: sortedVerbs(verbs)}
