@@ -370,7 +370,7 @@ _EPIC_3 = (
     _write("rule-attach-clear-target-v41_populated", ("rule", "attach", "1", "--moment", "writing", "--clear", "person"),
            "v41_populated", 0, "native Go (#440): --clear empties an axis, the rule becomes general"),
     _write("rule-attach-replace-target-v41_populated",
-           ("rule", "attach", "1", "--moment", "writing", "--conversation-type", "chat_1a1"),
+           ("rule", "attach", "1", "--moment", "writing", "--conversation-type", "one_on_one_chat"),
            "v41_populated", 0, "native Go (#440): a target given replaces that axis, the others stay"),
     _write("rule-attach-end-stated-no-approval-v41_populated",
            ("rule", "attach", "1", "--moment", "writing", "--until", "2099-01-01"), "v41_populated", 3,
