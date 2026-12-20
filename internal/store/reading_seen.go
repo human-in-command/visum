@@ -28,75 +28,22 @@ func (d *DB) ReadingOldGroups(ctx context.Context) ([]ReadingOldGroup, error) {
 	if err != nil {
 		return nil, err
 	}
-	summary, err := d.readingSummaryOf(ctx, pairs)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]ReadingOldGroup, 0, len(summary.Old))
-	for _, group := range summary.Old {
-		out = append(out, ReadingOldGroup{Conversation: group.ConversationID, IDs: group.IDs})
-	}
-	return out, nil
-}
-
-// readingSummaryOf builds the reading summary of the shared list: the channels, the known people
-// and the checkpoint history the grouping and the shown counts read.
-func (d *DB) readingSummaryOf(ctx context.Context, pairs []TriagePair) (core.ReadingSummary, error) {
-	var summary core.ReadingSummary
-	err := d.readConn(ctx, func(c *sql.Conn) error {
-		knownRows, err := rowMap(ctx, c, triageKnownSQL)
+	var out []ReadingOldGroup
+	err = d.readConn(ctx, func(c *sql.Conn) error {
+		summary, err := readingSummaryOnConn(ctx, c, pairs)
 		if err != nil {
 			return err
 		}
-		known := map[int64]bool{}
-		for _, row := range knownRows {
-			if id, ok := mapInt(row, "id"); ok {
-				known[id] = true
-			}
+		out = make([]ReadingOldGroup, 0, len(summary.Old))
+		for _, group := range summary.Old {
+			out = append(out, ReadingOldGroup{Conversation: group.ConversationID, IDs: group.IDs})
 		}
-		readingPairs := make([]core.ReadingPair, 0, len(pairs))
-		for _, pair := range pairs {
-			readingPairs = append(readingPairs, core.ReadingPair{
-				Message: core.ReadingMessage{
-					ID: pair.Message.ID, ConversationID: pair.Message.ChannelID,
-					ReceivedAt: textValue(pair.Message.ReceivedAt), AuthorName: textValue(pair.Message.AuthorName),
-					AuthorPersonID: pair.Message.AuthorPersonID, ChannelType: textValue(pair.Message.ChannelType),
-				},
-				State: pair.State.State,
-			})
-		}
-		channels, err := channelRows(ctx, c)
-		if err != nil {
-			return err
-		}
-		readingChannels := make(map[int64]core.ReadingChannel, len(channels))
-		for id, channel := range channels {
-			ref := ""
-			if channel.Ref != nil {
-				ref = *channel.Ref
-			}
-			readingChannels[id] = core.ReadingChannel{Title: channel.Title, Type: channel.Type, ExternalRef: ref}
-		}
-		histRows, err := rowMap(ctx, c,
-			"SELECT id, ligne_id, apres, le FROM historique WHERE table_nom='reveil' AND champ='lecture' AND avant='reel'")
-		if err != nil {
-			return err
-		}
-		history := make([]core.ReadingHistoryRow, 0, len(histRows))
-		for _, row := range histRows {
-			history = append(history, core.ReadingHistoryRow{
-				ID: intPtr(row, "id"), LineID: intPtr(row, "ligne_id"),
-				At: rowString(row, "le"), After: rowString(row, "apres"),
-			})
-		}
-		groups := core.GroupReading(readingPairs, readingChannels, known)
-		summary = core.SummarizeReading(groups, core.ReadingShownCounts(history, groups), core.ReadingGroupsMax)
 		return nil
 	})
 	if err != nil {
-		return core.ReadingSummary{}, fmt.Errorf("read the reading summary: %w", err)
+		return nil, fmt.Errorf("read the reading summary: %w", err)
 	}
-	return summary, nil
+	return out, nil
 }
 
 // ReadingSeenClose closes the given old unread messages on the owner's approval, reason

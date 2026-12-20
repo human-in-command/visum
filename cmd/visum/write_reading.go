@@ -8,6 +8,7 @@ import (
 	"io"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -100,19 +101,17 @@ func readingChosenIDs(groups []store.ReadingOldGroup) []int64 {
 	return ids
 }
 
-// readingConversationsText cites the chosen conversations, sorted, as the refusal does.
+// readingConversationsText cites the chosen conversations, sorted as numbers (7 before 10), as the
+// refusal does.
 func readingConversationsText(chosen map[int64]bool) string {
-	ids := make([]string, 0, len(chosen))
+	ids := make([]int64, 0, len(chosen))
 	for id := range chosen {
-		ids = append(ids, strconv.FormatInt(id, 10))
+		ids = append(ids, id)
 	}
-	sort.Strings(ids)
-	text := ""
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	parts := make([]string, len(ids))
 	for i, id := range ids {
-		if i > 0 {
-			text += ", "
-		}
-		text += id
+		parts[i] = strconv.FormatInt(id, 10)
 	}
-	return text
+	return strings.Join(parts, ", ")
 }

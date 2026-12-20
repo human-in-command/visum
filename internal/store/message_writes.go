@@ -112,20 +112,22 @@ func (d *DB) MessageSender(ctx context.Context, id int64) (MessageSenderRow, err
 	return row, nil
 }
 
-// MessageSenderSet corrects who wrote a message (`message_emetteur`): the value is journaled into
-// `historique` with the approval backing it. A value already posed changes nothing and writes nothing.
-func (d *DB) MessageSenderSet(ctx context.Context, id int64, value, by string, paroleID int64, row MessageSenderRow) (bool, error) {
-	if row.Sender != nil && *row.Sender == value {
-		return false, nil
-	}
+// MessageSenderSet corrects who wrote a message (`message_emetteur`): the row is re-read inside the
+// transaction (`depot.modifier`), and the value is journaled into `historique` with the approval
+// backing it. A value already posed changes nothing and writes nothing.
+func (d *DB) MessageSenderSet(ctx context.Context, id int64, value, by string, paroleID int64) (bool, error) {
+	changed := false
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		if _, err := c.ExecContext(ctx, "UPDATE message SET emetteur=? WHERE id=?", value, id); err != nil {
-			return fmt.Errorf("correct the sender of message #%d: %w", id, err)
+		fields, err := d.updateTracedOnConn(ctx, c, "message", id, by, paroleID,
+			Field{Name: "emetteur", Value: value}) //nolint:misspell // column name shared with Python
+		if err != nil {
+			return err
 		}
-		return d.historizeOnConn(ctx, c, "message", id, "emetteur", row.Sender, value, by, paroleID)
+		changed = len(fields) > 0
+		return nil
 	})
 	if err != nil {
 		return false, err
 	}
-	return true, nil
+	return changed, nil
 }

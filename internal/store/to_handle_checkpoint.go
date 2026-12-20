@@ -161,7 +161,7 @@ func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHa
 			return err
 		}
 		extras.TodayAgenda = agenda
-		reading, err := readingBlock(ctx, c, pairs, opts, label, channels)
+		reading, err := readingBlock(ctx, c, pairs, opts, label)
 		if err != nil {
 			return err
 		}

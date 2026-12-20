@@ -15,51 +15,12 @@ import (
 )
 
 // readingBlock is `services_lecture.vue_point`.
-func readingBlock(ctx context.Context, c *sql.Conn, pairs []TriagePair, opts ToHandleOptions, label string, channels map[int64]ChannelRow) (ReadingBlock, error) {
+func readingBlock(ctx context.Context, c *sql.Conn, pairs []TriagePair, opts ToHandleOptions, label string) (ReadingBlock, error) {
 	out := ReadingBlock{Groups: []ReadingGroupPublic{}}
-	knownRows, err := rowMap(ctx, c, triageKnownSQL)
+	summary, err := readingSummaryOnConn(ctx, c, pairs)
 	if err != nil {
 		return out, err
 	}
-	known := map[int64]bool{}
-	for _, row := range knownRows {
-		if id, ok := mapInt(row, "id"); ok {
-			known[id] = true
-		}
-	}
-	readingPairs := make([]core.ReadingPair, 0, len(pairs))
-	for _, pair := range pairs {
-		readingPairs = append(readingPairs, core.ReadingPair{
-			Message: core.ReadingMessage{
-				ID: pair.Message.ID, ConversationID: pair.Message.ChannelID,
-				ReceivedAt: textValue(pair.Message.ReceivedAt), AuthorName: textValue(pair.Message.AuthorName),
-				AuthorPersonID: pair.Message.AuthorPersonID, ChannelType: textValue(pair.Message.ChannelType),
-			},
-			State: pair.State.State,
-		})
-	}
-	readingChannels := make(map[int64]core.ReadingChannel, len(channels))
-	for id, channel := range channels {
-		ref := ""
-		if channel.Ref != nil {
-			ref = *channel.Ref
-		}
-		readingChannels[id] = core.ReadingChannel{Title: channel.Title, Type: channel.Type, ExternalRef: ref}
-	}
-	groups := core.GroupReading(readingPairs, readingChannels, known)
-	histRows, err := rowMap(ctx, c,
-		"SELECT id, ligne_id, apres, le FROM historique WHERE table_nom='reveil' AND champ='lecture' AND avant='reel'")
-	if err != nil {
-		return out, err
-	}
-	history := make([]core.ReadingHistoryRow, 0, len(histRows))
-	for _, row := range histRows {
-		history = append(history, core.ReadingHistoryRow{
-			ID: intPtr(row, "id"), LineID: intPtr(row, "ligne_id"),
-			At: rowString(row, "le"), After: rowString(row, "apres"),
-		})
-	}
-	summary := core.SummarizeReading(groups, core.ReadingShownCounts(history, groups), core.ReadingGroupsMax)
 	for _, group := range summary.Groups {
 		out.Groups = append(out.Groups, readingGroupPublic(group))
 	}
@@ -103,6 +64,57 @@ func readingBlock(ctx context.Context, c *sql.Conn, pairs []TriagePair, opts ToH
 		}
 	}
 	return out, nil
+}
+
+// readingSummaryOnConn builds the reading summary of the shared triage list (`services_lecture.synthese`,
+// pure core over stored rows): the channels, the known people and the checkpoint history the grouping
+// and the shown counts read. Every reader of the summary goes through this one reading.
+func readingSummaryOnConn(ctx context.Context, c *sql.Conn, pairs []TriagePair) (core.ReadingSummary, error) {
+	knownRows, err := rowMap(ctx, c, triageKnownSQL)
+	if err != nil {
+		return core.ReadingSummary{}, err
+	}
+	known := map[int64]bool{}
+	for _, row := range knownRows {
+		if id, ok := mapInt(row, "id"); ok {
+			known[id] = true
+		}
+	}
+	chanRows, err := rowMap(ctx, c, "SELECT id, titre, type, ref_externe FROM canal")
+	if err != nil {
+		return core.ReadingSummary{}, err
+	}
+	channels := make(map[int64]core.ReadingChannel, len(chanRows))
+	for _, row := range chanRows {
+		channels[mustInt(row, "id")] = core.ReadingChannel{
+			Title: textPtr(row, "titre"), Type: rowString(row, "type"), ExternalRef: rowString(row, "ref_externe"),
+		}
+	}
+	readingPairs := make([]core.ReadingPair, len(pairs))
+	for i, pair := range pairs {
+		readingPairs[i] = core.ReadingPair{
+			Message: core.ReadingMessage{
+				ID: pair.Message.ID, ConversationID: pair.Message.ChannelID,
+				ReceivedAt: textValue(pair.Message.ReceivedAt), AuthorName: textValue(pair.Message.AuthorName),
+				AuthorPersonID: pair.Message.AuthorPersonID, ChannelType: textValue(pair.Message.ChannelType),
+			},
+			State: pair.State.State,
+		}
+	}
+	groups := core.GroupReading(readingPairs, channels, known)
+	histRows, err := rowMap(ctx, c,
+		"SELECT id, ligne_id, apres, le FROM historique WHERE table_nom='reveil' AND champ='lecture' AND avant='reel'")
+	if err != nil {
+		return core.ReadingSummary{}, err
+	}
+	history := make([]core.ReadingHistoryRow, len(histRows))
+	for i, row := range histRows {
+		history[i] = core.ReadingHistoryRow{
+			ID: intPtr(row, "id"), LineID: intPtr(row, "ligne_id"),
+			At: rowString(row, "le"), After: rowString(row, "apres"),
+		}
+	}
+	return core.SummarizeReading(groups, core.ReadingShownCounts(history, groups), core.ReadingGroupsMax), nil
 }
 
 // readingGroupPublic is `_groupe_public`.

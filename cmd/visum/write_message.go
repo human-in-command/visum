@@ -74,7 +74,7 @@ func messageSenderVerb(native nativeRead, v *leafValues, internal string, wantJS
 		}
 		paroleID = approval.ID
 	}
-	changed, err := native.db.MessageSenderSet(ctx, id, value, v.globals.actor, paroleID, row)
+	changed, err := native.db.MessageSenderSet(ctx, id, value, v.globals.actor, paroleID)
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
