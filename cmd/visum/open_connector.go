@@ -37,13 +37,16 @@ func newConnectorRegistry(tr *core.Translator, trial bool) (*connectors.Registry
 	return registry, nil
 }
 
-// openConnector opens the connector `name` for env.Account. The vault of that account is its secrets and its tokens:
-// whatever the caller put in env.Secrets or env.Tokens is replaced. The caller gives the rest of the environment
-// (configuration, clock, transport, translator). It makes no network call.
-func openConnector(db *store.DB, registry *connectors.Registry, name string, env connectors.Environment) (core.ConnectorRead, error) {
+// openConnector opens the connector `name` for an account, nil for the default one. Its secrets and its tokens come from
+// the vault, under the account that core.VaultAccountSlug names: most connectors keep theirs under the default account,
+// whatever the account that is read. What the caller put in env.Account, env.Secrets or env.Tokens is replaced; the
+// caller gives the rest of the environment (configuration, clock, transport, translator). It makes no network call.
+func openConnector(db *store.DB, registry *connectors.Registry, name string, account *core.Compte,
+	env connectors.Environment) (core.ConnectorRead, error) {
 	if db == nil || registry == nil {
 		return nil, errors.New("openConnector needs a database and a registry")
 	}
+	env.Account = core.VaultAccountSlug(account)
 	vault := store.NewVault(db, env.Account)
 	env.Secrets, env.Tokens = vault, vault
 	return registry.Open(name, env)
