@@ -426,7 +426,7 @@ func mailGroupDecl() groupDecl {
 		"search": { //nolint:misspell // internal command name, translated at the boundary
 			internal: "mail chercher", //nolint:misspell // internal command name, translated at the boundary
 			decl: commandDecl{
-				positionals: []posDecl{{name: "requete", required: true}}, //nolint:misspell // internal positional name
+				positionals: []posDecl{{name: "query", required: true}}, // the name the reference cites
 				options: append([]optDecl{{flag: "--max", dest: "max", kind: optInt}},
 					mailFilterOptions()...),
 			},
