@@ -28,6 +28,15 @@ const (
 var RoutingReliableSources = []string{ //nolint:misspell // stored source values, shared with Python
 	RoutingSourceObserved, RoutingSourceReference, RoutingSourceOwnerStated}
 
+// MayOverwrite reports whether a stored source may be replaced by a new one
+// (`_poser_poste` / `_poser_agent`): an owner-stated line is kept against any weaker source.
+func MayOverwrite(source, newSource string) bool {
+	if source == RoutingSourceOwnerStated && newSource != RoutingSourceOwnerStated {
+		return false
+	}
+	return true
+}
+
 // RepoKey is the comparison form of a repository name (`cle_depot`): "project_sample" and
 // "Project-Sample" both read "project sample".
 func RepoKey(name string) string {
