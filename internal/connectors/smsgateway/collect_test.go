@@ -24,7 +24,7 @@ func TestCollectInitialEmptyAndIncremental(t *testing.T) {
 		since := req.URL.Query().Get("from")
 		out := []map[string]any{}
 		for _, msg := range inbox {
-			if since != "" && instantISO(msg["createdAt"]) < since {
+			if since != "" && instantISO(msg["createdAt"]) <= since {
 				continue
 			}
 			out = append(out, msg)
