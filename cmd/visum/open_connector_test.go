@@ -46,7 +46,7 @@ func TestTrialRegistryRefusesRealConnectors(t *testing.T) {
 
 func TestOpenConnectorRefusesMissingParts(t *testing.T) {
 	registry := testRegistry(t, false)
-	if _, err := openConnector(nil, registry, "demo", connectors.Environment{}); err == nil {
+	if _, err := openConnector(nil, registry, "demo", nil, connectors.Environment{}); err == nil {
 		t.Fatal("a nil database must be refused")
 	}
 }
