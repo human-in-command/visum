@@ -68,14 +68,17 @@ func Register(registry *connectors.Registry, tr *core.Translator) error {
 // Capabilities declares what the Google Messages adapter supports.
 func (*Connector) Capabilities() core.ConnectorCapabilities {
 	return core.ConnectorCapabilities{
-		Source:          Name,
-		Label:           Label,
-		CanRead:         true,
-		Chats:           true,
-		RoutesByChannel: true,
-		PlainTextOnly:   true,
-		MaxTextRunes:    MaxTextRunes,
-		RefPrefix:       RefPrefix,
+		Source:            Name,
+		Label:             Label,
+		CanRead:           true,
+		CanWrite:          true,
+		CanSend:           true,
+		SupportsPreflight: true,
+		Chats:             true,
+		RoutesByChannel:   true,
+		PlainTextOnly:     true,
+		MaxTextRunes:      MaxTextRunes,
+		RefPrefix:         RefPrefix,
 	}
 }
 
@@ -243,6 +246,8 @@ func (c *Connector) attachmentNotFound(id string) error {
 }
 
 var (
-	_ core.ConnectorRead     = (*Connector)(nil)
-	_ core.ConnectorSendMode = (*Connector)(nil)
+	_ core.ConnectorRead       = (*Connector)(nil)
+	_ core.ConnectorWrite      = (*Connector)(nil)
+	_ core.ConnectorChatOpener = (*Connector)(nil)
+	_ core.ConnectorSendMode   = (*Connector)(nil)
 )
