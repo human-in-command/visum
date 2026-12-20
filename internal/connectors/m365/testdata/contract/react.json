@@ -1,0 +1,11 @@
+[
+  {
+    "method": "POST",
+    "url": "https://graph.microsoft.com/v1.0/chats/chat-1@unq.gbl.spaces/messages/m-1/setReaction",
+    "request_json": {
+      "reactionType": "👍"
+    },
+    "status": 204,
+    "commits": true
+  }
+]
