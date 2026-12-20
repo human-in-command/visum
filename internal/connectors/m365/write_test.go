@@ -184,11 +184,14 @@ func TestAFailedSendKeepsTheDraftOnlyWhenTheMailMayHaveLeft(t *testing.T) {
 
 func TestADraftThatIsNotCreatedIsACertainFailure(t *testing.T) {
 	for name, c := range map[string]struct {
-		status int
+		answer reply
 		stale  bool
-	}{"a server error": {503, false}, "a mail that moved": {404, true}} {
+	}{
+		"a server error":    {answer(503, `{"error":{"code":"ServiceUnavailable"}}`), false},
+		"a mail that moved": {answer(404, `{"error":{"code":"ErrorItemNotFound"}}`), true},
+	} {
 		t.Run(name, func(t *testing.T) {
-			opened, provider := writing(t, answer(c.status, `{"error":{"code":"ErrorItemNotFound"}}`))
+			opened, provider := writing(t, c.answer)
 			mail := simpleMail()
 			mail.Operation, mail.OriginalRef = core.MailReply, "mail-1"
 			_, err := opened.WriteMail(context.Background(), permitted(t, core.PreflightActionMail, core.WriteMailRef(core.MailReply)), mail)
