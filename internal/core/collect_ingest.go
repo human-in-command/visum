@@ -103,7 +103,7 @@ type IncomingFollowInput struct {
 }
 
 // ResolveIncomingFollow resolves the follow level of an incoming message of someone else
-// (`collecte._niveau_entrant`, visum#26): computes the code default from known status, automation,
+// (visum#26): computes the code default from known status, automation,
 // source class, mail role and group participation, then resolves active follow rules over it.
 func ResolveIncomingFollow(rules []FollowRule, in IncomingFollowInput) FollowResolution {
 	participates := false

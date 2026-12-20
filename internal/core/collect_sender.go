@@ -194,8 +194,8 @@ type AuthorIdentifier struct {
 	Value string
 }
 
-// AuthorIdentifiers returns the certain identifiers of an author, most certain first
-// (`collecte._identifiants`): account id, application id, lower-cased mail, E.164 phone, messaging id.
+// AuthorIdentifiers returns the certain identifiers of an author, most certain first:
+// account id, application id, lower-cased mail, E.164 phone, messaging id.
 func AuthorIdentifiers(mail, accountID, appID, phone, messagingID, defaultCountryCode string) []AuthorIdentifier {
 	out := []AuthorIdentifier{}
 	add := func(kind, val string) {
