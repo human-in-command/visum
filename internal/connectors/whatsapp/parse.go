@@ -1,3 +1,6 @@
+// Pure parsing of GOWA payloads into core values (messages, channels, members, attachments, instants), with no
+// network call and no clock.
+
 package whatsapp
 
 import (

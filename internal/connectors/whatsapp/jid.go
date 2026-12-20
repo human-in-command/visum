@@ -1,3 +1,6 @@
+// WhatsApp identifiers: normalizing a JID, validating a received reference before it enters a path, and turning a
+// phone number or a chat target into a JID.
+
 package whatsapp
 
 import (
@@ -32,6 +35,24 @@ func normalizeJID(raw string) string {
 		return ""
 	}
 	return local + "@" + domain
+}
+
+// quotePath encodes one reference as a path segment the way Python's `quote(ref, safe="")` does: only letters, digits
+// and `_.-~` stay as they are, so `@` becomes `%40`.
+func quotePath(segment string) string {
+	const hex = "0123456789ABCDEF"
+	var b strings.Builder
+	for i := 0; i < len(segment); i++ {
+		c := segment[i]
+		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '.' || c == '-' || c == '~' {
+			b.WriteByte(c)
+			continue
+		}
+		b.WriteByte('%')
+		b.WriteByte(hex[c>>4])
+		b.WriteByte(hex[c&15])
+	}
+	return b.String()
 }
 
 func jidDomain(bareJID string) string {

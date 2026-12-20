@@ -1,3 +1,6 @@
+// The WhatsApp (GOWA) connector: its capabilities, the read port, the HTTP helpers that carry the credential and the
+// device header, and the bounded pagination of every list.
+
 package whatsapp
 
 import (
@@ -265,7 +268,7 @@ func (c *Connector) listRawMessages(
 	if limit > defaultPageSize {
 		limit = defaultPageSize
 	}
-	return c.paginateList(ctx, "/chat/"+url.PathEscape(chatJID)+"/messages", base, maxPages, limit)
+	return c.paginateList(ctx, "/chat/"+quotePath(chatJID)+"/messages", base, maxPages, limit)
 }
 
 func (c *Connector) listGroupParticipants(ctx context.Context, groupJID string) ([]core.SourcePerson, error) {

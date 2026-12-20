@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -76,9 +75,9 @@ func TestWhatsAppUnreadablePagination(t *testing.T) {
 		switch req.URL.EscapedPath() {
 		case "/chats":
 			return jsonHTTPResponse(200, map[string]any{"results": map[string]any{"data": chatsData}}), nil
-		case "/chat/" + url.PathEscape(testGroupJID) + "/messages":
+		case "/chat/" + quotePath(testGroupJID) + "/messages":
 			return textHTTPResponse(http.StatusOK, "<html>bad-chat</html>", nil), nil
-		case "/chat/" + url.PathEscape(testNadiaJID) + "/messages":
+		case "/chat/" + quotePath(testNadiaJID) + "/messages":
 			return jsonHTTPResponse(200, map[string]any{
 				"results": map[string]any{
 					"data": []map[string]any{
@@ -161,8 +160,8 @@ func TestWhatsAppDefaultCountryCode(t *testing.T) {
 		t.Fatalf("ReadChat international JID failed: %v", err)
 	}
 
-	if !slices.Contains(requestedPaths, "/chat/"+url.PathEscape(testNadiaJID)+"/messages") ||
-		!slices.Contains(requestedPaths, "/chat/"+url.PathEscape("447700900123@s.whatsapp.net")+"/messages") {
+	if !slices.Contains(requestedPaths, "/chat/"+quotePath(testNadiaJID)+"/messages") ||
+		!slices.Contains(requestedPaths, "/chat/"+quotePath("447700900123@s.whatsapp.net")+"/messages") {
 		t.Fatalf("unexpected requested paths: %v", requestedPaths)
 	}
 	if !slices.Equal(sentPhones, []string{testNadiaJID, testNadiaJID}) {

@@ -1,3 +1,6 @@
+// Attachment reads of the WhatsApp (GOWA) adapter: listing the files of a message, and downloading one in memory
+// from the JSON answer (with a same-origin `file_url`) or from direct binary bytes.
+
 package whatsapp
 
 import (
@@ -51,7 +54,7 @@ func (c *Connector) ReadAttachment(ctx context.Context, query core.AttachmentQue
 		maxBytes = defaultAttachmentMaxBytes
 	}
 	params := url.Values{"phone": {chatJID}}
-	downloadPath := "/message/" + url.PathEscape(messageID) + "/download"
+	downloadPath := "/message/" + quotePath(messageID) + "/download"
 	req, resp, err := c.doGet(ctx, downloadPath, params, maxBytes)
 	if err != nil {
 		return core.AttachmentContent{}, err

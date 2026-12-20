@@ -1,3 +1,6 @@
+// The incremental chats pass of the WhatsApp (GOWA) adapter (`collecter` of `assistant/connecteurs/whatsapp/`): per-chat
+// cursors, the window kept for a chat discovered after the first pass, and the warning of a chat that failed.
+
 package whatsapp
 
 import (

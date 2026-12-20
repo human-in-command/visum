@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -58,9 +57,11 @@ func TestWhatsAppCollectBehavior(t *testing.T) {
 		switch req.URL.EscapedPath() {
 		case "/chats":
 			return jsonHTTPResponse(200, map[string]any{"results": map[string]any{"data": chatsData}}), nil
-		case "/chat/" + url.PathEscape(testNadiaJID) + "/messages":
+		case "/chat/" + quotePath(testNadiaJID) + "/messages":
 			return jsonHTTPResponse(200, map[string]any{"results": map[string]any{"data": msgsByChat[testNadiaJID]}}), nil
-		case "/chat/" + url.PathEscape(testGroupJID) + "/messages":
+		case "/chat/" + quotePath(testClaireJID) + "/messages":
+			return jsonHTTPResponse(200, map[string]any{"results": map[string]any{"data": msgsByChat[testClaireJID]}}), nil
+		case "/chat/" + quotePath(testGroupJID) + "/messages":
 			if failGroup {
 				return jsonHTTPResponse(500, map[string]any{"error": "boom"}), nil
 			}

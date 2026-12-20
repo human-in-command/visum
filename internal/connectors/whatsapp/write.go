@@ -1,3 +1,6 @@
+// The guarded writes of the WhatsApp (GOWA) adapter: one `POST /send/message` per message, authorized first, never
+// replayed, with an idempotency key derived from the confirmed pre-flight.
+
 package whatsapp
 
 import (

@@ -1,3 +1,5 @@
+// Tolerant readers of the loosely typed JSON fields of a GOWA payload (text, boolean, integer, first present key).
+
 package whatsapp
 
 import (
