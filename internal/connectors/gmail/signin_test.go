@@ -35,7 +35,7 @@ func extractShownAuthURL(t *testing.T, lines []string) *url.URL {
 }
 
 func TestSignInLoopbackPKCEStoresTokenAndClearsOwner(t *testing.T) {
-	old := stored(-time.Hour)
+	old := stored(time.Hour)
 	old.RefusedAt = "2026-01-14T08:00:00Z"
 	scopeLine := strings.Join(defaultScopes, " ")
 	tokenJSON := fmt.Sprintf(

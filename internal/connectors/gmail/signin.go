@@ -150,21 +150,21 @@ func waitCallbackResult(
 			}
 		case waitErr := <-timedOut:
 			if ctx.Err() != nil || waitErr != nil {
-				return "", signInCanceledError(ctx)
+				return "", signInCanceledError(ctx, waitErr)
 			}
 			return "", authFailure(env.Translator.M("msg.gmail_connexion.timeout"))
 		case <-ctx.Done():
-			return "", signInCanceledError(ctx)
+			return "", signInCanceledError(ctx, nil)
 		}
 	}
 }
 
-func signInCanceledError(ctx context.Context) error {
+func signInCanceledError(ctx context.Context, waitErr error) error {
 	failure := &core.ConnectorError{
 		Code:   core.CodeExternal,
 		Reason: "the sign-in was given up: nothing was stored",
 	}
-	return failure.WithContextCause(cmp.Or(context.Cause(ctx), ctx.Err()))
+	return failure.WithContextCause(cmp.Or(context.Cause(ctx), ctx.Err(), waitErr))
 }
 
 func (c *Connector) exchangeAuthCode(

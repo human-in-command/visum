@@ -1,9 +1,14 @@
 package gmail
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"mime/multipart"
 	"net/http"
 	"net/mail"
 	"slices"
@@ -12,6 +17,7 @@ import (
 	"time"
 
 	"github.com/human-in-command/visum/internal/connectors/contracttest"
+	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -403,8 +409,9 @@ func TestReplyThreadingAndForwardEscaping(t *testing.T) {
 	}
 	_ = json.Unmarshal([]byte(google3.asked[1].body), &createPayload)
 	fwdBytes, _ := decodeBase64URL(createPayload.Message.Raw)
-	if strings.Contains(string(fwdBytes), "<script>") {
-		t.Fatalf("unencoded <script> leaked in forwarded MIME")
+	fwdHTML := extractHTMLPart(t, fwdBytes)
+	if strings.Contains(fwdHTML, "<script>") || !strings.Contains(fwdHTML, "&lt;script&gt;x&lt;/script&gt;") {
+		t.Fatalf("expected escaped script in forwarded HTML part, got %q", fwdHTML)
 	}
 
 	// Forward refuses when original attachment list differs from pre-flight.
@@ -457,4 +464,37 @@ func TestBuildAndParseMIMEUTF8AndAttachments(t *testing.T) {
 	if len(parsed.Images) != 1 || parsed.Images[0].ContentID != "img@1" || parsed.Images[0].Size != 7 {
 		t.Fatalf("unexpected parsed images: %+v", parsed.Images)
 	}
+}
+
+func extractHTMLPart(t *testing.T, rawMIME []byte) string {
+	t.Helper()
+	msg, err := mail.ReadMessage(bytes.NewReader(rawMIME))
+	if err != nil {
+		t.Fatalf("read mime: %v", err)
+	}
+	_, params, err := mime.ParseMediaType(msg.Header.Get("Content-Type"))
+	if err != nil || params["boundary"] == "" {
+		t.Fatalf("expected multipart alternative, got %q (%v)", msg.Header.Get("Content-Type"), err)
+	}
+	mr := multipart.NewReader(msg.Body, params["boundary"])
+	for {
+		part, nextErr := mr.NextPart()
+		if errors.Is(nextErr, io.EOF) {
+			break
+		}
+		if nextErr != nil {
+			t.Fatalf("next mime part: %v", nextErr)
+		}
+		body, readErr := io.ReadAll(part)
+		_ = part.Close()
+		if readErr != nil {
+			t.Fatalf("read mime part: %v", readErr)
+		}
+		mt, _, _ := mime.ParseMediaType(part.Header.Get("Content-Type"))
+		if strings.EqualFold(mt, "text/html") {
+			return string(wire.DecodeTransfer(body, part.Header.Get("Content-Transfer-Encoding")))
+		}
+	}
+	t.Fatal("text/html part not found")
+	return ""
 }
