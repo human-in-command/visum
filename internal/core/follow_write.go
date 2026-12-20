@@ -78,7 +78,7 @@ func ValidateFollowLevel(level string, tr *Translator) error {
 }
 
 // CanRemoveFollowRule enforces the pure guardrails of `follow remove`: an unknown rule is refused
-// with `introuvable` (exit 5), and a rule already closed is refused with `etat_conflit` (exit 6).
+// with exit 5 (not found), and a rule already closed is refused with exit 6 (state conflict).
 func CanRemoveFollowRule(found bool, validTo *string, id int64, tr *Translator) error {
 	if !found {
 		return &AppError{
