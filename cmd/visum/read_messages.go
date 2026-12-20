@@ -246,12 +246,12 @@ func channelGroupDecl() groupDecl {
 			}},
 			native: channelListVerb,
 		},
-		"make-reactive": {internal: "canal reactif"}, //nolint:misspell // internal command name, translated at the boundary
+		"make-reactive": channelMakeReactiveDecl(),
 		"reactive": {
 			internal: "canal reactifs", //nolint:misspell // internal command name, translated at the boundary
 			native:   channelReactiveVerb,
 		},
-		"set": {internal: "canal poser"}, //nolint:misspell // internal command name, translated at the boundary
+		"set": channelSetDecl(),
 	}
 	return groupDecl{object: "channel", verbs: verbs, order: sortedVerbs(verbs)}
 }
