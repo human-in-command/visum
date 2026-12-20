@@ -62,9 +62,8 @@ DELEGATED_COMMANDS = {
     # message: source reads and backfill-bursts stay with Python; sender-backfill is native Go (#479)
     ("message", "refetch-source-class"),
     ("message", "backfill-bursts"),
-    # collection: history stays with Python; state and backfill-accounts are native Go (#456), seed is
-    # native Go (#468)
-    ("collection", "history"),
+    # collection: every verb is native Go — state and backfill-accounts (#456), seed (#468 PR 1) and
+    # history (#468 PR 2)
     # channel: set and make-reactive are native Go (#452), attach-members too (#479)
     # mail: every verb reads at the source connector; dedupe is native Go (#457)
     ("mail", "search"),
