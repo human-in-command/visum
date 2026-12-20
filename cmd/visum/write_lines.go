@@ -73,10 +73,9 @@ func pythonStrip(text string) string {
 	})
 }
 
-// convertPairs reads a `key=value;key=value` value (`convertir_libre(\"paires\", ...)`): each key becomes its
-// internal name among the options and keys, each value its internal name among the values. A part without `=`
-// stands as written. The style fields' own value tables are not consulted: a mandate line has no such key, and an
-// unknown key is refused by the line reading whatever its value.
+// convertPairs reads a `key=value;key=value` value (`convertir_libre("paires", ...)`): each key becomes its
+// internal name among the options and keys, each value its internal name — consulting the style field's own
+// enum table first (`_valeur_de_champ`), then the global values table. A part without `=` stands as written.
 func convertPairs(value string) (string, error) {
 	keys := inverseNames(core.CategoryOptions, core.CategoryKeys)
 	values := inverseNames(core.CategoryValues)
@@ -92,11 +91,23 @@ func convertPairs(value string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		val = pythonStrip(val)
-		if mapped, ok := values[val]; ok {
-			val = mapped
-		}
-		out = append(out, internal+"="+val)
+		out = append(out, internal+"="+pairFieldValue(internal, pythonStrip(val), values))
 	}
 	return strings.Join(out, ";"), nil
+}
+
+// pairFieldValue resolves a pair's value (`_valeur_de_champ`): when the field has a closed style
+// enum table, its English names win before falling back to the global values inverse map.
+func pairFieldValue(field, val string, values map[string]string) string {
+	if enumVals, ok := core.StyleEnumValues[field]; ok {
+		for _, internal := range enumVals {
+			if choiceEnglish(internal) == val {
+				return internal
+			}
+		}
+	}
+	if mapped, ok := values[val]; ok {
+		return mapped
+	}
+	return val
 }
