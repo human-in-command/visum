@@ -50,9 +50,10 @@ func Register(registry *connectors.Registry, tr *core.Translator) error {
 
 // Open opens the connector in an environment, without a call.
 func Open(environment connectors.Environment) (core.ConnectorRead, error) {
-	limits := &throttle{}
+	limits, stats := &throttle{}, &callStats{}
+	environment.Sleep = stats.counting(environment.Wait)
 	if environment.Transport != nil { // without one, the client refuses to be built
-		environment.Transport = throttleWatch{next: environment.Transport, throttle: limits}
+		environment.Transport = throttleWatch{next: environment.Transport, throttle: limits, stats: stats}
 	}
 	client, err := environment.NewClient(connectors.ClientOptions{MaxBytes: maxAnswerBytes,
 		Retry: connectors.DefaultReadRetry()})
@@ -65,7 +66,7 @@ func Open(environment connectors.Environment) (core.ConnectorRead, error) {
 		return nil, err
 	}
 	return &Connector{environment: environment, tokens: tokens,
-		graph: &graphClient{http: client, tokens: tokens, tr: environment.Translator, throttle: limits}}, nil
+		graph: &graphClient{http: client, tokens: tokens, tr: environment.Translator, throttle: limits, stats: stats}}, nil
 }
 
 // Capabilities declares what the connector does today: each read and each write adds its own.

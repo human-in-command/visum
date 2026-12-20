@@ -37,6 +37,7 @@ type graphClient struct {
 	tokens   *connectors.TokenKeeper
 	tr       *core.Translator
 	throttle *throttle
+	stats    *callStats
 }
 
 // throttle is what Graph said of its limits during a pass, even to a read that was then sent again: the optional reads of
@@ -80,15 +81,20 @@ func (t *throttle) wait() *float64 {
 	return &longest
 }
 
-// throttleWatch notes the 429 of Graph on its way to the client, which hides a short one.
+// throttleWatch notes every answer on its way to the client, which hides the ones it sends a read again after. The
+// sign-in is no read of the account: it is left out.
 type throttleWatch struct {
 	next     http.RoundTripper
 	throttle *throttle
+	stats    *callStats
 }
 
 // RoundTrip implements http.RoundTripper.
 func (w throttleWatch) RoundTrip(request *http.Request) (*http.Response, error) {
 	response, err := w.next.RoundTrip(request)
+	if err == nil && !strings.HasPrefix(request.URL.String(), loginRoot) {
+		w.stats.answered(response.StatusCode)
+	}
 	if err == nil && response.StatusCode == http.StatusTooManyRequests && strings.EqualFold(request.URL.Host, graphHost) {
 		w.throttle.note(response.Header)
 	}
@@ -147,6 +153,7 @@ func (g *graphClient) send(ctx context.Context, request connectors.Request,
 	}
 	response, err := call(request)
 	if response != nil && response.Status == http.StatusUnauthorized {
+		g.stats.retracted()
 		if request.Credential, err = g.tokens.Replace(ctx, request.Credential); err != nil {
 			return nil, err
 		}
