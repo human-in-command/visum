@@ -350,9 +350,11 @@ func (b *ingestBatch) insertMessageRecords(ctx context.Context, c *sql.Conn, m c
 	}
 	if len(m.Recipients) > 0 {
 		createUnknown := fromOwner && channelType == core.ChannelMail
-		if _, err := b.ingestRecipients(ctx, c, mid, m.Recipients, createUnknown, channelID); err != nil {
-			return 0, err
+		added, rerr := b.ingestRecipients(ctx, c, mid, m.Recipients, createUnknown, channelID)
+		if rerr != nil {
+			return 0, rerr
 		}
+		b.recipients += added
 	}
 	return mid, nil
 }
