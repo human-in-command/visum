@@ -520,6 +520,26 @@ _EPIC_3 = (
            "v41_populated", 6, "native Go (#439): a removed rule is refused (state_conflict)"),
     _write("rule-confirm-unknown-v41_populated", ("rule", "confirm", "99", "--approval", "oral, fixture"),
            "v41_populated", 5, "native Go (#439): an unknown rule is refused (not_found)"),
+    # Issue #450 (Epic 3): native Go `wakeup show`. The first call writes the acknowledgement, so its instant (the
+    # wall clock, where the fixture clock is fixed) is volatile; a second call writes nothing and says the stored one.
+    _write("wakeup-show-first-call-v41_populated", ("wakeup", "show", "1"), "v41_populated", 0,
+           "native Go (#450): first call on an open wake-up: whole messages, to_know blocks, required actions, "
+           "first_call true, and the acknowledgement written",
+           volatile=("$.data.acknowledged_at_local",)),
+    _write("wakeup-show-first-call-full-rules-v41_populated", ("wakeup", "show", "1", "--full-rules"),
+           "v41_populated", 0,
+           "native Go (#450): --full-rules expands the general rules in full instead of one line of ids",
+           volatile=("$.data.acknowledged_at_local",)),
+    _write("wakeup-show-second-call-v41_populated", ("wakeup", "show", "2"), "v41_populated", 0,
+           "native Go (#450): a wake-up already taken into account: first_call false, the stored instant, "
+           "nothing written; unread attachments are still flagged"),
+    _write("wakeup-show-no-message-v41_populated", ("wakeup", "show", "3"), "v41_populated", 0,
+           "native Go (#450): a wake-up with no message: no messages, no to_know block, no required actions",
+           volatile=("$.data.acknowledged_at_local",)),
+    _write("wakeup-show-unknown-v41_populated", ("wakeup", "show", "999"), "v41_populated", 5,
+           "native Go (#450): an unknown wake-up is refused as not found"),
+    _write("wakeup-show-non-numeric-v41_populated", ("wakeup", "show", "abc"), "v41_populated", 2,
+           "native Go (#450): a non-numeric number is a usage error"),
     # Issue #449 (Epic 3): native Go `wakeup close`.
     _write("wakeup-close-acted-v41_populated",
            ("wakeup", "close", "1", "--follow-up", "acted"), "v41_populated", 0,
