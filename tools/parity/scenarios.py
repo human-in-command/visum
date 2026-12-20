@@ -856,6 +856,29 @@ _PREFLIGHT_OPEN_PR2_MAIL_SCENARIOS = (
 )
 
 _EPIC_3 = (
+    # Issue #484: native Go bridge approval check and `report deliveries` that marks what it reports. No control bridge
+    # is configured in a scenario (the configuration is absent), so the bridge reading itself is covered by the pure
+    # unit tests of the core; here the refusals before it and the marking of the listing are compared.
+    Scenario("approval-verify-no-bridge-v41_populated", 3, True, ("--json", "approval", "verify", "3", "4"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=3,
+             note="native Go (#484): a thread reference without a control bridge is refused (approval_outside_mode)"),
+    Scenario("approval-verify-missing-args-v41_populated", 3, True, ("--json", "approval", "verify", "3"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=2,
+             note="native Go (#484): the message number is required"),
+    Scenario("report-deliveries-marks-nothing-to-report-v41_populated", 3, True, ("--json", "report", "deliveries"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0,
+             note="native Go (#484): without --reading the listing is marked as reported (nothing to report here)"),
+    Scenario("report-deliveries-marks-reported-v41_populated", 3, True, ("--json", "report", "deliveries"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0,
+             seed=("INSERT INTO envoi (id, canal_id, mode, taille, le, simule, type) VALUES "
+                   "(60, 2, 'auto', 12, '2026-10-20T09:30:00Z', 0, 'message')",),
+             note="native Go (#484): an automatic send is listed and marked as reported by the daily check-in"),
+    Scenario("report-deliveries-reading-keeps-unreported-v41_populated", 3, True,
+             ("--json", "report", "deliveries", "--reading"), fixture="v41_populated", check_db_schema=True,
+             expect_exit=0,
+             seed=("INSERT INTO envoi (id, canal_id, mode, taille, le, simule, type) VALUES "
+                   "(60, 2, 'auto', 12, '2026-10-20T09:30:00Z', 0, 'message')",),
+             note="native Go (#484): --reading lists the automatic send and marks nothing"),
     # Issue #479: native Go `message sender-backfill` and `channel attach-members`. Both write by default and
     # `--dry-run` rolls the same plan back (the counts are computed on the applied state, inside the transaction).
     # No write journal exists in the harness folder, so nothing is presumed from it: the journal rules stay with

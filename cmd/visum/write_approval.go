@@ -1,13 +1,11 @@
 // The owner's approval gate of the native write commands (ported from `paroles.exiger` of `assistant/paroles.py`)
 // and the native `approval verify`. The core plans the step (`core.PlanApproval`): a declared approval is recorded
-// as given, an approval of the notes chat is checked in the database, and a thread reference that needs the
-// control bridge hands the whole command line to Python before anything is written natively, since the bridge
-// is not ported yet. Every refusal carries the exact catalogue code.
+// as given, an approval of the notes chat is checked in the database, and a thread reference is verified through
+// the control bridge (approval_bridge.go). Every refusal carries the exact catalogue code.
 package main
 
 import (
 	"context"
-	"fmt"
 	"io"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -35,7 +33,7 @@ func handToPython(native nativeRead, v *leafValues, stdout, stderr io.Writer) in
 }
 
 // requireApproval runs the gate on a given `--approval` (nil when it never stood): it answers the approval to
-// record with the write, or the outcome already written (a refusal, or the hand-over to Python).
+// record with the write, or the outcome already written (a refusal or a failure).
 func requireApproval(native nativeRead, v *leafValues, internal string, reference *string, wantJSON bool,
 	stdout, stderr io.Writer) (store.MandateApproval, *gateOutcome) {
 	tr := native.rt.tr
@@ -59,7 +57,9 @@ func runApprovalPlan(native nativeRead, v *leafValues, internal string, plan cor
 	case core.ApprovalCheckNotes:
 		id, err = native.db.CheckNotesApproval(ctx, plan.NotesID, nowISO(native), native.rt.tr)
 	case core.ApprovalAskBridge:
-		return store.MandateApproval{}, &gateOutcome{handToPython(native, v, stdout, stderr)}
+		var record store.ApprovalRecord
+		record, err = bridgeApproval(native, plan.Thread, plan.Message)
+		id = record.ID
 	default:
 		return store.MandateApproval{}, &gateOutcome{failUsage(native, internal, "unknown approval step",
 			wantJSON, stdout, stderr)}
@@ -89,18 +89,4 @@ func approvalVerifyDecl() verbDecl {
 		}},
 		native: approvalVerifyVerb,
 	}
-}
-
-// approvalVerifyVerb answers `approval verify`: an explicit check through the bridge, whatever `[approval] verify`
-// says (`cmd_parole_verifier`). Without a configured bridge it is refused natively; with one, Python answers.
-func approvalVerifyVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
-	stdout, stderr io.Writer) int {
-	// the reference Python builds from the two integers ("fil %d msg %d"): a negative one reads as no reference
-	reference := fmt.Sprintf("fil %d msg %d", v.posInt(0), v.posInt(1)) //nolint:misspell // the French spelling Python builds
-	if _, err := core.PlanVerifiedApproval(&reference, true, native.conf.Opt("notification", "mode"),
-		native.rt.tr); err != nil {
-		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
-	}
-	// a readable thread reference with a configured bridge: the bridge check is Python's, nothing written here
-	return handToPython(native, v, stdout, stderr)
 }

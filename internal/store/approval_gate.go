@@ -24,6 +24,7 @@ const sqlDeclareApproval = "INSERT INTO parole (canal_fil, canal_msg, citation, 
 // ApprovalRecord is one stored approval row.
 type ApprovalRecord struct {
 	ID          int64
+	CreatedAt   string
 	Thread      int64
 	Message     int64
 	Author      *string
@@ -44,7 +45,7 @@ func (r ApprovalRecord) Row() core.ApprovalRow {
 // approvalFromRow maps one parole row.
 func approvalFromRow(row map[string]any) ApprovalRecord {
 	return ApprovalRecord{
-		ID: mustInt(row, "id"), Thread: mustInt(row, "canal_fil"), Message: mustInt(row, "canal_msg"),
+		ID: mustInt(row, "id"), CreatedAt: rowString(row, "cree_le"), Thread: mustInt(row, "canal_fil"), Message: mustInt(row, "canal_msg"),
 		Author: textPtr(row, "auteur"), SaidAt: textPtr(row, "dite_le"), Citation: textPtr(row, "citation"),
 		CheckStatus: rowString(row, "statut_verif"), VerifiedAt: textPtr(row, "verifiee_le"),
 		Source: rowString(row, "source"), ExternalRef: textPtr(row, "ref_externe"),
