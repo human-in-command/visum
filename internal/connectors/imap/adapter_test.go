@@ -409,11 +409,12 @@ func TestWriteFailuresBccIsolationAndGuardrails(t *testing.T) {
 
 	// SendChat checks Permit first, then returns external error.
 	chatWriter := conn.(core.ConnectorWrite)
-	if _, err := chatWriter.SendChat(ctx, core.WriteAuthorization{}, core.ChatMessageWrite{ChatRef: "c-1"}); err == nil || err.(core.Failure).Exit() != core.ExitGuardrail {
+	var failure core.Failure
+	if _, err := chatWriter.SendChat(ctx, core.WriteAuthorization{}, core.ChatMessageWrite{ChatRef: "c-1"}); !errors.As(err, &failure) || failure.Exit() != core.ExitGuardrail {
 		t.Fatalf("expected exit 3 on unauthorized SendChat, got %v", err)
 	}
 	chatAuth, _ := contracttest.Authorize(core.PreflightActionMessage, "c-1")
-	if _, err := chatWriter.SendChat(ctx, chatAuth, core.ChatMessageWrite{ChatRef: "c-1"}); err == nil || err.(core.Failure).Exit() != core.ExitExternal {
+	if _, err := chatWriter.SendChat(ctx, chatAuth, core.ChatMessageWrite{ChatRef: "c-1"}); !errors.As(err, &failure) || failure.Exit() != core.ExitExternal {
 		t.Fatalf("expected exit 4 on SendChat, got %v", err)
 	}
 

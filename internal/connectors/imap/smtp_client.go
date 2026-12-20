@@ -39,9 +39,9 @@ func (b *boundedConn) Read(p []byte) (int, error) {
 		return 0, err
 	}
 	if b.timeout > 0 {
-		_ = b.Conn.SetReadDeadline(b.deadline(time.Now()))
+		_ = b.SetReadDeadline(b.deadline(time.Now()))
 	} else if d, ok := b.ctx.Deadline(); ok {
-		_ = b.Conn.SetReadDeadline(d)
+		_ = b.SetReadDeadline(d)
 	}
 	return b.Conn.Read(p)
 }
@@ -51,9 +51,9 @@ func (b *boundedConn) Write(p []byte) (int, error) {
 		return 0, err
 	}
 	if b.timeout > 0 {
-		_ = b.Conn.SetWriteDeadline(b.deadline(time.Now()))
+		_ = b.SetWriteDeadline(b.deadline(time.Now()))
 	} else if d, ok := b.ctx.Deadline(); ok {
-		_ = b.Conn.SetWriteDeadline(d)
+		_ = b.SetWriteDeadline(d)
 	}
 	return b.Conn.Write(p)
 }

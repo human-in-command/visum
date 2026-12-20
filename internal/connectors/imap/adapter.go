@@ -63,11 +63,15 @@ func (a *Adapter) InternalDomain() string {
 func (a *Adapter) Rights(_ context.Context) (core.ConnectorRights, error) {
 	cfg, err := loadConfig(a.secrets, a.tr)
 	if err != nil {
-		return core.ConnectorRights{
-			Valid:   false,
-			Scopes:  []string{},
-			Problem: err.Error(),
-		}, nil
+		var ce *core.ConnectorError
+		if errors.As(err, &ce) && ce.Code == core.CodeAuthRequired {
+			return core.ConnectorRights{
+				Valid:   false,
+				Scopes:  []string{},
+				Problem: err.Error(),
+			}, nil //nolint:nilerr // auth/config errors are reported in ConnectorRights.Problem without failing Rights (matching auth.droits)
+		}
+		return core.ConnectorRights{}, err
 	}
 	scopes := []string{"imap:read", "imap:drafts"}
 	if cfg.sendMode == sendModeDirect {
