@@ -22,9 +22,10 @@ const wakeupMoment = "message_received"
 // ToKnowSituation is what one block is about: the conversation of a wake-up, its last message, and the people
 // who wrote in it, the author of the last message first.
 type ToKnowSituation struct {
-	People  []int64
-	Channel map[string]any
-	Message map[string]any
+	People     []int64
+	Channel    map[string]any
+	Message    map[string]any
+	Precedents []int64 // the other messages of the wake-up in this conversation
 }
 
 // ToKnowOptions are the choices of one reading.
@@ -83,6 +84,9 @@ func toKnowSituationOf(ctx context.Context, c *sql.Conn, messages []map[string]a
 		return ToKnowSituation{}, err
 	}
 	sit := ToKnowSituation{Message: last}
+	for _, earlier := range messages[:len(messages)-1] {
+		sit.Precedents = append(sit.Precedents, mustInt(earlier, "id"))
+	}
 	if len(channels) > 0 {
 		sit.Channel = channels[0]
 	}
