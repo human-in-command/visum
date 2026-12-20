@@ -1,0 +1,20 @@
+[
+  {
+    "method": "POST",
+    "url": "http://127.0.0.1:3000/send/message",
+    "request_json": {
+      "phone": "33639980002@s.whatsapp.net",
+      "message": "First hello"
+    },
+    "status": 200,
+    "commits": true,
+    "json": {
+      "code": "SUCCESS",
+      "message": "Success",
+      "results": {
+        "message_id": "WAMSG-OPEN-1",
+        "status": "ok"
+      }
+    }
+  }
+]

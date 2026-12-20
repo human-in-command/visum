@@ -1,0 +1,109 @@
+[
+  {
+    "method": "GET",
+    "url": "http://127.0.0.1:3000/chats?limit=100&offset=0",
+    "status": 200,
+    "json": {
+      "code": "SUCCESS",
+      "results": {
+        "data": [
+          {
+            "jid": "33639980002@s.whatsapp.net",
+            "name": "Nadia Essai",
+            "last_message_time": "2026-01-15T09:05:00Z"
+          },
+          {
+            "jid": "12036300123@g.us",
+            "name": "Family",
+            "last_message_time": "2026-01-15T08:10:00Z"
+          },
+          {
+            "jid": "status@broadcast",
+            "name": "Status",
+            "last_message_time": "2026-01-15T09:00:00Z"
+          },
+          {
+            "jid": "12036300999@newsletter",
+            "name": "Newsletter",
+            "last_message_time": "2026-01-15T09:00:00Z"
+          }
+        ],
+        "pagination": {
+          "limit": 100,
+          "offset": 0,
+          "total": 4
+        }
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "url": "http://127.0.0.1:3000/chat/33639980002%40s.whatsapp.net/messages?limit=100&offset=0",
+    "status": 200,
+    "json": {
+      "code": "SUCCESS",
+      "results": {
+        "data": [
+          {
+            "id": "WAMSG002",
+            "chat_jid": "33639980002@s.whatsapp.net",
+            "sender_jid": "33639980001:4@s.whatsapp.net",
+            "sender_display_name": "Owner",
+            "content": "See you at five",
+            "timestamp": "2026-01-15T09:05:00Z",
+            "is_from_me": true
+          },
+          {
+            "id": "WAMSG001",
+            "chat_jid": "33639980002@s.whatsapp.net",
+            "sender_jid": "33639980002@s.whatsapp.net",
+            "sender_display_name": "Nadia Essai",
+            "content": "Hello",
+            "timestamp": "2026-01-15T09:00:00Z",
+            "is_from_me": false
+          }
+        ],
+        "pagination": {
+          "limit": 100,
+          "offset": 0,
+          "total": 2
+        }
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "url": "http://127.0.0.1:3000/chat/12036300123%40g.us/messages?limit=100&offset=0",
+    "status": 200,
+    "json": {
+      "code": "SUCCESS",
+      "results": {
+        "data": [
+          {
+            "id": "WAMSG101",
+            "chat_jid": "12036300123@g.us",
+            "sender_jid": "9988776655@lid",
+            "sender_display_name": "Anon One",
+            "content": "Hi all",
+            "timestamp": "2026-01-15T08:00:00Z",
+            "is_from_me": false
+          },
+          {
+            "id": "WAMSG102",
+            "chat_jid": "12036300123@g.us",
+            "sender_jid": "33639980003:2@s.whatsapp.net",
+            "sender_display_name": "Claire Essai",
+            "content": "Coffee?",
+            "timestamp": "2026-01-15T10:10:00+02:00",
+            "is_from_me": false
+          }
+        ],
+        "pagination": {
+          "limit": 100,
+          "offset": 0,
+          "total": 2
+        }
+      }
+    }
+  }
+]
