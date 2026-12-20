@@ -17,6 +17,7 @@ import (
 const (
 	sectionMails = "mails"
 	sectionChats = "chats"
+	sectionTeams = "canaux_equipe" //nolint:misspell // stored name, shared with Python
 	sectionNotes = "notes"
 )
 
@@ -44,10 +45,10 @@ type section struct {
 	read func(ctx context.Context, p *pass, found *core.Collection) (initial bool, err error)
 }
 
-// sections are those of a pass. The calendar and the team channels come with their own reads.
+// sections are those of a pass. The calendar comes with its own reads.
 func sections(request core.CollectRequest) []section {
 	mails, notes := section{sectionMails, collectMails}, section{sectionNotes, collectNotes}
-	run := []section{{sectionChats, collectChats}}
+	run := []section{{sectionChats, collectChats}, {sectionTeams, collectTeams}}
 	switch request.Scope {
 	case core.CollectNotes:
 		return []section{notes}
