@@ -32,6 +32,9 @@ type PreflightFacts struct {
 	Recipients    string // the stored JSON list
 	SeenMessages  string // the stored JSON list of the references already shown, "" when none
 	ToReconfirm   bool
+	TextSeal      string // the seal of the text last confirmed, "" when none
+	ConfirmedAt   string
+	ConsumedAt    string
 }
 
 // PreflightFactsOf reads one pre-flight by its reference (`charger`). An unreadable or absent reference is
@@ -56,7 +59,8 @@ func (d *DB) PreflightFactsOf(ctx context.Context, reference string) (PreflightF
 			MailOperation: rowString(row, "mail_operation"), Mode: rowString(row, "mode"), Context: rowString(row, "contexte"),
 			CreatedAt: rowString(row, "cree_le"), ChannelID: intPtr(row, "canal_id"), MessageID: intPtr(row, "message_id"),
 			TopicID: intPtr(row, "sujet_id"), Recipients: rowString(row, "destinataires"),
-			SeenMessages: rowString(row, "messages_vus"),
+			SeenMessages: rowString(row, "messages_vus"), TextSeal: rowString(row, "texte_sha256"),
+			ConfirmedAt: rowString(row, "confirme_le"), ConsumedAt: rowString(row, "consomme_le"),
 		}
 		reconfirm, _ := mapInt(row, "a_reconfirmer")
 		facts.ToReconfirm = reconfirm != 0

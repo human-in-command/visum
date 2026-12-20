@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -87,22 +88,13 @@ func (d *DB) PreflightActivityTargets(ctx context.Context, facts PreflightFacts)
 			if err != nil || row == nil {
 				return err
 			}
-			if topic := intPtr(row, "sujet_id"); topic != nil && !containsInt(targets.TopicIDs, *topic) {
+			if topic := intPtr(row, "sujet_id"); topic != nil && !slices.Contains(targets.TopicIDs, *topic) {
 				targets.TopicIDs = append(targets.TopicIDs, *topic)
 			}
 			return nil
 		})
 	}
 	return targets, err
-}
-
-func containsInt(ids []int64, id int64) bool {
-	for _, v := range ids {
-		if v == id {
-			return true
-		}
-	}
-	return false
 }
 
 // ActivityQuery is the candidates a pre-flight asks for after its opening (`candidats_activite`, `post_preflight`).
@@ -253,7 +245,7 @@ func hydrateActivity(ctx context.Context, c *sql.Conn, rows []map[string]any, tr
 }
 
 func appendUnique(ids []int64, id int64) []int64 {
-	if containsInt(ids, id) {
+	if slices.Contains(ids, id) {
 		return ids
 	}
 	return append(ids, id)
