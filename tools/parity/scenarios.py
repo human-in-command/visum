@@ -492,6 +492,17 @@ def _watch(sid, argv, fixture, exit_code, note, volatile=()):
                     volatile_paths=volatile, expect_exit=exit_code, note=note)
 
 
+def _collection(sid, argv, fixture, exit_code, note, volatile=(), schema=True):
+    return Scenario(sid, 3, True, ("--json", "collection") + argv, fixture=fixture, check_db_schema=schema,
+                    volatile_paths=volatile, expect_exit=exit_code, note=note)
+
+
+# Issue #456: `collection state` and `collection backfill-accounts` native Go. The in-slot answer moves
+# with the wall clock of the run (the general collection window); everything else — passes, cursors,
+# hot and reactive bounds, coverage — is stored data, compared exactly. The backfill is a dry run by
+# default; --apply writes, and --dry-run --apply is refused before anything is written.
+_COLLECTION_STATE_VOLATILE = ("$.data.in_slot",)
+
 _EPIC_3 = (
     # Issue #455: native Go `proposal decide`. The configuration is absent, so the approval is declared (`verify =
     # none`): the approval-to-question links (before the question, other thread, used twice) cannot arise there and are
@@ -556,6 +567,31 @@ _EPIC_3 = (
            "native Go (#455): the approval is required", schema=False),
     *_GROUP_AND_REACTION_SCENARIOS,
     *_MESSAGE_SCENARIOS,
+    _collection("collection-state-fresh", ("state",), "fresh", 0,
+                "native Go (#456): the collection status of an empty database",
+                volatile=_COLLECTION_STATE_VOLATILE),
+    _collection("collection-state-v41_populated", ("state",), "v41_populated", 0,
+                "native Go (#456): passes, cursors, hot chats, reactive channels, open wake-ups and coverage",
+                volatile=_COLLECTION_STATE_VOLATILE),
+    _collection("collection-state-demo", ("state",), "demo", 0,
+                "native Go (#456): the collection status of the trial database",
+                volatile=_COLLECTION_STATE_VOLATILE),
+    _collection("collection-state-passes-2-v41_populated", ("state", "--passes", "2"), "v41_populated", 0,
+                "native Go (#456): --passes lists only the two newest passes",
+                volatile=_COLLECTION_STATE_VOLATILE),
+    _collection("collection-backfill-accounts-dry-run-default-v41_populated", ("backfill-accounts",),
+                "v41_populated", 0,
+                "native Go (#456): the default run is a dry run, nothing is written"),
+    _collection("collection-backfill-accounts-dry-run-demo", ("backfill-accounts", "--dry-run"), "demo", 0,
+                "native Go (#456): the explicit dry run on the trial database, nothing is written"),
+    _collection("collection-backfill-accounts-apply-v41_populated", ("backfill-accounts", "--apply"),
+                "v41_populated", 0,
+                "native Go (#456): --apply corrects the rows in one transaction, kept in the history"),
+    _collection("collection-backfill-accounts-apply-demo", ("backfill-accounts", "--apply"), "demo", 0,
+                "native Go (#456): --apply on the trial database"),
+    _collection("collection-backfill-accounts-dry-run-and-apply-v41_populated",
+                ("backfill-accounts", "--dry-run", "--apply"), "v41_populated", 2,
+                "native Go (#456): --dry-run and --apply together are a usage error, nothing written"),
     # Issue #455: native Go `register note`. The mode is locked from the matrix for the message: automatic only to answer
     # somebody still waiting, the plain mark in a mail, the marked one in the notes chat. Needs no approval. The creation
     # instant of the entry is the wall clock: volatile. `--file` is read by Python (the attachment path rules).
