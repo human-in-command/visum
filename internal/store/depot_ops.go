@@ -391,30 +391,37 @@ func (d *DB) AddState(ctx context.Context, stateTable string, objectID int64, st
 // its journal, and answers their ids (depot.expirer_mandats_echus). Only the write path calls it:
 // reads compute an expired state without writing.
 func (d *DB) ExpireDueMandates(ctx context.Context, now string) ([]int64, error) {
-	due := []int64{}
+	var due []int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		rows, err := rowMap(ctx, c,
-			"SELECT id FROM mandat WHERE etat='actif' AND expire_le IS NOT NULL AND expire_le<=?", now)
-		if err != nil {
-			return err
-		}
-		for _, row := range rows {
-			id, err := asInt64(row["id"])
-			if err != nil {
-				return err
-			}
-			due = append(due, id)
-		}
-		for _, id := range due {
-			if err := d.AddStateOnConn(ctx, c, "mandat_etat", id, "expire", "code",
-				"end date reached", 0, now); err != nil {
-				return err
-			}
-		}
-		return nil
+		var eerr error
+		due, eerr = d.expireDueMandatesOnConn(ctx, c, now)
+		return eerr
 	})
 	if err != nil {
 		return nil, err
+	}
+	return due, nil
+}
+
+func (d *DB) expireDueMandatesOnConn(ctx context.Context, c *sql.Conn, now string) ([]int64, error) {
+	due := []int64{}
+	rows, err := rowMap(ctx, c,
+		"SELECT id FROM mandat WHERE etat='actif' AND expire_le IS NOT NULL AND expire_le<=?", now)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		id, err := asInt64(row["id"])
+		if err != nil {
+			return nil, err
+		}
+		due = append(due, id)
+	}
+	for _, id := range due {
+		if err := d.AddStateOnConn(ctx, c, "mandat_etat", id, "expire", "code",
+			"end date reached", 0, now); err != nil {
+			return nil, err
+		}
 	}
 	sort.Slice(due, func(i, j int) bool { return due[i] < due[j] })
 	return due, nil
