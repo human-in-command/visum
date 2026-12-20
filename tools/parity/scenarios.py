@@ -729,6 +729,14 @@ _EPIC_3 = (
     _write("proposal-decide-missing-approval-fresh", ("proposal", "decide", "1", "--answer", "refused"), "fresh", 2,
            "native Go (#455): the approval is required", schema=False),
     *_GROUP_AND_REACTION_SCENARIOS,
+    # Issue #451, PR 2: native Go `repo complete` (`depot completer`). No external router and no `[routage] dossiers`
+    # on the fixture: the base router has no directory, so the plan is empty and nothing is invented.
+    _write("repo-complete-dry-run-v41_populated",
+           ("repo", "complete", "--dry-run"), "v41_populated", 0,
+           "native Go (#451 PR 2): the dry-run reads the real world and words the plan, nothing written"),
+    _write("repo-complete-v41_populated",
+           ("repo", "complete"), "v41_populated", 0,
+           "native Go (#451 PR 2): with nothing to fill, every repository stands as it was and the balance is said"),
     # Issue #451, PR 1: native Go `repo qualify` (`depot qualifier`). The fixture `v41_populated` holds one
     # repository ("Fixture/Repo-Example", id 1) with no machine and no agent yet.
     _write("repo-qualify-poste-referentiel-v41_populated",

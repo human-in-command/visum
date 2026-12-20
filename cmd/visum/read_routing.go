@@ -267,7 +267,7 @@ func runRepo(argv []string, req request, prog0 string, stdout, stderr io.Writer)
 
 func repoGroupDecl() groupDecl {
 	verbs := map[string]verbDecl{
-		"complete": {internal: "depot completer"}, //nolint:misspell // internal command name, translated at the boundary
+		"complete": repoCompleteDecl(),
 		"list": {
 			internal: "depot lister", //nolint:misspell // internal command name, translated at the boundary
 			decl: commandDecl{options: []optDecl{
