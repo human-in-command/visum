@@ -45,27 +45,62 @@ type page[T any] struct {
 // get reads address in out: a path under graphRoot, or the whole address of a next page. The query is sent as it is
 // written: Graph refuses some requests whose `$` and commas are encoded. An answer without a body is a failure.
 func (g *graphClient) get(ctx context.Context, address string, header http.Header, out any) error {
+	return g.getUpTo(ctx, address, header, 0, out)
+}
+
+// getUpTo is get with its own bound on the answer (zero: the one of the client).
+func (g *graphClient) getUpTo(ctx context.Context, address string, header http.Header, maxBytes int64, out any) error {
 	request, err := g.read(address, header)
 	if err != nil {
 		return err
 	}
-	if request.Credential, err = g.tokens.Credential(ctx); err != nil {
-		return err
-	}
-	response, err := g.http.DoJSON(ctx, request, out)
-	if response != nil && response.Status == http.StatusUnauthorized {
-		if request.Credential, err = g.tokens.Replace(ctx, request.Credential); err != nil {
-			return err
-		}
-		response, err = g.http.DoJSON(ctx, request, out)
-	}
+	request.MaxBytes = maxBytes
+	response, err := g.send(ctx, request, func(authorized connectors.Request) (*connectors.Response, error) {
+		return g.http.DoJSON(ctx, authorized, out)
+	})
 	if err != nil {
-		return graphFailure(err, response)
+		return err
 	}
 	if len(strings.TrimSpace(string(response.Body))) == 0 {
 		return g.http.UnreadableReply(request, response.Status)
 	}
 	return nil
+}
+
+// getBytes reads a content that is not JSON (`…/$value`), maxBytes at most.
+func (g *graphClient) getBytes(ctx context.Context, address string, maxBytes int64) ([]byte, error) {
+	request, err := g.read(address, nil)
+	if err != nil {
+		return nil, err
+	}
+	request.MaxBytes = maxBytes
+	response, err := g.send(ctx, request, func(authorized connectors.Request) (*connectors.Response, error) {
+		return g.http.Do(ctx, authorized)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return response.Body, nil
+}
+
+// send runs a read with the token of the owner, renewed once when Graph refuses it.
+func (g *graphClient) send(ctx context.Context, request connectors.Request,
+	call func(connectors.Request) (*connectors.Response, error)) (*connectors.Response, error) {
+	var err error
+	if request.Credential, err = g.tokens.Credential(ctx); err != nil {
+		return nil, err
+	}
+	response, err := call(request)
+	if response != nil && response.Status == http.StatusUnauthorized {
+		if request.Credential, err = g.tokens.Replace(ctx, request.Credential); err != nil {
+			return nil, err
+		}
+		response, err = call(request)
+	}
+	if err != nil {
+		return nil, graphFailure(err, response)
+	}
+	return response, nil
 }
 
 // read is the request of an address. The token of the owner goes to Graph alone: a next page elsewhere is refused.

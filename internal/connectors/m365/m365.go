@@ -26,6 +26,9 @@ type Connector struct {
 
 	ownerMu sync.Mutex
 	owner   *core.SourceAccount // nil until it was read
+
+	foldersMu sync.Mutex
+	folders   *mailFolders // nil until they were read
 }
 
 // String names the connector and nothing it holds.
