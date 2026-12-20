@@ -9,6 +9,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"fmt"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -186,4 +187,140 @@ func (d *DB) StyleFacts(ctx context.Context) (map[int64]map[string]any, error) {
 		return err
 	})
 	return out, err
+}
+
+// StyleDecisionRow is one style row read before a validation or refusal decision.
+type StyleDecisionRow struct {
+	Line       core.StyleLine
+	ReplacesID *int64
+}
+
+// StyleForDecision reads one style row by id (`trouver` on `style_titulaire`).
+func (d *DB) StyleForDecision(ctx context.Context, id int64) (StyleDecisionRow, error) {
+	var out StyleDecisionRow
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		row, err := oneRow(ctx, c, "SELECT * FROM style_titulaire WHERE id=?", id)
+		if err != nil {
+			return err
+		}
+		if row == nil {
+			return fmt.Errorf("%w: #%d", ErrStyleNotFound, id)
+		}
+		out = StyleDecisionRow{
+			Line:       styleLineOf(row),
+			ReplacesID: intPtr(row, "remplace_id"),
+		}
+		return nil
+	})
+	return out, err
+}
+
+// StyleValidateInput is the validated write of `style validate` (`style_valider`).
+type StyleValidateInput struct {
+	Row            StyleDecisionRow
+	HasCorrections bool
+	Values         core.StyleProposalValues
+	ApprovalID     int64
+	By             string
+	Now            string
+	Translator     *core.Translator
+}
+
+// styleActiveValidatedQuery finds a standing validated row for the same scope other than the target.
+const styleActiveValidatedQuery = `SELECT * FROM style_titulaire
+	WHERE personne_id IS ? AND groupe_id IS ? AND canal_type IS ? AND canal_id IS ? AND sujet_id IS ?
+	AND statut='valide' AND valide_au IS NULL AND id<>?`
+
+// StyleValidate validates a proposed style row (`style_valider`): closes any standing validated row
+// for the same scope, either promotes the proposal in place (when no `--correct` overrides were
+// given) or closes it and inserts a new corrected validated row, and returns the resulting view.
+func (d *DB) StyleValidate(ctx context.Context, in StyleValidateInput) (StyleLineView, error) {
+	var view StyleLineView
+	line := in.Row.Line
+	err := d.tx(ctx, func(c *sql.Conn) error {
+		ancienne, err := oneRow(ctx, c, styleActiveValidatedQuery,
+			optionalInt(line.PersonID), optionalInt(line.GroupID), nullString(line.ChannelType),
+			optionalInt(line.ChannelID), optionalInt(line.TopicID), line.ID)
+		if err != nil {
+			return err
+		}
+		if ancienne != nil {
+			if _, err := d.updateTracedOnConn(ctx, c, "style_titulaire", mustInt(ancienne, "id"),
+				in.By, in.ApprovalID, Field{Name: "valide_au", Value: in.Now}); err != nil {
+				return err
+			}
+		}
+		nid := line.ID
+		if !in.HasCorrections {
+			remplace := in.Row.ReplacesID
+			if ancienne != nil {
+				aid := mustInt(ancienne, "id")
+				remplace = &aid
+			}
+			if _, err := d.updateTracedOnConn(ctx, c, "style_titulaire", line.ID, in.By, in.ApprovalID,
+				Field{Name: "statut", Value: core.StyleStatusValidated},
+				Field{Name: "source", Value: core.StyleSourceOwner},
+				Field{Name: "parole_id", Value: in.ApprovalID},
+				Field{Name: "confiance", Value: core.StyleTrustHigh},
+				Field{Name: "remplace_id", Value: optionalInt(remplace)},
+			); err != nil {
+				return err
+			}
+		} else {
+			if _, err := d.updateTracedOnConn(ctx, c, "style_titulaire", line.ID, in.By, in.ApprovalID,
+				Field{Name: "valide_au", Value: in.Now}); err != nil {
+				return err
+			}
+			nid, err = d.insertTracedOnConn(ctx, c, "style_titulaire", in.By, in.ApprovalID, true,
+				styleValidateInsertFields(line, in.Values, in.ApprovalID, in.Now)...)
+			if err != nil {
+				return err
+			}
+		}
+		row, err := oneRow(ctx, c, styleJoinedQuery+" WHERE st.id=?", nid)
+		if err != nil {
+			return err
+		}
+		view = styleViewOf(row, in.Translator)
+		return nil
+	})
+	return view, err
+}
+
+func styleValidateInsertFields(line core.StyleLine, values core.StyleProposalValues,
+	approvalID int64, now string) []Field {
+	return []Field{
+		{Name: "personne_id", Value: optionalInt(line.PersonID)},
+		{Name: "groupe_id", Value: optionalInt(line.GroupID)},
+		{Name: "canal_type", Value: nullString(line.ChannelType)},
+		{Name: "canal_id", Value: optionalInt(line.ChannelID)},
+		{Name: "sujet_id", Value: optionalInt(line.TopicID)},
+		{Name: "tutoiement", Value: values.AddressForm},
+		{Name: "registre", Value: values.Register},
+		{Name: "longueur", Value: values.Length},
+		{Name: "emojis", Value: values.Emojis},
+		{Name: "ouverture", Value: nullStringPtr(values.Opening)},
+		{Name: "cloture", Value: nullStringPtr(values.Closing)},
+		{Name: "langue", Value: nullStringPtr(values.Language)},
+		{Name: "notes", Value: nullStringPtr(values.Notes)},
+		{Name: "exemples", Value: nullStringPtr(values.Examples)},
+		{Name: "confiance", Value: values.Trust},
+		{Name: "source", Value: core.StyleSourceOwner},
+		{Name: "statut", Value: core.StyleStatusValidated},
+		{Name: "parole_id", Value: approvalID},
+		{Name: "valide_du", Value: now},
+		{Name: "remplace_id", Value: line.ID},
+	}
+}
+
+// StyleRefuse marks a style line refused and closes it (`style_refuser`), tracing every changed column.
+func (d *DB) StyleRefuse(ctx context.Context, id, approvalID int64, by, now string) error {
+	return d.tx(ctx, func(c *sql.Conn) error {
+		_, err := d.updateTracedOnConn(ctx, c, "style_titulaire", id, by, approvalID,
+			Field{Name: "statut", Value: core.StyleStatusRefused},
+			Field{Name: "parole_id", Value: approvalID},
+			Field{Name: "valide_au", Value: now},
+		)
+		return err
+	})
 }

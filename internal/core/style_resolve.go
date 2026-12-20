@@ -125,12 +125,13 @@ type StyleFieldSources struct {
 // StyleResolution is the answer of a resolution: the merged style, the contributing lines, the
 // explanation, and whether the owner validated it.
 type StyleResolution struct {
-	Style        StyleValues       `json:"style"`
-	UsedLines    []int64           `json:"used_lines"`
-	Explanation  []string          `json:"explanation"`
-	Validation   string            `json:"validation"`
-	SourceFields StyleFieldSources `json:"source_fields"`
-	Reach        string            `json:"reach"`
+	Style            StyleValues       `json:"style"`
+	UsedLines        []int64           `json:"used_lines"`
+	Explanation      []string          `json:"explanation"`
+	Validation       string            `json:"validation"`
+	SourceFields     StyleFieldSources `json:"source_fields"`
+	SourceFieldOrder []string          `json:"-"`
+	Reach            string            `json:"reach"`
 }
 
 // ParseStyleExamples reads the examples of a line (`lire_exemples`): a list as-is, a JSON text parsed
@@ -383,6 +384,7 @@ func ResolveStyle(lines []StyleLine, context StyleContext, tr *Translator) Style
 	})
 	style := EmptyStyle()
 	sources := StyleFieldSources{}
+	sourceOrder := []string{}
 	contributing := map[int64]StyleLine{}
 	for _, line := range retained {
 		taken := []string{}
@@ -394,6 +396,7 @@ func ResolveStyle(lines []StyleLine, context StyleContext, tr *Translator) Style
 			styleSetField(&style, line, field)
 			id := line.ID
 			*slot = &id
+			sourceOrder = append(sourceOrder, field)
 			taken = append(taken, field)
 		}
 		if len(taken) > 0 {
@@ -464,6 +467,6 @@ func ResolveStyle(lines []StyleLine, context StyleContext, tr *Translator) Style
 	}
 	return StyleResolution{
 		Style: style, UsedLines: used, Explanation: explanation,
-		Validation: validation, SourceFields: sources, Reach: reach,
+		Validation: validation, SourceFields: sources, SourceFieldOrder: sourceOrder, Reach: reach,
 	}
 }
