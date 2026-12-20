@@ -276,3 +276,90 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  build-go-binaries:
+    name: Build Static Go Binaries (dry-run)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      GOTOOLCHAIN: local
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Show Go toolchain
+        run: go version
+
+      - name: Build all 5 static Go binaries
+        env:
+          TAG_INPUT: ${{ inputs.tag }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION="$GITHUB_REF_NAME"
+          elif [[ -n "$TAG_INPUT" ]]; then
+            VERSION="$TAG_INPUT"
+          else
+            VERSION="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          fi
+          VERSION="${VERSION#v}"
+          mkdir -p go-dist
+          for target in \
+            "linux amd64 visum-linux-x86_64" \
+            "linux arm64 visum-linux-arm64" \
+            "darwin arm64 visum-macos-arm64" \
+            "darwin amd64 visum-macos-x86_64" \
+            "windows amd64 visum-windows-x86_64.exe"
+          do
+            read -r goos goarch artifact <<< "$target"
+            echo "Building ${artifact} (${goos}/${goarch}) version=${VERSION}"
+            GOOS="$goos" GOARCH="$goarch" go build -trimpath \
+              -ldflags "-s -w -X main.version=${VERSION}" \
+              -o "go-dist/${artifact}" ./cmd/visum
+          done
+          (cd go-dist && LC_ALL=C sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Upload static Go binary artifacts (dry-run)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: go-dist-binaries
+          path: go-dist/*
+
+  smoke-test-go-binaries:
+    name: Smoke-test Static Go Binaries (${{ matrix.artifact }})
+    if: github.event_name == 'workflow_dispatch'
+    needs: build-go-binaries
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact: visum-linux-x86_64
+            ext: ""
+          - os: macos-latest
+            artifact: visum-macos-arm64
+            ext: ""
+          - os: windows-latest
+            artifact: visum-windows-x86_64
+            ext: ".exe"
+    steps:
+      - name: Download static Go binaries
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: go-dist-binaries
+          path: go-dist
+
+      - name: Smoke-test native Go binary (no Python setup)
+        shell: bash
+        run: |
+          BIN="go-dist/${{ matrix.artifact }}${{ matrix.ext }}"
+          if [ "${RUNNER_OS:-}" != "Windows" ]; then
+            chmod +x "$BIN"
+          fi
+          "$BIN" --version
+          "$BIN" --help > /dev/null
+          "$BIN" --db "${RUNNER_TEMP:-/tmp}/visum-go-smoke.db" --json state > /dev/null

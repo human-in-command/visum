@@ -19,8 +19,9 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// version is the one of the Python package, which this binary is released with (pyproject.toml).
-const version = "0.22.0rc1"
+// version is the one of the Python package, which this binary is released with (pyproject.toml),
+// or injected at build time via -ldflags "-X main.version=...".
+var version = "0.22.0rc1"
 
 // The exit codes of the CLI contract, and the one of a message that could not be written.
 const (
