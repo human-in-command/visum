@@ -75,8 +75,6 @@ DELEGATED_COMMANDS = {
     ("mail", "refetch-bodies"),
     ("mail", "reply"),
     ("mail", "forward"),
-    # preflight: open core+chat+mail is native Go (#471 PR 1/2); agenda stays with Python until PR 3
-    ("preflight", "open"),
     # proposal: drop is a write
     ("proposal", "drop"),
     # style: refuse and validate stay with Python (owner approval); import and seed are native Go (#445)
@@ -89,9 +87,7 @@ DELEGATED_COMMANDS = {
 # Delegated commands ported piece by piece: Go serves some of their cases and hands the others to
 # Python. They stay in ``DELEGATED_COMMANDS`` until the last case is native, yet their native cases
 # already have enabled scenarios. Both entries go together.
-PARTLY_NATIVE_COMMANDS = {
-    ("preflight", "open"),
-}
+PARTLY_NATIVE_COMMANDS = set()
 
 
 def is_command_delegated(mots, native_objects):

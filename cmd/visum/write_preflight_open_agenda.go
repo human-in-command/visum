@@ -1,0 +1,453 @@
+// Calendar opening for `preflight open --action agenda` (ported from `services_agenda.preparer_ouverture`,
+// `trouver_evenement`, `resoudre_invites`, and `analyse_action` of `assistant/services_agenda.py`).
+// Event lookup, option validation, and connector routing run strictly read-only first so any call requiring an
+// on-demand remote calendar read from a connector absent from Go's registry (m365, gmail) delegates cleanly to
+// Python before anything is written to SQLite.
+package main
+
+import (
+	"context"
+	"slices"
+	"strings"
+
+	"github.com/human-in-command/visum/internal/connectors/demo"
+	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/store"
+)
+
+type agendaOpenPlan struct {
+	operation      string
+	answer         string
+	event          *core.AgendaEvent
+	fields         core.CalendarFields
+	modifyFlags    *core.CalendarFields
+	isMeeting      bool
+	invitees       []core.CalendarInvitee
+	inviteeDetails map[string]core.MailRecipientDetail
+	ownerDomains   []string
+	outside        []core.CalendarInvitee
+	provider       string
+	accountCfg     *core.Compte
+	spaces         core.SpaceAccounts
+	needsReread    bool
+	needsDelegate  bool
+	warnings       []string
+}
+
+type agendaOpenOutcome struct {
+	channel  *store.PreflightChannelFull
+	prepared core.AgendaOpenPrepared
+	warnings []string
+}
+
+func planAgendaOpen(ctx context.Context, native nativeRead, v *leafValues) (agendaOpenPlan, error) {
+	tr := native.rt.tr
+	op := v.choice("operation")
+	if !slices.Contains(core.CalendarOperations, op) {
+		ops := make([]string, len(core.CalendarOperations))
+		for i, o := range core.CalendarOperations {
+			ops[i] = tr.Value(o)
+		}
+		return agendaOpenPlan{}, &core.AppError{Reason: tr.T("msg.services_agenda.operation_required",
+			core.StringParam("operations", strings.Join(ops, "|")))}
+	}
+	ans := v.choice("reponse") //nolint:misspell // internal dest name
+	if op == core.CalendarReply && !slices.Contains(core.CalendarAnswers, ans) {
+		answers := make([]string, len(core.CalendarAnswers))
+		for i, a := range core.CalendarAnswers {
+			answers[i] = tr.Value(a)
+		}
+		return agendaOpenPlan{}, &core.AppError{Reason: tr.T("msg.services_agenda.reply_requires_answer",
+			core.StringParam("answers", strings.Join(answers, "|")))}
+	}
+	if err := validateAgendaOperationOptions(v, op, tr); err != nil {
+		return agendaOpenPlan{}, err
+	}
+	plan := agendaOpenPlan{operation: op, answer: ans, isMeeting: op == core.CalendarMeeting}
+	if op == core.CalendarMeeting {
+		if err := resolveAgendaMeetingInvitees(ctx, native, v, &plan); err != nil {
+			return agendaOpenPlan{}, err
+		}
+	} else if op != core.CalendarCreate {
+		if err := lookupAgendaEventReadOnly(ctx, native, v, &plan); err != nil {
+			return agendaOpenPlan{}, err
+		}
+		if plan.needsDelegate {
+			return plan, nil
+		}
+	}
+	if err := parseAgendaOpenFields(v, native, op, &plan); err != nil {
+		return agendaOpenPlan{}, err
+	}
+	if err := routeAgendaAccount(ctx, native, v, &plan); err != nil {
+		return agendaOpenPlan{}, err
+	}
+	return plan, nil
+}
+
+func validateAgendaOperationOptions(v *leafValues, op string, tr *core.Translator) error {
+	hasInvite := len(v.all("invite")) > 0
+	hasOptional := len(v.all("facultatif")) > 0 //nolint:misspell // internal dest name
+	hasNoTeams := v.flag("sans_teams")
+	if op != core.CalendarCreate && op != core.CalendarMeeting && (hasInvite || hasOptional || hasNoTeams) {
+		return &core.AppError{Reason: tr.T("msg.services_agenda.invitee_options_meeting_only")}
+	}
+	if op == core.CalendarCreate || op == core.CalendarMeeting {
+		if strings.TrimSpace(v.text("evenement")) != "" { //nolint:misspell // internal dest name
+			return &core.AppError{Reason: tr.T("msg.services_agenda.no_event_for_new",
+				core.StringParam("operation", tr.Value(op)))}
+		}
+		if op == core.CalendarCreate && (hasInvite || hasOptional) {
+			return &core.AppError{Reason: tr.T("msg.services_agenda.create_no_invitee")}
+		}
+		if op == core.CalendarMeeting {
+			if strings.TrimSpace(v.text("journee")) != "" { //nolint:misspell // internal dest name
+				return &core.AppError{Reason: tr.T("msg.services_agenda.block_only_option_pf",
+					core.StringParam("option", tr.Name(core.CategoryOptions, "--journee")))} //nolint:misspell // internal option key
+			}
+			if v.flag("prive") { //nolint:misspell // internal dest name
+				return &core.AppError{Reason: tr.T("msg.services_agenda.block_only_option_pf",
+					core.StringParam("option", tr.Name(core.CategoryOptions, "--prive")))} //nolint:misspell // internal option key
+			}
+		}
+		return nil
+	}
+	if strings.TrimSpace(v.text("evenement")) == "" { //nolint:misspell // internal dest name
+		return &core.AppError{Reason: tr.T("msg.services_agenda.event_required")}
+	}
+	return nil
+}
+
+func resolveAgendaMeetingInvitees(ctx context.Context, native nativeRead, v *leafValues, plan *agendaOpenPlan) error {
+	tr := native.rt.tr
+	details := map[string]core.MailRecipientDetail{}
+	var required, optional []string
+	for _, group := range []struct {
+		dest string
+		out  *[]string
+	}{{"invite", &required}, {"facultatif", &optional}} { //nolint:misspell // internal dest name
+		for _, ref := range v.all(group.dest) {
+			rec, err := native.db.ResolveMailRecipient(ctx, ref, tr)
+			if err != nil {
+				return err
+			}
+			details[rec.Address] = rec
+			*group.out = append(*group.out, rec.Address)
+		}
+	}
+	ownerAddrs, err := native.db.AgendaOwnerAddresses(ctx)
+	if err != nil {
+		return err
+	}
+	resolved := core.ResolveInvitees(required, optional, ownerAddrs, tr)
+	if len(resolved.Errors) > 0 {
+		return &core.AppError{Reason: tr.T("msg.services_agenda.invitees_errors",
+			core.StringParam("errors", strings.Join(resolved.Errors, tr.ListSeparator())))}
+	}
+	plan.warnings = append(plan.warnings, resolved.Removed...)
+	if len(ownerAddrs) == 0 {
+		plan.warnings = append(plan.warnings, tr.T("msg.services_agenda.owner_address_unknown"))
+	}
+	domains := core.DomainsOf(ownerAddrs)
+	plan.invitees = resolved.Invitees
+	plan.inviteeDetails = details
+	plan.ownerDomains = domains
+	plan.outside = core.InviteesOutside(resolved.Invitees, domains)
+	return nil
+}
+
+func lookupAgendaEventReadOnly(ctx context.Context, native nativeRead, v *leafValues, plan *agendaOpenPlan) error {
+	tr := native.rt.tr
+	ref := strings.TrimSpace(v.text("evenement")) //nolint:misspell // internal dest name
+	ev, err := native.db.FindAgendaEventByRef(ctx, ref, tr)
+	if err != nil {
+		return err
+	}
+	plan.event = ev
+	now := nowISO(native)
+	if !core.NeedsAgendaReread(ev, now, core.AgendaCollectionDays, core.AgendaReadValidityMinutes, native.rt.loc) {
+		return nil
+	}
+	plan.needsReread = true
+	prov, err := agendaRereadProvider(ctx, native, ev)
+	if err != nil {
+		return err
+	}
+	// Connectors in Go's registry (demo, imap, whatsapp, gmessages, smsgateway) do not implement calendar event reads.
+	// Connectors outside Go's registry (m365, gmail) may read events on demand and delegate cleanly to Python.
+	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
+	if err != nil {
+		return err
+	}
+	if trial != "1" && !slices.Contains(routedConnectors, prov) && prov != demo.Name {
+		plan.needsDelegate = true
+		return nil
+	}
+	capLabel := tr.TOr("label.capacite.lire_evenement", tr.T("label.capacite.defaut")) //nolint:misspell // catalogue keys
+	missing := tr.T("msg.registre.capability_missing",
+		core.StringParam("connector", prov), core.StringParam("capability", capLabel))
+	if ev == nil {
+		return &core.AppError{Code: core.CodeExternal, Reason: missing}
+	}
+	plan.warnings = append(plan.warnings, tr.T("msg.services_agenda.stale_row_used", core.StringParam("detail", missing)))
+	return nil
+}
+
+func agendaRereadProvider(ctx context.Context, native nativeRead, ev *core.AgendaEvent) (string, error) {
+	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
+	if err != nil {
+		return "", err
+	}
+	if trial == "1" {
+		return demo.Name, nil
+	}
+	if ev != nil && ev.ChannelID != nil {
+		ch, err := native.db.PreflightChannelFullOf(ctx, *ev.ChannelID)
+		if err != nil {
+			return "", err
+		}
+		if ch != nil && ch.System != "" {
+			return ch.System, nil
+		}
+	}
+	return activeSystemOf(native.conf), nil
+}
+
+func parseAgendaOpenFields(v *leafValues, native nativeRead, op string, plan *agendaOpenPlan) error {
+	tr := native.rt.tr
+	var fields core.CalendarFields
+	if raw := v.text("debut"); raw != "" { //nolint:misspell // internal dest name
+		iso, err := core.ParseAgendaTimeTranslated(raw, native.rt.loc, tr)
+		if err != nil {
+			return err
+		}
+		fields.Start = &iso
+	}
+	if raw := v.text("fin"); raw != "" {
+		iso, err := core.ParseAgendaTimeTranslated(raw, native.rt.loc, tr)
+		if err != nil {
+			return err
+		}
+		fields.End = &iso
+	}
+	if raw := v.text("montre_comme"); raw != "" { //nolint:misspell // internal dest name
+		s := raw
+		fields.ShownAs = &s
+	}
+	if rawDay := v.text("journee"); rawDay != "" { //nolint:misspell // internal dest name
+		if fields.Start != nil || fields.End != nil {
+			return &core.AppError{Reason: tr.T("msg.services_agenda.day_replaces_times_short")}
+		}
+		s, e, err := core.DayWindowTranslated(rawDay, native.rt.loc, 366, tr)
+		if err != nil {
+			return err
+		}
+		allDay := true
+		fields.Start, fields.End, fields.AllDay = &s, &e, &allDay
+	}
+	if v.flag("prive") { //nolint:misspell // internal dest name
+		priv := true
+		fields.Private = &priv
+	}
+	if cal := strings.TrimSpace(v.text("agenda")); cal != "" {
+		fields.Calendar = &cal
+	}
+	if op == core.CalendarModify {
+		flags := core.AgendaModifyTimeFlags(v.text("champs")) //nolint:misspell // internal dest name
+		plan.modifyFlags = &flags
+	}
+	if plan.isMeeting {
+		teams := !v.flag("sans_teams")
+		fields.Teams = &teams
+		fields.Invitees = plan.invitees
+	}
+	plan.fields = fields
+	return nil
+}
+
+func routeAgendaAccount(ctx context.Context, native nativeRead, v *leafValues, plan *agendaOpenPlan) error {
+	tr := native.rt.tr
+	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
+	if err != nil {
+		return err
+	}
+	var spaces core.SpaceAccounts
+	if native.conf != nil {
+		if sp, serr := core.ReadSpaces(native.conf); serr == nil {
+			spaces = sp
+		}
+	}
+	plan.spaces = spaces
+	bySlug := map[string]core.Espace{}
+	for _, e := range spaces.Spaces {
+		bySlug[e.Slug] = e
+	}
+	reqAcc := strings.TrimSpace(v.text("compte"))      //nolint:misspell // internal dest name
+	reqConn := strings.TrimSpace(v.text("connecteur")) //nolint:misspell // internal dest name
+	reqSpace := strings.TrimSpace(v.text("espace"))    //nolint:misspell // internal dest name
+	if reqAcc != "" || reqConn != "" {
+		return routeAgendaExplicitAccount(spaces.Accounts, bySlug, reqSpace, reqAcc, reqConn, plan, tr)
+	}
+	if plan.event != nil {
+		if matched, err := routeAgendaFromEvent(ctx, native, spaces.Accounts, plan.event, plan); err != nil || matched {
+			return err
+		}
+	}
+	if reqSpace != "" && native.conf != nil {
+		filt := core.FilterAccounts(spaces.Accounts, bySlug, core.AccountFilter{Space: reqSpace}, true)
+		if len(filt) == 0 {
+			return &core.AppError{Code: "introuvable", Reason: tr.T("msg.connecteurs.no_active_account_matches")} //nolint:misspell // internal error code
+		}
+		acc := filt[0]
+		plan.provider, plan.accountCfg = acc.Provider, &acc
+		return nil
+	}
+	if active := core.FilterAccounts(spaces.Accounts, bySlug, core.AccountFilter{}, true); len(active) > 0 {
+		acc := active[0]
+		plan.provider, plan.accountCfg = acc.Provider, &acc
+		return nil
+	}
+	if trial == "1" {
+		plan.provider = demo.Name
+	} else {
+		plan.provider = activeSystemOf(native.conf)
+	}
+	return nil
+}
+
+func routeAgendaExplicitAccount(accounts []core.Compte, bySlug map[string]core.Espace,
+	reqSpace, reqAcc, reqConn string, plan *agendaOpenPlan, tr *core.Translator) error {
+	filt := core.FilterAccounts(accounts, bySlug, core.AccountFilter{
+		Space: reqSpace, Account: reqAcc, Connector: reqConn,
+	}, false)
+	if len(filt) == 1 {
+		acc := filt[0]
+		plan.provider, plan.accountCfg = acc.Provider, &acc
+		return nil
+	}
+	if len(filt) > 1 {
+		slugs := make([]string, len(filt))
+		for i, a := range filt {
+			slugs[i] = a.Slug
+		}
+		return &core.AppError{Code: "reference_ambigue",
+			Reason: tr.T("msg.connecteurs.several_accounts_match", core.StringParam("accounts", strings.Join(slugs, ", ")))}
+	}
+	if reqAcc != "" {
+		plan.provider = reqAcc
+	} else {
+		plan.provider = reqConn
+	}
+	return nil
+}
+
+func routeAgendaFromEvent(ctx context.Context, native nativeRead, accounts []core.Compte,
+	ev *core.AgendaEvent, plan *agendaOpenPlan) (bool, error) {
+	if ev.AccountID != nil {
+		slug, prov, found, err := native.db.AccountOfID(ctx, *ev.AccountID)
+		if err != nil {
+			return false, err
+		}
+		if found {
+			plan.provider = prov
+			plan.accountCfg = core.AccountFor(accounts, prov, slug)
+			return true, nil
+		}
+	}
+	if ev.ChannelID != nil {
+		ch, err := native.db.PreflightChannelFullOf(ctx, *ev.ChannelID)
+		if err != nil {
+			return false, err
+		}
+		if ch != nil && ch.System != "" {
+			plan.provider = ch.System
+			if ch.AccountID != nil {
+				if slug, prov, found, err := native.db.AccountOfID(ctx, *ch.AccountID); err == nil && found {
+					plan.accountCfg = core.AccountFor(accounts, prov, slug)
+				}
+			}
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func executeAgendaOpen(ctx context.Context, native nativeRead, plan agendaOpenPlan) (agendaOpenOutcome, error) {
+	tr := native.rt.tr
+	now := nowISO(native)
+	data, err := native.db.AgendaAnalysisData(ctx, plan.event, plan.invitees, plan.inviteeDetails, now, native.rt.loc, tr)
+	if err != nil {
+		return agendaOpenOutcome{}, err
+	}
+	var decision *core.AgendaDecision
+	if plan.event != nil {
+		decision = core.CurrentAgendaDecision(*plan.event, data.Decisions)
+	}
+	commFields := plan.fields
+	if plan.modifyFlags != nil {
+		commFields = *plan.modifyFlags
+	}
+	if plan.isMeeting {
+		commFields.Invitees = plan.invitees
+	}
+	write := core.CalendarWrite{Operation: plan.operation, Answer: plan.answer, Fields: commFields}
+	commitment := core.CalendarCommitmentOf(write, decision, plan.event, tr)
+	committed, lifted, err := core.AgendaActionConflicts(plan.operation, plan.answer, plan.event, plan.fields,
+		data.AllEvents, data.LinkedPairs, native.rt.loc)
+	if err != nil {
+		return agendaOpenOutcome{}, err
+	}
+	alertFields := plan.fields
+	if !plan.isMeeting {
+		defaultTeams := true
+		alertFields.Teams = &defaultTeams
+	}
+	alertWrite := core.CalendarWrite{Operation: plan.operation, Answer: plan.answer, Fields: alertFields}
+	alerts, toAsk := core.CalendarAlerts(core.CalendarContext{
+		Write: alertWrite, Event: plan.event, Attendees: data.Attendees,
+		Committed: committed, Lifted: lifted, Decision: decision, Commitment: commitment,
+		LinkedBlock: data.LinkedBlock, LinkedInvitations: data.LinkedInvitations, Outside: plan.outside,
+	}, native.rt.loc, tr)
+
+	ch, err := resolveAgendaTargetChannel(ctx, native, plan)
+	if err != nil {
+		return agendaOpenOutcome{}, err
+	}
+	prep := core.AgendaOpenPrepared{
+		Operation: plan.operation, Answer: plan.answer, Event: plan.event, Fields: plan.fields,
+		IsMeeting: plan.isMeeting, Invitees: plan.invitees, InviteeDetails: plan.inviteeDetails,
+		OwnerDomains: plan.ownerDomains, Outside: plan.outside, Attendees: data.Attendees,
+		Decision: decision, Commitment: commitment, Committed: committed, Lifted: lifted,
+		LinkedBlock: data.LinkedBlock, Alerts: alerts, ToAsk: toAsk,
+		ModePIDs:          core.AgendaModePIDs(data.Attendees),
+		DefaultRecipients: core.AgendaDefaultRecipients(data.Attendees, data.OwnerPersonIDs),
+	}
+	return agendaOpenOutcome{channel: ch, prepared: prep, warnings: plan.warnings}, nil
+}
+
+func resolveAgendaTargetChannel(ctx context.Context, native nativeRead, plan agendaOpenPlan) (*store.PreflightChannelFull, error) {
+	if plan.event != nil && plan.event.ChannelID != nil {
+		ch, err := native.db.PreflightChannelFullOf(ctx, *plan.event.ChannelID)
+		if err != nil {
+			return nil, err
+		}
+		if ch != nil {
+			return ch, nil
+		}
+	}
+	var cptID, espID *int64
+	if plan.event != nil {
+		cptID, espID = plan.event.AccountID, plan.event.SpaceID
+	}
+	if cptID == nil && plan.accountCfg != nil {
+		synced, err := native.db.SyncSpaceAccounts(ctx, plan.spaces)
+		if err != nil {
+			return nil, err
+		}
+		if row, ok := synced.Accounts[plan.accountCfg.Slug]; ok {
+			aid, eid := row.AccountID, row.SpaceID
+			cptID, espID = &aid, &eid
+		}
+	}
+	return native.db.EnsureAgendaChannel(ctx, plan.provider, cptID, espID)
+}
