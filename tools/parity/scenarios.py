@@ -291,7 +291,44 @@ _READS_WITHOUT_SCENARIO = (
              note="native Go: every mandate, closed ones included, read only (no `mandate show` verb exists)")
 )
 
-SCENARIOS = _EPIC_0 + _EPIC_1 + _STATE + _EPIC_2 + _READS + _EPIC_2_READS_2 + _READS_WITHOUT_SCENARIO
+# Issue #458: the remaining 11 native Go read-only commands without a parity scenario.
+_EPIC_2_READS_3 = (
+    Scenario("repo-show-v41_populated", 2, True, ("--json", "repo", "show", "Fixture/Repo-Example"),
+             fixture="v41_populated", expect_exit=0,
+             note="native Go (#402): repository card with its topics and routing status"),
+    Scenario("case-show-1-v41_populated", 2, True, ("--json", "case", "show", "1"),
+             fixture="v41_populated", expect_exit=0,
+             note="native Go (#401): case card with its topic, states, people, links and messages"),
+    Scenario("group-show-fx-delivery-v41_populated", 2, True, ("--json", "group", "show", "fx-delivery"),
+             fixture="v41_populated", expect_exit=0,
+             note="native Go (#401): group card with its members, mandates, rules and trace"),
+    Scenario("person-search-camille-v41_populated", 2, True, ("--json", "person", "search", "camille"),
+             fixture="v41_populated", expect_exit=0,
+             note="native Go (#401): person search hits with score and trust"),
+    Scenario("person-identities-v41_populated", 2, True, ("--json", "person", "identities"),
+             fixture="v41_populated", expect_exit=0,
+             note="native Go (#401): all stored person identities and by-name count"),
+    Scenario("person-show-camille-dupont-v41_populated", 2, True, ("--json", "person", "show", "camille-dupont"),
+             fixture="v41_populated", expect_exit=0,
+             note="native Go (#401): full person card with aliases, identities, facts and trust history"),
+    Scenario("preflight-show-pf-2-v41_populated", 2, True, ("--json", "preflight", "show", "PF-2"),
+             fixture="v41_populated", expect_exit=0,
+             note="native Go (#401): confirmed pre-flight card with its hashes and rendered context"),
+    Scenario("proposal-show-1-v41_populated", 2, True, ("--json", "proposal", "show", "1"),
+             fixture="v41_populated", expect_exit=0,
+             note="native Go (#401): proposal card with its answers, sends and source message"),
+    Scenario("wakeup-pace-list-v41_populated", 2, True, ("--json", "wakeup", "pace", "list"),
+             fixture="v41_populated", expect_exit=0,
+             note="native Go (#401): active wake-up paces"),
+    Scenario("rule-show-1-v41_populated", 2, True, ("--json", "rule", "show", "1"),
+             fixture="v41_populated", expect_exit=0,
+             note="native Go (#401): rule card with its origin, ancestry and trace"),
+    Scenario("style-show-1-v41_populated", 2, True, ("--json", "style", "show", "1"),
+             fixture="v41_populated", expect_exit=0,
+             note="native Go (#401): style card with its approval, replacement chain and history"),
+)
+
+SCENARIOS = _EPIC_0 + _EPIC_1 + _STATE + _EPIC_2 + _READS + _EPIC_2_READS_2 + _READS_WITHOUT_SCENARIO + _EPIC_2_READS_3
 
 
 # Epic 3 (#408): the native Go approval gate, the rule-service writes and the backup. The configuration is absent,

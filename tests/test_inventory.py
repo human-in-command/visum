@@ -104,6 +104,10 @@ class TestInventory(unittest.TestCase):
             if not c["go_native"]:
                 self.assertFalse(c["scenario_enabled"], c["nom_en"])
 
+    def test_every_go_native_command_has_an_enabled_scenario(self):
+        missing = [c["nom_en"] for c in self.data if c["go_native"] and not c["scenario_enabled"]]
+        self.assertEqual(missing, [], "Go native commands without an enabled parity scenario")
+
     def test_report_renders_totals_and_native_without_section(self):
         out = io.StringIO()
         inventory.main(out=out)
