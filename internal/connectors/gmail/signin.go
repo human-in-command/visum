@@ -148,8 +148,8 @@ func waitCallbackResult(
 			if strings.Contains(line, "code=") || strings.Contains(line, "error=") {
 				return strings.TrimSpace(line), nil
 			}
-		case <-timedOut:
-			if ctx.Err() != nil {
+		case waitErr := <-timedOut:
+			if ctx.Err() != nil || waitErr != nil {
 				return "", signInCanceledError(ctx)
 			}
 			return "", authFailure(env.Translator.M("msg.gmail_connexion.timeout"))
