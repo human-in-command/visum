@@ -638,6 +638,20 @@ _EPIC_3 = (
              "native Go (#455): the outcome is required", fixture="fresh", seed=(), schema=False),
     _resolve("delivery-resolve-bad-outcome-fresh", ("delivery", "resolve", "50", "--outcome", "maybe"), 2,
              "native Go (#455): an outcome outside sent/not_sent is a usage error", fixture="fresh", seed=(), schema=False),
+    # Issue #468, PR 1: native Go `collection seed`. The seed pass stores the existing items as closed, with no
+    # wake-up and no conversation loop; its report holds counts and ids only, so nothing moves with the wall clock.
+    # A call whose accounts depend on a connector not ported (m365, gmail) is handed to Python before anything is
+    # written; the trial database answers natively with the demo connector.
+    _collection("collection-seed-dry-run-demo", ("seed", "--dry-run"), "demo", 0,
+                "native Go (#468 PR 1): dry run of the initial pass on the trial database, nothing written"),
+    _collection("collection-seed-demo", ("seed",), "demo", 0,
+                "native Go (#468 PR 1): the initial pass on the trial database, everything stored as closed"),
+    _collection("collection-seed-no-account-demo", ("seed", "--account", "nobody"), "demo", 0,
+                "native Go (#468 PR 1): no account matches the filters, nothing to seed"),
+    _collection("collection-seed-bad-category-demo", ("seed", "--category", "private"), "demo", 2,
+                "native Go (#468 PR 1): a category outside the closed list is a usage error"),
+    _collection("collection-seed-m365-v41_populated", ("seed", "--dry-run"), "v41_populated", 0,
+                "native Go (#468 PR 1): the default m365 account is not ported, the whole line goes to Python"),
     *_MAIL_AND_FILE_SCENARIOS,
     # Issue #455: native Go `proposal decide`. The configuration is absent, so the approval is declared (`verify =
     # none`): the approval-to-question links (before the question, other thread, used twice) cannot arise there and are

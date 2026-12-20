@@ -21,7 +21,7 @@ func collectReport(result store.PassReport) core.OrderedObject {
 		fld("reveils", collectWakeupLines(result.Wakeups)),                   //nolint:misspell // internal key, translated at the boundary
 		fld("reportes", collectPostponed(result.Postponed)),                  //nolint:misspell // internal key, translated at the boundary
 		fld("mode", core.StringValue(result.Mode)),
-		fld("amorcage", core.BoolValue(false)), //nolint:misspell // internal key, translated at the boundary
+		fld("amorcage", core.BoolValue(result.Seed)), //nolint:misspell // internal key, translated at the boundary
 	)
 	if result.Error != "" {
 		report.Set("erreur", core.StringValue(result.Error)) //nolint:misspell // internal key, translated at the boundary

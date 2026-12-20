@@ -1,6 +1,7 @@
 // The native `visum collection` commands: `collection state` (from `cmd_etat` of
-// `services_collecte.py`) and `collection backfill-accounts` (from `comptes_reprendre` of
-// `services_comptes.py`). `collection seed` and `collection history` stay delegated to Python.
+// `services_collecte.py`), `collection backfill-accounts` (from `comptes_reprendre` of
+// `services_comptes.py`) and `collection seed` (from `cmd_amorcer` of `services_collecte.py`,
+// collection_seed.go). `collection history` stays delegated to Python.
 package main
 
 import (
@@ -14,8 +15,8 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// runCollection answers the `collection` group: the two native verbs, and the hand-over of the
-// seeded and historical backfills to Python.
+// runCollection answers the `collection` group: the three native verbs, and the hand-over of the
+// historical backfill to Python.
 func runCollection(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	return runGroup(argv, req, prog0, stdout, stderr, collectionGroupDecl())
 }
@@ -43,7 +44,15 @@ func collectionGroupDecl() groupDecl {
 		},
 		"seed": {
 			internal: "collecte amorcer", //nolint:misspell // internal command name, translated at the boundary
-			decl:     commandDecl{},
+			decl: commandDecl{options: []optDecl{
+				{flag: "--dry-run", dest: "a_sec", kind: optFlag},                                                    //nolint:misspell // internal dest name
+				{flag: "--space", dest: "espace", kind: optText},                                                     //nolint:misspell // internal dest name
+				{flag: "--category", dest: "categorie", kind: optChoice, choices: []string{"perso", "pro", "autre"}}, //nolint:misspell // internal dest name and stored category values, shared with Python
+				{flag: "--account", dest: "compte", kind: optText},                                                   //nolint:misspell // internal dest name
+				{flag: "--tool", dest: "outil", kind: optText},                                                       //nolint:misspell // internal dest name
+				{flag: "--connector", dest: "connecteur", kind: optText},                                             //nolint:misspell // internal dest name
+			}},
+			native: collectionSeedVerb,
 		},
 		"history": {
 			internal: "collecte historique", //nolint:misspell // internal command name, translated at the boundary
