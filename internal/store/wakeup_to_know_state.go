@@ -25,12 +25,14 @@ func toKnowStateOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, op
 	spaceUncertain bool, tr *core.Translator) (core.OrderedObject, error) {
 	state := core.NewOrderedObject()
 	if sit.Channel != nil {
-		answered, err := stateAnsweredOnConn(ctx, c, sit, opts, tr)
-		if err != nil {
-			return state, err
-		}
-		if answered != nil {
-			state.Set("deja_repondu", *answered)
+		if sit.Message != nil { // `if m and canal`: without a message, nothing can have answered it
+			answered, err := stateAnsweredOnConn(ctx, c, sit, opts, tr)
+			if err != nil {
+				return state, err
+			}
+			if answered != nil {
+				state.Set("deja_repondu", *answered)
+			}
 		}
 		key, draft, err := stateDraftOnConn(ctx, c, sit, opts, tr)
 		if err != nil {
