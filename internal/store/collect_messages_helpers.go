@@ -61,14 +61,18 @@ func (b *ingestBatch) moveMail(ctx context.Context, c *sql.Conn, messageID int64
 	if _, err := linkOnConn(ctx, c, "message", messageID, rowString(before, "systeme"), "message_id", m.Ref, ""); err != nil {
 		return err
 	}
-	if err := b.updateMovedAttachments(ctx, c, messageID, messageIngestFiles(m)); err != nil {
+	if err := b.db.updateMovedAttachmentsOnConn(ctx, c, messageID, messageIngestFiles(m)); err != nil {
 		return err
 	}
 	return b.db.AddStateOnConn(ctx, c, "message_statut", messageID, rowString(before, "statut"),
 		"code", b.tr.T("msg.collecte.graph_id_updated"), 0, b.now)
 }
 
-func (b *ingestBatch) updateMovedAttachments(ctx context.Context, c *sql.Conn,
+// updateMovedAttachmentsOnConn retargets the stored attachment rows of one message to the fresh
+// listing of a moved mail (`collecte._maj_pieces_deplacees`): by remote ref first, then by name
+// among the rows no fresh ref claims. A fresh row with no stored match is inserted; a stored row
+// without a match stays (a partial listing must not lose what is known).
+func (d *DB) updateMovedAttachmentsOnConn(ctx context.Context, c *sql.Conn,
 	messageID int64, fresh []core.IngestFile) error {
 	rows, err := rowMap(ctx, c, "SELECT id, ref_piece, nom FROM piece WHERE message_id=?", messageID)
 	if err != nil {
@@ -88,7 +92,7 @@ func (b *ingestBatch) updateMovedAttachments(ctx context.Context, c *sql.Conn,
 			if kind == "" {
 				kind = core.AttachmentKindFile
 			}
-			if _, err := b.db.insertOnConn(ctx, c, "piece", "code", 0, false,
+			if _, err := d.insertOnConn(ctx, c, "piece", "code", 0, false,
 				Field{Name: "message_id", Value: messageID},
 				Field{Name: "ref_piece", Value: nullString(pair.File.ID)},
 				Field{Name: "nom", Value: nullString(pair.File.Name)},
@@ -100,7 +104,7 @@ func (b *ingestBatch) updateMovedAttachments(ctx context.Context, c *sql.Conn,
 			}
 			continue
 		}
-		if _, err := b.db.updateOnConn(ctx, c, "piece", *pair.ExistingID, "code", 0,
+		if _, err := d.updateOnConn(ctx, c, "piece", *pair.ExistingID, "code", 0,
 			Field{Name: "ref_piece", Value: nullString(pair.File.ID)}); err != nil {
 			return err
 		}

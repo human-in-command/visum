@@ -667,6 +667,20 @@ _EPIC_3 = (
     _collection("collection-seed-m365-v41_populated", ("seed", "--dry-run"), "v41_populated", 0,
                 "native Go (#468 PR 1): the default m365 account is not ported, the whole line goes to Python"),
     *_MAIL_AND_FILE_SCENARIOS,
+    # Issue #457: native Go `mail dedupe`. No fixture row carries an internet_message_id, so the
+    # listing is empty and --apply writes nothing: the grouping, movable and absorption rules are
+    # covered by the pure tests of `core.DuplicatePairs` (same prudence as `decider_mail_deplace`).
+    Scenario("mail-dedupe-dry-run-v41_populated", 3, True, ("--json", "mail", "dedupe"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0,
+             note="native Go (#457): dry run by default, nothing is written; no fixture mail "
+                  "carries an internet_message_id, so no pair is listed"),
+    Scenario("mail-dedupe-dry-run-demo", 3, True, ("--json", "mail", "dedupe"), fixture="demo",
+             check_db_schema=True, expect_exit=0,
+             note="native Go (#457): dry run on the trial database, nothing is written"),
+    Scenario("mail-dedupe-apply-v41_populated", 3, True, ("--json", "mail", "dedupe", "--apply"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0,
+             note="native Go (#457): --apply handles the movable pairs only; none here, so the "
+                  "transaction writes nothing"),
     # Issue #455: native Go `proposal decide`. The configuration is absent, so the approval is declared (`verify =
     # none`): the approval-to-question links (before the question, other thread, used twice) cannot arise there and are
     # covered by the pure tests of `core.ApprovalDecisionRefusals`. The creation instant of the answer is the wall clock.
