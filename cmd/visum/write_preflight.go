@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -82,7 +81,7 @@ func preflightConfirmVerb(native nativeRead, v *leafValues, internal string, wan
 	var source messageSource
 	var activeSystem string
 	var reactionNative bool
-	if facts.Action == core.PreflightActionMessage || facts.Action == core.PreflightActionReaction {
+	if facts.Action == core.PreflightActionMessage || facts.Action == core.PreflightActionReaction || facts.Action == core.PreflightActionMail {
 		if source, err = resolveMessageSource(ctx, native, facts); err != nil {
 			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 		}
@@ -93,17 +92,16 @@ func preflightConfirmVerb(native nativeRead, v *leafValues, internal string, wan
 		}
 	}
 	if !core.ConfirmsNatively(core.ConfirmFacts{Action: facts.Action, MailOperation: facts.MailOperation,
-		ChannelType: facts.ChannelType, Text: v.text("texte"), Seen: v.text("vu"), FromFile: v.text("fichier") != "",
-		Readable: modeOK && contextOK, SourceNative: source.Native, ReactionNative: reactionNative,
-		MailOptions: v.text("objet") != "" || len(v.all("joindre")) > 0,
-		Images:      len(v.all("inline")) > 0 || hasStoredImages(facts.Attachments)}) {
+		ChannelType: facts.ChannelType, ChannelRef: source.Channel.Ref, Text: v.text("texte"), Seen: v.text("vu"),
+		FilePath: v.text("fichier"), Readable: modeOK && contextOK, SourceNative: source.Native,
+		MailSourceNative: source.MailNative, ReactionNative: reactionNative}) {
 		return handToPython(native, v, stdout, stderr)
 	}
 	mandate, err := native.db.ActiveCommitmentMandate(ctx, mode.CommitmentMandateID)
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	if facts.Action == core.PreflightActionMessage || facts.Action == core.PreflightActionReaction {
+	if facts.Action == core.PreflightActionMessage || facts.Action == core.PreflightActionReaction || facts.Action == core.PreflightActionMail {
 		run := messageRun{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr,
 			facts: facts, mode: mode, context: stored, alerts: alerts, source: source, activeSystem: activeSystem, mandate: mandate}
 		return run.confirm()
@@ -111,11 +109,18 @@ func preflightConfirmVerb(native nativeRead, v *leafValues, internal string, wan
 	now := nowISO(native)
 	tr := native.rt.tr
 	reference := core.FormatPreflightReference(facts.ID)
+	confirmation := core.PreflightConfirmation{Reference: reference, State: facts.State, ExpiresAt: facts.ExpiresAt,
+		Action: facts.Action, Commitment: facts.Commitment, Send: mode.Send, CommitmentMandate: mandate,
+		Alerts: alerts, Now: now}
+	if refusals := core.EvaluatePreflightConfirmation(confirmation, tr); len(refusals) > 0 {
+		return writeAppFailure(native, internal, core.NewRefusals(refusals...), wantJSON, stdout, stderr)
+	}
+	agendaText, err := readConfirmText(v, tr)
+	if err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
 	bound, err := core.ConfirmAgenda(core.AgendaConfirmation{
-		PreflightConfirmation: core.PreflightConfirmation{Reference: reference, State: facts.State, ExpiresAt: facts.ExpiresAt,
-			Action: facts.Action, Commitment: facts.Commitment, Send: mode.Send, CommitmentMandate: mandate,
-			Alerts: alerts, Now: now},
-		Text: v.text("texte"), Overrides: v.all("malgre_contenu"),
+		PreflightConfirmation: confirmation, Text: agendaText, Overrides: v.all("malgre_contenu"),
 	}, tr)
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
@@ -177,10 +182,4 @@ func preflightCancelVerb(native nativeRead, v *leafValues, internal string, want
 		fld("etat", core.StringValue(core.PreflightStateCancelled)), //nolint:misspell // internal key, translated at the boundary
 	)
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
-}
-
-// hasStoredImages says whether a pre-flight holds sealed images or files: anything that is not an empty list.
-func hasStoredImages(stored string) bool {
-	trimmed := strings.TrimSpace(stored)
-	return trimmed != "" && trimmed != "[]" && trimmed != "null"
 }

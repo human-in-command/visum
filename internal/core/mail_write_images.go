@@ -20,7 +20,7 @@ var imagePlaceholderPattern = ignoreCase(`\[image:[ \t]*([^\]\n]+?)[ \t]*\]`)
 
 // imageRefusal is a refusal of the images in the body.
 func imageRefusal(tr *Translator, key string, params ...Param) Refusal {
-	return Refusal{Code: CodeInlineImageRefused, Rule: tr.T("msg.mail.rule_inline_images"), Reason: tr.T(key, params...)}
+	return Refusal{Code: CodeInlineImageRefused, RuleFirst: true, Rule: tr.T("msg.mail.rule_inline_images"), Reason: tr.T(key, params...)}
 }
 
 // ImagePlaceholders is the names of the placeholders of a text, in order, each once (`reperes`).

@@ -15,6 +15,7 @@ import (
 	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/connectors/demo"
 	"github.com/human-in-command/visum/internal/connectors/gmessages"
+	"github.com/human-in-command/visum/internal/connectors/imap"
 	"github.com/human-in-command/visum/internal/connectors/smsgateway"
 	"github.com/human-in-command/visum/internal/connectors/whatsapp"
 	"github.com/human-in-command/visum/internal/core"
@@ -25,17 +26,18 @@ import (
 var routedConnectors = []string{gmessages.Name, smsgateway.Name, whatsapp.Name}
 
 // messageSource is the channel of a message pre-flight and the connector it is read through. Native says Go answers for
-// it; when it does not, only the fact that it does not is used.
+// chats; MailNative says Go answers for mail conversations.
 type messageSource struct {
-	Native   bool
-	Channel  store.PreflightChannel
-	Provider string
-	Account  *core.Compte
+	Native     bool
+	MailNative bool
+	Channel    store.PreflightChannel
+	Provider   string
+	Account    *core.Compte
 }
 
 // resolveMessageSource says which connector reads the channel of a pre-flight, as `connecteur_du_canal` and `source`
-// choose it. Go answers for the demo connector of a trial database, and for a connector that routes by channel when the
-// account of the channel is known. Anything else is Python's.
+// choose it. Go answers for the demo connector of a trial database, for routed chat connectors when the account is
+// known, and for IMAP on mail conversations. Anything else is Python's.
 func resolveMessageSource(ctx context.Context, native nativeRead, facts store.PreflightFacts) (messageSource, error) {
 	if facts.ChannelID == nil {
 		return messageSource{}, nil
@@ -63,10 +65,13 @@ func resolveMessageSource(ctx context.Context, native nativeRead, facts store.Pr
 	switch {
 	case trial == "1" && channel.System == demo.Name:
 		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, demo.Name, native.rt.tr)
-		source.Native, source.Account = chooseErr == nil, choice.Account
+		source.Native, source.MailNative, source.Account = chooseErr == nil, chooseErr == nil, choice.Account
 	case trial != "1" && slices.Contains(routedConnectors, channel.System):
 		source.Account = core.AccountFor(spaces.Accounts, channel.System, slug)
 		source.Native = source.Account != nil
+	case trial != "1" && channel.System == imap.Name:
+		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, activeSystemOf(native.conf), native.rt.tr)
+		source.MailNative, source.Account = chooseErr == nil, choice.Account
 	}
 	return source, nil
 }
@@ -139,9 +144,9 @@ func (r *messageRun) failStore(err error) int {
 	return failUsage(r.native, r.internal, err.Error(), r.wantJSON, r.stdout, r.stderr)
 }
 
-// confirm answers `preflight confirm` of a chat message or reaction, once Go is decided to answer it. The checks
-// follow Python's order: the pre-flight, the text (or reaction), the content and size (messages), the conversation, the
-// tone (messages), the group members, then the write.
+// confirm answers `preflight confirm` of a chat message, reaction, or mail, once Go is decided to answer it. The
+// checks follow Python's order: the pre-flight, the text (or reaction), the content, mail/inline preparation and size,
+// the conversation, the tone, the group members, then the write.
 func (r *messageRun) confirm() int {
 	tr := r.native.rt.tr
 	reference := core.FormatPreflightReference(r.facts.ID)
@@ -154,11 +159,15 @@ func (r *messageRun) confirm() int {
 	if done {
 		return code
 	}
-	connector, err := openMessageConnector(r.native, r.source)
-	if err != nil {
-		return handToPython(r.native, r.v, r.stdout, r.stderr)
+	var connector core.ConnectorRead
+	if r.needsChannelConnector() {
+		var err error
+		connector, err = openMessageConnector(r.native, r.source)
+		if err != nil {
+			return handToPython(r.native, r.v, r.stdout, r.stderr)
+		}
 	}
-	content, rendering, code, done := r.checkBody(text, connector)
+	body, code, done := r.checkBodyAndFiles(text, connector)
 	if done {
 		return code
 	}
@@ -173,20 +182,50 @@ func (r *messageRun) confirm() int {
 	if done {
 		return code
 	}
-	return r.bind(text, content, rendering, tone, toneFound, members, membersConfirmed)
+	return r.bind(text, body, tone, toneFound, members, membersConfirmed)
 }
 
-// prepareText validates the message text or reaction name, returning the sealed text to bind.
+func (r *messageRun) needsChannelConnector() bool {
+	if r.facts.Action == core.PreflightActionMessage {
+		return true
+	}
+	if r.facts.Action == core.PreflightActionMail {
+		return r.source.Channel.Ref != core.NewMailChannelRef
+	}
+	return r.source.Channel.Type == core.ChannelTypeChat1a1 || r.source.Channel.Type == core.ChannelTypeGroupChat
+}
+
+// prepareText reads `--text` or `--file`, validates reaction or message/mail text, and checks unexpected mail options.
 func (r *messageRun) prepareText(reference string) (string, int, bool) {
 	tr := r.native.rt.tr
-	if r.facts.Action != core.PreflightActionReaction {
-		text, warnings, err := core.CheckMessageText(core.MessageText{Text: r.v.text("texte"), Mark: r.mode.Mark, Reference: reference}, tr)
-		if err != nil {
-			return "", r.fail(err), true
-		}
-		r.warnings = warnings
-		return text, 0, false
+	raw, err := readConfirmText(r.v, tr)
+	if err != nil {
+		return "", r.fail(err), true
 	}
+	if r.facts.Action == core.PreflightActionReaction {
+		return r.prepareReactionText(raw)
+	}
+	normalized := core.SealedText(raw)
+	if normalized == "" {
+		return "", r.fail(&core.AppError{Reason: tr.T("erreur.preflight.texte_vide")}), true
+	}
+	if err := core.CheckUnexpectedMailOptions(r.facts.Action, r.facts.MailOperation, r.v.text("objet"),
+		len(r.v.all("joindre")), len(r.v.all("inline")), tr); err != nil {
+		return "", r.fail(err), true
+	}
+	if r.facts.Action == core.PreflightActionMessage && !core.DisclaimerCertain(normalized) {
+		return "", handToPython(r.native, r.v, r.stdout, r.stderr), true
+	}
+	text, warnings, err := core.CheckMessageText(core.MessageText{Text: normalized, Mark: r.mode.Mark, Reference: reference}, tr)
+	if err != nil {
+		return "", r.fail(err), true
+	}
+	r.warnings = warnings
+	return text, 0, false
+}
+
+func (r *messageRun) prepareReactionText(raw string) (string, int, bool) {
+	tr := r.native.rt.tr
 	activeConn, err := openNamedConnector(r.native, r.activeSystem, nil)
 	if err != nil {
 		return "", handToPython(r.native, r.v, r.stdout, r.stderr), true
@@ -195,31 +234,63 @@ func (r *messageRun) prepareText(reference string) (string, int, bool) {
 	if err != nil {
 		return "", r.fail(err), true
 	}
-	reaction, err := rn.NormalizeReaction(core.SealedText(r.v.text("texte")))
+	reaction, err := rn.NormalizeReaction(core.SealedText(raw))
 	if err != nil {
 		return "", r.fail(core.ReactionTextError(err, tr)), true
 	}
 	return core.SealedReactionText(reaction, r.v.flag("retirer")), 0, false
 }
 
-// checkBody checks overrides, seen summary, and (for messages) content and rendered size.
-func (r *messageRun) checkBody(text string, connector core.ConnectorRead) (core.ContentOutcome, core.MessageRendering, int, bool) {
-	tr := r.native.rt.tr
-	if r.facts.Action != core.PreflightActionMessage {
-		if _, err := core.CheckContentOverrides(r.v.all("malgre_contenu"), tr); err != nil {
-			return core.ContentOutcome{}, core.MessageRendering{}, r.fail(err), true
-		}
-		r.context = core.WithSeenByAgent(r.context, r.v.text("vu"))
-		return core.ContentOutcome{}, core.MessageRendering{}, 0, false
-	}
-	caps := connector.Capabilities()
-	delivery := core.MessageDelivery{Mark: r.mode.Mark, MarkText: r.mode.MarkText, Plain: caps.PlainTextOnly, Limit: caps.MaxTextRunes}
-	return r.checkContent(text, delivery)
+type confirmedBody struct {
+	content       core.ContentOutcome
+	rendering     core.MessageRendering
+	chatImages    []core.InspectedAttachment
+	chatImageJSON *string
+	mail          *mailConfirmOutcome
 }
 
-// checkTone computes or reuses the tone check for message confirmations.
+// checkBodyAndFiles checks overrides, seen summary, content, mail attachments/subject, and chat inline images/size.
+func (r *messageRun) checkBodyAndFiles(text string, connector core.ConnectorRead) (confirmedBody, int, bool) {
+	tr := r.native.rt.tr
+	if r.facts.Action == core.PreflightActionReaction {
+		if _, err := core.CheckContentOverrides(r.v.all("malgre_contenu"), tr); err != nil {
+			return confirmedBody{}, r.fail(err), true
+		}
+		r.context = core.WithSeenByAgent(r.context, r.v.text("vu"))
+		return confirmedBody{}, 0, false
+	}
+	var caps core.ConnectorCapabilities
+	if connector != nil {
+		caps = connector.Capabilities()
+	}
+	content, code, done := r.checkContentOnly(text, caps.PlainTextOnly)
+	if done {
+		return confirmedBody{}, code, true
+	}
+	if r.facts.Action == core.PreflightActionMail {
+		mailOutcome, code, done := r.prepareMailConfirmation(text)
+		if done {
+			return confirmedBody{}, code, true
+		}
+		return confirmedBody{content: content, mail: mailOutcome}, 0, false
+	}
+	images, dbJSON, err := r.prepareChatInlineImages(text, caps)
+	if err != nil {
+		return confirmedBody{}, r.fail(err), true
+	}
+	delivery := core.MessageDelivery{Mark: r.mode.Mark, MarkText: r.mode.MarkText, Plain: caps.PlainTextOnly,
+		Limit: caps.MaxTextRunes, BodyImages: core.BodyImages(images)}
+	rendering := core.RenderMessage(text, delivery, tr)
+	if len(rendering.Refusals) > 0 {
+		return confirmedBody{}, r.fail(core.NewRefusals(rendering.Refusals...)), true
+	}
+	return confirmedBody{content: content, rendering: rendering, chatImages: images, chatImageJSON: dbJSON}, 0, false
+}
+
+// checkTone computes or reuses the tone check for message and mail confirmations.
 func (r *messageRun) checkTone(text string) (store.ToneResult, bool, int, bool) {
-	if r.facts.Action != core.PreflightActionMessage {
+	if (r.facts.Action != core.PreflightActionMessage && r.facts.Action != core.PreflightActionMail) ||
+		r.source.Channel.ID == 0 {
 		return store.ToneResult{}, false, 0, false
 	}
 	tone, found, err := r.native.db.ToneOrReuse(context.Background(), store.ToneRequest{Text: text, Channel: r.source.Channel,
@@ -242,11 +313,15 @@ func (r *messageRun) toneStyles() []core.ToneStyle {
 	return core.ToneStylesOf(styles)
 }
 
-// checkContent checks the content and the size of what leaves, and notes the content check in the context.
-func (r *messageRun) checkContent(text string, delivery core.MessageDelivery) (core.ContentOutcome, core.MessageRendering, int, bool) {
+// checkContentOnly checks the content of a message or mail and notes it in the context.
+func (r *messageRun) checkContentOnly(text string, plain bool) (core.ContentOutcome, int, bool) {
 	tr := r.native.rt.tr
-	target := core.ContentTargetFor(r.source.Channel.Type, false)
-	if delivery.Plain {
+	channelType := r.source.Channel.Type
+	if channelType == "" {
+		channelType = r.facts.ChannelType
+	}
+	target := core.ContentTargetFor(channelType, r.facts.Action == core.PreflightActionMail && r.facts.MailOperation != "")
+	if plain && r.facts.Action == core.PreflightActionMessage {
 		target = core.ContentTargetPlain
 	}
 	mark := ""
@@ -256,7 +331,7 @@ func (r *messageRun) checkContent(text string, delivery core.MessageDelivery) (c
 	r.context = core.WithSeenByAgent(r.context, r.v.text("vu"))
 	content, err := core.CheckMessageContent(text, target, mark, r.v.all("malgre_contenu"), tr)
 	if err != nil {
-		return content, core.MessageRendering{}, r.fail(err), true
+		return content, r.fail(err), true
 	}
 	r.context.Set("content_check", content.Findings)
 	if len(content.Used) > 0 {
@@ -265,11 +340,7 @@ func (r *messageRun) checkContent(text string, delivery core.MessageDelivery) (c
 		r.context.Delete("content_overrides")
 	}
 	r.warnings = append(r.warnings, content.Warnings...)
-	rendering := core.RenderMessage(text, delivery, tr)
-	if len(rendering.Refusals) > 0 {
-		return content, rendering, r.fail(core.NewRefusals(rendering.Refusals...)), true
-	}
-	return content, rendering, 0, false
+	return content, 0, false
 }
 
 // freshnessThreshold is the minutes after which a collection counts as stale (`[preflight] collection_freshness_min`).
@@ -291,10 +362,13 @@ func rereadFailureText(err error) string {
 }
 
 // rereadChat reads the conversation of the channel again (`relire_discussion`). A channel that does not exist yet or
-// is not a readable chat is not read. A failure of the source is a warning, a failure of the database stops the command.
+// is not a readable chat/mail conversation is not read. A failure of the source is a warning, a failure of the database stops the command.
 func (r *messageRun) rereadChat(connector core.ConnectorRead) (split core.RereadSplit, state string, err error) {
-	if core.IsNewChatRef(r.source.Channel.Ref) ||
-		(r.source.Channel.Type != core.ChannelTypeChat1a1 && r.source.Channel.Type != core.ChannelTypeGroupChat) {
+	if r.source.Channel.Ref == core.NewMailChannelRef || core.IsNewChatRef(r.source.Channel.Ref) {
+		return core.RereadSplit{}, core.RereadNotNeeded, nil
+	}
+	ctype := r.source.Channel.Type
+	if ctype != core.ChannelTypeChat1a1 && ctype != core.ChannelTypeGroupChat && ctype != core.ChannelMail {
 		return core.RereadSplit{}, core.RereadNotNeeded, nil
 	}
 	since, err := core.RereadSince(r.facts.CreatedAt)
@@ -304,7 +378,18 @@ func (r *messageRun) rereadChat(connector core.ConnectorRead) (split core.Reread
 	request := store.RereadRequest{Ref: r.source.Channel.Ref, Since: since, OpenedAt: r.facts.CreatedAt,
 		Seen: store.ParseShownRefs(r.facts.SeenMessages)}
 	ctx := context.Background()
-	read, readErr := store.ReadChatSource(ctx, connector, request)
+	var read []core.RereadMessage
+	var readErr error
+	if ctype == core.ChannelMail {
+		var supported bool
+		read, supported, readErr = store.ReadConversationSource(ctx, connector, request)
+		if !supported {
+			r.warnings = append(r.warnings, r.native.rt.tr.T("msg.services_preflight.reread_unsupported"))
+			return core.RereadSplit{}, core.RereadDone, nil
+		}
+	} else {
+		read, readErr = store.ReadChatSource(ctx, connector, request)
+	}
 	if readErr != nil {
 		r.warnings = append(r.warnings, r.native.rt.tr.T("msg.services_preflight.reread_failed",
 			core.StringParam("erreur", rereadFailureText(readErr))))
@@ -418,8 +503,8 @@ func (r *messageRun) confirmMembers(connector core.ConnectorRead) (core.GroupMem
 }
 
 // bind writes the confirmation and answers it (`cmd_confirmer`). The write is one transaction; the pre-flight another
-// call used meanwhile is a refusal. A message without image seals none; a reaction keeps `pieces_jointes` untouched.
-func (r *messageRun) bind(text string, content core.ContentOutcome, rendering core.MessageRendering, tone store.ToneResult,
+// call used meanwhile is a refusal.
+func (r *messageRun) bind(text string, body confirmedBody, tone store.ToneResult,
 	toneFound bool, members core.GroupMembersOutcome, membersConfirmed bool) int {
 	ctx, tr := context.Background(), r.native.rt.tr
 	seal := core.SealText(text)
@@ -430,17 +515,43 @@ func (r *messageRun) bind(text string, content core.ContentOutcome, rendering co
 	if err != nil {
 		return r.failStore(err)
 	}
-	isMessage := r.facts.Action == core.PreflightActionMessage
-	done, err := r.native.db.BindPreflight(ctx, store.PreflightBinding{ID: r.facts.ID, Text: text, Seal: seal,
-		Now: nowISO(r.native), Context: contextJSON, ClearImages: isMessage})
+	binding := store.PreflightBinding{ID: r.facts.ID, Text: text, Seal: seal, Now: nowISO(r.native), Context: contextJSON}
+	if r.facts.Action == core.PreflightActionMessage {
+		binding.SetAttachments = true
+		binding.Attachments = body.chatImageJSON
+	} else if body.mail != nil {
+		binding.SetAttachments = true
+		binding.Attachments = &body.mail.attachmentsJSON
+		binding.MailSubject = &body.mail.subject
+		binding.MailSeal = &body.mail.seal
+	}
+	done, err := r.native.db.BindPreflight(ctx, binding)
 	if err != nil {
 		return r.failStore(err)
 	}
 	if !done {
 		return r.fail(core.PreflightAlreadyConsumed(tr))
 	}
+	fields, next := r.buildResultFields(text, seal, body, tone, toneFound, members, membersConfirmed)
+	fields = append(fields, fld("suite", core.StringValue(next))) //nolint:misspell // internal key, translated at the boundary
+	if body.rendering.Warning != "" {
+		r.warnings = append(r.warnings, body.rendering.Warning)
+	}
+	return succeed(r.native, r.internal, objectOf(fields...), r.warnings, r.wantJSON, r.stdout, r.stderr)
+}
+
+func (r *messageRun) buildResultFields(text, seal string, body confirmedBody, tone store.ToneResult,
+	toneFound bool, members core.GroupMembersOutcome, membersConfirmed bool) ([]core.Field, string) {
+	tr := r.native.rt.tr
 	reference := core.FormatPreflightReference(r.facts.ID)
-	fields := slices.Clone(rendering.Fields)
+	var fields []core.Field
+	if body.mail != nil {
+		fields = append(fields, fld("mail", core.ObjectValue(body.mail.render)))
+	}
+	fields = append(fields, body.rendering.Fields...)
+	if len(body.chatImages) > 0 {
+		fields = append(fields, fld("images_en_ligne", core.AttachmentPublicValue(body.chatImages))) //nolint:misspell // internal key, translated at the boundary
+	}
 	if membersConfirmed {
 		membersValue := core.NullValue()
 		if len(members.Confirmed) > 0 {
@@ -451,15 +562,11 @@ func (r *messageRun) bind(text string, content core.ContentOutcome, rendering co
 	if toneFound {
 		fields = append(fields, fld("tone_check", tone.Value))
 	}
-	if isMessage {
-		fields = append(fields, fld("content_check", content.Findings))
-		if len(content.Used) > 0 {
-			fields = append(fields, fld("content_overrides", stringListValue(content.Used)))
+	if r.facts.Action == core.PreflightActionMessage || r.facts.Action == core.PreflightActionMail {
+		fields = append(fields, fld("content_check", body.content.Findings))
+		if len(body.content.Used) > 0 {
+			fields = append(fields, fld("content_overrides", stringListValue(body.content.Used)))
 		}
-	}
-	next := core.ConfirmedNext(reference, tr)
-	if r.facts.Action == core.PreflightActionReaction {
-		next = core.ConfirmedReactionNext(r.facts.MessageID, reference, tr)
 	}
 	fields = append(fields,
 		fld("reference", core.StringValue(reference)),
@@ -468,10 +575,13 @@ func (r *messageRun) bind(text string, content core.ContentOutcome, rendering co
 		fld("texte_sha256", core.StringValue(seal)),                                      //nolint:misspell // internal key, translated at the boundary
 		fld("taille", core.IntValue(int64(utf8.RuneCountInString(text)))),                //nolint:misspell // internal key, translated at the boundary
 		fld("action", core.StringValue(r.facts.Action)),
-		fld("suite", core.StringValue(next)), //nolint:misspell // internal key, translated at the boundary
 	)
-	if rendering.Warning != "" {
-		r.warnings = append(r.warnings, rendering.Warning)
+	switch {
+	case body.mail != nil:
+		return fields, core.ConfirmedMailNext(r.facts.MailOperation, reference, tr)
+	case r.facts.Action == core.PreflightActionReaction:
+		return fields, core.ConfirmedReactionNext(r.facts.MessageID, reference, tr)
+	default:
+		return fields, core.ConfirmedNext(reference, tr)
 	}
-	return succeed(r.native, r.internal, objectOf(fields...), r.warnings, r.wantJSON, r.stdout, r.stderr)
 }

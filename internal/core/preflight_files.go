@@ -68,7 +68,7 @@ func ChatInlineUnsupportedRefusal(connectorLabel string, tr *Translator) Refusal
 	if connectorLabel == "" {
 		connectorLabel = "?"
 	}
-	return Refusal{Code: CodeInlineImageRefused, Rule: tr.T("msg.mail.rule_inline_images"),
+	return Refusal{Code: CodeInlineImageRefused, RuleFirst: true, Rule: tr.T("msg.mail.rule_inline_images"),
 		Reason: tr.T("msg.services_envoi.inline_not_supported", StringParam("connecteur", connectorLabel))}
 }
 
@@ -232,7 +232,7 @@ func CheckDuplicateAttachmentNames(attachments, inline []InspectedAttachment, tr
 	seen := make(map[string]bool, len(attachments))
 	refusals := []Refusal{}
 	refuse := func(name string) {
-		refusals = append(refusals, Refusal{Code: CodeAttachmentForbidden, Rule: tr.T("msg.mail.rule_attachments"),
+		refusals = append(refusals, Refusal{Code: CodeAttachmentForbidden, RuleFirst: true, Rule: tr.T("msg.mail.rule_attachments"),
 			Reason: tr.T("msg.services_mail.duplicate_attachment_name", StringParam("nom", name))})
 	}
 	for _, a := range attachments {

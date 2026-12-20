@@ -432,7 +432,49 @@ _MESSAGE_SCENARIOS = (
              "native Go (#470): once the new message was shown, the next confirmation passes",
              (_MESSAGE_OPEN, ("--json", "preflight", "confirm", "PF-1", "--text", "Hi Daniel")), fixture="demo_moved"),
     _message("preflight-confirm-message-subject-demo", ("confirm", "PF-1", "--text", "Hi", "--subject", "S"), 2,
-             "handed to Python before anything is written: a subject belongs to a mail pre-flight"),
+             "native Go (#470): a subject belongs to a mail pre-flight"),
+)
+
+_MAIL_CREATE_OPEN = ("--json", "preflight", "open", "--action", "mail", "--mail-operation", "create",
+                     "--to", "Daniel Okafor", "--commitment", "no", "--topic", "brightwater-dashboard")
+_MAIL_REPLY_OPEN = ("--json", "preflight", "open", "--channel", "5", "--action", "mail", "--mail-operation", "reply",
+                    "--message", "48", "--commitment", "no", "--topic", "brightwater-dashboard")
+_MAIL_FORWARD_OPEN = ("--json", "preflight", "open", "--channel", "5", "--action", "mail", "--mail-operation", "forward",
+                      "--message", "48", "--to", "Daniel Okafor", "--commitment", "no", "--topic", "brightwater-dashboard")
+_OWNER_MAIL_OPEN = ("--json", "preflight", "open", "--channel", "5", "--action", "mail",
+                    "--commitment", "no", "--recipient", "Alex Morgan", "--topic", "brightwater-dashboard")
+
+_MAIL_AND_FILE_SCENARIOS = (
+    _message("preflight-confirm-text-and-file-demo", ("confirm", "PF-1", "--text", "Hi", "--file", "missing.txt"), 2,
+             "native Go (#470): giving both --text and --file is refused as a usage error"),
+    _message("preflight-confirm-file-missing-demo", ("confirm", "PF-1", "--file", "missing.txt"), 2,
+             "native Go (#470): missing --file is reported as unreadable"),
+    _message("preflight-confirm-placeholder-missing-demo", ("confirm", "PF-1", "--text", "See [image: logo]"), 2,
+             "native Go (#470): [image: ...] without --inline is refused before reading any file"),
+    _message("preflight-confirm-inline-bad-syntax-demo", ("confirm", "PF-1", "--text", "Hi", "--inline", "bad"), 2,
+             "native Go (#470): malformed --inline option is refused"),
+    _message("preflight-confirm-mail-create-demo",
+             ("confirm", "PF-1", "--text", "Quarterly update ready.", "--subject", "Q3 Forecast"), 0,
+             "native Go (#470): mail create on mail-nouveau binds subject, recipients, and mail SHA-256",
+             (_MAIL_CREATE_OPEN,)),
+    _message("preflight-confirm-mail-create-no-subject-demo", ("confirm", "PF-1", "--text", "Hello"), 2,
+             "native Go (#470): mail create without --subject is a usage error", (_MAIL_CREATE_OPEN,)),
+    _message("preflight-confirm-mail-create-missing-attach-demo",
+             ("confirm", "PF-1", "--text", "Hello", "--subject", "S", "--attach", "missing.pdf"), 3,
+             "native Go (#470): missing attachment is refused with piece_interdite", (_MAIL_CREATE_OPEN,)),
+    _message("preflight-confirm-mail-create-missing-inline-demo",
+             ("confirm", "PF-1", "--text", "See [image: logo]", "--subject", "S", "--inline", "logo=missing.png"), 3,
+             "native Go (#470): missing inline image is refused with piece_interdite", (_MAIL_CREATE_OPEN,)),
+    _message("preflight-confirm-mail-reply-demo", ("confirm", "PF-1", "--text", "Reply sent."), 0,
+             "native Go (#470): mail reply computes Re: subject and rereads conversation on native mail source",
+             (_MAIL_REPLY_OPEN,)),
+    _message("preflight-confirm-mail-forward-demo", ("confirm", "PF-1", "--text", "FYI."), 0,
+             "native Go (#470): mail forward computes TR: subject and seals declared recipients",
+             (_MAIL_FORWARD_OPEN,)),
+    _message("preflight-confirm-owner-mail-demo", ("confirm", "PF-1", "--text", "Note to self."), 0,
+             "native Go (#470): owner mail without mail_operation confirms natively", (_OWNER_MAIL_OPEN,)),
+    _message("preflight-confirm-owner-mail-subject-demo", ("confirm", "PF-1", "--text", "Note.", "--subject", "S"), 2,
+             "native Go (#470): --subject without mail_operation is refused as mail_options", (_OWNER_MAIL_OPEN,)),
 )
 
 _GROUP_OPEN = ("--json", "preflight", "open", "--channel", "3", "--action", "message", "--commitment", "no",
@@ -493,6 +535,7 @@ def _watch(sid, argv, fixture, exit_code, note, volatile=()):
 
 
 _EPIC_3 = (
+    *_MAIL_AND_FILE_SCENARIOS,
     *_GROUP_AND_REACTION_SCENARIOS,
     *_MESSAGE_SCENARIOS,
     # Issue #455: native Go `register note`. The mode is locked from the matrix for the message: automatic only to answer

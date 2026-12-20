@@ -147,7 +147,7 @@ type LocalFileRules struct {
 func EvaluateAttachment(file LocalFile, rules LocalFileRules, tr *Translator) []Refusal {
 	refusals := []Refusal{}
 	refuse := func(key string, params ...Param) {
-		refusals = append(refusals, Refusal{Code: CodeAttachmentForbidden, Rule: tr.T("msg.mail.rule_attachments"),
+		refusals = append(refusals, Refusal{Code: CodeAttachmentForbidden, RuleFirst: true, Rule: tr.T("msg.mail.rule_attachments"),
 			Reason: file.Path + " : " + tr.T(key, params...)})
 	}
 	// A path that resolves to nothing known cannot be compared with the forbidden folders.
@@ -218,7 +218,7 @@ func EvaluateAttachmentsTotal(sizes []int64, tr *Translator) []Refusal {
 	if total <= MailFilesTotalMax {
 		return []Refusal{}
 	}
-	return []Refusal{{Code: CodeAttachmentForbidden, Rule: tr.T("msg.mail.rule_attachments"), Reason: tr.T("msg.mail.total_too_big",
+	return []Refusal{{Code: CodeAttachmentForbidden, RuleFirst: true, Rule: tr.T("msg.mail.rule_attachments"), Reason: tr.T("msg.mail.total_too_big",
 		IntParam("taille", total/mebibyte), IntParam("max", MailFilesTotalMax/mebibyte))}}
 }
 
