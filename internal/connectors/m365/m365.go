@@ -43,9 +43,13 @@ func (c *Connector) Format(state fmt.State, _ rune) { _, _ = io.WriteString(stat
 // MarshalText names the connector in structured encoding.
 func (c *Connector) MarshalText() ([]byte, error) { return []byte(c.String()), nil }
 
-// Open opens the connector in an environment, without a call. It is not a connectors.Factory yet: the connector enters
-// the registry when it has every read of core.ConnectorRead.
-func Open(environment connectors.Environment) (*Connector, error) {
+// Register adds the connector to registry under Name.
+func Register(registry *connectors.Registry, tr *core.Translator) error {
+	return registry.Register(Name, Open, tr)
+}
+
+// Open opens the connector in an environment, without a call.
+func Open(environment connectors.Environment) (core.ConnectorRead, error) {
 	limits := &throttle{}
 	if environment.Transport != nil { // without one, the client refuses to be built
 		environment.Transport = throttleWatch{next: environment.Transport, throttle: limits}
@@ -127,4 +131,7 @@ func (c *Connector) readOwner(ctx context.Context) (core.SourceAccount, error) {
 	return owner, nil
 }
 
-var _ core.ConnectorSendMode = (*Connector)(nil)
+var (
+	_ core.ConnectorRead     = (*Connector)(nil)
+	_ core.ConnectorSendMode = (*Connector)(nil)
+)

@@ -17,7 +17,7 @@ import (
 
 func TestCollectReadsDownToWhatIsKnown(t *testing.T) {
 	box := &mailbox{mails: mailNumbers(0, 10)}
-	read, numbers := box.collect(t, cursorsOf(t, `{"mails_vus":["m5"]}`))
+	read, numbers := box.collect(t, cursorsOf(t, `{"mails_vus":["m5"],"agenda":{}}`))
 	expectNumbers(t, numbers, 4, 6, 7, 8, 9) // the fourth shares the page of the known one
 	expectWarnings(t, read, 0)
 	expectResume(t, read, minute(9), "")
@@ -36,7 +36,7 @@ func TestAFirstPassReadsOnePage(t *testing.T) {
 	read, numbers := (&mailbox{mails: mailNumbers(0, 10)}).collect(t, nil)
 	expectNumbers(t, numbers, 8, 9)
 	expectResume(t, read, minute(9), "")
-	if !read.FirstPass || !slices.Equal(read.InitialSections, []string{"mails"}) {
+	if !read.FirstPass || !slices.Equal(read.InitialSections, []string{sectionMails, sectionCalendar}) {
 		t.Errorf("first=%t sections=%v", read.FirstPass, read.InitialSections)
 	}
 	if len(read.Channels) != 2 || string(read.Cursors["v"]) != "1" {
@@ -92,7 +92,7 @@ func TestALaterPageThatFailsKeepsTheRest(t *testing.T) {
 
 func TestAFirstPageThatFailsIsAFailure(t *testing.T) {
 	box := &mailbox{fails: func(path string, _ url.Values) int {
-		if path == "/me/messages" {
+		if path != "/me" {
 			return http.StatusServiceUnavailable
 		}
 		return 0
@@ -311,7 +311,7 @@ func TestACollectedInvitationNamesItsEvent(t *testing.T) {
 	folder, none := answer(http.StatusOK, `{"id":"F"}`), answer(http.StatusOK, `{"value":[]}`)
 	provider := &microsoft{answers: []reply{answer(http.StatusOK, `{"id":"owner-1"}`), folder, answer(http.StatusNotFound, ``),
 		answer(http.StatusNotFound, ``), answer(http.StatusOK, invitation), answer(http.StatusOK, `{"id":"event-1","iCalUId":"uid-1"}`),
-		answer(http.StatusForbidden, ``)}}
+		answer(http.StatusForbidden, ``), none}}
 	read, err := openAccount(t, provider, &token, nil).Collect(context.Background(), core.CollectRequest{Scope: core.CollectWithoutTeams})
 	if err != nil || len(read.Messages) != 1 {
 		t.Fatalf("%d messages, %v", len(read.Messages), err)
