@@ -987,6 +987,60 @@ _PREFLIGHT_OPEN_PR3_AGENDA_SCENARIOS = (
 )
 
 _EPIC_3 = (
+    # Issue #478: native Go `mail search`, `mail thread`, `mail refetch-bodies` and
+    # `message refetch-source-class`. The trial database reads at the demo connector only: it has
+    # neither the mail search nor the body reread (the same external refusal both sides answer,
+    # naming the connector), its source holds no thread (the reread answers no message), and it
+    # fills no source class (every account is skipped with the reference's reason, whatever
+    # --apply says: no row is selected, so no backup is taken and nothing is written).
+    Scenario("mail-search-demo-capability-refused", 3, True, ("--json", "mail", "search", "from:daniel newer_than:7d"),
+             fixture="demo", check_db_schema=True, expect_exit=4,
+             note="native Go (#478): the demo connector has no mail search: the capability refusal names it"),
+    Scenario("mail-search-missing-query", 3, True, ("--json", "mail", "search"), expect_exit=2,
+             note="native Go (#478): the query is required"),
+    Scenario("mail-thread-unknown-message-demo", 3, True, ("--json", "mail", "thread", "--message", "999"),
+             fixture="demo", check_db_schema=True, expect_exit=5,
+             note="native Go (#478): an unknown message is answered before the connector is opened"),
+    Scenario("mail-thread-non-numeric-demo", 3, True, ("--json", "mail", "thread", "--message", "abc"),
+             fixture="demo", check_db_schema=True, expect_exit=2,
+             note="native Go (#478): a non-numeric message id is the parser's numeric-id refusal"),
+    Scenario("mail-thread-not-a-mail-demo", 3, True, ("--json", "mail", "thread", "--message", "1"),
+             fixture="demo", check_db_schema=True, expect_exit=2,
+             note="native Go (#478): a chat message has no mail thread"),
+    Scenario("mail-thread-no-known-thread-demo", 3, True, ("--json", "mail", "thread", "--message", "46"),
+             fixture="demo", check_db_schema=True, expect_exit=2,
+             note="native Go (#478): a mail collected without a conversation reference has no known thread"),
+    Scenario("mail-thread-empty-thread-demo", 3, True, ("--json", "mail", "thread", "--message", "46"),
+             fixture="demo", check_db_schema=True, expect_exit=0,
+             seed=("UPDATE message SET ref_conversation='conv-budget' WHERE id=46",),
+             note="native Go (#478): the demo source holds no message of the thread: the thread reads empty"),
+    Scenario("mail-refetch-bodies-demo", 3, True, ("--json", "mail", "refetch-bodies"),
+             fixture="demo", check_db_schema=True, expect_exit=4,
+             note="native Go (#478): only the Microsoft 365 connector rereads single bodies: the demo "
+                  "connector is refused the same way on both sides"),
+    Scenario("mail-refetch-bodies-apply-demo", 3, True, ("--json", "mail", "refetch-bodies", "--apply"),
+             fixture="demo", check_db_schema=True, expect_exit=4,
+             note="native Go (#478): the refusal comes before any read, backup or write"),
+    Scenario("message-refetch-source-class-demo", 3, True, ("--json", "message", "refetch-source-class"),
+             fixture="demo", check_db_schema=True, expect_exit=0,
+             note="native Go (#478): the demo connector fills no source class: the account is skipped, "
+                  "the dry run counts nothing"),
+    Scenario("message-refetch-source-class-apply-demo", 3, True,
+             ("--json", "message", "refetch-source-class", "--apply"),
+             fixture="demo", check_db_schema=True, expect_exit=0,
+             note="native Go (#478): no row is selected, so no backup is taken and nothing is written"),
+    Scenario("message-refetch-source-class-bad-limit-demo", 3, True,
+             ("--json", "message", "refetch-source-class", "--limit", "0"),
+             fixture="demo", check_db_schema=True, expect_exit=2,
+             note="native Go (#478): a limit below 1 is the reference's usage refusal"),
+    Scenario("message-refetch-source-class-bad-since-demo", 3, True,
+             ("--json", "message", "refetch-source-class", "--since", "not-a-date"),
+             fixture="demo", check_db_schema=True, expect_exit=2,
+             note="native Go (#478): an unreadable --since is a usage refusal naming it"),
+    Scenario("message-refetch-source-class-unknown-account-demo", 3, True,
+             ("--json", "message", "refetch-source-class", "--account", "nobody"),
+             fixture="demo", check_db_schema=True, expect_exit=5,
+             note="native Go (#478): no active account matches --account"),
     # Issue #484: native Go bridge approval check and `report deliveries` that marks what it reports. No control bridge
     # is configured in a scenario (the configuration is absent), so the bridge reading itself is covered by the pure
     # unit tests of the core; here the refusals before it and the marking of the listing are compared.
