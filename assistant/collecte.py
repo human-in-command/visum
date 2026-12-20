@@ -1525,7 +1525,7 @@ def ecrire_resultat(con, lot, resultat, now, sections_amorce):
 STATUTS_REACTIONS = ("nouveau", "a_lire", "a_repondre", "propose")
 
 
-def chats_pour_reactions(con, conf, now, systeme=None):
+def chats_pour_reactions(con, conf, now, systeme=None, compte_id=0):
     """Chats dont relire les réactions à cette passe Teams : un message d'autrui encore à traiter (ou proposé) reçu depuis
     `reactions_jours`, relu au plus toutes les `reactions_intervalle_min`, `reactions_par_passe` au plus (budget)."""
     systeme = systeme or registre.systeme()
@@ -1541,6 +1541,8 @@ def chats_pour_reactions(con, conf, now, systeme=None):
         WHERE c.systeme=? AND c.type IN ('chat_1a1','chat_groupe') AND m.de_titulaire=0
           AND COALESCE(m.emetteur,'autrui')='autrui' AND m.statut IN (%s) AND m.recu_le>=?
         GROUP BY c.id""" % ",".join("?" * len(STATUTS_REACTIONS)), (systeme, *STATUTS_REACTIONS, depuis))
+    limites = set(lire_curseurs(con, systeme, compte_id=compte_id or 0).get("limites_signalees") or [])
+    candidats = [c for c in candidats if ("m365_reactions_403:%s" % c["ref"]) not in limites]
     relus = {r["cle"]: r["valeur"] for r in depot.tous(con, "SELECT cle, valeur FROM curseur WHERE systeme='reactions'")}
     return reactions_mod.chats_a_relire(candidats, relus, now, n, intervalle)
 
@@ -1556,6 +1558,13 @@ def enregistrer_reactions(con, lot, resultat, now):
         if m.get("reactions") is not None:
             items.append((m["ref_message"], m["reactions"]))
     sortie = {"ajoutees": 0, "retirees": 0, "du_titulaire": 0, "clos": []}
+    refs_lues = [bloc["canal_ref"] for bloc in (resultat.get("reactions") or [])]
+    refs_lues += list(resultat.get("reactions_ignorees") or [])
+    for ref in refs_lues:
+        # shared by every account (compte_id = 0); the target must match UNIQUE (systeme, compte_id, cle) (#35)
+        con.execute("INSERT INTO curseur (systeme, compte_id, cle, valeur, maj_le) VALUES ('reactions', 0, ?, ?, ?) "
+                    "ON CONFLICT(systeme, compte_id, cle) DO UPDATE SET valeur=excluded.valeur, maj_le=excluded.maj_le",
+                    (ref, now, now))
     if not items:
         return sortie
     app = {r["message_id"] for r in depot.tous(
@@ -1588,11 +1597,6 @@ def enregistrer_reactions(con, lot, resultat, now):
         for i in retraits:
             con.execute("UPDATE message_reaction SET retiree_le=? WHERE id=?", (now, i))
             sortie["retirees"] += 1
-    for bloc in resultat.get("reactions") or []:
-        # shared by every account (compte_id = 0); the target must match UNIQUE (systeme, compte_id, cle) (#35)
-        con.execute("INSERT INTO curseur (systeme, compte_id, cle, valeur, maj_le) VALUES ('reactions', 0, ?, ?, ?) "
-                    "ON CONFLICT(systeme, compte_id, cle) DO UPDATE SET valeur=excluded.valeur, maj_le=excluded.maj_le",
-                    (bloc["canal_ref"], now, now))
     return sortie
 
 
@@ -2319,7 +2323,7 @@ def une_passe(con, ctx, connecteur, notifieur, mode, a_sec, options=None, amorca
             "agendas_gmail": conf.get("gmail", "agendas", fallback="*")}
     opts.update(options or {})
     if opts.get("seulement_teams") and not amorcage and "reactions_a_relire" not in opts:
-        opts["reactions_a_relire"] = chats_pour_reactions(con, conf, debut, systeme)     # , borné
+        opts["reactions_a_relire"] = chats_pour_reactions(con, conf, debut, systeme, compte_id=compte_id or 0)     # , borné
     genre = "complete" if amorcage else genre_passe(opts)
     curseurs = {} if amorcage else lire_curseurs(con, systeme, compte_id=compte_id or 0)
     resultat, erreur = None, None

@@ -165,6 +165,53 @@ class TestRelectureConnecteur(unittest.TestCase):
         self.assertEqual([r["canal_ref"] for r in s["reactions"]], ["a"])
         self.assertTrue(s["avertissements"])
 
+    def test_403_signale_une_fois_puis_ignore_sans_reveil_sante(self):
+        from assistant import collecte
+
+        appels = []
+
+        def lire_brut(ref, apres=None, top=20):
+            appels.append(ref)
+            if ref == "19:meeting_403":
+                raise graph.ErreurGraph("Forbidden: InsufficientPrivileges", statut=403)
+            return [{"id": "m-" + ref, "reactions": [brute("👍", "aad-moi")]}]
+
+        stats = {"appels": 0, "par_statut": {}, "retry_after_max": 0.0, "attente_s": 0.0}
+        limites = []
+        statuts = []
+        with mock.patch.object(connecteur, "_lire_brut", lire_brut), mock.patch.object(graph, "STATS", stats):
+            for _ in range(6):
+                sortie = {"avertissements": [], "messages": [], "reactions": [],
+                          "curseurs": {"limites_signalees": list(limites)}}
+                connecteur._relire_reactions({"reactions_a_relire": ["19:meeting_403", "19:ok"]}, MOI, sortie)
+                limites = sortie["curseurs"]["limites_signalees"]
+                statuts.insert(0, collecte.texte_avertissements(sortie["avertissements"]) if sortie["avertissements"] else None)
+
+        self.assertEqual(appels.count("19:meeting_403"), 1)
+        self.assertEqual(appels.count("19:ok"), 6)
+        self.assertIn(connecteur.LIMITE_REACTIONS_403 + "19:meeting_403", limites)
+        self.assertEqual(collecte.avertissements_repetes(statuts), {})
+
+    def test_404_compte_avec_illisibles_sans_limite_403(self):
+        appels = []
+
+        def lire_brut(ref, apres=None, top=20):
+            appels.append(ref)
+            if ref == "19:deleted_404":
+                raise graph.ErreurGraph("Not Found", statut=404)
+            return []
+
+        stats = {"appels": 0, "par_statut": {}, "retry_after_max": 0.0, "attente_s": 0.0}
+        sortie = {"avertissements": [], "messages": [], "reactions": [], "curseurs": {"limites_signalees": []}}
+        illisibles = set()
+        with mock.patch.object(connecteur, "_lire_brut", lire_brut), mock.patch.object(graph, "STATS", stats):
+            connecteur._relire_reactions({"reactions_a_relire": ["19:deleted_404", "19:ok"]}, MOI, sortie, illisibles)
+
+        self.assertEqual(illisibles, {"19:deleted_404"})
+        self.assertEqual(sortie["reactions_ignorees"], ["19:deleted_404"])
+        self.assertEqual(sortie["curseurs"]["limites_signalees"], [])
+        self.assertEqual(sortie["avertissements"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
