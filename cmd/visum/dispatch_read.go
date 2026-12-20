@@ -388,7 +388,7 @@ func runGroup(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	}
 	group := readGroupVerb(argv[req.index+1:], before)
 	if group.help {
-		return pythonDelegate(argv, stdout, stderr)
+		return writeHelp(argv, g.object, stdout, stderr)
 	}
 	if group.missingOpt != "" {
 		return writeUsage(argv, stringPointer(g.object),
@@ -410,14 +410,15 @@ func runGroup(argv []string, req request, prog0 string, stdout, stderr io.Writer
 			"argument <verb>: invalid choice: '"+group.verb+"'"+
 				" (choose from "+strings.Join(g.order, ", ")+")", stdout, stderr)
 	}
-	if decl.native == nil {
-		return pythonDelegate(argv, stdout, stderr)
-	}
 	public := g.object + " " + group.verb
 	tokens := argv[req.index+1:]
 	parsed := parseCommandArgs(tokens[group.at+1:], group.globals, decl.decl)
 	parsed.argv = argv
 	if parsed.help {
+		// Help is native for every verb of a native object, ported or still delegated.
+		return writeHelp(argv, public, stdout, stderr)
+	}
+	if decl.native == nil {
 		return pythonDelegate(argv, stdout, stderr)
 	}
 	if parsed.missingOpt != "" {
@@ -455,7 +456,7 @@ func runBare(argv []string, req request, prog0 string, stdout, stderr io.Writer,
 	parsed := parseCommandArgs(argv[req.index+1:], before, decl.decl)
 	parsed.argv = argv
 	if parsed.help {
-		return pythonDelegate(argv, stdout, stderr)
+		return writeHelp(argv, req.command, stdout, stderr)
 	}
 	if parsed.missingOpt != "" {
 		return writeUsage(argv, stringPointer(req.command),

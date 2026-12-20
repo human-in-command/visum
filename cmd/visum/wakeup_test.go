@@ -1,9 +1,10 @@
-// Tests of the native `wakeup list` command on a seeded temporary database, and of the delegation
-// of leaf help to Python (`wakeup show` and `wakeup close` are covered by the parity scenarios).
+// Tests of the native `wakeup list` command on a seeded temporary database, and of the native
+// leaf help (`wakeup show`, `wakeup close`, `wakeup incoming` and the pace verbs).
 package main
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -69,16 +70,28 @@ func TestWakeupListNative(t *testing.T) {
 	}
 }
 
-func TestWakeupLeafHelpDelegates(t *testing.T) {
+func TestWakeupLeafHelpIsNative(t *testing.T) {
 	_, dbPath := settingEnv(t)
 	seedWakeupCmd(t, dbPath)
 	for _, argv := range [][]string{
 		{"wakeup", "show", "--help"},
 		{"wakeup", "list", "--help"},
 		{"wakeup", "close", "--help"},
+		{"wakeup", "incoming", "--help"},
+		{"wakeup", "pace", "--help"},
+		{"wakeup", "pace", "list", "--help"},
+		{"wakeup", "pace", "set", "--help"},
+		{"wakeup", "pace", "stop", "--help"},
 	} {
-		if _, _, code := call(t, argv...); code != 42 {
-			t.Fatalf("%v must delegate to Python, exit %d", argv, code)
+		stdout, stderr, code := call(t, argv...)
+		if code != 0 {
+			t.Fatalf("%v: exit %d stderr %q", argv, code, stderr)
+		}
+		if len(delegatedArgv) != 0 {
+			t.Fatalf("%v must render natively, got %v", argv, delegatedArgv)
+		}
+		if !strings.Contains(stdout, "usage: visum "+strings.Join(argv[:len(argv)-1], " ")) || !strings.Contains(stdout, "-h, --help") {
+			t.Fatalf("%v: unexpected help: %s", argv, stdout)
 		}
 	}
 }

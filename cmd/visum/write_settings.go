@@ -190,7 +190,7 @@ func runLeafVerb(argv []string, prog0, public string, tokens []string, globals g
 	parsed := parseCommandArgs(tokens, globals, decl.decl)
 	parsed.argv = argv
 	if parsed.help {
-		return pythonDelegate(argv, stdout, stderr)
+		return writeHelp(argv, public, stdout, stderr)
 	}
 	if parsed.missingOpt != "" {
 		return writeUsage(argv, stringPointer(public), "argument "+parsed.missingOpt+": expected one argument",

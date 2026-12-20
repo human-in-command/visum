@@ -383,6 +383,11 @@ def _preflight(sid, argv, exit_code, note, setup=(), volatile=()):
                     volatile_paths=volatile, expect_exit=exit_code, note=note, setup=setup)
 
 
+def _collect(sid, argv, fixture, exit_code, note, volatile=()):
+    return Scenario(sid, 3, True, ("--json", "collect") + argv, fixture=fixture, check_db_schema=True,
+                    volatile_paths=volatile, expect_exit=exit_code, note=note)
+
+
 _EPIC_3 = (
     # Issue #455: native Go `register note`. The mode is locked from the matrix for the message: automatic only to answer
     # somebody still waiting, the plain mark in a mail, the marked one in the notes chat. Needs no approval. The creation
@@ -432,6 +437,23 @@ _EPIC_3 = (
     _write("register-note-text-and-file-v41_populated",
            ("register", "note", "1", "--judgment", "no", "--reason", "x", "--text", "a", "--file", "b.txt"),
            "v41_populated", 2, "#455: text and file together are a usage error (answered by Python)"),
+    # Issue #467: native Go `collect`. A call whose accounts depend on a connector not ported (m365, gmail), or that
+    # signals through the notes chat, is handed to Python before anything is written; the trial database answers
+    # natively with the demo connector. Shadow mode and --dry-run signal nothing.
+    _collect("collect-dry-run-demo", ("--dry-run", "--force"), "demo", 0,
+             "native Go (#467): dry run on the trial database, nothing written"),
+    _collect("collect-shadow-demo", ("--shadow", "--force"), "demo", 0,
+             "native Go (#467): a shadow pass on the trial database computes wake-ups and signals none"),
+    _collect("collect-teams-shadow-demo", ("--teams", "--shadow", "--force", "--no-conversation"), "demo", 0,
+             "native Go (#467): the Teams route reads the chats of the demo connector"),
+    _collect("collect-no-account-demo", ("--account", "nobody"), "demo", 0,
+             "native Go (#467): no account matches the filters, nothing to do"),
+    _collect("collect-teams-no-account-demo", ("--teams", "--account", "nobody"), "demo", 0,
+             "native Go (#467): the Teams route with no account matching, nothing to do"),
+    _collect("collect-bad-category-demo", ("--category", "private"), "demo", 2,
+             "native Go (#467): a category outside the closed list is a usage error"),
+    _collect("collect-m365-v41_populated", ("--dry-run", "--force"), "v41_populated", 0,
+             "native Go (#467): the default m365 account is not ported, the whole line goes to Python"),
     # Issue #452: `channel set` and `channel make-reactive` native Go. `channel set` creates or finds a
     # conversation and never refuses an unknown one; the reactive bound is now + duration (`ReactiveEnd`),
     # the [collecte] window only warns, so the stamped bound and the remaining minutes are volatile.

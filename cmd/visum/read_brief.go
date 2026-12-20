@@ -24,6 +24,10 @@ func runBrief(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	const internal = "brief"
 	const public = "brief"
 	tokens := argv[req.index+1:]
+	// Only what spots --help before the hand-over: the full rendering reads the catalogue.
+	if parseCommandArgs(tokens, before, commandDecl{}).help {
+		return writeHelp(argv, public, stdout, stderr)
+	}
 	if briefDelegates(tokens) {
 		return pythonDelegate(argv, stdout, stderr)
 	}
@@ -33,7 +37,7 @@ func runBrief(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	}}
 	parsed := parseCommandArgs(tokens, before, decl)
 	if parsed.help {
-		return pythonDelegate(argv, stdout, stderr)
+		return writeHelp(argv, public, stdout, stderr)
 	}
 	if parsed.missingOpt != "" {
 		return writeUsage(argv, stringPointer(public), "argument "+parsed.missingOpt+": expected one argument", stdout, stderr)

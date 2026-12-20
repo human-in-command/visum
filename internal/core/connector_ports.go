@@ -51,6 +51,15 @@ type ConnectorRead interface {
 	ReadAttachment(ctx context.Context, query AttachmentQuery) (AttachmentContent, error)
 }
 
+// ConnectorStatistics is an optional ability: a connector that counts what it did during a pass (calls, requests) and
+// what the provider answered (`statistiques` / `reinitialiser_statistiques`). A collection pass resets it before the
+// pass and reads it after. The object holds the keys Python gives it; `http_429` and `retry_after_max_s` are the ones
+// the pass reads to back off.
+type ConnectorStatistics interface {
+	ResetStatistics()
+	Statistics() OrderedObject
+}
+
 // ConnectorWrite is the write port. Every method of this port and of the write abilities below takes the authorization
 // of that one write, and calls its Permit before anything else: no request leaves without it. A write is never
 // replayed. A failure after the request may have left is a ConnectorError of code CodeWriteUncertain.

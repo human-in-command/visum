@@ -23,7 +23,7 @@ func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Write
 	}
 	group := readGroupVerb(argv[req.index+1:], before)
 	if group.help {
-		return pythonDelegate(argv, stdout, stderr)
+		return writeHelp(argv, "wakeup", stdout, stderr)
 	}
 	if group.verb == "show" {
 		tokens := argv[req.index+1:]
@@ -68,7 +68,7 @@ func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Write
 	tokens := argv[req.index+1:]
 	parsed := parseLeaf(tokens[group.at+1:], group.globals, spec)
 	if parsed.help {
-		return pythonDelegate(argv, stdout, stderr)
+		return writeHelp(argv, "wakeup list", stdout, stderr)
 	}
 	if parsed.missingOpt != "" {
 		return writeUsage(argv, stringPointer(public),
@@ -109,7 +109,10 @@ func runWakeupPace(argv []string, req request, prog0 string, group groupVerb,
 	tokens := argv[req.index+1:]
 	sub := readGroupVerb(tokens[group.at+1:], group.globals)
 	if sub.help {
-		return pythonDelegate(argv, stdout, stderr)
+		if sub.verb == "" {
+			return writeHelp(argv, "wakeup pace", stdout, stderr)
+		}
+		return writeHelp(argv, "wakeup pace "+sub.verb, stdout, stderr)
 	}
 	if sub.missingOpt != "" {
 		return writeUsage(argv, stringPointer("wakeup pace"),
