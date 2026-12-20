@@ -1,0 +1,103 @@
+[
+  {
+    "method": "GET",
+    "url": "http://127.0.0.1:8765/chats/conv-nadia",
+    "status": 200,
+    "json": {
+      "ok": true,
+      "results": {
+        "id": "conv-nadia",
+        "name": "Nadia Essai",
+        "is_group": false,
+        "protocol": "rcs",
+        "status": "active",
+        "read_only": false,
+        "unread": true,
+        "last_message_id": "msg-n2",
+        "last_message_timestamp": "2026-01-15T09:05:00Z",
+        "marked_unread_timestamp": "",
+        "participants": [
+          {
+            "id": "p-me",
+            "number": "+33639980001",
+            "formatted_number": "+33639980001",
+            "identifier_type": "phone",
+            "name": "",
+            "first_name": "",
+            "is_me": true,
+            "is_visible": true
+          },
+          {
+            "id": "p-nadia",
+            "number": "+33639980002",
+            "formatted_number": "+33639980002",
+            "identifier_type": "phone",
+            "name": "Nadia Essai",
+            "first_name": "",
+            "is_me": false,
+            "is_visible": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "url": "http://127.0.0.1:8765/chats/conv-nadia/messages?limit=20&since=2026-01-15T09%3A00%3A00Z",
+    "status": 200,
+    "json": {
+      "ok": true,
+      "results": {
+        "conversation_id": "conv-nadia",
+        "data": [
+          {
+            "id": "msg-n2",
+            "conversation_id": "conv-nadia",
+            "timestamp": "2026-01-15T09:05:00Z",
+            "protocol": "rcs",
+            "direction": "outgoing",
+            "is_from_me": true,
+            "is_tombstone": false,
+            "is_deleted": false,
+            "status": "OUTGOING_COMPLETE",
+            "sender_participant_id": "p-me",
+            "sender_number": "+33639980001",
+            "sender_formatted_number": "+33639980001",
+            "sender_identifier_type": "phone",
+            "sender_name": "",
+            "subject": "",
+            "text": "Salut Nadia",
+            "reply_to_id": "",
+            "attachments": []
+          },
+          {
+            "id": "msg-n1",
+            "conversation_id": "conv-nadia",
+            "timestamp": "2026-01-15T09:00:00Z",
+            "protocol": "rcs",
+            "direction": "incoming",
+            "is_from_me": false,
+            "is_tombstone": false,
+            "is_deleted": false,
+            "status": "INCOMING_DISPLAYED",
+            "sender_participant_id": "p-nadia",
+            "sender_number": "+33639980002",
+            "sender_formatted_number": "+33639980002",
+            "sender_identifier_type": "phone",
+            "sender_name": "Nadia Essai",
+            "subject": "",
+            "text": "Bonjour",
+            "reply_to_id": "",
+            "attachments": []
+          }
+        ],
+        "pagination": {
+          "limit": 50,
+          "count": 2,
+          "has_more": false,
+          "next_cursor": ""
+        }
+      }
+    }
+  }
+]

@@ -1,0 +1,55 @@
+[
+  {
+    "method": "GET",
+    "url": "http://127.0.0.1:8765/chats/conv-group/participants",
+    "status": 200,
+    "json": {
+      "ok": true,
+      "results": {
+        "conversation_id": "conv-group",
+        "data": [
+          {
+            "id": "p-me",
+            "number": "+33639980001",
+            "formatted_number": "+33639980001",
+            "identifier_type": "phone",
+            "name": "",
+            "first_name": "",
+            "is_me": true,
+            "is_visible": true
+          },
+          {
+            "id": "p-nadia",
+            "number": "+33639980002",
+            "formatted_number": "+33639980002",
+            "identifier_type": "phone",
+            "name": "Nadia Essai",
+            "first_name": "",
+            "is_me": false,
+            "is_visible": true
+          },
+          {
+            "id": "p-claire",
+            "number": "+33639980003",
+            "formatted_number": "+33639980003",
+            "identifier_type": "phone",
+            "name": "Claire Essai",
+            "first_name": "",
+            "is_me": false,
+            "is_visible": true
+          },
+          {
+            "id": "p-hidden",
+            "number": "+33639980009",
+            "formatted_number": "+33639980009",
+            "identifier_type": "phone",
+            "name": "Cache",
+            "first_name": "",
+            "is_me": false,
+            "is_visible": false
+          }
+        ]
+      }
+    }
+  }
+]
