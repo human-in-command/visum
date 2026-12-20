@@ -28,7 +28,7 @@ func TestFieldReaders(t *testing.T) {
 	if n := Int64(json.Number("7")); n == nil || *n != 7 {
 		t.Fatal("Int64 number")
 	}
-	if n := Int(" 9 "); n == nil || *n != 9 || Int(true) != nil || Int64("x") != nil || Int64(nil) != nil {
+	if n := Int(" 9 "); n == nil || *n != 9 || Int(true) != nil || Int(json.Number("4294967296")) != nil || Int64(json.Number("4294967296")) == nil || Int64("x") != nil || Int64(nil) != nil {
 		t.Fatal("Int / Int64 text and refusals")
 	}
 	if !IsZeroOrEmpty(nil) || !IsZeroOrEmpty("") || !IsZeroOrEmpty(obj["z"]) || IsZeroOrEmpty(obj["n"]) {

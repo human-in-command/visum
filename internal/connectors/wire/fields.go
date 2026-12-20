@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -81,10 +82,10 @@ func Bool(v any) bool {
 	}
 }
 
-// Int reads an integer field, nil when the value is not one.
+// Int reads a counter; a value outside 32 bits is no usable counter and reads as absent.
 func Int(v any) *int {
 	n := Int64(v)
-	if n == nil {
+	if n == nil || *n < math.MinInt32 || *n > math.MaxInt32 {
 		return nil
 	}
 	val := int(*n)
