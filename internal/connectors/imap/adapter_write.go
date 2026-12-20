@@ -291,7 +291,8 @@ func (a *Adapter) deliverOrDraft(
 	envelope = append(envelope, mail.Recipients.Cc...)
 	envelope = append(envelope, mail.Recipients.Bcc...)
 
-	if _, err := sendSMTP(ctx, a.cfg, a.opts, a.tr, a.cfg.fromEmail, envelope, delivered); err != nil {
+	refused, err := sendSMTP(ctx, a.cfg, a.opts, a.tr, a.cfg.fromEmail, envelope, delivered)
+	if err != nil {
 		return core.MailReceipt{}, err
 	}
 
@@ -303,7 +304,8 @@ func (a *Adapter) deliverOrDraft(
 	}
 
 	return core.MailReceipt{
-		WriteReceipt: core.WriteReceipt{Status: 200, MessageRef: parsed.MessageID},
-		Verified:     verified,
+		WriteReceipt:      core.WriteReceipt{Status: 200, MessageRef: parsed.MessageID},
+		Verified:          verified,
+		RefusedRecipients: refused,
 	}, nil
 }

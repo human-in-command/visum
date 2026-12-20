@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -443,6 +444,26 @@ func TestWriteFailuresBccIsolationAndGuardrails(t *testing.T) {
 		t.Error("Bcc missing from Sent folder APPEND")
 	}
 
+	// Partial SMTP recipient refusal succeeds and surfaces refused addresses on MailReceipt.
+	srv.mu.Lock()
+	srv.rejectRcpts["bob@partner.example"] = true
+	srv.mu.Unlock()
+	partialReceipt, partialErr := writer.WriteMail(ctx, createAuth, core.MailWrite{
+		Operation: core.MailCreate,
+		Recipients: core.MailRecipients{
+			To: []string{"claire@partner.example"},
+			Cc: []string{"bob@partner.example"},
+		},
+		Subject:  "Partial refusal",
+		HTMLBody: "<p>Hi</p>",
+	})
+	if partialErr != nil {
+		t.Fatalf("partial refusal should succeed: %v", partialErr)
+	}
+	if !slices.Equal(partialReceipt.RefusedRecipients, []string{"bob@partner.example"}) {
+		t.Fatalf("RefusedRecipients = %v, want [bob@partner.example]", partialReceipt.RefusedRecipients)
+	}
+
 	// Total SMTP recipient refusal is certain (WriteMayHaveLeft == false).
 	srv.mu.Lock()
 	srv.rejectRcpts["claire@partner.example"] = true
@@ -455,6 +476,30 @@ func TestWriteFailuresBccIsolationAndGuardrails(t *testing.T) {
 	})
 	if refuseErr == nil || core.WriteMayHaveLeft(refuseErr) {
 		t.Fatalf("expected certain failure on total refusal, got %v", refuseErr)
+	}
+
+	// SMTP server without AUTH fails before MAIL FROM as a certain failure.
+	srv.mu.Lock()
+	delete(srv.rejectRcpts, "claire@partner.example")
+	delete(srv.rejectRcpts, "bob@partner.example")
+	srv.omitSMTPAuth = true
+	sentBeforeNoAuth := len(srv.sent)
+	srv.mu.Unlock()
+	_, noAuthErr := writer.WriteMail(ctx, createAuth, core.MailWrite{
+		Operation:  core.MailCreate,
+		Recipients: core.MailRecipients{To: []string{"claire@partner.example"}},
+		Subject:    "No AUTH",
+		HTMLBody:   "<p>x</p>",
+	})
+	if noAuthErr == nil || core.WriteMayHaveLeft(noAuthErr) {
+		t.Fatalf("expected certain failure when SMTP server lacks AUTH, got %v", noAuthErr)
+	}
+	srv.mu.Lock()
+	sentAfterNoAuth := len(srv.sent)
+	srv.omitSMTPAuth = false
+	srv.mu.Unlock()
+	if sentAfterNoAuth != sentBeforeNoAuth {
+		t.Fatal("mail was sent without SMTP AUTH")
 	}
 
 	// Disconnect after DATA is uncertain (WriteMayHaveLeft == true).

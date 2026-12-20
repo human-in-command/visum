@@ -50,6 +50,7 @@ type fakeMailServer struct {
 	imapImplicitTLS   bool
 	smtpImplicitTLS   bool
 	advertiseStartTLS bool
+	omitSMTPAuth      bool
 	rejectAppend      bool
 	rejectRcpts       map[string]bool
 	failAfterData     bool
@@ -523,12 +524,24 @@ func (s *fakeMailServer) serveSMTP(conn net.Conn) {
 		case strings.HasPrefix(upper, "EHLO "):
 			s.mu.Lock()
 			startTLS := s.advertiseStartTLS
+			omitAuth := s.omitSMTPAuth
 			s.mu.Unlock()
-			_, _ = io.WriteString(w, "250-smtp.example.test\r\n")
+			ehloLines := []string{"smtp.example.test"}
 			if !isTLS && startTLS {
-				_, _ = io.WriteString(w, "250-STARTTLS\r\n")
+				ehloLines = append(ehloLines, "STARTTLS")
 			}
-			_, _ = io.WriteString(w, "250 AUTH PLAIN LOGIN\r\n")
+			if !omitAuth {
+				ehloLines = append(ehloLines, "AUTH PLAIN LOGIN")
+			} else {
+				ehloLines = append(ehloLines, "PIPELINING")
+			}
+			for i, l := range ehloLines {
+				sep := "-"
+				if i == len(ehloLines)-1 {
+					sep = " "
+				}
+				_, _ = io.WriteString(w, "250"+sep+l+"\r\n")
+			}
 
 		case strings.HasPrefix(upper, "HELO "):
 			_, _ = io.WriteString(w, "250 smtp.example.test\r\n")

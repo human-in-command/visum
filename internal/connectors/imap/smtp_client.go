@@ -148,7 +148,7 @@ func openSMTP(ctx context.Context, cfg config, opts adapterOptions, tr *core.Tra
 func authenticateSMTP(ctx context.Context, client *smtp.Client, cfg config, tr *core.Translator) error {
 	ok, mechanisms := client.Extension("AUTH")
 	if !ok {
-		return nil
+		return &core.ConnectorError{Code: core.CodeExternal, Reason: "SMTP server does not support AUTH"}
 	}
 	var auth smtp.Auth
 	upper := strings.ToUpper(mechanisms)
