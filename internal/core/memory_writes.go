@@ -27,6 +27,18 @@ var TopicRepoSources = []string{"referentiel", "dit_titulaire", "suppose"}
 // AliasOrigins are the stored origins of a person alias (`personne_alias.origine`, the `--origin` choices).
 var AliasOrigins = []string{"dictee", "annuaire", "signature", "correction_titulaire", "import"}
 
+// NoteAuthorValues are the stored authors of a note (`note.auteur`, the `--author` choices of
+// `note add`): the assistant's word, the owner's.
+var NoteAuthorValues = []string{"assistant", "titulaire"}
+
+// OwnerNoteAuthor is the stored author of a note the owner wrote (`note.auteur`).
+const OwnerNoteAuthor = "titulaire" //nolint:misspell // stored value, shared with Python
+
+// NoteApprovalRequired says whether adding a note needs the owner's verified word before anything is
+// written (`note_ajouter`): the approval is required of the owner's own note, never of the
+// assistant's.
+func NoteApprovalRequired(author string) bool { return author == OwnerNoteAuthor }
+
 // DuplicateNameThreshold is the proximity above which a new person name warns of a possible
 // duplicate (`personne_ajouter`: `noms.proximite(nom, pe["nom"]) >= 0.85`).
 const DuplicateNameThreshold = 0.85

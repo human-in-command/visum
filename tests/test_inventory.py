@@ -81,12 +81,12 @@ class TestInventory(unittest.TestCase):
         c = _entry(self.data, "note ajouter")
         self.assertIsNotNone(c)
         self.assertEqual(c["nom_en"], "note add")
-        self.assertFalse(c["go_native"], c["nom_en"])
+        self.assertTrue(c["go_native"], c["nom_en"])
 
         c = _entry(self.data, "note retirer")
         self.assertIsNotNone(c)
         self.assertEqual(c["nom_en"], "note remove")
-        self.assertFalse(c["go_native"], c["nom_en"])
+        self.assertTrue(c["go_native"], c["nom_en"])
 
         c = _entry(self.data, "journal lister")
         self.assertIsNotNone(c)
@@ -96,7 +96,7 @@ class TestInventory(unittest.TestCase):
         c = _entry(self.data, "journal ajouter")
         self.assertIsNotNone(c)
         self.assertEqual(c["nom_en"], "log add")
-        self.assertFalse(c["go_native"], c["nom_en"])
+        self.assertTrue(c["go_native"], c["nom_en"])
 
         c = _entry(self.data, "lien chercher")
         self.assertIsNotNone(c)

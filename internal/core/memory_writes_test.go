@@ -119,3 +119,29 @@ func TestPhoneRefusalRendersTheCatalogueMessage(t *testing.T) {
 		t.Errorf("the national refusal: %q", refusal.Reason)
 	}
 }
+
+// TestNoteApprovalRequired proves the approval gate of `note add` (`note_ajouter`): the owner's own
+// note is never written without their verified word, the assistant's never needs one.
+func TestNoteApprovalRequired(t *testing.T) {
+	if !NoteApprovalRequired("titulaire") { //nolint:misspell // stored author value, shared with Python
+		t.Error("a note the owner authored must require their approval")
+	}
+	if NoteApprovalRequired("assistant") {
+		t.Error("a note the assistant authored must never require an approval")
+	}
+	if NoteApprovalRequired("") {
+		t.Error("the default author (the assistant) must not require an approval")
+	}
+}
+
+// TestNoteAuthorValues is the stored vocabulary of the note authors: the assistant's word and the
+// owner's, nothing else.
+func TestNoteAuthorValues(t *testing.T) {
+	if len(NoteAuthorValues) != 2 || NoteAuthorValues[0] != "assistant" ||
+		NoteAuthorValues[1] != "titulaire" { //nolint:misspell // stored author value, shared with Python
+		t.Fatalf("the note authors are %v", NoteAuthorValues)
+	}
+	if OwnerNoteAuthor != "titulaire" { //nolint:misspell // stored author value, shared with Python
+		t.Error("the owner note author must be the stored French value")
+	}
+}

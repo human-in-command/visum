@@ -1,6 +1,7 @@
-// The reading of a structured free value of the command line (ported from `convertir_libre` of `assistant/cli.py`,
-// the `pairs` form of `--line`): its English key and value names become the internal ones at the token, and an old
-// internal name that has another English name is refused, as the Python parser does.
+// The reading of a structured free value of the command line (ported from `convertir_libre` of `assistant/cli.py`):
+// the `pairs` form of `--line`, and the target form of a scope `table:id` (`note add <on>`, `note list --on`): its
+// English key and value names become the internal ones at the token, and an old internal name that has another
+// English name is refused, as the Python parser does.
 package main
 
 import (
@@ -45,6 +46,22 @@ func internalName(token string, inverse map[string]string, categories ...string)
 		}
 	}
 	return token, nil
+}
+
+// convertScopeToken reads a `table:id` value (`convertir_libre("cible", ...)`): the word before the
+// ":" becomes its internal name among the values and keys, and an internal name that has another
+// English name is refused, as the Python parser does. A value without a ":" stands as written.
+func convertScopeToken(value string) (string, error) {
+	table, rest, hasSep := strings.Cut(value, ":")
+	if !hasSep {
+		return value, nil
+	}
+	internal, err := internalName(table, inverseNames(core.CategoryValues, core.CategoryKeys),
+		core.CategoryValues, core.CategoryKeys)
+	if err != nil {
+		return "", err
+	}
+	return internal + ":" + rest, nil
 }
 
 // pythonStrip is str.strip(): the Unicode spaces and the information separators Python also strips.

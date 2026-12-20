@@ -46,6 +46,9 @@ type posDecl struct {
 	isInt    bool
 	variadic bool     // the last declared slot collects every further token (nargs="*")
 	choices  []string // internal values of a positional with a closed list, cited by name
+	// convert, when set, turns a text positional into its internal form at the token, as an argparse
+	// `type` does; its error is the refusal of the parser, cited after the positional name.
+	convert func(string) (string, error)
 }
 
 // commandDecl declares the options and positionals one leaf command accepts.
@@ -251,6 +254,14 @@ func (v *leafValues) addPositional(token string, decl commandDecl) bool {
 			return false
 		}
 		token = internal
+	}
+	if convert := decl.positionals[slot].convert; convert != nil {
+		converted, err := convert(token)
+		if err != nil {
+			v.errReason = "argument " + decl.positionals[slot].name + ": " + err.Error()
+			return false
+		}
+		token = converted
 	}
 	v.positionals = append(v.positionals, token)
 	return true
