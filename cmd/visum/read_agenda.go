@@ -18,7 +18,36 @@ import (
 
 // runAgenda answers the `agenda` group.
 func runAgenda(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
+	if before, invalid := parseBeforeGlobals(argv, req.index); invalid == "" {
+		group := readGroupVerb(argv[req.index+1:], before)
+		if group.verb == "block" && !group.help && group.missingOpt == "" && group.invalidAs == "" {
+			return runAgendaBlock(argv, prog0, req, group, stdout, stderr)
+		}
+	}
 	return runGroup(argv, req, prog0, stdout, stderr, agendaGroupDecl())
+}
+
+// runAgendaBlock answers the `agenda block` sub-group: link and propose-removal are native, remove (and any
+// reading failure) stays with Python.
+func runAgendaBlock(argv []string, prog0 string, req request, group groupVerb, stdout, stderr io.Writer) int {
+	tokens := argv[req.index+1:]
+	sub := readGroupVerb(tokens[group.at+1:], group.globals)
+	if sub.help && sub.verb == "" {
+		return writeHelp(argv, "agenda block", stdout, stderr)
+	}
+	if sub.missingOpt != "" || sub.invalidAs != "" {
+		return pythonDelegate(argv, stdout, stderr)
+	}
+	rest := tokens[group.at+1:][sub.at+1:]
+	switch sub.verb {
+	case "link":
+		return runLeafVerb(argv, prog0, "agenda block link", rest, sub.globals, sub.unknown, agendaBlockLinkDecl(), stdout, stderr)
+	case "propose-removal":
+		return runLeafVerb(argv, prog0, "agenda block propose-removal", rest, sub.globals, sub.unknown,
+			agendaBlockProposeRemovalDecl(), stdout, stderr)
+	default:
+		return pythonDelegate(argv, stdout, stderr)
+	}
 }
 
 func agendaGroupDecl() groupDecl {
@@ -31,7 +60,7 @@ func agendaGroupDecl() groupDecl {
 			}},
 			native: agendaBlocksVerb,
 		},
-		"confirm": {internal: "agenda confirmer"}, //nolint:misspell // internal command name, translated at the boundary
+		"confirm": agendaConfirmDecl(),
 		"conflicts": {
 			internal: "agenda conflits", //nolint:misspell // internal command name, translated at the boundary
 			decl: commandDecl{options: []optDecl{
@@ -39,8 +68,8 @@ func agendaGroupDecl() groupDecl {
 			}},
 			native: agendaConflictsVerb,
 		},
-		"create":   {internal: "agenda creer"},    //nolint:misspell // internal command name, translated at the boundary
-		"decision": {internal: "agenda decision"}, //nolint:misspell // internal command name, translated at the boundary
+		"create":   {internal: "agenda creer"}, //nolint:misspell // internal command name, translated at the boundary
+		"decision": agendaDecisionDecl(),
 		"decisions": {
 			internal: "agenda decisions", //nolint:misspell // internal command name, translated at the boundary
 			decl: commandDecl{options: []optDecl{

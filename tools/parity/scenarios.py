@@ -855,10 +855,134 @@ _PREFLIGHT_OPEN_PR2_MAIL_SCENARIOS = (
              2, "native Go (#471 PR 2): --to on mail action without --mail-operation is a usage error", volatile=()),
 )
 
-# Issue #471 PR 3: native Go `preflight open` calendar opener (`reply`, `create`, `meeting`, `modify`,
-# `delete`, standing decisions, mandate vs default-never commitment guardrails, and usage/external errors).
+# Issue #476: the seeds of the local agenda writes — two blocks of the assistant (9001 overlaps the fixture invitation 1
+# for its whole hour, 9002 is there to be refused as an invitation). The fixture holds no block.
+_AGENDA_BLOCK_SEED = (
+    "INSERT INTO evenement (id, ref_evenement, sujet, debut, fin, bloc, est_organisateur, montre_comme, "
+    "reponse_titulaire) VALUES "
+    "(9001, 'fx-seed-block-9001', '[Bloc assistant] Fixture focus', '2026-10-21T10:00:00Z', '2026-10-21T11:00:00Z', "
+    "1, 1, 'busy', NULL), "
+    "(9002, 'fx-seed-block-9002', '[Bloc assistant] Fixture other', '2026-10-22T10:00:00Z', '2026-10-22T11:00:00Z', "
+    "1, 1, 'busy', NULL)",
+)
+_AGENDA_OWNER_DECISION = ("--json", "agenda", "decision", "1", "--decision", "attending", "--approval", "oral, fixture")
+_AGENDA_LINK = ("--json", "agenda", "block", "link", "9001", "1")
 _AGENDA_MANDATE = ("--json", "mandate", "set", "--title", "Calendar writes", "--send", "proposal",
                    "--channel-type", "agenda", "--approval", "oral, fixture", "--commitment")
+_AGENDA_MEETING_OPEN = ("--json", "preflight", "open", "--action", "agenda", "--operation", "meeting",
+                        "--start", "2026-10-22T09:00", "--end", "2026-10-22T10:00",
+                        "--invitee", "camille.dupont@client.example", "--commitment", "yes")
+_AGENDA_BLOCK_OPEN = ("--json", "preflight", "open", "--action", "agenda", "--operation", "create",
+                      "--start", "2026-10-22T09:00", "--end", "2026-10-22T10:00", "--commitment", "yes")
+
+
+def _agenda_write(sid, argv, exit_code, note, setup=(), seed=(), volatile=()):
+    return Scenario(sid, 3, True, ("--json", "agenda") + argv, fixture="v41_populated", check_db_schema=True,
+                    volatile_paths=volatile, expect_exit=exit_code, note=note, setup=setup, seed=seed)
+
+
+_AGENDA_WRITES = (
+    # `agenda decision`: the owner's word needs an approval, a note of the assistant never replaces it.
+    _agenda_write("agenda-decision-note-v41_populated",
+                  ("decision", "1", "--decision", "to_decide", "--reason", "Waiting for the agenda"), 0,
+                  "native Go (#476): a note of the assistant, written as a new version of the series decision",
+                  volatile=("$.data.decision.since_local",)),
+    _agenda_write("agenda-decision-owner-v41_populated",
+                  ("decision", "1", "--decision", "attending", "--approval", "oral, fixture"), 0,
+                  "native Go (#476): the owner's decision, backed by an approval",
+                  volatile=("$.data.decision.since_local",)),
+    _agenda_write("agenda-decision-owner-without-approval-v41_populated",
+                  ("decision", "1", "--decision", "attending", "--source", "stated_by_owner"), 2,
+                  "native Go (#476): a decision said by the owner without an approval is refused"),
+    _agenda_write("agenda-decision-called-off-by-owner-v41_populated",
+                  ("decision", "1", "--decision", "called_off", "--approval", "oral, fixture"), 2,
+                  "native Go (#476): a cancellation is a note of the assistant, never the owner's decision"),
+    _agenda_write("agenda-decision-called-off-note-v41_populated",
+                  ("decision", "2", "--decision", "called_off"), 0,
+                  "native Go (#476): the assistant notes that the organizer called the meeting off",
+                  volatile=("$.data.decision.since_local",)),
+    _agenda_write("agenda-decision-overwrite-owner-v41_populated",
+                  ("decision", "1", "--decision", "to_decide"), 3,
+                  "native Go (#476): a note of the assistant does not replace the owner's decision (refusal)",
+                  setup=(_AGENDA_OWNER_DECISION,)),
+    _agenda_write("agenda-decision-called-off-over-series-v41_populated",
+                  ("decision", "1", "--decision", "called_off"), 3,
+                  "native Go (#476): a cancellation noted by the assistant is held against the owner's series decision",
+                  setup=(_AGENDA_OWNER_DECISION,)),
+    _agenda_write("agenda-decision-unchanged-v41_populated",
+                  ("decision", "1", "--decision", "to_decide"), 0,
+                  "native Go (#476): the same note again writes nothing and warns",
+                  setup=(("--json", "agenda", "decision", "1", "--decision", "to_decide"),),
+                  volatile=("$.data.decision.since_local",)),
+    _agenda_write("agenda-decision-series-without-uid-v41_populated",
+                  ("decision", "2", "--decision", "to_decide", "--series"), 2,
+                  "native Go (#476): no series decision for an event without iCalendar uid"),
+    # `agenda block link` and `agenda block propose-removal`.
+    _agenda_write("agenda-block-link-not-a-block-v41_populated", ("block", "link", "1", "2"), 2,
+                  "native Go (#476): an invitation of someone else is not a block"),
+    _agenda_write("agenda-block-link-v41_populated",
+                  ("block", "link", "9001", "1", "--reason", "Official invitation received"), 0,
+                  "native Go (#476): the block is linked, proposed, to the invitation that replaces it",
+                  seed=_AGENDA_BLOCK_SEED, volatile=("$.data.link.created_at",)),
+    _agenda_write("agenda-block-link-again-v41_populated",
+                  ("block", "link", "9001", "1", "--reason", "Second reason"), 0,
+                  "native Go (#476): the link that is already there is updated, never doubled",
+                  seed=_AGENDA_BLOCK_SEED, setup=(_AGENDA_LINK,), volatile=("$.data.link.created_at",)),
+    _agenda_write("agenda-block-link-confirmed-v41_populated",
+                  ("block", "link", "9001", "1", "--confirmed", "--approval", "oral, fixture"), 0,
+                  "native Go (#476): a link confirmed by the owner, backed by an approval",
+                  seed=_AGENDA_BLOCK_SEED, volatile=("$.data.link.created_at",)),
+    _agenda_write("agenda-block-link-confirmed-without-approval-v41_populated",
+                  ("block", "link", "9001", "1", "--confirmed"), 2,
+                  "native Go (#476): a confirmed link needs the approval of the owner",
+                  seed=_AGENDA_BLOCK_SEED),
+    _agenda_write("agenda-block-link-self-v41_populated", ("block", "link", "9001", "9001"), 2,
+                  "native Go (#476): a block cannot be linked to itself", seed=_AGENDA_BLOCK_SEED),
+    _agenda_write("agenda-block-link-invitation-is-block-v41_populated", ("block", "link", "9001", "9002"), 2,
+                  "native Go (#476): the invitation cannot be a block of the owner", seed=_AGENDA_BLOCK_SEED),
+    _agenda_write("agenda-block-propose-removal-v41_populated", ("block", "propose-removal", "9001"), 0,
+                  "native Go (#476): the removal proposed to the owner is logged on every standing link",
+                  seed=_AGENDA_BLOCK_SEED, setup=(_AGENDA_LINK,),
+                  volatile=("$.data.removal_proposed_at_local",)),
+    _agenda_write("agenda-block-propose-removal-unlinked-v41_populated", ("block", "propose-removal", "9001"), 2,
+                  "native Go (#476): a block no invitation replaces has no removal to propose",
+                  seed=_AGENDA_BLOCK_SEED),
+    _agenda_write("agenda-block-propose-removal-not-a-block-v41_populated", ("block", "propose-removal", "1"), 2,
+                  "native Go (#476): an invitation of someone else is not a block"),
+    # `agenda confirm`: the calendar pre-flight is opened by Python (PF-7 on `v41_populated`), the expiry shown is the
+    # wall clock plus 20 minutes.
+    _agenda_write("agenda-confirm-reply-v41_populated", ("confirm", "PF-7", "--answer", "decline"), 0,
+                  "native Go (#476): the declared reply is sealed through its canonical text",
+                  setup=(_calendar_open(),), volatile=("$.data.expires_local",)),
+    _agenda_write("agenda-confirm-reply-declared-answer-v41_populated", ("confirm", "PF-7"), 0,
+                  "native Go (#476): without --answer the declared one stands",
+                  setup=(_calendar_open(),), volatile=("$.data.expires_local",)),
+    _agenda_write("agenda-confirm-answer-mismatch-v41_populated", ("confirm", "PF-7", "--answer", "accept"), 2,
+                  "native Go (#476): another answer than the declared one is refused",
+                  setup=(_calendar_open(),)),
+    _agenda_write("agenda-confirm-invitee-options-v41_populated",
+                  ("confirm", "PF-7", "--answer", "decline", "--invitee", "someone@fixture.example"), 2,
+                  "native Go (#476): the invitee options only apply to a meeting", setup=(_calendar_open(),)),
+    _agenda_write("agenda-confirm-wrong-action-v41_populated", ("confirm", "PF-1"), 2,
+                  "native Go (#476): the pre-flight of a message is not confirmed by the calendar command"),
+    _agenda_write("agenda-confirm-unknown-v41_populated", ("confirm", "PF-999"), 5,
+                  "native Go (#476): no such pre-flight"),
+    _agenda_write("agenda-confirm-create-block-missing-end-v41_populated",
+                  ("confirm", "PF-7", "--topic", "Focus", "--start", "2026-10-22T09:00"), 2,
+                  "native Go (#476): a block without its end is refused", setup=(_AGENDA_MANDATE, _AGENDA_BLOCK_OPEN)),
+    _agenda_write("agenda-confirm-meeting-invitees-mismatch-v41_populated",
+                  ("confirm", "PF-7", "--topic", "Review", "--start", "2026-10-22T09:00", "--end", "2026-10-22T10:00",
+                   "--invitee", "camille.dupont@client.example", "--optional", "someone@fixture.example"),
+                  2, "native Go (#476): the invitees must be exactly the declared ones",
+                  setup=(_AGENDA_MANDATE, _AGENDA_MEETING_OPEN)),
+    _agenda_write("agenda-confirm-meeting-without-invitee-v41_populated",
+                  ("confirm", "PF-7", "--topic", "Review", "--start", "2026-10-22T09:00", "--end", "2026-10-22T10:00"),
+                  2, "native Go (#476): a meeting confirmed without its invitees is refused",
+                  setup=(_AGENDA_MANDATE, _AGENDA_MEETING_OPEN)),
+)
+
+# Issue #471 PR 3: native Go `preflight open` calendar opener (`reply`, `create`, `meeting`, `modify`,
+# `delete`, standing decisions, mandate vs default-never commitment guardrails, and usage/external errors).
 _AGENDA_DECISION_ATTENDING = ("--json", "agenda", "decision", "1", "--decision", "attending",
                               "--approval", "oral, fixture")
 _AGENDA_DECISION_DECLINING = ("--json", "agenda", "decision", "1", "--decision", "declining",
@@ -987,6 +1111,7 @@ _PREFLIGHT_OPEN_PR3_AGENDA_SCENARIOS = (
 )
 
 _EPIC_3 = (
+    *_AGENDA_WRITES,
     # Issue #575: a mail the source no longer holds (the trial connector answers None) is `message_not_found`, exit 5,
     # for the attachment list and the fresh reread alike.
     Scenario("attachment-list-mail-absent-demo", 3, True, ("--json", "attachment", "list", "46"), fixture="demo",

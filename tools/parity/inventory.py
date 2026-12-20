@@ -45,16 +45,14 @@ def go_native_objects(path=_MAIN_GO):
 
 # Commands (English word tuples) that are delegated to Python even though their object is served
 # natively by Go. A tuple matches a command when it is a prefix of the command's mots:
-# ``("agenda", "block")`` covers ``agenda bloc lier``; ``("agenda", "blocks")`` does not match
-# (``blocks`` != ``block``) and stays native. Entries of length 2 match two-word commands and any
+# ``("agenda", "block", "remove")`` covers only ``agenda block remove`` (link and propose-removal are native Go, #476);
+# ``("agenda", "blocks")`` stays native. Entries of length 2 match two-word commands and any
 # longer command starting with those two words; entries of length 3 match three-word commands
 # (sub-groups such as ``wakeup pace set``).
 DELEGATED_COMMANDS = {
     # agenda: writes and sub-commands stay with Python
-    ("agenda", "block"),
-    ("agenda", "confirm"),
+    ("agenda", "block", "remove"),
     ("agenda", "create"),
-    ("agenda", "decision"),
     ("agenda", "delete"),
     ("agenda", "meeting"),
     ("agenda", "modify"),
