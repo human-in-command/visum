@@ -1,0 +1,218 @@
+// The native `proposal decide` (ported from `cmd_proposition_decider` of `assistant/services_envoi.py`): the owner's
+// answer to a proposal, backed by their approval. The proposal must still be open and asked to them; the approval must
+// follow the question, come from the owner's thread and serve once. The checks run in the order of the reference and
+// nothing is written before they pass. With `[approval] verify = bridge` the gate hands the whole command line to Python.
+
+//nolint:misspell // the internal command and dest names of the registry are French, byte for byte
+package main
+
+import (
+	"context"
+	"errors"
+	"io"
+	"strconv"
+
+	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/platform"
+	"github.com/human-in-command/visum/internal/store"
+)
+
+// proposalAnswerValues are the stored answers of the owner to a proposal.
+var proposalAnswerValues = []string{core.AnswerValidatedAsIs, core.AnswerCorrected, core.AnswerRefused, core.AnswerNoFollowUp}
+
+// proposalDecideDecl is the native `proposal decide ID --answer ... --approval ... [--final-text ...] [--remark ...]`.
+func proposalDecideDecl() verbDecl {
+	return verbDecl{
+		internal: "proposition decider",
+		decl: commandDecl{
+			positionals: []posDecl{{name: "id", required: true, isInt: true}},
+			options: []optDecl{
+				{flag: "--answer", dest: "reponse", kind: optChoice, choices: proposalAnswerValues, required: true},
+				approvalOption(true),
+				{flag: "--final-text", dest: "texte_final", kind: optText},
+				{flag: "--remark", dest: "remarque", kind: optText},
+			},
+		},
+		native: proposalDecideVerb,
+	}
+}
+
+// proposalDecideVerb answers `proposal decide`.
+func proposalDecideVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	ctx := context.Background()
+	id := v.posInt(0)
+	facts, err := native.db.ProposalDecisionFactsOf(ctx, id)
+	if err != nil {
+		return proposalDecideFailure(native, internal, id, err, wantJSON, stdout, stderr)
+	}
+	tr := native.rt.tr
+	if !core.ProposalDecidable(facts.State, facts.Action) {
+		return writeAppFailure(native, internal, core.ProposalNotDecidable(id, facts.State, facts.Action, tr),
+			wantJSON, stdout, stderr)
+	}
+	answer := v.choice("reponse")
+	finalText, err := core.DecisionText(answer, facts.Text, v.text("texte_final"), tr)
+	if err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	approval, outcome := requireApproval(native, v, internal, textOptPtr(v, "parole"), wantJSON, stdout, stderr)
+	if outcome != nil {
+		return outcome.code
+	}
+	if code, ok := refuseDecisionApproval(native, internal, approval.ID, facts, wantJSON, stdout, stderr); !ok {
+		return code
+	}
+	done, err := native.db.DecideProposal(ctx, store.ProposalDecisionInput{ProposalID: id, Answer: answer,
+		FinalText: finalText, Remark: textOptPtr(v, "remarque"), Verdict: core.RegisterVerdict(textValueOf(facts.Judgment), answer),
+		ApprovalID: approval.ID, By: v.globals.actor, Now: nowISO(native)})
+	if err != nil {
+		return proposalDecideFailure(native, internal, id, err, wantJSON, stdout, stderr)
+	}
+	return answerDecision(native, internal, id, answer, done, wantJSON, stdout, stderr)
+}
+
+// textValueOf is the text of an optional value, empty when absent.
+func textValueOf(text *string) string {
+	if text == nil {
+		return ""
+	}
+	return *text
+}
+
+// proposalDecideFailure maps a storage failure of the decision to its catalogue refusal.
+func proposalDecideFailure(native nativeRead, internal string, id int64, err error, wantJSON bool,
+	stdout, stderr io.Writer) int {
+	switch {
+	case errors.Is(err, store.ErrProposalNotFound):
+		reason := native.rt.tr.T("msg.services_envoi.proposal_not_found", core.IntParam("id", id))
+		return failCode(native, internal, "proposition_introuvable", reason, wantJSON, stdout, stderr)
+	case errors.Is(err, store.ErrProposalNotDecidable):
+		facts, ferr := native.db.ProposalDecisionFactsOf(context.Background(), id)
+		if ferr != nil {
+			return failUsage(native, internal, ferr.Error(), wantJSON, stdout, stderr)
+		}
+		return writeAppFailure(native, internal, core.ProposalNotDecidable(id, facts.State, facts.Action, native.rt.tr),
+			wantJSON, stdout, stderr)
+	}
+	return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+}
+
+// refuseDecisionApproval checks the approval against the question (`refus_liaison_decision`): it answers false with
+// the exit code already written when the approval is refused.
+func refuseDecisionApproval(native nativeRead, internal string, approvalID int64, facts store.ProposalDecisionFacts,
+	wantJSON bool, stdout, stderr io.Writer) (int, bool) {
+	ctx := context.Background()
+	record, found, err := native.db.ApprovalByID(ctx, approvalID)
+	if err != nil || !found {
+		return failUsage(native, internal, "the approval of the decision is not stored", wantJSON, stdout, stderr), false
+	}
+	used, err := native.db.ApprovalUsed(ctx, approvalID)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr), false
+	}
+	thread, err := ownerThreadText(native)
+	if err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr), false
+	}
+	refusals := core.ApprovalDecisionRefusals(record.Row(), thread, used, facts.QuestionAt, native.rt.tr)
+	if len(refusals) > 0 {
+		return writeAppFailure(native, internal, core.NewRefusals(refusals...), wantJSON, stdout, stderr), false
+	}
+	return 0, true
+}
+
+// ownerThreadText is the owner's control thread as Python spells it: the configured channel in bridge mode (a configuration error when it is
+// absent), "None" otherwise (`str(notification.fil_titulaire(conf))`).
+func ownerThreadText(native nativeRead) (string, error) {
+	mode, err := core.NotificationMode(native.conf.Opt("notification", "mode"), native.rt.tr)
+	if err != nil {
+		return "", err
+	}
+	if mode != "bridge" {
+		return "None", nil
+	}
+	return core.RequiredSetting(native.conf.Opt("bridge", "owner_channel"), "bridge", "owner_channel",
+		platform.DefaultConfigPath(), native.rt.tr)
+}
+
+// answerDecision writes the answer of a decided proposal: the answer row, the proposal, the verdict, and what the
+// decision settled or asks next.
+func answerDecision(native nativeRead, internal string, id int64, answer string, done store.ProposalDecisionResult,
+	wantJSON bool, stdout, stderr io.Writer) int {
+	ctx := context.Background()
+	card, err := native.db.ProposalShow(ctx, id)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	var stored core.Value
+	for _, a := range card.Answers {
+		if a.ID == done.AnswerID {
+			stored = ownerAnswerValue(a)
+		}
+	}
+	fields := []core.Field{
+		fld("reponse_titulaire", stored),
+		fld("proposition", proposalProfileValue(card.Proposal)),
+		fld("verdict", core.StringValue(verdictOf(card, done.AnswerID))),
+	}
+	if core.DecisionTeachesRules(answer) {
+		shown, err := native.db.RulesShownFor(ctx, id, nowISO(native))
+		if err != nil {
+			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		}
+		fields = append(fields, shownRulesFields(native, shown)...)
+	}
+	warnings := []string{}
+	if len(done.SettledIDs) > 0 {
+		ids := make([]core.Value, len(done.SettledIDs))
+		for i, settled := range done.SettledIDs {
+			ids[i] = core.IntValue(settled)
+		}
+		fields = append(fields, fld("message_statut", core.StringValue(done.Status)), fld("ids", core.ListValue(ids)))
+		warnings = append(warnings, native.rt.tr.T("msg.services_envoi.decision_settled_"+answer,
+			core.StringParam("ids", settledIDsText(done.SettledIDs))))
+	}
+	return succeed(native, internal, objectOf(fields...), warnings, wantJSON, stdout, stderr)
+}
+
+// verdictOf is the verdict stored with an answer.
+func verdictOf(card store.ProposalShowResult, answerID int64) string {
+	for _, a := range card.Answers {
+		if a.ID == answerID {
+			return a.Verdict
+		}
+	}
+	return ""
+}
+
+// settledIDsText is "#3, #5": the settled messages in a sentence.
+func settledIDsText(ids []int64) string {
+	text := ""
+	for i, id := range ids {
+		if i > 0 {
+			text += ", "
+		}
+		text += "#" + strconv.FormatInt(id, 10)
+	}
+	return text
+}
+
+// shownRulesFields are the rules shown for the proposal and the question that follows a correction or a refusal.
+func shownRulesFields(native nativeRead, shown []store.ShownRule) []core.Field {
+	items := make([]core.Value, len(shown))
+	for i, rule := range shown {
+		fields := []core.Field{fld("id", core.IntValue(rule.ID)), fld("texte", core.StringValue(rule.Text))}
+		if rule.ToSort {
+			fields = append(fields, fld("a_trier", core.BoolValue(true)))
+		}
+		if rule.EndsAt != nil && *rule.EndsAt != "" {
+			fields = append(fields, fld("fin_le", core.StringValue(localInstant(*rule.EndsAt, native))))
+		}
+		items[i] = objectOf(fields...)
+	}
+	key := "msg.services_brief.missing_rule"
+	if len(shown) > 0 {
+		key = "msg.services_brief.which_rule"
+	}
+	return []core.Field{fld("regles_montrees", core.ListValue(items)), fld("question", core.StringValue(native.rt.tr.M(key)))}
+}
