@@ -213,13 +213,15 @@ func toKnowRuleTargets(ctx context.Context, c *sql.Conn, sit ToKnowSituation) (c
 			set.Group = append(set.Group, mustInt(row, "groupe_id"))
 		}
 	}
-	if id := intPtr(sit.Message, "sujet_id"); id != nil {
-		set.Topic = []int64{*id}
+	if sit.Message != nil {
+		if id := intPtr(sit.Message, "sujet_id"); id != nil {
+			set.Topic = []int64{*id}
+		}
+		if id := intPtr(sit.Message, "dossier_id"); id != nil {
+			set.Case = []int64{*id}
+		}
+		set.Message = []int64{mustInt(sit.Message, "id")}
 	}
-	if id := intPtr(sit.Message, "dossier_id"); id != nil {
-		set.Case = []int64{*id}
-	}
-	set.Message = []int64{mustInt(sit.Message, "id")}
 	if sit.Channel != nil {
 		set.Discussion = []int64{mustInt(sit.Channel, "id")}
 		if kind := rowString(sit.Channel, "type"); kind != "" {

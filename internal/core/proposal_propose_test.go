@@ -144,3 +144,48 @@ func TestProposeMessageModeNamesAnIgnoredTopic(t *testing.T) {
 		t.Fatalf("a topic of unknown origin is named: %v", unknown.Explanation)
 	}
 }
+
+func TestProposeFirstMessageMode(t *testing.T) {
+	tr, err := NewTranslator("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule := int64(5)
+	auto := SendMode{Send: SendAuto, Mark: MarkMarquee, RuleID: &rule, Explanation: []string{"matrix rule"}}
+	got := ProposeFirstMessageMode(auto, ChannelTypeChat1a1, "Camille Dupont", tr)
+	if got.Send != SendProposal || got.OnOwnerAgreement == "" {
+		t.Fatalf("first message without an origin message cannot send automatically: %+v", got)
+	}
+	if len(got.Explanation) < 2 || !strings.Contains(got.Explanation[1], "Camille Dupont") {
+		t.Fatalf("first-message explanation missing: %v", got.Explanation)
+	}
+	if len(auto.Explanation) != 1 {
+		t.Fatal("input mode explanation must not be mutated in place")
+	}
+
+	never := SendMode{Send: SendNever, Mark: MarkMarquee, RuleID: &rule}
+	gotNever := ProposeFirstMessageMode(never, ChannelTypeGroupChat, "Claire, Daniel", tr)
+	if gotNever.Send != SendNever || len(gotNever.Explanation) != 1 {
+		t.Fatalf("never mode stays never with first-message explanation: %+v", gotNever)
+	}
+}
+
+func TestProposePersonModeRefusal(t *testing.T) {
+	tr, err := NewTranslator("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule := int64(11)
+	if got := ProposePersonModeRefusal(SendMode{Send: SendProposal, RuleID: &rule}, "Camille Dupont", tr); len(got) != 0 {
+		t.Fatalf("proposal mode must not refuse: %+v", got)
+	}
+	got := ProposePersonModeRefusal(SendMode{Send: SendNever, RuleID: &rule}, "Camille Dupont", tr)
+	if len(got) != 1 || got[0].Code != codeModeNeverPropose || got[0].Rule != "regle_mode 11" ||
+		!strings.Contains(got[0].Reason, "Camille Dupont") {
+		t.Fatalf("unexpected mode never refusal: %+v", got)
+	}
+	gotNil := ProposePersonModeRefusal(SendMode{Send: SendNever}, "Camille Dupont", tr)
+	if len(gotNil) != 1 || gotNil[0].Rule != "regle_mode None" {
+		t.Fatalf("absent rule id formats as None: %+v", gotNil)
+	}
+}

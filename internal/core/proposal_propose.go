@@ -1,5 +1,6 @@
-// The guardrails of `propose` for a received message (ported from `cmd_proposer` and `nb_pieces_non_lues` of
-// `assistant/services_envoi.py`): which refusals stop a proposal, in Python's order, and the options the owner is
+// The guardrails of `propose` for a received message or a first message to somebody (ported from `cmd_proposer`,
+// `nb_pieces_non_lues` of `assistant/services_envoi.py` and `cmd_proposer`, `mode_personnes` of
+// `assistant/services_chat.py`): which refusals stop a proposal, in Python's order, and the options the owner is
 // offered by default. Pure: the facts come from the caller, nothing is read or written here.
 
 package core
@@ -123,4 +124,32 @@ func ProposeMessageMode(mode SendMode, channelType string, msg MessageForAuto, a
 			tr.M("msg.services_envoi.topic_ignored", IntParam("id", ignored.ID), StringParam("origine", tr.T(origin))))
 	}
 	return mode
+}
+
+// ProposeFirstMessageMode is the mode of a proposal for a first message to somebody (`mode_personnes` and
+// the reply guard in `assistant/services_chat.py`): no origin message means no explicit topic engages the matrix, and an
+// automatic mode falls back to a proposal because nobody is waiting for a reply.
+func ProposeFirstMessageMode(mode SendMode, channelType, names string, tr *Translator) SendMode {
+	mode.Explanation = append(append([]string{}, mode.Explanation...),
+		tr.T("msg.services_chat.mode_first_message", StringParam("noms", names)))
+	if obstacle := AutoObstacle(mode, channelType, nil, false, nil); obstacle != "" {
+		mode = OnOwnerAgreement(mode, obstacle, nil)
+	}
+	return mode
+}
+
+// ProposePersonModeRefusal refuses a first-message proposal when the matrix forbids writing to these recipients.
+func ProposePersonModeRefusal(mode SendMode, names string, tr *Translator) []Refusal {
+	if mode.Send != SendNever {
+		return nil
+	}
+	id := "None"
+	if mode.RuleID != nil {
+		id = strconv.FormatInt(*mode.RuleID, 10)
+	}
+	return []Refusal{{
+		Code:   codeModeNeverPropose,
+		Reason: tr.T("msg.services_chat.matrix_forbids", StringParam("noms", names)),
+		Rule:   "regle_mode " + id, //nolint:misspell // rule name shared with Python
+	}}
 }
