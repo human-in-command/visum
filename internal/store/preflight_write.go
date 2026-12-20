@@ -16,26 +16,27 @@ import (
 // PreflightFacts is a stored pre-flight as a write reads it. Mode and Context are the stored JSON, as written.
 // ChannelType is "" when the channel is not in the database.
 type PreflightFacts struct {
-	ID            int64
-	State         string
-	ExpiresAt     string
-	Action        string
-	Commitment    string
-	MailOperation string
-	Mode          string
-	Context       string
-	ChannelType   string
-	CreatedAt     string
-	ChannelID     *int64
-	MessageID     *int64 // the message a reply answers
-	TopicID       *int64
-	Recipients    string // the stored JSON list
-	SeenMessages  string // the stored JSON list of the references already shown, "" when none
-	ToReconfirm   bool
-	TextSeal      string // the seal of the text last confirmed, "" when none
-	ConfirmedAt   string
-	ConsumedAt    string
-	Attachments   string // the stored images and files, "" when none
+	ID             int64
+	State          string
+	ExpiresAt      string
+	Action         string
+	Commitment     string
+	MailOperation  string
+	MailRecipients string // stored JSON {to,cc,bcc}
+	Mode           string
+	Context        string
+	ChannelType    string
+	CreatedAt      string
+	ChannelID      *int64
+	MessageID      *int64 // the message a reply answers
+	TopicID        *int64
+	Recipients     string // the stored JSON list
+	SeenMessages   string // the stored JSON list of the references already shown, "" when none
+	ToReconfirm    bool
+	TextSeal       string // the seal of the text last confirmed, "" when none
+	ConfirmedAt    string
+	ConsumedAt     string
+	Attachments    string // the stored images and files, "" when none
 }
 
 // PreflightFactsOf reads one pre-flight by its reference (`charger`). An unreadable or absent reference is
@@ -57,7 +58,8 @@ func (d *DB) PreflightFactsOf(ctx context.Context, reference string) (PreflightF
 		facts = PreflightFacts{
 			ID: mustInt(row, "id"), State: rowString(row, "etat"), ExpiresAt: rowString(row, "expire_le"),
 			Action: rowString(row, "action"), Commitment: rowString(row, "engagement"),
-			MailOperation: rowString(row, "mail_operation"), Mode: rowString(row, "mode"), Context: rowString(row, "contexte"),
+			MailOperation: rowString(row, "mail_operation"), MailRecipients: rowString(row, "destinataires_mail"),
+			Mode: rowString(row, "mode"), Context: rowString(row, "contexte"),
 			CreatedAt: rowString(row, "cree_le"), ChannelID: intPtr(row, "canal_id"), MessageID: intPtr(row, "message_id"),
 			TopicID: intPtr(row, "sujet_id"), Recipients: rowString(row, "destinataires"),
 			SeenMessages: rowString(row, "messages_vus"), TextSeal: rowString(row, "texte_sha256"),
@@ -104,15 +106,32 @@ func (d *DB) ActiveCommitmentMandate(ctx context.Context, mandateID *int64) (boo
 	return allowed, err
 }
 
+// MessageSubjectOf reads the stored subject of one message, "" when absent.
+func (d *DB) MessageSubjectOf(ctx context.Context, id int64) (string, error) {
+	subject := ""
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		row, err := oneRow(ctx, c, "SELECT objet FROM message WHERE id=?", id)
+		if err != nil || row == nil {
+			return err
+		}
+		subject = rowString(row, "objet")
+		return nil
+	})
+	return subject, err
+}
+
 // PreflightBinding is what a confirmation writes: the text, its seal, the instant, the context as it is stored.
 type PreflightBinding struct {
-	ID      int64
-	Text    string
-	Seal    string
-	Now     string
-	Context string
-	// ClearImages empties the images sealed with the pre-flight: a message without image seals none.
-	ClearImages bool
+	ID             int64
+	Text           string
+	Seal           string
+	Now            string
+	Context        string
+	ClearImages    bool
+	SetAttachments bool
+	Attachments    *string
+	MailSubject    *string
+	MailSeal       *string
 }
 
 // BindPreflight confirms a pre-flight that is open or confirmed and not reserved by a send, in one transaction, and
@@ -120,13 +139,27 @@ type PreflightBinding struct {
 func (d *DB) BindPreflight(ctx context.Context, in PreflightBinding) (bool, error) {
 	done := false
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		images := ""
-		if in.ClearImages {
-			images = ", pieces_jointes=NULL"
+		extra := ""
+		args := []any{in.Seal, in.Text, in.Now, in.Context}
+		switch {
+		case in.ClearImages || (in.SetAttachments && in.Attachments == nil):
+			extra += ", pieces_jointes=NULL"
+		case in.SetAttachments && in.Attachments != nil:
+			extra += ", pieces_jointes=?"
+			args = append(args, *in.Attachments)
 		}
+		if in.MailSubject != nil {
+			extra += ", objet_confirme=?"
+			args = append(args, *in.MailSubject)
+		}
+		if in.MailSeal != nil {
+			extra += ", mail_sha256=?"
+			args = append(args, *in.MailSeal)
+		}
+		args = append(args, in.ID)
 		res, err := c.ExecContext(ctx, "UPDATE preflight SET etat='confirme', texte_sha256=?, texte_confirme=?, confirme_le=?, "+
-			"contexte=?, a_reconfirmer=0"+images+" WHERE id=? AND etat IN ('ouvert','confirme') AND envoi_id IS NULL",
-			in.Seal, in.Text, in.Now, in.Context, in.ID)
+			"contexte=?, a_reconfirmer=0"+extra+" WHERE id=? AND etat IN ('ouvert','confirme') AND envoi_id IS NULL",
+			args...)
 		if err != nil {
 			return fmt.Errorf("confirm pre-flight #%d: %w", in.ID, err)
 		}

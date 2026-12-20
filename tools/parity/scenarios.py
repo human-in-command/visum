@@ -435,7 +435,54 @@ _MESSAGE_SCENARIOS = (
              "native Go (#470): once the new message was shown, the next confirmation passes",
              (_MESSAGE_OPEN, ("--json", "preflight", "confirm", "PF-1", "--text", "Hi Daniel")), fixture="demo_moved"),
     _message("preflight-confirm-message-subject-demo", ("confirm", "PF-1", "--text", "Hi", "--subject", "S"), 2,
-             "handed to Python before anything is written: a subject belongs to a mail pre-flight"),
+             "native Go (#470): a subject belongs to a mail pre-flight"),
+)
+
+_MAIL_CREATE_OPEN = ("--json", "preflight", "open", "--action", "mail", "--mail-operation", "create",
+                     "--to", "Daniel Okafor", "--commitment", "no", "--topic", "brightwater-dashboard")
+_MAIL_REPLY_OPEN = ("--json", "preflight", "open", "--channel", "5", "--action", "mail", "--mail-operation", "reply",
+                    "--message", "48", "--commitment", "no", "--topic", "brightwater-dashboard")
+_MAIL_FORWARD_OPEN = ("--json", "preflight", "open", "--channel", "5", "--action", "mail", "--mail-operation", "forward",
+                      "--message", "48", "--to", "Daniel Okafor", "--commitment", "no", "--topic", "brightwater-dashboard")
+_OWNER_MAIL_OPEN = ("--json", "preflight", "open", "--channel", "5", "--action", "mail",
+                    "--commitment", "no", "--recipient", "Alex Morgan", "--topic", "brightwater-dashboard")
+_NOTES_MESSAGE_OPEN = ("--json", "preflight", "open", "--channel", "1", "--action", "message",
+                       "--commitment", "no", "--recipient", "Alex Morgan", "--topic", "brightwater-dashboard")
+
+_MAIL_AND_FILE_SCENARIOS = (
+    _message("preflight-confirm-notes-demo", ("confirm", "PF-1", "--text", "Remember to send Q3 figures."), 0,
+             "native Go (#470): chat message on notes confirms natively without rereading source or local activity",
+             (_NOTES_MESSAGE_OPEN,)),
+    _message("preflight-confirm-text-and-file-demo", ("confirm", "PF-1", "--text", "Hi", "--file", "missing.txt"), 2,
+             "native Go (#470): giving both --text and --file is refused as a usage error"),
+    _message("preflight-confirm-file-missing-demo", ("confirm", "PF-1", "--file", "missing.txt"), 2,
+             "native Go (#470): missing --file is reported as unreadable"),
+    _message("preflight-confirm-placeholder-missing-demo", ("confirm", "PF-1", "--text", "See [image: logo]"), 3,
+             "native Go (#470): [image: ...] without --inline is refused before reading any file"),
+    _message("preflight-confirm-inline-bad-syntax-demo", ("confirm", "PF-1", "--text", "Hi", "--inline", "bad"), 3,
+             "native Go (#470): malformed --inline option is refused"),
+    _message("preflight-confirm-mail-create-demo",
+             ("confirm", "PF-1", "--text", "Quarterly update ready.", "--subject", "Q3 Forecast"), 0,
+             "native Go (#470): mail create on mail-nouveau binds subject, recipients, and mail SHA-256",
+             (_MAIL_CREATE_OPEN,)),
+    _message("preflight-confirm-mail-create-no-subject-demo", ("confirm", "PF-1", "--text", "Hello"), 2,
+             "native Go (#470): mail create without --subject is a usage error", (_MAIL_CREATE_OPEN,)),
+    _message("preflight-confirm-mail-create-missing-attach-demo",
+             ("confirm", "PF-1", "--text", "Hello", "--subject", "S", "--attach", "missing.pdf"), 3,
+             "native Go (#470): missing attachment is refused with piece_interdite", (_MAIL_CREATE_OPEN,)),
+    _message("preflight-confirm-mail-create-missing-inline-demo",
+             ("confirm", "PF-1", "--text", "See [image: logo]", "--subject", "S", "--inline", "logo=missing.png"), 3,
+             "native Go (#470): missing inline image is refused with piece_interdite", (_MAIL_CREATE_OPEN,)),
+    _message("preflight-confirm-mail-reply-demo", ("confirm", "PF-1", "--text", "Reply sent."), 0,
+             "native Go (#470): mail reply computes Re: subject and rereads conversation on native mail source",
+             (_MAIL_REPLY_OPEN,)),
+    _message("preflight-confirm-mail-forward-demo", ("confirm", "PF-1", "--text", "FYI."), 0,
+             "native Go (#470): mail forward computes TR: subject and seals declared recipients",
+             (_MAIL_FORWARD_OPEN,)),
+    _message("preflight-confirm-owner-mail-demo", ("confirm", "PF-1", "--text", "Note to self."), 0,
+             "native Go (#470): owner mail without mail_operation confirms natively", (_OWNER_MAIL_OPEN,)),
+    _message("preflight-confirm-owner-mail-subject-demo", ("confirm", "PF-1", "--text", "Note.", "--subject", "S"), 2,
+             "native Go (#470): --subject without mail_operation is refused as mail_options", (_OWNER_MAIL_OPEN,)),
 )
 
 _GROUP_OPEN = ("--json", "preflight", "open", "--channel", "3", "--action", "message", "--commitment", "no",
@@ -529,6 +576,17 @@ def _resolve(sid, argv, exit_code, note, setup=(), seed=_UNCERTAIN_SENDS, fixtur
                     note=note, setup=setup, seed=seed, volatile_paths=volatile)
 
 
+def _collection(sid, argv, fixture, exit_code, note, volatile=(), schema=True):
+    return Scenario(sid, 3, True, ("--json", "collection") + argv, fixture=fixture, check_db_schema=schema,
+                    volatile_paths=volatile, expect_exit=exit_code, note=note)
+
+
+# Issue #456: `collection state` and `collection backfill-accounts` native Go. The in-slot answer moves
+# with the wall clock of the run (the general collection window); everything else — passes, cursors,
+# hot and reactive bounds, coverage — is stored data, compared exactly. The backfill is a dry run by
+# default; --apply writes, and --dry-run --apply is refused before anything is written.
+_COLLECTION_STATE_VOLATILE = ("$.data.in_slot",)
+
 _EPIC_3 = (
     # Issue #455: native Go `delivery resolve`. A send confirmed as gone is completed and closes the burst it covers; a send
     # that did not go out frees its pre-flight and is deleted. The effects are read back by a command after the resolution.
@@ -580,6 +638,7 @@ _EPIC_3 = (
              "native Go (#455): the outcome is required", fixture="fresh", seed=(), schema=False),
     _resolve("delivery-resolve-bad-outcome-fresh", ("delivery", "resolve", "50", "--outcome", "maybe"), 2,
              "native Go (#455): an outcome outside sent/not_sent is a usage error", fixture="fresh", seed=(), schema=False),
+    *_MAIL_AND_FILE_SCENARIOS,
     # Issue #455: native Go `proposal decide`. The configuration is absent, so the approval is declared (`verify =
     # none`): the approval-to-question links (before the question, other thread, used twice) cannot arise there and are
     # covered by the pure tests of `core.ApprovalDecisionRefusals`. The creation instant of the answer is the wall clock.
@@ -642,7 +701,67 @@ _EPIC_3 = (
     _write("proposal-decide-missing-approval-fresh", ("proposal", "decide", "1", "--answer", "refused"), "fresh", 2,
            "native Go (#455): the approval is required", schema=False),
     *_GROUP_AND_REACTION_SCENARIOS,
+    # Issue #451, PR 1: native Go `repo qualify` (`depot qualifier`). The fixture `v41_populated` holds one
+    # repository ("Fixture/Repo-Example", id 1) with no machine and no agent yet.
+    _write("repo-qualify-poste-referentiel-v41_populated",
+           ("repo", "qualify", "Fixture/Repo-Example", "--machine", "box-one", "--path", "/srv/repo-one",
+            "--source", "reference_data"),
+           "v41_populated", 0,
+           "native Go (#451 PR 1): a reliable machine with a path qualifies the machine side, no agent yet"),
+    _write("repo-qualify-agent-referentiel-v41_populated",
+           ("repo", "qualify", "Fixture/Repo-Example", "--address", "repo-agent@machine", "--role", "lead",
+            "--source", "reference_data"),
+           "v41_populated", 0,
+           "native Go (#451 PR 1): a reliable agent qualifies the agent side, no machine yet"),
+    _write("repo-qualify-qualifie-v41_populated",
+           ("repo", "qualify", "Fixture/Repo-Example", "--machine", "box-one", "--path", "/srv/repo-one",
+            "--address", "repo-agent@machine", "--role", "lead", "--source", "reference_data"),
+           "v41_populated", 0,
+           "native Go (#451 PR 1): a reliable machine path and agent make the repository qualified"),
+    _write("repo-qualify-nothing-v41_populated",
+           ("repo", "qualify", "Fixture/Repo-Example"), "v41_populated", 2,
+           "native Go (#451 PR 1): neither a machine nor an agent is refused before any write"),
+    _write("repo-qualify-unknown-depot-v41_populated",
+           ("repo", "qualify", "no-such-repo"), "v41_populated", 5,
+           "native Go (#451 PR 1): an unknown repository is not found"),
+    _write("repo-qualify-stated-by-owner-without-approval-v41_populated",
+           ("repo", "qualify", "Fixture/Repo-Example", "--machine", "box-one", "--path", "/srv/repo-one",
+            "--source", "stated_by_owner"),
+           "v41_populated", 3,
+           "native Go (#451 PR 1): stated_by_owner demands an approval, absent here"),
+    _write("repo-qualify-protects-dit-titulaire-v41_populated",
+           ("repo", "qualify", "Fixture/Repo-Example", "--machine", "box-one", "--path", "/srv/repo-one",
+            "--source", "reference_data"),
+           "v41_populated", 0,
+           "native Go (#451 PR 1): a weaker source cannot overwrite a machine line the owner stated",
+           setup=(("--json", "repo", "qualify", "Fixture/Repo-Example", "--machine", "box-one", "--path", "/srv/repo-one",
+                    "--source", "stated_by_owner", "--approval", "notes 1"),)),
     *_MESSAGE_SCENARIOS,
+    _collection("collection-state-fresh", ("state",), "fresh", 0,
+                "native Go (#456): the collection status of an empty database",
+                volatile=_COLLECTION_STATE_VOLATILE),
+    _collection("collection-state-v41_populated", ("state",), "v41_populated", 0,
+                "native Go (#456): passes, cursors, hot chats, reactive channels, open wake-ups and coverage",
+                volatile=_COLLECTION_STATE_VOLATILE),
+    _collection("collection-state-demo", ("state",), "demo", 0,
+                "native Go (#456): the collection status of the trial database",
+                volatile=_COLLECTION_STATE_VOLATILE),
+    _collection("collection-state-passes-2-v41_populated", ("state", "--passes", "2"), "v41_populated", 0,
+                "native Go (#456): --passes lists only the two newest passes",
+                volatile=_COLLECTION_STATE_VOLATILE),
+    _collection("collection-backfill-accounts-dry-run-default-v41_populated", ("backfill-accounts",),
+                "v41_populated", 0,
+                "native Go (#456): the default run is a dry run, nothing is written"),
+    _collection("collection-backfill-accounts-dry-run-demo", ("backfill-accounts", "--dry-run"), "demo", 0,
+                "native Go (#456): the explicit dry run on the trial database, nothing is written"),
+    _collection("collection-backfill-accounts-apply-v41_populated", ("backfill-accounts", "--apply"),
+                "v41_populated", 0,
+                "native Go (#456): --apply corrects the rows in one transaction, kept in the history"),
+    _collection("collection-backfill-accounts-apply-demo", ("backfill-accounts", "--apply"), "demo", 0,
+                "native Go (#456): --apply on the trial database"),
+    _collection("collection-backfill-accounts-dry-run-and-apply-v41_populated",
+                ("backfill-accounts", "--dry-run", "--apply"), "v41_populated", 2,
+                "native Go (#456): --dry-run and --apply together are a usage error, nothing written"),
     # Issue #455: native Go `register note`. The mode is locked from the matrix for the message: automatic only to answer
     # somebody still waiting, the plain mark in a mail, the marked one in the notes chat. Needs no approval. The creation
     # instant of the entry is the wall clock: volatile. `--file` is read by Python (the attachment path rules).

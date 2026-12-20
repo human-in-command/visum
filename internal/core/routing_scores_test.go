@@ -98,3 +98,24 @@ func TestCrossCandidates(t *testing.T) {
 }
 
 func routingOrderPtr(n int64) *int64 { return &n }
+
+func TestMayOverwriteProtectsOwnerStated(t *testing.T) {
+	if MayOverwrite(RoutingSourceOwnerStated, RoutingSourceReference) {
+		t.Fatal("a reference must not overwrite an owner-stated line")
+	}
+	if MayOverwrite(RoutingSourceOwnerStated, RoutingSourceAssumed) {
+		t.Fatal("an assumed source must not overwrite an owner-stated line")
+	}
+	if MayOverwrite(RoutingSourceOwnerStated, "") {
+		t.Fatal("an empty source must not overwrite an owner-stated line")
+	}
+	if !MayOverwrite(RoutingSourceOwnerStated, RoutingSourceOwnerStated) {
+		t.Fatal("another owner statement may replace an owner-stated line")
+	}
+	if !MayOverwrite(RoutingSourceReference, RoutingSourceOwnerStated) {
+		t.Fatal("an owner statement may replace a reference line")
+	}
+	if !MayOverwrite(RoutingSourceAssumed, RoutingSourceReference) {
+		t.Fatal("a reference may replace an assumed line")
+	}
+}

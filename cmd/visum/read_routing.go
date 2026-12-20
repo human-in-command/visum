@@ -275,7 +275,7 @@ func repoGroupDecl() groupDecl {
 			}},
 			native: repoListVerb,
 		},
-		"qualify": {internal: "depot qualifier"}, //nolint:misspell // internal command name, translated at the boundary
+		"qualify": repoQualifyDecl(),
 		"show": {
 			internal: "depot voir",                                                         //nolint:misspell // internal command name, translated at the boundary
 			decl:     commandDecl{positionals: []posDecl{{name: "depot", required: true}}}, //nolint:misspell // internal positional name

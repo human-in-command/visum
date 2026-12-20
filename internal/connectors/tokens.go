@@ -78,6 +78,23 @@ func (k *TokenKeeper) Replace(ctx context.Context, refused Credential) (Credenti
 	return k.renewed(ctx, refused)
 }
 
+// Store keeps the token of a new sign-in. It takes the renewal lock: a renewal of the old token that ended after it would
+// put the old connection back.
+func (k *TokenKeeper) Store(ctx context.Context, token core.ConnectorToken) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	release, err := k.store.LockToken(ctx, k.connector)
+	if err != nil {
+		return k.storeFailure(ctx, "the renewal lock of the token could not be taken")
+	}
+	defer release()
+	token.RefusedAt = ""
+	if k.store.WriteToken(context.WithoutCancel(ctx), k.connector, token) != nil {
+		return k.storeFailure(ctx, "the token of the new connection could not be stored")
+	}
+	return nil
+}
+
 // renewed gives a credential other than the one that no longer serves. Under the lock, the token is read again: another
 // process may have renewed it during the wait, and renewing a second time would throw its token away.
 func (k *TokenKeeper) renewed(ctx context.Context, worn Credential) (Credential, error) {

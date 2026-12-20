@@ -63,6 +63,9 @@ DELEGATED_COMMANDS = {
     ("message", "refetch-source-class"),
     ("message", "sender-backfill"),
     ("message", "backfill-bursts"),
+    # collection: seed and history stay with Python; state and backfill-accounts are native Go (#456)
+    ("collection", "seed"),
+    ("collection", "history"),
     # channel: attach-members stays with Python; set and make-reactive are native Go (#452)
     ("channel", "attach-members"),
     # mail: every verb reads at the source connector
@@ -73,8 +76,7 @@ DELEGATED_COMMANDS = {
     ("mail", "refetch-bodies"),
     ("mail", "reply"),
     ("mail", "forward"),
-    # preflight: confirm (in part, see PARTLY_NATIVE_COMMANDS) and open stay with Python
-    ("preflight", "confirm"),
+    # preflight: open stays with Python; confirm is native Go (#470)
     ("preflight", "open"),
     # proposal: drop is a write
     ("proposal", "drop"),
@@ -84,17 +86,14 @@ DELEGATED_COMMANDS = {
     ("style", "resolve"),
     ("style", "seed"),
     ("style", "validate"),
-    # repo: complete/qualify are writes
+    # repo: complete is a write (PR 2), qualify is native Go (#451 PR 1)
     ("repo", "complete"),
-    ("repo", "qualify"),
 }
 
 # Delegated commands ported piece by piece: Go serves some of their cases and hands the others to
 # Python. They stay in ``DELEGATED_COMMANDS`` until the last case is native, yet their native cases
 # already have enabled scenarios. Both entries go together.
-PARTLY_NATIVE_COMMANDS = {
-    ("preflight", "confirm"),       # the calendar action is native
-}
+PARTLY_NATIVE_COMMANDS = set()
 
 
 def is_command_delegated(mots, native_objects):

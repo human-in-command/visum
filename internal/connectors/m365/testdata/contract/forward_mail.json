@@ -1,0 +1,84 @@
+[
+  {
+    "method": "POST",
+    "url": "https://graph.microsoft.com/v1.0/me/messages/mail-1%3D/createForward",
+    "request_json": {
+      "message": {
+        "toRecipients": [
+          {
+            "emailAddress": {
+              "address": "alex@example.com"
+            }
+          }
+        ],
+        "ccRecipients": [
+          {
+            "emailAddress": {
+              "address": "robin@example.com"
+            }
+          }
+        ],
+        "bccRecipients": [],
+        "subject": "FW: Quote"
+      },
+      "comment": "<p>See below</p>"
+    },
+    "status": 201,
+    "json": {
+      "id": "draft-1"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me/messages/draft-1?$select=toRecipients,ccRecipients,bccRecipients,subject,hasAttachments",
+    "status": 200,
+    "json": {
+      "toRecipients": [
+        {
+          "emailAddress": {
+            "name": "X",
+            "address": "alex@example.com"
+          }
+        }
+      ],
+      "ccRecipients": [
+        {
+          "emailAddress": {
+            "name": "X",
+            "address": "robin@example.com"
+          }
+        }
+      ],
+      "bccRecipients": [],
+      "subject": "RE: Quote"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me/messages/draft-1/attachments?$select=id,name,size,isInline",
+    "status": 200,
+    "json": {
+      "value": [
+        {
+          "id": "a-1",
+          "name": "quote.pdf",
+          "size": 1300,
+          "isInline": false
+        },
+        {
+          "id": "a-2",
+          "name": "logo.png",
+          "size": 10,
+          "isInline": true
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://graph.microsoft.com/v1.0/me/messages/draft-1/send",
+    "request_json": {},
+    "status": 202,
+    "commits": true
+  }
+]

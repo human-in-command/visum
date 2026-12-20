@@ -202,3 +202,15 @@ func TestChooseCursorRow(t *testing.T) {
 		t.Fatalf("must never return another account's cursor row: got %+v", got)
 	}
 }
+
+func TestBlockSubjectCarriesItsMarkOnce(t *testing.T) {
+	for subject, want := range map[string]string{
+		"Focus":                        "[Bloc assistant] Focus", //nolint:misspell // mark shared with Python
+		"\u00a0[Bloc assistant]Focus ": "[Bloc assistant] Focus", //nolint:misspell // mark shared with Python
+		"":                             "[Bloc assistant]",       //nolint:misspell // mark shared with Python
+	} {
+		if got := BlockSubject(subject); got != want {
+			t.Errorf("%q gives %q, not %q", subject, got, want)
+		}
+	}
+}

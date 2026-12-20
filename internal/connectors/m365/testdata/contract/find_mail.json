@@ -1,0 +1,18 @@
+[
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me/messages?$filter=internetMessageId%20eq%20%27%3Cquote@example.com%3E%27&$top=10&$select=id,internetMessageId,isDraft",
+    "status": 200,
+    "json": {
+      "value": [
+        {
+          "id": "mail-9="
+        },
+        {
+          "id": "draft-1",
+          "isDraft": true
+        }
+      ]
+    }
+  }
+]

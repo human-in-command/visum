@@ -127,13 +127,14 @@ func ContentFindingsValue(findings []ContentFinding) Value {
 	return ListValue(items)
 }
 
-// MessageDelivery is how a message leaves: the mark of its mode, and the plain text limit of its connector when it sends
-// plain text only (zero: none).
+// MessageDelivery is how a message leaves: the mark of its mode, the hosted body images when any, and the plain text
+// limit of its connector when it sends plain text only (zero: none).
 type MessageDelivery struct {
-	Mark     string
-	MarkText string
-	Plain    bool
-	Limit    int
+	Mark       string
+	MarkText   string
+	Plain      bool
+	Limit      int
+	BodyImages []BodyImage
 }
 
 // MessageRendering is what leaves, to be read again, and the refusals of a size the chat would refuse.
@@ -144,7 +145,7 @@ type MessageRendering struct {
 }
 
 // RenderMessage renders the message that would leave (`cmd_confirmer`): the plain text with its mark, or the HTML of the
-// chat, and the refusals of the size.
+// chat (with inline images embedded when present), and the refusals of the size.
 func RenderMessage(text string, d MessageDelivery, tr *Translator) MessageRendering {
 	if d.Plain {
 		marked := ApplyMark(text, d.Mark, &d.MarkText)
@@ -156,6 +157,9 @@ func RenderMessage(text string, d MessageDelivery, tr *Translator) MessageRender
 		return MessageRendering{Fields: fields, Refusals: PlainSizeRefusals(marked, d.Limit, tr)}
 	}
 	body := MessageHTML(text, d.Mark, d.MarkText)
+	if len(d.BodyImages) > 0 {
+		body = EmbedImages(body, d.BodyImages)
+	}
 	refusals, warning := TeamsSizeRefusals(body, tr)
 	return MessageRendering{Refusals: refusals, Warning: warning, Fields: []Field{
 		{Key: "html_teams", Value: StringValue(body)},
