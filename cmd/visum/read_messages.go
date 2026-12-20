@@ -1,7 +1,8 @@
 // The native read-only message commands (issue #402): `message show` (without --fresh) and
 // `message search`, the three `context` readings, `channel list` and `channel reactive`, and
-// `exchanges`. Every write verb stays with Python, as do `message show --fresh` and the whole
-// `mail` group: in the reference, mail search and thread always read at the source connector.
+// `exchanges`. Of the writes, `message confirm` and `message sender` run natively too (#453); the
+// other write verbs stay with Python, as do `message show --fresh` and the whole `mail` group: in
+// the reference, mail search and thread always read at the source connector.
 package main
 
 import (
@@ -24,7 +25,10 @@ func runMessage(argv []string, req request, prog0 string, stdout, stderr io.Writ
 
 func messageGroupDecl() groupDecl {
 	verbs := map[string]verbDecl{
-		"confirm":              {internal: "message confirmer"},            //nolint:misspell // internal command name, translated at the boundary
+		"confirm": {
+			internal: "message confirmer", //nolint:misspell // internal command name, translated at the boundary
+			decl:     messageConfirmDecl(), native: messageConfirmVerb,
+		},
 		"refetch-source-class": {internal: "message relire-classe-source"}, //nolint:misspell // internal command name, translated at the boundary
 		"search": {
 			internal: "message chercher", //nolint:misspell // internal command name, translated at the boundary
@@ -34,7 +38,10 @@ func messageGroupDecl() groupDecl {
 			},
 			native: messageSearchVerb,
 		},
-		"sender":          {internal: "message emetteur"},           //nolint:misspell // internal command name, translated at the boundary
+		"sender": {
+			internal: "message emetteur", //nolint:misspell // internal command name, translated at the boundary
+			decl:     messageSenderDecl(), native: messageSenderVerb,
+		},
 		"sender-backfill": {internal: "message emetteur-reprendre"}, //nolint:misspell // internal command name, translated at the boundary
 		"backfill-bursts": {internal: "message rafale-reprendre"},   //nolint:misspell // internal command name, translated at the boundary
 		"qualify":         {internal: "message qualifier"},          //nolint:misspell // internal command name, translated at the boundary
@@ -246,12 +253,12 @@ func channelGroupDecl() groupDecl {
 			}},
 			native: channelListVerb,
 		},
-		"make-reactive": {internal: "canal reactif"}, //nolint:misspell // internal command name, translated at the boundary
+		"make-reactive": channelMakeReactiveDecl(),
 		"reactive": {
 			internal: "canal reactifs", //nolint:misspell // internal command name, translated at the boundary
 			native:   channelReactiveVerb,
 		},
-		"set": {internal: "canal poser"}, //nolint:misspell // internal command name, translated at the boundary
+		"set": channelSetDecl(),
 	}
 	return groupDecl{object: "channel", verbs: verbs, order: sortedVerbs(verbs)}
 }

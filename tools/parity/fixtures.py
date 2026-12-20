@@ -510,6 +510,22 @@ def _populated_rows(w):
     # (`cle_depot`) differs from the stored name.
     w("depot", nom="Fixture/Repo-Example")
 
+    # Issue #453: a conversation holding a `to_confirm` pair (an open question, then the owner's
+    # reply that covers it) for `message confirm`, and a to-read message shown at two checkpoints
+    # for `reading seen` — the states stay derived, never a stored flag.
+    confirm_chat = channel(m365, pro, "chat_1a1", "fx-chat-003", "Fixture confirm chat", "teams")
+    message(confirm_chat, CAMILLE, "fx-msg-008", at(minutes=-90),
+            "Could you also share the load figures?", statut="a_lire")
+    message(confirm_chat, OWNER, "fx-msg-009", at(minutes=-80), "Thanks, the figures were fine.",
+            statut="clos")
+    reading_chat = channel(m365, pro, "chat_1a1", "fx-chat-004", "Fixture reading chat", "teams")
+    to_read = message(reading_chat, DANIEL, "fx-msg-010", at(days=-3),
+                      "The warehouse inventory was recounted.", statut="a_lire")
+    for when in (at(days=-2), at(days=-1)):
+        point = w("reveil", le=when, agent="fx-agent", motif="point", detail="fixture checkpoint")
+        w("historique", table_nom="reveil", ligne_id=point, champ="lecture", avant="reel",
+          apres="[%d]" % to_read, le=when)
+
     # A link stated by the owner on the fixture repository, for `topic repo` protection:
     # an owner-stated link is conserved against a weaker source, no approval needed.
     w("sujet_depot", sujet_id=3, depot_id=1, source="dit_titulaire", parole_id=1, valide_du=FIXED_NOW)

@@ -190,13 +190,23 @@ func TestSettingParserFailures(t *testing.T) {
 	}
 }
 
-func TestSettingLeafHelpIsHandedToPython(t *testing.T) {
+func TestSettingLeafHelpIsNative(t *testing.T) {
 	_, _ = settingEnv(t)
-	_, _, code := call(t, "setting", "list", "--help")
-	if code != 42 {
-		t.Errorf("leaf help delegation: exit %d", code)
-	}
-	if len(delegatedArgv) != 3 || delegatedArgv[2] != "--help" {
-		t.Errorf("delegated: %v", delegatedArgv)
+	for _, argv := range [][]string{
+		{"setting", "--help"},
+		{"setting", "list", "--help"},
+		{"setting", "set", "--help"},
+		{"setting", "reset", "--help"},
+	} {
+		stdout, stderr, code := call(t, argv...)
+		if code != 0 || stderr != "" {
+			t.Fatalf("%v: exit %d stderr %q", argv, code, stderr)
+		}
+		if len(delegatedArgv) != 0 {
+			t.Fatalf("%v must render natively, got %v", argv, delegatedArgv)
+		}
+		if !strings.Contains(stdout, "usage: visum "+strings.Join(argv[:len(argv)-1], " ")) || !strings.Contains(stdout, "-h, --help") {
+			t.Fatalf("%v: unexpected help: %s", argv, stdout)
+		}
 	}
 }

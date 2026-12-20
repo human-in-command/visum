@@ -105,9 +105,9 @@ func conversationValue(entry store.ToHandleConversation, native nativeRead) core
 			conversation = *entry.Conversation
 		}
 		prog := native.rt.tr.Prog
-		obj.Set("couvert_par", core.IntValue(*entry.CoveredBy))                                                                      //nolint:misspell // internal key, translated at the boundary
-		obj.Set("voir", core.StringValue(fmt.Sprintf("`%s message show %d`", prog, *entry.CoveredBy)))                               //nolint:misspell // internal key, translated at the boundary
-		obj.Set("commande", core.StringValue(fmt.Sprintf("`%s message confirm %d --outcome settled|to_reply`", prog, conversation))) //nolint:misspell // internal key, translated at the boundary
+		obj.Set("couvert_par", core.IntValue(*entry.CoveredBy))                                                                    //nolint:misspell // internal key, translated at the boundary
+		obj.Set("voir", core.StringValue(fmt.Sprintf("%s message show %d", prog, *entry.CoveredBy)))                               //nolint:misspell // internal key, translated at the boundary
+		obj.Set("commande", core.StringValue(fmt.Sprintf("%s message confirm %d --outcome settled|to_reply", prog, conversation))) //nolint:misspell // internal key, translated at the boundary
 	}
 	if len(entry.ToConfirm) > 0 {
 		obj.Set("a_confirmer", int64ListValue(entry.ToConfirm)) //nolint:misspell // internal key, translated at the boundary
