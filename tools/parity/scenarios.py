@@ -400,7 +400,7 @@ _EPIC_3 = (
              "native Go (#467): the Teams route with no account matching, nothing to do"),
     _collect("collect-bad-category-demo", ("--category", "private"), "demo", 2,
              "native Go (#467): a category outside the closed list is a usage error"),
-    _collect("collect-m365-v41_populated", ("--dry-run",), "v41_populated", 0,
+    _collect("collect-m365-v41_populated", ("--dry-run", "--force"), "v41_populated", 0,
              "native Go (#467): the default m365 account is not ported, the whole line goes to Python"),
     # Issue #453: `message confirm`, `message sender` and `reading seen` native Go writes. The fixture
     # holds the `to_confirm` pair of conversation 7 (messages 8 and 9) and the old unread message 10 of
