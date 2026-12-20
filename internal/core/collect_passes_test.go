@@ -45,7 +45,7 @@ func TestPassKindLabelAndCursorMerge(t *testing.T) {
 	if string(merged["mails_vus"]) != `["m1"]` {
 		t.Errorf("mails_vus must stay untouched by teams pass: got %s", merged["mails_vus"])
 	}
-	if string(merged["chats"]) != `{"c1":"t2"}` {
+	if string(merged["chats"]) != `{"c1": "t2"}` {
 		t.Errorf("chats must update: got %s", merged["chats"])
 	}
 	if _, stillIncomplete := merged["canaux_equipe_incomplet"]; stillIncomplete {
