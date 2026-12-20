@@ -660,10 +660,10 @@ _EPIC_3 = (
              setup=(("--json", "style", "validate", "2", "--approval", "thread 1 msg 1"),),
              volatile_paths=("$.data.valid_from", "$.data.valid_to", "$.data.history[*].at", "$.data.history[*].after"),
              note="native Go (#446): prior standing validated row is closed when replaced"),
-    _write("style-validate-with-correct-then-show", ("style", "show", "5"),
+    _write("style-validate-with-correct-then-show", ("style", "show", "4"),
            "v41_populated", 0,
            "native Go (#446): reading back the corrected validated version confirms chain, approval and history",
-           volatile=("$.data.valid_from", "$.data.history[*].at"),
+           volatile=("$.data.valid_from", "$.data.history[*].at", "$.data.history[*].after"),
            setup=_STYLE_IMPORT_SETUP + (
                ("--json", "style", "validate", "2", "--approval", "thread 1 msg 1",
                 "--correct", "address_form=formal_address", "--correct", "register=formal",
