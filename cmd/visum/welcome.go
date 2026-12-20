@@ -582,24 +582,3 @@ func orDefault(value, fallback string) string {
 	}
 	return value
 }
-
-// orderedRuleAxes lists the target axes of a shown rule in the order of its stored target rows (the order
-// Python's dict keeps); axes the order does not name follow, sorted.
-func orderedRuleAxes(rule store.RuleLine) []string {
-	axes := make([]string, 0, len(rule.Targets))
-	seen := map[string]bool{}
-	for _, axis := range rule.TargetOrder {
-		if _, ok := rule.Targets[axis]; ok && !seen[axis] {
-			seen[axis] = true
-			axes = append(axes, axis)
-		}
-	}
-	rest := []string{}
-	for axis := range rule.Targets {
-		if !seen[axis] {
-			rest = append(rest, axis)
-		}
-	}
-	sort.Strings(rest)
-	return append(axes, rest...)
-}
