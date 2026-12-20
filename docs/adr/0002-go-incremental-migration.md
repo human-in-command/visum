@@ -16,10 +16,11 @@ What makes it delicate is not the language. It is what is already in use: every 
 
 | Layer | Holds | May depend on |
 |---|---|---|
-| `internal/core/` | The pure core: domain rules, guardrails, decisions. No I/O, no network, no SQL, no clock. | The standard library only |
+| `internal/core/` | The pure core: domain rules, guardrails, decisions, tokenizer, pooling, install planning. No I/O, no network, no SQL, no clock. | The standard library only |
 | `internal/store/` | SQLite: the connection, the transactions, the numbered and immutable migrations | The core |
 | `internal/connectors/` | The adapters of the external systems (Microsoft 365, Gmail, IMAP, the demo) | The core, `net/http` |
-| `cmd/visum/` | The entry point: argv, the JSON envelope, the exit codes, the hand-over to Python | The three others |
+| `internal/onnx/` | Optional local ONNX Runtime inference adapter (`purego` dynamic loading of `libonnxruntime`) and installer | The core, `net/http`, `github.com/ebitengine/purego` |
+| `cmd/visum/` | The entry point: argv, the JSON envelope, the exit codes, the hand-over to Python | The others |
 
 Go forbids importing a package stored in an internal directory from outside its module, so no other repository can depend on the layers. The core imports none of the other three: it reaches the outside only through the ports it declares (`SecretStore`, `WriteAuthorization`, `ConnectorRead`, `ConnectorWrite`), which the store and the connectors implement. A guardrail is decided in the core and enforced at the port. An adapter executes; it never decides, and no rule lives in a prompt.
 
@@ -34,6 +35,14 @@ Go forbids importing a package stored in an internal directory from outside its 
 **A catalogue shared by the two implementations has one source.** The public catalogues, the error catalogue first, are declarative files at the root of the module: the Go code embeds them with the standard `embed` package, the Python code reads them as data. A published code, message or fix is written once, so it cannot differ between the two languages.
 
 **The standard library first.** This first step has no dependency. A third-party one is an exception: it is accepted only when nothing else will do, with a license compatible with the project's, and it is recorded in `NOTICE`.
+
+**Native Go ONNX semantic search with `CGO_ENABLED=0` (#486).** Optional local semantic search (`visum search`, `search index`, `search state`, `search install`) runs natively in Go with zero Python runtime or virtualenv dependency:
+
+- **Dynamic loading via `purego` (`CGO_ENABLED=0` preserved).** Rather than linking ONNX Runtime through CGO or shipping a second companion binary, `internal/onnx/` dynamically loads the official Microsoft `libonnxruntime` shared library (`.so`, `.dylib`, `.dll`, MIT license) at runtime through `github.com/ebitengine/purego` (Apache-2.0, zero transitive dependencies, AGPL-3.0-or-later compatible). The `visum` binary therefore keeps `CGO_ENABLED=0` across Linux, macOS, and Windows: no C compiler or platform headers are needed in developer toolchains, Go CI, release workflows, or container builds.
+- **Rejected alternatives.** Direct CGO bindings were rejected because they break `CGO_ENABLED=0` static cross-compilation and require per-OS C toolchains and ONNX Runtime headers on every CI and release runner. A separate Go companion binary over the JSONL protocol (`internal/store/search_worker.go`) was unnecessary because `purego` invokes the ABI-frozen `OrtApi` v1 table (`slots 0..101`) directly from `visum` while keeping the JSONL worker client available as an injectable `core.Embedder`.
+- **Pure-Go tokenization and pooling.** `internal/core/` implements the HuggingFace `tokenizer.json` pipeline (SentencePiece `Unigram` with `PrecompiledCharsMap` double-array trie normalization and `WordPiece`), model task prefixes (`query: ` / `passage: ` for `multilingual-e5-small`), masked mean pooling, and L2 normalization to 384-dim unit `float32` vectors using only the Go standard library.
+- **Resource bounds and graceful degradation.** Inference runs strictly on demand inside the ephemeral CLI process with bounded CPU threads (`intra_op_num_threads`, `inter_op_num_threads = 1`, `OMP_NUM_THREADS`), Unix scheduling priority lowering (`nice -n 15` via `setpriority`), zero background daemon, and zero open port. When the runtime library or model files are not installed (or the index is empty), `visum search` degrades cleanly to FTS5 lexical search.
+- **On-demand verified install.** `visum search install` downloads the pinned ONNX Runtime archive and quantized ONNX model + `tokenizer.json` into the user's local data directory, verifying every file against pinned SHA-256 checksums before use.
 
 **The license does not change.** The repository stays under `AGPL-3.0-or-later`, as `pyproject.toml` declares it and `LICENSE` and `NOTICE` carry it. The Go code is part of the same project under the same license.
 
