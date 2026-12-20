@@ -82,3 +82,14 @@ func TestChooseSource(t *testing.T) {
 		t.Fatalf("the default connector reads without an account, got %+v %v", got, err)
 	}
 }
+
+func TestRereadFromActivityNamesTheChannelAndTheCommand(t *testing.T) {
+	channel := int64(4)
+	title := "Team chat"
+	got := RereadFromActivity([]ActivityCandidate{{ID: 12, ChannelID: &channel, ChannelTitle: &title, TrackingRef: "msg:12",
+		ReceivedAt: "2026-10-20T10:30:00Z", AuthorLabel: "Nadia", Reasons: []string{ActivityReasonSamePerson}}}, "visum")
+	if len(got) != 1 || got[0].Channel != "Team chat" || got[0].Command != "visum message show 12" ||
+		got[0].Ref != "msg:12" || got[0].AuthorName != "Nadia" {
+		t.Fatalf("conversion = %+v", got)
+	}
+}

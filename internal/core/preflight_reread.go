@@ -5,6 +5,7 @@
 package core
 
 import (
+	"fmt"
 	"strings"
 )
 
@@ -84,4 +85,20 @@ func ChooseSource(accounts []Compte, system, storedSlug, storedProvider, default
 			StringParam("systeme", system), StringParam("comptes", list))}
 	}
 	return SourceChoice{Provider: system}, nil
+}
+
+// RereadFromActivity turns the messages of other conversations that match a pre-flight into the ones it shows
+// (`presenter_bouge`): their channel, why they match and the command that shows them whole. Prog is the program name.
+func RereadFromActivity(messages []ActivityCandidate, prog string) []RereadMessage {
+	out := make([]RereadMessage, 0, len(messages))
+	for _, m := range messages {
+		var channelID int64
+		if m.ChannelID != nil {
+			channelID = *m.ChannelID
+		}
+		out = append(out, RereadMessage{Ref: m.TrackingRef, ReceivedAt: m.ReceivedAt, Subject: m.Subject, Body: m.Body,
+			AuthorName: m.AuthorLabel, Channel: ExchangeChannelTitle(m.ChannelTitle, m.ChannelRef, channelID),
+			Reasons: m.Reasons, Command: fmt.Sprintf("%s message show %d", prog, m.ID)})
+	}
+	return out
 }
