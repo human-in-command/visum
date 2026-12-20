@@ -60,7 +60,7 @@ func repoCompleteVerb(native nativeRead, v *leafValues, internal string, wantJSO
 
 // folderPatterns is `[routage] dossiers`: comma-separated glob patterns, empty means no folder read.
 func folderPatterns(native nativeRead) []string {
-	raw := native.rt.conf.Opt("routage", "dossiers") //nolint:misspell // configuration name, shared with Python
+	raw := native.conf.Opt("routage", "dossiers") //nolint:misspell // configuration name, shared with Python
 	out := []string{}
 	for _, pattern := range strings.Split(raw, ",") {
 		if trimmed := strings.TrimSpace(pattern); trimmed != "" {
@@ -72,7 +72,7 @@ func folderPatterns(native nativeRead) []string {
 
 // mainMachine is `[routage] poste_principal`, or the machine's host name.
 func mainMachine(native nativeRead) string {
-	if named := native.rt.conf.Opt("routage", "poste_principal"); named != "" { //nolint:misspell // configuration name, shared with Python
+	if named := native.conf.Opt("routage", "poste_principal"); named != "" { //nolint:misspell // configuration name, shared with Python
 		return named
 	}
 	host, err := os.Hostname()
@@ -85,11 +85,11 @@ func mainMachine(native nativeRead) string {
 // externalInventory is `_inventaire`: the outer directory of the active router, seen by machine;
 // nothing when the router has none, a warning and nothing when it fails.
 func externalInventory(ctx context.Context, native nativeRead, warnings *[]string) []core.ProjectMachineView {
-	name := strings.TrimSpace(native.rt.conf.Opt("routage", "routeur"))
+	name := strings.TrimSpace(native.conf.Opt("routage", "routeur"))
 	if name == "" || name == "base" {
 		return []core.ProjectMachineView{}
 	}
-	command, err := router.NewFromConfig(native.rt.conf, name)
+	command, err := router.NewFromConfig(native.conf, name)
 	if err != nil {
 		repoInventoryWarning(native, warnings, name, err)
 		return []core.ProjectMachineView{}
@@ -228,23 +228,16 @@ func repoCompleteBalance(native nativeRead) core.Value {
 	if err != nil {
 		return core.NullValue()
 	}
-	qualified := int64(0)
-	toQualify := int64(0)
 	names := []string{}
 	for _, repo := range listed.Repos {
-		if repo.RoutingStatus == core.RoutingStatusQualified {
-			qualified++
-			continue
-		}
-		toQualify++
-		if !repo.Pseudo {
+		if repo.RoutingStatus != core.RoutingStatusQualified && !repo.Pseudo {
 			names = append(names, repo.Name)
 		}
 	}
 	return objectOf(
-		fld("qualifies", core.IntValue(qualified)),   //nolint:misspell // internal key, translated at the boundary
-		fld("a_qualifier", core.IntValue(toQualify)), //nolint:misspell // internal key, translated at the boundary
-		fld("a_qualifier_noms", strListValue(names)), //nolint:misspell // internal key, translated at the boundary
+		fld("qualifies", core.IntValue(int64(listed.Qualified))),   //nolint:misspell // internal key, translated at the boundary
+		fld("a_qualifier", core.IntValue(int64(listed.ToQualify))), //nolint:misspell // internal key, translated at the boundary
+		fld("a_qualifier_noms", strListValue(names)),               //nolint:misspell // internal key, translated at the boundary
 	)
 }
 
