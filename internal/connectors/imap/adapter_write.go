@@ -200,92 +200,105 @@ func (a *Adapter) deliverOrDraft(
 				core.IntParam("size", int64(len(mimeBytes))), core.IntParam("limit", maxMIMEMsgBytes)),
 		}
 	}
-	parsed, err := ReadBackMIME(mimeBytes)
+	expectedFiles := sealedMailFiles(files)
+	parsed, err := a.verifyMIMEBytes(mimeBytes, mail.Recipients, expectedFiles, subject, true)
 	if err != nil {
-		return core.MailReceipt{}, &core.ConnectorError{Code: core.CodeExternal, Reason: "verify RFC-5322 message"}
+		return core.MailReceipt{}, err
+	}
+	verified := core.MailContent{
+		Operation:  mail.Operation,
+		Subject:    parsed.Subject,
+		Recipients: core.MailRecipients{To: parsed.To, Cc: parsed.Cc, Bcc: parsed.Bcc},
+		Files:      expectedFiles,
+	}
+	if mail.DraftOnly {
+		return a.appendDraft(ctx, mimeBytes, parsed.MessageID, verified)
+	}
+	return a.sendCheckedSMTP(ctx, mail, mimeBytes, expectedFiles, verified)
+}
+
+func sealedMailFiles(files []core.OutgoingFile) []core.MailFile {
+	expected := make([]core.MailFile, len(files))
+	for i, f := range files {
+		expected[i] = core.MailFile{Name: f.Name, Size: int64(len(f.Content)), Seal: core.SealBytes(f.Content)}
+	}
+	return expected
+}
+
+func (a *Adapter) verifyMIMEBytes(
+	raw []byte,
+	expectedRecipients core.MailRecipients,
+	expectedFiles []core.MailFile,
+	subject string,
+	checkSubject bool,
+) (ParsedMIME, error) {
+	parsed, err := ReadBackMIME(raw)
+	if err != nil {
+		return ParsedMIME{}, &core.ConnectorError{Code: core.CodeExternal, Reason: "verify RFC-5322 message"}
 	}
 	actualRecipients := core.MailRecipients{To: parsed.To, Cc: parsed.Cc, Bcc: parsed.Bcc}
-	if gaps := core.CompareMailRecipients(mail.Recipients, actualRecipients); len(gaps) > 0 {
-		return core.MailReceipt{}, &core.ConnectorError{
+	if gaps := core.CompareMailRecipients(expectedRecipients, actualRecipients); len(gaps) > 0 {
+		return ParsedMIME{}, &core.ConnectorError{
 			Code: core.CodeExternal,
 			Reason: a.tr.T("msg.imap_connecteur.recipients_differ", //nolint:misspell // catalogue key shared with Python
-				core.StringParam("gaps", core.DescribeRecipientGap(mail.Recipients, actualRecipients, a.tr))),
+				core.StringParam("gaps", core.DescribeRecipientGap(expectedRecipients, actualRecipients, a.tr))),
 		}
 	}
-	expectedFiles := make([]core.MailFile, len(files))
-	for i, f := range files {
-		expectedFiles[i] = core.MailFile{Name: f.Name, Size: int64(len(f.Content)), Seal: core.SealBytes(f.Content)}
-	}
 	if fileGaps := core.CompareDraftAttachments(expectedFiles, parsed.Files, a.tr); len(fileGaps) > 0 {
-		return core.MailReceipt{}, &core.ConnectorError{
+		return ParsedMIME{}, &core.ConnectorError{
 			Code: core.CodeExternal,
 			Reason: a.tr.T("msg.imap_connecteur.attachments_differ", //nolint:misspell // catalogue key shared with Python
 				core.StringParam("gaps", strings.Join(fileGaps, a.tr.ListSeparator()))),
 		}
 	}
-	if strings.Join(strings.Fields(parsed.Subject), " ") != strings.Join(strings.Fields(subject), " ") {
-		return core.MailReceipt{}, &core.ConnectorError{
+	if checkSubject && strings.Join(strings.Fields(parsed.Subject), " ") != strings.Join(strings.Fields(subject), " ") {
+		return ParsedMIME{}, &core.ConnectorError{
 			Code:   core.CodeExternal,
 			Reason: a.tr.T("msg.imap_connecteur.subject_differs"), //nolint:misspell // catalogue key shared with Python
 		}
 	}
+	return parsed, nil
+}
 
-	verified := core.MailContent{
-		Operation:  mail.Operation,
-		Subject:    parsed.Subject,
-		Recipients: actualRecipients,
-		Files:      expectedFiles,
-	}
-
-	if mail.DraftOnly {
-		cli, err := openIMAP(ctx, a.cfg, a.opts, a.tr)
-		if err != nil {
-			return core.MailReceipt{}, err
-		}
-		appendErr := cli.appendMessage(ctx, a.cfg.imapDrafts, `\Draft`, a.clock.Now(), mimeBytes)
-		cli.logout(ctx)
-		if appendErr != nil {
-			if errors.Is(appendErr, errAppendRefused) {
-				return core.MailReceipt{}, &core.ConnectorError{
-					Code:   core.CodeExternal,
-					Reason: a.tr.T("msg.imap_connecteur.append_refused", core.StringParam("folder", a.cfg.imapDrafts)), //nolint:misspell // catalogue key shared with Python
-				}
-			}
-			return core.MailReceipt{}, appendErr
-		}
-		draftID := parsed.MessageID
-		if draftID == "" {
-			draftID = "draft"
-		}
-		return core.MailReceipt{
-			WriteReceipt: core.WriteReceipt{Status: 200},
-			DraftRef:     a.cfg.imapDrafts + ":" + draftID,
-			Verified:     verified,
-		}, nil
-	}
-
-	delivered := StripBccHeader(mimeBytes)
-	parsedDelivered, err := ReadBackMIME(delivered)
+func (a *Adapter) appendDraft(ctx context.Context, mimeBytes []byte, messageID string, verified core.MailContent) (core.MailReceipt, error) {
+	cli, err := openIMAP(ctx, a.cfg, a.opts, a.tr)
 	if err != nil {
-		return core.MailReceipt{}, &core.ConnectorError{Code: core.CodeExternal, Reason: "verify delivered RFC-5322 message"}
+		return core.MailReceipt{}, err
 	}
-	expectedDelivered := core.MailRecipients{To: mail.Recipients.To, Cc: mail.Recipients.Cc}
-	actualDelivered := core.MailRecipients{To: parsedDelivered.To, Cc: parsedDelivered.Cc, Bcc: parsedDelivered.Bcc}
-	if gaps := core.CompareMailRecipients(expectedDelivered, actualDelivered); len(gaps) > 0 {
-		return core.MailReceipt{}, &core.ConnectorError{
-			Code: core.CodeExternal,
-			Reason: a.tr.T("msg.imap_connecteur.recipients_differ", //nolint:misspell // catalogue key shared with Python
-				core.StringParam("gaps", core.DescribeRecipientGap(expectedDelivered, actualDelivered, a.tr))),
+	appendErr := cli.appendMessage(ctx, a.cfg.imapDrafts, `\Draft`, a.clock.Now(), mimeBytes)
+	cli.logout(ctx)
+	if appendErr != nil {
+		if errors.Is(appendErr, errAppendRefused) {
+			return core.MailReceipt{}, &core.ConnectorError{
+				Code:   core.CodeExternal,
+				Reason: a.tr.T("msg.imap_connecteur.append_refused", core.StringParam("folder", a.cfg.imapDrafts)), //nolint:misspell // catalogue key shared with Python
+			}
 		}
+		return core.MailReceipt{}, appendErr
 	}
-	if fileGaps := core.CompareDraftAttachments(expectedFiles, parsedDelivered.Files, a.tr); len(fileGaps) > 0 {
-		return core.MailReceipt{}, &core.ConnectorError{
-			Code: core.CodeExternal,
-			Reason: a.tr.T("msg.imap_connecteur.attachments_differ", //nolint:misspell // catalogue key shared with Python
-				core.StringParam("gaps", strings.Join(fileGaps, a.tr.ListSeparator()))),
-		}
+	draftID := messageID
+	if draftID == "" {
+		draftID = "draft"
 	}
+	return core.MailReceipt{
+		WriteReceipt: core.WriteReceipt{Status: 200},
+		DraftRef:     a.cfg.imapDrafts + ":" + draftID,
+		Verified:     verified,
+	}, nil
+}
 
+func (a *Adapter) sendCheckedSMTP(
+	ctx context.Context,
+	mail core.MailWrite,
+	mimeBytes []byte,
+	expectedFiles []core.MailFile,
+	verified core.MailContent,
+) (core.MailReceipt, error) {
+	delivered := StripBccHeader(mimeBytes)
+	expectedDelivered := core.MailRecipients{To: mail.Recipients.To, Cc: mail.Recipients.Cc}
+	if _, err := a.verifyMIMEBytes(delivered, expectedDelivered, expectedFiles, "", false); err != nil {
+		return core.MailReceipt{}, err
+	}
 	envelope := make([]string, 0, len(mail.Recipients.To)+len(mail.Recipients.Cc)+len(mail.Recipients.Bcc))
 	envelope = append(envelope, mail.Recipients.To...)
 	envelope = append(envelope, mail.Recipients.Cc...)
@@ -295,17 +308,23 @@ func (a *Adapter) deliverOrDraft(
 	if err != nil {
 		return core.MailReceipt{}, err
 	}
-
 	if a.cfg.imapSent != "" {
 		if cli, openErr := openIMAP(ctx, a.cfg, a.opts, a.tr); openErr == nil {
 			_ = cli.appendMessage(ctx, a.cfg.imapSent, `\Seen`, a.clock.Now(), mimeBytes)
 			cli.logout(ctx)
 		}
 	}
-
 	return core.MailReceipt{
-		WriteReceipt:      core.WriteReceipt{Status: 200, MessageRef: parsed.MessageID},
+		WriteReceipt:      core.WriteReceipt{Status: 200, MessageRef: parsedMessageID(mimeBytes)},
 		Verified:          verified,
 		RefusedRecipients: refused,
 	}, nil
+}
+
+func parsedMessageID(mimeBytes []byte) string {
+	parsed, err := ReadBackMIME(mimeBytes)
+	if err != nil {
+		return ""
+	}
+	return parsed.MessageID
 }

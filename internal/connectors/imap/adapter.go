@@ -116,27 +116,9 @@ func (a *Adapter) Collect(ctx context.Context, request core.CollectRequest) (cor
 	if request.Scope == core.CollectNotes || request.Scope == core.CollectTeams {
 		return out, nil
 	}
-
-	top := request.MailLimit
-	if top <= 0 {
-		top = 25
-	}
-	top = min(max(top, 1), 100)
-
-	seenRaw, hasCursor := request.Cursors["mails_vus"]
-	initial := !hasCursor
-	var seenRefs []string
-	if hasCursor && len(seenRaw) > 0 {
-		if err := json.Unmarshal(seenRaw, &seenRefs); err != nil {
-			seenRefs = nil
-			initial = true
-		}
-	}
-
-	folders := []string{a.cfg.imapFolder}
-	if a.cfg.imapSent != "" && a.cfg.imapSent != a.cfg.imapFolder {
-		folders = append(folders, a.cfg.imapSent)
-	}
+	top := min(max(defaultMailTop(request.MailLimit), 1), 100)
+	seenRefs, initial := parseSeenCursor(request.Cursors)
+	folders := a.collectFolders()
 
 	cli, err := openIMAP(ctx, a.cfg, a.opts, a.tr)
 	if err != nil {
@@ -150,71 +132,22 @@ func (a *Adapter) Collect(ctx context.Context, request core.CollectRequest) (cor
 	failedFolders := 0
 
 	for _, folder := range folders {
-		version, err := cli.examine(ctx, folder)
-		if err != nil {
-			if errors.Is(err, errFolderInaccessible) {
-				failedFolders++
-				out.Warnings = append(out.Warnings, a.tr.T("msg.imap_connecteur.collect_folder_inaccessible", core.StringParam("folder", folder))) //nolint:misspell // catalogue key shared with Python
-				newSeen = append(newSeen, refsForFolder(seenRefs, folder)...)
-				continue
-			}
-			return core.Collection{}, err
+		msgs, seen, failed, folderErr := a.collectFolder(ctx, cli, folder, seenRefs, initial, top, &out.Warnings, channelsByRef)
+		if folderErr != nil {
+			return core.Collection{}, folderErr
 		}
-		uids, err := cli.uidSearch(ctx, rawArg("ALL"))
-		if err != nil {
-			return core.Collection{}, err
+		if failed {
+			failedFolders++
 		}
-		known, renumbered := KnownUIDs(seenRefs, folder, version)
-		if renumbered {
-			out.Warnings = append(out.Warnings, a.tr.T("msg.imap_connecteur.folder_renumbered", core.StringParam("folder", folder))) //nolint:misspell // catalogue key shared with Python
-		}
-		toRead, floor := UIDsToRead(uids, known, initial, top)
-		prefix := VersionedFolder(folder, version)
-		var readUIDs []int
-
-		for _, uid := range toRead {
-			ref := prefix + ":" + strconv.Itoa(uid)
-			raw, fetchErr := cli.uidFetchRFC822(ctx, strconv.Itoa(uid))
-			if fetchErr != nil {
-				if errors.Is(fetchErr, errUIDStale) {
-					out.Warnings = append(out.Warnings, fmt.Sprintf("imap %s: %s", ref, a.tr.T("msg.imap_connecteur.uid_stale"))) //nolint:misspell // catalogue key shared with Python
-					continue
-				}
-				return core.Collection{}, fetchErr
-			}
-			msg, parseErr := ParseMessage(ref, raw, []string{a.cfg.fromEmail}, a.clock.Now())
-			if parseErr != nil {
-				out.Warnings = append(out.Warnings, fmt.Sprintf("imap %s: unreadable message", ref))
-				continue
-			}
-			readUIDs = append(readUIDs, uid)
-			messages = append(messages, msg)
-			if _, exists := channelsByRef[msg.ChannelRef]; !exists {
-				channelsByRef[msg.ChannelRef] = buildMailChannel(msg)
-			}
-		}
-		for _, u := range NextSeenUIDs(known, readUIDs, floor, maxSeenPerFolder) {
-			newSeen = append(newSeen, prefix+":"+strconv.Itoa(u))
-		}
+		messages = append(messages, msgs...)
+		newSeen = append(newSeen, seen...)
 	}
 
-	slices.SortFunc(messages, func(x, y core.SourceMessage) int {
-		return cmp.Compare(x.ReceivedAt, y.ReceivedAt)
-	})
-	channels := make([]core.SourceChannel, 0, len(channelsByRef))
-	for _, ch := range channelsByRef {
-		channels = append(channels, ch)
-	}
-	slices.SortFunc(channels, func(x, y core.SourceChannel) int {
-		return cmp.Compare(x.Ref, y.Ref)
-	})
-
+	sortCollectionResults(&out, messages, channelsByRef)
 	encodedSeen, err := json.Marshal(newSeen)
 	if err != nil {
 		return core.Collection{}, &core.ConnectorError{Code: core.CodeExternal, Reason: "encode IMAP cursor"}
 	}
-	out.Channels = channels
-	out.Messages = messages
 	out.Cursors["v"] = json.RawMessage("1")
 	out.Cursors["mails_vus"] = encodedSeen
 	if initial {
@@ -225,6 +158,125 @@ func (a *Adapter) Collect(ctx context.Context, request core.CollectRequest) (cor
 		out.FailedSections = append(out.FailedSections, "mails")
 	}
 	return out, nil
+}
+
+func defaultMailTop(limit int) int {
+	if limit <= 0 {
+		return 25
+	}
+	return limit
+}
+
+func parseSeenCursor(cursors core.ConnectorCursors) ([]string, bool) {
+	seenRaw, hasCursor := cursors["mails_vus"]
+	if !hasCursor {
+		return nil, true
+	}
+	if len(seenRaw) == 0 {
+		return nil, false
+	}
+	var seenRefs []string
+	if err := json.Unmarshal(seenRaw, &seenRefs); err != nil {
+		return nil, true
+	}
+	return seenRefs, false
+}
+
+func (a *Adapter) collectFolders() []string {
+	folders := []string{a.cfg.imapFolder}
+	if a.cfg.imapSent != "" && a.cfg.imapSent != a.cfg.imapFolder {
+		folders = append(folders, a.cfg.imapSent)
+	}
+	return folders
+}
+
+func (a *Adapter) collectFolder(
+	ctx context.Context,
+	cli *imapClient,
+	folder string,
+	seenRefs []string,
+	initial bool,
+	top int,
+	warnings *[]string,
+	channelsByRef map[string]core.SourceChannel,
+) ([]core.SourceMessage, []string, bool, error) {
+	version, err := cli.examine(ctx, folder)
+	if err != nil {
+		if errors.Is(err, errFolderInaccessible) {
+			*warnings = append(*warnings, a.tr.T("msg.imap_connecteur.collect_folder_inaccessible", core.StringParam("folder", folder))) //nolint:misspell // catalogue key shared with Python
+			return nil, refsForFolder(seenRefs, folder), true, nil
+		}
+		return nil, nil, false, err
+	}
+	uids, err := cli.uidSearch(ctx, rawArg("ALL"))
+	if err != nil {
+		return nil, nil, false, err
+	}
+	known, renumbered := KnownUIDs(seenRefs, folder, version)
+	if renumbered {
+		*warnings = append(*warnings, a.tr.T("msg.imap_connecteur.folder_renumbered", core.StringParam("folder", folder))) //nolint:misspell // catalogue key shared with Python
+	}
+	toRead, floor := UIDsToRead(uids, known, initial, top)
+	prefix := VersionedFolder(folder, version)
+	msgs, readUIDs, err := a.fetchFolderMessages(ctx, cli, prefix, toRead, warnings, channelsByRef)
+	if err != nil {
+		return nil, nil, false, err
+	}
+	nextUIDs := NextSeenUIDs(known, readUIDs, floor, maxSeenPerFolder)
+	seen := make([]string, len(nextUIDs))
+	for i, u := range nextUIDs {
+		seen[i] = prefix + ":" + strconv.Itoa(u)
+	}
+	return msgs, seen, false, nil
+}
+
+func (a *Adapter) fetchFolderMessages(
+	ctx context.Context,
+	cli *imapClient,
+	prefix string,
+	toRead []int,
+	warnings *[]string,
+	channelsByRef map[string]core.SourceChannel,
+) ([]core.SourceMessage, []int, error) {
+	var messages []core.SourceMessage
+	var readUIDs []int
+	for _, uid := range toRead {
+		ref := prefix + ":" + strconv.Itoa(uid)
+		raw, fetchErr := cli.uidFetchRFC822(ctx, strconv.Itoa(uid))
+		if fetchErr != nil {
+			if errors.Is(fetchErr, errUIDStale) {
+				*warnings = append(*warnings, fmt.Sprintf("imap %s: %s", ref, a.tr.T("msg.imap_connecteur.uid_stale"))) //nolint:misspell // catalogue key shared with Python
+				continue
+			}
+			return nil, nil, fetchErr
+		}
+		msg, parseErr := ParseMessage(ref, raw, []string{a.cfg.fromEmail}, a.clock.Now())
+		if parseErr != nil {
+			*warnings = append(*warnings, fmt.Sprintf("imap %s: unreadable message", ref))
+			continue
+		}
+		readUIDs = append(readUIDs, uid)
+		messages = append(messages, msg)
+		if _, exists := channelsByRef[msg.ChannelRef]; !exists {
+			channelsByRef[msg.ChannelRef] = buildMailChannel(msg)
+		}
+	}
+	return messages, readUIDs, nil
+}
+
+func sortCollectionResults(out *core.Collection, messages []core.SourceMessage, channelsByRef map[string]core.SourceChannel) {
+	slices.SortFunc(messages, func(x, y core.SourceMessage) int {
+		return cmp.Compare(x.ReceivedAt, y.ReceivedAt)
+	})
+	channels := make([]core.SourceChannel, 0, len(channelsByRef))
+	for _, ch := range channelsByRef {
+		channels = append(channels, ch)
+	}
+	slices.SortFunc(channels, func(x, y core.SourceChannel) int {
+		return cmp.Compare(x.Ref, y.Ref)
+	})
+	out.Channels = channels
+	out.Messages = messages
 }
 
 func cloneCursors(src core.ConnectorCursors) core.ConnectorCursors {

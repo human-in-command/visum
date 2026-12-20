@@ -157,81 +157,93 @@ func splitMIMEType(raw string) (string, string) {
 // Bcc is written as a Bcc header for Drafts/Sent copies and must be stripped via StripBccHeader before SMTP DATA.
 func BuildMIME(in BuildMIMEInput) ([]byte, error) {
 	var buf bytes.Buffer
-	writeHeader(&buf, "From", in.From)
-	writeHeader(&buf, "To", strings.Join(in.To, ", "))
+	writeMIMEHeaders(&buf, in)
+	plainText := HTMLToText(in.HTMLBody)
+	if len(in.Files) == 0 {
+		if err := writeAlternativeOnly(&buf, plainText, in.HTMLBody); err != nil {
+			return nil, err
+		}
+		return normalizeCRLF(buf.Bytes()), nil
+	}
+	if err := writeMixedBody(&buf, plainText, in.HTMLBody, in.Files); err != nil {
+		return nil, err
+	}
+	return normalizeCRLF(buf.Bytes()), nil
+}
+
+func writeMIMEHeaders(buf *bytes.Buffer, in BuildMIMEInput) {
+	writeHeader(buf, "From", in.From)
+	writeHeader(buf, "To", strings.Join(in.To, ", "))
 	if len(in.Cc) > 0 {
-		writeHeader(&buf, "Cc", strings.Join(in.Cc, ", "))
+		writeHeader(buf, "Cc", strings.Join(in.Cc, ", "))
 	}
 	if len(in.Bcc) > 0 {
-		writeHeader(&buf, "Bcc", strings.Join(in.Bcc, ", "))
+		writeHeader(buf, "Bcc", strings.Join(in.Bcc, ", "))
 	}
-	writeHeader(&buf, "Subject", mime.QEncoding.Encode("utf-8", sanitizeHeaderValue(in.Subject)))
-	writeHeader(&buf, "Date", in.Date.UTC().Format(time.RFC1123Z))
-	writeHeader(&buf, "Message-ID", makeMessageID(in.From, in.Date))
-	writeHeader(&buf, "MIME-Version", "1.0")
+	writeHeader(buf, "Subject", mime.QEncoding.Encode("utf-8", sanitizeHeaderValue(in.Subject)))
+	writeHeader(buf, "Date", in.Date.UTC().Format(time.RFC1123Z))
+	writeHeader(buf, "Message-ID", makeMessageID(in.From, in.Date))
+	writeHeader(buf, "MIME-Version", "1.0")
 	for _, k := range slices.Sorted(maps.Keys(in.ExtraHeaders)) {
 		v := in.ExtraHeaders[k]
 		if strings.TrimSpace(k) != "" && strings.TrimSpace(v) != "" {
-			writeHeader(&buf, textproto.CanonicalMIMEHeaderKey(k), v)
+			writeHeader(buf, textproto.CanonicalMIMEHeaderKey(k), v)
 		}
 	}
+}
 
-	plainText := HTMLToText(in.HTMLBody)
-	if len(in.Files) == 0 {
-		altWriter := multipart.NewWriter(&buf)
-		writeHeader(&buf, "Content-Type", fmt.Sprintf(`multipart/alternative; boundary="%s"`, altWriter.Boundary()))
-		buf.WriteString("\r\n")
-		if err := writeAlternativeBody(altWriter, plainText, in.HTMLBody); err != nil {
-			return nil, err
-		}
-		if err := altWriter.Close(); err != nil {
-			return nil, err
-		}
-	} else {
-		mixedWriter := multipart.NewWriter(&buf)
-		writeHeader(&buf, "Content-Type", fmt.Sprintf(`multipart/mixed; boundary="%s"`, mixedWriter.Boundary()))
-		buf.WriteString("\r\n")
+func writeAlternativeOnly(buf *bytes.Buffer, plainText, htmlBody string) error {
+	altWriter := multipart.NewWriter(buf)
+	writeHeader(buf, "Content-Type", fmt.Sprintf(`multipart/alternative; boundary="%s"`, altWriter.Boundary()))
+	buf.WriteString("\r\n")
+	if err := writeAlternativeBody(altWriter, plainText, htmlBody); err != nil {
+		return err
+	}
+	return altWriter.Close()
+}
 
-		var altBuf bytes.Buffer
-		altWriter := multipart.NewWriter(&altBuf)
-		if err := writeAlternativeBody(altWriter, plainText, in.HTMLBody); err != nil {
-			return nil, err
-		}
-		if err := altWriter.Close(); err != nil {
-			return nil, err
-		}
-		altHeader := textproto.MIMEHeader{
-			"Content-Type": {fmt.Sprintf(`multipart/alternative; boundary="%s"`, altWriter.Boundary())},
-		}
-		altPart, err := mixedWriter.CreatePart(altHeader)
-		if err != nil {
-			return nil, err
-		}
-		if _, err := altPart.Write(altBuf.Bytes()); err != nil {
-			return nil, err
-		}
+func writeMixedBody(buf *bytes.Buffer, plainText, htmlBody string, files []core.OutgoingFile) error {
+	mixedWriter := multipart.NewWriter(buf)
+	writeHeader(buf, "Content-Type", fmt.Sprintf(`multipart/mixed; boundary="%s"`, mixedWriter.Boundary()))
+	buf.WriteString("\r\n")
 
-		for _, file := range in.Files {
-			maintype, subtype := splitMIMEType(file.Type)
-			encodedName := safeParamValue(file.Name)
-			fileHeader := textproto.MIMEHeader{
-				"Content-Type":              {fmt.Sprintf(`%s/%s; name="%s"`, maintype, subtype, encodedName)},
-				"Content-Transfer-Encoding": {"base64"},
-				"Content-Disposition":       {fmt.Sprintf(`attachment; filename="%s"`, encodedName)},
-			}
-			filePart, err := mixedWriter.CreatePart(fileHeader)
-			if err != nil {
-				return nil, err
-			}
-			if err := writeWrappedBase64(filePart, file.Content); err != nil {
-				return nil, err
-			}
-		}
-		if err := mixedWriter.Close(); err != nil {
-			return nil, err
+	var altBuf bytes.Buffer
+	altWriter := multipart.NewWriter(&altBuf)
+	if err := writeAlternativeBody(altWriter, plainText, htmlBody); err != nil {
+		return err
+	}
+	if err := altWriter.Close(); err != nil {
+		return err
+	}
+	altPart, err := mixedWriter.CreatePart(textproto.MIMEHeader{
+		"Content-Type": {fmt.Sprintf(`multipart/alternative; boundary="%s"`, altWriter.Boundary())},
+	})
+	if err != nil {
+		return err
+	}
+	if _, err := altPart.Write(altBuf.Bytes()); err != nil {
+		return err
+	}
+	for _, file := range files {
+		if err := writeAttachmentPart(mixedWriter, file); err != nil {
+			return err
 		}
 	}
-	return normalizeCRLF(buf.Bytes()), nil
+	return mixedWriter.Close()
+}
+
+func writeAttachmentPart(mixedWriter *multipart.Writer, file core.OutgoingFile) error {
+	maintype, subtype := splitMIMEType(file.Type)
+	encodedName := safeParamValue(file.Name)
+	filePart, err := mixedWriter.CreatePart(textproto.MIMEHeader{
+		"Content-Type":              {fmt.Sprintf(`%s/%s; name="%s"`, maintype, subtype, encodedName)},
+		"Content-Transfer-Encoding": {"base64"},
+		"Content-Disposition":       {fmt.Sprintf(`attachment; filename="%s"`, encodedName)},
+	})
+	if err != nil {
+		return err
+	}
+	return writeWrappedBase64(filePart, file.Content)
 }
 
 // normalizeCRLF converts multipart.Writer's bare LF line endings in MIME headers/boundaries to RFC-5322 CRLF.

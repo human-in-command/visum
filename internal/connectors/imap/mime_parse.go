@@ -314,103 +314,128 @@ type extractedMIME struct {
 	meetingType string
 }
 
+type mimeAccumulator struct {
+	out    extractedMIME
+	plains []string
+	htmls  []string
+}
+
 func extractMIMEParts(contentType, disposition, encoding string, body []byte) extractedMIME {
-	out := extractedMIME{payloads: map[string][]byte{}}
-	var plains, htmls []string
-	var walk func(ct, cd, cte string, raw []byte)
-	walk = func(ct, cd, cte string, raw []byte) {
-		mediaType, params, err := mime.ParseMediaType(ct)
-		if err != nil || mediaType == "" {
-			mediaType = "text/plain"
-			params = map[string]string{}
-		}
-		mediaType = strings.ToLower(mediaType)
-		if strings.HasPrefix(mediaType, "multipart/") && params["boundary"] != "" {
-			reader := multipart.NewReader(bytes.NewReader(raw), params["boundary"])
-			for {
-				part, nextErr := reader.NextPart()
-				if nextErr != nil {
-					break
-				}
-				partBytes, readErr := io.ReadAll(part)
-				_ = part.Close()
-				if readErr != nil {
-					continue
-				}
-				partCT := part.Header.Get("Content-Type")
-				if partCT == "" && mediaType == "multipart/digest" {
-					partCT = "message/rfc822"
-				}
-				walk(partCT, part.Header.Get("Content-Disposition"), part.Header.Get("Content-Transfer-Encoding"), partBytes)
-			}
-			return
-		}
+	acc := &mimeAccumulator{out: extractedMIME{payloads: map[string][]byte{}}}
+	acc.walkPart(contentType, disposition, encoding, body)
+	acc.out.body = truncateRunes(acc.buildBody(), core.SourceBodyMaxRunes)
+	return acc.out
+}
 
-		decoded := decodeTransferEncoding(raw, cte)
-		dispType, dispParams, _ := mime.ParseMediaType(cd)
-		filename := strings.TrimSpace(decodeHeaderWords(dispParams["filename"]))
-		if filename == "" {
-			filename = strings.TrimSpace(decodeHeaderWords(params["name"]))
-		}
-		if strings.EqualFold(dispType, "attachment") || filename != "" {
-			idx := len(out.files) + 1
-			id := fmt.Sprintf("part-%d", idx)
-			name := filename
-			if name == "" {
-				name = fmt.Sprintf("piece-%d", idx)
-			}
-			if mediaType == "" {
-				mediaType = "application/octet-stream"
-			}
-			out.files = append(out.files, core.SourceFile{
-				ID:   id,
-				Name: name,
-				Type: mediaType,
-				Size: int64(len(decoded)),
-			})
-			out.payloads[id] = decoded
-			return
-		}
-		switch mediaType {
-		case "text/plain":
-			plains = append(plains, decodeCharsetBytes(decoded, params["charset"]))
-		case "text/html":
-			htmls = append(htmls, decodeCharsetBytes(decoded, params["charset"]))
-		case "text/calendar":
-			if out.icalUID == "" {
-				uid, mtype := ExtractICal(decodeCharsetBytes(decoded, params["charset"]))
-				if uid != "" {
-					out.icalUID = uid
-					out.meetingType = mtype
-				} else if out.meetingType == "" && mtype != "" {
-					out.meetingType = mtype
-				}
-			}
-		}
+func (a *mimeAccumulator) walkPart(ct, cd, cte string, raw []byte) {
+	mediaType, params, err := mime.ParseMediaType(ct)
+	if err != nil || mediaType == "" {
+		mediaType = "text/plain"
+		params = map[string]string{}
 	}
+	mediaType = strings.ToLower(mediaType)
+	if strings.HasPrefix(mediaType, "multipart/") && params["boundary"] != "" {
+		a.walkMultipart(mediaType, params["boundary"], raw)
+		return
+	}
+	a.handleLeafPart(mediaType, params, cd, cte, raw)
+}
 
-	walk(contentType, disposition, encoding, body)
+func (a *mimeAccumulator) walkMultipart(mediaType, boundary string, raw []byte) {
+	reader := multipart.NewReader(bytes.NewReader(raw), boundary)
+	for {
+		part, nextErr := reader.NextPart()
+		if nextErr != nil {
+			return
+		}
+		partBytes, readErr := io.ReadAll(part)
+		_ = part.Close()
+		if readErr != nil {
+			continue
+		}
+		partCT := part.Header.Get("Content-Type")
+		if partCT == "" && mediaType == "multipart/digest" {
+			partCT = "message/rfc822"
+		}
+		a.walkPart(partCT, part.Header.Get("Content-Disposition"), part.Header.Get("Content-Transfer-Encoding"), partBytes)
+	}
+}
 
-	nonEmptyPlains := make([]string, 0, len(plains))
-	for _, p := range plains {
+func (a *mimeAccumulator) handleLeafPart(mediaType string, params map[string]string, cd, cte string, raw []byte) {
+	decoded := decodeTransferEncoding(raw, cte)
+	dispType, dispParams, _ := mime.ParseMediaType(cd)
+	filename := partFilename(dispParams["filename"], params["name"])
+	if strings.EqualFold(dispType, "attachment") || filename != "" {
+		a.recordAttachment(mediaType, filename, decoded)
+		return
+	}
+	switch mediaType {
+	case "text/plain":
+		a.plains = append(a.plains, decodeCharsetBytes(decoded, params["charset"]))
+	case "text/html":
+		a.htmls = append(a.htmls, decodeCharsetBytes(decoded, params["charset"]))
+	case "text/calendar":
+		a.recordCalendar(decodeCharsetBytes(decoded, params["charset"]))
+	}
+}
+
+func partFilename(dispName, paramName string) string {
+	if name := strings.TrimSpace(decodeHeaderWords(dispName)); name != "" {
+		return name
+	}
+	return strings.TrimSpace(decodeHeaderWords(paramName))
+}
+
+func (a *mimeAccumulator) recordAttachment(mediaType, filename string, decoded []byte) {
+	idx := len(a.out.files) + 1
+	id := fmt.Sprintf("part-%d", idx)
+	if filename == "" {
+		filename = fmt.Sprintf("piece-%d", idx)
+	}
+	if mediaType == "" {
+		mediaType = "application/octet-stream"
+	}
+	a.out.files = append(a.out.files, core.SourceFile{
+		ID:   id,
+		Name: filename,
+		Type: mediaType,
+		Size: int64(len(decoded)),
+	})
+	a.out.payloads[id] = decoded
+}
+
+func (a *mimeAccumulator) recordCalendar(ics string) {
+	if a.out.icalUID != "" {
+		return
+	}
+	uid, mtype := ExtractICal(ics)
+	if uid != "" {
+		a.out.icalUID = uid
+		a.out.meetingType = mtype
+	} else if a.out.meetingType == "" && mtype != "" {
+		a.out.meetingType = mtype
+	}
+}
+
+func (a *mimeAccumulator) buildBody() string {
+	var nonEmptyPlains []string
+	for _, p := range a.plains {
 		if trimmed := strings.TrimSpace(p); trimmed != "" {
 			nonEmptyPlains = append(nonEmptyPlains, trimmed)
 		}
 	}
-	bodyText := strings.Join(nonEmptyPlains, "\n\n")
-	if bodyText == "" {
-		nonEmptyHTMLs := make([]string, 0, len(htmls))
-		for _, h := range htmls {
-			if strings.TrimSpace(h) != "" {
-				if converted := HTMLToText(h); converted != "" {
-					nonEmptyHTMLs = append(nonEmptyHTMLs, converted)
-				}
+	if len(nonEmptyPlains) > 0 {
+		return strings.Join(nonEmptyPlains, "\n\n")
+	}
+	var nonEmptyHTMLs []string
+	for _, h := range a.htmls {
+		if strings.TrimSpace(h) != "" {
+			if converted := HTMLToText(h); converted != "" {
+				nonEmptyHTMLs = append(nonEmptyHTMLs, converted)
 			}
 		}
-		bodyText = strings.Join(nonEmptyHTMLs, "\n\n")
 	}
-	out.body = truncateRunes(bodyText, core.SourceBodyMaxRunes)
-	return out
+	return strings.Join(nonEmptyHTMLs, "\n\n")
 }
 
 func truncateRunes(s string, maxRunes int) string {
