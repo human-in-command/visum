@@ -494,7 +494,7 @@ class TestOwnerSelfSend(unittest.TestCase):
         conf = configparser.ConfigParser()
         conf.read_dict(config.DEFAUTS)
         conf["general"]["data_dir"] = self.tmp.name
-        conf["approbation"]["verifier"] = "rien"
+        conf["approval"] = {"verify": "none"}
         conf["espace.perso"] = {"nom": "Personal", "categorie": "perso", "actif": "1"}
         conf["compte.sms-perso"] = {
             "provider": "sms_gateway", "espace": "perso", "envoi_mode": "brouillon",
