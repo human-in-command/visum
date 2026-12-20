@@ -65,3 +65,30 @@ func TestConvertScopeTokenInternalWord(t *testing.T) {
 		}
 	}
 }
+
+// TestConvertPairsStyleFields proves per-field style enum resolution in convertPairs and the
+// refusal of legacy French keys.
+func TestConvertPairsStyleFields(t *testing.T) {
+	cases := []struct {
+		input string
+		want  string
+	}{
+		{"address_form=formal_address", "tutoiement=vous"},
+		{"register=formal", "registre=formel"},
+		{"length=medium", "longueur=moyenne"},
+		{"trust=medium", "confiance=moyenne"},
+		{"address_form=formal_address;register=formal;notes=Keep me", "tutoiement=vous;registre=formel;notes=Keep me"},
+	}
+	for _, c := range cases {
+		converted, err := convertPairs(c.input)
+		if err != nil {
+			t.Fatalf("%q: unexpected refusal: %v", c.input, err)
+		}
+		if converted != c.want {
+			t.Errorf("%q: got %q, want %q", c.input, converted, c.want)
+		}
+	}
+	if _, err := convertPairs("tutoiement=vous"); err == nil {
+		t.Fatal("legacy French key tutoiement must be refused")
+	}
+}

@@ -168,14 +168,15 @@ type StyleResolveContext struct {
 
 // StyleResolveResult is the answer of `style resolve`.
 type StyleResolveResult struct {
-	Style        core.StyleValues       `json:"style"`
-	UsedLines    []int64                `json:"used_lines"`
-	Explanation  []string               `json:"explanation"`
-	Validation   string                 `json:"validation"`
-	SourceFields core.StyleFieldSources `json:"source_fields"`
-	Reach        string                 `json:"reach"`
-	Context      StyleResolveContext    `json:"context"`
-	Warning      *string                `json:"warning,omitempty"`
+	Style            core.StyleValues       `json:"style"`
+	UsedLines        []int64                `json:"used_lines"`
+	Explanation      []string               `json:"explanation"`
+	Validation       string                 `json:"validation"`
+	SourceFields     core.StyleFieldSources `json:"source_fields"`
+	SourceFieldOrder []string               `json:"-"`
+	Reach            string                 `json:"reach"`
+	Context          StyleResolveContext    `json:"context"`
+	Warning          *string                `json:"warning,omitempty"`
 }
 
 // StyleResolveOptions is the read of `style resolve`: references as given, resolved here.
@@ -257,7 +258,8 @@ func (d *DB) StyleResolve(ctx context.Context, opts StyleResolveOptions) (StyleR
 		resolution := core.ResolveStyle(lines, context, tr)
 		result = StyleResolveResult{
 			Style: resolution.Style, UsedLines: resolution.UsedLines, Explanation: resolution.Explanation,
-			Validation: resolution.Validation, SourceFields: resolution.SourceFields, Reach: resolution.Reach,
+			Validation: resolution.Validation, SourceFields: resolution.SourceFields,
+			SourceFieldOrder: resolution.SourceFieldOrder, Reach: resolution.Reach,
 		}
 		channelType := opts.ChannelType
 		if channelType == "" && channel != nil {

@@ -17,7 +17,7 @@ import (
 
 const profilePath = "/profile"
 
-// Connector reads (and, in subsequent ports, writes) one Google / Gmail account.
+// Connector reads and writes one Google / Gmail account.
 type Connector struct {
 	environment connectors.Environment
 	tokens      *connectors.TokenKeeper
@@ -79,14 +79,20 @@ func Open(environment connectors.Environment) (core.ConnectorRead, error) {
 	}, nil
 }
 
-// Capabilities declares what the connector supports. Mail write capabilities are added in PR 3 so DeclarationGaps
-// stays consistent with implemented interfaces.
+// Capabilities declares what the Gmail and Google Calendar connector supports.
 func (*Connector) Capabilities() core.ConnectorCapabilities {
 	return core.ConnectorCapabilities{
-		Source:         Name,
-		Label:          Label,
-		CanRead:        true,
-		CalendarFilter: true,
+		Source:              Name,
+		Label:               Label,
+		CanRead:             true,
+		CanWrite:            true,
+		CanSend:             true,
+		SupportsPreflight:   true,
+		SupportsAttachments: true,
+		Drafts:              true,
+		BlindCopy:           true,
+		InlineMailImages:    true,
+		CalendarFilter:      true,
 	}
 }
 
@@ -148,6 +154,12 @@ func (c *Connector) readOwner(ctx context.Context) (core.SourceAccount, error) {
 	}, nil
 }
 
+func (c *Connector) forgetOwner() {
+	c.ownerMu.Lock()
+	c.owner = nil
+	c.ownerMu.Unlock()
+}
+
 // ReadChat refuses chat reads clearly because Gmail has no chat streams.
 func (c *Connector) ReadChat(context.Context, core.ChatQuery) ([]core.SourceMessage, error) {
 	return nil, &core.ConnectorError{
@@ -165,6 +177,8 @@ func (c *Connector) ChatMembers(context.Context, string) ([]core.SourcePerson, e
 }
 
 var (
-	_ core.ConnectorRead     = (*Connector)(nil)
-	_ core.ConnectorSendMode = (*Connector)(nil)
+	_ core.ConnectorRead      = (*Connector)(nil)
+	_ core.ConnectorWrite     = (*Connector)(nil)
+	_ core.ConnectorMailWrite = (*Connector)(nil)
+	_ core.ConnectorSendMode  = (*Connector)(nil)
 )

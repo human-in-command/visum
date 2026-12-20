@@ -1,0 +1,42 @@
+[
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/profile",
+    "status": 200,
+    "json": {
+      "emailAddress": "camille.demo@example.test"
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts",
+    "status": 200,
+    "json": {
+      "id": "draft-1"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts/draft-1?format=raw",
+    "status": 200,
+    "json": {
+      "id": "draft-1",
+      "message": {
+        "id": "msg-d1",
+        "raw": "VG86IGNhbWlsbGUuZGVtb0BleGFtcGxlLnRlc3QNClN1YmplY3Q6IFJlcG9ydA0KTUlNRS1WZXJzaW9uOiAxLjANCkNvbnRlbnQtVHlwZTogdGV4dC9wbGFpbjsgY2hhcnNldD0idXRmLTgiDQoNCkRvbmUgPGFsbD4"
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts/send",
+    "request_json": {
+      "id": "draft-1"
+    },
+    "status": 200,
+    "json": {
+      "id": "msg-1"
+    },
+    "commits": true
+  }
+]

@@ -1,0 +1,79 @@
+[
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/mail-1?format=full",
+    "status": 200,
+    "json": {
+      "id": "mail-1",
+      "threadId": "thread-1",
+      "labelIds": ["INBOX"],
+      "internalDate": "1768377662000",
+      "snippet": "See the plan",
+      "payload": {
+        "mimeType": "multipart/mixed",
+        "headers": [
+          {"name": "From", "value": "Alex Sample <alex@example.test>"},
+          {"name": "To", "value": "Camille Demo <camille.demo@example.test>"},
+          {"name": "Subject", "value": "Quote"},
+          {"name": "Message-ID", "value": "<quote@example.test>"}
+        ],
+        "parts": [
+          {
+            "partId": "0",
+            "mimeType": "text/plain",
+            "body": {
+              "size": 12,
+              "data": "U2VlIHRoZSBwbGFu"
+            }
+          },
+          {
+            "partId": "1",
+            "mimeType": "application/pdf",
+            "filename": "quote.pdf",
+            "body": {"size": 5, "attachmentId": "att-1"}
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/mail-1/attachments/att-1",
+    "status": 200,
+    "json": {
+      "data": "aGVsbG8"
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts",
+    "status": 200,
+    "json": {
+      "id": "draft-1"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts/draft-1?format=raw",
+    "status": 200,
+    "json": {
+      "id": "draft-1",
+      "message": {
+        "id": "msg-d1",
+        "raw": "VG86IGFsZXhAZXhhbXBsZS50ZXN0DQpDYzogcm9iaW5AZXhhbXBsZS50ZXN0DQpTdWJqZWN0OiBGVzogUXVvdGUNCk1JTUUtVmVyc2lvbjogMS4wDQpDb250ZW50LVR5cGU6IG11bHRpcGFydC9taXhlZDsgYm91bmRhcnk9Im1peCINCg0KLS1taXgNCkNvbnRlbnQtVHlwZTogdGV4dC9odG1sOyBjaGFyc2V0PSJ1dGYtOCINCg0KPHA-U2VlIGJlbG93PC9wPg0KLS1taXgNCkNvbnRlbnQtVHlwZTogYXBwbGljYXRpb24vcGRmOyBuYW1lPSJxdW90ZS5wZGYiDQpDb250ZW50LURpc3Bvc2l0aW9uOiBhdHRhY2htZW50OyBmaWxlbmFtZT0icXVvdGUucGRmIg0KDQpoZWxsbw0KLS1taXgtLQ0K"
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts/send",
+    "request_json": {
+      "id": "draft-1"
+    },
+    "status": 200,
+    "json": {
+      "id": "msg-4"
+    },
+    "commits": true
+  }
+]
