@@ -108,3 +108,14 @@ func LaterInstant(first, second string) (string, error) {
 	}
 	return best, nil
 }
+
+// RequiredSetting is a setting the code cannot do without (`config.exiger`): the value stripped, or a configuration
+// error naming the setting and the file that should hold it.
+func RequiredSetting(raw, section, key, path string, tr *Translator) (string, error) {
+	value := pythonStrip(raw)
+	if value == "" {
+		return "", &AppError{Code: codeConfigInvalid, Reason: tr.T("erreur.config.reglage_absent",
+			StringParam("section", section), StringParam("cle", key), StringParam("chemin", path))} //nolint:misspell // locale parameter names
+	}
+	return value, nil
+}

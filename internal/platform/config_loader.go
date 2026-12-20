@@ -33,6 +33,12 @@ func ConfigPath() string {
 	if p := os.Getenv(ConfEnvVar); p != "" {
 		return p
 	}
+	return DefaultConfigPath()
+}
+
+// DefaultConfigPath is the default path of `assistant.ini` of the running system, whatever `ASSISTANT_CONF` says: the
+// one Python names in a missing-setting message (`config.CHEMIN`).
+func DefaultConfigPath() string {
 	return core.ConfigPath(runtimeSystem(), environ(), HomeDir())
 }
 

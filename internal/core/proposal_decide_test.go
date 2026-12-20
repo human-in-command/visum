@@ -150,3 +150,17 @@ func TestLaterInstant(t *testing.T) {
 		t.Fatal("an unreadable instant is an error")
 	}
 }
+
+func TestRequiredSettingRefusesAnAbsentValue(t *testing.T) {
+	tr := approvalTestTranslator(t)
+	for _, raw := range []string{"", "  ", "\u3000"} {
+		_, err := RequiredSetting(raw, "bridge", "owner_channel", "/conf/assistant.ini", tr)
+		var app *AppError
+		if !errors.As(err, &app) || app.Code != "config_invalid" || ExitCode(app.Code) != 2 {
+			t.Errorf("%q must be a configuration error, got %v", raw, err)
+		}
+	}
+	if got, err := RequiredSetting(" 42 ", "bridge", "owner_channel", "x", tr); err != nil || got != "42" {
+		t.Fatalf("a set value is stripped: %q %v", got, err)
+	}
+}

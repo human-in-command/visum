@@ -13,6 +13,7 @@ import (
 	"strconv"
 
 	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/platform"
 	"github.com/human-in-command/visum/internal/store"
 )
 
@@ -120,8 +121,8 @@ func refuseDecisionApproval(native nativeRead, internal string, approvalID int64
 	return 0, true
 }
 
-// ownerThreadText is the owner's control thread as Python spells it: the configured channel in bridge mode, "None"
-// otherwise (`str(notification.fil_titulaire(conf))`).
+// ownerThreadText is the owner's control thread as Python spells it: the configured channel in bridge mode (a configuration error when it is
+// absent), "None" otherwise (`str(notification.fil_titulaire(conf))`).
 func ownerThreadText(native nativeRead) (string, error) {
 	mode, err := core.NotificationMode(native.conf.Opt("notification", "mode"), native.rt.tr)
 	if err != nil {
@@ -130,7 +131,8 @@ func ownerThreadText(native nativeRead) (string, error) {
 	if mode != "bridge" {
 		return "None", nil
 	}
-	return native.conf.Opt("bridge", "owner_channel"), nil
+	return core.RequiredSetting(native.conf.Opt("bridge", "owner_channel"), "bridge", "owner_channel",
+		platform.DefaultConfigPath(), native.rt.tr)
 }
 
 // answerDecision writes the answer of a decided proposal: the answer row, the proposal, the verdict, and what the
