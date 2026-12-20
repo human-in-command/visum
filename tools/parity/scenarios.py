@@ -101,7 +101,7 @@ _STATE = tuple(
              volatile_paths=("$.data.write_audit.since",), expect_exit=0,
              note="native Go (#382); opening the database migrates it to the latest version first; "
                   "the write audit starts 24 h before the wall clock")
-    for fixture in ("fresh", "v0_3_2", "v41_populated", "demo")
+    for fixture in ("fresh", "v0_3_2", "v41_populated", "demo", "demo_moved")
 )
 
 # Epic 2 (#382): the first native read-only wake-up and checkpoint listings.
