@@ -360,8 +360,10 @@ func (c *Connector) attachmentNotFound(id string) error {
 }
 
 var (
-	_ core.ConnectorRead       = (*Connector)(nil)
-	_ core.ConnectorWrite      = (*Connector)(nil)
-	_ core.ConnectorChatOpener = (*Connector)(nil)
-	_ core.ConnectorSendMode   = (*Connector)(nil)
+	_ core.ConnectorRead         = (*Connector)(nil)
+	_ core.ConnectorWrite        = (*Connector)(nil)
+	_ core.ConnectorChatOpener   = (*Connector)(nil)
+	_ core.ConnectorSendMode     = (*Connector)(nil)
+	_ core.ConnectorHistoryChats = (*Connector)(nil)
+	_ core.ConnectorHistoryBound = (*Connector)(nil)
 )
