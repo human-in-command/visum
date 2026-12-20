@@ -1,0 +1,561 @@
+// Wake-up planning and state reads inside a collection pass transaction (ported from
+// `assistant/collecte.py`): loads open wake-ups, postponed messages, conversation bursts, active
+// paces, reactive windows and collection health on the caller's open *sql.Conn, then runs
+// core.PlanWakeups and emits the plan.
+//
+//nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/human-in-command/visum/internal/core"
+)
+
+// PassWakeupOptions configures wake-up planning and emission for one collection pass.
+type PassWakeupOptions struct {
+	Now                string
+	Zone               *time.Location
+	Family             string // "reel" or "ombre"
+	DryRun             bool
+	PassID             int64
+	PassKind           string
+	PassLabel          string
+	AccountID          *int64
+	WindowStartHour    int
+	WindowEndHour      int
+	WindowWeekdaysOnly bool
+	SpacesBySlug       map[string]core.Espace
+	Schedules          *core.ScheduleTable
+	Rights             *core.ConnectorRights
+	NewMessages        []core.WakeupMessage
+	Translator         *core.Translator
+}
+
+// PassWakeupOutcome is what one pass planned and wrote for wake-ups (pending signals are delivered
+// after the pass transaction commits via DB.SignalWakeups).
+type PassWakeupOutcome struct {
+	Wakeups        []WakeupReportLine
+	Postponed      []PostponedSummary
+	PendingSignals []WakeupSignal
+}
+
+type openWakeupRow struct {
+	ID     int64
+	Reason string
+}
+
+type accountWindow struct {
+	StartHour    int
+	EndHour      int
+	WeekdaysOnly bool
+}
+
+type wakeupContextInput struct {
+	Now            string
+	NowTime        time.Time
+	Zone           *time.Location
+	Family         string
+	PassID         int64
+	PassKind       string
+	PassLabel      string
+	AccountID      *int64
+	DefaultWindow  accountWindow
+	SpacesBySlug   map[string]core.Espace
+	Schedules      *core.ScheduleTable
+	Rights         *core.ConnectorRights
+	NewMessages    []core.WakeupMessage
+	InWindow       bool
+	CheckpointOpen bool
+	PassSchedule   core.Schedule
+}
+
+type builtWakeupInput struct {
+	State          core.WakeupState
+	OpenWakeup     *openWakeupRow
+	OpenOwner      *openWakeupRow
+	RepeatedAlerts []RepeatedWarningAlert
+	ReadingIDs     []int64
+}
+
+// PlanAndEmitPassWakeups runs wake-up state loading, core.PlanWakeups, plan emission,
+// postponement tracking and resign selection inside one transaction (rolled back on opts.DryRun).
+// Caller delivers outcome.PendingSignals strictly after commit via DB.SignalWakeups.
+func (d *DB) PlanAndEmitPassWakeups(ctx context.Context, opts PassWakeupOptions) (PassWakeupOutcome, error) {
+	if opts.Now == "" {
+		opts.Now = d.nowISO()
+	}
+	var out PassWakeupOutcome
+	err := d.tx(ctx, func(c *sql.Conn) error {
+		var perr error
+		out, perr = d.planAndEmitPassWakeupsOnConn(ctx, c, opts)
+		if perr != nil {
+			return perr
+		}
+		if opts.DryRun {
+			return errIngestDryRun
+		}
+		return nil
+	})
+	if errors.Is(err, errIngestDryRun) {
+		return out, nil
+	}
+	return out, err
+}
+
+func (d *DB) planAndEmitPassWakeupsOnConn(ctx context.Context, c *sql.Conn,
+	opts PassWakeupOptions) (PassWakeupOutcome, error) {
+	tr := opts.Translator
+	if tr == nil {
+		tr = defaultPassTranslator()
+	}
+	nowTime, err := core.ParseUTC(opts.Now)
+	if err != nil {
+		return PassWakeupOutcome{}, fmt.Errorf("parse wake-up pass time: %w", err)
+	}
+	defWin := accountWindow{
+		StartHour:    opts.WindowStartHour,
+		EndHour:      opts.WindowEndHour,
+		WeekdaysOnly: opts.WindowWeekdaysOnly,
+	}
+	if defWin.StartHour == 0 && defWin.EndHour == 0 {
+		defWin.StartHour, defWin.EndHour = 7, 21
+	}
+	inWindow := core.InWindow(nowTime, opts.Zone, defWin.StartHour, defWin.EndHour, defWin.WeekdaysOnly)
+	passSched, passWin, err := passScheduleAndWindowOnConn(ctx, c, opts.AccountID, opts.Schedules, opts.SpacesBySlug, defWin)
+	if err != nil {
+		return PassWakeupOutcome{}, err
+	}
+	checkpointOpen := core.InWindow(nowTime, opts.Zone, passWin.StartHour, passWin.EndHour, passWin.WeekdaysOnly)
+	family := opts.Family
+	if family != "ombre" {
+		family = "reel"
+	}
+	wIn := wakeupContextInput{
+		Now: opts.Now, NowTime: nowTime, Zone: opts.Zone, Family: family,
+		PassID: opts.PassID, PassKind: opts.PassKind, PassLabel: opts.PassLabel, AccountID: opts.AccountID,
+		DefaultWindow: defWin, SpacesBySlug: opts.SpacesBySlug, Schedules: opts.Schedules,
+		Rights: opts.Rights, NewMessages: opts.NewMessages, InWindow: inWindow,
+		CheckpointOpen: checkpointOpen, PassSchedule: passSched,
+	}
+	built, err := d.buildWakeupStateOnConn(ctx, c, wIn)
+	if err != nil {
+		return PassWakeupOutcome{}, err
+	}
+	plan, err := core.PlanWakeups(built.State, tr)
+	if err != nil {
+		return PassWakeupOutcome{}, err
+	}
+	postponed, err := recordPostponedOnConn(ctx, c, plan.Postponed)
+	if err != nil {
+		return PassWakeupOutcome{}, err
+	}
+	sign := family == "reel" && !opts.DryRun
+	emitted, err := d.emitWakeupPlanOnConn(ctx, c, plan.Wakeups, built.OpenWakeup, built.OpenOwner,
+		opts.Now, family, built.State.Checkpoint, sign, built.ReadingIDs, tr)
+	if err != nil {
+		return PassWakeupOutcome{}, err
+	}
+	if err := d.recordRepeatedWarningHistoryOnConn(ctx, c, emitted.Lines, built.RepeatedAlerts, family, opts.Now); err != nil {
+		return PassWakeupOutcome{}, err
+	}
+	lines, toSignal := emitted.Lines, emitted.ToSignal
+	if sign {
+		already := map[int64]bool{}
+		for _, s := range toSignal {
+			already[s.ID] = true
+		}
+		resignLines, resignSigs, rerr := selectResignsOnConn(ctx, c, wIn, already, tr)
+		if rerr != nil {
+			return PassWakeupOutcome{}, rerr
+		}
+		lines = append(lines, resignLines...)
+		toSignal = append(toSignal, resignSigs...)
+	}
+	plannedMsgIDs := []int64{}
+	for _, item := range plan.Wakeups {
+		plannedMsgIDs = append(plannedMsgIDs, item.MessageIDs...)
+	}
+	if err := clearPostponedOnConn(ctx, c, plannedMsgIDs); err != nil {
+		return PassWakeupOutcome{}, err
+	}
+	return PassWakeupOutcome{Wakeups: lines, Postponed: postponed, PendingSignals: toSignal}, nil
+}
+
+func wakeupFamilyFilter(family string) string {
+	if family == "ombre" {
+		return "COALESCE(detail,'')='ombre'"
+	}
+	return "COALESCE(detail,'')<>'ombre'"
+}
+
+func wakeupDeliveredFilter(family string) string {
+	delivered := "(r.notify_ok=1 OR r.pris_en_compte_le IS NOT NULL)"
+	if family == "ombre" {
+		return "(" + delivered + " OR COALESCE(r.detail,'')='ombre')"
+	}
+	return delivered
+}
+
+func (d *DB) buildWakeupStateOnConn(ctx context.Context, c *sql.Conn,
+	in wakeupContextInput) (builtWakeupInput, error) {
+	statuses, err := recentPassErrorsOnConn(ctx, c, in.PassID, in.PassLabel, 10)
+	if err != nil {
+		return builtWakeupInput{}, err
+	}
+	var repeated []RepeatedWarningAlert
+	if in.InWindow {
+		repeated, err = repeatedWarningsToAlertOnConn(ctx, c, in.Family, in.PassLabel, in.PassID, statuses)
+		if err != nil {
+			return builtWakeupInput{}, err
+		}
+	}
+	postponed, err := loadAndMarkPostponedOnConn(ctx, c)
+	if err != nil {
+		return builtWakeupInput{}, err
+	}
+	openWakeup, err := openWakeupOnConn(ctx, c, in.NowTime, in.Family, "")
+	if err != nil {
+		return builtWakeupInput{}, err
+	}
+	openOwner, err := openWakeupOnConn(ctx, c, in.NowTime, in.Family, core.WakeupOwner)
+	if err != nil {
+		return builtWakeupInput{}, err
+	}
+	emitted, examined, point, err := checkpointsForPassOnConn(ctx, c, in)
+	if err != nil {
+		return builtWakeupInput{}, err
+	}
+	calmMin := quietMinutesOnConn(ctx, c)
+	maxPostpone := max(core.MaxPostponeMinutes, 2*calmMin)
+	state := core.WakeupState{
+		Now: in.Now, Zone: in.Zone, NewMessages: in.NewMessages, PostponedMessages: postponed,
+		OutsideHours: !in.InWindow, CalmMinutes: calmMin, MaxPostponeMinutes: maxPostpone,
+		Checkpoint: point, CheckpointsDone: emitted, CheckpointOutsideHours: in.CheckpointOpen && !in.InWindow,
+	}
+	if openWakeup != nil {
+		id := openWakeup.ID
+		state.OpenWakeupID = &id
+	}
+	if openOwner != nil {
+		id := openOwner.ID
+		state.OpenOwnerWakeupID = &id
+	}
+	if in.InWindow {
+		state.Health, err = healthStateOnConn(ctx, c, in.Family, in.PassKind, statuses, in.Rights, repeated)
+		if err != nil {
+			return builtWakeupInput{}, err
+		}
+	}
+	readingIDs, err := d.populateCheckpointBacklogOnConn(ctx, c, in, point, emitted, examined, &state)
+	if err != nil {
+		return builtWakeupInput{}, err
+	}
+	if err := populateWakeupConversationsOnConn(ctx, c, in, &state); err != nil {
+		return builtWakeupInput{}, err
+	}
+	return builtWakeupInput{
+		State: state, OpenWakeup: openWakeup, OpenOwner: openOwner,
+		RepeatedAlerts: repeated, ReadingIDs: readingIDs,
+	}, nil
+}
+
+func loadAndMarkPostponedOnConn(ctx context.Context, c *sql.Conn) ([]core.WakeupMessage, error) {
+	postponed, err := loadPostponedMessagesOnConn(ctx, c)
+	if err != nil || len(postponed) == 0 {
+		return postponed, err
+	}
+	ids := make([]int64, len(postponed))
+	for i, m := range postponed {
+		ids[i] = m.ID
+	}
+	answered, err := answeredMessageIDsOnConn(ctx, c, ids)
+	if err != nil {
+		return nil, err
+	}
+	core.MarkAnsweredWakeups(postponed, answered)
+	return postponed, nil
+}
+
+func populateWakeupConversationsOnConn(ctx context.Context, c *sql.Conn,
+	in wakeupContextInput, state *core.WakeupState) error {
+	combined := append(append([]core.WakeupMessage{}, state.NewMessages...), state.PostponedMessages...)
+	var err error
+	state.Bursts, err = burstsOnConn(ctx, c, combined)
+	if err != nil {
+		return err
+	}
+	if !in.InWindow {
+		state.OpenChannels, err = openChannelsOnConn(ctx, c, in, urgentChannelIDs(combined))
+		if err != nil {
+			return err
+		}
+	}
+	state.ReactiveUntil, err = reactiveMapOnConn(ctx, c, in.Now)
+	if err != nil {
+		return err
+	}
+	state.Paces, err = pacesOnConn(ctx, c, in.Now, in.Family, combined, in.AccountID)
+	return err
+}
+
+func quietMinutesOnConn(ctx context.Context, c *sql.Conn) int {
+	val, err := settingOnConn(ctx, c, core.SettingPrefix+"quiet_minutes")
+	if err != nil || val == nil {
+		return core.CalmMinutes
+	}
+	return parseQuietMinutes(valueText(val))
+}
+
+func parseQuietMinutes(raw string) int {
+	n, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil || n < 0 {
+		return core.CalmMinutes
+	}
+	return n
+}
+
+func openWakeupOnConn(ctx context.Context, c *sql.Conn, now time.Time, family, reason string) (*openWakeupRow, error) {
+	cutoff := core.ToUTCISO(now.Truncate(time.Second).Add(-time.Duration(core.OpenWakeupMaxMinutes) * time.Minute))
+	query := "SELECT id, motif FROM reveil WHERE pris_en_compte_le IS NULL AND " + wakeupFamilyFilter(family) + " AND le>=?"
+	args := []any{cutoff}
+	if reason != "" {
+		query = "SELECT id, motif FROM reveil WHERE motif=? AND pris_en_compte_le IS NULL AND " +
+			wakeupFamilyFilter(family) + " AND le>=?"
+		args = []any{reason, cutoff}
+	}
+	row, err := oneRow(ctx, c, query+" ORDER BY id DESC LIMIT 1", args...)
+	if err != nil || row == nil {
+		return nil, err
+	}
+	return &openWakeupRow{ID: mustInt(row, "id"), Reason: rowString(row, "motif")}, nil
+}
+
+func loadPostponedMessagesOnConn(ctx context.Context, c *sql.Conn) ([]core.WakeupMessage, error) {
+	rows, err := rowMap(ctx, c,
+		"SELECT id, reveil_reporte_le, reveil_reporte_info FROM message "+
+			"WHERE reveil_reporte_info IS NOT NULL "+
+			"AND (statut IN ('nouveau','a_lire','a_repondre') OR de_titulaire=1) "+
+			"ORDER BY recu_le, id")
+	if err != nil {
+		return nil, err
+	}
+	out := make([]core.WakeupMessage, 0, len(rows))
+	for _, r := range rows {
+		msg, err := core.DecodePostponedMessage(rowString(r, "reveil_reporte_info"), mustInt(r, "id"), rowString(r, "reveil_reporte_le"))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, msg)
+	}
+	return out, nil
+}
+
+func seenMessageIDsOnConn(ctx context.Context, c *sql.Conn, ids []int64, beforeWakeupID *int64) (map[int64]bool, error) {
+	if len(ids) == 0 {
+		return map[int64]bool{}, nil
+	}
+	args := make([]any, 0, 2+len(ids))
+	args = append(args, int64PtrOrNil(beforeWakeupID), int64PtrOrNil(beforeWakeupID))
+	for _, id := range ids {
+		args = append(args, id)
+	}
+	rows, err := rowMap(ctx, c,
+		"SELECT DISTINCT rm.message_id FROM reveil_message rm JOIN reveil r ON r.id=rm.reveil_id "+
+			"WHERE r.pris_en_compte_le IS NOT NULL AND (? IS NULL OR r.id<?) "+
+			"AND rm.message_id IN ("+placeHolders(len(ids))+")", args...)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]bool, len(rows))
+	for _, r := range rows {
+		out[mustInt(r, "message_id")] = true
+	}
+	return out, nil
+}
+
+func burstsOnConn(ctx context.Context, c *sql.Conn, messages []core.WakeupMessage) (map[int64][]core.BurstMessage, error) {
+	chanSet := map[int64]bool{}
+	for _, m := range messages {
+		if !m.OwnerNotes {
+			chanSet[m.ChannelID] = true
+		}
+	}
+	out := make(map[int64][]core.BurstMessage, len(chanSet))
+	for cid := range chanSet {
+		rows, err := rowMap(ctx, c,
+			"SELECT id, recu_le, emetteur, de_titulaire, statut, auteur_personne_id FROM message "+
+				"WHERE canal_id=? ORDER BY recu_le DESC, id DESC LIMIT 200", cid)
+		if err != nil {
+			return nil, err
+		}
+		triageMsgs := make([]core.TriageMessage, 0, len(rows))
+		receivedByID := make(map[int64]string, len(rows))
+		for _, r := range rows {
+			id := mustInt(r, "id")
+			rec := rowString(r, "recu_le")
+			receivedByID[id] = rec
+			triageMsgs = append(triageMsgs, core.TriageMessage{
+				ID: id, ReceivedAt: rec, Sender: rowString(r, "emetteur"),
+				HasSender: r["emetteur"] != nil, FromOwner: rowBool(r, "de_titulaire"),
+				Status: rowString(r, "statut"), AuthorPersonID: intPtr(r, "auteur_personne_id"),
+			})
+		}
+		ids, err := core.BurstMessageIDs(triageMsgs, core.ActiveBurstStatuses, nil)
+		if err != nil {
+			return nil, err
+		}
+		seen, err := seenMessageIDsOnConn(ctx, c, ids, nil)
+		if err != nil {
+			return nil, err
+		}
+		burst := make([]core.BurstMessage, 0, len(ids))
+		for _, id := range ids {
+			burst = append(burst, core.BurstMessage{ID: id, ReceivedAt: receivedByID[id], Seen: seen[id]})
+		}
+		out[cid] = burst
+	}
+	return out, nil
+}
+
+func reactiveMapOnConn(ctx context.Context, c *sql.Conn, nowISO string) (map[int64]string, error) {
+	rows, err := rowMap(ctx, c,
+		"SELECT id, reactif_jusqu_a FROM canal WHERE reactif_jusqu_a IS NOT NULL AND reactif_jusqu_a>?", nowISO)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]string, len(rows))
+	for _, r := range rows {
+		out[mustInt(r, "id")] = rowString(r, "reactif_jusqu_a")
+	}
+	return out, nil
+}
+
+func pacesOnConn(ctx context.Context, c *sql.Conn, nowISO, family string,
+	messages []core.WakeupMessage, passAccountID *int64) (map[int64]core.ConversationPace, error) {
+	groupIDs := groupChannelIDsOf(messages)
+	if len(groupIDs) == 0 {
+		return map[int64]core.ConversationPace{}, nil
+	}
+	paceRows, err := rowMap(ctx, c,
+		"SELECT id, axe, cible, canal_id, sujet_id, compte_id, minutes, raison, fin_le, arrete_le "+
+			"FROM wake_pace WHERE arrete_le IS NULL AND fin_le>? ORDER BY id", nowISO)
+	if err != nil || len(paceRows) == 0 {
+		return map[int64]core.ConversationPace{}, err
+	}
+	paces := make([]core.WakePace, 0, len(paceRows))
+	for _, r := range paceRows {
+		paces = append(paces, core.WakePace{
+			ID: mustInt(r, "id"), Axis: rowString(r, "axe"), Target: rowString(r, "cible"),
+			ChannelID: intPtr(r, "canal_id"), TopicID: intPtr(r, "sujet_id"), AccountID: intPtr(r, "compte_id"),
+			Minutes: int(mustInt(r, "minutes")), Reason: rowString(r, "raison"),
+			EndsAt: rowString(r, "fin_le"), StoppedAt: rowString(r, "arrete_le"),
+		})
+	}
+	args := make([]any, len(groupIDs))
+	for i, id := range groupIDs {
+		args[i] = id
+	}
+	groupRows, err := rowMap(ctx, c,
+		"SELECT c.id AS canal_id, c.titre, c.type AS canal_type, c.ref_externe, c.compte_id, "+
+			"(SELECT s.sujet_id FROM message s WHERE s.canal_id=c.id AND (s.sujet_id IS NOT NULL OR s.dossier_id IS NOT NULL) "+
+			"ORDER BY s.recu_le DESC, s.id DESC LIMIT 1) AS sujet_id "+
+			"FROM canal c WHERE c.type IN ('chat_groupe','canal_equipe') AND c.id IN ("+placeHolders(len(groupIDs))+")",
+		args...)
+	if err != nil {
+		return nil, err
+	}
+	out := map[int64]core.ConversationPace{}
+	lastSQL := "SELECT MAX(r.le) AS le FROM reveil r JOIN reveil_message rm ON rm.reveil_id=r.id " +
+		"JOIN message m ON m.id=rm.message_id WHERE m.canal_id=? AND " +
+		wakeupFamilyFilter(family) + " AND " + wakeupDeliveredFilter(family)
+	for _, g := range groupRows {
+		cid := mustInt(g, "canal_id")
+		acct := intPtr(g, "compte_id")
+		if acct == nil {
+			acct = passAccountID
+		}
+		matched := core.PaceForChannel(paces, core.FollowMessageFeatures{
+			ChannelID: &cid, ChannelType: rowString(g, "canal_type"),
+			ExternalRef: rowString(g, "ref_externe"), TopicID: intPtr(g, "sujet_id"), AccountID: acct,
+		})
+		if matched == nil {
+			continue
+		}
+		lastRow, lerr := oneRow(ctx, c, lastSQL, cid)
+		if lerr != nil {
+			return nil, lerr
+		}
+		lastAt := ""
+		if lastRow != nil {
+			lastAt = rowString(lastRow, "le")
+		}
+		out[cid] = core.ConversationPace{Minutes: matched.Minutes, LastWakeupAt: lastAt}
+	}
+	return out, nil
+}
+
+func groupChannelIDsOf(messages []core.WakeupMessage) []int64 {
+	seen := map[int64]bool{}
+	out := []int64{}
+	for _, m := range messages {
+		if (m.ChannelType == core.ChannelTypeGroupChat || m.ChannelType == core.ChannelTypeTeam) && !seen[m.ChannelID] {
+			seen[m.ChannelID] = true
+			out = append(out, m.ChannelID)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out
+}
+
+func urgentChannelIDs(messages []core.WakeupMessage) []int64 {
+	seen := map[int64]bool{}
+	out := []int64{}
+	for _, m := range messages {
+		if m.Urgency == "immediate" && !seen[m.ChannelID] {
+			seen[m.ChannelID] = true
+			out = append(out, m.ChannelID)
+		}
+	}
+	return out
+}
+
+func healthStateOnConn(ctx context.Context, c *sql.Conn, family, passKind string, statuses []string,
+	rights *core.ConnectorRights, repeated []RepeatedWarningAlert) (core.CollectionHealth, error) {
+	fam := wakeupFamilyFilter(family)
+	lastSign, err := oneRow(ctx, c,
+		"SELECT notify_ok FROM reveil WHERE "+fam+" AND notify_ok IS NOT NULL ORDER BY id DESC LIMIT 1")
+	if err != nil {
+		return core.CollectionHealth{}, err
+	}
+	lastAlert, err := oneRow(ctx, c,
+		"SELECT le FROM reveil WHERE motif='sante' AND "+fam+
+			" AND NOT EXISTS (SELECT 1 FROM historique h WHERE h.table_nom='reveil' AND h.ligne_id=reveil.id "+
+			"AND h.champ='avertissement') ORDER BY id DESC LIMIT 1")
+	if err != nil {
+		return core.CollectionHealth{}, err
+	}
+	h := core.CollectionHealth{
+		ConsecutiveFailures: int64(core.HealthFailureCount(passKind, statuses)),
+		TokenInvalid:        rights != nil && !rights.Valid,
+		SignalRefused:       lastSign != nil && rowIntValue(lastSign, "notify_ok") == 0,
+		UnreadableChats:     core.PersistentUnreadableChats(statuses, core.UnreadableChatThreshold),
+	}
+	if lastAlert != nil {
+		h.LastAlertAt = rowString(lastAlert, "le")
+	}
+	if len(repeated) > 0 {
+		h.RepeatedWarnings = make([]core.RepeatedWarning, len(repeated))
+		for i, a := range repeated {
+			h.RepeatedWarnings[i] = core.RepeatedWarning{Passes: int64(a.Count), Text: a.Text}
+		}
+	}
+	return h, nil
+}
