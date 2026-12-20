@@ -1,5 +1,5 @@
-// Tests of the native `checkpoint list` command: the default scope schedules of an absent
-// configuration, and delegation of close and leaf help to Python.
+// Tests of the native `checkpoint list` and `checkpoint close` commands, and delegation of leaf
+// help to Python.
 package main
 
 import "testing"
@@ -38,10 +38,22 @@ func TestCheckpointListDefaultScope(t *testing.T) {
 
 func TestCheckpointCloseAndHelpDelegate(t *testing.T) {
 	settingEnv(t)
-	if _, _, code := call(t, "checkpoint", "close"); code != 42 {
-		t.Fatalf("close must delegate to Python, exit %d", code)
+	stdout, stderr, code := call(t, "--json", "checkpoint", "close", "--checkpoint", "08:00")
+	if code != 0 {
+		t.Fatalf("close: exit %d stdout %s stderr %q", code, stdout, stderr)
+	}
+	doc := decodeEnvelope(t, stdout)
+	if doc["command"] != "checkpoint close" {
+		t.Fatalf("command: %v", doc["command"])
+	}
+	data := dataOf(t, doc)
+	if data["checkpoint"] != "8h" || data["already_closed"] != false {
+		t.Errorf("close data: %+v", data)
 	}
 	if _, _, code := call(t, "checkpoint", "list", "--help"); code != 42 {
 		t.Fatalf("leaf help must delegate to Python, exit %d", code)
+	}
+	if _, _, code := call(t, "checkpoint", "close", "--help"); code != 42 {
+		t.Fatalf("close help must delegate to Python, exit %d", code)
 	}
 }
