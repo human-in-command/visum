@@ -1,7 +1,10 @@
 package store
 
 import (
+	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -64,9 +67,34 @@ func TestAnsweredIDsFromDiscussionRows(t *testing.T) {
 
 func TestNewCollectionLockInMemoryIsNoOp(t *testing.T) {
 	db := &DB{path: ""}
-	lock := db.NewCollectionLock("collecte") //nolint:misspell // lock name shared with Python
+	lock, err := db.NewCollectionLock(context.Background(), "collecte") //nolint:misspell // lock name shared with Python
+	if err != nil {
+		t.Fatalf("NewCollectionLock: %v", err)
+	}
 	if !lock.Acquire() {
 		t.Fatal("in-memory DB collection lock must always acquire without touching disk")
 	}
 	lock.Release()
+}
+
+func TestResolveLockDBPathResolvesSymlink(t *testing.T) {
+	dir := t.TempDir()
+	realFile := filepath.Join(dir, "real.db")
+	if err := os.WriteFile(realFile, nil, 0o600); err != nil {
+		t.Fatalf("create dummy file: %v", err)
+	}
+	linkFile := filepath.Join(dir, "link.db")
+	if err := os.Symlink(realFile, linkFile); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	want, err := filepath.EvalSymlinks(realFile)
+	if err != nil {
+		t.Fatalf("EvalSymlinks(realFile): %v", err)
+	}
+	if got := resolveLockDBPath(linkFile); got != want {
+		t.Errorf("resolveLockDBPath(symlink): got %q, want %q", got, want)
+	}
+	if got := resolveLockDBPath(":memory:"); got != "" {
+		t.Errorf("resolveLockDBPath(:memory:): got %q, want empty", got)
+	}
 }

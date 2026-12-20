@@ -9,6 +9,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -37,11 +38,68 @@ type RepeatedWarningAlert struct {
 	Count int
 }
 
-// NewCollectionLock returns a non-blocking exclusive lock next to the database file
-// (`<dbPath>.<name>.lock`, defaulting name to "collecte"). For an in-memory database, Acquire
-// succeeds immediately without touching the filesystem.
-func (d *DB) NewCollectionLock(name string) *platform.FileLock {
-	return platform.NewFileLock(core.CollectionLockPath(d.path, name), false)
+// NewCollectionLock returns a non-blocking exclusive lock next to the canonical database file
+// reported by SQLite (`PRAGMA database_list`, symlinks resolved so Python and Go share the exact
+// same lock file). For an in-memory database, Acquire succeeds immediately without touching disk.
+func (d *DB) NewCollectionLock(ctx context.Context, name string) (*platform.FileLock, error) {
+	dbPath, err := d.mainDatabasePath(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return platform.NewFileLock(core.CollectionLockPath(dbPath, name), false), nil
+}
+
+func (d *DB) mainDatabasePath(ctx context.Context) (string, error) {
+	if d.db == nil {
+		return resolveLockDBPath(d.path), nil
+	}
+	var dbPath string
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		rows, rerr := rowMap(ctx, c, "PRAGMA database_list")
+		if rerr != nil {
+			return rerr
+		}
+		for _, r := range rows {
+			if rowString(r, "name") == "main" {
+				dbPath = rowString(r, "file")
+				break
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return "", fmt.Errorf("read database path for collection lock: %w", err)
+	}
+	return resolveLockDBPath(dbPath), nil
+}
+
+func resolveLockDBPath(path string) string {
+	trimmed := strings.TrimSpace(path)
+	if trimmed == "" || trimmed == ":memory:" || strings.HasPrefix(trimmed, "file::memory:") {
+		return ""
+	}
+	if resolved, err := filepath.EvalSymlinks(trimmed); err == nil {
+		return resolved
+	}
+	if abs, err := filepath.Abs(trimmed); err == nil {
+		return abs
+	}
+	return trimmed
+}
+
+// BeginPass inserts a new `passe` row and returns its id.
+func (d *DB) BeginPass(ctx context.Context, startISO, label string,
+	accountID *int64, mode string) (int64, error) {
+	if startISO == "" {
+		startISO = d.nowISO()
+	}
+	var passID int64
+	err := d.tx(ctx, func(c *sql.Conn) error {
+		var berr error
+		passID, berr = d.beginPassOnConn(ctx, c, startISO, label, accountID, mode)
+		return berr
+	})
+	return passID, err
 }
 
 func (d *DB) beginPassOnConn(ctx context.Context, c *sql.Conn, startISO, label string,
@@ -52,6 +110,18 @@ func (d *DB) beginPassOnConn(ctx context.Context, c *sql.Conn, startISO, label s
 		Field{Name: "compte_id", Value: int64PtrOrNil(accountID)},
 		Field{Name: "mode", Value: mode},
 	)
+}
+
+// FinishPass updates `fin`, increments `nouveaux` and appends errText (separated by " // ") on
+// passID.
+func (d *DB) FinishPass(ctx context.Context, passID int64, endISO string,
+	newCount int, errText string) error {
+	if endISO == "" {
+		endISO = d.nowISO()
+	}
+	return d.tx(ctx, func(c *sql.Conn) error {
+		return finishPassOnConn(ctx, c, passID, endISO, newCount, errText)
+	})
 }
 
 func finishPassOnConn(ctx context.Context, c *sql.Conn, passID int64, endISO string,
@@ -252,6 +322,31 @@ func (d *DB) ConfiguredNoteChats(ctx context.Context, system string, accountID i
 	return out, nil
 }
 
+// UpdateHotChats updates `canal.chaud_jusqu_a` on touched chats (`mettre_a_jour_chauds`) and
+// returns the total number of currently hot chats.
+func (d *DB) UpdateHotChats(ctx context.Context, channelIDs []int64, nowISO string) (int, error) {
+	if nowISO == "" {
+		nowISO = d.nowISO()
+	}
+	var count int
+	err := d.tx(ctx, func(c *sql.Conn) error {
+		matrix, merr := loadActiveMatrixOnConn(ctx, c, nowISO)
+		if merr != nil {
+			return fmt.Errorf("load send matrix: %w", merr)
+		}
+		batch := &ingestBatch{
+			db:     d,
+			now:    nowISO,
+			matrix: matrix,
+			groups: map[int64][]int64{},
+		}
+		var uerr error
+		count, uerr = batch.updateHotChatsOnConn(ctx, c, channelIDs)
+		return uerr
+	})
+	return count, err
+}
+
 // updateHotChatsOnConn updates `canal.chaud_jusqu_a` on touched chats inside the open pass
 // transaction (`mettre_a_jour_chauds`) and returns the total number of currently hot chats.
 func (b *ingestBatch) updateHotChatsOnConn(ctx context.Context, c *sql.Conn, channelIDs []int64) (int, error) {
@@ -287,17 +382,19 @@ func (b *ingestBatch) refreshOneHotChatOnConn(ctx context.Context, c *sql.Conn,
 		return err
 	}
 	recent := make([]core.HotMessage, 0, len(rows))
-	var otherPID *int64
+	authors := make([]core.HotChatAuthorRow, 0, len(rows))
 	for _, r := range rows {
 		fromOwner := rowBool(r, "de_titulaire")
 		recent = append(recent, core.HotMessage{
 			ReceivedAt: rowString(r, "recu_le"),
 			FromOwner:  fromOwner,
 		})
-		if !fromOwner && otherPID == nil {
-			otherPID = intPtr(r, "auteur_personne_id")
-		}
+		authors = append(authors, core.HotChatAuthorRow{
+			FromOwner:      fromOwner,
+			AuthorPersonID: intPtr(r, "auteur_personne_id"),
+		})
 	}
+	otherPID := core.HotChatInterlocutor(authors)
 	covered, _, err := b.autoMandateCoverage(ctx, c, cid, ctype, otherPID, nil)
 	if err != nil {
 		return err
@@ -311,6 +408,18 @@ func (b *ingestBatch) refreshOneHotChatOnConn(ctx context.Context, c *sql.Conn,
 	}
 	_, err = c.ExecContext(ctx, "UPDATE canal SET chaud_jusqu_a=? WHERE id=?", nullString(nextUntil), cid)
 	return err
+}
+
+// RecentPassErrors returns up to limit most recent `passe.erreurs` values for the same
+// (connecteur, compte_id) as passID (excluding dry-run passes other than passID). Strictly read-only.
+func (d *DB) RecentPassErrors(ctx context.Context, passID int64, label string, limit int) ([]string, error) {
+	var out []string
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		var rerr error
+		out, rerr = recentPassErrorsOnConn(ctx, c, passID, label, limit)
+		return rerr
+	})
+	return out, err
 }
 
 func recentPassErrorsOnConn(ctx context.Context, c *sql.Conn, passID int64, label string, limit int) ([]string, error) {
@@ -331,20 +440,28 @@ func recentPassErrorsOnConn(ctx context.Context, c *sql.Conn, passID int64, labe
 	return out, nil
 }
 
+// RepeatedWarningsToAlert returns warnings that reached the repeated-warning threshold and have
+// not been alerted yet in their current unbroken streak (`_avertissements_a_alerter`). Strictly read-only.
+func (d *DB) RepeatedWarningsToAlert(ctx context.Context, family, label string,
+	passID int64, statuses []string) ([]RepeatedWarningAlert, error) {
+	var out []RepeatedWarningAlert
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		var rerr error
+		out, rerr = repeatedWarningsToAlertOnConn(ctx, c, family, label, passID, statuses)
+		return rerr
+	})
+	return out, err
+}
+
 func repeatedWarningsToAlertOnConn(ctx context.Context, c *sql.Conn, family, label string,
 	passID int64, statuses []string) ([]RepeatedWarningAlert, error) {
 	repeated := core.RepeatedWarnings(statuses, core.RepeatedWarningThreshold)
 	if len(repeated) == 0 {
 		return []RepeatedWarningAlert{}, nil
 	}
-	keys := make([]string, 0, len(repeated))
-	for k := range repeated {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
 	out := []RepeatedWarningAlert{}
-	for _, key := range keys {
-		mark := label + " : " + key
+	for _, w := range repeated {
+		mark := label + " : " + w.Key
 		prev, err := oneRow(ctx, c,
 			"SELECT le FROM historique WHERE table_nom='reveil' AND champ='avertissement' "+
 				"AND avant=? AND apres=? ORDER BY id DESC LIMIT 1", family, mark)
@@ -363,17 +480,25 @@ func repeatedWarningsToAlertOnConn(ctx context.Context, c *sql.Conn, family, lab
 			for _, r := range sinceRows {
 				since = append(since, rowString(r, "erreurs"))
 			}
-			if !core.WarningStreakBroken(key, since) {
+			if !core.WarningStreakBroken(w.Key, since) {
 				continue
 			}
 		}
 		out = append(out, RepeatedWarningAlert{
 			Key:   mark,
-			Text:  repeated[key],
+			Text:  w.Text,
 			Count: core.RepeatedWarningThreshold,
 		})
 	}
 	return out, nil
+}
+
+// SyncOwnerSettings unions ownerAddresses into `reglage.adresses_titulaire` and refreshes
+// `reglage.titulaire_nom` (lot N10).
+func (d *DB) SyncOwnerSettings(ctx context.Context, ownerAddresses []string, ownerName string) error {
+	return d.tx(ctx, func(c *sql.Conn) error {
+		return d.syncOwnerSettingsOnConn(ctx, c, ownerAddresses, ownerName)
+	})
 }
 
 // syncOwnerSettingsOnConn unions ownerAddresses into `reglage.adresses_titulaire` and refreshes

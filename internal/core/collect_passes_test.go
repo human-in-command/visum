@@ -61,18 +61,18 @@ func TestPassKindLabelAndCursorMerge(t *testing.T) {
 
 func TestCursorsAfterErrors(t *testing.T) {
 	previous := ParseCursorValue(&CursorRow{Value: `{
-		"chats": {"c1": "old-1"},
+		"chats": {"c1": "old-1", "c3": null},
 		"mails_vus": ["m1"],
 		"agenda": {"ev1": "sig-old"}
 	}`})
 	next := ParseCursorValue(&CursorRow{Value: `{
-		"chats": {"c1": "new-1", "c2": "new-2"},
+		"chats": {"c1": "new-1", "c2": "new-2", "c3": "new-3"},
 		"notes": {"n1": ["2026-10-16T10:00:00Z", "id1"]},
 		"mails_vus": ["m1", "m2", "m3"],
 		"agenda": {"ev1": "sig-new", "ev2": "sig-2"}
 	}`})
 	rolled := CursorsAfterErrors(previous, next,
-		[]string{"c1", "c2", "n1"},
+		[]string{"c1", "c2", "c3", "n1"},
 		[]string{"m2"},
 		[]string{"ev1", "ev2"})
 
@@ -82,7 +82,7 @@ func TestCursorsAfterErrors(t *testing.T) {
 	}
 	var chats map[string]string
 	_ = json.Unmarshal(rolled["chats"], &chats)
-	if chats["c1"] != "old-1" || chats["c2"] != "" {
+	if chats["c1"] != "old-1" || chats["c2"] != "" || chats["c3"] != "" {
 		t.Errorf("chats rollback: got %+v", chats)
 	}
 	var mails []string
@@ -151,6 +151,22 @@ func TestBackoffWindowRoutesAndHotChats(t *testing.T) {
 	if got := ReactiveChatRefs(mine, "2026-10-16T10:00:00Z"); !reflect.DeepEqual(got, []string{"c3"}) {
 		t.Errorf("ReactiveChatRefs: got %+v", got)
 	}
+
+	p1, p2 := int64(1), int64(2)
+	// First non-owner message has nil author -> must return nil, never fall through to older message p2.
+	if got := HotChatInterlocutor([]HotChatAuthorRow{
+		{FromOwner: true, AuthorPersonID: &p1},
+		{FromOwner: false, AuthorPersonID: nil},
+		{FromOwner: false, AuthorPersonID: &p2},
+	}); got != nil {
+		t.Errorf("HotChatInterlocutor with nil newest non-owner: got %d, want nil", *got)
+	}
+	if got := HotChatInterlocutor([]HotChatAuthorRow{
+		{FromOwner: true, AuthorPersonID: &p1},
+		{FromOwner: false, AuthorPersonID: &p2},
+	}); got == nil || *got != p2 {
+		t.Errorf("HotChatInterlocutor with known non-owner: got %v, want %d", got, p2)
+	}
 }
 
 func TestPassHealthWarningsAndLockPath(t *testing.T) {
@@ -165,17 +181,20 @@ func TestPassHealthWarningsAndLockPath(t *testing.T) {
 		t.Errorf("UnreadableChatsIn must stop at NBSP: got %+v", got)
 	}
 	streak := []string{
-		"avertissements : sync failed 42 | chat illisible c1", //nolint:misspell // stored format
-		"avertissements : sync failed 99 | chat illisible c1", //nolint:misspell // stored format
+		"avertissements : zeta warn 42 | alpha warn 7 | chat illisible c1", //nolint:misspell // stored format
+		"avertissements : alpha warn 3 | zeta warn 99 | chat illisible c1", //nolint:misspell // stored format
 	}
 	if got := PersistentUnreadableChats(streak, 2); !reflect.DeepEqual(got, []string{"c1"}) {
 		t.Errorf("PersistentUnreadableChats: got %+v", got)
 	}
-	rep := RepeatedWarnings(streak, 2)
-	if len(rep) != 1 || rep["sync failed #"] != "sync failed 42" {
-		t.Errorf("RepeatedWarnings: got %+v", rep)
+	wantRep := []PassWarning{
+		{Key: "zeta warn #", Text: "zeta warn 42"},
+		{Key: "alpha warn #", Text: "alpha warn 7"},
 	}
-	if !WarningStreakBroken("sync failed #", []string{"avertissements : other"}) { //nolint:misspell // stored format
+	if got := RepeatedWarnings(streak, 2); !reflect.DeepEqual(got, wantRep) {
+		t.Errorf("RepeatedWarnings must preserve newest-pass order: got %+v, want %+v", got, wantRep)
+	}
+	if !WarningStreakBroken("zeta warn #", []string{"avertissements : other"}) { //nolint:misspell // stored format
 		t.Error("WarningStreakBroken should be true when missing")
 	}
 	formatted := FormatPassWarnings([]string{"minor warning", "chat illisible c9"})

@@ -173,7 +173,7 @@ func rollbackSectionMapEntries(previous, out ConnectorCursors, section string, r
 	prevMap, _ := decodeObjectMap(previous[section])
 	changed := false
 	for _, ref := range refs {
-		if prevVal, existed := prevMap[ref]; existed {
+		if prevVal, existed := prevMap[ref]; existed && !jsonIsNull(prevVal) {
 			nextMap[ref] = cloneRawJSON(prevVal)
 			changed = true
 		} else if _, present := nextMap[ref]; present {

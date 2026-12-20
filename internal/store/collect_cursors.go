@@ -79,6 +79,24 @@ func writeCursorsOnConn(ctx context.Context, c *sql.Conn, system string, account
 	return setCursorOnConn(ctx, c, system, "etat", encoded, accountID, nowISO)
 }
 
+// MergeAndWritePassCursors atomically reads the live `etat` row, merges only the sections owned by
+// passKind, rolls back any failed chats/mails/events, and writes the merged cursors back.
+func (d *DB) MergeAndWritePassCursors(ctx context.Context, system string, accountID int64,
+	passKind string, fresh core.ConnectorCursors, failedChats, failedMails, failedEvents []string,
+	nowISO string) (core.ConnectorCursors, error) {
+	if nowISO == "" {
+		nowISO = d.nowISO()
+	}
+	var out core.ConnectorCursors
+	err := d.tx(ctx, func(c *sql.Conn) error {
+		var merr error
+		out, merr = mergeAndWritePassCursorsOnConn(ctx, c, system, accountID, passKind, fresh,
+			failedChats, failedMails, failedEvents, nowISO)
+		return merr
+	})
+	return out, err
+}
+
 // mergeAndWritePassCursorsOnConn reads the live `etat` row inside the open transaction, merges
 // only the sections owned by passKind, rolls back any failed chats/mails/events, and writes back.
 func mergeAndWritePassCursorsOnConn(ctx context.Context, c *sql.Conn, system string,
@@ -127,68 +145,72 @@ func (d *DB) RecordRateLimit(ctx context.Context, passKind string, http429Count 
 	if nowISO == "" {
 		nowISO = d.nowISO()
 	}
-	keySec := "recul_" + passKind + "_s"
-	keyUntil := "recul_" + passKind + "_jusqua"
 	var out RateLimitOutcome
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		curRaw, err := settingOnConn(ctx, c, keySec)
-		if err != nil {
-			return err
-		}
-		current := 0
-		if curRaw != nil {
-			if n, perr := strconv.Atoi(strings.TrimSpace(valueText(curRaw))); perr == nil {
-				current = n
-			}
-		}
-		if http429Count > 0 {
-			nowTime, perr := core.ParseUTC(nowISO)
-			if perr != nil {
-				return fmt.Errorf("record rate limit time: %w", perr)
-			}
-			next, pause := core.BackoffAfter429(current, retryAfterMax)
-			until := core.ToUTCISO(nowTime.Add(time.Duration(pause) * time.Second))
-			if err := d.setSettingOnConn(ctx, c, keySec, strconv.Itoa(next), "code", 0); err != nil {
-				return err
-			}
-			if err := d.setSettingOnConn(ctx, c, keyUntil, until, "code", 0); err != nil {
-				return err
-			}
-			out = RateLimitOutcome{
-				NextBackoffSeconds: next,
-				PauseSeconds:       pause,
-				PauseUntilISO:      until,
-				Changed:            true,
-			}
-			return nil
-		}
-		if current > 0 {
-			if err := d.setSettingOnConn(ctx, c, keySec, "0", "code", 0); err != nil {
-				return err
-			}
-			if err := d.setSettingOnConn(ctx, c, keyUntil, "", "code", 0); err != nil {
-				return err
-			}
-			out = RateLimitOutcome{Changed: true}
-		}
-		return nil
+		var rerr error
+		out, rerr = d.recordRateLimitOnConn(ctx, c, passKind, http429Count, retryAfterMax, nowISO)
+		return rerr
 	})
 	return out, err
 }
 
-func (d *DB) setSettingOnConn(ctx context.Context, c *sql.Conn, key, value, by string, paroleID int64) error {
-	before, err := settingOnConn(ctx, c, key)
+func (d *DB) recordRateLimitOnConn(ctx context.Context, c *sql.Conn, passKind string,
+	http429Count int, retryAfterMax float64, nowISO string) (RateLimitOutcome, error) {
+	keySec := "recul_" + passKind + "_s"
+	keyUntil := "recul_" + passKind + "_jusqua"
+	current, err := readBackoffSecondsOnConn(ctx, c, keySec)
 	if err != nil {
+		return RateLimitOutcome{}, err
+	}
+	if http429Count > 0 {
+		return d.applyRateLimitBackoffOnConn(ctx, c, keySec, keyUntil, current, retryAfterMax, nowISO)
+	}
+	if current <= 0 {
+		return RateLimitOutcome{}, nil
+	}
+	if err := d.writeRateLimitSettingsOnConn(ctx, c, keySec, "0", keyUntil, ""); err != nil {
+		return RateLimitOutcome{}, err
+	}
+	return RateLimitOutcome{Changed: true}, nil
+}
+
+func readBackoffSecondsOnConn(ctx context.Context, c *sql.Conn, keySec string) (int, error) {
+	curRaw, err := settingOnConn(ctx, c, keySec)
+	if err != nil || curRaw == nil {
+		return 0, err
+	}
+	n, perr := strconv.Atoi(strings.TrimSpace(valueText(curRaw)))
+	if perr != nil {
+		return 0, nil
+	}
+	return n, nil
+}
+
+func (d *DB) applyRateLimitBackoffOnConn(ctx context.Context, c *sql.Conn, keySec, keyUntil string,
+	current int, retryAfterMax float64, nowISO string) (RateLimitOutcome, error) {
+	nowTime, err := core.ParseUTC(nowISO)
+	if err != nil {
+		return RateLimitOutcome{}, fmt.Errorf("record rate limit time: %w", err)
+	}
+	next, pause := core.BackoffAfter429(current, retryAfterMax)
+	until := core.ToUTCISO(nowTime.Add(time.Duration(pause) * time.Second))
+	if err := d.writeRateLimitSettingsOnConn(ctx, c, keySec, strconv.Itoa(next), keyUntil, until); err != nil {
+		return RateLimitOutcome{}, err
+	}
+	return RateLimitOutcome{
+		NextBackoffSeconds: next,
+		PauseSeconds:       pause,
+		PauseUntilISO:      until,
+		Changed:            true,
+	}, nil
+}
+
+func (d *DB) writeRateLimitSettingsOnConn(ctx context.Context, c *sql.Conn,
+	keySec, secVal, keyUntil, untilVal string) error {
+	if err := d.setSettingOnConn(ctx, c, keySec, secVal, "code", 0); err != nil {
 		return err
 	}
-	if _, err := c.ExecContext(ctx,
-		"INSERT INTO reglage (cle, valeur, maj_le, parole_id) VALUES (?,?,?,?) "+
-			"ON CONFLICT(cle) DO UPDATE SET valeur=excluded.valeur, maj_le=excluded.maj_le, "+
-			"parole_id=excluded.parole_id",
-		key, value, d.nowISO(), nullInt64(paroleID)); err != nil {
-		return fmt.Errorf("write the setting %s: %w", key, err)
-	}
-	return d.historizeOnConn(ctx, c, "reglage", 0, key, before, value, by, paroleID)
+	return d.setSettingOnConn(ctx, c, keyUntil, untilVal, "code", 0)
 }
 
 // ActiveAccountForSystem returns (accountID, spaceID) for the first active configured account of

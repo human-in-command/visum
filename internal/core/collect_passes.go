@@ -127,6 +127,25 @@ func ShouldContinueLoop(elapsedSec float64, refs []string, pauseSec, limitSec in
 	return len(refs) > 0 && inWindow && elapsedSec+float64(pauseSec) < float64(limitSec)
 }
 
+// HotChatAuthorRow is the minimal author metadata of one recent chat message (ordered most-recent
+// first) needed to find the interlocutor for conversation-mode mandate coverage.
+type HotChatAuthorRow struct {
+	FromOwner      bool
+	AuthorPersonID *int64
+}
+
+// HotChatInterlocutor returns the author person id of the FIRST non-owner message in recent
+// (most-recent first), even when that author is nil — never falling through to an older message's
+// author (matches Python's `next((m["auteur_personne_id"] for m in derniers if not m["de_titulaire"]), None)`).
+func HotChatInterlocutor(recent []HotChatAuthorRow) *int64 {
+	for _, m := range recent {
+		if !m.FromOwner {
+			return m.AuthorPersonID
+		}
+	}
+	return nil
+}
+
 // ChannelWindowRow is the channel metadata needed to select hot/reactive chats for one account.
 type ChannelWindowRow struct {
 	ID            int64
@@ -254,47 +273,58 @@ func PersistentUnreadableChats(statuses []string, threshold int) []string {
 	return out
 }
 
-// WarningsIn parses normalized {key: text} warnings from a pass error string (`avertissements_dans`):
-// digit runs become "#" so count/time variations share one key; unreadable chats have their own alert.
-func WarningsIn(errorText string) map[string]string {
-	out := map[string]string{}
+// PassWarning is one normalized warning extracted from a pass error string, preserving appearance
+// order from the most recent pass.
+type PassWarning struct {
+	Key  string
+	Text string
+}
+
+// WarningsIn parses ordered normalized warnings from a pass error string (`avertissements_dans`):
+// digit runs become "#" so count/time variations share one key; unreadable chats have their own
+// alert. Duplicate normalized keys keep their first occurrence (order and text).
+func WarningsIn(errorText string) []PassWarning {
+	out := []PassWarning{}
+	seen := map[string]bool{}
 	for _, block := range strings.Split(errorText, " // ") {
 		if !strings.HasPrefix(block, passWarningsPrefix) {
 			continue
 		}
 		for _, item := range strings.Split(block[len(passWarningsPrefix):], " | ") {
 			key := strings.TrimSpace(warningDigitsPattern.ReplaceAllString(item, "#"))
-			if key == "" || unreadableChatPattern.MatchString(item) {
+			if key == "" || unreadableChatPattern.MatchString(item) || seen[key] {
 				continue
 			}
-			if _, exists := out[key]; !exists {
-				out[key] = strings.TrimSpace(item)
-			}
+			seen[key] = true
+			out = append(out, PassWarning{Key: key, Text: strings.TrimSpace(item)})
 		}
 	}
 	return out
 }
 
 // RepeatedWarnings returns warnings present in EVERY one of the last threshold passes
-// (`avertissements_repetes`, visum#127). Empty when fewer than threshold passes exist.
-func RepeatedWarnings(statuses []string, threshold int) map[string]string {
+// (`avertissements_repetes`, visum#127), preserving the exact appearance order from the most
+// recent pass. Empty when fewer than threshold passes exist.
+func RepeatedWarnings(statuses []string, threshold int) []PassWarning {
 	if threshold <= 0 {
 		threshold = RepeatedWarningThreshold
 	}
 	if len(statuses) < threshold {
-		return map[string]string{}
+		return []PassWarning{}
 	}
 	common := WarningsIn(statuses[0])
 	for _, s := range statuses[1:threshold] {
 		if len(common) == 0 {
-			return map[string]string{}
+			return []PassWarning{}
 		}
-		present := WarningsIn(s)
-		for k := range common {
-			if _, ok := present[k]; !ok {
-				delete(common, k)
+		present := warningKeySet(WarningsIn(s))
+		kept := make([]PassWarning, 0, len(common))
+		for _, w := range common {
+			if present[w.Key] {
+				kept = append(kept, w)
 			}
 		}
+		common = kept
 	}
 	return common
 }
@@ -303,11 +333,19 @@ func RepeatedWarnings(statuses []string, threshold int) map[string]string {
 // (`serie_interrompue`).
 func WarningStreakBroken(key string, statuses []string) bool {
 	for _, s := range statuses {
-		if _, ok := WarningsIn(s)[key]; !ok {
+		if !warningKeySet(WarningsIn(s))[key] {
 			return true
 		}
 	}
 	return false
+}
+
+func warningKeySet(warnings []PassWarning) map[string]bool {
+	set := make(map[string]bool, len(warnings))
+	for _, w := range warnings {
+		set[w.Key] = true
+	}
+	return set
 }
 
 // FormatPassWarnings formats pass warnings (`texte_avertissements`): unreadable-chat warnings first,
@@ -356,7 +394,8 @@ func CountNewToHandle(messages []WakeupMessage) int {
 }
 
 // CollectionLockPath returns the lock file path next to dbPath (`<dbPath>.<lockName>.lock`), or ""
-// when dbPath is empty or an in-memory SQLite path. Defaults lockName to "collecte".
+// when dbPath is empty or an in-memory SQLite path. Defaults an empty lockName to the standard
+// collection lock suffix.
 func CollectionLockPath(dbPath, lockName string) string {
 	trimmed := strings.TrimSpace(dbPath)
 	if trimmed == "" || trimmed == ":memory:" || strings.HasPrefix(trimmed, "file::memory:") {
