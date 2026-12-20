@@ -23,24 +23,21 @@ import (
 )
 
 // VaultProviders are the connectors the vault knows (coffre.PROVIDERS).
-var VaultProviders = []string{
-	"m365", "gmail", "imap", "sms_gateway", "whatsapp", "gmessages",
-}
+var VaultProviders = core.VaultProviders
 
 // VaultNatures are the two kinds of a secret row (coffre.NATURES): "jeton" is an access bundle,
 // "app" the settings of an old app.env.
-var VaultNatures = []string{"jeton", "app"}
+var VaultNatures = core.VaultNatures
 
 // AppKeys are the app settings `connection --settings` accepts, per provider: the keys of the old
 // app.env files, nothing else (coffre.CLES_APP).
-var AppKeys = map[string][]string{
-	"m365":        {"TENANT_ID", "CLIENT_ID"},
-	"gmail":       {"CLIENT_ID", "CLIENT_SECRET", "ENVOI"},
-	"imap":        {"IMAP_HOST", "IMAP_PORT", "IMAP_USER", "IMAP_PASSWORD", "IMAP_SSL", "IMAP_FOLDER", "IMAP_DRAFTS_FOLDER", "IMAP_SENT_FOLDER", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "SMTP_SSL", "FROM_EMAIL", "ENVOI"},
-	"sms_gateway": {"SMS_GATEWAY_URL", "SMS_GATEWAY_USER", "SMS_GATEWAY_PASSWORD", "SMS_GATEWAY_PHONE", "ENVOI"},
-	"whatsapp":    {"WHATSAPP_URL", "WHATSAPP_USER", "WHATSAPP_PASSWORD", "WHATSAPP_DEVICE", "WHATSAPP_PHONE", "ENVOI"},
-	"gmessages":   {"GMESSAGES_URL", "GMESSAGES_TOKEN", "GMESSAGES_PHONE", "ENVOI"},
-}
+var AppKeys = func() map[string][]string {
+	out := make(map[string][]string, len(core.VaultProviders))
+	for _, provider := range core.VaultProviders {
+		out[provider] = core.AllowedAppKeys(provider)
+	}
+	return out
+}()
 
 // definitiveRefusals are the OAuth errors only the owner's login gets out of: a renewal they refused
 // for good is recorded, so the state of the connection tells it without a call
@@ -359,26 +356,22 @@ func (v *Vault) TokenLockPath(provider string) (string, error) {
 // ReadEnvText reads the content of an old app.env (KEY=VALUE, # comments, quotes stripped), upper-cased
 // when asked (coffre.lire_env_texte). Pure.
 func ReadEnvText(text string, upper bool) map[string]string {
-	env := map[string]string{}
-	for _, line := range strings.Split(text, "\n") {
-		s := strings.TrimSpace(line)
-		if s == "" || strings.HasPrefix(s, "#") || !strings.Contains(s, "=") {
-			continue
+	return core.ReadEnvText(text, upper)
+}
+
+// LegacyFilesFromSpecs converts pure core file specs into store legacy file inputs.
+func LegacyFilesFromSpecs(specs []core.LegacyFileSpec) []LegacyFile {
+	out := make([]LegacyFile, len(specs))
+	for i, s := range specs {
+		out[i] = LegacyFile{
+			Provider: s.Provider,
+			Account:  s.Account,
+			Nature:   s.Nature,
+			Path:     s.Path,
+			Upper:    s.Upper,
 		}
-		parts := strings.SplitN(s, "=", 2)
-		key := strings.TrimSpace(parts[0])
-		if upper {
-			key = strings.ToUpper(key)
-		}
-		if key == "" {
-			continue
-		}
-		value := strings.TrimSpace(parts[1])
-		value = strings.Trim(value, `"`)
-		value = strings.Trim(value, `'`)
-		env[key] = value
 	}
-	return env
+	return out
 }
 
 // legacySuffix is what an imported legacy file is renamed to (coffre.SUFFIXE_MIGRE): the historical
