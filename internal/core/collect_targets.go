@@ -234,24 +234,10 @@ func CollectNeedsNotifier(mode string, dryRun bool) bool {
 	return mode == "reel" && !dryRun
 }
 
-// SearchIndexActive is `[recherche] actif` (`Reglages.actif`): everything but `0`, `non` and `false` turns the
-// end-of-pass indexing on, as the file holds it. A file that says nothing leaves it on, and off on Windows.
-func SearchIndexActive(raw string, present, windows bool) bool {
-	if !present {
-		return !windows
-	}
-	switch raw {
-	case "0", "non", "false":
-		return false
-	}
-	return true
-}
-
 // Why a call is handed to Python, as a stable code.
 const (
 	HandoverConnectorNotPorted = "connector_not_ported"
 	HandoverNotesNotifier      = "notes_notifier"
-	HandoverSearchIndex        = "search_index"
 )
 
 // CollectHandoverInput is what the hand-over decision reads. It reads configuration facts only: it is taken before
@@ -262,9 +248,6 @@ type CollectHandoverInput struct {
 	NotifierNeeded bool   // CollectNeedsNotifier
 	NotifyMode     string // `[notification] mode`, already validated
 	NotesNative    bool   // the notes channel is written natively
-	SearchActive   bool   // SearchIndexActive
-	Teams          bool
-	DryRun         bool
 }
 
 // CollectHandover decides whether the whole command line goes to Python (`handToPython`): never a pass half native,
@@ -277,9 +260,6 @@ func CollectHandover(in CollectHandoverInput) (code, detail string) {
 	}
 	if in.NotifierNeeded && in.NotifyMode == "notes" && !in.NotesNative {
 		return HandoverNotesNotifier, in.NotifyMode
-	}
-	if in.SearchActive && !in.DryRun && !in.Teams {
-		return HandoverSearchIndex, "[recherche] actif" //nolint:misspell // setting name shared with Python
 	}
 	return "", ""
 }

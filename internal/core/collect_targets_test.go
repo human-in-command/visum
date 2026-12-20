@@ -188,19 +188,6 @@ func TestCollectModeAndNotifier(t *testing.T) {
 	}
 }
 
-func TestSearchIndexActive(t *testing.T) {
-	for _, c := range []struct {
-		raw              string
-		present, windows bool
-		want             bool
-	}{{"", false, false, true}, {"", false, true, false}, {"1", true, true, true}, {"0", true, false, false},
-		{"non", true, false, false}, {"false", true, false, false}, {"False", true, false, true}, {"", true, false, true}} {
-		if got := SearchIndexActive(c.raw, c.present, c.windows); got != c.want {
-			t.Errorf("SearchIndexActive(%q,%v,%v) = %v", c.raw, c.present, c.windows, got)
-		}
-	}
-}
-
 func TestCollectHandover(t *testing.T) {
 	native := func(p string) bool { return p == "demo" || p == "imap" }
 	ok := CollectHandoverInput{Accounts: []Compte{{Provider: "demo"}, {Provider: "imap"}}, NativeProvider: native,
@@ -225,11 +212,8 @@ func TestCollectHandover(t *testing.T) {
 			in.NotifyMode, in.NotifierNeeded = "notes", false
 		}, ""},
 		{"bridge mode stays native", func(in *CollectHandoverInput) { in.NotifyMode = "bridge" }, ""},
-		{"search indexing would run", func(in *CollectHandoverInput) { in.SearchActive = true }, HandoverSearchIndex},
-		{"search active but dry run", func(in *CollectHandoverInput) { in.SearchActive, in.DryRun = true, true }, ""},
-		{"search active but Teams pass", func(in *CollectHandoverInput) { in.SearchActive, in.Teams = true, true }, ""},
 		{"connector reason comes first", func(in *CollectHandoverInput) {
-			in.Accounts, in.NotifyMode, in.SearchActive = []Compte{{Provider: "m365"}}, "notes", true
+			in.Accounts, in.NotifyMode = []Compte{{Provider: "m365"}}, "notes"
 		}, HandoverConnectorNotPorted},
 	}
 	for _, c := range cases {
