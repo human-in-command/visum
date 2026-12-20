@@ -10,7 +10,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"strings"
+	"slices"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -58,9 +58,6 @@ func (d *DB) AccountOfID(ctx context.Context, id int64) (slug, provider string, 
 // refChunk is how many references a query takes at once, as Python does.
 const refChunk = 200
 
-// placeholders is n question marks, comma separated.
-func placeholders(n int) string { return strings.TrimSuffix(strings.Repeat("?,", n), ",") }
-
 // chunked runs a query for the references by chunks of refChunk.
 func chunked(refs []string, run func(chunk []string) error) error {
 	for start := 0; start < len(refs); start += refChunk {
@@ -77,7 +74,7 @@ func (d *DB) KnownMessageTimes(ctx context.Context, refs []string) (map[string]s
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		return chunked(refs, func(chunk []string) error {
 			rows, err := rowMap(ctx, c, "SELECT ref_message, cree_le FROM message WHERE ref_message IN ("+
-				placeholders(len(chunk))+")", stringArgs(chunk)...)
+				placeHolders(len(chunk))+")", stringArgs(chunk)...)
 			for _, row := range rows {
 				known[rowString(row, "ref_message")] = rowString(row, "cree_le")
 			}
@@ -87,15 +84,12 @@ func (d *DB) KnownMessageTimes(ctx context.Context, refs []string) (map[string]s
 	return known, err
 }
 
-// agentSenders are the senders that never count as the owner (`emetteur.DE_AGENT`).
-var agentSenders = map[string]bool{"assistant": true, "assistant_presume": true}
-
 // AgentMessageRefs is, among the references, the ones the application or the agent wrote (`_ids_de_l_agent`).
 func (d *DB) AgentMessageRefs(ctx context.Context, refs []string) ([]string, error) {
 	var found []string
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		return chunked(refs, func(chunk []string) error {
-			marks := placeholders(len(chunk))
+			marks := placeHolders(len(chunk))
 			sent, err := rowMap(ctx, c, "SELECT ref_message FROM envoi WHERE ref_message IN ("+marks+")", stringArgs(chunk)...)
 			if err != nil {
 				return err
@@ -106,7 +100,7 @@ func (d *DB) AgentMessageRefs(ctx context.Context, refs []string) ([]string, err
 			stored, err := rowMap(ctx, c, "SELECT ref_message, emetteur FROM message WHERE ref_message IN ("+marks+")",
 				stringArgs(chunk)...)
 			for _, row := range stored {
-				if agentSenders[rowString(row, "emetteur")] {
+				if slices.Contains(core.AgentSenders, rowString(row, "emetteur")) {
 					found = append(found, rowString(row, "ref_message"))
 				}
 			}
@@ -130,7 +124,7 @@ func ParseShownRefs(stored string) []string {
 func (d *DB) NoteShown(ctx context.Context, id int64, seen, shown []string, now string) error {
 	refs := append([]string{}, seen...)
 	for _, ref := range shown {
-		if !containsRef(refs, ref) {
+		if !slices.Contains(refs, ref) {
 			refs = append(refs, ref)
 		}
 	}
@@ -148,15 +142,6 @@ func (d *DB) NoteShown(ctx context.Context, id int64, seen, shown []string, now 
 	})
 }
 
-func containsRef(refs []string, ref string) bool {
-	for _, r := range refs {
-		if r == ref {
-			return true
-		}
-	}
-	return false
-}
-
 // RereadRequest is the conversation to read again at its source.
 type RereadRequest struct {
 	Ref      string
@@ -168,14 +153,19 @@ type RereadRequest struct {
 // rereadLimit is how many messages a chat is read for, as Python does.
 const rereadLimit = 50
 
-// RereadChat reads a chat again at its source and sorts what it finds (`relire_discussion`, chats). The caller turns
-// a failure into the warning.
-func (d *DB) RereadChat(ctx context.Context, connector core.ConnectorRead, req RereadRequest) (core.RereadSplit, error) {
+// ReadChatSource reads a chat again at its source (`relire_discussion`, chats). Only this read may become a warning:
+// the caller turns its failure into "the conversation could not be read again".
+func ReadChatSource(ctx context.Context, connector core.ConnectorRead, req RereadRequest) ([]core.RereadMessage, error) {
 	read, err := connector.ReadChat(ctx, core.ChatQuery{Ref: req.Ref, After: req.Since, Limit: rereadLimit})
 	if err != nil {
-		return core.RereadSplit{}, err
+		return nil, err
 	}
-	messages := core.RereadFromSource(read)
+	return core.RereadFromSource(read), nil
+}
+
+// SplitRereadMessages sorts what was read again with the database: the messages already collected and the ones the
+// application wrote. A failure here is a failure of the database and stops the command, never a warning.
+func (d *DB) SplitRereadMessages(ctx context.Context, messages []core.RereadMessage, req RereadRequest) (core.RereadSplit, error) {
 	refs := make([]string, 0, len(messages))
 	for _, m := range messages {
 		if m.Ref != "" {

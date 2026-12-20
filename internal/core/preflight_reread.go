@@ -5,7 +5,6 @@
 package core
 
 import (
-	"fmt"
 	"strings"
 )
 
@@ -42,11 +41,7 @@ func SplitReread(messages []RereadMessage, since, openedAt string, seen []string
 
 // RereadFailureDetail is what a failed second reading says of the failure (`str(e)[:200]` of an external error).
 func RereadFailureDetail(reason string) string {
-	runes := []rune(reason)
-	if len(runes) > 200 {
-		runes = runes[:200]
-	}
-	return string(runes)
+	return TruncateRunesPrefix(reason, 200)
 }
 
 // SourceChoice is the connector and the account an item of a channel is read through.
@@ -85,8 +80,8 @@ func ChooseSource(accounts []Compte, system, storedSlug, storedProvider, default
 		if list == "" {
 			list = "-"
 		}
-		return SourceChoice{}, fmt.Errorf("%s", tr.T("msg.connecteurs.account_unknown",
-			StringParam("systeme", system), StringParam("comptes", list)))
+		return SourceChoice{}, &AppError{Code: "compte_inconnu", Reason: tr.T("msg.connecteurs.account_unknown",
+			StringParam("systeme", system), StringParam("comptes", list))}
 	}
 	return SourceChoice{Provider: system}, nil
 }
