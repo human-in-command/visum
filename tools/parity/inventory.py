@@ -78,8 +78,6 @@ DELEGATED_COMMANDS = {
     ("mail", "refetch-bodies"),
     ("mail", "reply"),
     ("mail", "forward"),
-    # wakeup: show is a write
-    ("wakeup", "show"),
     # preflight: cancel/confirm/open are writes
     ("preflight", "cancel"),
     ("preflight", "confirm"),

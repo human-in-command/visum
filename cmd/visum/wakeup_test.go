@@ -1,5 +1,5 @@
 // Tests of the native `wakeup list` command on a seeded temporary database, and of the delegation
-// of `wakeup show` and leaf help to Python (`wakeup close` is covered by the parity scenarios).
+// of leaf help to Python (`wakeup show` and `wakeup close` are covered by the parity scenarios).
 package main
 
 import (
@@ -69,12 +69,11 @@ func TestWakeupListNative(t *testing.T) {
 	}
 }
 
-func TestWakeupShowAndLeafHelpDelegate(t *testing.T) {
+func TestWakeupLeafHelpDelegates(t *testing.T) {
 	_, dbPath := settingEnv(t)
 	seedWakeupCmd(t, dbPath)
 	for _, argv := range [][]string{
-		{"wakeup", "show", "1"},
-		{"--json", "wakeup", "show", "999"},
+		{"wakeup", "show", "--help"},
 		{"wakeup", "list", "--help"},
 		{"wakeup", "close", "--help"},
 	} {

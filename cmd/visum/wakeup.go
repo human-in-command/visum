@@ -1,11 +1,8 @@
 // The native `visum wakeup list` command (from `reveil_lister` in `services_etat.py`): open
 // wake-ups newest first, with their message counts and the true total, strictly read-only.
-// `wakeup show` stays delegated to Python for now: the reference records the acknowledgement on
-// the first read and enriches the answer with brief blocks (send mode, follow-up rule, knowledge,
-// required actions) that are not ported yet (E2-5/E3-4a), so routing it natively would silently
-// regress it. The read-only store query it will reuse is ready in `store.WakeupShow`. `wakeup
-// close` is native since #449 (write_wakeup.go); leaf `--help` lines stay with Python. `wakeup
-// incoming` is native since #408 (write_settings.go).
+// `wakeup show` is native since #450 (wakeup_show.go): it writes on its first call. `wakeup close`
+// is native since #449 (write_wakeup.go); leaf `--help` lines stay with Python. `wakeup incoming`
+// is native since #408 (write_settings.go).
 package main
 
 import (
@@ -18,7 +15,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// runWakeup answers `wakeup list` and `wakeup close` natively and hands `wakeup show` to Python.
+// runWakeup answers every verb of the wake-up object natively; only `--help` lines stay with Python.
 func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	before, invalidBefore := parseBeforeGlobals(argv, req.index)
 	if invalidBefore != "" {
@@ -29,7 +26,9 @@ func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Write
 		return pythonDelegate(argv, stdout, stderr)
 	}
 	if group.verb == "show" {
-		return pythonDelegate(argv, stdout, stderr)
+		tokens := argv[req.index+1:]
+		return runLeafVerb(argv, prog0, "wakeup show", tokens[group.at+1:], group.globals, group.unknown,
+			wakeupShowDecl(), stdout, stderr)
 	}
 	if group.verb == "close" {
 		tokens := argv[req.index+1:]
