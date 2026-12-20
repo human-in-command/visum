@@ -16,18 +16,37 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
+// messageSkipReason returns a non-empty, content-free reason when a collected message must be
+// skipped before touching SQLite: either it fails structural validation or its channel was rejected
+// during channel validation. Messages whose channel was absent from the batch still proceed,
+// matching Python's on-demand channel creation.
+func messageSkipReason(m core.SourceMessage, rejectedChannels map[string]bool) string {
+	if problem := core.ValidateIngestMessage(m); problem != "" {
+		return problem
+	}
+	if rejectedChannels[m.ChannelRef] {
+		return "channel rejected"
+	}
+	return ""
+}
+
 // ingestMessages sorts messages chronologically and writes each inside its own SAVEPOINT so a
-// single failure never aborts the batch and never leaks untrusted message content into warnings.
+// single item failure never aborts the batch and never leaks untrusted message content into
+// warnings. Fatal savepoint/context errors abort the entire batch.
 func (b *ingestBatch) ingestMessages(ctx context.Context, c *sql.Conn,
-	messages []core.SourceMessage, channelMap map[string]*core.SourceChannel, res *IngestResult) {
+	messages []core.SourceMessage, channelMap map[string]*core.SourceChannel,
+	rejectedChannels map[string]bool, res *IngestResult) error {
 	sorted := make([]core.SourceMessage, len(messages))
 	copy(sorted, messages)
 	sort.SliceStable(sorted, func(i, j int) bool {
 		return sorted[i].ReceivedAt < sorted[j].ReceivedAt
 	})
 	for _, m := range sorted {
-		if problem := core.ValidateIngestMessage(m); problem != "" {
-			res.Warnings = append(res.Warnings, fmt.Sprintf("message skipped: %s", problem))
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("%w: %w", errIngestAborted, err)
+		}
+		if reason := messageSkipReason(m, rejectedChannels); reason != "" {
+			res.Warnings = append(res.Warnings, fmt.Sprintf("message skipped: %s", reason))
 			res.FailedChannels = appendUniqueString(res.FailedChannels, m.ChannelRef)
 			res.FailedMails = appendUniqueString(res.FailedMails, m.Ref)
 			continue
@@ -43,6 +62,9 @@ func (b *ingestBatch) ingestMessages(ctx context.Context, c *sql.Conn,
 			return b.ingestMessage(ctx, c, m, cid, ctype, seeding, &tmpWakeups, &tmpCounts)
 		})
 		if err != nil {
+			if isFatalIngestError(ctx, err) {
+				return err
+			}
 			res.Warnings = append(res.Warnings, b.tr.T("msg.collecte.message_skipped",
 				core.StringParam("erreur", "store error"),
 				core.StringParam("ref", m.Ref)))
@@ -53,6 +75,7 @@ func (b *ingestBatch) ingestMessages(ctx context.Context, c *sql.Conn,
 		res.Messages = append(res.Messages, tmpWakeups...)
 		addIngestCounts(&res.Counts, tmpCounts)
 	}
+	return nil
 }
 
 func addIngestCounts(dst *IngestCounts, add IngestCounts) {

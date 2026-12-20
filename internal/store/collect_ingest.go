@@ -20,8 +20,24 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// errIngestDryRun rolls back a dry-run transaction while letting IngestCollection return its report.
-var errIngestDryRun = errors.New("ingest dry-run rollback")
+var (
+	// errIngestDryRun rolls back a dry-run transaction while letting IngestCollection return its report.
+	errIngestDryRun = errors.New("ingest dry-run rollback")
+
+	// errIngestAborted marks a fatal transaction/savepoint or cancellation failure that must abort
+	// the entire batch instead of turning into per-item warnings.
+	errIngestAborted = errors.New("ingest batch aborted")
+)
+
+func isFatalIngestError(ctx context.Context, err error) bool {
+	if err == nil {
+		return false
+	}
+	return errors.Is(err, errIngestAborted) ||
+		errors.Is(err, context.Canceled) ||
+		errors.Is(err, context.DeadlineExceeded) ||
+		ctx.Err() != nil
+}
 
 // IngestOptions configures one collection ingest batch.
 type IngestOptions struct {
@@ -140,15 +156,17 @@ type followChannelMeta struct {
 
 // batchSnapshot captures the mutable batch caches before a savepoint.
 type batchSnapshot struct {
-	authors       map[string]int64
-	created       map[int64]bool
-	groups        map[int64][]int64
-	channels      map[string]channelRefEntry
-	channelTitles map[int64]string
-	attachments   map[int64]channelAttachment
-	unattached    map[int64]bool
-	meetingMails  []core.EventDedupCandidate
-	meetingAgenda []core.EventDedupCandidate
+	origins        map[int64]channelOrigin
+	followChannels map[int64]followChannelMeta
+	authors        map[string]int64
+	created        map[int64]bool
+	groups         map[int64][]int64
+	channels       map[string]channelRefEntry
+	channelTitles  map[int64]string
+	attachments    map[int64]channelAttachment
+	unattached     map[int64]bool
+	meetingMails   []core.EventDedupCandidate
+	meetingAgenda  []core.EventDedupCandidate
 }
 
 func (b *ingestBatch) snapshot() batchSnapshot {
@@ -157,19 +175,23 @@ func (b *ingestBatch) snapshot() batchSnapshot {
 		groups[k] = append([]int64(nil), v...)
 	}
 	return batchSnapshot{
-		authors:       maps.Clone(b.authors),
-		created:       maps.Clone(b.created),
-		groups:        groups,
-		channels:      maps.Clone(b.channels),
-		channelTitles: maps.Clone(b.channelTitles),
-		attachments:   maps.Clone(b.attachments),
-		unattached:    maps.Clone(b.unattached),
-		meetingMails:  cloneDedupCandidates(b.meetingMails),
-		meetingAgenda: cloneDedupCandidates(b.meetingAgenda),
+		origins:        maps.Clone(b.origins),
+		followChannels: maps.Clone(b.followChannels),
+		authors:        maps.Clone(b.authors),
+		created:        maps.Clone(b.created),
+		groups:         groups,
+		channels:       maps.Clone(b.channels),
+		channelTitles:  maps.Clone(b.channelTitles),
+		attachments:    maps.Clone(b.attachments),
+		unattached:     maps.Clone(b.unattached),
+		meetingMails:   cloneDedupCandidates(b.meetingMails),
+		meetingAgenda:  cloneDedupCandidates(b.meetingAgenda),
 	}
 }
 
 func (b *ingestBatch) restore(snap batchSnapshot) {
+	b.origins = snap.origins
+	b.followChannels = snap.followChannels
 	b.authors = snap.authors
 	b.created = snap.created
 	b.groups = snap.groups
@@ -242,12 +264,20 @@ func (d *DB) ingestCollectionOnConn(ctx context.Context, c *sql.Conn,
 	if n := len(collection.Reactions); n > 0 {
 		res.Warnings = append(res.Warnings, fmt.Sprintf("ingest: %d reaction batch(es) not handled in this batch", n))
 	}
-	channelMap := batch.ingestChannels(ctx, c, collection.Channels, &res)
-	batch.ingestMessages(ctx, c, collection.Messages, channelMap, &res)
+	channelMap, rejectedChannels, err := batch.ingestChannels(ctx, c, collection.Channels, &res)
+	if err != nil {
+		return IngestResult{}, err
+	}
+	if err := batch.ingestMessages(ctx, c, collection.Messages, channelMap, rejectedChannels, &res); err != nil {
+		return IngestResult{}, err
+	}
 	if len(collection.ReadStates) > 0 {
 		if rerr := batch.underSavepoint(ctx, c, "lu", func() error {
 			return batch.applyReadStates(ctx, c, collection.ReadStates)
 		}); rerr != nil {
+			if isFatalIngestError(ctx, rerr) {
+				return IngestResult{}, rerr
+			}
 			res.Warnings = append(res.Warnings, "read states skipped: store error")
 		}
 	}
@@ -336,24 +366,46 @@ func (d *DB) newIngestBatch(ctx context.Context, c *sql.Conn,
 	}, nil
 }
 
-// underSavepoint runs fn inside a named SQLite SAVEPOINT, restoring batch caches on error.
+// underSavepoint runs fn inside a named SQLite SAVEPOINT, restoring batch caches on error. Any
+// failure of SAVEPOINT, ROLLBACK TO, RELEASE or context cancellation wraps errIngestAborted so the
+// whole batch aborts cleanly instead of silently committing outside the enclosing transaction.
 func (b *ingestBatch) underSavepoint(ctx context.Context, c *sql.Conn, name string, fn func() error) error {
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("%w: %w", errIngestAborted, err)
+	}
 	if err := checkIdentifier(name); err != nil {
-		return err
+		return fmt.Errorf("%w: %w", errIngestAborted, err)
 	}
 	snap := b.snapshot()
 	if _, err := c.ExecContext(ctx, "SAVEPOINT "+name); err != nil {
-		return err
+		return fmt.Errorf("%w: savepoint %s: %w", errIngestAborted, name, err)
 	}
 	if err := fn(); err != nil {
-		cleanup := context.WithoutCancel(ctx)
-		_, _ = c.ExecContext(cleanup, "ROLLBACK TO "+name)
-		_, _ = c.ExecContext(cleanup, "RELEASE "+name)
-		b.restore(snap)
-		return err
+		return b.rollbackSavepoint(ctx, c, name, snap, err)
 	}
-	_, err := c.ExecContext(ctx, "RELEASE "+name)
-	return err
+	if _, err := c.ExecContext(ctx, "RELEASE "+name); err != nil {
+		b.restore(snap)
+		return fmt.Errorf("%w: release savepoint %s: %w", errIngestAborted, name, err)
+	}
+	return nil
+}
+
+func (b *ingestBatch) rollbackSavepoint(ctx context.Context, c *sql.Conn, name string,
+	snap batchSnapshot, cause error) error {
+	cleanup := context.WithoutCancel(ctx)
+	if _, rbErr := c.ExecContext(cleanup, "ROLLBACK TO "+name); rbErr != nil {
+		b.restore(snap)
+		return fmt.Errorf("%w: rollback savepoint %s: %w (cause: %w)", errIngestAborted, name, rbErr, cause)
+	}
+	if _, relErr := c.ExecContext(cleanup, "RELEASE "+name); relErr != nil {
+		b.restore(snap)
+		return fmt.Errorf("%w: release rolled-back savepoint %s: %w (cause: %w)", errIngestAborted, name, relErr, cause)
+	}
+	b.restore(snap)
+	if isFatalIngestError(ctx, cause) {
+		return fmt.Errorf("%w: %w", errIngestAborted, cause)
+	}
+	return cause
 }
 
 func loadActiveMatrixOnConn(ctx context.Context, c *sql.Conn, now string) ([]core.SendRule, error) {

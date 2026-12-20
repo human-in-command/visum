@@ -15,14 +15,23 @@ import (
 )
 
 // ingestChannels writes every collected channel inside its own savepoint, indexing valid channels
-// by ref for subsequent message ingest. Unreadable channels emit a safe warning and never drop silently.
+// by ref for subsequent message ingest and recording rejected channel refs so their messages never
+// fall back to a forged group-chat channel. Fatal savepoint/context errors abort the batch.
 func (b *ingestBatch) ingestChannels(ctx context.Context, c *sql.Conn,
-	channels []core.SourceChannel, res *IngestResult) map[string]*core.SourceChannel {
+	channels []core.SourceChannel, res *IngestResult) (map[string]*core.SourceChannel, map[string]bool, error) {
 	byRef := make(map[string]*core.SourceChannel, len(channels))
+	rejected := map[string]bool{}
 	for i := range channels {
+		if err := ctx.Err(); err != nil {
+			return nil, nil, fmt.Errorf("%w: %w", errIngestAborted, err)
+		}
 		ch := &channels[i]
 		if problem := core.ValidateIngestChannel(*ch); problem != "" {
 			res.Warnings = append(res.Warnings, fmt.Sprintf("channel skipped: %s", problem))
+			if ch.Ref != "" {
+				rejected[ch.Ref] = true
+				res.FailedChannels = appendUniqueString(res.FailedChannels, ch.Ref)
+			}
 			continue
 		}
 		byRef[ch.Ref] = ch
@@ -30,11 +39,14 @@ func (b *ingestBatch) ingestChannels(ctx context.Context, c *sql.Conn,
 			_, _, err := b.ensureChannel(ctx, c, ch.Ref, ch)
 			return err
 		}); err != nil {
+			if isFatalIngestError(ctx, err) {
+				return nil, nil, err
+			}
 			res.Warnings = append(res.Warnings, fmt.Sprintf("channel skipped: store error %s", ch.Ref))
 			res.FailedChannels = appendUniqueString(res.FailedChannels, ch.Ref)
 		}
 	}
-	return byRef
+	return byRef, rejected, nil
 }
 
 // ensureChannel returns (channelID, channelType), creating or updating the channel and its members
@@ -282,11 +294,38 @@ func setUniqueLinkOnConn(ctx context.Context, c *sql.Conn, objectTable string, o
 	return nil
 }
 
+type readStateAction int
+
+const (
+	readStateIgnore readStateAction = iota
+	readStateMessage
+	readStateChannel
+)
+
+// classifyReadState decides how one SourceReadState applies without touching SQLite:
+//   - empty ChannelRef -> ignore;
+//   - non-empty MessageRef with nil Read -> ignore (never fall through to channel-wide read);
+//   - non-empty MessageRef with non-nil Read -> message-level read state;
+//   - empty MessageRef -> channel-level read state.
+func classifyReadState(item core.SourceReadState) readStateAction {
+	if strings.TrimSpace(item.ChannelRef) == "" {
+		return readStateIgnore
+	}
+	if strings.TrimSpace(item.MessageRef) != "" {
+		if item.Read == nil {
+			return readStateIgnore
+		}
+		return readStateMessage
+	}
+	return readStateChannel
+}
+
 // applyReadStates updates source read/unread metadata links (`non_lu_source`, `lu_source`) without
 // ever closing a message (`collecte._appliquer_etats_lecture`).
 func (b *ingestBatch) applyReadStates(ctx context.Context, c *sql.Conn, states []core.SourceReadState) error {
 	for _, item := range states {
-		if strings.TrimSpace(item.ChannelRef) == "" {
+		action := classifyReadState(item)
+		if action == readStateIgnore {
 			continue
 		}
 		cid, found, err := b.findChannelIDOnConn(ctx, c, item.ChannelRef)
@@ -296,7 +335,7 @@ func (b *ingestBatch) applyReadStates(ctx context.Context, c *sql.Conn, states [
 			}
 			continue
 		}
-		if item.MessageRef != "" && item.Read != nil {
+		if action == readStateMessage {
 			if err := b.applyMessageReadState(ctx, c, cid, item.MessageRef, *item.Read); err != nil {
 				return err
 			}
