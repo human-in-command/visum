@@ -80,15 +80,37 @@ func (c nativeClock) Now() time.Time { return c.now }
 // openMessageConnector opens the connector of the channel. Opening makes no call: a failure is a configuration Go
 // cannot read, which Python reports.
 func openMessageConnector(native nativeRead, source messageSource) (core.ConnectorRead, error) {
-	registry, err := newConnectorRegistry(native.rt.tr, source.Provider == demo.Name)
+	return openNamedConnector(native, source.Provider, source.Account)
+}
+
+// openNamedConnector opens a connector in the Go registry by name, locking to demo when it is demo.
+func openNamedConnector(native nativeRead, provider string, account *core.Compte) (core.ConnectorRead, error) {
+	registry, err := newConnectorRegistry(native.rt.tr, provider == demo.Name)
 	if err != nil {
 		return nil, err
 	}
-	return openConnector(native.db, registry, source.Provider, source.Account, connectors.Environment{
+	return openConnector(native.db, registry, provider, account, connectors.Environment{
 		Config: native.conf, Clock: nativeClock{native.now}, Translator: native.rt.tr})
 }
 
-// messageRun is one confirmation of a message, from its checks to its write.
+// resolveReactionSource returns the active connector name (`registre.systeme`) and whether it is in Go's registry.
+func resolveReactionSource(ctx context.Context, native nativeRead) (string, bool, error) {
+	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
+	if err != nil {
+		return "", false, err
+	}
+	system := demo.Name
+	if trial != "1" {
+		system = activeSystemOf(native.conf)
+	}
+	registry, err := newConnectorRegistry(native.rt.tr, trial == "1")
+	if err != nil {
+		return system, false, nil //nolint:nilerr // unreadable connector configuration falls back to Python
+	}
+	return system, slices.Contains(registry.Names(), system), nil
+}
+
+// messageRun is one confirmation of a message or reaction, from its checks to its write.
 type messageRun struct {
 	native   nativeRead
 	v        *leafValues
@@ -97,13 +119,14 @@ type messageRun struct {
 	stdout   io.Writer
 	stderr   io.Writer
 
-	facts    store.PreflightFacts
-	mode     core.PreflightModeFacts
-	context  core.OrderedObject // the stored context, as it is rewritten
-	alerts   []core.PreflightAlert
-	source   messageSource
-	mandate  bool
-	warnings []string
+	facts        store.PreflightFacts
+	mode         core.PreflightModeFacts
+	context      core.OrderedObject // the stored context, as it is rewritten
+	alerts       []core.PreflightAlert
+	source       messageSource
+	activeSystem string
+	mandate      bool
+	warnings     []string
 }
 
 // fail answers a refusal or an error of the core.
@@ -116,8 +139,9 @@ func (r *messageRun) failStore(err error) int {
 	return failUsage(r.native, r.internal, err.Error(), r.wantJSON, r.stdout, r.stderr)
 }
 
-// confirmMessage answers `preflight confirm` of a chat message, once Go is decided to answer it. The checks follow
-// Python's order: the pre-flight, the text, the content, the size, the conversation, the tone, then the write.
+// confirm answers `preflight confirm` of a chat message or reaction, once Go is decided to answer it. The checks
+// follow Python's order: the pre-flight, the text (or reaction), the content and size (messages), the conversation, the
+// tone (messages), the group members, then the write.
 func (r *messageRun) confirm() int {
 	tr := r.native.rt.tr
 	reference := core.FormatPreflightReference(r.facts.ID)
@@ -126,36 +150,90 @@ func (r *messageRun) confirm() int {
 		Send: r.mode.Send, CommitmentMandate: r.mandate, Alerts: r.alerts, Now: nowISO(r.native)}, tr); len(refusals) > 0 {
 		return r.fail(core.NewRefusals(refusals...))
 	}
-	text, warnings, err := core.CheckMessageText(core.MessageText{Text: r.v.text("texte"), Mark: r.mode.Mark, Reference: reference}, tr)
-	if err != nil {
-		return r.fail(err)
+	text, code, done := r.prepareText(reference)
+	if done {
+		return code
 	}
-	r.warnings = warnings
 	connector, err := openMessageConnector(r.native, r.source)
 	if err != nil {
 		return handToPython(r.native, r.v, r.stdout, r.stderr)
 	}
-	caps := connector.Capabilities()
-	delivery := core.MessageDelivery{Mark: r.mode.Mark, MarkText: r.mode.MarkText, Plain: caps.PlainTextOnly, Limit: caps.MaxTextRunes}
-	content, rendering, code, done := r.checkContent(text, delivery)
+	content, rendering, code, done := r.checkBody(text, connector)
 	if done {
 		return code
 	}
 	if code, done = r.checkMoved(connector); done {
 		return code
 	}
+	tone, toneFound, code, done := r.checkTone(text)
+	if done {
+		return code
+	}
+	members, membersConfirmed, code, done := r.confirmMembers(connector)
+	if done {
+		return code
+	}
+	return r.bind(text, content, rendering, tone, toneFound, members, membersConfirmed)
+}
+
+// prepareText validates the message text or reaction name, returning the sealed text to bind.
+func (r *messageRun) prepareText(reference string) (string, int, bool) {
+	tr := r.native.rt.tr
+	if r.facts.Action != core.PreflightActionReaction {
+		text, warnings, err := core.CheckMessageText(core.MessageText{Text: r.v.text("texte"), Mark: r.mode.Mark, Reference: reference}, tr)
+		if err != nil {
+			return "", r.fail(err), true
+		}
+		r.warnings = warnings
+		return text, 0, false
+	}
+	activeConn, err := openNamedConnector(r.native, r.activeSystem, nil)
+	if err != nil {
+		return "", handToPython(r.native, r.v, r.stdout, r.stderr), true
+	}
+	rn, err := connectors.Ability[core.ConnectorReactionNames](activeConn, "valider_reaction", tr)
+	if err != nil {
+		return "", r.fail(err), true
+	}
+	reaction, err := rn.NormalizeReaction(core.SealedText(r.v.text("texte")))
+	if err != nil {
+		return "", r.fail(core.ReactionTextError(err, tr)), true
+	}
+	return core.SealedReactionText(reaction, r.v.flag("retirer")), 0, false
+}
+
+// checkBody checks overrides, seen summary, and (for messages) content and rendered size.
+func (r *messageRun) checkBody(text string, connector core.ConnectorRead) (core.ContentOutcome, core.MessageRendering, int, bool) {
+	tr := r.native.rt.tr
+	if r.facts.Action != core.PreflightActionMessage {
+		if _, err := core.CheckContentOverrides(r.v.all("malgre_contenu"), tr); err != nil {
+			return core.ContentOutcome{}, core.MessageRendering{}, r.fail(err), true
+		}
+		r.context = core.WithSeenByAgent(r.context, r.v.text("vu"))
+		return core.ContentOutcome{}, core.MessageRendering{}, 0, false
+	}
+	caps := connector.Capabilities()
+	delivery := core.MessageDelivery{Mark: r.mode.Mark, MarkText: r.mode.MarkText, Plain: caps.PlainTextOnly, Limit: caps.MaxTextRunes}
+	return r.checkContent(text, delivery)
+}
+
+// checkTone computes or reuses the tone check for message confirmations.
+func (r *messageRun) checkTone(text string) (store.ToneResult, bool, int, bool) {
+	if r.facts.Action != core.PreflightActionMessage {
+		return store.ToneResult{}, false, 0, false
+	}
 	tone, found, err := r.native.db.ToneOrReuse(context.Background(), store.ToneRequest{Text: text, Channel: r.source.Channel,
 		Styles: r.toneStyles(), MessageID: r.facts.MessageID, Facts: r.facts})
 	if err != nil {
-		return r.failStore(err)
+		return store.ToneResult{}, false, r.failStore(err), true
 	}
 	if found {
 		r.context.Set("tone_check", tone.Value)
-		if warning := core.ToneWarning(tone.Check, tr); warning != "" {
+		if warning := core.ToneWarning(tone.Check, r.native.rt.tr); warning != "" {
 			r.warnings = append(r.warnings, warning)
 		}
 	}
-	return r.bind(text, content, rendering, tone, found)
+	return tone, found, 0, false
 }
 
 // toneStyles are the style rules the pre-flight was opened with.
@@ -182,7 +260,7 @@ func (r *messageRun) checkContent(text string, delivery core.MessageDelivery) (c
 	}
 	r.context.Set("content_check", content.Findings)
 	if len(content.Used) > 0 {
-		r.context.Set("content_overrides", stringList(content.Used))
+		r.context.Set("content_overrides", stringListValue(content.Used))
 	} else {
 		r.context.Delete("content_overrides")
 	}
@@ -192,15 +270,6 @@ func (r *messageRun) checkContent(text string, delivery core.MessageDelivery) (c
 		return content, rendering, r.fail(core.NewRefusals(rendering.Refusals...)), true
 	}
 	return content, rendering, 0, false
-}
-
-// stringList is a list of texts as a value.
-func stringList(items []string) core.Value {
-	values := make([]core.Value, len(items))
-	for i, item := range items {
-		values[i] = core.StringValue(item)
-	}
-	return core.ListValue(values)
 }
 
 // freshnessThreshold is the minutes after which a collection counts as stale (`[preflight] collection_freshness_min`).
@@ -221,10 +290,11 @@ func rereadFailureText(err error) string {
 	return "Exception"
 }
 
-// rereadChat reads the conversation of the channel again (`relire_discussion`). A channel that does not exist yet is not
-// read. A failure of the source is a warning, a failure of the database stops the command.
+// rereadChat reads the conversation of the channel again (`relire_discussion`). A channel that does not exist yet or
+// is not a readable chat is not read. A failure of the source is a warning, a failure of the database stops the command.
 func (r *messageRun) rereadChat(connector core.ConnectorRead) (split core.RereadSplit, state string, err error) {
-	if _, pseudo := core.PersonOfNewChatRef(r.source.Channel.Ref); pseudo {
+	if core.IsNewChatRef(r.source.Channel.Ref) ||
+		(r.source.Channel.Type != core.ChannelTypeChat1a1 && r.source.Channel.Type != core.ChannelTypeGroupChat) {
 		return core.RereadSplit{}, core.RereadNotNeeded, nil
 	}
 	since, err := core.RereadSince(r.facts.CreatedAt)
@@ -245,18 +315,21 @@ func (r *messageRun) rereadChat(connector core.ConnectorRead) (split core.Reread
 }
 
 // localActivity reads the local database again (the local reading of `controle_bouge`), with the freshness of the collection.
-func (r *messageRun) localActivity(shown []string) ([]core.RereadMessage, error) {
+func (r *messageRun) localActivity(shown []string) ([]core.RereadMessage, bool, error) {
+	if slices.Contains(core.ActivityExcludedChannelTypes, r.source.Channel.Type) {
+		return nil, false, nil
+	}
 	ctx, tr := context.Background(), r.native.rt.tr
 	passes, err := r.native.db.CollectionPasses(ctx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if report := core.EvaluateCollectionFreshness(passes, nowISO(r.native), r.native.rt.loc, freshnessThreshold(r.native.conf), tr); report != nil {
 		r.warnings = append(r.warnings, report.Warning)
 	}
 	targets, err := r.native.db.PreflightActivityTargets(ctx, r.facts)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	var maxOpenID *int64
 	if value, ok := r.context.Get("activite_max_message_id"); ok && value.Kind == core.ValueInt { //nolint:misspell // key stored by Python
@@ -266,9 +339,9 @@ func (r *messageRun) localActivity(shown []string) ([]core.RereadMessage, error)
 	found, err := r.native.db.LocalActivity(ctx, store.LocalActivityRequest{Channel: r.source.Channel, Targets: targets,
 		OpenedAt: r.facts.CreatedAt, MaxOpenID: maxOpenID, Seen: seen, Translator: tr})
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return core.RereadFromActivity(found, tr.Prog), nil
+	return core.RereadFromActivity(found, tr.Prog), true, nil
 }
 
 // checkMoved reads the conversation again, then the local database, and refuses when messages arrived since the
@@ -284,12 +357,13 @@ func (r *messageRun) checkMoved(connector core.ConnectorRead) (int, bool) {
 			shown = append(shown, m.Ref)
 		}
 	}
-	local, err := r.localActivity(shown)
+	local, localActive, err := r.localActivity(shown)
 	if err != nil {
 		return r.failStore(err), true
 	}
 	tr := r.native.rt.tr
-	outcome := core.EvaluateMoved(core.MovedCheck{Reread: state, AutoMode: r.mode.Send == core.SendAuto, ToReconfirm: r.facts.ToReconfirm,
+	outcome := core.EvaluateMoved(core.MovedCheck{Reread: state, AutoMode: r.mode.Send == core.SendAuto,
+		ToReconfirm: r.facts.ToReconfirm, Unchecked: state == core.RereadNotNeeded && !localActive,
 		NewMessages: append(slices.Clone(split.New), local...), OwnerMessages: split.Owner}, r.native.rt.loc, tr)
 	if outcome.Decision != core.MovedShow && outcome.Decision != core.MovedNewPreflight {
 		return 0, false
@@ -307,10 +381,46 @@ func (r *messageRun) checkMoved(connector core.ConnectorRead) (int, bool) {
 	return r.fail(core.NewRefusals(outcome.Refusals...)), true
 }
 
+// confirmMembers re-reads and seals group chat members (`membres_a_confirmer`, `lire_membres_groupe`), updating the
+// stored context even when unreadable (matching Python's non-blocking behavior at confirmation).
+func (r *messageRun) confirmMembers(connector core.ConnectorRead) (core.GroupMembersOutcome, bool, int, bool) {
+	ctx, tr := context.Background(), r.native.rt.tr
+	guarded, err := r.native.db.HasExactMembersGuard(ctx, r.source.Channel.ID)
+	if err != nil {
+		return core.GroupMembersOutcome{}, false, r.failStore(err), true
+	}
+	if !core.ShouldConfirmMembers(r.facts.Action, r.source.Channel.Type, r.source.Channel.Ref, true, guarded) {
+		return core.GroupMembersOutcome{}, false, 0, false
+	}
+	rawMembers, readErr := connector.ChatMembers(ctx, r.source.Channel.Ref)
+	var labels []string
+	if readErr != nil {
+		var ext *core.ConnectorError
+		if !errors.As(readErr, &ext) {
+			return core.GroupMembersOutcome{}, false, r.failStore(readErr), true
+		}
+		r.warnings = append(r.warnings, tr.T("msg.services_preflight.members_not_read", core.StringParam("erreur", ext.Error())))
+	} else {
+		labels = core.MemberLabels(rawMembers)
+	}
+	outcome := core.ConfirmGroupMembers(core.ContextStringList(r.context, "membres_chat"), labels, tr) //nolint:misspell // stored key shared with Python
+	if len(outcome.Confirmed) > 0 {
+		if outcome.Warning != "" {
+			r.warnings = append(r.warnings, outcome.Warning)
+		}
+		r.context.Set("membres_chat", stringListValue(outcome.Confirmed))         //nolint:misspell // stored key shared with Python
+		r.context.Set("empreinte_membres", core.StringValue(outcome.Fingerprint)) //nolint:misspell // stored key shared with Python
+	} else {
+		r.context.Set("membres_chat", core.NullValue()) //nolint:misspell // stored key shared with Python
+		r.context.Delete("empreinte_membres")           //nolint:misspell // stored key shared with Python
+	}
+	return outcome, true, 0, false
+}
+
 // bind writes the confirmation and answers it (`cmd_confirmer`). The write is one transaction; the pre-flight another
-// call used meanwhile is a refusal. A message without image seals none.
+// call used meanwhile is a refusal. A message without image seals none; a reaction keeps `pieces_jointes` untouched.
 func (r *messageRun) bind(text string, content core.ContentOutcome, rendering core.MessageRendering, tone store.ToneResult,
-	toneFound bool) int {
+	toneFound bool, members core.GroupMembersOutcome, membersConfirmed bool) int {
 	ctx, tr := context.Background(), r.native.rt.tr
 	seal := core.SealText(text)
 	if seal == "" {
@@ -320,8 +430,9 @@ func (r *messageRun) bind(text string, content core.ContentOutcome, rendering co
 	if err != nil {
 		return r.failStore(err)
 	}
+	isMessage := r.facts.Action == core.PreflightActionMessage
 	done, err := r.native.db.BindPreflight(ctx, store.PreflightBinding{ID: r.facts.ID, Text: text, Seal: seal,
-		Now: nowISO(r.native), Context: contextJSON, ClearImages: true})
+		Now: nowISO(r.native), Context: contextJSON, ClearImages: isMessage})
 	if err != nil {
 		return r.failStore(err)
 	}
@@ -330,12 +441,25 @@ func (r *messageRun) bind(text string, content core.ContentOutcome, rendering co
 	}
 	reference := core.FormatPreflightReference(r.facts.ID)
 	fields := slices.Clone(rendering.Fields)
+	if membersConfirmed {
+		membersValue := core.NullValue()
+		if len(members.Confirmed) > 0 {
+			membersValue = stringListValue(members.Confirmed)
+		}
+		fields = append(fields, fld("membres_confirmes", membersValue)) //nolint:misspell // internal key, translated at the boundary
+	}
 	if toneFound {
 		fields = append(fields, fld("tone_check", tone.Value))
 	}
-	fields = append(fields, fld("content_check", content.Findings))
-	if len(content.Used) > 0 {
-		fields = append(fields, fld("content_overrides", stringList(content.Used)))
+	if isMessage {
+		fields = append(fields, fld("content_check", content.Findings))
+		if len(content.Used) > 0 {
+			fields = append(fields, fld("content_overrides", stringListValue(content.Used)))
+		}
+	}
+	next := core.ConfirmedNext(reference, tr)
+	if r.facts.Action == core.PreflightActionReaction {
+		next = core.ConfirmedReactionNext(r.facts.MessageID, reference, tr)
 	}
 	fields = append(fields,
 		fld("reference", core.StringValue(reference)),
@@ -344,7 +468,7 @@ func (r *messageRun) bind(text string, content core.ContentOutcome, rendering co
 		fld("texte_sha256", core.StringValue(seal)),                                      //nolint:misspell // internal key, translated at the boundary
 		fld("taille", core.IntValue(int64(utf8.RuneCountInString(text)))),                //nolint:misspell // internal key, translated at the boundary
 		fld("action", core.StringValue(r.facts.Action)),
-		fld("suite", core.StringValue(core.ConfirmedNext(reference, tr))), //nolint:misspell // internal key, translated at the boundary
+		fld("suite", core.StringValue(next)), //nolint:misspell // internal key, translated at the boundary
 	)
 	if rendering.Warning != "" {
 		r.warnings = append(r.warnings, rendering.Warning)

@@ -435,6 +435,53 @@ _MESSAGE_SCENARIOS = (
              "handed to Python before anything is written: a subject belongs to a mail pre-flight"),
 )
 
+_GROUP_OPEN = ("--json", "preflight", "open", "--channel", "3", "--action", "message", "--commitment", "no",
+               "--recipient", "Priya Raman", "--recipient", "Tomás Ibarra", "--recipient", "Kofi Mensah",
+               "--topic", "brightwater-dashboard")
+_NEW_GROUP_OPEN = ("--json", "preflight", "open", "--action", "message", "--commitment", "no",
+                   "--recipient", "Priya Raman", "--recipient", "Tomás Ibarra", "--topic", "brightwater-dashboard")
+_REACTION_OPEN = ("--json", "preflight", "open", "--channel", "2", "--action", "reaction", "--message", "42",
+                  "--commitment", "no", "--recipient", "Daniel Okafor", "--topic", "brightwater-dashboard")
+_GROUP_REACTION_OPEN = ("--json", "preflight", "open", "--channel", "3", "--action", "reaction", "--message", "43",
+                        "--commitment", "no", "--recipient", "Priya Raman", "--recipient", "Tomás Ibarra",
+                        "--recipient", "Kofi Mensah", "--topic", "brightwater-dashboard")
+_NOTES_REACTION_OPEN = ("--json", "preflight", "open", "--channel", "1", "--action", "reaction", "--message", "108",
+                        "--commitment", "no", "--recipient", "Alex Morgan", "--topic", "brightwater-dashboard")
+
+_GROUP_AND_REACTION_SCENARIOS = (
+    _message("preflight-confirm-group-demo", ("confirm", "PF-1", "--text", "Hello team, nightly load looks good."), 0,
+             "native Go (#470): existing group chat message re-reads and seals group members", (_GROUP_OPEN,)),
+    _message("preflight-confirm-new-group-demo", ("confirm", "PF-1", "--text", "Starting a new group chat."), 0,
+             "native Go (#470): new group chat pseudo-ref skips source reread and member confirmation", (_NEW_GROUP_OPEN,)),
+    _message("preflight-confirm-reaction-like-demo", ("confirm", "PF-1", "--text", "like"), 0,
+             "native Go (#470): reaction keyword is validated via ConnectorReactionNames and sealed with +", (_REACTION_OPEN,)),
+    _message("preflight-confirm-reaction-remove-demo",
+             ("confirm", "PF-1", "--text", "\U0001F389", "--remove", "--seen", "checked msg 42"), 0,
+             "native Go (#470): emoji reaction with --remove seals with - and records --seen", (_REACTION_OPEN,)),
+    _message("preflight-confirm-reaction-group-demo", ("confirm", "PF-1", "--text", "heart"), 0,
+             "native Go (#470): reaction on an existing group chat re-reads and confirms group members", (_GROUP_REACTION_OPEN,)),
+    _message("preflight-confirm-reaction-notes-demo", ("confirm", "PF-1", "--text", "like"), 0,
+             "native Go (#470): reaction on notes skips conversation reread and local activity", (_NOTES_REACTION_OPEN,)),
+    _message("preflight-confirm-reaction-unknown-demo", ("confirm", "PF-1", "--text", "unknown"), 2,
+             "native Go (#470): unknown reaction keyword is refused as a usage error", (_REACTION_OPEN,)),
+    _message("preflight-confirm-reaction-ascii-forbidden-demo", ("confirm", "PF-1", "--text", "\U0001F389a"), 2,
+             "native Go (#470): ASCII mixed into an emoji reaction is refused as a usage error", (_REACTION_OPEN,)),
+    _message("preflight-confirm-reaction-empty-demo", ("confirm", "PF-1", "--text", "  "), 2,
+             "native Go (#470): empty reaction text binds nothing", (_REACTION_OPEN,)),
+    _message("preflight-confirm-reaction-unknown-override-demo",
+             ("confirm", "PF-1", "--text", "like", "--despite-content", "nothing"), 2,
+             "native Go (#470): unknown --despite-content code fails even on a reaction", (_REACTION_OPEN,)),
+    _message("preflight-confirm-reaction-cancelled-demo", ("confirm", "PF-1", "--text", "like"), 3,
+             "native Go (#470): a cancelled reaction pre-flight cannot be confirmed",
+             (_REACTION_OPEN, ("--json", "preflight", "cancel", "PF-1"))),
+    _message("preflight-confirm-reaction-moved-demo_moved", ("confirm", "PF-1", "--text", "like"), 6,
+             "native Go (#470): cross-channel activity after opening asks to reconfirm the reaction",
+             (_REACTION_OPEN,), fixture="demo_moved"),
+    _message("preflight-confirm-reaction-moved-then-confirmed-demo_moved", ("confirm", "PF-1", "--text", "like"), 0,
+             "native Go (#470): second confirmation passes once new activity was shown",
+             (_REACTION_OPEN, ("--json", "preflight", "confirm", "PF-1", "--text", "like")), fixture="demo_moved"),
+)
+
 def _collect(sid, argv, fixture, exit_code, note, volatile=()):
     return Scenario(sid, 3, True, ("--json", "collect") + argv, fixture=fixture, check_db_schema=True,
                     volatile_paths=volatile, expect_exit=exit_code, note=note)
@@ -446,6 +493,7 @@ def _watch(sid, argv, fixture, exit_code, note, volatile=()):
 
 
 _EPIC_3 = (
+    *_GROUP_AND_REACTION_SCENARIOS,
     *_MESSAGE_SCENARIOS,
     # Issue #455: native Go `register note`. The mode is locked from the matrix for the message: automatic only to answer
     # somebody still waiting, the plain mark in a mail, the marked one in the notes chat. Needs no approval. The creation

@@ -73,10 +73,15 @@ func CheckMessageText(m MessageText, tr *Translator) (text string, warnings []st
 	return text, warnings, nil
 }
 
-// unknownOverrides is the error of overrides that name no blocking code of the content check.
-func unknownOverrides(unknown []string, tr *Translator) error {
-	return &AppError{Reason: tr.T("msg.content.unknown_override", StringParam("codes", strings.Join(unknown, ", ")),
-		StringParam("valid", ContentLiteralEscape+", "+ContentUnfilled))}
+// CheckContentOverrides validates `--despite-content` override codes, returning an error on the first unknown code.
+func CheckContentOverrides(overrides []string, tr *Translator) ([]string, error) {
+	accepted, unknown := ContentOverrides(overrides)
+	if len(unknown) > 0 {
+		return nil, &AppError{Reason: tr.T("msg.content.unknown_override",
+			StringParam("codes", strings.Join(unknown, ", ")),
+			StringParam("valid", ContentLiteralEscape+", "+ContentUnfilled))}
+	}
+	return accepted, nil
 }
 
 // ContentOutcome is what the content check leaves to the context of the pre-flight: the findings, the blocking codes the
@@ -91,9 +96,9 @@ type ContentOutcome struct {
 // name the blocking codes the call accepts: an unknown one is an error before anything is checked, a finding that still
 // blocks is a refusal each.
 func CheckMessageContent(text, target, mark string, overrides []string, tr *Translator) (ContentOutcome, error) {
-	accepted, unknown := ContentOverrides(overrides)
-	if len(unknown) > 0 {
-		return ContentOutcome{}, unknownOverrides(unknown, tr)
+	accepted, err := CheckContentOverrides(overrides, tr)
+	if err != nil {
+		return ContentOutcome{}, err
 	}
 	findings := CheckContent(text, target, mark)
 	remaining, used := SplitContentBlocks(findings, accepted)
