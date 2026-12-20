@@ -118,13 +118,9 @@ func (*Connector) ReadConversation(context.Context, core.ChatQuery) ([]core.Sour
 	return []core.SourceMessage{}, nil
 }
 
-// ReadMail reports that remote mails cannot be fetched in a trial database.
-func (c *Connector) ReadMail(context.Context, string) (core.SourceMessage, error) {
-	return core.SourceMessage{}, &core.ConnectorError{
-		Code:           core.CodeExternal,
-		StaleReference: true,
-		Reason:         c.tr.T("msg.demo.nothing_sent"),
-	}
+// ReadMail reports that no remote mail exists in a trial database: the reference answers None, not an error.
+func (*Connector) ReadMail(context.Context, string) (core.SourceMessage, error) {
+	return core.SourceMessage{}, core.ErrRemoteAbsent
 }
 
 // FindMail returns no remote references.
