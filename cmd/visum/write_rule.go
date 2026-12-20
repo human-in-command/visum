@@ -17,20 +17,20 @@ import (
 
 // ruleAddDecl is the native `rule add <text> --moment ... [targets] [--until ...] [--rank N] [--quote ...] [--replaces ...] [--ticket ...] [--approval ...]`.
 func ruleAddDecl() verbDecl {
-	options := []optDecl{{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments, required: true, help: "when it matters, repeatable"}}
+	options := []optDecl{{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments, required: true}}
 	options = append(options, ruleTargetOptions()...)
 	options = append(options,
-		optDecl{flag: "--until", dest: "jusqu_a", kind: optText, help: "last day it applies, YYYY-MM-DD, or an ISO time (default: no end)"}, //nolint:misspell // internal dest name
-		optDecl{flag: "--rank", dest: "rang", kind: optInt, help: "display order among the general rules, the smallest first"},              //nolint:misspell // internal dest name
-		optDecl{flag: "--quote", dest: "citation", kind: optText, help: "the owner's own sentence, kept to the letter (needs --approval)"},  //nolint:misspell // internal dest name
-		optDecl{flag: "--replaces", dest: "remplace", kind: optAppendInt, help: "id of a rule this one replaces, repeatable"},               //nolint:misspell // internal dest name
-		optDecl{flag: "--ticket", dest: "ticket", kind: optText, help: "ticket referencing the rule"},                                       //nolint:misspell // internal dest name
+		optDecl{flag: "--until", dest: "jusqu_a", kind: optText},          //nolint:misspell // internal dest name
+		optDecl{flag: "--rank", dest: "rang", kind: optInt},               //nolint:misspell // internal dest name
+		optDecl{flag: "--quote", dest: "citation", kind: optText},         //nolint:misspell // internal dest name
+		optDecl{flag: "--replaces", dest: "remplace", kind: optAppendInt}, //nolint:misspell // internal dest name
+		optDecl{flag: "--ticket", dest: "ticket", kind: optText},
 		approvalOption(false),
 	)
 	return verbDecl{
 		internal: "rule ajouter", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
-			positionals: []posDecl{{name: "text", required: true, help: "the rule, one sentence (25 words advised)"}},
+			positionals: []posDecl{{name: "text", required: true}},
 			options:     options,
 		},
 		native: ruleAddVerb,
@@ -44,7 +44,7 @@ func ruleRemoveDecl() verbDecl {
 		decl: commandDecl{
 			positionals: []posDecl{{name: "id", required: true, isInt: true}},
 			options: []optDecl{
-				{flag: "--reason", dest: "raison", kind: optText, help: "why the rule is removed"},
+				{flag: "--reason", dest: "raison", kind: optText},
 				approvalOption(false),
 			},
 		},

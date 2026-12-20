@@ -1,383 +1,374 @@
+// Package main help renderer: declarative native --help / -h for the Visum CLI.
+//
+// All help texts live in the embedded catalogue cmd/visum/help_texts.json, which is
+// produced by tools/help_catalogue.py from the argparse parser of assistant/cli.py.
+// The catalogue is the single source of texts: this file only formats them. The Go
+// declarations (optDecl, posDecl, commandDecl, verbDecl) keep the parsing structure
+// (flags, choices, required…); the descriptions, metavars and option/positional help
+// are read from the catalogue keyed by the public command path ("rule add", "state", …).
+// A command or verb whose declaration carries no native answer still delegates its
+// --help to Python (dispatch_read.go / write_settings.go / wakeup.go).
 package main
 
 import (
+	_ "embed"
+	"encoding/json"
 	"fmt"
 	"io"
-	"slices"
 	"strings"
 )
 
+//go:embed help_texts.json
+var helpTextsEmbed []byte
+
 const helpWidth = 100
 
-type helpOption struct {
-	flags         []string
-	metavar       string
-	choices       []string
-	description   string
-	required      bool
-	flag          bool
-	repeatable    bool
-	optionalValue bool
-	variadicValue bool
+// catalogueOption is one option of a leaf command, exactly as the Python parser exposes it.
+type catalogueOption struct {
+	Flags         []string `json:"flags"`
+	Dest          string   `json:"dest"`
+	Help          string   `json:"help"`
+	Metavar       string   `json:"metavar"`
+	Required      bool     `json:"required"`
+	Flag          bool     `json:"flag"`
+	Repeatable    bool     `json:"repeatable"`
+	OptionalValue bool     `json:"optionalValue"`
+	VariadicValue bool     `json:"variadicValue"`
+	Choices       []string `json:"choices"`
 }
 
-type helpPositional struct {
-	name        string
-	metavar     string
-	choices     []string
-	description string
-	required    bool
-	variadic    bool
+// cataloguePositional is one positional of a leaf command.
+type cataloguePositional struct {
+	Name     string   `json:"name"`
+	Dest     string   `json:"dest"`
+	Metavar  string   `json:"metavar"`
+	Help     string   `json:"help"`
+	Required bool     `json:"required"`
+	Variadic bool     `json:"variadic"`
+	Choices  []string `json:"choices"`
 }
 
-type helpVerb struct {
-	name  string
-	usage string
+// catalogueEntry is one entry of the catalogue: either a leaf command or a group.
+type catalogueEntry struct {
+	Kind        string                `json:"kind"`
+	Description string                `json:"description"`
+	Positionals []cataloguePositional `json:"positionals"`
+	Options     []catalogueOption     `json:"options"`
+	Verbs       map[string]string     `json:"verbs"`
 }
 
-type helpEntry struct {
-	path        []string
-	description string
-	positionals []helpPositional
-	options     []helpOption
-	verbs       []helpVerb
+// catalogue is the root of the embedded JSON catalogue.
+type catalogue struct {
+	Version  int                       `json:"version"`
+	Commands map[string]catalogueEntry `json:"commands"`
 }
 
-var groupDescriptions = map[string]string{
-	"agenda":      "calendar: events, pending invitations, decisions, conflicts and placeholder blocks",
-	"approval":    "the owner's recorded approvals: list and verify",
-	"auto":        "automatic-send switch: state, suspend, resume",
-	"brief":       "start here: the day or a meeting, read-only",
-	"candidates":  "decision log stats by conversation x person x topic",
-	"case":        "cases: open, link, show, change state",
-	"channel":     "conversations (channels): list, set, reactive mode, members",
-	"checkpoint":  "checkpoints: list, close",
-	"context":     "everything known around a message, a person or a case",
-	"delivery":    "deliveries whose outcome is uncertain: list and resolve",
-	"follow":      "follow-up rules: what the owner wants to see, at five levels",
-	"group":       "groups of people, to name them once in rules and mandates",
-	"learning":    "learning signals: what the agent should review and how often",
-	"link":        "links between records: search",
-	"log":         "log: what was said and done",
-	"mail":        "mail: search, thread, reply, forward, create",
-	"mandate":     "mandates: what the owner authorizes, under which conditions",
-	"message":     "messages: search, show, qualify, sender",
-	"mode":        "send mode: the rule matrix and what applies to a conversation",
-	"note":        "free notes attached to records",
-	"person":      "contacts: cards, facts, trust, inventory, duplicates and merges",
-	"phase":       "adoption phase of the assistant: show and set",
-	"preflight":   "pre-flight: the mandatory check before any external write",
-	"proposal":    "reply proposals: list, show, decide",
-	"register":    "decision register: every message that calls for a reply, with the judgment",
-	"repo":        "code repositories, where they live and their project agents",
-	"report":      "reports to the owner on what was sent",
-	"routing":     "routing (who handles a topic): active router and coverage",
-	"rule":        "rules: what the agent must remember, shown when it matters",
-	"setting":     "personal settings: wake hours, checkpoint times, delays",
-	"style":       "the owner's writing style: resolve, seed, import, validate",
-	"topic":       "topics: list, set, link to a repository",
-	"wakeup":      "agent wake-ups: list, show, close",
-	"wakeup pace": "list, set or stop the paces in force",
-}
+var (
+	helpCatalogue    *catalogue
+	helpCatalogueErr error
+)
 
-var commandDescriptions = map[string]string{
-	"backup":           "consistent database backup (keeps the last 5 backups, and the first one of each of the last 7 days)",
-	"brief":            "start here: --today (what is left to do), --meeting REF (before a meeting), read-only",
-	"connection":       "connect the app to the owner's account on the active connector provider; --state shows token scopes",
-	"demo":             "create a fictional trial database in a separate folder (no account needed, nothing can be sent)",
-	"route":            "who handles a topic, person, message or text: repository, machines, agent (DATA only, never a launch command)",
-	"search":           "INDICATIVE local semantic search fused with lexical search",
-	"state":            "application status: collection, auto mode, phase, mandates, wake-ups, token scopes, database",
-	"to-handle":        "conversations that need the owner, one line each, in sections",
-	"welcome":          "everything a fresh session must read from the database",
-	"rule add":         "add a rule: one sentence, when it matters, what it concerns",
-	"rule attach":      "change when a rule matters and what it concerns (each axis given is replaced)",
-	"rule confirm":     "the owner confirms a rule you inferred: it becomes one they stated",
-	"rule list":        "rules in force (--all: removed and ended ones too)",
-	"rule remove":      "remove a rule (owner's approval required when they stated it; nothing is deleted)",
-	"rule show":        "a rule, the words it came from, the rules it replaced, its trace",
-	"wakeup list":      "open wake-ups, newest first, with their message counts and the true total",
-	"wakeup show":      "first call after a wake-up: reason, messages, short context; marks as acknowledged",
-	"wakeup close":     "close a wake-up, qualify its open messages and report what is left",
-	"wakeup incoming":  "enable, disable or read the incoming-message wake-up",
-	"wakeup pace list": "list the paces in force",
-	"wakeup pace set":  "set a pace on one target",
-	"wakeup pace stop": "stop one pace or every pace",
-	"setting list":     "show every setting, its value, default and origin",
-	"setting set":      "set one setting to a value",
-	"setting reset":    "reset one setting to its default",
-	"checkpoint list":  "show the checkpoint scopes and their next times",
-	"checkpoint close": "close one checkpoint and report the sends it reports",
-}
-
-func commandHelp(prog0, public string, decl commandDecl) helpEntry {
-	entry := helpEntry{path: strings.Fields(public), description: decl.description}
-	for _, positional := range decl.positionals {
-		entry.positionals = append(entry.positionals, helpPositional{
-			name:        positional.name,
-			metavar:     positional.metavar,
-			choices:     positional.choices,
-			description: positional.help,
-			required:    positional.required,
-			variadic:    positional.variadic,
-		})
+func loadHelpCatalogue() (*catalogue, error) {
+	if helpCatalogue != nil || helpCatalogueErr != nil {
+		return helpCatalogue, helpCatalogueErr
 	}
-	for _, option := range decl.options {
-		entry.options = append(entry.options, helpOption{
-			flags:         []string{option.flag},
-			metavar:       option.metavar,
-			choices:       option.choices,
-			description:   option.help,
-			required:      option.required,
-			flag:          option.kind == optFlag,
-			repeatable:    option.kind == optAppendText || option.kind == optAppendChoice || option.kind == optAppendInt,
-			optionalValue: option.optionalValue,
-			variadicValue: option.variadicValue,
-		})
+	var c catalogue
+	if err := json.Unmarshal(helpTextsEmbed, &c); err != nil {
+		helpCatalogueErr = err
+		return nil, err
 	}
-	return entry
+	helpCatalogue = &c
+	return helpCatalogue, nil
 }
 
-func groupHelp(prog0, object string, g groupDecl) helpEntry {
-	entry := helpEntry{path: []string{object}, description: groupDescriptions[object]}
-	for _, verb := range g.order {
-		decl := g.verbs[verb]
-		path := append(append([]string{}, entry.path...), verb)
-		entry.verbs = append(entry.verbs, helpVerb{
-			name:  verb,
-			usage: strings.Join(usageTokensForDecl(prog0, path, decl.decl), " "),
-		})
+// catalogueEntryFor returns the catalogue entry for one public command path ("rule add", "state", …).
+func catalogueEntryFor(public string) (catalogueEntry, bool) {
+	c, err := loadHelpCatalogue()
+	if err != nil {
+		return catalogueEntry{}, false
 	}
-	return entry
+	entry, ok := c.Commands[public]
+	return entry, ok
 }
 
-func renderHelp(prog0 string, entry helpEntry) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "usage: %s\n\n", strings.Join(usageTokens(prog0, entry), " "))
-	if entry.description != "" {
-		b.WriteString(wrapText(entry.description, "", helpWidth))
-		b.WriteString("\n\n")
+// optionDisplay renders the flags + metavar part of one option, as shown in the options section.
+func optionDisplay(opt catalogueOption) string {
+	flags := strings.Join(opt.Flags, ", ")
+	if opt.Flag || opt.Metavar == "" {
+		return flags
 	}
-	if len(entry.verbs) > 0 {
-		fmt.Fprintln(&b, "positional arguments:")
-		fmt.Fprintln(&b, "  <verb>")
-		for _, verb := range entry.verbs {
-			fmt.Fprintf(&b, "    %-12s %s\n", verb.name, verb.usage)
+	metavar := opt.Metavar
+	switch {
+	case opt.OptionalValue:
+		return flags + " [" + metavar + "]"
+	case opt.VariadicValue:
+		return flags + " " + metavar + " ..."
+	default:
+		return flags + " " + metavar
+	}
+}
+
+// optionUsage renders one option as it appears in the usage line.
+func optionUsage(opt catalogueOption) string {
+	flags := strings.Join(opt.Flags, ", ")
+	if opt.Flag || opt.Metavar == "" {
+		if opt.Required {
+			return flags
 		}
-		fmt.Fprintln(&b)
-	} else if len(entry.positionals) > 0 {
-		fmt.Fprintln(&b, "positional arguments:")
-		names := make([]string, len(entry.positionals))
-		descriptions := make([]string, len(entry.positionals))
-		for i, positional := range entry.positionals {
-			names[i] = positionalToken(positional)
-			descriptions[i] = positional.description
+		return "[" + flags + "]"
+	}
+	metavar := opt.Metavar
+	switch {
+	case opt.OptionalValue:
+		inner := flags + " [" + metavar + "]"
+		if opt.Required {
+			return inner
 		}
-		printEntries(&b, names, descriptions)
-		fmt.Fprintln(&b)
-	}
-	fmt.Fprintln(&b, "options:")
-	printEntry(&b, helpOption{flags: []string{"-h", "--help"}, description: "show this help message and exit"})
-	for _, option := range entry.options {
-		printEntry(&b, option)
-	}
-	return b.String()
-}
-
-func usageTokens(prog0 string, entry helpEntry) []string {
-	parts := append([]string{prog0}, entry.path...)
-	parts = append(parts, "[-h]")
-	if len(entry.verbs) > 0 {
-		return append(parts, "<verb>", "...")
-	}
-	for _, option := range entry.options {
-		if option.required {
-			parts = append(parts, optionUsageToken(option))
+		return "[" + inner + "]"
+	case opt.VariadicValue:
+		token := flags + " " + metavar + " ..."
+		if opt.Required {
+			return token
 		}
-	}
-	for _, positional := range entry.positionals {
-		token := positionalToken(positional)
-		if positional.required {
-			parts = append(parts, token)
-		} else {
-			parts = append(parts, "["+token+"]")
+		return "[" + token + "]"
+	default:
+		token := flags + " " + metavar
+		if opt.Required {
+			return token
 		}
+		return "[" + token + "]"
 	}
-	if len(entry.options) > 0 {
-		parts = append(parts, "[options]")
-	}
-	return parts
 }
 
-func usageTokensForDecl(prog0 string, path []string, decl commandDecl) []string {
-	entry := helpEntry{path: path}
-	for _, positional := range decl.positionals {
-		entry.positionals = append(entry.positionals, helpPositional{
-			name:     positional.name,
-			metavar:  positional.metavar,
-			choices:  positional.choices,
-			required: positional.required,
-			variadic: positional.variadic,
-		})
+// positionalDisplay renders one positional as shown in the positional arguments section.
+func positionalDisplay(pos cataloguePositional) string {
+	name := pos.Name
+	if pos.Metavar != "" {
+		name = pos.Metavar
 	}
-	for _, option := range decl.options {
-		entry.options = append(entry.options, helpOption{
-			flags:         []string{option.flag},
-			metavar:       option.metavar,
-			choices:       option.choices,
-			required:      option.required,
-			flag:          option.kind == optFlag,
-			repeatable:    option.kind == optAppendText || option.kind == optAppendChoice || option.kind == optAppendInt,
-			optionalValue: option.optionalValue,
-			variadicValue: option.variadicValue,
-		})
+	if len(pos.Choices) > 0 {
+		name += " {" + strings.Join(choiceWords(pos.Choices), ",") + "}"
 	}
-	return usageTokens(prog0, entry)
-}
-
-func declHasMetadata(decl commandDecl) bool {
-	return len(decl.options) > 0 || len(decl.positionals) > 0
-}
-
-func positionalToken(positional helpPositional) string {
-	name := positional.name
-	if positional.metavar != "" {
-		name = positional.metavar
-	}
-	if len(positional.choices) > 0 {
-		name += " {" + strings.Join(choiceWords(positional.choices), ",") + "}"
-	}
-	if positional.variadic {
+	if pos.Variadic {
 		name += " ..."
 	}
 	return name
 }
 
-func optionUsageToken(option helpOption) string {
-	if isHelpOption(option) {
-		return strings.Join(option.flags, ", ")
+// positionalUsage renders one positional as it appears in the usage line.
+func positionalUsage(pos cataloguePositional) string {
+	name := positionalDisplay(pos)
+	if pos.Required {
+		return name
 	}
-	flags := strings.Join(option.flags, ", ")
-	if option.flag {
-		return flags
-	}
-	if option.optionalValue {
-		return flags + " [" + valuePlaceholder(option) + "]"
-	}
-	token := flags
-	if len(option.choices) > 0 {
-		token += " {" + strings.Join(choiceWords(option.choices), ",") + "}"
-	} else if option.metavar != "" {
-		token += " " + option.metavar
-	} else {
-		token += " " + valuePlaceholder(option)
-	}
-	if option.variadicValue && option.metavar != "" {
-		token = flags + " " + option.metavar + " ..."
-	}
-	return token
+	return "[" + name + "]"
 }
 
-func valuePlaceholder(option helpOption) string {
-	if len(option.choices) > 0 {
-		return "{" + strings.Join(choiceWords(option.choices), ",") + "}"
-	}
-	if option.metavar != "" {
-		return option.metavar
-	}
-	return strings.ToUpper(strings.TrimPrefix(option.flags[0], "--"))
-}
-
-func printEntry(b *strings.Builder, option helpOption) {
-	name := optionName(option)
-	description := option.description
-	if description == "" {
-		description = "option"
-	}
-	const width = 30
-	if len(name) < width-2 {
-		fmt.Fprintf(b, "  %-*s %s\n", width, name, description)
+// printEntry prints one option line in the options section, aligned on a column.
+func printEntry(b *strings.Builder, opt catalogueOption, width int) {
+	name := optionDisplay(opt)
+	if opt.Help != "" && len(name) < width-2 {
+		fmt.Fprintf(b, "  %-*s %s\n", width, name, opt.Help)
 		return
 	}
 	fmt.Fprintf(b, "  %s\n", name)
-	if description != "" {
-		indent := strings.Repeat(" ", width+2)
-		fmt.Fprintf(b, "%s\n", indent+wrapText(description, "", helpWidth-len(indent)))
+	if opt.Help != "" {
+		wrapTextInto(b, opt.Help, width+3)
 	}
 }
 
-func optionName(option helpOption) string {
-	if isHelpOption(option) {
-		return strings.Join(option.flags, ", ")
-	}
-	flags := strings.Join(option.flags, ", ")
-	if option.flag {
-		if !option.required {
-			return "[" + flags + "]"
-		}
-		return flags
-	}
-	if option.optionalValue {
-		inner := flags + " [" + valuePlaceholder(option) + "]"
-		if !option.required {
-			return "[" + inner + "]"
-		}
-		return inner
-	}
-	base := flags
-	if len(option.choices) > 0 {
-		base += " {" + strings.Join(choiceWords(option.choices), ",") + "}"
-	} else if option.metavar != "" {
-		base += " " + option.metavar
-	} else {
-		base += " " + valuePlaceholder(option)
-	}
-	if option.variadicValue && option.metavar != "" {
-		base = flags + " " + option.metavar + " ..."
-	}
-	if !option.required {
-		return "[" + base + "]"
-	}
-	return base
-}
-
-func printEntries(b *strings.Builder, names, descriptions []string) {
-	width := 0
-	for _, name := range names {
+// printPositionals prints the positional arguments section.
+func printPositionals(b *strings.Builder, positionals []cataloguePositional) {
+	width := 24
+	for _, pos := range positionals {
+		name := positionalDisplay(pos)
 		if len(name) > width {
 			width = len(name)
 		}
 	}
-	if width < 24 {
-		width = 24
-	}
-	for i, name := range names {
-		description := descriptions[i]
-		if description == "" {
-			description = "positional"
-		}
-		if len(name) < width-2 {
-			fmt.Fprintf(b, "  %-*s %s\n", width, name, description)
+	for _, pos := range positionals {
+		name := positionalDisplay(pos)
+		if pos.Help != "" && len(name) < width-2 {
+			fmt.Fprintf(b, "  %-*s %s\n", width, name, pos.Help)
 			continue
 		}
 		fmt.Fprintf(b, "  %s\n", name)
-		if description != "" {
-			indent := strings.Repeat(" ", width+2)
-			fmt.Fprintf(b, "%s\n", indent+wrapText(description, "", helpWidth-len(indent)))
+		if pos.Help != "" {
+			wrapTextInto(b, pos.Help, width+3)
 		}
 	}
 }
 
-func isHelpOption(option helpOption) bool {
-	return slices.Contains(option.flags, "-h") || slices.Contains(option.flags, "--help")
+// usageLine builds the usage line of one leaf command from its declaration and the catalogue.
+func usageLine(prog0 string, public string, decl commandDecl, entry catalogueEntry) string {
+	parts := []string{prog0, public, "[-h]"}
+	optByFlag := map[string]catalogueOption{}
+	for _, opt := range entry.Options {
+		if len(opt.Flags) > 0 {
+			optByFlag[opt.Flags[0]] = opt
+		}
+	}
+	posByName := map[string]cataloguePositional{}
+	for _, pos := range entry.Positionals {
+		posByName[pos.Name] = pos
+	}
+	// Required options first, then optional options, then positionals (Python order).
+	for _, opt := range decl.options {
+		catOpt, ok := optByFlag[opt.flag]
+		if !ok {
+			parts = append(parts, declOptionUsage(opt))
+			continue
+		}
+		if catOpt.Required {
+			parts = append(parts, optionUsage(catOpt))
+		}
+	}
+	for _, opt := range decl.options {
+		catOpt, ok := optByFlag[opt.flag]
+		if !ok {
+			continue
+		}
+		if !catOpt.Required {
+			parts = append(parts, optionUsage(catOpt))
+		}
+	}
+	for _, pos := range decl.positionals {
+		catPos, ok := posByName[pos.name]
+		if !ok {
+			parts = append(parts, declPositionalUsage(pos))
+			continue
+		}
+		parts = append(parts, positionalUsage(catPos))
+	}
+	return strings.Join(parts, " ")
 }
 
-func choiceWords(values []string) []string {
-	words := make([]string, len(values))
-	for i, value := range values {
-		words[i] = choiceEnglish(value)
+func declOptionUsage(opt optDecl) string {
+	metavar := strings.ToUpper(strings.TrimPrefix(opt.flag, "--"))
+	if opt.required {
+		return opt.flag + " " + metavar
 	}
-	return words
+	return "[" + opt.flag + " " + metavar + "]"
+}
+
+func declPositionalUsage(pos posDecl) string {
+	name := pos.name
+	if pos.required {
+		return name
+	}
+	return "[" + name + "]"
+}
+
+// writeCommandHelp renders one native bare command (state, brief, to-handle, welcome, demo, search…).
+func writeCommandHelp(prog0, public string, decl commandDecl, stdout io.Writer) int {
+	entry, ok := catalogueEntryFor(public)
+	if !ok || entry.Kind != "leaf" {
+		return writeCommandHelpFallback(prog0, public, decl, stdout)
+	}
+	return writeLeafHelp(prog0, public, decl, entry, stdout)
+}
+
+// writeVerbHelp renders one native leaf verb (rule add, wakeup show, …).
+func writeVerbHelp(prog0, public string, decl verbDecl, stdout io.Writer) int {
+	entry, ok := catalogueEntryFor(public)
+	if !ok || entry.Kind != "leaf" {
+		return writeCommandHelpFallback(prog0, public, decl.decl, stdout)
+	}
+	return writeLeafHelp(prog0, public, decl.decl, entry, stdout)
+}
+
+func writeLeafHelp(prog0, public string, decl commandDecl, entry catalogueEntry, stdout io.Writer) int {
+	var b strings.Builder
+	fmt.Fprintf(&b, "usage: %s\n\n", usageLine(prog0, public, decl, entry))
+	if entry.Description != "" {
+		b.WriteString(wrapText(entry.Description, "", helpWidth) + "\n\n")
+	}
+	if len(entry.Positionals) > 0 {
+		fmt.Fprintln(&b, "positional arguments:")
+		printPositionals(&b, entry.Positionals)
+		fmt.Fprintln(&b)
+	}
+	fmt.Fprintln(&b, "options:")
+	printEntry(&b, catalogueOption{Flags: []string{"-h", "--help"}, Help: "show this help message and exit"}, optionColumnWidth(entry.Options))
+	for _, opt := range entry.Options {
+		printEntry(&b, opt, optionColumnWidth(entry.Options))
+	}
+	_, err := io.WriteString(stdout, b.String())
+	return outcome(exitOK, err)
+}
+
+func optionColumnWidth(options []catalogueOption) int {
+	width := 24
+	for _, opt := range options {
+		name := optionDisplay(opt)
+		if len(name) > width {
+			width = len(name)
+		}
+	}
+	return width
+}
+
+// writeCommandHelpFallback renders a help text when the catalogue has no entry: only the usage,
+// built from the declaration, plus -h/--help.
+func writeCommandHelpFallback(prog0, public string, decl commandDecl, stdout io.Writer) int {
+	var b strings.Builder
+	fmt.Fprintf(&b, "usage: %s %s [-h]\n\n", prog0, public)
+	fmt.Fprintln(&b, "options:")
+	printEntry(&b, catalogueOption{Flags: []string{"-h", "--help"}, Help: "show this help message and exit"}, 24)
+	_, err := io.WriteString(stdout, b.String())
+	return outcome(exitOK, err)
+}
+
+// writeGroupHelp renders one native group (rule, wakeup, setting, person, …): one phrase per verb.
+func writeGroupHelp(prog0, object string, g groupDecl, stdout io.Writer) int {
+	entry, ok := catalogueEntryFor(object)
+	if !ok || entry.Kind != "group" {
+		return writeGroupHelpFallback(prog0, object, g, stdout)
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "usage: %s %s [-h] <verb> ...\n\n", prog0, object)
+	if entry.Description != "" {
+		b.WriteString(wrapText(entry.Description, "", helpWidth) + "\n\n")
+	}
+	fmt.Fprintln(&b, "positional arguments:")
+	fmt.Fprintln(&b, "  <verb>")
+	width := 12
+	for _, verb := range g.order {
+		if len(verb) > width {
+			width = len(verb)
+		}
+	}
+	for _, verb := range g.order {
+		fmt.Fprintf(&b, "  %-*s %s\n", width, verb, entry.Verbs[verb])
+	}
+	fmt.Fprintln(&b)
+	fmt.Fprintln(&b, "options:")
+	printEntry(&b, catalogueOption{Flags: []string{"-h", "--help"}, Help: "show this help message and exit"}, 24)
+	_, err := io.WriteString(stdout, b.String())
+	return outcome(exitOK, err)
+}
+
+func writeGroupHelpFallback(prog0, object string, g groupDecl, stdout io.Writer) int {
+	var b strings.Builder
+	fmt.Fprintf(&b, "usage: %s %s [-h] <verb> ...\n\n", prog0, object)
+	fmt.Fprintln(&b, "positional arguments:")
+	fmt.Fprintln(&b, "  <verb>")
+	for _, verb := range g.order {
+		fmt.Fprintf(&b, "  %-12s\n", verb)
+	}
+	fmt.Fprintln(&b)
+	fmt.Fprintln(&b, "options:")
+	printEntry(&b, catalogueOption{Flags: []string{"-h", "--help"}, Help: "show this help message and exit"}, 24)
+	_, err := io.WriteString(stdout, b.String())
+	return outcome(exitOK, err)
+}
+
+// wrapTextInto appends text to b, wrapped at helpWidth with every line indented by indent spaces,
+// so continuation lines keep the description column.
+func wrapTextInto(b *strings.Builder, text string, indent int) {
+	pad := strings.Repeat(" ", indent)
+	b.WriteString(wrapText(text, pad, helpWidth))
+	b.WriteString("\n")
 }
 
 func wrapText(text, indent string, width int) string {
@@ -397,7 +388,7 @@ func wrapText(text, indent string, width int) string {
 			candidate = " " + word
 		}
 		if len(line)+len(candidate) > width && !first {
-			b.WriteString(strings.TrimSuffix(line, " "))
+			b.WriteString(strings.TrimRight(line, " "))
 			b.WriteString("\n")
 			line = indent + word
 			first = false
@@ -406,110 +397,86 @@ func wrapText(text, indent string, width int) string {
 		line += candidate
 		first = false
 	}
-	b.WriteString(strings.TrimSuffix(line, " "))
+	b.WriteString(strings.TrimRight(line, " "))
 	return b.String()
 }
 
-func writeCommandHelp(prog0, public string, decl commandDecl, stdout io.Writer) int {
-	description := decl.description
-	if description == "" {
-		description = commandDescriptions[public]
+func choiceWords(values []string) []string {
+	words := make([]string, len(values))
+	for i, value := range values {
+		words[i] = choiceEnglish(value)
 	}
-	decl.description = description
-	text := renderHelp(prog0, commandHelp(prog0, public, decl))
-	_, err := io.WriteString(stdout, text)
-	return outcome(exitOK, err)
+	return words
 }
 
-func writeVerbHelp(prog0, public string, decl verbDecl, stdout io.Writer) int {
-	description := decl.description
-	if description == "" {
-		description = commandDescriptions[public]
-	}
-	decl.decl.description = description
-	return writeCommandHelp(prog0, public, decl.decl, stdout)
-}
+// --- Parsing-only declarations (help texts come from the catalogue) ---
 
-func writeGroupHelp(prog0, object string, g groupDecl, stdout io.Writer) int {
-	text := renderHelp(prog0, groupHelp(prog0, object, g))
-	_, err := io.WriteString(stdout, text)
-	return outcome(exitOK, err)
-}
 func stateHelpDecl() commandDecl {
-	return commandDecl{description: commandDescriptions["state"]}
+	return commandDecl{}
 }
 
 func briefHelpDecl() commandDecl {
 	return commandDecl{
-		description: commandDescriptions["brief"],
 		options: []optDecl{
-			{flag: "--today", dest: "aujourdhui", kind: optFlag, help: "the day's agenda, points, follow-ups and drafts"},
-			{flag: "--meeting", dest: "reunion", kind: optText, metavar: "REF", help: "the meeting reference to prepare"},
-			{flag: "--about", dest: "a_propos", kind: optText, metavar: "WHO", help: "drafting form about a person, topic or space (delegated to Python)"},
-			{flag: "--message", dest: "message", kind: optText, metavar: "ID", help: "drafting form around a message (delegated to Python)"},
-			{flag: "--person", dest: "personne", kind: optText, metavar: "REF", help: "drafting form about a person (delegated to Python)"},
-			{flag: "--conversation", dest: "discussion", kind: optText, metavar: "REF", help: "drafting form around a conversation (delegated to Python)"},
-			{flag: "--topic", dest: "sujet", kind: optText, metavar: "REF", help: "drafting form about a topic (delegated to Python)"},
-			{flag: "--space", dest: "espace", kind: optText, metavar: "REF", help: "drafting form about a space (delegated to Python)"},
-			{flag: "--moment", dest: "moment", kind: optText, metavar: "WHEN", help: "drafting form for a moment (delegated to Python)"},
+			{flag: "--today", dest: "aujourdhui", kind: optFlag},
+			{flag: "--meeting", dest: "reunion", kind: optText},
+			{flag: "--about", dest: "a_propos", kind: optText},
+			{flag: "--message", dest: "message", kind: optText},
+			{flag: "--person", dest: "personne", kind: optText},
+			{flag: "--conversation", dest: "discussion", kind: optText},
+			{flag: "--topic", dest: "sujet", kind: optText},
+			{flag: "--space", dest: "espace", kind: optText},
+			{flag: "--moment", dest: "moment", kind: optText},
 		},
 	}
 }
 
 func toHandleHelpDecl() commandDecl {
 	return commandDecl{
-		description: commandDescriptions["to-handle"],
 		options: []optDecl{
-			{flag: "--all", dest: "toutes", kind: optFlag, help: "include informational and handled conversations"},
-			{flag: "--limit", dest: "limite", kind: optInt, metavar: "N", help: "maximum conversations per section (default: 50)"},
-			{flag: "--checkpoint", dest: "point", kind: optText, metavar: "HH:MM|current", optionalValue: true, help: "add the checkpoint summary for this checkpoint"},
-			{flag: "--why", dest: "pourquoi", kind: optText, metavar: "ID", variadicValue: true, help: "explain the state of these messages"},
-			{flag: "--messages", dest: "messages", kind: optFlag, help: "one line per message instead of one per conversation"},
-			{flag: "--awaiting-reply", dest: "attente", kind: optFlag, help: "conversations whose last word is the owner's or the assistant's"},
-			{flag: "--since", dest: "depuis", kind: optText, metavar: "DATE", help: "start date for --awaiting-reply (default: 30 days)"},
+			{flag: "--all", dest: "toutes", kind: optFlag},
+			{flag: "--limit", dest: "limite", kind: optInt},
+			{flag: "--checkpoint", dest: "point", kind: optText},
+			{flag: "--why", dest: "pourquoi", kind: optText},
+			{flag: "--messages", dest: "messages", kind: optFlag},
+			{flag: "--awaiting-reply", dest: "attente", kind: optFlag},
+			{flag: "--since", dest: "depuis", kind: optText},
 		},
 	}
 }
 
 func welcomeHelpDecl() commandDecl {
 	return commandDecl{
-		description: commandDescriptions["welcome"],
-		options: []optDecl{
-			{flag: "--short", dest: "court", kind: optFlag, help: "keep only the short role and the counts"},
-		},
+		options: []optDecl{{flag: "--short", dest: "court", kind: optFlag}},
 	}
 }
 
 func demoHelpDecl() commandDecl {
 	return commandDecl{
-		description: commandDescriptions["demo"],
 		options: []optDecl{
-			{flag: "--dir", dest: "dossier", kind: optText, metavar: "FOLDER", help: "folder for the trial database (default: visum-demo beside the caller)"},
-			{flag: "--force", dest: "forcer", kind: optFlag, help: "recreate an existing trial database"},
+			{flag: "--dir", dest: "dossier", kind: optText},
+			{flag: "--force", dest: "forcer", kind: optFlag},
 		},
 	}
 }
 
 func settingGroupDecl() groupDecl {
-	space := optDecl{flag: "--space", dest: "espace", kind: optText, help: "restrict the operation to one space"}
+	space := optDecl{flag: "--space", dest: "espace", kind: optText}
 	verbs := map[string]verbDecl{
 		"list": {
-			description: "show every setting, its value, default and origin",
-			decl:        commandDecl{},
+			decl: commandDecl{},
 		},
 		"reset": {
-			description: "reset one setting to its default",
 			decl: commandDecl{
-				positionals: []posDecl{{name: "name", required: true, help: "setting name"}},
+				positionals: []posDecl{{name: "name", required: true}},
 				options:     []optDecl{space},
 			},
 		},
 		"set": {
-			description: "set one setting to a value",
 			decl: commandDecl{
 				positionals: []posDecl{
-					{name: "name", required: true, help: "setting name"},
-					{name: "value", required: true, help: "new value"},
+					{name: "name", required: true},
+					{name: "value", required: true},
 				},
 				options: []optDecl{space},
 			},
@@ -520,26 +487,24 @@ func settingGroupDecl() groupDecl {
 
 func wakeupListHelpDecl() commandDecl {
 	return commandDecl{
-		description: commandDescriptions["wakeup list"],
 		options: []optDecl{
-			{flag: "--all", dest: "toutes", kind: optFlag, help: "include acknowledged wake-ups"},
-			{flag: "--limit", dest: "limite", kind: optInt, metavar: "N", help: "maximum wake-ups to show (default: 30; 0: all)"},
+			{flag: "--all", dest: "toutes", kind: optFlag},
+			{flag: "--limit", dest: "limite", kind: optInt},
 		},
 	}
 }
 
 func wakeupGroupForHelp() groupDecl {
 	pace := verbDecl{
-		description: "list, set or stop the paces in force",
 		decl: commandDecl{
-			positionals: []posDecl{{name: "action", required: true, choices: []string{"list", "set", "stop"}, help: "pace action"}},
+			positionals: []posDecl{{name: "action", required: true, choices: []string{"list", "set", "stop"}}},
 		},
 	}
 	verbs := map[string]verbDecl{
 		"show":     wakeupShowDecl(),
 		"close":    wakeupCloseDecl(),
 		"incoming": wakeupIncomingDecl(),
-		"list":     {description: commandDescriptions["wakeup list"], decl: wakeupListHelpDecl()},
+		"list":     {decl: wakeupListHelpDecl()},
 		"pace":     pace,
 	}
 	return groupDecl{object: "wakeup", verbs: verbs, order: []string{"close", "incoming", "list", "pace", "show"}}

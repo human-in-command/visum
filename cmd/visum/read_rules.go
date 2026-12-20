@@ -31,12 +31,12 @@ func runRule(argv []string, req request, prog0 string, stdout, stderr io.Writer)
 }
 
 func ruleGroupDecl() groupDecl {
-	listOpts := append([]optDecl{{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments, help: "when it matters, repeatable"}},
+	listOpts := append([]optDecl{{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments}},
 		ruleTargetOptions()...)
 	listOpts = append(listOpts,
-		optDecl{flag: "--to-sort", dest: "a_trier", kind: optFlag, help: "only rules waiting to be sorted"}, //nolint:misspell // internal dest name
-		optDecl{flag: "--all", dest: "toutes", kind: optFlag, help: "include removed and ended rules"},      //nolint:misspell // internal dest name
-		optDecl{flag: "--limit", dest: "limite", kind: optInt, help: "maximum rules to show (0: all)"},      //nolint:misspell // internal dest name
+		optDecl{flag: "--to-sort", dest: "a_trier", kind: optFlag}, //nolint:misspell // internal dest name
+		optDecl{flag: "--all", dest: "toutes", kind: optFlag},      //nolint:misspell // internal dest name
+		optDecl{flag: "--limit", dest: "limite", kind: optInt},     //nolint:misspell // internal dest name
 	)
 	verbs := map[string]verbDecl{
 		"add":     ruleAddDecl(),
@@ -51,7 +51,7 @@ func ruleGroupDecl() groupDecl {
 		"remove": ruleRemoveDecl(),
 		"show": {
 			internal: "rule voir", //nolint:misspell // internal command name, translated at the boundary
-			decl:     commandDecl{positionals: []posDecl{{name: "id", required: true, isInt: true, help: "rule id"}}},
+			decl:     commandDecl{positionals: []posDecl{{name: "id", required: true, isInt: true}}},
 			native:   ruleShowVerb,
 		},
 	}

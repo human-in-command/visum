@@ -37,7 +37,7 @@ func checkpointGroupDecl() groupDecl {
 func checkpointCloseDecl() commandDecl {
 	return commandDecl{
 		options: []optDecl{
-			{flag: "--checkpoint", dest: "point", kind: optText, metavar: "HH:MM|current", help: "the checkpoint to close (default: the current one)"},
+			{flag: "--checkpoint", dest: "point", kind: optText},
 		},
 	}
 }

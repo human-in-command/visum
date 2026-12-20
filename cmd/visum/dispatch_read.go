@@ -29,15 +29,11 @@ const (
 
 // optDecl declares one option of a leaf command, by its English flag name.
 type optDecl struct {
-	flag          string   // English flag, e.g. "--limit"
-	dest          string   // internal name, e.g. "limite"
-	kind          optKind  // what the option takes
-	choices       []string // internal values, for the choice kinds
-	required      bool     // the option must stand
-	help          string   // one-line description shown by --help
-	metavar       string   // explicit value placeholder, e.g. "ID..."
-	optionalValue bool     // the value may be omitted, as for --checkpoint
-	variadicValue bool     // the option collects several values, as for --why
+	flag     string   // English flag, e.g. "--limit"
+	dest     string   // internal name, e.g. "limite"
+	kind     optKind  // what the option takes
+	choices  []string // internal values, for the choice kinds
+	required bool     // the option must stand
 	// convert, when set, turns a text value into its internal form at the token, as an argparse `type`
 	// does; its error is the refusal of the parser, cited after the option name.
 	convert func(string) (string, error)
@@ -50,13 +46,16 @@ type posDecl struct {
 	isInt    bool
 	variadic bool     // the last declared slot collects every further token (nargs="*")
 	choices  []string // internal values of a positional with a closed list, cited by name
-	help     string   // one-line description shown by --help
-	metavar  string   // explicit placeholder shown by --help
+}
+
+// declHasMetadata reports whether a declaration carries options or positionals worth rendering
+// natively in --help; without it there is no native answer beyond -h/--help.
+func declHasMetadata(decl commandDecl) bool {
+	return len(decl.options) > 0 || len(decl.positionals) > 0
 }
 
 // commandDecl declares the options and positionals one leaf command accepts.
 type commandDecl struct {
-	description string
 	options     []optDecl
 	positionals []posDecl
 }
@@ -362,11 +361,10 @@ type verbFunc func(native nativeRead, v *leafValues, internal string, wantJSON b
 // verbDecl declares one verb of a group: its internal name, its leaf reading, and its native answer
 // (nil hands the verb to Python; when, when set, gates the native answer on the parsed line).
 type verbDecl struct {
-	internal    string
-	decl        commandDecl
-	native      verbFunc
-	when        func(v *leafValues) bool
-	description string
+	internal string
+	decl     commandDecl
+	native   verbFunc
+	when     func(v *leafValues) bool
 }
 
 // groupDecl declares one object group of the dispatch.
