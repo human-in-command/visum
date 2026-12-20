@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -33,6 +34,98 @@ func (s Secrets) Get(name string) (string, bool, error) {
 
 // Names implements core.SecretStore.
 func (s Secrets) Names() ([]string, error) { return slices.Sorted(maps.Keys(s)), nil }
+
+// Tokens is a token store in memory. It locks nothing between two processes: OnLock stands for what another one did while
+// the lock was awaited.
+type Tokens struct {
+	OnLock func(*Tokens)
+
+	mu      sync.Mutex
+	stored  map[string]core.ConnectorToken
+	seen    []core.ConnectorToken
+	renewed int
+	held    bool
+}
+
+// NewTokens holds the token of one connector.
+func NewTokens(connector string, token core.ConnectorToken) *Tokens {
+	return &Tokens{stored: map[string]core.ConnectorToken{connector: token}, seen: []core.ConnectorToken{token}}
+}
+
+// ReadToken implements core.TokenStore.
+func (s *Tokens) ReadToken(_ context.Context, connector string) (core.ConnectorToken, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	token, found := s.stored[connector]
+	return token, found, nil
+}
+
+// WriteToken implements core.TokenStore.
+func (s *Tokens) WriteToken(_ context.Context, connector string, token core.ConnectorToken) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.stored == nil {
+		s.stored = map[string]core.ConnectorToken{}
+	}
+	s.stored[connector] = token
+	s.seen = append(s.seen, token)
+	s.renewed++
+	return nil
+}
+
+// RefuseToken implements core.TokenStore.
+func (s *Tokens) RefuseToken(_ context.Context, connector string, token core.ConnectorToken, code string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	stored, found := s.stored[connector]
+	if core.IsFinalTokenRefusal(code) && found && stored.RefusedAt == "" && stored.Refresh == token.Refresh {
+		stored.RefusedAt = core.ToUTCISO(Now)
+		s.stored[connector] = stored
+	}
+}
+
+// LockToken implements core.TokenStore.
+func (s *Tokens) LockToken(ctx context.Context, _ string) (func(), error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if s.OnLock != nil {
+		s.OnLock(s)
+	}
+	s.setHeld(true)
+	return func() { s.setHeld(false) }, nil
+}
+
+func (s *Tokens) setHeld(held bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.held = held
+}
+
+// Held reports whether the renewal lock is taken.
+func (s *Tokens) Held() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.held
+}
+
+// Writes is how many tokens were stored.
+func (s *Tokens) Writes() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.renewed
+}
+
+// secrets is every secret the store ever held, to look for them in what the adapter says.
+func (s *Tokens) secrets() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	secrets := []string{}
+	for _, token := range s.seen {
+		secrets = append(secrets, token.Access, token.Refresh)
+	}
+	return secrets
+}
 
 // NoConfig is a configuration that declares nothing.
 type NoConfig struct{}
@@ -67,5 +160,6 @@ func Authorize(action, targetRef string) (core.WriteAuthorization, error) {
 var (
 	_ core.Clock       = Clock{}
 	_ core.SecretStore = Secrets{}
+	_ core.TokenStore  = (*Tokens)(nil)
 	_ core.Config      = NoConfig{}
 )

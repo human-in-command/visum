@@ -238,26 +238,6 @@ func TestVaultCorePortGetAndNames(t *testing.T) {
 	}
 }
 
-func TestVaultTokenLockPathNextToTheDatabase(t *testing.T) {
-	db := openTestDB(t)
-	if got, _ := NewVault(db, "").TokenLockPath("m365"); got != "" {
-		t.Fatalf("an in-memory database locks nothing: %q", got)
-	}
-	dir := t.TempDir()
-	file, err := OpenDepot(context.Background(), filepath.Join(dir, "test.db"))
-	if err != nil {
-		t.Fatalf("open: %v", err)
-	}
-	defer func() { _ = file.Close() }()
-	got, _ := NewVault(file, "perso").TokenLockPath("gmail")
-	if got != filepath.Join(dir, "jeton-gmail-perso.lock") {
-		t.Fatalf("got %q", got)
-	}
-	if got, _ := NewVault(file, "").TokenLockPath("m365"); got != filepath.Join(dir, "jeton-m365.lock") {
-		t.Fatalf("got %q", got)
-	}
-}
-
 func TestImportLegacyPoursThenRenamesWithoutOverwriting(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()

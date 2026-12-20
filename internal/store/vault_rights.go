@@ -8,7 +8,6 @@ package store
 import (
 	"context"
 	"fmt"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -78,21 +77,6 @@ func tokenExpirySeconds(token map[string]any) (float64, bool, error) {
 	}
 }
 
-// shortScopes is the sorted short names of a scope string (`Mail.Read` out of its URL prefix).
-func shortScopes(scopeText string) []string {
-	seen := map[string]bool{}
-	for _, scope := range strings.Fields(scopeText) {
-		parts := strings.Split(scope, "/")
-		seen[parts[len(parts)-1]] = true
-	}
-	out := make([]string, 0, len(seen))
-	for scope := range seen {
-		out = append(out, scope)
-	}
-	sort.Strings(out)
-	return out
-}
-
 // tokenRights is the m365/gmail rights reading (`droits` of their auth modules), picked fields only.
 func (d *DB) tokenRights(ctx context.Context, provider string, now time.Time, tr *core.Translator, loc *time.Location) (ConnectorRights, bool) {
 	rights, _, unreadable := d.tokenRightsForAccount(ctx, provider, "", now, tr, loc)
@@ -117,7 +101,7 @@ func (d *DB) tokenRightsForAccount(ctx context.Context, provider, account string
 		return ConnectorRights{Valid: &valid, Scopes: []string{}, Err: &text}, nil, false
 	}
 	scopeText, _ := token["scope"].(string)
-	rights := ConnectorRights{Scopes: shortScopes(scopeText)}
+	rights := ConnectorRights{Scopes: core.ShortScopes(scopeText)}
 	expiresAt, present, perr := tokenExpirySeconds(token)
 	if perr != nil {
 		r, u := rightsUnreadable(tr, "TypeError")
@@ -129,9 +113,10 @@ func (d *DB) tokenRightsForAccount(ctx context.Context, provider, account string
 	}
 	access, _ := tokenText(token, "access_token")
 	refresh, _ := tokenText(token, "refresh_token")
-	expired := float64(now.Unix()) >= expiresAt-120
+	expired := float64(now.Unix()) >= expiresAt-core.TokenRenewalMargin.Seconds()
 	valid := access != "" && (!expired || refresh != "")
-	if refused := vaultRefusalTextForAccount(tr, token, provider, account, loc); refused != "" {
+	refusedAt, _ := token["refuse_le"].(string)
+	if refused := core.TokenRefusalText(refusedAt, provider, account, loc, tr); refused != "" {
 		text := refused
 		rights.Err = &text
 		valid = false
@@ -148,25 +133,6 @@ func (d *DB) tokenRightsForAccount(ctx context.Context, provider, account string
 	}
 	rights.Valid = &valid
 	return rights, token, false
-}
-
-// vaultRefusalTextForAccount is `coffre.texte_refus` for a vault account: the refusal sentence, or "".
-func vaultRefusalTextForAccount(tr *core.Translator, token map[string]any, provider, account string, loc *time.Location) string {
-	refusedAt, ok := token["refuse_le"].(string)
-	if !ok || refusedAt == "" {
-		return ""
-	}
-	at, err := core.ParseUTC(refusedAt)
-	if err != nil {
-		return ""
-	}
-	target := "--connector " + provider
-	if account != "" {
-		target = "--account " + account
-	}
-	return tr.M("msg.coffre.connection_refused",
-		core.StringParam("le", core.LocalISO(at, loc)),
-		core.StringParam("cible", target))
 }
 
 // appSettings reads the app secret of a provider as upper-case string settings, never a value shown.

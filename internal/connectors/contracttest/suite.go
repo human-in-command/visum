@@ -27,6 +27,9 @@ type Suite struct {
 	// SecretSettings names the settings no error and no log may ever show. Their values must be long enough to be
 	// recognized.
 	SecretSettings []string
+	// Token is the synthetic token of a connector that renews one, nil for the others. It is stored anew for each run,
+	// and neither it nor a token it was renewed into may ever show.
+	Token *core.ConnectorToken
 	// Config is empty by default.
 	Config core.Config
 	Reads  []ReadCase
@@ -90,8 +93,8 @@ func report(t *testing.T, problems []string) {
 	}
 }
 
-// open registers the adapter and opens it as a command does, on this tape.
-func (s Suite) open(tape *Tape) (core.ConnectorRead, error) {
+// open registers the adapter and opens it as a command does, on this tape and with these tokens.
+func (s Suite) open(tape *Tape, tokens *Tokens) (core.ConnectorRead, error) {
 	stored, err := json.Marshal(s.Settings)
 	if err != nil {
 		return nil, fmt.Errorf("encode the settings: %w", err)
@@ -104,16 +107,21 @@ func (s Suite) open(tape *Tape) (core.ConnectorRead, error) {
 	if err := registry.Register(s.Name, s.Factory, nil); err != nil {
 		return nil, err
 	}
-	return registry.Open(s.Name, connectors.Environment{Config: config, Secrets: Secrets{s.Name: string(stored)},
-		Clock: Clock{}, Transport: tape, Sleep: noWait})
+	environment := connectors.Environment{Config: config, Secrets: Secrets{s.Name: string(stored)},
+		Clock: Clock{}, Transport: tape, Sleep: noWait}
+	if s.Token != nil {
+		environment.Tokens = tokens
+	}
+	return registry.Open(s.Name, environment)
 }
 
 // outcome is what one run of an adapter left.
 type outcome struct {
-	value any
-	err   error
-	tape  *Tape
-	log   string
+	value  any
+	err    error
+	tape   *Tape
+	tokens *Tokens
+	log    string
 }
 
 // play opens the adapter on a tape and runs a call, with the standard logger under watch.
@@ -122,8 +130,11 @@ func (s Suite) play(tape *Tape, call func(core.ConnectorRead) (any, error)) outc
 	previous := log.Writer()
 	log.SetOutput(&logged)
 	defer log.SetOutput(previous)
-	out := outcome{tape: tape}
-	connector, err := s.open(tape)
+	out := outcome{tape: tape, tokens: &Tokens{}}
+	if s.Token != nil {
+		out.tokens = NewTokens(s.Name, *s.Token)
+	}
+	connector, err := s.open(tape, out.tokens)
 	if err != nil {
 		out.err = fmt.Errorf("open the connector: %w", err)
 	} else {
@@ -142,7 +153,7 @@ func (s Suite) leaks(out outcome) []string {
 			places["the encoded error"] = string(encoded)
 		}
 	}
-	secrets := out.tape.credentials()
+	secrets := append(out.tape.credentials(), out.tokens.secrets()...)
 	for _, name := range s.SecretSettings {
 		secrets = append(secrets, s.Settings[name])
 	}
