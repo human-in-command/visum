@@ -12,12 +12,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/onnx"
 	"github.com/human-in-command/visum/internal/store"
 )
 
@@ -560,29 +560,24 @@ func welcomeGitTitles(seen, installed string) ([]string, bool) {
 }
 
 // searchLineOf is `ligne_etat`: the semantic-search status line, without a network call or
-// a model load. The installed counts census belongs to the search-state read; here the
-// indexed count of the configured model stands for the census.
+// a model load. Uses the native Go ONNX installation files (zero Python venv).
 func searchLineOf(native nativeRead, tr *core.Translator) string {
-	if runtime.GOOS == "windows" {
+	settings := searchONNXSettings(native.conf)
+	if len(onnx.MissingFiles(settings)) > 0 {
 		return tr.T("msg.services_recherche.status_not_installed")
 	}
-	venv := expandUser(orDefault(native.conf.Opt("recherche", "venv"), "~/.local/share/assistant/venv"))
-	modelsDir := expandUser(orDefault(native.conf.Opt("recherche", "modeles"), "~/.local/share/assistant/modeles"))
-	model := orDefault(strings.TrimSpace(native.conf.Opt("recherche", "modele")), "multilingual-e5-small")
-	settings := store.WorkerSettings{
-		Python:   filepath.Join(venv, "bin", "python"),
-		ModelDir: filepath.Join(modelsDir, model),
-	}
-	if len(store.MissingWorkerFiles(settings)) > 0 {
-		return tr.T("msg.services_recherche.status_not_installed")
-	}
-	indexed, err := native.db.SearchEmbeddingCount(context.Background(), model)
+	state, err := native.db.SearchState(context.Background(), settings.Model, native.rt.loc)
 	if err != nil {
 		return tr.T("msg.services_recherche.status_unreadable", core.StringParam("detail", "Exception")) //nolint:misspell // message parameter names, shared with Python
 	}
+	last := ""
+	if state.LastBatch != nil && state.LastBatch.AtLocal != nil {
+		last = tr.T("msg.services_recherche.status_last_batch", core.StringParam("when", *state.LastBatch.AtLocal))
+	}
 	return tr.T("msg.services_recherche.status",
-		core.IntParam("indexed", indexed), core.IntParam("documents", indexed),
-		core.IntParam("pending", 0), core.StringParam("model", model), core.StringParam("last", ""))
+		core.IntParam("indexed", int64(state.Indexed)), core.IntParam("documents", int64(state.Documents)),
+		core.IntParam("pending", int64(state.Pending)), core.StringParam("model", settings.Model),
+		core.StringParam("last", last))
 }
 
 func orDefault(value, fallback string) string {
