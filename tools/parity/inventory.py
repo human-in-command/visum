@@ -95,9 +95,6 @@ DELEGATED_COMMANDS = {
     ("rule", "attach"),
     ("rule", "confirm"),
     ("rule", "remove"),
-    # follow: writes stay with Python
-    ("follow", "remove"),
-    ("follow", "set"),
     # style: writes stay with Python
     ("style", "import"),
     ("style", "refuse"),
