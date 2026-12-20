@@ -726,6 +726,22 @@ _EPIC_3 = (
     _write("learning-reset-unknown-key-v41_populated",
            ("learning", "reset", "confiance:personne:999"), "v41_populated", 2,
            "native Go (#443): refuse resetting a key that has no tracking row"),
+    # Issue #444 (Epic 3): native Go learning write (`mark-done`).
+    _write("learning-mark-done-success-v41_populated",
+           ("learning", "mark-done"), "v41_populated", 0,
+           "native Go (#444): close a learning pass and put remaining batch signals in cooldown",
+           volatile=("$.data.last_maintenance_local", "$.data.cooldown_until_local")),
+    _write("learning-mark-done-no-cooldown-v41_populated",
+           ("learning", "mark-done", "--no-cooldown"), "v41_populated", 0,
+           "native Go (#444): close a learning pass without setting a cooldown on remaining signals",
+           volatile=("$.data.last_maintenance_local",)),
+    _write("learning-mark-done-custom-cooldown-v41_populated",
+           ("learning", "mark-done", "--cooldown-days", "7"), "v41_populated", 0,
+           "native Go (#444): close a learning pass with a custom cooldown duration",
+           volatile=("$.data.last_maintenance_local", "$.data.cooldown_until_local")),
+    _write("learning-mark-done-negative-cooldown-v41_populated",
+           ("learning", "mark-done", "--cooldown-days", "-1"), "v41_populated", 2,
+           "native Go (#444): refuse a negative --cooldown-days option"),
 )
 
 SCENARIOS = SCENARIOS + _EPIC_3

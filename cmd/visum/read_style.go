@@ -219,10 +219,10 @@ func runLearning(argv []string, req request, prog0 string, stdout, stderr io.Wri
 
 func learningGroupDecl() groupDecl {
 	verbs := map[string]verbDecl{
-		"ignore":    {internal: "apprentissage ignorer", decl: learningIgnoreDecl(), native: learningIgnoreVerb},      //nolint:misspell // internal command name, translated at the boundary
-		"mark-done": {internal: "apprentissage marquer-fait"},                                                         //nolint:misspell // internal command name, translated at the boundary
-		"postpone":  {internal: "apprentissage reporter", decl: learningPostponeDecl(), native: learningPostponeVerb}, //nolint:misspell // internal command name, translated at the boundary
-		"reset":     {internal: "apprentissage reinitialiser", decl: learningResetDecl(), native: learningResetVerb},  //nolint:misspell // internal command name, translated at the boundary
+		"ignore":    {internal: "apprentissage ignorer", decl: learningIgnoreDecl(), native: learningIgnoreVerb},          //nolint:misspell // internal command name, translated at the boundary
+		"mark-done": {internal: "apprentissage marquer-fait", decl: learningMarkDoneDecl(), native: learningMarkDoneVerb}, //nolint:misspell // internal command name, translated at the boundary
+		"postpone":  {internal: "apprentissage reporter", decl: learningPostponeDecl(), native: learningPostponeVerb},     //nolint:misspell // internal command name, translated at the boundary
+		"reset":     {internal: "apprentissage reinitialiser", decl: learningResetDecl(), native: learningResetVerb},      //nolint:misspell // internal command name, translated at the boundary
 		"signals": {
 			internal: "apprentissage signaux", //nolint:misspell // internal command name, translated at the boundary
 			decl: commandDecl{options: []optDecl{
