@@ -121,7 +121,8 @@ class Catalogue:
                 else:
                     metavar = _metavar_of(action)
                     item = {"name": metavar if metavar else action.dest, "help": text}
-                    item["required"] = bool(action.required)
+                    # Not `action.required`: its value for `*` changed between two 3.12 releases.
+                    item["required"] = action.nargs not in ("?", "*")
                     item["variadic"] = action.nargs in ("*", "+")
                     entry["positionals"].append(_prune(item))
             self.commands[key] = _prune(entry)

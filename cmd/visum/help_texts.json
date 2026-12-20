@@ -7190,7 +7190,6 @@
       "key": "arg.recherche.texte"
      },
      "name": "text",
-     "required": true,
      "variadic": true
     }
    ]
