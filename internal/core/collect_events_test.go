@@ -156,14 +156,20 @@ func TestAbsentEventsAndMovedSeries(t *testing.T) {
 
 func TestWrittenRecentlyByUsAndValidateEvent(t *testing.T) {
 	now := "2026-10-16T10:15:00Z"
-	if !WrittenRecentlyByUs("2026-10-16T10:05:00Z", now, 15) {
-		t.Error("10 minutes ago should count as written recently by us")
+	if ok, err := WrittenRecentlyByUs("2026-10-16T10:05:00Z", now, 15); err != nil || !ok {
+		t.Errorf("10 minutes ago should count as written recently by us: ok=%v err=%v", ok, err)
 	}
-	if WrittenRecentlyByUs("2026-10-16T10:00:00Z", now, 15) {
-		t.Error("exactly 15 minutes ago must not count (strict <)")
+	if ok, err := WrittenRecentlyByUs("2026-10-16T10:00:00Z", now, 15); err != nil || ok {
+		t.Errorf("exactly 15 minutes ago must not count (strict <): ok=%v err=%v", ok, err)
 	}
-	if WrittenRecentlyByUs("", now, 15) {
-		t.Error("empty cursor timestamp must return false")
+	if ok, err := WrittenRecentlyByUs("", now, 15); err != nil || ok {
+		t.Errorf("empty cursor timestamp must return (false, nil): ok=%v err=%v", ok, err)
+	}
+	if _, err := WrittenRecentlyByUs("not-a-timestamp", now, 15); err == nil {
+		t.Error("unparseable cursor timestamp must return an error")
+	}
+	if _, err := WrittenRecentlyByUs("2026-10-16T10:05:00Z", "not-a-timestamp", 15); err == nil {
+		t.Error("unparseable current timestamp must return an error")
 	}
 	if ValidateIngestEvent(SourceEvent{Ref: "", Signature: "s1"}) == "" {
 		t.Error("empty Ref must fail validation")
@@ -173,5 +179,26 @@ func TestWrittenRecentlyByUsAndValidateEvent(t *testing.T) {
 	}
 	if got := ValidateIngestEvent(SourceEvent{Ref: "e1", Signature: "s1"}); got != "" {
 		t.Errorf("valid event got %q", got)
+	}
+}
+
+func TestChooseCursorRow(t *testing.T) {
+	rows := []CursorRow{
+		{AccountID: 0, Value: `{"legacy":true}`},
+		{AccountID: 2, Value: ""},
+		{AccountID: 3, Value: `{"other":true}`},
+	}
+	// Present account row with empty value wins over legacy row with content.
+	if got := ChooseCursorRow(rows, 2); got == nil || got.AccountID != 2 || got.Value != "" {
+		t.Fatalf("empty account row must beat legacy row: got %+v", got)
+	}
+	// Absent account falls back to legacy row (0), never another account.
+	if got := ChooseCursorRow(rows, 9); got == nil || got.AccountID != 0 {
+		t.Fatalf("absent account must fall back to legacy row 0: got %+v", got)
+	}
+	// Without legacy row, absent account returns nil (never another account's row).
+	noLegacy := []CursorRow{{AccountID: 3, Value: `{"other":true}`}}
+	if got := ChooseCursorRow(noLegacy, 9); got != nil {
+		t.Fatalf("must never return another account's cursor row: got %+v", got)
 	}
 }

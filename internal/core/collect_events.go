@@ -6,6 +6,7 @@
 package core
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 	"time"
@@ -217,20 +218,50 @@ func MovedSeries(missing, known []StoredEventForAbsence, events []SourceEvent,
 }
 
 // WrittenRecentlyByUs reports whether a cursor timestamp of our own calendar write on an event is
-// strictly less than minutes old at nowISO (`_ecrit_par_nous`).
-func WrittenRecentlyByUs(writtenAtISO, nowISO string, minutes int) bool {
+// strictly less than minutes old at nowISO (`_ecrit_par_nous`). An empty cursor timestamp returns
+// (false, nil); an unparseable timestamp returns an error so the caller never mistakes an unreadable
+// self-write for someone else's change.
+func WrittenRecentlyByUs(writtenAtISO, nowISO string, minutes int) (bool, error) {
 	if strings.TrimSpace(writtenAtISO) == "" {
-		return false
+		return false, nil
 	}
 	if minutes <= 0 {
 		minutes = EventWrittenByUsMinutes
 	}
-	now, errN := ParseUTC(nowISO)
-	written, errW := ParseUTC(writtenAtISO)
-	if errN != nil || errW != nil {
-		return false
+	now, err := ParseUTC(nowISO)
+	if err != nil {
+		return false, fmt.Errorf("parse current time for self-write check: %w", err)
 	}
-	return now.Sub(written) < time.Duration(minutes)*time.Minute
+	written, err := ParseUTC(writtenAtISO)
+	if err != nil {
+		return false, fmt.Errorf("parse self-write cursor timestamp: %w", err)
+	}
+	return now.Sub(written) < time.Duration(minutes)*time.Minute, nil
+}
+
+// CursorRow is one stored `curseur` row for a system (AccountID 0 is the shared/legacy row).
+type CursorRow struct {
+	AccountID int64
+	Value     string
+	UpdatedAt string
+}
+
+// ChooseCursorRow selects the `etat` cursor row for accountID (`choisir_ligne_curseurs`, visum#1):
+// the account's own row whenever present (even with an empty value), else the legacy row
+// (AccountID == 0), else nil. Never returns another account's row.
+func ChooseCursorRow(rows []CursorRow, accountID int64) *CursorRow {
+	var legacy *CursorRow
+	for i := range rows {
+		if rows[i].AccountID == accountID {
+			cp := rows[i]
+			return &cp
+		}
+		if rows[i].AccountID == 0 {
+			cp := rows[i]
+			legacy = &cp
+		}
+	}
+	return legacy
 }
 
 // ValidateIngestEvent checks that a collected calendar event carries the required structural fields.

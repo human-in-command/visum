@@ -148,7 +148,9 @@ type SourceReaction struct {
 	FromOwner bool
 }
 
-// SourceReactions is every reaction of one message, read again: an empty list says they were taken away.
+// SourceReactions is every reaction of one message, read again: an empty Reactions slice says they
+// were taken away. When a chat is re-read and yields zero messages, the adapter must still emit an
+// entry with ChannelRef set and an empty MessageRef so the chat's reaction reread cursor advances.
 type SourceReactions struct {
 	ChannelRef string
 	MessageRef string

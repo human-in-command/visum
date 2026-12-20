@@ -99,26 +99,23 @@ func loadReactionChatCandidatesOnConn(ctx context.Context, c *sql.Conn, system s
 func loadReportedReactionLimitsOnConn(ctx context.Context, c *sql.Conn,
 	system string, accountID int64) (map[string]bool, error) {
 	rows, err := rowMap(ctx, c,
-		"SELECT compte_id, valeur FROM curseur WHERE systeme=? AND cle='etat'", system)
+		"SELECT compte_id, valeur, maj_le FROM curseur WHERE systeme=? AND cle='etat'", system)
 	if err != nil {
 		return nil, err
 	}
-	var raw string
-	var fallback string
+	cursorRows := make([]core.CursorRow, 0, len(rows))
 	for _, r := range rows {
-		cid := mustInt(r, "compte_id")
-		if cid == accountID {
-			raw = rowString(r, "valeur")
-			break
-		}
-		if cid == 0 {
-			fallback = rowString(r, "valeur")
-		}
+		cursorRows = append(cursorRows, core.CursorRow{
+			AccountID: rowIntValue(r, "compte_id"),
+			Value:     rowString(r, "valeur"),
+			UpdatedAt: rowString(r, "maj_le"),
+		})
 	}
-	if raw == "" {
-		raw = fallback
+	chosen := core.ChooseCursorRow(cursorRows, accountID)
+	if chosen == nil {
+		return map[string]bool{}, nil
 	}
-	return parseReportedLimitsJSON(raw), nil
+	return parseReportedLimitsJSON(chosen.Value), nil
 }
 
 func parseReportedLimitsJSON(raw string) map[string]bool {

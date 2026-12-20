@@ -128,7 +128,11 @@ func (b *ingestBatch) ingestOneEvent(ctx context.Context, c *sql.Conn, ev core.S
 	if err := b.upsertEventRow(ctx, c, row, ev, pid, canalAgID, accountID, spaceID); err != nil {
 		return "", err
 	}
-	if b.shouldStaySilentOnEvent(ctx, c, ev, change) {
+	silent, err := b.shouldStaySilentOnEvent(ctx, c, ev, change)
+	if err != nil {
+		return "", err
+	}
+	if silent {
 		return change, nil
 	}
 	return change, b.maybeEmitEventMessage(ctx, c, ev, before, change, pid, accountID, wakeups)
@@ -304,25 +308,28 @@ func (b *ingestBatch) writeAgendaFieldsOnConn(ctx context.Context, c *sql.Conn, 
 }
 
 func (b *ingestBatch) shouldStaySilentOnEvent(ctx context.Context, c *sql.Conn,
-	ev core.SourceEvent, change string) bool {
+	ev core.SourceEvent, change string) (bool, error) {
 	if b.initialSections["agenda"] || change == core.EventUnchanged {
-		return true
+		return true, nil
 	}
 	if ev.OwnerOrganizes || core.IsBlockSubject(ev.Subject) {
-		return true
+		return true, nil
 	}
 	if ev.End != "" && ev.End < b.now {
-		return true
+		return true, nil
 	}
 	return writtenByUsOnConn(ctx, c, ev.Ref, b.now)
 }
 
-func writtenByUsOnConn(ctx context.Context, c *sql.Conn, ref, nowISO string) bool {
+func writtenByUsOnConn(ctx context.Context, c *sql.Conn, ref, nowISO string) (bool, error) {
 	row, err := oneRow(ctx, c,
 		"SELECT valeur FROM curseur WHERE systeme='agenda' AND compte_id=0 AND cle=?",
 		"ecrit:"+ref)
-	if err != nil || row == nil {
-		return false
+	if err != nil {
+		return false, fmt.Errorf("read self-write cursor for %s: %w", ref, err)
+	}
+	if row == nil {
+		return false, nil
 	}
 	return core.WrittenRecentlyByUs(rowString(row, "valeur"), nowISO, core.EventWrittenByUsMinutes)
 }
