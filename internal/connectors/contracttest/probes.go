@@ -46,6 +46,9 @@ func (s Suite) declarationProblems() []string {
 			problems = append(problems, fmt.Sprintf("the synthetic value of %s is too short to be looked for", name))
 		}
 	}
+	if s.Token != nil && (len(s.Token.Access) < minSecretLength || len(s.Token.Refresh) < minSecretLength) {
+		problems = append(problems, "the synthetic token is too short to be looked for")
+	}
 	out := s.play(NewTape(), func(connector core.ConnectorRead) (any, error) { return connector.Capabilities(), nil })
 	if out.err != nil {
 		return append(problems, out.err.Error())
