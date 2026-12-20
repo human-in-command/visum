@@ -161,6 +161,20 @@ func (d *DB) LinkSearch(ctx context.Context, system, value string, connectorName
 				})
 			}
 		}
+		// a complement block stands as soon as it applies, even empty: `lien_chercher` sets the key
+		// (`complements.setdefault(...)`), and the router must tell an empty block from an absent one
+		linkedCase := false
+		for _, link := range raw {
+			if link.table == "dossier" {
+				linkedCase = true
+			}
+		}
+		if linkedCase && result.Messages == nil {
+			result.Messages = []LinkMessageLine{}
+		}
+		if (linkedCase || system == "tracker" || hasTicket) && result.Log == nil {
+			result.Log = []LinkLogLine{}
+		}
 		return nil
 	})
 	if err != nil {

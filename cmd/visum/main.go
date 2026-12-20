@@ -212,6 +212,12 @@ func runArgs(argv []string, prog0 string, stdout, stderr io.Writer) int {
 			return runLearning(argv, r, prog0, stdout, stderr)
 		case "person":
 			return runPerson(argv, r, prog0, stdout, stderr)
+		case "note":
+			return runNote(argv, r, prog0, stdout, stderr)
+		case "log":
+			return runLog(argv, r, prog0, stdout, stderr)
+		case "link":
+			return runLink(argv, r, prog0, stdout, stderr)
 		case "topic":
 			return runTopic(argv, r, prog0, stdout, stderr)
 		case "case":

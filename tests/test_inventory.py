@@ -73,6 +73,36 @@ class TestInventory(unittest.TestCase):
         self.assertEqual(c["nom_en"], "wakeup pace set")
         self.assertTrue(c["go_native"], c["nom_en"])
 
+        c = _entry(self.data, "note lister")
+        self.assertIsNotNone(c)
+        self.assertEqual(c["nom_en"], "note list")
+        self.assertTrue(c["go_native"], c["nom_en"])
+
+        c = _entry(self.data, "note ajouter")
+        self.assertIsNotNone(c)
+        self.assertEqual(c["nom_en"], "note add")
+        self.assertFalse(c["go_native"], c["nom_en"])
+
+        c = _entry(self.data, "note retirer")
+        self.assertIsNotNone(c)
+        self.assertEqual(c["nom_en"], "note remove")
+        self.assertFalse(c["go_native"], c["nom_en"])
+
+        c = _entry(self.data, "journal lister")
+        self.assertIsNotNone(c)
+        self.assertEqual(c["nom_en"], "log list")
+        self.assertTrue(c["go_native"], c["nom_en"])
+
+        c = _entry(self.data, "journal ajouter")
+        self.assertIsNotNone(c)
+        self.assertEqual(c["nom_en"], "log add")
+        self.assertFalse(c["go_native"], c["nom_en"])
+
+        c = _entry(self.data, "lien chercher")
+        self.assertIsNotNone(c)
+        self.assertEqual(c["nom_en"], "link search")
+        self.assertTrue(c["go_native"], c["nom_en"])
+
     def test_known_native_objects_are_native(self):
         native_objects = inventory.go_native_objects()
         for objet in ("setting", "demo", "state", "wakeup", "welcome", "person", "backup",
@@ -81,7 +111,7 @@ class TestInventory(unittest.TestCase):
 
     def test_known_delegated_objects_are_not_native(self):
         native_objects = inventory.go_native_objects()
-        for objet in ("collect", "send", "note", "journal", "reading", "link", "attachment",
+        for objet in ("collect", "send", "journal", "reading", "attachment",
                       "propose", "react", "watch"):
             self.assertNotIn(objet, native_objects, objet)
 

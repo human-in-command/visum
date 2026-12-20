@@ -97,6 +97,11 @@ DELEGATED_COMMANDS = {
     ("delivery", "resolve"),
     # register: note is a write
     ("register", "note"),
+    # note: writes stay with Python
+    ("note", "add"),
+    ("note", "remove"),
+    # log: writes stay with Python
+    ("log", "add"),
     # repo: complete/qualify are writes
     ("repo", "complete"),
     ("repo", "qualify"),
