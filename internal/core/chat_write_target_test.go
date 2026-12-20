@@ -29,6 +29,9 @@ func TestNewChatRefs(t *testing.T) {
 	if ids, ok := PeopleOfNewGroupRef("chat-groupe-nouveau:2,9"); !slices.Equal(ids, []int64{2, 9}) || !ok {
 		t.Errorf("people %v, %v", ids, ok)
 	}
+	if !IsNewChatRef("chat-nouveau:12") || !IsNewChatRef("chat-groupe-nouveau:2,9") {
+		t.Error("new chat references should be recognized by IsNewChatRef")
+	}
 	for _, ref := range []string{
 		"", "19:abc@thread.v2", "chat-nouveau:", "chat-nouveau:0", "chat-nouveau:-1", "chat-nouveau:12\n", " chat-nouveau:12", "chat-nouveau:1 2",
 		"chat-nouveau:\u0661\u0662", "chat-nouveau:9223372036854775808", "chat-nouveau:2,9", "chat-nouveau:012", "chat-groupe-nouveau:2,2",
@@ -40,6 +43,9 @@ func TestNewChatRefs(t *testing.T) {
 		}
 		if ids, ok := PeopleOfNewGroupRef(ref); ok || ids != nil {
 			t.Errorf("%q is the people %v", ref, ids)
+		}
+		if IsNewChatRef(ref) {
+			t.Errorf("%q is not a new chat reference", ref)
 		}
 		if NewConversationMembers(ref, true).NewConversation {
 			t.Errorf("%q opens a conversation", ref)

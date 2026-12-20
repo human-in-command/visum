@@ -279,6 +279,13 @@ func TestCancelConflictAndRace(t *testing.T) {
 	if !strings.Contains(ConfirmedNext("PF-7", tr), "--preflight PF-7") {
 		t.Error("the next step does not name the pre-flight")
 	}
+	msgID := int64(42)
+	if next := ConfirmedReactionNext(&msgID, "PF-3", tr); !strings.Contains(next, "react --message 42") || !strings.Contains(next, "--preflight PF-3") {
+		t.Errorf("reaction next step: %q", next)
+	}
+	if next := ConfirmedReactionNext(nil, "PF-3", tr); !strings.Contains(next, "react --message None") {
+		t.Errorf("reaction next step without message id: %q", next)
+	}
 }
 
 func TestConfirmsNativelyMessage(t *testing.T) {
@@ -291,7 +298,9 @@ func TestConfirmsNativelyMessage(t *testing.T) {
 	}{
 		{"a message on a chat Go reads", func(*ConfirmFacts) {}, true},
 		{"a source Python answers for", func(f *ConfirmFacts) { f.SourceNative = false }, false},
-		{"a group chat", func(f *ConfirmFacts) { f.ChannelType = "chat_groupe" }, false},
+		{"a group chat", func(f *ConfirmFacts) { f.ChannelType = ChannelTypeGroupChat }, true},
+		{"a team channel", func(f *ConfirmFacts) { f.ChannelType = ChannelTypeTeam }, false},
+		{"a notes channel", func(f *ConfirmFacts) { f.ChannelType = ChannelNotes }, false},
 		{"a mail conversation", func(f *ConfirmFacts) { f.ChannelType = ChannelMail }, false},
 		{"a channel not in the database", func(f *ConfirmFacts) { f.ChannelType = "" }, false},
 		{"an image", func(f *ConfirmFacts) { f.Images = true }, false},
@@ -302,6 +311,33 @@ func TestConfirmsNativelyMessage(t *testing.T) {
 		{"a disclaimer in plain ASCII", func(f *ConfirmFacts) { f.Text = "Je suis un assistant." }, true},
 		{"a boundary that depends on the reading of a letter", func(f *ConfirmFacts) { f.Text = "modèle de langageé" }, false},
 		{"a text that is no UTF-8", func(f *ConfirmFacts) { f.Text = "a\xff" }, false},
+	} {
+		facts := good
+		c.change(&facts)
+		if got := ConfirmsNatively(facts); got != c.want {
+			t.Errorf("%s: native %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestConfirmsNativelyReaction(t *testing.T) {
+	good := ConfirmFacts{Action: PreflightActionReaction, ChannelType: ChannelTypeChat1a1, Text: "like",
+		Readable: true, SourceNative: true, ReactionNative: true}
+	for _, c := range []struct {
+		name   string
+		change func(*ConfirmFacts)
+		want   bool
+	}{
+		{"a reaction on a 1:1 chat Go reads", func(*ConfirmFacts) {}, true},
+		{"a reaction on a group chat Go reads", func(f *ConfirmFacts) { f.ChannelType = ChannelTypeGroupChat }, true},
+		{"a reaction on notes", func(f *ConfirmFacts) { f.ChannelType = ChannelNotes }, true},
+		{"a reaction on a team channel", func(f *ConfirmFacts) { f.ChannelType = ChannelTypeTeam }, false},
+		{"a reaction on a mail conversation", func(f *ConfirmFacts) { f.ChannelType = ChannelMail }, false},
+		{"a reaction whose active connector is Python's", func(f *ConfirmFacts) { f.ReactionNative = false }, false},
+		{"a reaction whose channel source is Python's", func(f *ConfirmFacts) { f.SourceNative = false }, false},
+		{"a reaction from a file", func(f *ConfirmFacts) { f.FromFile = true }, false},
+		{"a reaction with non-UTF-8 text", func(f *ConfirmFacts) { f.Text = "\xff" }, false},
+		{"a reaction with unreadable context", func(f *ConfirmFacts) { f.Readable = false }, false},
 	} {
 		facts := good
 		c.change(&facts)
