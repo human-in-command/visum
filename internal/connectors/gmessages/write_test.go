@@ -14,52 +14,48 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-func TestGMessagesWriteContract(t *testing.T) {
-	contracttest.Run(t, contracttest.Suite{
-		Name:           Name,
-		Factory:        Open,
-		Settings:       baseSettings(),
-		SecretSettings: []string{"GMESSAGES_TOKEN"},
-		Writes: []contracttest.WriteCase{
-			{
-				Name:      "send chat",
-				Action:    core.PreflightActionMessage,
-				TargetRef: "gm:" + testNadiaConv,
-				Tape:      contracttest.LoadExchanges(t, recorded, "testdata/send_chat.json"),
-				Call: func(ctx context.Context, c core.ConnectorRead, auth core.WriteAuthorization) (any, error) {
-					return c.(core.ConnectorWrite).SendChat(ctx, auth, core.ChatMessageWrite{
-						ChatRef: "gm:" + testNadiaConv, Body: "Hello there",
-					})
-				},
-				Check: func(t *testing.T, receipt any) {
-					got := receipt.(core.WriteReceipt)
-					if got.MessageRef != "gm:msg-ok-1" || got.Status != http.StatusOK {
-						t.Fatalf("unexpected SendChat receipt: %+v", got)
-					}
-				},
+// gmessagesWriteCases are the write half of the contract suite, run with the reads by TestGMessagesContract.
+func gmessagesWriteCases(t *testing.T) []contracttest.WriteCase {
+	t.Helper()
+	return []contracttest.WriteCase{
+		{
+			Name:      "send chat",
+			Action:    core.PreflightActionMessage,
+			TargetRef: "gm:" + testNadiaConv,
+			Tape:      contracttest.LoadExchanges(t, recorded, "testdata/send_chat.json"),
+			Call: func(ctx context.Context, c core.ConnectorRead, auth core.WriteAuthorization) (any, error) {
+				return c.(core.ConnectorWrite).SendChat(ctx, auth, core.ChatMessageWrite{
+					ChatRef: "gm:" + testNadiaConv, Body: "Hello there",
+				})
 			},
-			{
-				Name:      "open chat",
-				Action:    core.PreflightActionMessage,
-				TargetRef: "chat-nouveau:7",
-				Tape:      contracttest.LoadExchanges(t, recorded, "testdata/open_chat.json"),
-				Call: func(ctx context.Context, c core.ConnectorRead, auth core.WriteAuthorization) (any, error) {
-					return c.(core.ConnectorChatOpener).OpenChat(ctx, auth, core.NewChatWrite{
-						TargetRef:  "chat-nouveau:7",
-						Recipients: []core.ChatTarget{{Name: "Nadia Essai", Phone: testNadiaTel, By: "telephone"}},
-						Body:       "First hello",
-					})
-				},
-				Check: func(t *testing.T, receipt any) {
-					got := receipt.(core.NewChatReceipt)
-					if got.ChatRef != "gm:"+testNadiaConv || got.MessageRef != "gm:msg-open-1" || len(got.Members) != 2 ||
-						got.Members[1].Phone != testNadiaTel || got.Members[1].Name != "Nadia Essai" {
-						t.Fatalf("unexpected OpenChat receipt: %+v", got)
-					}
-				},
+			Check: func(t *testing.T, receipt any) {
+				got := receipt.(core.WriteReceipt)
+				if got.MessageRef != "gm:msg-ok-1" || got.Status != http.StatusOK {
+					t.Fatalf("unexpected SendChat receipt: %+v", got)
+				}
 			},
 		},
-	})
+		{
+			Name:      "open chat",
+			Action:    core.PreflightActionMessage,
+			TargetRef: "chat-nouveau:7",
+			Tape:      contracttest.LoadExchanges(t, recorded, "testdata/open_chat.json"),
+			Call: func(ctx context.Context, c core.ConnectorRead, auth core.WriteAuthorization) (any, error) {
+				return c.(core.ConnectorChatOpener).OpenChat(ctx, auth, core.NewChatWrite{
+					TargetRef:  "chat-nouveau:7",
+					Recipients: []core.ChatTarget{{Name: "Nadia Essai", Phone: testNadiaTel, By: "telephone"}},
+					Body:       "First hello",
+				})
+			},
+			Check: func(t *testing.T, receipt any) {
+				got := receipt.(core.NewChatReceipt)
+				if got.ChatRef != "gm:"+testNadiaConv || got.MessageRef != "gm:msg-open-1" || len(got.Members) != 2 ||
+					got.Members[1].Phone != testNadiaTel || got.Members[1].Name != "Nadia Essai" {
+					t.Fatalf("unexpected OpenChat receipt: %+v", got)
+				}
+			},
+		},
+	}
 }
 
 type sendReply struct {

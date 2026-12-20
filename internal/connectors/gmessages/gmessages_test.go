@@ -99,12 +99,13 @@ func (mapConfig) Bool(_, _ string) (bool, bool)    { return false, false }
 func (mapConfig) Int(_, _ string) (int, bool)      { return 0, false }
 func (mapConfig) Section(string) map[string]string { return map[string]string{} }
 
-func TestGMessagesReadContract(t *testing.T) {
+func TestGMessagesContract(t *testing.T) {
 	contracttest.Run(t, contracttest.Suite{
 		Name:           Name,
 		Factory:        Open,
 		Settings:       baseSettings(),
 		SecretSettings: []string{"GMESSAGES_TOKEN"},
+		Writes:         gmessagesWriteCases(t),
 		Reads: []contracttest.ReadCase{
 			{
 				Name: "rights",
