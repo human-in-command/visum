@@ -421,7 +421,7 @@ def _populated_rows(w):
     w("rule_target", rule_id=removed, canal_type="chat_1a1")
 
     w("wake_pace", axe="conversation", canal_id=team, minutes=30, raison="the team is busy this afternoon",
-      par="assistant", fin_le=at(hours=2))
+      par="assistant", fin_le="2099-01-01T12:00:00Z")     # the CLI reads the real clock: this pace stays in force
     w("wake_pace", axe="account", compte_id=gmail, minutes=120, raison="personal account, low priority",
       par="assistant", fin_le=at(days=-1), arrete_le=at(days=-1))
 
