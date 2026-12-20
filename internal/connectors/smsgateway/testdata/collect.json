@@ -1,0 +1,49 @@
+[
+  {
+    "method": "GET",
+    "url": "https://sms-gateway.example.test/inbox?limit=50&offset=0&includeAttachments=true",
+    "status": 200,
+    "json": [
+      {
+        "id": "sms-1",
+        "type": "SMS",
+        "sender": "+33639980203",
+        "recipient": "+33639980102",
+        "contentPreview": "Hello, meeting tomorrow.",
+        "createdAt": "2026-12-10T09:30:00+01:00",
+        "isEncrypted": false,
+        "simNumber": 1,
+        "attachments": []
+      },
+      {
+        "id": "sms-2",
+        "type": "MMS",
+        "sender": "+12025550103",
+        "recipient": "+33639980102",
+        "contentPreview": "A picture",
+        "createdAt": "2026-12-10T10:00:00+01:00",
+        "isEncrypted": false,
+        "simNumber": 1,
+        "attachments": [
+          {
+            "partId": 7,
+            "contentType": "image/jpeg",
+            "name": "photo.jpg",
+            "size": 4
+          }
+        ]
+      },
+      {
+        "id": "sms-3",
+        "type": "SMS",
+        "sender": "INFO-EXAMPLE",
+        "recipient": "+33639980102",
+        "contentPreview": "Promo code inside.",
+        "createdAt": "2026-12-10T11:00:00+01:00",
+        "isEncrypted": false,
+        "simNumber": 2,
+        "attachments": []
+      }
+    ]
+  }
+]

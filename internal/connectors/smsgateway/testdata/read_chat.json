@@ -1,0 +1,27 @@
+[
+  {
+    "method": "GET",
+    "url": "https://sms-gateway.example.test/inbox?limit=100&offset=0&includeAttachments=true&from=2026-12-10T08%3A00%3A00Z",
+    "status": 200,
+    "json": [
+      {
+        "id": "sms-1",
+        "type": "SMS",
+        "sender": "+33639980203",
+        "recipient": "+33639980102",
+        "contentPreview": "Hello, meeting tomorrow.",
+        "createdAt": "2026-12-10T08:30:00Z",
+        "attachments": []
+      },
+      {
+        "id": "sms-2",
+        "type": "SMS",
+        "sender": "+12025550103",
+        "recipient": "+33639980102",
+        "contentPreview": "Other contact.",
+        "createdAt": "2026-12-10T09:00:00Z",
+        "attachments": []
+      }
+    ]
+  }
+]
