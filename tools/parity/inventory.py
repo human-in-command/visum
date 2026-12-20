@@ -87,9 +87,10 @@ DELEGATED_COMMANDS = {
     ("style", "validate"),
     # delivery: resolve is a write
     ("delivery", "resolve"),
-    # repo: complete/qualify are writes
+    # register: note is a write
+    ("register", "note"),
+    # repo: complete is a write (PR 2), qualify is native Go (#451 PR 1)
     ("repo", "complete"),
-    ("repo", "qualify"),
 }
 
 # Delegated commands ported piece by piece: Go serves some of their cases and hands the others to
