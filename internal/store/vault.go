@@ -39,11 +39,6 @@ var AppKeys = func() map[string][]string {
 	return out
 }()
 
-// definitiveRefusals are the OAuth errors only the owner's login gets out of: a renewal they refused
-// for good is recorded, so the state of the connection tells it without a call
-// (coffre.REFUS_DEFINITIFS).
-var definitiveRefusals = []string{"invalid_grant", "interaction_required"}
-
 // ErrVaultUnknownKey refuses a provider or a nature the vault does not know: the secret names are a
 // closed list, and the refusal names the provider and the nature only, never a value.
 var ErrVaultUnknownKey = errors.New("unknown vault provider or nature")
@@ -320,7 +315,7 @@ func (v *Vault) MergeApp(ctx context.Context, provider string, values map[string
 // or when the stored token is not the one that was refused. The failure that brought the caller here
 // is never hidden: this method answers no error for the same reason the Python one swallows its own.
 func (v *Vault) RecordRefusal(ctx context.Context, provider string, token map[string]any, errCode string) {
-	if !containsString(definitiveRefusals, errCode) {
+	if !core.IsFinalTokenRefusal(errCode) {
 		return
 	}
 	stored, err := v.Read(ctx, provider, "jeton")
@@ -334,15 +329,19 @@ func (v *Vault) RecordRefusal(ctx context.Context, provider string, token map[st
 		return
 	}
 	stored["refuse_le"] = v.db.nowISO()
-	_ = v.Write(ctx, provider, "jeton", stored, "refusal")
+	_ = v.Write(ctx, provider, "jeton", stored, "refus")
 }
 
 // TokenLockPath is the renewal lock of a provider's token, next to the database file
 // (coffre.chemin_verrou): "" when the database lives in memory, where no lock is needed. The file
-// name is the one of the Python implementation: both share the same database, so they share the
-// same lock and never renew one token in parallel.
-func (v *Vault) TokenLockPath(provider string) (string, error) {
-	base := v.db.Path()
+// name is the one of the Python implementation, and its folder is the one of the file SQLite names,
+// as there: behind a symbolic link both still share the same lock and never renew one token in
+// parallel.
+func (v *Vault) TokenLockPath(ctx context.Context, provider string) (string, error) {
+	base, err := v.db.DatabaseListPath(ctx)
+	if err != nil {
+		return "", fmt.Errorf("find the folder of the %s token lock: %w", provider, err)
+	}
 	if base == "" {
 		return "", nil
 	}

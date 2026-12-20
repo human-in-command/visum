@@ -1,0 +1,17 @@
+[
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me/things?$top=2",
+    "status": 200,
+    "json": {
+      "value": [{"id": "a"}, {"id": "b"}],
+      "@odata.nextLink": "https://graph.microsoft.com/v1.0/me/things?$top=2&$skiptoken=2"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me/things?$top=2&$skiptoken=2",
+    "status": 200,
+    "json": {"value": [{"id": "c"}]}
+  }
+]
