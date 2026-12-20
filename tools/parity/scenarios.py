@@ -629,8 +629,10 @@ _EPIC_3 = (
     Scenario("attachment-read-demo-refused", 3, True, ("--json", "attachment", "read", "1"),
              fixture="demo", check_db_schema=True, expect_exit=4,
              seed=("INSERT INTO piece (message_id, ref_piece, nom, type, taille, genre) VALUES "
-                   "(1, 'demo-piece-001', 'notes.txt', 'text/plain', 64, 'fichier')",),
-             note="native Go (#469): the trial database refuses the download of any file"),
+                   "((SELECT m.id FROM message m JOIN canal c ON c.id=m.canal_id "
+                   "WHERE c.type='conversation_mail' ORDER BY m.id LIMIT 1), "
+                   "'demo-piece-001', 'notes.txt', 'text/plain', 64, 'fichier')",),
+             note="native Go (#469): the trial database refuses the download of any mail file"),
     # Issue #455: native Go `delivery resolve`. A send confirmed as gone is completed and closes the burst it covers; a send
     # that did not go out frees its pre-flight and is deleted. The effects are read back by a command after the resolution.
     _resolve("delivery-resolve-sent-v41_populated",
