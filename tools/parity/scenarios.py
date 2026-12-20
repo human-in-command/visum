@@ -356,7 +356,44 @@ def _write(sid, argv, fixture, exit_code, note, volatile=(), schema=True):
                     volatile_paths=volatile, expect_exit=exit_code, note=note)
 
 
+def _write_with_inferred_rule(sid, argv, exit_code, note, volatile=()):
+    # `rule add` without approval leaves an inferred rule (id 3 on `v41_populated`): the setup is Python for both sides.
+    return Scenario(sid, 3, True, ("--json",) + argv, fixture="v41_populated", check_db_schema=True,
+                    volatile_paths=volatile, expect_exit=exit_code, note=note,
+                    setup=(("--json", "rule", "add", "Fixture rule to confirm.", "--moment", "writing"),))
+
+
 _EPIC_3 = (
+    # Issue #439: `rule remove` and `rule confirm` native Go writes.
+    _write("rule-remove-stated-v41_populated", ("rule", "remove", "1", "--approval", "oral, fixture", "--reason", "obsolete"),
+           "v41_populated", 0, "native Go (#439): removing a rule the owner stated, on their approval, journaled"),
+    _write("rule-remove-stated-no-approval-v41_populated", ("rule", "remove", "1"), "v41_populated", 3,
+           "native Go (#439): a rule the owner stated is not removed without their approval, nothing written"),
+    _write("rule-remove-stated-blank-approval-v41_populated", ("rule", "remove", "1", "--approval", " "),
+           "v41_populated", 3, "native Go (#439): a blank approval is refused (approval_missing)"),
+    _write("rule-remove-unknown-v41_populated", ("rule", "remove", "99", "--approval", "oral, fixture"),
+           "v41_populated", 5, "native Go (#439): an unknown rule is refused (not_found)"),
+    _write("rule-remove-already-removed-v41_populated", ("rule", "remove", "2"), "v41_populated", 6,
+           "native Go (#439): a rule already removed is refused (state_conflict)"),
+    _write_with_inferred_rule("rule-remove-inferred-no-approval-v41_populated", ("rule", "remove", "3"), 0,
+                              "native Go (#439): an inferred rule goes without approval, the reason defaults to a dash"),
+    _write_with_inferred_rule("rule-remove-inferred-blank-approval-v41_populated",
+                              ("rule", "remove", "3", "--approval", " "), 3,
+                              "native Go (#439): a blank approval is refused even when none was required"),
+    _write_with_inferred_rule("rule-confirm-v41_populated", ("rule", "confirm", "3", "--approval", "oral, fixture"), 0,
+                              "native Go (#439): the owner confirms an inferred rule, which becomes one they stated",
+                              ("$.data.rule.stated_at",)),
+    _write_with_inferred_rule("rule-confirm-blank-approval-v41_populated",
+                              ("rule", "confirm", "3", "--approval", " "), 3,
+                              "native Go (#439): a blank approval is refused (approval_missing), nothing written"),
+    _write("rule-confirm-no-approval-v41_populated", ("rule", "confirm", "3"), "v41_populated", 2,
+           "native Go (#439): the approval is required by the parser", schema=False),
+    _write("rule-confirm-already-stated-v41_populated", ("rule", "confirm", "1", "--approval", "oral, fixture"),
+           "v41_populated", 6, "native Go (#439): a rule the owner already stated is refused (state_conflict)"),
+    _write("rule-confirm-removed-v41_populated", ("rule", "confirm", "2", "--approval", "oral, fixture"),
+           "v41_populated", 6, "native Go (#439): a removed rule is refused (state_conflict)"),
+    _write("rule-confirm-unknown-v41_populated", ("rule", "confirm", "99", "--approval", "oral, fixture"),
+           "v41_populated", 5, "native Go (#439): an unknown rule is refused (not_found)"),
     _write("approval-verify-no-bridge-fresh", ("approval", "verify", "3", "4"), "fresh", 3,
            "native Go (#408): without a control bridge a thread reference is refused (approval_outside_mode)"),
     _write("mandate-set-declared-fresh",

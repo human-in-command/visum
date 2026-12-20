@@ -34,7 +34,7 @@ func ruleGroupDecl() groupDecl {
 	verbs := map[string]verbDecl{
 		"add":     {internal: "rule ajouter"},   //nolint:misspell // internal command name, translated at the boundary
 		"attach":  {internal: "rule rattacher"}, //nolint:misspell // internal command name, translated at the boundary
-		"confirm": {internal: "rule confirmer"}, //nolint:misspell // internal command name, translated at the boundary
+		"confirm": ruleConfirmDecl(),
 		"list": {
 			internal: "rule lister", //nolint:misspell // internal command name, translated at the boundary
 			decl: commandDecl{options: []optDecl{
@@ -53,7 +53,7 @@ func ruleGroupDecl() groupDecl {
 			native: ruleListVerb,
 			when:   func(v *leafValues) bool { return !v.has("compte") && !v.has("espace") }, //nolint:misspell // internal dest name
 		},
-		"remove": {internal: "rule retirer"}, //nolint:misspell // internal command name, translated at the boundary
+		"remove": ruleRemoveDecl(),
 		"show": {
 			internal: "rule voir", //nolint:misspell // internal command name, translated at the boundary
 			decl:     commandDecl{positionals: []posDecl{{name: "id", required: true, isInt: true}}},
