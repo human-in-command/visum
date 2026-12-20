@@ -163,35 +163,43 @@ func AgendaActionConflicts(operation, answer string, ev *AgendaEvent, fields Cal
 	case CalendarDelete:
 		return nil, before, nil
 	case CalendarCreate, CalendarModify, CalendarMeeting:
-		var lifted []AgendaOverlap
-		if operation == CalendarModify {
-			lifted = before
-		}
-		after := virtualAgendaEvent(ev, fields)
-		var committed []AgendaOverlap
-		if after.StartISO != "" && after.EndISO != "" {
-			var err error
-			if committed, err = OverlapsWith(after, allEvents, linked, loc); err != nil {
-				return nil, nil, err
-			}
-		}
-		if operation == CalendarModify && len(lifted) > 0 && len(committed) > 0 {
-			afterIDs := map[int64]bool{}
-			for _, c := range committed {
-				afterIDs[c.Event.ID] = true
-			}
-			kept := make([]AgendaOverlap, 0, len(lifted))
-			for _, l := range lifted {
-				if !afterIDs[l.Event.ID] {
-					kept = append(kept, l)
-				}
-			}
-			lifted = kept
-		}
-		return committed, lifted, nil
+		return agendaVirtualConflicts(operation == CalendarModify, ev, fields, before, allEvents, linked, loc)
 	default:
 		return nil, nil, nil
 	}
+}
+
+func agendaVirtualConflicts(isModify bool, ev *AgendaEvent, fields CalendarFields, before []AgendaOverlap,
+	allEvents []AgendaEvent, linked [][2]int64, loc *time.Location) ([]AgendaOverlap, []AgendaOverlap, error) {
+	after := virtualAgendaEvent(ev, fields)
+	var committed []AgendaOverlap
+	if after.StartISO != "" && after.EndISO != "" {
+		var err error
+		if committed, err = OverlapsWith(after, allEvents, linked, loc); err != nil {
+			return nil, nil, err
+		}
+	}
+	if !isModify {
+		return committed, nil, nil
+	}
+	return committed, excludeOverlapIDs(before, committed), nil
+}
+
+func excludeOverlapIDs(overlaps, drop []AgendaOverlap) []AgendaOverlap {
+	if len(overlaps) == 0 || len(drop) == 0 {
+		return overlaps
+	}
+	dropIDs := make(map[int64]bool, len(drop))
+	for _, c := range drop {
+		dropIDs[c.Event.ID] = true
+	}
+	kept := make([]AgendaOverlap, 0, len(overlaps))
+	for _, l := range overlaps {
+		if !dropIDs[l.Event.ID] {
+			kept = append(kept, l)
+		}
+	}
+	return kept
 }
 
 // AgendaModePIDs returns the interlocutor IDs kept by the send-mode matrix (`pids_pour_le_mode`): the organizer alone

@@ -277,47 +277,61 @@ func preflightLabelsOf(ctx context.Context, c *sql.Conn, infos *agendaPeopleInfo
 	return core.AttendeeLabels(info.category, info.facts), nil
 }
 
-func preflightAgendaAttendees(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, infos *agendaPeopleInfo,
-	tr *core.Translator) ([]core.AgendaAttendee, error) {
-	out := []core.AgendaAttendee{}
-	seen := map[string]bool{}
-	add := func(name, mail string, personID *int64, role string, answer *string, ownerFlag bool) error {
-		pid, isOwner, way, err := infos.resolve(ctx, c, name, mail, personID)
-		if err != nil {
-			return err
-		}
-		isOwner = isOwner || ownerFlag
-		key := attendeeDedupKey(pid, isOwner, name, mail)
-		if seen[key] {
-			return nil
-		}
-		seen[key] = true
-		display := attendeeDisplayName(name, mail)
-		labels := []string{}
-		if !isOwner || pid != nil {
-			if labels, err = preflightLabelsOf(ctx, c, infos, name, pid, tr); err != nil {
-				return err
-			}
-		}
-		out = append(out, core.AgendaAttendee{
-			Name: display, PersonID: pid, Role: role, Answer: answer,
-			IsOwner: isOwner, Labels: labels, AttachedBy: way,
-		})
+type agendaAttendeeCollector struct {
+	infos *agendaPeopleInfo
+	tr    *core.Translator
+	seen  map[string]bool
+	out   []core.AgendaAttendee
+}
+
+func (a *agendaAttendeeCollector) add(ctx context.Context, c *sql.Conn, name, mail string,
+	personID *int64, role string, answer *string, ownerFlag bool) error {
+	pid, isOwner, way, err := a.infos.resolve(ctx, c, name, mail, personID)
+	if err != nil {
+		return err
+	}
+	isOwner = isOwner || ownerFlag
+	key := attendeeDedupKey(pid, isOwner, name, mail)
+	if a.seen[key] {
 		return nil
 	}
+	a.seen[key] = true
+	labels := []string{}
+	if !isOwner || pid != nil {
+		if labels, err = preflightLabelsOf(ctx, c, a.infos, name, pid, a.tr); err != nil {
+			return err
+		}
+	}
+	a.out = append(a.out, core.AgendaAttendee{
+		Name: attendeeDisplayName(name, mail), PersonID: pid, Role: role, Answer: answer,
+		IsOwner: isOwner, Labels: labels, AttachedBy: way,
+	})
+	return nil
+}
+
+func agendaOrganizerName(ctx context.Context, c *sql.Conn, ev core.AgendaEvent) (string, error) {
+	if ev.OrganizerName != nil && *ev.OrganizerName != "" {
+		return *ev.OrganizerName, nil
+	}
+	if ev.OrganizerID == nil {
+		return "", nil
+	}
+	row, err := oneRow(ctx, c, "SELECT nom FROM personne WHERE id=?", *ev.OrganizerID)
+	if err != nil || row == nil {
+		return "", err
+	}
+	return rowString(row, "nom"), nil
+}
+
+func preflightAgendaAttendees(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, infos *agendaPeopleInfo,
+	tr *core.Translator) ([]core.AgendaAttendee, error) {
+	col := &agendaAttendeeCollector{infos: infos, tr: tr, seen: map[string]bool{}, out: []core.AgendaAttendee{}}
 	if ev.OrganizerName != nil || ev.OrganizerID != nil {
-		name := ""
-		if ev.OrganizerName != nil {
-			name = *ev.OrganizerName
+		name, err := agendaOrganizerName(ctx, c, ev)
+		if err != nil {
+			return nil, err
 		}
-		if ev.OrganizerID != nil && name == "" {
-			if row, err := oneRow(ctx, c, "SELECT nom FROM personne WHERE id=?", *ev.OrganizerID); err != nil {
-				return nil, err
-			} else if row != nil {
-				name = rowString(row, "nom")
-			}
-		}
-		if err := add(name, "", ev.OrganizerID, "organisateur", nil, ev.IsOrganizer); err != nil {
+		if err := col.add(ctx, c, name, "", ev.OrganizerID, "organisateur", nil, ev.IsOrganizer); err != nil {
 			return nil, err
 		}
 	}
@@ -330,12 +344,12 @@ func preflightAgendaAttendees(ctx context.Context, c *sql.Conn, ev core.AgendaEv
 		if role == "" {
 			role = core.InviteeRequired
 		}
-		if err := add(rowString(r, "nom"), rowString(r, "mail"), intPtr(r, "personne_id"),
+		if err := col.add(ctx, c, rowString(r, "nom"), rowString(r, "mail"), intPtr(r, "personne_id"),
 			role, textPtr(r, "reponse"), false); err != nil {
 			return nil, err
 		}
 	}
-	return out, nil
+	return col.out, nil
 }
 
 func preflightMeetingAttendees(ctx context.Context, c *sql.Conn, invites []core.CalendarInvitee,
