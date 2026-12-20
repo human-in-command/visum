@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/human-in-command/visum/internal/connectors/contracttest"
+	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -57,11 +58,11 @@ func TestWhatsAppCollectBehavior(t *testing.T) {
 		switch req.URL.EscapedPath() {
 		case "/chats":
 			return jsonHTTPResponse(200, map[string]any{"results": map[string]any{"data": chatsData}}), nil
-		case "/chat/" + quotePath(testNadiaJID) + "/messages":
+		case "/chat/" + wire.QuotePath(testNadiaJID) + "/messages":
 			return jsonHTTPResponse(200, map[string]any{"results": map[string]any{"data": msgsByChat[testNadiaJID]}}), nil
-		case "/chat/" + quotePath(testClaireJID) + "/messages":
+		case "/chat/" + wire.QuotePath(testClaireJID) + "/messages":
 			return jsonHTTPResponse(200, map[string]any{"results": map[string]any{"data": msgsByChat[testClaireJID]}}), nil
-		case "/chat/" + quotePath(testGroupJID) + "/messages":
+		case "/chat/" + wire.QuotePath(testGroupJID) + "/messages":
 			if failGroup {
 				return jsonHTTPResponse(500, map[string]any{"error": "boom"}), nil
 			}

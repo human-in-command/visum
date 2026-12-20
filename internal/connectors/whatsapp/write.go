@@ -6,17 +6,13 @@ package whatsapp
 import (
 	"cmp"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"net/http"
-	"regexp"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
 )
-
-var idempotencyUnsafeRe = regexp.MustCompile(`[^A-Za-z0-9._-]`)
 
 // SendChat posts one plain-text WhatsApp message in an existing chat after checking pre-flight authorization.
 func (c *Connector) SendChat(
@@ -59,7 +55,7 @@ func (c *Connector) OpenChat(
 	if hasOwner {
 		ownerGroup = []core.SourcePerson{owner}
 	}
-	members := mergeMembers(ownerGroup, []core.SourcePerson{memberFromJID(jid, target.Name, "")})
+	members := wire.MergePeople(ownerGroup, []core.SourcePerson{memberFromJID(jid, target.Name, "")})
 	return core.NewChatReceipt{
 		WriteReceipt: receipt,
 		ChatRef:      RefPrefix + ":" + jid,
@@ -94,7 +90,7 @@ func (c *Connector) postMessage(
 		"message": body,
 	}
 	headers := http.Header{}
-	headers.Set("Idempotency-Key", idempotencyKey(authorization.PreflightID(), authTargetRef))
+	headers.Set("Idempotency-Key", wire.IdempotencyKey(authorization.PreflightID(), authTargetRef, false))
 	req, resp, err := c.doPostWrite(ctx, "/send/message", payload, headers)
 	if err != nil {
 		return core.WriteReceipt{}, err
@@ -102,7 +98,7 @@ func (c *Connector) postMessage(
 	res, _ := resultsObject(resp.Body)
 	mid := ""
 	if res != nil {
-		mid = stringField(firstField(res, "message_id", "id"))
+		mid = wire.String(wire.FirstField(res, "message_id", "id"))
 	}
 	if mid == "" {
 		return core.WriteReceipt{}, c.client.UnreadableReply(req, resp.Status)
@@ -111,15 +107,4 @@ func (c *Connector) postMessage(
 		Status:     resp.Status,
 		MessageRef: RefPrefix + ":" + mid,
 	}, nil
-}
-
-func idempotencyKey(preflightID, targetRef string) string {
-	sum := sha256.Sum256([]byte(preflightID + "|" + targetRef))
-	digest := hex.EncodeToString(sum[:])[:20]
-	raw := "visum-" + preflightID + "-" + digest
-	cleaned := idempotencyUnsafeRe.ReplaceAllString(raw, "-")
-	if len(cleaned) > 255 {
-		return cleaned[:255]
-	}
-	return cleaned
 }

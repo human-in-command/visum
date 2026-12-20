@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors"
+	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -161,13 +162,13 @@ func (c *Connector) ChatMembers(ctx context.Context, chatRef string) ([]core.Sou
 		ownerGroup = []core.SourcePerson{owner}
 	}
 	if chatType(jid) == core.ChannelTypeChat1a1 {
-		return mergeMembers(ownerGroup, []core.SourcePerson{memberFromJID(jid, "", "")}), nil
+		return wire.MergePeople(ownerGroup, []core.SourcePerson{memberFromJID(jid, "", "")}), nil
 	}
 	members, err := c.listGroupParticipants(ctx, jid)
 	if err != nil {
 		return nil, err
 	}
-	return mergeMembers(ownerGroup, members), nil
+	return wire.MergePeople(ownerGroup, members), nil
 }
 
 func (c *Connector) doGet(
@@ -268,7 +269,7 @@ func (c *Connector) listRawMessages(
 	if limit > defaultPageSize {
 		limit = defaultPageSize
 	}
-	return c.paginateList(ctx, "/chat/"+quotePath(chatJID)+"/messages", base, maxPages, limit)
+	return c.paginateList(ctx, "/chat/"+wire.QuotePath(chatJID)+"/messages", base, maxPages, limit)
 }
 
 func (c *Connector) listGroupParticipants(ctx context.Context, groupJID string) ([]core.SourcePerson, error) {
@@ -299,7 +300,7 @@ func (c *Connector) paginateList(
 			return nil, err
 		}
 		if len(bytes.TrimSpace(resp.Body)) > 0 {
-			if _, ok := decodeJSONValue(resp.Body); !ok {
+			if _, ok := wire.DecodeJSON(resp.Body); !ok {
 				return nil, c.client.UnreadableReply(req, resp.Status)
 			}
 		}
@@ -342,7 +343,7 @@ func (c *Connector) unsupported() error {
 func (c *Connector) invalidTarget(target string) error {
 	truncated := target
 	if len(truncated) > 80 {
-		truncated = truncateRunes(truncated, 80)
+		truncated = wire.TruncateRunes(truncated, 80)
 	}
 	return &core.ConnectorError{
 		Code:   core.CodeExternal,

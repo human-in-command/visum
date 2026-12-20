@@ -6,8 +6,8 @@ package whatsapp
 import (
 	"regexp"
 	"strings"
-	"unicode"
 
+	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -35,24 +35,6 @@ func normalizeJID(raw string) string {
 		return ""
 	}
 	return local + "@" + domain
-}
-
-// quotePath encodes one reference as a path segment the way Python's `quote(ref, safe="")` does: only letters, digits
-// and `_.-~` stay as they are, so `@` becomes `%40`.
-func quotePath(segment string) string {
-	const hex = "0123456789ABCDEF"
-	var b strings.Builder
-	for i := 0; i < len(segment); i++ {
-		c := segment[i]
-		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '.' || c == '-' || c == '~' {
-			b.WriteByte(c)
-			continue
-		}
-		b.WriteByte('%')
-		b.WriteByte(hex[c>>4])
-		b.WriteByte(hex[c&15])
-	}
-	return b.String()
 }
 
 func jidDomain(bareJID string) string {
@@ -83,29 +65,14 @@ func isValidJID(bareJID string) bool {
 	if !validDomainRe.MatchString(domain) || strings.Contains(domain, "..") {
 		return false
 	}
-	return !hasUnsafeRefChars(local)
+	return !wire.HasUnsafeRefChars(local)
 }
 
 func isValidMessageID(id string) bool {
 	if id == "" || id == "." || id == ".." {
 		return false
 	}
-	return !hasUnsafeRefChars(id)
-}
-
-func hasUnsafeRefChars(s string) bool {
-	if strings.Contains(s, "..") {
-		return true
-	}
-	for _, r := range s {
-		if r < 0x20 || r == 0x7f || unicode.IsSpace(r) {
-			return true
-		}
-		if strings.ContainsRune(`/\?#%`, r) {
-			return true
-		}
-	}
-	return false
+	return !wire.HasUnsafeRefChars(id)
 }
 
 func chatType(bareJID string) string {
@@ -127,7 +94,7 @@ func phoneFromJID(bareJID string) string {
 		return ""
 	}
 	local := jidLocal(bareJID)
-	if !isAllDigits(local) {
+	if !wire.IsAllDigits(local) {
 		return ""
 	}
 	phone, _ := core.TryNormalizePhoneNumber("+"+local, nil, "")
@@ -135,7 +102,7 @@ func phoneFromJID(bareJID string) string {
 }
 
 func explicitPhone(raw any) string {
-	s := stringField(raw)
+	s := wire.String(raw)
 	if s == "" {
 		return ""
 	}
@@ -187,16 +154,4 @@ func targetJIDFromChatTarget(target core.ChatTarget, defaultCountryCode string) 
 		}
 	}
 	return "", false
-}
-
-func isAllDigits(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := 0; i < len(s); i++ {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
 }
