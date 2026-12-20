@@ -293,7 +293,7 @@ func (d *DB) fillMessageShow(ctx context.Context, c *sql.Conn, result *MessageSh
 		}
 		result.Recipients = recipients
 	}
-	if err := d.fillMessageAttachments(ctx, c, result, row, isMail, loc); err != nil {
+	if err := d.fillMessageAttachments(ctx, c, result, isMail, loc); err != nil {
 		return err
 	}
 	statusRows, err := rowMap(ctx, c, "SELECT * FROM message_statut WHERE message_id=? ORDER BY id", result.ID)
@@ -339,22 +339,40 @@ func (d *DB) fillMessageShow(ctx context.Context, c *sql.Conn, result *MessageSh
 
 // fillMessageAttachments reads the known attachments: none listed for a mail that has some is a signal,
 // never an empty list read as "no attachment".
-func (d *DB) fillMessageAttachments(ctx context.Context, c *sql.Conn, result *MessageShowResult, row map[string]any, isMail bool, loc *time.Location) error {
-	if mustInt(row, "a_pieces") != 0 {
-		var anyPiece int64
-		err := c.QueryRowContext(ctx, "SELECT 1 FROM piece WHERE message_id=? LIMIT 1", result.ID).Scan(&anyPiece)
-		if errors.Is(err, sql.ErrNoRows) {
-			result.AttachmentsNotListed = true
-			result.Attachments = nil
-			return nil
-		}
-		if err != nil {
-			return fmt.Errorf("read the attachments of message %d: %w", result.ID, err)
-		}
-	}
-	pieceRows, err := rowMap(ctx, c, "SELECT * FROM piece WHERE message_id=? ORDER BY id", result.ID)
+func (d *DB) fillMessageAttachments(ctx context.Context, c *sql.Conn, result *MessageShowResult, isMail bool, loc *time.Location) error {
+	block, err := loadMessageAttachments(ctx, c, result.ID, isMail, loc)
 	if err != nil {
 		return err
+	}
+	result.AttachmentsNotListed = block.NotListed
+	result.Attachments = block.Lines
+	result.ToSummarise = block.ToSummarise
+	result.ImageAttachments = block.Images
+	return nil
+}
+
+// loadMessageAttachments is the shared read of the known-attachments block of one message (`_pieces_connues`).
+func loadMessageAttachments(ctx context.Context, c *sql.Conn, messageID int64, isMail bool, loc *time.Location) (MessageAttachments, error) {
+	var block MessageAttachments
+	var marker int64
+	err := c.QueryRowContext(ctx, "SELECT a_pieces FROM message WHERE id=?", messageID).Scan(&marker)
+	if err != nil {
+		return block, fmt.Errorf("read the attachments flag of message %d: %w", messageID, err)
+	}
+	if marker != 0 {
+		var anyPiece int64
+		err := c.QueryRowContext(ctx, "SELECT 1 FROM piece WHERE message_id=? LIMIT 1", messageID).Scan(&anyPiece)
+		if errors.Is(err, sql.ErrNoRows) {
+			block.NotListed = true
+			return block, nil
+		}
+		if err != nil {
+			return block, fmt.Errorf("read the attachments of message %d: %w", messageID, err)
+		}
+	}
+	pieceRows, err := rowMap(ctx, c, "SELECT * FROM piece WHERE message_id=? ORDER BY id", messageID)
+	if err != nil {
+		return block, err
 	}
 	for _, piece := range pieceRows {
 		line := MessageAttachmentLine{
@@ -366,22 +384,22 @@ func (d *DB) fillMessageAttachments(ctx context.Context, c *sql.Conn, result *Me
 			"SELECT texte FROM note WHERE objet_table='piece' AND objet_id=? AND auteur='assistant' AND valide_au IS NULL ORDER BY id DESC LIMIT 1",
 			line.ID)
 		if err != nil {
-			return err
+			return block, err
 		}
 		if note != nil {
 			line.AgentSummary = textPtr(note, "texte")
 		}
-		result.Attachments = append(result.Attachments, line)
+		block.Lines = append(block.Lines, line)
 		if line.Kind != nil && *line.Kind == "image" {
-			result.ImageAttachments = append(result.ImageAttachments, line.ID)
+			block.Images = append(block.Images, line.ID)
 		}
 		// An attachment still without an agent summary, and read — or not a mail image (a logo or
 		// signature image counts only once read).
 		if line.AgentSummary == nil && (line.ReadLocal != nil || !isMail || line.Kind == nil || *line.Kind != "image") {
-			result.ToSummarise = append(result.ToSummarise, line.ID)
+			block.ToSummarise = append(block.ToSummarise, line.ID)
 		}
 	}
-	return nil
+	return block, nil
 }
 
 // messageSourceRead is the stored source-read flag of one message, nil when none is stored.
