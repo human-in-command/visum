@@ -1,7 +1,7 @@
-// The native `propose` for a received message, store side (ported from `cmd_proposer`, `rafale_de`, `_mode` and the
-// reads around them in `assistant/services_envoi.py`): the message a proposal answers with the burst it belongs to, the
-// facts the guardrails read, the one write (the proposal and the status of the messages it covers), and what the answer
-// shows after the write (the card, the block to know, the activity of the other conversations).
+// The native `propose` for a received message or a first message to somebody, store side (ported from
+// `cmd_proposer`, `rafale_de`, `_mode` of `assistant/services_envoi.py` and `cmd_proposer`, `mode_personnes` of
+// `assistant/services_chat.py`): the target of a proposal, the facts the guardrails read, the one write, and what
+// the answer shows after the write (the card, the block to know, the activity of the other conversations).
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -22,19 +22,27 @@ const proposedStatus = "propose"
 // burstScanLimit is how many messages of the conversation the burst is looked for in.
 const burstScanLimit = 200
 
-// ProposeTarget is the message a proposal answers, the conversation it is in and the earlier messages of its burst.
+// ProposeTarget is what a proposal answers: a received message with its burst, or a conversation opened for a first
+// message to somebody (`Message == nil`).
 type ProposeTarget struct {
 	Message     map[string]any
 	Channel     map[string]any
 	Precedents  []map[string]any
 	RequestedID int64
+	Pseudo      bool
 }
 
 // Retargeted says the burst moved the proposal to a later message than the one asked.
-func (t ProposeTarget) Retargeted() bool { return mustInt(t.Message, "id") != t.RequestedID }
+func (t ProposeTarget) Retargeted() bool {
+	return t.Message != nil && mustInt(t.Message, "id") != t.RequestedID
+}
 
-// Covered are the messages the proposal covers: the earlier ones of the burst, then the target.
+// Covered are the messages the proposal covers: the earlier ones of the burst, then the target; empty for a first
+// message with no origin message.
 func (t ProposeTarget) Covered() []map[string]any {
+	if t.Message == nil {
+		return nil
+	}
 	return append(slices.Clone(t.Precedents), t.Message)
 }
 
@@ -178,6 +186,33 @@ func (d *DB) ProposeFactsOf(ctx context.Context, target ProposeTarget, now, defa
 	return facts, err
 }
 
+// ProposePersonFactsOf resolves the matrix mode for a first message to `personIDs` (`mode_personnes`), expiring due
+// mandates first. That expiry is the one write of this step and persists even when a refusal follows.
+func (d *DB) ProposePersonFactsOf(ctx context.Context, target ProposeTarget, personIDs []int64, names, now,
+	defaultMark string, tr *core.Translator) (ProposeFacts, error) {
+	var facts ProposeFacts
+	err := d.tx(ctx, func(c *sql.Conn) error {
+		if _, err := d.expireDueMandatesOnConn(ctx, c, now); err != nil {
+			return err
+		}
+		rules, err := loadActiveMatrixOnConn(ctx, c, now)
+		if err != nil {
+			return err
+		}
+		facts.Interlocutors, err = interlocutorsOf(ctx, c, personIDs)
+		if err != nil {
+			return err
+		}
+		channelID := mustInt(target.Channel, "id")
+		channelType := rowString(target.Channel, "type")
+		mode := core.ResolveSendMode(rules, core.SendContext{ChannelID: &channelID, ChannelType: &channelType,
+			Interlocutors: facts.Interlocutors}, defaultMark)
+		facts.Mode = core.ProposeFirstMessageMode(mode, channelType, names, tr)
+		return nil
+	})
+	return facts, err
+}
+
 // ignoredTopicOf is the topic of a message that does not drive the matrix: it is not an explicit one.
 func ignoredTopicOf(message map[string]any) *core.IgnoredTopic {
 	id := intPtr(message, "sujet_id")
@@ -220,15 +255,20 @@ func (d *DB) ProposeTone(ctx context.Context, in ProposeToneInput, tr *core.Tran
 	if err != nil || channel == nil {
 		return ToneResult{}, false, err
 	}
+	var topicID, messageID *int64
+	if in.Target.Message != nil {
+		topicID = intPtr(in.Target.Message, "sujet_id")
+		id := mustInt(in.Target.Message, "id")
+		messageID = &id
+	}
 	var styles []core.ToneStyle
 	if channel.Type != "notes" && channel.Type != "agenda" && len(in.PersonIDs) > 0 {
-		if styles, err = d.toneStylesOf(ctx, in.PersonIDs, channel, intPtr(in.Target.Message, "sujet_id"), tr); err != nil {
+		if styles, err = d.toneStylesOf(ctx, in.PersonIDs, channel, topicID, tr); err != nil {
 			return ToneResult{}, false, err
 		}
 	}
-	messageID := mustInt(in.Target.Message, "id")
 	normalized := core.NormalizePreflightText(in.Text)
-	return d.ToneOrReuse(ctx, ToneRequest{Text: normalized, Raw: in.Text, Channel: *channel, Styles: styles, MessageID: &messageID})
+	return d.ToneOrReuse(ctx, ToneRequest{Text: normalized, Raw: in.Text, Channel: *channel, Styles: styles, MessageID: messageID})
 }
 
 // toneStylesOf are the validated style rules that apply to each of the people in this conversation (`resoudre_pour`).
@@ -267,6 +307,7 @@ func (d *DB) toneStylesOf(ctx context.Context, personIDs []int64, channel *Prefl
 type ProposeWriteInput struct {
 	Target     ProposeTarget
 	Facts      ProposeFacts
+	Recipients string // used when Target.Message == nil (first message to named recipients)
 	Text       string
 	Options    string // the stored JSON list of the answers offered
 	Judgment   string
@@ -276,12 +317,30 @@ type ProposeWriteInput struct {
 	Translator *core.Translator
 }
 
-// ProposeWrite writes the proposal and puts the messages it covers under it, in one transaction: the entry of the
-// message still open is rewritten, or a new one is inserted, then the target and each earlier message of the burst
-// that is still open take the status "propose".
+// ProposeWrite writes the proposal and puts the messages it covers under it, in one transaction: for a first message
+// without an origin message, a fresh proposal row is inserted; otherwise the entry of the message still open is
+// rewritten or inserted, and the target plus each open earlier message of the burst take the status "propose".
 func (d *DB) ProposeWrite(ctx context.Context, in ProposeWriteInput) (int64, error) {
 	var proposalID int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
+		if in.Target.Message == nil {
+			var ierr error
+			proposalID, ierr = d.insertTracedOnConn(ctx, c, "proposition", in.By, 0, false,
+				Field{Name: "message_id", Value: nil},
+				Field{Name: "canal_id", Value: mustInt(in.Target.Channel, "id")},
+				Field{Name: "destinataires", Value: in.Recipients},
+				Field{Name: "texte", Value: in.Text},
+				Field{Name: "options", Value: in.Options},
+				Field{Name: "regle_mode_id", Value: nullableInt64Arg(in.Facts.Mode.RuleID)},
+				Field{Name: "envoi_calcule", Value: in.Facts.Mode.Send},
+				Field{Name: "marque_calculee", Value: in.Facts.Mode.Mark},
+				Field{Name: "jugement_auto", Value: in.Judgment},
+				Field{Name: "jugement_raison", Value: in.Reason},
+				Field{Name: "action", Value: "propose"},
+				Field{Name: "tone_check", Value: textPtrValue(in.ToneCheck)},
+			)
+			return ierr
+		}
 		messageID := mustInt(in.Target.Message, "id")
 		text, options := in.Text, in.Options
 		entry := RegisterNoteInput{MessageID: messageID, Text: &text, Options: &options, Judgment: in.Judgment,
@@ -399,8 +458,12 @@ func (d *DB) proposeCard(ctx context.Context, in ProposeShownInput) (string, err
 
 // proposeSituation is what the block to know is about: the contacts, the conversation, the message and its burst.
 func (d *DB) proposeSituation(in ProposeShownInput) ToKnowSituation {
+	var authorID *int64
+	if in.Target.Message != nil {
+		authorID = intPtr(in.Target.Message, "auteur_personne_id")
+	}
 	sit := ToKnowSituation{Channel: in.Target.Channel, Message: in.Target.Message,
-		People: core.PersonOrder(intPtr(in.Target.Message, "auteur_personne_id"), in.PersonIDs)}
+		People: core.PersonOrder(authorID, in.PersonIDs)}
 	for _, m := range in.Target.Precedents {
 		sit.Precedents = append(sit.Precedents, mustInt(m, "id"))
 	}
@@ -444,8 +507,11 @@ func (d *DB) proposeActivity(ctx context.Context, in ProposeShownInput) (*core.A
 	if id := intPtr(in.Target.Message, "sujet_id"); id != nil {
 		topicIDs = append(topicIDs, *id)
 	}
-	since := rowString(in.Target.Message, "recu_le")
 	channelID := mustInt(in.Target.Channel, "id")
+	since, err := d.proposeActivitySince(ctx, in.Target, channelID, in.Now)
+	if err != nil {
+		return nil, nil, err
+	}
 	candidates, err := d.openActivityCandidates(ctx, pids, topicIDs, channelID, since, tr)
 	if err != nil {
 		return nil, nil, err
@@ -495,5 +561,35 @@ func (t ProposeTarget) PrecedentIDs() []int64 {
 	return ids
 }
 
-// TargetID is the message the proposal answers.
-func (t ProposeTarget) TargetID() int64 { return mustInt(t.Message, "id") }
+// proposeActivitySince returns the lower bound for external activity: the message timestamp, else the latest
+// received message of an existing chat, falling back to the recent activity window.
+func (d *DB) proposeActivitySince(ctx context.Context, target ProposeTarget, channelID int64, now string) (string, error) {
+	if target.Message != nil {
+		return rowString(target.Message, "recu_le"), nil
+	}
+	if !target.Pseudo {
+		since := ""
+		err := d.readConn(ctx, func(c *sql.Conn) error {
+			row, rerr := oneRow(ctx, c, "SELECT MAX(recu_le) AS dernier FROM message WHERE canal_id=?", channelID)
+			if rerr == nil && row != nil {
+				since = rowString(row, "dernier")
+			}
+			return rerr
+		})
+		if err != nil {
+			return "", err
+		}
+		if since != "" {
+			return since, nil
+		}
+	}
+	return core.RecentWindowStart(now, core.RecentActivityDays)
+}
+
+// TargetID is the message the proposal answers, 0 when there is no origin message.
+func (t ProposeTarget) TargetID() int64 {
+	if t.Message == nil {
+		return 0
+	}
+	return mustInt(t.Message, "id")
+}

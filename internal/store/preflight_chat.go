@@ -203,6 +203,67 @@ func (d *DB) AccountBySlug(ctx context.Context, slug string) (accountID, spaceID
 	return accountID, spaceID, found, err
 }
 
+func findPseudoPairChannelOnConn(ctx context.Context, c *sql.Conn, ref, system string,
+	accountID *int64) (map[string]any, error) {
+	if accountID != nil {
+		row, err := oneRow(ctx, c, "SELECT * FROM canal WHERE systeme=? AND compte_id=? AND ref_externe=?",
+			system, *accountID, ref)
+		if err != nil || row != nil {
+			return row, err
+		}
+		return oneRow(ctx, c, "SELECT * FROM canal WHERE systeme=? AND compte_id IS NULL AND ref_externe=?",
+			system, ref)
+	}
+	return oneRow(ctx, c, "SELECT * FROM canal WHERE systeme=? AND ref_externe=? ORDER BY id LIMIT 1",
+		system, ref)
+}
+
+func findPseudoGroupChannelOnConn(ctx context.Context, c *sql.Conn, ref, system string) (map[string]any, error) {
+	return oneRow(ctx, c, "SELECT * FROM canal WHERE systeme=? AND ref_externe=?", system, ref)
+}
+
+// FindPseudoPairChannel looks up the pseudo one-to-one chat channel without creating it (`canal_pseudo` read-only).
+func (d *DB) FindPseudoPairChannel(ctx context.Context, personID int64, system string,
+	accountID *int64) (map[string]any, error) {
+	ref, err := core.NewChatRef(personID)
+	if err != nil {
+		return nil, err
+	}
+	var row map[string]any
+	err = d.readConn(ctx, func(c *sql.Conn) error {
+		var qerr error
+		row, qerr = findPseudoPairChannelOnConn(ctx, c, ref, system, accountID)
+		return qerr
+	})
+	return row, err
+}
+
+// FindPseudoGroupChannel looks up the pseudo group chat channel without creating it (`canal_pseudo_groupe` read-only).
+func (d *DB) FindPseudoGroupChannel(ctx context.Context, personIDs []int64, system string) (map[string]any, error) {
+	ref, err := core.NewGroupRef(personIDs)
+	if err != nil {
+		return nil, err
+	}
+	var row map[string]any
+	err = d.readConn(ctx, func(c *sql.Conn) error {
+		var qerr error
+		row, qerr = findPseudoGroupChannelOnConn(ctx, c, ref, system)
+		return qerr
+	})
+	return row, err
+}
+
+// ChannelRowByID reads one channel row by id, nil when absent.
+func (d *DB) ChannelRowByID(ctx context.Context, id int64) (map[string]any, error) {
+	var row map[string]any
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		var qerr error
+		row, qerr = oneRow(ctx, c, "SELECT * FROM canal WHERE id=?", id)
+		return qerr
+	})
+	return row, err
+}
+
 // EnsurePseudoPairChannel looks up or creates the pseudo one-to-one chat channel (`canal_pseudo`).
 func (d *DB) EnsurePseudoPairChannel(ctx context.Context, person PreflightPersonRow, system string,
 	accountID, spaceID *int64, tr *core.Translator) (*PreflightChannelFull, error) {
@@ -212,19 +273,7 @@ func (d *DB) EnsurePseudoPairChannel(ctx context.Context, person PreflightPerson
 	}
 	var existing *PreflightChannelFull
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		var row map[string]any
-		var qerr error
-		if accountID != nil {
-			row, qerr = oneRow(ctx, c, "SELECT * FROM canal WHERE systeme=? AND compte_id=? AND ref_externe=?",
-				system, *accountID, ref)
-			if qerr == nil && row == nil {
-				row, qerr = oneRow(ctx, c, "SELECT * FROM canal WHERE systeme=? AND compte_id IS NULL AND ref_externe=?",
-					system, ref)
-			}
-		} else {
-			row, qerr = oneRow(ctx, c, "SELECT * FROM canal WHERE systeme=? AND ref_externe=? ORDER BY id LIMIT 1",
-				system, ref)
-		}
+		row, qerr := findPseudoPairChannelOnConn(ctx, c, ref, system, accountID)
 		if qerr != nil || row == nil {
 			return qerr
 		}
@@ -270,7 +319,7 @@ func (d *DB) EnsurePseudoGroupChannel(ctx context.Context, people []PreflightPer
 	}
 	var existing *PreflightChannelFull
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		row, qerr := oneRow(ctx, c, "SELECT * FROM canal WHERE systeme=? AND ref_externe=?", system, ref)
+		row, qerr := findPseudoGroupChannelOnConn(ctx, c, ref, system)
 		if qerr != nil || row == nil {
 			return qerr
 		}
