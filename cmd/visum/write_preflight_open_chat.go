@@ -213,8 +213,16 @@ func defaultEntryFor(entries []chatAccountEntry, defSys string) chatAccountEntry
 	return entries[0]
 }
 
-func planNewPairChat(ctx context.Context, native nativeRead, entries []chatAccountEntry, defSys, requestedAcc string,
-	person store.PreflightPersonRow) (newChatPlan, error) {
+type pairChatChoice struct {
+	account     chatAccountEntry
+	existingID  int64
+	discarded   []int64
+	idents      []core.PersonIdentity
+	countryCode string
+}
+
+func resolvePairChatChoice(ctx context.Context, native nativeRead, entries []chatAccountEntry, defSys, requestedAcc string,
+	person store.PreflightPersonRow) (pairChatChoice, error) {
 	tr := native.rt.tr
 	countryCode := ""
 	if native.conf != nil {
@@ -222,11 +230,11 @@ func planNewPairChat(ctx context.Context, native nativeRead, entries []chatAccou
 	}
 	owners, err := native.db.OwnerPersonIDs(ctx)
 	if err != nil {
-		return newChatPlan{}, err
+		return pairChatChoice{}, err
 	}
 	idents, err := native.db.PersonIdentitiesOf(ctx, person.ID)
 	if err != nil {
-		return newChatPlan{}, err
+		return pairChatChoice{}, err
 	}
 	reaches := func(e chatAccountEntry) (bool, error) {
 		chats, err := native.db.KnownPairChats(ctx, person.ID, e.provider, e.accountID)
@@ -241,7 +249,7 @@ func planNewPairChat(ctx context.Context, native nativeRead, entries []chatAccou
 	def := defaultEntryFor(entries, defSys)
 	defReach := ""
 	if ok, err := reaches(def); err != nil {
-		return newChatPlan{}, err
+		return pairChatChoice{}, err
 	} else if ok {
 		defReach = def.slug
 	}
@@ -253,14 +261,14 @@ func planNewPairChat(ctx context.Context, native nativeRead, entries []chatAccou
 			continue
 		}
 		if ok, err := reaches(e); err != nil {
-			return newChatPlan{}, err
+			return pairChatChoice{}, err
 		} else if ok {
 			otherReach = append(otherReach, e.slug)
 		}
 	}
 	chosenSlug, accRefusal := core.ChooseChatAccount(requestedAcc, defReach, otherReach, tr)
 	if accRefusal != "" {
-		return newChatPlan{}, core.NewRefusals(core.Refusal{
+		return pairChatChoice{}, core.NewRefusals(core.Refusal{
 			Code: core.CodeCannotCreateChat, Reason: fmt.Sprintf("%s : %s", person.Name, accRefusal),
 			Rule: tr.T("msg.services_chat.rule_pair_chat"),
 		})
@@ -271,12 +279,26 @@ func planNewPairChat(ctx context.Context, native nativeRead, entries []chatAccou
 	}
 	chats, err := native.db.KnownPairChats(ctx, person.ID, account.provider, account.accountID)
 	if err != nil {
-		return newChatPlan{}, err
+		return pairChatChoice{}, err
 	}
 	chosenID, discarded := core.ChooseExistingChat(chats, person.ID, owners)
-	plan := newChatPlan{account: account, person: &person, existingID: chosenID, discarded: discarded}
-	if chosenID == 0 {
-		plan.pairTarget = targetForConnector(idents, account.meta, countryCode, tr)
+	return pairChatChoice{
+		account: account, existingID: chosenID, discarded: discarded, idents: idents, countryCode: countryCode,
+	}, nil
+}
+
+func planNewPairChat(ctx context.Context, native nativeRead, entries []chatAccountEntry, defSys, requestedAcc string,
+	person store.PreflightPersonRow) (newChatPlan, error) {
+	tr := native.rt.tr
+	choice, err := resolvePairChatChoice(ctx, native, entries, defSys, requestedAcc, person)
+	if err != nil {
+		return newChatPlan{}, err
+	}
+	plan := newChatPlan{
+		account: choice.account, person: &person, existingID: choice.existingID, discarded: choice.discarded,
+	}
+	if choice.existingID == 0 {
+		plan.pairTarget = targetForConnector(choice.idents, choice.account.meta, choice.countryCode, tr)
 		if plan.pairTarget.Refusal != "" {
 			return newChatPlan{}, core.NewRefusals(core.Refusal{
 				Code: core.CodeCannotCreateChat, Reason: fmt.Sprintf("%s : %s", person.Name, plan.pairTarget.Refusal),
@@ -287,9 +309,7 @@ func planNewPairChat(ctx context.Context, native nativeRead, entries []chatAccou
 	return plan, nil
 }
 
-func planNewGroupChat(ctx context.Context, native nativeRead, entries []chatAccountEntry, defSys, requestedAcc string,
-	people []store.PreflightPersonRow, title string) (newChatPlan, error) {
-	tr := native.rt.tr
+func resolveGroupChatAccount(entries []chatAccountEntry, defSys, requestedAcc string, tr *core.Translator) (chatAccountEntry, error) {
 	var account chatAccountEntry
 	if requestedAcc != "" {
 		found := false
@@ -300,7 +320,7 @@ func planNewGroupChat(ctx context.Context, native nativeRead, entries []chatAcco
 			}
 		}
 		if !found {
-			return newChatPlan{}, core.NewRefusals(core.Refusal{
+			return chatAccountEntry{}, core.NewRefusals(core.Refusal{
 				Code:   core.CodeCannotCreateChat,
 				Reason: tr.T("msg.chat.account_cannot_reach", core.StringParam("compte", requestedAcc)), //nolint:misspell // catalogue param shared with Python
 				Rule:   tr.T("msg.services_chat.rule_group"),
@@ -314,25 +334,44 @@ func planNewGroupChat(ctx context.Context, native nativeRead, entries []chatAcco
 		if label == "" {
 			label = account.provider
 		}
-		return newChatPlan{}, core.NewRefusals(core.Refusal{
+		return chatAccountEntry{}, core.NewRefusals(core.Refusal{
 			Code:   core.CodeCannotCreateChat,
 			Reason: tr.T("msg.chat.no_group_here", core.StringParam("connecteur", label)), //nolint:misspell // catalogue param shared with Python
 			Rule:   tr.T("msg.services_chat.rule_group"),
 		})
 	}
+	return account, nil
+}
+
+func resolveGroupChatTargets(ctx context.Context, db *store.DB, people []store.PreflightPersonRow,
+	tr *core.Translator) (core.GroupTargets, []int64, error) {
 	groupInputs := make([]core.PersonIdentities, len(people))
 	pids := make([]int64, len(people))
 	for i, pe := range people {
-		idents, err := native.db.PersonIdentitiesOf(ctx, pe.ID)
+		idents, err := db.PersonIdentitiesOf(ctx, pe.ID)
 		if err != nil {
-			return newChatPlan{}, err
+			return core.GroupTargets{}, nil, err
 		}
 		groupInputs[i] = core.PersonIdentities{PersonID: pe.ID, Name: pe.Name, Identities: idents}
 		pids[i] = pe.ID
 	}
 	targets := core.ResolveGroupTargets(groupInputs, tr)
 	if len(targets.Refusals) > 0 {
-		return newChatPlan{}, core.NewRefusals(core.NewChatRefusals(targets.Refusals, tr.T("msg.services_chat.rule_group"), tr)...)
+		return core.GroupTargets{}, nil, core.NewRefusals(core.NewChatRefusals(targets.Refusals, tr.T("msg.services_chat.rule_group"), tr)...)
+	}
+	return targets, pids, nil
+}
+
+func planNewGroupChat(ctx context.Context, native nativeRead, entries []chatAccountEntry, defSys, requestedAcc string,
+	people []store.PreflightPersonRow, title string) (newChatPlan, error) {
+	tr := native.rt.tr
+	account, err := resolveGroupChatAccount(entries, defSys, requestedAcc, tr)
+	if err != nil {
+		return newChatPlan{}, err
+	}
+	targets, pids, err := resolveGroupChatTargets(ctx, native.db, people, tr)
+	if err != nil {
+		return newChatPlan{}, err
 	}
 	knownGroups, err := native.db.KnownGroupChats(ctx, pids, account.provider)
 	if err != nil {

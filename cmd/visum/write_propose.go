@@ -1,9 +1,10 @@
-// The native `propose MESSAGE` (ported from `cmd_proposer` of `assistant/services_envoi.py`): the draft reply to a
-// received message, recorded for the owner without posting anything. The burst the message belongs to is looked for,
-// the mode is locked, the guardrails (unread attachments, a matrix that forbids any reply, an owner reaction) refuse
-// before anything is written, then the content and the tone of the text are checked and the proposal is written with
-// the status of the messages it covers. `--person` (a first message to somebody) and `--file` are Python's whole until
-// they are ported: the line is handed over before anything is read or written.
+// The native `propose` (ported from `cmd_proposer` of `assistant/services_envoi.py` and `assistant/services_chat.py`):
+// the draft reply to a received message, or a first message to `--person` (with `--account`), recorded for the owner
+// without posting anything. For a received message, the burst is looked for, the mode is locked, and the guardrails
+// (unread attachments, a matrix that forbids any reply, an owner reaction) refuse before anything is written; for a
+// first message, the existing one-to-one chat or prepared pseudo channel is resolved, the mode is checked against the
+// matrix, then the content and tone are checked and the proposal is written. `--file` and unreadable chat configs
+// hand over to Python before anything is read or written.
 
 //nolint:misspell // the internal command and dest names of the registry are French, byte for byte
 package main
@@ -11,8 +12,10 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"slices"
+	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -40,7 +43,7 @@ func proposeDecl() verbDecl {
 	}
 }
 
-// proposeRun is one native `propose MESSAGE`.
+// proposeRun is one native `propose`.
 type proposeRun struct {
 	native   nativeRead
 	v        *leafValues
@@ -61,14 +64,20 @@ func (r *proposeRun) failStore(err error) int {
 
 // proposeVerb answers `propose`.
 func proposeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
-	if len(v.all("personne")) > 0 || v.has("fichier") {
+	if v.has("fichier") {
 		return handToPython(native, v, stdout, stderr)
 	}
 	run := &proposeRun{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr}
-	if v.pos(0) == "" {
+	msgID := v.posInt(0)
+	hasMsg := v.pos(0) != "" && msgID != 0
+	hasPerson := len(v.all("personne")) > 0
+	if hasMsg == hasPerson {
 		return run.failStore(errors.New(native.rt.tr.T("msg.services_envoi.propose_message_or_person")))
 	}
-	return run.execute(context.Background(), v.posInt(0))
+	if hasPerson {
+		return run.executePerson(context.Background())
+	}
+	return run.execute(context.Background(), msgID)
 }
 
 func (r *proposeRun) execute(ctx context.Context, messageID int64) int {
@@ -97,11 +106,152 @@ func (r *proposeRun) execute(ctx context.Context, messageID int64) int {
 	if refusals := core.ProposeRefusals(facts.Checks, r.native.rt.loc, tr); len(refusals) > 0 {
 		return r.fail(core.NewRefusals(refusals...))
 	}
-	return r.checkAndWrite(ctx, target, facts, *text)
+	return r.checkAndWrite(ctx, target, facts, *text, facts.PersonIDs(), "", nil)
+}
+
+func (r *proposeRun) executePerson(ctx context.Context) int {
+	tr := r.native.rt.tr
+	text := core.RegisterNoteText(r.v.text("texte"))
+	if text == nil {
+		return r.failStore(errors.New(tr.T("msg.services_chat.text_required")))
+	}
+	entries, allAccounts, defSys, readable, err := loadChatAccounts(ctx, r.native)
+	if err != nil {
+		return r.failStore(err)
+	}
+	if !readable {
+		return handToPython(r.native, r.v, r.stdout, r.stderr)
+	}
+	target, personIDs, names, newChatRender, err := r.resolvePersonTarget(ctx, entries, allAccounts, defSys)
+	if err != nil {
+		return r.fail(err)
+	}
+	facts, err := r.native.db.ProposePersonFactsOf(ctx, target, personIDs, names, nowISO(r.native), defaultMarkOf(r.native), tr)
+	if err != nil {
+		return r.failStore(err)
+	}
+	if refusals := core.ProposePersonModeRefusal(facts.Mode, names, tr); len(refusals) > 0 {
+		return r.fail(core.NewRefusals(refusals...))
+	}
+	return r.checkAndWrite(ctx, target, facts, *text, personIDs, names, &newChatRender)
+}
+
+func (r *proposeRun) resolvePersonTarget(ctx context.Context, entries []chatAccountEntry, allAccounts []core.Compte,
+	defSys string) (store.ProposeTarget, []int64, string, core.Value, error) {
+	tr := r.native.rt.tr
+	var refs []string
+	for _, raw := range r.v.all("personne") {
+		if strings.TrimSpace(raw) != "" {
+			refs = append(refs, raw)
+		}
+	}
+	people, err := resolveChatRecipients(ctx, r.native.db, refs, tr)
+	if err != nil {
+		return store.ProposeTarget{}, nil, "", core.Value{}, err
+	}
+	requestedAcc := normalizeAccountRequest(allAccounts, r.v.text("compte"))
+	if len(people) >= 2 {
+		return r.resolvePersonGroup(ctx, entries, defSys, requestedAcc, people)
+	}
+	if len(people) == 0 && len(refs) != 1 {
+		return store.ProposeTarget{}, nil, "", core.Value{}, &core.AppError{Reason: tr.T("msg.services_chat.person_count")}
+	}
+	var person store.PreflightPersonRow
+	if len(people) == 1 {
+		person = people[0]
+	} else {
+		p, err := r.native.db.ResolvePersonExact(ctx, refs[0], tr)
+		if err != nil {
+			return store.ProposeTarget{}, nil, "", core.Value{}, err
+		}
+		person = *p
+	}
+	return r.resolvePersonPair(ctx, entries, defSys, requestedAcc, person)
+}
+
+func (r *proposeRun) resolvePersonGroup(ctx context.Context, entries []chatAccountEntry, defSys, requestedAcc string,
+	people []store.PreflightPersonRow) (store.ProposeTarget, []int64, string, core.Value, error) {
+	tr := r.native.rt.tr
+	account, err := resolveGroupChatAccount(entries, defSys, requestedAcc, tr)
+	if err != nil {
+		return store.ProposeTarget{}, nil, "", core.Value{}, err
+	}
+	pids := make([]int64, len(people))
+	names := make([]string, len(people))
+	dests := make([]string, len(people))
+	for i, p := range people {
+		pids[i] = p.ID
+		names[i] = p.Name
+		dests[i] = fmt.Sprintf("--recipient %d", p.ID)
+	}
+	namesJoined := strings.Join(names, ", ")
+	chRow, err := r.native.db.FindPseudoGroupChannel(ctx, pids, account.provider)
+	if err != nil {
+		return store.ProposeTarget{}, nil, "", core.Value{}, err
+	}
+	if chRow == nil {
+		return store.ProposeTarget{}, nil, "", core.Value{}, &core.AppError{
+			Reason: tr.M("msg.services_chat.no_group_prepared",
+				core.StringParam("noms", namesJoined),
+				core.StringParam("destinataires", strings.Join(dests, " "))),
+		}
+	}
+	targets, _, err := resolveGroupChatTargets(ctx, r.native.db, people, tr)
+	if err != nil {
+		return store.ProposeTarget{}, nil, "", core.Value{}, err
+	}
+	cid, _ := chRow["id"].(int64)
+	createdRef, err := r.native.db.CreatedGroupChatRef(ctx, cid, account.provider)
+	if err != nil {
+		return store.ProposeTarget{}, nil, "", core.Value{}, err
+	}
+	render := core.NewChatGroupRender(&cid, tr.T("msg.services_chat.title_from_preflight"), targets, nil, createdRef, tr)
+	return store.ProposeTarget{Channel: chRow, Pseudo: true}, pids, namesJoined, render, nil
+}
+
+func (r *proposeRun) resolvePersonPair(ctx context.Context, entries []chatAccountEntry, defSys, requestedAcc string,
+	person store.PreflightPersonRow) (store.ProposeTarget, []int64, string, core.Value, error) {
+	tr := r.native.rt.tr
+	choice, err := resolvePairChatChoice(ctx, r.native, entries, defSys, requestedAcc, person)
+	if err != nil {
+		return store.ProposeTarget{}, nil, "", core.Value{}, err
+	}
+	pids := []int64{person.ID}
+	if choice.existingID != 0 {
+		chRow, err := r.native.db.ChannelRowByID(ctx, choice.existingID)
+		if err != nil {
+			return store.ProposeTarget{}, nil, "", core.Value{}, err
+		}
+		cid := choice.existingID
+		render := core.NewChatPairRender(person.Name, true, &cid, choice.discarded, nil, tr)
+		return store.ProposeTarget{Channel: chRow, Pseudo: false}, pids, person.Name, render, nil
+	}
+	chRow, err := r.native.db.FindPseudoPairChannel(ctx, person.ID, choice.account.provider, choice.account.accountID)
+	if err != nil {
+		return store.ProposeTarget{}, nil, "", core.Value{}, err
+	}
+	if chRow == nil {
+		return store.ProposeTarget{}, nil, "", core.Value{}, &core.AppError{
+			Reason: tr.M("msg.services_chat.no_pair_chat",
+				core.StringParam("nom", person.Name), core.IntParam("id", person.ID)),
+		}
+	}
+	pairTarget := targetForConnector(choice.idents, choice.account.meta, choice.countryCode, tr)
+	if pairTarget.Refusal != "" {
+		return store.ProposeTarget{}, nil, "", core.Value{}, core.NewRefusals(core.Refusal{
+			Code:   core.CodeCannotCreateChat,
+			Reason: fmt.Sprintf("%s : %s", person.Name, pairTarget.Refusal),
+			Rule:   tr.T("msg.services_chat.rule_pair_chat"),
+		})
+	}
+	cid, _ := chRow["id"].(int64)
+	render := core.NewChatPairRender(person.Name, false, &cid, nil, &pairTarget, tr)
+	return store.ProposeTarget{Channel: chRow, Pseudo: true}, pids, person.Name, render, nil
 }
 
 // checkAndWrite checks the content and the tone of the text, writes the proposal, and answers.
-func (r *proposeRun) checkAndWrite(ctx context.Context, target store.ProposeTarget, facts store.ProposeFacts, text string) int {
+func (r *proposeRun) checkAndWrite(ctx context.Context, target store.ProposeTarget, facts store.ProposeFacts, text string,
+	personIDs []int64, recipients string, newChatRender *core.Value) int {
 	tr := r.native.rt.tr
 	if warning := core.DespiteReactionWarning(facts.Checks.OwnerReactions, r.native.rt.loc, tr); warning != "" {
 		r.warnings = append(r.warnings, warning)
@@ -110,7 +260,7 @@ func (r *proposeRun) checkAndWrite(ctx context.Context, target store.ProposeTarg
 	findings := core.CheckContent(text, r.contentTarget(ctx, target), r.markOf(facts.Mode))
 	r.warnings = append(r.warnings, core.ContentWarnings(findings, true, tr)...)
 	tone, toneFound, err := r.native.db.ProposeTone(ctx, store.ProposeToneInput{Text: text, Target: target,
-		PersonIDs: facts.PersonIDs()}, tr)
+		PersonIDs: personIDs}, tr)
 	if err != nil {
 		return r.failStore(err)
 	}
@@ -133,13 +283,13 @@ func (r *proposeRun) checkAndWrite(ctx context.Context, target store.ProposeTarg
 	if err != nil {
 		return r.failStore(err)
 	}
-	id, err := r.native.db.ProposeWrite(ctx, store.ProposeWriteInput{Target: target, Facts: facts, Text: text,
-		Options: *storedOptions, Judgment: r.v.choice("jugement"), Reason: r.v.text("raison"), ToneCheck: toneStored,
-		By: r.v.globals.actor, Now: nowISO(r.native), Translator: tr})
+	id, err := r.native.db.ProposeWrite(ctx, store.ProposeWriteInput{Target: target, Facts: facts, Recipients: recipients,
+		Text: text, Options: *storedOptions, Judgment: r.v.choice("jugement"), Reason: r.v.text("raison"),
+		ToneCheck: toneStored, By: r.v.globals.actor, Now: nowISO(r.native), Translator: tr})
 	if err != nil {
 		return r.failStore(err)
 	}
-	return r.answer(ctx, target, facts, text, id, findings, toneFound, tone)
+	return r.answer(ctx, target, facts, personIDs, text, id, findings, toneFound, tone, newChatRender)
 }
 
 // markOf is the mark the content is checked against: the marked text of a marked mode, none otherwise.
@@ -169,14 +319,15 @@ func (r *proposeRun) contentTarget(ctx context.Context, target store.ProposeTarg
 }
 
 // answer shows the proposal written, with the card, the block to know and what the other conversations did.
-func (r *proposeRun) answer(ctx context.Context, target store.ProposeTarget, facts store.ProposeFacts, text string,
-	proposalID int64, findings []core.ContentFinding, toneFound bool, tone store.ToneResult) int {
+func (r *proposeRun) answer(ctx context.Context, target store.ProposeTarget, facts store.ProposeFacts, personIDs []int64,
+	text string, proposalID int64, findings []core.ContentFinding, toneFound bool, tone store.ToneResult,
+	newChatRender *core.Value) int {
 	tr := r.native.rt.tr
 	card, err := r.native.db.ProposalShow(ctx, proposalID)
 	if err != nil {
 		return r.failStore(err)
 	}
-	shown := r.native.db.ProposeShownOf(ctx, store.ProposeShownInput{Target: target, PersonIDs: facts.PersonIDs(),
+	shown := r.native.db.ProposeShownOf(ctx, store.ProposeShownInput{Target: target, PersonIDs: personIDs,
 		ProposalID: proposalID, Text: text, Now: nowISO(r.native), Location: r.native.rt.loc,
 		FreshnessMin: freshnessThreshold(r.native.conf), Translator: tr})
 	r.warnings = append(r.warnings, shown.Warnings...)
@@ -196,8 +347,12 @@ func (r *proposeRun) answer(ctx context.Context, target store.ProposeTarget, fac
 	if toneFound {
 		fields = append(fields, fld("tone_check", tone.Value))
 	}
-	fields = append(fields, fld("content_check", core.ContentFindingsValue(findings)), fld("bridge", core.NullValue()),
-		fld("carte", shown.Card), fld("a_savoir", core.ObjectValue(shown.ToKnow)))
+	fields = append(fields, fld("content_check", core.ContentFindingsValue(findings)))
+	if newChatRender != nil {
+		fields = append(fields, fld("nouveau_chat", *newChatRender))
+	}
+	fields = append(fields, fld("bridge", core.NullValue()), fld("carte", shown.Card),
+		fld("a_savoir", core.ObjectValue(shown.ToKnow)))
 	if shown.Activity != nil {
 		r.warnings = append(r.warnings, core.ActivityAlertText(shown.Activity, tr))
 		fields = append(fields, fld("activite_externe", core.ActivityPreviewValue(shown.Activity)))
@@ -206,8 +361,10 @@ func (r *proposeRun) answer(ctx context.Context, target store.ProposeTarget, fac
 		r.warnings = append(r.warnings, shown.Freshness.Warning)
 		fields = append(fields, fld("fraicheur_collecte", core.FreshnessReportValue(shown.Freshness)))
 	}
-	if note := r.burstNote(target); note != nil || len(target.Precedents) > 0 {
-		fields = append(fields, fld("rafale", r.burstValue(target, note)))
+	if target.Message != nil {
+		if note := r.burstNote(target); note != nil || len(target.Precedents) > 0 {
+			fields = append(fields, fld("rafale", r.burstValue(target, note)))
+		}
 	}
 	return succeed(r.native, r.internal, objectOf(fields...), r.warnings, r.wantJSON, r.stdout, r.stderr)
 }

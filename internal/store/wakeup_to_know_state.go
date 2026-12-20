@@ -25,7 +25,7 @@ func toKnowStateOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, op
 	spaceUncertain bool, tr *core.Translator) (core.OrderedObject, error) {
 	state := core.NewOrderedObject()
 	if sit.Channel != nil {
-		if sit.Message != nil { // `if m and canal`: without a message, nothing can have answered it
+		if sit.Message != nil {
 			answered, err := stateAnsweredOnConn(ctx, c, sit, opts, tr)
 			if err != nil {
 				return state, err
@@ -174,7 +174,10 @@ func stateLastExchangeOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituati
 	if err != nil {
 		return nil, err
 	}
-	known := map[int64]bool{mustInt(sit.Message, "id"): true}
+	known := map[int64]bool{}
+	if sit.Message != nil {
+		known[mustInt(sit.Message, "id")] = true
+	}
 	for _, id := range sit.Precedents {
 		known[id] = true
 	}

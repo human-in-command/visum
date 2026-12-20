@@ -1110,12 +1110,16 @@ _PREFLIGHT_OPEN_PR3_AGENDA_SCENARIOS = (
              volatile=()),
 )
 
-# Issue #472 (PR 1): native Go `propose MESSAGE`. The mode is locked, the guardrails refuse before anything is written
-# (unread attachments, a matrix that forbids any reply, an owner reaction), the content and the tone are checked, then
-# the proposal is written and the messages it covers take the status "propose". `--person` and `--file` stay Python's.
+# Issue #472 (PR 1 + PR 2): native Go `propose` (both `MESSAGE` and `--person` / `--account`). The mode is locked, the
+# guardrails refuse before anything is written (unread attachments, a matrix that forbids any reply, an owner reaction,
+# missing pre-flight or unreachable recipient), the content and the tone are checked, then the proposal is written and
+# any covered received messages take the status "propose". `--file` stays Python's.
 _PROPOSE_VOLATILE = ("$.data.proposal.created_at",)
 _PROPOSE_NEVER_SEED = (
     "INSERT INTO regle_mode (mandat_id, canal_id, envoi, marque, defaut_systeme) VALUES (NULL, 2, 'jamais', 'marquee', 0)",
+)
+_PROPOSE_PERSON_NEVER_SEED = (
+    "INSERT INTO regle_mode (mandat_id, personne_id, envoi, marque, defaut_systeme) VALUES (NULL, 3, 'jamais', 'marquee', 0)",
 )
 _PROPOSE_BURST_SEED = (
     "INSERT INTO message (id, canal_id, ref_message, ref_conversation, auteur_personne_id, auteur_nom, auteur_mail, "
@@ -1185,10 +1189,66 @@ _PROPOSE_SCENARIOS = (
            "native Go (#472): neither a message nor a person is a usage error"),
     _write("propose-message-and-person-v41_populated",
            ("propose", "1", "--person", "camille-dupont", "--judgment", "no", "--reason", "x", "--text", "Hi."),
-           "v41_populated", 2, "native Go (#472): a message and a person together are a usage error (answered by Python)"),
+           "v41_populated", 2, "native Go (#472): a message and a person together are a usage error"),
     _write("propose-missing-judgment-fresh",
            ("propose", "1", "--reason", "x", "--text", "Hi."), "fresh", 2,
            "native Go (#472): the judgment is required", schema=False),
+    _write("propose-person-pair-reused-demo",
+           ("propose", "--person", "Daniel Okafor", "--judgment", "no", "--reason", "first message",
+            "--text", "Hi Daniel, checking in."),
+           "demo", 0, "native Go (#472 PR 2): propose --person reuses an existing one-to-one chat",
+           _PROPOSE_VOLATILE),
+    _write("propose-person-pair-reused-v41_populated",
+           ("propose", "--person", "camille-dupont", "--judgment", "no", "--reason", "first message",
+            "--text", "Hello Camille, checking in."),
+           "v41_populated", 0, "native Go (#472 PR 2): propose --person on existing chat with tone check",
+           _PROPOSE_VOLATILE),
+    _write("propose-person-moved-activity-demo_moved",
+           ("propose", "--person", "Daniel Okafor", "--judgment", "no", "--reason", "first message",
+            "--text", "Hi Daniel, checking in."),
+           "demo_moved", 0, "native Go (#472 PR 2): external activity appears for --person on existing chat",
+           _PROPOSE_VOLATILE),
+    _write("propose-person-pair-pseudo-demo",
+           ("propose", "--person", "Priya Raman", "--judgment", "no", "--reason", "first message",
+            "--text", "Hi Priya, quick question."),
+           "demo", 0, "native Go (#472 PR 2): propose --person uses the pseudo channel opened by preflight",
+           _PROPOSE_VOLATILE,
+           setup=(("--json", "preflight", "open", "--action", "message", "--recipient", "Priya Raman",
+                   "--topic", "brightwater-dashboard", "--commitment", "no"),)),
+    _write("propose-person-group-demo",
+           ("propose", "--person", "Priya Raman", "--person", "Tomás Ibarra", "--judgment", "no",
+            "--reason", "group check-in", "--text", "Hi both, quick sync."),
+           "demo", 0, "native Go (#472 PR 2): propose --person repeatable uses the pseudo group channel",
+           _PROPOSE_VOLATILE,
+           setup=(("--json", "preflight", "open", "--action", "message", "--recipient", "Priya Raman",
+                   "--recipient", "Tomás Ibarra", "--topic", "brightwater-dashboard", "--commitment", "no"),)),
+    _write("propose-person-no-pair-chat-demo",
+           ("propose", "--person", "Priya Raman", "--judgment", "no", "--reason", "x", "--text", "Hi."),
+           "demo", 2, "native Go (#472 PR 2): unknown one-to-one chat without preflight open is a usage error"),
+    _write("propose-person-no-group-prepared-demo",
+           ("propose", "--person", "Priya Raman", "--person", "Tomás Ibarra", "--judgment", "no",
+            "--reason", "x", "--text", "Hi both."),
+           "demo", 2, "native Go (#472 PR 2): unprepared group chat without preflight open is a usage error"),
+    _write("propose-person-missing-text-demo",
+           ("propose", "--person", "Daniel Okafor", "--judgment", "no", "--reason", "x"),
+           "demo", 2, "native Go (#472 PR 2): --person requires --text or --file"),
+    _write("propose-person-owner-twice-demo",
+           ("propose", "--person", "Alex Morgan", "--person", "Alex Morgan", "--judgment", "no",
+            "--reason", "x", "--text", "Note."),
+           "demo", 2, "native Go (#472 PR 2): owner-only repeated --person reports person count error"),
+    _write("propose-person-mode-never-v41_populated",
+           ("propose", "--person", "camille-dupont", "--judgment", "no", "--reason", "x", "--text", "Status follows."),
+           "v41_populated", 3, "native Go (#472 PR 2): matrix forbidding recipient refuses before writing",
+           seed=_PROPOSE_PERSON_NEVER_SEED),
+    _write("propose-person-account-demo",
+           ("propose", "--person", "Daniel Okafor", "--account", "demo", "--judgment", "no",
+            "--reason", "first message", "--text", "Hi Daniel."),
+           "demo", 0, "native Go (#472 PR 2): --account selects the matching chat account",
+           _PROPOSE_VOLATILE),
+    _write("propose-person-account-refused-demo",
+           ("propose", "--person", "Daniel Okafor", "--account", "unknown-account", "--judgment", "no",
+            "--reason", "first message", "--text", "Hi Daniel."),
+           "demo", 3, "native Go (#472 PR 2): unreachable --account is refused with cannot_create_chat"),
 )
 
 _EPIC_3 = (

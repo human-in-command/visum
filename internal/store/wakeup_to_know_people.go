@@ -90,27 +90,32 @@ func toKnowPersonCard(ctx context.Context, c *sql.Conn, pid int64, markers map[s
 // ticket of the last message of the situation.
 func toKnowForgottenOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, tr *core.Translator) ([]string, error) {
 	m := sit.Message
-	id := mustInt(m, "id")
-	rows, err := rowMap(ctx, c, "SELECT id FROM piece WHERE message_id=? AND lue_le IS NULL ORDER BY id", id)
-	if err != nil {
-		return nil, err
-	}
-	opts := core.ForgottenOptions{MessageID: &id}
-	for _, row := range rows {
-		opts.Attachments = append(opts.Attachments, mustInt(row, "id"))
+	opts := core.ForgottenOptions{}
+	if m != nil {
+		id := mustInt(m, "id")
+		opts.MessageID = &id
+		rows, err := rowMap(ctx, c, "SELECT id FROM piece WHERE message_id=? AND lue_le IS NULL ORDER BY id", id)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			opts.Attachments = append(opts.Attachments, mustInt(row, "id"))
+		}
+		if opts.ToList, err = piecesToListNote(ctx, c, id, mustInt(m, "a_pieces") != 0, tr); err != nil {
+			return nil, err
+		}
 	}
 	sender := textPtr(m, "emetteur")
-	fromOthers := sender == nil || *sender == "autrui"
+	fromOthers := m == nil || sender == nil || *sender == "autrui"
 	opts.TopicAbsent = fromOthers && intPtr(m, "sujet_id") == nil
 	if opts.TopicAbsent {
+		var err error
 		if opts.KnownTopics, err = toKnowTopicSlugs(ctx, c, sit); err != nil {
 			return nil, err
 		}
 	}
-	if opts.ToList, err = piecesToListNote(ctx, c, id, mustInt(m, "a_pieces") != 0, tr); err != nil {
-		return nil, err
-	}
-	if fromOthers {
+	if fromOthers && m != nil {
+		var err error
 		if opts.TicketAbsent, err = isMessageTicketAbsent(ctx, c, m); err != nil {
 			return nil, err
 		}
