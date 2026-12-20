@@ -40,7 +40,7 @@ func stored(life time.Duration) core.ConnectorToken {
 
 // sent is a request as the double of Microsoft received it.
 type sent struct {
-	method, address, query, credential, body string
+	method, address, query, credential, prefer, body string
 }
 
 // microsoft answers each request in turn, and keeps what it received.
@@ -59,7 +59,7 @@ type reply struct {
 
 func (m *microsoft) RoundTrip(request *http.Request) (*http.Response, error) {
 	received := sent{method: request.Method, address: request.URL.String(), query: request.URL.RawQuery,
-		credential: request.Header.Get("Authorization")}
+		prefer: request.Header.Get("Prefer"), credential: request.Header.Get("Authorization")}
 	if request.Body != nil {
 		body, err := io.ReadAll(request.Body)
 		if err != nil {
@@ -109,7 +109,7 @@ func openAccount(t *testing.T, transport http.RoundTripper, token *core.Connecto
 	if token != nil {
 		opened.tokens = contracttest.NewTokens(Name, *token)
 	}
-	opened.Connector, err = Open(connectors.Environment{Config: utcConfig{}, Secrets: contracttest.Secrets{Name: string(encoded)},
+	connector, err := Open(connectors.Environment{Config: utcConfig{}, Secrets: contracttest.Secrets{Name: string(encoded)},
 		Tokens: opened.tokens, Clock: contracttest.Clock{}, Transport: transport, Translator: tr,
 		Sleep: func(_ context.Context, pause time.Duration) error {
 			opened.pauses = append(opened.pauses, pause)
@@ -118,6 +118,7 @@ func openAccount(t *testing.T, transport http.RoundTripper, token *core.Connecto
 	if err != nil {
 		t.Fatal(err)
 	}
+	opened.Connector = connector.(*Connector)
 	return opened
 }
 

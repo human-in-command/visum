@@ -40,6 +40,14 @@ func (e Environment) NewClient(options ClientOptions) (*Client, error) {
 	return NewClient(options)
 }
 
+// Wait pauses as this environment does: for real when it was given no Sleep.
+func (e Environment) Wait(ctx context.Context, pause time.Duration) error {
+	if e.Sleep != nil {
+		return e.Sleep(ctx, pause)
+	}
+	return sleepFor(ctx, pause)
+}
+
 // Factory opens an adapter in an environment. It reads its settings and makes no call.
 type Factory func(Environment) (core.ConnectorRead, error)
 

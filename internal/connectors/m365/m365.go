@@ -43,12 +43,17 @@ func (c *Connector) Format(state fmt.State, _ rune) { _, _ = io.WriteString(stat
 // MarshalText names the connector in structured encoding.
 func (c *Connector) MarshalText() ([]byte, error) { return []byte(c.String()), nil }
 
-// Open opens the connector in an environment, without a call. It is not a connectors.Factory yet: the connector enters
-// the registry when it has every read of core.ConnectorRead.
-func Open(environment connectors.Environment) (*Connector, error) {
-	limits := &throttle{}
+// Register adds the connector to registry under Name.
+func Register(registry *connectors.Registry, tr *core.Translator) error {
+	return registry.Register(Name, Open, tr)
+}
+
+// Open opens the connector in an environment, without a call.
+func Open(environment connectors.Environment) (core.ConnectorRead, error) {
+	limits, stats := &throttle{}, &callStats{}
+	environment.Sleep = stats.counting(environment.Wait)
 	if environment.Transport != nil { // without one, the client refuses to be built
-		environment.Transport = throttleWatch{next: environment.Transport, throttle: limits}
+		environment.Transport = throttleWatch{next: environment.Transport, throttle: limits, stats: stats}
 	}
 	client, err := environment.NewClient(connectors.ClientOptions{MaxBytes: maxAnswerBytes,
 		Retry: connectors.DefaultReadRetry()})
@@ -61,7 +66,7 @@ func Open(environment connectors.Environment) (*Connector, error) {
 		return nil, err
 	}
 	return &Connector{environment: environment, tokens: tokens,
-		graph: &graphClient{http: client, tokens: tokens, tr: environment.Translator, throttle: limits}}, nil
+		graph: &graphClient{http: client, tokens: tokens, tr: environment.Translator, throttle: limits, stats: stats}}, nil
 }
 
 // Capabilities declares what the connector does today: each read and each write adds its own.
@@ -127,4 +132,7 @@ func (c *Connector) readOwner(ctx context.Context) (core.SourceAccount, error) {
 	return owner, nil
 }
 
-var _ core.ConnectorSendMode = (*Connector)(nil)
+var (
+	_ core.ConnectorRead     = (*Connector)(nil)
+	_ core.ConnectorSendMode = (*Connector)(nil)
+)
