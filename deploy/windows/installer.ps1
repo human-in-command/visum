@@ -1,72 +1,51 @@
 <#
 .SYNOPSIS
-  Assistant, Windows : dossiers, ACL reservee a l'utilisateur courant, taches planifiees DESACTIVEES.
+  Visum, Windows: folders, ACLs reserved to the current user, scheduled tasks DISABLED, running the standalone visum.exe.
 
 .DESCRIPTION
-  1. Verifie Python 3.12 (lanceur py) et le fuseau regle : sans [general] fuseau, l'heure de Windows est suivie ; avec un
-     nom IANA, installe au besoin le paquet tzdata (pip --user) : Windows n'a pas de base de fuseaux que Python sache lire.
-  2. Cree les dossiers de configuration (%APPDATA%\assistant, %APPDATA%\m365) et d'etat (%LOCALAPPDATA%\assistant,
-     %LOCALAPPDATA%\m365) et y pose une ACL reservee a l'utilisateur courant : heritage retire, controle total pour lui
-     seul, herite par tout ce qui sera cree dedans (chmod ne protege rien sous Windows). `assistant state` dit si elle manque.
-  3. Cree, DESACTIVEES, les taches du dossier \Assistant\ du Planificateur, comme les unites systemd de Linux :
-       collecte    toutes les 5 min   assistant collect
-       teams       chaque minute      assistant collect --teams
-       sauvegarde  chaque jour 12:30  assistant backup (rattrapee si le poste etait eteint)
-     La fenetre horaire (jours ouvres, 8h-20h, heure locale) est decidee par le code. Les taches tournent avec pythonw (aucune
-     fenetre), seulement quand l'utilisateur a ouvert sa session.
-  N'ACTIVE RIEN : l'activation est la bascule, decidee avec le titulaire. Apres quoi :
-       Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte   (puis teams, sauvegarde)
-  Rejouable : les dossiers existants gardent leur contenu, les taches sont recreees (desactivees).
+  1. Finds the standalone `visum.exe` (no Python needed): -Visum, then $env:VISUM_BIN, then
+     %LOCALAPPDATA%\visum\visum.exe (where `python tools\update_runtime.py --binary` installs it), then `visum` in PATH.
+     Until the launcher switch of #490, bin\visum.cmd in a checkout still runs the Python code: pass a binary here.
+  2. Creates the configuration folders (%APPDATA%\assistant, %APPDATA%\m365) and state folders (%LOCALAPPDATA%\assistant,
+     %LOCALAPPDATA%\m365) and sets an ACL reserved to the current user: inheritance removed, full control for that user
+     only, inherited by everything created inside (chmod protects nothing on Windows). `visum state` reports a missing ACL.
+  3. Creates, DISABLED, the tasks of the \Assistant\ Task Scheduler folder, like the systemd units on Linux:
+       collecte    every 5 min      visum.exe collect
+       teams       every minute     visum.exe collect --teams
+       sauvegarde  daily at 12:30   visum.exe backup (caught up if the machine was off)
+     The working-hours window (weekdays 08:00-20:00, local time) is decided by the code. Tasks run only while the user is
+     signed in. visum.exe is a console program: a console window may flash at each run.
+  ENABLES NOTHING: enabling is a switch decided with the owner. Then:
+       Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte   (then teams, sauvegarde)
+  Re-runnable: existing folders keep their content, tasks are recreated (disabled).
 
 .EXAMPLE
-  powershell -NoProfile -ExecutionPolicy Bypass -File plateforme\windows\installer.ps1
+  powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\installer.ps1 -Visum C:\path\to\visum.exe
 #>
 [CmdletBinding()]
 param(
-    # chemin de python.exe (3.12 ou plus) ; par defaut : celui que donne `py -3.12`
-    [string]$Python = ""
+    # path of visum.exe; by default: $env:VISUM_BIN, %LOCALAPPDATA%\visum\visum.exe, then PATH
+    [string]$Visum = ""
 )
 $ErrorActionPreference = "Stop"
-$racine = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 
-# ------------------------------------------------------------------ 1. Python et fuseau
-# Windows PowerShell 5.1 : la sortie d'erreur d'un executable redirigee sous ErrorActionPreference=Stop devient une
-# erreur bloquante ; les appels natifs passent donc par Natif (Continue le temps de l'appel), le code de sortie decide.
-function Natif {
-    param([string]$Exe, [string[]]$Arguments)
-    $ancien = $ErrorActionPreference
-    $ErrorActionPreference = "Continue"
-    try { $sortie = & $Exe @Arguments 2>$null } finally { $ErrorActionPreference = $ancien }
-    return @{ Code = $LASTEXITCODE; Sortie = @($sortie) }
-}
-if (-not $Python) {
-    if (-not (Get-Command py -ErrorAction SilentlyContinue)) {
-        throw "Lanceur py introuvable : installer Python 3.12 depuis python.org, avec le lanceur py."
-    }
-    $r = Natif "py" @("-3.12", "-c", "import sys; print(sys.executable)")
-    if ($r.Code -ne 0 -or -not $r.Sortie[0]) {
-        throw "Python 3.12 introuvable (py -3.12) : l'installer depuis python.org, avec le lanceur py."
-    }
-    $Python = [string]$r.Sortie[0]
-}
-$Python = $Python.Trim()
-& $Python -c "import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)"
-if ($LASTEXITCODE -ne 0) { throw "$Python n'est pas en version 3.12 ou plus." }
-$Pythonw = Join-Path (Split-Path -Parent $Python) "pythonw.exe"
-if (-not (Test-Path $Pythonw)) { throw "pythonw.exe introuvable a cote de $Python." }
-
-# aucun fuseau impose. Sans [general] fuseau dans assistant.ini, l'application suit l'heure de Windows (rien a
-# installer) ; avec un nom IANA, Python a besoin du paquet tzdata.
-$testFuseau = "import sys; sys.path.insert(0, sys.argv[1]); from assistant import config; config.charger()"
-if ((Natif $Python @("-X", "utf8", "-c", $testFuseau, $racine)).Code -ne 0) {
-    Write-Host "Fuseau de [general] fuseau illisible par Python : installation du paquet tzdata (pip --user)."
-    & $Python -m pip install --user --disable-pip-version-check --quiet tzdata
-    if ((Natif $Python @("-X", "utf8", "-c", $testFuseau, $racine)).Code -ne 0) {
-        throw "Configuration illisible : verifier [general] fuseau (nom IANA) dans %APPDATA%\assistant\assistant.ini."
+# ------------------------------------------------------------------ 1. visum.exe
+if (-not $Visum) { $Visum = $env:VISUM_BIN }
+if (-not $Visum) {
+    $default = Join-Path $env:LOCALAPPDATA "visum\visum.exe"
+    if (Test-Path -LiteralPath $default) {
+        $Visum = $default
+    } else {
+        $found = Get-Command visum -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($found) { $Visum = $found.Source }
     }
 }
+if (-not $Visum -or -not (Test-Path -LiteralPath $Visum -PathType Leaf)) {
+    throw "visum.exe not found: install it (python tools\update_runtime.py --binary), or pass -Visum C:\path\to\visum.exe (or set VISUM_BIN)."
+}
+$Visum = (Resolve-Path -LiteralPath $Visum).Path
 
-# ------------------------------------------------------------------ 2. Dossiers et ACL
+# ------------------------------------------------------------------ 2. Folders and ACLs
 $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $dossiers = @(
     (Join-Path $env:APPDATA "assistant"),
@@ -76,31 +55,31 @@ $dossiers = @(
 )
 foreach ($d in $dossiers) {
     New-Item -ItemType Directory -Force -Path $d -ErrorAction Stop | Out-Null
-    # heritage retire (/inheritance:r), seul l'utilisateur courant (par son SID), controle total, herite par les
-    # sous-dossiers (CI) et les fichiers (OI) ; /T : aussi ce qui existe deja dedans
+    # inheritance removed (/inheritance:r), only the current user (by SID), full control, inherited by
+    # subfolders (CI) and files (OI); /T: also what already exists inside
     & icacls $d /inheritance:r /grant:r "*${sid}:(OI)(CI)F" /T /C /Q | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "icacls a echoue sur $d (code $LASTEXITCODE)." }
-    Write-Host "dossier protege : $d"
+    if ($LASTEXITCODE -ne 0) { throw "icacls failed on $d (code $LASTEXITCODE)." }
+    Write-Host "folder protected: $d"
 }
 
-# ------------------------------------------------------------------ 3. Taches planifiees (desactivees)
+# ------------------------------------------------------------------ 3. Scheduled tasks (disabled)
 $chemin = "\Assistant\"
-$compte = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name     # DOMAINE\nom, AzureAD\nom compris
+$compte = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name     # DOMAIN\name, AzureAD\name included
 $principal = New-ScheduledTaskPrincipal -UserId $compte -LogonType Interactive -RunLevel Limited
 $minuit = (Get-Date).Date
 $taches = @(
     @{ Nom = "collecte"; Args = "collect"; Limite = 8;
        Declencheur = (New-ScheduledTaskTrigger -Once -At $minuit -RepetitionInterval (New-TimeSpan -Minutes 5));
-       Rattraper = $false; Description = "assistant : collecte M365 (mails, agenda) toutes les 5 min" },
+       Rattraper = $false; Description = "Visum: collection pass (mail, calendar) every 5 min" },
     @{ Nom = "teams"; Args = "collect --teams"; Limite = 3;
        Declencheur = (New-ScheduledTaskTrigger -Once -At $minuit -RepetitionInterval (New-TimeSpan -Minutes 1));
-       Rattraper = $false; Description = "assistant : collecte Teams chaque minute" },
+       Rattraper = $false; Description = "Visum: Teams collection pass every minute" },
     @{ Nom = "sauvegarde"; Args = "backup"; Limite = 30;
        Declencheur = (New-ScheduledTaskTrigger -Daily -At "12:30");
-       Rattraper = $true; Description = "assistant : sauvegarde de la base, chaque jour" }
+       Rattraper = $true; Description = "Visum: database backup, daily" }
 )
 foreach ($t in $taches) {
-    $action = New-ScheduledTaskAction -Execute $Pythonw -Argument ("-X utf8 -m assistant " + $t.Args) -WorkingDirectory $racine
+    $action = New-ScheduledTaskAction -Execute $Visum -Argument $t.Args
     $rattraper = [bool]$t.Rattraper
     $reglages = New-ScheduledTaskSettingsSet -Disable -MultipleInstances IgnoreNew `
         -ExecutionTimeLimit (New-TimeSpan -Minutes $t.Limite) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
@@ -108,10 +87,9 @@ foreach ($t in $taches) {
     Register-ScheduledTask -TaskPath $chemin -TaskName $t.Nom -Action $action -Trigger $t.Declencheur `
         -Settings $reglages -Principal $principal -Description $t.Description -Force | Out-Null
     $etat = (Get-ScheduledTask -TaskPath $chemin -TaskName $t.Nom).State
-    Write-Host ("tache {0}{1} : {2}" -f $chemin, $t.Nom, $etat)
+    Write-Host ("task {0}{1}: {2}" -f $chemin, $t.Nom, $etat)
 }
 
 Write-Host ""
-Write-Host "python : $Python"
-Write-Host "depot  : $racine"
-Write-Host "Taches creees et DESACTIVEES ; rien n'est active. Activer : Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte"
+Write-Host "visum: $Visum"
+Write-Host "Tasks created and DISABLED; nothing is enabled. Enable: Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte"

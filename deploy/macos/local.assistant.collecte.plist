@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  assistant : collecte M365 (mails, agenda, indexation) toutes les 5 min, comme deploy/linux-systemd/assistant-collecte.timer.
-  La fenetre horaire (jours ouvres, 8h-20h Paris) est decidee par le code ; le verrou du code evite tout chevauchement.
-  Gabarit : @PYTHON@, @RACINE@ et @JOURNAUX@ sont remplaces par installer.sh.
+  Visum: collection pass (mail, calendar, indexing) every 5 min, like deploy/linux-systemd/assistant-collecte.timer.
+  The working-hours window (weekdays 08:00-20:00) is decided by the code; its lock prevents any overlap.
+  Template: installer.sh replaces @VISUM@ (the standalone visum binary) and @LOGS@ (the log folder).
 -->
 <plist version="1.0">
 <dict>
@@ -11,20 +11,9 @@
 	<string>local.assistant.collecte</string>
 	<key>ProgramArguments</key>
 	<array>
-		<string>@PYTHON@</string>
-		<string>-m</string>
-		<string>assistant</string>
+		<string>@VISUM@</string>
 		<string>collect</string>
 	</array>
-	<key>WorkingDirectory</key>
-	<string>@RACINE@</string>
-	<key>EnvironmentVariables</key>
-	<dict>
-		<key>PYTHONPATH</key>
-		<string>@RACINE@</string>
-		<key>PYTHONUTF8</key>
-		<string>1</string>
-	</dict>
 	<key>StartInterval</key>
 	<integer>300</integer>
 	<key>RunAtLoad</key>
@@ -38,6 +27,6 @@
 	<key>StandardOutPath</key>
 	<string>/dev/null</string>
 	<key>StandardErrorPath</key>
-	<string>@JOURNAUX@/collecte.log</string>
+	<string>@LOGS@/collecte.log</string>
 </dict>
 </plist>
