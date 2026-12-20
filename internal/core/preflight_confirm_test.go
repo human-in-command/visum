@@ -147,7 +147,8 @@ func TestConfirmsNatively(t *testing.T) {
 		{"mail", func(f *ConfirmFacts) { f.Action = PreflightActionMail }, false},
 		{"no action", func(f *ConfirmFacts) { f.Action = "" }, false},
 		{"a mail operation", func(f *ConfirmFacts) { f.MailOperation = MailReply }, false},
-		{"a file to read", func(f *ConfirmFacts) { f.FromFile = true }, false},
+		{"a file to read", func(f *ConfirmFacts) { f.FilePath = "note.txt" }, true},
+		{"a file path that is no UTF-8", func(f *ConfirmFacts) { f.FilePath = "\xff" }, false},
 		{"a mode or a context Python reads differently", func(f *ConfirmFacts) { f.Readable = false }, false},
 		{"a one-to-one chat to read again", func(f *ConfirmFacts) { f.ChannelType = "chat_1a1" }, false},
 		{"a group chat to read again", func(f *ConfirmFacts) { f.ChannelType = "chat_groupe" }, false},
@@ -300,13 +301,10 @@ func TestConfirmsNativelyMessage(t *testing.T) {
 		{"a source Python answers for", func(f *ConfirmFacts) { f.SourceNative = false }, false},
 		{"a group chat", func(f *ConfirmFacts) { f.ChannelType = ChannelTypeGroupChat }, true},
 		{"a team channel", func(f *ConfirmFacts) { f.ChannelType = ChannelTypeTeam }, false},
-		{"a notes channel", func(f *ConfirmFacts) { f.ChannelType = ChannelNotes }, false},
+		{"a notes channel", func(f *ConfirmFacts) { f.ChannelType = ChannelNotes }, true},
 		{"a mail conversation", func(f *ConfirmFacts) { f.ChannelType = ChannelMail }, false},
 		{"a channel not in the database", func(f *ConfirmFacts) { f.ChannelType = "" }, false},
-		{"an image", func(f *ConfirmFacts) { f.Images = true }, false},
-		{"a mail option", func(f *ConfirmFacts) { f.MailOptions = true }, false},
-		{"an image mark in the text", func(f *ConfirmFacts) { f.Text = "Look [Image: a.png]" }, false},
-		{"a file to read", func(f *ConfirmFacts) { f.FromFile = true }, false},
+		{"a file to read", func(f *ConfirmFacts) { f.FilePath = "note.txt" }, true},
 		{"a mail operation", func(f *ConfirmFacts) { f.MailOperation = MailReply }, false},
 		{"a disclaimer in plain ASCII", func(f *ConfirmFacts) { f.Text = "Je suis un assistant." }, true},
 		{"a boundary that depends on the reading of a letter", func(f *ConfirmFacts) { f.Text = "modèle de langageé" }, false},
@@ -335,9 +333,33 @@ func TestConfirmsNativelyReaction(t *testing.T) {
 		{"a reaction on a mail conversation", func(f *ConfirmFacts) { f.ChannelType = ChannelMail }, false},
 		{"a reaction whose active connector is Python's", func(f *ConfirmFacts) { f.ReactionNative = false }, false},
 		{"a reaction whose channel source is Python's", func(f *ConfirmFacts) { f.SourceNative = false }, false},
-		{"a reaction from a file", func(f *ConfirmFacts) { f.FromFile = true }, false},
+		{"a reaction from a file", func(f *ConfirmFacts) { f.FilePath = "react.txt" }, true},
 		{"a reaction with non-UTF-8 text", func(f *ConfirmFacts) { f.Text = "\xff" }, false},
 		{"a reaction with unreadable context", func(f *ConfirmFacts) { f.Readable = false }, false},
+	} {
+		facts := good
+		c.change(&facts)
+		if got := ConfirmsNatively(facts); got != c.want {
+			t.Errorf("%s: native %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestConfirmsNativelyMail(t *testing.T) {
+	good := ConfirmFacts{Action: PreflightActionMail, MailOperation: MailCreate, ChannelType: ChannelMail,
+		ChannelRef: NewMailChannelRef, Text: "Hello", Readable: true}
+	for _, c := range []struct {
+		name   string
+		change func(*ConfirmFacts)
+		want   bool
+	}{
+		{"new mail on mail-nouveau even without native source", func(*ConfirmFacts) {}, true},
+		{"reply mail with native mail source", func(f *ConfirmFacts) { f.MailOperation, f.ChannelRef, f.MailSourceNative = MailReply, "conv-1", true }, true},
+		{"reply mail with Python source", func(f *ConfirmFacts) { f.MailOperation, f.ChannelRef, f.MailSourceNative = MailReply, "conv-1", false }, false},
+		{"owner mail with native mail source", func(f *ConfirmFacts) { f.MailOperation, f.ChannelRef, f.MailSourceNative = "", "conv-1", true }, true},
+		{"owner mail with Python source", func(f *ConfirmFacts) { f.MailOperation, f.ChannelRef, f.MailSourceNative = "", "conv-1", false }, false},
+		{"mail with boundary-dependent disclaimer", func(f *ConfirmFacts) { f.Text = "modèle de langageé" }, false},
+		{"unreadable context", func(f *ConfirmFacts) { f.Readable = false }, false},
 	} {
 		facts := good
 		c.change(&facts)

@@ -169,7 +169,7 @@ func BlocklistRefusals(recipients MailRecipients, patterns []string, tr *Transla
 	refusals := []Refusal{}
 	recipients = MailRecipients{To: looseAddresses(recipients.To), Cc: looseAddresses(recipients.Cc), Bcc: looseAddresses(recipients.Bcc)}
 	for _, hit := range BlocklistHits(recipients, writeBlocklist(patterns)) {
-		refusals = append(refusals, Refusal{Code: CodeRecipientForbidden, Rule: tr.T("msg.mail.rule_blocklist"),
+		refusals = append(refusals, Refusal{Code: CodeRecipientForbidden, RuleFirst: true, Rule: tr.T("msg.mail.rule_blocklist"),
 			Reason: tr.T("msg.mail.blocklisted", StringParam("adresse", hit.Address), StringParam("motif", hit.Pattern))})
 	}
 	return refusals

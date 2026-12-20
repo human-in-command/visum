@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -51,15 +52,8 @@ func (r renewer) renew(ctx context.Context, current core.ConnectorToken) (core.C
 	if scope == "" {
 		scope = defaultScopes
 	}
-	request := connectors.Request{
-		Method:      http.MethodPost,
-		URL:         loginRoot + escapeID(application.tenant) + "/oauth2/v2.0/token",
-		ContentType: "application/x-www-form-urlencoded",
-		ReadOnly:    true,
-		HidePath:    true, // it holds the tenant
-		Body: []byte(url.Values{"grant_type": {"refresh_token"}, "client_id": {application.client},
-			"refresh_token": {current.Refresh}, "scope": {scope}}.Encode()),
-	}
+	request := application.request("token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {current.Refresh},
+		"scope": {scope}})
 	var answer tokenAnswer
 	response, err := r.http.DoJSON(ctx, request, &answer)
 	if err != nil {
@@ -69,6 +63,14 @@ func (r renewer) renew(ctx context.Context, current core.ConnectorToken) (core.C
 		return core.ConnectorToken{}, r.http.UnreadableReply(request, response.Status)
 	}
 	return answer.token(current, r.environment.Clock.Now()), nil
+}
+
+// request asks an endpoint of the sign-in service of the organization. It changes nothing a person can see.
+func (s settings) request(endpoint string, form url.Values) connectors.Request {
+	form.Set("client_id", s.client)
+	return connectors.Request{Method: http.MethodPost, URL: loginRoot + escapeID(s.tenant) + "/oauth2/v2.0/" + endpoint,
+		ContentType: "application/x-www-form-urlencoded", ReadOnly: true, Body: []byte(form.Encode()),
+		HidePath: true} // it holds the tenant
 }
 
 // tokenAnswer is what the token endpoint gives.
@@ -96,22 +98,36 @@ func (a tokenAnswer) token(replaced core.ConnectorToken, now time.Time) core.Con
 	return token
 }
 
-// renewalFailure tells a refused renewal. Microsoft refusing the token is a connection to restore; a service that is
-// down, throttled or out of reach is not, and keeps its own code: the owner has nothing to do about it.
+// renewalFailure tells a refused renewal.
 func renewalFailure(err error, response *connectors.Response, tr *core.Translator) error {
+	return refusedBy(err, response, func(detail string) string {
+		return tr.T("msg.m365_auth.refresh_refused", core.StringParam("detail", detail))
+	})
+}
+
+// statusCode is the number of a refusal of Microsoft, at the start of its sentence.
+var statusCode = regexp.MustCompile(`^AADSTS[0-9]+`)
+
+// refusedBy tells a refusal of the sign-in service by its codes; its sentence, which can name the organization, is never
+// quoted. Microsoft refusing is a connection to restore; a service that is down, throttled or out of reach is not, and
+// keeps its own code: the owner has nothing to do about it.
+func refusedBy(err error, response *connectors.Response, reason func(detail string) string) error {
 	var failure *core.ConnectorError
 	if response == nil || !errors.As(err, &failure) || failure.Status < 400 || failure.Status >= 500 ||
 		failure.Status == http.StatusTooManyRequests {
 		return err
 	}
 	var answer struct {
-		Error string  `json:"error"`
-		Codes []int64 `json:"error_codes"`
+		Error       string  `json:"error"`
+		Description string  `json:"error_description"`
+		Codes       []int64 `json:"error_codes"`
 	}
 	_ = json.Unmarshal(response.Body, &answer) // an answer that is not OAuth is told by its status
 	code := providerCode(answer.Error)
 	detail := []string{}
-	if len(answer.Codes) > 0 {
+	if number := statusCode.FindString(answer.Description); number != "" {
+		detail = append(detail, number)
+	} else if len(answer.Codes) > 0 {
 		detail = append(detail, "AADSTS"+strconv.FormatInt(answer.Codes[0], 10))
 	}
 	if code != "" {
@@ -121,7 +137,7 @@ func renewalFailure(err error, response *connectors.Response, tr *core.Translato
 		detail = append(detail, "HTTP "+strconv.Itoa(failure.Status))
 	}
 	return &core.ConnectorError{Code: core.CodeAuthRequired, Status: failure.Status, RemoteCode: code,
-		Reason: tr.T("msg.m365_auth.refresh_refused", core.StringParam("detail", strings.Join(detail, ", ")))}
+		Reason: reason(strings.Join(detail, ", "))}
 }
 
 // tokenRights is the state of a stored token (`auth.droits`): what it says, without a call and without its value.

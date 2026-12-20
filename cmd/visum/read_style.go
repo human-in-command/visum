@@ -1,5 +1,6 @@
-// The native read-only style and learning commands (issue #401): `style list`, `style show`,
-// `style to-validate` and `learning signals`. The write verbs stay with Python.
+// The native read-only style and learning commands: `style list`, `style show`, `style to-validate`
+// and `learning signals` (issue #401); `style import` and `style seed` live in write_style.go, the
+// owner-gated write verbs stay with Python.
 package main
 
 import (
@@ -31,11 +32,11 @@ func runStyle(argv []string, req request, prog0 string, stdout, stderr io.Writer
 
 func styleGroupDecl() groupDecl {
 	verbs := map[string]verbDecl{
-		"import":      {internal: "style importer"},                                                                                                                       //nolint:misspell // internal command name, translated at the boundary
+		"import":      {internal: "style importer", decl: styleImportDecl(), native: styleImportVerb},                                                                     //nolint:misspell // internal command name, translated at the boundary
 		"list":        {internal: "style lister", decl: commandDecl{options: styleListOptions()}, native: styleListVerb},                                                  //nolint:misspell // internal command name, translated at the boundary
 		"refuse":      {internal: "style refuser"},                                                                                                                        //nolint:misspell // internal command name, translated at the boundary
 		"resolve":     {internal: "style resoudre"},                                                                                                                       //nolint:misspell // internal command name, translated at the boundary
-		"seed":        {internal: "style amorcer"},                                                                                                                        //nolint:misspell // internal command name, translated at the boundary
+		"seed":        {internal: "style amorcer", decl: styleSeedDecl(), native: styleSeedVerb},                                                                          //nolint:misspell // internal command name, translated at the boundary
 		"show":        {internal: "style voir", decl: commandDecl{positionals: []posDecl{{name: "id", required: true}}}, native: styleShowVerb},                           //nolint:misspell // internal command name, translated at the boundary
 		"to-validate": {internal: "style a-valider", decl: commandDecl{options: []optDecl{{flag: "--limit", dest: "limite", kind: optInt}}}, native: styleToValidateVerb}, //nolint:misspell // internal command name, translated at the boundary
 		"validate":    {internal: "style valider"},                                                                                                                        //nolint:misspell // internal command name, translated at the boundary

@@ -374,7 +374,7 @@ func runDelivery(argv []string, req request, prog0 string, stdout, stderr io.Wri
 
 func deliveryGroupDecl() groupDecl {
 	verbs := map[string]verbDecl{
-		"resolve": {internal: "envoi resoudre"}, //nolint:misspell // internal command name, translated at the boundary
+		"resolve": deliveryResolveDecl(),
 		"uncertain": {
 			internal: "envoi incertains", //nolint:misspell // internal command name, translated at the boundary
 			native:   deliveryUncertainVerb,

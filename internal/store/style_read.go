@@ -130,9 +130,9 @@ func styleLineOf(row map[string]any) core.StyleLine {
 	}
 }
 
-// resolveStyleTopicOnConn resolves a topic by numeric id or exact slug
+// ResolveStyleTopicOnConn resolves a topic by numeric id or exact slug
 // (`services_memoire.trouver_sujet`, the one the style service imports).
-func resolveStyleTopicOnConn(ctx context.Context, c *sql.Conn, ref string) (map[string]any, error) {
+func ResolveStyleTopicOnConn(ctx context.Context, c *sql.Conn, ref string) (map[string]any, error) {
 	ref = strings.TrimSpace(ref)
 	query := "SELECT * FROM sujet WHERE slug=?"
 	args := []any{ref}
@@ -200,7 +200,7 @@ func (d *DB) StyleList(ctx context.Context, opts StyleListOptions) (StyleListRes
 			params = append(params, opts.Status)
 		}
 		if opts.TopicRef != "" {
-			topic, err := resolveStyleTopicOnConn(ctx, c, opts.TopicRef)
+			topic, err := ResolveStyleTopicOnConn(ctx, c, opts.TopicRef)
 			if err != nil {
 				return err
 			}

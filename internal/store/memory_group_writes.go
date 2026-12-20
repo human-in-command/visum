@@ -76,7 +76,7 @@ type GroupContext struct {
 func (d *DB) GroupContext(ctx context.Context, ref, nowISO string) (GroupContext, error) {
 	var out GroupContext
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		group, err := resolveGroupOnConn(ctx, c, ref)
+		group, err := ResolveGroupOnConn(ctx, c, ref)
 		if err != nil {
 			return err
 		}
@@ -121,7 +121,7 @@ type GroupMemberResult struct {
 func (d *DB) GroupMember(ctx context.Context, in GroupMemberInput) (GroupMemberResult, error) {
 	var out GroupMemberResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		group, err := resolveGroupOnConn(ctx, c, in.GroupRef)
+		group, err := ResolveGroupOnConn(ctx, c, in.GroupRef)
 		if err != nil {
 			return err
 		}

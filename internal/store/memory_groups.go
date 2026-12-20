@@ -82,9 +82,9 @@ func groupMembersOnConn(ctx context.Context, c *sql.Conn, groupID int64, loc *ti
 	return members, nil
 }
 
-// resolveGroupOnConn reads a group by numeric id or by slug
+// ResolveGroupOnConn reads a group by numeric id or by slug
 // (`services_regles.trouver_groupe`).
-func resolveGroupOnConn(ctx context.Context, c *sql.Conn, ref string) (map[string]any, error) {
+func ResolveGroupOnConn(ctx context.Context, c *sql.Conn, ref string) (map[string]any, error) {
 	if isDigits(ref) {
 		id := mustParseDigits(ref)
 		row, err := oneRow(ctx, c, "SELECT * FROM groupe WHERE id=?", id)
@@ -195,7 +195,7 @@ func groupCardOnConn(ctx context.Context, c *sql.Conn, group map[string]any, now
 func (d *DB) GroupShow(ctx context.Context, ref string, nowISO string, loc *time.Location) (GroupProfile, error) {
 	var profile GroupProfile
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		group, err := resolveGroupOnConn(ctx, c, ref)
+		group, err := ResolveGroupOnConn(ctx, c, ref)
 		if err != nil {
 			return err
 		}

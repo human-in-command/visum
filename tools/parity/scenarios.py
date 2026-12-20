@@ -23,11 +23,17 @@ Fields:
 - `check_db_schema`: compare the SQLite schema of the database copy after the run (`user_version`,
   `foreign_key_check`, the objects of `sqlite_master`);
 - `expect_exit`: the exit code the reference must give (checked by `--self-check`);
-- `note`: why the scenario is shaped the way it is.
+- `note`: why the scenario is shaped the way it is;
+- `setup`: command lines run first, by the implementation under test, on the copy of the fixture;
+- `seed`: SQL statements run first on the copy of the fixture, for a state no command line can reach (an uncertain send).
 """
+import os
 from dataclasses import dataclass
 
 STDOUT_MODES = ("json", "text", "nonempty")
+
+# The shared data files some scenarios read (both implementations run from a throwaway folder).
+_PARITY_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 @dataclass(frozen=True)
@@ -45,6 +51,7 @@ class Scenario:
     expect_exit: int | None = None
     note: str = ""
     setup: tuple = ()
+    seed: tuple = ()
 
 
 # Epic 0 (#294): the global options the Go skeleton answers (cmd/visum).
@@ -432,7 +439,54 @@ _MESSAGE_SCENARIOS = (
              "native Go (#470): once the new message was shown, the next confirmation passes",
              (_MESSAGE_OPEN, ("--json", "preflight", "confirm", "PF-1", "--text", "Hi Daniel")), fixture="demo_moved"),
     _message("preflight-confirm-message-subject-demo", ("confirm", "PF-1", "--text", "Hi", "--subject", "S"), 2,
-             "handed to Python before anything is written: a subject belongs to a mail pre-flight"),
+             "native Go (#470): a subject belongs to a mail pre-flight"),
+)
+
+_MAIL_CREATE_OPEN = ("--json", "preflight", "open", "--action", "mail", "--mail-operation", "create",
+                     "--to", "Daniel Okafor", "--commitment", "no", "--topic", "brightwater-dashboard")
+_MAIL_REPLY_OPEN = ("--json", "preflight", "open", "--channel", "5", "--action", "mail", "--mail-operation", "reply",
+                    "--message", "48", "--commitment", "no", "--topic", "brightwater-dashboard")
+_MAIL_FORWARD_OPEN = ("--json", "preflight", "open", "--channel", "5", "--action", "mail", "--mail-operation", "forward",
+                      "--message", "48", "--to", "Daniel Okafor", "--commitment", "no", "--topic", "brightwater-dashboard")
+_OWNER_MAIL_OPEN = ("--json", "preflight", "open", "--channel", "5", "--action", "mail",
+                    "--commitment", "no", "--recipient", "Alex Morgan", "--topic", "brightwater-dashboard")
+_NOTES_MESSAGE_OPEN = ("--json", "preflight", "open", "--channel", "1", "--action", "message",
+                       "--commitment", "no", "--recipient", "Alex Morgan", "--topic", "brightwater-dashboard")
+
+_MAIL_AND_FILE_SCENARIOS = (
+    _message("preflight-confirm-notes-demo", ("confirm", "PF-1", "--text", "Remember to send Q3 figures."), 0,
+             "native Go (#470): chat message on notes confirms natively without rereading source or local activity",
+             (_NOTES_MESSAGE_OPEN,)),
+    _message("preflight-confirm-text-and-file-demo", ("confirm", "PF-1", "--text", "Hi", "--file", "missing.txt"), 2,
+             "native Go (#470): giving both --text and --file is refused as a usage error"),
+    _message("preflight-confirm-file-missing-demo", ("confirm", "PF-1", "--file", "missing.txt"), 2,
+             "native Go (#470): missing --file is reported as unreadable"),
+    _message("preflight-confirm-placeholder-missing-demo", ("confirm", "PF-1", "--text", "See [image: logo]"), 3,
+             "native Go (#470): [image: ...] without --inline is refused before reading any file"),
+    _message("preflight-confirm-inline-bad-syntax-demo", ("confirm", "PF-1", "--text", "Hi", "--inline", "bad"), 3,
+             "native Go (#470): malformed --inline option is refused"),
+    _message("preflight-confirm-mail-create-demo",
+             ("confirm", "PF-1", "--text", "Quarterly update ready.", "--subject", "Q3 Forecast"), 0,
+             "native Go (#470): mail create on mail-nouveau binds subject, recipients, and mail SHA-256",
+             (_MAIL_CREATE_OPEN,)),
+    _message("preflight-confirm-mail-create-no-subject-demo", ("confirm", "PF-1", "--text", "Hello"), 2,
+             "native Go (#470): mail create without --subject is a usage error", (_MAIL_CREATE_OPEN,)),
+    _message("preflight-confirm-mail-create-missing-attach-demo",
+             ("confirm", "PF-1", "--text", "Hello", "--subject", "S", "--attach", "missing.pdf"), 3,
+             "native Go (#470): missing attachment is refused with piece_interdite", (_MAIL_CREATE_OPEN,)),
+    _message("preflight-confirm-mail-create-missing-inline-demo",
+             ("confirm", "PF-1", "--text", "See [image: logo]", "--subject", "S", "--inline", "logo=missing.png"), 3,
+             "native Go (#470): missing inline image is refused with piece_interdite", (_MAIL_CREATE_OPEN,)),
+    _message("preflight-confirm-mail-reply-demo", ("confirm", "PF-1", "--text", "Reply sent."), 0,
+             "native Go (#470): mail reply computes Re: subject and rereads conversation on native mail source",
+             (_MAIL_REPLY_OPEN,)),
+    _message("preflight-confirm-mail-forward-demo", ("confirm", "PF-1", "--text", "FYI."), 0,
+             "native Go (#470): mail forward computes TR: subject and seals declared recipients",
+             (_MAIL_FORWARD_OPEN,)),
+    _message("preflight-confirm-owner-mail-demo", ("confirm", "PF-1", "--text", "Note to self."), 0,
+             "native Go (#470): owner mail without mail_operation confirms natively", (_OWNER_MAIL_OPEN,)),
+    _message("preflight-confirm-owner-mail-subject-demo", ("confirm", "PF-1", "--text", "Note.", "--subject", "S"), 2,
+             "native Go (#470): --subject without mail_operation is refused as mail_options", (_OWNER_MAIL_OPEN,)),
 )
 
 _GROUP_OPEN = ("--json", "preflight", "open", "--channel", "3", "--action", "message", "--commitment", "no",
@@ -490,6 +544,40 @@ def _collect(sid, argv, fixture, exit_code, note, volatile=()):
 def _watch(sid, argv, fixture, exit_code, note, volatile=()):
     return Scenario(sid, 3, True, ("--json", "watch") + argv, fixture=fixture, check_db_schema=True,
                     volatile_paths=volatile, expect_exit=exit_code, note=note)
+# Issue #455: the uncertain sends `delivery resolve` settles. No command line reaches that state (a send left without
+# an answer from the provider), so the scenarios seed it. Send 50 answers message 102 of a chat where message 101
+# of the same author waits under the same proposal 50; its pre-flight 50 was consumed by the reservation. Send 51 is
+# an uncertain reaction with its own pre-flight 51; send 52 was simulated, so it never was an uncertain one.
+_UNCERTAIN_SENDS = (
+    "INSERT INTO message (id, canal_id, ref_message, auteur_personne_id, auteur_nom, de_titulaire, emetteur, recu_le, "
+    "corps_texte, statut) VALUES (101, 2, 'fx-seed-101', 3, 'Camille Dupont', 0, 'autrui', '2026-10-20T08:50:00Z', "
+    "'First part of the question.', 'propose'), (102, 2, 'fx-seed-102', 3, 'Camille Dupont', 0, 'autrui', "
+    "'2026-10-20T08:55:00Z', 'Second part of the question.', 'propose')",
+    "INSERT INTO proposition (id, cree_le, message_id, canal_id, destinataires, texte, action, etat) VALUES "
+    "(50, '2026-10-20T08:56:00Z', 102, 2, 'Camille Dupont', 'Here is the answer.', 'propose', 'decidee')",
+    "INSERT INTO message_statut (message_id, statut, le, par, raison) VALUES "
+    "(101, 'propose', '2026-10-20T08:56:00Z', 'code', 'proposal #50'), "
+    "(102, 'propose', '2026-10-20T08:56:00Z', 'code', 'proposal #50')",
+    "INSERT INTO envoi (id, proposition_id, message_id, canal_id, mode, taille, le, simule, type) VALUES "
+    "(50, 50, 102, 2, 'valide', 18, '2026-10-20T09:10:00Z', 0, 'message'), "
+    "(51, NULL, 5, 3, 'valide', 4, '2026-10-20T09:11:00Z', 0, 'reaction'), "
+    "(52, NULL, 102, 2, 'valide', 18, '2026-10-20T09:12:00Z', 1, 'message')",
+    "INSERT INTO preflight (id, expire_le, action, canal_id, destinataires, sujet_texte, engagement, message_id, etat, "
+    "texte_sha256, texte_confirme, confirme_le, consomme_le, envoi_id) VALUES "
+    "(50, '2026-10-20T09:20:00Z', 'message', 2, '[]', '', 'non', 102, 'consomme', '" + "a" * 64 + "', "
+    "'Here is the answer.', '2026-10-20T09:05:00Z', '2026-10-20T09:10:00Z', 50), "
+    "(51, '2026-10-20T09:21:00Z', 'reaction', 3, '[]', '', 'non', 5, 'consomme', '" + "b" * 64 + "', "
+    "'like', '2026-10-20T09:06:00Z', '2026-10-20T09:11:00Z', 51)",
+)
+_OWED_QUALIFICATION = (
+    "INSERT INTO qualification_differee (preflight_id, type, identifiant) VALUES (50, 'personne', 'camille.dupont@client.example')",
+)
+
+
+def _resolve(sid, argv, exit_code, note, setup=(), seed=_UNCERTAIN_SENDS, fixture="v41_populated", schema=True,
+             volatile=()):
+    return Scenario(sid, 3, True, ("--json",) + argv, fixture=fixture, check_db_schema=schema, expect_exit=exit_code,
+                    note=note, setup=setup, seed=seed, volatile_paths=volatile)
 
 
 def _collection(sid, argv, fixture, exit_code, note, volatile=(), schema=True):
@@ -503,7 +591,68 @@ def _collection(sid, argv, fixture, exit_code, note, volatile=(), schema=True):
 # default; --apply writes, and --dry-run --apply is refused before anything is written.
 _COLLECTION_STATE_VOLATILE = ("$.data.in_slot",)
 
+
+# Issue #445: the style facts the seed scenarios create with `person fact` in their setup.
+_STYLE_FACTS = (
+    ("--json", "person", "fact", "claire-essai", "--attribute", "style_ton", "--value", "cordial",
+     "--source", "assumed"),
+    ("--json", "person", "fact", "daniel-okafor", "--attribute", "style_tutoiement", "--value", "tu",
+     "--source", "observed"),
+)
+
+
 _EPIC_3 = (
+    # Issue #455: native Go `delivery resolve`. A send confirmed as gone is completed and closes the burst it covers; a send
+    # that did not go out frees its pre-flight and is deleted. The effects are read back by a command after the resolution.
+    _resolve("delivery-resolve-sent-v41_populated",
+             ("delivery", "resolve", "50", "--outcome", "sent", "--message-ref", "fx-ref-50"), 0,
+             "native Go (#455): the send is completed, the earlier message of the burst is closed"),
+    _resolve("delivery-resolve-sent-default-ref-v41_populated", ("delivery", "resolve", "50", "--outcome", "sent"), 0,
+             "native Go (#455): a send confirmed without a reference keeps the manual one"),
+    _resolve("delivery-resolve-sent-reaction-v41_populated", ("delivery", "resolve", "51", "--outcome", "sent"), 0,
+             "native Go (#455): a reaction changes neither a proposal nor a message"),
+    _resolve("delivery-resolve-not-sent-v41_populated", ("delivery", "resolve", "50", "--outcome", "not_sent"), 0,
+             "native Go (#455): a send that did not go out is deleted"),
+    _resolve("delivery-resolve-not-sent-reaction-v41_populated", ("delivery", "resolve", "51", "--outcome", "not_sent"), 0,
+             "native Go (#455): the same for a reaction"),
+    _resolve("delivery-resolve-sent-then-proposal-v41_populated", ("proposal", "show", "50"), 0,
+             "native Go (#455): a send confirmed as gone leaves its proposal sent",
+             setup=(("--json", "delivery", "resolve", "50", "--outcome", "sent", "--message-ref", "fx-ref-50"),),
+             volatile=("$.data.sends[*].created_at",)),
+    _resolve("delivery-resolve-sent-then-message-v41_populated", ("message", "show", "101"), 0,
+             "native Go (#455): the message of the burst is closed with the coded reason of the send",
+             setup=(("--json", "delivery", "resolve", "50", "--outcome", "sent"),)),
+    _resolve("delivery-resolve-sent-then-target-v41_populated", ("message", "show", "102"), 0,
+             "native Go (#455): the message the send answered is marked sent",
+             setup=(("--json", "delivery", "resolve", "50", "--outcome", "sent"),)),
+    _resolve("delivery-resolve-not-sent-then-preflight-v41_populated", ("preflight", "list"), 0,
+             "native Go (#455): the pre-flight the reservation consumed is cancelled and freed",
+             setup=(("--json", "delivery", "resolve", "50", "--outcome", "not_sent"),)),
+    _resolve("delivery-resolve-not-sent-then-uncertain-v41_populated", ("delivery", "uncertain"), 0,
+             "native Go (#455): nothing uncertain is left once both are settled",
+             setup=(("--json", "delivery", "resolve", "50", "--outcome", "not_sent"),
+                    ("--json", "delivery", "resolve", "51", "--outcome", "sent"))),
+    _resolve("delivery-resolve-twice-v41_populated", ("delivery", "resolve", "50", "--outcome", "not_sent"), 6,
+             "native Go (#455): a settled send is not settled again",
+             setup=(("--json", "delivery", "resolve", "50", "--outcome", "sent"),)),
+    _resolve("delivery-resolve-already-completed-v41_populated", ("delivery", "resolve", "1", "--outcome", "sent"), 6,
+             "native Go (#455): a send that went out with a status is not uncertain"),
+    _resolve("delivery-resolve-simulated-v41_populated", ("delivery", "resolve", "52", "--outcome", "sent"), 6,
+             "native Go (#455): a simulated send is never an uncertain one"),
+    _resolve("delivery-resolve-unknown-v41_populated", ("delivery", "resolve", "99", "--outcome", "sent"), 6,
+             "native Go (#455): an unknown send is answered as not uncertain"),
+    _resolve("delivery-resolve-owed-qualification-v41_populated", ("delivery", "resolve", "50", "--outcome", "sent"), 0,
+             "#455: a pre-flight that still owes a deferred qualification is handed to Python before anything is written",
+             seed=_UNCERTAIN_SENDS + _OWED_QUALIFICATION),
+    _resolve("delivery-resolve-owed-qualification-not-sent-v41_populated",
+             ("delivery", "resolve", "50", "--outcome", "not_sent"), 0,
+             "native Go (#455): a send that did not go out owes nothing, whatever its pre-flight put off",
+             seed=_UNCERTAIN_SENDS + _OWED_QUALIFICATION),
+    _resolve("delivery-resolve-missing-outcome-fresh", ("delivery", "resolve", "50"), 2,
+             "native Go (#455): the outcome is required", fixture="fresh", seed=(), schema=False),
+    _resolve("delivery-resolve-bad-outcome-fresh", ("delivery", "resolve", "50", "--outcome", "maybe"), 2,
+             "native Go (#455): an outcome outside sent/not_sent is a usage error", fixture="fresh", seed=(), schema=False),
+    *_MAIL_AND_FILE_SCENARIOS,
     # Issue #455: native Go `proposal decide`. The configuration is absent, so the approval is declared (`verify =
     # none`): the approval-to-question links (before the question, other thread, used twice) cannot arise there and are
     # covered by the pure tests of `core.ApprovalDecisionRefusals`. The creation instant of the answer is the wall clock.
@@ -694,6 +843,45 @@ _EPIC_3 = (
            "native Go (#467): an interval that is not a number is a usage error"),
     _watch("watch-m365-v41_populated", ("--turns", "1", "--dry-run", "--force"), "v41_populated", 0,
            "native Go (#467): the default m365 account is not ported, the whole line goes to Python"),
+    # Issue #445: native Go `style import` and `style seed`.
+    Scenario("style-import-file-missing", 3, True, ("--json", "style", "import", "--file", "missing.json"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=2, check_reason=False,
+             note="native Go (#445): an unreadable --file is a usage error; the OS wording of the failure "
+                  "differs between the two implementations, only error.code is compared"),
+    Scenario("style-import-broken-json", 3, True,
+             ("--json", "style", "import", "--file",
+              os.path.join(_PARITY_DIR, "data", "style_import_broken.json")),
+             fixture="v41_populated", check_db_schema=True, expect_exit=2, check_reason=False,
+             note="native Go (#445): a file that is not valid JSON is a usage error (file_unreadable); the "
+                  "parser wording differs, only error.code is compared"),
+    _write("style-import-not-a-list", ("style", "import", "--file",
+                                       os.path.join(_PARITY_DIR, "data", "style_import_object.json")),
+           "v41_populated", 2,
+           "native Go (#445): a JSON document that is not a list is a usage error (not_a_list)"),
+    _write("style-import-dry-run", ("style", "import", "--file",
+                                    os.path.join(_PARITY_DIR, "data", "style_import.json"), "--dry-run"),
+           "v41_populated", 0,
+           "native Go (#445): the dry run computes the whole plan (created, unchanged against the fixture's "
+           "validated line for Camille, rejected unknown person and duplicate scope) and writes nothing"),
+    _write("style-import-write", ("style", "import", "--file",
+                                  os.path.join(_PARITY_DIR, "data", "style_import.json")),
+           "v41_populated", 0,
+           "native Go (#445): the same plan written for real; the validated line of the fixture is never touched"),
+    _write("style-import-idempotent", ("style", "import", "--file",
+                                       os.path.join(_PARITY_DIR, "data", "style_import.json")),
+           "v41_populated", 0,
+           "native Go (#445): a replay of the same file proposes nothing new: every kept scope is unchanged",
+           setup=(("--json", "style", "import", "--file",
+                   os.path.join(_PARITY_DIR, "data", "style_import.json")),)),
+    _write("style-seed-empty", ("style", "seed"), "v41_populated", 0,
+           "native Go (#445): no style facts in the fixture, nothing proposed, exit 0"),
+    _write("style-seed-write", ("style", "seed"), "v41_populated", 0,
+           "native Go (#445): profile facts (tone, informal address) become weak low-trust proposals, "
+           "the weakest source (assumed) names the row",
+           setup=_STYLE_FACTS),
+    _write("style-seed-idempotent", ("style", "seed"), "v41_populated", 0,
+           "native Go (#445): a replay of the seed after the same facts proposes nothing new",
+           setup=_STYLE_FACTS + (("--json", "style", "seed"),)),
     # Issue #467: native Go `collect`. A call whose accounts depend on a connector not ported (m365, gmail), or that
     # signals through the notes chat, is handed to Python before anything is written; the trial database answers
     # natively with the demo connector. Shadow mode and --dry-run signal nothing.

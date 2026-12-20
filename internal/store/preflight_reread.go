@@ -163,6 +163,26 @@ func ReadChatSource(ctx context.Context, connector core.ConnectorRead, req Rerea
 	return core.RereadFromSource(read), nil
 }
 
+// ReadConversationSource reads a mail conversation again at its source (`relire_discussion`, `lire_conversation`).
+// When the connector does not implement ConnectorConversations, supported is false (`reread_unsupported`).
+func ReadConversationSource(ctx context.Context, connector core.ConnectorRead, req RereadRequest) ([]core.RereadMessage, bool, error) {
+	conv, ok := connector.(core.ConnectorConversations)
+	if !ok {
+		return nil, false, nil
+	}
+	read, err := conv.ReadConversation(ctx, core.ChatQuery{Ref: req.Ref, After: req.Since})
+	if err != nil {
+		return nil, true, err
+	}
+	filtered := make([]core.SourceMessage, 0, len(read))
+	for _, m := range read {
+		if m.ReceivedAt != "" && m.ReceivedAt > req.Since {
+			filtered = append(filtered, m)
+		}
+	}
+	return core.RereadFromSource(filtered), true, nil
+}
+
 // SplitRereadMessages sorts what was read again with the database: the messages already collected and the ones the
 // application wrote. A failure here is a failure of the database and stops the command, never a warning.
 func (d *DB) SplitRereadMessages(ctx context.Context, messages []core.RereadMessage, req RereadRequest) (core.RereadSplit, error) {
