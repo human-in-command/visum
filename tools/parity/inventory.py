@@ -75,7 +75,7 @@ DELEGATED_COMMANDS = {
     ("mail", "refetch-bodies"),
     ("mail", "reply"),
     ("mail", "forward"),
-    # preflight: open core+chat is native Go (#471 PR 1); mail and agenda stay with Python until PR 2/3
+    # preflight: open core+chat+mail is native Go (#471 PR 1/2); agenda stays with Python until PR 3
     ("preflight", "open"),
     # proposal: drop is a write
     ("proposal", "drop"),

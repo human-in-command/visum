@@ -1,5 +1,6 @@
 // Google REST transport and error mapping (ported from `assistant/connecteurs/gmail/api.py`): bearer injection,
-// single 401 refresh, Google 403 rateLimitExceeded normalization to 429, and safe error classification.
+// single 401 refresh on reads, single-attempt writes, Google 403 rateLimitExceeded normalization to 429, and safe
+// error classification.
 
 package gmail
 
@@ -23,6 +24,9 @@ import (
 const (
 	gmailHost = "gmail.googleapis.com"
 	gmailRoot = "https://" + gmailHost + "/gmail/v1/users/me"
+
+	calendarHost = "www.googleapis.com"
+	calendarRoot = "https://" + calendarHost + "/calendar/v3"
 
 	// maxAnswerBytes covers large MIME payloads and base64-encoded attachments.
 	maxAnswerBytes = 64 << 20
@@ -88,7 +92,8 @@ func (w throttleWatch) RoundTrip(request *http.Request) (*http.Response, error) 
 	if request.URL.String() != tokenURL {
 		w.stats.answered(response.StatusCode)
 	}
-	if response.StatusCode == http.StatusTooManyRequests && strings.EqualFold(request.URL.Host, gmailHost) {
+	if response.StatusCode == http.StatusTooManyRequests &&
+		(strings.EqualFold(request.URL.Host, gmailHost) || strings.EqualFold(request.URL.Host, calendarHost)) {
 		w.throttle.note(response.Header)
 	}
 	return response, nil
@@ -139,7 +144,15 @@ func (a *apiClient) get(ctx context.Context, path string, out any) error {
 }
 
 func (a *apiClient) getUpTo(ctx context.Context, path string, maxBytes int64, out any) error {
-	request, err := a.buildGet(path, maxBytes)
+	return a.getFrom(ctx, gmailRoot, gmailHost, path, maxBytes, out)
+}
+
+func (a *apiClient) getCalendar(ctx context.Context, path string, out any) error {
+	return a.getFrom(ctx, calendarRoot, calendarHost, path, 0, out)
+}
+
+func (a *apiClient) getFrom(ctx context.Context, root, host, path string, maxBytes int64, out any) error {
+	request, err := a.buildRequest(http.MethodGet, root, host, path, nil, maxBytes)
 	if err != nil {
 		return err
 	}
@@ -155,21 +168,52 @@ func (a *apiClient) getUpTo(ctx context.Context, path string, maxBytes int64, ou
 	return nil
 }
 
-func (a *apiClient) buildGet(address string, maxBytes int64) (connectors.Request, error) {
+// writeCalendar sends a single non-retried write request to Google Calendar.
+func (a *apiClient) writeCalendar(ctx context.Context, method, path string, body any) (*connectors.Response, error) {
+	return a.writeTo(ctx, calendarRoot, calendarHost, method, path, body)
+}
+
+func (a *apiClient) writeTo(ctx context.Context, root, host, method, path string, body any) (*connectors.Response, error) {
+	var encoded []byte
+	if body != nil {
+		var err error
+		if encoded, err = json.Marshal(body); err != nil {
+			return nil, &core.ConnectorError{Code: core.CodeExternal, Reason: "the write could not be encoded: nothing was sent"}
+		}
+	}
+	request, err := a.buildRequest(method, root, host, path, encoded, 0)
+	if err != nil {
+		return nil, err
+	}
+	if encoded != nil {
+		request.ContentType = "application/json"
+	}
+	request.Header = http.Header{"Accept": {"application/json"}}
+	if request.Credential, err = a.tokens.Credential(ctx); err != nil {
+		return nil, certain(err)
+	}
+	response, err := a.http.Do(ctx, request)
+	if err != nil {
+		return nil, googleFailure(err, response)
+	}
+	return response, nil
+}
+
+func (a *apiClient) buildRequest(method, root, host, address string, body []byte, maxBytes int64) (connectors.Request, error) {
 	if strings.HasPrefix(address, "/") {
-		address = gmailRoot + address
+		address = root + address
 	}
 	parsed, err := connectors.CheckURL(address, a.tr)
 	if err != nil {
 		return connectors.Request{}, err
 	}
-	if parsed.Scheme != "https" || !strings.EqualFold(parsed.Host, gmailHost) {
+	if parsed.Scheme != "https" || !strings.EqualFold(parsed.Host, host) {
 		return connectors.Request{}, &core.ConnectorError{
 			Code:   core.CodeExternal,
-			Reason: "Gmail request points outside " + gmailHost + ": it was not sent",
+			Reason: "Google request points outside " + host + ": it was not sent",
 		}
 	}
-	return connectors.Request{Method: http.MethodGet, URL: address, MaxBytes: maxBytes}, nil
+	return connectors.Request{Method: method, URL: address, Body: body, MaxBytes: maxBytes}, nil
 }
 
 func (a *apiClient) send(
@@ -193,6 +237,30 @@ func (a *apiClient) send(
 		return nil, googleFailure(err, response)
 	}
 	return response, nil
+}
+
+func certain(err error) *core.ConnectorError {
+	told := &core.ConnectorError{Code: core.CodeExternal, Reason: err.Error()}
+	var failure *core.ConnectorError
+	if errors.As(err, &failure) {
+		copyErr := *failure
+		told = &copyErr
+	}
+	if told.Code == core.CodeWriteUncertain {
+		told.Code = core.CodeExternal
+	}
+	if told.Status >= http.StatusInternalServerError {
+		told.Status = 0
+	}
+	return told
+}
+
+func replyOf[T any](response *connectors.Response) T {
+	var answer, none T
+	if response == nil || json.Unmarshal(response.Body, &answer) != nil {
+		return none
+	}
+	return answer
 }
 
 func googleFailure(err error, response *connectors.Response) error {

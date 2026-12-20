@@ -1,0 +1,14 @@
+[
+  {
+    "method": "PATCH",
+    "url": "https://www.googleapis.com/calendar/v3/calendars/primary/events/ev-1",
+    "request_json": {
+      "summary": "Review",
+      "end": {"dateTime": "2026-01-20T10:00:00Z", "timeZone": "UTC"},
+      "location": ""
+    },
+    "status": 200,
+    "json": {"id": "ev-1"},
+    "commits": true
+  }
+]

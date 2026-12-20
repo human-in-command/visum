@@ -1,0 +1,23 @@
+[
+  {
+    "method": "POST",
+    "url": "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+    "request_json": {
+      "summary": "[Bloc assistant] Focus",
+      "start": {"dateTime": "2026-01-20T08:00:00Z", "timeZone": "UTC"},
+      "end": {"dateTime": "2026-01-20T09:00:00Z", "timeZone": "UTC"},
+      "transparency": "opaque",
+      "description": "Write <it>",
+      "location": "Home",
+      "visibility": "private"
+    },
+    "status": 201,
+    "json": {
+      "id": "ev-1",
+      "summary": "[Bloc assistant] Focus",
+      "start": {"dateTime": "2026-01-20T08:00:00Z"},
+      "end": {"dateTime": "2026-01-20T09:00:00Z"}
+    },
+    "commits": true
+  }
+]

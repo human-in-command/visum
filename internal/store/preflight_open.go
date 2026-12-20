@@ -34,18 +34,21 @@ type PreflightChannelFull struct {
 
 // PreflightMessageRow is a message row as `preflight open` reads it.
 type PreflightMessageRow struct {
-	ID             int64
-	ChannelID      int64
-	RefMessage     string
-	AuthorPersonID *int64
-	FromOwner      bool
-	Sender         *string
-	ReceivedAt     string
-	Status         string
-	TopicID        *int64
-	TopicSource    string
-	CaseID         *int64
-	Raw            map[string]any
+	ID                int64
+	ChannelID         int64
+	RefMessage        string
+	InternetMessageID string
+	AuthorPersonID    *int64
+	AuthorMail        string
+	Subject           string
+	FromOwner         bool
+	Sender            *string
+	ReceivedAt        string
+	Status            string
+	TopicID           *int64
+	TopicSource       string
+	CaseID            *int64
+	Raw               map[string]any
 }
 
 // PreflightTopicRow is a known topic row as `preflight open` reads it.
@@ -147,7 +150,9 @@ func (d *DB) FindPreflightMessage(ctx context.Context, id int64, tr *core.Transl
 		}
 		out = &PreflightMessageRow{
 			ID: mustInt(row, "id"), ChannelID: mustInt(row, "canal_id"), RefMessage: rowString(row, "ref_message"),
-			AuthorPersonID: intPtr(row, "auteur_personne_id"), FromOwner: mustInt(row, "de_titulaire") != 0,
+			InternetMessageID: rowString(row, "internet_message_id"),
+			AuthorPersonID:    intPtr(row, "auteur_personne_id"), AuthorMail: rowString(row, "auteur_mail"),
+			Subject: rowString(row, "objet"), FromOwner: mustInt(row, "de_titulaire") != 0,
 			Sender: textPtr(row, "emetteur"), ReceivedAt: rowString(row, "recu_le"),
 			Status: rowString(row, "statut"), TopicID: intPtr(row, "sujet_id"),
 			TopicSource: rowString(row, "sujet_source"), CaseID: intPtr(row, "dossier_id"), Raw: row,
@@ -281,7 +286,8 @@ type PreflightModeResult struct {
 
 // PreflightModeFor resolves `_mode`, `sr.en_reponse`, `engagement_du_mandat`, and `_mandat` for `preflight open`.
 func (d *DB) PreflightModeFor(ctx context.Context, channel PreflightChannelFull, pids []int64, topicID *int64,
-	msg *PreflightMessageRow, action, defaultMark, now string, loc *time.Location, tr *core.Translator) (PreflightModeResult, error) {
+	msg *PreflightMessageRow, action string, isMail bool, defaultMark, now string, loc *time.Location,
+	tr *core.Translator) (PreflightModeResult, error) {
 	rules, err := d.sendRules(ctx, now)
 	if err != nil {
 		return PreflightModeResult{}, err
@@ -294,6 +300,9 @@ func (d *DB) PreflightModeFor(ctx context.Context, channel PreflightChannelFull,
 			filtered = append(filtered, r)
 		}
 	}
+	if isMail {
+		filtered = core.WithoutMailDefault(filtered)
+	}
 	var inter []core.SendInterlocutor
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		inter, err = interlocutorsOf(ctx, c, pids)
@@ -305,6 +314,9 @@ func (d *DB) PreflightModeFor(ctx context.Context, channel PreflightChannelFull,
 	cid, ctype := channel.ID, channel.Type
 	mode := core.ResolveSendMode(filtered, core.SendContext{ChannelID: &cid, ChannelType: &ctype, TopicID: topicID,
 		Interlocutors: inter}, defaultMark)
+	if isMail || channel.Type == core.ChannelMail {
+		mode = core.WithoutMailMark(mode)
+	}
 	if channel.Type == core.ChannelNotes && mode.Mark != core.MarkMarquee {
 		mode.Mark = core.MarkMarquee
 		mode.MarkedText = nil
@@ -318,6 +330,10 @@ func (d *DB) PreflightModeFor(ctx context.Context, channel PreflightChannelFull,
 		if mode, err = d.applyReplyAutoGuard(ctx, mode, channel, msg); err != nil {
 			return PreflightModeResult{}, err
 		}
+	}
+	if isMail && mode.Send == core.SendAuto {
+		mode.Send = core.SendProposal
+		mode.Explanation = append(mode.Explanation, tr.T("msg.services_preflight.mail_never_auto"))
 	}
 	var commitMandate bool
 	if mode.Send != core.SendNever {
@@ -411,23 +427,25 @@ func (d *DB) preflightMandateValue(ctx context.Context, mandateID int64, loc *ti
 
 // PreflightOpenInsert is the row written by `preflight open`, plus any deferred qualification debts.
 type PreflightOpenInsert struct {
-	Now            string
-	ExpiresAt      string
-	Action         string
-	ChannelID      int64
-	AccountID      *int64
-	SpaceID        *int64
-	RecipientsJSON string
-	TopicID        *int64
-	TopicText      string
-	Commitment     string
-	MessageID      *int64
-	EventID        *int64
-	ContextJSON    string
-	ModeJSON       string
-	By             string
-	Attachments    *string
-	Deferred       []core.DeferredQualification
+	Now                string
+	ExpiresAt          string
+	Action             string
+	ChannelID          int64
+	AccountID          *int64
+	SpaceID            *int64
+	RecipientsJSON     string
+	TopicID            *int64
+	TopicText          string
+	Commitment         string
+	MessageID          *int64
+	EventID            *int64
+	ContextJSON        string
+	ModeJSON           string
+	By                 string
+	MailOperation      *string
+	MailRecipientsJSON *string
+	Attachments        *string
+	Deferred           []core.DeferredQualification
 }
 
 // InsertPreflightOpen expires stale pre-flights, inserts the new `preflight` row (and any `--qualify-later` debts) in
@@ -447,6 +465,12 @@ func (d *DB) InsertPreflightOpen(ctx context.Context, in PreflightOpenInsert, tr
 			{Name: "evenement_id", Value: nullInt64Ptr(in.EventID)}, {Name: "contexte", Value: in.ContextJSON},
 			{Name: "mode", Value: in.ModeJSON}, {Name: "etat", Value: core.PreflightStateOpen},
 			{Name: "par", Value: in.By}, {Name: "cree_le", Value: in.Now},
+		}
+		if in.MailOperation != nil {
+			fields = append(fields, Field{Name: "mail_operation", Value: *in.MailOperation})
+		}
+		if in.MailRecipientsJSON != nil {
+			fields = append(fields, Field{Name: "destinataires_mail", Value: *in.MailRecipientsJSON})
 		}
 		if in.Attachments != nil {
 			fields = append(fields, Field{Name: "pieces_jointes", Value: *in.Attachments})
