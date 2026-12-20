@@ -473,5 +473,132 @@ envoi_mode = brouillon
         self.assertTrue(any("wa:33639980102@s.whatsapp.net" in x for x in vus))
 
 
+class TestOwnerSelfSend(unittest.TestCase):
+    """Owner's own conversation behaves like any other contact: preflight, propose, send (even when empty)."""
+
+    def setUp(self):
+        self.con = _base_memoire()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.addCleanup(i18n.reinitialiser)
+        self.addCleanup(telephone.configurer, "")
+        self.addCleanup(registre.configurer, registre.systeme())
+        self.addCleanup(registre.retirer, "sms_gateway")
+        ancien_conn = se.CONNECTEUR
+        self.addCleanup(setattr, se, "CONNECTEUR", ancien_conn)
+        se.CONNECTEUR = None
+        self.patch_journal = patch.object(se, "JOURNAL_ECRITURES", os.path.join(self.tmp.name, "ecritures.log"))
+        self.patch_journal.start()
+        self.addCleanup(self.patch_journal.stop)
+
+        conf = configparser.ConfigParser()
+        conf.read_dict(config.DEFAUTS)
+        conf["general"]["data_dir"] = self.tmp.name
+        conf["approval"] = {"verify": "none"}
+        conf["espace.perso"] = {"nom": "Personal", "categorie": "perso", "actif": "1"}
+        conf["compte.sms-perso"] = {
+            "provider": "sms_gateway", "espace": "perso", "envoi_mode": "brouillon",
+            "identifiant": "+33639980000", "device_id": "dev-1",
+        }
+        now = "2026-11-02T10:00:00Z"
+        self.ctx = Contexte(conf, par="assistant", maintenant=lambda: now)
+        with depot.transaction(self.con):
+            self.sync = connecteurs.synchroniser_base(self.con, conf)
+            self.owner_id = depot.inserer(self.con, "personne", {
+                "slug": "owner", "nom": "Owner", "nature": "humain", "est_titulaire": 1,
+            })
+            depot.versionner(self.con, "identite", {
+                "personne_id": self.owner_id, "systeme": "visum", "type": "telephone", "valeur": "+33639980000",
+            }, {}, le=now, par="code")
+            self.other_id = depot.inserer(self.con, "personne", {
+                "slug": "nadia", "nom": "Nadia Essai", "nature": "humain", "est_titulaire": 0,
+            })
+            depot.versionner(self.con, "identite", {
+                "personne_id": self.other_id, "systeme": "visum", "type": "telephone", "valeur": "+33639980102",
+            }, {}, le=now, par="code")
+            depot.inserer(self.con, "sujet", {"slug": "test-self", "libelle": "Test self", "perimetre": "assistant"})
+        self.sent = []
+        sms_conn = _faux_connecteur(
+            "sms_gateway", "sms",
+            envoyer_fn=lambda ref, txt, html=True, *, autorisation=None: (
+                self.sent.append(("existing", ref, txt)) or {"ref_message": "sms-self-1", "http": 200}
+            ),
+            nouveau_fn=lambda ref_p, cible, txt, *, autorisation=None: (
+                self.sent.append(("new", cible["ref_externe"], txt))
+                or {"chat_id": cible["ref_externe"], "ref_message": "sms-self-new-1", "http": 200}
+            ),
+        )
+        registre.enregistrer("sms_gateway", sms_conn)
+        registre.configurer("sms_gateway")
+
+    def _open_and_confirm_pf(self, person_id, text):
+        opened = sp.cmd_ouvrir(self.con, {
+            "destinataire": [str(person_id)], "sujet": "test-self",
+            "engagement": "non", "action": "message", "compte": "sms-perso",
+        }, self.ctx)
+        ref = opened["reference"]
+        sp.cmd_confirmer(self.con, {"reference": ref, "texte": text}, self.ctx)
+        return ref
+
+    def _propose_and_validate(self, person_id, text):
+        prop = se.cmd_proposer(self.con, {
+            "personne": str(person_id), "texte": text,
+            "jugement": "non", "raison": "owner self-test", "compte": "sms-perso",
+        }, self.ctx)
+        pid = prop["proposition"]["id"]
+        se.cmd_proposition_decider(self.con, {
+            "id": pid, "reponse": "valide_tel_quel", "parole": "phone call, 12/10",
+        }, self.ctx)
+        return pid
+
+    def test_propose_and_send_to_empty_new_self_conversation(self):
+        ref_pf = self._open_and_confirm_pf(self.owner_id, "Self test")
+        prop_id = self._propose_and_validate(self.owner_id, "Self test")
+        res = se.cmd_envoyer(self.con, {"proposition": prop_id, "preflight": ref_pf, "sans_pont": True}, self.ctx)
+        self.assertTrue(res["envoye"])
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual((self.sent[0][0], self.sent[0][1]), ("new", "sms:+33639980000"))
+        self.assertIn("Self test", self.sent[0][2])
+
+    def test_propose_and_send_to_existing_empty_self_conversation(self):
+        cpt = self.sync["comptes"]["sms-perso"]
+        with depot.transaction(self.con):
+            cid = depot.inserer(self.con, "canal", {
+                "systeme": "sms_gateway", "type": "chat_1a1", "ref_externe": "sms:+33639980000",
+                "titre": "Owner", "compte_id": cpt["id"], "espace_id": cpt["espace_id"],
+                "outil": "sms_gateway",
+            })
+            depot.inserer(self.con, "canal_membre", {
+                "canal_id": cid, "personne_id": self.owner_id, "nom": "Owner",
+            })
+        ref_pf = self._open_and_confirm_pf(self.owner_id, "Ping self")
+        prop_id = self._propose_and_validate(self.owner_id, "Ping self")
+        res = se.cmd_envoyer(self.con, {"proposition": prop_id, "preflight": ref_pf, "sans_pont": True}, self.ctx)
+        self.assertTrue(res["envoye"])
+        self.assertEqual(res["canal_id"], cid)
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual((self.sent[0][0], self.sent[0][1]), ("existing", "sms:+33639980000"))
+        self.assertIn("Ping self", self.sent[0][2])
+
+    def test_guardrails_refuse_missing_or_mismatched_preflight_and_unvalidated_send(self):
+        # 1. Preflight opened for another recipient is refused when sending to owner
+        other_pf = self._open_and_confirm_pf(self.other_id, "Self test")
+        self_pf = self._open_and_confirm_pf(self.owner_id, "Self test")
+        prop_id = self._propose_and_validate(self.owner_id, "Self test")
+        with self.assertRaises(Refus) as e:
+            se.cmd_envoyer(self.con, {"proposition": prop_id, "preflight": other_pf, "sans_pont": True}, self.ctx)
+        self.assertEqual(e.exception.code, "preflight_canal_different")
+        self.assertEqual(erreurs.sortie(e.exception.code), 3)
+
+        # 2. Direct send without validated proposal is refused
+        with self.assertRaises(Refus) as e2:
+            se.cmd_envoyer(self.con, {
+                "personne": str(self.owner_id), "texte": "Self test",
+                "preflight": self_pf, "compte": "sms-perso", "sans_pont": True,
+            }, self.ctx)
+        self.assertEqual(e2.exception.code, "proposition_absente")
+        self.assertEqual(erreurs.sortie(e2.exception.code), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

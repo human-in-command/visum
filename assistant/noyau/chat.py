@@ -31,12 +31,14 @@ def est_ref_pseudo(ref):
 
 def choisir_chat_existant(canaux, personne_id, titulaire_ids):
     """Le chat 1-à-1 déjà connu avec la personne, s'il y en a un : canal de type `chat_1a1` (pas pseudo) dont les membres
-    connus, hors titulaire, sont EXACTEMENT {personne_id}. Plusieurs : le plus récemment actif (`dernier`, ISO UTC), les
-    autres sont rendus dans `ecartes`. `canaux` : [{id, type, ref_externe, membres: [personne_id], dernier}].
+    connus, hors titulaire (sauf si la personne ciblée est le titulaire elle-même), sont EXACTEMENT {personne_id}.
+    Plusieurs : le plus récemment actif (`dernier`, ISO UTC), les autres sont rendus dans `ecartes`.
+    `canaux` : [{id, type, ref_externe, membres: [personne_id], dernier}].
     Rend {"canal_id": id ou None, "ecartes": [ids]}."""
     titulaire = set(titulaire_ids or ())
+    exclu = set() if personne_id in titulaire else titulaire
     bons = [c for c in canaux if c.get("type") == "chat_1a1" and not est_ref_pseudo(c.get("ref_externe"))
-            and {m for m in (c.get("membres") or []) if m is not None} - titulaire == {personne_id}]
+            and {m for m in (c.get("membres") or []) if m is not None} - exclu == {personne_id}]
     if not bons:
         return {"canal_id": None, "ecartes": []}
     bons.sort(key=lambda c: (c.get("dernier") or "", c["id"]), reverse=True)

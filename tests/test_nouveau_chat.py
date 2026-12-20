@@ -74,6 +74,16 @@ class TestChoisirChatExistant(unittest.TestCase):
         self.assertEqual(r["canal_id"], 8)
         self.assertEqual(sorted(r["ecartes"]), [7, 9])
 
+    def test_titulaire_lui_meme(self):
+        canaux = [
+            self.canal(7, [1, 105], dernier="2026-10-20T10:00:00Z"),
+            self.canal(8, [1], type_="notes", ref="48:notes", dernier="2026-10-21T10:00:00Z"),
+            self.canal(9, [1], dernier="2026-10-19T10:00:00Z"),
+        ]
+        r = chat.choisir_chat_existant(canaux, 1, {1})
+        self.assertEqual(r["canal_id"], 9)
+        self.assertEqual(r["ecartes"], [])
+
 
 class TestCibleGraph(unittest.TestCase):
     def test_aad_d_abord(self):

@@ -1206,7 +1206,6 @@
   "msg.services_chat.no_pair_chat": "no known one-to-one chat with {nom}: open the pre-flight first (`{prog} preflight open --action message --recipient {id} …`), which prepares the new chat",
   "msg.services_chat.not_known_pair_chat": "channel #{canal}: not a one-to-one chat with a known counterpart",
   "msg.services_chat.other_pair_chats_skipped": "; other one-to-one chats set aside: {ids}",
-  "msg.services_chat.owner_himself": "the owner themself: their notes chat is targeted with --channel (identifier N:notes), not as a person",
   "msg.services_chat.owner_me": "owner (/me)",
   "msg.services_chat.pair_chat_created_on_send": "no known one-to-one chat: the Teams chat will be created ON SEND only (POST /chats oneOnOne; Graph returns the existing chat if there is one, never a duplicate), members re-read before posting the message",
   "msg.services_chat.pair_chat_known_with": "one-to-one chat already known with {nom} (channel #{canal}): it is reused",
