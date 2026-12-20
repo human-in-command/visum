@@ -383,10 +383,15 @@ func (p phoneReader) channel(raw map[string]any, messages []core.SourceMessage) 
 	if title == "" {
 		title = id
 	}
+	var unread *bool
+	if v, ok := raw["unread"].(bool); ok {
+		unread = &v
+	}
 	return core.SourceChannel{
 		Ref:     RefPrefix + ":" + id,
 		Type:    kind,
 		Title:   title,
+		Unread:  unread,
 		Members: p.mergeMembers(known, membersFromMessages(messages)),
 	}, true
 }
@@ -497,11 +502,49 @@ func (p phoneReader) message(raw, chat map[string]any, conversationID string) (c
 		Body:            wire.TruncateRunes(wire.RawString(raw["text"]), core.SourceBodyMaxRunes),
 		HasAttachments:  len(files) > 0,
 		Attachments:     files,
+		Read:            messageReadState(raw, receivedAt, fromOwner, chat),
 	}
 	if reply := messageRef(raw["reply_to_id"]); reply != "" {
 		msg.ReplyToRef = reply
 	}
 	return msg, true
+}
+
+func boolPtr(v bool) *bool { return &v }
+
+// messageReadState reports the source read state (`true`, `false`, or `nil` when unknown) from `est_message_lu`.
+func messageReadState(raw map[string]any, receivedAt string, fromOwner bool, chat map[string]any) *bool {
+	if fromOwner {
+		return boolPtr(true)
+	}
+	status := strings.ToUpper(wire.String(raw["status"]))
+	if unread, hasUnread := chatUnread(chat); hasUnread {
+		if !unread {
+			return boolPtr(true)
+		}
+		markedAt := instantISO(chat["marked_unread_timestamp"], nil)
+		msgID := wire.String(raw["id"])
+		lastID := wire.String(chat["last_message_id"])
+		if markedAt != "" && ((lastID != "" && msgID == lastID) || (receivedAt != "" && receivedAt >= markedAt)) {
+			return boolPtr(false)
+		}
+		return boolPtr(status == "INCOMING_DISPLAYED")
+	}
+	if status == "INCOMING_DISPLAYED" {
+		return boolPtr(true)
+	}
+	if strings.HasPrefix(status, "INCOMING_") {
+		return boolPtr(false)
+	}
+	return nil
+}
+
+func chatUnread(chat map[string]any) (bool, bool) {
+	if chat == nil {
+		return false, false
+	}
+	v, ok := chat["unread"].(bool)
+	return v, ok
 }
 
 func nonEmpty(s string) any {

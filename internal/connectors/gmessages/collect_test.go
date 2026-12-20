@@ -333,8 +333,8 @@ func TestChatListIsBoundedAndNeverLoops(t *testing.T) {
 	if err != nil || chatPages != maxChatPages {
 		t.Fatalf("expected %d chat pages, got %d (%v)", maxChatPages, chatPages, err)
 	}
-	if !slices.ContainsFunc(col.Warnings, func(w string) bool { return strings.Contains(w, "cut") }) {
-		t.Fatalf("a cut list is told: %v", col.Warnings)
+	if len(col.Warnings) != 0 {
+		t.Fatalf("a cut chat list must not warn on every pass: %v", col.Warnings)
 	}
 
 	repeated := 0
@@ -441,5 +441,115 @@ func TestReadAttachmentGuards(t *testing.T) {
 	got, err := conn.ReadAttachment(ctx, core.AttachmentQuery{MessageRef: "gm:msg-1", FileID: "conv-x::msg-9::part-1"})
 	if err != nil || got.Name != "evil.exe" || len(got.Content) != 64 {
 		t.Fatalf("a header name is made safe: %+v %v", got, err)
+	}
+}
+
+func TestMessageCutWarningOnlyWhenChatHasCursor(t *testing.T) {
+	ctx := context.Background()
+	msgPages := 0
+	conn, err := openWithTransport(t, baseSettings(), stubRoundTripper(func(req *http.Request) (*http.Response, error) {
+		if req.URL.EscapedPath() == "/chats" {
+			return jsonResponse(200, listBody([]map[string]any{
+				chatPayload("c1", "Chat", false, "m-new", "2026-01-15T09:05:00Z", owner()),
+			}, false, "")), nil
+		}
+		msgPages++
+		return jsonResponse(200, listBody([]map[string]any{
+			messagePayload("m"+strconv.Itoa(msgPages), "c1", "2026-01-15T09:05:00Z", "Hi", "p-me", testOwnerTel, true),
+		}, true, "cursor-"+strconv.Itoa(msgPages))), nil
+	}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	first, err := conn.Collect(ctx, core.CollectRequest{})
+	if err != nil || msgPages != maxMessagePages || len(first.Warnings) != 0 {
+		t.Fatalf("first pass cut is expected without warning: pages=%d warnings=%v err=%v", msgPages, first.Warnings, err)
+	}
+
+	msgPages = 0
+	prev := json.RawMessage(`{"gm:c1":{"ts":"2026-01-15T09:00:00Z","vus":["gm:m0"],"non_lu":false,"dernier_id":"m0"}}`)
+	second, err := conn.Collect(ctx, core.CollectRequest{Cursors: core.ConnectorCursors{"chats": prev}})
+	if err != nil || msgPages != maxMessagePages || len(second.Warnings) != 1 || !strings.Contains(second.Warnings[0], "c1") {
+		t.Fatalf("expected warning when known chat messages are cut: pages=%d warnings=%v err=%v", msgPages, second.Warnings, err)
+	}
+}
+
+func TestCollectRereadsUnreadChatAndStopsBeforeOldCursor(t *testing.T) {
+	ctx := context.Background()
+	var msgCursors []string
+	conn, err := openWithTransport(t, baseSettings(), stubRoundTripper(func(req *http.Request) (*http.Response, error) {
+		if req.URL.EscapedPath() == "/chats" {
+			return jsonResponse(200, listBody([]map[string]any{
+				chatPayload("conv-r", "Nadia Essai", true, "m3", "2026-01-15T09:10:00Z",
+					owner(), person("p-nadia", testNadiaTel, "Nadia Essai")),
+			}, false, "")), nil
+		}
+		if gotSince := req.URL.Query().Get("since"); gotSince != "" {
+			t.Fatalf("revoir_lus must omit since, got %q", gotSince)
+		}
+		cursor := req.URL.Query().Get("cursor")
+		msgCursors = append(msgCursors, cursor)
+		if cursor == "" {
+			m3 := messagePayload("m3", "conv-r", "2026-01-15T09:10:00Z", "New", "p-nadia", testNadiaTel, false)
+			m3["status"] = "INCOMING_COMPLETE"
+			m2 := messagePayload("m2", "conv-r", "2026-01-15T09:05:00Z", "Reply", "p-me", testOwnerTel, true)
+			return jsonResponse(200, listBody([]map[string]any{m3, m2}, true, "p2")), nil
+		}
+		if cursor == "p2" {
+			m1 := messagePayload("m1", "conv-r", "2026-01-15T09:00:00Z", "Read", "p-nadia", testNadiaTel, false)
+			m1["status"] = "INCOMING_DISPLAYED"
+			m0 := messagePayload("m0", "conv-r", "2026-01-15T08:50:00Z", "Older", "p-nadia", testNadiaTel, false)
+			m0["status"] = "INCOMING_DISPLAYED"
+			return jsonResponse(200, listBody([]map[string]any{m1, m0}, true, "p3")), nil
+		}
+		t.Fatalf("unexpected message page cursor %q after crossing stopBefore", cursor)
+		return nil, nil
+	}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	prev := json.RawMessage(`{"gm:conv-r":{"ts":"2026-01-15T09:05:00Z","vus":["gm:m1","gm:m2"],"non_lu":true,"dernier_id":"m2"}}`)
+	col, err := conn.Collect(ctx, core.CollectRequest{Cursors: core.ConnectorCursors{"chats": prev}})
+	if err != nil {
+		t.Fatalf("collect failed: %v", err)
+	}
+	if !slices.Equal(msgCursors, []string{"", "p2"}) || len(col.Warnings) != 0 {
+		t.Fatalf("expected stop after p2 without truncation warning: cursors=%v warnings=%v", msgCursors, col.Warnings)
+	}
+	if len(col.Messages) != 1 || col.Messages[0].Ref != "gm:m3" || col.Messages[0].Read == nil || *col.Messages[0].Read {
+		t.Fatalf("expected only unread gm:m3, got %+v", col.Messages)
+	}
+	if len(col.Channels) != 1 || col.Channels[0].Unread == nil || !*col.Channels[0].Unread {
+		t.Fatalf("expected channel Unread=true, got %+v", col.Channels)
+	}
+	if len(col.ReadStates) != 1 || col.ReadStates[0].ChannelRef != "gm:conv-r" ||
+		col.ReadStates[0].MessageRef != "gm:m1" || col.ReadStates[0].Read == nil || !*col.ReadStates[0].Read {
+		t.Fatalf("expected message read state for gm:m1, got %+v", col.ReadStates)
+	}
+}
+
+func TestCollectIgnoresCorruptedCursorEntry(t *testing.T) {
+	ctx := context.Background()
+	bridge := newBridge(t)
+	bridge.chats[0]["last_message_id"], bridge.chats[0]["last_message_timestamp"] = "msg-n3", "2026-01-15T09:10:00Z"
+	bridge.messages[testNadiaConv] = append(bridge.messages[testNadiaConv],
+		messagePayload("msg-n3", testNadiaConv, "2026-01-15T09:10:00Z", "Next", "p-nadia", testNadiaTel, false))
+	conn, err := openWithTransport(t, baseSettings(), bridge, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	corrupt := json.RawMessage(`{"gm:` + testNadiaConv + `":{"ts":"2026-01-15T09:05:00Z","vus":["gm:msg-n1","gm:msg-n2"],"non_lu":true,"dernier_id":"msg-n2"},"gm:` + testGroupConv + `":{"ts":"2026-01-15T08:10:00Z","vus":["gm:msg-g1"],"non_lu":false,"dernier_id":"msg-g1"},"gm:bad":"corrupt","gm:nil":null}`)
+	col, err := conn.Collect(ctx, core.CollectRequest{Cursors: core.ConnectorCursors{"chats": corrupt}})
+	if err != nil {
+		t.Fatalf("collect with one corrupted cursor failed: %v", err)
+	}
+	if col.FirstPass || len(col.Messages) != 1 || col.Messages[0].Ref != "gm:msg-n3" {
+		t.Fatalf("expected incremental pass with valid cursors kept, got %+v", col)
+	}
+	if bridge.count("/chats/"+testGroupConv+"/messages") != 0 {
+		t.Fatalf("unchanged group chat should keep its cursor and skip message fetch: %v", bridge.seen)
 	}
 }

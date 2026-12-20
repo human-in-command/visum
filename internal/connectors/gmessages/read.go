@@ -31,7 +31,7 @@ func (c *Connector) ReadChat(ctx context.Context, query core.ChatQuery) ([]core.
 	if err != nil {
 		return nil, err
 	}
-	rawMsgs, _, err := c.listMessages(ctx, convID, maxMessagePages, limit, after)
+	rawMsgs, _, err := c.listMessages(ctx, convID, maxMessagePages, limit, after, "")
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +62,7 @@ func (c *Connector) ChatMembers(ctx context.Context, chatRef string) ([]core.Sou
 	if !ok {
 		return nil, c.invalidTarget(chatRef)
 	}
-	page, _, err := c.paginate(ctx, "/chats/"+wire.QuotePath(convID)+"/participants", url.Values{}, 1)
+	page, _, err := c.paginate(ctx, "/chats/"+wire.QuotePath(convID)+"/participants", url.Values{}, 1, "")
 	if err != nil {
 		return nil, err
 	}

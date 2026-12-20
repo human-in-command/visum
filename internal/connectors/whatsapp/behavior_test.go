@@ -121,6 +121,19 @@ func TestWhatsAppCollectBehavior(t *testing.T) {
 	if len(third.Messages) != 1 || third.Messages[0].Ref != "wa:C-NEW" {
 		t.Fatalf("expected only wa:C-NEW from new contact, got %+v", third.Messages)
 	}
+
+	// One corrupted chat cursor entry is skipped while the remaining valid cursors stay incremental.
+	msgsByChat[testNadiaJID] = append(msgsByChat[testNadiaJID], map[string]any{
+		"id": "W3", "chat_jid": testNadiaJID, "sender_jid": testNadiaJID, "content": "Three", "timestamp": "2026-01-15T09:20:00Z",
+	})
+	corruptRaw := json.RawMessage(`{"wa:` + testNadiaJID + `":{"ts":"2026-01-15T09:10:00Z","vus":["wa:W1","wa:W2"]},"wa:` + testGroupJID + `":{"ts":"2026-01-15T08:00:00Z","vus":["wa:G1"]},"wa:` + testClaireJID + `":{"ts":"2026-01-15T08:30:00Z","vus":["wa:C-OLD","wa:C-NEW"]},"wa:corrupt":"bad","wa:nil":null}`)
+	fourth, err := conn.Collect(ctx, core.CollectRequest{Cursors: core.ConnectorCursors{"chats": corruptRaw}})
+	if err != nil {
+		t.Fatalf("collect with one corrupted cursor failed: %v", err)
+	}
+	if fourth.FirstPass || len(fourth.Messages) != 1 || fourth.Messages[0].Ref != "wa:W3" {
+		t.Fatalf("expected incremental pass keeping valid cursor only, got %+v", fourth)
+	}
 }
 
 func TestWhatsAppWritesAndGuards(t *testing.T) {

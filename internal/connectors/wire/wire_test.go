@@ -100,6 +100,32 @@ func TestPeopleAndCursors(t *testing.T) {
 	if _, has := base["chats"]; has {
 		t.Fatal("the base cursors are copied, never changed")
 	}
+
+	type testCursor struct {
+		TS   string   `json:"ts,omitempty"`
+		Seen []string `json:"vus,omitempty"`
+	}
+	norm := func(k string) string { return strings.TrimPrefix(k, "gm:") }
+	for name, raw := range map[string]json.RawMessage{
+		"nil":       nil,
+		"null":      json.RawMessage(`null`),
+		"array":     json.RawMessage(`[]`),
+		"malformed": json.RawMessage(`{bad`),
+	} {
+		gotCursors, initial := ParseChatCursors[testCursor](core.ConnectorCursors{"chats": raw}, norm)
+		if !initial || len(gotCursors) != 0 {
+			t.Fatalf("%s: expected initial empty map, got %+v initial=%v", name, gotCursors, initial)
+		}
+	}
+	empty, initial := ParseChatCursors[testCursor](core.ConnectorCursors{"chats": json.RawMessage(`{}`)}, norm)
+	if initial || len(empty) != 0 {
+		t.Fatalf("empty object is not initial: %+v initial=%v", empty, initial)
+	}
+	mixed := json.RawMessage(`{"gm:c1":{"ts":"2026-01-15T09:00:00Z","vus":["gm:m1"]},"gm:bad":"str","gm:nil":null,"gm:num":{"ts":123},"gm:":{"ts":"2026-01-15T09:00:00Z"}}`)
+	kept, initial := ParseChatCursors[testCursor](core.ConnectorCursors{"chats": mixed}, norm)
+	if initial || len(kept) != 1 || kept["c1"].TS != "2026-01-15T09:00:00Z" || len(kept["c1"].Seen) != 1 {
+		t.Fatalf("expected only valid entry kept without falling back to initial: %+v initial=%v", kept, initial)
+	}
 }
 
 func TestIdempotencyKey(t *testing.T) {

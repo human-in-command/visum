@@ -3,6 +3,7 @@
 package wire
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -59,6 +60,40 @@ func SetChatCursors(base core.ConnectorCursors, chats any) (core.ConnectorCursor
 	cursors["v"] = json.RawMessage("1")
 	cursors["chats"] = encoded
 	return cursors, nil
+}
+
+// ParseChatCursors decodes `cursors["chats"]` entry by entry, keeping every valid object cursor keyed by
+// normalizeKey(key) and skipping unreadable entries without falling back to an initial pass unless the `"chats"` map
+// itself is absent, null or unreadable.
+func ParseChatCursors[T any](cursors core.ConnectorCursors, normalizeKey func(string) string) (prev map[string]T, initial bool) {
+	prev = map[string]T{}
+	trimmed := bytes.TrimSpace(cursors["chats"])
+	if len(trimmed) == 0 || string(trimmed) == "null" {
+		return prev, true
+	}
+	var rawMap map[string]json.RawMessage
+	if err := json.Unmarshal(trimmed, &rawMap); err != nil || rawMap == nil {
+		return prev, true
+	}
+	for key, rawVal := range rawMap {
+		id := key
+		if normalizeKey != nil {
+			id = normalizeKey(key)
+		}
+		if id == "" {
+			continue
+		}
+		valTrimmed := bytes.TrimSpace(rawVal)
+		if len(valTrimmed) == 0 || valTrimmed[0] != '{' {
+			continue
+		}
+		var cur T
+		if err := json.Unmarshal(valTrimmed, &cur); err != nil {
+			continue
+		}
+		prev[id] = cur
+	}
+	return prev, false
 }
 
 var (

@@ -4,9 +4,7 @@
 package whatsapp
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"slices"
 	"strings"
 
@@ -35,7 +33,7 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 	if request.Scope == core.CollectWithoutTeams || request.Scope == core.CollectNotes {
 		return core.Collection{Cursors: wire.CloneCursors(request.Cursors)}, nil
 	}
-	prev, initial := parseChatCursors(request.Cursors)
+	prev, initial := wire.ParseChatCursors[chatCursor](request.Cursors, normalizeJID)
 	next := copyChatCursorsWithPrefix(prev)
 	unknownThreshold := unknownChatThreshold(prev, nil)
 
@@ -103,25 +101,6 @@ func (c *Connector) collectChats(ctx context.Context, rawChats []map[string]any,
 			state.channels = append(state.channels, channel)
 		}
 	}
-}
-
-func parseChatCursors(cursors core.ConnectorCursors) (prev map[string]chatCursor, initial bool) {
-	prev = map[string]chatCursor{}
-	rawChats, ok := cursors["chats"]
-	trimmed := bytes.TrimSpace(rawChats)
-	if !ok || len(trimmed) == 0 || string(trimmed) == "null" {
-		return prev, true
-	}
-	var decoded map[string]chatCursor
-	if err := json.Unmarshal(trimmed, &decoded); err != nil || decoded == nil {
-		return prev, true
-	}
-	for key, cur := range decoded {
-		if jid := normalizeJID(key); jid != "" {
-			prev[jid] = chatCursor{TS: cur.TS, Seen: slices.Clone(cur.Seen)}
-		}
-	}
-	return prev, false
 }
 
 func copyChatCursorsWithPrefix(prev map[string]chatCursor) map[string]chatCursor {

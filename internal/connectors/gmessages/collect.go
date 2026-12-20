@@ -5,9 +5,7 @@
 package gmessages
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -41,7 +39,7 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 	if request.Scope == core.CollectWithoutTeams || request.Scope == core.CollectNotes {
 		return core.Collection{Cursors: wire.CloneCursors(request.Cursors)}, nil
 	}
-	prev, initial := parseChatCursors(request.Cursors)
+	prev, initial := wire.ParseChatCursors[chatCursor](request.Cursors, func(k string) string { return withoutPrefix(k) })
 	times := make([]string, 0, len(prev))
 	next := make(map[string]chatCursor, len(prev))
 	for id, cur := range prev {
@@ -57,12 +55,9 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 	for _, ref := range request.HotChats {
 		state.hot[RefPrefix+":"+withoutPrefix(ref)] = true
 	}
-	rawChats, truncated, err := c.listChats(ctx, "inbox", maxChatPages)
+	rawChats, _, err := c.listChats(ctx, "inbox", maxChatPages)
 	if err != nil {
 		return core.Collection{}, err
-	}
-	if truncated {
-		state.out.Warnings = append(state.out.Warnings, "gmessages : the chat list was cut after the page limit")
 	}
 	if err := c.collectChats(ctx, rawChats, state); err != nil {
 		return core.Collection{}, err
@@ -95,24 +90,6 @@ func (cur chatCursor) clone() chatCursor {
 		cur.Unread = &known
 	}
 	return cur
-}
-
-func parseChatCursors(cursors core.ConnectorCursors) (prev map[string]chatCursor, initial bool) {
-	prev = map[string]chatCursor{}
-	trimmed := bytes.TrimSpace(cursors["chats"])
-	if len(trimmed) == 0 || string(trimmed) == "null" {
-		return prev, true
-	}
-	var decoded map[string]chatCursor
-	if err := json.Unmarshal(trimmed, &decoded); err != nil || decoded == nil {
-		return prev, true
-	}
-	for key, cur := range decoded {
-		if id := withoutPrefix(key); id != "" {
-			prev[id] = cur.clone()
-		}
-	}
-	return prev, false
 }
 
 // chatFacts are what `GET /chats` says of a chat, before any message is read.
@@ -183,11 +160,16 @@ func (c *Connector) collectChat(ctx context.Context, raw map[string]any, facts c
 		state.next[facts.ref] = withUnread(prevCur, facts)
 		return nil
 	}
-	since := ""
+	reread := hasPrev && prevCur.Unread != nil && *prevCur.Unread && facts.unreadKnown && facts.unread
+	since, stopBefore := "", ""
 	if hasPrev {
-		since = prevCur.TS
+		if reread {
+			stopBefore = prevCur.TS
+		} else {
+			since = prevCur.TS
+		}
 	}
-	rawMsgs, cut, err := c.listMessages(ctx, facts.id, maxMessagePages, pageSize, since)
+	rawMsgs, cut, err := c.listMessages(ctx, facts.id, maxMessagePages, pageSize, since, stopBefore)
 	if err != nil {
 		var ce *core.ConnectorError
 		if errors.As(err, &ce) && ce.Code == core.CodeAuthRequired {
@@ -196,7 +178,7 @@ func (c *Connector) collectChat(ctx context.Context, raw map[string]any, facts c
 		state.out.Warnings = append(state.out.Warnings, "gmessages "+facts.id+" : "+err.Error())
 		return nil // the cursor of this chat stays where it was; the other chats are still read
 	}
-	if cut {
+	if cut && hasPrev {
 		state.out.Warnings = append(state.out.Warnings, "gmessages "+facts.id+" : older messages were cut after the page limit")
 	}
 	if changed {
@@ -204,12 +186,38 @@ func (c *Connector) collectChat(ctx context.Context, raw map[string]any, facts c
 	}
 	read := reader.normalizeMessages(rawMsgs, raw, facts.id)
 	retained := filterCollected(read, prevCur, hasPrev, state)
+	if hasPrev {
+		if ref, ok := lastKnownReadIncomingRef(read, retained); ok {
+			readTrue := true
+			state.out.ReadStates = append(state.out.ReadStates, core.SourceReadState{
+				ChannelRef: facts.ref,
+				MessageRef: ref,
+				Read:       &readTrue,
+			})
+		}
+	}
 	state.next[facts.ref] = advanceCursor(prevCur, hasPrev, facts, read)
 	if len(retained) > 0 {
 		state.out.Messages = append(state.out.Messages, retained...)
 		c.addChannel(state, raw, retained)
 	}
 	return nil
+}
+
+// lastKnownReadIncomingRef returns the newest already-known incoming message that the phone now marks read, so that
+// reading an older message before a newer message arrived on an unread chat still updates lu_source.
+func lastKnownReadIncomingRef(read, retained []core.SourceMessage) (string, bool) {
+	retainedRefs := make(map[string]bool, len(retained))
+	for _, msg := range retained {
+		retainedRefs[msg.Ref] = true
+	}
+	lastRef := ""
+	for _, msg := range read {
+		if !retainedRefs[msg.Ref] && !msg.FromOwner && msg.Read != nil && *msg.Read {
+			lastRef = msg.Ref
+		}
+	}
+	return lastRef, lastRef != ""
 }
 
 // withUnread is the cursor with the read state the bridge gave now, when it gave one.

@@ -41,7 +41,7 @@ func (c *Connector) ListAttachments(ctx context.Context, ref string) ([]core.Sou
 		if _, safe := conversationID(facts.id); !safe {
 			continue
 		}
-		rawMsgs, _, msgErr := c.listMessages(ctx, facts.id, 1, pageSize, "")
+		rawMsgs, _, msgErr := c.listMessages(ctx, facts.id, 1, pageSize, "", "")
 		if msgErr != nil {
 			if !isPlainFailure(msgErr) {
 				return nil, msgErr
@@ -81,7 +81,7 @@ func parseFileID(raw string) (convID, msgID, partID string, ok bool) {
 
 // findFile reads the first page of the conversation to find the descriptor of a file; nil when it is not there.
 func (c *Connector) findFile(ctx context.Context, convID, msgRef, fileID string) (*core.SourceFile, error) {
-	rawMsgs, _, err := c.listMessages(ctx, convID, 1, pageSize, "")
+	rawMsgs, _, err := c.listMessages(ctx, convID, 1, pageSize, "", "")
 	if err != nil {
 		if isPlainFailure(err) {
 			return nil, nil //nolint:nilnil // the descriptor is a refinement, the download decides

@@ -151,10 +151,10 @@ func (c *Connector) getObject(ctx context.Context, apiPath string) (map[string]a
 	return obj, nil
 }
 
-// paginate follows the cursors of a list for at most maxPages pages and tells whether more was left. A page that fails,
-// the second one included, fails the whole read.
+// paginate follows the cursors of a list for at most maxPages pages (stopping early once a page passes stopBefore)
+// and tells whether more was left. A page that fails, the second one included, fails the whole read.
 func (c *Connector) paginate(
-	ctx context.Context, apiPath string, base url.Values, maxPages int,
+	ctx context.Context, apiPath string, base url.Values, maxPages int, stopBefore string,
 ) (items []map[string]any, truncated bool, err error) {
 	seen := map[string]bool{}
 	cursor := ""
@@ -171,7 +171,7 @@ func (c *Connector) paginate(
 			return nil, false, pageErr
 		}
 		items = append(items, page.items...)
-		if len(page.items) == 0 || !page.hasMore || page.nextCursor == "" || seen[page.nextCursor] {
+		if len(page.items) == 0 || pagePassedCutoff(page.items, stopBefore) || !page.hasMore || page.nextCursor == "" || seen[page.nextCursor] {
 			return items, false, nil
 		}
 		if pageNo+1 >= maxPages {
@@ -183,19 +183,33 @@ func (c *Connector) paginate(
 	return items, false, nil
 }
 
+func pagePassedCutoff(items []map[string]any, stopBefore string) bool {
+	if stopBefore == "" {
+		return false
+	}
+	oldest := ""
+	for _, item := range items {
+		ts := instantISO(item["timestamp"], item["timestamp_us"])
+		if ts != "" && (oldest == "" || ts < oldest) {
+			oldest = ts
+		}
+	}
+	return oldest != "" && oldest < stopBefore
+}
+
 func (c *Connector) listChats(ctx context.Context, folder string, maxPages int) ([]map[string]any, bool, error) {
-	return c.paginate(ctx, "/chats", url.Values{"folder": {folder}, "limit": {strconv.Itoa(pageSize)}}, maxPages)
+	return c.paginate(ctx, "/chats", url.Values{"folder": {folder}, "limit": {strconv.Itoa(pageSize)}}, maxPages, "")
 }
 
 func (c *Connector) listMessages(
-	ctx context.Context, convID string, maxPages, limit int, since string,
+	ctx context.Context, convID string, maxPages, limit int, since, stopBefore string,
 ) ([]map[string]any, bool, error) {
 	limit = min(max(limit, 1), maxPageSize)
 	base := url.Values{"limit": {strconv.Itoa(limit)}}
 	if since != "" {
 		base.Set("since", since)
 	}
-	return c.paginate(ctx, "/chats/"+wire.QuotePath(convID)+"/messages", base, maxPages)
+	return c.paginate(ctx, "/chats/"+wire.QuotePath(convID)+"/messages", base, maxPages, stopBefore)
 }
 
 // chatMeta reads the chat of a conversation to give its messages their context. It is best effort: a failure that only

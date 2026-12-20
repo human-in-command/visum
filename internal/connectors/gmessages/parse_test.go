@@ -179,3 +179,83 @@ func TestChannelTitleAndMembers(t *testing.T) {
 		t.Fatal("a blocked chat is no channel")
 	}
 }
+
+func TestMessageReadStateAndChannelUnread(t *testing.T) {
+	p := phoneReader{}
+	rawMsg := func(id, at, status string, mine bool) map[string]any {
+		return map[string]any{
+			"id": id, "timestamp": at, "status": status, "is_from_me": mine, "text": "x",
+		}
+	}
+	assertRead := func(name string, got *bool, want *bool) {
+		t.Helper()
+		if want == nil {
+			if got != nil {
+				t.Fatalf("%s: expected nil Read, got %v", name, *got)
+			}
+			return
+		}
+		if got == nil || *got != *want {
+			t.Fatalf("%s: expected Read=%v, got %v", name, *want, got)
+		}
+	}
+
+	// Outgoing messages and read conversations are always marked read.
+	unreadChat := map[string]any{
+		"id": "c1", "unread": true, "marked_unread_timestamp": "2026-01-15T09:05:00Z", "last_message_id": "m3",
+	}
+	readChat := map[string]any{"id": "c1", "unread": false}
+	if m, ok := p.message(rawMsg("m0", "2026-01-15T09:00:00Z", "", true), unreadChat, "c1"); !ok {
+		t.Fatal("outgoing message skipped")
+	} else {
+		assertRead("outgoing", m.Read, boolPtr(true))
+	}
+	if m, ok := p.message(rawMsg("m0", "2026-01-15T09:00:00Z", "INCOMING_COMPLETE", false), readChat, "c1"); !ok {
+		t.Fatal("read chat message skipped")
+	} else {
+		assertRead("read chat", m.Read, boolPtr(true))
+	}
+
+	// Unread chat: marked_unread_timestamp and last_message_id force unread; older ones follow INCOMING_DISPLAYED.
+	for _, tc := range []struct {
+		name, id, at, status string
+		want                 bool
+	}{
+		{"older displayed", "m1", "2026-01-15T09:00:00Z", "INCOMING_DISPLAYED", true},
+		{"older complete", "m2", "2026-01-15T09:02:00Z", "INCOMING_COMPLETE", false},
+		{"last message marked", "m3", "2026-01-15T09:04:00Z", "INCOMING_DISPLAYED", false},
+		{"at mark", "m4", "2026-01-15T09:05:00Z", "INCOMING_DISPLAYED", false},
+	} {
+		m, ok := p.message(rawMsg(tc.id, tc.at, tc.status, false), unreadChat, "c1")
+		if !ok {
+			t.Fatalf("%s skipped", tc.name)
+		}
+		assertRead(tc.name, m.Read, boolPtr(tc.want))
+	}
+
+	// Without chat unread context, INCOMING_DISPLAYED is read, other INCOMING_* unread, and unknown status is nil.
+	for _, tc := range []struct {
+		name, status string
+		want         *bool
+	}{
+		{"displayed", "INCOMING_DISPLAYED", boolPtr(true)},
+		{"incoming", "INCOMING_COMPLETE", boolPtr(false)},
+		{"unknown", "", nil},
+	} {
+		m, ok := p.message(rawMsg("m", "2026-01-15T09:00:00Z", tc.status, false), map[string]any{"id": "c1"}, "c1")
+		if !ok {
+			t.Fatalf("%s skipped", tc.name)
+		}
+		assertRead("no unread "+tc.name, m.Read, tc.want)
+	}
+
+	// Channel Unread mirrors the bridge boolean and stays nil when omitted or null.
+	chTrue, _ := p.channel(map[string]any{"id": "c1", "unread": true}, nil)
+	chFalse, _ := p.channel(map[string]any{"id": "c1", "unread": false}, nil)
+	chAbsent, _ := p.channel(map[string]any{"id": "c1"}, nil)
+	chNull, _ := p.channel(map[string]any{"id": "c1", "unread": nil}, nil)
+	assertRead("channel unread true", chTrue.Unread, boolPtr(true))
+	assertRead("channel unread false", chFalse.Unread, boolPtr(false))
+	assertRead("channel unread absent", chAbsent.Unread, nil)
+	assertRead("channel unread null", chNull.Unread, nil)
+}
