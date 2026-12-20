@@ -79,7 +79,12 @@ func channelMakeReactiveVerb(native nativeRead, v *leafValues, internal string, 
 	minutes, given := v.intValue("minutes")
 	var minutesPtr *int
 	if given {
-		value := int(minutes) // its range is checked once the conversation is found, and never for a removal
+		// Its range is refused once the conversation is found, and never for a removal: a value out of range stays out
+		// of range here, whatever the size of an int.
+		value := core.ReactiveMaxMinutes + 1
+		if minutes >= 0 && minutes <= core.ReactiveMaxMinutes {
+			value = int(minutes)
+		}
 		minutesPtr = &value
 	}
 	result, err := native.db.ChannelReactiveSet(context.Background(), store.ChannelReactiveOptions{
