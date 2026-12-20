@@ -79,6 +79,7 @@ type IngestResult struct {
 	ChannelsTouched []int64
 	PersonsCreated  int
 	ChannelsCount   int
+	Recipients      int64 // the mail recipients written (to/cc), idempotently
 	Warnings        []string
 	FailedChannels  []string
 	FailedMails     []string
@@ -125,6 +126,7 @@ type ingestBatch struct {
 	sentRefs           map[string]bool
 	passRefs           map[string]bool
 	initialSections    map[string]bool
+	recipients         int64 // the mail recipients written by the batch
 
 	ownerLoaded      bool
 	ownerIDVal       *int64
@@ -307,6 +309,7 @@ func (d *DB) ingestCollectionOnConn(ctx context.Context, c *sql.Conn,
 		return IngestResult{}, err
 	}
 	res.ChannelsCount = len(batch.channels)
+	res.Recipients = batch.recipients
 	res.PersonsCreated = len(batch.created)
 	res.ChannelsTouched = touchedChannelIDs(batch.channels)
 	return res, nil
