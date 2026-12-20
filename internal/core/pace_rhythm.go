@@ -160,3 +160,60 @@ func PaceEnd(text, nowISO string, loc *time.Location) (string, error) {
 	}
 	return ToUTCISO(end), nil
 }
+
+// SelectPaceAxis checks that exactly one pace target flag was given (`_cible`) and returns its
+// internal axis name and trimmed value.
+func SelectPaceAxis(conversation, team, topic, account string) (string, string, bool) {
+	candidates := []struct {
+		axis  string
+		value string
+	}{
+		{"conversation", conversation},
+		{"team", team},
+		{"topic", topic},
+		{"account", account},
+	}
+	var chosenAxis, chosenVal string
+	count := 0
+	for _, c := range candidates {
+		if c.value != "" {
+			chosenAxis = c.axis
+			chosenVal = strings.TrimSpace(c.value)
+			count++
+		}
+	}
+	if count != 1 {
+		return "", "", false
+	}
+	return chosenAxis, chosenVal, true
+}
+
+// NormalizePaceReason collapses whitespace in a pace reason and reports whether it is non-empty.
+func NormalizePaceReason(reason string) (string, bool) {
+	cleaned := strings.Join(strings.Fields(reason), " ")
+	return cleaned, cleaned != ""
+}
+
+// ValidatePaceStopChoice checks that `wakeup pace stop` received either an id or --all, never both
+// or neither.
+func ValidatePaceStopChoice(id *int64, all bool) bool {
+	return (id == nil) != !all
+}
+
+// SignalsMentions reports whether a connector flags owner mentions on group messages
+// (`registre.signale_mentions`). None of the built-in connectors currently do.
+func SignalsMentions(system string) bool {
+	_ = system
+	return false
+}
+
+// CountBlindGroups counts how many touched groups use a connector that cannot signal mentions.
+func CountBlindGroups(systems []string) int {
+	blind := 0
+	for _, sys := range systems {
+		if !SignalsMentions(sys) {
+			blind++
+		}
+	}
+	return blind
+}

@@ -44,6 +44,21 @@ func textOrNull(v any) any {
 // journal line per column, the way the reference tables are traced.
 func (d *DB) Insert(ctx context.Context, table string, by string, paroleID int64, trace bool,
 	values ...Field) (int64, error) {
+	var id int64
+	err := d.tx(ctx, func(c *sql.Conn) error {
+		var err error
+		id, err = d.insertOnConn(ctx, c, table, by, paroleID, trace, values...)
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	return id, nil
+}
+
+// insertOnConn writes one row on an open transaction connection and answers its id.
+func (d *DB) insertOnConn(ctx context.Context, c *sql.Conn, table, by string, paroleID int64, trace bool,
+	values ...Field) (int64, error) {
 	if err := checkIdentifier(table); err != nil {
 		return 0, err
 	}
@@ -54,26 +69,20 @@ func (d *DB) Insert(ctx context.Context, table string, by string, paroleID int64
 	if err != nil {
 		return 0, err
 	}
+	if _, err := c.ExecContext(ctx, fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)",
+		table, strings.Join(names, ","), placeHolders(len(names))), args...); err != nil {
+		return 0, fmt.Errorf("insert into %s: %w", table, err)
+	}
 	var id int64
-	err = d.tx(ctx, func(c *sql.Conn) error {
-		if _, err := c.ExecContext(ctx, fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)",
-			table, strings.Join(names, ","), placeHolders(len(names))), args...); err != nil {
-			return fmt.Errorf("insert into %s: %w", table, err)
-		}
-		if err := c.QueryRowContext(ctx, "SELECT last_insert_rowid()").Scan(&id); err != nil {
-			return fmt.Errorf("read the id of the inserted %s row: %w", table, err)
-		}
-		if trace {
-			for _, f := range values {
-				if err := d.historizeOnConn(ctx, c, table, id, f.Name, nil, f.Value, by, paroleID); err != nil {
-					return err
-				}
+	if err := c.QueryRowContext(ctx, "SELECT last_insert_rowid()").Scan(&id); err != nil {
+		return 0, fmt.Errorf("read the id of the inserted %s row: %w", table, err)
+	}
+	if trace {
+		for _, f := range values {
+			if err := d.historizeOnConn(ctx, c, table, id, f.Name, nil, f.Value, by, paroleID); err != nil {
+				return 0, err
 			}
 		}
-		return nil
-	})
-	if err != nil {
-		return 0, err
 	}
 	return id, nil
 }
@@ -82,52 +91,61 @@ func (d *DB) Insert(ctx context.Context, table string, by string, paroleID int64
 // changed, each leaving one journal line (depot.modifier). A row that is not there is refused.
 func (d *DB) Update(ctx context.Context, table string, lineID int64, by string, paroleID int64,
 	changes ...Field) ([]string, error) {
-	if err := checkIdentifier(table); err != nil {
-		return nil, err
-	}
-	changed := []string{}
+	var changed []string
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		before, err := oneRow(ctx, c, fmt.Sprintf("SELECT * FROM %s WHERE id=?", table), lineID)
-		if err != nil {
-			return err
-		}
-		if before == nil {
-			return fmt.Errorf("%w: %s #%d", ErrRowNotFound, table, lineID)
-		}
-		changedFields := []Field{}
-		for _, f := range changes {
-			if err := checkIdentifier(f.Name); err != nil {
-				return err
-			}
-			if !sameValue(before[f.Name], f.Value) {
-				changed = append(changed, f.Name)
-				changedFields = append(changedFields, f)
-			}
-		}
-		if len(changed) == 0 {
-			return nil
-		}
-		sets := make([]string, 0, len(changedFields))
-		args := make([]any, 0, len(changedFields)+1)
-		for _, f := range changedFields {
-			sets = append(sets, f.Name+"=?")
-			args = append(args, f.Value)
-		}
-		args = append(args, lineID)
-		if _, err := c.ExecContext(ctx, fmt.Sprintf("UPDATE %s SET %s WHERE id=?",
-			table, strings.Join(sets, ",")), args...); err != nil {
-			return fmt.Errorf("update %s #%d: %w", table, lineID, err)
-		}
-		for _, f := range changedFields {
-			if err := d.historizeOnConn(ctx, c, table, lineID, f.Name,
-				before[f.Name], f.Value, by, paroleID); err != nil {
-				return err
-			}
-		}
-		return nil
+		var err error
+		changed, err = d.updateOnConn(ctx, c, table, lineID, by, paroleID, changes...)
+		return err
 	})
 	if err != nil {
 		return nil, err
+	}
+	return changed, nil
+}
+
+// updateOnConn updates one row on an open transaction connection and journals each changed column.
+func (d *DB) updateOnConn(ctx context.Context, c *sql.Conn, table string, lineID int64, by string, paroleID int64,
+	changes ...Field) ([]string, error) {
+	if err := checkIdentifier(table); err != nil {
+		return nil, err
+	}
+	before, err := oneRow(ctx, c, fmt.Sprintf("SELECT * FROM %s WHERE id=?", table), lineID)
+	if err != nil {
+		return nil, err
+	}
+	if before == nil {
+		return nil, fmt.Errorf("%w: %s #%d", ErrRowNotFound, table, lineID)
+	}
+	changed := []string{}
+	changedFields := []Field{}
+	for _, f := range changes {
+		if err := checkIdentifier(f.Name); err != nil {
+			return nil, err
+		}
+		if !sameValue(before[f.Name], f.Value) {
+			changed = append(changed, f.Name)
+			changedFields = append(changedFields, f)
+		}
+	}
+	if len(changed) == 0 {
+		return changed, nil
+	}
+	sets := make([]string, 0, len(changedFields))
+	args := make([]any, 0, len(changedFields)+1)
+	for _, f := range changedFields {
+		sets = append(sets, f.Name+"=?")
+		args = append(args, f.Value)
+	}
+	args = append(args, lineID)
+	if _, err := c.ExecContext(ctx, fmt.Sprintf("UPDATE %s SET %s WHERE id=?",
+		table, strings.Join(sets, ",")), args...); err != nil {
+		return nil, fmt.Errorf("update %s #%d: %w", table, lineID, err)
+	}
+	for _, f := range changedFields {
+		if err := d.historizeOnConn(ctx, c, table, lineID, f.Name,
+			before[f.Name], f.Value, by, paroleID); err != nil {
+			return nil, err
+		}
 	}
 	return changed, nil
 }

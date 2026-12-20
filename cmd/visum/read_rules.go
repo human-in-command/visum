@@ -461,6 +461,18 @@ func followListVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
+// paceLineValue formats one wake-up pace for JSON output.
+func paceLineValue(line store.PaceLine) core.Value {
+	return objectOf(
+		fld("id", core.IntValue(line.ID)),
+		fld("axe", core.StringValue(line.Axis)),                        //nolint:misspell // internal key, translated at the boundary
+		fld("cible", nullableTextValue(line.Target)),                   //nolint:misspell // internal key, translated at the boundary
+		fld("toutes_les_min", core.IntValue(int64(line.EveryMinutes))), //nolint:misspell // internal key, translated at the boundary
+		fld("raison", core.StringValue(line.Reason)),                   //nolint:misspell // internal key, translated at the boundary
+		fld("fin_le", nullableTextValue(line.EndsAt)),                  //nolint:misspell // internal key, translated at the boundary
+	)
+}
+
 // paceListVerb answers `wakeup pace list` natively.
 func paceListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
@@ -470,14 +482,7 @@ func paceListVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 	}
 	values := make([]core.Value, len(result.Paces))
 	for i, line := range result.Paces {
-		values[i] = objectOf(
-			fld("id", core.IntValue(line.ID)),
-			fld("axe", core.StringValue(line.Axis)),                        //nolint:misspell // internal key, translated at the boundary
-			fld("cible", nullableTextValue(line.Target)),                   //nolint:misspell // internal key, translated at the boundary
-			fld("toutes_les_min", core.IntValue(int64(line.EveryMinutes))), //nolint:misspell // internal key, translated at the boundary
-			fld("raison", core.StringValue(line.Reason)),                   //nolint:misspell // internal key, translated at the boundary
-			fld("fin_le", nullableTextValue(line.EndsAt)),                  //nolint:misspell // internal key, translated at the boundary
-		)
+		values[i] = paceLineValue(line)
 	}
 	data := objectOf(
 		fld("rythmes", core.ListValue(values)), //nolint:misspell // internal key, translated at the boundary

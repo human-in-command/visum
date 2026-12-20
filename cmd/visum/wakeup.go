@@ -99,7 +99,7 @@ func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Write
 	return wakeupList(native, context.Background(), internal, parsed.all, limit, wantJSON, stdout, stderr)
 }
 
-// runWakeupPace answers `wakeup pace list` natively and hands the other pace verbs to Python.
+// runWakeupPace answers `wakeup pace list|set|stop` natively.
 func runWakeupPace(argv []string, req request, prog0 string, group groupVerb,
 	stdout, stderr io.Writer) int {
 	tokens := argv[req.index+1:]
@@ -121,35 +121,19 @@ func runWakeupPace(argv []string, req request, prog0 string, group groupVerb,
 		return writeUsage(argv, stringPointer("wakeup pace"),
 			"the following arguments are required: <verb>", stdout, stderr)
 	}
-	if sub.verb != "list" {
-		return pythonDelegate(argv, stdout, stderr)
+	rest := tokens[group.at+1:][sub.at+1:]
+	switch sub.verb {
+	case "list":
+		return runLeafVerb(argv, prog0, "wakeup pace list", rest, sub.globals, sub.unknown, paceListDecl(), stdout, stderr)
+	case "set":
+		return runLeafVerb(argv, prog0, "wakeup pace set", rest, sub.globals, sub.unknown, paceSetDecl(), stdout, stderr)
+	case "stop":
+		return runLeafVerb(argv, prog0, "wakeup pace stop", rest, sub.globals, sub.unknown, paceStopDecl(), stdout, stderr)
+	default:
+		return writeUsage(argv, stringPointer("wakeup pace"),
+			"argument <verb>: invalid choice: '"+sub.verb+"' (choose from list, set, stop)",
+			stdout, stderr)
 	}
-	parsed := parseCommandArgs(tokens[group.at+1:][sub.at+1:], sub.globals, commandDecl{})
-	if parsed.help {
-		return pythonDelegate(argv, stdout, stderr)
-	}
-	if parsed.missingOpt != "" {
-		return writeUsage(argv, stringPointer("wakeup pace list"),
-			"argument "+parsed.missingOpt+": expected one argument", stdout, stderr)
-	}
-	if parsed.invalidAs != "" {
-		return writeUsage(argv, stringPointer("wakeup pace list"), invalidActorReason(parsed.invalidAs), stdout, stderr)
-	}
-	if parsed.errReason != "" {
-		return writeUsage(argv, stringPointer("wakeup pace list"), parsed.errReason, stdout, stderr)
-	}
-	unrecognized := append(append([]string{}, sub.unknown...), parsed.unknown...)
-	if len(unrecognized) > 0 {
-		return writeUsage(argv, nil, unrecognizedReason(unrecognized), stdout, stderr)
-	}
-	wantJSON := parsed.globals.json
-	internal := "reveil rythme lister" //nolint:misspell // internal command name, translated at the boundary
-	native, code, ok := openNativeRead(prog0, internal, argv, parsed.globals, wantJSON, stdout, stderr)
-	if !ok {
-		return code
-	}
-	defer func() { _ = native.db.Close() }()
-	return paceListVerb(native, &parsed, internal, wantJSON, stdout, stderr)
 }
 
 // wakeupList answers `wakeup list` natively.
