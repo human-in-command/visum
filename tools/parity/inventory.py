@@ -87,8 +87,6 @@ DELEGATED_COMMANDS = {
     ("style", "validate"),
     # delivery: resolve is a write
     ("delivery", "resolve"),
-    # register: note is a write
-    ("register", "note"),
     # repo: complete/qualify are writes
     ("repo", "complete"),
     ("repo", "qualify"),
