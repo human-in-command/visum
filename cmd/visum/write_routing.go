@@ -49,22 +49,35 @@ func repoQualifyVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	if source == "" {
 		source = "suppose" //nolint:misspell // stored default source, shared with Python
 	}
-	paroleID, code, ok := memoryApproval(native, v, internal, source == "dit_titulaire", wantJSON, stdout, stderr) //nolint:misspell // internal dest name
-	if !ok {
-		return code
+	paroleID := int64(0)
+	if source == "dit_titulaire" { //nolint:misspell // stored source value, shared with Python
+		var code int
+		var ok bool
+		paroleID, code, ok = memoryApproval(native, v, internal, true, wantJSON, stdout, stderr) //nolint:misspell // internal dest name
+		if !ok {
+			return code
+		}
+	}
+	ref := strings.TrimSpace(v.pos(0))
+	if _, err := native.db.RepoResolveRef(context.Background(), ref); err != nil {
+		if errors.Is(err, store.ErrRepoNotFound) {
+			reason := native.rt.tr.T("msg.routage.repo_not_found", core.StringParam("depot", ref)) //nolint:misspell // internal message key
+			return failCode(native, internal, "introuvable", reason, wantJSON, stdout, stderr)     //nolint:misspell // internal error code
+		}
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
 	poste := v.text("poste")
 	adresse := v.text("adresse")
-	if poste == "" && (v.has("ordre") || v.has("chemin") || v.has("nom_annuaire") || v.has("outil") ||
+	if !v.has("poste") && (v.has("ordre") || v.has("chemin") || v.has("nom_annuaire") || v.has("outil") ||
 		v.has("modele") || v.has("coche_annuaire")) {
 		reason := native.rt.tr.T("msg.routage.machine_options_need_machine") //nolint:misspell // internal message key
 		return failUsage(native, internal, reason, wantJSON, stdout, stderr)
 	}
-	if adresse == "" && (v.has("role") || v.has("fil")) {
+	if !v.has("adresse") && (v.has("role") || v.has("fil")) {
 		reason := native.rt.tr.T("msg.routage.agent_options_need_address") //nolint:misspell // internal message key
 		return failUsage(native, internal, reason, wantJSON, stdout, stderr)
 	}
-	if poste == "" && adresse == "" {
+	if !v.has("poste") && !v.has("adresse") {
 		reason := native.rt.tr.T("msg.routage.nothing_to_qualify") //nolint:misspell // internal message key
 		return failUsage(native, internal, reason, wantJSON, stdout, stderr)
 	}
@@ -88,7 +101,7 @@ func repoQualifyVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	}
 	ctx := context.Background()
 	result, err := native.db.DepotQualify(ctx, store.DepotQualifyInput{
-		DepotRef:  strings.TrimSpace(v.pos(0)),
+		DepotRef:  ref,
 		Poste:     poste,
 		Order:     ordre,
 		Path:      textOptPtr(v, "chemin"),

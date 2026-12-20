@@ -246,6 +246,21 @@ func repoLineOf(row map[string]any, machines []core.RoutingMachine, agents []cor
 	}
 }
 
+// RepoResolveRef answers the standing repository a reference names (`_depot_par_nom`), so a caller
+// can honor the Python error precedence (an unknown repository is refused before any other check).
+func (d *DB) RepoResolveRef(ctx context.Context, ref string) (string, error) {
+	var name string
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		row, err := repoByRefOnConn(ctx, c, ref)
+		if err != nil {
+			return err
+		}
+		name = rowString(row, "nom")
+		return nil
+	})
+	return name, err
+}
+
 // RepoList is `repo list` (`depot_lister`), optionally filtered by routing status.
 func (d *DB) RepoList(ctx context.Context, statusFilter string) (RepoListResult, error) {
 	result := RepoListResult{Repos: []RepoLine{}}

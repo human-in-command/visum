@@ -81,9 +81,6 @@ func (d *DB) DepotQualify(ctx context.Context, in DepotQualifyInput) (DepotQuali
 			}
 			out.Faits = append(out.Faits, DepotFact{Quoi: "agent " + in.Address, Resultat: res})
 		}
-		if len(out.Faits) == 0 {
-			return nil
-		}
 		machines, err := routingMachinesOnConn(ctx, c, &depotID)
 		if err != nil {
 			return err
