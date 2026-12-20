@@ -360,11 +360,11 @@ _MANDATE_STAMPS = ("$.data.mandate.created_at", "$.data.mandate.active_from", "$
 REACTIVE_STAMPS = ("$.data.reactive_until", "$.data.remaining_min")
 
 
-def _write(sid, argv, fixture, exit_code, note, volatile=(), schema=True, setup=()):
+def _write(sid, argv, fixture, exit_code, note, volatile=(), schema=True, setup=(), seed=()):
     # `schema=False` for a command the parser refuses before it opens the database: neither implementation
     # migrates the copy, so there is no schema to compare (as `setting-set-space-refused` and `demo` above).
     return Scenario(sid, 3, True, ("--json",) + argv, fixture=fixture, check_db_schema=schema,
-                    volatile_paths=volatile, expect_exit=exit_code, note=note, setup=setup)
+                    volatile_paths=volatile, expect_exit=exit_code, note=note, setup=setup, seed=seed)
 
 
 def _write_with_inferred_rule(sid, argv, exit_code, note, volatile=()):
@@ -1110,6 +1110,87 @@ _PREFLIGHT_OPEN_PR3_AGENDA_SCENARIOS = (
              volatile=()),
 )
 
+# Issue #472 (PR 1): native Go `propose MESSAGE`. The mode is locked, the guardrails refuse before anything is written
+# (unread attachments, a matrix that forbids any reply, an owner reaction), the content and the tone are checked, then
+# the proposal is written and the messages it covers take the status "propose". `--person` and `--file` stay Python's.
+_PROPOSE_VOLATILE = ("$.data.proposal.created_at",)
+_PROPOSE_NEVER_SEED = (
+    "INSERT INTO regle_mode (mandat_id, canal_id, envoi, marque, defaut_systeme) VALUES (NULL, 2, 'jamais', 'marquee', 0)",
+)
+_PROPOSE_BURST_SEED = (
+    "INSERT INTO message (id, canal_id, ref_message, ref_conversation, auteur_personne_id, auteur_nom, auteur_mail, "
+    "de_titulaire, emetteur, recu_le, corps_texte, statut, passe_id) VALUES "
+    "(9020, 2, 'fx-seed-9020', 'fx-chat-001', 3, 'Camille Dupont', 'camille.dupont@client.example', 0, 'autrui', "
+    "'2026-10-20T08:30:00Z', 'And one more thing about the figures.', 'a_repondre', 1)",
+)
+_PROPOSE_SCENARIOS = (
+    _write("propose-reply-v41_populated",
+           ("propose", "1", "--judgment", "no", "--reason", "the reply would name a date",
+            "--options", "tomorrow morning", "--options", "after the review", "--text", "  Status follows tomorrow.\r\n "),
+           "v41_populated", 0, "native Go (#472): a reply to an open message, options given, the text stripped",
+           _PROPOSE_VOLATILE),
+    _write("propose-default-options-v41_populated",
+           ("propose", "1", "--judgment", "yes", "--reason", "plain question", "--text", "Status follows tomorrow."),
+           "v41_populated", 0, "native Go (#472): the default options are offered when none is given",
+           _PROPOSE_VOLATILE),
+    _write("propose-owner-message-v41_populated",
+           ("propose", "2", "--judgment", "yes", "--reason", "nothing to answer", "--text", "Fine."),
+           "v41_populated", 0, "native Go (#472): the owner's own message: the mode falls back to a proposal",
+           _PROPOSE_VOLATILE),
+    _write("propose-notes-chat-v41_populated",
+           ("propose", "6", "--judgment", "no", "--reason", "notes chat", "--text", "Done."),
+           "v41_populated", 0, "native Go (#472): the notes chat always carries the mark, and says so",
+           _PROPOSE_VOLATILE),
+    _write("propose-inherited-topic-v41_populated",
+           ("propose", "5", "--judgment", "no", "--reason", "group chat", "--text", "Thanks for the update.",
+            "--despite-reaction"),
+           "v41_populated", 0, "native Go (#472): an inherited topic does not drive the matrix; the owner reaction is "
+           "overridden and said", _PROPOSE_VOLATILE),
+    _write("propose-reaction-refused-v41_populated",
+           ("propose", "5", "--judgment", "no", "--reason", "group chat", "--text", "Thanks for the update."),
+           "v41_populated", 3, "native Go (#472): the owner already reacted: refused, nothing written"),
+    _write("propose-unread-attachments-v41_populated",
+           ("propose", "3", "--judgment", "no", "--reason", "mail", "--text", "Thanks, received."),
+           "v41_populated", 3, "native Go (#472): unread attachments are refused, nothing written"),
+    _write("propose-mode-never-v41_populated",
+           ("propose", "1", "--judgment", "no", "--reason", "x", "--text", "Status follows."),
+           "v41_populated", 3, "native Go (#472): a matrix that forbids any reply refuses, nothing written",
+           seed=_PROPOSE_NEVER_SEED),
+    _write("propose-content-warnings-v41_populated",
+           ("propose", "1", "--judgment", "no", "--reason", "x", "--text",
+            "Hello [Name], **status** follows <b>tomorrow</b>. As an AI assistant I cannot promise it."),
+           "v41_populated", 0, "native Go (#472): the content and the guide's reminders warn, nothing blocks",
+           _PROPOSE_VOLATILE),
+    _write("propose-burst-v41_populated",
+           ("propose", "1", "--judgment", "no", "--reason", "burst", "--text", "Answering both."),
+           "v41_populated", 0, "native Go (#472): the last message of the burst of the same person is the target",
+           _PROPOSE_VOLATILE, seed=_PROPOSE_BURST_SEED),
+    _write("propose-burst-exact-v41_populated",
+           ("propose", "1", "--judgment", "no", "--reason", "burst", "--text", "Answering this one.", "--exact"),
+           "v41_populated", 0, "native Go (#472): --exact keeps the message asked", _PROPOSE_VOLATILE,
+           seed=_PROPOSE_BURST_SEED),
+    _write("propose-twice-v41_populated",
+           ("propose", "1", "--judgment", "yes", "--reason", "changed my mind", "--text", "Another reply."),
+           "v41_populated", 0, "native Go (#472): the entry of the message still open is rewritten, not duplicated",
+           _PROPOSE_VOLATILE,
+           setup=(("--json", "register", "note", "1", "--judgment", "no", "--reason", "first look"),)),
+    _write("propose-unknown-message-v41_populated",
+           ("propose", "99", "--judgment", "no", "--reason", "x", "--text", "Hi."), "v41_populated", 5,
+           "native Go (#472): an unknown message is refused, nothing written"),
+    _write("propose-missing-text-v41_populated",
+           ("propose", "1", "--judgment", "no", "--reason", "x"), "v41_populated", 2,
+           "native Go (#472): the text is required"),
+    _write("propose-neither-v41_populated",
+           ("propose", "--judgment", "no", "--reason", "x", "--text", "Hi."), "v41_populated", 2,
+           "native Go (#472): neither a message nor a person is a usage error"),
+    _write("propose-message-and-person-v41_populated",
+           ("propose", "1", "--person", "camille-dupont", "--judgment", "no", "--reason", "x", "--text", "Hi."),
+           "v41_populated", 2, "native Go (#472): a message and a person together are a usage error (answered by Python)"),
+    _write("propose-missing-judgment-fresh",
+           ("propose", "1", "--reason", "x", "--text", "Hi."), "fresh", 2,
+           "native Go (#472): the judgment is required", schema=False),
+)
+
 _EPIC_3 = (
     # Issue #583 (part 2): `brief --about` over the local search of the history (the lexical fallback of the
     # empty index stands in the trial run), as JSON and as text, with its refusals.
@@ -1174,6 +1255,7 @@ _EPIC_3 = (
     Scenario("brief-text-message-1-meeting-v41_populated", 3, True,
              ("brief", "--message", "1", "--moment", "meeting"), fixture="v41_populated", stdout="text", expect_exit=0,
              note="native Go (#583): the meeting moment, as text"),
+    *_PROPOSE_SCENARIOS,
     *_AGENDA_WRITES,
     # Issue #575: a mail the source no longer holds (the trial connector answers None) is `message_not_found`, exit 5,
     # for the attachment list and the fresh reread alike.

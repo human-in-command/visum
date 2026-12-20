@@ -47,6 +47,7 @@ func (d *DB) ToneHistory(ctx context.Context, channelType string, spaceID *int64
 // ToneRequest is a text whose tone is checked at its confirmation.
 type ToneRequest struct {
 	Text      string // the text as it is bound
+	Raw       string // the text as the call gave it, when the check reads that and not the bound one
 	Channel   PreflightChannel
 	Styles    []core.ToneStyle
 	MessageID *int64
@@ -75,7 +76,7 @@ func (d *DB) ToneOrReuse(ctx context.Context, req ToneRequest) (result ToneResul
 	if err != nil {
 		return ToneResult{}, false, err
 	}
-	check := core.EvaluateTone(req.Text, req.Channel.Type, history, req.Styles, core.ToneAlertThreshold)
+	check := core.EvaluateTone(cmp.Or(req.Raw, req.Text), req.Channel.Type, history, req.Styles, core.ToneAlertThreshold)
 	return ToneResult{Value: core.ToneCheckValue(check), Check: check}, true, nil
 }
 

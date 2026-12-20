@@ -137,5 +137,116 @@ class TestReport(unittest.TestCase):
         self.assertIn("would run: visum backup", texte)
 
 
+HEX_A = "a" * 64
+HEX_B = "b" * 64
+
+
+class TestArtifact(unittest.TestCase):
+    def test_supported_platforms(self):
+        for system, machine, name in [
+            ("Linux", "x86_64", "visum-linux-x86_64"),
+            ("Linux", "aarch64", "visum-linux-arm64"),
+            ("Darwin", "arm64", "visum-macos-arm64"),
+            ("Darwin", "x86_64", "visum-macos-x86_64"),
+            ("Windows", "AMD64", "visum-windows-x86_64.exe"),
+        ]:
+            self.assertEqual(ur.select_artifact(system, machine), (name, None))
+
+    def test_unsupported_platforms(self):
+        for system, machine in [("Windows", "ARM64"), ("Linux", "riscv64"), ("FreeBSD", "x86_64"), ("", "")]:
+            name, reason = ur.select_artifact(system, machine)
+            self.assertIsNone(name)
+            self.assertIn("no published binary", reason)
+
+    def test_default_install_path(self):
+        self.assertEqual(ur.default_install_path("Linux", "/home/u"), "/home/u/.local/bin/visum")
+        self.assertEqual(ur.default_install_path("Darwin", "/Users/u"), "/Users/u/.local/bin/visum")
+        self.assertEqual(ur.default_install_path("Windows", "C:\\Users\\u", "C:\\Users\\u\\AppData\\Local"),
+                         "C:\\Users\\u\\AppData\\Local\\visum\\visum.exe")
+        self.assertEqual(ur.default_install_path("Windows", "C:\\Users\\u"),
+                         "C:\\Users\\u\\AppData\\Local\\visum\\visum.exe")
+
+
+class TestSha256(unittest.TestCase):
+    def test_sha256sum_styles(self):
+        text = f"{HEX_A}  visum-linux-x86_64\n{HEX_B.upper()} *visum-macos-arm64\n\n{HEX_A}  ./visum-windows-x86_64.exe\n"
+        self.assertEqual(ur.parse_sha256sums(text), {
+            "visum-linux-x86_64": HEX_A, "visum-macos-arm64": HEX_B, "visum-windows-x86_64.exe": HEX_A})
+
+    def test_malformed_lines_refused(self):
+        for text in ["nothex  visum", f"{HEX_A[:-1]}  visum", f"{HEX_A}", f"{HEX_A}  ok\ngarbage"]:
+            with self.assertRaises(ValueError):
+                ur.parse_sha256sums(text)
+
+    def test_conflicting_entries_refused(self):
+        with self.assertRaises(ValueError):
+            ur.parse_sha256sums(f"{HEX_A}  visum\n{HEX_B}  visum\n")
+
+    def test_exact_match(self):
+        self.assertEqual(ur.verify_sha256(f"{HEX_A}  visum-linux-x86_64\n", "visum-linux-x86_64", HEX_A.upper()),
+                         (True, None))
+        self.assertEqual(ur.verify_sha256(f"{HEX_A} *./visum-linux-x86_64", "visum-linux-x86_64", HEX_A), (True, None))
+
+    def test_mismatch(self):
+        ok, reason = ur.verify_sha256(f"{HEX_A}  visum-linux-x86_64\n", "visum-linux-x86_64", HEX_B)
+        self.assertFalse(ok)
+        self.assertIn("mismatch", reason)
+
+    def test_missing_entry(self):
+        ok, reason = ur.verify_sha256(f"{HEX_A}  other\n", "visum-linux-x86_64", HEX_A)
+        self.assertFalse(ok)
+        self.assertIn("no SHA-256 entry", reason)
+        self.assertFalse(ur.verify_sha256("", "visum-linux-x86_64", HEX_A)[0])
+
+    def test_malformed_list_refuses_even_a_listed_file(self):
+        ok, reason = ur.verify_sha256(f"{HEX_A}  visum-linux-x86_64\nbroken\n", "visum-linux-x86_64", HEX_A)
+        self.assertFalse(ok)
+        self.assertIn("unusable", reason)
+
+
+class TestBinaryPlan(unittest.TestCase):
+    def test_explicit_tag_shape(self):
+        for tag in ["v1.2.3", "v1.2.3-rc.4"]:
+            self.assertTrue(ur.EXPLICIT_TAG.match(tag))
+        for tag in ["1.2.3", "v1.2", "v1.2.3-beta", "v1.2.3; rm", "main"]:
+            self.assertFalse(ur.EXPLICIT_TAG.match(tag))
+
+    def test_main_build_needs_clean_checkout_at_target(self):
+        self.assertEqual(ur.main_build_precheck(False, "abc", "abc"), (True, None))
+        self.assertFalse(ur.main_build_precheck(True, "abc", "abc")[0])
+        ok, reason = ur.main_build_precheck(False, "abc", "def")
+        self.assertFalse(ok)
+        self.assertIn("not at the target", reason)
+
+    def test_release_plan_order(self):
+        steps = ur.binary_plan("release", "v1.0.0", "visum-linux-x86_64", "/b/visum", True, 90)
+        self.assertEqual(len(steps), 9)
+        order = ["CI is green", "download visum-linux-x86_64", "verify the SHA-256", "visum backup",
+                 "keep collection passes out", "stage", "keep the installed binary as /b/visum.previous",
+                 "os.replace", "visum state"]
+        for step, key in zip(steps, order):
+            self.assertIn(key, step)
+            self.assertTrue(step.startswith("would "))
+
+    def test_main_plan_builds_instead_of_downloading(self):
+        text = "\n".join(ur.binary_plan("main", "origin/main", "visum-linux-x86_64", "/b/visum", True, 90))
+        self.assertIn("go build -trimpath", text)
+        self.assertNotIn("download", text)
+        self.assertNotIn("SHA-256", text)
+
+    def test_first_install_skips_backup_and_previous(self):
+        text = "\n".join(ur.binary_plan("release", "v1.0.0", "visum-linux-x86_64", "/b/visum", False, 90, locked=False))
+        self.assertIn("skip the backup", text)
+        self.assertNotIn(".previous", text)
+        self.assertIn("would not keep collection passes out", text)
+
+    def test_rollback_hint(self):
+        self.assertIn("not replaced", ur.rollback_hint(False, True, "/b/visum", False))
+        both = ur.rollback_hint(True, True, "/b/visum", True)
+        self.assertIn("/b/visum.previous", both)
+        self.assertIn("restore the backup", both)
+        self.assertNotIn(".previous", ur.rollback_hint(True, True, "/b/visum", False))
+
+
 if __name__ == "__main__":
     unittest.main()

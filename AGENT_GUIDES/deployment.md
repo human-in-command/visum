@@ -38,7 +38,18 @@ python3 <runtime-dir>/tools/update_runtime.py             # latest vX.Y.Z tag
 python3 <runtime-dir>/tools/update_runtime.py --main      # origin/main instead
 ```
 
-It stops on any doubt and reports what it did:
+### Standalone binary mode (`--binary`)
+
+```sh
+python3 tools/update_runtime.py --binary --dry-run   # latest release: CI verdict, artifact, planned steps; writes nothing
+python3 tools/update_runtime.py --binary             # latest release, default path ~/.local/bin/visum (%LOCALAPPDATA%\visum\visum.exe on Windows)
+python3 tools/update_runtime.py --binary --tag vX.Y.Z [--install-path PATH]
+python3 tools/update_runtime.py --binary --main      # build ./cmd/visum from a clean checkout already at origin/main
+```
+
+Same discipline as the checkout mode: CI must be green on the exact commit (`gh api`); the platform's artifact (`visum-linux-x86_64`, `visum-linux-arm64`, `visum-macos-arm64`, `visum-macos-x86_64`, `visum-windows-x86_64.exe`) is downloaded with `SHA256SUMS.txt` and its SHA-256 is checked strictly (a missing entry, a malformed line or a mismatch refuses the update before anything is replaced). Then `visum backup` (installed binary), collection passes kept out when a runtime checkout holds the lock files, the new binary staged next to the old one (mode `0755`), the old one kept as `<name>.previous`, one atomic `os.replace`, and `visum state`. A failure after the backup or the swap says how to go back. `bin/visum` and `bin/visum.cmd` still run the Python code until the launcher switch (#490).
+
+Checkout mode: it stops on any doubt and reports what it did:
 
 1. refuses local changes in the runtime checkout;
 2. `git fetch --tags origin`, then picks the target (latest `vX.Y.Z` tag, or `origin/main` with `--main`);
@@ -87,10 +98,10 @@ systemctl --user disable --now assistant-collecte.timer assistant-teams.timer as
 
 ### macOS (`launchd` in `deploy/macos/`)
 
-Requires Python 3.12+ (Homebrew or python.org; Apple's built-in Python 3.9 is rejected):
+Runs the standalone `visum` binary (no Python): the installer takes the first executable one among `~/.local/bin/visum`, `/usr/local/bin/visum`, `/opt/homebrew/bin/visum` and `PATH`:
 
 ```sh
-sh deploy/macos/installer.sh   # or ASSISTANT_PYTHON=/path/to/python3.12 sh deploy/macos/installer.sh
+sh deploy/macos/installer.sh   # or VISUM_BIN=/path/to/visum sh deploy/macos/installer.sh
 ```
 
 Creates secured folders (`0700`) and installs three LaunchAgents in `~/Library/LaunchAgents/` (`local.assistant.collecte`, `local.assistant.teams`, `local.assistant.sauvegarde`), logging stderr to `~/.local/state/assistant/journaux/`. Enable and stop with:
@@ -102,13 +113,13 @@ launchctl bootout "gui/$(id -u)/local.assistant.collecte"
 
 ### Windows (Task Scheduler in `deploy/windows/`)
 
-Requires Python 3.12 with the `py` launcher:
+Runs the standalone `visum.exe` (no Python; `-Visum PATH`, `VISUM_BIN`, or `%LOCALAPPDATA%\visum\visum.exe` by default):
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File plateforme\windows\installer.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\installer.ps1
 ```
 
-Checks Python 3.12 and `tzdata`, creates secured folders with user-SID NTFS ACLs, and registers disabled tasks under `\Assistant\` (`collecte`, `teams`, `sauvegarde`). Enable with `Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte` (same for `teams`, `sauvegarde`).
+Finds `visum.exe`, creates secured folders with user-SID NTFS ACLs, and registers disabled tasks under `\Assistant\` (`collecte`, `teams`, `sauvegarde`). Enable with `Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte` (same for `teams`, `sauvegarde`).
 
 ## Initial Account Setup Sequence
 

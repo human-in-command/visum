@@ -33,6 +33,10 @@ type ToKnowOptions struct {
 	NowISO   string
 	Location *time.Location
 	Compact  bool // the general rules as one line of ids (not `--full-rules`)
+	// Moments are the moments of the rules shown, the first one the main one: the moment of a received message
+	// when empty. WithoutProposal leaves one proposal out of the state (the one being written).
+	Moments         []string
+	WithoutProposal *int64
 }
 
 // ToKnowBase is the first parts of one block, with the trace of every rule shown and the warnings.
@@ -160,10 +164,16 @@ func toKnowRulesOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, op
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
-	shown, left := core.RulesToShow(storedRulesOf(loaded), []string{wakeupMoment}, target, opts.NowISO, core.ToKnowMaxGeneral)
+	moments := opts.Moments
+	if len(moments) == 0 {
+		moments = []string{wakeupMoment}
+	}
+	shown, left := core.RulesToShow(storedRulesOf(loaded), moments, target, opts.NowISO, core.ToKnowMaxGeneral)
 	cuts := []string{}
-	if n := left[wakeupMoment]; n > 0 {
-		cuts = append(cuts, core.MoreRulesCut(tr, n, wakeupMoment))
+	for _, moment := range moments {
+		if n := left[moment]; n > 0 {
+			cuts = append(cuts, core.MoreRulesCut(tr, n, moment))
+		}
 	}
 	trace := make([]ruleTraceEntry, 0, len(shown))
 	for _, pair := range shown {

@@ -1,53 +1,52 @@
 #!/bin/sh
-# macOS : copie les agents launchd de l'assistant dans ~/Library/LaunchAgents, en y posant le chemin de
-# Python 3.12+ et celui du depot. N'EN CHARGE AUCUN (meme regle que deploy/linux-systemd/installer.sh) : l'activation est la bascule,
-# decidee avec le titulaire. Apres quoi, pour chacun :
+# macOS: copies the launchd agents into ~/Library/LaunchAgents, pointing them at the standalone `visum` binary.
+# LOADS NONE OF THEM (same rule as deploy/linux-systemd/installer.sh): enabling is a switch the owner decides. Then, for each:
 #     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.assistant.collecte.plist
-#     (puis local.assistant.teams.plist et local.assistant.sauvegarde.plist)
-# Arreter : launchctl bootout gui/$(id -u)/local.assistant.collecte (idem teams, sauvegarde).
-# Python : ASSISTANT_PYTHON=/chemin/python3.12 sh installer.sh pour imposer un interprete ; sinon python3.12, python3.13,
-# puis python3, le premier en version 3.12 ou plus (le python3 d'Apple, en 3.9, est refuse).
+#     (then local.assistant.teams.plist and local.assistant.sauvegarde.plist)
+# Stop: launchctl bootout gui/$(id -u)/local.assistant.collecte (same for teams, sauvegarde).
+# No Python is needed. Binary lookup: VISUM_BIN=/path/to/visum sh installer.sh to force one; otherwise
+# ~/.local/bin/visum, /usr/local/bin/visum, /opt/homebrew/bin/visum, then `visum` in PATH (the first executable one).
+# Install or update the binary with: python3 tools/update_runtime.py --binary
+# (Until the launcher switch of #490, bin/visum in a checkout still runs the Python code: point VISUM_BIN at a binary.)
 set -eu
-ici=$(cd "$(dirname "$0")" && pwd -P)
-racine=$(cd "$ici/../.." && pwd -P)
+here=$(cd "$(dirname "$0")" && pwd -P)
 
-python=${ASSISTANT_PYTHON:-}
-if [ -z "$python" ]; then
-    for candidat in python3.12 python3.13 python3.14 python3; do
-        chemin=$(command -v "$candidat" 2>/dev/null) || continue
-        if "$chemin" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)' 2>/dev/null; then
-            python=$chemin
+visum=${VISUM_BIN:-}
+if [ -z "$visum" ]; then
+    for candidate in "$HOME/.local/bin/visum" /usr/local/bin/visum /opt/homebrew/bin/visum "$(command -v visum 2>/dev/null || true)"; do
+        if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+            visum=$candidate
             break
         fi
     done
 fi
-if [ -z "$python" ] || ! "$python" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)' 2>/dev/null; then
-    echo "Python 3.12 ou plus introuvable : l'installer (python.org ou Homebrew), ou donner ASSISTANT_PYTHON=/chemin/python3.12" >&2
+if [ -z "$visum" ] || [ ! -x "$visum" ]; then
+    echo "visum binary not found: install it (python3 tools/update_runtime.py --binary, or a release binary renamed to visum in ~/.local/bin), or give VISUM_BIN=/path/to/visum" >&2
     exit 1
 fi
 
-etat="$HOME/.local/state/assistant"
-journaux="$etat/journaux"
-for chemin in "$racine" "$python" "$journaux"; do
-    case "$chemin" in
-        *'&'*|*'<'*|*'>'*|*'|'*) echo "chemin non pris en charge (caractere & < > ou |) : $chemin" >&2; exit 1 ;;
+state="$HOME/.local/state/assistant"
+logs="$state/journaux"
+for path in "$visum" "$logs"; do
+    case "$path" in
+        *'&'*|*'<'*|*'>'*|*'|'*) echo "unsupported path (contains & < > or |): $path" >&2; exit 1 ;;
     esac
 done
 
-# dossiers de configuration et d'etat, reserves au titulaire (comme sous Linux)
-mkdir -p "$HOME/.config/assistant" "$HOME/.config/m365" "$journaux" "$HOME/.local/state/m365"
-chmod 700 "$HOME/.config/assistant" "$HOME/.config/m365" "$etat" "$journaux" "$HOME/.local/state/m365"
+# configuration and state folders, reserved to the owner (as on Linux)
+mkdir -p "$HOME/.config/assistant" "$HOME/.config/m365" "$logs" "$HOME/.local/state/m365"
+chmod 700 "$HOME/.config/assistant" "$HOME/.config/m365" "$state" "$logs" "$HOME/.local/state/m365"
 
-cible="$HOME/Library/LaunchAgents"
-mkdir -p "$cible"
-for nom in collecte teams sauvegarde; do
-    f="local.assistant.$nom.plist"
-    sed -e "s|@PYTHON@|$python|g" -e "s|@RACINE@|$racine|g" -e "s|@JOURNAUX@|$journaux|g" "$ici/$f" > "$cible/$f"
-    chmod 644 "$cible/$f"
+target="$HOME/Library/LaunchAgents"
+mkdir -p "$target"
+for name in collecte teams sauvegarde; do
+    f="local.assistant.$name.plist"
+    sed -e "s|@VISUM@|$visum|g" -e "s|@LOGS@|$logs|g" "$here/$f" > "$target/$f"
+    chmod 644 "$target/$f"
     if command -v plutil >/dev/null 2>&1; then
-        plutil -lint -s "$cible/$f"
+        plutil -lint -s "$target/$f"
     fi
-    echo "copie : $cible/$f"
+    echo "copied: $target/$f"
 done
-echo "python : $python"
-echo "agents copies ; rien n'est charge ni demarre (launchctl bootstrap gui/\$(id -u) <plist> pour activer)."
+echo "visum: $visum"
+echo "agents copied; nothing is loaded or started (launchctl bootstrap gui/\$(id -u) <plist> to enable)."

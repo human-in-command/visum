@@ -122,3 +122,23 @@ func TestMessageCardQuotesWordForWord(t *testing.T) {
 		t.Fatalf("card:\n%s", card)
 	}
 }
+
+func TestMessageCardSplitsLinesAsPythonDoes(t *testing.T) {
+	tr, err := NewTranslator("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	card := MessageCard(tr, []CardMessage{{Author: "A", When: "w", Text: "one\r\ntwo  \rthree\u2028four\n\n"}}, "r")
+	for _, want := range []string{"> one\n> two\n> three\n> four\n>\n"} {
+		if !strings.Contains(card, want) {
+			t.Fatalf("lines of a received text: want %q in\n%q", want, card)
+		}
+	}
+	if strings.Contains(card, "\r") {
+		t.Fatalf("no carriage return stays in the card: %q", card)
+	}
+	empty := MessageCard(tr, []CardMessage{{Author: "A", When: "w", Text: ""}}, "r")
+	if strings.Contains(empty, "> ") || strings.Contains(empty, ">\n") {
+		t.Fatalf("a message with no text quotes nothing: %q", empty)
+	}
+}
