@@ -583,6 +583,7 @@ class TestOwnerSelfSend(unittest.TestCase):
     def test_guardrails_refuse_missing_or_mismatched_preflight_and_unvalidated_send(self):
         # 1. Preflight opened for another recipient is refused when sending to owner
         other_pf = self._open_and_confirm_pf(self.other_id, "Self test")
+        self_pf = self._open_and_confirm_pf(self.owner_id, "Self test")
         prop_id = self._propose_and_validate(self.owner_id, "Self test")
         with self.assertRaises(Refus) as e:
             se.cmd_envoyer(self.con, {"proposition": prop_id, "preflight": other_pf, "sans_pont": True}, self.ctx)
@@ -590,7 +591,6 @@ class TestOwnerSelfSend(unittest.TestCase):
         self.assertEqual(erreurs.sortie(e.exception.code), 3)
 
         # 2. Direct send without validated proposal is refused
-        self_pf = self._open_and_confirm_pf(self.owner_id, "Self test")
         with self.assertRaises(Refus) as e2:
             se.cmd_envoyer(self.con, {
                 "personne": str(self.owner_id), "texte": "Self test",
