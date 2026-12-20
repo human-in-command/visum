@@ -525,6 +525,8 @@ func (c *imapClient) logout(ctx context.Context) {
 	}
 	logoutCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
+	// A goodbye must never hold the caller for a full network timeout.
+	c.timeout = min(c.timeout, 2*time.Second)
 	_, _, _ = c.run(logoutCtx, rawArg("LOGOUT"))
 	c.close()
 }

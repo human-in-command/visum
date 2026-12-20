@@ -92,6 +92,9 @@ func (a *Adapter) WriteMail(ctx context.Context, authorization core.WriteAuthori
 
 func (a *Adapter) forwardMail(ctx context.Context, mail core.MailWrite) (core.MailReceipt, error) {
 	folder, uid := SplitRef(mail.OriginalRef, a.cfg.imapFolder)
+	if err := a.checkRef(folder, uid); err != nil {
+		return core.MailReceipt{}, err
+	}
 	cli, err := openIMAP(ctx, a.cfg, a.opts, a.tr)
 	if err != nil {
 		return core.MailReceipt{}, err

@@ -53,6 +53,19 @@ func isDigits(s string) bool {
 	return true
 }
 
+// isSafeFolder reports whether a folder name is non-empty and free of control characters (CR, LF, NUL...).
+func isSafeFolder(folder string) bool {
+	if folder == "" {
+		return false
+	}
+	for i := 0; i < len(folder); i++ {
+		if folder[i] < 0x20 || folder[i] == 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
 // KnownUIDs extracts the UIDs already seen for folder, reporting renumbered=true when a stored UIDVALIDITY
 // disagrees with currentVersion (so all previous UIDs for that folder are invalidated).
 func KnownUIDs(seen []string, folder, currentVersion string) (known map[int]bool, renumbered bool) {

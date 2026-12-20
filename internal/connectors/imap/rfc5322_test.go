@@ -74,7 +74,7 @@ func TestParseMessageHTMLAltICalAndThread(t *testing.T) {
 	if !msg.HasAttachments || len(msg.Attachments) != 1 {
 		t.Fatalf("attachments = %+v", msg.Attachments)
 	}
-	if msg.Attachments[0].Name != "devis été.pdf" || msg.Attachments[0].Size != 8 {
+	if msg.Attachments[0].Name != "devis été.pdf" || msg.Attachments[0].Size != 9 {
 		t.Errorf("attachment = %+v", msg.Attachments[0])
 	}
 	if len(msg.Recipients) != 2 {

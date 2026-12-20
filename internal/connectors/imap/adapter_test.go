@@ -105,7 +105,7 @@ func TestContractSuiteDraftAndDirect(t *testing.T) {
 	for _, mode := range []string{"brouillon", "direct"} {
 		t.Run("mode_"+mode, func(t *testing.T) {
 			srv := seedFakeServer(t)
-			factory := NewFactory(WithDialer(srv.dial), WithTLSConfig(srv.tlsConfigFor))
+			factory := NewFactory(WithDialer(srv.dial), WithTLSConfig(srv.tlsConfigFor), WithTimeout(3*time.Second))
 			settings := baseIMAPSettings(mode)
 			writes := []contracttest.WriteCase{
 				{
@@ -276,7 +276,7 @@ func TestTLSModesSTARTTLSAndUntrustedCertRefused(t *testing.T) {
 	settings["SMTP_PORT"] = "587"
 	encoded, _ := json.Marshal(settings)
 
-	factory := NewFactory(WithDialer(srv.dial), WithTLSConfig(srv.tlsConfigFor))
+	factory := NewFactory(WithDialer(srv.dial), WithTLSConfig(srv.tlsConfigFor), WithTimeout(3*time.Second))
 	conn, err := factory(connectors.Environment{
 		Secrets: contracttest.Secrets{Name: string(encoded)},
 		Clock:   contracttest.Clock{},
@@ -316,6 +316,7 @@ func TestTLSModesSTARTTLSAndUntrustedCertRefused(t *testing.T) {
 		WithTLSConfig(func(host string) *tls.Config {
 			return &tls.Config{MinVersion: tls.VersionTLS12, ServerName: host, RootCAs: wrongCAs}
 		}),
+		WithTimeout(3*time.Second),
 	)
 	untrustedConn, err := untrustedFactory(connectors.Environment{
 		Secrets: contracttest.Secrets{Name: string(encodedTLS)},
@@ -346,7 +347,7 @@ func TestCollectPaginationUIDValidityAndStaleRef(t *testing.T) {
 		)
 	}
 	encoded, _ := json.Marshal(baseIMAPSettings("brouillon"))
-	factory := NewFactory(WithDialer(srv.dial), WithTLSConfig(srv.tlsConfigFor))
+	factory := NewFactory(WithDialer(srv.dial), WithTLSConfig(srv.tlsConfigFor), WithTimeout(3*time.Second))
 	conn, err := factory(connectors.Environment{
 		Secrets: contracttest.Secrets{Name: string(encoded)},
 		Clock:   contracttest.Clock{},
@@ -398,7 +399,7 @@ func TestCollectPaginationUIDValidityAndStaleRef(t *testing.T) {
 func TestWriteFailuresBccIsolationAndGuardrails(t *testing.T) {
 	srv := seedFakeServer(t)
 	encoded, _ := json.Marshal(baseIMAPSettings("direct"))
-	factory := NewFactory(WithDialer(srv.dial), WithTLSConfig(srv.tlsConfigFor))
+	factory := NewFactory(WithDialer(srv.dial), WithTLSConfig(srv.tlsConfigFor), WithTimeout(3*time.Second))
 	conn, err := factory(connectors.Environment{
 		Secrets: contracttest.Secrets{Name: string(encoded)},
 		Clock:   contracttest.Clock{},

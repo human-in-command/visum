@@ -39,6 +39,17 @@ var (
 	_ core.ConnectorMailFinder    = (*Adapter)(nil)
 )
 
+// Format renders the adapter without any of its configuration or secret store, for every fmt verb.
+func (a *Adapter) Format(f fmt.State, _ rune) {
+	_, _ = fmt.Fprint(f, "imap.Adapter{redacted}")
+}
+
+// String and GoString keep logging helpers that bypass fmt.Formatter masked too.
+func (a *Adapter) String() string { return "imap.Adapter{redacted}" }
+
+// GoString implements fmt.GoStringer.
+func (a *Adapter) GoString() string { return a.String() }
+
 // Capabilities declares what this IMAP/SMTP adapter supports.
 func (a *Adapter) Capabilities() core.ConnectorCapabilities {
 	return core.ConnectorCapabilities{

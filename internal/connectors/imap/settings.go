@@ -255,6 +255,11 @@ func loadConfig(secrets core.SecretStore, tr *core.Translator) (config, error) {
 		imapDrafts = "Drafts"
 	}
 	imapSent := strings.TrimSpace(get("IMAP_SENT_FOLDER"))
+	for _, folder := range []string{imapFolder, imapDrafts, imapSent} {
+		if folder != "" && !isSafeFolder(folder) {
+			return config{}, &core.ConnectorError{Code: core.CodeAuthRequired, Reason: "IMAP folder name contains control characters"}
+		}
+	}
 	fromEmail := strings.ToLower(strings.TrimSpace(get("FROM_EMAIL")))
 	if fromEmail == "" {
 		fromEmail = strings.ToLower(imapUser)

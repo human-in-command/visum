@@ -14,14 +14,23 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
+// checkRef rejects a malformed folder or UID before any network connection is opened, so a crafted
+// reference such as "INBOX:1\r\nLOGOUT" can never reach the IMAP command stream.
+func (a *Adapter) checkRef(folderWithVersion, uid string) error {
+	if isDigits(uid) && isSafeFolder(folderWithVersion) {
+		return nil
+	}
+	return &core.ConnectorError{
+		Code:           core.CodeExternal,
+		Status:         404,
+		StaleReference: true,
+		Reason:         a.tr.T("msg.imap_connecteur.uid_stale"), //nolint:misspell // catalogue key shared with Python
+	}
+}
+
 func (a *Adapter) fetchRaw(ctx context.Context, cli *imapClient, folderWithVersion, uid string) ([]byte, error) {
-	if !isDigits(uid) {
-		return nil, &core.ConnectorError{
-			Code:           core.CodeExternal,
-			Status:         404,
-			StaleReference: true,
-			Reason:         a.tr.T("msg.imap_connecteur.uid_stale"), //nolint:misspell // catalogue key shared with Python
-		}
+	if err := a.checkRef(folderWithVersion, uid); err != nil {
+		return nil, err
 	}
 	folderName, expectedVersion := SplitFolderVersion(folderWithVersion)
 	version, err := cli.examine(ctx, folderName)
@@ -62,6 +71,9 @@ func (a *Adapter) fetchRaw(ctx context.Context, cli *imapClient, folderWithVersi
 // ReadMail fetches and normalizes one mail by its `<folder>[;UIDVALIDITY=<v>]:<uid>` reference.
 func (a *Adapter) ReadMail(ctx context.Context, messageRef string) (core.SourceMessage, error) {
 	folder, uid := SplitRef(messageRef, a.cfg.imapFolder)
+	if err := a.checkRef(folder, uid); err != nil {
+		return core.SourceMessage{}, err
+	}
 	cli, err := openIMAP(ctx, a.cfg, a.opts, a.tr)
 	if err != nil {
 		return core.SourceMessage{}, err
@@ -245,6 +257,9 @@ func (a *Adapter) ListAttachments(ctx context.Context, messageRef string) ([]cor
 // ReadAttachment downloads one attachment in memory without writing to disk.
 func (a *Adapter) ReadAttachment(ctx context.Context, query core.AttachmentQuery) (core.AttachmentContent, error) {
 	folder, uid := SplitRef(query.MessageRef, a.cfg.imapFolder)
+	if err := a.checkRef(folder, uid); err != nil {
+		return core.AttachmentContent{}, err
+	}
 	cli, err := openIMAP(ctx, a.cfg, a.opts, a.tr)
 	if err != nil {
 		return core.AttachmentContent{}, err
