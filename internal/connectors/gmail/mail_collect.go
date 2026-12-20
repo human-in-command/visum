@@ -1,0 +1,241 @@
+// Mail collection pass for Gmail (ported from `collecter` of `assistant/connecteurs/gmail/connecteur.py`): walks
+// pages down to already-seen message IDs, keeps drafts/spam/trash unseen so they can return, and preserves cursor state.
+
+package gmail
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+
+	"github.com/human-in-command/visum/internal/connectors/wire"
+	"github.com/human-in-command/visum/internal/core"
+)
+
+const (
+	defaultMailLimit = 25
+	maxCollectPages  = 4   // PAGES_COLLECTE_MAX
+	maxSeenMails     = 500 // VUS_MAX
+
+	sectionMails = "mails"
+	cursorSeen   = "mails_vus"
+)
+
+// Collect runs one collection pass. Teams and notes scopes have nothing to read in Gmail.
+func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (core.Collection, error) {
+	c.api.throttle.forget()
+	out := emptyCollection()
+	out.Cursors = wire.CloneCursors(request.Cursors)
+	dropNullCursors(out.Cursors)
+	out.Cursors["v"] = json.RawMessage("1")
+
+	switch request.Scope {
+	case core.CollectNotes, core.CollectTeams:
+		return out, nil
+	case core.CollectAll, core.CollectWithoutTeams:
+	}
+
+	owner, err := c.Owner(ctx)
+	if err != nil {
+		return core.Collection{}, err
+	}
+	if err := c.collectMails(ctx, request, owner, &out); err != nil {
+		return core.Collection{}, err
+	}
+	slices.SortStableFunc(out.Messages, byReceivedAt)
+	return out, nil
+}
+
+func (c *Connector) collectMails(
+	ctx context.Context,
+	request core.CollectRequest,
+	owner core.SourceAccount,
+	out *core.Collection,
+) error {
+	seen, hasSeen := cursor[[]string](request.Cursors, cursorSeen)
+	initial := !hasSeen
+	known := make(map[string]bool, len(seen))
+	for _, id := range seen {
+		known[id] = true
+	}
+
+	newIDs, truncated, err := c.listNewMailIDs(ctx, request.MailLimit, known, initial)
+	if err != nil {
+		return err
+	}
+	if truncated {
+		out.Warnings = append(out.Warnings, c.environment.Translator.T(
+			"msg.gmail_connecteur.too_many_new",
+			core.IntParam("n", int64(len(newIDs))),
+		))
+	}
+
+	readIDs, err := c.fetchCollectedMails(ctx, newIDs, owner.Addresses, out)
+	if err != nil {
+		return err
+	}
+	if err := setCursor(out.Cursors, cursorSeen, mergeSeen(readIDs, seen)); err != nil {
+		return err
+	}
+	if initial {
+		out.InitialSections = append(out.InitialSections, sectionMails)
+		out.FirstPass = true
+	}
+	return nil
+}
+
+func (c *Connector) listNewMailIDs(
+	ctx context.Context,
+	mailLimit int,
+	known map[string]bool,
+	initial bool,
+) (newIDs []string, truncated bool, err error) {
+	top := min(max(cmp.Or(mailLimit, defaultMailLimit), 1), maxResultsLimit)
+	seenInPass := map[string]bool{}
+	page := ""
+	for n := 0; n < maxCollectPages; n++ {
+		params := url.Values{
+			"maxResults": {strconv.Itoa(top)},
+			"q":          {"-in:drafts"},
+		}
+		if page != "" {
+			params.Set("pageToken", page)
+		}
+		var list struct {
+			Messages []struct {
+				ID string `json:"id"`
+			} `json:"messages"`
+			NextPageToken string `json:"nextPageToken"`
+		}
+		if err := c.api.get(ctx, "/messages?"+params.Encode(), &list); err != nil {
+			return nil, false, err
+		}
+		hitKnown := false
+		for _, item := range list.Messages {
+			if known[item.ID] {
+				hitKnown = true
+				continue
+			}
+			if item.ID != "" && !seenInPass[item.ID] {
+				seenInPass[item.ID] = true
+				newIDs = append(newIDs, item.ID)
+			}
+		}
+		page = list.NextPageToken
+		if initial || page == "" || hitKnown {
+			return newIDs, false, nil
+		}
+	}
+	return newIDs, true, nil
+}
+
+func (c *Connector) fetchCollectedMails(
+	ctx context.Context,
+	ids []string,
+	ownerAddresses []string,
+	out *core.Collection,
+) ([]string, error) {
+	readIDs := make([]string, 0, len(ids))
+	seenChannels := map[string]bool{}
+	for _, id := range ids {
+		raw, err := c.readRawMail(ctx, id, "full")
+		if err == nil && hasAnyLabel(raw.LabelIDs, discardedLabels...) {
+			// Keep discarded items unseen so a sent draft or rescued spam can return on a later pass.
+			continue
+		}
+		var msg core.SourceMessage
+		if err == nil {
+			msg, err = c.analyzeMessage(ctx, raw, ownerAddresses)
+		}
+		if err != nil {
+			if endsPass(ctx, err) {
+				return nil, err
+			}
+			if !hasStatus(err, http.StatusNotFound) {
+				out.Warnings = append(out.Warnings, c.environment.Translator.T(
+					"msg.gmail_connecteur.mail_unreadable",
+					core.StringParam("id", wire.TruncateRunes(id, 12)),
+					core.StringParam("detail", err.Error()),
+				))
+			}
+			continue
+		}
+		readIDs = append(readIDs, id)
+		out.Messages = append(out.Messages, msg)
+		if !seenChannels[msg.ChannelRef] {
+			seenChannels[msg.ChannelRef] = true
+			out.Channels = append(out.Channels, channelFromMessage(msg))
+		}
+	}
+	return readIDs, nil
+}
+
+func mergeSeen(readIDs, previous []string) []string {
+	merged := make([]string, 0, min(len(readIDs)+len(previous), maxSeenMails))
+	added := map[string]bool{}
+	for _, list := range [][]string{readIDs, previous} {
+		for _, id := range list {
+			if id != "" && !added[id] && len(merged) < maxSeenMails {
+				added[id] = true
+				merged = append(merged, id)
+			}
+		}
+	}
+	return merged
+}
+
+func emptyCollection() core.Collection {
+	return core.Collection{
+		Channels:        []core.SourceChannel{},
+		Messages:        []core.SourceMessage{},
+		Events:          []core.SourceEvent{},
+		Reactions:       []core.SourceReactions{},
+		ReadStates:      []core.SourceReadState{},
+		Cursors:         core.ConnectorCursors{},
+		InitialSections: []string{},
+		FailedSections:  []string{},
+		Warnings:        []string{},
+	}
+}
+
+func dropNullCursors(cursors core.ConnectorCursors) {
+	for name, raw := range cursors {
+		if len(raw) == 0 || string(raw) == "null" {
+			delete(cursors, name)
+		}
+	}
+}
+
+func endsPass(ctx context.Context, err error) bool {
+	if err == nil {
+		return false
+	}
+	var failure *core.ConnectorError
+	return ctx.Err() != nil || (errors.As(err, &failure) && failure.Code == core.CodeAuthRequired)
+}
+
+func cursor[T any](cursors core.ConnectorCursors, name string) (value T, stored bool) {
+	raw := cursors[name]
+	if len(raw) == 0 || string(raw) == "null" {
+		return value, false
+	}
+	var read T
+	if json.Unmarshal(raw, &read) != nil {
+		return value, false
+	}
+	return read, true
+}
+
+func setCursor(cursors core.ConnectorCursors, name string, value any) error {
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return &core.ConnectorError{Code: core.CodeExternal, Reason: "the cursor “" + name + "” could not be encoded"}
+	}
+	cursors[name] = encoded
+	return nil
+}

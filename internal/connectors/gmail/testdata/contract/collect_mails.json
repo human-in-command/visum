@@ -1,0 +1,37 @@
+[
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/profile",
+    "status": 200,
+    "json": {"emailAddress": "camille.demo@example.test"}
+  },
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=25&q=-in%3Adrafts",
+    "status": 200,
+    "json": {
+      "messages": [{"id": "mail-1", "threadId": "thread-1"}]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/mail-1?format=full",
+    "status": 200,
+    "json": {
+      "id": "mail-1",
+      "threadId": "thread-1",
+      "labelIds": ["INBOX"],
+      "internalDate": "1768377662000",
+      "payload": {
+        "mimeType": "text/plain",
+        "headers": [
+          {"name": "From", "value": "alex@example.test"},
+          {"name": "To", "value": "camille.demo@example.test"},
+          {"name": "Subject", "value": "Quote"},
+          {"name": "Message-ID", "value": "<quote@example.test>"}
+        ],
+        "body": {"size": 16, "data": "SGVsbG8gZnJvbSBHbWFpbA=="}
+      }
+    }
+  }
+]
