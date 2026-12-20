@@ -10,8 +10,37 @@ package platform
 
 import (
 	"os"
+	"path/filepath"
 	"runtime"
+	"strings"
 )
+
+// SamePath reports whether two paths designate the same filesystem entry (`coffre._meme_chemin`).
+func SamePath(a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	infoA, errA := os.Stat(a)
+	infoB, errB := os.Stat(b)
+	if errA == nil && errB == nil {
+		return os.SameFile(infoA, infoB)
+	}
+	absA, err1 := filepath.Abs(a)
+	absB, err2 := filepath.Abs(b)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	if realA, err := filepath.EvalSymlinks(absA); err == nil {
+		absA = realA
+	}
+	if realB, err := filepath.EvalSymlinks(absB); err == nil {
+		absB = realB
+	}
+	if runtime.GOOS == "windows" {
+		return strings.EqualFold(absA, absB)
+	}
+	return absA == absB
+}
 
 // Protect applies owner-only permissions to a path: chmod 700 for a directory, 600 for a file, under
 // POSIX (`proteger`). Under Windows it does nothing and answers false: the user-only ACL is set at

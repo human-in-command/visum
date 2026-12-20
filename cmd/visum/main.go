@@ -42,7 +42,7 @@ Global options, read before the command:
   --db PATH    path to the SQLite database
   --as WHO     actor for the audit history
 
-This binary answers --version and --help itself, runs the setting, demo, state, wakeup list,
+This binary answers --version and --help itself, runs the setting, demo, state, connection, wakeup list,
 checkpoint list, to-handle, welcome, rule/follow, style/learning, person/topic/case/group reads,
 the governance reads (approval list, mode show/matrix, mandate list/suggestions, auto state, phase
 show, preflight list/show, proposal list/show, register show/summary, candidates, delivery
@@ -264,6 +264,8 @@ func runArgs(argv []string, prog0 string, stdout, stderr io.Writer) int {
 			return runRepo(argv, r, prog0, stdout, stderr)
 		case "backup":
 			return runBackup(argv, r, prog0, stdout, stderr)
+		case "connection":
+			return runConnection(argv, r, prog0, stdout, stderr)
 		}
 		// No command, or a command this binary does not port: Python answers, unchanged.
 		return pythonDelegate(argv, stdout, stderr)

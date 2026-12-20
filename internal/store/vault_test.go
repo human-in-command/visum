@@ -15,6 +15,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/human-in-command/visum/internal/core"
 )
 
 // tokenFixture is a token bundle of the tests; its values are the secrets the negative tests look for.
@@ -365,5 +368,69 @@ func TestImportLegacyLeavesAnUnreadableFileInPlace(t *testing.T) {
 	}
 	if got, _ := v.Read(ctx, "m365", "jeton"); got != nil {
 		t.Fatal("nothing was poured into the vault")
+	}
+}
+
+func TestConnectionStateNeverExposesSecrets(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	tr, err := core.NewTranslator(core.DefaultLanguage)
+	if err != nil {
+		t.Fatalf("translator: %v", err)
+	}
+	now := time.Date(2026, 10, 20, 10, 0, 0, 0, time.UTC)
+
+	v := NewVault(db, "")
+	if err := v.Write(ctx, "m365", "jeton", tokenFixture(), "connection"); err != nil {
+		t.Fatalf("write token: %v", err)
+	}
+	if err := v.Write(ctx, "m365", "app", map[string]any{"TENANT_ID": "TENANT-SECRET", "CLIENT_ID": "CLIENT-SECRET"}, "settings"); err != nil {
+		t.Fatalf("write app: %v", err)
+	}
+	m365, err := db.ConnectionState(ctx, "m365", "", "", nil, now, tr, time.UTC)
+	if err != nil || !m365.Valid || len(m365.Scopes) != 2 {
+		t.Fatalf("m365 state: %+v err=%v", m365, err)
+	}
+	raw, _ := json.Marshal(m365)
+	for _, secret := range []string{"ACCES-SECRET", "REFRESH-SECRET", "TENANT-SECRET", "CLIENT-SECRET"} {
+		if strings.Contains(string(raw), secret) {
+			t.Fatalf("m365 state leaked %s", secret)
+		}
+	}
+
+	// Gmail without calendar scope warns; dedicated account is isolated.
+	acct := NewVault(db, "work_gmail")
+	if err := acct.Write(ctx, "gmail", "jeton", tokenFixture(), "connection"); err != nil {
+		t.Fatalf("write gmail token: %v", err)
+	}
+	if err := acct.Write(ctx, "gmail", "app", map[string]any{"CLIENT_SECRET": "GMAIL-SECRET", "ENVOI": "direct"}, "settings"); err != nil {
+		t.Fatalf("write gmail app: %v", err)
+	}
+	gmail, err := db.ConnectionState(ctx, "gmail", "work_gmail", "", nil, now, tr, time.UTC)
+	if err != nil || !gmail.Valid || gmail.AgendaEnabled || gmail.Warning == "" || gmail.Send != "direct" {
+		t.Fatalf("gmail state: %+v err=%v", gmail, err)
+	}
+	if rawGmail, _ := json.Marshal(gmail); strings.Contains(string(rawGmail), "GMAIL-SECRET") {
+		t.Fatal("gmail state leaked CLIENT_SECRET")
+	}
+
+	// IMAP with password stored never exposes password.
+	if err := v.Write(ctx, "imap", "app", map[string]any{
+		"IMAP_HOST": "imap.example", "IMAP_USER": "u@example.com", "IMAP_PASSWORD": "IMAP-PASSWORD-SECRET",
+	}, "settings"); err != nil {
+		t.Fatalf("write imap: %v", err)
+	}
+	imap, err := db.ConnectionState(ctx, "imap", "", "", nil, now, tr, time.UTC)
+	if err != nil || !imap.Valid || !imap.Connected || imap.Account != "u@example.com" || imap.Send != "brouillon" {
+		t.Fatalf("imap state: %+v err=%v", imap, err)
+	}
+	if rawImap, _ := json.Marshal(imap); strings.Contains(string(rawImap), "IMAP-PASSWORD-SECRET") {
+		t.Fatal("imap state leaked password")
+	}
+
+	// WhatsApp with missing settings is invalid offline without network calls.
+	wa, err := db.ConnectionState(ctx, "whatsapp", "", "", nil, now, tr, time.UTC)
+	if err != nil || wa.Kind != "bridge_invalid" || wa.Valid || wa.Err == nil {
+		t.Fatalf("whatsapp invalid state: %+v err=%v", wa, err)
 	}
 }

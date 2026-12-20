@@ -48,6 +48,8 @@ type SourceChannel struct {
 	Ref     string
 	Type    string
 	Title   string
+	Tool    string // optional canonical tool override; empty falls back to ToolFor(system, Type)
+	Unread  *bool  // optional source unread flag; nil when the source does not report it
 	Members []SourcePerson
 }
 
@@ -88,6 +90,8 @@ type SourceMessage struct {
 	ICalUID           string            // the meeting an invitation mail is about
 	EventRef          string
 	MeetingType       string // "request", "cancel", "" for an ordinary mail
+	MeetingResponse   string // "accepted", "declined", "tentative", "unknown", "" for an ordinary mail
+	Read              *bool  // optional source read flag; nil when the source does not report it
 }
 
 // SourceAttendee is a participant of an event. Role is `requis`, `facultatif` or `ressource`.
@@ -138,11 +142,13 @@ type SourceReactions struct {
 	Reactions  []SourceReaction
 }
 
-// SourceReadState says whether the owner read a conversation on their own device, and its last message then.
+// SourceReadState says whether the owner read a conversation (or a specific message) on their own device.
 type SourceReadState struct {
 	ChannelRef     string
 	Unread         bool
 	LastMessageRef string
+	MessageRef     string // when set with Read != nil, updates message-level read state instead of channel-level
+	Read           *bool
 }
 
 // ConnectorCursors is where the next pass starts, by section. A cursor belongs to its connector: the store keeps the
