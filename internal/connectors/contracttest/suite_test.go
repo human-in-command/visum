@@ -230,6 +230,32 @@ func TestSuiteRefusesACaseItCannotProve(t *testing.T) {
 	}
 }
 
+// TestSuiteLooksForTokens: the token of a connector that renews one is a secret, and so is the one it is renewed into.
+func TestSuiteLooksForTokens(t *testing.T) {
+	stored := core.ConnectorToken{Access: "synthetic-first-access", Refresh: "synthetic-first-refresh"}
+	renewed := core.ConnectorToken{Access: "synthetic-second-access", Refresh: "synthetic-second-refresh"}
+	suite := Suite{Name: sampleName, Token: &stored}
+	for _, secret := range []string{stored.Access, stored.Refresh, renewed.Access, renewed.Refresh} {
+		tokens := NewTokens(sampleName, stored)
+		if err := tokens.WriteToken(context.Background(), sampleName, renewed); err != nil {
+			t.Fatal(err)
+		}
+		out := outcome{tape: NewTape(), tokens: tokens, err: &core.ConnectorError{Reason: "refused with " + secret}}
+		if found := suite.leaks(out); len(found) == 0 {
+			t.Errorf("an error that quotes %q passes", secret)
+		}
+		out.err = &core.ConnectorError{Reason: "refused"}
+		if found := suite.leaks(out); len(found) != 0 {
+			t.Errorf("an error that quotes nothing: %v", found)
+		}
+	}
+	suite.Token = &core.ConnectorToken{Access: "short"}
+	suite.Factory = sampleFactory(faults{})
+	if found := strings.Join(suite.declarationProblems(), "\n"); !strings.Contains(found, "token is too short") {
+		t.Errorf("a token too short to be looked for passes:\n%s", found)
+	}
+}
+
 func TestTapeIsStrict(t *testing.T) {
 	exchange := Exchange{Method: http.MethodPost, URL: sampleRoot + "/a?x=1&y=2", RequestJSON: json.RawMessage(`{"a":1,"b":[2]}`), Status: 200}
 	for name, c := range map[string]struct {

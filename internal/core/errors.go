@@ -272,6 +272,11 @@ type Refusal struct {
 	// Fix is the remedy of this call when the guardrail gives one: it is read in `error.fix` when this is the
 	// first refusal. The refusals of the envelope never carry it.
 	Fix *string
+
+	// Excerpt and Position say where in the text the guardrail found its defect (the content check); both are kept in
+	// the envelope after the rule, and only then.
+	Excerpt  *string
+	Position *int
 }
 
 // MarshalJSON is the refusal as the envelope keeps it: the public code, and a null `rule` when the refusal names
@@ -281,7 +286,7 @@ func (r Refusal) MarshalJSON() ([]byte, error) {
 	if r.Rule != "" {
 		rule = &r.Rule
 	}
-	return json.Marshal(publicRefusal{Code: PublicCode(r.Code), Reason: r.Reason, Rule: rule})
+	return json.Marshal(publicRefusal{Code: PublicCode(r.Code), Reason: r.Reason, Rule: rule, Excerpt: r.Excerpt, Position: r.Position})
 }
 
 // publicRefusal is the shape of a refusal in the envelope.
@@ -289,6 +294,9 @@ type publicRefusal struct {
 	Code   string  `json:"code"`
 	Reason string  `json:"reason"`
 	Rule   *string `json:"rule"`
+
+	Excerpt  *string `json:"excerpt,omitempty"`
+	Position *int    `json:"position,omitempty"`
 }
 
 // RefusalsError is the refusal of one or more guardrails: the first refusal gives the `error` object of the envelope

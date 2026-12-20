@@ -26,6 +26,7 @@ type Environment struct {
 	Account    string // the slug of the account, "" for the default one; Secrets is already scoped to it
 	Config     core.Config
 	Secrets    core.SecretStore
+	Tokens     core.TokenStore // scoped as Secrets; nil when the connector has no renewable token
 	Clock      core.Clock
 	Transport  http.RoundTripper
 	Translator *core.Translator
