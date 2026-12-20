@@ -18,8 +18,10 @@ func TestOpensNativelyGuards(t *testing.T) {
 	}{
 		{"reaction_native", OpenFacts{Action: PreflightActionReaction, SourceNative: true}, true},
 		{"empty_action_validation", OpenFacts{Action: ""}, true},
-		{"mail_delegated", OpenFacts{Action: PreflightActionMail, SourceNative: true}, false},
-		{"mail_op_delegated", OpenFacts{Action: PreflightActionMessage, MailOperation: MailReply, SourceNative: true}, false},
+		{"owner_mail_native", OpenFacts{Action: PreflightActionMail}, true},
+		{"mail_op_native_source", OpenFacts{Action: PreflightActionMail, MailOperation: MailReply, MailSourceNative: true}, true},
+		{"mail_op_non_native_delegated", OpenFacts{Action: PreflightActionMail, MailOperation: MailReply, MailSourceNative: false}, false},
+		{"mail_op_wrong_action_native", OpenFacts{Action: PreflightActionMessage, MailOperation: MailReply}, true},
 		{"agenda_delegated", OpenFacts{Action: PreflightActionAgenda, SourceNative: true}, false},
 		{"inline_non_native", OpenFacts{Action: PreflightActionMessage, HasInline: true, SourceNative: false}, false},
 		{"inline_native", OpenFacts{Action: PreflightActionMessage, HasInline: true, SourceNative: true}, true},

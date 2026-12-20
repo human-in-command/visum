@@ -24,20 +24,25 @@ type OpenFacts struct {
 	NeedsGroupMembers    bool
 	NewChat              bool
 	SourceNative         bool
+	MailSourceNative     bool
 	ChatAccountsReadable bool
 	Texts                []string
 }
 
 // OpensNatively reports whether `preflight open` is answered natively by Go (`true`) or handed to Python before any
-// write (`false`). In PR 1, mail and calendar actions stay with Python, as does any call that must query a connector
-// absent from Go's registry (such as reading group members on an unguarded Microsoft 365 group chat).
+// write (`false`). Calendar actions stay with Python until PR 3, as does any call that must query a connector absent
+// from Go's registry (such as reading group members on an unguarded Microsoft 365 group chat, or mail operations on
+// an m365/gmail account).
 func OpensNatively(f OpenFacts) bool {
 	for _, text := range f.Texts {
 		if !storable(text) {
 			return false
 		}
 	}
-	if f.MailOperation != "" || f.Action == PreflightActionMail || f.Action == PreflightActionAgenda {
+	if f.Action == PreflightActionAgenda {
+		return false
+	}
+	if f.MailOperation != "" && f.Action == PreflightActionMail && !f.MailSourceNative {
 		return false
 	}
 	if f.HasInline && !f.SourceNative {

@@ -1,7 +1,7 @@
-// The native `preflight open` command (ported from `cmd_ouvrir` of `assistant/services_preflight.py`, PR 1: core
-// opening plus chat, notes, reaction, and new-chat/group openers). Mail and calendar actions, and any call that must
-// query a connector absent from Go's registry (such as reading group members on an unguarded Microsoft 365 group
-// chat), hand over cleanly to Python before anything is written to SQLite.
+// The native `preflight open` command (ported from `cmd_ouvrir` of `assistant/services_preflight.py`, PR 1 + PR 2:
+// core opening plus chat, notes, reaction, new-chat/group, and mail openers). Calendar actions, and any call that
+// must query a connector absent from Go's registry (such as reading group members on an unguarded Microsoft 365 group
+// chat, or mail operations on an m365/gmail account), hand over cleanly to Python before anything is written.
 package main
 
 import (
@@ -83,6 +83,8 @@ type preflightOpenRun struct {
 	source             messageSource
 	activeSystem       string
 	needConfirmMembers bool
+	mailPrep           *core.MailOpenPrepared
+	mailLines          []core.MailRecipientDetail
 	inlineImages       []core.InspectedAttachment
 	attachmentsJSON    *string
 }
@@ -108,6 +110,10 @@ func (r *preflightOpenRun) inputTexts() []string {
 		r.v.text("compte"), r.v.text("espace"), r.v.text("connecteur"), //nolint:misspell // internal dest names
 	}
 	texts = append(texts, r.v.all("destinataire")...) //nolint:misspell // internal dest name
+	texts = append(texts, r.v.all("to")...)
+	texts = append(texts, r.v.all("cc")...)
+	texts = append(texts, r.v.all("bcc")...)
+	texts = append(texts, r.v.all("joindre")...) //nolint:misspell // internal dest name
 	texts = append(texts, r.v.all("inline")...)
 	return texts
 }
@@ -117,7 +123,8 @@ func (r *preflightOpenRun) execute() int {
 	explicitAction := r.v.choice("action")
 	mailOp := r.v.choice("mail_operation")
 	if !core.OpensNatively(core.OpenFacts{
-		Action: explicitAction, MailOperation: mailOp, Texts: r.inputTexts(), ChatAccountsReadable: true,
+		Action: explicitAction, MailOperation: mailOp, MailSourceNative: true,
+		Texts: r.inputTexts(), ChatAccountsReadable: true,
 	}) {
 		return handToPython(r.native, r.v, r.stdout, r.stderr)
 	}
@@ -154,6 +161,12 @@ func (r *preflightOpenRun) resolveTargetAndCheckNative(ctx context.Context, expl
 			r.action = core.DefaultPreflightAction(r.channel.Type)
 		}
 	}
+	if mailOp != "" {
+		return r.resolveMailOpAndCheckNative(ctx, mailOp)
+	}
+	if r.action == core.PreflightActionMail && r.hasMailOnlyOptions() {
+		return r.fail(&core.AppError{Reason: r.native.rt.tr.T("msg.services_preflight.mail_options_need_operation")}), true
+	}
 	hasInline := len(inlineVals) > 0 && r.action == core.PreflightActionMessage
 	if r.channel != nil {
 		guarded, err := r.native.db.HasExactMembersGuard(ctx, r.channel.ID)
@@ -168,10 +181,44 @@ func (r *preflightOpenRun) resolveTargetAndCheckNative(ctx context.Context, expl
 	}
 	if !core.OpensNatively(core.OpenFacts{
 		Action: r.action, MailOperation: mailOp, HasInline: hasInline,
-		NeedsGroupMembers: r.needConfirmMembers, SourceNative: sourceNative, ChatAccountsReadable: true,
+		NeedsGroupMembers: r.needConfirmMembers, SourceNative: sourceNative,
+		MailSourceNative: true, ChatAccountsReadable: true,
 	}) {
 		return handToPython(r.native, r.v, r.stdout, r.stderr), true
 	}
+	return 0, false
+}
+
+func (r *preflightOpenRun) hasMailOnlyOptions() bool {
+	return len(r.v.all("to")) > 0 || len(r.v.all("cc")) > 0 || len(r.v.all("bcc")) > 0 ||
+		len(r.v.all("joindre")) > 0 || len(r.v.all("inline")) > 0 //nolint:misspell // internal dest name
+}
+
+func (r *preflightOpenRun) resolveMailOpAndCheckNative(ctx context.Context, mailOp string) (int, bool) {
+	if r.action != core.PreflightActionMail {
+		return r.fail(&core.AppError{Reason: r.native.rt.tr.T("msg.services_preflight.mail_operation_needs_action")}), true
+	}
+	plan, err := planMailOpen(ctx, r.native, r.v, mailOp, r.msg, r.channel)
+	if err != nil {
+		return r.fail(err), true
+	}
+	if !core.OpensNatively(core.OpenFacts{
+		Action: core.PreflightActionMail, MailOperation: mailOp, MailSourceNative: plan.native,
+		ChatAccountsReadable: true,
+	}) {
+		return handToPython(r.native, r.v, r.stdout, r.stderr), true
+	}
+	outcome, err := executeMailOpen(ctx, r.native, r.v, plan)
+	if err != nil {
+		return r.fail(err), true
+	}
+	r.channel = outcome.channel
+	r.channelRef = strconv.FormatInt(outcome.channel.ID, 10)
+	r.msg = outcome.msg
+	prep := outcome.prepared
+	r.mailPrep = &prep
+	r.mailLines = outcome.lines
+	r.warnings = append(r.warnings, outcome.warnings...)
 	return 0, false
 }
 
@@ -302,6 +349,9 @@ func resolveOpenChannelSource(ctx context.Context, native nativeRead, channel st
 }
 
 func (r *preflightOpenRun) checkInlineImages() (int, bool) {
+	if r.mailPrep != nil {
+		return 0, false
+	}
 	inlineVals := r.v.all("inline")
 	if len(inlineVals) == 0 {
 		return 0, false
@@ -356,8 +406,15 @@ func (r *preflightOpenRun) validateDeclarationAndRecipients(ctx context.Context)
 	if declAction == "" {
 		declAction = "None"
 	}
+	declRecipients := r.v.all("destinataire") //nolint:misspell // internal dest name
+	if r.mailPrep != nil {
+		declRecipients = make([]string, len(r.mailLines))
+		for i, line := range r.mailLines {
+			declRecipients[i] = line.Address
+		}
+	}
 	declErrs, declWarns := core.ValidatePreflightDeclaration(core.PreflightDeclaration{
-		Channel: r.channelRef, Recipients: r.v.all("destinataire"), //nolint:misspell // internal dest name
+		Channel: r.channelRef, Recipients: declRecipients,
 		Topic: r.v.text("sujet"), TopicKnown: topic != nil, //nolint:misspell // internal dest name
 		Commitment: r.v.choice("engagement"), Action: declAction, MessageID: msgIDPtr,
 	}, tr)
@@ -392,14 +449,30 @@ func (r *preflightOpenRun) resolveRecipients(ctx context.Context) ([]store.Prefl
 	tr := r.native.rt.tr
 	var people []store.PreflightPersonRow
 	seen := map[int64]bool{}
-	for _, ref := range r.v.all("destinataire") { //nolint:misspell // internal dest name
-		pe, err := r.native.db.ResolvePersonExact(ctx, ref, tr)
-		if err != nil {
-			return nil, nil, err
+	if r.mailPrep != nil {
+		for _, line := range r.mailLines {
+			if line.PersonID == nil || seen[*line.PersonID] {
+				continue
+			}
+			pe, err := r.native.db.PreflightPersonByID(ctx, *line.PersonID)
+			if err != nil {
+				return nil, nil, err
+			}
+			if pe != nil {
+				seen[pe.ID] = true
+				people = append(people, *pe)
+			}
 		}
-		if !seen[pe.ID] {
-			seen[pe.ID] = true
-			people = append(people, *pe)
+	} else {
+		for _, ref := range r.v.all("destinataire") { //nolint:misspell // internal dest name
+			pe, err := r.native.db.ResolvePersonExact(ctx, ref, tr)
+			if err != nil {
+				return nil, nil, err
+			}
+			if !seen[pe.ID] {
+				seen[pe.ID] = true
+				people = append(people, *pe)
+			}
 		}
 	}
 	var pids []int64
@@ -408,7 +481,7 @@ func (r *preflightOpenRun) resolveRecipients(ctx context.Context) ([]store.Prefl
 			pids = append(pids, pe.ID)
 		}
 	}
-	if len(pids) == 0 && r.action == core.PreflightActionMessage {
+	if len(pids) == 0 && r.action == core.PreflightActionMessage && r.mailPrep == nil {
 		for _, pe := range people {
 			pids = append(pids, pe.ID)
 		}
