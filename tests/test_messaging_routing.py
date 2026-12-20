@@ -483,26 +483,28 @@ class TestOwnerSelfSend(unittest.TestCase):
         conf = configparser.ConfigParser()
         conf["general"] = {"timezone": "UTC", "data_dir": self.tmp.name}
         conf["approval"] = {"verify": "none"}
-        conf["space.perso"] = {"label": "Personal", "kind": "personal"}
-        conf["account.sms-perso"] = {
-            "provider": "sms_gateway", "space": "perso", "active": "true",
-            "identifier": "+33639980000", "device_id": "dev-1",
+        conf["espace.perso"] = {"nom": "Personal", "categorie": "personnel"}
+        conf["compte.sms-perso"] = {
+            "provider": "sms_gateway", "espace": "perso", "envoi_mode": "brouillon",
+            "identifiant": "+33639980000", "device_id": "dev-1",
         }
-        self.ctx = Contexte(conf=conf, par="test", maintenant="2026-11-02T10:00:00Z")
+        now = "2026-11-02T10:00:00Z"
+        self.ctx = Contexte(conf=conf, par="test", maintenant=now)
         with depot.transaction(self.con):
-            self.sync = depot.synchroniser_comptes(self.con, conf)
+            self.sync = connecteurs.synchroniser_base(self.con, conf)
             self.owner_id = depot.inserer(self.con, "personne", {
                 "slug": "owner", "nom": "Owner", "nature": "humain", "est_titulaire": 1,
             })
-            depot.inserer(self.con, "identite", {
-                "personne_id": self.owner_id, "type": "telephone", "valeur": "+33639980000", "source": "test",
-            })
+            depot.versionner(self.con, "identite", {
+                "personne_id": self.owner_id, "systeme": "visum", "type": "telephone", "valeur": "+33639980000",
+            }, {}, le=now, par="code")
             self.other_id = depot.inserer(self.con, "personne", {
                 "slug": "nadia", "nom": "Nadia Essai", "nature": "humain", "est_titulaire": 0,
             })
-            depot.inserer(self.con, "identite", {
-                "personne_id": self.other_id, "type": "telephone", "valeur": "+33639980102", "source": "test",
-            })
+            depot.versionner(self.con, "identite", {
+                "personne_id": self.other_id, "systeme": "visum", "type": "telephone", "valeur": "+33639980102",
+            }, {}, le=now, par="code")
+            depot.inserer(self.con, "sujet", {"slug": "test-self", "libelle": "Test self", "perimetre": "assistant"})
         self.sent = []
         sms_conn = _faux_connecteur(
             "sms_gateway", "sms",
