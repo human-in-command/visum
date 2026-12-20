@@ -203,32 +203,7 @@ func (d *DB) SearchState(ctx context.Context, model string, loc *time.Location) 
 			return qerr
 		}
 		toDo, counts, orphans := core.IndexingPlan(docs, existing)
-		pendingSet := map[core.SearchKey]bool{}
-		for _, doc := range toDo {
-			pendingSet[core.SearchKey{Table: doc.Table, ID: doc.ID}] = true
-		}
-		toSplit := 0
-		byType := map[string]SearchTypeCount{}
-		order := []string{}
-		for _, doc := range docs {
-			key := core.SearchKey{Table: doc.Table, ID: doc.ID}
-			if !pendingSet[key] && splits[key] != doc.Source {
-				toSplit++
-			}
-			if _, seen := byType[doc.Table]; !seen {
-				order = append(order, doc.Table)
-			}
-			entry := byType[doc.Table]
-			entry.Documents++
-			if pendingSet[key] {
-				entry.Pending++
-			}
-			byType[doc.Table] = entry
-		}
-		for table, entry := range byType {
-			entry.Indexed = entry.Documents - entry.Pending
-			byType[table] = entry
-		}
+		toSplit, byType, order := summarizeSearchState(docs, toDo, splits)
 		var vecBytes int64
 		if qerr := c.QueryRowContext(ctx,
 			"SELECT COALESCE(SUM(LENGTH(vecteur)),0) FROM embedding WHERE modele=?", model).Scan(&vecBytes); qerr != nil {
@@ -251,6 +226,40 @@ func (d *DB) SearchState(ctx context.Context, model string, loc *time.Location) 
 		return SearchStateReport{}, fmt.Errorf("read search state: %w", err)
 	}
 	return report, nil
+}
+
+func summarizeSearchState(
+	docs []core.IndexedDocument,
+	toDo []core.IndexedDocument,
+	splits map[core.SearchKey]string,
+) (int, map[string]SearchTypeCount, []string) {
+	pendingSet := make(map[core.SearchKey]bool, len(toDo))
+	for _, doc := range toDo {
+		pendingSet[core.SearchKey{Table: doc.Table, ID: doc.ID}] = true
+	}
+	toSplit := 0
+	byType := map[string]SearchTypeCount{}
+	order := []string{}
+	for _, doc := range docs {
+		key := core.SearchKey{Table: doc.Table, ID: doc.ID}
+		if !pendingSet[key] && splits[key] != doc.Source {
+			toSplit++
+		}
+		if _, seen := byType[doc.Table]; !seen {
+			order = append(order, doc.Table)
+		}
+		entry := byType[doc.Table]
+		entry.Documents++
+		if pendingSet[key] {
+			entry.Pending++
+		}
+		byType[doc.Table] = entry
+	}
+	for table, entry := range byType {
+		entry.Indexed = entry.Documents - entry.Pending
+		byType[table] = entry
+	}
+	return toSplit, byType, order
 }
 
 func readEmbeddingStateRow(ctx context.Context, c *sql.Conn, key string) (string, string, bool) {
