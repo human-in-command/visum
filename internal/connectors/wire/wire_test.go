@@ -116,3 +116,21 @@ func TestIdempotencyKey(t *testing.T) {
 		t.Fatalf("long key not cut: %d", len(got))
 	}
 }
+
+func TestUnknownChatThreshold(t *testing.T) {
+	cases := []struct {
+		name           string
+		cursors, reads []string
+		want           string
+	}{
+		{"an hour before the latest cursor", []string{"2026-01-15T09:10:00Z", "2026-01-15T08:00:00Z", ""}, []string{"2026-01-16T00:00:00Z"}, "2026-01-15T08:10:00Z"},
+		{"a day before the latest message without cursor", nil, []string{"2026-01-15T07:00:00Z", "2026-01-15T08:30:00Z"}, "2026-01-14T08:30:00Z"},
+		{"nothing known keeps everything", []string{""}, nil, ""},
+		{"an unreadable pivot keeps everything", []string{"not a date"}, nil, ""},
+	}
+	for _, tc := range cases {
+		if got := UnknownChatThreshold(tc.cursors, tc.reads); got != tc.want {
+			t.Fatalf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}

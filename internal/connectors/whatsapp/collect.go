@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
@@ -134,29 +133,15 @@ func copyChatCursorsWithPrefix(prev map[string]chatCursor) map[string]chatCursor
 }
 
 func unknownChatThreshold(prev map[string]chatCursor, readMsgs []core.SourceMessage) string {
-	pivot := ""
-	delta := time.Hour
+	cursorTimes := make([]string, 0, len(prev))
 	for _, cur := range prev {
-		if cur.TS > pivot {
-			pivot = cur.TS
-		}
+		cursorTimes = append(cursorTimes, cur.TS)
 	}
-	if pivot == "" {
-		delta = 24 * time.Hour
-		for _, msg := range readMsgs {
-			if msg.ReceivedAt > pivot {
-				pivot = msg.ReceivedAt
-			}
-		}
+	messageTimes := make([]string, 0, len(readMsgs))
+	for _, msg := range readMsgs {
+		messageTimes = append(messageTimes, msg.ReceivedAt)
 	}
-	if pivot == "" {
-		return ""
-	}
-	t, err := core.ParseUTC(pivot)
-	if err != nil {
-		return ""
-	}
-	return core.ToUTCISO(t.Add(-delta))
+	return wire.UnknownChatThreshold(cursorTimes, messageTimes)
 }
 
 func filterCollectedMessages(

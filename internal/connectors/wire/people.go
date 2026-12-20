@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"maps"
 	"regexp"
+	"time"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -80,4 +81,34 @@ func IdempotencyKey(preflightID, targetRef string, allowColon bool) string {
 		return cleaned[:255]
 	}
 	return cleaned
+}
+
+// UnknownChatThreshold is since when the messages of a chat discovered after the first pass are kept: one hour before
+// the latest instant of the known chat cursors; without any, one day before the latest message read from this chat.
+// "" keeps everything.
+func UnknownChatThreshold(cursorTimes, messageTimes []string) string {
+	delta := time.Hour
+	pivot := latest(cursorTimes)
+	if pivot == "" {
+		delta = 24 * time.Hour
+		pivot = latest(messageTimes)
+	}
+	if pivot == "" {
+		return ""
+	}
+	t, err := core.ParseUTC(pivot)
+	if err != nil {
+		return ""
+	}
+	return core.ToUTCISO(t.Add(-delta))
+}
+
+func latest(instants []string) string {
+	best := ""
+	for _, at := range instants {
+		if at > best {
+			best = at
+		}
+	}
+	return best
 }
