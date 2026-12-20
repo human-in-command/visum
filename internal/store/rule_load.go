@@ -60,6 +60,7 @@ type loadedRule struct {
 	ticket           *string
 	category         *string
 	statedAt         string
+	axisOrder        []string // the axes in the order their first target row appears, as Python's dict keeps them
 }
 
 // loadRulesOnConn is `charger`: every rule oldest first, targets and names filled.
@@ -135,6 +136,9 @@ func loadedRuleFromRow(row map[string]any) (loadedRule, error) {
 func appendRuleTarget(entry *loadedRule, target map[string]any) {
 	rule := &entry.rule
 	addName := func(axis, name string) {
+		if _, seen := rule.Names[axis]; !seen {
+			entry.axisOrder = append(entry.axisOrder, axis)
+		}
 		rule.Names[axis] = append(rule.Names[axis], name)
 	}
 	if value, ok := mapInt(target, "canal_id"); ok {
@@ -252,6 +256,7 @@ type RuleLine struct {
 	ToSort       bool                `json:"to_sort,omitempty"`
 	Moments      []string            `json:"moments,omitempty"`
 	Targets      map[string][]string `json:"targets,omitempty"`
+	TargetOrder  []string            `json:"-"` // the axes of Targets in the order of the stored target rows, as Python's dict keeps them
 	Approval     *string             `json:"approval,omitempty"`
 	Citation     *string             `json:"citation,omitempty"`
 	Rank         *int64              `json:"rank,omitempty"`
@@ -280,6 +285,9 @@ func ruleLineOf(entry loadedRule, loc *time.Location, tr *core.Translator, histo
 		line.Targets = make(map[string][]string, len(rule.Names))
 		for axis, names := range rule.Names {
 			line.Targets[ruleTargetAxisEnglish(axis)] = names
+		}
+		for _, axis := range entry.axisOrder {
+			line.TargetOrder = append(line.TargetOrder, ruleTargetAxisEnglish(axis))
 		}
 	}
 	if label := ruleApprovalLabel(entry, tr); label != nil {

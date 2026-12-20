@@ -124,7 +124,7 @@ func (b *ingestBatch) handleMeetingInviteDedup(ctx context.Context, c *sql.Conn,
 		if err != nil {
 			return false, err
 		}
-		existing, err := b.agendaDedupCandidates(ctx, c)
+		existing, err := b.dedupCandidates(ctx, c, "agenda")
 		if err != nil {
 			return false, err
 		}
@@ -337,9 +337,16 @@ func appendUniqueEventID(out []core.EventIdentifier, seen map[core.EventIdentifi
 	return append(out, id)
 }
 
-func (b *ingestBatch) agendaDedupCandidates(ctx context.Context, c *sql.Conn) ([]core.EventDedupCandidate, error) {
+func (b *ingestBatch) dedupCandidates(ctx context.Context, c *sql.Conn,
+	kind string) ([]core.EventDedupCandidate, error) {
+	source := b.meetingAgenda
+	channelType := core.ChannelAgenda
+	if kind == "mails" {
+		source = b.meetingMails
+		channelType = core.ChannelMail
+	}
 	byID := map[int64]*core.EventDedupCandidate{}
-	for _, cand := range b.meetingAgenda {
+	for _, cand := range source {
 		cp := cand
 		cp.Identifiers = append([]core.EventIdentifier(nil), cand.Identifiers...)
 		byID[cand.MessageID] = &cp
@@ -348,13 +355,13 @@ func (b *ingestBatch) agendaDedupCandidates(ctx context.Context, c *sql.Conn) ([
 		"SELECT l.objet_id AS message_id, l.type AS type_lien, l.valeur, m.recu_le "+
 			"FROM lien l JOIN message m ON m.id=l.objet_id JOIN canal c ON c.id=m.canal_id "+
 			"WHERE l.objet_table='message' AND l.systeme=? AND l.type IN ('ical_uid','event_id') "+
-			"AND c.systeme=? AND c.type='agenda' AND (c.compte_id IS ?) AND (c.espace_id IS ?) "+
+			"AND c.systeme=? AND c.type=? AND (c.compte_id IS ?) AND (c.espace_id IS ?) "+
 			"AND m.statut <> 'ignore' AND m.de_titulaire = 0",
-		b.system, b.system, int64PtrOrNil(b.accountID), int64PtrOrNil(b.spaceID))
+		b.system, b.system, channelType, int64PtrOrNil(b.accountID), int64PtrOrNil(b.spaceID))
 	if err != nil {
 		return nil, err
 	}
-	paired, err := b.loadAgendaDedupPaired(ctx, c, len(rows) > 0)
+	paired, err := b.loadAgendaDedupPaired(ctx, c, len(rows) > 0, kind == "agenda")
 	if err != nil {
 		return nil, err
 	}
@@ -371,7 +378,8 @@ func (b *ingestBatch) agendaDedupCandidates(ctx context.Context, c *sql.Conn) ([
 	return out, nil
 }
 
-func (b *ingestBatch) loadAgendaDedupPaired(ctx context.Context, c *sql.Conn, needed bool) (map[int64]bool, error) {
+func (b *ingestBatch) loadAgendaDedupPaired(ctx context.Context, c *sql.Conn,
+	needed, includeTargetID bool) (map[int64]bool, error) {
 	paired := map[int64]bool{}
 	if !needed {
 		return paired, nil
@@ -384,8 +392,10 @@ func (b *ingestBatch) loadAgendaDedupPaired(ctx context.Context, c *sql.Conn, ne
 	}
 	for _, r := range dedupRows {
 		paired[mustInt(r, "objet_id")] = true
-		if target, err := strconv.ParseInt(rowString(r, "valeur"), 10, 64); err == nil {
-			paired[target] = true
+		if includeTargetID {
+			if target, err := strconv.ParseInt(rowString(r, "valeur"), 10, 64); err == nil {
+				paired[target] = true
+			}
 		}
 	}
 	return paired, nil
