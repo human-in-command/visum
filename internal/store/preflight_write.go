@@ -25,6 +25,13 @@ type PreflightFacts struct {
 	Mode          string
 	Context       string
 	ChannelType   string
+	CreatedAt     string
+	ChannelID     *int64
+	MessageID     *int64 // the message a reply answers
+	TopicID       *int64
+	Recipients    string // the stored JSON list
+	SeenMessages  string // the stored JSON list of the references already shown, "" when none
+	ToReconfirm   bool
 }
 
 // PreflightFactsOf reads one pre-flight by its reference (`charger`). An unreadable or absent reference is
@@ -47,7 +54,12 @@ func (d *DB) PreflightFactsOf(ctx context.Context, reference string) (PreflightF
 			ID: mustInt(row, "id"), State: rowString(row, "etat"), ExpiresAt: rowString(row, "expire_le"),
 			Action: rowString(row, "action"), Commitment: rowString(row, "engagement"),
 			MailOperation: rowString(row, "mail_operation"), Mode: rowString(row, "mode"), Context: rowString(row, "contexte"),
+			CreatedAt: rowString(row, "cree_le"), ChannelID: intPtr(row, "canal_id"), MessageID: intPtr(row, "message_id"),
+			TopicID: intPtr(row, "sujet_id"), Recipients: rowString(row, "destinataires"),
+			SeenMessages: rowString(row, "messages_vus"),
 		}
+		reconfirm, _ := mapInt(row, "a_reconfirmer")
+		facts.ToReconfirm = reconfirm != 0
 		if channelID, ok := mapInt(row, "canal_id"); ok {
 			channel, err := oneRow(ctx, c, "SELECT type FROM canal WHERE id=?", channelID)
 			if err != nil {
