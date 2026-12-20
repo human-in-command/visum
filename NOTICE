@@ -15,24 +15,38 @@ Core Runtime
 The Python core CLI uses only the Python 3.12+ standard library and
 SQLite. It bundles no third-party runtime packages.
 
-The Go implementation embeds the locale catalogues and uses the
-pure-Go SQLite driver modernc.org/sqlite (BSD-3-Clause), so its binary
-stays static with CGO_ENABLED=0 and bundles that driver.
+The Go implementation embeds the locale catalogues and uses:
+
+- modernc.org/sqlite (BSD-3-Clause) — pure-Go SQLite driver
+- github.com/ebitengine/purego (Apache-2.0) — CGO-free dynamic library
+  loading (`dlopen` / `LoadLibrary`) for optional local ONNX Runtime
+  inference
+
+Both dependencies are compatible with AGPL-3.0-or-later and keep the
+`visum` binary built with CGO_ENABLED=0.
 
 ------------------------------------------------------------------------
 Optional Local Semantic Search Components (not bundled)
 ------------------------------------------------------------------------
 
 When the user explicitly installs the optional local semantic search
-environment (`visum search install` or `pip install .[search]`),
-the following third-party packages and model files are downloaded into
-the user's local data directory (verified by pinned SHA-256 checksums):
+environment (`visum search install`), the following third-party
+components and model files are downloaded into the user's local data
+directory (verified by pinned SHA-256 checksums, zero Python runtime):
+
+- Microsoft ONNX Runtime shared library (`libonnxruntime.so` /
+  `libonnxruntime.dylib` / `onnxruntime.dll`, MIT) —
+  https://github.com/microsoft/onnxruntime
+- intfloat/multilingual-e5-small (MIT) — base model
+- sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 (Apache-2.0) — base model
+
+Legacy Python reference optional extras (`pip install .[search]`, kept
+only while the Python reference remains in the repository during the Go
+migration):
 
 - numpy (BSD-3-Clause) — https://numpy.org/
 - onnxruntime (MIT) — https://onnxruntime.ai/
 - tokenizers (Apache-2.0) — https://github.com/huggingface/tokenizers
-- intfloat/multilingual-e5-small (MIT) — base model
-- sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 (Apache-2.0) — base model
 
 Note: The ONNX conversion repositories downloaded for local inference do
 not always publish explicit license metadata in their repository cards;

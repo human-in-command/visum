@@ -9,6 +9,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -140,4 +141,42 @@ func (d *DB) LearningReset(ctx context.Context, key, by string) (LearningResetRe
 		return nil
 	})
 	return out, err
+}
+
+// LearningMarkDone closes a learning pass (`cmd_marquer_fait`): updates the `dernier_entretien`
+// cursor, journals the maintenance pass, and puts selected signals in cooldown when requested.
+func (d *DB) LearningMarkDone(ctx context.Context, now, until, reason, by string,
+	noCooldown bool, cooldownDays int64, signals []core.LearningSignal) ([]string, error) {
+	inCooldown := []string{}
+	err := d.tx(ctx, func(c *sql.Conn) error {
+		if _, err := c.ExecContext(ctx,
+			"INSERT INTO curseur (systeme, compte_id, cle, valeur, maj_le) VALUES ('apprentissage', 0, 'dernier_entretien', ?, ?) "+
+				"ON CONFLICT(systeme, compte_id, cle) DO UPDATE SET valeur=excluded.valeur, maj_le=excluded.maj_le",
+			now, now); err != nil {
+			return fmt.Errorf("write the learning maintenance cursor: %w", err)
+		}
+		if err := d.historizeOnConn(ctx, c, "curseur", 0, "apprentissage_entretien", nil, now, by, 0); err != nil {
+			return err
+		}
+		if noCooldown || cooldownDays <= 0 {
+			return nil
+		}
+		for _, sig := range signals {
+			if _, err := d.upsertLearningTrackingOnConn(ctx, c, LearningTrackingUpsert{
+				Key:      sig.Key,
+				Family:   sig.Family,
+				State:    core.LearningStateIssued,
+				Until:    &until,
+				Reason:   &reason,
+				IssuedAt: &now,
+				Now:      now,
+				By:       by,
+			}); err != nil {
+				return err
+			}
+			inCooldown = append(inCooldown, sig.Key)
+		}
+		return nil
+	})
+	return inCooldown, err
 }

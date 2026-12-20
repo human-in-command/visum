@@ -71,18 +71,18 @@ class TestInventory(unittest.TestCase):
         c = _entry(self.data, "reveil rythme poser")
         self.assertIsNotNone(c)
         self.assertEqual(c["nom_en"], "wakeup pace set")
-        self.assertFalse(c["go_native"], c["nom_en"])
+        self.assertTrue(c["go_native"], c["nom_en"])
 
     def test_known_native_objects_are_native(self):
         native_objects = inventory.go_native_objects()
         for objet in ("setting", "demo", "state", "wakeup", "welcome", "person", "backup",
-                      "report", "routing", "repo"):
+                      "connection", "report", "routing", "repo"):
             self.assertIn(objet, native_objects, objet)
 
     def test_known_delegated_objects_are_not_native(self):
         native_objects = inventory.go_native_objects()
         for objet in ("collect", "send", "note", "journal", "reading", "link", "attachment",
-                      "connection", "propose", "react", "watch"):
+                      "propose", "react", "watch"):
             self.assertNotIn(objet, native_objects, objet)
 
     def test_person_inventory_is_native_and_covered(self):

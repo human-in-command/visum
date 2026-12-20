@@ -1,0 +1,310 @@
+// The native `visum connection` command (ported from `cmd_connexion` of `assistant/services_connexion.py`
+// and `assistant/coffre.py`): manages `--settings` (reading KEY=VALUE lines on stdin without echo),
+// `--import-files` (migrating legacy `token.json` / `app.env` files into the SQLite vault), and
+// `--state` (offline token scopes, validity, expiry, and stored setting key names). Live OAuth
+// flows and live bridge/IMAP checks continue to delegate to Python until each adapter is ported.
+package main
+
+import (
+	"context"
+	"io"
+	"os"
+	"runtime"
+	"strings"
+
+	"github.com/human-in-command/visum/internal/connectors"
+	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/platform"
+	"github.com/human-in-command/visum/internal/store"
+)
+
+// readSettingsInput reads settings lines from stdin (overridden in unit tests).
+var readSettingsInput = func(prompt string, stderr io.Writer) (string, error) {
+	return platform.ReadSettingsInput(os.Stdin, prompt, stderr)
+}
+
+// connectionDecl declares the flags accepted by `visum connection`.
+func connectionDecl() verbDecl {
+	return verbDecl{
+		internal: "connexion", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{options: []optDecl{
+			{flag: "--state", dest: "etat", kind: optFlag},                                          //nolint:misspell // internal dest name, shared with Python
+			{flag: "--settings", dest: "reglages", kind: optFlag},                                   //nolint:misspell // internal dest name, shared with Python
+			{flag: "--import-files", dest: "importer_fichiers", kind: optFlag},                      //nolint:misspell // internal dest name, shared with Python
+			{flag: "--space", dest: "espace", kind: optText},                                        //nolint:misspell // internal dest name, shared with Python
+			{flag: "--category", dest: "categorie", kind: optChoice, choices: core.SpaceCategories}, //nolint:misspell // internal dest name, shared with Python
+			{flag: "--account", dest: "compte", kind: optText},                                      //nolint:misspell // internal dest name, shared with Python
+			{flag: "--tool", dest: "outil", kind: optText},                                          //nolint:misspell // internal dest name, shared with Python
+			{flag: "--connector", dest: "connecteur", kind: optText},                                //nolint:misspell // internal dest name, shared with Python
+		}},
+		native: connectionVerb,
+	}
+}
+
+// runConnection answers `connection` natively.
+func runConnection(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
+	return runBare(argv, req, prog0, stdout, stderr, connectionDecl())
+}
+
+// nonEmptyPtr returns a pointer to s when s is non-empty, nil otherwise.
+func nonEmptyPtr(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+// legacyImportWarnings formats import facts as CLI warnings (`coffre.texte_reprise`).
+func legacyImportWarnings(facts []store.ImportFact, tr *core.Translator) []string {
+	warnings := make([]string, 0, len(facts))
+	for _, fact := range facts {
+		if fact.Renamed != "" {
+			warnings = append(warnings, tr.T("msg.coffre.file_imported",
+				core.StringParam("fichier", fact.File),
+				core.StringParam("cible", fact.Renamed)))
+		} else {
+			warnings = append(warnings, tr.T("msg.coffre.file_imported_not_renamed",
+				core.StringParam("fichier", fact.File)))
+		}
+	}
+	return warnings
+}
+
+// autoImportDefaultDB imports legacy credential files when the opened database is the user's
+// default database (`cli.py` startup takeover).
+func autoImportDefaultDB(ctx context.Context, native nativeRead) ([]string, error) {
+	dbPath, err := native.db.DatabaseListPath(ctx)
+	if err != nil || dbPath == "" {
+		return nil, err
+	}
+	sys := core.GoSystem(runtime.GOOS)
+	defaultDB := core.DatabasePath(sys, environMap(), platform.HomeDir())
+	if !platform.SamePath(dbPath, defaultDB) {
+		return nil, nil
+	}
+	specs := core.LegacyCredentialFiles(sys, environMap(), platform.HomeDir(), native.conf, expandUser)
+	facts, err := store.NewVault(native.db, "").ImportLegacy(ctx, store.LegacyFilesFromSpecs(specs), nil)
+	if err != nil {
+		return nil, err
+	}
+	return legacyImportWarnings(facts, native.rt.tr), nil
+}
+
+// connectionVerb runs `visum connection` after argument parsing and DB opening.
+func connectionVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	ctx := context.Background()
+	tr := native.rt.tr
+	filter := core.AccountFilter{
+		Space:     v.text("espace"),
+		Category:  v.choice("categorie"), //nolint:misspell // internal dest name, shared with Python
+		Account:   v.text("compte"),
+		Tool:      v.text("outil"),
+		Connector: v.text("connecteur"), //nolint:misspell // internal dest name, shared with Python
+	}
+	target, err := core.ResolveConnectionTarget(native.conf, filter, tr)
+	if err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	isTrialVal, _, derr := native.db.Setting(ctx, demoMarkerKey)
+	if derr != nil {
+		return failUsage(native, internal, derr.Error(), wantJSON, stdout, stderr)
+	}
+	isTrial := isTrialVal == "1"
+
+	if v.flag("reglages") || v.flag("importer_fichiers") { //nolint:misspell // internal dest names, shared with Python
+		return connectionVaultWrite(ctx, native, v, internal, target, isTrial, wantJSON, stdout, stderr)
+	}
+	return connectionInspectOrDelegate(ctx, native, v, internal, target, isTrial, wantJSON, stdout, stderr)
+}
+
+// connectionVaultWrite handles `--import-files` and `--settings`.
+func connectionVaultWrite(ctx context.Context, native nativeRead, v *leafValues, internal string,
+	target core.ConnectionTarget, isTrial, wantJSON bool, stdout, stderr io.Writer) int {
+	tr := native.rt.tr
+	if isTrial {
+		return failUsage(native, internal, tr.T("msg.coffre.no_secrets_here"), wantJSON, stdout, stderr)
+	}
+	warnings, err := autoImportDefaultDB(ctx, native)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	dbPath, err := native.db.DatabaseListPath(ctx)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	if v.flag("importer_fichiers") {
+		specs := core.LegacyCredentialFiles(core.GoSystem(runtime.GOOS), environMap(), platform.HomeDir(), native.conf, expandUser)
+		facts, ierr := store.NewVault(native.db, "").ImportLegacy(ctx, store.LegacyFilesFromSpecs(specs), nil)
+		if ierr != nil {
+			return failUsage(native, internal, ierr.Error(), wantJSON, stdout, stderr)
+		}
+		items := make([]core.Value, len(facts))
+		for i, fact := range facts {
+			items[i] = objectOf(
+				fld("provider", core.StringValue(fact.Provider)),
+				fld("compte", core.StringValue(fact.Account)),
+				fld("nature", core.StringValue(fact.Nature)),
+				fld("fichier", core.StringValue(fact.File)),
+				fld("renomme_en", nullableTextValue(nonEmptyPtr(fact.Renamed))), //nolint:misspell // internal key, translated at the boundary
+			)
+		}
+		data := objectOf(
+			fld("repris", core.ListValue(items)),                    //nolint:misspell // internal key, translated at the boundary
+			fld("stockage", nullableTextValue(nonEmptyPtr(dbPath))), //nolint:misspell // internal key, translated at the boundary
+		)
+		return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
+	}
+
+	text, rerr := readSettingsInput(tr.T("msg.coffre.settings_prompt"), stderr)
+	if rerr != nil {
+		return failUsage(native, internal, rerr.Error(), wantJSON, stdout, stderr)
+	}
+	values, verr := core.ValidateAppSettings(target.Provider, text, tr)
+	if verr != nil {
+		return writeAppFailure(native, internal, verr, wantJSON, stdout, stderr)
+	}
+	vaultAccount := core.VaultAccountSlug(target.Account)
+	kept, merr := store.NewVault(native.db, vaultAccount).MergeApp(ctx, target.Provider, values)
+	if merr != nil {
+		return failUsage(native, internal, merr.Error(), wantJSON, stdout, stderr)
+	}
+	data := objectOf(
+		fld("provider", core.StringValue(target.Provider)),
+		fld("compte", nullableTextValue(nonEmptyPtr(vaultAccount))),
+		fld("reglages", stringListValue(kept)),                  //nolint:misspell // internal key, translated at the boundary
+		fld("stockage", nullableTextValue(nonEmptyPtr(dbPath))), //nolint:misspell // internal key, translated at the boundary
+	)
+	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
+}
+
+// connectionInspectOrDelegate handles `--state` natively for offline connectors and delegates live
+// OAuth/network flows to Python.
+func connectionInspectOrDelegate(ctx context.Context, native nativeRead, v *leafValues, internal string,
+	target core.ConnectionTarget, isTrial, wantJSON bool, stdout, stderr io.Writer) int {
+	tr := native.rt.tr
+	provider := target.Provider
+	if isTrial && target.HasFilter && provider != "demo" {
+		return writeAppFailure(native, internal, &core.AppError{
+			Code: "config_invalide",
+			Reason: tr.T("msg.registre.locked",
+				core.StringParam("connector", provider), core.StringParam("only", "demo")),
+		}, wantJSON, stdout, stderr)
+	}
+	if !core.IsBuiltInConnector(provider) {
+		if target.HasFilter || !strings.Contains(provider, ".") {
+			return writeAppFailure(native, internal, &core.AppError{
+				Code: "config_invalide",
+				Reason: tr.T("msg.registre.unknown_connector",
+					core.StringParam("connector", provider),
+					core.StringParam("known", strings.Join(core.BuiltInConnectors, ", "))),
+			}, wantJSON, stdout, stderr)
+		}
+		return handToPython(native, v, stdout, stderr)
+	}
+	if provider != "demo" && !v.flag("etat") { //nolint:misspell // internal dest name, shared with Python
+		return handToPython(native, v, stdout, stderr)
+	}
+	vaultAccount := core.VaultAccountSlug(target.Account)
+	checkURL := func(raw string) error {
+		_, err := connectors.CheckURL(raw, tr)
+		return err
+	}
+	res, err := native.db.ConnectionState(ctx, provider, vaultAccount,
+		native.conf.Opt("general", "default_country_code"), checkURL, native.now, tr, native.rt.loc)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	if res.Kind == "bridge_live" {
+		return handToPython(native, v, stdout, stderr)
+	}
+	var warnings []string
+	if !isTrial {
+		warnings, err = autoImportDefaultDB(ctx, native)
+		if err != nil {
+			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		}
+	}
+	return succeed(native, internal, renderConnectionState(res), warnings, wantJSON, stdout, stderr)
+}
+
+// renderConnectionState turns a ConnectionStateResult into the internal JSON value for Translate.
+func renderConnectionState(res *store.ConnectionStateResult) core.Value {
+	switch res.Kind {
+	case "demo":
+		return objectOf(
+			fld("valide", core.BoolValue(true)),
+			fld("connecteur", core.StringValue("demo")), //nolint:misspell // internal key, translated at the boundary
+			fld("droits", core.ListValue(nil)),
+			fld("manquants", core.ListValue(nil)),
+			fld("demo", core.BoolValue(true)),
+		)
+	case "m365":
+		return objectOf(
+			fld("valide", core.BoolValue(res.Valid)),
+			fld("expire_le", nullableTextValue(res.ExpiresAt)),
+			fld("scopes", stringListValue(res.Scopes)),
+			fld("erreur", nullableTextValue(res.Err)),
+			fld("reglages", stringListValue(res.Settings)), //nolint:misspell // internal key, translated at the boundary
+		)
+	case "gmail":
+		obj := core.NewOrderedObject(
+			fld("valide", core.BoolValue(res.Valid)),
+			fld("expire_le", nullableTextValue(res.ExpiresAt)),
+			fld("scopes", stringListValue(res.Scopes)),
+			fld("agenda_actif", core.BoolValue(res.AgendaEnabled)),
+			fld("erreur", nullableTextValue(res.Err)),
+		)
+		if res.Warning != "" {
+			obj.Set("avertissement", core.StringValue(res.Warning)) //nolint:misspell // internal key, translated at the boundary
+		}
+		obj.Set("envoi", core.StringValue(res.Send))
+		obj.Set("reglages", stringListValue(res.Settings)) //nolint:misspell // internal key, translated at the boundary
+		return core.ObjectValue(obj)
+	case "imap":
+		rights := core.NewOrderedObject(
+			fld("valide", core.BoolValue(res.Valid)),
+			fld("expire_le", core.NullValue()),
+			fld("scopes", stringListValue(res.Scopes)),
+			fld("erreur", nullableTextValue(res.Err)),
+		)
+		if res.Valid {
+			rights.Set("compte", core.StringValue(res.Account))
+			rights.Set("envoi", core.StringValue(res.Send))
+		}
+		return objectOf(
+			fld("connecte", core.BoolValue(res.Connected)),
+			fld("droits", core.ObjectValue(rights)),
+			fld("stockage", nullableTextValue(nonEmptyPtr(res.StoredIn))), //nolint:misspell // internal key, translated at the boundary
+			fld("reglages", stringListValue(res.Settings)),                //nolint:misspell // internal key, translated at the boundary
+		)
+	case "sms_gateway":
+		rights := core.NewOrderedObject(
+			fld("valide", core.BoolValue(res.Valid)),
+			fld("expire_le", core.NullValue()),
+			fld("scopes", stringListValue(res.Scopes)),
+			fld("erreur", nullableTextValue(res.Err)),
+		)
+		if res.Valid {
+			rights.Set("envoi", core.StringValue(res.Send))
+			rights.Set("telephone", nullableTextValue(nonEmptyPtr(res.Phone)))
+		}
+		return objectOf(
+			fld("connecte", core.BoolValue(res.Connected)),
+			fld("droits", core.ObjectValue(rights)),
+			fld("reglages", stringListValue(res.Settings)), //nolint:misspell // internal key, translated at the boundary
+		)
+	default:
+		rights := objectOf(
+			fld("valide", core.BoolValue(false)),
+			fld("expire_le", core.NullValue()),
+			fld("scopes", core.ListValue(nil)),
+			fld("erreur", nullableTextValue(res.Err)),
+		)
+		return objectOf(
+			fld("connecte", core.BoolValue(false)),
+			fld("droits", rights),
+			fld("erreur", nullableTextValue(res.Err)),
+			fld("reglages", stringListValue(res.Settings)), //nolint:misspell // internal key, translated at the boundary
+		)
+	}
+}
