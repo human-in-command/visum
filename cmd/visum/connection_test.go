@@ -153,12 +153,19 @@ func TestConnectionDemoAndDelegation(t *testing.T) {
 		t.Fatalf("demo locked connector: exit %d, stdout %s", code, stdout)
 	}
 
-	// Real DB live OAuth and `--help` delegate to Python.
+	// Real DB live OAuth delegates to Python; `--help` is native.
 	t.Setenv("ASSISTANT_DB", dbPath)
 	if _, _, code := call(t, "connection"); code != 42 {
 		t.Fatalf("live oauth must delegate, got exit %d", code)
 	}
-	if _, _, code := call(t, "connection", "--help"); code != 42 {
-		t.Fatalf("--help must delegate, got exit %d", code)
+	stdout, stderr, code := call(t, "connection", "--help")
+	if code != 0 || stderr != "" {
+		t.Fatalf("connection help: exit %d stderr %q", code, stderr)
+	}
+	if len(delegatedArgv) != 0 {
+		t.Fatalf("connection help must render natively, got %v", delegatedArgv)
+	}
+	if !strings.Contains(stdout, "usage: visum connection") || !strings.Contains(stdout, "--state") {
+		t.Fatalf("connection help: %s", stdout)
 	}
 }

@@ -1,0 +1,8277 @@
+{
+ "commands": {
+  "agenda": {
+   "description": {
+    "key": "grp.agenda"
+   },
+   "kind": "group",
+   "verbs": {
+    "block": {
+     "key": "grp.agenda bloc"
+    },
+    "blocks": {
+     "key": "cmd.agenda blocs"
+    },
+    "confirm": {
+     "key": "cmd.agenda confirmer"
+    },
+    "conflicts": {
+     "key": "cmd.agenda conflits"
+    },
+    "create": {
+     "key": "cmd.agenda creer"
+    },
+    "decision": {
+     "key": "cmd.agenda decision"
+    },
+    "decisions": {
+     "key": "cmd.agenda decisions"
+    },
+    "delete": {
+     "key": "cmd.agenda supprimer"
+    },
+    "list": {
+     "key": "cmd.agenda lister"
+    },
+    "meeting": {
+     "key": "cmd.agenda reunion"
+    },
+    "modify": {
+     "key": "cmd.agenda modifier"
+    },
+    "pending": {
+     "key": "cmd.agenda en-attente"
+    },
+    "reply": {
+     "key": "cmd.agenda repondre"
+    }
+   }
+  },
+  "agenda block": {
+   "description": {
+    "key": "grp.agenda bloc"
+   },
+   "kind": "group",
+   "verbs": {
+    "link": {
+     "key": "cmd.agenda bloc lier"
+    },
+    "propose-removal": {
+     "key": "cmd.agenda bloc proposer-retrait"
+    },
+    "remove": {
+     "key": "cmd.agenda bloc retirer"
+    }
+   }
+  },
+  "agenda block link": {
+   "description": {
+    "key": "cmd.agenda bloc lier"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--reason"
+     ],
+     "help": {
+      "key": "arg.raison"
+     },
+     "metavar": "REASON"
+    },
+    {
+     "flags": [
+      "--confirmed"
+     ],
+     "help": {
+      "key": "arg.confirme"
+     }
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.bloc"
+     },
+     "name": "block",
+     "required": true
+    },
+    {
+     "help": {
+      "key": "arg.invitation"
+     },
+     "name": "invitation",
+     "required": true
+    }
+   ]
+  },
+  "agenda block propose-removal": {
+   "description": {
+    "key": "cmd.agenda bloc proposer-retrait"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.bloc"
+     },
+     "name": "block",
+     "required": true
+    }
+   ]
+  },
+  "agenda block remove": {
+   "description": {
+    "key": "cmd.agenda bloc retirer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--preflight"
+     ],
+     "help": {
+      "key": "arg.preflight"
+     },
+     "metavar": "PREFLIGHT"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    },
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.bloc"
+     },
+     "name": "block",
+     "required": true
+    }
+   ]
+  },
+  "agenda blocks": {
+   "description": {
+    "key": "cmd.agenda blocs"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--all"
+     ],
+     "help": {
+      "key": "arg.toutes"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "agenda confirm": {
+   "description": {
+    "key": "cmd.agenda confirmer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--answer"
+     ],
+     "help": {
+      "key": "arg.reponse"
+     },
+     "metavar": "{accept,decline,tentative}"
+    },
+    {
+     "flags": [
+      "--comment"
+     ],
+     "help": {},
+     "metavar": "COMMENT"
+    },
+    {
+     "flags": [
+      "--no-reply-send"
+     ],
+     "help": {
+      "key": "arg.sans-envoyer-reponse"
+     }
+    },
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.agenda confirmer.sujet"
+     },
+     "metavar": "TOPIC"
+    },
+    {
+     "flags": [
+      "--start"
+     ],
+     "help": {
+      "key": "arg.debut"
+     },
+     "metavar": "START"
+    },
+    {
+     "flags": [
+      "--end"
+     ],
+     "help": {},
+     "metavar": "END"
+    },
+    {
+     "flags": [
+      "--body"
+     ],
+     "help": {
+      "key": "arg.corps"
+     },
+     "metavar": "BODY"
+    },
+    {
+     "flags": [
+      "--location"
+     ],
+     "help": {},
+     "metavar": "LOCATION"
+    },
+    {
+     "flags": [
+      "--shown-as"
+     ],
+     "help": {},
+     "metavar": "{free,attempt,busy,oof,workingElsewhere}"
+    },
+    {
+     "flags": [
+      "--private"
+     ],
+     "help": {
+      "key": "arg.prive"
+     }
+    },
+    {
+     "flags": [
+      "--day"
+     ],
+     "help": {
+      "key": "arg.journee"
+     },
+     "metavar": "DAY"
+    },
+    {
+     "flags": [
+      "--agenda"
+     ],
+     "help": {
+      "key": "arg.agenda"
+     },
+     "metavar": "AGENDA"
+    },
+    {
+     "flags": [
+      "--invitee"
+     ],
+     "help": {
+      "key": "arg.invite"
+     },
+     "metavar": "INVITEE"
+    },
+    {
+     "flags": [
+      "--optional"
+     ],
+     "help": {
+      "key": "arg.facultatif"
+     },
+     "metavar": "OPTIONAL"
+    },
+    {
+     "flags": [
+      "--no-teams"
+     ],
+     "help": {
+      "key": "arg.sans-teams"
+     }
+    },
+    {
+     "flags": [
+      "--seen"
+     ],
+     "help": {
+      "key": "arg.vu"
+     },
+     "metavar": "SEEN"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "reference",
+     "required": true
+    }
+   ]
+  },
+  "agenda conflicts": {
+   "description": {
+    "key": "cmd.agenda conflits"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--days"
+     ],
+     "help": {
+      "key": "arg.jours"
+     },
+     "metavar": "DAYS"
+    }
+   ],
+   "positionals": []
+  },
+  "agenda create": {
+   "description": {
+    "key": "cmd.agenda creer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.agenda creer.sujet"
+     },
+     "metavar": "TOPIC"
+    },
+    {
+     "flags": [
+      "--start"
+     ],
+     "help": {
+      "key": "arg.debut"
+     },
+     "metavar": "START"
+    },
+    {
+     "flags": [
+      "--end"
+     ],
+     "help": {},
+     "metavar": "END"
+    },
+    {
+     "flags": [
+      "--body"
+     ],
+     "help": {
+      "key": "arg.corps"
+     },
+     "metavar": "BODY"
+    },
+    {
+     "flags": [
+      "--location"
+     ],
+     "help": {},
+     "metavar": "LOCATION"
+    },
+    {
+     "flags": [
+      "--shown-as"
+     ],
+     "help": {},
+     "metavar": "{free,attempt,busy,oof,workingElsewhere}"
+    },
+    {
+     "flags": [
+      "--private"
+     ],
+     "help": {
+      "key": "arg.prive"
+     }
+    },
+    {
+     "flags": [
+      "--day"
+     ],
+     "help": {
+      "key": "arg.journee"
+     },
+     "metavar": "DAY"
+    },
+    {
+     "flags": [
+      "--agenda"
+     ],
+     "help": {
+      "key": "arg.agenda"
+     },
+     "metavar": "AGENDA"
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--category"
+     ],
+     "help": {
+      "key": "arg.categorie"
+     },
+     "metavar": "{personal,work,other}"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--tool"
+     ],
+     "help": {
+      "key": "arg.outil"
+     },
+     "metavar": "TOOL"
+    },
+    {
+     "flags": [
+      "--connector"
+     ],
+     "help": {
+      "key": "arg.connecteur"
+     },
+     "metavar": "CONNECTOR"
+    },
+    {
+     "flags": [
+      "--preflight"
+     ],
+     "help": {
+      "key": "arg.preflight"
+     },
+     "metavar": "PREFLIGHT"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    },
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "agenda decision": {
+   "description": {
+    "key": "cmd.agenda decision"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--decision"
+     ],
+     "help": {},
+     "metavar": "{attending,skip_without_reply,declining,delegating,to_decide,tentative,called_off}",
+     "required": true
+    },
+    {
+     "flags": [
+      "--reason"
+     ],
+     "help": {
+      "key": "arg.raison"
+     },
+     "metavar": "REASON"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    },
+    {
+     "flags": [
+      "--source"
+     ],
+     "help": {
+      "key": "arg.source"
+     },
+     "metavar": "{stated_by_owner,assistant}"
+    },
+    {
+     "flags": [
+      "--series"
+     ],
+     "help": {
+      "key": "arg.serie"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.evenement"
+     },
+     "name": "event",
+     "required": true
+    }
+   ]
+  },
+  "agenda decisions": {
+   "description": {
+    "key": "cmd.agenda decisions"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--event"
+     ],
+     "help": {
+      "key": "arg.evenement"
+     },
+     "metavar": "EVENT"
+    },
+    {
+     "flags": [
+      "--history"
+     ],
+     "help": {}
+    },
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.limite"
+     },
+     "metavar": "LIMIT"
+    }
+   ],
+   "positionals": []
+  },
+  "agenda delete": {
+   "description": {
+    "key": "cmd.agenda supprimer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--preflight"
+     ],
+     "help": {
+      "key": "arg.preflight"
+     },
+     "metavar": "PREFLIGHT"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    },
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.evenement"
+     },
+     "name": "event",
+     "required": true
+    }
+   ]
+  },
+  "agenda list": {
+   "description": {
+    "key": "cmd.agenda lister"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--days"
+     ],
+     "help": {
+      "key": "arg.agenda lister.jours"
+     },
+     "metavar": "DAYS"
+    },
+    {
+     "flags": [
+      "--from"
+     ],
+     "help": {
+      "key": "arg.du"
+     },
+     "metavar": "FROM"
+    },
+    {
+     "flags": [
+      "--to"
+     ],
+     "help": {
+      "key": "arg.au"
+     },
+     "metavar": "TO"
+    },
+    {
+     "flags": [
+      "--agenda"
+     ],
+     "help": {
+      "key": "arg.agenda lister.agenda"
+     },
+     "metavar": "AGENDA"
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--category"
+     ],
+     "help": {
+      "key": "arg.categorie"
+     },
+     "metavar": "{personal,work,other}"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--tool"
+     ],
+     "help": {
+      "key": "arg.outil"
+     },
+     "metavar": "TOOL"
+    },
+    {
+     "flags": [
+      "--connector"
+     ],
+     "help": {
+      "key": "arg.connecteur"
+     },
+     "metavar": "CONNECTOR"
+    },
+    {
+     "flags": [
+      "--conflicts"
+     ],
+     "help": {}
+    },
+    {
+     "flags": [
+      "--no-reply"
+     ],
+     "help": {}
+    },
+    {
+     "flags": [
+      "--read-source"
+     ],
+     "help": {
+      "key": "arg.lire-source"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "agenda meeting": {
+   "description": {
+    "key": "cmd.agenda reunion"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.agenda reunion.sujet"
+     },
+     "metavar": "TOPIC"
+    },
+    {
+     "flags": [
+      "--start"
+     ],
+     "help": {
+      "key": "arg.debut"
+     },
+     "metavar": "START"
+    },
+    {
+     "flags": [
+      "--end"
+     ],
+     "help": {},
+     "metavar": "END"
+    },
+    {
+     "flags": [
+      "--body"
+     ],
+     "help": {
+      "key": "arg.agenda reunion.corps"
+     },
+     "metavar": "BODY"
+    },
+    {
+     "flags": [
+      "--location"
+     ],
+     "help": {},
+     "metavar": "LOCATION"
+    },
+    {
+     "flags": [
+      "--shown-as"
+     ],
+     "help": {},
+     "metavar": "{free,attempt,busy,oof,workingElsewhere}"
+    },
+    {
+     "flags": [
+      "--agenda"
+     ],
+     "help": {
+      "key": "arg.agenda"
+     },
+     "metavar": "AGENDA"
+    },
+    {
+     "flags": [
+      "--invitee"
+     ],
+     "help": {
+      "key": "arg.invite"
+     },
+     "metavar": "INVITEE"
+    },
+    {
+     "flags": [
+      "--optional"
+     ],
+     "help": {
+      "key": "arg.facultatif"
+     },
+     "metavar": "OPTIONAL"
+    },
+    {
+     "flags": [
+      "--no-teams"
+     ],
+     "help": {
+      "key": "arg.sans-teams"
+     }
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--category"
+     ],
+     "help": {
+      "key": "arg.categorie"
+     },
+     "metavar": "{personal,work,other}"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--tool"
+     ],
+     "help": {
+      "key": "arg.outil"
+     },
+     "metavar": "TOOL"
+    },
+    {
+     "flags": [
+      "--connector"
+     ],
+     "help": {
+      "key": "arg.connecteur"
+     },
+     "metavar": "CONNECTOR"
+    },
+    {
+     "flags": [
+      "--preflight"
+     ],
+     "help": {
+      "key": "arg.preflight"
+     },
+     "metavar": "PREFLIGHT"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    },
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "agenda modify": {
+   "description": {
+    "key": "cmd.agenda modifier"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.agenda modifier.sujet"
+     },
+     "metavar": "TOPIC"
+    },
+    {
+     "flags": [
+      "--start"
+     ],
+     "help": {
+      "key": "arg.debut"
+     },
+     "metavar": "START"
+    },
+    {
+     "flags": [
+      "--end"
+     ],
+     "help": {},
+     "metavar": "END"
+    },
+    {
+     "flags": [
+      "--body"
+     ],
+     "help": {
+      "key": "arg.corps"
+     },
+     "metavar": "BODY"
+    },
+    {
+     "flags": [
+      "--location"
+     ],
+     "help": {},
+     "metavar": "LOCATION"
+    },
+    {
+     "flags": [
+      "--shown-as"
+     ],
+     "help": {},
+     "metavar": "{free,attempt,busy,oof,workingElsewhere}"
+    },
+    {
+     "flags": [
+      "--private"
+     ],
+     "help": {
+      "key": "arg.prive"
+     }
+    },
+    {
+     "flags": [
+      "--day"
+     ],
+     "help": {
+      "key": "arg.journee"
+     },
+     "metavar": "DAY"
+    },
+    {
+     "flags": [
+      "--agenda"
+     ],
+     "help": {
+      "key": "arg.agenda"
+     },
+     "metavar": "AGENDA"
+    },
+    {
+     "flags": [
+      "--preflight"
+     ],
+     "help": {
+      "key": "arg.preflight"
+     },
+     "metavar": "PREFLIGHT"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    },
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.evenement"
+     },
+     "name": "event",
+     "required": true
+    }
+   ]
+  },
+  "agenda pending": {
+   "description": {
+    "key": "cmd.agenda en-attente"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": []
+  },
+  "agenda reply": {
+   "description": {
+    "key": "cmd.agenda repondre"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--answer"
+     ],
+     "help": {
+      "key": "arg.reponse"
+     },
+     "metavar": "{accept,decline,tentative}",
+     "required": true
+    },
+    {
+     "flags": [
+      "--comment"
+     ],
+     "help": {},
+     "metavar": "COMMENT"
+    },
+    {
+     "flags": [
+      "--no-reply-send"
+     ],
+     "help": {
+      "key": "arg.sans-envoyer-reponse"
+     }
+    },
+    {
+     "flags": [
+      "--preflight"
+     ],
+     "help": {
+      "key": "arg.preflight"
+     },
+     "metavar": "PREFLIGHT"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    },
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.evenement"
+     },
+     "name": "event",
+     "required": true
+    }
+   ]
+  },
+  "approval": {
+   "description": {
+    "key": "grp.parole"
+   },
+   "kind": "group",
+   "verbs": {
+    "list": {
+     "key": "cmd.parole lister"
+    },
+    "verify": {
+     "key": "cmd.parole verifier"
+    }
+   }
+  },
+  "approval list": {
+   "description": {
+    "key": "cmd.parole lister"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--status"
+     ],
+     "help": {
+      "key": "arg.statut"
+     },
+     "metavar": "{verified,not_found,wrong_author,unverified}"
+    },
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.limite"
+     },
+     "metavar": "LIMIT"
+    }
+   ],
+   "positionals": []
+  },
+  "approval verify": {
+   "description": {
+    "key": "cmd.parole verifier"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {},
+     "name": "thread",
+     "required": true
+    },
+    {
+     "help": {},
+     "name": "msg",
+     "required": true
+    }
+   ]
+  },
+  "attachment": {
+   "description": {
+    "key": "grp.piece"
+   },
+   "kind": "group",
+   "verbs": {
+    "list": {
+     "key": "cmd.piece lister"
+    },
+    "read": {
+     "key": "cmd.piece lire"
+    }
+   }
+  },
+  "attachment list": {
+   "description": {
+    "key": "cmd.piece lister"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.piece lister.id"
+     },
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "attachment read": {
+   "description": {
+    "key": "cmd.piece lire"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "auto": {
+   "description": {
+    "key": "grp.auto"
+   },
+   "kind": "group",
+   "verbs": {
+    "resume": {
+     "key": "cmd.auto reprendre"
+    },
+    "state": {
+     "key": "cmd.auto etat"
+    },
+    "suspend": {
+     "key": "cmd.auto suspendre"
+    }
+   }
+  },
+  "auto resume": {
+   "description": {
+    "key": "cmd.auto reprendre"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL",
+     "required": true
+    }
+   ],
+   "positionals": []
+  },
+  "auto state": {
+   "description": {
+    "key": "cmd.auto etat"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": []
+  },
+  "auto suspend": {
+   "description": {
+    "key": "cmd.auto suspendre"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": []
+  },
+  "backup": {
+   "description": {
+    "key": "cmd.sauvegarder"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--dir"
+     ],
+     "help": {
+      "text": "default: the `sauvegardes/` folder next to the database"
+     },
+     "metavar": "DIR"
+    },
+    {
+     "flags": [
+      "--keep"
+     ],
+     "help": {
+      "key": "arg.sauvegarder.garder"
+     },
+     "metavar": "KEEP"
+    }
+   ],
+   "positionals": []
+  },
+  "brief": {
+   "description": {
+    "key": "cmd.brief"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--today"
+     ],
+     "help": {
+      "key": "arg.brief.aujourdhui"
+     }
+    },
+    {
+     "flags": [
+      "--meeting"
+     ],
+     "help": {
+      "key": "arg.brief.reunion"
+     },
+     "metavar": "MEETING"
+    },
+    {
+     "flags": [
+      "--about"
+     ],
+     "help": {
+      "key": "arg.brief.propos"
+     },
+     "metavar": "ABOUT",
+     "variadicValue": true
+    },
+    {
+     "flags": [
+      "--message"
+     ],
+     "help": {
+      "key": "arg.brief.message"
+     },
+     "metavar": "MESSAGE"
+    },
+    {
+     "flags": [
+      "--person"
+     ],
+     "help": {
+      "key": "arg.brief.personne"
+     },
+     "metavar": "PERSON"
+    },
+    {
+     "flags": [
+      "--conversation"
+     ],
+     "help": {
+      "key": "arg.brief.discussion"
+     },
+     "metavar": "CONVERSATION"
+    },
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.brief.sujet"
+     },
+     "metavar": "TOPIC"
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.brief.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--moment"
+     ],
+     "help": {
+      "key": "arg.brief.moment"
+     },
+     "metavar": "{message_received,writing,owner_card,closing,meeting,resuming,delegating,owner_word}"
+    }
+   ],
+   "positionals": []
+  },
+  "candidates": {
+   "description": {
+    "key": "cmd.candidats"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": []
+  },
+  "case": {
+   "description": {
+    "key": "grp.dossier"
+   },
+   "kind": "group",
+   "verbs": {
+    "link": {
+     "key": "cmd.dossier lier"
+    },
+    "list": {
+     "key": "cmd.dossier lister"
+    },
+    "open": {
+     "key": "cmd.dossier ouvrir"
+    },
+    "show": {
+     "key": "cmd.dossier voir"
+    },
+    "state": {
+     "key": "cmd.dossier etat"
+    },
+    "unlink": {
+     "key": "cmd.dossier delier"
+    }
+   }
+  },
+  "case link": {
+   "description": {
+    "key": "cmd.dossier lier"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--type"
+     ],
+     "help": {},
+     "metavar": "TYPE"
+    },
+    {
+     "flags": [
+      "--caption"
+     ],
+     "help": {},
+     "metavar": "CAPTION"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    },
+    {
+     "help": {
+      "key": "arg.dossier lier.systeme"
+     },
+     "name": "system",
+     "required": true
+    },
+    {
+     "help": {},
+     "name": "value",
+     "required": true
+    }
+   ]
+  },
+  "case list": {
+   "description": {
+    "key": "cmd.dossier lister"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--state"
+     ],
+     "help": {
+      "key": "arg.etat"
+     },
+     "metavar": "{open,waiting_owner,waiting_third_party,closed,abandoned}"
+    },
+    {
+     "flags": [
+      "--all"
+     ],
+     "help": {
+      "key": "arg.toutes"
+     }
+    },
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.limite"
+     },
+     "metavar": "LIMIT"
+    }
+   ],
+   "positionals": []
+  },
+  "case open": {
+   "description": {
+    "key": "cmd.dossier ouvrir"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.dossier ouvrir.sujet"
+     },
+     "metavar": "TOPIC"
+    },
+    {
+     "flags": [
+      "--deadline"
+     ],
+     "help": {
+      "key": "arg.dossier ouvrir.echeance"
+     },
+     "metavar": "DEADLINE"
+    },
+    {
+     "flags": [
+      "--person"
+     ],
+     "help": {
+      "key": "arg.dossier ouvrir.personne"
+     },
+     "metavar": "PERSON"
+    },
+    {
+     "flags": [
+      "--from-message"
+     ],
+     "help": {
+      "key": "arg.dossier ouvrir.depuis-message"
+     },
+     "metavar": "FROM_MESSAGE"
+    },
+    {
+     "flags": [
+      "--state"
+     ],
+     "help": {
+      "key": "arg.dossier ouvrir.etat"
+     },
+     "metavar": "{open,waiting_owner,waiting_third_party}"
+    },
+    {
+     "flags": [
+      "--never-retry"
+     ],
+     "help": {}
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "title",
+     "required": true
+    }
+   ]
+  },
+  "case show": {
+   "description": {
+    "key": "cmd.dossier voir"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "case state": {
+   "description": {
+    "key": "cmd.dossier etat"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--state"
+     ],
+     "help": {
+      "key": "arg.etat"
+     },
+     "metavar": "{open,waiting_owner,waiting_third_party,closed,abandoned}",
+     "required": true
+    },
+    {
+     "flags": [
+      "--reason"
+     ],
+     "help": {
+      "key": "arg.raison"
+     },
+     "metavar": "REASON"
+    },
+    {
+     "flags": [
+      "--deadline"
+     ],
+     "help": {
+      "key": "arg.dossier etat.echeance"
+     },
+     "metavar": "DEADLINE"
+    },
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "case unlink": {
+   "description": {
+    "key": "cmd.dossier delier"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL",
+     "required": true
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.dossier delier.id"
+     },
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "channel": {
+   "description": {
+    "key": "grp.canal"
+   },
+   "kind": "group",
+   "verbs": {
+    "attach-members": {
+     "key": "cmd.canal membres-rattacher"
+    },
+    "list": {
+     "key": "cmd.canal lister"
+    },
+    "make-reactive": {
+     "key": "cmd.canal reactif"
+    },
+    "reactive": {
+     "key": "cmd.canal reactifs"
+    },
+    "set": {
+     "key": "cmd.canal poser"
+    }
+   }
+  },
+  "channel attach-members": {
+   "description": {
+    "key": "cmd.canal membres-rattacher"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "channel list": {
+   "description": {
+    "key": "cmd.canal lister"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--type"
+     ],
+     "help": {},
+     "metavar": "{conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}"
+    },
+    {
+     "flags": [
+      "--search"
+     ],
+     "help": {
+      "key": "arg.canal lister.cherche"
+     },
+     "metavar": "SEARCH"
+    },
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.limite"
+     },
+     "metavar": "LIMIT"
+    }
+   ],
+   "positionals": []
+  },
+  "channel make-reactive": {
+   "description": {
+    "key": "cmd.canal reactif"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--minutes"
+     ],
+     "help": {
+      "key": "arg.canal reactif.minutes"
+     },
+     "metavar": "MINUTES"
+    },
+    {
+     "flags": [
+      "--remove"
+     ],
+     "help": {
+      "key": "arg.canal reactif.retirer"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.canal reactif.canal"
+     },
+     "name": "channel",
+     "required": true
+    }
+   ]
+  },
+  "channel reactive": {
+   "description": {
+    "key": "cmd.canal reactifs"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": []
+  },
+  "channel set": {
+   "description": {
+    "key": "cmd.canal poser"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--ref"
+     ],
+     "help": {},
+     "metavar": "REF",
+     "required": true
+    },
+    {
+     "flags": [
+      "--type"
+     ],
+     "help": {},
+     "metavar": "{conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}",
+     "required": true
+    },
+    {
+     "flags": [
+      "--title"
+     ],
+     "help": {},
+     "metavar": "TITLE"
+    },
+    {
+     "flags": [
+      "--system"
+     ],
+     "help": {
+      "key": "arg.canal poser.systeme"
+     },
+     "metavar": "SYSTEM"
+    }
+   ],
+   "positionals": []
+  },
+  "checkpoint": {
+   "description": {
+    "key": "grp.point"
+   },
+   "kind": "group",
+   "verbs": {
+    "close": {
+     "key": "cmd.point clore"
+    },
+    "list": {
+     "key": "cmd.point lister"
+    }
+   }
+  },
+  "checkpoint close": {
+   "description": {
+    "key": "cmd.point clore"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--checkpoint"
+     ],
+     "help": {},
+     "metavar": "HH:MM|current"
+    }
+   ],
+   "positionals": []
+  },
+  "checkpoint list": {
+   "description": {
+    "key": "cmd.point lister"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": []
+  },
+  "collect": {
+   "description": {
+    "key": "cmd.collecter"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--teams"
+     ],
+     "help": {
+      "key": "arg.collecter.teams"
+     }
+    },
+    {
+     "flags": [
+      "--shadow"
+     ],
+     "help": {
+      "key": "arg.collecter.ombre"
+     }
+    },
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    },
+    {
+     "flags": [
+      "--force"
+     ],
+     "help": {
+      "text": "run even outside active hours (working days 8am-8pm, local time)"
+     }
+    },
+    {
+     "flags": [
+      "--no-conversation"
+     ],
+     "help": {
+      "key": "arg.sans-conversation"
+     }
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--category"
+     ],
+     "help": {
+      "key": "arg.categorie"
+     },
+     "metavar": "{personal,work,other}"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--tool"
+     ],
+     "help": {
+      "key": "arg.outil"
+     },
+     "metavar": "TOOL"
+    },
+    {
+     "flags": [
+      "--connector"
+     ],
+     "help": {
+      "key": "arg.connecteur"
+     },
+     "metavar": "CONNECTOR"
+    }
+   ],
+   "positionals": []
+  },
+  "collection": {
+   "description": {
+    "key": "grp.collecte"
+   },
+   "kind": "group",
+   "verbs": {
+    "backfill-accounts": {
+     "key": "cmd.collecte comptes-reprendre"
+    },
+    "history": {
+     "key": "cmd.collecte historique"
+    },
+    "seed": {
+     "key": "cmd.collecte amorcer"
+    },
+    "state": {
+     "key": "cmd.collecte etat"
+    }
+   }
+  },
+  "collection backfill-accounts": {
+   "description": {
+    "key": "cmd.collecte comptes-reprendre"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    },
+    {
+     "flags": [
+      "--apply"
+     ],
+     "help": {
+      "key": "arg.collecte comptes-reprendre.appliquer"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "collection history": {
+   "description": {
+    "key": "cmd.collecte historique"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--days"
+     ],
+     "help": {
+      "key": "arg.collecte historique.jours"
+     },
+     "metavar": "DAYS"
+    },
+    {
+     "flags": [
+      "--until"
+     ],
+     "help": {
+      "key": "arg.collecte historique.jusqu-a"
+     },
+     "metavar": "UNTIL"
+    },
+    {
+     "flags": [
+      "--chat"
+     ],
+     "help": {
+      "key": "arg.chat"
+     },
+     "metavar": "CHAT"
+    },
+    {
+     "flags": [
+      "--person"
+     ],
+     "help": {
+      "key": "arg.collecte historique.personne"
+     },
+     "metavar": "PERSON"
+    },
+    {
+     "flags": [
+      "--all"
+     ],
+     "help": {
+      "key": "arg.toutes"
+     }
+    },
+    {
+     "flags": [
+      "--only"
+     ],
+     "help": {
+      "key": "arg.seulement"
+     },
+     "metavar": "{mails,chats}"
+    },
+    {
+     "flags": [
+      "--budget-seconds"
+     ],
+     "help": {
+      "key": "arg.budget-secondes"
+     },
+     "metavar": "BUDGET_SECONDS"
+    },
+    {
+     "flags": [
+      "--resume"
+     ],
+     "help": {
+      "key": "arg.collecte historique.reprendre"
+     }
+    },
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    },
+    {
+     "flags": [
+      "--pause"
+     ],
+     "help": {
+      "key": "arg.pause"
+     },
+     "metavar": "PAUSE"
+    },
+    {
+     "flags": [
+      "--progress"
+     ],
+     "help": {
+      "key": "arg.progression"
+     }
+    },
+    {
+     "flags": [
+      "--state"
+     ],
+     "help": {
+      "key": "arg.collecte historique.etat"
+     }
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--category"
+     ],
+     "help": {
+      "key": "arg.categorie"
+     },
+     "metavar": "{personal,work,other}"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--tool"
+     ],
+     "help": {
+      "key": "arg.outil"
+     },
+     "metavar": "TOOL"
+    },
+    {
+     "flags": [
+      "--connector"
+     ],
+     "help": {
+      "key": "arg.connecteur"
+     },
+     "metavar": "CONNECTOR"
+    }
+   ],
+   "positionals": []
+  },
+  "collection seed": {
+   "description": {
+    "key": "cmd.collecte amorcer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--category"
+     ],
+     "help": {
+      "key": "arg.categorie"
+     },
+     "metavar": "{personal,work,other}"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--tool"
+     ],
+     "help": {
+      "key": "arg.outil"
+     },
+     "metavar": "TOOL"
+    },
+    {
+     "flags": [
+      "--connector"
+     ],
+     "help": {
+      "key": "arg.connecteur"
+     },
+     "metavar": "CONNECTOR"
+    }
+   ],
+   "positionals": []
+  },
+  "collection state": {
+   "description": {
+    "key": "cmd.collecte etat"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--passes"
+     ],
+     "help": {
+      "key": "arg.passes"
+     },
+     "metavar": "PASSES"
+    }
+   ],
+   "positionals": []
+  },
+  "connection": {
+   "description": {
+    "key": "cmd.connexion"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--state"
+     ],
+     "help": {
+      "key": "arg.connexion.etat"
+     }
+    },
+    {
+     "flags": [
+      "--settings"
+     ],
+     "help": {
+      "text": "read KEY=VALUE lines on standard input (no echo on a terminal, empty line to finish) and store them in the database for the connector; an empty value removes a key"
+     }
+    },
+    {
+     "flags": [
+      "--import-files"
+     ],
+     "help": {
+      "text": "move the old token.json / app.env files into the opened database and rename them .migre (automatic on the default database)"
+     }
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--category"
+     ],
+     "help": {
+      "key": "arg.categorie"
+     },
+     "metavar": "{personal,work,other}"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--tool"
+     ],
+     "help": {
+      "key": "arg.outil"
+     },
+     "metavar": "TOOL"
+    },
+    {
+     "flags": [
+      "--connector"
+     ],
+     "help": {
+      "key": "arg.connecteur"
+     },
+     "metavar": "CONNECTOR"
+    }
+   ],
+   "positionals": []
+  },
+  "context": {
+   "description": {
+    "key": "grp.contexte"
+   },
+   "kind": "group",
+   "verbs": {
+    "case": {
+     "key": "cmd.contexte dossier"
+    },
+    "message": {
+     "key": "cmd.contexte message"
+    },
+    "person": {
+     "key": "cmd.contexte personne"
+    }
+   }
+  },
+  "context case": {
+   "description": {
+    "key": "cmd.contexte dossier"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "context message": {
+   "description": {
+    "key": "cmd.contexte message"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "context person": {
+   "description": {
+    "key": "cmd.contexte personne"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.contexte personne.id"
+     },
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "delivery": {
+   "description": {
+    "key": "grp.envoi"
+   },
+   "kind": "group",
+   "verbs": {
+    "resolve": {
+     "key": "cmd.envoi resoudre"
+    },
+    "uncertain": {
+     "key": "cmd.envoi incertains"
+    }
+   }
+  },
+  "delivery resolve": {
+   "description": {
+    "key": "cmd.envoi resoudre"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--outcome"
+     ],
+     "help": {},
+     "metavar": "{sent,not_sent}",
+     "required": true
+    },
+    {
+     "flags": [
+      "--message-ref"
+     ],
+     "help": {},
+     "metavar": "MESSAGE_REF"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "delivery uncertain": {
+   "description": {
+    "key": "cmd.envoi incertains"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": []
+  },
+  "demo": {
+   "description": {
+    "key": "cmd.demo"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--dir"
+     ],
+     "help": {
+      "text": "folder for demo.db (default: ./visum-demo)"
+     },
+     "metavar": "DIR"
+    },
+    {
+     "flags": [
+      "--force"
+     ],
+     "help": {
+      "text": "recreate an existing trial database"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "exchanges": {
+   "description": {
+    "key": "cmd.echanges"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--person"
+     ],
+     "help": {
+      "key": "arg.personne"
+     },
+     "metavar": "PERSON",
+     "required": true
+    },
+    {
+     "flags": [
+      "--n"
+     ],
+     "help": {
+      "key": "arg.echanges.n"
+     },
+     "metavar": "N"
+    },
+    {
+     "flags": [
+      "--since"
+     ],
+     "help": {
+      "key": "arg.echanges.depuis"
+     },
+     "metavar": "SINCE"
+    },
+    {
+     "flags": [
+      "--channel"
+     ],
+     "help": {
+      "key": "arg.echanges.canal"
+     },
+     "metavar": "CHANNEL"
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--category"
+     ],
+     "help": {
+      "key": "arg.categorie"
+     },
+     "metavar": "{personal,work,other}"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--tool"
+     ],
+     "help": {
+      "key": "arg.outil"
+     },
+     "metavar": "TOOL"
+    }
+   ],
+   "positionals": []
+  },
+  "follow": {
+   "description": {
+    "key": "grp.suivi"
+   },
+   "kind": "group",
+   "verbs": {
+    "list": {
+     "key": "cmd.suivi lister"
+    },
+    "remove": {
+     "key": "cmd.suivi retirer"
+    },
+    "set": {
+     "key": "cmd.suivi poser"
+    }
+   }
+  },
+  "follow list": {
+   "description": {
+    "key": "cmd.suivi lister"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--all"
+     ],
+     "help": {
+      "key": "arg.toutes"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "follow remove": {
+   "description": {
+    "key": "cmd.suivi retirer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL",
+     "required": true
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "follow set": {
+   "description": {
+    "key": "cmd.suivi poser"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--person"
+     ],
+     "help": {
+      "key": "arg.suivi poser.personne"
+     },
+     "metavar": "PERSON"
+    },
+    {
+     "flags": [
+      "--event-change"
+     ],
+     "help": {
+      "key": "arg.suivi poser.changement"
+     },
+     "metavar": "EVENT_CHANGE"
+    },
+    {
+     "flags": [
+      "--conversation"
+     ],
+     "help": {
+      "key": "arg.suivi poser.discussion"
+     },
+     "metavar": "CONVERSATION"
+    },
+    {
+     "flags": [
+      "--domain"
+     ],
+     "help": {
+      "key": "arg.suivi poser.domaine"
+     },
+     "metavar": "DOMAIN"
+    },
+    {
+     "flags": [
+      "--team"
+     ],
+     "help": {
+      "key": "arg.suivi poser.equipe"
+     },
+     "metavar": "TEAM"
+    },
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.suivi poser.sujet"
+     },
+     "metavar": "TOPIC"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.suivi poser.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--source-type"
+     ],
+     "help": {
+      "key": "arg.suivi poser.type-source"
+     },
+     "metavar": "SOURCE_TYPE"
+    },
+    {
+     "flags": [
+      "--level"
+     ],
+     "help": {
+      "key": "arg.suivi poser.niveau"
+     },
+     "metavar": "{urgent,follow,checkpoint,watch,mute}",
+     "required": true
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL",
+     "required": true
+    }
+   ],
+   "positionals": []
+  },
+  "group": {
+   "description": {
+    "key": "grp.groupe"
+   },
+   "kind": "group",
+   "verbs": {
+    "add": {
+     "key": "cmd.groupe ajouter"
+    },
+    "list": {
+     "key": "cmd.groupe lister"
+    },
+    "member": {
+     "key": "cmd.groupe membre"
+    },
+    "show": {
+     "key": "cmd.groupe voir"
+    }
+   }
+  },
+  "group add": {
+   "description": {
+    "key": "cmd.groupe ajouter"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--person"
+     ],
+     "help": {
+      "key": "arg.groupe ajouter.personne"
+     },
+     "metavar": "PERSON"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.groupe ajouter.nom"
+     },
+     "name": "name",
+     "required": true
+    }
+   ]
+  },
+  "group list": {
+   "description": {
+    "key": "cmd.groupe lister"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": []
+  },
+  "group member": {
+   "description": {
+    "key": "cmd.groupe membre"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--person"
+     ],
+     "help": {
+      "key": "arg.groupe membre.personne"
+     },
+     "metavar": "PERSON",
+     "required": true
+    },
+    {
+     "flags": [
+      "--remove"
+     ],
+     "help": {
+      "key": "arg.groupe membre.retirer"
+     }
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.groupe membre.parole"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.groupe membre.ref"
+     },
+     "name": "ref",
+     "required": true
+    }
+   ]
+  },
+  "group show": {
+   "description": {
+    "key": "cmd.groupe voir"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.groupe voir.ref"
+     },
+     "name": "ref",
+     "required": true
+    }
+   ]
+  },
+  "learning": {
+   "description": {
+    "key": "grp.apprentissage"
+   },
+   "kind": "group",
+   "verbs": {
+    "ignore": {
+     "key": "cmd.apprentissage ignorer"
+    },
+    "mark-done": {
+     "key": "cmd.apprentissage marquer-fait"
+    },
+    "postpone": {
+     "key": "cmd.apprentissage reporter"
+    },
+    "reset": {
+     "key": "cmd.apprentissage reinitialiser"
+    },
+    "signals": {
+     "key": "cmd.apprentissage signaux"
+    }
+   }
+  },
+  "learning ignore": {
+   "description": {
+    "key": "cmd.apprentissage ignorer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--reason"
+     ],
+     "help": {
+      "key": "arg.apprentissage ignorer.raison"
+     },
+     "metavar": "REASON"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.apprentissage ignorer.cle"
+     },
+     "name": "key",
+     "required": true
+    }
+   ]
+  },
+  "learning mark-done": {
+   "description": {
+    "key": "cmd.apprentissage marquer-fait"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--cooldown-days"
+     ],
+     "help": {
+      "key": "arg.apprentissage marquer-fait.jours-cooldown"
+     },
+     "metavar": "COOLDOWN_DAYS"
+    },
+    {
+     "flags": [
+      "--no-cooldown"
+     ],
+     "help": {
+      "key": "arg.apprentissage marquer-fait.sans-cooldown"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "learning postpone": {
+   "description": {
+    "key": "cmd.apprentissage reporter"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--days"
+     ],
+     "help": {
+      "key": "arg.apprentissage reporter.jours"
+     },
+     "metavar": "DAYS"
+    },
+    {
+     "flags": [
+      "--reason"
+     ],
+     "help": {
+      "key": "arg.apprentissage reporter.raison"
+     },
+     "metavar": "REASON"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.apprentissage reporter.cle"
+     },
+     "name": "key",
+     "required": true
+    }
+   ]
+  },
+  "learning reset": {
+   "description": {
+    "key": "cmd.apprentissage reinitialiser"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.apprentissage reinitialiser.cle"
+     },
+     "name": "key",
+     "required": true
+    }
+   ]
+  },
+  "learning signals": {
+   "description": {
+    "key": "cmd.apprentissage signaux"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.apprentissage signaux.limite"
+     },
+     "metavar": "LIMIT"
+    },
+    {
+     "flags": [
+      "--window"
+     ],
+     "help": {
+      "key": "arg.apprentissage signaux.fenetre"
+     },
+     "metavar": "WINDOW"
+    },
+    {
+     "flags": [
+      "--family"
+     ],
+     "help": {
+      "key": "arg.apprentissage signaux.famille"
+     },
+     "metavar": "{trust,card,style,topic,case,mandate,rule}"
+    },
+    {
+     "flags": [
+      "--all"
+     ],
+     "help": {
+      "key": "arg.toutes"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "link": {
+   "description": {
+    "text": "links between records: search"
+   },
+   "kind": "group",
+   "verbs": {
+    "search": {
+     "key": "cmd.lien chercher"
+    }
+   }
+  },
+  "link search": {
+   "description": {
+    "key": "cmd.lien chercher"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.lien chercher.systeme"
+     },
+     "name": "system",
+     "required": true
+    },
+    {
+     "help": {},
+     "name": "value",
+     "required": true
+    }
+   ]
+  },
+  "log": {
+   "description": {
+    "key": "grp.journal"
+   },
+   "kind": "group",
+   "verbs": {
+    "add": {
+     "key": "cmd.journal ajouter"
+    },
+    "list": {
+     "key": "cmd.journal lister"
+    }
+   }
+  },
+  "log add": {
+   "description": {
+    "key": "cmd.journal ajouter"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--type"
+     ],
+     "help": {},
+     "metavar": "{interaction,correction,lesson,operation,audit}"
+    },
+    {
+     "flags": [
+      "--text"
+     ],
+     "help": {
+      "key": "arg.texte"
+     },
+     "metavar": "TEXT"
+    },
+    {
+     "flags": [
+      "--person"
+     ],
+     "help": {
+      "key": "arg.personne"
+     },
+     "metavar": "PERSON"
+    },
+    {
+     "flags": [
+      "--case"
+     ],
+     "help": {
+      "key": "arg.dossier"
+     },
+     "metavar": "CASE"
+    },
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.sujet"
+     },
+     "metavar": "TOPIC"
+    },
+    {
+     "flags": [
+      "--message"
+     ],
+     "help": {
+      "key": "arg.message"
+     },
+     "metavar": "MESSAGE"
+    },
+    {
+     "flags": [
+      "--ticket"
+     ],
+     "help": {},
+     "metavar": "TICKET"
+    },
+    {
+     "flags": [
+      "--date"
+     ],
+     "help": {
+      "key": "arg.journal ajouter.le"
+     },
+     "metavar": "DATE"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "title",
+     "required": true
+    }
+   ]
+  },
+  "log list": {
+   "description": {
+    "key": "cmd.journal lister"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--person"
+     ],
+     "help": {
+      "key": "arg.personne"
+     },
+     "metavar": "PERSON"
+    },
+    {
+     "flags": [
+      "--case"
+     ],
+     "help": {
+      "key": "arg.dossier"
+     },
+     "metavar": "CASE"
+    },
+    {
+     "flags": [
+      "--type"
+     ],
+     "help": {},
+     "metavar": "{interaction,correction,lesson,operation,audit}"
+    },
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.limite"
+     },
+     "metavar": "LIMIT"
+    }
+   ],
+   "positionals": []
+  },
+  "mail": {
+   "description": {
+    "key": "grp.mail"
+   },
+   "kind": "group",
+   "verbs": {
+    "create": {
+     "key": "cmd.mail creer"
+    },
+    "dedupe": {
+     "key": "cmd.mail dedoublonner"
+    },
+    "forward": {
+     "key": "cmd.mail transferer"
+    },
+    "refetch-bodies": {
+     "key": "cmd.mail relire-corps"
+    },
+    "reply": {
+     "key": "cmd.mail repondre"
+    },
+    "search": {
+     "key": "cmd.mail chercher"
+    },
+    "thread": {
+     "key": "cmd.mail fil"
+    }
+   }
+  },
+  "mail create": {
+   "description": {
+    "key": "cmd.mail creer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--to"
+     ],
+     "help": {
+      "key": "arg.au"
+     },
+     "metavar": "TO"
+    },
+    {
+     "flags": [
+      "--cc"
+     ],
+     "help": {
+      "key": "arg.cc"
+     },
+     "metavar": "CC"
+    },
+    {
+     "flags": [
+      "--bcc"
+     ],
+     "help": {
+      "key": "arg.bcc"
+     },
+     "metavar": "BCC"
+    },
+    {
+     "flags": [
+      "--text"
+     ],
+     "help": {
+      "key": "arg.mail creer.texte"
+     },
+     "metavar": "TEXT"
+    },
+    {
+     "flags": [
+      "--file"
+     ],
+     "help": {
+      "key": "arg.fichier"
+     },
+     "metavar": "FILE"
+    },
+    {
+     "flags": [
+      "--subject"
+     ],
+     "help": {
+      "key": "arg.objet"
+     },
+     "metavar": "SUBJECT"
+    },
+    {
+     "flags": [
+      "--attach"
+     ],
+     "help": {
+      "key": "arg.joindre"
+     },
+     "metavar": "ATTACH"
+    },
+    {
+     "flags": [
+      "--inline"
+     ],
+     "help": {
+      "key": "arg.inline"
+     },
+     "metavar": "NAME=PATH"
+    },
+    {
+     "flags": [
+      "--preflight"
+     ],
+     "help": {
+      "key": "arg.preflight"
+     },
+     "metavar": "PREFLIGHT"
+    },
+    {
+     "flags": [
+      "--proposal"
+     ],
+     "help": {
+      "key": "arg.proposition"
+     },
+     "metavar": "PROPOSAL"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    },
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    },
+    {
+     "flags": [
+      "--draft"
+     ],
+     "help": {
+      "key": "arg.brouillon"
+     }
+    },
+    {
+     "flags": [
+      "--no-bridge"
+     ],
+     "help": {
+      "key": "arg.sans-pont"
+     }
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--category"
+     ],
+     "help": {
+      "key": "arg.categorie"
+     },
+     "metavar": "{personal,work,other}"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--tool"
+     ],
+     "help": {
+      "key": "arg.outil"
+     },
+     "metavar": "TOOL"
+    },
+    {
+     "flags": [
+      "--connector"
+     ],
+     "help": {
+      "key": "arg.connecteur"
+     },
+     "metavar": "CONNECTOR"
+    }
+   ],
+   "positionals": []
+  },
+  "mail dedupe": {
+   "description": {
+    "key": "cmd.mail dedoublonner"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--apply"
+     ],
+     "help": {
+      "key": "arg.appliquer"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "mail forward": {
+   "description": {
+    "key": "cmd.mail transferer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--message"
+     ],
+     "help": {
+      "key": "arg.mail transferer.message"
+     },
+     "metavar": "MESSAGE",
+     "required": true
+    },
+    {
+     "flags": [
+      "--to"
+     ],
+     "help": {
+      "key": "arg.au"
+     },
+     "metavar": "TO"
+    },
+    {
+     "flags": [
+      "--cc"
+     ],
+     "help": {
+      "key": "arg.cc"
+     },
+     "metavar": "CC"
+    },
+    {
+     "flags": [
+      "--bcc"
+     ],
+     "help": {
+      "key": "arg.bcc"
+     },
+     "metavar": "BCC"
+    },
+    {
+     "flags": [
+      "--text"
+     ],
+     "help": {
+      "key": "arg.mail transferer.texte"
+     },
+     "metavar": "TEXT"
+    },
+    {
+     "flags": [
+      "--file"
+     ],
+     "help": {
+      "key": "arg.fichier"
+     },
+     "metavar": "FILE"
+    },
+    {
+     "flags": [
+      "--subject"
+     ],
+     "help": {
+      "key": "arg.objet"
+     },
+     "metavar": "SUBJECT"
+    },
+    {
+     "flags": [
+      "--attach"
+     ],
+     "help": {
+      "key": "arg.joindre"
+     },
+     "metavar": "ATTACH"
+    },
+    {
+     "flags": [
+      "--inline"
+     ],
+     "help": {
+      "key": "arg.inline"
+     },
+     "metavar": "NAME=PATH"
+    },
+    {
+     "flags": [
+      "--preflight"
+     ],
+     "help": {
+      "key": "arg.preflight"
+     },
+     "metavar": "PREFLIGHT"
+    },
+    {
+     "flags": [
+      "--proposal"
+     ],
+     "help": {
+      "key": "arg.proposition"
+     },
+     "metavar": "PROPOSAL"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    },
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    },
+    {
+     "flags": [
+      "--draft"
+     ],
+     "help": {
+      "key": "arg.brouillon"
+     }
+    },
+    {
+     "flags": [
+      "--no-bridge"
+     ],
+     "help": {
+      "key": "arg.sans-pont"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "mail refetch-bodies": {
+   "description": {
+    "key": "cmd.mail relire-corps"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--since"
+     ],
+     "help": {
+      "key": "arg.mail relire-corps.depuis"
+     },
+     "metavar": "SINCE"
+    },
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.mail relire-corps.limite"
+     },
+     "metavar": "LIMIT"
+    },
+    {
+     "flags": [
+      "--apply"
+     ],
+     "help": {
+      "key": "arg.mail relire-corps.appliquer"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "mail reply": {
+   "description": {
+    "key": "cmd.mail repondre"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--message"
+     ],
+     "help": {
+      "key": "arg.mail repondre.message"
+     },
+     "metavar": "MESSAGE",
+     "required": true
+    },
+    {
+     "flags": [
+      "--to"
+     ],
+     "help": {
+      "key": "arg.au"
+     },
+     "metavar": "TO"
+    },
+    {
+     "flags": [
+      "--cc"
+     ],
+     "help": {
+      "key": "arg.cc"
+     },
+     "metavar": "CC"
+    },
+    {
+     "flags": [
+      "--bcc"
+     ],
+     "help": {
+      "key": "arg.bcc"
+     },
+     "metavar": "BCC"
+    },
+    {
+     "flags": [
+      "--text"
+     ],
+     "help": {
+      "key": "arg.mail repondre.texte"
+     },
+     "metavar": "TEXT"
+    },
+    {
+     "flags": [
+      "--file"
+     ],
+     "help": {
+      "key": "arg.fichier"
+     },
+     "metavar": "FILE"
+    },
+    {
+     "flags": [
+      "--subject"
+     ],
+     "help": {
+      "key": "arg.objet"
+     },
+     "metavar": "SUBJECT"
+    },
+    {
+     "flags": [
+      "--attach"
+     ],
+     "help": {
+      "key": "arg.joindre"
+     },
+     "metavar": "ATTACH"
+    },
+    {
+     "flags": [
+      "--inline"
+     ],
+     "help": {
+      "key": "arg.inline"
+     },
+     "metavar": "NAME=PATH"
+    },
+    {
+     "flags": [
+      "--preflight"
+     ],
+     "help": {
+      "key": "arg.preflight"
+     },
+     "metavar": "PREFLIGHT"
+    },
+    {
+     "flags": [
+      "--proposal"
+     ],
+     "help": {
+      "key": "arg.proposition"
+     },
+     "metavar": "PROPOSAL"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    },
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    },
+    {
+     "flags": [
+      "--draft"
+     ],
+     "help": {
+      "key": "arg.brouillon"
+     }
+    },
+    {
+     "flags": [
+      "--no-bridge"
+     ],
+     "help": {
+      "key": "arg.sans-pont"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "mail search": {
+   "description": {
+    "key": "cmd.mail chercher"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--max"
+     ],
+     "help": {},
+     "metavar": "MAX"
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--category"
+     ],
+     "help": {
+      "key": "arg.categorie"
+     },
+     "metavar": "{personal,work,other}"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--tool"
+     ],
+     "help": {
+      "key": "arg.outil"
+     },
+     "metavar": "TOOL"
+    },
+    {
+     "flags": [
+      "--connector"
+     ],
+     "help": {
+      "key": "arg.connecteur"
+     },
+     "metavar": "CONNECTOR"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.requete"
+     },
+     "name": "query",
+     "required": true
+    }
+   ]
+  },
+  "mail thread": {
+   "description": {
+    "key": "cmd.mail fil"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--message"
+     ],
+     "help": {
+      "key": "arg.mail fil.message"
+     },
+     "metavar": "MESSAGE",
+     "required": true
+    }
+   ],
+   "positionals": []
+  },
+  "mandate": {
+   "description": {
+    "key": "grp.mandat"
+   },
+   "kind": "group",
+   "verbs": {
+    "confirm": {
+     "key": "cmd.mandat confirmer"
+    },
+    "list": {
+     "key": "cmd.mandat lister"
+    },
+    "refuse": {
+     "key": "cmd.mandat refuser"
+    },
+    "review": {
+     "key": "cmd.mandat revoir"
+    },
+    "revoke": {
+     "key": "cmd.mandat revoquer"
+    },
+    "set": {
+     "key": "cmd.mandat poser"
+    },
+    "suggestions": {
+     "key": "cmd.mandat suggestions"
+    },
+    "topics": {
+     "key": "cmd.mandat sujets"
+    }
+   }
+  },
+  "mandate confirm": {
+   "description": {
+    "key": "cmd.mandat confirmer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL",
+     "required": true
+    },
+    {
+     "flags": [
+      "--reason"
+     ],
+     "help": {
+      "key": "arg.raison"
+     },
+     "metavar": "REASON"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "mandate list": {
+   "description": {
+    "key": "cmd.mandat lister"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--all"
+     ],
+     "help": {
+      "key": "arg.toutes"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "mandate refuse": {
+   "description": {
+    "key": "cmd.mandat refuser"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL",
+     "required": true
+    },
+    {
+     "flags": [
+      "--reason"
+     ],
+     "help": {
+      "key": "arg.raison"
+     },
+     "metavar": "REASON"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "mandate review": {
+   "description": {
+    "key": "cmd.mandat revoir"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL",
+     "required": true
+    },
+    {
+     "flags": [
+      "--remark"
+     ],
+     "help": {},
+     "metavar": "REMARK"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "mandate revoke": {
+   "description": {
+    "key": "cmd.mandat revoquer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL",
+     "required": true
+    },
+    {
+     "flags": [
+      "--reason"
+     ],
+     "help": {
+      "key": "arg.raison"
+     },
+     "metavar": "REASON"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "mandate set": {
+   "description": {
+    "key": "cmd.mandat poser"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--title"
+     ],
+     "help": {},
+     "metavar": "TITLE",
+     "required": true
+    },
+    {
+     "flags": [
+      "--text"
+     ],
+     "help": {
+      "key": "arg.texte"
+     },
+     "metavar": "TEXT"
+    },
+    {
+     "flags": [
+      "--channel"
+     ],
+     "help": {
+      "key": "arg.canal"
+     },
+     "metavar": "CHANNEL"
+    },
+    {
+     "flags": [
+      "--channel-type"
+     ],
+     "help": {
+      "key": "arg.canal-type"
+     },
+     "metavar": "{conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}"
+    },
+    {
+     "flags": [
+      "--person"
+     ],
+     "help": {
+      "key": "arg.personne"
+     },
+     "metavar": "PERSON"
+    },
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.sujet"
+     },
+     "metavar": "TOPIC"
+    },
+    {
+     "flags": [
+      "--group"
+     ],
+     "help": {
+      "key": "arg.groupe"
+     },
+     "metavar": "GROUP"
+    },
+    {
+     "flags": [
+      "--send"
+     ],
+     "help": {
+      "key": "arg.envoi"
+     },
+     "metavar": "{auto,proposal,never}"
+    },
+    {
+     "flags": [
+      "--mark"
+     ],
+     "help": {
+      "key": "arg.mandat poser.marque"
+     },
+     "metavar": "{marked,ninja}"
+    },
+    {
+     "flags": [
+      "--marked-text"
+     ],
+     "help": {},
+     "metavar": "MARKED_TEXT"
+    },
+    {
+     "flags": [
+      "--line"
+     ],
+     "help": {
+      "key": "arg.ligne"
+     },
+     "metavar": "LINE"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    },
+    {
+     "flags": [
+      "--commitment"
+     ],
+     "help": {
+      "key": "arg.mandat poser.engagement"
+     }
+    },
+    {
+     "flags": [
+      "--supervision"
+     ],
+     "help": {},
+     "metavar": "{report_each_time,report_at_checkpoint,none,per_phase}"
+    },
+    {
+     "flags": [
+      "--expires-at"
+     ],
+     "help": {
+      "key": "arg.expire-le"
+     },
+     "metavar": "EXPIRES_AT"
+    },
+    {
+     "flags": [
+      "--origin"
+     ],
+     "help": {},
+     "metavar": "{owner,suggested,assistant,import}"
+    },
+    {
+     "flags": [
+      "--justification"
+     ],
+     "help": {},
+     "metavar": "JUSTIFICATION"
+    },
+    {
+     "flags": [
+      "--ticket"
+     ],
+     "help": {},
+     "metavar": "TICKET"
+    }
+   ],
+   "positionals": []
+  },
+  "mandate suggestions": {
+   "description": {
+    "key": "cmd.mandat suggestions"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": []
+  },
+  "mandate topics": {
+   "description": {
+    "key": "cmd.mandat sujets"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.sujet"
+     },
+     "metavar": "TOPIC",
+     "required": true
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL",
+     "required": true
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "message": {
+   "description": {
+    "key": "grp.message"
+   },
+   "kind": "group",
+   "verbs": {
+    "backfill-bursts": {
+     "key": "cmd.message rafale-reprendre"
+    },
+    "confirm": {
+     "key": "cmd.message confirmer"
+    },
+    "qualify": {
+     "key": "cmd.message qualifier"
+    },
+    "refetch-source-class": {
+     "key": "cmd.message relire-classe-source"
+    },
+    "search": {
+     "key": "cmd.message chercher"
+    },
+    "sender": {
+     "key": "cmd.message emetteur"
+    },
+    "sender-backfill": {
+     "key": "cmd.message emetteur-reprendre"
+    },
+    "show": {
+     "key": "cmd.message voir"
+    }
+   }
+  },
+  "message backfill-bursts": {
+   "description": {
+    "key": "cmd.message rafale-reprendre"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    },
+    {
+     "flags": [
+      "--apply"
+     ],
+     "help": {
+      "key": "arg.message rafale-reprendre.appliquer"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "message confirm": {
+   "description": {
+    "key": "cmd.message confirmer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--outcome"
+     ],
+     "help": {
+      "key": "arg.message confirmer.issue"
+     },
+     "metavar": "{settled,to_reply}",
+     "required": true
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.message confirmer.discussion"
+     },
+     "name": "discussion",
+     "required": true
+    }
+   ]
+  },
+  "message qualify": {
+   "description": {
+    "key": "cmd.message qualifier"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--status"
+     ],
+     "help": {
+      "key": "arg.statut"
+     },
+     "metavar": "{new,to_read,to_reply,proposed,sent,closed,ignored}"
+    },
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.message qualifier.sujet"
+     },
+     "metavar": "TOPIC"
+    },
+    {
+     "flags": [
+      "--no-reply"
+     ],
+     "help": {
+      "key": "arg.message qualifier.sans-reponse"
+     }
+    },
+    {
+     "flags": [
+      "--case"
+     ],
+     "help": {
+      "key": "arg.message qualifier.dossier"
+     },
+     "metavar": "CASE"
+    },
+    {
+     "flags": [
+      "--retry"
+     ],
+     "help": {
+      "key": "arg.message qualifier.relance"
+     },
+     "metavar": "RETRY"
+    },
+    {
+     "flags": [
+      "--todo"
+     ],
+     "help": {
+      "key": "arg.message qualifier.a-faire"
+     },
+     "metavar": "TODO"
+    },
+    {
+     "flags": [
+      "--ticket"
+     ],
+     "help": {
+      "key": "arg.message qualifier.ticket"
+     },
+     "metavar": "TICKET"
+    },
+    {
+     "flags": [
+      "--reason"
+     ],
+     "help": {
+      "key": "arg.raison"
+     },
+     "metavar": "REASON"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.message qualifier.parole"
+     },
+     "metavar": "APPROVAL"
+    },
+    {
+     "flags": [
+      "--full-rules"
+     ],
+     "help": {
+      "key": "arg.message qualifier.full-rules"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "message refetch-source-class": {
+   "description": {
+    "key": "cmd.message relire-classe-source"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--since"
+     ],
+     "help": {
+      "key": "arg.message relire-classe-source.depuis"
+     },
+     "metavar": "SINCE"
+    },
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.message relire-classe-source.limite"
+     },
+     "metavar": "LIMIT"
+    },
+    {
+     "flags": [
+      "--apply"
+     ],
+     "help": {
+      "key": "arg.message relire-classe-source.appliquer"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "message search": {
+   "description": {
+    "key": "cmd.message chercher"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.limite"
+     },
+     "metavar": "LIMIT"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.texte"
+     },
+     "name": "text",
+     "required": true
+    }
+   ]
+  },
+  "message sender": {
+   "description": {
+    "key": "cmd.message emetteur"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--value"
+     ],
+     "help": {},
+     "metavar": "{owner,assistant,other_party}",
+     "required": true
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.message emetteur.parole"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "message sender-backfill": {
+   "description": {
+    "key": "cmd.message emetteur-reprendre"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "message show": {
+   "description": {
+    "key": "cmd.message voir"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--fresh"
+     ],
+     "help": {
+      "key": "arg.frais"
+     }
+    },
+    {
+     "flags": [
+      "--full"
+     ],
+     "help": {
+      "key": "arg.message voir.entier"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "mode": {
+   "description": {
+    "key": "grp.mode"
+   },
+   "kind": "group",
+   "verbs": {
+    "matrix": {
+     "key": "cmd.mode matrice"
+    },
+    "show": {
+     "key": "cmd.mode voir"
+    }
+   }
+  },
+  "mode matrix": {
+   "description": {
+    "key": "cmd.mode matrice"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": []
+  },
+  "mode show": {
+   "description": {
+    "key": "cmd.mode voir"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--channel"
+     ],
+     "help": {
+      "key": "arg.canal"
+     },
+     "metavar": "CHANNEL"
+    },
+    {
+     "flags": [
+      "--channel-type"
+     ],
+     "help": {
+      "key": "arg.canal-type"
+     },
+     "metavar": "{conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}"
+    },
+    {
+     "flags": [
+      "--person"
+     ],
+     "help": {
+      "key": "arg.personne"
+     },
+     "metavar": "PERSON"
+    },
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.sujet"
+     },
+     "metavar": "TOPIC"
+    }
+   ],
+   "positionals": []
+  },
+  "note": {
+   "description": {
+    "text": "free notes attached to records"
+   },
+   "kind": "group",
+   "verbs": {
+    "add": {
+     "key": "cmd.note ajouter"
+    },
+    "list": {
+     "key": "cmd.note lister"
+    },
+    "remove": {
+     "key": "cmd.note retirer"
+    }
+   }
+  },
+  "note add": {
+   "description": {
+    "key": "cmd.note ajouter"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--author"
+     ],
+     "help": {},
+     "metavar": "{assistant,owner}"
+    },
+    {
+     "flags": [
+      "--source"
+     ],
+     "help": {
+      "key": "arg.source"
+     },
+     "metavar": "SOURCE"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.note ajouter.sur"
+     },
+     "name": "on",
+     "required": true
+    },
+    {
+     "help": {
+      "key": "arg.texte"
+     },
+     "name": "text",
+     "required": true
+    }
+   ]
+  },
+  "note list": {
+   "description": {
+    "key": "cmd.note lister"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--on"
+     ],
+     "help": {
+      "key": "arg.note lister.sur"
+     },
+     "metavar": "ON"
+    },
+    {
+     "flags": [
+      "--all"
+     ],
+     "help": {
+      "key": "arg.toutes"
+     }
+    },
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.limite"
+     },
+     "metavar": "LIMIT"
+    }
+   ],
+   "positionals": []
+  },
+  "note remove": {
+   "description": {
+    "key": "cmd.note retirer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--reason"
+     ],
+     "help": {
+      "key": "arg.raison"
+     },
+     "metavar": "REASON"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "person": {
+   "description": {
+    "key": "grp.personne"
+   },
+   "kind": "group",
+   "verbs": {
+    "add": {
+     "key": "cmd.personne ajouter"
+    },
+    "alias": {
+     "key": "cmd.personne alias"
+    },
+    "distinct": {
+     "key": "cmd.personne distinguer"
+    },
+    "duplicates": {
+     "key": "cmd.personne doublons"
+    },
+    "fact": {
+     "key": "cmd.personne fait"
+    },
+    "identities": {
+     "key": "cmd.personne identites"
+    },
+    "identity-add": {
+     "key": "cmd.personne identite-ajouter"
+    },
+    "identity-confirm": {
+     "key": "cmd.personne identite-confirmer"
+    },
+    "identity-unlink": {
+     "key": "cmd.personne identite-retirer"
+    },
+    "inventory": {
+     "key": "cmd.personne inventaire"
+    },
+    "merge": {
+     "key": "cmd.personne fusionner"
+    },
+    "merge-preview": {
+     "key": "cmd.personne fusion-voir"
+    },
+    "nature": {
+     "key": "cmd.personne nature"
+    },
+    "search": {
+     "key": "cmd.personne chercher"
+    },
+    "show": {
+     "key": "cmd.personne voir"
+    },
+    "topic": {
+     "key": "cmd.personne sujet"
+    },
+    "trust": {
+     "key": "cmd.personne confiance"
+    }
+   }
+  },
+  "person add": {
+   "description": {
+    "key": "cmd.personne ajouter"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--slug"
+     ],
+     "help": {},
+     "metavar": "SLUG"
+    },
+    {
+     "flags": [
+      "--nature"
+     ],
+     "help": {},
+     "metavar": "{human,machine,list}"
+    },
+    {
+     "flags": [
+      "--category"
+     ],
+     "help": {
+      "key": "arg.categorie"
+     },
+     "metavar": "CATEGORY"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "name",
+     "required": true
+    }
+   ]
+  },
+  "person alias": {
+   "description": {
+    "key": "cmd.personne alias"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--origin"
+     ],
+     "help": {},
+     "metavar": "{dictated,directory,signature,owner_correction,import}"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "ref",
+     "required": true
+    },
+    {
+     "help": {},
+     "name": "alias",
+     "required": true
+    }
+   ]
+  },
+  "person distinct": {
+   "description": {
+    "key": "cmd.personne distinguer"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.personne distinguer.personne"
+     },
+     "name": "personne",
+     "required": true
+    },
+    {
+     "help": {
+      "key": "arg.personne distinguer.autre"
+     },
+     "name": "autre",
+     "required": true
+    }
+   ]
+  },
+  "person duplicates": {
+   "description": {
+    "key": "cmd.personne doublons"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.limite"
+     },
+     "metavar": "LIMIT"
+    }
+   ],
+   "positionals": []
+  },
+  "person fact": {
+   "description": {
+    "key": "cmd.personne fait"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--attribute"
+     ],
+     "help": {},
+     "metavar": "ATTRIBUTE",
+     "required": true
+    },
+    {
+     "flags": [
+      "--value"
+     ],
+     "help": {},
+     "metavar": "VALUE",
+     "required": true
+    },
+    {
+     "flags": [
+      "--source"
+     ],
+     "help": {
+      "key": "arg.source"
+     },
+     "metavar": "{stated_by_owner,reference_data,observed,inferred,assumed}",
+     "required": true
+    },
+    {
+     "flags": [
+      "--proof"
+     ],
+     "help": {},
+     "metavar": "PROOF"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "ref",
+     "required": true
+    }
+   ]
+  },
+  "person identities": {
+   "description": {
+    "key": "cmd.personne identites"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--by-name"
+     ],
+     "help": {
+      "key": "arg.personne identites.par-nom"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.personne identites.personne"
+     },
+     "name": "personne"
+    }
+   ]
+  },
+  "person identity-add": {
+   "description": {
+    "key": "cmd.personne identite-ajouter"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--phone"
+     ],
+     "help": {
+      "key": "arg.personne identite-ajouter.telephone"
+     },
+     "metavar": "PHONE",
+     "required": true
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.personne identite-ajouter.personne"
+     },
+     "name": "personne",
+     "required": true
+    }
+   ]
+  },
+  "person identity-confirm": {
+   "description": {
+    "key": "cmd.personne identite-confirmer"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.personne identite-confirmer.identite"
+     },
+     "name": "identity",
+     "required": true,
+     "variadic": true
+    }
+   ]
+  },
+  "person identity-unlink": {
+   "description": {
+    "key": "cmd.personne identite-retirer"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.personne identite-retirer.identite"
+     },
+     "name": "identity",
+     "required": true,
+     "variadic": true
+    }
+   ]
+  },
+  "person inventory": {
+   "description": {
+    "key": "cmd.personne inventaire"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--sort"
+     ],
+     "help": {},
+     "metavar": "{volume,recent,name}"
+    },
+    {
+     "flags": [
+      "--status"
+     ],
+     "help": {
+      "key": "arg.personne inventaire.statut"
+     },
+     "metavar": "{never_presented,no_profile,style_not_validated,no_mandate,to_qualify}"
+    },
+    {
+     "flags": [
+      "--min-messages"
+     ],
+     "help": {
+      "key": "arg.personne inventaire.min-messages"
+     },
+     "metavar": "MIN_MESSAGES"
+    },
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.personne inventaire.limite"
+     },
+     "metavar": "LIMIT"
+    },
+    {
+     "flags": [
+      "--brief"
+     ],
+     "help": {
+      "key": "arg.personne inventaire.resume"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "person merge": {
+   "description": {
+    "key": "cmd.personne fusionner"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    },
+    {
+     "flags": [
+      "--force-nature"
+     ],
+     "help": {
+      "key": "arg.personne fusionner.forcer-nature"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.personne fusionner.garde"
+     },
+     "name": "keep",
+     "required": true
+    },
+    {
+     "help": {
+      "key": "arg.personne fusionner.absorbe"
+     },
+     "name": "absorbed",
+     "required": true
+    }
+   ]
+  },
+  "person merge-preview": {
+   "description": {
+    "key": "cmd.personne fusion-voir"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--ids"
+     ],
+     "help": {
+      "key": "arg.personne fusion-voir.ids"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.personne fusion-voir.id"
+     },
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "person nature": {
+   "description": {
+    "key": "cmd.personne nature"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--nature"
+     ],
+     "help": {},
+     "metavar": "{human,machine,list}",
+     "required": true
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "ref",
+     "required": true
+    }
+   ]
+  },
+  "person search": {
+   "description": {
+    "key": "cmd.personne chercher"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.limite"
+     },
+     "metavar": "LIMIT"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.personne chercher.texte"
+     },
+     "name": "text",
+     "required": true
+    }
+   ]
+  },
+  "person show": {
+   "description": {
+    "key": "cmd.personne voir"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.personne voir.ref"
+     },
+     "name": "ref",
+     "required": true
+    }
+   ]
+  },
+  "person topic": {
+   "description": {
+    "key": "cmd.personne sujet"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--role"
+     ],
+     "help": {},
+     "metavar": "ROLE"
+    },
+    {
+     "flags": [
+      "--source"
+     ],
+     "help": {
+      "key": "arg.source"
+     },
+     "metavar": "{stated_by_owner,reference_data,observed,inferred,assumed}"
+    },
+    {
+     "flags": [
+      "--remove"
+     ],
+     "help": {
+      "key": "arg.retirer"
+     }
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "ref",
+     "required": true
+    },
+    {
+     "help": {
+      "key": "arg.personne sujet.sujet"
+     },
+     "name": "topic",
+     "required": true
+    }
+   ]
+  },
+  "person trust": {
+   "description": {
+    "key": "cmd.personne confiance"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--level"
+     ],
+     "help": {},
+     "metavar": "{to_qualify,medium,high}",
+     "required": true
+    },
+    {
+     "flags": [
+      "--reason"
+     ],
+     "help": {
+      "key": "arg.raison"
+     },
+     "metavar": "REASON",
+     "required": true
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "ref",
+     "required": true
+    }
+   ]
+  },
+  "phase": {
+   "description": {
+    "key": "grp.phase"
+   },
+   "kind": "group",
+   "verbs": {
+    "set": {
+     "key": "cmd.phase poser"
+    },
+    "show": {
+     "key": "cmd.phase voir"
+    }
+   }
+  },
+  "phase set": {
+   "description": {
+    "key": "cmd.phase poser"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL",
+     "required": true
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "{adoption,cruise}",
+     "required": true
+    }
+   ]
+  },
+  "phase show": {
+   "description": {
+    "key": "cmd.phase voir"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": []
+  },
+  "preflight": {
+   "description": {
+    "key": "grp.preflight"
+   },
+   "kind": "group",
+   "verbs": {
+    "cancel": {
+     "key": "cmd.preflight annuler"
+    },
+    "confirm": {
+     "key": "cmd.preflight confirmer"
+    },
+    "list": {
+     "key": "cmd.preflight lister"
+    },
+    "open": {
+     "key": "cmd.preflight ouvrir"
+    },
+    "show": {
+     "key": "cmd.preflight voir"
+    }
+   }
+  },
+  "preflight cancel": {
+   "description": {
+    "key": "cmd.preflight annuler"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {},
+     "name": "reference",
+     "required": true
+    }
+   ]
+  },
+  "preflight confirm": {
+   "description": {
+    "key": "cmd.preflight confirmer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--text"
+     ],
+     "help": {
+      "key": "arg.preflight confirmer.texte"
+     },
+     "metavar": "TEXT"
+    },
+    {
+     "flags": [
+      "--file"
+     ],
+     "help": {
+      "key": "arg.fichier"
+     },
+     "metavar": "FILE"
+    },
+    {
+     "flags": [
+      "--remove"
+     ],
+     "help": {
+      "key": "arg.preflight confirmer.retirer"
+     }
+    },
+    {
+     "flags": [
+      "--subject"
+     ],
+     "help": {
+      "key": "arg.preflight confirmer.objet"
+     },
+     "metavar": "SUBJECT"
+    },
+    {
+     "flags": [
+      "--attach"
+     ],
+     "help": {
+      "key": "arg.preflight confirmer.joindre"
+     },
+     "metavar": "ATTACH"
+    },
+    {
+     "flags": [
+      "--inline"
+     ],
+     "help": {
+      "key": "arg.preflight confirmer.inline"
+     },
+     "metavar": "NAME=PATH"
+    },
+    {
+     "flags": [
+      "--seen"
+     ],
+     "help": {
+      "key": "arg.vu"
+     },
+     "metavar": "SEEN"
+    },
+    {
+     "flags": [
+      "--despite-content"
+     ],
+     "help": {
+      "key": "arg.preflight confirmer.malgre-contenu"
+     },
+     "metavar": "CODE"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "reference",
+     "required": true
+    }
+   ]
+  },
+  "preflight list": {
+   "description": {
+    "key": "cmd.preflight lister"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--state"
+     ],
+     "help": {
+      "key": "arg.etat"
+     },
+     "metavar": "{open,confirmed,consumed,expired,cancelled}"
+    },
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.limite"
+     },
+     "metavar": "LIMIT"
+    }
+   ],
+   "positionals": []
+  },
+  "preflight open": {
+   "description": {
+    "key": "cmd.preflight ouvrir"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--channel"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.canal"
+     },
+     "metavar": "CHANNEL"
+    },
+    {
+     "flags": [
+      "--recipient"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.destinataire"
+     },
+     "metavar": "RECIPIENT"
+    },
+    {
+     "flags": [
+      "--conversation-title"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.titre-discussion"
+     },
+     "metavar": "CONVERSATION_TITLE"
+    },
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.sujet"
+     },
+     "metavar": "TOPIC"
+    },
+    {
+     "flags": [
+      "--message"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.message"
+     },
+     "metavar": "MESSAGE"
+    },
+    {
+     "flags": [
+      "--action"
+     ],
+     "help": {
+      "key": "arg.action"
+     },
+     "metavar": "{message,mail,agenda,reaction}"
+    },
+    {
+     "flags": [
+      "--operation"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.operation"
+     },
+     "metavar": "{reply,create,modify,delete,meeting}"
+    },
+    {
+     "flags": [
+      "--invitee"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.invite"
+     },
+     "metavar": "INVITEE"
+    },
+    {
+     "flags": [
+      "--optional"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.facultatif"
+     },
+     "metavar": "OPTIONAL"
+    },
+    {
+     "flags": [
+      "--no-teams"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.sans-teams"
+     }
+    },
+    {
+     "flags": [
+      "--event"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.evenement"
+     },
+     "metavar": "EVENT"
+    },
+    {
+     "flags": [
+      "--answer"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.reponse"
+     },
+     "metavar": "{accept,decline,tentative}"
+    },
+    {
+     "flags": [
+      "--fields"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.champs"
+     },
+     "metavar": "FIELDS"
+    },
+    {
+     "flags": [
+      "--start"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.debut"
+     },
+     "metavar": "START"
+    },
+    {
+     "flags": [
+      "--end"
+     ],
+     "help": {},
+     "metavar": "END"
+    },
+    {
+     "flags": [
+      "--shown-as"
+     ],
+     "help": {},
+     "metavar": "SHOWN_AS"
+    },
+    {
+     "flags": [
+      "--private"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.prive"
+     }
+    },
+    {
+     "flags": [
+      "--day"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.journee"
+     },
+     "metavar": "DAY"
+    },
+    {
+     "flags": [
+      "--agenda"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.agenda"
+     },
+     "metavar": "AGENDA"
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--connector"
+     ],
+     "help": {
+      "key": "arg.connecteur"
+     },
+     "metavar": "CONNECTOR"
+    },
+    {
+     "flags": [
+      "--qualify-later"
+     ],
+     "help": {
+      "key": "arg.qualifier-plus-tard"
+     }
+    },
+    {
+     "flags": [
+      "--mail-operation"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.mail-operation"
+     },
+     "metavar": "{forward,reply,create}"
+    },
+    {
+     "flags": [
+      "--to"
+     ],
+     "help": {
+      "key": "arg.au"
+     },
+     "metavar": "TO"
+    },
+    {
+     "flags": [
+      "--cc"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.cc"
+     },
+     "metavar": "CC"
+    },
+    {
+     "flags": [
+      "--bcc"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.bcc"
+     },
+     "metavar": "BCC"
+    },
+    {
+     "flags": [
+      "--attach"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.joindre"
+     },
+     "metavar": "ATTACH"
+    },
+    {
+     "flags": [
+      "--inline"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.inline"
+     },
+     "metavar": "NAME=PATH"
+    },
+    {
+     "flags": [
+      "--commitment"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.engagement"
+     },
+     "metavar": "{yes,no}"
+    }
+   ],
+   "positionals": []
+  },
+  "preflight show": {
+   "description": {
+    "key": "cmd.preflight voir"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {},
+     "name": "reference",
+     "required": true
+    }
+   ]
+  },
+  "proposal": {
+   "description": {
+    "key": "grp.proposition"
+   },
+   "kind": "group",
+   "verbs": {
+    "decide": {
+     "key": "cmd.proposition decider"
+    },
+    "drop": {
+     "key": "cmd.proposition abandonner"
+    },
+    "list": {
+     "key": "cmd.proposition lister"
+    },
+    "show": {
+     "key": "cmd.proposition voir"
+    }
+   }
+  },
+  "proposal decide": {
+   "description": {
+    "key": "cmd.proposition decider"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--answer"
+     ],
+     "help": {
+      "key": "arg.reponse"
+     },
+     "metavar": "{validated_as_is,corrected,refused,no_follow_up}",
+     "required": true
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.proposition decider.parole"
+     },
+     "metavar": "APPROVAL",
+     "required": true
+    },
+    {
+     "flags": [
+      "--final-text"
+     ],
+     "help": {},
+     "metavar": "FINAL_TEXT"
+    },
+    {
+     "flags": [
+      "--remark"
+     ],
+     "help": {},
+     "metavar": "REMARK"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "proposal drop": {
+   "description": {
+    "key": "cmd.proposition abandonner"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--messages"
+     ],
+     "help": {
+      "key": "arg.proposition abandonner.messages"
+     },
+     "metavar": "{closed,to_reply}"
+    },
+    {
+     "flags": [
+      "--reason"
+     ],
+     "help": {
+      "key": "arg.proposition abandonner.raison"
+     },
+     "metavar": "REASON"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true,
+     "variadic": true
+    }
+   ]
+  },
+  "proposal list": {
+   "description": {
+    "key": "cmd.proposition lister"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--state"
+     ],
+     "help": {
+      "key": "arg.etat"
+     },
+     "metavar": "{open,decided,sent,abandoned}"
+    },
+    {
+     "flags": [
+      "--message"
+     ],
+     "help": {
+      "key": "arg.message"
+     },
+     "metavar": "MESSAGE"
+    },
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.limite"
+     },
+     "metavar": "LIMIT"
+    },
+    {
+     "flags": [
+      "--all"
+     ],
+     "help": {
+      "key": "arg.proposition lister.toutes"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "proposal show": {
+   "description": {
+    "key": "cmd.proposition voir"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "propose": {
+   "description": {
+    "key": "cmd.proposer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--person"
+     ],
+     "help": {
+      "key": "arg.proposer.personne"
+     },
+     "metavar": "PERSON"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--text"
+     ],
+     "help": {
+      "key": "arg.texte"
+     },
+     "metavar": "TEXT"
+    },
+    {
+     "flags": [
+      "--file"
+     ],
+     "help": {
+      "key": "arg.fichier"
+     },
+     "metavar": "FILE"
+    },
+    {
+     "flags": [
+      "--judgment"
+     ],
+     "help": {
+      "key": "arg.proposer.jugement"
+     },
+     "metavar": "{yes,no}",
+     "required": true
+    },
+    {
+     "flags": [
+      "--reason"
+     ],
+     "help": {
+      "key": "arg.proposer.raison"
+     },
+     "metavar": "REASON",
+     "required": true
+    },
+    {
+     "flags": [
+      "--options"
+     ],
+     "help": {
+      "key": "arg.proposer.options"
+     },
+     "metavar": "OPTIONS"
+    },
+    {
+     "flags": [
+      "--exact"
+     ],
+     "help": {
+      "key": "arg.proposer.exact"
+     }
+    },
+    {
+     "flags": [
+      "--despite-reaction"
+     ],
+     "help": {
+      "key": "arg.proposer.malgre-reaction"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.proposer.message"
+     },
+     "name": "message"
+    }
+   ]
+  },
+  "react": {
+   "description": {
+    "key": "cmd.reagir"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--message"
+     ],
+     "help": {
+      "key": "arg.reagir.message"
+     },
+     "metavar": "MESSAGE",
+     "required": true
+    },
+    {
+     "flags": [
+      "--reaction"
+     ],
+     "help": {
+      "key": "arg.reaction"
+     },
+     "metavar": "REACTION",
+     "required": true
+    },
+    {
+     "flags": [
+      "--remove"
+     ],
+     "help": {
+      "key": "arg.retirer"
+     }
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.reagir.parole"
+     },
+     "metavar": "APPROVAL"
+    },
+    {
+     "flags": [
+      "--preflight"
+     ],
+     "help": {
+      "key": "arg.reagir.preflight"
+     },
+     "metavar": "PREFLIGHT"
+    },
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "reading": {
+   "description": {
+    "key": "grp.lecture"
+   },
+   "kind": "group",
+   "verbs": {
+    "seen": {
+     "key": "cmd.lecture vus"
+    }
+   }
+  },
+  "reading seen": {
+   "description": {
+    "key": "cmd.lecture vus"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--conversation"
+     ],
+     "help": {
+      "key": "arg.lecture vus.discussion"
+     },
+     "metavar": "CONVERSATION"
+    },
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": []
+  },
+  "register": {
+   "description": {
+    "key": "grp.registre"
+   },
+   "kind": "group",
+   "verbs": {
+    "note": {
+     "key": "cmd.registre noter"
+    },
+    "show": {
+     "key": "cmd.registre voir"
+    },
+    "summary": {
+     "key": "cmd.registre bilan"
+    }
+   }
+  },
+  "register note": {
+   "description": {
+    "key": "cmd.registre noter"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--judgment"
+     ],
+     "help": {
+      "key": "arg.registre noter.jugement"
+     },
+     "metavar": "{yes,no}",
+     "required": true
+    },
+    {
+     "flags": [
+      "--reason"
+     ],
+     "help": {
+      "key": "arg.registre noter.raison"
+     },
+     "metavar": "REASON",
+     "required": true
+    },
+    {
+     "flags": [
+      "--options"
+     ],
+     "help": {
+      "key": "arg.registre noter.options"
+     },
+     "metavar": "OPTIONS"
+    },
+    {
+     "flags": [
+      "--text"
+     ],
+     "help": {
+      "key": "arg.registre noter.texte"
+     },
+     "metavar": "TEXT"
+    },
+    {
+     "flags": [
+      "--file"
+     ],
+     "help": {
+      "key": "arg.fichier"
+     },
+     "metavar": "FILE"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.message"
+     },
+     "name": "message",
+     "required": true
+    }
+   ]
+  },
+  "register show": {
+   "description": {
+    "key": "cmd.registre voir"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--message"
+     ],
+     "help": {
+      "key": "arg.message"
+     },
+     "metavar": "MESSAGE"
+    },
+    {
+     "flags": [
+      "--judgment"
+     ],
+     "help": {},
+     "metavar": "{yes,no}"
+    },
+    {
+     "flags": [
+      "--verdict"
+     ],
+     "help": {},
+     "metavar": "{right,wrong_too_cautious,wrong_too_bold,to_observe}"
+    },
+    {
+     "flags": [
+      "--action"
+     ],
+     "help": {
+      "key": "arg.action"
+     },
+     "metavar": "{nothing,proposed,sent}"
+    },
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.limite"
+     },
+     "metavar": "LIMIT"
+    }
+   ],
+   "positionals": []
+  },
+  "register summary": {
+   "description": {
+    "key": "cmd.registre bilan"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--week"
+     ],
+     "help": {}
+    }
+   ],
+   "positionals": []
+  },
+  "repo": {
+   "description": {
+    "key": "grp.depot"
+   },
+   "kind": "group",
+   "verbs": {
+    "complete": {
+     "key": "cmd.depot completer"
+    },
+    "list": {
+     "key": "cmd.depot lister"
+    },
+    "qualify": {
+     "key": "cmd.depot qualifier"
+    },
+    "show": {
+     "key": "cmd.depot voir"
+    }
+   }
+  },
+  "repo complete": {
+   "description": {
+    "key": "cmd.depot completer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "repo list": {
+   "description": {
+    "key": "cmd.depot lister"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--status"
+     ],
+     "help": {
+      "key": "arg.statut"
+     },
+     "metavar": "{qualified,to_qualify}"
+    }
+   ],
+   "positionals": []
+  },
+  "repo qualify": {
+   "description": {
+    "key": "cmd.depot qualifier"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--machine"
+     ],
+     "help": {
+      "key": "arg.depot qualifier.poste"
+     },
+     "metavar": "MACHINE"
+    },
+    {
+     "flags": [
+      "--order"
+     ],
+     "help": {},
+     "metavar": "ORDER"
+    },
+    {
+     "flags": [
+      "--path"
+     ],
+     "help": {},
+     "metavar": "PATH"
+    },
+    {
+     "flags": [
+      "--directory-name"
+     ],
+     "help": {
+      "key": "arg.depot qualifier.nom-annuaire"
+     },
+     "metavar": "DIRECTORY_NAME"
+    },
+    {
+     "flags": [
+      "--directory-listed"
+     ],
+     "help": {
+      "key": "arg.depot qualifier.coche-annuaire"
+     },
+     "metavar": "DIRECTORY_LISTED"
+    },
+    {
+     "flags": [
+      "--tool"
+     ],
+     "help": {
+      "key": "arg.outil"
+     },
+     "metavar": "TOOL"
+    },
+    {
+     "flags": [
+      "--model"
+     ],
+     "help": {},
+     "metavar": "MODEL"
+    },
+    {
+     "flags": [
+      "--note"
+     ],
+     "help": {},
+     "metavar": "NOTE"
+    },
+    {
+     "flags": [
+      "--role"
+     ],
+     "help": {},
+     "metavar": "ROLE"
+    },
+    {
+     "flags": [
+      "--address"
+     ],
+     "help": {
+      "key": "arg.depot qualifier.adresse"
+     },
+     "metavar": "ADDRESS"
+    },
+    {
+     "flags": [
+      "--thread"
+     ],
+     "help": {},
+     "metavar": "THREAD"
+    },
+    {
+     "flags": [
+      "--source"
+     ],
+     "help": {
+      "key": "arg.source"
+     },
+     "metavar": "{reference_data,stated_by_owner,assumed}"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "repo",
+     "required": true
+    }
+   ]
+  },
+  "repo show": {
+   "description": {
+    "key": "cmd.depot voir"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.depot voir.depot"
+     },
+     "name": "repo",
+     "required": true
+    }
+   ]
+  },
+  "report": {
+   "description": {
+    "key": "grp.compte-rendu"
+   },
+   "kind": "group",
+   "verbs": {
+    "deliveries": {
+     "key": "cmd.compte-rendu envois"
+    }
+   }
+  },
+  "report deliveries": {
+   "description": {
+    "key": "cmd.compte-rendu envois"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--reading"
+     ],
+     "help": {
+      "key": "arg.compte-rendu envois.lecture"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "route": {
+   "description": {
+    "key": "cmd.router"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--person"
+     ],
+     "help": {
+      "key": "arg.personne"
+     },
+     "metavar": "PERSON"
+    },
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.sujet"
+     },
+     "metavar": "TOPIC"
+    },
+    {
+     "flags": [
+      "--message"
+     ],
+     "help": {
+      "key": "arg.message"
+     },
+     "metavar": "MESSAGE"
+    },
+    {
+     "flags": [
+      "--text"
+     ],
+     "help": {
+      "key": "arg.router.texte"
+     },
+     "metavar": "TEXT"
+    }
+   ],
+   "positionals": []
+  },
+  "routing": {
+   "description": {
+    "key": "grp.routage"
+   },
+   "kind": "group",
+   "verbs": {
+    "coverage": {
+     "key": "cmd.routage couverture"
+    }
+   }
+  },
+  "routing coverage": {
+   "description": {
+    "key": "cmd.routage couverture"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": []
+  },
+  "rule": {
+   "description": {
+    "key": "grp.rule"
+   },
+   "kind": "group",
+   "verbs": {
+    "add": {
+     "key": "cmd.rule ajouter"
+    },
+    "attach": {
+     "key": "cmd.rule rattacher"
+    },
+    "confirm": {
+     "key": "cmd.rule confirmer"
+    },
+    "list": {
+     "key": "cmd.rule lister"
+    },
+    "remove": {
+     "key": "cmd.rule retirer"
+    },
+    "show": {
+     "key": "cmd.rule voir"
+    }
+   }
+  },
+  "rule add": {
+   "description": {
+    "key": "cmd.rule ajouter"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--moment"
+     ],
+     "help": {
+      "key": "arg.rule ajouter.moment"
+     },
+     "metavar": "{message_received,writing,owner_card,closing,meeting,resuming,delegating,owner_word}",
+     "required": true
+    },
+    {
+     "flags": [
+      "--person"
+     ],
+     "help": {
+      "key": "arg.rule ajouter.personne"
+     },
+     "metavar": "PERSON"
+    },
+    {
+     "flags": [
+      "--group"
+     ],
+     "help": {
+      "key": "arg.rule ajouter.groupe"
+     },
+     "metavar": "GROUP"
+    },
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.rule ajouter.sujet"
+     },
+     "metavar": "TOPIC"
+    },
+    {
+     "flags": [
+      "--conversation"
+     ],
+     "help": {
+      "key": "arg.rule ajouter.discussion"
+     },
+     "metavar": "CONVERSATION"
+    },
+    {
+     "flags": [
+      "--conversation-type"
+     ],
+     "help": {
+      "key": "arg.rule ajouter.type-discussion"
+     },
+     "metavar": "{conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.rule ajouter.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.rule ajouter.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--until"
+     ],
+     "help": {
+      "key": "arg.rule ajouter.jusqu-a"
+     },
+     "metavar": "UNTIL"
+    },
+    {
+     "flags": [
+      "--rank"
+     ],
+     "help": {
+      "key": "arg.rule ajouter.rang"
+     },
+     "metavar": "RANK"
+    },
+    {
+     "flags": [
+      "--quote"
+     ],
+     "help": {
+      "key": "arg.rule ajouter.citation"
+     },
+     "metavar": "QUOTE"
+    },
+    {
+     "flags": [
+      "--replaces"
+     ],
+     "help": {
+      "key": "arg.rule ajouter.remplace"
+     },
+     "metavar": "REPLACES"
+    },
+    {
+     "flags": [
+      "--ticket"
+     ],
+     "help": {},
+     "metavar": "TICKET"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.rule ajouter.parole"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.rule ajouter.texte"
+     },
+     "name": "text",
+     "required": true
+    }
+   ]
+  },
+  "rule attach": {
+   "description": {
+    "key": "cmd.rule rattacher"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--moment"
+     ],
+     "help": {
+      "key": "arg.rule rattacher.moment"
+     },
+     "metavar": "{message_received,writing,owner_card,closing,meeting,resuming,delegating,owner_word}"
+    },
+    {
+     "flags": [
+      "--person"
+     ],
+     "help": {
+      "key": "arg.rule rattacher.personne"
+     },
+     "metavar": "PERSON"
+    },
+    {
+     "flags": [
+      "--group"
+     ],
+     "help": {
+      "key": "arg.rule rattacher.groupe"
+     },
+     "metavar": "GROUP"
+    },
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.rule rattacher.sujet"
+     },
+     "metavar": "TOPIC"
+    },
+    {
+     "flags": [
+      "--conversation"
+     ],
+     "help": {
+      "key": "arg.rule rattacher.discussion"
+     },
+     "metavar": "CONVERSATION"
+    },
+    {
+     "flags": [
+      "--conversation-type"
+     ],
+     "help": {
+      "key": "arg.rule rattacher.type-discussion"
+     },
+     "metavar": "{conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.rule rattacher.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.rule rattacher.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--until"
+     ],
+     "help": {
+      "key": "arg.rule rattacher.jusqu-a"
+     },
+     "metavar": "UNTIL"
+    },
+    {
+     "flags": [
+      "--rank"
+     ],
+     "help": {
+      "key": "arg.rule rattacher.rang"
+     },
+     "metavar": "RANK"
+    },
+    {
+     "flags": [
+      "--clear"
+     ],
+     "help": {
+      "key": "arg.rule rattacher.vider"
+     },
+     "metavar": "{person,group,topic,conversation,conversation-type,account,space,case,message,until,rank}"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.rule rattacher.parole"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "rule confirm": {
+   "description": {
+    "key": "cmd.rule confirmer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.rule confirmer.parole"
+     },
+     "metavar": "APPROVAL",
+     "required": true
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.rule confirmer.id"
+     },
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "rule list": {
+   "description": {
+    "key": "cmd.rule lister"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--moment"
+     ],
+     "help": {
+      "key": "arg.rule lister.moment"
+     },
+     "metavar": "{message_received,writing,owner_card,closing,meeting,resuming,delegating,owner_word}"
+    },
+    {
+     "flags": [
+      "--person"
+     ],
+     "help": {
+      "key": "arg.rule lister.personne"
+     },
+     "metavar": "PERSON"
+    },
+    {
+     "flags": [
+      "--group"
+     ],
+     "help": {
+      "key": "arg.rule lister.groupe"
+     },
+     "metavar": "GROUP"
+    },
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.rule lister.sujet"
+     },
+     "metavar": "TOPIC"
+    },
+    {
+     "flags": [
+      "--conversation"
+     ],
+     "help": {
+      "key": "arg.rule lister.discussion"
+     },
+     "metavar": "CONVERSATION"
+    },
+    {
+     "flags": [
+      "--conversation-type"
+     ],
+     "help": {
+      "key": "arg.rule lister.type-discussion"
+     },
+     "metavar": "{conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.rule lister.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.rule lister.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--to-sort"
+     ],
+     "help": {
+      "key": "arg.rule lister.a-trier"
+     }
+    },
+    {
+     "flags": [
+      "--all"
+     ],
+     "help": {
+      "key": "arg.rule lister.toutes"
+     }
+    },
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.rule lister.limite"
+     },
+     "metavar": "LIMIT"
+    }
+   ],
+   "positionals": []
+  },
+  "rule remove": {
+   "description": {
+    "key": "cmd.rule retirer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--reason"
+     ],
+     "help": {
+      "key": "arg.raison"
+     },
+     "metavar": "REASON"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.rule retirer.parole"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "rule show": {
+   "description": {
+    "key": "cmd.rule voir"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "search": {
+   "description": {
+    "key": "cmd.recherche"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--types"
+     ],
+     "help": {
+      "key": "arg.recherche.types"
+     },
+     "metavar": "TYPES"
+    },
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.limite"
+     },
+     "metavar": "LIMIT"
+    },
+    {
+     "flags": [
+      "--since"
+     ],
+     "help": {
+      "key": "arg.recherche.depuis"
+     },
+     "metavar": "SINCE"
+    },
+    {
+     "flags": [
+      "--person"
+     ],
+     "help": {
+      "key": "arg.recherche.personne"
+     },
+     "metavar": "PERSON"
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--category"
+     ],
+     "help": {
+      "key": "arg.categorie"
+     },
+     "metavar": "{personal,work,other}"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--tool"
+     ],
+     "help": {
+      "key": "arg.outil"
+     },
+     "metavar": "TOOL"
+    },
+    {
+     "flags": [
+      "--with-automated"
+     ],
+     "help": {
+      "key": "arg.recherche.avec-automates"
+     }
+    },
+    {
+     "flags": [
+      "--budget-seconds"
+     ],
+     "help": {
+      "key": "arg.recherche.budget-secondes"
+     },
+     "metavar": "BUDGET_SECONDS"
+    },
+    {
+     "flags": [
+      "--all"
+     ],
+     "help": {
+      "key": "arg.toutes"
+     }
+    },
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    },
+    {
+     "flags": [
+      "--force"
+     ],
+     "help": {
+      "key": "arg.recherche.forcer"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.recherche.texte"
+     },
+     "name": "text",
+     "variadic": true
+    }
+   ]
+  },
+  "send": {
+   "description": {
+    "key": "cmd.envoyer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--proposal"
+     ],
+     "help": {
+      "key": "arg.proposition"
+     },
+     "metavar": "PROPOSAL"
+    },
+    {
+     "flags": [
+      "--message"
+     ],
+     "help": {
+      "key": "arg.message"
+     },
+     "metavar": "MESSAGE"
+    },
+    {
+     "flags": [
+      "--person"
+     ],
+     "help": {
+      "key": "arg.envoyer.personne"
+     },
+     "metavar": "PERSON"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--text"
+     ],
+     "help": {
+      "key": "arg.texte"
+     },
+     "metavar": "TEXT"
+    },
+    {
+     "flags": [
+      "--file"
+     ],
+     "help": {
+      "key": "arg.envoyer.fichier"
+     },
+     "metavar": "FILE"
+    },
+    {
+     "flags": [
+      "--mark"
+     ],
+     "help": {
+      "key": "arg.marque"
+     },
+     "metavar": "{marked,ninja}"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.envoyer.parole"
+     },
+     "metavar": "APPROVAL"
+    },
+    {
+     "flags": [
+      "--subject"
+     ],
+     "help": {
+      "key": "arg.envoyer.objet"
+     },
+     "metavar": "SUBJECT"
+    },
+    {
+     "flags": [
+      "--inline"
+     ],
+     "help": {
+      "key": "arg.envoyer.inline"
+     },
+     "metavar": "NAME=PATH"
+    },
+    {
+     "flags": [
+      "--preflight"
+     ],
+     "help": {
+      "key": "arg.envoyer.preflight"
+     },
+     "metavar": "PREFLIGHT"
+    },
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    },
+    {
+     "flags": [
+      "--no-bridge"
+     ],
+     "help": {
+      "key": "arg.sans-pont"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "setting": {
+   "description": {
+    "key": "grp.reglage"
+   },
+   "kind": "group",
+   "verbs": {
+    "list": {
+     "key": "cmd.reglage lister"
+    },
+    "reset": {
+     "key": "cmd.reglage reinitialiser"
+    },
+    "set": {
+     "key": "cmd.reglage poser"
+    }
+   }
+  },
+  "setting list": {
+   "description": {
+    "key": "cmd.reglage lister"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": []
+  },
+  "setting reset": {
+   "description": {
+    "key": "cmd.reglage reinitialiser"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.reglage reinitialiser.espace"
+     },
+     "metavar": "SPACE"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "name",
+     "required": true
+    }
+   ]
+  },
+  "setting set": {
+   "description": {
+    "key": "cmd.reglage poser"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.reglage poser.espace"
+     },
+     "metavar": "SPACE"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "name",
+     "required": true
+    },
+    {
+     "help": {},
+     "name": "value",
+     "required": true
+    }
+   ]
+  },
+  "state": {
+   "description": {
+    "key": "cmd.etat"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": []
+  },
+  "style": {
+   "description": {
+    "key": "grp.style"
+   },
+   "kind": "group",
+   "verbs": {
+    "import": {
+     "key": "cmd.style importer"
+    },
+    "list": {
+     "key": "cmd.style lister"
+    },
+    "refuse": {
+     "key": "cmd.style refuser"
+    },
+    "resolve": {
+     "key": "cmd.style resoudre"
+    },
+    "seed": {
+     "key": "cmd.style amorcer"
+    },
+    "show": {
+     "key": "cmd.style voir"
+    },
+    "to-validate": {
+     "key": "cmd.style a-valider"
+    },
+    "validate": {
+     "key": "cmd.style valider"
+    }
+   }
+  },
+  "style import": {
+   "description": {
+    "key": "cmd.style importer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--file"
+     ],
+     "help": {
+      "key": "arg.fichier"
+     },
+     "metavar": "FILE",
+     "required": true
+    },
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "style list": {
+   "description": {
+    "key": "cmd.style lister"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--person"
+     ],
+     "help": {
+      "key": "arg.personne"
+     },
+     "metavar": "PERSON"
+    },
+    {
+     "flags": [
+      "--status"
+     ],
+     "help": {
+      "key": "arg.statut"
+     },
+     "metavar": "{proposed,valid,refused}"
+    },
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.sujet"
+     },
+     "metavar": "TOPIC"
+    },
+    {
+     "flags": [
+      "--all"
+     ],
+     "help": {
+      "key": "arg.toutes"
+     }
+    },
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.limite"
+     },
+     "metavar": "LIMIT"
+    }
+   ],
+   "positionals": []
+  },
+  "style refuse": {
+   "description": {
+    "key": "cmd.style refuser"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL",
+     "required": true
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "style resolve": {
+   "description": {
+    "key": "cmd.style resoudre"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--person"
+     ],
+     "help": {
+      "key": "arg.personne"
+     },
+     "metavar": "PERSON",
+     "required": true
+    },
+    {
+     "flags": [
+      "--channel"
+     ],
+     "help": {
+      "key": "arg.style resoudre.canal"
+     },
+     "metavar": "CHANNEL"
+    },
+    {
+     "flags": [
+      "--channel-type"
+     ],
+     "help": {
+      "key": "arg.canal-type"
+     },
+     "metavar": "{conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}"
+    },
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.style resoudre.sujet"
+     },
+     "metavar": "TOPIC"
+    }
+   ],
+   "positionals": []
+  },
+  "style seed": {
+   "description": {
+    "key": "cmd.style amorcer"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": []
+  },
+  "style show": {
+   "description": {
+    "key": "cmd.style voir"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "style to-validate": {
+   "description": {
+    "key": "cmd.style a-valider"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.limite"
+     },
+     "metavar": "LIMIT"
+    }
+   ],
+   "positionals": []
+  },
+  "style validate": {
+   "description": {
+    "key": "cmd.style valider"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL",
+     "required": true
+    },
+    {
+     "flags": [
+      "--correct"
+     ],
+     "help": {
+      "key": "arg.style valider.corrige"
+     },
+     "metavar": "CORRECT"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "to-handle": {
+   "description": {
+    "key": "cmd.a-traiter"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--checkpoint"
+     ],
+     "help": {
+      "key": "arg.a-traiter.point"
+     },
+     "metavar": "HH:MM|current",
+     "optionalValue": true
+    },
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.limite"
+     },
+     "metavar": "LIMIT"
+    },
+    {
+     "flags": [
+      "--all"
+     ],
+     "help": {
+      "key": "arg.toutes"
+     }
+    },
+    {
+     "flags": [
+      "--why"
+     ],
+     "help": {
+      "key": "arg.a-traiter.pourquoi"
+     },
+     "metavar": "ID",
+     "variadicValue": true
+    },
+    {
+     "flags": [
+      "--messages"
+     ],
+     "help": {
+      "key": "arg.a-traiter.messages"
+     }
+    },
+    {
+     "flags": [
+      "--awaiting-reply"
+     ],
+     "help": {
+      "key": "arg.a-traiter.attente-reponse"
+     }
+    },
+    {
+     "flags": [
+      "--since"
+     ],
+     "help": {
+      "key": "arg.a-traiter.depuis"
+     },
+     "metavar": "SINCE"
+    }
+   ],
+   "positionals": []
+  },
+  "topic": {
+   "description": {
+    "key": "grp.sujet"
+   },
+   "kind": "group",
+   "verbs": {
+    "list": {
+     "key": "cmd.sujet lister"
+    },
+    "repo": {
+     "key": "cmd.sujet depot"
+    },
+    "set": {
+     "key": "cmd.sujet poser"
+    }
+   }
+  },
+  "topic list": {
+   "description": {
+    "key": "cmd.sujet lister"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--scope"
+     ],
+     "help": {},
+     "metavar": "{assistant,project_agent,owner_only,do_not_handle}"
+    }
+   ],
+   "positionals": []
+  },
+  "topic repo": {
+   "description": {
+    "key": "cmd.sujet depot"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--rank"
+     ],
+     "help": {},
+     "metavar": "RANK"
+    },
+    {
+     "flags": [
+      "--reason"
+     ],
+     "help": {
+      "key": "arg.raison"
+     },
+     "metavar": "REASON"
+    },
+    {
+     "flags": [
+      "--source"
+     ],
+     "help": {
+      "key": "arg.source"
+     },
+     "metavar": "{reference_data,stated_by_owner,assumed}"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.sujet"
+     },
+     "name": "topic",
+     "required": true
+    },
+    {
+     "help": {},
+     "name": "repo",
+     "required": true
+    }
+   ]
+  },
+  "topic set": {
+   "description": {
+    "key": "cmd.sujet poser"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--caption"
+     ],
+     "help": {},
+     "metavar": "CAPTION"
+    },
+    {
+     "flags": [
+      "--scope"
+     ],
+     "help": {},
+     "metavar": "{assistant,project_agent,owner_only,do_not_handle}"
+    },
+    {
+     "flags": [
+      "--repo"
+     ],
+     "help": {
+      "key": "arg.sujet poser.depot"
+     },
+     "metavar": "REPO"
+    },
+    {
+     "flags": [
+      "--project"
+     ],
+     "help": {
+      "key": "arg.sujet poser.projet"
+     },
+     "metavar": "PROJECT"
+    },
+    {
+     "flags": [
+      "--keywords"
+     ],
+     "help": {},
+     "metavar": "KEYWORDS"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "slug",
+     "required": true
+    }
+   ]
+  },
+  "wakeup": {
+   "description": {
+    "key": "grp.reveil"
+   },
+   "kind": "group",
+   "verbs": {
+    "close": {
+     "key": "cmd.reveil clore"
+    },
+    "incoming": {
+     "key": "cmd.reveil entrants"
+    },
+    "list": {
+     "key": "cmd.reveil lister"
+    },
+    "pace": {
+     "key": "grp.reveil rythme"
+    },
+    "show": {
+     "key": "cmd.reveil voir"
+    }
+   }
+  },
+  "wakeup close": {
+   "description": {
+    "key": "cmd.reveil clore"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--follow-up"
+     ],
+     "help": {},
+     "metavar": "{acted,nothing}",
+     "required": true
+    },
+    {
+     "flags": [
+      "--messages"
+     ],
+     "help": {
+      "key": "arg.reveil clore.messages"
+     },
+     "metavar": "{new,to_read,to_reply,proposed,sent,closed,ignored}"
+    },
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "number",
+     "required": true
+    }
+   ]
+  },
+  "wakeup incoming": {
+   "description": {
+    "key": "cmd.reveil entrants"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.reveil entrants.parole"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.action"
+     },
+     "name": "{enable,disable,state}",
+     "required": true
+    }
+   ]
+  },
+  "wakeup list": {
+   "description": {
+    "key": "cmd.reveil lister"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--all"
+     ],
+     "help": {
+      "key": "arg.toutes"
+     }
+    },
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.limite"
+     },
+     "metavar": "LIMIT"
+    }
+   ],
+   "positionals": []
+  },
+  "wakeup pace": {
+   "description": {
+    "key": "grp.reveil rythme"
+   },
+   "kind": "group",
+   "verbs": {
+    "list": {
+     "key": "cmd.reveil rythme lister"
+    },
+    "set": {
+     "key": "cmd.reveil rythme poser"
+    },
+    "stop": {
+     "key": "cmd.reveil rythme arreter"
+    }
+   }
+  },
+  "wakeup pace list": {
+   "description": {
+    "key": "cmd.reveil rythme lister"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": []
+  },
+  "wakeup pace set": {
+   "description": {
+    "key": "cmd.reveil rythme poser"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--conversation"
+     ],
+     "help": {
+      "key": "arg.reveil rythme poser.discussion"
+     },
+     "metavar": "CONVERSATION"
+    },
+    {
+     "flags": [
+      "--team"
+     ],
+     "help": {
+      "key": "arg.reveil rythme poser.equipe"
+     },
+     "metavar": "TEAM"
+    },
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.reveil rythme poser.sujet"
+     },
+     "metavar": "TOPIC"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.reveil rythme poser.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--every"
+     ],
+     "help": {
+      "key": "arg.reveil rythme poser.toutes-les"
+     },
+     "metavar": "EVERY",
+     "required": true
+    },
+    {
+     "flags": [
+      "--until"
+     ],
+     "help": {
+      "key": "arg.reveil rythme poser.jusqu-a"
+     },
+     "metavar": "UNTIL"
+    },
+    {
+     "flags": [
+      "--reason"
+     ],
+     "help": {
+      "key": "arg.reveil rythme poser.raison"
+     },
+     "metavar": "REASON",
+     "required": true
+    }
+   ],
+   "positionals": []
+  },
+  "wakeup pace stop": {
+   "description": {
+    "key": "cmd.reveil rythme arreter"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--all"
+     ],
+     "help": {
+      "key": "arg.toutes"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "id"
+    }
+   ]
+  },
+  "wakeup show": {
+   "description": {
+    "key": "cmd.reveil voir"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--full-rules"
+     ],
+     "help": {
+      "key": "arg.reveil voir.full-rules"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "number",
+     "required": true
+    }
+   ]
+  },
+  "watch": {
+   "description": {
+    "key": "cmd.veiller"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--interval"
+     ],
+     "help": {
+      "key": "arg.veiller.intervalle"
+     },
+     "metavar": "INTERVAL"
+    },
+    {
+     "flags": [
+      "--with-teams"
+     ],
+     "help": {
+      "key": "arg.veiller.avec-teams"
+     }
+    },
+    {
+     "flags": [
+      "--teams-interval"
+     ],
+     "help": {
+      "key": "arg.veiller.intervalle-teams"
+     },
+     "metavar": "TEAMS_INTERVAL"
+    },
+    {
+     "flags": [
+      "--turns"
+     ],
+     "help": {
+      "key": "arg.veiller.tours"
+     },
+     "metavar": "TURNS"
+    },
+    {
+     "flags": [
+      "--shadow"
+     ],
+     "help": {
+      "key": "arg.ombre"
+     }
+    },
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    },
+    {
+     "flags": [
+      "--force"
+     ],
+     "help": {
+      "text": "run even outside active hours"
+     }
+    },
+    {
+     "flags": [
+      "--no-conversation"
+     ],
+     "help": {
+      "key": "arg.sans-conversation"
+     }
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--category"
+     ],
+     "help": {
+      "key": "arg.categorie"
+     },
+     "metavar": "{personal,work,other}"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--tool"
+     ],
+     "help": {
+      "key": "arg.outil"
+     },
+     "metavar": "TOOL"
+    },
+    {
+     "flags": [
+      "--connector"
+     ],
+     "help": {
+      "key": "arg.connecteur"
+     },
+     "metavar": "CONNECTOR"
+    }
+   ],
+   "positionals": []
+  },
+  "welcome": {
+   "description": {
+    "key": "cmd.accueil"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--short"
+     ],
+     "help": {
+      "key": "arg.court"
+     }
+    }
+   ],
+   "positionals": []
+  }
+ },
+ "version": 2
+}

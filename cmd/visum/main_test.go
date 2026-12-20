@@ -30,6 +30,7 @@ func TestMain(m *testing.M) {
 func call(t *testing.T, argv ...string) (stdout, stderr string, code int) {
 	t.Helper()
 	t.Setenv("VISUM_FORCE_PYTHON", "")
+	t.Setenv("VISUM_LANG", "en")
 	delegatedArgv = nil
 	var out, errs bytes.Buffer
 	code = run(argv, &out, &errs)

@@ -1,8 +1,10 @@
-// Tests of the native `checkpoint list` and `checkpoint close` commands, and delegation of leaf
-// help to Python.
+// Tests of the native `checkpoint list` and `checkpoint close` commands, and their native help.
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestCheckpointListDefaultScope(t *testing.T) {
 	settingEnv(t)
@@ -36,7 +38,7 @@ func TestCheckpointListDefaultScope(t *testing.T) {
 	}
 }
 
-func TestCheckpointCloseAndHelpDelegate(t *testing.T) {
+func TestCheckpointCloseAndHelpNative(t *testing.T) {
 	settingEnv(t)
 	stdout, stderr, code := call(t, "--json", "checkpoint", "close", "--checkpoint", "08:00")
 	if code != 0 {
@@ -50,10 +52,19 @@ func TestCheckpointCloseAndHelpDelegate(t *testing.T) {
 	if data["checkpoint"] != "8h" || data["already_closed"] != false {
 		t.Errorf("close data: %+v", data)
 	}
-	if _, _, code := call(t, "checkpoint", "list", "--help"); code != 42 {
-		t.Fatalf("leaf help must delegate to Python, exit %d", code)
-	}
-	if _, _, code := call(t, "checkpoint", "close", "--help"); code != 42 {
-		t.Fatalf("close help must delegate to Python, exit %d", code)
+	for _, argv := range [][]string{
+		{"checkpoint", "list", "--help"},
+		{"checkpoint", "close", "--help"},
+	} {
+		stdout, stderr, code := call(t, argv...)
+		if code != 0 {
+			t.Fatalf("%v: exit %d stderr %q", argv, code, stderr)
+		}
+		if len(delegatedArgv) != 0 {
+			t.Fatalf("%v must render natively, got %v", argv, delegatedArgv)
+		}
+		if !strings.Contains(stdout, "usage: visum checkpoint") || !strings.Contains(stdout, "-h, --help") {
+			t.Fatalf("%v: unexpected help: %s", argv, stdout)
+		}
 	}
 }
