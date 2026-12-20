@@ -173,50 +173,49 @@ type ConnectionTarget struct {
 	HasFilter bool
 }
 
-// ResolveConnectionTarget resolves the target provider and configured account from conf and the CLI
-// filters (`connecteurs.compte_de_objet` for CLI calls). Pure.
-func ResolveConnectionTarget(conf *INIFile, filter AccountFilter, tr *Translator) (ConnectionTarget, error) {
-	hasFilter := filter.Account != "" || filter.Connector != "" ||
-		filter.Space != "" || filter.Category != "" || filter.Tool != ""
-	var spaces SpaceAccounts
-	if conf != nil {
-		var err error
-		spaces, err = ReadSpaces(conf)
-		if err != nil {
-			return ConnectionTarget{}, &AppError{Code: "config_invalide", Reason: err.Error()}
-		}
-	}
+func readSpacesBySlug(conf *INIFile) (SpaceAccounts, map[string]Espace, error) {
 	bySlug := map[string]Espace{}
+	if conf == nil {
+		return SpaceAccounts{}, bySlug, nil
+	}
+	spaces, err := ReadSpaces(conf)
+	if err != nil {
+		return SpaceAccounts{}, nil, &AppError{Code: "config_invalide", Reason: err.Error()}
+	}
 	for _, space := range spaces.Spaces {
 		bySlug[space.Slug] = space
 	}
+	return spaces, bySlug, nil
+}
 
-	asked := strings.TrimSpace(filter.Account)
-	if asked == "" {
-		asked = strings.TrimSpace(filter.Connector)
-	}
-	if asked != "" {
-		if conf != nil {
-			matched := FilterAccounts(spaces.Accounts, bySlug, filter, false)
-			if len(matched) == 1 {
-				acct := matched[0]
-				return ConnectionTarget{Provider: acct.Provider, Account: &acct, HasFilter: hasFilter}, nil
+func resolveAskedTarget(asked string, conf *INIFile, spaces SpaceAccounts, bySlug map[string]Espace,
+	filter AccountFilter, hasFilter bool, tr *Translator) (ConnectionTarget, error) {
+	if conf != nil {
+		matched := FilterAccounts(spaces.Accounts, bySlug, filter, false)
+		if len(matched) == 1 {
+			acct := matched[0]
+			return ConnectionTarget{Provider: acct.Provider, Account: &acct, HasFilter: hasFilter}, nil
+		}
+		if len(matched) > 1 {
+			slugs := make([]string, len(matched))
+			for i, c := range matched {
+				slugs[i] = c.Slug
 			}
-			if len(matched) > 1 {
-				slugs := make([]string, len(matched))
-				for i, c := range matched {
-					slugs[i] = c.Slug
-				}
-				return ConnectionTarget{}, &AppError{
-					Code:   "reference_ambigue", //nolint:misspell // internal error code
-					Reason: tr.T("msg.connecteurs.several_accounts_match", StringParam("accounts", strings.Join(slugs, ", "))),
-				}
+			return ConnectionTarget{}, &AppError{
+				Code:   "reference_ambigue", //nolint:misspell // internal error code
+				Reason: tr.T("msg.connecteurs.several_accounts_match", StringParam("accounts", strings.Join(slugs, ", "))),
 			}
 		}
-		return ConnectionTarget{Provider: asked, Account: nil, HasFilter: hasFilter}, nil
 	}
+	return ConnectionTarget{Provider: asked, Account: nil, HasFilter: hasFilter}, nil
+}
 
-	if conf != nil && (filter.Space != "" || filter.Category != "" || filter.Tool != "") {
+func resolveDefaultTarget(conf *INIFile, spaces SpaceAccounts, bySlug map[string]Espace,
+	filter AccountFilter, hasFilter bool, tr *Translator) (ConnectionTarget, error) {
+	if conf == nil {
+		return ConnectionTarget{Provider: "m365", Account: nil, HasFilter: hasFilter}, nil
+	}
+	if filter.Space != "" || filter.Category != "" || filter.Tool != "" {
 		matched := FilterAccounts(spaces.Accounts, bySlug, filter, true)
 		if len(matched) == 0 {
 			return ConnectionTarget{}, &AppError{
@@ -227,17 +226,33 @@ func ResolveConnectionTarget(conf *INIFile, filter AccountFilter, tr *Translator
 		acct := matched[0]
 		return ConnectionTarget{Provider: acct.Provider, Account: &acct, HasFilter: hasFilter}, nil
 	}
-
-	if conf != nil {
-		if active := FilterAccounts(spaces.Accounts, bySlug, AccountFilter{}, true); len(active) > 0 {
-			acct := active[0]
-			return ConnectionTarget{Provider: acct.Provider, Account: &acct, HasFilter: hasFilter}, nil
-		}
-		if mod := strings.TrimSpace(conf.Opt("connecteur", "module")); mod != "" {
-			return ConnectionTarget{Provider: mod, Account: nil, HasFilter: hasFilter}, nil
-		}
+	if active := FilterAccounts(spaces.Accounts, bySlug, AccountFilter{}, true); len(active) > 0 {
+		acct := active[0]
+		return ConnectionTarget{Provider: acct.Provider, Account: &acct, HasFilter: hasFilter}, nil
+	}
+	if mod := strings.TrimSpace(conf.Opt("connecteur", "module")); mod != "" {
+		return ConnectionTarget{Provider: mod, Account: nil, HasFilter: hasFilter}, nil
 	}
 	return ConnectionTarget{Provider: "m365", Account: nil, HasFilter: hasFilter}, nil
+}
+
+// ResolveConnectionTarget resolves the target provider and configured account from conf and the CLI
+// filters (`connecteurs.compte_de_objet` for CLI calls). Pure.
+func ResolveConnectionTarget(conf *INIFile, filter AccountFilter, tr *Translator) (ConnectionTarget, error) {
+	hasFilter := filter.Account != "" || filter.Connector != "" ||
+		filter.Space != "" || filter.Category != "" || filter.Tool != ""
+	spaces, bySlug, err := readSpacesBySlug(conf)
+	if err != nil {
+		return ConnectionTarget{}, err
+	}
+	asked := strings.TrimSpace(filter.Account)
+	if asked == "" {
+		asked = strings.TrimSpace(filter.Connector)
+	}
+	if asked != "" {
+		return resolveAskedTarget(asked, conf, spaces, bySlug, filter, hasFilter, tr)
+	}
+	return resolveDefaultTarget(conf, spaces, bySlug, filter, hasFilter, tr)
 }
 
 // VaultAccountSlug returns the vault account key for account: its slug when it is a Gmail account
