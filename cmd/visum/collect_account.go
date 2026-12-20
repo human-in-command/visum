@@ -29,16 +29,16 @@ func (r *collectRun) answer(ctx context.Context) int {
 	if len(r.plan.Targets) == 1 {
 		report, err := r.runTarget(ctx, r.plan.Targets[0], true)
 		if err != nil {
-			return writeAppFailure(c.native, c.internal, err, c.wantJSON, c.stdout, c.stderr)
+			return c.appFailure(err)
 		}
 		target := r.plan.Targets[0]
 		report.Set("fait", core.BoolValue(true))                     //nolint:misspell // internal key, translated at the boundary
 		report.Set("voie", core.StringValue(r.plan.Route))           //nolint:misspell // internal key, translated at the boundary
 		report.Set("compte", core.StringValue(target.Account.Slug))  //nolint:misspell // internal key, translated at the boundary
 		report.Set("espace", core.StringValue(target.Account.Space)) //nolint:misspell // internal key, translated at the boundary
-		return succeed(c.native, c.internal, core.ObjectValue(report), c.warnings, c.wantJSON, c.stdout, c.stderr)
+		return c.succeed(core.ObjectValue(report))
 	}
-	return succeed(c.native, c.internal, r.runMany(ctx), c.warnings, c.wantJSON, c.stdout, c.stderr)
+	return c.succeed(r.runMany(ctx))
 }
 
 // runMany visits every target; an error of one account is its own answer and never stops the others.
@@ -92,6 +92,9 @@ func (r *collectRun) runTarget(ctx context.Context, target core.PlanTarget, inde
 		stats.ResetStatistics()
 	}
 	cfg := r.passConfig(target, indexes)
+	if hasStats {
+		cfg.RateLimited = func() bool { count, _, _ := throttlingOf(stats.Statistics()); return count > 0 }
+	}
 	result, err := c.native.db.RunCollection(ctx, conn, cfg)
 	if err != nil {
 		return core.OrderedObject{}, err

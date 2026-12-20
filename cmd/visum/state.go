@@ -54,25 +54,33 @@ func openNativeRead(prog0, internal string, argv []string, globals globalOpts, w
 	if err != nil {
 		return nativeRead{}, fail(err.Error()), false
 	}
-	confFile := rt.conf
-	isTrial, _, derr := db.Setting(ctx, "demo")
-	if derr != nil {
+	conf, cerr := effectiveConf(ctx, db, rt)
+	if cerr != nil {
 		_ = db.Close()
-		return nativeRead{}, fail(derr.Error()), false
+		return nativeRead{}, fail(cerr.Error()), false
+	}
+	return nativeRead{rt: rt, db: db, conf: conf, now: now}, 0, true
+}
+
+// effectiveConf is the configuration a call reads: the file's (the demo one for a trial database) with the set values
+// of the database laid over it (`services_reglages.appliquer`). A watch asks again before each round.
+func effectiveConf(ctx context.Context, db *store.DB, rt runtimeConfig) (*core.INIFile, error) {
+	confFile := rt.conf
+	isTrial, _, err := db.Setting(ctx, "demo")
+	if err != nil {
+		return nil, err
 	}
 	if isTrial == "1" {
 		confFile = core.DemoINI(rt.lang, rt.conf.Opt("general", "fuseau"))
 	}
-	rows, serr := db.SettingRows(ctx, core.SettingPrefix)
-	if serr != nil {
-		_ = db.Close()
-		return nativeRead{}, fail(serr.Error()), false
+	rows, err := db.SettingRows(ctx, core.SettingPrefix)
+	if err != nil {
+		return nil, err
 	}
-	conf := confFile
 	if set := core.SettingsFromKeys(rows); len(set) > 0 {
-		conf = core.ApplySettings(confFile, set)
+		return core.ApplySettings(confFile, set), nil
 	}
-	return nativeRead{rt: rt, db: db, conf: conf, now: now}, 0, true
+	return confFile, nil
 }
 
 // failUsage writes one usage failure of a native read command.
