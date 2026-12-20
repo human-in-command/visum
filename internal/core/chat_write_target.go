@@ -116,10 +116,14 @@ func (c KnownChat) chatPeople(ownerIDs []int64) []int64 { return idsWithout(c.Me
 // ChooseExistingChat is the one-to-one chat already known with a person, the most recently active one when several are,
 // and the others; zero when there is none.
 func ChooseExistingChat(chats []KnownChat, personID int64, ownerIDs []int64) (chosen int64, others []int64) {
+	excluded := ownerIDs
+	if slices.Contains(ownerIDs, personID) {
+		excluded = nil
+	}
 	fit := []KnownChat{}
 	for _, chat := range chats {
 		if chat.Type == ChannelTypeChat1a1 && !startsLikeNewChat(chat.Ref) &&
-			slices.Equal(chat.chatPeople(ownerIDs), []int64{personID}) {
+			slices.Equal(chat.chatPeople(excluded), []int64{personID}) {
 			fit = append(fit, chat)
 		}
 	}

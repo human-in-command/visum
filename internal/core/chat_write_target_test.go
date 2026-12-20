@@ -78,6 +78,10 @@ func TestChooseExistingChat(t *testing.T) {
 	if chosen, others := ChooseExistingChat(chats, 4, owner); chosen != 0 || len(others) != 0 {
 		t.Errorf("chat %d of a person without any, others %v", chosen, others)
 	}
+	selfChats := append(chats, KnownChat{ID: 19, Type: ChannelTypeChat1a1, Ref: "wa:self", Members: []int64{1}})
+	if chosen, others := ChooseExistingChat(selfChats, 1, owner); chosen != 19 || len(others) != 0 {
+		t.Errorf("owner self-chat %d, others %v", chosen, others)
+	}
 	if got := ExistingGroups(chats, []int64{3, 2}, owner); !slices.Equal(got, []int64{17}) {
 		t.Errorf("groups %v", got)
 	}

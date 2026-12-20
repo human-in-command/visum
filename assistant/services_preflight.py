@@ -770,6 +770,8 @@ def cmd_ouvrir(con, args, ctx):
                 vus.add(pe["id"])
                 personnes.append(pe)
     pids = [x["id"] for x in personnes if not x["est_titulaire"]]
+    if not pids and action == "message" and mail is None and agenda is None:
+        pids = [x["id"] for x in personnes]
     sujet_id = sujet["id"] if sujet else None
 
     mode = _mode(con, ctx, canal, agenda["pids_mode"] if agenda is not None else pids, sujet_id, mail=mail is not None)
