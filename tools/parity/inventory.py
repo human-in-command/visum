@@ -64,7 +64,7 @@ DELEGATED_COMMANDS = {
     ("message", "refetch-source-class"),
     ("message", "sender"),
     ("message", "sender-backfill"),
-    ("message", "burst-backfill"),
+    ("message", "backfill-bursts"),
     ("message", "qualify"),
     # channel: writes stay with Python
     ("channel", "attach-members"),
@@ -78,13 +78,8 @@ DELEGATED_COMMANDS = {
     ("mail", "refetch-bodies"),
     ("mail", "reply"),
     ("mail", "forward"),
-    # learning: writes stay with Python
-    ("learning", "ignore"),
+    # learning: mark-done stays with Python (#444)
     ("learning", "mark-done"),
-    ("learning", "postpone"),
-    ("learning", "reset"),
-    # checkpoint: close is a write
-    ("checkpoint", "close"),
     # wakeup: show/close are writes; pace set/stop are writes
     ("wakeup", "show"),
     ("wakeup", "close"),
@@ -94,16 +89,14 @@ DELEGATED_COMMANDS = {
     ("preflight", "cancel"),
     ("preflight", "confirm"),
     ("preflight", "open"),
-    # proposal: decide is a write
+    # proposal: decide and drop are writes
     ("proposal", "decide"),
+    ("proposal", "drop"),
     # rule: writes stay with Python
     ("rule", "add"),
     ("rule", "attach"),
     ("rule", "confirm"),
     ("rule", "remove"),
-    # follow: writes stay with Python
-    ("follow", "remove"),
-    ("follow", "set"),
     # style: writes stay with Python
     ("style", "import"),
     ("style", "refuse"),
