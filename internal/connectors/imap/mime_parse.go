@@ -6,20 +6,19 @@ package imap
 import (
 	"bytes"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
-	"html"
 	"io"
 	"mime"
 	"mime/multipart"
-	"mime/quotedprintable"
 	"net/mail"
 	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -74,7 +73,7 @@ func HTMLToText(source string) string {
 		return " " + strings.TrimSpace(alt) + " "
 	})
 	s = reAnyTag.ReplaceAllString(s, "")
-	s = html.UnescapeString(s)
+	s = core.UnescapeHTML(s)
 	lines := strings.Split(s, "\n")
 	for i, line := range lines {
 		lines[i] = strings.TrimRight(line, " \t\r")
@@ -163,95 +162,12 @@ func ExtractICal(ics string) (uid, meetingType string) {
 	return uid, meetingType
 }
 
-// windows1252Extra maps bytes 0x80..0x9F to Unicode runes; 0xA0..0xFF match Unicode code points directly.
-var windows1252Extra = [32]rune{
-	0x20AC, 0xFFFD, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
-	0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0xFFFD, 0x017D, 0xFFFD,
-	0xFFFD, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
-	0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0xFFFD, 0x017E, 0x0178,
-}
-
-func decodeCharsetBytes(raw []byte, charset string) string {
-	cs := strings.ToLower(strings.TrimSpace(charset))
-	switch cs {
-	case "", "utf-8", "utf8", "us-ascii", "ascii":
-		return strings.ToValidUTF8(string(raw), "\uFFFD")
-	case "iso-8859-1", "latin1", "latin-1":
-		var b strings.Builder
-		b.Grow(len(raw))
-		for _, ch := range raw {
-			b.WriteRune(rune(ch))
-		}
-		return b.String()
-	case "iso-8859-15", "latin9", "latin-9":
-		var b strings.Builder
-		b.Grow(len(raw))
-		for _, ch := range raw {
-			switch ch {
-			case 0xA4:
-				b.WriteRune('€')
-			case 0xA6:
-				b.WriteRune('Š')
-			case 0xA8:
-				b.WriteRune('š')
-			case 0xB4:
-				b.WriteRune('Ž')
-			case 0xB8:
-				b.WriteRune('ž')
-			case 0xBC:
-				b.WriteRune('Œ')
-			case 0xBD:
-				b.WriteRune('œ')
-			case 0xBE:
-				b.WriteRune('Ÿ')
-			default:
-				b.WriteRune(rune(ch))
-			}
-		}
-		return b.String()
-	case "windows-1252", "cp1252":
-		var b strings.Builder
-		b.Grow(len(raw))
-		for _, ch := range raw {
-			if ch >= 0x80 && ch <= 0x9F {
-				b.WriteRune(windows1252Extra[ch-0x80])
-			} else {
-				b.WriteRune(rune(ch))
-			}
-		}
-		return b.String()
-	default:
-		return strings.ToValidUTF8(string(raw), "\uFFFD")
-	}
-}
-
-var headerWordDecoder = mime.WordDecoder{
-	CharsetReader: func(charset string, input io.Reader) (io.Reader, error) {
-		raw, err := io.ReadAll(input)
-		if err != nil {
-			return nil, err
-		}
-		return strings.NewReader(decodeCharsetBytes(raw, charset)), nil
-	},
-}
-
-func decodeHeaderWords(raw string) string {
-	if raw == "" {
-		return ""
-	}
-	decoded, err := headerWordDecoder.DecodeHeader(raw)
-	if err != nil {
-		return raw
-	}
-	return decoded
-}
-
 func parseAddressList(raw string) []core.SourceRecipient {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
 		return nil
 	}
-	parser := mail.AddressParser{WordDecoder: &headerWordDecoder}
+	parser := mail.AddressParser{WordDecoder: &wire.HeaderWords}
 	parsed, err := parser.ParseList(trimmed)
 	if err != nil {
 		// Fall back item by item when a malformed display name breaks full list parsing.
@@ -279,33 +195,6 @@ func parseAddressList(raw string) []core.SourceRecipient {
 	return out
 }
 
-func decodeTransferEncoding(raw []byte, encoding string) []byte {
-	switch strings.ToLower(strings.TrimSpace(encoding)) {
-	case "base64":
-		cleaned := strings.Map(func(r rune) rune {
-			if r == '\r' || r == '\n' || r == ' ' || r == '\t' {
-				return -1
-			}
-			return r
-		}, string(raw))
-		if decoded, err := base64.StdEncoding.DecodeString(cleaned); err == nil {
-			return decoded
-		}
-		if decoded, err := base64.RawStdEncoding.DecodeString(strings.TrimRight(cleaned, "=")); err == nil {
-			return decoded
-		}
-		return raw
-	case "quoted-printable":
-		decoded, err := io.ReadAll(quotedprintable.NewReader(bytes.NewReader(raw)))
-		if err == nil {
-			return decoded
-		}
-		return raw
-	default:
-		return raw
-	}
-}
-
 type extractedMIME struct {
 	body        string
 	files       []core.SourceFile
@@ -329,7 +218,7 @@ func extractMIMEParts(contentType, disposition, encoding string, body []byte) ex
 
 func (a *mimeAccumulator) walkPart(ct, cd, cte string, raw []byte) {
 	mediaType, params, err := mime.ParseMediaType(ct)
-	if err != nil || mediaType == "" {
+	if (err != nil && !errors.Is(err, mime.ErrInvalidMediaParameter)) || mediaType == "" {
 		mediaType = "text/plain"
 		params = map[string]string{}
 	}
@@ -362,28 +251,21 @@ func (a *mimeAccumulator) walkMultipart(mediaType, boundary string, raw []byte) 
 }
 
 func (a *mimeAccumulator) handleLeafPart(mediaType string, params map[string]string, cd, cte string, raw []byte) {
-	decoded := decodeTransferEncoding(raw, cte)
+	decoded := wire.DecodeTransfer(raw, cte)
 	dispType, dispParams, _ := mime.ParseMediaType(cd)
-	filename := partFilename(dispParams["filename"], params["name"])
+	filename := wire.PartFileName(dispParams["filename"], params["name"])
 	if strings.EqualFold(dispType, "attachment") || filename != "" {
 		a.recordAttachment(mediaType, filename, decoded)
 		return
 	}
 	switch mediaType {
 	case "text/plain":
-		a.plains = append(a.plains, decodeCharsetBytes(decoded, params["charset"]))
+		a.plains = append(a.plains, wire.DecodeCharset(decoded, params["charset"]))
 	case "text/html":
-		a.htmls = append(a.htmls, decodeCharsetBytes(decoded, params["charset"]))
+		a.htmls = append(a.htmls, wire.DecodeCharset(decoded, params["charset"]))
 	case "text/calendar":
-		a.recordCalendar(decodeCharsetBytes(decoded, params["charset"]))
+		a.recordCalendar(wire.DecodeCharset(decoded, params["charset"]))
 	}
-}
-
-func partFilename(dispName, paramName string) string {
-	if name := strings.TrimSpace(decodeHeaderWords(dispName)); name != "" {
-		return name
-	}
-	return strings.TrimSpace(decodeHeaderWords(paramName))
 }
 
 func (a *mimeAccumulator) recordAttachment(mediaType, filename string, decoded []byte) {
@@ -472,7 +354,7 @@ func ParseMessage(ref string, raw []byte, ownerAddrs []string, fallbackNow time.
 	if err != nil {
 		return core.SourceMessage{}, fmt.Errorf("read rfc5322 body: %w", err)
 	}
-	subject := strings.TrimSpace(decodeHeaderWords(msg.Header.Get("Subject")))
+	subject := strings.TrimSpace(wire.DecodeHeader(msg.Header.Get("Subject")))
 	fromList := parseAddressList(msg.Header.Get("From"))
 	var authorName, authorMail string
 	if len(fromList) > 0 {

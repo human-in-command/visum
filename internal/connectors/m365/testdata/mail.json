@@ -1,0 +1,46 @@
+[
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me/messages/mail-1%3D?$select=id,receivedDateTime,sentDateTime,subject,from,toRecipients,ccRecipients,bodyPreview,body,hasAttachments,conversationId,internetMessageId,isRead,inferenceClassification,isDraft,parentFolderId",
+    "status": 200,
+    "json": {
+      "id": "mail-1=",
+      "receivedDateTime": "2026-01-14T08:01:02Z",
+      "sentDateTime": "2026-01-14T08:01:00Z",
+      "subject": "Quote",
+      "from": {"emailAddress": {"name": "Alex Sample", "address": "Alex@Example.com"}},
+      "toRecipients": [{"emailAddress": {"name": "Camille Demo", "address": "camille.demo@example.com"}}],
+      "ccRecipients": [
+        {"emailAddress": {"name": "Alex Sample", "address": "alex@example.com"}},
+        {"emailAddress": {"name": "Robin Trial", "address": "robin@example.com"}}
+      ],
+      "bodyPreview": "See the plan",
+      "body": {"contentType": "html", "content": "<p>See the plan</p><p><img src=\"cid:plan@1\"></p><p><img src=\"cid:unknown\">Thanks</p>"},
+      "hasAttachments": false,
+      "conversationId": "conversation-1",
+      "internetMessageId": "<quote@example.com>",
+      "isRead": true,
+      "inferenceClassification": "focused",
+      "isDraft": false,
+      "parentFolderId": "inbox"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me/messages/mail-1%3D/attachments?$select=id,name,contentType,size,isInline,contentId",
+    "status": 200,
+    "json": {
+      "value": [
+        {"@odata.type": "#microsoft.graph.fileAttachment", "id": "file-1", "name": "quote.pdf", "contentType": "application/pdf", "size": 1234, "isInline": false, "contentId": null},
+        {"@odata.type": "#microsoft.graph.fileAttachment", "id": "file-2", "name": "plan.png", "contentType": "image/png", "size": 10, "isInline": true, "contentId": "<plan@1>"},
+        {"@odata.type": "#microsoft.graph.fileAttachment", "id": "file-3", "name": "logo.png", "contentType": "image/png", "size": 5, "isInline": true, "contentId": "logo@1"}
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me?$select=id,displayName,mail,userPrincipalName",
+    "status": 200,
+    "json": {"id": "owner-account-1", "displayName": "Camille Demo", "mail": "camille.demo@example.com", "userPrincipalName": "camille.demo@example.com"}
+  }
+]
