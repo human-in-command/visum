@@ -317,51 +317,10 @@ func checkpointReportsCountOnConn(ctx context.Context, c *sql.Conn, in wakeupCon
 }
 
 func readingIDsToShowOnConn(ctx context.Context, c *sql.Conn, pairs []TriagePair) ([]int64, error) {
-	knownRows, err := rowMap(ctx, c, triageKnownSQL)
+	summary, err := readingSummaryOnConn(ctx, c, pairs)
 	if err != nil {
 		return nil, err
 	}
-	known := make(map[int64]bool, len(knownRows))
-	for _, r := range knownRows {
-		if id, ok := mapInt(r, "id"); ok {
-			known[id] = true
-		}
-	}
-	chanRows, err := rowMap(ctx, c, "SELECT id, titre, type, ref_externe FROM canal")
-	if err != nil {
-		return nil, err
-	}
-	channels := make(map[int64]core.ReadingChannel, len(chanRows))
-	for _, r := range chanRows {
-		channels[mustInt(r, "id")] = core.ReadingChannel{
-			Title: textPtr(r, "titre"), Type: rowString(r, "type"), ExternalRef: rowString(r, "ref_externe"),
-		}
-	}
-	readingPairs := make([]core.ReadingPair, len(pairs))
-	for i, p := range pairs {
-		readingPairs[i] = core.ReadingPair{
-			Message: core.ReadingMessage{
-				ID: p.Message.ID, ConversationID: p.Message.ChannelID,
-				ReceivedAt: textValue(p.Message.ReceivedAt), AuthorName: textValue(p.Message.AuthorName),
-				AuthorPersonID: p.Message.AuthorPersonID, ChannelType: textValue(p.Message.ChannelType),
-			},
-			State: p.State.State,
-		}
-	}
-	groups := core.GroupReading(readingPairs, channels, known)
-	histRows, err := rowMap(ctx, c,
-		"SELECT id, ligne_id, apres, le FROM historique WHERE table_nom='reveil' AND champ='lecture' AND avant='reel'")
-	if err != nil {
-		return nil, err
-	}
-	history := make([]core.ReadingHistoryRow, len(histRows))
-	for i, r := range histRows {
-		history[i] = core.ReadingHistoryRow{
-			ID: intPtr(r, "id"), LineID: intPtr(r, "ligne_id"),
-			At: rowString(r, "le"), After: rowString(r, "apres"),
-		}
-	}
-	summary := core.SummarizeReading(groups, core.ReadingShownCounts(history, groups), core.ReadingGroupsMax)
 	return core.ReadingShownIDs(summary), nil
 }
 

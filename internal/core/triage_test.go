@@ -273,3 +273,9 @@ func TestFollowRuleLabelTargetWinsInOrder(t *testing.T) {
 		t.Fatalf("account wins last: %+v", label.Target)
 	}
 }
+
+func TestSettledByReplyTextNamesTheCoveringReply(t *testing.T) {
+	if got := SettledByReplyText(201); got != "settled_by_reply #201" {
+		t.Fatalf("text: %q", got)
+	}
+}

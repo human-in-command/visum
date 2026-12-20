@@ -59,10 +59,8 @@ DELEGATED_COMMANDS = {
     ("agenda", "meeting"),
     ("agenda", "modify"),
     ("agenda", "reply"),
-    # message: writes and sender backfills stay with Python
-    ("message", "confirm"),
+    # message: source reads, backfills and writes stay with Python
     ("message", "refetch-source-class"),
-    ("message", "sender"),
     ("message", "sender-backfill"),
     ("message", "backfill-bursts"),
     ("message", "qualify"),

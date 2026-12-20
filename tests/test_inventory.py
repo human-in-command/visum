@@ -103,6 +103,26 @@ class TestInventory(unittest.TestCase):
         self.assertEqual(c["nom_en"], "link search")
         self.assertTrue(c["go_native"], c["nom_en"])
 
+        c = _entry(self.data, "message confirmer")
+        self.assertIsNotNone(c)
+        self.assertEqual(c["nom_en"], "message confirm")
+        self.assertTrue(c["go_native"], c["nom_en"])
+
+        c = _entry(self.data, "message emetteur")
+        self.assertIsNotNone(c)
+        self.assertEqual(c["nom_en"], "message sender")
+        self.assertTrue(c["go_native"], c["nom_en"])
+
+        c = _entry(self.data, "message emetteur-reprendre")
+        self.assertIsNotNone(c)
+        self.assertEqual(c["nom_en"], "message sender-backfill")
+        self.assertFalse(c["go_native"], c["nom_en"])
+
+        c = _entry(self.data, "lecture vus")
+        self.assertIsNotNone(c)
+        self.assertEqual(c["nom_en"], "reading seen")
+        self.assertTrue(c["go_native"], c["nom_en"])
+
     def test_known_native_objects_are_native(self):
         native_objects = inventory.go_native_objects()
         for objet in ("setting", "demo", "state", "wakeup", "welcome", "person", "backup",
@@ -111,7 +131,7 @@ class TestInventory(unittest.TestCase):
 
     def test_known_delegated_objects_are_not_native(self):
         native_objects = inventory.go_native_objects()
-        for objet in ("collect", "send", "journal", "reading", "attachment",
+        for objet in ("collect", "send", "journal", "attachment",
                       "propose", "react", "watch"):
             self.assertNotIn(objet, native_objects, objet)
 
