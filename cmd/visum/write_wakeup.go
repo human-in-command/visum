@@ -1,0 +1,99 @@
+// The native `visum wakeup close` command (ported from `reveil_clore` in `assistant/services_etat.py`):
+// closes a wake-up with `--follow-up acted|nothing`, optionally qualifies its open messages with
+// `--messages` (reason `wakeup_closed`), supports `--dry-run`, closes the checkpoint when the wake-up
+// reason is `point` (reusing `store.CloseCheckpoint`), and renders closing rules, missing-ticket
+// notice, and `memory_prompts`.
+package main
+
+import (
+	"context"
+	"errors"
+	"io"
+	"strings"
+
+	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/store"
+)
+
+// wakeupCloseDecl declares `wakeup close <number> --follow-up acted|nothing [--messages ...] [--dry-run]`.
+func wakeupCloseDecl() verbDecl {
+	return verbDecl{
+		internal: "reveil clore", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{
+			positionals: []posDecl{{name: "number", required: true}},
+			options: []optDecl{
+				{flag: "--follow-up", dest: "suite", kind: optChoice, choices: core.WakeupFollowUps, required: true},
+				{flag: "--messages", dest: "messages", kind: optChoice, choices: core.AllMessageStatuses},
+				{flag: "--dry-run", dest: "a_sec", kind: optFlag}, //nolint:misspell // internal dest name
+			},
+		},
+		native: wakeupCloseVerb,
+	}
+}
+
+// wakeupCloseVerb answers `wakeup close` (`reveil_clore`).
+func wakeupCloseVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	rawID := strings.TrimSpace(v.pos(0))
+	id, err := parseStrictInt(rawID)
+	if err != nil {
+		reason := native.rt.tr.T("msg.services_memoire.numeric_id_expected", //nolint:misspell // internal message key
+			core.StringParam("nom", native.rt.tr.T("msg.services_etat.wakeup_label")), //nolint:misspell // internal param name
+			core.StringParam("valeur", v.pos(0)))                                      //nolint:misspell // internal param name
+		return failUsage(native, internal, reason, wantJSON, stdout, stderr)
+	}
+	table, err := core.ReadScheduleTable(native.conf)
+	if err != nil {
+		return writeFailure(internal, &core.AppError{Code: "config_invalide", Reason: err.Error()}, //nolint:misspell // catalogue internal code
+			native.now, native.rt.loc, native.rt.tr, wantJSON, stdout, stderr)
+	}
+	res, err := native.db.WakeupClose(context.Background(), store.WakeupCloseInput{
+		WakeupID:      id,
+		FollowUp:      v.choice("suite"),
+		MessageStatus: v.choice("messages"),
+		DryRun:        v.flag("a_sec"), //nolint:misspell // internal dest name
+		By:            v.globals.actor,
+		Now:           native.now,
+		Location:      native.rt.loc,
+		Schedule:      table,
+		Translator:    native.rt.tr,
+	})
+	if err != nil {
+		if errors.Is(err, store.ErrWakeupNotFound) {
+			reason := native.rt.tr.T("msg.services_memoire.not_found", //nolint:misspell // internal message key
+				core.StringParam("nom", native.rt.tr.T("msg.services_etat.wakeup_label")), //nolint:misspell // internal param name
+				core.IntParam("id", id))
+			return failCode(native, internal, "introuvable", reason, wantJSON, stdout, stderr) //nolint:misspell // catalogue internal code
+		}
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	return succeed(native, internal, wakeupCloseObject(res, native), res.Warnings, wantJSON, stdout, stderr)
+}
+
+func wakeupCloseObject(res store.WakeupCloseResult, native nativeRead) core.Value {
+	obj := core.NewOrderedObject(
+		fld("reveil", core.IntValue(res.WakeupID)),                      //nolint:misspell // internal key, translated at the boundary
+		fld("suite", core.StringValue(res.FollowUp)),                    //nolint:misspell // internal key, translated at the boundary
+		fld("messages_ouverts", core.IntValue(int64(res.OpenMessages))), //nolint:misspell // internal key, translated at the boundary
+	)
+	if res.DryRun {
+		obj.Set("a_sec", core.BoolValue(true)) //nolint:misspell // internal key, translated at the boundary
+	}
+	if res.MessageStatus != "" {
+		obj.Set("message_statut", core.StringValue(res.MessageStatus))             //nolint:misspell // internal key, translated at the boundary
+		obj.Set("raison", core.StringValue(res.Reason))                            //nolint:misspell // internal key, translated at the boundary
+		obj.Set("messages_qualifies", core.IntValue(int64(res.QualifiedMessages))) //nolint:misspell // internal key, translated at the boundary
+	}
+	if len(res.Rules) > 0 {
+		obj.Set("regles", briefRulesValue(res.Rules)) //nolint:misspell // internal key, translated at the boundary
+	}
+	if res.WhatIsLeft != "" {
+		obj.Set("reste_a_faire", core.StringValue(res.WhatIsLeft)) //nolint:misspell // internal key, translated at the boundary
+	}
+	if res.ClosedCheckpoint != nil {
+		obj.Set("point_clos", closeCheckpointObject(*res.ClosedCheckpoint, native.rt.loc, native.rt.tr)) //nolint:misspell // internal key, translated at the boundary
+	}
+	if res.MemoryPrompts != nil {
+		obj.Set("memory_prompts", core.ObjectValue(*res.MemoryPrompts))
+	}
+	return core.ObjectValue(obj)
+}

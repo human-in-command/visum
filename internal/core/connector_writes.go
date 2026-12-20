@@ -77,8 +77,9 @@ type NewChatReceipt struct {
 // MailReceipt is the proof of a mail, and the draft as it was read again before it left.
 type MailReceipt struct {
 	WriteReceipt
-	DraftRef string
-	Verified MailContent
+	DraftRef          string
+	Verified          MailContent
+	RefusedRecipients []string
 }
 
 // CalendarReceipt is the proof of a calendar write. Event is the one created, when the provider gives it back.
