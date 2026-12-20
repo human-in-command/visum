@@ -1,9 +1,9 @@
 // The native read-only message commands (issue #402): `message show` (without --fresh) and
 // `message search`, the three `context` readings, `channel list` and `channel reactive`, and
 // `exchanges`. Of the writes, `message confirm` and `message sender` run natively too (#453),
-// as does `mail dedupe` (#457); the other write verbs stay with Python, as do `message show
-// --fresh` and the rest of the `mail` group: in the reference, mail search and thread always read
-// at the source connector.
+// as do `mail dedupe` (#457) and, since #478, the source reads and backfills `mail search`,
+// `mail thread`, `mail refetch-bodies` and `message refetch-source-class` (in mail_source.go and
+// mail_refetch.go). The other write verbs stay with Python, as does `message show --fresh`.
 package main
 
 import (
@@ -30,7 +30,10 @@ func messageGroupDecl() groupDecl {
 			internal: "message confirmer", //nolint:misspell // internal command name, translated at the boundary
 			decl:     messageConfirmDecl(), native: messageConfirmVerb,
 		},
-		"refetch-source-class": {internal: "message relire-classe-source"}, //nolint:misspell // internal command name, translated at the boundary
+		"refetch-source-class": { //nolint:misspell // internal command name, translated at the boundary
+			internal: "message relire-classe-source", //nolint:misspell // internal command name, translated at the boundary
+			decl:     commandDecl{options: refetchOptions(true)}, native: messageRefetchSourceClassVerb,
+		},
 		"search": {
 			internal: "message chercher", //nolint:misspell // internal command name, translated at the boundary
 			decl: commandDecl{
@@ -407,11 +410,28 @@ func mailGroupDecl() groupDecl {
 		"create": {internal: "mail creer"}, //nolint:misspell // internal command name, translated at the boundary
 		"dedupe": {internal: "mail dedoublonner", //nolint:misspell // internal command name, translated at the boundary
 			decl: mailDedupeDecl(), native: mailDedupeVerb},
-		"forward":        {internal: "mail transferer"},   //nolint:misspell // internal command name, translated at the boundary
-		"refetch-bodies": {internal: "mail relire-corps"}, //nolint:misspell // internal command name, translated at the boundary
-		"reply":          {internal: "mail repondre"},     //nolint:misspell // internal command name, translated at the boundary
-		"search":         {internal: "mail chercher"},     //nolint:misspell // internal command name, translated at the boundary
-		"thread":         {internal: "mail fil"},          //nolint:misspell // internal command name, translated at the boundary
+		"forward": {internal: "mail transferer"}, //nolint:misspell // internal command name, translated at the boundary
+		"refetch-bodies": { //nolint:misspell // internal command name, translated at the boundary
+			internal: "mail relire-corps", //nolint:misspell // internal command name, translated at the boundary
+			decl:     commandDecl{options: refetchOptions(false)}, native: mailRefetchBodiesVerb,
+		},
+		"reply": {internal: "mail repondre"}, //nolint:misspell // internal command name, translated at the boundary
+		"search": { //nolint:misspell // internal command name, translated at the boundary
+			internal: "mail chercher", //nolint:misspell // internal command name, translated at the boundary
+			decl: commandDecl{
+				positionals: []posDecl{{name: "requete", required: true}}, //nolint:misspell // internal positional name
+				options: append([]optDecl{{flag: "--max", dest: "max", kind: optInt}},
+					mailFilterOptions()...),
+			},
+			native: mailSearchVerb,
+		},
+		"thread": { //nolint:misspell // internal command name, translated at the boundary
+			internal: "mail fil", //nolint:misspell // internal command name, translated at the boundary
+			decl: commandDecl{options: []optDecl{
+				{flag: "--message", dest: "message", kind: optInt, required: true},
+			}},
+			native: mailThreadVerb,
+		},
 	}
 	return groupDecl{object: "mail", verbs: verbs, order: sortedVerbs(verbs)}
 }
