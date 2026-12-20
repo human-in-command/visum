@@ -1,6 +1,6 @@
 // The opening of a pre-flight (ported from `cmd_ouvrir`, `_evaluer_qualification`, `_style`, `implication_mode`,
-// `action_par_defaut`, `rendu_chat`, `rendu_groupe`, `texte_alerte_activite` and `phrase_reactions` of
-// `assistant/services_preflight.py`, `assistant/services_chat.py` and `assistant/noyau/activite.py`): which calls Go
+// `action_par_defaut`, `rendu_chat`, `rendu_groupe`, activity alerts and `phrase_reactions` of
+// `assistant/services_preflight.py`, `assistant/services_chat.py` and the activity core module): which calls Go
 // answers natively before any write, channel-type checks, hot-qualification gating, and the ordered JSON blocks stored
 // in the pre-flight context and returned to the caller. Pure: values in, decisions and ordered values out.
 
@@ -271,7 +271,7 @@ func ActivityPreviewValue(preview *ActivityPreview) Value {
 	return ObjectValue(NewOrderedObject(fields...))
 }
 
-// ActivityAlertText formats the concise alert summarizing cross-channel activity (`texte_alerte_activite`).
+// ActivityAlertText formats the concise alert summarizing cross-channel activity.
 func ActivityAlertText(preview *ActivityPreview, tr *Translator) string {
 	if preview == nil || len(preview.Messages) == 0 {
 		return ""
@@ -286,7 +286,7 @@ func ActivityAlertText(preview *ActivityPreview, tr *Translator) string {
 		StringParam("exemples", strings.Join(examples, "; "))) //nolint:misspell // catalogue param shared with Python
 }
 
-// FreshnessReportValue renders a FreshnessReport with Python's internal keys (`evaluer_fraicheur_collecte`).
+// FreshnessReportValue renders a FreshnessReport with Python's internal collection-freshness keys.
 func FreshnessReportValue(report *FreshnessReport) Value {
 	if report == nil {
 		return NullValue()
@@ -438,7 +438,7 @@ func NewChatPairRender(personName string, existing bool, channelID *int64, disca
 			Field{Key: "note", Value: StringValue(note)},
 		))
 	}
-	var user, by, warn, refusal Value = NullValue(), NullValue(), NullValue(), NullValue()
+	var user, by, warn, refusal = NullValue(), NullValue(), NullValue(), NullValue()
 	if target != nil {
 		if target.User != "" {
 			user = StringValue(target.User)

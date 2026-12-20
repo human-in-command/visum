@@ -255,6 +255,9 @@ func resolvePersonScoredExactOnConn(ctx context.Context, c *sql.Conn, ref string
 		return &core.AppError{Code: "reference_ambigue",
 			Reason: tr.T("msg.services_memoire.ambiguous_person", core.StringParam("ref", ref),
 				core.StringParam("candidats", strings.Join(parts, tr.ListSeparator())))}
+	case core.ResolutionNone:
+		return &core.AppError{Code: "personne_introuvable",
+			Reason: tr.M("msg.services_memoire.person_not_found", core.StringParam("ref", ref))}
 	default:
 		return &core.AppError{Code: "personne_introuvable",
 			Reason: tr.M("msg.services_memoire.person_not_found", core.StringParam("ref", ref))}
