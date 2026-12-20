@@ -306,8 +306,11 @@ func runReal(ctx context.Context, argv []string, input string, timeout time.Dura
 	var stdoutBuf, stderrBuf bytes.Buffer
 	cmd.Stdout = &stdoutBuf
 	cmd.Stderr = &stderrBuf
+	// A child the bridge leaves behind keeps the pipes open: bound the wait for them after the exit.
+	cmd.WaitDelay = time.Second
 	err := cmd.Run()
-	if err == nil {
+	// ErrWaitDelay with a clean exit: the bridge answered and only a leftover child still holds the pipes.
+	if err == nil || errors.Is(err, exec.ErrWaitDelay) && bounded.Err() == nil {
 		return RunResult{Code: 0, Stdout: stdoutBuf.String(), Stderr: stderrBuf.String()}, nil
 	}
 	if ctxErr := ctx.Err(); ctxErr != nil {

@@ -20,6 +20,9 @@ var (
 	ErrCommandTimeout  = errors.New("wake command timed out")
 )
 
+// pipeWaitDelay bounds the wait for the pipes of a command that already exited.
+const pipeWaitDelay = time.Second
+
 // CommandResult is one finished wake command.
 type CommandResult struct {
 	Code   int
@@ -104,8 +107,12 @@ func runReal(ctx context.Context, argv []string, timeout time.Duration) (Command
 	cmd := exec.CommandContext(bounded, argv[0], argv[1:]...) // #nosec G204 -- configured by the owner, no shell
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	// A child the command leaves behind keeps the pipes open: without a wait delay, Run would wait for it with
+	// no bound, past the timeout.
+	cmd.WaitDelay = pipeWaitDelay
 	err := cmd.Run()
-	if err == nil {
+	// ErrWaitDelay with a clean exit: the command succeeded and only a leftover child still holds the pipes.
+	if err == nil || errors.Is(err, exec.ErrWaitDelay) && bounded.Err() == nil {
 		return CommandResult{Stdout: stdout.String(), Stderr: stderr.String()}, nil
 	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
@@ -121,5 +128,5 @@ func runReal(ctx context.Context, argv []string, timeout time.Duration) (Command
 	if errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
 		return CommandResult{}, ErrCommandNotFound
 	}
-	return CommandResult{}, fmt.Errorf("start wake command: %w", err)
+	return CommandResult{}, err //nolint:wrapcheck // the original cause is the detail the owner reads
 }
