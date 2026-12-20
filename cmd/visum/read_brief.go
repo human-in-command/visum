@@ -1,6 +1,7 @@
 // The native `brief` views (issue #402): `--today` and `--meeting REF` over the local store
-// (the triage-backed sections included). The drafting-oriented forms (--about, --message,
-// --person, --conversation, --topic, --space, --moment) stay delegated to Python untouched.
+// (the triage-backed sections included), and the drafting forms (issue #485): --message,
+// --person, --conversation, --topic, --space and --moment give the `a_savoir` block read-only.
+// `--about` stays delegated to Python untouched (a wide history search).
 package main
 
 import (
@@ -13,7 +14,7 @@ import (
 )
 
 // briefDelegateFlags are the flags of the forms this runner hands to Python.
-var briefDelegateFlags = []string{"--about", "--message", "--person", "--conversation", "--topic", "--space", "--moment"}
+var briefDelegateFlags = []string{"--about"}
 
 // runBrief answers the bare `brief` command.
 func runBrief(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
@@ -34,6 +35,12 @@ func runBrief(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	decl := commandDecl{options: []optDecl{
 		{flag: "--today", dest: "aujourdhui", kind: optFlag}, //nolint:misspell // internal dest name
 		{flag: "--meeting", dest: "reunion", kind: optText},  //nolint:misspell // internal dest name
+		{flag: "--message", dest: "message", kind: optText},
+		{flag: "--person", dest: "personne", kind: optAppendText},
+		{flag: "--conversation", dest: "discussion", kind: optText},
+		{flag: "--topic", dest: "sujet", kind: optText},
+		{flag: "--space", dest: "espace", kind: optText},
+		{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments},
 	}}
 	parsed := parseCommandArgs(tokens, before, decl)
 	if parsed.help {
@@ -77,6 +84,9 @@ func runBrief(argv []string, req request, prog0 string, stdout, stderr io.Writer
 			return succeed(native, internal, briefMeetingValue(result), nil, wantJSON, stdout, stderr)
 		}
 		return writeScreenLines(native, briefMeetingScreen(result, native), "", stdout, stderr)
+	}
+	if briefFormsWanted(&parsed) {
+		return briefFormVerb(native, &parsed, internal, wantJSON, stdout, stderr)
 	}
 	reason := native.rt.tr.T("msg.services_brief.about_what") //nolint:misspell // internal message key
 	return failUsage(native, internal, reason, wantJSON, stdout, stderr)
