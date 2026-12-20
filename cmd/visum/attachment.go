@@ -280,6 +280,9 @@ func readMessageAtSource(ctx context.Context, native nativeRead, conn core.Conne
 			}
 			read, err = conn.ReadMail(ctx, refreshed.MessageRef)
 		}
+		if errors.Is(err, core.ErrRemoteAbsent) {
+			return nil, nil
+		}
 		if err != nil {
 			return nil, err
 		}

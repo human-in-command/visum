@@ -987,6 +987,13 @@ _PREFLIGHT_OPEN_PR3_AGENDA_SCENARIOS = (
 )
 
 _EPIC_3 = (
+    # Issue #575: a mail the source no longer holds (the trial connector answers None) is `message_not_found`, exit 5,
+    # for the attachment list and the fresh reread alike.
+    Scenario("attachment-list-mail-absent-demo", 3, True, ("--json", "attachment", "list", "46"), fixture="demo",
+             expect_exit=5, note="native Go (#575): a mail absent at the source is message_introuvable, exit 5"),
+    Scenario("message-show-mail-fresh-absent-demo", 3, True, ("--json", "message", "show", "46", "--fresh"),
+             fixture="demo", expect_exit=5,
+             note="native Go (#575): fresh reread of a mail absent at the source is message_introuvable, exit 5"),
     # Issue #485 (part 1): native Go `rule list --account/--space`, `message show --fresh` and the
     # on-demand source reads of `agenda list --read-source`. Rule filters are read-only; the fresh
     # reread of a message whose id does not exist is refused before any connector is opened; the
