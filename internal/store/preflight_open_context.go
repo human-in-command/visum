@@ -39,11 +39,12 @@ type PreflightContextBundle struct {
 
 // PreflightContextData reads all local context for `preflight open` in read-only queries.
 func (d *DB) PreflightContextData(ctx context.Context, channel PreflightChannelFull, people []PreflightPersonRow,
-	pids []int64, topicID *int64, msg *PreflightMessageRow, action, now string, freshnessMin int,
+	pids []int64, topicID *int64, msg *PreflightMessageRow, action string, isMail bool,
+	mailRecipients []core.MailRecipientDetail, now string, freshnessMin int,
 	loc *time.Location, tr *core.Translator) (PreflightContextBundle, error) {
 	var out PreflightContextBundle
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		if err := readRecipientsAndCasesOnConn(ctx, c, channel, pids, topicID, msg, &out); err != nil {
+		if err := readRecipientsAndCasesOnConn(ctx, c, channel, pids, topicID, msg, isMail, &out); err != nil {
 			return err
 		}
 		if err := readPeopleAndStylesOnConn(ctx, c, channel, people, topicID, tr, &out); err != nil {
@@ -57,6 +58,27 @@ func (d *DB) PreflightContextData(ctx context.Context, channel PreflightChannelF
 	if err != nil {
 		return out, err
 	}
+	if len(mailRecipients) > 0 {
+		seenPIDs := map[int64]bool{}
+		for _, card := range out.QualCards {
+			if card.ID != nil {
+				seenPIDs[*card.ID] = true
+			}
+		}
+		for _, rec := range mailRecipients {
+			if rec.PersonID != nil && seenPIDs[*rec.PersonID] {
+				continue
+			}
+			name := rec.Name
+			if name == "" {
+				name = rec.Address
+			}
+			out.QualCards = append(out.QualCards, core.PersonCard{
+				ID: rec.PersonID, Slug: rec.Address, Name: name, Address: rec.Address,
+				Addresses: []string{rec.Address}, Nature: "humain",
+			})
+		}
+	}
 	if action != core.PreflightActionAgenda && !slices.Contains(core.ActivityExcludedChannelTypes, channel.Type) {
 		if err := d.readOpenActivity(ctx, channel, pids, topicID, msg, now, freshnessMin, loc, tr, &out); err != nil {
 			return out, err
@@ -66,9 +88,11 @@ func (d *DB) PreflightContextData(ctx context.Context, channel PreflightChannelF
 }
 
 func readRecipientsAndCasesOnConn(ctx context.Context, c *sql.Conn, channel PreflightChannelFull, pids []int64,
-	topicID *int64, msg *PreflightMessageRow, out *PreflightContextBundle) error {
-	if err := readRecipientDeltaOnConn(ctx, c, channel, pids, msg, out); err != nil {
-		return err
+	topicID *int64, msg *PreflightMessageRow, isMail bool, out *PreflightContextBundle) error {
+	if !isMail {
+		if err := readRecipientDeltaOnConn(ctx, c, channel, pids, msg, out); err != nil {
+			return err
+		}
 	}
 	return readOpenCasesOnConn(ctx, c, pids, topicID, out)
 }

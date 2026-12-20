@@ -16,28 +16,34 @@ import (
 
 // OpenFacts is what is known of a `preflight open` call before anything is written or queried at a remote connector.
 // Action is the effective action (explicit or deduced from the channel). SourceNative says the connector needed for
-// remote member reading or inline image capability checks is in Go's registry.
+// remote member reading, inline image capability checks, or on-demand calendar rereads is in Go's registry.
 type OpenFacts struct {
 	Action               string
 	MailOperation        string
 	HasInline            bool
 	NeedsGroupMembers    bool
 	NewChat              bool
+	AgendaNeedsReread    bool
 	SourceNative         bool
+	MailSourceNative     bool
 	ChatAccountsReadable bool
 	Texts                []string
 }
 
 // OpensNatively reports whether `preflight open` is answered natively by Go (`true`) or handed to Python before any
-// write (`false`). In PR 1, mail and calendar actions stay with Python, as does any call that must query a connector
-// absent from Go's registry (such as reading group members on an unguarded Microsoft 365 group chat).
+// write (`false`). Every action (message, reaction, mail, calendar) opens natively; only calls that must query a
+// connector absent from Go's registry (such as reading group members on an unguarded Microsoft 365 group chat, mail
+// operations on an m365/gmail account, or on-demand calendar rereads on an m365/gmail account) hand over to Python.
 func OpensNatively(f OpenFacts) bool {
 	for _, text := range f.Texts {
 		if !storable(text) {
 			return false
 		}
 	}
-	if f.MailOperation != "" || f.Action == PreflightActionMail || f.Action == PreflightActionAgenda {
+	if f.Action == PreflightActionAgenda && f.AgendaNeedsReread && !f.SourceNative {
+		return false
+	}
+	if f.MailOperation != "" && f.Action == PreflightActionMail && !f.MailSourceNative {
 		return false
 	}
 	if f.HasInline && !f.SourceNative {

@@ -116,6 +116,11 @@ class TestInventory(unittest.TestCase):
         c = _entry(self.data, "message emetteur-reprendre")
         self.assertIsNotNone(c)
         self.assertEqual(c["nom_en"], "message sender-backfill")
+        self.assertTrue(c["go_native"], c["nom_en"])
+
+        c = _entry(self.data, "message rafale-reprendre")
+        self.assertIsNotNone(c)
+        self.assertEqual(c["nom_en"], "message backfill-bursts")
         self.assertFalse(c["go_native"], c["nom_en"])
 
         c = _entry(self.data, "lecture vus")
@@ -126,12 +131,12 @@ class TestInventory(unittest.TestCase):
     def test_known_native_objects_are_native(self):
         native_objects = inventory.go_native_objects()
         for objet in ("setting", "demo", "state", "wakeup", "welcome", "person", "backup",
-                      "connection", "report", "routing", "repo", "collect", "watch"):
+                      "connection", "report", "routing", "repo", "collect", "watch", "attachment"):
             self.assertIn(objet, native_objects, objet)
 
     def test_known_delegated_objects_are_not_native(self):
         native_objects = inventory.go_native_objects()
-        for objet in ("send", "journal", "attachment",
+        for objet in ("send", "journal",
                       "propose", "react"):
             self.assertNotIn(objet, native_objects, objet)
 

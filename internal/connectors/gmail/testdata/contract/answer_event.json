@@ -1,0 +1,27 @@
+[
+  {
+    "method": "GET",
+    "url": "https://www.googleapis.com/calendar/v3/calendars/primary/events/ev-1",
+    "status": 200,
+    "json": {
+      "id": "ev-1",
+      "attendees": [
+        {"email": "alex@example.test", "responseStatus": "accepted"},
+        {"email": "camille.demo@example.test", "self": true, "responseStatus": "needsAction"}
+      ]
+    }
+  },
+  {
+    "method": "PATCH",
+    "url": "https://www.googleapis.com/calendar/v3/calendars/primary/events/ev-1?sendUpdates=all",
+    "request_json": {
+      "attendees": [
+        {"email": "alex@example.test", "responseStatus": "accepted"},
+        {"email": "camille.demo@example.test", "self": true, "responseStatus": "tentative", "comment": "Maybe late"}
+      ]
+    },
+    "status": 200,
+    "json": {"id": "ev-1"},
+    "commits": true
+  }
+]

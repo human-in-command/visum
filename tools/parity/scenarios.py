@@ -600,6 +600,64 @@ _STYLE_FACTS = (
      "--source", "observed"),
 )
 
+# Issue #479: the seeds of `message sender-backfill` — an unset sender from the owner, a marked text, a
+# send to correct to the assistant (its ref names the fixture delivery), and a presumed item to confirm.
+_SENDER_BACKFILL_SEED = (
+    "INSERT INTO message (id, canal_id, ref_message, auteur_personne_id, auteur_nom, auteur_mail, de_titulaire, "
+    "emetteur, recu_le, corps_texte, statut, passe_id) VALUES "
+    "(9010, 2, 'fx-seed-9010', 1, 'Nadia Essai', 'nadia.essai@fixture.example', 1, NULL, "
+    "'2026-10-21T09:00:00Z', 'The dashboard draft is ready.', 'clos', 1), "
+    "(9011, 2, 'fx-seed-9011', 1, 'Nadia Essai', 'nadia.essai@fixture.example', 1, NULL, "
+    "'2026-10-21T09:05:00Z', '🤖 Assistant\nStatus sent to Camille.', 'clos', 1), "
+    "(9012, 2, 'fx-msg-sent-001', 1, 'Nadia Essai', 'nadia.essai@fixture.example', 1, 'titulaire', "
+    "'2026-10-21T09:10:00Z', 'Reply the app sent.', 'clos', 1), "
+    "(9013, 2, 'fx-seed-9013', 1, 'Nadia Essai', 'nadia.essai@fixture.example', 1, 'assistant_presume', "
+    "'2026-10-21T09:15:00Z', 'Sent near a traced write.', 'clos', 1)",
+)
+
+# Issue #479: the seeds of `channel attach-members` — five one-to-one chats, one member each way: a known
+# mail (Camille's identity), a stranger whose person is created, a nameless member the sole author covers,
+# two authors nobody can choose between, and a quiet chat where the owner wrote alone.
+_ATTACH_MEMBERS_SEED = (
+    "INSERT INTO canal (id, systeme, type, ref_externe, titre, compte_id, espace_id, outil) VALUES "
+    "(900, 'm365', 'chat_1a1', 'fx-seed-chat-900', 'Fixture known mail chat', 1, 1, 'teams'), "
+    "(901, 'm365', 'chat_1a1', 'fx-seed-chat-901', 'Fixture stranger chat', 1, 1, 'teams'), "
+    "(902, 'm365', 'chat_1a1', 'fx-seed-chat-902', 'Fixture author chat', 1, 1, 'teams'), "
+    "(903, 'm365', 'chat_1a1', 'fx-seed-chat-903', 'Fixture two authors chat', 1, 1, 'teams'), "
+    "(904, 'm365', 'chat_1a1', 'fx-seed-chat-904', 'Fixture quiet chat', 1, 1, 'teams')",
+    "INSERT INTO canal_membre (canal_id, personne_id, mail, nom, vu_le, ref_compte) VALUES "
+    "(900, 1, 'nadia.essai@fixture.example', 'Nadia Essai', '2026-10-10T10:00:00Z', 'fx-account-nadia-essai'), "
+    "(900, NULL, 'camille.dupont@client.example', 'Camille Dupont', '2026-10-10T10:00:00Z', NULL), "
+    "(901, 1, 'nadia.essai@fixture.example', 'Nadia Essai', '2026-10-10T10:00:00Z', 'fx-account-nadia-essai'), "
+    "(901, NULL, 'fx-stranger@fixture.example', 'Fixture Stranger', '2026-10-10T10:00:00Z', NULL), "
+    "(902, 1, 'nadia.essai@fixture.example', 'Nadia Essai', '2026-10-10T10:00:00Z', 'fx-account-nadia-essai'), "
+    "(902, NULL, NULL, 'Fixture Nobody', '2026-10-10T10:00:00Z', NULL), "
+    "(903, 1, 'nadia.essai@fixture.example', 'Nadia Essai', '2026-10-10T10:00:00Z', 'fx-account-nadia-essai'), "
+    "(903, NULL, 'fx-unknown@fixture.example', 'Fixture Unknown', '2026-10-10T10:00:00Z', NULL), "
+    "(904, NULL, NULL, 'Fixture Quiet', '2026-10-10T10:00:00Z', NULL)",
+    "INSERT INTO message (id, canal_id, ref_message, auteur_personne_id, auteur_nom, auteur_mail, de_titulaire, "
+    "emetteur, recu_le, corps_texte, statut, passe_id) VALUES "
+    "(9020, 902, 'fx-seed-9020', 3, 'Camille Dupont', 'camille.dupont@client.example', 0, 'autrui', "
+    "'2026-10-21T10:00:00Z', 'A question for the owner.', 'a_lire', 1), "
+    "(9030, 903, 'fx-seed-9030', 3, 'Camille Dupont', 'camille.dupont@client.example', 0, 'autrui', "
+    "'2026-10-21T10:05:00Z', 'First of two.', 'a_lire', 1), "
+    "(9031, 903, 'fx-seed-9031', 4, 'Daniel Okafor', 'daniel.okafor@brightwater-foods.example', 0, 'autrui', "
+    "'2026-10-21T10:06:00Z', 'Second of two.', 'a_lire', 1), "
+    "(9040, 904, 'fx-seed-9040', 1, 'Nadia Essai', 'nadia.essai@fixture.example', 1, 'titulaire', "
+    "'2026-10-21T10:10:00Z', 'Anyone there?', 'clos', 1)",
+)
+
+
+# Issue #446: style import setup and a proposed style row for Camille to test replacing a validated one.
+_STYLE_IMPORT_SETUP = (
+    ("--json", "style", "import", "--file", os.path.join(_PARITY_DIR, "data", "style_import.json")),
+)
+_STYLE_CAMILLE_PROPOSAL = (
+    "INSERT INTO style_titulaire (id, personne_id, tutoiement, registre, longueur, emojis, confiance, source, "
+    "statut, valide_du) VALUES (2, 3, 'tu', 'cordial', 'courte', 'jamais', 'moyenne', 'observe', 'propose', "
+    "'2026-10-19T10:00:00Z')",
+)
+
 
 
 def _open_pf(sid, argv, exit_code, note, fixture="demo", volatile=("$.data.expires_local",), setup=()):
@@ -715,6 +773,219 @@ _PREFLIGHT_OPEN_PR1_SCENARIOS = (
              fixture="v41_populated", volatile=()),
 )
 
+# Issue #471 PR 2: native Go `preflight open` mail opener (`create`, `reply`, `forward`, owner mail,
+# domain/bcc/attachment/blocklist checks, and usage errors). Runs on `demo` where the connector is native.
+_PREFLIGHT_OPEN_PR2_MAIL_SCENARIOS = (
+    _open_pf("preflight-open-mail-create-known-demo",
+             ("--action", "mail", "--mail-operation", "create", "--to", "Daniel Okafor",
+              "--commitment", "no", "--topic", "brightwater-dashboard"),
+             0, "native Go (#471 PR 2): mail create to known external contact with domain warning"),
+    _open_pf("preflight-open-mail-create-raw-external-demo",
+             ("--action", "mail", "--mail-operation", "create", "--to", "external@partner.example",
+              "--cc", "Priya Raman", "--cc", "Alex Morgan", "--commitment", "no",
+              "--topic", "New deal", "--qualify-later"),
+             0, "native Go (#471 PR 2): raw email recipient, owner removed from cc, deferred qualification"),
+    _open_pf("preflight-open-mail-create-commitment-demo",
+             ("--action", "mail", "--mail-operation", "create", "--to", "Priya Raman",
+              "--commitment", "yes", "--topic", "brightwater-dashboard"),
+             0, "native Go (#471 PR 2): mail create with commitment opens with owner-agreement alert"),
+    _open_pf("preflight-open-mail-create-inferred-action-demo",
+             ("--mail-operation", "create", "--to", "Priya Raman",
+              "--commitment", "no", "--topic", "brightwater-dashboard"),
+             0, "native Go (#471 PR 2): --mail-operation infers --action mail when omitted"),
+    _open_pf("preflight-open-mail-create-bcc-refused-demo",
+             ("--action", "mail", "--mail-operation", "create", "--to", "Priya Raman",
+              "--bcc", "Daniel Okafor", "--commitment", "no", "--topic", "brightwater-dashboard"),
+             3, "native Go (#471 PR 2): BCC is refused when connector lacks blind-copy support", volatile=()),
+    _open_pf("preflight-open-mail-create-no-to-demo",
+             ("--action", "mail", "--mail-operation", "create",
+              "--commitment", "no", "--topic", "brightwater-dashboard"),
+             2, "native Go (#471 PR 2): mail create without --to is a usage error", volatile=()),
+    _open_pf("preflight-open-mail-create-with-message-demo",
+             ("--action", "mail", "--mail-operation", "create", "--message", "48",
+              "--to", "Daniel Okafor", "--commitment", "no", "--topic", "brightwater-dashboard"),
+             2, "native Go (#471 PR 2): mail create with --message is a usage error", volatile=()),
+    _open_pf("preflight-open-mail-create-bad-address-demo",
+             ("--action", "mail", "--mail-operation", "create", "--to", "not@valid",
+              "--commitment", "no", "--topic", "brightwater-dashboard"),
+             2, "native Go (#471 PR 2): unreadable email address is a usage error", volatile=()),
+    _open_pf("preflight-open-mail-create-missing-attach-demo",
+             ("--action", "mail", "--mail-operation", "create", "--to", "Priya Raman",
+              "--attach", "missing.pdf", "--commitment", "no", "--topic", "brightwater-dashboard"),
+             3, "native Go (#471 PR 2): missing attachment is refused at preflight open", volatile=()),
+    _open_pf("preflight-open-mail-create-missing-inline-demo",
+             ("--action", "mail", "--mail-operation", "create", "--to", "Priya Raman",
+              "--inline", "logo=missing.png", "--commitment", "no", "--topic", "brightwater-dashboard"),
+             3, "native Go (#471 PR 2): missing inline image is refused at preflight open", volatile=()),
+    _open_pf("preflight-open-mail-reply-sender-demo",
+             ("--channel", "5", "--action", "mail", "--mail-operation", "reply", "--message", "48",
+              "--commitment", "no", "--topic", "brightwater-dashboard"),
+             0, "native Go (#471 PR 2): mail reply infers original sender and Re: fallback subject"),
+    _open_pf("preflight-open-mail-reply-extra-cc-commitment-demo",
+             ("--channel", "5", "--action", "mail", "--mail-operation", "reply", "--message", "48",
+              "--cc", "Daniel Okafor", "--commitment", "yes", "--topic", "brightwater-dashboard"),
+             0, "native Go (#471 PR 2): reply with extra cc and commitment adds beyond-proposal agreement note"),
+    _open_pf("preflight-open-mail-reply-no-message-demo",
+             ("--action", "mail", "--mail-operation", "reply", "--to", "Daniel Okafor",
+              "--commitment", "no", "--topic", "brightwater-dashboard"),
+             2, "native Go (#471 PR 2): mail reply without --message is a usage error", volatile=()),
+    _open_pf("preflight-open-mail-reply-not-a-mail-demo",
+             ("--action", "mail", "--mail-operation", "reply", "--message", "42",
+              "--commitment", "no", "--topic", "brightwater-dashboard"),
+             2, "native Go (#471 PR 2): mail reply on a chat message is a usage error", volatile=()),
+    _open_pf("preflight-open-mail-forward-demo",
+             ("--channel", "5", "--action", "mail", "--mail-operation", "forward", "--message", "48",
+              "--to", "Daniel Okafor", "--commitment", "no", "--topic", "brightwater-dashboard"),
+             0, "native Go (#471 PR 2): mail forward computes TR: fallback subject and reads original attachments"),
+    _open_pf("preflight-open-mail-op-wrong-action-demo",
+             ("--channel", "2", "--action", "message", "--mail-operation", "create", "--to", "Daniel Okafor",
+              "--commitment", "no", "--topic", "brightwater-dashboard"),
+             2, "native Go (#471 PR 2): --mail-operation with --action message is a usage error", volatile=()),
+    _open_pf("preflight-open-owner-mail-demo",
+             ("--channel", "5", "--action", "mail", "--recipient", "Alex Morgan",
+              "--commitment", "no", "--topic", "brightwater-dashboard"),
+             0, "native Go (#471 PR 2): owner mail without --mail-operation opens natively"),
+    _open_pf("preflight-open-owner-mail-other-recipient-demo",
+             ("--channel", "5", "--action", "mail", "--recipient", "Daniel Okafor",
+              "--commitment", "no", "--topic", "brightwater-dashboard"),
+             0, "native Go (#471 PR 2): mail without --mail-operation to non-owner raises blocking alert"),
+    _open_pf("preflight-open-mail-options-without-op-demo",
+             ("--channel", "5", "--action", "mail", "--to", "Daniel Okafor",
+              "--commitment", "no", "--topic", "brightwater-dashboard"),
+             2, "native Go (#471 PR 2): --to on mail action without --mail-operation is a usage error", volatile=()),
+)
+
+# Issue #471 PR 3: native Go `preflight open` calendar opener (`reply`, `create`, `meeting`, `modify`,
+# `delete`, standing decisions, mandate vs default-never commitment guardrails, and usage/external errors).
+_AGENDA_MANDATE = ("--json", "mandate", "set", "--title", "Calendar writes", "--send", "proposal",
+                   "--channel-type", "agenda", "--approval", "oral, fixture", "--commitment")
+_AGENDA_DECISION_ATTENDING = ("--json", "agenda", "decision", "1", "--decision", "attending",
+                              "--approval", "oral, fixture")
+_AGENDA_DECISION_DECLINING = ("--json", "agenda", "decision", "1", "--decision", "declining",
+                              "--approval", "oral, fixture")
+_AGENDA_DECISION_VOLATILE = ("$.data.expires_local", "$.data.agenda.decision_in_progress.since_local")
+
+_PREFLIGHT_OPEN_PR3_AGENDA_SCENARIOS = (
+    _open_pf("preflight-open-agenda-reply-decline-demo",
+             ("--action", "agenda", "--operation", "reply", "--event", "1", "--answer", "decline",
+              "--commitment", "no"),
+             0, "native Go (#471 PR 3): declining a meeting commits nobody and opens without mandate"),
+    _open_pf("preflight-open-agenda-reply-decline-v41_populated",
+             ("--action", "agenda", "--operation", "reply", "--event", "1", "--answer", "decline",
+              "--commitment", "no"),
+             0, "native Go (#471 PR 3): declining an event on v41_populated opens natively with meeting rules",
+             fixture="v41_populated"),
+    _open_pf("preflight-open-agenda-reply-accept-underdeclared-demo",
+             ("--action", "agenda", "--operation", "reply", "--event", "1", "--answer", "accept",
+              "--commitment", "no"),
+             3, "native Go (#471 PR 3): accepting with --commitment no is refused as undeclared_commitment",
+             volatile=()),
+    _open_pf("preflight-open-agenda-reply-accept-never-demo",
+             ("--action", "agenda", "--operation", "reply", "--event", "1", "--answer", "accept",
+              "--commitment", "yes"),
+             3, "native Go (#471 PR 3): accepting without an agenda mandate defaults to never and refuses",
+             volatile=()),
+    _open_pf("preflight-open-agenda-reply-accept-mandated-demo",
+             ("--action", "agenda", "--operation", "reply", "--event", "1", "--answer", "accept",
+              "--commitment", "yes"),
+             0, "native Go (#471 PR 3): accepting with an active agenda commitment mandate opens cleanly",
+             setup=(_AGENDA_MANDATE,)),
+    _open_pf("preflight-open-agenda-reply-decision-matches-demo",
+             ("--action", "agenda", "--operation", "reply", "--event", "1", "--answer", "decline",
+              "--commitment", "no"),
+             0, "native Go (#471 PR 3): matching owner decision surfaces decision_en_cours info alert",
+             volatile=_AGENDA_DECISION_VOLATILE, setup=(_AGENDA_DECISION_DECLINING,)),
+    _open_pf("preflight-open-agenda-reply-decision-contradicts-demo",
+             ("--action", "agenda", "--operation", "reply", "--event", "1", "--answer", "decline",
+              "--commitment", "yes"),
+             0, "native Go (#471 PR 3): reply contradicting owner attending decision raises blocking alert",
+             volatile=_AGENDA_DECISION_VOLATILE, setup=(_AGENDA_MANDATE, _AGENDA_DECISION_ATTENDING)),
+    _open_pf("preflight-open-agenda-reply-decision-underdeclared-demo",
+             ("--action", "agenda", "--operation", "reply", "--event", "1", "--answer", "decline",
+              "--commitment", "no"),
+             3, "native Go (#471 PR 3): declining against owner attending decision commits and refuses --commitment no",
+             volatile=(), setup=(_AGENDA_DECISION_ATTENDING,)),
+    _open_pf("preflight-open-agenda-create-slot-demo",
+             ("--action", "agenda", "--operation", "create", "--start", "2026-10-20T14:00",
+              "--end", "2026-10-20T15:00", "--private", "--shown-as", "free", "--agenda", "Work",
+              "--commitment", "yes"),
+             0, "native Go (#471 PR 3): create block renders private, agenda, and local schedule declaration",
+             setup=(_AGENDA_MANDATE,)),
+    _open_pf("preflight-open-agenda-create-all-day-demo",
+             ("--action", "agenda", "--operation", "create", "--day", "2026-10-20..2026-10-22",
+              "--commitment", "yes"),
+             0, "native Go (#471 PR 3): all-day block renders inclusive-to-exclusive local day range",
+             setup=(_AGENDA_MANDATE,)),
+    _open_pf("preflight-open-agenda-create-underdeclared-demo",
+             ("--action", "agenda", "--operation", "create", "--start", "2026-10-20T14:00",
+              "--end", "2026-10-20T15:00", "--commitment", "no"),
+             3, "native Go (#471 PR 3): create block with --commitment no is refused as undeclared_commitment",
+             volatile=()),
+    _open_pf("preflight-open-agenda-meeting-mandated-demo",
+             ("--action", "agenda", "--operation", "meeting", "--invitee", "Daniel Okafor",
+              "--optional", "priya.raman@larkspur.example", "--invitee", "Alex Morgan",
+              "--start", "2026-10-20T14:00", "--end", "2026-10-20T15:00", "--no-teams",
+              "--commitment", "yes"),
+             0, "native Go (#471 PR 3): meeting resolves invitees, removes owner, flags outside domain and no-teams",
+             setup=(_AGENDA_MANDATE,)),
+    _open_pf("preflight-open-agenda-meeting-underdeclared-demo",
+             ("--action", "agenda", "--operation", "meeting", "--invitee", "Daniel Okafor",
+              "--commitment", "no"),
+             3, "native Go (#471 PR 3): meeting with --commitment no is refused as undeclared_commitment",
+             volatile=()),
+    _open_pf("preflight-open-agenda-modify-non-schedule-demo",
+             ("--action", "agenda", "--operation", "modify", "--event", "1", "--fields", "subject",
+              "--commitment", "no"),
+             0, "native Go (#471 PR 3): non-schedule modify does not commit and raises not-a-block blocking alert"),
+    _open_pf("preflight-open-agenda-modify-default-underdeclared-demo",
+             ("--action", "agenda", "--operation", "modify", "--event", "1", "--commitment", "no"),
+             3, "native Go (#471 PR 3): modify without --fields assumes schedule change and refuses --commitment no",
+             volatile=()),
+    _open_pf("preflight-open-agenda-delete-non-block-demo",
+             ("--action", "agenda", "--operation", "delete", "--event", "1", "--commitment", "no"),
+             0, "native Go (#471 PR 3): deleting someone else's meeting raises not-a-block blocking alert"),
+    _open_pf("preflight-open-agenda-delete-cancelled-v41_populated",
+             ("--action", "agenda", "--operation", "delete", "--event", "2", "--commitment", "no"),
+             0, "native Go (#471 PR 3): deleting a cancelled event raises both cancelled and not-a-block alerts",
+             fixture="v41_populated"),
+    _open_pf("preflight-open-agenda-missing-event-demo",
+             ("--action", "agenda", "--operation", "reply", "--event", "999", "--answer", "decline",
+              "--commitment", "no"),
+             4, "native Go (#471 PR 3): unknown event on demo fails on missing remote event-read capability",
+             volatile=()),
+    _open_pf("preflight-open-agenda-missing-operation-demo",
+             ("--action", "agenda", "--commitment", "no"),
+             2, "native Go (#471 PR 3): --action agenda without --operation is a usage error", volatile=()),
+    _open_pf("preflight-open-agenda-reply-missing-answer-demo",
+             ("--action", "agenda", "--operation", "reply", "--event", "1", "--commitment", "no"),
+             2, "native Go (#471 PR 3): --operation reply without --answer is a usage error", volatile=()),
+    _open_pf("preflight-open-agenda-create-with-event-demo",
+             ("--action", "agenda", "--operation", "create", "--event", "1", "--commitment", "yes"),
+             2, "native Go (#471 PR 3): --operation create rejects --event", volatile=()),
+    _open_pf("preflight-open-agenda-create-with-invitee-demo",
+             ("--action", "agenda", "--operation", "create", "--invitee", "Daniel Okafor", "--commitment", "yes"),
+             2, "native Go (#471 PR 3): --operation create rejects --invitee", volatile=()),
+    _open_pf("preflight-open-agenda-meeting-with-day-demo",
+             ("--action", "agenda", "--operation", "meeting", "--invitee", "Daniel Okafor",
+              "--day", "2026-10-20", "--commitment", "yes"),
+             2, "native Go (#471 PR 3): --operation meeting rejects block-only --day", volatile=()),
+    _open_pf("preflight-open-agenda-day-with-start-demo",
+             ("--action", "agenda", "--operation", "create", "--day", "2026-10-20",
+              "--start", "2026-10-20T14:00", "--commitment", "yes"),
+             2, "native Go (#471 PR 3): --day combined with --start is a usage error", volatile=()),
+    _open_pf("preflight-open-agenda-bad-time-demo",
+             ("--action", "agenda", "--operation", "create", "--start", "not-a-time", "--commitment", "yes"),
+             2, "native Go (#471 PR 3): unreadable --start timestamp is a usage error", volatile=()),
+    _open_pf("preflight-open-agenda-inline-rejected-demo",
+             ("--action", "agenda", "--operation", "create", "--inline", "logo=missing.png", "--commitment", "yes"),
+             2, "native Go (#471 PR 3): --inline on --action agenda is refused before agenda opener", volatile=()),
+    _open_pf("preflight-open-agenda-wrong-channel-demo",
+             ("--channel", "2", "--action", "agenda", "--operation", "reply", "--event", "1",
+              "--answer", "decline", "--commitment", "no"),
+             2, "native Go (#471 PR 3): explicit chat channel with --action agenda fails channel type check",
+             volatile=()),
+)
+
 _EPIC_3 = (
     # Issue #468, PR 2: native Go `collection history`. `--state` is a pure read of the saved cursors; the run
     # validates its options before anything is written, the demo connector (registered without any history
@@ -741,6 +1012,179 @@ _EPIC_3 = (
     _collection("collection-history-m365-v41_populated", ("history", "--dry-run"), "v41_populated", 0,
                 "native Go (#468 PR 2): the default m365 account is not ported, the whole line goes to Python",
                 volatile=("$.data.since", "$.data.duration_s")),
+    *_PREFLIGHT_OPEN_PR3_AGENDA_SCENARIOS,
+    # Issue #479: native Go `message sender-backfill` and `channel attach-members`. Both write by default and
+    # `--dry-run` rolls the same plan back (the counts are computed on the applied state, inside the transaction).
+    # No write journal exists in the harness folder, so nothing is presumed from it: the journal rules stay with
+    # the pure tests of `core.SenderBackfillPlan`. The seeds give the backfill an unset sender, a marked text, a
+    # send to correct and a presumed item to confirm, and the attachment one member each way — a known mail, a
+    # stranger whose person is created, a sole author, two authors nobody can choose between (refused), and a
+    # quiet chat the owner wrote in alone (refused, with no registered member).
+    Scenario("sender-backfill-dry-run-v41_populated", 3, True, ("--json", "message", "sender-backfill", "--dry-run"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0,
+             note="native Go (#479): dry run, nothing written; no fixture message misses its sender"),
+    Scenario("sender-backfill-v41_populated", 3, True, ("--json", "message", "sender-backfill"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0,
+             note="native Go (#479): every sender is already set, the transaction writes nothing"),
+    Scenario("sender-backfill-seeded-dry-run-v41_populated", 3, True, ("--json", "message", "sender-backfill", "--dry-run"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0, seed=_SENDER_BACKFILL_SEED,
+             note="native Go (#479): the projected plan — an unset owner message, a marked text, a send "
+                  "corrected to the assistant — and one presumed item to confirm, nothing written"),
+    Scenario("sender-backfill-seeded-v41_populated", 3, True, ("--json", "message", "sender-backfill"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0, seed=_SENDER_BACKFILL_SEED,
+             note="native Go (#479): the same plan applied; the presumed item stays to confirm"),
+    Scenario("channel-attach-members-dry-run-v41_populated", 3, True, ("--json", "channel", "attach-members", "--dry-run"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0,
+             note="native Go (#479): dry run, nothing written; every fixture member is already linked"),
+    Scenario("channel-attach-members-v41_populated", 3, True, ("--json", "channel", "attach-members"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0,
+             note="native Go (#479): nothing to link, the transaction writes nothing"),
+    Scenario("channel-attach-members-seeded-dry-run-v41_populated", 3, True, ("--json", "channel", "attach-members", "--dry-run"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0, seed=_ATTACH_MEMBERS_SEED,
+             note="native Go (#479): the projected links — by mail, by sole author, a created stranger — "
+                  "and the two refused chats, nothing written"),
+    Scenario("channel-attach-members-seeded-v41_populated", 3, True, ("--json", "channel", "attach-members"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0, seed=_ATTACH_MEMBERS_SEED,
+             note="native Go (#479): the same links applied; the stranger is created to qualify"),
+    # Issue #446: native Go `style resolve`, `style validate` and `style refuse`.
+    Scenario("style-resolve-validated-v41_populated", 3, True,
+             ("--json", "style", "resolve", "--person", "camille-dupont"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0,
+             note="native Go (#446): validated person style resolved read-only"),
+    Scenario("style-resolve-scoped-v41_populated", 3, True,
+             ("--json", "style", "resolve", "--person", "camille-dupont", "--channel", "2", "--topic", "fx-dashboard"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0,
+             note="native Go (#446): style resolve with channel id and topic slug"),
+    Scenario("style-resolve-proposed-v41_populated", 3, True,
+             ("--json", "style", "resolve", "--person", "claire-essai", "--channel-type", "one_on_one_chat"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0, setup=_STYLE_IMPORT_SETUP,
+             note="native Go (#446): unvalidated person+default lines merge in order with warning"),
+    Scenario("style-resolve-none-v41_populated", 3, True,
+             ("--json", "style", "resolve", "--person", "daniel-okafor"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0,
+             note="native Go (#446): no matching style returns validation none and warning"),
+    Scenario("style-resolve-channel-mismatch-v41_populated", 3, True,
+             ("--json", "style", "resolve", "--person", "camille-dupont", "--channel", "2", "--channel-type", "agenda"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=2,
+             note="native Go (#446): conflicting --channel and --channel-type is refused"),
+    Scenario("style-resolve-person-unknown-v41_populated", 3, True,
+             ("--json", "style", "resolve", "--person", "nobody"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=5,
+             note="native Go (#446): unknown person is refused with person_not_found"),
+    _write("style-validate-as-is", ("style", "validate", "2", "--approval", "thread 1 msg 1"),
+           "v41_populated", 0,
+           "native Go (#446): validates a proposed style row in place as owner-stated high trust",
+           setup=_STYLE_IMPORT_SETUP),
+    _write("style-validate-with-correct",
+           ("style", "validate", "2", "--approval", "thread 1 msg 1",
+            "--correct", "address_form=formal_address", "--correct", "register=formal",
+            "--correct", "notes=Corrected note"),
+           "v41_populated", 0,
+           "native Go (#446): --correct closes the proposal and creates a new validated version",
+           setup=_STYLE_IMPORT_SETUP),
+    Scenario("style-validate-replaces-validated", 3, True,
+             ("--json", "style", "validate", "2", "--approval", "thread 1 msg 1"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0,
+             seed=_STYLE_CAMILLE_PROPOSAL,
+             note="native Go (#446): validating a new proposal closes the prior standing validated row"),
+    Scenario("style-validate-replaces-validated-then-show-old", 3, True,
+             ("--json", "style", "show", "1"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0,
+             seed=_STYLE_CAMILLE_PROPOSAL,
+             setup=(("--json", "style", "validate", "2", "--approval", "thread 1 msg 1"),),
+             volatile_paths=("$.data.valid_from", "$.data.valid_to", "$.data.history[*].at", "$.data.history[*].after"),
+             note="native Go (#446): prior standing validated row is closed when replaced"),
+    _write("style-validate-with-correct-then-show", ("style", "show", "4"),
+           "v41_populated", 0,
+           "native Go (#446): reading back the corrected validated version confirms chain, approval and history",
+           volatile=("$.data.valid_from", "$.data.history[*].at", "$.data.history[*].after"),
+           setup=_STYLE_IMPORT_SETUP + (
+               ("--json", "style", "validate", "2", "--approval", "thread 1 msg 1",
+                "--correct", "address_form=formal_address", "--correct", "register=formal",
+                "--correct", "notes=Corrected note"),)),
+    _write("style-validate-blank-approval", ("style", "validate", "2", "--approval", "   "),
+           "v41_populated", 3,
+           "native Go (#446): blank --approval is refused with approval_missing (exit 3)",
+           setup=_STYLE_IMPORT_SETUP),
+    _write("style-validate-unicode-blank-approval", ("style", "validate", "2", "--approval", "\u00a0"),
+           "v41_populated", 3,
+           "native Go (#446): Unicode-whitespace --approval is refused with approval_missing (exit 3)",
+           setup=_STYLE_IMPORT_SETUP),
+    _write("style-validate-already-validated", ("style", "validate", "1", "--approval", "thread 1 msg 1"),
+           "v41_populated", 6,
+           "native Go (#446): validating an already validated row fails with state_conflict (exit 6)"),
+    _write("style-validate-already-refused", ("style", "validate", "2", "--approval", "thread 1 msg 1"),
+           "v41_populated", 6,
+           "native Go (#446): validating an already refused row fails with state_conflict (exit 6)",
+           setup=_STYLE_IMPORT_SETUP + (("--json", "style", "refuse", "2", "--approval", "thread 1 msg 1"),)),
+    _write("style-validate-missing-id", ("style", "validate", "999", "--approval", "thread 1 msg 1"),
+           "v41_populated", 5,
+           "native Go (#446): unknown style id exits 5 (not_found)"),
+    _write("style-validate-bad-correct",
+           ("style", "validate", "2", "--approval", "thread 1 msg 1", "--correct", "badfield=x"),
+           "v41_populated", 2,
+           "native Go (#446): unknown correction field exits 2 without calling approval gate",
+           setup=_STYLE_IMPORT_SETUP),
+    _write("style-validate-invalid-correct",
+           ("style", "validate", "2", "--approval", "thread 1 msg 1", "--correct", "address_form=shouty"),
+           "v41_populated", 2,
+           "native Go (#446): invalid correction value exits 2 without calling approval gate",
+           setup=_STYLE_IMPORT_SETUP),
+    _write("style-validate-french-correct-key",
+           ("style", "validate", "2", "--approval", "thread 1 msg 1", "--correct", "tutoiement=vous"),
+           "v41_populated", 2,
+           "native Go (#446): legacy French key in --correct is refused by parser (exit 2)",
+           setup=_STYLE_IMPORT_SETUP),
+    _write("style-refuse-proposal", ("style", "refuse", "2", "--approval", "thread 1 msg 1"),
+           "v41_populated", 0,
+           "native Go (#446): refuses a proposed style row and closes it",
+           setup=_STYLE_IMPORT_SETUP),
+    _write("style-refuse-validated", ("style", "refuse", "1", "--approval", "thread 1 msg 1"),
+           "v41_populated", 0,
+           "native Go (#446): refuses an open validated style row and closes it"),
+    _write("style-refuse-already-refused", ("style", "refuse", "2", "--approval", "thread 1 msg 1"),
+           "v41_populated", 6,
+           "native Go (#446): refusing an already refused row fails with state_conflict (exit 6)",
+           setup=_STYLE_IMPORT_SETUP + (("--json", "style", "refuse", "2", "--approval", "thread 1 msg 1"),)),
+    _write("style-refuse-blank-approval", ("style", "refuse", "2", "--approval", "  "),
+           "v41_populated", 3,
+           "native Go (#446): blank --approval on refuse exits 3 (approval_missing)",
+           setup=_STYLE_IMPORT_SETUP),
+    _write("style-refuse-missing-id", ("style", "refuse", "999", "--approval", "thread 1 msg 1"),
+           "v41_populated", 5,
+           "native Go (#446): unknown style id on refuse exits 5 (not_found)"),
+    # Issue #469: native Go `attachment list` and `attachment read`. The purely local failures are answered before the
+    # connector is opened, as the reference answers them; the demo connector of a trial database is the one both
+    # implementations open without an account — its source holds none of the trial messages (a chat miss) and refuses
+    # every download. The missing remote ids are seeded: no command line reaches them.
+    Scenario("attachment-list-unknown-message-demo", 3, True, ("--json", "attachment", "list", "999"),
+             fixture="demo", check_db_schema=True, expect_exit=5,
+             note="native Go (#469): an unknown message is answered before the connector is opened"),
+    Scenario("attachment-list-non-numeric-demo", 3, True, ("--json", "attachment", "list", "abc"),
+             fixture="demo", check_db_schema=True, expect_exit=2,
+             note="native Go (#469): a non-numeric message id is the parser's numeric-id refusal"),
+    Scenario("attachment-list-no-source-id-v41_populated", 3, True, ("--json", "attachment", "list", "6"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=2,
+             seed=("UPDATE message SET ref_message=NULL WHERE id=6",),
+             note="native Go (#469): a message without a remote id cannot be read at the source"),
+    Scenario("attachment-list-source-miss-demo", 3, True, ("--json", "attachment", "list", "1"),
+             fixture="demo", check_db_schema=True, expect_exit=5,
+             note="native Go (#469): the demo source holds none of the trial messages: not found in Graph"),
+    Scenario("attachment-read-unknown-piece-demo", 3, True, ("--json", "attachment", "read", "999"),
+             fixture="demo", check_db_schema=True, expect_exit=5,
+             note="native Go (#469): an unknown attachment is answered before the connector is opened"),
+    Scenario("attachment-read-no-piece-id-v41_populated", 3, True, ("--json", "attachment", "read", "1"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=2,
+             seed=("UPDATE piece SET ref_piece=NULL WHERE id=1",),
+             note="native Go (#469): an attachment without a remote id cannot be downloaded"),
+    Scenario("attachment-read-demo-refused", 3, True, ("--json", "attachment", "read", "1"),
+             fixture="demo", check_db_schema=True, expect_exit=4,
+             seed=("INSERT INTO piece (message_id, ref_piece, nom, type, taille, genre) VALUES "
+                   "((SELECT m.id FROM message m JOIN canal c ON c.id=m.canal_id "
+                   "WHERE c.type='conversation_mail' ORDER BY m.id LIMIT 1), "
+                   "'demo-piece-001', 'notes.txt', 'text/plain', 64, 'fichier')",),
+             note="native Go (#469): the trial database refuses the download of any mail file"),
+    *_PREFLIGHT_OPEN_PR2_MAIL_SCENARIOS,
     *_PREFLIGHT_OPEN_PR1_SCENARIOS,
     # Issue #455: native Go `delivery resolve`. A send confirmed as gone is completed and closes the burst it covers; a send
     # that did not go out frees its pre-flight and is deleted. The effects are read back by a command after the resolution.
