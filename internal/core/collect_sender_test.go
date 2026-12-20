@@ -43,6 +43,12 @@ func TestParseWriteJournalAndDecideMessageSender(t *testing.T) {
 			want:  SenderAgent,
 		},
 		{
+			name:  "owner message with NBSP around agent mark is assistant not owner",
+			msg:   SourceMessage{Ref: "m-nbsp", FromOwner: true, Body: "\u00a0🤖\u00a0Assistant\nhello", ReceivedAt: "2026-10-16T10:00:00Z"},
+			title: "Project Alpha",
+			want:  SenderAgent,
+		},
+		{
 			name:  "owner message within write journal window is presumed assistant",
 			msg:   SourceMessage{Ref: "m-log", FromOwner: true, Body: "update", ReceivedAt: "2026-10-16T10:00:30Z"},
 			title: "Sync Project Alpha",
@@ -75,8 +81,20 @@ func TestParseWriteJournalAndDecideMessageSender(t *testing.T) {
 }
 
 func TestHasAgentMarkCustomAndNotesAuthor(t *testing.T) {
+	if !HasAgentMark("\u00a0🤖\u00a0Assistant\nHello", "") {
+		t.Error("default mark must match with leading and inner U+00A0")
+	}
+	if !HasAgentMark("\u00a0🤖\u00a0Assistant\nHello", DefaultMarkText) {
+		t.Error("explicit default mark must match with leading and inner U+00A0")
+	}
 	if !HasAgentMark("  [BOT]  Helper\nHello", "[BOT] Helper") {
 		t.Error("custom mark should match with flexible whitespace")
+	}
+	if !HasAgentMark("\u00a0[BOT]\u00a0Helper\nHello", "[BOT] Helper") {
+		t.Error("custom mark must match with leading and inner U+00A0")
+	}
+	if !HasAgentMark("\u00a0🤖\u00a0Assistant\nHello", "🤖\u00a0Assistant") {
+		t.Error("custom mark containing U+00A0 must match with leading and inner U+00A0")
 	}
 	if HasAgentMark("Hello [BOT] Helper", "[BOT] Helper") {
 		t.Error("mark in the middle of text must not match")

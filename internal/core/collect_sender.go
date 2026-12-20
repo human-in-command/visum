@@ -28,9 +28,7 @@ const (
 var (
 	writeJournalTypes = []string{"teams", "teams-chat", "teams-canal-auto"}
 
-	defaultAgentMarkPattern = regexp.MustCompile(`(?i)^\s*🤖\s*Assistant`)
-
-	// machineAuthorPattern mirrors `collecte._RE_MACHINE` (visum#127): technical mailboxes only.
+	// machineAuthorPattern mirrors `_RE_MACHINE` (visum#127): technical mailboxes only.
 	machineAuthorPattern = regexp.MustCompile(`(?i)(no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|microsoftexchange[0-9a-f]{32}@|teams\.mail)`)
 )
 
@@ -110,21 +108,24 @@ func InWriteJournal(receivedAt, channelTitle string, entries []WriteLogEntry, wi
 	return false
 }
 
-// HasAgentMark reports whether text begins (after optional whitespace) with the agent signature
-// mark (`emetteur.porte_la_marque`). An empty mark defaults to DefaultMarkText.
+// HasAgentMark reports whether text begins (after optional Unicode whitespace) with the agent
+// signature mark (`emetteur.porte_la_marque`). An empty mark defaults to DefaultMarkText.
 func HasAgentMark(text, mark string) bool {
 	if mark == "" || mark == DefaultMarkText {
-		return defaultAgentMarkPattern.MatchString(text)
+		return agentMarkPattern.MatchString(text)
 	}
-	words := strings.Fields(mark)
+	words := strings.FieldsFunc(mark, searchSpace)
 	if len(words) == 0 {
 		return true
 	}
+	const everyI = `[iI\x{130}\x{131}]`
+	iReplacer := strings.NewReplacer("i", everyI, "I", everyI)
 	escaped := make([]string, len(words))
 	for i, w := range words {
-		escaped[i] = regexp.QuoteMeta(w)
+		escaped[i] = iReplacer.Replace(regexp.QuoteMeta(w))
 	}
-	re, err := regexp.Compile(`(?i)^\s*` + strings.Join(escaped, `\s*`))
+	space := `[` + guardSpaceSet + `]*`
+	re, err := regexp.Compile(`(?i)^` + space + strings.Join(escaped, space))
 	if err != nil {
 		return false
 	}
@@ -221,11 +222,11 @@ type ResolvedIdentifier struct {
 	PersonID *int64
 }
 
-// DecideAuthorAttachment settles how an author attaches to a person (`collecte.decider_rattachement`,
-// visum#144): never by display name. Returns (way, personID, freeIdentifiers):
-//   - ("identite", pid, free): first known carrier wins and receives only unclaimed identifiers;
-//   - ("creer", nil, all): no identifier is known -> create a new "to qualify" person;
-//   - ("inconnu", nil, nil): no certain identifier -> no person attached.
+// DecideAuthorAttachment settles how an author attaches to a person (visum#144): never by display
+// name. Returns (way, personID, freeIdentifiers):
+//   - (AttachByIdentity, pid, free): first known carrier wins and receives only unclaimed identifiers;
+//   - (AttachCreate, nil, all): no identifier is known -> create a new "to qualify" person;
+//   - (AttachUnknown, nil, nil): no certain identifier -> no person attached.
 func DecideAuthorAttachment(identifiers []ResolvedIdentifier) (string, *int64, []AuthorIdentifier) {
 	if len(identifiers) == 0 {
 		return AttachUnknown, nil, nil

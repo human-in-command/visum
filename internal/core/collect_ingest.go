@@ -27,7 +27,7 @@ const (
 )
 
 // OwnerExchangeChannelTypes are the channel types whose owner messages can trigger an exchange wake-up
-// (`collecte.CANAUX_ECHANGE`, visum#416): chats and mails, never notes or agenda.
+// (visum#416): chats and mails, never notes or agenda.
 var OwnerExchangeChannelTypes = []string{"chat_1a1", "chat_groupe", "canal_equipe", "conversation_mail"} //nolint:misspell // stored channel types shared with Python
 
 // SilentFollowLevels are the follow levels that stay silent on owner exchanges (`suivi.NIVEAUX_MUETS`).
@@ -51,7 +51,7 @@ func StoredMeetingResponse(value string) string {
 	return ""
 }
 
-// SectionForChannelType maps a stored channel type to its collection section (`collecte._section_message`).
+// SectionForChannelType maps a stored channel type to its collection section.
 func SectionForChannelType(channelType string) string {
 	switch channelType {
 	case ChannelNotes:
@@ -81,7 +81,7 @@ func WakeupMandateCoverage(covered bool, topicsToQualify []int64, wakes bool) (b
 	return covered, topicsToQualify
 }
 
-// IncomingFollowInput is everything the incoming follow-level rule reads (`collecte._niveau_entrant`).
+// IncomingFollowInput is everything the incoming follow-level rule reads.
 type IncomingFollowInput struct {
 	AuthorPersonID     *int64
 	AuthorName         string
