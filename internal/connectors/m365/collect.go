@@ -39,6 +39,7 @@ func sections(scope core.CollectScope) []section {
 
 // Collect runs one pass.
 func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (core.Collection, error) {
+	c.graph.throttled.Store(false) // a connector may serve several passes: the 429 of one says nothing of the next
 	owner, err := c.Owner(ctx)
 	if err != nil {
 		return core.Collection{}, err

@@ -35,8 +35,8 @@ type graphClient struct {
 	http   *connectors.Client
 	tokens *connectors.TokenKeeper
 	tr     *core.Translator
-	// throttled says that Graph answered a 429, even to a read that was then sent again: the optional reads of a pass
-	// stop there.
+	// throttled says that Graph answered a 429 to this pass, even to a read that was then sent again: the optional
+	// reads of the pass stop there.
 	throttled *atomic.Bool
 }
 

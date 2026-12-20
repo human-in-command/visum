@@ -267,15 +267,23 @@ func TestTheSearchesInJunkAreBounded(t *testing.T) {
 		t.Errorf("%d searches", box.searches)
 	}
 
-	// Once Graph throttled the pass, what can wait waits.
-	box = &mailbox{mails: mailNumbers(10, 20)}
+	// Once Graph throttled the pass, what can wait waits, until the next pass of the same connector.
+	throttling := true
+	box = &mailbox{mails: mailNumbers(10, 20), fails: func(string, url.Values) int {
+		if throttling {
+			throttling = false
+			return http.StatusTooManyRequests
+		}
+		return 0
+	}}
 	opened := box.open(t)
-	opened.graph.throttled.Store(true)
-	read, err := opened.Collect(context.Background(), core.CollectRequest{Cursors: cursors, MailLimit: 2})
-	if err != nil || box.searches != 0 {
-		t.Errorf("%d searches, %v", box.searches, err)
+	for _, searches := range []int{0, maxJunkSearches} {
+		read, err := opened.Collect(context.Background(), core.CollectRequest{Cursors: cursors, MailLimit: 2})
+		if err != nil || box.searches != searches {
+			t.Errorf("%d searches, want %d: %v", box.searches, searches, err)
+		}
+		expectJunk(t, read, known.refs[searches:]...)
 	}
-	expectJunk(t, read, known.refs...)
 }
 
 func TestTheJunkMemoryIsTheOneOfPython(t *testing.T) {
