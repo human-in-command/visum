@@ -147,6 +147,7 @@ func classifyNetworkError(ctx context.Context, err error, writeUncertain bool) *
 }
 
 func openIMAP(ctx context.Context, cfg config, opts adapterOptions, tr *core.Translator) (*imapClient, error) {
+	opts.stats.countIMAP()
 	conn, _, err := dialAndWrapTLS(ctx, cfg.imapHost, cfg.imapPort, cfg.imapTLS, opts.timeout, opts.dial, opts.tlsConfig)
 	if err != nil {
 		return nil, err

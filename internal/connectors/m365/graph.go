@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/core"
@@ -34,6 +35,24 @@ type graphClient struct {
 	http   *connectors.Client
 	tokens *connectors.TokenKeeper
 	tr     *core.Translator
+	// throttled says that Graph answered a 429 to this pass, even to a read that was then sent again: the optional
+	// reads of the pass stop there.
+	throttled *atomic.Bool
+}
+
+// throttleWatch notes the 429 of Graph on its way to the client, which hides a short one.
+type throttleWatch struct {
+	next http.RoundTripper
+	seen *atomic.Bool
+}
+
+// RoundTrip implements http.RoundTripper.
+func (w throttleWatch) RoundTrip(request *http.Request) (*http.Response, error) {
+	response, err := w.next.RoundTrip(request)
+	if err == nil && response.StatusCode == http.StatusTooManyRequests && strings.EqualFold(request.URL.Host, graphHost) {
+		w.seen.Store(true)
+	}
+	return response, err
 }
 
 // page is one page of a Graph list.

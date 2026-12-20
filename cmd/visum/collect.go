@@ -63,10 +63,6 @@ type collectCall struct {
 	capture  *collectCapture
 }
 
-// notNativeStatistics are the connectors whose pass statistics Python reports and Go does not count yet: their
-// calls stay with Python rather than answer a report that differs.
-var notNativeStatistics = map[string]bool{"imap": true, "sms_gateway": true}
-
 // collectVerb answers `collect` (`cmd_collecter`).
 func collectVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	call := &collectCall{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr,
@@ -128,7 +124,7 @@ func (c *collectCall) prepare(ctx context.Context) (int, bool) {
 func (c *collectCall) handoverInput() core.CollectHandoverInput {
 	ported := map[string]bool{}
 	for _, name := range c.registry.Names() {
-		ported[name] = !notNativeStatistics[name]
+		ported[name] = true
 	}
 	mode, _ := c.notificationMode()
 	return core.CollectHandoverInput{

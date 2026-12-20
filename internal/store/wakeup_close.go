@@ -322,30 +322,38 @@ func wakeupRuleContextOnConn(ctx context.Context, c *sql.Conn, m map[string]any,
 }
 
 func (d *DB) wakeupWhatIsLeft(ctx context.Context, wakeupID int64, tr *core.Translator) (string, error) {
-	var ids []int64
+	var line string
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		situations, err := rowMap(ctx, c,
 			"SELECT m.* FROM reveil_message rm JOIN message m ON m.id=rm.message_id WHERE rm.reveil_id=?", wakeupID)
 		if err != nil {
 			return err
 		}
-		for _, m := range situations {
-			sender := textPtr(m, "emetteur")
-			if sender != nil && *sender != "autrui" { //nolint:misspell // stored sender value, shared with Python
-				continue
-			}
-			absent, err := isMessageTicketAbsent(ctx, c, m)
-			if err != nil {
-				return err
-			}
-			if absent {
-				ids = append(ids, mustInt(m, "id"))
-			}
-		}
-		return nil
+		line, err = whatIsLeftOnConn(ctx, c, situations, tr)
+		return err
 	})
-	if err != nil || len(ids) == 0 {
-		return "", err
+	return line, err
+}
+
+// whatIsLeftOnConn is `reste_a_faire`: the messages from someone else whose topic has a tracker project and no
+// ticket noted, as the one line saying what is left; "" when nothing is.
+func whatIsLeftOnConn(ctx context.Context, c *sql.Conn, situations []map[string]any, tr *core.Translator) (string, error) {
+	var ids []int64
+	for _, m := range situations {
+		sender := textPtr(m, "emetteur")
+		if sender != nil && *sender != "autrui" { //nolint:misspell // stored sender value, shared with Python
+			continue
+		}
+		absent, err := isMessageTicketAbsent(ctx, c, m)
+		if err != nil {
+			return "", err
+		}
+		if absent {
+			ids = append(ids, mustInt(m, "id"))
+		}
+	}
+	if len(ids) == 0 {
+		return "", nil
 	}
 	parts := make([]string, len(ids))
 	for i, id := range ids {

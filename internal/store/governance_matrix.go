@@ -415,40 +415,59 @@ func governanceGroupIDs(ctx context.Context, c *sql.Conn, personID *int64) ([]in
 	return ids, nil
 }
 
-// governanceInterlocutors answers the contacts of a channel for the matrix: its known
-// members, the owner aside; one unidentified contact when nobody is known.
-func governanceInterlocutors(ctx context.Context, c *sql.Conn, channel map[string]any) ([]core.SendInterlocutor, error) {
+// governanceInterlocutors answers the contacts of a channel for the matrix (`interlocuteurs`): the author of the
+// message when there is one and the owner is not them, then, in a group or team chat or when nobody is known yet,
+// the known members of the channel, the owner aside; one unidentified contact when nobody is known.
+func governanceInterlocutors(ctx context.Context, c *sql.Conn, channel map[string]any,
+	authorID *int64) ([]core.SendInterlocutor, error) {
 	ids := []int64{}
-	if channel != nil {
-		members, err := rowMap(ctx, c,
-			"SELECT personne_id FROM canal_membre WHERE canal_id=? AND parti_le IS NULL", mustInt(channel, "id"))
-		if err != nil {
+	if authorID != nil {
+		var err error
+		if ids, err = addContact(ctx, c, ids, *authorID); err != nil {
 			return nil, err
 		}
-		for _, member := range members {
-			pid, ok := mapInt(member, "personne_id")
-			if !ok {
-				continue
-			}
-			seen := false
-			for _, id := range ids {
-				if id == pid {
-					seen = true
-					break
-				}
-			}
-			if seen {
-				continue
-			}
-			person, err := oneRow(ctx, c, "SELECT est_titulaire FROM personne WHERE id=?", pid)
+	}
+	if channel != nil {
+		channelType := rowString(channel, "type")
+		if channelType == "chat_groupe" || channelType == "canal_equipe" || len(ids) == 0 {
+			members, err := rowMap(ctx, c,
+				"SELECT personne_id FROM canal_membre WHERE canal_id=? AND parti_le IS NULL", mustInt(channel, "id"))
 			if err != nil {
 				return nil, err
 			}
-			if person != nil && mustInt(person, "est_titulaire") == 0 {
-				ids = append(ids, pid)
+			for _, member := range members {
+				pid, ok := mapInt(member, "personne_id")
+				if !ok {
+					continue
+				}
+				if ids, err = addContact(ctx, c, ids, pid); err != nil {
+					return nil, err
+				}
 			}
 		}
 	}
+	return interlocutorsOf(ctx, c, ids)
+}
+
+// addContact appends a person to the contacts unless they are there already or are the owner.
+func addContact(ctx context.Context, c *sql.Conn, ids []int64, pid int64) ([]int64, error) {
+	for _, id := range ids {
+		if id == pid {
+			return ids, nil
+		}
+	}
+	person, err := oneRow(ctx, c, "SELECT est_titulaire FROM personne WHERE id=?", pid)
+	if err != nil {
+		return nil, err
+	}
+	if person != nil && mustInt(person, "est_titulaire") == 0 {
+		ids = append(ids, pid)
+	}
+	return ids, nil
+}
+
+// interlocutorsOf gives each person their current groups; no person is one unidentified contact.
+func interlocutorsOf(ctx context.Context, c *sql.Conn, ids []int64) ([]core.SendInterlocutor, error) {
 	if len(ids) == 0 {
 		return []core.SendInterlocutor{{PersonID: nil, Groups: []int64{}}}, nil
 	}

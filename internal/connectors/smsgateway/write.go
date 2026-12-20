@@ -114,6 +114,7 @@ func (c *Connector) postSMS(
 		Body:        encoded,
 		ContentType: "application/json",
 	}
+	c.stats.countRequest()
 	resp, err := c.client.Do(ctx, req)
 	if err != nil {
 		return core.WriteReceipt{}, err
@@ -132,6 +133,7 @@ func (c *Connector) postSMS(
 			return core.WriteReceipt{}, err
 		}
 	}
+	c.stats.countSend()
 	return core.WriteReceipt{
 		Status:     resp.Status,
 		MessageRef: RefPrefix + ":" + cmp.Or(msgID, detID),

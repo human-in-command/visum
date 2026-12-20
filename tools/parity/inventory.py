@@ -63,7 +63,6 @@ DELEGATED_COMMANDS = {
     ("message", "refetch-source-class"),
     ("message", "sender-backfill"),
     ("message", "backfill-bursts"),
-    ("message", "qualify"),
     # channel: attach-members stays with Python; set and make-reactive are native Go (#452)
     ("channel", "attach-members"),
     # mail: every verb reads at the source connector
@@ -88,8 +87,6 @@ DELEGATED_COMMANDS = {
     ("style", "validate"),
     # delivery: resolve is a write
     ("delivery", "resolve"),
-    # register: note is a write
-    ("register", "note"),
     # repo: complete/qualify are writes
     ("repo", "complete"),
     ("repo", "qualify"),

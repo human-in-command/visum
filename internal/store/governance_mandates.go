@@ -337,7 +337,7 @@ func (d *DB) MandateSuggestions(ctx context.Context, opts MandateSuggestionsOpti
 				}
 				interlocutors = []core.SendInterlocutor{{PersonID: cand.PersonID, Groups: groups}}
 			} else {
-				interlocutors, err = governanceInterlocutors(ctx, c, channelRow)
+				interlocutors, err = governanceInterlocutors(ctx, c, channelRow, nil)
 				if err != nil {
 					return err
 				}

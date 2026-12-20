@@ -81,7 +81,7 @@ func (d *DB) ModeShow(ctx context.Context, opts ModeShowOptions) (ModeShowResult
 			}
 			interlocutors = []core.SendInterlocutor{{PersonID: &pid, Groups: groups}}
 		} else {
-			interlocutors, err = governanceInterlocutors(ctx, c, channelRow)
+			interlocutors, err = governanceInterlocutors(ctx, c, channelRow, nil)
 			if err != nil {
 				return err
 			}

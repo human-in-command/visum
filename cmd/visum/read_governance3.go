@@ -221,7 +221,7 @@ func runRegister(argv []string, req request, prog0 string, stdout, stderr io.Wri
 
 func registerGroupDecl() groupDecl {
 	verbs := map[string]verbDecl{
-		"note": {internal: "registre noter"}, //nolint:misspell // internal command name, translated at the boundary
+		"note": registerNoteDecl(),
 		"show": {
 			internal: "registre voir", //nolint:misspell // internal command name, translated at the boundary
 			decl: commandDecl{options: []optDecl{
