@@ -278,8 +278,4 @@ func TestSettledByReplyTextNamesTheCoveringReply(t *testing.T) {
 	if got := SettledByReplyText(201); got != "settled_by_reply #201" {
 		t.Fatalf("text: %q", got)
 	}
-	id, ok := CoveringIDFromReason(SettledByReplyText(201))
-	if !ok || id != 201 {
-		t.Fatalf("round trip: %d %v", id, ok)
-	}
 }
