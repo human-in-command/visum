@@ -105,6 +105,8 @@ def execute(impl, command, scenario, templates, work):
     else:
         os.makedirs(db_dir, mode=0o700, exist_ok=True)
         db_path = os.path.join(db_dir, fixtures.DB_FILE)        # absent: such a command opens no database
+    if scenario.seed:
+        fixtures.apply_seed(db_path, scenario.seed)
     env = hermetic_env(run_dir, db_path)
     roots = tuple(dict.fromkeys((run_dir, os.path.realpath(run_dir))))
     try:

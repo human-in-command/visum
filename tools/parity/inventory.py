@@ -86,8 +86,6 @@ DELEGATED_COMMANDS = {
     ("style", "resolve"),
     ("style", "seed"),
     ("style", "validate"),
-    # delivery: resolve is a write
-    ("delivery", "resolve"),
     # repo: complete is a write (PR 2), qualify is native Go (#451 PR 1)
     ("repo", "complete"),
 }
