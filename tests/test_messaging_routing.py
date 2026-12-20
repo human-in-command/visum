@@ -587,7 +587,7 @@ class TestOwnerSelfSend(unittest.TestCase):
         prop_id = self._propose_and_validate(self.owner_id, "Self test")
         with self.assertRaises(Refus) as e:
             se.cmd_envoyer(self.con, {"proposition": prop_id, "preflight": other_pf, "sans_pont": True}, self.ctx)
-        self.assertEqual(e.exception.code, "preflight_destinataires_differents")
+        self.assertEqual(e.exception.code, "preflight_canal_different")
         self.assertEqual(erreurs.sortie(e.exception.code), 3)
 
         # 2. Direct send without validated proposal is refused
