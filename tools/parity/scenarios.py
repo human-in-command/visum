@@ -364,6 +364,41 @@ def _write_with_inferred_rule(sid, argv, exit_code, note, volatile=()):
 
 
 _EPIC_3 = (
+    # Issue #453: `message confirm`, `message sender` and `reading seen` native Go writes. The fixture
+    # holds the `to_confirm` pair of conversation 7 (messages 8 and 9) and the old unread message 10 of
+    # conversation 8, shown at two fixture checkpoints.
+    _write("message-confirm-settled-v41_populated",
+           ("message", "confirm", "7", "--outcome", "settled"),
+           "v41_populated", 0, "native Go (#453): the reply settles the to_confirm message, reason settled_by_reply #9"),
+    _write("message-confirm-unknown-v41_populated",
+           ("message", "confirm", "99", "--outcome", "to_reply"),
+           "v41_populated", 0, "native Go (#453): an unknown conversation decides nothing, total 0"),
+    _write("message-sender-other-no-approval-v41_populated",
+           ("message", "sender", "9", "--value", "other_party"),
+           "v41_populated", 0, "native Go (#453): another sender than the owner needs no approval",
+           volatile=("$.data.received_at_local",)),
+    _write("message-sender-owner-with-approval-v41_populated",
+           ("message", "sender", "8", "--value", "owner", "--approval", "oral, fixture"),
+           "v41_populated", 0, "native Go (#453): an owner value backed by a declared approval",
+           volatile=("$.data.received_at_local",)),
+    _write("message-sender-owner-no-approval-v41_populated",
+           ("message", "sender", "8", "--value", "owner"),
+           "v41_populated", 3, "native Go (#453): an owner value without approval is refused, nothing written"),
+    _write("message-sender-blank-approval-v41_populated",
+           ("message", "sender", "8", "--value", "owner", "--approval", " "),
+           "v41_populated", 3, "native Go (#453): a blank approval (Unicode spaces included) is always refused"),
+    _write("message-sender-unknown-v41_populated",
+           ("message", "sender", "999", "--value", "other_party"),
+           "v41_populated", 5, "native Go (#453): an absent message is refused (message_not_found)"),
+    _write("reading-seen-dry-run-v41_populated",
+           ("reading", "seen", "--dry-run"),
+           "v41_populated", 0, "native Go (#453): the plan of the old unread messages, nothing written"),
+    _write("reading-seen-no-approval-v41_populated",
+           ("reading", "seen"),
+           "v41_populated", 3, "native Go (#453): without approval the bulk closure is refused"),
+    _write("reading-seen-with-approval-v41_populated",
+           ("reading", "seen", "--approval", "oral, fixture"),
+           "v41_populated", 0, "native Go (#453): the old unread messages closed, reason seen_per_owner"),
     # Issue #441: `rule add` native Go write.
     _write("rule-add-inferred-v41_populated",
            ("rule", "add", "Always summarize the options first.", "--moment", "writing"),
