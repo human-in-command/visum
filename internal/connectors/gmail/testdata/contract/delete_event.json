@@ -1,0 +1,8 @@
+[
+  {
+    "method": "DELETE",
+    "url": "https://www.googleapis.com/calendar/v3/calendars/primary/events/ev-1",
+    "status": 204,
+    "commits": true
+  }
+]

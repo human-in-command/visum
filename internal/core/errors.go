@@ -282,6 +282,10 @@ type Refusal struct {
 	// the references of the messages the refusal speaks of (nil: none).
 	RuleFirst bool
 	Messages  []string
+
+	// QualificationRequired carries the structured qualification block attached to a hot-qualification refusal
+	// (`qualification_requise`, nil for every other refusal).
+	QualificationRequired *Value
 }
 
 // MarshalJSON is the refusal as the envelope keeps it: the public code, and a null `rule` when the refusal names

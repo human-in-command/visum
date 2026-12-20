@@ -175,6 +175,9 @@ func refusalValue(r Refusal) Value {
 	if r.Position != nil {
 		fields = append(fields, Field{Key: "position", Value: IntValue(int64(*r.Position))})
 	}
+	if r.QualificationRequired != nil {
+		fields = append(fields, Field{Key: "qualification_requise", Value: r.QualificationRequired.Clone()}) //nolint:misspell // internal key, translated at the boundary
+	}
 	return ObjectValue(NewOrderedObject(fields...))
 }
 

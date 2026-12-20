@@ -1,0 +1,27 @@
+[
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/mail-1?format=full",
+    "status": 200,
+    "json": {
+      "id": "mail-1",
+      "threadId": "thread-1",
+      "payload": {
+        "mimeType": "multipart/mixed",
+        "parts": [
+          {
+            "partId": "0",
+            "mimeType": "text/plain",
+            "body": {"size": 5, "data": "aGVsbG8="}
+          },
+          {
+            "partId": "1",
+            "mimeType": "application/pdf",
+            "filename": "quote.pdf",
+            "body": {"size": 5, "attachmentId": "att-1"}
+          }
+        ]
+      }
+    }
+  }
+]

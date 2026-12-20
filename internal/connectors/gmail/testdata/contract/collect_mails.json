@@ -1,0 +1,67 @@
+[
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/profile",
+    "status": 200,
+    "json": {"emailAddress": "camille.demo@example.test"}
+  },
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=25&q=-in%3Adrafts",
+    "status": 200,
+    "json": {
+      "messages": [{"id": "mail-1", "threadId": "thread-1"}]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/mail-1?format=full",
+    "status": 200,
+    "json": {
+      "id": "mail-1",
+      "threadId": "thread-1",
+      "labelIds": ["INBOX"],
+      "internalDate": "1768377662000",
+      "payload": {
+        "mimeType": "text/plain",
+        "headers": [
+          {"name": "From", "value": "alex@example.test"},
+          {"name": "To", "value": "camille.demo@example.test"},
+          {"name": "Subject", "value": "Quote"},
+          {"name": "Message-ID", "value": "<quote@example.test>"}
+        ],
+        "body": {"size": 16, "data": "SGVsbG8gZnJvbSBHbWFpbA=="}
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250",
+    "status": 200,
+    "json": {
+      "items": [
+        {"id": "camille.demo@example.test", "summary": "Camille", "primary": true}
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://www.googleapis.com/calendar/v3/calendars/camille.demo%40example.test/events?maxResults=250&orderBy=startTime&singleEvents=true&timeMax=2026-01-29T09%3A30%3A00Z&timeMin=2026-01-14T09%3A30%3A00Z",
+    "status": 200,
+    "json": {
+      "items": [
+        {
+          "id": "ev-1",
+          "iCalUID": "uid-1@example.test",
+          "summary": "Review",
+          "start": {"dateTime": "2026-01-20T08:00:00Z"},
+          "end": {"dateTime": "2026-01-20T09:00:00Z"},
+          "organizer": {"email": "alex@example.test", "displayName": "Alex Sample"},
+          "attendees": [
+            {"email": "camille.demo@example.test", "displayName": "Camille Demo", "self": true, "responseStatus": "accepted"}
+          ]
+        }
+      ]
+    }
+  }
+]

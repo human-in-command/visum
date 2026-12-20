@@ -1,0 +1,61 @@
+[
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/mail-1?format=full",
+    "status": 200,
+    "json": {
+      "id": "mail-1",
+      "threadId": "thread-1",
+      "labelIds": ["INBOX"],
+      "internalDate": "1768377662000",
+      "snippet": "See the plan",
+      "payload": {
+        "mimeType": "multipart/mixed",
+        "headers": [
+          {"name": "From", "value": "Alex Sample <Alex@Example.test>"},
+          {"name": "To", "value": "Camille Demo <camille.demo@example.test>"},
+          {"name": "Cc", "value": "Alex Sample <alex@example.test>, Robin Trial <robin@example.test>"},
+          {"name": "Subject", "value": "Quote"},
+          {"name": "Message-ID", "value": "<quote@example.test>"}
+        ],
+        "parts": [
+          {
+            "partId": "0",
+            "mimeType": "text/html",
+            "headers": [{"name": "Content-Type", "value": "text/html; charset=\"utf-8\""}],
+            "body": {
+              "size": 83,
+              "data": "PHA-U2VlIHRoZSBwbGFuPC9wPjxwPjxpbWcgc3JjPSJjaWQ6cGxhbkAxIj48L3A-PHA-PGltZyBzcmM9ImNpZDp1bmtub3duIj5UaGFua3M8L3A-"
+            }
+          },
+          {
+            "partId": "1",
+            "mimeType": "application/pdf",
+            "filename": "quote.pdf",
+            "body": {"size": 1234, "attachmentId": "att-1"}
+          },
+          {
+            "partId": "2",
+            "mimeType": "image/png",
+            "filename": "plan.png",
+            "headers": [{"name": "Content-ID", "value": "<plan@1>"}],
+            "body": {"size": 10, "attachmentId": "att-2"}
+          },
+          {
+            "partId": "3",
+            "mimeType": "image/png",
+            "filename": "logo.png",
+            "headers": [{"name": "Content-ID", "value": "<logo@1>"}],
+            "body": {"size": 5, "attachmentId": "att-3"}
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/profile",
+    "status": 200,
+    "json": {"emailAddress": "camille.demo@example.test"}
+  }
+]

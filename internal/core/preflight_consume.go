@@ -269,7 +269,7 @@ func CommitmentRefusals(check CommitmentCheck, tr *Translator) []Refusal {
 	if check.Commitment == CommitmentNo {
 		return []Refusal{}
 	}
-	refusal := Refusal{Code: CodeCommitmentWithoutMandate, Rule: tr.T("preflight.engagement_regle")}
+	refusal := Refusal{Code: CodeCommitmentWithoutMandate, RuleFirst: true, Rule: tr.T("preflight.engagement_regle")}
 	if check.Send == SendNever {
 		fix := tr.T("preflight.engagement_jamais_remede")
 		refusal.Reason, refusal.Fix = tr.T("preflight.engagement_jamais"), &fix
