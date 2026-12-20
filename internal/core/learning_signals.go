@@ -118,6 +118,13 @@ func LearningSignalKind(key string) string {
 	return parts[0]
 }
 
+// LearningSignalStates are the valid tracking states of `signal_apprentissage`.
+const (
+	LearningStateIssued    = "emis"    //nolint:misspell // stored state value, shared with Python
+	LearningStatePostponed = "reporte" //nolint:misspell // stored state value, shared with Python
+	LearningStateIgnored   = "ignore"
+)
+
 // LearningFamilyFromKey is the family a key's prefix names: the second answer
 // is false when the key names none.
 func LearningFamilyFromKey(key string) (string, bool) {
@@ -129,6 +136,22 @@ func LearningFamilyFromKey(key string) (string, bool) {
 		return prefix, true
 	}
 	return "", false
+}
+
+// ValidateLearningSignalKey trims key and checks that its prefix names a known learning family.
+// It returns the trimmed key, its family, and false when the key is invalid.
+func ValidateLearningSignalKey(key string) (string, string, bool) {
+	trimmed := strings.TrimSpace(key)
+	family, ok := LearningFamilyFromKey(trimmed)
+	if !ok {
+		return "", "", false
+	}
+	return trimmed, family, true
+}
+
+// ValidateLearningPostponeDays reports whether days is a valid positive snooze duration.
+func ValidateLearningPostponeDays(days int64) bool {
+	return days > 0
 }
 
 // LearningMandateKey is the stable key of a mandate signal (`cle_mandat`).
