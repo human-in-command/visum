@@ -179,11 +179,15 @@ func readBackoffSecondsOnConn(ctx context.Context, c *sql.Conn, keySec string) (
 	if err != nil || curRaw == nil {
 		return 0, err
 	}
-	n, perr := strconv.Atoi(strings.TrimSpace(valueText(curRaw)))
-	if perr != nil {
-		return 0, nil
+	return parseNonNegativeInt(valueText(curRaw)), nil
+}
+
+func parseNonNegativeInt(raw string) int {
+	n, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil || n < 0 {
+		return 0
 	}
-	return n, nil
+	return n
 }
 
 func (d *DB) applyRateLimitBackoffOnConn(ctx context.Context, c *sql.Conn, keySec, keyUntil string,
