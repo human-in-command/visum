@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -325,7 +326,7 @@ func ReadBackMIME(raw []byte) (ParsedMIME, error) {
 		To:        toList,
 		Cc:        ccList,
 		Bcc:       bccList,
-		Subject:   strings.TrimSpace(decodeHeaderWords(msg.Header.Get("Subject"))),
+		Subject:   strings.TrimSpace(wire.DecodeHeader(msg.Header.Get("Subject"))),
 		Files:     files,
 		MessageID: strings.TrimSpace(msg.Header.Get("Message-ID")),
 	}, nil

@@ -180,7 +180,7 @@ func ruleAddVerb(native nativeRead, v *leafValues, internal string, wantJSON boo
 // similarRulesForAdd looks up the up-to-3 active rules closest to text (`_ressemblantes`).
 func similarRulesForAdd(ctx context.Context, native nativeRead, text string, existing []core.StoredRule,
 	excluded map[int64]bool) ([]core.StoredRule, error) {
-	settings := searchONNXSettings(native.rt.conf)
+	settings := searchONNXSettings(native.conf)
 	settings.Model = learningEmbeddingModel(native)
 	embedder, closer, _, _ := openSearchEmbedderForQuery(ctx, native, settings)
 	if closer != nil {

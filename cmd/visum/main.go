@@ -278,6 +278,8 @@ func runArgs(argv []string, prog0 string, stdout, stderr io.Writer) int {
 			return runConnection(argv, r, prog0, stdout, stderr)
 		case "collect":
 			return runCollect(argv, r, prog0, stdout, stderr)
+		case "watch":
+			return runWatch(argv, r, prog0, stdout, stderr)
 		}
 		// No command, or a command this binary does not port: Python answers, unchanged.
 		return pythonDelegate(argv, stdout, stderr)
