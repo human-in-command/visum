@@ -9,6 +9,7 @@
 package core
 
 import (
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -167,6 +168,15 @@ func CaseIDFromReason(reason string) (int64, bool) { return reasonID(caseClosedR
 // CoveringIDFromReason is the covering message id of a `covered_by_reply #N` reason, or false.
 func CoveringIDFromReason(reason string) (int64, bool) {
 	return reasonID(coveredByReasonPattern, reason)
+}
+
+// SettledByReplyReason is the `message_statut.raison` recorded when `message confirm --outcome settled`
+// closes a message that a reply of the owner covers (`settled_by_reply #N`, visum#132).
+const SettledByReplyReason = "settled_by_reply"
+
+// SettledByReplyText is the coded closure reason naming the covering reply.
+func SettledByReplyText(coveringID int64) string {
+	return fmt.Sprintf("%s #%d", SettledByReplyReason, coveringID)
 }
 
 // IsTriageReplyMessage reports whether the message is a reply of the owner or the agent.
