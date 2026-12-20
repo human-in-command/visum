@@ -183,21 +183,21 @@ func mailForbiddenExtensions(conf *core.INIFile) []string {
 }
 
 // prepareChatInlineImages validates inline image markers and inspects image files for chat messages (`images_pour_preflight`).
-func (r *messageRun) prepareChatInlineImages(text string, caps core.ConnectorCapabilities) ([]core.InspectedAttachment, *string, error) {
+func (r *messageRun) prepareChatInlineImages(text string, caps core.ConnectorCapabilities) ([]core.InspectedAttachment, *string, int, bool) {
 	tr := r.native.rt.tr
 	inlineValues := r.v.all("inline")
 	if len(inlineValues) == 0 {
 		_, declaredInline, ok := core.ParseDeclaredFiles(r.facts.Attachments)
 		if !ok {
-			return nil, nil, errors.New("unreadable stored pieces_jointes")
+			return nil, nil, handToPython(r.native, r.v, r.stdout, r.stderr), true
 		}
 		inlineValues = declaredInline
 	}
 	if _, err := core.CheckInlineMarkers(text, inlineValues, tr); err != nil {
-		return nil, nil, err
+		return nil, nil, r.fail(err), true
 	}
 	if len(inlineValues) == 0 {
-		return nil, nil, nil
+		return nil, nil, 0, false
 	}
 	home, _ := os.UserHomeDir()
 	images, refusals := inspectInlineImages(inlineValues, mailForbiddenExtensions(r.native.conf), home, tr)
@@ -205,14 +205,14 @@ func (r *messageRun) prepareChatInlineImages(text string, caps core.ConnectorCap
 		refusals = append(refusals, core.ChatInlineUnsupportedRefusal(cmp.Or(caps.Label, caps.Source), tr))
 	}
 	if len(refusals) > 0 {
-		return nil, nil, core.NewRefusals(refusals...)
+		return nil, nil, r.fail(core.NewRefusals(refusals...)), true
 	}
 	hosted := core.NumberHostedImages(images)
 	dbJSON, err := core.AttachmentDBJSON(hosted)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, r.failStore(err), true
 	}
-	return hosted, &dbJSON, nil
+	return hosted, &dbJSON, 0, false
 }
 
 type mailConfirmOutcome struct {

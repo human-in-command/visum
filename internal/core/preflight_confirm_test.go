@@ -301,7 +301,7 @@ func TestConfirmsNativelyMessage(t *testing.T) {
 		{"a source Python answers for", func(f *ConfirmFacts) { f.SourceNative = false }, false},
 		{"a group chat", func(f *ConfirmFacts) { f.ChannelType = ChannelTypeGroupChat }, true},
 		{"a team channel", func(f *ConfirmFacts) { f.ChannelType = ChannelTypeTeam }, false},
-		{"a notes channel", func(f *ConfirmFacts) { f.ChannelType = ChannelNotes }, false},
+		{"a notes channel", func(f *ConfirmFacts) { f.ChannelType = ChannelNotes }, true},
 		{"a mail conversation", func(f *ConfirmFacts) { f.ChannelType = ChannelMail }, false},
 		{"a channel not in the database", func(f *ConfirmFacts) { f.ChannelType = "" }, false},
 		{"a file to read", func(f *ConfirmFacts) { f.FilePath = "note.txt" }, true},
@@ -358,6 +358,7 @@ func TestConfirmsNativelyMail(t *testing.T) {
 		{"reply mail with Python source", func(f *ConfirmFacts) { f.MailOperation, f.ChannelRef, f.MailSourceNative = MailReply, "conv-1", false }, false},
 		{"owner mail with native mail source", func(f *ConfirmFacts) { f.MailOperation, f.ChannelRef, f.MailSourceNative = "", "conv-1", true }, true},
 		{"owner mail with Python source", func(f *ConfirmFacts) { f.MailOperation, f.ChannelRef, f.MailSourceNative = "", "conv-1", false }, false},
+		{"mail with boundary-dependent disclaimer", func(f *ConfirmFacts) { f.Text = "modèle de langageé" }, false},
 		{"unreadable context", func(f *ConfirmFacts) { f.Readable = false }, false},
 	} {
 		facts := good

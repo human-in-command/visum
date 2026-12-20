@@ -443,8 +443,13 @@ _MAIL_FORWARD_OPEN = ("--json", "preflight", "open", "--channel", "5", "--action
                       "--message", "48", "--to", "Daniel Okafor", "--commitment", "no", "--topic", "brightwater-dashboard")
 _OWNER_MAIL_OPEN = ("--json", "preflight", "open", "--channel", "5", "--action", "mail",
                     "--commitment", "no", "--recipient", "Alex Morgan", "--topic", "brightwater-dashboard")
+_NOTES_MESSAGE_OPEN = ("--json", "preflight", "open", "--channel", "1", "--action", "message",
+                       "--commitment", "no", "--recipient", "Alex Morgan", "--topic", "brightwater-dashboard")
 
 _MAIL_AND_FILE_SCENARIOS = (
+    _message("preflight-confirm-notes-demo", ("confirm", "PF-1", "--text", "Remember to send Q3 figures."), 0,
+             "native Go (#470): chat message on notes confirms natively without rereading source or local activity",
+             (_NOTES_MESSAGE_OPEN,)),
     _message("preflight-confirm-text-and-file-demo", ("confirm", "PF-1", "--text", "Hi", "--file", "missing.txt"), 2,
              "native Go (#470): giving both --text and --file is refused as a usage error"),
     _message("preflight-confirm-file-missing-demo", ("confirm", "PF-1", "--file", "missing.txt"), 2,

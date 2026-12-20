@@ -213,7 +213,8 @@ func (r *messageRun) prepareText(reference string) (string, int, bool) {
 		len(r.v.all("joindre")), len(r.v.all("inline")), tr); err != nil {
 		return "", r.fail(err), true
 	}
-	if r.facts.Action == core.PreflightActionMessage && !core.DisclaimerCertain(normalized) {
+	if (r.facts.Action == core.PreflightActionMessage || r.facts.Action == core.PreflightActionMail) &&
+		!core.DisclaimerCertain(normalized) {
 		return "", handToPython(r.native, r.v, r.stdout, r.stderr), true
 	}
 	text, warnings, err := core.CheckMessageText(core.MessageText{Text: normalized, Mark: r.mode.Mark, Reference: reference}, tr)
@@ -274,9 +275,9 @@ func (r *messageRun) checkBodyAndFiles(text string, connector core.ConnectorRead
 		}
 		return confirmedBody{content: content, mail: mailOutcome}, 0, false
 	}
-	images, dbJSON, err := r.prepareChatInlineImages(text, caps)
-	if err != nil {
-		return confirmedBody{}, r.fail(err), true
+	images, dbJSON, code, done := r.prepareChatInlineImages(text, caps)
+	if done {
+		return confirmedBody{}, code, true
 	}
 	delivery := core.MessageDelivery{Mark: r.mode.Mark, MarkText: r.mode.MarkText, Plain: caps.PlainTextOnly,
 		Limit: caps.MaxTextRunes, BodyImages: core.BodyImages(images)}
