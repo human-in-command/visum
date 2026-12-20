@@ -120,7 +120,8 @@ class TestLifecycle(Case):
         self.assertEqual(out["contacts"][0]["person_id"], 5)
         self.assertFalse(out["contacts"][0]["repeated"])
         self.assertIn("topics", out)
-        self.assertIn("person trust nadia-test --level medium", out["reminder"])
+        self.assertIn("person trust nadia-test --level medium --reason", out["reminder"])
+        self.assertIn("person fact nadia-test --attribute owner_link", out["reminder"])
         self.assertIn("topic set new-plan", out["reminder"])
         self.assertEqual(self.ctx.warnings, [out["reminder"]])
         writes = self.base.writes

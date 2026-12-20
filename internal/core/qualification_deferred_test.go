@@ -60,8 +60,8 @@ func TestDeferredFromRequest(t *testing.T) {
 
 // owedCommands settle what owedRows owe; the Python module gives the same.
 var owedCommands = []string{
-	"visum person trust noor --level medium", `visum person fact noor --attribute lien_titulaire --value "<role or link>"`,
-	"visum person trust New@example.com --level medium", `visum person fact New@example.com --attribute lien_titulaire --value "<role or link>"`,
+	`visum person trust noor --level medium --reason "…"`, `visum person fact noor --attribute owner_link --value "<role or link>" --source observed`,
+	`visum person trust New@example.com --level medium --reason "…"`, `visum person fact New@example.com --attribute owner_link --value "<role or link>" --source observed`,
 	`visum topic set new-plan --caption "New plan"`,
 }
 
@@ -99,14 +99,14 @@ func TestQualificationReminder(t *testing.T) {
 	}
 	rows := owedRows()
 	first := []DeferredQualification{rows[0], rows[3]}
-	const settle = "`visum person trust noor --level medium` ; `visum person fact noor --attribute lien_titulaire --value \"<role or link>\"`"
+	const settle = "`visum person trust noor --level medium --reason \"…\"` ; `visum person fact noor --attribute owner_link --value \"<role or link>\" --source observed`"
 	const frame = " ; `visum topic set new-plan --caption \"New plan\"`"
 	if owed := QualificationReminder(first, nil, tr); owed == nil || owed.Reminder != "qualification put off and still to do for Noor, New plan: run "+settle+frame {
 		t.Errorf("first reminder = %+v", owed)
 	}
 	owed := QualificationReminder(rows, map[string]int{DeferredContactKey(rows[0]): 2}, tr)
 	want := "REPEATED deferral, qualify now — sends without qualification: Noor (2). Run " + settle +
-		" ; `visum person trust New@example.com --level medium` ; `visum person fact New@example.com --attribute lien_titulaire --value \"<role or link>\"`" + frame
+		" ; `visum person trust New@example.com --level medium --reason \"…\"` ; `visum person fact New@example.com --attribute owner_link --value \"<role or link>\" --source observed`" + frame
 	if owed == nil || owed.Reminder != want || !owed.Contacts[0].Repeated || owed.Contacts[1].Repeated {
 		t.Errorf("repeated reminder = %+v, want %q", owed, want)
 	}
