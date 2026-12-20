@@ -38,7 +38,7 @@ func personGroupDecl() groupDecl {
 			internal: "personne chercher", //nolint:misspell // internal command name, translated at the boundary
 			decl: commandDecl{
 				positionals: []posDecl{{name: "text", required: true}},
-				options:     []optDecl{{flag: "--limit", dest: "limite", kind: optInt}},
+				options:     []optDecl{{flag: "--limit", dest: "limite", kind: optInt}}, //nolint:misspell // internal dest name
 			},
 			native: personSearchVerb,
 		},

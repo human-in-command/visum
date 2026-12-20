@@ -150,8 +150,9 @@ func wakeupIncomingDecl() verbDecl {
 	return verbDecl{
 		internal: "reveil entrants", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
-			options:     []optDecl{approvalOption(false)},
-			positionals: []posDecl{{name: "{enable,disable,state}", required: true, choices: core.IncomingWakeupActions}},
+			options: []optDecl{approvalOption(false)},
+			positionals: []posDecl{{name: "{enable,disable,state}", required: true,
+				choices: core.IncomingWakeupActions}},
 		},
 		native: wakeupIncomingVerb,
 	}

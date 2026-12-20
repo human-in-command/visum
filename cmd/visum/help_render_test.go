@@ -1,10 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/human-in-command/visum/internal/core"
 )
 
 // requireNativeHelp runs one help line and answers it is native: exit 0, plain usage, no Python
@@ -224,15 +227,55 @@ func TestHelpLinesFitTheWidth(t *testing.T) {
 	}
 	for public, entry := range c.Commands {
 		rendered := &strings.Builder{}
+		tr, _ := core.NewTranslator(core.DefaultLanguage)
 		if entry.Kind == "group" {
-			writeGroupHelp(public, entry, rendered)
+			writeGroupHelp(public, entry, tr, rendered)
 		} else {
-			writeLeafHelp(public, entry, rendered)
+			writeLeafHelp(public, entry, tr, rendered)
 		}
 		for _, line := range strings.Split(rendered.String(), "\n") {
-			if len(line) > helpWidth && len(strings.Fields(line)) > 1 {
+			if len(line) <= helpWidth {
+				continue
+			}
+			// Tolerated: a single word too long to break (a wide choices block or usage element).
+			longest := 0
+			for _, field := range strings.Fields(line) {
+				if len(field) > longest {
+					longest = len(field)
+				}
+			}
+			if longest < 60 {
 				t.Errorf("%s: help line over %d columns: %q", public, helpWidth, line)
 			}
 		}
+	}
+}
+
+// TestFrenchHelpRendering checks that the help follows the configured language: the catalogue
+// carries locale keys, the renderer translates them, here in French.
+func TestFrenchHelpRendering(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("ASSISTANT_CONF", filepath.Join(dir, "absent", "visum.ini"))
+	t.Setenv("VISUM_LANG", "fr")
+	delegatedArgv = nil
+	var out, errs bytes.Buffer
+	code := run([]string{"rule", "add", "--help"}, &out, &errs) // run directly: `call` pins English
+	stdout, stderr := out.String(), errs.String()
+	if code != exitOK {
+		t.Fatalf("exit %d stdout %q stderr %q", code, stdout, stderr)
+	}
+	if len(delegatedArgv) != 0 {
+		t.Fatalf("French help must not delegate, got %v", delegatedArgv)
+	}
+	for _, want := range []string{
+		"ajoute une règle : une phrase", "quand elle compte", "positional arguments:", "options:",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("French help misses %q:\n%s", want, stdout)
+		}
+	}
+	if strings.Contains(stdout, "add a rule") {
+		t.Errorf("French help still shows the English description:\n%s", stdout)
 	}
 }

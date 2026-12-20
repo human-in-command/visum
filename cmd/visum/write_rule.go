@@ -44,7 +44,7 @@ func ruleRemoveDecl() verbDecl {
 		decl: commandDecl{
 			positionals: []posDecl{{name: "id", required: true, isInt: true}},
 			options: []optDecl{
-				{flag: "--reason", dest: "raison", kind: optText},
+				{flag: "--reason", dest: "raison", kind: optText}, //nolint:misspell // internal dest name
 				approvalOption(false),
 			},
 		},
