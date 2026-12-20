@@ -1,8 +1,10 @@
 package core
 
 import (
+	"encoding/json"
 	"fmt"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -246,8 +248,10 @@ func TestContentBlocks(t *testing.T) {
 		}
 	}
 	remaining, _ := SplitContentBlocks(CheckContent("Hi {name}", ContentTargetChat, ""), nil)
-	want := []Refusal{{Code: "content_blocked:unfilled_placeholder",
-		Reason: "content check [unfilled_placeholder] at 3 (blocking): \"Hi {name}\" (fix the draft, or pass --despite-content unfilled_placeholder to confirm anyway)", Rule: "content check"}}
+	excerpt, position := "Hi {name}", 3
+	want := []Refusal{{Code: "contenu_bloque:unfilled_placeholder",
+		Reason: "content check [unfilled_placeholder] at 3 (blocking): \"Hi {name}\" (fix the draft, or pass --despite-content unfilled_placeholder to confirm anyway)",
+		Rule:   "content check", Excerpt: &excerpt, Position: &position}}
 	if got := ContentRefusals(remaining, tr); !reflect.DeepEqual(got, want) {
 		t.Errorf("ContentRefusals = %+v, want %+v", got, want)
 	}
@@ -286,5 +290,33 @@ func TestContentWarnings(t *testing.T) {
 	}
 	if got := ContentWarnings(nil, true, tr); len(got) != 0 {
 		t.Errorf("warnings of nothing = %q", got)
+	}
+}
+
+// TestContentRefusalsAreSpelledAsPythonSpellsThem checks the refusals of the envelope: the finding as subcode of the
+// internal name, its excerpt and its position after the rule; the error itself under the public code with its subcode.
+func TestContentRefusalsAreSpelledAsPythonSpellsThem(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	remaining, _ := SplitContentBlocks(CheckContent(`a\n {x}`, ContentTargetChat, ""), nil)
+	refusals := ContentRefusals(remaining, tr)
+	if len(refusals) != 2 {
+		t.Fatalf("%d refusals, want 2: %+v", len(refusals), refusals)
+	}
+	raw, err := json.Marshal(refusals[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"code":"contenu_bloque:` + remaining[0].Code + `","reason":` + strconv.Quote(refusals[0].Reason) +
+		`,"rule":"content check","excerpt":` + strconv.Quote(*refusals[0].Excerpt) + `,"position":` + strconv.Itoa(*refusals[0].Position) + `}`
+	if string(raw) != want {
+		t.Errorf("refusal = %s\nwant      %s", raw, want)
+	}
+	block := NewRefusals(refusals...).Block()
+	if block.Code != CodeContentBlocked || block.Subcode != remaining[0].Code || block.Exit != ExitGuardrail || block.Reason != refusals[0].Reason {
+		t.Errorf("error = %+v", block)
+	}
+	plain, _ := json.Marshal(Refusal{Code: CodePreflightExpired, Reason: "r", Rule: "x"})
+	if strings.Contains(string(plain), "excerpt") || strings.Contains(string(plain), "position") {
+		t.Errorf("a refusal without a place carries one: %s", plain)
 	}
 }
