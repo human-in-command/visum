@@ -299,3 +299,28 @@ func TestSignInFailuresLeaveStoredTokenUntouched(t *testing.T) {
 		t.Fatalf("unexpected initial token helper check")
 	}
 }
+
+// The exported paste hook runs the same flow as the internal one, so `visum connection` can offer
+// the pasted callback address without the package internals.
+func TestSignInWithPasteHookRunsTheFlow(t *testing.T) {
+	scopeLine := strings.Join(defaultScopes, " ")
+	google := &fakeGoogle{answers: []reply{
+		answer(http.StatusOK, fmt.Sprintf(`{"access_token":%q,"refresh_token":%q,"expires_in":3600,"scope":%q}`,
+			secondAccess, secondRefresh, scopeLine)),
+	}}
+	acc := openAccount(t, google, nil, application())
+	acc.environment.Sleep = func(ctx context.Context, _ time.Duration) error {
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	pasted := make(chan string, 1)
+	rights, err := acc.SignInWithPaste(context.Background(), func(line string) {
+		if strings.HasPrefix(line, authURL+"?") {
+			u, _ := url.Parse(line)
+			pasted <- "http://127.0.0.1:9999/?code=" + testAuthCode + "&state=" + u.Query().Get("state")
+		}
+	}, pasted)
+	if err != nil || !rights.Valid {
+		t.Fatalf("SignInWithPaste failed: %+v, %v", rights, err)
+	}
+}

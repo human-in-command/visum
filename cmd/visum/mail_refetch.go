@@ -2,8 +2,8 @@
 // `cmd_relire_corps` and `cmd_relire_classe_source` of `assistant/services_mail.py`, issues #70,
 // #27 and #478). Both reread at the source, one mail at a time, throttled; dry run by default:
 // nothing is written and no backup is taken. `--apply` backs the database up first, then writes
-// only what a concurrent collection cannot have changed. A connector Go does not open (m365,
-// gmail) hands the whole line to Python before any read at the source and before any write; a
+// only what a concurrent collection cannot have changed. A connector Go does not open (m365)
+// hands the whole line to Python before any read at the source and before any write; a
 // connector of the Go registry without the asked ability is refused or skipped by name, exactly
 // as the reference's `capacite` and `hasattr` checks do.
 
@@ -67,8 +67,8 @@ func refetchSince(native nativeRead, v *leafValues, internal string, wantJSON bo
 }
 
 // mailRefetchBodiesVerb answers `mail refetch-bodies` natively: the pass needs the connector that
-// reads single bodies again (a Microsoft 365 ability). m365 and gmail stay with Python; every
-// connector of the Go registry lacks the ability and is refused as the reference refuses it.
+// reads single bodies again (a Microsoft 365 ability). m365 stays with Python; every other
+// connector, Gmail included, lacks the ability and is refused as the reference refuses it.
 func mailRefetchBodiesVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	system := activeSystemOf(native.conf)
