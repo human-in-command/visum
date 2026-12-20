@@ -37,10 +37,14 @@ type SearchOptions struct {
 	Since         *string
 	PersonID      *int64
 	WithAutomated bool
-	Embedder      core.Embedder
-	Model         string
-	Location      *time.Location
-	Exclude       map[core.SearchKey]bool
+	// Mixed keeps the records (the non-message types) and the automated messages in the ranked results,
+	// with the messages, instead of apart (`separer` False of the reference). The automated ones are
+	// still demoted by their factor.
+	Mixed    bool
+	Embedder core.Embedder
+	Model    string
+	Location *time.Location
+	Exclude  map[core.SearchKey]bool
 }
 
 // SearchResultItem is one result of a search, with the English JSON keys of the public surface (aligned

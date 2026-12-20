@@ -106,6 +106,21 @@ func preflightConfirmVerb(native nativeRead, v *leafValues, internal string, wan
 			facts: facts, mode: mode, context: stored, alerts: alerts, source: source, activeSystem: activeSystem, mandate: mandate}
 		return run.confirm()
 	}
+	data, err := calendarConfirmation(native, facts, mode, stored, alerts, mandate,
+		func() (string, error) { return readConfirmText(v, native.rt.tr) }, v.text("vu"), v.all("malgre_contenu"))
+	if err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+}
+
+// calendarConfirmation binds the text of a calendar pre-flight (the calendar half of `cmd_confirmer`) and answers
+// the data of the confirmation, or the error that refused it. The text is read once the pre-flight is known to be
+// usable, so that a pre-flight that is over is refused before its text is looked at.
+func calendarConfirmation(native nativeRead, facts store.PreflightFacts, mode core.PreflightModeFacts,
+	stored core.OrderedObject, alerts []core.PreflightAlert, mandate bool, readText func() (string, error),
+	seen string, overrides []string) (core.Value, error) {
+	ctx := context.Background()
 	now := nowISO(native)
 	tr := native.rt.tr
 	reference := core.FormatPreflightReference(facts.ID)
@@ -113,32 +128,32 @@ func preflightConfirmVerb(native nativeRead, v *leafValues, internal string, wan
 		Action: facts.Action, Commitment: facts.Commitment, Send: mode.Send, CommitmentMandate: mandate,
 		Alerts: alerts, Now: now}
 	if refusals := core.EvaluatePreflightConfirmation(confirmation, tr); len(refusals) > 0 {
-		return writeAppFailure(native, internal, core.NewRefusals(refusals...), wantJSON, stdout, stderr)
+		return core.Value{}, core.NewRefusals(refusals...)
 	}
-	agendaText, err := readConfirmText(v, tr)
+	agendaText, err := readText()
 	if err != nil {
-		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+		return core.Value{}, err
 	}
 	bound, err := core.ConfirmAgenda(core.AgendaConfirmation{
-		PreflightConfirmation: confirmation, Text: agendaText, Overrides: v.all("malgre_contenu"),
+		PreflightConfirmation: confirmation, Text: agendaText, Overrides: overrides,
 	}, tr)
 	if err != nil {
-		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+		return core.Value{}, err
 	}
-	stored = core.WithSeenByAgent(stored, v.text("vu"))
+	stored = core.WithSeenByAgent(stored, seen)
 	contextJSON, err := core.PythonJSON(core.ObjectValue(stored))
 	if err != nil {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		return core.Value{}, err
 	}
 	done, err := native.db.BindPreflight(ctx, store.PreflightBinding{ID: facts.ID, Text: bound.Text, Seal: bound.Seal,
 		Now: now, Context: contextJSON})
 	if err != nil {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		return core.Value{}, err
 	}
 	if !done {
-		return writeAppFailure(native, internal, core.PreflightAlreadyConsumed(tr), wantJSON, stdout, stderr)
+		return core.Value{}, core.PreflightAlreadyConsumed(tr)
 	}
-	data := objectOf(
+	return objectOf(
 		fld("reference", core.StringValue(reference)),
 		fld("etat", core.StringValue(core.PreflightStateConfirmed)),                  //nolint:misspell // internal key, translated at the boundary
 		fld("expire_paris", core.StringValue(localInstant(facts.ExpiresAt, native))), //nolint:misspell // internal key, translated at the boundary
@@ -146,8 +161,7 @@ func preflightConfirmVerb(native nativeRead, v *leafValues, internal string, wan
 		fld("taille", core.IntValue(int64(bound.Size))),                              //nolint:misspell // internal key, translated at the boundary
 		fld("action", core.StringValue(facts.Action)),
 		fld("suite", core.StringValue(core.ConfirmedNext(reference, tr))), //nolint:misspell // internal key, translated at the boundary
-	)
-	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+	), nil
 }
 
 // localInstant is a stored UTC instant in the local time of the call (`p`); an instant that does not read is shown as stored.

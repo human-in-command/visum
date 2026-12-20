@@ -147,9 +147,9 @@ class TestInventory(unittest.TestCase):
         self.assertTrue(c["scenario_enabled"])
 
     def test_a_command_without_any_scenario_is_not_covered(self):
-        c = _entry(self.data, "agenda bloc lier")
+        c = _entry(self.data, "agenda reunion")
         self.assertIsNotNone(c)
-        self.assertEqual(c["nom_en"], "agenda block link")
+        self.assertEqual(c["nom_en"], "agenda meeting")
         self.assertFalse(c["go_native"])
         self.assertFalse(c["covered"])
 

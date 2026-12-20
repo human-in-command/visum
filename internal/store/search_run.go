@@ -306,7 +306,7 @@ func (d *DB) Search(ctx context.Context, opts SearchOptions) (SearchAnswer, erro
 
 	// The ranked answer: messages first; the records and the automated messages apart when messages
 	// were asked for.
-	separate := messageAsked
+	separate := messageAsked && !opts.Mixed
 	results := []SearchResultItem{}
 	records := []SearchResultItem{}
 	automated := []SearchResultItem{}
