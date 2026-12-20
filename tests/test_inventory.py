@@ -131,8 +131,14 @@ class TestInventory(unittest.TestCase):
 
     def test_delegated_commands_have_no_enabled_scenario(self):
         for c in self.data:
-            if not c["go_native"]:
+            if not c["go_native"] and c["mots"] not in inventory.PARTLY_NATIVE_COMMANDS:
                 self.assertFalse(c["scenario_enabled"], c["nom_en"])
+
+    def test_partly_native_commands_are_delegated_with_an_enabled_scenario(self):
+        for mots in inventory.PARTLY_NATIVE_COMMANDS:
+            self.assertIn(mots, inventory.DELEGATED_COMMANDS)
+            c = next(c for c in self.data if c["mots"] == mots)
+            self.assertTrue(c["scenario_enabled"], c["nom_en"])
 
     def test_every_go_native_command_has_an_enabled_scenario(self):
         missing = [c["nom_en"] for c in self.data if c["go_native"] and not c["scenario_enabled"]]

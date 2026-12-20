@@ -1,0 +1,161 @@
+// The reads of Microsoft Graph (ported from the reading half of `assistant/connecteurs/m365/graph.py`): one request
+// with the token of the owner, renewed once when Graph refuses it, and the pages of a list. The waits of a read that is
+// throttled or meets a server error are those of connectors.RetryPolicy.
+
+package m365
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/human-in-command/visum/internal/connectors"
+	"github.com/human-in-command/visum/internal/core"
+)
+
+const (
+	graphHost = "graph.microsoft.com"
+	graphRoot = "https://" + graphHost + "/v1.0"
+	// maxAnswerBytes is larger than the default of a client: a page holds up to fifty mails with their HTML body.
+	maxAnswerBytes = 64 << 20
+)
+
+// insufficientPrivileges is the cause Graph gives some refusals of Teams in its sentence and not in its code. The owner
+// needs it to know what to ask their administrator for.
+const insufficientPrivileges = "InsufficientPrivileges"
+
+// graphClient sends the reads of one account.
+type graphClient struct {
+	http   *connectors.Client
+	tokens *connectors.TokenKeeper
+	tr     *core.Translator
+}
+
+// page is one page of a Graph list.
+type page[T any] struct {
+	Value    *[]T   `json:"value"` // nil when the answer is not a list
+	NextLink string `json:"@odata.nextLink"`
+}
+
+// get reads address in out: a path under graphRoot, or the whole address of a next page. The query is sent as it is
+// written: Graph refuses some requests whose `$` and commas are encoded. An answer without a body is a failure.
+func (g *graphClient) get(ctx context.Context, address string, header http.Header, out any) error {
+	request, err := g.read(address, header)
+	if err != nil {
+		return err
+	}
+	if request.Credential, err = g.tokens.Credential(ctx); err != nil {
+		return err
+	}
+	response, err := g.http.DoJSON(ctx, request, out)
+	if response != nil && response.Status == http.StatusUnauthorized {
+		if request.Credential, err = g.tokens.Replace(ctx, request.Credential); err != nil {
+			return err
+		}
+		response, err = g.http.DoJSON(ctx, request, out)
+	}
+	if err != nil {
+		return graphFailure(err, response)
+	}
+	if len(strings.TrimSpace(string(response.Body))) == 0 {
+		return g.http.UnreadableReply(request, response.Status)
+	}
+	return nil
+}
+
+// read is the request of an address. The token of the owner goes to Graph alone: a next page elsewhere is refused.
+func (g *graphClient) read(address string, header http.Header) (connectors.Request, error) {
+	if strings.HasPrefix(address, "/") {
+		address = graphRoot + address
+	}
+	parsed, err := connectors.CheckURL(address, g.tr)
+	if err != nil {
+		return connectors.Request{}, err
+	}
+	if parsed.Scheme != "https" || !strings.EqualFold(parsed.Host, graphHost) {
+		return connectors.Request{}, &core.ConnectorError{Code: core.CodeExternal,
+			Reason: "Graph gave the address of a next page outside " + graphHost + ": it was not read"}
+	}
+	return connectors.Request{Method: http.MethodGet, URL: address, Header: header}, nil
+}
+
+// getPage reads one page of a list. An answer that is not a list is a failure, never an empty page.
+func getPage[T any](ctx context.Context, g *graphClient, address string, header http.Header) ([]T, string, error) {
+	var answer page[T]
+	if err := g.get(ctx, address, header, &answer); err != nil {
+		return nil, "", err
+	}
+	if answer.Value == nil {
+		request, err := g.read(address, header)
+		if err != nil {
+			return nil, "", err
+		}
+		return nil, "", g.http.UnreadableReply(request, http.StatusOK)
+	}
+	return *answer.Value, answer.NextLink, nil
+}
+
+// getPages follows a list from address, maxPages at most. truncated says that more was left to read.
+func getPages[T any](ctx context.Context, g *graphClient, address string, maxPages int, header http.Header) (items []T, truncated bool, err error) {
+	items = []T{}
+	for read := 0; address != "" && read < maxPages; read++ {
+		values, next, err := getPage[T](ctx, g, address, header)
+		if err != nil {
+			return nil, false, err
+		}
+		items, address = append(items, values...), next
+	}
+	return items, address != "", nil
+}
+
+// graphFailure adds to a failure the code Graph gave. Its sentence is never quoted: it can repeat what was asked.
+func graphFailure(err error, response *connectors.Response) error {
+	var failure *core.ConnectorError
+	if response == nil || !errors.As(err, &failure) {
+		return err
+	}
+	var answer struct {
+		Error struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+			Inner   struct {
+				Code string `json:"code"`
+			} `json:"innerError"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(response.Body, &answer) != nil {
+		return err
+	}
+	told := *failure
+	told.RemoteCode = providerCode(answer.Error.Code)
+	codes := []string{told.RemoteCode, providerCode(answer.Error.Inner.Code)}
+	if strings.Contains(answer.Error.Message, insufficientPrivileges) {
+		codes = append(codes, insufficientPrivileges)
+	}
+	codes = slices.DeleteFunc(codes, func(code string) bool { return code == "" })
+	if codes = slices.Compact(codes); len(codes) > 0 {
+		told.Reason += " (" + strings.Join(codes, ", ") + ")"
+	}
+	return &told
+}
+
+var codePattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.]{0,79}$`)
+
+// providerCode is a code as a reason may quote it, "" when the text is a sentence or anything else.
+func providerCode(text string) string {
+	if codePattern.MatchString(text) {
+		return text
+	}
+	return ""
+}
+
+// escapeID writes an identifier in a path (`19:…@unq.gbl.spaces`, the base64 id of a mail): everything but `:` and `@`
+// is encoded (`graph.quoter`).
+func escapeID(id string) string {
+	return strings.NewReplacer("+", "%20", "%3A", ":", "%40", "@").Replace(url.QueryEscape(id))
+}

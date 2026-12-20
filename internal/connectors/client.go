@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptrace"
+	"net/url"
 	"sync/atomic"
 	"time"
 
@@ -71,12 +72,21 @@ type Request struct {
 	Body        []byte
 	ContentType string
 	ReadOnly    bool
+	HidePath    bool          // the path names the organization of the owner: an error tells the host only
 	Timeout     time.Duration // zero: the one of the client
 	MaxBytes    int64         // zero: the one of the client
 }
 
 func (r Request) isWrite() bool {
 	return !r.ReadOnly && r.Method != http.MethodGet && r.Method != http.MethodHead
+}
+
+// target is the address of the request as an error may show it.
+func (r Request) target(address *url.URL) string {
+	if r.HidePath {
+		address = &url.URL{Scheme: address.Scheme, Host: address.Host}
+	}
+	return safeURL(address)
 }
 
 // Response is one answer, read whole.
@@ -99,7 +109,7 @@ func (c *Client) Do(ctx context.Context, request Request) (*Response, error) {
 				Reason: "a connector request sets its authorization header by hand: nothing was sent"}
 		}
 	}
-	call := exchange{target: safeURL(address), write: request.isWrite(), tr: c.options.Translator}
+	call := exchange{target: request.target(address), write: request.isWrite(), tr: c.options.Translator}
 	for attempt := 1; ; attempt++ {
 		response, failure := c.send(ctx, request, address.String(), call)
 		if failure == nil {
@@ -140,7 +150,7 @@ func (c *Client) DoJSON(ctx context.Context, request Request, out any) (*Respons
 func (c *Client) UnreadableReply(request Request, status int) error {
 	call := exchange{target: "?", write: request.isWrite(), tr: c.options.Translator}
 	if address, err := CheckURL(request.URL, c.options.Translator); err == nil {
-		call.target = safeURL(address)
+		call.target = request.target(address)
 	}
 	return call.unreadable(status)
 }

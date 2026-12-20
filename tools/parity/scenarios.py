@@ -367,6 +367,22 @@ def _write_with_inferred_rule(sid, argv, exit_code, note, volatile=()):
                     setup=(("--json", "rule", "add", "Fixture rule to confirm.", "--moment", "writing"),))
 
 
+def _calendar_open(operation="reply"):
+    # Python opens the calendar pre-flight for both sides: PF-7 on `v41_populated` (six in the fixture). Declining a
+    # meeting commits nobody and raises no blocking alert; deleting an event that is no block raises one.
+    extra = ("--answer", "decline") if operation == "reply" else ()
+    return ("--json", "preflight", "open", "--action", "agenda", "--operation", operation, "--event", "1", *extra,
+            "--commitment", "no")
+
+
+_CALENDAR_TEXT = 'agenda:{"operation":"reply"}'
+
+
+def _preflight(sid, argv, exit_code, note, setup=(), volatile=()):
+    return Scenario(sid, 3, True, ("--json", "preflight") + argv, fixture="v41_populated", check_db_schema=True,
+                    volatile_paths=volatile, expect_exit=exit_code, note=note, setup=setup)
+
+
 _EPIC_3 = (
     # Issue #452: `channel set` and `channel make-reactive` native Go. `channel set` creates or finds a
     # conversation and never refuses an unknown one; the reactive bound is now + duration (`ReactiveEnd`),
@@ -455,6 +471,63 @@ _EPIC_3 = (
     _write("channel-make-reactive-no-channel-fresh", ("channel", "make-reactive"), "fresh", 2,
            "native Go (#452): a missing conversation is a usage error, refused before the database is opened",
            schema=False),
+    # Issue #470: native Go `preflight cancel`, and `preflight confirm` of the calendar action (the other actions are
+    # handed to Python before anything is written). The expiry shown is the wall clock plus 20 minutes: volatile.
+    _preflight("preflight-confirm-calendar-v41_populated", ("confirm", "PF-7", "--text", _CALENDAR_TEXT), 0,
+               "native Go (#470): the calendar text is sealed, the pre-flight confirmed",
+               (_calendar_open(),), ("$.data.expires_local",)),
+    _preflight("preflight-confirm-calendar-seen-v41_populated",
+               ("confirm", "7", "--text", "  agenda:{}\r\n ", "--seen", "read the invitation",
+                "--despite-content", "literal_escape,unfilled_placeholder"), 0,
+               "native Go (#470): bare number, outer blanks sealed away, audit note and content overrides kept",
+               (_calendar_open(),), ("$.data.expires_local",)),
+    _preflight("preflight-confirm-calendar-again-v41_populated", ("confirm", "PF-7", "--text", "agenda:{}"), 0,
+               "native Go (#470): a confirmed pre-flight may be confirmed again, with another text",
+               (_calendar_open(), ("--json", "preflight", "confirm", "PF-7", "--text", _CALENDAR_TEXT)),
+               ("$.data.expires_local",)),
+    _preflight("preflight-confirm-calendar-other-text-v41_populated", ("confirm", "PF-7", "--text", "hello"), 2,
+               "native Go (#470): a calendar pre-flight binds the canonical text of the operation only",
+               (_calendar_open(),)),
+    _preflight("preflight-confirm-calendar-blank-v41_populated", ("confirm", "PF-7", "--text", "  \u3000 "), 2,
+               "native Go (#470): a blank text, Unicode spaces included, binds nothing",
+               (_calendar_open(),)),
+    _preflight("preflight-confirm-calendar-no-text-v41_populated", ("confirm", "PF-7"), 2,
+               "native Go (#470): no text is refused", (_calendar_open(),)),
+    _preflight("preflight-confirm-calendar-unknown-override-v41_populated",
+               ("confirm", "PF-7", "--text", _CALENDAR_TEXT, "--despite-content", "nonsense"), 2,
+               "native Go (#470): an unknown content override is refused, nothing written", (_calendar_open(),)),
+    _preflight("preflight-confirm-calendar-blocking-alert-v41_populated", ("confirm", "PF-7", "--text", _CALENDAR_TEXT), 3,
+               "native Go (#470): the blocking alert of the opening refuses the confirmation, nothing written",
+               (_calendar_open("delete"),)),
+    _preflight("preflight-confirm-calendar-cancelled-v41_populated", ("confirm", "PF-6", "--text", _CALENDAR_TEXT), 3,
+               "native Go (#470): a cancelled pre-flight is no longer confirmable"),
+    _preflight("preflight-confirm-after-cancel-v41_populated", ("confirm", "PF-7", "--text", _CALENDAR_TEXT), 3,
+               "native Go (#470): cancelled in the meantime, no longer confirmable",
+               (_calendar_open(), ("--json", "preflight", "cancel", "PF-7"))),
+    _preflight("preflight-confirm-unknown-v41_populated", ("confirm", "PF-99", "--text", _CALENDAR_TEXT), 5,
+               "native Go (#470): an unknown pre-flight is not found"),
+    _preflight("preflight-confirm-unreadable-reference-v41_populated", ("confirm", "abc", "--text", _CALENDAR_TEXT), 5,
+               "native Go (#470): a reference that reads as no pre-flight is not found"),
+    _preflight("preflight-confirm-expired-message-v41_populated", ("confirm", "PF-5", "--text", "Hello."), 6,
+               "#470: a message pre-flight is handed to Python, which refuses the expired one (state_conflict family)"),
+    _preflight("preflight-confirm-file-v41_populated", ("confirm", "PF-7", "--file", "missing.txt"), 2,
+               "#470: --file is read by Python for now: a missing file is a usage error", (_calendar_open(),)),
+    _preflight("preflight-cancel-open-v41_populated", ("cancel", "PF-7"), 0,
+               "native Go (#470): an open pre-flight is cancelled", (_calendar_open(),)),
+    _preflight("preflight-cancel-confirmed-v41_populated", ("cancel", "7"), 0,
+               "native Go (#470): a confirmed pre-flight, not yet used, is cancelled",
+               (_calendar_open(), ("--json", "preflight", "confirm", "PF-7", "--text", _CALENDAR_TEXT))),
+    _preflight("preflight-cancel-twice-v41_populated", ("cancel", "PF-7"), 6,
+               "native Go (#470): already cancelled is a state conflict, nothing written",
+               (_calendar_open(), ("--json", "preflight", "cancel", "PF-7"))),
+    _preflight("preflight-cancel-used-v41_populated", ("cancel", "PF-4"), 6,
+               "native Go (#470): a pre-flight a send consumed cannot be cancelled"),
+    _preflight("preflight-cancel-expired-v41_populated", ("cancel", "PF-5"), 6,
+               "native Go (#470): an expired pre-flight is a state conflict"),
+    _preflight("preflight-cancel-unknown-v41_populated", ("cancel", "PF-99"), 5,
+               "native Go (#470): an unknown pre-flight is not found"),
+    _preflight("preflight-cancel-unreadable-reference-v41_populated", ("cancel", "zz"), 5,
+               "native Go (#470): a reference that reads as no pre-flight is not found"),
     # Issue #442 (Epic 3): native Go `note add`, `note remove` and `log add`. The approval is required
     # of the owner's own note only (`note add --author owner`), always of a removal, and never of a
     # log entry unless one is given; a blank approval is refused everywhere the gate runs. The clock

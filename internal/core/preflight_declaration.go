@@ -126,12 +126,13 @@ type PreflightConfirmation struct {
 	Now               string // UTC ISO
 }
 
-// EvaluatePreflightConfirmation answers every reason why a pre-flight may not be confirmed: it is over, a blocking
-// alert stands, or its text commits the owner and nothing may ever let it go. An agreement still awaited does not stop
-// the confirmation: the use of the pre-flight checks it. A pre-flight confirmed once may be confirmed again.
+// EvaluatePreflightConfirmation answers why a pre-flight may not be confirmed, in the order Python raises it
+// (`cmd_confirmer`): it is over, else a blocking alert stands (one refusal for each, its code the subcode), else its
+// text commits the owner and nothing may ever let it go. The first stage that refuses is the only one told. An
+// agreement still awaited does not stop the confirmation: the use of the pre-flight checks it. A pre-flight confirmed
+// once may be confirmed again.
 func EvaluatePreflightConfirmation(c PreflightConfirmation, tr *Translator) []Refusal {
 	rule := tr.T("regle.preflight")
-	refusals := []Refusal{}
 	state := PreflightStateAt(c.State, c.ExpiresAt, c.Now)
 	if state != PreflightStateOpen && state != PreflightStateConfirmed {
 		code := CodePreflightNotConfirmed
@@ -142,18 +143,21 @@ func EvaluatePreflightConfirmation(c PreflightConfirmation, tr *Translator) []Re
 			code = CodePreflightAlreadyUsed
 		default:
 		}
-		refusals = append(refusals, Refusal{Code: code, Rule: rule, Reason: tr.T("refus.preflight.non_confirmable",
-			StringParam("ref", c.Reference), StringParam("etat", state))})
+		return []Refusal{{Code: code, Rule: rule, Reason: tr.T("refus.preflight.non_confirmable",
+			StringParam("ref", c.Reference), StringParam("etat", state))}}
 	}
+	blocking := []Refusal{}
 	for _, alert := range c.Alerts {
 		if alert.Blocks() {
-			refusals = append(refusals, Refusal{Code: CodePreflightBlockingAlert, Rule: rule,
-				Reason: tr.T("refus.preflight.alerte_bloquante", StringParam("details", alert.Text))})
+			blocking = append(blocking, Refusal{Code: codeBlockingAlertSubcoded + ":" + alert.Code, Rule: rule, Reason: alert.Text})
 		}
 	}
-	if c.Commitment != CommitmentNo && !MayAwaitAgreement(c.Action, c.Send, c.MailOperation) {
-		refusals = append(refusals, CommitmentRefusals(CommitmentCheck{Commitment: c.Commitment, Mandate: c.CommitmentMandate,
-			Send: c.Send, MailOperation: c.MailOperation}, tr)...)
+	if len(blocking) > 0 {
+		return blocking
 	}
-	return refusals
+	if c.Commitment != CommitmentNo && !MayAwaitAgreement(c.Action, c.Send, c.MailOperation) {
+		return CommitmentRefusals(CommitmentCheck{Commitment: c.Commitment, Mandate: c.CommitmentMandate,
+			Send: c.Send, MailOperation: c.MailOperation}, tr)
+	}
+	return []Refusal{}
 }
