@@ -1,9 +1,9 @@
-// The native read-only message commands (issue #402): `message show` (without --fresh) and
+// The native read-only message commands (issue #402): `message show` (the `--fresh` reread at the
+// source included, issue #485, delegated only for the connectors Go does not open) and
 // `message search`, the three `context` readings, `channel list` and `channel reactive`, and
 // `exchanges`. Of the writes, `message confirm` and `message sender` run natively too (#453),
-// as does `mail dedupe` (#457); the other write verbs stay with Python, as do `message show
-// --fresh` and the rest of the `mail` group: in the reference, mail search and thread always read
-// at the source connector.
+// as does `mail dedupe` (#457); the other write verbs stay with Python, as does the rest of the
+// `mail` group: in the reference, mail search and thread always read at the source connector.
 package main
 
 import (
@@ -58,7 +58,6 @@ func messageGroupDecl() groupDecl {
 					{flag: "--full", dest: "entier", kind: optFlag}, //nolint:misspell // internal dest name
 				},
 			},
-			when:   func(v *leafValues) bool { return !v.flag("frais") }, //nolint:misspell // internal dest name
 			native: messageShowVerb,
 		},
 	}
@@ -104,20 +103,38 @@ func messageIDOf(err error) int64 {
 	return id
 }
 
-// messageShowVerb answers `message show` natively (without --fresh, which stays with Python).
+// messageShowVerb answers `message show` natively: the local view, and the `--fresh` reread at the
+// source (`_relire`), which hands the line to Python when the channel depends on a connector Go
+// does not open (m365, gmail) or on the team-channel read.
 func messageShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	ctx := context.Background()
 	ref := strings.TrimSpace(v.pos(0))
 	id, err := parseStrictInt(ref)
 	if err != nil {
 		return contextIDFailure(native, internal, ref, "label.table.message", wantJSON, stdout, stderr)
 	}
-	result, err := native.db.MessageShow(context.Background(), id, store.MessageShowOptions{
+	result, err := native.db.MessageShow(ctx, id, store.MessageShowOptions{
 		Full: v.flag("entier"), Location: native.rt.loc, Now: nowISO(native), DefaultMark: defaultMarkOf(native), //nolint:misspell // internal dest name
 	})
 	if err != nil {
 		return messageFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
-	return succeed(native, internal, messageShowValue(result, native), nil, wantJSON, stdout, stderr)
+	var frais *core.Value
+	if v.flag("frais") { //nolint:misspell // internal dest name
+		message, err := native.db.MessageForListing(ctx, id)
+		if err != nil {
+			return attachmentLookupFailure(native, internal, err, wantJSON, stdout, stderr)
+		}
+		if message.MessageRef == "" {
+			return failUsage(native, internal, native.rt.tr.T("msg.services_etat.no_graph_id"), wantJSON, stdout, stderr) //nolint:misspell // internal message key
+		}
+		fresh, code, done := messageFreshRead(ctx, native, v, internal, message, result.BodyText, wantJSON, stdout, stderr)
+		if done {
+			return code
+		}
+		frais = &fresh
+	}
+	return succeed(native, internal, messageShowValue(result, frais, native), nil, wantJSON, stdout, stderr)
 }
 
 // messageSearchVerb answers `message search` natively.

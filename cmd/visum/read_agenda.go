@@ -1,6 +1,9 @@
 // The native read-only agenda commands (issue #402): `agenda list|conflicts|pending|
-// decisions|blocks` over the local store. The on-demand source read (--read-source) and every
-// write verb stay with Python. The calendar-anchor warning of the reference is added here.
+// decisions|blocks` over the local store, with the on-demand source reads of issue #485
+// (`agenda list --read-source`, `agenda decisions --event`): the events are reread read-only
+// at their account and stored silently, the line handed to Python for a system the Go registry
+// does not open. Every write verb stays with Python. The calendar-anchor warning of the
+// reference is added here.
 package main
 
 import (
@@ -45,7 +48,6 @@ func agendaGroupDecl() groupDecl {
 				{flag: "--history", dest: "historique", kind: optFlag}, //nolint:misspell // internal dest name
 				{flag: "--limit", dest: "limite", kind: optInt},        //nolint:misspell // internal dest name
 			}},
-			when:   func(v *leafValues) bool { return !v.has("evenement") }, //nolint:misspell // internal dest name: an event reference may re-read at the source
 			native: agendaDecisionsVerb,
 		},
 		"delete": {internal: "agenda supprimer"}, //nolint:misspell // internal command name, translated at the boundary
@@ -65,7 +67,6 @@ func agendaGroupDecl() groupDecl {
 				{flag: "--no-reply", dest: "sans_reponse", kind: optFlag},                                            //nolint:misspell // internal dest name
 				{flag: "--read-source", dest: "lire_source", kind: optFlag},                                          //nolint:misspell // internal dest name
 			}},
-			when:   func(v *leafValues) bool { return !v.flag("lire_source") }, //nolint:misspell // internal dest name
 			native: agendaListVerb,
 		},
 		"meeting": {internal: "agenda reunion"},  //nolint:misspell // internal command name, translated at the boundary
@@ -88,7 +89,8 @@ func anchorWarning(native nativeRead) string {
 	return warning
 }
 
-// agendaListVerb answers `agenda list` natively (local store; --read-source stays delegated).
+// agendaListVerb answers `agenda list` natively (local store, with the on-demand source read
+// of `--read-source` before the listing).
 func agendaListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	days := v.limitPtr("jours") //nolint:misspell // internal dest name
 	if days != nil && *days == 0 {
@@ -100,6 +102,14 @@ func agendaListVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 		UnansweredOnly: v.flag("sans_reponse"), ConflictsOnly: v.flag("conflits"), //nolint:misspell // internal dest names
 		Agenda: v.text("agenda"), Space: v.text("espace"), Category: v.choice("categorie"), //nolint:misspell // internal dest names
 		Account: v.text("compte"), Connector: v.text("connecteur"), Tool: v.text("outil"), //nolint:misspell // internal dest names
+	}
+	var warnings []string
+	if v.flag("lire_source") { //nolint:misspell // internal dest name: a window beyond the collection window, read-only, on demand
+		more, code, done := agendaReadSourceWindowOf(native, v, internal, opts, wantJSON, stdout, stderr)
+		if done {
+			return code
+		}
+		warnings = append(warnings, more...)
 	}
 	result, err := native.db.AgendaList(context.Background(), opts)
 	if err != nil {
@@ -117,7 +127,6 @@ func agendaListVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 		fld("evenements", core.ListValue(events)),                                              //nolint:misspell // internal key, translated at the boundary
 		fld("lecture_pure", core.StringValue(native.rt.tr.T("msg.services_agenda.list_note"))), //nolint:misspell // internal key and message key, translated at the boundary
 	)
-	var warnings []string
 	if warning := anchorWarning(native); warning != "" {
 		warnings = append(warnings, warning)
 	}
@@ -154,8 +163,18 @@ func anchorWarnings(native nativeRead) []string {
 	return nil
 }
 
-// agendaDecisionsVerb answers `agenda decisions` natively.
+// agendaDecisionsVerb answers `agenda decisions` natively: an event reference may reread the
+// event at its source on demand (`trouver_evenement` with its ctx), read-only, before the listing.
 func agendaDecisionsVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	ctx := context.Background()
+	var warnings []string
+	if ref := strings.TrimSpace(v.text("evenement")); ref != "" { //nolint:misspell // internal dest name
+		more, code, done := agendaDecisionsEventOnDemand(native, v, internal, ref, ctx, wantJSON, stdout, stderr)
+		if done {
+			return code
+		}
+		warnings = append(warnings, more...)
+	}
 	result, err := native.db.AgendaDecisionsList(context.Background(), store.AgendaDecisionsOptions{
 		EventRef: textOptPtr(v, "evenement"), History: v.flag("historique"), Limit: v.limitPtr("limite"), //nolint:misspell // internal dest names
 		Location: native.rt.loc,
@@ -172,7 +191,6 @@ func agendaDecisionsVerb(native nativeRead, v *leafValues, internal string, want
 		fld("total", core.IntValue(int64(result.Total))),
 		fld("tronque", core.BoolValue(result.Truncated)), //nolint:misspell // internal key, translated at the boundary
 	)
-	var warnings []string
 	if result.Truncated {
 		warnings = append(warnings, native.rt.tr.T("msg.coupure.list_truncated", //nolint:misspell // internal message key
 			core.IntParam("shown", int64(len(result.Decisions))), core.IntParam("total", int64(result.Total))))

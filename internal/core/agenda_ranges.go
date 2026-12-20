@@ -332,3 +332,17 @@ func ClearRange(startISO, endISO string, loc *time.Location) string {
 	}
 	return fmt.Sprintf("%s-%04d-%02d-%02d %02d:%02d", left, e.Year(), int(e.Month()), e.Day(), e.Hour(), e.Minute())
 }
+
+// CalendarDaysBetween is the whole days between two UTC instants (`(fin - debut).days`): the
+// on-demand source read of `agenda list` refuses a window that long.
+func CalendarDaysBetween(startISO, endISO string) (int, error) {
+	start, err := ParseUTC(startISO)
+	if err != nil {
+		return 0, err
+	}
+	end, err := ParseUTC(endISO)
+	if err != nil {
+		return 0, err
+	}
+	return int(end.Sub(start).Hours() / 24), nil
+}
