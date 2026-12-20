@@ -120,7 +120,7 @@ func TestUnknownVerifyModeIsAConfigurationError(t *testing.T) {
 	}
 }
 
-func TestBridgeReferencesAreRefusedWithoutBridgeAndHandedToPythonWithOne(t *testing.T) {
+func TestBridgeReferencesAreRefusedWithoutBridgeAndNeedTheOwnerChannelWithOne(t *testing.T) {
 	dir, _ := settingEnv(t)
 	writeConf(t, dir, "[approval]\nverify = bridge\n")
 	doc := mustCall(t, 3, "--json", "auto", "resume", "--approval", "thread 3 msg 4")
@@ -132,12 +132,14 @@ func TestBridgeReferencesAreRefusedWithoutBridgeAndHandedToPythonWithOne(t *test
 		t.Fatalf("verify code %q", code)
 	}
 	writeConf(t, dir, "[approval]\nverify = bridge\n[notification]\nmode = bridge\n")
-	argv := []string{"--json", "auto", "resume", "--approval", "thread 3 msg 4"}
-	if _, _, code := call(t, argv...); code != 42 || len(delegatedArgv) != len(argv) {
-		t.Fatalf("the bridge check is handed to Python: exit %d, %v", code, delegatedArgv)
+	// the bridge check is native: without `[bridge] owner_channel` both commands answer a configuration error
+	doc = mustCall(t, 2, "--json", "auto", "resume", "--approval", "thread 3 msg 4")
+	if code, _ := errorReason(t, doc); code != "config_invalid" || len(delegatedArgv) != 0 {
+		t.Fatalf("code %q, delegated %v", code, delegatedArgv)
 	}
-	if _, _, code := call(t, "--json", "approval", "verify", "3", "4"); code != 42 {
-		t.Fatalf("approval verify with a bridge is handed to Python: exit %d", code)
+	doc = mustCall(t, 2, "--json", "approval", "verify", "3", "4")
+	if code, _ := errorReason(t, doc); code != "config_invalid" || len(delegatedArgv) != 0 {
+		t.Fatalf("verify code %q, delegated %v", code, delegatedArgv)
 	}
 }
 
