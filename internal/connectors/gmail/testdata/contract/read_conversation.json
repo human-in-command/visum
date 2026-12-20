@@ -1,0 +1,46 @@
+[
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/threads/thread-1?format=full",
+    "status": 200,
+    "json": {
+      "id": "thread-1",
+      "messages": [
+        {
+          "id": "mail-2",
+          "threadId": "thread-1",
+          "labelIds": ["SENT"],
+          "internalDate": "1768377720000",
+          "payload": {
+            "partId": "",
+            "mimeType": "text/plain",
+            "headers": [
+              {"name": "From", "value": "camille.demo@example.test"},
+              {"name": "To", "value": "alex@example.test"},
+              {"name": "Subject", "value": "Re: Quote"},
+              {"name": "Message-ID", "value": "<reply@example.test>"}
+            ],
+            "body": {"size": 16, "data": "SGVsbG8gZnJvbSBHbWFpbA=="}
+          }
+        },
+        {
+          "id": "mail-draft",
+          "threadId": "thread-1",
+          "labelIds": ["DRAFT"],
+          "internalDate": "1768377720000",
+          "payload": {
+            "mimeType": "text/plain",
+            "headers": [{"name": "Subject", "value": "Ignored draft"}],
+            "body": {"size": 5, "data": "aGVsbG8="}
+          }
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/profile",
+    "status": 200,
+    "json": {"emailAddress": "camille.demo@example.test"}
+  }
+]

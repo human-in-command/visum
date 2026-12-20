@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=5&q=rfc822msgid%3Aquote%40example.test",
+    "status": 200,
+    "json": {
+      "messages": [{"id": "mail-9", "threadId": "thread-9"}]
+    }
+  }
+]
