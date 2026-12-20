@@ -1,0 +1,33 @@
+[
+  {
+    "method": "POST",
+    "url": "https://sms-gateway.example.test/messages",
+    "status": 202,
+    "commits": true,
+    "json": {
+      "id": "sms-open-1",
+      "state": "Pending",
+      "recipients": [
+        {
+          "phoneNumber": "+12025550103",
+          "state": "Pending"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://sms-gateway.example.test/messages/sms-open-1",
+    "status": 200,
+    "json": {
+      "id": "sms-open-1",
+      "state": "Pending",
+      "recipients": [
+        {
+          "phoneNumber": "+12025550103",
+          "state": "Pending"
+        }
+      ]
+    }
+  }
+]

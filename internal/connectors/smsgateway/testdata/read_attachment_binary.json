@@ -1,0 +1,34 @@
+[
+  {
+    "method": "GET",
+    "url": "https://sms-gateway.example.test/inbox?limit=100&offset=0&includeAttachments=true",
+    "status": 200,
+    "json": [
+      {
+        "id": "sms-2",
+        "type": "MMS",
+        "sender": "+12025550103",
+        "recipient": "+33639980102",
+        "contentPreview": "A picture",
+        "createdAt": "2026-12-10T09:00:00Z",
+        "attachments": [
+          {
+            "partId": 7,
+            "contentType": "image/jpeg",
+            "name": "photo.jpg",
+            "size": 11
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "url": "https://sms-gateway.example.test/inbox/sms-2/attachments/7",
+    "status": 200,
+    "header": {
+      "Content-Type": "image/jpeg"
+    },
+    "text": "photo-bytes"
+  }
+]
