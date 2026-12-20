@@ -52,6 +52,7 @@ type adapterOptions struct {
 	dial      DialFunc
 	tlsConfig TLSConfigFunc
 	timeout   time.Duration
+	stats     *callStats // the opening counts of the adapter, shared by its copies of the options
 }
 
 // WithDialer injects a custom connection dialer (for in-memory servers in tests).
@@ -124,12 +125,14 @@ func NewFactory(opts ...Option) connectors.Factory {
 		if clock == nil {
 			clock = systemClock{}
 		}
+		opened := cfgOpts
+		opened.stats = &callStats{}
 		return &Adapter{
 			secrets: env.Secrets,
 			clock:   clock,
 			tr:      env.Translator,
 			cfg:     cfg,
-			opts:    cfgOpts,
+			opts:    opened,
 		}, nil
 	}
 }

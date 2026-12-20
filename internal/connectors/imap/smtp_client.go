@@ -87,6 +87,7 @@ func isLocalHost(name string) bool {
 }
 
 func openSMTP(ctx context.Context, cfg config, opts adapterOptions, tr *core.Translator) (*smtp.Client, func(), error) {
+	opts.stats.countSMTP()
 	rawConn, err := opts.dial(ctx, "tcp", net.JoinHostPort(cfg.smtpHost, strconv.Itoa(cfg.smtpPort)))
 	if err != nil {
 		return nil, func() {}, classifyNetworkError(ctx, err, false)

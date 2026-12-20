@@ -33,6 +33,7 @@ type Connector struct {
 	settings settings
 	client   *connectors.Client
 	tr       *core.Translator
+	stats    *callStats
 }
 
 // String redacts every connector field so logs never expose the URL, user, password or phone.
@@ -57,7 +58,7 @@ func Open(env connectors.Environment) (core.ConnectorRead, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Connector{settings: loaded, client: client, tr: env.Translator}, nil
+	return &Connector{settings: loaded, client: client, tr: env.Translator, stats: &callStats{}}, nil
 }
 
 // Register adds the SMS Gateway connector to registry under Name.
@@ -115,6 +116,7 @@ func (c *Connector) get(
 		Credential: c.settings.credential,
 		MaxBytes:   maxBytes,
 	}
+	c.stats.countRequest()
 	resp, err := c.client.Do(ctx, req)
 	return req, resp, err
 }
