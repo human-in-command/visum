@@ -18,6 +18,10 @@ const (
 	CodeRateLimited    = "rate_limited"    // exit 8
 )
 
+// ErrRemoteAbsent says the source holds no such message (`lire_mail` answering None in the reference): the caller
+// reports it as `message_introuvable`, exit 5, and never as a connector failure.
+var ErrRemoteAbsent = errors.New("the source holds no such message")
+
 // ConnectorLeftover is what a failed write left at the source although no message left: a conversation that was opened,
 // a draft that was created. The caller records it, so that a second attempt does not create another one.
 type ConnectorLeftover struct {

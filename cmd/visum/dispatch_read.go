@@ -526,6 +526,9 @@ func nowISO(native nativeRead) string { return core.ToUTCISO(native.now) }
 // succeed writes one successful read: data translated at the boundary, as every native command does.
 func succeed(native nativeRead, internal string, data core.Value, warnings []string, wantJSON bool,
 	stdout, stderr io.Writer) int {
+	if native.gateWarnings != nil && len(native.gateWarnings.lines) > 0 {
+		warnings = append(append([]string{}, native.gateWarnings.lines...), warnings...)
+	}
 	return writeSuccess(internal, core.Translate(data, native.rt.tr), warnings, native.now,
 		native.rt.loc, native.rt.tr, native.rt.lang, wantJSON, stdout, stderr)
 }

@@ -1186,6 +1186,8 @@ def _message_source(con, ctx, c, m, canal):
     if canal["type"] == "conversation_mail":
         from . import services_mail
         brut, _ = services_mail.lire_mail_avec_rattrapage(con, ctx, m, c, c.lire_mail)
+        if not brut:
+            raise ErreurUsage(i18n.t("msg.services_etat.not_found_in_graph"), code="message_introuvable")
     elif canal["type"] == "canal_equipe":
         parent_ref = None
         if m.get("repond_a_id"):

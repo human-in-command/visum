@@ -138,13 +138,8 @@ func TestDemoRefusalsAndAbilities(t *testing.T) {
 		t.Fatalf("open demo: %v", err)
 	}
 
-	if _, err := c.ReadMail(ctx, "msg-1"); err == nil {
-		t.Fatal("expected ReadMail to refuse")
-	} else {
-		var ce *core.ConnectorError
-		if !errors.As(err, &ce) || !ce.StaleReference || ce.Exit() != core.ExitExternal {
-			t.Fatalf("unexpected ReadMail error: %v", err)
-		}
+	if _, err := c.ReadMail(ctx, "msg-1"); !errors.Is(err, core.ErrRemoteAbsent) {
+		t.Fatalf("ReadMail must say the message is absent (exit 5 at the caller), got: %v", err)
 	}
 
 	if _, err := c.ReadAttachment(ctx, core.AttachmentQuery{MessageRef: "msg-1", FileID: "att-1"}); err == nil {

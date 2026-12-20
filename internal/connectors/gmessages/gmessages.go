@@ -33,6 +33,8 @@ type Connector struct {
 	client   *connectors.Client
 	tr       *core.Translator
 	owner    *ownerPhones
+	// historyChats is the metadata of the conversations the backfill listed, kept for the pages that follow.
+	historyChats map[string]map[string]any
 }
 
 // String redacts every connector field so logs never expose the URL, the phone or the token.
@@ -187,13 +189,7 @@ func pagePassedCutoff(items []map[string]any, stopBefore string) bool {
 	if stopBefore == "" {
 		return false
 	}
-	oldest := ""
-	for _, item := range items {
-		ts := instantISO(item["timestamp"], item["timestamp_us"])
-		if ts != "" && (oldest == "" || ts < oldest) {
-			oldest = ts
-		}
-	}
+	oldest := oldestInstant(items)
 	return oldest != "" && oldest < stopBefore
 }
 
@@ -260,8 +256,10 @@ func (c *Connector) attachmentNotFound(id string) error {
 }
 
 var (
-	_ core.ConnectorRead       = (*Connector)(nil)
-	_ core.ConnectorWrite      = (*Connector)(nil)
-	_ core.ConnectorChatOpener = (*Connector)(nil)
-	_ core.ConnectorSendMode   = (*Connector)(nil)
+	_ core.ConnectorRead         = (*Connector)(nil)
+	_ core.ConnectorWrite        = (*Connector)(nil)
+	_ core.ConnectorChatOpener   = (*Connector)(nil)
+	_ core.ConnectorSendMode     = (*Connector)(nil)
+	_ core.ConnectorHistoryChats = (*Connector)(nil)
+	_ core.ConnectorHistoryBound = (*Connector)(nil)
 )

@@ -937,20 +937,28 @@ def _ref_courte_canal_equipe(team_id, channel_id):
     return "%s/%s" % (str(team_id or "")[:8], str(channel_id or "")[:14])
 
 
-def _lire_brut_canal(team_id, channel_id, apres_iso=None, top=50, max_pages=PAGES_MESSAGES_CANAL_MAX, avertissements=None):
-    """Root Graph messages of a Teams channel, oldest to newest, with activity strictly after `apres_iso`.
-    Follows `@odata.nextLink` up to `max_pages` while pages stay above `apres_iso` and no HTTP 429 occurred.
-    A 5xx on page 2+ closes cleanly on what was already read (warning). 403/404/429/5xx on page 1 propagate."""
-    top = min(max(top, 1), 50)
-    base = "/teams/%s/channels/%s/messages?$top=%d" % (graph.quoter(team_id), graph.quoter(channel_id), top)
+def _lire_pages_canal(base, canal_court, apres_iso, top, max_pages, activite_fn,
+                      avertissements=None, message_id=None):
+    """Follow Graph team-channel pages (root messages or replies) up to `max_pages`, stopping once
+    activity drops to `apres_iso`, on HTTP 429, or on 5xx on page 2+ (with warning). Warns explicitly
+    when `max_pages` is reached with older items still unread."""
     r = graph.obtenir(base)
     page = list(r.get("value", []))
     brut = list(page)
     suite, pages = r.get("@odata.nextLink"), 1
     seuil = analyse.epoch(apres_iso) if apres_iso else None
-    while seuil is not None and suite and pages < max_pages and len(page) >= top and \
+    while seuil is not None and suite and len(page) >= top and \
             not graph.STATS["par_statut"].get(429) and \
-            all(analyse.activite_message_canal(m) > seuil for m in page[-1:]):
+            all(activite_fn(m) > seuil for m in page[-1:]):
+        if pages >= max_pages:
+            if avertissements is not None:
+                if message_id:
+                    avertissements.append(i18n.t("msg.m365_connecteur.team_channel_replies_too_many",
+                                                 channel=canal_court, message=str(message_id)[:14], n=len(brut)))
+                else:
+                    avertissements.append(i18n.t("msg.m365_connecteur.team_channel_too_many",
+                                                 channel=canal_court, n=len(brut)))
+            break
         try:
             r = graph.obtenir(suite)
         except graph.ErreurGraph as e:
@@ -958,49 +966,38 @@ def _lire_brut_canal(team_id, channel_id, apres_iso=None, top=50, max_pages=PAGE
                 raise
             if avertissements is not None:
                 avertissements.append(i18n.t("msg.m365_connecteur.team_channel_page_unreadable",
-                                             channel=_ref_courte_canal_equipe(team_id, channel_id),
-                                             page=pages + 1, error=e, n=len(brut)))
+                                             channel=canal_court, page=pages + 1, error=e, n=len(brut)))
             break
         page = list(r.get("value", []))
         brut += page
         suite, pages = r.get("@odata.nextLink"), pages + 1
     if seuil is not None:
-        brut = [m for m in brut if analyse.activite_message_canal(m) > seuil]
+        brut = [m for m in brut if activite_fn(m) > seuil]
     brut.sort(key=lambda m: analyse.epoch(m.get("createdDateTime")))
     return brut
+
+
+def _lire_brut_canal(team_id, channel_id, apres_iso=None, top=50, max_pages=PAGES_MESSAGES_CANAL_MAX, avertissements=None):
+    """Root Graph messages of a Teams channel, oldest to newest, with activity strictly after `apres_iso`.
+    Follows `@odata.nextLink` up to `max_pages` while pages stay above `apres_iso` and no HTTP 429 occurred.
+    Warns explicitly when `max_pages` is reached with older unread messages. A 5xx on page 2+ closes cleanly
+    on what was already read (warning). 403/404/429/5xx on page 1 propagate."""
+    top = min(max(top, 1), 50)
+    base = "/teams/%s/channels/%s/messages?$top=%d" % (graph.quoter(team_id), graph.quoter(channel_id), top)
+    return _lire_pages_canal(base, _ref_courte_canal_equipe(team_id, channel_id), apres_iso, top, max_pages,
+                             analyse.activite_message_canal, avertissements=avertissements)
 
 
 def _lire_reponses_canal(team_id, channel_id, message_id, apres_iso=None, top=50,
                          max_pages=PAGES_REPONSES_CANAL_MAX, avertissements=None):
-    """Replies to a root Teams channel message, oldest to newest, created strictly after `apres_iso`."""
+    """Replies to a root Teams channel message, oldest to newest, created strictly after `apres_iso`.
+    Warns explicitly when `max_pages` is reached with older unread replies."""
     top = min(max(top, 1), 50)
     base = "/teams/%s/channels/%s/messages/%s/replies?$top=%d" % (
         graph.quoter(team_id), graph.quoter(channel_id), graph.quoter(message_id), top)
-    r = graph.obtenir(base)
-    page = list(r.get("value", []))
-    brut = list(page)
-    suite, pages = r.get("@odata.nextLink"), 1
-    seuil = analyse.epoch(apres_iso) if apres_iso else None
-    while seuil is not None and suite and pages < max_pages and len(page) >= top and \
-            not graph.STATS["par_statut"].get(429) and \
-            all(analyse.epoch(m.get("createdDateTime")) > seuil for m in page[-1:]):
-        try:
-            r = graph.obtenir(suite)
-        except graph.ErreurGraph as e:
-            if e.statut == 429 or not (e.statut or 0) >= 500:
-                raise
-            if avertissements is not None:
-                avertissements.append(i18n.t("msg.m365_connecteur.team_channel_page_unreadable",
-                                             channel=_ref_courte_canal_equipe(team_id, channel_id),
-                                             page=pages + 1, error=e, n=len(brut)))
-            break
-        page = list(r.get("value", []))
-        brut += page
-        suite, pages = r.get("@odata.nextLink"), pages + 1
-    if seuil is not None:
-        brut = [m for m in brut if analyse.epoch(m.get("createdDateTime")) > seuil]
-    brut.sort(key=lambda m: analyse.epoch(m.get("createdDateTime")))
-    return brut
+    return _lire_pages_canal(base, _ref_courte_canal_equipe(team_id, channel_id), apres_iso, top, max_pages,
+                             lambda m: analyse.epoch(m.get("createdDateTime")),
+                             avertissements=avertissements, message_id=message_id)
 
 
 def _attente_canaux_equipe_apres_429(retry_after_s, intervalle_min):
@@ -1089,18 +1086,21 @@ def _collecter_canaux_equipe(curseurs, options, identite, sortie):
             sortie["curseurs"]["canaux_equipe_incomplet"] = True
         return initiale
 
+    resume_stocke = curseurs.get("canaux_equipe_reprise_depuis")
     if graph.STATS["par_statut"].get(429):
-        return _ceder_429(0, "?", "?", retry_after_s=graph.STATS.get("retry_after_max") or None)
+        return _ceder_429(0, "?", "?", retry_after_s=graph.STATS.get("retry_after_max") or None,
+                          equipe_reprise=resume_stocke)
     try:
         equipes, tronque_eq = graph.pages("/me/joinedTeams", PAGES_EQUIPES_MAX)
     except graph.ErreurGraph as e:
         if e.statut == 429:
-            return _ceder_429(0, "?", "?", retry_after_s=getattr(e, "retry_after", None))
+            return _ceder_429(0, "?", "?", retry_after_s=getattr(e, "retry_after", None),
+                              equipe_reprise=resume_stocke)
         raise
     if tronque_eq:
         sortie["avertissements"].append(
             i18n.t("msg.m365_connecteur.team_channels_truncated", pages=PAGES_EQUIPES_MAX))
-    equipes = _equipes_a_partir_de(equipes, curseurs.get("canaux_equipe_reprise_depuis"))
+    equipes = _equipes_a_partir_de(equipes, resume_stocke)
 
     illisibles_403_404 = set()
     canaux_lus, interrompu_429 = 0, False

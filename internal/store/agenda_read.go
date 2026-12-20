@@ -305,6 +305,10 @@ func (d *DB) AgendaEventByRef(ctx context.Context, ref string) (core.AgendaEvent
 	return *found, nil
 }
 
+// AgendaWindowOf is the window `agenda list` reads, from its options, exported for the
+// on-demand source read that happens before the listing.
+func AgendaWindowOf(opts AgendaListOptions) (string, string, error) { return agendaWindowOf(opts) }
+
 func agendaWindowOf(opts AgendaListOptions) (string, string, error) {
 	loc := opts.Location
 	if opts.FromDate != nil || opts.ToDate != nil {

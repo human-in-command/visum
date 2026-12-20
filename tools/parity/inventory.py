@@ -57,17 +57,15 @@ DELEGATED_COMMANDS = {
     ("agenda", "meeting"),
     ("agenda", "modify"),
     ("agenda", "reply"),
-    # message: source reads and backfill-bursts stay with Python; sender-backfill is native Go (#479)
-    ("message", "refetch-source-class"),
+    # message: backfill-bursts stays with Python; sender-backfill (#479) and refetch-source-class (#478)
+    # are native Go
     ("message", "backfill-bursts"),
     # collection: every verb is native Go — state and backfill-accounts (#456), seed (#468 PR 1) and
     # history (#468 PR 2)
     # channel: set and make-reactive are native Go (#452), attach-members too (#479)
-    # mail: every verb reads at the source connector; dedupe is native Go (#457)
-    ("mail", "search"),
+    # mail: the source reads and backfills are native Go (#478), dedupe is native Go (#457); the
+    # writes stay with Python
     ("mail", "create"),
-    ("mail", "thread"),
-    ("mail", "refetch-bodies"),
     ("mail", "reply"),
     ("mail", "forward"),
     # proposal: drop is a write
