@@ -85,10 +85,14 @@ func Bool(v any) bool {
 // Int reads a counter; a value outside 32 bits is no usable counter and reads as absent.
 func Int(v any) *int {
 	n := Int64(v)
-	if n == nil || *n < math.MinInt32 || *n > math.MaxInt32 {
+	if n == nil {
 		return nil
 	}
-	val := int(*n)
+	wide := *n // one plain value, so that the bound check and the conversion are seen to be about the same number
+	if wide < math.MinInt32 || wide > math.MaxInt32 {
+		return nil
+	}
+	val := int(wide)
 	return &val
 }
 
