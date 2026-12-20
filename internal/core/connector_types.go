@@ -89,9 +89,18 @@ type SourceMessage struct {
 	MentionsOwner     *bool             // nil when the source does not tell: never a guess
 	ICalUID           string            // the meeting an invitation mail is about
 	EventRef          string
-	MeetingType       string // "request", "cancel", "" for an ordinary mail
-	MeetingResponse   string // "accepted", "declined", "tentative", "unknown", "" for an ordinary mail
-	Read              *bool  // optional source read flag; nil when the source does not report it
+	MeetingType       string           // "request", "cancel", "" for an ordinary mail
+	MeetingResponse   string           // "accepted", "declined", "tentative", "unknown", "" for an ordinary mail
+	Read              *bool            // optional source read flag; nil when the source does not report it
+	Reactions         []SourceReaction // nil when reactions were not read; empty non-nil slice when cleared
+}
+
+// EventSnapshot captures the previous timing and response state of a known event (for moved-series detection).
+type EventSnapshot struct {
+	Start       string
+	End         string
+	Cancelled   bool
+	OwnerAnswer string
 }
 
 // SourceAttendee is a participant of an event. Role is `requis`, `facultatif` or `ressource`.
@@ -122,8 +131,12 @@ type SourceEvent struct {
 	ModifiedAt        string
 	Signature         string
 	CalendarSignature string
+	AgendaID          string
+	AgendaName        string
 	Attendees         []SourceAttendee
-	Change            string // EventNew, EventModified, EventUnchanged
+	Change            string         // EventNew, EventModified, EventUnchanged
+	Reread            bool           // true when re-read by id after vanishing from a full calendar window
+	Previous          *EventSnapshot // previous timing/response of a moved series before re-ingest
 }
 
 // SourceReaction is one reaction, always an emoji.
@@ -135,7 +148,9 @@ type SourceReaction struct {
 	FromOwner bool
 }
 
-// SourceReactions is every reaction of one message, read again: an empty list says they were taken away.
+// SourceReactions is every reaction of one message, read again: an empty Reactions slice says they
+// were taken away. When a chat is re-read and yields zero messages, the adapter must still emit an
+// entry with ChannelRef set and an empty MessageRef so the chat's reaction reread cursor advances.
 type SourceReactions struct {
 	ChannelRef string
 	MessageRef string
@@ -201,17 +216,20 @@ type CollectRequest struct {
 // Collection is what one pass gives. A section that fails does not fail the pass: it is named in FailedSections, told
 // in Warnings, and its cursor does not move.
 type Collection struct {
-	Channels        []SourceChannel
-	Messages        []SourceMessage // sorted by ReceivedAt, those of the owner included
-	Events          []SourceEvent
-	Reactions       []SourceReactions
-	ReadStates      []SourceReadState
-	Cursors         ConnectorCursors
-	CalendarRead    *TimeSpan // the window whose whole calendar was read, nil when it was cut
-	FirstPass       bool      // nothing was ever read: nothing of it wakes the agent
-	InitialSections []string
-	FailedSections  []string
-	Warnings        []string
+	Channels             []SourceChannel
+	Messages             []SourceMessage // sorted by ReceivedAt, those of the owner included
+	Events               []SourceEvent
+	RemovedEvents        []int64  // stored event row ids confirmed removed after reread
+	RereadEvents         []string // event refs re-read by id during this pass
+	Reactions            []SourceReactions
+	IgnoredReactionChats []string // chat refs whose reactions were skipped and whose reread cursor still advances
+	ReadStates           []SourceReadState
+	Cursors              ConnectorCursors
+	CalendarRead         *TimeSpan // the window whose whole calendar was read, nil when it was cut
+	FirstPass            bool      // nothing was ever read: nothing of it wakes the agent
+	InitialSections      []string
+	FailedSections       []string
+	Warnings             []string
 }
 
 // ChatQuery is the last messages of a conversation, those after After when it is set. A zero Limit is the default.
