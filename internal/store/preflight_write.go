@@ -1,0 +1,131 @@
+// Writing pre-flights (ported from `cmd_confirmer` and `cmd_annuler` of `assistant/services_preflight.py`): the stored
+// facts a confirmation reads, the binding of the confirmed text, and the cancellation. One transaction for each write.
+// Python journals neither of them in `historique`, and nor does this.
+
+//nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+
+	"github.com/human-in-command/visum/internal/core"
+)
+
+// PreflightFacts is a stored pre-flight as a write reads it. Mode and Context are the stored JSON, as written.
+// ChannelType is "" when the channel is not in the database.
+type PreflightFacts struct {
+	ID            int64
+	State         string
+	ExpiresAt     string
+	Action        string
+	Commitment    string
+	MailOperation string
+	Mode          string
+	Context       string
+	ChannelType   string
+}
+
+// PreflightFactsOf reads one pre-flight by its reference (`charger`). An unreadable or absent reference is
+// ErrPreflightNotFound.
+func (d *DB) PreflightFactsOf(ctx context.Context, reference string) (PreflightFacts, error) {
+	id, err := core.ParsePreflightReference(reference)
+	if err != nil {
+		return PreflightFacts{}, fmt.Errorf("%w: %s", ErrPreflightNotFound, reference)
+	}
+	var facts PreflightFacts
+	err = d.readConn(ctx, func(c *sql.Conn) error {
+		row, err := oneRow(ctx, c, "SELECT * FROM preflight WHERE id=?", id)
+		if err != nil {
+			return err
+		}
+		if row == nil {
+			return fmt.Errorf("%w: %s", ErrPreflightNotFound, reference)
+		}
+		facts = PreflightFacts{
+			ID: mustInt(row, "id"), State: rowString(row, "etat"), ExpiresAt: rowString(row, "expire_le"),
+			Action: rowString(row, "action"), Commitment: rowString(row, "engagement"),
+			MailOperation: rowString(row, "mail_operation"), Mode: rowString(row, "mode"), Context: rowString(row, "contexte"),
+		}
+		if channelID, ok := mapInt(row, "canal_id"); ok {
+			channel, err := oneRow(ctx, c, "SELECT type FROM canal WHERE id=?", channelID)
+			if err != nil {
+				return err
+			}
+			if channel != nil {
+				facts.ChannelType = rowString(channel, "type")
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return PreflightFacts{}, err
+	}
+	return facts, nil
+}
+
+// ActiveCommitmentMandate says whether an active mandate allows commitments (`engagement_du_mandat`): the mandate the
+// mode names, when it is active and carries the field.
+func (d *DB) ActiveCommitmentMandate(ctx context.Context, mandateID *int64) (bool, error) {
+	if mandateID == nil {
+		return false, nil
+	}
+	allowed := false
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		row, err := oneRow(ctx, c, "SELECT engagement FROM mandat WHERE id=? AND etat='actif'", *mandateID)
+		if err != nil {
+			return err
+		}
+		if row != nil {
+			value, _ := mapInt(row, "engagement")
+			allowed = value != 0
+		}
+		return nil
+	})
+	return allowed, err
+}
+
+// PreflightBinding is what a confirmation writes: the text, its seal, the instant, the context as it is stored.
+type PreflightBinding struct {
+	ID      int64
+	Text    string
+	Seal    string
+	Now     string
+	Context string
+}
+
+// BindPreflight confirms a pre-flight that is open or confirmed and not reserved by a send, in one transaction, and
+// says whether it did (`cmd_confirmer`). False: another call used it in the meantime, nothing was written.
+func (d *DB) BindPreflight(ctx context.Context, in PreflightBinding) (bool, error) {
+	done := false
+	err := d.tx(ctx, func(c *sql.Conn) error {
+		res, err := c.ExecContext(ctx, "UPDATE preflight SET etat='confirme', texte_sha256=?, texte_confirme=?, confirme_le=?, "+
+			"contexte=?, a_reconfirmer=0 WHERE id=? AND etat IN ('ouvert','confirme') AND envoi_id IS NULL",
+			in.Seal, in.Text, in.Now, in.Context, in.ID)
+		if err != nil {
+			return fmt.Errorf("confirm pre-flight #%d: %w", in.ID, err)
+		}
+		n, err := res.RowsAffected()
+		done = err == nil && n == 1
+		return err
+	})
+	return done, err
+}
+
+// CancelPreflight cancels a pre-flight that is open or confirmed and not reserved by a send, in one transaction, and
+// says whether it did (`cmd_annuler`).
+func (d *DB) CancelPreflight(ctx context.Context, id int64) (bool, error) {
+	done := false
+	err := d.tx(ctx, func(c *sql.Conn) error {
+		res, err := c.ExecContext(ctx, "UPDATE preflight SET etat='annule' WHERE id=? AND etat IN ('ouvert','confirme') "+
+			"AND envoi_id IS NULL", id)
+		if err != nil {
+			return fmt.Errorf("cancel pre-flight #%d: %w", id, err)
+		}
+		n, err := res.RowsAffected()
+		done = err == nil && n == 1
+		return err
+	})
+	return done, err
+}
