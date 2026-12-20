@@ -64,7 +64,7 @@ DELEGATED_COMMANDS = {
     ("message", "refetch-source-class"),
     ("message", "sender"),
     ("message", "sender-backfill"),
-    ("message", "burst-backfill"),
+    ("message", "backfill-bursts"),
     ("message", "qualify"),
     # channel: writes stay with Python
     ("channel", "attach-members"),
@@ -94,8 +94,9 @@ DELEGATED_COMMANDS = {
     ("preflight", "cancel"),
     ("preflight", "confirm"),
     ("preflight", "open"),
-    # proposal: decide is a write
+    # proposal: decide and drop are writes
     ("proposal", "decide"),
+    ("proposal", "drop"),
     # rule: writes stay with Python
     ("rule", "add"),
     ("rule", "attach"),
