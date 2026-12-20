@@ -5,7 +5,6 @@ package demo
 
 import (
 	"context"
-	"fmt"
 	"maps"
 	"strings"
 	"unicode"
@@ -175,7 +174,7 @@ func (c *Connector) NormalizeReaction(text string) (string, error) {
 		return "", &core.AppError{
 			Code: codeUsage,
 			Reason: c.tr.T("msg.m365_analyse.reaction_unknown",
-				core.StringParam("reaction", fmt.Sprintf("%q", trimmed)),
+				core.StringParam("reaction", core.PythonRepr(trimmed)),
 				core.StringParam("names", reactionNamesList)),
 		}
 	}
@@ -190,8 +189,8 @@ func (c *Connector) NormalizeReaction(text string) (string, error) {
 			return "", &core.AppError{
 				Code: codeUsage,
 				Reason: c.tr.T("msg.m365_analyse.reaction_ascii_forbidden",
-					core.StringParam("reaction", fmt.Sprintf("%q", trimmed)),
-					core.StringParam("char", fmt.Sprintf("%q", r))),
+					core.StringParam("reaction", core.PythonRepr(trimmed)),
+					core.StringParam("char", core.PythonRepr(trimmed))),
 			}
 		}
 	}

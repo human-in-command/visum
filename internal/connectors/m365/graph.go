@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -36,25 +37,30 @@ type graphClient struct {
 	tokens   *connectors.TokenKeeper
 	tr       *core.Translator
 	throttle *throttle
+	stats    *callStats
 }
 
 // throttle is what Graph said of its limits during a pass, even to a read that was then sent again: the optional reads of
 // the pass stop there.
 type throttle struct {
-	mu   sync.Mutex
-	seen bool
+	mu      sync.Mutex
+	seen    bool
+	longest float64 // the longest wait asked in seconds, 0 when none was
 }
 
-func (t *throttle) note() {
+func (t *throttle) note(header http.Header) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.seen = true
+	if wait, err := strconv.ParseFloat(strings.TrimSpace(header.Get("Retry-After")), 64); err == nil && wait > t.longest {
+		t.longest = wait
+	}
 }
 
 func (t *throttle) forget() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.seen = false
+	t.seen, t.longest = false, 0
 }
 
 // limited says whether Graph answered a 429.
@@ -64,17 +70,33 @@ func (t *throttle) limited() bool {
 	return t.seen
 }
 
-// throttleWatch notes the 429 of Graph on its way to the client, which hides a short one.
+// wait is the longest wait Graph asked for, nil when it gave none.
+func (t *throttle) wait() *float64 {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.longest == 0 {
+		return nil
+	}
+	longest := t.longest
+	return &longest
+}
+
+// throttleWatch notes every answer on its way to the client, which hides the ones it sends a read again after. The
+// sign-in is no read of the account: it is left out.
 type throttleWatch struct {
 	next     http.RoundTripper
 	throttle *throttle
+	stats    *callStats
 }
 
 // RoundTrip implements http.RoundTripper.
 func (w throttleWatch) RoundTrip(request *http.Request) (*http.Response, error) {
 	response, err := w.next.RoundTrip(request)
+	if err == nil && !strings.HasPrefix(request.URL.String(), loginRoot) {
+		w.stats.answered(response.StatusCode)
+	}
 	if err == nil && response.StatusCode == http.StatusTooManyRequests && strings.EqualFold(request.URL.Host, graphHost) {
-		w.throttle.note()
+		w.throttle.note(response.Header)
 	}
 	return response, err
 }
@@ -131,6 +153,7 @@ func (g *graphClient) send(ctx context.Context, request connectors.Request,
 	}
 	response, err := call(request)
 	if response != nil && response.Status == http.StatusUnauthorized {
+		g.stats.retracted()
 		if request.Credential, err = g.tokens.Replace(ctx, request.Credential); err != nil {
 			return nil, err
 		}

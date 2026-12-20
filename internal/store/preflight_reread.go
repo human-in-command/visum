@@ -182,3 +182,18 @@ func (d *DB) SplitRereadMessages(ctx context.Context, messages []core.RereadMess
 	}
 	return core.SplitReread(messages, req.Since, req.OpenedAt, req.Seen, known, agent), nil
 }
+
+// HasExactMembersGuard reports whether an active `membres_exacts` guard covers this channel (`membres_a_confirmer`).
+func (d *DB) HasExactMembersGuard(ctx context.Context, channelID int64) (bool, error) {
+	guarded := false
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		row, err := oneRow(ctx, c, "SELECT 1 FROM canal_garde WHERE canal_id=? AND type='membres_exacts' AND valide_au IS NULL",
+			channelID)
+		if err != nil {
+			return err
+		}
+		guarded = row != nil
+		return nil
+	})
+	return guarded, err
+}

@@ -21,25 +21,28 @@ var rereadChannelTypes = []string{"chat_1a1", "chat_groupe", ChannelMail}
 
 // ConfirmFacts is what is known of a confirmation before anyone answers it. ChannelType is "" when the channel is not
 // in the database. Readable says the stored mode and context could be read. SourceNative says the connector of the
-// channel is one Go answers for, with the account it is read through. Images says the call, or the pre-flight, carries
-// images; MailOptions that the call carries a subject or an attachment.
+// channel is one Go answers for, with the account it is read through. ReactionNative says the active connector for
+// reaction validation is ported to Go. Images says the call, or the pre-flight, carries images; MailOptions that the
+// call carries a subject or an attachment.
 type ConfirmFacts struct {
-	Action        string
-	MailOperation string
-	ChannelType   string
-	Text          string
-	Seen          string
-	FromFile      bool
-	Readable      bool
-	SourceNative  bool
-	Images        bool
-	MailOptions   bool
+	Action         string
+	MailOperation  string
+	ChannelType    string
+	Text           string
+	Seen           string
+	FromFile       bool
+	Readable       bool
+	SourceNative   bool
+	ReactionNative bool
+	Images         bool
+	MailOptions    bool
 }
 
 // ConfirmsNatively says whether the confirmation is answered natively (`true`) or by Python. It is decided from the
 // stored facts, before anything is written or printed: a check that is not ported is never skipped. Native: a calendar
-// pre-flight on a channel nobody reads again, or a message on a one-to-one chat whose source Go reads, with no image and
-// no file; in both, no mail operation and texts the database holds as they are.
+// pre-flight on a channel nobody reads again, a message on a one-to-one or group chat whose source Go reads (with no
+// image and no file), or a reaction on a chat whose source and active connector Go reads; in all cases, no mail
+// operation and texts the database holds as they are.
 func ConfirmsNatively(f ConfirmFacts) bool {
 	if f.MailOperation != "" || f.FromFile || !f.Readable || !storable(f.Text) || !storable(f.Seen) {
 		return false
@@ -48,8 +51,12 @@ func ConfirmsNatively(f ConfirmFacts) bool {
 	case PreflightActionAgenda:
 		return !containsString(rereadChannelTypes, f.ChannelType)
 	case PreflightActionMessage:
-		return f.ChannelType == ChannelTypeChat1a1 && f.SourceNative && !f.Images && !f.MailOptions &&
+		return (f.ChannelType == ChannelTypeChat1a1 || f.ChannelType == ChannelTypeGroupChat) &&
+			f.SourceNative && !f.Images && !f.MailOptions &&
 			!strings.Contains(strings.ToLower(f.Text), "[image:") && DisclaimerCertain(f.Text)
+	case PreflightActionReaction:
+		return f.ReactionNative && f.SourceNative &&
+			(f.ChannelType == ChannelTypeChat1a1 || f.ChannelType == ChannelTypeGroupChat || f.ChannelType == ChannelNotes)
 	default:
 		return false
 	}
@@ -203,10 +210,8 @@ func ConfirmAgenda(c AgendaConfirmation, tr *Translator) (BoundText, error) {
 	if !strings.HasPrefix(text, agendaTextPrefix) {
 		return BoundText{}, &AppError{Reason: tr.T("erreur.preflight.agenda_texte", StringParam("ref", c.Reference))}
 	}
-	if _, unknown := ContentOverrides(c.Overrides); len(unknown) > 0 {
-		return BoundText{}, &AppError{Reason: tr.T("msg.content.unknown_override",
-			StringParam("codes", strings.Join(unknown, ", ")),
-			StringParam("valid", ContentLiteralEscape+", "+ContentUnfilled))}
+	if _, err := CheckContentOverrides(c.Overrides, tr); err != nil {
+		return BoundText{}, err
 	}
 	seal := SealText(text)
 	if seal == "" {
@@ -223,9 +228,18 @@ func CancelConflict(reference, state string, tr *Translator) error {
 			StringParam("ref", reference), StringParam("etat", state))}
 }
 
-// ConfirmedNext is what the agent does next with a confirmed calendar pre-flight.
+// ConfirmedNext is what the agent does next with a confirmed calendar or message pre-flight.
 func ConfirmedNext(reference string, tr *Translator) string {
 	return tr.M("msg.services_preflight.next_send", StringParam("ref", reference))
+}
+
+// ConfirmedReactionNext is what the agent does next with a confirmed reaction pre-flight.
+func ConfirmedReactionNext(messageID *int64, reference string, tr *Translator) string {
+	msgParam := StringParam("message", "None")
+	if messageID != nil {
+		msgParam = IntParam("message", *messageID)
+	}
+	return tr.M("msg.services_preflight.next_react", msgParam, StringParam("ref", reference))
 }
 
 // PreflightAlreadyConsumed is the refusal of a pre-flight that another call used between the reading and the write.

@@ -80,24 +80,32 @@ func preflightConfirmVerb(native nativeRead, v *leafValues, internal string, wan
 	mode, modeOK := core.ParsePreflightMode(facts.Mode)
 	stored, alerts, contextOK := core.ParseConfirmContext(facts.Context)
 	var source messageSource
-	if facts.Action == core.PreflightActionMessage {
+	var activeSystem string
+	var reactionNative bool
+	if facts.Action == core.PreflightActionMessage || facts.Action == core.PreflightActionReaction {
 		if source, err = resolveMessageSource(ctx, native, facts); err != nil {
+			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		}
+	}
+	if facts.Action == core.PreflightActionReaction {
+		if activeSystem, reactionNative, err = resolveReactionSource(ctx, native); err != nil {
 			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 		}
 	}
 	if !core.ConfirmsNatively(core.ConfirmFacts{Action: facts.Action, MailOperation: facts.MailOperation,
 		ChannelType: facts.ChannelType, Text: v.text("texte"), Seen: v.text("vu"), FromFile: v.text("fichier") != "",
-		Readable: modeOK && contextOK, SourceNative: source.Native, MailOptions: v.text("objet") != "" || len(v.all("joindre")) > 0,
-		Images: len(v.all("inline")) > 0 || hasStoredImages(facts.Attachments)}) {
+		Readable: modeOK && contextOK, SourceNative: source.Native, ReactionNative: reactionNative,
+		MailOptions: v.text("objet") != "" || len(v.all("joindre")) > 0,
+		Images:      len(v.all("inline")) > 0 || hasStoredImages(facts.Attachments)}) {
 		return handToPython(native, v, stdout, stderr)
 	}
 	mandate, err := native.db.ActiveCommitmentMandate(ctx, mode.CommitmentMandateID)
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	if facts.Action == core.PreflightActionMessage {
+	if facts.Action == core.PreflightActionMessage || facts.Action == core.PreflightActionReaction {
 		run := messageRun{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr,
-			facts: facts, mode: mode, context: stored, alerts: alerts, source: source, mandate: mandate}
+			facts: facts, mode: mode, context: stored, alerts: alerts, source: source, activeSystem: activeSystem, mandate: mandate}
 		return run.confirm()
 	}
 	now := nowISO(native)

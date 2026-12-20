@@ -15,9 +15,11 @@ import (
 
 // The names of the sections, shared with Python.
 const (
-	sectionMails = "mails"
-	sectionChats = "chats"
-	sectionNotes = "notes"
+	sectionMails    = "mails"
+	sectionCalendar = "agenda" // the name of its cursor too
+	sectionChats    = "chats"
+	sectionTeams    = "canaux_equipe" //nolint:misspell // stored name, shared with Python
+	sectionNotes    = "notes"
 )
 
 // pass is what the sections of one collection share.
@@ -44,17 +46,18 @@ type section struct {
 	read func(ctx context.Context, p *pass, found *core.Collection) (initial bool, err error)
 }
 
-// sections are those of a pass. The calendar and the team channels come with their own reads.
+// sections are those of a pass.
 func sections(request core.CollectRequest) []section {
-	mails, notes := section{sectionMails, collectMails}, section{sectionNotes, collectNotes}
-	run := []section{{sectionChats, collectChats}}
+	mails, calendar := section{sectionMails, collectMails}, section{sectionCalendar, collectCalendar}
+	notes := section{sectionNotes, collectNotes}
+	run := []section{{sectionChats, collectChats}, {sectionTeams, collectTeams}}
 	switch request.Scope {
 	case core.CollectNotes:
 		return []section{notes}
 	case core.CollectWithoutTeams:
-		return []section{mails}
+		return []section{mails, calendar}
 	case core.CollectAll:
-		run = slices.Insert(run, 0, mails)
+		run = slices.Insert(run, 0, mails, calendar)
 	case core.CollectTeams:
 	}
 	if len(request.NoteChats) > 0 {
@@ -116,6 +119,10 @@ func emptyCollection() core.Collection {
 func merge(out *core.Collection, found core.Collection) {
 	out.Channels = append(out.Channels, found.Channels...)
 	out.Messages = append(out.Messages, found.Messages...)
+	out.Events = append(out.Events, found.Events...)
+	if found.CalendarRead != nil {
+		out.CalendarRead = found.CalendarRead
+	}
 	for name, cursor := range found.Cursors {
 		out.Cursors[name] = cursor
 	}

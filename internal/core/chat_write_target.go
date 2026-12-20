@@ -92,13 +92,19 @@ func startsLikeNewChat(ref string) bool {
 	return strings.HasPrefix(ref, newChatPrefix) || strings.HasPrefix(ref, newGroupPrefix)
 }
 
+// IsNewChatRef reports whether a reference is one of a conversation not created yet: with one person, or with a group
+// (`est_ref_nouveau`).
+func IsNewChatRef(ref string) bool {
+	_, pair := PersonOfNewChatRef(ref)
+	_, group := PeopleOfNewGroupRef(ref)
+	return pair || group
+}
+
 // NewConversationMembers is the member evidence of a first message that opens its conversation. Nobody can be read
 // before the send; that is accepted only when the reference is the one of a new conversation and the connector reads the
 // members again after the creation, before it posts. Otherwise the members are simply not read, and the send is refused.
 func NewConversationMembers(ref string, rereadAfterCreation bool) MemberEvidence {
-	_, pair := PersonOfNewChatRef(ref)
-	_, group := PeopleOfNewGroupRef(ref)
-	return MemberEvidence{NewConversation: rereadAfterCreation && (pair || group)}
+	return MemberEvidence{NewConversation: rereadAfterCreation && IsNewChatRef(ref)}
 }
 
 // KnownChat is a chat of the database. Members are the people attached to it; LastActivity is UTC ISO, "" when unknown.
