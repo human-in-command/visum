@@ -89,8 +89,12 @@ func nullableText(text *string) core.Value {
 // stateDraftOnConn is the open draft of the conversation, under the key that says whether an answer overtook it.
 func stateDraftOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, opts ToKnowOptions,
 	tr *core.Translator) (string, *core.Value, error) {
-	rows, err := rowMap(ctx, c, "SELECT id, cree_le, message_id, canal_id, texte FROM proposition WHERE canal_id=? AND "+
-		"etat='ouverte' AND action='propose' ORDER BY id DESC LIMIT 1", mustInt(sit.Channel, "id"))
+	query, args := "SELECT id, cree_le, message_id, canal_id, texte FROM proposition WHERE canal_id=? AND "+
+		"etat='ouverte' AND action='propose'", []any{mustInt(sit.Channel, "id")}
+	if opts.WithoutProposal != nil {
+		query, args = query+" AND id IS NOT ?", append(args, *opts.WithoutProposal)
+	}
+	rows, err := rowMap(ctx, c, query+" ORDER BY id DESC LIMIT 1", args...)
 	if err != nil || len(rows) == 0 {
 		return "", nil, err
 	}

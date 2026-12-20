@@ -25,6 +25,10 @@ type RegisterNoteInput struct {
 	By          string
 	Now         string
 	DefaultMark string
+	// Action and ToneCheck serve a proposal: the entry is kept as a proposal ("propose") and carries the stored tone
+	// check. A register note leaves them empty: its action is "rien" and it stores no check.
+	Action    string
+	ToneCheck *string
 }
 
 // RegisterNoteResult is the id of the entry and the mode that was locked in it.
@@ -72,6 +76,19 @@ func (d *DB) RegisterNote(ctx context.Context, in RegisterNoteInput) (RegisterNo
 // contacts and explicit topic, then the owner-agreement and notes-chat rules apply.
 func (d *DB) lockMessageMode(ctx context.Context, c *sql.Conn, message, channel map[string]any, now,
 	defaultMark string) (core.SendMode, []core.SendInterlocutor, error) {
+	return d.lockMessageModeWith(ctx, c, message, channel, now, defaultMark,
+		func(mode core.SendMode, channelType string, msg core.MessageForAuto, answeredAfter bool) core.SendMode {
+			return core.RegisterMessageMode(mode, channelType, msg, answeredAfter)
+		})
+}
+
+// modeFinisher completes a resolved matrix mode for one message: the rules that depend on the message and the channel.
+type modeFinisher func(mode core.SendMode, channelType string, msg core.MessageForAuto, answeredAfter bool) core.SendMode
+
+// lockMessageModeWith is lockMessageMode with its own last step, for the commands whose mode carries more than the
+// register entry shows.
+func (d *DB) lockMessageModeWith(ctx context.Context, c *sql.Conn, message, channel map[string]any, now,
+	defaultMark string, finish modeFinisher) (core.SendMode, []core.SendInterlocutor, error) {
 	if _, err := d.expireDueMandatesOnConn(ctx, c, now); err != nil {
 		return core.SendMode{}, nil, err
 	}
@@ -103,7 +120,7 @@ func (d *DB) lockMessageMode(ctx context.Context, c *sql.Conn, message, channel 
 		}
 		fromOwner = person != nil && mustInt(person, "est_titulaire") != 0
 	}
-	mode = core.RegisterMessageMode(mode, channelType, core.MessageForAuto{ID: mustInt(message, "id"),
+	mode = finish(mode, channelType, core.MessageForAuto{ID: mustInt(message, "id"),
 		Status: rowString(message, "statut"), Sender: textPtr(message, "emetteur"), FromOwner: fromOwner}, answeredAfter)
 	return mode, interlocutors, nil
 }
@@ -120,7 +137,10 @@ func (d *DB) reuseOrCreateEntry(ctx context.Context, c *sql.Conn, message, chann
 		{Name: "marque_calculee", Value: mode.Mark},
 		{Name: "jugement_auto", Value: in.Judgment},
 		{Name: "jugement_raison", Value: in.Reason},
-		{Name: "action", Value: "rien"},
+		{Name: "action", Value: entryAction(in.Action)},
+	}
+	if in.ToneCheck != nil {
+		values = append(values, Field{Name: "tone_check", Value: *in.ToneCheck})
 	}
 	previous, err := oneRow(ctx, c, "SELECT id FROM proposition WHERE message_id=? AND action='rien' AND etat='ouverte' "+
 		"ORDER BY id DESC LIMIT 1", in.MessageID)
@@ -158,4 +178,12 @@ func (d *DB) entryRecipients(ctx context.Context, c *sql.Conn, interlocutors []c
 		}
 	}
 	return core.RegisterRecipients(names, authorName), nil
+}
+
+// entryAction is the action of an entry of the decision log: "rien" unless the entry is a proposal.
+func entryAction(action string) string {
+	if action == "" {
+		return "rien" //nolint:misspell // stored action, shared with Python
+	}
+	return action
 }
