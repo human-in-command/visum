@@ -232,8 +232,6 @@ def canal_pseudo(con, personne, ctx=None, systeme=None, compte=None):
 def chat_de_personne(con, personne, compte=None):
     """{canal, existant, pseudo, ecartes, cible}. `existant` : chat 1-à-1 déjà connu (réutilisé). Sinon le canal pseudo
     (None s'il manque : seul le pre-flight le crée), et la cible du connecteur."""
-    if personne["est_titulaire"]:
-        raise ErreurUsage(i18n.t("msg.services_chat.owner_himself"))
     sys_nom = (compte and compte.get("provider")) or registre.systeme()
     conn = (compte and compte.get("conn")) or _charger_conn_chat(sys_nom)
     compte_id = compte.get("compte_id") if compte is not None else None
@@ -248,15 +246,19 @@ def chat_de_personne(con, personne, compte=None):
 
 
 def personne_du_canal(con, canal):
-    """La personne d'un chat à deux : celle du canal pseudo, ou l'unique membre connu autre que le titulaire d'un 1-à-1."""
+    """La personne d'un chat à deux : celle du canal pseudo, l'unique membre connu autre que le titulaire d'un 1-à-1,
+    ou le titulaire lui-même si c'est sa propre conversation sans autre membre."""
     pid = ch.personne_de_ref(canal["ref_externe"])
     if pid is None and canal["type"] == "chat_1a1":
         titulaire = set(titulaire_ids(con))
-        autres = {r["personne_id"] for r in depot.tous(
+        membres = {r["personne_id"] for r in depot.tous(
             con, "SELECT personne_id FROM canal_membre WHERE canal_id=? AND parti_le IS NULL AND personne_id IS NOT NULL",
-            (canal["id"],))} - titulaire
+            (canal["id"],))}
+        autres = membres - titulaire
         if len(autres) == 1:
             pid = autres.pop()
+        elif not autres and len(membres) == 1 and not membre_inconnu(con, canal["id"]):
+            pid = next(iter(membres))
     if pid is None:
         raise ErreurUsage(i18n.t("msg.services_chat.not_known_pair_chat", canal=canal["id"]))
     return depot.un(con, "SELECT * FROM personne WHERE id=?", (pid,))
@@ -375,8 +377,6 @@ def preparer_ouverture(con, ctx, args):
     if len(dest) != 1:
         raise ErreurUsage(i18n.t("msg.services_chat.first_message_recipients"))
     personne = resoudre_personne(con, dest[0], None, exact=True)
-    if personne["est_titulaire"]:
-        raise ErreurUsage(i18n.t("msg.services_chat.owner_himself"))
     compte = resoudre_compte_personne(con, ctx, personne, demande=args.get("compte"))
     res = chat_de_personne(con, personne, compte=compte)
     if res["pseudo"]:
@@ -453,10 +453,7 @@ def cible_proposer(con, ctx, args):
         return personnes, canal, {"pseudo": True, "groupe": True, "cibles": cg, "canal": canal, "compte": compte}
     if not personnes and len(refs) != 1:
         raise ErreurUsage(i18n.t("msg.services_chat.person_count"))
-    # le titulaire seul : refusé par `chat_de_personne` (son chat de notes se vise par --canal)
     personne = personnes[0] if personnes else resoudre_personne(con, refs[0], None, exact=True)
-    if personne["est_titulaire"]:
-        raise ErreurUsage(i18n.t("msg.services_chat.owner_himself"))
     compte = resoudre_compte_personne(con, ctx, personne, demande=args.get("compte"))
     res = chat_de_personne(con, personne, compte=compte)
     if res["canal"] is None:
@@ -716,10 +713,12 @@ def envoyer(con, args, ctx):
                                bool(pseudo) or canal["type"] not in ("chat_groupe", "canal_equipe") or bool(garde_membres))
     ligne_pf = None
     if args.get("preflight") or not args.get("simuler"):
+        dest_ids = [x["id"] for x in personnes]
+        ignorer_ids = [i for i in titulaire_ids(con) if i not in dest_ids]
         ligne_pf, refus_pf = sp.verifier(con, args.get("preflight"), {
             "accord": accord,
             "action": "message", "canal_id": canal["id"], "texte_sha256": pfl.hash_texte(texte),
-            "destinataires_ids": [x["id"] for x in personnes], "ignorer_ids": titulaire_ids(con), "message_id": None,
+            "destinataires_ids": dest_ids, "ignorer_ids": ignorer_ids, "message_id": None,
             "mandat_engagement": sp.engagement_du_mandat(con, mode), "maintenant": maintenant})
         refus += refus_pf
         if ligne_pf is not None:        # visum#113 : les images sont celles scellées à la confirmation

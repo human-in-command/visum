@@ -78,10 +78,6 @@ DELEGATED_COMMANDS = {
     ("mail", "refetch-bodies"),
     ("mail", "reply"),
     ("mail", "forward"),
-    # learning: mark-done stays with Python (#444)
-    ("learning", "mark-done"),
-    # checkpoint: close is a write
-    ("checkpoint", "close"),
     # wakeup: show/close are writes
     ("wakeup", "show"),
     ("wakeup", "close"),
@@ -97,9 +93,6 @@ DELEGATED_COMMANDS = {
     ("rule", "attach"),
     ("rule", "confirm"),
     ("rule", "remove"),
-    # follow: writes stay with Python
-    ("follow", "remove"),
-    ("follow", "set"),
     # style: writes stay with Python
     ("style", "import"),
     ("style", "refuse"),

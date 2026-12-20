@@ -94,6 +94,7 @@ Architecture, mémoire SQLite, recherche hybride FTS5 + ONNX local et autonomie 
 - **Messagerie du téléphone (en option, ponts auto-hébergés)** : **SMS** via [android-sms-gateway](https://github.com/capcom6/android-sms-gateway) de capcom6, **WhatsApp** via [GOWA](https://github.com/aldinokemal/go-whatsapp-web-multidevice), et **Google Messages** (SMS, MMS, RCS) via un pont local bâti sur [mautrix/gmessages](https://github.com/mautrix/gmessages) — merci à ces projets. WhatsApp et Google Messages passent par des clients non officiels. Guides : [SMS](CONNECTEUR_SMS.md), [WhatsApp](CONNECTEUR_WHATSAPP.md), [Google Messages](CONNECTEUR_GMESSAGES.md) ; limites : [LIMITES.md](LIMITES.md).
 - **Prévenir votre agent** : donnez-lui [skills/visum/SKILL.md](../../skills/visum/SKILL.md) — un seul fichier lui apprend le contrat pendant que Visum applique mandats, règles et espaces en code.
 - **Mettre à jour** : base, configuration et jetons vivent hors du binaire et migrent automatiquement (`visum backup` d'abord si souhaité) — voir [INSTALLER.md](INSTALLER.md#mettre-à-jour).
+- **Passage à Go** : les versions `0.x` publiées tournent sur Python 3.12+ (binaire autonome ou `pipx`, bibliothèque standard seule) ; `main` passe progressivement à un seul binaire Go natif, famille de commandes par famille de commandes ([FEUILLE_DE_ROUTE.md](FEUILLE_DE_ROUTE.md)) — Go n'est pas à installer pour utiliser Visum.
 
 ---
 
@@ -123,3 +124,5 @@ Architecture, mémoire SQLite, recherche hybride FTS5 + ONNX local et autonomie 
 Microsoft 365, Teams, Gmail, WhatsApp et Google Messages sont des marques de leurs propriétaires respectifs. Visum n’est affilié à aucun d’eux.
 
 **Visum** est distribué sous la **GNU Affero General Public License v3.0 (AGPL-3.0)** — voir [LICENSE](../../LICENSE).
+
+Utiliser Visum sans le modifier, sur votre poste ou dans votre entreprise, n'oblige à partager ni vos données ni vos propres dépôts ; l'AGPL-3.0 demande de publier les changements du code source seulement si vous distribuez une version modifiée ou la proposez comme service hébergé.

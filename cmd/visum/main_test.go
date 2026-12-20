@@ -231,3 +231,13 @@ func TestAMessageThatCannotBeWrittenIsACrash(t *testing.T) {
 		}
 	}
 }
+
+func TestVersionInjection(t *testing.T) {
+	prev := version
+	t.Cleanup(func() { version = prev })
+	version = "1.2.3-rc.1"
+	stdout, stderr, code := call(t, "--version")
+	if code != exitOK || stdout != "visum 1.2.3-rc.1\n" || stderr != "" {
+		t.Errorf("--version after injection: exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+}

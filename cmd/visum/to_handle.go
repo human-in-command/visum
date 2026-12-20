@@ -39,11 +39,11 @@ func confIntValue(conf *core.INIFile, section, key string, fallback int) int {
 	if text == "" {
 		return fallback
 	}
-	value, err := strconv.Atoi(text)
+	value, err := strconv.ParseInt(text, 10, 32)
 	if err != nil {
 		return fallback
 	}
-	return value
+	return int(value)
 }
 
 // learningOptionsOf carries the learning configuration of one call into the store options.

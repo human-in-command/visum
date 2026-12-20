@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"time"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -52,41 +51,6 @@ type paceTarget struct {
 	accountID *int64
 }
 
-// findPaceAccount resolves an account reference (`_trouver_compte`): numeric id, else unique
-// slug or identifier.
-func findPaceAccount(ctx context.Context, c *sql.Conn, ref string) (map[string]any, error) {
-	if id, err := strconv.ParseInt(ref, 10, 64); err == nil && isDigits(ref) {
-		row, err := oneRow(ctx, c, "SELECT * FROM compte WHERE id=?", id)
-		if err != nil {
-			return nil, err
-		}
-		if row != nil {
-			return row, nil
-		}
-	}
-	rows, err := rowMap(ctx, c, "SELECT * FROM compte WHERE slug=? OR identifiant=?", ref, ref)
-	if err != nil {
-		return nil, err
-	}
-	candidates := make([]governanceEntity, 0, len(rows))
-	for _, row := range rows {
-		candidates = append(candidates, governanceEntity{
-			ID:   mustInt(row, "id"),
-			Name: entityName(row, "nom", "titre", "slug", "libelle"),
-		})
-	}
-	picked, err := uniqueGovernanceEntity("compte", candidates, ref) //nolint:misspell // internal kind name, shared with Python
-	if err != nil {
-		return nil, err
-	}
-	for _, row := range rows {
-		if mustInt(row, "id") == picked.ID {
-			return row, nil
-		}
-	}
-	return nil, fmt.Errorf("%w: account %q not found", ErrGovernanceEntityNotFound, ref)
-}
-
 func resolvePaceTargetOnConn(ctx context.Context, c *sql.Conn, axis, value string) (paceTarget, error) {
 	out := paceTarget{axis: axis}
 	switch axis {
@@ -111,7 +75,7 @@ func resolvePaceTargetOnConn(ctx context.Context, c *sql.Conn, axis, value strin
 		id := mustInt(topic, "id")
 		out.topicID = &id
 	case "account":
-		account, err := findPaceAccount(ctx, c, value)
+		account, err := findFollowAccount(ctx, c, value)
 		if err != nil {
 			return paceTarget{}, err
 		}

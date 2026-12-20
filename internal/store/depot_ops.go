@@ -461,16 +461,21 @@ func (d *DB) MatrixAt(ctx context.Context, now string) ([]map[string]any, error)
 // SetCursor writes one sync cursor: a technical state, no history line (depot.poser_curseur). An
 // account id of 0 is the shared cursor of the system.
 func (d *DB) SetCursor(ctx context.Context, system, key, value string, accountID int64) error {
+	now := d.nowISO()
 	return d.tx(ctx, func(c *sql.Conn) error {
-		if _, err := c.ExecContext(ctx,
-			"INSERT INTO curseur (systeme, compte_id, cle, valeur, maj_le) VALUES (?,?,?,?,?) "+
-				"ON CONFLICT(systeme, compte_id, cle) DO UPDATE SET valeur=excluded.valeur, "+
-				"maj_le=excluded.maj_le",
-			system, accountID, key, value, d.nowISO()); err != nil {
-			return fmt.Errorf("write the %s cursor %s: %w", system, key, err)
-		}
-		return nil
+		return setCursorOnConn(ctx, c, system, key, value, accountID, now)
 	})
+}
+
+func setCursorOnConn(ctx context.Context, c *sql.Conn, system, key, value string, accountID int64, nowISO string) error {
+	if _, err := c.ExecContext(ctx,
+		"INSERT INTO curseur (systeme, compte_id, cle, valeur, maj_le) VALUES (?,?,?,?,?) "+
+			"ON CONFLICT(systeme, compte_id, cle) DO UPDATE SET valeur=excluded.valeur, "+
+			"maj_le=excluded.maj_le",
+		system, accountID, key, value, nowISO); err != nil {
+		return fmt.Errorf("write the %s cursor %s: %w", system, key, err)
+	}
+	return nil
 }
 
 // GetCursor reads one sync cursor, falling back to the shared cursor (account 0) when the account has
@@ -506,27 +511,35 @@ func (d *DB) Link(ctx context.Context, objectTable string, objectID int64, syste
 	label string) (int64, error) {
 	var id int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		err := c.QueryRowContext(ctx,
-			"SELECT id FROM lien WHERE objet_table=? AND objet_id=? AND systeme=? AND type=? AND valeur=?",
-			objectTable, objectID, system, kind, value).Scan(&id)
-		if err == nil {
-			return nil
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("read the %s link: %w", system, err)
-		}
-		if _, err := c.ExecContext(ctx,
-			"INSERT INTO lien (objet_table, objet_id, systeme, type, valeur, libelle) VALUES (?,?,?,?,?,?)",
-			objectTable, objectID, system, kind, value, nullString(label)); err != nil {
-			return fmt.Errorf("write the %s link: %w", system, err)
-		}
-		if err := c.QueryRowContext(ctx, "SELECT last_insert_rowid()").Scan(&id); err != nil {
-			return fmt.Errorf("read the id of the %s link: %w", system, err)
-		}
-		return nil
+		var err error
+		id, err = linkOnConn(ctx, c, objectTable, objectID, system, kind, value, label)
+		return err
 	})
 	if err != nil {
 		return 0, err
+	}
+	return id, nil
+}
+
+func linkOnConn(ctx context.Context, c *sql.Conn, objectTable string, objectID int64, system, kind, value,
+	label string) (int64, error) {
+	var id int64
+	err := c.QueryRowContext(ctx,
+		"SELECT id FROM lien WHERE objet_table=? AND objet_id=? AND systeme=? AND type=? AND valeur=?",
+		objectTable, objectID, system, kind, value).Scan(&id)
+	if err == nil {
+		return id, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return 0, fmt.Errorf("read the %s link: %w", system, err)
+	}
+	if _, err := c.ExecContext(ctx,
+		"INSERT INTO lien (objet_table, objet_id, systeme, type, valeur, libelle) VALUES (?,?,?,?,?,?)",
+		objectTable, objectID, system, kind, value, nullString(label)); err != nil {
+		return 0, fmt.Errorf("write the %s link: %w", system, err)
+	}
+	if err := c.QueryRowContext(ctx, "SELECT last_insert_rowid()").Scan(&id); err != nil {
+		return 0, fmt.Errorf("read the id of the %s link: %w", system, err)
 	}
 	return id, nil
 }

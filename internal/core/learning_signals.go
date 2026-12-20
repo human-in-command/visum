@@ -154,6 +154,11 @@ func ValidateLearningPostponeDays(days int64) bool {
 	return days > 0
 }
 
+// ValidateLearningCooldownDays reports whether days is a valid non-negative cooldown duration.
+func ValidateLearningCooldownDays(days int64) bool {
+	return days >= 0
+}
+
 // LearningMandateKey is the stable key of a mandate signal (`cle_mandat`).
 func LearningMandateKey(channelID, personID, topicID *int64) string {
 	value := func(id *int64) int64 {
