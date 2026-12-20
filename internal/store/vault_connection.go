@@ -70,6 +70,25 @@ func hasGmailCalendarScope(token map[string]any) bool {
 	return false
 }
 
+// isValidPort reports whether raw parses as an integer port number.
+func isValidPort(raw string) bool {
+	_, err := strconv.Atoi(raw)
+	return err == nil
+}
+
+// validateConnectionURL checks rawURL when checkURL is non-nil, recording any error on res.
+func validateConnectionURL(res *ConnectionStateResult, checkURL func(string) error, rawURL string) bool {
+	if checkURL == nil {
+		return true
+	}
+	if err := checkURL(rawURL); err != nil {
+		msg := err.Error()
+		res.Err = &msg
+		return false
+	}
+	return true
+}
+
 // ConnectionState reads the offline connection state of provider for account (`""` = default).
 // checkURL validates REST endpoint URLs when provided.
 func (d *DB) ConnectionState(ctx context.Context, provider, account, defaultCountryCode string,
@@ -174,10 +193,8 @@ func (d *DB) imapConnectionState(ctx context.Context, account string, tr *core.T
 		return fail(tr.M("msg.imap_auth.required_settings")), nil
 	}
 	for _, key := range []string{"IMAP_PORT", "SMTP_PORT"} {
-		if raw := strings.TrimSpace(settings[key]); raw != "" {
-			if _, perr := strconv.Atoi(raw); perr != nil {
-				return fail(tr.T("msg.imap_auth.invalid_port")), nil
-			}
+		if raw := strings.TrimSpace(settings[key]); raw != "" && !isValidPort(raw) {
+			return fail(tr.T("msg.imap_auth.invalid_port")), nil
 		}
 	}
 	fromEmail := strings.TrimSpace(settings["FROM_EMAIL"])
@@ -219,12 +236,8 @@ func (d *DB) smsConnectionState(ctx context.Context, account, defaultCountryCode
 		res.Err = &msg
 		return res, nil
 	}
-	if checkURL != nil {
-		if uerr := checkURL(settings["SMS_GATEWAY_URL"]); uerr != nil {
-			msg := uerr.Error()
-			res.Err = &msg
-			return res, nil
-		}
+	if !validateConnectionURL(res, checkURL, settings["SMS_GATEWAY_URL"]) {
+		return res, nil
 	}
 	send := strings.ToLower(strings.TrimSpace(settings["ENVOI"]))
 	scopes := []string{"sms:read"}
@@ -271,12 +284,8 @@ func (d *DB) bridgeConnectionState(ctx context.Context, provider, account string
 		res.Err = &msg
 		return res, nil
 	}
-	if checkURL != nil {
-		if uerr := checkURL(settings[urlKey]); uerr != nil {
-			msg := uerr.Error()
-			res.Err = &msg
-			return res, nil
-		}
+	if !validateConnectionURL(res, checkURL, settings[urlKey]) {
+		return res, nil
 	}
 	res.Valid = true
 	res.Kind = "bridge_live"
