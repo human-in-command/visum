@@ -261,11 +261,7 @@ func ruleLineValue(rule store.RuleLine) core.Value {
 	}
 	if len(rule.Targets) > 0 {
 		targets := core.NewOrderedObject()
-		axes := make([]string, 0, len(rule.Targets))
-		for axis := range rule.Targets {
-			axes = append(axes, axis)
-		}
-		sort.Strings(axes)
+		axes := orderedRuleAxes(rule)
 		for _, axis := range axes {
 			// The store keys the axes in English; the shown value carries the internal names so the
 			// boundary translation renames the keys and the enumerated conversation types alike.

@@ -32,9 +32,9 @@ func runRule(argv []string, req request, prog0 string, stdout, stderr io.Writer)
 
 func ruleGroupDecl() groupDecl {
 	verbs := map[string]verbDecl{
-		"add":     {internal: "rule ajouter"},   //nolint:misspell // internal command name, translated at the boundary
-		"attach":  {internal: "rule rattacher"}, //nolint:misspell // internal command name, translated at the boundary
-		"confirm": {internal: "rule confirmer"}, //nolint:misspell // internal command name, translated at the boundary
+		"add":     {internal: "rule ajouter"}, //nolint:misspell // internal command name, translated at the boundary
+		"attach":  ruleAttachDecl(),
+		"confirm": ruleConfirmDecl(),
 		"list": {
 			internal: "rule lister", //nolint:misspell // internal command name, translated at the boundary
 			decl: commandDecl{options: []optDecl{
@@ -53,7 +53,7 @@ func ruleGroupDecl() groupDecl {
 			native: ruleListVerb,
 			when:   func(v *leafValues) bool { return !v.has("compte") && !v.has("espace") }, //nolint:misspell // internal dest name
 		},
-		"remove": {internal: "rule retirer"}, //nolint:misspell // internal command name, translated at the boundary
+		"remove": ruleRemoveDecl(),
 		"show": {
 			internal: "rule voir", //nolint:misspell // internal command name, translated at the boundary
 			decl:     commandDecl{positionals: []posDecl{{name: "id", required: true, isInt: true}}},
@@ -192,6 +192,10 @@ func resolveRuleTargets(native nativeRead, v *leafValues) (core.RuleTargetSet, *
 			func(ref string) (int64, *ruleTargetRefusal, error) { return resolveRuleTopic(native, ref) }},
 		{"discussion", func(id int64) { targets.Discussion = append(targets.Discussion, id) }, //nolint:misspell // internal dest name
 			func(ref string) (int64, *ruleTargetRefusal, error) { return resolveRuleChannel(native, ref) }},
+		{"compte", func(id int64) { targets.Account = append(targets.Account, id) }, //nolint:misspell // internal dest name
+			func(ref string) (int64, *ruleTargetRefusal, error) { return resolveRuleAccount(native, ref) }},
+		{"espace", func(id int64) { targets.Space = append(targets.Space, id) }, //nolint:misspell // internal dest name
+			func(ref string) (int64, *ruleTargetRefusal, error) { return resolveRuleSpace(native, ref) }},
 	}
 	for _, axis := range axes {
 		seen := map[int64]bool{}
@@ -513,4 +517,25 @@ func ruleTargetAxisInternal(axis string) string {
 	default:
 		return axis
 	}
+}
+
+// orderedRuleAxes lists the target axes of a shown rule in the order of its stored target rows (the order
+// Python's dict keeps); axes the order does not name follow, sorted.
+func orderedRuleAxes(rule store.RuleLine) []string {
+	axes := make([]string, 0, len(rule.Targets))
+	seen := map[string]bool{}
+	for _, axis := range rule.TargetOrder {
+		if _, ok := rule.Targets[axis]; ok && !seen[axis] {
+			seen[axis] = true
+			axes = append(axes, axis)
+		}
+	}
+	rest := []string{}
+	for axis := range rule.Targets {
+		if !seen[axis] {
+			rest = append(rest, axis)
+		}
+	}
+	sort.Strings(rest)
+	return append(axes, rest...)
 }
