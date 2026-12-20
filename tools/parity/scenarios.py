@@ -44,6 +44,7 @@ class Scenario:
     check_db_schema: bool = False
     expect_exit: int | None = None
     note: str = ""
+    setup: tuple = ()
 
 
 # Epic 0 (#294): the global options the Go skeleton answers (cmd/visum).
@@ -676,6 +677,22 @@ _EPIC_3 = (
     _write("person-merge-alias-v41_populated",
            ("person", "merge", "4", "2"), "v41_populated", 0,
            "native Go (#419): the alias table lines of the absorbed person move to the kept person"),
+    # Issue #448 (Epic 3): native Go `checkpoint close`.
+    _write("checkpoint-close-v41_populated",
+           ("checkpoint", "close", "--checkpoint", "08:00"), "v41_populated", 0,
+           "native Go (#448): closes the checkpoint, advances point_precedent and marks automatic sends reported",
+           ("$.data.key", "$.data.cursor_after_local")),
+    Scenario("checkpoint-close-already-closed-v41_populated", 3, True,
+             ("--json", "checkpoint", "close", "--checkpoint", "08:00"),
+             fixture="v41_populated",
+             volatile_paths=("$.data.key",),
+             check_db_schema=True,
+             expect_exit=0,
+             setup=(("--json", "checkpoint", "close", "--checkpoint", "08:00"),),
+             note="native Go (#448): closing the same checkpoint a second time on the same day is a no-op"),
+    _write("checkpoint-close-invalid-fresh",
+           ("checkpoint", "close", "--checkpoint", "3h"), "fresh", 2,
+           "native Go (#448): an unknown checkpoint value is refused with usage exit 2"),
     # Issue #443 (Epic 3): native Go learning writes (`ignore`, `postpone`, `reset`).
     _write("learning-ignore-success-v41_populated",
            ("learning", "ignore", "confiance:personne:2", "--reason", "not needed"), "v41_populated", 0,

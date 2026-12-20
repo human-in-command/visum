@@ -94,6 +94,7 @@ Architecture, SQLite memory, hybrid FTS5 + local ONNX search, and earned autonom
 - **Phone messaging (optional, self-hosted bridges)**: **SMS** through [android-sms-gateway](https://github.com/capcom6/android-sms-gateway) by capcom6, **WhatsApp** through [GOWA](https://github.com/aldinokemal/go-whatsapp-web-multidevice), and **Google Messages** (SMS, MMS, RCS) through a loopback bridge built on [mautrix/gmessages](https://github.com/mautrix/gmessages) — thanks to these projects. WhatsApp and Google Messages use unofficial clients. Guides: [SMS](docs/guides/SMS_CONNECTOR.md), [WhatsApp](docs/guides/WHATSAPP_CONNECTOR.md), [Google Messages](docs/guides/GMESSAGES_CONNECTOR.md); limits: [docs/reference/LIMITATIONS.md](docs/reference/LIMITATIONS.md).
 - **Tell your agent**: hand it [skills/visum/SKILL.md](skills/visum/SKILL.md) — one file teaches any CLI-capable agent the contract while Visum enforces mandates, rules, and spaces in code.
 - **Upgrading**: database, config, and tokens live outside the binary and migrate automatically (`visum backup` first if desired) — see [docs/guides/INSTALL.md](docs/guides/INSTALL.md#updating).
+- **Runtime transition**: published `0.x` releases run on Python 3.12+ (standalone binary or `pipx`, stdlib only); `main` is incrementally migrating to a single native Go binary, command family by command family ([docs/reference/ROADMAP.md](docs/reference/ROADMAP.md)) — end users do not need Go installed.
 
 ---
 
@@ -123,3 +124,5 @@ Architecture, SQLite memory, hybrid FTS5 + local ONNX search, and earned autonom
 Microsoft 365, Teams, Gmail, WhatsApp and Google Messages are trademarks of their respective owners. Visum is not affiliated with any of them.
 
 **Visum** is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)** — see [LICENSE](LICENSE).
+
+Running Visum unmodified on your own workstation or inside your company does not require sharing your data or your own repositories; AGPL-3.0 only requires publishing source changes if you distribute a modified version or offer it as a hosted service.

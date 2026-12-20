@@ -78,8 +78,6 @@ DELEGATED_COMMANDS = {
     ("mail", "refetch-bodies"),
     ("mail", "reply"),
     ("mail", "forward"),
-    # checkpoint: close is a write
-    ("checkpoint", "close"),
     # wakeup: show/close are writes; pace set/stop are writes
     ("wakeup", "show"),
     ("wakeup", "close"),

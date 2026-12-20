@@ -108,6 +108,9 @@ def execute(impl, command, scenario, templates, work):
     env = hermetic_env(run_dir, db_path)
     roots = tuple(dict.fromkeys((run_dir, os.path.realpath(run_dir))))
     try:
+        for pre_argv in scenario.setup:
+            subprocess.run(command(list(pre_argv)), cwd=run_dir, env=env, stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=TIMEOUT_SECONDS)
         p = subprocess.run(command(list(scenario.argv)), cwd=run_dir, env=env, stdin=subprocess.DEVNULL,
                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=TIMEOUT_SECONDS)
         code, out, err = p.returncode, p.stdout, p.stderr
