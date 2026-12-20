@@ -131,10 +131,10 @@ func CheckMailApproval(approval ApprovalEvidence, verifyMode string) OwnerAgreem
 }
 
 // MayAwaitAgreement says whether a text that commits may be prepared without a mandate, waiting for the owner to agree
-// to it word for word (`engagement_sur_accord`): a message or a mail, never in the mode never or in a mode nobody knows,
-// never for a reaction or the calendar.
+// to it word for word (`engagement_sur_accord`): a message or a mail, never in the mode never, never for a reaction or the
+// calendar.
 func MayAwaitAgreement(action, send, mailOperation string) bool {
-	if send != SendProposal && send != SendAuto {
+	if send == SendNever {
 		return false
 	}
 	return action == PreflightActionMessage || (action == PreflightActionMail && slices.Contains(MailOperations, mailOperation))

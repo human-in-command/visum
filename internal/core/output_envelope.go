@@ -154,11 +154,28 @@ func refusalValue(r Refusal) Value {
 	if r.Rule != "" {
 		rule = StringValue(r.Rule)
 	}
-	return ObjectValue(NewOrderedObject(
-		Field{Key: "code", Value: StringValue(PublicCode(r.Code))},
-		Field{Key: "reason", Value: StringValue(r.Reason)},
-		Field{Key: "rule", Value: rule},
-	))
+	fields := []Field{
+		{Key: "code", Value: StringValue(PublicCode(r.Code))},
+		{Key: "reason", Value: StringValue(r.Reason)},
+		{Key: "rule", Value: rule},
+	}
+	if r.RuleFirst {
+		fields[1], fields[2] = fields[2], fields[1]
+	}
+	if r.Messages != nil {
+		refs := make([]Value, len(r.Messages))
+		for i, ref := range r.Messages {
+			refs[i] = StringValue(ref)
+		}
+		fields = append(fields, Field{Key: "messages", Value: ListValue(refs)})
+	}
+	if r.Excerpt != nil {
+		fields = append(fields, Field{Key: "excerpt", Value: StringValue(*r.Excerpt)})
+	}
+	if r.Position != nil {
+		fields = append(fields, Field{Key: "position", Value: IntValue(int64(*r.Position))})
+	}
+	return ObjectValue(NewOrderedObject(fields...))
 }
 
 // FailureEnvelope is the envelope of a failed call (`cli.echec` with `ecrire_sortie`): a refusal failure

@@ -280,3 +280,33 @@ func TestCancelConflictAndRace(t *testing.T) {
 		t.Error("the next step does not name the pre-flight")
 	}
 }
+
+func TestConfirmsNativelyMessage(t *testing.T) {
+	good := ConfirmFacts{Action: PreflightActionMessage, ChannelType: ChannelTypeChat1a1, Text: "Hello, see you at 3pm.",
+		Readable: true, SourceNative: true}
+	for _, c := range []struct {
+		name   string
+		change func(*ConfirmFacts)
+		want   bool
+	}{
+		{"a message on a chat Go reads", func(*ConfirmFacts) {}, true},
+		{"a source Python answers for", func(f *ConfirmFacts) { f.SourceNative = false }, false},
+		{"a group chat", func(f *ConfirmFacts) { f.ChannelType = "chat_groupe" }, false},
+		{"a mail conversation", func(f *ConfirmFacts) { f.ChannelType = ChannelMail }, false},
+		{"a channel not in the database", func(f *ConfirmFacts) { f.ChannelType = "" }, false},
+		{"an image", func(f *ConfirmFacts) { f.Images = true }, false},
+		{"a mail option", func(f *ConfirmFacts) { f.MailOptions = true }, false},
+		{"an image mark in the text", func(f *ConfirmFacts) { f.Text = "Look [Image: a.png]" }, false},
+		{"a file to read", func(f *ConfirmFacts) { f.FromFile = true }, false},
+		{"a mail operation", func(f *ConfirmFacts) { f.MailOperation = MailReply }, false},
+		{"a disclaimer in plain ASCII", func(f *ConfirmFacts) { f.Text = "Je suis un assistant." }, true},
+		{"a boundary that depends on the reading of a letter", func(f *ConfirmFacts) { f.Text = "modèle de langageé" }, false},
+		{"a text that is no UTF-8", func(f *ConfirmFacts) { f.Text = "a\xff" }, false},
+	} {
+		facts := good
+		c.change(&facts)
+		if got := ConfirmsNatively(facts); got != c.want {
+			t.Errorf("%s: native %v, want %v", c.name, got, c.want)
+		}
+	}
+}

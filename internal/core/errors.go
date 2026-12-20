@@ -277,6 +277,11 @@ type Refusal struct {
 	// the envelope after the rule, and only then.
 	Excerpt  *string
 	Position *int
+
+	// RuleFirst and Messages are the shape some guardrails give their refusal in Python: the rule before the reason, and
+	// the references of the messages the refusal speaks of (nil: none).
+	RuleFirst bool
+	Messages  []string
 }
 
 // MarshalJSON is the refusal as the envelope keeps it: the public code, and a null `rule` when the refusal names

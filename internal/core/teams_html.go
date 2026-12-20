@@ -39,7 +39,7 @@ func TeamsSizeRefusals(htmlBody string, tr *Translator) (refusals []Refusal, war
 	size := int64(len(htmlBody))
 	switch {
 	case size > TeamsHTMLLimit:
-		return []Refusal{{Code: CodeMessageTooLong, Rule: tr.T("regle.limite_teams"), Reason: tr.T("msg.services_envoi.message_too_long",
+		return []Refusal{{Code: CodeMessageTooLong, RuleFirst: true, Rule: tr.T("regle.limite_teams"), Reason: tr.T("msg.services_envoi.message_too_long",
 			IntParam("n", size), IntParam("limite", TeamsHTMLLimit))}}, ""
 	case size > TeamsHTMLWarning:
 		return []Refusal{}, tr.T("msg.services_envoi.message_long_warning", IntParam("n", size))
@@ -55,6 +55,6 @@ func PlainSizeRefusals(text string, limit int, tr *Translator) []Refusal {
 	if limit <= 0 || size <= int64(limit) {
 		return []Refusal{}
 	}
-	return []Refusal{{Code: CodeMessageTooLong, Rule: tr.T("regle.limite_texte"), Reason: tr.T("msg.services_envoi.text_too_long",
+	return []Refusal{{Code: CodeMessageTooLong, RuleFirst: true, Rule: tr.T("regle.limite_texte"), Reason: tr.T("msg.services_envoi.text_too_long",
 		IntParam("n", size), IntParam("limite", int64(limit)))}}
 }
