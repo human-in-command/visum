@@ -113,7 +113,7 @@ func readBoundedFile(absPath string, tr *core.Translator) ([]byte, *core.Refusal
 			Reason: tr.T("msg.services_mail.attachment_unreadable",
 				core.StringParam("chemin", absPath), core.StringParam("erreur", err.Error()))}
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	content, err := io.ReadAll(io.LimitReader(f, core.MailFileMax+1))
 	if err != nil {
 		return nil, &core.Refusal{Code: core.CodeAttachmentForbidden, RuleFirst: true, Rule: tr.T("msg.mail.rule_attachments"),
