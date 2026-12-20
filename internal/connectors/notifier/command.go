@@ -1,3 +1,7 @@
+// The `command` channel of the wake-up notifier (ported from `executer_commande` and `Commande` of
+// `assistant/notification.py`): it runs the program the owner configured, without a shell and within a time limit, and
+// tells what came of it.
+
 package notifier
 
 import (

@@ -1,3 +1,6 @@
+// Which channel wakes the agent (ported from `notifieur` of `assistant/notification.py`): the mode of the configuration
+// is read once, and the bridge and the self-notes chat are put behind the same port as the wake command.
+
 package notifier
 
 import (
