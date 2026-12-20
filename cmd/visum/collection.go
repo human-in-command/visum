@@ -58,7 +58,7 @@ func collectionStateVerb(native nativeRead, v *leafValues, internal string, want
 	stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	passesLimit := collectionPassesLimit(v)
-	passes, err := native.db.CollectionPasses(ctx, passesLimit)
+	passes, err := native.db.RecentCollectionPasses(ctx, passesLimit)
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}

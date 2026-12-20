@@ -39,8 +39,8 @@ type CoverageAccount struct {
 	MessagesCount int64
 }
 
-// CollectionPasses lists the recent passes, newest first.
-func (d *DB) CollectionPasses(ctx context.Context, limit int64) ([]CollectionPass, error) {
+// RecentCollectionPasses lists the recent passes, newest first.
+func (d *DB) RecentCollectionPasses(ctx context.Context, limit int64) ([]CollectionPass, error) {
 	out := []CollectionPass{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		rows, qerr := rowMap(ctx, c, "SELECT * FROM passe ORDER BY id DESC LIMIT ?", limit)
