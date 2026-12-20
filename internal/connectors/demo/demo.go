@@ -68,6 +68,16 @@ func Register(registry *connectors.Registry, tr *core.Translator) error {
 	return registry.Register(Name, Open, tr)
 }
 
+var _ core.ConnectorStatistics = (*Connector)(nil)
+
+// ResetStatistics has nothing to reset: the demo adapter makes no call.
+func (*Connector) ResetStatistics() {}
+
+// Statistics is the count of calls, always zero (`statistiques`).
+func (*Connector) Statistics() core.OrderedObject {
+	return core.NewOrderedObject(core.Field{Key: "appels", Value: core.IntValue(0)}) //nolint:misspell // key shared with Python
+}
+
 // Capabilities declares what the demo adapter supports: read-only plus chats.
 func (*Connector) Capabilities() core.ConnectorCapabilities {
 	return core.ConnectorCapabilities{

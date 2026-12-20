@@ -348,12 +348,16 @@ SCENARIOS = _EPIC_0 + _EPIC_1 + _STATE + _EPIC_2 + _READS + _EPIC_2_READS_2 + _R
 _MANDATE_STAMPS = ("$.data.mandate.created_at", "$.data.mandate.active_from", "$.data.mandate.states[*].at",
                    "$.data.mandate.lines[*].created_at")
 
+# Issue #452: the reactive bound is stamped from the wall clock (now + duration), so the local instant and the
+# remaining minutes move with the run; the action, ids, codes and reasons are compared exactly.
+REACTIVE_STAMPS = ("$.data.reactive_until", "$.data.remaining_min")
 
-def _write(sid, argv, fixture, exit_code, note, volatile=(), schema=True):
+
+def _write(sid, argv, fixture, exit_code, note, volatile=(), schema=True, setup=()):
     # `schema=False` for a command the parser refuses before it opens the database: neither implementation
     # migrates the copy, so there is no schema to compare (as `setting-set-space-refused` and `demo` above).
     return Scenario(sid, 3, True, ("--json",) + argv, fixture=fixture, check_db_schema=schema,
-                    volatile_paths=volatile, expect_exit=exit_code, note=note)
+                    volatile_paths=volatile, expect_exit=exit_code, note=note, setup=setup)
 
 
 def _write_with_inferred_rule(sid, argv, exit_code, note, volatile=()):
@@ -379,7 +383,161 @@ def _preflight(sid, argv, exit_code, note, setup=(), volatile=()):
                     volatile_paths=volatile, expect_exit=exit_code, note=note, setup=setup)
 
 
+def _collect(sid, argv, fixture, exit_code, note, volatile=()):
+    return Scenario(sid, 3, True, ("--json", "collect") + argv, fixture=fixture, check_db_schema=True,
+                    volatile_paths=volatile, expect_exit=exit_code, note=note)
+
+
 _EPIC_3 = (
+    # Issue #467: native Go `collect`. A call whose accounts depend on a connector not ported (m365, gmail), or that
+    # signals through the notes chat, is handed to Python before anything is written; the trial database answers
+    # natively with the demo connector. Shadow mode and --dry-run signal nothing.
+    _collect("collect-dry-run-demo", ("--dry-run", "--force"), "demo", 0,
+             "native Go (#467): dry run on the trial database, nothing written"),
+    _collect("collect-shadow-demo", ("--shadow", "--force"), "demo", 0,
+             "native Go (#467): a shadow pass on the trial database computes wake-ups and signals none"),
+    _collect("collect-teams-shadow-demo", ("--teams", "--shadow", "--force", "--no-conversation"), "demo", 0,
+             "native Go (#467): the Teams route reads the chats of the demo connector"),
+    _collect("collect-no-account-demo", ("--account", "nobody"), "demo", 0,
+             "native Go (#467): no account matches the filters, nothing to do"),
+    _collect("collect-teams-no-account-demo", ("--teams", "--account", "nobody"), "demo", 0,
+             "native Go (#467): the Teams route with no account matching, nothing to do"),
+    _collect("collect-bad-category-demo", ("--category", "private"), "demo", 2,
+             "native Go (#467): a category outside the closed list is a usage error"),
+    _collect("collect-m365-v41_populated", ("--dry-run", "--force"), "v41_populated", 0,
+             "native Go (#467): the default m365 account is not ported, the whole line goes to Python"),
+    # Issue #452: `channel set` and `channel make-reactive` native Go. `channel set` creates or finds a
+    # conversation and never refuses an unknown one; the reactive bound is now + duration (`ReactiveEnd`),
+    # the [collecte] window only warns, so the stamped bound and the remaining minutes are volatile.
+    _write("channel-set-create-v41_populated",
+           ("channel", "set", "--ref", "fx-new-chat", "--type", "one_on_one_chat", "--title", "Fixture new chat"),
+           "v41_populated", 0, "native Go (#452): registers a new conversation, traced in historique"),
+    _write("channel-set-existing-keeps-row-v41_populated",
+           ("channel", "set", "--ref", "fx-chat-002", "--type", "notes", "--title", "Changed"),
+           "v41_populated", 0,
+           "native Go (#452): an existing (system, external ref) pair is answered as it is, title and type untouched"),
+    _write("channel-set-create-no-title-v41_populated",
+           ("channel", "set", "--ref", "fx-new-note", "--type", "notes"),
+           "v41_populated", 0, "native Go (#452): a created conversation without title stores a NULL title"),
+    _write("channel-set-missing-args-fresh", ("channel", "set"), "fresh", 2,
+           "native Go (#452): no option is a usage error, refused before the database is opened",
+           schema=False),
+    _write("channel-set-missing-ref-fresh", ("channel", "set", "--type", "notes"), "fresh", 2,
+           "native Go (#452): a missing required option is a usage error, refused before the database is opened",
+           schema=False),
+    _write("channel-set-invalid-type-fresh", ("channel", "set", "--ref", "fx-x", "--type", "bogus"), "fresh", 2,
+           "native Go (#452): an invalid --type is a usage error, refused before the database is opened",
+           schema=False),
+    _write("channel-make-reactive-activate-v41_populated",
+           ("channel", "make-reactive", "fx-chat-002", "--minutes", "45"), "v41_populated", 0,
+           "native Go (#452): arms a 45-minute window stamped from the current clock (volatile), "
+           "with the outside-window warning when it applies",
+           volatile=REACTIVE_STAMPS),
+    _write("channel-make-reactive-default-v41_populated",
+           ("channel", "make-reactive", "fx-chat-002"), "v41_populated", 0,
+           "native Go (#452): no --minutes means the 30-minute default",
+           volatile=REACTIVE_STAMPS),
+    _write("channel-make-reactive-prolong-v41_populated",
+           ("channel", "make-reactive", "fx-chat-002", "--minutes", "120"), "v41_populated", 0,
+           "native Go (#452): a longer window prolongs the active one without shortening it",
+           volatile=REACTIVE_STAMPS,
+           setup=(("--json", "channel", "make-reactive", "fx-chat-002", "--minutes", "45"),)),
+    _write("channel-make-reactive-unchanged-v41_populated",
+           ("channel", "make-reactive", "fx-chat-002", "--minutes", "5"), "v41_populated", 0,
+           "native Go (#452): a shorter window never shortens the active one",
+           volatile=REACTIVE_STAMPS,
+           setup=(("--json", "channel", "make-reactive", "fx-chat-002", "--minutes", "45"),)),
+    _write("channel-make-reactive-remove-v41_populated",
+           ("channel", "make-reactive", "fx-chat-002", "--remove"), "v41_populated", 0,
+           "native Go (#452): --remove clears the bound and answers nulls",
+           setup=(("--json", "channel", "make-reactive", "fx-chat-002", "--minutes", "45"),)),
+    _write("channel-make-reactive-remove-again-v41_populated",
+           ("channel", "make-reactive", "fx-chat-002", "--remove"), "v41_populated", 0,
+           "native Go (#452): removing an already cleared window stays a removal, nothing rewritten",
+           setup=(("--json", "channel", "make-reactive", "fx-chat-002", "--minutes", "45"),
+                  ("--json", "channel", "make-reactive", "fx-chat-002", "--remove"))),
+    _write("channel-make-reactive-unknown-v41_populated",
+           ("channel", "make-reactive", "nope"), "v41_populated", 5,
+           "native Go (#452): an unknown channel is refused (channel_not_found, exit 5), nothing written"),
+    _write("channel-make-reactive-minutes-zero-v41_populated",
+           ("channel", "make-reactive", "fx-chat-002", "--minutes", "0"), "v41_populated", 2,
+           "native Go (#452): a duration outside 1..120 is a usage error, nothing written"),
+    _write("channel-make-reactive-minutes-121-v41_populated",
+           ("channel", "make-reactive", "fx-chat-002", "--minutes", "121"), "v41_populated", 2,
+           "native Go (#452): the upper bound 120 is refused"),
+    _write("channel-make-reactive-remove-ignores-minutes-v41_populated",
+           ("channel", "make-reactive", "fx-chat-002", "--remove", "--minutes", "0"), "v41_populated", 0,
+           "native Go (#452): a removal reads no duration, even one out of range"),
+    _write("channel-make-reactive-unknown-before-minutes-v41_populated",
+           ("channel", "make-reactive", "nope", "--minutes", "0"), "v41_populated", 5,
+           "native Go (#452): the conversation is looked for before the duration is checked"),
+    _write("channel-make-reactive-notes-v41_populated",
+           ("channel", "make-reactive", "48:notes"), "v41_populated", 2,
+           "native Go (#452): the owner's notes chat already wakes up immediately, refused"),
+    _write("channel-make-reactive-agenda-v41_populated",
+           ("channel", "make-reactive", "fx-agenda-001"), "v41_populated", 2,
+           "native Go (#452): a calendar is not a conversation, refused"),
+    _write("channel-make-reactive-ambiguous-title-v41_populated",
+           ("channel", "make-reactive", "Fixture duplicate"), "v41_populated", 2,
+           "native Go (#452): a title matching several channels is an ambiguous reference, exit 2",
+           setup=(("--json", "channel", "set", "--ref", "fx-dup-1", "--type", "one_on_one_chat",
+                   "--title", "Fixture duplicate"),
+                  ("--json", "channel", "set", "--ref", "fx-dup-2", "--type", "one_on_one_chat",
+                   "--title", "Fixture duplicate"))),
+    _write("channel-make-reactive-numeric-ref-fallback-v41_populated",
+           ("channel", "make-reactive", "999"), "v41_populated", 0,
+           "native Go (#452): a numeric reference that is not an id falls back to the external ref/title",
+           volatile=REACTIVE_STAMPS,
+           setup=(("--json", "channel", "set", "--ref", "999", "--type", "one_on_one_chat",
+                   "--title", "Numeric ref"),)),
+    _write("channel-make-reactive-no-channel-fresh", ("channel", "make-reactive"), "fresh", 2,
+           "native Go (#452): a missing conversation is a usage error, refused before the database is opened",
+           schema=False),
+    # Issue #453: `message confirm`, `message sender` and `reading seen` native Go writes. The fixture
+    # holds the `to_confirm` pair of conversation 7 (messages 8 and 9) and the old unread message 10 of
+    # conversation 8, shown at two fixture checkpoints.
+    _write("message-confirm-settled-v41_populated",
+           ("message", "confirm", "7", "--outcome", "settled"),
+           "v41_populated", 0, "native Go (#453): the reply settles the to_confirm message, reason settled_by_reply #9"),
+    _write("message-confirm-to-reply-v41_populated",
+           ("message", "confirm", "7", "--outcome", "to_reply"),
+           "v41_populated", 0, "native Go (#453): something is still expected, the messages move to to_reply"),
+    _write("message-confirm-unknown-v41_populated",
+           ("message", "confirm", "99", "--outcome", "to_reply"),
+           "v41_populated", 0, "native Go (#453): an unknown conversation decides nothing, total 0"),
+    _write("message-sender-other-no-approval-v41_populated",
+           ("message", "sender", "9", "--value", "other_party"),
+           "v41_populated", 0, "native Go (#453): another sender than the owner needs no approval"),
+    _write("message-sender-already-set-v41_populated",
+           ("message", "sender", "10", "--value", "other_party"),
+           "v41_populated", 0, "native Go (#453): a value already posed changes nothing and writes nothing"),
+    _write("message-sender-owner-with-approval-v41_populated",
+           ("message", "sender", "8", "--value", "owner", "--approval", "oral, fixture"),
+           "v41_populated", 0, "native Go (#453): an owner value backed by a declared approval"),
+    _write("message-sender-owner-no-approval-v41_populated",
+           ("message", "sender", "8", "--value", "owner"),
+           "v41_populated", 3, "native Go (#453): an owner value without approval is refused, nothing written"),
+    _write("message-sender-blank-approval-v41_populated",
+           ("message", "sender", "8", "--value", "owner", "--approval", " "),
+           "v41_populated", 3, "native Go (#453): a blank approval (Unicode spaces included) is always refused"),
+    _write("message-sender-unknown-v41_populated",
+           ("message", "sender", "999", "--value", "other_party"),
+           "v41_populated", 5, "native Go (#453): an absent message is refused (message_not_found)"),
+    _write("reading-seen-dry-run-v41_populated",
+           ("reading", "seen", "--dry-run"),
+           "v41_populated", 0, "native Go (#453): the plan of the old unread messages, nothing written"),
+    _write("reading-seen-conversation-dry-run-v41_populated",
+           ("reading", "seen", "--conversation", "8", "--dry-run"),
+           "v41_populated", 0, "native Go (#453): the plan scoped to one conversation, nothing written"),
+    _write("reading-seen-nothing-old-v41_populated",
+           ("reading", "seen", "--conversation", "10", "--conversation", "7"),
+           "v41_populated", 2, "native Go (#453): named conversations without old unread are refused (usage)"),
+    _write("reading-seen-no-approval-v41_populated",
+           ("reading", "seen"),
+           "v41_populated", 3, "native Go (#453): without approval the bulk closure is refused"),
+    _write("reading-seen-with-approval-v41_populated",
+           ("reading", "seen", "--approval", "oral, fixture"),
+           "v41_populated", 0, "native Go (#453): the old unread messages closed, reason seen_per_owner"),
     # Issue #470: native Go `preflight cancel`, and `preflight confirm` of the calendar action (the other actions are
     # handed to Python before anything is written). The expiry shown is the wall clock plus 20 minutes: volatile.
     _preflight("preflight-confirm-calendar-v41_populated", ("confirm", "PF-7", "--text", _CALENDAR_TEXT), 0,

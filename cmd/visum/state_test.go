@@ -1,5 +1,5 @@
 // Tests of the native `state` command on a fresh temporary database: the translated envelope,
-// the seeded settings, the vault rights without a token, and delegation of leaf help and extras.
+// the seeded settings, the vault rights without a token, and native leaf help and extras.
 package main
 
 import (
@@ -66,11 +66,17 @@ func TestStateOnAFreshDatabase(t *testing.T) {
 
 func TestStateLeafHelpAndExtras(t *testing.T) {
 	settingEnv(t)
-	_, _, code := call(t, "state", "--help")
-	if code != 42 {
-		t.Fatalf("leaf help must delegate to Python, exit %d", code)
+	stdout, stderr, code := call(t, "state", "--help")
+	if code != 0 || stderr != "" {
+		t.Fatalf("state help: exit %d stderr %q", code, stderr)
 	}
-	stdout, _, code := call(t, "--json", "state", "extra")
+	if len(delegatedArgv) != 0 {
+		t.Fatalf("state help must render natively, got %v", delegatedArgv)
+	}
+	if !strings.Contains(stdout, "usage: visum state") || !strings.Contains(stdout, "application status") {
+		t.Fatalf("state help: %s", stdout)
+	}
+	stdout, _, code = call(t, "--json", "state", "extra")
 	if code != 2 {
 		t.Fatalf("extra argument: exit %d stdout %s", code, stdout)
 	}

@@ -41,7 +41,7 @@ func (d *DB) RunCollection(ctx context.Context, connector core.ConnectorRead, cf
 	}
 	if cfg.Indexer != nil && !cfg.DryRun && !cfg.Seed && kind != core.PassKindTeams {
 		remSec := float64(limitSec) - elapsedSeconds(startISO, nowFn())
-		_ = cfg.Indexer(ctx, !cfg.PassOptions.NotesOnly, remSec)
+		report.Indexing = indexingAnswer(cfg.Indexer(ctx, !cfg.PassOptions.NotesOnly, remSec))
 	}
 	if cfg.DryRun || cfg.Seed || !cfg.Conversation || report.Error != "" {
 		return report, nil
@@ -50,6 +50,18 @@ func (d *DB) RunCollection(ctx context.Context, connector core.ConnectorRead, cf
 		return report, err
 	}
 	return report, nil
+}
+
+// indexingAnswer is the `indexation` entry of the report. The collection never fails for the indexing: an
+// error becomes a deferred answer carrying its reason (`indexer_fin_de_passe`).
+func indexingAnswer(answer core.Value, err error) *core.Value {
+	if err != nil {
+		answer = core.ObjectValue(core.NewOrderedObject(
+			core.Field{Key: "reporte", Value: core.BoolValue(true)},                                        //nolint:misspell // report key shared with Python
+			core.Field{Key: "raison", Value: core.StringValue(core.TruncateRunesPrefix(err.Error(), 200))}, //nolint:misspell // report key shared with Python
+		))
+	}
+	return &answer
 }
 
 func (d *DB) runConversationLoop(ctx context.Context, connector core.ConnectorRead, cfg PassConfig,

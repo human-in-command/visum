@@ -252,6 +252,9 @@ func TestApplyMarkOnce(t *testing.T) {
 	if got := ApplyMark(DefaultMarkText+"\na reply text", MarkMarquee, nil); got != DefaultMarkText+"\na reply text" {
 		t.Fatalf("the mark stays once: %q", got)
 	}
+	if got := ApplyMark("\u3000\x1f "+DefaultMarkText+" Hi", MarkMarquee, nil); got != "\u3000\x1f "+DefaultMarkText+" Hi" {
+		t.Errorf("the blanks Python skips before the mark are not skipped: %q", got)
+	}
 	if got := ApplyMark("a reply text", MarkNinja, nil); got != "a reply text" {
 		t.Fatalf("the plain mark changes nothing: %q", got)
 	}
