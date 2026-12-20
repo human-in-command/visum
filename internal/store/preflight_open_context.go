@@ -67,6 +67,14 @@ func (d *DB) PreflightContextData(ctx context.Context, channel PreflightChannelF
 
 func readRecipientsAndCasesOnConn(ctx context.Context, c *sql.Conn, channel PreflightChannelFull, pids []int64,
 	topicID *int64, msg *PreflightMessageRow, out *PreflightContextBundle) error {
+	if err := readRecipientDeltaOnConn(ctx, c, channel, pids, msg, out); err != nil {
+		return err
+	}
+	return readOpenCasesOnConn(ctx, c, pids, topicID, out)
+}
+
+func readRecipientDeltaOnConn(ctx context.Context, c *sql.Conn, channel PreflightChannelFull, pids []int64,
+	msg *PreflightMessageRow, out *PreflightContextBundle) error {
 	chMap := map[string]any{"id": channel.ID, "type": channel.Type}
 	var authorID *int64
 	if msg != nil {
@@ -82,33 +90,43 @@ func readRecipientsAndCasesOnConn(ctx context.Context, c *sql.Conn, channel Pref
 			realIDs = append(realIDs, *who.PersonID)
 		}
 	}
-	nameOf := func(id int64) (string, error) {
+	if len(realIDs) == 0 {
+		return nil
+	}
+	extra, err := missingPersonNamesOnConn(ctx, c, pids, realIDs)
+	if err != nil {
+		return err
+	}
+	missing, err := missingPersonNamesOnConn(ctx, c, realIDs, pids)
+	if err != nil {
+		return err
+	}
+	out.ExtraRecipients = append(out.ExtraRecipients, extra...)
+	out.MissingRecipients = append(out.MissingRecipients, missing...)
+	return nil
+}
+
+func missingPersonNamesOnConn(ctx context.Context, c *sql.Conn, wanted, present []int64) ([]string, error) {
+	var names []string
+	for _, id := range wanted {
+		if slices.Contains(present, id) {
+			continue
+		}
 		r, err := oneRow(ctx, c, "SELECT nom FROM personne WHERE id=?", id)
-		if err != nil || r == nil {
-			return "", err
+		if err != nil {
+			return nil, err
 		}
-		return rowString(r, "nom"), nil
+		name := ""
+		if r != nil {
+			name = rowString(r, "nom")
+		}
+		names = append(names, name)
 	}
-	if len(realIDs) > 0 {
-		for _, id := range pids {
-			if !slices.Contains(realIDs, id) {
-				n, err := nameOf(id)
-				if err != nil {
-					return err
-				}
-				out.ExtraRecipients = append(out.ExtraRecipients, n)
-			}
-		}
-		for _, id := range realIDs {
-			if !slices.Contains(pids, id) {
-				n, err := nameOf(id)
-				if err != nil {
-					return err
-				}
-				out.MissingRecipients = append(out.MissingRecipients, n)
-			}
-		}
-	}
+	return names, nil
+}
+
+func readOpenCasesOnConn(ctx context.Context, c *sql.Conn, pids []int64, topicID *int64,
+	out *PreflightContextBundle) error {
 	inClause := "NULL"
 	params := []any{}
 	if len(pids) > 0 {
