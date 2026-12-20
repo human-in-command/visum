@@ -74,12 +74,15 @@ type IngestCounts struct {
 type IngestResult struct {
 	Messages        []core.WakeupMessage
 	Counts          IngestCounts
+	Events          EventIngestCounts
+	Reactions       ReactionIngestCounts
 	ChannelsTouched []int64
 	PersonsCreated  int
 	ChannelsCount   int
 	Warnings        []string
 	FailedChannels  []string
 	FailedMails     []string
+	FailedEvents    []string
 }
 
 // channelRefEntry caches the stored id and type of one channel reference during a batch.
@@ -118,6 +121,7 @@ type ingestBatch struct {
 	incomingActive     bool
 	groupActiveDays    int
 	replyLateDays      int
+	meetingChangeDays  int
 	sentRefs           map[string]bool
 	passRefs           map[string]bool
 	initialSections    map[string]bool
@@ -141,6 +145,7 @@ type ingestBatch struct {
 	unattached    map[int64]bool
 	meetingMails  []core.EventDedupCandidate
 	meetingAgenda []core.EventDedupCandidate
+	agendaSeries  map[string]bool
 }
 
 type channelOrigin struct {
@@ -167,6 +172,7 @@ type batchSnapshot struct {
 	unattached     map[int64]bool
 	meetingMails   []core.EventDedupCandidate
 	meetingAgenda  []core.EventDedupCandidate
+	agendaSeries   map[string]bool
 }
 
 func (b *ingestBatch) snapshot() batchSnapshot {
@@ -186,6 +192,7 @@ func (b *ingestBatch) snapshot() batchSnapshot {
 		unattached:     maps.Clone(b.unattached),
 		meetingMails:   cloneDedupCandidates(b.meetingMails),
 		meetingAgenda:  cloneDedupCandidates(b.meetingAgenda),
+		agendaSeries:   maps.Clone(b.agendaSeries),
 	}
 }
 
@@ -201,6 +208,7 @@ func (b *ingestBatch) restore(snap batchSnapshot) {
 	b.unattached = snap.unattached
 	b.meetingMails = snap.meetingMails
 	b.meetingAgenda = snap.meetingAgenda
+	b.agendaSeries = snap.agendaSeries
 }
 
 func cloneDedupCandidates(in []core.EventDedupCandidate) []core.EventDedupCandidate {
@@ -253,16 +261,12 @@ func (d *DB) ingestCollectionOnConn(ctx context.Context, c *sql.Conn,
 	}
 	res := IngestResult{
 		Messages:        []core.WakeupMessage{},
+		Reactions:       ReactionIngestCounts{Closed: []int64{}},
 		ChannelsTouched: []int64{},
 		Warnings:        []string{},
 		FailedChannels:  []string{},
 		FailedMails:     []string{},
-	}
-	if n := len(collection.Events); n > 0 {
-		res.Warnings = append(res.Warnings, fmt.Sprintf("ingest: %d event(s) not handled in this batch", n))
-	}
-	if n := len(collection.Reactions); n > 0 {
-		res.Warnings = append(res.Warnings, fmt.Sprintf("ingest: %d reaction batch(es) not handled in this batch", n))
+		FailedEvents:    []string{},
 	}
 	channelMap, rejectedChannels, err := batch.ingestChannels(ctx, c, collection.Channels, &res)
 	if err != nil {
@@ -270,6 +274,24 @@ func (d *DB) ingestCollectionOnConn(ctx context.Context, c *sql.Conn,
 	}
 	if err := batch.ingestMessages(ctx, c, collection.Messages, channelMap, rejectedChannels, &res); err != nil {
 		return IngestResult{}, err
+	}
+	if err := batch.ingestEvents(ctx, c, collection, &res); err != nil {
+		return IngestResult{}, err
+	}
+	var reacCounts ReactionIngestCounts
+	if rerr := batch.underSavepoint(ctx, c, "reac", func() error {
+		var err error
+		reacCounts, err = batch.ingestReactions(ctx, c, collection)
+		return err
+	}); rerr != nil {
+		if isFatalIngestError(ctx, rerr) {
+			return IngestResult{}, rerr
+		}
+		res.Warnings = append(res.Warnings, batch.tr.T("msg.collecte.reactions_skipped",
+			core.StringParam("erreur", "store error")))
+	} else {
+		res.Reactions = reacCounts
+		res.Messages = filterSettledWakeups(res.Messages, reacCounts.Closed)
 	}
 	if len(collection.ReadStates) > 0 {
 		if rerr := batch.underSavepoint(ctx, c, "lu", func() error {
@@ -308,7 +330,7 @@ func (d *DB) newIngestBatch(ctx context.Context, c *sql.Conn,
 	if err != nil {
 		return nil, err
 	}
-	groupDays, replyDays, err := ingestSettingsOnConn(ctx, c)
+	groupDays, replyDays, meetingDays, err := ingestSettingsOnConn(ctx, c)
 	if err != nil {
 		return nil, err
 	}
@@ -351,6 +373,7 @@ func (d *DB) newIngestBatch(ctx context.Context, c *sql.Conn,
 		incomingActive:     incomingActive,
 		groupActiveDays:    groupDays,
 		replyLateDays:      replyDays,
+		meetingChangeDays:  meetingDays,
 		sentRefs:           sentRefs,
 		passRefs:           passRefs,
 		initialSections:    resolveInitialSections(collection, opts.InitialSections),
@@ -363,6 +386,7 @@ func (d *DB) newIngestBatch(ctx context.Context, c *sql.Conn,
 		channelTitles:      map[int64]string{},
 		attachments:        map[int64]channelAttachment{},
 		unattached:         map[int64]bool{},
+		agendaSeries:       map[string]bool{},
 	}, nil
 }
 
@@ -438,12 +462,12 @@ func incomingWakeupActiveOnConn(ctx context.Context, c *sql.Conn) (bool, error) 
 	return flag == nil || valueText(flag) == "1", nil
 }
 
-func ingestSettingsOnConn(ctx context.Context, c *sql.Conn) (int, int, error) {
+func ingestSettingsOnConn(ctx context.Context, c *sql.Conn) (int, int, int, error) {
 	rows, err := rowMap(ctx, c,
 		"SELECT cle, valeur FROM reglage WHERE substr(cle, 1, ?)=?",
 		len(core.SettingPrefix), core.SettingPrefix)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	raw := make(map[string]string, len(rows))
 	for _, row := range rows {
@@ -458,7 +482,11 @@ func ingestSettingsOnConn(ctx context.Context, c *sql.Conn) (int, int, error) {
 	if err != nil {
 		replyDays = core.FollowUpWorkingDays
 	}
-	return groupDays, replyDays, nil
+	meetingDays, err := core.SettingInt(posed, "meeting_change_days")
+	if err != nil {
+		meetingDays = 7
+	}
+	return groupDays, replyDays, meetingDays, nil
 }
 
 func loadSentRefsOnConn(ctx context.Context, c *sql.Conn) (map[string]bool, error) {
