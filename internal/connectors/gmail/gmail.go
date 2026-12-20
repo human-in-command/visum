@@ -79,13 +79,14 @@ func Open(environment connectors.Environment) (core.ConnectorRead, error) {
 	}, nil
 }
 
-// Capabilities declares what the connector supports. Write and calendar capabilities are added in their respective
-// incremental PRs so DeclarationGaps stays consistent with implemented interfaces.
+// Capabilities declares what the connector supports. Mail write capabilities are added in PR 3 so DeclarationGaps
+// stays consistent with implemented interfaces.
 func (*Connector) Capabilities() core.ConnectorCapabilities {
 	return core.ConnectorCapabilities{
-		Source:  Name,
-		Label:   Label,
-		CanRead: true,
+		Source:         Name,
+		Label:          Label,
+		CanRead:        true,
+		CalendarFilter: true,
 	}
 }
 

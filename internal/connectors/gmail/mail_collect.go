@@ -1,5 +1,6 @@
-// Mail collection pass for Gmail (ported from `collecter` of `assistant/connecteurs/gmail/connecteur.py`): walks
-// pages down to already-seen message IDs, keeps drafts/spam/trash unseen so they can return, and preserves cursor state.
+// Mail and Google Calendar collection pass for Gmail (ported from `collecter` of
+// `assistant/connecteurs/gmail/connecteur.py`): walks mail pages down to already-seen IDs, keeps drafts/spam/trash
+// unseen, collects filtered Google calendars when authorized, and preserves per-section cursors.
 
 package gmail
 
@@ -12,18 +13,24 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
 )
 
 const (
-	defaultMailLimit = 25
-	maxCollectPages  = 4   // max pages per pass
-	maxSeenMails     = 500 // VUS_MAX
+	defaultMailLimit    = 25
+	defaultCalendarDays = 14
+	maxCollectPages     = 4
+	maxSeenMails        = 500
 
-	sectionMails = "mails"
-	cursorSeen   = "mails_vus"
+	sectionMails      = "mails"
+	sectionCalendar   = "agenda"
+	cursorSeen        = "mails_vus"
+	cursorCalendar    = "agenda_vu"
+	cursorLimitsNoted = "limites_signalees" //nolint:misspell // stored cursor key shared with Python
+	limitNoCalendar   = "gmail_sans_agenda"
 )
 
 // Collect runs one collection pass. Teams and notes scopes have nothing to read in Gmail.
@@ -44,11 +51,119 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 	if err != nil {
 		return core.Collection{}, err
 	}
+
+	var firstErr error
+	attempted := 1
 	if err := c.collectMails(ctx, request, owner, &out); err != nil {
-		return core.Collection{}, err
+		if endsPass(ctx, err) {
+			return core.Collection{}, err
+		}
+		firstErr = err
+		out.FailedSections = append(out.FailedSections, sectionMails)
+		out.Warnings = append(out.Warnings, sectionMails+" : "+err.Error())
+	}
+
+	ranCalendar, calErr := c.collectCalendarSection(ctx, request, owner, &out)
+	if ranCalendar {
+		attempted++
+	}
+	if calErr != nil {
+		if endsPass(ctx, calErr) {
+			return core.Collection{}, calErr
+		}
+		if firstErr == nil {
+			firstErr = calErr
+		}
+		out.FailedSections = append(out.FailedSections, sectionCalendar)
+		out.Warnings = append(out.Warnings, c.environment.Translator.T(
+			"msg.gmail_connecteur.calendar_error",
+			core.StringParam("detail", calErr.Error()),
+		))
+	}
+
+	if firstErr != nil && len(out.FailedSections) == attempted {
+		return core.Collection{}, firstErr
 	}
 	slices.SortStableFunc(out.Messages, byReceivedAt)
+	out.FirstPass = len(out.InitialSections) > 0
 	return out, nil
+}
+
+func (c *Connector) collectCalendarSection(
+	ctx context.Context,
+	request core.CollectRequest,
+	owner core.SourceAccount,
+	out *core.Collection,
+) (ran bool, err error) {
+	token, tokErr := c.tokens.Token(ctx)
+	if endsPass(ctx, tokErr) {
+		return true, tokErr
+	}
+	limits, _ := cursor[[]string](request.Cursors, cursorLimitsNoted)
+	if limits == nil {
+		limits = []string{}
+	}
+	if tokErr != nil || !hasCalendarScope(token) {
+		if !slices.Contains(limits, limitNoCalendar) {
+			out.Warnings = append(out.Warnings, c.environment.Translator.M("msg.gmail_connecteur.limits_no_calendar"))
+			limits = append(limits, limitNoCalendar)
+		}
+		if err := setCursor(out.Cursors, cursorLimitsNoted, limits); err != nil {
+			return false, err
+		}
+		return false, nil
+	}
+	if err := setCursor(out.Cursors, cursorLimitsNoted, limits); err != nil {
+		return true, err
+	}
+
+	nowTime := c.passNow(request.Now)
+	days := request.CalendarDays
+	if days <= 0 {
+		days = defaultCalendarDays
+	}
+	window := core.TimeSpan{
+		Start: core.ToUTCISO(nowTime.Add(-24 * time.Hour)),
+		End:   core.ToUTCISO(nowTime.Add(time.Duration(days) * 24 * time.Hour)),
+	}
+	filter := cmp.Or(request.Calendars, "*")
+	events, truncated, warnings, failedCount, totalCals, firstErr := c.collectCalendars(ctx, window, filter, owner.Addresses)
+	if endsPass(ctx, firstErr) {
+		return true, firstErr
+	}
+	if totalCals > 0 && failedCount == totalCals && firstErr != nil {
+		return true, firstErr
+	}
+	for i := range events {
+		events[i].Change = core.EventNew
+	}
+	out.Events = events
+	if !truncated && len(warnings) == 0 {
+		out.CalendarRead = &window
+	}
+	out.Warnings = append(out.Warnings, warnings...)
+	if truncated {
+		out.Warnings = append(out.Warnings, c.environment.Translator.T(
+			"msg.gmail_connecteur.calendar_truncated",
+			core.IntParam("n", int64(len(events))),
+		))
+	}
+	if _, seen := cursor[string](request.Cursors, cursorCalendar); !seen {
+		out.InitialSections = append(out.InitialSections, sectionCalendar)
+	}
+	if err := setCursor(out.Cursors, cursorCalendar, core.ToUTCISO(nowTime)); err != nil {
+		return true, err
+	}
+	return true, nil
+}
+
+func (c *Connector) passNow(rawNow string) time.Time {
+	if rawNow != "" {
+		if parsed, err := core.ParseUTC(rawNow); err == nil {
+			return parsed
+		}
+	}
+	return c.environment.Clock.Now()
 }
 
 func (c *Connector) collectMails(
@@ -84,7 +199,6 @@ func (c *Connector) collectMails(
 	}
 	if initial {
 		out.InitialSections = append(out.InitialSections, sectionMails)
-		out.FirstPass = true
 	}
 	return nil
 }
@@ -98,7 +212,7 @@ func (c *Connector) listNewMailIDs(
 	top := min(max(cmp.Or(mailLimit, defaultMailLimit), 1), maxResultsLimit)
 	seenInPass := map[string]bool{}
 	page := ""
-	for n := 0; n < maxCollectPages; n++ {
+	for range maxCollectPages {
 		params := url.Values{
 			"maxResults": {strconv.Itoa(top)},
 			"q":          {"-in:drafts"},

@@ -376,6 +376,7 @@ func TestReadMailParsingICalAndStaleRefs(t *testing.T) {
 func TestCollectPaginationDiscardedAndPartialErrors(t *testing.T) {
 	ctx := context.Background()
 	tok := stored(time.Hour)
+	tok.Scope = "https://www.googleapis.com/auth/gmail.readonly"
 
 	// CollectNotes and CollectTeams do nothing and touch no network.
 	google := &fakeGoogle{}
