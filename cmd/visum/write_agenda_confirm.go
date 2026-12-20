@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -68,7 +67,7 @@ type confirmCall struct {
 // meetingInvitees are the invitees given again for a meeting, with what the rendering of the meeting needs.
 type meetingInvitees struct {
 	invitees []core.CalendarInvitee
-	names    map[string]string
+	names    map[string]core.MailRecipientDetail
 	domains  []string
 }
 
@@ -207,41 +206,12 @@ func (c *confirmCall) fields(operation string, loc *time.Location) (core.Calenda
 	return core.CalendarFields{}, nil
 }
 
-// ownerAddresses are the addresses of the owner without a call to the account (`adresses_titulaire`): the setting the
-// collection keeps, then the mail identities of the owner.
-func ownerAddresses(native nativeRead) ([]string, error) {
-	ctx := context.Background()
-	set := map[string]bool{}
-	setting, _, err := native.db.Setting(ctx, "adresses_titulaire")
-	if err != nil {
-		return nil, err
-	}
-	for _, address := range strings.Split(strings.ToLower(setting), ",") {
-		if strings.TrimSpace(address) != "" {
-			set[address] = true
-		}
-	}
-	identities, err := native.db.OwnerMailAddressesInDB(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, address := range identities {
-		set[strings.TrimSpace(strings.ToLower(address))] = true
-	}
-	out := make([]string, 0, len(set))
-	for address := range set {
-		out = append(out, address)
-	}
-	slices.Sort(out)
-	return out, nil
-}
-
 // resolveInvitees reads `--invitee` and `--optional` (an address, or a person of the database by id, slug or exact
 // name: the address known for them, never guessed) into the invitees of a meeting (`resoudre_invites`).
 func (c *confirmCall) resolveInvitees() (*meetingInvitees, error) {
 	ctx := context.Background()
 	tr := c.native.rt.tr
-	names := map[string]string{}
+	names := map[string]core.MailRecipientDetail{}
 	lists := map[string][]string{core.InviteeRequired: nil, core.InviteeOptional: nil}
 	for _, source := range [][2]string{{core.InviteeRequired, "invite"}, {core.InviteeOptional, "facultatif"}} { //nolint:misspell // internal dest names
 		role := source[0]
@@ -250,11 +220,11 @@ func (c *confirmCall) resolveInvitees() (*meetingInvitees, error) {
 			if err != nil {
 				return nil, err
 			}
-			names[detail.Address] = detail.Name
+			names[detail.Address] = detail
 			lists[role] = append(lists[role], detail.Address)
 		}
 	}
-	owner, err := ownerAddresses(c.native)
+	owner, err := c.native.db.AgendaOwnerAddresses(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -270,42 +240,7 @@ func (c *confirmCall) resolveInvitees() (*meetingInvitees, error) {
 	return &meetingInvitees{invitees: resolved.Invitees, names: names, domains: core.DomainsOf(owner)}, nil
 }
 
-// meetingValue is what the meeting will send, to be read again (`rendu_reunion`): subject, local hours, the exact
-// participants with their role and whether they are outside the domain of the owner, body, place, Teams link.
+// meetingValue is what the meeting will send, to be read again (`rendu_reunion`).
 func (c *confirmCall) meetingValue(fields core.CalendarFields) core.Value {
-	tr := c.native.rt.tr
-	outside := map[string]bool{}
-	for _, invitee := range core.InviteesOutside(fields.Invitees, c.meeting.domains) {
-		outside[invitee.Address] = true
-	}
-	people := make([]core.Value, len(fields.Invitees))
-	for i, invitee := range fields.Invitees {
-		name := c.meeting.names[invitee.Address]
-		if name == "" {
-			name = invitee.Address
-		}
-		people[i] = objectOf(
-			fld("adresse", core.StringValue(invitee.Address)), //nolint:misspell // internal key, translated at the boundary
-			fld("role", core.StringValue(invitee.Role)),
-			fld("nom", core.StringValue(name)),                            //nolint:misspell // internal key, translated at the boundary
-			fld("hors_domaine", core.BoolValue(outside[invitee.Address])), //nolint:misspell // internal key, translated at the boundary
-		)
-	}
-	schedule := core.NullValue()
-	if fields.Start != nil && fields.End != nil {
-		schedule = core.StringValue(localInstant(*fields.Start, c.native) + " -> " + localInstant(*fields.End, c.native))
-	}
-	teams := tr.T("msg.services_agenda.teams_no")
-	if fields.Teams != nil && *fields.Teams {
-		teams = tr.T("msg.services_agenda.teams_yes")
-	}
-	return objectOf(
-		fld("objet", nullableTextValue(fields.Subject)),        //nolint:misspell // internal key, translated at the boundary
-		fld("horaire_paris", schedule),                         //nolint:misspell // internal key, translated at the boundary
-		fld("participants", core.ListValue(people)),            //nolint:misspell // internal key, translated at the boundary
-		fld("corps", nullableTextValue(fields.Body)),           //nolint:misspell // internal key, translated at the boundary
-		fld("lieu", nullableTextValue(fields.Location)),        //nolint:misspell // internal key, translated at the boundary
-		fld("montre_comme", nullableTextValue(fields.ShownAs)), //nolint:misspell // internal key, translated at the boundary
-		fld("lien_teams", core.StringValue(teams)),             //nolint:misspell // internal key, translated at the boundary
-	)
+	return core.AgendaMeetingRenderValue(fields, c.meeting.names, c.meeting.domains, c.native.rt.loc, c.native.rt.tr)
 }
