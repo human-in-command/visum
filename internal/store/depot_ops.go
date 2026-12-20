@@ -419,7 +419,7 @@ func (d *DB) expireDueMandatesOnConn(ctx context.Context, c *sql.Conn, now strin
 	}
 	for _, id := range due {
 		if err := d.AddStateOnConn(ctx, c, "mandat_etat", id, "expire", "code",
-			"end date reached", 0, now); err != nil {
+			"date de fin atteinte", 0, now); err != nil { //nolint:misspell // stored reason, byte for byte as Python writes it
 			return nil, err
 		}
 	}

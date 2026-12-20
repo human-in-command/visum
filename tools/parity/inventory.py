@@ -84,8 +84,6 @@ DELEGATED_COMMANDS = {
     ("style", "resolve"),
     ("style", "seed"),
     ("style", "validate"),
-    # delivery: resolve is a write
-    ("delivery", "resolve"),
     # repo: complete/qualify are writes
     ("repo", "complete"),
     ("repo", "qualify"),

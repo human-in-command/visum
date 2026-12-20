@@ -637,6 +637,19 @@ def fresh_copy(template, folder):
     return path
 
 
+def apply_seed(path, statements):
+    """Runs the SQL statements of a scenario on a private copy, in one transaction: the state a command line cannot
+    reach. A statement that fails fails the run, so a seed that no longer fits the schema is never silently skipped."""
+    con = _connect(path)
+    try:
+        con.execute("BEGIN")
+        for statement in statements:
+            con.execute(statement)
+        con.execute("COMMIT")
+    finally:
+        con.close()
+
+
 # ---------------------------------------------------------------- reading a fixture (read-only)
 def open_read_only(path):
     """A read-only connection (URI `mode=ro`, portable: `Path.as_uri` writes a Windows path with forward slashes)."""
