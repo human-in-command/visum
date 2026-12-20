@@ -56,6 +56,7 @@ func (r renewer) renew(ctx context.Context, current core.ConnectorToken) (core.C
 		URL:         loginRoot + escapeID(application.tenant) + "/oauth2/v2.0/token",
 		ContentType: "application/x-www-form-urlencoded",
 		ReadOnly:    true,
+		HidePath:    true, // it holds the tenant
 		Body: []byte(url.Values{"grant_type": {"refresh_token"}, "client_id": {application.client},
 			"refresh_token": {current.Refresh}, "scope": {scope}}.Encode()),
 	}

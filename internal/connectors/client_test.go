@@ -127,6 +127,23 @@ func (timeoutError) Error() string   { return "i/o timeout" }
 func (timeoutError) Timeout() bool   { return true }
 func (timeoutError) Temporary() bool { return true }
 
+func TestAHiddenPathIsInNoError(t *testing.T) {
+	for name, answer := range map[string]reply{
+		"a refusal": {status: 403}, "a redirection": {status: 302}, "a limit": {status: 429}, "a failure": {status: 500},
+		"no answer": {err: timeoutError{}}, "an unreadable answer": {status: 200, body: "<html>"},
+	} {
+		for _, method := range []string{http.MethodGet, http.MethodPost} {
+			client, _ := testClient(t, &roundTrips{reply: answer}, RetryPolicy{})
+			request := call(method)
+			request.URL, request.HidePath = "https://api.example.com/organization-1/token", true
+			_, err := client.DoJSON(context.Background(), request, &struct{}{})
+			if err == nil || strings.Contains(err.Error(), "organization-1") || !strings.Contains(err.Error(), "https://api.example.com") {
+				t.Errorf("%s %s: got %v", method, name, err)
+			}
+		}
+	}
+}
+
 func TestReadOnlyCallIsNotAnUncertainWrite(t *testing.T) {
 	client, _ := testClient(t, &roundTrips{reply: reply{status: 500}}, RetryPolicy{})
 	request := call(http.MethodPost)

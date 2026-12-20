@@ -303,7 +303,7 @@ func (v *Vault) MergeApp(ctx context.Context, provider string, values map[string
 		}
 		current[k] = val
 	}
-	if err := v.Write(ctx, provider, "app", current, "settings"); err != nil {
+	if err := v.Write(ctx, provider, "app", current, "reglages"); err != nil {
 		return nil, err
 	}
 	return MaskedKeys(current), nil
@@ -342,14 +342,20 @@ func (v *Vault) TokenLockPath(ctx context.Context, provider string) (string, err
 	if err != nil {
 		return "", fmt.Errorf("find the folder of the %s token lock: %w", provider, err)
 	}
+	return tokenLockPath(base, provider, v.account), nil
+}
+
+// tokenLockPath is the lock file of the token of one provider and account ("" is the default one), next to a database
+// file; "" when the database has no file.
+func tokenLockPath(base, provider, account string) string {
 	if base == "" {
-		return "", nil
+		return ""
 	}
 	name := "jeton-" + provider
-	if v.account != "" {
-		name += "-" + v.account
+	if account != "" {
+		name += "-" + account
 	}
-	return filepath.Join(filepath.Dir(base), name+".lock"), nil
+	return filepath.Join(filepath.Dir(base), name+".lock")
 }
 
 // ReadEnvText reads the content of an old app.env (KEY=VALUE, # comments, quotes stripped), upper-cased

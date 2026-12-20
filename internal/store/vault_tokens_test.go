@@ -7,6 +7,7 @@ package store
 import (
 	"encoding/json"
 	"maps"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -76,6 +77,20 @@ func TestTokenRowOfAnotherShapeIsNeverTrusted(t *testing.T) {
 	} {
 		if token := tokenFromSecret(deserializeSecret(row)); !token.ExpiresAt.IsZero() || !token.Expired(time.Now()) {
 			t.Errorf("%s: the token is not told expired", name)
+		}
+	}
+}
+
+func TestTokenLockFileIsTheOnePythonTakes(t *testing.T) {
+	folder := filepath.Join("data", "visum")
+	base := filepath.Join(folder, "visum.db")
+	for name, c := range map[string]struct{ base, provider, account, want string }{
+		"a database in memory": {"", "m365", "perso", ""},
+		"the default account":  {base, "m365", "", filepath.Join(folder, "jeton-m365.lock")},
+		"a named account":      {base, "gmail", "perso", filepath.Join(folder, "jeton-gmail-perso.lock")},
+	} {
+		if got := tokenLockPath(c.base, c.provider, c.account); got != c.want {
+			t.Errorf("%s: got %q, want %q", name, got, c.want)
 		}
 	}
 }

@@ -49,11 +49,12 @@ type microsoft struct {
 	asked   []sent
 }
 
-// reply is one answer of Microsoft.
+// reply is one answer of Microsoft, or the error of a call that got none.
 type reply struct {
 	status int
 	body   string
 	header http.Header
+	err    error
 }
 
 func (m *microsoft) RoundTrip(request *http.Request) (*http.Response, error) {
@@ -71,6 +72,9 @@ func (m *microsoft) RoundTrip(request *http.Request) (*http.Response, error) {
 		return nil, errors.New("this request is not expected")
 	}
 	given := m.answers[len(m.asked)-1]
+	if given.err != nil {
+		return nil, given.err
+	}
 	return &http.Response{StatusCode: given.status, Header: given.header, Body: io.NopCloser(strings.NewReader(given.body)),
 		Request: request}, nil
 }
@@ -140,7 +144,7 @@ func (a *account) token(t *testing.T) core.ConnectorToken {
 	return token
 }
 
-// failureOf is the connector failure of err, which must show none of the secrets of the tests.
+// failureOf is the connector failure of err, which must show none of the secrets of the tests, nor the organization.
 func failureOf(t *testing.T, err error) *core.ConnectorError {
 	t.Helper()
 	var failure *core.ConnectorError
@@ -158,7 +162,7 @@ func expectNoSecret(t *testing.T, values ...any) {
 		if encoded, err := json.Marshal(value); err == nil {
 			shown += string(encoded)
 		}
-		for _, secret := range []string{firstAccess, firstRefresh, secondAccess, secondRefresh, "Bearer"} {
+		for _, secret := range []string{firstAccess, firstRefresh, secondAccess, secondRefresh, testTenant, testClient, "Bearer"} {
 			if strings.Contains(shown, secret) {
 				t.Errorf("a %T shows a secret", value)
 			}
@@ -336,11 +340,17 @@ func TestRenewalThatFails(t *testing.T) {
 		"refused without a word": {[]reply{answer(http.StatusForbidden, `<html>`)},
 			core.CodeAuthRequired, "HTTP 403", false},
 		"throttled": {[]reply{answer(http.StatusTooManyRequests, ``, "Retry-After", "3600")},
-			core.CodeRateLimited, "", false},
+			core.CodeRateLimited, "https://login.microsoftonline.com", false},
 		"down": {[]reply{answer(http.StatusServiceUnavailable, ``), answer(http.StatusServiceUnavailable, ``),
-			answer(http.StatusServiceUnavailable, ``)}, core.CodeExternal, "", false},
+			answer(http.StatusServiceUnavailable, ``)}, core.CodeExternal, "https://login.microsoftonline.com", false},
+		"out of reach": {[]reply{{err: errors.New("no route to " + tokenURL)}},
+			core.CodeExternal, "https://login.microsoftonline.com", false},
+		"redirected": {[]reply{answer(http.StatusFound, ``, "Location", tokenURL)},
+			core.CodeExternal, "https://login.microsoftonline.com", false},
+		"an answer that is not JSON": {[]reply{answer(http.StatusOK, `<html>`)},
+			core.CodeExternal, "https://login.microsoftonline.com", false},
 		"an answer without a token": {[]reply{answer(http.StatusOK, `{"token_type":"Bearer"}`)},
-			core.CodeExternal, "", false},
+			core.CodeExternal, "https://login.microsoftonline.com", false},
 	} {
 		worn := stored(-time.Hour)
 		provider := &microsoft{answers: c.answers}
