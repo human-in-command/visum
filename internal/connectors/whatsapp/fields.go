@@ -5,6 +5,7 @@ package whatsapp
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -69,9 +70,10 @@ func boolField(v any) bool {
 	}
 }
 
+// intField reads a pagination counter; a value outside 32 bits is no usable counter and reads as absent.
 func intField(v any) *int {
 	n := int64Field(v)
-	if n == nil {
+	if n == nil || *n < math.MinInt32 || *n > math.MaxInt32 {
 		return nil
 	}
 	val := int(*n)
