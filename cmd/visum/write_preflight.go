@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -78,14 +79,26 @@ func preflightConfirmVerb(native nativeRead, v *leafValues, internal string, wan
 	}
 	mode, modeOK := core.ParsePreflightMode(facts.Mode)
 	stored, alerts, contextOK := core.ParseConfirmContext(facts.Context)
+	var source messageSource
+	if facts.Action == core.PreflightActionMessage {
+		if source, err = resolveMessageSource(ctx, native, facts); err != nil {
+			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		}
+	}
 	if !core.ConfirmsNatively(core.ConfirmFacts{Action: facts.Action, MailOperation: facts.MailOperation,
 		ChannelType: facts.ChannelType, Text: v.text("texte"), Seen: v.text("vu"), FromFile: v.text("fichier") != "",
-		Readable: modeOK && contextOK}) {
+		Readable: modeOK && contextOK, SourceNative: source.Native, MailOptions: v.text("objet") != "" || len(v.all("joindre")) > 0,
+		Images: len(v.all("inline")) > 0 || hasStoredImages(facts.Attachments)}) {
 		return handToPython(native, v, stdout, stderr)
 	}
 	mandate, err := native.db.ActiveCommitmentMandate(ctx, mode.CommitmentMandateID)
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	if facts.Action == core.PreflightActionMessage {
+		run := messageRun{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr,
+			facts: facts, mode: mode, context: stored, alerts: alerts, source: source, mandate: mandate}
+		return run.confirm()
 	}
 	now := nowISO(native)
 	tr := native.rt.tr
@@ -156,4 +169,10 @@ func preflightCancelVerb(native nativeRead, v *leafValues, internal string, want
 		fld("etat", core.StringValue(core.PreflightStateCancelled)), //nolint:misspell // internal key, translated at the boundary
 	)
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+}
+
+// hasStoredImages says whether a pre-flight holds sealed images or files: anything that is not an empty list.
+func hasStoredImages(stored string) bool {
+	trimmed := strings.TrimSpace(stored)
+	return trimmed != "" && trimmed != "[]" && trimmed != "null"
 }

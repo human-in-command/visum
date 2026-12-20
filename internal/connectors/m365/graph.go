@@ -13,7 +13,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"sync/atomic"
+	"sync"
 
 	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/core"
@@ -32,25 +32,49 @@ const insufficientPrivileges = "InsufficientPrivileges"
 
 // graphClient sends the reads of one account.
 type graphClient struct {
-	http   *connectors.Client
-	tokens *connectors.TokenKeeper
-	tr     *core.Translator
-	// throttled says that Graph answered a 429 to this pass, even to a read that was then sent again: the optional
-	// reads of the pass stop there.
-	throttled *atomic.Bool
+	http     *connectors.Client
+	tokens   *connectors.TokenKeeper
+	tr       *core.Translator
+	throttle *throttle
+}
+
+// throttle is what Graph said of its limits during a pass, even to a read that was then sent again: the optional reads of
+// the pass stop there.
+type throttle struct {
+	mu   sync.Mutex
+	seen bool
+}
+
+func (t *throttle) note() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.seen = true
+}
+
+func (t *throttle) forget() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.seen = false
+}
+
+// limited says whether Graph answered a 429.
+func (t *throttle) limited() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.seen
 }
 
 // throttleWatch notes the 429 of Graph on its way to the client, which hides a short one.
 type throttleWatch struct {
-	next http.RoundTripper
-	seen *atomic.Bool
+	next     http.RoundTripper
+	throttle *throttle
 }
 
 // RoundTrip implements http.RoundTripper.
 func (w throttleWatch) RoundTrip(request *http.Request) (*http.Response, error) {
 	response, err := w.next.RoundTrip(request)
 	if err == nil && response.StatusCode == http.StatusTooManyRequests && strings.EqualFold(request.URL.Host, graphHost) {
-		w.seen.Store(true)
+		w.throttle.note()
 	}
 	return response, err
 }
@@ -87,19 +111,15 @@ func (g *graphClient) getUpTo(ctx context.Context, address string, header http.H
 }
 
 // getBytes reads a content that is not JSON (`…/$value`), maxBytes at most.
-func (g *graphClient) getBytes(ctx context.Context, address string, maxBytes int64) ([]byte, error) {
+func (g *graphClient) getBytes(ctx context.Context, address string, maxBytes int64) (*connectors.Response, error) {
 	request, err := g.read(address, nil)
 	if err != nil {
 		return nil, err
 	}
 	request.MaxBytes = maxBytes
-	response, err := g.send(ctx, request, func(authorized connectors.Request) (*connectors.Response, error) {
+	return g.send(ctx, request, func(authorized connectors.Request) (*connectors.Response, error) {
 		return g.http.Do(ctx, authorized)
 	})
-	if err != nil {
-		return nil, err
-	}
-	return response.Body, nil
 }
 
 // send runs a read with the token of the owner, renewed once when Graph refuses it.

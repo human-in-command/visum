@@ -20,7 +20,9 @@ const agendaTextPrefix = "agenda:"
 var rereadChannelTypes = []string{"chat_1a1", "chat_groupe", ChannelMail}
 
 // ConfirmFacts is what is known of a confirmation before anyone answers it. ChannelType is "" when the channel is not
-// in the database. Readable says the stored mode and context could be read.
+// in the database. Readable says the stored mode and context could be read. SourceNative says the connector of the
+// channel is one Go answers for, with the account it is read through. Images says the call, or the pre-flight, carries
+// images; MailOptions that the call carries a subject or an attachment.
 type ConfirmFacts struct {
 	Action        string
 	MailOperation string
@@ -29,13 +31,28 @@ type ConfirmFacts struct {
 	Seen          string
 	FromFile      bool
 	Readable      bool
+	SourceNative  bool
+	Images        bool
+	MailOptions   bool
 }
 
-// ConfirmsNatively says whether the confirmation is answered natively (`true`) or by Python. Native: a calendar
-// pre-flight, no mail operation, no file to read, texts the database holds as they are, a channel nobody reads again.
+// ConfirmsNatively says whether the confirmation is answered natively (`true`) or by Python. It is decided from the
+// stored facts, before anything is written or printed: a check that is not ported is never skipped. Native: a calendar
+// pre-flight on a channel nobody reads again, or a message on a one-to-one chat whose source Go reads, with no image and
+// no file; in both, no mail operation and texts the database holds as they are.
 func ConfirmsNatively(f ConfirmFacts) bool {
-	return f.Action == PreflightActionAgenda && f.MailOperation == "" && !f.FromFile && f.Readable &&
-		!containsString(rereadChannelTypes, f.ChannelType) && storable(f.Text) && storable(f.Seen)
+	if f.MailOperation != "" || f.FromFile || !f.Readable || !storable(f.Text) || !storable(f.Seen) {
+		return false
+	}
+	switch f.Action {
+	case PreflightActionAgenda:
+		return !containsString(rereadChannelTypes, f.ChannelType)
+	case PreflightActionMessage:
+		return f.ChannelType == ChannelTypeChat1a1 && f.SourceNative && !f.Images && !f.MailOptions &&
+			!strings.Contains(strings.ToLower(f.Text), "[image:") && DisclaimerCertain(f.Text)
+	default:
+		return false
+	}
 }
 
 // storable says whether a text goes to the database as it is: valid UTF-8, no NUL.
@@ -46,6 +63,8 @@ func storable(text string) bool { return utf8.ValidString(text) && !strings.Cont
 type PreflightModeFacts struct {
 	Send                string
 	CommitmentMandateID *int64
+	Mark                string // "marquee" or "ninja"; "" when the mode says none
+	MarkText            string // the text of the mark; "" when the mode says none
 }
 
 // ParsePreflightMode reads the stored mode. An empty or null mode is no mode. It is false when the mode is not what
@@ -69,6 +88,16 @@ func ParsePreflightMode(stored string) (PreflightModeFacts, bool) {
 		if send.Kind == ValueString {
 			facts.Send = send.Text
 		} else if send.Kind != ValueNull {
+			return facts, false
+		}
+	}
+	for key, target := range map[string]*string{"marque": &facts.Mark, "texte_marque": &facts.MarkText} {
+		field, present := value.Object.Get(key)
+		switch {
+		case !present || field.Kind == ValueNull:
+		case field.Kind == ValueString:
+			*target = field.Text
+		default:
 			return facts, false
 		}
 	}

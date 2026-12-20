@@ -190,14 +190,14 @@ func TestCollectionFreshnessReport(t *testing.T) {
 		{Connector: "zeta", FinishedAt: &fresh},
 		{Connector: "src1", FinishedAt: &staleAt},
 		{Connector: "mu"},
-	}, "2026-10-20T10:00:00Z", loc, 60)
+	}, "2026-10-20T10:00:00Z", loc, 60, testTranslator(t))
 	if report == nil || len(report.Sources) != 2 {
 		t.Fatalf("stale and never-finished: %+v", report)
 	}
 	if !strings.Contains(report.Warning, "src1") || !strings.Contains(report.Warning, "mu") {
 		t.Fatalf("the warning names the sources: %q", report.Warning)
 	}
-	if got := EvaluateCollectionFreshness([]CollectionPass{{Connector: "zeta", FinishedAt: &fresh}}, "2026-10-20T10:00:00Z", loc, 60); got != nil {
+	if got := EvaluateCollectionFreshness([]CollectionPass{{Connector: "zeta", FinishedAt: &fresh}}, "2026-10-20T10:00:00Z", loc, 60, testTranslator(t)); got != nil {
 		t.Fatalf("fresh is silent: %+v", got)
 	}
 	start, err := RecentWindowStart("2026-10-20T10:00:00Z", 7)

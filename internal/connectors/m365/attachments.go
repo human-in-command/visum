@@ -1,4 +1,4 @@
-// The content of an attachment of a mail, in memory (ported from `telecharger_piece_detail` of
+// The content of a file, in memory: those of a mail here (ported from `telecharger_piece_detail` of
 // `assistant/connecteurs/m365/connecteur.py`): a file as it is, an attached mail as an `.eml` with its text. A link to a
 // hosted file and any other attached item are refused, each with its own words.
 
@@ -37,8 +37,19 @@ type graphFile struct {
 	} `json:"item"`
 }
 
-// ReadAttachment reads one attachment of a mail.
+// ReadAttachment reads one file of a mail, of a chat or of a team channel: the channel says which (`voie_piece`).
 func (c *Connector) ReadAttachment(ctx context.Context, query core.AttachmentQuery) (core.AttachmentContent, error) {
+	limit := int64(maxFileBytes)
+	if query.MaxBytes > 0 {
+		limit = query.MaxBytes
+	}
+	if query.ChannelType == core.ChannelMail || query.ChannelType == "" && query.ChannelRef == "" {
+		return c.readMailFile(ctx, query, limit)
+	}
+	return c.readChatFile(ctx, query, limit)
+}
+
+func (c *Connector) readMailFile(ctx context.Context, query core.AttachmentQuery, limit int64) (core.AttachmentContent, error) {
 	path, err := c.mailPath(query.MessageRef)
 	if err != nil {
 		return core.AttachmentContent{}, err
@@ -47,10 +58,6 @@ func (c *Connector) ReadAttachment(ctx context.Context, query core.AttachmentQue
 		return core.AttachmentContent{}, c.refusedAttachment(graphFile{})
 	}
 	path += "/attachments/" + escapeID(query.FileID)
-	limit := int64(maxFileBytes)
-	if query.MaxBytes > 0 {
-		limit = query.MaxBytes
-	}
 	var file graphFile
 	// The content comes in base64, a third longer than the file, with the fields around it.
 	if err := c.graph.getUpTo(ctx, path, nil, limit+limit/2+1<<20, &file); err != nil {
@@ -81,7 +88,7 @@ func (c *Connector) ReadAttachment(ctx context.Context, query core.AttachmentQue
 	if !strings.HasSuffix(strings.ToLower(name), mailSuffix) {
 		name += mailSuffix
 	}
-	return core.AttachmentContent{Name: name, Type: typeRawMail, Content: raw, Mail: attachedMail(raw)}, nil
+	return core.AttachmentContent{Name: name, Type: typeRawMail, Content: raw.Body, Mail: attachedMail(raw.Body)}, nil
 }
 
 func (f graphFile) holdsMail() bool {

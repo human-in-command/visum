@@ -92,7 +92,8 @@ func TestMayAwaitAgreement(t *testing.T) {
 		{PreflightActionMail, SendProposal, MailForward, true},
 		{PreflightActionMail, SendProposal, "", false},
 		{PreflightActionMessage, SendNever, "", false},
-		{PreflightActionMessage, "", "", false},
+		{PreflightActionMessage, "", "", true}, // Python only refuses the mode never
+		{PreflightActionMessage, "unknown", "", true},
 		{PreflightActionMail, SendNever, MailReply, false},
 		{PreflightActionReaction, SendProposal, "", false},
 		{PreflightActionAgenda, SendAuto, "", false},

@@ -265,6 +265,9 @@ type ToneCheck struct {
 	Features      []string
 	Contributions []ToneContribution
 	SampleSize    int
+	// NoText says the draft had nothing to measure. Python then writes a score of 0.0; with a text and no feature that
+	// weighs, it writes the whole number 0 (`ToneCheckValue`).
+	NoText bool
 }
 
 // roundDecimals rounds the way Python's `round` does: the nearest decimal of the exact value.
@@ -299,6 +302,7 @@ func EvaluateTone(text, channelType string, history []string, styles []ToneStyle
 	check := ToneCheck{Threshold: roundDecimals(threshold, 3), Features: []string{},
 		Contributions: []ToneContribution{}, SampleSize: ref.SampleSize}
 	if traits.Length == 0 {
+		check.NoText = true
 		return check
 	}
 	raw := []ToneContribution{}

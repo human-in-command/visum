@@ -283,6 +283,16 @@ func (obj *OrderedObject) Set(key string, value Value) {
 	obj.fields = append(obj.fields, Field{Key: key, Value: value.Clone()})
 }
 
+// Delete removes a key, as a dict's `pop(key, None)` does.
+func (obj *OrderedObject) Delete(key string) {
+	for i := range obj.fields {
+		if obj.fields[i].Key == key {
+			obj.fields = append(obj.fields[:i], obj.fields[i+1:]...)
+			return
+		}
+	}
+}
+
 // Clone is a deep copy.
 func (obj OrderedObject) Clone() OrderedObject {
 	out := OrderedObject{fields: make([]Field, len(obj.fields))}

@@ -97,21 +97,21 @@ func TestAFirstPageThatFailsIsAFailure(t *testing.T) {
 		}
 		return 0
 	}}
-	_, err := box.open(t).Collect(context.Background(), core.CollectRequest{})
+	_, err := box.open(t).Collect(context.Background(), core.CollectRequest{Scope: core.CollectWithoutTeams})
 	if failure := failureOf(t, err); failure.Code != core.CodeExternal || failure.Status != http.StatusServiceUnavailable {
 		t.Errorf("%s %d", failure.Code, failure.Status)
 	}
 }
 
 func TestAScopeWithoutMailsReadsNone(t *testing.T) {
-	stored := cursorsOf(t, `{"mails_vus":["m1"],"chats":null}`)
+	stored := cursorsOf(t, `{"mails_vus":["m1"],"agenda":null}`) //nolint:misspell // stored name, shared with Python
 	for _, scope := range []core.CollectScope{core.CollectNotes, core.CollectTeams} {
 		read, err := (&mailbox{mails: mailNumbers(0, 3)}).open(t).Collect(context.Background(),
 			core.CollectRequest{Cursors: stored, Scope: scope})
 		if err != nil || len(read.Messages) != 0 || string(read.Cursors[cursorSeen]) != `["m1"]` {
 			t.Errorf("%s: %d messages, %v", scope, len(read.Messages), err)
 		}
-		if _, kept := read.Cursors["chats"]; kept {
+		if _, kept := read.Cursors["agenda"]; kept {
 			t.Errorf("%s: an empty cursor is kept: its section would not start again", scope)
 		}
 	}
@@ -126,7 +126,8 @@ func TestOnlyTheSentItemsMakeAMailOfTheOwner(t *testing.T) {
 	box := &mailbox{mails: []testMail{sent, forged, copied, draft, mailIn(5, "SENT"), mailIn(6, "JUNK"), mailIn(7, "TRASH"),
 		mailIn(8, "deep"), mailNumber(9)}, children: map[string][]string{"TRASH": {"under"}, "under": {"deep"}}}
 	opened := box.open(t)
-	read, err := opened.Collect(context.Background(), core.CollectRequest{Cursors: cursorsOf(t, `{"mails_vus":[]}`)})
+	read, err := opened.Collect(context.Background(), core.CollectRequest{Cursors: cursorsOf(t, `{"mails_vus":[]}`),
+		Scope: core.CollectWithoutTeams})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +279,8 @@ func TestTheSearchesInJunkAreBounded(t *testing.T) {
 	}}
 	opened := box.open(t)
 	for _, searches := range []int{0, maxJunkSearches} {
-		read, err := opened.Collect(context.Background(), core.CollectRequest{Cursors: cursors, MailLimit: 2})
+		read, err := opened.Collect(context.Background(), core.CollectRequest{Cursors: cursors, MailLimit: 2,
+			Scope: core.CollectWithoutTeams})
 		if err != nil || box.searches != searches {
 			t.Errorf("%d searches, want %d: %v", box.searches, searches, err)
 		}
@@ -291,7 +293,7 @@ func TestTheJunkMemoryIsTheOneOfPython(t *testing.T) {
 		`"m":["\u003cm@example.com\u003e","2026-11-02T00:04:00Z"]}`
 	cursors := core.ConnectorCursors{cursorJunk: []byte(row)}
 	memory, stored := cursor[junkMemory](cursors, cursorJunk)
-	if !stored || !slices.Equal(memory.refs, []string{"z", "a", "m"}) || memory.mails["z"].internetID != "<z@example.com>" {
+	if !stored || !slices.Equal(memory.refs, []string{"z", "a", "m"}) || memory.values["z"].internetID != "<z@example.com>" {
 		t.Fatalf("got %+v", memory)
 	}
 	if err := setCursor(cursors, cursorJunk, &memory); err != nil || string(cursors[cursorJunk]) != row {
@@ -310,7 +312,7 @@ func TestACollectedInvitationNamesItsEvent(t *testing.T) {
 	provider := &microsoft{answers: []reply{answer(http.StatusOK, `{"id":"owner-1"}`), folder, answer(http.StatusNotFound, ``),
 		answer(http.StatusNotFound, ``), answer(http.StatusOK, invitation), answer(http.StatusOK, `{"id":"event-1","iCalUId":"uid-1"}`),
 		answer(http.StatusForbidden, ``)}}
-	read, err := openAccount(t, provider, &token, nil).Collect(context.Background(), core.CollectRequest{})
+	read, err := openAccount(t, provider, &token, nil).Collect(context.Background(), core.CollectRequest{Scope: core.CollectWithoutTeams})
 	if err != nil || len(read.Messages) != 1 {
 		t.Fatalf("%d messages, %v", len(read.Messages), err)
 	}
@@ -322,7 +324,7 @@ func TestACollectedInvitationNamesItsEvent(t *testing.T) {
 
 	// An owner who has to sign in again ends the pass: it is not a detail of one mail.
 	provider = &microsoft{answers: []reply{answer(http.StatusOK, `{"id":"owner-1"}`), folder, none, answer(http.StatusUnauthorized, ``)}}
-	_, err = openAccount(t, provider, &token, nil).Collect(context.Background(), core.CollectRequest{})
+	_, err = openAccount(t, provider, &token, nil).Collect(context.Background(), core.CollectRequest{Scope: core.CollectWithoutTeams})
 	if failure := failureOf(t, err); failure.Code != core.CodeAuthRequired {
 		t.Errorf("code %s", failure.Code)
 	}
@@ -332,16 +334,16 @@ func TestAShort429IsNoted(t *testing.T) {
 	token := stored(time.Hour)
 	provider := &microsoft{answers: []reply{answer(http.StatusTooManyRequests, ``, "Retry-After", "1"), answer(http.StatusOK, `{"id":"owner-1"}`)}}
 	opened := openAccount(t, provider, &token, nil)
-	if opened.graph.throttled.Load() {
+	if opened.graph.throttle.limited() {
 		t.Error("nothing was asked yet")
 	}
-	if _, err := opened.Owner(context.Background()); err != nil || !opened.graph.throttled.Load() {
-		t.Errorf("throttled=%t %v", opened.graph.throttled.Load(), err)
+	if _, err := opened.Owner(context.Background()); err != nil || !opened.graph.throttle.limited() {
+		t.Errorf("throttled=%t %v", opened.graph.throttle.limited(), err)
 	}
 	worn := stored(-time.Hour)
 	provider = &microsoft{answers: []reply{answer(http.StatusTooManyRequests, ``, "Retry-After", "3600")}}
 	opened = openAccount(t, provider, &worn, application())
-	if _, err := opened.Owner(context.Background()); err == nil || opened.graph.throttled.Load() {
+	if _, err := opened.Owner(context.Background()); err == nil || opened.graph.throttle.limited() {
 		t.Error("a 429 of the sign-in is told one of Graph")
 	}
 }

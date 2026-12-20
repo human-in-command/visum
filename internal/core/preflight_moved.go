@@ -219,15 +219,22 @@ type MovedOutcome struct {
 func EvaluateMoved(check MovedCheck, loc *time.Location, tr *Translator) MovedOutcome {
 	outcome := MovedOutcome{Decision: DecideMoved(check), Refusals: []Refusal{}}
 	others, owner := ShowMessages(check.NewMessages, loc, tr), ShowMessages(check.OwnerMessages, loc, tr)
-	refuse := func(code, rule, reason string) {
-		outcome.Refusals = append(outcome.Refusals, Refusal{Code: code, Rule: tr.T("msg.services_preflight." + rule), Reason: reason})
+	refuse := func(code, rule, reason string, shown []ShownMessage) {
+		refusal := Refusal{Code: code, RuleFirst: true, Rule: tr.T("msg.services_preflight." + rule), Reason: reason}
+		if shown != nil {
+			refusal.Messages = make([]string, len(shown))
+			for i, m := range shown {
+				refusal.Messages[i] = m.Ref
+			}
+		}
+		outcome.Refusals = append(outcome.Refusals, refusal)
 	}
 	reread := check.Reread == RereadDone || check.Reread == RereadNotNeeded || (check.Reread == RereadFailed && !check.Automatic)
 	switch {
 	case len(check.OwnerReplies) > 0:
 		owner = ShowMessages(check.OwnerReplies, loc, tr)
 		outcome.Decision = MovedProposal
-		refuse(CodeOwnerWroteConversation, "rule_owner_wrote", shownText("preflight.titulaire_a_repondu_auto", owner, tr))
+		refuse(CodeOwnerWroteConversation, "rule_owner_wrote", shownText("preflight.titulaire_a_repondu_auto", owner, tr), owner)
 	case !reread:
 		detail := check.RereadDetail
 		if detail == "" {
@@ -235,17 +242,17 @@ func EvaluateMoved(check MovedCheck, loc *time.Location, tr *Translator) MovedOu
 		}
 		outcome.Decision = MovedProposal
 		refuse(CodeConversationNotReread, "rule_not_reread",
-			tr.T("msg.services_preflight.reread_auto_refused", StringParam("detail", detail)))
+			tr.T("msg.services_preflight.reread_auto_refused", StringParam("detail", detail)), nil)
 	case outcome.Decision == MovedNewPreflight:
 		key := "preflight.titulaire_a_ecrit"
 		if check.AutoMode {
 			key = "preflight.titulaire_a_ecrit_auto"
 		}
-		refuse(CodeOwnerWroteConversation, "rule_owner_wrote", shownText(key, owner, tr))
+		refuse(CodeOwnerWroteConversation, "rule_owner_wrote", shownText(key, owner, tr), owner)
 	case outcome.Decision == MovedShow:
-		refuse(CodeConversationMoved, "rule_moved", shownText("preflight.bouge_nouveaux", others, tr))
+		refuse(CodeConversationMoved, "rule_moved", shownText("preflight.bouge_nouveaux", others, tr), others)
 	case outcome.Decision == MovedReconfirm:
-		refuse(CodeConversationMoved, "rule_moved", tr.T("preflight.bouge_reconfirmer"))
+		refuse(CodeConversationMoved, "rule_moved", tr.T("preflight.bouge_reconfirmer"), nil)
 	}
 	outcome.Shown = append(others, owner...)
 	return outcome

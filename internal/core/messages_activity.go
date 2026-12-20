@@ -7,7 +7,6 @@
 package core
 
 import (
-	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -319,7 +318,8 @@ type FreshnessReport struct {
 // EvaluateCollectionFreshness warns when the latest finished pass of a source is older than the
 // threshold; a source that never finished is stale too. Fresh sources and no passes answer nil. This
 // never blocks anything: it only reports.
-func EvaluateCollectionFreshness(passes []CollectionPass, nowISO string, loc *time.Location, thresholdMinutes int) *FreshnessReport {
+func EvaluateCollectionFreshness(passes []CollectionPass, nowISO string, loc *time.Location, thresholdMinutes int,
+	tr *Translator) *FreshnessReport {
 	if len(passes) == 0 || thresholdMinutes <= 0 {
 		return nil
 	}
@@ -355,14 +355,16 @@ func EvaluateCollectionFreshness(passes []CollectionPass, nowISO string, loc *ti
 	details := []string{}
 	for _, source := range stale {
 		if source.AgeMinutes == nil {
-			details = append(details, fmt.Sprintf("%s never finished collecting", source.Connector))
+			details = append(details, tr.T("msg.activite.source_never_finished", StringParam("source", source.Connector)))
 		} else {
-			details = append(details, fmt.Sprintf("%s last finished %s (%d min ago)", source.Connector, *source.LastFinishedAt, *source.AgeMinutes))
+			details = append(details, tr.T("msg.activite.source_stale", StringParam("source", source.Connector),
+				IntParam("age", *source.AgeMinutes), StringParam("quand", *source.LastFinishedAt)))
 		}
 	}
 	return &FreshnessReport{
 		ThresholdMinutes: thresholdMinutes,
 		Sources:          stale,
-		Warning:          fmt.Sprintf("collection looks stale (threshold %d min): %s", thresholdMinutes, strings.Join(details, "; ")),
+		Warning: tr.M("msg.activite.collection_stale", StringParam("sources", strings.Join(details, ", ")),
+			IntParam("seuil", int64(thresholdMinutes))),
 	}
 }

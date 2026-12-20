@@ -202,7 +202,7 @@ func (c *collectCall) readsChats(account core.Compte) bool {
 // environment is what an adapter is opened with; openConnector gives it the vault of its account.
 func (c *collectCall) environment() connectors.Environment {
 	return connectors.Environment{Config: c.native.conf, Clock: collectClock{},
-		Translator: c.native.rt.tr}
+		Translator: c.native.rt.tr, Transport: processTransport()}
 }
 
 // collectClock is the real clock of the adapters.
