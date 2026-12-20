@@ -65,8 +65,9 @@ func messageModeValue(mode *core.SendMode) core.Value {
 	)
 }
 
-// messageShowValue is the answer of `message show` (`message_voir` without --fresh).
-func messageShowValue(result store.MessageShowResult, native nativeRead) core.Value {
+// messageShowValue is the answer of `message show` (`message_voir`): the local view, and the
+// `frais` object of the `--fresh` reread when the caller read one (nil otherwise).
+func messageShowValue(result store.MessageShowResult, frais *core.Value, native nativeRead) core.Value {
 	obj := messageSummaryObject(result.MessageSummaryLine, true)
 	if result.FollowRule != nil {
 		obj.Set("regle_suivi", followLineValue(*result.FollowRule)) //nolint:misspell // internal key, translated at the boundary
@@ -128,6 +129,9 @@ func messageShowValue(result store.MessageShowResult, native nativeRead) core.Va
 	}
 	obj.Set("reactions", core.ListValue(reactions))
 	obj.Set("discussion", recentConversationValue(result.RecentConversation, native)) //nolint:misspell // internal key, translated at the boundary
+	if frais != nil {
+		obj.Set("frais", frais.Clone()) //nolint:misspell // internal key, translated at the boundary
+	}
 	return core.ObjectValue(obj)
 }
 
