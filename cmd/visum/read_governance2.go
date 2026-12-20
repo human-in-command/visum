@@ -1,7 +1,8 @@
 // The native read-only governance commands, middle part (issue #401): the automatic-send switch,
 // the adoption phase and pre-flights. The switch and phase writes are native since #408
-// (write_settings.go); `preflight cancel` and the calendar `preflight confirm` are native (write_preflight.go),
-// `preflight open` stays with Python.
+// (write_settings.go); `preflight cancel` and `preflight confirm` are native (write_preflight*.go),
+// and `preflight open` answers core + chat natively (write_preflight_open*.go), delegating mail and
+// calendar actions to Python until their openers are ported.
 package main
 
 import (
@@ -107,7 +108,7 @@ func preflightGroupDecl() groupDecl {
 			}},
 			native: preflightListVerb,
 		},
-		"open": {internal: "preflight ouvrir"}, //nolint:misspell // internal command name, shared with Python
+		"open": preflightOpenDecl(),
 		"show": {
 			internal: "preflight voir", //nolint:misspell // internal command name, shared with Python
 			decl:     commandDecl{positionals: []posDecl{{name: "reference", required: true}}},
