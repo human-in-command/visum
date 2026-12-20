@@ -1,0 +1,50 @@
+// Opening the connector of one account from a command. It is the only place of cmd/visum that knows which adapters are
+// ported to Go; a command that needs a connector asks for it here and decides itself what it does of a refusal.
+
+package main
+
+import (
+	"errors"
+
+	"github.com/human-in-command/visum/internal/connectors"
+	"github.com/human-in-command/visum/internal/connectors/demo"
+	"github.com/human-in-command/visum/internal/connectors/gmessages"
+	"github.com/human-in-command/visum/internal/connectors/imap"
+	"github.com/human-in-command/visum/internal/connectors/smsgateway"
+	"github.com/human-in-command/visum/internal/connectors/whatsapp"
+	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/store"
+)
+
+// newConnectorRegistry registers every adapter ported to Go. A connector missing from it is handed to Python by its
+// caller, never opened here: `Registry.Names` tells which ones are ported. m365 is absent on purpose, its reads are not
+// all ported yet. A trial database (`trial`) locks the registry on the demo connector: it never reaches a real account,
+// and no caller can forget it.
+func newConnectorRegistry(tr *core.Translator, trial bool) (*connectors.Registry, error) {
+	registry := connectors.NewRegistry()
+	for _, register := range []func(*connectors.Registry, *core.Translator) error{
+		demo.Register, gmessages.Register, imap.Register, smsgateway.Register, whatsapp.Register,
+	} {
+		if err := register(registry, tr); err != nil {
+			return nil, err
+		}
+	}
+	if trial {
+		if err := registry.Lock(demo.Name, tr); err != nil {
+			return nil, err
+		}
+	}
+	return registry, nil
+}
+
+// openConnector opens the connector `name` for env.Account. The vault of that account is its secrets and its tokens:
+// whatever the caller put in env.Secrets or env.Tokens is replaced. The caller gives the rest of the environment
+// (configuration, clock, transport, translator). It makes no network call.
+func openConnector(db *store.DB, registry *connectors.Registry, name string, env connectors.Environment) (core.ConnectorRead, error) {
+	if db == nil || registry == nil {
+		return nil, errors.New("openConnector needs a database and a registry")
+	}
+	vault := store.NewVault(db, env.Account)
+	env.Secrets, env.Tokens = vault, vault
+	return registry.Open(name, env)
+}
