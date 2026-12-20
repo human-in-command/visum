@@ -1,0 +1,152 @@
+[
+  {
+    "method": "POST",
+    "url": "https://graph.microsoft.com/v1.0/me/messages",
+    "request_json": {
+      "toRecipients": [
+        {
+          "emailAddress": {
+            "address": "alex@example.com"
+          }
+        }
+      ],
+      "ccRecipients": [],
+      "bccRecipients": [
+        {
+          "emailAddress": {
+            "address": "robin@example.com"
+          }
+        }
+      ],
+      "subject": "Plan",
+      "body": {
+        "contentType": "HTML",
+        "content": "<p>Plan</p>"
+      }
+    },
+    "status": 201,
+    "json": {
+      "id": "draft-1="
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://graph.microsoft.com/v1.0/me/messages/draft-1%3D/attachments",
+    "request_json": {
+      "@odata.type": "#microsoft.graph.fileAttachment",
+      "name": "plan.txt",
+      "contentType": "application/octet-stream",
+      "contentBytes": "aGVsbG8="
+    },
+    "status": 201,
+    "json": {
+      "id": "a-1"
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://graph.microsoft.com/v1.0/me/messages/draft-1%3D/attachments",
+    "request_json": {
+      "@odata.type": "#microsoft.graph.fileAttachment",
+      "name": "logo.png",
+      "contentType": "image/png",
+      "contentBytes": "aGVsbG8=",
+      "isInline": true,
+      "contentId": "logo@visum"
+    },
+    "status": 201,
+    "json": {
+      "id": "a-2"
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://graph.microsoft.com/v1.0/me/messages/draft-1%3D/attachments/createUploadSession",
+    "request_json": {
+      "AttachmentItem": {
+        "attachmentType": "file",
+        "name": "film.bin",
+        "size": 3145729,
+        "contentType": "application/octet-stream"
+      }
+    },
+    "status": 201,
+    "json": {
+      "uploadUrl": "https://upload.example.com/session-1?token=synthetic"
+    }
+  },
+  {
+    "method": "PUT",
+    "url": "https://upload.example.com/session-1?token=synthetic",
+    "status": 201
+  },
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me/messages/draft-1%3D?$select=toRecipients,ccRecipients,bccRecipients,subject,hasAttachments",
+    "status": 200,
+    "json": {
+      "toRecipients": [
+        {
+          "emailAddress": {
+            "name": "X",
+            "address": "Alex@Example.com"
+          }
+        }
+      ],
+      "ccRecipients": [],
+      "bccRecipients": [
+        {
+          "emailAddress": {
+            "name": "X",
+            "address": "robin@example.com"
+          }
+        }
+      ],
+      "subject": "Plan",
+      "hasAttachments": true
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me/messages/draft-1%3D/attachments?$select=id,name,size,isInline",
+    "status": 200,
+    "json": {
+      "value": [
+        {
+          "id": "a-1",
+          "name": "plan.txt",
+          "size": 300,
+          "isInline": false
+        },
+        {
+          "id": "a-2",
+          "name": "logo.png",
+          "size": 320,
+          "isInline": true
+        },
+        {
+          "id": "a-3",
+          "name": "film.bin",
+          "size": 3145929,
+          "isInline": false
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me/messages/draft-1%3D/attachments/a-2",
+    "status": 200,
+    "json": {
+      "id": "a-2",
+      "contentId": "<logo@visum>"
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://graph.microsoft.com/v1.0/me/messages/draft-1%3D/send",
+    "request_json": {},
+    "status": 202,
+    "commits": true
+  }
+]

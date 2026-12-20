@@ -1,0 +1,8 @@
+[
+  {
+    "method": "DELETE",
+    "url": "https://graph.microsoft.com/v1.0/me/events/ev-1%3D",
+    "status": 204,
+    "commits": true
+  }
+]

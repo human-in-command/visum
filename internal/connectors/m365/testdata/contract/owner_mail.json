@@ -1,0 +1,36 @@
+[
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me?$select=id,displayName,mail,userPrincipalName",
+    "status": 200,
+    "json": {
+      "id": "owner-1",
+      "displayName": "Camille Demo",
+      "mail": "camille.demo@example.com",
+      "userPrincipalName": "camille.demo@example.com"
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://graph.microsoft.com/v1.0/me/sendMail",
+    "request_json": {
+      "message": {
+        "subject": "Report",
+        "body": {
+          "contentType": "Text",
+          "content": "Done <all>"
+        },
+        "toRecipients": [
+          {
+            "emailAddress": {
+              "address": "camille.demo@example.com"
+            }
+          }
+        ]
+      },
+      "saveToSentItems": true
+    },
+    "status": 202,
+    "commits": true
+  }
+]

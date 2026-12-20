@@ -1,0 +1,36 @@
+[
+  {
+    "method": "POST",
+    "url": "https://graph.microsoft.com/v1.0/chats/chat-1@unq.gbl.spaces/messages",
+    "request_json": {
+      "body": {
+        "contentType": "html",
+        "content": "<p>Plan</p><img src=\"../hostedContents/1/$value\">"
+      },
+      "hostedContents": [
+        {
+          "@microsoft.graph.temporaryId": "1",
+          "contentBytes": "aGVsbG8=",
+          "contentType": "image/png"
+        }
+      ]
+    },
+    "status": 201,
+    "json": {
+      "id": "m-2"
+    },
+    "commits": true
+  },
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/chats/chat-1@unq.gbl.spaces/messages/m-2/hostedContents",
+    "status": 200,
+    "json": {
+      "value": [
+        {
+          "id": "h-1"
+        }
+      ]
+    }
+  }
+]

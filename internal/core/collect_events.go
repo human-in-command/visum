@@ -36,6 +36,13 @@ func IsBlockSubject(subject string) bool {
 	return strings.HasPrefix(strings.TrimLeftFunc(subject, searchSpace), assistantBlockMark)
 }
 
+// BlockSubject is the subject of a block of the assistant: its mark, once, then the text (`texte.sujet_de_bloc`).
+func BlockSubject(subject string) string {
+	subject = strings.TrimFunc(subject, searchSpace)
+	rest := strings.TrimFunc(strings.TrimPrefix(subject, assistantBlockMark), searchSpace)
+	return strings.TrimRight(assistantBlockMark+" "+rest, " ")
+}
+
 // EventMessageType maps an event's cancellation flag and change kind to its stored calendar message
 // type (`agenda_annule`, `agenda_modifie`, or `agenda_nouveau`).
 func EventMessageType(cancelled bool, change string) string {

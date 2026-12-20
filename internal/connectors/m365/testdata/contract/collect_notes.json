@@ -1,0 +1,37 @@
+[
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me?$select=id,displayName,mail,userPrincipalName",
+    "status": 200,
+    "json": {
+      "id": "owner-1",
+      "displayName": "Camille Demo",
+      "mail": "camille.demo@example.com",
+      "userPrincipalName": "camille.demo@example.com"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me/chats/48:notes/messages?$top=20&$orderby=createdDateTime%20desc&$select=id,createdDateTime,from,body,messageType,subject,replyToId,attachments,deletedDateTime,mentions,reactions",
+    "status": 200,
+    "json": {
+      "value": [
+        {
+          "id": "m-1",
+          "createdDateTime": "2026-01-14T08:00:00Z",
+          "messageType": "message",
+          "from": {
+            "user": {
+              "id": "owner-1",
+              "displayName": "Camille Demo"
+            }
+          },
+          "body": {
+            "contentType": "text",
+            "content": "Hello"
+          }
+        }
+      ]
+    }
+  }
+]

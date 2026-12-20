@@ -1,0 +1,12 @@
+[
+  {
+    "method": "POST",
+    "url": "https://graph.microsoft.com/v1.0/me/events/ev-1%3D/tentativelyAccept",
+    "request_json": {
+      "comment": "Maybe late",
+      "sendResponse": true
+    },
+    "status": 202,
+    "commits": true
+  }
+]
