@@ -145,3 +145,20 @@ func TestPlanAccountBackfillDeduplicatesRepeatedWrongLinks(t *testing.T) {
 		t.Fatalf("links: got %#v, want %#v", plan.Links, want)
 	}
 }
+
+// A bare channel whose (system, single account, external ref) triple is already claimed by a
+// noted channel is a collision: the bare one stays empty, even though the account is certain.
+func TestPlanAccountBackfillBareChannelCollidingWithAClaim(t *testing.T) {
+	accounts := []BackfillAccount{accountOf(7, "m365")}
+	channels := []BackfillChannel{
+		{ID: 1, System: "m365", RefExterne: "fx-a", CompteID: pointer(7)},
+		{ID: 2, System: "m365", RefExterne: "fx-a"}, // same ref on the same account: collision
+	}
+	plan := PlanAccountBackfill(accounts, channels, nil, nil, nil)
+	if len(plan.Channels) != 0 {
+		t.Fatalf("channels: got %#v, want none (the claim already exists)", plan.Channels)
+	}
+	if plan.WithoutAccount["canaux"] != 1 {
+		t.Fatalf("canaux without account: got %d, want 1", plan.WithoutAccount["canaux"])
+	}
+}

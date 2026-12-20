@@ -71,11 +71,22 @@ var backfillLinksTable = map[[2]string]bool{
 	{"envoi", "message"}:      true,
 }
 
-// channelKey is one (system, account, external ref) triple a channel row claims.
+// channelKey is one (system, account, external ref) triple a channel row claims. The account is a
+// value, not a pointer: two distinct pointers of the same id must key the same claim.
 type channelKey struct {
 	System   string
-	CompteID *int64
+	CompteID int64
+	HasOne   bool
 	Ref      string
+}
+
+// claimOf is the key of one channel row.
+func claimOf(c BackfillChannel) channelKey {
+	key := channelKey{System: c.System, Ref: c.RefExterne}
+	if c.CompteID != nil {
+		key.CompteID, key.HasOne = *c.CompteID, true
+	}
+	return key
 }
 
 // certainAccounts maps channel id -> account for the channels without an account whose system has
@@ -83,7 +94,7 @@ type channelKey struct {
 func certainAccounts(accounts []BackfillAccount, channels []BackfillChannel) map[int64]BackfillAccount {
 	taken := make(map[channelKey]bool, len(channels))
 	for _, c := range channels {
-		taken[channelKey{c.System, c.CompteID, c.RefExterne}] = true
+		taken[claimOf(c)] = true
 	}
 	byProvider := map[string][]BackfillAccount{}
 	for _, a := range accounts {
@@ -102,12 +113,12 @@ func certainAccounts(accounts []BackfillAccount, channels []BackfillChannel) map
 		others := false
 		for key := range taken {
 			// a claimed account is another one when it is set and not the single account's id
-			if key.System == c.System && key.CompteID != nil && *key.CompteID != only.ID {
+			if key.System == c.System && key.HasOne && key.CompteID != only.ID {
 				others = true
 				break
 			}
 		}
-		if !others && !taken[channelKey{c.System, &only.ID, c.RefExterne}] {
+		if !others && !taken[channelKey{System: c.System, CompteID: only.ID, HasOne: true, Ref: c.RefExterne}] {
 			found[c.ID] = only
 		}
 	}

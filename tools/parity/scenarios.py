@@ -501,7 +501,7 @@ def _collection(sid, argv, fixture, exit_code, note, volatile=(), schema=True):
 # with the wall clock of the run (the general collection window); everything else — passes, cursors,
 # hot and reactive bounds, coverage — is stored data, compared exactly. The backfill is a dry run by
 # default; --apply writes, and --dry-run --apply is refused before anything is written.
-_COLLECTION_STATE_VOLATILE = ("$.data.dans_le_creneau",)
+_COLLECTION_STATE_VOLATILE = ("$.data.in_slot",)
 
 _EPIC_3 = (
     *_GROUP_AND_REACTION_SCENARIOS,
