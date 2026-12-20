@@ -1,7 +1,6 @@
-// The native rules family (issues #401, #439, #440, #441): `rule add`, `rule list`, `rule show`,
-// `rule attach`, `rule confirm`, `rule remove`, `follow list`, and the wake-up pace listing under
-// the `wakeup` group. `rule list --account/--space` stay with Python (the store exports no
-// account/space listing to resolve them against).
+// The native rules family (issues #401, #439, #440, #441, #485): `rule add`, `rule list` (the seven
+// target filters included), `rule show`, `rule attach`, `rule confirm`, `rule remove`, `follow list`,
+// and the wake-up pace listing under the `wakeup` group.
 package main
 
 import (
@@ -46,7 +45,6 @@ func ruleGroupDecl() groupDecl {
 			internal: "rule lister", //nolint:misspell // internal command name, translated at the boundary
 			decl:     commandDecl{options: listOpts},
 			native:   ruleListVerb,
-			when:     func(v *leafValues) bool { return !v.has("compte") && !v.has("espace") }, //nolint:misspell // internal dest name
 		},
 		"remove": ruleRemoveDecl(),
 		"show": {

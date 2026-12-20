@@ -138,11 +138,6 @@ func collectionHistoryRun(native nativeRead, v *leafValues, internal string, wan
 		return handToPython(native, v, stdout, stderr)
 	}
 	account := accounts[0]
-	// whatsapp and gmessages read the history in Python but not yet in Go: the whole line goes to Python,
-	// before anything is written — never refused by ability
-	if historyDelegatedProviders[account.Provider] {
-		return handToPython(native, v, stdout, stderr)
-	}
 	conn, err := openConnector(native.db, registry, account.Provider, &account, connectors.Environment{
 		Config: native.conf, Clock: collectClock{}, Translator: tr, Transport: processTransport()})
 	if err != nil {

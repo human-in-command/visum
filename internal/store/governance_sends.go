@@ -73,6 +73,22 @@ func (d *DB) UnreportedAutoDeliveries(ctx context.Context, loc *time.Location) (
 	return result, nil
 }
 
+// MarkDeliveriesReported marks automatic sends as reported to the owner, each with the daily check-in link and
+// without duplicate (`report deliveries` without `--reading`): one transaction for all of them.
+func (d *DB) MarkDeliveriesReported(ctx context.Context, ids []int64) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	return d.tx(ctx, func(c *sql.Conn) error {
+		for _, id := range ids {
+			if _, err := linkOnConn(ctx, c, "envoi", id, "bridge", "compte_rendu", "quotidien", ""); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // UncertainSend is one send reservation with an unknown outcome (`delivery uncertain`).
 type UncertainSend struct {
 	ID          int64   `json:"id"`

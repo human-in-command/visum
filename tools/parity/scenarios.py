@@ -991,12 +991,12 @@ _PREFLIGHT_OPEN_PR3_AGENDA_SCENARIOS = (
 # the proposal is written and the messages it covers take the status "propose". `--person` and `--file` stay Python's.
 _PROPOSE_VOLATILE = ("$.data.proposal.created_at",)
 _PROPOSE_NEVER_SEED = (
-    "INSERT INTO regle_mode (mandat_id, canal_id, envoi, marque, defaut_systeme) VALUES (NULL, 1, 'jamais', 'marquee', 0)",
+    "INSERT INTO regle_mode (mandat_id, canal_id, envoi, marque, defaut_systeme) VALUES (NULL, 2, 'jamais', 'marquee', 0)",
 )
 _PROPOSE_BURST_SEED = (
     "INSERT INTO message (id, canal_id, ref_message, ref_conversation, auteur_personne_id, auteur_nom, auteur_mail, "
     "de_titulaire, emetteur, recu_le, corps_texte, statut, passe_id) VALUES "
-    "(9020, 1, 'fx-seed-9020', 'fx-chat-001', 3, 'Camille Dupont', 'camille.dupont@client.example', 0, 'autrui', "
+    "(9020, 2, 'fx-seed-9020', 'fx-chat-001', 3, 'Camille Dupont', 'camille.dupont@client.example', 0, 'autrui', "
     "'2026-10-20T08:30:00Z', 'And one more thing about the figures.', 'a_repondre', 1)",
 )
 _PROPOSE_SCENARIOS = (
@@ -1069,6 +1069,121 @@ _PROPOSE_SCENARIOS = (
 
 _EPIC_3 = (
     *_PROPOSE_SCENARIOS,
+    # Issue #575: a mail the source no longer holds (the trial connector answers None) is `message_not_found`, exit 5,
+    # for the attachment list and the fresh reread alike.
+    Scenario("attachment-list-mail-absent-demo", 3, True, ("--json", "attachment", "list", "46"), fixture="demo",
+             expect_exit=5, note="native Go (#575): a mail absent at the source is message_introuvable, exit 5"),
+    Scenario("message-show-mail-fresh-absent-demo", 3, True, ("--json", "message", "show", "46", "--fresh"),
+             fixture="demo", expect_exit=5,
+             note="native Go (#575): fresh reread of a mail absent at the source is message_introuvable, exit 5"),
+    # Issue #485 (part 1): native Go `rule list --account/--space`, `message show --fresh` and the
+    # on-demand source reads of `agenda list --read-source`. Rule filters are read-only; the fresh
+    # reread of a message whose id does not exist is refused before any connector is opened; the
+    # trial chat read of the notes conversation finds no line at the source; a read-source window
+    # beyond 62 days is refused before any connector is opened.
+    Scenario("rule-list-space-v41_populated", 3, True,
+             ("--json", "rule", "list", "--space", "fx-pro"), fixture="v41_populated", expect_exit=0,
+             note="native Go (#485): rule list narrowed to a space by its slug"),
+    Scenario("rule-list-account-v41_populated", 3, True,
+             ("--json", "rule", "list", "--account", "fx-m365"), fixture="v41_populated", expect_exit=0,
+             note="native Go (#485): rule list narrowed to an account by its slug"),
+    Scenario("rule-list-space-unknown-v41_populated", 3, True,
+             ("--json", "rule", "list", "--space", "fx-nobody"), fixture="v41_populated", expect_exit=5,
+             note="native Go (#485): an unknown space is refused with not_found, as the target resolution does"),
+    Scenario("rule-list-account-unknown-v41_populated", 3, True,
+             ("--json", "rule", "list", "--account", "fx-nobody"), fixture="v41_populated", expect_exit=5,
+             note="native Go (#485): an unknown account is refused with not_found, as the target resolution does"),
+    Scenario("message-show-fresh-missing-v41_populated", 3, True,
+             ("--json", "message", "show", "99999", "--fresh"), fixture="v41_populated", expect_exit=5,
+             note="native Go (#485): --fresh on an unknown message is refused with message_not_found before the reread"),
+    Scenario("message-show-fresh-chat-demo", 3, True,
+             ("--json", "message", "show", "108", "--fresh"), fixture="demo", expect_exit=5,
+             note="native Go (#485) on a trial database: the notes chat message is reread through the demo "
+                  "connector, whose chat read holds no line, so the reread finds nothing (message_not_found)"),
+    Scenario("agenda-list-read-source-days-too-wide-v41_populated", 3, True,
+             ("--json", "agenda", "list", "--read-source", "--days", "90"), fixture="v41_populated", expect_exit=2,
+             note="native Go (#485): a read-source window beyond 62 days is refused as a usage error"),
+    Scenario("agenda-list-read-source-dates-too-wide-v41_populated", 3, True,
+             ("--json", "agenda", "list", "--read-source", "--from", "2026-01-01", "--to", "2026-12-31"),
+             fixture="v41_populated", expect_exit=2,
+             note="native Go (#485): a read-source window given by dates beyond 62 days is refused as a usage error"),
+    # Issue #478: native Go `mail search`, `mail thread`, `mail refetch-bodies` and
+    # `message refetch-source-class`. The trial database reads at the demo connector only: it has
+    # neither the mail search nor the body reread (the same external refusal both sides answer,
+    # naming the connector), its source holds no thread (the reread answers no message), and it
+    # fills no source class (every account is skipped with the reference's reason, whatever
+    # --apply says: no row is selected, so no backup is taken and nothing is written).
+    Scenario("mail-search-demo-capability-refused", 3, True, ("--json", "mail", "search", "from:daniel newer_than:7d"),
+             fixture="demo", check_db_schema=True, expect_exit=4,
+             note="native Go (#478): the demo connector has no mail search: the capability refusal names it"),
+    Scenario("mail-search-missing-query", 3, True, ("--json", "mail", "search"), expect_exit=2,
+             note="native Go (#478): the query is required"),
+    Scenario("mail-thread-unknown-message-demo", 3, True, ("--json", "mail", "thread", "--message", "999"),
+             fixture="demo", check_db_schema=True, expect_exit=5,
+             note="native Go (#478): an unknown message is answered before the connector is opened"),
+    Scenario("mail-thread-non-numeric-demo", 3, True, ("--json", "mail", "thread", "--message", "abc"),
+             fixture="demo", check_db_schema=True, expect_exit=2,
+             note="native Go (#478): a non-numeric message id is the parser's numeric-id refusal"),
+    Scenario("mail-thread-not-a-mail-demo", 3, True, ("--json", "mail", "thread", "--message", "1"),
+             fixture="demo", check_db_schema=True, expect_exit=2,
+             note="native Go (#478): a chat message has no mail thread"),
+    Scenario("mail-thread-no-known-thread-demo", 3, True, ("--json", "mail", "thread", "--message", "46"),
+             fixture="demo", check_db_schema=True, expect_exit=2,
+             note="native Go (#478): a mail collected without a conversation reference has no known thread"),
+    Scenario("mail-thread-empty-thread-demo", 3, True, ("--json", "mail", "thread", "--message", "46"),
+             fixture="demo", check_db_schema=True, expect_exit=0,
+             seed=("UPDATE message SET ref_conversation='conv-budget' WHERE id=46",),
+             note="native Go (#478): the demo source holds no message of the thread: the thread reads empty"),
+    Scenario("mail-refetch-bodies-demo", 3, True, ("--json", "mail", "refetch-bodies"),
+             fixture="demo", check_db_schema=True, expect_exit=4,
+             note="native Go (#478): only the Microsoft 365 connector rereads single bodies: the demo "
+                  "connector is refused the same way on both sides"),
+    Scenario("mail-refetch-bodies-apply-demo", 3, True, ("--json", "mail", "refetch-bodies", "--apply"),
+             fixture="demo", check_db_schema=True, expect_exit=4,
+             note="native Go (#478): the refusal comes before any read, backup or write"),
+    Scenario("message-refetch-source-class-demo", 3, True, ("--json", "message", "refetch-source-class"),
+             fixture="demo", check_db_schema=True, expect_exit=0,
+             note="native Go (#478): the demo connector fills no source class: the account is skipped, "
+                  "the dry run counts nothing"),
+    Scenario("message-refetch-source-class-apply-demo", 3, True,
+             ("--json", "message", "refetch-source-class", "--apply"),
+             fixture="demo", check_db_schema=True, expect_exit=0,
+             note="native Go (#478): no row is selected, so no backup is taken and nothing is written"),
+    Scenario("message-refetch-source-class-bad-limit-demo", 3, True,
+             ("--json", "message", "refetch-source-class", "--limit", "0"),
+             fixture="demo", check_db_schema=True, expect_exit=2,
+             note="native Go (#478): a limit below 1 is the reference's usage refusal"),
+    Scenario("message-refetch-source-class-bad-since-demo", 3, True,
+             ("--json", "message", "refetch-source-class", "--since", "not-a-date"),
+             fixture="demo", check_db_schema=True, expect_exit=2,
+             note="native Go (#478): an unreadable --since is a usage refusal naming it"),
+    Scenario("message-refetch-source-class-unknown-account-demo", 3, True,
+             ("--json", "message", "refetch-source-class", "--account", "nobody"),
+             fixture="demo", check_db_schema=True, expect_exit=5,
+             note="native Go (#478): no active account matches --account"),
+    # Issue #484: native Go bridge approval check and `report deliveries` that marks what it reports. No control bridge
+    # is configured in a scenario (the configuration is absent), so the bridge reading itself is covered by the pure
+    # unit tests of the core; here the refusals before it and the marking of the listing are compared.
+    Scenario("approval-verify-no-bridge-v41_populated", 3, True, ("--json", "approval", "verify", "3", "4"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=3,
+             note="native Go (#484): a thread reference without a control bridge is refused (approval_outside_mode)"),
+    Scenario("approval-verify-missing-args-v41_populated", 3, True, ("--json", "approval", "verify", "3"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=2,
+             note="native Go (#484): the message number is required"),
+    Scenario("report-deliveries-marks-nothing-to-report-v41_populated", 3, True, ("--json", "report", "deliveries"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0,
+             note="native Go (#484): without --reading the listing is marked as reported (nothing to report here)"),
+    Scenario("report-deliveries-marks-reported-v41_populated", 3, True, ("--json", "report", "deliveries"),
+             fixture="v41_populated", check_db_schema=True, expect_exit=0,
+             seed=("INSERT INTO envoi (id, canal_id, mode, taille, le, simule, type) VALUES "
+                   "(60, 2, 'auto', 12, '2026-10-20T09:30:00Z', 0, 'message')",),
+             note="native Go (#484): an automatic send is listed and marked as reported by the daily check-in"),
+    Scenario("report-deliveries-reading-keeps-unreported-v41_populated", 3, True,
+             ("--json", "report", "deliveries", "--reading"), fixture="v41_populated", check_db_schema=True,
+             expect_exit=0,
+             seed=("INSERT INTO envoi (id, canal_id, mode, taille, le, simule, type) VALUES "
+                   "(60, 2, 'auto', 12, '2026-10-20T09:30:00Z', 0, 'message')",),
+             note="native Go (#484): --reading lists the automatic send and marks nothing"),
     # Issue #468, PR 2: native Go `collection history`. `--state` is a pure read of the saved cursors; the run
     # validates its options before anything is written, the demo connector (registered without any history
     # ability) is refused by name, and a line whose account depends on a connector that answers in Python —

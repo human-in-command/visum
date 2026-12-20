@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from assistant import collecte, services_envoi, services_reaction
+from assistant import collecte, i18n, services_envoi, services_reaction
 from assistant.connecteurs.m365 import analyse, connecteur, graph
 from assistant.connecteurs.m365.connecteur import (
     _attente_canaux_equipe_apres_429, _equipes_a_partir_de, _iso_apres_s, _nb_canaux_reports)
@@ -267,7 +267,113 @@ class TestCollectTeamChannels(unittest.TestCase):
         })
         res = self._run(fake)
         self.assertEqual(res["sections_en_echec"], [])
+        self.assertIsNone(res["curseurs"]["canaux_equipe_reprise_depuis"])
         self.assertTrue(any("429" in w for w in res["avertissements"]))
+
+    def test_early_429_preserves_stored_resume_team(self):
+        stored = {
+            "v": 1, "chats": {},
+            "canaux_equipe": {"t1/c1": ["2026-12-06T10:00:00Z", "m1"]},
+            "canaux_equipe_reprise_depuis": "t2",
+        }
+        # 429 on /me/joinedTeams keeps canaux_equipe_reprise_depuis intact
+        fake_teams = FakeGraph({
+            "/me/joinedTeams": graph.ErreurGraph("Graph HTTP 429", statut=429, retry_after=60),
+        })
+        res_teams = self._run(fake_teams, curseurs=stored)
+        self.assertEqual(res_teams["curseurs"]["canaux_equipe_reprise_depuis"], "t2")
+        self.assertTrue(any("429" in w for w in res_teams["avertissements"]))
+
+        # 429 already recorded before team sweep (e.g. during chats) skips /me/joinedTeams and keeps resume team
+        fake_chats = FakeGraph(
+            {},
+            stats={"appels": 0, "par_statut": {429: 1}, "retry_after_max": 30.0, "attente_s": 0.0},
+        )
+        res_chats = self._run(fake_chats, curseurs=stored)
+        self.assertEqual(fake_chats.calls, [])
+        self.assertEqual(res_chats["curseurs"]["canaux_equipe_reprise_depuis"], "t2")
+        self.assertTrue(any("429" in w for w in res_chats["avertissements"]))
+
+    def test_cap_250_root_messages_warns_without_dropping_silently(self):
+        def _page_msgs(prefix, start_idx, count, base_sec):
+            items = []
+            for offset in range(count):
+                idx = start_idx - offset
+                sec = base_sec + idx
+                ts = "2026-12-07T%02d:%02d:%02dZ" % (sec // 3600, (sec % 3600) // 60, sec % 60)
+                items.append(_msg("%s-%d" % (prefix, idx), ts, "body %d" % idx))
+            return items
+
+        responses = {
+            "/me/joinedTeams": {"value": [{"id": "t1", "displayName": "Core"}]},
+            "/teams/t1/channels": {"value": [{"id": "c1", "displayName": "General"}]},
+        }
+        base = "/teams/t1/channels/c1/messages?$top=50"
+        for p in range(5):
+            url = base if p == 0 else "%s&page=%d" % (base, p + 1)
+            nxt = "%s&page=%d" % (base, p + 2)
+            msgs = _page_msgs("m", 300 - p * 50, 50, 3600)
+            for m in msgs:
+                responses["/teams/t1/channels/c1/messages/%s/replies?$top=50" % m["id"]] = {"value": []}
+            responses[url] = {"value": msgs, "@odata.nextLink": nxt}
+        responses["%s&page=6" % base] = {"value": _page_msgs("m", 50, 50, 3600)}
+
+        fake = FakeGraph(responses)
+        cur = {"v": 1, "chats": {}, "canaux_equipe": {"t1/c1": ["2026-12-07T00:00:00Z", "m0"]}}
+        res = self._run(fake, curseurs=cur)
+        self.assertNotIn("%s&page=6" % base, fake.calls)
+        self.assertEqual(len(res["messages"]), 250)
+        want_warn = i18n.t("msg.m365_connecteur.team_channel_too_many", channel="t1/c1", n=250)
+        self.assertIn(want_warn, res["avertissements"])
+
+        # Exactly 250 messages with no nextLink on page 5 emits no cap warning
+        responses["%s&page=5" % base] = {"value": responses["%s&page=5" % base]["value"]}
+        fake_exact = FakeGraph(responses)
+        res_exact = self._run(fake_exact, curseurs=cur)
+        self.assertEqual(res_exact["avertissements"], [])
+
+    def test_cap_250_replies_warns_with_channel_and_message(self):
+        root = _msg("root-busy-1", "2026-12-07T11:00:00Z", "root")
+        responses = {
+            "/me/joinedTeams": {"value": [{"id": "t1", "displayName": "Core"}]},
+            "/teams/t1/channels": {"value": [{"id": "c1", "displayName": "General"}]},
+            "/teams/t1/channels/c1/messages?$top=50": {"value": [root]},
+        }
+        rbase = "/teams/t1/channels/c1/messages/root-busy-1/replies?$top=50"
+        for p in range(5):
+            url = rbase if p == 0 else "%s&page=%d" % (rbase, p + 1)
+            nxt = "%s&page=%d" % (rbase, p + 2)
+            reps = []
+            for offset in range(50):
+                idx = 300 - p * 50 - offset
+                sec = 3600 + idx
+                ts = "2026-12-07T%02d:%02d:%02dZ" % (sec // 3600, (sec % 3600) // 60, sec % 60)
+                reps.append(_msg("r-%d" % idx, ts, "reply %d" % idx, reply_to="root-busy-1"))
+            responses[url] = {"value": reps, "@odata.nextLink": nxt}
+        responses["%s&page=6" % rbase] = {"value": [_msg("r-old", "2026-12-07T01:00:00Z", "old", reply_to="root-busy-1")]}
+
+        fake = FakeGraph(responses)
+        cur = {"v": 1, "chats": {}, "canaux_equipe": {"t1/c1": ["2026-12-07T00:00:00Z", "m0"]}}
+        res = self._run(fake, curseurs=cur)
+        self.assertNotIn("%s&page=6" % rbase, fake.calls)
+        want_warn = i18n.t("msg.m365_connecteur.team_channel_replies_too_many",
+                           channel="t1/c1", message="root-busy-1", n=250)
+        self.assertIn(want_warn, res["avertissements"])
+
+    def test_5xx_on_replies_page_1_keeps_cursor_and_skips_channel(self):
+        root = _msg("m1", "2026-12-07T10:00:00Z", "root")
+        fake = FakeGraph({
+            "/me/joinedTeams": {"value": [{"id": "team12345678", "displayName": "Core"}]},
+            "/teams/team12345678/channels": {"value": [{"id": "19:room1234567890", "displayName": "Ops"}]},
+            "/teams/team12345678/channels/19:room1234567890/messages?$top=50": {"value": [root]},
+            "/teams/team12345678/channels/19:room1234567890/messages/m1/replies?$top=50": graph.ErreurGraph("HTTP 503", statut=503),
+        })
+        old_cur = {"team12345678/19:room1234567890": ["2026-12-05T11:00:00Z", "m0"]}
+        res = self._run(fake, curseurs={"v": 1, "chats": {}, "canaux_equipe": old_cur})
+        self.assertEqual(res["sections_en_echec"], [])
+        self.assertEqual(res["messages"], [])
+        self.assertEqual(res["curseurs"]["canaux_equipe"], old_cur)
+        self.assertTrue(any(connecteur.MARQUE_ILLISIBLE in w for w in res["avertissements"]))
 
     def test_complete_sweep_clears_pause_keys(self):
         # After a complete (non-429) sweep, _collecter_canaux_equipe sets
