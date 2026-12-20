@@ -22,7 +22,7 @@ func TestCollectInitialEmptyAndIncremental(t *testing.T) {
 			t.Fatalf("missing Basic auth or Accept header: %+v", req.Header)
 		}
 		since := req.URL.Query().Get("from")
-		var out []map[string]any
+		out := []map[string]any{}
 		for _, msg := range inbox {
 			if since != "" && instantISO(msg["createdAt"]) < since {
 				continue
