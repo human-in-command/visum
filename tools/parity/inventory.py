@@ -76,8 +76,7 @@ DELEGATED_COMMANDS = {
     # preflight: confirm (in part, see PARTLY_NATIVE_COMMANDS) and open stay with Python
     ("preflight", "confirm"),
     ("preflight", "open"),
-    # proposal: decide and drop are writes
-    ("proposal", "decide"),
+    # proposal: drop is a write
     ("proposal", "drop"),
     # style: writes stay with Python
     ("style", "import"),
