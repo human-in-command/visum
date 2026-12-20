@@ -33,21 +33,6 @@ func MessageHTML(text, mark, markedText string) string {
 	return "<b>" + escapeHTML(markedText) + "</b><br><br>" + MarkdownHTML(rest)
 }
 
-// MessageText is the text of a message as a connector that sends plain text puts it: the mark at its head, once
-// (`marquer_texte`).
-func MessageText(text, mark, markedText string) string {
-	if mark != MarkMarquee {
-		return text
-	}
-	if markedText == "" {
-		markedText = DefaultMarkText
-	}
-	if strings.HasPrefix(strings.TrimLeftFunc(text, searchSpace), markedText) {
-		return text
-	}
-	return markedText + "\n" + text
-}
-
 // TeamsSizeRefusals are the refusals of the HTML of a message that Teams would refuse, and the warning of one that comes
 // close (`controle_taille_teams`).
 func TeamsSizeRefusals(htmlBody string, tr *Translator) (refusals []Refusal, warning string) {

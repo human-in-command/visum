@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-	"unicode"
 )
 
 var (
@@ -26,9 +25,6 @@ var (
 
 // escapeHTML is `html.escape(text, quote=True)` (htmlEscaper: Go's own escaper spells the quotes another way).
 func escapeHTML(text string) string { return htmlEscaper.Replace(text) }
-
-// isPyWordRune is a character of `\w` for a Python text.
-func isPyWordRune(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsNumber(r) }
 
 // mdLink is a link kept aside while the rest of a line is escaped.
 type mdLink struct{ text, url string }
@@ -107,7 +103,7 @@ func boldAt(r []rune, p int) (inner string, end int, ok bool) {
 // nor `*`, the shortest text that ends on such a character before a closing `*` that is not before a `*` or a word
 // character.
 func italicAt(r []rune, p int) (inner string, end int, ok bool) {
-	if r[p] != '*' || (p > 0 && (r[p-1] == '*' || isPyWordRune(r[p-1]))) {
+	if r[p] != '*' || (p > 0 && (r[p-1] == '*' || isGuardWordRune(r[p-1]))) {
 		return "", 0, false
 	}
 	if p+1 >= len(r) || searchSpace(r[p+1]) || r[p+1] == '*' || r[p+1] == '\n' {
@@ -117,7 +113,7 @@ func italicAt(r []rune, p int) (inner string, end int, ok bool) {
 		if r[e-1] == '\n' {
 			return "", 0, false
 		}
-		if r[e] == '*' && !searchSpace(r[e-1]) && r[e-1] != '*' && (e+1 == len(r) || (r[e+1] != '*' && !isPyWordRune(r[e+1]))) {
+		if r[e] == '*' && !searchSpace(r[e-1]) && r[e-1] != '*' && (e+1 == len(r) || (r[e+1] != '*' && !isGuardWordRune(r[e+1]))) {
 			return string(r[p+1 : e]), e + 1, true
 		}
 	}

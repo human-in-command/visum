@@ -121,17 +121,3 @@ func TestPlainSizeRefusals(t *testing.T) {
 		}
 	}
 }
-
-func TestMessageTextMark(t *testing.T) {
-	for _, c := range []struct{ text, mark, markedText, want string }{
-		{"Hi", MarkMarquee, "", DefaultMarkText + "\nHi"},
-		{"Hi", MarkNinja, "", "Hi"},
-		{DefaultMarkText + "\nHi", MarkMarquee, "", DefaultMarkText + "\nHi"},
-		{"\u3000 " + DefaultMarkText + " Hi", MarkMarquee, "", "\u3000 " + DefaultMarkText + " Hi"},
-		{"Hi", MarkMarquee, "[Bot]", "[Bot]\nHi"},
-	} {
-		if got := MessageText(c.text, c.mark, c.markedText); got != c.want {
-			t.Errorf("%q: %q, want %q", c.text, got, c.want)
-		}
-	}
-}
