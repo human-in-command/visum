@@ -100,7 +100,7 @@ func TestDuplicatePairsMovables(t *testing.T) {
 		}, []bool{false}},
 		{"another conversation ref does not link", []DuplicateLine{
 			dedupeLine(1, base, "nouveau", "iid", "r1", 7, "conv-1"),
-			dedupeLine(2, base, "nouveau", "iid", "r2", 7, "conv-2"),
+			dedupeLine(2, base, "nouveau", "iid", "r2", 8, "conv-2"),
 		}, []bool{false}},
 		{"another instant is not movable", []DuplicateLine{
 			dedupeLine(1, base, "nouveau", "iid", "r1", 7, ""),
