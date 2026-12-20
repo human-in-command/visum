@@ -107,24 +107,9 @@ func (d *DB) FollowSet(ctx context.Context, target core.FollowTarget, level stri
 	paroleID int64, by, now string) (FollowSetResult, error) {
 	var out FollowSetResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		active, err := rowMap(ctx, c,
-			"SELECT * FROM follow_rule WHERE valide_au IS NULL AND axe=? ORDER BY id", target.Axis)
+		replaced, err := d.closeMatchingFollowRules(ctx, c, target, paroleID, by, now)
 		if err != nil {
 			return err
-		}
-		var replaced []int64
-		for _, row := range active {
-			if !sameFollowTarget(row, target) {
-				continue
-			}
-			rid := mustInt(row, "id")
-			replaced = append(replaced, rid)
-			if _, err := c.ExecContext(ctx, "UPDATE follow_rule SET valide_au=? WHERE id=?", now, rid); err != nil {
-				return fmt.Errorf("close follow_rule #%d: %w", rid, err)
-			}
-			if err := d.historizeOnConn(ctx, c, "follow_rule", rid, "valide_au", nil, now, by, paroleID); err != nil {
-				return err
-			}
 		}
 		var replacedID any
 		if len(replaced) > 0 {
@@ -142,22 +127,9 @@ func (d *DB) FollowSet(ctx context.Context, target core.FollowTarget, level stri
 			{Name: "valide_du", Value: now},
 			{Name: "remplace_id", Value: replacedID},
 		}
-		names, args, err := fields(values)
+		newID, err := d.insertTracedFollowRule(ctx, c, values, paroleID, by)
 		if err != nil {
 			return err
-		}
-		if _, err := c.ExecContext(ctx, fmt.Sprintf("INSERT INTO follow_rule (%s) VALUES (%s)",
-			strings.Join(names, ","), placeHolders(len(names))), args...); err != nil {
-			return fmt.Errorf("insert into follow_rule: %w", err)
-		}
-		var newID int64
-		if err := c.QueryRowContext(ctx, "SELECT last_insert_rowid()").Scan(&newID); err != nil {
-			return fmt.Errorf("read the id of the inserted follow_rule row: %w", err)
-		}
-		for _, f := range values {
-			if err := d.historizeOnConn(ctx, c, "follow_rule", newID, f.Name, nil, f.Value, by, paroleID); err != nil {
-				return err
-			}
 		}
 		row, err := oneRow(ctx, c, followRulesQuery+" WHERE f.id=?", newID)
 		if err != nil {
@@ -167,6 +139,52 @@ func (d *DB) FollowSet(ctx context.Context, target core.FollowTarget, level stri
 		return nil
 	})
 	return out, err
+}
+
+func (d *DB) closeMatchingFollowRules(ctx context.Context, c *sql.Conn, target core.FollowTarget,
+	paroleID int64, by, now string) ([]int64, error) {
+	active, err := rowMap(ctx, c,
+		"SELECT * FROM follow_rule WHERE valide_au IS NULL AND axe=? ORDER BY id", target.Axis)
+	if err != nil {
+		return nil, err
+	}
+	var replaced []int64
+	for _, row := range active {
+		if !sameFollowTarget(row, target) {
+			continue
+		}
+		rid := mustInt(row, "id")
+		replaced = append(replaced, rid)
+		if _, err := c.ExecContext(ctx, "UPDATE follow_rule SET valide_au=? WHERE id=?", now, rid); err != nil {
+			return nil, fmt.Errorf("close follow_rule #%d: %w", rid, err)
+		}
+		if err := d.historizeOnConn(ctx, c, "follow_rule", rid, "valide_au", nil, now, by, paroleID); err != nil {
+			return nil, err
+		}
+	}
+	return replaced, nil
+}
+
+func (d *DB) insertTracedFollowRule(ctx context.Context, c *sql.Conn, values []Field,
+	paroleID int64, by string) (int64, error) {
+	names, args, err := fields(values)
+	if err != nil {
+		return 0, err
+	}
+	if _, err := c.ExecContext(ctx, fmt.Sprintf("INSERT INTO follow_rule (%s) VALUES (%s)",
+		strings.Join(names, ","), placeHolders(len(names))), args...); err != nil {
+		return 0, fmt.Errorf("insert into follow_rule: %w", err)
+	}
+	var newID int64
+	if err := c.QueryRowContext(ctx, "SELECT last_insert_rowid()").Scan(&newID); err != nil {
+		return 0, fmt.Errorf("read the id of the inserted follow_rule row: %w", err)
+	}
+	for _, f := range values {
+		if err := d.historizeOnConn(ctx, c, "follow_rule", newID, f.Name, nil, f.Value, by, paroleID); err != nil {
+			return 0, err
+		}
+	}
+	return newID, nil
 }
 
 // FollowRuleStatus reads whether a follow_rule row exists and its `valide_au` timestamp (if any).
