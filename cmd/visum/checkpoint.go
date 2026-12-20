@@ -1,71 +1,50 @@
-// The native `visum checkpoint list` command (from `point_lister`): the effective checkpoint
-// schedule per scope — default, spaces and accounts that override something — read from the
-// configuration the database settings were laid over. `checkpoint close` writes and stays with
-// Python, as do leaf `--help` lines.
+// The native `visum checkpoint` commands: `checkpoint list` (from `point_lister`) and
+// `checkpoint close` (from `point_clore` -> `clore_point`). Leaf `--help` lines stay with Python.
 package main
 
 import (
+	"context"
 	"io"
-	"slices"
+	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// runCheckpoint answers `checkpoint list` natively and hands `checkpoint close` to Python.
+// runCheckpoint answers `checkpoint list` and `checkpoint close` natively.
 func runCheckpoint(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	before, invalidBefore := parseBeforeGlobals(argv, req.index)
-	if invalidBefore != "" {
-		return writeUsage(argv, nil, invalidActorReason(invalidBefore), stdout, stderr)
+	return runGroup(argv, req, prog0, stdout, stderr, checkpointGroupDecl())
+}
+
+func checkpointGroupDecl() groupDecl {
+	verbs := map[string]verbDecl{
+		"list": {
+			internal: "point lister", //nolint:misspell // internal command name, translated at the boundary
+			decl:     commandDecl{},
+			native:   checkpointListVerb,
+		},
+		"close": {
+			internal: "point clore", //nolint:misspell // internal command name, translated at the boundary
+			decl:     checkpointCloseDecl(),
+			native:   checkpointCloseVerb,
+		},
 	}
-	group := readGroupVerb(argv[req.index+1:], before)
-	if group.help {
-		return pythonDelegate(argv, stdout, stderr)
+	return groupDecl{object: "checkpoint", verbs: verbs, order: sortedVerbs(verbs)}
+}
+
+// checkpointCloseDecl is the native `checkpoint close [--checkpoint HH:MM|current]`.
+func checkpointCloseDecl() commandDecl {
+	return commandDecl{
+		options: []optDecl{
+			{flag: "--checkpoint", dest: "point", kind: optText},
+		},
 	}
-	if group.verb == "close" {
-		return pythonDelegate(argv, stdout, stderr)
-	}
-	if group.missingOpt != "" {
-		return writeUsage(argv, stringPointer("checkpoint"),
-			"argument "+group.missingOpt+": expected one argument", stdout, stderr)
-	}
-	if group.invalidAs != "" {
-		return writeUsage(argv, stringPointer("checkpoint"), invalidActorReason(group.invalidAs), stdout, stderr)
-	}
-	if group.verb == "" {
-		if len(group.unknown) > 0 {
-			return writeUsage(argv, nil, unrecognizedReason(group.unknown), stdout, stderr)
-		}
-		return writeUsage(argv, stringPointer("checkpoint"),
-			"the following arguments are required: <verb>", stdout, stderr)
-	}
-	if !slices.Contains([]string{"list"}, group.verb) {
-		return writeUsage(argv, stringPointer("checkpoint"),
-			"argument <verb>: invalid choice: "+core.PythonRepr(group.verb)+" (choose from list, close)",
-			stdout, stderr)
-	}
-	parsed := parseLeaf(argv[req.index+1:][group.at+1:], group.globals, leafSpec{})
-	if parsed.help {
-		return pythonDelegate(argv, stdout, stderr)
-	}
-	if parsed.missingOpt != "" {
-		return writeUsage(argv, stringPointer("checkpoint list"),
-			"argument "+parsed.missingOpt+": expected one argument", stdout, stderr)
-	}
-	if parsed.invalidAs != "" {
-		return writeUsage(argv, stringPointer("checkpoint list"), invalidActorReason(parsed.invalidAs), stdout, stderr)
-	}
-	if unrecognized := append(append(append([]string{}, group.unknown...), parsed.unknown...), parsed.positionals...); len(unrecognized) > 0 {
-		return writeUsage(argv, nil, unrecognizedReason(unrecognized), stdout, stderr)
-	}
-	wantJSON := parsed.globals.json
-	native, code, ok := openNativeRead(prog0, "point lister", argv, parsed.globals, wantJSON, stdout, stderr)
-	if !ok {
-		return code
-	}
-	defer func() { _ = native.db.Close() }()
+}
+
+// checkpointListVerb answers `checkpoint list`.
+func checkpointListVerb(native nativeRead, _ *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	table, err := core.ReadScheduleTable(native.conf)
 	if err != nil {
-		return writeFailure("point lister", &core.AppError{Code: "config_invalide", Reason: err.Error()},
+		return writeFailure(internal, &core.AppError{Code: "config_invalide", Reason: err.Error()},
 			native.now, native.rt.loc, native.rt.tr, wantJSON, stdout, stderr)
 	}
 	scopes := table.Scopes()
@@ -98,9 +77,50 @@ func runCheckpoint(argv []string, req request, prog0 string, stdout, stderr io.W
 			core.Field{Key: "hebdo_hors_horaire", Value: core.ListValue(offSchedule)},
 		))
 	}
-	data := core.ObjectValue(core.NewOrderedObject(
-		core.Field{Key: "horaires", Value: core.ListValue(values)},
-	))
-	return writeSuccess("point lister", core.Translate(data, native.rt.tr), nil, native.now,
-		native.rt.loc, native.rt.tr, native.rt.lang, wantJSON, stdout, stderr)
+	data := objectOf(fld("horaires", core.ListValue(values)))
+	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+}
+
+// checkpointCloseVerb answers `checkpoint close`.
+func checkpointCloseVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	table, err := core.ReadScheduleTable(native.conf)
+	if err != nil {
+		return writeFailure(internal, &core.AppError{Code: "config_invalide", Reason: err.Error()},
+			native.now, native.rt.loc, native.rt.tr, wantJSON, stdout, stderr)
+	}
+	rawPoint := v.text("point")
+	point, ok := core.ResolveCheckpointArg(table, rawPoint, native.now, native.rt.loc)
+	if !ok {
+		times := make([]string, 0)
+		for _, tod := range table.AllCheckpointTimes() {
+			times = append(times, core.FormatCheckpointTime(tod))
+		}
+		return failUsage(native, internal, native.rt.tr.T("msg.points.unknown_checkpoint",
+			core.StringParam("valeur", rawPoint), core.StringParam("heures", strings.Join(times, ", "))),
+			wantJSON, stdout, stderr)
+	}
+	res, err := native.db.CloseCheckpoint(context.Background(), point, native.now, native.now, native.rt.loc)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	if res.AlreadyClosed {
+		data := objectOf(
+			fld("point", core.StringValue(res.Point)),
+			fld("cle", core.StringValue(res.Key)),                      //nolint:misspell // internal key, translated at the boundary
+			fld("deja_clos", core.BoolValue(true)),                     //nolint:misspell // internal key, translated at the boundary
+			fld("envois_rapportes", int64ListValue(res.ReportedSends)), //nolint:misspell // internal key, translated at the boundary
+			fld("note", core.StringValue(native.rt.tr.M("msg.services_etat.checkpoint_already_closed"))),
+		)
+		return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+	}
+	data := objectOf(
+		fld("point", core.StringValue(res.Point)),
+		fld("cle", core.StringValue(res.Key)),                                       //nolint:misspell // internal key, translated at the boundary
+		fld("deja_clos", core.BoolValue(false)),                                     //nolint:misspell // internal key, translated at the boundary
+		fld("curseur_avant_paris", localTextValue(res.CursorBefore, native.rt.loc)), //nolint:misspell // internal key, translated at the boundary
+		fld("curseur_apres_paris", localTextValue(&res.CursorAfter, native.rt.loc)), //nolint:misspell // internal key, translated at the boundary
+		fld("envois_rapportes", int64ListValue(res.ReportedSends)),                  //nolint:misspell // internal key, translated at the boundary
+		fld("total_envois", core.IntValue(int64(len(res.ReportedSends)))),           //nolint:misspell // internal key, translated at the boundary
+	)
+	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }

@@ -235,3 +235,25 @@ func TestVaryLearningSignalsInterleavesKinds(t *testing.T) {
 		t.Fatalf("family kind: %s", got)
 	}
 }
+
+func TestValidateLearningWritesGuardrails(t *testing.T) {
+	if key, family, ok := ValidateLearningSignalKey("  confiance:personne:12  "); !ok || key != "confiance:personne:12" || family != "confiance" {
+		t.Fatalf("valid key should trim and return family: %q %q %v", key, family, ok)
+	}
+	if key, family, ok := ValidateLearningSignalKey("RULE:unused:5"); !ok || key != "RULE:unused:5" || family != "rule" {
+		t.Fatalf("uppercase prefix should resolve case-insensitively: %q %q %v", key, family, ok)
+	}
+	for _, bad := range []string{"", "   ", "sansdeuxpoints", "inconnu:1", ":123"} {
+		if _, _, ok := ValidateLearningSignalKey(bad); ok {
+			t.Fatalf("expected invalid signal key refusal for %q", bad)
+		}
+	}
+	if !ValidateLearningPostponeDays(1) || !ValidateLearningPostponeDays(14) {
+		t.Fatal("positive days must be accepted")
+	}
+	for _, bad := range []int64{0, -1, -14} {
+		if ValidateLearningPostponeDays(bad) {
+			t.Fatalf("expected non-positive postpone days refusal for %d", bad)
+		}
+	}
+}

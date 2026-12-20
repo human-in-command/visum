@@ -252,3 +252,49 @@ func TestCheckpointOfDayAtAScope(t *testing.T) {
 		t.Errorf("Sunday 19:05 in New York: %q", got)
 	}
 }
+
+func TestCheckpointKeyUsesLocalDate(t *testing.T) {
+	loc := paris(t)
+	now, _ := ParseUTC("2026-12-14T23:30:00Z") // 00:30 on 2026-12-15 in Europe/Paris
+	if got := CheckpointKey("8h", now, loc); got != "2026-12-15 8h" {
+		t.Errorf("Paris local day key: got %q, want %q", got, "2026-12-15 8h")
+	}
+	if got := CheckpointKey("12h30", now, time.UTC); got != "2026-12-14 12h30" {
+		t.Errorf("UTC day key: got %q, want %q", got, "2026-12-14 12h30")
+	}
+}
+
+func TestResolveCheckpointArgAndRefusals(t *testing.T) {
+	loc := paris(t)
+	table := persoTable(t)
+	now, _ := ParseUTC("2026-12-14T13:30:00Z") // 14:30 in Paris
+
+	cases := []struct {
+		input string
+		want  string
+		ok    bool
+	}{
+		{"", "13h", true},
+		{"current", "13h", true},
+		{"courant", "13h", true},
+		{"08:00", "8h", true},
+		{"12:30", "12h30", true},
+		{"19h", "19h", true},
+		{"3h", "", false},
+		{"25:00", "", false},
+		{"nope", "", false},
+	}
+	for _, tc := range cases {
+		got, ok := ResolveCheckpointArg(table, tc.input, now, loc)
+		if ok != tc.ok || got != tc.want {
+			t.Errorf("ResolveCheckpointArg(%q) = (%q, %v), want (%q, %v)", tc.input, got, ok, tc.want, tc.ok)
+		}
+	}
+
+	if got, ok := ResolveCheckpointArg(nil, "08:00", now, loc); !ok || got != "8h" {
+		t.Errorf("nil table historical time: got (%q, %v), want (8h, true)", got, ok)
+	}
+	if _, ok := ResolveCheckpointArg(nil, "19h", now, loc); ok {
+		t.Error("nil table must refuse non-default time 19h")
+	}
+}
