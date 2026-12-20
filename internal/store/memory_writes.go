@@ -44,26 +44,50 @@ type PersonWriteRef struct {
 func (d *DB) ResolvePersonWrite(ctx context.Context, ref string) (PersonWriteRef, error) {
 	var out PersonWriteRef
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, note, err := resolvePersonOnConn(ctx, c, ref)
-		if err != nil {
-			return err
-		}
-		id := mustInt(row, "id")
-		out = PersonWriteRef{ID: id, Slug: rowString(row, "slug"), Name: personNameOf(row),
-			Nature: rowString(row, "nature"), IsOwner: mustInt(row, "est_titulaire") != 0,
-			Archived: row["archive_le"] != nil, MergedInto: intPtr(row, "fusionnee_dans_id")}
-		if note == "" {
-			return nil
-		}
-		out.Fuzzy = true
-		_, _, bestScore, _, err := scoredPersons(ctx, c, strings.TrimSpace(ref))
-		if err != nil {
-			return err
-		}
-		out.Score = bestScore[id]
-		return nil
+		var err error
+		out, err = ResolvePersonWriteOnConn(ctx, c, ref)
+		return err
 	})
 	return out, err
+}
+
+// ResolvePersonWriteOnConn is ResolvePersonWrite on an open connection: the exact reference first
+// (`resoudre_personne(con, ref, exact=True)` of `assistant/services_memoire.py`), a unique fuzzy one
+// at a perfect score, an approximate match left to the caller to refuse.
+func ResolvePersonWriteOnConn(ctx context.Context, c *sql.Conn, ref string) (PersonWriteRef, error) {
+	row, note, err := resolvePersonOnConn(ctx, c, ref)
+	if err != nil {
+		return PersonWriteRef{}, err
+	}
+	out := PersonWriteRef{ID: mustInt(row, "id"), Slug: rowString(row, "slug"), Name: personNameOf(row),
+		Nature: rowString(row, "nature"), IsOwner: mustInt(row, "est_titulaire") != 0,
+		Archived: row["archive_le"] != nil, MergedInto: intPtr(row, "fusionnee_dans_id")} //nolint:misspell // SQL column, shared with Python
+	if note == "" {
+		return out, nil
+	}
+	out.Fuzzy = true
+	_, _, bestScore, _, err := scoredPersons(ctx, c, strings.TrimSpace(ref))
+	if err != nil {
+		return PersonWriteRef{}, err
+	}
+	out.Score = bestScore[out.ID]
+	return out, nil
+}
+
+// AmbiguousPersonCandidates lists the candidates of an ambiguous person reference as the catalogue
+// message shows them ("#id name [slug] (score)", "; "-joined), on the connection the caller holds.
+func AmbiguousPersonCandidates(ctx context.Context, c *sql.Conn, ref string) (string, error) {
+	scores, byID, bestScore, _, err := scoredPersons(ctx, c, strings.TrimSpace(ref))
+	if err != nil {
+		return "", err
+	}
+	_, ids := core.DecideResolution(scores, ResolutionScoreThreshold)
+	parts := make([]string, 0, len(ids))
+	for _, id := range ids {
+		row := byID[id]
+		parts = append(parts, fmt.Sprintf("#%d %s [%s] (%.2f)", id, personNameOf(row), rowString(row, "slug"), bestScore[id]))
+	}
+	return strings.Join(parts, "; "), nil
 }
 
 // PersonNear is one indexed person close enough to a new name to warn of a possible duplicate.

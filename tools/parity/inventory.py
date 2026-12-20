@@ -80,11 +80,9 @@ DELEGATED_COMMANDS = {
     ("preflight", "open"),
     # proposal: drop is a write
     ("proposal", "drop"),
-    # style: writes stay with Python
-    ("style", "import"),
+    # style: refuse and validate stay with Python (owner approval); import and seed are native Go (#445)
     ("style", "refuse"),
     ("style", "resolve"),
-    ("style", "seed"),
     ("style", "validate"),
     # repo: complete is a write (PR 2), qualify is native Go (#451 PR 1)
     ("repo", "complete"),
