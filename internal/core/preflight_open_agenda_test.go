@@ -165,7 +165,7 @@ func TestAgendaGuardrailsNegativeAndContextValue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PythonJSON: %v", err)
 	}
-	for _, want := range []string{`"operation":"reunion"`, `"invites":[`, `"reunion":{`, `"hors_domaine":["daniel@client.example"]`, `"horaire_paris":"`} {
+	for _, want := range []string{`"operation": "reunion"`, `"invites": [`, `"reunion": {`, `"hors_domaine": ["daniel@client.example"]`, `"horaire_paris": "`} {
 		if !strings.Contains(raw, want) {
 			t.Fatalf("AgendaContextValue JSON missing %s:\n%s", want, raw)
 		}
