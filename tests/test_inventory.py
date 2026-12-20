@@ -71,7 +71,7 @@ class TestInventory(unittest.TestCase):
         c = _entry(self.data, "reveil rythme poser")
         self.assertIsNotNone(c)
         self.assertEqual(c["nom_en"], "wakeup pace set")
-        self.assertFalse(c["go_native"], c["nom_en"])
+        self.assertTrue(c["go_native"], c["nom_en"])
 
     def test_known_native_objects_are_native(self):
         native_objects = inventory.go_native_objects()
