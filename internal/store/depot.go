@@ -429,19 +429,23 @@ func rowText(v any) (string, error) {
 // (depot.poser_reglage). An empty paroleID writes NULL.
 func (d *DB) SetSetting(ctx context.Context, key, value, by string, paroleID int64) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
-		before, err := settingOnConn(ctx, c, key)
-		if err != nil {
-			return err
-		}
-		if _, err := c.ExecContext(ctx,
-			"INSERT INTO reglage (cle, valeur, maj_le, parole_id) VALUES (?,?,?,?) "+
-				"ON CONFLICT(cle) DO UPDATE SET valeur=excluded.valeur, maj_le=excluded.maj_le, "+
-				"parole_id=excluded.parole_id",
-			key, value, d.nowISO(), nullInt64(paroleID)); err != nil {
-			return fmt.Errorf("write the setting %s: %w", key, err)
-		}
-		return d.historizeOnConn(ctx, c, "reglage", 0, key, before, value, by, paroleID)
+		return d.setSettingOnConn(ctx, c, key, value, by, paroleID)
 	})
+}
+
+func (d *DB) setSettingOnConn(ctx context.Context, c *sql.Conn, key, value, by string, paroleID int64) error {
+	before, err := settingOnConn(ctx, c, key)
+	if err != nil {
+		return err
+	}
+	if _, err := c.ExecContext(ctx,
+		"INSERT INTO reglage (cle, valeur, maj_le, parole_id) VALUES (?,?,?,?) "+
+			"ON CONFLICT(cle) DO UPDATE SET valeur=excluded.valeur, maj_le=excluded.maj_le, "+
+			"parole_id=excluded.parole_id",
+		key, value, d.nowISO(), nullInt64(paroleID)); err != nil {
+		return fmt.Errorf("write the setting %s: %w", key, err)
+	}
+	return d.historizeOnConn(ctx, c, "reglage", 0, key, before, value, by, paroleID)
 }
 
 // DeleteSetting drops one setting, reporting whether it was there, and leaves the previous value in
