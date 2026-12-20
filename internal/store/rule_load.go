@@ -60,6 +60,7 @@ type loadedRule struct {
 	ticket           *string
 	category         *string
 	statedAt         string
+	axisOrder        []string // the axes in the order their first target row appears, as Python's dict keeps them
 }
 
 // loadRulesOnConn is `charger`: every rule oldest first, targets and names filled.
@@ -135,6 +136,9 @@ func loadedRuleFromRow(row map[string]any) (loadedRule, error) {
 func appendRuleTarget(entry *loadedRule, target map[string]any) {
 	rule := &entry.rule
 	addName := func(axis, name string) {
+		if _, seen := rule.Names[axis]; !seen {
+			entry.axisOrder = append(entry.axisOrder, axis)
+		}
 		rule.Names[axis] = append(rule.Names[axis], name)
 	}
 	if value, ok := mapInt(target, "canal_id"); ok {

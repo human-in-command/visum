@@ -32,8 +32,8 @@ func runRule(argv []string, req request, prog0 string, stdout, stderr io.Writer)
 
 func ruleGroupDecl() groupDecl {
 	verbs := map[string]verbDecl{
-		"add":     {internal: "rule ajouter"},   //nolint:misspell // internal command name, translated at the boundary
-		"attach":  {internal: "rule rattacher"}, //nolint:misspell // internal command name, translated at the boundary
+		"add":     {internal: "rule ajouter"}, //nolint:misspell // internal command name, translated at the boundary
+		"attach":  ruleAttachDecl(),
 		"confirm": ruleConfirmDecl(),
 		"list": {
 			internal: "rule lister", //nolint:misspell // internal command name, translated at the boundary
@@ -192,6 +192,10 @@ func resolveRuleTargets(native nativeRead, v *leafValues) (core.RuleTargetSet, *
 			func(ref string) (int64, *ruleTargetRefusal, error) { return resolveRuleTopic(native, ref) }},
 		{"discussion", func(id int64) { targets.Discussion = append(targets.Discussion, id) }, //nolint:misspell // internal dest name
 			func(ref string) (int64, *ruleTargetRefusal, error) { return resolveRuleChannel(native, ref) }},
+		{"compte", func(id int64) { targets.Account = append(targets.Account, id) }, //nolint:misspell // internal dest name
+			func(ref string) (int64, *ruleTargetRefusal, error) { return resolveRuleAccount(native, ref) }},
+		{"espace", func(id int64) { targets.Space = append(targets.Space, id) }, //nolint:misspell // internal dest name
+			func(ref string) (int64, *ruleTargetRefusal, error) { return resolveRuleSpace(native, ref) }},
 	}
 	for _, axis := range axes {
 		seen := map[int64]bool{}
