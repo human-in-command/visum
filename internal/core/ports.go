@@ -153,17 +153,6 @@ type Bridge interface {
 	Notify(ctx context.Context, text string) error
 }
 
-// ConnectorCapabilities declares what a connector adapter can do. It is a declaration of ability, not a
-// permission: whether an action is allowed is decided by the core guardrails from the mandate and the facts.
-type ConnectorCapabilities struct {
-	Source              string `json:"source"` // the connector name: "m365", "gmail", "imap" or "demo"
-	CanRead             bool   `json:"can_read"`
-	CanWrite            bool   `json:"can_write"`
-	CanSend             bool   `json:"can_send"`
-	SupportsPreflight   bool   `json:"supports_preflight"`
-	SupportsAttachments bool   `json:"supports_attachments"` // attachments on a written message
-}
-
 // Invocation is one CLI call handed to the router: the command words and the arguments that follow them.
 type Invocation struct {
 	Object string
@@ -186,31 +175,39 @@ type writeAuthorizationSeal string
 
 const writeAuthorizationSealValue writeAuthorizationSeal = "visum.write-authorization.sealed.v1"
 
-// WriteAuthorization is the sealed proof that the core guardrails authorized one outbound write. Only the core
-// issues it, through issueWriteAuthorization, after its checks pass; an adapter receives it and presents it at
-// the write port, and Valid is the check that port applies. Copying a value copies the authorization: it is a
+// WriteAuthorization is the sealed proof that the core guardrails authorized one outbound write: one action, on one
+// target. Only the core issues it, through AuthorizeWrite, after its checks pass; an adapter receives it and presents
+// it at the write port, and Permit is the check that port applies. Copying a value copies the authorization: it is a
 // capability for the one write it names, nothing more.
 type WriteAuthorization struct {
 	seal        writeAuthorizationSeal
 	subject     string // who the write acts for, as the guardrail recorded it
-	preflightID string // the confirmed pre-flight the write presents, when one was confirmed
+	preflightID string // the confirmed pre-flight the write presents
+	action      string // the action of that pre-flight, one of PreflightActions
+	targetRef   string // the one target it may reach: a channel reference, or a Write…Ref value
 }
 
-// issueWriteAuthorization seals an authorization for subject. The core calls it only once every guardrail check
-// has passed; either fact empty refuses to seal, and the zero value that comes back is invalid.
-func issueWriteAuthorization(subject, preflightID string) WriteAuthorization {
-	subject = strings.TrimSpace(subject)
-	preflightID = strings.TrimSpace(preflightID)
-	if subject == "" || preflightID == "" {
+// issueWriteAuthorization seals an authorization. The core calls it only once every guardrail check has passed; any
+// fact left empty refuses to seal, and the zero value that comes back is invalid.
+func issueWriteAuthorization(preflightID string, write AuthorizedWrite) WriteAuthorization {
+	issued := WriteAuthorization{
+		seal:        writeAuthorizationSealValue,
+		subject:     strings.TrimSpace(write.Subject),
+		preflightID: strings.TrimSpace(preflightID),
+		action:      strings.TrimSpace(write.Action),
+		targetRef:   strings.TrimSpace(write.TargetRef),
+	}
+	if !issued.Valid() {
 		return WriteAuthorization{}
 	}
-	return WriteAuthorization{seal: writeAuthorizationSealValue, subject: subject, preflightID: preflightID}
+	return issued
 }
 
 // Valid reports whether the core issued this authorization. A zero value, and any value another package
-// assembled from its exported surface, is invalid.
+// assembled from its exported surface, is invalid. A write port asks Permit, which also checks what was authorized.
 func (a WriteAuthorization) Valid() bool {
-	return a.seal == writeAuthorizationSealValue && a.subject != "" && a.preflightID != ""
+	return a.seal == writeAuthorizationSealValue && a.subject != "" && a.preflightID != "" &&
+		a.action != "" && a.targetRef != ""
 }
 
 // Subject is who the authorized write acts for, as the guardrail recorded it at issue time.
@@ -219,9 +216,16 @@ func (a WriteAuthorization) Subject() string { return a.subject }
 // PreflightID is the confirmed pre-flight the authorized write presents.
 func (a WriteAuthorization) PreflightID() string { return a.preflightID }
 
+// Action is the action the write was authorized for.
+func (a WriteAuthorization) Action() string { return a.action }
+
+// TargetRef is the one target the write was authorized to reach.
+func (a WriteAuthorization) TargetRef() string { return a.targetRef }
+
 // String describes the authorization without its seal.
 func (a WriteAuthorization) String() string {
-	return fmt.Sprintf("WriteAuthorization(subject=%q, preflight=%q, valid=%t)", a.subject, a.preflightID, a.Valid())
+	return fmt.Sprintf("WriteAuthorization(subject=%q, preflight=%q, action=%q, target=%q, valid=%t)",
+		a.subject, a.preflightID, a.action, a.targetRef, a.Valid())
 }
 
 var (

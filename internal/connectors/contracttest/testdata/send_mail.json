@@ -1,0 +1,21 @@
+[
+  {
+    "method": "POST",
+    "url": "https://api.example.com/drafts",
+    "request_json": {"to": ["sam@example.com"], "subject": "Plan"},
+    "status": 201,
+    "json": {"id": "d-1"}
+  },
+  {
+    "method": "GET",
+    "url": "https://api.example.com/drafts/d-1",
+    "status": 200,
+    "json": {"to": ["sam@example.com"], "subject": "Plan"}
+  },
+  {
+    "method": "POST",
+    "url": "https://api.example.com/drafts/d-1/send",
+    "status": 202,
+    "commits": true
+  }
+]

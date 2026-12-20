@@ -1,5 +1,9 @@
-// Package connectors holds the adapters of the external systems: Microsoft 365, Gmail, IMAP and the demo.
+// Package connectors holds what the adapters of the external systems share (ADR 0002): the registry that opens a
+// connector by its name, the HTTP transport and the client that classifies every answer, and the reading of the stored
+// settings. The adapters themselves (Microsoft 365, Gmail, IMAP, the demo, the messaging gateways) are packages of
+// their own below this one, as the external router and the control bridge are.
 //
-// An adapter is the only code that leaves the machine. It reads and writes a remote account on behalf of the core,
-// behind the port that layer declares, and never decides on its own whether an action is allowed.
+// An adapter implements the ports of the core (core.ConnectorRead, core.ConnectorWrite and the abilities it has) and
+// proves it against the contract suite of the contracttest package, offline. It depends on the core and on net/http,
+// never on the store: it executes what was decided, and decides nothing.
 package connectors

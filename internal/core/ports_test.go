@@ -117,32 +117,40 @@ func TestWriteAuthorizationSealed(t *testing.T) {
 		t.Errorf("zero value names a subject or a pre-flight: %q, %q", zero.Subject(), zero.PreflightID())
 	}
 
-	issued := issueWriteAuthorization("owner@example.com", "PF-1")
+	write := AuthorizedWrite{Subject: "owner@example.com", Action: PreflightActionMessage, TargetRef: "chat-1"}
+	issued := issueWriteAuthorization("PF-1", write)
 	if !issued.Valid() {
 		t.Fatal("an authorization the core issued is invalid")
 	}
 	if issued.Subject() != "owner@example.com" || issued.PreflightID() != "PF-1" {
 		t.Errorf("issued: got %q, %q", issued.Subject(), issued.PreflightID())
 	}
+	if issued.Action() != PreflightActionMessage || issued.TargetRef() != "chat-1" {
+		t.Errorf("issued: got action %q, target %q", issued.Action(), issued.TargetRef())
+	}
 	if out := issued.String(); strings.Contains(out, string(writeAuthorizationSealValue)) {
 		t.Errorf("the string form prints the seal: %s", out)
 	}
 
-	trimmed := issueWriteAuthorization("  owner@example.com  ", "  PF-1  ")
+	trimmed := issueWriteAuthorization("  PF-1  ", AuthorizedWrite{
+		Subject: "  owner@example.com  ", Action: " message ", TargetRef: " chat-1 "})
 	if !trimmed.Valid() || trimmed.Subject() != "owner@example.com" || trimmed.PreflightID() != "PF-1" {
 		t.Errorf("issue does not trim its facts: %q, %q, valid %t", trimmed.Subject(), trimmed.PreflightID(), trimmed.Valid())
 	}
 
 	// A wrong seal is invalid even with both facts present: the seal is what the core checks, not the facts.
-	forged := WriteAuthorization{seal: "forged-seal", subject: "owner@example.com", preflightID: "PF-1"}
+	forged := issued
+	forged.seal = "forged-seal"
 	if forged.Valid() {
 		t.Error("a forged seal validates")
 	}
 	for _, unsealed := range []WriteAuthorization{
-		issueWriteAuthorization("", "PF-1"),
-		issueWriteAuthorization("owner@example.com", ""),
-		issueWriteAuthorization("   ", "PF-1"),
-		issueWriteAuthorization("owner@example.com", "   "),
+		issueWriteAuthorization("", write),
+		issueWriteAuthorization("   ", write),
+		issueWriteAuthorization("PF-1", AuthorizedWrite{Action: write.Action, TargetRef: write.TargetRef}),
+		issueWriteAuthorization("PF-1", AuthorizedWrite{Subject: write.Subject, TargetRef: write.TargetRef}),
+		issueWriteAuthorization("PF-1", AuthorizedWrite{Subject: write.Subject, Action: write.Action}),
+		issueWriteAuthorization("PF-1", AuthorizedWrite{Subject: "   ", Action: write.Action, TargetRef: write.TargetRef}),
 	} {
 		if unsealed.Valid() {
 			t.Error("issue seals an authorization with a missing fact")

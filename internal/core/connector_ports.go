@@ -1,0 +1,127 @@
+// The ports of the external systems (ADR 0002), ported from the contract of `assistant/connecteurs/base.py`. The core
+// declares them and the adapters of `internal/connectors` implement them. ConnectorRead is what every connector does;
+// ConnectorWrite is the two writes of the contract; each interface after them is one ability, that a connector has or
+// has not: a caller asks for it, and an absent one is refused by name.
+//
+// An adapter executes. It answers facts, it never decides whether a write is allowed, and it reports every failure as a
+// ConnectorError.
+
+package core
+
+import "context"
+
+// ConnectorCapabilities declares what a connector adapter can do. It is a declaration of ability, not a
+// permission: whether an action is allowed is decided by the core guardrails from the mandate and the facts.
+type ConnectorCapabilities struct {
+	Source              string `json:"source"` // the connector name, as stored: "m365", "gmail", "imap", "demo"…
+	Label               string `json:"label"`  // the external system, as messages name it: "Graph"
+	CanRead             bool   `json:"can_read"`
+	CanWrite            bool   `json:"can_write"` // it implements ConnectorWrite
+	CanSend             bool   `json:"can_send"`
+	SupportsPreflight   bool   `json:"supports_preflight"`
+	SupportsAttachments bool   `json:"supports_attachments"` // attachments on a written message
+
+	Chats            bool   `json:"chats"`              // it has chats to read
+	MentionsOwner    bool   `json:"mentions_owner"`     // its messages say whether they name the owner
+	SocialNetwork    bool   `json:"social_network"`     // a first contact there waits for the checkpoint
+	Drafts           bool   `json:"drafts"`             // it can leave a mail as a draft
+	BlindCopy        bool   `json:"blind_copy"`         // it sets and reads again a declared blind copy
+	InlineMailImages bool   `json:"inline_mail_images"` // images in the body of a mail
+	ChatImages       bool   `json:"chat_images"`        // images in the body of a chat message
+	CalendarFilter   bool   `json:"calendar_filter"`    // it reads the calendars it is told to
+	CommentNeedsSend bool   `json:"comment_needs_send"` // an answer that is not sent cannot carry a comment
+	RoutesByChannel  bool   `json:"routes_by_channel"`  // the channel says which account sends
+	PlainTextOnly    bool   `json:"plain_text_only"`
+	MaxTextRunes     int    `json:"max_text_runes"` // zero: no limit of its own
+	RefPrefix        string `json:"ref_prefix"`     // "sms", "wa", "gm": how its references start
+}
+
+// ConnectorRead is the read port every connector implements. No method changes anything at the source.
+type ConnectorRead interface {
+	Capabilities() ConnectorCapabilities
+	// Rights tells the state of the connection from what is stored.
+	Rights(ctx context.Context) (ConnectorRights, error)
+	Owner(ctx context.Context) (SourceAccount, error)
+	// Collect runs one pass. It fails only when every section failed, or when the connection is dead.
+	Collect(ctx context.Context, request CollectRequest) (Collection, error)
+	ReadChat(ctx context.Context, query ChatQuery) ([]SourceMessage, error)
+	ReadMail(ctx context.Context, messageRef string) (SourceMessage, error)
+	ChatMembers(ctx context.Context, chatRef string) ([]SourcePerson, error)
+	ListAttachments(ctx context.Context, messageRef string) ([]SourceFile, error)
+	ReadAttachment(ctx context.Context, query AttachmentQuery) (AttachmentContent, error)
+}
+
+// ConnectorWrite is the write port. Every method of this port and of the write abilities below takes the authorization
+// of that one write, and calls its Permit before anything else: no request leaves without it. A write is never
+// replayed. A failure after the request may have left is a ConnectorError of code CodeWriteUncertain.
+type ConnectorWrite interface {
+	// SendChat posts in an existing conversation. Action `message`, target: the conversation.
+	SendChat(ctx context.Context, authorization WriteAuthorization, message ChatMessageWrite) (WriteReceipt, error)
+	// SendOwnerMail writes to the owner alone. Action `mail`, target: WriteOwnerMailRef.
+	SendOwnerMail(ctx context.Context, authorization WriteAuthorization, mail OwnerMailWrite) (WriteReceipt, error)
+}
+
+// ConnectorChatOpener writes the first message of a conversation. Action `message`, target: NewChatWrite.TargetRef.
+type ConnectorChatOpener interface {
+	// OpenChat opens the conversation, reads its members again, and posts only when they are exactly those expected.
+	OpenChat(ctx context.Context, authorization WriteAuthorization, chat NewChatWrite) (NewChatReceipt, error)
+}
+
+// ConnectorReactions sets a reaction. Action `reaction`, target: the conversation.
+type ConnectorReactions interface {
+	React(ctx context.Context, authorization WriteAuthorization, reaction ReactionWrite) (WriteReceipt, error)
+}
+
+// ConnectorReactionNames turns what was asked into the reaction the provider accepts, without a call. It is apart from
+// ConnectorReactions: a trial database checks a reaction and sets none.
+type ConnectorReactionNames interface {
+	NormalizeReaction(text string) (string, error)
+}
+
+// ConnectorMailWrite writes a mail. Action `mail`, target: WriteMailRef of the operation.
+type ConnectorMailWrite interface {
+	// WriteMail creates a draft, reads it again, and sends it only when it is exactly the declared mail. A difference
+	// is a certain failure, with its Gaps: nothing was sent.
+	WriteMail(ctx context.Context, authorization WriteAuthorization, mail MailWrite) (MailReceipt, error)
+}
+
+// ConnectorCalendarWrite writes in the calendar. Action `agenda`, target: WriteCalendarRef of the event.
+type ConnectorCalendarWrite interface {
+	WriteCalendar(ctx context.Context, authorization WriteAuthorization, write CalendarWrite) (CalendarReceipt, error)
+}
+
+// ConnectorSendMode tells how the owner set the connection: a fact. The core decides what it closes.
+type ConnectorSendMode interface {
+	// DraftOnly reports whether a mail may only be left as a draft.
+	DraftOnly(ctx context.Context) (bool, error)
+}
+
+// ConnectorConversations reads a whole mail thread.
+type ConnectorConversations interface {
+	ReadConversation(ctx context.Context, query ChatQuery) ([]SourceMessage, error)
+}
+
+// ConnectorMailSearch searches at the source.
+type ConnectorMailSearch interface {
+	SearchMail(ctx context.Context, query string, limit int) ([]SourceMessage, error)
+}
+
+// ConnectorMailFinder finds a mail that moved.
+type ConnectorMailFinder interface {
+	// FindMail gives every current reference of an internet message id, drafts left out. None or several is an answer:
+	// the caller never guesses.
+	FindMail(ctx context.Context, internetMessageID string) ([]string, error)
+}
+
+// ConnectorSourceClass reads again the class the source gives a mail.
+type ConnectorSourceClass interface {
+	ReadSourceClass(ctx context.Context, messageRef string) (string, error)
+}
+
+// ConnectorCalendarRead reads the calendar on demand.
+type ConnectorCalendarRead interface {
+	// ReadCalendar gives the events of a window, and whether the source cut the list.
+	ReadCalendar(ctx context.Context, window TimeSpan, calendars string) (events []SourceEvent, truncated bool, err error)
+	// ReadEvent gives an event by its reference or its iCalendar UID: several for a series, none when it is unknown.
+	ReadEvent(ctx context.Context, ref, calendars string) ([]SourceEvent, error)
+}
