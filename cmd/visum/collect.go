@@ -60,6 +60,7 @@ type collectCall struct {
 	bySlug   map[string]core.Espace
 	synced   store.SpaceSyncResult
 	warnings []string
+	capture  *collectCapture
 }
 
 // notNativeStatistics are the connectors whose pass statistics Python reports and Go does not count yet: their
@@ -70,22 +71,26 @@ var notNativeStatistics = map[string]bool{"imap": true, "sms_gateway": true}
 func collectVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	call := &collectCall{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr,
 		teams: v.flag("teams"), force: v.flag("force"), dryRun: v.flag("a_sec")} //nolint:misspell // internal dest name
-	ctx := context.Background()
-	if code, done := call.prepare(ctx); done {
+	return call.runPass(context.Background())
+}
+
+// runPass is one pass: the hand-over, the plan, then the targets.
+func (c *collectCall) runPass(ctx context.Context) int {
+	if code, done := c.prepare(ctx); done {
 		return code
 	}
-	plan, code, done := call.plan(ctx)
+	plan, code, done := c.plan(ctx)
 	if done {
 		return code
 	}
-	return call.execute(ctx, plan)
+	return c.execute(ctx, plan)
 }
 
 // prepare reads the configuration and decides the hand-over, before any write.
 func (c *collectCall) prepare(ctx context.Context) (int, bool) {
 	spaces, err := core.ReadSpaces(c.native.conf)
 	if err != nil {
-		return failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
+		return c.failUsage(err.Error()), true
 	}
 	c.spaces = spaces
 	c.bySlug = map[string]core.Espace{}
@@ -94,7 +99,7 @@ func (c *collectCall) prepare(ctx context.Context) (int, bool) {
 	}
 	start, end, weekdays, err := core.CollectionWindow(c.native.conf)
 	if err != nil {
-		return failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
+		return c.failUsage(err.Error()), true
 	}
 	c.window = core.SlotWindow{StartHour: start, EndHour: end, WeekdaysOnly: weekdays,
 		RawStart: strings.TrimSpace(c.native.conf.Opt(core.CollectSection, "heure_debut")),
@@ -107,14 +112,14 @@ func (c *collectCall) prepare(ctx context.Context) (int, bool) {
 	}
 	trial, _, err := c.native.db.Setting(ctx, demoMarkerKey)
 	if err != nil {
-		return failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
+		return c.failUsage(err.Error()), true
 	}
 	c.registry, err = newConnectorRegistry(c.native.rt.tr, trial == "1")
 	if err != nil {
-		return failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
+		return c.failUsage(err.Error()), true
 	}
 	if code, _ := core.CollectHandover(c.handoverInput()); code != "" {
-		return handToPython(c.native, c.v, c.stdout, c.stderr), true
+		return c.handOver(), true
 	}
 	return 0, false
 }
@@ -157,7 +162,7 @@ func (c *collectCall) filteredAccounts() []core.Compte {
 func (c *collectCall) plan(ctx context.Context) (core.CollectPlan, int, bool) {
 	synced, err := c.native.db.SyncSpaceAccounts(ctx, c.spaces)
 	if err != nil {
-		return core.CollectPlan{}, failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
+		return core.CollectPlan{}, c.failUsage(err.Error()), true
 	}
 	c.synced = synced
 	accounts := c.filteredAccounts()
@@ -178,7 +183,7 @@ func (c *collectCall) plan(ctx context.Context) (core.CollectPlan, int, bool) {
 	if !plan.Nothing() {
 		remaining, err = c.native.db.BackoffRemaining(ctx, plan.Genre, nowISO(c.native))
 		if err != nil {
-			return plan, failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
+			return plan, c.failUsage(err.Error()), true
 		}
 		plan = core.CollectBackoffPlan(plan, c.force, remaining)
 	}
@@ -214,7 +219,7 @@ func (collectClock) Now() time.Time { return time.Now().UTC() }
 func (c *collectCall) answerNothing(plan core.CollectPlan, remaining int) int {
 	reason := plan.Reason(c.window, remaining, c.native.rt.tr)
 	data := objectOf(fld("fait", core.BoolValue(false)), fld("raison", core.StringValue(reason))) //nolint:misspell // internal keys, translated at the boundary
-	return succeed(c.native, c.internal, data, c.warnings, c.wantJSON, c.stdout, c.stderr)
+	return c.succeed(data)
 }
 
 // execute takes the lock, purges the old passes, runs every target and writes the report.
@@ -225,12 +230,12 @@ func (c *collectCall) execute(ctx context.Context, plan core.CollectPlan) int {
 		var err error
 		wake, err = notifier.New(c.native.conf, notifier.Options{Translator: c.native.rt.tr})
 		if err != nil {
-			return writeAppFailure(c.native, c.internal, err, c.wantJSON, c.stdout, c.stderr)
+			return c.appFailure(err)
 		}
 	}
 	lock, err := c.native.db.NewCollectionLock(ctx, plan.LockName)
 	if err != nil {
-		return failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr)
+		return c.failUsage(err.Error())
 	}
 	if !lock.Acquire() {
 		busy := core.CollectPlan{NothingKey: core.CollectNothingBusy, Genre: plan.Genre}

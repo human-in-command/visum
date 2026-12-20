@@ -17,7 +17,7 @@ import (
 
 // searchIndexVerb answers `visum search index [--budget-seconds S] [--all] [--dry-run]`.
 func searchIndexVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
-	settings := searchONNXSettings(native.rt.conf)
+	settings := searchONNXSettings(native.conf)
 	var budget *float64
 	if v.has("budget_secondes") { //nolint:misspell // internal dest name
 		raw := strings.TrimSpace(v.text("budget_secondes")) //nolint:misspell // internal dest name
@@ -103,7 +103,7 @@ func searchIndexValue(native nativeRead, report store.SearchIndexReport) core.Va
 
 // searchStateVerb answers `visum search state`.
 func searchStateVerb(native nativeRead, _ *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
-	settings := searchONNXSettings(native.rt.conf)
+	settings := searchONNXSettings(native.conf)
 	instStatus := onnx.InspectInstallation(settings)
 	state, err := native.db.SearchState(context.Background(), settings.Model, native.rt.loc)
 	if err != nil {
@@ -193,7 +193,7 @@ func installStatusValue(status onnx.InstallStatus) core.Value {
 
 // searchInstallVerb answers `visum search install [--dry-run] [--force]`.
 func searchInstallVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
-	settings := searchONNXSettings(native.rt.conf)
+	settings := searchONNXSettings(native.conf)
 	inst := searchInstaller()
 	res, err := inst.Install(context.Background(), settings, v.flag("a_sec"), v.flag("forcer")) //nolint:misspell // internal dest names
 	if err != nil {
