@@ -1,0 +1,91 @@
+[
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me?$select=id,displayName,mail,userPrincipalName",
+    "status": 200,
+    "json": {
+      "id": "owner-1",
+      "displayName": "Camille Demo",
+      "mail": "camille.demo@example.com",
+      "userPrincipalName": "camille.demo@example.com"
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://graph.microsoft.com/v1.0/chats",
+    "request_json": {
+      "chatType": "group",
+      "topic": "Trip",
+      "members": [
+        {
+          "@odata.type": "#microsoft.graph.aadUserConversationMember",
+          "roles": [
+            "owner"
+          ],
+          "user@odata.bind": "https://graph.microsoft.com/v1.0/users('owner-1')"
+        },
+        {
+          "@odata.type": "#microsoft.graph.aadUserConversationMember",
+          "roles": [
+            "owner"
+          ],
+          "user@odata.bind": "https://graph.microsoft.com/v1.0/users('other-1')"
+        },
+        {
+          "@odata.type": "#microsoft.graph.aadUserConversationMember",
+          "roles": [
+            "owner"
+          ],
+          "user@odata.bind": "https://graph.microsoft.com/v1.0/users('o''robin@example.com')"
+        }
+      ]
+    },
+    "status": 201,
+    "json": {
+      "id": "group-1",
+      "chatType": "group"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/chats/group-1/members",
+    "status": 200,
+    "json": {
+      "value": [
+        {
+          "displayName": "Camille Demo",
+          "email": "camille.demo@example.com",
+          "userId": "owner-1",
+          "tenantId": "t-1"
+        },
+        {
+          "displayName": "Alex Sample",
+          "email": "alex@example.com",
+          "userId": "other-1",
+          "tenantId": "t-1"
+        },
+        {
+          "displayName": "Robin Trial",
+          "email": "o'robin@example.com",
+          "userId": "other-2",
+          "tenantId": "t-1"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://graph.microsoft.com/v1.0/chats/group-1/messages",
+    "request_json": {
+      "body": {
+        "contentType": "html",
+        "content": "Hello &amp; welcome<br>"
+      }
+    },
+    "status": 201,
+    "json": {
+      "id": "m-2"
+    },
+    "commits": true
+  }
+]

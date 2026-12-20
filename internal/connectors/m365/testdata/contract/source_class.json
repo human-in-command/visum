@@ -1,0 +1,11 @@
+[
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me/messages/mail-1%3D?$select=id,inferenceClassification",
+    "status": 200,
+    "json": {
+      "id": "mail-1=",
+      "inferenceClassification": "other"
+    }
+  }
+]

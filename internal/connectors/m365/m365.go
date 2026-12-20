@@ -69,9 +69,11 @@ func Open(environment connectors.Environment) (core.ConnectorRead, error) {
 		graph: &graphClient{http: client, tokens: tokens, tr: environment.Translator, throttle: limits, stats: stats}}, nil
 }
 
-// Capabilities declares what the connector does today: each read and each write adds its own.
+// Capabilities declares what the connector does. It leaves no draft: the one a mail goes through is taken away or sent.
 func (*Connector) Capabilities() core.ConnectorCapabilities {
-	return core.ConnectorCapabilities{Source: Name, Label: Label, CanRead: true, Chats: true, MentionsOwner: true}
+	return core.ConnectorCapabilities{Source: Name, Label: Label, CanRead: true, CanWrite: true, CanSend: true,
+		SupportsPreflight: true, SupportsAttachments: true, Chats: true, MentionsOwner: true, BlindCopy: true,
+		InlineMailImages: true, ChatImages: true, CommentNeedsSend: true}
 }
 
 // Rights tells the state of the connection from the stored token.
@@ -134,5 +136,6 @@ func (c *Connector) readOwner(ctx context.Context) (core.SourceAccount, error) {
 
 var (
 	_ core.ConnectorRead     = (*Connector)(nil)
+	_ core.ConnectorWrite    = (*Connector)(nil)
 	_ core.ConnectorSendMode = (*Connector)(nil)
 )
