@@ -53,6 +53,8 @@ type WakeupCloseResult struct {
 type ruleTraceEntry struct {
 	ruleID int64
 	moment string
+	// signalKey names the learning signal shown in the place of a rule, when moment is toCheckMoment.
+	signalKey string
 }
 
 // WakeupClose executes `wakeup close` against the store.

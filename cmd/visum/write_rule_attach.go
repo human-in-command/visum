@@ -14,26 +14,34 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
+// ruleTargetOptions are the seven target filter options shared by `rule add`, `rule list` and `rule attach`.
+func ruleTargetOptions() []optDecl {
+	return []optDecl{
+		{flag: "--person", dest: "personne", kind: optAppendText},                                                      //nolint:misspell // internal dest name
+		{flag: "--group", dest: "groupe", kind: optAppendText},                                                         //nolint:misspell // internal dest name
+		{flag: "--topic", dest: "sujet", kind: optAppendText},                                                          //nolint:misspell // internal dest name
+		{flag: "--conversation", dest: "discussion", kind: optAppendText},                                              //nolint:misspell // internal dest name
+		{flag: "--conversation-type", dest: "type_discussion", kind: optAppendChoice, choices: core.StyleChannelTypes}, //nolint:misspell // internal dest name
+		{flag: "--account", dest: "compte", kind: optAppendText},                                                       //nolint:misspell // internal dest name
+		{flag: "--space", dest: "espace", kind: optAppendText},                                                         //nolint:misspell // internal dest name
+	}
+}
+
 // ruleAttachDecl is the native `rule attach <id> [--moment ...] [targets] [--until ...] [--rank N] [--clear ...]`.
 func ruleAttachDecl() verbDecl {
+	options := []optDecl{{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments}}
+	options = append(options, ruleTargetOptions()...)
+	options = append(options,
+		optDecl{flag: "--until", dest: "jusqu_a", kind: optText},                                       //nolint:misspell // internal dest name
+		optDecl{flag: "--rank", dest: "rang", kind: optInt},                                            //nolint:misspell // internal dest name
+		optDecl{flag: "--clear", dest: "vider", kind: optAppendChoice, choices: core.RuleClearChoices}, //nolint:misspell // internal dest name
+		approvalOption(false),
+	)
 	return verbDecl{
 		internal: "rule rattacher", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
 			positionals: []posDecl{{name: "id", required: true, isInt: true}},
-			options: []optDecl{
-				{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments},
-				{flag: "--person", dest: "personne", kind: optAppendText},                                                      //nolint:misspell // internal dest name
-				{flag: "--group", dest: "groupe", kind: optAppendText},                                                         //nolint:misspell // internal dest name
-				{flag: "--topic", dest: "sujet", kind: optAppendText},                                                          //nolint:misspell // internal dest name
-				{flag: "--conversation", dest: "discussion", kind: optAppendText},                                              //nolint:misspell // internal dest name
-				{flag: "--conversation-type", dest: "type_discussion", kind: optAppendChoice, choices: core.StyleChannelTypes}, //nolint:misspell // internal dest name
-				{flag: "--account", dest: "compte", kind: optAppendText},                                                       //nolint:misspell // internal dest name
-				{flag: "--space", dest: "espace", kind: optAppendText},                                                         //nolint:misspell // internal dest name
-				{flag: "--until", dest: "jusqu_a", kind: optText},                                                              //nolint:misspell // internal dest name
-				{flag: "--rank", dest: "rang", kind: optInt},                                                                   //nolint:misspell // internal dest name
-				{flag: "--clear", dest: "vider", kind: optAppendChoice, choices: core.RuleClearChoices},                        //nolint:misspell // internal dest name
-				approvalOption(false),
-			},
+			options:     options,
 		},
 		native: ruleAttachVerb,
 	}

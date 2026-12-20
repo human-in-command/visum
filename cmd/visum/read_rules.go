@@ -1,7 +1,7 @@
-// The native read-only rules family (issue #401): `rule list` and `rule show` with their target
-// filters resolved the way `services_rule.cible` resolves them, `follow list`, and the wake-up pace
-// listing under the `wakeup` group. Write verbs stay with Python; `rule list --account/--space`
-// also stay with Python (the store exports no account/space listing to resolve them against).
+// The native rules family (issues #401, #439, #440, #441): `rule add`, `rule list`, `rule show`,
+// `rule attach`, `rule confirm`, `rule remove`, `follow list`, and the wake-up pace listing under
+// the `wakeup` group. `rule list --account/--space` stay with Python (the store exports no
+// account/space listing to resolve them against).
 package main
 
 import (
@@ -31,27 +31,22 @@ func runRule(argv []string, req request, prog0 string, stdout, stderr io.Writer)
 }
 
 func ruleGroupDecl() groupDecl {
+	listOpts := append([]optDecl{{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments}},
+		ruleTargetOptions()...)
+	listOpts = append(listOpts,
+		optDecl{flag: "--to-sort", dest: "a_trier", kind: optFlag}, //nolint:misspell // internal dest name
+		optDecl{flag: "--all", dest: "toutes", kind: optFlag},      //nolint:misspell // internal dest name
+		optDecl{flag: "--limit", dest: "limite", kind: optInt},     //nolint:misspell // internal dest name
+	)
 	verbs := map[string]verbDecl{
-		"add":     {internal: "rule ajouter"}, //nolint:misspell // internal command name, translated at the boundary
+		"add":     ruleAddDecl(),
 		"attach":  ruleAttachDecl(),
 		"confirm": ruleConfirmDecl(),
 		"list": {
 			internal: "rule lister", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{options: []optDecl{
-				{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments},
-				{flag: "--person", dest: "personne", kind: optAppendText},                                                      //nolint:misspell // internal dest name
-				{flag: "--group", dest: "groupe", kind: optAppendText},                                                         //nolint:misspell // internal dest name
-				{flag: "--topic", dest: "sujet", kind: optAppendText},                                                          //nolint:misspell // internal dest name
-				{flag: "--conversation", dest: "discussion", kind: optAppendText},                                              //nolint:misspell // internal dest name
-				{flag: "--conversation-type", dest: "type_discussion", kind: optAppendChoice, choices: core.StyleChannelTypes}, //nolint:misspell // internal dest name
-				{flag: "--account", dest: "compte", kind: optAppendText},                                                       //nolint:misspell // internal dest name
-				{flag: "--space", dest: "espace", kind: optAppendText},                                                         //nolint:misspell // internal dest name
-				{flag: "--to-sort", dest: "a_trier", kind: optFlag},                                                            //nolint:misspell // internal dest name
-				{flag: "--all", dest: "toutes", kind: optFlag},                                                                 //nolint:misspell // internal dest name
-				{flag: "--limit", dest: "limite", kind: optInt},                                                                //nolint:misspell // internal dest name
-			}},
-			native: ruleListVerb,
-			when:   func(v *leafValues) bool { return !v.has("compte") && !v.has("espace") }, //nolint:misspell // internal dest name
+			decl:     commandDecl{options: listOpts},
+			native:   ruleListVerb,
+			when:     func(v *leafValues) bool { return !v.has("compte") && !v.has("espace") }, //nolint:misspell // internal dest name
 		},
 		"remove": ruleRemoveDecl(),
 		"show": {
