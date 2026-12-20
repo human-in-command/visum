@@ -10,7 +10,7 @@ All repository tests use Python's standard `unittest` under `tests/`.
 ### Parity scenarios: one module per lot
 
 Two port PRs must never edit `tools/parity/scenarios.py` at the same place. A lot puts its parity scenarios (and
-their seed helpers) in its own module of `tools/parity/scenarios_lots/`, named after its issue (`i583.py` for #583), exporting a `SCENARIOS` tuple built
+their seed helpers) in its own module of `tools/parity/scenarios_lots/`, named `i` followed by its issue number, exporting a `SCENARIOS` tuple built
 from the shared blocks of `tools/parity/scenario_blocks.py` (`from ..scenario_blocks import Scenario, _write, …` —
 never from `scenarios.py`, which would be a circular import). `scenarios.py` gathers these modules in a stable
 order (sorted by file name) and inserts their scenarios at the head of `_EPIC_3`; an underscore prefix excludes a
