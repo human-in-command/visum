@@ -47,10 +47,10 @@ This binary answers --version and --help itself, runs the setting, demo, state, 
 checkpoint list, to-handle, welcome, rule/follow, style/learning, person/topic/case/group reads,
 the governance reads (approval list, mode show/matrix, mandate list/suggestions, auto state, phase
 show, preflight list/show, proposal list/show, register show/summary, candidates, delivery
-  uncertain, report deliveries --reading), the message/context/channel/exchanges reads, the message
-  confirm and sender writes, the reading seen write, search, the local agenda reads, the brief views
-  (--today, --meeting) and the routing/repo reads natively, and hands every other command to the
-  Python implementation.
+uncertain, report deliveries --reading), the message/context/channel/exchanges reads, the message
+confirm and sender writes, the reading seen write, search, the local agenda reads, the brief views
+(--today, --meeting) and the routing/repo reads natively, and hands every other command to the
+Python implementation.
 `
 
 // envelope is the JSON answer of a failed call that ran no command. The field order is the one the Python
