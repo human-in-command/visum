@@ -160,7 +160,8 @@ func (s *fakeMailServer) dial(_ context.Context, _, addr string) (net.Conn, erro
 }
 
 func (s *fakeMailServer) serveIMAP(conn net.Conn) {
-	defer func() { _ = conn.Close() }()
+	// Close the pipe itself: a TLS close would wait 5 s to hand its close_notify to a client that no longer reads.
+	defer func(raw net.Conn) { _ = raw.Close() }(conn)
 	s.mu.Lock()
 	implicit := s.imapImplicitTLS
 	tlsCfg := s.serverTLS
@@ -490,7 +491,8 @@ func parseSimpleTokens(s string) ([]string, bool) {
 }
 
 func (s *fakeMailServer) serveSMTP(conn net.Conn) {
-	defer func() { _ = conn.Close() }()
+	// Close the pipe itself: a TLS close would wait 5 s to hand its close_notify to a client that no longer reads.
+	defer func(raw net.Conn) { _ = raw.Close() }(conn)
 	s.mu.Lock()
 	implicit := s.smtpImplicitTLS
 	tlsCfg := s.serverTLS
