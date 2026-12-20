@@ -256,4 +256,12 @@ func TestValidateLearningWritesGuardrails(t *testing.T) {
 			t.Fatalf("expected non-positive postpone days refusal for %d", bad)
 		}
 	}
+	if !ValidateLearningCooldownDays(0) || !ValidateLearningCooldownDays(14) {
+		t.Fatal("non-negative cooldown days must be accepted")
+	}
+	for _, bad := range []int64{-1, -14} {
+		if ValidateLearningCooldownDays(bad) {
+			t.Fatalf("expected negative cooldown days refusal for %d", bad)
+		}
+	}
 }
