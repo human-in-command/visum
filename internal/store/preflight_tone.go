@@ -7,6 +7,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"strings"
@@ -108,7 +109,7 @@ func (d *DB) toneCandidates(ctx context.Context, req ToneRequest, seal string) [
 	var found []cachedTone
 	if req.Facts.TextSeal == seal {
 		if stored, ok := toneOfContext(req.Facts.Context); ok {
-			found = append(found, cachedTone{stored, firstText(req.Facts.ConfirmedAt, req.Facts.ConsumedAt, req.Facts.CreatedAt)})
+			found = append(found, cachedTone{stored, cmp.Or(req.Facts.ConfirmedAt, req.Facts.ConsumedAt, req.Facts.CreatedAt)})
 		}
 	}
 	if req.Channel.Ref == "mail-nouveau" { // the pseudo channel of new mails shares no check across pre-flights
@@ -136,7 +137,7 @@ func (d *DB) toneCandidates(ctx context.Context, req ToneRequest, seal string) [
 			"texte_sha256=? AND etat IN ('confirme','consomme') ORDER BY id DESC LIMIT ?", req.Channel.ID, seal, toneCacheScanLimit)
 		for _, row := range earlier {
 			if stored, ok := toneOfContext(rowString(row, "contexte")); ok {
-				found = append(found, cachedTone{stored, firstText(rowString(row, "confirme_le"), rowString(row, "consomme_le"),
+				found = append(found, cachedTone{stored, cmp.Or(rowString(row, "confirme_le"), rowString(row, "consomme_le"),
 					rowString(row, "cree_le"))})
 				break
 			}
@@ -158,16 +159,6 @@ func toneOfContext(stored string) (string, bool) {
 	}
 	text, err := core.PythonJSON(value)
 	return text, err == nil
-}
-
-// firstText is the first of the texts that is not empty ("" when all are).
-func firstText(texts ...string) string {
-	for _, t := range texts {
-		if t != "" {
-			return t
-		}
-	}
-	return ""
 }
 
 // toneGuards are the instants a stored check must be newer than: the last change of a style rule, and the last message of

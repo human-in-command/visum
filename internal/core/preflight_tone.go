@@ -51,8 +51,12 @@ func ToneCheckValue(check ToneCheck) Value {
 	for _, c := range check.Contributions {
 		contributions.Set(c.Feature, FloatValue(c.Value))
 	}
+	score := FloatValue(check.Score)
+	if check.Score == 0 && len(check.Contributions) == 0 && !check.NoText {
+		score = IntValue(0) // Python: `round(min(1.0, sum({}.values())), 3)` is the integer 0
+	}
 	return ObjectValue(NewOrderedObject(
-		Field{Key: "score", Value: FloatValue(check.Score)},
+		Field{Key: "score", Value: score},
 		Field{Key: "threshold", Value: FloatValue(check.Threshold)},
 		Field{Key: "alert", Value: BoolValue(check.Alert)},
 		Field{Key: "features", Value: ListValue(features)},

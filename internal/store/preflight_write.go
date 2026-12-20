@@ -35,6 +35,7 @@ type PreflightFacts struct {
 	TextSeal      string // the seal of the text last confirmed, "" when none
 	ConfirmedAt   string
 	ConsumedAt    string
+	Attachments   string // the stored images and files, "" when none
 }
 
 // PreflightFactsOf reads one pre-flight by its reference (`charger`). An unreadable or absent reference is
@@ -61,6 +62,7 @@ func (d *DB) PreflightFactsOf(ctx context.Context, reference string) (PreflightF
 			TopicID: intPtr(row, "sujet_id"), Recipients: rowString(row, "destinataires"),
 			SeenMessages: rowString(row, "messages_vus"), TextSeal: rowString(row, "texte_sha256"),
 			ConfirmedAt: rowString(row, "confirme_le"), ConsumedAt: rowString(row, "consomme_le"),
+			Attachments: rowString(row, "pieces_jointes"),
 		}
 		reconfirm, _ := mapInt(row, "a_reconfirmer")
 		facts.ToReconfirm = reconfirm != 0
@@ -109,6 +111,8 @@ type PreflightBinding struct {
 	Seal    string
 	Now     string
 	Context string
+	// ClearImages empties the images sealed with the pre-flight: a message without image seals none.
+	ClearImages bool
 }
 
 // BindPreflight confirms a pre-flight that is open or confirmed and not reserved by a send, in one transaction, and
@@ -116,8 +120,12 @@ type PreflightBinding struct {
 func (d *DB) BindPreflight(ctx context.Context, in PreflightBinding) (bool, error) {
 	done := false
 	err := d.tx(ctx, func(c *sql.Conn) error {
+		images := ""
+		if in.ClearImages {
+			images = ", pieces_jointes=NULL"
+		}
 		res, err := c.ExecContext(ctx, "UPDATE preflight SET etat='confirme', texte_sha256=?, texte_confirme=?, confirme_le=?, "+
-			"contexte=?, a_reconfirmer=0 WHERE id=? AND etat IN ('ouvert','confirme') AND envoi_id IS NULL",
+			"contexte=?, a_reconfirmer=0"+images+" WHERE id=? AND etat IN ('ouvert','confirme') AND envoi_id IS NULL",
 			in.Seal, in.Text, in.Now, in.Context, in.ID)
 		if err != nil {
 			return fmt.Errorf("confirm pre-flight #%d: %w", in.ID, err)

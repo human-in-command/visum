@@ -2,6 +2,7 @@ package core
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -34,6 +35,10 @@ func TestToneCheckValueIsWhatTheContextStores(t *testing.T) {
 	want := `{"score": 0.2, "threshold": 0.3, "alert": false, "features": ["emoji"], "contributions": {"emoji": 0.2}, "sample_size": 12}`
 	if text != want {
 		t.Fatalf("tone check = %s\nwant %s", text, want)
+	}
+	plain, _ := PythonJSON(ToneCheckValue(EvaluateTone("Hello", ChannelTypeChat1a1, nil, nil, ToneAlertThreshold)))
+	if !strings.HasPrefix(plain, `{"score": 0, "threshold"`) {
+		t.Fatalf("no feature that weighs is the whole number 0, got %s", plain)
 	}
 	empty, _ := PythonJSON(ToneCheckValue(EvaluateTone("", ChannelTypeChat1a1, nil, nil, ToneAlertThreshold)))
 	if empty != `{"score": 0.0, "threshold": 0.3, "alert": false, "features": [], "contributions": {}, "sample_size": 0}` {

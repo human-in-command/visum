@@ -1,6 +1,6 @@
 """Deterministic SQLite fixtures of the parity harness, built on the fly in a temporary folder (never committed).
 
-Four databases, each built once per harness run as a template, then copied afresh for every command line run against it
+Five databases, each built once per harness run as a template, then copied afresh for every command line run against it
 (a command may migrate or write its copy; the template never changes):
 
 - `fresh`: an empty SQLite file (`PRAGMA user_version` = 0, no table), which the CLI migrates 0 -> BASE -> latest;
@@ -11,7 +11,9 @@ Four databases, each built once per harness run as a template, then copied afres
   topics, cases, channels and guards, messages, attachments, reactions, pre-flights in each of their five states with
   real hashes, proposals, approvals, mandates, mode rules, deliveries, wake-ups, events, follow-up rules, rules, wake-up
   paces, collection passes);
-- `demo`: the trial database of `visum demo` (`assistant.demo.creer`), at the same fixed clock.
+- `demo`: the trial database of `visum demo` (`assistant.demo.creer`), at the same fixed clock;
+- `demo_moved`: the same, plus a message of Daniel in another conversation that arrives after any pre-flight a scenario
+  opens (it carries a date far ahead): the conversation of a pre-flight for Daniel "moved" (#470).
 
 Every row is invented: the people of `assistant/demo.py` (`PERSONNES`) or Nadia Essai, Claire Essai and Camille Dupont,
 reserved domains (`.example`, `.test`) and opaque identifiers (`fx-msg-001`...). Every timestamp derives from
@@ -28,7 +30,7 @@ from pathlib import Path
 
 FIXED_NOW = "2026-10-20T10:00:00Z"
 FIXED_NOW_DT = datetime(2026, 10, 20, 10, 0, 0, tzinfo=timezone.utc)
-NAMES = ("fresh", "v0_3_2", "v41_populated", "demo")
+NAMES = ("fresh", "v0_3_2", "v41_populated", "demo", "demo_moved")
 DB_FILE = "visum.db"
 FILE_MODE = 0o600
 
@@ -572,8 +574,26 @@ def _build_demo(path):
     os.chmod(path, FILE_MODE)
 
 
+LATER = "2030-01-01T00:00:00Z"      # after any instant a scenario opens a pre-flight at
+
+
+def _build_demo_moved(path):
+    _build_demo(path)
+    con = _connect(path)
+    try:
+        daniel = con.execute("SELECT id FROM personne WHERE nom=?", (DANIEL[1],)).fetchone()[0]
+        budget = con.execute("SELECT id FROM canal WHERE ref_externe='conv-budget'").fetchone()[0]
+        con.execute("INSERT INTO message (canal_id, ref_message, auteur_personne_id, auteur_nom, recu_le, cree_le, corps_texte) "
+                    "VALUES (?, 'demo-moved-1', ?, ?, ?, ?, ?)",
+                    (budget, daniel, DANIEL[1], LATER, LATER, "Daniel again: the figures changed, please wait before you answer."))
+        con.commit()
+    finally:
+        con.close()
+    _settle(path)
+
+
 _BUILDERS = {"fresh": _build_fresh, "v0_3_2": _build_v0_3_2, "v41_populated": _build_v41_populated,
-             "demo": _build_demo}
+             "demo": _build_demo, "demo_moved": _build_demo_moved}
 
 
 def build(name, folder):

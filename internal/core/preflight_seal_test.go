@@ -1,6 +1,7 @@
 package core
 
 import (
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -146,7 +147,7 @@ func TestSameSeal(t *testing.T) {
 func TestDistinctRefusals(t *testing.T) {
 	a, again := Refusal{Code: CodeModeNever, Reason: "one", Rule: "x"}, Refusal{Code: CodeModeNever, Reason: "one", Rule: "y"}
 	other, code := Refusal{Code: CodeModeNever, Reason: "two"}, Refusal{Code: CodeUnknownMode, Reason: "one"}
-	if got := DistinctRefusals([]Refusal{a, other}, nil, []Refusal{again, code}); !slices.Equal(got, []Refusal{a, other, code}) {
+	if got := DistinctRefusals([]Refusal{a, other}, nil, []Refusal{again, code}); !reflect.DeepEqual(got, []Refusal{a, other, code}) {
 		t.Errorf("distinct refusals: %+v", got)
 	}
 	if got := DistinctRefusals(); got == nil || len(got) != 0 {

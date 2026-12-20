@@ -379,7 +379,60 @@ def _preflight(sid, argv, exit_code, note, setup=(), volatile=()):
                     volatile_paths=volatile, expect_exit=exit_code, note=note, setup=setup)
 
 
+# Issue #470, native `preflight confirm` of a chat message on the trial database: Python opens the pre-flight on the one-to-one
+# chat of Daniel (channel 2, connector `demo`, which reads no message). `demo_moved` adds a later message of Daniel in
+# another conversation. The expiry shown is the wall clock plus 20 minutes: volatile.
+_MESSAGE_OPEN = ("--json", "preflight", "open", "--channel", "2", "--action", "message", "--commitment", "no",
+                 "--recipient", "Daniel Okafor", "--topic", "budget")
+
+
+def _message(sid, argv, exit_code, note, setup=(_MESSAGE_OPEN,), fixture="demo", volatile=("$.data.expires_local",)):
+    return Scenario(sid, 3, True, ("--json", "preflight") + argv, fixture=fixture, check_db_schema=True,
+                    volatile_paths=volatile, expect_exit=exit_code, note=note, setup=setup)
+
+
+_LONG_BLOCK = "A long text in a single block. " * 20
+_MESSAGE_SCENARIOS = (
+    _message("preflight-confirm-message-demo", ("confirm", "PF-1", "--text", "Hi Daniel, see you at 3pm."), 0,
+             "native Go (#470): a chat message is checked, rendered and sealed; the demo source reads nothing new"),
+    _message("preflight-confirm-message-again-demo", ("confirm", "PF-1", "--text", "Hi Daniel, see you at 3pm."), 0,
+             "native Go (#470): the same text confirmed again reuses the tone check it stored",
+             (_MESSAGE_OPEN, ("--json", "preflight", "confirm", "PF-1", "--text", "Hi Daniel, see you at 3pm."))),
+    _message("preflight-confirm-message-warnings-demo",
+             ("confirm", "PF-1", "--text", "En tant qu'assistant, I follow up. " + _LONG_BLOCK), 0,
+             "native Go (#470): the disclaimer and the long single block are warnings, not refusals"),
+    _message("preflight-confirm-message-tone-demo",
+             ("confirm", "PF-1", "--text", "\U0001F389 **Great news!**\n\n- one;\n- two!\n\n# Title\n" + _LONG_BLOCK), 0,
+             "native Go (#470): a draft far from the owner's usual form alerts on tone and still binds"),
+    _message("preflight-confirm-message-override-demo",
+             ("confirm", "PF-1", "--text", "Hi \\n there", "--despite-content", "literal_escape", "--seen", "read it"), 0,
+             "native Go (#470): a blocking content finding the call overrides is kept with its warning"),
+    _message("preflight-confirm-message-blocked-demo", ("confirm", "PF-1", "--text", "Hi \\n there"), 3,
+             "native Go (#470): a blocking content finding refuses, with its excerpt and position"),
+    _message("preflight-confirm-message-unknown-override-demo",
+             ("confirm", "PF-1", "--text", "Hi", "--despite-content", "nothing"), 2,
+             "native Go (#470): an override that names no blocking code is a usage error"),
+    _message("preflight-confirm-message-empty-demo", ("confirm", "PF-1", "--text", "  "), 2,
+             "native Go (#470): an empty text binds nothing"),
+    _message("preflight-confirm-message-too-long-demo", ("confirm", "PF-1", "--text", "a" * 29000), 3,
+             "native Go (#470): HTML over the Teams limit is refused before anything is written"),
+    _message("preflight-confirm-message-mark-demo", ("confirm", "PF-1", "--text", "\U0001F916 Assistant Hi"), 0,
+             "native Go (#470): the mark written by hand is only refused when the mode does not add it"),
+    _message("preflight-confirm-message-cancelled-demo", ("confirm", "PF-1", "--text", "Hi"), 3,
+             "native Go (#470): a cancelled pre-flight cannot be confirmed",
+             (_MESSAGE_OPEN, ("--json", "preflight", "cancel", "PF-1"))),
+    _message("preflight-confirm-message-moved-demo_moved", ("confirm", "PF-1", "--text", "Hi Daniel"), 6,
+             "native Go (#470): a message of the same person in another conversation, arrived after the opening, is shown "
+             "and refused; the second reading of the source itself (demo: nothing) is covered by unit tests", fixture="demo_moved"),
+    _message("preflight-confirm-message-moved-then-confirmed-demo_moved", ("confirm", "PF-1", "--text", "Hi Daniel"), 0,
+             "native Go (#470): once the new message was shown, the next confirmation passes",
+             (_MESSAGE_OPEN, ("--json", "preflight", "confirm", "PF-1", "--text", "Hi Daniel")), fixture="demo_moved"),
+    _message("preflight-confirm-message-subject-demo", ("confirm", "PF-1", "--text", "Hi", "--subject", "S"), 2,
+             "handed to Python before anything is written: a subject belongs to a mail pre-flight"),
+)
+
 _EPIC_3 = (
+    *_MESSAGE_SCENARIOS,
     # Issue #470: native Go `preflight cancel`, and `preflight confirm` of the calendar action (the other actions are
     # handed to Python before anything is written). The expiry shown is the wall clock plus 20 minutes: volatile.
     _preflight("preflight-confirm-calendar-v41_populated", ("confirm", "PF-7", "--text", _CALENDAR_TEXT), 0,
