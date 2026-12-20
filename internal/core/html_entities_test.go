@@ -15,6 +15,7 @@ func TestUnescapeHTMLReadsReferencesAsPythonDoes(t *testing.T) {
 		"&#0;&#xD800;&#x110000;&#99999999999999999999;": "\uFFFD\uFFFD\uFFFD\uFFFD",
 		"&#38;lt; &amp;#65;":                            "&lt; &#65;",
 		"&#; &#x; &#xg; & &unknown;":                    "&#; &#x; &#xg; & &unknown;",
+		"&#X;&#x;&#x &#X &# &#xg &#":                    "&#X;&#x;&#x &#X &# &#xg &#",
 		"&amp&#65;&#66z":                                "&ABz",
 	} {
 		if got := UnescapeHTML(source); got != want {

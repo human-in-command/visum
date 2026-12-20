@@ -11,10 +11,12 @@ import (
 	"unicode"
 )
 
-var numericReference = regexp.MustCompile(`&#(?:([0-9]+)|[xX]([0-9a-fA-F]+));?`)
+// numericReference is a numeric reference, or a hexadecimal one without a digit, which is not a reference.
+var numericReference = regexp.MustCompile(`&#(?:([0-9]+);?|[xX]([0-9a-fA-F]+);?|[xX];)`)
 
 // UnescapeHTML replaces the references of a text by their characters, once. The standard library does the same but for
-// the numeric references HTML forbids, such as `&#1;`: it gives their character, where Python gives nothing.
+// the numeric references HTML forbids, such as `&#1;`: it gives their character, where Python gives nothing. It also reads
+// `&#x;` as an unknown character, where Python leaves it as it is written.
 func UnescapeHTML(text string) string {
 	if !strings.Contains(text, "&") {
 		return text
@@ -23,10 +25,13 @@ func UnescapeHTML(text string) string {
 	read := 0
 	for _, at := range numericReference.FindAllStringSubmatchIndex(text, -1) {
 		out.WriteString(html.UnescapeString(text[read:at[0]]))
-		if at[2] >= 0 {
+		switch {
+		case at[2] >= 0:
 			out.WriteString(numericCharacter(text[at[2]:at[3]], 10))
-		} else {
+		case at[4] >= 0:
 			out.WriteString(numericCharacter(text[at[4]:at[5]], 16))
+		default:
+			out.WriteString(text[at[0]:at[1]])
 		}
 		read = at[1]
 	}
