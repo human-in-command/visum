@@ -1,0 +1,284 @@
+// Connection state derived from the vault for `visum connection --state` (ported from the
+// `connexion(etat=True)` methods of the built-in connectors). Purely offline: reads only the
+// database `secret` table and never prints or returns a secret value.
+
+//nolint:misspell // secret nature and enum names shared with Python are French, byte for byte
+package store
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/human-in-command/visum/internal/core"
+)
+
+const gmailCalendarScope = "https://www.googleapis.com/auth/calendar"
+
+// ConnectionStateResult holds the offline state of one connector (`connection --state`).
+type ConnectionStateResult struct {
+	Provider      string
+	Kind          string // "demo", "m365", "gmail", "imap", "sms_gateway", "bridge_invalid", "bridge_live"
+	Valid         bool
+	Connected     bool
+	ExpiresAt     *string
+	Scopes        []string
+	AgendaEnabled bool
+	Warning       string
+	Err           *string
+	Send          string
+	Account       string
+	Phone         string
+	StoredIn      string
+	Settings      []string
+}
+
+// normalizeAppSettings upper-cases keys of a raw secret map, returning nil when absent.
+func normalizeAppSettings(raw map[string]any) (map[string]string, bool) {
+	if raw == nil {
+		return nil, false
+	}
+	out := make(map[string]string, len(raw))
+	for key, item := range raw {
+		text := ""
+		if item != nil {
+			text = fmt.Sprintf("%v", item)
+		}
+		out[strings.ToUpper(strings.TrimSpace(key))] = text
+	}
+	return out, true
+}
+
+// hasGmailCalendarScope reports whether token carries Google Calendar access (`gmail.auth.a_scope_agenda`).
+func hasGmailCalendarScope(token map[string]any) bool {
+	if token == nil {
+		return false
+	}
+	scopeText, _ := token["scope"].(string)
+	for _, raw := range strings.Fields(scopeText) {
+		if raw == gmailCalendarScope {
+			return true
+		}
+		parts := strings.Split(raw, "/")
+		short := parts[len(parts)-1]
+		if short == "calendar" || short == "calendar.events" {
+			return true
+		}
+	}
+	return false
+}
+
+// ConnectionState reads the offline connection state of provider for account (`""` = default).
+// checkURL validates REST endpoint URLs when provided.
+func (d *DB) ConnectionState(ctx context.Context, provider, account, defaultCountryCode string,
+	checkURL func(string) error, now time.Time, tr *core.Translator, loc *time.Location) (*ConnectionStateResult, error) {
+	switch provider {
+	case "demo":
+		return &ConnectionStateResult{Provider: "demo", Kind: "demo", Valid: true, Scopes: []string{}}, nil
+	case "m365":
+		return d.m365ConnectionState(ctx, account, now, tr, loc)
+	case "gmail":
+		return d.gmailConnectionState(ctx, account, now, tr, loc)
+	case "imap":
+		return d.imapConnectionState(ctx, account, tr)
+	case "sms_gateway":
+		return d.smsConnectionState(ctx, account, defaultCountryCode, checkURL, tr)
+	case "whatsapp", "gmessages":
+		return d.bridgeConnectionState(ctx, provider, account, checkURL, tr)
+	default:
+		return nil, fmt.Errorf("unsupported connector %q", provider)
+	}
+}
+
+func (d *DB) m365ConnectionState(ctx context.Context, account string, now time.Time,
+	tr *core.Translator, loc *time.Location) (*ConnectionStateResult, error) {
+	rights, _, _ := d.tokenRightsForAccount(ctx, "m365", account, now, tr, loc)
+	appRaw, err := NewVault(d, account).Read(ctx, "m365", "app")
+	if err != nil {
+		return nil, err
+	}
+	valid := rights.Valid != nil && *rights.Valid
+	return &ConnectionStateResult{
+		Provider:  "m365",
+		Kind:      "m365",
+		Valid:     valid,
+		ExpiresAt: rights.ExpiresAt,
+		Scopes:    rights.Scopes,
+		Err:       rights.Err,
+		Settings:  MaskedKeys(appRaw),
+	}, nil
+}
+
+func (d *DB) gmailConnectionState(ctx context.Context, account string, now time.Time,
+	tr *core.Translator, loc *time.Location) (*ConnectionStateResult, error) {
+	rights, token, _ := d.tokenRightsForAccount(ctx, "gmail", account, now, tr, loc)
+	appRaw, err := NewVault(d, account).Read(ctx, "gmail", "app")
+	if err != nil {
+		return nil, err
+	}
+	settings, _ := normalizeAppSettings(appRaw)
+	send := "brouillon" //nolint:misspell // stored internal send mode, shared with Python
+	if strings.EqualFold(strings.TrimSpace(settings["ENVOI"]), "direct") {
+		send = "direct"
+	}
+	valid := rights.Valid != nil && *rights.Valid
+	agendaOK := hasGmailCalendarScope(token)
+	warning := ""
+	if valid && !agendaOK {
+		warning = tr.M("msg.gmail_auth.calendar_scope_missing")
+	}
+	return &ConnectionStateResult{
+		Provider:      "gmail",
+		Kind:          "gmail",
+		Valid:         valid,
+		ExpiresAt:     rights.ExpiresAt,
+		Scopes:        rights.Scopes,
+		AgendaEnabled: agendaOK,
+		Warning:       warning,
+		Err:           rights.Err,
+		Send:          send,
+		Settings:      MaskedKeys(appRaw),
+	}, nil
+}
+
+func (d *DB) imapConnectionState(ctx context.Context, account string, tr *core.Translator) (*ConnectionStateResult, error) {
+	appRaw, err := NewVault(d, account).Read(ctx, "imap", "app")
+	if err != nil {
+		return nil, err
+	}
+	dbPath, err := d.DatabaseListPath(ctx)
+	if err != nil {
+		return nil, err
+	}
+	settings, present := normalizeAppSettings(appRaw)
+	res := &ConnectionStateResult{
+		Provider: "imap",
+		Kind:     "imap",
+		Scopes:   []string{},
+		StoredIn: dbPath,
+		Settings: MaskedKeys(appRaw),
+	}
+	fail := func(msg string) *ConnectionStateResult {
+		res.Err = &msg
+		return res
+	}
+	if !present {
+		return fail(tr.M("msg.imap_auth.env_file_missing")), nil
+	}
+	imapHost := strings.TrimSpace(settings["IMAP_HOST"])
+	imapUser := strings.TrimSpace(settings["IMAP_USER"])
+	imapPass := settings["IMAP_PASSWORD"]
+	if imapHost == "" || imapUser == "" || imapPass == "" {
+		return fail(tr.M("msg.imap_auth.required_settings")), nil
+	}
+	for _, key := range []string{"IMAP_PORT", "SMTP_PORT"} {
+		if raw := strings.TrimSpace(settings[key]); raw != "" {
+			if _, perr := strconv.Atoi(raw); perr != nil {
+				return fail(tr.T("msg.imap_auth.invalid_port")), nil
+			}
+		}
+	}
+	fromEmail := strings.TrimSpace(settings["FROM_EMAIL"])
+	if fromEmail == "" {
+		fromEmail = imapUser
+	}
+	send := strings.ToLower(strings.TrimSpace(settings["ENVOI"]))
+	if send == "" {
+		send = "brouillon" //nolint:misspell // stored internal send mode, shared with Python
+	}
+	scopes := []string{"imap:read", "imap:drafts"}
+	if send == "direct" {
+		scopes = append(scopes, "smtp:send")
+	}
+	res.Valid = true
+	res.Connected = true
+	res.Scopes = scopes
+	res.Account = strings.ToLower(fromEmail)
+	res.Send = send
+	return res, nil
+}
+
+func (d *DB) smsConnectionState(ctx context.Context, account, defaultCountryCode string,
+	checkURL func(string) error, tr *core.Translator) (*ConnectionStateResult, error) {
+	appRaw, err := NewVault(d, account).Read(ctx, "sms_gateway", "app")
+	if err != nil {
+		return nil, err
+	}
+	settings, present := normalizeAppSettings(appRaw)
+	res := &ConnectionStateResult{
+		Provider: "sms_gateway",
+		Kind:     "sms_gateway",
+		Scopes:   []string{},
+		Settings: MaskedKeys(appRaw),
+	}
+	required := []string{"SMS_GATEWAY_URL", "SMS_GATEWAY_USER", "SMS_GATEWAY_PASSWORD"}
+	if missing := missingSettings(settings, present, required); len(missing) > 0 {
+		msg := tr.M("msg.sms_gateway.settings_missing", core.StringParam("cles", strings.Join(missing, ", "))) //nolint:misspell // locale parameter name
+		res.Err = &msg
+		return res, nil
+	}
+	if checkURL != nil {
+		if uerr := checkURL(settings["SMS_GATEWAY_URL"]); uerr != nil {
+			msg := uerr.Error()
+			res.Err = &msg
+			return res, nil
+		}
+	}
+	send := strings.ToLower(strings.TrimSpace(settings["ENVOI"]))
+	scopes := []string{"sms:read"}
+	if send == "direct" {
+		scopes = append(scopes, "sms:send")
+	}
+	phone, _ := core.TryNormalizePhoneNumber(strings.TrimSpace(settings["SMS_GATEWAY_PHONE"]), nil, defaultCountryCode)
+	res.Valid = true
+	res.Connected = true
+	res.Scopes = scopes
+	res.Send = send
+	res.Phone = phone
+	return res, nil
+}
+
+func (d *DB) bridgeConnectionState(ctx context.Context, provider, account string,
+	checkURL func(string) error, tr *core.Translator) (*ConnectionStateResult, error) {
+	appRaw, err := NewVault(d, account).Read(ctx, provider, "app")
+	if err != nil {
+		return nil, err
+	}
+	settings, present := normalizeAppSettings(appRaw)
+	res := &ConnectionStateResult{
+		Provider: provider,
+		Kind:     "bridge_invalid",
+		Scopes:   []string{},
+		Settings: MaskedKeys(appRaw),
+	}
+	var missingMsgKey string
+	var required []string
+	var urlKey string
+	switch provider {
+	case "whatsapp":
+		missingMsgKey = "msg.whatsapp.settings_missing"
+		required = []string{"WHATSAPP_URL"}
+		urlKey = "WHATSAPP_URL"
+	case "gmessages":
+		missingMsgKey = "msg.gmessages.settings_missing"
+		required = []string{"GMESSAGES_URL", "GMESSAGES_TOKEN"}
+		urlKey = "GMESSAGES_URL"
+	}
+	if missing := missingSettings(settings, present, required); len(missing) > 0 {
+		msg := tr.M(missingMsgKey, core.StringParam("cles", strings.Join(missing, ", "))) //nolint:misspell // locale parameter name
+		res.Err = &msg
+		return res, nil
+	}
+	if checkURL != nil {
+		if uerr := checkURL(settings[urlKey]); uerr != nil {
+			msg := uerr.Error()
+			res.Err = &msg
+			return res, nil
+		}
+	}
+	res.Valid = true
+	res.Kind = "bridge_live"
+	return res, nil
+}
