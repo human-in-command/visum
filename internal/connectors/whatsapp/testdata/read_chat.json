@@ -1,0 +1,37 @@
+[
+  {
+    "method": "GET",
+    "url": "http://127.0.0.1:3000/chat/33639980002%40s.whatsapp.net/messages?limit=20&offset=0&start_time=2026-01-15T09%3A00%3A00Z",
+    "status": 200,
+    "json": {
+      "code": "SUCCESS",
+      "results": {
+        "data": [
+          {
+            "id": "WAMSG001",
+            "chat_jid": "33639980002@s.whatsapp.net",
+            "sender_jid": "33639980002@s.whatsapp.net",
+            "sender_display_name": "Nadia Essai",
+            "content": "Hello",
+            "timestamp": "2026-01-15T09:00:00Z",
+            "is_from_me": false
+          },
+          {
+            "id": "WAMSG002",
+            "chat_jid": "33639980002@s.whatsapp.net",
+            "sender_jid": "33639980001:4@s.whatsapp.net",
+            "sender_display_name": "Owner",
+            "content": "See you at five",
+            "timestamp": "2026-01-15T09:05:00Z",
+            "is_from_me": true
+          }
+        ],
+        "pagination": {
+          "limit": 20,
+          "offset": 0,
+          "total": 2
+        }
+      }
+    }
+  }
+]
