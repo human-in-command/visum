@@ -4,8 +4,8 @@
 // the first read and enriches the answer with brief blocks (send mode, follow-up rule, knowledge,
 // required actions) that are not ported yet (E2-5/E3-4a), so routing it natively would silently
 // regress it. The read-only store query it will reuse is ready in `store.WakeupShow`. `wakeup
-// close` is likewise delegated, as are leaf `--help` lines. `wakeup incoming` is native since #408
-// (write_settings.go).
+// close` is native since #449 (write_wakeup.go); leaf `--help` lines stay with Python. `wakeup
+// incoming` is native since #408 (write_settings.go).
 package main
 
 import (
@@ -18,7 +18,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// runWakeup answers `wakeup list` natively and hands `wakeup show` and `wakeup close` to Python.
+// runWakeup answers `wakeup list` and `wakeup close` natively and hands `wakeup show` to Python.
 func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	before, invalidBefore := parseBeforeGlobals(argv, req.index)
 	if invalidBefore != "" {
@@ -28,8 +28,13 @@ func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Write
 	if group.help {
 		return pythonDelegate(argv, stdout, stderr)
 	}
-	if group.verb == "show" || group.verb == "close" {
+	if group.verb == "show" {
 		return pythonDelegate(argv, stdout, stderr)
+	}
+	if group.verb == "close" {
+		tokens := argv[req.index+1:]
+		return runLeafVerb(argv, prog0, "wakeup close", tokens[group.at+1:], group.globals, group.unknown,
+			wakeupCloseDecl(), stdout, stderr)
 	}
 	if group.missingOpt != "" {
 		return writeUsage(argv, stringPointer("wakeup"),

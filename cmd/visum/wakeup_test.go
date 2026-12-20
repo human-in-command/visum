@@ -1,5 +1,5 @@
 // Tests of the native `wakeup list` command on a seeded temporary database, and of the delegation
-// of `wakeup show` and `wakeup close` to Python until their brief blocks are ported.
+// of `wakeup show` and leaf help to Python (`wakeup close` is covered by the parity scenarios).
 package main
 
 import (
@@ -69,19 +69,17 @@ func TestWakeupListNative(t *testing.T) {
 	}
 }
 
-func TestWakeupShowAndCloseDelegate(t *testing.T) {
+func TestWakeupShowAndLeafHelpDelegate(t *testing.T) {
 	_, dbPath := settingEnv(t)
 	seedWakeupCmd(t, dbPath)
 	for _, argv := range [][]string{
 		{"wakeup", "show", "1"},
 		{"--json", "wakeup", "show", "999"},
-		{"wakeup", "close", "1", "--suite", "agi"},
+		{"wakeup", "list", "--help"},
+		{"wakeup", "close", "--help"},
 	} {
 		if _, _, code := call(t, argv...); code != 42 {
 			t.Fatalf("%v must delegate to Python, exit %d", argv, code)
 		}
-	}
-	if _, _, code := call(t, "wakeup", "list", "--help"); code != 42 {
-		t.Fatalf("leaf help must delegate to Python, exit %d", code)
 	}
 }
