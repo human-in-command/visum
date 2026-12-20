@@ -78,8 +78,7 @@ DELEGATED_COMMANDS = {
     ("mail", "refetch-bodies"),
     ("mail", "reply"),
     ("mail", "forward"),
-    # preflight: cancel/confirm/open are writes
-    ("preflight", "cancel"),
+    # preflight: confirm (except the calendar action, native) and open stay with Python
     ("preflight", "confirm"),
     ("preflight", "open"),
     # proposal: decide and drop are writes

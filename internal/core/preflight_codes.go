@@ -27,6 +27,10 @@ const (
 	CodeUndeclaredCommitment          = "undeclared_commitment"
 )
 
+// codeBlockingAlertSubcoded is the base of the code each blocking alert is refused under in the list of refusals: Python
+// spells it by its internal name there, `code:alert`, and the error itself by the public code.
+const codeBlockingAlertSubcoded = "preflight_alerte_bloquante" //nolint:misspell // internal name shared with Python
+
 // The codes of a stale pre-flight or of a conversation that moved (exit 6): read again and redo. CodeConversationMoved
 // keeps its original name: a published code is never renamed.
 const (
