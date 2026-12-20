@@ -29,7 +29,7 @@ func (d *DB) ReadHistoryCursor(ctx context.Context, key string) (*core.HistoryCu
 	}
 	var cursor core.HistoryCursor
 	if json.Unmarshal([]byte(raw), &cursor) != nil {
-		return nil, nil
+		return nil, nil //nolint:nilerr // corrupt cursor treated as absent
 	}
 	return &cursor, nil
 }
@@ -62,7 +62,7 @@ func (d *DB) HistoryStatusOf(ctx context.Context) (HistoryStatus, error) {
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
+		defer func() { _ = rows.Close() }()
 		for rows.Next() {
 			var key, value string
 			var updated sql.NullString

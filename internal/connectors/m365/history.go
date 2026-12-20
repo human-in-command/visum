@@ -146,7 +146,7 @@ func (c *Connector) PageHistoryMails(ctx context.Context, folder, suite, before,
 		Oldest: historyOldest(raw, dateOf), Done: done || next == ""}, nil
 }
 
-// HistoryCollectionBound is what the current collection already covered of one source (`borne_collecte`), read
+// HistoryCollectionBound is what the current collection already covered of one source, read
 // from its cursors alone: seeded says whether the collection ever read the source, bound the UTC ISO date from
 // which the source is still the collection's, "" when that is unknown.
 func (*Connector) HistoryCollectionBound(cursors core.ConnectorCursors, kind, ref string) (bool, string) {

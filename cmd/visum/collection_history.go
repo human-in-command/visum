@@ -339,7 +339,7 @@ func writeHistoryProgress(report store.HistoryReport, native nativeRead, stderr 
 	if err != nil {
 		return
 	}
-	fmt.Fprintln(stderr, string(encoded))
+	_, _ = fmt.Fprintln(stderr, string(encoded))
 }
 
 // historyUntil reads `--until`: a date or a timestamp, read in the local zone, UTC ISO. A value that does not

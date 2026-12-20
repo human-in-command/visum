@@ -190,7 +190,7 @@ func (r *historyRun) plan(ctx context.Context) ([]historySource, error) {
 	}
 	ordered := make([]core.HistorySourceChat, 0, len(chats))
 	for _, chat := range chats {
-		ordered = append(ordered, core.HistorySourceChat{Channel: chat.Channel, Preview: chat.Preview})
+		ordered = append(ordered, core.HistorySourceChat(chat))
 	}
 	for _, chat := range core.OrderHistorySources(ordered) {
 		if !core.HistoryChatInWindow(chat.Preview, r.start) {
@@ -508,7 +508,7 @@ func (d *DB) personIdentities(ctx context.Context, personID int64, defaultCountr
 		if err != nil {
 			return err
 		}
-		defer found.Close()
+		defer func() { _ = found.Close() }()
 		for found.Next() {
 			var kind, value string
 			if err := found.Scan(&kind, &value); err != nil {

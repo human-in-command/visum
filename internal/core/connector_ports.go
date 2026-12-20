@@ -180,7 +180,7 @@ type ConnectorHistoryMails interface {
 	PageHistoryMails(ctx context.Context, folder, suite, before, startISO string) (HistoryMailPage, error)
 }
 
-// ConnectorHistoryBound is what the current collection already covered of one source (`borne_collecte`),
+// ConnectorHistoryBound is what the current collection already covered of one source,
 // read from its cursors alone. A connector without it leaves nothing to the collection: the backfill keeps
 // everything it reads.
 type ConnectorHistoryBound interface {
