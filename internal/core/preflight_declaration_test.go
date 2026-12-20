@@ -95,19 +95,38 @@ func TestEvaluatePreflightConfirmation(t *testing.T) {
 		{"used", func(c *PreflightConfirmation) { c.State = PreflightStateConsumed }, []string{CodePreflightAlreadyUsed}},
 		{"cancelled", func(c *PreflightConfirmation) { c.State = PreflightStateCancelled }, []string{CodePreflightNotConfirmed}},
 		{"no state", func(c *PreflightConfirmation) { c.State = "" }, []string{CodePreflightNotConfirmed}},
-		{"blocking alert", func(c *PreflightConfirmation) { c.Alerts = []PreflightAlert{blocking} }, []string{CodePreflightBlockingAlert}},
+		{"blocking alert", func(c *PreflightConfirmation) { c.Alerts = []PreflightAlert{blocking} }, []string{codeBlockingAlertSubcoded + ":mode_jamais"}},
+		{"two blocking alerts", func(c *PreflightConfirmation) {
+			c.Alerts = []PreflightAlert{blocking, {Code: "y", Severity: AlertAttention, Text: "read"}, {Code: "z", Severity: AlertBlocking, Text: "again"}}
+		}, []string{codeBlockingAlertSubcoded + ":mode_jamais", codeBlockingAlertSubcoded + ":z"}},
 		{"severity nobody knows", func(c *PreflightConfirmation) {
 			c.Alerts = []PreflightAlert{{Code: "z", Severity: "high", Text: "odd"}}
-		}, []string{CodePreflightBlockingAlert}},
+		}, []string{codeBlockingAlertSubcoded + ":z"}},
 		{"committing, mode never", func(c *PreflightConfirmation) { c.Commitment, c.Send = CommitmentYes, SendNever }, []string{CodeCommitmentWithoutMandate}},
 		{"committing calendar write", func(c *PreflightConfirmation) { c.Commitment, c.Action = CommitmentYes, PreflightActionAgenda }, []string{CodeCommitmentWithoutMandate}},
 		{"committing reaction", func(c *PreflightConfirmation) { c.Commitment, c.Action = CommitmentYes, PreflightActionReaction }, []string{CodeCommitmentWithoutMandate}},
 		{"committing mail of no operation", func(c *PreflightConfirmation) { c.Commitment, c.Action = CommitmentYes, PreflightActionMail }, []string{CodeCommitmentWithoutMandate}},
-		{"nothing filled in", func(c *PreflightConfirmation) { *c = PreflightConfirmation{} }, []string{CodePreflightNotConfirmed, CodeCommitmentWithoutMandate}},
+		{"nothing filled in", func(c *PreflightConfirmation) { *c = PreflightConfirmation{} }, []string{CodePreflightNotConfirmed}},
+		{"over and blocked and committing", func(c *PreflightConfirmation) {
+			c.Now, c.Alerts, c.Commitment, c.Send = "2026-10-16T10:20:00Z", []PreflightAlert{blocking}, CommitmentYes, SendNever
+		}, []string{CodePreflightExpired}},
+		{"blocked and committing", func(c *PreflightConfirmation) {
+			c.Alerts, c.Commitment, c.Send = []PreflightAlert{blocking}, CommitmentYes, SendNever
+		}, []string{codeBlockingAlertSubcoded + ":mode_jamais"}},
 	} {
 		confirmation := good
 		c.change(&confirmation)
-		checkRefusals(t, c.name, EvaluatePreflightConfirmation(confirmation, mustTranslator(t, "en")), c.want...)
+		got := EvaluatePreflightConfirmation(confirmation, mustTranslator(t, "en"))
+		if codes := refusalCodes(got); !slices.Equal(codes, c.want) {
+			t.Errorf("%s: refusals %q, want %q", c.name, codes, c.want)
+		}
+		for _, r := range got {
+			base, _ := SplitCode(r.Code)
+			if _, known := Lookup(base); !known || r.Rule == "" {
+				t.Errorf("%s: %q is no public code of the catalogue, or names no rule", c.name, r.Code)
+			}
+			checkSentence(t, c.name, r.Reason)
+		}
 	}
 }
 
