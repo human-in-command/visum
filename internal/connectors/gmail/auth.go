@@ -103,6 +103,10 @@ func (a tokenAnswer) token(replaced core.ConnectorToken, now time.Time) core.Con
 }
 
 func renewalFailure(err error, response *connectors.Response, tr *core.Translator) error {
+	return oauthFailure(err, response, "msg.gmail_auth.renewal_refused", tr)
+}
+
+func oauthFailure(err error, response *connectors.Response, msgKey string, tr *core.Translator) error {
 	var failure *core.ConnectorError
 	if response == nil || !errors.As(err, &failure) || failure.Status < 400 || failure.Status >= 500 ||
 		failure.Status == http.StatusTooManyRequests {
@@ -116,7 +120,7 @@ func renewalFailure(err error, response *connectors.Response, tr *core.Translato
 		return &core.ConnectorError{
 			Code:   core.CodeAuthRequired,
 			Status: failure.Status,
-			Reason: tr.M("msg.gmail_auth.renewal_refused",
+			Reason: tr.M(msgKey,
 				core.StringParam("detail", tr.T("msg.gmail_auth.not_json_http", core.IntParam("status", int64(failure.Status))))),
 		}
 	}
@@ -126,7 +130,7 @@ func renewalFailure(err error, response *connectors.Response, tr *core.Translato
 		Code:       core.CodeAuthRequired,
 		Status:     failure.Status,
 		RemoteCode: code,
-		Reason:     tr.M("msg.gmail_auth.renewal_refused", core.StringParam("detail", detail)),
+		Reason:     tr.M(msgKey, core.StringParam("detail", detail)),
 	}
 }
 

@@ -25,17 +25,23 @@ func equals(want any) func(*testing.T, any) {
 
 func given[T any](value T) *T { return &value }
 
+func directApplication() map[string]string {
+	cfg := application()
+	cfg[settingSendMode] = directSendValue
+	return cfg
+}
+
 func TestTheConnectorKeepsTheContract(t *testing.T) {
 	token := stored(time.Hour)
 	contracttest.Run(t, contracttest.Suite{
 		Name:           Name,
 		Factory:        Open,
-		Settings:       application(),
+		Settings:       directApplication(),
 		Config:         utcConfig{},
 		SecretSettings: []string{settingClientID, settingClientSecret},
 		Token:          &token,
 		Reads:          contractReads(t),
-		Writes:         contractCalendarWrites(t),
+		Writes:         append(contractMailWrites(t), contractCalendarWrites(t)...),
 	})
 }
 
@@ -167,6 +173,105 @@ func contractReads(t *testing.T) []contracttest.ReadCase {
 					t.Errorf("got %+v", got)
 				}
 			},
+		},
+	}
+}
+
+func contractMailWrites(t *testing.T) []contracttest.WriteCase {
+	t.Helper()
+	answered := core.MailRecipients{To: []string{"alex@example.test"}, Cc: []string{"robin@example.test"}, Bcc: []string{}}
+	receipt := func(msgRef string, content core.MailContent) core.MailReceipt {
+		return core.MailReceipt{
+			WriteReceipt: core.WriteReceipt{Status: 200, MessageRef: msgRef},
+			DraftRef:     "draft-1",
+			Verified:     content,
+		}
+	}
+	writeMail := func(mail core.MailWrite) func(context.Context, core.ConnectorRead, core.WriteAuthorization) (any, error) {
+		return func(ctx context.Context, c core.ConnectorRead, authorization core.WriteAuthorization) (any, error) {
+			return c.(core.ConnectorMailWrite).WriteMail(ctx, authorization, mail)
+		}
+	}
+	return []contracttest.WriteCase{
+		{
+			Name:      "mail to the owner",
+			Action:    core.PreflightActionMail,
+			TargetRef: core.WriteOwnerMailRef,
+			Tape:      tapeOf(t, "owner_mail"),
+			Call: func(ctx context.Context, c core.ConnectorRead, authorization core.WriteAuthorization) (any, error) {
+				return c.(core.ConnectorWrite).SendOwnerMail(ctx, authorization, core.OwnerMailWrite{
+					Subject: "Report",
+					Text:    "Done <all>",
+				})
+			},
+			Check: equals(core.WriteReceipt{Status: 200, MessageRef: "msg-1"}),
+		},
+		{
+			Name:      "new mail",
+			Action:    core.PreflightActionMail,
+			TargetRef: core.WriteMailRef(core.MailCreate),
+			Tape:      tapeOf(t, "create_mail"),
+			Call: writeMail(core.MailWrite{
+				Operation: core.MailCreate,
+				Subject:   "Plan",
+				HTMLBody:  `<p>Plan</p><img src="cid:logo@visum">`,
+				Recipients: core.MailRecipients{
+					To:  []string{" Alex@example.test", "alex@example.test"},
+					Bcc: []string{"robin@example.test"},
+				},
+				Files: []core.OutgoingFile{
+					{Name: "plan.txt", Type: "text/plain", Content: []byte("hello")},
+					{Name: "logo.png", Type: "image/png", ContentID: "logo@visum", Content: []byte("png")},
+				},
+			}),
+			Check: equals(receipt("msg-2", core.MailContent{
+				Operation: core.MailCreate,
+				Subject:   "Plan",
+				Recipients: core.MailRecipients{
+					To:  []string{"alex@example.test"},
+					Cc:  []string{},
+					Bcc: []string{"robin@example.test"},
+				},
+				Files: []core.MailFile{{Name: "plan.txt", Size: 5}},
+			})),
+		},
+		{
+			Name:      "reply",
+			Action:    core.PreflightActionMail,
+			TargetRef: core.WriteMailRef(core.MailReply),
+			Tape:      tapeOf(t, "reply_mail"),
+			Call: writeMail(core.MailWrite{
+				Operation:   core.MailReply,
+				OriginalRef: "mail-1",
+				Recipients:  answered,
+				HTMLBody:    "<p>See below</p>",
+			}),
+			Check: equals(receipt("msg-3", core.MailContent{
+				Operation:  core.MailReply,
+				Subject:    "Re: Quote",
+				Recipients: answered,
+				Files:      []core.MailFile{},
+			})),
+		},
+		{
+			Name:      "forward",
+			Action:    core.PreflightActionMail,
+			TargetRef: core.WriteMailRef(core.MailForward),
+			Tape:      tapeOf(t, "forward_mail"),
+			Call: writeMail(core.MailWrite{
+				Operation:     core.MailForward,
+				OriginalRef:   "mail-1",
+				Recipients:    answered,
+				Subject:       "FW: Quote",
+				HTMLBody:      "<p>See below</p>",
+				OriginalFiles: []core.SourceFile{{Name: "quote.pdf", Size: 5}},
+			}),
+			Check: equals(receipt("msg-4", core.MailContent{
+				Operation:  core.MailForward,
+				Subject:    "FW: Quote",
+				Recipients: answered,
+				Files:      []core.MailFile{{Name: "quote.pdf", Size: 5}},
+			})),
 		},
 	}
 }

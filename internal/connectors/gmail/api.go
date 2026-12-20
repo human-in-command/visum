@@ -168,6 +168,11 @@ func (a *apiClient) getFrom(ctx context.Context, root, host, path string, maxByt
 	return nil
 }
 
+// writeGmail sends a single non-retried write request to Gmail.
+func (a *apiClient) writeGmail(ctx context.Context, method, path string, body any) (*connectors.Response, error) {
+	return a.writeTo(ctx, gmailRoot, gmailHost, method, path, body)
+}
+
 // writeCalendar sends a single non-retried write request to Google Calendar.
 func (a *apiClient) writeCalendar(ctx context.Context, method, path string, body any) (*connectors.Response, error) {
 	return a.writeTo(ctx, calendarRoot, calendarHost, method, path, body)
