@@ -433,19 +433,28 @@ func reportGroupDecl() groupDecl {
 				{flag: "--reading", dest: "lecture", kind: optFlag}, //nolint:misspell // internal dest name
 			}},
 			native: reportDeliveriesVerb,
-			when:   func(v *leafValues) bool { return v.flag("lecture") }, //nolint:misspell // internal dest name
 		},
 	}
 	return groupDecl{object: "report", verbs: verbs, order: sortedVerbs(verbs)}
 }
 
-// reportDeliveriesVerb answers `report deliveries --reading` natively: the unreported automatic
-// sends, with nothing marked as reported.
+// reportDeliveriesVerb answers `report deliveries` natively: the unreported automatic sends, marked as reported
+// unless `--reading` asks for the list alone.
 func reportDeliveriesVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	result, err := native.db.UnreportedAutoDeliveries(context.Background(), native.rt.loc)
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	reading := v.flag("lecture") //nolint:misspell // internal dest name
+	if !reading {
+		ids := make([]int64, len(result.Unreported))
+		for i, line := range result.Unreported {
+			ids[i] = line.ID
+		}
+		if err := native.db.MarkDeliveriesReported(context.Background(), ids); err != nil {
+			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		}
 	}
 	values := make([]core.Value, len(result.Unreported))
 	for i, line := range result.Unreported {
@@ -454,7 +463,7 @@ func reportDeliveriesVerb(native nativeRead, v *leafValues, internal string, wan
 	data := objectOf(
 		fld("non_rapportes", core.ListValue(values)), //nolint:misspell // internal key, translated at the boundary
 		fld("total", core.IntValue(int64(result.Total))),
-		fld("marques_rapportes", core.BoolValue(false)), //nolint:misspell // internal key, translated at the boundary
+		fld("marques_rapportes", core.BoolValue(!reading)), //nolint:misspell // internal key, translated at the boundary
 	)
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
