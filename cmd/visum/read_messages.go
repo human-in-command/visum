@@ -1,7 +1,7 @@
 // The native read-only message commands (issue #402): `message show` (without --fresh) and
 // `message search`, the three `context` readings, `channel list` and `channel reactive`, and
-// `exchanges`. Of the writes, `message confirm` runs natively too (#453); the other write verbs
-// stay with Python, as do `message show --fresh` and the whole `mail` group: in
+// `exchanges`. Of the writes, `message confirm` and `message sender` run natively too (#453); the
+// other write verbs stay with Python, as do `message show --fresh` and the whole `mail` group: in
 // the reference, mail search and thread always read at the source connector.
 package main
 
@@ -38,7 +38,10 @@ func messageGroupDecl() groupDecl {
 			},
 			native: messageSearchVerb,
 		},
-		"sender":          {internal: "message emetteur"},           //nolint:misspell // internal command name, translated at the boundary
+		"sender": {
+			internal: "message emetteur", //nolint:misspell // internal command name, translated at the boundary
+			decl:     messageSenderDecl(), native: messageSenderVerb,
+		},
 		"sender-backfill": {internal: "message emetteur-reprendre"}, //nolint:misspell // internal command name, translated at the boundary
 		"backfill-bursts": {internal: "message rafale-reprendre"},   //nolint:misspell // internal command name, translated at the boundary
 		"qualify":         {internal: "message qualifier"},          //nolint:misspell // internal command name, translated at the boundary

@@ -88,3 +88,52 @@ func TestMessageConfirmOfAnUnknownConversationWritesNothing(t *testing.T) {
 		t.Fatalf("nothing is written: %d", n)
 	}
 }
+
+func TestMessageSenderJournalsTheCorrectionWithItsApproval(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	seedConfirmCanal(t, db)
+
+	row, err := db.MessageSender(ctx, 201)
+	if err != nil || row.Sender == nil || *row.Sender != "titulaire" {
+		t.Fatalf("read: %+v %v", row, err)
+	}
+	changed, err := db.MessageSenderSet(ctx, 201, "autrui", "assistant", 7, row)
+	if err != nil || !changed {
+		t.Fatalf("set: %v %v", changed, err)
+	}
+	line := storeOne(t, db, "SELECT * FROM historique WHERE table_nom='message' AND ligne_id=201")
+	if line == nil || line["champ"] != "emetteur" || line["avant"] != "titulaire" ||
+		line["apres"] != "autrui" || line["parole_id"] != int64(7) {
+		t.Fatalf("the correction is journaled with its approval: %+v", line)
+	}
+	if row := storeOne(t, db, "SELECT emetteur FROM message WHERE id=201"); row == nil || row["emetteur"] != "autrui" {
+		t.Fatalf("the value is posed: %+v", row)
+	}
+}
+
+func TestMessageSenderOfAnAlreadyPosedValueWritesNothing(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	seedConfirmCanal(t, db)
+
+	row, err := db.MessageSender(ctx, 200)
+	if err != nil || row.Sender == nil || *row.Sender != "autrui" {
+		t.Fatalf("read: %+v %v", row, err)
+	}
+	changed, err := db.MessageSenderSet(ctx, 200, "autrui", "assistant", 0, row)
+	if err != nil || changed {
+		t.Fatalf("set: %v %v", changed, err)
+	}
+	if n := scalar(t, db, "SELECT COUNT(*) FROM historique WHERE table_nom='message'"); n != 0 {
+		t.Fatalf("nothing is journaled: %d", n)
+	}
+}
+
+func TestMessageSenderOfAnAbsentMessage(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	if _, err := db.MessageSender(ctx, 999); err == nil {
+		t.Fatal("an absent message is refused")
+	}
+}
