@@ -888,27 +888,44 @@ def _collecter_chats(curseurs, options, identite, sortie):
         budget -= pages
         if lus and ref not in deja:
             sortie["canaux"].append(canal_de(ref))
+    sortie["curseurs"]["chats"] = nouveaux
+    _relire_reactions(options, identite, sortie, illisibles)
     if illisibles:
         sortie["avertissements"].append(i18n.t("msg.m365_connecteur.chats_unreadable_403", n=len(illisibles)))
-    sortie["curseurs"]["chats"] = nouveaux
-    _relire_reactions(options, identite, sortie)
     return initiale
 
 
-def _relire_reactions(options, identite, sortie):
+LIMITE_REACTIONS_403 = "m365_reactions_403:"
+
+
+def _relire_reactions(options, identite, sortie, illisibles=None):
     """relit les `TOP_REACTIONS` derniers messages des chats `options["reactions_a_relire"]` (choisis et bornés
     par l'appelant), pour leurs réactions seulement (aucun message rendu : la collecte normale s'en charge). Un appel par
-    chat ; arrêt au premier 429 (la passe recule) ou erreur hors 403/404, jamais d'échec de la section. Rend dans
+    chat ; un 403 est signalé une seule fois dans `limites_signalees` et ignoré ensuite, un 404 est compté avec les chats
+    illisibles sans réveil santé ; arrêt au premier 429 (la passe recule) ou autre erreur. Rend dans
     `sortie["reactions"]` : [{"canal_ref", "messages": [{"ref_message", "reactions"}]}]."""
+    limites = sortie.setdefault("curseurs", {}).setdefault("limites_signalees", [])
     for ref in options.get("reactions_a_relire") or []:
         if graph.STATS["par_statut"].get(429):      # Microsoft limite déjà cette passe : on n'insiste pas
             break
+        cle_403 = LIMITE_REACTIONS_403 + ref
+        if cle_403 in limites:
+            continue
         try:
             brut = _lire_brut(ref, None, TOP_REACTIONS)
         except graph.ErreurGraph as e:
-            sortie["avertissements"].append(i18n.t("msg.m365_connecteur.reactions_not_reread", chat=ref[:14], error=e))
-            if e.statut in (403, 404):
+            if e.statut == 403:
+                limites.append(cle_403)
+                sortie["avertissements"].append(i18n.t("msg.m365_connecteur.reactions_not_reread", chat=ref[:14], error=e))
                 continue
+            if e.statut == 404:
+                if illisibles is not None:
+                    illisibles.add(ref)
+                else:
+                    sortie["avertissements"].append(i18n.t("msg.m365_connecteur.chats_unreadable_403", n=1))
+                sortie.setdefault("reactions_ignorees", []).append(ref)
+                continue
+            sortie["avertissements"].append(i18n.t("msg.m365_connecteur.reactions_not_reread", chat=ref[:14], error=e))
             break
         sortie["reactions"].append({"canal_ref": ref, "messages": [
             {"ref_message": b.get("id"), "reactions": analyse.reactions_message(b.get("reactions") or [], identite)}
