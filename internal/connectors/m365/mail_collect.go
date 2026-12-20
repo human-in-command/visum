@@ -51,8 +51,7 @@ type mailRun struct {
 
 // mailPass reads the mails of one pass.
 type mailPass struct {
-	*pass
-	found   *core.Collection
+	part
 	initial bool
 	seenIDs []string
 	seen    map[string]bool
@@ -63,7 +62,7 @@ type mailPass struct {
 func collectMails(ctx context.Context, p *pass, found *core.Collection) (bool, error) {
 	seen, stored := cursor[[]string](p.request.Cursors, cursorSeen)
 	resume, _ := cursor[mailResume](p.request.Cursors, cursorResume)
-	m := &mailPass{pass: p, found: found, initial: !stored, seenIDs: seen, seen: set(seen), resume: resume}
+	m := &mailPass{part: part{p, found}, initial: !stored, seenIDs: seen, seen: set(seen), resume: resume}
 	// Before the mails: one that leaves junk between the two readings is seen by one or by the other.
 	junk, err := m.followJunk(ctx)
 	if err != nil {
@@ -251,10 +250,6 @@ func (m *mailPass) details(ctx context.Context, mail graphMail) (mailDetails, er
 	}
 	details.attachments, details.listed = attachments, true
 	return details, nil
-}
-
-func (m *mailPass) warn(key string, params ...core.Param) {
-	m.found.Warnings = append(m.found.Warnings, m.environment.Translator.T(key, params...))
 }
 
 // nextSeen are the known mails, those of this pass first.

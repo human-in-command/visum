@@ -5,8 +5,6 @@
 package m365
 
 import (
-	"bytes"
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -42,16 +40,16 @@ func (m *mailPass) followJunk(ctx context.Context) (junkFollowed, error) {
 		m.warnJunk(err)
 		return junkFollowed{memory: &known}, nil
 	}
-	followed := junkFollowed{memory: present.clone(), folders: folders}
+	followed := junkFollowed{memory: &junkMemory{present.clone()}, folders: folders}
 	failed, searches := &junkMemory{}, 0
 	var failure error
 	for _, ref := range known.refs {
-		mail := known.mails[ref]
-		if _, still := present.mails[ref]; still {
+		mail := known.values[ref]
+		if _, still := present.values[ref]; still {
 			continue
 		}
 		tooOld := floor != "" && !instant(mail.receivedAt).After(instant(floor)) // older than the list that was read
-		if tooOld || searches >= maxJunkSearches || m.graph.throttled.Load() {
+		if tooOld || searches >= maxJunkSearches || m.graph.throttle.limited() {
 			followed.memory.set(ref, mail)
 			continue
 		}
@@ -74,7 +72,7 @@ func (m *mailPass) followJunk(ctx context.Context) (junkFollowed, error) {
 	}
 	// Last: a search that always fails does not hold the others back.
 	for _, ref := range failed.refs {
-		followed.memory.set(ref, failed.mails[ref])
+		followed.memory.set(ref, failed.values[ref])
 	}
 	if failure != nil {
 		m.warnJunk(failure)
@@ -109,28 +107,32 @@ func (m *mailPass) listJunk(ctx context.Context) (folders *mailFolders, present 
 	return folders, present, floor, nil
 }
 
-// junkMail is how a mail of junk is found again.
+// junkMail is how a mail of junk is found again. It is stored as `[internetMessageId, instant]`.
 type junkMail struct {
 	internetID string
 	receivedAt string // as Graph wrote it
 }
 
-// junkMemory is the mails of junk by id, in their order: it says which are searched first. It is stored as Python does,
-// `{id: [internetMessageId, instant]}`.
-type junkMemory struct {
-	refs  []string
-	mails map[string]junkMail
+// MarshalJSON writes the pair.
+func (m junkMail) MarshalJSON() ([]byte, error) {
+	return json.Marshal([]any{m.internetID, optional(m.receivedAt)})
 }
 
-func (j *junkMemory) set(ref string, mail junkMail) {
-	if j.mails == nil {
-		j.mails = map[string]junkMail{}
+// UnmarshalJSON reads the pair. The instant may be null.
+func (m *junkMail) UnmarshalJSON(data []byte) error {
+	var fields []string
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
 	}
-	if _, known := j.mails[ref]; !known {
-		j.refs = append(j.refs, ref)
+	if len(fields) != 2 || fields[0] == "" {
+		return errors.New("not a mail of junk")
 	}
-	j.mails[ref] = mail
+	*m = junkMail{internetID: fields[0], receivedAt: fields[1]}
+	return nil
 }
+
+// junkMemory is the mails of junk by id, in their order: it says which are searched first.
+type junkMemory struct{ orderedMap[junkMail] }
 
 func (j *junkMemory) remember(mail graphMail) {
 	if mail.ID != "" && mail.InternetMessageID != "" {
@@ -147,14 +149,6 @@ func (j *junkMemory) add(mails []graphMail, folders *mailFolders) {
 	}
 }
 
-func (j *junkMemory) clone() *junkMemory {
-	out := &junkMemory{}
-	for _, ref := range j.refs {
-		out.set(ref, j.mails[ref])
-	}
-	return out
-}
-
 // bounded keeps the most recent mails, in their order.
 func (j *junkMemory) bounded(limit int) *junkMemory {
 	if len(j.refs) <= limit {
@@ -162,69 +156,13 @@ func (j *junkMemory) bounded(limit int) *junkMemory {
 	}
 	recent := slices.Clone(j.refs)
 	slices.SortStableFunc(recent, func(a, b string) int {
-		return instant(j.mails[b].receivedAt).Compare(instant(j.mails[a].receivedAt))
+		return instant(j.values[b].receivedAt).Compare(instant(j.values[a].receivedAt))
 	})
 	kept, out := set(recent[:limit]), &junkMemory{}
 	for _, ref := range j.refs {
 		if kept[ref] {
-			out.set(ref, j.mails[ref])
+			out.set(ref, j.values[ref])
 		}
 	}
 	return out
-}
-
-// MarshalJSON writes the memory in its order.
-func (j *junkMemory) MarshalJSON() ([]byte, error) {
-	var out bytes.Buffer
-	out.WriteByte('{')
-	for i, ref := range j.refs {
-		if i > 0 {
-			out.WriteByte(',')
-		}
-		mail := j.mails[ref]
-		var receivedAt *string
-		if mail.receivedAt != "" {
-			receivedAt = &mail.receivedAt
-		}
-		key, keyErr := json.Marshal(ref)
-		value, valueErr := json.Marshal([]any{mail.internetID, receivedAt})
-		if err := cmp.Or(keyErr, valueErr); err != nil {
-			return nil, err
-		}
-		out.Write(key)
-		out.WriteByte(':')
-		out.Write(value)
-	}
-	out.WriteByte('}')
-	return out.Bytes(), nil
-}
-
-// UnmarshalJSON reads the memory in its order. An entry of another shape is left out.
-func (j *junkMemory) UnmarshalJSON(data []byte) error {
-	*j = junkMemory{}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	if start, err := decoder.Token(); err != nil || start != json.Delim('{') {
-		return errors.New("the memory of junk is not an object")
-	}
-	for decoder.More() {
-		key, err := decoder.Token()
-		if err != nil {
-			return err
-		}
-		var raw json.RawMessage
-		if err := decoder.Decode(&raw); err != nil {
-			return err
-		}
-		var fields []*string
-		ref, isText := key.(string)
-		if !isText || json.Unmarshal(raw, &fields) != nil || len(fields) != 2 || fields[0] == nil || *fields[0] == "" {
-			continue
-		}
-		mail := junkMail{internetID: *fields[0]}
-		if fields[1] != nil {
-			mail.receivedAt = *fields[1]
-		}
-		j.set(ref, mail)
-	}
-	return nil
 }

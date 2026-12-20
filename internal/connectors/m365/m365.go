@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"strings"
 	"sync"
-	"sync/atomic"
 
 	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/core"
@@ -47,9 +46,9 @@ func (c *Connector) MarshalText() ([]byte, error) { return []byte(c.String()), n
 // Open opens the connector in an environment, without a call. It is not a connectors.Factory yet: the connector enters
 // the registry when it has every read of core.ConnectorRead.
 func Open(environment connectors.Environment) (*Connector, error) {
-	throttled := &atomic.Bool{}
+	limits := &throttle{}
 	if environment.Transport != nil { // without one, the client refuses to be built
-		environment.Transport = throttleWatch{next: environment.Transport, seen: throttled}
+		environment.Transport = throttleWatch{next: environment.Transport, throttle: limits}
 	}
 	client, err := environment.NewClient(connectors.ClientOptions{MaxBytes: maxAnswerBytes,
 		Retry: connectors.DefaultReadRetry()})
@@ -62,12 +61,12 @@ func Open(environment connectors.Environment) (*Connector, error) {
 		return nil, err
 	}
 	return &Connector{environment: environment, tokens: tokens,
-		graph: &graphClient{http: client, tokens: tokens, tr: environment.Translator, throttled: throttled}}, nil
+		graph: &graphClient{http: client, tokens: tokens, tr: environment.Translator, throttle: limits}}, nil
 }
 
 // Capabilities declares what the connector does today: each read and each write adds its own.
 func (*Connector) Capabilities() core.ConnectorCapabilities {
-	return core.ConnectorCapabilities{Source: Name, Label: Label, CanRead: true}
+	return core.ConnectorCapabilities{Source: Name, Label: Label, CanRead: true, Chats: true, MentionsOwner: true}
 }
 
 // Rights tells the state of the connection from the stored token.

@@ -28,10 +28,14 @@ const (
 	passWarningsPrefix = "avertissements : " //nolint:misspell // stored pass error format shared with Python
 	passErrorPrefix    = "ECHEC : "          //nolint:misspell // stored pass error format shared with Python
 	passErrorLead      = "ECHEC"             //nolint:misspell // stored pass error marker shared with Python
+
+	// UnreadableChatMark is what a connector writes in a warning before a chat it could not read: the health of the
+	// collection counts the passes that say so (`MARQUE_ILLISIBLE`).
+	UnreadableChatMark = "chat illisible"
 )
 
 var (
-	unreadableChatPattern = regexp.MustCompile("chat illisible (" + guardNotSpace + "+)")
+	unreadableChatPattern = regexp.MustCompile(UnreadableChatMark + " (" + guardNotSpace + "+)")
 	warningDigitsPattern  = regexp.MustCompile(`\p{Nd}+`)
 	chatWindowTypes       = []string{ChannelTypeChat1a1, ChannelTypeGroupChat}
 )

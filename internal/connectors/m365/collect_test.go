@@ -26,7 +26,7 @@ func mailNumbers(from, to int) []testMail {
 func (b *mailbox) collect(t *testing.T, cursors core.ConnectorCursors) (core.Collection, []int) {
 	t.Helper()
 	read, err := b.open(t).Collect(context.Background(), core.CollectRequest{Cursors: cursors, MailLimit: 2,
-		Now: core.ToUTCISO(contracttest.Now)})
+		Scope: core.CollectWithoutTeams, Now: core.ToUTCISO(contracttest.Now)})
 	if err != nil {
 		t.Fatal(err)
 	}

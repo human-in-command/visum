@@ -13,13 +13,28 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-const sectionMails = "mails"
+// The names of the sections, shared with Python.
+const (
+	sectionMails = "mails"
+	sectionChats = "chats"
+	sectionNotes = "notes"
+)
 
 // pass is what the sections of one collection share.
 type pass struct {
 	*Connector
 	request core.CollectRequest
 	owner   core.SourceAccount
+}
+
+// part is what a section works on: the pass, and where it puts what it finds.
+type part struct {
+	*pass
+	found *core.Collection
+}
+
+func (p part) warn(key string, params ...core.Param) {
+	p.found.Warnings = append(p.found.Warnings, p.environment.Translator.T(key, params...))
 }
 
 // section reads one part of the account into found, and says whether it was never read before. Its cursors are put in
@@ -29,17 +44,28 @@ type section struct {
 	read func(ctx context.Context, p *pass, found *core.Collection) (initial bool, err error)
 }
 
-// sections are those of a scope. The calendar, the chats, the team channels and the notes come with their own reads.
-func sections(scope core.CollectScope) []section {
-	if scope == core.CollectAll || scope == core.CollectWithoutTeams {
-		return []section{{sectionMails, collectMails}}
+// sections are those of a pass. The calendar and the team channels come with their own reads.
+func sections(request core.CollectRequest) []section {
+	mails, notes := section{sectionMails, collectMails}, section{sectionNotes, collectNotes}
+	run := []section{{sectionChats, collectChats}}
+	switch request.Scope {
+	case core.CollectNotes:
+		return []section{notes}
+	case core.CollectWithoutTeams:
+		return []section{mails}
+	case core.CollectAll:
+		run = slices.Insert(run, 0, mails)
+	case core.CollectTeams:
 	}
-	return nil
+	if len(request.NoteChats) > 0 {
+		run = append(run, notes)
+	}
+	return run
 }
 
 // Collect runs one pass.
 func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (core.Collection, error) {
-	c.graph.throttled.Store(false) // a connector may serve several passes: the 429 of one says nothing of the next
+	c.graph.throttle.forget() // a connector may serve several passes: the 429 of one says nothing of the next
 	owner, err := c.Owner(ctx)
 	if err != nil {
 		return core.Collection{}, err
@@ -49,7 +75,7 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 	dropNullCursors(out.Cursors)
 	out.Cursors["v"] = json.RawMessage("1")
 	current := &pass{Connector: c, request: request, owner: owner}
-	run := sections(request.Scope)
+	run := sections(request)
 	var first error
 	for _, one := range run {
 		found := emptyCollection()
@@ -86,14 +112,15 @@ func emptyCollection() core.Collection {
 		InitialSections: []string{}, FailedSections: []string{}, Warnings: []string{}}
 }
 
-// merge adds what a section found. A null cursor takes the stored one away.
+// merge adds what a section found. A null cursor stays in the collection: it tells the store to take its own away.
 func merge(out *core.Collection, found core.Collection) {
 	out.Channels = append(out.Channels, found.Channels...)
 	out.Messages = append(out.Messages, found.Messages...)
 	for name, cursor := range found.Cursors {
 		out.Cursors[name] = cursor
 	}
-	dropNullCursors(out.Cursors)
+	out.Reactions = append(out.Reactions, found.Reactions...)
+	out.IgnoredReactionChats = append(out.IgnoredReactionChats, found.IgnoredReactionChats...)
 }
 
 func dropNullCursors(cursors core.ConnectorCursors) {

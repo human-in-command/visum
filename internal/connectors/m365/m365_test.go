@@ -174,7 +174,8 @@ func TestOpenMakesNoCallAndDeclaresWhatItDoes(t *testing.T) {
 	provider := &microsoft{}
 	opened := openAccount(t, provider, nil, nil)
 	declared := opened.Capabilities()
-	if declared.Source != "m365" || declared.Label != "Graph" || !declared.CanRead || declared.CanWrite || declared.CanSend {
+	if declared.Source != "m365" || declared.Label != "Graph" || !declared.CanRead || !declared.Chats || !declared.MentionsOwner ||
+		declared.CanWrite || declared.CanSend {
 		t.Errorf("got %+v", declared)
 	}
 	if draft, err := opened.DraftOnly(context.Background()); draft || err != nil {
