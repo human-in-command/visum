@@ -1,9 +1,9 @@
 // The native read-only message commands (issue #402): `message show` (without --fresh) and
 // `message search`, the three `context` readings, `channel list` and `channel reactive`, and
 // `exchanges`. Of the writes, `message confirm` and `message sender` run natively too (#453),
-// as does `mail dedupe` (#457); the other write verbs stay with Python, as do `message show
-// --fresh` and the rest of the `mail` group: in the reference, mail search and thread always read
-// at the source connector.
+// as do `mail dedupe` (#457) and `message sender-backfill` with `channel attach-members` (#479);
+// the other write verbs stay with Python, as do `message show --fresh` and the rest of the `mail`
+// group: in the reference, mail search and thread always read at the source connector.
 package main
 
 import (
@@ -43,8 +43,11 @@ func messageGroupDecl() groupDecl {
 			internal: "message emetteur", //nolint:misspell // internal command name, translated at the boundary
 			decl:     messageSenderDecl(), native: messageSenderVerb,
 		},
-		"sender-backfill": {internal: "message emetteur-reprendre"}, //nolint:misspell // internal command name, translated at the boundary
-		"backfill-bursts": {internal: "message rafale-reprendre"},   //nolint:misspell // internal command name, translated at the boundary
+		"sender-backfill": {
+			internal: "message emetteur-reprendre", //nolint:misspell // internal command name, translated at the boundary
+			decl:     senderBackfillDecl(), native: senderBackfillVerb,
+		},
+		"backfill-bursts": {internal: "message rafale-reprendre"}, //nolint:misspell // internal command name, translated at the boundary
 		"qualify": {
 			internal: "message qualifier", //nolint:misspell // internal command name, translated at the boundary
 			decl:     messageQualifyDecl(), native: messageQualifyVerb,
@@ -247,7 +250,10 @@ func runChannel(argv []string, req request, prog0 string, stdout, stderr io.Writ
 
 func channelGroupDecl() groupDecl {
 	verbs := map[string]verbDecl{
-		"attach-members": {internal: "canal membres-rattacher"}, //nolint:misspell // internal command name, translated at the boundary
+		"attach-members": {
+			internal: "canal membres-rattacher", //nolint:misspell // internal command name, translated at the boundary
+			decl:     channelAttachMembersDecl(), native: channelAttachMembersVerb,
+		},
 		"list": {
 			internal: "canal lister", //nolint:misspell // internal command name, translated at the boundary
 			decl: commandDecl{options: []optDecl{
