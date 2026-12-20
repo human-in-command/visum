@@ -1124,6 +1124,11 @@ def message_voir(con, args, ctx):
     m = _message(con, args["id"])
     canal = depot.un(con, "SELECT * FROM canal WHERE id=?", (m["canal_id"],))
     sortie = dict(resume_message(m, canal, mode_message(con, m, canal)), **_regle(con, m))
+    sortie["auteur_mail"] = m["auteur_mail"]
+    sortie["auteur_personne"] = (depot.un(con, "SELECT id, slug, nom FROM personne WHERE id=?", (m["auteur_personne_id"],))
+                                 if m["auteur_personne_id"] else None)
+    if canal and canal["type"] == "conversation_mail":
+        sortie["destinataires"] = destinataires_mail(con, m)
     sortie.update({"corps_texte": m["corps_texte"]} if args.get("entier") else corps_lisible(con, m, canal))
     if sans_texte(m["corps_texte"]):
         sortie["sans_texte"] = i18n.m("msg.services_etat.no_text_stored")
@@ -1135,9 +1140,6 @@ def message_voir(con, args, ctx):
     echo = services_echos.originaux(con, [m]).get(m["id"]) if canal and canal["type"] == "conversation_mail" else None
     if echo:            # visum#69 : ce mail de notification reprend un message de chat déjà collecté
         sortie["echo_de"] = echo
-    sortie["auteur_mail"] = m["auteur_mail"]
-    sortie["auteur_personne"] = (depot.un(con, "SELECT id, slug, nom FROM personne WHERE id=?", (m["auteur_personne_id"],))
-                                 if m["auteur_personne_id"] else None)
     from . import services_fusion       # visum#144 : « peut-être la même personne que… »
     peut_etre = services_fusion.suggestions_de(con, m["auteur_personne_id"])
     if peut_etre:
@@ -1146,8 +1148,6 @@ def message_voir(con, args, ctx):
     groupe = services_suivi.lignes_groupes_lus(con, [m["canal_id"]]).get(m["canal_id"])
     if groupe:
         sortie["groupe_a_decider"] = groupe
-    if canal and canal["type"] == "conversation_mail":
-        sortie["destinataires"] = destinataires_mail(con, m)
     sortie["liens"] = {"source_message": m["ref_message"], "source_conversation": m["ref_conversation"],
                        "internet_message": m["internet_message_id"]}
     sortie.update(_pieces_connues(con, m, canal))

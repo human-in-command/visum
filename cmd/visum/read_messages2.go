@@ -71,6 +71,19 @@ func messageShowValue(result store.MessageShowResult, native nativeRead) core.Va
 	if result.FollowRule != nil {
 		obj.Set("regle_suivi", followLineValue(*result.FollowRule)) //nolint:misspell // internal key, translated at the boundary
 	}
+	obj.Set("auteur_mail", nullableTextValue(result.AuthorEmail)) //nolint:misspell // internal key, translated at the boundary
+	if result.AuthorPerson == nil {
+		obj.Set("auteur_personne", core.NullValue()) //nolint:misspell // internal key, translated at the boundary
+	} else {
+		obj.Set("auteur_personne", objectOf( //nolint:misspell // internal key, translated at the boundary
+			fld("id", core.IntValue(result.AuthorPerson.ID)),
+			fld("slug", core.StringValue(result.AuthorPerson.Slug)),
+			fld("nom", core.StringValue(result.AuthorPerson.Name)), //nolint:misspell // internal key, translated at the boundary
+		))
+	}
+	if result.Recipients != nil {
+		obj.Set("destinataires", recipientsValue(result.Recipients, native)) //nolint:misspell // internal key, translated at the boundary
+	}
 	obj.Set("corps_texte", core.StringValue(result.BodyText)) //nolint:misspell // internal key, translated at the boundary
 	if result.QuotedCut != nil {
 		obj.Set("cite", core.StringValue(native.rt.tr.T("msg.services_etat.quoted", //nolint:misspell // internal key and message key
@@ -86,19 +99,6 @@ func messageShowValue(result store.MessageShowResult, native nativeRead) core.Va
 	}
 	if result.EchoOf != nil {
 		obj.Set("echo_de", core.IntValue(*result.EchoOf)) //nolint:misspell // internal key, translated at the boundary
-	}
-	obj.Set("auteur_mail", nullableTextValue(result.AuthorEmail)) //nolint:misspell // internal key, translated at the boundary
-	if result.AuthorPerson == nil {
-		obj.Set("auteur_personne", core.NullValue()) //nolint:misspell // internal key, translated at the boundary
-	} else {
-		obj.Set("auteur_personne", objectOf( //nolint:misspell // internal key, translated at the boundary
-			fld("id", core.IntValue(result.AuthorPerson.ID)),
-			fld("slug", core.StringValue(result.AuthorPerson.Slug)),
-			fld("nom", core.StringValue(result.AuthorPerson.Name)), //nolint:misspell // internal key, translated at the boundary
-		))
-	}
-	if result.Recipients != nil {
-		obj.Set("destinataires", recipientsValue(result.Recipients, native)) //nolint:misspell // internal key, translated at the boundary
 	}
 	obj.Set("liens", objectOf( //nolint:misspell // internal key, translated at the boundary
 		fld("source_message", nullableTextValue(result.Links.MessageRef)),

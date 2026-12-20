@@ -36,7 +36,7 @@ func messageGroupDecl() groupDecl {
 		},
 		"sender":          {internal: "message emetteur"},           //nolint:misspell // internal command name, translated at the boundary
 		"sender-backfill": {internal: "message emetteur-reprendre"}, //nolint:misspell // internal command name, translated at the boundary
-		"burst-backfill":  {internal: "message rafale-reprendre"},   //nolint:misspell // internal command name, translated at the boundary
+		"backfill-bursts": {internal: "message rafale-reprendre"},   //nolint:misspell // internal command name, translated at the boundary
 		"qualify":         {internal: "message qualifier"},          //nolint:misspell // internal command name, translated at the boundary
 		"show": {
 			internal: "message voir", //nolint:misspell // internal command name, translated at the boundary
