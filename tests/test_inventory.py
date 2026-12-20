@@ -126,12 +126,12 @@ class TestInventory(unittest.TestCase):
     def test_known_native_objects_are_native(self):
         native_objects = inventory.go_native_objects()
         for objet in ("setting", "demo", "state", "wakeup", "welcome", "person", "backup",
-                      "connection", "report", "routing", "repo"):
+                      "connection", "report", "routing", "repo", "collect"):
             self.assertIn(objet, native_objects, objet)
 
     def test_known_delegated_objects_are_not_native(self):
         native_objects = inventory.go_native_objects()
-        for objet in ("collect", "send", "journal", "attachment",
+        for objet in ("send", "journal", "attachment",
                       "propose", "react", "watch"):
             self.assertNotIn(objet, native_objects, objet)
 
