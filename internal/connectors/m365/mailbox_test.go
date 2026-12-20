@@ -96,7 +96,7 @@ func (b *mailbox) answer(path string, query url.Values) any {
 	case segments[0] == "mailFolders" && segments[2] == "messages":
 		return map[string]any{"value": b.encoded(func(mail testMail) bool { return mail.folder == segments[1] })}
 	}
-	return map[string]any{}
+	return map[string]any{"value": []any{}}
 }
 
 func (b *mailbox) encoded(keep func(testMail) bool) []any {

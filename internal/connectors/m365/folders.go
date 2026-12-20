@@ -153,6 +153,15 @@ func (c *Connector) keep(ctx context.Context, mails []graphMail, known map[strin
 
 // hasStatus says whether a failure is an answer of one of these statuses.
 func hasStatus(err error, statuses ...int) bool {
+	failure := asFailure(err)
+	return failure != nil && slices.Contains(statuses, failure.Status)
+}
+
+// asFailure is the failure of a connector an error holds, nil when it holds none.
+func asFailure(err error) *core.ConnectorError {
 	var failure *core.ConnectorError
-	return errors.As(err, &failure) && slices.Contains(statuses, failure.Status)
+	if errors.As(err, &failure) {
+		return failure
+	}
+	return nil
 }
