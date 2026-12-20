@@ -1069,6 +1069,31 @@ _PROPOSE_SCENARIOS = (
 
 _EPIC_3 = (
     *_PROPOSE_SCENARIOS,
+    # Issue #468, PR 2: native Go `collection history`. `--state` is a pure read of the saved cursors; the run
+    # validates its options before anything is written, the demo connector (registered without any history
+    # ability) is refused by name, and a line whose account depends on a connector that answers in Python —
+    # outside the Go registry (m365) or with a history not yet ported (whatsapp, gmessages) — goes to Python
+    # whole. The status answer carries the local time of the last cursor update: volatile.
+    _collection("collection-history-state-fresh", ("history", "--state"), "fresh", 0,
+                "native Go (#468 PR 2): the cursors of the backfill of an empty database",
+                volatile=("$.data.last_update",)),
+    _collection("collection-history-state-demo", ("history", "--state"), "demo", 0,
+                "native Go (#468 PR 2): the cursors of the backfill of the trial database",
+                volatile=("$.data.last_update",)),
+    _collection("collection-history-exclusive-filters-demo", ("history", "--chat", "a", "--person", "b"),
+                "demo", 2,
+                "native Go (#468 PR 2): --chat, --person and --all together are a usage error, nothing written"),
+    _collection("collection-history-days-range-demo", ("history", "--days", "0"), "demo", 2,
+                "native Go (#468 PR 2): --days outside 1..800 is a usage error, nothing written"),
+    _collection("collection-history-bad-until-demo", ("history", "--until", "soon"), "demo", 2,
+                "native Go (#468 PR 2): an unreadable --until is a usage error, nothing written"),
+    _collection("collection-history-empty-window-demo", ("history", "--until", "2020-01-01"), "demo", 2,
+                "native Go (#468 PR 2): a bound before the start of the window leaves nothing to backfill"),
+    _collection("collection-history-no-history-demo", ("history",), "demo", 4,
+                "native Go (#468 PR 2): the demo connector reads no history, refused by name"),
+    _collection("collection-history-m365-v41_populated", ("history", "--dry-run"), "v41_populated", 0,
+                "native Go (#468 PR 2): the default m365 account is not ported, the whole line goes to Python",
+                volatile=("$.data.since", "$.data.duration_s")),
     *_PREFLIGHT_OPEN_PR3_AGENDA_SCENARIOS,
     # Issue #479: native Go `message sender-backfill` and `channel attach-members`. Both write by default and
     # `--dry-run` rolls the same plan back (the counts are computed on the applied state, inside the transaction).
