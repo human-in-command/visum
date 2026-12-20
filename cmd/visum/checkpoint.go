@@ -6,8 +6,10 @@ import (
 	"context"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/store"
 )
 
 // runCheckpoint answers `checkpoint list` and `checkpoint close` natively.
@@ -103,24 +105,27 @@ func checkpointCloseVerb(native nativeRead, v *leafValues, internal string, want
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
+	return succeed(native, internal, closeCheckpointObject(res, native.rt.loc, native.rt.tr), nil, wantJSON, stdout, stderr)
+}
+
+// closeCheckpointObject builds the internal payload of `clore_point` for `checkpoint close` and `wakeup close`.
+func closeCheckpointObject(res store.CloseCheckpointResult, loc *time.Location, tr *core.Translator) core.Value {
 	if res.AlreadyClosed {
-		data := objectOf(
+		return objectOf(
 			fld("point", core.StringValue(res.Point)),
 			fld("cle", core.StringValue(res.Key)),                      //nolint:misspell // internal key, translated at the boundary
 			fld("deja_clos", core.BoolValue(true)),                     //nolint:misspell // internal key, translated at the boundary
 			fld("envois_rapportes", int64ListValue(res.ReportedSends)), //nolint:misspell // internal key, translated at the boundary
-			fld("note", core.StringValue(native.rt.tr.M("msg.services_etat.checkpoint_already_closed"))),
+			fld("note", core.StringValue(tr.M("msg.services_etat.checkpoint_already_closed"))),
 		)
-		return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 	}
-	data := objectOf(
+	return objectOf(
 		fld("point", core.StringValue(res.Point)),
-		fld("cle", core.StringValue(res.Key)),                                       //nolint:misspell // internal key, translated at the boundary
-		fld("deja_clos", core.BoolValue(false)),                                     //nolint:misspell // internal key, translated at the boundary
-		fld("curseur_avant_paris", localTextValue(res.CursorBefore, native.rt.loc)), //nolint:misspell // internal key, translated at the boundary
-		fld("curseur_apres_paris", localTextValue(&res.CursorAfter, native.rt.loc)), //nolint:misspell // internal key, translated at the boundary
-		fld("envois_rapportes", int64ListValue(res.ReportedSends)),                  //nolint:misspell // internal key, translated at the boundary
-		fld("total_envois", core.IntValue(int64(len(res.ReportedSends)))),           //nolint:misspell // internal key, translated at the boundary
+		fld("cle", core.StringValue(res.Key)),                             //nolint:misspell // internal key, translated at the boundary
+		fld("deja_clos", core.BoolValue(false)),                           //nolint:misspell // internal key, translated at the boundary
+		fld("curseur_avant_paris", localTextValue(res.CursorBefore, loc)), //nolint:misspell // internal key, translated at the boundary
+		fld("curseur_apres_paris", localTextValue(&res.CursorAfter, loc)), //nolint:misspell // internal key, translated at the boundary
+		fld("envois_rapportes", int64ListValue(res.ReportedSends)),        //nolint:misspell // internal key, translated at the boundary
+		fld("total_envois", core.IntValue(int64(len(res.ReportedSends)))), //nolint:misspell // internal key, translated at the boundary
 	)
-	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
