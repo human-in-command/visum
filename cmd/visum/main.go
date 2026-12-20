@@ -241,6 +241,8 @@ func runArgs(argv []string, prog0 string, stdout, stderr io.Writer) int {
 			return runPreflight(argv, r, prog0, stdout, stderr)
 		case "proposal":
 			return runProposal(argv, r, prog0, stdout, stderr)
+		case "propose":
+			return runBare(argv, r, prog0, stdout, stderr, proposeDecl())
 		case "register":
 			return runRegister(argv, r, prog0, stdout, stderr)
 		case "candidates":

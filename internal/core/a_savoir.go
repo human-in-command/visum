@@ -271,8 +271,8 @@ func MessageCard(tr *Translator, messages []CardMessage, reply string) string {
 	for _, m := range messages {
 		lines := []string{tr.T("msg.a_savoir.card_received", //nolint:misspell // message parameter names, shared with Python
 			StringParam("auteur", m.Author), StringParam("quand", m.When))}
-		for _, line := range strings.Split(m.Text, "\n") {
-			lines = append(lines, strings.TrimRight("> "+line, " "))
+		for _, line := range pythonSplitLines(m.Text) {
+			lines = append(lines, strings.TrimRightFunc("> "+line, searchSpace))
 		}
 		if len(m.Attachments) > 0 {
 			lines = append(lines, tr.T("msg.a_savoir.card_files", StringParam("noms", strings.Join(m.Attachments, ", ")))) //nolint:misspell // message parameter names, shared with Python
@@ -281,4 +281,29 @@ func MessageCard(tr *Translator, messages []CardMessage, reply string) string {
 	}
 	blocks = append(blocks, tr.T("msg.a_savoir.card_reply")+"\n"+reply)
 	return strings.Join(blocks, "\n\n")
+}
+
+// pythonSplitLines is `str.splitlines()`: the text cut at every line boundary Python knows, none kept, and no empty
+// last line for a final break.
+func pythonSplitLines(text string) []string {
+	lines := []string{}
+	start := 0
+	runes := []rune(text)
+	for i := 0; i < len(runes); i++ {
+		switch runes[i] {
+		case '\n', '\v', '\f', 0x1c, 0x1d, 0x1e, 0x85, 0x2028, 0x2029:
+			lines = append(lines, string(runes[start:i]))
+			start = i + 1
+		case '\r':
+			lines = append(lines, string(runes[start:i]))
+			if i+1 < len(runes) && runes[i+1] == '\n' {
+				i++
+			}
+			start = i + 1
+		}
+	}
+	if start < len(runes) {
+		lines = append(lines, string(runes[start:]))
+	}
+	return lines
 }
