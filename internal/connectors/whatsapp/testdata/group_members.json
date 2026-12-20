@@ -1,0 +1,29 @@
+[
+  {
+    "method": "GET",
+    "url": "http://127.0.0.1:3000/group/participants?group_id=12036300123%40g.us&limit=100&offset=0",
+    "status": 200,
+    "json": {
+      "code": "SUCCESS",
+      "results": {
+        "data": [
+          {
+            "jid": "9988776655@lid",
+            "phone_number": "",
+            "display_name": "Anon One"
+          },
+          {
+            "jid": "33639980003@s.whatsapp.net",
+            "phone_number": "33639980003",
+            "display_name": "Claire Essai"
+          }
+        ],
+        "pagination": {
+          "limit": 100,
+          "offset": 0,
+          "total": 2
+        }
+      }
+    }
+  }
+]
