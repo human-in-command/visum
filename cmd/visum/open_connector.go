@@ -5,6 +5,7 @@ package main
 
 import (
 	"errors"
+	"sync"
 
 	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/connectors/demo"
@@ -37,15 +38,28 @@ func newConnectorRegistry(tr *core.Translator, trial bool) (*connectors.Registry
 	return registry, nil
 }
 
+// processTransport is the one HTTP transport of the process: its connections are shared by every connector opened.
+var processTransport = sync.OnceValue(connectors.NewTransport)
+
+// withTransport gives the environment the transport of the process when the caller brought none: a connector client
+// refuses to open without one.
+func withTransport(env connectors.Environment) connectors.Environment {
+	if env.Transport == nil {
+		env.Transport = processTransport()
+	}
+	return env
+}
+
 // openConnector opens the connector `name` for an account, nil for the default one. Its secrets and its tokens come from
 // the vault, under the account that core.VaultAccountSlug names: most connectors keep theirs under the default account,
 // whatever the account that is read. What the caller put in env.Account, env.Secrets or env.Tokens is replaced; the
-// caller gives the rest of the environment (configuration, clock, transport, translator). It makes no network call.
+// caller gives the rest of the environment (configuration, clock, translator; the transport is the process's own unless the caller brings one). It makes no network call.
 func openConnector(db *store.DB, registry *connectors.Registry, name string, account *core.Compte,
 	env connectors.Environment) (core.ConnectorRead, error) {
 	if db == nil || registry == nil {
 		return nil, errors.New("openConnector needs a database and a registry")
 	}
+	env = withTransport(env)
 	env.Account = core.VaultAccountSlug(account)
 	vault := store.NewVault(db, env.Account)
 	env.Secrets, env.Tokens = vault, vault
