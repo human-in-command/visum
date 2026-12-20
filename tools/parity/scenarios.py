@@ -1111,6 +1111,35 @@ _PREFLIGHT_OPEN_PR3_AGENDA_SCENARIOS = (
 )
 
 _EPIC_3 = (
+    # Issue #583 (part 2): `brief --about` over the local search of the history (the lexical fallback of the
+    # empty index stands in the trial run), as JSON and as text, with its refusals.
+    Scenario("brief-about-dashboard-json-v41_populated", 3, True,
+             ("--json", "brief", "--about", "dashboard"), fixture="v41_populated", expect_exit=0,
+             note="native Go (#583): the subject a message and a topic say"),
+    Scenario("brief-about-dashboard-text-v41_populated", 3, True,
+             ("brief", "--about", "dashboard"), fixture="v41_populated", stdout="text", expect_exit=0,
+             note="native Go (#583): the same subject, as the text screen"),
+    Scenario("brief-about-person-json-v41_populated", 3, True,
+             ("--json", "brief", "--about", "camille", "dupont"), fixture="v41_populated", expect_exit=0,
+             note="native Go (#583): a subject made of several words naming one person"),
+    Scenario("brief-about-person-text-v41_populated", 3, True,
+             ("brief", "--about", "camille", "dupont"), fixture="v41_populated", stdout="text", expect_exit=0,
+             note="native Go (#583): the person card and conversations, as text"),
+    Scenario("brief-about-nothing-json-v41_populated", 3, True,
+             ("--json", "brief", "--about", "zzzunknownzzz"), fixture="v41_populated", expect_exit=0,
+             note="native Go (#583): nothing says the subject: the instruction and the close names"),
+    Scenario("brief-about-nothing-text-v41_populated", 3, True,
+             ("brief", "--about", "zzzunknownzzz"), fixture="v41_populated", stdout="text", expect_exit=0,
+             note="native Go (#583): nothing says the subject, as text"),
+    Scenario("brief-about-space-json-v41_populated", 3, True,
+             ("--json", "brief", "--about", "dashboard", "--space", "fx-pro"), fixture="v41_populated", expect_exit=0,
+             note="native Go (#583): the subject narrowed to a space"),
+    Scenario("brief-about-no-useful-word-v41_populated", 3, True,
+             ("--json", "brief", "--about", "a"), fixture="v41_populated", expect_exit=2,
+             note="native Go (#583): a subject with no useful word is a usage error"),
+    Scenario("brief-about-space-unknown-v41_populated", 3, True,
+             ("--json", "brief", "--about", "dashboard", "--space", "fx-nobody"), fixture="v41_populated", expect_exit=5,
+             note="native Go (#583): an unknown --space is refused with not_found before the search"),
     # Issue #583 (part 1): the text output of the drafting forms of `brief` is native Go (the generic rendering).
     Scenario("brief-text-message-missing-v41_populated", 3, True,
              ("brief", "--message", "99999"), fixture="v41_populated", stdout="text", expect_exit=5,
