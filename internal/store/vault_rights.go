@@ -95,9 +95,17 @@ func shortScopes(scopeText string) []string {
 
 // tokenRights is the m365/gmail rights reading (`droits` of their auth modules), picked fields only.
 func (d *DB) tokenRights(ctx context.Context, provider string, now time.Time, tr *core.Translator, loc *time.Location) (ConnectorRights, bool) {
-	token, err := NewVault(d, "").Read(ctx, provider, "jeton") //nolint:misspell // stored nature name, shared with Python
+	rights, _, unreadable := d.tokenRightsForAccount(ctx, provider, "", now, tr, loc)
+	return rights, unreadable
+}
+
+// tokenRightsForAccount reads token rights for a specific vault account, returning the decoded token
+// alongside the rights for connector-specific checks (such as Gmail calendar scope presence).
+func (d *DB) tokenRightsForAccount(ctx context.Context, provider, account string, now time.Time, tr *core.Translator, loc *time.Location) (ConnectorRights, map[string]any, bool) {
+	token, err := NewVault(d, account).Read(ctx, provider, "jeton") //nolint:misspell // stored nature name, shared with Python
 	if err != nil {
-		return rightsUnreadable(tr, fmt.Sprintf("%T", err))
+		r, u := rightsUnreadable(tr, fmt.Sprintf("%T", err))
+		return r, nil, u
 	}
 	if token == nil {
 		key := "msg.m365_auth.not_connected"
@@ -106,13 +114,14 @@ func (d *DB) tokenRights(ctx context.Context, provider string, now time.Time, tr
 		}
 		text := tr.M(key)
 		valid := false
-		return ConnectorRights{Valid: &valid, Scopes: []string{}, Err: &text}, false
+		return ConnectorRights{Valid: &valid, Scopes: []string{}, Err: &text}, nil, false
 	}
 	scopeText, _ := token["scope"].(string)
 	rights := ConnectorRights{Scopes: shortScopes(scopeText)}
 	expiresAt, present, perr := tokenExpirySeconds(token)
 	if perr != nil {
-		return rightsUnreadable(tr, "TypeError")
+		r, u := rightsUnreadable(tr, "TypeError")
+		return r, nil, u
 	}
 	if present {
 		text := core.ToUTCISO(time.Unix(int64(expiresAt), 0).UTC())
@@ -122,7 +131,7 @@ func (d *DB) tokenRights(ctx context.Context, provider string, now time.Time, tr
 	refresh, _ := tokenText(token, "refresh_token")
 	expired := float64(now.Unix()) >= expiresAt-120
 	valid := access != "" && (!expired || refresh != "")
-	if refused := vaultRefusalText(tr, token, provider, loc); refused != "" {
+	if refused := vaultRefusalTextForAccount(tr, token, provider, account, loc); refused != "" {
 		text := refused
 		rights.Err = &text
 		valid = false
@@ -138,11 +147,11 @@ func (d *DB) tokenRights(ctx context.Context, provider string, now time.Time, tr
 		rights.Err = &text
 	}
 	rights.Valid = &valid
-	return rights, false
+	return rights, token, false
 }
 
-// vaultRefusalText is `coffre.texte_refus` for the default account: the refusal sentence, or "".
-func vaultRefusalText(tr *core.Translator, token map[string]any, provider string, loc *time.Location) string {
+// vaultRefusalTextForAccount is `coffre.texte_refus` for a vault account: the refusal sentence, or "".
+func vaultRefusalTextForAccount(tr *core.Translator, token map[string]any, provider, account string, loc *time.Location) string {
 	refusedAt, ok := token["refuse_le"].(string)
 	if !ok || refusedAt == "" {
 		return ""
@@ -151,14 +160,23 @@ func vaultRefusalText(tr *core.Translator, token map[string]any, provider string
 	if err != nil {
 		return ""
 	}
+	target := "--connector " + provider
+	if account != "" {
+		target = "--account " + account
+	}
 	return tr.M("msg.coffre.connection_refused",
 		core.StringParam("le", core.LocalISO(at, loc)),
-		core.StringParam("cible", "--connector "+provider))
+		core.StringParam("cible", target))
 }
 
 // appSettings reads the app secret of a provider as upper-case string settings, never a value shown.
 func (d *DB) appSettings(ctx context.Context, provider string) (map[string]string, bool, error) {
-	value, err := NewVault(d, "").Read(ctx, provider, "app")
+	return d.appSettingsForAccount(ctx, provider, "")
+}
+
+// appSettingsForAccount reads the app secret of one vault account as upper-case string settings.
+func (d *DB) appSettingsForAccount(ctx context.Context, provider, account string) (map[string]string, bool, error) {
+	value, err := NewVault(d, account).Read(ctx, provider, "app")
 	if err != nil {
 		return nil, false, err
 	}

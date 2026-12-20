@@ -78,10 +78,8 @@ DELEGATED_COMMANDS = {
     ("mail", "refetch-bodies"),
     ("mail", "reply"),
     ("mail", "forward"),
-    # wakeup: show is a write; pace set/stop are writes
+    # wakeup: show is a write
     ("wakeup", "show"),
-    ("wakeup", "pace", "set"),
-    ("wakeup", "pace", "stop"),
     # preflight: cancel/confirm/open are writes
     ("preflight", "cancel"),
     ("preflight", "confirm"),
@@ -94,9 +92,6 @@ DELEGATED_COMMANDS = {
     ("rule", "attach"),
     ("rule", "confirm"),
     ("rule", "remove"),
-    # follow: writes stay with Python
-    ("follow", "remove"),
-    ("follow", "set"),
     # style: writes stay with Python
     ("style", "import"),
     ("style", "refuse"),
