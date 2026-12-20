@@ -56,8 +56,8 @@ type PassConfig struct {
 	Notifier               core.WakeupNotifier
 	Now                    func() string
 	Sleep                  func(ctx context.Context, pause time.Duration) error
-	RateLimited            func() bool                                                // optional 429 check to stop the conversation loop early
-	Indexer                func(ctx context.Context, full bool, remSec float64) error // optional end-of-pass search indexing hook
+	RateLimited            func() bool                                                              // optional 429 check to stop the conversation loop early
+	Indexer                func(ctx context.Context, full bool, remSec float64) (core.Value, error) // optional end-of-pass search indexing hook; its answer is the report's `indexation`
 	OnWarning              func(warning string)
 }
 
@@ -81,6 +81,7 @@ type PassReport struct {
 	Postponed         []PostponedSummary
 	Signals           []SignalOutcome
 	ConversationTurns int
+	Indexing          *core.Value // the answer of the end-of-pass indexing, nil when it did not run (`indexation`)
 }
 
 type batchTxInput struct {
