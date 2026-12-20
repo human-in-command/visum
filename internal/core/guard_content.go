@@ -406,12 +406,18 @@ func ContentBlockedReason(remaining []ContentFinding, tr *Translator) string {
 	return tr.T("msg.content.blocked_reason", StringParam("details", strings.Join(details, ", ")), StringParam("codes", strings.Join(codes, ", ")))
 }
 
-// ContentRefusals are the refusals of the findings that still block, one each, with the finding as subcode; an empty
-// list lets the text go.
+// contentBlockedSubcoded is the base of the code each finding is refused under in the list of refusals: Python spells it
+// by its internal name there, `code:finding`, and the error itself by the public code.
+const contentBlockedSubcoded = "contenu_bloque" //nolint:misspell // internal name shared with Python
+
+// ContentRefusals are the refusals of the findings that still block, one each, with the finding as subcode and where it
+// stands (`contenu_bloque:CODE`, its excerpt and its position); an empty list lets the text go.
 func ContentRefusals(remaining []ContentFinding, tr *Translator) []Refusal {
 	refusals := []Refusal{}
 	for _, f := range remaining {
-		refusals = append(refusals, Refusal{Code: CodeContentBlocked + ":" + f.Code, Reason: contentLine(f, tr), Rule: tr.T("regle.contenu")}) //nolint:misspell // catalogue key shared with Python
+		excerpt, position := f.Excerpt, f.Position
+		refusals = append(refusals, Refusal{Code: contentBlockedSubcoded + ":" + f.Code, Reason: contentLine(f, tr),
+			Rule: tr.T("regle.contenu"), Excerpt: &excerpt, Position: &position})
 	}
 	return refusals
 }

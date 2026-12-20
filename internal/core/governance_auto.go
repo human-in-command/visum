@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"sort"
 	"strings"
-	"unicode"
 )
 
 // ApplyMark puts the signature mark on a text once, when the mark is the marked one.
@@ -21,7 +20,7 @@ func ApplyMark(text, mark string, markedText *string) string {
 	if markedText != nil && *markedText != "" {
 		m = *markedText
 	}
-	if strings.HasPrefix(strings.TrimLeftFunc(text, unicode.IsSpace), m) {
+	if strings.HasPrefix(strings.TrimLeftFunc(text, searchSpace), m) {
 		return text
 	}
 	return m + "\n" + text
