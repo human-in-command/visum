@@ -33,7 +33,7 @@ func messageGroupDecl() groupDecl {
 		"search": {
 			internal: "message chercher", //nolint:misspell // internal command name, translated at the boundary
 			decl: commandDecl{
-				positionals: []posDecl{{name: "texte", required: true}},                 // internal name; the public metavar is `text`
+				positionals: []posDecl{{name: "texte", required: true}},                 //nolint:misspell // internal positional name
 				options:     []optDecl{{flag: "--limit", dest: "limite", kind: optInt}}, //nolint:misspell // internal dest name
 			},
 			native: messageSearchVerb,

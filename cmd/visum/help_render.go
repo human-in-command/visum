@@ -111,7 +111,7 @@ func helpTranslator() *core.Translator {
 	return tr
 }
 
-// helpText resolves one catalogue text in the translator's language; in English, option names
+// resolveHelpText resolves one catalogue text in the translator's language; in English, option names
 // cited in the text are anglicized, as `i18n.t_cmd` and `i18n.t_arg` do.
 func resolveHelpText(tr *core.Translator, text catalogueText) string {
 	resolved := tr.TOr(text.Key, text.Text)
@@ -180,12 +180,12 @@ func positionalUsage(pos cataloguePositional) string {
 	return "[" + name + "]"
 }
 
-// helpColumnCap bounds the name column: a name longer than this goes on its own line, as
+// helpColumnCap bounds the name column: a name that does not fit in it with its two spaces goes on its own line, as
 // argparse does with an action too wide for the help position.
 const helpColumnCap = 44
 
 // columnWidth answers the name column of a two-column section: the longest name plus the two
-// separating spaces, at least 24, capped; every shorter name fits on its line.
+// separating spaces, between 22 and helpColumnCap.
 func columnWidth(names []string) int {
 	width := 22
 	for _, name := range names {
@@ -212,7 +212,7 @@ func printArgLine(b *strings.Builder, name, text string, width int) {
 		rest = 8
 	}
 	lines := strings.Split(wrapText(text, "", rest), "\n")
-	if len(name) <= width {
+	if len(name)+2 <= width {
 		fmt.Fprintf(b, "  %-*s%s\n", width, name, lines[0])
 		lines = lines[1:]
 	} else {

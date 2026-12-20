@@ -16,8 +16,10 @@ Usage:
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
@@ -146,12 +148,9 @@ class Catalogue:
 
 def build():
     """Build the catalogue in memory, with the English public names."""
-    import os
-
-    os.environ["VISUM_LANG"] = "en"
-    i18n.charger_depuis_config_silencieux()
     walker = Catalogue()
-    parser = cli.construire_parseur(cli.charger_commandes())
+    with mock.patch.dict(os.environ, {"VISUM_LANG": "en"}):
+        parser = cli.construire_parseur(cli.charger_commandes())
     # The subparsers of the root are the first-level objects.
     for action in parser._actions:
         if isinstance(action, argparse._SubParsersAction):
@@ -196,7 +195,6 @@ def main(argv=None):
                    encoding="utf-8")
     print(f"catalogue written: {out} ({len(catalogue['commands'])} commands)")
     return 0
-
 
 
 if __name__ == "__main__":
