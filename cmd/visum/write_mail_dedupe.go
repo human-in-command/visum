@@ -30,12 +30,12 @@ func mailDedupeVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	return succeed(native, internal, mailDedupeValue(result, apply), nil, wantJSON, stdout, stderr)
+	return succeed(native, internal, mailDedupeValue(result), nil, wantJSON, stdout, stderr)
 }
 
 // mailDedupeValue is the answer data of `mail dedupe`, with the internal keys of the reference
 // (translated at the boundary by `succeed`).
-func mailDedupeValue(result store.MailDedupeResult, apply bool) core.Value {
+func mailDedupeValue(result store.MailDedupeResult) core.Value {
 	pairs := make([]core.Value, len(result.Pairs))
 	for i, pair := range result.Pairs {
 		duplicates := make([]core.Value, len(pair.Duplicates))
@@ -62,8 +62,8 @@ func mailDedupeValue(result store.MailDedupeResult, apply bool) core.Value {
 			fld("nouvelle_ref_courte", core.StringValue(core.ShortGraphID(pair.NewRef))), //nolint:misspell // internal key
 			fld("deplacable", core.BoolValue(pair.Movable)),                              //nolint:misspell // internal key
 		)
-		if apply {
-			obj.Set("appliquee", core.BoolValue(pair.Applied)) //nolint:misspell // internal key
+		if pair.Applied {
+			obj.Set("appliquee", core.BoolValue(true)) //nolint:misspell // internal key, only on handled pairs
 		}
 		pairs[i] = core.ObjectValue(obj)
 	}
