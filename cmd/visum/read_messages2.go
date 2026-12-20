@@ -134,15 +134,21 @@ func messageShowValue(result store.MessageShowResult, native nativeRead) core.Va
 // appendAttachmentsValue sets the pieces block of `message show` in its reference position: the
 // list (or null when none is listed), what remains to summarise and the images line.
 func appendAttachmentsValue(obj *core.OrderedObject, result store.MessageShowResult, native nativeRead) {
-	if result.AttachmentsNotListed {
+	appendAttachmentsBlock(obj, result.ID, store.MessageAttachments{NotListed: result.AttachmentsNotListed,
+		Lines: result.Attachments, ToSummarise: result.ToSummarise, Images: result.ImageAttachments}, native)
+}
+
+// appendAttachmentsBlock is the pieces block both `message show` and `attachment list` answer (`_pieces_connues`).
+func appendAttachmentsBlock(obj *core.OrderedObject, messageID int64, block store.MessageAttachments, native nativeRead) {
+	if block.NotListed {
 		obj.Set("pieces", core.NullValue())                                                                          //nolint:misspell // internal key, translated at the boundary
 		obj.Set("pieces_non_listees", core.StringValue(native.rt.tr.T("msg.services_memoire.attachments_not_listed", //nolint:misspell // internal key and message key
-			core.IntParam("id", result.ID))))
+			core.IntParam("id", messageID))))
 		obj.Set("images", core.NullValue())
 		return
 	}
-	pieces := make([]core.Value, len(result.Attachments))
-	for i, piece := range result.Attachments {
+	pieces := make([]core.Value, len(block.Lines))
+	for i, piece := range block.Lines {
 		entry := core.NewOrderedObject(
 			fld("id", core.IntValue(piece.ID)),
 			fld("nom", core.StringValue(piece.Name)), //nolint:misspell // internal key, translated at the boundary
@@ -157,28 +163,28 @@ func appendAttachmentsValue(obj *core.OrderedObject, result store.MessageShowRes
 		pieces[i] = core.ObjectValue(entry)
 	}
 	obj.Set("pieces", core.ListValue(pieces)) //nolint:misspell // internal key, translated at the boundary
-	if len(result.ToSummarise) > 0 {
-		ids := make([]string, len(result.ToSummarise))
-		for i, id := range result.ToSummarise {
+	if len(block.ToSummarise) > 0 {
+		ids := make([]string, len(block.ToSummarise))
+		for i, id := range block.ToSummarise {
 			ids[i] = int64Text(id)
 		}
-		obj.Set("a_resumer", core.StringValue(native.rt.tr.T("msg.services_etat.to_summarise", //nolint:misspell // internal key and message key
-			core.IntParam("id", result.ToSummarise[0]), core.StringParam("ids", strings.Join(ids, ", ")))))
+		obj.Set("a_resumer", core.StringValue(native.rt.tr.T("msg.services_etat.to_summarise", //nolint:misspell // internal message key
+			core.IntParam("id", block.ToSummarise[0]), core.StringParam("ids", strings.Join(ids, ", "))))) //nolint:misspell // French locale term shared with Python
 	}
-	if len(result.ImageAttachments) == 0 {
+	if len(block.Images) == 0 {
 		obj.Set("images", core.NullValue())
 		return
 	}
-	commands := make([]string, len(result.ImageAttachments))
-	for i, id := range result.ImageAttachments {
+	commands := make([]string, len(block.Images))
+	for i, id := range block.Images {
 		commands[i] = native.rt.tr.T("msg.services_etat.read_attachment_cmd", core.IntParam("id", id)) //nolint:misspell // internal message key
 	}
 	key := "msg.services_etat.images_many"
-	if len(result.ImageAttachments) == 1 {
+	if len(block.Images) == 1 {
 		key = "msg.services_etat.images_one"
 	}
 	obj.Set("images", core.StringValue(native.rt.tr.T(key,
-		core.IntParam("n", int64(len(result.ImageAttachments))), core.StringParam("commandes", strings.Join(commands, ", "))))) //nolint:misspell // French locale term shared with Python
+		core.IntParam("n", int64(len(block.Images))), core.StringParam("commandes", strings.Join(commands, ", "))))) //nolint:misspell // French locale term shared with Python
 }
 
 // int64Text is a decimal id as written in a sentence.
