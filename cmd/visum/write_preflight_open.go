@@ -1,7 +1,8 @@
-// The native `preflight open` command (ported from `cmd_ouvrir` of `assistant/services_preflight.py`, PR 1 + PR 2:
-// core opening plus chat, notes, reaction, new-chat/group, and mail openers). Calendar actions, and any call that
-// must query a connector absent from Go's registry (such as reading group members on an unguarded Microsoft 365 group
-// chat, or mail operations on an m365/gmail account), hand over cleanly to Python before anything is written.
+// The native `preflight open` command (ported from `cmd_ouvrir` of `assistant/services_preflight.py`: core opening
+// plus chat, notes, reaction, new-chat/group, mail, and calendar openers). Only calls that must query a connector
+// absent from Go's registry (such as reading group members on an unguarded Microsoft 365 group chat, mail operations
+// on an m365/gmail account, or on-demand calendar rereads on an m365/gmail account) hand over cleanly to Python
+// before anything is written.
 package main
 
 import (
@@ -85,6 +86,10 @@ type preflightOpenRun struct {
 	needConfirmMembers bool
 	mailPrep           *core.MailOpenPrepared
 	mailLines          []core.MailRecipientDetail
+	agendaPrep         *core.AgendaOpenPrepared
+	defaultTopic       bool
+	agendaDefaultTopic string
+	agendaDefaultRecip []string
 	inlineImages       []core.InspectedAttachment
 	attachmentsJSON    *string
 }
@@ -108,6 +113,8 @@ func (r *preflightOpenRun) inputTexts() []string {
 	texts := []string{
 		r.v.text("canal"), r.v.text("sujet"), r.v.text("titre_discussion"), //nolint:misspell // internal dest names
 		r.v.text("compte"), r.v.text("espace"), r.v.text("connecteur"), //nolint:misspell // internal dest names
+		r.v.text("evenement"), r.v.text("debut"), r.v.text("fin"), //nolint:misspell // internal dest names
+		r.v.text("montre_comme"), r.v.text("journee"), r.v.text("agenda"), r.v.text("champs"), //nolint:misspell // internal dest names
 	}
 	texts = append(texts, r.v.all("destinataire")...) //nolint:misspell // internal dest name
 	texts = append(texts, r.v.all("to")...)
@@ -115,6 +122,8 @@ func (r *preflightOpenRun) inputTexts() []string {
 	texts = append(texts, r.v.all("bcc")...)
 	texts = append(texts, r.v.all("joindre")...) //nolint:misspell // internal dest name
 	texts = append(texts, r.v.all("inline")...)
+	texts = append(texts, r.v.all("invite")...)
+	texts = append(texts, r.v.all("facultatif")...) //nolint:misspell // internal dest name
 	return texts
 }
 
@@ -133,6 +142,11 @@ func (r *preflightOpenRun) execute() int {
 	}
 	if code, done := r.checkInlineImages(); done {
 		return code
+	}
+	if r.action == core.PreflightActionAgenda {
+		if code, done := r.resolveAgendaAndCheckNative(ctx); done {
+			return code
+		}
 	}
 	topic, topicText, people, pids, code, done := r.validateDeclarationAndRecipients(ctx)
 	if done {
@@ -390,10 +404,68 @@ func (r *preflightOpenRun) checkInlineImages() (int, bool) {
 	return 0, false
 }
 
+func (r *preflightOpenRun) resolveAgendaAndCheckNative(ctx context.Context) (int, bool) {
+	tr := r.native.rt.tr
+	plan, err := planAgendaOpen(ctx, r.native, r.v)
+	if err != nil {
+		return r.fail(err), true
+	}
+	if !core.OpensNatively(core.OpenFacts{
+		Action: core.PreflightActionAgenda, AgendaNeedsReread: plan.needsReread,
+		SourceNative: !plan.needsDelegate, MailSourceNative: true, ChatAccountsReadable: true,
+	}) {
+		return handToPython(r.native, r.v, r.stdout, r.stderr), true
+	}
+	outcome, err := executeAgendaOpen(ctx, r.native, plan)
+	if err != nil {
+		return r.fail(err), true
+	}
+	if r.channel == nil {
+		r.channel = outcome.channel
+	}
+	if r.channelRef == "" && r.channel != nil {
+		r.channelRef = strconv.FormatInt(r.channel.ID, 10)
+	}
+	r.defaultTopic = r.v.text("sujet") == "" //nolint:misspell // internal dest name
+	r.agendaDefaultTopic = "agenda : " + outcome.prepared.Operation
+	r.agendaDefaultRecip = outcome.prepared.DefaultRecipients
+	prep := outcome.prepared
+	r.agendaPrep = &prep
+	r.warnings = append(r.warnings, outcome.warnings...)
+	if r.v.choice("engagement") == core.CommitmentNo {
+		if refusals := core.CalendarOpeningRefusals(core.CommitmentNo, prep.Commitment, tr); len(refusals) > 0 {
+			return r.fail(core.NewRefusals(refusals...)), true
+		}
+	}
+	return 0, false
+}
+
+func (r *preflightOpenRun) effectiveTopic() string {
+	if raw := r.v.text("sujet"); raw != "" { //nolint:misspell // internal dest name
+		return raw
+	}
+	return r.agendaDefaultTopic
+}
+
+func (r *preflightOpenRun) effectiveRecipients() []string {
+	if r.mailPrep != nil {
+		out := make([]string, len(r.mailLines))
+		for i, line := range r.mailLines {
+			out[i] = line.Address
+		}
+		return out
+	}
+	if raw := r.v.all("destinataire"); len(raw) > 0 { //nolint:misspell // internal dest name
+		return raw
+	}
+	return r.agendaDefaultRecip
+}
+
 func (r *preflightOpenRun) validateDeclarationAndRecipients(ctx context.Context) (*store.PreflightTopicRow, string,
 	[]store.PreflightPersonRow, []int64, int, bool) {
 	tr := r.native.rt.tr
-	topic, topicText, err := r.native.db.FindPreflightTopic(ctx, r.v.text("sujet")) //nolint:misspell // internal dest name
+	rawTopic := r.effectiveTopic()
+	topic, topicText, err := r.native.db.FindPreflightTopic(ctx, rawTopic)
 	if err != nil {
 		return nil, "", nil, nil, r.failStore(err), true
 	}
@@ -406,16 +478,10 @@ func (r *preflightOpenRun) validateDeclarationAndRecipients(ctx context.Context)
 	if declAction == "" {
 		declAction = "None"
 	}
-	declRecipients := r.v.all("destinataire") //nolint:misspell // internal dest name
-	if r.mailPrep != nil {
-		declRecipients = make([]string, len(r.mailLines))
-		for i, line := range r.mailLines {
-			declRecipients[i] = line.Address
-		}
-	}
+	declRecipients := r.effectiveRecipients()
 	declErrs, declWarns := core.ValidatePreflightDeclaration(core.PreflightDeclaration{
 		Channel: r.channelRef, Recipients: declRecipients,
-		Topic: r.v.text("sujet"), TopicKnown: topic != nil, //nolint:misspell // internal dest name
+		Topic: rawTopic, TopicKnown: topic != nil,
 		Commitment: r.v.choice("engagement"), Action: declAction, MessageID: msgIDPtr,
 	}, tr)
 	if len(declErrs) > 0 {
@@ -464,7 +530,7 @@ func (r *preflightOpenRun) resolveRecipients(ctx context.Context) ([]store.Prefl
 			}
 		}
 	} else {
-		for _, ref := range r.v.all("destinataire") { //nolint:misspell // internal dest name
+		for _, ref := range r.effectiveRecipients() {
 			pe, err := r.native.db.ResolvePersonExact(ctx, ref, tr)
 			if err != nil {
 				return nil, nil, err

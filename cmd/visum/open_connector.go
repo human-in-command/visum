@@ -41,6 +41,15 @@ func newConnectorRegistry(tr *core.Translator, trial bool) (*connectors.Registry
 // processTransport is the one HTTP transport of the process: its connections are shared by every connector opened.
 var processTransport = sync.OnceValue(connectors.NewTransport)
 
+// historyDelegatedProviders read the historical backfill in Python but not yet in Go: their adapters are in
+// the registry, yet a `collection history` line they would answer goes to Python whole, before anything is
+// written — never refused by ability. m365 and gmail are absent from the registry, so the hand-over of the
+// registry covers them already.
+var historyDelegatedProviders = map[string]bool{
+	"whatsapp":  true,
+	"gmessages": true, //nolint:misspell // connector name
+}
+
 // withTransport gives the environment the transport of the process when the caller brought none: a connector client
 // refuses to open without one.
 func withTransport(env connectors.Environment) connectors.Environment {
