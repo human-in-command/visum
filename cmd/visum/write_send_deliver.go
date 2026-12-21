@@ -144,8 +144,8 @@ func (r *sendRun) reservation(c *sendCheck, approvalID *int64) store.SendReserva
 	in := store.SendReservation{MessageID: intField(r.target.Message, "id"),
 		ChannelID: cmdMustInt(r.target.Channel, "id"), AccountID: intField(r.target.Channel, "compte_id"),
 		SpaceID: intField(r.target.Channel, "espace_id"), Recipients: c.facts.RecipientNames, Text: r.text,
-		MarkedText: c.markedText, Mode: c.mode,
-		AutoWay:   c.autoWay && !core.ProposalValidated(c.proposal, c.approval, r.verify),
+		MarkedText: c.markedText, Mode: c.mode, AutoWay: c.autoWay,
+		CapCheck:  c.autoWay && !core.ProposalValidated(c.proposal, c.approval, r.verify),
 		CoveredBy: r.native.rt.tr.T(message, covered), ApprovalID: approvalID, PreflightID: r.declared.ID,
 		Now: nowISO(r.native), Location: r.native.rt.loc, Translator: r.native.rt.tr}
 	if r.target.Proposal != nil {
