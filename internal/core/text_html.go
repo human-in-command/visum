@@ -332,3 +332,55 @@ func MarkdownHTML(text string) string {
 	flush()
 	return out.String()
 }
+
+// MailMarkdownHTML turns simple Markdown into escaped mail HTML (`markdown_vers_html`): blank lines separate
+// paragraphs, line breaks inside a paragraph become `<br>`, `- ` lines form unordered lists, and inline bold, italic,
+// and http/https/mailto links are formatted after escaping. A non-empty mark is prepended as `<p><strong>mark</strong></p>`.
+func MailMarkdownHTML(text, mark string) string {
+	normalized := strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
+	lines := strings.Split(normalized, "\n")
+	var blocks, para, list []string
+	flushPara := func() {
+		if len(para) == 0 {
+			return
+		}
+		inline := make([]string, len(para))
+		for i, line := range para {
+			inline[i] = InlineHTML(line)
+		}
+		blocks = append(blocks, "<p>"+strings.Join(inline, "<br>")+"</p>")
+		para = para[:0]
+	}
+	flushList := func() {
+		if len(list) == 0 {
+			return
+		}
+		var items strings.Builder
+		items.WriteString("<ul>")
+		for _, item := range list {
+			items.WriteString("<li>" + InlineHTML(item) + "</li>")
+		}
+		items.WriteString("</ul>")
+		blocks = append(blocks, items.String())
+		list = list[:0]
+	}
+	for _, line := range lines {
+		switch {
+		case isBlank(line):
+			flushPara()
+			flushList()
+		case strings.HasPrefix(line, "- "):
+			flushPara()
+			list = append(list, strings.TrimFunc(line[2:], searchSpace))
+		default:
+			flushList()
+			para = append(para, strings.TrimRightFunc(line, searchSpace))
+		}
+	}
+	flushPara()
+	flushList()
+	if mark != "" {
+		blocks = append([]string{"<p><strong>" + escapeHTML(mark) + "</strong></p>"}, blocks...)
+	}
+	return strings.Join(blocks, "")
+}
