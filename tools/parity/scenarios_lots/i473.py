@@ -116,8 +116,9 @@ SCENARIOS = (
            "native Go (#473): the approval of the switch is recorded and bound to it, then the send is reserved, "
            "refused by the demo connector and released", setup=_SEND_READY),
     _write("send-dry-run-mail-mark-demo",
-           ("send", "--message", "46", "--text", "Numbers on Thursday.", "--mark", "marquee", "--dry-run"), "demo", 0,
-           "native Go (#473): a mail carries no mark: the switch asked is reported as mail_mark"),
+           ("send", "--message", "46", "--text", "Numbers on Thursday.", "--mark", "marked", "--dry-run"), "demo", 0,
+           "native Go (#473): a mail carries no mark (its default is ninja): the switch to marked is reported as "
+           "mail_mark"),
     _write("send-inline-marker-missing-demo",
            ("send", "--message", "42", "--text", "Hi Daniel", "--inline", "logo=missing.png"), "demo", 3,
            "native Go (#473): an --inline without its [image: NAME] placeholder is the image_refusee guardrail, "
