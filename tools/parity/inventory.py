@@ -55,11 +55,7 @@ DELEGATED_COMMANDS = {
     # collection: every verb is native Go — state and backfill-accounts (#456), seed (#468 PR 1) and
     # history (#468 PR 2)
     # channel: set and make-reactive are native Go (#452), attach-members too (#479)
-    # mail: the source reads and backfills are native Go (#478), dedupe is native Go (#457); the writes are native too
-    # (#477) on IMAP, Gmail, Microsoft 365 and the trial database, Python keeps any other connector
-    ("mail", "create"),
-    ("mail", "reply"),
-    ("mail", "forward"),
+    # mail: all verbs are native Go — source reads and backfills (#478), dedupe (#457), and writes (#477)
     # proposal: all verbs are native Go (#401, #455, #605)
     # react: all native Go (#474) — guards, --dry-run and the real write, an unknown source and a connector
     # without reaction names refused as the registry refuses them
@@ -82,9 +78,6 @@ PARTLY_NATIVE_COMMANDS = {
     # connector, a dry run whose switch of mark needs a verified approval, and a report for the notes chat of a
     # connector Go does not write
     ("send",),
-    ("mail", "create"),
-    ("mail", "reply"),
-    ("mail", "forward"),
 }
 
 
