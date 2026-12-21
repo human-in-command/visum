@@ -172,7 +172,6 @@ func (r *reactRun) execute(ctx context.Context, conn core.ConnectorRead, activeS
 	}
 	// a refused approval does not stop the command: its refusals accumulate, and the first stands in the
 	// answer of the send guardrail in place of a missing approval, so it is never doubled
-	refusals := gateRefusals[1:]
 	var approvalRefusal *core.Refusal
 	if len(gateRefusals) > 0 {
 		approvalRefusal = &gateRefusals[0]
@@ -182,52 +181,73 @@ func (r *reactRun) execute(ctx context.Context, conn core.ConnectorRead, activeS
 		return r.failStore(err)
 	}
 	now := nowISO(r.native)
-	refusals = append(refusals, core.EvaluateReaction(core.ActionRequest{
+	evaluated := core.EvaluateReaction(core.ActionRequest{
 		Mode: mode, AutoSuspended: suspended, Approval: approvalEvidence, Mandate: mandate,
 		VerifyMode: verifyModeOf(r.native), Now: now, TargetKind: target, ApprovalRefusal: approvalRefusal,
 		Members: core.MemberEvidence{OneToOne: channelType == core.ChannelTypeChat1a1 || channelType == core.ChannelNotes,
 			Reread: seen != nil, Seen: seen, ConfirmedAtPreflight: facts.groupNoGuard,
 			ExpectedKnown: expectedMembers != nil, Expected: expectedMembers},
-	}, tr)...)
-	refusals = append(refusals, core.LocalReactionRefusals(core.ReactionChannel{
+	}, tr)
+	// the guardrail answers the gate's first refusal first, so the gate's refusals keep their place ahead of it
+	decisionRefusals := evaluated
+	if len(gateRefusals) > 1 {
+		decisionRefusals = append(slices.Clone(gateRefusals), evaluated[1:]...)
+	}
+	decisionRefusals = append(decisionRefusals, core.LocalReactionRefusals(core.ReactionChannel{
 		ChannelSystem: rowStringOf(channel, "systeme"), ActiveSystem: activeSystem, ChannelType: channelType,
 		MessageRef: rowStringOf(message, "ref_message")}, tr)...)
-	seal := core.SealText(core.SealedReactionText(reaction, remove))
-	covers := false
+	voieAuto := mode.Send == core.SendAuto && !suspended && approval == nil
+	refusals, moved, err := r.writeGuards(ctx, conn, facts, voieAuto,
+		core.SealText(core.SealedReactionText(reaction, remove)))
+	if err != nil {
+		return r.failStore(err)
+	}
+	return r.answer(reaction, remove, mode, append(decisionRefusals, refusals...), moved, voieAuto)
+}
+
+// writeGuards walks the guards that come after the decision: the pre-flight of the reaction, the discussion that
+// moved, the earlier reaction of uncertain outcome. The decision refusals arrive assembled, to keep Python's order.
+func (r *reactRun) writeGuards(ctx context.Context, conn core.ConnectorRead, facts reactFacts, voieAuto bool,
+	seal string) ([]core.Refusal, []core.ShownMessage, error) {
+	tr := r.native.rt.tr
+	refusals, moved := []core.Refusal{}, []core.ShownMessage{}
 	if r.v.text("preflight") != "" || !r.v.flag("simuler") {
-		if mode.Send != core.SendNever { // a mode that forbids the reaction covers no commitment
-			mandateForCommitment := mode.CommitmentMandateID
+		covers := false
+		if facts.mode.Send != core.SendNever { // a mode that forbids the reaction covers no commitment
+			mandateForCommitment := facts.mode.CommitmentMandateID
 			if mandateForCommitment == nil {
-				mandateForCommitment = mode.MandateID
+				mandateForCommitment = facts.mode.MandateID
 			}
 			var err error
 			if covers, err = r.native.db.ActiveCommitmentMandate(ctx, mandateForCommitment); err != nil {
-				return r.failStore(err)
+				return nil, nil, err
 			}
 		}
-		preflightRefusals, err := r.verifyPreflight(ctx, facts.preflight, message, channel, seal, covers, now)
+		preflightRefusals, err := r.verifyPreflight(ctx, facts.preflight, facts.message, facts.channel, seal, covers,
+			nowISO(r.native))
 		if err != nil {
-			return r.failStore(err)
+			return nil, nil, err
 		}
 		refusals = append(refusals, preflightRefusals...)
 	}
-	voieAuto := mode.Send == core.SendAuto && !suspended && approval == nil
-	moved := []core.ShownMessage{}
+	now := nowISO(r.native)
 	if facts.preflight != nil && core.PreflightStateAt(facts.preflight.Facts.State, facts.preflight.Facts.ExpiresAt, now) ==
 		core.PreflightStateConfirmed {
 		var movedRefusals []core.Refusal
-		moved, movedRefusals, err = r.checkMoved(ctx, conn, facts.preflight.Facts, channel, message, r.v.flag("simuler"), voieAuto)
+		var err error
+		moved, movedRefusals, err = r.checkMoved(ctx, conn, facts.preflight.Facts, facts.channel, facts.message,
+			r.v.flag("simuler"), voieAuto)
 		if err != nil {
-			return r.failStore(err)
+			return nil, nil, err
 		}
 		refusals = append(refusals, movedRefusals...)
 	}
-	if sendID, err := r.native.db.ReactUncertainSend(ctx, mustIntRow(message, "id")); err != nil {
-		return r.failStore(err)
+	if sendID, err := r.native.db.ReactUncertainSend(ctx, mustIntRow(facts.message, "id")); err != nil {
+		return nil, nil, err
 	} else if sendID != nil {
 		refusals = append(refusals, core.UncertainReactionRefusal(*sendID, tr))
 	}
-	return r.answer(reaction, remove, mode, refusals, moved, voieAuto)
+	return refusals, moved, nil
 }
 
 // answer shows the dry-run summary, the refusals of a real reaction, or hands a clean real reaction to Python.
