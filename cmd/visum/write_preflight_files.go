@@ -85,6 +85,13 @@ func resolveMessageSource(ctx context.Context, native nativeRead, facts store.Pr
 		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, activeSystemOf(native.conf), native.rt.tr)
 		source.Account, source.ChooseErr = choice.Account, chooseErr
 		source.Native = chooseErr == nil && source.Account != nil
+	default:
+		defaultSys := activeSystemOf(native.conf)
+		if trial == "1" {
+			defaultSys = demo.Name
+		}
+		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, defaultSys, native.rt.tr)
+		source.Account, source.ChooseErr = choice.Account, chooseErr
 	}
 	return source, nil
 }
