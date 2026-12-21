@@ -77,11 +77,22 @@ func escapeLike(value string) string {
 	return value
 }
 
-// linkUnsealedObjectSQL keeps links whose object names a sealed person or a sealed
-// conversation out of `link search` (links on purged messages and attachments go with the
-// purge itself).
-var linkUnsealedObjectSQL = "NOT ((objet_table='personne' AND objet_id IN (" + sealedPersonIDsSQL + ")) " +
-	"OR (objet_table='canal' AND objet_id IN (" + sealedChannelIDsSQL() + ")))"
+// linkUnsealedObjectSQL keeps links whose object names a sealed person, a sealed
+// conversation, a sealed message or attachment, a sealed proposal or log entry, or a
+// sealed-only case out of `link search`: their values (ticket keys, URLs) derive from the
+// sealed exchange (links on purged messages and attachments go with the purge itself).
+var linkUnsealedObjectSQL = "NOT ((" +
+	"objet_table='personne' AND objet_id IN (" + sealedPersonIDsSQL + ")) " +
+	"OR (objet_table='canal' AND objet_id IN (" + sealedChannelIDsSQL() + ")) " +
+	"OR (objet_table='message' AND EXISTS (SELECT 1 FROM message lm WHERE lm.id=objet_id AND " +
+	sealedMessageCondition("lm") + ")) " +
+	"OR (objet_table='proposition' AND EXISTS (SELECT 1 FROM proposition lp WHERE lp.id=objet_id AND " +
+	sealedProposalCondition("lp") + ")) " +
+	"OR (objet_table='journal' AND EXISTS (SELECT 1 FROM journal lj WHERE lj.id=objet_id AND " +
+	sealedJournalCondition("lj") + ")) " +
+	"OR (objet_table='dossier' AND objet_id IN (" + sealedOnlyCaseIDsSQL() + ")) " +
+	"OR (objet_table='piece' AND EXISTS (SELECT 1 FROM piece lpi JOIN message lpm ON lpm.id=lpi.message_id " +
+	"WHERE lpi.id=objet_id AND " + sealedMessageCondition("lpm") + ")))"
 
 // LinkSearch is `link search` (lien_chercher). connectorNames are the registered connector
 // systems: with the fixed systems they are the documented link systems.

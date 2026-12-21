@@ -77,11 +77,18 @@ func TestCaseListWhereExcludesSealedOnly(t *testing.T) {
 }
 
 func TestLinkUnsealedObjectSQLExcludesSealedObjects(t *testing.T) {
-	if !strings.Contains(linkUnsealedObjectSQL, "objet_table='personne' AND objet_id IN ("+sealedPersonIDsSQL+")") {
-		t.Fatalf("link filter does not exclude sealed persons: %s", linkUnsealedObjectSQL)
-	}
-	if !strings.Contains(linkUnsealedObjectSQL, "objet_table='canal' AND objet_id IN ("+sealedChannelIDsSQL()+")") {
-		t.Fatalf("link filter does not exclude sealed conversations: %s", linkUnsealedObjectSQL)
+	for _, fragment := range []string{
+		"objet_table='personne' AND objet_id IN (" + sealedPersonIDsSQL + ")",
+		"objet_table='canal' AND objet_id IN (" + sealedChannelIDsSQL() + ")",
+		"objet_table='message' AND EXISTS (SELECT 1 FROM message lm WHERE lm.id=objet_id AND " + sealedMessageCondition("lm") + ")",
+		"objet_table='proposition' AND EXISTS (SELECT 1 FROM proposition lp WHERE lp.id=objet_id AND " + sealedProposalCondition("lp") + ")",
+		"objet_table='journal' AND EXISTS (SELECT 1 FROM journal lj WHERE lj.id=objet_id AND " + sealedJournalCondition("lj") + ")",
+		"objet_table='dossier' AND objet_id IN (" + sealedOnlyCaseIDsSQL() + ")",
+		"objet_table='piece' AND EXISTS (SELECT 1 FROM piece lpi JOIN message lpm ON lpm.id=lpi.message_id WHERE lpi.id=objet_id AND " + sealedMessageCondition("lpm") + ")",
+	} {
+		if !strings.Contains(linkUnsealedObjectSQL, fragment) {
+			t.Fatalf("link filter misses a sealed-object exclusion (%s): %s", fragment, linkUnsealedObjectSQL)
+		}
 	}
 }
 
