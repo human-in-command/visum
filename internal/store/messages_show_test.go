@@ -314,8 +314,8 @@ func TestMessageShowExposesEditedAt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("show: %v", err)
 	}
-	if shown.EditedLocal == nil || *shown.EditedLocal != "2026-10-20T11:00:00+02:00" {
-		t.Fatalf("edited_at_local: got %v, want Paris local time", shown.EditedLocal)
+	if shown.EditedLocal == nil || *shown.EditedLocal != "2026-10-20T11:00+02:00" {
+		t.Fatalf("edited_at: got %v, want 2026-10-20T11:00+02:00", shown.EditedLocal)
 	}
 	// without edited_at, the field is absent
 	shown2, err := db.MessageShow(context.Background(), fx.mailMsg, MessageShowOptions{Location: loc, Now: messagesTestNow})
