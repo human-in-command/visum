@@ -128,34 +128,9 @@ func mailRefetchBodiesVerb(native nativeRead, v *leafValues, internal string, wa
 // once, first, then writes batch by batch the bodies whose structure alone differs.
 func runRefetchBodies(ctx context.Context, native nativeRead, kept []refetchBodyKept,
 	since string, limit int, apply bool) (core.Value, []string, error) {
-	perProvider := map[string]int{}
-	for _, entry := range kept {
-		perProvider[entry.provider]++
-	}
-	seen := map[int64]bool{}
-	selections := make([][]core.RefetchBodyLine, len(kept))
-	selected := 0
-	for i, entry := range kept {
-		// the mails of one connector are cut by account only when several of its accounts are read
-		var accountID *int64
-		if perProvider[entry.provider] > 1 && entry.account != nil {
-			accountID = accountIDOf(native, *entry.account)
-		}
-		lines, err := native.db.MailBodyLines(ctx, entry.provider, accountID)
-		if err != nil {
-			return core.Value{}, nil, err
-		}
-		fresh := make([]core.RefetchBodyLine, 0, len(lines))
-		for _, line := range lines {
-			if !seen[line.ID] {
-				fresh = append(fresh, line)
-			}
-		}
-		selections[i] = core.SelectRefetchBodies(fresh, since, limit)
-		for _, line := range selections[i] {
-			seen[line.ID] = true
-		}
-		selected += len(selections[i])
+	selections, selected, err := selectRefetchAccounts(ctx, native, kept, since, limit)
+	if err != nil {
+		return core.Value{}, nil, err
 	}
 	backup := core.NullValue()
 	if apply && selected > 0 {
@@ -212,6 +187,41 @@ func runRefetchBodies(ctx context.Context, native nativeRead, kept []refetchBody
 	report := refetchBodiesValue(!apply, backup, selected, remaining, total, message)
 	report.Object.Set("par_compte", core.ListValue(perAccount)) //nolint:misspell // internal key, translated at the boundary
 	return report, stops, nil
+}
+
+// selectRefetchAccounts picks the bodies each account rereads, a mail being reread once, and counts them.
+func selectRefetchAccounts(ctx context.Context, native nativeRead, kept []refetchBodyKept,
+	since string, limit int) ([][]core.RefetchBodyLine, int, error) {
+	perProvider := map[string]int{}
+	for _, entry := range kept {
+		perProvider[entry.provider]++
+	}
+	seen := map[int64]bool{}
+	selections := make([][]core.RefetchBodyLine, len(kept))
+	selected := 0
+	for i, entry := range kept {
+		// the mails of one connector are cut by account only when several of its accounts are read
+		var accountID *int64
+		if perProvider[entry.provider] > 1 && entry.account != nil {
+			accountID = accountIDOf(native, *entry.account)
+		}
+		lines, err := native.db.MailBodyLines(ctx, entry.provider, accountID)
+		if err != nil {
+			return nil, 0, err
+		}
+		fresh := make([]core.RefetchBodyLine, 0, len(lines))
+		for _, line := range lines {
+			if !seen[line.ID] {
+				fresh = append(fresh, line)
+			}
+		}
+		selections[i] = core.SelectRefetchBodies(fresh, since, limit)
+		for _, line := range selections[i] {
+			seen[line.ID] = true
+		}
+		selected += len(selections[i])
+	}
+	return selections, selected, nil
 }
 
 // refetchBodiesValue is the answer data of `mail refetch-bodies`: counts and ids, never message text.

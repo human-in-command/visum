@@ -188,40 +188,9 @@ func (d *DB) agendaMorningPoint(ctx context.Context, nowISO string, loc *time.Lo
 	result.Conflicts.FromLocal = localPtr(startISO, loc)
 	result.Conflicts.ToLocal = localPtr(endISO, loc)
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		events, err := agendaEventsQuery(ctx, c, startISO, endISO, nowISO, false, loc)
-		if err != nil {
+		if err := morningConflicts(ctx, c, &result.Conflicts, startISO, endISO, nowISO, loc, scope); err != nil {
 			return err
 		}
-		decisions, err := agendaDecisionsOnConn(ctx, c)
-		if err != nil {
-			return err
-		}
-		linked, err := agendaLinkedPairsOnConn(ctx, c)
-		if err != nil {
-			return err
-		}
-		pairs, err := core.FindConflicts(scopedEvents(events, scope), linked, loc)
-		if err != nil {
-			return err
-		}
-		infos, err := newAgendaPeopleInfo(ctx, c)
-		if err != nil {
-			return err
-		}
-		for _, pair := range pairs {
-			if pair.EndISO <= nowISO {
-				continue
-			}
-			line, err := conflictLineOf(ctx, c, pair, decisions, infos, loc)
-			if err != nil {
-				return err
-			}
-			if !line.DecidedByOwner {
-				result.Conflicts.WithoutOwnerDecision++
-			}
-			result.Conflicts.List = append(result.Conflicts.List, line)
-		}
-		result.Conflicts.Total = len(result.Conflicts.List)
 		_, farEnd, err := core.DaysWindow(nowISO, 3650, 0, loc)
 		if err != nil {
 			return err
@@ -242,4 +211,44 @@ func (d *DB) agendaMorningPoint(ctx context.Context, nowISO string, loc *time.Lo
 		return AgendaMorningPointResult{}, err
 	}
 	return result, nil
+}
+
+// morningConflicts fills the conflicts of the window that are not over yet.
+func morningConflicts(ctx context.Context, c *sql.Conn, out *AgendaMorningConflicts, startISO, endISO, nowISO string,
+	loc *time.Location, scope *core.SpaceScope) error {
+	events, err := agendaEventsQuery(ctx, c, startISO, endISO, nowISO, false, loc)
+	if err != nil {
+		return err
+	}
+	decisions, err := agendaDecisionsOnConn(ctx, c)
+	if err != nil {
+		return err
+	}
+	linked, err := agendaLinkedPairsOnConn(ctx, c)
+	if err != nil {
+		return err
+	}
+	pairs, err := core.FindConflicts(scopedEvents(events, scope), linked, loc)
+	if err != nil {
+		return err
+	}
+	infos, err := newAgendaPeopleInfo(ctx, c)
+	if err != nil {
+		return err
+	}
+	for _, pair := range pairs {
+		if pair.EndISO <= nowISO {
+			continue
+		}
+		line, err := conflictLineOf(ctx, c, pair, decisions, infos, loc)
+		if err != nil {
+			return err
+		}
+		if !line.DecidedByOwner {
+			out.WithoutOwnerDecision++
+		}
+		out.List = append(out.List, line)
+	}
+	out.Total = len(out.List)
+	return nil
 }
