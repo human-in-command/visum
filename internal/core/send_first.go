@@ -276,3 +276,8 @@ func UncertainFirstSendFailure(sendID int64, names string, cause error, tr *Tran
 		StringParam("noms", names), IntParam("envoi", sendID), StringParam("erreur", pythonFailureKind(cause)),
 		StringParam("detail", detail))}
 }
+
+// FirstSendReportSummary is the one-line summary of the report of an automatic first message (`auto_send_summary`).
+func FirstSendReportSummary(sendID int64, tr *Translator) string {
+	return tr.T("msg.services_chat.auto_send_summary", IntParam("envoi", sendID))
+}

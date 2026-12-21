@@ -10,36 +10,22 @@ package store
 import (
 	"context"
 	"database/sql"
-	"regexp"
 	"slices"
-	"strconv"
-	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// The references of a conversation not created yet, read as Python reads them (`fullmatch`, no round trip).
-var (
-	firstPairRef  = regexp.MustCompile(`^chat-nouveau:([0-9]+)$`)
-	firstGroupRef = regexp.MustCompile(`^chat-groupe-nouveau:([0-9]+(?:,[0-9]+)+)$`)
-)
-
 // FirstSendPeopleOf is who the first message of a conversation goes to (`personnes_du_canal`): the recipients of a
-// group not created yet, otherwise the person of the conversation of two. A recipient gone, or a conversation that is
+// group not created yet, otherwise the person of the conversation of two. The references of a conversation not created
+// yet are read as everywhere in Go (`core.PeopleOfNewGroupRef`, `core.PersonOfNewChatRef`). A recipient gone, or a conversation that is
 // not one of two with a known person, is a usage error.
 func (d *DB) FirstSendPeopleOf(ctx context.Context, channel map[string]any,
 	tr *core.Translator) ([]PreflightPersonRow, error) {
 	channelID := mustInt(channel, "id")
 	var people []PreflightPersonRow
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		ref := rowString(channel, "ref_externe")
-		if match := firstGroupRef.FindStringSubmatch(ref); match != nil {
-			for _, text := range strings.Split(match[1], ",") {
-				id, err := strconv.ParseInt(text, 10, 64)
-				if err != nil {
-					return &core.AppError{Reason: tr.T("msg.services_chat.group_recipient_gone",
-						core.IntParam("canal", channelID))}
-				}
+		if ids, ok := core.PeopleOfNewGroupRef(rowString(channel, "ref_externe")); ok {
+			for _, id := range ids {
 				person, err := oneRow(ctx, c, "SELECT * FROM personne WHERE id=?", id)
 				if err != nil {
 					return err
@@ -71,10 +57,8 @@ func (d *DB) FirstSendPeopleOf(ctx context.Context, channel map[string]any,
 func pairPersonOnConn(ctx context.Context, c *sql.Conn, channel map[string]any) (*PreflightPersonRow, error) {
 	channelID := mustInt(channel, "id")
 	var personID *int64
-	if match := firstPairRef.FindStringSubmatch(rowString(channel, "ref_externe")); match != nil {
-		if id, err := strconv.ParseInt(match[1], 10, 64); err == nil {
-			personID = &id
-		}
+	if id, ok := core.PersonOfNewChatRef(rowString(channel, "ref_externe")); ok {
+		personID = &id
 	}
 	if personID == nil && rowString(channel, "type") == core.ChannelTypeChat1a1 {
 		var err error

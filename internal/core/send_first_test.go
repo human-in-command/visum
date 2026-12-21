@@ -122,3 +122,16 @@ func TestPlannedGroupCalls(t *testing.T) {
 		t.Errorf("path %q", path.Text)
 	}
 }
+
+func TestFirstSendReportSummary(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	if got := FirstSendReportSummary(7, tr); got != "Automatic send #7" {
+		t.Errorf("summary %q", got)
+	}
+	refused := "refuse"
+	got := SendProposalRefusals(SendProposalCheck{Proposal: ProposalDecision{Present: true, Answer: &refused},
+		FirstMessage: true}, tr)
+	if len(got) != 1 || !strings.Contains(got[0].Reason, "refused by the owner") {
+		t.Errorf("refusals %+v", got)
+	}
+}

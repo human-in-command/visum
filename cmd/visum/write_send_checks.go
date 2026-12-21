@@ -219,7 +219,8 @@ func (r *sendRun) evaluate(c *sendCheck, local, override []core.Refusal) {
 		notValidated = notValidated || refusal.Code == core.CodeProposalNotValidated
 	}
 	c.refusals = append(c.refusals, core.SendProposalRefusals(core.SendProposalCheck{Proposal: c.proposal,
-		AlreadyNotValidated: notValidated, MessageSent: cmdRowString(r.target.Message, "statut") == "envoye"}, tr)...)
+		AlreadyNotValidated: notValidated, MessageSent: cmdRowString(r.target.Message, "statut") == "envoye",
+		FirstMessage: r.first != nil}, tr)...)
 	if r.first != nil {
 		c.refusals = append(c.refusals, r.firstRefusals(c)...)
 	}
