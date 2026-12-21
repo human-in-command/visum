@@ -14,8 +14,8 @@ import (
 const (
 	ReasonProposalNoFollowUp = "proposal_no_follow_up"
 	ReasonProposalRefused    = "proposal_refused"
-	messageStatusClosed      = "clos"       //nolint:misspell // stored status shared with Python
-	messageStatusToReply     = "a_repondre" //nolint:misspell // stored status shared with Python
+	MessageStatusClosed      = "clos"       //nolint:misspell // stored status shared with Python
+	MessageStatusToReply     = "a_repondre" //nolint:misspell // stored status shared with Python
 )
 
 // proposalActionPropose is the stored action of a proposal asked to the owner.
@@ -68,9 +68,9 @@ type Settlement struct {
 func DecisionSettlement(answer string) (Settlement, bool) {
 	switch answer {
 	case AnswerNoFollowUp: //nolint:misspell // stored answer shared with Python
-		return Settlement{Status: messageStatusClosed, Code: ReasonProposalNoFollowUp}, true
+		return Settlement{Status: MessageStatusClosed, Code: ReasonProposalNoFollowUp}, true
 	case AnswerRefused: //nolint:misspell // stored answer shared with Python
-		return Settlement{Status: messageStatusToReply, Code: ReasonProposalRefused}, true
+		return Settlement{Status: MessageStatusToReply, Code: ReasonProposalRefused}, true
 	}
 	return Settlement{}, false
 }

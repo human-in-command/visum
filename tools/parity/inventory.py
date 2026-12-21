@@ -67,8 +67,7 @@ DELEGATED_COMMANDS = {
     ("mail", "create"),
     ("mail", "reply"),
     ("mail", "forward"),
-    # proposal: drop is a write
-    ("proposal", "drop"),
+    # proposal: all verbs are native Go (#401, #455, #605)
     # react: the guards and --dry-run are native Go on the trial database (#474 PR 1); the write itself, and every
     # source Go cannot answer for, stay with Python
     ("react",),

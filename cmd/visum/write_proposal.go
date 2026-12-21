@@ -11,6 +11,7 @@ import (
 	"errors"
 	"io"
 	"strconv"
+	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/platform"
@@ -19,6 +20,95 @@ import (
 
 // proposalAnswerValues are the stored answers of the owner to a proposal.
 var proposalAnswerValues = []string{core.AnswerValidatedAsIs, core.AnswerCorrected, core.AnswerRefused, core.AnswerNoFollowUp}
+
+// proposalDropMessageValues are the stored target message statuses for `proposal drop --messages`.
+var proposalDropMessageValues = []string{core.MessageStatusClosed, core.MessageStatusToReply}
+
+// proposalDropDecl is the native `proposal drop ID [ID ...] [--messages {closed,to_reply}] [--reason ...]`.
+func proposalDropDecl() verbDecl {
+	return verbDecl{
+		internal: "proposition abandonner",
+		decl: commandDecl{
+			positionals: []posDecl{{name: "id", required: true, isInt: true, variadic: true}},
+			options: []optDecl{
+				{flag: "--messages", dest: "messages", kind: optChoice, choices: proposalDropMessageValues},
+				{flag: "--reason", dest: "raison", kind: optText},
+			},
+		},
+		native: proposalDropVerb,
+	}
+}
+
+// proposalDropVerb answers `proposal drop`.
+func proposalDropVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	ids := core.DedupeProposalIDs(parseProposalIDs(v.positionals))
+	status := core.ResolveDropMessageStatus(v.choice("messages"))
+	items, err := native.db.DropProposals(context.Background(), store.ProposalDropInput{
+		IDs:           ids,
+		MessageStatus: status,
+		Reason:        v.text("raison"),
+		By:            v.globals.actor,
+		Now:           nowISO(native),
+	})
+	if err != nil {
+		return proposalDropFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	return succeed(native, internal, proposalDropResultValue(items), nil, wantJSON, stdout, stderr)
+}
+
+// parseProposalIDs converts validated integer positional tokens into int64 proposal IDs.
+func parseProposalIDs(raws []string) []int64 {
+	ids := make([]int64, 0, len(raws))
+	for _, raw := range raws {
+		id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+		if err == nil {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+// proposalDropFailure maps a storage failure of `proposal drop` to its catalogue refusal.
+func proposalDropFailure(native nativeRead, internal string, err error, wantJSON bool,
+	stdout, stderr io.Writer) int {
+	var notFound *store.ProposalNotFoundError
+	if errors.As(err, &notFound) {
+		reason := native.rt.tr.T("msg.services_envoi.proposal_not_found", core.IntParam("id", notFound.ID))
+		return failCode(native, internal, "proposition_introuvable", reason, wantJSON, stdout, stderr)
+	}
+	var conflict *store.ProposalDropConflictError
+	if errors.As(err, &conflict) {
+		return writeAppFailure(native, internal,
+			core.ProposalNotDecidable(conflict.ID, conflict.State, conflict.Action, native.rt.tr),
+			wantJSON, stdout, stderr)
+	}
+	return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+}
+
+// proposalDropResultValue formats a single dropped proposal directly, or wraps multiple under `propositions`.
+func proposalDropResultValue(items []store.ProposalDropItem) core.Value {
+	if len(items) == 1 {
+		return proposalDropItemValue(items[0])
+	}
+	values := make([]core.Value, len(items))
+	for i, item := range items {
+		values[i] = proposalDropItemValue(item)
+	}
+	return objectOf(fld("propositions", core.ListValue(values)))
+}
+
+// proposalDropItemValue renders one dropped proposal with optional settled message status and IDs.
+func proposalDropItemValue(item store.ProposalDropItem) core.Value {
+	obj := core.NewOrderedObject(
+		fld("id", core.IntValue(item.ID)),
+		fld("etat", core.StringValue(item.State)),
+	)
+	if len(item.SettledIDs) > 0 {
+		obj.Set("message_statut", core.StringValue(item.MessageStatus))
+		obj.Set("ids", int64ListValue(item.SettledIDs))
+	}
+	return core.ObjectValue(obj)
+}
 
 // proposalDecideDecl is the native `proposal decide ID --answer ... --approval ... [--final-text ...] [--remark ...]`.
 func proposalDecideDecl() verbDecl {
