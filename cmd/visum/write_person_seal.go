@@ -6,7 +6,11 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -67,15 +71,18 @@ func personSealVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 			}
 			backupPath = backup.Path
 		}
-		counts, err := native.db.PersonPurge(ctx, person.ID, v.globals.actor, paroleID, nowISO(native), apply)
+		result, err := native.db.PersonPurge(ctx, person.ID, v.globals.actor, paroleID, nowISO(native), apply)
 		if err != nil {
 			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 		}
+		var outcome core.AttachmentFileOutcome
 		note := "msg.person_seal.dry_run_note"
 		if apply {
+			// Files go only after the database commit so a rolled-back purge never loses a file.
+			outcome = removePurgedAttachmentFiles(result.FilePaths)
 			note = "msg.person_seal.purged_note"
 		}
-		block = core.SealPurgeValue(counts, apply, backupPath, native.rt.tr.T(note))
+		block = core.SealPurgeValue(result.Counts, outcome, apply, backupPath, native.rt.tr.T(note))
 	}
 	data := objectOf(append(sealFields(person, state),
 		fld("sealed_at", localTextValue(ptrString(state.SealedAt), native.rt.loc)),
@@ -109,4 +116,41 @@ func sealFields(person store.PersonWriteRef, state store.SealState) []core.Field
 		fld("slug", core.StringValue(person.Slug)),
 		fld("change", core.BoolValue(state.Changed)), //nolint:misspell // internal key, translated at the boundary
 	}
+}
+
+// removePurgedAttachmentFiles deletes each recorded file path after the purge commit, checking Lstat first so a
+// symlink or directory is never followed or removed.
+func removePurgedAttachmentFiles(paths []string) core.AttachmentFileOutcome {
+	var outcome core.AttachmentFileOutcome
+	for _, path := range paths {
+		if path == "" || !filepath.IsAbs(path) {
+			outcome.Failed++
+			continue
+		}
+		info, err := os.Lstat(path)
+		switch core.DecideAttachmentFileRemoval(err, fileModeOf(info)) {
+		case core.AttachmentFileMissing:
+			outcome.Missing++
+		case core.AttachmentFileFailed:
+			outcome.Failed++
+		case core.AttachmentFileDelete:
+			if rerr := os.Remove(path); rerr != nil {
+				if errors.Is(rerr, fs.ErrNotExist) {
+					outcome.Missing++
+				} else {
+					outcome.Failed++
+				}
+				continue
+			}
+			outcome.Deleted++
+		}
+	}
+	return outcome
+}
+
+func fileModeOf(info fs.FileInfo) fs.FileMode {
+	if info == nil {
+		return 0
+	}
+	return info.Mode()
 }

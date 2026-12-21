@@ -61,10 +61,20 @@ func TestPurgeStepsOrder(t *testing.T) {
 		}
 	}
 	for _, earlier := range []string{"DELETE FROM historique", "DELETE FROM lien", "DELETE FROM embedding_passage",
-		"UPDATE note SET valide_au=?"} {
+		"UPDATE note SET valide_au=?", "DELETE FROM piece_fichier"} {
 		if at, ok := position[earlier]; !ok || at > position["DELETE FROM piece"] {
 			t.Errorf("%q must run before the attachments are deleted", earlier)
 		}
+	}
+}
+
+func TestPurgedFilePathsSQL(t *testing.T) {
+	query := purgedFilePathsSQL()
+	if !strings.Contains(query, "FROM piece_fichier") || !strings.Contains(query, "temp.seal_purge") {
+		t.Errorf("purged file paths query must stay inside the purge selection: %s", query)
+	}
+	if got := strings.Count(query, "?"); got != 0 {
+		t.Errorf("purged file paths query takes %d parameters, want 0", got)
 	}
 }
 
@@ -76,7 +86,8 @@ func TestPurgeStepsFeedEveryCount(t *testing.T) {
 			*step.count(&counts) = 1
 		}
 	}
-	all := core.SealPurgeCounts{Messages: 1, Attachments: 1, DownloadedAttachments: 1, FullTextEntries: 1,
+	all := core.SealPurgeCounts{Messages: 1, Attachments: 1, DownloadedAttachments: 1,
+		RecordedAttachmentFiles: 1, UntrackedAttachments: 1, FullTextEntries: 1,
 		SemanticEntries: 1, Recipients: 1, Reactions: 1, StatusEntries: 1, Links: 1, HistoryEntries: 1,
 		ConversationTitles: 1, WakeupLinks: 1, RuleTargets: 1, WithdrawnRules: 1, ClosedNotes: 1,
 		DetachedReplies: 1, DetachedLogEntries: 1, DetachedProposals: 1, DetachedPreflights: 1, DetachedSends: 1}

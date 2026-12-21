@@ -1,5 +1,5 @@
 // The DDL texts of the migrations that create tables: 24 to 42 byte for byte the ones of assistant/noyau/schema.py
-// (generated from the Python module), and the later ones written in Go (45). SQLite keeps the text of a CREATE in
+// (generated from the Python module), and the later ones written in Go (45, 46). SQLite keeps the text of a CREATE in
 // sqlite_master, so a released text is never edited.
 
 package store
@@ -148,5 +148,11 @@ CREATE INDEX IF NOT EXISTS sujet_depot_depot ON sujet_depot (depot_id);
 	sqlClientKey = `CREATE TABLE client_key (
   id INTEGER PRIMARY KEY, label TEXT NOT NULL, key_hash TEXT NOT NULL UNIQUE, prefix TEXT NOT NULL,
   created_at TEXT NOT NULL, revoked_at TEXT
+)`
+
+	// sqlPieceFile records where each downloaded copy of an attachment was written, migration 46 (#700).
+	sqlPieceFile = `CREATE TABLE piece_fichier (
+  id INTEGER PRIMARY KEY, piece_id INTEGER NOT NULL REFERENCES piece(id),
+  chemin TEXT NOT NULL, ecrit_le TEXT NOT NULL
 )`
 )

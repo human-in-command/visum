@@ -37,6 +37,11 @@ func purgeTitleSelectionSQL() string {
 		"AND titre IS NOT NULL AND id IN (" + sealedChannelIDsSQL() + ") AND id IN (" + personChannelsSQL() + ")"
 }
 
+// purgedFilePathsSQL lists the recorded attachment paths of the purged messages, in insertion order.
+func purgedFilePathsSQL() string {
+	return "SELECT chemin FROM piece_fichier WHERE piece_id IN " + purgedPieces + " ORDER BY id"
+}
+
 // purgeStep is one store of the purge: the count it announces and the statements that carry it out.
 type purgeStep struct {
 	count    func(*core.SealPurgeCounts) *int64 // nil: nothing announced
@@ -91,6 +96,11 @@ func purgeSteps() []purgeStep {
 		deleteStep(func(c *core.SealPurgeCounts) *int64 { return &c.Links }, "lien", objectCondition),
 		{count: func(c *core.SealPurgeCounts) *int64 { return &c.DownloadedAttachments },
 			countSQL: "SELECT COUNT(*) FROM piece WHERE lue_le IS NOT NULL AND " + ofMessage},
+		{count: func(c *core.SealPurgeCounts) *int64 { return &c.UntrackedAttachments },
+			countSQL: "SELECT COUNT(*) FROM piece WHERE lue_le IS NOT NULL AND " + ofMessage +
+				" AND NOT EXISTS (SELECT 1 FROM piece_fichier WHERE piece_id=piece.id)"},
+		deleteStep(func(c *core.SealPurgeCounts) *int64 { return &c.RecordedAttachmentFiles }, "piece_fichier",
+			"piece_id IN "+purgedPieces),
 		deleteStep(func(c *core.SealPurgeCounts) *int64 { return &c.Attachments }, "piece", ofMessage),
 		deleteStep(func(c *core.SealPurgeCounts) *int64 { return &c.Recipients }, "message_destinataire", ofMessage),
 		deleteStep(func(c *core.SealPurgeCounts) *int64 { return &c.Reactions }, "message_reaction", ofMessage),

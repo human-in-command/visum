@@ -21,7 +21,7 @@ import (
 // must stay that text, byte for byte.
 const baseFingerprint = "963068f56fc339d095c39dfcf25ebe2676e2e89a7aafaa170ac0ca8506a13d20"
 
-// The shape after LatestVersion (tests/test_schema.py: INDEX, VIEW, TRIGGER; 69 tables).
+// The shape after LatestVersion (tests/test_schema.py: INDEX, VIEW, TRIGGER; 70 tables).
 var (
 	wantIndexes = []string{
 		"agenda_lien_inv", "agenda_lien_u", "alias_norm", "canal_compte", "canal_espace", "canal_membre_c",
@@ -31,7 +31,7 @@ var (
 		"follow_rule_actives", "fusion_personne_absorbe", "historique_l", "identite_val", "lien_objet", "lien_valeur",
 		"message_canal", "message_conv", "message_destinataire_m", "message_destinataire_p", "message_destinataire_u",
 		"message_emetteur_i", "message_reaction_m", "message_reporte", "message_statut_i", "message_statut_m",
-		"note_objet", "preflight_envoi", "preflight_etat", "qualification_differee_active",
+		"note_objet", "piece_fichier_piece", "preflight_envoi", "preflight_etat", "qualification_differee_active",
 		"qualification_differee_pers", "reunion_decision_cle", "reunion_decision_evt", "rule_origine",
 		"rule_shown_proposition", "rule_shown_rule", "rule_target_rule", "signal_apprentissage_etat",
 		"style_titulaire_en_cours", "style_titulaire_perimetre", "style_titulaire_personne", "sujet_depot_depot",
@@ -47,7 +47,7 @@ var (
 	// tablesAddedAfter032 are tests/test_schema.py's TABLES_AJOUTEES_APRES_0_3_2.
 	tablesAddedAfter032 = []string{"secret", "depot_poste", "depot_agent", "sujet_depot", "follow_rule",
 		"personne_distincte", "rule", "rule_shown", "embedding_objet", "embedding_passage", "rule_target", "wake_pace",
-		"qualification_differee", "client_key"}
+		"qualification_differee", "client_key", "piece_fichier"}
 )
 
 // fixedNow is the clock of the migrations under test.
@@ -250,27 +250,27 @@ func assertShape(t *testing.T, db *sql.DB) {
 	if got := queryInt(t, db, "PRAGMA user_version"); got != LatestVersion {
 		t.Errorf("user_version: got %d, want %d", got, LatestVersion)
 	}
-	if got := queryInt(t, db, "SELECT count(*) FROM sqlite_master WHERE type='table'"); got != 73 {
-		t.Errorf("rows of type table in sqlite_master: got %d, want 73", got)
+	if got := queryInt(t, db, "SELECT count(*) FROM sqlite_master WHERE type='table'"); got != 74 {
+		t.Errorf("rows of type table in sqlite_master: got %d, want 74", got)
 	}
 	shadows := names(t, db, "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'message_fts_%' "+
 		"ORDER BY name")
 	assertNames(t, "FTS5 shadow tables", shadows,
 		[]string{"message_fts_config", "message_fts_data", "message_fts_docsize", "message_fts_idx"})
 	if got := queryInt(t, db, "SELECT count(*) FROM sqlite_master WHERE type='table' "+
-		"AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE 'message\\_fts\\_%' ESCAPE '\\'"); got != 69 {
-		t.Errorf("tables: got %d, want 69", got)
+		"AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE 'message\\_fts\\_%' ESCAPE '\\'"); got != 70 {
+		t.Errorf("tables: got %d, want 70", got)
 	}
 	assertNames(t, "indexes", names(t, db, "SELECT name FROM sqlite_master WHERE type='index' "+
 		"AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name"), wantIndexes)
 	assertNames(t, "views", names(t, db, "SELECT name FROM sqlite_master WHERE type='view' ORDER BY name"), wantViews)
 	assertNames(t, "triggers", names(t, db, "SELECT name FROM sqlite_master WHERE type='trigger' ORDER BY name"),
 		wantTriggers)
-	if len(wantIndexes) != 55 || len(wantViews) != 6 || len(wantTriggers) != 11 {
-		t.Errorf("expected shape: %d indexes, %d views, %d triggers; want 55, 6, 11", len(wantIndexes),
+	if len(wantIndexes) != 56 || len(wantViews) != 6 || len(wantTriggers) != 11 {
+		t.Errorf("expected shape: %d indexes, %d views, %d triggers; want 56, 6, 11", len(wantIndexes),
 			len(wantViews), len(wantTriggers))
 	}
-	assertGolden(t, "sqlite_master_v45.golden", masterDump(t, db))
+	assertGolden(t, "sqlite_master_v46.golden", masterDump(t, db))
 	if got := queryInt(t, db, "PRAGMA foreign_keys"); got != 1 {
 		t.Errorf("foreign_keys after the migration: got %d, want 1", got)
 	}
@@ -284,8 +284,8 @@ func TestBaseSQLIsTheSchemaOf032(t *testing.T) {
 	if got := hex.EncodeToString(sum[:]); got != baseFingerprint {
 		t.Errorf("SHA-256 of BaseSQL: got %s, want %s", got, baseFingerprint)
 	}
-	if BaseVersion != 23 || Version032 != 1 || LatestVersion != 45 {
-		t.Errorf("versions: base %d, 0.3.2 %d, latest %d; want 23, 1, 45", BaseVersion, Version032, LatestVersion)
+	if BaseVersion != 23 || Version032 != 1 || LatestVersion != 46 {
+		t.Errorf("versions: base %d, 0.3.2 %d, latest %d; want 23, 1, 46", BaseVersion, Version032, LatestVersion)
 	}
 }
 
@@ -360,10 +360,10 @@ func TestRecognize(t *testing.T) {
 		{23, tables032, actionChain, 23},
 		{32, all, actionChain, 32},
 		{42, all, actionChain, 42},
-		{45, all, actionChain, 45},
-		{45, nil, actionChain, 45},
-		{46, all, actionNewer, 46},
-		{46, nil, actionNewer, 46},
+		{46, all, actionChain, 46},
+		{46, nil, actionChain, 46},
+		{47, all, actionNewer, 47},
+		{47, nil, actionNewer, 47},
 	} {
 		action, start := recognize(c.version, c.tables)
 		if action != c.action || start != c.start {
@@ -454,7 +454,7 @@ func TestMigrationsReplayedFindTheirWorkDone(t *testing.T) {
 	mustExec(t, db, "PRAGMA user_version = 32")
 	migrateForTest(t, db)
 	if got := masterDump(t, db); got != want {
-		t.Error("migrations 33 to 45 replayed on an up-to-date database changed its schema")
+		t.Error("migrations 33 to 46 replayed on an up-to-date database changed its schema")
 	}
 
 	// 33 renames an older tracker-project column, values kept

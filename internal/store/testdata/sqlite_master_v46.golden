@@ -79,6 +79,8 @@ index|message_statut_m|message_statut
 CREATE INDEX message_statut_m ON message_statut (message_id)
 index|note_objet|note
 CREATE INDEX note_objet ON note (objet_table, objet_id)
+index|piece_fichier_piece|piece_fichier
+CREATE INDEX piece_fichier_piece ON piece_fichier (piece_id)
 index|preflight_envoi|preflight
 CREATE UNIQUE INDEX preflight_envoi ON preflight (envoi_id) WHERE envoi_id IS NOT NULL
 index|preflight_etat|preflight
@@ -584,6 +586,11 @@ CREATE TABLE piece (
   message_id INTEGER NOT NULL REFERENCES message(id), ref_piece TEXT, nom TEXT, type TEXT, taille INTEGER,
   lue_le TEXT
 , genre TEXT NOT NULL DEFAULT 'fichier' CHECK (genre IN ('fichier','image')))
+table|piece_fichier|piece_fichier
+CREATE TABLE piece_fichier (
+  id INTEGER PRIMARY KEY, piece_id INTEGER NOT NULL REFERENCES piece(id),
+  chemin TEXT NOT NULL, ecrit_le TEXT NOT NULL
+)
 table|preflight|preflight
 CREATE TABLE preflight (
   id INTEGER PRIMARY KEY, cree_le TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),

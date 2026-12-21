@@ -4,6 +4,11 @@
 
 package core
 
+import (
+	"errors"
+	"io/fs"
+)
+
 // SealOptionsValid reports whether the purge options of `person seal` make sense: `--apply` confirms a purge, so it
 // is refused without `--purge`. Pure.
 func SealOptionsValid(purge, apply bool) bool {
@@ -27,34 +32,91 @@ func SealDecision(sealedAt, now string) (string, bool) {
 // SealPurgeCounts is what a purge removes or detaches, and what its dry run announces. Every field is a number:
 // nothing of the purged messages can travel in it.
 type SealPurgeCounts struct {
-	Messages              int64
-	Attachments           int64
-	DownloadedAttachments int64
-	FullTextEntries       int64
-	SemanticEntries       int64
-	Recipients            int64
-	Reactions             int64
-	StatusEntries         int64
-	Links                 int64
-	HistoryEntries        int64
-	ConversationTitles    int64
-	WakeupLinks           int64
-	RuleTargets           int64
-	WithdrawnRules        int64
-	ClosedNotes           int64
-	DetachedReplies       int64
-	DetachedLogEntries    int64
-	DetachedProposals     int64
-	DetachedPreflights    int64
-	DetachedSends         int64
+	Messages                int64
+	Attachments             int64
+	DownloadedAttachments   int64
+	RecordedAttachmentFiles int64
+	UntrackedAttachments    int64
+	FullTextEntries         int64
+	SemanticEntries         int64
+	Recipients              int64
+	Reactions               int64
+	StatusEntries           int64
+	Links                   int64
+	HistoryEntries          int64
+	ConversationTitles      int64
+	WakeupLinks             int64
+	RuleTargets             int64
+	WithdrawnRules          int64
+	ClosedNotes             int64
+	DetachedReplies         int64
+	DetachedLogEntries      int64
+	DetachedProposals       int64
+	DetachedPreflights      int64
+	DetachedSends           int64
 }
 
-// attachmentFilesNotTracked says the downloaded files are not linked to their message, so a purge leaves them (#700).
-const attachmentFilesNotTracked = "not_tracked"
+// AttachmentFileAction is what `person seal --purge --apply` does with one recorded attachment path from its Lstat
+// result: only a regular file may be removed.
+type AttachmentFileAction int
+
+const (
+	AttachmentFileDelete AttachmentFileAction = iota
+	AttachmentFileMissing
+	AttachmentFileFailed
+)
+
+// AttachmentFileOutcome counts what `person seal --purge --apply` did with the recorded attachment files after the
+// database commit.
+type AttachmentFileOutcome struct {
+	Deleted int64
+	Missing int64
+	Failed  int64
+}
+
+// CanRemoveAttachmentFile reports whether a recorded path may be unlinked given its Lstat file mode: only a
+// regular file, never a symbolic link, directory, or special file. Pure.
+func CanRemoveAttachmentFile(mode fs.FileMode) bool {
+	return mode.IsRegular()
+}
+
+// DecideAttachmentFileRemoval decides the action for one recorded path from Lstat's error and mode: missing files
+// count as missing, non-regular entries and any other Lstat errors count as failed, and only regular files are
+// eligible for deletion. Pure.
+func DecideAttachmentFileRemoval(lstatErr error, mode fs.FileMode) AttachmentFileAction {
+	if lstatErr != nil {
+		if errors.Is(lstatErr, fs.ErrNotExist) {
+			return AttachmentFileMissing
+		}
+		return AttachmentFileFailed
+	}
+	if !CanRemoveAttachmentFile(mode) {
+		return AttachmentFileFailed
+	}
+	return AttachmentFileDelete
+}
+
+// AttachmentFilesValue shapes the `attachment_files` block of a purge: recorded vs untracked in a dry run, and
+// deleted / missing / failed / untracked once applied. Pure.
+func AttachmentFilesValue(recorded, untracked int64, applied bool, outcome AttachmentFileOutcome) Value {
+	number := func(key string, n int64) Field { return Field{Key: key, Value: IntValue(n)} }
+	if !applied {
+		return ObjectValue(NewOrderedObject(
+			number("recorded", recorded),
+			number("untracked", untracked),
+		))
+	}
+	return ObjectValue(NewOrderedObject(
+		number("deleted", outcome.Deleted),
+		number("missing", outcome.Missing),
+		number("failed", outcome.Failed),
+		number("untracked", untracked),
+	))
+}
 
 // SealPurgeValue is the answer block of a purge: a dry run unless applied, with the backup taken before the
 // deletion (empty for a dry run). Pure.
-func SealPurgeValue(counts SealPurgeCounts, applied bool, backupPath, note string) Value {
+func SealPurgeValue(counts SealPurgeCounts, outcome AttachmentFileOutcome, applied bool, backupPath, note string) Value {
 	number := func(key string, n int64) Field { return Field{Key: key, Value: IntValue(n)} }
 	block := ObjectValue(NewOrderedObject(
 		number("messages", counts.Messages),
@@ -85,7 +147,8 @@ func SealPurgeValue(counts SealPurgeCounts, applied bool, backupPath, note strin
 	return ObjectValue(NewOrderedObject(
 		Field{Key: "a_sec", Value: BoolValue(!applied)}, //nolint:misspell // internal key, translated at the boundary
 		Field{Key: "counts", Value: block},
-		Field{Key: "attachment_files", Value: StringValue(attachmentFilesNotTracked)},
+		Field{Key: "attachment_files", Value: AttachmentFilesValue(
+			counts.RecordedAttachmentFiles, counts.UntrackedAttachments, applied, outcome)},
 		Field{Key: "backup", Value: backup},
 		Field{Key: "note", Value: StringValue(note)},
 	))
