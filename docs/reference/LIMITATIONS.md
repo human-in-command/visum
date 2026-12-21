@@ -2,7 +2,7 @@
 
 # Known limitations
 
-Visum is pre-1.0 (0.x). This page says plainly what it does not do, or not yet. Planned work: [ROADMAP.md](ROADMAP.md).
+This page says plainly what it does not do, or not yet. Planned work: [ROADMAP.md](ROADMAP.md).
 
 ## Security
 
@@ -26,5 +26,5 @@ Visum is pre-1.0 (0.x). This page says plainly what it does not do, or not yet. 
 
 ## Maturity
 
-- **Pre-1.0**: commands, options and configuration can change between minor versions, without compatibility aliases ([ADR 0001](../adr/0001-pre-1-0-no-compat-aliases.md)). Database migrations run automatically.
-- **Migration to Go in progress**: Python remains the implementation in use while command families move to Go one by one, behind the same contract ([ADR 0002](../adr/0002-go-incremental-migration.md)).
+- **Versions**: [Semantic Versioning](https://semver.org/); a change that breaks commands, options or configuration comes with a new major version. Database migrations run automatically.
+- **Semantic search** is not available on Intel Macs; exact-word search remains.

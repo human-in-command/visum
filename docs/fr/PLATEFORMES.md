@@ -2,10 +2,10 @@
 
 # L'assistant sous Linux, macOS et Windows
 
-> . Un seul code. Linux (le poste d'origine) : **aucun changement** (mêmes chemins,
+> Un seul code. Linux (le poste d'origine) : **aucun changement** (mêmes chemins,
 > mêmes unités systemd). macOS : mêmes chemins que Linux, planification par launchd. Windows : chemins sous
-> `%APPDATA%` et `%LOCALAPPDATA%`, verrou `msvcrt`, ACL, Planificateur de tâches.
-> Code : `assistant/plateforme.py` ; commande de connexion : `assistant/services_connexion.py`.
+> `%APPDATA%` et `%LOCALAPPDATA%`, verrou `LockFileEx`, ACL, Planificateur de tâches. Chaque système lance le même binaire `visum` natif et statique.
+> Code : `internal/platform/` et `internal/core/platform_pure.go`.
 
 ## Chemins par système
 
@@ -16,19 +16,18 @@
 | base `assistant.db` (jetons et réglages des connecteurs compris), verrous `*.lock`, `sauvegardes/`, `pieces/` | `~/.local/state/assistant/` | `%LOCALAPPDATA%\assistant\` |
 | journal des écritures `ecritures.log` | `~/.local/state/m365/` | `%LOCALAPPDATA%\m365\` |
 | journaux de la planification | journal systemd (Linux), `~/.local/state/assistant/journaux/` (macOS) | aucun (voir Limites) |
-| recherche sémantique (venv, modèles) | `~/.local/share/assistant/` | non prise en charge |
+| recherche sémantique (ONNX Runtime, modèles) | `~/.local/share/assistant/` | `.local\share\assistant\` du profil utilisateur |
 
 Les variables d'environnement gardent la priorité partout : `ASSISTANT_CONF` (fichier de configuration),
 `ASSISTANT_DB` (base), `ASSISTANT_ECRITURES_LOG`, `ASSISTANT_PIECES`. Puis `[base] chemin` de `assistant.ini`, puis
 le défaut du tableau.
 
-Sous Windows, `assistant.ini` est lu par `configparser` : un `%` littéral s'écrit `%%`, et les variables
+Sous Windows, dans `assistant.ini`, un `%` littéral s'écrit `%%`, et les variables
 (`%LOCALAPPDATA%`) ne sont **pas** développées. Écrire un chemin absolu, ou ne rien écrire (défaut).
 
 ## Protection des fichiers
 
-- **Linux, macOS** : comme avant, base, jeton, sauvegardes, verrous et pièces en `600`, dossiers en `700`
-  (`plateforme.proteger`). `visum state` signale une base lisible par d'autres.
+- **Linux, macOS** : comme avant, base, jeton, sauvegardes, verrous et pièces en `600`, dossiers en `700`. `visum state` signale une base lisible par d'autres.
 - **Windows** : `chmod` ne protège rien. `installer.ps1` pose sur les quatre dossiers (configuration et état, `assistant`
   et `m365`) une ACL **réservée à l'utilisateur courant** : héritage retiré, contrôle total pour son seul SID, hérité par
   tout ce qui est créé dedans (`icacls <dossier> /inheritance:r /grant:r "*<SID>:(OI)(CI)F" /T`).
@@ -55,14 +54,14 @@ l'activation est la bascule, décidée avec le titulaire.
 
 ### macOS (launchd)
 
-Prérequis : Python **3.12 ou plus** (python.org ou Homebrew ; le `python3` d'Apple, en 3.9, est refusé).
+Prérequis : le binaire `visum` (`~/.local/bin/visum`, `/usr/local/bin/visum`, `/opt/homebrew/bin/visum`, ou dans le `PATH`).
 
 ```sh
-sh deploy/macos/installer.sh                 # ou ASSISTANT_PYTHON=/chemin/python3.12 sh deploy/macos/installer.sh
+sh deploy/macos/installer.sh                 # ou VISUM_BIN=/chemin/visum sh deploy/macos/installer.sh
 ```
 
 Il crée `~/.config/assistant`, `~/.config/m365`, `~/.local/state/assistant/journaux` et `~/.local/state/m365` en `700`,
-puis copie dans `~/Library/LaunchAgents` les trois agents, avec le chemin du Python retenu et celui du dépôt :
+puis copie dans `~/Library/LaunchAgents` les trois agents, qui lancent le binaire retenu :
 
 | Agent | Commande | Période |
 |---|---|---|
@@ -80,21 +79,16 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.assistant.collecte
 launchctl bootout gui/$(id -u)/local.assistant.collecte
 ```
 
-Le lanceur `bin/visum` (le même que sous Linux) appelle le `python3` du `PATH` : sur un Mac, il doit être en
-3.12 ou plus, sinon appeler `python3.12 -m visum …` depuis la racine du dépôt.
-
 ### Windows (Planificateur de tâches)
 
-Prérequis : Python **3.12** de python.org, **avec le lanceur `py`**.
+Prérequis : le binaire de la release, par défaut en `%LOCALAPPDATA%\visum\visum.exe`.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File plateforme\windows\installer.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\installer.ps1
 ```
 
 Il :
-1. vérifie Python 3.12 (`py -3.12`, ou `-Python C:\…\python.exe`) et le fuseau réglé : sans `[general] fuseau`, l'heure
-   de Windows est suivie ; avec un nom IANA, Windows n'ayant pas de base de fuseaux lisible par Python, il installe au
-   besoin le paquet **`tzdata`** (`pip install --user tzdata`) ;
+1. trouve `visum.exe` (`-Visum C:\…\visum.exe`, `VISUM_BIN`, le chemin par défaut, puis le `PATH`) ;
 2. crée `%APPDATA%\assistant`, `%APPDATA%\m365`, `%LOCALAPPDATA%\assistant`, `%LOCALAPPDATA%\m365` et y pose l'ACL ;
 3. crée, **désactivées**, les tâches du dossier `\Assistant\` du Planificateur :
 
@@ -104,32 +98,27 @@ Il :
 | `\Assistant\teams` | `collect --teams` | chaque minute | 3 min |
 | `\Assistant\sauvegarde` | `backup` | chaque jour à 12h30 (rattrapée si le poste était éteint) | 30 min |
 
-Elles lancent `pythonw.exe -X utf8 -m assistant …` (aucune fenêtre), répertoire de travail = racine du dépôt, priorité
-basse, une seule instance à la fois, et seulement quand l'utilisateur a ouvert sa session. Activer, puis arrêter :
+Elles lancent `visum.exe …` (une fenêtre de console peut clignoter), priorité basse, une seule instance à la fois, et seulement quand l'utilisateur a ouvert sa session. Activer, puis arrêter :
 
 ```powershell
 Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte     # idem teams, sauvegarde
 Disable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte
 ```
 
-Le lanceur en ligne de commande est `bin\assistant.cmd` (`py -3.12 -m assistant`, en UTF-8).
 L'installateur est rejouable : il repose l'ACL et recrée les tâches, désactivées.
 
 ## Se connecter à Microsoft 365
 
-L'application a sa propre commande de connexion (l'ancien `m365/m365.py login`, hors du paquet, reste sur le poste d'origine pour le retour
-arrière) :
-
 1. `visum connection --settings`, puis saisir `TENANT_ID=…` et `CLIENT_ID=…` (reçus par un canal sûr ; saisie
    masquée) et une ligne vide : ils sont rangés dans la base, jamais dans un fichier ;
-2. `visum connection` (Windows : `bin\assistant.cmd connection`) : la commande affiche une adresse
+2. `visum connection` : la commande affiche une adresse
    (`https://microsoft.com/devicelogin`) et un code, à saisir dans le navigateur avec le compte du titulaire ; elle
    attend la validation (15 min au plus) puis range le jeton dans la base ;
 3. `visum connection --state` : validité, expiration et droits du jeton, noms des réglages rangés (lecture de la base,
    sans appel réseau ; une connexion que le fournisseur a refusé de renouveler est dite telle, avec la commande pour se
    reconnecter).
 
-La connexion demande une liste **fixe** de droits (`auth.SCOPES_CONNEXION`) : `SCOPES_DEFAUT` plus
+La connexion demande une liste **fixe** de droits (`internal/connectors/m365/signin.go`) : ceux du renouvellement plus
 `Calendars.ReadWrite` et `Mail.ReadWrite`, rien de plus (le tenant interdit le consentement utilisateur : un droit hors
 du consentement de l'administrateur bloquerait la connexion). Le jeton, le refresh token et le device code ne sont
 jamais affichés ni rendus ; un refus de Microsoft rend son code `AADSTS…` et son message.
@@ -140,10 +129,8 @@ protection) → activation de la planification.
 
 ## Limites
 
-- **Recherche sémantique** : Linux et macOS seulement. Sous Windows, `[recherche] actif` vaut `0` par défaut,
-  `search install` refuse avec un message clair, et la recherche par mots exacts reste disponible.
-- **Windows, journaux** : `pythonw` n'a pas de console, la sortie des tâches est perdue. Les passes en échec restent
-  visibles dans la base : `visum collection state`, `visum state` (`recent_failures`).
+- **Recherche sémantique** : indisponible sur les Mac Intel (aucune version figée d'ONNX Runtime pour eux) ; la recherche par mots exacts reste.
+- **Windows, journaux** : la sortie des tâches planifiées n'est pas conservée. Les passes en échec restent visibles dans la base : `visum collection state`, `visum state` (`recent_failures`).
 - **Windows, session** : les tâches ne tournent que session ouverte (comme un agent launchd de l'utilisateur).
 - **Windows, jeton sous `%APPDATA%`** : avec un profil itinérant (entreprise), ce dossier est copié
   sur le serveur du domaine ; sur un poste personnel ou Azure AD sans itinérance, rien ne sort du poste.
@@ -154,22 +141,18 @@ protection) → activation de la planification.
   (`journaux/*.log`) ne tournent pas. macOS affiche une notification « éléments d'arrière-plan ajoutés » à l'activation.
 - **Sans pont de contrôle** : un titulaire sans pont de contrôle règle `[notification] mode = notes` ou `command`.
 
-## Ce qui n'a pu être vérifié que sous Linux
+## État de la vérification par système
 
-Le code a été écrit et testé sur le poste d'origine (Linux) : tests purs avec système simulé, CLI essayée dans un `HOME`
-temporaire, `installer.sh` essayé hors macOS (substitution des gabarits, dossiers). Restent à vérifier sur un vrai poste :
+Le développement et la CI tournent sous Linux (tests purs avec systèmes simulés). Le workflow de release compile aussi les binaires macOS et Windows. Restent à vérifier sur un vrai poste :
 
 - **macOS** : `installer.sh` (`plutil -lint`, `launchctl bootstrap`), les trois agents (périodes, `Nice`, journal
   d'erreur), `collect` sous launchd ;
 - **Windows** :
-  - `installer.ps1` sous Windows PowerShell 5.1 (syntaxe jamais exécutée ici) ; le déclencheur répété sans
-    `-RepetitionDuration` doit durer indéfiniment ;
+  - `installer.ps1` sous Windows PowerShell 5.1 ; le déclencheur répété sans `-RepetitionDuration` doit durer indéfiniment ;
   - l'ACL posée par SID, et sa relecture par `visum state` (sortie d'`icacls` en page de code OEM, compte Azure AD
     affiché `AzureAD\nom`) ;
-  - le verrou `msvcrt` entre deux passes (une deuxième `collect --teams` lancée pendant la première doit rendre
+  - le verrou de fichier entre deux passes (une deuxième `collect --teams` lancée pendant la première doit rendre
     « une autre collecte Teams est en cours ») et le verrou bloquant du renouvellement du jeton ;
-  - `os.replace` du jeton et de la sauvegarde pendant qu'un autre processus lit le fichier ;
-  - `bin\assistant.cmd` (accents à la console), `pythonw` dans les tâches ;
-  - `tzdata` installé par l'installateur ;
-- **les deux** : `visum connection` contre Microsoft (le flux est celui de `m365.py login`, testé avec un faux
-  client HTTP seulement).
+  - les accents à la console et les tâches planifiées ;
+  - `visum search install` ;
+- **les deux** : `visum connection` contre Microsoft (testé avec un faux client HTTP seulement).

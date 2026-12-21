@@ -33,13 +33,13 @@ Maintainers aim to acknowledge receipt within **72 hours** and will coordinate r
 
 ## Security Model & Guardrails
 
-This application is designed to let an AI coding agent interact with a user's personal messaging, email, and calendar accounts **without trusting the agent with unrestricted write access**. All enforcement lives in Python code and the local SQLite database — not in prompts.
+This application is designed to let an AI coding agent interact with a user's personal messaging, email, and calendar accounts **without trusting the agent with unrestricted write access**. All enforcement lives in the Go code of the `visum` binary and the local SQLite database — not in prompts.
 
 ### 1. Local-First, Zero-Port, Zero-LLM Architecture
 
 - **No network listener**: the application exposes no HTTP server, no open port, and no web UI.
-- **No built-in LLM**: at run time, outbound connections go only to the connector you configured (Microsoft Graph, Gmail API, your own IMAP/SMTP server, or a bridge you host yourself for SMS, WhatsApp or Google Messages). Two optional, explicit exceptions: `visum search install` downloads a small embedding model and its Python packages once; a `bridge` or notification command you configure yourself is run as a local process.
-- **Standard library core**: Python 3.12+ standard library and SQLite only, minimizing supply-chain surface.
+- **No built-in LLM**: at run time, outbound connections go only to the connector you configured (Microsoft Graph, Gmail API, your own IMAP/SMTP server, or a bridge you host yourself for SMS, WhatsApp or Google Messages). Two optional, explicit exceptions: `visum search install` downloads ONNX Runtime and a small embedding model once, each checked against a pinned SHA-256; a `bridge` or notification command you configure yourself is run as a local process.
+- **Small dependency surface**: a static Go binary (`CGO_ENABLED=0`) with two direct dependencies, `modernc.org/sqlite` (pure-Go SQLite) and `github.com/ebitengine/purego` (loads ONNX Runtime for optional search), minimizing supply-chain surface.
 
 ### 2. Mandatory Two-Step Pre-Flight (`preflight`)
 
@@ -70,7 +70,7 @@ Every outbound write (chat message, reaction, email draft/send, calendar change)
 - **Everything out of the repository**: SQLite databases (`assistant.db`), backups, write logs (`ecritures.log`), and downloaded attachments live exclusively in user profile directories (`~/.local/state/` on Linux/macOS; `%LOCALAPPDATA%` on Windows); the configuration (`assistant.ini`, no secret) in `~/.config/assistant/` (`%APPDATA%` on Windows).
 - **Strict file permissions**:
   - Linux / macOS: directories `0700`, databases/tokens/attachments `0600`.
-  - Windows: user-SID-only ACLs with inheritance removed (`icacls`), applied by `deploy/windows/installer.ps1`. The standalone `.exe` does not set ACLs by itself: keep its folders under your own profile, or run the installer.
+  - Windows: user-SID-only ACLs with inheritance removed (`icacls`), applied by `deploy/windows/installer.ps1`. The `.exe` does not set ACLs by itself: keep its folders under your own profile, or run the installer.
 - **Attachment exfiltration guard**: `--attach` refuses to attach any file located under secret or state directories (`~/.config`, `~/.ssh`, `~/.gnupg`, `~/.local/state/assistant`, `~/.local/state/m365*`, or their Windows equivalents).
 - **Read commands** do not change your messages, people, mandates or decisions; a few of them record that they were run (e.g. `wakeup show` marks the wake-up as acknowledged), as documented in `docs/reference/REFERENCE.md`.
 

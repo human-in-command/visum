@@ -4,7 +4,7 @@
 
 > **Not tested on a real mailbox yet.** This connector passes its automated tests against simulated servers only. Start with draft mode and check the result in your mail client.
 
-Accesses any standard mailbox over **IMAP** (`imaplib`) and **SMTP** (`smtplib`) using only the Python standard library — designed for Fastmail, Proton Mail Bridge, iCloud Mail, Infomaniak, OVH, Postfix/Dovecot, and any RFC-5322 compliant mail provider.
+Accesses any standard mailbox over **IMAP** and **SMTP** using only the Go standard library — designed for Fastmail, Proton Mail Bridge, iCloud Mail, Infomaniak, OVH, Postfix/Dovecot, and any RFC-5322 compliant mail provider.
 
 Same SHA-256 Pre-Flight gate, same owner approval (`--approval`), same mandates and writing styles.
 No email is sent unattended, and **by default nothing is sent at all**: Visum only appends drafts to your IMAP Drafts folder (`APPEND \Draft`).
@@ -84,7 +84,7 @@ Running `--settings` again changes only the keys you type; an empty value (`ENVO
 | **iCloud Mail** | `imap.mail.me.com` / `1` / `993` | `smtp.mail.me.com` / `starttls` / `587` | App-specific password required; `IMAP_SENT_FOLDER=Sent Messages` |
 | **Infomaniak** | `mail.infomaniak.com` / `1` / `993` | `mail.infomaniak.com` / `1` / `465` | `IMAP_SENT_FOLDER=Sent` |
 | **Proton Mail Bridge** | `127.0.0.1` / `starttls` / `1143` | `127.0.0.1` / `starttls` / `1025` | Local bridge password & port from Proton Bridge |
-| **Self-hosted (Dovecot/Postfix)** | `mail.yourdomain.org` / `1` / `993` | `mail.yourdomain.org` / `starttls` / `587` | Standard TLS certificate validated by Python `ssl` |
+| **Self-hosted (Dovecot/Postfix)** | `mail.yourdomain.org` / `1` / `993` | `mail.yourdomain.org` / `starttls` / `587` | Standard TLS certificate validation |
 
 ## 3. Connection & First Pass
 

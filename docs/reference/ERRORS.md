@@ -1,6 +1,6 @@
 # Error codes
 
-<!-- Generated from `assistant/erreurs.py` (`python3 -m assistant.erreurs > docs/reference/ERRORS.md`): do not edit. -->
+<!-- Generated from locales/errors.json -->
 
 Every failed command carries an error code. With `--json`, the envelope is:
 
@@ -24,7 +24,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | Exit | Family | Meaning |
 |---|---|---|
 | `0` | — | Success. |
-| `1` | — | Unexpected crash (a bug): no envelope, a Python traceback on stderr. Please report it. |
+| `1` | — | Unexpected crash (a bug): no envelope, a panic trace on stderr. Please report it. |
 | `2` | `usage` | Invalid call or configuration: fix the arguments or the setting, then retry. |
 | `3` | `guardrail` | A guardrail refused the action; nothing was sent. Do not work around it: read the reason, and ask the owner when it needs their decision. |
 | `4` | `external` | An external system (connector, bridge, router) failed. After a write, `write_uncertain` means it may have left: never replay it without checking. |

@@ -4,7 +4,7 @@
 
 > **Pas encore testé sur une vraie boîte.** Ce connecteur n'a passé que des tests automatiques, sur des serveurs simulés. Commencez en mode brouillon et vérifiez le résultat dans votre client mail.
 
-Accède à toute boîte mail standard via **IMAP** (`imaplib`) et **SMTP** (`smtplib`), en pure bibliothèque standard Python — prévu pour Fastmail, Proton Mail Bridge, iCloud Mail, Infomaniak, OVH, Postfix/Dovecot et tout fournisseur conforme RFC-5322.
+Accède à toute boîte mail standard via **IMAP** et **SMTP**, avec la seule bibliothèque standard Go — prévu pour Fastmail, Proton Mail Bridge, iCloud Mail, Infomaniak, OVH, Postfix/Dovecot et tout fournisseur conforme RFC-5322.
 
 Mêmes garde-fous `preflight` (SHA-256), même parole du titulaire (`--approval`), mêmes mandats et styles d'écriture.
 Aucun mail ne part seul, et **par défaut rien ne part du tout** : Visum dépose uniquement un brouillon dans le dossier Brouillons IMAP (`APPEND \Draft`).
@@ -84,7 +84,7 @@ Relancer `--settings` ne change que les clés saisies ; une valeur vide (`ENVOI=
 | **iCloud Mail** | `imap.mail.me.com` / `1` / `993` | `smtp.mail.me.com` / `starttls` / `587` | Mot de passe d'application requis ; `IMAP_SENT_FOLDER=Sent Messages` |
 | **Infomaniak** | `mail.infomaniak.com` / `1` / `993` | `mail.infomaniak.com` / `1` / `465` | `IMAP_SENT_FOLDER=Sent` |
 | **Proton Mail Bridge** | `127.0.0.1` / `starttls` / `1143` | `127.0.0.1` / `starttls` / `1025` | Mot de passe et ports locaux fournis par Proton Bridge |
-| **Auto-hébergé (Dovecot/Postfix)** | `mail.votredomaine.org` / `1` / `993` | `mail.votredomaine.org` / `starttls` / `587` | Certificat TLS validé par `ssl` de Python |
+| **Auto-hébergé (Dovecot/Postfix)** | `mail.votredomaine.org` / `1` / `993` | `mail.votredomaine.org` / `starttls` / `587` | Certificat TLS validé de façon standard |
 
 ## 3. Connexion et première passe
 

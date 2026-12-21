@@ -2,7 +2,7 @@
 
 # Gmail & Google Calendar Connector: Activation Guide
 
-Accesses a Google account's emails through the Gmail API **and all accessible Google Calendars** (primary + shared calendars) through the Google Calendar API v3, using only the Python standard library. Same pre-flight gate, same owner approval (`--approval`), same mandates.
+Accesses a Google account's emails through the Gmail API **and all accessible Google Calendars** (primary + shared calendars) through the Google Calendar API v3, using only the Go standard library. Same pre-flight gate, same owner approval (`--approval`), same mandates.
 No email is sent unattended, and **by default nothing is sent at all**: the application only creates drafts.
 
 Collection runs on a live Google account. The repository's tests run against an API double: they never call Google.

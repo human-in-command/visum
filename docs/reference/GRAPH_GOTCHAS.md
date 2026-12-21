@@ -2,7 +2,7 @@
 
 # Microsoft Graph & Tenant Gotchas
 
-Observed in production and already handled in `assistant/connecteurs/m365/connecteur.py`. Keep this reference handy when reading warnings from `visum state`.
+Observed in production and already handled in `internal/connectors/m365/`. Keep this reference handy when reading warnings from `visum state`.
 
 ## Teams Chats
 

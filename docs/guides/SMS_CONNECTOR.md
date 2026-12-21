@@ -4,7 +4,7 @@
 
 > **Credit:** this connector talks to the open-source [android-sms-gateway](https://github.com/capcom6/android-sms-gateway) project by capcom6 (Apache-2.0). Thank you to that project and its contributors: the Android app, its local server, and its API make this connector possible.
 
-Connects Visum to a self-hosted **Android SMS Gateway** over HTTP/HTTPS, using only the Python standard library (`assistant/connecteurs/sms_gateway/`). Reading uses the gateway inbox; sending posts one message and then reads back its state. The shared HTTP rules live in `assistant/connecteurs/rest.py`, and phone number handling in `assistant/noyau/telephone.py`.
+Connects Visum to a self-hosted **Android SMS Gateway** over HTTP/HTTPS, using only the Go standard library (`internal/connectors/smsgateway/`). Reading uses the gateway inbox; sending posts one message and then reads back its state. The shared HTTP rules live in `internal/connectors/client.go`, and phone number handling in `internal/core/memory_phone.go`.
 
 This connector is **100% optional**. It composes freely next to Microsoft 365, Gmail, and IMAP accounts in the same install: nothing forces its use, and disabling it never affects the other accounts.
 

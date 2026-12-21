@@ -66,7 +66,7 @@ owner_author = owner@example.com
 timeout_s = 60
 ```
 
-- Connects Visum to **any external control channel** (Slack bot, Telegram bot, Matrix room, internal orchestrator, etc.) via a simple **JSON stdin/stdout contract** (`assistant/pont.py`):
+- Connects Visum to **any external control channel** (Slack bot, Telegram bot, Matrix room, internal orchestrator, etc.) via a simple **JSON stdin/stdout contract** (`internal/connectors/bridge/`):
   1. `{"action": "wake", "text": "..."}` → `{"ok": true}`
   2. `{"action": "post", "channel": "...", "text": "...", "summary": "...", "reply_to": ...}` → `{"ok": true, "message_id": ...}`
   3. `{"action": "ask", "channel": "...", "text": "...", "options": [...], "recommended": 1, "summary": "...", "to": "..."}` → `{"ok": true, "message_id": ...}`

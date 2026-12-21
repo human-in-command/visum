@@ -7,7 +7,7 @@
 - Answers three everyday questions: "What do I have left?" (`visum brief --today`), "Where are we with this client?" (`visum brief --about NAME`), "Get me ready for the meeting" (`visum brief --meeting ID`).
 - Wakes the agent when a message matters, by the rules the owner has set.
 - Works with Microsoft 365, Google / Gmail & Calendar, standard IMAP / SMTP (draft-first by default), and, through optional self-hosted bridges, SMS (Android SMS Gateway), WhatsApp (GOWA) and Google Messages (a bridge built on mautrix-gmessages), and with any CLI-capable agent: Claude Code, Codex, Gemini, Cursor, GitHub Copilot, and local models (Ollama, vLLM).
-- Runs locally on Linux, macOS and Windows (standalone binary or Python 3.12+ standard library). Free software, GNU AGPL-3.0. Pre-1.0 (0.x): see the known limitations.
+- Runs locally on Linux, macOS and Windows as a single static binary (or a Docker image), with nothing else to install. Free software, GNU AGPL-3.0. Version 1.0: see the known limitations.
 - To try it without an account: `visum demo`.
 
 ## Links
@@ -15,7 +15,7 @@
 - [Home page](https://human-in-command.github.io/visum/): what it does, in pictures ([in French](https://human-in-command.github.io/visum/fr/))
 - [Source and issues](https://github.com/human-in-command/visum)
 - [README](https://github.com/human-in-command/visum/blob/main/README.md): overview, 30-second demo, and code-enforced guardrails
-- [Install](https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md): standalone binaries, Python, Docker, and account setup
+- [Install](https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md): static binaries, Docker, source build, and account setup
 - [Getting started](https://github.com/human-in-command/visum/blob/main/docs/guides/GETTING_STARTED.md): demo walkthrough, onboarding, and earned autonomy
 - [How it works](https://github.com/human-in-command/visum/blob/main/docs/reference/HOW_IT_WORKS.md): pre-flight sequence, SQLite memory, hybrid local search, and architecture
 - [Security](https://github.com/human-in-command/visum/blob/main/.github/SECURITY.md): two-tier threat model, hardcoded guardrails, and vulnerability reporting
