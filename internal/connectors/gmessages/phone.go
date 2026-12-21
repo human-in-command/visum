@@ -86,15 +86,20 @@ func (p phoneReader) participantPhone(number, formatted, identifierType any) str
 
 // fallbackIdentifier is the cleaned identifier of a sender that is no valid E.164 number (a short code, an
 // alphanumeric sender, a toll-free label), kept as the messaging identity so the sender is never silently dropped
-// (visum#669). Empty only for the types that are no contact identity at all.
+// (visum#669). A numeric identifier is compacted (separators dropped) so one number written two ways stays one
+// identity. Empty only for the types that are no contact identity at all.
 func (p phoneReader) fallbackIdentifier(number, formatted, identifierType any) string {
 	if noIdentityTypes[strings.ToLower(strings.TrimSpace(wire.RawString(identifierType)))] {
 		return ""
 	}
 	for _, candidate := range []string{cleanText(number), cleanText(formatted)} {
-		if candidate != "" && candidate != unknownSenderMarker {
-			return candidate
+		if candidate == "" || candidate == unknownSenderMarker {
+			continue
 		}
+		if numericFormRe.MatchString(candidate) {
+			return compactNumber(candidate)
+		}
+		return candidate
 	}
 	return ""
 }

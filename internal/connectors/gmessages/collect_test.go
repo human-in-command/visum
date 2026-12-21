@@ -407,7 +407,7 @@ func TestChatMembersReadNationalNumbersWithAndWithoutDefaultCountryCode(t *testi
 	// visum#669: without a default country code the national number is no E.164 phone, but the
 	// sender is still a member carrying its cleaned identifier as messaging identity.
 	if members, err := without.ChatMembers(ctx, "gm:"+testGroupConv); err != nil || len(members) != 2 ||
-		members[1].Phone != "" || members[1].MessagingID != "gm:06 39 98 00 03" {
+		members[1].Phone != "" || members[1].MessagingID != "gm:0639980003" {
 		t.Fatalf("without a default code the national number keeps its identifier as identity: %+v %v", members, err)
 	}
 	with, _ := openWithTransport(t, baseSettings(), rt, mapConfig{"general.default_country_code": "33"})
