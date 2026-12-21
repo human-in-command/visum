@@ -8,6 +8,7 @@ package core
 import (
 	"math"
 	"regexp"
+	"sort"
 	"strings"
 	"unicode"
 )
@@ -168,12 +169,34 @@ type WeightedWords struct {
 	entries []weightedWord
 }
 
-// NewWeightedWords builds the weighted words from {word: weight}. With wholeWords (the `entiers` flag of
-// the reference) a word matches itself or its plural, never a longer word that merely begins like it;
-// without it a short word matches as it is and a longer one by its beginning.
+// NewWeightedWords builds the weighted words from {word: weight} in sorted key order so the floating
+// sum is deterministic. With wholeWords (the `entiers` flag of the reference) a word matches itself or
+// its plural, never a longer word that merely begins like it; without it a short word matches as it
+// is and a longer one by its beginning.
 func NewWeightedWords(weights map[string]float64, wholeWords bool) *WeightedWords {
+	order := make([]string, 0, len(weights))
+	for word := range weights {
+		order = append(order, word)
+	}
+	sort.Strings(order)
+	return NewWeightedWordsOrdered(order, weights, wholeWords)
+}
+
+// NewWeightedWordsOrdered builds the weighted words from {word: weight} in the given order (skipping
+// duplicates and missing words) so entries and the floating-point total follow the useful-word order
+// of the reference.
+func NewWeightedWordsOrdered(order []string, weights map[string]float64, wholeWords bool) *WeightedWords {
 	out := &WeightedWords{}
-	for word, weight := range weights {
+	seen := make(map[string]bool, len(order))
+	for _, word := range order {
+		if seen[word] {
+			continue
+		}
+		weight, ok := weights[word]
+		if !ok {
+			continue
+		}
+		seen[word] = true
 		fin := ""
 		switch {
 		case wholeWords:
