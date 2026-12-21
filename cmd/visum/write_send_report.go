@@ -77,7 +77,8 @@ func (r *sendRun) deliverReport(ctx context.Context, text, summary string) (core
 	}
 	thread, err := strconv.ParseInt(owner, 10, 64)
 	if err != nil {
-		return core.SentReport{}, errors.New("send: [bridge] owner_channel is not a thread number")
+		return core.SentReport{}, &core.AppError{Code: "config_invalide",
+			Reason: "setting [bridge] owner_channel: integer expected"}
 	}
 	posted, err := bridge.New(r.native.conf, nil).Post(ctx, owner, text, bridge.PostOptions{Summary: summary})
 	var failure *core.AppError

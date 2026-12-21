@@ -177,18 +177,18 @@ func (r *sendRun) writeFailed(ctx context.Context, c *sendCheck, d *sendDelivery
 // journal appends one line to the write journal (`_journaliser`) and answers its path. A journal that cannot be
 // written is a warning: the database records the send.
 func (r *sendRun) journal(kind, target, approval, text string) string {
-	path, warning := appendWriteJournal(r.native, kind, target, approval, text)
+	path, warning := appendWriteJournal(r.native, nowISO(r.native), kind, target, approval, text)
 	if warning != "" {
 		r.warnings = append(r.warnings, warning)
 	}
 	return path
 }
 
-// appendWriteJournal appends one line to the write journal (`_journaliser`): its path, and the warning of a journal
-// that cannot be written ("" when it was).
-func appendWriteJournal(native nativeRead, kind, target, approval, text string) (string, string) {
+// appendWriteJournal appends one line, dated at, to the write journal (`_journaliser`): its path, and the warning of a
+// journal that cannot be written ("" when it was).
+func appendWriteJournal(native nativeRead, at, kind, target, approval, text string) (string, string) {
 	path := writesLogPath()
-	line, err := core.SendJournalLine(nowISO(native), kind, target, approval, text)
+	line, err := core.SendJournalLine(at, kind, target, approval, text)
 	if err == nil {
 		err = appendJournalLine(path, line)
 	}

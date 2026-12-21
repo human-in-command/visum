@@ -1,8 +1,7 @@
 // What a send that went out answers (ported from the end of `cmd_envoyer` in `assistant/services_envoi.py`, with
 // `construire_rappel_envoi` of `assistant/noyau/qualification.py` for the reminder). Pure: the report owed to the
-// owner after an automatic send, and the answer of the send, the answer of its dry run completed with the proof of the
-// write. A report the bridge would send right after the send is not native: the send is then handed over whole before
-// anything is reserved.
+// owner after an automatic send and where it went (send_report.go), and the answer of the send, the answer of its dry
+// run completed with the proof of the write.
 
 //nolint:misspell // the internal keys and values are French, translated at the boundary
 package core

@@ -25,10 +25,20 @@ const (
 	notesJournalUncertainKind = "teams-chat-incertain"
 )
 
-// notesWriter is the native self-notes channel. warn receives the warnings of the write journal.
+// notesWriter is the native self-notes channel. warn receives the warnings of the write journal. clock is the current
+// instant, read at each line (`ctx.maintenant()`): a long collection writes several; nil reads the system clock.
 type notesWriter struct {
 	native nativeRead
 	warn   func(string)
+	clock  func() time.Time
+}
+
+// now is the instant of the line being written.
+func (n notesWriter) now() time.Time {
+	if n.clock != nil {
+		return n.clock()
+	}
+	return time.Now()
 }
 
 var _ core.NotesSender = notesWriter{}
@@ -86,7 +96,7 @@ func (n notesWriter) gate(ctx context.Context, channelID int64) (string, int, er
 	if err != nil {
 		return "", 0, err
 	}
-	sent, held, err := n.native.db.NotesLoad(ctx, channelID, core.ToUTCISO(n.native.now.Add(-time.Hour)))
+	sent, held, err := n.native.db.NotesLoad(ctx, channelID, core.ToUTCISO(n.now().Add(-time.Hour)))
 	if err != nil {
 		return "", 0, err
 	}
@@ -125,8 +135,9 @@ func (n notesWriter) write(ctx context.Context, line notesLine) (core.NotesResul
 	if err != nil {
 		return core.NotesResult{}, err
 	}
-	now := nowISO(n.native)
-	expires := core.PreflightExpiry(n.native.now, core.PreflightDurationMinutes)
+	at := n.now()
+	now := core.ToUTCISO(at)
+	expires := core.PreflightExpiry(at, core.PreflightDurationMinutes)
 	marked := core.ApplyMark(line.text, core.MarkMarquee, nil)
 	reserved, err := n.native.db.ReserveNotes(ctx, store.NotesReservation{Channel: line.channel, Text: line.text,
 		MarkedText: marked, Subject: tr.T("msg.notification.subject", core.StringParam("nature", line.nature)),
@@ -150,9 +161,9 @@ func (n notesWriter) write(ctx context.Context, line notesLine) (core.NotesResul
 	target := cmp.Or(line.channel.Title, line.ref)
 	approval := "notification " + line.nature + " (code) ; " + core.PreflightReference(reserved.PreflightID)
 	if err != nil {
-		return n.failed(ctx, reserved, err, target, approval, marked)
+		return n.failed(ctx, reserved, err, notesTrace{at: now, target: target, approval: approval, marked: marked})
 	}
-	n.journal(notesJournalKind, target, approval, marked)
+	n.journal(now, notesJournalKind, target, approval, marked)
 	if err := n.native.db.RecordNotes(ctx, reserved.SendID, line.channel.System, receipt.MessageRef,
 		receipt.Status); err != nil {
 		return core.NotesResult{}, err
@@ -160,10 +171,15 @@ func (n notesWriter) write(ctx context.Context, line notesLine) (core.NotesResul
 	return core.NotesResult{OK: true, SendID: reserved.SendID, MessageID: receipt.MessageRef}, nil
 }
 
+// notesTrace is what the write journal says of a line: its instant, its conversation, its origin and its text.
+type notesTrace struct {
+	at, target, approval, marked string
+}
+
 // failed settles a line that did not go through: released and cancelled when nothing left, kept with an uncertain
 // journal line otherwise.
-func (n notesWriter) failed(ctx context.Context, reserved store.NotesReserved, cause error, target, approval,
-	marked string) (core.NotesResult, error) {
+func (n notesWriter) failed(ctx context.Context, reserved store.NotesReserved, cause error,
+	trace notesTrace) (core.NotesResult, error) {
 	tr := n.native.rt.tr
 	var refused notesHTTPFailure
 	if errors.As(cause, &refused) || !core.WriteMayHaveLeft(cause) {
@@ -173,7 +189,7 @@ func (n notesWriter) failed(ctx context.Context, reserved store.NotesReserved, c
 		return core.NotesResult{Reason: tr.T("msg.notification.not_sent", core.StringParam("erreur", cause.Error()))},
 			nil
 	}
-	n.journal(notesJournalUncertainKind, target, approval, marked)
+	n.journal(trace.at, notesJournalUncertainKind, trace.target, trace.approval, trace.marked)
 	return core.NotesResult{SendID: reserved.SendID, Reason: tr.T("msg.notification.uncertain",
 		core.IntParam("envoi", reserved.SendID), core.StringParam("erreur", cause.Error()))}, nil
 }
@@ -195,9 +211,10 @@ func (n notesWriter) connector(system string) (core.ConnectorWrite, string, erro
 	return writer, cmp.Or(read.Capabilities().Label, system), nil
 }
 
-// journal appends one line to the write journal; a journal that cannot be written is a warning.
-func (n notesWriter) journal(kind, target, approval, text string) {
-	if _, warning := appendWriteJournal(n.native, kind, target, approval, text); warning != "" && n.warn != nil {
+// journal appends one line to the write journal, dated at the instant given; a journal that cannot be written is a
+// warning.
+func (n notesWriter) journal(at, kind, target, approval, text string) {
+	if _, warning := appendWriteJournal(n.native, at, kind, target, approval, text); warning != "" && n.warn != nil {
 		n.warn(warning)
 	}
 }
