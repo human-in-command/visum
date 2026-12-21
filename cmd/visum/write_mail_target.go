@@ -209,12 +209,7 @@ func (c nonMailStubConnector) Capabilities() core.ConnectorCapabilities {
 }
 
 func (c nonMailStubConnector) unsupportedErr() error {
-	return &core.ConnectorError{
-		Code: core.CodeExternal,
-		Reason: c.tr.T("msg.registre.capability_missing",
-			core.StringParam("connector", c.provider),
-			core.StringParam("capability", c.tr.T("label.capacite.defaut"))),
-	}
+	return core.CapabilityMissingError(c.provider, "", c.tr)
 }
 
 func (c nonMailStubConnector) Rights(context.Context) (core.ConnectorRights, error) {

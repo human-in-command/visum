@@ -98,7 +98,7 @@ func mailSearchVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 		}
 	}
 	if reads.NoneCapable() && lacking != "" {
-		return mailCapabilityFailure(native, internal, lacking, "label.capacite.chercher_mails",
+		return mailCapabilityFailure(native, internal, lacking, "chercher_mails", //nolint:misspell // capability key
 			wantJSON, stdout, stderr)
 	}
 	if err := reads.Failure(native.rt.tr); err != nil {
@@ -127,13 +127,11 @@ func mailSearchVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 }
 
 // mailCapabilityFailure is the refusal of a connector without the asked ability
-// (`registre.capacite`): an external failure naming the connector and the ability in words.
-func mailCapabilityFailure(native nativeRead, internal, provider, labelKey string, wantJSON bool,
+// (`registre.capacite`): a non-retryable refusal naming the connector and the ability in words.
+func mailCapabilityFailure(native nativeRead, internal, provider, ability string, wantJSON bool,
 	stdout, stderr io.Writer) int {
-	reason := native.rt.tr.T("msg.registre.capability_missing", //nolint:misspell // message key
-		core.StringParam("connector", provider),
-		core.StringParam("capability", native.rt.tr.T(labelKey))) //nolint:misspell // param names
-	return failCode(native, internal, "externe", reason, wantJSON, stdout, stderr) //nolint:misspell // internal error code
+	reason := core.CapabilityMissingReason(provider, ability, native.rt.tr)
+	return failCode(native, internal, core.CodeUnsupportedCapability, reason, wantJSON, stdout, stderr)
 }
 
 // mailSourceOfChannel resolves which connector and account read one channel's mails
@@ -180,7 +178,7 @@ func mailThreadVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	}
 	reader, ok := conn.(core.ConnectorConversations)
 	if !ok {
-		return mailCapabilityFailure(native, internal, choice.Provider, "label.capacite.lire_conversation", //nolint:misspell // label key
+		return mailCapabilityFailure(native, internal, choice.Provider, "lire_conversation", //nolint:misspell // capability key
 			wantJSON, stdout, stderr)
 	}
 	read, err := reader.ReadConversation(ctx, core.ChatQuery{Ref: row.ConversationRef})

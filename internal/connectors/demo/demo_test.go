@@ -159,8 +159,8 @@ func TestDemoRefusalsAndAbilities(t *testing.T) {
 	} {
 		err := check()
 		var ce *core.ConnectorError
-		if !errors.As(err, &ce) || ce.Exit() != core.ExitExternal {
-			t.Fatalf("expected ConnectorError (exit %d), got %v", core.ExitExternal, err)
+		if !errors.As(err, &ce) || ce.Code != core.CodeUnsupportedCapability || ce.Exit() != core.ExitGuardrail {
+			t.Fatalf("expected ConnectorError (%s, exit %d), got %v", core.CodeUnsupportedCapability, core.ExitGuardrail, err)
 		}
 	}
 

@@ -213,9 +213,7 @@ func Ability[T any](connector core.ConnectorRead, key string, tr *core.Translato
 	if connector != nil {
 		name = connector.Capabilities().Source
 	}
-	return none, &core.ConnectorError{Code: core.CodeExternal, Reason: tr.T("msg.registre.capability_missing",
-		core.StringParam("connector", name),
-		core.StringParam("capability", tr.TOr("label.capacite."+key, tr.T("label.capacite.defaut"))))}
+	return none, core.CapabilityMissingError(name, key, tr)
 }
 
 func registryFailure(reason string) error {
