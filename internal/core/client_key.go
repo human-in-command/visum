@@ -99,19 +99,20 @@ func VerifyClientKey(plain, storedHash, revokedAt string) error {
 	return nil
 }
 
-// AuditActor is the actor the write audit (`historique.par`) records: the base actor, tagged with the
-// label and public prefix of the client key that authenticated the call and, through the Visum
-// socket, the uid of the calling process. With neither — the default local open mode — it returns
-// the base actor unchanged. It never holds the key itself or its hash.
-func AuditActor(baseActor, keyLabel, keyPrefix, peerUID string) string {
+// AuditCaller is the caller tag the write audit records in `historique.appelant` (#673), beside the
+// strict actor of `historique.par`: the label and public prefix of the client key that authenticated
+// the call, and the uid of the calling process through the Visum socket. With neither — the default
+// local open mode — it returns the empty string, stored NULL. It never holds the key itself or its
+// hash.
+func AuditCaller(keyLabel, keyPrefix, peerUID string) string {
 	switch {
 	case keyLabel == "" && peerUID == "":
-		return baseActor
+		return ""
 	case keyLabel == "":
-		return fmt.Sprintf("%s [uid:%s]", baseActor, peerUID)
+		return fmt.Sprintf("uid:%s", peerUID)
 	case peerUID == "":
-		return fmt.Sprintf("%s [key:%s/%s]", baseActor, keyLabel, keyPrefix)
+		return fmt.Sprintf("key:%s/%s", keyLabel, keyPrefix)
 	default:
-		return fmt.Sprintf("%s [key:%s/%s uid:%s]", baseActor, keyLabel, keyPrefix, peerUID)
+		return fmt.Sprintf("key:%s/%s uid:%s", keyLabel, keyPrefix, peerUID)
 	}
 }

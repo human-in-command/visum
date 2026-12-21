@@ -64,7 +64,14 @@ type DB struct {
 	db   *sql.DB
 	path string // the file holding the database, "" when it lives in memory
 	now  func() time.Time
+	// caller is what authenticated the call in protected mode (the tag of `core.AuditCaller`): every
+	// journal line carries it in historique.appelant; empty stays NULL.
+	caller string
 }
+
+// SetCaller names what authenticated the calls this depot will journal (client key, socket peer): it
+// lands in historique.appelant, never in historique.par, which stays the strict --as actor.
+func (d *DB) SetCaller(caller string) { d.caller = caller }
 
 // ensure the depot answers the store port of the pure core.
 var _ core.Store = (*DB)(nil)

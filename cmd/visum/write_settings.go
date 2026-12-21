@@ -211,6 +211,5 @@ func runLeafVerb(argv []string, prog0, public string, tokens []string, globals g
 		return code
 	}
 	defer func() { _ = native.db.Close() }()
-	parsed.globals.actor = native.auditTag(parsed.globals.actor)
 	return decl.native(native, &parsed, decl.internal, wantJSON, stdout, stderr)
 }

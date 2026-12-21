@@ -23,9 +23,10 @@ func (d *DB) historizeOnConn(ctx context.Context, c *sql.Conn, table string, lin
 		by = "code"
 	}
 	_, err := c.ExecContext(ctx,
-		"INSERT INTO historique (table_nom, ligne_id, champ, avant, apres, par, parole_id, le) "+
-			"VALUES (?,?,?,?,?,?,?,?)",
-		table, lineID, field, textOrNull(before), textOrNull(after), by, nullInt64(paroleID), d.nowISO())
+		"INSERT INTO historique (table_nom, ligne_id, champ, avant, apres, par, parole_id, le, appelant) "+
+			"VALUES (?,?,?,?,?,?,?,?,?)",
+		table, lineID, field, textOrNull(before), textOrNull(after), by, nullInt64(paroleID), d.nowISO(),
+		nullString(d.caller))
 	if err != nil {
 		return fmt.Errorf("journal the %s.%s change: %w", table, field, err)
 	}

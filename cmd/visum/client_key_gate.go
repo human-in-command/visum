@@ -73,20 +73,13 @@ func enforceClientKeyGate(ctx context.Context, db *store.DB, confFile *core.INIF
 	return &rec, nil
 }
 
-// auditActorOf tags the base actor with what authenticated the call: the label and public prefix of
-// the verified client key, and the socket peer uid the server vouched for. The key and its hash
-// never appear. Pure.
-func auditActorOf(rec *store.ClientKeyRecord, peerUID, baseActor string) string {
+// auditCallerOf is what authenticated the call, for historique.appelant: the label and public
+// prefix of the verified client key, and the socket peer uid the server vouched for. The key and
+// its hash never appear. Pure.
+func auditCallerOf(rec *store.ClientKeyRecord, peerUID string) string {
 	label, prefix := "", ""
 	if rec != nil {
 		label, prefix = rec.Label, rec.Prefix
 	}
-	return core.AuditActor(baseActor, label, prefix, peerUID)
-}
-
-// auditTag is the actor the write audit records for one opened call: the base actor, tagged with the
-// client key that authenticated it and the socket peer the server vouched for. In open mode, with
-// no key and no peer, it is the base actor unchanged.
-func (n nativeRead) auditTag(baseActor string) string {
-	return auditActorOf(n.keyRec, n.peerUID, baseActor)
+	return core.AuditCaller(label, prefix, peerUID)
 }

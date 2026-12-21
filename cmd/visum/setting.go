@@ -177,7 +177,7 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 		}
 		return writeFailure(internal, failure, now, rt.loc, rt.tr, wantJSON, stdout, stderr)
 	}
-	parsed.globals.actor = auditActorOf(keyRec, peerUID, parsed.globals.actor)
+	db.SetCaller(auditCallerOf(keyRec, peerUID))
 
 	confFile := rt.conf
 	if isTrial, _, derr := db.Setting(ctx, "demo"); derr != nil {

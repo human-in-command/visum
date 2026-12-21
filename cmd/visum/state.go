@@ -36,10 +36,6 @@ type nativeRead struct {
 	// gateWarnings gathers the warnings of the approval gate (an approval cited outside the owner's thread): they
 	// open the warnings of the answer, as `ctx.avertir` does in Python.
 	gateWarnings *warnSink
-	// keyRec is the client key that authenticated the call in protected mode, and peerUID the socket peer the
-	// server vouched for; both nil/empty leave the audit actor unchanged (#673).
-	keyRec  *store.ClientKeyRecord
-	peerUID string
 }
 
 // openNativeRead loads the configuration, opens the database (migrating it), switches a trial
@@ -74,13 +70,13 @@ func openNativeRead(prog0, internal string, argv []string, globals globalOpts, w
 		}
 		return nativeRead{}, writeFailure(internal, failure, now, rt.loc, rt.tr, wantJSON, stdout, stderr), false
 	}
+	db.SetCaller(auditCallerOf(keyRec, peerUID))
 	conf, cerr := effectiveConf(ctx, db, rt)
 	if cerr != nil {
 		_ = db.Close()
 		return nativeRead{}, fail(cerr.Error()), false
 	}
-	return nativeRead{rt: rt, db: db, conf: conf, now: now, gateWarnings: &warnSink{},
-		keyRec: keyRec, peerUID: peerUID}, 0, true
+	return nativeRead{rt: rt, db: db, conf: conf, now: now, gateWarnings: &warnSink{}}, 0, true
 }
 
 // effectiveConf is the configuration a call reads: the file's (the demo one for a trial database) with the set values
@@ -255,7 +251,6 @@ func runState(argv []string, req request, prog0 string, stdout, stderr io.Writer
 		return code
 	}
 	defer func() { _ = native.db.Close() }()
-	parsed.globals.actor = native.auditTag(parsed.globals.actor)
 	fail := func(reason string) int {
 		return failUsage(native, "etat", reason, wantJSON, stdout, stderr)
 	}

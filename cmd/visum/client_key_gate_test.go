@@ -53,7 +53,7 @@ func TestServedIdentity(t *testing.T) {
 	}
 }
 
-func TestAuditActorOf(t *testing.T) {
+func TestAuditCallerOf(t *testing.T) {
 	rec := &store.ClientKeyRecord{Label: "laptop-agent", Prefix: "Ab3dEf6h"}
 	cases := []struct {
 		name    string
@@ -61,27 +61,18 @@ func TestAuditActorOf(t *testing.T) {
 		peerUID string
 		want    string
 	}{
-		{"no key, no peer: unchanged, the open-mode default", nil, "", "assistant"},
-		{"a verified key", rec, "", "assistant [key:laptop-agent/Ab3dEf6h]"},
-		{"a socket peer", nil, "1001", "assistant [uid:1001]"},
-		{"both", rec, "1001", "assistant [key:laptop-agent/Ab3dEf6h uid:1001]"},
+		{"no key, no peer: empty, the open-mode default", nil, "", ""},
+		{"a verified key", rec, "", "key:laptop-agent/Ab3dEf6h"},
+		{"a socket peer", nil, "1001", "uid:1001"},
+		{"both", rec, "1001", "key:laptop-agent/Ab3dEf6h uid:1001"},
 	}
 	for _, c := range cases {
-		if got := auditActorOf(c.rec, c.peerUID, "assistant"); got != c.want {
+		if got := auditCallerOf(c.rec, c.peerUID); got != c.want {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
 		}
 	}
-	native := nativeRead{keyRec: rec, peerUID: "1002"}
-	if got := native.auditTag("code"); got != "code [key:laptop-agent/Ab3dEf6h uid:1002]" {
-		t.Errorf("auditTag: got %q", got)
-	}
-	plain := nativeRead{}
-	if got := plain.auditTag("assistant"); got != "assistant" {
-		t.Errorf("an open local call must keep its actor: got %q", got)
-	}
 }
 
-// TestGateRefusalCodes pins the exit path of a gate refusal: the codes the CLI answers with.
 func TestGateRefusalCodes(t *testing.T) {
 	missing := core.VerifyClientKey("", "", "")
 	wrong := core.VerifyClientKey("vk_wrong", "", "")

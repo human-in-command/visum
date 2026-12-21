@@ -469,7 +469,6 @@ func runGroup(argv []string, req request, prog0 string, stdout, stderr io.Writer
 		return code
 	}
 	defer func() { _ = native.db.Close() }()
-	parsed.globals.actor = native.auditTag(parsed.globals.actor)
 	return decl.native(native, &parsed, decl.internal, wantJSON, stdout, stderr)
 }
 
@@ -503,7 +502,6 @@ func runBare(argv []string, req request, prog0 string, stdout, stderr io.Writer,
 		return code
 	}
 	defer func() { _ = native.db.Close() }()
-	parsed.globals.actor = native.auditTag(parsed.globals.actor)
 	return decl.native(native, &parsed, decl.internal, wantJSON, stdout, stderr)
 }
 
