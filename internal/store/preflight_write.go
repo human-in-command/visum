@@ -33,7 +33,6 @@ type PreflightFacts struct {
 	EventID        *int64 // the calendar event an agenda action is about
 	MessageID      *int64 // the message a reply answers
 	TopicID        *int64
-	SendID         *int64
 	Recipients     string // the stored JSON list
 	SeenMessages   string // the stored JSON list of the references already shown, "" when none
 	ToReconfirm    bool
@@ -41,6 +40,7 @@ type PreflightFacts struct {
 	ConfirmedAt    string
 	ConsumedAt     string
 	Attachments    string // the stored images and files, "" when none
+	SendID         *int64 // the send that consumed it, nil while none did
 }
 
 // PreflightFactsOf reads one pre-flight by its reference (`charger`). An unreadable or absent reference is
@@ -66,10 +66,10 @@ func (d *DB) PreflightFactsOf(ctx context.Context, reference string) (PreflightF
 			Mode: rowString(row, "mode"), Context: rowString(row, "contexte"),
 			CreatedAt: rowString(row, "cree_le"), ChannelID: intPtr(row, "canal_id"), SpaceID: intPtr(row, "espace_id"),
 			AccountID: intPtr(row, "compte_id"), EventID: intPtr(row, "evenement_id"), MessageID: intPtr(row, "message_id"),
-			TopicID: intPtr(row, "sujet_id"), SendID: intPtr(row, "envoi_id"), Recipients: rowString(row, "destinataires"),
+			TopicID: intPtr(row, "sujet_id"), Recipients: rowString(row, "destinataires"),
 			SeenMessages: rowString(row, "messages_vus"), TextSeal: rowString(row, "texte_sha256"),
 			ConfirmedAt: rowString(row, "confirme_le"), ConsumedAt: rowString(row, "consomme_le"),
-			Attachments: rowString(row, "pieces_jointes"),
+			Attachments: rowString(row, "pieces_jointes"), SendID: intPtr(row, "envoi_id"),
 		}
 		reconfirm, _ := mapInt(row, "a_reconfirmer")
 		facts.ToReconfirm = reconfirm != 0

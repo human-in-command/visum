@@ -117,7 +117,7 @@ func TestDelegation(t *testing.T) {
 		{"nope", "--json"},
 		{"--json"},
 		{},
-		{"--db", "PATH", "send", "--help"},
+		{"--db", "PATH", "journal", "--help"},
 	} {
 		stdout, stderr, code := call(t, argv...)
 		if code != 42 || stdout != "delegated\n" || stderr != "" {
