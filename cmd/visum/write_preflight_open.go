@@ -1,7 +1,7 @@
 // The native `preflight open` command (ported from `cmd_ouvrir` of `assistant/services_preflight.py`: core opening
 // plus chat, notes, reaction, new-chat/group, mail, and calendar openers). Only calls that must query a connector
 // absent from Go's registry (such as reading group members on an unguarded Microsoft 365 group chat, mail operations
-// on an m365/gmail account, or on-demand calendar rereads on an m365/gmail account) hand over cleanly to Python
+// on an m365 account, or on-demand calendar rereads on an m365/gmail account) hand over cleanly to Python
 // before anything is written.
 package main
 

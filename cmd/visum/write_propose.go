@@ -17,6 +17,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/human-in-command/visum/internal/connectors/gmessages"
+	"github.com/human-in-command/visum/internal/connectors/smsgateway"
+	"github.com/human-in-command/visum/internal/connectors/whatsapp"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -300,8 +303,9 @@ func (r *proposeRun) markOf(mode core.SendMode) string {
 	return ""
 }
 
-// plainTextConnectors are the connectors that send plain text only (`TEXTE_BRUT`).
-var plainTextConnectors = routedConnectors
+// plainTextConnectors are the connectors that send plain text only (`TEXTE_BRUT`); Gmail composes MIME
+// mail, so it never joins them however routed it is.
+var plainTextConnectors = []string{gmessages.Name, smsgateway.Name, whatsapp.Name}
 
 // contentTarget is what the text is checked for: plain text when the connector of the conversation sends plain text,
 // else the rendering of the conversation type.
