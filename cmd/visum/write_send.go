@@ -99,6 +99,9 @@ func (r *sendRun) execute(ctx context.Context) int {
 	if code, done := r.readTarget(ctx); done {
 		return code
 	}
+	if err := r.sealedGate(ctx); err != nil {
+		return r.fail(err)
+	}
 	if code, done := r.chooseSource(ctx); done {
 		return code
 	}

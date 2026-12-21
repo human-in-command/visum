@@ -130,6 +130,9 @@ func (r *mailWriteRun) execute(ctx context.Context) int {
 	if done {
 		return code
 	}
+	if err := r.sealedGate(ctx, plan); err != nil {
+		return r.fail(err)
+	}
 	conn, err := openMailConnector(r.native, plan.provider, plan.accountCfg, plan.isTrial)
 	if err != nil {
 		return r.fail(err)

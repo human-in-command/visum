@@ -80,6 +80,9 @@ func runAgendaWrite(native nativeRead, v *leafValues, internal, op, eventRef str
 	if code, done := call.prepareWrite(); done {
 		return code
 	}
+	if err := call.sealedGate(context.Background(), call.event); err != nil {
+		return call.fail(err)
+	}
 	return call.evaluateAndRespond()
 }
 
@@ -97,6 +100,11 @@ func (c *agendaWriteCall) resolveEvent(eventRef string) (int, bool) {
 		return failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
 	}
 	c.trial = trialVal == "1"
+	if ev != nil { // a stored event is checked before it is read again at the source
+		if err := c.sealedGate(ctx, ev); err != nil {
+			return c.fail(err), true
+		}
+	}
 	if core.NeedsAgendaReread(ev, nowISO(c.native), core.AgendaCollectionDays, core.AgendaReadValidityMinutes, c.native.rt.loc) {
 		var row core.AgendaEvent
 		if ev != nil {
