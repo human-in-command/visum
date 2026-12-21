@@ -174,6 +174,25 @@ func (d *DB) ReactMemberGuard(ctx context.Context, channelID int64) ([]string, e
 	return expected, err
 }
 
+// ReactKnownNoAddressMembers lists the members without an address noted in a conversation, with their account id
+// (`comptes_des_membres`): what a guard written by name designates.
+func (d *DB) ReactKnownNoAddressMembers(ctx context.Context, channelID int64) ([]core.KnownMemberAccount, error) {
+	known := []core.KnownMemberAccount{}
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		rows, inErr := rowMap(ctx, c, "SELECT nom, ref_compte FROM canal_membre WHERE canal_id=? AND mail IS NULL "+
+			"AND ref_compte IS NOT NULL ORDER BY id", channelID)
+		if inErr != nil {
+			return inErr
+		}
+		for _, row := range rows {
+			known = append(known, core.KnownMemberAccount{Name: rowString(row, "nom"),
+				Account: rowString(row, "ref_compte")})
+		}
+		return nil
+	})
+	return known, err
+}
+
 // ReactOwnerIDs lists the owner's people, left out of both sides of a recipient check.
 func (d *DB) ReactOwnerIDs(ctx context.Context) ([]int64, error) {
 	ids := []int64{}

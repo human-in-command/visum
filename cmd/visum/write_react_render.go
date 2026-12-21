@@ -7,7 +7,6 @@ package main
 
 import (
 	"regexp"
-	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -61,11 +60,6 @@ var notesChatRef = regexp.MustCompile(`^[0-9]+:notes$`)
 // notesRef says a channel reference is the owner's notes chat (`N:notes`).
 func notesRef(ref string) bool {
 	return notesChatRef.MatchString(ref)
-}
-
-// nonAddress says an expected member is written by name, not by address.
-func nonAddress(member string) bool {
-	return !strings.Contains(member, "@")
 }
 
 // membersOrNil is the member list, or nil when empty: no confirmed composition reads as none.

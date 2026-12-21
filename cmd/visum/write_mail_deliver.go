@@ -1,6 +1,6 @@
 // The real write of a native `mail create`, `mail reply` or `mail forward`, once every guardrail let it through
 // (ported from the second half of `cmd_mail` and from `_deposer_brouillon` in `assistant/services_mail.py`): the
-// owner's approval recorded, the authorization of the pre-flight, then either a draft (pre-flight consumed, no send
+// authorization of the pre-flight, then either a draft (pre-flight consumed, no send
 // row) or a send: the reservation, the one external write, the release after a failure that proves nothing left or
 // the uncertain journal line after any other, and the completion.
 
@@ -10,6 +10,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"errors"
 	"slices"
 
 	"github.com/human-in-command/visum/internal/connectors"
@@ -41,11 +42,7 @@ func (d *mailDelivery) messageID() *int64 {
 
 // deliver writes the mail: as a draft when asked for one, else as a reserved send.
 func (r *mailWriteRun) deliver(ctx context.Context, d *mailDelivery) int {
-	approval, outcome := r.recordApproval()
-	if outcome != nil {
-		return outcome.code
-	}
-	if err := r.traceApprovals(ctx, d, approval); err != nil {
+	if err := r.traceApprovals(ctx, d); err != nil {
 		return r.fail(err)
 	}
 	var err error
@@ -64,36 +61,23 @@ func (r *mailWriteRun) deliver(ctx context.Context, d *mailDelivery) int {
 	return r.deliverSend(ctx, d)
 }
 
-// recordApproval records the `--approval` of the command (`exiger_ligne`), nil when none was given.
-func (r *mailWriteRun) recordApproval() (*int64, *gateOutcome) {
-	if !r.v.has("parole") {
-		return nil, nil
-	}
-	approval, outcome := requireApproval(r.native, r.v, r.internal, textOptPtr(r.v, "parole"), r.wantJSON,
-		r.stdout, r.stderr)
-	if outcome != nil {
-		return nil, outcome
-	}
-	return &approval.ID, nil
-}
-
 // traceApprovals names the approvals the mail rests on: the one of the answered proposal, then the given one.
-func (r *mailWriteRun) traceApprovals(ctx context.Context, d *mailDelivery, given *int64) error {
+func (r *mailWriteRun) traceApprovals(ctx context.Context, d *mailDelivery) error {
 	var rows []*core.ApprovalRow
 	if d.prop != nil && d.prop.Approval != nil {
 		row := d.prop.Approval.Row()
 		rows = append(rows, &row)
 		d.approvalID = &d.prop.Approval.ID
 	}
-	if given != nil {
-		record, found, err := r.native.db.ApprovalByID(ctx, *given)
+	if r.approvalID != nil {
+		record, found, err := r.native.db.ApprovalByID(ctx, *r.approvalID)
 		if err != nil {
 			return err
 		}
 		if found {
 			row := record.Row()
 			rows = append(rows, &row)
-			d.approvalID = given
+			d.approvalID = r.approvalID
 		}
 	}
 	d.approval = core.TraceApprovals(rows, r.native.rt.tr) + " ; " + core.PreflightReference(d.summary.pf.Sealed.ID)
@@ -124,7 +108,7 @@ func (r *mailWriteRun) mailWriter(d *mailDelivery) (core.ConnectorMailWrite, err
 func (r *mailWriteRun) outgoingMail(d *mailDelivery) (core.MailWrite, error) {
 	s := d.summary
 	mail := core.MailWrite{Operation: r.operation, Recipients: s.recipients.MailRecipients, Subject: s.subject,
-		HTMLBody: s.html, DraftOnly: s.draft}
+		HTMLBody: s.html, DraftOnly: s.draft, Forbidden: mailBlocklist(r.native.conf)}
 	if d.plan.msg != nil {
 		mail.OriginalRef = d.plan.msg.RefMessage
 	}
@@ -209,6 +193,10 @@ func (r *mailWriteRun) mailWriteFailed(ctx context.Context, d *mailDelivery, sen
 	if !core.WriteMayHaveLeft(cause) {
 		if err := r.native.db.ReleaseSend(ctx, sendID, nil); err != nil {
 			return r.failUsage(err.Error())
+		}
+		var mismatch *core.MailMismatch
+		if errors.As(cause, &mismatch) {
+			cause = core.NewRefusals(mismatch.Refusal(r.native.rt.tr))
 		}
 		return r.fail(cause)
 	}

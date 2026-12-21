@@ -76,6 +76,8 @@ type mailWriteRun struct {
 	stdout    io.Writer
 	stderr    io.Writer
 	warnings  []string
+	// approvalID is the `--approval` recorded by a real write, nil before the gate and in a dry run.
+	approvalID *int64
 }
 
 type mailWriteSummary struct {
@@ -322,18 +324,12 @@ func (r *mailWriteRun) assembleGateReq(ctx context.Context, conn core.ConnectorR
 	if err != nil {
 		return core.MailWriteGateRequest{}, nil, err
 	}
-	var blocklist []string
-	if r.native.conf != nil {
-		if raw := r.native.conf.Opt("mail", "jamais_ecrire"); raw != "" { //nolint:misspell // INI key shared with Python
-			blocklist = []string{raw}
-		}
-	}
 	req := core.MailWriteGateRequest{
 		Operation:             r.operation,
 		ChannelMissing:        plan.channel == nil,
 		RecipientErrors:       slices.Clone(calc.Errors),
 		Recipients:            calc.MailRecipients,
-		Blocklist:             blocklist,
+		Blocklist:             mailBlocklist(r.native.conf),
 		FileRefusals:          fileRefusals,
 		HasInlineImages:       len(inlItems) > 0,
 		InlineImagesSupported: conn.Capabilities().InlineMailImages,
@@ -385,7 +381,7 @@ func (r *mailWriteRun) attachApprovalAndProposal(ctx context.Context, req *core.
 			}
 		}
 		if approvalGiven {
-			ev, mailApp, refusals, err := checkMailApprovalReadOnly(ctx, r.native, approvalRef, propID, ownerThread)
+			ev, mailApp, refusals, err := r.checkMailApproval(ctx, approvalRef, propID, ownerThread, req.DryRun)
 			if err != nil {
 				return err
 			}
@@ -395,7 +391,7 @@ func (r *mailWriteRun) attachApprovalAndProposal(ctx context.Context, req *core.
 	}
 	if approvalGiven {
 		req.ApprovalGiven = true
-		ev, mailApp, refusals, err := checkMailApprovalReadOnly(ctx, r.native, approvalRef, nil, ownerThread)
+		ev, mailApp, refusals, err := r.checkMailApproval(ctx, approvalRef, nil, ownerThread, req.DryRun)
 		if err != nil {
 			return err
 		}

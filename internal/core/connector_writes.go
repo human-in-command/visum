@@ -56,7 +56,8 @@ type MailWrite struct {
 	HTMLBody      string
 	Files         []OutgoingFile
 	OriginalFiles []SourceFile
-	DraftOnly     bool // leave the checked draft, send nothing
+	DraftOnly     bool     // leave the checked draft, send nothing
+	Forbidden     []string // the owner's blocklist, checked again by the port
 }
 
 // WriteReceipt is the proof of a write. MessageRef is "" when the provider gives none.

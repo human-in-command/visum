@@ -104,6 +104,10 @@ func (c *Connector) WriteMail(ctx context.Context, authorization core.WriteAutho
 	if mail.Recipients, err = c.declaredRecipients(mail.Recipients); err != nil {
 		return core.MailReceipt{}, err
 	}
+	if forbidden := core.ForbiddenRecipients(mail.Recipients, mail.Forbidden); len(forbidden) > 0 {
+		return core.MailReceipt{}, c.refusal("msg.connecteurs.blacklisted_recipient",
+			core.StringParam("addresses", strings.Join(forbidden, ", ")))
+	}
 	if err := c.checkFileSizes(mail.Files); err != nil {
 		return core.MailReceipt{}, err
 	}
@@ -243,7 +247,8 @@ func (d *mailDraft) verify(ctx context.Context) (core.MailContent, error) {
 	actual := core.MailRecipients{To: addressesOf(draft.To), Cc: addressesOf(draft.Cc), Bcc: addressesOf(draft.Bcc)}
 	if gaps := core.CompareMailRecipients(d.mail.Recipients, actual); len(gaps) > 0 {
 		told := core.DescribeRecipientGap(d.mail.Recipients, actual, tr)
-		return core.MailContent{}, d.differs(ctx, "msg.m365_connecteur.draft_recipients_differ", []string{told}) //nolint:misspell // catalogue key shared with Python
+		differs := d.differs(ctx, "msg.m365_connecteur.draft_recipients_differ", []string{told}) //nolint:misspell // catalogue key shared with Python
+		return core.MailContent{}, core.RecipientsMismatch(differs, d.mail.Recipients, actual)
 	}
 	announced, images, attached, inline := []core.MailFile{}, []core.MailFile{}, []core.MailFile{}, []core.MailFile{}
 	for _, file := range d.mail.Files {
@@ -272,7 +277,8 @@ func (d *mailDraft) verify(ctx context.Context) (core.MailContent, error) {
 	}
 	gaps := append(core.CompareDraftAttachments(announced, attached, tr), core.CompareDraftImages(images, inline, tr)...)
 	if len(gaps) > 0 {
-		return core.MailContent{}, d.differs(ctx, "msg.m365_connecteur.draft_attachments_differ", gaps) //nolint:misspell // catalogue key shared with Python
+		differs := d.differs(ctx, "msg.m365_connecteur.draft_attachments_differ", gaps) //nolint:misspell // catalogue key shared with Python
+		return core.MailContent{}, core.AttachmentsMismatch(differs)
 	}
 	return core.MailContent{Operation: d.mail.Operation, Subject: draft.Subject, Recipients: actual, Files: attached}, nil
 }

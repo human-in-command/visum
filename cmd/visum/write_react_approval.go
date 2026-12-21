@@ -2,7 +2,8 @@
 // `cmd_reagir` calls it): a declared approval is weighed as given, one of the notes chat is checked in the database.
 // A refusal of the gate does not stop the command: it answers the refusals to accumulate, exactly as Python adds the
 // refusals of `exiger_ligne`. Outside a dry run the approval is recorded, as Python records it before the guards are
-// weighed; in a dry run nothing is written. A bridge reference is Python's: its verification reads the control bridge.
+// weighed; in a dry run nothing is written. A bridge reference is verified through the control bridge, read-only in
+// a dry run.
 
 //nolint:misspell // the internal keys and stored values are French, byte for byte
 package main
@@ -13,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/store"
 )
 
 // reactApprovalGate runs the owner's approval gate on a given `--approval` (nil when it never stood): it answers the
@@ -29,13 +31,13 @@ func (r *reactRun) reactApprovalGate(ctx context.Context) (*core.ApprovalEvidenc
 		gateRefusals, code, done := r.gateFailure(err)
 		return nil, gateRefusals, code, done
 	}
-	switch plan.Step { //nolint:exhaustive // the default hands the bridge step to Python
+	switch plan.Step { //nolint:exhaustive // every step of the plan is weighed below
 	case core.ApprovalDeclare:
 		return r.declaredApproval(ctx, plan)
 	case core.ApprovalCheckNotes:
 		return r.notesApproval(ctx, plan)
 	default:
-		return nil, nil, handToPython(r.native, r.v, r.stdout, r.stderr), true
+		return r.bridgeApprovalGate(ctx, plan)
 	}
 }
 
@@ -80,6 +82,29 @@ func (r *reactRun) notesApproval(ctx context.Context, plan core.ApprovalPlan) (*
 	r.approvalID = &id
 	evidence := core.ApprovalEvidence{Present: true, CheckStatus: core.ApprovalStatusVerified,
 		Source: core.ApprovalSourceNotes}
+	return &evidence, nil, 0, false
+}
+
+// bridgeApprovalGate weighs an approval verified through the control bridge (`controler`): read through the bridge
+// without recording in a dry run, checked and recorded for a real reaction. A refusal of the check accumulates like
+// any gate refusal; the row of a refused bridge answer stays stored, as Python stores it before refusing.
+func (r *reactRun) bridgeApprovalGate(ctx context.Context, plan core.ApprovalPlan) (*core.ApprovalEvidence, []core.Refusal, int, bool) {
+	var record store.ApprovalRecord
+	var err error
+	if r.v.flag("simuler") {
+		record, err = checkBridgeApprovalDryRun(ctx, r.native, plan.Thread, plan.Message)
+	} else {
+		record, err = bridgeApproval(r.native, plan.Thread, plan.Message)
+	}
+	if err != nil {
+		gateRefusals, code, done := r.gateFailure(err)
+		return nil, gateRefusals, code, done
+	}
+	evidence := core.ApprovalEvidence{Present: true, CheckStatus: record.CheckStatus, Source: record.Source}
+	if !r.v.flag("simuler") {
+		id := record.ID
+		r.approvalID = &id
+	}
 	return &evidence, nil, 0, false
 }
 

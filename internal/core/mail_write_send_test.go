@@ -80,3 +80,47 @@ func TestMailAnswers(t *testing.T) {
 		t.Fatalf("draft keys %v, want %v", got, want)
 	}
 }
+
+func TestMailMismatch(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	base := &ConnectorError{Code: CodeExternal, Reason: "differs", Gaps: []string{"a.txt missing"}}
+	declared := MailRecipients{To: []string{"a@example.test"}}
+	reread := MailRecipients{To: []string{"b@example.test"}}
+	err := RecipientsMismatch(base, declared, reread)
+	var mismatch *MailMismatch
+	var failure *ConnectorError
+	if !errors.As(err, &mismatch) || !errors.As(err, &failure) || WriteMayHaveLeft(err) {
+		t.Fatalf("a certain connector failure: %v", err)
+	}
+	refusal := mismatch.Refusal(tr)
+	keys := func(r Refusal) []string {
+		out := []string{}
+		for _, d := range r.Details {
+			out = append(out, d.Key)
+		}
+		return out
+	}
+	if refusal.Code != "destinataires_ecart" || !reflect.DeepEqual(keys(refusal),
+		[]string{"declares", "brouillon_relu", "ecarts", "brouillon_supprime"}) {
+		t.Errorf("recipients: %s %v", refusal.Code, keys(refusal))
+	}
+	if last := refusal.Details[3].Value; last.Kind != ValueNull {
+		t.Errorf("no draft, no deletion: %v", last.Kind)
+	}
+	base.Leftover = ConnectorLeftover{DraftRef: "d1", DraftDeleted: true}
+	if !errors.As(AttachmentsMismatch(base), &mismatch) {
+		t.Fatal("attachments")
+	}
+	refusal = mismatch.Refusal(tr)
+	if refusal.Code != "pieces_ecart" || !reflect.DeepEqual(keys(refusal), []string{"ecarts", "brouillon_supprime"}) {
+		t.Errorf("attachments: %s %v", refusal.Code, keys(refusal))
+	}
+}
+
+func TestForbiddenRecipients(t *testing.T) {
+	got := ForbiddenRecipients(MailRecipients{To: []string{"a@example.test"}, Cc: []string{"b@ok.test"}},
+		[]string{"example.test; other.test"})
+	if !reflect.DeepEqual(got, []string{"a@example.test"}) {
+		t.Errorf("forbidden %v", got)
+	}
+}
