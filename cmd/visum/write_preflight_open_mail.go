@@ -146,12 +146,10 @@ func planMailOpenForCreate(native nativeRead, v *leafValues, mailOp string, isTr
 			prov = cmp.Or(reqAcc, reqConn)
 		}
 	case reqSpace != "":
-		filt := core.FilterAccounts(spaces.Accounts, bySlug, core.AccountFilter{Space: reqSpace}, true)
+		filter := core.AccountFilter{Space: reqSpace}
+		filt := core.FilterAccounts(spaces.Accounts, bySlug, filter, true)
 		if len(filt) == 0 {
-			return mailOpenPlan{}, &core.AppError{
-				Code:   "introuvable", //nolint:misspell // internal error code
-				Reason: tr.T("msg.connecteurs.no_active_account_matches"),
-			}
+			return mailOpenPlan{}, core.NoActiveAccountError(spaces, filter, tr)
 		}
 		c := filt[0]
 		prov, accCfg = c.Provider, &c

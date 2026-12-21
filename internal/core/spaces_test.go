@@ -193,3 +193,58 @@ func TestCollectionWindow(t *testing.T) {
 		t.Error("an unreadable hour is refused")
 	}
 }
+
+func TestResolveSpaceRef(t *testing.T) {
+	spaces := []SpaceRecord{
+		{ID: 1, Slug: "pro", Name: "Work", Category: "pro", Active: true},
+		{ID: 2, Slug: "perso", Name: "Personal", Category: "perso", Active: true},
+		{ID: 3, Slug: "dup-a", Name: "Shared", Category: "autre", Active: true},
+		{ID: 4, Slug: "dup-b", Name: "Shared", Category: "autre", Active: true},
+		{ID: 5, Slug: "work", Name: "Cabinet", Category: "pro", Active: true},
+		{ID: 6, Slug: "42", Name: "Numeric Slug", Category: "pro", Active: false},
+	}
+	cases := []struct {
+		name    string
+		ref     string
+		wantIDs []int64
+	}{
+		{"numeric id", "1", []int64{1}},
+		{"exact slug", "perso", []int64{2}},
+		{"case-insensitive slug", "PRO", []int64{1}},
+		{"case-insensitive name", "personal", []int64{2}},
+		{"slug wins over another space name", "work", []int64{5}},
+		{"ambiguous name", "shared", []int64{3, 4}},
+		{"numeric slug fallback when no id matches", "42", []int64{6}},
+		{"unknown ref", "unknown", nil},
+		{"blank ref", "   ", nil},
+	}
+	for _, c := range cases {
+		got := ResolveSpaceRef(spaces, c.ref)
+		if len(got) != len(c.wantIDs) {
+			t.Errorf("%s (%q): got %+v, want ids %v", c.name, c.ref, got, c.wantIDs)
+			continue
+		}
+		for i, wantID := range c.wantIDs {
+			if got[i].ID != wantID {
+				t.Errorf("%s (%q): got[%d].ID = %d, want %d", c.name, c.ref, i, got[i].ID, wantID)
+			}
+		}
+	}
+}
+
+func TestHasActiveSpace(t *testing.T) {
+	spaces := []Espace{
+		{Slug: "pro", Name: "Work", Category: "pro", Active: true},
+		{Slug: "old", Name: "Paused", Category: "pro", Active: false},
+	}
+	for _, ref := range []string{"pro", "PRO", "work", "Work"} {
+		if !HasActiveSpace(spaces, ref) {
+			t.Errorf("HasActiveSpace(%q) = false, want true", ref)
+		}
+	}
+	for _, ref := range []string{"old", "Paused", "unknown", "  ", ""} {
+		if HasActiveSpace(spaces, ref) {
+			t.Errorf("HasActiveSpace(%q) = true, want false", ref)
+		}
+	}
+}

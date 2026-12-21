@@ -348,3 +348,82 @@ func FilterAccounts(accounts []Compte, spacesBySlug map[string]Espace, filter Ac
 	}
 	return out
 }
+
+// SpaceRecord is one stored space row for pure reference resolution.
+type SpaceRecord struct {
+	ID       int64
+	Slug     string
+	Name     string
+	Category string
+	Active   bool
+}
+
+// IsAllDigits reports whether text is a non-empty run of ASCII digits.
+func IsAllDigits(text string) bool {
+	if text == "" {
+		return false
+	}
+	for i := 0; i < len(text); i++ {
+		if text[i] < '0' || text[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// ResolveSpaceRef resolves a space reference (numeric id, slug, or name) against stored space records.
+// Numeric ids match first; otherwise exact slug, case-insensitive slug, then case-insensitive name.
+func ResolveSpaceRef(spaces []SpaceRecord, ref string) []SpaceRecord {
+	trimmed := strings.TrimSpace(ref)
+	if trimmed == "" {
+		return nil
+	}
+	if IsAllDigits(trimmed) {
+		if id, err := strconv.ParseInt(trimmed, 10, 64); err == nil {
+			for _, s := range spaces {
+				if s.ID == id {
+					return []SpaceRecord{s}
+				}
+			}
+		}
+	}
+	var exact, foldSlug, foldName []SpaceRecord
+	for _, s := range spaces {
+		if s.Slug == trimmed {
+			exact = append(exact, s)
+		}
+		if strings.EqualFold(s.Slug, trimmed) {
+			foldSlug = append(foldSlug, s)
+		}
+		if strings.EqualFold(s.Name, trimmed) {
+			foldName = append(foldName, s)
+		}
+	}
+	switch {
+	case len(exact) > 0:
+		return exact
+	case len(foldSlug) > 0:
+		return foldSlug
+	case len(foldName) > 0:
+		return foldName
+	default:
+		return nil
+	}
+}
+
+// HasActiveSpace reports whether any active configured space matches ref by slug or name (case-insensitive).
+func HasActiveSpace(spaces []Espace, ref string) bool {
+	trimmed := strings.TrimSpace(ref)
+	if trimmed == "" {
+		return false
+	}
+	for _, s := range spaces {
+		if !s.Active {
+			continue
+		}
+		if strings.EqualFold(s.Slug, trimmed) || strings.EqualFold(s.Name, trimmed) {
+			return true
+		}
+	}
+	return false
+}

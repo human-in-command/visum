@@ -9,7 +9,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -80,29 +79,33 @@ func (d *DB) RuleAttachView(ctx context.Context, id int64, loc *time.Location) (
 	return out, err
 }
 
-// ResolveRuleSpace resolves a space reference (`cible` on `espace`): numeric id, else exact slug.
+// ResolveRuleSpace resolves a space reference (`cible` on `espace`): numeric id, slug, or name
+// (matching the source-read filters via core.ResolveSpaceRef).
 func (d *DB) ResolveRuleSpace(ctx context.Context, ref string) (int64, error) {
 	var id int64
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		var rows []map[string]any
-		var err error
-		if isDigits(ref) {
-			n, perr := strconv.ParseInt(ref, 10, 64)
-			if perr != nil {
-				return perr
-			}
-			rows, err = rowMap(ctx, c, "SELECT * FROM espace WHERE id=?", n)
-		} else {
-			rows, err = rowMap(ctx, c, "SELECT * FROM espace WHERE slug=?", ref)
-		}
+		rows, err := rowMap(ctx, c, "SELECT id, slug, nom, categorie, actif FROM espace ORDER BY id")
 		if err != nil {
 			return err
 		}
-		candidates := make([]governanceEntity, 0, len(rows))
+		records := make([]core.SpaceRecord, 0, len(rows))
 		for _, row := range rows {
-			candidates = append(candidates, governanceEntity{
-				ID: mustInt(row, "id"), Name: entityName(row, "nom", "titre", "slug", "libelle"),
+			records = append(records, core.SpaceRecord{
+				ID:       mustInt(row, "id"),
+				Slug:     rowString(row, "slug"),
+				Name:     rowString(row, "nom"),
+				Category: rowString(row, "categorie"),
+				Active:   mustInt(row, "actif") != 0,
 			})
+		}
+		matched := core.ResolveSpaceRef(records, ref)
+		candidates := make([]governanceEntity, 0, len(matched))
+		for _, space := range matched {
+			label := space.Name
+			if label == "" {
+				label = space.Slug
+			}
+			candidates = append(candidates, governanceEntity{ID: space.ID, Name: label})
 		}
 		picked, err := uniqueGovernanceEntity("espace", candidates, ref)
 		if err != nil {
