@@ -16,6 +16,15 @@ _SEND_CONSUMED_SEED = (
     "texte_sha256, consomme_le) VALUES (900, '2030-01-01T00:00:00Z', 'message', 2, '[]', '', 'non', 42, 'consomme', "
     "'0000000000000000000000000000000000000000000000000000000000000000', '2026-10-01T00:00:00Z')",
 )
+# A pre-flight confirmed for "Hi Daniel" on channel 2, written to Daniel: seeded, because a confirmation run as setup
+# would already show (and note) the later message `demo_moved` adds in another conversation.
+_SEND_CONFIRMED_SEED = (
+    "INSERT INTO preflight (id, expire_le, action, canal_id, destinataires, sujet_texte, engagement, etat, "
+    "texte_sha256, confirme_le) "
+    "SELECT 901, '2099-01-01T00:00:00Z', 'message', 2, json_array(json_object('personne_id', id, 'nom', nom)), '', "
+    "'non', 'confirme', '5ed325f66a16d7a364cc14c7caa6ccdc99af5fd2bd899b8ec55c98bd43d5460e', '2026-10-01T00:00:00Z' "
+    "FROM personne WHERE nom='Daniel Okafor'",
+)
 SCENARIOS = (
     _write("send-message-missing-demo", ("send", "--message", "99999", "--text", "Hi"), "demo", 5,
            "native Go (#473): an unknown message is message_not_found"),
@@ -44,4 +53,11 @@ SCENARIOS = (
     _write("send-preflight-consumed-demo", ("send", "--message", "42", "--text", "Hi Daniel", "--preflight", "PF-900"),
            "demo", 3, "native Go (#473): a pre-flight already used by another send is refused",
            seed=_SEND_CONSUMED_SEED),
+    _write("send-dry-run-moved-demo_moved",
+           ("send", "--message", "42", "--text", "Hi Daniel", "--preflight", "PF-901", "--dry-run"), "demo_moved", 0,
+           "native Go (#473): a later message of Daniel in another conversation is reported under "
+           "discussion_a_bouge, and nothing is noted on a dry run", seed=_SEND_CONFIRMED_SEED),
+    _write("send-dry-run-mark-ninja-demo",
+           ("send", "--message", "42", "--text", "Hi Daniel", "--mark", "ninja", "--dry-run"), "demo", 0,
+           "native Go (#473): a switch to ninja without --approval is reported as approval_missing, prefixed"),
 )

@@ -135,9 +135,10 @@ func (r *sendRun) ownerReplies(ctx context.Context, read []core.RereadMessage, a
 }
 
 // localSendActivity reads the other conversations in the local database (`relire_activite_locale`), with the
-// freshness of the collection. Active is false for the conversations it never covers.
+// freshness of the collection. Active is false for a calendar pre-flight and the conversations it never covers.
 func (r *sendRun) localSendActivity(ctx context.Context, shown []string) ([]core.ActivityCandidate, bool, error) {
-	if slices.Contains(core.ActivityExcludedChannelTypes, r.source.Channel.Type) {
+	if r.declared.Action == core.PreflightActionAgenda ||
+		slices.Contains(core.ActivityExcludedChannelTypes, r.source.Channel.Type) {
 		return nil, false, nil
 	}
 	tr := r.native.rt.tr

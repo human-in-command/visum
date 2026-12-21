@@ -133,7 +133,7 @@ func (r *sendRun) readTarget(ctx context.Context) (int, bool) {
 		}
 		return r.failUsage(tr.T("msg.services_envoi.send_exactly_one", id)), true
 	}
-	if r.v.has("fichier") {
+	if r.v.text("fichier") != "" {
 		return r.failUsage(tr.T("msg.services_envoi.file_only_with_person")), true
 	}
 	if hasProposal {
