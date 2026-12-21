@@ -30,6 +30,7 @@ Observed in production and already handled in `internal/connectors/m365/`. Keep 
 - Emails are collected from `/me/messages` (all folders), not just `/mailFolders/inbox`, so rules/folders do not hide notifications. Drafts, junk and deleted items are left out, with all their subfolders (read through `childFolders`). Each pass reads back to a known email or to the date already covered; beyond ten pages it warns and resumes from there on the next pass.
 - **A mail taken out of junk keeps its old `receivedDateTime` and gets a new `id`**, so reading by date never sees it. Each pass lists the junk folders, remembers their mails (500 at most), and looks up by `internetMessageId` those that are gone.
 - **An owner reply is only recognized in Sent Items** (`parentFolderId`): the sender address alone can be a draft or spoofed. A received copy of a mail that is also in Sent Items counts too.
+- **`$search` on `/me/messages` cannot be combined with `$filter` or `$orderby`** (Graph returns `400`). Live mail search (`visum mail search`) quotes the query in `$search="…"` with `\` and `"` escaped, selects `bodyPreview` instead of `body`, filters out drafts, junk, and deleted items via folder IDs, and falls back to `/me/messages?$orderby=receivedDateTime desc` (`$top` 1..100, default 20) when the query is blank.
 - Calendar requests send `Prefer: outlook.timezone="UTC"`: Graph returns timestamps without an explicit offset, in UTC.
 - Meeting responses made directly in Outlook appear on the next collection pass.
 

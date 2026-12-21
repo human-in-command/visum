@@ -16,7 +16,7 @@ Visum isolates every external messaging, mail, and calendar provider behind a mo
 
 | Name | Package | Scope | Notes & docs |
 |---|---|---|---|
-| `m365` | `internal/connectors/m365/` | Teams 1:1/group chats, notes chat (`48:notes`), read-only team channels, Outlook mail, Calendar | Default provider; device-code OAuth; see [docs/reference/GRAPH_GOTCHAS.md](../docs/reference/GRAPH_GOTCHAS.md) |
+| `m365` | `internal/connectors/m365/` | Teams 1:1/group chats, notes chat (`48:notes`), read-only team channels, Outlook mail (collect, read, search, write), Calendar | Default provider; device-code OAuth; see [docs/reference/GRAPH_GOTCHAS.md](../docs/reference/GRAPH_GOTCHAS.md) |
 | `gmail` | `internal/connectors/gmail/` | Gmail mail and Google Calendar (primary + shared) | OAuth PKCE; draft-first by default (`envoi_mode = brouillon`); see [docs/guides/GMAIL_CONNECTOR.md](../docs/guides/GMAIL_CONNECTOR.md) |
 | `imap` | `internal/connectors/imap/` | Any RFC-5322 mailbox over IMAP / SMTP | **Not tested on a real mailbox yet**; draft-first by default (`APPEND \Draft`); see [docs/guides/IMAP_CONNECTOR.md](../docs/guides/IMAP_CONNECTOR.md) |
 | `sms_gateway` | `internal/connectors/smsgateway/` | Self-hosted SMS gateway | SMS/MMS chats (plain text, references `sms:`); see [docs/guides/SMS_CONNECTOR.md](../docs/guides/SMS_CONNECTOR.md) |

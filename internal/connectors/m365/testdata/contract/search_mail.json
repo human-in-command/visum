@@ -1,0 +1,59 @@
+[
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me/messages?$search=%22invoice%22&$top=20&$select=id,receivedDateTime,sentDateTime,subject,from,toRecipients,ccRecipients,bodyPreview,hasAttachments,conversationId,internetMessageId,isRead,inferenceClassification,isDraft,parentFolderId",
+    "status": 200,
+    "json": {
+      "value": [
+        {
+          "id": "mail-1=",
+          "receivedDateTime": "2026-01-14T08:01:02Z",
+          "sentDateTime": "2026-01-14T08:01:00Z",
+          "subject": "Invoice",
+          "from": {"emailAddress": {"name": "Alex Sample", "address": "Alex@Example.com"}},
+          "toRecipients": [{"emailAddress": {"name": "Camille Demo", "address": "camille.demo@example.com"}}],
+          "ccRecipients": [],
+          "bodyPreview": "Please find the invoice attached.",
+          "hasAttachments": true,
+          "conversationId": "conversation-1",
+          "internetMessageId": "<invoice@example.com>",
+          "isRead": true,
+          "inferenceClassification": "focused",
+          "isDraft": false,
+          "parentFolderId": "inbox"
+        },
+        {
+          "id": "draft-1",
+          "receivedDateTime": "2026-01-14T07:00:00Z",
+          "subject": "Invoice draft",
+          "isDraft": true,
+          "parentFolderId": "drafts"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me/mailFolders/sentitems?$select=id,childFolderCount",
+    "status": 200,
+    "json": {"id": "sent", "childFolderCount": 0}
+  },
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me/mailFolders/junkemail?$select=id,childFolderCount",
+    "status": 200,
+    "json": {"id": "junk", "childFolderCount": 0}
+  },
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me/mailFolders/deleteditems?$select=id,childFolderCount",
+    "status": 200,
+    "json": {"id": "trash", "childFolderCount": 0}
+  },
+  {
+    "method": "GET",
+    "url": "https://graph.microsoft.com/v1.0/me?$select=id,displayName,mail,userPrincipalName",
+    "status": 200,
+    "json": {"id": "owner-account-1", "displayName": "Camille Demo", "mail": "camille.demo@example.com", "userPrincipalName": "camille.demo@example.com"}
+  }
+]

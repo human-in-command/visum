@@ -45,6 +45,7 @@ avertissement de `visum state` sans s'inquiéter à tort. Source : la docstring 
   qui ont disparu.
 - **Une réponse du titulaire ne se reconnaît que dans les éléments envoyés** (`parentFolderId`) : l'adresse seule peut être celle
   d'un brouillon, ou usurpée. L'exemplaire reçu d'un mail présent dans Envoyés compte aussi.
+- **`$search` sur `/me/messages` ne se combine jamais avec `$filter` ni `$orderby`** (Graph répond `400`). La recherche à la source (`visum mail search`) place la requête dans `$search="…"` en échappant `\` et `"`, ne demande que `bodyPreview` (sans `body`), écarte brouillons, indésirables et corbeille par dossier, et bascule sur `/me/messages?$orderby=receivedDateTime desc` (`$top` de 1 à 100, 20 par défaut) quand la requête est vide.
 - Agenda demandé avec `Prefer: outlook.timezone="UTC"` : Graph rend des heures **sans fuseau** mais en UTC.
 - Une réponse à une invitation donnée dans Outlook n'est vue qu'à la collecte suivante.
 
