@@ -69,7 +69,7 @@ func Open(env connectors.Environment) (core.ConnectorRead, error) {
 
 // Register adds the WhatsApp connector to registry under Name.
 func Register(registry *connectors.Registry, tr *core.Translator) error {
-	return registry.Register(Name, Open, tr)
+	return registry.RegisterWithCapabilities(Name, Open, (&Connector{}).Capabilities(), tr)
 }
 
 // Capabilities declares what the WhatsApp adapter supports.

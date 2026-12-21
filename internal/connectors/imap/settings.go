@@ -96,7 +96,7 @@ func defaultDialer(ctx context.Context, network, address string) (net.Conn, erro
 
 // Register adds the IMAP/SMTP adapter to a connector registry.
 func Register(registry *connectors.Registry, tr *core.Translator) error {
-	return registry.Register(Name, Open, tr)
+	return registry.RegisterWithCapabilities(Name, Open, (&Adapter{}).Capabilities(), tr)
 }
 
 // Open constructs an IMAP/SMTP connector in the given environment without dialing the network.

@@ -53,8 +53,21 @@ func (r *preflightOpenRun) buildAndPersist(ctx context.Context, topic *store.Pre
 	if len(refusals) > 0 && !agreementExpected {
 		return r.fail(core.NewRefusals(refusals...))
 	}
-	bundle, err := r.native.db.PreflightContextData(ctx, *r.channel, people, pids, topicID, r.msg, r.action,
-		isMail, r.mailLines, now, freshnessThreshold(r.native.conf), r.native.rt.loc, tr)
+	bundle, err := r.native.db.PreflightContextData(ctx, store.PreflightContextInput{
+		Channel:        *r.channel,
+		People:         people,
+		PersonIDs:      pids,
+		TopicID:        topicID,
+		Message:        r.msg,
+		Action:         r.action,
+		IsMail:         isMail,
+		MailRecipients: r.mailLines,
+		Now:            now,
+		FreshnessMin:   freshnessThreshold(r.native.conf),
+		SupportsChats:  connectorSupportsChats(tr),
+		Location:       r.native.rt.loc,
+		Translator:     tr,
+	})
 	if err != nil {
 		return r.failStore(err)
 	}

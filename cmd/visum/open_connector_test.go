@@ -44,6 +44,31 @@ func TestTrialRegistryRefusesRealConnectors(t *testing.T) {
 	}
 }
 
+func TestConnectorSupportsChatsPredicate(t *testing.T) {
+	tr, err := core.NewTranslator("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	supportsChats := connectorSupportsChats(tr)
+	if supportsChats == nil {
+		t.Fatal("connectorSupportsChats must return a non-nil predicate")
+	}
+	for provider, want := range map[string]bool{
+		"gmail":         false,
+		imap.Name:       false,
+		m365.Name:       true,
+		"whatsapp":      true,
+		"gmessages":     true,
+		smsgateway.Name: true,
+		"demo":          true,
+		"unknown":       true,
+	} {
+		if got := supportsChats(provider); got != want {
+			t.Errorf("connectorSupportsChats(%q) = %v, want %v", provider, got, want)
+		}
+	}
+}
+
 func TestOpenConnectorRefusesMissingParts(t *testing.T) {
 	registry := testRegistry(t, false)
 	if _, err := openConnector(nil, registry, "demo", nil, connectors.Environment{}); err == nil {

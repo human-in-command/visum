@@ -53,16 +53,33 @@ type Factory func(Environment) (core.ConnectorRead, error)
 
 // Registry holds the known connectors.
 type Registry struct {
-	mu        sync.RWMutex
-	factories map[string]Factory
-	only      string // when set, the only connector that can be opened
+	mu           sync.RWMutex
+	factories    map[string]Factory
+	capabilities map[string]core.ConnectorCapabilities
+	only         string // when set, the only connector that can be opened
 }
 
 // NewRegistry is an empty registry.
-func NewRegistry() *Registry { return &Registry{factories: map[string]Factory{}} }
+func NewRegistry() *Registry {
+	return &Registry{
+		factories:    map[string]Factory{},
+		capabilities: map[string]core.ConnectorCapabilities{},
+	}
+}
 
 // Register adds a connector under its stored name. A name is taken once: a second adapter never hides the first.
 func (r *Registry) Register(name string, factory Factory, tr *core.Translator) error {
+	return r.register(name, factory, nil, tr)
+}
+
+// RegisterWithCapabilities adds a connector together with its declared capabilities so callers can inspect them
+// (for example, chat support) without opening an account vault.
+func (r *Registry) RegisterWithCapabilities(name string, factory Factory, caps core.ConnectorCapabilities,
+	tr *core.Translator) error {
+	return r.register(name, factory, &caps, tr)
+}
+
+func (r *Registry) register(name string, factory Factory, caps *core.ConnectorCapabilities, tr *core.Translator) error {
 	name = strings.TrimSpace(name)
 	if name == "" || factory == nil {
 		return registryFailure(tr.T("msg.registre.connector_without_name"))
@@ -73,7 +90,25 @@ func (r *Registry) Register(name string, factory Factory, tr *core.Translator) e
 		return registryFailure("connector “" + name + "” is registered twice")
 	}
 	r.factories[name] = factory
+	if caps != nil {
+		r.capabilities[name] = *caps
+	}
 	return nil
+}
+
+// SupportsChats reports whether a registered provider declares chat support. Providers without recorded
+// capabilities or not registered here default to true so unknown sources are never silently dropped.
+func (r *Registry) SupportsChats(provider string) bool {
+	if r == nil {
+		return true
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	caps, ok := r.capabilities[strings.TrimSpace(provider)]
+	if !ok {
+		return true
+	}
+	return caps.Chats
 }
 
 // Names is the known connectors, sorted.

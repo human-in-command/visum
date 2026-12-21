@@ -45,7 +45,7 @@ func (c *Connector) MarshalText() ([]byte, error) { return []byte(c.String()), n
 
 // Register adds the connector to registry under Name.
 func Register(registry *connectors.Registry, tr *core.Translator) error {
-	return registry.Register(Name, Open, tr)
+	return registry.RegisterWithCapabilities(Name, Open, (&Connector{}).Capabilities(), tr)
 }
 
 // Open opens the connector in an environment, without a call.

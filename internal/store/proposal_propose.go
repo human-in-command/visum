@@ -372,14 +372,15 @@ func (d *DB) ProposeWrite(ctx context.Context, in ProposeWriteInput) (int64, err
 
 // ProposeShownInput is what the answer of a proposal shows after the write.
 type ProposeShownInput struct {
-	Target       ProposeTarget
-	PersonIDs    []int64 // the contacts of the conversation, the owner left out
-	ProposalID   int64
-	Text         string
-	Now          string
-	Location     *time.Location
-	FreshnessMin int
-	Translator   *core.Translator
+	Target        ProposeTarget
+	PersonIDs     []int64 // the contacts of the conversation, the owner left out
+	ProposalID    int64
+	Text          string
+	Now           string
+	Location      *time.Location
+	FreshnessMin  int
+	SupportsChats func(provider string) bool
+	Translator    *core.Translator
 }
 
 // ProposeShown is the card, the block to know, the activity of the other conversations and the warnings they give.
@@ -528,11 +529,11 @@ func (d *DB) proposeActivity(ctx context.Context, in ProposeShownInput) (*core.A
 		}
 		return iso
 	}, func(id int64) string { return fmt.Sprintf("%s message show %d", tr.Prog, id) })
-	passes, err := d.CollectionPasses(ctx)
+	freshness, err := d.collectionFreshness(ctx, in.Now, in.Location, in.FreshnessMin, in.SupportsChats, tr)
 	if err != nil {
 		return nil, nil, err
 	}
-	return preview, core.EvaluateCollectionFreshness(passes, in.Now, in.Location, in.FreshnessMin, tr), nil
+	return preview, freshness, nil
 }
 
 // ChannelSystem is the connector the conversation belongs to, "" when it names none.

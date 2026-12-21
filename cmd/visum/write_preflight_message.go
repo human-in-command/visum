@@ -246,6 +246,21 @@ func freshnessThreshold(conf *core.INIFile) int {
 	return core.CollectionStaleMinutes
 }
 
+// collectionFreshnessWarning evaluates collection freshness for local activity checks, ignoring ":teams" passes
+// for connectors that do not support chats.
+func collectionFreshnessWarning(ctx context.Context, native nativeRead) (string, error) {
+	passes, err := native.db.CollectionPasses(ctx)
+	if err != nil {
+		return "", err
+	}
+	passes = core.FilterRelevantCollectionPasses(passes, connectorSupportsChats(native.rt.tr))
+	if report := core.EvaluateCollectionFreshness(passes, nowISO(native), native.rt.loc,
+		freshnessThreshold(native.conf), native.rt.tr); report != nil {
+		return report.Warning, nil
+	}
+	return "", nil
+}
+
 // rereadFailureText is how a failed reading of the source is told: the reason of an external failure, cut at 200
 // characters, or the kind of the failure.
 func rereadFailureText(err error) string {
@@ -309,12 +324,12 @@ func (r *messageRun) localActivity(shown []string) ([]core.RereadMessage, bool, 
 		return nil, false, nil
 	}
 	ctx, tr := context.Background(), r.native.rt.tr
-	passes, err := r.native.db.CollectionPasses(ctx)
+	warning, err := collectionFreshnessWarning(ctx, r.native)
 	if err != nil {
 		return nil, false, err
 	}
-	if report := core.EvaluateCollectionFreshness(passes, nowISO(r.native), r.native.rt.loc, freshnessThreshold(r.native.conf), tr); report != nil {
-		r.warnings = append(r.warnings, report.Warning)
+	if warning != "" {
+		r.warnings = append(r.warnings, warning)
 	}
 	targets, err := r.native.db.PreflightActivityTargets(ctx, r.facts)
 	if err != nil {

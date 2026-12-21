@@ -10,6 +10,13 @@ import (
 
 	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/connectors/contracttest"
+	"github.com/human-in-command/visum/internal/connectors/demo"
+	"github.com/human-in-command/visum/internal/connectors/gmail"
+	"github.com/human-in-command/visum/internal/connectors/gmessages"
+	"github.com/human-in-command/visum/internal/connectors/imap"
+	"github.com/human-in-command/visum/internal/connectors/m365"
+	"github.com/human-in-command/visum/internal/connectors/smsgateway"
+	"github.com/human-in-command/visum/internal/connectors/whatsapp"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -144,5 +151,35 @@ func TestLoadSettings(t *testing.T) {
 		if strings.Contains(fmt.Sprintf("%+v", failure), secret) {
 			t.Errorf("%s: the failure shows a secret: %v", name, err)
 		}
+	}
+}
+
+func TestRegistrySupportsChats(t *testing.T) {
+	registry := connectors.NewRegistry()
+	for _, register := range []func(*connectors.Registry, *core.Translator) error{
+		demo.Register, gmail.Register, gmessages.Register, imap.Register, m365.Register, smsgateway.Register, whatsapp.Register,
+	} {
+		if err := register(registry, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := map[string]bool{
+		gmail.Name:      false,
+		imap.Name:       false,
+		m365.Name:       true,
+		whatsapp.Name:   true,
+		gmessages.Name:  true,
+		smsgateway.Name: true,
+		demo.Name:       true,
+		"unknown":       true,
+	}
+	for provider, expected := range want {
+		if got := registry.SupportsChats(provider); got != expected {
+			t.Errorf("SupportsChats(%q) = %v, want %v", provider, got, expected)
+		}
+	}
+	var nilRegistry *connectors.Registry
+	if !nilRegistry.SupportsChats(gmail.Name) {
+		t.Error("nil registry must default SupportsChats to true")
 	}
 }

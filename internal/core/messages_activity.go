@@ -315,6 +315,28 @@ type FreshnessReport struct {
 	Warning          string        `json:"warning"`
 }
 
+// collectionTeamsSuffix marks a chat/Teams collection pass on a connector (`<provider>:teams`).
+const collectionTeamsSuffix = ":teams"
+
+// FilterRelevantCollectionPasses omits `<provider>:teams` passes for providers that do not support chats
+// (`supportsChats(provider) == false`), while keeping bare `<provider>` passes and `:teams` passes for
+// chat-capable or unknown providers. A nil supportsChats keeps every pass unchanged.
+func FilterRelevantCollectionPasses(passes []CollectionPass, supportsChats func(provider string) bool) []CollectionPass {
+	if supportsChats == nil || len(passes) == 0 {
+		return passes
+	}
+	kept := make([]CollectionPass, 0, len(passes))
+	for _, pass := range passes {
+		if provider, isTeams := strings.CutSuffix(pass.Connector, collectionTeamsSuffix); isTeams && provider != "" {
+			if !supportsChats(provider) {
+				continue
+			}
+		}
+		kept = append(kept, pass)
+	}
+	return kept
+}
+
 // EvaluateCollectionFreshness warns when the latest finished pass of a source is older than the
 // threshold; a source that never finished is stale too. Fresh sources and no passes answer nil. This
 // never blocks anything: it only reports.

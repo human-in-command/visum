@@ -295,55 +295,65 @@ func (d *DB) CollectionPasses(ctx context.Context) ([]core.CollectionPass, error
 	return passes, err
 }
 
+// collectionFreshness evaluates collection freshness for pre-flight and proposal warnings, omitting ":teams"
+// passes whose provider does not support chats.
+func (d *DB) collectionFreshness(ctx context.Context, now string, loc *time.Location, freshnessMin int,
+	supportsChats func(provider string) bool, tr *core.Translator) (*core.FreshnessReport, error) {
+	passes, err := d.CollectionPasses(ctx)
+	if err != nil {
+		return nil, err
+	}
+	passes = core.FilterRelevantCollectionPasses(passes, supportsChats)
+	return core.EvaluateCollectionFreshness(passes, now, loc, freshnessMin, tr), nil
+}
+
 // readOpenActivity runs `activite_et_fraicheur` and snapshots `max_message_id` for `preflight open`.
-func (d *DB) readOpenActivity(ctx context.Context, channel PreflightChannelFull, pids []int64, topicID *int64,
-	msg *PreflightMessageRow, now string, freshnessMin int, loc *time.Location, tr *core.Translator,
-	out *PreflightContextBundle) error {
+func (d *DB) readOpenActivity(ctx context.Context, in PreflightContextInput, out *PreflightContextBundle) error {
 	owners, err := d.OwnerPersonIDs(ctx)
 	if err != nil {
 		return err
 	}
-	nonOwnerPIDs := make([]int64, 0, len(pids))
-	for _, id := range pids {
+	nonOwnerPIDs := make([]int64, 0, len(in.PersonIDs))
+	for _, id := range in.PersonIDs {
 		if !slices.Contains(owners, id) {
 			nonOwnerPIDs = append(nonOwnerPIDs, id)
 		}
 	}
 	var topicIDs []int64
-	if topicID != nil {
-		topicIDs = append(topicIDs, *topicID)
+	if in.TopicID != nil {
+		topicIDs = append(topicIDs, *in.TopicID)
 	}
-	if msg != nil && msg.TopicID != nil && !slices.Contains(topicIDs, *msg.TopicID) {
-		topicIDs = append(topicIDs, *msg.TopicID)
+	if in.Message != nil && in.Message.TopicID != nil && !slices.Contains(topicIDs, *in.Message.TopicID) {
+		topicIDs = append(topicIDs, *in.Message.TopicID)
 	}
-	since, err := d.openActivitySince(ctx, channel, msg, now)
+	since, err := d.openActivitySince(ctx, in.Channel, in.Message, in.Now)
 	if err != nil {
 		return err
 	}
-	candidates, err := d.openActivityCandidates(ctx, nonOwnerPIDs, topicIDs, channel.ID, since, tr)
+	candidates, err := d.openActivityCandidates(ctx, nonOwnerPIDs, topicIDs, in.Channel.ID, since, in.Translator)
 	if err != nil {
 		return err
 	}
 	var exclude []int64
-	if msg != nil {
-		exclude = []int64{msg.ID}
+	if in.Message != nil {
+		exclude = []int64{in.Message.ID}
 	}
-	cid := channel.ID
+	cid := in.Channel.ID
 	selected := core.SelectActivity(candidates, core.ActivitySelection{
 		PersonIDs: nonOwnerPIDs, TopicIDs: topicIDs, ChannelID: &cid, SinceISO: &since,
 		ExcludeIDs: exclude, OwnerIDs: owners, Mode: core.ActivityModePreview,
 	})
 	out.ActivityPreview = core.PreviewActivity(selected, core.ActivityPreviewMax, func(iso string) string {
 		if parsed, perr := core.ParseUTC(iso); perr == nil {
-			return core.LocalISO(parsed, loc)
+			return core.LocalISO(parsed, in.Location)
 		}
 		return iso
-	}, func(id int64) string { return fmt.Sprintf("%s message show %d", tr.Prog, id) })
-	passes, err := d.CollectionPasses(ctx)
+	}, func(id int64) string { return fmt.Sprintf("%s message show %d", in.Translator.Prog, id) })
+	out.FreshnessReport, err = d.collectionFreshness(ctx, in.Now, in.Location, in.FreshnessMin,
+		in.SupportsChats, in.Translator)
 	if err != nil {
 		return err
 	}
-	out.FreshnessReport = core.EvaluateCollectionFreshness(passes, now, loc, freshnessMin, tr)
 	return d.readConn(ctx, func(c *sql.Conn) error {
 		row, err := oneRow(ctx, c, "SELECT COALESCE(MAX(id), 0) AS max_id FROM message")
 		if err != nil || row == nil {

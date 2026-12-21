@@ -37,35 +37,49 @@ type PreflightContextBundle struct {
 	ActivityMaxID     *int64
 }
 
+// PreflightContextInput is what `PreflightContextData` reads local context from for `preflight open`.
+type PreflightContextInput struct {
+	Channel        PreflightChannelFull
+	People         []PreflightPersonRow
+	PersonIDs      []int64
+	TopicID        *int64
+	Message        *PreflightMessageRow
+	Action         string
+	IsMail         bool
+	MailRecipients []core.MailRecipientDetail
+	Now            string
+	FreshnessMin   int
+	SupportsChats  func(provider string) bool
+	Location       *time.Location
+	Translator     *core.Translator
+}
+
 // PreflightContextData reads all local context for `preflight open` in read-only queries.
-func (d *DB) PreflightContextData(ctx context.Context, channel PreflightChannelFull, people []PreflightPersonRow,
-	pids []int64, topicID *int64, msg *PreflightMessageRow, action string, isMail bool,
-	mailRecipients []core.MailRecipientDetail, now string, freshnessMin int,
-	loc *time.Location, tr *core.Translator) (PreflightContextBundle, error) {
+func (d *DB) PreflightContextData(ctx context.Context, in PreflightContextInput) (PreflightContextBundle, error) {
 	var out PreflightContextBundle
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		if err := readRecipientsAndCasesOnConn(ctx, c, channel, pids, topicID, msg, isMail, &out); err != nil {
+		if err := readRecipientsAndCasesOnConn(ctx, c, in.Channel, in.PersonIDs, in.TopicID, in.Message, in.IsMail, &out); err != nil {
 			return err
 		}
-		if err := readPeopleAndStylesOnConn(ctx, c, channel, people, topicID, tr, &out); err != nil {
+		if err := readPeopleAndStylesOnConn(ctx, c, in.Channel, in.People, in.TopicID, in.Translator, &out); err != nil {
 			return err
 		}
-		if err := readGuardsAndMessageExtrasOnConn(ctx, c, channel, msg, action, &out); err != nil {
+		if err := readGuardsAndMessageExtrasOnConn(ctx, c, in.Channel, in.Message, in.Action, &out); err != nil {
 			return err
 		}
-		return readQualMetaOnConn(ctx, c, channel, &out)
+		return readQualMetaOnConn(ctx, c, in.Channel, &out)
 	})
 	if err != nil {
 		return out, err
 	}
-	if len(mailRecipients) > 0 {
+	if len(in.MailRecipients) > 0 {
 		seenPIDs := map[int64]bool{}
 		for _, card := range out.QualCards {
 			if card.ID != nil {
 				seenPIDs[*card.ID] = true
 			}
 		}
-		for _, rec := range mailRecipients {
+		for _, rec := range in.MailRecipients {
 			if rec.PersonID != nil && seenPIDs[*rec.PersonID] {
 				continue
 			}
@@ -79,8 +93,8 @@ func (d *DB) PreflightContextData(ctx context.Context, channel PreflightChannelF
 			})
 		}
 	}
-	if action != core.PreflightActionAgenda && !slices.Contains(core.ActivityExcludedChannelTypes, channel.Type) {
-		if err := d.readOpenActivity(ctx, channel, pids, topicID, msg, now, freshnessMin, loc, tr, &out); err != nil {
+	if in.Action != core.PreflightActionAgenda && !slices.Contains(core.ActivityExcludedChannelTypes, in.Channel.Type) {
+		if err := d.readOpenActivity(ctx, in, &out); err != nil {
 			return out, err
 		}
 	}
