@@ -27,12 +27,20 @@ func TestWritesRefuseEverything(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	reaction, err := contracttest.Authorize(core.PreflightActionReaction, "chat-daniel")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for name, call := range map[string]func() (core.WriteReceipt, error){
 		"chat": func() (core.WriteReceipt, error) {
 			return writes.SendChat(context.Background(), chat, core.ChatMessageWrite{ChatRef: "chat-daniel", Body: "Hi"})
 		},
 		"owner mail": func() (core.WriteReceipt, error) {
 			return writes.SendOwnerMail(context.Background(), mail, core.OwnerMailWrite{Subject: "Re: x", Text: "Hi"})
+		},
+		"reaction": func() (core.WriteReceipt, error) {
+			return writes.React(context.Background(), reaction,
+				core.ReactionWrite{ChatRef: "chat-daniel", MessageRef: "m-1", Reaction: "like"})
 		},
 	} {
 		receipt, err := call()

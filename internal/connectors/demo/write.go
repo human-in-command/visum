@@ -18,6 +18,8 @@ type Writes struct {
 
 var _ core.ConnectorWrite = Writes{}
 
+var _ core.ConnectorReactions = Writes{}
+
 // NewWrites is the write port of a trial database, its refusal in the owner's language.
 func NewWrites(tr *core.Translator) Writes { return Writes{tr: tr} }
 
@@ -28,6 +30,12 @@ func (w Writes) SendChat(context.Context, core.WriteAuthorization, core.ChatMess
 
 // SendOwnerMail refuses: nothing ever leaves a trial database.
 func (w Writes) SendOwnerMail(context.Context, core.WriteAuthorization, core.OwnerMailWrite) (core.WriteReceipt, error) {
+	return core.WriteReceipt{}, w.nothingSent()
+}
+
+// React refuses: nothing ever leaves a trial database. The trial connector itself still declares no reaction:
+// only this separate write port refuses.
+func (w Writes) React(context.Context, core.WriteAuthorization, core.ReactionWrite) (core.WriteReceipt, error) {
 	return core.WriteReceipt{}, w.nothingSent()
 }
 

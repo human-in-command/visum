@@ -1,9 +1,10 @@
-// The native `react` (ported from the guard half of `cmd_reagir` of `assistant/services_reaction.py`): every check
-// that comes before the call to the source — the reaction itself, the matrix mode, the owner's word or the mandate, the
-// kill switch, the members read again at the source, the pre-flight of the reaction, the discussion that moved, the
-// earlier reaction of uncertain outcome — and `--dry-run`, which writes nothing. A reaction that passes every guard is
-// Python's whole, handed over before any reservation: the write itself is not ported yet. A source Go cannot answer
-// for, or a step of the approval gate that must not write (a bridge reference), is Python's before anything is read.
+// The native `react` (ported from `cmd_reagir` of `assistant/services_reaction.py`): every check that comes before
+// the call to the source — the reaction itself, the matrix mode, the owner's word or the mandate, the kill switch,
+// the members read again at the source, the pre-flight of the reaction, the discussion that moved, the earlier
+// reaction of uncertain outcome — and `--dry-run`, which writes nothing. A reaction that passes every guard is
+// delivered natively by write_react_deliver.go: authorized, reserved, written once, then completed or released. A
+// source Go cannot answer for, a member guard written by name, an approval verified over the bridge, and a member
+// reread no Go connector error names are Python's before anything is reserved.
 
 //nolint:misspell // the internal command and dest names are French, byte for byte
 package main
@@ -13,7 +14,6 @@ import (
 	"errors"
 	"io"
 	"slices"
-	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/core"
@@ -48,8 +48,10 @@ type reactRun struct {
 	stderr   io.Writer
 	warnings []string
 
-	channel     map[string]any // the conversation of the message, kept for the summary
-	seenMembers []string       // who was read again at the source, for the member seal of the pre-flight check
+	activeSystem string         // the system of the active connector (`registre.systeme`), subject of the write authorization
+	approvalID   *int64         // the owner's given approval, recorded for a real reaction (nil in a dry run)
+	channel      map[string]any // the conversation of the message, kept for the summary
+	seenMembers  []string       // who was read again at the source, for the member seal of the pre-flight check
 }
 
 func (r *reactRun) fail(err error) int {
@@ -60,8 +62,7 @@ func (r *reactRun) failStore(err error) int {
 	return failUsage(r.native, r.internal, err.Error(), r.wantJSON, r.stdout, r.stderr)
 }
 
-// reactVerb answers `react`: Python's whole when Go does not answer for the active source, the guards and the dry-run
-// otherwise.
+// reactVerb answers `react`: Python's whole when Go does not answer for the active source, native otherwise.
 func reactVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	activeSystem, known, err := resolveReactionSource(ctx, native)
@@ -75,7 +76,8 @@ func reactVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	if err != nil {
 		return handToPython(native, v, stdout, stderr)
 	}
-	run := &reactRun{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr}
+	run := &reactRun{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr,
+		activeSystem: activeSystem}
 	return run.execute(ctx, conn, activeSystem)
 }
 
@@ -151,7 +153,7 @@ func (r *reactRun) load(ctx context.Context, conn core.ConnectorRead) (reactFact
 		seen: seen, expected: expectedMembers}, 0, false
 }
 
-// execute walks the guards in Python's order, then answers the dry-run, the refusals, or the hand-over to Python.
+// execute walks the guards in Python's order, then answers the dry-run, the refusals, or delivers the reaction.
 func (r *reactRun) execute(ctx context.Context, conn core.ConnectorRead, activeSystem string) int {
 	tr := r.native.rt.tr
 	facts, code, done := r.load(ctx, conn)
@@ -162,7 +164,7 @@ func (r *reactRun) execute(ctx context.Context, conn core.ConnectorRead, activeS
 	reaction, remove, target := facts.reaction, facts.remove, facts.target
 	seen, expectedMembers := facts.seen, facts.expected
 	channelType := rowStringOf(channel, "type")
-	approval, gateRefusals, code, done := r.reactApprovalGate()
+	approval, gateRefusals, code, done := r.reactApprovalGate(ctx)
 	if done {
 		return code
 	}
@@ -202,7 +204,14 @@ func (r *reactRun) execute(ctx context.Context, conn core.ConnectorRead, activeS
 	if err != nil {
 		return r.failStore(err)
 	}
-	return r.answer(reaction, remove, mode, append(decisionRefusals, refusals...), moved, voieAuto)
+	allRefusals := append(decisionRefusals, refusals...)
+	if r.v.flag("simuler") {
+		return r.answer(reaction, remove, mode, allRefusals, moved, voieAuto)
+	}
+	if len(allRefusals) > 0 {
+		return r.fail(core.NewRefusals(allRefusals...))
+	}
+	return r.deliver(ctx, conn, facts, voieAuto, moved)
 }
 
 // writeGuards walks the guards that come after the decision: the pre-flight of the reaction, the discussion that
@@ -250,16 +259,19 @@ func (r *reactRun) writeGuards(ctx context.Context, conn core.ConnectorRead, fac
 	return refusals, moved, nil
 }
 
-// answer shows the dry-run summary, the refusals of a real reaction, or hands a clean real reaction to Python.
+// answer shows the summary of a dry run, which writes nothing.
 func (r *reactRun) answer(reaction string, remove bool, mode core.SendMode, refusals []core.Refusal,
 	moved []core.ShownMessage, voieAuto bool) int {
+	fields := r.summaryFields(mode, reaction, remove, refusals, moved, voieAuto)
+	return succeed(r.native, r.internal, objectOf(fields...), r.warnings, r.wantJSON, r.stdout, r.stderr)
+}
+
+// summaryFields is the summary every reaction answers (`resume` of `cmd_reagir`), in Python's key order, before a
+// reaction that went out adds its proof: authorized or not, simulated or real, the mode, the way, the reaction and
+// its sense, every refusal, the explanation, the conversation, the pre-flight, and what moved since it opened.
+func (r *reactRun) summaryFields(mode core.SendMode, reaction string, remove bool, refusals []core.Refusal,
+	moved []core.ShownMessage, voieAuto bool) []core.Field {
 	tr := r.native.rt.tr
-	if !r.v.flag("simuler") {
-		if len(refusals) > 0 {
-			return r.fail(core.NewRefusals(refusals...))
-		}
-		return handToPython(r.native, r.v, r.stdout, r.stderr) // the write itself is Python's, before any reservation
-	}
 	explanation := make([]core.Value, len(mode.Explanation))
 	for i, line := range mode.Explanation {
 		explanation[i] = core.StringValue(line)
@@ -270,7 +282,7 @@ func (r *reactRun) answer(reaction string, remove bool, mode core.SendMode, refu
 	}
 	fields := []core.Field{
 		fld("autorise", core.BoolValue(len(refusals) == 0)), //nolint:misspell // internal key, translated at the boundary
-		fld("simule", core.BoolValue(true)),                 //nolint:misspell // internal key, translated at the boundary
+		fld("simule", core.BoolValue(r.v.flag("simuler"))),  //nolint:misspell // internal key, translated at the boundary
 		fld("mode", core.StringValue(mode.Send)),
 		fld("voie", core.StringValue(map[bool]string{true: "auto", false: "valide"}[voieAuto])), //nolint:misspell // internal key, translated at the boundary
 		fld("reaction", core.StringValue(reaction)),
@@ -283,7 +295,7 @@ func (r *reactRun) answer(reaction string, remove bool, mode core.SendMode, refu
 	if len(moved) > 0 {
 		fields = append(fields, fld("discussion_a_bouge", reactMovedValue(moved))) //nolint:misspell // internal key, translated at the boundary
 	}
-	return succeed(r.native, r.internal, objectOf(fields...), r.warnings, r.wantJSON, r.stdout, r.stderr)
+	return fields
 }
 
 // reactMembers reads who is in the conversation and who is meant to be (`membres_du_chat`): the members read again at
@@ -326,52 +338,6 @@ func (r *reactRun) reactMembers(ctx context.Context, conn core.ConnectorRead, ch
 		expected = append(slices.Clone(expected), mail)
 	}
 	return seen, expected, false
-}
-
-// reactApprovalGate runs the owner's approval gate without writing anything (the dry-run half of `exiger_ligne`): a
-// declared approval is weighed as given, one of the notes chat is checked in the database. A refusal of the gate does
-// not stop the command: it answers the refusals to accumulate, exactly as Python adds the refusals of `exiger_ligne`.
-// Any other failure does. A bridge reference is Python's: its verification reads the control bridge.
-func (r *reactRun) reactApprovalGate() (*core.ApprovalEvidence, []core.Refusal, int, bool) {
-	if !r.v.has("parole") {
-		return nil, nil, 0, false
-	}
-	tr := r.native.rt.tr
-	plan, err := core.PlanApproval(r.native.conf.Opt("approval", "verify"), r.native.conf.Opt("notification", "mode"),
-		textOptPtr(r.v, "parole"), tr)
-	if err != nil {
-		gateRefusals, code, done := r.gateFailure(err)
-		return nil, gateRefusals, code, done
-	}
-	switch plan.Step { //nolint:exhaustive // the default hands the bridge step to Python
-	case core.ApprovalDeclare:
-		if strings.TrimSpace(plan.Text) == "" {
-			return nil, []core.Refusal{{Code: core.CodeApprovalMissing,
-				Reason: tr.T("refus.parole.absente_declaree"), Rule: tr.T("regle.parole_titulaire")}}, 0, false
-		}
-		declared := core.ApprovalEvidence{Present: true, CheckStatus: core.ApprovalStatusUnverified,
-			Source: core.ApprovalSourceDeclared}
-		return &declared, nil, 0, false
-	case core.ApprovalCheckNotes:
-		evidence, err := r.native.db.ReactNotesApproval(context.Background(), plan.NotesID, tr)
-		if err != nil {
-			gateRefusals, code, done := r.gateFailure(err)
-			return nil, gateRefusals, code, done
-		}
-		return &evidence, nil, 0, false
-	default:
-		return nil, nil, handToPython(r.native, r.v, r.stdout, r.stderr), true
-	}
-}
-
-// gateFailure answers a failure of the approval gate: a refusal is the gate's answer (the command goes on with it,
-// carried back through the refusals), anything else stops the command with the outcome already written.
-func (r *reactRun) gateFailure(err error) ([]core.Refusal, int, bool) {
-	var refusals *core.RefusalsError
-	if errors.As(err, &refusals) {
-		return refusals.Refusals, 0, false
-	}
-	return nil, r.fail(err), true
 }
 
 // loadPreflight reads the pre-flight the reaction names, once (`charger`): a group without a guard reads its confirmed
