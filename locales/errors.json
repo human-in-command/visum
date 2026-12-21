@@ -59,6 +59,7 @@
   {"internal": "nature_differente", "code": "nature_differente", "family": "guardrail", "message": "The two records are not of the same nature.", "fix": ""},
   {"internal": "titulaire", "code": "owner", "family": "guardrail", "message": "The owner cannot be merged.", "fix": ""},
   {"internal": "reaction_du_titulaire", "code": "owner_reaction", "family": "guardrail", "message": "The owner already reacted to this message: no proposal is made.", "fix": ""},
+  {"internal": "personne_scellee", "code": "person_sealed", "family": "guardrail", "message": "This person is sealed: no message may be read, stored, or sent.", "fix": ""},
   {"internal": "preflight_compte_different", "code": "preflight_account_different", "family": "guardrail", "message": "The write uses another account than the pre-flight.", "fix": "open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N`"},
   {"internal": "preflight_action_differente", "code": "preflight_action_different", "family": "guardrail", "message": "The write is not the action declared at pre-flight.", "fix": "open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N`"},
   {"internal": "preflight_deja_utilise", "code": "preflight_already_used", "family": "guardrail", "message": "The pre-flight was already consumed: each one authorizes a single write.", "fix": "check the first write happened (`visum preflight show PF-N`); a new write needs a new pre-flight"},

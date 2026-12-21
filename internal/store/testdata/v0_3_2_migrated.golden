@@ -100,10 +100,10 @@
 1 | '2025-01-04T09:00:00Z' | 10 | 20 | 'owner' | '2025-01-04T09:00:00Z' | 'Use the formal register' | 'verifiee' | NULL | 'bridge' | NULL
 == passe
 == personne
-1 | '2025-01-01T08:00:00Z' | 'owner' | 'Owner Example' | 'humain' | NULL | 1 | NULL | NULL
-2 | '2025-01-01T08:00:00Z' | 'erin-example' | 'Erin Example' | 'humain' | NULL | 0 | NULL | NULL
-3 | '2025-01-01T08:00:00Z' | 'bob-example' | 'Bob Example' | 'humain' | NULL | 0 | NULL | NULL
-4 | '2025-01-01T08:00:00Z' | 'carol-example' | 'Carol Example' | 'humain' | NULL | 0 | NULL | NULL
+1 | '2025-01-01T08:00:00Z' | 'owner' | 'Owner Example' | 'humain' | NULL | 1 | NULL | NULL | NULL
+2 | '2025-01-01T08:00:00Z' | 'erin-example' | 'Erin Example' | 'humain' | NULL | 0 | NULL | NULL | NULL
+3 | '2025-01-01T08:00:00Z' | 'bob-example' | 'Bob Example' | 'humain' | NULL | 0 | NULL | NULL | NULL
+4 | '2025-01-01T08:00:00Z' | 'carol-example' | 'Carol Example' | 'humain' | NULL | 0 | NULL | NULL | NULL
 == personne_alias
 == personne_distincte
 == personne_sujet

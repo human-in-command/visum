@@ -270,7 +270,7 @@ func assertShape(t *testing.T, db *sql.DB) {
 		t.Errorf("expected shape: %d indexes, %d views, %d triggers; want 55, 6, 11", len(wantIndexes),
 			len(wantViews), len(wantTriggers))
 	}
-	assertGolden(t, "sqlite_master_v43.golden", masterDump(t, db))
+	assertGolden(t, "sqlite_master_v44.golden", masterDump(t, db))
 	if got := queryInt(t, db, "PRAGMA foreign_keys"); got != 1 {
 		t.Errorf("foreign_keys after the migration: got %d, want 1", got)
 	}
@@ -284,8 +284,8 @@ func TestBaseSQLIsTheSchemaOf032(t *testing.T) {
 	if got := hex.EncodeToString(sum[:]); got != baseFingerprint {
 		t.Errorf("SHA-256 of BaseSQL: got %s, want %s", got, baseFingerprint)
 	}
-	if BaseVersion != 23 || Version032 != 1 || LatestVersion != 43 {
-		t.Errorf("versions: base %d, 0.3.2 %d, latest %d; want 23, 1, 43", BaseVersion, Version032, LatestVersion)
+	if BaseVersion != 23 || Version032 != 1 || LatestVersion != 44 {
+		t.Errorf("versions: base %d, 0.3.2 %d, latest %d; want 23, 1, 44", BaseVersion, Version032, LatestVersion)
 	}
 }
 
@@ -360,10 +360,10 @@ func TestRecognize(t *testing.T) {
 		{23, tables032, actionChain, 23},
 		{32, all, actionChain, 32},
 		{42, all, actionChain, 42},
-		{43, all, actionChain, 43},
-		{43, nil, actionChain, 43},
-		{44, all, actionNewer, 44},
-		{44, nil, actionNewer, 44},
+		{44, all, actionChain, 44},
+		{44, nil, actionChain, 44},
+		{45, all, actionNewer, 45},
+		{45, nil, actionNewer, 45},
 	} {
 		action, start := recognize(c.version, c.tables)
 		if action != c.action || start != c.start {
@@ -454,7 +454,7 @@ func TestMigrationsReplayedFindTheirWorkDone(t *testing.T) {
 	mustExec(t, db, "PRAGMA user_version = 32")
 	migrateForTest(t, db)
 	if got := masterDump(t, db); got != want {
-		t.Error("migrations 33 to 43 replayed on an up-to-date database changed its schema")
+		t.Error("migrations 33 to 44 replayed on an up-to-date database changed its schema")
 	}
 
 	// 33 renames an older tracker-project column, values kept
@@ -637,5 +637,22 @@ func TestMigration43AddsEditedAtColumn(t *testing.T) {
 	mustExec(t, db, "INSERT INTO message (canal_id, ref_message, recu_le, corps_texte, statut) VALUES (?, 'msg-43', '2026-10-20T10:00:00Z', 'body', 'nouveau')", cid)
 	if got := queryInt(t, db, "SELECT count(*) FROM message WHERE ref_message='msg-43' AND edited_at IS NULL"); got != 1 {
 		t.Errorf("edited_at nullable: got %d rows with NULL edited_at, want 1", got)
+	}
+}
+
+func TestMigration44AddsScelleLeColumn(t *testing.T) {
+	db := databaseAt(t, 43)
+	migrateForTest(t, db)
+	if got := queryInt(t, db, "PRAGMA user_version"); got != LatestVersion {
+		t.Errorf("user_version after migration 44: got %d, want %d", got, LatestVersion)
+	}
+	found := false
+	for _, c := range names(t, db, "SELECT name FROM pragma_table_info('personne') ORDER BY cid") {
+		if c == "scelle_le" {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("scelle_le column missing after migration 44")
 	}
 }
