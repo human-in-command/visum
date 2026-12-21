@@ -44,9 +44,9 @@ Always check the checksum before running the file.
 
 The binaries are not code-signed yet. On macOS, if Gatekeeper blocks the file after checking its checksum: `xattr -d com.apple.quarantine ~/.local/bin/visum`. On Windows, SmartScreen may ask for confirmation ("More info" → "Run anyway").
 
-Try it with invented data, no account needed: `visum demo`.
+Try it with invented data, no account needed: `visum demo`. Without a native scheduler, `visum watch --interval 300` polls in the foreground on any system.
 
-Everything in this guide installs the default **single-user** mode: one OS user owns the binary, the database, and the tokens. To run Visum under its own OS user, with the agent talking to it only through a local socket, see [Separate-user isolation (optional)](#separate-user-isolation-optional) at the end of this guide. Without a native scheduler, `visum watch --interval 300` polls in the foreground on any system.
+Everything in this guide installs the default **single-user** mode: one OS user owns the binary, the database, and the tokens. To run Visum under its own OS user, with the agent talking to it only through a local socket, see [Separate-user isolation (optional)](#separate-user-isolation-optional) at the end of this guide.
 
 Those links always point to the stable release. To try a test version (`-rc`) instead: download the binaries from the [GitHub Pre-releases](https://github.com/human-in-command/visum/releases) or pull `ghcr.io/human-in-command/visum:rc`.
 

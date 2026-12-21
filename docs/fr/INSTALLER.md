@@ -45,9 +45,9 @@ Vérifie toujours la somme de contrôle avant de lancer le fichier.
 
 Les binaires ne sont pas encore signés. Sous macOS, si Gatekeeper bloque le fichier après la vérification de sa somme de contrôle : `xattr -d com.apple.quarantine ~/.local/bin/visum`. Sous Windows, SmartScreen peut demander une confirmation (« Informations complémentaires » → « Exécuter quand même »).
 
-Essai avec des données inventées, sans compte : `visum demo`.
+Essai avec des données inventées, sans compte : `visum demo`. Sans planificateur natif, `visum watch --interval 300` relève au premier plan sur tout système.
 
-Tout ce guide installe le mode **utilisateur unique** par défaut : un seul utilisateur système possède le binaire, la base et les jetons. Pour faire tourner Visum sous son propre utilisateur système, l'agent ne lui parlant que par un socket local, voir [Cloisonnement par utilisateur séparé (facultatif)](#cloisonnement-par-utilisateur-séparé-facultatif), à la fin de ce guide. Sans planificateur natif, `visum watch --interval 300` relève au premier plan sur tout système.
+Tout ce guide installe le mode **utilisateur unique** par défaut : un seul utilisateur système possède le binaire, la base et les jetons. Pour faire tourner Visum sous son propre utilisateur système, l'agent ne lui parlant que par un socket local, voir [Cloisonnement par utilisateur séparé (facultatif)](#cloisonnement-par-utilisateur-séparé-facultatif), à la fin de ce guide.
 
 Ces liens pointent toujours sur la release stable. Pour essayer une version de test (`-rc`) : téléchargez les binaires depuis les [Pre-releases GitHub](https://github.com/human-in-command/visum/releases) ou tirez `ghcr.io/human-in-command/visum:rc`.
 
