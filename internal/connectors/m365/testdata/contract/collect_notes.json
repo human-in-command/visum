@@ -12,7 +12,7 @@
   },
   {
     "method": "GET",
-    "url": "https://graph.microsoft.com/v1.0/me/chats/48:notes/messages?$top=20&$orderby=createdDateTime%20desc&$select=id,createdDateTime,from,body,messageType,subject,replyToId,attachments,deletedDateTime,mentions,reactions",
+    "url": "https://graph.microsoft.com/v1.0/me/chats/48:notes/messages?$top=20&$orderby=createdDateTime%20desc&$select=id,createdDateTime,lastModifiedDateTime,lastEditedDateTime,from,body,messageType,subject,replyToId,attachments,deletedDateTime,mentions,reactions",
     "status": 200,
     "json": {
       "value": [
