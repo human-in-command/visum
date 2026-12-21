@@ -3,8 +3,8 @@
 // the members read again at the source, the pre-flight of the reaction, the discussion that moved, the earlier
 // reaction of uncertain outcome — and `--dry-run`, which writes nothing. A reaction that passes every guard is
 // delivered natively by write_react_deliver.go: authorized, reserved, written once, then completed or released. A
-// source Go cannot answer for, a member guard written by name, an approval verified over the bridge, and a member
-// reread no Go connector error names are Python's before anything is reserved.
+// source no shipped connector answers for is refused as the registry refuses it, and a shipped connector that does
+// not validate a reaction name is refused as the capability check refuses it, before anything is read.
 
 //nolint:misspell // the internal command and dest names are French, byte for byte
 package main
@@ -14,8 +14,11 @@ import (
 	"errors"
 	"io"
 	"slices"
+	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors"
+	"github.com/human-in-command/visum/internal/connectors/demo"
+	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -62,7 +65,9 @@ func (r *reactRun) failStore(err error) int {
 	return failUsage(r.native, r.internal, err.Error(), r.wantJSON, r.stdout, r.stderr)
 }
 
-// reactVerb answers `react`: Python's whole when Go does not answer for the active source, native otherwise.
+// reactVerb answers `react` natively: an unknown active source is refused as the registry refuses it, a shipped
+// connector that validates no reaction name as the capability check refuses it, and a connector Go cannot open
+// fails as its own failure. Nothing is handed over any more.
 func reactVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	activeSystem, known, err := resolveReactionSource(ctx, native)
@@ -70,15 +75,45 @@ func reactVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
 	if !known {
-		return handToPython(native, v, stdout, stderr)
+		return unknownReactSource(native, internal, activeSystem, wantJSON, stdout, stderr)
 	}
 	conn, err := openNamedConnector(native, activeSystem, nil)
 	if err != nil {
-		return handToPython(native, v, stdout, stderr)
+		if !reactionNamesSystem(activeSystem) {
+			return reactCapabilityFailure(native, internal, activeSystem, wantJSON, stdout, stderr)
+		}
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	run := &reactRun{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr,
 		activeSystem: activeSystem}
 	return run.execute(ctx, conn, activeSystem)
+}
+
+// unknownReactSource refuses an active source no shipped connector answers for (`registre.charger`): a configuration
+// failure naming the source and the known connectors.
+func unknownReactSource(native nativeRead, internal, system string, wantJSON bool, stdout, stderr io.Writer) int {
+	reason := native.rt.tr.T("msg.registre.unknown_connector", //nolint:misspell // message key shared with Python
+		core.StringParam("connector", system),
+		core.StringParam("known", strings.Join(core.BuiltInConnectors, ", ")))
+	return writeAppFailure(native, internal, &core.AppError{Code: "config_invalide", Reason: reason}, //nolint:misspell // internal error code
+		wantJSON, stdout, stderr)
+}
+
+// reactCapabilityFailure is the refusal of a shipped connector that validates no reaction name
+// (`registre.capacite("valider_reaction")`): an external failure naming the connector and the ability in words. It
+// comes before any read, as in Python, whose other connectors all refuse a reaction there first.
+func reactCapabilityFailure(native nativeRead, internal, system string, wantJSON bool, stdout, stderr io.Writer) int {
+	reason := native.rt.tr.T("msg.registre.capability_missing", //nolint:misspell // message key shared with Python
+		core.StringParam("connector", system),
+		core.StringParam("capability", native.rt.tr.T("label.capacite.valider_reaction"))) //nolint:misspell // catalogue key
+	return failCode(native, internal, "externe", reason, wantJSON, stdout, stderr) //nolint:misspell // internal error code
+}
+
+// reactionNamesSystem says whether a shipped connector validates a reaction name: the trial connector and
+// Microsoft 365 today. Every other shipped connector refuses the name check first, as Python's capability does,
+// whether or not Go could open it.
+func reactionNamesSystem(system string) bool {
+	return system == demo.Name || system == m365.Name
 }
 
 // reactFacts is what the guards of one reaction weigh, once read.
@@ -129,9 +164,6 @@ func (r *reactRun) load(ctx context.Context, conn core.ConnectorRead) (reactFact
 	if err != nil {
 		return reactFacts{}, r.failStore(err), true
 	}
-	if slices.ContainsFunc(expected, nonAddress) {
-		return reactFacts{}, handToPython(r.native, r.v, r.stdout, r.stderr), true // a guard by name is not ported
-	}
 	channelType := rowStringOf(channel, "type")
 	target := core.ReactionTargetKind(channelType, len(expected) > 0)
 	groupWithoutGuard := channelType == core.ChannelTypeGroupChat && len(expected) == 0
@@ -143,9 +175,9 @@ func (r *reactRun) load(ctx context.Context, conn core.ConnectorRead) (reactFact
 	if groupWithoutGuard && preflight != nil {
 		confirmed = preflight.Sealed.Members
 	}
-	seen, expectedMembers, delegate := r.reactMembers(ctx, conn, channel, target, expected, confirmed)
-	if delegate {
-		return reactFacts{}, handToPython(r.native, r.v, r.stdout, r.stderr), true
+	seen, expectedMembers, err := r.reactMembers(ctx, conn, channel, target, expected, confirmed)
+	if err != nil {
+		return reactFacts{}, r.failStore(err), true
 	}
 	r.seenMembers = seen
 	return reactFacts{reaction: reaction, remove: r.v.flag("retirer"), message: message, channel: channel,
@@ -300,9 +332,10 @@ func (r *reactRun) summaryFields(mode core.SendMode, reaction string, remove boo
 
 // reactMembers reads who is in the conversation and who is meant to be (`membres_du_chat`): the members read again at
 // the source, the expected ones the guard or a confirmed pre-flight names, and the owner's own mail among the expected.
-// delegate says a step Python alone weighs.
+// A guard written by name is replaced by the account it designates, as the send does. A connector failure is a
+// warning and nobody is seen; any other failure stops the command.
 func (r *reactRun) reactMembers(ctx context.Context, conn core.ConnectorRead, channel map[string]any, target string,
-	guardExpected, confirmed []string) (seen, expected []string, delegate bool) {
+	guardExpected, confirmed []string) (seen, expected []string, err error) {
 	tr := r.native.rt.tr
 	oneToOne := rowStringOf(channel, "type") == core.ChannelTypeChat1a1 || rowStringOf(channel, "type") == core.ChannelNotes
 	if rowStringOf(channel, "type") == core.ChannelTypeGroupChat && len(guardExpected) == 0 {
@@ -311,33 +344,40 @@ func (r *reactRun) reactMembers(ctx context.Context, conn core.ConnectorRead, ch
 		expected = guardExpected
 	}
 	if target != core.TargetGroup && (target != core.TargetChat || !oneToOne) {
-		return nil, expected, false
+		return nil, expected, nil
 	}
-	owner, err := conn.Owner(ctx)
+	owner, ownerErr := conn.Owner(ctx)
 	mail := ""
-	if err == nil {
+	if ownerErr == nil {
 		mail = owner.Mail
 	}
 	if rowStringOf(channel, "type") == core.ChannelNotes && notesRef(rowStringOf(channel, "ref_externe")) && mail != "" {
 		// the notes chat is alone by construction: the exact identifier stands for its members
-		return []string{mail}, expected, false
+		return []string{mail}, expected, nil
 	}
-	read, err := conn.ChatMembers(ctx, refOf(channel))
-	if err != nil {
+	read, readErr := conn.ChatMembers(ctx, refOf(channel))
+	if readErr != nil {
 		var external *core.ConnectorError
-		if !errors.As(err, &external) {
-			return nil, nil, true // a failure Go cannot name is Python's to report
+		if !errors.As(readErr, &external) {
+			return nil, nil, readErr // not a connector failure: the command stops on it, as Python's propagates
 		}
 		r.warnings = append(r.warnings, tr.T("msg.services_envoi.chat_members_not_reread",
 			core.StringParam("erreur", external.Error())))
 	} else {
 		seen = core.MemberLabels(read)
+		if core.AnyGuardByName(expected) {
+			known, knownErr := r.native.db.ReactKnownNoAddressMembers(ctx, mustIntRow(channel, "id"))
+			if knownErr != nil {
+				return nil, nil, knownErr
+			}
+			expected = core.GuardsByAccount(expected, read, known)
+		}
 	}
 	// the owner is part of the expected composition even when the members could not be read again
 	if expected != nil && mail != "" && !slices.Contains(expected, mail) {
 		expected = append(slices.Clone(expected), mail)
 	}
-	return seen, expected, false
+	return seen, expected, nil
 }
 
 // loadPreflight reads the pre-flight the reaction names, once (`charger`): a group without a guard reads its confirmed
