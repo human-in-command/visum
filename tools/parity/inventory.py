@@ -48,7 +48,7 @@ def go_native_objects(path=_MAIN_GO):
 # ``("agenda", "block", "remove")`` covers only ``agenda block remove`` (link and propose-removal are native Go, #476);
 # ``("agenda", "blocks")`` stays native. Entries of length 2 match two-word commands and any
 # longer command starting with those two words; entries of length 3 match three-word commands
-# (sub-groups such as ``wakeup pace set``).
+# (sub-groups such as ``wakeup pace set``); an entry of length 1 is a one-word command (``send``).
 DELEGATED_COMMANDS = {
     # agenda: writes and sub-commands stay with Python
     ("agenda", "block", "remove"),
@@ -73,6 +73,8 @@ DELEGATED_COMMANDS = {
     # react: the guards and --dry-run are native Go on the trial database (#474 PR 1); the write itself, and every
     # source Go cannot answer for, stay with Python
     ("react",),
+    # send: in part, see PARTLY_NATIVE_COMMANDS
+    ("send",),
     # style: all verbs are native Go (#401, #445, #446)
     # repo: complete and qualify are native Go (#451)
 }
@@ -82,6 +84,9 @@ DELEGATED_COMMANDS = {
 # already have enabled scenarios. Both entries go together.
 PARTLY_NATIVE_COMMANDS = {
     ("react",),  # native Go guards and dry-run on trial (#474 PR 1); the real write is still Python's
+    # the checks, the refusals and --dry-run of a reply on a chat connector or on the trial database are native (#473);
+    # a first message, inline images, a mail with a mark asked, other connectors and the real send are Python's
+    ("send",),
     ("mail", "create"),
     ("mail", "reply"),
     ("mail", "forward"),

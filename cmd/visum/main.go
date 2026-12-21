@@ -245,6 +245,8 @@ func runArgs(argv []string, prog0 string, stdout, stderr io.Writer) int {
 			return runBare(argv, r, prog0, stdout, stderr, proposeDecl())
 		case "react":
 			return runBare(argv, r, prog0, stdout, stderr, reactDecl())
+		case "send":
+			return runBare(argv, r, prog0, stdout, stderr, sendDecl())
 		case "register":
 			return runRegister(argv, r, prog0, stdout, stderr)
 		case "candidates":
