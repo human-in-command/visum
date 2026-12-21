@@ -175,12 +175,14 @@ func personAliasVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
 }
 
-// personNatureDecl is the native `person nature`.
+// personNatureDecl is the native `person nature`. Reclassifying a sender is the owner's decision
+// (#355): the approval reference is required, never the agent's own words.
 func personNatureDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "ref", required: true}},
 		options: []optDecl{
 			{flag: "--nature", dest: "nature", kind: optChoice, choices: core.PersonNatures, required: true}, //nolint:misspell // internal dest name
+			approvalOption(true),
 		},
 	}
 }
@@ -195,8 +197,12 @@ func personNatureVerb(native nativeRead, v *leafValues, internal string, wantJSO
 		reason := native.rt.tr.T("msg.services_memoire.owner_not_reclassifiable") //nolint:misspell // internal message key
 		return failUsage(native, internal, reason, wantJSON, stdout, stderr)
 	}
+	paroleID, code, ok := memoryApproval(native, v, internal, true, wantJSON, stdout, stderr) //nolint:misspell // internal dest name
+	if !ok {
+		return code
+	}
 	nature := v.choice("nature")
-	changed, err := native.db.PersonNatureSet(context.Background(), person.ID, nature, v.globals.actor)
+	changed, err := native.db.PersonNatureSet(context.Background(), person.ID, nature, paroleID, v.globals.actor)
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}

@@ -236,10 +236,11 @@ func (d *DB) PersonAliasesShared(ctx context.Context, normalized string, personI
 	return slugs, err
 }
 
-// PersonNatureSet changes the nature of a person (personne_nature) and answers the columns that
-// really changed.
-func (d *DB) PersonNatureSet(ctx context.Context, personID int64, nature, by string) ([]string, error) {
-	return d.Update(ctx, "personne", personID, by, 0, Field{Name: "nature", Value: nature})
+// PersonNatureSet changes the nature of a person (personne_nature), backed by the owner's approval
+// (paroleID, 0 for none), and answers the columns that really changed. The owner decides the
+// nature of a sender themselves (#355): the tool never sorts senders automatically.
+func (d *DB) PersonNatureSet(ctx context.Context, personID int64, nature string, paroleID int64, by string) ([]string, error) {
+	return d.Update(ctx, "personne", personID, by, paroleID, Field{Name: "nature", Value: nature})
 }
 
 // PersonTrustSet writes a new trust level of a person (personne_confiance): the source is the

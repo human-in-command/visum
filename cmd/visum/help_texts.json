@@ -5060,6 +5060,15 @@
     },
     {
      "flags": [
+      "--nature"
+     ],
+     "help": {
+      "key": "arg.personne inventaire.nature"
+     },
+     "metavar": "{human,machine,list}"
+    },
+    {
+     "flags": [
       "--min-messages"
      ],
      "help": {
@@ -5164,6 +5173,16 @@
      ],
      "help": {},
      "metavar": "{human,machine,list}",
+     "required": true
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL",
      "required": true
     }
    ],

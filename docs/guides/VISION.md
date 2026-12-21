@@ -16,3 +16,5 @@ It remembers, it advises, and it enforces what was decided. It never decides in 
 ## Using this page
 
 When a design choice is unclear, these principles decide. A change that contradicts one of them is discussed first; behavior that contradicts one of them is a bug.
+
+One settled choice they decide: Visum never sorts senders automatically. Every new number or address gets a contact record, created `human`; the agent proposes which records look like services (`person inventory --nature human`); the owner alone decides, with `person nature REF --nature … --approval "…"`, and later collections keep that decision on the record.
