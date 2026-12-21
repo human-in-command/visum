@@ -7409,6 +7409,24 @@
    ],
    "positionals": []
   },
+  "serve": {
+   "description": {
+    "key": "cmd.serve"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--socket"
+     ],
+     "help": {
+      "key": "arg.serve.socket"
+     },
+     "metavar": "PATH"
+    }
+   ],
+   "positionals": []
+  },
   "setting": {
    "description": {
     "key": "grp.reglage"

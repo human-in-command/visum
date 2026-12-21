@@ -2347,5 +2347,17 @@
   "msg.activite.recent_found": "{n} recent cross-channel or same-topic message(s) found ({exemples}): read at the source before writing",
   "msg.activite.source_never_finished": "{source} (no finished collection pass)",
   "msg.activite.source_stale": "{source} ({age} min ago, {quand})",
-  "msg.activite.collection_stale": "local collection may be stale (>{seuil} min): {sources}. Run `{prog} collect` to refresh before sending (warning only, does not block)"
+  "msg.activite.collection_stale": "local collection may be stale (>{seuil} min): {sources}. Run `{prog} collect` to refresh before sending (warning only, does not block)",
+  "cmd.serve": "serve calls on a local Unix socket: each call runs as the Visum user, for an agent that runs as another user",
+  "arg.serve.socket": "path of the socket to listen on (not needed when systemd passes the socket)",
+  "msg.socket.path_option": "{option} names a file of this machine and a call through the Visum socket cannot use it: the server would open it with its own rights",
+  "msg.socket.unavailable": "cannot reach the Visum server on {socket}: {detail}",
+  "msg.socket.refused": "the Visum server did not run the call: {detail}",
+  "msg.socket.stdin_too_large": "standard input is larger than {limit} bytes: not sent",
+  "msg.socket.stdin_read": "cannot read standard input: {detail}",
+  "msg.serve.socket_missing": "serve needs --socket PATH, or a socket passed by systemd",
+  "msg.serve.client_mode": "serve cannot run while --socket or VISUM_SOCKET asks for client mode: unset it to start the server",
+  "msg.serve.served": "serve cannot be called through the Visum socket",
+  "msg.serve.no_db": "serve takes no --db: each call opens the database of the user that runs the server",
+  "msg.serve.failed": "visum serve stopped: {detail}"
 }

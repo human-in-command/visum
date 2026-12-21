@@ -37,6 +37,7 @@ Global options, read before the command:
   --json       answer in JSON: a failed call then writes its error envelope to stdout
   --db PATH    path to the SQLite database
   --as WHO     actor for the audit history
+  --socket PATH  forward the call to a Visum server on this local socket (or set VISUM_SOCKET)
 
 Help of one command: visum <object> --help, visum <object> <verb> --help
 `
@@ -54,7 +55,7 @@ type request struct {
 	option  string // "help" or "version": a global option that answers by itself ends the reading
 	command string // the first word that is neither a global option nor the value of one; "" when there is none
 	index   int    // index of command in argv, len(argv) when there is none
-	missing string // "--db" or "--as" whose value is absent, before any command
+	missing string // "--db", "--as" or "--socket" whose value is absent, before any command
 }
 
 // scan reads argv, without the program name, up to the command word. Pure.
@@ -74,7 +75,7 @@ func scan(argv []string) request {
 			r.option = "version"
 			r.index = i
 			return r
-		case "--db", "--as":
+		case "--db", "--as", "--socket":
 			if i+1 >= len(argv) {
 				r.missing = arg
 				r.index = len(argv)
@@ -89,7 +90,7 @@ func scan(argv []string) request {
 			}
 			return r
 		default:
-			if strings.HasPrefix(arg, "--db=") || strings.HasPrefix(arg, "--as=") {
+			if strings.HasPrefix(arg, "--db=") || strings.HasPrefix(arg, "--as=") || strings.HasPrefix(arg, "--socket=") {
 				continue
 			}
 			r.command = arg
@@ -246,6 +247,7 @@ func init() {
 		"collect":    runCollect,
 		"collection": runCollection,
 		"watch":      runWatch,
+		"serve":      runServe,
 	}
 }
 
@@ -258,6 +260,12 @@ func outcome(code int, err error) int {
 }
 
 func main() {
+	argv := os.Args[1:]
+	if r := scan(argv); r.option == "" && r.missing == "" {
+		if socket, rest := socketSelection(argv, r, os.Getenv(envSocket)); socket != "" {
+			os.Exit(runClient(socket, rest, os.Args[0], os.Stdin, os.Stdout, os.Stderr))
+		}
+	}
 	held := holdUpdateLock(os.Args[1:])
 	code := runArgs(os.Args[1:], os.Args[0], os.Stdout, os.Stderr)
 	releaseUpdateLock(held)
