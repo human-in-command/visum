@@ -271,9 +271,9 @@ func toHandleConversationOf(entry core.ConversationEntry, loc *time.Location, tr
 	return out
 }
 
-// channelRows reads every channel row by id (`_canaux`).
+// channelRows reads every channel row by id (`_canaux`), sealed conversations hidden (#695).
 func channelRows(ctx context.Context, c *sql.Conn) (map[int64]ChannelRow, error) {
-	rows, err := rowMap(ctx, c, "SELECT id, titre, type, ref_externe FROM canal")
+	rows, err := rowMap(ctx, c, "SELECT id, titre, type, ref_externe FROM canal WHERE "+unsealedChannelCondition("canal"))
 	if err != nil {
 		return nil, err
 	}
@@ -285,10 +285,14 @@ func channelRows(ctx context.Context, c *sql.Conn) (map[int64]ChannelRow, error)
 	return out, nil
 }
 
-// waitingCaseRows reads the cases that may wait (`SQL_DOSSIERS_ATTENTE`).
+// waitingCasesSQL reads the cases that may wait (`SQL_DOSSIERS_ATTENTE`), sealed-only cases hidden (#695). Pure SQL text.
+func waitingCasesSQL() string {
+	return "SELECT id, titre, etat, echeance FROM dossier WHERE etat IN ('ouvert','attente_titulaire','attente_tiers') AND " + unsealedCaseCondition("dossier")
+}
+
+// waitingCaseRows reads the cases that may wait (`SQL_DOSSIERS_ATTENTE`), sealed-only cases hidden (#695).
 func waitingCaseRows(ctx context.Context, c *sql.Conn, scope *core.SpaceScope) ([]core.CaseRow, error) {
-	rows, err := rowMap(ctx, c,
-		"SELECT id, titre, etat, echeance FROM dossier WHERE etat IN ('ouvert','attente_titulaire','attente_tiers')")
+	rows, err := rowMap(ctx, c, waitingCasesSQL())
 	if err != nil {
 		return nil, err
 	}
@@ -569,8 +573,8 @@ var awaitingLastSQL = `WITH d AS (SELECT canal_id, MAX(recu_le) AS r FROM messag
     FROM d JOIN message m ON m.canal_id=d.canal_id AND m.recu_le=d.r JOIN canal c ON c.id=d.canal_id
     WHERE ` + unsealedMessageCondition("m") + ` ORDER BY m.id`
 
-const awaitingDeadlinesSQL = `SELECT DISTINCT m.canal_id, d.id, d.echeance FROM message m JOIN dossier d ON d.id=m.dossier_id
-    WHERE d.etat IN ('ouvert','attente_titulaire','attente_tiers') AND d.echeance IS NOT NULL
+var awaitingDeadlinesSQL = `SELECT DISTINCT m.canal_id, d.id, d.echeance FROM message m JOIN dossier d ON d.id=m.dossier_id
+    WHERE d.etat IN ('ouvert','attente_titulaire','attente_tiers') AND d.echeance IS NOT NULL AND ` + unsealedMessageCondition("m") + ` AND ` + unsealedCaseCondition("d") + `
     ORDER BY d.echeance, d.id`
 
 // caseDeadlinesByChannel is `_echeances_par_conversation`: the nearest deadline per channel.

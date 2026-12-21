@@ -33,7 +33,7 @@ var suitesSQL = `SELECT m.id, m.canal_id, m.auteur_nom, m.echeance_relance, c.ti
     JOIN historique h ON h.id=(SELECT MAX(id) FROM historique WHERE table_nom='message' AND ligne_id=m.id AND champ='suite')
     JOIN journal j ON j.id=CAST(h.apres AS INTEGER)
     WHERE m.echeance_relance IS NOT NULL AND m.statut IN ('clos','ignore','envoye')
-      AND ` + unsealedMessageCondition("m") + ` ORDER BY m.echeance_relance, m.id`
+      AND ` + unsealedMessageCondition("m") + ` AND ` + unsealedJournalCondition("j") + ` ORDER BY m.echeance_relance, m.id`
 
 // suitesVue is `services_suite.vue`: only the follow-ups whose local day is due.
 func suitesVue(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator,
@@ -200,10 +200,16 @@ type deferredRow struct {
 	sendID     *int64
 }
 
-// deferredQualifications is `dettes_actives`: the rows still owed today, summarized.
+// deferredDebtsSQL is the qualification debts still owed (`dettes_actives`); a debt naming a sealed
+// person is filtered at resolution (#695), in `deferredPerson`. Pure SQL text.
+func deferredDebtsSQL() string {
+	return "SELECT * FROM qualification_differee WHERE envoi_id IS NOT NULL AND levee_le IS NULL ORDER BY id"
+}
+
+// deferredQualifications is `dettes_actives`: the rows still owed today, summarized. A debt naming a
+// sealed person is hidden (#695): neither its contact nor its send count stands.
 func deferredQualifications(ctx context.Context, c *sql.Conn, tr *core.Translator) (*DeferredQualification, error) {
-	rows, err := rowMap(ctx, c,
-		"SELECT * FROM qualification_differee WHERE envoi_id IS NOT NULL AND levee_le IS NULL ORDER BY id")
+	rows, err := rowMap(ctx, c, deferredDebtsSQL())
 	if err != nil {
 		return nil, err
 	}
@@ -250,10 +256,17 @@ func deferredRestante(ctx context.Context, c *sql.Conn, row map[string]any) (*de
 		}
 		return &out, nil
 	}
-	personID, slug, found, err := deferredPerson(ctx, c, out.personID, out.identifier)
-	if err != nil || !found {
+	personID, slug, found, sealed, err := deferredPerson(ctx, c, out.personID, out.identifier)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
 		_ = slug
-		return &out, err
+		return &out, nil
+	}
+	if sealed {
+		// The debt names a sealed person: nothing of it is owed in view (#695).
+		return nil, nil
 	}
 	qualified, err := deferredQualified(ctx, c, personID)
 	if err != nil {
@@ -267,8 +280,9 @@ func deferredRestante(ctx context.Context, c *sql.Conn, row map[string]any) (*de
 	return &out, nil
 }
 
-// deferredPerson follows a debt's person through merges (`_personne_courante`).
-func deferredPerson(ctx context.Context, c *sql.Conn, personID *int64, identifier string) (int64, string, bool, error) {
+// deferredPerson follows a debt's person through merges (`_personne_courante`), reporting whether the
+// person the debt stands on is sealed (#695).
+func deferredPerson(ctx context.Context, c *sql.Conn, personID *int64, identifier string) (int64, string, bool, bool, error) {
 	pid := int64(0)
 	if personID != nil {
 		pid = *personID
@@ -277,19 +291,19 @@ func deferredPerson(ctx context.Context, c *sql.Conn, personID *int64, identifie
 			"SELECT personne_id FROM identite WHERE type='mail' AND lower(valeur)=lower(?) AND valide_au IS NULL ORDER BY id DESC LIMIT 1",
 			identifier)
 		if err != nil {
-			return 0, "", false, err
+			return 0, "", false, false, err
 		}
 		if row == nil {
-			return 0, "", false, nil
+			return 0, "", false, false, nil
 		}
 		pid = mustInt(row, "personne_id")
 	} else {
 		row, err := oneRow(ctx, c, "SELECT id FROM personne WHERE slug=?", identifier)
 		if err != nil {
-			return 0, "", false, err
+			return 0, "", false, false, err
 		}
 		if row == nil {
-			return 0, "", false, nil
+			return 0, "", false, false, nil
 		}
 		pid = mustInt(row, "id")
 	}
@@ -297,20 +311,20 @@ func deferredPerson(ctx context.Context, c *sql.Conn, personID *int64, identifie
 	for pid != 0 && !seen[pid] {
 		seen[pid] = true
 		row, err := oneRow(ctx, c,
-			"SELECT id, slug, fusionnee_dans_id FROM personne WHERE id=?", pid)
+			"SELECT id, slug, scelle_le, fusionnee_dans_id FROM personne WHERE id=?", pid)
 		if err != nil {
-			return 0, "", false, err
+			return 0, "", false, false, err
 		}
 		if row == nil {
-			return 0, "", false, nil
+			return 0, "", false, false, nil
 		}
 		next := intPtr(row, "fusionnee_dans_id")
 		if next == nil || *next == 0 {
-			return pid, rowString(row, "slug"), true, nil
+			return pid, rowString(row, "slug"), true, textPtr(row, "scelle_le") != nil, nil
 		}
 		pid = *next
 	}
-	return 0, "", false, nil
+	return 0, "", false, false, nil
 }
 
 // deferredQualified is `_qualifiee` over the current card of the person.
@@ -485,11 +499,15 @@ func sourceUnreadByChannel(ctx context.Context, c *sql.Conn, ids []int64) (map[i
 	return out, nil
 }
 
+// draftNotesSQL is the open drafts of one conversation, sealed proposals hidden (#695). Pure SQL text.
+func draftNotesSQL() string {
+	return "SELECT id, canal_id, cree_le FROM proposition p WHERE p.canal_id=? AND p.etat='ouverte' AND p.action='propose' AND " +
+		unsealedProposalCondition("p") + " ORDER BY p.id"
+}
+
 // draftNotes is `services_brouillon.notes_de`: the lines about open drafts an answer followed.
 func draftNotes(ctx context.Context, c *sql.Conn, channelID int64, loc *time.Location, tr *core.Translator) ([]string, error) {
-	props, err := rowMap(ctx, c,
-		"SELECT id, canal_id, cree_le FROM proposition WHERE canal_id=? AND etat='ouverte' AND action='propose' ORDER BY id",
-		channelID)
+	props, err := rowMap(ctx, c, draftNotesSQL(), channelID)
 	if err != nil {
 		return nil, err
 	}

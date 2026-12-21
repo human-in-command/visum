@@ -180,9 +180,7 @@ func (d *DB) BriefDayIn(ctx context.Context, nowISO string, loc *time.Location, 
 			return err
 		}
 		result.Agenda, result.MoreMeetings = briefListCut(agenda, core.ViewMeetingsOfDay, tr)
-		draftRows, err := rowMap(ctx, c,
-			"SELECT p.id, p.canal_id, p.destinataires, c.titre FROM proposition p LEFT JOIN canal c ON c.id=p.canal_id "+
-				"WHERE p.etat='ouverte' AND p.action='propose' ORDER BY p.id DESC")
+		draftRows, err := rowMap(ctx, c, briefDayDraftsSQL())
 		if err != nil {
 			return err
 		}
@@ -214,6 +212,13 @@ func (d *DB) BriefDayIn(ctx context.Context, nowISO string, loc *time.Location, 
 		return BriefDayResult{}, err
 	}
 	return result, nil
+}
+
+// briefDayDraftsSQL is the open drafts of the day view, proposals of sealed conversations or sealed
+// messages hidden (#695). Pure SQL text.
+func briefDayDraftsSQL() string {
+	return "SELECT p.id, p.canal_id, p.destinataires, c.titre FROM proposition p LEFT JOIN canal c ON c.id=p.canal_id " +
+		"WHERE p.etat='ouverte' AND p.action='propose' AND " + unsealedProposalCondition("p") + " ORDER BY p.id DESC"
 }
 
 // briefDayTriage fills the triage-built sections of the day view (`vue_conversations` over the

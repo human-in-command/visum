@@ -55,12 +55,17 @@ func briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.L
 	return lines, deferred, nil
 }
 
+// briefUncertainSendsSQL is the sends of unknown fate, sealed send records hidden (#695). Pure SQL text.
+func briefUncertainSendsSQL() string {
+	return "SELECT e.id, e.canal_id, c.titre AS canal FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id " +
+		"WHERE e.simule=0 AND e.ref_message IS NULL AND e.http IS NULL AND e.le>? AND " +
+		unsealedSendCondition("e") + " ORDER BY e.id"
+}
+
 // briefUncertainSends names the sends nobody knows the fate of.
 func briefUncertainSends(ctx context.Context, c *sql.Conn, sinceRow string, scope *core.SpaceScope) ([]string, error) {
 	lines := []string{}
-	uncertainRows, err := rowMap(ctx, c,
-		"SELECT e.id, e.canal_id, c.titre AS canal FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id "+
-			"WHERE e.simule=0 AND e.ref_message IS NULL AND e.http IS NULL AND e.le>? ORDER BY e.id", sinceRow)
+	uncertainRows, err := rowMap(ctx, c, briefUncertainSendsSQL(), sinceRow)
 	if err != nil {
 		return nil, err
 	}
@@ -107,10 +112,9 @@ func briefSourceWarnings(ctx context.Context, c *sql.Conn, sinceRow string) ([]s
 	return lines, nil
 }
 
-// briefUnsentApprovals names the proposals approved and not sent.
-func briefUnsentApprovals(ctx context.Context, c *sql.Conn, sinceRow string, scope *core.SpaceScope) ([]string, error) {
-	lines := []string{}
-	approvedRows, err := rowMap(ctx, c, `
+// briefUnsentApprovalsSQL is the approved proposals not sent, sealed proposals hidden (#695). Pure SQL text.
+func briefUnsentApprovalsSQL() string {
+	return `
 		SELECT p.id, p.canal_id, p.destinataires, c.titre FROM proposition p
 		JOIN reponse_titulaire r ON r.id=(SELECT MAX(id) FROM reponse_titulaire WHERE proposition_id=p.id)
 		LEFT JOIN canal c ON c.id=p.canal_id
@@ -118,7 +122,14 @@ func briefUnsentApprovals(ctx context.Context, c *sql.Conn, sinceRow string, sco
 		  AND NOT EXISTS (SELECT 1 FROM envoi e WHERE e.simule=0
 						  AND (e.proposition_id=p.id OR (e.canal_id=p.canal_id AND e.le>=r.cree_le)))
 		  AND NOT EXISTS (SELECT 1 FROM message m WHERE m.canal_id=p.canal_id AND m.recu_le>=r.cree_le
-						  AND m.emetteur IN ('titulaire','assistant','assistant_presume')) ORDER BY p.id`, sinceRow)
+						  AND m.emetteur IN ('titulaire','assistant','assistant_presume'))
+		  AND ` + unsealedProposalCondition("p") + ` ORDER BY p.id`
+}
+
+// briefUnsentApprovals names the proposals approved and not sent.
+func briefUnsentApprovals(ctx context.Context, c *sql.Conn, sinceRow string, scope *core.SpaceScope) ([]string, error) {
+	lines := []string{}
+	approvedRows, err := rowMap(ctx, c, briefUnsentApprovalsSQL(), sinceRow)
 	if err != nil {
 		return nil, err
 	}
@@ -135,12 +146,17 @@ func briefUnsentApprovals(ctx context.Context, c *sql.Conn, sinceRow string, sco
 	return lines, nil
 }
 
+// briefOwnerWaitWakeupsSQL counts the wake-ups not seen, sealed wake-ups hidden from the count (#695).
+// Pure SQL text.
+func briefOwnerWaitWakeupsSQL() string {
+	return "SELECT COUNT(*) AS n, MAX(id) AS last_id FROM reveil WHERE suite IS NULL AND pris_en_compte_le IS NULL " +
+		"AND COALESCE(detail,'')<>'ombre' AND " + unsealedWakeupCondition("reveil") //nolint:misspell // stored wakeup shadow mark, shared with Python
+}
+
 // briefOwnerWaits names the wake-ups not seen and the mandates waiting for the owner.
 func briefOwnerWaits(ctx context.Context, c *sql.Conn) ([]string, error) {
 	lines := []string{}
-	wakeupRow, err := oneRow(ctx, c,
-		"SELECT COUNT(*) AS n, MAX(id) AS last_id FROM reveil WHERE suite IS NULL AND pris_en_compte_le IS NULL "+
-			"AND COALESCE(detail,'')<>'ombre'") //nolint:misspell // stored wakeup shadow mark, shared with Python
+	wakeupRow, err := oneRow(ctx, c, briefOwnerWaitWakeupsSQL())
 	if err != nil {
 		return nil, err
 	}
@@ -160,13 +176,20 @@ func briefOwnerWaits(ctx context.Context, c *sql.Conn) ([]string, error) {
 	return lines, nil
 }
 
+// briefUnreportedSendsSQL counts the automatic sends still to report, sealed send records hidden from the
+// count (#695). Pure SQL text.
+func briefUnreportedSendsSQL() string {
+	return `
+		SELECT COUNT(*) AS n FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id
+		WHERE e.mode='auto' AND e.simule=0 AND e.type='message' AND COALESCE(c.type,'')<>'notes' AND ` +
+		unsealedSendCondition("e") + ` AND NOT EXISTS
+		  (SELECT 1 FROM lien l WHERE l.objet_table='envoi' AND l.objet_id=e.id AND l.type='compte_rendu')`
+}
+
 // briefUnreportedSends counts the automatic sends still to report.
 func briefUnreportedSends(ctx context.Context, c *sql.Conn) ([]string, error) {
 	lines := []string{}
-	unreportedRow, err := oneRow(ctx, c, `
-		SELECT COUNT(*) AS n FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id
-		WHERE e.mode='auto' AND e.simule=0 AND e.type='message' AND COALESCE(c.type,'')<>'notes' AND NOT EXISTS
-		  (SELECT 1 FROM lien l WHERE l.objet_table='envoi' AND l.objet_id=e.id AND l.type='compte_rendu')`)
+	unreportedRow, err := oneRow(ctx, c, briefUnreportedSendsSQL())
 	if err != nil {
 		return nil, err
 	}

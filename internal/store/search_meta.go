@@ -170,7 +170,7 @@ func (d *DB) searchMetaOnConn(ctx context.Context, c *sql.Conn, key core.SearchK
 			Link:    searchLinkText("topic list (slug " + rowTextValue(row, "slug") + ")"),
 		}, nil
 	case "dossier":
-		row, err := oneRow(ctx, c, "SELECT * FROM dossier WHERE id=?", key.ID)
+		row, err := oneRow(ctx, c, "SELECT * FROM dossier WHERE id=? AND "+unsealedCaseCondition("dossier"), key.ID)
 		if err != nil || row == nil {
 			return nil, err
 		}
@@ -181,7 +181,7 @@ func (d *DB) searchMetaOnConn(ctx context.Context, c *sql.Conn, key core.SearchK
 			Link:    searchLinkText("case show " + strconv.FormatInt(key.ID, 10)),
 		}, nil
 	case "rule", "note":
-		row, err := oneRow(ctx, c, "SELECT * FROM "+key.Table+" WHERE id=?", key.ID)
+		row, err := oneRow(ctx, c, searchMetaObjectSQL(key.Table), key.ID)
 		if err != nil || row == nil {
 			return nil, err
 		}
@@ -192,7 +192,7 @@ func (d *DB) searchMetaOnConn(ctx context.Context, c *sql.Conn, key core.SearchK
 		meta, qerr := d.searchNoteMeta(ctx, c, row, key.ID, loc)
 		return meta, qerr
 	case "journal":
-		row, err := oneRow(ctx, c, "SELECT * FROM journal WHERE id=?", key.ID)
+		row, err := oneRow(ctx, c, "SELECT * FROM journal WHERE id=? AND "+unsealedJournalCondition("journal"), key.ID)
 		if err != nil || row == nil {
 			return nil, err
 		}
@@ -212,7 +212,7 @@ func (d *DB) searchMetaOnConn(ctx context.Context, c *sql.Conn, key core.SearchK
 	case "proposition":
 		row, err := oneRow(ctx, c,
 			"SELECT p.*, (SELECT reponse FROM reponse_titulaire WHERE proposition_id=p.id ORDER BY id DESC LIMIT 1) AS reponse "+ //nolint:misspell // SQL names shared with Python
-				"FROM proposition p WHERE id=?", key.ID)
+				"FROM proposition p WHERE id=? AND "+unsealedProposalCondition("p"), key.ID)
 		if err != nil || row == nil {
 			return nil, err
 		}
@@ -316,6 +316,17 @@ func (d *DB) searchRuleMeta(ctx context.Context, c *sql.Conn, row map[string]any
 	return meta, nil
 }
 
+// searchMetaObjectSQL is the row query of a rule or note result, a note hidden when it targets a sealed
+// person, a sealed conversation, a sealed-only case, or a missing/sealed message or attachment (#695).
+// Pure SQL text.
+func searchMetaObjectSQL(table string) string {
+	query := "SELECT * FROM " + table + " WHERE id=?"
+	if table == "note" {
+		query += " AND " + unsealedNoteCondition("note")
+	}
+	return query
+}
+
 // searchNoteMeta is the metadata of a note result: its object link, the linked person for a person's
 // note, the message of an attachment note.
 func (d *DB) searchNoteMeta(ctx context.Context, c *sql.Conn, row map[string]any, id int64, loc *time.Location) (*SearchMeta, error) {
@@ -346,15 +357,18 @@ func (d *DB) searchNoteMeta(ctx context.Context, c *sql.Conn, row map[string]any
 		if err != nil {
 			return nil, err
 		}
-		if piece != nil {
-			meta.Attachment = rowTextPtr(piece, "nom")
-			messageID := rowIntValue(piece, "message_id")
-			meta.MessageID = &messageID
-			meta.Author = rowTextPtr(piece, "auteur_nom")
-			meta.Person = rowTextPtr(piece, "auteur_nom")
-			meta.PersonID = optIntPtr(piece, "auteur_personne_id")
-			meta.Link = searchLinkText("message show " + strconv.FormatInt(messageID, 10))
+		if piece == nil {
+			// The attachment's message is sealed or gone: the note says something about a sealed person,
+			// the whole result is skipped (#695) rather than excerpting the note text.
+			return nil, nil
 		}
+		meta.Attachment = rowTextPtr(piece, "nom")
+		messageID := rowIntValue(piece, "message_id")
+		meta.MessageID = &messageID
+		meta.Author = rowTextPtr(piece, "auteur_nom")
+		meta.Person = rowTextPtr(piece, "auteur_nom")
+		meta.PersonID = optIntPtr(piece, "auteur_personne_id")
+		meta.Link = searchLinkText("message show " + strconv.FormatInt(messageID, 10))
 	}
 	return meta, nil
 }

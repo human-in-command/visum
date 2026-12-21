@@ -170,6 +170,22 @@ func missingPersonNamesOnConn(ctx context.Context, c *sql.Conn, wanted, present 
 	return names, nil
 }
 
+// preflightOpenCasesSQL is the open-case query of `preflight open`, sealed-only cases hidden (#695): they
+// exist solely for sealed persons. Pure SQL text.
+func preflightOpenCasesSQL(inClause string) string {
+	return "SELECT DISTINCT d.id, d.titre, d.etat, d.ne_jamais_relancer FROM dossier d " +
+		"LEFT JOIN dossier_personne dp ON dp.dossier_id=d.id WHERE d.etat NOT IN ('clos','abandonne') AND " +
+		"(dp.personne_id IN (" + inClause + ") OR d.sujet_id IS ?) AND " + unsealedCaseCondition("d") + " ORDER BY d.id"
+}
+
+// preflightStyleLinesSQL is the style query of `preflight open`, styles scoped to a sealed person or a
+// sealed conversation hidden (#695): their notes and quoted examples stay out of the resolution. Pure SQL
+// text.
+func preflightStyleLinesSQL() string {
+	return "SELECT * FROM style_titulaire WHERE valide_au IS NULL AND statut<>'refuse' AND " +
+		unsealedStyleCondition("style_titulaire") + " ORDER BY id"
+}
+
 func readOpenCasesOnConn(ctx context.Context, c *sql.Conn, pids []int64, topicID *int64,
 	out *PreflightContextBundle) error {
 	inClause := "NULL"
@@ -183,9 +199,7 @@ func readOpenCasesOnConn(ctx context.Context, c *sql.Conn, pids []int64, topicID
 		tid = *topicID
 	}
 	params = append(params, tid)
-	rows, err := rowMap(ctx, c, "SELECT DISTINCT d.id, d.titre, d.etat, d.ne_jamais_relancer FROM dossier d "+
-		"LEFT JOIN dossier_personne dp ON dp.dossier_id=d.id WHERE d.etat NOT IN ('clos','abandonne') AND "+
-		"(dp.personne_id IN ("+inClause+") OR d.sujet_id IS ?) ORDER BY d.id", params...)
+	rows, err := rowMap(ctx, c, preflightOpenCasesSQL(inClause), params...)
 	if err != nil {
 		return err
 	}
@@ -200,7 +214,7 @@ func readOpenCasesOnConn(ctx context.Context, c *sql.Conn, pids []int64, topicID
 
 func readPeopleAndStylesOnConn(ctx context.Context, c *sql.Conn, channel PreflightChannelFull,
 	people []PreflightPersonRow, topicID *int64, tr *core.Translator, out *PreflightContextBundle) error {
-	styleRows, err := rowMap(ctx, c, "SELECT * FROM style_titulaire WHERE valide_au IS NULL AND statut<>'refuse' ORDER BY id")
+	styleRows, err := rowMap(ctx, c, preflightStyleLinesSQL())
 	if err != nil {
 		return err
 	}
