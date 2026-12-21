@@ -249,6 +249,7 @@ func init() {
 		"watch":      runWatch,
 		"serve":      runServe,
 		"mcp":        runMCP,
+		"client-key": runClientKey,
 	}
 }
 

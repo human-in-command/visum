@@ -70,8 +70,8 @@ func TestSettingListOnAFreshDatabase(t *testing.T) {
 		t.Fatalf("envelope head: %+v", doc)
 	}
 	settings := settingsOf(t, doc)
-	if len(settings) != 11 {
-		t.Fatalf("eleven settings: %d", len(settings))
+	if len(settings) != 12 {
+		t.Fatalf("twelve settings: %d", len(settings))
 	}
 	first, _ := settings[0].(map[string]any)
 	if first["name"] != "wake_hours" || first["value"] != "8-20" || first["space"] != nil {
@@ -136,7 +136,7 @@ func TestSettingRefusalsCarryThePythonSentences(t *testing.T) {
 		{"invalid value", []string{"--json", "setting", "set", "quiet_minutes", "99"},
 			"quiet_minutes: invalid value '99' (expected: 0-30)"},
 		{"unknown setting", []string{"--json", "setting", "set", "nope", "5"},
-			"unknown setting: nope (settings: wake_hours, wake_days, checkpoint_times, quiet_minutes, group_active_days, reply_late_days, case_late_days, meeting_change_days, auto_cap_hourly, auto_cap_daily, auto_block_attachments)"},
+			"unknown setting: nope (settings: wake_hours, wake_days, checkpoint_times, quiet_minutes, group_active_days, reply_late_days, case_late_days, meeting_change_days, auto_cap_hourly, auto_cap_daily, auto_block_attachments, access_mode)"},
 		{"space on a setting without spaces", []string{"--json", "setting", "set", "quiet_minutes", "5", "--space", "home"},
 			"quiet_minutes is the same for every space: no --space"},
 		{"undeclared space", []string{"--json", "setting", "set", "wake_hours", "9-18", "--space", "home"},
@@ -214,6 +214,31 @@ func TestSettingLeafHelpIsNative(t *testing.T) {
 	}
 }
 
+func TestSettingAccessModeResetReadsTheFile(t *testing.T) {
+	conf := core.DefaultINI(core.SystemLinux)
+	if err := conf.Set("general", core.SettingAccessMode, core.AccessModeProtected); err != nil {
+		t.Fatal(err)
+	}
+	// the file says protected: a reset keeps protected, no relaxation, no approval
+	if settingChangeRequiresApproval(conf, core.SettingAccessMode, "", false, "", false) {
+		t.Error("resetting access_mode while the file says protected must not require approval")
+	}
+	if settingChangeRequiresApproval(conf, core.SettingAccessMode, core.AccessModeProtected, true, "", false) {
+		t.Error("resetting a set protected back to the file's protected mode must not require approval")
+	}
+	if settingChangeRequiresApproval(conf, core.SettingAccessMode, core.AccessModeOpen, true, "", false) {
+		t.Error("resetting a set open while the file says protected must not require approval")
+	}
+	// nothing protected anywhere: a reset relaxes nothing
+	if settingChangeRequiresApproval(nil, core.SettingAccessMode, core.AccessModeOpen, true, "", false) {
+		t.Error("resetting a set open with no protected mode anywhere must not require approval")
+	}
+	// the set value is the only protected one: a reset drops to the file's open, and relaxes
+	if !settingChangeRequiresApproval(nil, core.SettingAccessMode, core.AccessModeProtected, true, "", false) {
+		t.Error("resetting a set protected with no protected mode in the file must require approval")
+	}
+}
+
 func TestSettingChangeRequiresApproval(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -235,9 +260,17 @@ func TestSettingChangeRequiresApproval(t *testing.T) {
 		{"raise active hourly cap", core.SettingAutoCapHourly, "5", true, "10", true, true},
 		{"lower active hourly cap", core.SettingAutoCapHourly, "5", true, "2", true, false},
 		{"reset active hourly cap", core.SettingAutoCapHourly, "5", true, "", false, true},
+		{"enable access_mode protected from open", core.SettingAccessMode, "open", true, "protected", true, false},
+		{"enable access_mode protected from unset", core.SettingAccessMode, "", false, "PROTECTED", true, false},
+		{"keep access_mode protected", core.SettingAccessMode, "protected", true, "protected", true, false},
+		{"keep access_mode open", core.SettingAccessMode, "open", true, "open", true, false},
+		{"relax access_mode to open", core.SettingAccessMode, "protected", true, "open", true, true},
+		{"reset access_mode while protected", core.SettingAccessMode, "protected", true, "", false, true},
+		{"reset access_mode while open", core.SettingAccessMode, "open", true, "", false, false},
+		{"reset access_mode unset, nothing in the file", core.SettingAccessMode, "", false, "", false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := settingChangeRequiresApproval(tc.setting, tc.oldRaw, tc.oldFound, tc.value, tc.isSet); got != tc.want {
+			if got := settingChangeRequiresApproval(nil, tc.setting, tc.oldRaw, tc.oldFound, tc.value, tc.isSet); got != tc.want {
 				t.Errorf("settingChangeRequiresApproval(%q, %q, %v, %q, %v) = %v, want %v",
 					tc.setting, tc.oldRaw, tc.oldFound, tc.value, tc.isSet, got, tc.want)
 			}

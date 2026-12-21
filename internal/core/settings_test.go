@@ -17,10 +17,10 @@ func setting(t *testing.T, name string) *Setting {
 	return s
 }
 
-func TestTheClosedListOfEleven(t *testing.T) {
+func TestTheClosedListOfTwelve(t *testing.T) {
 	want := []string{"wake_hours", "wake_days", "checkpoint_times", "quiet_minutes",
 		"group_active_days", "reply_late_days", "case_late_days", "meeting_change_days",
-		"auto_cap_hourly", "auto_cap_daily", "auto_block_attachments"}
+		"auto_cap_hourly", "auto_cap_daily", "auto_block_attachments", SettingAccessMode}
 	got := make([]string, len(Settings))
 	for i := range Settings {
 		got[i] = Settings[i].Name
@@ -39,7 +39,8 @@ func TestNothingThatWidensTheSends(t *testing.T) {
 	}
 	for i := range Settings {
 		s := &Settings[i]
-		if s.HasINI && s.INISection != CollectSection && s.INISection != "checkpoints" && s.INISection != "case" {
+		if s.HasINI && s.INISection != CollectSection && s.INISection != "checkpoints" &&
+			s.INISection != "case" && (s.Name != SettingAccessMode || s.INISection != "general") {
 			t.Errorf("%s lives in [%s]", s.Name, s.INISection)
 		}
 		for _, key := range s.SpaceKeys {
@@ -65,6 +66,17 @@ func TestNothingThatWidensTheSends(t *testing.T) {
 				t.Errorf("%s must allow enabling freely and require approval to disable", s.Name)
 			}
 		}
+		if s.Name == SettingAccessMode {
+			if s.Default != AccessModeOpen || len(s.SpaceKeys) != 0 || s.INISection != "general" {
+				t.Errorf("%s must default to open, global-only, in [general]", s.Name)
+			}
+			if AccessModeChangeRequiresApproval(AccessModeProtected, AccessModeOpen) != true ||
+				AccessModeChangeRequiresApproval(AccessModeOpen, AccessModeProtected) ||
+				AccessModeChangeRequiresApproval(AccessModeOpen, AccessModeOpen) ||
+				AccessModeChangeRequiresApproval(AccessModeProtected, AccessModeProtected) {
+				t.Errorf("%s must require owner approval only to relax protected to open", s.Name)
+			}
+		}
 	}
 }
 
@@ -80,6 +92,9 @@ func TestSettingValuesAccepted(t *testing.T) {
 		{"auto_block_attachments", "1", "true"},
 		{"auto_block_attachments", "false", "false"},
 		{"auto_block_attachments", "0", "false"},
+		{SettingAccessMode, "open", "open"},
+		{SettingAccessMode, " PROTECTED ", "protected"},
+		{SettingAccessMode, "Protected", "protected"},
 	}
 	for _, c := range cases {
 		got, err := AnalyzeSetting(setting(t, c.name), c.in)
@@ -96,6 +111,7 @@ func TestSettingValuesRefused(t *testing.T) {
 		{"quiet_minutes", "31"}, {"quiet_minutes", "-1"}, {"group_active_days", "0"},
 		{"reply_late_days", "2.5"},
 		{"auto_block_attachments", "maybe"}, {"auto_block_attachments", ""},
+		{SettingAccessMode, "guarded"}, {SettingAccessMode, ""},
 	} {
 		if _, err := AnalyzeSetting(setting(t, c.name), c.in); err == nil {
 			t.Errorf("analyze(%s, %q) was accepted", c.name, c.in)
@@ -165,6 +181,38 @@ func TestSetThenINIThenDefault(t *testing.T) {
 	}
 	if v := withCase.Opt("case", "waiting_owner_days"); v != "8" {
 		t.Errorf("the file's own values are kept for reset: %q", v)
+	}
+}
+
+func TestAccessModeSetThenINIThenDefault(t *testing.T) {
+	withINI := DefaultINI(SystemLinux)
+	_ = withINI.Set("general", SettingAccessMode, "protected")
+	find := func(lines []SettingLine) *SettingLine {
+		for i := range lines {
+			if lines[i].Setting.Name == SettingAccessMode && lines[i].Space == "" {
+				return &lines[i]
+			}
+		}
+		return nil
+	}
+	line := find(SettingLines(DefaultINI(SystemLinux), map[SettingSpot]string{}))
+	if line == nil || line.Value != AccessModeOpen || line.Origin != OriginDefault {
+		t.Errorf("default: %+v", line)
+	}
+	line = find(SettingLines(withINI, map[SettingSpot]string{}))
+	if line == nil || line.Value != AccessModeProtected || line.Origin != OriginAssistantINI {
+		t.Errorf("assistant.ini: %+v", line)
+	}
+	set := map[SettingSpot]string{{Name: SettingAccessMode}: AccessModeProtected}
+	line = find(SettingLines(DefaultINI(SystemLinux), set))
+	if line == nil || line.Value != AccessModeProtected || line.Origin != OriginSet {
+		t.Errorf("set: %+v", line)
+	}
+	if got := EffectiveAccessMode(withINI, "", false); got != AccessModeProtected {
+		t.Errorf("INI protected, no set value: %q", got)
+	}
+	if got := EffectiveAccessMode(DefaultINI(SystemLinux), "open", true); got != AccessModeOpen {
+		t.Errorf("the set value wins over the INI one: %q", got)
 	}
 }
 

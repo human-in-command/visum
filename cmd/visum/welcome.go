@@ -84,7 +84,7 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	safety, err := readAutoSendSafetyState(context.Background(), native.db, native.now)
+	safety, err := readAutoSendSafetyState(context.Background(), native.db, native.conf, native.now)
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
@@ -130,6 +130,9 @@ func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode str
 	}
 	if safety.blockAttachments {
 		obj.Set(core.SettingAutoBlockAttachments, core.BoolValue(true))
+	}
+	if safety.accessMode == core.AccessModeProtected {
+		obj.Set(core.SettingAccessMode, core.StringValue(core.AccessModeProtected))
 	}
 	obj.Set("verification_accord", core.StringValue(tr.T("accueil.accord."+approvalMode))) //nolint:misspell // internal key, translated at the boundary
 	mandates := make([]core.Value, len(result.Mandates))

@@ -265,7 +265,7 @@ func runState(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	if unreadable && rights.Err != nil {
 		warnings = append(warnings, *rights.Err)
 	}
-	safety, err := readAutoSendSafetyState(ctx, native.db, native.now)
+	safety, err := readAutoSendSafetyState(ctx, native.db, native.conf, native.now)
 	if err != nil {
 		return fail(err.Error())
 	}
@@ -279,14 +279,16 @@ func runState(argv []string, req request, prog0 string, stdout, stderr io.Writer
 		wantJSON, stdout, stderr)
 }
 
-// autoSendSafetyState holds the optional automatic-send guardrails shown in `state` and `welcome`.
+// autoSendSafetyState holds the optional guardrails shown in `state` and `welcome`: the
+// automatic-send caps, attachment blocking, and the effective access mode.
 type autoSendSafetyState struct {
 	caps             core.AutoSendCaps
 	capStatus        core.AutoSendCapStatus
 	blockAttachments bool
+	accessMode       string
 }
 
-func readAutoSendSafetyState(ctx context.Context, db *store.DB, now time.Time) (autoSendSafetyState, error) {
+func readAutoSendSafetyState(ctx context.Context, db *store.DB, conf *core.INIFile, now time.Time) (autoSendSafetyState, error) {
 	caps, capStatus, err := db.AutoSendCapSnapshot(ctx, now)
 	if err != nil {
 		return autoSendSafetyState{}, err
@@ -295,10 +297,15 @@ func readAutoSendSafetyState(ctx context.Context, db *store.DB, now time.Time) (
 	if err != nil {
 		return autoSendSafetyState{}, err
 	}
+	modeRaw, modeFound, err := db.Setting(ctx, core.SettingKey(core.SettingAccessMode, ""))
+	if err != nil {
+		return autoSendSafetyState{}, err
+	}
 	return autoSendSafetyState{
 		caps:             caps,
 		capStatus:        capStatus,
 		blockAttachments: core.ParseAutoBlockAttachmentsValue(raw, found),
+		accessMode:       core.EffectiveAccessMode(conf, modeRaw, modeFound),
 	}, nil
 }
 
@@ -445,6 +452,9 @@ func stateData(native nativeRead, snap store.StateSnapshot, notes []store.StateN
 	}
 	if safety.blockAttachments {
 		fields = append(fields, core.Field{Key: core.SettingAutoBlockAttachments, Value: core.BoolValue(true)})
+	}
+	if safety.accessMode == core.AccessModeProtected {
+		fields = append(fields, core.Field{Key: core.SettingAccessMode, Value: core.StringValue(core.AccessModeProtected)})
 	}
 	fields = append(fields,
 		core.Field{Key: "phase", Value: nullableTextValue(snap.Phase)},

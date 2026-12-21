@@ -31,7 +31,7 @@ type Setting struct {
 	SpaceKeys  []string // keys in [espace.<slug>]: the setting may be set for one space
 }
 
-// Settings is the closed list of the eleven personal settings (`REGLAGES`).
+// Settings is the closed list of the twelve personal settings (`REGLAGES`).
 var Settings = []Setting{
 	{
 		Name: "wake_hours", Type: "hours", Default: "8-20", Phrase: "msg.reglages.wake_hours",
@@ -80,6 +80,10 @@ var Settings = []Setting{
 	},
 	{
 		Name: SettingAutoBlockAttachments, Type: "bool", Default: "false", Phrase: "msg.reglages.auto_block_attachments",
+	},
+	{
+		Name: SettingAccessMode, Type: "access_mode", Default: AccessModeOpen, Phrase: "msg.reglages.access_mode",
+		HasINI: true, INISection: "general", INIKeys: []string{SettingAccessMode},
 	},
 }
 
@@ -141,6 +145,13 @@ func AnalyzeSetting(s *Setting, text string) (string, error) {
 			return "false", nil
 		default:
 			return "", fmt.Errorf("true | false")
+		}
+	case "access_mode":
+		switch t {
+		case AccessModeOpen, AccessModeProtected:
+			return t, nil
+		default:
+			return "", fmt.Errorf("open | protected")
 		}
 	default: // int
 		if !digitsPattern.MatchString(t) {
