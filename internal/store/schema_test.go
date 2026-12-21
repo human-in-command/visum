@@ -199,7 +199,7 @@ func assertGolden(t *testing.T, name, got string) {
 	if err != nil {
 		t.Fatalf("read the reference %s: %v", name, err)
 	}
-	want := string(data)
+	want := strings.ReplaceAll(string(data), "\r\n", "\n")
 	if got == want {
 		return
 	}
