@@ -18,7 +18,7 @@ import (
 
 // version is the version this source tree is at; the release build injects the tag's own with
 // -ldflags "-X main.version=...".
-var version = "1.0.0"
+var version = "1.1.0-rc.1"
 
 // The exit codes of the CLI contract, and the one of a message that could not be written.
 const (
