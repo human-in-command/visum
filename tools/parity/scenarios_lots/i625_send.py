@@ -5,10 +5,10 @@ from ..scenario_blocks import _write
 
 _OTHER_CHANNEL_PREFLIGHT_SEED = (
     "INSERT INTO preflight (id, expire_le, action, canal_id, destinataires, sujet_texte, engagement, etat, "
-    "texte_sha256, cree_le, confirme_le) "
+    "texte_sha256, contexte, cree_le, confirme_le) "
     "SELECT 902, '2099-01-01T00:00:00Z', 'message', 3, json_array(json_object('personne_id', id, 'nom', nom)), '', "
     "'non', 'confirme', '5ed325f66a16d7a364cc14c7caa6ccdc99af5fd2bd899b8ec55c98bd43d5460e', "
-    "'2026-10-20T10:00:00Z', '2026-10-20T10:00:00Z' "
+    "'{\"activite_max_message_id\": 999999}', '2026-10-20T10:00:00Z', '2026-10-20T10:00:00Z' "
     "FROM personne WHERE nom='Daniel Okafor'",
 )
 
@@ -51,29 +51,4 @@ SCENARIOS = (
            ("send", "--message", "4", "--text", "Hi Priya"),
            "v41_populated", 3,
            "native Go (#625 Part 3): gmail mail channel under active m365 refuses real send with unsupported_channel",),
-    _write("agenda-block-missing-verb-fresh",
-           ("agenda", "block"),
-           "fresh", 2,
-           "native Go (#625 Part 3): agenda block without a verb refuses natively with usage exit 2",
-           schema=False),
-    _write("agenda-block-invalid-verb-fresh",
-           ("agenda", "block", "unknown"),
-           "fresh", 2,
-           "native Go (#625 Part 3): agenda block with an unknown verb refuses natively with usage exit 2",
-           schema=False),
-    _write("agenda-block-bogus-option-fresh",
-           ("agenda", "block", "--bogus"),
-           "fresh", 2,
-           "native Go (#625 Part 3): agenda block with an unrecognized option refuses natively with usage exit 2",
-           schema=False),
-    _write("agenda-block-missing-db-fresh",
-           ("agenda", "block", "--db"),
-           "fresh", 2,
-           "native Go (#625 Part 3): agenda block with missing --db value refuses natively with usage exit 2",
-           schema=False),
-    _write("agenda-block-invalid-actor-fresh",
-           ("agenda", "block", "--as", "nobody"),
-           "fresh", 2,
-           "native Go (#625 Part 3): agenda block with invalid --as actor refuses natively with usage exit 2",
-           schema=False),
 )

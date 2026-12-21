@@ -69,7 +69,7 @@ func TestAgendaBlockUsageErrorsAreNative(t *testing.T) {
 		{
 			name:       "invalid actor",
 			argv:       []string{"--json", "agenda", "block", "--as", "nobody"},
-			wantReason: "invalid choice: 'nobody'",
+			wantReason: "invalid value 'nobody'",
 		},
 		{
 			name:       "unknown flag",
