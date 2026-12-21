@@ -5,7 +5,10 @@ line and the lookups are refused first; then every guardrail is gathered and eit
 before anything is reserved. A real send that every guardrail lets through is reserved, refused by the demo connector
 (a certain failure, exit 4) and released: the pre-flight is confirmed again and the send row goes. A send already
 reserved for the proposal, delivered or not, is refused at the reservation. A switch to ninja is backed by an approval,
-inline images are checked like the images of a mail. A first message and the other connectors stay Python's.
+inline images are checked like the images of a mail. The report of an automatic send goes over the bridge or to the
+notes chat natively. A first message (`--person`, or a proposal without an original message) is native to a
+conversation that exists, and its dry run is native for a conversation not created yet too; the real send that would
+create it, and the other connectors, stay Python's.
 """
 from ..scenario_blocks import _MESSAGE_OPEN, _write
 
@@ -45,9 +48,34 @@ _SEND_DELIVERED_SEED = (
 # An automatic mandate on Daniel's chat for the topic of message 42, and a pre-flight opened on that topic and confirmed
 # on "Hi Daniel": the send by message is automatic, so it creates its proposal at the reservation. The topic of message
 # 42 is made explicit: one the demo set without a source engages no matrix line (`contexte_mode`), and the mode would
-# fall back to a proposal. `--no-bridge` keeps the report of the send native (it would go over the bridge right after
-# the send otherwise, which is Python's).
+# fall back to a proposal. `--no-bridge` keeps the report from going right after the send; without it the report is
+# planned natively too, and the demo connector refuses the send before any report.
 _SEND_AUTO_SEED = ("UPDATE message SET sujet_source='explicite' WHERE id=42",)
+# A first message to Daniel: proposal 2, without an original message, on his one-to-one chat (channel 2).
+_FIRST_TEXT = "Hi Daniel, checking in."
+_FIRST_PROPOSE = ("--json", "propose", "--person", "Daniel Okafor", "--judgment", "no", "--reason", "first message",
+                  "--text", _FIRST_TEXT)
+_FIRST_READY = (
+    _FIRST_PROPOSE,
+    ("--json", "proposal", "decide", "2", "--answer", "validated_as_is", "--approval", "OK in the notes chat"),
+    _MESSAGE_OPEN,
+    ("--json", "preflight", "confirm", "PF-1", "--text", _FIRST_TEXT),
+)
+# An automatic mandate on Daniel's chat: a first message answers nobody, so its mode falls back to a proposal.
+_FIRST_AUTO_READY = (
+    ("--json", "mandate", "set", "--title", "Daniel first messages", "--send", "auto", "--channel", "2",
+     "--approval", "OK in the notes chat"),
+    _MESSAGE_OPEN,
+    ("--json", "preflight", "confirm", "PF-1", "--text", _FIRST_TEXT),
+)
+_FIRST_UNCERTAIN_SEED = (
+    "INSERT INTO envoi (proposition_id, message_id, canal_id, mode, marque, taille, le, simule, type) "
+    "VALUES (1, NULL, 2, 'valide', 'marquee', 23, '2026-10-01T00:00:00Z', 0, 'message')",
+)
+_PRIYA_OPEN = ("--json", "preflight", "open", "--action", "message", "--recipient", "Priya Raman", "--topic",
+               "brightwater-dashboard", "--commitment", "no")
+_GROUP_OPEN = ("--json", "preflight", "open", "--action", "message", "--recipient", "Priya Raman", "--recipient",
+               "Tomás Ibarra", "--topic", "brightwater-dashboard", "--commitment", "no")
 _SEND_AUTO_READY = (
     ("--json", "mandate", "set", "--title", "Daniel status replies", "--send", "auto", "--channel", "2", "--topic",
      "brightwater-dashboard", "--approval", "OK in the notes chat"),
@@ -107,6 +135,10 @@ SCENARIOS = (
            "native Go (#473): an automatic send by message creates its proposal at the reservation; the demo connector "
            "refuses the write and the release drops that proposal with the send row", setup=_SEND_AUTO_READY,
            seed=_SEND_AUTO_SEED),
+    _write("send-message-auto-report-released-demo",
+           ("send", "--message", "42", "--text", "Hi Daniel", "--preflight", "PF-1"), "demo", 4,
+           "native Go (#473): an automatic send reported after each stays native without --no-bridge; the demo "
+           "connector refuses the write, so no report is written", setup=_SEND_AUTO_READY, seed=_SEND_AUTO_SEED),
     _write("send-dry-run-mark-ninja-approval-demo",
            ("send", "--message", "42", "--text", "Hi Daniel", "--mark", "ninja", "--approval", "Ninja is fine here",
             "--dry-run"), "demo", 0,
@@ -126,4 +158,45 @@ SCENARIOS = (
     _write("send-dry-run-inline-missing-file-demo",
            ("send", "--message", "42", "--text", "Hi Daniel [image: logo]", "--inline", "logo=missing.png", "--dry-run"),
            "demo", 0, "native Go (#473): an image file that is not there is reported with the other refusals"),
+    _write("send-person-and-message-demo", ("send", "--person", "Daniel Okafor", "--message", "42", "--text", "Hi"),
+           "demo", 2, "native Go (#473 PR 3c): --person and --message together are a usage error"),
+    _write("send-dry-run-person-pair-demo", ("send", "--person", "Daniel Okafor", "--text", _FIRST_TEXT, "--dry-run"),
+           "demo", 0, "native Go (#473 PR 3c): a first message to the known one-to-one chat, checked without sending"),
+    _write("send-person-no-preflight-demo", ("send", "--person", "Daniel Okafor", "--text", _FIRST_TEXT), "demo", 3,
+           "native Go (#473 PR 3c): a real first message without a proposal nor a pre-flight is refused, nothing "
+           "reserved"),
+    _write("send-person-missing-text-demo", ("send", "--person", "Daniel Okafor"), "demo", 2,
+           "native Go (#473 PR 3c): a first message needs a text"),
+    _write("send-dry-run-person-uncertain-demo",
+           ("send", "--person", "Daniel Okafor", "--text", _FIRST_TEXT, "--dry-run"), "demo", 0,
+           "native Go (#473 PR 3c): a send of the chat without a reference nor a status is the send_uncertain "
+           "refusal", seed=_FIRST_UNCERTAIN_SEED),
+    _write("send-dry-run-person-pseudo-demo",
+           ("send", "--person", "Priya Raman", "--text", "Hi Priya, quick question.", "--dry-run"), "demo", 0,
+           "native Go (#473 PR 3c): the dry run of a chat not created yet shows its creation and its planned calls",
+           setup=(_PRIYA_OPEN,)),
+    _write("send-dry-run-person-group-demo",
+           ("send", "--person", "Priya Raman", "--person", "Tomás Ibarra", "--text", "Hi both, quick sync.",
+            "--dry-run"), "demo", 0,
+           "native Go (#473 PR 3c): the dry run of a group not created yet shows its members and its planned calls",
+           setup=(_GROUP_OPEN,)),
+    _write("send-person-pseudo-real-demo",
+           ("send", "--person", "Priya Raman", "--text", "Hi Priya, quick question."), "demo", 3,
+           "native Go (#473 PR 3c): a real send that would create the chat is Python's whole, before any reservation",
+           setup=(_PRIYA_OPEN,)),
+    _write("send-dry-run-first-proposal-demo", ("send", "--proposal", "2", "--dry-run"), "demo", 0,
+           "native Go (#473 PR 3c): a proposal without an original message is a first message to its chat",
+           setup=(_FIRST_PROPOSE,)),
+    _write("send-first-proposal-with-text-demo", ("send", "--proposal", "2", "--text", "Hi"), "demo", 2,
+           "native Go (#473 PR 3c): the text of a proposal is changed when deciding it", setup=(_FIRST_PROPOSE,)),
+    _write("send-first-proposal-person-mismatch-demo",
+           ("send", "--proposal", "2", "--person", "Priya Raman", "--dry-run"), "demo", 2,
+           "native Go (#473 PR 3c): --person must name the people of the proposal", setup=(_FIRST_PROPOSE,)),
+    _write("send-first-proposal-released-demo", ("send", "--proposal", "2", "--preflight", "PF-1"), "demo", 4,
+           "native Go (#473 PR 3c): a validated first message is reserved without a message, refused by the demo "
+           "connector and released", setup=_FIRST_READY),
+    _write("send-person-auto-mandate-demo",
+           ("send", "--person", "Daniel Okafor", "--text", _FIRST_TEXT, "--preflight", "PF-1", "--no-bridge"), "demo",
+           3, "native Go (#473 PR 3c): under an automatic mandate a first message still waits for the owner (nobody "
+           "is waiting for it): without a proposal it is refused, nothing reserved", setup=_FIRST_AUTO_READY),
 )

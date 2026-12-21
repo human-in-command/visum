@@ -7,7 +7,6 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/human-in-command/visum/internal/connectors/demo"
 	"github.com/human-in-command/visum/internal/connectors/gmail"
 	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
@@ -112,21 +111,15 @@ func checkBridgeApprovalDryRun(ctx context.Context, native nativeRead, thread, m
 
 func (c *agendaWriteCall) buildPreview() (core.CalendarRequestPreview, int, bool) {
 	tr := c.native.rt.tr
-	if c.trial || c.provider == demo.Name {
-		capLabel := tr.TOr("label.capacite.requete_agenda", tr.T("label.capacite.defaut")) //nolint:misspell // catalogue keys
-		detail := tr.T("msg.registre.capability_missing",
-			core.StringParam("connector", demo.Name), core.StringParam("capability", capLabel))
-		return core.CalendarRequestPreview{}, failCode(c.native, c.internal, "externe", detail, c.wantJSON, c.stdout, c.stderr), false
-	}
 	var preview core.CalendarRequestPreview
 	var err error
-	switch c.provider {
-	case m365.Name:
+	switch {
+	case !c.trial && c.provider == m365.Name:
 		preview, err = m365.PreviewCalendarRequest(c.write, c.native.rt.loc, tr)
-	case gmail.Name:
+	case !c.trial && c.provider == gmail.Name:
 		preview, err = gmail.PreviewCalendarRequest(c.write, c.native.rt.loc, tr)
-	default:
-		return core.CalendarRequestPreview{}, handToPython(c.native, c.v, c.stdout, c.stderr), false
+	default: // no other connector, the demo one of a trial database included, previews a calendar request
+		err = core.CalendarCapabilityMissing(c.provider, "requete_agenda", tr) //nolint:misspell // catalogue key
 	}
 	if err != nil {
 		return core.CalendarRequestPreview{}, c.fail(err), false

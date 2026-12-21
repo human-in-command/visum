@@ -190,6 +190,7 @@ type SendProposalCheck struct {
 	Proposal            ProposalDecision
 	AlreadyNotValidated bool // a refusal proposal_not_validated already stands
 	MessageSent         bool // the message is marked sent
+	FirstMessage        bool // a first message, worded as `envoyer` of services_chat words it
 }
 
 // SendProposalRefusals refuse, whatever the mode, a proposal already sent or refused by the owner, and a reply without
@@ -199,7 +200,11 @@ func SendProposalRefusals(c SendProposalCheck, tr *Translator) []Refusal {
 	p := c.Proposal
 	refusedByOwner := p.Answer != nil && (*p.Answer == "refuse" || *p.Answer == "sans_suite") //nolint:misspell // stored answers shared with Python
 	if p.Present && !c.AlreadyNotValidated && (p.State == ProposalStateSent || refusedByOwner) {
-		detail := tr.T("msg.services_envoi.refused_by_owner")
+		key := "msg.services_envoi.refused_by_owner"
+		if c.FirstMessage {
+			key = "msg.services_chat.refused_by_owner"
+		}
+		detail := tr.T(key)
 		if p.State == ProposalStateSent {
 			detail = tr.T("regles.proposition_deja_envoyee")
 		}

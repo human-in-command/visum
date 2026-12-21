@@ -2,8 +2,8 @@
 // `cmd_envoyer` in `assistant/services_envoi.py`): the authorization of the pre-flight, the reservation, the one
 // external write, then the release of the reservation after a failure that proves nothing left, or the uncertain line
 // of the write journal after any other. A write that went out is completed by write_send_complete.go. A connector
-// without a write port, and an automatic send whose report goes over the bridge right after it, are handed to Python
-// before anything is reserved.
+// without a write port, and an automatic send whose report would go to the notes chat of a connector Go does not
+// write, are handed to Python before anything is reserved.
 
 //nolint:misspell // the internal keys and stored values are French, byte for byte
 package main
@@ -36,7 +36,7 @@ func (r *sendRun) deliver(ctx context.Context, c *sendCheck) int {
 	if writer == nil {
 		return r.python()
 	}
-	report, handOver, err := r.planReport(ctx, c)
+	plan, handOver, err := r.planReport(ctx, c)
 	if err != nil {
 		return r.failUsage(err.Error())
 	}
@@ -57,13 +57,15 @@ func (r *sendRun) deliver(ctx context.Context, c *sendCheck) int {
 		return r.fail(err)
 	}
 	receipt, err := r.write(ctx, writer, authorization, c)
-	if err == nil {
+	if err == nil && r.first != nil {
+		err = core.FirstSendHTTPFailure(r.connectorLabel(), receipt.Status, tr)
+	} else if err == nil {
 		err = core.SendHTTPFailure(r.connectorLabel(), receipt.Status, tr)
 	}
 	if err != nil {
 		return r.writeFailed(ctx, c, d, err)
 	}
-	return r.complete(ctx, c, d, receipt, report)
+	return r.complete(ctx, c, d, receipt, plan)
 }
 
 // writer is the write port of the send: the refusals of a trial database, or the connector's own; nil when the
@@ -120,17 +122,20 @@ func (r *sendRun) approvalTrace(ctx context.Context, c *sendCheck) (*int64, stri
 	return id, core.SendApprovalReference(label, c.autoWay, mandateID, r.declared.ID), nil
 }
 
-// reservation is the send to reserve, with the proposal a send by message creates.
+// reservation is the send to reserve, with the proposal a send by message, or a first message, creates.
 func (r *sendRun) reservation(c *sendCheck, approvalID *int64) store.SendReservation {
-	covered := core.Param{Key: "id"}
-	if c.mode.MandateID != nil {
-		covered = core.IntParam("id", *c.mode.MandateID)
+	key, message := "id", "msg.services_envoi.auto_send_covered_by_mandate"
+	if r.first != nil {
+		key, message = "mandat", "msg.services_chat.auto_send_under_mandate"
 	}
-	in := store.SendReservation{MessageID: cmdMustInt(r.target.Message, "id"),
+	covered := core.Param{Key: key}
+	if c.mode.MandateID != nil {
+		covered = core.IntParam(key, *c.mode.MandateID)
+	}
+	in := store.SendReservation{MessageID: intField(r.target.Message, "id"),
 		ChannelID: cmdMustInt(r.target.Channel, "id"), AccountID: intField(r.target.Channel, "compte_id"),
 		SpaceID: intField(r.target.Channel, "espace_id"), Recipients: c.facts.RecipientNames, Text: r.text,
-		MarkedText: c.markedText, Mode: c.mode, AutoWay: c.autoWay,
-		CoveredBy:  r.native.rt.tr.T("msg.services_envoi.auto_send_covered_by_mandate", covered),
+		MarkedText: c.markedText, Mode: c.mode, AutoWay: c.autoWay, CoveredBy: r.native.rt.tr.T(message, covered),
 		ApprovalID: approvalID, PreflightID: r.declared.ID, Now: nowISO(r.native), Translator: r.native.rt.tr}
 	if r.target.Proposal != nil {
 		id := cmdMustInt(r.target.Proposal, "id")
@@ -171,22 +176,34 @@ func (r *sendRun) writeFailed(ctx context.Context, c *sendCheck, d *sendDelivery
 		return r.fail(cause)
 	}
 	r.journal(d.kind+core.SendJournalUncertainSuffix, d.target, d.approval, c.markedText)
+	if r.first != nil {
+		return r.fail(core.UncertainFirstSendFailure(d.reserved.SendID, r.first.names, cause, r.native.rt.tr))
+	}
 	return r.fail(core.UncertainSendFailure(d.reserved.SendID, cause, r.native.rt.tr))
 }
 
 // journal appends one line to the write journal (`_journaliser`) and answers its path. A journal that cannot be
 // written is a warning: the database records the send.
 func (r *sendRun) journal(kind, target, approval, text string) string {
+	path, warning := appendWriteJournal(r.native, nowISO(r.native), kind, target, approval, text)
+	if warning != "" {
+		r.warnings = append(r.warnings, warning)
+	}
+	return path
+}
+
+// appendWriteJournal appends one line, dated at, to the write journal (`_journaliser`): its path, and the warning of a
+// journal that cannot be written ("" when it was).
+func appendWriteJournal(native nativeRead, at, kind, target, approval, text string) (string, string) {
 	path := writesLogPath()
-	line, err := core.SendJournalLine(nowISO(r.native), kind, target, approval, text)
+	line, err := core.SendJournalLine(at, kind, target, approval, text)
 	if err == nil {
 		err = appendJournalLine(path, line)
 	}
 	if err != nil {
-		r.warnings = append(r.warnings, r.native.rt.tr.T("msg.services_envoi.write_log_not_written",
-			core.StringParam("erreur", err.Error())))
+		return path, native.rt.tr.T("msg.services_envoi.write_log_not_written", core.StringParam("erreur", err.Error()))
 	}
-	return path
+	return path, ""
 }
 
 // appendJournalLine appends a line to the journal, its folder created first.

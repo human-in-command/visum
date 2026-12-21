@@ -45,19 +45,11 @@ def go_native_objects(path=_MAIN_GO):
 
 # Commands (English word tuples) that are delegated to Python even though their object is served
 # natively by Go. A tuple matches a command when it is a prefix of the command's mots:
-# ``("agenda", "block", "remove")`` covers only ``agenda block remove`` (link and propose-removal are native Go, #476);
-# ``("agenda", "blocks")`` stays native. Entries of length 2 match two-word commands and any
+# ``("wakeup", "pace", "set")`` would cover only that command, ``wakeup pace list`` staying native. Entries of length 2 match two-word commands and any
 # longer command starting with those two words; entries of length 3 match three-word commands
 # (sub-groups such as ``wakeup pace set``); an entry of length 1 is a one-word command (``send``).
 DELEGATED_COMMANDS = {
-    # agenda: the writes are native on Microsoft 365 and Google Calendar (#475); Python's: any other connector, an
-    # event read again at a connector that is not Go's, a non-ASCII pre-flight reference
-    ("agenda", "block", "remove"),
-    ("agenda", "create"),
-    ("agenda", "delete"),
-    ("agenda", "meeting"),
-    ("agenda", "modify"),
-    ("agenda", "reply"),
+    # agenda: every verb is native Go (#475, #476)
     # message: all verbs are native Go — confirm and sender (#453), sender-backfill (#479),
     # refetch-source-class (#478), qualify, backfill-bursts (#606)
     # collection: every verb is native Go — state and backfill-accounts (#456), seed (#468 PR 1) and
@@ -81,18 +73,14 @@ DELEGATED_COMMANDS = {
 # Python. They stay in ``DELEGATED_COMMANDS`` until the last case is native, yet their native cases
 # already have enabled scenarios. Both entries go together.
 PARTLY_NATIVE_COMMANDS = {
-    ("agenda", "block", "remove"),
-    ("agenda", "create"),
-    ("agenda", "delete"),
-    ("agenda", "meeting"),
-    ("agenda", "modify"),
-    ("agenda", "reply"),
     # a reply is native (#473): its checks, refusals and --dry-run, its reservation, its one write and its completion,
     # on the chat connectors routed by the channel, on Microsoft 365 or a mail connector when it is the active one, and
     # on the trial database (reserved, refused, released), with inline images and a switch of mark backed by an
-    # approval. Python's: a first message (--person, or a proposal without a message), any other connector, a dry run
-    # whose switch of mark needs a verified approval, and an automatic send whose report goes over the bridge right
-    # after it (no --no-bridge)
+    # approval, and the report of an automatic send over the bridge or to the notes chat; a first message (--person, or
+    # a proposal without a message) to a conversation that exists, and the dry run of one not created yet. Python's:
+    # the real send that creates a conversation, the dry run of a messaging connector's new chat, any other
+    # connector, a dry run whose switch of mark needs a verified approval, and a report for the notes chat of a
+    # connector Go does not write
     ("send",),
     ("mail", "create"),
     ("mail", "reply"),

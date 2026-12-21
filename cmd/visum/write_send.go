@@ -2,9 +2,9 @@
 // command line, what the send answers, the source that answers for its conversation, then every guardrail and the
 // answer of `--dry-run`. Go answers where it can write: the chat connectors routed by the channel, Microsoft 365 and
 // the mail connectors when they are the active connector, and the demo connector of a trial database. A first message
-// (`--person`, or a proposal without an original message) and any other connector are Python's whole;
-// so is a dry run whose switch of mark needs a verified approval (write_send_mark.go). A real send that every
-// guardrail lets through is delivered by write_send_deliver.go.
+// (`--person`, or a proposal without an original message) is read by write_send_first.go; the creation of its
+// conversation and any other connector are Python's whole, and so is a dry run whose switch of mark needs a verified
+// approval (write_send_mark.go). A real send that every guardrail lets through is delivered by write_send_deliver.go.
 
 //nolint:misspell // the internal command and dest names of the registry are French, byte for byte
 package main
@@ -80,6 +80,7 @@ type sendRun struct {
 	reader    core.ConnectorRead    // the connector that reads the conversation again, at the channel's account
 	account   *core.Compte          // the account the send goes through, nil for the active connector's own
 	declared  *store.PreflightFacts // the pre-flight given, nil when none was given or found
+	first     *firstSend            // a first message, nil for a reply
 	verify    string
 	simulated bool
 }
@@ -96,9 +97,6 @@ func (r *sendRun) python() int { return handToPython(r.native, r.v, r.stdout, r.
 
 // sendVerb answers `send`. What Go never answers is handed over before anything is read.
 func sendVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
-	if v.has("personne") {
-		return handToPython(native, v, stdout, stderr)
-	}
 	run := &sendRun{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr,
 		simulated: v.flag("simuler")}
 	return run.execute(context.Background())
@@ -125,17 +123,24 @@ func (r *sendRun) readTarget(ctx context.Context) (int, bool) {
 	tr := r.native.rt.tr
 	proposalID, hasProposal := r.optionalID("proposition")
 	messageID, hasMessage := r.optionalID("message")
+	person := len(r.v.all("personne")) > 0
+	if person && hasMessage {
+		return r.failUsage(tr.T("msg.services_envoi.person_or_message")), true
+	}
+	if person && !hasProposal {
+		return r.readPersonTarget(ctx)
+	}
 	if hasProposal && !hasMessage {
 		proposal, err := r.native.db.SendProposalOf(ctx, proposalID)
 		if err != nil {
 			return r.lookupFailure(err, proposalID), true
 		}
 		if intField(proposal, "message_id") == nil {
-			return r.python(), true
+			return r.readProposalFirst(ctx, proposal)
 		}
 		r.target.Proposal = proposal
 	}
-	if hasProposal == hasMessage {
+	if hasProposal == hasMessage || person {
 		id := core.Param{Key: "id"}
 		if given, ok := r.v.intValue("proposition"); ok {
 			id = core.IntParam("id", given)
@@ -200,7 +205,7 @@ func (r *sendRun) chooseSource(ctx context.Context) (int, bool) {
 		return r.failUsage(err.Error()), true
 	}
 	channelType := cmdRowString(r.target.Channel, "type")
-	if !r.sendable(source, channelType) || core.SendTargetKind(channelType, false) == "" {
+	if !r.sendable(source, channelType) || core.SendTargetKind(channelType, false) == "" || r.firstHandOver(source) {
 		return r.python(), true
 	}
 	r.source = source

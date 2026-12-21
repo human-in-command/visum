@@ -39,13 +39,11 @@ type sendCheck struct {
 
 // check runs every guardrail, then answers the dry run or the refusal, or delivers the send.
 func (r *sendRun) check(ctx context.Context) int {
-	tr := r.native.rt.tr
 	declared := core.SendDeclaredTopic{Present: r.declared != nil}
 	if r.declared != nil {
 		declared.ID = r.declared.TopicID
 	}
-	facts, err := r.native.db.SendFactsOf(ctx, store.SendFactsInput{Target: r.target, Declared: declared,
-		Now: nowISO(r.native), DefaultMark: defaultMarkOf(r.native), Translator: tr})
+	facts, err := r.sendFacts(ctx, declared)
 	if err != nil {
 		return r.failUsage(err.Error())
 	}
@@ -88,6 +86,22 @@ func (r *sendRun) check(ctx context.Context) int {
 	return r.deliver(ctx, c)
 }
 
+// sendFacts locks the mode of the send and reads what its guardrails weigh: those of the message answered, or of the
+// people a first message goes to, with what the creation of their conversation would take.
+func (r *sendRun) sendFacts(ctx context.Context, declared core.SendDeclaredTopic) (store.SendFacts, error) {
+	if r.first == nil {
+		return r.native.db.SendFactsOf(ctx, store.SendFactsInput{Target: r.target, Declared: declared,
+			Now: nowISO(r.native), DefaultMark: defaultMarkOf(r.native), Translator: r.native.rt.tr})
+	}
+	facts, err := r.native.db.FirstSendFactsOf(ctx, store.FirstSendFactsInput{Channel: r.target.Channel,
+		PersonIDs: r.first.ids, Names: r.first.names, Now: nowISO(r.native), DefaultMark: defaultMarkOf(r.native),
+		Translator: r.native.rt.tr})
+	if err != nil {
+		return facts, err
+	}
+	return facts, r.readCreation(ctx)
+}
+
 // ownerMail is the owner's address at the source (`moi`), "" when the source does not answer.
 func (r *sendRun) ownerMail(ctx context.Context) string {
 	owner, err := r.connector.Owner(ctx)
@@ -102,7 +116,15 @@ func (r *sendRun) ownerMail(ctx context.Context) string {
 func (r *sendRun) readMembers(ctx context.Context, c *sendCheck) error {
 	channelType, ref := cmdRowString(r.target.Channel, "type"), cmdRowString(r.target.Channel, "ref_externe")
 	c.target = core.SendTargetKind(channelType, len(c.facts.GuardMembers) > 0 && channelType != core.ChannelMail)
-	c.groupFree = channelType == core.ChannelTypeGroupChat && len(c.facts.GuardMembers) == 0
+	if r.first != nil && r.first.pseudo {
+		// the connector reads the members of a conversation it creates after the creation, before it posts
+		if r.first.group {
+			c.target = core.TargetChat
+		}
+		c.expected = []string{}
+		return nil
+	}
+	c.groupFree = r.first == nil && channelType == core.ChannelTypeGroupChat && len(c.facts.GuardMembers) == 0
 	var confirmed []string
 	if c.groupFree && r.declared != nil {
 		stored, _, _ := core.ParseConfirmContext(r.declared.Context)
@@ -182,12 +204,9 @@ func (r *sendRun) evaluate(c *sendCheck, local, override []core.Refusal) {
 		c.approval = core.ApprovalEvidence{Present: true, CheckStatus: cmdRowString(r.target.Approval, "statut_verif"),
 			Source: cmdRowString(r.target.Approval, "source")}
 	}
-	channelType := cmdRowString(r.target.Channel, "type")
 	c.refusals = core.EvaluateSend(core.SendRequest{Mode: c.mode, AutoSuspended: c.facts.AutoSuspended,
 		TargetKind: c.target, Proposal: c.proposal, Approval: c.approval, Mandate: c.facts.Mandate, VerifyMode: r.verify,
-		Now: nowISO(r.native), MailToOwner: c.facts.AuthorIsOwner, Members: core.MemberEvidence{
-			OneToOne: channelType == core.ChannelTypeChat1a1 || channelType == core.ChannelNotes, Reread: c.seen != nil,
-			Seen: c.seen, ConfirmedAtPreflight: c.groupFree, ExpectedKnown: c.expected != nil, Expected: c.expected},
+		Now: nowISO(r.native), MailToOwner: c.facts.AuthorIsOwner, Members: r.memberEvidence(c),
 		ForbiddenTerms: c.facts.ForbiddenTerms, Text: r.text, UnreadAttachments: c.facts.UnreadAttachments}, tr)
 	c.refusals = append(append(c.refusals, local...), override...)
 	if c.html != nil {
@@ -200,7 +219,25 @@ func (r *sendRun) evaluate(c *sendCheck, local, override []core.Refusal) {
 		notValidated = notValidated || refusal.Code == core.CodeProposalNotValidated
 	}
 	c.refusals = append(c.refusals, core.SendProposalRefusals(core.SendProposalCheck{Proposal: c.proposal,
-		AlreadyNotValidated: notValidated, MessageSent: cmdRowString(r.target.Message, "statut") == "envoye"}, tr)...)
+		AlreadyNotValidated: notValidated, MessageSent: cmdRowString(r.target.Message, "statut") == "envoye",
+		FirstMessage: r.first != nil}, tr)...)
+	if r.first != nil {
+		c.refusals = append(c.refusals, r.firstRefusals(c)...)
+	}
+}
+
+// memberEvidence is who is in the conversation and who is meant to be. A first message checks a chat as one-to-one
+// only when it exists and is one (`chat_individuel`), and no group against members confirmed at the pre-flight.
+func (r *sendRun) memberEvidence(c *sendCheck) core.MemberEvidence {
+	channelType := cmdRowString(r.target.Channel, "type")
+	ev := core.MemberEvidence{OneToOne: channelType == core.ChannelTypeChat1a1 || channelType == core.ChannelNotes,
+		Reread: c.seen != nil, Seen: c.seen, ConfirmedAtPreflight: c.groupFree, ExpectedKnown: c.expected != nil,
+		Expected: c.expected}
+	if r.first != nil {
+		ev.OneToOne = !r.first.pseudo && channelType == core.ChannelTypeChat1a1
+		ev.NewConversation = !ev.OneToOne
+	}
+	return ev
 }
 
 // preflightRefusals checks the pre-flight the send presents (`verifier`): confirmed, bound to this text, this
@@ -212,7 +249,7 @@ func (r *sendRun) preflightRefusals(c *sendCheck) []core.Refusal {
 		Recipients: c.facts.RecipientNames, Additions: len(c.images) > 0,
 		MembersBound: (cmdRowString(r.target.Channel, "type") != core.ChannelTypeGroupChat &&
 			cmdRowString(r.target.Channel, "type") != "canal_equipe") || len(c.facts.GuardMembers) > 0 ||
-			c.confirmed}
+			c.confirmed || (r.first != nil && r.first.pseudo)}
 	if r.target.Proposal != nil {
 		check.Proposal = &core.AgreedProposal{State: cmdRowString(r.target.Proposal, "etat"),
 			Text: cmdRowString(r.target.Proposal, "texte"), Recipients: cmdRowString(r.target.Proposal, "destinataires")}
@@ -225,12 +262,18 @@ func (r *sendRun) preflightRefusals(c *sendCheck) []core.Refusal {
 	if c.target == core.TargetMail {
 		action = core.PreflightActionMail
 	}
-	recipients := interlocutorIDs(c)
-	messageID := cmdMustInt(r.target.Message, "id")
-	memberSeal := core.SealMembers(c.seen)
-	use := core.PreflightUse{Action: action, ChannelID: cmdMustInt(r.target.Channel, "id"), MessageID: &messageID,
-		TextSeal: core.SealText(r.text), RecipientIDs: recipients, OwnerIDs: c.facts.OwnerIDs, MemberSeal: memberSeal,
-		CommitmentMandate: c.facts.CommitmentMandate, Agreement: core.CheckAgreement(check), Now: nowISO(r.native)}
+	use := core.PreflightUse{Action: action, ChannelID: cmdMustInt(r.target.Channel, "id"),
+		TextSeal: core.SealText(r.text), RecipientIDs: interlocutorIDs(c), OwnerIDs: c.facts.OwnerIDs,
+		MemberSeal: core.SealMembers(c.seen), CommitmentMandate: c.facts.CommitmentMandate,
+		Agreement: core.CheckAgreement(check), Now: nowISO(r.native)}
+	if r.first == nil {
+		messageID := cmdMustInt(r.target.Message, "id")
+		use.MessageID = &messageID
+	} else {
+		// a first message seals its people, the owners outside them left out, and no composition of members
+		use.RecipientIDs, use.OwnerIDs, use.MemberSeal = r.first.ids, r.firstOwnersIgnored(c.facts.OwnerIDs), ""
+	}
+	memberSeal := use.MemberSeal
 	if r.declared == nil {
 		return core.EvaluatePreflightUse(nil, use, tr)
 	}
@@ -271,6 +314,9 @@ func interlocutorIDs(c *sendCheck) []int64 {
 
 // summary is the answer of the dry run (`resume`).
 func (r *sendRun) summary(c *sendCheck) core.Value {
+	if r.first != nil {
+		return core.FirstSendSummaryValue(r.firstSummaryOf(c), r.native.rt.tr)
+	}
 	return core.SendSummaryValue(r.summaryOf(c), r.native.rt.tr)
 }
 
