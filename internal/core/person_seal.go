@@ -46,13 +46,19 @@ type SealPurgeCounts struct {
 	HistoryEntries          int64
 	ConversationTitles      int64
 	WakeupLinks             int64
+	Wakeups                 int64
+	BlankedWakeups          int64
 	RuleTargets             int64
 	WithdrawnRules          int64
-	ClosedNotes             int64
+	Notes                   int64
+	Proposals               int64
+	ProposalAnswers         int64
+	Preflights              int64
+	DeferredQualifications  int64
+	LogEntries              int64
+	Styles                  int64
+	Cases                   int64
 	DetachedReplies         int64
-	DetachedLogEntries      int64
-	DetachedProposals       int64
-	DetachedPreflights      int64
 	DetachedSends           int64
 }
 
@@ -131,13 +137,19 @@ func SealPurgeValue(counts SealPurgeCounts, outcome AttachmentFileOutcome, appli
 		number("history_entries", counts.HistoryEntries),
 		number("conversation_titles", counts.ConversationTitles),
 		number("wakeup_links", counts.WakeupLinks),
+		number("wakeups", counts.Wakeups),
+		number("blanked_wakeups", counts.BlankedWakeups),
 		number("rule_targets", counts.RuleTargets),
 		number("withdrawn_rules", counts.WithdrawnRules),
-		number("closed_notes", counts.ClosedNotes),
+		number("notes", counts.Notes),
+		number("proposals", counts.Proposals),
+		number("proposal_answers", counts.ProposalAnswers),
+		number("preflights", counts.Preflights),
+		number("deferred_qualifications", counts.DeferredQualifications),
+		number("log_entries", counts.LogEntries),
+		number("styles", counts.Styles),
+		number("cases", counts.Cases),
 		number("detached_replies", counts.DetachedReplies),
-		number("detached_log_entries", counts.DetachedLogEntries),
-		number("detached_proposals", counts.DetachedProposals),
-		number("detached_preflights", counts.DetachedPreflights),
 		number("detached_sends", counts.DetachedSends),
 	))
 	backup := NullValue()

@@ -1,3 +1,7 @@
+// Pure SQL-text tests for person seal --purge (#668, #695): parameter counts, materialized selections,
+// foreign-key / self-reference ordering, and count coverage. No database.
+//
+//nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
 import (
@@ -7,23 +11,56 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-func TestPurgeSelectionNarrowsTheSealedDefinition(t *testing.T) {
-	query := purgeSelectionSQL()
-	if !strings.Contains(query, sealedMessageCondition("m")+" AND (") {
-		t.Error("the selection must reuse the sealed definition and narrow it")
+func TestPurgeSelectionsAndDrops(t *testing.T) {
+	specs := purgeSelections(42)
+	if len(specs) != len(purgeDropSQL) {
+		t.Fatalf("%d selections vs %d drops", len(specs), len(purgeDropSQL))
 	}
-	for name, got := range map[string]int{
-		"messages": strings.Count(query, "?"), "titles": strings.Count(purgeTitleSelectionSQL(), "?"),
-	} {
-		if want := map[string]int{"messages": 2, "titles": 1}[name]; got != want {
-			t.Errorf("%s selection takes %d parameters, want %d", name, got, want)
+	created := map[string]int{}
+	for i, s := range specs {
+		if !strings.HasPrefix(s.sql, "CREATE TEMP TABLE seal_purge") {
+			t.Errorf("%s: does not create temp.seal_purge* table: %s", s.name, s.sql)
 		}
+		if got, want := strings.Count(s.sql, "?"), len(s.args); got != want {
+			t.Errorf("%s: %d SQL parameters, want %d", s.name, got, want)
+		}
+		table := strings.Fields(strings.TrimPrefix(s.sql, "CREATE TEMP TABLE "))[0]
+		created[table] = i
+	}
+	for _, drop := range purgeDropSQL {
+		table := strings.TrimPrefix(drop, "DROP TABLE temp.")
+		if _, ok := created[table]; !ok {
+			t.Errorf("drop %q has no matching selection", drop)
+		}
+	}
+	if !strings.Contains(purgeSelectionSQL(), sealedMessageCondition("m")+" AND (") {
+		t.Error("message selection must reuse sealedMessageCondition")
+	}
+	if !strings.Contains(purgeChannelSelectionSQL(), sealedChannelIDsSQL()) {
+		t.Error("channel selection must reuse sealedChannelIDsSQL")
+	}
+	if strings.Contains(purgeChannelSelectionSQL(), core.ChannelMail) {
+		t.Error("channel selection must cover all sealed conversation types, not only mail")
+	}
+	if !strings.Contains(purgeCaseSelectionSQL(), sealedOnlyCaseIDsSQL()) {
+		t.Error("case selection must reuse sealedOnlyCaseIDsSQL")
+	}
+	if created["seal_purge"] >= created["seal_purge_case"] ||
+		created["seal_purge_case"] >= created["seal_purge_journal"] ||
+		created["seal_purge_case"] >= created["seal_purge_note"] ||
+		created["seal_purge_channel"] >= created["seal_purge_proposal"] ||
+		created["seal_purge_channel"] >= created["seal_purge_preflight"] ||
+		created["seal_purge_channel"] >= created["seal_purge_style"] {
+		t.Errorf("selection dependency order violated: %+v", created)
 	}
 }
 
 // Every statement of the purge is bounded by a selection, never a whole table, and binds what it says it binds.
 func TestPurgeStepsStayInsideTheSelection(t *testing.T) {
 	for _, step := range purgeSteps() {
+		if step.count != nil && strings.Count(step.countSQL, "?") != 0 {
+			t.Errorf("countSQL must bind 0 parameters: %s", step.countSQL)
+		}
 		for _, statement := range step.apply {
 			if !strings.Contains(statement, "temp.seal_purge") && !strings.HasSuffix(statement, "VALUES ('optimize')") {
 				t.Errorf("unbounded statement: %s", statement)
@@ -39,7 +76,7 @@ func TestPurgeStepsStayInsideTheSelection(t *testing.T) {
 	}
 }
 
-// The rows that read `message` or `piece` go before those rows, and the full-text index is told before the message.
+// Child rows, history rows, and self-references are cleared before parent deletions so PRAGMA foreign_keys=ON holds.
 func TestPurgeStepsOrder(t *testing.T) {
 	position := map[string]int{}
 	index := 0
@@ -52,19 +89,67 @@ func TestPurgeStepsOrder(t *testing.T) {
 			index++
 		}
 	}
-	message := position["DELETE FROM message"]
-	for _, earlier := range []string{"fts", "DELETE FROM piece", "DELETE FROM message_statut",
-		"DELETE FROM message_destinataire", "DELETE FROM message_reaction", "DELETE FROM reveil_message",
-		"UPDATE journal SET message_id=NULL", "UPDATE envoi SET message_id=NULL"} {
-		if at, ok := position[earlier]; !ok || at > message {
-			t.Errorf("%q must run before the messages are deleted", earlier)
+	mustPrecede := func(earlier, later string) {
+		t.Helper()
+		a, okA := position[earlier]
+		b, okB := position[later]
+		if !okA || !okB || a >= b {
+			t.Errorf("%q (pos %d, ok=%v) must run before %q (pos %d, ok=%v)", earlier, a, okA, later, b, okB)
 		}
 	}
-	for _, earlier := range []string{"DELETE FROM historique", "DELETE FROM lien", "DELETE FROM embedding_passage",
-		"UPDATE note SET valide_au=?", "DELETE FROM piece_fichier"} {
-		if at, ok := position[earlier]; !ok || at > position["DELETE FROM piece"] {
-			t.Errorf("%q must run before the attachments are deleted", earlier)
-		}
+
+	// History goes while child IDs (reponse_titulaire, dossier_etat) are still readable.
+	for _, parent := range []string{
+		"DELETE FROM reponse_titulaire", "DELETE FROM dossier_etat", "DELETE FROM proposition",
+		"DELETE FROM preflight", "DELETE FROM journal", "DELETE FROM note",
+		"DELETE FROM style_titulaire", "DELETE FROM dossier", "DELETE FROM reveil",
+		"DELETE FROM piece", "DELETE FROM message",
+	} {
+		mustPrecede("DELETE FROM historique", parent)
+	}
+
+	// Rules withdrawn before rule_target deleted; rule_target before message and dossier.
+	mustPrecede("UPDATE rule SET retiree_le=?", "DELETE FROM rule_target")
+	mustPrecede("DELETE FROM rule_target", "DELETE FROM message")
+	mustPrecede("DELETE FROM rule_target", "DELETE FROM dossier")
+
+	// Attachments, messages, wake-ups.
+	mustPrecede("DELETE FROM piece_fichier", "DELETE FROM piece")
+	mustPrecede("DELETE FROM piece", "DELETE FROM message")
+	mustPrecede("DELETE FROM reveil_message", "DELETE FROM reveil")
+	mustPrecede("DELETE FROM reveil_message", "DELETE FROM message")
+
+	// Derived stores before parents and before message/dossier.
+	mustPrecede("DELETE FROM qualification_differee", "DELETE FROM preflight")
+	mustPrecede("DELETE FROM preflight", "DELETE FROM message")
+	mustPrecede("DELETE FROM reponse_titulaire", "DELETE FROM proposition")
+	mustPrecede("DELETE FROM rule_shown", "DELETE FROM proposition")
+	mustPrecede("UPDATE envoi SET proposition_id=NULL", "DELETE FROM proposition")
+	mustPrecede("DELETE FROM proposition", "DELETE FROM message")
+	mustPrecede("DELETE FROM journal_personne", "DELETE FROM journal")
+	mustPrecede("UPDATE lecon SET journal_id=NULL", "DELETE FROM journal")
+	mustPrecede("DELETE FROM journal", "DELETE FROM message")
+	mustPrecede("DELETE FROM journal", "DELETE FROM dossier")
+
+	// Self-referential FKs cleared before deleting note and style_titulaire.
+	mustPrecede("UPDATE note SET remplace_id=NULL", "DELETE FROM note")
+	mustPrecede("DELETE FROM note", "DELETE FROM message")
+	mustPrecede("DELETE FROM note", "DELETE FROM dossier")
+	mustPrecede("UPDATE style_titulaire SET remplace_id=NULL", "DELETE FROM style_titulaire")
+
+	// Message children & FTS before message; message & case children before dossier.
+	for _, earlier := range []string{
+		"fts", "DELETE FROM message_statut", "DELETE FROM message_destinataire",
+		"DELETE FROM message_reaction", "UPDATE envoi SET message_id=NULL", "UPDATE message SET repond_a_id=NULL",
+	} {
+		mustPrecede(earlier, "DELETE FROM message")
+	}
+	for _, earlier := range []string{
+		"DELETE FROM lien", "DELETE FROM embedding", "DELETE FROM embedding_passage", "DELETE FROM embedding_objet",
+		"DELETE FROM message", "UPDATE message SET dossier_id=NULL", "UPDATE evenement SET dossier_id=NULL",
+		"DELETE FROM dossier_etat", "DELETE FROM dossier_personne",
+	} {
+		mustPrecede(earlier, "DELETE FROM dossier")
 	}
 }
 
@@ -86,11 +171,15 @@ func TestPurgeStepsFeedEveryCount(t *testing.T) {
 			*step.count(&counts) = 1
 		}
 	}
-	all := core.SealPurgeCounts{Messages: 1, Attachments: 1, DownloadedAttachments: 1,
+	all := core.SealPurgeCounts{
+		Messages: 1, Attachments: 1, DownloadedAttachments: 1,
 		RecordedAttachmentFiles: 1, UntrackedAttachments: 1, FullTextEntries: 1,
 		SemanticEntries: 1, Recipients: 1, Reactions: 1, StatusEntries: 1, Links: 1, HistoryEntries: 1,
-		ConversationTitles: 1, WakeupLinks: 1, RuleTargets: 1, WithdrawnRules: 1, ClosedNotes: 1,
-		DetachedReplies: 1, DetachedLogEntries: 1, DetachedProposals: 1, DetachedPreflights: 1, DetachedSends: 1}
+		ConversationTitles: 1, WakeupLinks: 1, Wakeups: 1, BlankedWakeups: 1,
+		RuleTargets: 1, WithdrawnRules: 1, Notes: 1, Proposals: 1, ProposalAnswers: 1,
+		Preflights: 1, DeferredQualifications: 1, LogEntries: 1, Styles: 1, Cases: 1,
+		DetachedReplies: 1, DetachedSends: 1,
+	}
 	if counts != all {
 		t.Errorf("some counts are never taken: %+v", counts)
 	}

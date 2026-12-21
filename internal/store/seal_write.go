@@ -145,11 +145,10 @@ func readPurgedFilePaths(ctx context.Context, c *sql.Conn) ([]string, error) {
 
 // selectPurge materializes what the purge of one person is about, before anything changes.
 func selectPurge(ctx context.Context, c *sql.Conn, personID int64) error {
-	if _, err := c.ExecContext(ctx, purgeSelectionSQL(), personID, personID); err != nil {
-		return fmt.Errorf("select the sealed messages: %w", err)
-	}
-	if _, err := c.ExecContext(ctx, purgeTitleSelectionSQL(), personID); err != nil {
-		return fmt.Errorf("select the sealed conversations: %w", err)
+	for _, s := range purgeSelections(personID) {
+		if _, err := c.ExecContext(ctx, s.sql, s.args...); err != nil {
+			return fmt.Errorf("select %s: %w", s.name, err)
+		}
 	}
 	return nil
 }
