@@ -16,25 +16,26 @@ import (
 
 // sendCheck is what the guardrails of one send found.
 type sendCheck struct {
-	facts         store.SendFacts
-	defaultMark   string
-	mode          core.SendMode // the mode, with the mark asked when there is one
-	target        string
-	seen          []string // the members read again, nil when they were not
-	expected      []string // the members meant to be there, nil when nobody confirmed them
-	groupFree     bool     // a group without an exact-members guard
-	confirmed     bool     // the members of such a group were confirmed at the pre-flight
-	markedText    string
-	html          *string
-	proposal      core.ProposalDecision
-	approval      core.ApprovalEvidence
-	autoWay       bool
-	refusals      []core.Refusal
-	moved         *sendMoved
-	markApproval  *int64                     // the approval behind a switch of mark, nil without
-	images        []core.InspectedAttachment // the inline images, numbered for the hosted contents
-	imageContents map[string][]byte          // their contents, by name
-	imageRefusals []core.Refusal
+	facts                store.SendFacts
+	defaultMark          string
+	mode                 core.SendMode // the mode, with the mark asked when there is one
+	target               string
+	seen                 []string // the members read again, nil when they were not
+	expected             []string // the members meant to be there, nil when nobody confirmed them
+	groupFree            bool     // a group without an exact-members guard
+	confirmed            bool     // the members of such a group were confirmed at the pre-flight
+	markedText           string
+	html                 *string
+	proposal             core.ProposalDecision
+	approval             core.ApprovalEvidence
+	autoWay              bool
+	autoBlockAttachments bool
+	refusals             []core.Refusal
+	moved                *sendMoved
+	markApproval         *int64                     // the approval behind a switch of mark, nil without
+	images               []core.InspectedAttachment // the inline images, numbered for the hosted contents
+	imageContents        map[string][]byte          // their contents, by name
+	imageRefusals        []core.Refusal
 }
 
 // check runs every guardrail, then answers the dry run or the refusal, or delivers the send.
@@ -47,7 +48,16 @@ func (r *sendRun) check(ctx context.Context) int {
 	if err != nil {
 		return r.failUsage(err.Error())
 	}
-	c := &sendCheck{facts: facts, defaultMark: facts.Mode.Mark, mode: facts.Mode}
+	rawBlock, blockFound, err := r.native.db.Setting(ctx, core.SettingKey(core.SettingAutoBlockAttachments, ""))
+	if err != nil {
+		return r.failUsage(err.Error())
+	}
+	c := &sendCheck{
+		facts:                facts,
+		defaultMark:          facts.Mode.Mark,
+		mode:                 facts.Mode,
+		autoBlockAttachments: core.ParseAutoBlockAttachmentsValue(rawBlock, blockFound),
+	}
 	c.autoWay = c.mode.Send == core.SendAuto && !facts.AutoSuspended
 	override, err := r.markOverride(ctx, c)
 	if err != nil {
@@ -221,6 +231,7 @@ func (r *sendRun) evaluate(c *sendCheck, local, override []core.Refusal) {
 		c.refusals = filterUnsupportedChannelRefusals(c.refusals)
 	}
 	c.refusals = append(append(c.refusals, local...), override...)
+	c.refusals = append(c.refusals, r.autoBlockAttachmentsRefusals(c)...)
 	if c.html != nil {
 		if _, warning := core.TeamsSizeRefusals(*c.html, tr); warning != "" {
 			r.warnings = append(r.warnings, warning)
@@ -236,6 +247,21 @@ func (r *sendRun) evaluate(c *sendCheck, local, override []core.Refusal) {
 	if r.first != nil {
 		c.refusals = append(c.refusals, r.firstRefusals(c)...)
 	}
+}
+
+func (r *sendRun) autoBlockAttachmentsRefusals(c *sendCheck) []core.Refusal {
+	return sendAutoBlockAttachmentsRefusals(c.autoBlockAttachments, c.autoWay, c.proposal, c.approval, r.verify,
+		r.v.all("inline"), c.images, r.native.rt.tr)
+}
+
+// sendAutoBlockAttachmentsRefusals checks whether an automatic send carrying inline files/images
+// must be refused when `auto_block_attachments` is enabled.
+func sendAutoBlockAttachmentsRefusals(blocked, autoWay bool, proposal core.ProposalDecision,
+	approval core.ApprovalEvidence, verifyMode string, inlineArgs []string, images []core.InspectedAttachment,
+	tr *core.Translator) []core.Refusal {
+	automatic := autoWay && !core.ProposalValidated(proposal, approval, verifyMode)
+	hasAttachments := len(inlineArgs) > 0 || len(images) > 0
+	return core.EvaluateAutoBlockAttachments(blocked, automatic, hasAttachments, tr)
 }
 
 // memberEvidence is who is in the conversation and who is meant to be. A first message checks a chat as one-to-one

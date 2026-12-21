@@ -8,6 +8,7 @@ package core
 const (
 	CodeAutoSuspended             = "auto_suspended"
 	CodeAutoSendCapReached        = "auto_send_cap_reached"
+	CodeAutoAttachmentBlocked     = "auto_attachment_blocked"
 	CodeModeNever                 = "mode_never"
 	CodeUnknownMode               = "unknown_mode"
 	CodeProposalMissing           = "proposal_missing"

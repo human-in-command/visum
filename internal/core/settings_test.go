@@ -17,10 +17,10 @@ func setting(t *testing.T, name string) *Setting {
 	return s
 }
 
-func TestTheClosedListOfTen(t *testing.T) {
+func TestTheClosedListOfEleven(t *testing.T) {
 	want := []string{"wake_hours", "wake_days", "checkpoint_times", "quiet_minutes",
 		"group_active_days", "reply_late_days", "case_late_days", "meeting_change_days",
-		"auto_cap_hourly", "auto_cap_daily"}
+		"auto_cap_hourly", "auto_cap_daily", "auto_block_attachments"}
 	got := make([]string, len(Settings))
 	for i := range Settings {
 		got[i] = Settings[i].Name
@@ -57,6 +57,14 @@ func TestNothingThatWidensTheSends(t *testing.T) {
 				t.Errorf("%s must require owner approval to raise or clear", s.Name)
 			}
 		}
+		if s.Name == SettingAutoBlockAttachments {
+			if s.HasINI || len(s.SpaceKeys) != 0 || s.Default != "false" {
+				t.Errorf("%s must be global-only and default to false", s.Name)
+			}
+			if BlockAttachmentsChangeRequiresApproval(false, true) || !BlockAttachmentsChangeRequiresApproval(true, false) {
+				t.Errorf("%s must allow enabling freely and require approval to disable", s.Name)
+			}
+		}
 	}
 }
 
@@ -68,6 +76,10 @@ func TestSettingValuesAccepted(t *testing.T) {
 		{"checkpoint_times", "13h 8:30", "08:30, 13:00"},
 		{"quiet_minutes", "0", "0"},
 		{"reply_late_days", "03", "3"},
+		{"auto_block_attachments", "TRUE", "true"},
+		{"auto_block_attachments", "1", "true"},
+		{"auto_block_attachments", "false", "false"},
+		{"auto_block_attachments", "0", "false"},
 	}
 	for _, c := range cases {
 		got, err := AnalyzeSetting(setting(t, c.name), c.in)
@@ -83,6 +95,7 @@ func TestSettingValuesRefused(t *testing.T) {
 		{"wake_days", "sat"}, {"checkpoint_times", ""}, {"checkpoint_times", "noon"},
 		{"quiet_minutes", "31"}, {"quiet_minutes", "-1"}, {"group_active_days", "0"},
 		{"reply_late_days", "2.5"},
+		{"auto_block_attachments", "maybe"}, {"auto_block_attachments", ""},
 	} {
 		if _, err := AnalyzeSetting(setting(t, c.name), c.in); err == nil {
 			t.Errorf("analyze(%s, %q) was accepted", c.name, c.in)

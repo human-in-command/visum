@@ -20,7 +20,7 @@ const SettingPrefix = "setting."
 // lives in `assistant.ini` — generally, and per space for the settings that have a place there.
 type Setting struct {
 	Name       string
-	Type       string // hours | days | times | int
+	Type       string // hours | days | times | int | bool
 	Default    string
 	Phrase     string // key of the sentence shown to the owner (locales)
 	Min        int    // bounds of an int setting
@@ -31,7 +31,7 @@ type Setting struct {
 	SpaceKeys  []string // keys in [espace.<slug>]: the setting may be set for one space
 }
 
-// Settings is the closed list of the ten personal settings (`REGLAGES`).
+// Settings is the closed list of the eleven personal settings (`REGLAGES`).
 var Settings = []Setting{
 	{
 		Name: "wake_hours", Type: "hours", Default: "8-20", Phrase: "msg.reglages.wake_hours",
@@ -77,6 +77,9 @@ var Settings = []Setting{
 	{
 		Name: SettingAutoCapDaily, Type: "int", Default: "0", Phrase: "msg.reglages.auto_cap_daily",
 		Min: 0, Max: 100000,
+	},
+	{
+		Name: SettingAutoBlockAttachments, Type: "bool", Default: "false", Phrase: "msg.reglages.auto_block_attachments",
 	},
 }
 
@@ -130,6 +133,15 @@ func AnalyzeSetting(s *Setting, text string) (string, error) {
 			labels[i] = FormatCheckpointTime(tod)
 		}
 		return strings.Join(labels, ", "), nil
+	case "bool":
+		switch t {
+		case "true", "1", "yes", "on":
+			return "true", nil
+		case "false", "0", "no", "off":
+			return "false", nil
+		default:
+			return "", fmt.Errorf("true | false")
+		}
 	default: // int
 		if !digitsPattern.MatchString(t) {
 			return "", fmt.Errorf("%d-%d", s.Min, s.Max)

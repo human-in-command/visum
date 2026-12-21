@@ -65,6 +65,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `attachment_forbidden` | An attachment is refused (missing, link, secret-like, forbidden folder or extension, size). | pick another file |
 | `attachments_mismatch` | The draft re-read before sending does not have the declared attachments: nothing was sent. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `attachments_unread` | Attachments were not read before replying. | `visum attachment read ID` (no id yet: `visum attachment list MESSAGE`) |
+| `auto_attachment_blocked` | Attachments and inline files are blocked in automatic mode (`auto_block_attachments`). | propose (`visum propose`), send with a validated proposal, or ask the owner to turn `auto_block_attachments` off (`visum setting set auto_block_attachments false --approval "…"`) |
 | `auto_mail_forbidden` | Mail is never sent automatically. | `visum propose`, or an owner approval |
 | `auto_send_cap_reached` | The configured hourly or daily automatic-send cap is reached. | wait until the rolling window frees a slot (shown in `reason`), propose (`visum propose`), or send with owner approval (`--approval`) |
 | `auto_suspended` | The automatic-sending kill switch is on. | `visum auto state`; only the owner resumes: `visum auto resume` |
