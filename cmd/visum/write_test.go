@@ -203,8 +203,13 @@ func TestMandateSetRefusalsWriteNothing(t *testing.T) {
 	}
 	for _, c := range cases {
 		doc := mustCall(t, c.exit, append([]string{"--json", "mandate", "set"}, c.argv...)...)
-		if code, _ := errorReason(t, doc); code != c.code {
+		code, reason := errorReason(t, doc)
+		if code != c.code {
 			t.Errorf("%v: %q", c.argv, code)
+		}
+		if len(c.argv) >= 4 && c.argv[2] == "--line" && c.argv[3] == "send=auto" &&
+			!strings.Contains(reason, "automatic sending needs a scope") {
+			t.Errorf("send=auto refusal %q must require a scope, not fail on key lookup", reason)
 		}
 	}
 	if _, stderr, code := call(t, "--json", "mandate", "set", "--title", "T", "--line", "canal=1"); code != 2 || stderr != "" { //nolint:misspell // the old internal key, refused
@@ -212,6 +217,52 @@ func TestMandateSetRefusalsWriteNothing(t *testing.T) {
 	}
 	if n := writeCount(t, dbPath, "SELECT COUNT(*) FROM mandat"); n != 0 {
 		t.Fatalf("nothing written: %d", n)
+	}
+}
+
+func TestMandateSetLineEnglishKeysEndToEnd(t *testing.T) {
+	_, dbPath := settingEnv(t)
+	doc := mustCall(t, 0, "--json", "mandate", "set", "--title", "T",
+		"--line", "channel-type=one_on_one_chat;send=auto;mark=ninja")
+	mandate, _ := dataOf(t, doc)["mandate"].(map[string]any)
+	lines, _ := mandate["lines"].([]any)
+	if len(lines) != 1 {
+		t.Fatalf("lines %+v", mandate)
+	}
+	line, _ := lines[0].(map[string]any)
+	if line["channel_type"] != "one_on_one_chat" || line["send"] != "auto" || line["mark"] != "ninja" {
+		t.Fatalf("unexpected channel-type line: %+v", line)
+	}
+	if n := writeCount(t, dbPath,
+		"SELECT COUNT(*) FROM regle_mode WHERE mandat_id=1 AND canal_type='chat_1a1' AND envoi='auto' AND marque='ninja'"); n != 1 {
+		t.Fatalf("channel-type row: %d", n)
+	}
+
+	db, err := store.Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(context.Background(),
+		"INSERT INTO personne (slug, nom) VALUES (?, ?)", "alice", "Alice Example"); err != nil {
+		_ = db.Close()
+		t.Fatal(err)
+	}
+	_ = db.Close()
+
+	doc = mustCall(t, 0, "--json", "mandate", "set", "--title", "Person rule",
+		"--line", "person=alice;send=proposal;mark=marked;marked-text=Agent")
+	mandate, _ = dataOf(t, doc)["mandate"].(map[string]any)
+	lines, _ = mandate["lines"].([]any)
+	if len(lines) != 1 {
+		t.Fatalf("person lines %+v", mandate)
+	}
+	line, _ = lines[0].(map[string]any)
+	if line["person_id"] != float64(1) || line["send"] != "proposal" || line["mark"] != "marked" || line["marked_text"] != "Agent" {
+		t.Fatalf("unexpected person line: %+v", line)
+	}
+	if n := writeCount(t, dbPath,
+		"SELECT COUNT(*) FROM regle_mode WHERE mandat_id=2 AND personne_id=1 AND envoi='proposition' AND marque='marquee' AND texte_marque='Agent'"); n != 1 {
+		t.Fatalf("person row: %d", n)
 	}
 }
 

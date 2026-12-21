@@ -92,3 +92,39 @@ func TestConvertPairsStyleFields(t *testing.T) {
 		t.Fatal("legacy French key tutoiement must be refused")
 	}
 }
+
+// TestConvertPairsMandateLineKeys proves that convertPairs resolves all 8 public English mandate
+// line keys (including send= from options) and English values, while refusing legacy French keys.
+func TestConvertPairsMandateLineKeys(t *testing.T) {
+	cases := []struct {
+		input string
+		want  string
+	}{
+		{"person=alice;send=proposal;mark=marked", "personne=alice;envoi=proposition;marque=marquee"},
+		{"channel-type=one_on_one_chat;send=auto;mark=ninja;marked-text=Bot", "canal-type=chat_1a1;envoi=auto;marque=ninja;texte-marque=Bot"},
+		{"channel=1;group=team;topic=budget;send=never", "canal=1;groupe=team;sujet=budget;envoi=jamais"},
+	}
+	for _, c := range cases {
+		converted, err := convertPairs(c.input)
+		if err != nil {
+			t.Fatalf("%q: unexpected refusal: %v", c.input, err)
+		}
+		if converted != c.want {
+			t.Errorf("%q: got %q, want %q", c.input, converted, c.want)
+		}
+	}
+	for _, legacy := range []string{
+		"personne=alice",
+		"envoi=auto",
+		"canal=1",
+		"marque=marked",
+		"canal-type=notes",
+		"texte-marque=Bot",
+		"groupe=team",
+		"sujet=budget",
+	} {
+		if _, err := convertPairs(legacy); err == nil {
+			t.Errorf("legacy French key %q must be refused", legacy)
+		}
+	}
+}

@@ -41,11 +41,33 @@ func internalName(token string, inverse map[string]string, categories ...string)
 	}
 	for _, category := range categories {
 		table, _ := englishNames().NameTable(category)
-		if english, ok := table[token]; ok && strings.TrimLeft(english, "-") != strings.TrimLeft(token, "-") {
-			return "", fmt.Errorf("invalid value '%s' (choose from: %s)", token, strings.TrimLeft(english, "-"))
+		for _, lookup := range categoryLookupKeys(category, token) {
+			if english, ok := table[lookup]; ok && strings.TrimLeft(english, "-") != strings.TrimLeft(token, "-") {
+				return "", fmt.Errorf("invalid value '%s' (choose from: %s)", token, strings.TrimLeft(english, "-"))
+			}
 		}
 	}
 	return token, nil
+}
+
+// categoryLookupKeys yields the keys to check in category when refusing a legacy internal name:
+// options in names.json carry leading `--` whereas pair keys do not.
+func categoryLookupKeys(category, token string) []string {
+	if category == core.CategoryOptions && !strings.HasPrefix(token, "-") {
+		return []string{token, "--" + token}
+	}
+	return []string{token}
+}
+
+// pairKeys builds the English-to-internal key map for `key=value` pairs: unambiguous entries in
+// CategoryOptions take precedence over CategoryKeys so an option name like `send` (`--envoi`) is not
+// dropped when CategoryKeys maps multiple synonyms (`envoi`, `envoyer`) to `send`.
+func pairKeys() map[string]string {
+	keys := inverseNames(core.CategoryKeys)
+	for english, french := range inverseNames(core.CategoryOptions) {
+		keys[english] = french
+	}
+	return keys
 }
 
 // convertScopeToken reads a `table:id` value (`convertir_libre("cible", ...)`): the word before the
@@ -77,7 +99,7 @@ func pythonStrip(text string) string {
 // internal name among the options and keys, each value its internal name — consulting the style field's own
 // enum table first (`_valeur_de_champ`), then the global values table. A part without `=` stands as written.
 func convertPairs(value string) (string, error) {
-	keys := inverseNames(core.CategoryOptions, core.CategoryKeys)
+	keys := pairKeys()
 	values := inverseNames(core.CategoryValues)
 	parts := strings.Split(value, ";")
 	out := make([]string, 0, len(parts))
