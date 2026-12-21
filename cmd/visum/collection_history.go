@@ -2,7 +2,7 @@
 // read-only backfill of the past of an account. `--status` answers a pure read of the saved cursors; the run
 // itself validates its options the way the reference does, refuses a connector that reads no history by name,
 // and hands the whole line to Python before anything is written when the target account depends on a connector
-// the Go registry does not hold (m365). The report holds counts only, and `--progress` emits one JSON
+// the Go registry does not hold. The report holds counts only, and `--progress` emits one JSON
 // line of counts on stderr.
 package main
 
@@ -199,10 +199,7 @@ func collectionHistoryExecute(native nativeRead, v *leafValues, internal string,
 	if spaceID != 0 {
 		spaceIDPtr = &spaceID
 	}
-	owner, err := conn.Owner(ctx)
-	if err != nil {
-		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
-	}
+	owner := historyOwnerOrEmpty(ctx, conn)
 	seulement := v.choice("seulement") //nolint:misspell // internal dest name
 	cfg := store.HistoryConfig{
 		System: conn.Capabilities().Source, AccountID: accountIDPtr, SpaceID: spaceIDPtr, CursorAccountID: accountID,
@@ -231,6 +228,17 @@ func collectionHistoryExecute(native nativeRead, v *leafValues, internal string,
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	return historyAnswer(native, internal, report, wantJSON, stdout, stderr)
+}
+
+// historyOwnerOrEmpty reads the owner's addresses and phones for attribution, returning an empty account
+// when the read fails so `collection history` continues and reports per-source failures like Python's
+// `collecte.adresses_titulaire` / `telephones_titulaire`.
+func historyOwnerOrEmpty(ctx context.Context, conn core.ConnectorRead) core.SourceAccount {
+	owner, err := conn.Owner(ctx)
+	if err != nil {
+		return core.SourceAccount{}
+	}
+	return owner
 }
 
 // historySourcesBlock is the `sources` block of a report.

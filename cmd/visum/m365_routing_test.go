@@ -1,0 +1,126 @@
+// Pure unit tests of the Microsoft 365 routing, connection rights rendering, and parity helpers of
+// issue #557. No database, no server, no network.
+
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"testing"
+
+	"github.com/human-in-command/visum/internal/connectors/gmessages"
+	"github.com/human-in-command/visum/internal/connectors/m365"
+	"github.com/human-in-command/visum/internal/connectors/smsgateway"
+	"github.com/human-in-command/visum/internal/connectors/whatsapp"
+	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/store"
+)
+
+// Microsoft 365 is routed to Go, yet it sends HTML/MIME rather than plain text only: it must never
+// sit in plainTextConnectors, and plainTextConnectors must stay the chat-only plain-text adapters.
+func TestM365IsRoutedButNeverPlainText(t *testing.T) {
+	if !slices.Contains(routedConnectors, m365.Name) {
+		t.Fatalf("m365 must be routed to Go, routed = %v", routedConnectors)
+	}
+	if slices.Contains(plainTextConnectors, m365.Name) {
+		t.Fatal("m365 sends HTML/MIME, it must never be a plain-text connector")
+	}
+	want := []string{gmessages.Name, smsgateway.Name, whatsapp.Name}
+	if !slices.Equal(plainTextConnectors, want) {
+		t.Fatalf("plain-text connectors = %v, want %v", plainTextConnectors, want)
+	}
+}
+
+// The `droits` object of a Microsoft 365 connection answer carries validity, expiry, scopes, and
+// error only (never the token, and never Gmail-only keys like `agenda_actif` or `avertissement`).
+func TestM365ConnectionRightsRendering(t *testing.T) {
+	expires := "2027-01-01T00:00:00Z"
+	problem := "the token expired"
+	res := &store.ConnectionStateResult{
+		Kind: "m365", Valid: false, ExpiresAt: &expires,
+		Scopes: []string{"Chat.Read", "Mail.Read"}, Err: &problem,
+	}
+	raw, err := core.PythonJSON(core.ObjectValue(m365ConnectionRights(res)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal([]byte(raw), &fields); err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]any{
+		"valide": false, "expire_le": expires, "erreur": problem,
+	} {
+		if got, ok := fields[key]; !ok || got != want {
+			t.Fatalf("rights %q = %v (%v), want %v", key, got, ok, want)
+		}
+	}
+	if scopes, ok := fields["scopes"].([]any); !ok || len(scopes) != 2 || scopes[0] != "Chat.Read" || scopes[1] != "Mail.Read" {
+		t.Fatalf("rights scopes = %v", fields["scopes"])
+	}
+	for _, forbidden := range []string{"agenda_actif", "avertissement", "envoi"} { //nolint:misspell // keys absent from m365
+		if _, ok := fields[forbidden]; ok {
+			t.Fatalf("m365 rights must not carry %q: %s", forbidden, raw)
+		}
+	}
+}
+
+// A moved Microsoft 365 mail uses the Graph stale-id explanation (`MESSAGE_ID_PERIME`), translated.
+func TestStaleIDDetailForM365(t *testing.T) {
+	tr, err := core.NewTranslator("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := staleIDDetailFor(m365.Name, tr)
+	if want := tr.T("msg.m365_analyse.graph_id_stale"); got != want || got == "" {
+		t.Fatalf("staleIDDetailFor(m365) = %q, want %q", got, want)
+	}
+}
+
+// Microsoft 365 confirms chats, notes, and mails natively, while team channels stay delegated.
+func TestM365ConfirmsNativelyExceptTeamChannels(t *testing.T) {
+	for _, chType := range []string{core.ChannelTypeChat1a1, core.ChannelTypeGroupChat, core.ChannelNotes} {
+		if !core.ConfirmsNatively(core.ConfirmFacts{
+			Action: core.PreflightActionMessage, ChannelType: chType, Text: "Hello.",
+			Readable: true, SourceNative: true,
+		}) {
+			t.Fatalf("m365 %s must confirm natively", chType)
+		}
+	}
+	if core.ConfirmsNatively(core.ConfirmFacts{
+		Action: core.PreflightActionMessage, ChannelType: core.ChannelTypeTeam, Text: "Hello.",
+		Readable: true, SourceNative: true,
+	}) {
+		t.Fatal("team channel confirmation must stay delegated to Python")
+	}
+	if !core.ConfirmsNatively(core.ConfirmFacts{
+		Action: core.PreflightActionMail, ChannelType: core.ChannelMail, Text: "Hello.",
+		Readable: true, MailSourceNative: true,
+	}) {
+		t.Fatal("m365 mail confirmation must confirm natively")
+	}
+}
+
+type failingOwnerConnector struct{ core.ConnectorRead }
+
+func (failingOwnerConnector) Owner(context.Context) (core.SourceAccount, error) {
+	return core.SourceAccount{}, &core.ConnectorError{Code: core.CodeAuthRequired, Reason: "not connected"}
+}
+
+type okOwnerConnector struct{ core.ConnectorRead }
+
+func (okOwnerConnector) Owner(context.Context) (core.SourceAccount, error) {
+	return core.SourceAccount{Mail: "owner@example.com", Addresses: []string{"owner@example.com"}}, nil
+}
+
+// historyOwnerOrEmpty must swallow Owner errors (like Python's `adresses_titulaire`) so
+// `collection history` still reports `ChatListError` and per-source counts instead of aborting.
+func TestHistoryOwnerOrEmptySwallowsErrors(t *testing.T) {
+	if got := historyOwnerOrEmpty(context.Background(), failingOwnerConnector{}); got.Mail != "" || len(got.Addresses) != 0 {
+		t.Fatalf("failing owner must return empty SourceAccount, got %+v", got)
+	}
+	if got := historyOwnerOrEmpty(context.Background(), okOwnerConnector{}); got.Mail != "owner@example.com" {
+		t.Fatalf("ok owner = %+v", got)
+	}
+}

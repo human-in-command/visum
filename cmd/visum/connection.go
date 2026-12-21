@@ -1,9 +1,9 @@
 // The native `visum connection` command (ported from `cmd_connexion` of `assistant/services_connexion.py`
 // and `assistant/coffre.py`): manages `--settings` (reading KEY=VALUE lines on stdin without echo),
 // `--import-files` (migrating legacy `token.json` / `app.env` files into the SQLite vault), and
-// `--state` (offline token scopes, validity, expiry, and stored setting key names). Gmail signs in
-// natively (loopback PKCE, issue #576); the other live OAuth flows and the live bridge/IMAP checks
-// continue to delegate to Python until each adapter is ported.
+// `--state` (offline token scopes, validity, expiry, and stored setting key names). Gmail (loopback
+// PKCE, issue #576) and Microsoft 365 (device code, issue #557) sign in natively; the live
+// bridge/IMAP checks continue to delegate to Python until each adapter is ported.
 package main
 
 import (
@@ -16,6 +16,7 @@ import (
 
 	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/connectors/gmail"
+	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/platform"
 	"github.com/human-in-command/visum/internal/store"
@@ -228,10 +229,14 @@ func connectionInspectOrDelegate(ctx context.Context, native nativeRead, v *leaf
 		return handToPython(native, v, stdout, stderr)
 	}
 	if provider != "demo" && !v.flag("etat") { //nolint:misspell // internal dest name, shared with Python
-		if provider == gmail.Name {
+		switch provider {
+		case gmail.Name:
 			return connectionGmailSignIn(ctx, native, v, internal, target, wantJSON, stdout, stderr)
+		case m365.Name:
+			return connectionM365SignIn(ctx, native, v, internal, target, wantJSON, stdout, stderr)
+		default:
+			return handToPython(native, v, stdout, stderr)
 		}
-		return handToPython(native, v, stdout, stderr)
 	}
 	vaultAccount := core.VaultAccountSlug(target.Account)
 	checkURL := func(raw string) error {
@@ -281,13 +286,54 @@ func connectionGmailSignIn(ctx context.Context, native nativeRead, v *leafValues
 	if _, err := signer.SignInWithPaste(ctx, show, readSignInPaste()); err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
+	return finishNativeSignIn(ctx, native, internal, gmail.Name, target, gmailConnectionRights, true, wantJSON, stdout, stderr)
+}
+
+// m365SignInEnvironment builds the connector environment for `connection --connector m365` (overridden
+// in unit tests to inject an in-memory HTTP transport and advancing clock without touching the network).
+var m365SignInEnvironment = func(native nativeRead) connectors.Environment {
+	return connectors.Environment{Config: native.conf, Clock: collectClock{}, Translator: native.rt.tr}
+}
+
+// connectionM365SignIn answers `connection --connector m365` (and `--account`) natively: the OAuth 2.0
+// device-code flow of the adapter (`core.ConnectorSignIn`), the URL and code written on stderr, and the
+// answer of the reference (`cmd_connexion` of `assistant/connecteurs/m365/connexion.py`): connected, where
+// the token is stored, and the rights it grants. No secret or device code is ever printed or logged.
+func connectionM365SignIn(ctx context.Context, native nativeRead, v *leafValues, internal string,
+	target core.ConnectionTarget, wantJSON bool, stdout, stderr io.Writer) int {
+	registry, err := newConnectorRegistry(native.rt.tr, false)
+	if err != nil {
+		return handToPython(native, v, stdout, stderr) //nolint:nilerr // an unreadable configuration is Python's to report
+	}
+	conn, err := openConnector(native.db, registry, m365.Name, target.Account, m365SignInEnvironment(native))
+	if err != nil {
+		return handToPython(native, v, stdout, stderr) //nolint:nilerr // an unreadable configuration is Python's to report
+	}
+	signer, ok := conn.(core.ConnectorSignIn)
+	if !ok {
+		return handToPython(native, v, stdout, stderr)
+	}
+	show := func(line string) {
+		_, _ = io.WriteString(stderr, line+"\n")
+	}
+	if _, err := signer.SignIn(ctx, show); err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	return finishNativeSignIn(ctx, native, internal, m365.Name, target, m365ConnectionRights, false, wantJSON, stdout, stderr)
+}
+
+// finishNativeSignIn reads the stored token state and vault path after a native sign-in and renders the
+// reference answer (`connecte`, `stockage`, `droits`, plus `envoi` when the connector carries one).
+func finishNativeSignIn(ctx context.Context, native nativeRead, internal, provider string,
+	target core.ConnectionTarget, rightsFn func(*store.ConnectionStateResult) core.OrderedObject,
+	includeSend, wantJSON bool, stdout, stderr io.Writer) int {
 	vaultAccount := core.VaultAccountSlug(target.Account)
 	checkURL := func(raw string) error {
 		_, err := connectors.CheckURL(raw, native.rt.tr)
 		return err
 	}
-	res, err := native.db.ConnectionState(ctx, gmail.Name, vaultAccount,
-		native.conf.Opt("general", "default_country_code"), checkURL, native.now, native.rt.tr, native.rt.loc)
+	res, err := native.db.ConnectionState(ctx, provider, vaultAccount,
+		native.conf.Opt("general", "default_country_code"), checkURL, collectClock{}.Now(), native.rt.tr, native.rt.loc)
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
@@ -295,13 +341,26 @@ func connectionGmailSignIn(ctx context.Context, native nativeRead, v *leafValues
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	data := objectOf(
+	data := core.NewOrderedObject(
 		fld("connecte", core.BoolValue(true)),
-		fld("stockage", nullableTextValue(nonEmptyPtr(dbPath))),     //nolint:misspell // internal key, translated at the boundary
-		fld("droits", core.ObjectValue(gmailConnectionRights(res))), //nolint:misspell // internal key, translated at the boundary
-		fld("envoi", core.StringValue(res.Send)),
+		fld("stockage", nullableTextValue(nonEmptyPtr(dbPath))), //nolint:misspell // internal key, translated at the boundary
+		fld("droits", core.ObjectValue(rightsFn(res))),          //nolint:misspell // internal key, translated at the boundary
 	)
-	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+	if includeSend {
+		data.Set("envoi", core.StringValue(res.Send))
+	}
+	return succeed(native, internal, core.ObjectValue(data), nil, wantJSON, stdout, stderr)
+}
+
+// m365ConnectionRights is the `droits` object of the Microsoft 365 connection answers: validity, expiry,
+// scopes, and problem of the stored token — never the token itself.
+func m365ConnectionRights(res *store.ConnectionStateResult) core.OrderedObject {
+	return core.NewOrderedObject(
+		fld("valide", core.BoolValue(res.Valid)),
+		fld("expire_le", nullableTextValue(res.ExpiresAt)),
+		fld("scopes", stringListValue(res.Scopes)),
+		fld("erreur", nullableTextValue(res.Err)),
+	)
 }
 
 // gmailConnectionRights is the `droits` object of the Gmail connection answers: validity, expiry, scopes,
@@ -332,13 +391,9 @@ func renderConnectionState(res *store.ConnectionStateResult) core.Value {
 			fld("demo", core.BoolValue(true)),
 		)
 	case "m365":
-		return objectOf(
-			fld("valide", core.BoolValue(res.Valid)),
-			fld("expire_le", nullableTextValue(res.ExpiresAt)),
-			fld("scopes", stringListValue(res.Scopes)),
-			fld("erreur", nullableTextValue(res.Err)),
-			fld("reglages", stringListValue(res.Settings)), //nolint:misspell // internal key, translated at the boundary
-		)
+		obj := m365ConnectionRights(res)
+		obj.Set("reglages", stringListValue(res.Settings)) //nolint:misspell // internal key, translated at the boundary
+		return core.ObjectValue(obj)
 	case "gmail":
 		obj := gmailConnectionRights(res)
 		obj.Set("envoi", core.StringValue(res.Send))

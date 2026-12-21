@@ -371,7 +371,25 @@ func formatPassOutcomeError(passErr string, warnings []string) string {
 }
 
 func formatConnectorError(err error) string {
-	return core.TruncateRunesPrefix(strings.TrimSpace(err.Error()), 300)
+	msg := core.TruncateRunesPrefix(strings.TrimSpace(err.Error()), 300)
+	var failure *core.ConnectorError
+	if errors.As(err, &failure) {
+		return connectorErrorClass(failure) + ": " + msg
+	}
+	return msg
+}
+
+// connectorErrorClass maps a ConnectorError to the Python exception class name shared across parity
+// reports (`collecte.une_passe` and `historique.executer`).
+func connectorErrorClass(failure *core.ConnectorError) string {
+	switch core.PublicCode(failure.Code) {
+	case core.CodeAuthRequired:
+		return "ErreurAuth" //nolint:misspell // Python exception class name shared for parity
+	case core.CodeWriteUncertain:
+		return "ErreurEnvoiIncertain" //nolint:misspell // Python exception class name shared for parity
+	default:
+		return "ErreurConnecteur" //nolint:misspell // Python exception class name shared for parity
+	}
 }
 
 func buildPassReport(out batchTxOutput, cfg PassConfig, passErr string, warnings []string,

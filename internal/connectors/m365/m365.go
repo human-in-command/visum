@@ -138,4 +138,5 @@ var (
 	_ core.ConnectorRead     = (*Connector)(nil)
 	_ core.ConnectorWrite    = (*Connector)(nil)
 	_ core.ConnectorSendMode = (*Connector)(nil)
+	_ core.ConnectorSignIn   = (*Connector)(nil)
 )
