@@ -214,6 +214,11 @@ func (s *Server) toolCall(ctx context.Context, req RawRequest) {
 	}
 	result, err := tool.Handler(ctx, params.Arguments)
 	if err != nil {
+		var rpcErr *JSONRPCError
+		if errors.As(err, &rpcErr) {
+			s.writeError(req.ID, rpcErr)
+			return
+		}
 		toolErr, ok := ExtractToolError(err)
 		if !ok {
 			toolErr = fallbackToolError(err)

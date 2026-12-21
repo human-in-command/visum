@@ -261,6 +261,34 @@ func TestToolsCallUnknownTool(t *testing.T) {
 	}
 }
 
+func TestToolsCallHandlerJSONRPCError(t *testing.T) {
+	reg := NewRegistry()
+	tool := &Tool{
+		Name:        "strict",
+		Description: "rejects bad arguments at protocol level",
+		InputSchema: []byte(`{"type":"object"}`),
+		Handler: func(context.Context, json.RawMessage) (ToolResult, error) {
+			return ToolResult{}, NewInvalidParamsError("unknown property: bogus")
+		},
+	}
+	if err := reg.Register(tool); err != nil {
+		t.Fatalf("register strict: %v", err)
+	}
+
+	out := runServer(t, `{"jsonrpc":"2.0","method":"tools/call","params":{"name":"strict","arguments":{"bogus":1}},"id":12}`+"\n", reg)
+	got := parseLine(t, lastLineOf(t, out))
+	if _, hasResult := got["result"]; hasResult {
+		t.Fatalf("protocol-level invalid params must not return a result: %v", got)
+	}
+	errObj, ok := got["error"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected JSON-RPC error, got %v", got)
+	}
+	if errObj["code"] != float64(-32602) || errObj["message"] != "Invalid params" || errObj["data"] != "unknown property: bogus" {
+		t.Fatalf("unexpected error object: %v", errObj)
+	}
+}
+
 func TestMalformedJSON(t *testing.T) {
 	reg := NewRegistry()
 	out := runServer(t, `not json at all`+"\n", reg)

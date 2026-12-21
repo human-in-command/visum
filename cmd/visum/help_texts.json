@@ -4182,6 +4182,14 @@
     }
    ]
   },
+  "mcp": {
+   "description": {
+    "key": "cmd.mcp"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": []
+  },
   "message": {
    "description": {
     "key": "grp.message"

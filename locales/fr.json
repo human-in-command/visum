@@ -2363,5 +2363,9 @@
   "msg.serve.client_mode": "serve ne peut pas tourner quand --socket ou VISUM_SOCKET demande le mode client : les retirer pour lancer le serveur",
   "msg.serve.served": "serve ne peut pas être appelé par la socket Visum",
   "msg.serve.no_db": "serve n'accepte pas --db : chaque appel ouvre la base de l'utilisateur qui fait tourner le serveur",
-  "msg.serve.failed": "visum serve s'est arrêté : {detail}"
+  "msg.serve.failed": "visum serve s'est arrêté : {detail}",
+  "cmd.mcp": "Sert les lectures et écritures gardées de Visum comme serveur MCP sur stdio (JSON-RPC 2.0, aucun port réseau).",
+  "msg.mcp.client_mode": "mcp ne peut pas tourner quand --socket ou VISUM_SOCKET demande le mode client : les retirer pour lancer le serveur",
+  "msg.mcp.served": "mcp ne peut pas être appelé par la socket Visum",
+  "msg.mcp.failed": "visum mcp s'est arrêté : {detail}"
 }
