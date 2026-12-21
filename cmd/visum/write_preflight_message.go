@@ -1,7 +1,5 @@
-// The native `preflight confirm` of a chat message (ported from `cmd_confirmer` of `assistant/services_preflight.py`,
-// the `message` action): which source answers for the channel, the checks of the text, the conversation read again, and
-// the write. The source and the text are decided from the stored facts before anything is written or printed; a case
-// that is not ported is Python's whole.
+// The native `preflight confirm` of a chat message, reaction, or mail (ported from `cmd_confirmer` of
+// `assistant/services_preflight.py`).
 package main
 
 import (
@@ -9,120 +7,12 @@ import (
 	"errors"
 	"io"
 	"slices"
-	"time"
 	"unicode/utf8"
 
 	"github.com/human-in-command/visum/internal/connectors"
-	"github.com/human-in-command/visum/internal/connectors/demo"
-	"github.com/human-in-command/visum/internal/connectors/gmail"
-	"github.com/human-in-command/visum/internal/connectors/gmessages"
-	"github.com/human-in-command/visum/internal/connectors/imap"
-	"github.com/human-in-command/visum/internal/connectors/m365"
-	"github.com/human-in-command/visum/internal/connectors/smsgateway"
-	"github.com/human-in-command/visum/internal/connectors/whatsapp"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
-
-// routedConnectors are the connectors that read and write through the account of the channel and that Go answers for.
-// Gmail answers for mail conversations and Google Calendar, never for chat streams; Microsoft 365 answers for chats,
-// mail conversations, and Outlook Calendar (team channels stay delegated via ConfirmsNatively); the connectors that
-// send plain text only are named by plainTextConnectors.
-var routedConnectors = []string{gmail.Name, gmessages.Name, m365.Name, smsgateway.Name, whatsapp.Name}
-
-// messageSource is the channel of a message pre-flight and the connector it is read through. Native says Go answers for
-// chats; MailNative says Go answers for mail conversations.
-type messageSource struct {
-	Native     bool
-	MailNative bool
-	Channel    store.PreflightChannel
-	Provider   string
-	Account    *core.Compte
-}
-
-// resolveMessageSource says which connector reads the channel of a pre-flight, as `connecteur_du_canal` and `source`
-// choose it. Go answers for the demo connector of a trial database, for Microsoft 365 on chats and mail
-// conversations, for routed chat connectors when the account is known, and for IMAP and Gmail on mail conversations.
-// Anything else is Python's.
-func resolveMessageSource(ctx context.Context, native nativeRead, facts store.PreflightFacts) (messageSource, error) {
-	if facts.ChannelID == nil {
-		return messageSource{}, nil
-	}
-	channel, err := native.db.PreflightChannelOf(ctx, *facts.ChannelID)
-	if err != nil || channel == nil || channel.System == "" {
-		return messageSource{}, err
-	}
-	spaces, err := core.ReadSpaces(native.conf)
-	if err != nil {
-		return messageSource{Channel: *channel}, nil //nolint:nilerr // a configuration Go cannot read is Python's to report
-	}
-	var slug, provider string
-	if channel.AccountID != nil {
-		var found bool
-		if slug, provider, found, err = native.db.AccountOfID(ctx, *channel.AccountID); err != nil || !found {
-			return messageSource{Channel: *channel}, err
-		}
-	}
-	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
-	if err != nil {
-		return messageSource{}, err
-	}
-	source := messageSource{Channel: *channel, Provider: channel.System}
-	switch {
-	case trial == "1" && channel.System == demo.Name:
-		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, demo.Name, native.rt.tr)
-		source.Native, source.MailNative, source.Account = chooseErr == nil, chooseErr == nil, choice.Account
-	case trial != "1" && channel.System == m365.Name:
-		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, activeSystemOf(native.conf), native.rt.tr)
-		source.Native, source.MailNative, source.Account = chooseErr == nil, chooseErr == nil, choice.Account
-	case trial != "1" && (channel.System == imap.Name || channel.System == gmail.Name):
-		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, activeSystemOf(native.conf), native.rt.tr)
-		source.MailNative, source.Account = chooseErr == nil, choice.Account
-	case trial != "1" && slices.Contains(routedConnectors, channel.System):
-		source.Account = core.AccountFor(spaces.Accounts, channel.System, slug)
-		source.Native = source.Account != nil
-	}
-	return source, nil
-}
-
-// nativeClock is the time of the call as the connectors read it.
-type nativeClock struct{ now time.Time }
-
-// Now implements core.Clock.
-func (c nativeClock) Now() time.Time { return c.now }
-
-// openMessageConnector opens the connector of the channel. Opening makes no call: a failure is a configuration Go
-// cannot read, which Python reports.
-func openMessageConnector(native nativeRead, source messageSource) (core.ConnectorRead, error) {
-	return openNamedConnector(native, source.Provider, source.Account)
-}
-
-// openNamedConnector opens a connector in the Go registry by name, locking to demo when it is demo.
-func openNamedConnector(native nativeRead, provider string, account *core.Compte) (core.ConnectorRead, error) {
-	registry, err := newConnectorRegistry(native.rt.tr, provider == demo.Name)
-	if err != nil {
-		return nil, err
-	}
-	return openConnector(native.db, registry, provider, account, connectors.Environment{
-		Config: native.conf, Clock: nativeClock{native.now}, Translator: native.rt.tr})
-}
-
-// resolveReactionSource returns the active connector name (`registre.systeme`) and whether it is in Go's registry.
-func resolveReactionSource(ctx context.Context, native nativeRead) (string, bool, error) {
-	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
-	if err != nil {
-		return "", false, err
-	}
-	system := demo.Name
-	if trial != "1" {
-		system = activeSystemOf(native.conf)
-	}
-	registry, err := newConnectorRegistry(native.rt.tr, trial == "1")
-	if err != nil {
-		return system, false, nil //nolint:nilerr // unreadable connector configuration falls back to Python
-	}
-	return system, slices.Contains(registry.Names(), system), nil
-}
 
 // messageRun is one confirmation of a message or reaction, from its checks to its write.
 type messageRun struct {
@@ -133,14 +23,15 @@ type messageRun struct {
 	stdout   io.Writer
 	stderr   io.Writer
 
-	facts        store.PreflightFacts
-	mode         core.PreflightModeFacts
-	context      core.OrderedObject // the stored context, as it is rewritten
-	alerts       []core.PreflightAlert
-	source       messageSource
-	activeSystem string
-	mandate      bool
-	warnings     []string
+	facts            store.PreflightFacts
+	mode             core.PreflightModeFacts
+	context          core.OrderedObject // the stored context, as it is rewritten
+	alerts           []core.PreflightAlert
+	source           messageSource
+	activeSystem     string
+	mandate          bool
+	connectorOpenErr error
+	warnings         []string
 }
 
 // fail answers a refusal or an error of the core.
@@ -168,15 +59,11 @@ func (r *messageRun) confirm() int {
 	if done {
 		return code
 	}
-	var connector core.ConnectorRead
-	if r.needsChannelConnector() {
-		var err error
-		connector, err = openMessageConnector(r.native, r.source)
-		if err != nil {
-			return handToPython(r.native, r.v, r.stdout, r.stderr)
-		}
+	connector, caps, code, done := r.openConfirmConnector(context.Background())
+	if done {
+		return code
 	}
-	body, code, done := r.checkBodyAndFiles(text, connector)
+	body, code, done := r.checkBodyAndFiles(text, caps)
 	if done {
 		return code
 	}
@@ -222,10 +109,6 @@ func (r *messageRun) prepareText(reference string) (string, int, bool) {
 		len(r.v.all("joindre")), len(r.v.all("inline")), tr); err != nil {
 		return "", r.fail(err), true
 	}
-	if (r.facts.Action == core.PreflightActionMessage || r.facts.Action == core.PreflightActionMail) &&
-		!core.DisclaimerCertain(normalized) {
-		return "", handToPython(r.native, r.v, r.stdout, r.stderr), true
-	}
 	text, warnings, err := core.CheckMessageText(core.MessageText{Text: normalized, Mark: r.mode.Mark, Reference: reference}, tr)
 	if err != nil {
 		return "", r.fail(err), true
@@ -236,9 +119,15 @@ func (r *messageRun) prepareText(reference string) (string, int, bool) {
 
 func (r *messageRun) prepareReactionText(raw string) (string, int, bool) {
 	tr := r.native.rt.tr
+	if !core.IsBuiltInConnector(r.activeSystem) {
+		return "", unknownReactSource(r.native, r.internal, r.activeSystem, r.wantJSON, r.stdout, r.stderr), true
+	}
+	if !reactionNamesSystem(r.activeSystem) {
+		return "", reactCapabilityFailure(r.native, r.internal, r.activeSystem, r.wantJSON, r.stdout, r.stderr), true
+	}
 	activeConn, err := openNamedConnector(r.native, r.activeSystem, nil)
 	if err != nil {
-		return "", handToPython(r.native, r.v, r.stdout, r.stderr), true
+		return "", r.fail(err), true
 	}
 	rn, err := connectors.Ability[core.ConnectorReactionNames](activeConn, "valider_reaction", tr)
 	if err != nil {
@@ -260,7 +149,7 @@ type confirmedBody struct {
 }
 
 // checkBodyAndFiles checks overrides, seen summary, content, mail attachments/subject, and chat inline images/size.
-func (r *messageRun) checkBodyAndFiles(text string, connector core.ConnectorRead) (confirmedBody, int, bool) {
+func (r *messageRun) checkBodyAndFiles(text string, caps core.ConnectorCapabilities) (confirmedBody, int, bool) {
 	tr := r.native.rt.tr
 	if r.facts.Action == core.PreflightActionReaction {
 		if _, err := core.CheckContentOverrides(r.v.all("malgre_contenu"), tr); err != nil {
@@ -268,10 +157,6 @@ func (r *messageRun) checkBodyAndFiles(text string, connector core.ConnectorRead
 		}
 		r.context = core.WithSeenByAgent(r.context, r.v.text("vu"))
 		return confirmedBody{}, 0, false
-	}
-	var caps core.ConnectorCapabilities
-	if connector != nil {
-		caps = connector.Capabilities()
 	}
 	content, code, done := r.checkContentOnly(text, caps.PlainTextOnly)
 	if done {
@@ -387,6 +272,15 @@ func (r *messageRun) rereadChat(connector core.ConnectorRead) (split core.Reread
 	}
 	request := store.RereadRequest{Ref: r.source.Channel.Ref, Since: since, OpenedAt: r.facts.CreatedAt,
 		Seen: store.ParseShownRefs(r.facts.SeenMessages)}
+	if connector == nil {
+		errMsg := "Exception"
+		if r.connectorOpenErr != nil {
+			errMsg = rereadOpenFailureText(r.connectorOpenErr)
+		}
+		r.warnings = append(r.warnings, r.native.rt.tr.T("msg.services_preflight.reread_failed",
+			core.StringParam("erreur", errMsg)))
+		return core.RereadSplit{}, core.RereadFailed, nil
+	}
 	ctx := context.Background()
 	var read []core.RereadMessage
 	var readErr error
@@ -487,14 +381,36 @@ func (r *messageRun) confirmMembers(connector core.ConnectorRead) (core.GroupMem
 	if !core.ShouldConfirmMembers(r.facts.Action, r.source.Channel.Type, r.source.Channel.Ref, true, guarded) {
 		return core.GroupMembersOutcome{}, false, 0, false
 	}
-	rawMembers, readErr := connector.ChatMembers(ctx, r.source.Channel.Ref)
+	var rawMembers []core.SourcePerson
+	var readErr error
+	if connector == nil {
+		if activeSys, err := activeConnectorName(ctx, r.native); err == nil && r.source.Provider != activeSys {
+			var ae *core.AppError
+			if errors.As(r.connectorOpenErr, &ae) && ae.Code == core.CodeConfigInvalid {
+				if fb, fbErr := openNamedConnector(r.native, activeSys, nil); fbErr == nil {
+					connector = fb
+				}
+			}
+		}
+	}
+	if connector == nil {
+		if r.connectorOpenErr != nil {
+			readErr = r.connectorOpenErr
+		} else {
+			readErr = &core.ConnectorError{Code: core.CodeExternal, Reason: "connector unavailable"}
+		}
+	} else {
+		rawMembers, readErr = connector.ChatMembers(ctx, r.source.Channel.Ref)
+	}
 	var labels []string
 	if readErr != nil {
 		var ext *core.ConnectorError
-		if !errors.As(readErr, &ext) {
+		var app *core.AppError
+		if errors.As(readErr, &ext) || (errors.As(readErr, &app) && (app.Code == "compte_inconnu" || app.Code == core.CodeExternal)) {
+			r.warnings = append(r.warnings, tr.T("msg.services_preflight.members_not_read", core.StringParam("erreur", readErr.Error())))
+		} else {
 			return core.GroupMembersOutcome{}, false, r.failStore(readErr), true
 		}
-		r.warnings = append(r.warnings, tr.T("msg.services_preflight.members_not_read", core.StringParam("erreur", ext.Error())))
 	} else {
 		labels = core.MemberLabels(rawMembers)
 	}

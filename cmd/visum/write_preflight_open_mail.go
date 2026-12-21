@@ -14,7 +14,6 @@ import (
 	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
-	"github.com/human-in-command/visum/internal/connectors/gmail"
 	"github.com/human-in-command/visum/internal/connectors/imap"
 	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
@@ -80,32 +79,40 @@ func planMailOpenForChannel(ctx context.Context, native nativeRead, mailOp strin
 	msg *store.PreflightMessageRow, channel *store.PreflightChannelFull) (mailOpenPlan, error) {
 	spaces, err := core.ReadSpaces(native.conf)
 	if err != nil {
-		return mailOpenPlan{operation: mailOp, native: false}, nil //nolint:nilerr // unreadable config delegates to Python
+		return mailOpenPlan{}, &core.AppError{Code: core.CodeConfigInvalid, Reason: err.Error()}
 	}
-	var slug, provider string
+	var slug string
 	if channel.AccountID != nil {
 		var found bool
-		if slug, provider, found, err = native.db.AccountOfID(ctx, *channel.AccountID); err != nil || !found {
-			return mailOpenPlan{operation: mailOp, native: false}, err
+		if slug, _, found, err = native.db.AccountOfID(ctx, *channel.AccountID); err != nil {
+			return mailOpenPlan{}, err
+		} else if !found {
+			slug = ""
 		}
 	}
-	plan := mailOpenPlan{operation: mailOp, provider: channel.System, spaces: spaces, channel: channel, msg: msg}
-	switch {
-	case isTrial && channel.System == demo.Name:
-		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, demo.Name, native.rt.tr)
-		plan.native, plan.accountCfg = chooseErr == nil, choice.Account
-	case !isTrial && (channel.System == imap.Name || channel.System == gmail.Name || channel.System == m365.Name):
-		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, activeSystemOf(native.conf), native.rt.tr)
-		plan.native, plan.accountCfg = chooseErr == nil, choice.Account
+	prov := channel.System
+	if prov == "" {
+		if isTrial {
+			prov = demo.Name
+		} else {
+			prov = activeSystemOf(native.conf)
+		}
 	}
-	return plan, nil
+	var accCfg *core.Compte
+	if slug != "" {
+		accCfg = core.AccountFor(spaces.Accounts, prov, slug)
+	}
+	return mailOpenPlan{
+		operation: mailOp, provider: prov, accountCfg: accCfg,
+		spaces: spaces, native: true, channel: channel, msg: msg,
+	}, nil
 }
 
 func planMailOpenForCreate(native nativeRead, v *leafValues, mailOp string, isTrial bool) (mailOpenPlan, error) {
 	tr := native.rt.tr
 	spaces, err := core.ReadSpaces(native.conf)
 	if err != nil {
-		return mailOpenPlan{operation: mailOp, native: false}, nil //nolint:nilerr // unreadable config delegates to Python
+		return mailOpenPlan{}, &core.AppError{Code: core.CodeConfigInvalid, Reason: err.Error()}
 	}
 	bySlug := map[string]core.Espace{}
 	for _, e := range spaces.Spaces {
@@ -150,24 +157,49 @@ func planMailOpenForCreate(native nativeRead, v *leafValues, mailOp string, isTr
 		prov, accCfg = c.Provider, &c
 	default:
 		active := core.FilterAccounts(spaces.Accounts, bySlug, core.AccountFilter{}, true)
-		if len(active) > 0 {
+		if isTrial {
+			prov = demo.Name
+			if len(active) > 0 && active[0].Provider == demo.Name {
+				c := active[0]
+				accCfg = &c
+			}
+		} else if len(active) > 0 {
 			c := active[0]
 			prov, accCfg = c.Provider, &c
 		} else {
-			prov = defaultChatSystem(native.conf)
+			prov = activeSystemOf(native.conf)
 		}
 	}
-	nativeOK := (isTrial && prov == demo.Name) || (!isTrial && (prov == imap.Name || prov == gmail.Name || prov == m365.Name))
-	return mailOpenPlan{operation: mailOp, provider: prov, accountCfg: accCfg, spaces: spaces, native: nativeOK}, nil
+	return mailOpenPlan{operation: mailOp, provider: prov, accountCfg: accCfg, spaces: spaces, native: true}, nil
+}
+
+type mailFallbackConnector struct {
+	core.ConnectorRead
+	caps    core.ConnectorCapabilities
+	openErr error
+}
+
+func (c mailFallbackConnector) Capabilities() core.ConnectorCapabilities { return c.caps }
+
+func (c mailFallbackConnector) Owner(context.Context) (core.SourceAccount, error) {
+	return core.SourceAccount{}, nil
+}
+
+func (c mailFallbackConnector) ListAttachments(context.Context, string) ([]core.SourceFile, error) {
+	return nil, c.openErr
 }
 
 func executeMailOpen(ctx context.Context, native nativeRead, v *leafValues, plan mailOpenPlan) (mailOpenOutcome, error) {
 	tr := native.rt.tr
-	channel, err := resolveMailOpenChannel(ctx, native, plan)
-	if err != nil {
-		return mailOpenOutcome{}, err
-	}
 	conn, err := openNamedConnector(native, plan.provider, plan.accountCfg)
+	if err != nil {
+		if caps, ok := staticPlainTextCapabilities(plan.provider); ok && isAuthConnectorFailure(err) {
+			conn = mailFallbackConnector{caps: caps, openErr: err}
+		} else {
+			return mailOpenOutcome{}, err
+		}
+	}
+	channel, err := resolveMailOpenChannel(ctx, native, plan)
 	if err != nil {
 		return mailOpenOutcome{}, err
 	}

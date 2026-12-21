@@ -51,13 +51,12 @@ func ConfirmsNatively(f ConfirmFacts) bool {
 	case PreflightActionMessage:
 		return f.MailOperation == "" &&
 			(f.ChannelType == ChannelTypeChat1a1 || f.ChannelType == ChannelTypeGroupChat || f.ChannelType == ChannelNotes) &&
-			f.SourceNative && DisclaimerCertain(f.Text)
+			f.SourceNative
 	case PreflightActionReaction:
 		return f.MailOperation == "" && f.ReactionNative && f.SourceNative &&
 			(f.ChannelType == ChannelTypeChat1a1 || f.ChannelType == ChannelTypeGroupChat || f.ChannelType == ChannelNotes)
 	case PreflightActionMail:
-		return (f.ChannelRef == NewMailChannelRef || (f.ChannelType == ChannelMail && f.MailSourceNative)) &&
-			DisclaimerCertain(f.Text)
+		return f.ChannelRef == NewMailChannelRef || (f.ChannelType == ChannelMail && f.MailSourceNative)
 	default:
 		return false
 	}

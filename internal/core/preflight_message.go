@@ -18,31 +18,52 @@ const codeManualMark = "marque_manuelle" //nolint:misspell // internal code shar
 // longSingleBlock is how long a text is before one block of it is too much (`avertissements_texte`).
 const longSingleBlock = 400
 
-// disclaimerPattern finds a text that speaks as an assistant (`_DISCLAIMER`). Its word boundaries are ASCII ones here;
-// DisclaimerCertain says when that makes no difference.
-var disclaimerPattern = regexp.MustCompile(`(?i)\ben tant qu.{0,3}(?:assistant|ia\b|intelligence)|` + //nolint:misspell // French wording searched in the text
-	`\bje suis une? (?:assistant|ia\b)|\bmod[eè]le de langage\b`) //nolint:misspell // French wording searched in the text
-
-// nonASCIIWord maps each letter or digit beyond ASCII to a plain letter: a word character, as Python's `\b` reads it.
-func nonASCIIWord(text string) string {
-	return strings.Map(func(r rune) rune {
-		if r >= 0x80 && (unicode.IsLetter(r) || unicode.IsDigit(r)) {
-			return 'x'
-		}
-		return r
-	}, text)
+// disclaimerBranch is one branch of Python's `_DISCLAIMER` regex (`services_envoi.py`), matched with Unicode word
+// boundaries (`\w` = Unicode letter, Unicode number, or `_`) rather than Go's ASCII `\b`.
+type disclaimerBranch struct {
+	re       *regexp.Regexp
+	leading  bool
+	trailing bool
 }
 
-// DisclaimerCertain says that the ASCII reading of the word boundaries and the one of Python agree on this text: when
-// they would not, the call is Python's.
-func DisclaimerCertain(text string) bool {
-	return disclaimerPattern.MatchString(text) == disclaimerPattern.MatchString(nonASCIIWord(text))
+var disclaimerBranches = []disclaimerBranch{
+	{re: regexp.MustCompile(`(?i)en tant qu.{0,3}(?:assistant|intelligence)`), leading: true}, //nolint:misspell // French wording searched in the text
+	{re: regexp.MustCompile(`(?i)en tant qu.{0,3}ia`), leading: true, trailing: true},         //nolint:misspell // French wording searched in the text
+	{re: regexp.MustCompile(`(?i)je suis une? assistant`), leading: true},                     //nolint:misspell // French wording searched in the text
+	{re: regexp.MustCompile(`(?i)je suis une? ia`), leading: true, trailing: true},            //nolint:misspell // French wording searched in the text
+	{re: regexp.MustCompile(`(?i)mod[eè]le de langage`), leading: true, trailing: true},       //nolint:misspell // French wording searched in the text
+}
+
+func isPythonWordRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsNumber(r) || r == '_'
+}
+
+func hasDisclaimer(text string) bool {
+	for _, b := range disclaimerBranches {
+		for _, span := range b.re.FindAllStringIndex(text, -1) {
+			start, end := span[0], span[1]
+			if b.leading && start > 0 {
+				prev, _ := utf8.DecodeLastRuneInString(text[:start])
+				if isPythonWordRune(prev) {
+					continue
+				}
+			}
+			if b.trailing && end < len(text) {
+				next, _ := utf8.DecodeRuneInString(text[end:])
+				if isPythonWordRune(next) {
+					continue
+				}
+			}
+			return true
+		}
+	}
+	return false
 }
 
 // TextWarnings are the reminders of the guide on a text written in the owner's name (`avertissements_texte`).
 func TextWarnings(text string, tr *Translator) []string {
 	warnings := []string{}
-	if disclaimerPattern.MatchString(text) {
+	if hasDisclaimer(text) {
 		warnings = append(warnings, tr.T("msg.services_envoi.disclaimer_warning"))
 	}
 	if utf8.RuneCountInString(text) > longSingleBlock && !strings.Contains(pythonStrip(text), "\n") {

@@ -7,12 +7,12 @@ package main
 
 import (
 	"context"
+	"errors"
+	"io"
 	"slices"
 	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
-	"github.com/human-in-command/visum/internal/connectors/gmail"
-	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -32,7 +32,6 @@ type agendaOpenPlan struct {
 	accountCfg     *core.Compte
 	spaces         core.SpaceAccounts
 	needsReread    bool
-	needsDelegate  bool
 	warnings       []string
 }
 
@@ -42,7 +41,8 @@ type agendaOpenOutcome struct {
 	warnings []string
 }
 
-func planAgendaOpen(ctx context.Context, native nativeRead, v *leafValues) (agendaOpenPlan, error) {
+func planAgendaOpen(ctx context.Context, native nativeRead, v *leafValues, internal string, wantJSON bool,
+	stdout, stderr io.Writer) (agendaOpenPlan, int, bool) {
 	tr := native.rt.tr
 	op := v.choice("operation")
 	if !slices.Contains(core.CalendarOperations, op) {
@@ -50,8 +50,8 @@ func planAgendaOpen(ctx context.Context, native nativeRead, v *leafValues) (agen
 		for i, o := range core.CalendarOperations {
 			ops[i] = tr.Value(o)
 		}
-		return agendaOpenPlan{}, &core.AppError{Reason: tr.T("msg.services_agenda.operation_required",
-			core.StringParam("operations", strings.Join(ops, "|")))}
+		return agendaOpenPlan{}, writeAppFailure(native, internal, &core.AppError{Reason: tr.T("msg.services_agenda.operation_required",
+			core.StringParam("operations", strings.Join(ops, "|")))}, wantJSON, stdout, stderr), true
 	}
 	ans := v.choice("reponse") //nolint:misspell // internal dest name
 	if op == core.CalendarReply && !slices.Contains(core.CalendarAnswers, ans) {
@@ -59,32 +59,29 @@ func planAgendaOpen(ctx context.Context, native nativeRead, v *leafValues) (agen
 		for i, a := range core.CalendarAnswers {
 			answers[i] = tr.Value(a)
 		}
-		return agendaOpenPlan{}, &core.AppError{Reason: tr.T("msg.services_agenda.reply_requires_answer",
-			core.StringParam("answers", strings.Join(answers, "|")))}
+		return agendaOpenPlan{}, writeAppFailure(native, internal, &core.AppError{Reason: tr.T("msg.services_agenda.reply_requires_answer",
+			core.StringParam("answers", strings.Join(answers, "|")))}, wantJSON, stdout, stderr), true
 	}
 	if err := validateAgendaOperationOptions(v, op, tr); err != nil {
-		return agendaOpenPlan{}, err
+		return agendaOpenPlan{}, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 	}
 	plan := agendaOpenPlan{operation: op, answer: ans, isMeeting: op == core.CalendarMeeting}
 	if op == core.CalendarMeeting {
 		if err := resolveAgendaMeetingInvitees(ctx, native, v, &plan); err != nil {
-			return agendaOpenPlan{}, err
+			return agendaOpenPlan{}, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 		}
 	} else if op != core.CalendarCreate {
-		if err := lookupAgendaEventReadOnly(ctx, native, v, &plan); err != nil {
-			return agendaOpenPlan{}, err
-		}
-		if plan.needsDelegate {
-			return plan, nil
+		if code, done := lookupAgendaEventNative(ctx, native, v, internal, &plan, wantJSON, stdout, stderr); done {
+			return agendaOpenPlan{}, code, true
 		}
 	}
 	if err := parseAgendaOpenFields(v, native, op, &plan); err != nil {
-		return agendaOpenPlan{}, err
+		return agendaOpenPlan{}, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 	}
 	if err := routeAgendaAccount(ctx, native, v, &plan); err != nil {
-		return agendaOpenPlan{}, err
+		return agendaOpenPlan{}, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 	}
-	return plan, nil
+	return plan, 0, false
 }
 
 func validateAgendaOperationOptions(v *leafValues, op string, tr *core.Translator) error {
@@ -158,63 +155,64 @@ func resolveAgendaMeetingInvitees(ctx context.Context, native nativeRead, v *lea
 	return nil
 }
 
-func lookupAgendaEventReadOnly(ctx context.Context, native nativeRead, v *leafValues, plan *agendaOpenPlan) error {
+func lookupAgendaEventNative(ctx context.Context, native nativeRead, v *leafValues, internal string,
+	plan *agendaOpenPlan, wantJSON bool, stdout, stderr io.Writer) (int, bool) {
 	tr := native.rt.tr
 	ref := strings.TrimSpace(v.text("evenement")) //nolint:misspell // internal dest name
 	ev, err := native.db.FindAgendaEventByRef(ctx, ref, tr)
 	if err != nil {
-		return err
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 	}
 	plan.event = ev
 	now := nowISO(native)
 	if !core.NeedsAgendaReread(ev, now, core.AgendaCollectionDays, core.AgendaReadValidityMinutes, native.rt.loc) {
-		return nil
+		return 0, false
 	}
 	plan.needsReread = true
-	prov, err := agendaRereadProvider(ctx, native, ev)
-	if err != nil {
-		return err
-	}
-	// Connectors in Go's registry without calendar event reads (demo, imap, whatsapp, gmessages, smsgateway) are
-	// refused below. Gmail and Microsoft 365 read events on demand, but this pre-flight path does not reread
-	// natively yet: both delegate whole-line to Python.
 	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
 	if err != nil {
-		return err
-	}
-	if trial != "1" && prov != demo.Name &&
-		(prov == gmail.Name || prov == m365.Name || !slices.Contains(routedConnectors, prov)) {
-		plan.needsDelegate = true
-		return nil
-	}
-	capLabel := tr.TOr("label.capacite.lire_evenement", tr.T("label.capacite.defaut")) //nolint:misspell // catalogue keys
-	missing := tr.T("msg.registre.capability_missing",
-		core.StringParam("connector", prov), core.StringParam("capability", capLabel))
-	if ev == nil {
-		return &core.AppError{Code: core.CodeExternal, Reason: missing}
-	}
-	plan.warnings = append(plan.warnings, tr.T("msg.services_agenda.stale_row_used", core.StringParam("detail", missing)))
-	return nil
-}
-
-func agendaRereadProvider(ctx context.Context, native nativeRead, ev *core.AgendaEvent) (string, error) {
-	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
-	if err != nil {
-		return "", err
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr), true
 	}
 	if trial == "1" {
-		return demo.Name, nil
-	}
-	if ev != nil && ev.ChannelID != nil {
-		ch, err := native.db.PreflightChannelFullOf(ctx, *ev.ChannelID)
-		if err != nil {
-			return "", err
+		missing := core.CalendarCapabilityMissing(demo.Name, "lire_evenement", tr)
+		if ev == nil {
+			return writeAppFailure(native, internal, missing, wantJSON, stdout, stderr), true
 		}
-		if ch != nil && ch.System != "" {
-			return ch.System, nil
-		}
+		plan.warnings = append(plan.warnings, tr.T("msg.services_agenda.stale_row_used",
+			core.StringParam("detail", missing.Error())))
+		return 0, false
 	}
-	return activeSystemOf(native.conf), nil
+	if err := checkSpacesReadable(ctx, native); err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
+	}
+	_, err = agendaSourceAccount(ctx, native, ev)
+	if err != nil {
+		var appErr *core.AppError
+		if ev != nil && errors.As(err, &appErr) && (appErr.Code == "compte_inconnu" || appErr.Code == core.CodeExternal) {
+			plan.warnings = append(plan.warnings, tr.T("msg.services_agenda.stale_row_used",
+				core.StringParam("detail", appErr.Reason)))
+			return 0, false
+		}
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
+	}
+	warnings, code, done := agendaRereadEventAtSource(ctx, native, v, internal, ref, ev, wantJSON, stdout, stderr)
+	if done {
+		return code, true
+	}
+	plan.warnings = append(plan.warnings, warnings...)
+	refreshed, err := native.db.FindAgendaEventByRef(ctx, ref, tr)
+	if err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
+	}
+	if refreshed == nil {
+		short := []rune(ref)
+		reason := tr.M("msg.services_agenda.event_not_found",
+			core.StringParam("ref", string(short[:min(len(short), 30)])),
+			core.StringParam("systeme", connectorLabel(native)))
+		return failCode(native, internal, "evenement_introuvable", reason, wantJSON, stdout, stderr), true
+	}
+	plan.event = refreshed
+	return 0, false
 }
 
 func parseAgendaOpenFields(v *leafValues, native nativeRead, op string, plan *agendaOpenPlan) error {
@@ -277,9 +275,11 @@ func routeAgendaAccount(ctx context.Context, native nativeRead, v *leafValues, p
 	}
 	var spaces core.SpaceAccounts
 	if native.conf != nil {
-		if sp, serr := core.ReadSpaces(native.conf); serr == nil {
-			spaces = sp
+		sp, serr := core.ReadSpaces(native.conf)
+		if serr != nil {
+			return &core.AppError{Code: core.CodeConfigInvalid, Reason: serr.Error()}
 		}
+		spaces = sp
 	}
 	plan.spaces = spaces
 	bySlug := map[string]core.Espace{}

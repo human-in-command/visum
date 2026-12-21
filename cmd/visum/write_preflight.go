@@ -1,14 +1,19 @@
 // The native `preflight confirm` and `preflight cancel` (ported from `cmd_confirmer` and `cmd_annuler` of
-// `assistant/services_preflight.py`). Cancel is whole. Confirm answers the calendar action; every other case is
-// handed to Python, decided from the stored facts before anything is written or printed, so a check that is not
-// ported yet is never skipped (the rule is `core.ConfirmsNatively`).
+// `assistant/services_preflight.py`). All actions (calendar, chat message, reaction, mail) are answered natively.
 package main
 
 import (
 	"context"
 	"errors"
 	"io"
+	"slices"
+	"strings"
+	"unicode/utf8"
 
+	"github.com/human-in-command/visum/internal/connectors/demo"
+	"github.com/human-in-command/visum/internal/connectors/gmessages"
+	"github.com/human-in-command/visum/internal/connectors/smsgateway"
+	"github.com/human-in-command/visum/internal/connectors/whatsapp"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -43,59 +48,89 @@ func preflightCancelDecl() verbDecl {
 	}
 }
 
-// isASCII reports whether a text holds ASCII only.
-func isASCII(text string) bool {
-	for i := 0; i < len(text); i++ {
-		if text[i] >= 0x80 {
-			return false
-		}
+// lookupPreflightFacts reads a pre-flight by reference, accepting any Unicode decimal digits like Python `\d` and
+// answering unreadable or missing references with `preflight_introuvable` (exit 5).
+func lookupPreflightFacts(ctx context.Context, native nativeRead, internal, ref string, wantJSON bool,
+	stdout, stderr io.Writer) (store.PreflightFacts, int, bool) {
+	reference, readable := core.CalendarPreflightReference(ref)
+	err := store.ErrPreflightNotFound
+	var facts store.PreflightFacts
+	if readable {
+		facts, err = native.db.PreflightFactsOf(ctx, reference)
 	}
-	return true
-}
-
-// preflightLookupFailure answers a pre-flight that could not be read. A reference with a character beyond ASCII may
-// read as a number to Python (`\d` takes every digit), so Python answers it.
-func preflightLookupFailure(native nativeRead, v *leafValues, internal, ref string, err error, wantJSON bool,
-	stdout, stderr io.Writer) int {
+	if err == nil {
+		return facts, 0, true
+	}
 	if !errors.Is(err, store.ErrPreflightNotFound) {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
-	}
-	if !isASCII(ref) {
-		return handToPython(native, v, stdout, stderr)
+		return store.PreflightFacts{}, failUsage(native, internal, err.Error(), wantJSON, stdout, stderr), false
 	}
 	reason := preflightNotFoundReason(native, ref)
-	return failCode(native, internal, "preflight_introuvable", reason, wantJSON, stdout, stderr) //nolint:misspell // internal error code
+	return store.PreflightFacts{}, failCode(native, internal, "preflight_introuvable", reason, wantJSON, stdout, stderr), false //nolint:misspell // internal error code
+}
+
+func unconfirmablePreflight(native nativeRead, internal string, id int64, wantJSON bool, stdout, stderr io.Writer) int {
+	return failUsage(native, internal, "the stored pre-flight "+core.FormatPreflightReference(id)+
+		" cannot be confirmed as it is: nothing was written", wantJSON, stdout, stderr)
+}
+
+func isStorableArg(text string) bool {
+	return utf8.ValidString(text) && !strings.ContainsRune(text, 0)
+}
+
+func isValidConfirmShape(facts store.PreflightFacts, source messageSource) bool {
+	switch facts.Action {
+	case core.PreflightActionAgenda:
+		return facts.MailOperation == "" &&
+			!slices.Contains([]string{core.ChannelTypeChat1a1, core.ChannelTypeGroupChat, core.ChannelMail}, facts.ChannelType)
+	case core.PreflightActionMessage:
+		return facts.MailOperation == "" && (facts.ChannelType == "" ||
+			slices.Contains([]string{core.ChannelTypeChat1a1, core.ChannelTypeGroupChat, core.ChannelNotes, core.ChannelTypeTeam}, facts.ChannelType))
+	case core.PreflightActionReaction:
+		return facts.MailOperation == ""
+	case core.PreflightActionMail:
+		return source.Channel.Ref == core.NewMailChannelRef || facts.ChannelType == "" || facts.ChannelType == core.ChannelMail
+	default:
+		return false
+	}
 }
 
 // preflightConfirmVerb answers `preflight confirm` (`cmd_confirmer`).
 func preflightConfirmVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ctx := context.Background()
-	ref := v.pos(0)
-	facts, err := native.db.PreflightFactsOf(ctx, ref)
-	if err != nil {
-		return preflightLookupFailure(native, v, internal, ref, err, wantJSON, stdout, stderr)
+	facts, code, ok := lookupPreflightFacts(ctx, native, internal, v.pos(0), wantJSON, stdout, stderr)
+	if !ok {
+		return code
 	}
 	mode, modeOK := core.ParsePreflightMode(facts.Mode)
 	stored, alerts, contextOK := core.ParseConfirmContext(facts.Context)
+	if !modeOK || !contextOK {
+		return unconfirmablePreflight(native, internal, facts.ID, wantJSON, stdout, stderr)
+	}
+	if !isStorableArg(v.text("texte")) || !isStorableArg(v.text("vu")) { //nolint:misspell // internal dest names
+		return failUsage(native, internal, "invalid UTF-8 in argument", wantJSON, stdout, stderr)
+	}
 	var source messageSource
 	var activeSystem string
-	var reactionNative bool
+	var err error
 	if facts.Action == core.PreflightActionMessage || facts.Action == core.PreflightActionReaction || facts.Action == core.PreflightActionMail {
 		if source, err = resolveMessageSource(ctx, native, facts); err != nil {
-			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+			return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+		}
+		if source.ConfigErr != nil {
+			return writeAppFailure(native, internal, source.ConfigErr, wantJSON, stdout, stderr)
 		}
 	}
 	if facts.Action == core.PreflightActionReaction {
-		if activeSystem, reactionNative, err = resolveReactionSource(ctx, native); err != nil {
-			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		if activeSystem, _, err = resolveReactionSource(ctx, native); err != nil {
+			return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+		}
+		if err := checkSpacesReadable(ctx, native); err != nil {
+			return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 		}
 	}
-	if !core.ConfirmsNatively(core.ConfirmFacts{Action: facts.Action, MailOperation: facts.MailOperation,
-		ChannelType: facts.ChannelType, ChannelRef: source.Channel.Ref, Text: v.text("texte"), Seen: v.text("vu"),
-		FilePath: v.text("fichier"), Readable: modeOK && contextOK, SourceNative: source.Native,
-		MailSourceNative: source.MailNative, ReactionNative: reactionNative}) {
-		return handToPython(native, v, stdout, stderr)
+	if !isValidConfirmShape(facts, source) {
+		return unconfirmablePreflight(native, internal, facts.ID, wantJSON, stdout, stderr)
 	}
 	mandate, err := native.db.ActiveCommitmentMandate(ctx, mode.CommitmentMandateID)
 	if err != nil {
@@ -112,6 +147,129 @@ func preflightConfirmVerb(native nativeRead, v *leafValues, internal string, wan
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+}
+
+func checkSpacesReadable(ctx context.Context, native nativeRead) error {
+	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
+	if err != nil || trial == "1" || native.conf == nil {
+		return err
+	}
+	if _, err := core.ReadSpaces(native.conf); err != nil {
+		return &core.AppError{Code: core.CodeConfigInvalid, Reason: err.Error()}
+	}
+	return nil
+}
+
+func activeConnectorName(ctx context.Context, native nativeRead) (string, error) {
+	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
+	if err != nil {
+		return "", err
+	}
+	if trial == "1" {
+		return demo.Name, nil
+	}
+	return activeSystemOf(native.conf), nil
+}
+
+func staticPlainTextCapabilities(provider string) (core.ConnectorCapabilities, bool) {
+	switch provider {
+	case whatsapp.Name:
+		return core.ConnectorCapabilities{Source: whatsapp.Name, Label: "WhatsApp (GOWA)", PlainTextOnly: true, MaxTextRunes: 4096}, true
+	case gmessages.Name:
+		return core.ConnectorCapabilities{Source: gmessages.Name, Label: "Google Messages", PlainTextOnly: true, MaxTextRunes: 4096}, true
+	case smsgateway.Name:
+		return core.ConnectorCapabilities{Source: smsgateway.Name, Label: "SMS gateway", PlainTextOnly: true, MaxTextRunes: 1600}, true
+	default:
+		return core.ConnectorCapabilities{}, false
+	}
+}
+
+func isAuthConnectorFailure(err error) bool {
+	var ce *core.ConnectorError
+	return errors.As(err, &ce) && ce.Code == core.CodeAuthRequired
+}
+
+func rereadOpenFailureText(err error) string {
+	var ce *core.ConnectorError
+	if errors.As(err, &ce) {
+		return core.RereadFailureDetail(ce.Reason)
+	}
+	var ae *core.AppError
+	if errors.As(err, &ae) {
+		if ae.Code == "compte_inconnu" || ae.Code == core.CodeExternal {
+			return core.RereadFailureDetail(ae.Reason)
+		}
+		return "ErreurUsage"
+	}
+	return "Exception"
+}
+
+func openWithFallback(native nativeRead, provider, activeSys string, account *core.Compte) (
+	conn core.ConnectorRead, caps core.ConnectorCapabilities, warnErr, fatalErr error) {
+	target := cmpOr(provider, activeSys)
+	conn, err := openNamedConnector(native, target, account)
+	if err == nil {
+		return conn, conn.Capabilities(), nil, nil
+	}
+	if provider != "" && provider != activeSys {
+		var ae *core.AppError
+		if errors.As(err, &ae) && ae.Code == core.CodeConfigInvalid {
+			fb, fbErr := openNamedConnector(native, activeSys, nil)
+			if fbErr == nil {
+				return fb, fb.Capabilities(), err, nil
+			}
+			if staticCaps, ok := staticPlainTextCapabilities(activeSys); ok && isAuthConnectorFailure(fbErr) {
+				return nil, staticCaps, err, nil
+			}
+			return nil, core.ConnectorCapabilities{}, nil, fbErr
+		}
+	}
+	if staticCaps, ok := staticPlainTextCapabilities(target); ok && isAuthConnectorFailure(err) {
+		return nil, staticCaps, err, nil
+	}
+	return nil, core.ConnectorCapabilities{}, nil, err
+}
+
+func (r *messageRun) openConfirmConnector(ctx context.Context) (core.ConnectorRead, core.ConnectorCapabilities, int, bool) {
+	if !r.needsChannelConnector() {
+		return nil, core.ConnectorCapabilities{}, 0, false
+	}
+	activeSys, err := activeConnectorName(ctx, r.native)
+	if err != nil {
+		return nil, core.ConnectorCapabilities{}, r.failStore(err), true
+	}
+	if r.facts.Action == core.PreflightActionMail || r.facts.Action == core.PreflightActionReaction {
+		if r.source.ChooseErr != nil {
+			r.connectorOpenErr = r.source.ChooseErr
+			return nil, core.ConnectorCapabilities{}, 0, false
+		}
+		conn, openErr := openNamedConnector(r.native, cmpOr(r.source.Provider, activeSys), r.source.Account)
+		if openErr != nil {
+			r.connectorOpenErr = openErr
+			return nil, core.ConnectorCapabilities{}, 0, false
+		}
+		return conn, conn.Capabilities(), 0, false
+	}
+	if r.source.ChooseErr != nil && slices.Contains(plainTextConnectors, r.source.Provider) {
+		return nil, core.ConnectorCapabilities{}, r.fail(r.source.ChooseErr), true
+	}
+	conn, caps, warnErr, fatalErr := openWithFallback(r.native, r.source.Provider, activeSys, r.source.Account)
+	if fatalErr != nil {
+		return nil, core.ConnectorCapabilities{}, r.fail(fatalErr), true
+	}
+	if warnErr != nil {
+		r.connectorOpenErr = warnErr
+	} else if r.source.ChooseErr != nil {
+		r.connectorOpenErr = r.source.ChooseErr
+	}
+	return conn, caps, 0, false
+}
+
+func cmpOr(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
 }
 
 // calendarConfirmation binds the text of a calendar pre-flight (the calendar half of `cmd_confirmer`) and answers
@@ -177,10 +335,9 @@ func localInstant(iso string, native nativeRead) string {
 func preflightCancelVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ctx := context.Background()
-	ref := v.pos(0)
-	facts, err := native.db.PreflightFactsOf(ctx, ref)
-	if err != nil {
-		return preflightLookupFailure(native, v, internal, ref, err, wantJSON, stdout, stderr)
+	facts, code, ok := lookupPreflightFacts(ctx, native, internal, v.pos(0), wantJSON, stdout, stderr)
+	if !ok {
+		return code
 	}
 	reference := core.FormatPreflightReference(facts.ID)
 	done, err := native.db.CancelPreflight(ctx, facts.ID)

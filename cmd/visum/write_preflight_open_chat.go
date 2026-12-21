@@ -8,7 +8,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -59,7 +58,6 @@ type chatAccountEntry struct {
 }
 
 type newChatPlan struct {
-	delegate    bool
 	isGroup     bool
 	account     chatAccountEntry
 	person      *store.PreflightPersonRow
@@ -151,14 +149,70 @@ func targetForConnector(idents []core.PersonIdentity, meta chatConnectorMeta, co
 	return core.ResolveChatTarget(idents, tr)
 }
 
+// loadChatAccountsStrict resolves active chat accounts as `_comptes_chat` does, skipping active accounts whose
+// provider is unknown or locked and failing with `config_invalide` when configuration is unreadable or the default
+// system is unknown.
+func loadChatAccountsStrict(ctx context.Context, native nativeRead) ([]chatAccountEntry, []core.Compte, string, error) {
+	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	spaces, err := core.ReadSpaces(native.conf)
+	if err != nil {
+		return nil, nil, "", &core.AppError{Code: core.CodeConfigInvalid, Reason: err.Error()}
+	}
+	bySlug := map[string]core.Espace{}
+	for _, e := range spaces.Spaces {
+		bySlug[e.Slug] = e
+	}
+	active := core.FilterAccounts(spaces.Accounts, bySlug, core.AccountFilter{}, true)
+	var entries []chatAccountEntry
+	for _, acc := range active {
+		if trial == "1" && acc.Provider != demo.Name {
+			continue
+		}
+		meta, known := chatMetaFor(acc.Provider)
+		if !known || !meta.chats {
+			continue
+		}
+		aid, eid, _, err := native.db.AccountBySlug(ctx, acc.Slug)
+		if err != nil {
+			return nil, nil, "", err
+		}
+		entries = append(entries, chatAccountEntry{
+			slug: acc.Slug, provider: acc.Provider, accountID: aid, spaceID: eid, meta: meta,
+		})
+	}
+	defSys := defaultChatSystem(native.conf)
+	if trial == "1" {
+		defSys = demo.Name
+	}
+	if len(entries) == 0 {
+		meta, known := chatMetaFor(defSys)
+		if !known {
+			return nil, nil, "", &core.AppError{
+				Code: core.CodeConfigInvalid,
+				Reason: native.rt.tr.T("msg.registre.unknown_connector",
+					core.StringParam("connector", defSys),
+					core.StringParam("known", strings.Join(core.BuiltInConnectors, ", "))),
+			}
+		}
+		aid, eid, err := native.db.ActiveAccountForSystem(ctx, spaces.Accounts, bySlug, defSys)
+		if err != nil {
+			return nil, nil, "", err
+		}
+		entries = append(entries, chatAccountEntry{
+			slug: defSys, provider: defSys, accountID: aid, spaceID: eid, meta: meta,
+		})
+	}
+	return entries, spaces.Accounts, defSys, nil
+}
+
 func planNewChat(ctx context.Context, native nativeRead, v *leafValues) (newChatPlan, error) {
 	tr := native.rt.tr
-	entries, allAccounts, defSys, readable, err := loadChatAccounts(ctx, native)
+	entries, allAccounts, defSys, err := loadChatAccountsStrict(ctx, native)
 	if err != nil {
 		return newChatPlan{}, err
-	}
-	if !readable {
-		return newChatPlan{delegate: true}, nil
 	}
 	var dest []string
 	for _, raw := range v.all("destinataire") { //nolint:misspell // internal dest name
@@ -444,16 +498,4 @@ func materializeNewChat(ctx context.Context, native nativeRead, plan newChatPlan
 	cid := ch.ID
 	render := core.NewChatPairRender(plan.person.Name, false, &cid, nil, &plan.pairTarget, tr)
 	return ch, render, warnings, nil
-}
-
-// isChatProviderNative reports whether `provider` can be opened natively in Go's connector registry for inline checks.
-func isChatProviderNative(ctx context.Context, native nativeRead, provider string) (bool, error) {
-	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
-	if err != nil {
-		return false, err
-	}
-	if trial == "1" {
-		return provider == demo.Name, nil
-	}
-	return slices.Contains(routedConnectors, provider), nil
 }

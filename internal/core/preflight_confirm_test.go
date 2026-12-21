@@ -307,7 +307,7 @@ func TestConfirmsNativelyMessage(t *testing.T) {
 		{"a file to read", func(f *ConfirmFacts) { f.FilePath = "note.txt" }, true},
 		{"a mail operation", func(f *ConfirmFacts) { f.MailOperation = MailReply }, false},
 		{"a disclaimer in plain ASCII", func(f *ConfirmFacts) { f.Text = "Je suis un assistant." }, true},
-		{"a boundary that depends on the reading of a letter", func(f *ConfirmFacts) { f.Text = "modèle de langageé" }, false},
+		{"a disclaimer with a Unicode word boundary", func(f *ConfirmFacts) { f.Text = "modèle de langageé" }, true},
 		{"a text that is no UTF-8", func(f *ConfirmFacts) { f.Text = "a\xff" }, false},
 	} {
 		facts := good
@@ -358,7 +358,7 @@ func TestConfirmsNativelyMail(t *testing.T) {
 		{"reply mail with Python source", func(f *ConfirmFacts) { f.MailOperation, f.ChannelRef, f.MailSourceNative = MailReply, "conv-1", false }, false},
 		{"owner mail with native mail source", func(f *ConfirmFacts) { f.MailOperation, f.ChannelRef, f.MailSourceNative = "", "conv-1", true }, true},
 		{"owner mail with Python source", func(f *ConfirmFacts) { f.MailOperation, f.ChannelRef, f.MailSourceNative = "", "conv-1", false }, false},
-		{"mail with boundary-dependent disclaimer", func(f *ConfirmFacts) { f.Text = "modèle de langageé" }, false},
+		{"mail with Unicode word boundary disclaimer", func(f *ConfirmFacts) { f.Text = "modèle de langageé" }, true},
 		{"unreadable context", func(f *ConfirmFacts) { f.Readable = false }, false},
 	} {
 		facts := good
