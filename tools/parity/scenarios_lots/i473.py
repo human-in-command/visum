@@ -43,8 +43,11 @@ _SEND_DELIVERED_SEED = (
     "VALUES (1, 42, 2, 'demo-sent-1', 'valide', 'marquee', 44, 201, '2026-10-01T00:00:00Z', 0, 'message')",
 )
 # An automatic mandate on Daniel's chat for the topic of message 42, and a pre-flight opened on that topic and confirmed
-# on "Hi Daniel": the send by message is automatic, so it creates its proposal at the reservation. `--no-bridge` keeps
-# the report of the send native (it would go over the bridge right after the send otherwise, which is Python's).
+# on "Hi Daniel": the send by message is automatic, so it creates its proposal at the reservation. The topic of message
+# 42 is made explicit: one the demo set without a source engages no matrix line (`contexte_mode`), and the mode would
+# fall back to a proposal. `--no-bridge` keeps the report of the send native (it would go over the bridge right after
+# the send otherwise, which is Python's).
+_SEND_AUTO_SEED = ("UPDATE message SET sujet_source='explicite' WHERE id=42",)
 _SEND_AUTO_READY = (
     ("--json", "mandate", "set", "--title", "Daniel status replies", "--send", "auto", "--channel", "2", "--topic",
      "brightwater-dashboard", "--approval", "OK in the notes chat"),
@@ -102,5 +105,6 @@ SCENARIOS = (
     _write("send-message-auto-released-demo",
            ("send", "--message", "42", "--text", "Hi Daniel", "--preflight", "PF-1", "--no-bridge"), "demo", 4,
            "native Go (#473): an automatic send by message creates its proposal at the reservation; the demo connector "
-           "refuses the write and the release drops that proposal with the send row", setup=_SEND_AUTO_READY),
+           "refuses the write and the release drops that proposal with the send row", setup=_SEND_AUTO_READY,
+           seed=_SEND_AUTO_SEED),
 )

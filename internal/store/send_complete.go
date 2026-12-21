@@ -28,7 +28,7 @@ type SendCompletion struct {
 	Status         int
 	Mark           string
 	DefaultMark    string
-	MarkApprovalID *int64
+	MarkApprovalID *int64 // reserved: always nil from the native send, a switch with `--approval` is Python's
 	HotMinutes     int
 	PreflightID    int64
 	By             string
