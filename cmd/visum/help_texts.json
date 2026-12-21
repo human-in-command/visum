@@ -1867,6 +1867,65 @@
    "options": [],
    "positionals": []
   },
+  "client-key": {
+   "description": {
+    "key": "grp.cle-client"
+   },
+   "kind": "group",
+   "verbs": {
+    "create": {
+     "key": "cmd.cle-client creer"
+    },
+    "list": {
+     "key": "cmd.cle-client lister"
+    },
+    "revoke": {
+     "key": "cmd.cle-client revoquer"
+    }
+   }
+  },
+  "client-key create": {
+   "description": {
+    "key": "cmd.cle-client creer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--label"
+     ],
+     "help": {
+      "key": "arg.libelle"
+     },
+     "metavar": "LABEL",
+     "required": true
+    }
+   ],
+   "positionals": []
+  },
+  "client-key list": {
+   "description": {
+    "key": "cmd.cle-client lister"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": []
+  },
+  "client-key revoke": {
+   "description": {
+    "key": "cmd.cle-client revoquer"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "name": "id",
+     "help": {
+      "key": "arg.id-cle-client"
+     }
+    }
+   ]
+  },
   "collect": {
    "description": {
     "key": "cmd.collecter"

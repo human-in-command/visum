@@ -186,7 +186,23 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 		if reason, refused := settingRefusal(rt, confFile, name, space, &value, true); refused {
 			return fail(reason)
 		}
-		if core.IsAutoCapSetting(name) || name == core.SettingAutoBlockAttachments {
+		if name == core.SettingAccessMode {
+			s, _ := core.SettingByName(name)
+			normalized, nerr := core.AnalyzeSetting(s, value)
+			enabling := nerr == nil && normalized == core.AccessModeProtected
+			if enabling {
+				// no key, no protected mode: the owner would lock every caller out, themselves included
+				count, cerr := db.CountActiveClientKeys(ctx)
+				if cerr != nil {
+					return fail(cerr.Error())
+				}
+				if count == 0 {
+					return fail(rt.tr.T("msg.reglages.access_mode_no_key"))
+				}
+			}
+		}
+		if core.IsAutoCapSetting(name) || name == core.SettingAutoBlockAttachments ||
+			name == core.SettingAccessMode {
 			approvalID, gateWarnings, code, gated := checkSettingWriteApproval(ctx, rt, db, confFile, now,
 				internal, name, value, true, parsed, wantJSON, stdout, stderr)
 			if gated {
@@ -204,7 +220,8 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 		if reason, refused := settingRefusal(rt, confFile, name, space, nil, false); refused {
 			return fail(reason)
 		}
-		if core.IsAutoCapSetting(name) || name == core.SettingAutoBlockAttachments {
+		if core.IsAutoCapSetting(name) || name == core.SettingAutoBlockAttachments ||
+			name == core.SettingAccessMode {
 			approvalID, gateWarnings, code, gated := checkSettingWriteApproval(ctx, rt, db, confFile, now,
 				internal, name, "", false, parsed, wantJSON, stdout, stderr)
 			if gated {
@@ -226,8 +243,10 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 }
 
 // settingChangeRequiresApproval reports whether changing or resetting a guarded setting
-// relaxes the guard and therefore requires owner approval.
-func settingChangeRequiresApproval(name, oldRaw string, oldFound bool, value string, isSet bool) bool {
+// relaxes the guard and therefore requires owner approval. confFile is the configuration as the
+// file gives it: the effective old access mode reads from it when the database says nothing.
+func settingChangeRequiresApproval(confFile *core.INIFile, name, oldRaw string, oldFound bool,
+	value string, isSet bool) bool {
 	if core.IsAutoCapSetting(name) {
 		oldCap := core.ParseAutoCapValue(oldRaw, oldFound)
 		newCap := 0
@@ -248,6 +267,16 @@ func settingChangeRequiresApproval(name, oldRaw string, oldFound bool, value str
 		}
 		return core.BlockAttachmentsChangeRequiresApproval(oldBlocked, newBlocked)
 	}
+	if name == core.SettingAccessMode {
+		oldMode := core.EffectiveAccessMode(confFile, oldRaw, oldFound)
+		newMode := core.AccessModeOpen
+		if isSet {
+			s, _ := core.SettingByName(name)
+			normalized, _ := core.AnalyzeSetting(s, value)
+			newMode = core.ParseAccessMode(normalized, true)
+		}
+		return core.AccessModeChangeRequiresApproval(oldMode, newMode)
+	}
 	return false
 }
 
@@ -261,7 +290,7 @@ func checkSettingWriteApproval(ctx context.Context, rt runtimeConfig, db *store.
 		return 0, nil, writeFailure(internal, &core.AppError{Code: "usage", Reason: err.Error()},
 			now, rt.loc, rt.tr, wantJSON, stdout, stderr), true
 	}
-	needsApproval := settingChangeRequiresApproval(name, raw, found, value, isSet)
+	needsApproval := settingChangeRequiresApproval(confFile, name, raw, found, value, isSet)
 	hasApproval := parsed.approvalSet && strings.TrimSpace(parsed.approval) != ""
 	if !needsApproval && !hasApproval {
 		return 0, nil, 0, false

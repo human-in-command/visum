@@ -9,7 +9,39 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 )
+
+// Refusals of a client-key label, told apart for the tests and the message the CLI shows.
+var (
+	ErrClientKeyLabelEmpty   = errors.New("the label is empty")
+	ErrClientKeyLabelTooLong = errors.New("the label is longer than 80 characters")
+	ErrClientKeyLabelControl = errors.New("the label holds a control character")
+)
+
+// clientKeyLabelMax is the longest label an owner may give a key, in runes.
+const clientKeyLabelMax = 80
+
+// ValidateClientKeyLabel reads the label an owner gives a new client key: trimmed, never empty,
+// never longer than 80 runes, never holding a control character.
+func ValidateClientKeyLabel(raw string) (string, error) {
+	label := strings.TrimSpace(raw)
+	switch {
+	case label == "":
+		return "", ErrClientKeyLabelEmpty
+	case utf8.RuneCountInString(label) > clientKeyLabelMax:
+		return "", ErrClientKeyLabelTooLong
+	}
+	for _, r := range label {
+		if unicode.IsControl(r) {
+			return "", ErrClientKeyLabelControl
+		}
+	}
+	return label, nil
+}
 
 const (
 	// codeClientKeyRequired answers a call that carries no client key.
