@@ -113,13 +113,14 @@ func clientKeyLabelReason(tr *core.Translator, err error) string {
 }
 
 // clientKeyCreateData is the answer of `client-key create`: the only place the plain key appears.
+// The keys are English by construction, like `sealed_at` or `auto_send_caps`.
 func clientKeyCreateData(rec store.ClientKeyRecord, plain string, loc *time.Location, tr *core.Translator) core.Value {
 	return objectOf(
 		fld("id", core.IntValue(rec.ID)),
-		fld("libelle", core.StringValue(rec.Label)),             //nolint:misspell // internal key, translated at the boundary
-		fld("prefixe", core.StringValue(rec.Prefix)),            //nolint:misspell // internal key, translated at the boundary
-		fld("cle", core.StringValue(plain)),                     //nolint:misspell // internal key, translated at the boundary
-		fld("creee_paris", localTextValue(&rec.CreatedAt, loc)), //nolint:misspell // internal key, translated at the boundary
+		fld("label", core.StringValue(rec.Label)),
+		fld("prefix", core.StringValue(rec.Prefix)),
+		fld("key", core.StringValue(plain)),
+		fld("created_at", localTextValue(&rec.CreatedAt, loc)),
 		fld("note", core.StringValue(tr.T("msg.client_key.shown_once"))),
 	)
 }
@@ -130,23 +131,23 @@ func clientKeyListData(keys []store.ClientKeyRecord, loc *time.Location) core.Va
 	for i, rec := range keys {
 		items[i] = objectOf(
 			fld("id", core.IntValue(rec.ID)),
-			fld("libelle", core.StringValue(rec.Label)),               //nolint:misspell // internal key, translated at the boundary
-			fld("prefixe", core.StringValue(rec.Prefix)),              //nolint:misspell // internal key, translated at the boundary
-			fld("creee_paris", localTextValue(&rec.CreatedAt, loc)),   //nolint:misspell // internal key, translated at the boundary
-			fld("revoquee_paris", localTextValue(rec.RevokedAt, loc)), //nolint:misspell // internal key, translated at the boundary
+			fld("label", core.StringValue(rec.Label)),
+			fld("prefix", core.StringValue(rec.Prefix)),
+			fld("created_at", localTextValue(&rec.CreatedAt, loc)),
+			fld("revoked_at", localTextValue(rec.RevokedAt, loc)),
 			fld("active", core.BoolValue(rec.RevokedAt == nil)),
 		)
 	}
-	return objectOf(fld("cles", core.ListValue(items))) //nolint:misspell // internal key, translated at the boundary
+	return objectOf(fld("keys", core.ListValue(items)))
 }
 
 // clientKeyRevokeData is the answer of `client-key revoke`.
 func clientKeyRevokeData(rec store.ClientKeyRecord, changed bool, loc *time.Location) core.Value {
 	return objectOf(
 		fld("id", core.IntValue(rec.ID)),
-		fld("libelle", core.StringValue(rec.Label)),               //nolint:misspell // internal key, translated at the boundary
-		fld("prefixe", core.StringValue(rec.Prefix)),              //nolint:misspell // internal key, translated at the boundary
-		fld("revoquee_paris", localTextValue(rec.RevokedAt, loc)), //nolint:misspell // internal key, translated at the boundary
-		fld("changee", core.BoolValue(changed)),                   //nolint:misspell // internal key, translated at the boundary
+		fld("label", core.StringValue(rec.Label)),
+		fld("prefix", core.StringValue(rec.Prefix)),
+		fld("revoked_at", localTextValue(rec.RevokedAt, loc)),
+		fld("changed", core.BoolValue(changed)),
 	)
 }

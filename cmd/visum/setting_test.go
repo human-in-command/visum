@@ -219,14 +219,23 @@ func TestSettingAccessModeResetReadsTheFile(t *testing.T) {
 	if err := conf.Set("general", core.SettingAccessMode, core.AccessModeProtected); err != nil {
 		t.Fatal(err)
 	}
-	if !settingChangeRequiresApproval(conf, core.SettingAccessMode, "", false, "", false) {
-		t.Error("resetting access_mode while the file says protected must require approval")
-	}
-	if !settingChangeRequiresApproval(conf, core.SettingAccessMode, core.AccessModeOpen, true, "", false) {
-		t.Error("resetting a set open while the file says protected must require approval")
+	// the file says protected: a reset keeps protected, no relaxation, no approval
+	if settingChangeRequiresApproval(conf, core.SettingAccessMode, "", false, "", false) {
+		t.Error("resetting access_mode while the file says protected must not require approval")
 	}
 	if settingChangeRequiresApproval(conf, core.SettingAccessMode, core.AccessModeProtected, true, "", false) {
-		t.Error("resetting back to the file's protected mode must not require approval")
+		t.Error("resetting a set protected back to the file's protected mode must not require approval")
+	}
+	if settingChangeRequiresApproval(conf, core.SettingAccessMode, core.AccessModeOpen, true, "", false) {
+		t.Error("resetting a set open while the file says protected must not require approval")
+	}
+	// nothing protected anywhere: a reset relaxes nothing
+	if settingChangeRequiresApproval(nil, core.SettingAccessMode, core.AccessModeOpen, true, "", false) {
+		t.Error("resetting a set open with no protected mode anywhere must not require approval")
+	}
+	// the set value is the only protected one: a reset drops to the file's open, and relaxes
+	if !settingChangeRequiresApproval(nil, core.SettingAccessMode, core.AccessModeProtected, true, "", false) {
+		t.Error("resetting a set protected with no protected mode in the file must require approval")
 	}
 }
 

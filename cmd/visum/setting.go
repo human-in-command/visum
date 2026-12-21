@@ -269,7 +269,7 @@ func settingChangeRequiresApproval(confFile *core.INIFile, name, oldRaw string, 
 	}
 	if name == core.SettingAccessMode {
 		oldMode := core.EffectiveAccessMode(confFile, oldRaw, oldFound)
-		newMode := core.AccessModeOpen
+		newMode := core.EffectiveAccessMode(confFile, "", false) // a reset falls back to the file
 		if isSet {
 			s, _ := core.SettingByName(name)
 			normalized, _ := core.AnalyzeSetting(s, value)

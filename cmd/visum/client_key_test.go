@@ -98,7 +98,7 @@ func TestClientKeyAnswerShapes(t *testing.T) {
 	revokedRec.RevokedAt = &revoked
 	jsonOf := func(v core.Value) string {
 		t.Helper()
-		text, err := core.EncodeJSON(v, true)
+		text, err := core.EncodeJSON(core.Translate(v, tr), true)
 		if err != nil {
 			t.Fatalf("encode: %v", err)
 		}
@@ -106,29 +106,35 @@ func TestClientKeyAnswerShapes(t *testing.T) {
 	}
 
 	create := jsonOf(clientKeyCreateData(rec, "vk_AbCd1234xxxx", loc, tr))
-	if !strings.Contains(create, `"cle": "vk_AbCd1234xxxx"`) { //nolint:misspell // internal key, translated at the boundary
-		t.Errorf("create must show the plain key once: %s", create)
+	for _, want := range []string{`"id": 3`, `"label": "laptop"`, `"prefix": "AbCd1234"`,
+		`"key": "vk_AbCd1234xxxx"`, `"created_at"`, `"note"`} {
+		if !strings.Contains(create, want) {
+			t.Errorf("create must hold %s: %s", want, create)
+		}
 	}
-	if !strings.Contains(create, `"note"`) || strings.Contains(create, "key_hash") {
+	if strings.Contains(create, "key_hash") {
 		t.Errorf("create shape: %s", create)
 	}
 
 	list := jsonOf(clientKeyListData([]store.ClientKeyRecord{rec, revokedRec}, loc))
-	if strings.Contains(list, "vk_") || strings.Contains(list, "key_hash") || strings.Contains(list, `"cle"`) { //nolint:misspell // internal key, translated at the boundary
+	if strings.Contains(list, "vk_") || strings.Contains(list, "key_hash") || strings.Contains(list, `"key"`) {
 		t.Errorf("list must never show the key or its hash: %s", list)
 	}
-	if !strings.Contains(list, `"active": true`) || !strings.Contains(list, `"active": false`) {
-		t.Errorf("list shapes: %s", list)
-	}
-	if !strings.Contains(list, `"revoquee_paris": null`) { //nolint:misspell // internal key, translated at the boundary
-		t.Errorf("an active key shows no revocation instant: %s", list)
+	for _, want := range []string{`"keys"`, `"label": "laptop"`, `"prefix": "AbCd1234"`,
+		`"created_at"`, `"active": true`, `"active": false`, `"revoked_at": null`} {
+		if !strings.Contains(list, want) {
+			t.Errorf("list must hold %s: %s", want, list)
+		}
 	}
 
 	revoke := jsonOf(clientKeyRevokeData(revokedRec, true, loc))
 	if strings.Contains(revoke, "vk_") || strings.Contains(revoke, "key_hash") {
 		t.Errorf("revoke must never show the key or its hash: %s", revoke)
 	}
-	if !strings.Contains(revoke, `"changee": true`) { //nolint:misspell // internal key, translated at the boundary
-		t.Errorf("revoke shape: %s", revoke)
+	for _, want := range []string{`"id": 3`, `"label": "laptop"`, `"prefix": "AbCd1234"`,
+		`"revoked_at"`, `"changed": true`} {
+		if !strings.Contains(revoke, want) {
+			t.Errorf("revoke must hold %s: %s", want, revoke)
+		}
 	}
 }
