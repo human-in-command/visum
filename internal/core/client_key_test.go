@@ -83,3 +83,31 @@ func TestVerifyClientKey(t *testing.T) {
 		}
 	}
 }
+
+func TestAuditCaller(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		label  string
+		prefix string
+		uid    string
+		want   string
+	}{
+		{"neither: the open-mode default, stored NULL", "", "", "", ""},
+		{"key only", "laptop-agent", "Ab3dEf6h", "", "key:laptop-agent/Ab3dEf6h"},
+		{"peer uid only", "", "", "1001", "uid:1001"},
+		{"key and peer uid", "ci-runner", "Zy9wXv8u", "1002", "key:ci-runner/Zy9wXv8u uid:1002"},
+	} {
+		if got := AuditCaller(c.label, c.prefix, c.uid); got != c.want {
+			t.Errorf("%s: AuditCaller(%q, %q, %q) = %q, want %q", c.name, c.label, c.prefix, c.uid, got, c.want)
+		}
+	}
+	// The tag never carries the key itself nor its hash.
+	plain, _, hash, err := GenerateClientKey()
+	if err != nil {
+		t.Fatalf("generate: %v", err)
+	}
+	tagged := AuditCaller("label", KeyPrefix(plain), "1001")
+	if strings.Contains(tagged, plain) || strings.Contains(tagged, hash) {
+		t.Errorf("the tag carries the key or its hash: %q", tagged)
+	}
+}

@@ -69,6 +69,8 @@ var chain = []migrationStep{
 	{45, createOnce("client_key", sqlClientKey)},
 	{46, createOnce("piece_fichier", sqlPieceFile,
 		"CREATE INDEX piece_fichier_piece ON piece_fichier (piece_id)")},
+	{47, addColumn("historique", "appelant",
+		"ALTER TABLE historique ADD COLUMN appelant TEXT")},
 }
 
 // routingRenames are schema.RENOMMAGES_ROUTAGE: (table, prefix of the old column, generic name).

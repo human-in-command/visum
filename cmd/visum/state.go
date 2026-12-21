@@ -40,7 +40,8 @@ type nativeRead struct {
 
 // openNativeRead loads the configuration, opens the database (migrating it), switches a trial
 // database to the demo configuration and lays the set values over it. On failure the answer is
-// written and ok is false with the exit code to return.
+// written and ok is false with the exit code to return. The client-key gate of protected mode runs
+// right after the database opens, before any user data is read.
 func openNativeRead(prog0, internal string, argv []string, globals globalOpts, wantJSON bool,
 	stdout, stderr io.Writer) (nativeRead, int, bool) {
 	rt, code, ok := loadRuntime(prog0, internal, argv, wantJSON, stdout, stderr)
@@ -57,6 +58,19 @@ func openNativeRead(prog0, internal string, argv []string, globals globalOpts, w
 	if err != nil {
 		return nativeRead{}, fail(err.Error()), false
 	}
+	servedBySocket, peerUID := servedIdentity(os.Getenv)
+	keyRec, gerr := enforceClientKeyGate(ctx, db, rt.conf, scan(argv).command,
+		resolvePresentedClientKey(globals.clientKey, os.Getenv), servedBySocket)
+	if gerr != nil {
+		_ = db.Close()
+		var appErr *core.AppError
+		failure := &core.AppError{Code: "usage", Reason: gerr.Error()}
+		if errors.As(gerr, &appErr) {
+			failure = appErr // client_key_required / client_key_invalid, with their exit code 7
+		}
+		return nativeRead{}, writeFailure(internal, failure, now, rt.loc, rt.tr, wantJSON, stdout, stderr), false
+	}
+	db.SetCaller(auditCallerOf(keyRec, peerUID))
 	conf, cerr := effectiveConf(ctx, db, rt)
 	if cerr != nil {
 		_ = db.Close()

@@ -119,8 +119,21 @@ func TestRequestRefusals(t *testing.T) {
 }
 
 func TestFilterEnv(t *testing.T) {
-	got := FilterEnv([]string{"VISUM_LANG=fr", "ASSISTANT_LANG=en", "VISUM_IMAP_ENV=/x", "HOME=/h", "broken"})
-	if len(got) != 2 || got["VISUM_LANG"] != "fr" || got["ASSISTANT_LANG"] != "en" {
+	got := FilterEnv([]string{
+		"VISUM_LANG=fr", "ASSISTANT_LANG=en", "VISUM_CLIENT_KEY=vk_secret",
+		"VISUM_IMAP_ENV=/x", "HOME=/h", "broken",
+	})
+	if len(got) != 3 || got["VISUM_LANG"] != "fr" || got["ASSISTANT_LANG"] != "en" ||
+		got["VISUM_CLIENT_KEY"] != "vk_secret" {
 		t.Errorf("got %v", got)
+	}
+	// The served markers are the server's alone: a client must not spoof them over the wire.
+	for _, refused := range []string{"VISUM_SERVED_BY_SOCKET", "VISUM_SERVED_PEER_UID", "ASSISTANT_DB"} {
+		if _, ok := got[refused]; ok {
+			t.Errorf("%s crossed the boundary: %v", refused, got)
+		}
+	}
+	if _, err := EncodeRequest(Request{Env: map[string]string{"VISUM_SERVED_BY_SOCKET": "1"}}); !errors.Is(err, ErrEnvNotAllowed) {
+		t.Errorf("encode a spoofed served mark: %v", err)
 	}
 }

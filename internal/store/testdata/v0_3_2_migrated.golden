@@ -51,12 +51,12 @@
 == groupe
 == groupe_membre
 == historique
-1 | '2025-02-01T00:00:00Z' | 'lecon' | 2 | 'obsolete' | NULL | 'lecon:3' | 'assistant' | NULL | '2025-02-01T00:00:00Z'
-2 | <now> | 'follow_rule' | 2 | 'valide_au' | NULL | <now> | 'code' | NULL | <now>
-3 | <now> | 'identite' | 1 | 'systeme' | 'legacy' | 'm365' | 'code' | NULL | <now>
-4 | <now> | 'identite' | 1 | 'compte_id' | NULL | '1' | 'code' | NULL | <now>
-5 | <now> | 'identite' | 3 | 'compte_id' | NULL | '1' | 'code' | NULL | <now>
-6 | <now> | 'identite' | 5 | 'compte_id' | NULL | '1' | 'code' | NULL | <now>
+1 | '2025-02-01T00:00:00Z' | 'lecon' | 2 | 'obsolete' | NULL | 'lecon:3' | 'assistant' | NULL | '2025-02-01T00:00:00Z' | NULL
+2 | <now> | 'follow_rule' | 2 | 'valide_au' | NULL | <now> | 'code' | NULL | <now> | NULL
+3 | <now> | 'identite' | 1 | 'systeme' | 'legacy' | 'm365' | 'code' | NULL | <now> | NULL
+4 | <now> | 'identite' | 1 | 'compte_id' | NULL | '1' | 'code' | NULL | <now> | NULL
+5 | <now> | 'identite' | 3 | 'compte_id' | NULL | '1' | 'code' | NULL | <now> | NULL
+6 | <now> | 'identite' | 5 | 'compte_id' | NULL | '1' | 'code' | NULL | <now> | NULL
 == identite
 1 | '2025-01-01T08:00:00Z' | 2 | 'm365' | 'mail' | 'erin@example.com' | '2025-01-01T08:00:00Z' | NULL | NULL | NULL | 1 | 1
 2 | '2025-01-01T08:00:00Z' | 3 | 'm365' | 'mail' | 'bob@example.com' | '2025-01-01T08:00:00Z' | NULL | NULL | NULL | NULL | NULL

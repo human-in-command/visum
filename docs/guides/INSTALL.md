@@ -414,7 +414,7 @@ Restart afterwards (`systemctl start visum.socket` / `launchctl bootstrap …`):
 
 ### Composing with per-client keys
 
-Per-client keys ([#360](https://github.com/human-in-command/visum/issues/360), [#672](https://github.com/human-in-command/visum/issues/672)/[#673](https://github.com/human-in-command/visum/issues/673)) are **not implemented yet**. Once they ship, they will compose with separate-user mode: today every member of the client group has the same access through the socket; per-client keys will tell clients apart so access can be granted or revoked per agent. Nothing to configure now — no option for them exists.
+Per-client keys ([#360](https://github.com/human-in-command/visum/issues/360), [#672](https://github.com/human-in-command/visum/issues/672)/[#673](https://github.com/human-in-command/visum/issues/673)) compose with separate-user mode: the Visum owner issues one key per agent (`visum client-key create --label NAME`, on the owner's terminal only) and sets `visum setting set access_mode protected`; each client then presents its key with `VISUM_CLIENT_KEY` (allow-listed through the socket) or `--client-key`, and a revoked key loses access at its next call, while the write audit names the key's label and prefix — and the socket peer uid — on every write (`historique.appelant`, beside the strict actor of `historique.par`). Details and threat-model limits: [REFERENCE](../reference/REFERENCE.md#protected-mode-access_mode---client-key) and [SECURITY](../../.github/SECURITY.md).
 
 ## Connect an MCP client (optional)
 

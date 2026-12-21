@@ -16,11 +16,15 @@ import (
 const MaxStdin = 4 << 20
 
 // allowedEnv is the closed list of variables a client may hand to the server: the two that choose the language
-// of the answers (VISUM_LANG, and its older name ASSISTANT_LANG). Everything else stays the server's own. The
-// other variables the CLI reads name files or directories (ASSISTANT_CONF, ASSISTANT_DB, ASSISTANT_PIECES,
-// ASSISTANT_ECRITURES_LOG, ASSISTANT_GMAIL_DIR, VISUM_IMAP_ENV, VISUM_SOCKET, HOME, XDG_*) and would let a
-// client redirect the server; TZ may name a file too. A VISUM_ prefix alone therefore grants nothing.
-var allowedEnv = []string{"VISUM_LANG", "ASSISTANT_LANG"}
+// of the answers (VISUM_LANG, and its older name ASSISTANT_LANG), and the client key of protected mode
+// (VISUM_CLIENT_KEY, #673) so a socket client can authenticate without putting the key on its command line.
+// Everything else stays the server's own. The other variables the CLI reads name files or directories
+// (ASSISTANT_CONF, ASSISTANT_DB, ASSISTANT_PIECES, ASSISTANT_ECRITURES_LOG, ASSISTANT_GMAIL_DIR, VISUM_IMAP_ENV,
+// VISUM_SOCKET, HOME, XDG_*) and would let a client redirect the server; TZ may name a file too. The
+// server-internal VISUM_SERVED_BY_SOCKET and VISUM_SERVED_PEER_UID are never allowed: they tell the child who
+// is calling, as the server's kernel said it, and must not be spoofable over the wire. A VISUM_ prefix alone
+// therefore grants nothing.
+var allowedEnv = []string{"VISUM_LANG", "ASSISTANT_LANG", "VISUM_CLIENT_KEY"}
 
 // Refusals of a request.
 var (

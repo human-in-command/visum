@@ -453,7 +453,7 @@ Redémarre ensuite (`systemctl start visum.socket` / `launchctl bootstrap …`) 
 
 ### Composition avec les clés par client
 
-Les clés par client ([#360](https://github.com/human-in-command/visum/issues/360), [#672](https://github.com/human-in-command/visum/issues/672)/[#673](https://github.com/human-in-command/visum/issues/673)) ne sont **pas encore implémentées**. Une fois livrées, elles composeront avec le mode utilisateur séparé : aujourd'hui tous les membres du groupe client ont le même accès par le socket ; les clés par client distingueront les appelants pour accorder ou révoquer l'accès agent par agent. Rien à configurer maintenant — aucune option n'existe pour elles.
+Les clés par client ([#360](https://github.com/human-in-command/visum/issues/360), [#672](https://github.com/human-in-command/visum/issues/672)/[#673](https://github.com/human-in-command/visum/issues/673)) composent avec le mode utilisateur séparé : le titulaire Visum délivre une clé par agent (`visum client-key create --label NOM`, sur son terminal seulement) et pose `visum setting set access_mode protected` ; chaque client présente alors sa clé avec `VISUM_CLIENT_KEY` (autorisée à franchir la socket) ou `--client-key`, une clé révoquée perd l'accès à son prochain appel, et l'audit des écritures nomme le libellé et le préfixe de la clé — et l'uid du pair de la socket — à chaque écriture (`historique.appelant`, à côté de l'acteur strict de `historique.par`). Détails et limites du modèle de menace : [REFERENCE](REFERENCE.fr.md#mode-protégé-access_mode---client-key) et [SECURITY](../../.github/SECURITY.md).
 
 ## Brancher un client MCP (facultatif)
 

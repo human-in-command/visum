@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -96,4 +97,22 @@ func VerifyClientKey(plain, storedHash, revokedAt string) error {
 		return &AppError{Code: codeClientKeyInvalid, Reason: "the client key matches no active key"}
 	}
 	return nil
+}
+
+// AuditCaller is the caller tag the write audit records in `historique.appelant` (#673), beside the
+// strict actor of `historique.par`: the label and public prefix of the client key that authenticated
+// the call, and the uid of the calling process through the Visum socket. With neither — the default
+// local open mode — it returns the empty string, stored NULL. It never holds the key itself or its
+// hash.
+func AuditCaller(keyLabel, keyPrefix, peerUID string) string {
+	switch {
+	case keyLabel == "" && peerUID == "":
+		return ""
+	case keyLabel == "":
+		return fmt.Sprintf("uid:%s", peerUID)
+	case peerUID == "":
+		return fmt.Sprintf("key:%s/%s", keyLabel, keyPrefix)
+	default:
+		return fmt.Sprintf("key:%s/%s uid:%s", keyLabel, keyPrefix, peerUID)
+	}
 }

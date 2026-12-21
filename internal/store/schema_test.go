@@ -270,7 +270,7 @@ func assertShape(t *testing.T, db *sql.DB) {
 		t.Errorf("expected shape: %d indexes, %d views, %d triggers; want 56, 6, 11", len(wantIndexes),
 			len(wantViews), len(wantTriggers))
 	}
-	assertGolden(t, "sqlite_master_v46.golden", masterDump(t, db))
+	assertGolden(t, "sqlite_master_v47.golden", masterDump(t, db))
 	if got := queryInt(t, db, "PRAGMA foreign_keys"); got != 1 {
 		t.Errorf("foreign_keys after the migration: got %d, want 1", got)
 	}
@@ -284,8 +284,8 @@ func TestBaseSQLIsTheSchemaOf032(t *testing.T) {
 	if got := hex.EncodeToString(sum[:]); got != baseFingerprint {
 		t.Errorf("SHA-256 of BaseSQL: got %s, want %s", got, baseFingerprint)
 	}
-	if BaseVersion != 23 || Version032 != 1 || LatestVersion != 46 {
-		t.Errorf("versions: base %d, 0.3.2 %d, latest %d; want 23, 1, 46", BaseVersion, Version032, LatestVersion)
+	if BaseVersion != 23 || Version032 != 1 || LatestVersion != 47 {
+		t.Errorf("versions: base %d, 0.3.2 %d, latest %d; want 23, 1, 47", BaseVersion, Version032, LatestVersion)
 	}
 }
 
@@ -362,8 +362,10 @@ func TestRecognize(t *testing.T) {
 		{42, all, actionChain, 42},
 		{46, all, actionChain, 46},
 		{46, nil, actionChain, 46},
-		{47, all, actionNewer, 47},
-		{47, nil, actionNewer, 47},
+		{47, all, actionChain, 47},
+		{47, nil, actionChain, 47},
+		{48, all, actionNewer, 48},
+		{48, nil, actionNewer, 48},
 	} {
 		action, start := recognize(c.version, c.tables)
 		if action != c.action || start != c.start {
@@ -678,5 +680,32 @@ func TestMigration45CreatesClientKeyTable(t *testing.T) {
 	}
 	if got := queryInt(t, db, "SELECT count(*) FROM client_key WHERE revoked_at IS NULL"); got != 1 {
 		t.Errorf("active keys: got %d, want 1", got)
+	}
+}
+
+func TestMigration47AddsHistoriqueAppelantColumn(t *testing.T) {
+	db := databaseAt(t, 46)
+	migrateForTest(t, db)
+	if got := queryInt(t, db, "PRAGMA user_version"); got != LatestVersion {
+		t.Errorf("user_version after migration 47: got %d, want %d", got, LatestVersion)
+	}
+	found := false
+	for _, c := range names(t, db, "SELECT name FROM pragma_table_info('historique') ORDER BY cid") {
+		if c == "appelant" {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("appelant column missing after migration 47")
+	}
+	// The journal takes the caller beside the strict actor: NULL when nothing authenticated the call.
+	mustExec(t, db, "INSERT INTO historique (table_nom, ligne_id, champ, par, le, appelant) "+
+		"VALUES ('personne', 1, 'nom', 'assistant', '2026-12-21T09:00:00Z', 'key:agent/abcd1234')")
+	if got := queryInt(t, db, "SELECT count(*) FROM historique WHERE appelant = 'key:agent/abcd1234'"); got != 1 {
+		t.Errorf("a journal line with its caller: got %d rows, want 1", got)
+	}
+	if _, err := db.Exec("INSERT INTO historique (table_nom, ligne_id, champ, par, le) " +
+		"VALUES ('personne', 1, 'nom', 'other', '2026-12-21T09:00:00Z')"); err == nil {
+		t.Error("par still refuses an actor outside the closed list")
 	}
 }

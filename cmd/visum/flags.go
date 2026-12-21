@@ -117,7 +117,7 @@ func parseLeaf(tokens []string, before globalOpts, spec leafSpec) leafParse {
 			parsed.awaiting = true
 		case spec.allowShort && token == "--short":
 			parsed.short = true
-		case token == "--db" || token == "--as" ||
+		case token == "--db" || token == "--as" || token == "--client-key" ||
 			(spec.allowSpace && token == "--space") ||
 			(spec.allowDir && token == "--dir") ||
 			(spec.allowSince && token == "--since") ||
@@ -134,6 +134,8 @@ func parseLeaf(tokens []string, before globalOpts, spec leafSpec) leafParse {
 			parsed.globals.db = strings.TrimPrefix(token, "--db=")
 		case strings.HasPrefix(token, "--as="):
 			applyActor(&parsed, strings.TrimPrefix(token, "--as="))
+		case strings.HasPrefix(token, "--client-key="):
+			parsed.globals.clientKey = strings.TrimPrefix(token, "--client-key=")
 		case spec.allowSpace && strings.HasPrefix(token, "--space="):
 			parsed.space, parsed.spaceSet = strings.TrimPrefix(token, "--space="), true
 		case spec.allowDir && strings.HasPrefix(token, "--dir="):
@@ -180,6 +182,8 @@ func applyValueOption(parsed *leafParse, option, value string) {
 		parsed.globals.db = value
 	case "--as":
 		applyActor(parsed, value)
+	case "--client-key":
+		parsed.globals.clientKey = value
 	case "--space":
 		parsed.space, parsed.spaceSet = value, true
 	case "--dir":
@@ -272,10 +276,11 @@ func readGroupVerb(rest []string, before globalOpts) groupVerb {
 // isGroupGlobal reports whether token is a global option read before a verb.
 func isGroupGlobal(token string) bool {
 	switch token {
-	case "--json", "--db", "--as":
+	case "--json", "--db", "--as", "--client-key":
 		return true
 	}
-	return strings.HasPrefix(token, "--db=") || strings.HasPrefix(token, "--as=")
+	return strings.HasPrefix(token, "--db=") || strings.HasPrefix(token, "--as=") ||
+		strings.HasPrefix(token, "--client-key=")
 }
 
 // groupGlobalValue reads the value of a global option before a verb.
@@ -285,6 +290,9 @@ func groupGlobalValue(token string, tokens []string, i int) (string, bool, strin
 	}
 	if strings.HasPrefix(token, "--as=") {
 		return strings.TrimPrefix(token, "--as="), false, ""
+	}
+	if strings.HasPrefix(token, "--client-key=") {
+		return strings.TrimPrefix(token, "--client-key="), false, ""
 	}
 	if token == "--json" {
 		return "", false, ""
@@ -307,5 +315,7 @@ func applyGroupGlobal(opts *globalOpts, token, value string) {
 		if internal, ok := actorByEnglish[value]; ok {
 			opts.actor = internal
 		}
+	case token == "--client-key" || strings.HasPrefix(token, "--client-key="):
+		opts.clientKey = value
 	}
 }

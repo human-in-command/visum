@@ -37,6 +37,7 @@ Global options, read before the command:
   --json       answer in JSON: a failed call then writes its error envelope to stdout
   --db PATH    path to the SQLite database
   --as WHO     actor for the audit history
+  --client-key KEY  client key required when access_mode is protected (or set VISUM_CLIENT_KEY)
   --socket PATH  forward the call to a Visum server on this local socket (or set VISUM_SOCKET)
 
 Help of one command: visum <object> --help, visum <object> <verb> --help
@@ -55,7 +56,7 @@ type request struct {
 	option  string // "help" or "version": a global option that answers by itself ends the reading
 	command string // the first word that is neither a global option nor the value of one; "" when there is none
 	index   int    // index of command in argv, len(argv) when there is none
-	missing string // "--db", "--as" or "--socket" whose value is absent, before any command
+	missing string // "--db", "--as", "--client-key" or "--socket" whose value is absent, before any command
 }
 
 // scan reads argv, without the program name, up to the command word. Pure.
@@ -75,7 +76,7 @@ func scan(argv []string) request {
 			r.option = "version"
 			r.index = i
 			return r
-		case "--db", "--as", "--socket":
+		case "--db", "--as", "--client-key", "--socket":
 			if i+1 >= len(argv) {
 				r.missing = arg
 				r.index = len(argv)
@@ -90,7 +91,8 @@ func scan(argv []string) request {
 			}
 			return r
 		default:
-			if strings.HasPrefix(arg, "--db=") || strings.HasPrefix(arg, "--as=") || strings.HasPrefix(arg, "--socket=") {
+			if strings.HasPrefix(arg, "--db=") || strings.HasPrefix(arg, "--as=") ||
+				strings.HasPrefix(arg, "--client-key=") || strings.HasPrefix(arg, "--socket=") {
 				continue
 			}
 			r.command = arg

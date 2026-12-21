@@ -6,7 +6,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -164,6 +166,18 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 		return fail(err.Error())
 	}
 	defer func() { _ = db.Close() }()
+	servedBySocket, peerUID := servedIdentity(os.Getenv)
+	keyRec, gerr := enforceClientKeyGate(ctx, db, rt.conf, "setting",
+		resolvePresentedClientKey(parsed.globals.clientKey, os.Getenv), servedBySocket)
+	if gerr != nil {
+		var appErr *core.AppError
+		failure := &core.AppError{Code: "usage", Reason: gerr.Error()}
+		if errors.As(gerr, &appErr) {
+			failure = appErr // client_key_required / client_key_invalid, with their exit code 7
+		}
+		return writeFailure(internal, failure, now, rt.loc, rt.tr, wantJSON, stdout, stderr)
+	}
+	db.SetCaller(auditCallerOf(keyRec, peerUID))
 
 	confFile := rt.conf
 	if isTrial, _, derr := db.Setting(ctx, "demo"); derr != nil {
@@ -310,10 +324,11 @@ func checkSettingWriteApproval(ctx context.Context, rt runtimeConfig, db *store.
 // isSettingGlobal reports whether token is a global option read before the verb.
 func isSettingGlobal(token string, _ []string, _ int) bool {
 	switch token {
-	case "--json", "--db", "--as":
+	case "--json", "--db", "--as", "--client-key":
 		return true
 	}
-	return strings.HasPrefix(token, "--db=") || strings.HasPrefix(token, "--as=")
+	return strings.HasPrefix(token, "--db=") || strings.HasPrefix(token, "--as=") ||
+		strings.HasPrefix(token, "--client-key=")
 }
 
 // settingGlobalValue reads the value of a global option before the verb. missing names the option when
@@ -324,6 +339,9 @@ func settingGlobalValue(token string, tokens []string, i int) (string, bool, str
 	}
 	if strings.HasPrefix(token, "--as=") {
 		return strings.TrimPrefix(token, "--as="), false, ""
+	}
+	if strings.HasPrefix(token, "--client-key=") {
+		return strings.TrimPrefix(token, "--client-key="), false, ""
 	}
 	if token == "--json" {
 		return "", false, ""
@@ -346,6 +364,8 @@ func applySettingGlobal(opts *globalOpts, token, value string) {
 		if internal, ok := actorByEnglish[value]; ok {
 			opts.actor = internal
 		}
+	case token == "--client-key" || strings.HasPrefix(token, "--client-key="):
+		opts.clientKey = value
 	}
 }
 

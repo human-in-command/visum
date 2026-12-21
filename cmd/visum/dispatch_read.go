@@ -172,7 +172,7 @@ func parseCommandArgs(tokens []string, before globalOpts, decl commandDecl) leaf
 			return parsed
 		case token == "--json":
 			parsed.globals.json = true
-		case token == "--db" || token == "--as":
+		case token == "--db" || token == "--as" || token == "--client-key":
 			value, consumed := optionValue(tokens, i)
 			if !consumed {
 				parsed.missingOpt = token
@@ -184,6 +184,8 @@ func parseCommandArgs(tokens []string, before globalOpts, decl commandDecl) leaf
 			parsed.globals.db = strings.TrimPrefix(token, "--db=")
 		case strings.HasPrefix(token, "--as="):
 			parsed.applyGlobal("--as", strings.TrimPrefix(token, "--as="))
+		case strings.HasPrefix(token, "--client-key="):
+			parsed.applyGlobal("--client-key", strings.TrimPrefix(token, "--client-key="))
 		default:
 			name, inline, hasInline := splitOption(token)
 			if opt, known := byFlag[name]; known {
@@ -213,10 +215,14 @@ func splitOption(token string) (string, string, bool) {
 	return token, "", false
 }
 
-// applyGlobal records --db or --as read after the verb.
+// applyGlobal records --db, --as or --client-key read after the verb.
 func (v *leafValues) applyGlobal(option, value string) {
 	if option == "--db" {
 		v.globals.db = value
+		return
+	}
+	if option == "--client-key" {
+		v.globals.clientKey = value
 		return
 	}
 	if internal, ok := actorByEnglish[value]; ok {

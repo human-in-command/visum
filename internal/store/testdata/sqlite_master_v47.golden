@@ -419,7 +419,7 @@ CREATE TABLE "historique" (
   table_nom TEXT NOT NULL, ligne_id INTEGER NOT NULL, champ TEXT NOT NULL, avant TEXT, apres TEXT,
   par TEXT NOT NULL DEFAULT 'code' CHECK (par IN ('code','assistant','titulaire')),
   parole_id INTEGER REFERENCES parole(id), le TEXT NOT NULL
-)
+, appelant TEXT)
 table|identite|identite
 CREATE TABLE "identite" (
           id INTEGER PRIMARY KEY,
