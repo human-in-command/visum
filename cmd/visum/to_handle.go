@@ -66,7 +66,7 @@ func runToHandle(argv []string, req request, prog0 string, stdout, stderr io.Wri
 	const internal = "a-traiter" //nolint:misspell // internal command name, translated at the boundary
 	const public = "to-handle"
 	spec := leafSpec{allowAll: true, allowLimit: true, allowCheckpoint: true,
-		allowWhy: true, allowMessages: true, allowAwaiting: true, allowSince: true}
+		allowWhy: true, allowMessages: true, allowAwaiting: true, allowSince: true, allowSpace: true}
 	parsed := parseLeaf(argv[req.index+1:], before, spec)
 	if parsed.help {
 		return writeHelp(argv, "to-handle", stdout, stderr)
@@ -121,6 +121,12 @@ func runToHandle(argv []string, req request, prog0 string, stdout, stderr io.Wri
 		Limit: limit, All: parsed.all, DefaultMark: native.rt.conf.Opt("general", "marque_defaut"),
 	}
 	learningOptionsOf(native, &opts)
+	// --why names its messages: --space cuts the lists only
+	scope, code, done := spaceScopeOf(native, parsed.spaceSet, parsed.space, internal, wantJSON, stdout, stderr)
+	if done {
+		return code
+	}
+	opts.Space = scope
 	label := ""
 	if parsed.checkpointSet {
 		table, err := core.ReadScheduleTable(native.conf)

@@ -179,75 +179,107 @@ func agendaDayNeighbours(ctx context.Context, native nativeRead, reader core.Con
 	return tous, nil
 }
 
-// agendaReadSourceWindow is the `--read-source` branch of `cmd_lister`: the window is reread
-// read-only at the account the filters keep (the default account without a filter) and stored
-// silently, with its warning. The second answer is the exit code already written when the third
-// says the call was answered.
+// agendaReadSourceWindow is the `--read-source` branch of `cmd_lister`: the window is reread read-only at every
+// account the filters keep that reads a calendar (#646) and stored silently, each account's events under it, with
+// one warning per account. The second answer is the exit code already written when the third says the call was
+// answered.
 func agendaReadSourceWindow(ctx context.Context, native nativeRead, v *leafValues, internal string,
 	start, end string, wantJSON bool, stdout, stderr io.Writer) ([]string, int, bool) {
-	source, code, done := agendaAccountOfArgs(ctx, native, v, internal, wantJSON, stdout, stderr)
-	if done {
-		return nil, code, true
-	}
-	conn, err := openTrialConnector(ctx, native, source.System, source.Account)
+	sources, err := agendaSourcesOfArgs(ctx, native, v)
 	if err != nil {
 		return nil, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 	}
-	reader, ok := conn.(core.ConnectorCalendarRead)
-	if !ok {
-		return nil, writeAppFailure(native, internal, agendaCalendarRefusal(native, conn), wantJSON, stdout, stderr), true
-	}
-	events, truncated, err := reader.ReadCalendar(ctx, core.TimeSpan{Start: start, End: end},
-		agendaCalendars(conn, source.Account, native))
+	// an account never collected has no row yet: its events would be stored without it
+	spaces, err := readSpacesOrConfigError(native.conf)
 	if err != nil {
-		return nil, agendaExternalFailure(native, internal, err,
-			"msg.services_agenda.calendar_read_failed", wantJSON, stdout, stderr), true //nolint:misspell // internal message key
+		return nil, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 	}
+	if _, err := native.db.SyncSpaceAccounts(ctx, spaces); err != nil {
+		return nil, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
+	}
+	var reads core.AccountReads
+	var refusal error
 	var warnings []string
-	if len(events) > 0 {
-		n, err := agendaImportOnDemand(ctx, native, events, source.System, source.Account)
+	for _, source := range sources {
+		name := source.System
+		if source.Account != nil {
+			name = source.Account.Slug
+		}
+		conn, err := openTrialConnector(ctx, native, source.System, source.Account)
 		if err != nil {
-			return nil, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
+			reads.Fail(name, err)
+			continue
+		}
+		reader, ok := conn.(core.ConnectorCalendarRead)
+		if !ok {
+			if refusal == nil {
+				refusal = agendaCalendarRefusal(native, conn)
+			}
+			continue
+		}
+		events, truncated, err := reader.ReadCalendar(ctx, core.TimeSpan{Start: start, End: end},
+			agendaCalendars(conn, source.Account, native))
+		if err != nil {
+			reads.Fail(name, agendaExternalError(native, err,
+				"msg.services_agenda.calendar_read_failed")) //nolint:misspell // internal message key
+			continue
+		}
+		reads.Succeed()
+		n := 0
+		if len(events) > 0 {
+			if n, err = agendaImportOnDemand(ctx, native, events, source.System, source.Account); err != nil {
+				return nil, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
+			}
 		}
 		trunc := ""
 		if truncated {
 			trunc = native.rt.tr.T("msg.services_agenda.window_truncated")
 		}
-		warnings = append(warnings, native.rt.tr.T("msg.services_agenda.window_read", //nolint:misspell // internal message key
-			core.IntParam("n", int64(n)), core.StringParam("truncated", trunc)))
+		switch {
+		case len(sources) > 1:
+			warnings = append(warnings, native.rt.tr.T("msg.services_agenda.window_read_account", //nolint:misspell // internal message key
+				core.StringParam("account", name), core.IntParam("n", int64(n)), core.StringParam("truncated", trunc)))
+		case len(events) > 0:
+			warnings = append(warnings, native.rt.tr.T("msg.services_agenda.window_read", //nolint:misspell // internal message key
+				core.IntParam("n", int64(n)), core.StringParam("truncated", trunc)))
+		}
 	}
-	return warnings, 0, false
+	if reads.NoneCapable() && refusal != nil {
+		return nil, writeAppFailure(native, internal, refusal, wantJSON, stdout, stderr), true
+	}
+	if err := reads.Failure(native.rt.tr); err != nil {
+		return nil, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
+	}
+	return append(warnings, accountReadWarnings(native, reads)...), 0, false
 }
 
-// agendaAccountOfArgs is `_compte_demande` with `compte_de_objet`: the account the CLI filters
-// keep and its system, the default account without a filter. Several matching accounts are
-// refused with `reference_ambigue`.
-func agendaAccountOfArgs(ctx context.Context, native nativeRead, v *leafValues, internal string,
-	wantJSON bool, stdout, stderr io.Writer) (agendaSource, int, bool) {
+// agendaSourcesOfArgs is the accounts a window reread visits. `--account` and `--connector` name one account, read
+// as `_compte_demande` with `compte_de_objet` did; otherwise every active account the other filters keep (#646).
+func agendaSourcesOfArgs(ctx context.Context, native nativeRead, v *leafValues) ([]agendaSource, error) {
 	filter := core.AccountFilter{
 		Space: v.text("espace"), Category: v.text("categorie"), //nolint:misspell // internal dest names
 		Account: v.text("compte"), Tool: v.text("outil"), Connector: v.text("connecteur"), //nolint:misspell // internal dest names
 	}
-	if filter.Space == "" && filter.Category == "" && filter.Account == "" && filter.Tool == "" && filter.Connector == "" {
-		source, err := agendaSourceAccountOf(ctx, native, "", "", "")
-		if err != nil {
-			return agendaSource{}, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
-		}
-		return source, 0, false
-	}
-	target, err := core.ResolveConnectionTarget(native.conf, filter, native.rt.tr)
+	targets, err := sourceReadTargets(ctx, native, filter)
 	if err != nil {
-		return agendaSource{}, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
+		return nil, err
+	}
+	sources := make([]agendaSource, len(targets))
+	for i, target := range targets {
+		sources[i] = agendaSource{System: target.Provider, Account: target.Account}
+	}
+	if filter.Account == "" && filter.Connector == "" {
+		return sources, nil
 	}
 	slug, provider := "", ""
-	if target.Account != nil {
-		slug, provider = target.Account.Slug, target.Account.Provider
+	if account := targets[0].Account; account != nil {
+		slug, provider = account.Slug, account.Provider
 	}
-	source, err := agendaSourceAccountOf(ctx, native, target.Provider, slug, provider)
+	source, err := agendaSourceAccountOf(ctx, native, targets[0].Provider, slug, provider)
 	if err != nil {
-		return agendaSource{}, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
+		return nil, err
 	}
-	return source, 0, false
+	return []agendaSource{source}, nil
 }
 
 // agendaCalendarRefusal is `registre.capacite` of the reference: the connector does not read
@@ -271,10 +303,9 @@ func agendaExternalReason(native nativeRead, err error, key string) string {
 	return native.rt.tr.T(key, core.StringParam("detail", detail))
 }
 
-// agendaExternalFailure is the `ErreurExterne` of a failed on-demand read: the sentence of its
+// agendaExternalError is the `ErreurExterne` of a failed on-demand read: the sentence of its
 // message key, with the detail, carrying the code and the retry delay of the connector error.
-func agendaExternalFailure(native nativeRead, internal string, err error, key string,
-	wantJSON bool, stdout, stderr io.Writer) int {
+func agendaExternalError(native nativeRead, err error, key string) error {
 	failure := &core.AppError{Code: "externe", Reason: agendaExternalReason(native, err, key)} //nolint:misspell // internal error code
 	var cerr *core.ConnectorError
 	if errors.As(err, &cerr) {
@@ -285,7 +316,13 @@ func agendaExternalFailure(native nativeRead, internal string, err error, key st
 		failure = &core.AppError{Code: code, Reason: agendaExternalReason(native, err, key),
 			RetryAfter: cerr.RetryAfter}
 	}
-	return writeAppFailure(native, internal, failure, wantJSON, stdout, stderr)
+	return failure
+}
+
+// agendaExternalFailure writes agendaExternalError.
+func agendaExternalFailure(native nativeRead, internal string, err error, key string,
+	wantJSON bool, stdout, stderr io.Writer) int {
+	return writeAppFailure(native, internal, agendaExternalError(native, err, key), wantJSON, stdout, stderr)
 }
 
 // agendaImportOnDemand is `importer_depuis_connecteur` behind a source read: the events are stored
@@ -332,7 +369,7 @@ func agendaDecisionsEventOnDemand(native nativeRead, v *leafValues, internal, re
 }
 
 // agendaReadSourceWindowOf is the `--read-source` branch under `agenda list`: the window of the
-// options, at most 62 days, reread read-only at the account the filters keep and stored silently.
+// options, at most 62 days, reread read-only at the accounts the filters keep and stored silently.
 func agendaReadSourceWindowOf(native nativeRead, v *leafValues, internal string,
 	opts store.AgendaListOptions, wantJSON bool, stdout, stderr io.Writer) ([]string, int, bool) {
 	start, end, err := store.AgendaWindowOf(opts)

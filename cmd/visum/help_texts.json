@@ -7728,6 +7728,15 @@
       "key": "arg.a-traiter.depuis"
      },
      "metavar": "SINCE"
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.a-traiter.espace"
+     },
+     "metavar": "SPACE"
     }
    ],
    "positionals": []

@@ -156,7 +156,7 @@ func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHa
 			return err
 		}
 		sinceChosen, signaled = chosen, signals
-		agenda, err := todayAgenda(ctx, c, now, opts.Location)
+		agenda, err := todayAgenda(ctx, c, now, opts.Location, opts.Space)
 		if err != nil {
 			return err
 		}
@@ -176,7 +176,7 @@ func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHa
 			return err
 		}
 		extras.ProposedMandates = proposed
-		reports, err := autoReports(ctx, c, opts.Location)
+		reports, err := autoReports(ctx, c, opts.Location, opts.Space)
 		if err != nil {
 			return err
 		}
@@ -187,7 +187,7 @@ func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHa
 		return nil, fmt.Errorf("read the checkpoint blocks: %w", err)
 	}
 	if extras.FirstCheckpoint {
-		morning, err := d.AgendaMorningPoint(ctx, opts.NowISO, opts.Location)
+		morning, err := d.agendaMorningPoint(ctx, opts.NowISO, opts.Location, opts.Space)
 		if err != nil {
 			return nil, err
 		}
@@ -315,7 +315,8 @@ func sinceChosenPairs(ctx context.Context, c *sql.Conn, pairs []TriagePair, opts
 }
 
 // todayAgenda is `agenda_du_jour`: today's events in local bounds.
-func todayAgenda(ctx context.Context, c *sql.Conn, now time.Time, loc *time.Location) ([]TodayAgendaEntry, error) {
+func todayAgenda(ctx context.Context, c *sql.Conn, now time.Time, loc *time.Location,
+	scope *core.SpaceScope) ([]TodayAgendaEntry, error) {
 	startISO, endISO, err := localDayBounds(now, loc)
 	if err != nil {
 		return nil, err
@@ -327,6 +328,9 @@ func todayAgenda(ctx context.Context, c *sql.Conn, now time.Time, loc *time.Loca
 	}
 	out := make([]TodayAgendaEntry, 0, len(rows))
 	for _, row := range rows {
+		if !scope.HoldsSpace(intPtr(row, "espace_id")) {
+			continue
+		}
 		out = append(out, TodayAgendaEntry{
 			ID: mustInt(row, "id"), StartLocal: textValue(localPtr(rowString(row, "debut"), loc)),
 			EndLocal: textValue(localPtr(rowString(row, "fin"), loc)), Subject: textPtr(row, "sujet"),
@@ -361,6 +365,7 @@ func dueTriageRows(ctx context.Context, c *sql.Conn, d *DB, opts ToHandleOptions
 	if err != nil {
 		return nil, err
 	}
+	rows = scopedRows(rows, "canal_id", opts.Space)
 	type dueRow struct {
 		dueISO string
 		rowT   TriageRow
@@ -460,9 +465,10 @@ func proposedMandates(ctx context.Context, c *sql.Conn) ([]ProposedMandate, erro
 }
 
 // autoReports is `comptes_rendus_envois_auto`.
-func autoReports(ctx context.Context, c *sql.Conn, loc *time.Location) ([]AutoReportEntry, error) {
+func autoReports(ctx context.Context, c *sql.Conn, loc *time.Location,
+	scope *core.SpaceScope) ([]AutoReportEntry, error) {
 	rows, err := rowMap(ctx, c,
-		"SELECT e.id, e.le, e.mandat_id, e.message_id, e.marque, e.simule, e.http, "+
+		"SELECT e.id, e.le, e.mandat_id, e.message_id, e.marque, e.simule, e.http, e.canal_id, "+
 			"c.titre AS canal, m.titre AS mandat, m.supervision AS supervision "+
 			"FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id LEFT JOIN mandat m ON m.id=e.mandat_id "+
 			"LEFT JOIN proposition pr ON pr.id=e.proposition_id "+
@@ -480,7 +486,7 @@ func autoReports(ctx context.Context, c *sql.Conn, loc *time.Location) ([]AutoRe
 		phase = rowString(phaseRow, "valeur")
 	}
 	out := make([]AutoReportEntry, 0, len(rows))
-	for _, row := range rows {
+	for _, row := range scopedRows(rows, "canal_id", scope) {
 		out = append(out, AutoReportEntry{
 			SendID: mustInt(row, "id"), AtLocal: textValue(localPtr(rowString(row, "le"), loc)),
 			Channel: textPtr(row, "canal"), Mark: textPtr(row, "marque"), Mandate: textPtr(row, "mandat"),
@@ -504,7 +510,8 @@ func briefDecisionLineOf(decision *core.AgendaDecision) *BriefDecisionLine {
 }
 
 // briefAgendaOfDay is today's meetings, cancelled included (`_agenda`).
-func briefAgendaOfDay(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location) ([]BriefAgendaLine, error) {
+func briefAgendaOfDay(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location,
+	scope *core.SpaceScope) ([]BriefAgendaLine, error) {
 	now, err := core.ParseUTC(nowISO)
 	if err != nil {
 		return nil, err
@@ -518,6 +525,7 @@ func briefAgendaOfDay(ctx context.Context, c *sql.Conn, nowISO string, loc *time
 	if err != nil {
 		return nil, err
 	}
+	events = scopedEvents(events, scope)
 	decisions, err := agendaDecisionsOnConn(ctx, c)
 	if err != nil {
 		return nil, err

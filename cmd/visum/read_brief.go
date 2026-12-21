@@ -67,7 +67,11 @@ func runBrief(argv []string, req request, prog0 string, stdout, stderr io.Writer
 		return briefAboutVerb(native, &parsed, internal, wantJSON, stdout, stderr)
 	}
 	if parsed.flag("aujourdhui") { //nolint:misspell // internal dest name
-		result, err := native.db.BriefDay(ctx, nowISO(native), native.rt.loc, native.rt.tr)
+		scope, code, done := spaceScopeOf(native, parsed.has("espace"), parsed.text("espace"), internal, wantJSON, stdout, stderr) //nolint:misspell // internal dest name
+		if done {
+			return code
+		}
+		result, err := native.db.BriefDayIn(ctx, nowISO(native), native.rt.loc, native.rt.tr, scope)
 		if err != nil {
 			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 		}

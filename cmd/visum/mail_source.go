@@ -11,6 +11,7 @@ import (
 	"errors"
 	"io"
 	"math"
+	"slices"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -53,38 +54,76 @@ func searchMaxOfArg(v *leafValues) int {
 	return 20
 }
 
-// mailSearchVerb answers `mail search` natively: the search runs at the routed source connector,
-// each hit shown as a one-line source preview (secrets masked), never a whole body.
+// mailSearchVerb answers `mail search` natively: the search runs at every source account the filters keep that
+// searches mails (#646), the hits merged newest first and capped by --max, each one naming its account and shown
+// as a one-line source preview (secrets masked), never a whole body.
 func mailSearchVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ctx := context.Background()
-	target, err := core.ResolveConnectionTarget(native.conf, mailFiltersOf(v), native.rt.tr)
+	targets, err := sourceReadTargets(ctx, native, mailFiltersOf(v))
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
-	conn, err := openTrialConnector(ctx, native, target.Provider, target.Account)
-	if err != nil {
-		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	limit := searchMaxOfArg(v)
+	var reads core.AccountReads
+	var hits []core.SearchHit
+	accounts := []core.Value{}
+	providers := []string{}
+	lacking := ""
+	for _, target := range targets {
+		conn, err := openTrialConnector(ctx, native, target.Provider, target.Account)
+		if err != nil {
+			reads.Fail(targetSlug(target), err)
+			continue
+		}
+		searcher, ok := conn.(core.ConnectorMailSearch)
+		if !ok {
+			if lacking == "" {
+				lacking = target.Provider
+			}
+			continue
+		}
+		found, err := searcher.SearchMail(ctx, v.pos(0), limit)
+		if err != nil {
+			reads.Fail(targetSlug(target), err)
+			continue
+		}
+		reads.Succeed()
+		accounts = append(accounts, core.StringValue(targetSlug(target)))
+		if !slices.Contains(providers, target.Provider) {
+			providers = append(providers, target.Provider)
+		}
+		for i := range found {
+			hits = append(hits, core.SearchHit{Account: targetSlug(target), Provider: target.Provider, Message: found[i]})
+		}
 	}
-	searcher, ok := conn.(core.ConnectorMailSearch)
-	if !ok {
-		return mailCapabilityFailure(native, internal, target.Provider, "label.capacite.chercher_mails",
+	if reads.NoneCapable() && lacking != "" {
+		return mailCapabilityFailure(native, internal, lacking, "label.capacite.chercher_mails",
 			wantJSON, stdout, stderr)
 	}
-	found, err := searcher.SearchMail(ctx, v.pos(0), searchMaxOfArg(v))
-	if err != nil {
+	if err := reads.Failure(native.rt.tr); err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
-	results := make([]core.Value, len(found))
-	for i := range found {
-		results[i] = sourcePreviewValue(ctx, native, &found[i], false)
+	hits = core.MergeSearchHits(hits, limit)
+	results := make([]core.Value, len(hits))
+	for i := range hits {
+		preview := sourcePreviewValue(ctx, native, &hits[i].Message, false).Object
+		preview.Set("compte", core.StringValue(hits[i].Account)) //nolint:misspell // internal key, translated at the boundary
+		preview.Set("connecteur", core.StringValue(hits[i].Provider))
+		results[i] = core.ObjectValue(preview)
+	}
+	// one connector name for the whole answer only when every account read shares it
+	connector := core.NullValue()
+	if len(providers) == 1 {
+		connector = core.StringValue(providers[0])
 	}
 	data := objectOf(
 		fld("requete", core.StringValue(v.pos(0))), //nolint:misspell // internal key, translated at the boundary
-		fld("connecteur", core.StringValue(target.Provider)),
+		fld("connecteur", connector),
+		fld("comptes", core.ListValue(accounts)),  //nolint:misspell // internal key, translated at the boundary
 		fld("resultats", core.ListValue(results)), //nolint:misspell // internal key, translated at the boundary
 	)
-	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+	return succeed(native, internal, data, accountReadWarnings(native, reads), wantJSON, stdout, stderr)
 }
 
 // mailCapabilityFailure is the refusal of a connector without the asked ability

@@ -441,9 +441,10 @@ type briefLateMessage struct {
 
 // briefLateReplies is `_relances` reduced to its lines: waiting messages whose follow-up deadline
 // has passed, earliest deadline first.
-func briefLateReplies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location) ([]briefLateMessage, error) {
+func briefLateReplies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location,
+	scope *core.SpaceScope) ([]briefLateMessage, error) {
 	rows, err := rowMap(ctx, c,
-		"SELECT m.id, m.objet, m.auteur_nom, m.statut, m.recu_le, m.echeance_relance, "+
+		"SELECT m.id, m.objet, m.auteur_nom, m.statut, m.recu_le, m.echeance_relance, m.canal_id, "+
 			"d.ne_jamais_relancer AS ne_jamais_relancer, d.etat AS dossier_etat "+
 			"FROM message m LEFT JOIN dossier d ON d.id=m.dossier_id "+
 			"WHERE m.statut IN ('a_repondre','propose')") //nolint:misspell // stored message statuses, shared with Python: sent messages never retry
@@ -452,7 +453,7 @@ func briefLateReplies(ctx context.Context, c *sql.Conn, nowISO string, loc *time
 	}
 	delayDays := briefReplyLateDays(ctx, c)
 	out := []briefLateMessage{}
-	for _, row := range rows {
+	for _, row := range scopedRows(rows, "canal_id", scope) {
 		if mustInt(row, "ne_jamais_relancer") != 0 {
 			continue
 		}
