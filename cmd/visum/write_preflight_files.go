@@ -8,15 +8,129 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
+	"time"
 
+	"github.com/human-in-command/visum/internal/connectors"
+	"github.com/human-in-command/visum/internal/connectors/demo"
+	"github.com/human-in-command/visum/internal/connectors/gmail"
+	"github.com/human-in-command/visum/internal/connectors/gmessages"
+	"github.com/human-in-command/visum/internal/connectors/imap"
+	"github.com/human-in-command/visum/internal/connectors/m365"
+	"github.com/human-in-command/visum/internal/connectors/smsgateway"
+	"github.com/human-in-command/visum/internal/connectors/whatsapp"
 	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/store"
 )
+
+// routedConnectors are the connectors that read and write through the account of the channel and that Go answers for.
+var routedConnectors = []string{gmail.Name, gmessages.Name, m365.Name, smsgateway.Name, whatsapp.Name}
+
+// messageSource is the channel of a message pre-flight and the connector it is read through.
+type messageSource struct {
+	Native     bool
+	MailNative bool
+	Channel    store.PreflightChannel
+	Provider   string
+	Account    *core.Compte
+	ConfigErr  error
+	ChooseErr  error
+}
+
+// resolveMessageSource says which connector reads the channel of a pre-flight, as `connecteur_du_canal` and `source`
+// choose it.
+func resolveMessageSource(ctx context.Context, native nativeRead, facts store.PreflightFacts) (messageSource, error) {
+	if facts.ChannelID == nil {
+		return messageSource{}, nil
+	}
+	channel, err := native.db.PreflightChannelOf(ctx, *facts.ChannelID)
+	if err != nil || channel == nil || channel.System == "" {
+		return messageSource{}, err
+	}
+	spaces, err := core.ReadSpaces(native.conf)
+	if err != nil {
+		return messageSource{Channel: *channel, Provider: channel.System, //nolint:nilerr // ConfigErr carries config_invalide without changing write_send behavior
+			ConfigErr: &core.AppError{Code: core.CodeConfigInvalid, Reason: err.Error()}}, nil
+	}
+	var slug, provider string
+	if channel.AccountID != nil {
+		var found bool
+		if slug, provider, found, err = native.db.AccountOfID(ctx, *channel.AccountID); err != nil || !found {
+			return messageSource{Channel: *channel}, err
+		}
+	}
+	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
+	if err != nil {
+		return messageSource{}, err
+	}
+	source := messageSource{Channel: *channel, Provider: channel.System}
+	switch {
+	case trial == "1" && channel.System == demo.Name:
+		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, demo.Name, native.rt.tr)
+		source.Native, source.MailNative, source.Account, source.ChooseErr = chooseErr == nil, chooseErr == nil, choice.Account, chooseErr
+	case trial != "1" && channel.System == m365.Name:
+		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, activeSystemOf(native.conf), native.rt.tr)
+		source.Native, source.MailNative, source.Account, source.ChooseErr = chooseErr == nil, chooseErr == nil, choice.Account, chooseErr
+	case trial != "1" && (channel.System == imap.Name || channel.System == gmail.Name):
+		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, activeSystemOf(native.conf), native.rt.tr)
+		source.MailNative, source.Account, source.ChooseErr = chooseErr == nil, choice.Account, chooseErr
+	case trial != "1" && slices.Contains(routedConnectors, channel.System):
+		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, activeSystemOf(native.conf), native.rt.tr)
+		source.Account, source.ChooseErr = choice.Account, chooseErr
+		source.Native = chooseErr == nil && source.Account != nil
+	}
+	return source, nil
+}
+
+type nativeClock struct{ now time.Time }
+
+func (c nativeClock) Now() time.Time { return c.now }
+
+func openMessageConnector(native nativeRead, source messageSource) (core.ConnectorRead, error) {
+	return openNamedConnector(native, source.Provider, source.Account)
+}
+
+// openNamedConnector opens a connector in the Go registry by name, locking to demo on a trial database.
+func openNamedConnector(native nativeRead, provider string, account *core.Compte) (core.ConnectorRead, error) {
+	trial := provider == demo.Name
+	if !trial && native.db != nil {
+		setting, _, err := native.db.Setting(context.Background(), demoMarkerKey)
+		if err != nil {
+			return nil, err
+		}
+		trial = setting == "1"
+	}
+	registry, err := newConnectorRegistry(native.rt.tr, trial)
+	if err != nil {
+		return nil, err
+	}
+	return openConnector(native.db, registry, provider, account, connectors.Environment{
+		Config: native.conf, Clock: nativeClock{native.now}, Translator: native.rt.tr})
+}
+
+// resolveReactionSource returns the active connector name (`registre.systeme`) and whether it is in Go's registry.
+func resolveReactionSource(ctx context.Context, native nativeRead) (string, bool, error) {
+	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
+	if err != nil {
+		return "", false, err
+	}
+	system := demo.Name
+	if trial != "1" {
+		system = activeSystemOf(native.conf)
+	}
+	registry, err := newConnectorRegistry(native.rt.tr, trial == "1")
+	if err != nil {
+		return system, false, nil //nolint:nilerr // unreadable connector configuration falls back to Python
+	}
+	return system, slices.Contains(registry.Names(), system), nil
+}
 
 // readConfirmText reads the confirmation draft from `--text` or `--file` (`_texte`).
 func readConfirmText(v *leafValues, tr *core.Translator) (string, error) {
@@ -189,7 +303,8 @@ func (r *messageRun) prepareChatInlineImages(text string, caps core.ConnectorCap
 	if len(inlineValues) == 0 {
 		_, declaredInline, ok := core.ParseDeclaredFiles(r.facts.Attachments)
 		if !ok {
-			return nil, nil, handToPython(r.native, r.v, r.stdout, r.stderr), true
+			return nil, nil, r.failStore(fmt.Errorf("the stored pre-flight %s has unreadable attachments: nothing was written",
+				core.FormatPreflightReference(r.facts.ID))), true
 		}
 		inlineValues = declaredInline
 	}
@@ -230,7 +345,8 @@ func (r *messageRun) prepareMailConfirmation(text string) (*mailConfirmOutcome, 
 	tr := r.native.rt.tr
 	decl, ok := core.ParseMailRecipientsJSON(r.facts.MailRecipients)
 	if !ok {
-		return nil, handToPython(r.native, r.v, r.stdout, r.stderr), true
+		return nil, r.failStore(fmt.Errorf("the stored pre-flight %s has unreadable mail recipients: nothing was written",
+			core.FormatPreflightReference(r.facts.ID))), true
 	}
 	var origSubject string
 	if r.facts.MessageID != nil {
@@ -253,7 +369,8 @@ func (r *messageRun) prepareMailConfirmation(text string) (*mailConfirmOutcome, 
 	attachPaths, inlineValues := r.v.all("joindre"), r.v.all("inline")
 	declaredAttach, declaredInline, declOK := core.ParseDeclaredFiles(r.facts.Attachments)
 	if !declOK {
-		return nil, handToPython(r.native, r.v, r.stdout, r.stderr), true
+		return nil, r.failStore(fmt.Errorf("the stored pre-flight %s has unreadable attachments: nothing was written",
+			core.FormatPreflightReference(r.facts.ID))), true
 	}
 	if len(attachPaths) == 0 {
 		attachPaths = declaredAttach

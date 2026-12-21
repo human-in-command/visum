@@ -123,12 +123,9 @@ func (r *proposeRun) executePerson(ctx context.Context) int {
 	if text == nil {
 		return r.failStore(errors.New(tr.T("msg.services_chat.text_required")))
 	}
-	entries, allAccounts, defSys, readable, err := loadChatAccounts(ctx, r.native)
+	entries, allAccounts, defSys, err := loadChatAccountsStrict(ctx, r.native)
 	if err != nil {
-		return r.failStore(err)
-	}
-	if !readable {
-		return handToPython(r.native, r.v, r.stdout, r.stderr)
+		return r.fail(err)
 	}
 	chat, err := resolvePersonChat(ctx, r.native, r.v, entries, allAccounts, defSys)
 	if err != nil {

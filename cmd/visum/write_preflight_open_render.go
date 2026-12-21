@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -92,9 +93,35 @@ func (r *preflightOpenRun) readGroupMembers(ctx context.Context) (core.Value, in
 		return core.NullValue(), 0, false
 	}
 	tr := r.native.rt.tr
-	conn, err := openMessageConnector(r.native, r.source)
+	if r.source.ChooseErr != nil && slices.Contains(plainTextConnectors, r.source.Provider) {
+		r.warnings = append(r.warnings, tr.T("msg.services_preflight.members_not_read",
+			core.StringParam("erreur", r.source.ChooseErr.Error())))
+		return core.NullValue(), 0, false
+	}
+	activeSys, err := activeConnectorName(ctx, r.native)
 	if err != nil {
-		return core.NullValue(), handToPython(r.native, r.v, r.stdout, r.stderr), true
+		return core.NullValue(), r.failStore(err), true
+	}
+	var conn core.ConnectorRead
+	if r.source.Provider == "" {
+		conn, err = openNamedConnector(r.native, activeSys, nil)
+	} else {
+		conn, err = openMessageConnector(r.native, r.source)
+		if err != nil && r.source.Provider != activeSys {
+			var ae *core.AppError
+			if errors.As(err, &ae) && ae.Code == core.CodeConfigInvalid {
+				conn, err = openNamedConnector(r.native, activeSys, nil)
+			}
+		}
+	}
+	if err != nil {
+		var ext *core.ConnectorError
+		if errors.As(err, &ext) {
+			r.warnings = append(r.warnings, tr.T("msg.services_preflight.members_not_read",
+				core.StringParam("erreur", ext.Error())))
+			return core.NullValue(), 0, false
+		}
+		return core.NullValue(), r.fail(err), true
 	}
 	raw, readErr := conn.ChatMembers(ctx, r.channel.Ref)
 	if readErr != nil {

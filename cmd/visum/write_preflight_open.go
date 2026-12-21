@@ -7,14 +7,13 @@ package main
 import (
 	"cmp"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/human-in-command/visum/internal/connectors/demo"
-	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -131,11 +130,10 @@ func (r *preflightOpenRun) execute() int {
 	ctx := context.Background()
 	explicitAction := r.v.choice("action")
 	mailOp := r.v.choice("mail_operation")
-	if !core.OpensNatively(core.OpenFacts{
-		Action: explicitAction, MailOperation: mailOp, MailSourceNative: true,
-		Texts: r.inputTexts(), ChatAccountsReadable: true,
-	}) {
-		return handToPython(r.native, r.v, r.stdout, r.stderr)
+	for _, text := range r.inputTexts() {
+		if !isStorableArg(text) {
+			return r.failStore(errors.New("invalid UTF-8 in argument"))
+		}
 	}
 	if code, done := r.resolveTargetAndCheckNative(ctx, explicitAction, mailOp); done {
 		return code
@@ -189,16 +187,8 @@ func (r *preflightOpenRun) resolveTargetAndCheckNative(ctx context.Context, expl
 		}
 		r.needConfirmMembers = core.ShouldConfirmMembers(r.action, r.channel.Type, r.channel.Ref, true, guarded)
 	}
-	sourceNative, err := r.resolveConnectorAvailability(ctx, hasInline)
-	if err != nil {
-		return r.failStore(err), true
-	}
-	if !core.OpensNatively(core.OpenFacts{
-		Action: r.action, MailOperation: mailOp, HasInline: hasInline,
-		NeedsGroupMembers: r.needConfirmMembers, SourceNative: sourceNative,
-		MailSourceNative: true, ChatAccountsReadable: true,
-	}) {
-		return handToPython(r.native, r.v, r.stdout, r.stderr), true
+	if err := r.resolveConnectorAvailability(ctx, hasInline); err != nil {
+		return r.fail(err), true
 	}
 	return 0, false
 }
@@ -215,12 +205,6 @@ func (r *preflightOpenRun) resolveMailOpAndCheckNative(ctx context.Context, mail
 	plan, err := planMailOpen(ctx, r.native, r.v, mailOp, r.msg, r.channel)
 	if err != nil {
 		return r.fail(err), true
-	}
-	if !core.OpensNatively(core.OpenFacts{
-		Action: core.PreflightActionMail, MailOperation: mailOp, MailSourceNative: plan.native,
-		ChatAccountsReadable: true,
-	}) {
-		return handToPython(r.native, r.v, r.stdout, r.stderr), true
 	}
 	outcome, err := executeMailOpen(ctx, r.native, r.v, plan)
 	if err != nil {
@@ -242,20 +226,6 @@ func (r *preflightOpenRun) resolveNewChatAndCheckNative(ctx context.Context, inl
 		return r.fail(err), true
 	}
 	hasInline := len(inlineVals) > 0
-	sourceNative := true
-	if !plan.delegate && hasInline {
-		var serr error
-		sourceNative, serr = isChatProviderNative(ctx, r.native, plan.account.provider)
-		if serr != nil {
-			return r.failStore(serr), true
-		}
-	}
-	if !core.OpensNatively(core.OpenFacts{
-		Action: core.PreflightActionMessage, HasInline: hasInline, NewChat: true,
-		SourceNative: sourceNative, ChatAccountsReadable: !plan.delegate,
-	}) {
-		return handToPython(r.native, r.v, r.stdout, r.stderr), true
-	}
 	ch, render, warns, err := materializeNewChat(ctx, r.native, plan)
 	if err != nil {
 		return r.fail(err), true
@@ -266,9 +236,12 @@ func (r *preflightOpenRun) resolveNewChatAndCheckNative(ctx context.Context, inl
 	r.newChatRender = &render
 	r.warnings = append(r.warnings, warns...)
 	if hasInline {
-		src, serr := resolveOpenChannelSource(ctx, r.native, *ch)
+		src, serr := resolveMessageSource(ctx, r.native, store.PreflightFacts{ChannelID: &ch.ID})
 		if serr != nil {
 			return r.failStore(serr), true
+		}
+		if src.ConfigErr != nil {
+			return r.fail(src.ConfigErr), true
 		}
 		r.source = src
 	}
@@ -306,63 +279,52 @@ func (r *preflightOpenRun) resolveExistingChannelAndMessage(ctx context.Context,
 	return 0, false
 }
 
-func (r *preflightOpenRun) resolveConnectorAvailability(ctx context.Context, hasInline bool) (bool, error) {
+func (r *preflightOpenRun) resolveConnectorAvailability(ctx context.Context, hasInline bool) error {
 	if !r.needConfirmMembers && !hasInline {
-		return true, nil
+		return nil
+	}
+	if err := checkSpacesReadable(ctx, r.native); err != nil {
+		return err
 	}
 	if r.channel != nil {
-		src, err := resolveOpenChannelSource(ctx, r.native, *r.channel)
+		src, err := resolveMessageSource(ctx, r.native, store.PreflightFacts{ChannelID: &r.channel.ID})
 		if err != nil {
-			return false, err
+			return err
+		}
+		if src.ConfigErr != nil {
+			return src.ConfigErr
 		}
 		r.source = src
-		return src.Native, nil
+		return nil
 	}
-	sys, nativeOK, err := resolveReactionSource(ctx, r.native)
+	sys, _, err := resolveReactionSource(ctx, r.native)
 	if err != nil {
-		return false, err
+		return err
 	}
 	r.activeSystem = sys
-	return nativeOK, nil
+	return nil
 }
 
-func resolveOpenChannelSource(ctx context.Context, native nativeRead, channel store.PreflightChannelFull) (messageSource, error) {
-	if channel.System == "" {
-		return messageSource{}, nil
-	}
-	spaces, err := core.ReadSpaces(native.conf)
+func (r *preflightOpenRun) inlineCapabilities(ctx context.Context) (core.ConnectorCapabilities, int, bool) {
+	activeSys, err := activeConnectorName(ctx, r.native)
 	if err != nil {
-		return messageSource{}, nil //nolint:nilerr // unreadable config delegates to Python
+		return core.ConnectorCapabilities{}, r.failStore(err), true
 	}
-	var slug, provider string
-	if channel.AccountID != nil {
-		var found bool
-		if slug, provider, found, err = native.db.AccountOfID(ctx, *channel.AccountID); err != nil || !found {
-			return messageSource{}, err
+	if r.channel == nil {
+		_, caps, _, fatalErr := openWithFallback(r.native, r.activeSystem, activeSys, nil)
+		if fatalErr != nil {
+			return core.ConnectorCapabilities{}, r.fail(fatalErr), true
 		}
+		return caps, 0, false
 	}
-	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
-	if err != nil {
-		return messageSource{}, err
+	if r.source.ChooseErr != nil && slices.Contains(plainTextConnectors, r.source.Provider) {
+		return core.ConnectorCapabilities{}, r.fail(r.source.ChooseErr), true
 	}
-	src := messageSource{
-		Channel: store.PreflightChannel{
-			ID: channel.ID, Type: channel.Type, Ref: channel.Ref, System: channel.System, AccountID: channel.AccountID,
-		},
-		Provider: channel.System,
+	_, caps, _, fatalErr := openWithFallback(r.native, r.source.Provider, activeSys, r.source.Account)
+	if fatalErr != nil {
+		return core.ConnectorCapabilities{}, r.fail(fatalErr), true
 	}
-	switch {
-	case trial == "1" && channel.System == demo.Name:
-		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, demo.Name, native.rt.tr)
-		src.Native, src.Account = chooseErr == nil, choice.Account
-	case trial != "1" && channel.System == m365.Name:
-		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, activeSystemOf(native.conf), native.rt.tr)
-		src.Native, src.Account = chooseErr == nil, choice.Account
-	case trial != "1" && slices.Contains(routedConnectors, channel.System):
-		src.Account = core.AccountFor(spaces.Accounts, channel.System, slug)
-		src.Native = src.Account != nil
-	}
-	return src, nil
+	return caps, 0, false
 }
 
 func (r *preflightOpenRun) checkInlineImages() (int, bool) {
@@ -377,17 +339,10 @@ func (r *preflightOpenRun) checkInlineImages() (int, bool) {
 	if r.action != core.PreflightActionMessage {
 		return r.fail(&core.AppError{Reason: tr.T("msg.services_preflight.inline_needs_message_or_mail")}), true
 	}
-	var conn core.ConnectorRead
-	var err error
-	if r.channel != nil {
-		conn, err = openMessageConnector(r.native, r.source)
-	} else {
-		conn, err = openNamedConnector(r.native, r.activeSystem, nil)
+	caps, code, done := r.inlineCapabilities(context.Background())
+	if done {
+		return code, true
 	}
-	if err != nil {
-		return handToPython(r.native, r.v, r.stdout, r.stderr), true
-	}
-	caps := conn.Capabilities()
 	home, _ := os.UserHomeDir()
 	images, refusals := inspectInlineImages(inlineVals, mailForbiddenExtensions(r.native.conf), home, tr)
 	if len(images) > 0 && (caps.PlainTextOnly || !caps.ChatImages) {
@@ -409,15 +364,9 @@ func (r *preflightOpenRun) checkInlineImages() (int, bool) {
 
 func (r *preflightOpenRun) resolveAgendaAndCheckNative(ctx context.Context) (int, bool) {
 	tr := r.native.rt.tr
-	plan, err := planAgendaOpen(ctx, r.native, r.v)
-	if err != nil {
-		return r.fail(err), true
-	}
-	if !core.OpensNatively(core.OpenFacts{
-		Action: core.PreflightActionAgenda, AgendaNeedsReread: plan.needsReread,
-		SourceNative: !plan.needsDelegate, MailSourceNative: true, ChatAccountsReadable: true,
-	}) {
-		return handToPython(r.native, r.v, r.stdout, r.stderr), true
+	plan, code, done := planAgendaOpen(ctx, r.native, r.v, r.internal, r.wantJSON, r.stdout, r.stderr)
+	if done {
+		return code, true
 	}
 	outcome, err := executeAgendaOpen(ctx, r.native, plan)
 	if err != nil {
