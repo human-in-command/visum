@@ -41,6 +41,9 @@ func CheckSocketDir(mode fs.FileMode, ownerUID, selfUID int) error {
 	if !mode.IsDir() {
 		return ErrNotDirectory
 	}
+	if mode.Perm()&0o007 != 0 {
+		return ErrWorldAccessible // the broader refusal wins over the group one
+	}
 	if mode.Perm()&0o020 != 0 {
 		return ErrGroupWritable
 	}
