@@ -2347,5 +2347,17 @@
   "msg.activite.recent_found": "{n} message(s) récent(s) cross-canal ou sur le même sujet trouvé(s) ({exemples}) : lire à la source avant d'écrire",
   "msg.activite.source_never_finished": "{source} (aucune passe de collecte terminée)",
   "msg.activite.source_stale": "{source} (il y a {age} min, {quand})",
-  "msg.activite.collection_stale": "la collecte locale date peut-être (>{seuil} min) : {sources}. Lancer `{prog} collect` pour rafraîchir avant d'envoyer (avertissement seul, non bloquant)"
+  "msg.activite.collection_stale": "la collecte locale date peut-être (>{seuil} min) : {sources}. Lancer `{prog} collect` pour rafraîchir avant d'envoyer (avertissement seul, non bloquant)",
+  "cmd.serve": "Sert les appels sur une socket Unix locale : chaque appel s'exécute sous l'utilisateur Visum, pour un agent qui tourne sous un autre utilisateur.",
+  "arg.serve.socket": "chemin de la socket à écouter (inutile quand systemd passe la socket)",
+  "msg.socket.path_option": "{option} désigne un fichier de cette machine et un appel par la socket Visum ne peut pas l'utiliser : le serveur l'ouvrirait avec ses propres droits",
+  "msg.socket.unavailable": "impossible de joindre le serveur Visum sur {socket} : {detail}",
+  "msg.socket.refused": "le serveur Visum n'a pas exécuté l'appel : {detail}",
+  "msg.socket.stdin_too_large": "l'entrée standard dépasse {limit} octets : non envoyée",
+  "msg.socket.stdin_read": "impossible de lire l'entrée standard : {detail}",
+  "msg.serve.socket_missing": "serve demande --socket CHEMIN, ou une socket passée par systemd",
+  "msg.serve.client_mode": "serve ne peut pas tourner quand --socket ou VISUM_SOCKET demande le mode client : les retirer pour lancer le serveur",
+  "msg.serve.served": "serve ne peut pas être appelé par la socket Visum",
+  "msg.serve.no_db": "serve n'accepte pas --db : chaque appel ouvre la base de l'utilisateur qui fait tourner le serveur",
+  "msg.serve.failed": "visum serve s'est arrêté : {detail}"
 }

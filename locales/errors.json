@@ -12,6 +12,7 @@
  "codes": [
   {"internal": "reference_ambigue", "code": "ambiguous_reference", "family": "usage", "message": "The reference matches several objects.", "fix": "pass the numeric id listed in `reason`"},
   {"internal": "config_invalide", "code": "config_invalid", "family": "usage", "message": "A setting of the configuration file is missing or invalid.", "fix": "fix the setting named in `reason` in `assistant.ini` (or the file `ASSISTANT_CONF` names), then retry"},
+  {"internal": "socket_path_option", "code": "socket_path_option", "family": "usage", "message": "A call through the Visum socket cannot use an option that names a file of this machine.", "fix": "run the call without that option: the server never opens a file the caller names"},
   {"internal": "usage", "code": "usage", "family": "usage", "message": "Invalid arguments or command.", "fix": "`visum --help`, `visum <object> <verb> --help`"},
   {"internal": "agenda_decision_contraire", "code": "agenda_decision_contraire", "family": "guardrail", "message": "The answer contradicts a recorded meeting decision.", "fix": "`visum agenda decisions`"},
   {"internal": "agenda_evenement_annule", "code": "agenda_evenement_annule", "family": "guardrail", "message": "The event is cancelled.", "fix": ""},
@@ -105,6 +106,7 @@
   {"internal": "auteur_faux", "code": "wrong_author", "family": "guardrail", "message": "The cited message is not from the owner.", "fix": "ask the owner for an approval, then pass `--approval \"notes <id>\"`"},
   {"internal": "pont_echec", "code": "bridge_failed", "family": "external", "message": "The control bridge command failed or is not configured.", "fix": "check `[bridge] cmd` in `assistant.ini`, then retry"},
   {"internal": "externe", "code": "external", "family": "external", "message": "An external system failed.", "fix": "read `reason`; retry later if transient"},
+  {"internal": "socket_unavailable", "code": "socket_unavailable", "family": "external", "message": "The Visum server on the local socket could not be reached, or refused the call.", "fix": "check that `visum serve` runs and that your user may open the socket named in `reason` (`--socket` or `VISUM_SOCKET`)"},
   {"internal": "ecriture_incertaine", "code": "write_uncertain", "family": "external", "message": "A write may have reached the external system without proof (timeout, 5xx): its state is UNCERTAIN.", "fix": "never replay it blindly: check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve`"},
   {"internal": "compte_inconnu", "code": "account_unknown", "family": "not_found", "message": "The account this item belongs to is not known: nothing was read.", "fix": "check the `[compte.*]` sections of `assistant.ini`, then `visum collection backfill-accounts`"},
   {"internal": "canal_introuvable", "code": "channel_not_found", "family": "not_found", "message": "No such channel (chat, mail thread).", "fix": "`visum channel list`"},
