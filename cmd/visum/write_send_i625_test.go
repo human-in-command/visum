@@ -83,9 +83,6 @@ func TestAgendaBlockUsageErrorsAreNative(t *testing.T) {
 			if code != exitUsage || stderr != "" {
 				t.Fatalf("exit %d stderr %q stdout %s", code, stderr, stdout)
 			}
-			if len(delegatedArgv) != 0 {
-				t.Fatalf("must not delegate to Python, got %v", delegatedArgv)
-			}
 			doc := decodeEnvelope(t, stdout)
 			errCode, reason := errorReason(t, doc)
 			if errCode != "usage" || !strings.Contains(reason, tc.wantReason) {

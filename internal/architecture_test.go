@@ -264,21 +264,21 @@ func hasStringAnyMap(expr ast.Expr) bool {
 }
 
 // allowedRootFiles and allowedRootDirs are the closed allowlist of the repository root (issue #391): only
-// what toolchains or GitHub discover automatically, plus the temporary Python-era entries kept until the migration
-// ends. Anything else at the root fails TestRepositoryRootLayout and must move under docs/guides/, docs/reference/,
+// what toolchains or GitHub discover automatically, plus the embedded catalogues and the tests of the tools.
+// Anything else at the root fails TestRepositoryRootLayout and must move under docs/guides/, docs/reference/,
 // AGENT_GUIDES/, deploy/, tools/, tests/ or .github/.
 var allowedRootFiles = map[string]bool{
 	".dockerignore": true, ".gitignore": true, ".golangci.yml": true,
 	"AGENTS.md": true, "CHANGELOG.md": true, "CLAUDE.md": true, "Dockerfile": true,
 	"LICENSE": true, "NOTICE": true, "README.md": true,
-	"embed.go": true, "go.mod": true, "go.sum": true, "pyproject.toml": true,
+	"embed.go": true, "go.mod": true, "go.sum": true,
 }
 
 var allowedRootDirs = map[string]bool{
 	".githooks": true, ".github": true,
-	"assistant": true, "bin": true, "bridges": true, "cmd": true, "deploy": true,
-	"docs": true, "internal": true, "site": true, "skills": true, "tests": true,
-	"tools": true, "visum": true,
+	"bridges": true, "cmd": true, "deploy": true,
+	"docs": true, "internal": true, "locales": true, "site": true, "skills": true, "tests": true,
+	"tools":        true,
 	"AGENT_GUIDES": true,
 }
 

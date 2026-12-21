@@ -4,8 +4,6 @@
 !embed.go
 !cmd/
 !internal/
-!assistant/
-assistant/*
-!assistant/locales/
+!locales/
 !LICENSE
 !NOTICE
