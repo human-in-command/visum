@@ -1,7 +1,7 @@
 // The native local agenda writes (ported from `cmd_decision`, `cmd_bloc_lier` and `cmd_bloc_proposer_retrait` of
 // `assistant/services_agenda.py`): `agenda decision`, `agenda block link` and `agenda block propose-removal`. An event
 // that must be read again at its account (absent, or outside the collection window and stale) is read by the
-// connector: when that connector is not Go's, the whole command line is handed to Python before anything is written.
+// connector, before anything is written.
 package main
 
 import (

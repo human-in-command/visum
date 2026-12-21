@@ -2,8 +2,7 @@
 // `trouver_evenement`, `_agendas`, `_compte_demande` and the `--read-source` branch of
 // `cmd_lister` of `assistant/services_agenda.py`, issue #485): one event and its day reread
 // read-only at the account of the event, or a whole window reread before the listing. A source
-// of a system the Go registry does not open hands the whole line to Python before
-// any write, as `attachment` does.
+// that reads no calendar is refused, or the local row of the event is used and said possibly stale.
 
 package main
 
@@ -23,8 +22,7 @@ import (
 )
 
 // agendaSource is the system and the account a source read goes through (`source` of the
-// reference, without the team-channel choice): Native false says Go does not open that connector
-// and the whole line goes to Python.
+// reference, without the team-channel choice): Native false says that system opens no account that reads a calendar.
 type agendaSource struct {
 	System  string
 	Account *core.Compte
@@ -37,7 +35,7 @@ func agendaSourceAccountOf(ctx context.Context, native nativeRead, system, slug,
 ) (agendaSource, error) {
 	spaces, err := core.ReadSpaces(native.conf)
 	if err != nil {
-		return agendaSource{System: system, Native: false}, nil //nolint:nilerr // a configuration Go cannot read is Python's to report
+		return agendaSource{System: system}, &core.AppError{Code: "config_invalide", Reason: err.Error()} //nolint:misspell // internal error code
 	}
 	if system == "" {
 		system = activeSystemOf(native.conf)
@@ -123,7 +121,8 @@ func agendaRereadEventAtSource(ctx context.Context, native nativeRead, v *leafVa
 		return nil, failUsage(native, internal, err.Error(), wantJSON, stdout, stderr), true
 	}
 	if !source.Native {
-		return nil, handToPython(native, v, stdout, stderr), true
+		return agendaSourceUnreadable(ctx, native, internal, source.System,
+			"lire_evenement", ligne, wantJSON, stdout, stderr) //nolint:misspell // catalogue key
 	}
 	conn, err := openNamedConnector(native, source.System, source.Account)
 	if err != nil {
@@ -158,6 +157,29 @@ func agendaRereadEventAtSource(ctx context.Context, native nativeRead, v *leafVa
 	}
 	return []string{native.rt.tr.T("msg.services_agenda.event_read_on_demand", //nolint:misspell // internal message key
 		core.IntParam("n", int64(n)))}, 0, false
+}
+
+// agendaSourceUnreadable answers a read at the source of a system that reads no calendar: the refusal of a system no
+// connector answers to, or else the ability it lacks. With a local row the event is used and said possibly stale.
+func agendaSourceUnreadable(ctx context.Context, native nativeRead, internal, system, ability string,
+	ligne *core.AgendaEvent, wantJSON bool, stdout, stderr io.Writer) ([]string, int, bool) {
+	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
+	if err != nil {
+		return nil, failUsage(native, internal, err.Error(), wantJSON, stdout, stderr), true
+	}
+	if system == "" {
+		system = activeSystemOf(native.conf)
+	}
+	if err := unusableConnector(native, system, trial == "1"); err != nil {
+		return nil, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
+	}
+	missing := core.CalendarCapabilityMissing(system, ability, native.rt.tr)
+	if ligne == nil {
+		return nil, writeAppFailure(native, internal, missing, wantJSON, stdout, stderr), true
+	}
+	warning := native.rt.tr.T("msg.services_agenda.stale_row_used", //nolint:misspell // internal message key and param name
+		core.StringParam("detail", missing.Error()))
+	return []string{warning}, 0, false
 }
 
 // agendaRereadFailure is a failed on-demand reread: the whole call fails when no local row stands,
@@ -207,7 +229,8 @@ func agendaReadSourceWindow(ctx context.Context, native nativeRead, v *leafValue
 		return nil, code, true
 	}
 	if !source.Native {
-		return nil, handToPython(native, v, stdout, stderr), true
+		return agendaSourceUnreadable(ctx, native, internal, source.System,
+			"lire_agenda", nil, wantJSON, stdout, stderr) //nolint:misspell // catalogue key
 	}
 	conn, err := openNamedConnector(native, source.System, source.Account)
 	if err != nil {
