@@ -1,0 +1,485 @@
+// The native `react` (ported from the guard half of `cmd_reagir` of `assistant/services_reaction.py`): every check
+// that comes before the call to the source — the reaction itself, the matrix mode, the owner's word or the mandate, the
+// kill switch, the members read again at the source, the pre-flight of the reaction, the discussion that moved, the
+// earlier reaction of uncertain outcome — and `--dry-run`, which writes nothing. A reaction that passes every guard is
+// Python's whole, handed over before any reservation: the write itself is not ported yet. A source Go cannot answer
+// for, or a step of the approval gate that must not write (a bridge reference), is Python's before anything is read.
+
+//nolint:misspell // the internal command and dest names are French, byte for byte
+package main
+
+import (
+	"context"
+	"errors"
+	"io"
+	"slices"
+	"strings"
+
+	"github.com/human-in-command/visum/internal/connectors"
+	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/store"
+)
+
+// reactDecl is the native `react --message N --reaction R [--remove] [--approval ...] [--preflight PF-N] [--dry-run]`.
+func reactDecl() verbDecl {
+	return verbDecl{
+		internal: "reagir", //nolint:misspell // internal command name, shared with Python
+		decl: commandDecl{
+			options: []optDecl{
+				{flag: "--message", dest: "message", kind: optInt, required: true}, //nolint:misspell // internal dest name
+				{flag: "--reaction", dest: "reaction", kind: optText, required: true},
+				{flag: "--remove", dest: "retirer", kind: optFlag},      //nolint:misspell // internal dest name
+				{flag: "--approval", dest: "parole", kind: optText},     //nolint:misspell // internal dest name
+				{flag: "--preflight", dest: "preflight", kind: optText}, //nolint:misspell // internal dest name
+				{flag: "--dry-run", dest: "simuler", kind: optFlag},     //nolint:misspell // internal dest name
+			},
+		},
+		native: reactVerb,
+	}
+}
+
+// reactRun is one native `react`.
+type reactRun struct {
+	native   nativeRead
+	v        *leafValues
+	internal string
+	wantJSON bool
+	stdout   io.Writer
+	stderr   io.Writer
+	warnings []string
+
+	channel     map[string]any // the conversation of the message, kept for the summary
+	seenMembers []string       // who was read again at the source, for the member seal of the pre-flight check
+}
+
+func (r *reactRun) fail(err error) int {
+	return writeAppFailure(r.native, r.internal, err, r.wantJSON, r.stdout, r.stderr)
+}
+
+func (r *reactRun) failStore(err error) int {
+	return failUsage(r.native, r.internal, err.Error(), r.wantJSON, r.stdout, r.stderr)
+}
+
+// reactVerb answers `react`: Python's whole when Go does not answer for the active source, the guards and the dry-run
+// otherwise.
+func reactVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	ctx := context.Background()
+	activeSystem, known, err := resolveReactionSource(ctx, native)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	if !known {
+		return handToPython(native, v, stdout, stderr)
+	}
+	conn, err := openNamedConnector(native, activeSystem, nil)
+	if err != nil {
+		return handToPython(native, v, stdout, stderr)
+	}
+	run := &reactRun{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr}
+	return run.execute(ctx, conn, activeSystem)
+}
+
+// reactFacts is what the guards of one reaction weigh, once read.
+type reactFacts struct {
+	reaction         string
+	remove           bool
+	message, channel map[string]any
+	mode             core.SendMode
+	mandate          *core.MandateEvidence
+	target           string
+	groupNoGuard     bool
+	preflight        *store.ReactPreflight
+	seen             []string
+	expected         []string
+}
+
+// load reads what the guards weigh, in Python's order, until the owner's word. done says the answer is written.
+func (r *reactRun) load(ctx context.Context, conn core.ConnectorRead) (reactFacts, int, bool) {
+	tr := r.native.rt.tr
+	rn, err := connectors.Ability[core.ConnectorReactionNames](conn, "valider_reaction", tr)
+	if err != nil {
+		return reactFacts{}, r.fail(err), true
+	}
+	reaction, err := rn.NormalizeReaction(core.SealedText(r.v.text("reaction")))
+	if err != nil {
+		return reactFacts{}, r.fail(core.ReactionTextError(err, tr)), true
+	}
+	messageID, _ := r.v.intValue("message")
+	message, channel, err := r.native.db.ProposeMessage(ctx, messageID)
+	if err != nil {
+		if errors.Is(err, store.ErrMessageNotFound) {
+			reason := tr.T("msg.services_envoi.message_not_found", core.IntParam("id", messageID))
+			return reactFacts{}, failCode(r.native, r.internal, "message_introuvable", reason, //nolint:misspell // internal error code
+				r.wantJSON, r.stdout, r.stderr), true
+		}
+		return reactFacts{}, r.failStore(err), true
+	}
+	mode, err := r.native.db.ReactModeFor(ctx, message, channel, defaultMarkOf(r.native), nowISO(r.native), tr)
+	if err != nil {
+		return reactFacts{}, r.failStore(err), true
+	}
+	mandate, err := r.native.db.ReactMandateEvidence(ctx, mode.MandateID)
+	if err != nil {
+		return reactFacts{}, r.failStore(err), true
+	}
+	r.channel = channel
+	expected, err := r.native.db.ReactMemberGuard(ctx, mustIntRow(channel, "id"))
+	if err != nil {
+		return reactFacts{}, r.failStore(err), true
+	}
+	if slices.ContainsFunc(expected, nonAddress) {
+		return reactFacts{}, handToPython(r.native, r.v, r.stdout, r.stderr), true // a guard by name is not ported
+	}
+	channelType := rowStringOf(channel, "type")
+	target := core.ReactionTargetKind(channelType, len(expected) > 0)
+	groupWithoutGuard := channelType == core.ChannelTypeGroupChat && len(expected) == 0
+	preflight, err := r.loadPreflight(ctx, groupWithoutGuard)
+	if err != nil {
+		return reactFacts{}, r.failStore(err), true
+	}
+	confirmed := []string{}
+	if groupWithoutGuard && preflight != nil {
+		confirmed = preflight.Sealed.Members
+	}
+	seen, expectedMembers, delegate := r.reactMembers(ctx, conn, channel, target, expected, confirmed)
+	if delegate {
+		return reactFacts{}, handToPython(r.native, r.v, r.stdout, r.stderr), true
+	}
+	r.seenMembers = seen
+	return reactFacts{reaction: reaction, remove: r.v.flag("retirer"), message: message, channel: channel,
+		mode: mode, mandate: mandate, target: target, groupNoGuard: groupWithoutGuard, preflight: preflight,
+		seen: seen, expected: expectedMembers}, 0, false
+}
+
+// execute walks the guards in Python's order, then answers the dry-run, the refusals, or the hand-over to Python.
+func (r *reactRun) execute(ctx context.Context, conn core.ConnectorRead, activeSystem string) int {
+	tr := r.native.rt.tr
+	facts, code, done := r.load(ctx, conn)
+	if done {
+		return code
+	}
+	message, channel, mode, mandate := facts.message, facts.channel, facts.mode, facts.mandate
+	reaction, remove, target := facts.reaction, facts.remove, facts.target
+	seen, expectedMembers := facts.seen, facts.expected
+	channelType := rowStringOf(channel, "type")
+	approval, approvalRefusal, code, done := r.reactApprovalGate()
+	if done {
+		return code
+	}
+	var approvalEvidence core.ApprovalEvidence
+	if approval != nil {
+		approvalEvidence = *approval
+	}
+	refusals := []core.Refusal{}
+	if approvalRefusal != nil {
+		refusals = append(refusals, *approvalRefusal)
+	}
+	suspended, err := r.autoSuspended(ctx)
+	if err != nil {
+		return r.failStore(err)
+	}
+	now := nowISO(r.native)
+	refusals = append(refusals, core.EvaluateReaction(core.ActionRequest{
+		Mode: mode, AutoSuspended: suspended, Approval: approvalEvidence, Mandate: mandate,
+		VerifyMode: verifyModeOf(r.native), Now: now, TargetKind: target,
+		Members: core.MemberEvidence{OneToOne: channelType == core.ChannelTypeChat1a1 || channelType == core.ChannelNotes,
+			Reread: seen != nil, Seen: seen, ConfirmedAtPreflight: facts.groupNoGuard,
+			ExpectedKnown: expectedMembers != nil, Expected: expectedMembers},
+	}, tr)...)
+	refusals = append(refusals, core.LocalReactionRefusals(core.ReactionChannel{
+		ChannelSystem: rowStringOf(channel, "systeme"), ActiveSystem: activeSystem, ChannelType: channelType,
+		MessageRef: rowStringOf(message, "ref_message")}, tr)...)
+	seal := core.SealText(core.SealedReactionText(reaction, remove))
+	if r.v.text("preflight") != "" || !r.v.flag("simuler") {
+		mandateForCommitment := mode.CommitmentMandateID
+		if mandateForCommitment == nil {
+			mandateForCommitment = mode.MandateID
+		}
+		covers, err := r.native.db.ActiveCommitmentMandate(ctx, mandateForCommitment)
+		if err != nil {
+			return r.failStore(err)
+		}
+		preflightRefusals, err := r.verifyPreflight(ctx, facts.preflight, message, channel, seal, covers, now)
+		if err != nil {
+			return r.failStore(err)
+		}
+		refusals = append(refusals, preflightRefusals...)
+	}
+	voieAuto := mode.Send == core.SendAuto && !suspended && approval == nil
+	moved := []core.ShownMessage{}
+	if facts.preflight != nil && core.PreflightStateAt(facts.preflight.Facts.State, facts.preflight.Facts.ExpiresAt, now) ==
+		core.PreflightStateConfirmed {
+		var movedRefusals []core.Refusal
+		moved, movedRefusals, err = r.checkMoved(ctx, conn, facts.preflight.Facts, channel, message, r.v.flag("simuler"), voieAuto)
+		if err != nil {
+			return r.failStore(err)
+		}
+		refusals = append(refusals, movedRefusals...)
+	}
+	if sendID, err := r.native.db.ReactUncertainSend(ctx, mustIntRow(message, "id")); err != nil {
+		return r.failStore(err)
+	} else if sendID != nil {
+		refusals = append(refusals, core.UncertainReactionRefusal(*sendID, tr))
+	}
+	return r.answer(reaction, remove, mode, refusals, moved, voieAuto)
+}
+
+// answer shows the dry-run summary, the refusals of a real reaction, or hands a clean real reaction to Python.
+func (r *reactRun) answer(reaction string, remove bool, mode core.SendMode, refusals []core.Refusal,
+	moved []core.ShownMessage, voieAuto bool) int {
+	tr := r.native.rt.tr
+	if !r.v.flag("simuler") {
+		if len(refusals) > 0 {
+			return r.fail(core.NewRefusals(refusals...))
+		}
+		return handToPython(r.native, r.v, r.stdout, r.stderr) // the write itself is Python's, before any reservation
+	}
+	explanation := make([]core.Value, len(mode.Explanation))
+	for i, line := range mode.Explanation {
+		explanation[i] = core.StringValue(line)
+	}
+	refus := make([]core.Value, len(refusals))
+	for i, refusal := range refusals {
+		refus[i] = reactRefusalValue(refusal)
+	}
+	fields := []core.Field{
+		fld("autorise", core.BoolValue(len(refusals) == 0)), //nolint:misspell // internal key, translated at the boundary
+		fld("simule", core.BoolValue(true)),                 //nolint:misspell // internal key, translated at the boundary
+		fld("mode", core.StringValue(mode.Send)),
+		fld("voie", core.StringValue(map[bool]string{true: "auto", false: "valide"}[voieAuto])), //nolint:misspell // internal key, translated at the boundary
+		fld("reaction", core.StringValue(reaction)),
+		fld("retirer", core.BoolValue(remove)),                   //nolint:misspell // internal key, translated at the boundary
+		fld("refus", core.ListValue(refus)),                      //nolint:misspell // internal key, translated at the boundary
+		fld("explication_mode", core.ListValue(explanation)),     //nolint:misspell // internal key, translated at the boundary
+		fld("canal", core.StringValue(r.channelLabel())),         //nolint:misspell // internal key, translated at the boundary
+		fld("preflight", core.StringValue(r.preflightLabel(tr))), //nolint:misspell // internal key, translated at the boundary
+	}
+	if len(moved) > 0 {
+		fields = append(fields, fld("discussion_a_bouge", reactMovedValue(moved))) //nolint:misspell // internal key, translated at the boundary
+	}
+	return succeed(r.native, r.internal, objectOf(fields...), r.warnings, r.wantJSON, r.stdout, r.stderr)
+}
+
+// reactMembers reads who is in the conversation and who is meant to be (`membres_du_chat`): the members read again at
+// the source, the expected ones the guard or a confirmed pre-flight names, and the owner's own mail among the expected.
+// delegate says a step Python alone weighs.
+func (r *reactRun) reactMembers(ctx context.Context, conn core.ConnectorRead, channel map[string]any, target string,
+	guardExpected, confirmed []string) (seen, expected []string, delegate bool) {
+	tr := r.native.rt.tr
+	oneToOne := rowStringOf(channel, "type") == core.ChannelTypeChat1a1 || rowStringOf(channel, "type") == core.ChannelNotes
+	if rowStringOf(channel, "type") == core.ChannelTypeGroupChat && len(guardExpected) == 0 {
+		expected = membersOrNil(confirmed) // a group without a guard expects the members its pre-flight confirmed
+	} else {
+		expected = guardExpected
+	}
+	if target != core.TargetGroup && (target != core.TargetChat || !oneToOne) {
+		return nil, expected, false
+	}
+	owner, err := conn.Owner(ctx)
+	mail := ""
+	if err == nil {
+		mail = owner.Mail
+	}
+	if rowStringOf(channel, "type") == core.ChannelNotes && notesRef(rowStringOf(channel, "ref_externe")) && mail != "" {
+		// the notes chat is alone by construction: the exact identifier stands for its members
+		return []string{mail}, expected, false
+	}
+	read, err := conn.ChatMembers(ctx, refOf(channel))
+	if err != nil {
+		var external *core.ConnectorError
+		if !errors.As(err, &external) {
+			return nil, nil, true // a failure Go cannot name is Python's to report
+		}
+		r.warnings = append(r.warnings, tr.T("msg.services_envoi.chat_members_not_reread",
+			core.StringParam("erreur", external.Error())))
+		return nil, expected, false
+	}
+	seen = core.MemberLabels(read)
+	if expected != nil && mail != "" && !slices.Contains(expected, mail) {
+		expected = append(slices.Clone(expected), mail)
+	}
+	return seen, expected, false
+}
+
+// reactApprovalGate runs the owner's approval gate without writing anything (the dry-run half of `exiger_ligne`): a
+// declared approval is weighed as given, one of the notes chat is checked in the database. A bridge reference is
+// Python's: its verification reads the control bridge.
+func (r *reactRun) reactApprovalGate() (*core.ApprovalEvidence, *core.Refusal, int, bool) {
+	if !r.v.has("parole") {
+		return nil, nil, 0, false
+	}
+	tr := r.native.rt.tr
+	plan, err := core.PlanApproval(r.native.conf.Opt("approval", "verify"), r.native.conf.Opt("notification", "mode"),
+		textOptPtr(r.v, "parole"), tr)
+	if err != nil {
+		return nil, nil, r.fail(err), true
+	}
+	switch plan.Step { //nolint:exhaustive // the default hands the bridge step to Python
+	case core.ApprovalDeclare:
+		if strings.TrimSpace(plan.Text) == "" {
+			return nil, &core.Refusal{Code: core.CodeApprovalMissing,
+				Reason: tr.T("refus.parole.absente_declaree"), Rule: tr.T("regle.parole_titulaire")}, 0, false
+		}
+		declared := core.ApprovalEvidence{Present: true, CheckStatus: core.ApprovalStatusUnverified,
+			Source: core.ApprovalSourceDeclared}
+		return &declared, nil, 0, false
+	case core.ApprovalCheckNotes:
+		evidence, err := r.native.db.ReactNotesApproval(context.Background(), plan.NotesID, tr)
+		if err != nil {
+			return nil, nil, r.fail(err), true
+		}
+		return &evidence, nil, 0, false
+	default:
+		return nil, nil, handToPython(r.native, r.v, r.stdout, r.stderr), true
+	}
+}
+
+// loadPreflight reads the pre-flight the reaction names, once (`charger`): a group without a guard reads its confirmed
+// members from it, and its use is checked against the same row.
+func (r *reactRun) loadPreflight(ctx context.Context, needed bool) (*store.ReactPreflight, error) {
+	if !needed && r.v.text("preflight") == "" && r.v.flag("simuler") {
+		return nil, nil
+	}
+	preflight, found, err := r.native.db.ReactPreflightOf(ctx, r.v.text("preflight"))
+	if err != nil || !found {
+		return nil, err
+	}
+	return &preflight, nil
+}
+
+// verifyPreflight checks the pre-flight of the reaction against what leaves (`verifier`).
+func (r *reactRun) verifyPreflight(ctx context.Context, preflight *store.ReactPreflight, message, channel map[string]any,
+	seal string, commitmentMandate bool, now string) ([]core.Refusal, error) {
+	tr := r.native.rt.tr
+	if preflight == nil {
+		return []core.Refusal{{Code: core.CodePreflightMissing, Reason: tr.M("preflight.absent"), Rule: "pre-flight"}}, nil
+	}
+	recipientIDs, err := r.native.db.ReactInterlocutorIDs(ctx, message, channel)
+	if err != nil {
+		return nil, err
+	}
+	ownerIDs, err := r.native.db.ReactOwnerIDs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	memberSeal := ""
+	if r.seenMembers != nil {
+		memberSeal = core.SealMembers(r.seenMembers)
+	}
+	messageID := mustIntRow(message, "id")
+	return core.EvaluatePreflightUse(&preflight.Sealed, core.PreflightUse{
+		Action: core.PreflightActionReaction, ChannelID: mustIntRow(channel, "id"),
+		MessageID: &messageID, TextSeal: seal, RecipientIDs: recipientIDs, OwnerIDs: ownerIDs,
+		MemberSeal: memberSeal, CommitmentMandate: commitmentMandate, Now: now}, tr), nil
+}
+
+// checkMoved rereads the discussion since the pre-flight was opened (`controle_bouge`): the messages that arrived are
+// shown, and a real reaction is refused until the pre-flight is confirmed again; a dry-run reports and asks nothing.
+func (r *reactRun) checkMoved(ctx context.Context, conn core.ConnectorRead, facts store.PreflightFacts,
+	channel, message map[string]any, simulated, voieAuto bool) ([]core.ShownMessage, []core.Refusal, error) {
+	tr := r.native.rt.tr
+	split, state := core.RereadSplit{}, core.RereadNotNeeded
+	ctype := rowStringOf(channel, "type")
+	if ctype == core.ChannelTypeChat1a1 || ctype == core.ChannelTypeGroupChat {
+		since, err := core.RereadSince(facts.CreatedAt)
+		if err != nil {
+			return nil, nil, err
+		}
+		request := store.RereadRequest{Ref: refOf(channel), Since: since, OpenedAt: facts.CreatedAt,
+			Seen: store.ParseShownRefs(facts.SeenMessages)}
+		read, readErr := store.ReadChatSource(ctx, conn, request)
+		if readErr != nil {
+			r.warnings = append(r.warnings, tr.T("msg.services_preflight.reread_failed",
+				core.StringParam("erreur", rereadFailureText(readErr))))
+			state = core.RereadFailed
+		} else {
+			var splitErr error
+			if split, splitErr = r.native.db.SplitRereadMessages(ctx, read, request); splitErr != nil {
+				return nil, nil, splitErr
+			}
+			if voieAuto {
+				split.Owner = core.OwnerMessagesSince(read, rowStringOf(message, "recu_le"), nil)
+			}
+		}
+	}
+	local, localActive, err := r.localActivity(ctx, facts, channel, refsOf(append(slices.Clone(split.New), split.Owner...)))
+	if err != nil {
+		return nil, nil, err
+	}
+	newMessages := append(slices.Clone(split.New), local...)
+	storedMode, _ := core.ParsePreflightMode(facts.Mode)
+	outcome := core.EvaluateMoved(core.MovedCheck{Reread: state, Automatic: voieAuto,
+		AutoMode:      storedMode.Send == core.SendAuto,
+		Simulated:     simulated,
+		ToReconfirm:   facts.ToReconfirm,
+		Unchecked:     state == core.RereadNotNeeded && !localActive,
+		NewMessages:   newMessages,
+		OwnerMessages: split.Owner,
+		OwnerReplies:  ownerReplies(split, voieAuto),
+	}, r.native.rt.loc, tr)
+	if outcome.Decision == core.MovedShow && !simulated {
+		noted := make([]string, 0, len(newMessages))
+		for _, m := range newMessages {
+			if m.Ref != "" {
+				noted = append(noted, m.Ref)
+			}
+		}
+		if err := r.native.db.NoteShown(ctx, facts.ID, store.ParseShownRefs(facts.SeenMessages), noted,
+			nowISO(r.native)); err != nil {
+			return nil, nil, err
+		}
+	}
+	return outcome.Shown, outcome.Refusals, nil
+}
+
+// localActivity reads the local database again (the local reading of `controle_bouge`), with the freshness of the
+// collection. localActive says whether anything local could be checked.
+func (r *reactRun) localActivity(ctx context.Context, facts store.PreflightFacts, channel map[string]any,
+	shown []string) ([]core.RereadMessage, bool, error) {
+	if slices.Contains(core.ActivityExcludedChannelTypes, rowStringOf(channel, "type")) {
+		return nil, false, nil
+	}
+	tr := r.native.rt.tr
+	passes, err := r.native.db.CollectionPasses(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	if report := core.EvaluateCollectionFreshness(passes, nowISO(r.native), r.native.rt.loc,
+		freshnessThreshold(r.native.conf), tr); report != nil {
+		r.warnings = append(r.warnings, report.Warning)
+	}
+	targets, err := r.native.db.PreflightActivityTargets(ctx, facts)
+	if err != nil {
+		return nil, false, err
+	}
+	found, err := r.native.db.LocalActivity(ctx, store.LocalActivityRequest{
+		Channel: store.PreflightChannel{ID: mustIntRow(channel, "id"), Type: rowStringOf(channel, "type"),
+			Ref: refOf(channel)}, Targets: targets, OpenedAt: facts.CreatedAt,
+		Seen: append(store.ParseShownRefs(facts.SeenMessages), shown...), Translator: tr})
+	if err != nil {
+		return nil, false, err
+	}
+	return core.RereadFromActivity(found, tr.Prog), true, nil
+}
+
+// autoSuspended reads the kill switch (`auto_suspendu`).
+func (r *reactRun) autoSuspended(ctx context.Context) (bool, error) {
+	value, _, err := r.native.db.Setting(ctx, "auto_suspendu") //nolint:misspell // setting name shared with Python
+	return value == "1", err
+}
+
+// channelLabel is the conversation as the summary names it: its title, else its external reference.
+func (r *reactRun) channelLabel() string {
+	if title := rowStringOf(r.channel, "titre"); title != "" {
+		return title
+	}
+	return refOf(r.channel)
+}
+
+// preflightLabel is the pre-flight the summary names, or the sentence that says a real reaction needs one.
+func (r *reactRun) preflightLabel(tr *core.Translator) string {
+	if reference := r.v.text("preflight"); reference != "" {
+		return reference
+	}
+	return tr.M("msg.services_reaction.preflight_absent")
+}

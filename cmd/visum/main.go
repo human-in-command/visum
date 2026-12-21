@@ -50,8 +50,8 @@ the governance reads (approval list, mode show/matrix, mandate list/suggestions,
 show, preflight list/show, proposal list/show, register show/summary, candidates, delivery
 uncertain, report deliveries --reading), the message/context/channel/exchanges reads, the message
 confirm and sender writes, the attachment list and read writes, the reading seen write, search,
-the local agenda reads, the brief views (--today, --meeting) and the routing/repo reads natively,
-and hands every other command to the Python implementation.
+the local agenda reads, the brief views (--today, --meeting), the routing/repo reads and the react guards and dry-run
+natively, and hands every other command to the Python implementation.
 `
 
 // envelope is the JSON answer of a failed call that ran no command. The field order is the one the Python
@@ -243,6 +243,8 @@ func runArgs(argv []string, prog0 string, stdout, stderr io.Writer) int {
 			return runProposal(argv, r, prog0, stdout, stderr)
 		case "propose":
 			return runBare(argv, r, prog0, stdout, stderr, proposeDecl())
+		case "react":
+			return runBare(argv, r, prog0, stdout, stderr, reactDecl())
 		case "register":
 			return runRegister(argv, r, prog0, stdout, stderr)
 		case "candidates":

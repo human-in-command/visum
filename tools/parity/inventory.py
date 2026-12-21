@@ -70,6 +70,9 @@ DELEGATED_COMMANDS = {
     ("mail", "forward"),
     # proposal: drop is a write
     ("proposal", "drop"),
+    # react: the guards and --dry-run are native Go on the trial database (#474 PR 1); the write itself, and every
+    # source Go cannot answer for, stay with Python
+    ("react",),
     # style: all verbs are native Go (#401, #445, #446)
     # repo: complete and qualify are native Go (#451)
 }
@@ -77,7 +80,9 @@ DELEGATED_COMMANDS = {
 # Delegated commands ported piece by piece: Go serves some of their cases and hands the others to
 # Python. They stay in ``DELEGATED_COMMANDS`` until the last case is native, yet their native cases
 # already have enabled scenarios. Both entries go together.
-PARTLY_NATIVE_COMMANDS = set()
+PARTLY_NATIVE_COMMANDS = {
+    ("react",),  # native Go guards and dry-run on trial (#474 PR 1); the real write is still Python's
+}
 
 
 def is_command_delegated(mots, native_objects):
