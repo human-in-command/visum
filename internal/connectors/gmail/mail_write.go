@@ -94,6 +94,10 @@ func (c *Connector) WriteMail(
 	if err != nil {
 		return core.MailReceipt{}, err
 	}
+	if forbidden := core.ForbiddenRecipients(recipients, mail.Forbidden); len(forbidden) > 0 {
+		return core.MailReceipt{}, &core.ConnectorError{Code: core.CodeExternal, Reason: tr.T(
+			"msg.gmail_connecteur.blacklisted_recipient", core.StringParam("addresses", strings.Join(forbidden, ", ")))}
+	}
 	mail.Recipients = recipients
 	switch mail.Operation {
 	case core.MailCreate:
@@ -214,11 +218,11 @@ func (c *Connector) forwardMail(ctx context.Context, mail core.MailWrite) (core.
 		actual[i] = core.MailFile{Name: f.Name, Size: int64(len(f.Content))}
 	}
 	if gaps := core.CompareDraftAttachments(announced, actual, tr); len(gaps) > 0 {
-		return core.MailReceipt{}, &core.ConnectorError{
+		return core.MailReceipt{}, core.AttachmentsMismatch(&core.ConnectorError{
 			Code:   core.CodeExternal,
 			Gaps:   gaps,
 			Reason: tr.T("msg.gmail_connecteur.original_attachments_differ"),
-		}
+		})
 	}
 	origSubject := strings.TrimSpace(wire.DecodeHeader(headerMap(raw.Payload)["subject"]))
 	subject := core.FinalMailSubject(core.MailForward, mail.Subject, origSubject)
@@ -412,12 +416,14 @@ func (c *Connector) verifyDraft(ctx context.Context, draftID string, spec draftS
 	actualRecipients := core.MailRecipients{To: parsed.To, Cc: parsed.Cc, Bcc: parsed.Bcc}
 	if recGaps := core.CompareMailRecipients(spec.recipients, actualRecipients); len(recGaps) > 0 {
 		detail := core.DescribeRecipientGap(spec.recipients, actualRecipients, tr)
-		return core.MailContent{}, c.abandonDraft(ctx, draftID, &core.ConnectorError{Code: core.CodeExternal}, []string{detail},
+		abandoned := c.abandonDraft(ctx, draftID, &core.ConnectorError{Code: core.CodeExternal}, []string{detail},
 			tr.T("msg.gmail_connecteur.draft_recipients_differ", core.StringParam("detail", detail)))
+		return core.MailContent{}, core.RecipientsMismatch(abandoned, spec.recipients, actualRecipients)
 	}
 	if gaps := draftFileGaps(spec.files, parsed, tr); len(gaps) > 0 {
-		return core.MailContent{}, c.abandonDraft(ctx, draftID, &core.ConnectorError{Code: core.CodeExternal}, gaps,
-			tr.T("msg.gmail_connecteur.draft_attachments_differ", core.StringParam("detail", strings.Join(gaps, tr.ListSeparator()))))
+		return core.MailContent{}, core.AttachmentsMismatch(c.abandonDraft(ctx, draftID,
+			&core.ConnectorError{Code: core.CodeExternal}, gaps, tr.T("msg.gmail_connecteur.draft_attachments_differ",
+				core.StringParam("detail", strings.Join(gaps, tr.ListSeparator())))))
 	}
 	if strings.Join(strings.Fields(parsed.Subject), " ") != strings.Join(strings.Fields(spec.subject), " ") {
 		return core.MailContent{}, c.abandonDraft(ctx, draftID, &core.ConnectorError{Code: core.CodeExternal}, nil,

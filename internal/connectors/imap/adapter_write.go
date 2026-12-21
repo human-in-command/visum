@@ -61,6 +61,10 @@ func (a *Adapter) WriteMail(ctx context.Context, authorization core.WriteAuthori
 	if err != nil {
 		return core.MailReceipt{}, err
 	}
+	if forbidden := core.ForbiddenRecipients(recipients, mail.Forbidden); len(forbidden) > 0 {
+		return core.MailReceipt{}, &core.ConnectorError{Code: core.CodeExternal, Reason: a.tr.T(
+			"msg.connecteurs.blacklisted_recipient", core.StringParam("addresses", strings.Join(forbidden, ", ")))}
+	}
 	mail.Recipients = recipients
 
 	switch mail.Operation {
@@ -125,10 +129,11 @@ func (a *Adapter) forwardMail(ctx context.Context, mail core.MailWrite) (core.Ma
 		carried[i] = core.OutgoingFile{Name: f.Name, Type: f.Type, Content: payload}
 	}
 	if gaps := core.CompareDraftAttachments(announced, actual, a.tr); len(gaps) > 0 {
-		return core.MailReceipt{}, &core.ConnectorError{
+		return core.MailReceipt{}, core.AttachmentsMismatch(&core.ConnectorError{
 			Code:   core.CodeExternal,
+			Gaps:   gaps,
 			Reason: a.tr.T("msg.imap_connecteur.original_attachments_differ"), //nolint:misspell // catalogue key shared with Python
-		}
+		})
 	}
 	subject := core.FinalMailSubject(core.MailForward, mail.Subject, orig.Subject)
 	bodyHTML := mail.HTMLBody + ForwardCitationHTML(orig)
@@ -241,18 +246,19 @@ func (a *Adapter) verifyMIMEBytes(
 	}
 	actualRecipients := core.MailRecipients{To: parsed.To, Cc: parsed.Cc, Bcc: parsed.Bcc}
 	if gaps := core.CompareMailRecipients(expectedRecipients, actualRecipients); len(gaps) > 0 {
-		return ParsedMIME{}, &core.ConnectorError{
+		return ParsedMIME{}, core.RecipientsMismatch(&core.ConnectorError{
 			Code: core.CodeExternal,
 			Reason: a.tr.T("msg.imap_connecteur.recipients_differ", //nolint:misspell // catalogue key shared with Python
 				core.StringParam("gaps", core.DescribeRecipientGap(expectedRecipients, actualRecipients, a.tr))),
-		}
+		}, expectedRecipients, actualRecipients)
 	}
 	if fileGaps := core.CompareDraftAttachments(expectedFiles, parsed.Files, a.tr); len(fileGaps) > 0 {
-		return ParsedMIME{}, &core.ConnectorError{
+		return ParsedMIME{}, core.AttachmentsMismatch(&core.ConnectorError{
 			Code: core.CodeExternal,
+			Gaps: fileGaps,
 			Reason: a.tr.T("msg.imap_connecteur.attachments_differ", //nolint:misspell // catalogue key shared with Python
 				core.StringParam("gaps", strings.Join(fileGaps, a.tr.ListSeparator()))),
-		}
+		})
 	}
 	if checkSubject && strings.Join(strings.Fields(parsed.Subject), " ") != strings.Join(strings.Fields(subject), " ") {
 		return ParsedMIME{}, &core.ConnectorError{

@@ -175,6 +175,15 @@ func BlocklistRefusals(recipients MailRecipients, patterns []string, tr *Transla
 	return refusals
 }
 
+// ForbiddenRecipients is the addresses the blocklist names: the check a write port makes again.
+func ForbiddenRecipients(recipients MailRecipients, patterns []string) []string {
+	out := []string{}
+	for _, hit := range BlocklistHits(recipients, writeBlocklist(patterns)) {
+		out = append(out, hit.Address)
+	}
+	return out
+}
+
 // RecipientGap is what differs in one role between two lists of recipients.
 type RecipientGap struct {
 	Role    string

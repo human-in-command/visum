@@ -303,6 +303,55 @@ func connectorDraftOnlyMessage(ctx context.Context, conn core.ConnectorRead, pro
 	return tr.M("msg.imap_connecteur.draft_mode"), nil
 }
 
+// mailBlocklist is the owner's `[mail]` list of addresses never to write to.
+func mailBlocklist(conf *core.INIFile) []string {
+	if conf == nil {
+		return nil
+	}
+	if raw := conf.Opt("mail", "jamais_ecrire"); raw != "" { //nolint:misspell // INI key shared with Python
+		return []string{raw}
+	}
+	return nil
+}
+
+// checkMailApproval runs the gate on `--approval` (`exiger_ligne`): a real write records the approval as it is
+// checked, whatever the other guardrails answer; a dry run records nothing.
+func (r *mailWriteRun) checkMailApproval(ctx context.Context, reference string, propID, ownerThread *int64,
+	dryRun bool) (core.ApprovalEvidence, *core.MailApproval, []core.Refusal, error) {
+	if !dryRun {
+		id, err := recordMailApproval(ctx, r.native, reference)
+		var refused *core.RefusalsError
+		if errors.As(err, &refused) {
+			return core.ApprovalEvidence{}, nil, refused.Refusals, nil
+		}
+		if err != nil {
+			return core.ApprovalEvidence{}, nil, nil, err
+		}
+		r.approvalID = &id
+	}
+	return checkMailApprovalReadOnly(ctx, r.native, reference, propID, ownerThread)
+}
+
+// recordMailApproval verifies and stores the approval a reference names, and answers its id.
+func recordMailApproval(ctx context.Context, native nativeRead, reference string) (int64, error) {
+	plan, err := core.PlanApproval(native.conf.Opt("approval", "verify"), native.conf.Opt("notification", "mode"),
+		&reference, native.rt.tr)
+	if err != nil {
+		return 0, err
+	}
+	switch plan.Step {
+	case core.ApprovalDeclare:
+		return native.db.DeclareApproval(ctx, plan.Text)
+	case core.ApprovalCheckNotes:
+		return native.db.CheckNotesApproval(ctx, plan.NotesID, nowISO(native), native.rt.tr)
+	case core.ApprovalAskBridge:
+		record, err := bridgeApproval(native, plan.Thread, plan.Message)
+		return record.ID, err
+	default:
+		return 0, errors.New("unknown approval step")
+	}
+}
+
 func checkMailApprovalReadOnly(ctx context.Context, native nativeRead, reference string, propID *int64,
 	ownerThread *int64) (core.ApprovalEvidence, *core.MailApproval, []core.Refusal, error) {
 	tr := native.rt.tr

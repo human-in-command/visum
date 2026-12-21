@@ -286,6 +286,9 @@ type Refusal struct {
 	// QualificationRequired carries the structured qualification block attached to a hot-qualification refusal
 	// (`qualification_requise`, nil for every other refusal).
 	QualificationRequired *Value
+
+	// Details are the fields some refusals carry after the rule: what differs, in a mail read again.
+	Details []Field
 }
 
 // MarshalJSON is the refusal as the envelope keeps it: the public code, and a null `rule` when the refusal names
