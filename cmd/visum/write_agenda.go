@@ -1,17 +1,18 @@
 // The six calendar write verbs (ported from `_ecriture` and `cmd_*` of `assistant/services_agenda.py`): `agenda reply`,
 // `agenda create`, `agenda meeting`, `agenda modify`, `agenda delete`, and `agenda block remove`. Guard evaluation,
 // `--dry-run` and native refusals are here; a write every guardrail lets through is delivered by
-// write_agenda_deliver.go. A connector that is not Go's is handed to Python before anything is written.
+// write_agenda_deliver.go. A connector without a calendar goes through the guardrails and fails at the request.
 package main
 
 import (
 	"context"
 	"errors"
 	"io"
+	"slices"
 	"strings"
 
+	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/connectors/demo"
-	"github.com/human-in-command/visum/internal/connectors/gmail"
 	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -125,11 +126,8 @@ func (c *agendaWriteCall) resolveProviderAndChannel() (int, bool) {
 		return c.fail(err), true
 	}
 	c.provider, c.accountCfg = prov, cfg
-	if c.trial && prov != demo.Name {
-		return handToPython(c.native, c.v, c.stdout, c.stderr), true
-	}
-	if !c.trial && prov != m365.Name && prov != gmail.Name {
-		return handToPython(c.native, c.v, c.stdout, c.stderr), true
+	if err := unusableConnector(c.native, prov, c.trial); err != nil {
+		return c.fail(err), true
 	}
 	ch, err := c.lookupChannel(ctx)
 	if err != nil {
@@ -222,6 +220,20 @@ func filterExplicitProvider(accounts []core.Compte, bySlug map[string]core.Espac
 		return filter.Account, nil, nil
 	}
 	return filter.Connector, nil, nil
+}
+
+// unusableConnector refuses a system no connector answers to, and one a trial database locks out (`charger`). A
+// connector that is there but has no calendar passes: the request preview says what it cannot do.
+func unusableConnector(native nativeRead, system string, trial bool) error {
+	registry, err := newConnectorRegistry(native.rt.tr, trial)
+	if err != nil {
+		return err
+	}
+	if (!trial && slices.Contains(registry.Names(), system)) || (trial && system == demo.Name) {
+		return nil
+	}
+	_, err = registry.Open(system, connectors.Environment{Translator: native.rt.tr}) // refused before any factory runs
+	return err
 }
 
 func (c *agendaWriteCall) lookupChannel(ctx context.Context) (*store.PreflightChannelFull, error) {
@@ -443,14 +455,11 @@ func (c *agendaWriteCall) loadSealedPreflight(ctx context.Context, preflightRef 
 	if !hasPreflight {
 		return nil, 0, false
 	}
-	if _, err := core.ParsePreflightReference(preflightRef); err != nil {
-		if !isASCII(preflightRef) {
-			return nil, handToPython(c.native, c.v, c.stdout, c.stderr), true
-		}
-		return nil, failUsage(c.native, c.internal, c.native.rt.tr.T("msg.services_preflight.unreadable_reference",
-			core.StringParam("ref", preflightRef)), c.wantJSON, c.stdout, c.stderr), true
+	reference, readable := core.CalendarPreflightReference(preflightRef)
+	if !readable {
+		return nil, 0, false // an unreadable reference names no pre-flight: the guardrails say it is missing
 	}
-	facts, err := c.native.db.PreflightFactsOf(ctx, preflightRef)
+	facts, err := c.native.db.PreflightFactsOf(ctx, reference)
 	if errors.Is(err, store.ErrPreflightNotFound) {
 		return nil, 0, false
 	}

@@ -1,7 +1,7 @@
 // The native `agenda confirm` (ported from `cmd_confirmer` of `assistant/services_agenda.py`): it confirms a calendar
 // pre-flight by binding the canonical text of the operation it declared, with the parameters given again here. What
 // the pre-flight declared is read from its stored context; a pre-flight that cannot be read, or an operation nobody
-// can seal, is handed to Python before anything is written.
+// can seal, is refused before anything is written.
 package main
 
 import (
@@ -74,10 +74,9 @@ type meetingInvitees struct {
 // agendaConfirmVerb answers `agenda confirm` (`cmd_confirmer`).
 func agendaConfirmVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
-	ref := v.pos(0)
-	facts, err := native.db.PreflightFactsOf(ctx, ref)
-	if err != nil {
-		return preflightLookupFailure(native, v, internal, ref, err, wantJSON, stdout, stderr)
+	facts, code, ok := agendaPreflight(ctx, native, internal, v.pos(0), wantJSON, stdout, stderr)
+	if !ok {
+		return code
 	}
 	call := &confirmCall{agendaCall: agendaCall{native: native, v: v, internal: internal, wantJSON: wantJSON,
 		stdout: stdout, stderr: stderr}, facts: facts}
@@ -88,7 +87,7 @@ func agendaConfirmVerb(native nativeRead, v *leafValues, internal string, wantJS
 	mode, modeOK := core.ParsePreflightMode(facts.Mode)
 	stored, alerts, contextOK := core.ParseConfirmContext(facts.Context)
 	if !modeOK || !contextOK {
-		return handToPython(native, v, stdout, stderr)
+		return call.unconfirmable()
 	}
 	call.declared = core.ReadDeclaredCalendar(stored)
 	text, data, code, ok := call.canonicalText()
@@ -97,7 +96,7 @@ func agendaConfirmVerb(native nativeRead, v *leafValues, internal string, wantJS
 	}
 	if !core.ConfirmsNatively(core.ConfirmFacts{Action: facts.Action, MailOperation: facts.MailOperation,
 		ChannelType: facts.ChannelType, Text: text, Seen: v.text("vu"), Readable: true}) { //nolint:misspell // internal dest name
-		return handToPython(native, v, stdout, stderr)
+		return call.unconfirmable()
 	}
 	mandate, err := native.db.ActiveCommitmentMandate(ctx, mode.CommitmentMandateID)
 	if err != nil {
@@ -117,6 +116,32 @@ func agendaConfirmVerb(native nativeRead, v *leafValues, internal string, wantJS
 	}
 	answer.Set("texte_canonique", core.StringValue(text)) //nolint:misspell // internal key, translated at the boundary
 	return succeed(native, internal, core.ObjectValue(answer), call.warnings, wantJSON, stdout, stderr)
+}
+
+// agendaPreflight reads the pre-flight of a reference. ok is false when the command is over.
+func agendaPreflight(ctx context.Context, native nativeRead, internal, ref string, wantJSON bool,
+	stdout, stderr io.Writer) (store.PreflightFacts, int, bool) {
+	reference, readable := core.CalendarPreflightReference(ref)
+	err := store.ErrPreflightNotFound
+	var facts store.PreflightFacts
+	if readable {
+		facts, err = native.db.PreflightFactsOf(ctx, reference)
+	}
+	switch {
+	case errors.Is(err, store.ErrPreflightNotFound):
+		return facts, failCode(native, internal, "preflight_introuvable", //nolint:misspell // internal error code
+			preflightNotFoundReason(native, ref), wantJSON, stdout, stderr), false
+	case err != nil:
+		return facts, failUsage(native, internal, err.Error(), wantJSON, stdout, stderr), false
+	}
+	return facts, 0, true
+}
+
+// unconfirmable refuses a stored pre-flight no command wrote: an unreadable mode or context, or facts a calendar
+// confirmation does not have. Python stops on it with an internal error.
+func (c *confirmCall) unconfirmable() int {
+	return failUsage(c.native, c.internal, "the stored pre-flight "+core.FormatPreflightReference(c.facts.ID)+
+		" cannot be confirmed as it is: nothing was written", c.wantJSON, c.stdout, c.stderr)
 }
 
 // canonicalText checks what is given again against the declaration and answers the canonical text of the operation, and
@@ -150,7 +175,7 @@ func (c *confirmCall) canonicalText() (string, core.OrderedObject, int, bool) {
 	}
 	text, err := core.CanonicalCalendarText(write)
 	if err != nil {
-		return "", none, handToPython(c.native, c.v, c.stdout, c.stderr), false
+		return "", none, c.fail(core.UnsealableCalendarRefusal(write, tr)), false
 	}
 	rendering := core.NewOrderedObject()
 	if c.meeting != nil {

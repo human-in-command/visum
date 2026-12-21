@@ -52,11 +52,16 @@ class TestInventory(unittest.TestCase):
                 self.assertIn(c["objet"], native_objects, c["nom_en"])
 
     def test_delegated_verbs_inside_native_objects(self):
+        c = _entry(self.data, "mail creer")
+        self.assertIsNotNone(c)
+        self.assertEqual(c["nom_en"], "mail create")
+        self.assertTrue(c["objet"] in inventory.go_native_objects(), c["nom_en"])
+        self.assertFalse(c["go_native"], c["nom_en"])
+
         c = _entry(self.data, "agenda creer")
         self.assertIsNotNone(c)
         self.assertEqual(c["nom_en"], "agenda create")
-        self.assertTrue(c["objet"] in inventory.go_native_objects(), c["nom_en"])
-        self.assertFalse(c["go_native"], c["nom_en"])
+        self.assertTrue(c["go_native"], c["nom_en"])
 
         c = _entry(self.data, "agenda lister")
         self.assertIsNotNone(c)
