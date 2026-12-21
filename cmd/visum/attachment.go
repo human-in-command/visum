@@ -130,8 +130,10 @@ func attachmentReadVerb(native nativeRead, v *leafValues, internal string, wantJ
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
 	now := nowISO(native)
-	if err := native.db.MarkAttachmentRead(ctx, line.ID, v.globals.actor, now); err != nil {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	if err := native.db.MarkAttachmentRead(ctx, line.ID, path, v.globals.actor, now); err != nil {
+		return failUsage(native, internal,
+			fmt.Sprintf("attachment written to %s (kept on disk), failed to record in database: %v", path, err),
+			wantJSON, stdout, stderr)
 	}
 	summary, err := native.db.AgentSummaryOfAttachment(ctx, line.ID)
 	if err != nil {
@@ -368,13 +370,17 @@ func piecesDirectory() (string, error) {
 	if directory == "" {
 		directory = core.PiecesPath(core.GoSystem(runtime.GOOS), environmentMap(), platform.HomeDir())
 	}
-	if err := os.MkdirAll(directory, 0o700); err != nil {
+	absDirectory, err := filepath.Abs(directory)
+	if err != nil {
+		return "", fmt.Errorf("resolve the pieces directory: %w", err)
+	}
+	if err := os.MkdirAll(absDirectory, 0o700); err != nil {
 		return "", fmt.Errorf("create the pieces directory: %w", err)
 	}
-	if _, err := platform.Protect(directory); err != nil {
+	if _, err := platform.Protect(absDirectory); err != nil {
 		return "", fmt.Errorf("protect the pieces directory: %w", err)
 	}
-	return directory, nil
+	return absDirectory, nil
 }
 
 // environmentMap is the environment of the process, for the pure core's path rules.

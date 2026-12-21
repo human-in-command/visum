@@ -136,11 +136,23 @@ func (d *DB) RecordMessageAttachments(ctx context.Context, messageID int64, m co
 	})
 }
 
-// MarkAttachmentRead poses the read mark of one downloaded file (`piece_lire`'s single write).
-func (d *DB) MarkAttachmentRead(ctx context.Context, pieceID int64, by, at string) error {
+// MarkAttachmentRead poses the read mark of one downloaded file and records where that copy was written
+// (`piece_lire`'s single write).
+func (d *DB) MarkAttachmentRead(ctx context.Context, pieceID int64, path, by, at string) error {
+	if path == "" {
+		return errors.New("attachment path is empty")
+	}
 	return d.tx(ctx, func(c *sql.Conn) error {
-		_, err := d.updateOnConn(ctx, c, "piece", pieceID, by, 0, Field{Name: "lue_le", Value: at}) //nolint:misspell // column shared with Python
-		return err
+		if _, err := d.updateOnConn(ctx, c, "piece", pieceID, by, 0,
+			Field{Name: "lue_le", Value: at}); err != nil { //nolint:misspell // column shared with Python
+			return err
+		}
+		if _, err := c.ExecContext(ctx,
+			"INSERT INTO piece_fichier (piece_id, chemin, ecrit_le) VALUES (?,?,?)",
+			pieceID, path, at); err != nil {
+			return fmt.Errorf("insert piece_fichier: %w", err)
+		}
+		return nil
 	})
 }
 

@@ -67,6 +67,8 @@ var chain = []migrationStep{
 	{44, addColumn("personne", "scelle_le",
 		"ALTER TABLE personne ADD COLUMN scelle_le TEXT")},
 	{45, createOnce("client_key", sqlClientKey)},
+	{46, createOnce("piece_fichier", sqlPieceFile,
+		"CREATE INDEX piece_fichier_piece ON piece_fichier (piece_id)")},
 }
 
 // routingRenames are schema.RENOMMAGES_ROUTAGE: (table, prefix of the old column, generic name).

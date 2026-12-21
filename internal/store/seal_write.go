@@ -63,11 +63,18 @@ func (d *DB) PersonUnseal(ctx context.Context, personID int64, by string, parole
 	return out, err
 }
 
+// PurgeResult is what PersonPurge counted and, when applied, the recorded attachment file paths removed from the
+// database so the caller can unlink them from disk after the transaction commits.
+type PurgeResult struct {
+	Counts    core.SealPurgeCounts
+	FilePaths []string
+}
+
 // PersonPurge counts the sealed messages of a sealed person and what hangs on them and, when apply, removes them.
 // The counts are taken before the first change, from the same selection, so a dry run announces what an apply does.
 func (d *DB) PersonPurge(ctx context.Context, personID int64, by string, paroleID int64, now string,
-	apply bool) (core.SealPurgeCounts, error) {
-	var counts core.SealPurgeCounts
+	apply bool) (PurgeResult, error) {
+	var out PurgeResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		if apply {
 			// Freed pages are overwritten rather than left readable in the file.
@@ -79,14 +86,19 @@ func (d *DB) PersonPurge(ctx context.Context, personID int64, by string, paroleI
 			return err
 		}
 		steps := purgeSteps()
-		if err := countPurge(ctx, c, steps, &counts); err != nil {
+		if err := countPurge(ctx, c, steps, &out.Counts); err != nil {
 			return err
 		}
 		if apply {
+			paths, err := readPurgedFilePaths(ctx, c)
+			if err != nil {
+				return err
+			}
+			out.FilePaths = paths
 			if err := applyPurge(ctx, c, steps, now); err != nil {
 				return err
 			}
-			if err := d.historizeOnConn(ctx, c, "personne", personID, "purge", nil, counts.Messages, by,
+			if err := d.historizeOnConn(ctx, c, "personne", personID, "purge", nil, out.Counts.Messages, by,
 				paroleID); err != nil {
 				return err
 			}
@@ -99,7 +111,7 @@ func (d *DB) PersonPurge(ctx context.Context, personID int64, by string, paroleI
 		return nil
 	})
 	if err != nil {
-		return core.SealPurgeCounts{}, err
+		return PurgeResult{}, err
 	}
 	if apply {
 		// Best effort: the write-ahead log still holds the old pages until it is truncated.
@@ -108,7 +120,27 @@ func (d *DB) PersonPurge(ctx context.Context, personID int64, by string, paroleI
 			return err
 		})
 	}
-	return counts, nil
+	return out, nil
+}
+
+func readPurgedFilePaths(ctx context.Context, c *sql.Conn) ([]string, error) {
+	rows, err := c.QueryContext(ctx, purgedFilePathsSQL())
+	if err != nil {
+		return nil, fmt.Errorf("read recorded attachment paths: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var paths []string
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, fmt.Errorf("scan recorded attachment path: %w", err)
+		}
+		paths = append(paths, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate recorded attachment paths: %w", err)
+	}
+	return paths, nil
 }
 
 // selectPurge materializes what the purge of one person is about, before anything changes.
