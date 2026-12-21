@@ -6,24 +6,36 @@
 package store
 
 import (
+	"context"
+	"database/sql"
 	"strings"
+	"time"
 
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// messageLine is one message in brief (`_message`): the beginning of what it says, without the quoted
-// end nor the secrets. words caps the length (0: the default); said, when set, shows the text around the
-// place where it holds.
-func (r *aboutRun) messageLine(id int64, words int, said func(string) bool) (AboutMessage, error) {
-	row, err := oneRow(r.ctx, r.c, "SELECT * FROM message WHERE id=?", id)
-	if err != nil || row == nil {
-		return AboutMessage{}, err
-	}
+// briefMessageLine renders one message for the brief (`_message`): the beginning of what it says,
+// without the quoted end (for `conversation_mail`) nor the secrets, falling back to the subject when
+// empty after stripping any banner. words caps the length (0: the default); said, when set, shows
+// the text around the place where it holds.
+func briefMessageLine(ctx context.Context, c *sql.Conn, row map[string]any, channelType string, words int, said func(string) bool, loc *time.Location, tr *core.Translator) (BriefMessageLine, error) {
 	body := rowString(row, "corps_texte")
-	if body != "" && r.scope.channels[mustInt(row, "canal_id")].Type == "conversation_mail" {
-		body, err = r.readableBody(row, body)
-		if err != nil {
-			return AboutMessage{}, err
+	if body != "" {
+		if channelType == "" {
+			channelRow, err := oneRow(ctx, c, "SELECT type FROM canal WHERE id=?", mustInt(row, "canal_id"))
+			if err != nil {
+				return BriefMessageLine{}, err
+			}
+			if channelRow != nil {
+				channelType = rowString(channelRow, "type")
+			}
+		}
+		if channelType == "conversation_mail" { //nolint:misspell // stored channel type, shared with Python
+			var err error
+			body, err = readableBodyOnConn(ctx, c, row, body)
+			if err != nil {
+				return BriefMessageLine{}, err
+			}
 		}
 	}
 	text := core.StripBanner(body)
@@ -43,11 +55,26 @@ func (r *aboutRun) messageLine(id int64, words int, said func(string) bool) (Abo
 	if said != nil {
 		excerpt = core.WordsAround(text, said, words)
 	}
-	line := AboutMessage{ID: id, Author: briefAuthorLabel(row, r.opts.Translator), Excerpt: excerpt}
+	line := BriefMessageLine{ID: mustInt(row, "id"), Author: briefAuthorLabel(row, tr), Excerpt: excerpt}
 	if parsed, perr := core.ParseUTC(rowString(row, "recu_le")); perr == nil {
-		line.AtLocal = core.LocalISO(parsed, r.opts.Location)
+		line.AtLocal = core.LocalISO(parsed, loc)
 	}
 	return line, nil
+}
+
+// messageLine is one message in brief (`_message`): the beginning of what it says, without the quoted
+// end nor the secrets. words caps the length (0: the default); said, when set, shows the text around the
+// place where it holds.
+func (r *aboutRun) messageLine(id int64, words int, said func(string) bool) (AboutMessage, error) {
+	row, err := oneRow(r.ctx, r.c, "SELECT * FROM message WHERE id=?", id)
+	if err != nil || row == nil {
+		return AboutMessage{}, err
+	}
+	line, err := briefMessageLine(r.ctx, r.c, row, r.scope.channels[mustInt(row, "canal_id")].Type, words, said, r.opts.Location, r.opts.Translator)
+	if err != nil {
+		return AboutMessage{}, err
+	}
+	return AboutMessage(line), nil
 }
 
 // fromOwnerRow is `_du_titulaire`: the owner's own message, or the agent's in their name.
@@ -62,10 +89,10 @@ func fromOwnerRow(row map[string]any) bool {
 	return false
 }
 
-// readableBody is `corps_lisible` of a mail: only the new part when its end surely repeats an earlier
-// mail of the conversation.
-func (r *aboutRun) readableBody(row map[string]any, body string) (string, error) {
-	rows, err := rowMap(r.ctx, r.c, "SELECT id, objet, corps_texte FROM message WHERE canal_id=? AND id<>? AND recu_le<? "+
+// readableBodyOnConn is `corps_lisible` of a mail: only the new part when its end surely repeats an
+// earlier mail of the conversation.
+func readableBodyOnConn(ctx context.Context, c *sql.Conn, row map[string]any, body string) (string, error) {
+	rows, err := rowMap(ctx, c, "SELECT id, objet, corps_texte FROM message WHERE canal_id=? AND id<>? AND recu_le<? "+
 		"ORDER BY recu_le DESC LIMIT 50", mustInt(row, "canal_id"), mustInt(row, "id"), rowString(row, "recu_le"))
 	if err != nil {
 		return "", err
