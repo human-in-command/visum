@@ -159,8 +159,8 @@ func calendarRefusalValue(r core.Refusal) core.Value {
 	}
 	fields := []core.Field{
 		{Key: "code", Value: core.StringValue(core.PublicCode(r.Code))},
-		{Key: "reason", Value: core.StringValue(r.Reason)},
-		{Key: "rule", Value: rule},
+		{Key: "raison", Value: core.StringValue(r.Reason)}, //nolint:misspell // internal key, translated at the boundary
+		{Key: "regle", Value: rule},                        //nolint:misspell // internal key, translated at the boundary
 	}
 	if r.RuleFirst {
 		fields[1], fields[2] = fields[2], fields[1]

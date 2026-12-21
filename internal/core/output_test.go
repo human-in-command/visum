@@ -377,6 +377,10 @@ func TestRefusalEnvelope(t *testing.T) {
 	if got := getField(t, empty, "refusals"); got.Kind != ValueList || len(got.List) != 0 {
 		t.Errorf("no refusals: got %+v, want an empty list", got)
 	}
+	approval := RefusalEnvelope("envoyer", []Refusal{{Code: "parole_absente", Reason: "missing", Rule: "parole"}}, now, utc, tr) //nolint:misspell // French internal catalogue keys
+	if got := getField(t, getField(t, approval, "refusal").Object, "rule"); !got.Equal(StringValue("approval")) {
+		t.Errorf("approval rule: got %+v, want approval", got)
+	}
 }
 
 func TestFailureEnvelopeRefusalOrderAndErrorBlock(t *testing.T) {

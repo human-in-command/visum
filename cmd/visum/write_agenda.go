@@ -19,7 +19,7 @@ import (
 )
 
 func agendaReplyVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
-	return runAgendaWrite(native, v, internal, core.CalendarReply, "", wantJSON, stdout, stderr)
+	return runAgendaWrite(native, v, internal, core.CalendarReply, v.pos(0), wantJSON, stdout, stderr)
 }
 
 func agendaCreateVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
