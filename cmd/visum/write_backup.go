@@ -42,9 +42,28 @@ func strerror(detail string) string {
 	return string(unicode.ToUpper(first)) + detail[size:]
 }
 
+// backupFailure words a failed backup, for `backup` and for the writes that take one first.
+func backupFailure(native nativeRead, internal string, err error, wantJSON bool, stdout, stderr io.Writer) int {
+	tr := native.rt.tr
+	var folder *store.BackupFolderError
+	var corrupt *store.BackupCorruptError
+	switch {
+	case errors.Is(err, store.ErrBackupNoFile):
+		return failCode(native, internal, "externe", tr.T("msg.sauvegarde.no_file"), wantJSON, stdout, stderr)
+	case errors.As(err, &folder):
+		return failUsage(native, internal, tr.T("msg.sauvegarde.dossier_impossible",
+			core.StringParam("dossier", folder.Folder), core.StringParam("detail", strerror(folder.Detail))),
+			wantJSON, stdout, stderr)
+	case errors.As(err, &corrupt):
+		return failCode(native, internal, "externe", tr.T("msg.sauvegarde.corrupt_copy",
+			core.StringParam("detail", corrupt.Detail)), wantJSON, stdout, stderr)
+	default:
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+}
+
 // backupVerb answers `backup`.
 func backupVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
-	tr := native.rt.tr
 	keep := 0
 	if v.has("garder") { //nolint:misspell // internal dest name
 		n, err := strconv.Atoi(strings.TrimSpace(v.text("garder"))) //nolint:misspell // internal dest name
@@ -55,21 +74,7 @@ func backupVerb(native nativeRead, v *leafValues, internal string, wantJSON bool
 	}
 	result, err := native.db.Backup(context.Background(), v.text("dossier"), native.now, core.BackupKeepCount(keep))
 	if err != nil {
-		var folder *store.BackupFolderError
-		var corrupt *store.BackupCorruptError
-		switch {
-		case errors.Is(err, store.ErrBackupNoFile):
-			return failCode(native, internal, "externe", tr.T("msg.sauvegarde.no_file"), wantJSON, stdout, stderr)
-		case errors.As(err, &folder):
-			return failUsage(native, internal, tr.T("msg.sauvegarde.dossier_impossible",
-				core.StringParam("dossier", folder.Folder), core.StringParam("detail", strerror(folder.Detail))),
-				wantJSON, stdout, stderr)
-		case errors.As(err, &corrupt):
-			return failCode(native, internal, "externe", tr.T("msg.sauvegarde.corrupt_copy",
-				core.StringParam("detail", corrupt.Detail)), wantJSON, stdout, stderr)
-		default:
-			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
-		}
+		return backupFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	data := objectOf(
 		fld("chemin", core.StringValue(result.Path)),       //nolint:misspell // internal key, translated at the boundary

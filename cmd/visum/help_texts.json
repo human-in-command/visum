@@ -4765,6 +4765,9 @@
     "nature": {
      "key": "cmd.personne nature"
     },
+    "seal": {
+     "key": "cmd.personne sceller"
+    },
     "search": {
      "key": "cmd.personne chercher"
     },
@@ -4776,6 +4779,9 @@
     },
     "trust": {
      "key": "cmd.personne confiance"
+    },
+    "unseal": {
+     "key": "cmd.personne desceller"
     }
    }
   },
@@ -5194,6 +5200,47 @@
     }
    ]
   },
+  "person seal": {
+   "description": {
+    "key": "cmd.personne sceller"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--purge"
+     ],
+     "help": {
+      "key": "arg.personne sceller.purge"
+     }
+    },
+    {
+     "flags": [
+      "--apply"
+     ],
+     "help": {
+      "key": "arg.personne sceller.apply"
+     }
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL",
+     "required": true
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "ref",
+     "required": true
+    }
+   ]
+  },
   "person search": {
    "description": {
     "key": "cmd.personne chercher"
@@ -5323,6 +5370,31 @@
       "key": "arg.parole"
      },
      "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {},
+     "name": "ref",
+     "required": true
+    }
+   ]
+  },
+  "person unseal": {
+   "description": {
+    "key": "cmd.personne desceller"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL",
+     "required": true
     }
    ],
    "positionals": [

@@ -9,6 +9,7 @@ This page says plainly what it does not do, or not yet. Planned work: [ROADMAP.m
 - **A guardrail, not a vault.** Visum stops everyday mistakes and ordinary prompt injections while the agent keeps calling it. It does not hold against a hostile agent running with full access to your OS user account: such an agent can bypass the CLI or read the database. See [.github/SECURITY.md](../../.github/SECURITY.md).
 - **Your approval is declared by default.** With `[approval] verify = none`, the agent states where and when you agreed, and Visum records it without checking. Turn on `verify = notes` or `verify = bridge` to have your “yes” checked against a message you wrote yourself.
 - **Visum runs under your own account.** It has no separate system user yet: whoever can read your files can read `assistant.db` and its tokens ([#338](https://github.com/human-in-command/visum/issues/338)).
+- **A purge does not erase every copy.** `person seal --purge --apply` cleans the live database only. Earlier backups still hold the data, including the one `--apply` takes; your provider keeps its own copy; downloaded attachment files stay on disk ([#700](https://github.com/human-in-command/visum/issues/700)); a sealed person quoted inside someone else's message stays, as that is the other person's text; derived text (proposals, log, notes, wake-up details, pre-flights) is not purged yet ([#695](https://github.com/human-in-command/visum/issues/695)).
 
 ## Automatic mode
 

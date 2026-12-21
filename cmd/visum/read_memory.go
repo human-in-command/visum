@@ -34,6 +34,8 @@ func personGroupDecl() groupDecl {
 		"merge":            {internal: "personne fusionner", decl: mergeDecl(), native: mergeVerb},                                                                                                                               //nolint:misspell // internal command name, translated at the boundary
 		"merge-preview":    {internal: "personne fusion-voir", decl: mergePreviewDecl(), native: mergePreviewVerb},                                                                                                               //nolint:misspell // internal command name, translated at the boundary
 		"nature":           {internal: "personne nature", decl: personNatureDecl(), native: personNatureVerb},                                                                                                                    //nolint:misspell // internal command name, translated at the boundary
+		"seal":             {internal: "personne sceller", decl: personSealDecl(), native: personSealVerb},                                                                                                                       //nolint:misspell // internal command name, translated at the boundary
+		"unseal":           {internal: "personne desceller", decl: personUnsealDecl(), native: personUnsealVerb},                                                                                                                 //nolint:misspell // internal command name, translated at the boundary
 		"search": {
 			internal: "personne chercher", //nolint:misspell // internal command name, translated at the boundary
 			decl: commandDecl{
