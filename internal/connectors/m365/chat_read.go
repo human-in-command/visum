@@ -114,7 +114,7 @@ func (c *Connector) chatMessages(ctx context.Context, ref, after string, limit i
 		}
 		run.messages = append(run.messages, read...)
 	}
-	run.messages = since(run.messages, after, createdAt)
+	run.messages = since(run.messages, after, lastActivity)
 	return run, nil
 }
 
@@ -127,8 +127,6 @@ func (c *Connector) firstChatPage(ctx context.Context, address string) ([]graphC
 	}
 	return messages, next, err
 }
-
-func createdAt(message graphChatMessage) string { return message.CreatedAt }
 
 // since keeps the messages whose instant is strictly after a bound, all of them without one, the oldest first.
 func since(messages []graphChatMessage, after string, at func(graphChatMessage) string) []graphChatMessage {

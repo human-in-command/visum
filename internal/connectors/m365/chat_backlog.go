@@ -63,7 +63,7 @@ func (p part) readGap(ctx context.Context, ref string, gap chatGap, maxPages int
 		if err != nil {
 			return messages, pages, false, err
 		}
-		messages = append(messages, since(page, gap.Since, createdAt)...)
+		messages = append(messages, since(page, gap.Since, lastActivity)...)
 		if next == "" || len(page) < maxChatLimit || !instant(page[len(page)-1].CreatedAt).After(instant(gap.Since)) {
 			return messages, pages, true, nil
 		}

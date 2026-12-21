@@ -67,7 +67,7 @@ func (c *chatPass) readMoved(ctx context.Context, chat graphChat) error {
 		return nil
 	}
 	seen, known := c.stored.get(chat.ID)
-	if known && !instant(last.CreatedAt).After(instant(seen.at)) {
+	if known && !instant(lastActivity(*last)).After(instant(seen.at)) {
 		return nil
 	}
 	messages, cut, failed := []graphChatMessage{*last}, "", false
@@ -98,7 +98,9 @@ func (c *chatPass) readMoved(ctx context.Context, chat graphChat) error {
 	c.given[chat.ID] = true
 	switch {
 	case !failed:
-		c.next.set(chat.ID, seen.next(last.CreatedAt, last.ID, cut))
+		// The cursor holds the last activity too: an edit of the last message is what moved the chat, and leaving it
+		// behind would read that chat again on every pass.
+		c.next.set(chat.ID, seen.next(lastActivity(*last), last.ID, cut))
 	case known:
 		c.next.set(chat.ID, seen)
 	}
@@ -130,7 +132,7 @@ func (c *chatPass) readHot(ctx context.Context) error {
 		}
 		last := run.messages[len(run.messages)-1]
 		c.give(ref, run.messages)
-		c.next.set(ref, seen.next(last.CreatedAt, last.ID, run.cut))
+		c.next.set(ref, seen.next(lastActivity(last), last.ID, run.cut))
 		if err := c.giveChannel(ctx, ref); err != nil {
 			return err
 		}
