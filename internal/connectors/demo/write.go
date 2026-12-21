@@ -43,3 +43,11 @@ func (w Writes) React(context.Context, core.WriteAuthorization, core.ReactionWri
 func (w Writes) nothingSent() error {
 	return &core.ConnectorError{Code: core.CodeExternal, Reason: w.tr.T("msg.demo.nothing_sent")}
 }
+
+var _ core.ConnectorChatOpener = Writes{}
+
+// OpenChat refuses: nothing ever leaves a trial database, no conversation is opened (`envoyer_nouveau_chat`,
+// `envoyer_nouveau_groupe`).
+func (w Writes) OpenChat(context.Context, core.WriteAuthorization, core.NewChatWrite) (core.NewChatReceipt, error) {
+	return core.NewChatReceipt{}, w.nothingSent()
+}

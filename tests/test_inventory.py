@@ -153,12 +153,13 @@ class TestInventory(unittest.TestCase):
         self.assertNotIn(("react",), inventory.PARTLY_NATIVE_COMMANDS)
         self.assertNotIn(("react",), inventory.DELEGATED_COMMANDS)
 
-    def test_send_is_partly_native(self):
+    def test_send_is_native(self):
         self.assertIn("send", inventory.go_native_objects())
         c = _entry(self.data, "envoyer")
         self.assertIsNotNone(c)
-        self.assertFalse(c["go_native"], c["nom_en"])
-        self.assertIn(("send",), inventory.PARTLY_NATIVE_COMMANDS)
+        self.assertTrue(c["go_native"], c["nom_en"])
+        self.assertNotIn(("send",), inventory.DELEGATED_COMMANDS)
+        self.assertNotIn(("send",), inventory.PARTLY_NATIVE_COMMANDS)
 
     def test_person_inventory_is_native_and_covered(self):
         c = _entry(self.data, "personne inventaire")

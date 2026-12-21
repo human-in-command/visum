@@ -47,6 +47,9 @@ func (r *sendRun) check(ctx context.Context) int {
 	if err != nil {
 		return r.failUsage(err.Error())
 	}
+	if r.first != nil && r.first.handOver {
+		return r.python()
+	}
 	c := &sendCheck{facts: facts, defaultMark: facts.Mode.Mark, mode: facts.Mode}
 	c.autoWay = c.mode.Send == core.SendAuto && !facts.AutoSuspended
 	override, err := r.markOverride(ctx, c)

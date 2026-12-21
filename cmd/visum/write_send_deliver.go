@@ -1,7 +1,8 @@
 // The real send of the native `send`, once every guardrail let it through (ported from the second half of
 // `cmd_envoyer` in `assistant/services_envoi.py`): the authorization of the pre-flight, the reservation, the one
 // external write, then the release of the reservation after a failure that proves nothing left, or the uncertain line
-// of the write journal after any other. A write that went out is completed by write_send_complete.go. A connector
+// of the write journal after any other. A first message that creates its conversation is written by
+// write_send_create.go. A write that went out is completed by write_send_complete.go. A connector
 // without a write port, and an automatic send whose report would go to the notes chat of a connector Go does not
 // write, are handed to Python before anything is reserved.
 
@@ -28,12 +29,19 @@ type sendDelivery struct {
 	kind       string
 	target     string
 	reserved   store.SendReserved
+	channelID  int64  // the conversation a first message created, 0 for the one of the channel
+	chatRef    string // the reference the connector gave the conversation it created, "" otherwise
 }
 
 // deliver reserves the send, writes it once, and settles the reservation by the outcome of the write.
 func (r *sendRun) deliver(ctx context.Context, c *sendCheck) int {
 	writer := r.writer()
 	if writer == nil {
+		return r.python()
+	}
+	opener, opens := writer.(core.ConnectorChatOpener)
+	creates := r.first != nil && r.first.pseudo
+	if creates && !opens {
 		return r.python()
 	}
 	plan, handOver, err := r.planReport(ctx, c)
@@ -53,8 +61,14 @@ func (r *sendRun) deliver(ctx context.Context, c *sendCheck) int {
 		return r.failUsage(err.Error())
 	}
 	d.target = core.SendJournalTarget(c.target, r.channelName())
+	if creates {
+		d.target = r.first.names // the conversation has no name yet: the journal names its people
+	}
 	if d.reserved, err = r.native.db.ReserveSend(ctx, r.reservation(c, d.approvalID)); err != nil {
 		return r.fail(err)
+	}
+	if creates {
+		return r.deliverNew(ctx, opener, authorization, c, d, plan)
 	}
 	receipt, err := r.write(ctx, writer, authorization, c)
 	if err == nil && r.first != nil {

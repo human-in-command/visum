@@ -63,8 +63,10 @@ DELEGATED_COMMANDS = {
     # proposal: all verbs are native Go (#401, #455, #605)
     # react: all native Go (#474) — guards, --dry-run and the real write, an unknown source and a connector
     # without reaction names refused as the registry refuses them
-    # send: in part, see PARTLY_NATIVE_COMMANDS
-    ("send",),
+    # send: native Go (#473) — a reply and a first message (to a conversation that exists or that it creates), their
+    # guardrails, --dry-run, reservation, one write and completion, and the report of an automatic send; Python keeps,
+    # behind the native command, any other connector, a dry run whose switch of mark needs a verified approval, a
+    # report for the notes chat of a connector Go does not write, and a configuration or pre-flight Go cannot read
     # style: all verbs are native Go (#401, #445, #446)
     # repo: complete and qualify are native Go (#451)
 }
@@ -73,15 +75,6 @@ DELEGATED_COMMANDS = {
 # Python. They stay in ``DELEGATED_COMMANDS`` until the last case is native, yet their native cases
 # already have enabled scenarios. Both entries go together.
 PARTLY_NATIVE_COMMANDS = {
-    # a reply is native (#473): its checks, refusals and --dry-run, its reservation, its one write and its completion,
-    # on the chat connectors routed by the channel, on Microsoft 365 or a mail connector when it is the active one, and
-    # on the trial database (reserved, refused, released), with inline images and a switch of mark backed by an
-    # approval, and the report of an automatic send over the bridge or to the notes chat; a first message (--person, or
-    # a proposal without a message) to a conversation that exists, and the dry run of one not created yet. Python's:
-    # the real send that creates a conversation, the dry run of a messaging connector's new chat, any other
-    # connector, a dry run whose switch of mark needs a verified approval, and a report for the notes chat of a
-    # connector Go does not write
-    ("send",),
     ("mail", "create"),
     ("mail", "reply"),
     ("mail", "forward"),

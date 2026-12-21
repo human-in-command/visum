@@ -1,7 +1,7 @@
 // The first message of the native `send` (ported from `envoyer` of `assistant/services_chat.py`): `--person`, or a
 // proposal without an original message. It goes through the same guardrails as a reply, with the people it goes to in
-// place of a message. Go sends it to a conversation that exists; a real send that would create the conversation, and
-// a dry run whose connector plans its own calls, are handed to Python before anything is reserved.
+// place of a message. Go sends it to a conversation that exists, and creates the one not created yet at the send
+// (write_send_create.go); a dry run whose connector cannot show its calls to the target is Python's whole.
 
 //nolint:misspell // the internal keys and stored values are French, byte for byte
 package main
@@ -24,6 +24,8 @@ type firstSend struct {
 	pseudo       bool
 	group        bool
 	pairTarget   *core.ChatTarget
+	pairCalls    core.Value // the calls a conversation of two not created yet would take
+	handOver     bool       // the connector cannot show the calls to this target: Python's whole
 	groupTargets *core.GroupTargets
 	createdRef   string
 }
@@ -144,20 +146,7 @@ func (r *sendRun) firstText(raw string) (int, bool) {
 	if _, err := core.CheckInlineMarkers(r.text, r.v.all("inline"), tr); err != nil {
 		return r.fail(err), true
 	}
-	if r.first.pseudo && !r.simulated {
-		return r.python(), true // the conversation is created at the send: Python's whole, before any reservation
-	}
 	return 0, false
-}
-
-// firstHandOver says whether Python answers the dry run of a conversation of two not created yet: a messaging
-// connector plans its own calls (`appels_prevus` of the connector).
-func (r *sendRun) firstHandOver(source messageSource) bool {
-	if r.first == nil || !r.first.pseudo || r.first.group {
-		return false
-	}
-	meta, _ := chatMetaFor(source.Provider)
-	return meta.prefix != ""
 }
 
 // readCreation reads what the creation of a conversation not created yet would take (`_cible_pour_connecteur`,
@@ -185,6 +174,15 @@ func (r *sendRun) readCreation(ctx context.Context) error {
 	meta, _ := chatMetaFor(r.source.Provider)
 	target := targetForConnector(idents, meta, r.native.conf.Opt("general", "default_country_code"), tr)
 	f.pairTarget = &target
+	f.pairCalls = core.ListValue([]core.Value{})
+	if target.User == "" {
+		return nil
+	}
+	f.pairCalls = core.PlannedPairCalls(target, cmdRowString(r.target.Channel, "ref_externe"), tr)
+	if planner, ok := r.connector.(core.ConnectorPlannedCalls); ok {
+		f.pairCalls, ok = planner.PlannedCalls(target)
+		f.handOver = !ok
+	}
 	return nil
 }
 
@@ -245,7 +243,7 @@ func (r *sendRun) creation() *core.Value {
 		block = core.WithCalls(render, core.PlannedGroupCalls(*f.groupTargets, ref, title, f.createdRef, tr))
 	} else {
 		render := core.NewChatPairRender(f.people[0].Name, false, &channelID, nil, f.pairTarget, tr)
-		block = core.WithCalls(render, core.PlannedPairCalls(*f.pairTarget, ref, tr))
+		block = core.WithCalls(render, f.pairCalls)
 	}
 	return &block
 }
