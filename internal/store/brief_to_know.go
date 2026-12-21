@@ -398,9 +398,13 @@ func briefUsefulValue(hits []SearchResultItem) core.Value {
 		if hit.Person != nil && *hit.Person != "" {
 			obj.Set("personne", core.StringValue(*hit.Person)) //nolint:misspell // internal key, translated at the boundary
 		}
+		// `_extrait(r.get("extrait"), EXTRAIT_COURT)`: always present, cut short for the brief, secrets masked
+		excerpt := ""
 		if hit.Excerpt != nil {
-			obj.Set("extrait", core.StringValue(*hit.Excerpt)) //nolint:misspell // internal key, translated at the boundary
+			excerpt = *hit.Excerpt
 		}
+		short, _ := core.ExtractLine(core.MaskSecrets(core.ReadableSearchText(excerpt)), core.ToKnowExcerptShort)
+		obj.Set("extrait", core.StringValue(short)) //nolint:misspell // internal key, translated at the boundary
 		results = append(results, core.ObjectValue(obj))
 	}
 	return core.ObjectValue(core.NewOrderedObject(

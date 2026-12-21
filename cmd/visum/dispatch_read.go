@@ -25,6 +25,7 @@ const (
 	optAppendText
 	optAppendChoice
 	optAppendInt
+	optVariadic // one value or more, up to the next option (argparse `nargs="+"`)
 )
 
 // optDecl declares one option of a leaf command, by its English flag name.
@@ -277,6 +278,9 @@ func (v *leafValues) applyOption(opt optDecl, tokens []string, i *int, inline st
 		v.flags[opt.dest] = true
 		return true
 	}
+	if opt.kind == optVariadic {
+		return v.applyVariadic(opt, tokens, i, inline, hasInline)
+	}
 	value := inline
 	if !hasInline {
 		next, consumed := optionValue(tokens, *i)
@@ -301,7 +305,7 @@ func (v *leafValues) applyOption(opt optDecl, tokens []string, i *int, inline st
 			return false
 		}
 		value = internal
-	case optFlag:
+	case optFlag, optVariadic:
 		// handled above, never reaches the switch
 	case optText, optAppendText:
 		if opt.convert != nil {
@@ -316,6 +320,30 @@ func (v *leafValues) applyOption(opt optDecl, tokens []string, i *int, inline st
 		// exhaustive over optKind
 	}
 	v.texts[opt.dest] = append(v.texts[opt.dest], value)
+	return true
+}
+
+// applyVariadic stores the values of an option that takes one or more: the inline one, or every token up to
+// the next option.
+func (v *leafValues) applyVariadic(opt optDecl, tokens []string, i *int, inline string, hasInline bool) bool {
+	if hasInline {
+		v.texts[opt.dest] = append(v.texts[opt.dest], inline)
+		return true
+	}
+	taken := 0
+	for {
+		next, consumed := optionValue(tokens, *i)
+		if !consumed {
+			break
+		}
+		v.texts[opt.dest] = append(v.texts[opt.dest], next)
+		*i++
+		taken++
+	}
+	if taken == 0 {
+		v.missingOpt = opt.flag
+		return false
+	}
 	return true
 }
 
