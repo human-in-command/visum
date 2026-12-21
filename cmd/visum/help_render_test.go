@@ -10,11 +10,9 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// requireNativeHelp runs one help line and answers it is native: exit 0, plain usage, no Python
-// hand-over and nothing on stderr.
+// requireNativeHelp runs one help line and checks it: exit 0, plain usage and nothing on stderr.
 func requireNativeHelp(t *testing.T, argv ...string) {
 	t.Helper()
-	delegatedArgv = nil
 	stdout, stderr, code := call(t, argv...)
 	if code != exitOK {
 		t.Fatalf("%v: exit %d stdout %q stderr %q", argv, code, stdout, stderr)
@@ -22,15 +20,12 @@ func requireNativeHelp(t *testing.T, argv ...string) {
 	if stderr != "" {
 		t.Fatalf("%v: stderr %q", argv, stderr)
 	}
-	if len(delegatedArgv) != 0 {
-		t.Fatalf("%v must not delegate to Python, got %v", argv, delegatedArgv)
-	}
 	if !strings.HasPrefix(stdout, "usage: visum ") || !strings.Contains(stdout, "-h, --help") {
 		t.Fatalf("%v: unexpected help: %q", argv, stdout)
 	}
 }
 
-func TestNativeHelpExitZeroWithoutDelegation(t *testing.T) {
+func TestNativeHelpExitZero(t *testing.T) {
 	for _, argv := range [][]string{
 		{"--help"},
 		{"-h"},
@@ -134,9 +129,8 @@ func TestRouteHelpIsNative(t *testing.T) {
 	}
 }
 
-// TestDelegatedVerbHelpIsNative locks the round-two rule: a verb still delegated to Python for its
-// answer (preflight open) renders its --help natively, from the catalogue.
-func TestDelegatedVerbHelpIsNative(t *testing.T) {
+// TestWriteVerbHelpIsNative: the write verbs render their --help from the catalogue.
+func TestWriteVerbHelpIsNative(t *testing.T) {
 	requireNativeHelp(t, "preflight", "open", "--help")
 	requireNativeHelp(t, "mandate", "set", "--help")
 	requireNativeHelp(t, "preflight", "confirm", "--help")
@@ -258,15 +252,11 @@ func TestFrenchHelpRendering(t *testing.T) {
 	t.Setenv("HOME", dir)
 	t.Setenv("ASSISTANT_CONF", filepath.Join(dir, "absent", "visum.ini"))
 	t.Setenv("VISUM_LANG", "fr")
-	delegatedArgv = nil
 	var out, errs bytes.Buffer
 	code := run([]string{"rule", "add", "--help"}, &out, &errs) // run directly: `call` pins English
 	stdout, stderr := out.String(), errs.String()
 	if code != exitOK {
 		t.Fatalf("exit %d stdout %q stderr %q", code, stdout, stderr)
-	}
-	if len(delegatedArgv) != 0 {
-		t.Fatalf("French help must not delegate, got %v", delegatedArgv)
 	}
 	for _, want := range []string{
 		"ajoute une règle : une phrase", "quand elle compte", "positional arguments:", "options:",

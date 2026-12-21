@@ -1,7 +1,7 @@
-// The update lock of a collection pass, read before anything else runs (ported from
-// `visum/update_lock.py`): when "collect" stands anywhere in argv, the pass waits for a running update
-// and then holds the installation, first the package directory as a gate, then its root until the
-// process ends. The directories are found from PYTHONPATH, the executable, or the working directory.
+// The update lock of a collection pass, read before anything else runs (visum#177): when "collect"
+// stands anywhere in argv, the pass waits for a running update (tools/update_runtime.py) and then
+// holds the installation, first its tools directory as a gate, then its root until the process ends.
+// The installation is found from the executable or the working directory.
 package main
 
 import (
@@ -20,38 +20,32 @@ func isCollect(argv []string) bool {
 	return false
 }
 
-// discoveredPackageDirs finds the Python package directory (the folder holding update_lock.py) and its
-// root, from PYTHONPATH first, then the executable and the working directory and their ancestors.
-func discoveredPackageDirs() (string, string, bool) {
-	for _, entry := range filepath.SplitList(os.Getenv("PYTHONPATH")) {
-		if entry == "" {
-			continue
-		}
-		if root, ok := packageRoot(entry); ok {
-			return filepath.Join(root, "visum"), root, true
-		}
-	}
+// discoveredInstallDirs finds the gate directory of the installation (its tools folder) and its
+// root, from the executable first, then the working directory and their ancestors.
+func discoveredInstallDirs() (string, string, bool) {
+	var starts []string
 	if exe, err := os.Executable(); err == nil {
-		if root, ok := packageRoot(filepath.Dir(exe)); ok {
-			return filepath.Join(root, "visum"), root, true
-		}
+		starts = append(starts, filepath.Dir(exe))
 	}
 	if cwd, err := os.Getwd(); err == nil {
-		if root, ok := packageRoot(cwd); ok {
-			return filepath.Join(root, "visum"), root, true
+		starts = append(starts, cwd)
+	}
+	for _, start := range starts {
+		if root, ok := installRoot(start); ok {
+			return filepath.Join(root, "tools"), root, true
 		}
 	}
 	return "", "", false
 }
 
-// packageRoot is start, or its nearest ancestor holding visum/update_lock.py.
-func packageRoot(start string) (string, bool) {
+// installRoot is start, or its nearest ancestor holding tools/update_runtime.py.
+func installRoot(start string) (string, bool) {
 	dir := start
 	if abs, err := filepath.Abs(dir); err == nil {
 		dir = abs
 	}
 	for {
-		if _, err := os.Stat(filepath.Join(dir, "visum", "update_lock.py")); err == nil {
+		if _, err := os.Stat(filepath.Join(dir, "tools", "update_runtime.py")); err == nil {
 			return dir, true
 		}
 		parent := filepath.Dir(dir)

@@ -13,11 +13,11 @@ import (
 
 func TestHoldUpdateLockAtLocksTheRoot(t *testing.T) {
 	root := t.TempDir()
-	pkgDir := filepath.Join(root, "visum")
-	if err := os.MkdirAll(pkgDir, 0o700); err != nil {
+	gateDir := filepath.Join(root, "tools")
+	if err := os.MkdirAll(gateDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	held := holdUpdateLockAt(pkgDir, root)
+	held := holdUpdateLockAt(gateDir, root)
 	if held == nil {
 		t.Fatal("the locks were not taken")
 	}

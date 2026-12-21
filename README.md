@@ -81,7 +81,7 @@ Key fields on `exit 3` (full JSON, `brief --today` output, `--about`, `--meeting
 
 - **SHA-256 sealing & live re-check**: every outbound write seals exact text, recipients, and attachments in a single-use 20-minute pre-flight (`PF-N`) and re-reads the live thread and group members before sending (`discussion_a_bouge`, `exit 6`).
 - **Hard `exit 3` safety net**: blocks unfilled placeholders or raw `\n` escapes (`content_blocked`) and rejects forbidden attachments (`attachment_forbidden` on `~/.ssh`, `.env`, symlinks, secret-like paths); `visum auto suspend` halts all automated sends immediately.
-- **100% local zero-LLM voice/style-consistency check**: [`tone_check`](assistant/noyau/tone.py) uses a local Bayesian model calibrated on your sent messages to flag a draft whose shape does not match your usual voice (not to hide the tool: the marked signature stays the default) — zero cloud call, zero LLM.
+- **100% local zero-LLM voice/style-consistency check**: [`tone_check`](internal/core/tone_check.go) uses a local Bayesian model calibrated on your sent messages to flag a draft whose shape does not match your usual voice (not to hide the tool: the marked signature stays the default) — zero cloud call, zero LLM.
 - **Explicit two-tier threat model**: `[approval] verify = none` (default, declarative) guards against mistakes; enable `[approval] verify = notes | bridge` to verify owner consent in code against a compromised agent — see [.github/SECURITY.md](.github/SECURITY.md).
 
 Architecture, SQLite memory, hybrid FTS5 + local ONNX search, and earned autonomy: [docs/reference/HOW_IT_WORKS.md](docs/reference/HOW_IT_WORKS.md) · [docs/guides/VISION.md](docs/guides/VISION.md).

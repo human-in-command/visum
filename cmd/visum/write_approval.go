@@ -26,12 +26,6 @@ func writeAppFailure(native nativeRead, internal string, err error, wantJSON boo
 	return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 }
 
-// handToPython closes the native database and lets Python answer the whole command line.
-func handToPython(native nativeRead, v *leafValues, stdout, stderr io.Writer) int {
-	_ = native.db.Close()
-	return pythonDelegate(v.argv, stdout, stderr)
-}
-
 // requireApproval runs the gate on a given `--approval` (nil when it never stood): it answers the approval to
 // record with the write, or the outcome already written (a refusal or a failure).
 func requireApproval(native nativeRead, v *leafValues, internal string, reference *string, wantJSON bool,

@@ -1,10 +1,9 @@
 // Package main help renderer: native --help / -h for the Visum CLI, driven by one catalogue.
 //
-// All help texts live in the embedded catalogue cmd/visum/help_texts.json, produced by
-// tools/help_catalogue.py from the argparse parser of assistant/cli.py. The catalogue is the
-// single source: this file only formats it, for a leaf command or a verb group alike, and the
-// Go declarations stay parsing-only. A public command missing from the catalogue keeps its
-// Python hand-over (pythonDelegate). Rendering is strictly side-effect free and exits 0.
+// All help texts live in the embedded catalogue cmd/visum/help_texts.json,
+// maintained by hand with the commands. The catalogue is the single source: this file only formats
+// it, for a leaf command or a verb group alike, and the Go declarations stay parsing-only. A command
+// missing from the catalogue is a usage failure. Rendering is strictly side-effect free.
 package main
 
 import (
@@ -121,12 +120,12 @@ func resolveHelpText(tr *core.Translator, text catalogueText) string {
 	return resolved
 }
 
-// writeHelp renders the native help of one public command path, leaf or group; a path absent
-// from the catalogue keeps its Python hand-over.
+// writeHelp renders the help of one public command path, leaf or group; a path absent from the
+// catalogue is a usage failure.
 func writeHelp(argv []string, public string, stdout, stderr io.Writer) int {
 	entry, ok := catalogueEntryFor(public)
 	if !ok {
-		return pythonDelegate(argv, stdout, stderr)
+		return writeUsage(argv, stringPointer(public), "no help for '"+public+"'", stdout, stderr)
 	}
 	tr := helpTranslator()
 	if entry.Kind == "group" {

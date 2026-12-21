@@ -1,8 +1,7 @@
 // The declarative dispatch of the read-only command families wired in epic 2 (issue #401): one
 // declaration per group (object word, verbs, leaf options, positionals) drives the parsing, and the
 // failures reproduce the ones of the Python parser — invalid values and missing arguments name the
-// command, unrecognized tokens do not. Write verbs and leaf --help lines are handed to Python
-// unchanged; only the declared read-only verbs run natively.
+// command, unrecognized tokens do not.
 package main
 
 import (
@@ -69,7 +68,7 @@ type leafValues struct {
 	invalidAs   string // an --as value outside the closed list
 	errReason   string // an argparse-style refusal naming the command
 	unknown     []string
-	argv        []string // the whole command line, for a native verb that must hand it to Python
+	argv        []string // the whole command line, as it was called
 }
 
 // flag reports whether a boolean option stood.
@@ -392,12 +391,11 @@ type verbFunc func(native nativeRead, v *leafValues, internal string, wantJSON b
 	stdout, stderr io.Writer) int
 
 // verbDecl declares one verb of a group: its internal name, its leaf reading, and its native answer
-// (nil hands the verb to Python; when, when set, gates the native answer on the parsed line).
+// (native answers the verb from the parsed line).
 type verbDecl struct {
 	internal string
 	decl     commandDecl
 	native   verbFunc
-	when     func(v *leafValues) bool
 }
 
 // groupDecl declares one object group of the dispatch.
@@ -407,8 +405,8 @@ type groupDecl struct {
 	order  []string // every verb, alphabetical: the invalid-choice listing
 }
 
-// runGroup answers a whole <object> group: the verb chooses between the native readers and the
-// hand-over to Python, with the parser failures of the reference.
+// runGroup answers a whole <object> group: the verb chooses the reader, with the parser failures of
+// the reference.
 func runGroup(argv []string, req request, prog0 string, stdout, stderr io.Writer, g groupDecl) int {
 	before, invalidBefore := parseBeforeGlobals(argv, req.index)
 	if invalidBefore != "" {
@@ -443,11 +441,7 @@ func runGroup(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	parsed := parseCommandArgs(tokens[group.at+1:], group.globals, decl.decl)
 	parsed.argv = argv
 	if parsed.help {
-		// Help is native for every verb of a native object, ported or still delegated.
 		return writeHelp(argv, public, stdout, stderr)
-	}
-	if decl.native == nil {
-		return pythonDelegate(argv, stdout, stderr)
 	}
 	if parsed.missingOpt != "" {
 		return writeUsage(argv, stringPointer(public),
@@ -462,9 +456,6 @@ func runGroup(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	unrecognized := append(append([]string{}, group.unknown...), parsed.unknown...)
 	if len(unrecognized) > 0 {
 		return writeUsage(argv, nil, unrecognizedReason(unrecognized), stdout, stderr)
-	}
-	if decl.when != nil && !decl.when(&parsed) {
-		return pythonDelegate(argv, stdout, stderr)
 	}
 	wantJSON := parsed.globals.json
 	native, code, ok := openNativeRead(prog0, decl.internal, argv, parsed.globals, wantJSON, stdout, stderr)

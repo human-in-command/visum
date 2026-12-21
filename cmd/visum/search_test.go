@@ -1,29 +1,17 @@
 // Native Go CLI unit tests for `search` (`search "<query>"`, scoped filters, `search state`,
-// `search index --dry-run`, `search install --dry-run`, `search --help`): verifies zero
-// `pythonDelegate` calls, graceful FTS5 fallback, and offline dry-run planning.
+// `search index --dry-run`, `search install --dry-run`, `search --help`): verifies
+// graceful FTS5 fallback, and offline dry-run planning.
 package main
 
 import (
 	"bytes"
 	"encoding/json"
-	"io"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-func forbidPythonDelegate(t *testing.T) {
-	t.Helper()
-	prev := pythonDelegate
-	pythonDelegate = func(argv []string, _, _ io.Writer) int {
-		t.Fatalf("pythonDelegate must never be called for search: %v", argv)
-		return exitCrash
-	}
-	t.Cleanup(func() { pythonDelegate = prev })
-}
-
 func TestSearchHelpIsNative(t *testing.T) {
-	forbidPythonDelegate(t)
 	var out, errBuf bytes.Buffer
 	code := runArgs([]string{"search", "--help"}, "visum", &out, &errBuf)
 	if code != exitOK {
@@ -35,7 +23,6 @@ func TestSearchHelpIsNative(t *testing.T) {
 }
 
 func TestSearchInstallDryRunAndStateAndIndexDryRunAreNative(t *testing.T) {
-	forbidPythonDelegate(t)
 	tmp := t.TempDir()
 	t.Setenv("HOME", tmp)
 	t.Setenv("ASSISTANT_CONF", filepath.Join(tmp, "nonexistent.ini"))

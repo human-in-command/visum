@@ -60,9 +60,6 @@ func TestCheckpointCloseAndHelpNative(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("%v: exit %d stderr %q", argv, code, stderr)
 		}
-		if len(delegatedArgv) != 0 {
-			t.Fatalf("%v must render natively, got %v", argv, delegatedArgv)
-		}
 		if !strings.Contains(stdout, "usage: visum checkpoint") || !strings.Contains(stdout, "-h, --help") {
 			t.Fatalf("%v: unexpected help: %s", argv, stdout)
 		}

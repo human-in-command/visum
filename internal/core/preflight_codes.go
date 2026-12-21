@@ -1,5 +1,5 @@
 // The refusal codes of the pre-flight and of the pure write cores (mail, calendar), spelled as the public `error.code`
-// of the catalogue (`assistant/locales/errors.json`). They complete guard_codes.go: a refusal is named through one of
+// of the catalogue (`locales/errors.json`). They complete guard_codes.go: a refusal is named through one of
 // these constants, never by a literal, and a test checks each one against the catalogue, exit code included.
 
 package core

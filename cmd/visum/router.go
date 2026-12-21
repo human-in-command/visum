@@ -1,5 +1,5 @@
 // The shared reading of one command line for the native commands: the global options --json, --db and
-// --as before or after the command (before any --), and the hand-over to the Python implementation.
+// --as before or after the command (before any --).
 // The leaf parsers live in flags.go and dispatch_read.go. The environment and the configuration
 // file are read here, once, for every native command alike; pure decisions stay in the core.
 package main
@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"os/user"
 	"path/filepath"
 	"strings"
@@ -74,27 +73,6 @@ func parseBeforeGlobals(argv []string, index int) (globalOpts, string) {
 		}
 	}
 	return opts, invalid
-}
-
-// findPython is the configured Python interpreter: VISUM_PYTHON when set (never another), else python3,
-// else python, by the PATH of this process.
-func findPython() (string, error) {
-	if configured := os.Getenv("VISUM_PYTHON"); configured != "" {
-		path, err := exec.LookPath(configured)
-		if err != nil {
-			return "", fmt.Errorf("the VISUM_PYTHON interpreter %q was not found: %w", configured, err)
-		}
-		return path, nil
-	}
-	var lastErr error
-	for _, name := range []string{"python3", "python"} {
-		path, err := exec.LookPath(name)
-		if err == nil {
-			return path, nil
-		}
-		lastErr = err
-	}
-	return "", fmt.Errorf("no Python interpreter (python3 or python) on the PATH: %w", lastErr)
 }
 
 // expandUser is os.path.expanduser: a leading ~ or ~name is that account's home directory.
@@ -270,19 +248,6 @@ func writeText(w io.Writer, text string) error {
 
 // writeTextErr is writeText, named for the success path.
 func writeTextErr(w io.Writer, text string) error { return writeText(w, text) }
-
-// exitFromRun is the exit code of a finished Python subprocess.
-func exitFromRun(err error, stderr io.Writer) int {
-	if err == nil {
-		return exitOK
-	}
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
-		return exitErr.ExitCode()
-	}
-	_, _ = fmt.Fprintf(stderr, "visum: error: cannot start the Python implementation: %v\n", err)
-	return exitExternal
-}
 
 // absolutePath is filepath.Abs, keeping the path as written when the working directory is unreadable.
 func absolutePath(path string) string {

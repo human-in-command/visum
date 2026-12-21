@@ -134,12 +134,12 @@ func TestBridgeReferencesAreRefusedWithoutBridgeAndNeedTheOwnerChannelWithOne(t 
 	writeConf(t, dir, "[approval]\nverify = bridge\n[notification]\nmode = bridge\n")
 	// the bridge check is native: without `[bridge] owner_channel` both commands answer a configuration error
 	doc = mustCall(t, 2, "--json", "auto", "resume", "--approval", "thread 3 msg 4")
-	if code, _ := errorReason(t, doc); code != "config_invalid" || len(delegatedArgv) != 0 {
-		t.Fatalf("code %q, delegated %v", code, delegatedArgv)
+	if code, _ := errorReason(t, doc); code != "config_invalid" {
+		t.Fatalf("code %q", code)
 	}
 	doc = mustCall(t, 2, "--json", "approval", "verify", "3", "4")
-	if code, _ := errorReason(t, doc); code != "config_invalid" || len(delegatedArgv) != 0 {
-		t.Fatalf("verify code %q, delegated %v", code, delegatedArgv)
+	if code, _ := errorReason(t, doc); code != "config_invalid" {
+		t.Fatalf("verify code %q", code)
 	}
 }
 

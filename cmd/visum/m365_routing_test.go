@@ -79,7 +79,7 @@ func TestStaleIDDetailForM365(t *testing.T) {
 	}
 }
 
-// Microsoft 365 confirms chats, notes, and mails natively, while team channels stay delegated.
+// Microsoft 365 confirms chats, notes, and mails natively, while team channels do not.
 func TestM365ConfirmsNativelyExceptTeamChannels(t *testing.T) {
 	for _, chType := range []string{core.ChannelTypeChat1a1, core.ChannelTypeGroupChat, core.ChannelNotes} {
 		if !core.ConfirmsNatively(core.ConfirmFacts{
@@ -93,7 +93,7 @@ func TestM365ConfirmsNativelyExceptTeamChannels(t *testing.T) {
 		Action: core.PreflightActionMessage, ChannelType: core.ChannelTypeTeam, Text: "Hello.",
 		Readable: true, SourceNative: true,
 	}) {
-		t.Fatal("team channel confirmation must stay delegated to Python")
+		t.Fatal("a team channel confirmation must not be native")
 	}
 	if !core.ConfirmsNatively(core.ConfirmFacts{
 		Action: core.PreflightActionMail, ChannelType: core.ChannelMail, Text: "Hello.",

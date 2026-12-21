@@ -1,5 +1,5 @@
 # Security updates only: version updates are disabled (limit 0).
-# The Python code uses the standard library only; GitHub Actions are the sole dependencies.
+# GitHub Actions are the only dependencies updated here.
 version: 2
 updates:
   - package-ecosystem: github-actions

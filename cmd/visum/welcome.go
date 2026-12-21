@@ -474,10 +474,10 @@ func welcomeRoleLines(owner string, native nativeRead, tr *core.Translator) []st
 	return lines
 }
 
-// welcomeInstallRoot is the installation root (the folder holding the package), found the
-// way the update lock finds it: PYTHONPATH, then the executable, then the working directory.
+// welcomeInstallRoot is the installation root (the source checkout the binary stands in), found the
+// way the update lock finds it: the executable, then the working directory.
 func welcomeInstallRoot() (string, bool) {
-	_, root, ok := discoveredPackageDirs()
+	_, root, ok := discoveredInstallDirs()
 	return root, ok
 }
 

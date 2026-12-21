@@ -1,5 +1,5 @@
 // The refusal codes the pure guardrails of this package emit, spelled as the public `error.code` of the catalogue
-// (`assistant/locales/errors.json`). A guardrail names its refusal through one of these constants, never by a literal:
+// (`locales/errors.json`). A guardrail names its refusal through one of these constants, never by a literal:
 // a test checks that each one is in the catalogue, in the guardrail family (exit 3).
 
 package core

@@ -1,5 +1,4 @@
-// The error catalogue is the one the Python implementation reads (`assistant/locales/errors.json`): a published code,
-// its message and its fix are written once, so they cannot differ between the two implementations (ADR 0002). The
+// The error catalogue (`locales/errors.json`): a published code, its message and its fix are written once (ADR 0002). The
 // file is data of the root package: the core depends on no layer to reach it.
 
 package core

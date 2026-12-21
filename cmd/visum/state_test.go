@@ -70,9 +70,6 @@ func TestStateLeafHelpAndExtras(t *testing.T) {
 	if code != 0 || stderr != "" {
 		t.Fatalf("state help: exit %d stderr %q", code, stderr)
 	}
-	if len(delegatedArgv) != 0 {
-		t.Fatalf("state help must render natively, got %v", delegatedArgv)
-	}
 	if !strings.Contains(stdout, "usage: visum state") || !strings.Contains(stdout, "application status") {
 		t.Fatalf("state help: %s", stdout)
 	}

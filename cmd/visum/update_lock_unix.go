@@ -1,6 +1,6 @@
-// The shared update locks under POSIX (the fcntl half of `visum/update_lock.py`, visum#177): two
-// shared flock locks, the package directory as a gate taken just long enough to enter, then the root
-// held until the process ends. A lock that cannot be taken never prevents a pass.
+// The shared update locks under POSIX (visum#177): two shared flock locks, the tools directory as a
+// gate taken just long enough to enter, then the root held until the process ends. A lock that cannot
+// be taken never prevents a pass.
 
 //go:build unix
 
@@ -16,16 +16,16 @@ func holdUpdateLock(argv []string) *os.File {
 	if !isCollect(argv) {
 		return nil
 	}
-	pkgDir, rootDir, ok := discoveredPackageDirs()
+	gateDir, rootDir, ok := discoveredInstallDirs()
 	if !ok {
 		return nil
 	}
-	return holdUpdateLockAt(pkgDir, rootDir)
+	return holdUpdateLockAt(gateDir, rootDir)
 }
 
 // holdUpdateLockAt takes the two shared locks of one installation and answers the root descriptor.
-func holdUpdateLockAt(pkgDir, rootDir string) *os.File {
-	gate, err := os.Open(pkgDir)
+func holdUpdateLockAt(gateDir, rootDir string) *os.File {
+	gate, err := os.Open(gateDir)
 	if err != nil {
 		return nil
 	}
@@ -44,8 +44,6 @@ func holdUpdateLockAt(pkgDir, rootDir string) *os.File {
 		return nil
 	}
 	_ = gate.Close()
-	// The descriptor must survive the exec that hands a pass to Python: clear FD_CLOEXEC.
-	_, _, _ = syscall.Syscall(syscall.SYS_FCNTL, root.Fd(), uintptr(syscall.F_SETFD), 0)
 	return root
 }
 
