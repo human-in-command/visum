@@ -468,6 +468,9 @@ func mailDryRunRefusalsValue(refusals []core.Refusal) core.Value {
 		if ref.RuleFirst {
 			fields[1], fields[2] = fields[2], fields[1]
 		}
+		if ref.Messages != nil {
+			fields = append(fields, fld("messages", stringListValue(ref.Messages)))
+		}
 		items[i] = objectOf(fields...)
 	}
 	return core.ListValue(items)

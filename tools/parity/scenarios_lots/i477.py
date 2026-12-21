@@ -18,6 +18,7 @@ _IMAP_MAIL_SEED = (
     "(100, 10, 'INBOX:101', 'fx-imap-conv-1', '<fx-imap-101@example.test>', "
     "4, 'Daniel Okafor', 'daniel.okafor@brightwater.example', 0, 'autrui', '2026-10-20T09:00:00Z', "
     "'IMAP renewal', 'Could you confirm by mail?', 0, 'a_repondre', 1, 'explicite')",
+    "UPDATE passe SET mode='a_sec'",
 )
 
 _IMAP_DRAFT_MAIL_SEED = (

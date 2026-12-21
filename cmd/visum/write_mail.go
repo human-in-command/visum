@@ -12,6 +12,8 @@ import (
 	"slices"
 
 	"github.com/human-in-command/visum/internal/connectors"
+	"github.com/human-in-command/visum/internal/connectors/demo"
+	"github.com/human-in-command/visum/internal/connectors/imap"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -216,7 +218,8 @@ func (r *mailWriteRun) resolveTarget(ctx context.Context) (mailWritePlan, int, b
 	if err != nil {
 		return mailWritePlan{}, r.failUsage(err.Error()), true
 	}
-	if !plan.native {
+	nativeOK := plan.native && ((isTrial && plan.provider == demo.Name) || (!isTrial && plan.provider == imap.Name))
+	if !nativeOK {
 		return mailWritePlan{}, handToPython(r.native, r.v, r.stdout, r.stderr), true
 	}
 	return mailWritePlan{mailOpenPlan: plan, unread: unread}, 0, false
