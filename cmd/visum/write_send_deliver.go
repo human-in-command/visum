@@ -57,7 +57,9 @@ func (r *sendRun) deliver(ctx context.Context, c *sendCheck) int {
 		return r.fail(err)
 	}
 	receipt, err := r.write(ctx, writer, authorization, c)
-	if err == nil {
+	if err == nil && r.first != nil {
+		err = core.FirstSendHTTPFailure(r.connectorLabel(), receipt.Status, tr)
+	} else if err == nil {
 		err = core.SendHTTPFailure(r.connectorLabel(), receipt.Status, tr)
 	}
 	if err != nil {
@@ -120,17 +122,20 @@ func (r *sendRun) approvalTrace(ctx context.Context, c *sendCheck) (*int64, stri
 	return id, core.SendApprovalReference(label, c.autoWay, mandateID, r.declared.ID), nil
 }
 
-// reservation is the send to reserve, with the proposal a send by message creates.
+// reservation is the send to reserve, with the proposal a send by message, or a first message, creates.
 func (r *sendRun) reservation(c *sendCheck, approvalID *int64) store.SendReservation {
-	covered := core.Param{Key: "id"}
-	if c.mode.MandateID != nil {
-		covered = core.IntParam("id", *c.mode.MandateID)
+	key, message := "id", "msg.services_envoi.auto_send_covered_by_mandate"
+	if r.first != nil {
+		key, message = "mandat", "msg.services_chat.auto_send_under_mandate"
 	}
-	in := store.SendReservation{MessageID: cmdMustInt(r.target.Message, "id"),
+	covered := core.Param{Key: key}
+	if c.mode.MandateID != nil {
+		covered = core.IntParam(key, *c.mode.MandateID)
+	}
+	in := store.SendReservation{MessageID: intField(r.target.Message, "id"),
 		ChannelID: cmdMustInt(r.target.Channel, "id"), AccountID: intField(r.target.Channel, "compte_id"),
 		SpaceID: intField(r.target.Channel, "espace_id"), Recipients: c.facts.RecipientNames, Text: r.text,
-		MarkedText: c.markedText, Mode: c.mode, AutoWay: c.autoWay,
-		CoveredBy:  r.native.rt.tr.T("msg.services_envoi.auto_send_covered_by_mandate", covered),
+		MarkedText: c.markedText, Mode: c.mode, AutoWay: c.autoWay, CoveredBy: r.native.rt.tr.T(message, covered),
 		ApprovalID: approvalID, PreflightID: r.declared.ID, Now: nowISO(r.native), Translator: r.native.rt.tr}
 	if r.target.Proposal != nil {
 		id := cmdMustInt(r.target.Proposal, "id")
@@ -171,6 +176,9 @@ func (r *sendRun) writeFailed(ctx context.Context, c *sendCheck, d *sendDelivery
 		return r.fail(cause)
 	}
 	r.journal(d.kind+core.SendJournalUncertainSuffix, d.target, d.approval, c.markedText)
+	if r.first != nil {
+		return r.fail(core.UncertainFirstSendFailure(d.reserved.SendID, r.first.names, cause, r.native.rt.tr))
+	}
 	return r.fail(core.UncertainSendFailure(d.reserved.SendID, cause, r.native.rt.tr))
 }
 

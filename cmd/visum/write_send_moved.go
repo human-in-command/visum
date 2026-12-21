@@ -174,9 +174,11 @@ func (r *sendRun) checkMoved(ctx context.Context, c *sendCheck) (*sendMoved, err
 		proposalCreated = &created
 	}
 	since := core.SendMovedSince(proposalCreated, r.declared.CreatedAt)
-	answerTo := ""
+	answerTo, automatic := "", false
 	if c.autoWay && !core.ProposalValidated(c.proposal, c.approval, r.verify) {
+		// a first message answers no message: it is automatic all the same (`auto=sans_accord`)
 		answerTo = cmdRowString(r.target.Message, "recu_le")
+		automatic = answerTo != "" || r.first != nil
 	}
 	reread, err := r.rereadSend(ctx, since, answerTo)
 	if err != nil {
@@ -193,7 +195,7 @@ func (r *sendRun) checkMoved(ctx context.Context, c *sendCheck) (*sendMoved, err
 	localShown := core.RereadFromActivity(local, tr.Prog)
 	mode, _ := core.ParsePreflightMode(r.declared.Mode)
 	outcome := core.EvaluateMoved(core.MovedCheck{Reread: reread.state, RereadDetail: reread.detail,
-		Automatic: answerTo != "", AutoMode: mode.Send == core.SendAuto, Simulated: r.simulated,
+		Automatic: automatic, AutoMode: mode.Send == core.SendAuto, Simulated: r.simulated,
 		ToReconfirm: r.declared.ToReconfirm, Unchecked: reread.state == core.RereadNotNeeded && !localActive,
 		NewMessages: append(slices.Clone(reread.split.New), localShown...), OwnerMessages: reread.split.Owner,
 		OwnerReplies: reread.replies}, r.native.rt.loc, tr)

@@ -130,10 +130,11 @@ func (r *proposeRun) executePerson(ctx context.Context) int {
 	if !readable {
 		return handToPython(r.native, r.v, r.stdout, r.stderr)
 	}
-	target, personIDs, names, newChatRender, err := r.resolvePersonTarget(ctx, entries, allAccounts, defSys)
+	chat, err := resolvePersonChat(ctx, r.native, r.v, entries, allAccounts, defSys)
 	if err != nil {
 		return r.fail(err)
 	}
+	target, personIDs, names, newChatRender := chat.target, chat.ids, chat.names, chat.render
 	facts, err := r.native.db.ProposePersonFactsOf(ctx, target, personIDs, names, nowISO(r.native), defaultMarkOf(r.native), tr)
 	if err != nil {
 		return r.failStore(err)
@@ -144,45 +145,57 @@ func (r *proposeRun) executePerson(ctx context.Context) int {
 	return r.checkAndWrite(ctx, target, facts, *text, personIDs, names, &newChatRender)
 }
 
-func (r *proposeRun) resolvePersonTarget(ctx context.Context, entries []chatAccountEntry, allAccounts []core.Compte,
-	defSys string) (store.ProposeTarget, []int64, string, core.Value, error) {
-	tr := r.native.rt.tr
+// personChat is the conversation a first message to people goes to (`cible_proposer`): its channel, the people, their
+// ids and names, and the `nouveau_chat` block that shows it.
+type personChat struct {
+	target store.ProposeTarget
+	people []store.PreflightPersonRow
+	ids    []int64
+	names  string
+	render core.Value
+}
+
+// resolvePersonChat resolves `--person` (repeatable): one person is the known chat of two, or else its conversation not
+// created yet; several are the group not created yet. Shared by `propose` and `send`.
+func resolvePersonChat(ctx context.Context, native nativeRead, v *leafValues, entries []chatAccountEntry,
+	allAccounts []core.Compte, defSys string) (personChat, error) {
+	tr := native.rt.tr
 	var refs []string
-	for _, raw := range r.v.all("personne") {
+	for _, raw := range v.all("personne") {
 		if strings.TrimSpace(raw) != "" {
 			refs = append(refs, raw)
 		}
 	}
-	people, err := resolveChatRecipients(ctx, r.native.db, refs, tr)
+	people, err := resolveChatRecipients(ctx, native.db, refs, tr)
 	if err != nil {
-		return store.ProposeTarget{}, nil, "", core.Value{}, err
+		return personChat{}, err
 	}
-	requestedAcc := normalizeAccountRequest(allAccounts, r.v.text("compte"))
+	requestedAcc := normalizeAccountRequest(allAccounts, v.text("compte"))
 	if len(people) >= 2 {
-		return r.resolvePersonGroup(ctx, entries, defSys, requestedAcc, people)
+		return resolvePersonGroup(ctx, native, entries, defSys, requestedAcc, people)
 	}
 	if len(people) == 0 && len(refs) != 1 {
-		return store.ProposeTarget{}, nil, "", core.Value{}, &core.AppError{Reason: tr.T("msg.services_chat.person_count")}
+		return personChat{}, &core.AppError{Reason: tr.T("msg.services_chat.person_count")}
 	}
 	var person store.PreflightPersonRow
 	if len(people) == 1 {
 		person = people[0]
 	} else {
-		p, err := r.native.db.ResolvePersonExact(ctx, refs[0], tr)
+		p, err := native.db.ResolvePersonExact(ctx, refs[0], tr)
 		if err != nil {
-			return store.ProposeTarget{}, nil, "", core.Value{}, err
+			return personChat{}, err
 		}
 		person = *p
 	}
-	return r.resolvePersonPair(ctx, entries, defSys, requestedAcc, person)
+	return resolvePersonPair(ctx, native, entries, defSys, requestedAcc, person)
 }
 
-func (r *proposeRun) resolvePersonGroup(ctx context.Context, entries []chatAccountEntry, defSys, requestedAcc string,
-	people []store.PreflightPersonRow) (store.ProposeTarget, []int64, string, core.Value, error) {
-	tr := r.native.rt.tr
+func resolvePersonGroup(ctx context.Context, native nativeRead, entries []chatAccountEntry, defSys, requestedAcc string,
+	people []store.PreflightPersonRow) (personChat, error) {
+	tr := native.rt.tr
 	account, err := resolveGroupChatAccount(entries, defSys, requestedAcc, tr)
 	if err != nil {
-		return store.ProposeTarget{}, nil, "", core.Value{}, err
+		return personChat{}, err
 	}
 	pids := make([]int64, len(people))
 	names := make([]string, len(people))
@@ -193,68 +206,71 @@ func (r *proposeRun) resolvePersonGroup(ctx context.Context, entries []chatAccou
 		dests[i] = fmt.Sprintf("--recipient %d", p.ID)
 	}
 	namesJoined := strings.Join(names, ", ")
-	chRow, err := r.native.db.FindPseudoGroupChannel(ctx, pids, account.provider)
+	chRow, err := native.db.FindPseudoGroupChannel(ctx, pids, account.provider)
 	if err != nil {
-		return store.ProposeTarget{}, nil, "", core.Value{}, err
+		return personChat{}, err
 	}
 	if chRow == nil {
-		return store.ProposeTarget{}, nil, "", core.Value{}, &core.AppError{
+		return personChat{}, &core.AppError{
 			Reason: tr.M("msg.services_chat.no_group_prepared",
 				core.StringParam("noms", namesJoined),
 				core.StringParam("destinataires", strings.Join(dests, " "))),
 		}
 	}
-	targets, _, err := resolveGroupChatTargets(ctx, r.native.db, people, tr)
+	targets, _, err := resolveGroupChatTargets(ctx, native.db, people, tr)
 	if err != nil {
-		return store.ProposeTarget{}, nil, "", core.Value{}, err
+		return personChat{}, err
 	}
 	cid, _ := chRow["id"].(int64)
-	createdRef, err := r.native.db.CreatedGroupChatRef(ctx, cid, account.provider)
+	createdRef, err := native.db.CreatedGroupChatRef(ctx, cid, account.provider)
 	if err != nil {
-		return store.ProposeTarget{}, nil, "", core.Value{}, err
+		return personChat{}, err
 	}
 	render := core.NewChatGroupRender(&cid, tr.T("msg.services_chat.title_from_preflight"), targets, nil, createdRef, tr)
-	return store.ProposeTarget{Channel: chRow, Pseudo: true}, pids, namesJoined, render, nil
+	return personChat{target: store.ProposeTarget{Channel: chRow, Pseudo: true}, people: people, ids: pids,
+		names: namesJoined, render: render}, nil
 }
 
-func (r *proposeRun) resolvePersonPair(ctx context.Context, entries []chatAccountEntry, defSys, requestedAcc string,
-	person store.PreflightPersonRow) (store.ProposeTarget, []int64, string, core.Value, error) {
-	tr := r.native.rt.tr
-	choice, err := resolvePairChatChoice(ctx, r.native, entries, defSys, requestedAcc, person)
+func resolvePersonPair(ctx context.Context, native nativeRead, entries []chatAccountEntry, defSys, requestedAcc string,
+	person store.PreflightPersonRow) (personChat, error) {
+	tr := native.rt.tr
+	choice, err := resolvePairChatChoice(ctx, native, entries, defSys, requestedAcc, person)
 	if err != nil {
-		return store.ProposeTarget{}, nil, "", core.Value{}, err
+		return personChat{}, err
 	}
-	pids := []int64{person.ID}
+	out := personChat{people: []store.PreflightPersonRow{person}, ids: []int64{person.ID}, names: person.Name}
 	if choice.existingID != 0 {
-		chRow, err := r.native.db.ChannelRowByID(ctx, choice.existingID)
+		chRow, err := native.db.ChannelRowByID(ctx, choice.existingID)
 		if err != nil {
-			return store.ProposeTarget{}, nil, "", core.Value{}, err
+			return personChat{}, err
 		}
 		cid := choice.existingID
-		render := core.NewChatPairRender(person.Name, true, &cid, choice.discarded, nil, tr)
-		return store.ProposeTarget{Channel: chRow, Pseudo: false}, pids, person.Name, render, nil
+		out.target = store.ProposeTarget{Channel: chRow, Pseudo: false}
+		out.render = core.NewChatPairRender(person.Name, true, &cid, choice.discarded, nil, tr)
+		return out, nil
 	}
-	chRow, err := r.native.db.FindPseudoPairChannel(ctx, person.ID, choice.account.provider, choice.account.accountID)
+	chRow, err := native.db.FindPseudoPairChannel(ctx, person.ID, choice.account.provider, choice.account.accountID)
 	if err != nil {
-		return store.ProposeTarget{}, nil, "", core.Value{}, err
+		return personChat{}, err
 	}
 	if chRow == nil {
-		return store.ProposeTarget{}, nil, "", core.Value{}, &core.AppError{
+		return personChat{}, &core.AppError{
 			Reason: tr.M("msg.services_chat.no_pair_chat",
 				core.StringParam("nom", person.Name), core.IntParam("id", person.ID)),
 		}
 	}
 	pairTarget := targetForConnector(choice.idents, choice.account.meta, choice.countryCode, tr)
 	if pairTarget.Refusal != "" {
-		return store.ProposeTarget{}, nil, "", core.Value{}, core.NewRefusals(core.Refusal{
+		return personChat{}, core.NewRefusals(core.Refusal{
 			Code:   core.CodeCannotCreateChat,
 			Reason: fmt.Sprintf("%s : %s", person.Name, pairTarget.Refusal),
 			Rule:   tr.T("msg.services_chat.rule_pair_chat"),
 		})
 	}
 	cid, _ := chRow["id"].(int64)
-	render := core.NewChatPairRender(person.Name, false, &cid, nil, &pairTarget, tr)
-	return store.ProposeTarget{Channel: chRow, Pseudo: true}, pids, person.Name, render, nil
+	out.target = store.ProposeTarget{Channel: chRow, Pseudo: true}
+	out.render = core.NewChatPairRender(person.Name, false, &cid, nil, &pairTarget, tr)
+	return out, nil
 }
 
 // checkAndWrite checks the content and the tone of the text, writes the proposal, and answers.
