@@ -1,7 +1,6 @@
-// Native PR-1 mail writes (`mail create`, `mail reply`, `mail forward`): declarations, target
-// routing, guardrail assembly, `--dry-run` simulation, and native refusals (ported from `cmd_mail`
-// of `assistant/services_mail.py`). Any non-native connector and any real write that clears all
-// guardrails hand the full original command line to Python before reservation or pre-flight consumption.
+// Native mail writes (`mail create`, `mail reply`, `mail forward`): declarations, target routing, guardrail assembly,
+// `--dry-run` simulation and refusals (ported from `cmd_mail` of `assistant/services_mail.py`). The write itself is in
+// write_mail_deliver.go. A connector that is not native hands the full original command line to Python.
 
 package main
 
@@ -12,8 +11,6 @@ import (
 	"slices"
 
 	"github.com/human-in-command/visum/internal/connectors"
-	"github.com/human-in-command/visum/internal/connectors/demo"
-	"github.com/human-in-command/visum/internal/connectors/imap"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -98,6 +95,10 @@ type mailWriteSummary struct {
 	refusals        []core.Refusal
 	preflightRef    string
 	movedShown      []core.ShownMessage
+	pf              *store.MailPreflightRecord
+	personIDs       []int64
+	rawRecipients   []string
+	reservationKey  string
 }
 
 func runMailWrite(native nativeRead, v *leafValues, internal, operation string, wantJSON bool,
@@ -141,7 +142,7 @@ func (r *mailWriteRun) execute(ctx context.Context) int {
 	if len(summary.refusals) > 0 {
 		return r.fail(core.NewRefusals(summary.refusals...))
 	}
-	return handToPython(r.native, r.v, r.stdout, r.stderr)
+	return r.deliver(ctx, &mailDelivery{conn: conn, plan: plan, summary: summary, prop: prop, text: text})
 }
 
 func (r *mailWriteRun) readBodyAndProposal(ctx context.Context) (string, *store.MailProposalRow, int, bool) {
@@ -218,7 +219,7 @@ func (r *mailWriteRun) resolveTarget(ctx context.Context) (mailWritePlan, int, b
 	if err != nil {
 		return mailWritePlan{}, r.failUsage(err.Error()), true
 	}
-	nativeOK := plan.native && ((isTrial && plan.provider == demo.Name) || (!isTrial && plan.provider == imap.Name))
+	nativeOK := plan.native && nativeMailProvider(plan.provider, isTrial)
 	if !nativeOK {
 		return mailWritePlan{}, handToPython(r.native, r.v, r.stdout, r.stderr), true
 	}
@@ -262,7 +263,7 @@ func (r *mailWriteRun) buildSummary(ctx context.Context, conn core.ConnectorRead
 		return mailWriteSummary{}, &core.AppError{Reason: tr.T("msg.services_mail.draft_not_supported",
 			core.StringParam("connecteur", plan.provider))}
 	}
-	draftOnlyMsg, err := connectorDraftOnlyMessage(ctx, conn, draft, tr)
+	draftOnlyMsg, err := connectorDraftOnlyMessage(ctx, conn, plan.provider, draft, tr)
 	if err != nil {
 		return mailWriteSummary{}, err
 	}
@@ -271,7 +272,24 @@ func (r *mailWriteRun) buildSummary(ctx context.Context, conn core.ConnectorRead
 	if err != nil {
 		return mailWriteSummary{}, err
 	}
-	return r.finalizeSummary(ctx, conn, plan, pfRec, text, subject, calc, ownerDomain, mode, attItems, inlItems, allFiles, gateReq)
+	summary, err := r.finalizeSummary(ctx, conn, plan, pfRec, text, subject, calc, ownerDomain, mode, attItems, inlItems,
+		allFiles, gateReq)
+	if err != nil {
+		return mailWriteSummary{}, err
+	}
+	summary.pf, summary.personIDs, summary.rawRecipients = pfRec, personIDs, rawMailRecipients(calc, details)
+	return summary, nil
+}
+
+// rawMailRecipients are the addresses that belong to no known person.
+func rawMailRecipients(calc core.ResolvedRecipients, details map[string]core.MailRecipientDetail) []string {
+	var out []string
+	for _, addr := range slices.Concat(calc.To, calc.Cc, calc.Bcc) {
+		if details[addr].PersonID == nil {
+			out = append(out, addr)
+		}
+	}
+	return out
 }
 
 func (r *mailWriteRun) collectPersonIDs(ctx context.Context, calc core.ResolvedRecipients,
@@ -477,15 +495,20 @@ func (r *mailWriteRun) finalizeSummary(ctx context.Context, conn core.ConnectorR
 	if err != nil {
 		return mailWriteSummary{}, err
 	}
+	var types []string
+	for _, item := range slices.Concat(attItems, inlItems) {
+		types = append(types, item.MIME)
+	}
 	planned := reqCap.MailRequests(core.MailRequestsRequest{
 		Operation: r.operation, Recipients: calc.MailRecipients, Subject: subject, HTMLBody: htmlBody, Files: allFiles,
+		Types: types,
 	})
 	refusals := core.EvaluateMailWrite(gateReq, tr)
 	sizes := make([]int64, len(allFiles))
 	for i, f := range allFiles {
 		sizes[i] = f.Size
 	}
-	if bigWarn := core.AttachmentsTotalWarning(sizes, tr); bigWarn != "" && gateReq.DryRun {
+	if bigWarn := core.AttachmentsTotalWarning(sizes, tr); bigWarn != "" {
 		r.warnings = append(r.warnings, bigWarn)
 	}
 	return mailWriteSummary{
@@ -493,5 +516,6 @@ func (r *mailWriteRun) finalizeSummary(ctx context.Context, conn core.ConnectorR
 		recipients: calc, domainAlerts: core.DomainAlerts(calc.MailRecipients, ownerDomain), mode: mode,
 		attachments: attItems, inlineImages: inlItems, origAttachments: origFiles, origAttachErr: origWarn,
 		plannedCalls: planned, refusals: refusals, preflightRef: r.v.text("preflight"), movedShown: movedShown,
+		reservationKey: resKey,
 	}, nil
 }

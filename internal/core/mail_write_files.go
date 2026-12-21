@@ -234,6 +234,9 @@ func AttachmentsTotalWarning(sizes []int64, tr *Translator) string {
 // NeedsUploadSession reports whether a file of this size is sent in parts (`par_session`).
 func NeedsUploadSession(size int64) bool { return size > MailDirectFileMax }
 
+// MailPartSize is the size of one part of an upload session.
+const MailPartSize = mailPartSize
+
 // ByteRange is one part of a file, both ends included.
 type ByteRange struct{ First, Last int64 }
 

@@ -214,6 +214,7 @@ type MailRequestsRequest struct {
 	Subject    string
 	HTMLBody   string
 	Files      []MailFile
+	Types      []string // the MIME type of each of Files, in the same order
 }
 
 // ConnectorMailRequests is an optional ability: a connector that describes the provider calls
