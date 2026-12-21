@@ -1,0 +1,22 @@
+# Visum socket-activated service: the listening AF_UNIX socket.
+# Opt-in separate-user mode (issue #680). The visum server receives this
+# socket as fd 3 (LISTEN_FDS) instead of creating it itself.
+[Unit]
+Description=Visum: AF_UNIX socket for the visum serve daemon
+
+[Socket]
+ListenStream=/run/visum/visum.sock
+# The socket node itself: owned by the visum user, group-writable by the
+# visum-clients group (the agent users). 0660: no other access.
+SocketUser=visum
+SocketGroup=visum-clients
+SocketMode=0660
+# Parent directories systemd creates for the socket path: root-owned,
+# no world access. See README.md: a tmpfiles.d rule gives the directory
+# the visum-clients group so members can reach the socket node.
+DirectoryMode=0750
+# One daemon handling all connections (fd passing), not one per connection.
+Accept=no
+
+[Install]
+WantedBy=sockets.target

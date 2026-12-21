@@ -1,0 +1,46 @@
+# Visum daemon for the opt-in separate-user mode (issue #680).
+# Started by visum.socket on the first connection; the listening socket
+# arrives as fd 3 (LISTEN_FDS), which `visum serve --socket` consumes.
+[Unit]
+Description=Visum: guarded messaging/email/calendar daemon (separate-user mode)
+Requires=visum.socket
+After=visum.socket
+# Connectors reach HTTPS providers (Microsoft Graph, Gmail) outbound.
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/visum serve --socket /run/visum/visum.sock
+# Dedicated unprivileged account; clients talk to it only through the socket.
+User=visum
+Group=visum
+Restart=on-failure
+# Nothing the daemon creates (database, logs, caches) is readable by others.
+UMask=0077
+# State and config live in the visum user's own directories, mode 0700:
+# under ProtectSystem=strict these are the only writable paths.
+StateDirectory=visum
+StateDirectoryMode=0700
+ConfigurationDirectory=visum
+ConfigurationDirectoryMode=0700
+# Sandbox: no privilege gain, read-only filesystem, isolated /tmp and devices.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+LockPersonality=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+# AF_UNIX: the activation socket and local client connections. AF_INET and
+# AF_INET6 stay: connectors call HTTPS providers (Microsoft Graph, Gmail).
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target
