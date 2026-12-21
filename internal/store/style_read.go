@@ -207,9 +207,10 @@ func (d *DB) StyleList(ctx context.Context, opts StyleListOptions) (StyleListRes
 			conds = append(conds, "sujet_id=?")
 			params = append(params, mustInt(topic, "id"))
 		}
+		// Styles scoped to a sealed person or conversation stay hidden (#695); the condition reads always
+		// true when nobody is sealed. It qualifies with `st.`, so the cutoff count aliases the table too.
+		conds = append(conds, unsealedStyleCondition("st"))
 		if len(conds) > 0 {
-			// The joined query prefixes the table with `st.`; the cutoff count runs on the bare
-			// table, where the same column names stand alone.
 			where = " WHERE " + strings.Join(conds, " AND ")
 		}
 		args = params
@@ -226,7 +227,7 @@ func (d *DB) StyleList(ctx context.Context, opts StyleListOptions) (StyleListRes
 		result.Lines = append(result.Lines, styleViewOf(row, tr))
 	}
 	result.Count = len(result.Lines)
-	info, err := d.ListCutoff(ctx, len(result.Lines), "style_titulaire"+where, args, opts.Warn)
+	info, err := d.ListCutoff(ctx, len(result.Lines), "style_titulaire st"+where, args, opts.Warn)
 	if err != nil {
 		return StyleListResult{}, "", err
 	}

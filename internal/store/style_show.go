@@ -51,11 +51,16 @@ type StyleShowResult struct {
 	History       []StyleHistoryLine `json:"history"`
 }
 
+// styleShowSQL reads one joined style row, sealed scopes excluded (#695): a sealed style answers not found.
+func styleShowSQL() string {
+	return styleJoinedQuery + " WHERE st.id=? AND " + unsealedStyleCondition("st")
+}
+
 // StyleShow is `style show` (style_voir).
 func (d *DB) StyleShow(ctx context.Context, id int64, tr *core.Translator) (StyleShowResult, error) {
 	var result StyleShowResult
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, styleJoinedQuery+" WHERE st.id=?", id)
+		row, err := oneRow(ctx, c, styleShowSQL(), id)
 		if err != nil {
 			return err
 		}
@@ -74,7 +79,8 @@ func (d *DB) StyleShow(ctx context.Context, id int64, tr *core.Translator) (Styl
 			if !ok || replacesID == 0 {
 				break
 			}
-			next, err := oneRow(ctx, c, "SELECT * FROM style_titulaire WHERE id=?", replacesID)
+			next, err := oneRow(ctx, c,
+				"SELECT * FROM style_titulaire WHERE id=? AND "+unsealedStyleCondition("style_titulaire"), replacesID)
 			if err != nil {
 				return err
 			}
@@ -127,7 +133,8 @@ func FindStyleChannelOnConn(ctx context.Context, c *sql.Conn, ref string, tr *co
 	ref = strings.TrimSpace(ref)
 	translator := ruleTranslator(tr)
 	if isDigits(ref) {
-		row, err := oneRow(ctx, c, "SELECT * FROM canal WHERE id=?", mustParseDigits(ref))
+		row, err := oneRow(ctx, c,
+			"SELECT * FROM canal WHERE id=? AND "+unsealedChannelCondition("canal"), mustParseDigits(ref))
 		if err != nil {
 			return nil, err
 		}
@@ -137,7 +144,7 @@ func FindStyleChannelOnConn(ctx context.Context, c *sql.Conn, ref string, tr *co
 		}
 		return row, nil
 	}
-	rows, err := rowMap(ctx, c, "SELECT * FROM canal WHERE titre=?", ref)
+	rows, err := rowMap(ctx, c, "SELECT * FROM canal WHERE titre=? AND "+unsealedChannelCondition("canal"), ref)
 	if err != nil {
 		return nil, err
 	}
@@ -247,7 +254,8 @@ func (d *DB) StyleResolve(ctx context.Context, opts StyleResolveOptions) (StyleR
 			context.TopicID = &tid
 		}
 		rows, err := rowMap(ctx, c,
-			"SELECT * FROM style_titulaire WHERE valide_au IS NULL AND statut<>'refuse' ORDER BY id")
+			"SELECT * FROM style_titulaire WHERE valide_au IS NULL AND statut<>'refuse' AND "+
+				unsealedStyleCondition("style_titulaire")+" ORDER BY id")
 		if err != nil {
 			return err
 		}

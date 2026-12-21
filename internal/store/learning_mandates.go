@@ -214,10 +214,16 @@ func learningTripleKey(channelID, personID, topicID *int64) string {
 	return value(channelID) + "/" + value(personID) + "/" + value(topicID)
 }
 
+// learningCandidateRowsSQL reads the mandate candidate figures, groups tied to a sealed channel or person
+// excluded (#695).
+func learningCandidateRowsSQL() string {
+	return "SELECT * FROM v_candidats WHERE validees_telles_quelles >= ? AND refusees = 0 AND " +
+		unsealedCandidateGroupCondition("v_candidats")
+}
+
 // learningMandateCandidatesOnConn is `_donnees_mandats`.
 func learningMandateCandidatesOnConn(ctx context.Context, c *sql.Conn, nowISO string) ([]core.LearningMandateCandidate, error) {
-	candidateRows, err := rowMap(ctx, c,
-		"SELECT * FROM v_candidats WHERE validees_telles_quelles >= ? AND refusees = 0", core.LearningMandateValidations)
+	candidateRows, err := rowMap(ctx, c, learningCandidateRowsSQL(), core.LearningMandateValidations)
 	if err != nil {
 		return nil, err
 	}
@@ -322,6 +328,37 @@ func learningMandateCandidatesOnConn(ctx context.Context, c *sql.Conn, nowISO st
 	return candidates, nil
 }
 
+// learningCorrectionRowsSQL reads the corrected or refused proposals, sealed proposals excluded (#695).
+func learningCorrectionRowsSQL(refus string) string {
+	return "SELECT p.id, MAX(rt.cree_le) AS le, p.canal_id, m.auteur_personne_id AS auteur, m.sujet_id FROM " +
+		"reponse_titulaire rt JOIN proposition p ON p.id=rt.proposition_id LEFT JOIN message m ON m.id=p.message_id " +
+		"WHERE " + refus + " AND " + unsealedProposalCondition("p") + " GROUP BY p.id ORDER BY p.id"
+}
+
+// learningWrittenSQL reads the recently written rows of one table; styles scoped to a sealed person or
+// conversation stay out of the signals (#695), owner facts alone carry no sealed condition.
+func learningWrittenSQL(table string) string {
+	query := "SELECT cree_le, personne_id FROM " + table + " WHERE cree_le>=?"
+	if table == "style_titulaire" {
+		query += " AND " + unsealedStyleCondition(table)
+	}
+	return query
+}
+
+// learningDormantSQL reads the dormant topics; only an unsealed pre-flight keeps a topic awake (#695).
+func learningDormantSQL() string {
+	return "SELECT id FROM sujet s WHERE cree_le<? AND NOT EXISTS (SELECT 1 FROM message m WHERE m.sujet_id=s.id " +
+		"AND m.recu_le>=?) AND NOT EXISTS (SELECT 1 FROM preflight p WHERE p.sujet_id=s.id AND p.cree_le>=? " +
+		"AND " + unsealedPreflightCondition("p") + ")"
+}
+
+// learningMisfollowedSQL reads the misfollowed-rule counts, sealed proposals excluded (#695).
+func learningMisfollowedSQL(refus string) string {
+	return "SELECT x.rule_id, COUNT(DISTINCT x.proposition_id) AS n FROM rule_shown x JOIN reponse_titulaire rt " +
+		"ON rt.proposition_id=x.proposition_id WHERE " + refus + " AND EXISTS (SELECT 1 FROM proposition sdp " +
+		"WHERE sdp.id=x.proposition_id AND " + unsealedProposalCondition("sdp") + ") GROUP BY x.rule_id"
+}
+
 // learningRuleSignalsOnConn is `signaux_rules`: the rule family signals from the stored facts.
 func learningRuleSignalsOnConn(ctx context.Context, c *sql.Conn, nowISO, embeddingModel string, loc *time.Location, tr *core.Translator) ([]core.LearningSignal, error) {
 	loaded, err := loadRulesOnConn(ctx, c)
@@ -336,10 +373,7 @@ func learningRuleSignalsOnConn(ctx context.Context, c *sql.Conn, nowISO, embeddi
 		return core.ToUTCISO(now.AddDate(0, 0, -days))
 	}
 	refus := "rt.reponse IN ('corrige','refuse') AND rt.cree_le>=?"
-	correctionRows, err := rowMap(ctx, c,
-		"SELECT p.id, MAX(rt.cree_le) AS le, p.canal_id, m.auteur_personne_id AS auteur, m.sujet_id FROM "+
-			"reponse_titulaire rt JOIN proposition p ON p.id=rt.proposition_id LEFT JOIN message m ON m.id=p.message_id "+
-			"WHERE "+refus+" GROUP BY p.id ORDER BY p.id", sinceDays(core.RuleSignalCorrectionDays))
+	correctionRows, err := rowMap(ctx, c, learningCorrectionRowsSQL(refus), sinceDays(core.RuleSignalCorrectionDays))
 	if err != nil {
 		return nil, err
 	}
@@ -370,7 +404,7 @@ func learningRuleSignalsOnConn(ctx context.Context, c *sql.Conn, nowISO, embeddi
 		written = append(written, core.RuleWritten{At: entry.rule.CreatedAt, Targets: entry.rule.Targets})
 	}
 	for _, table := range []string{"fait_personne", "style_titulaire"} {
-		rows, err := rowMap(ctx, c, "SELECT cree_le, personne_id FROM "+table+" WHERE cree_le>=?", sinceDays(core.RuleSignalCorrectionDays))
+		rows, err := rowMap(ctx, c, learningWrittenSQL(table), sinceDays(core.RuleSignalCorrectionDays))
 		if err != nil {
 			return nil, err
 		}
@@ -412,10 +446,7 @@ func learningRuleSignalsOnConn(ctx context.Context, c *sql.Conn, nowISO, embeddi
 		archived = append(archived, mustInt(row, "id"))
 	}
 	dormantSince := sinceDays(core.RuleSignalDormantDays)
-	dormantRows, err := rowMap(ctx, c,
-		"SELECT id FROM sujet s WHERE cree_le<? AND NOT EXISTS (SELECT 1 FROM message m WHERE m.sujet_id=s.id "+
-			"AND m.recu_le>=?) AND NOT EXISTS (SELECT 1 FROM preflight p WHERE p.sujet_id=s.id AND p.cree_le>=?)",
-		dormantSince, dormantSince, dormantSince)
+	dormantRows, err := rowMap(ctx, c, learningDormantSQL(), dormantSince, dormantSince, dormantSince)
 	if err != nil {
 		return nil, err
 	}
@@ -423,10 +454,7 @@ func learningRuleSignalsOnConn(ctx context.Context, c *sql.Conn, nowISO, embeddi
 	for _, row := range dormantRows {
 		dormant = append(dormant, mustInt(row, "id"))
 	}
-	misfollowedRows, err := rowMap(ctx, c,
-		"SELECT x.rule_id, COUNT(DISTINCT x.proposition_id) AS n FROM rule_shown x JOIN reponse_titulaire rt "+
-			"ON rt.proposition_id=x.proposition_id WHERE "+refus+" GROUP BY x.rule_id",
-		sinceDays(core.RuleSignalMisfollowedDays))
+	misfollowedRows, err := rowMap(ctx, c, learningMisfollowedSQL(refus), sinceDays(core.RuleSignalMisfollowedDays))
 	if err != nil {
 		return nil, err
 	}

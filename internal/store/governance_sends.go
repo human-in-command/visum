@@ -38,19 +38,26 @@ type UnreportedAutoResult struct {
 	Total      int              `json:"total"`
 }
 
+// unreportedAutoDeliveriesSQL reads the unreported automatic sends, sealed exchanges excluded (#695):
+// their channel title and proposal text stay hidden.
+func unreportedAutoDeliveriesSQL() string {
+	return `
+		SELECT e.id, e.le, e.mandat_id, e.canal_id, e.message_id, e.marque, e.taille, e.ref_message,
+		       e.simule, e.http, c.titre AS canal, m.titre AS mandat, m.supervision AS supervision,
+		       pr.destinataires, pr.texte
+		FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id LEFT JOIN mandat m ON m.id=e.mandat_id
+		LEFT JOIN proposition pr ON pr.id=e.proposition_id
+		WHERE e.mode='auto' AND e.simule=0 AND e.type='message' AND COALESCE(c.type,'')<>'notes' AND ` +
+		unsealedSendCondition("e") + ` AND NOT EXISTS
+		  (SELECT 1 FROM lien l WHERE l.objet_table='envoi' AND l.objet_id=e.id AND l.type='compte_rendu') ORDER BY e.id`
+}
+
 // UnreportedAutoDeliveries is the read-only half of `report deliveries`: the same list the
 // Python depot defines, with nothing marked as reported.
 func (d *DB) UnreportedAutoDeliveries(ctx context.Context, loc *time.Location) (UnreportedAutoResult, error) {
 	result := UnreportedAutoResult{Unreported: []UnreportedSend{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		rows, err := rowMap(ctx, c, `
-			SELECT e.id, e.le, e.mandat_id, e.canal_id, e.message_id, e.marque, e.taille, e.ref_message,
-			       e.simule, e.http, c.titre AS canal, m.titre AS mandat, m.supervision AS supervision,
-			       pr.destinataires, pr.texte
-			FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id LEFT JOIN mandat m ON m.id=e.mandat_id
-			LEFT JOIN proposition pr ON pr.id=e.proposition_id
-			WHERE e.mode='auto' AND e.simule=0 AND e.type='message' AND COALESCE(c.type,'')<>'notes' AND NOT EXISTS
-			  (SELECT 1 FROM lien l WHERE l.objet_table='envoi' AND l.objet_id=e.id AND l.type='compte_rendu') ORDER BY e.id`)
+		rows, err := rowMap(ctx, c, unreportedAutoDeliveriesSQL())
 		if err != nil {
 			return err
 		}
@@ -112,16 +119,23 @@ type UncertainResult struct {
 	Guidance  string          `json:"guidance"`
 }
 
+// uncertainDeliveriesSQL reads the uncertain reservations, sealed exchanges excluded (#695): their channel
+// title and external reference stay hidden.
+func uncertainDeliveriesSQL() string {
+	return `
+		SELECT e.id, e.type, e.operation, e.evenement_id, e.proposition_id, e.message_id, e.canal_id, e.le,
+		       e.mode, e.marque, e.taille, c.titre AS canal, c.ref_externe
+		FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id
+		WHERE e.simule=0 AND e.ref_message IS NULL AND e.http IS NULL AND ` +
+		unsealedSendCondition("e") + ` ORDER BY e.id`
+}
+
 // UncertainDeliveries is `delivery uncertain` (envoi_incertains): reservations the agent
 // must re-read in the conversation before anything else may be sent for their proposal.
 func (d *DB) UncertainDeliveries(ctx context.Context, loc *time.Location) (UncertainResult, error) {
 	result := UncertainResult{Uncertain: []UncertainSend{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		rows, err := rowMap(ctx, c, `
-			SELECT e.id, e.type, e.operation, e.evenement_id, e.proposition_id, e.message_id, e.canal_id, e.le,
-			       e.mode, e.marque, e.taille, c.titre AS canal, c.ref_externe
-			FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id
-			WHERE e.simule=0 AND e.ref_message IS NULL AND e.http IS NULL ORDER BY e.id`)
+		rows, err := rowMap(ctx, c, uncertainDeliveriesSQL())
 		if err != nil {
 			return err
 		}

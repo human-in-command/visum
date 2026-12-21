@@ -72,6 +72,12 @@ type PreflightListOptions struct {
 	Warn     func(string)
 }
 
+// preflightListSQL reads the pre-flight rows, sealed targets excluded (#695): quoted context, seen messages
+// and confirmed text stay hidden, listing and cutoff count alike.
+func preflightListSQL() string {
+	return "SELECT * FROM preflight WHERE " + unsealedPreflightCondition("preflight") + " ORDER BY id DESC LIMIT ?"
+}
+
 // PreflightListResult is the answer of `preflight list`, with its cutoff summary.
 type PreflightListResult struct {
 	Preflights []core.PreflightSummary `json:"preflights"`
@@ -89,7 +95,7 @@ func (d *DB) PreflightList(ctx context.Context, opts PreflightListOptions) (Pref
 	limit := listLimitValue(opts.Limit, 20)
 	records := []core.PreflightRecord{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		rows, err := rowMap(ctx, c, "SELECT * FROM preflight ORDER BY id DESC LIMIT ?", limit)
+		rows, err := rowMap(ctx, c, preflightListSQL(), limit)
 		if err != nil {
 			return err
 		}
@@ -105,7 +111,7 @@ func (d *DB) PreflightList(ctx context.Context, opts PreflightListOptions) (Pref
 	if err != nil {
 		return PreflightListResult{}, err
 	}
-	info, err := d.ListCutoff(ctx, len(records), "preflight", nil, opts.Warn)
+	info, err := d.ListCutoff(ctx, len(records), "preflight WHERE "+unsealedPreflightCondition("preflight"), nil, opts.Warn)
 	if err != nil {
 		return PreflightListResult{}, err
 	}
@@ -118,6 +124,11 @@ func (d *DB) PreflightList(ctx context.Context, opts PreflightListOptions) (Pref
 		result.Preflights = append(result.Preflights, summary)
 	}
 	return result, nil
+}
+
+// preflightShowSQL reads one pre-flight row, sealed targets excluded (#695): they answer not found.
+func preflightShowSQL() string {
+	return "SELECT * FROM preflight WHERE id=? AND " + unsealedPreflightCondition("preflight")
 }
 
 // PreflightShowResult is `preflight show`: the summary plus the bound text and context.
@@ -143,7 +154,7 @@ func (d *DB) PreflightShow(ctx context.Context, reference string, opts Preflight
 	now := d.governanceNow(opts.Now)
 	var result PreflightShowResult
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, "SELECT * FROM preflight WHERE id=?", id)
+		row, err := oneRow(ctx, c, preflightShowSQL(), id)
 		if err != nil {
 			return err
 		}

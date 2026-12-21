@@ -117,7 +117,8 @@ func (d *DB) toneCandidates(ctx context.Context, req ToneRequest, seal string) [
 		return found
 	}
 	_ = d.readConn(ctx, func(c *sql.Conn) error {
-		query, args := "SELECT texte, tone_check, cree_le FROM proposition WHERE canal_id=? AND tone_check IS NOT NULL", []any{req.Channel.ID}
+		query, args := "SELECT texte, tone_check, cree_le FROM proposition WHERE canal_id=? AND tone_check IS NOT NULL "+
+			"AND "+unsealedProposalCondition("proposition"), []any{req.Channel.ID}
 		if req.MessageID != nil {
 			query += " AND message_id=?"
 			args = append(args, *req.MessageID)
@@ -135,7 +136,8 @@ func (d *DB) toneCandidates(ctx context.Context, req ToneRequest, seal string) [
 			}
 		}
 		earlier, err := rowMap(ctx, c, "SELECT contexte, confirme_le, consomme_le, cree_le FROM preflight WHERE canal_id=? AND "+
-			"texte_sha256=? AND etat IN ('confirme','consomme') ORDER BY id DESC LIMIT ?", req.Channel.ID, seal, toneCacheScanLimit)
+			"texte_sha256=? AND etat IN ('confirme','consomme') AND "+unsealedPreflightCondition("preflight")+
+			" ORDER BY id DESC LIMIT ?", req.Channel.ID, seal, toneCacheScanLimit)
 		for _, row := range earlier {
 			if stored, ok := toneOfContext(rowString(row, "contexte")); ok {
 				found = append(found, cachedTone{stored, cmp.Or(rowString(row, "confirme_le"), rowString(row, "consomme_le"),

@@ -122,6 +122,8 @@ func (d *DB) ProposalList(ctx context.Context, opts ProposalListOptions) (Propos
 	if !opts.All {
 		cond = append(cond, "pr.action<>'rien'")
 	}
+	// Sealed targets stay hidden (#695): the condition reads always true when nobody is sealed.
+	cond = append(cond, unsealedProposalCondition("pr"))
 	where := ""
 	if len(cond) > 0 {
 		where = "WHERE " + cond[0]
@@ -248,11 +250,16 @@ type ProposalShowResult struct {
 	Message  *ProposalMessageBrief `json:"message"`
 }
 
+// proposalShowRowSQL reads one proposal row, sealed proposals excluded (#695): they answer not found.
+func proposalShowRowSQL() string {
+	return "SELECT * FROM proposition WHERE id=? AND " + unsealedProposalCondition("proposition")
+}
+
 // ProposalShow is `proposal show` (cmd_proposition_voir).
 func (d *DB) ProposalShow(ctx context.Context, proposalID int64) (ProposalShowResult, error) {
 	result := ProposalShowResult{Answers: []OwnerAnswer{}, Sends: []ProposalSend{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, "SELECT * FROM proposition WHERE id=?", proposalID)
+		row, err := oneRow(ctx, c, proposalShowRowSQL(), proposalID)
 		if err != nil {
 			return err
 		}
