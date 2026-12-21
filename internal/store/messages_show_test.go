@@ -303,3 +303,26 @@ func TestLocalMailSearchAndThread(t *testing.T) {
 		t.Fatalf("mail reads write nothing: %d -> %d", before, got)
 	}
 }
+
+func TestMessageShowExposesEditedAt(t *testing.T) {
+	db := openTestDB(t)
+	fx := seedMessagesFixture(t, db)
+	loc := parisLoc(t)
+	// give the chat message an edited_at
+	execState(t, db, "UPDATE message SET edited_at='2026-10-20T09:00:00Z' WHERE id=?", fx.chatMsg)
+	shown, err := db.MessageShow(context.Background(), fx.chatMsg, MessageShowOptions{Location: loc, Now: messagesTestNow})
+	if err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	if shown.EditedLocal == nil || *shown.EditedLocal != "2026-10-20T11:00:00+02:00" {
+		t.Fatalf("edited_at_local: got %v, want Paris local time", shown.EditedLocal)
+	}
+	// without edited_at, the field is absent
+	shown2, err := db.MessageShow(context.Background(), fx.mailMsg, MessageShowOptions{Location: loc, Now: messagesTestNow})
+	if err != nil {
+		t.Fatalf("show mail: %v", err)
+	}
+	if shown2.EditedLocal != nil {
+		t.Fatalf("edited_at_local absent: got %v, want nil", shown2.EditedLocal)
+	}
+}

@@ -46,6 +46,7 @@ type MessageSummaryLine struct {
 	Preview        string         `json:"preview"`
 	Status         string         `json:"status"`
 	Urgency        *string        `json:"urgency,omitempty"`
+	EditedLocal    *string        `json:"edited_at,omitempty"`
 	HasAttachments bool           `json:"has_attachments"`
 	TopicID        *int64         `json:"topic_id,omitempty"`
 	CaseID         *int64         `json:"case_id,omitempty"`
@@ -170,6 +171,7 @@ func messageSummaryFromRow(row map[string]any, channelTitle, channelType *string
 		Urgency: textPtr(row, "urgence"), HasAttachments: mustInt(row, "a_pieces") != 0,
 		TopicID: intPtr(row, "sujet_id"), CaseID: intPtr(row, "dossier_id"),
 		FollowUpLocal: localPtr(rowString(row, "echeance_relance"), loc),
+		EditedLocal:   localPtr(rowString(row, "edited_at"), loc),
 	}
 }
 

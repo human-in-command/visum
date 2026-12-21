@@ -17,7 +17,7 @@ const (
 	BaseVersion = 23
 	// LatestVersion is the last migration this code knows. A database above it was migrated by a newer Visum: it is
 	// refused, never opened with a schema this code cannot read.
-	LatestVersion = 42
+	LatestVersion = 43
 	// Version032 is the `user_version` of a database Visum 0.3.2 created: it numbered its schema 1.
 	Version032 = 1
 )

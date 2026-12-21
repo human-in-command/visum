@@ -92,11 +92,20 @@ func addIngestCounts(dst *IngestCounts, add IngestCounts) {
 func (b *ingestBatch) ingestMessage(ctx context.Context, c *sql.Conn, m core.SourceMessage,
 	channelID int64, channelType string, seeding bool,
 	wakeups *[]core.WakeupMessage, counts *IngestCounts) error {
-	known, err := oneRow(ctx, c, "SELECT id FROM message WHERE ref_message=?", m.Ref)
+	known, err := oneRow(ctx, c, "SELECT id, edited_at, corps_texte FROM message WHERE ref_message=?", m.Ref)
 	if err != nil {
 		return err
 	}
 	if known != nil {
+		storedEdited := rowString(known, "edited_at")
+		storedBody := rowString(known, "corps_texte")
+		if m.EditedAt != "" && (storedEdited == "" || m.EditedAt > storedEdited || (m.EditedAt == storedEdited && storedBody != m.Body)) {
+			if _, err := c.ExecContext(ctx,
+				"UPDATE message SET corps_texte=?, edited_at=? WHERE id=?",
+				nullString(m.Body), m.EditedAt, mustInt(known, "id")); err != nil {
+				return err
+			}
+		}
 		counts.AlreadyKnown++
 		return nil
 	}
@@ -319,6 +328,7 @@ func (b *ingestBatch) insertMessageRecords(ctx context.Context, c *sql.Conn, m c
 		Field{Name: "recu_le", Value: m.ReceivedAt},
 		Field{Name: "objet", Value: nullString(m.Subject)},
 		Field{Name: "corps_texte", Value: nullString(m.Body)},
+		Field{Name: "edited_at", Value: nullString(m.EditedAt)},
 		Field{Name: "a_pieces", Value: boolToInt(m.HasAttachments)},
 		Field{Name: "sujet_id", Value: int64PtrOrNil(att.topicID)},
 		Field{Name: "dossier_id", Value: int64PtrOrNil(att.caseID)},
