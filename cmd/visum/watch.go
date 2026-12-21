@@ -2,8 +2,6 @@
 // runs one `collect` pass per round, a full one every `--interval` seconds and, with `--with-teams`, a Teams one every
 // `--teams-interval` seconds in between, applies the stored settings before each, and isolates the failure of one
 // round from the next. Each pass is the one `collect` runs (collect.go); the loop only schedules them.
-//
-// Whether Python answers instead is decided once, before the first round: a watch is never half native.
 package main
 
 import (
@@ -19,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -52,7 +51,7 @@ func floatArg(text string) (string, error) {
 	return text, nil
 }
 
-// runWatch answers `watch` natively, or hands the whole line to Python.
+// runWatch answers `watch` natively.
 func runWatch(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	return runBare(argv, req, prog0, stdout, stderr, watchDecl())
 }
@@ -90,8 +89,8 @@ func watchVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	w := &watchLoop{native: native, v: v, internal: internal, interval: watchSeconds(v, "intervalle", 300),
 		teamsEach: watchSeconds(v, "intervalle_teams", 60), withTeams: v.flag("avec_teams"), last: core.NullValue()} //nolint:misspell // internal dest names
 	w.maxTurns, _ = v.intValue("tours") //nolint:misspell // internal dest name
-	if w.handedOver(context.Background()) {
-		return handToPython(native, v, stdout, stderr)
+	if err := checkWatchStartup(context.Background(), native); err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
@@ -125,11 +124,35 @@ func watchVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	return succeed(w.native, internal, data, w.warnings, wantJSON, stdout, stderr)
 }
 
-// handedOver says whether Python answers the passes of this watch: decided on the configuration, before any round.
-func (w *watchLoop) handedOver(ctx context.Context) bool {
-	call := w.pass(false)
-	call.prepare(ctx) //nolint:errcheck // only the capture is read
-	return errors.Is(call.capture.err, errPassHandedOver)
+// checkWatchStartup validates configuration and the active startup connector as `config.charger()` does before
+// starting the watch loop.
+func checkWatchStartup(ctx context.Context, native nativeRead) error {
+	spaces, err := readSpacesOrConfigError(native.conf)
+	if err != nil {
+		return err
+	}
+	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
+	if err != nil {
+		return err
+	}
+	if trial == "1" {
+		return nil
+	}
+	premier := activeSystemOf(native.conf)
+	if len(spaces.Accounts) > 0 {
+		premier = spaces.Accounts[0].Provider
+	}
+	if core.IsBuiltInConnector(premier) {
+		return nil
+	}
+	registry, err := newConnectorRegistry(native.rt.tr, false)
+	if err != nil {
+		return err
+	}
+	_, err = openConnector(native.db, registry, premier, nil, connectors.Environment{
+		Config: native.conf, Clock: collectClock{}, Translator: native.rt.tr,
+	})
+	return err
 }
 
 // pass is the call of one round: the options of the watch, the stored settings laid over the configuration.

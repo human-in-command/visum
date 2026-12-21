@@ -1,7 +1,6 @@
 // The native `collection seed` command (from `cmd_amorcer` of `assistant/services_collecte.py`): the initial
 // pass that stores what the sources already hold as closed items, over every account the filters keep — real
-// mode, no conversation loop, no wake-up. The hand-over to Python is decided before anything is written,
-// locked or printed, like `collect`: a call is never half native, half Python.
+// mode, no conversation loop, no wake-up. All connectors and refusals are handled natively.
 package main
 
 import (
@@ -49,11 +48,11 @@ func (c *seedCall) run(ctx context.Context) int {
 	return c.execute(ctx)
 }
 
-// prepare reads the configuration and decides the hand-over, before any write.
+// prepare reads the configuration and builds the trial-aware connector registry, before any write.
 func (c *seedCall) prepare(ctx context.Context) (int, bool) {
-	spaces, err := core.ReadSpaces(c.native.conf)
+	spaces, err := readSpacesOrConfigError(c.native.conf)
 	if err != nil {
-		return c.fail(err.Error()), true
+		return c.failure(err), true
 	}
 	c.spaces = spaces
 	c.bySlug = map[string]core.Espace{}
@@ -66,18 +65,7 @@ func (c *seedCall) prepare(ctx context.Context) (int, bool) {
 	}
 	c.registry, err = newConnectorRegistry(c.native.rt.tr, trial == "1")
 	if err != nil {
-		return c.fail(err.Error()), true
-	}
-	// a seed pass signals nothing (`cmd_amorcer` passes no notifier), so only a connector that Go cannot
-	// open hands the line over — never a notification mode.
-	ported := map[string]bool{}
-	for _, name := range c.registry.Names() {
-		ported[name] = true
-	}
-	if code, _ := core.CollectHandover(core.CollectHandoverInput{
-		Accounts: c.filteredAccounts(), NativeProvider: func(provider string) bool { return ported[provider] },
-	}); code != "" {
-		return handToPython(c.native, c.v, c.stdout, c.stderr), true
+		return c.failure(err), true
 	}
 	return 0, false
 }

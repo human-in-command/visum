@@ -204,8 +204,8 @@ func connectionVaultWrite(ctx context.Context, native nativeRead, v *leafValues,
 	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
 }
 
-// connectionInspectOrDelegate answers `connection` natively for every built-in connector; only an external
-// (dotted) connector is delegated to Python.
+// connectionInspectOrDelegate answers `connection` natively for every built-in connector and refuses any
+// unknown or external connector as `config_invalid`.
 func connectionInspectOrDelegate(ctx context.Context, native nativeRead, v *leafValues, internal string,
 	target core.ConnectionTarget, isTrial, wantJSON bool, stdout, stderr io.Writer) int {
 	tr := native.rt.tr
@@ -218,23 +218,20 @@ func connectionInspectOrDelegate(ctx context.Context, native nativeRead, v *leaf
 		}, wantJSON, stdout, stderr)
 	}
 	if !core.IsBuiltInConnector(provider) {
-		if target.HasFilter || !strings.Contains(provider, ".") {
-			return writeAppFailure(native, internal, &core.AppError{
-				Code: "config_invalide",
-				Reason: tr.T("msg.registre.unknown_connector",
-					core.StringParam("connector", provider),
-					core.StringParam("known", strings.Join(core.BuiltInConnectors, ", "))),
-			}, wantJSON, stdout, stderr)
-		}
-		return handToPython(native, v, stdout, stderr)
+		return writeAppFailure(native, internal, &core.AppError{
+			Code: "config_invalide",
+			Reason: tr.T("msg.registre.unknown_connector",
+				core.StringParam("connector", provider),
+				core.StringParam("known", strings.Join(core.BuiltInConnectors, ", "))),
+		}, wantJSON, stdout, stderr)
 	}
 	stateOnly := v.flag("etat") //nolint:misspell // internal dest name, shared with Python
 	if !stateOnly {
 		switch provider {
 		case gmail.Name:
-			return connectionGmailSignIn(ctx, native, v, internal, target, wantJSON, stdout, stderr)
+			return connectionGmailSignIn(ctx, native, internal, target, wantJSON, stdout, stderr)
 		case m365.Name:
-			return connectionM365SignIn(ctx, native, v, internal, target, wantJSON, stdout, stderr)
+			return connectionM365SignIn(ctx, native, internal, target, wantJSON, stdout, stderr)
 		}
 	}
 	// The takeover of the legacy credential files runs before the settings are read, as at the reference's startup.
@@ -275,15 +272,16 @@ type gmailSignInConnector interface {
 // loopback PKCE flow of the adapter, the URL and the wait said on stderr, the pasted callback address accepted,
 // and the answer of the reference (`connecter` of `assistant/connecteurs/gmail/connexion.py`): connected, where the
 // token is stored, the rights it grants, and the send mode. No secret is ever printed or logged.
-func connectionGmailSignIn(ctx context.Context, native nativeRead, v *leafValues, internal string,
+func connectionGmailSignIn(ctx context.Context, native nativeRead, internal string,
 	target core.ConnectionTarget, wantJSON bool, stdout, stderr io.Writer) int {
 	conn, err := openNamedConnector(native, gmail.Name, target.Account)
 	if err != nil {
-		return handToPython(native, v, stdout, stderr) //nolint:nilerr // an unreadable configuration is Python's to report
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	signer, ok := conn.(gmailSignInConnector)
 	if !ok {
-		return handToPython(native, v, stdout, stderr)
+		return writeAppFailure(native, internal, capabilityMissingError(native.rt.tr, gmail.Name, "connexion"), //nolint:misspell // capability key
+			wantJSON, stdout, stderr)
 	}
 	show := func(line string) {
 		_, _ = io.WriteString(stderr, line+"\n")
@@ -304,19 +302,20 @@ var m365SignInEnvironment = func(native nativeRead) connectors.Environment {
 // device-code flow of the adapter (`core.ConnectorSignIn`), the URL and code written on stderr, and the
 // answer of the reference (`cmd_connexion` of `assistant/connecteurs/m365/connexion.py`): connected, where
 // the token is stored, and the rights it grants. No secret or device code is ever printed or logged.
-func connectionM365SignIn(ctx context.Context, native nativeRead, v *leafValues, internal string,
+func connectionM365SignIn(ctx context.Context, native nativeRead, internal string,
 	target core.ConnectionTarget, wantJSON bool, stdout, stderr io.Writer) int {
 	registry, err := newConnectorRegistry(native.rt.tr, false)
 	if err != nil {
-		return handToPython(native, v, stdout, stderr) //nolint:nilerr // an unreadable configuration is Python's to report
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	conn, err := openConnector(native.db, registry, m365.Name, target.Account, m365SignInEnvironment(native))
 	if err != nil {
-		return handToPython(native, v, stdout, stderr) //nolint:nilerr // an unreadable configuration is Python's to report
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	signer, ok := conn.(core.ConnectorSignIn)
 	if !ok {
-		return handToPython(native, v, stdout, stderr)
+		return writeAppFailure(native, internal, capabilityMissingError(native.rt.tr, m365.Name, "connexion"), //nolint:misspell // capability key
+			wantJSON, stdout, stderr)
 	}
 	show := func(line string) {
 		_, _ = io.WriteString(stderr, line+"\n")

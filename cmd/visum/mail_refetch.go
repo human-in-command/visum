@@ -2,10 +2,8 @@
 // `cmd_relire_corps` and `cmd_relire_classe_source` of `assistant/services_mail.py`, issues #70,
 // #27 and #478). Both reread at the source, one mail at a time, throttled; dry run by default:
 // nothing is written and no backup is taken. `--apply` backs the database up first, then writes
-// only what a concurrent collection cannot have changed. A connector Go does not open hands the
-// whole line to Python before any read at the source and before any write; a connector of the Go
-// registry without the asked ability is refused or skipped by name, exactly as the reference's
-// `capacite` and `hasattr` checks do.
+// only what a concurrent collection cannot have changed. A connector without the asked ability is
+// refused or skipped by name, and an unknown or trial-locked connector is refused natively.
 
 package main
 
@@ -72,14 +70,18 @@ func refetchSince(native nativeRead, v *leafValues, internal string, wantJSON bo
 func mailRefetchBodiesVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ctx := context.Background()
-	system := activeSystemOf(native.conf)
-	if trial, _, err := native.db.Setting(ctx, demoMarkerKey); err == nil && trial == "1" {
-		system = demo.Name // a trial database reads at the demo connector only
+	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	if opens, known := registryOpens(native, system); !known || !opens {
-		return handToPython(native, v, stdout, stderr)
+	system := demo.Name
+	if trial != "1" {
+		if _, rerr := readSpacesOrConfigError(native.conf); rerr != nil {
+			return writeAppFailure(native, internal, rerr, wantJSON, stdout, stderr)
+		}
+		system = activeSystemOf(native.conf)
 	}
-	conn, err := openNamedConnector(native, system, nil)
+	conn, err := openTrialConnector(ctx, native, system, nil)
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
@@ -221,11 +223,6 @@ func messageRefetchSourceClassVerb(native nativeRead, v *leafValues, internal st
 	if done {
 		return code
 	}
-	for _, account := range accounts {
-		if opens, known := registryOpens(native, account.Provider); !known || !opens {
-			return handToPython(native, v, stdout, stderr)
-		}
-	}
 	kept, skipped, code, done := refetchClassAbility(ctx, native, internal, accounts, wantJSON, stdout, stderr)
 	if done {
 		return code
@@ -239,13 +236,12 @@ func messageRefetchSourceClassVerb(native nativeRead, v *leafValues, internal st
 }
 
 // refetchClassAccounts reads the accounts the backfill covers: every active one, or the one
-// --account names. None matching is the reference's not-found refusal; a configuration Go cannot
-// read is Python's to report.
+// --account names. None matching is the reference's not-found refusal.
 func refetchClassAccounts(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) ([]core.Compte, int, bool) {
-	spaces, err := core.ReadSpaces(native.conf)
+	spaces, err := readSpacesOrConfigError(native.conf)
 	if err != nil {
-		return nil, handToPython(native, v, stdout, stderr), true
+		return nil, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 	}
 	bySlug := map[string]core.Espace{}
 	for _, space := range spaces.Spaces {
@@ -268,7 +264,7 @@ func refetchClassAbility(ctx context.Context, native nativeRead, internal string
 	kept := make([]refetchClassKept, 0, len(accounts))
 	skipped := make([]refetchClassSkipped, 0)
 	for _, account := range accounts {
-		conn, err := openNamedConnector(native, account.Provider, &account)
+		conn, err := openTrialConnector(ctx, native, account.Provider, &account)
 		if err != nil {
 			return nil, nil, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 		}
