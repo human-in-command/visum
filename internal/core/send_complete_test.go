@@ -142,3 +142,52 @@ func TestSendDoneValue(t *testing.T) {
 		t.Error("a send that went out was authorized")
 	}
 }
+
+func TestPostedImagesCheck(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	two, one := 2, 1
+	for _, c := range []struct {
+		name   string
+		hosted *int
+		gap    bool
+	}{{"all hosted", &two, false}, {"one missing", &one, true}, {"not read again", nil, true}} {
+		value, gap := PostedImagesCheck(2, c.hosted, tr)
+		if got := value.Object.Keys(); !reflect.DeepEqual(got, []string{"declarees", "hebergees", "ecart"}) {
+			t.Fatalf("%s: keys %v", c.name, got)
+		}
+		told, _ := value.Object.Get("ecart")
+		if (gap != "") != c.gap || (told.Kind == ValueString) != c.gap {
+			t.Errorf("%s: gap %q, ecart %v", c.name, gap, told.Kind)
+		}
+		if seen, _ := value.Object.Get("hebergees"); (seen.Kind == ValueNull) != (c.hosted == nil) {
+			t.Errorf("%s: hosted %v", c.name, seen.Kind)
+		}
+	}
+}
+
+// TestSendImagesInAnswer: the images show after the pre-flight in the dry run, without their content id once
+// numbered, and the check of the posted message follows the follow-up line of a send.
+func TestSendImagesInAnswer(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	images := NumberHostedImages([]InspectedAttachment{{Path: "/tmp/a.png", Name: "chart", Size: 10, Seal: "s",
+		MIME: "image/png", ContentID: "cid-1"}})
+	summary := SendSummary{Mode: SendMode{Send: SendProposal, Mark: MarkMarquee}, DefaultMark: MarkMarquee,
+		TargetKind: TargetChat, Refusals: []Refusal{}, Preflight: "PF-1", Images: images,
+		Moved: []Value{StringValue("m")}}
+	keys := SendSummaryValue(summary, tr).Object.Keys()
+	if n := len(keys); n < 2 || keys[n-2] != "images_en_ligne" || keys[n-1] != "discussion_a_bouge" {
+		t.Fatalf("keys %v", keys)
+	}
+	listed, _ := SendSummaryValue(summary, tr).Object.Get("images_en_ligne")
+	if got := listed.List[0].Object.Keys(); !reflect.DeepEqual(got, []string{"nom", "taille", "sha256", "mime",
+		"id_temporaire"}) {
+		t.Errorf("a public image: %v", got)
+	}
+	hosted := 1
+	check, _ := PostedImagesCheck(1, &hosted, tr)
+	done := SendDoneValue(summary, SendDone{SendID: 1, ProposalID: 1, MessageID: 42, Commitment: true,
+		ClosedIDs: []int64{40}, ImagesCheck: &check}, tr).Object.Keys()
+	if n := len(done); done[n-3] != "a_noter" || done[n-2] != "controle_images" || done[n-1] != "messages_clos_rafale" {
+		t.Errorf("keys %v", done)
+	}
+}

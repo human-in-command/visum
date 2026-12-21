@@ -28,7 +28,7 @@ type SendCompletion struct {
 	Status         int
 	Mark           string
 	DefaultMark    string
-	MarkApprovalID *int64 // reserved: always nil from the native send, a switch with `--approval` is Python's
+	MarkApprovalID *int64
 	HotMinutes     int
 	PreflightID    int64
 	By             string
@@ -187,4 +187,17 @@ func (d *DB) SendCommitment(ctx context.Context, sendID int64) (bool, error) {
 		return err
 	})
 	return commitment, err
+}
+
+// MarkOverrideApprovalUsed says whether an approval already authorized a switch of mark (`deja` of
+// `surcharge_marque`): a switch is journaled on its send with the approval behind it.
+func (d *DB) MarkOverrideApprovalUsed(ctx context.Context, approvalID int64) (bool, error) {
+	used := false
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		row, err := oneRow(ctx, c, "SELECT id FROM historique WHERE table_nom='envoi' AND champ='marque' AND parole_id=?",
+			approvalID)
+		used = row != nil
+		return err
+	})
+	return used, err
 }

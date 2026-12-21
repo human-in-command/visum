@@ -4,8 +4,8 @@ Channel 2 is the one-to-one chat of Daniel (connector `demo`); message 42 is his
 line and the lookups are refused first; then every guardrail is gathered and either reported by --dry-run or refused,
 before anything is reserved. A real send that every guardrail lets through is reserved, refused by the demo connector
 (a certain failure, exit 4) and released: the pre-flight is confirmed again and the send row goes. A send already
-reserved for the proposal, delivered or not, is refused at the reservation. A first message and the other connectors
-stay Python's.
+reserved for the proposal, delivered or not, is refused at the reservation. A switch to ninja is backed by an approval,
+inline images are checked like the images of a mail. A first message and the other connectors stay Python's.
 """
 from ..scenario_blocks import _MESSAGE_OPEN, _write
 
@@ -107,4 +107,21 @@ SCENARIOS = (
            "native Go (#473): an automatic send by message creates its proposal at the reservation; the demo connector "
            "refuses the write and the release drops that proposal with the send row", setup=_SEND_AUTO_READY,
            seed=_SEND_AUTO_SEED),
+    _write("send-dry-run-mark-ninja-approval-demo",
+           ("send", "--message", "42", "--text", "Hi Daniel", "--mark", "ninja", "--approval", "Ninja is fine here",
+            "--dry-run"), "demo", 0,
+           "native Go (#473): a switch to ninja backed by a declared approval is checked without storing it"),
+    _write("send-proposal-mark-ninja-approval-demo",
+           _SEND_PROPOSAL + ("--mark", "ninja", "--approval", "Ninja is fine here"), "demo", 4,
+           "native Go (#473): the approval of the switch is recorded and bound to it, then the send is reserved, "
+           "refused by the demo connector and released", setup=_SEND_READY),
+    _write("send-dry-run-mail-mark-demo",
+           ("send", "--message", "46", "--text", "Numbers on Thursday.", "--mark", "marquee", "--dry-run"), "demo", 0,
+           "native Go (#473): a mail carries no mark: the switch asked is reported as mail_mark"),
+    _write("send-inline-marker-missing-demo",
+           ("send", "--message", "42", "--text", "Hi Daniel", "--inline", "logo=missing.png"), "demo", 2,
+           "native Go (#473): an --inline without its [image: NAME] placeholder is refused before any call"),
+    _write("send-dry-run-inline-missing-file-demo",
+           ("send", "--message", "42", "--text", "Hi Daniel [image: logo]", "--inline", "logo=missing.png", "--dry-run"),
+           "demo", 0, "native Go (#473): an image file that is not there is reported with the other refusals"),
 )

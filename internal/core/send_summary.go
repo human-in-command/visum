@@ -18,6 +18,7 @@ type SendSummary struct {
 	Refusals    []Refusal
 	Channel     string
 	Preflight   string
+	Images      []InspectedAttachment // the inline images, numbered for the hosted contents
 	Moved       []Value
 }
 
@@ -83,6 +84,9 @@ func SendSummaryValue(s SendSummary, tr *Translator) Value {
 		Field{Key: "canal", Value: StringValue(s.Channel)},
 		Field{Key: "preflight", Value: StringValue(preflight)},
 	)
+	if len(s.Images) > 0 {
+		obj.Set("images_en_ligne", AttachmentPublicValue(s.Images))
+	}
 	if len(s.Moved) > 0 {
 		obj.Set("discussion_a_bouge", ListValue(s.Moved))
 	}

@@ -90,9 +90,10 @@ PARTLY_NATIVE_COMMANDS = {
     ("react",),  # native Go guards and dry-run on trial (#474 PR 1); the real write is still Python's
     # a reply is native (#473): its checks, refusals and --dry-run, its reservation, its one write and its completion,
     # on the chat connectors routed by the channel, on Microsoft 365 or a mail connector when it is the active one, and
-    # on the trial database (reserved, refused, released). Python's: a first message (--person, or a proposal without a
-    # message), inline images, a switch of mark with --approval, a mail with a mark asked, any other connector, and an
-    # automatic send whose report goes over the bridge right after it (no --no-bridge)
+    # on the trial database (reserved, refused, released), with inline images and a switch of mark backed by an
+    # approval. Python's: a first message (--person, or a proposal without a message), any other connector, a dry run
+    # whose switch of mark needs a verified approval, and an automatic send whose report goes over the bridge right
+    # after it (no --no-bridge)
     ("send",),
     ("mail", "create"),
     ("mail", "reply"),

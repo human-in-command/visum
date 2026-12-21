@@ -1,7 +1,9 @@
 // The native `delivery resolve` write (ported from `envoi_resoudre` of `assistant/services_envoi_reprise.py` and
 // `clore_rafale_envoi` of `assistant/services_envoi.py`): the agent verified in the conversation whether an uncertain
 // send went out. A send that went out is completed, its proposal and message are marked sent, and the burst it covers
-// is closed; a send that did not go out frees the pre-flight the reservation consumed and is deleted. One transaction.
+// is closed, and what the pre-flight behind it put off is tied to it (`attacher_envoi` of
+// `assistant/services_qualification.py`); a send that did not go out frees the pre-flight the reservation consumed and
+// is deleted. One transaction.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -31,21 +33,6 @@ func uncertainDeliveryOnConn(ctx context.Context, c *sql.Conn, id int64) (map[st
 	return row, nil
 }
 
-// DeliveryResolvable reads an uncertain send and says whether the pre-flight that reserved it still owes a deferred
-// qualification, which only Python ties to a completed send. ErrDeliveryNotUncertain when it is not uncertain.
-func (d *DB) DeliveryResolvable(ctx context.Context, id int64) (owesQualification bool, err error) {
-	err = d.readConn(ctx, func(c *sql.Conn) error {
-		if _, err := uncertainDeliveryOnConn(ctx, c, id); err != nil {
-			return err
-		}
-		row, err := oneRow(ctx, c, "SELECT q.id FROM preflight p JOIN qualification_differee q ON q.preflight_id=p.id "+
-			"WHERE p.envoi_id=? AND q.envoi_id IS NULL LIMIT 1", id)
-		owesQualification = row != nil
-		return err
-	})
-	return owesQualification, err
-}
-
 // DeliveryResolution is what the agent verified: the send, its outcome, the reference they give for a send that went
 // out, and the two reasons the journals keep, already worded.
 type DeliveryResolution struct {
@@ -56,11 +43,14 @@ type DeliveryResolution struct {
 	Now             string
 	ConfirmedReason string // the status reason of the message of a send confirmed as gone
 	DeletedReason   string // the journal note of a reservation deleted as not sent
+	Translator      *core.Translator
 }
 
-// DeliveryResolutionResult lists the burst messages a send confirmed as gone closed.
+// DeliveryResolutionResult lists the burst messages a send confirmed as gone closed, and the qualifications its
+// pre-flight still owes (nil when none), with their reminder.
 type DeliveryResolutionResult struct {
 	ClosedIDs []int64
+	Deferred  *core.OwedQualifications
 }
 
 // ResolveDelivery settles an uncertain send in one transaction. A send that is no longer uncertain writes nothing.
@@ -72,7 +62,10 @@ func (d *DB) ResolveDelivery(ctx context.Context, in DeliveryResolution) (Delive
 			return err
 		}
 		if in.Outcome == core.DeliverySent {
-			out.ClosedIDs, err = d.confirmDeliverySent(ctx, c, send, in)
+			if out.ClosedIDs, err = d.confirmDeliverySent(ctx, c, send, in); err != nil {
+				return err
+			}
+			out.Deferred, err = attachResolvedQualifications(ctx, c, in)
 			return err
 		}
 		return d.freeDeliveryNotSent(ctx, c, in)
@@ -112,6 +105,17 @@ func (d *DB) confirmDeliverySent(ctx context.Context, c *sql.Conn, send map[stri
 	}
 	return d.closeSendBurst(ctx, c, burstOfSend{channelID: *channelID, targetID: *messageID, sendID: in.ID,
 		proposalID: proposalID, sentAt: sentAt}, in.By, in.Now)
+}
+
+// attachResolvedQualifications ties what the pre-flight that reserved the send put off to it, whatever the kind of the
+// send: a reaction or a calendar write owes them too.
+func attachResolvedQualifications(ctx context.Context, c *sql.Conn, in DeliveryResolution) (*core.OwedQualifications,
+	error) {
+	preflight, err := oneRow(ctx, c, "SELECT id FROM preflight WHERE envoi_id=?", in.ID)
+	if err != nil || preflight == nil {
+		return nil, err
+	}
+	return attachSendQualificationsOnConn(ctx, c, mustInt(preflight, "id"), in.ID, in.Now, in.Translator)
 }
 
 // freeDeliveryNotSent cancels the pre-flight the reservation consumed (a new send needs a new one, calendar writes
