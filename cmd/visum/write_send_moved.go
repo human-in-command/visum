@@ -66,14 +66,14 @@ func (r *sendRun) rereadSend(ctx context.Context, since, answerTo string) (sendR
 	var readErr error
 	if channel.Type == core.ChannelMail {
 		var supported bool
-		read, supported, readErr = store.ReadConversationSource(ctx, r.connector, request)
+		read, supported, readErr = store.ReadConversationSource(ctx, r.reader, request)
 		if !supported {
 			out := sendReread{state: core.RereadFailed, detail: tr.T("msg.services_preflight.reread_unsupported")}
 			out.replies, err = r.ownerReplies(ctx, nil, answerTo)
 			return out, err
 		}
 	} else {
-		read, readErr = store.ReadChatSource(ctx, r.connector, request)
+		read, readErr = store.ReadChatSource(ctx, r.reader, request)
 	}
 	if readErr != nil {
 		out := sendReread{state: core.RereadFailed, detail: tr.T("msg.services_preflight.reread_failed",

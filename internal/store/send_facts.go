@@ -69,19 +69,20 @@ type SendFactsInput struct {
 // SendFacts are what the guardrails of a send read. GuardMembers are the exact members of the guard, or else the
 // expected members of the conversation that have an address (`_garde`). Mandate is nil when the mode names none.
 type SendFacts struct {
-	Mode              core.SendMode
-	Interlocutors     []core.SendInterlocutor
-	RecipientNames    string
-	GuardTypes        []string
-	GuardMembers      []string
-	ForbiddenTerms    []string
-	KnownNoAddress    []core.KnownMemberAccount
-	Mandate           *core.MandateEvidence
-	CommitmentMandate bool
-	AutoSuspended     bool
-	AuthorIsOwner     bool
-	UnreadAttachments int
-	OwnerIDs          []int64
+	Mode               core.SendMode
+	Interlocutors      []core.SendInterlocutor
+	RecipientNames     string
+	GuardTypes         []string
+	GuardMembers       []string
+	ForbiddenTerms     []string
+	KnownNoAddress     []core.KnownMemberAccount
+	Mandate            *core.MandateEvidence
+	MandateSupervision string // how the automatic sends of the mandate are reported, "" without a mandate
+	CommitmentMandate  bool
+	AutoSuspended      bool
+	AuthorIsOwner      bool
+	UnreadAttachments  int
+	OwnerIDs           []int64
 }
 
 // SendFactsOf locks the mode of the message a send answers and reads every fact its guardrails weigh, in one
@@ -168,8 +169,9 @@ func containsText(list []string, text string) bool {
 // commitments in this context (`engagement_du_mandat`: never in the mode never).
 func sendMandateOf(ctx context.Context, c *sql.Conn, facts *SendFacts) error {
 	if id := facts.Mode.MandateID; id != nil {
-		row, err := oneRow(ctx, c, "SELECT m.etat, m.expire_le, m.parole_id, p.statut_verif AS parole_statut, "+
-			"p.source AS parole_source FROM mandat m LEFT JOIN parole p ON p.id=m.parole_id WHERE m.id=?", *id)
+		row, err := oneRow(ctx, c, "SELECT m.etat, m.expire_le, m.parole_id, m.supervision, "+
+			"p.statut_verif AS parole_statut, p.source AS parole_source FROM mandat m "+
+			"LEFT JOIN parole p ON p.id=m.parole_id WHERE m.id=?", *id)
 		if err != nil {
 			return err
 		}
@@ -177,6 +179,7 @@ func sendMandateOf(ctx context.Context, c *sql.Conn, facts *SendFacts) error {
 			facts.Mandate = &core.MandateEvidence{State: rowString(row, "etat"), ExpiresAt: rowString(row, "expire_le"),
 				ApprovalID: intPtr(row, "parole_id"), ApprovalStatus: rowString(row, "parole_statut"),
 				ApprovalSource: rowString(row, "parole_source")}
+			facts.MandateSupervision = rowString(row, "supervision")
 		}
 	}
 	if facts.Mode.Send == core.SendNever || facts.Mode.CommitmentMandateID == nil {
