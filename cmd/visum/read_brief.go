@@ -1,20 +1,16 @@
 // The native `brief` views (issue #402): `--today` and `--meeting REF` over the local store
 // (the triage-backed sections included), and the drafting forms (issue #485): --message,
 // --person, --conversation, --topic, --space and --moment give the `a_savoir` block read-only.
-// `--about` stays delegated to Python untouched (a wide history search).
+// `--about` (issue #583) answers over the local search of the history.
 package main
 
 import (
 	"context"
 	"io"
-	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
-
-// briefDelegateFlags are the flags of the forms this runner hands to Python.
-var briefDelegateFlags = []string{"--about"}
 
 // runBrief answers the bare `brief` command.
 func runBrief(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
@@ -29,10 +25,8 @@ func runBrief(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	if parseCommandArgs(tokens, before, commandDecl{}).help {
 		return writeHelp(argv, public, stdout, stderr)
 	}
-	if briefDelegates(tokens) {
-		return pythonDelegate(argv, stdout, stderr)
-	}
 	decl := commandDecl{options: []optDecl{
+		{flag: "--about", dest: "propos", kind: optVariadic},
 		{flag: "--today", dest: "aujourdhui", kind: optFlag}, //nolint:misspell // internal dest name
 		{flag: "--meeting", dest: "reunion", kind: optText},  //nolint:misspell // internal dest name
 		{flag: "--message", dest: "message", kind: optText},
@@ -47,7 +41,11 @@ func runBrief(argv []string, req request, prog0 string, stdout, stderr io.Writer
 		return writeHelp(argv, public, stdout, stderr)
 	}
 	if parsed.missingOpt != "" {
-		return writeUsage(argv, stringPointer(public), "argument "+parsed.missingOpt+": expected one argument", stdout, stderr)
+		expected := "expected one argument"
+		if parsed.missingOpt == "--about" {
+			expected = "expected at least one argument"
+		}
+		return writeUsage(argv, stringPointer(public), "argument "+parsed.missingOpt+": "+expected, stdout, stderr)
 	}
 	if parsed.invalidAs != "" {
 		return writeUsage(argv, stringPointer(public), invalidActorReason(parsed.invalidAs), stdout, stderr)
@@ -65,6 +63,9 @@ func runBrief(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	}
 	defer func() { _ = native.db.Close() }()
 	ctx := context.Background()
+	if parsed.has("propos") {
+		return briefAboutVerb(native, &parsed, internal, wantJSON, stdout, stderr)
+	}
 	if parsed.flag("aujourdhui") { //nolint:misspell // internal dest name
 		result, err := native.db.BriefDay(ctx, nowISO(native), native.rt.loc, native.rt.tr)
 		if err != nil {
@@ -90,21 +91,6 @@ func runBrief(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	}
 	reason := native.rt.tr.T("msg.services_brief.about_what") //nolint:misspell // internal message key
 	return failUsage(native, internal, reason, wantJSON, stdout, stderr)
-}
-
-// briefDelegates reports whether a drafting-oriented brief flag stands before any `--`.
-func briefDelegates(tokens []string) bool {
-	for _, token := range tokens {
-		if token == "--" {
-			return false
-		}
-		for _, flag := range briefDelegateFlags {
-			if token == flag || strings.HasPrefix(token, flag+"=") {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // briefDayValue is the answer of `brief --today` (`vue_jour`), sections in the reference order.
