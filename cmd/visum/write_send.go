@@ -2,9 +2,8 @@
 // command line, what the send answers, the source that answers for its conversation, then every guardrail and the
 // answer of `--dry-run`. Go answers where it can write: the chat connectors routed by the channel, Microsoft 365 and
 // the mail connectors when they are the active connector, and the demo connector of a trial database. A first message
-// (`--person`, or a proposal without an original message) is read by write_send_first.go; the creation of its
-// conversation and any other connector are Python's whole, and so is a dry run whose switch of mark needs a verified
-// approval (write_send_mark.go). A real send that every guardrail lets through is delivered by write_send_deliver.go.
+// (`--person`, or a proposal without an original message) is read by write_send_first.go. Any other connector is
+// Python's whole, and so is a dry run whose switch of mark needs a verified approval (write_send_mark.go). A real send that every guardrail lets through is delivered by write_send_deliver.go.
 
 //nolint:misspell // the internal command and dest names of the registry are French, byte for byte
 package main
@@ -205,7 +204,7 @@ func (r *sendRun) chooseSource(ctx context.Context) (int, bool) {
 		return r.failUsage(err.Error()), true
 	}
 	channelType := cmdRowString(r.target.Channel, "type")
-	if !r.sendable(source, channelType) || core.SendTargetKind(channelType, false) == "" || r.firstHandOver(source) {
+	if !r.sendable(source, channelType) || core.SendTargetKind(channelType, false) == "" {
 		return r.python(), true
 	}
 	r.source = source

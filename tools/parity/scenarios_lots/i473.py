@@ -6,9 +6,9 @@ before anything is reserved. A real send that every guardrail lets through is re
 (a certain failure, exit 4) and released: the pre-flight is confirmed again and the send row goes. A send already
 reserved for the proposal, delivered or not, is refused at the reservation. A switch to ninja is backed by an approval,
 inline images are checked like the images of a mail. The report of an automatic send goes over the bridge or to the
-notes chat natively. A first message (`--person`, or a proposal without an original message) is native to a
-conversation that exists, and its dry run is native for a conversation not created yet too; the real send that would
-create it, and the other connectors, stay Python's.
+notes chat natively. A first message (`--person`, or a proposal without an original message) is native too, to a
+conversation that exists or to one it creates: the demo connector refuses the creation, a certain failure, and the
+reservation is released. The other connectors stay Python's.
 """
 from ..scenario_blocks import _MESSAGE_OPEN, _write
 
@@ -74,8 +74,24 @@ _FIRST_UNCERTAIN_SEED = (
 )
 _PRIYA_OPEN = ("--json", "preflight", "open", "--action", "message", "--recipient", "Priya Raman", "--topic",
                "brightwater-dashboard", "--commitment", "no")
+_PRIYA_TEXT = "Hi Priya, quick question."
+_PRIYA_READY = (
+    _PRIYA_OPEN,
+    ("--json", "propose", "--person", "Priya Raman", "--judgment", "no", "--reason", "first message", "--text",
+     _PRIYA_TEXT),
+    ("--json", "proposal", "decide", "2", "--answer", "validated_as_is", "--approval", "OK in the notes chat"),
+    ("--json", "preflight", "confirm", "PF-1", "--text", _PRIYA_TEXT),
+)
 _GROUP_OPEN = ("--json", "preflight", "open", "--action", "message", "--recipient", "Priya Raman", "--recipient",
                "Tomás Ibarra", "--topic", "brightwater-dashboard", "--commitment", "no")
+_GROUP_TEXT = "Hi both, quick sync."
+_GROUP_READY = (
+    _GROUP_OPEN,
+    ("--json", "propose", "--person", "Priya Raman", "--person", "Tomás Ibarra", "--judgment", "no", "--reason",
+     "group check-in", "--text", _GROUP_TEXT),
+    ("--json", "proposal", "decide", "2", "--answer", "validated_as_is", "--approval", "OK in the notes chat"),
+    ("--json", "preflight", "confirm", "PF-1", "--text", _GROUP_TEXT),
+)
 _SEND_AUTO_READY = (
     ("--json", "mandate", "set", "--title", "Daniel status replies", "--send", "auto", "--channel", "2", "--topic",
      "brightwater-dashboard", "--approval", "OK in the notes chat"),
@@ -172,18 +188,26 @@ SCENARIOS = (
            "native Go (#473 PR 3c): a send of the chat without a reference nor a status is the send_uncertain "
            "refusal", seed=_FIRST_UNCERTAIN_SEED),
     _write("send-dry-run-person-pseudo-demo",
-           ("send", "--person", "Priya Raman", "--text", "Hi Priya, quick question.", "--dry-run"), "demo", 0,
+           ("send", "--person", "Priya Raman", "--text", _PRIYA_TEXT, "--dry-run"), "demo", 0,
            "native Go (#473 PR 3c): the dry run of a chat not created yet shows its creation and its planned calls",
            setup=(_PRIYA_OPEN,)),
     _write("send-dry-run-person-group-demo",
-           ("send", "--person", "Priya Raman", "--person", "Tomás Ibarra", "--text", "Hi both, quick sync.",
+           ("send", "--person", "Priya Raman", "--person", "Tomás Ibarra", "--text", _GROUP_TEXT,
             "--dry-run"), "demo", 0,
            "native Go (#473 PR 3c): the dry run of a group not created yet shows its members and its planned calls",
            setup=(_GROUP_OPEN,)),
     _write("send-person-pseudo-real-demo",
-           ("send", "--person", "Priya Raman", "--text", "Hi Priya, quick question."), "demo", 3,
-           "native Go (#473 PR 3c): a real send that would create the chat is Python's whole, before any reservation",
-           setup=(_PRIYA_OPEN,)),
+           ("send", "--person", "Priya Raman", "--text", _PRIYA_TEXT), "demo", 3,
+           "native Go (#473 PR 3c): a real send to a chat not created yet, without a proposal nor a pre-flight, is "
+           "refused before anything is reserved", setup=(_PRIYA_OPEN,)),
+    _write("send-first-pseudo-released-demo", ("send", "--proposal", "2", "--preflight", "PF-1"), "demo", 4,
+           "native Go (#473 PR 3c-2): a validated first message to a chat not created yet is reserved, the demo "
+           "connector refuses to open the chat (a certain failure) and the reservation is released",
+           setup=_PRIYA_READY),
+    _write("send-first-group-released-demo", ("send", "--proposal", "2", "--preflight", "PF-1"), "demo", 4,
+           "native Go (#473 PR 3c-2): a validated first message to a group not created yet is reserved, the demo "
+           "connector refuses to open the group and the reservation is released, no group left behind",
+           setup=_GROUP_READY),
     _write("send-dry-run-first-proposal-demo", ("send", "--proposal", "2", "--dry-run"), "demo", 0,
            "native Go (#473 PR 3c): a proposal without an original message is a first message to its chat",
            setup=(_FIRST_PROPOSE,)),

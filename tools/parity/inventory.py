@@ -48,37 +48,29 @@ def go_native_objects(path=_MAIN_GO):
 # ``("wakeup", "pace", "set")`` would cover only that command, ``wakeup pace list`` staying native. Entries of length 2 match two-word commands and any
 # longer command starting with those two words; entries of length 3 match three-word commands
 # (sub-groups such as ``wakeup pace set``); an entry of length 1 is a one-word command (``send``).
-DELEGATED_COMMANDS = {
-    # agenda: every verb is native Go (#475, #476)
-    # message: all verbs are native Go — confirm and sender (#453), sender-backfill (#479),
-    # refetch-source-class (#478), qualify, backfill-bursts (#606)
-    # collection: every verb is native Go — state and backfill-accounts (#456), seed (#468 PR 1) and
-    # history (#468 PR 2)
-    # channel: set and make-reactive are native Go (#452), attach-members too (#479)
-    # mail: all verbs are native Go — source reads and backfills (#478), dedupe (#457), and writes (#477)
-    # proposal: all verbs are native Go (#401, #455, #605)
-    # react: all native Go (#474) — guards, --dry-run and the real write, an unknown source and a connector
-    # without reaction names refused as the registry refuses them
-    # send: in part, see PARTLY_NATIVE_COMMANDS
-    ("send",),
-    # style: all verbs are native Go (#401, #445, #446)
-    # repo: complete and qualify are native Go (#451)
-}
+# agenda: every verb is native Go (#475, #476)
+# message: all verbs are native Go — confirm and sender (#453), sender-backfill (#479),
+# refetch-source-class (#478), qualify, backfill-bursts (#606)
+# collection: every verb is native Go — state and backfill-accounts (#456), seed (#468 PR 1) and
+# history (#468 PR 2)
+# channel: set and make-reactive are native Go (#452), attach-members too (#479)
+# mail: all verbs are native Go — source reads and backfills (#478), dedupe (#457), and writes (#477)
+# proposal: all verbs are native Go (#401, #455, #605)
+# react: all native Go (#474) — guards, --dry-run and the real write, an unknown source and a connector
+# without reaction names refused as the registry refuses them
+# send: native Go (#473) — a reply and a first message (to a conversation that exists or that it creates), their
+# guardrails, --dry-run, reservation, one write and completion, and the report of an automatic send; Python keeps,
+# behind the native command, any other connector, a dry run whose switch of mark needs a verified approval, a
+# report for the notes chat of a connector Go does not write, and a configuration or pre-flight Go cannot read
+# style: all verbs are native Go (#401, #445, #446)
+# repo: complete and qualify are native Go (#451)
+DELEGATED_COMMANDS = set()
 
 # Delegated commands ported piece by piece: Go serves some of their cases and hands the others to
 # Python. They stay in ``DELEGATED_COMMANDS`` until the last case is native, yet their native cases
 # already have enabled scenarios. Both entries go together.
-PARTLY_NATIVE_COMMANDS = {
-    # a reply is native (#473): its checks, refusals and --dry-run, its reservation, its one write and its completion,
-    # on the chat connectors routed by the channel, on Microsoft 365 or a mail connector when it is the active one, and
-    # on the trial database (reserved, refused, released), with inline images and a switch of mark backed by an
-    # approval, and the report of an automatic send over the bridge or to the notes chat; a first message (--person, or
-    # a proposal without a message) to a conversation that exists, and the dry run of one not created yet. Python's:
-    # the real send that creates a conversation, the dry run of a messaging connector's new chat, any other
-    # connector, a dry run whose switch of mark needs a verified approval, and a report for the notes chat of a
-    # connector Go does not write
-    ("send",),
-}
+# All commands are native Go (see DELEGATED_COMMANDS above).
+PARTLY_NATIVE_COMMANDS = set()
 
 
 def is_command_delegated(mots, native_objects):

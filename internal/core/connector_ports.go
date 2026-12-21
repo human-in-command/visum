@@ -76,6 +76,12 @@ type ConnectorChatOpener interface {
 	OpenChat(ctx context.Context, authorization WriteAuthorization, chat NewChatWrite) (NewChatReceipt, error)
 }
 
+// ConnectorPlannedCalls shows, without a call, what a first message to a conversation not created yet would ask the
+// provider (`appels_prevus` of the connector). False when the target names nothing the connector writes to.
+type ConnectorPlannedCalls interface {
+	PlannedCalls(target ChatTarget) (Value, bool)
+}
+
 // ConnectorReactions sets a reaction. Action `reaction`, target: the conversation.
 type ConnectorReactions interface {
 	React(ctx context.Context, authorization WriteAuthorization, reaction ReactionWrite) (WriteReceipt, error)

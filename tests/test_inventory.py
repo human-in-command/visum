@@ -52,11 +52,14 @@ class TestInventory(unittest.TestCase):
                 self.assertIn(c["objet"], native_objects, c["nom_en"])
 
     def test_delegated_verbs_inside_native_objects(self):
+        self.assertEqual(inventory.DELEGATED_COMMANDS, set())
+        self.assertEqual(inventory.PARTLY_NATIVE_COMMANDS, set())
+
         c = _entry(self.data, "mail creer")
         self.assertIsNotNone(c)
         self.assertEqual(c["nom_en"], "mail create")
         self.assertTrue(c["objet"] in inventory.go_native_objects(), c["nom_en"])
-        self.assertFalse(c["go_native"], c["nom_en"])
+        self.assertTrue(c["go_native"], c["nom_en"])
 
         c = _entry(self.data, "agenda creer")
         self.assertIsNotNone(c)
@@ -153,12 +156,13 @@ class TestInventory(unittest.TestCase):
         self.assertNotIn(("react",), inventory.PARTLY_NATIVE_COMMANDS)
         self.assertNotIn(("react",), inventory.DELEGATED_COMMANDS)
 
-    def test_send_is_partly_native(self):
+    def test_send_is_native(self):
         self.assertIn("send", inventory.go_native_objects())
         c = _entry(self.data, "envoyer")
         self.assertIsNotNone(c)
-        self.assertFalse(c["go_native"], c["nom_en"])
-        self.assertIn(("send",), inventory.PARTLY_NATIVE_COMMANDS)
+        self.assertTrue(c["go_native"], c["nom_en"])
+        self.assertNotIn(("send",), inventory.DELEGATED_COMMANDS)
+        self.assertNotIn(("send",), inventory.PARTLY_NATIVE_COMMANDS)
 
     def test_person_inventory_is_native_and_covered(self):
         c = _entry(self.data, "personne inventaire")
