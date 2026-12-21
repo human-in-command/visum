@@ -16,21 +16,25 @@ import (
 
 // sendCheck is what the guardrails of one send found.
 type sendCheck struct {
-	facts       store.SendFacts
-	defaultMark string
-	mode        core.SendMode // the mode, with the mark asked when there is one
-	target      string
-	seen        []string // the members read again, nil when they were not
-	expected    []string // the members meant to be there, nil when nobody confirmed them
-	groupFree   bool     // a group without an exact-members guard
-	confirmed   bool     // the members of such a group were confirmed at the pre-flight
-	markedText  string
-	html        *string
-	proposal    core.ProposalDecision
-	approval    core.ApprovalEvidence
-	autoWay     bool
-	refusals    []core.Refusal
-	moved       *sendMoved
+	facts         store.SendFacts
+	defaultMark   string
+	mode          core.SendMode // the mode, with the mark asked when there is one
+	target        string
+	seen          []string // the members read again, nil when they were not
+	expected      []string // the members meant to be there, nil when nobody confirmed them
+	groupFree     bool     // a group without an exact-members guard
+	confirmed     bool     // the members of such a group were confirmed at the pre-flight
+	markedText    string
+	html          *string
+	proposal      core.ProposalDecision
+	approval      core.ApprovalEvidence
+	autoWay       bool
+	refusals      []core.Refusal
+	moved         *sendMoved
+	markApproval  *int64                     // the approval behind a switch of mark, nil without
+	images        []core.InspectedAttachment // the inline images, numbered for the hosted contents
+	imageContents map[string][]byte          // their contents, by name
+	imageRefusals []core.Refusal
 }
 
 // check runs every guardrail, then answers the dry run or the refusal, or delivers the send.
@@ -46,10 +50,15 @@ func (r *sendRun) check(ctx context.Context) int {
 		return r.failUsage(err.Error())
 	}
 	c := &sendCheck{facts: facts, defaultMark: facts.Mode.Mark, mode: facts.Mode}
-	overrideRefusals, err := r.markOverride(c)
+	c.autoWay = c.mode.Send == core.SendAuto && !facts.AutoSuspended
+	override, err := r.markOverride(ctx, c)
 	if err != nil {
 		return r.fail(err)
 	}
+	if override.handOver {
+		return r.python()
+	}
+	c.markApproval = override.approval
 	if err := r.readMembers(ctx, c); err != nil {
 		return r.failUsage(err.Error())
 	}
@@ -57,11 +66,10 @@ func (r *sendRun) check(ctx context.Context) int {
 	if err != nil {
 		return r.fail(err)
 	}
-	r.evaluate(c, local, overrideRefusals)
+	r.evaluate(c, local, append(override.refusals, c.imageRefusals...))
 	if r.v.text("preflight") != "" || !r.simulated {
 		c.refusals = append(c.refusals, r.preflightRefusals(c)...)
 	}
-	c.autoWay = c.mode.Send == core.SendAuto && !facts.AutoSuspended
 	if r.declared != nil && core.PreflightStateAt(r.declared.State, r.declared.ExpiresAt, nowISO(r.native)) ==
 		core.PreflightStateConfirmed {
 		moved, err := r.checkMoved(ctx, c)
@@ -78,29 +86,6 @@ func (r *sendRun) check(ctx context.Context) int {
 		return r.fail(core.NewRefusals(c.refusals...))
 	}
 	return r.deliver(ctx, c)
-}
-
-// markOverride is `surcharge_marque`: the mark asked replaces the mark of the matrix even when it is refused. A switch
-// to ninja without an approval is refused by the approval gate itself (an approval given is Python's).
-func (r *sendRun) markOverride(c *sendCheck) ([]core.Refusal, error) {
-	tr := r.native.rt.tr
-	out := core.DecideMarkOverride(core.MarkOverride{Chosen: r.v.choice("marque"), Default: c.defaultMark,
-		ChannelType: cmdRowString(r.target.Channel, "type"), GuardTypes: c.facts.GuardTypes}, tr)
-	if out.Mark != "" {
-		c.mode.Mark = out.Mark
-	}
-	if !out.NeedsApproval {
-		return out.Refusals, nil
-	}
-	_, err := core.PlanApproval(r.native.conf.Opt("approval", "verify"), r.native.conf.Opt("notification", "mode"), nil, tr)
-	var refused *core.RefusalsError
-	if errors.As(err, &refused) {
-		return core.OverrideApprovalRefusals(refused.Refusals, tr), nil
-	}
-	if err == nil {
-		err = errors.New("send: an absent approval was not refused")
-	}
-	return nil, err
 }
 
 // ownerMail is the owner's address at the source (`moi`), "" when the source does not answer.
@@ -157,12 +142,16 @@ func (r *sendRun) render(ctx context.Context, c *sendCheck) ([]core.Refusal, err
 	tr := r.native.rt.tr
 	caps := r.connector.Capabilities()
 	c.markedText = core.ApplyMark(r.text, c.mode.Mark, c.mode.MarkedText)
+	c.imageRefusals = r.inspectImages(c)
 	if c.target != core.TargetMail && !caps.PlainTextOnly {
 		markText := ""
 		if c.mode.MarkedText != nil {
 			markText = *c.mode.MarkedText
 		}
 		body := core.MessageHTML(r.text, c.mode.Mark, markText)
+		if len(c.images) > 0 {
+			body = core.EmbedImages(body, core.BodyImages(c.images))
+		}
 		c.html = &body
 	}
 	draftOnly := false
@@ -220,7 +209,7 @@ func (r *sendRun) evaluate(c *sendCheck, local, override []core.Refusal) {
 func (r *sendRun) preflightRefusals(c *sendCheck) []core.Refusal {
 	tr := r.native.rt.tr
 	check := core.AgreementCheck{Approval: c.approval, VerifyMode: r.verify, Text: r.text,
-		Recipients: c.facts.RecipientNames,
+		Recipients: c.facts.RecipientNames, Additions: len(c.images) > 0,
 		MembersBound: (cmdRowString(r.target.Channel, "type") != core.ChannelTypeGroupChat &&
 			cmdRowString(r.target.Channel, "type") != "canal_equipe") || len(c.facts.GuardMembers) > 0 ||
 			c.confirmed}
@@ -246,7 +235,7 @@ func (r *sendRun) preflightRefusals(c *sendCheck) []core.Refusal {
 		return core.EvaluatePreflightUse(nil, use, tr)
 	}
 	sealed := sealedForSend(*r.declared, memberSeal)
-	return core.EvaluatePreflightUse(&sealed, use, tr)
+	return append(core.EvaluatePreflightUse(&sealed, use, tr), r.sealedImageRefusals(c)...)
 }
 
 // sealedForSend is the stored pre-flight as a send checks it. The composition sealed at the confirmation is compared
@@ -289,7 +278,7 @@ func (r *sendRun) summary(c *sendCheck) core.Value {
 func (r *sendRun) summaryOf(c *sendCheck) core.SendSummary {
 	s := core.SendSummary{Mode: c.mode, DefaultMark: c.defaultMark, AutoWay: c.autoWay, Simulated: r.simulated,
 		TargetKind: c.target, MarkedText: c.markedText, HTML: c.html, Refusals: c.refusals, Channel: r.channelName(),
-		Preflight: r.v.text("preflight")}
+		Preflight: r.v.text("preflight"), Images: c.images}
 	if c.moved != nil {
 		s.Moved = c.moved.report
 	}

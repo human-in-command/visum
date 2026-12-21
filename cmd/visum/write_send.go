@@ -2,9 +2,9 @@
 // command line, what the send answers, the source that answers for its conversation, then every guardrail and the
 // answer of `--dry-run`. Go answers where it can write: the chat connectors routed by the channel, Microsoft 365 and
 // the mail connectors when they are the active connector, and the demo connector of a trial database. A first message
-// (`--person`, or a proposal without an original message), inline images, a switch of mark backed by an approval, a
-// mail with a mark asked, and any other connector are Python's whole. A real send that every guardrail lets through is
-// delivered by write_send_deliver.go.
+// (`--person`, or a proposal without an original message) and any other connector are Python's whole;
+// so is a dry run whose switch of mark needs a verified approval (write_send_mark.go). A real send that every
+// guardrail lets through is delivered by write_send_deliver.go.
 
 //nolint:misspell // the internal command and dest names of the registry are French, byte for byte
 package main
@@ -96,7 +96,7 @@ func (r *sendRun) python() int { return handToPython(r.native, r.v, r.stdout, r.
 
 // sendVerb answers `send`. What Go never answers is handed over before anything is read.
 func sendVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
-	if v.has("personne") || v.has("inline") || (v.has("marque") && v.has("parole")) {
+	if v.has("personne") {
 		return handToPython(native, v, stdout, stderr)
 	}
 	run := &sendRun{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr,
@@ -170,7 +170,7 @@ func (r *sendRun) readTarget(ctx context.Context) (int, bool) {
 		return r.failUsage(tr.T("msg.services_envoi.empty_text")), true
 	}
 	r.text = *text
-	if _, err := core.CheckInlineMarkers(r.text, nil, tr); err != nil {
+	if _, err := core.CheckInlineMarkers(r.text, r.v.all("inline"), tr); err != nil {
 		return r.fail(err), true
 	}
 	return 0, false
@@ -200,8 +200,7 @@ func (r *sendRun) chooseSource(ctx context.Context) (int, bool) {
 		return r.failUsage(err.Error()), true
 	}
 	channelType := cmdRowString(r.target.Channel, "type")
-	if !r.sendable(source, channelType) || core.SendTargetKind(channelType, false) == "" ||
-		(channelType == core.ChannelMail && r.v.has("marque")) {
+	if !r.sendable(source, channelType) || core.SendTargetKind(channelType, false) == "" {
 		return r.python(), true
 	}
 	r.source = source
@@ -234,7 +233,10 @@ func (r *sendRun) chooseSource(ctx context.Context) (int, bool) {
 	if facts.ChannelID == nil || *facts.ChannelID != channelID {
 		return r.python(), true
 	}
-	if _, _, ok := core.ParseConfirmContext(facts.Context); !ok || core.HasSealedFiles(facts.Attachments) {
+	if _, ok := core.ParseMailFilesJSON(facts.Attachments); !ok {
+		return r.python(), true
+	}
+	if _, _, ok := core.ParseConfirmContext(facts.Context); !ok {
 		return r.python(), true
 	}
 	r.declared = &facts

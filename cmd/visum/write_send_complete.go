@@ -47,7 +47,7 @@ func (r *sendRun) complete(ctx context.Context, c *sendCheck, d *sendDelivery, r
 	done, err := r.native.db.CompleteSend(ctx, store.SendCompletion{SendID: d.reserved.SendID,
 		ProposalID: d.reserved.ProposalID, MessageID: messageID, ChannelID: cmdMustInt(r.target.Channel, "id"),
 		System: cmdRowString(r.target.Channel, "systeme"), MessageRef: receipt.MessageRef, Status: receipt.Status,
-		Mark: c.mode.Mark, DefaultMark: c.defaultMark, HotMinutes: hot, PreflightID: r.declared.ID,
+		Mark: c.mode.Mark, DefaultMark: c.defaultMark, MarkApprovalID: c.markApproval, HotMinutes: hot, PreflightID: r.declared.ID,
 		By: cmp.Or(r.v.globals.actor, "assistant"), Now: nowISO(r.native), Translator: tr})
 	if err != nil {
 		return r.failUsage(err.Error())
@@ -62,6 +62,7 @@ func (r *sendRun) complete(ctx context.Context, c *sendCheck, d *sendDelivery, r
 	answer := core.SendDone{SendID: d.reserved.SendID, ProposalID: d.reserved.ProposalID, MessageID: messageID,
 		MessageRef: receipt.MessageRef, Status: receipt.Status, Approval: d.approval, Journal: journal, Report: report,
 		HTML: c.html, Commitment: commitment, ClosedIDs: done.ClosedIDs, Deferred: done.Deferred}
+	answer.ImagesCheck = r.imagesCheck(c, receipt)
 	answer.MemoryPrompts = r.memoryPrompts(ctx, c, messageID, done.Deferred)
 	return succeed(r.native, r.internal, core.SendDoneValue(r.summaryOf(c), answer, tr), r.warnings, r.wantJSON,
 		r.stdout, r.stderr)

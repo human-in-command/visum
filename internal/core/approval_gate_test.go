@@ -209,7 +209,7 @@ func TestApprovalDecisionAndOverrideRefusals(t *testing.T) {
 	if got = ApprovalOverrideRefusals(bridge, "5", false, tr); len(got) != 0 {
 		t.Fatalf("override in thread: %+v", got)
 	}
-	if got = ApprovalOverrideRefusals(bridge, "6", true, tr); len(got) != 2 {
-		t.Fatalf("override off thread and used: %+v", got)
+	if got = ApprovalOverrideRefusals(bridge, "6", true, tr); len(got) != 2 || !got[0].RuleFirst || !got[1].RuleFirst {
+		t.Fatalf("override off thread and used, rule before reason: %+v", got)
 	}
 }

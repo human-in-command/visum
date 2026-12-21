@@ -150,7 +150,8 @@ func (r *sendRun) write(ctx context.Context, writer core.ConnectorWrite, authori
 		}
 		return writer.SendOwnerMail(ctx, authorization, core.OwnerMailWrite{Subject: subject, Text: c.markedText})
 	}
-	message := core.ChatMessageWrite{ChatRef: cmdRowString(r.target.Channel, "ref_externe"), Body: c.markedText}
+	message := core.ChatMessageWrite{ChatRef: cmdRowString(r.target.Channel, "ref_externe"), Body: c.markedText,
+		Images: outgoingImages(c)}
 	if c.html != nil {
 		message.Body, message.HTML = *c.html, true
 	}

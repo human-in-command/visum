@@ -1,8 +1,7 @@
 // The native `delivery resolve` (ported from `envoi_resoudre` of `assistant/services_envoi_reprise.py`): the agent
 // verified in the conversation whether an uncertain send went out. A send that did not go out frees the pre-flight it
-// consumed; a send that did is completed and closes the burst it covers. When the pre-flight of a send that went out
-// still owes a deferred qualification, which only Python ties to the send, Python answers the whole command line
-// before anything is written.
+// consumed; a send that did is completed, closes the burst it covers, and takes on what its pre-flight put off, whose
+// reminder the answer gives.
 
 //nolint:misspell // the internal command and dest names of the registry are French, byte for byte
 package main
@@ -36,18 +35,11 @@ func deliveryResolveVerb(native nativeRead, v *leafValues, internal string, want
 	ctx := context.Background()
 	id := v.posInt(0)
 	outcome := v.choice("issue")
-	owes, err := native.db.DeliveryResolvable(ctx, id)
-	if err != nil {
-		return deliveryResolveFailure(native, internal, id, err, wantJSON, stdout, stderr)
-	}
-	if owes && outcome == core.DeliverySent {
-		return handToPython(native, v, stdout, stderr)
-	}
 	tr := native.rt.tr
 	done, err := native.db.ResolveDelivery(ctx, store.DeliveryResolution{ID: id, Outcome: outcome,
 		MessageRef: v.text("ref_message"), By: v.globals.actor, Now: nowISO(native),
 		ConfirmedReason: tr.T("msg.services_envoi_reprise.uncertain_confirmed_sent"),
-		DeletedReason:   tr.T("msg.services_envoi_reprise.deleted_not_sent")})
+		DeletedReason:   tr.T("msg.services_envoi_reprise.deleted_not_sent"), Translator: tr})
 	if err != nil {
 		return deliveryResolveFailure(native, internal, id, err, wantJSON, stdout, stderr)
 	}
@@ -59,7 +51,12 @@ func deliveryResolveVerb(native nativeRead, v *leafValues, internal string, want
 		}
 		fields = append(fields, fld("messages_clos_rafale", core.ListValue(closed)))
 	}
-	return succeed(native, internal, objectOf(fields...), nil, wantJSON, stdout, stderr)
+	var warnings []string
+	if done.Deferred != nil {
+		fields = append(fields, fld("qualification_differee", core.QualificationReminderValue(done.Deferred)))
+		warnings = append(warnings, done.Deferred.Reminder)
+	}
+	return succeed(native, internal, objectOf(fields...), warnings, wantJSON, stdout, stderr)
 }
 
 // deliveryResolveFailure maps a storage failure of the resolution to its catalogue refusal.

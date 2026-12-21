@@ -294,18 +294,3 @@ func GuardsByAccount(expected []string, members []SourcePerson, known []KnownMem
 	}
 	return out
 }
-
-// HasSealedFiles says whether the stored files of a pre-flight name any, or cannot be read.
-func HasSealedFiles(stored string) bool {
-	if strings.TrimSpace(stored) == "" {
-		return false
-	}
-	value, err := decodeValue([]byte(stored))
-	if err != nil {
-		return true
-	}
-	if value.Kind == ValueNull {
-		return false
-	}
-	return value.Kind != ValueList || len(value.List) > 0
-}

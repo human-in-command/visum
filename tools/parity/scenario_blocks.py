@@ -123,6 +123,10 @@ _UNCERTAIN_SENDS = (
 _OWED_QUALIFICATION = (
     "INSERT INTO qualification_differee (preflight_id, type, identifiant) VALUES (50, 'personne', 'camille.dupont@client.example')",
 )
+_OWED_QUALIFICATION_REACTION = (
+    "INSERT INTO qualification_differee (preflight_id, type, identifiant, libelle) VALUES (51, 'sujet', 'fx-new-topic', "
+    "'Fixture new topic')",
+)
 
 
 def _resolve(sid, argv, exit_code, note, setup=(), seed=_UNCERTAIN_SENDS, fixture="v41_populated", schema=True,

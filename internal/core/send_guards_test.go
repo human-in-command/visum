@@ -249,15 +249,6 @@ func TestGuardsByAccount(t *testing.T) {
 	}
 }
 
-func TestHasSealedFiles(t *testing.T) {
-	for stored, want := range map[string]bool{"": false, "null": false, "[]": false, `[{"nom":"a"}]`: true, "{": true,
-		"{}": true} {
-		if got := HasSealedFiles(stored); got != want {
-			t.Errorf("HasSealedFiles(%q) = %v, want %v", stored, got, want)
-		}
-	}
-}
-
 func TestSendMovedBounds(t *testing.T) {
 	if got := EarlierInstant("2026-10-16T10:00:00Z", "2026-10-16T09:00:00+00:00"); got != "2026-10-16T09:00:00+00:00" {
 		t.Errorf("the earlier instant: %q", got)

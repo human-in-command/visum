@@ -102,6 +102,7 @@ type SendDone struct {
 	ClosedIDs     []int64
 	Deferred      *OwedQualifications
 	MemoryPrompts *OrderedObject
+	ImagesCheck   *Value // the images read back in the posted message, nil for a send without image
 }
 
 // SendDoneValue is the answer of a send that went out, in Python's key order: the answer of the dry run, then the
@@ -128,6 +129,9 @@ func SendDoneValue(summary SendSummary, done SendDone, tr *Translator) Value {
 	if done.Commitment {
 		out.Set("a_noter", StringValue(tr.M("msg.services_suite.after_commitment", IntParam("id", done.MessageID))))
 	}
+	if done.ImagesCheck != nil {
+		out.Set("controle_images", *done.ImagesCheck)
+	}
 	if len(done.ClosedIDs) > 0 {
 		closed := make([]Value, len(done.ClosedIDs))
 		for i, id := range done.ClosedIDs {
@@ -142,4 +146,20 @@ func SendDoneValue(summary SendSummary, done SendDone, tr *Translator) Value {
 		out.Set("memory_prompts", ObjectValue(*done.MemoryPrompts))
 	}
 	return ObjectValue(out)
+}
+
+// PostedImagesCheck is what a send with images says of the posted message (`relecture_images`): the images declared,
+// the ones the source shows (null when it was not read again), and the gap, which is also a warning ("" without gap).
+// Nothing is ever sent again.
+func PostedImagesCheck(declared int, hosted *int, tr *Translator) (Value, string) {
+	gap := PostedImagesGap(declared, hosted, tr)
+	seen, told := NullValue(), NullValue()
+	if hosted != nil {
+		seen = IntValue(int64(*hosted))
+	}
+	if gap != "" {
+		told = StringValue(gap)
+	}
+	return ObjectValue(NewOrderedObject(Field{Key: "declarees", Value: IntValue(int64(declared))},
+		Field{Key: "hebergees", Value: seen}, Field{Key: "ecart", Value: told})), gap
 }
