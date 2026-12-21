@@ -62,6 +62,10 @@ func SendSummaryValue(s SendSummary, tr *Translator) Value {
 	if s.HTML != nil {
 		html = StringValue(*s.HTML)
 	}
+	targetKind := NullValue()
+	if s.TargetKind != "" {
+		targetKind = StringValue(s.TargetKind)
+	}
 	preflight := s.Preflight
 	if preflight == "" {
 		preflight = tr.M("msg.services_envoi.preflight_absent")
@@ -76,7 +80,7 @@ func SendSummaryValue(s SendSummary, tr *Translator) Value {
 		Field{Key: "marque", Value: StringValue(s.Mode.Mark)},
 		Field{Key: "marque_defaut", Value: StringValue(s.DefaultMark)},
 		Field{Key: "marque_surchargee", Value: BoolValue(s.Mode.Mark != s.DefaultMark)},
-		Field{Key: "type_cible", Value: StringValue(s.TargetKind)},
+		Field{Key: "type_cible", Value: targetKind},
 		Field{Key: "texte_final", Value: StringValue(s.MarkedText)},
 		Field{Key: "html_teams", Value: html},
 		Field{Key: "refus", Value: ListValue(refusals)},

@@ -15,12 +15,10 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// markSwitch is what the switch of mark decided: its refusals, the approval behind it (nil without), and whether the
-// step belongs to Python.
+// markSwitch is what the switch of mark decided: its refusals and the approval behind it (nil without).
 type markSwitch struct {
 	refusals []core.Refusal
 	approval *int64
-	handOver bool
 }
 
 // markOverride decides the mark of the send and the approval behind a switch to ninja.
@@ -47,48 +45,32 @@ func (r *sendRun) markOverride(ctx context.Context, c *sendCheck) (markSwitch, e
 		return markSwitch{}, err
 	}
 	if r.simulated {
-		return r.simulatedOverrideApproval()
-	}
-	if handOver, err := r.deliveredByPython(ctx, c); handOver || err != nil {
-		return markSwitch{handOver: handOver}, err
+		return r.simulatedOverrideApproval(ctx)
 	}
 	return r.overrideApproval(ctx)
 }
 
-// deliveredByPython says, before the approval is recorded, whether the delivery would be handed to Python (no
-// native write, or a report Go cannot post): Python would then record the approval again.
-func (r *sendRun) deliveredByPython(ctx context.Context, c *sendCheck) (bool, error) {
-	if r.writer() == nil {
-		return true, nil
-	}
-	_, handOver, err := r.planReport(ctx, c)
-	return handOver, err
-}
-
-// simulatedOverrideApproval is the dry-run half of the gate (`exiger_ligne` with simuler): with `[approval] verify =
-// none` the approval is declared, never stored, never used, and bound to no thread; the owner's thread is still read,
-// so a broken bridge configuration fails as in Python. Any other mode checks a verified approval without storing it,
-// which only Python does.
-func (r *sendRun) simulatedOverrideApproval() (markSwitch, error) {
-	if r.verify != core.ApprovalVerifyNone {
-		return markSwitch{handOver: true}, nil
-	}
+// simulatedOverrideApproval is the dry-run half of the gate (`exiger_ligne` with simuler): checks the approval across
+// all modes (`none`, `notes`, `bridge`) in read-only mode without writing anything to SQLite, then validates its binding.
+func (r *sendRun) simulatedOverrideApproval(ctx context.Context) (markSwitch, error) {
 	tr := r.native.rt.tr
 	reference := r.v.text("parole")
-	if _, err := core.DeclaredApprovalText(&reference, tr); err != nil {
-		var refused *core.RefusalsError
-		if errors.As(err, &refused) {
-			return markSwitch{refusals: core.OverrideApprovalRefusals(refused.Refusals, tr)}, nil
+	plan, err := core.PlanApproval(r.native.conf.Opt("approval", "verify"), r.native.conf.Opt("notification", "mode"),
+		&reference, tr)
+	var record store.ApprovalRecord
+	if err == nil {
+		switch plan.Step {
+		case core.ApprovalDeclare:
+			record = store.ApprovalRecord{Source: core.ApprovalSourceDeclared}
+		case core.ApprovalCheckNotes:
+			record, err = r.native.db.CheckNotesApprovalDryRun(ctx, plan.NotesID, tr)
+		case core.ApprovalAskBridge:
+			record, err = checkBridgeApprovalDryRun(ctx, r.native, plan.Thread, plan.Message)
+		default:
+			err = errors.New("send: unknown approval step")
 		}
-		return markSwitch{}, err
 	}
-	thread, err := ownerThreadText(r.native)
-	if err != nil {
-		return markSwitch{}, err
-	}
-	declared := core.ApprovalRow{Source: core.ApprovalSourceDeclared}
-	return markSwitch{refusals: core.OverrideApprovalRefusals(core.ApprovalOverrideRefusals(declared, thread, false, tr),
-		tr)}, nil
+	return r.finishOverrideApproval(ctx, record, err)
 }
 
 // overrideApproval requires the approval (`exiger`: declared and recorded, read in the notes chat, or verified
@@ -98,10 +80,23 @@ func (r *sendRun) overrideApproval(ctx context.Context) (markSwitch, error) {
 	reference := r.v.text("parole")
 	plan, err := core.PlanApproval(r.native.conf.Opt("approval", "verify"), r.native.conf.Opt("notification", "mode"),
 		&reference, tr)
-	var id int64
+	var record store.ApprovalRecord
 	if err == nil {
-		id, err = r.requireOverrideApproval(ctx, plan)
+		var id int64
+		if id, err = r.requireOverrideApproval(ctx, plan); err == nil {
+			var found bool
+			record, found, err = r.native.db.ApprovalByID(ctx, id)
+			if err == nil && !found {
+				err = errors.New("send: the approval of the switch of mark is not stored")
+			}
+		}
 	}
+	return r.finishOverrideApproval(ctx, record, err)
+}
+
+// finishOverrideApproval wraps gate refusals and checks the binding (`refus_liaison_surcharge`) against the owner's thread.
+func (r *sendRun) finishOverrideApproval(ctx context.Context, record store.ApprovalRecord, err error) (markSwitch, error) {
+	tr := r.native.rt.tr
 	var refused *core.RefusalsError
 	if errors.As(err, &refused) {
 		return markSwitch{refusals: core.OverrideApprovalRefusals(refused.Refusals, tr)}, nil
@@ -109,16 +104,15 @@ func (r *sendRun) overrideApproval(ctx context.Context) (markSwitch, error) {
 	if err != nil {
 		return markSwitch{}, err
 	}
-	record, found, err := r.native.db.ApprovalByID(ctx, id)
-	if err != nil {
-		return markSwitch{}, err
-	}
-	if !found {
-		return markSwitch{}, errors.New("send: the approval of the switch of mark is not stored")
-	}
-	used, err := r.native.db.MarkOverrideApprovalUsed(ctx, id)
-	if err != nil {
-		return markSwitch{}, err
+	var approvalID *int64
+	used := false
+	if record.ID != 0 {
+		id := record.ID
+		approvalID = &id
+		used, err = r.native.db.MarkOverrideApprovalUsed(ctx, id)
+		if err != nil {
+			return markSwitch{}, err
+		}
 	}
 	thread, err := ownerThreadText(r.native)
 	if err != nil {
@@ -127,7 +121,7 @@ func (r *sendRun) overrideApproval(ctx context.Context) (markSwitch, error) {
 	if refusals := core.ApprovalOverrideRefusals(record.Row(), thread, used, tr); len(refusals) > 0 {
 		return markSwitch{refusals: core.OverrideApprovalRefusals(refusals, tr)}, nil
 	}
-	return markSwitch{refusals: []core.Refusal{}, approval: &id}, nil
+	return markSwitch{refusals: []core.Refusal{}, approval: approvalID}, nil
 }
 
 // requireOverrideApproval performs the step of the gate and answers the stored approval.

@@ -2,9 +2,7 @@
 // `cmd_envoyer` in `assistant/services_envoi.py`): the authorization of the pre-flight, the reservation, the one
 // external write, then the release of the reservation after a failure that proves nothing left, or the uncertain line
 // of the write journal after any other. A first message that creates its conversation is written by
-// write_send_create.go. A write that went out is completed by write_send_complete.go. A connector
-// without a write port, and an automatic send whose report would go to the notes chat of a connector Go does not
-// write, are handed to Python before anything is reserved.
+// write_send_create.go. A write that went out is completed by write_send_complete.go.
 
 //nolint:misspell // the internal keys and stored values are French, byte for byte
 package main
@@ -35,23 +33,20 @@ type sendDelivery struct {
 
 // deliver reserves the send, writes it once, and settles the reservation by the outcome of the write.
 func (r *sendRun) deliver(ctx context.Context, c *sendCheck) int {
+	tr := r.native.rt.tr
 	writer := r.writer()
 	if writer == nil {
-		return r.python()
+		return r.fail(capabilityMissingError(tr, r.connector.Capabilities().Source, ""))
 	}
 	opener, opens := writer.(core.ConnectorChatOpener)
 	creates := r.first != nil && r.first.pseudo
 	if creates && !opens {
-		return r.python()
+		return r.fail(capabilityMissingError(tr, r.connector.Capabilities().Source, ""))
 	}
-	plan, handOver, err := r.planReport(ctx, c)
+	plan, err := r.planReport(ctx, c)
 	if err != nil {
-		return r.failUsage(err.Error())
+		return r.fail(err)
 	}
-	if handOver {
-		return r.python()
-	}
-	tr := r.native.rt.tr
 	authorization, err := r.authorize(c)
 	if err != nil {
 		return r.fail(err)

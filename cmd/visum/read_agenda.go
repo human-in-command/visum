@@ -27,16 +27,26 @@ func runAgenda(argv []string, req request, prog0 string, stdout, stderr io.Write
 	return runGroup(argv, req, prog0, stdout, stderr, agendaGroupDecl())
 }
 
-// runAgendaBlock answers the `agenda block` sub-group: link and propose-removal are native, remove (and any
-// reading failure) stays with Python.
+// runAgendaBlock answers the `agenda block` sub-group natively (`link`, `propose-removal`, `remove`).
 func runAgendaBlock(argv []string, prog0 string, req request, group groupVerb, stdout, stderr io.Writer) int {
 	tokens := argv[req.index+1:]
 	sub := readGroupVerb(tokens[group.at+1:], group.globals)
 	if sub.help && sub.verb == "" {
 		return writeHelp(argv, "agenda block", stdout, stderr)
 	}
-	if sub.missingOpt != "" || sub.invalidAs != "" {
-		return pythonDelegate(argv, stdout, stderr)
+	if sub.missingOpt != "" {
+		return writeUsage(argv, stringPointer("agenda block"),
+			"argument "+sub.missingOpt+": expected one argument", stdout, stderr)
+	}
+	if sub.invalidAs != "" {
+		return writeUsage(argv, stringPointer("agenda block"), invalidActorReason(sub.invalidAs), stdout, stderr)
+	}
+	if sub.verb == "" {
+		if len(sub.unknown) > 0 {
+			return writeUsage(argv, nil, unrecognizedReason(sub.unknown), stdout, stderr)
+		}
+		return writeUsage(argv, stringPointer("agenda block"),
+			"the following arguments are required: <verb>", stdout, stderr)
 	}
 	rest := tokens[group.at+1:][sub.at+1:]
 	switch sub.verb {
@@ -49,7 +59,9 @@ func runAgendaBlock(argv []string, prog0 string, req request, group groupVerb, s
 		return runLeafVerb(argv, prog0, "agenda block remove", rest, sub.globals, sub.unknown,
 			agendaBlockRemoveDecl(), stdout, stderr)
 	default:
-		return pythonDelegate(argv, stdout, stderr)
+		return writeUsage(argv, stringPointer("agenda block"),
+			"argument <verb>: invalid choice: '"+sub.verb+"' (choose from link, propose-removal, remove)",
+			stdout, stderr)
 	}
 }
 

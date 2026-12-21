@@ -22,15 +22,15 @@ type sendReportPlan struct {
 	post   bool
 }
 
-// planReport plans the report of the send, and whether Python must send it: a report for the notes chat of a
-// connector Go does not write, or under a notification mode that is not readable, is Python's whole send.
-func (r *sendRun) planReport(ctx context.Context, c *sendCheck) (sendReportPlan, bool, error) {
+// planReport plans the report of the send and validates `[notification] mode` before reservation when a report
+// will post.
+func (r *sendRun) planReport(ctx context.Context, c *sendCheck) (sendReportPlan, error) {
 	if !c.autoWay {
-		return sendReportPlan{}, false, nil
+		return sendReportPlan{}, nil
 	}
 	phase, found, err := r.native.db.Setting(ctx, "phase")
 	if err != nil {
-		return sendReportPlan{}, false, err
+		return sendReportPlan{}, err
 	}
 	if !found {
 		phase = core.PhaseAdoption
@@ -43,17 +43,12 @@ func (r *sendRun) planReport(ctx context.Context, c *sendCheck) (sendReportPlan,
 		r.native.rt.tr)
 	plan := sendReportPlan{report: report, post: post}
 	if !post {
-		return plan, false, nil
+		return plan, nil
 	}
-	mode, err := core.NotificationMode(r.native.conf.Opt("notification", "mode"), r.native.rt.tr)
-	if err != nil {
-		return plan, true, nil //nolint:nilerr // Python fails after the send on an unreadable mode: it sends it whole
+	if _, err := core.NotificationMode(r.native.conf.Opt("notification", "mode"), r.native.rt.tr); err != nil {
+		return plan, err
 	}
-	if mode == "bridge" {
-		return plan, false, nil
-	}
-	_, native, err := resolveReactionSource(ctx, r.native)
-	return plan, !native, err
+	return plan, nil
 }
 
 // complete records a send that went out and answers it. The journal line comes first: a journal that cannot be
