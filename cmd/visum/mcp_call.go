@@ -416,10 +416,11 @@ func parseJSONString(raw json.RawMessage) (string, bool) {
 }
 
 func parseJSONInt(raw json.RawMessage) (int64, bool) {
-	if isJSONNull(raw) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || (trimmed[0] != '-' && (trimmed[0] < '0' || trimmed[0] > '9')) {
 		return 0, false
 	}
-	dec := json.NewDecoder(bytes.NewReader(bytes.TrimSpace(raw)))
+	dec := json.NewDecoder(bytes.NewReader(trimmed))
 	dec.UseNumber()
 	var num json.Number
 	if err := dec.Decode(&num); err != nil {

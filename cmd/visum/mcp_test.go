@@ -285,6 +285,7 @@ func TestBuildToolArgvRefusesInvalidParams(t *testing.T) {
 		{"wrong bool type", "welcome", `{"short":"yes"}`},
 		{"float for int", "propose", `{"message":1.5,"judgment":"yes","reason":"ok"}`},
 		{"string for int", "send", `{"message":"42","text":"hi"}`},
+		{"string in int array", "to_handle", `{"why":["12"]}`},
 		{"invalid enum value", "agenda_reply", `{"event":"ev-1","answer":"maybe"}`},
 		{"non-array for repeatable", "mail_create", `{"to":"a@example.com"}`},
 	}
