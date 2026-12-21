@@ -105,6 +105,14 @@ The token refreshes automatically afterward; if it expires permanently, re-run `
 
 Recommended order: installer (secured folders) → `assistant.ini` → `connection --settings` → `connection` → `state` (scopes, file protection) → enable scheduling.
 
+## Separate-user isolation (optional)
+
+Opt-in mode where Visum runs under a dedicated OS user and the agent talks to it only through a local Unix socket (`visum serve`, no network port). Full setup and verification: [docs/guides/INSTALL.md](../guides/INSTALL.md#separate-user-isolation-optional); hardened Linux templates in `deploy/linux-systemd-separate-user/`.
+
+- **Linux**: systemd socket activation (`visum.socket` creates the `0660` socket, `visum.service` runs the sandboxed daemon as the `visum` user). The server logs one audit line per request with the peer uid (`journalctl -u visum.service`).
+- **macOS**: no launchd socket activation in Visum — a LaunchDaemon runs `visum serve --socket PATH` as the `visum` user in a directory owned by that user, group-shared with the agent users, not group-writable. The peer uid is **not** logged on macOS (`uid ?`).
+- **Windows**: not available (no Unix-domain socket mode).
+
 ## Limitations
 
 - **Semantic search**: not available on Intel Macs (no pinned ONNX Runtime build for them); exact-word search remains.

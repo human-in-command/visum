@@ -44,7 +44,9 @@ Always check the checksum before running the file.
 
 The binaries are not code-signed yet. On macOS, if Gatekeeper blocks the file after checking its checksum: `xattr -d com.apple.quarantine ~/.local/bin/visum`. On Windows, SmartScreen may ask for confirmation ("More info" → "Run anyway").
 
-Try it with invented data, no account needed: `visum demo`. Without a native scheduler, `visum watch --interval 300` polls in the foreground on any system.
+Try it with invented data, no account needed: `visum demo`.
+
+Everything in this guide installs the default **single-user** mode: one OS user owns the binary, the database, and the tokens. To run Visum under its own OS user, with the agent talking to it only through a local socket, see [Separate-user isolation (optional)](#separate-user-isolation-optional) at the end of this guide. Without a native scheduler, `visum watch --interval 300` polls in the foreground on any system.
 
 Those links always point to the stable release. To try a test version (`-rc`) instead: download the binaries from the [GitHub Pre-releases](https://github.com/human-in-command/visum/releases) or pull `ghcr.io/human-in-command/visum:rc`.
 
@@ -307,6 +309,112 @@ Work and personal accounts can live side by side in the same `assistant.ini`, st
 
 - **Google / Gmail & Google Calendar (Draft-First Default)**: add a `[compte.<slug>]` block with `provider = gmail` in `assistant.ini` (isolated in its own `[espace.<slug>]`, e.g. `personal`). Defaults to **draft-only mode** (`envoi_mode = brouillon`) until you explicitly enable direct sending. Supports Gmail threads, attachments, and Google Calendar sync/writes through the same SHA-256 pre-flight gate. Full OAuth desktop setup: [docs/guides/GMAIL_CONNECTOR.md](GMAIL_CONNECTOR.md).
 - **Standard IMAP / SMTP (Fastmail, Proton Bridge, iCloud, Self-Hosted — Draft-First Default, Not Tested on a Real Mailbox Yet)**: *not tested on a real mailbox yet* — this connector passes automated tests against simulated servers only; start in draft mode and check the result in your mail client. Add a `[compte.<slug>]` block with `provider = imap` in `assistant.ini` and store credentials in the database with `visum connection --settings --connector imap` (never in a file). Built into the binary (Go standard library only), read-only inbox polling, strict MIME read-back verification, and **draft-only mode** (`ENVOI=brouillon`) by default. Full guide: [docs/guides/IMAP_CONNECTOR.md](IMAP_CONNECTOR.md).
+
+## Separate-user isolation (optional)
+
+Opt-in hardening for when the agent runs as a **different OS user** than the owner of the database and the tokens ([#338](https://github.com/human-in-command/visum/issues/338), [#681](https://github.com/human-in-command/visum/issues/681)). A dedicated `visum` system user owns everything; the agent user talks to Visum only through a local Unix socket (`visum serve` / socket mode, [#679](https://github.com/human-in-command/visum/issues/679)): no network port, and the agent user never needs read access to `assistant.db`, `assistant.ini`, or the tokens. Everything else in this guide (steps 3 to 6) still applies — run it **as the Visum user**; the agent user then reaches the result through the socket.
+
+Not a vault either: anything the CLI itself allows through the socket stays allowed, `setting set` included, and a root user can always read the database. See `.github/SECURITY.md`.
+
+**→ ask the account holder** before setting this up: it creates a system user, a group, and a system service on their machine.
+
+### Linux (systemd)
+
+The hardened templates live in [deploy/linux-systemd-separate-user/](../../deploy/linux-systemd-separate-user/README.md): a socket-activated `visum.service` running `visum serve` as the `visum` user under a strict sandbox, with `visum.socket` owning `/run/visum/visum.sock` (`0660`). Follow that README step by step (accounts, runtime directory, units); in short:
+
+1. Create the service user and the client group, and add each agent user to it:
+   ```sh
+   sudo useradd --system --home-dir /var/lib/visum --create-home --shell /usr/sbin/nologin visum
+   sudo groupadd --system visum-clients
+   sudo usermod -aG visum-clients <agent-user>
+   ```
+2. State and config belong to the Visum user only: `/var/lib/visum` and `/etc/visum` mode `0700`, `assistant.db` and `assistant.ini` mode `0600` (the units and the README enforce this). The socket `/run/visum/visum.sock` is `0660`, owned by `visum:visum-clients`; its parent directory is **not** group-writable — `visum serve` refuses to create a socket otherwise.
+3. Install `visum.socket` and `visum.service` from the README, then `systemctl enable --now visum.socket`. The daemon starts on the first connection, and the server logs one audit line per request on its standard error (`journalctl -u visum.service`): `visum serve: uid N pid P: <object> <verb>`.
+
+Point the agent at the socket: `VISUM_SOCKET=/run/visum/visum.sock` (or the global option `visum --socket /run/visum/visum.sock state`). Every call is forwarded whole and runs as the Visum user; the exit code comes back as it is.
+
+### macOS (LaunchDaemon)
+
+There is no launchd socket activation in Visum: the daemon creates its own socket. A LaunchDaemon runs `visum serve` as the Visum user:
+
+1. Create the user and the client group, and add the agent user to it:
+   ```sh
+   sudo sysadminctl -addUser visum -shell /usr/bin/false
+   sudo dseditgroup -o create -r "Visum clients" visum-clients
+   sudo dseditgroup -o edit -a <agent-user> -t user visum-clients
+   ```
+2. Directories (the socket's parent directory must be owned by the Visum user and **not** group-writable, or `visum serve` refuses to start):
+   ```sh
+   sudo mkdir -p /usr/local/var/visum
+   sudo chown visum:visum-clients /usr/local/var/visum
+   sudo chmod 0750 /usr/local/var/visum          # socket directory: group can traverse, not write
+   sudo -u visum mkdir -p /usr/local/var/visum/etat /usr/local/var/visum/etc
+   sudo -u visum chmod 0700 /usr/local/var/visum/etat /usr/local/var/visum/etc   # state and config: 0700
+   ```
+   The database and the config file inside them are `0600` (Visum's defaults). Put `assistant.ini` at `/usr/local/var/visum/etc/assistant.ini`, owned by `visum`.
+3. `/Library/LaunchDaemons/local.visum.serve.plist` (adjust the binary path; `/usr/local/bin/visum` must be readable by the `visum` user):
+   ```xml
+   <?xml version="1.0" encoding="UTF-8"?>
+   <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+   <plist version="1.0">
+   <dict>
+       <key>Label</key><string>local.visum.serve</string>
+       <key>UserName</key><string>visum</string>
+       <key>ProgramArguments</key>
+       <array>
+           <string>/usr/local/bin/visum</string>
+           <string>serve</string>
+           <string>--socket</string>
+           <string>/usr/local/var/visum/visum.sock</string>
+       </array>
+       <key>EnvironmentVariables</key>
+       <dict>
+           <key>ASSISTANT_DB</key><string>/usr/local/var/visum/etat/assistant.db</string>
+           <key>ASSISTANT_CONF</key><string>/usr/local/var/visum/etc/assistant.ini</string>
+       </dict>
+       <key>RunAtLoad</key><true/>
+       <key>KeepAlive</key><true/>
+       <key>StandardErrorPath</key><string>/usr/local/var/visum/etat/serve.log</string>
+   </dict>
+   </plist>
+   ```
+   Check it (`plutil -lint`), then load it:
+   ```sh
+   sudo plutil -lint /Library/LaunchDaemons/local.visum.serve.plist
+   sudo launchctl bootstrap system /Library/LaunchDaemons/local.visum.serve.plist
+   ```
+   The socket is created as `/usr/local/var/visum/visum.sock` with mode `0660` and group `visum-clients`. One limit, stated plainly: on macOS the server cannot know who called it, so it logs `uid ?` where Linux logs the peer uid.
+
+Point the agent at the socket: `VISUM_SOCKET=/usr/local/var/visum/visum.sock`.
+
+**Windows**: separate-user isolation is not available (no Unix-domain socket mode).
+
+### Verification checklist
+
+Run all of this as the **agent user**; every line must give the stated result. `<sock>` is the socket path above, `<db>` the database path.
+
+```sh
+# The database, the config, and their directories are out of reach:
+cat <db>                      # -> Permission denied
+cat /etc/visum/assistant.ini  # Linux; on macOS: /usr/local/var/visum/etc/assistant.ini -> Permission denied
+
+# The socket answers, and the call runs with the Visum user's data:
+VISUM_SOCKET=<sock> visum state        # -> normal output, exit 0
+visum --socket <sock> state            # same
+
+# A served call cannot smuggle a file option (the server would open it with its own rights):
+VISUM_SOCKET=<sock> visum --db /tmp/x.db state ; echo $?   # -> exit 2 (socket_path_option)
+
+# Without the server, nothing works:
+sudo systemctl stop visum.socket visum.service    # Linux; macOS: sudo launchctl bootout system/local.visum.serve
+VISUM_SOCKET=<sock> visum state ; echo $?          # -> exit 4 (socket_unavailable)
+```
+
+Restart afterwards (`systemctl start visum.socket` / `launchctl bootstrap …`): the next call reconnects.
+
+### Composing with per-client keys
+
+Per-client keys ([#360](https://github.com/human-in-command/visum/issues/360), [#672](https://github.com/human-in-command/visum/issues/672)/[#673](https://github.com/human-in-command/visum/issues/673)) are **not implemented yet**. Once they ship, they will compose with separate-user mode: today every member of the client group has the same access through the socket; per-client keys will tell clients apart so access can be granted or revoked per agent. Nothing to configure now — no option for them exists.
 
 ## Updating
 

@@ -74,4 +74,6 @@ sudo -u <agent-user> cat /etc/visum/assistant.ini       # -> Permission denied
 sudo -u <agent-user> ls /var/lib/visum                  # -> Permission denied
 ```
 
-The full separate-user guide (backups, upgrades, revocation) is #681.
+The full separate-user guide (setup, macOS, verification) is
+[docs/guides/INSTALL.md — Separate-user isolation (optional)](../../docs/guides/INSTALL.md#separate-user-isolation-optional)
+(tracked as #681).
