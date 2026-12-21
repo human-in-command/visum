@@ -27,7 +27,7 @@ func TestStateOnAFreshDatabase(t *testing.T) {
 		t.Fatalf("envelope head: %+v", doc)
 	}
 	data := dataOf(t, doc)
-	if data["installed_version"] != "1.0.0-rc.1" {
+	if data["installed_version"] != "1.0.0-rc.2" {
 		t.Errorf("installed version: %v", data["installed_version"])
 	}
 	if data["last_welcomed_version"] != nil {
