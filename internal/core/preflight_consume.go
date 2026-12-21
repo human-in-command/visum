@@ -197,7 +197,7 @@ func preflightTargetRefusals(preflight *SealedPreflight, use PreflightUse, tr *T
 		{preflight.EventID, use.EventID, true, CodePreflightEventDifferent, translated("preflight.evenement_different")},
 		{preflight.MessageID, use.MessageID, false, CodePreflightMessageDifferent, translated("preflight.message_different")},
 	} {
-		if sameOptionalID(target.declared, target.actual) || (!target.strict && target.declared == nil) {
+		if sameOptionalID(target.declared, target.actual) || (!target.strict && (target.declared == nil || target.actual == nil)) {
 			continue
 		}
 		refusals = append(refusals, preflightRefusal(target.code,

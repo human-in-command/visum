@@ -76,14 +76,14 @@ func TestEvaluatePreflightUse(t *testing.T) {
 		{"another channel", nil, func(u *PreflightUse) { u.ChannelID = 6 }, []string{CodePreflightChannelDifferent}},
 		{"no channel, on both sides", func(p *SealedPreflight) { p.ChannelID = 0 }, func(u *PreflightUse) { u.ChannelID = 0 }, []string{CodePreflightChannelDifferent}},
 		{"another space", nil, func(u *PreflightUse) { u.SpaceID = id(2) }, []string{CodePreflightSpaceDifferent}},
-		{"space not said", nil, func(u *PreflightUse) { u.SpaceID = nil }, []string{CodePreflightSpaceDifferent}},
+		{"space not said", nil, func(u *PreflightUse) { u.SpaceID = nil }, nil},
 		{"another account", nil, func(u *PreflightUse) { u.AccountID = id(3) }, []string{CodePreflightAccountDifferent}},
-		{"account not said", nil, func(u *PreflightUse) { u.AccountID = nil }, []string{CodePreflightAccountDifferent}},
+		{"account not said", nil, func(u *PreflightUse) { u.AccountID = nil }, nil},
 		{"another event", func(p *SealedPreflight) { p.EventID = id(4) }, func(u *PreflightUse) { u.EventID = id(5) }, []string{CodePreflightEventDifferent}},
 		{"event not said", func(p *SealedPreflight) { p.EventID = id(4) }, nil, []string{CodePreflightEventDifferent}},
 		{"event not declared", nil, func(u *PreflightUse) { u.EventID = id(4) }, []string{CodePreflightEventDifferent}},
 		{"another message", nil, func(u *PreflightUse) { u.MessageID = id(41) }, []string{CodePreflightMessageDifferent}},
-		{"message not said", nil, func(u *PreflightUse) { u.MessageID = nil }, []string{CodePreflightMessageDifferent}},
+		{"message not said", nil, func(u *PreflightUse) { u.MessageID = nil }, nil},
 
 		// The recipients.
 		{"one more", nil, func(u *PreflightUse) { u.RecipientIDs = []int64{3, 2, 1} }, []string{CodePreflightRecipientsDifferent}},
@@ -116,7 +116,10 @@ func TestEvaluatePreflightUse(t *testing.T) {
 			p.State, p.SendID, p.Commitment, p.EventID = PreflightStateConsumed, id(9), CommitmentYes, id(4)
 		},
 			func(u *PreflightUse) {
-				*u = PreflightUse{Action: PreflightActionMail, ChannelID: 6, RecipientIDs: []int64{3}, Now: preflightNow}
+				*u = PreflightUse{
+					Action: PreflightActionMail, ChannelID: 6, SpaceID: id(2), AccountID: id(3), MessageID: id(41),
+					RecipientIDs: []int64{3}, Now: preflightNow,
+				}
 			}, []string{CodePreflightAlreadyUsed, CodePreflightActionDifferent, CodePreflightChannelDifferent, CodePreflightSpaceDifferent,
 				CodePreflightAccountDifferent, CodePreflightEventDifferent, CodePreflightMessageDifferent, CodePreflightRecipientsDifferent,
 				CodePreflightTextDifferent, CodeCommitmentWithoutMandate}},
