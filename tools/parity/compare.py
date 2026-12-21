@@ -52,6 +52,9 @@ class Finding:
     def line(self, ref_name="reference", cand_name="candidate"):
         if self.detail:
             return "%s: %s" % (self.path, self.detail)
+        if isinstance(self.reference, str) and isinstance(self.candidate, str) and self.reference != self.candidate:
+            ref_text, cand_text = _around_difference(self.reference, self.candidate)
+            return "%s: %s=%s %s=%s" % (self.path, ref_name, ref_text, cand_name, cand_text)
         return "%s: %s=%s %s=%s" % (self.path, ref_name, _short(self.reference), cand_name, _short(self.candidate))
 
 
@@ -73,6 +76,18 @@ class Report:
                                                              len(self.findings))]
         lines += ["  - " + f.line(self.reference, self.candidate) for f in self.findings]
         return "\n".join(lines)
+
+
+def _around_difference(ref, cand, context=80):
+    """Both texts as an excerpt around the first character that differs (`context` characters either side), so a
+    long text that differs late shows where, not only its identical beginning. Pure."""
+    at = next((i for i, (a, b) in enumerate(zip(ref, cand)) if a != b), min(len(ref), len(cand)))
+    start = max(0, at - context)
+
+    def cut(text):
+        part = text[start:at + context]
+        return "%s%r%s (from character %d)" % ("..." if start else "", part, "..." if at + context < len(text) else "", start)
+    return cut(ref), cut(cand)
 
 
 def _short(value, limit=160):
