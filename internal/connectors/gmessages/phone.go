@@ -1,5 +1,7 @@
-// Who a Google Messages sender is: phone numbers read only from fields that hold a number (never a display name, a
-// short code, an alphanumeric sender, a bot or an e-mail), and the display name kept only as a label.
+// Who a Google Messages sender is: an E.164 phone read only from fields that hold a number (never a display name, a
+// bot or an e-mail), and the display name kept only as a label. A sender that is no valid E.164 number (a short code,
+// an alphanumeric sender, a toll-free label) keeps its cleaned identifier as its messaging identity instead of being
+// silently dropped (visum#669).
 
 package gmessages
 
@@ -19,14 +21,15 @@ var (
 	phoneSeparators = regexp.MustCompile(`[\s.\-()]+`)
 	numericFormRe   = regexp.MustCompile(`^[\d+\s.\-()]+$`)
 
-	nanpTollFree = []string{"+1800", "+1833", "+1844", "+1855", "+1866", "+1877", "+1888"}
-
 	nonPhoneTypes = map[string]bool{
 		"email": true, "bot": true, "penpal_bot": true, "unknown_sender": true, "unknown_dialable": true,
-		"phone_short_no_country": true, "phone_short_with_country": true, "phone_emergency": true,
-		"satellite_esp": true, "phone_toll_free": true, "alpha_short_no_country": true,
-		"alpha_short_with_country": true, "phone_invalid_too_short": true, "phone_invalid_too_long": true,
-		"phone_invalid_length": true, "phone_invalid_country_code": true,
+		"phone_emergency": true, "satellite_esp": true, "phone_invalid_too_short": true,
+		"phone_invalid_too_long": true, "phone_invalid_length": true, "phone_invalid_country_code": true,
+	}
+	// noIdentityTypes are the source-declared identifier types that are no contact identity at all (an e-mail, a bot,
+	// the unknown-sender marker); every other type keeps at least its cleaned identifier (visum#669).
+	noIdentityTypes = map[string]bool{
+		"email": true, "bot": true, "penpal_bot": true, "unknown_sender": true, "unknown_dialable": true,
 	}
 	ignoredChatStatuses = map[string]bool{"deleted": true, "spam": true, "blocked": true, "trash": true}
 )
@@ -62,45 +65,7 @@ func isPhoneType(identifierType string) bool {
 	if nonPhoneTypes[t] {
 		return false
 	}
-	return !strings.HasPrefix(t, "alpha_") && !strings.HasPrefix(t, "phone_short") &&
-		!strings.HasPrefix(t, "phone_invalid") && !strings.HasSuffix(t, "_bot")
-}
-
-// isNonPhoneIdentifier is true for the unknown-sender marker, an e-mail, a `.goog` bot, an alphanumeric sender and a bare
-// short code of six digits or fewer.
-func isNonPhoneIdentifier(raw string) bool {
-	s := cleanText(raw)
-	if s == "" {
-		return false
-	}
-	if s == unknownSenderMarker || strings.Contains(s, "@") || strings.HasSuffix(strings.ToLower(s), ".goog") ||
-		letterRe.MatchString(s) {
-		return true
-	}
-	compact := compactNumber(s)
-	return compact != "" && !strings.HasPrefix(compact, "+") && !strings.HasPrefix(compact, "00") &&
-		wire.IsAllDigits(compact) && len(compact) <= 6
-}
-
-// isShortOrServiceNumber is true for the toll-free, service and closed-plan short numbers of +33 and +1.
-func isShortOrServiceNumber(e164 string) bool {
-	switch {
-	case strings.HasPrefix(e164, "+33"):
-		return len(e164) < 12 || (len(e164) == 12 && strings.HasPrefix(e164, "+338"))
-	case strings.HasPrefix(e164, "+1"):
-		if len(e164) < 12 {
-			return true
-		}
-		if len(e164) != 12 {
-			return false
-		}
-		for _, prefix := range nanpTollFree {
-			if strings.HasPrefix(e164, prefix) {
-				return true
-			}
-		}
-	}
-	return false
+	return true
 }
 
 // participantPhone is the E.164 number of a participant, from number fields only; "" when there is none.
@@ -108,19 +73,27 @@ func (p phoneReader) participantPhone(number, formatted, identifierType any) str
 	if !isPhoneType(wire.RawString(identifierType)) {
 		return ""
 	}
-	principal := cleanText(number)
-	if principal != "" && isNonPhoneIdentifier(principal) {
-		return ""
-	}
-	for _, candidate := range []string{principal, cleanText(formatted)} {
-		if candidate == "" || isNonPhoneIdentifier(candidate) {
+	for _, candidate := range []string{cleanText(number), cleanText(formatted)} {
+		if candidate == "" {
 			continue
 		}
 		if phone, ok := p.normalize(candidate); ok {
-			if isShortOrServiceNumber(phone) {
-				return ""
-			}
 			return phone
+		}
+	}
+	return ""
+}
+
+// fallbackIdentifier is the cleaned identifier of a sender that is no valid E.164 number (a short code, an
+// alphanumeric sender, a toll-free label), kept as the messaging identity so the sender is never silently dropped
+// (visum#669). Empty only for the types that are no contact identity at all.
+func (p phoneReader) fallbackIdentifier(number, formatted, identifierType any) string {
+	if noIdentityTypes[strings.ToLower(strings.TrimSpace(wire.RawString(identifierType)))] {
+		return ""
+	}
+	for _, candidate := range []string{cleanText(number), cleanText(formatted)} {
+		if c := cleanText(candidate); c != "" && c != unknownSenderMarker {
+			return c
 		}
 	}
 	return ""

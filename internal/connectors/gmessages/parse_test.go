@@ -49,10 +49,10 @@ func TestPhonesComeFromNumberFieldsOnly(t *testing.T) {
 		{"bot suffix", "service.goog", "", "", ""},
 		{"unknown marker", unknownSenderMarker, "", "", ""},
 		{"bot type", "+33639980002", "penpal_bot", "", ""},
-		{"short type", "+33639980002", "phone_short_no_country", "", ""},
-		{"french toll free", "+33812345678", "phone", "", ""},
+		{"short type", "+33639980002", "phone_short_no_country", "", "+33639980002"},
+		{"french toll free", "+33812345678", "phone", "", "+33812345678"},
 		{"french short", "+3361234", "phone", "", ""},
-		{"nanp toll free", "+18005550100", "phone", "", ""},
+		{"nanp toll free", "+18005550100", "phone", "", "+18005550100"},
 		{"nanp number", "+14155550100", "phone", "", "+14155550100"},
 		{"bidi marks", "\u202a+33639980002\u202c", "", "", "+33639980002"},
 	}
@@ -121,6 +121,35 @@ func TestMessageParsing(t *testing.T) {
 	long["text"] = strings.Repeat("é", core.SourceBodyMaxRunes+10)
 	if cut, _ := p.message(long, chat, "c1"); len([]rune(cut.Body)) != core.SourceBodyMaxRunes {
 		t.Fatalf("the body is cut in runes: %d", len([]rune(cut.Body)))
+	}
+}
+
+// visum#355 / #669: no sender is dropped by its number shape or identifier type. A short code, an
+// alphanumeric sender and a toll-free number all keep a contact identity: an E.164 phone when the
+// number is one, else the cleaned identifier itself as the messaging id.
+func TestEverySenderKeepsAnIdentity(t *testing.T) {
+	p := phoneReader{defaultCountryCode: "33"}
+	cases := []struct {
+		name, number, kind string
+		wantPhone, wantID  string
+	}{
+		{"short code", "36105", "phone_short_no_country", "", "gm:36105"},
+		{"alphanumeric sender", "SNCF", "alpha_short_no_country", "", "gm:SNCF"},
+		{"toll free", "+18005550100", "phone", "+18005550100", "gm:+18005550100"},
+		{"french toll free", "+33812345678", "phone", "+33812345678", "gm:+33812345678"},
+	}
+	for _, tc := range cases {
+		raw := map[string]any{
+			"id": "gm:m-" + tc.name, "timestamp": "2026-01-15T09:00:00Z", "text": "code",
+			"sender_number": tc.number, "sender_identifier_type": tc.kind,
+		}
+		msg, ok := p.message(raw, nil, "c1")
+		if !ok {
+			t.Fatalf("%s: message skipped", tc.name)
+		}
+		if msg.Author.Phone != tc.wantPhone || msg.Author.MessagingID != tc.wantID || msg.Author.Name == "" {
+			t.Fatalf("%s: author = %+v, want phone %q and messaging id %q with a name", tc.name, msg.Author, tc.wantPhone, tc.wantID)
+		}
 	}
 }
 

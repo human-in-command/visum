@@ -4,6 +4,7 @@
 package gmessages
 
 import (
+	"cmp"
 	"math"
 	"mime"
 	"path"
@@ -298,16 +299,19 @@ func (p phoneReader) resolveName(q nameQuery) string {
 // participantMember is a participant as a member; the display name is only a label.
 func (p phoneReader) participantMember(item, chat map[string]any, participants []map[string]any) core.SourcePerson {
 	owner := wire.Bool(item["is_me"])
-	phone := ""
+	phone, id := "", ""
 	if owner || !isAutomatedChat(chat) {
 		phone = p.participantPhone(item["number"], item["formatted_number"], item["identifier_type"])
+		if phone == "" {
+			id = p.fallbackIdentifier(item["number"], item["formatted_number"], item["identifier_type"])
+		}
 	}
 	name := p.resolveName(nameQuery{
 		direct: []any{item["name"], item["first_name"]}, phone: phone,
 		number: wire.RawString(item["number"]), formatted: wire.RawString(item["formatted_number"]),
 		participID: wire.RawString(item["id"]), isOwner: owner, chat: chat, participants: participants,
 	})
-	return core.SourcePerson{Name: name, Phone: phone, MessagingID: messagingID(phone)}
+	return core.SourcePerson{Name: name, Phone: phone, MessagingID: messagingID(cmp.Or(phone, id))}
 }
 
 // mergeMembers keeps the first mention of a person and lets a real name replace a number used as a name.
@@ -457,15 +461,18 @@ func (p phoneReader) sender(raw, chat map[string]any, direction string) (core.So
 			}
 		}
 	}
-	phone := ""
+	phone, id := "", ""
 	if fromOwner || !isAutomatedChat(chat) {
 		phone = p.participantPhone(number, formatted, kind)
+		if phone == "" {
+			id = p.fallbackIdentifier(number, formatted, kind)
+		}
 	}
 	name := p.resolveName(nameQuery{
 		direct: []any{raw["sender_name"]}, phone: phone, number: wire.RawString(number),
 		formatted: wire.RawString(formatted), participID: senderID, isOwner: fromOwner, chat: chat,
 	})
-	return core.SourcePerson{Name: name, Phone: phone, MessagingID: messagingID(phone)}, fromOwner
+	return core.SourcePerson{Name: name, Phone: phone, MessagingID: messagingID(cmp.Or(phone, id))}, fromOwner
 }
 
 // message is a bridge message as a core message. ok is false for a tombstone, a deleted or system message, an unreadable

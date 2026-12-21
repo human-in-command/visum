@@ -111,16 +111,19 @@ func TestHasAgentMarkCustomAndNotesAuthor(t *testing.T) {
 }
 
 func TestAuthorNature(t *testing.T) {
+	// visum#355 / #669: no auto-classification by address/number heuristics; every new
+	// sender defaults to NatureHuman unless the owner explicitly declared NatureMachine
+	// (or liste) on the person record.
 	cases := []struct {
 		name, display, mail, acct, phone, msgID, cc, want string
 	}{
-		{"noreply mail", "Bot", "no-reply@example.com", "a1", "", "", "", NatureMachine},
-		{"do-not-reply", "Alert", "do_not_reply@example.com", "", "", "", "", NatureMachine},
-		{"mailer-daemon", "Mailer-Daemon", "x@example.com", "", "", "", "", NatureMachine},
-		{"postmaster", "", "postmaster@example.com", "", "", "", "", NatureMachine},
-		{"teams mail", "", "foo@teams.mail.example.com", "", "", "", "", NatureMachine},
-		{"no identifier at all", "Display Only", "", "", "", "", "", NatureMachine},
-		{"invalid short phone only", "BankSMS", "", "", "3615", "", "33", NatureMachine},
+		{"noreply mail", "Bot", "no-reply@example.com", "a1", "", "", "", NatureHuman},
+		{"do-not-reply", "Alert", "do_not_reply@example.com", "", "", "", "", NatureHuman},
+		{"mailer-daemon", "Mailer-Daemon", "x@example.com", "", "", "", "", NatureHuman},
+		{"postmaster", "", "postmaster@example.com", "", "", "", "", NatureHuman},
+		{"teams mail", "", "foo@teams.mail.example.com", "", "", "", "", NatureHuman},
+		{"no identifier at all", "Display Only", "", "", "", "", "", NatureHuman},
+		{"invalid short phone only", "BankSMS", "", "", "3615", "", "33", NatureHuman},
 		{"regular mail", "Claire Martin", "claire@example.com", "", "", "", "", NatureHuman},
 		{"account id only", "Claire", "", "aad-123", "", "", "", NatureHuman},
 		{"valid E.164 phone only", "", "", "", "+33612345678", "", "", NatureHuman},
