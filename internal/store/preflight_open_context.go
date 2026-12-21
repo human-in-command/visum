@@ -72,33 +72,40 @@ func (d *DB) PreflightContextData(ctx context.Context, in PreflightContextInput)
 	if err != nil {
 		return out, err
 	}
-	if len(in.MailRecipients) > 0 {
-		seenPIDs := map[int64]bool{}
-		for _, card := range out.QualCards {
-			if card.ID != nil {
-				seenPIDs[*card.ID] = true
-			}
-		}
-		for _, rec := range in.MailRecipients {
-			if rec.PersonID != nil && seenPIDs[*rec.PersonID] {
-				continue
-			}
-			name := rec.Name
-			if name == "" {
-				name = rec.Address
-			}
-			out.QualCards = append(out.QualCards, core.PersonCard{
-				ID: rec.PersonID, Slug: rec.Address, Name: name, Address: rec.Address,
-				Addresses: []string{rec.Address}, Nature: "humain",
-			})
-		}
-	}
+	out.QualCards = appendMailQualCards(out.QualCards, in.MailRecipients)
 	if in.Action != core.PreflightActionAgenda && !slices.Contains(core.ActivityExcludedChannelTypes, in.Channel.Type) {
 		if err := d.readOpenActivity(ctx, in, &out); err != nil {
 			return out, err
 		}
 	}
 	return out, nil
+}
+
+// appendMailQualCards adds mail recipient cards not already present in the qualification card list.
+func appendMailQualCards(cards []core.PersonCard, mailRecipients []core.MailRecipientDetail) []core.PersonCard {
+	if len(mailRecipients) == 0 {
+		return cards
+	}
+	seenPIDs := map[int64]bool{}
+	for _, card := range cards {
+		if card.ID != nil {
+			seenPIDs[*card.ID] = true
+		}
+	}
+	for _, rec := range mailRecipients {
+		if rec.PersonID != nil && seenPIDs[*rec.PersonID] {
+			continue
+		}
+		name := rec.Name
+		if name == "" {
+			name = rec.Address
+		}
+		cards = append(cards, core.PersonCard{
+			ID: rec.PersonID, Slug: rec.Address, Name: name, Address: rec.Address,
+			Addresses: []string{rec.Address}, Nature: "humain",
+		})
+	}
+	return cards
 }
 
 func readRecipientsAndCasesOnConn(ctx context.Context, c *sql.Conn, channel PreflightChannelFull, pids []int64,
