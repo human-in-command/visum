@@ -356,6 +356,7 @@ func parseMessage(raw map[string]any, fallbackChatJID string) (core.SourceMessag
 		Body:           body,
 		HasAttachments: len(attachments) > 0,
 		Attachments:    attachments,
+		Reactions:      parseReactions(raw["reactions"]),
 	}, true
 }
 

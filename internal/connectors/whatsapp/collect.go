@@ -26,6 +26,8 @@ type collectState struct {
 	channels         []core.SourceChannel
 	messages         []core.SourceMessage
 	warnings         []string
+	reactions        []core.SourceReactions
+	ignoredChats     []string
 }
 
 // Collect runs one incremental chats pass across non-ignored GOWA chats.
@@ -49,6 +51,7 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 		channelsByRef:    map[string]core.SourceChannel{},
 	}
 	c.collectChats(ctx, rawChats, &state)
+	c.collectReactions(ctx, request, &state)
 	slices.SortStableFunc(state.messages, func(a, b core.SourceMessage) int {
 		return strings.Compare(a.ReceivedAt, b.ReceivedAt)
 	})
@@ -57,11 +60,13 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 		return core.Collection{}, err
 	}
 	out := core.Collection{
-		Channels:  state.channels,
-		Messages:  state.messages,
-		Cursors:   cursors,
-		Warnings:  state.warnings,
-		FirstPass: initial,
+		Channels:             state.channels,
+		Messages:             state.messages,
+		Cursors:              cursors,
+		Warnings:             state.warnings,
+		FirstPass:            initial,
+		Reactions:            state.reactions,
+		IgnoredReactionChats: state.ignoredChats,
 	}
 	if initial {
 		out.InitialSections = []string{"chats"}
@@ -99,6 +104,45 @@ func (c *Connector) collectChats(ctx context.Context, rawChats []map[string]any,
 		if _, exists := state.channelsByRef[channel.Ref]; !exists {
 			state.channelsByRef[channel.Ref] = channel
 			state.channels = append(state.channels, channel)
+		}
+	}
+}
+
+// collectReactions re-reads the last messages of each chat in request.ReactionChats, for their
+// reactions alone. No extra call when the list is empty: collection and cursors stay unchanged.
+// A chat read error warns and continues without failing the pass; the chat is reported as
+// ignored so its reread cursor advances. A chat that yields no messages still emits an empty
+// Reactions entry so its cursor advances per the core.SourceReactions contract.
+func (c *Connector) collectReactions(ctx context.Context, request core.CollectRequest, state *collectState) {
+	if len(request.ReactionChats) == 0 {
+		return
+	}
+	for _, ref := range request.ReactionChats {
+		jid := normalizeJID(ref)
+		if jid == "" || isIgnoredJID(jid) {
+			continue
+		}
+		rawMsgs, err := c.listRawMessages(ctx, jid, 1, defaultReadChatLimit, "")
+		if err != nil {
+			state.warnings = append(state.warnings, "whatsapp "+jid+" : "+err.Error())
+			state.ignoredChats = append(state.ignoredChats, ref)
+			continue
+		}
+		msgs := normalizeMessages(rawMsgs, jid)
+		if len(msgs) == 0 {
+			state.reactions = append(state.reactions, core.SourceReactions{ChannelRef: ref, Reactions: []core.SourceReaction{}})
+			continue
+		}
+		for _, msg := range msgs {
+			reactions := msg.Reactions
+			if reactions == nil {
+				reactions = []core.SourceReaction{}
+			}
+			state.reactions = append(state.reactions, core.SourceReactions{
+				ChannelRef: ref,
+				MessageRef: msg.Ref,
+				Reactions:  reactions,
+			})
 		}
 	}
 }
