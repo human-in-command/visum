@@ -5,9 +5,9 @@ Summary of the subject guides for anyone developing or maintaining Visum. Each g
 | Guide | Read when… |
 |---|---|
 | [architecture.md](architecture.md) | Always before writing code: repository layout, where each kind of logic belongs, domain and guardrails. |
-| [database.md](database.md) | Local database and migrations: SQLite schema, immutable numbered migrations, the Go store chain. |
+| [database.md](database.md) | Local database and migrations: SQLite schema, immutable numbered migrations. |
 | [command-contract.md](command-contract.md) | Command contract, i18n, error codes, JSON output envelope, closure reasons, French documentation. |
-| [testing.md](testing.md) | Pure offline unit tests, negative guardrail tests, how to run the suite and the built-in guards. |
+| [testing.md](testing.md) | Pure offline unit tests, negative guardrail tests, how to run the Go suite and the built-in guards. |
 | [workflow.md](workflow.md) | Issues, worktrees, branches, pull requests, CI, leak gate, change discipline. |
 | [deployment.md](deployment.md) | Install, schedule, run, back up, or upgrade Visum on Linux, macOS, Windows, or Docker. |
 | [release.md](release.md) | Versions, release notes, `changelog.json`, tags, binaries, and the GHCR container image. |

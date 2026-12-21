@@ -16,17 +16,17 @@ Changes in these areas must include negative unit tests proving that invalid, un
 
 | Area | Rule to preserve |
 |---|---|
-| Pre-flight and send reservation (`assistant/noyau/preflight.py`, `assistant/noyau/regles.py`, `assistant/services_*.py`) | Two-step open/confirm with SHA-256 payload hash, 20-minute TTL, single-use atomic reservation, live `discussion_a_bouge` check, group-member fingerprint, commitment barrier (`--commitment yes`), and `visum auto suspend` kill switch |
-| Owner approval (`assistant/paroles.py`) | Empty or blank `--approval` always fails with one `approval_missing`; under `[approval] verify = notes \| bridge`, declared approvals and mandates granted on them authorize nothing; `--dry-run` checks approvals without recording or caching them |
-| Email and attachments (`assistant/noyau/mail.py`, `assistant/services_mail.py`) | Never automatic (`mail_auto_interdit`); explicit `--to`/`--cc`/`--bcc` only (no implicit recipients; BCC empty unless declared, never inherited, sealed like to/cc, refused by a connector without `COPIE_CACHEE`); draft read-back before send; `--attach` blocks secret/state directories, secret filenames, and forbidden extensions (`piece_interdite`) |
-| Secrets and file protection (`assistant/noyau/schema.py`, `assistant/plateforme.py`, `assistant/services_connexion.py`, `assistant/sauvegarde.py`) | Connector tokens and app settings live only in the SQLite `secret` table, never printed in stdout, `--json`, logs, or exceptions; directories `0700`, files/backups `0600` (user-SID NTFS ACLs on Windows); backups carry secrets |
-| Connectors and control bridge (`assistant/connecteurs/`, `assistant/pont.py`) | External commands execute via argument list with no shell; connector errors never include tokens; uncertain writes after send lock the reservation (`write_uncertain`, exit `4`) instead of retrying |
-| Search and pre-flight excerpts (`assistant/noyau/recherche.py`) | `masquer_secrets` redacts tokens, keys, passwords, and long hex/base64 strings before truncation |
+| Pre-flight and send reservation (`internal/core/preflight_*.go`, `internal/core/guard_*.go`, `cmd/visum/write_*.go`) | Two-step open/confirm with SHA-256 payload hash, 20-minute TTL, single-use atomic reservation, live `discussion_a_bouge` check, group-member fingerprint, commitment barrier (`--commitment yes`), and `visum auto suspend` kill switch |
+| Owner approval (`internal/core/approval_*.go`, `internal/store/approval_gate.go`) | Empty or blank `--approval` always fails with one `approval_missing`; under `[approval] verify = notes \| bridge`, declared approvals and mandates granted on them authorize nothing; `--dry-run` checks approvals without recording or caching them |
+| Email and attachments (`internal/core/mail_write_*.go`, `cmd/visum/write_mail*.go`) | Never automatic (`mail_auto_interdit`); explicit `--to`/`--cc`/`--bcc` only (no implicit recipients; BCC empty unless declared, never inherited, sealed like to/cc, refused by a connector without blind copy support); draft read-back before send; `--attach` blocks secret/state directories, secret filenames, and forbidden extensions (`piece_interdite`) |
+| Secrets and file protection (`internal/store/vault*.go`, `internal/store/backup.go`, `internal/platform/protect.go`) | Connector tokens and app settings live only in the SQLite `secret` table, never printed in stdout, `--json`, logs, or errors; directories `0700`, files/backups `0600` (user-SID NTFS ACLs on Windows); backups carry secrets |
+| Connectors and control bridge (`internal/connectors/`) | External commands execute via argument list with no shell; connector errors never include tokens; uncertain writes after send lock the reservation (`write_uncertain`, exit `4`) instead of retrying |
+| Search and pre-flight excerpts (`internal/core/search_secrets.go`) | `MaskSecrets` redacts tokens, keys, passwords, and long hex/base64 strings before truncation |
 
 ## Everyday Hygiene
 
 - Never commit real names, email addresses, private domains, tenant/client IDs, tokens, databases, or logs; use synthetic fixtures everywhere.
 - No check sees a name or a situation told in prose: the author rereads each text, above all tickets and pull requests, and writes no personal data at all.
-- Keep zero mandatory third-party runtime dependencies in `assistant/`; pin GitHub Actions by commit SHA.
+- Keep dependencies to what `go.mod` lists, each with its license in `NOTICE`; pin GitHub Actions by commit SHA.
 - Run `python3 tools/leak_gate.py check` before every push and `python3 tools/leak_gate.py text` before posting or editing any GitHub issue or pull request.
 - Never weaken a guardrail (`preflight`, `--approval`, attachment check, leak-gate rule) to make a test or workflow pass.

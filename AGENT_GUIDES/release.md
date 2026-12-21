@@ -4,15 +4,15 @@ How changes are recorded, how a version is cut, and what the GitHub Actions rele
 
 ## Versioning
 
-- [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`). While Visum is `0.x`, a minor bump (`0.x.0`) may change the CLI or behavior; a patch bump (`0.x.y`) does not.
-- **Pre-1.0 policy** ([ADR 0001](../docs/adr/0001-pre-1-0-no-compat-aliases.md)): no compatibility aliases. A rename or removal ships atomically with all callers, docs, tests, and a breaking pull request (`feat!:` / `fix!:` / `perf!:` title and a `## Breaking` migration section in its description).
-- The Python package (`pyproject.toml` `version`, exposed by `visum --version`), standalone binaries, GitHub Release, and GHCR Docker image share one version carried by the Git tag `v<version>`.
+- [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`). From `1.0`, only a major bump may break the CLI, the JSON surface, or the configuration; the `0.x` line had no such promise ([ADR 0001](../docs/adr/0001-pre-1-0-no-compat-aliases.md)).
+- **From `1.0`**, a rename or removal on the public surface waits for a new major version. It ships atomically with all callers, docs, tests, and a breaking pull request (`feat!:` / `fix!:` / `perf!:` title and a `## Breaking` migration section in its description).
+- The static binaries (`visum --version`), GitHub Release, and GHCR Docker image share one version carried by the Git tag `v<version>`, injected at build time with `-ldflags "-X main.version=…"`.
 
 ## Test and Stable Cycle
 
 Two release channels share the same pipeline (`.github/workflows/release.yml`):
 
-- **Test (`vX.Y.Z-rc.N`)**: cut from green `main` as soon as a batch is ready. GitHub marks it a Pre-release and the container image is pushed as `:rc` only (never `:latest` or `:X.Y`). The Python version is written PEP 440 (`X.Y.ZrcN`) and aligned in the four version files (`pyproject.toml`, `visum/__init__.py`, `cmd/visum/main.go`, `cmd/visum/main_test.go`); the Git tag uses SemVer (`vX.Y.Z-rc.N`).
+- **Test (`vX.Y.Z-rc.N`)**: cut from green `main` as soon as a batch is ready. GitHub marks it a Pre-release and the container image is pushed as `:rc` only (never `:latest` or `:X.Y`). The default version in `cmd/visum/main.go` is aligned with it (and `cmd/visum/main_test.go`); the Git tag uses SemVer (`vX.Y.Z-rc.N`).
 - **Stable (`vX.Y.Z`)**: at most one per week, after at least three days of real use without a serious problem (an urgent `vX.Y.Z+1` may ship sooner for a severe bug). The GitHub release notes and `changelog.json` cover everything since the previous stable. Upgrading from a test version to the matching stable loses no data.
 
 ### Milestones and Notifications
@@ -34,7 +34,7 @@ Release history lives in [GitHub Releases](https://github.com/human-in-command/v
 
 ## Cutting a Release (Maintainers)
 
-1. Bump `version` in `pyproject.toml` — align all four version files (`pyproject.toml`, `visum/__init__.py`, `cmd/visum/main.go`, `cmd/visum/main_test.go`) — on a branch, open a pull request (`chore: release <version>`), wait for `Fast CI (ubuntu-latest, Python 3.12)` to pass, and merge it on GitHub. If new SQLite migrations were added in `assistant/noyau/schema.py`, test the upgrade on a copy of a populated database before merging.
+1. Bump the version in `cmd/visum/main.go` and `cmd/visum/main_test.go` on a branch, open a pull request (`chore: release <version>`), wait for the required checks to pass, and merge it on GitHub. If new SQLite migrations were added in `internal/store/`, test the upgrade on a copy of a populated database before merging.
 2. Pull the updated `main`, create the tag `v<version>`, and push the tag (respecting any publication window defined in `AGENT.local.md`):
 
    ```bash
@@ -43,13 +43,10 @@ Release history lives in [GitHub Releases](https://github.com/human-in-command/v
    git push origin v<version>
    ```
 
-3. Pushing `v*` triggers two workflows automatically:
-   - `.github/workflows/ci.yml`: fast Ubuntu CI plus the 3-OS `release-matrix` (`ubuntu-latest`, `macos-latest`, `windows-latest`, Python 3.12).
-   - `.github/workflows/release.yml`:
-     1. **`build-wheel`**: runs the offline unit test suite in an isolated `HOME`, builds wheel and sdist (`python -m build`), and smoke-tests the built wheel in a clean virtual environment.
-     2. **`build-binaries`**: builds single-file PyInstaller standalone binaries (`visum-linux-x86_64`, `visum-macos-arm64`, `visum-windows-x86_64.exe`) bundling `assistant/locales` and `tzdata`, and smoke-tests each with zero Python required.
-     3. **`publish-release`**: builds `changelog.json` with `tools/release_notes.py`, generates `SHA256SUMS.txt` over all artifacts, generates the release notes with the GitHub API since the previous stable, and publishes the GitHub Release with `changelog.json` attached.
-     4. **`docker-ghcr`**: builds `Dockerfile` for `linux/amd64` and `linux/arm64` and pushes `ghcr.io/human-in-command/visum` tagged with `<version>`, `<major>.<minor>`, and `latest` for a stable, or `rc` only for a test version.
+3. Pushing `v*` triggers the CI workflows and `.github/workflows/release.yml`, which:
+   - builds the five static Go binaries with `CGO_ENABLED=0` (`visum-linux-x86_64`, `visum-linux-arm64`, `visum-macos-arm64`, `visum-macos-x86_64`, `visum-windows-x86_64.exe`) and smoke-tests them;
+   - builds `changelog.json` with `tools/release_notes.py`, generates `SHA256SUMS.txt` over the artifacts, generates the release notes with the GitHub API since the previous stable, and publishes the GitHub Release with `changelog.json` attached;
+   - builds `Dockerfile` for `linux/amd64` and `linux/arm64` and pushes `ghcr.io/human-in-command/visum` tagged with `<version>`, `<major>.<minor>`, and `latest` for a stable, or `rc` only for a test version.
 4. Upgrade local or deployed instances as described in [deployment](deployment.md#backups-and-upgrades).
 
 ## Dry-Run Builds and Immutability

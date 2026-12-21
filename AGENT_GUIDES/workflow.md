@@ -78,11 +78,11 @@ How a change moves from an issue to `main` and then to GitHub. External contribu
 The `protect-main` ruleset enforces this on GitHub:
 
 - A pull request is required; direct pushes to `main` are refused.
-- The required status check is `Fast CI (ubuntu-latest, Python 3.12)` (job `test` in `.github/workflows/ci.yml`: PR title and `## Breaking` check, type labeling, syntax check, leak gate, offline unit suite, CLI smoke test), and the branch must be up to date with `main`.
+- The required status checks are those the ruleset lists, and the branch must be up to date with `main`. CI covers the PR title and `## Breaking` check, type labeling, the leak gate (`.github/workflows/ci.yml`), and formatting, `go vet`, `golangci-lint`, the unit tests and a build (`.github/workflows/go.yml`, job `Go CI (ubuntu-latest)`).
 - Only squash or rebase merges are allowed.
 - No force-push, no deletion of `main`, and no bypass.
 
-The job name is a contract: renaming it in `ci.yml` breaks the required check, so change the ruleset in the same step. Keep CI fast (stdlib only, no network, no database server) so it can stay required on every pull request.
+A job name is a contract: renaming it breaks a required check, so change the ruleset in the same step. Keep CI fast (no network in tests, no database server) so it can stay required on every pull request.
 
 ## Merging and Publication
 
@@ -124,7 +124,7 @@ Fix real findings at the source. Only add a reviewed false positive to `tools/le
 
 ## Change Discipline
 
-- **Read before editing**: inspect the relevant pure module under `assistant/noyau/`, its service handler, and nearby tests first.
+- **Read before editing**: inspect the relevant pure package under `internal/core/`, its command handler in `cmd/visum/`, and nearby tests first.
 - **One concern per commit**: avoid unrelated refactors or formatting churn in the same diff.
 - **Docs move with behavior**: update `README.md`, `docs/`, and affected guides in the same change as any CLI, config, or behavior change.
 - **Comments explain why**, not what the code already says.

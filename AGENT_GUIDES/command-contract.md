@@ -4,26 +4,22 @@ Rules for the public surface of commands: English-only names and keys, localized
 
 ## English-Only Public Surface
 
-CLI commands, options, `--json` keys, enum values, error codes, commit messages, and root/English docs are English. No French command or option names remain on the CLI. No compatibility aliases before `1.0`: this gives the rule a reason and a scope, see [ADR 0001](../docs/adr/0001-pre-1-0-no-compat-aliases.md).
+CLI commands, options, `--json` keys, enum values, error codes, commit messages, and root/English docs are English. No French command or option names remain on the CLI. Before `1.0` there were no compatibility aliases ([ADR 0001](../docs/adr/0001-pre-1-0-no-compat-aliases.md)); from `1.0`, a rename or removal on this surface is a breaking change for a new major version.
 
 ## User-Facing i18n
 
-Localized messages live in `assistant/locales/en.json` and `assistant/locales/fr.json`, loaded via `assistant/i18n.py` (`VISUM_LANG`). Do not hardcode French strings in exported code (`# fr-data` only for deliberate French lexical fixtures or patterns). `tests/test_garde_francais.py` enforces this on code, CLI `--help`, and English docs.
+Localized messages live in `locales/en.json` and `locales/fr.json`, loaded by `internal/core/i18n.go` (`VISUM_LANG`). Do not hardcode French strings in code, CLI `--help`, or English docs, except deliberate French lexical fixtures or patterns. `internal/core/i18n_test.go` checks that the two catalogues are in parity.
 
-## Error Codes (`assistant/locales/errors.json`)
+## Error Codes (`locales/errors.json`)
 
-Every emitted `error.code` must be declared in `assistant/locales/errors.json` (shared by `assistant/erreurs.py` and Go: family, exit code, message, fix). After adding or editing an entry, regenerate the public reference:
+Every emitted `error.code` must be declared in `locales/errors.json` (family, exit code, message, fix). After adding or editing an entry, update the public reference, [docs/reference/ERRORS.md](../docs/reference/ERRORS.md), in the same change so both list exactly the same codes and families.
 
-```bash
-python3 -m assistant.erreurs > docs/reference/ERRORS.md
-```
-
-Never rename a published `error.code`. `tests/test_codes_erreur.py` fails on any uncatalogued or unused code.
+Never rename a published `error.code`. `internal/core/errors_test.go` checks the catalogue.
 
 ## Closure Reasons Are Stable Codes
 
-When code closes a message (`message_status` by `code`), its reason is a stable English code with the id that justifies it (`burst_of_send #ID`, `covered_by_reply #ID`), built and parsed by a pure helper in `assistant/noyau/regles.py`, never translated free text, so it can be queried. Never rename a published reason code. Word lists a rule depends on (such as holding phrases) live in the locales, one list per language, and every language is checked.
+When code closes a message (`message_status` by `code`), its reason is a stable English code with the id that justifies it (`burst_of_send #ID`, `covered_by_reply #ID`), built and parsed by a pure helper in `internal/core/`, never translated free text, so it can be queried. Never rename a published reason code. Word lists a rule depends on (such as holding phrases) live in the locales, one list per language, and every language is checked.
 
 ## French Documentation
 
-Translated user docs live under `docs/fr/`. `README.md` and `docs/fr/README.fr.md` must keep the same section outline (checked by `tests/test_commandes_publiques.py`).
+Translated user docs live under `docs/fr/`. `README.md` and `docs/fr/README.fr.md` must keep the same section outline.
