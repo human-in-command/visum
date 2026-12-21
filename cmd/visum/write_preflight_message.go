@@ -28,7 +28,7 @@ type messageRun struct {
 	context          core.OrderedObject // the stored context, as it is rewritten
 	alerts           []core.PreflightAlert
 	source           messageSource
-	activeSystem     string
+	reaction         reactionRoute // the connector a reaction pre-flight is confirmed on
 	mandate          bool
 	connectorOpenErr error
 	warnings         []string
@@ -119,17 +119,20 @@ func (r *messageRun) prepareText(reference string) (string, int, bool) {
 
 func (r *messageRun) prepareReactionText(raw string) (string, int, bool) {
 	tr := r.native.rt.tr
-	if !core.IsBuiltInConnector(r.activeSystem) {
-		return "", unknownReactSource(r.native, r.internal, r.activeSystem, r.wantJSON, r.stdout, r.stderr), true
+	if !core.IsBuiltInConnector(r.reaction.Provider) {
+		return "", unknownReactSource(r.native, r.internal, r.reaction.Provider, r.wantJSON, r.stdout, r.stderr), true
 	}
-	if !reactionNamesSystem(r.activeSystem) {
-		return "", reactCapabilityFailure(r.native, r.internal, r.activeSystem, r.wantJSON, r.stdout, r.stderr), true
+	if !reactionNamesSystem(r.reaction.Provider) {
+		return "", reactCapabilityFailure(r.native, r.internal, r.reaction.Provider, r.wantJSON, r.stdout, r.stderr), true
 	}
-	activeConn, err := openNamedConnector(r.native, r.activeSystem, nil)
+	if r.reaction.ChooseErr != nil {
+		return "", r.fail(r.reaction.ChooseErr), true
+	}
+	conn, err := openNamedConnector(r.native, r.reaction.Provider, r.reaction.Account)
 	if err != nil {
 		return "", r.fail(err), true
 	}
-	rn, err := connectors.Ability[core.ConnectorReactionNames](activeConn, "valider_reaction", tr)
+	rn, err := connectors.Ability[core.ConnectorReactionNames](conn, "valider_reaction", tr)
 	if err != nil {
 		return "", r.fail(err), true
 	}

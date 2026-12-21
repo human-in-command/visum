@@ -51,7 +51,7 @@ type reactRun struct {
 	stderr   io.Writer
 	warnings []string
 
-	activeSystem string         // the system of the active connector (`registre.systeme`), subject of the write authorization
+	activeSystem string         // the system of the connector of the message, subject of the write authorization
 	approvalID   *int64         // the owner's given approval, recorded for a real reaction (nil in a dry run)
 	channel      map[string]any // the conversation of the message, kept for the summary
 	seenMembers  []string       // who was read again at the source, for the member seal of the pre-flight check
@@ -65,31 +65,46 @@ func (r *reactRun) failStore(err error) int {
 	return failUsage(r.native, r.internal, err.Error(), r.wantJSON, r.stdout, r.stderr)
 }
 
-// reactVerb answers `react` natively: an unknown active source is refused as the registry refuses it, a shipped
-// connector that validates no reaction name as the capability check refuses it, and a connector Go cannot open
-// fails as its own failure. Nothing is handed over any more.
+// reactVerb answers `react` natively, on the connector and the account of the conversation of the message: a source no
+// shipped connector answers for is refused as the registry refuses it, a shipped connector that validates no reaction
+// name as the capability check refuses it, and a connector Go cannot open fails as its own failure. Nothing is handed
+// over any more.
 func reactVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
-	activeSystem, known, err := resolveReactionSource(ctx, native)
-	if err != nil {
+	messageID, _ := v.intValue("message")
+	// an unknown message keeps the active connector: load answers that it is not found
+	var system string
+	var accountID *int64
+	_, channel, err := native.db.ProposeMessage(ctx, messageID)
+	switch {
+	case err == nil:
+		system, accountID = rowStringOf(channel, "systeme"), intField(channel, "compte_id")
+	case !errors.Is(err, store.ErrMessageNotFound):
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	if !known {
-		return unknownReactSource(native, internal, activeSystem, wantJSON, stdout, stderr)
-	}
-	conn, err := openNamedConnector(native, activeSystem, nil)
+	route, err := resolveReactionRoute(ctx, native, system, accountID)
 	if err != nil {
-		if !reactionNamesSystem(activeSystem) {
-			return reactCapabilityFailure(native, internal, activeSystem, wantJSON, stdout, stderr)
-		}
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	if !core.IsBuiltInConnector(route.Provider) {
+		return unknownReactSource(native, internal, route.Provider, wantJSON, stdout, stderr)
+	}
+	if !reactionNamesSystem(route.Provider) {
+		return reactCapabilityFailure(native, internal, route.Provider, wantJSON, stdout, stderr)
+	}
+	if route.ChooseErr != nil {
+		return writeAppFailure(native, internal, route.ChooseErr, wantJSON, stdout, stderr)
+	}
+	conn, err := openNamedConnector(native, route.Provider, route.Account)
+	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	run := &reactRun{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr,
-		activeSystem: activeSystem}
-	return run.execute(ctx, conn, activeSystem)
+		activeSystem: route.Provider}
+	return run.execute(ctx, conn, route.Provider)
 }
 
-// unknownReactSource refuses an active source no shipped connector answers for (`registre.charger`): a configuration
+// unknownReactSource refuses a source no shipped connector answers for (`registre.charger`): a configuration
 // failure naming the source and the known connectors.
 func unknownReactSource(native nativeRead, internal, system string, wantJSON bool, stdout, stderr io.Writer) int {
 	reason := native.rt.tr.T("msg.registre.unknown_connector", //nolint:misspell // message key shared with Python

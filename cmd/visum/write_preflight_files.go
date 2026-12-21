@@ -122,7 +122,8 @@ func openNamedConnector(native nativeRead, provider string, account *core.Compte
 		Config: native.conf, Clock: nativeClock{native.now}, Translator: native.rt.tr})
 }
 
-// resolveReactionSource returns the active connector name (`registre.systeme`) and whether it is in Go's registry.
+// resolveReactionSource returns the active connector name (`registre.systeme`) and whether it is in Go's registry. It is
+// not the route of a reaction, which follows the conversation of the message (resolveReactionRoute).
 func resolveReactionSource(ctx context.Context, native nativeRead) (string, bool, error) {
 	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
 	if err != nil {
