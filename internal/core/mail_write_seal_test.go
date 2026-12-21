@@ -83,12 +83,31 @@ func TestMailBindingRefusals(t *testing.T) {
 	} {
 		changed := mail
 		c.change(&changed)
-		checkRefusals(t, c.name, MailBindingRefusals(confirmed, changed, tr), c.want...)
+		got := MailBindingRefusals(confirmed, changed, tr)
+		checkRefusals(t, c.name, got, c.want...)
+		for _, r := range got {
+			if !r.RuleFirst || r.Rule != preflightRule {
+				t.Errorf("%s: refusal %s RuleFirst=%v Rule=%q, want true / %q", c.name, r.Code, r.RuleFirst, r.Rule, preflightRule)
+			}
+		}
 	}
-	checkRefusals(t, "no pre-flight", MailBindingRefusals(nil, mail, tr), CodePreflightNotMail)
-	checkRefusals(t, "pre-flight of a message", MailBindingRefusals(&ConfirmedMail{}, MailContent{}, tr), CodePreflightNotMail)
-	checkRefusals(t, "no seal", MailBindingRefusals(&ConfirmedMail{MailContent: mail}, mail, tr), CodePreflightMailDifferent)
-	checkRefusals(t, "seal of another mail", MailBindingRefusals(&ConfirmedMail{MailContent: mail, Seal: SealText("x")}, mail, tr), CodePreflightMailDifferent)
+	for name, got := range map[string][]Refusal{
+		"no pre-flight":           MailBindingRefusals(nil, mail, tr),
+		"pre-flight of a message": MailBindingRefusals(&ConfirmedMail{}, MailContent{}, tr),
+		"no seal":                 MailBindingRefusals(&ConfirmedMail{MailContent: mail}, mail, tr),
+		"seal of another mail":    MailBindingRefusals(&ConfirmedMail{MailContent: mail, Seal: SealText("x")}, mail, tr),
+	} {
+		want := CodePreflightMailDifferent
+		if name == "no pre-flight" || name == "pre-flight of a message" {
+			want = CodePreflightNotMail
+		}
+		checkRefusals(t, name, got, want)
+		for _, r := range got {
+			if !r.RuleFirst || r.Rule != preflightRule {
+				t.Errorf("%s: refusal %s RuleFirst=%v Rule=%q, want true / %q", name, r.Code, r.RuleFirst, r.Rule, preflightRule)
+			}
+		}
+	}
 }
 
 // TestMailReservationKey holds the keys `mail.cle_reservation` gives.

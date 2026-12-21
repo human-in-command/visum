@@ -142,4 +142,22 @@ SCENARIOS = (
             "--subject", "IMAP status", "--text", "Hello.", "--approval", "oral 20/12"),
            "v41_populated", 3, "native Go (#477 PR 2): an uncertain reservation of the same mail refuses",
            seed=(*_IMAP_MAIL_SEED, _UNCERTAIN_MAIL_SEED)),
+    # Issue #477 PR 4: zero delegation left — unknown, trial-locked, and non-mail connectors are
+    # handled natively in Go, matching Python's config_invalid (exit 2) and capability_missing (exit 4).
+    _write("mail-create-unknown-connector-fresh",
+           ("mail", "create", "--connector", "bogus", "--to", "daniel.okafor@brightwater.example",
+            "--subject", "Hi", "--text", "Hello."),
+           "fresh", 2, "native Go (#477 PR 4): an unknown connector is refused (config_invalid)"),
+    _write("mail-create-locked-demo",
+           ("mail", "create", "--connector", "m365", "--to", "daniel.okafor@brightwater-foods.example",
+            "--subject", "Hi", "--text", "Hello."),
+           "demo", 2, "native Go (#477 PR 4): a non-demo connector is refused on a trial database (config_invalid)"),
+    _write("mail-create-whatsapp-dry-run-fresh",
+           ("mail", "create", "--connector", "whatsapp", "--to", "daniel.okafor@brightwater.example",
+            "--subject", "Hi", "--text", "Hello.", "--dry-run"),
+           "fresh", 4, "native Go (#477 PR 4): a non-mail connector exits 4 on mail requests"),
+    _write("mail-create-whatsapp-draft-fresh",
+           ("mail", "create", "--connector", "whatsapp", "--to", "daniel.okafor@brightwater.example",
+            "--subject", "Hi", "--text", "Hello.", "--draft"),
+           "fresh", 2, "native Go (#477 PR 4): a non-mail connector refuses --draft"),
 )
