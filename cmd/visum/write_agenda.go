@@ -1,8 +1,7 @@
-// Native guards, refusals, and `--dry-run` for the six calendar write verbs (ported from `_ecriture` and
-// `cmd_*` of `assistant/services_agenda.py`): `agenda reply`, `agenda create`, `agenda meeting`, `agenda modify`,
-// `agenda delete`, and `agenda block remove`. Reads, guard evaluation, `--dry-run`, and native refusals run in
-// Go without mutating SQLite; real writes that clear every guard or events requiring an on-demand remote reread
-// outside the trial database hand over whole to Python until #473 lands.
+// The six calendar write verbs (ported from `_ecriture` and `cmd_*` of `assistant/services_agenda.py`): `agenda reply`,
+// `agenda create`, `agenda meeting`, `agenda modify`, `agenda delete`, and `agenda block remove`. Guard evaluation,
+// `--dry-run` and native refusals are here; a write every guardrail lets through is delivered by
+// write_agenda_deliver.go. A connector that is not Go's is handed to Python before anything is written.
 package main
 
 import (
@@ -61,6 +60,7 @@ type agendaWriteCall struct {
 	sha            string
 	reservationKey string
 	dryRun         bool
+	approvalID     int64 // the approval recorded for this write, 0 in a dry run or without one
 }
 
 func runAgendaWrite(native nativeRead, v *leafValues, internal, op, eventRef string,
@@ -97,14 +97,11 @@ func (c *agendaWriteCall) resolveEvent(eventRef string) (int, bool) {
 	}
 	c.trial = trialVal == "1"
 	if core.NeedsAgendaReread(ev, nowISO(c.native), core.AgendaCollectionDays, core.AgendaReadValidityMinutes, c.native.rt.loc) {
-		if !c.trial {
-			return handToPython(c.native, c.v, c.stdout, c.stderr), true
-		}
 		var row core.AgendaEvent
 		if ev != nil {
 			row = *ev
 		}
-		loaded, code, ok := c.readWithoutCapability(ev, row)
+		loaded, code, ok := c.rereadEvent(ctx, eventRef, ev, row)
 		if !ok {
 			return code, true
 		}
@@ -164,6 +161,10 @@ func (c *agendaWriteCall) routeProvider(ctx context.Context) (string, *core.Comp
 			Space: reqSpace, Category: reqCat, Account: reqAcc, Tool: reqTool, Connector: reqConn,
 		}, tr)
 	}
+	if c.event == nil && reqSpace == "" && reqCat == "" && reqTool == "" {
+		system, account := c.newEventRoute(spaces.Accounts, bySlug)
+		return system, account, nil
+	}
 	if c.event != nil {
 		var plan agendaOpenPlan
 		if matched, err := routeAgendaFromEvent(ctx, c.native, spaces.Accounts, c.event, &plan); err != nil || matched {
@@ -186,6 +187,19 @@ func (c *agendaWriteCall) routeProvider(ctx context.Context) (string, *core.Comp
 		return demo.Name, nil, nil
 	}
 	return activeSystemOf(c.native.conf), nil, nil
+}
+
+// newEventRoute is where a creation without any filter goes (`_ecriture`): the active connector writes it, and the
+// first active account, which may be of another system, gives its secrets and its agenda.
+func (c *agendaWriteCall) newEventRoute(accounts []core.Compte, bySlug map[string]core.Espace) (string, *core.Compte) {
+	system := demo.Name
+	if !c.trial {
+		system = activeSystemOf(c.native.conf)
+	}
+	if active := core.FilterAccounts(accounts, bySlug, core.AccountFilter{}, true); len(active) > 0 {
+		return system, &active[0]
+	}
+	return system, nil
 }
 
 func filterExplicitProvider(accounts []core.Compte, bySlug map[string]core.Espace,
@@ -317,13 +331,14 @@ func (c *agendaWriteCall) evaluateAndRespond() int {
 	if !ok {
 		return code
 	}
-	if c.dryRun {
-		return c.writeDryRun(mode, flow.Action, commitment, preview, alerts, refusals, committed, lifted)
-	}
-	if len(refusals) > 0 {
+	if !c.dryRun && len(refusals) > 0 {
 		return c.fail(core.NewRefusals(refusals...))
 	}
-	return handToPython(c.native, c.v, c.stdout, c.stderr)
+	summary := c.summary(mode, flow.Action, commitment, preview, alerts, refusals, committed, lifted)
+	if c.dryRun {
+		return succeed(c.native, c.internal, core.ObjectValue(summary), c.warnings, c.wantJSON, c.stdout, c.stderr)
+	}
+	return c.deliver(ctx, flow, summary)
 }
 
 func (c *agendaWriteCall) buildAlertsAndMode(ctx context.Context, data store.AgendaAnalysisStoreData,
@@ -370,7 +385,7 @@ func (c *agendaWriteCall) assembleFlow(ctx context.Context, mode core.SendMode, 
 	if err != nil {
 		return core.CalendarWriteFlow{}, failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
 	}
-	approval, gateRefusals, err := c.checkApprovalReadOnly(ctx)
+	approval, gateRefusals, err := c.checkApproval(ctx)
 	if err != nil {
 		return core.CalendarWriteFlow{}, c.fail(err), true
 	}
