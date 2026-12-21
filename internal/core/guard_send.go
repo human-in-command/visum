@@ -61,6 +61,7 @@ type SendRequest struct {
 	Mode              SendMode
 	AutoSuspended     bool
 	TargetKind        string // TargetChat, TargetGroup or TargetMail
+	TargetSealed      bool   // the target is sealed: refuse person_sealed regardless of mandates
 	Proposal          ProposalDecision
 	Approval          ApprovalEvidence
 	Mandate           *MandateEvidence
@@ -85,6 +86,7 @@ type ActionRequest struct {
 	VerifyMode      string
 	Now             string
 	TargetKind      string         // read for a reaction only
+	TargetSealed    bool           // the target is sealed: refuse person_sealed regardless of mandates
 	Members         MemberEvidence // read for a reaction only
 }
 
@@ -170,7 +172,8 @@ func proposalRefusals(tr *Translator, req SendRequest, ruleName string) []Refusa
 // The kill switch stops the automatic way only: a proposal the owner validated themselves still goes. An explicit
 // never refuses whatever the proposal says.
 func EvaluateSend(req SendRequest, tr *Translator) []Refusal {
-	refusals := []Refusal{}
+	// A sealed target is never contacted, whatever the mode, the mandate, or the owner's approval.
+	refusals := sealedPersonRefusals(req.TargetSealed, tr)
 	ruleName := modeRuleName(tr, req.Mode, "regles.matrice_defaut")
 	way := req.Mode.Send
 	if way == SendAuto && req.AutoSuspended {
@@ -252,7 +255,7 @@ type actionTexts struct {
 // actionDecisionRefusals checks who decided a reaction or a calendar write: the mandate on the automatic way, the
 // approval of the owner otherwise. The kill switch stops the automatic way unless the owner said it themselves.
 func actionDecisionRefusals(req ActionRequest, tr *Translator, texts actionTexts) []Refusal {
-	refusals := []Refusal{}
+	refusals := sealedPersonRefusals(req.TargetSealed, tr)
 	if req.ApprovalRefusal != nil {
 		refusals = append(refusals, *req.ApprovalRefusal)
 	}

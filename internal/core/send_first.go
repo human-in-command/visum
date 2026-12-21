@@ -158,12 +158,13 @@ type FirstSendChecks struct {
 	PairTarget    *ChatTarget
 	GroupRefusals []string
 	UncertainSend *int64
+	TargetSealed  bool // the person the first message is addressed to is sealed: refuse person_sealed
 }
 
 // FirstSendRefusals are the refusals proper to a first message: a conversation that cannot be created, and a send of
 // the conversation whose outcome nobody resolved yet.
 func FirstSendRefusals(c FirstSendChecks, tr *Translator) []Refusal {
-	refusals := []Refusal{}
+	refusals := sealedPersonRefusals(c.TargetSealed, tr)
 	if c.PairTarget != nil && c.PairTarget.Refusal != "" {
 		refusals = append(refusals, Refusal{Code: CodeCannotCreateChat, RuleFirst: true,
 			Rule: tr.T("msg.services_chat.rule_pair_chat"), Reason: c.PairTarget.Refusal})

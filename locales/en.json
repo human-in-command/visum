@@ -443,6 +443,7 @@
   "regles.phrase_marque_marquee": "MARKED: \"{marque}\" prepended by Visum",
   "regles.phrase_marque_ninja": "NINJA: no prefix, sent under the owner's name",
   "regles.pieces_non_lues": "{n} unread attachment(s)",
+  "regles.personne_scellee": "This person is sealed: no message may be read, stored, or sent.",
   "regles.plusieurs_interlocuteurs": "multiple contacts: most conservative rule applies (contact #{idx})",
   "regles.proposition_abandonnee": "abandoned",
   "regles.proposition_absente": "proposal mode requires an approved proposal",

@@ -26,12 +26,14 @@ type MailSendRequest struct {
 	Blocklist          []string
 	UnreadAttachments  int
 	BlindCopySupported bool
+	SealedRecipients   []string // recipients who are sealed: refuse person_sealed regardless of mandates
 }
 
 // EvaluateMailSend answers every reason why a mail may not leave (`controler_mail`), each once.
 func EvaluateMailSend(req MailSendRequest, tr *Translator) []Refusal {
 	rule := modeRuleName(tr, req.Mode, "regles.matrice_defaut")
-	refusals := []Refusal{}
+	// A sealed recipient is never contacted, whatever the mode, the mandate, or the owner's approval.
+	refusals := sealedMailRefusals(req.Recipients, req.SealedRecipients, tr)
 	if !slices.Contains(MailOperations, req.Operation) {
 		refusals = append(refusals, invalidRecipients(tr, tr.T("msg.mail.unknown_operation", StringParam("operation", PythonRepr(req.Operation)))))
 	}

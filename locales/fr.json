@@ -443,6 +443,7 @@
   "regles.phrase_marque_marquee": "MARQUÉE : « {marque} » ajoutée en tête par l'outil",
   "regles.phrase_marque_ninja": "NINJA : aucune marque, le message part sous le nom du titulaire",
   "regles.pieces_non_lues": "{n} pièce(s) jointe(s) non lue(s)",
+  "regles.personne_scellee": "Cette personne est scellée : aucun message ne peut être lu, stocké ou envoyé.",
   "regles.plusieurs_interlocuteurs": "plusieurs interlocuteurs : le plus prudent s'applique (interlocuteur n°{idx})",
   "regles.proposition_abandonnee": "abandonnée",
   "regles.proposition_absente": "le mode proposition exige une proposition",

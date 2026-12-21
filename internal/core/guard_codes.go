@@ -26,4 +26,5 @@ const (
 	CodeQualificationRequired     = "qualification_required"
 	CodeReactionWithoutSourceID   = "message_sans_id_graph"
 	CodeReactionUncertain         = "reaction_incertaine"
+	CodePersonSealed              = "person_sealed"
 )

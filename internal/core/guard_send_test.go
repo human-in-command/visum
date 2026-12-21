@@ -60,7 +60,7 @@ func TestGuardCodesAreGuardrails(t *testing.T) {
 		CodeAutoSuspended, CodeModeNever, CodeUnknownMode, CodeProposalMissing, CodeProposalNotValidated, CodeApprovalMissing,
 		CodeApprovalUnverified, CodeInactiveMandate, CodeMandateWithoutApproval, CodeMandateApprovalUnverified,
 		CodeMailWithoutOwner, CodeUnconfirmedMembers, CodeUnexpectedMember, CodeForbiddenTerm, CodeAttachmentsUnread,
-		CodeUnsupportedChannel, CodeContentBlocked, CodeQualificationRequired,
+		CodeUnsupportedChannel, CodeContentBlocked, CodeQualificationRequired, CodePersonSealed,
 	} {
 		entry, known := Lookup(code)
 		if !known || entry.Public != code {
