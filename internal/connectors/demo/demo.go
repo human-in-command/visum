@@ -6,11 +6,9 @@ package demo
 import (
 	"context"
 	"maps"
-	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/human-in-command/visum/internal/connectors"
+	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -21,21 +19,6 @@ const (
 	Domain    = "larkspur.example"
 	OwnerMail = "alex.morgan@larkspur.example"
 	OwnerName = "Alex Morgan"
-)
-
-// reactionNames maps the Teams/demo reaction keywords to their emoji.
-var reactionNames = map[string]string{
-	"like":      "\U0001F44D",
-	"heart":     "\u2764\ufe0f",
-	"laugh":     "\U0001F606",
-	"surprised": "\U0001F62E",
-	"sad":       "\U0001F622",
-	"angry":     "\U0001F620",
-}
-
-const (
-	reactionNamesList = "like, heart, laugh, surprised, sad, angry"
-	codeUsage         = "usage"
 )
 
 // chatMembers mirrors `MEMBRES` and `PERSONNES` from `assistant/demo.py`.
@@ -159,47 +142,7 @@ func (*Connector) DraftOnly(context.Context) (bool, error) {
 
 // NormalizeReaction validates a reaction keyword or emoji for dry-runs and pre-flight checks.
 func (c *Connector) NormalizeReaction(text string) (string, error) {
-	trimmed := strings.TrimSpace(text)
-	if trimmed == "" {
-		return "", &core.AppError{Code: codeUsage, Reason: c.tr.T("msg.m365_analyse.empty_reaction")}
-	}
-	if isASCII(trimmed) {
-		if emoji, ok := reactionNames[strings.ToLower(trimmed)]; ok {
-			return emoji, nil
-		}
-		return "", &core.AppError{
-			Code: codeUsage,
-			Reason: c.tr.T("msg.m365_analyse.reaction_unknown",
-				core.StringParam("reaction", core.PythonRepr(trimmed)),
-				core.StringParam("names", reactionNamesList)),
-		}
-	}
-	if count := utf8.RuneCountInString(trimmed); count > 8 {
-		return "", &core.AppError{
-			Code:   codeUsage,
-			Reason: c.tr.T("msg.m365_analyse.reaction_too_long", core.IntParam("n", int64(count))),
-		}
-	}
-	for _, r := range trimmed {
-		if (r < 128 && !strings.ContainsRune("0123456789#*", r)) || unicode.IsSpace(r) {
-			return "", &core.AppError{
-				Code: codeUsage,
-				Reason: c.tr.T("msg.m365_analyse.reaction_ascii_forbidden",
-					core.StringParam("reaction", core.PythonRepr(trimmed)),
-					core.StringParam("char", core.PythonRepr(trimmed))),
-			}
-		}
-	}
-	return trimmed, nil
-}
-
-func isASCII(s string) bool {
-	for i := 0; i < len(s); i++ {
-		if s[i] >= 128 {
-			return false
-		}
-	}
-	return true
+	return wire.NormalizeReaction(c.tr, text)
 }
 
 var (

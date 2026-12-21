@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -25,8 +26,7 @@ const (
 )
 
 // reactionEmojis are the reactions Graph used to name. It takes and gives an emoji today.
-var reactionEmojis = map[string]string{"like": "\U0001F44D", "heart": "\u2764\uFE0F", "laugh": "\U0001F606",
-	"surprised": "\U0001F62E", "sad": "\U0001F622", "angry": "\U0001F620"}
+var reactionEmojis = wire.ReactionEmojis
 
 // hostedImage is an image pasted in a message of Teams: the address of its content holds its id.
 var hostedImage = regexp.MustCompile(`(?is)<img\b[^>]*?\ssrc\s*=\s*["'][^"']*?/hostedContents/([^"']+?)/\$value["'][^>]*>`)
