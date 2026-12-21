@@ -259,7 +259,7 @@
   "msg.person_seal.apply_without_purge": "--apply ne fait que confirmer une purge : ajoutez --purge",
   "msg.person_seal.dry_run_note": "la personne est scellée ; rien n'a été supprimé. --apply supprime ces lignes après une sauvegarde. Seuls les messages de cette personne sont comptés : une commande par personne",
   "msg.person_seal.owner_not_sealable": "le titulaire ne peut pas être scellé",
-  "msg.person_seal.purged_note": "supprimé. Les sauvegardes antérieures, celle-ci comprise, gardent les données ; les fichiers téléchargés ne sont pas suivis (#700) : videz le dossier des pièces à la main",
+  "msg.person_seal.purged_note": "supprimé. Les sauvegardes antérieures, celle-ci comprise, gardent les données ; les fichiers de pièces enregistrés ont été supprimés du disque, et ceux téléchargés avant la migration 46 restent non suivis (attachment_files.untracked) : videz les anciens fichiers du dossier des pièces à la main si besoin",
   "msg.person_seal.unsealed_note": "les messages purgés ne sont pas restaurés",
   "msg.services_memoire.attachments_not_listed": "Pièces non listées : `{prog} attachment list {id}` va chercher la liste.",
   "msg.services_etat.no_attachment_at_source": "Aucune pièce à la source.",

@@ -94,8 +94,12 @@ func TestAttachmentFilesAndSealPurgeValue(t *testing.T) {
 		t.Errorf("apply attachment_files: got %s, want %s", applyJSON, want)
 	}
 
-	counts := SealPurgeCounts{Messages: 4, Attachments: 2, DownloadedAttachments: 2,
-		RecordedAttachmentFiles: 3, UntrackedAttachments: 1}
+	counts := SealPurgeCounts{
+		Messages: 4, Attachments: 2, DownloadedAttachments: 2,
+		RecordedAttachmentFiles: 3, UntrackedAttachments: 1,
+		Wakeups: 1, BlankedWakeups: 1, Notes: 2, Proposals: 1, ProposalAnswers: 1,
+		Preflights: 1, DeferredQualifications: 1, LogEntries: 2, Styles: 1, Cases: 1,
+	}
 	purgeVal := SealPurgeValue(counts, AttachmentFileOutcome{Deleted: 2, Missing: 0, Failed: 1},
 		true, "/backups/b.db", "purged")
 	rendered, err := PythonJSON(purgeVal)
@@ -104,11 +108,19 @@ func TestAttachmentFilesAndSealPurgeValue(t *testing.T) {
 	}
 	for _, want := range []string{
 		`"downloaded_attachments": 2`,
+		`"wakeups": 1`, `"blanked_wakeups": 1`, `"notes": 2`,
+		`"proposals": 1`, `"proposal_answers": 1`, `"preflights": 1`,
+		`"deferred_qualifications": 1`, `"log_entries": 2`, `"styles": 1`, `"cases": 1`,
 		`"attachment_files": {"deleted": 2, "missing": 0, "failed": 1, "untracked": 1}`,
 		`"backup": "/backups/b.db"`,
 	} {
 		if !strings.Contains(rendered, want) {
 			t.Errorf("purge JSON %s missing %s", rendered, want)
+		}
+	}
+	for _, obsolete := range []string{`"closed_notes"`, `"detached_log_entries"`, `"detached_proposals"`, `"detached_preflights"`} {
+		if strings.Contains(rendered, obsolete) {
+			t.Errorf("purge JSON %s still contains obsolete key %s", rendered, obsolete)
 		}
 	}
 }
