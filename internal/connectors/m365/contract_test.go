@@ -56,6 +56,17 @@ func contractReads(t *testing.T) []contracttest.ReadCase {
 				{Name: "Alex Sample", Mail: "alex@example.com", AccountID: "other-1"}})},
 		{Name: "mail", Tape: contracttest.LoadExchanges(t, recorded, "testdata/mail.json"),
 			Call: func(ctx context.Context, c core.ConnectorRead) (any, error) { return c.ReadMail(ctx, "mail-1=") }},
+		{Name: "search", Tape: tapeOf(t, "search_mail"),
+			Call: func(ctx context.Context, c core.ConnectorRead) (any, error) {
+				return c.(core.ConnectorMailSearch).SearchMail(ctx, "invoice", 20)
+			},
+			Check: func(t *testing.T, value any) {
+				msgs := value.([]core.SourceMessage)
+				if len(msgs) != 1 || msgs[0].Ref != "mail-1=" || msgs[0].Subject != "Invoice" ||
+					msgs[0].Body != "Please find the invoice attached." {
+					t.Errorf("got %+v", msgs)
+				}
+			}},
 		{Name: "attachments", Tape: tapeOf(t, "list_attachments"),
 			Call:  func(ctx context.Context, c core.ConnectorRead) (any, error) { return c.ListAttachments(ctx, "mail-1=") },
 			Check: equals([]core.SourceFile{{ID: "file-1", Name: "quote.pdf", Type: "application/pdf", Size: 5}})},

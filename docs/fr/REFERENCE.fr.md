@@ -763,7 +763,7 @@ comparaison attendue, appels Graph prévus et refus.
 
 `agenda list --read-source`, `mail search`, `mail refetch-bodies` et `collection history` lisent tous les comptes actifs dont le connecteur a la capacité ; les autres sont ignorés, et la commande n'est refusée que si aucun ne l'a. `--space`, `--category` et `--tool` gardent tous les comptes qui correspondent ; `--account` et `--connector` en désignent un. Un compte en échec donne un avertissement qui le nomme, les autres sont lus ; la commande n'échoue que si tous ont échoué. Une base d'essai ne lit que le connecteur de démonstration. Les écritures et `preflight open` passent toujours par un seul compte.
 
-- `mail search` : chaque résultat porte `account` et `connector` ; les résultats sont fusionnés du plus récent au plus ancien et `--max` borne la liste fusionnée. La réponse liste les comptes lus (`accounts`) ; son `connector` est nul quand ils diffèrent.
+- `mail search` : proposé par Microsoft 365 (`$search` sur `/me/messages`, `bodyPreview` seul, brouillons/indésirables/corbeille écartés, repli sur les mails récents si vide), Gmail et IMAP. Chaque résultat porte `account` et `connector` ; les résultats sont fusionnés du plus récent au plus ancien et `--max` borne la liste fusionnée. La réponse liste les comptes lus (`accounts`) ; son `connector` est nul quand ils diffèrent.
 - `agenda list --read-source` : les événements de chaque compte sont enregistrés à son nom, avec un avertissement par compte qui donne le nombre ; chaque ligne d'`agenda list` nomme son `account`.
 - `mail refetch-bodies` : `--limit` vaut par compte ; `by_account` donne les comptes de chacun.
 - `collection history` : avec un seul compte capable, le rapport le nomme (`account`) ; avec plusieurs, `accounts`, `by_account` et `errors`, comme `collect`. `--budget-seconds` vaut pour toute la commande. Les curseurs de reprise du premier compte configuré d'un fournisseur gardent leur clé ; les autres comptes ont les leurs, deux boîtes ne se sautent donc jamais.
@@ -927,7 +927,7 @@ Le connecteur par défaut est le fournisseur du premier `[compte.*]`, sinon `[co
 aucun connecteur n'est le cœur. Le cœur ne nomme aucun fournisseur :
 tout passe par le registre (`internal/connectors/registry.go`) et les ports du cœur (`internal/core/connector_ports.go`).
 
-- **Connecteurs livrés** : `m365` (Teams 1-à-1, groupes et chat de notes ; mails Outlook ; agenda), `gmail` (mails Gmail et
+- **Connecteurs livrés** : `m365` (Teams 1-à-1, groupes et chat de notes ; mails Outlook : lecture, recherche, écriture ; agenda), `gmail` (mails Gmail et
   agendas Google), `imap` (IMAP / SMTP standard, **pas encore testé sur une vraie boîte**), `sms_gateway` (SMS/MMS via passerelle Android auto-hébergée), `whatsapp` (chats WhatsApp via pont GOWA auto-hébergé), `gmessages` (SMS/MMS/RCS via pont Google Messages local, voir [CONNECTEUR_GMESSAGES.md](CONNECTEUR_GMESSAGES.md)), `demo` (base d'essai seulement). Les connecteurs sont compilés dans le binaire.
 - **Plusieurs comptes et connecteurs dans une même instance** : une seule base et un seul `assistant.ini`, avec des
   `[espace.<slug>]` (catégorie, créneau, pause `actif = 0`) et des `[compte.<slug>]` (`espace`, `provider`, `identifiant`,

@@ -25,6 +25,7 @@ const (
 
 var (
 	_ core.ConnectorConversations = (*Connector)(nil)
+	_ core.ConnectorMailSearch    = (*Connector)(nil)
 	_ core.ConnectorMailFinder    = (*Connector)(nil)
 	_ core.ConnectorSourceClass   = (*Connector)(nil)
 
