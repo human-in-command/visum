@@ -248,6 +248,7 @@ func init() {
 		"collection": runCollection,
 		"watch":      runWatch,
 		"serve":      runServe,
+		"mcp":        runMCP,
 	}
 }
 

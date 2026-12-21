@@ -91,6 +91,7 @@ All timestamps are displayed in local time (`[general] fuseau` in `assistant.ini
 | **Proactive learning** | `learning signals [--limit N] [--window J] [--family F] [--all]`, `learning mark-done`, `learning postpone\|ignore\|reset KEY` |
 | **Routing** | `route --person P\|--topic S\|--message ID\|--text "…"`, `repo list\|show\|qualify\|complete`, `routing coverage`, `topic repo TOPIC REPO [--rank N]` (see [Routing](#routing-who-handles-a-topic)) |
 | **Socket mode** | `serve --socket PATH` (server), `--socket PATH` / `VISUM_SOCKET` (client): see [Socket mode](#socket-mode-visum-serve) |
+| **MCP server** | `mcp [--db PATH] [--as WHO]` (JSON-RPC 2.0 over stdio): see [MCP server](#mcp-server-visum-mcp) |
 | **Authorization & ops** | `approval verify CHANNEL MSG`, `collection seed\|history\|state` (`state` reports `covered_since` per account), `collection backfill-accounts [--dry-run] [--apply]` (read-only by default), `collect [--teams]`, `connection [--state]`, `backup`, `delivery uncertain\|resolve`, `register show\|summary`, `candidates`, `report deliveries [--reading]` |
 
 ### Socket mode (`visum serve`)
@@ -102,6 +103,19 @@ For an agent that runs as another OS user than the one that owns the database an
 - **Each call runs in a child process** of the server's own binary, with the server's environment (so the Visum user's `ASSISTANT_DB`, `ASSISTANT_CONF`, `HOME`) plus the two language variables of the request; the child never sees `VISUM_SOCKET`.
 - **Options refused in a served call** (exit `2`, `socket_path_option`): the ones whose value names a file of the machine, which the server would open with its own rights: `--db`, `--socket`, `--file` (`send`, `propose`, `register note`, `preflight confirm`, `mail create|reply|forward`, `style import`), `--attach`, `--inline NAME=PATH` (`preflight open|confirm`, `send`, `mail create|reply|forward`) and `--dir` (`backup`, `demo`). Forwarding file contents is not done yet. `repo qualify --path` stays allowed: its value is stored, never opened.
 - **Who called**: the server logs one line per request on its standard error: `visum serve: uid N pid P: <object> <verb>` (names the CLI declares only, never a value or the standard input; `uid ?` where the system does not tell the caller, i.e. outside Linux). `--as` keeps its closed list (`assistant`, `owner`, `code`); the database audit does not carry the uid.
+
+### MCP server (`visum mcp`)
+
+Exposes Visum's reads and guarded writes over MCP (`JSON-RPC 2.0` on stdio, protocol `2024-11-05`, #361, #676, #677) with zero network port and zero alternate write path.
+
+- **Start**: `visum mcp [--db PATH] [--as WHO]` (`initialize` reports `visum` with the binary's version). Refused when `--socket` or `VISUM_SOCKET` is set, and refused as a served call.
+- **Execution**: every `tools/call` runs `--json [--db …] [--as …] <object> [verb…] [options] [positionals]` as a child process of the same binary (`os.Executable()`) with empty stdin and the server's environment (`VISUM_SOCKET` and systemd activation variables stripped), so every write passes through the exact same pre-flight, approval, mandate, and automatic-send cap guardrails as the CLI.
+- **Exposed tools (25)**:
+  - **Reads (10)**: `welcome`, `state`, `to_handle` (`to-handle`), `brief`, `wakeup_show` (`wakeup show`), `message_show` (`message show`), `search`, `mail_search` (`mail search`), `agenda_list` (`agenda list`), `space_list` (`space list`).
+  - **Guarded writes (15)**: `propose`, `preflight_open` (`preflight open`), `preflight_confirm` (`preflight confirm`), `send`, `mail_reply` (`mail reply`), `mail_create` (`mail create`), `mail_forward` (`mail forward`), `react`, `auto_suspend` (`auto suspend`), and the 6 guarded external calendar write verbs `agenda_reply`, `agenda_create`, `agenda_meeting`, `agenda_modify`, `agenda_delete`, `agenda_block_remove` (local calendar writes `agenda decision`, `agenda block link`, and `agenda block propose-removal` remain CLI-only).
+- **Schemas and validation**: generated from `cmd/visum/help_texts.json` and the CLI declarations (`additionalProperties: false`); path options (`--file`, `--attach`, `--inline`) are allowed (same OS user), while `--db` and `--socket` are never tool properties. Unknown properties, missing required fields, and invalid types or enum values are refused with JSON-RPC `-32602` (`Invalid params`) before any child runs.
+- **Results**: exit `0` returns the child's JSON envelope in `content[0].text` (`isError: false`); non-zero exits return `isError: true` with the child's JSON envelope in `content[0].text` and `ToolError` (`code`, `exit`, `family`, `message`, `reason`, `fix`, `refusals`) in `error`.
+- **Implementation**: protocol framing and dispatch in `internal/mcp/`, CLI wiring and catalogue schema generation in `cmd/visum/mcp*.go`.
 
 ### Pure-Read Guarantee
 
@@ -471,6 +485,7 @@ internal/connectors/           registry.go (known connectors), transport and cli
   smsgateway/ whatsapp/ gmessages/  phone messaging bridges
   bridge/ notifier/ router/      control bridge, wake-up channel, external project router
 internal/onnx/                 Optional local semantic search: ONNX Runtime loader and installer
+internal/mcp/                  Pure stdio JSON-RPC 2.0 MCP server framing, tool registry, and error mapping
 internal/platform/             Configuration loading, file locks, file protection, terminal
 locales/                       en.json, fr.json, errors.json, names.json (embedded in the binary)
 deploy/linux-systemd/          Linux systemd user units + installer.sh

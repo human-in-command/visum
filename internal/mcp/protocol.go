@@ -146,6 +146,18 @@ type JSONRPCError struct {
 	Data    any    `json:"data,omitempty"`
 }
 
+// Error implements the error interface so tool handlers can return a protocol-level JSON-RPC error
+// (such as NewInvalidParamsError) without falling back to a ToolResult failure.
+func (e *JSONRPCError) Error() string {
+	if e == nil {
+		return ""
+	}
+	if detail, ok := e.Data.(string); ok && detail != "" {
+		return e.Message + ": " + detail
+	}
+	return e.Message
+}
+
 // hasID reports whether raw designates a JSON-RPC request (an id is present) rather than a notification
 // (no id, which never gets a response).
 func hasID(raw json.RawMessage) bool {

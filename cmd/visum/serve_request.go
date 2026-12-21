@@ -115,6 +115,10 @@ func (c childRunner) run(_ context.Context, req ipc.Request, stdout, stderr io.W
 	if scan(req.Args).command == "serve" {
 		return writeBlockFailure(req.Args, "usage", tr.T("msg.serve.served"), stdout, stderr)
 	}
+	if scan(req.Args).command == "mcp" {
+		return writeBlockFailure(req.Args, "usage",
+			tr.TOr("msg.mcp.served", "mcp cannot be called through the Visum socket"), stdout, stderr)
+	}
 	// No context: a call under way finishes when the server is asked to stop, instead of being cut in half.
 	cmd := exec.Command(c.exe, req.Args...) //nolint:gosec // the binary is the server's own, the arguments are checked above
 	cmd.Env = childEnv(c.environ, req.Env)
