@@ -56,7 +56,7 @@ func (r *sendRun) markOverride(ctx context.Context, c *sendCheck) (markSwitch, e
 }
 
 // deliveredByPython says, before the approval is recorded, whether the delivery would be handed to Python (no
-// native write, or a report over the bridge right after the send): Python would then record the approval again.
+// native write, or a report Go cannot post): Python would then record the approval again.
 func (r *sendRun) deliveredByPython(ctx context.Context, c *sendCheck) (bool, error) {
 	if r.writer() == nil {
 		return true, nil

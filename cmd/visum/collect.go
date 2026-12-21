@@ -127,12 +127,13 @@ func (c *collectCall) handoverInput() core.CollectHandoverInput {
 		ported[name] = true
 	}
 	mode, _ := c.notificationMode()
+	_, notesNative, _ := resolveReactionSource(context.Background(), c.native)
 	return core.CollectHandoverInput{
 		Accounts:       c.filteredAccounts(),
 		NativeProvider: func(provider string) bool { return ported[provider] },
 		NotifierNeeded: core.CollectNeedsNotifier(c.passMode(), c.dryRun),
 		NotifyMode:     mode,
-		NotesNative:    false,
+		NotesNative:    notesNative,
 	}
 }
 
@@ -224,7 +225,8 @@ func (c *collectCall) execute(ctx context.Context, plan core.CollectPlan) int {
 	var wake core.WakeupNotifier
 	if core.CollectNeedsNotifier(mode, c.dryRun) {
 		var err error
-		wake, err = notifier.New(c.native.conf, notifier.Options{Translator: c.native.rt.tr})
+		notes := notesWriter{native: c.native, warn: func(w string) { c.warnings = append(c.warnings, w) }}
+		wake, err = notifier.New(c.native.conf, notifier.Options{Translator: c.native.rt.tr, Notes: notes})
 		if err != nil {
 			return c.appFailure(err)
 		}

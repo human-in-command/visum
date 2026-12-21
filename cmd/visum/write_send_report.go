@@ -1,0 +1,91 @@
+// The report of an automatic send to the owner (ported from the end of `cmd_envoyer` in
+// `assistant/services_envoi.py` and `compte_rendu` of `assistant/notification.py`): after the send is recorded, the
+// report goes to the owner's bridge thread, or to the self-notes chat outside bridge mode, and the `compte_rendu` link
+// takes the send out of the sends still to report. A report that does not go is a warning, never a failure of the
+// send: it stays in `report deliveries`. A broken configuration fails the command, as in Python.
+
+//nolint:misspell // the internal keys and stored values are French, byte for byte
+package main
+
+import (
+	"context"
+	"errors"
+	"strconv"
+
+	"github.com/human-in-command/visum/internal/connectors/bridge"
+	"github.com/human-in-command/visum/internal/core"
+)
+
+// reportUndelivered is a report the channel did not take (`ErreurExterne`): a warning, not a failure.
+type reportUndelivered struct{ reason string }
+
+func (e reportUndelivered) Error() string { return e.reason }
+
+// bridgeFailedCode is the catalogue code of a bridge that failed to answer.
+const bridgeFailedCode = "pont_echec"
+
+// postReport sends the report of the send and records where it went, or why it did not.
+func (r *sendRun) postReport(ctx context.Context, c *sendCheck, sendID int64, report *core.SendReport) error {
+	tr := r.native.rt.tr
+	var mandateID int64
+	if c.mode.MandateID != nil {
+		mandateID = *c.mode.MandateID
+	}
+	answered := cmdRowString(r.target.Message, "corps_texte")
+	if answered == "" {
+		answered = cmdRowString(r.target.Message, "objet")
+	}
+	text := core.ComposeSendReport(core.SendReportText{SendID: sendID, MandateID: mandateID,
+		MandateTitle: c.facts.MandateTitle, Channel: r.channelName(), Recipients: c.facts.RecipientNames,
+		Answered: answered, Sent: c.markedText, At: r.native.now, Location: r.native.rt.loc}, tr)
+	sent, err := r.deliverReport(ctx, text, core.SendReportSummary(sendID, tr))
+	var undelivered reportUndelivered
+	if errors.As(err, &undelivered) {
+		report.Error = undelivered.reason
+		r.warnings = append(r.warnings, tr.M("msg.services_envoi.report_not_sent",
+			core.StringParam("erreur", undelivered.reason)))
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	report.Sent = &sent
+	_, err = r.native.db.Link(ctx, "envoi", sendID, "bridge", "compte_rendu", sent.LinkValue(), "")
+	return err
+}
+
+// deliverReport posts the report over the bridge, in the owner's thread, or writes it in the notes chat.
+func (r *sendRun) deliverReport(ctx context.Context, text, summary string) (core.SentReport, error) {
+	mode, err := core.NotificationMode(r.native.conf.Opt("notification", "mode"), r.native.rt.tr)
+	if err != nil {
+		return core.SentReport{}, err
+	}
+	if mode != "bridge" {
+		notes := notesWriter{native: r.native, warn: func(w string) { r.warnings = append(r.warnings, w) }}
+		res, err := notes.SendNotes(ctx, text, summary)
+		if err != nil {
+			return core.SentReport{}, err
+		}
+		if !res.OK {
+			return core.SentReport{}, reportUndelivered{res.Reason}
+		}
+		return core.SentReport{NotesSendID: res.SendID}, nil
+	}
+	owner, err := bridgeSetting(r.native, "owner_channel")
+	if err != nil {
+		return core.SentReport{}, err
+	}
+	thread, err := strconv.ParseInt(owner, 10, 64)
+	if err != nil {
+		return core.SentReport{}, errors.New("send: [bridge] owner_channel is not a thread number")
+	}
+	posted, err := bridge.New(r.native.conf, nil).Post(ctx, owner, text, bridge.PostOptions{Summary: summary})
+	var failure *core.AppError
+	if errors.As(err, &failure) && failure.Code == bridgeFailedCode {
+		return core.SentReport{}, reportUndelivered{failure.Reason}
+	}
+	if err != nil {
+		return core.SentReport{}, err
+	}
+	return core.SentReport{Bridge: true, Thread: thread, ThreadRef: owner, Message: posted.MessageID}, nil
+}

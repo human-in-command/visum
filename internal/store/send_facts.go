@@ -78,6 +78,7 @@ type SendFacts struct {
 	KnownNoAddress     []core.KnownMemberAccount
 	Mandate            *core.MandateEvidence
 	MandateSupervision string // how the automatic sends of the mandate are reported, "" without a mandate
+	MandateTitle       string
 	CommitmentMandate  bool
 	AutoSuspended      bool
 	AuthorIsOwner      bool
@@ -169,7 +170,7 @@ func containsText(list []string, text string) bool {
 // commitments in this context (`engagement_du_mandat`: never in the mode never).
 func sendMandateOf(ctx context.Context, c *sql.Conn, facts *SendFacts) error {
 	if id := facts.Mode.MandateID; id != nil {
-		row, err := oneRow(ctx, c, "SELECT m.etat, m.expire_le, m.parole_id, m.supervision, "+
+		row, err := oneRow(ctx, c, "SELECT m.etat, m.expire_le, m.parole_id, m.supervision, m.titre, "+
 			"p.statut_verif AS parole_statut, p.source AS parole_source FROM mandat m "+
 			"LEFT JOIN parole p ON p.id=m.parole_id WHERE m.id=?", *id)
 		if err != nil {
@@ -180,6 +181,7 @@ func sendMandateOf(ctx context.Context, c *sql.Conn, facts *SendFacts) error {
 				ApprovalID: intPtr(row, "parole_id"), ApprovalStatus: rowString(row, "parole_statut"),
 				ApprovalSource: rowString(row, "parole_source")}
 			facts.MandateSupervision = rowString(row, "supervision")
+			facts.MandateTitle = rowString(row, "titre")
 		}
 	}
 	if facts.Mode.Send == core.SendNever || facts.Mode.CommitmentMandateID == nil {
