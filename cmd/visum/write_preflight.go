@@ -111,7 +111,7 @@ func preflightConfirmVerb(native nativeRead, v *leafValues, internal string, wan
 		return failUsage(native, internal, "invalid UTF-8 in argument", wantJSON, stdout, stderr)
 	}
 	var source messageSource
-	var activeSystem string
+	var route reactionRoute
 	var err error
 	if facts.Action == core.PreflightActionMessage || facts.Action == core.PreflightActionReaction || facts.Action == core.PreflightActionMail {
 		if source, err = resolveMessageSource(ctx, native, facts); err != nil {
@@ -122,7 +122,7 @@ func preflightConfirmVerb(native nativeRead, v *leafValues, internal string, wan
 		}
 	}
 	if facts.Action == core.PreflightActionReaction {
-		if activeSystem, _, err = resolveReactionSource(ctx, native); err != nil {
+		if route, err = resolveReactionRoute(ctx, native, source.Channel.System, source.Channel.AccountID); err != nil {
 			return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 		}
 		if err := checkSpacesReadable(ctx, native); err != nil {
@@ -138,7 +138,7 @@ func preflightConfirmVerb(native nativeRead, v *leafValues, internal string, wan
 	}
 	if facts.Action == core.PreflightActionMessage || facts.Action == core.PreflightActionReaction || facts.Action == core.PreflightActionMail {
 		run := messageRun{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr,
-			facts: facts, mode: mode, context: stored, alerts: alerts, source: source, activeSystem: activeSystem, mandate: mandate}
+			facts: facts, mode: mode, context: stored, alerts: alerts, source: source, reaction: route, mandate: mandate}
 		return run.confirm()
 	}
 	data, err := calendarConfirmation(native, facts, mode, stored, alerts, mandate,

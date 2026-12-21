@@ -14,11 +14,8 @@ import (
 	"errors"
 	"io"
 	"slices"
-	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors"
-	"github.com/human-in-command/visum/internal/connectors/demo"
-	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -51,7 +48,7 @@ type reactRun struct {
 	stderr   io.Writer
 	warnings []string
 
-	activeSystem string         // the system of the active connector (`registre.systeme`), subject of the write authorization
+	activeSystem string         // the system of the connector of the message, subject of the write authorization
 	approvalID   *int64         // the owner's given approval, recorded for a real reaction (nil in a dry run)
 	channel      map[string]any // the conversation of the message, kept for the summary
 	seenMembers  []string       // who was read again at the source, for the member seal of the pre-flight check
@@ -63,57 +60,6 @@ func (r *reactRun) fail(err error) int {
 
 func (r *reactRun) failStore(err error) int {
 	return failUsage(r.native, r.internal, err.Error(), r.wantJSON, r.stdout, r.stderr)
-}
-
-// reactVerb answers `react` natively: an unknown active source is refused as the registry refuses it, a shipped
-// connector that validates no reaction name as the capability check refuses it, and a connector Go cannot open
-// fails as its own failure. Nothing is handed over any more.
-func reactVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
-	ctx := context.Background()
-	activeSystem, known, err := resolveReactionSource(ctx, native)
-	if err != nil {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
-	}
-	if !known {
-		return unknownReactSource(native, internal, activeSystem, wantJSON, stdout, stderr)
-	}
-	conn, err := openNamedConnector(native, activeSystem, nil)
-	if err != nil {
-		if !reactionNamesSystem(activeSystem) {
-			return reactCapabilityFailure(native, internal, activeSystem, wantJSON, stdout, stderr)
-		}
-		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
-	}
-	run := &reactRun{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr,
-		activeSystem: activeSystem}
-	return run.execute(ctx, conn, activeSystem)
-}
-
-// unknownReactSource refuses an active source no shipped connector answers for (`registre.charger`): a configuration
-// failure naming the source and the known connectors.
-func unknownReactSource(native nativeRead, internal, system string, wantJSON bool, stdout, stderr io.Writer) int {
-	reason := native.rt.tr.T("msg.registre.unknown_connector", //nolint:misspell // message key shared with Python
-		core.StringParam("connector", system),
-		core.StringParam("known", strings.Join(core.BuiltInConnectors, ", ")))
-	return writeAppFailure(native, internal, &core.AppError{Code: "config_invalide", Reason: reason}, //nolint:misspell // internal error code
-		wantJSON, stdout, stderr)
-}
-
-// reactCapabilityFailure is the refusal of a shipped connector that validates no reaction name
-// (`registre.capacite("valider_reaction")`): an external failure naming the connector and the ability in words. It
-// comes before any read, as in Python, whose other connectors all refuse a reaction there first.
-func reactCapabilityFailure(native nativeRead, internal, system string, wantJSON bool, stdout, stderr io.Writer) int {
-	reason := native.rt.tr.T("msg.registre.capability_missing", //nolint:misspell // message key shared with Python
-		core.StringParam("connector", system),
-		core.StringParam("capability", native.rt.tr.T("label.capacite.valider_reaction"))) //nolint:misspell // catalogue key
-	return failCode(native, internal, "externe", reason, wantJSON, stdout, stderr) //nolint:misspell // internal error code
-}
-
-// reactionNamesSystem says whether a shipped connector validates a reaction name: the trial connector and
-// Microsoft 365 today. Every other shipped connector refuses the name check first, as Python's capability does,
-// whether or not Go could open it.
-func reactionNamesSystem(system string) bool {
-	return system == demo.Name || system == m365.Name
 }
 
 // reactFacts is what the guards of one reaction weigh, once read.
