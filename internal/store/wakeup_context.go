@@ -165,10 +165,10 @@ func seenOpenOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, channels [
 	return out, nil
 }
 
-// channelBurstOnConn is the burst of a conversation, from its last 200 messages (`_rafales`).
+// channelBurstOnConn is the burst of a conversation, from its last 200 visible messages (`_rafales`).
 func channelBurstOnConn(ctx context.Context, c *sql.Conn, channelID int64) ([]int64, error) {
 	rows, err := rowMap(ctx, c, "SELECT id, recu_le, emetteur, de_titulaire, statut, auteur_personne_id FROM message "+
-		"WHERE canal_id=? ORDER BY recu_le DESC, id DESC LIMIT 200", channelID)
+		"WHERE canal_id=? AND "+unsealedMessageCondition("message")+" ORDER BY recu_le DESC, id DESC LIMIT 200", channelID)
 	if err != nil {
 		return nil, err
 	}

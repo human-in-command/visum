@@ -89,19 +89,35 @@ func truncateRunes(text string, n int) string {
 	return text
 }
 
-// ChannelList is `channel list` (canal_lister).
-func (d *DB) ChannelList(ctx context.Context, opts ChannelListOptions) (ChannelListResult, error) {
-	conditions := []string{"1=1"}
+// channelMessageCountSQL counts the messages of a channel the listing may show: sealed
+// messages (a sealed author writing in an unsealed group) stay out of the count.
+var channelMessageCountSQL = "(SELECT COUNT(*) FROM message m WHERE m.canal_id=c.id AND " +
+	unsealedMessageCondition("m") + ") AS messages"
+
+// channelLastMessageSQL is the latest visible message of a channel.
+var channelLastMessageSQL = "(SELECT MAX(recu_le) FROM message m WHERE m.canal_id=c.id AND " +
+	unsealedMessageCondition("m") + ") AS dernier"
+
+// channelListConds builds the WHERE parts of `channel list` (type, title search, sealed
+// exclusion): a sealed conversation and its title never reach the listing.
+func channelListConds(channelType, search *string) ([]string, []any) {
+	conditions := []string{unsealedChannelCondition("c")}
 	args := []any{}
-	if opts.Type != nil && *opts.Type != "" {
+	if channelType != nil && *channelType != "" {
 		conditions = append(conditions, "c.type=?")
-		args = append(args, *opts.Type)
+		args = append(args, *channelType)
 	}
-	if opts.Search != nil && *opts.Search != "" {
+	if search != nil && *search != "" {
 		conditions = append(conditions, "(c.titre LIKE ? OR c.ref_externe LIKE ?)")
-		like := "%" + *opts.Search + "%"
+		like := "%" + *search + "%"
 		args = append(args, like, like)
 	}
+	return conditions, args
+}
+
+// ChannelList is `channel list` (canal_lister).
+func (d *DB) ChannelList(ctx context.Context, opts ChannelListOptions) (ChannelListResult, error) {
+	conditions, args := channelListConds(opts.Type, opts.Search)
 	where := strings.Join(conditions, " AND ")
 	def := 30
 	limit := core.ListLimit(opts.Limit, &def)
@@ -110,9 +126,8 @@ func (d *DB) ChannelList(ctx context.Context, opts ChannelListOptions) (ChannelL
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		rows, err := rowMap(ctx, c,
 			"SELECT c.id, c.systeme, c.type, c.titre, c.ref_externe, c.chaud_jusqu_a, c.reactif_jusqu_a, "+
-				"(SELECT COUNT(*) FROM message m WHERE m.canal_id=c.id) AS messages, "+
-				"(SELECT MAX(recu_le) FROM message m WHERE m.canal_id=c.id) AS dernier "+
-				"FROM canal c WHERE "+where+" ORDER BY dernier DESC LIMIT ?",
+				channelMessageCountSQL+", "+channelLastMessageSQL+
+				" FROM canal c WHERE "+where+" ORDER BY dernier DESC LIMIT ?",
 			append(append([]any{}, args...), limit)...)
 		if err != nil {
 			return err
@@ -166,7 +181,8 @@ func postponedPending(ctx context.Context, c *sql.Conn, channelID int64) (int64,
 	var n int64
 	err := c.QueryRowContext(ctx,
 		"SELECT COUNT(*) AS n FROM message WHERE canal_id=? AND reveil_reporte_info IS NOT NULL "+
-			"AND statut IN ('nouveau','a_lire','a_repondre')", channelID).Scan(&n) //nolint:misspell // stored status values, shared with Python
+			"AND statut IN ('nouveau','a_lire','a_repondre') AND "+unsealedMessageCondition("message"),
+		channelID).Scan(&n) //nolint:misspell // stored status values, shared with Python
 	if err != nil {
 		return 0, fmt.Errorf("count the postponed messages of channel %d: %w", channelID, err)
 	}
@@ -185,7 +201,8 @@ func (d *DB) ReactiveChannelList(ctx context.Context, nowISO string, loc *time.L
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		rows, err := rowMap(ctx, c,
 			"SELECT id, titre, type, ref_externe, reactif_jusqu_a FROM canal "+
-				"WHERE reactif_jusqu_a IS NOT NULL AND reactif_jusqu_a>? ORDER BY reactif_jusqu_a", now)
+				"WHERE reactif_jusqu_a IS NOT NULL AND reactif_jusqu_a>? AND "+unsealedChannelCondition("canal")+
+				" ORDER BY reactif_jusqu_a", now)
 		if err != nil {
 			return err
 		}

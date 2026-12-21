@@ -40,13 +40,24 @@ func wakeupFromRow(row map[string]any) WakeupRow {
 	}
 }
 
+// wakeupListConditionSQL is the WHERE part of the wake-up listing (open-only unless all)
+// with all-sealed message wake-ups hidden; mixed and non-message wake-ups stay listed.
+func wakeupListConditionSQL(all bool) string {
+	if all {
+		return "WHERE " + unsealedWakeupCondition("reveil")
+	}
+	return "WHERE suite IS NULL AND " + unsealedWakeupCondition("reveil")
+}
+
+// wakeupVisibleMessageCountSQL counts the linked messages of a wake-up the reads may show:
+// sealed messages stay out of the count.
+var wakeupVisibleMessageCountSQL = "SELECT COUNT(*) AS n FROM reveil_message rm JOIN message m ON m.id=rm.message_id " +
+	"WHERE rm.reveil_id=? AND " + unsealedMessageCondition("m")
+
 // WakeupList lists wake-ups newest first (open only unless all), with the true total. limit -1
 // lists everything, as `limite_sql` answers for --limit 0.
 func (d *DB) WakeupList(ctx context.Context, all bool, limit int64) ([]WakeupListItem, int64, error) {
-	condition := "WHERE suite IS NULL"
-	if all {
-		condition = ""
-	}
+	condition := wakeupListConditionSQL(all)
 	out := []WakeupListItem{}
 	var total int64
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -62,7 +73,7 @@ func (d *DB) WakeupList(ctx context.Context, all bool, limit int64) ([]WakeupLis
 		for _, row := range rows {
 			item := WakeupListItem{Wakeup: wakeupFromRow(row)}
 			if qerr := c.QueryRowContext(ctx,
-				"SELECT COUNT(*) AS n FROM reveil_message WHERE reveil_id=?", item.Wakeup.ID).Scan(&item.Messages); qerr != nil {
+				wakeupVisibleMessageCountSQL, item.Wakeup.ID).Scan(&item.Messages); qerr != nil {
 				return fmt.Errorf("count the wake-up messages: %w", qerr)
 			}
 			out = append(out, item)
@@ -143,7 +154,7 @@ func optIntPtr(row map[string]any, column string) *int64 {
 // and without the brief blocks). The second result is false when no wake-up carries the id.
 func (d *DB) WakeupShow(ctx context.Context, id int64) (data WakeupShowData, found bool, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		rows, qerr := rowMap(ctx, c, "SELECT * FROM reveil WHERE id=?", id)
+		rows, qerr := rowMap(ctx, c, "SELECT * FROM reveil WHERE id=? AND "+unsealedWakeupCondition("reveil"), id)
 		if qerr != nil {
 			return qerr
 		}

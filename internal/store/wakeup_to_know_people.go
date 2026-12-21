@@ -73,7 +73,7 @@ func toKnowPersonCard(ctx context.Context, c *sql.Conn, pid int64, markers map[s
 	stated := core.StatedFactsOf(recipient, false, rowString(person, "slug"), tr)
 	card.Instructions, card.StatedFacts = stated.Instructions, stated.Facts
 	notes, err := rowMap(ctx, c, "SELECT texte FROM note WHERE objet_table='personne' AND objet_id=? AND "+
-		"valide_au IS NULL ORDER BY id DESC", pid)
+		"valide_au IS NULL AND "+unsealedNoteCondition("note")+" ORDER BY id DESC", pid)
 	if err != nil {
 		return card, false, err
 	}
