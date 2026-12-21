@@ -19,11 +19,15 @@ const (
 	lineLimit = 1 << 20 // 1 MB
 )
 
+// errLineTooLarge marks an inbound line longer than lineLimit: the framing has discarded it up to its newline
+// and the server keeps serving the following lines.
+var errLineTooLarge = fmt.Errorf("mcp: line exceeds %d bytes", lineLimit)
+
 // framing reads newline-delimited JSON-RPC messages from an io.Reader and writes newline-delimited JSON-RPC
-// messages to an io.Writer. Nothing ever goes to stdout: callers inject both ends. Reads are bounded by
-// lineLimit so a malicious or broken caller cannot exhaust memory through an unbounded line. Writes go through
-// writeLine, guarded by one mutex: JSON-RPC responses and server-push notifications share the framing and can
-// never interleave on the wire.
+// messages to an io.Writer. Nothing ever goes to stdout: callers inject both ends. readLine accumulates at
+// most lineLimit bytes before giving up and discarding the rest of the line, so a malicious or broken caller
+// cannot exhaust memory through an unbounded line. Writes go through writeLine, guarded by one mutex:
+// JSON-RPC responses and server-push notifications share the framing and can never interleave on the wire.
 type framing struct {
 	reader *bufio.Reader
 	writer *bufio.Writer
@@ -38,19 +42,47 @@ func newFraming(r io.Reader, w io.Writer) *framing {
 	}
 }
 
-// readLine reads one newline-delimited JSON-RPC line. The returned line has no trailing newline.
+// readLine reads one newline-delimited JSON-RPC line of at most lineLimit bytes, accumulated chunk by chunk
+// through ReadSlice so no oversize line is ever buffered whole. When the line is longer, the rest of it is
+// discarded up to its newline and errLineTooLarge is returned; the framing stays usable for the next line.
+// The returned line has no trailing newline.
 func (f *framing) readLine() ([]byte, error) {
-	line, err := f.reader.ReadString('\n')
-	if err != nil {
-		if errors.Is(err, io.EOF) && len(line) > 0 {
-			return bytes.TrimRight([]byte(line), "\n"), nil
+	var buf []byte
+	for {
+		chunk, err := f.reader.ReadSlice('\n')
+		buf = append(buf, chunk...)
+		switch {
+		case len(buf) > lineLimit:
+			return nil, f.discardRestOfLine()
+		case err == nil:
+			return bytes.TrimRight(buf, "\n"), nil
+		case errors.Is(err, bufio.ErrBufferFull):
+			continue
+		case errors.Is(err, io.EOF):
+			if len(buf) == 0 {
+				return nil, io.EOF
+			}
+			return bytes.TrimRight(buf, "\n"), nil
+		default:
+			return nil, err
 		}
-		return nil, err
 	}
-	if len(line) >= lineLimit {
-		return nil, fmt.Errorf("mcp: line exceeds %d bytes", lineLimit)
+}
+
+// discardRestOfLine drains the remainder of an oversize line up to (and including) its newline, then reports
+// errLineTooLarge. A reader error other than a full buffer or a clean EOF is reported instead.
+func (f *framing) discardRestOfLine() error {
+	for {
+		_, err := f.reader.ReadSlice('\n')
+		switch {
+		case err == nil || errors.Is(err, io.EOF):
+			return errLineTooLarge
+		case errors.Is(err, bufio.ErrBufferFull):
+			continue
+		default:
+			return err
+		}
 	}
-	return bytes.TrimRight([]byte(line), "\n"), nil
 }
 
 // writeMessage marshals v as JSON (unescaped HTML, one line) and writes it followed by a newline. It does not
@@ -138,4 +170,10 @@ func NewMethodNotFoundError(method string) *JSONRPCError {
 // NewInvalidParamsError builds a -32602 Invalid Params error for a reason.
 func NewInvalidParamsError(reason string) *JSONRPCError {
 	return &JSONRPCError{Code: -32602, Message: "Invalid params", Data: reason}
+}
+
+// NewInternalError builds a -32603 Internal error for a failure on the server side, such as a result that
+// cannot be encoded.
+func NewInternalError(reason string) *JSONRPCError {
+	return &JSONRPCError{Code: -32603, Message: "Internal error", Data: reason}
 }

@@ -6,10 +6,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -110,14 +110,14 @@ func TestPing(t *testing.T) {
 
 func TestToolsListObjectShapeAndSortedOrder(t *testing.T) {
 	reg := NewRegistry()
-	if err := reg.Register("zebra", &Tool{Name: "zebra", Description: "z", InputSchema: []byte(`{}`)}); err != nil {
+	if err := reg.Register(&Tool{Name: "zebra", Description: "z", InputSchema: []byte(`{}`)}); err != nil {
 		t.Fatalf("register zebra: %v", err)
 	}
-	if err := reg.Register("alpha", &Tool{Name: "alpha", Description: "a", InputSchema: []byte(`{"type":"object"}`)}); err != nil {
+	if err := reg.Register(&Tool{Name: "alpha", Description: "a", InputSchema: []byte(`{"type":"object"}`)}); err != nil {
 		t.Fatalf("register alpha: %v", err)
 	}
 	// mid carries no schema: tools/list must default it to a bare JSON object, not emit a string or null.
-	if err := reg.Register("mid", &Tool{Name: "mid", Description: "m"}); err != nil {
+	if err := reg.Register(&Tool{Name: "mid", Description: "m"}); err != nil {
 		t.Fatalf("register mid: %v", err)
 	}
 
@@ -170,7 +170,7 @@ func TestToolsCallSuccess(t *testing.T) {
 			return ToolResult{Content: []Content{{Type: "text", Text: in.Text}}}, nil
 		},
 	}
-	if err := reg.Register("echo", tool); err != nil {
+	if err := reg.Register(tool); err != nil {
 		t.Fatalf("register echo: %v", err)
 	}
 
@@ -209,7 +209,7 @@ func TestToolsCallForwardsContext(t *testing.T) {
 			return ToolResult{Content: []Content{{Type: "text", Text: "ok"}}}, nil
 		},
 	}
-	if err := reg.Register("ctxprobe", tool); err != nil {
+	if err := reg.Register(tool); err != nil {
 		t.Fatalf("register ctxprobe: %v", err)
 	}
 
@@ -225,7 +225,7 @@ func TestToolsCallForwardsContext(t *testing.T) {
 
 func TestToolsCallUnknownTool(t *testing.T) {
 	reg := NewRegistry()
-	if err := reg.Register("known", &Tool{Name: "known", Description: "k", InputSchema: []byte(`{}`), Handler: nil}); err != nil {
+	if err := reg.Register(&Tool{Name: "known", Description: "k", InputSchema: []byte(`{}`), Handler: nil}); err != nil {
 		t.Fatalf("register known: %v", err)
 	}
 
@@ -245,6 +245,30 @@ func TestMalformedJSON(t *testing.T) {
 	}
 	if !strings.Contains(out, "null") {
 		t.Fatalf("parse error should carry null id, got %q", out)
+	}
+}
+
+func TestOversizeLineIsDiscardedAndServingContinues(t *testing.T) {
+	// One line past the framing limit, then a valid ping: the server answers one error under a null id and
+	// keeps serving the ping.
+	reg := NewRegistry()
+	input := strings.Repeat("a", lineLimit+512) + "\n" +
+		`{"jsonrpc":"2.0","method":"ping","id":11}` + "\n"
+	out := runServer(t, input, reg)
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("expected 2 output lines (error then ping), got %d in %q", len(lines), out)
+	}
+	errResp := parseLine(t, lines[0])
+	if errObj, ok := errResp["error"].(map[string]any); !ok || errObj["code"] != float64(-32600) {
+		t.Fatalf("expected -32600 for the oversize line, got %v", errResp)
+	}
+	if errResp["id"] != nil {
+		t.Fatalf("oversize-line error should carry null id, got %v", errResp["id"])
+	}
+	ping := parseLine(t, lines[1])
+	if ping["id"] != float64(11) || ping["result"] == nil {
+		t.Fatalf("ping after the oversize line was not answered: %v", ping)
 	}
 }
 
@@ -284,7 +308,7 @@ func TestExitThreeGuardrailError(t *testing.T) {
 			})
 		},
 	}
-	if err := reg.Register("guardrail_tool", tool); err != nil {
+	if err := reg.Register(tool); err != nil {
 		t.Fatalf("register guardrail_tool: %v", err)
 	}
 
@@ -357,26 +381,26 @@ func TestSendNotificationSeam(t *testing.T) {
 	}
 }
 
-// slowWriter delays every byte it takes so two unsynchronized concurrent Write calls would tear each other's
-// lines apart; the framing mutex must keep every message whole.
-type slowWriter struct {
+// goschedWriter yields between bytes so two unsynchronized concurrent Write calls would tear each other's
+// lines apart; the framing mutex must keep every message whole. It never sleeps.
+type goschedWriter struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
 }
 
-func (w *slowWriter) Write(p []byte) (int, error) {
+func (w *goschedWriter) Write(p []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	for _, b := range p {
 		if err := w.buf.WriteByte(b); err != nil {
 			return 0, err
 		}
-		time.Sleep(50 * time.Microsecond)
+		runtime.Gosched()
 	}
 	return len(p), nil
 }
 
-func (w *slowWriter) String() string {
+func (w *goschedWriter) String() string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.buf.String()
@@ -403,11 +427,11 @@ func TestSendNotificationDoesNotInterleaveWithResponses(t *testing.T) {
 			return ToolResult{Content: []Content{{Type: "text", Text: "done"}}}, nil
 		},
 	}
-	if err := reg.Register("broadcaster", broadcaster); err != nil {
+	if err := reg.Register(broadcaster); err != nil {
 		t.Fatalf("register broadcaster: %v", err)
 	}
 
-	w := &slowWriter{}
+	w := &goschedWriter{}
 	srv = NewServer(reg, strings.NewReader(strings.Repeat(
 		`{"jsonrpc":"2.0","method":"tools/call","params":{"name":"broadcaster"},"id":1}`+"\n", 4)), w, ServerOptions{})
 	if err := srv.Serve(context.Background()); err != nil {

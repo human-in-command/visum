@@ -41,8 +41,6 @@ type ServerOptions struct {
 type Server struct {
 	registry *Registry
 	info     ServerInfo
-	reader   io.Reader
-	writer   io.Writer
 	frame    *framing
 	notifier Notifier
 }
@@ -60,8 +58,6 @@ func NewServer(registry *Registry, reader io.Reader, writer io.Writer, options S
 	s := &Server{
 		registry: registry,
 		info:     info,
-		reader:   reader,
-		writer:   writer,
 	}
 	s.frame = newFraming(reader, writer)
 	s.notifier = newWriterNotifier(s.frame)
@@ -79,7 +75,8 @@ func (s *Server) SendNotification(method string, params any) error {
 
 // Serve reads newline-delimited JSON-RPC 2.0 messages until the reader is exhausted, dispatches each one, and
 // writes responses to the writer. ctx is forwarded to every tool handler so a cancellation reaches the tools.
-// It returns nil on a clean end of input.
+// A line longer than the framing limit is discarded, answered with -32600, and serving continues. It returns
+// nil on a clean end of input.
 func (s *Server) Serve(ctx context.Context) error {
 	for {
 		if err := ctx.Err(); err != nil {
@@ -87,10 +84,15 @@ func (s *Server) Serve(ctx context.Context) error {
 		}
 		line, err := s.frame.readLine()
 		if err != nil {
-			if errors.Is(err, io.EOF) {
+			switch {
+			case errors.Is(err, io.EOF):
 				return nil
+			case errors.Is(err, errLineTooLarge):
+				s.writeError(json.RawMessage("null"), NewInvalidRequestError(fmt.Sprintf("line exceeds %d bytes", lineLimit)))
+			default:
+				return fmt.Errorf("mcp read: %w", err)
 			}
-			return fmt.Errorf("mcp read: %w", err)
+			continue
 		}
 		s.dispatch(ctx, line)
 	}
@@ -180,7 +182,7 @@ func toolDescriptors(tools []*Tool) []toolDescriptor {
 	return out
 }
 
-// toolsListResult builds the tools/list answer from the registry's sorted tools.
+// toolsListResultOf builds the tools/list answer from the registry's sorted tools.
 func toolsListResultOf(tools []*Tool) toolsListResult {
 	return toolsListResult{Tools: toolDescriptors(tools)}
 }
@@ -241,7 +243,7 @@ func fallbackToolError(err error) ToolError {
 func (s *Server) writeResult(id json.RawMessage, v any) {
 	data, err := json.Marshal(v)
 	if err != nil {
-		s.writeError(id, NewInvalidRequestError("result cannot be encoded"))
+		s.writeError(id, NewInternalError("result cannot be encoded"))
 		return
 	}
 	resp := RawResponse{JSONRPC: jsonrpcVersion, ID: id, Result: json.RawMessage(data)}

@@ -16,10 +16,10 @@ import (
 // tools/call. Handler receives the context and the raw arguments object from params.arguments and returns a
 // ToolResult (content for success, structured error details for failure).
 type Tool struct {
-	Name        string          `json:"name"`
-	Description string          `json:"description"`
-	InputSchema json.RawMessage `json:"inputSchema"`
-	Handler     func(context.Context, json.RawMessage) (ToolResult, error)
+	Name        string                                                     `json:"name"`
+	Description string                                                     `json:"description"`
+	InputSchema json.RawMessage                                            `json:"inputSchema"`
+	Handler     func(context.Context, json.RawMessage) (ToolResult, error) `json:"-"`
 }
 
 // ToolResult is the MCP CallToolResult of one tool call: content for success, the structured error details
@@ -47,18 +47,19 @@ func NewRegistry() *Registry {
 	return &Registry{tools: map[string]*Tool{}}
 }
 
-// Register adds a tool under its name. A name is taken once: a second registration under the same name is
+// Register adds a tool under tool.Name: the registry key and the name tools/list reports are one and the
+// same, so they can never disagree. A name is taken once: a second registration under the same name is
 // refused.
-func (r *Registry) Register(name string, tool *Tool) error {
-	if name == "" || tool == nil || tool.Handler == nil {
+func (r *Registry) Register(tool *Tool) error {
+	if tool == nil || tool.Name == "" || tool.Handler == nil {
 		return fmt.Errorf("tool registration requires a non-empty name and a handler")
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, taken := r.tools[name]; taken {
-		return fmt.Errorf("tool %s is registered twice", name)
+	if _, taken := r.tools[tool.Name]; taken {
+		return fmt.Errorf("tool %s is registered twice", tool.Name)
 	}
-	r.tools[name] = tool
+	r.tools[tool.Name] = tool
 	return nil
 }
 
