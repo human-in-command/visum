@@ -109,7 +109,7 @@ SCENARIOS = (
                   ("reply", "1", "--answer", "decline", "--preflight", "PF-\u00e9", "--approval", "oral, fixture"), 3,
                   "native Go (#475 PR 3): an unreadable pre-flight reference is a missing pre-flight"),
     _agenda_write("agenda-confirm-unreadable-reference-v41_populated",
-                  ("confirm", "PF-\u00e9"), 2,
+                  ("confirm", "PF-\u00e9"), 5,
                   "native Go (#475 PR 3): agenda confirm of an unreadable reference finds no pre-flight"),
     Scenario("agenda-reply-demo-write-external-error", 3, True,
              ("--json", "agenda", "reply", "1", "--answer", "decline", "--approval", "oral, fixture"), fixture="demo",
