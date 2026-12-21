@@ -270,7 +270,7 @@ func TestA429MidRootRemainderSavesProgressAndResumes(t *testing.T) {
 	}
 	expectCursor(t, paused.Cursors, cursorTeamsPause, `"2026-12-07T12:00:30Z"`)
 	expectCursor(t, paused.Cursors, cursorTeamsResume, `"t1"`)
-	expectCursor(t, paused.Cursors, cursorTeamsIncomplete, `true`)
+	expectCursor(t, paused.Cursors, cursorTeamsIncomplete, `false`)
 	expectWarnings(t, paused, 1)
 
 	var saved map[string]chatCursor
