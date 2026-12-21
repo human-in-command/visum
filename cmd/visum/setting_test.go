@@ -17,7 +17,13 @@ import (
 func settingEnv(t *testing.T) (dir, dbPath string) {
 	t.Helper()
 	dir = t.TempDir()
+	if realDir, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = realDir
+	}
 	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
+	t.Setenv("APPDATA", filepath.Join(dir, "AppData", "Roaming"))
+	t.Setenv("LOCALAPPDATA", filepath.Join(dir, "AppData", "Local"))
 	t.Setenv("ASSISTANT_CONF", filepath.Join(dir, "absent", "visum.ini"))
 	dbPath = filepath.Join(dir, "work", "visum.db")
 	t.Setenv("ASSISTANT_DB", dbPath)

@@ -16,7 +16,7 @@ Closes #
 
 ## Verification
 
-- [ ] CI is green: the required check `Fast CI (ubuntu-latest, Python 3.12)` (PR title check, leak gate, offline unit suite, CLI smoke test) passed on this pull request. Agent batches are not tested locally; CI is the test run.
+- [ ] CI is green: the required check `Go CI (ubuntu-latest)` (PR title check, leak gate, Go formatting/lint, Go and tools unit tests, binary smoke test) passed on this pull request. Agent batches are not tested locally; CI is the test run.
 - [ ] The `pre-push` leak gate ran on the push, and `python3 tools/leak_gate.py text` passed on this title and body.
 - [ ] Other checks run, with what you observed: ___
 

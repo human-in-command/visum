@@ -5,6 +5,7 @@ package platform
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -81,6 +82,9 @@ func TestProtectDirectoryTree(t *testing.T) {
 	}
 	if err := ProtectDirectoryTree(dir); err != nil {
 		t.Fatalf("protect: %v", err)
+	}
+	if runtime.GOOS == "windows" {
+		return
 	}
 	if info, err := os.Stat(dir); err != nil || info.Mode().Perm() != 0o700 {
 		t.Errorf("the directory goes 700: %v", info.Mode().Perm())

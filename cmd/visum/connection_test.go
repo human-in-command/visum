@@ -10,11 +10,13 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/human-in-command/visum/internal/connectors"
+	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
 
@@ -93,7 +95,7 @@ func TestConnectionSettingsRefusals(t *testing.T) {
 
 func TestConnectionImportFilesAndState(t *testing.T) {
 	dir, dbPath := settingEnv(t)
-	m365Dir := filepath.Join(dir, ".config", "m365")
+	m365Dir := core.OldM365ConfDir(core.GoSystem(runtime.GOOS), environMap(), dir)
 	if err := os.MkdirAll(m365Dir, 0o700); err != nil {
 		t.Fatal(err)
 	}

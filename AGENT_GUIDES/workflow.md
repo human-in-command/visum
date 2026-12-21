@@ -78,7 +78,7 @@ How a change moves from an issue to `main` and then to GitHub. External contribu
 The `protect-main` ruleset enforces this on GitHub:
 
 - A pull request is required; direct pushes to `main` are refused.
-- The required status checks are those the ruleset lists, and the branch must be up to date with `main`. CI covers the PR title and `## Breaking` check, type labeling, the leak gate (`.github/workflows/ci.yml`), and formatting, `go vet`, `golangci-lint`, the unit tests and a build (`.github/workflows/go.yml`, job `Go CI (ubuntu-latest)`).
+- The required status checks are those the ruleset lists, and the branch must be up to date with `main`. All verification lives in `.github/workflows/go.yml`, job `Go CI (ubuntu-latest)` (PR title and `## Breaking` check, type labeling, the leak gate, tools unit tests, formatting, `go vet`, `golangci-lint`, unit tests, and a build).
 - Only squash or rebase merges are allowed.
 - No force-push, no deletion of `main`, and no bypass.
 
