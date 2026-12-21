@@ -36,11 +36,16 @@ type nativeRead struct {
 	// gateWarnings gathers the warnings of the approval gate (an approval cited outside the owner's thread): they
 	// open the warnings of the answer, as `ctx.avertir` does in Python.
 	gateWarnings *warnSink
+	// keyRec is the client key that authenticated the call in protected mode, and peerUID the socket peer the
+	// server vouched for; both nil/empty leave the audit actor unchanged (#673).
+	keyRec  *store.ClientKeyRecord
+	peerUID string
 }
 
 // openNativeRead loads the configuration, opens the database (migrating it), switches a trial
 // database to the demo configuration and lays the set values over it. On failure the answer is
-// written and ok is false with the exit code to return.
+// written and ok is false with the exit code to return. The client-key gate of protected mode runs
+// right after the database opens, before any user data is read.
 func openNativeRead(prog0, internal string, argv []string, globals globalOpts, wantJSON bool,
 	stdout, stderr io.Writer) (nativeRead, int, bool) {
 	rt, code, ok := loadRuntime(prog0, internal, argv, wantJSON, stdout, stderr)
@@ -57,12 +62,25 @@ func openNativeRead(prog0, internal string, argv []string, globals globalOpts, w
 	if err != nil {
 		return nativeRead{}, fail(err.Error()), false
 	}
+	servedBySocket, peerUID := servedIdentity(os.Getenv)
+	keyRec, gerr := enforceClientKeyGate(ctx, db, rt.conf, scan(argv).command,
+		resolvePresentedClientKey(globals.clientKey, os.Getenv), servedBySocket)
+	if gerr != nil {
+		_ = db.Close()
+		var appErr *core.AppError
+		failure := &core.AppError{Code: "usage", Reason: gerr.Error()}
+		if errors.As(gerr, &appErr) {
+			failure = appErr // client_key_required / client_key_invalid, with their exit code 7
+		}
+		return nativeRead{}, writeFailure(internal, failure, now, rt.loc, rt.tr, wantJSON, stdout, stderr), false
+	}
 	conf, cerr := effectiveConf(ctx, db, rt)
 	if cerr != nil {
 		_ = db.Close()
 		return nativeRead{}, fail(cerr.Error()), false
 	}
-	return nativeRead{rt: rt, db: db, conf: conf, now: now, gateWarnings: &warnSink{}}, 0, true
+	return nativeRead{rt: rt, db: db, conf: conf, now: now, gateWarnings: &warnSink{},
+		keyRec: keyRec, peerUID: peerUID}, 0, true
 }
 
 // effectiveConf is the configuration a call reads: the file's (the demo one for a trial database) with the set values
@@ -237,6 +255,7 @@ func runState(argv []string, req request, prog0 string, stdout, stderr io.Writer
 		return code
 	}
 	defer func() { _ = native.db.Close() }()
+	parsed.globals.actor = native.auditTag(parsed.globals.actor)
 	fail := func(reason string) int {
 		return failUsage(native, "etat", reason, wantJSON, stdout, stderr)
 	}

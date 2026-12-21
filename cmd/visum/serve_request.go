@@ -40,8 +40,12 @@ func servedPathOption(args []string) (string, bool) {
 }
 
 // childEnvDropped are the variables of the server that a child never sees: VISUM_SOCKET would make it forward
-// the call to a server, and the systemd socket-activation variables describe the server's own descriptors.
-var childEnvDropped = []string{envSocket, "LISTEN_PID", "LISTEN_FDS", "LISTEN_FDNAMES"}
+// the call to a server, the systemd socket-activation variables describe the server's own descriptors, and the
+// two served markers are the server's alone to set (#673) — a child tells who called it from them, so neither
+// the server's own environment nor an allow-listed client variable may pre-set them.
+var childEnvDropped = []string{
+	envSocket, "LISTEN_PID", "LISTEN_FDS", "LISTEN_FDNAMES", envServedBySocket, envServedPeerUID,
+}
 
 // childEnv is the environment of a child: the server's own, which holds the Visum user's paths, without the
 // dropped variables, with the request's allow-listed variables laid over it. Pure.
@@ -58,6 +62,19 @@ func childEnv(server []string, overlay map[string]string) []string {
 		out = append(out, key+"="+overlay[key])
 	}
 	return out
+}
+
+// servedChildEnv is the environment of a served call: the request's allow-listed variables, plus the
+// served mark and the calling peer's uid, which only the server writes — over anything an overlay
+// entry could say, though `ipc.FilterEnv` refuses those names on the wire already. Pure.
+func servedChildEnv(server []string, overlay map[string]string, peer ipc.Peer) []string {
+	withServed := make(map[string]string, len(overlay)+2)
+	maps.Copy(withServed, overlay)
+	withServed[envServedBySocket] = "1"
+	if peer.Known {
+		withServed[envServedPeerUID] = fmt.Sprintf("%d", peer.UID)
+	}
+	return childEnv(server, withServed)
 }
 
 // peerLabel names the caller as the kernel told the server; it says `uid ?` where the system does not tell.
@@ -119,9 +136,13 @@ func (c childRunner) run(_ context.Context, req ipc.Request, stdout, stderr io.W
 		return writeBlockFailure(req.Args, "usage",
 			tr.TOr("msg.mcp.served", "mcp cannot be called through the Visum socket"), stdout, stderr)
 	}
+	if scan(req.Args).command == "client-key" {
+		// Owner-side management: the keys gate the socket, a socket client never manages them (#673).
+		return writeBlockFailure(req.Args, "usage", tr.T("msg.client_key.served"), stdout, stderr)
+	}
 	// No context: a call under way finishes when the server is asked to stop, instead of being cut in half.
 	cmd := exec.Command(c.exe, req.Args...) //nolint:gosec // the binary is the server's own, the arguments are checked above
-	cmd.Env = childEnv(c.environ, req.Env)
+	cmd.Env = servedChildEnv(c.environ, req.Env, req.Peer)
 	cmd.Stdin = bytes.NewReader(req.Stdin)
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr

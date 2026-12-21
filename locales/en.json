@@ -2039,6 +2039,8 @@
   "msg.client_key.duplicate_label": "an active client key already carries the label {libelle}: revoke it first, or pick another label",
   "msg.client_key.not_found": "no client key has the id {id}",
   "msg.client_key.shown_once": "this key is shown only once: store it now, it cannot be read back",
+  "msg.client_key.served": "client-key cannot be managed through the Visum socket: it is owner-side, run it on the owner's terminal",
+  "msg.client_key.client_mode": "client-key cannot run while --socket or VISUM_SOCKET asks for client mode: unset it to manage the keys",
   "msg.reglages.access_mode": "access mode of the calls: open, or protected (a call must present a client key)",
   "msg.reglages.access_mode_no_key": "protected needs at least one active client key: create one first with `visum client-key create --label NAME`",
   "msg.collecte.meeting_moved": "Meeting moved: {objet}. Was: {ancienne}. Now: {nouvelle} (local time).",

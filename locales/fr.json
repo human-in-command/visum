@@ -2039,6 +2039,8 @@
   "msg.client_key.duplicate_label": "une clé client active porte déjà le libellé {libelle} : révoquez-la d'abord, ou choisissez un autre libellé",
   "msg.client_key.not_found": "aucune clé client n'a l'id {id}",
   "msg.client_key.shown_once": "cette clé n'est montrée qu'une seule fois : conservez-la maintenant, elle ne peut pas être relue",
+  "msg.client_key.served": "client-key ne peut pas être géré par la socket Visum : c'est une commande du titulaire, lancez-la sur son terminal",
+  "msg.client_key.client_mode": "client-key ne peut pas tourner quand --socket ou VISUM_SOCKET demande le mode client : les retirer pour gérer les clés",
   "msg.reglages.access_mode": "mode d'accès des appels : open, ou protected (un appel doit présenter une clé client)",
   "msg.reglages.access_mode_no_key": "protected exige au moins une clé client active : créez-en une d'abord avec `visum client-key create --label NOM`",
   "msg.collecte.meeting_moved": "Réunion déplacée : {objet}. Avant : {ancienne}. Maintenant : {nouvelle} (heure locale).",

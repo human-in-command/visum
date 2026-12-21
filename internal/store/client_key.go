@@ -146,3 +146,28 @@ func (d *DB) CountActiveClientKeys(ctx context.Context) (int, error) {
 	}
 	return count, nil
 }
+
+// LookupClientKeyByHash answers the record of the key whose hash the caller computed from a
+// presented key, with that stored hash so the verification can run in constant time. found is
+// false when no row carries the hash; the record never holds the key itself.
+func (d *DB) LookupClientKeyByHash(ctx context.Context, keyHash string) (ClientKeyRecord, string, bool, error) {
+	var rec ClientKeyRecord
+	var storedHash string
+	var revokedAt sql.NullString
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		return c.QueryRowContext(ctx,
+			"SELECT id, label, key_hash, prefix, created_at, revoked_at FROM client_key WHERE key_hash = ?",
+			keyHash).Scan(&rec.ID, &rec.Label, &storedHash, &rec.Prefix, &rec.CreatedAt, &revokedAt)
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return ClientKeyRecord{}, "", false, nil
+	}
+	if err != nil {
+		return ClientKeyRecord{}, "", false, fmt.Errorf("read the client key by hash: %w", err)
+	}
+	if revokedAt.Valid {
+		value := revokedAt.String
+		rec.RevokedAt = &value
+	}
+	return rec, storedHash, true, nil
+}

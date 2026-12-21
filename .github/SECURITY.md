@@ -82,6 +82,12 @@ Opt-in mode ([#338](https://github.com/human-in-command/visum/issues/338)): Visu
 
 It does **not** protect against anything the CLI itself allows through the socket: a client in the socket's group can run every command, including `setting set` and writes under the usual pre-flight rules, and see whatever those commands return. It also does nothing against root, or an agent already running as the Visum user. Setup and verification checklist: [docs/guides/INSTALL.md](../docs/guides/INSTALL.md#separate-user-isolation-optional).
 
+### Protected mode: per-client keys (optional, #360, #670–#673)
+
+`setting set access_mode protected` (or `[general] access_mode` in `assistant.ini`) makes every database-backed call present a client key the owner issued with `visum client-key create`: the global `--client-key KEY` option or `VISUM_CLIENT_KEY`, verified locally against the stored SHA-256 hash (`client_key_required` / `client_key_invalid`, exit `7`; a revoked key and an unknown one are never told apart). Exempt paths: `demo`, `serve`, and `client-key` itself on the owner's terminal — never through the agent socket. Writes record in the audit history (`historique.par`) the label and public prefix of the key, and the socket peer uid for served calls; the key itself and its hash never appear anywhere.
+
+**Threat-model limits**: on a machine where the agent runs as the same OS user as Visum, protected mode is an accidental/cooperative guard. It stops a keyless script, harness, or mistaken call — it does **not** stop a hostile agent that can read `assistant.db` or `assistant.ini` directly (the hashes and the mode setting live there), nor root. When filesystem isolation is needed, pair it with separate-user isolation ([below](#separate-user-isolation-optional-linux-and-macos), `visum serve`, #338): the socket transport then carries `VISUM_CLIENT_KEY` (allow-listed) so each client authenticates with its own key, and the server records the kernel-vouched peer uid.
+
 ### 5. Privacy & Release Hygiene
 
 Before distributing a release or opening a pull request, all source files and test fixtures must remain strictly free of real personal data, email addresses, private domains, tenant/client IDs, tokens, databases, and logs.

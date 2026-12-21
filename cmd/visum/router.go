@@ -20,9 +20,10 @@ import (
 
 // globalOpts are the global options of one call, before and after the command.
 type globalOpts struct {
-	json  bool
-	db    string
-	actor string // internal actor name ("assistant", "titulaire" or "code")
+	json      bool
+	db        string
+	actor     string // internal actor name ("assistant", "titulaire" or "code")
+	clientKey string // the client key of protected mode, from --client-key; the environment backs it up
 }
 
 var actorByEnglish = map[string]string{
@@ -70,6 +71,13 @@ func parseBeforeGlobals(argv []string, index int) (globalOpts, string) {
 			} else {
 				invalid = value
 			}
+		case arg == "--client-key":
+			if i+1 < index {
+				opts.clientKey = argv[i+1]
+				i++
+			}
+		case strings.HasPrefix(arg, "--client-key="):
+			opts.clientKey = strings.TrimPrefix(arg, "--client-key=")
 		}
 	}
 	return opts, invalid

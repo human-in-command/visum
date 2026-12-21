@@ -1,7 +1,10 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
+	"io"
 	"regexp"
 	"slices"
 	"strings"
@@ -174,5 +177,37 @@ func TestAuditLine(t *testing.T) {
 		if got := auditLine(ipc.Request{Peer: c.peer, Args: c.args}); got != c.want {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
 		}
+	}
+}
+
+func TestServedChildEnv(t *testing.T) {
+	server := []string{"HOME=/home/visum", "VISUM_LANG=en", envServedBySocket + "=1", envServedPeerUID + "=9999"}
+	known := ipc.Peer{Known: true, UID: 1001, PID: 42}
+	got := servedChildEnv(server, map[string]string{"VISUM_LANG": "fr", envServedPeerUID: "1"}, known)
+	// The served mark and the kernel-vouched uid come from the server, not from the overlay or the server env.
+	if value := envLookup(got, envServedBySocket); value != "1" {
+		t.Errorf("served mark: %q", value)
+	}
+	if value := envLookup(got, envServedPeerUID); value != "1001" {
+		t.Errorf("peer uid: %q, want the kernel's 1001", value)
+	}
+	if value := envLookup(got, "VISUM_LANG"); value != "fr" {
+		t.Errorf("the allow-listed overlay must still win: %q", value)
+	}
+	unknown := servedChildEnv(server, nil, ipc.Peer{})
+	if value := envLookup(unknown, envServedPeerUID); value != "" {
+		t.Errorf("an unknown peer writes no uid: %q", value)
+	}
+}
+
+func TestChildRunnerRefusesClientKey(t *testing.T) {
+	var out, errOut bytes.Buffer
+	runner := childRunner{exe: "/nonexistent-visum", environ: []string{"VISUM_LANG=en"}, log: io.Discard}
+	code := runner.run(context.Background(), ipc.Request{Args: []string{"client-key", "list"}}, &out, &errOut)
+	if code != exitUsage {
+		t.Errorf("exit code: got %d, want %d", code, exitUsage)
+	}
+	if text := errOut.String(); !strings.Contains(text, "client-key") {
+		t.Errorf("the refusal names the command: %q", text)
 	}
 }

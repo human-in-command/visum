@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -96,4 +97,21 @@ func VerifyClientKey(plain, storedHash, revokedAt string) error {
 		return &AppError{Code: codeClientKeyInvalid, Reason: "the client key matches no active key"}
 	}
 	return nil
+}
+
+// AuditActor is the actor the write audit (`historique.par`) records: the base actor, tagged with the
+// label and public prefix of the client key that authenticated the call and, through the Visum
+// socket, the uid of the calling process. With neither — the default local open mode — it returns
+// the base actor unchanged. It never holds the key itself or its hash.
+func AuditActor(baseActor, keyLabel, keyPrefix, peerUID string) string {
+	switch {
+	case keyLabel == "" && peerUID == "":
+		return baseActor
+	case keyLabel == "":
+		return fmt.Sprintf("%s [uid:%s]", baseActor, peerUID)
+	case peerUID == "":
+		return fmt.Sprintf("%s [key:%s/%s]", baseActor, keyLabel, keyPrefix)
+	default:
+		return fmt.Sprintf("%s [key:%s/%s uid:%s]", baseActor, keyLabel, keyPrefix, peerUID)
+	}
 }
