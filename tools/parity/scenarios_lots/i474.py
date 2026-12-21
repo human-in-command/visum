@@ -1,5 +1,6 @@
 """The parity scenarios of lot #474: the native Go `react` — the guards and `--dry-run` of a reaction, answered
-natively on the trial database (`demo`); out of trial, or for the write itself, the line stays Python's.
+natively on the trial database (`demo`), and its real write (PR 2): reserved, refused by the demo connector as a
+certain failure, and released. Out of trial, or for a step Go cannot answer for, the line stays Python's.
 
 The demo fixture: the owner's notes chat is canal 1, the client chat (`chat-daniel`, a one-to-one chat whose members
 the demo connector answers) is canal 2, Daniel Okafor is personne 2, and message 42 is his request. The configuration
@@ -23,6 +24,21 @@ _CONSUMED_PREFLIGHT = (
 # A matrix rule that forbids everything on the client chat.
 _NEVER_RULE = (
     "INSERT INTO regle_mode (id, canal_id, envoi, marque) VALUES (901, 2, 'jamais', 'marquee')",
+)
+
+# A reaction pre-flight on message 42, opened and confirmed on `like`: every guardrail of a real reaction passes.
+_REACTION_OPEN = ("--json", "preflight", "open", "--channel", "2", "--action", "reaction", "--message", "42",
+                  "--commitment", "no", "--recipient", "Daniel Okafor", "--topic", "brightwater-dashboard")
+_REACTION_READY = (
+    _REACTION_OPEN,
+    ("--json", "preflight", "confirm", "PF-1", "--text", "like"),
+)
+_REACTION_CMD = ("react", "--message", "42", "--reaction", "like", "--approval", "ok", "--preflight", "PF-1")
+
+# An earlier reaction on message 42 of uncertain outcome: reserved, never posted nor answered.
+_UNCERTAIN_REACTION = (
+    "INSERT INTO envoi (type, message_id, canal_id, mode, taille, le, simule) "
+    "VALUES ('reaction', 42, 2, 'valide', 1, '2026-10-20T09:11:00Z', 0)",
 )
 
 SCENARIOS = (
@@ -52,4 +68,22 @@ SCENARIOS = (
            "demo", 3,
            "native Go (#474 PR 1): a matrix rule that forbids the chat refuses the reaction with mode_never",
            seed=_NEVER_RULE),
+    _write("react-demo-refused-demo",
+           _REACTION_CMD,
+           "demo", 4,
+           "native Go (#474 PR 2): the reaction is reserved and the pre-flight consumed, the demo connector refuses "
+           "the write (msg.demo.nothing_sent, a certain failure), and the reservation is released",
+           setup=_REACTION_READY),
+    _write("react-demo-released-demo",
+           _REACTION_CMD,
+           "demo", 4,
+           "native Go (#474 PR 2): a second try after the refused one reaches the connector again: the first released "
+           "its send row and confirmed its pre-flight again",
+           setup=_REACTION_READY + (("--json",) + _REACTION_CMD,)),
+    _write("react-uncertain-seeded-demo",
+           _REACTION_CMD,
+           "demo", 3,
+           "native Go (#474 PR 2): an earlier reaction of uncertain outcome on the message refuses the reaction "
+           "with reaction_incertaine, nothing consumed",
+           setup=_REACTION_READY, seed=_UNCERTAIN_REACTION),
 )

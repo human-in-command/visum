@@ -68,8 +68,9 @@ DELEGATED_COMMANDS = {
     ("mail", "reply"),
     ("mail", "forward"),
     # proposal: all verbs are native Go (#401, #455, #605)
-    # react: the guards and --dry-run are native Go on the trial database (#474 PR 1); the write itself, and every
-    # source Go cannot answer for, stay with Python
+    # react: native Go (#474) — guards, --dry-run and the real write (reservation, connector, journal, closure) on
+    # the trial database and the connectors that can react; a source Go cannot answer for, a member guard written by
+    # name, a bridge approval and an unclassifiable member reread stay with Python
     ("react",),
     # send: in part, see PARTLY_NATIVE_COMMANDS
     ("send",),
@@ -87,7 +88,7 @@ PARTLY_NATIVE_COMMANDS = {
     ("agenda", "meeting"),
     ("agenda", "modify"),
     ("agenda", "reply"),
-    ("react",),  # native Go guards and dry-run on trial (#474 PR 1); the real write is still Python's
+    ("react",),  # native Go guards, --dry-run and real write (#474 PR 2); the residual cases above stay Python's
     # a reply is native (#473): its checks, refusals and --dry-run, its reservation, its one write and its completion,
     # on the chat connectors routed by the channel, on Microsoft 365 or a mail connector when it is the active one, and
     # on the trial database (reserved, refused, released). Python's: a first message (--person, or a proposal without a
