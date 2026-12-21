@@ -8,8 +8,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY embed.go ./
-# NOTE(#490): update assistant/locales/ to locales/ once embed.go moves the embedded catalogues.
-COPY assistant/locales/ ./assistant/locales/
+COPY locales/ ./locales/
 COPY cmd/ ./cmd/
 COPY internal/ ./internal/
 

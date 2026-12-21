@@ -3,8 +3,6 @@
 package main
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 )
 
@@ -41,22 +39,5 @@ func TestParseLeafValueOptionsAreConsumed(t *testing.T) {
 		leafSpec{allowSpace: true})
 	if parsed.missingOpt != "--space" {
 		t.Errorf("an option is not a value: %+v", parsed)
-	}
-}
-
-func TestFindPythonResolution(t *testing.T) {
-	dir := t.TempDir()
-	interpreter := filepath.Join(dir, "python-fake")
-	if err := os.WriteFile(interpreter, []byte("#!/bin/sh\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("VISUM_PYTHON", interpreter)
-	got, err := findPython()
-	if err != nil || got != interpreter {
-		t.Errorf("configured interpreter: %q %v", got, err)
-	}
-	t.Setenv("VISUM_PYTHON", filepath.Join(dir, "absent-python"))
-	if _, err := findPython(); err == nil {
-		t.Error("a configured but absent interpreter must be refused, never skipped")
 	}
 }

@@ -1,9 +1,0 @@
-[
-  {"personne": "claire-essai", "tutoiement": "tu", "registre": "cordial", "notes": "Fixture import note."},
-  {"personne": "*", "longueur": "courte"},
-  {"personne": "camille-dupont", "tutoiement": "vous", "registre": "formel", "longueur": "courte",
-   "ouverture": "Hello Camille", "cloture": "Best, Nadia", "emojis": "jamais", "langue": "en",
-   "confiance": "haute"},
-  {"personne": "default", "emojis": "rare"},
-  {"personne": "ghost-person", "registre": "neutre"}
-]

@@ -1,6 +1,6 @@
 // The native routing and repository reads (issue #402): `route`, `routing coverage`, `repo
-// list` and `repo show`. An external (command or module) router configured in [routage] stays
-// delegated to Python, which is the one that launches it; every write verb of the group too.
+// list` and `repo show`. The router is the one [routage] names: the local base, or a command router
+// (internal/connectors/router); anything else is a configuration error.
 package main
 
 import (
@@ -9,27 +9,15 @@ import (
 	"io"
 	"strings"
 
+	"github.com/human-in-command/visum/internal/connectors/router"
 	"github.com/human-in-command/visum/internal/core"
-	"github.com/human-in-command/visum/internal/platform"
 	"github.com/human-in-command/visum/internal/store"
 )
-
-// configuredRouter is the [routage] routeur name, "" when unset (the base router then stands).
-func configuredRouter() string {
-	conf, err := platform.LoadConfig()
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(conf.Opt("routage", "routeur"))
-}
 
 // --- route (bare command) ---
 
 // runRoute answers the bare `route` command.
 func runRoute(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	if name := configuredRouter(); name != "" && name != "base" {
-		return pythonDelegate(argv, stdout, stderr)
-	}
 	return runBare(argv, req, prog0, stdout, stderr, verbDecl{
 		internal: "router", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
@@ -42,7 +30,7 @@ func runRoute(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	})
 }
 
-// routeVerb answers `route` natively (the base router; external routers stay delegated).
+// routeVerb answers `route`: the configured router first, the base when it fails and a fallback stands.
 func routeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	opts := store.RouteOptions{
 		PersonRef: strings.TrimSpace(v.text("personne")), //nolint:misspell // internal dest name
@@ -57,6 +45,11 @@ func routeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 		}
 		opts.MessageID = &id
 	}
+	external, routerName, fallbackName, err := router.Resolve(native.rt.conf, nil)
+	if err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	opts.Router, opts.RouterName, opts.NoFallback = external, routerName, fallbackName == ""
 	result, err := native.db.Route(context.Background(), opts)
 	if err != nil {
 		return routeFailure(native, internal, err, wantJSON, stdout, stderr)
@@ -67,6 +60,11 @@ func routeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 			profile := shown.Profile
 			warnings = append(warnings, personResolvedWarning(native, opts.PersonRef, profile.ID, profile.Name, profile.Slug))
 		}
+	}
+	if result.FallbackFrom != nil && result.FallbackReason != "" {
+		warnings = append(warnings, native.rt.tr.T("msg.routage.fallback", //nolint:misspell // internal message key
+			core.StringParam("routeur", *result.FallbackFrom), core.StringParam("repli", result.Router), //nolint:misspell // locale parameter names
+			core.StringParam("detail", result.FallbackReason)))
 	}
 	return succeed(native, internal, routeValue(result), warnings, wantJSON, stdout, stderr)
 }
@@ -193,9 +191,6 @@ func routingAgentValue(agent core.RoutingAgentOut) core.Value {
 
 // runRouting answers the `routing` group.
 func runRouting(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	if strings.Contains(configuredRouter(), ".") {
-		return pythonDelegate(argv, stdout, stderr)
-	}
 	return runGroup(argv, req, prog0, stdout, stderr, routingGroupDecl())
 }
 
@@ -211,16 +206,12 @@ func routingGroupDecl() groupDecl {
 
 // routingCoverageVerb answers `routing coverage` natively.
 func routingCoverageVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
-	routerName := strings.TrimSpace(native.rt.conf.Opt("routage", "routeur"))
-	if routerName == "" {
-		routerName = "base"
-	}
-	fallbackName := strings.TrimSpace(native.rt.conf.Opt("routage", "repli"))
-	if fallbackName == "" {
-		fallbackName = "base"
+	_, routerName, fallbackName, err := router.Resolve(native.rt.conf, nil)
+	if err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	var fallback *string
-	if fallbackName != routerName {
+	if fallbackName != "" {
 		fallback = &fallbackName
 	}
 	result, err := native.db.RoutingCoverage(context.Background(), routerName, fallback)

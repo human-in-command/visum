@@ -250,8 +250,8 @@ type CollectHandoverInput struct {
 	NotesNative    bool   // the notes channel is written natively
 }
 
-// CollectHandover decides whether the whole command line goes to Python (`handToPython`): never a pass half native,
-// half Python. It answers the code of the first reason and its detail, or "" when the call stays native.
+// CollectHandover decides whether a pass cannot run as asked: never a pass half done. It answers the code of the
+// first reason and its detail, or "" when the call runs.
 func CollectHandover(in CollectHandoverInput) (code, detail string) {
 	for _, a := range in.Accounts {
 		if in.NativeProvider == nil || !in.NativeProvider(strings.TrimSpace(a.Provider)) {

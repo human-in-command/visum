@@ -4,34 +4,19 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"io"
-	"os"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/human-in-command/visum/internal/connectors/router"
+	"github.com/human-in-command/visum/internal/core"
 )
-
-// delegatedArgv records the last command line handed to the Python stand-in.
-var delegatedArgv []string
-
-// fakeDelegate is the Python stand-in of the tests: it records argv, prints a marker, exits 42.
-func fakeDelegate(argv []string, stdout, _ io.Writer) int {
-	delegatedArgv = append([]string{}, argv...)
-	_, _ = io.WriteString(stdout, "delegated\n")
-	return 42
-}
-
-func TestMain(m *testing.M) {
-	pythonDelegate = fakeDelegate
-	os.Exit(m.Run())
-}
 
 // call runs one command line on two buffers and returns what it printed, and its exit code.
 func call(t *testing.T, argv ...string) (stdout, stderr string, code int) {
 	t.Helper()
-	t.Setenv("VISUM_FORCE_PYTHON", "")
 	t.Setenv("VISUM_LANG", "en")
-	delegatedArgv = nil
 	var out, errs bytes.Buffer
 	code = run(argv, &out, &errs)
 	return out.String(), errs.String(), code
@@ -109,33 +94,55 @@ func TestHelp(t *testing.T) {
 	}
 }
 
-// A command this binary does not port, an unknown word, and a missing command are all handed to Python
-// unchanged, with its exit code.
-func TestDelegation(t *testing.T) {
-	for _, argv := range [][]string{
-		{"--json", "nope"},
-		{"nope", "--json"},
-		{"--json"},
-		{},
-		{"--db", "PATH", "journal", "--help"},
+// An unknown word and a missing command are usage failures, answered here.
+func TestUnknownAndMissingCommand(t *testing.T) {
+	const missing = "the following arguments are required: <object> [verb]"
+	unknown := "argument <object> [verb]: invalid choice: 'nope' (choose from " + commandList() + ")"
+	for _, c := range []struct {
+		argv   []string
+		reason string
+	}{
+		{argv: []string{"--json", "nope"}, reason: unknown},
+		{argv: []string{"nope", "--json"}, reason: unknown},
+		{argv: []string{"--json"}, reason: missing},
+		{argv: []string{"--json", "--db", "PATH"}, reason: missing},
 	} {
-		stdout, stderr, code := call(t, argv...)
-		if code != 42 || stdout != "delegated\n" || stderr != "" {
-			t.Errorf("%v: exit %d, stdout %q, stderr %q", argv, code, stdout, stderr)
+		stdout, stderr, code := call(t, c.argv...)
+		if code != exitUsage || stderr != "" {
+			t.Fatalf("%v: exit %d, stderr %q", c.argv, code, stderr)
 		}
-		if !reflect.DeepEqual(delegatedArgv, argv) {
-			t.Errorf("%v: delegated argv %v", argv, delegatedArgv)
+		doc := decodeEnvelope(t, stdout)
+		if errCode, reason := errorReason(t, doc); errCode != "usage" || reason != c.reason {
+			t.Errorf("%v: code %q, reason %q, want %q", c.argv, errCode, reason, c.reason)
 		}
+	}
+	stdout, stderr, code := call(t)
+	if code != exitUsage || stdout != "" || !strings.HasPrefix(stderr, "visum: error: "+missing+"\n") {
+		t.Errorf("no argument: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 }
 
-func TestForcePythonDelegatesEvenNativeCommands(t *testing.T) {
-	t.Setenv("VISUM_FORCE_PYTHON", "1")
-	delegatedArgv = nil
+// An external router module is a configuration error (the database is not involved).
+func TestExternalRouterModuleIsRefused(t *testing.T) {
+	conf := core.NewINI()
+	if err := conf.Set("routage", "routeur", "my.module"); err != nil {
+		t.Fatal(err)
+	}
+	_, _, _, err := router.Resolve(conf, nil)
+	if err == nil {
+		t.Fatal("a router module must be refused")
+	}
+	tr, terr := core.NewTranslator(core.DefaultLanguage)
+	if terr != nil {
+		t.Fatal(terr)
+	}
 	var out, errs bytes.Buffer
-	code := run([]string{"--json", "setting", "list"}, &out, &errs)
-	if code != 42 || !reflect.DeepEqual(delegatedArgv, []string{"--json", "setting", "list"}) {
-		t.Errorf("forced delegation: exit %d, argv %v", code, delegatedArgv)
+	code := writeAppFailure(nativeRead{rt: runtimeConfig{loc: time.UTC, tr: tr}}, "router", err, true, &out, &errs) //nolint:misspell // internal command name
+	if code != exitUsage || errs.Len() != 0 {
+		t.Fatalf("exit %d, stderr %q", code, errs.String())
+	}
+	if errCode, _ := errorReason(t, decodeEnvelope(t, out.String())); errCode != "config_invalid" {
+		t.Errorf("code %q", errCode)
 	}
 }
 
@@ -225,7 +232,6 @@ func TestEnvelopeKeepsAngleBracketsAsWritten(t *testing.T) {
 }
 
 func TestAMessageThatCannotBeWrittenIsACrash(t *testing.T) {
-	t.Setenv("VISUM_FORCE_PYTHON", "")
 	for _, argv := range [][]string{{"--version"}, {"--help"}, {"--bogus"}, {"--json", "--bogus"}} {
 		if code := run(argv, closedWriter{}, closedWriter{}); code != exitCrash {
 			t.Errorf("%s: exit %d, want %d", strings.Join(argv, " "), code, exitCrash)

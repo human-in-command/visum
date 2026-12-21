@@ -19,51 +19,61 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-wheel:
-    name: Build wheel & sdist
+  build-go-binaries:
+    name: Build Static Go Binaries
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      GOTOOLCHAIN: local
+      CGO_ENABLED: "0"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: "3.12"
+      - name: Show Go toolchain
+        run: go version
 
-      - name: Run offline pure unit test suite
+      - name: Run Go unit tests
+        run: go test ./...
+
+      - name: Build all 5 static Go binaries
         env:
-          HOME: /tmp/empty-home
+          TAG_INPUT: ${{ inputs.tag }}
         run: |
-          mkdir -p /tmp/empty-home
-          python -m unittest discover -s tests -q
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION="$GITHUB_REF_NAME"
+          elif [[ -n "$TAG_INPUT" ]]; then
+            VERSION="$TAG_INPUT"
+          else
+            VERSION="$(sed -n 's/^var version = "\(.*\)"$/\1/p' cmd/visum/main.go)"
+            test -n "$VERSION"
+          fi
+          VERSION="${VERSION#v}"
+          mkdir -p go-dist
+          for target in \
+            "linux amd64 visum-linux-x86_64" \
+            "linux arm64 visum-linux-arm64" \
+            "darwin arm64 visum-macos-arm64" \
+            "darwin amd64 visum-macos-x86_64" \
+            "windows amd64 visum-windows-x86_64.exe"
+          do
+            read -r goos goarch artifact <<< "$target"
+            echo "Building ${artifact} (${goos}/${goarch}) version=${VERSION}"
+            GOOS="$goos" GOARCH="$goarch" go build -trimpath \
+              -ldflags "-s -w -X main.version=${VERSION}" \
+              -o "go-dist/${artifact}" ./cmd/visum
+          done
+          (cd go-dist && LC_ALL=C sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
 
-      - name: Build wheel and source distribution
-        run: |
-          python -m pip install --upgrade pip build
-          python -m build
-
-      - name: Smoke-test built wheel in a clean virtual environment
-        env:
-          HOME: /tmp/empty-home
-        run: |
-          python -m venv /tmp/smoke-venv
-          /tmp/smoke-venv/bin/pip install --no-deps dist/*.whl
-          /tmp/smoke-venv/bin/visum --version
-          /tmp/smoke-venv/bin/visum --help > /dev/null
-          /tmp/smoke-venv/bin/python -m visum --version
-
-      - name: Upload wheel and sdist artifacts
+      - name: Upload static Go binary artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: dist-python
-          path: |
-            dist/*.whl
-            dist/*.tar.gz
+          name: go-dist-binaries
+          path: go-dist/*
 
-  build-binaries:
-    name: Build Standalone Binaries (${{ matrix.artifact }})
-    needs: build-wheel
+  smoke-test-go-binaries:
+    name: Smoke-test Static Go Binaries (${{ matrix.artifact }})
+    needs: build-go-binaries
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -81,46 +91,26 @@ jobs:
             artifact: visum-windows-x86_64
             ext: ".exe"
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - name: Download static Go binaries
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          python-version: "3.12"
+          name: go-dist-binaries
+          path: go-dist
 
-      - name: Install PyInstaller and package
-        run: python -m pip install --upgrade pip pyinstaller tzdata && python -m pip install --no-deps .
-
-      - name: Build single-file standalone binary
+      - name: Smoke-test native Go binary (no setup)
         shell: bash
         run: |
-          SEP=":"
-          if [ "${RUNNER_OS:-}" = "Windows" ]; then SEP=";"; fi
-          printf 'import sys\nfrom visum.cli import main\nsys.exit(main())\n' > _pyi_entry.py
-          pyinstaller --onefile --clean --name "${{ matrix.artifact }}" \
-            --add-data "assistant/locales${SEP}assistant/locales" \
-            --collect-submodules assistant \
-            --collect-submodules visum \
-            --collect-data tzdata \
-            _pyi_entry.py
-
-      - name: Smoke-test standalone binary (zero Python required)
-        shell: bash
-        run: |
-          BIN="dist/${{ matrix.artifact }}${{ matrix.ext }}"
+          BIN="go-dist/${{ matrix.artifact }}${{ matrix.ext }}"
+          if [ "${RUNNER_OS:-}" != "Windows" ]; then
+            chmod +x "$BIN"
+          fi
           "$BIN" --version
           "$BIN" --help > /dev/null
-          "$BIN" watch --help > /dev/null
-          "$BIN" --db "${RUNNER_TEMP:-/tmp}/visum-smoke.db" --json state > /dev/null
-
-      - name: Upload standalone binary artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: dist-${{ matrix.artifact }}
-          path: dist/${{ matrix.artifact }}${{ matrix.ext }}
+          "$BIN" --db "${RUNNER_TEMP:-/tmp}/visum-go-smoke.db" --json state > /dev/null
 
   publish-release:
     name: Checksums & GitHub Release
-    needs: [build-wheel, build-binaries]
+    needs: [build-go-binaries, smoke-test-go-binaries]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -137,9 +127,8 @@ jobs:
       - name: Download all release artifacts
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          pattern: dist-*
+          name: go-dist-binaries
           path: dist
-          merge-multiple: true
 
       - name: Generate machine-readable changelog.json
         env:
@@ -151,7 +140,9 @@ jobs:
           elif [[ -n "$TAG_INPUT" ]]; then
             VERSION="$TAG_INPUT"
           else
-            VERSION="$(python -c 'import tomllib; print("v" + tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+            VERSION="$(sed -n 's/^var version = "\(.*\)"$/\1/p' cmd/visum/main.go)"
+            test -n "$VERSION"
+            VERSION="v${VERSION}"
           fi
           python tools/release_notes.py build \
             --version "$VERSION" \
@@ -162,7 +153,8 @@ jobs:
       - name: Generate complete SHA256SUMS.txt
         working-directory: dist
         run: |
-          chmod +x visum-linux-x86_64 visum-macos-arm64
+          chmod +x visum-linux-x86_64 visum-linux-arm64 visum-macos-arm64 visum-macos-x86_64
+          rm -f SHA256SUMS.txt
           LC_ALL=C sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
@@ -232,7 +224,7 @@ jobs:
 
   docker-ghcr:
     name: Build & Push Multi-Arch Docker Image (GHCR)
-    needs: build-wheel
+    needs: smoke-test-go-binaries
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -276,7 +268,8 @@ jobs:
           elif [[ -n "$TAG_INPUT" ]]; then
             VERSION="$TAG_INPUT"
           else
-            VERSION="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+            VERSION="$(sed -n 's/^var version = "\(.*\)"$/\1/p' cmd/visum/main.go)"
+            test -n "$VERSION"
           fi
           VERSION="${VERSION#v}"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
@@ -312,90 +305,3 @@ jobs:
           docker run --rm visum:smoke --help > /dev/null
           docker run --rm visum:smoke --json state > /dev/null
           docker run --rm --entrypoint sh visum:smoke -c 'test "$(id -u)" = "1000" && ! command -v python3 >/dev/null 2>&1 && ! command -v python >/dev/null 2>&1'
-
-  build-go-binaries:
-    name: Build Static Go Binaries (dry-run)
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    env:
-      GOTOOLCHAIN: local
-      CGO_ENABLED: "0"
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Show Go toolchain
-        run: go version
-
-      - name: Build all 5 static Go binaries
-        env:
-          TAG_INPUT: ${{ inputs.tag }}
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            VERSION="$GITHUB_REF_NAME"
-          elif [[ -n "$TAG_INPUT" ]]; then
-            VERSION="$TAG_INPUT"
-          else
-            VERSION="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
-          fi
-          VERSION="${VERSION#v}"
-          mkdir -p go-dist
-          for target in \
-            "linux amd64 visum-linux-x86_64" \
-            "linux arm64 visum-linux-arm64" \
-            "darwin arm64 visum-macos-arm64" \
-            "darwin amd64 visum-macos-x86_64" \
-            "windows amd64 visum-windows-x86_64.exe"
-          do
-            read -r goos goarch artifact <<< "$target"
-            echo "Building ${artifact} (${goos}/${goarch}) version=${VERSION}"
-            GOOS="$goos" GOARCH="$goarch" go build -trimpath \
-              -ldflags "-s -w -X main.version=${VERSION}" \
-              -o "go-dist/${artifact}" ./cmd/visum
-          done
-          (cd go-dist && LC_ALL=C sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
-
-      - name: Upload static Go binary artifacts (dry-run)
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: go-dist-binaries
-          path: go-dist/*
-
-  smoke-test-go-binaries:
-    name: Smoke-test Static Go Binaries (${{ matrix.artifact }})
-    if: github.event_name == 'workflow_dispatch'
-    needs: build-go-binaries
-    runs-on: ${{ matrix.os }}
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            artifact: visum-linux-x86_64
-            ext: ""
-          - os: macos-latest
-            artifact: visum-macos-arm64
-            ext: ""
-          - os: windows-latest
-            artifact: visum-windows-x86_64
-            ext: ".exe"
-    steps:
-      - name: Download static Go binaries
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: go-dist-binaries
-          path: go-dist
-
-      - name: Smoke-test native Go binary (no Python setup)
-        shell: bash
-        run: |
-          BIN="go-dist/${{ matrix.artifact }}${{ matrix.ext }}"
-          if [ "${RUNNER_OS:-}" != "Windows" ]; then
-            chmod +x "$BIN"
-          fi
-          "$BIN" --version
-          "$BIN" --help > /dev/null
-          "$BIN" --db "${RUNNER_TEMP:-/tmp}/visum-go-smoke.db" --json state > /dev/null

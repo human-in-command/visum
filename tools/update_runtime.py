@@ -338,11 +338,11 @@ def read_ci(root, repo, sha, ignore_checks=DEFAULT_IGNORED_CHECKS):
 
 @contextmanager
 def passes_kept_out(root, wait):
-    """No collection pass runs in this block: see `visum/update_lock.py` for the two locks. Waits `wait` seconds at most
+    """No collection pass runs in this block: see `cmd/visum/update_lock.go` for the two locks. Waits `wait` seconds at most
     for the passes already running, and raises StepFailed when one does not end."""
     held, limit = [], time.monotonic() + wait
     try:
-        for path in (os.path.join(root, "visum"), root) if fcntl else ():       # the gate first: new passes wait there
+        for path in (os.path.join(root, "tools"), root) if fcntl else ():       # the gate first: new passes wait there
             fd = os.open(path, os.O_RDONLY)
             held.append(fd)
             while True:
@@ -436,9 +436,9 @@ def binary_version(path):
 
 
 def lock_root(checkout):
-    """The checkout holding the update lock files (`visum/update_lock.py`), or None."""
+    """The checkout a collection pass locks (the one holding `tools/update_runtime.py`), or None."""
     root = os.path.abspath(checkout)
-    return root if os.path.isfile(os.path.join(root, "visum", "update_lock.py")) else None
+    return root if os.path.isfile(os.path.join(root, "tools", "update_runtime.py")) else None
 
 
 def stage_and_swap(source, install_path):

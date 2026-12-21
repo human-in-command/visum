@@ -17,15 +17,8 @@ site/styles.css	animation-name:come;
 site/styles.css	@keyframes come{
 
 # Common English words that are also display names in some owners' contact lists: the code uses them in their plain sense.
-assistant/routeurs/commande.py	JOKER
-assistant/routeurs/commande.py	joker
-tests/test_routage.py	joker
 README.md	digest
 docs/guides/GETTING_STARTED.md	digest
-assistant/connecteurs/gmail/connexion.py	digest
-
-# Microsoft Teams' public no-reply notification sender: the code recognises its mails as echoes of chat messages (visum#69).
-assistant/noyau/echos.py	no-reply@teams.mail.microsoft
 
 # Common English words that are also display names in some owners' contact lists: the Go CI workflow uses them
 # in their plain sense (building the binary, go build).
@@ -45,21 +38,16 @@ bridges/gmessages/internal/bridge/server_test.go	chan *gmproto.Message
 tools/leak_gate.py	build_blacklist
 
 # Ordinary words and protocol sender kinds that collide with display names in some owners' contact lists.
-assistant/locales/en.json	come after the
-assistant/locales/en.json	come with options
-assistant/locales/en.json	come on top
-assistant/locales/fr.json	Entretien d'apprentissage
-assistant/locales/fr.json	délai d'entretien
-assistant/locales/fr.json	compteur d'entretien
-assistant/locales/names.json	dernier_entretien_paris
+locales/en.json	come after the
+locales/en.json	come with options
+locales/en.json	come on top
+locales/fr.json	Entretien d'apprentissage
+locales/fr.json	délai d'entretien
+locales/fr.json	compteur d'entretien
+locales/names.json	dernier_entretien_paris
 cmd/visum/read_style.go	dernier_entretien_paris
-assistant/connecteurs/gmessages/analyse.py	alpha_
-tests/test_connecteur_gmessages.py	alpha_short
-tests/test_connecteur_gmessages.py	c_alpha
 cmd/visum/main.go	This build implements
 cmd/visum/main.go	global options come first
-pyproject.toml	[build-system]
-pyproject.toml	build-backend = "setuptools.build_meta"
 
 # Common English words that are also display names in some owners' contact lists: the release pipeline, its guide
 # and the install docs use them in their plain sense (build jobs, building binaries, a greeting in a template).
@@ -68,7 +56,6 @@ pyproject.toml	build-backend = "setuptools.build_meta"
 AGENT_GUIDES/release.md	build
 docs/guides/INSTALL.md	build
 docs/guides/INSTALL.md	Hello,
-assistant/noyau/nouveautes.py	Build
 
 # Sibling Human in Command public project link on the showcase (matches a display name in some owners' contact lists).
 site/index.html	<a href="https://human-in-command.github.io/odea/">Odea</a>
@@ -80,19 +67,14 @@ internal/platform/lock_unix.go	//go:build unix
 internal/platform/lock_unix_test.go	//go:build unix
 internal/platform/lock_windows.go	//go:build windows
 
-# Go build directives of the CLI pre-router's platform files, and the fixture builder name in the
-# parity tests: Go and harness syntax, public by construction (the trial greeting is the fictional
-# demo message ported from assistant/demo.py, word for word).
-cmd/visum/delegate_unix.go	//go:build unix
-cmd/visum/delegate_windows.go	//go:build windows
+# Go build directives of the CLI's platform files: Go syntax, public by construction (the trial greeting is the
+# fictional demo message).
 cmd/visum/update_lock_unix.go	//go:build unix
 cmd/visum/update_lock_unix_test.go	//go:build unix
 cmd/visum/update_lock_windows.go	//go:build windows
 cmd/visum/demo_data.go	Hello Alex,
-tests/test_parity.py	build
 
-# Microsoft Teams' public no-reply notification senders, recognised as chat echoes in Go as in
-# assistant/noyau/echos.py (visum#69).
+# Microsoft Teams' public no-reply notification senders, recognised as chat echoes (visum#69).
 internal/core/echoes.go	no-reply@teams.mail.microsoft
 internal/core/echoes.go	noreply@email.teams.microsoft.com
 internal/core/echoes_test.go	no-reply@teams.mail.microsoft
@@ -111,5 +93,3 @@ docs/guides/WHATSAPP_CONNECTOR.md	Hello
 internal/architecture_test.go	build
 site/llms.txt	Odea
 site/llms.txt	odea
-tests/test_codes_erreur.py	come out
-tests/test_repo_layout.py	build

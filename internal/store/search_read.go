@@ -48,7 +48,7 @@ type SearchOptions struct {
 }
 
 // SearchResultItem is one result of a search, with the English JSON keys of the public surface (aligned
-// on `assistant/locales/names.json`): type, id, score, lexical and the metadata of its object.
+// on `locales/names.json`): type, id, score, lexical and the metadata of its object.
 type SearchResultItem struct {
 	Type       string   `json:"type"`
 	ID         int64    `json:"id"`
