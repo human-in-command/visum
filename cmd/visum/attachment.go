@@ -2,7 +2,7 @@
 // `assistant/services_etat.py`, issue #469): the attachments of one message are read at the source and recorded as
 // the collection records them, and one file is downloaded into the pieces directory and marked read. Both commands
 // validate the purely local failures first (unknown message or piece, missing remote ids), then hand the whole line
-// to Python before any write when the channel depends on a connector Go does not open (m365, gmail) or on the
+// to Python before any write when the channel depends on a connector Go does not open (m365) or on the
 // team-channel single-message read, which is not ported.
 
 package main
@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
+	"github.com/human-in-command/visum/internal/connectors/gmail"
 	"github.com/human-in-command/visum/internal/connectors/imap"
 	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
@@ -231,7 +232,7 @@ func attachmentSource(ctx context.Context, native nativeRead, v *leafValues, int
 }
 
 // resolveAttachmentAccount says which configured account reads the channel, and whether Go opens its connector (the
-// choice of `resolveMessageSource`: demo on a trial database, the routed chat connectors, IMAP on mails).
+// choice of `resolveMessageSource`: demo on a trial database, the routed chat connectors, IMAP and Gmail on mails).
 func resolveAttachmentAccount(ctx context.Context, native nativeRead, channel *store.PreflightChannel) (*core.Compte, bool, error) {
 	if channel.Type == "canal_equipe" { //nolint:misspell // stored channel type shared with Python
 		return nil, false, nil // the team-channel single-message read stays with Python
@@ -255,13 +256,13 @@ func resolveAttachmentAccount(ctx context.Context, native nativeRead, channel *s
 	case trial == "1" && channel.System == demo.Name:
 		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, demo.Name, native.rt.tr)
 		return choice.Account, chooseErr == nil, nil
-	case trial != "1" && slices.Contains(routedConnectors, channel.System):
-		account := core.AccountFor(spaces.Accounts, channel.System, slug)
-		return account, account != nil, nil
-	case trial != "1" && channel.System == imap.Name:
+	case trial != "1" && (channel.System == imap.Name || channel.System == gmail.Name):
 		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider,
 			activeSystemOf(native.conf), native.rt.tr)
 		return choice.Account, chooseErr == nil, nil
+	case trial != "1" && slices.Contains(routedConnectors, channel.System):
+		account := core.AccountFor(spaces.Accounts, channel.System, slug)
+		return account, account != nil, nil
 	default:
 		return nil, false, nil
 	}

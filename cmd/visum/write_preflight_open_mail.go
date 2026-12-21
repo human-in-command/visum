@@ -1,7 +1,7 @@
 // Mail-operation opening for `preflight open --action mail --mail-operation …` (ported from
 // `services_mail.preparer_ouverture`, `_message_mail`, `_connecteur_pour`, `adresses_de_titulaire`,
 // `resoudre_listes`, `resoudre_bcc`, and `pieces_origine` of `assistant/services_mail.py`).
-// Routing and message/channel checks run read-only first so any non-native mail connector (such as m365 or gmail)
+// Routing and message/channel checks run read-only first so any non-native mail connector (such as m365)
 // delegates cleanly to Python before anything is written to SQLite.
 package main
 
@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
+	"github.com/human-in-command/visum/internal/connectors/gmail"
 	"github.com/human-in-command/visum/internal/connectors/imap"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -92,7 +93,7 @@ func planMailOpenForChannel(ctx context.Context, native nativeRead, mailOp strin
 	case isTrial && channel.System == demo.Name:
 		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, demo.Name, native.rt.tr)
 		plan.native, plan.accountCfg = chooseErr == nil, choice.Account
-	case !isTrial && channel.System == imap.Name:
+	case !isTrial && (channel.System == imap.Name || channel.System == gmail.Name):
 		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, activeSystemOf(native.conf), native.rt.tr)
 		plan.native, plan.accountCfg = chooseErr == nil, choice.Account
 	}
@@ -155,7 +156,7 @@ func planMailOpenForCreate(native nativeRead, v *leafValues, mailOp string, isTr
 			prov = defaultChatSystem(native.conf)
 		}
 	}
-	nativeOK := (isTrial && prov == demo.Name) || (!isTrial && prov == imap.Name)
+	nativeOK := (isTrial && prov == demo.Name) || (!isTrial && (prov == imap.Name || prov == gmail.Name))
 	return mailOpenPlan{operation: mailOp, provider: prov, accountCfg: accCfg, spaces: spaces, native: nativeOK}, nil
 }
 

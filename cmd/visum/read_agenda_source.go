@@ -2,7 +2,7 @@
 // `trouver_evenement`, `_agendas`, `_compte_demande` and the `--read-source` branch of
 // `cmd_lister` of `assistant/services_agenda.py`, issue #485): one event and its day reread
 // read-only at the account of the event, or a whole window reread before the listing. A source
-// of a system the Go registry does not open (m365, gmail) hands the whole line to Python before
+// of a system the Go registry does not open (m365) hands the whole line to Python before
 // any write, as `attachment` does.
 
 package main
@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
+	"github.com/human-in-command/visum/internal/connectors/gmail"
 	"github.com/human-in-command/visum/internal/connectors/imap"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -51,16 +52,16 @@ func agendaSourceAccountOf(ctx context.Context, native nativeRead, system, slug,
 			return agendaSource{System: system}, chooseErr
 		}
 		return agendaSource{System: system, Account: choice.Account, Native: true}, nil
-	case trial != "1" && slices.Contains(routedConnectors, system):
-		account := core.AccountFor(spaces.Accounts, system, slug)
-		return agendaSource{System: system, Account: account, Native: account != nil}, nil
-	case trial != "1" && system == imap.Name:
+	case trial != "1" && (system == imap.Name || system == gmail.Name):
 		choice, chooseErr := core.ChooseSource(spaces.Accounts, system, slug, provider,
 			activeSystemOf(native.conf), native.rt.tr)
 		if chooseErr != nil {
 			return agendaSource{System: system}, chooseErr
 		}
 		return agendaSource{System: system, Account: choice.Account, Native: true}, nil
+	case trial != "1" && slices.Contains(routedConnectors, system):
+		account := core.AccountFor(spaces.Accounts, system, slug)
+		return agendaSource{System: system, Account: account, Native: account != nil}, nil
 	default:
 		return agendaSource{System: system, Native: false}, nil
 	}

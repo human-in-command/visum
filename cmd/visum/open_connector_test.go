@@ -25,7 +25,7 @@ func testRegistry(t *testing.T, trial bool) *connectors.Registry {
 
 func TestConnectorRegistryNames(t *testing.T) {
 	registry := testRegistry(t, false)
-	want := []string{"demo", "gmessages", "imap", smsgateway.Name, "whatsapp"}
+	want := []string{"demo", "gmail", "gmessages", "imap", smsgateway.Name, "whatsapp"}
 	if got := registry.Names(); !slices.Equal(got, want) {
 		t.Fatalf("ported connectors = %v, want %v", got, want)
 	}
