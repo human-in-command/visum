@@ -24,6 +24,12 @@ StateDirectory=visum
 StateDirectoryMode=0700
 ConfigurationDirectory=visum
 ConfigurationDirectoryMode=0700
+# Visum has no built-in /etc or /var/lib paths: it reads ASSISTANT_CONF,
+# ASSISTANT_DB and ASSISTANT_PIECES (default: under the user's home), which
+# ProtectHome=true would hide. Point them at the directories above.
+Environment=ASSISTANT_CONF=/etc/visum/assistant.ini
+Environment=ASSISTANT_DB=/var/lib/visum/assistant.db
+Environment=ASSISTANT_PIECES=/var/lib/visum/pieces
 # Sandbox: no privilege gain, read-only filesystem, isolated /tmp and devices.
 NoNewPrivileges=true
 ProtectSystem=strict

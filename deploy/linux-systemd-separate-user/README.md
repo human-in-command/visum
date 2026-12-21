@@ -12,6 +12,12 @@ default mode: these are two extra files, no installer.
   `visum` user under a strict sandbox; its only writable paths are
   `/var/lib/visum` and `/etc/visum` (mode `0700`).
 
+Where things live: the configuration is `/etc/visum/assistant.ini`
+(`ASSISTANT_CONF`), the database `/var/lib/visum/assistant.db`
+(`ASSISTANT_DB`), and the downloaded attachments `/var/lib/visum/pieces`
+(`ASSISTANT_PIECES`) — the service sets these three environment variables,
+Visum itself has no built-in `/etc` or `/var/lib` paths.
+
 Clients (agent users, members of the `visum-clients` group) set
 `VISUM_SOCKET=/run/visum/visum.sock`.
 
@@ -43,6 +49,9 @@ systemd-tmpfiles --create /etc/tmpfiles.d/visum.conf
 # 2b. Config directory: ConfigurationDirectory= adjusts the mode to 0700 but
 #     never the owner, so hand it to the visum user yourself (once, on disk).
 install -d -o visum -g visum -m 0700 /etc/visum
+#     First-run config: create assistant.ini as the visum user (or move an
+#     existing one in), Visum reads it at ASSISTANT_CONF.
+#touch /etc/visum/assistant.ini && chown visum:visum /etc/visum/assistant.ini
 
 # 3. Units.
 cp visum.socket visum.service /etc/systemd/system/
@@ -58,10 +67,11 @@ systemctl status visum.socket visum.service
 The agent user must reach Visum only through the socket, never the database:
 
 ```sh
-# As the agent user: the socket answers, the database does not.
+# As the agent user: the socket answers, the database and config do not.
 sudo -u <agent-user> env VISUM_SOCKET=/run/visum/visum.sock visum state
-sudo -u <agent-user> cat /var/lib/visum/visum.db   # -> Permission denied
-sudo -u <agent-user> ls /var/lib/visum             # -> Permission denied
+sudo -u <agent-user> cat /var/lib/visum/assistant.db    # -> Permission denied
+sudo -u <agent-user> cat /etc/visum/assistant.ini       # -> Permission denied
+sudo -u <agent-user> ls /var/lib/visum                  # -> Permission denied
 ```
 
 The full separate-user guide (backups, upgrades, revocation) is #681.

@@ -91,6 +91,16 @@ class TestService(unittest.TestCase):
         self.assertEqual(s["PrivateDevices"], ["true"])
         self.assertEqual(s["SystemCallArchitectures"], ["native"])
 
+    def test_chemins_visum(self):
+        """Visum reads no /etc or /var/lib path by itself: the unit must point
+        ASSISTANT_CONF, ASSISTANT_DB and ASSISTANT_PIECES at its directories."""
+        env = self.unite["Service"]["Environment"]
+        self.assertEqual(env, [
+            "ASSISTANT_CONF=/etc/visum/assistant.ini",
+            "ASSISTANT_DB=/var/lib/visum/assistant.db",
+            "ASSISTANT_PIECES=/var/lib/visum/pieces",
+        ])
+
     def test_familles_d_adresses(self):
         familles = self.unite["Service"]["RestrictAddressFamilies"]
         self.assertEqual(len(familles), 1)
