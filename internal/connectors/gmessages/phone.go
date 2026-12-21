@@ -92,8 +92,8 @@ func (p phoneReader) fallbackIdentifier(number, formatted, identifierType any) s
 		return ""
 	}
 	for _, candidate := range []string{cleanText(number), cleanText(formatted)} {
-		if c := cleanText(candidate); c != "" && c != unknownSenderMarker {
-			return c
+		if candidate != "" && candidate != unknownSenderMarker {
+			return candidate
 		}
 	}
 	return ""
