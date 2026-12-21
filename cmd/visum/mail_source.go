@@ -1,9 +1,9 @@
 // The native `mail search` and `mail thread` commands (ported from `cmd_chercher` and `cmd_fil` of
 // `assistant/services_mail.py`, issue #478): both read at the source connector, read-only. The
 // purely local failures (unknown message, a thread the base never knew) are answered first, as the
-// reference answers them before its connector; when the routed connector is one Go does not open
-// (m365) the whole line goes to Python before any read at the source, and a connector of
-// the Go registry without the asked ability is refused by name, like the reference's `capacite`.
+// reference answers them before its connector; when the routed connector is one Go does not open,
+// the whole line goes to Python before any read at the source, and a connector of the Go registry
+// without the asked ability is refused by name, like the reference's `capacite`.
 
 package main
 

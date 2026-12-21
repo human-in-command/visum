@@ -6,6 +6,7 @@ import (
 
 	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/connectors/imap"
+	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/connectors/smsgateway"
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -25,22 +26,21 @@ func testRegistry(t *testing.T, trial bool) *connectors.Registry {
 
 func TestConnectorRegistryNames(t *testing.T) {
 	registry := testRegistry(t, false)
-	want := []string{"demo", "gmail", "gmessages", "imap", smsgateway.Name, "whatsapp"}
+	want := []string{"demo", "gmail", "gmessages", "imap", m365.Name, smsgateway.Name, "whatsapp"}
 	if got := registry.Names(); !slices.Equal(got, want) {
 		t.Fatalf("ported connectors = %v, want %v", got, want)
-	}
-	if slices.Contains(registry.Names(), "m365") {
-		t.Fatal("m365 must stay handed to Python")
 	}
 }
 
 func TestTrialRegistryRefusesRealConnectors(t *testing.T) {
 	registry := testRegistry(t, true)
-	if _, err := registry.Open(imap.Name, connectors.Environment{}); err == nil {
-		t.Fatal("a trial registry must refuse imap")
-	}
-	if !slices.Contains(testRegistry(t, false).Names(), imap.Name) {
-		t.Fatal("a normal registry knows imap")
+	for _, name := range []string{imap.Name, m365.Name} {
+		if _, err := registry.Open(name, connectors.Environment{}); err == nil {
+			t.Fatalf("a trial registry must refuse %s", name)
+		}
+		if !slices.Contains(testRegistry(t, false).Names(), name) {
+			t.Fatalf("a normal registry knows %s", name)
+		}
 	}
 }
 
