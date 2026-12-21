@@ -58,30 +58,34 @@ func SealMail(mail MailContent) string {
 	return sealOf(strings.Join(lines, "\n"))
 }
 
+func mailBindingRefusal(code, reason string) Refusal {
+	return Refusal{Code: code, RuleFirst: true, Rule: preflightRule, Reason: reason}
+}
+
 // MailBindingRefusals refuses a mail that is not the confirmed one (`verifier_liaison`): another operation, another list
 // of recipients, another subject, another file; then the whole, by its seal.
 func MailBindingRefusals(confirmed *ConfirmedMail, mail MailContent, tr *Translator) []Refusal {
 	if confirmed == nil || confirmed.Operation == "" {
-		return []Refusal{preflightRefusal(CodePreflightNotMail, tr.M("mail.preflight_non_mail"))}
+		return []Refusal{mailBindingRefusal(CodePreflightNotMail, tr.M("mail.preflight_non_mail"))}
 	}
 	refusals := []Refusal{}
 	if confirmed.Operation != mail.Operation {
-		refusals = append(refusals, preflightRefusal(CodePreflightActionDifferent, tr.T("mail.operation_differente", //nolint:misspell // name shared with Python
+		refusals = append(refusals, mailBindingRefusal(CodePreflightActionDifferent, tr.T("mail.operation_differente", //nolint:misspell // name shared with Python
 			StringParam("attendu", confirmed.Operation), StringParam("recu", mail.Operation))))
 	}
 	if len(CompareMailRecipients(confirmed.Recipients, mail.Recipients)) > 0 {
-		refusals = append(refusals, preflightRefusal(CodePreflightRecipientsDifferent, tr.T("mail.destinataires_differents",
+		refusals = append(refusals, mailBindingRefusal(CodePreflightRecipientsDifferent, tr.T("mail.destinataires_differents",
 			StringParam("ecart", DescribeRecipientGap(confirmed.Recipients, mail.Recipients, tr)))))
 	}
 	if confirmed.Subject != mail.Subject {
-		refusals = append(refusals, preflightRefusal(CodePreflightSubjectDifferent, tr.T("mail.objet_different")))
+		refusals = append(refusals, mailBindingRefusal(CodePreflightSubjectDifferent, tr.T("mail.objet_different")))
 	}
 	if gaps := CompareSealedFiles(confirmed.Files, mail.Files, tr); len(gaps) > 0 {
-		refusals = append(refusals, preflightRefusal(CodePreflightAttachmentsDifferent, tr.T("mail.pieces_differentes", //nolint:misspell // name shared with Python
+		refusals = append(refusals, mailBindingRefusal(CodePreflightAttachmentsDifferent, tr.T("mail.pieces_differentes", //nolint:misspell // name shared with Python
 			StringParam("ecarts", strings.Join(gaps, tr.ListSeparator())))))
 	}
 	if len(refusals) == 0 && !sameSeal(confirmed.Seal, SealMail(mail)) {
-		refusals = append(refusals, preflightRefusal(CodePreflightMailDifferent, tr.T("mail.empreinte_differente"))) //nolint:misspell // name shared with Python
+		refusals = append(refusals, mailBindingRefusal(CodePreflightMailDifferent, tr.T("mail.empreinte_differente"))) //nolint:misspell // name shared with Python
 	}
 	return refusals
 }
