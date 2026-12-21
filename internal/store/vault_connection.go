@@ -105,7 +105,7 @@ func (d *DB) ConnectionState(ctx context.Context, provider, account, defaultCoun
 	case "sms_gateway":
 		return d.smsConnectionState(ctx, account, defaultCountryCode, checkURL, tr)
 	case "whatsapp", "gmessages":
-		return d.bridgeConnectionState(ctx, provider, account, checkURL, tr)
+		return d.bridgeConnectionState(ctx, provider, account, defaultCountryCode, checkURL, tr)
 	default:
 		return nil, fmt.Errorf("unsupported connector %q", provider)
 	}
@@ -253,7 +253,7 @@ func (d *DB) smsConnectionState(ctx context.Context, account, defaultCountryCode
 	return res, nil
 }
 
-func (d *DB) bridgeConnectionState(ctx context.Context, provider, account string,
+func (d *DB) bridgeConnectionState(ctx context.Context, provider, account, defaultCountryCode string,
 	checkURL func(string) error, tr *core.Translator) (*ConnectionStateResult, error) {
 	appRaw, err := NewVault(d, account).Read(ctx, provider, "app")
 	if err != nil {
@@ -287,7 +287,17 @@ func (d *DB) bridgeConnectionState(ctx context.Context, provider, account string
 	if !validateConnectionURL(res, checkURL, settings[urlKey]) {
 		return res, nil
 	}
+	send := strings.ToLower(strings.TrimSpace(settings["ENVOI"]))
+	if settings["ENVOI"] == "" {
+		send = "brouillon" //nolint:misspell // stored internal send mode, shared with Python
+	}
+	res.Scopes = []string{provider + ":read"}
+	if send == "direct" {
+		res.Scopes = append(res.Scopes, provider+":send")
+	}
 	res.Valid = true
 	res.Kind = "bridge_live"
+	res.Send = send
+	res.Phone, _ = core.TryNormalizePhoneNumber(settings[strings.ToUpper(provider)+"_PHONE"], nil, defaultCountryCode)
 	return res, nil
 }
