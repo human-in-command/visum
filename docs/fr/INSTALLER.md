@@ -47,6 +47,8 @@ Les binaires ne sont pas encore signés. Sous macOS, si Gatekeeper bloque le fic
 
 Essai avec des données inventées, sans compte : `visum demo`. Sans planificateur natif, `visum watch --interval 300` relève au premier plan sur tout système.
 
+Tout ce guide installe le mode **utilisateur unique** par défaut : un seul utilisateur système possède le binaire, la base et les jetons. Pour faire tourner Visum sous son propre utilisateur système, l'agent ne lui parlant que par un socket local, voir [Cloisonnement par utilisateur séparé (facultatif)](#cloisonnement-par-utilisateur-séparé-facultatif), à la fin de ce guide.
+
 Ces liens pointent toujours sur la release stable. Pour essayer une version de test (`-rc`) : téléchargez les binaires depuis les [Pre-releases GitHub](https://github.com/human-in-command/visum/releases) ou tirez `ghcr.io/human-in-command/visum:rc`.
 
 La langue par défaut est l'anglais (posez `VISUM_LANG=fr` ou `[general] langue = fr` pour le français). Le fuseau est par défaut celui du poste ; pour en imposer un autre : `[general] fuseau = Europe/Paris` (nom IANA) dans `assistant.ini`. La base des fuseaux est incluse dans le binaire.
@@ -345,6 +347,113 @@ Le travail et le personnel peuvent cohabiter dans le même `assistant.ini`, stri
 
 - **Google / Gmail & Google Agenda (brouillon d'abord par défaut)** : ajoutez un bloc `[compte.<slug>]` avec `provider = gmail` dans `assistant.ini` (isolé dans son propre `[espace.<slug>]`, par exemple `personal`), en **mode brouillon seul** par défaut (`envoi_mode = brouillon`) tant que vous n'activez pas explicitement l'envoi direct. Fils Gmail, pièces jointes, et lecture comme écriture de Google Agenda derrière le même pre-flight SHA-256. Guide OAuth complet : [CONNECTEUR_GMAIL.md](CONNECTEUR_GMAIL.md).
 - **IMAP / SMTP standard (Fastmail, Proton Bridge, iCloud, auto-hébergé — brouillon d'abord par défaut, pas encore testé sur une vraie boîte)** : *pas encore testé sur une vraie boîte* — ce connecteur n'a passé que des tests automatiques sur des serveurs simulés ; commencez en mode brouillon et vérifiez le résultat dans votre client mail. Ajoutez un bloc `[compte.<slug>]` avec `provider = imap` dans `assistant.ini` et rangez les identifiants dans la base avec `visum connection --settings --connector imap` (jamais dans un fichier). Intégré au binaire (bibliothèque standard Go seule), lecture seule de la boîte de réception, relecture MIME stricte et **mode brouillon seul** (`ENVOI=brouillon`) par défaut. Guide complet : [CONNECTEUR_IMAP.md](CONNECTEUR_IMAP.md).
+
+## Cloisonnement par utilisateur séparé (facultatif)
+
+Durcissement facultatif, quand l'agent tourne sous un **autre utilisateur système** que le propriétaire de la base et des jetons ([#338](https://github.com/human-in-command/visum/issues/338), [#681](https://github.com/human-in-command/visum/issues/681)). Un utilisateur système `visum` dédié possède tout ; l'agent ne parle à Visum que par un socket Unix local (`visum serve` / mode socket, [#679](https://github.com/human-in-command/visum/issues/679)) : aucun port réseau, et l'utilisateur de l'agent n'a jamais besoin de lire `assistant.db`, `assistant.ini` ni les jetons. Le reste de ce guide (points 3 à 6) va toujours : lance-le **en tant qu'utilisateur Visum** ; l'utilisateur de l'agent retrouve ensuite le résultat par le socket.
+
+Ce n'est pas un coffre non plus : tout ce que la CLI elle-même autorise par le socket reste autorisé, `setting set` compris, et un utilisateur root lit toujours la base. Voir `.github/SECURITY.md` (en anglais).
+
+**→ demander au titulaire** son accord avant : cela crée un utilisateur système, un groupe et un service système sur sa machine.
+
+### Linux (systemd)
+
+Les modèles durcis sont dans [deploy/linux-systemd-separate-user/](../../deploy/linux-systemd-separate-user/README.md) (en anglais) : un `visum.service` activé par socket qui lance `visum serve` sous l'utilisateur `visum` dans un bac à sable strict, avec `visum.socket` propriétaire de `/run/visum/visum.sock` (`0660`). Suis ce README pas à pas (comptes, répertoire d'exécution, unités) ; en bref :
+
+1. Crée l'utilisateur du service et le groupe des clients, et ajoute-y chaque utilisateur agent :
+   ```sh
+   sudo useradd --system --home-dir /var/lib/visum --create-home --shell /usr/sbin/nologin visum
+   sudo groupadd --system visum-clients
+   sudo usermod -aG visum-clients <utilisateur-agent>
+   ```
+2. L'état et la configuration n'appartiennent qu'à l'utilisateur Visum : `/var/lib/visum` et `/etc/visum` en `0700`, `assistant.db` et `assistant.ini` en `0600` (les unités et le README l'imposent). Le socket `/run/visum/visum.sock` est en `0660`, propriétaire `visum:visum-clients` ; son répertoire parent n'est **pas** accessible en écriture à son groupe — sinon `visum serve` refuse d'y créer le socket.
+3. Installe `visum.socket` et `visum.service` du README, puis `systemctl enable --now visum.socket`. Le démon démarre à la première connexion, et le serveur journalise une ligne d'audit par requête sur sa sortie d'erreur (`journalctl -u visum.service`) : `visum serve: uid N pid P: <objet> <verbe>`.
+
+Pointe l'agent sur le socket : `VISUM_SOCKET=/run/visum/visum.sock` (ou l'option globale `visum --socket /run/visum/visum.sock state`). Chaque appel est transmis entier et tourne sous l'utilisateur Visum ; le code de sortie revient tel quel.
+
+### macOS (LaunchDaemon)
+
+Visum n'a pas d'activation de socket par launchd : le démon crée son propre socket. Un LaunchDaemon lance `visum serve` sous l'utilisateur Visum :
+
+1. Crée l'utilisateur et le groupe des clients, et ajoute-y l'utilisateur agent :
+   ```sh
+   sudo sysadminctl -addUser visum -shell /usr/bin/false
+   sudo dseditgroup -o create -r "Clients Visum" visum-clients
+   sudo dseditgroup -o edit -a <utilisateur-agent> -t user visum-clients
+   ```
+2. Répertoires (le répertoire parent du socket doit appartenir à l'utilisateur Visum et n'être **pas** accessible en écriture à son groupe, sinon `visum serve` refuse de démarrer) :
+   ```sh
+   sudo mkdir -p /usr/local/var/visum
+   sudo chown visum:visum-clients /usr/local/var/visum
+   sudo chmod 0750 /usr/local/var/visum          # répertoire du socket : le groupe traverse, n'écrit pas
+   sudo -u visum mkdir -p /usr/local/var/visum/etat /usr/local/var/visum/etc
+   sudo -u visum chmod 0700 /usr/local/var/visum/etat /usr/local/var/visum/etc   # état et configuration : 0700
+   ```
+   La base et le fichier de configuration qu'ils contiennent sont en `0600` (défauts de Visum). Range `assistant.ini` en `/usr/local/var/visum/etc/assistant.ini`, propriétaire `visum`.
+3. `/Library/LaunchDaemons/local.visum.serve.plist` (ajuste le chemin du binaire ; `/usr/local/bin/visum` doit être lisible par l'utilisateur `visum`) :
+   ```xml
+   <?xml version="1.0" encoding="UTF-8"?>
+   <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+   <plist version="1.0">
+   <dict>
+       <key>Label</key><string>local.visum.serve</string>
+       <key>UserName</key><string>visum</string>
+       <key>ProgramArguments</key>
+       <array>
+           <string>/usr/local/bin/visum</string>
+           <string>serve</string>
+           <string>--socket</string>
+           <string>/usr/local/var/visum/visum.sock</string>
+       </array>
+       <key>EnvironmentVariables</key>
+       <dict>
+           <key>ASSISTANT_DB</key><string>/usr/local/var/visum/etat/assistant.db</string>
+           <key>ASSISTANT_CONF</key><string>/usr/local/var/visum/etc/assistant.ini</string>
+       </dict>
+       <key>RunAtLoad</key><true/>
+       <key>KeepAlive</key><true/>
+       <key>StandardErrorPath</key><string>/usr/local/var/visum/etat/serve.log</string>
+   </dict>
+   </plist>
+   ```
+   Vérifie-le (`plutil -lint`), puis charge-le :
+   ```sh
+   sudo plutil -lint /Library/LaunchDaemons/local.visum.serve.plist
+   sudo launchctl bootstrap system /Library/LaunchDaemons/local.visum.serve.plist
+   ```
+   Le socket est créé en `/usr/local/var/visum/visum.sock`, mode `0660`, groupe `visum-clients`. Une limite, dite clairement : sous macOS le serveur ne peut pas savoir qui l'appelle, il journalise `uid ?` là où Linux donne l'uid de l'appelant.
+
+Pointe l'agent sur le socket : `VISUM_SOCKET=/usr/local/var/visum/visum.sock`.
+
+**Windows** : le cloisonnement par utilisateur séparé n'existe pas (pas de mode socket Unix).
+
+### Liste de vérification
+
+Lance tout ceci en tant qu'**utilisateur agent** ; chaque ligne doit donner le résultat indiqué. `<sock>` est le chemin du socket ci-dessus, `<db>` celui de la base.
+
+```sh
+# La base, la configuration et leurs répertoires sont hors d'atteinte :
+cat <db>                      # -> Permission denied (Accès refusé)
+cat /etc/visum/assistant.ini  # Linux ; sous macOS : /usr/local/var/visum/etc/assistant.ini -> refusé
+
+# Le socket répond, et l'appel tourne avec les données de l'utilisateur Visum :
+VISUM_SOCKET=<sock> visum state        # -> sortie normale, code 0
+visum --socket <sock> state            # idem
+
+# Un appel servi ne peut pas passer en contrebande une option de fichier
+# (le serveur l'ouvrirait avec ses propres droits) :
+VISUM_SOCKET=<sock> visum --db /tmp/x.db state ; echo $?   # -> code 2 (socket_path_option)
+
+# Sans le serveur, plus rien ne marche :
+sudo systemctl stop visum.socket visum.service    # Linux ; macOS : sudo launchctl bootout system/local.visum.serve
+VISUM_SOCKET=<sock> visum state ; echo $?          # -> code 4 (socket_unavailable)
+```
+
+Redémarre ensuite (`systemctl start visum.socket` / `launchctl bootstrap …`) : l'appel suivant se reconnecte.
+
+### Composition avec les clés par client
+
+Les clés par client ([#360](https://github.com/human-in-command/visum/issues/360), [#672](https://github.com/human-in-command/visum/issues/672)/[#673](https://github.com/human-in-command/visum/issues/673)) ne sont **pas encore implémentées**. Une fois livrées, elles composeront avec le mode utilisateur séparé : aujourd'hui tous les membres du groupe client ont le même accès par le socket ; les clés par client distingueront les appelants pour accorder ou révoquer l'accès agent par agent. Rien à configurer maintenant — aucune option n'existe pour elles.
 
 ## Mettre à jour
 

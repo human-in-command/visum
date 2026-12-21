@@ -127,6 +127,14 @@ Le jeton se renouvelle seul ensuite ; s'il meurt, refaire `visum connection`.
 Ordre conseillé : installateur (dossiers protégés) → `assistant.ini` → `connection --settings` → `connection` → `state` (droits,
 protection) → activation de la planification.
 
+## Cloisonnement par utilisateur séparé (facultatif)
+
+Mode facultatif : Visum tourne sous un utilisateur système dédié et l'agent ne lui parle que par un socket Unix local (`visum serve`, aucun port réseau). Mise en place et vérification complètes : [docs/fr/INSTALLER.md](INSTALLER.md#cloisonnement-par-utilisateur-séparé-facultatif) ; modèles Linux durcis dans `deploy/linux-systemd-separate-user/` (en anglais).
+
+- **Linux** : activation de socket par systemd (`visum.socket` crée le socket en `0660`, `visum.service` lance le démon en bac à sable sous l'utilisateur `visum`). Le serveur journalise une ligne d'audit par requête, avec l'uid de l'appelant (`journalctl -u visum.service`).
+- **macOS** : pas d'activation de socket par launchd dans Visum — un LaunchDaemon lance `visum serve --socket CHEMIN` sous l'utilisateur `visum`, dans un répertoire à cet utilisateur, partagé avec le groupe des agents, non accessible en écriture au groupe. L'uid de l'appelant n'est **pas** journalisé sous macOS (`uid ?`).
+- **Windows** : indisponible (pas de mode socket Unix).
+
 ## Limites
 
 - **Recherche sémantique** : indisponible sur les Mac Intel (aucune version figée d'ONNX Runtime pour eux) ; la recherche par mots exacts reste.

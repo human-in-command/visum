@@ -4,7 +4,7 @@
 >
 > - **Protects against**: everyday mistakes (wrong recipient, unintended commitment, a thread that moved) and ordinary prompt injections, while the agent stays cooperative and calls Visum.
 > - **Does not protect against**: a fully hostile agent running with full access to your OS user account. It can bypass the CLI, read `assistant.db` and its tokens, or spoof what it shows you, since it is your interface.
-> - **Practical local hardening**: run the agent without root privileges, or inside a sandbox. Isolating Visum under a separate system account, still 100% local, is planned ([#338](https://github.com/human-in-command/visum/issues/338)).
+> - **Practical local hardening**: run the agent without root privileges, or inside a sandbox. Visum can also run under a separate system account, still 100% local (see "Separate-user isolation" below).
 >
 > What else is not done yet: [docs/reference/LIMITATIONS.md](../docs/reference/LIMITATIONS.md).
 
@@ -62,7 +62,7 @@ Every outbound write (chat message, reaction, email draft/send, calendar change)
 - **Kill switch**: `visum auto suspend` immediately halts all automated sends.
 - **`--dry-run` writes nothing, but may read**: to give a faithful answer it can still read from the connector (chat members, whether the thread moved, attachments of the original mail), and with `[approval] verify = bridge` the owner's approval through the bridge; the approval is checked but not recorded. Use the `demo` database to try commands with no account at all.
 
-**Sealed persons** (`person seal`, owner's approval required) stops storing, showing and sending. Its `--purge --apply` option deletes the stored messages from the live database, with limits: earlier backups still hold them, including the one taken by `--apply`; the provider keeps its own copy; downloaded attachment files are not tracked and stay on disk ([#700](https://github.com/human-in-command/visum/issues/700)); quotes of a sealed person inside other people's messages stay, being those people's text; derived text (proposals, log, notes, wake-up details, pre-flights) is tracked by [#695](https://github.com/human-in-command/visum/issues/695). Overwriting of freed database space is requested, but nothing is guaranteed at the filesystem or disk level.
+**Sealed persons** (`person seal`, owner's approval required) stops storing, showing and sending. Its `--purge --apply` option deletes the stored messages from the live database, with limits: earlier backups still hold them, including the one taken by `--apply`; the provider keeps its own copy; downloaded attachment files are deleted too since they are recorded at download ([#700](https://github.com/human-in-command/visum/issues/700)): only files downloaded before that tracking landed stay on disk untracked; quotes of a sealed person inside other people's messages stay, being those people's text; derived text (proposals, log, notes, wake-up details, pre-flights) is tracked by [#695](https://github.com/human-in-command/visum/issues/695). Overwriting of freed database space is requested, but nothing is guaranteed at the filesystem or disk level.
 
 ### 4. Secrets, File Permissions & Attachment Guards
 
@@ -75,6 +75,12 @@ Every outbound write (chat message, reaction, email draft/send, calendar change)
   - Windows: user-SID-only ACLs with inheritance removed (`icacls`), applied by `deploy/windows/installer.ps1`. The `.exe` does not set ACLs by itself: keep its folders under your own profile, or run the installer.
 - **Attachment exfiltration guard**: `--attach` refuses to attach any file located under secret or state directories (`~/.config`, `~/.ssh`, `~/.gnupg`, `~/.local/state/assistant`, `~/.local/state/m365*`, or their Windows equivalents).
 - **Read commands** do not change your messages, people, mandates or decisions; a few of them record that they were run (e.g. `wakeup show` marks the wake-up as acknowledged), as documented in `docs/reference/REFERENCE.md`.
+
+### Separate-user isolation (optional, Linux and macOS)
+
+Opt-in mode ([#338](https://github.com/human-in-command/visum/issues/338)): Visum runs under a dedicated `visum` OS user behind a local Unix socket (`visum serve`, no network port), and the agent user's calls are forwarded through it. It closes one specific gap: the OS user running the agent **cannot read `assistant.db` or the tokens directly** — no open on the files, no copy, no `--db` (file options are refused in a served call, exit `2`). On Linux the server logs the peer uid of every request for audit.
+
+It does **not** protect against anything the CLI itself allows through the socket: a client in the socket's group can run every command, including `setting set` and writes under the usual pre-flight rules, and see whatever those commands return. It also does nothing against root, or an agent already running as the Visum user. Setup and verification checklist: [docs/guides/INSTALL.md](../docs/guides/INSTALL.md#separate-user-isolation-optional).
 
 ### 5. Privacy & Release Hygiene
 
