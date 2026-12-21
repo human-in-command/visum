@@ -189,6 +189,10 @@ func isAuthConnectorFailure(err error) bool {
 	return errors.As(err, &ce) && ce.Code == core.CodeAuthRequired
 }
 
+func isSourceUnavailableAppError(err *core.AppError) bool {
+	return err.Code == "compte_inconnu" || err.Code == core.CodeExternal || err.Code == core.CodeUnsupportedCapability
+}
+
 func rereadOpenFailureText(err error) string {
 	var ce *core.ConnectorError
 	if errors.As(err, &ce) {
@@ -196,7 +200,7 @@ func rereadOpenFailureText(err error) string {
 	}
 	var ae *core.AppError
 	if errors.As(err, &ae) {
-		if ae.Code == "compte_inconnu" || ae.Code == core.CodeExternal {
+		if isSourceUnavailableAppError(ae) {
 			return core.RereadFailureDetail(ae.Reason)
 		}
 		return "ErreurUsage"

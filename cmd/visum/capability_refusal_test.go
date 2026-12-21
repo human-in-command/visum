@@ -91,3 +91,22 @@ func TestStubAndAgendaRefusalsUseUnsupportedCapability(t *testing.T) {
 		t.Fatalf("capabilityMissingError reason = %q", got)
 	}
 }
+
+func TestSourceUnavailableAppErrorAndRereadFailureText(t *testing.T) {
+	for _, code := range []string{"compte_inconnu", core.CodeExternal, core.CodeUnsupportedCapability} { //nolint:misspell // internal error code
+		err := &core.AppError{Code: code, Reason: "connector “m365” does not support mail search"}
+		if !isSourceUnavailableAppError(err) {
+			t.Errorf("isSourceUnavailableAppError(%q) = false, want true", code)
+		}
+		if got := rereadOpenFailureText(err); got != err.Reason {
+			t.Errorf("rereadOpenFailureText(%q) = %q, want %q", code, got, err.Reason)
+		}
+	}
+	usageErr := &core.AppError{Code: core.CodeConfigInvalid, Reason: "bad config"}
+	if isSourceUnavailableAppError(usageErr) {
+		t.Error("isSourceUnavailableAppError(config_invalid) = true, want false")
+	}
+	if got := rereadOpenFailureText(usageErr); got != "ErreurUsage" {
+		t.Errorf("rereadOpenFailureText(config_invalid) = %q, want ErreurUsage", got)
+	}
+}
