@@ -6,7 +6,7 @@
 - Local zero-LLM voice/style-consistency check compares each draft's structure against your own sent messages before it reaches you, to keep your usual voice (a marked signature stays the default).
 - Answers three everyday questions: "What do I have left?" (`visum brief --today`), "Where are we with this client?" (`visum brief --about NAME`), "Get me ready for the meeting" (`visum brief --meeting ID`).
 - Wakes the agent when a message matters, by the rules the owner has set.
-- Works with Microsoft 365, Google / Gmail & Calendar, standard IMAP / SMTP (draft-first by default), and, through optional self-hosted bridges, SMS (Android SMS Gateway), WhatsApp (GOWA) and Google Messages (a bridge built on mautrix-gmessages), and with any CLI-capable agent: Claude Code, Codex, Gemini, Cursor, GitHub Copilot, and local models (Ollama, vLLM).
+- Works with Microsoft 365, Google / Gmail & Calendar, standard IMAP / SMTP (draft-first by default), and, through optional self-hosted bridges, SMS (Android SMS Gateway), WhatsApp (GOWA) and Google Messages (a bridge built on mautrix-gmessages), and with any CLI-capable agent: Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe, and local models (Ollama, vLLM).
 - Runs locally on Linux, macOS and Windows as a single static binary (or a Docker image), with nothing else to install. Free software, GNU AGPL-3.0. Version 1.0: see the known limitations.
 - To try it without an account: `visum demo`.
 

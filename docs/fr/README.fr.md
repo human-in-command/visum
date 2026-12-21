@@ -13,7 +13,7 @@
 
 <p align="center">
   <strong>Mémoire relationnelle SQLite locale</strong> et <strong>garde d'envoi vérifiée en code (<code>exit 3</code>)</strong> pour mails, Teams et agenda — zéro IA embarquée, zéro token consommé par Visum, zéro SaaS mail tiers stockant votre boîte.<br>
-  Fonctionne avec Claude Code, Codex, Gemini, Cursor, GitHub Copilot et les modèles locaux (Ollama, vLLM) ; les limites vivent dans la plateforme configurable, pas dans des prompts alourdis.
+  Fonctionne avec Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe et les modèles locaux (Ollama, vLLM) ; les limites vivent dans la plateforme configurable, pas dans des prompts alourdis.
 </p>
 
 <p align="center">
