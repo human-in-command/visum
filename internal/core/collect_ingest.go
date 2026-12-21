@@ -121,7 +121,7 @@ func ResolveIncomingFollow(rules []FollowRule, in IncomingFollowInput) FollowRes
 	class := StoredSourceClass(in.SourceClass)
 	defaultLevel := DefaultFollowLevel(FollowFeatures{
 		Known:             in.Known,
-		Automated:         IsAutomatedSender(in.AuthorName, in.AuthorMail),
+		Automated:         containsString(AutomatedPersonNatures, in.AuthorNature), // visum#687: declared nature only
 		AuthorNature:      in.AuthorNature,
 		SourceClass:       class,
 		OwnerRole:         ownerRole,

@@ -196,20 +196,6 @@ func IsOwnerMessage(m TriageMessage) bool {
 	return m.FromOwner
 }
 
-var automatedSenderPattern = regexp.MustCompile(`(?i)(no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|microsoftexchange[0-9a-f]{32}@|\bnews@)`)
-
-// IsAutomatedSender reports whether a name or address shows a technical sender (noreply, mailer daemon).
-func IsAutomatedSender(name, mail string) bool {
-	parts := []string{}
-	if name != "" {
-		parts = append(parts, name)
-	}
-	if mail != "" {
-		parts = append(parts, mail)
-	}
-	return automatedSenderPattern.MatchString(strings.Join(parts, " "))
-}
-
 // meetingAnswerKinds maps a meeting-answer kind to the subject prefixes that name it (English and
 // French, as the mail client writes them).
 var meetingAnswerKinds = map[string][]string{ //nolint:misspell // French subject words, shared with Python
@@ -348,8 +334,7 @@ func expectedState(m TriageMessage, ctx TriageContext) ProcessingState {
 	switch {
 	case ctx.ChannelType == "agenda" && m.Status == "nouveau": //nolint:misspell // stored status value, shared with Python
 		return fallback(StateToHandle, "meeting_change", "")
-	case m.AuthorNature == "machine" || m.AuthorNature == "liste" ||
-		IsAutomatedSender(m.AuthorName, m.AuthorMail):
+	case containsString(AutomatedPersonNatures, m.AuthorNature): // visum#687: declared nature only, never the address
 		return fallback(StateInformational, "automated_sender", "")
 	case !known && ctx.SourceClass == "other":
 		return fallback(StateInformational, "promotion", "")

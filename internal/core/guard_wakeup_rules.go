@@ -190,9 +190,10 @@ type IncomingMessage struct {
 }
 
 // IncomingMessageWakes says whether a message of someone else wakes the agent (`message_entrant_concerne`): in a
-// one-to-one chat, in a mail addressed directly to the owner, or in a followed group; never from a machine.
+// one-to-one chat, in a mail addressed directly to the owner, or in a followed group; never from an
+// automated person (visum#687: the declared nature alone decides, never the name or address).
 func IncomingMessageWakes(m IncomingMessage) bool {
-	if m.Sender != senderOther || m.AuthorNature == natureMachine || IsAutomatedSender(m.AuthorName, m.AuthorMail) {
+	if m.Sender != senderOther || containsString(AutomatedPersonNatures, m.AuthorNature) {
 		return false
 	}
 	switch m.ChannelType {

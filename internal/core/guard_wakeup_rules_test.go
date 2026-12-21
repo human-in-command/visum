@@ -169,20 +169,24 @@ func TestIncomingMessageWakes(t *testing.T) {
 		{"the agent", chat(func(m *IncomingMessage) { m.Sender = notesAuthorAssistant }), false},
 		{"no sender", chat(func(m *IncomingMessage) { m.Sender = "" }), false},
 		{"a machine", chat(func(m *IncomingMessage) { m.AuthorNature = natureMachine }), false},
-		{"an automated address", chat(func(m *IncomingMessage) { m.AuthorMail = "no-reply@example.com" }), false},
+		{"a declared list", chat(func(m *IncomingMessage) { m.AuthorNature = "liste" }), false}, //nolint:misspell // stored nature, shared with Python
+		// visum#687: declared nature, not the address
+		{"a technical-looking address is a person", chat(func(m *IncomingMessage) { m.AuthorMail = "no-reply@example.com" }), true}, // visum#687
 		{"mail to the owner", mail(nil), true},
 		{"mail, focused", mail(func(m *IncomingMessage) { m.Classification = "focused" }), true},
 		{"mail, other", mail(func(m *IncomingMessage) { m.Classification = "other" }), false},
 		{"mail, in copy", mail(func(m *IncomingMessage) { m.Recipients[0].Role = "cc" }), false},
 		{"mail to a list", mail(func(m *IncomingMessage) { m.Recipients[0].Mail = "list@example.com" }), false},
-		{"mail of a robot", mail(func(m *IncomingMessage) { m.AuthorMail = "postmaster@example.com" }), false},
+		{"mail of a declared list", mail(func(m *IncomingMessage) { m.AuthorNature = "liste" }), false}, //nolint:misspell // stored nature, shared with Python
+		// visum#687: declared nature, not the address
 		{"mail of a machine", mail(func(m *IncomingMessage) { m.AuthorNature = natureMachine }), false},
 		{"silent group", group(false, nil), false},
 		{"followed group", group(true, nil), true},
 		{"followed team", group(true, func(m *IncomingMessage) { m.ChannelType = ChannelTypeTeam }), true},
 		{"silent team", group(false, func(m *IncomingMessage) { m.ChannelType = ChannelTypeTeam }), false},
 		{"followed group, a machine", group(true, func(m *IncomingMessage) { m.AuthorNature = natureMachine }), false},
-		{"followed group, a robot", group(true, func(m *IncomingMessage) { m.AuthorMail = "no-reply@example.com" }), false},
+		{"followed group, a declared list", group(true, func(m *IncomingMessage) { m.AuthorNature = "liste" }), false}, //nolint:misspell // stored nature, shared with Python
+		// visum#687: declared nature, not the address
 		{"notes", group(true, func(m *IncomingMessage) { m.ChannelType = ChannelNotes }), false},
 		{"calendar", group(true, func(m *IncomingMessage) { m.ChannelType = ChannelAgenda }), false},
 	} {
