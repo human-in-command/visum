@@ -9,7 +9,15 @@ Cette page dit franchement ce qu’il ne fait pas, ou pas encore. Ce qui est pr�
 - **Un garde-fou, pas un coffre-fort.** Visum arrête les erreurs du quotidien et les injections de consignes ordinaires, tant que l’agent continue de l’appeler. Il ne tient pas face à un agent hostile qui a tous les droits sur votre compte utilisateur : un tel agent peut contourner la commande ou lire la base. Voir [.github/SECURITY.md](../../.github/SECURITY.md) (en anglais).
 - **Votre accord est déclaré par défaut.** Avec `[approval] verify = none`, l’agent indique où et quand vous avez dit oui, et Visum l’enregistre sans le vérifier. Activez `verify = notes` ou `verify = bridge` pour que votre « oui » soit contrôlé sur un message écrit par vous.
 - **Visum tourne sous votre propre compte.** Il n’a pas encore d’utilisateur système à part : qui peut lire vos fichiers peut lire `assistant.db` et ses jetons ([#338](https://github.com/human-in-command/visum/issues/338)).
-- **Une purge n'efface pas toutes les copies.** `person seal --purge --apply` ne nettoie que la base en service. Les sauvegardes antérieures gardent les données, y compris celle que `--apply` prend ; votre fournisseur garde sa propre copie ; les fichiers de pièces jointes téléchargés restent sur le disque ([#700](https://github.com/human-in-command/visum/issues/700)) ; une personne scellée citée dans le message d'un autre y reste, c'est le texte de cet autre ; le texte dérivé (propositions, journal, notes, détails des réveils, pré-vols) n'est pas encore purgé ([#695](https://github.com/human-in-command/visum/issues/695)).
+- **Une purge n'efface pas toutes les traces.** Le texte dérivé (propositions, pré-vols, journal, notes, styles, détails des réveils, dossiers scellés seuls) est masqué en lecture dès qu'une personne est scellée et supprimé par `person seal --purge --apply` ([#695](https://github.com/human-in-command/visum/issues/695)), avec ces limites qui demeurent :
+  - Les sauvegardes antérieures (y compris celle que `--apply` prend) et votre fournisseur gardent leurs copies.
+  - Les fichiers de pièces jointes enregistrés sont supprimés par `--apply` ; seuls ceux téléchargés avant la migration 46 restent non suivis sur le disque ([#700](https://github.com/human-in-command/visum/issues/700)).
+  - Les citations d'une personne scellée dans les messages d'autres personnes restent, car c'est le texte de ces personnes.
+  - Le texte écrit par le titulaire reste visible : règles permanentes, mandats et règles de mode (dont les titres et cibles peuvent nommer la personne), et notes de style sur d'autres personnes qui la mentionnent par son nom ; tout envoi vers une personne scellée reste refusé.
+  - Un dossier partagé avec d'autres personnes reste visible, avec son titre et ses états ; seul un dossier qui n'existe que pour des personnes scellées est masqué et purgé.
+  - Les statistiques de propositions groupées par canal ou personne (`candidates`, suggestions de mandat) ne masquent un groupe que lorsque son canal ou sa personne est scellé.
+  - Les lignes d'envoi sont conservées (détachées, sans texte) pour les compteurs d'audit.
+  - Après `--apply`, relancez le comptage à sec jusqu'à ce qu'il affiche zéro : une conversation peut devenir scellée une fois supprimés les mails qui étaient seuls à nommer ses autres participants.
 
 ## Mode automatique
 
