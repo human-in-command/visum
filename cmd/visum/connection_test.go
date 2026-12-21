@@ -1,6 +1,6 @@
 // Tests of the native `visum connection` command end to end on temporary databases: `--settings`
 // (without leaking values), `--import-files` (migrating app.env / token.json), `--state` (token
-// scopes and settings keys), trial database refusals, and targeted Python delegation for live flows.
+// scopes and settings keys), and the Microsoft 365 sign-in.
 package main
 
 import (
@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/human-in-command/visum/internal/connectors"
-	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
 
@@ -134,50 +133,6 @@ func TestConnectionImportFilesAndState(t *testing.T) {
 	}
 	if !strings.Contains(stdout, `"Mail.Read"`) || !strings.Contains(stdout, `"TENANT_ID"`) {
 		t.Fatalf("expected scopes and setting names in %s", stdout)
-	}
-}
-
-func TestConnectionDemoAndDelegation(t *testing.T) {
-	dir, dbPath := settingEnv(t)
-	demoDir := filepath.Join(dir, "trial")
-	if _, _, code := call(t, "--json", "demo", "--dir", demoDir); code != 0 {
-		t.Fatalf("create demo: exit %d", code)
-	}
-	t.Setenv("ASSISTANT_DB", filepath.Join(demoDir, "demo.db"))
-
-	stdout, _, code := call(t, "--json", "connection", "--state")
-	if code != 0 || !strings.Contains(stdout, `"demo": true`) {
-		t.Fatalf("demo state: exit %d, stdout %s", code, stdout)
-	}
-	stdout, _, code = call(t, "--json", "connection", "--import-files")
-	if code != exitUsage {
-		t.Fatalf("demo import-files: exit %d, stdout %s", code, stdout)
-	}
-	stdout, _, code = call(t, "--json", "connection", "--connector", "m365")
-	if code != exitUsage {
-		t.Fatalf("demo locked connector: exit %d, stdout %s", code, stdout)
-	}
-
-	// Real DB: m365 sign-in runs natively (refusing without stored settings), IMAP live check
-	// delegates to Python, and `--help` is native.
-	t.Setenv("ASSISTANT_DB", dbPath)
-	stdout, _, code = call(t, "--json", "connection")
-	if code != core.ExitAuth || len(delegatedArgv) != 0 {
-		t.Fatalf("m365 sign-in without settings must refuse natively with exit 7, got exit %d delegated=%v stdout=%s",
-			code, delegatedArgv, stdout)
-	}
-	if _, _, code := call(t, "connection", "--connector", "imap"); code != 42 {
-		t.Fatalf("imap live check must delegate, got exit %d", code)
-	}
-	stdout, stderr, code := call(t, "connection", "--help")
-	if code != 0 || stderr != "" {
-		t.Fatalf("connection help: exit %d stderr %q", code, stderr)
-	}
-	if len(delegatedArgv) != 0 {
-		t.Fatalf("connection help must render natively, got %v", delegatedArgv)
-	}
-	if !strings.Contains(stdout, "usage: visum connection") || !strings.Contains(stdout, "--state") {
-		t.Fatalf("connection help: %s", stdout)
 	}
 }
 

@@ -2,8 +2,8 @@
 // and `assistant/coffre.py`): manages `--settings` (reading KEY=VALUE lines on stdin without echo),
 // `--import-files` (migrating legacy `token.json` / `app.env` files into the SQLite vault), and
 // `--state` (offline token scopes, validity, expiry, and stored setting key names). Gmail (loopback
-// PKCE, issue #576) and Microsoft 365 (device code, issue #557) sign in natively; the live
-// bridge/IMAP checks continue to delegate to Python until each adapter is ported.
+// PKCE, issue #576) and Microsoft 365 (device code, issue #557) sign in natively; IMAP, the SMS
+// gateway, WhatsApp and Google Messages are checked live by their adapter (issue #611).
 package main
 
 import (
@@ -204,8 +204,8 @@ func connectionVaultWrite(ctx context.Context, native nativeRead, v *leafValues,
 	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
 }
 
-// connectionInspectOrDelegate handles `--state` natively for offline connectors and delegates live
-// OAuth/network flows to Python.
+// connectionInspectOrDelegate answers `connection` natively for every built-in connector; only an external
+// (dotted) connector is delegated to Python.
 func connectionInspectOrDelegate(ctx context.Context, native nativeRead, v *leafValues, internal string,
 	target core.ConnectionTarget, isTrial, wantJSON bool, stdout, stderr io.Writer) int {
 	tr := native.rt.tr
@@ -228,15 +228,23 @@ func connectionInspectOrDelegate(ctx context.Context, native nativeRead, v *leaf
 		}
 		return handToPython(native, v, stdout, stderr)
 	}
-	if provider != "demo" && !v.flag("etat") { //nolint:misspell // internal dest name, shared with Python
+	stateOnly := v.flag("etat") //nolint:misspell // internal dest name, shared with Python
+	if !stateOnly {
 		switch provider {
 		case gmail.Name:
 			return connectionGmailSignIn(ctx, native, v, internal, target, wantJSON, stdout, stderr)
 		case m365.Name:
 			return connectionM365SignIn(ctx, native, v, internal, target, wantJSON, stdout, stderr)
-		default:
-			return handToPython(native, v, stdout, stderr)
 		}
+	}
+	// The takeover of the legacy credential files runs before the settings are read, as at the reference's startup.
+	var warnings []string
+	if !isTrial {
+		imported, ierr := autoImportDefaultDB(ctx, native)
+		if ierr != nil {
+			return failUsage(native, internal, ierr.Error(), wantJSON, stdout, stderr)
+		}
+		warnings = imported
 	}
 	vaultAccount := core.VaultAccountSlug(target.Account)
 	checkURL := func(raw string) error {
@@ -248,17 +256,14 @@ func connectionInspectOrDelegate(ctx context.Context, native nativeRead, v *leaf
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	if res.Kind == "bridge_live" {
-		return handToPython(native, v, stdout, stderr)
+	if res.Kind == "bridge_live" || (!stateOnly && res.Valid && provider != "demo") {
+		return connectionProbe(ctx, native, internal, target, res, stateOnly, warnings, wantJSON, stdout, stderr)
 	}
-	var warnings []string
-	if !isTrial {
-		warnings, err = autoImportDefaultDB(ctx, native)
-		if err != nil {
-			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
-		}
+	data := renderConnectionState(res)
+	if !stateOnly && data.Kind == core.ValueObject {
+		data.Object.Delete("reglages") //nolint:misspell // the reference adds the setting names with `--state` only
 	}
-	return succeed(native, internal, renderConnectionState(res), warnings, wantJSON, stdout, stderr)
+	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
 }
 
 // gmailSignInConnector is the loopback PKCE sign-in the Gmail adapter answers with.
@@ -400,50 +405,50 @@ func renderConnectionState(res *store.ConnectionStateResult) core.Value {
 		obj.Set("reglages", stringListValue(res.Settings)) //nolint:misspell // internal key, translated at the boundary
 		return core.ObjectValue(obj)
 	case "imap":
-		rights := core.NewOrderedObject(
-			fld("valide", core.BoolValue(res.Valid)),
-			fld("expire_le", core.NullValue()),
-			fld("scopes", stringListValue(res.Scopes)),
-			fld("erreur", nullableTextValue(res.Err)),
-		)
-		if res.Valid {
-			rights.Set("compte", core.StringValue(res.Account))
-			rights.Set("envoi", core.StringValue(res.Send))
-		}
 		return objectOf(
 			fld("connecte", core.BoolValue(res.Connected)),
-			fld("droits", core.ObjectValue(rights)),
+			fld("droits", core.ObjectValue(settingsConnectionRights(res))),
 			fld("stockage", nullableTextValue(nonEmptyPtr(res.StoredIn))), //nolint:misspell // internal key, translated at the boundary
 			fld("reglages", stringListValue(res.Settings)),                //nolint:misspell // internal key, translated at the boundary
 		)
 	case "sms_gateway":
-		rights := core.NewOrderedObject(
-			fld("valide", core.BoolValue(res.Valid)),
-			fld("expire_le", core.NullValue()),
-			fld("scopes", stringListValue(res.Scopes)),
-			fld("erreur", nullableTextValue(res.Err)),
-		)
-		if res.Valid {
-			rights.Set("envoi", core.StringValue(res.Send))
-			rights.Set("telephone", nullableTextValue(nonEmptyPtr(res.Phone)))
-		}
 		return objectOf(
 			fld("connecte", core.BoolValue(res.Connected)),
-			fld("droits", core.ObjectValue(rights)),
+			fld("droits", core.ObjectValue(settingsConnectionRights(res))),
 			fld("reglages", stringListValue(res.Settings)), //nolint:misspell // internal key, translated at the boundary
 		)
 	default:
-		rights := objectOf(
-			fld("valide", core.BoolValue(false)),
-			fld("expire_le", core.NullValue()),
-			fld("scopes", core.ListValue(nil)),
-			fld("erreur", nullableTextValue(res.Err)),
-		)
 		return objectOf(
 			fld("connecte", core.BoolValue(false)),
-			fld("droits", rights),
+			fld("droits", core.ObjectValue(settingsConnectionRights(res))),
 			fld("erreur", nullableTextValue(res.Err)),
 			fld("reglages", stringListValue(res.Settings)), //nolint:misspell // internal key, translated at the boundary
 		)
 	}
+}
+
+// settingsConnectionRights is the `droits` object of the connectors configured by settings alone (IMAP, SMS gateway,
+// WhatsApp, Google Messages): no expiry, and the account, send mode or number once the settings are valid.
+func settingsConnectionRights(res *store.ConnectionStateResult) core.OrderedObject {
+	rights := core.NewOrderedObject(
+		fld("valide", core.BoolValue(res.Valid)),
+		fld("expire_le", core.NullValue()),
+		fld("scopes", stringListValue(res.Scopes)),
+		fld("erreur", nullableTextValue(res.Err)),
+	)
+	if !res.Valid {
+		return rights
+	}
+	switch res.Provider {
+	case "imap":
+		rights.Set("compte", core.StringValue(res.Account))
+		rights.Set("envoi", core.StringValue(res.Send))
+	case "sms_gateway":
+		rights.Set("envoi", core.StringValue(res.Send))
+		rights.Set("telephone", nullableTextValue(nonEmptyPtr(res.Phone)))
+	default:
+		rights.Set("compte", nullableTextValue(nonEmptyPtr(res.Phone)))
+		rights.Set("envoi", core.StringValue(res.Send))
+	}
+	return rights
 }
