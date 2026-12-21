@@ -34,7 +34,7 @@ var (
 	_ core.ConnectorReactionNames = (*Connector)(nil)
 )
 
-// NormalizeReaction gives the emoji of a name Graph used to know, or an emoji as it is.
+// NormalizeReaction gives the emoji of a known reaction name (the names Microsoft 365 uses), or an emoji as it is.
 func (c *Connector) NormalizeReaction(text string) (string, error) {
 	text = strings.TrimSpace(text)
 	refuse := func(key string, params ...core.Param) (string, error) {
@@ -73,8 +73,8 @@ func hexCode(r rune) string {
 	return strings.Repeat("0", max(0, 4-len(code))) + code
 }
 
-// certain converts a NormalizeReaction error into a ConnectorError, mirroring
-// the m365 handler.
+// certain is a failure that came before anything could leave: a NormalizeReaction refusal or a certain error,
+// mirroring the m365 handler. Its status is dropped when it would tell the contrary.
 func certain(err error) *core.ConnectorError {
 	var failure *core.ConnectorError
 	if errors.As(err, &failure) {
