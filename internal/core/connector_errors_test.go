@@ -113,7 +113,7 @@ func TestCapabilityMissingError(t *testing.T) {
 			connector:  "whatsapp",
 			ability:    "valider_reaction",
 			tr:         fr,
-			wantReason: "le connecteur « whatsapp » ne sait pas faire : réactions",
+			wantReason: "le connecteur « whatsapp » ne sait pas faire : les réactions",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
