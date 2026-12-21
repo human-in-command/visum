@@ -1,8 +1,9 @@
 // The real send of the native `send`, once every guardrail let it through (ported from the second half of
 // `cmd_envoyer` in `assistant/services_envoi.py`): the authorization of the pre-flight, the reservation, the one
 // external write, then the release of the reservation after a failure that proves nothing left, or the uncertain line
-// of the write journal after any other. Go writes natively in a trial database, whose writes are all refused; the
-// sends of the other connectors stay Python's, handed over before anything is reserved.
+// of the write journal after any other. A write that went out is completed by write_send_complete.go. A connector
+// without a write port, and an automatic send whose report goes over the bridge right after it, are handed to Python
+// before anything is reserved.
 
 //nolint:misspell // the internal keys and stored values are French, byte for byte
 package main
@@ -20,9 +21,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// errSendWithoutFailure says a write of a trial database came back without its refusal: the reservation is kept.
-var errSendWithoutFailure = errors.New("send: the trial connector answered a write it never makes")
-
 // sendDelivery is what the write of one send names: the approval it rests on, its journal line, and its reservation.
 type sendDelivery struct {
 	approvalID *int64
@@ -34,7 +32,15 @@ type sendDelivery struct {
 
 // deliver reserves the send, writes it once, and settles the reservation by the outcome of the write.
 func (r *sendRun) deliver(ctx context.Context, c *sendCheck) int {
-	if r.source.Provider != demo.Name {
+	writer := r.writer()
+	if writer == nil {
+		return r.python()
+	}
+	report, handOver, err := r.planReport(ctx, c)
+	if err != nil {
+		return r.failUsage(err.Error())
+	}
+	if handOver {
 		return r.python()
 	}
 	tr := r.native.rt.tr
@@ -50,22 +56,32 @@ func (r *sendRun) deliver(ctx context.Context, c *sendCheck) int {
 	if d.reserved, err = r.native.db.ReserveSend(ctx, r.reservation(c, d.approvalID)); err != nil {
 		return r.fail(err)
 	}
-	receipt, err := r.write(ctx, demo.NewWrites(tr), authorization, c)
+	receipt, err := r.write(ctx, writer, authorization, c)
 	if err == nil {
 		err = core.SendHTTPFailure(r.connectorLabel(), receipt.Status, tr)
 	}
-	if err == nil {
-		return r.fail(errSendWithoutFailure)
+	if err != nil {
+		return r.writeFailed(ctx, c, d, err)
 	}
-	return r.writeFailed(ctx, c, d, err)
+	return r.complete(ctx, c, d, receipt, report)
+}
+
+// writer is the write port of the send: the refusals of a trial database, or the connector's own; nil when the
+// connector writes nothing natively.
+func (r *sendRun) writer() core.ConnectorWrite {
+	if r.source.Provider == demo.Name {
+		return demo.NewWrites(r.native.rt.tr)
+	}
+	writer, _ := r.connector.(core.ConnectorWrite)
+	return writer
 }
 
 // authorize issues the authorization of the one write from the pre-flight presented (`autorisation_envoi`).
 func (r *sendRun) authorize(c *sendCheck) (core.WriteAuthorization, error) {
 	write := core.AuthorizedWrite{Subject: r.source.Provider, Action: core.PreflightActionMessage,
 		TargetRef: cmdRowString(r.target.Channel, "ref_externe")}
-	if r.source.Account != nil && r.source.Account.Slug != "" {
-		write.Subject = r.source.Account.Slug
+	if r.account != nil && r.account.Slug != "" {
+		write.Subject = r.account.Slug
 	}
 	if c.target == core.TargetMail {
 		write.Action, write.TargetRef = core.PreflightActionMail, core.WriteOwnerMailRef
@@ -93,6 +109,8 @@ func (r *sendRun) approvalTrace(ctx context.Context, c *sendCheck) (*int64, stri
 		}
 		if found {
 			label = core.ApprovalLabel(record.Row(), r.native.rt.tr)
+		} else {
+			id = nil // no approval row behind the id: the send names none, as `parole_trace` is then empty
 		}
 	}
 	var mandateID int64

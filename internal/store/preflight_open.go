@@ -524,15 +524,23 @@ func (d *DB) deferredWarnings(ctx context.Context, deferred []core.DeferredQuali
 func (d *DB) previousDeferredUses(ctx context.Context, personID *int64, identifier string) (int64, error) {
 	var count int64
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, "SELECT COUNT(DISTINCT envoi_id) AS n FROM qualification_differee "+
-			"WHERE type='personne' AND envoi_id IS NOT NULL AND (personne_id=? OR lower(identifiant)=lower(?))",
-			nullInt64Ptr(personID), identifier)
-		if err == nil && row != nil {
-			count = mustInt(row, "n")
-		}
+		var err error
+		count, err = previousDeferredUsesOnConn(ctx, c, personID, identifier)
 		return err
 	})
 	return count, err
+}
+
+// previousDeferredUsesOnConn is `usages_precedents_contact`: how many sends already went out to this contact with its
+// qualification put off.
+func previousDeferredUsesOnConn(ctx context.Context, c *sql.Conn, personID *int64, identifier string) (int64, error) {
+	row, err := oneRow(ctx, c, "SELECT COUNT(DISTINCT envoi_id) AS n FROM qualification_differee "+
+		"WHERE type='personne' AND envoi_id IS NOT NULL AND (personne_id=? OR lower(identifiant)=lower(?))",
+		nullInt64Ptr(personID), identifier)
+	if err != nil || row == nil {
+		return 0, err
+	}
+	return mustInt(row, "n"), nil
 }
 
 // TracePreflightRules records the `rule_shown` rows for a `preflight open` (`services_brief.tracer` +

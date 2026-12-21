@@ -1,4 +1,4 @@
-"""Parity scenarios of #473: native Go `send` on the trial database, its guardrails (PR 1) and its reservation (PR 2a).
+"""Parity scenarios of #473: native Go `send` on the trial database, its guardrails (PR 1) and its reservation (PR 2).
 
 Channel 2 is the one-to-one chat of Daniel (connector `demo`); message 42 is his and proposal 1 answers it. The command
 line and the lookups are refused first; then every guardrail is gathered and either reported by --dry-run or refused,
@@ -41,6 +41,19 @@ _SEND_RESERVED_SEED = (
 _SEND_DELIVERED_SEED = (
     "INSERT INTO envoi (proposition_id, message_id, canal_id, ref_message, mode, marque, taille, http, le, simule, type) "
     "VALUES (1, 42, 2, 'demo-sent-1', 'valide', 'marquee', 44, 201, '2026-10-01T00:00:00Z', 0, 'message')",
+)
+# An automatic mandate on Daniel's chat for the topic of message 42, and a pre-flight opened on that topic and confirmed
+# on "Hi Daniel": the send by message is automatic, so it creates its proposal at the reservation. The topic of message
+# 42 is made explicit: one the demo set without a source engages no matrix line (`contexte_mode`), and the mode would
+# fall back to a proposal. `--no-bridge` keeps the report of the send native (it would go over the bridge right after
+# the send otherwise, which is Python's).
+_SEND_AUTO_SEED = ("UPDATE message SET sujet_source='explicite' WHERE id=42",)
+_SEND_AUTO_READY = (
+    ("--json", "mandate", "set", "--title", "Daniel status replies", "--send", "auto", "--channel", "2", "--topic",
+     "brightwater-dashboard", "--approval", "OK in the notes chat"),
+    ("--json", "preflight", "open", "--channel", "2", "--action", "message", "--commitment", "no", "--recipient",
+     "Daniel Okafor", "--topic", "brightwater-dashboard"),
+    ("--json", "preflight", "confirm", "PF-1", "--text", "Hi Daniel"),
 )
 SCENARIOS = (
     _write("send-message-missing-demo", ("send", "--message", "99999", "--text", "Hi"), "demo", 5,
@@ -89,4 +102,9 @@ SCENARIOS = (
     _write("send-reserved-delivered-demo", _SEND_PROPOSAL, "demo", 3,
            "native Go (#473): a proposal already sent is refused at the reservation", setup=_SEND_READY,
            seed=_SEND_DELIVERED_SEED),
+    _write("send-message-auto-released-demo",
+           ("send", "--message", "42", "--text", "Hi Daniel", "--preflight", "PF-1", "--no-bridge"), "demo", 4,
+           "native Go (#473): an automatic send by message creates its proposal at the reservation; the demo connector "
+           "refuses the write and the release drops that proposal with the send row", setup=_SEND_AUTO_READY,
+           seed=_SEND_AUTO_SEED),
 )

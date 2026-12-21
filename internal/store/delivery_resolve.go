@@ -111,7 +111,7 @@ func (d *DB) confirmDeliverySent(ctx context.Context, c *sql.Conn, send map[stri
 		sentAt = in.Now
 	}
 	return d.closeSendBurst(ctx, c, burstOfSend{channelID: *channelID, targetID: *messageID, sendID: in.ID,
-		proposalID: proposalID, sentAt: sentAt}, in)
+		proposalID: proposalID, sentAt: sentAt}, in.By, in.Now)
 }
 
 // freeDeliveryNotSent cancels the pre-flight the reservation consumed (a new send needs a new one, calendar writes
@@ -136,8 +136,9 @@ type burstOfSend struct {
 }
 
 // closeSendBurst is `clore_rafale_envoi`: the messages still proposed that the completed send covers get the status
-// sent, with the coded reason naming the send. The target message itself was marked by the caller.
-func (d *DB) closeSendBurst(ctx context.Context, c *sql.Conn, send burstOfSend, in DeliveryResolution) ([]int64, error) {
+// sent, with the coded reason naming the send. The target message itself was marked by the caller. by and now are
+// whom and when the status lines name.
+func (d *DB) closeSendBurst(ctx context.Context, c *sql.Conn, send burstOfSend, by, now string) ([]int64, error) {
 	proposalRows, err := rowMap(ctx, c, "SELECT id, message_id, canal_id, etat, cree_le FROM proposition WHERE canal_id=?",
 		send.channelID)
 	if err != nil {
@@ -176,8 +177,8 @@ func (d *DB) closeSendBurst(ctx context.Context, c *sql.Conn, send burstOfSend, 
 		return nil, err
 	}
 	for _, id := range ids {
-		if err := d.AddStateOnConn(ctx, c, "message_statut", id, "envoye", in.By, core.BurstSendReason(send.sendID),
-			0, in.Now); err != nil {
+		if err := d.AddStateOnConn(ctx, c, "message_statut", id, "envoye", by, core.BurstSendReason(send.sendID),
+			0, now); err != nil {
 			return nil, err
 		}
 	}

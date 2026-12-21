@@ -1,11 +1,10 @@
 // The native `send` (ported from `cmd_envoyer` of `assistant/services_envoi.py`), its first half: the checks of the
 // command line, what the send answers, the source that answers for its conversation, then every guardrail and the
-// answer of `--dry-run`. Go answers where it can write: the connectors routed by the channel outside a trial database
-// and the demo connector inside one. A first message (`--person`, or a proposal without an original message), inline
-// images, a switch of mark backed by an approval, a mail with a mark asked, and any other connector are Python's whole.
-// A real send that every guardrail lets through is delivered by write_send_deliver.go in a trial database, and handed
-// to Python on any other connector: Go has written nothing by then but the expiry of the due mandates, which Python
-// redoes.
+// answer of `--dry-run`. Go answers where it can write: the chat connectors routed by the channel, Microsoft 365 and
+// the mail connectors when they are the active connector, and the demo connector of a trial database. A first message
+// (`--person`, or a proposal without an original message), inline images, a switch of mark backed by an approval, a
+// mail with a mark asked, and any other connector are Python's whole. A real send that every guardrail lets through is
+// delivered by write_send_deliver.go.
 
 //nolint:misspell // the internal command and dest names of the registry are French, byte for byte
 package main
@@ -17,17 +16,24 @@ import (
 	"slices"
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
+	"github.com/human-in-command/visum/internal/connectors/gmail"
 	"github.com/human-in-command/visum/internal/connectors/gmessages"
+	"github.com/human-in-command/visum/internal/connectors/imap"
+	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/connectors/smsgateway"
 	"github.com/human-in-command/visum/internal/connectors/whatsapp"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// sendConnectors are the systems whose sends Go answers: the chat connectors routed by the channel, and the demo
-// connector of a trial database. It is proper to `send`, so that a mail connector routed for reading and pre-flights
-// stays Python's here.
+// sendConnectors are the systems whose sends Go answers through the account of the channel: the chat connectors
+// routed by the channel (`ENVOI_PAR_CANAL`), and the demo connector of a trial database.
 var sendConnectors = []string{gmessages.Name, smsgateway.Name, whatsapp.Name, demo.Name}
+
+// sendThroughActive are the systems whose sends go through the active connector, without an account
+// (`connecteur_du_canal` without `ENVOI_PAR_CANAL`): Go answers only when the channel is of the active system, as
+// Python refuses any other (`canal_non_gere`). The mail connectors answer only for a mail conversation.
+var sendThroughActive = []string{m365.Name, gmail.Name, imap.Name}
 
 // sendMarks are the marks `--mark` accepts, as stored.
 var sendMarks = []string{core.MarkMarquee, "ninja"}
@@ -70,7 +76,9 @@ type sendRun struct {
 	target    store.SendTarget
 	text      string
 	source    messageSource
-	connector core.ConnectorRead
+	connector core.ConnectorRead    // the connector that sends, and reads the members (`connecteur_du_canal`)
+	reader    core.ConnectorRead    // the connector that reads the conversation again, at the channel's account
+	account   *core.Compte          // the account the send goes through, nil for the active connector's own
 	declared  *store.PreflightFacts // the pre-flight given, nil when none was given or found
 	verify    string
 	simulated bool
@@ -192,13 +200,20 @@ func (r *sendRun) chooseSource(ctx context.Context) (int, bool) {
 		return r.failUsage(err.Error()), true
 	}
 	channelType := cmdRowString(r.target.Channel, "type")
-	if !source.Native || !slices.Contains(sendConnectors, source.Provider) || core.SendTargetKind(channelType, false) == "" ||
+	if !r.sendable(source, channelType) || core.SendTargetKind(channelType, false) == "" ||
 		(channelType == core.ChannelMail && r.v.has("marque")) {
 		return r.python(), true
 	}
 	r.source = source
-	if r.connector, err = openMessageConnector(r.native, source); err != nil {
+	if r.reader, err = openMessageConnector(r.native, source); err != nil {
 		return r.python(), true
+	}
+	r.connector, r.account = r.reader, source.Account
+	if slices.Contains(sendThroughActive, source.Provider) {
+		if r.connector, err = openNamedConnector(r.native, source.Provider, nil); err != nil {
+			return r.python(), true
+		}
+		r.account = nil
 	}
 	if r.verify, err = core.ApprovalVerifyMode(r.native.conf.Opt("approval", "verify"), r.native.rt.tr); err != nil {
 		return r.fail(err), true
@@ -224,6 +239,21 @@ func (r *sendRun) chooseSource(ctx context.Context) (int, bool) {
 	}
 	r.declared = &facts
 	return 0, false
+}
+
+// sendable says whether Go sends through this source: a chat connector routed by the channel, or the active connector
+// when it is the system of the channel (Microsoft 365, or a mail connector for a mail conversation).
+func (r *sendRun) sendable(source messageSource, channelType string) bool {
+	if !slices.Contains(sendThroughActive, source.Provider) {
+		return source.Native && slices.Contains(sendConnectors, source.Provider)
+	}
+	if source.Provider != activeSystemOf(r.native.conf) {
+		return false
+	}
+	if source.Provider == m365.Name {
+		return source.Native
+	}
+	return source.MailNative && channelType == core.ChannelMail
 }
 
 // intField reads a nullable integer column of a row, nil when it is NULL or absent.

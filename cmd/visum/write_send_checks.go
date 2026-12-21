@@ -236,12 +236,7 @@ func (r *sendRun) preflightRefusals(c *sendCheck) []core.Refusal {
 	if c.target == core.TargetMail {
 		action = core.PreflightActionMail
 	}
-	recipients := []int64{}
-	for _, who := range c.facts.Interlocutors {
-		if who.PersonID != nil {
-			recipients = append(recipients, *who.PersonID)
-		}
-	}
+	recipients := interlocutorIDs(c)
 	messageID := cmdMustInt(r.target.Message, "id")
 	memberSeal := core.SealMembers(c.seen)
 	use := core.PreflightUse{Action: action, ChannelID: cmdMustInt(r.target.Channel, "id"), MessageID: &messageID,
@@ -274,17 +269,29 @@ func sealedForSend(f store.PreflightFacts, memberSeal string) core.SealedPreflig
 	return sealed
 }
 
+// interlocutorIDs are the people the send goes to that have a record (`inter_ids`).
+func interlocutorIDs(c *sendCheck) []int64 {
+	ids := []int64{}
+	for _, who := range c.facts.Interlocutors {
+		if who.PersonID != nil {
+			ids = append(ids, *who.PersonID)
+		}
+	}
+	return ids
+}
+
 // summary is the answer of the dry run (`resume`).
 func (r *sendRun) summary(c *sendCheck) core.Value {
-	channel := cmdRowString(r.target.Channel, "titre")
-	if channel == "" {
-		channel = cmdRowString(r.target.Channel, "ref_externe")
-	}
+	return core.SendSummaryValue(r.summaryOf(c), r.native.rt.tr)
+}
+
+// summaryOf is what the dry run reports, which a real send completes.
+func (r *sendRun) summaryOf(c *sendCheck) core.SendSummary {
 	s := core.SendSummary{Mode: c.mode, DefaultMark: c.defaultMark, AutoWay: c.autoWay, Simulated: r.simulated,
-		TargetKind: c.target, MarkedText: c.markedText, HTML: c.html, Refusals: c.refusals, Channel: channel,
+		TargetKind: c.target, MarkedText: c.markedText, HTML: c.html, Refusals: c.refusals, Channel: r.channelName(),
 		Preflight: r.v.text("preflight")}
 	if c.moved != nil {
 		s.Moved = c.moved.report
 	}
-	return core.SendSummaryValue(s, r.native.rt.tr)
+	return s
 }
