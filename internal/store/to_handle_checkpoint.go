@@ -464,16 +464,19 @@ func proposedMandates(ctx context.Context, c *sql.Conn) ([]ProposedMandate, erro
 	return out, nil
 }
 
+// autoReportsSQL reads the unreported automatic sends of the checkpoint, sealed send records hidden (#695). Pure SQL text.
+func autoReportsSQL() string {
+	return "SELECT e.id, e.le, e.mandat_id, e.message_id, e.marque, e.simule, e.http, e.canal_id, c.titre AS canal, " +
+		"m.titre AS mandat, m.supervision AS supervision FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id " +
+		"LEFT JOIN mandat m ON m.id=e.mandat_id LEFT JOIN proposition pr ON pr.id=e.proposition_id " +
+		"WHERE e.mode='auto' AND e.simule=0 AND e.type='message' AND COALESCE(c.type,'')<>'notes' AND " +
+		unsealedSendCondition("e") + " AND NOT EXISTS (SELECT 1 FROM lien l WHERE l.objet_table='envoi' AND l.objet_id=e.id AND l.type='compte_rendu') ORDER BY e.id"
+}
+
 // autoReports is `comptes_rendus_envois_auto`.
 func autoReports(ctx context.Context, c *sql.Conn, loc *time.Location,
 	scope *core.SpaceScope) ([]AutoReportEntry, error) {
-	rows, err := rowMap(ctx, c,
-		"SELECT e.id, e.le, e.mandat_id, e.message_id, e.marque, e.simule, e.http, e.canal_id, "+
-			"c.titre AS canal, m.titre AS mandat, m.supervision AS supervision "+
-			"FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id LEFT JOIN mandat m ON m.id=e.mandat_id "+
-			"LEFT JOIN proposition pr ON pr.id=e.proposition_id "+
-			"WHERE e.mode='auto' AND e.simule=0 AND e.type='message' AND COALESCE(c.type,'')<>'notes' AND NOT EXISTS "+
-			"(SELECT 1 FROM lien l WHERE l.objet_table='envoi' AND l.objet_id=e.id AND l.type='compte_rendu') ORDER BY e.id")
+	rows, err := rowMap(ctx, c, autoReportsSQL())
 	if err != nil {
 		return nil, err
 	}

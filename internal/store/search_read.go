@@ -208,7 +208,8 @@ func (d *DB) SearchEmbeddingRows(ctx context.Context, model string, tables []str
 	for _, table := range tables {
 		args = append(args, table)
 	}
-	query := "SELECT objet_table, objet_id, %s AS rang, vecteur FROM %s WHERE modele=? AND objet_table IN (%s)"
+	query := "SELECT objet_table, objet_id, %s AS rang, vecteur FROM %s WHERE modele=? AND objet_table IN (%s)" +
+		searchEmbeddingSealedExclusionSQL(tables)
 	out := []core.VectorRow{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		for _, spec := range []struct{ rang, table string }{
@@ -248,6 +249,37 @@ func (d *DB) SearchEmbeddingRows(ctx context.Context, model string, tables []str
 	return out, nil
 }
 
+// searchEmbeddingSealedExclusionSQL is the condition appended to the embedding reads of a search so the
+// stored vectors of sealed messages and of sealed notes, log entries, proposals and sealed-only cases never
+// enter the ranking (#695): without it, sealed message vectors would crowd the semantic candidate cap. An
+// asked type that never carries sealed text (person, topic, rule, event) adds no branch. Pure SQL text.
+func searchEmbeddingSealedExclusionSQL(tables []string) string {
+	branches := []string{}
+	for _, table := range tables {
+		switch table {
+		case "message":
+			branches = append(branches, "(objet_table='message' AND objet_id IN "+
+				"(SELECT id FROM message sdm WHERE "+sealedMessageCondition("sdm")+"))")
+		case "note":
+			branches = append(branches, "(objet_table='note' AND objet_id IN "+
+				"(SELECT id FROM note sdn WHERE "+sealedNoteCondition("sdn")+"))")
+		case "journal":
+			branches = append(branches, "(objet_table='journal' AND objet_id IN "+
+				"(SELECT id FROM journal sdj WHERE "+sealedJournalCondition("sdj")+"))")
+		case "proposition":
+			branches = append(branches, "(objet_table='proposition' AND objet_id IN "+
+				"(SELECT id FROM proposition sdp WHERE "+sealedProposalCondition("sdp")+"))")
+		case "dossier":
+			branches = append(branches, "(objet_table='dossier' AND objet_id IN "+
+				"(SELECT id FROM dossier sdd WHERE "+sealedCaseCondition("sdd")+"))")
+		}
+	}
+	if len(branches) == 0 {
+		return ""
+	}
+	return " AND NOT (" + strings.Join(branches, " OR ") + ")"
+}
+
 // searchIDSet reads a one-column id query into a set.
 func searchIDSet(ctx context.Context, c *sql.Conn, query string, args ...any) (map[int64]bool, error) {
 	rows, err := rowMap(ctx, c, query, args...)
@@ -285,6 +317,7 @@ func (d *DB) searchFilterSets(ctx context.Context, c *sql.Conn, types []string, 
 					"OR m.canal_id IN (SELECT canal_id FROM canal_membre WHERE personne_id=?))")
 			params = append(params, *personID, *personID, *personID)
 		}
+		conditions = append(conditions, unsealedMessageCondition("m"))
 		set, err := searchIDSet(ctx, c,
 			"SELECT m.id FROM message m WHERE "+strings.Join(conditions, " AND "), params...)
 		if err != nil {
@@ -294,14 +327,7 @@ func (d *DB) searchFilterSets(ctx context.Context, c *sql.Conn, types []string, 
 	}
 	if personID != nil {
 		pid := *personID
-		queries := map[string]string{
-			"personne": "SELECT id FROM personne WHERE id=?",
-			"note": "SELECT n.id FROM note n WHERE (n.objet_table='personne' AND n.objet_id=?) OR " +
-				"(n.objet_table='piece' AND n.objet_id IN (SELECT p.id FROM piece p JOIN message m ON m.id=p.message_id WHERE m.auteur_personne_id=?))",
-			"rule":    "SELECT rule_id FROM rule_target WHERE personne_id=?",
-			"dossier": "SELECT dossier_id FROM dossier_personne WHERE personne_id=?",
-			"sujet":   "SELECT sujet_id FROM personne_sujet WHERE personne_id=? AND valide_au IS NULL",
-		}
+		queries := searchFilterPersonQueries()
 		for table, query := range queries {
 			if !inTypes(table) {
 				continue
@@ -339,6 +365,9 @@ func (d *DB) searchFilterSets(ctx context.Context, c *sql.Conn, types []string, 
 			conditions = append(conditions, "("+dated.who+")")
 			params = append(params, *personID, *personID)
 		}
+		if sealed := searchDatedFilterSealedCondition(dated.table); sealed != "" {
+			conditions = append(conditions, sealed)
+		}
 		set, err := searchIDSet(ctx, c,
 			"SELECT id FROM "+dated.table+" WHERE "+strings.Join(conditions, " AND "), params...)
 		if err != nil {
@@ -358,6 +387,35 @@ func (d *DB) searchFilterSets(ctx context.Context, c *sql.Conn, types []string, 
 		ok[table] = map[int64]bool{}
 	}
 	return ok, nil
+}
+
+// searchFilterPersonQueries is the per-table id query of the person filter of `searchFilterSets`
+// (`_ensemble_filtre`): the notes and cases the filter admits hide sealed ones (#695) — a note on a sealed
+// person, sealed conversation, sealed-only case or missing/sealed message or attachment stays out of the
+// set, and so does a sealed-only case. The `note` query takes its person parameter twice. Pure SQL text.
+func searchFilterPersonQueries() map[string]string {
+	return map[string]string{
+		"personne": "SELECT id FROM personne WHERE id=?",
+		"note": "SELECT n.id FROM note n WHERE ((n.objet_table='personne' AND n.objet_id=?) OR " +
+			"(n.objet_table='piece' AND n.objet_id IN (SELECT p.id FROM piece p JOIN message m " +
+			"ON m.id=p.message_id WHERE m.auteur_personne_id=?))) AND " + unsealedNoteCondition("n"),
+		"rule": "SELECT rule_id FROM rule_target WHERE personne_id=?",
+		"dossier": "SELECT dp.dossier_id FROM dossier_personne dp JOIN dossier d ON d.id=dp.dossier_id " +
+			"WHERE dp.personne_id=? AND " + unsealedCaseCondition("d"),
+		"sujet": "SELECT sujet_id FROM personne_sujet WHERE personne_id=? AND valide_au IS NULL",
+	}
+}
+
+// searchDatedFilterSealedCondition is the sealed hiding of a dated filter table of `searchFilterSets`
+// (#695), "" for a table that never hides. Pure SQL text.
+func searchDatedFilterSealedCondition(table string) string {
+	switch table {
+	case "journal":
+		return unsealedJournalCondition("journal")
+	case "proposition":
+		return unsealedProposalCondition("proposition")
+	}
+	return ""
 }
 
 // SearchAutomatedIDs is what a machine sent (`ids_automates` and `ids_personnes_automates`): the message
@@ -382,7 +440,7 @@ func (d *DB) SearchAutomatedIDs(ctx context.Context) (map[int64]bool, map[int64]
 		}
 		rows, qerr := rowMap(ctx, c,
 			"SELECT m.id, m.auteur_nom, m.auteur_mail, m.auteur_personne_id, m.source_class, m.de_titulaire, pe.nature "+
-				"FROM message m LEFT JOIN personne pe ON pe.id=m.auteur_personne_id")
+				"FROM message m LEFT JOIN personne pe ON pe.id=m.auteur_personne_id WHERE "+unsealedMessageCondition("m"))
 		if qerr != nil {
 			return qerr
 		}

@@ -104,6 +104,12 @@ func briefAuthorLabel(row map[string]any, tr *core.Translator) string {
 	return author
 }
 
+// briefPersonCasesSQL is the open cases of one person of the meeting view, sealed-only cases hidden (#695). Pure SQL text.
+func briefPersonCasesSQL() string {
+	return "SELECT d.id, d.titre FROM dossier d JOIN dossier_personne x ON x.dossier_id=d.id WHERE x.personne_id=? " +
+		"AND d.etat IN ('ouvert','attente_titulaire','attente_tiers') AND " + unsealedCaseCondition("d") + " ORDER BY d.id DESC LIMIT ?" //nolint:misspell // stored case states, shared with Python
+}
+
 // briefMessageLineOf renders one message for the brief (`_message`) with the default word cap.
 func briefMessageLineOf(ctx context.Context, c *sql.Conn, row map[string]any, channelType string, loc *time.Location, tr *core.Translator) (BriefMessageLine, error) {
 	return briefMessageLine(ctx, c, row, channelType, 0, nil, loc, tr)
@@ -192,7 +198,7 @@ func briefMeetingPeople(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, a
 		if err != nil {
 			return nil, nil, err
 		}
-		caseRows, err := rowMap(ctx, c, "SELECT d.id, d.titre FROM dossier d JOIN dossier_personne x ON x.dossier_id=d.id WHERE x.personne_id=? AND d.etat IN ('ouvert','attente_titulaire','attente_tiers') ORDER BY d.id DESC LIMIT ?", personID, core.ViewShortList) //nolint:misspell // stored case states, shared with Python
+		caseRows, err := rowMap(ctx, c, "SELECT d.id, d.titre FROM dossier d JOIN dossier_personne x ON x.dossier_id=d.id WHERE x.personne_id=? AND d.etat IN ('ouvert','attente_titulaire','attente_tiers') AND "+unsealedCaseCondition("d")+" ORDER BY d.id DESC LIMIT ?", personID, core.ViewShortList) //nolint:misspell // stored case states, shared with Python
 		if err != nil {
 			return nil, nil, err
 		}
@@ -546,7 +552,7 @@ func briefPointLineOf(ctx context.Context, c *sql.Conn, entry ToHandleConversati
 		}
 		line.OwnerLastWord = &word
 	}
-	propRow, err := oneRow(ctx, c, "SELECT id FROM proposition WHERE canal_id=? AND etat='ouverte' AND action='propose' ORDER BY id DESC LIMIT 1", *entry.Conversation)
+	propRow, err := oneRow(ctx, c, "SELECT id FROM proposition WHERE canal_id=? AND etat='ouverte' AND action='propose' AND "+unsealedProposalCondition("proposition")+" ORDER BY id DESC LIMIT 1", *entry.Conversation)
 	if err != nil {
 		return line, err
 	}
@@ -562,7 +568,7 @@ func briefPointLineOf(ctx context.Context, c *sql.Conn, entry ToHandleConversati
 		if historyRow == nil {
 			continue
 		}
-		journalRow, err := oneRow(ctx, c, "SELECT titre FROM journal WHERE id=?", rowString(historyRow, "apres"))
+		journalRow, err := oneRow(ctx, c, "SELECT titre FROM journal WHERE id=? AND "+unsealedJournalCondition("journal"), rowString(historyRow, "apres"))
 		if err != nil {
 			return line, err
 		}
@@ -574,7 +580,7 @@ func briefPointLineOf(ctx context.Context, c *sql.Conn, entry ToHandleConversati
 	for i, id := range entry.IDs {
 		args[i] = id
 	}
-	ticketRow, err := oneRow(ctx, c, "SELECT ticket FROM journal WHERE ticket IS NOT NULL AND message_id IN ("+placeHolders(len(entry.IDs))+") ORDER BY id DESC LIMIT 1", args...)
+	ticketRow, err := oneRow(ctx, c, "SELECT ticket FROM journal WHERE ticket IS NOT NULL AND message_id IN ("+placeHolders(len(entry.IDs))+") AND "+unsealedJournalCondition("journal")+" ORDER BY id DESC LIMIT 1", args...)
 	if err != nil {
 		return line, err
 	}

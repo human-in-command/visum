@@ -45,8 +45,7 @@ func (d *DB) loadSearchFicheDocuments(ctx context.Context, c *sql.Conn, types []
 				add(core.TopicDocument(rowIntValue(row, "id"), rowTextValue(row, "libelle"), rowTextValue(row, "mots_cles")))
 			}
 		case "dossier":
-			rows, err := rowMap(ctx, c,
-				"SELECT d.id, d.titre, s.libelle AS sujet_libelle FROM dossier d LEFT JOIN sujet s ON s.id=d.sujet_id ORDER BY d.id")
+			rows, err := rowMap(ctx, c, searchFicheCaseSQL())
 			if err != nil {
 				return nil, err
 			}
@@ -64,9 +63,7 @@ func (d *DB) loadSearchFicheDocuments(ctx context.Context, c *sql.Conn, types []
 				add(core.RuleDocument(rowIntValue(row, "id"), rowTextValue(row, "texte")))
 			}
 		case "note":
-			rows, err := rowMap(ctx, c,
-				"SELECT n.id, n.texte, p.nom AS piece FROM note n LEFT JOIN piece p ON "+
-					"n.objet_table='piece' AND p.id=n.objet_id WHERE n.valide_au IS NULL ORDER BY n.id")
+			rows, err := rowMap(ctx, c, searchFicheNoteSQL())
 			if err != nil {
 				return nil, err
 			}
@@ -74,7 +71,7 @@ func (d *DB) loadSearchFicheDocuments(ctx context.Context, c *sql.Conn, types []
 				add(core.NoteDocument(rowIntValue(row, "id"), rowTextValue(row, "piece"), rowTextValue(row, "texte")))
 			}
 		case "journal":
-			rows, err := rowMap(ctx, c, "SELECT id, titre, texte FROM journal ORDER BY id")
+			rows, err := rowMap(ctx, c, searchFicheJournalSQL())
 			if err != nil {
 				return nil, err
 			}
@@ -103,14 +100,30 @@ func (d *DB) loadSearchFicheDocuments(ctx context.Context, c *sql.Conn, types []
 	return docs, nil
 }
 
+// searchFicheCaseSQL is the case documents of a search, sealed-only cases hidden (#695): their titles exist
+// solely for sealed persons. Pure SQL text.
+func searchFicheCaseSQL() string {
+	return "SELECT d.id, d.titre, s.libelle AS sujet_libelle FROM dossier d LEFT JOIN sujet s ON s.id=d.sujet_id " +
+		"WHERE " + unsealedCaseCondition("d") + " ORDER BY d.id"
+}
+
+// searchFicheNoteSQL is the note documents of a search, notes on sealed persons, sealed conversations,
+// sealed-only cases or missing/sealed messages or attachments hidden (#695), dangling notes included.
+// Pure SQL text.
+func searchFicheNoteSQL() string {
+	return "SELECT n.id, n.texte, p.nom AS piece FROM note n LEFT JOIN piece p ON n.objet_table='piece' AND p.id=n.objet_id " +
+		"WHERE n.valide_au IS NULL AND " + unsealedNoteCondition("n") + " ORDER BY n.id"
+}
+
+// searchFicheJournalSQL is the log documents of a search, sealed log entries hidden (#695). Pure SQL text.
+func searchFicheJournalSQL() string {
+	return "SELECT id, titre, texte FROM journal WHERE " + unsealedJournalCondition("journal") + " ORDER BY id"
+}
+
 // loadSearchProposalDocuments is the proposal documents the reference indexes: the latest version of each
 // text, except the ones already collected as messages (their message is searched instead).
 func (d *DB) loadSearchProposalDocuments(ctx context.Context, c *sql.Conn, admitted searchDocAdmitter) (map[core.SearchKey]core.IndexedDocument, error) {
-	rows, err := rowMap(ctx, c,
-		"SELECT id, destinataires, texte, message_id, canal_id, etat='envoyee' AS envoyee, "+
-			"EXISTS (SELECT 1 FROM envoi e JOIN message m ON m.ref_message=e.ref_message AND m.canal_id=e.canal_id "+
-			"WHERE e.proposition_id=p.id AND e.simule=0) AS collectee "+
-			"FROM proposition p WHERE texte IS NOT NULL AND action<>'rien' ORDER BY id")
+	rows, err := rowMap(ctx, c, searchProposalVersionsSQL())
 	if err != nil {
 		return nil, err
 	}
@@ -145,6 +158,15 @@ func (d *DB) loadSearchProposalDocuments(ctx context.Context, c *sql.Conn, admit
 	return out, nil
 }
 
+// searchProposalVersionsSQL is the proposal versions a search indexes, proposals of sealed conversations or
+// sealed messages hidden (#695). Pure SQL text.
+func searchProposalVersionsSQL() string {
+	return "SELECT id, destinataires, texte, message_id, canal_id, etat='envoyee' AS envoyee, " +
+		"EXISTS (SELECT 1 FROM envoi e JOIN message m ON m.ref_message=e.ref_message AND m.canal_id=e.canal_id " +
+		"WHERE e.proposition_id=p.id AND e.simule=0) AS collectee " +
+		"FROM proposition p WHERE texte IS NOT NULL AND action<>'rien' AND " + unsealedProposalCondition("p") + " ORDER BY id"
+}
+
 // loadSearchPersonDocuments builds the person documents from their rows, as the reference aggregates them:
 // index facts, current notes, topics with their role, relations in both directions, aliases, groups and
 // open cases.
@@ -160,8 +182,7 @@ func (d *DB) loadSearchPersonDocuments(ctx context.Context, c *sql.Conn, admitte
 		}
 	}
 	notes := map[int64][]string{}
-	noteRows, err := rowMap(ctx, c,
-		"SELECT objet_id, texte FROM note WHERE objet_table='personne' AND valide_au IS NULL ORDER BY id")
+	noteRows, err := rowMap(ctx, c, searchPersonNoteSQL())
 	if err != nil {
 		return err
 	}
@@ -240,9 +261,7 @@ func (d *DB) loadSearchPersonDocuments(ctx context.Context, c *sql.Conn, admitte
 		}
 	}
 	cases := map[int64][]string{}
-	caseRows, err := rowMap(ctx, c,
-		"SELECT dp.personne_id, d.titre FROM dossier_personne dp JOIN dossier d ON d.id=dp.dossier_id "+
-			"WHERE d.etat NOT IN ('clos','abandonne') ORDER BY dp.personne_id, d.id")
+	caseRows, err := rowMap(ctx, c, searchPersonCaseSQL())
 	if err != nil {
 		return err
 	}
@@ -283,6 +302,20 @@ func (d *DB) loadSearchPersonDocuments(ctx context.Context, c *sql.Conn, admitte
 		}
 	}
 	return nil
+}
+
+// searchPersonNoteSQL is the current notes of the person documents, notes on sealed persons hidden (#695).
+// Pure SQL text.
+func searchPersonNoteSQL() string {
+	return "SELECT objet_id, texte FROM note WHERE objet_table='personne' AND valide_au IS NULL AND " +
+		unsealedNoteCondition("note") + " ORDER BY id"
+}
+
+// searchPersonCaseSQL is the open case titles of the person documents, sealed-only cases hidden (#695).
+// Pure SQL text.
+func searchPersonCaseSQL() string {
+	return "SELECT dp.personne_id, d.titre FROM dossier_personne dp JOIN dossier d ON d.id=dp.dossier_id " +
+		"WHERE d.etat NOT IN ('clos','abandonne') AND " + unsealedCaseCondition("d") + " ORDER BY dp.personne_id, d.id"
 }
 
 // loadSearchMessageDocuments is the documents of the candidate messages, by chunks of ids
