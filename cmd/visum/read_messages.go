@@ -113,7 +113,7 @@ func messageIDOf(err error) int64 {
 
 // messageShowVerb answers `message show` natively: the local view, and the `--fresh` reread at the
 // source (`_relire`), which hands the line to Python when the channel depends on a connector Go
-// does not open (m365, gmail) or on the team-channel read.
+// does not open (m365) or on the team-channel read.
 func messageShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	ref := strings.TrimSpace(v.pos(0))
