@@ -37,5 +37,6 @@ SCENARIOS = (
             "--message", "3", "--commitment", "no", "--topic", "fx-dashboard"),
            "v41_populated", 0,
            "native Go (#557): m365 mail reply preflight open warns on missing token and falls back to stored owner address",
-           volatile=("$.data.expires_local",)),
+           volatile=("$.data.expires_local",),
+           seed=("UPDATE passe SET mode='a_sec'",)),
 )
