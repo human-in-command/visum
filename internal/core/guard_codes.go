@@ -7,6 +7,7 @@ package core
 // The codes of a refused send, reaction or calendar write.
 const (
 	CodeAutoSuspended             = "auto_suspended"
+	CodeAutoSendCapReached        = "auto_send_cap_reached"
 	CodeModeNever                 = "mode_never"
 	CodeUnknownMode               = "unknown_mode"
 	CodeProposalMissing           = "proposal_missing"

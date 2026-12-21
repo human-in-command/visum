@@ -7466,6 +7466,15 @@
       "key": "arg.reglage reinitialiser.espace"
      },
      "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
     }
    ],
    "positionals": [
@@ -7490,6 +7499,15 @@
       "key": "arg.reglage poser.espace"
      },
      "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
     }
    ],
    "positionals": [

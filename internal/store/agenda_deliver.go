@@ -11,6 +11,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 	"unicode/utf8"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -31,6 +32,7 @@ type AgendaReservation struct {
 	ApprovalID  *int64
 	PreflightID int64
 	Now         string
+	Location    *time.Location
 	Translator  *core.Translator
 }
 
@@ -44,6 +46,11 @@ func (d *DB) ReserveAgendaSend(ctx context.Context, in AgendaReservation) (int64
 	var id int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		var err error
+		if in.AutoWay {
+			if err = checkAutoSendCapOnConn(ctx, c, in.Now, in.Location, in.Translator); err != nil {
+				return err
+			}
+		}
 		id, err = d.insertOnConn(ctx, c, "envoi", "", 0, false,
 			Field{"type", "agenda"}, Field{"proposition_id", nil}, Field{"message_id", nil},
 			Field{"canal_id", in.ChannelID}, Field{"compte_id", nullInt64Ptr(in.AccountID)},

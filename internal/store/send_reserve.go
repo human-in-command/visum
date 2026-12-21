@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 	"unicode/utf8"
 
 	"modernc.org/sqlite"
@@ -40,6 +41,7 @@ type SendReservation struct {
 	ApprovalID  *int64
 	PreflightID int64
 	Now         string
+	Location    *time.Location
 	Translator  *core.Translator
 }
 
@@ -65,6 +67,11 @@ func (d *DB) ReserveSend(ctx context.Context, in SendReservation) (SendReserved,
 		}
 		if err != nil {
 			return err
+		}
+		if in.AutoWay {
+			if err = checkAutoSendCapOnConn(ctx, c, in.Now, in.Location, in.Translator); err != nil {
+				return err
+			}
 		}
 		if out.SendID, err = d.insertSendReservation(ctx, c, out.ProposalID, in); err != nil {
 			return err
