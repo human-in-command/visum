@@ -1,0 +1,456 @@
+// Native guards, refusals, and `--dry-run` for the six calendar write verbs (ported from `_ecriture` and
+// `cmd_*` of `assistant/services_agenda.py`): `agenda reply`, `agenda create`, `agenda meeting`, `agenda modify`,
+// `agenda delete`, and `agenda block remove`. Reads, guard evaluation, `--dry-run`, and native refusals run in
+// Go without mutating SQLite; real writes that clear every guard or events requiring an on-demand remote reread
+// outside the trial database hand over whole to Python until #473 lands.
+package main
+
+import (
+	"context"
+	"errors"
+	"io"
+	"strings"
+
+	"github.com/human-in-command/visum/internal/connectors/demo"
+	"github.com/human-in-command/visum/internal/connectors/gmail"
+	"github.com/human-in-command/visum/internal/connectors/m365"
+	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/store"
+)
+
+func agendaReplyVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	return runAgendaWrite(native, v, internal, core.CalendarReply, v.pos(0), wantJSON, stdout, stderr)
+}
+
+func agendaCreateVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	return runAgendaWrite(native, v, internal, core.CalendarCreate, "", wantJSON, stdout, stderr)
+}
+
+func agendaMeetingVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	return runAgendaWrite(native, v, internal, core.CalendarMeeting, "", wantJSON, stdout, stderr)
+}
+
+func agendaModifyVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	return runAgendaWrite(native, v, internal, core.CalendarModify, v.pos(0), wantJSON, stdout, stderr)
+}
+
+func agendaDeleteVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	return runAgendaWrite(native, v, internal, core.CalendarDelete, v.pos(0), wantJSON, stdout, stderr)
+}
+
+func agendaBlockRemoveVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	return runAgendaWrite(native, v, internal, core.CalendarDelete, v.pos(0), wantJSON, stdout, stderr)
+}
+
+type agendaWriteCall struct {
+	agendaCall
+	op             string
+	event          *core.AgendaEvent
+	trial          bool
+	provider       string
+	accountCfg     *core.Compte
+	channel        *store.PreflightChannelFull
+	answer         string
+	comment        string
+	sendAnswer     bool
+	fields         core.CalendarFields
+	meeting        *meetingInvitees
+	ownerDomains   []string
+	write          core.CalendarWrite
+	canonical      string
+	sha            string
+	reservationKey string
+	dryRun         bool
+}
+
+func runAgendaWrite(native nativeRead, v *leafValues, internal, op, eventRef string,
+	wantJSON bool, stdout, stderr io.Writer) int {
+	call := &agendaWriteCall{
+		agendaCall: agendaCall{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr},
+		op:         op,
+		dryRun:     v.flag("simuler"), //nolint:misspell // internal dest name
+	}
+	if code, done := call.resolveEvent(eventRef); done {
+		return code
+	}
+	if code, done := call.resolveProviderAndChannel(); done {
+		return code
+	}
+	if code, done := call.prepareWrite(); done {
+		return code
+	}
+	return call.evaluateAndRespond()
+}
+
+func (c *agendaWriteCall) resolveEvent(eventRef string) (int, bool) {
+	if c.op == core.CalendarCreate || c.op == core.CalendarMeeting {
+		return 0, false
+	}
+	ctx := context.Background()
+	ev, err := c.native.db.FindAgendaEventByRef(ctx, eventRef, c.native.rt.tr)
+	if err != nil {
+		return c.fail(err), true
+	}
+	trialVal, _, err := c.native.db.Setting(ctx, demoMarkerKey)
+	if err != nil {
+		return failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
+	}
+	c.trial = trialVal == "1"
+	if core.NeedsAgendaReread(ev, nowISO(c.native), core.AgendaCollectionDays, core.AgendaReadValidityMinutes, c.native.rt.loc) {
+		if !c.trial {
+			return handToPython(c.native, c.v, c.stdout, c.stderr), true
+		}
+		var row core.AgendaEvent
+		if ev != nil {
+			row = *ev
+		}
+		loaded, code, ok := c.readWithoutCapability(ev, row)
+		if !ok {
+			return code, true
+		}
+		ev = &loaded
+	}
+	c.event = ev
+	return 0, false
+}
+
+func (c *agendaWriteCall) resolveProviderAndChannel() (int, bool) {
+	ctx := context.Background()
+	if !c.trial {
+		trialVal, _, err := c.native.db.Setting(ctx, demoMarkerKey)
+		if err != nil {
+			return failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
+		}
+		c.trial = trialVal == "1"
+	}
+	prov, cfg, err := c.routeProvider(ctx)
+	if err != nil {
+		return c.fail(err), true
+	}
+	c.provider, c.accountCfg = prov, cfg
+	if c.trial && prov != demo.Name {
+		return handToPython(c.native, c.v, c.stdout, c.stderr), true
+	}
+	if !c.trial && prov != m365.Name && prov != gmail.Name {
+		return handToPython(c.native, c.v, c.stdout, c.stderr), true
+	}
+	ch, err := c.lookupChannel(ctx)
+	if err != nil {
+		return failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
+	}
+	c.channel = ch
+	return 0, false
+}
+
+func (c *agendaWriteCall) routeProvider(ctx context.Context) (string, *core.Compte, error) {
+	tr := c.native.rt.tr
+	var spaces core.SpaceAccounts
+	if c.native.conf != nil {
+		if sp, err := core.ReadSpaces(c.native.conf); err == nil {
+			spaces = sp
+		}
+	}
+	bySlug := map[string]core.Espace{}
+	for _, e := range spaces.Spaces {
+		bySlug[e.Slug] = e
+	}
+	reqAcc := strings.TrimSpace(c.v.text("compte"))      //nolint:misspell // internal dest name
+	reqConn := strings.TrimSpace(c.v.text("connecteur")) //nolint:misspell // internal dest name
+	reqSpace := strings.TrimSpace(c.v.text("espace"))    //nolint:misspell // internal dest name
+	reqCat := strings.TrimSpace(c.v.text("categorie"))   //nolint:misspell // internal dest name
+	reqTool := strings.TrimSpace(c.v.text("outil"))      //nolint:misspell // internal dest name
+	if reqAcc != "" || reqConn != "" {
+		return filterExplicitProvider(spaces.Accounts, bySlug, core.AccountFilter{
+			Space: reqSpace, Category: reqCat, Account: reqAcc, Tool: reqTool, Connector: reqConn,
+		}, tr)
+	}
+	if c.event != nil {
+		var plan agendaOpenPlan
+		if matched, err := routeAgendaFromEvent(ctx, c.native, spaces.Accounts, c.event, &plan); err != nil || matched {
+			return plan.provider, plan.accountCfg, err
+		}
+	}
+	if c.native.conf != nil && (reqSpace != "" || reqCat != "" || reqTool != "") {
+		filt := core.FilterAccounts(spaces.Accounts, bySlug, core.AccountFilter{
+			Space: reqSpace, Category: reqCat, Tool: reqTool,
+		}, true)
+		if len(filt) == 0 {
+			return "", nil, &core.AppError{Code: "introuvable", Reason: tr.T("msg.connecteurs.no_active_account_matches")} //nolint:misspell // internal error code
+		}
+		return filt[0].Provider, &filt[0], nil
+	}
+	if active := core.FilterAccounts(spaces.Accounts, bySlug, core.AccountFilter{}, true); len(active) > 0 {
+		return active[0].Provider, &active[0], nil
+	}
+	if c.trial {
+		return demo.Name, nil, nil
+	}
+	return activeSystemOf(c.native.conf), nil, nil
+}
+
+func filterExplicitProvider(accounts []core.Compte, bySlug map[string]core.Espace,
+	filter core.AccountFilter, tr *core.Translator) (string, *core.Compte, error) {
+	filt := core.FilterAccounts(accounts, bySlug, filter, false)
+	if len(filt) == 1 {
+		return filt[0].Provider, &filt[0], nil
+	}
+	if len(filt) > 1 {
+		slugs := make([]string, len(filt))
+		for i, a := range filt {
+			slugs[i] = a.Slug
+		}
+		return "", nil, &core.AppError{
+			Code:   "reference_ambigue",
+			Reason: tr.T("msg.connecteurs.several_accounts_match", core.StringParam("accounts", strings.Join(slugs, ", "))),
+		}
+	}
+	if filter.Account != "" {
+		return filter.Account, nil, nil
+	}
+	return filter.Connector, nil, nil
+}
+
+func (c *agendaWriteCall) lookupChannel(ctx context.Context) (*store.PreflightChannelFull, error) {
+	if c.event != nil && c.event.ChannelID != nil {
+		return c.native.db.PreflightChannelFullOf(ctx, *c.event.ChannelID)
+	}
+	var cptID *int64
+	if c.event != nil {
+		cptID = c.event.AccountID
+	}
+	if cptID == nil && c.accountCfg != nil {
+		var err error
+		cptID, err = c.native.db.AccountIDBySlug(ctx, c.accountCfg.Slug)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return c.native.db.FindAgendaChannel(ctx, c.provider, cptID)
+}
+
+func (c *agendaWriteCall) prepareWrite() (int, bool) {
+	tr := c.native.rt.tr
+	c.answer = c.v.choice("reponse")                       //nolint:misspell // internal dest name
+	c.comment = strings.TrimSpace(c.v.text("commentaire")) //nolint:misspell // internal dest name
+	c.sendAnswer = !c.v.flag("sans_envoyer_reponse")       //nolint:misspell // internal dest name
+	if c.comment != "" && !c.sendAnswer && c.provider == m365.Name {
+		return c.fail(&core.AppError{Reason: tr.T("msg.services_agenda.comment_needs_send")}), true
+	}
+	if c.op == core.CalendarMeeting {
+		confirm := &confirmCall{agendaCall: c.agendaCall}
+		meeting, err := confirm.resolveInvitees()
+		if err != nil {
+			return c.fail(err), true
+		}
+		c.warnings = append(c.warnings, confirm.warnings...)
+		c.meeting = meeting
+		c.ownerDomains = meeting.domains
+	}
+	fields, err := c.parseFields()
+	if err != nil {
+		return c.fail(err), true
+	}
+	c.fields = fields
+	evRef := ""
+	if c.event != nil {
+		evRef = c.event.Ref
+	}
+	c.write = core.CalendarWrite{
+		Operation: c.op, EventRef: evRef, Answer: c.answer, Comment: c.comment, SendAnswer: c.sendAnswer, Fields: fields,
+	}
+	canonical, err := core.CanonicalCalendarText(c.write)
+	if err != nil {
+		return failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
+	}
+	resKey, err := core.CalendarReservationKey(c.write)
+	if err != nil {
+		return failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
+	}
+	c.canonical, c.sha, c.reservationKey = canonical, core.SealText(canonical), resKey
+	return 0, false
+}
+
+func (c *agendaWriteCall) parseFields() (core.CalendarFields, error) {
+	tr, loc := c.native.rt.tr, c.native.rt.loc
+	args := calendarFieldArgs(c.v)
+	switch c.op {
+	case core.CalendarMeeting:
+		return core.MeetingFields(args, c.meeting.invitees, loc, tr)
+	case core.CalendarCreate, core.CalendarModify:
+		return core.BlockFields(c.op, args, c.event != nil && c.event.Block, loc, tr)
+	default:
+		return core.CalendarFields{}, nil
+	}
+}
+
+func (c *agendaWriteCall) evaluateAndRespond() int {
+	ctx, tr := context.Background(), c.native.rt.tr
+	now := nowISO(c.native)
+	var invitees []core.CalendarInvitee
+	var details map[string]core.MailRecipientDetail
+	if c.meeting != nil {
+		invitees, details = c.meeting.invitees, c.meeting.names
+	}
+	data, err := c.native.db.AgendaAnalysisData(ctx, c.event, invitees, details, now, c.native.rt.loc, tr)
+	if err != nil {
+		return failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr)
+	}
+	var decision *core.AgendaDecision
+	if c.event != nil {
+		decision = core.CurrentAgendaDecision(*c.event, data.Decisions)
+	}
+	commitment := core.CalendarCommitmentOf(c.write, decision, c.event, tr)
+	committed, lifted, err := core.AgendaActionConflicts(c.op, c.answer, c.event, c.fields, data.AllEvents, data.LinkedPairs, c.native.rt.loc)
+	if err != nil {
+		return failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr)
+	}
+	alerts, mode, mandateCommit, code, done := c.buildAlertsAndMode(ctx, data, decision, commitment, committed, lifted, now)
+	if done {
+		return code
+	}
+	flow, code, done := c.assembleFlow(ctx, mode, mandateCommit, commitment, alerts, now)
+	if done {
+		return code
+	}
+	refusals := core.EvaluateCalendarWriteFlow(flow, tr)
+	preview, code, ok := c.buildPreview()
+	if !ok {
+		return code
+	}
+	if c.dryRun {
+		return c.writeDryRun(mode, flow.Action, commitment, preview, alerts, refusals, committed, lifted)
+	}
+	if len(refusals) > 0 {
+		return c.fail(core.NewRefusals(refusals...))
+	}
+	return handToPython(c.native, c.v, c.stdout, c.stderr)
+}
+
+func (c *agendaWriteCall) buildAlertsAndMode(ctx context.Context, data store.AgendaAnalysisStoreData,
+	decision *core.AgendaDecision, commitment core.CalendarCommitment, committed, lifted []core.AgendaOverlap,
+	now string) ([]core.PreflightAlert, core.SendMode, bool, int, bool) {
+	tr := c.native.rt.tr
+	alertWrite := c.write
+	if c.op != core.CalendarMeeting {
+		defaultTeams := true
+		alertWrite.Fields.Teams = &defaultTeams
+	}
+	var outside []core.CalendarInvitee
+	if c.meeting != nil {
+		outside = core.InviteesOutside(c.meeting.invitees, c.ownerDomains)
+	}
+	alerts, _ := core.CalendarAlerts(core.CalendarContext{
+		Write: alertWrite, Event: c.event, Attendees: data.Attendees,
+		Committed: committed, Lifted: lifted, Decision: decision, Commitment: commitment,
+		LinkedBlock: data.LinkedBlock, LinkedInvitations: data.LinkedInvitations, Outside: outside,
+	}, c.native.rt.loc, tr)
+	if c.channel == nil {
+		mode := core.CalendarModeFor(core.SendMode{Send: core.SendProposal, Mark: core.MarkNinja}, commitment.Required, c.op, c.event, tr)
+		return alerts, mode, false, 0, false
+	}
+	pids := core.AgendaModePIDs(data.Attendees)
+	modeRes, err := c.native.db.PreflightModeFor(ctx, *c.channel, pids, nil, nil,
+		core.PreflightActionAgenda, false, core.MarkNinja, now, c.native.rt.loc, tr)
+	if err != nil {
+		return nil, core.SendMode{}, false, failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
+	}
+	mode := core.CalendarModeFor(modeRes.Mode, commitment.Required, c.op, c.event, tr)
+	mandateCommit := mode.Send != core.SendNever && modeRes.CommitmentMandate
+	return alerts, mode, mandateCommit, 0, false
+}
+
+func (c *agendaWriteCall) assembleFlow(ctx context.Context, mode core.SendMode, mandateCommit bool,
+	commitment core.CalendarCommitment, alerts []core.PreflightAlert, now string) (core.CalendarWriteFlow, int, bool) {
+	tr := c.native.rt.tr
+	verifyMode, err := core.ApprovalVerifyMode(c.native.conf.Opt("approval", "verify"), tr)
+	if err != nil {
+		return core.CalendarWriteFlow{}, c.fail(err), true
+	}
+	mandate, err := c.native.db.MandateEvidenceOf(ctx, mode.MandateID)
+	if err != nil {
+		return core.CalendarWriteFlow{}, failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
+	}
+	approval, gateRefusals, err := c.checkApprovalReadOnly(ctx)
+	if err != nil {
+		return core.CalendarWriteFlow{}, c.fail(err), true
+	}
+	autoVal, _, err := c.native.db.Setting(ctx, "auto_suspendu") //nolint:misspell // setting key shared with Python
+	if err != nil {
+		return core.CalendarWriteFlow{}, failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
+	}
+	var firstGate *core.Refusal
+	var extraGate []core.Refusal
+	if len(gateRefusals) > 0 {
+		firstGate = &gateRefusals[0]
+		extraGate = gateRefusals[1:]
+	}
+	preflightRef := strings.TrimSpace(c.v.text("preflight"))
+	hasPreflight := preflightRef != ""
+	var sealed *core.SealedPreflight
+	if c.channel != nil && (hasPreflight || !c.dryRun) {
+		var code int
+		var done bool
+		sealed, code, done = c.loadSealedPreflight(ctx, preflightRef, hasPreflight)
+		if done {
+			return core.CalendarWriteFlow{}, code, true
+		}
+	}
+	var evIDPtr *int64
+	if c.event != nil {
+		evIDPtr = &c.event.ID
+	}
+	uncertain, err := c.native.db.UncertainCalendarWrite(ctx, c.reservationKey, evIDPtr)
+	if err != nil {
+		return core.CalendarWriteFlow{}, failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
+	}
+	var chID int64
+	var spaceID, accountID *int64
+	if c.channel != nil {
+		chID, spaceID, accountID = c.channel.ID, c.channel.SpaceID, c.channel.AccountID
+	}
+	return core.CalendarWriteFlow{
+		HasChannel: c.channel != nil, HasPreflight: hasPreflight, DryRun: c.dryRun,
+		Action: core.ActionRequest{
+			Mode: mode, AutoSuspended: autoVal == "1", Approval: approval, ApprovalRefusal: firstGate,
+			Mandate: mandate, VerifyMode: verifyMode, Now: now,
+		},
+		ExtraGateRefusal: extraGate, Alerts: alerts, Commitment: commitment, Preflight: sealed,
+		Use: core.PreflightUse{
+			Action: core.PreflightActionAgenda, ChannelID: chID, SpaceID: spaceID, AccountID: accountID,
+			EventID: evIDPtr, TextSeal: c.sha, CommitmentMandate: mandateCommit, Now: now,
+		},
+		Uncertain: uncertain,
+	}, 0, false
+}
+
+func (c *agendaWriteCall) loadSealedPreflight(ctx context.Context, preflightRef string,
+	hasPreflight bool) (*core.SealedPreflight, int, bool) {
+	if !hasPreflight {
+		return nil, 0, false
+	}
+	if _, err := core.ParsePreflightReference(preflightRef); err != nil {
+		if !isASCII(preflightRef) {
+			return nil, handToPython(c.native, c.v, c.stdout, c.stderr), true
+		}
+		return nil, failUsage(c.native, c.internal, c.native.rt.tr.T("msg.services_preflight.unreadable_reference",
+			core.StringParam("ref", preflightRef)), c.wantJSON, c.stdout, c.stderr), true
+	}
+	facts, err := c.native.db.PreflightFactsOf(ctx, preflightRef)
+	if errors.Is(err, store.ErrPreflightNotFound) {
+		return nil, 0, false
+	}
+	if err != nil {
+		return nil, failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
+	}
+	var chID int64
+	if facts.ChannelID != nil {
+		chID = *facts.ChannelID
+	}
+	return &core.SealedPreflight{
+		ID: facts.ID, State: facts.State, ExpiresAt: facts.ExpiresAt, Action: facts.Action,
+		ChannelID: chID, SpaceID: facts.SpaceID, AccountID: facts.AccountID, EventID: facts.EventID,
+		MessageID: facts.MessageID, SendID: facts.SendID,
+		Recipients: core.ParsePreflightRecipients(facts.Recipients),
+		Commitment: facts.Commitment, TextSeal: facts.TextSeal,
+	}, 0, false
+}

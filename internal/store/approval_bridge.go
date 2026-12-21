@@ -63,6 +63,46 @@ func (d *DB) CheckBridgeApproval(ctx context.Context, req BridgeApprovalRequest)
 	return recorded, err
 }
 
+// CheckBridgeApprovalDryRun verifies a bridge approval without writing to SQLite (`stocker=False`): returns a cached
+// verified row or reads the bridge once and returns an unsaved record.
+func (d *DB) CheckBridgeApprovalDryRun(ctx context.Context, req BridgeApprovalRequest) (ApprovalRecord, error) {
+	existing, found, err := d.approvalOfMessage(ctx, req.Thread, req.Message)
+	if err != nil {
+		return ApprovalRecord{}, err
+	}
+	if found && existing.CheckStatus == core.ApprovalStatusVerified {
+		return existing, nil
+	}
+	author, err := req.ExpectedAuthor()
+	if err != nil {
+		return ApprovalRecord{}, err
+	}
+	message, err := req.Read(ctx)
+	if err != nil {
+		return ApprovalRecord{}, err
+	}
+	check := core.VerifyBridgeApproval(message, strconv.FormatInt(req.Thread, 10), author)
+	record := ApprovalRecord{
+		Thread: req.Thread, Message: req.Message, CheckStatus: check.Status, Source: core.ApprovalSourceBridge,
+	}
+	if check.Status != core.ApprovalStatusNotFound {
+		record.Author = optionalTextPtr(check.Author)
+		record.SaidAt = optionalTextPtr(check.SaidAt)
+		record.Citation = &check.Quote
+	}
+	if found {
+		record.ID = existing.ID
+	}
+	return record, nil
+}
+
+func optionalTextPtr(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
+}
+
 // approvalOfMessage reads the stored approval of one bridge message.
 func (d *DB) approvalOfMessage(ctx context.Context, thread, message int64) (ApprovalRecord, bool, error) {
 	var record ApprovalRecord

@@ -62,13 +62,16 @@ const (
 // CodeCannotCreateChat is the code of a conversation that cannot be opened for these recipients (exit 3).
 const CodeCannotCreateChat = "cannot_create_chat"
 
-// The codes of a refused calendar write (exit 3), one for each blocking alert of its pre-flight.
+// The codes of a refused calendar write (exit 3), one for each blocking alert of its pre-flight, plus missing
+// calendar channel and uncertain pending write.
 const (
 	CodeAgendaEventCancelled   = "agenda_evenement_annule"
 	CodeAgendaOwnerOrganizes   = "agenda_titulaire_organisateur"
 	CodeAgendaEventIsBlock     = "agenda_evenement_bloc"
 	CodeAgendaNotABlock        = "agenda_pas_un_bloc"
 	CodeAgendaDecisionOpposite = "agenda_decision_contraire"
+	CodeCalendarChannelMissing = "calendar_channel_missing"
+	CodeAgendaUncertain        = "agenda_uncertain"
 )
 
 // DistinctRefusals puts lists of refusals together, each refusal once: the same code for the same reason is told once, in

@@ -192,6 +192,43 @@ func (d *DB) CheckNotesApproval(ctx context.Context, notesID, now string, tr *co
 	return id, nil
 }
 
+// CheckNotesApprovalDryRun verifies a notes approval strictly read-only (`stocker=False`): checks the message and
+// returns either an existing verified `parole` row or an unsaved verified record, without writing to SQLite.
+func (d *DB) CheckNotesApprovalDryRun(ctx context.Context, notesID string, tr *core.Translator) (ApprovalRecord, error) {
+	var record ApprovalRecord
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		message, err := notesMessageOnConn(ctx, c, notesID)
+		if err != nil {
+			return err
+		}
+		msg, err := notesMessageForCheckOnConn(ctx, c, message)
+		if err != nil {
+			return err
+		}
+		check := core.VerifyNotesApproval(msg, tr)
+		if check.Status != core.ApprovalStatusVerified {
+			return core.NotesApprovalRefusal(check, notesID, tr)
+		}
+		messageID := mustInt(message, "id")
+		existing, err := oneRow(ctx, c, "SELECT * FROM parole WHERE canal_fil=0 AND canal_msg=?", messageID)
+		if err != nil {
+			return err
+		}
+		if existing != nil && rowString(existing, "statut_verif") == core.ApprovalStatusVerified &&
+			rowString(existing, "source") == core.ApprovalSourceNotes {
+			record = approvalFromRow(existing)
+			return nil
+		}
+		record = ApprovalRecord{
+			Thread: 0, Message: messageID, SaidAt: textPtr(message, "recu_le"),
+			Citation: &check.Quote, CheckStatus: core.ApprovalStatusVerified,
+			Source: core.ApprovalSourceNotes, ExternalRef: textPtr(message, "ref_message"),
+		}
+		return nil
+	})
+	return record, err
+}
+
 // IsApprovalRefusal reports a refusal of the approval gate, as opposed to a storage failure.
 func IsApprovalRefusal(err error) bool {
 	var refusals *core.RefusalsError

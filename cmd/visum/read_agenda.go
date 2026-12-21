@@ -45,6 +45,9 @@ func runAgendaBlock(argv []string, prog0 string, req request, group groupVerb, s
 	case "propose-removal":
 		return runLeafVerb(argv, prog0, "agenda block propose-removal", rest, sub.globals, sub.unknown,
 			agendaBlockProposeRemovalDecl(), stdout, stderr)
+	case "remove":
+		return runLeafVerb(argv, prog0, "agenda block remove", rest, sub.globals, sub.unknown,
+			agendaBlockRemoveDecl(), stdout, stderr)
 	default:
 		return pythonDelegate(argv, stdout, stderr)
 	}
@@ -68,7 +71,7 @@ func agendaGroupDecl() groupDecl {
 			}},
 			native: agendaConflictsVerb,
 		},
-		"create":   {internal: "agenda creer"}, //nolint:misspell // internal command name, translated at the boundary
+		"create":   agendaCreateDecl(),
 		"decision": agendaDecisionDecl(),
 		"decisions": {
 			internal: "agenda decisions", //nolint:misspell // internal command name, translated at the boundary
@@ -79,7 +82,7 @@ func agendaGroupDecl() groupDecl {
 			}},
 			native: agendaDecisionsVerb,
 		},
-		"delete": {internal: "agenda supprimer"}, //nolint:misspell // internal command name, translated at the boundary
+		"delete": agendaDeleteDecl(),
 		"list": {
 			internal: "agenda lister", //nolint:misspell // internal command name, translated at the boundary
 			decl: commandDecl{options: []optDecl{
@@ -98,13 +101,13 @@ func agendaGroupDecl() groupDecl {
 			}},
 			native: agendaListVerb,
 		},
-		"meeting": {internal: "agenda reunion"},  //nolint:misspell // internal command name, translated at the boundary
-		"modify":  {internal: "agenda modifier"}, //nolint:misspell // internal command name, translated at the boundary
+		"meeting": agendaMeetingDecl(),
+		"modify":  agendaModifyDecl(),
 		"pending": {
 			internal: "agenda en-attente", //nolint:misspell // internal command name, translated at the boundary
 			native:   agendaPendingVerb,
 		},
-		"reply": {internal: "agenda repondre"}, //nolint:misspell // internal command name, translated at the boundary
+		"reply": agendaReplyDecl(),
 	}
 	return groupDecl{object: "agenda", verbs: verbs, order: sortedVerbs(verbs)}
 }

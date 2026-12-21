@@ -126,6 +126,75 @@ func (d *DB) AgendaOwnerAddresses(ctx context.Context) ([]string, error) {
 	return out, nil
 }
 
+// FindAgendaChannel returns the first existing `agenda` channel for `(system, accountID)` without creating one
+// (`canal_agenda(creer=False)`). Returns (nil, nil) when none exists.
+func (d *DB) FindAgendaChannel(ctx context.Context, system string, accountID *int64) (*PreflightChannelFull, error) {
+	var existing *PreflightChannelFull
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		var row map[string]any
+		var qerr error
+		switch {
+		case accountID != nil:
+			row, qerr = oneRow(ctx, c, "SELECT * FROM canal WHERE type='agenda' AND compte_id=? ORDER BY id LIMIT 1", *accountID)
+		case system != "":
+			row, qerr = oneRow(ctx, c, "SELECT * FROM canal WHERE type='agenda' AND systeme=? ORDER BY id LIMIT 1", system)
+		default:
+			row, qerr = oneRow(ctx, c, "SELECT * FROM canal WHERE type='agenda' ORDER BY id LIMIT 1")
+		}
+		if qerr != nil || row == nil {
+			return qerr
+		}
+		existing = channelFullFromRow(row)
+		return nil
+	})
+	return existing, err
+}
+
+// MandateEvidenceOf reads one mandate and the approval behind it (`_ecriture` mandate lookup).
+func (d *DB) MandateEvidenceOf(ctx context.Context, mandateID *int64) (*core.MandateEvidence, error) {
+	if mandateID == nil {
+		return nil, nil
+	}
+	var out *core.MandateEvidence
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		row, err := oneRow(ctx, c,
+			"SELECT m.etat, m.expire_le, m.parole_id, p.statut_verif AS parole_statut, p.source AS parole_source "+
+				"FROM mandat m LEFT JOIN parole p ON p.id=m.parole_id WHERE m.id=?", *mandateID)
+		if err != nil || row == nil {
+			return err
+		}
+		out = &core.MandateEvidence{
+			State:          rowString(row, "etat"),
+			ExpiresAt:      rowString(row, "expire_le"),
+			ApprovalID:     intPtr(row, "parole_id"),
+			ApprovalStatus: rowString(row, "parole_statut"),
+			ApprovalSource: rowString(row, "parole_source"),
+		}
+		return nil
+	})
+	return out, err
+}
+
+// UncertainCalendarWrite returns the most recent unresolved calendar write targeting `key` or `eventID` (`_incertaine`).
+func (d *DB) UncertainCalendarWrite(ctx context.Context, key string, eventID *int64) (*core.CalendarUncertainWrite, error) {
+	targetID := int64(-1)
+	if eventID != nil {
+		targetID = *eventID
+	}
+	var out *core.CalendarUncertainWrite
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		row, err := oneRow(ctx, c,
+			"SELECT id, operation FROM envoi WHERE type='agenda' AND simule=0 AND http IS NULL AND "+
+				"(cle_agenda=? OR evenement_id IS ?) ORDER BY id DESC LIMIT 1", key, targetID)
+		if err != nil || row == nil {
+			return err
+		}
+		out = &core.CalendarUncertainWrite{ID: mustInt(row, "id"), Operation: rowString(row, "operation")}
+		return nil
+	})
+	return out, err
+}
+
 // EnsureAgendaChannel finds or creates the `agenda` channel for `(system, accountID, spaceID)` (`canal_agenda`).
 func (d *DB) EnsureAgendaChannel(ctx context.Context, system string, accountID, spaceID *int64) (*PreflightChannelFull, error) {
 	var existing *PreflightChannelFull
