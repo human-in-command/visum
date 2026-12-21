@@ -119,8 +119,9 @@ SCENARIOS = (
            ("send", "--message", "46", "--text", "Numbers on Thursday.", "--mark", "marquee", "--dry-run"), "demo", 0,
            "native Go (#473): a mail carries no mark: the switch asked is reported as mail_mark"),
     _write("send-inline-marker-missing-demo",
-           ("send", "--message", "42", "--text", "Hi Daniel", "--inline", "logo=missing.png"), "demo", 2,
-           "native Go (#473): an --inline without its [image: NAME] placeholder is refused before any call"),
+           ("send", "--message", "42", "--text", "Hi Daniel", "--inline", "logo=missing.png"), "demo", 3,
+           "native Go (#473): an --inline without its [image: NAME] placeholder is the image_refusee guardrail, "
+           "before any call"),
     _write("send-dry-run-inline-missing-file-demo",
            ("send", "--message", "42", "--text", "Hi Daniel [image: logo]", "--inline", "logo=missing.png", "--dry-run"),
            "demo", 0, "native Go (#473): an image file that is not there is reported with the other refusals"),

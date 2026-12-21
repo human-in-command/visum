@@ -10,7 +10,6 @@ package main
 import (
 	"context"
 	"errors"
-	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -67,18 +66,29 @@ func (r *sendRun) deliveredByPython(ctx context.Context, c *sendCheck) (bool, er
 }
 
 // simulatedOverrideApproval is the dry-run half of the gate (`exiger_ligne` with simuler): with `[approval] verify =
-// none` the approval is declared, never stored, bound to no thread and never used, so only an empty text is refused.
-// Any other mode checks a verified approval without storing it, which only Python does.
+// none` the approval is declared, never stored, never used, and bound to no thread; the owner's thread is still read,
+// so a broken bridge configuration fails as in Python. Any other mode checks a verified approval without storing it,
+// which only Python does.
 func (r *sendRun) simulatedOverrideApproval() (markSwitch, error) {
 	if r.verify != core.ApprovalVerifyNone {
 		return markSwitch{handOver: true}, nil
 	}
-	if strings.TrimSpace(r.v.text("parole")) != "" {
-		return markSwitch{refusals: []core.Refusal{}}, nil
-	}
 	tr := r.native.rt.tr
-	return markSwitch{refusals: core.OverrideApprovalRefusals([]core.Refusal{{Code: core.CodeApprovalMissing,
-		Reason: tr.T("refus.parole.absente_declaree"), Rule: tr.T("regle.parole_titulaire")}}, tr)}, nil
+	reference := r.v.text("parole")
+	if _, err := core.DeclaredApprovalText(&reference, tr); err != nil {
+		var refused *core.RefusalsError
+		if errors.As(err, &refused) {
+			return markSwitch{refusals: core.OverrideApprovalRefusals(refused.Refusals, tr)}, nil
+		}
+		return markSwitch{}, err
+	}
+	thread, err := ownerThreadText(r.native)
+	if err != nil {
+		return markSwitch{}, err
+	}
+	declared := core.ApprovalRow{Source: core.ApprovalSourceDeclared}
+	return markSwitch{refusals: core.OverrideApprovalRefusals(core.ApprovalOverrideRefusals(declared, thread, false, tr),
+		tr)}, nil
 }
 
 // overrideApproval requires the approval (`exiger`: declared and recorded, read in the notes chat, or verified

@@ -60,17 +60,18 @@ func ApprovalDecisionRefusals(r ApprovalRow, ownerThread string, alreadyUsed boo
 }
 
 // ApprovalOverrideRefusals are the refusals of an approval authorizing a signature-mark override: from the
-// bridge, it must be given in the owner's thread; it is used once.
+// bridge, it must be given in the owner's thread; it is used once. Each reads code, rule, reason, as
+// `refus_liaison_surcharge` writes them.
 func ApprovalOverrideRefusals(r ApprovalRow, ownerThread string, alreadyUsed bool, tr *Translator) []Refusal {
 	refusals := []Refusal{}
 	rule := tr.T("regle.parole_surcharge")
 	if thread := strconv.FormatInt(r.Thread, 10); !r.WithoutThread() && thread != ownerThread {
-		refusals = append(refusals, Refusal{Code: CodeApprovalOutsideThread, Rule: rule,
+		refusals = append(refusals, Refusal{Code: CodeApprovalOutsideThread, Rule: rule, RuleFirst: true,
 			Reason: tr.T("refus.parole.hors_fil_surcharge", StringParam("fil", thread),
 				StringParam("fil_titulaire", ownerThread))})
 	}
 	if alreadyUsed {
-		refusals = append(refusals, Refusal{Code: CodeApprovalAlreadyUsed, Rule: rule,
+		refusals = append(refusals, Refusal{Code: CodeApprovalAlreadyUsed, Rule: rule, RuleFirst: true,
 			Reason: tr.T("refus.parole.deja_utilisee_surcharge")})
 	}
 	return refusals
