@@ -84,6 +84,9 @@ PARTLY_NATIVE_COMMANDS = {
     ("agenda", "meeting"),
     ("agenda", "modify"),
     ("agenda", "reply"),
+    ("mail", "create"),
+    ("mail", "reply"),
+    ("mail", "forward"),
 }
 
 

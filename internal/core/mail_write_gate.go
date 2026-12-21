@@ -151,10 +151,10 @@ type MailAgainstProposal struct {
 func ProposalMailRefusals(check MailAgainstProposal, tr *Translator) []Refusal {
 	proposal, rule := check.Proposal, "proposition"
 	if proposal.ChannelType != ChannelMail || proposal.MessageID == nil {
-		return []Refusal{{Code: CodeProposalNotAnEmail, Rule: rule, Reason: tr.T("mail.proposition_pas_mail", IntParam("id", proposal.ID))}}
+		return []Refusal{{Code: CodeProposalNotAnEmail, RuleFirst: true, Rule: rule, Reason: tr.T("mail.proposition_pas_mail", IntParam("id", proposal.ID))}}
 	}
 	if check.Original != nil && *proposal.MessageID != check.Original.ID {
-		return []Refusal{{Code: CodeProposalForOtherMessage, Rule: rule, Reason: tr.T("msg.services_mail.proposal_other_message",
+		return []Refusal{{Code: CodeProposalForOtherMessage, RuleFirst: true, Rule: rule, Reason: tr.T("msg.services_mail.proposal_other_message",
 			IntParam("proposition", proposal.ID), IntParam("message", *proposal.MessageID), IntParam("attendu", check.Original.ID))}}
 	}
 	gaps := []string{}
@@ -192,7 +192,7 @@ func ProposalMailRefusals(check MailAgainstProposal, tr *Translator) []Refusal {
 		message.Value = check.Original.ID
 	}
 	id := IntParam("id", proposal.ID)
-	return []Refusal{{Code: CodeProposalEmailDifferent, Rule: rule, Reason: tr.T("mail.proposition_differente", id, //nolint:misspell // name shared with Python
+	return []Refusal{{Code: CodeProposalEmailDifferent, RuleFirst: true, Rule: rule, Reason: tr.T("mail.proposition_differente", id, //nolint:misspell // name shared with Python
 		StringParam("ecarts", strings.Join(gaps, tr.ListSeparator())), StringParam("voie", tr.M(way, id, message)))}}
 }
 
@@ -214,11 +214,11 @@ func MailApprovalRefusals(approval MailApproval, tr *Translator) []Refusal {
 	refusals, rule := []Refusal{}, "parole"
 	inThread := approval.Thread != nil && approval.OwnerThread != nil && *approval.Thread == *approval.OwnerThread
 	if approval.Source != approvalSourceNotes && approval.Source != ApprovalSourceDeclared && !inThread {
-		refusals = append(refusals, Refusal{Code: CodeApprovalOutsideThread, Rule: rule, Reason: tr.T("mail.parole_hors_fil",
+		refusals = append(refusals, Refusal{Code: CodeApprovalOutsideThread, RuleFirst: true, Rule: rule, Reason: tr.T("mail.parole_hors_fil",
 			optionalIDParam("fil", approval.Thread), optionalIDParam("attendu", approval.OwnerThread))})
 	}
 	if approval.AlreadyUsed {
-		refusals = append(refusals, Refusal{Code: CodeApprovalAlreadyUsed, Rule: rule, Reason: tr.T("mail.parole_deja_utilisee")})
+		refusals = append(refusals, Refusal{Code: CodeApprovalAlreadyUsed, RuleFirst: true, Rule: rule, Reason: tr.T("mail.parole_deja_utilisee")})
 	}
 	return refusals
 }

@@ -42,16 +42,21 @@ const (
 
 // The codes of a refused mail (exit 3).
 const (
-	CodeAutoMailForbidden       = "auto_mail_forbidden"
-	CodeRecipientForbidden      = "recipient_forbidden"
-	CodeRecipientMissing        = "recipient_missing"
-	CodeInvalidRecipients       = "invalid_recipients"
-	CodeBlindCopy               = "blind_copy"
-	CodeAttachmentForbidden     = "attachment_forbidden"
-	CodeInlineImageRefused      = "inline_image_refused"
-	CodeProposalNotAnEmail      = "proposal_not_an_email"
-	CodeProposalForOtherMessage = "proposal_for_other_message"
-	CodeProposalEmailDifferent  = "proposal_email_different"
+	CodeAutoMailForbidden           = "auto_mail_forbidden"
+	CodeRecipientForbidden          = "recipient_forbidden"
+	CodeRecipientMissing            = "recipient_missing"
+	CodeInvalidRecipients           = "invalid_recipients"
+	CodeBlindCopy                   = "blind_copy"
+	CodeAttachmentForbidden         = "attachment_forbidden"
+	CodeInlineImageRefused          = "inline_image_refused"
+	CodeProposalNotAnEmail          = "proposal_not_an_email"
+	CodeProposalForOtherMessage     = "proposal_for_other_message"
+	CodeProposalEmailDifferent      = "proposal_email_different"
+	CodeMailChannelMissing          = "mail_channel_missing"
+	CodeDraftMode                   = "draft_mode"
+	CodeManualMark                  = "manual_mark"
+	CodeMailUncertain               = "mail_uncertain"
+	CodeUnreadableSourceAttachments = "unreadable_source_attachments"
 )
 
 // CodeCannotCreateChat is the code of a conversation that cannot be opened for these recipients (exit 3).

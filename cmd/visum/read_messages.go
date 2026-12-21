@@ -432,15 +432,24 @@ func runMail(argv []string, req request, prog0 string, stdout, stderr io.Writer)
 
 func mailGroupDecl() groupDecl {
 	verbs := map[string]verbDecl{
-		"create": {internal: "mail creer"}, //nolint:misspell // internal command name, translated at the boundary
+		"create": {
+			internal: "mail creer", //nolint:misspell // internal command name, translated at the boundary
+			decl:     mailCreateDecl(), native: mailCreateVerb,
+		},
 		"dedupe": {internal: "mail dedoublonner", //nolint:misspell // internal command name, translated at the boundary
 			decl: mailDedupeDecl(), native: mailDedupeVerb},
-		"forward": {internal: "mail transferer"}, //nolint:misspell // internal command name, translated at the boundary
+		"forward": {
+			internal: "mail transferer", //nolint:misspell // internal command name, translated at the boundary
+			decl:     mailForwardDecl(), native: mailForwardVerb,
+		},
 		"refetch-bodies": { //nolint:misspell // internal command name, translated at the boundary
 			internal: "mail relire-corps", //nolint:misspell // internal command name, translated at the boundary
 			decl:     commandDecl{options: refetchOptions(false)}, native: mailRefetchBodiesVerb,
 		},
-		"reply": {internal: "mail repondre"}, //nolint:misspell // internal command name, translated at the boundary
+		"reply": {
+			internal: "mail repondre", //nolint:misspell // internal command name, translated at the boundary
+			decl:     mailReplyDecl(), native: mailReplyVerb,
+		},
 		"search": { //nolint:misspell // internal command name, translated at the boundary
 			internal: "mail chercher", //nolint:misspell // internal command name, translated at the boundary
 			decl: commandDecl{
