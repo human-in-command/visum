@@ -103,6 +103,8 @@
   "routage": "routing",
   "router": "route",
   "sauvegarder": "backup",
+  "sceller": "seal",
+  "desceller": "unseal",
   "signaux": "signals",
   "suivi": "follow",
   "sujet": "topic",

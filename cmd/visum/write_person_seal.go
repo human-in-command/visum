@@ -1,0 +1,112 @@
+// The native `person seal` and `person unseal` (#352, #668): the owner's decision to close a person, with the
+// purge of their sealed messages as an option of the seal (a dry run until `--apply`, after a backup).
+
+//nolint:misspell // the internal command names of the registry are French, byte for byte
+package main
+
+import (
+	"context"
+	"io"
+
+	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/store"
+)
+
+// personSealDecl is the native `person seal <ref> [--purge] [--apply] --approval <reference>`.
+func personSealDecl() commandDecl {
+	return commandDecl{
+		positionals: []posDecl{{name: "ref", required: true}},
+		options: []optDecl{
+			{flag: "--purge", dest: "purge", kind: optFlag},
+			{flag: "--apply", dest: "appliquer", kind: optFlag}, //nolint:misspell // internal dest name
+			approvalOption(true),
+		},
+	}
+}
+
+// personUnsealDecl is the native `person unseal <ref> --approval <reference>`.
+func personUnsealDecl() commandDecl {
+	return commandDecl{
+		positionals: []posDecl{{name: "ref", required: true}},
+		options:     []optDecl{approvalOption(true)},
+	}
+}
+
+// personSealVerb answers `person seal`. The seal is written first; `--purge` then counts, and `--apply` removes
+// only once a backup exists.
+func personSealVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	purge, apply := v.flag("purge"), v.flag("appliquer") //nolint:misspell // internal dest name
+	if !core.SealOptionsValid(purge, apply) {
+		return failUsage(native, internal, native.rt.tr.T("msg.person_seal.apply_without_purge"),
+			wantJSON, stdout, stderr)
+	}
+	person, code, ok := resolveWritePerson(native, v.pos(0), internal, wantJSON, stdout, stderr)
+	if !ok {
+		return code
+	}
+	if !core.SealAllowed(person.IsOwner) {
+		return failUsage(native, internal, native.rt.tr.T("msg.person_seal.owner_not_sealable"),
+			wantJSON, stdout, stderr)
+	}
+	paroleID, code, ok := memoryApproval(native, v, internal, true, wantJSON, stdout, stderr) //nolint:misspell // internal dest name
+	if !ok {
+		return code
+	}
+	ctx := context.Background()
+	state, err := native.db.PersonSeal(ctx, person.ID, v.globals.actor, paroleID, nowISO(native))
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	block := core.NullValue()
+	if purge {
+		backupPath := ""
+		if apply {
+			backup, err := native.db.Backup(ctx, "", native.now, core.BackupKeepCount(0))
+			if err != nil {
+				return backupFailure(native, internal, err, wantJSON, stdout, stderr)
+			}
+			backupPath = backup.Path
+		}
+		counts, err := native.db.PersonPurge(ctx, person.ID, v.globals.actor, paroleID, nowISO(native), apply)
+		if err != nil {
+			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		}
+		note := "msg.person_seal.dry_run_note"
+		if apply {
+			note = "msg.person_seal.purged_note"
+		}
+		block = core.SealPurgeValue(counts, apply, backupPath, native.rt.tr.T(note))
+	}
+	data := objectOf(append(sealFields(person, state),
+		fld("sealed_at", localTextValue(ptrString(state.SealedAt), native.rt.loc)),
+		fld("purge", block))...)
+	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+}
+
+// personUnsealVerb answers `person unseal`.
+func personUnsealVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	person, code, ok := resolveWritePerson(native, v.pos(0), internal, wantJSON, stdout, stderr)
+	if !ok {
+		return code
+	}
+	paroleID, code, ok := memoryApproval(native, v, internal, true, wantJSON, stdout, stderr) //nolint:misspell // internal dest name
+	if !ok {
+		return code
+	}
+	state, err := native.db.PersonUnseal(context.Background(), person.ID, v.globals.actor, paroleID)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	data := objectOf(append(sealFields(person, state),
+		fld("note", core.StringValue(native.rt.tr.T("msg.person_seal.unsealed_note"))))...)
+	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+}
+
+// sealFields are the fields both verbs answer first.
+func sealFields(person store.PersonWriteRef, state store.SealState) []core.Field {
+	return []core.Field{
+		fld("personne", core.IntValue(person.ID)), //nolint:misspell // internal key, translated at the boundary
+		fld("slug", core.StringValue(person.Slug)),
+		fld("change", core.BoolValue(state.Changed)), //nolint:misspell // internal key, translated at the boundary
+	}
+}
