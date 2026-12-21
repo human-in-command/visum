@@ -99,8 +99,8 @@ Et voici ce que lit votre agent pour « Qu'est-ce qu'il me reste ? » (raccourci
 
 ## Jour 1
 
-- **Installe** : `INSTALLER.md`, points 1 à 5 (Python, paquet, réglages par `visum connection --settings`, `assistant.ini`).
-  - **→ demander au titulaire** : son accord avant d'installer Python ou de lancer un script qui demande des droits
+- **Installe** : `INSTALLER.md`, points 1 à 5 (binaire, guides, réglages par `visum connection --settings`, `assistant.ini`).
+  - **→ demander au titulaire** : son accord avant d'installer le binaire ou de lancer un script qui demande des droits
     (tu lui expliques ce que ça fait) ; les deux identifiants de l'application si tu ne peux pas les lire toi-même.
 - **Connecte** : lance `visum connection` (code d'appareil), puis `visum connection --state` pour lire les droits obtenus.
   - **→ demander au titulaire** : saisir dans son navigateur l'adresse et le code affichés, avec son compte.

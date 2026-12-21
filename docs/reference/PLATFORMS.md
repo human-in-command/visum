@@ -2,8 +2,8 @@
 
 # Visum on Linux, macOS, and Windows
 
-> One codebase. Linux (primary workstation): systemd user units and XDG paths. macOS: same paths as Linux, scheduling via `launchd`. Windows: paths under `%APPDATA%` and `%LOCALAPPDATA%`, `msvcrt` file locks, NTFS ACLs, Task Scheduler.
-> Implementation: `assistant/plateforme.py`; sign-in command: `assistant/services_connexion.py`.
+> One codebase. Linux (primary workstation): systemd user units and XDG paths. macOS: same paths as Linux, scheduling via `launchd`. Windows: paths under `%APPDATA%` and `%LOCALAPPDATA%`, `LockFileEx` file locks, NTFS ACLs, Task Scheduler. Every system runs the same native static `visum` binary.
+> Implementation: `internal/platform/` and `internal/core/platform_pure.go`.
 
 ## Paths by operating system
 
@@ -14,15 +14,15 @@
 | Database `assistant.db` (connector tokens and settings included), locks `*.lock`, `sauvegardes/`, `pieces/` | `~/.local/state/assistant/` | `%LOCALAPPDATA%\assistant\` |
 | Write audit log `ecritures.log` | `~/.local/state/m365/` | `%LOCALAPPDATA%\m365\` |
 | Scheduler logs | systemd journal (Linux), `~/.local/state/assistant/journaux/` (macOS) | none (see Limitations) |
-| Semantic search (venv, models) | `~/.local/share/assistant/` | not supported |
+| Semantic search (ONNX Runtime, models) | `~/.local/share/assistant/` | `.local\share\assistant\` under the user profile |
 
 Environment variables always take precedence: `ASSISTANT_CONF` (config file), `ASSISTANT_DB` (database), `ASSISTANT_ECRITURES_LOG`, `ASSISTANT_PIECES`. Next comes `[base] chemin` in `assistant.ini`, then the table default.
 
-On Windows, `assistant.ini` is parsed with `configparser`: a literal `%` must be doubled (`%%`), and environment variables (`%LOCALAPPDATA%`) are **not** expanded. Write an absolute path, or leave the option unset to use the default.
+On Windows, in `assistant.ini`, a literal `%` must be doubled (`%%`), and environment variables (`%LOCALAPPDATA%`) are **not** expanded. Write an absolute path, or leave the option unset to use the default.
 
 ## File protection
 
-- **Linux, macOS**: database, token, backups, locks, and attachments are mode `600`; directories are mode `700` (`plateforme.proteger`). `visum state` warns if the database is readable by others.
+- **Linux, macOS**: database, token, backups, locks, and attachments are mode `600`; directories are mode `700`. `visum state` warns if the database is readable by others.
 - **Windows**: `chmod` does not protect files. `installer.ps1` applies an NTFS ACL **restricted to the current user** on the four directories (config and state, `assistant` and `m365`): inheritance stripped, full control granted solely to the user's SID, inherited by everything created inside (`icacls <dir> /inheritance:r /grant:r "*<SID>:(OI)(CI)F" /T`).
   `visum state` re-reads those ACLs (`icacls`) and warns if another account has access or inheritance is still enabled (`base.protection`: `acl réservée au titulaire` or `acl à revoir`).
   Intended consequence: `SYSTEM` and `Administrators` no longer have access (an administrator can still take ownership); a backup agent running as `SYSTEM` will not read these folders.
@@ -43,13 +43,13 @@ systemctl --user enable --now assistant-collecte.timer assistant-teams.timer ass
 
 ### macOS (`launchd`)
 
-Prerequisite: Python **3.12 or newer** (python.org or Homebrew; Apple's built-in Python 3.9 is rejected).
+Prerequisite: the `visum` binary (`~/.local/bin/visum`, `/usr/local/bin/visum`, `/opt/homebrew/bin/visum`, or in `PATH`).
 
 ```sh
-sh deploy/macos/installer.sh                 # or ASSISTANT_PYTHON=/path/to/python3.12 sh deploy/macos/installer.sh
+sh deploy/macos/installer.sh                 # or VISUM_BIN=/path/to/visum sh deploy/macos/installer.sh
 ```
 
-It creates `~/.config/assistant`, `~/.config/m365`, `~/.local/state/assistant/journaux`, and `~/.local/state/m365` with mode `700`, then installs three LaunchAgents into `~/Library/LaunchAgents` bound to the selected Python and repository path:
+It creates `~/.config/assistant`, `~/.config/m365`, `~/.local/state/assistant/journaux`, and `~/.local/state/m365` with mode `700`, then installs three LaunchAgents into `~/Library/LaunchAgents` that run the chosen binary:
 
 | Agent | Command | Interval |
 |---|---|---|
@@ -66,11 +66,9 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.assistant.collecte
 launchctl bootout gui/$(id -u)/local.assistant.collecte
 ```
 
-The `bin/visum` launcher (same as on Linux) invokes `python3` from `PATH`: on macOS it must be 3.12+, or invoke `python3.12 -m visum …` from the repository root.
-
 ### Windows (Task Scheduler)
 
-Prerequisite: the standalone `visum.exe` (no Python), by default at `%LOCALAPPDATA%\visum\visum.exe` (`python tools\update_runtime.py --binary` installs it).
+Prerequisite: the release binary, by default at `%LOCALAPPDATA%\visum\visum.exe`.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\installer.ps1
@@ -94,24 +92,23 @@ Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte     # same for t
 Disable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte
 ```
 
-The CLI launcher is `bin\visum.cmd` (`py -3.12 -m visum`, UTF-8).
 The installer is idempotent: re-running it reapplies ACLs and recreates the tasks in disabled state.
 
 ## Connecting to Microsoft 365
 
 1. Run `visum connection --settings` and type `TENANT_ID=…` and `CLIENT_ID=…` (obtained through a secure channel; input is hidden), then an empty line. They are stored in the database, never in a file.
-2. Run `visum connection` (Windows: `bin\visum.cmd connection`): prints a URL (`https://microsoft.com/devicelogin`) and a code to enter in a browser with the account holder's account; waits up to 15 minutes and stores the token in the database.
+2. Run `visum connection`: prints a URL (`https://microsoft.com/devicelogin`) and a code to enter in a browser with the account holder's account; waits up to 15 minutes and stores the token in the database.
 3. Run `visum connection --state`: validity, expiration, granted scopes, and the names of the stored settings (reads the database, no network call; a connection the provider refused to renew is told as such, with the command to log in again).
 
-Sign-in requests a **fixed** list of scopes (`auth.SCOPES_CONNEXION`): `SCOPES_DEFAUT` plus `Calendars.ReadWrite` and `Mail.ReadWrite`, nothing more (corporate tenants often disable user consent: any scope outside admin consent blocks sign-in). Access tokens, refresh tokens, and device codes are never printed or returned; a Microsoft refusal returns its `AADSTS…` code and message.
+Sign-in requests a **fixed** list of scopes (`internal/connectors/m365/signin.go`): the renewal scopes plus `Calendars.ReadWrite` and `Mail.ReadWrite`, nothing more (corporate tenants often disable user consent: any scope outside admin consent blocks sign-in). Access tokens, refresh tokens, and device codes are never printed or returned; a Microsoft refusal returns its `AADSTS…` code and message.
 The token refreshes automatically afterward; if it expires permanently, re-run `visum connection`.
 
 Recommended order: installer (secured folders) → `assistant.ini` → `connection --settings` → `connection` → `state` (scopes, file protection) → enable scheduling.
 
 ## Limitations
 
-- **Semantic search**: Linux and macOS only. On Windows, `[recherche] actif` defaults to `0`, `search install` refuses with a clear message, and exact-word FTS5 search remains available.
-- **Windows logs**: `pythonw` has no console, so task stdout/stderr is discarded. Failed passes remain visible in the database via `visum collection state` and `visum state` (`recent_failures`).
+- **Semantic search**: not available on Intel Macs (no pinned ONNX Runtime build for them); exact-word search remains.
+- **Windows logs**: the output of scheduled tasks is not kept. Failed passes remain visible in the database via `visum collection state` and `visum state` (`recent_failures`).
 - **Windows session**: tasks only run while the user is logged in (same as a macOS user LaunchAgent).
 - **Windows token under `%APPDATA%`**: with an enterprise roaming profile, this folder syncs to the domain server; on a standalone or non-roaming Azure AD machine, nothing leaves the host.
 - **Windows redirected `AppData`**: attachment-blocked directories are checked under `%USERPROFILE%`; redirection outside the profile is not covered.
@@ -120,14 +117,13 @@ Recommended order: installer (secured folders) → `assistant.ini` → `connecti
 
 ## Verification status across platforms
 
-The codebase was developed and verified on Linux (pure unit tests with simulated OS, CLI tested in a temporary `HOME`, `installer.sh` tested for template substitution and folder creation). Items to verify on a real macOS / Windows machine:
+Development and CI run on Linux (pure unit tests with simulated systems). The release workflow also builds the macOS and Windows binaries. Items to verify on a real macOS / Windows machine:
 
 - **macOS**: `installer.sh` (`plutil -lint`, `launchctl bootstrap`), the three LaunchAgents (intervals, `Nice`, error logs), `collect` under `launchd`.
 - **Windows**:
   - `installer.ps1` under Windows PowerShell 5.1 (unbounded repetition without `-RepetitionDuration`);
   - SID-based ACL creation and read-back in `visum state` (`icacls` output under OEM code page, `AzureAD\name` accounts);
-  - `msvcrt` locking across concurrent passes (`collect --teams` concurrency and blocking lock during token refresh);
-  - `os.replace` of the token and backup files while another process reads them;
-  - `bin\visum.cmd` Unicode handling and `pythonw` inside scheduled tasks;
-  - `tzdata` installation by the installer.
+  - file locking across concurrent passes (`collect --teams` concurrency and blocking lock during token refresh);
+  - accented characters in the console, and the scheduled tasks;
+  - `visum search install`.
 - **Both**: live `visum connection` against Microsoft (tested with a fake HTTP client).

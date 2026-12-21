@@ -56,7 +56,7 @@ At first, every message waits for you. Then you choose who your agent can reply 
   <img src="../assets/visum-preflight-flow.png" alt="Your agent asks, the words are sealed, you say yes, Visum checks again. The message leaves once, or Visum refuses it." width="100%">
 </p>
 
-Every outbound write — message, reaction, email, or calendar change — must pass a **three-stage cryptographic gate** enforced in pure Python:
+Every outbound write — message, reaction, email, or calendar change — must pass a **three-stage cryptographic gate** enforced in pure Go code:
 
 1. **Open Pre-Flight** — Declares channel, recipients, topic, and whether the message commits the owner (`--commitment yes|no`). Visum resolves the action matrix (`never`, `propose`, or `auto`), loads active mandates, validated writing style, and recent cross-channel exchanges, and snapshots the thread and group members.
 2. **Confirm & Seal (SHA-256)** — Computes and locks the **SHA-256 digest** of the exact outbound text (single-use, 20-minute TTL), blocks malformed drafts (`content_blocked`, exit `3`: unfilled `{name}` placeholders or literal `\n` escapes) and forbidden attachments (`attachment_forbidden`, exit `3`: `~/.ssh`, `.env`, symlinks, secret-like files), runs a zero-LLM Bayesian **voice/style-consistency check** ([`tone_check`](../../internal/core/tone_check.go) — compares the draft's shape to your own sent messages to keep your usual voice, not to hide the tool; non-blocking, 100% local, zero cloud call), and rejects unresolved blocking alerts or unauthorized commitments.
@@ -149,7 +149,7 @@ Find any promise, past follow-up, or buried exchange from six months ago by exac
 ## What it connects to
 
 - **Switch AI models anytime and keep your memory and rules**: works with **Claude Code**, **Cursor**, **GitHub Copilot**, **Gemini**, **Codex**, local models (**Ollama**, **vLLM**), or any CLI-capable agent.
-- **Channels**: **Microsoft 365** (Teams 1:1/group/self-notes + team channels read-only, Outlook email, Calendar, reactions, attachments), **Google / Gmail & Calendar** (threads, search, multi-calendar, **draft-first safety by default**), and **standard IMAP / SMTP** (Fastmail, Proton Bridge, iCloud, self-hosted, **draft-first safety by default**, *not tested on a real mailbox yet*) ship today in pure Python stdlib.
+- **Channels**: **Microsoft 365** (Teams 1:1/group/self-notes + team channels read-only, Outlook email, Calendar, reactions, attachments), **Google / Gmail & Calendar** (threads, search, multi-calendar, **draft-first safety by default**), and **standard IMAP / SMTP** (Fastmail, Proton Bridge, iCloud, self-hosted, **draft-first safety by default**, *not tested on a real mailbox yet*) ship today, built into the binary.
 - **Phone messaging (optional, through bridges you host)**: **SMS** via [android-sms-gateway](https://github.com/capcom6/android-sms-gateway) (capcom6), **WhatsApp** via [GOWA](https://github.com/aldinokemal/go-whatsapp-web-multidevice), and **Google Messages** (SMS, MMS, RCS) via `visum-gmessages-bridge`, built on [mautrix/gmessages](https://github.com/mautrix/gmessages). Plain text, direct sending closed until the owner opens it; WhatsApp and Google Messages rely on unofficial clients ([LIMITATIONS.md](LIMITATIONS.md)).
 - **Open Connector Roadmap**: The modular connector layer makes adding new channels straightforward — **Slack**, **Telegram**, **Discord**, and an **MCP Server Wrapper** are open for PRs. See [.github/CONTRIBUTING.md](../../.github/CONTRIBUTING.md).
 
@@ -161,7 +161,7 @@ Find any promise, past follow-up, or buried exchange from six months ago by exac
   <img src="../assets/visum-architecture.png" alt="Your AI agent runs Visum. Visum and its SQLite file are on your machine; Visum reads Microsoft 365, Gmail and your phone (SMS, WhatsApp, Google Messages), and sends with your visa." width="100%">
 </p>
 
-- **Zero-Port, Zero-LLM Core**: no open TCP port, no background web server, no model weights inside the core, and zero third-party mail SaaS storing your inbox. Single standalone binary or pure Python 3.12+ standard library + SQLite (contributors working on the incremental Go migration in [ADR 0002](../adr/0002-go-incremental-migration.md) need both Python 3.12+ and Go 1.24+; end users do not need Go).
+- **Zero-Port, Zero-LLM Core**: no open TCP port, no background web server, no model weights inside the core, and zero third-party mail SaaS storing your inbox. A single static Go binary (`CGO_ENABLED=0`) with SQLite built in: nothing else to install.
 - **Strict Multi-Space Isolation**: keep work and personal spaces (`work`, `personal`, `other`) strictly sealed inside one database, each with its own accounts, schedules, and pause switch (`actif = 0`).
 - **Portable Daemon & Native Schedulers**: run `visum watch` anywhere with zero OS scheduler setup, or use native templates for **Linux** (`systemd --user`), **macOS** (`launchd`), and **Windows** (Task Scheduler). See [PLATFORMS.md](PLATFORMS.md).
 

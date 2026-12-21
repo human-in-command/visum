@@ -25,20 +25,20 @@ qui la lis et qui agis.
   - valider les propositions, donner sa parole, poser les mandats ;
   - donner son accord avant toute action qui touche son Microsoft 365 hors des routines qu'il a décidées ;
   - transmettre la demande à l'IT si la connexion échoue (`AADSTS…`) : tu la prépares, il l'envoie.
-- Une installation qui demande des droits (Python, scripts Windows, planification) : tu expliques ce qu'elle fait et
+- Une installation qui demande des droits (binaire téléchargé, scripts Windows, planification) : tu expliques ce qu'elle fait et
   tu le fais valider avant de la lancer.
 - Dans `DEMARRER.md` et `INSTALLER.md`, ce que tu dois demander est marqué **→ demander au titulaire** ; le reste,
   tu le fais seul.
 
 ## Ce qu'est l'outil
 
-- Une **application en ligne de commande**, sans interface, sans port, sans LLM : `assistant`.
+- Une **application en ligne de commande**, sans interface, sans port, sans LLM : `visum`.
 - Elle donne à un agent un **accès cadré** au Microsoft 365 de son titulaire (la personne dont c'est le compte) :
   - **collecte** : chats Teams, chat de notes, mails, agenda, rangés dans une base SQLite locale ;
   - **mémoire** : personnes, faits, dossiers, règles, journal ;
   - **pre-flight** : toute écriture (message, mail, agenda, réaction) est déclarée, relue, confirmée avant de partir ;
   - **mandats** : ce que l'agent peut faire seul, posé par le titulaire et lui seul.
-- Python 3.12, bibliothèque standard seulement. Tout reste sur le poste du titulaire.
+- Un binaire Go statique (Go 1.24+, `CGO_ENABLED=0`) et SQLite en local. Tout reste sur le poste du titulaire.
 - **Les règles d'action sont dans le code**, pas dans ce texte : qui peut recevoir quoi, avec quelle marque, sur quelle
   parole. L'outil refuse et dit pourquoi (code de sortie 3). On n'apprend pas ces règles par cœur : on lit le refus.
 
@@ -91,6 +91,10 @@ Commandes d'entrée :
   connecteurs vivent dans la base (table `secret`), posés par `visum connection` et `visum connection --settings`.
 - **Aucun test sur le Microsoft 365 du titulaire** (même en lecture) hors des routines qu'il a décidées, sans son accord.
 
+## Développer ou maintenir Visum
+
+Les règles de développement font foi en anglais : [AGENTS.md](../../AGENTS.md) et les guides de [`AGENT_GUIDES/`](../../AGENT_GUIDES/). Le code : `internal/core/` (cœur pur et garde-fous), `internal/store/` (SQLite, migrations immuables numérotées), `locales/` (messages et catalogue d'erreurs), `cmd/visum/` (entrée). Vérifications : `gofmt -l .` (n'affiche rien), `go vet ./...`, `golangci-lint run`, `go test ./...`, `python3 tools/leak_gate.py check`.
+
 ## Renvois
 
 | Fichier | Contenu |
@@ -100,4 +104,4 @@ Commandes d'entrée :
 | `docs/guides/ASSISTANT.md` | le rôle : savoir-être et jugement, à lire en entrée de session |
 | `DECLENCHEMENT.md` | comment l'agent est réveillé (chat de notes, commande, ou à la demande) |
 | `PIEGES_GRAPH.md` | les pièges connus de Microsoft Graph et du tenant |
-| `README.md` | mode d'emploi complet de l'application et carte du code |
+| `REFERENCE.fr.md` | mode d'emploi complet de l'application et carte du code |

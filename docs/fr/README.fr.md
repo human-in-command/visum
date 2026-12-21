@@ -3,11 +3,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/human-in-command/visum/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/human-in-command/visum/ci.yml?branch=main&label=CI&style=flat-square&color=8f6f33" alt="État de la CI"></a>
-  <a href="LIMITES.md"><img src="https://img.shields.io/badge/status-0.x%20beta-141618?style=flat-square" alt="Bêta pré-1.0 (0.x)"></a>
+  <a href="https://github.com/human-in-command/visum/actions/workflows/go.yml"><img src="https://img.shields.io/github/actions/workflow/status/human-in-command/visum/go.yml?branch=main&label=CI&style=flat-square&color=8f6f33" alt="État de la CI"></a>
+  <a href="LIMITES.md"><img src="https://img.shields.io/badge/release-1.0-141618?style=flat-square" alt="Visum 1.0"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-8f6f33?style=flat-square" alt="Licence AGPL-3.0"></a>
-  <img src="https://img.shields.io/badge/python-3.12%2B-141618?style=flat-square" alt="Python 3.12+">
-  <img src="https://img.shields.io/badge/core%20deps-stdlib%20only-141618?style=flat-square" alt="Aucune dépendance externe dans le cœur">
+  <img src="https://img.shields.io/badge/Go-static%20binary-141618?style=flat-square" alt="Un seul binaire Go statique">
+  <img src="https://img.shields.io/badge/runtime-none%20to%20install-141618?style=flat-square" alt="Aucun runtime à installer">
   <a href="https://human-in-command.github.io/visum/"><img src="https://img.shields.io/badge/showcase-GitHub%20Pages-8f6f33?style=flat-square" alt="Vitrine interactive"></a>
 </p>
 
@@ -36,10 +36,10 @@
   <img src="../assets/visum-demo-fr.svg" alt="Trois questions posées à un agent IA relié à Visum : ce qu'il reste aujourd'hui, où en est Brightwater, et préparer une réunion et une réponse." width="100%">
 </p>
 
-Téléchargez le binaire autonome (Linux, macOS Apple Silicon, Windows) depuis la [dernière release GitHub](https://github.com/human-in-command/visum/releases/latest), ou installez avec Python 3.12+ (`uv`, wheel, sources, Docker : [INSTALLER.md](INSTALLER.md)) :
+Visum est un seul binaire statique, sans rien d’autre à installer. Téléchargez-le pour Linux, macOS ou Windows depuis la [dernière release GitHub](https://github.com/human-in-command/visum/releases/latest) (image Docker et compilation depuis les sources : [INSTALLER.md](INSTALLER.md)) :
 
 ```bash
-# Binaire autonome (ou : pipx install "git+https://github.com/human-in-command/visum.git")
+# Linux x86_64 ; prenez le fichier qui correspond à votre système
 sha256sum -c SHA256SUMS.txt --ignore-missing
 chmod +x visum-linux-x86_64
 mv visum-linux-x86_64 ~/.local/bin/visum
@@ -94,7 +94,7 @@ Architecture, mémoire SQLite, recherche hybride FTS5 + ONNX local et autonomie 
 - **Messagerie du téléphone (en option, ponts auto-hébergés)** : **SMS** via [android-sms-gateway](https://github.com/capcom6/android-sms-gateway) de capcom6, **WhatsApp** via [GOWA](https://github.com/aldinokemal/go-whatsapp-web-multidevice), et **Google Messages** (SMS, MMS, RCS) via un pont local bâti sur [mautrix/gmessages](https://github.com/mautrix/gmessages) — merci à ces projets. WhatsApp et Google Messages passent par des clients non officiels. Guides : [SMS](CONNECTEUR_SMS.md), [WhatsApp](CONNECTEUR_WHATSAPP.md), [Google Messages](CONNECTEUR_GMESSAGES.md) ; limites : [LIMITES.md](LIMITES.md).
 - **Prévenir votre agent** : donnez-lui [skills/visum/SKILL.md](../../skills/visum/SKILL.md) — un seul fichier lui apprend le contrat pendant que Visum applique mandats, règles et espaces en code.
 - **Mettre à jour** : base, configuration et jetons vivent hors du binaire et migrent automatiquement (`visum backup` d'abord si souhaité) — voir [INSTALLER.md](INSTALLER.md#mettre-à-jour).
-- **Passage à Go** : les versions `0.x` publiées tournent sur Python 3.12+ (binaire autonome ou `pipx`, bibliothèque standard seule) ; `main` passe progressivement à un seul binaire Go natif, famille de commandes par famille de commandes ([FEUILLE_DE_ROUTE.md](FEUILLE_DE_ROUTE.md)) — Go n'est pas à installer pour utiliser Visum.
+- **Un seul binaire** : Linux (x86_64, arm64), macOS (Apple Silicon, Intel) et Windows (x86_64), ou l’image Docker — Go n'est pas à installer pour utiliser Visum.
 
 ---
 
@@ -106,12 +106,12 @@ Architecture, mémoire SQLite, recherche hybride FTS5 + ONNX local et autonomie 
 |---|---|
 | [Vitrine (EN / FR)](https://human-in-command.github.io/visum/) | Une matinée avec Visum, en trois questions |
 | [DEMARRER.md](DEMARRER.md) | Démo complète, premier jour, phase d'adoption et autonomie progressive |
-| [INSTALLER.md](INSTALLER.md) | Binaire, `uv` / `pipx`, Docker, M365 / Gmail / IMAP, planificateurs et mise à jour |
+| [INSTALLER.md](INSTALLER.md) | Binaire, Docker, compilation, M365 / Gmail / IMAP, planificateurs et mise à jour |
 | [docs/reference/HOW_IT_WORKS.md](../reference/HOW_IT_WORKS.md) | Séquence pre-flight, mémoire relationnelle SQLite, recherche hybride et architecture locale (EN) |
 | [REFERENCE.fr.md](REFERENCE.fr.md) | Référence technique complète, catalogue de la CLI et matrice des règles |
 | [docs/reference/ERRORS.md](../reference/ERRORS.md) | Chaque `error.code`, code de sortie et remède (généré depuis le code, EN) |
 | [.github/SECURITY.md](../../.github/SECURITY.md) | Un garde-fou, pas un coffre-fort : modèle de menace à deux niveaux, garde-fous en code et signalement privé (EN) |
-| [LIMITES.md](LIMITES.md) | Ce contre quoi Visum ne protège pas, et ce qui n'est pas encore fait (pré-1.0) |
+| [LIMITES.md](LIMITES.md) | Ce contre quoi Visum ne protège pas, et ce qui n'est pas encore fait |
 | [FEUILLE_DE_ROUTE.md](FEUILLE_DE_ROUTE.md) | Ce qui est prévu, sans date, une issue par point |
 | [JOURNAL_DES_VERSIONS.md](JOURNAL_DES_VERSIONS.md) | Où vit l'historique des versions (GitHub Releases, `changelog.json`) |
 

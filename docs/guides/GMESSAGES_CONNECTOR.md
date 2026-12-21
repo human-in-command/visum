@@ -4,7 +4,7 @@
 
 > **Thank you, `mautrix/gmessages`.** Protocol support in the companion bridge (`visum-gmessages-bridge`) is built on [**`mautrix/gmessages`**](https://github.com/mautrix/gmessages) (`pkg/libgm`, AGPL-3.0-or-later). All "Google Messages for web" protocol work is theirs; Visum itself stays pure Python standard library and only consumes the bridge's loopback REST API.
 
-Connects Visum to a self-hosted Google Messages bridge over loopback HTTP/HTTPS using only the Python standard library (`assistant/connecteurs/gmessages/`), through the shared REST client (`assistant/connecteurs/rest.py`).
+Connects Visum to a self-hosted Google Messages bridge over loopback HTTP/HTTPS using only the Go standard library (`internal/connectors/gmessages/`), through the shared REST client (`internal/connectors/client.go`).
 
 This connector is **100 % optional**: it composes freely beside Microsoft 365, Gmail, IMAP, SMS Gateway, and WhatsApp accounts in the same Visum database and the same `assistant.ini`. **The bridge runs beside Visum, never inside it** — Visum ships no Google Messages protocol code, no pairing session, and no media cache of its own.
 
@@ -62,7 +62,7 @@ visum connection --settings --connector gmessages
 
 Accepted keys, one `KEY=value` per line on stdin:
 
-- `GMESSAGES_URL`: loopback bridge URL (e.g. `http://127.0.0.1:8765`). Plain `http://` is allowed only for loopback (`127.0.0.1`, `localhost`, `::1`), RFC 1918 private networks, `100.64.0.0/10`, and `*.ts.net`; any public host requires `https://`, and credentials in the URL are always refused (`rest.verifier_url` in `assistant/connecteurs/rest.py`).
+- `GMESSAGES_URL`: loopback bridge URL (e.g. `http://127.0.0.1:8765`). Plain `http://` is allowed only for loopback (`127.0.0.1`, `localhost`, `::1`), RFC 1918 private networks, `100.64.0.0/10`, and `*.ts.net`; any public host requires `https://`, and credentials in the URL are always refused (`rest.verifier_url` in `internal/connectors/client.go`).
 - `GMESSAGES_TOKEN`: mandatory Bearer token (`Authorization: Bearer <token>`, at least 16 bytes on the bridge). Stored only in SQLite `secret`, never printed, logged, or included in error messages.
 - `GMESSAGES_PHONE`: optional owner phone number in E.164 (e.g. `+33639980101`), used offline by `moi()` alongside SIM numbers reported by the bridge.
 - `ENVOI`: set `ENVOI=direct` only when the owner deliberately opens direct sending; any other value keeps sending closed.
@@ -114,7 +114,7 @@ Messages newer than or equal to the live collection cursor are left to regular c
 - **Collection** lists inbox conversations (`GET /chats?folder=inbox`, cursor-paginated and bounded), then fetches messages (`GET /chats/{conversation_id}/messages`, cursor-paginated with `since`) for new or changed conversations. The first pass is closed bootstrap (`sections_initiales = ["chats"]`), never waking anyone for old messages. Deleted, spam, blocked, and trash conversations, as well as tombstones and deleted messages, are skipped. One failing conversation warns and freezes only its own cursor; all others continue.
 - **Read/unread state (`source_read` / `source_unread`)** is collected without ever marking conversations read on the phone (no `GET` route calls `POST /chats/{id}/read`). When the owner reads a conversation on the phone or marks it unread, Visum records the updated state (visible in `visum to-handle`, `visum wakeup show N`, `visum context message ID`, and `visum message show ID --json`) without closing the message automatically: reading a text is a fact, not a reply.
 - **Messages sent from the phone** (`is_from_me`) are collected as the owner's (`de_titulaire = 1`, `emetteur = "titulaire"`), closed as owner messages without waking the agent, and recognized as owner replies covering preceding incoming messages.
-- **Sender attribution and contact names** use normalizable human phone numbers only (`assistant/noyau/telephone.py`), never display names. Short codes, alphanumeric senders, bots (`bot`, `penpal_bot`, `*.goog`), toll-free/emergency/invalid numbers, emails, and 1-on-1 read-only service conversations never receive a phone identity and are treated as automated senders (no human person record is created). When a contact display name is known by the phone (`participants[].name` / `first_name`, or `chat.name` on a 1-on-1 conversation when not a raw phone number), it is used to name the record while identity matching stays strictly on the E.164 phone number.
+- **Sender attribution and contact names** use normalizable human phone numbers only (`internal/core/memory_phone.go`), never display names. Short codes, alphanumeric senders, bots (`bot`, `penpal_bot`, `*.goog`), toll-free/emergency/invalid numbers, emails, and 1-on-1 read-only service conversations never receive a phone identity and are treated as automated senders (no human person record is created). When a contact display name is known by the phone (`participants[].name` / `first_name`, or `chat.name` on a 1-on-1 conversation when not a raw phone number), it is used to name the record while identity matching stays strictly on the E.164 phone number.
 - **Attachments** (MMS/RCS photos, audio, documents) are collected as pieces and downloaded on demand (`GET /chats/{conversation_id}/messages/{message_id}/attachments/{part_id}`), decrypted by the bridge, capped at 25 MiB, and written via `rest.ecrire_piece` (`0600` files in `0700` directories, no overwrites, forbidden extensions refused).
 - **Sending** executes a single `POST /send` per message (`conversation_id` for existing 1-on-1 or group chats, `phone` for new 1-on-1 chats) with an `Idempotency-Key` derived from the confirmed pre-flight, and never replays blindly. Sending is refused with zero HTTP calls until `ENVOI=direct` is set in the vault.
   - `200 OK` with a final `message_id` succeeds.
@@ -124,7 +124,7 @@ Messages newer than or equal to the live collection cursor are left to regular c
 
 ## Phone identities & routing
 
-Multi-account routing reuses the shared phone rules (`assistant/noyau/telephone.py`): `gmessages` advertises `PREFIXE = "gm"`, `ENVOI_PAR_CANAL = True`, `TEXTE_BRUT = True`, and `TEXTE_MAX = 4096`. Existing 1-on-1 and group chats route by their stored `gm:<conversation_id>` channel; starting a brand-new 1-on-1 conversation requires a unique E.164 phone number on the person record (ambiguity or missing phone is refused, never guessed).
+Multi-account routing reuses the shared phone rules (`internal/core/memory_phone.go`): `gmessages` advertises `PREFIXE = "gm"`, `ENVOI_PAR_CANAL = True`, `TEXTE_BRUT = True`, and `TEXTE_MAX = 4096`. Existing 1-on-1 and group chats route by their stored `gm:<conversation_id>` channel; starting a brand-new 1-on-1 conversation requires a unique E.164 phone number on the person record (ambiguity or missing phone is refused, never guessed).
 
 ## Correcting already-created records
 

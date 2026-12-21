@@ -93,8 +93,8 @@ And this is what your agent reads for "What do I have left?" (shortened; dates f
 
 ## Day 1
 
-- **Install**: follow [`INSTALL.md`](INSTALL.md) steps 1–5 (Python 3.12+, package/CLI, app settings via `visum connection --settings`, `assistant.ini`).
-  - **→ ask the owner**: approval before installing Python or running privileged/scheduling scripts, plus `TENANT_ID` / `CLIENT_ID` if you cannot read them yourself.
+- **Install**: follow [`INSTALL.md`](INSTALL.md) steps 1–5 (static binary, app settings via `visum connection --settings`, `assistant.ini`).
+  - **→ ask the owner**: approval before installing the binary or running privileged/scheduling scripts, plus `TENANT_ID` / `CLIENT_ID` if you cannot read them yourself.
 - **Authenticate**: run `visum connection` (device-code flow), then `visum connection --state` to inspect granted scopes.
   - **→ ask the owner**: open the URL and enter the code in their browser.
   - If Microsoft returns `AADSTS…`, that is an admin-consent requirement (see [`INSTALL.md`](INSTALL.md) §9). Draft the IT ticket; **→ ask the owner** to submit it.

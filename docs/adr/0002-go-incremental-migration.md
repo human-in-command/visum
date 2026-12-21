@@ -1,6 +1,10 @@
 # ADR 0002: Incremental migration from Python to Go
 
-Status: accepted
+Status: accepted — **Completed**
+
+## Completion
+
+The migration is finished: all 168 of 168 commands run natively in Go, the Python runtime is removed (#490), and Visum 1.0 ships as a single static binary (`CGO_ENABLED=0`) for Linux (x86_64, arm64), macOS (Apple Silicon, Intel) and Windows (x86_64), plus a container image. The sections below record the decision and the plan as they were written during the migration.
 
 ## Context
 

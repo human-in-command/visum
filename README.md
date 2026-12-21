@@ -3,11 +3,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/human-in-command/visum/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/human-in-command/visum/ci.yml?branch=main&label=CI&style=flat-square&color=8f6f33" alt="CI status"></a>
-  <a href="docs/reference/LIMITATIONS.md"><img src="https://img.shields.io/badge/status-0.x%20beta-141618?style=flat-square" alt="Pre-1.0 beta (0.x)"></a>
+  <a href="https://github.com/human-in-command/visum/actions/workflows/go.yml"><img src="https://img.shields.io/github/actions/workflow/status/human-in-command/visum/go.yml?branch=main&label=CI&style=flat-square&color=8f6f33" alt="CI status"></a>
+  <a href="docs/reference/LIMITATIONS.md"><img src="https://img.shields.io/badge/release-1.0-141618?style=flat-square" alt="Visum 1.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-8f6f33?style=flat-square" alt="AGPL-3.0 License"></a>
-  <img src="https://img.shields.io/badge/python-3.12%2B-141618?style=flat-square" alt="Python 3.12+">
-  <img src="https://img.shields.io/badge/core%20deps-stdlib%20only-141618?style=flat-square" alt="Zero external core dependencies">
+  <img src="https://img.shields.io/badge/Go-static%20binary-141618?style=flat-square" alt="Single static Go binary">
+  <img src="https://img.shields.io/badge/runtime-none%20to%20install-141618?style=flat-square" alt="No runtime to install">
   <a href="https://human-in-command.github.io/visum/"><img src="https://img.shields.io/badge/showcase-GitHub%20Pages-8f6f33?style=flat-square" alt="Interactive Showcase"></a>
 </p>
 
@@ -36,10 +36,10 @@
   <img src="docs/assets/visum-demo.svg" alt="Three questions asked to an AI agent connected to Visum: what is left today, where Brightwater stands, and preparing a meeting and reply." width="100%">
 </p>
 
-Download the standalone binary (Linux, macOS Apple Silicon, Windows) from the [latest GitHub Release](https://github.com/human-in-command/visum/releases/latest), or install with Python 3.12+ (`uv`, wheel, source, Docker: [docs/guides/INSTALL.md](docs/guides/INSTALL.md)):
+Visum is a single static binary, with nothing else to install. Download it for Linux, macOS or Windows from the [latest GitHub Release](https://github.com/human-in-command/visum/releases/latest) (Docker image and source build: [docs/guides/INSTALL.md](docs/guides/INSTALL.md)):
 
 ```bash
-# Standalone binary (or: pipx install "git+https://github.com/human-in-command/visum.git")
+# Linux x86_64; pick the file that matches your system
 sha256sum -c SHA256SUMS.txt --ignore-missing
 chmod +x visum-linux-x86_64
 mv visum-linux-x86_64 ~/.local/bin/visum
@@ -94,7 +94,7 @@ Architecture, SQLite memory, hybrid FTS5 + local ONNX search, and earned autonom
 - **Phone messaging (optional, self-hosted bridges)**: **SMS** through [android-sms-gateway](https://github.com/capcom6/android-sms-gateway) by capcom6, **WhatsApp** through [GOWA](https://github.com/aldinokemal/go-whatsapp-web-multidevice), and **Google Messages** (SMS, MMS, RCS) through a loopback bridge built on [mautrix/gmessages](https://github.com/mautrix/gmessages) — thanks to these projects. WhatsApp and Google Messages use unofficial clients. Guides: [SMS](docs/guides/SMS_CONNECTOR.md), [WhatsApp](docs/guides/WHATSAPP_CONNECTOR.md), [Google Messages](docs/guides/GMESSAGES_CONNECTOR.md); limits: [docs/reference/LIMITATIONS.md](docs/reference/LIMITATIONS.md).
 - **Tell your agent**: hand it [skills/visum/SKILL.md](skills/visum/SKILL.md) — one file teaches any CLI-capable agent the contract while Visum enforces mandates, rules, and spaces in code.
 - **Upgrading**: database, config, and tokens live outside the binary and migrate automatically (`visum backup` first if desired) — see [docs/guides/INSTALL.md](docs/guides/INSTALL.md#updating).
-- **Runtime transition**: published `0.x` releases run on Python 3.12+ (standalone binary or `pipx`, stdlib only); `main` is incrementally migrating to a single native Go binary, command family by command family ([docs/reference/ROADMAP.md](docs/reference/ROADMAP.md)) — end users do not need Go installed.
+- **One binary**: Linux (x86_64, arm64), macOS (Apple Silicon, Intel) and Windows (x86_64), or the Docker image — you do not need Go to use Visum.
 
 ---
 
@@ -106,12 +106,12 @@ Architecture, SQLite memory, hybrid FTS5 + local ONNX search, and earned autonom
 |---|---|
 | [Showcase (EN / FR)](https://human-in-command.github.io/visum/) | A morning with Visum, in three questions |
 | [docs/guides/GETTING_STARTED.md](docs/guides/GETTING_STARTED.md) | Demo walkthrough, Day-1 onboarding, adoption phase, and earned autonomy |
-| [docs/guides/INSTALL.md](docs/guides/INSTALL.md) | Binary, `uv` / `pipx`, Docker, M365 / Gmail / IMAP setup, schedulers, and upgrading |
+| [docs/guides/INSTALL.md](docs/guides/INSTALL.md) | Binary, Docker, source build, M365 / Gmail / IMAP setup, schedulers, and upgrading |
 | [docs/reference/HOW_IT_WORKS.md](docs/reference/HOW_IT_WORKS.md) | Pre-flight sequence, SQLite relational memory, hybrid search, and local architecture |
 | [docs/reference/REFERENCE.md](docs/reference/REFERENCE.md) | Complete technical reference, CLI catalog, and policy matrix |
 | [docs/reference/ERRORS.md](docs/reference/ERRORS.md) | Every `error.code`, exit code, and fix (generated from code) |
 | [.github/SECURITY.md](.github/SECURITY.md) | A guardrail, not a vault: two-tier threat model, hardcoded guardrails, and private vulnerability reporting |
-| [docs/reference/LIMITATIONS.md](docs/reference/LIMITATIONS.md) | What Visum does not protect against, and what is not done yet (pre-1.0) |
+| [docs/reference/LIMITATIONS.md](docs/reference/LIMITATIONS.md) | What Visum does not protect against, and what is not done yet |
 | [docs/reference/ROADMAP.md](docs/reference/ROADMAP.md) | Planned work, without dates, one issue per item |
 | [CHANGELOG.md](CHANGELOG.md) | Where the release history lives (GitHub Releases, `changelog.json`) |
 
