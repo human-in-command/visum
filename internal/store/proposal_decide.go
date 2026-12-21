@@ -125,16 +125,16 @@ func (d *DB) DecideProposal(ctx context.Context, in ProposalDecisionInput) (Prop
 			return nil
 		}
 		out.Status = settlement.Status
-		out.SettledIDs, err = d.settleWaitingMessages(ctx, c, row, settlement, in)
+		out.SettledIDs, err = d.settleWaitingMessages(ctx, c, row, settlement, in.ProposalID, in.By, in.ApprovalID, in.Now)
 		return err
 	})
 	return out, err
 }
 
 // settleWaitingMessages is `regler_messages`: the messages the proposal held as proposed get the status of the
-// decision, with its coded reason and the approval behind it.
+// decision or drop, with its coded reason and optional approval behind it.
 func (d *DB) settleWaitingMessages(ctx context.Context, c *sql.Conn, proposal map[string]any,
-	settlement core.Settlement, in ProposalDecisionInput) ([]int64, error) {
+	settlement core.Settlement, proposalID int64, by string, approvalID int64, now string) ([]int64, error) {
 	rows, err := rowMap(ctx, c, "SELECT s.id, s.message_id, s.le, s.raison FROM message_statut s JOIN message m "+
 		"ON m.id=s.message_id WHERE m.statut='propose' AND s.statut='propose' AND (m.canal_id=? OR m.id=?) "+
 		"ORDER BY s.le, s.id", nullableInt64Arg(intPtr(proposal, "canal_id")), nullableInt64Arg(intPtr(proposal, "message_id")))
@@ -150,10 +150,10 @@ func (d *DB) settleWaitingMessages(ctx context.Context, c *sql.Conn, proposal ma
 	if id := intPtr(proposal, "message_id"); id != nil {
 		target = *id
 	}
-	ids := core.ProposalMessageIDs(in.ProposalID, target, statuses)
+	ids := core.ProposalMessageIDs(proposalID, target, statuses)
 	for _, id := range ids {
-		if err := d.AddStateOnConn(ctx, c, "message_statut", id, settlement.Status, in.By,
-			core.SettlementReason(settlement.Code, in.ProposalID), in.ApprovalID, in.Now); err != nil {
+		if err := d.AddStateOnConn(ctx, c, "message_statut", id, settlement.Status, by,
+			core.SettlementReason(settlement.Code, proposalID), approvalID, now); err != nil {
 			return nil, err
 		}
 	}

@@ -25,7 +25,7 @@ func runProposal(argv []string, req request, prog0 string, stdout, stderr io.Wri
 func proposalGroupDecl() groupDecl {
 	verbs := map[string]verbDecl{
 		"decide": proposalDecideDecl(),
-		"drop":   {internal: "proposition abandonner"}, //nolint:misspell // internal command name, translated at the boundary
+		"drop":   proposalDropDecl(),
 		"list": {
 			internal: "proposition lister", //nolint:misspell // internal command name, translated at the boundary
 			decl: commandDecl{options: []optDecl{

@@ -68,8 +68,7 @@ DELEGATED_COMMANDS = {
     ("mail", "create"),
     ("mail", "reply"),
     ("mail", "forward"),
-    # proposal: drop is a write
-    ("proposal", "drop"),
+    # proposal: all verbs are native Go (#401, #455, #605)
     # send: in part, see PARTLY_NATIVE_COMMANDS
     ("send",),
     # style: all verbs are native Go (#401, #445, #446)
