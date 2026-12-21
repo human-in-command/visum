@@ -2,7 +2,8 @@
 
 // Package wire holds what two connector adapters read the same way from a bridge payload: tolerant JSON fields, a
 // strict JSON decoding, plain-text cuts, safe file names, the merge of people, cursor copies and the idempotency key of
-// a write. Nothing here knows a provider, makes a call or reads a clock.
+// a write. It also normalizes reactions: the names Microsoft 365 used to know and the emoji guardrails, shared by every
+// connector. Nothing here knows a provider, makes a call or reads a clock.
 package wire
 
 import (

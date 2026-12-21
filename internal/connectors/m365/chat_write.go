@@ -10,24 +10,16 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
+	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
 )
 
 const (
-	typePair         = "oneOnOne"
-	typeGroup        = "group"
-	maxReactionRunes = 8
-	keycapMark       = '\u20e3'
-	emojiJoiner      = '\u200d'
-	maxHostedPages   = 3
-	codeUsage        = "usage"
+	typePair       = "oneOnOne"
+	typeGroup      = "group"
+	maxHostedPages = 3
 )
-
-// reactionNames are the keys of reactionEmojis, in the order a refusal gives them.
-const reactionNames = "like, heart, laugh, surprised, sad, angry"
 
 var (
 	_ core.ConnectorChatOpener    = (*Connector)(nil)
@@ -277,39 +269,5 @@ func (c *Connector) React(ctx context.Context, authorization core.WriteAuthoriza
 
 // NormalizeReaction gives the emoji of a name Graph used to know, or an emoji as it is.
 func (c *Connector) NormalizeReaction(text string) (string, error) {
-	text = strings.TrimSpace(text)
-	refuse := func(key string, params ...core.Param) (string, error) {
-		return "", &core.AppError{Code: codeUsage, Reason: c.environment.Translator.T(key, params...)}
-	}
-	if text == "" {
-		return refuse("msg.m365_analyse.empty_reaction")
-	}
-	shown := core.StringParam("reaction", core.PythonRepr(text))
-	if !strings.ContainsFunc(text, func(r rune) bool { return r > unicode.MaxASCII }) {
-		if emoji := reactionEmojis[strings.ToLower(text)]; emoji != "" {
-			return emoji, nil
-		}
-		return refuse("msg.m365_analyse.reaction_unknown", shown, core.StringParam("names", reactionNames))
-	}
-	if count := utf8.RuneCountInString(text); count > maxReactionRunes {
-		return refuse("msg.m365_analyse.reaction_too_long", core.IntParam("n", int64(count)))
-	}
-	for i, r := range text {
-		char := core.StringParam("char", core.PythonRepr(string(r)))
-		switch {
-		case r <= unicode.MaxASCII:
-			// The base of a keycap is the one ASCII character an emoji may start with.
-			if i != 0 || !strings.ContainsRune("0123456789#*", r) || !strings.ContainsRune(text, keycapMark) {
-				return refuse("msg.m365_analyse.reaction_ascii_forbidden", shown, char)
-			}
-		case r != emojiJoiner && !unicode.In(r, unicode.So, unicode.Sk, unicode.Me, unicode.Mn):
-			return refuse("msg.m365_analyse.reaction_not_emoji", shown, char, core.StringParam("code", strings.ToUpper(hexCode(r))))
-		}
-	}
-	return text, nil
-}
-
-func hexCode(r rune) string {
-	code := strconv.FormatInt(int64(r), 16)
-	return strings.Repeat("0", max(0, 4-len(code))) + code
+	return wire.NormalizeReaction(c.environment.Translator, text)
 }
