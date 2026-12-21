@@ -512,13 +512,12 @@ func (r *reactRun) localActivity(ctx context.Context, facts store.PreflightFacts
 		return nil, false, nil
 	}
 	tr := r.native.rt.tr
-	passes, err := r.native.db.CollectionPasses(ctx)
+	warning, err := collectionFreshnessWarning(ctx, r.native)
 	if err != nil {
 		return nil, false, err
 	}
-	if report := core.EvaluateCollectionFreshness(passes, nowISO(r.native), r.native.rt.loc,
-		freshnessThreshold(r.native.conf), tr); report != nil {
-		r.warnings = append(r.warnings, report.Warning)
+	if warning != "" {
+		r.warnings = append(r.warnings, warning)
 	}
 	targets, err := r.native.db.PreflightActivityTargets(ctx, facts)
 	if err != nil {

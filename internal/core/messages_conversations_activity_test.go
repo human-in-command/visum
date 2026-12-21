@@ -206,6 +206,66 @@ func TestCollectionFreshnessReport(t *testing.T) {
 	}
 }
 
+func TestFilterRelevantCollectionPassesAndFreshness(t *testing.T) {
+	loc, err := LoadLocation("Europe/Paris")
+	if err != nil {
+		t.Fatal(err)
+	}
+	staleAt := "2026-10-20T07:00:00Z"
+	now := "2026-10-20T10:00:00Z"
+	tr := testTranslator(t)
+
+	supportsChats := func(provider string) bool {
+		switch provider {
+		case "gmail", "imap":
+			return false
+		case "m365", "whatsapp":
+			return true
+		default:
+			return true
+		}
+	}
+
+	// Stale gmail:teams / imap:teams are ignored when supportsChats returns false.
+	filtered := FilterRelevantCollectionPasses([]CollectionPass{
+		{Connector: "gmail:teams", FinishedAt: &staleAt},
+		{Connector: "imap:teams"},
+	}, supportsChats)
+	if len(filtered) != 0 {
+		t.Fatalf("non-chat :teams passes must be dropped, got %+v", filtered)
+	}
+	if report := EvaluateCollectionFreshness(filtered, now, loc, 60, tr); report != nil {
+		t.Fatalf("non-chat :teams passes must not warn, got %+v", report)
+	}
+
+	// Stale bare gmail still warns even when supportsChats("gmail") == false.
+	gmailFiltered := FilterRelevantCollectionPasses([]CollectionPass{
+		{Connector: "gmail", FinishedAt: &staleAt},
+		{Connector: "gmail:teams", FinishedAt: &staleAt},
+	}, supportsChats)
+	report := EvaluateCollectionFreshness(gmailFiltered, now, loc, 60, tr)
+	if report == nil || len(report.Sources) != 1 || report.Sources[0].Connector != "gmail" {
+		t.Fatalf("bare gmail must still warn, got %+v", report)
+	}
+
+	// Stale m365:teams, whatsapp:teams, and unknown custom:teams still warn.
+	chatFiltered := FilterRelevantCollectionPasses([]CollectionPass{
+		{Connector: "m365:teams", FinishedAt: &staleAt},
+		{Connector: "whatsapp:teams", FinishedAt: &staleAt},
+		{Connector: "custom:teams", FinishedAt: &staleAt},
+	}, supportsChats)
+	chatReport := EvaluateCollectionFreshness(chatFiltered, now, loc, 60, tr)
+	if chatReport == nil || len(chatReport.Sources) != 3 {
+		t.Fatalf("chat and unknown :teams passes must warn, got %+v", chatReport)
+	}
+
+	// Nil supportsChats keeps all passes unchanged.
+	all := []CollectionPass{{Connector: "gmail:teams", FinishedAt: &staleAt}}
+	if got := FilterRelevantCollectionPasses(all, nil); len(got) != 1 {
+		t.Fatalf("nil supportsChats must keep all passes, got %+v", got)
+	}
+}
+
 func TestMailReadHelpers(t *testing.T) {
 	if normalized, ok := NormalizeMailAddress("  Nadia@Example.Test "); !ok || normalized != "nadia@example.test" {
 		t.Fatalf("normalized: %q %v", normalized, ok)
