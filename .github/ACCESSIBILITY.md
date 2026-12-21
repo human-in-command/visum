@@ -18,7 +18,7 @@ Visum is committed to being usable by everyone, including developers, operators,
 
 ## Supported Environments
 
-- **CLI**: Linux, macOS, and Windows terminals (UTF-8) with Python 3.12+, plus Docker containers (`ghcr.io/human-in-command/visum`).
+- **CLI**: Linux, macOS, and Windows terminals (UTF-8) running a static Go binary (no runtime required), plus Docker containers (`ghcr.io/human-in-command/visum`).
 - **Showcase site**: modern desktop and mobile browsers (Chromium, Firefox, Safari) with keyboard navigation and screen readers (NVDA, VoiceOver, Orca).
 
 ## Known Limitations

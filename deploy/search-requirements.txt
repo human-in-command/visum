@@ -1,5 +1,0 @@
-# Dependencies for the local semantic search venv, installed by `visum search install`
-# (venv outside the repository: ~/.local/share/assistant/venv). Used only by assistant/embeddings_travailleur.py.
-numpy==2.5.4
-onnxruntime==1.31.0
-tokenizers==0.23.3

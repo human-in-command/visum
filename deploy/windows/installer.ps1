@@ -5,7 +5,6 @@
 .DESCRIPTION
   1. Finds the standalone `visum.exe` (no Python needed): -Visum, then $env:VISUM_BIN, then
      %LOCALAPPDATA%\visum\visum.exe (where `python tools\update_runtime.py --binary` installs it), then `visum` in PATH.
-     Until the launcher switch of #490, bin\visum.cmd in a checkout still runs the Python code: pass a binary here.
   2. Creates the configuration folders (%APPDATA%\assistant, %APPDATA%\m365) and state folders (%LOCALAPPDATA%\assistant,
      %LOCALAPPDATA%\m365) and sets an ACL reserved to the current user: inheritance removed, full control for that user
      only, inherited by everything created inside (chmod protects nothing on Windows). `visum state` reports a missing ACL.

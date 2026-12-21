@@ -949,7 +949,7 @@ tout passe par le registre (`internal/connectors/registry.go`) et les ports du c
 
 ## Exploitation
 
-- Installer : `bin/visum` lié dans `~/.local/bin/visum` ; `deploy/linux-systemd/installer.sh` copie les unités (n'active rien) ;
+- Installer : binaire statique `visum` placé dans `~/.local/bin/visum` ; `deploy/linux-systemd/installer.sh` copie les unités (n'active rien) ;
   activer : `systemctl --user enable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer`.
 - Premier passage : `visum collection seed` (messages existants marqués `closed`, aucun réveil).
 - Voir ce qui tourne : `systemctl --user list-timers 'assistant-*'`, `journalctl --user -u assistant-collecte -u assistant-teams`, `visum state`.

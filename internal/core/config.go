@@ -357,7 +357,7 @@ var defaultSections = []defaultEntries{
 	}},
 	{"recherche", []struct{ key, value string }{
 		{"actif", "1"},
-		{"venv", "~/.local/share/assistant/venv"},
+		{"runtime", "~/.local/share/assistant/onnxruntime"},
 		{"modeles", "~/.local/share/assistant/modeles"},
 		{"modele", "multilingual-e5-small"},
 		{"threads", "2"}, {"nice", "15"},

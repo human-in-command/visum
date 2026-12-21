@@ -1,7 +1,7 @@
 #!/bin/sh
 # Copies the systemd user units into ~/.config/systemd/user/ and reloads systemd.
 # ENABLES AND STARTS NOTHING. The units run %h/.local/bin/visum: put the `visum` executable there first
-# (release binary renamed to `visum`, or `pipx install`, which links it there).
+# (release binary renamed to `visum`).
 # Then: systemctl --user enable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer
 set -eu
 here=$(dirname "$(readlink -f "$0")")
