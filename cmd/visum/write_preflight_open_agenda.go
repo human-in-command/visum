@@ -185,7 +185,7 @@ func lookupAgendaEventNative(ctx context.Context, native nativeRead, v *leafValu
 	if err := checkSpacesReadable(ctx, native); err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 	}
-	source, err := agendaSourceAccount(ctx, native, ev)
+	_, err = agendaSourceAccount(ctx, native, ev)
 	if err != nil {
 		var appErr *core.AppError
 		if ev != nil && errors.As(err, &appErr) && (appErr.Code == "compte_inconnu" || appErr.Code == core.CodeExternal) {
@@ -194,14 +194,6 @@ func lookupAgendaEventNative(ctx context.Context, native nativeRead, v *leafValu
 			return 0, false
 		}
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
-	}
-	if !source.Native {
-		warnings, code, done := agendaSourceUnreadable(ctx, native, internal, source.System, "lire_evenement", ev, wantJSON, stdout, stderr)
-		if done {
-			return code, true
-		}
-		plan.warnings = append(plan.warnings, warnings...)
-		return 0, false
 	}
 	warnings, code, done := agendaRereadEventAtSource(ctx, native, v, internal, ref, ev, wantJSON, stdout, stderr)
 	if done {

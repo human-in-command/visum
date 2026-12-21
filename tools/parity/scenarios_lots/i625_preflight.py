@@ -9,7 +9,7 @@ _TEAM_CHANNEL_SEED = _FRESH_PASS_SEED + (
     "VALUES (901, 'm365', 'canal_equipe', 'fx-team-901', 'Fixture team channel')",
     "INSERT INTO preflight (id, expire_le, action, canal_id, destinataires, sujet_texte, engagement, etat, cree_le) "
     "VALUES (901, '2099-01-01T00:00:00Z', 'message', 901, "
-    "'[{\"personne_id\": 2, \"nom\": \"Claire Essai\"}]', 'fx-dashboard', 'non', 'ouvert', '2026-10-20T09:55:00Z')",
+    "'[{\"personne_id\": 2, \"nom\": \"Claire Essai\"}]', 'fx-dashboard', 'non', 'ouvert', '2026-10-20T10:00:00Z')",
 )
 
 _LOCKED_MAIL_SEED = (
@@ -20,7 +20,7 @@ _LOCKED_MAIL_SEED = (
     "VALUES (901, '2099-01-01T00:00:00Z', 'mail', 901, "
     "'[{\"personne_id\": 2, \"nom\": \"Daniel Okafor\", \"adresse\": \"daniel.okafor@brightwater-foods.example\"}]', "
     "'budget', 'non', 'repondre', '{\"to\": [\"daniel.okafor@brightwater-foods.example\"], \"cc\": [], \"bcc\": []}', "
-    "'ouvert', '2026-10-20T09:55:00Z')",
+    "'ouvert', '2026-10-20T10:00:00Z')",
 )
 
 _UNGUARDED_GROUP_SEED = _FRESH_PASS_SEED + (
@@ -68,7 +68,8 @@ SCENARIOS = (
              fixture="v41_populated"),
     _open_pf("preflight-open-mail-whatsapp-bcc-refused-v41_populated",
              ("--action", "mail", "--mail-operation", "create", "--connector", "whatsapp",
-              "--bcc", "camille.dupont@client.example", "--topic", "fx-dashboard", "--commitment", "no"),
+              "--to", "camille.dupont@client.example", "--bcc", "bcc@client.example",
+              "--topic", "fx-dashboard", "--commitment", "no"),
              3, "native Go (#625): plain-text connector without blind-copy capability refuses --bcc",
              fixture="v41_populated", volatile=()),
     _open_pf("preflight-open-agenda-missing-event-i625-demo",
