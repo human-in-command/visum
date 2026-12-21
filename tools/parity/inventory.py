@@ -57,9 +57,8 @@ DELEGATED_COMMANDS = {
     ("agenda", "meeting"),
     ("agenda", "modify"),
     ("agenda", "reply"),
-    # message: backfill-bursts stays with Python; sender-backfill (#479) and refetch-source-class (#478)
-    # are native Go
-    ("message", "backfill-bursts"),
+    # message: all verbs are native Go — confirm and sender (#453), sender-backfill (#479),
+    # refetch-source-class (#478), qualify, backfill-bursts (#606)
     # collection: every verb is native Go — state and backfill-accounts (#456), seed (#468 PR 1) and
     # history (#468 PR 2)
     # channel: set and make-reactive are native Go (#452), attach-members too (#479)
