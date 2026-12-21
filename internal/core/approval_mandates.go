@@ -101,7 +101,7 @@ func ParseMandateLineText(text string, tr *Translator) (MandateLineDraft, error)
 		if !known {
 			allowed := make([]string, 0, len(mandateLineKeys))
 			for k := range mandateLineKeys {
-				allowed = append(allowed, k)
+				allowed = append(allowed, strings.TrimLeft(tr.OptionName("--"+k, ""), "-"))
 			}
 			sort.Strings(allowed)
 			return MandateLineDraft{}, usageError(tr.T("msg.services_regles.line_unknown_key",

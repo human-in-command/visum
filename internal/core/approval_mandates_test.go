@@ -47,7 +47,7 @@ func TestParseMandateLineText(t *testing.T) {
 		t.Fatalf("%q", reason)
 	}
 	reason = usageReason(t, func() error { _, err := ParseMandateLineText("send=auto", tr); return err }())
-	if !strings.Contains(reason, "unknown key 'send' (allowed: canal, canal-type, envoi, groupe, marque, personne, sujet, texte-marque)") { //nolint:misspell // internal keys
+	if !strings.Contains(reason, "unknown key 'send' (allowed: channel, channel-type, group, mark, marked-text, person, send, topic)") {
 		t.Fatalf("%q", reason)
 	}
 }
