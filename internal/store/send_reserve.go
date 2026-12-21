@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 	"unicode/utf8"
 
 	"modernc.org/sqlite"
@@ -24,7 +25,8 @@ import (
 // SendReservation is one send to reserve. ProposalID is nil for a send by message or a first message: a proposal is
 // then created, judged automatic for CoveredBy (the reason, already in the owner's words). MessageID is nil for a first
 // message, which answers none. Text is the text the pre-flight sealed, MarkedText the one that leaves. PreflightID is 0
-// when no pre-flight is consumed.
+// when no pre-flight is consumed. AutoWay controls the stored `envoi.mode`; CapCheck controls automatic-send cap
+// enforcement (false when a validated proposal bypasses caps while keeping `AutoWay` unchanged).
 type SendReservation struct {
 	ProposalID  *int64
 	MessageID   *int64
@@ -36,10 +38,12 @@ type SendReservation struct {
 	MarkedText  string
 	Mode        core.SendMode
 	AutoWay     bool
+	CapCheck    bool
 	CoveredBy   string
 	ApprovalID  *int64
 	PreflightID int64
 	Now         string
+	Location    *time.Location
 	Translator  *core.Translator
 }
 
@@ -65,6 +69,11 @@ func (d *DB) ReserveSend(ctx context.Context, in SendReservation) (SendReserved,
 		}
 		if err != nil {
 			return err
+		}
+		if in.CapCheck {
+			if err = checkAutoSendCapOnConn(ctx, c, in.Now, in.Location, in.Translator); err != nil {
+				return err
+			}
 		}
 		if out.SendID, err = d.insertSendReservation(ctx, c, out.ProposalID, in); err != nil {
 			return err

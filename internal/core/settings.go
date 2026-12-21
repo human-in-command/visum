@@ -31,7 +31,7 @@ type Setting struct {
 	SpaceKeys  []string // keys in [espace.<slug>]: the setting may be set for one space
 }
 
-// Settings is the closed list of the eight personal settings (`REGLAGES`).
+// Settings is the closed list of the ten personal settings (`REGLAGES`).
 var Settings = []Setting{
 	{
 		Name: "wake_hours", Type: "hours", Default: "8-20", Phrase: "msg.reglages.wake_hours",
@@ -69,6 +69,14 @@ var Settings = []Setting{
 	{
 		Name: "meeting_change_days", Type: "int", Default: "7", Phrase: "msg.reglages.meeting_change_days",
 		Min: 1, Max: 14,
+	},
+	{
+		Name: SettingAutoCapHourly, Type: "int", Default: "0", Phrase: "msg.reglages.auto_cap_hourly",
+		Min: 0, Max: 100000,
+	},
+	{
+		Name: SettingAutoCapDaily, Type: "int", Default: "0", Phrase: "msg.reglages.auto_cap_daily",
+		Min: 0, Max: 100000,
 	},
 }
 

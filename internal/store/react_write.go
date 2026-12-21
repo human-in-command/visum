@@ -13,6 +13,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 	"unicode/utf8"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -33,6 +34,7 @@ type ReactionReservation struct {
 	ApprovalID  *int64
 	PreflightID int64
 	Now         string
+	Location    *time.Location
 	Translator  *core.Translator
 }
 
@@ -42,6 +44,11 @@ func (d *DB) ReserveReaction(ctx context.Context, in ReactionReservation) (int64
 	var sendID int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		var err error
+		if in.AutoWay {
+			if err = checkAutoSendCapOnConn(ctx, c, in.Now, in.Location, in.Translator); err != nil {
+				return err
+			}
+		}
 		sendID, err = d.insertReactionReservation(ctx, c, in)
 		if err != nil {
 			return err

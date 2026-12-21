@@ -8,6 +8,7 @@ import (
 	"context"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,8 +18,9 @@ import (
 
 // settingStoreAdapter is the core setting store port over the SQLite depot.
 type settingStoreAdapter struct {
-	db  *store.DB
-	ctx context.Context
+	db         *store.DB
+	ctx        context.Context
+	approvalID int64
 }
 
 var _ core.SettingStore = (*settingStoreAdapter)(nil)
@@ -30,12 +32,12 @@ func (a *settingStoreAdapter) SettingRows() (map[string]string, error) {
 
 // PutSetting writes one set value, by its holder.
 func (a *settingStoreAdapter) PutSetting(key, value, by string) error {
-	return a.db.SetSetting(a.ctx, key, value, by, 0)
+	return a.db.SetSetting(a.ctx, key, value, by, a.approvalID)
 }
 
 // DeleteSetting drops one set value, by its holder.
 func (a *settingStoreAdapter) DeleteSetting(key, by string) (bool, error) {
-	return a.db.DeleteSetting(a.ctx, key, by)
+	return a.db.DeleteSettingWithApproval(a.ctx, key, by, a.approvalID)
 }
 
 // settingVerbs are the verbs of the setting group, in the order the parser lists them.
@@ -114,7 +116,7 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	}[verb]
 	public := "setting " + verb
 
-	spec := leafSpec{allowSpace: verb != "list"}
+	spec := leafSpec{allowSpace: verb != "list", allowApproval: verb != "list"}
 	parsed := parseLeaf(rest[verbAt+1:], globals, spec)
 	if parsed.help {
 		return writeHelp(argv, public, stdout, stderr)
@@ -172,6 +174,7 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	adapter := &settingStoreAdapter{db: db, ctx: ctx}
 
 	var lines []core.SettingLine
+	var warnings []string
 	switch verb {
 	case "list":
 		lines, err = core.ListSettings(adapter, confFile, "")
@@ -183,6 +186,18 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 		if reason, refused := settingRefusal(rt, confFile, name, space, &value, true); refused {
 			return fail(reason)
 		}
+		if core.IsAutoCapSetting(name) {
+			s, _ := core.SettingByName(name)
+			normalized, _ := core.AnalyzeSetting(s, value)
+			newCap, _ := strconv.Atoi(normalized)
+			approvalID, gateWarnings, code, gated := checkSettingCapApproval(ctx, rt, db, confFile, now,
+				internal, name, newCap, parsed, wantJSON, stdout, stderr)
+			if gated {
+				return code
+			}
+			adapter.approvalID = approvalID
+			warnings = append(warnings, gateWarnings...)
+		}
 		lines, err = core.SetSetting(adapter, confFile, name, value, space, parsed.globals.actor)
 		if err != nil {
 			return fail(err.Error())
@@ -192,6 +207,15 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 		if reason, refused := settingRefusal(rt, confFile, name, space, nil, false); refused {
 			return fail(reason)
 		}
+		if core.IsAutoCapSetting(name) {
+			approvalID, gateWarnings, code, gated := checkSettingCapApproval(ctx, rt, db, confFile, now,
+				internal, name, 0, parsed, wantJSON, stdout, stderr)
+			if gated {
+				return code
+			}
+			adapter.approvalID = approvalID
+			warnings = append(warnings, gateWarnings...)
+		}
 		if err = core.ResetSetting(adapter, confFile, name, space, parsed.globals.actor); err != nil {
 			return fail(err.Error())
 		}
@@ -200,8 +224,36 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 			return fail(err.Error())
 		}
 	}
-	return writeSuccess(internal, settingsData(lines, rt.tr), nil, now, rt.loc, rt.tr, rt.lang,
+	return writeSuccess(internal, settingsData(lines, rt.tr), warnings, now, rt.loc, rt.tr, rt.lang,
 		wantJSON, stdout, stderr)
+}
+
+// checkSettingCapApproval enforces the owner-approval rule when raising or clearing an
+// automatic-send cap (`auto_cap_hourly` or `auto_cap_daily`).
+func checkSettingCapApproval(ctx context.Context, rt runtimeConfig, db *store.DB, confFile *core.INIFile,
+	now time.Time, internal, name string, newCap int, parsed leafParse, wantJSON bool,
+	stdout, stderr io.Writer) (int64, []string, int, bool) {
+	raw, found, err := db.Setting(ctx, core.SettingKey(name, ""))
+	if err != nil {
+		return 0, nil, writeFailure(internal, &core.AppError{Code: "usage", Reason: err.Error()},
+			now, rt.loc, rt.tr, wantJSON, stdout, stderr), true
+	}
+	oldCap := core.ParseAutoCapValue(raw, found)
+	needsApproval := core.CapChangeRequiresApproval(oldCap, newCap)
+	hasApproval := parsed.approvalSet && strings.TrimSpace(parsed.approval) != ""
+	if !needsApproval && !hasApproval {
+		return 0, nil, 0, false
+	}
+	var ref *string
+	if parsed.approvalSet {
+		ref = &parsed.approval
+	}
+	native := nativeRead{rt: rt, db: db, conf: confFile, now: now, gateWarnings: &warnSink{}}
+	approval, outcome := requireApproval(native, nil, internal, ref, wantJSON, stdout, stderr)
+	if outcome != nil {
+		return 0, nil, outcome.code, true
+	}
+	return approval.ID, native.gateWarnings.lines, 0, false
 }
 
 // isSettingGlobal reports whether token is a global option read before the verb.

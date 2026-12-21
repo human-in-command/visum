@@ -46,6 +46,7 @@ type leafSpec struct {
 	allowAwaiting   bool // --awaiting-reply flag
 	allowSince      bool // --since with a value
 	allowShort      bool // --short flag
+	allowApproval   bool // --approval with a value
 }
 
 // leafParse is the reading of the tokens after a native command word.
@@ -70,6 +71,8 @@ type leafParse struct {
 	since         string
 	sinceSet      bool
 	short         bool
+	approval      string
+	approvalSet   bool
 	help          bool   // -h or --help stood in option position: the caller hands the line to Python
 	missingOpt    string // a value option left without its value ("--space", "--db", ...)
 	invalidAs     string // an --as value outside the closed list
@@ -118,7 +121,8 @@ func parseLeaf(tokens []string, before globalOpts, spec leafSpec) leafParse {
 			(spec.allowSpace && token == "--space") ||
 			(spec.allowDir && token == "--dir") ||
 			(spec.allowSince && token == "--since") ||
-			(spec.allowLimit && token == "--limit"):
+			(spec.allowLimit && token == "--limit") ||
+			(spec.allowApproval && token == "--approval"):
 			value, consumed := optionValue(tokens, i)
 			if !consumed {
 				parsed.missingOpt = token
@@ -148,6 +152,9 @@ func parseLeaf(tokens []string, before globalOpts, spec leafSpec) leafParse {
 		case spec.allowSince && strings.HasPrefix(token, "--since="):
 			parsed.since = strings.TrimPrefix(token, "--since=")
 			parsed.sinceSet = true
+		case spec.allowApproval && strings.HasPrefix(token, "--approval="):
+			parsed.approval = strings.TrimPrefix(token, "--approval=")
+			parsed.approvalSet = true
 		case looksLikeOption(token):
 			parsed.unknown = append(parsed.unknown, token)
 		default:
@@ -184,6 +191,9 @@ func applyValueOption(parsed *leafParse, option, value string) {
 	case "--since":
 		parsed.since = value
 		parsed.sinceSet = true
+	case "--approval":
+		parsed.approval = value
+		parsed.approvalSet = true
 	}
 }
 

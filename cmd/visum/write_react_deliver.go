@@ -99,7 +99,7 @@ func (r *reactRun) reservation(facts reactFacts, voieAuto bool, traceID *int64) 
 		AccountID: intField(facts.channel, "compte_id"), SpaceID: intField(facts.channel, "espace_id"),
 		Reaction: facts.reaction, Remove: facts.remove, AutoWay: voieAuto,
 		MandateID: facts.mode.MandateID, RuleID: facts.mode.RuleID, ApprovalID: traceID,
-		PreflightID: preflightIDOf(facts), Now: nowISO(r.native), Translator: r.native.rt.tr}
+		PreflightID: preflightIDOf(facts), Now: nowISO(r.native), Location: r.native.rt.loc, Translator: r.native.rt.tr}
 }
 
 // preflightIDOf is the consumed pre-flight of a reaction, 0 when none was presented.

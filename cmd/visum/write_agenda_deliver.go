@@ -128,7 +128,7 @@ func (c *agendaWriteCall) agendaReservation(flow core.CalendarWriteFlow, approva
 	return store.AgendaReservation{EventID: c.eventID(), ChannelID: c.channel.ID, AccountID: c.channel.AccountID,
 		SpaceID: c.channel.SpaceID, Operation: c.op, Key: c.reservationKey, Text: c.canonical, Mode: flow.Action.Mode,
 		AutoWay: c.autoWay(flow), ApprovalID: approvalID, PreflightID: flow.Preflight.ID, Now: nowISO(c.native),
-		Translator: c.native.rt.tr}
+		Location: c.native.rt.loc, Translator: c.native.rt.tr}
 }
 
 func (c *agendaWriteCall) eventID() *int64 {

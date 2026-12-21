@@ -57,7 +57,7 @@ func automaticSend(change func(*SendRequest)) SendRequest {
 // family that exits 3.
 func TestGuardCodesAreGuardrails(t *testing.T) {
 	for _, code := range []string{
-		CodeAutoSuspended, CodeModeNever, CodeUnknownMode, CodeProposalMissing, CodeProposalNotValidated, CodeApprovalMissing,
+		CodeAutoSuspended, CodeAutoSendCapReached, CodeModeNever, CodeUnknownMode, CodeProposalMissing, CodeProposalNotValidated, CodeApprovalMissing,
 		CodeApprovalUnverified, CodeInactiveMandate, CodeMandateWithoutApproval, CodeMandateApprovalUnverified,
 		CodeMailWithoutOwner, CodeUnconfirmedMembers, CodeUnexpectedMember, CodeForbiddenTerm, CodeAttachmentsUnread,
 		CodeUnsupportedChannel, CodeContentBlocked, CodeQualificationRequired, CodePersonSealed,

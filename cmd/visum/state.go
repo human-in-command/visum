@@ -265,7 +265,11 @@ func runState(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	if unreadable && rights.Err != nil {
 		warnings = append(warnings, *rights.Err)
 	}
-	data, moreWarnings, err := stateData(native, snap, notes, reactive, rights)
+	caps, capStatus, err := native.db.AutoSendCapSnapshot(ctx, native.now)
+	if err != nil {
+		return fail(err.Error())
+	}
+	data, moreWarnings, err := stateData(native, snap, notes, reactive, rights, caps, capStatus)
 	if err != nil {
 		return fail(err.Error())
 	}
@@ -278,7 +282,8 @@ func runState(argv []string, req request, prog0 string, stdout, stderr io.Writer
 // stateData builds the internal data object of `state`, and the warnings its reading raises after
 // the rights one (database permissions, write audit), in the reference order.
 func stateData(native nativeRead, snap store.StateSnapshot, notes []store.StateNotesChat,
-	reactive []store.StateReactiveChannel, rights store.ConnectorRights) (core.Value, []string, error) {
+	reactive []store.StateReactiveChannel, rights store.ConnectorRights,
+	caps core.AutoSendCaps, capStatus core.AutoSendCapStatus) (core.Value, []string, error) {
 	tr := native.rt.tr
 	ctx := context.Background()
 	warnings := []string{}
@@ -402,15 +407,20 @@ func stateData(native nativeRead, snap store.StateSnapshot, notes []store.StateN
 			seenVersion = core.StringValue(normalized)
 		}
 	}
-	data := core.ObjectValue(core.NewOrderedObject(
-		core.Field{Key: "version_installee", Value: core.StringValue(core.NormalizeVersion(version))},
-		core.Field{Key: "version_vue", Value: seenVersion},
-		core.Field{Key: "audit_ecritures", Value: audit},
-		core.Field{Key: "derniere_passe", Value: passValue(snap.LastPass)},
-		core.Field{Key: "echecs_recents", Value: core.ListValue(failures)},
-		core.Field{Key: "echecs_consecutifs", Value: core.IntValue(int64(snap.ConsecutiveFailures))},
-		core.Field{Key: "mode_collecte", Value: nullableTextValue(snap.CollectMode)}, //nolint:misspell // internal key, translated at the boundary
-		core.Field{Key: "auto_suspendu", Value: core.BoolValue(snap.AutoSuspended)},
+	fields := []core.Field{
+		{Key: "version_installee", Value: core.StringValue(core.NormalizeVersion(version))},
+		{Key: "version_vue", Value: seenVersion},
+		{Key: "audit_ecritures", Value: audit},
+		{Key: "derniere_passe", Value: passValue(snap.LastPass)},
+		{Key: "echecs_recents", Value: core.ListValue(failures)},
+		{Key: "echecs_consecutifs", Value: core.IntValue(int64(snap.ConsecutiveFailures))},
+		{Key: "mode_collecte", Value: nullableTextValue(snap.CollectMode)}, //nolint:misspell // internal key, translated at the boundary
+		{Key: "auto_suspendu", Value: core.BoolValue(snap.AutoSuspended)},
+	}
+	if caps.Active() {
+		fields = append(fields, core.Field{Key: "auto_send_caps", Value: core.AutoSendCapsValue(caps, capStatus, native.rt.loc)})
+	}
+	fields = append(fields,
 		core.Field{Key: "phase", Value: nullableTextValue(snap.Phase)},
 		core.Field{Key: "mandats_actifs", Value: core.ListValue(mandates)}, //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "reveils_ouverts", Value: core.ListValue(wakeups)},
@@ -419,7 +429,8 @@ func stateData(native nativeRead, snap store.StateSnapshot, notes []store.StateN
 		core.Field{Key: "reveils_titulaire_ouverts", Value: int64ListValue(snap.OwnerOpenWakeupIDs)},
 		core.Field{Key: "droits", Value: droits},
 		core.Field{Key: "base", Value: base},
-	))
+	)
+	data := core.ObjectValue(core.NewOrderedObject(fields...))
 	return data, warnings, nil
 }
 

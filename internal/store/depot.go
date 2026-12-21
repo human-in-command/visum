@@ -457,6 +457,12 @@ func (d *DB) setSettingOnConn(ctx context.Context, c *sql.Conn, key, value, by s
 // DeleteSetting drops one setting, reporting whether it was there, and leaves the previous value in
 // the history journal (depot.retirer_reglage).
 func (d *DB) DeleteSetting(ctx context.Context, key, by string) (bool, error) {
+	return d.DeleteSettingWithApproval(ctx, key, by, 0)
+}
+
+// DeleteSettingWithApproval drops one setting with an optional approval reference recorded in the
+// history journal.
+func (d *DB) DeleteSettingWithApproval(ctx context.Context, key, by string, paroleID int64) (bool, error) {
 	removed := false
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		before, err := settingOnConn(ctx, c, key)
@@ -470,7 +476,7 @@ func (d *DB) DeleteSetting(ctx context.Context, key, by string) (bool, error) {
 			return fmt.Errorf("drop the setting %s: %w", key, err)
 		}
 		removed = true
-		return d.historizeOnConn(ctx, c, "reglage", 0, key, before, nil, by, 0)
+		return d.historizeOnConn(ctx, c, "reglage", 0, key, before, nil, by, paroleID)
 	})
 	return removed, err
 }

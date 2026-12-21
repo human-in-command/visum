@@ -17,9 +17,10 @@ func setting(t *testing.T, name string) *Setting {
 	return s
 }
 
-func TestTheClosedListOfEight(t *testing.T) {
+func TestTheClosedListOfTen(t *testing.T) {
 	want := []string{"wake_hours", "wake_days", "checkpoint_times", "quiet_minutes",
-		"group_active_days", "reply_late_days", "case_late_days", "meeting_change_days"}
+		"group_active_days", "reply_late_days", "case_late_days", "meeting_change_days",
+		"auto_cap_hourly", "auto_cap_daily"}
 	got := make([]string, len(Settings))
 	for i := range Settings {
 		got[i] = Settings[i].Name
@@ -46,6 +47,14 @@ func TestNothingThatWidensTheSends(t *testing.T) {
 			case "heure_debut", "heure_fin", "jours_ouvres_seulement", "checkpoint_times":
 			default:
 				t.Errorf("%s overrides space key %q", s.Name, key)
+			}
+		}
+		if s.Name == SettingAutoCapHourly || s.Name == SettingAutoCapDaily {
+			if s.HasINI || len(s.SpaceKeys) != 0 || s.Default != "0" {
+				t.Errorf("%s must be global-only and default to 0", s.Name)
+			}
+			if !CapChangeRequiresApproval(10, 20) || !CapChangeRequiresApproval(10, 0) {
+				t.Errorf("%s must require owner approval to raise or clear", s.Name)
 			}
 		}
 	}
