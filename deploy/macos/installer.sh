@@ -7,7 +7,6 @@
 # No Python is needed. Binary lookup: VISUM_BIN=/path/to/visum sh installer.sh to force one; otherwise
 # ~/.local/bin/visum, /usr/local/bin/visum, /opt/homebrew/bin/visum, then `visum` in PATH (the first executable one).
 # Install or update the binary with: python3 tools/update_runtime.py --binary
-# (Until the launcher switch of #490, bin/visum in a checkout still runs the Python code: point VISUM_BIN at a binary.)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd -P)
 

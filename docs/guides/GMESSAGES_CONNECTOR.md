@@ -2,7 +2,7 @@
 
 # Google Messages Connector (`gmessages`)
 
-> **Thank you, `mautrix/gmessages`.** Protocol support in the companion bridge (`visum-gmessages-bridge`) is built on [**`mautrix/gmessages`**](https://github.com/mautrix/gmessages) (`pkg/libgm`, AGPL-3.0-or-later). All "Google Messages for web" protocol work is theirs; Visum itself stays pure Python standard library and only consumes the bridge's loopback REST API.
+> **Thank you, `mautrix/gmessages`.** Protocol support in the companion bridge (`visum-gmessages-bridge`) is built on [**`mautrix/gmessages`**](https://github.com/mautrix/gmessages) (`pkg/libgm`, AGPL-3.0-or-later). All "Google Messages for web" protocol work is theirs; Visum itself stays with only the Go standard library and only consumes the bridge's loopback REST API.
 
 Connects Visum to a self-hosted Google Messages bridge over loopback HTTP/HTTPS using only the Go standard library (`internal/connectors/gmessages/`), through the shared REST client (`internal/connectors/client.go`).
 

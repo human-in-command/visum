@@ -1292,7 +1292,6 @@
   "taille_html_octets": "html_size_bytes",
   "taille_modele_mo": "model_size_mb",
   "taille_texte": "text_size",
-  "taille_venv_mo": "venv_size_mb",
   "tentative": "attempt",
   "termes_interdits": "forbidden_terms",
   "termine": "finished",
