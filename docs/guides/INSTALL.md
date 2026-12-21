@@ -416,6 +416,30 @@ Restart afterwards (`systemctl start visum.socket` / `launchctl bootstrap …`):
 
 Per-client keys ([#360](https://github.com/human-in-command/visum/issues/360), [#672](https://github.com/human-in-command/visum/issues/672)/[#673](https://github.com/human-in-command/visum/issues/673)) are **not implemented yet**. Once they ship, they will compose with separate-user mode: today every member of the client group has the same access through the socket; per-client keys will tell clients apart so access can be granted or revoked per agent. Nothing to configure now — no option for them exists.
 
+## Connect an MCP client (optional)
+
+`visum mcp` serves Visum's read and guarded write commands to an MCP client over standard input/output — stdio only, no network port. Every tool call runs the `visum` CLI itself as a child process, so every guardrail (SHA-256 pre-flight, approval checks, mandates, send caps) applies exactly as on the command line. A typical stdio client configuration:
+
+```json
+{
+  "mcpServers": {
+    "visum": {
+      "command": "visum",
+      "args": ["mcp"],
+      "env": {
+        "ASSISTANT_DB": "/path/to/assistant.db",
+        "ASSISTANT_CONF": "/path/to/assistant.ini"
+      }
+    }
+  }
+}
+```
+
+- `ASSISTANT_DB` and `ASSISTANT_CONF` point the server at your database and your configuration file (there is no `--config` flag). `visum mcp` also accepts the global `--db` and `--as` options, before or after `mcp` (e.g. `visum mcp --db /path/to/assistant.db`).
+- The server exposes 25 tools: reads (`welcome`, `state`, `to_handle`, `wakeup_show`, `message_show`, `search`, …) and guarded writes (`propose`, `preflight_open`, `preflight_confirm`, `send`, `mail_reply`, the external calendar writes, `auto_suspend`). Local calendar decisions stay CLI-only. The result of each call is the CLI's JSON envelope; a non-zero exit surfaces as an error result with the exit and error codes.
+- Unknown tool properties are refused with JSON-RPC `-32602` before anything runs, and the server refuses to start in socket client mode (`--socket` / `VISUM_SOCKET`).
+- An MCP client fetches on demand: wake-ups and hooks still need the CLI and scheduler setup — see [TRIGGERS.md](TRIGGERS.md).
+
 ## Updating
 
 Your database, configuration, and tokens live outside the program in your user profile (`~/.local/state/assistant/`, `~/.config/assistant/`; see §7 above), so upgrading never touches them. The database schema migrates automatically the first time the new version opens it. Take a backup first if desired: `visum backup`.

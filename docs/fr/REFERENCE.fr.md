@@ -215,7 +215,7 @@ Pour un agent qui tourne sous un autre utilisateur du système que celui qui pos
 
 ### Serveur MCP (`visum mcp`)
 
-Expose les lectures et écritures gardées de Visum via MCP (`JSON-RPC 2.0` sur stdio, protocole `2024-11-05`, #361, #676, #677), sans aucun port réseau et sans aucun autre chemin d'écriture.
+Expose les lectures et écritures gardées de Visum via MCP (`JSON-RPC 2.0` sur stdio, protocole `2024-11-05`, #361, #676, #677), sans aucun port réseau et sans aucun autre chemin d'écriture. Brancher un client : [Brancher un client MCP](INSTALLER.md#brancher-un-client-mcp-facultatif).
 
 - **Lancement** : `visum mcp [--db CHEMIN] [--as QUI]` (`initialize` annonce `visum` avec la version du binaire). Refusé si `--socket` ou `VISUM_SOCKET` est posé, et refusé comme appel servi via `visum serve`.
 - **Exécution** : chaque `tools/call` exécute `--json [--db …] [--as …] <objet> [verbe…] [options] [positionnels]` dans un processus enfant du même binaire (`os.Executable()`), avec une entrée standard vide et l'environnement du serveur (`VISUM_SOCKET` et variables systemd retirés) : toute écriture passe par les mêmes garde-fous (pre-flight, accord du titulaire, mandats, plafonds d'envoi automatique) que la CLI.

@@ -70,6 +70,7 @@ chats_notes = 48:notes
 - L'agent lance `visum welcome --short`, puis `visum to-handle`, puis lit chaque élément à la source
   (`wakeup show`, `message show`) avant de proposer quoi que ce soit.
 - Compatible avec le mode `notes` : les cartes de proposition restent dans le chat de notes, le titulaire y répond.
+- Un client MCP ([INSTALLER.md](INSTALLER.md), « Brancher un client MCP ») est une autre surface à la demande : `visum mcp` sert les lectures et écritures gardées en stdio, mais ne pousse jamais. Réveils et hooks restent liés à la CLI et au planificateur décrits plus haut ; une session MCP commence simplement par appeler `welcome` / `to_handle`.
 
 ## Les garde-fous (tous modes sans pont de contrôle)
 
