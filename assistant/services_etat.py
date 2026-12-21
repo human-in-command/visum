@@ -1120,6 +1120,17 @@ def _pieces_connues(con, m, canal):
             "images": ligne_images([x for x in pieces if x["genre"] == "image"])}
 
 
+def texte_message_voir(donnees, maintenant=None):
+    """Text screen for `message show`: flag a `--fresh` mismatch at the top, otherwise use generic rendering."""
+    frais = donnees.get("frais") if isinstance(donnees, dict) else None
+    if not isinstance(frais, dict) or frais.get("identique") is not False:
+        return None
+    from . import cli, sortie as sortie_mod
+    lignes = ["! Warning: live source differs from stored message (see fresh block below)."]
+    lignes.extend(cli.rendre_texte(sortie_mod.traduire(donnees)))
+    return lignes
+
+
 def message_voir(con, args, ctx):
     m = _message(con, args["id"])
     canal = depot.un(con, "SELECT * FROM canal WHERE id=?", (m["canal_id"],))
@@ -1554,7 +1565,7 @@ COMMANDES = [
     {"nom": "message voir", "aide": "message details, conversation, links; --frais re-reads from the connector",
      "args": [("id", {}), ("--frais", {"action": "store_true"}),
               ("--entier", {"action": "store_true", "help": "the whole text, with the quoted history of a mail"})],
-     "fn": message_voir},
+     "fn": message_voir, "texte": texte_message_voir},
     {"nom": "message qualifier", "aide": "set status, topic, case, or follow-up on a message (logged in the message status history)",
      "args": [("id", {}), ("--statut", {"choices": STATUTS_MESSAGE}), ("--sujet", {"help": "slug, id or `none`"}),
               ("--sans-reponse", {"action": "store_true", "help": "no answer is needed: close it, and never list it as closed without a reply"}),
