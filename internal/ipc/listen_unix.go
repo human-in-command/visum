@@ -15,8 +15,9 @@ import (
 )
 
 // Listen opens the server's socket at path with mode SocketMode. It refuses, with a *SocketError, a parent
-// directory or an existing socket that every user can reach or that another user owns, and a socket a server
-// still answers on. A dead socket of the current user is removed. Closing the listener removes the socket.
+// directory or an existing socket that every user can reach or that another user owns, a parent directory its
+// group can write to, and a socket a server still answers on. A dead socket of the current user is removed.
+// Closing the listener removes the socket.
 func Listen(path string) (net.Listener, error) {
 	self := os.Geteuid()
 	if err := checkPath(filepath.Dir(path), self, CheckSocketDir); err != nil {

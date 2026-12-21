@@ -18,6 +18,8 @@ func TestSocketPermissionDecisions(t *testing.T) {
 	}{
 		{"private dir", CheckSocketDir, dir | 0o700, self, nil},
 		{"group dir", CheckSocketDir, dir | 0o750, self, nil},
+		{"group-writable dir", CheckSocketDir, dir | 0o770, self, ErrGroupWritable},
+		{"group-writable setgid dir", CheckSocketDir, dir | fs.ModeSetgid | 0o730, self, ErrGroupWritable},
 		{"world-searchable dir", CheckSocketDir, dir | 0o751, self, ErrWorldAccessible},
 		{"world-writable sticky dir", CheckSocketDir, dir | fs.ModeSticky | 0o777, self, ErrWorldAccessible},
 		{"foreign dir", CheckSocketDir, dir | 0o700, other, ErrForeignOwner},

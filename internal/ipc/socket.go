@@ -14,6 +14,7 @@ const SocketMode fs.FileMode = 0o660
 // Reasons to refuse a socket path, matched with errors.Is.
 var (
 	ErrWorldAccessible = errors.New("ipc: accessible to every user")
+	ErrGroupWritable   = errors.New("ipc: the parent directory is writable by its group")
 	ErrForeignOwner    = errors.New("ipc: not owned by the current user")
 	ErrNotDirectory    = errors.New("ipc: the parent is not a directory")
 	ErrNotSocket       = errors.New("ipc: the path exists and is not a socket")
@@ -34,10 +35,14 @@ func (e *SocketError) Error() string { return e.Err.Error() + ": " + e.Path }
 func (e *SocketError) Unwrap() error { return e.Err }
 
 // CheckSocketDir decides whether the parent directory of the socket is safe. mode is the one of Lstat, so a
-// symbolic link is not a directory.
+// symbolic link is not a directory. Its group may enter it but not write to it: a member could otherwise
+// replace the socket and answer in the server's place.
 func CheckSocketDir(mode fs.FileMode, ownerUID, selfUID int) error {
 	if !mode.IsDir() {
 		return ErrNotDirectory
+	}
+	if mode.Perm()&0o020 != 0 {
+		return ErrGroupWritable
 	}
 	return checkAccess(mode, ownerUID, selfUID)
 }
