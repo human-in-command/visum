@@ -148,7 +148,9 @@ func RefusalEnvelope(command string, refusals []Refusal, now time.Time, loc *tim
 	return objectOf(TranslateEnvelope(ObjectValue(internal), tr))
 }
 
-// refusalValue is one refusal as the envelope keeps it, with the public code (the shape Refusal marshals).
+// refusalValue is one refusal as the envelope keeps it, with the public code (the shape Refusal marshals). The rule
+// keeps its internal key, as in Python's refusal: a rule that names an enumeration (`proposition`, `parole`) becomes
+// English at the boundary.
 func refusalValue(r Refusal) Value {
 	rule := NullValue()
 	if r.Rule != "" {
@@ -157,7 +159,7 @@ func refusalValue(r Refusal) Value {
 	fields := []Field{
 		{Key: "code", Value: StringValue(PublicCode(r.Code))},
 		{Key: "reason", Value: StringValue(r.Reason)},
-		{Key: "regle", Value: rule}, //nolint:misspell // internal key, translated at the boundary
+		{Key: "regle", Value: rule}, //nolint:misspell // internal key: an enumeration, translated at the boundary as Python's
 	}
 	if r.RuleFirst {
 		fields[1], fields[2] = fields[2], fields[1]
