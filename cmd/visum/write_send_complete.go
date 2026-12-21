@@ -67,8 +67,13 @@ func (r *sendRun) complete(ctx context.Context, c *sendCheck, d *sendDelivery, r
 		hot = minutes
 	}
 	messageID := intField(r.target.Message, "id")
+	channelID := cmdMustInt(r.target.Channel, "id")
+	moved := d.channelID != 0 && d.channelID != channelID
+	if d.channelID != 0 {
+		channelID = d.channelID
+	}
 	done, err := r.native.db.CompleteSend(ctx, store.SendCompletion{SendID: d.reserved.SendID,
-		ProposalID: d.reserved.ProposalID, MessageID: messageID, ChannelID: cmdMustInt(r.target.Channel, "id"),
+		ProposalID: d.reserved.ProposalID, MessageID: messageID, ChannelID: channelID, Moved: moved,
 		System: cmdRowString(r.target.Channel, "systeme"), MessageRef: receipt.MessageRef, Status: receipt.Status,
 		Mark: c.mode.Mark, DefaultMark: c.defaultMark, MarkApprovalID: c.markApproval, HotMinutes: hot, PreflightID: r.declared.ID,
 		By: cmp.Or(r.v.globals.actor, "assistant"), Now: nowISO(r.native), Translator: tr})
@@ -89,7 +94,7 @@ func (r *sendRun) complete(ctx context.Context, c *sendCheck, d *sendDelivery, r
 	}
 	if r.first != nil {
 		first := core.FirstSendDone{SendID: d.reserved.SendID, ProposalID: d.reserved.ProposalID,
-			ChannelID: cmdMustInt(r.target.Channel, "id"), MessageRef: receipt.MessageRef, Status: receipt.Status,
+			ChannelID: channelID, ChatRef: d.chatRef, MessageRef: receipt.MessageRef, Status: receipt.Status,
 			Approval: d.approval, Journal: journal, Report: plan.report, HTML: c.html, Commitment: commitment,
 			ImagesCheck: r.imagesCheck(c, receipt), Deferred: done.Deferred,
 			MemoryPrompts: r.memoryPrompts(ctx, c, nil, done.Deferred)}

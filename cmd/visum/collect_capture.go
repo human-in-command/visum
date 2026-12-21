@@ -3,8 +3,10 @@
 package main
 
 import (
+	"context"
 	"errors"
 
+	"github.com/human-in-command/visum/internal/connectors/notifier"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -13,9 +15,6 @@ type collectCapture struct {
 	data core.Value
 	err  error
 }
-
-// errPassHandedOver is the failure of a pass that Python would answer, met in the middle of a watch.
-var errPassHandedOver = errors.New("the pass is handed over to Python")
 
 // succeed answers the pass: the report, or what the caller keeps of it.
 func (c *collectCall) succeed(data core.Value) int {
@@ -44,11 +43,29 @@ func (c *collectCall) appFailure(err error) int {
 	return writeAppFailure(c.native, c.internal, err, c.wantJSON, c.stdout, c.stderr)
 }
 
-// handOver gives the whole call to Python; a watch decided that before its first round, so a round never does.
+// handOver refuses an unported connector or missing notifier natively without delegating to Python.
 func (c *collectCall) handOver() int {
-	if c.capture != nil {
-		c.capture.err = errPassHandedOver
-		return exitUsage
+	code, detail := core.CollectHandover(c.handoverInput())
+	if code == core.HandoverConnectorNotPorted {
+		accounts := c.filteredAccounts()
+		if len(accounts) > 1 {
+			plan, pcode, done := c.plan(context.Background())
+			if done {
+				return pcode
+			}
+			return c.execute(context.Background(), plan)
+		}
+		var account *core.Compte
+		if len(accounts) == 1 {
+			account = &accounts[0]
+		}
+		if _, err := openConnector(c.native.db, c.registry, detail, account, c.environment()); err != nil {
+			return c.appFailure(err)
+		}
 	}
-	return handToPython(c.native, c.v, c.stdout, c.stderr)
+	_, err := notifier.New(c.native.conf, notifier.Options{Translator: c.native.rt.tr})
+	if err == nil {
+		err = &core.AppError{Code: core.CodeConfigInvalid, Reason: "self-notes notification has no sender"}
+	}
+	return c.appFailure(err)
 }

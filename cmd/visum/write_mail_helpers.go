@@ -1,10 +1,9 @@
-// Helper functions for `mail create`, `mail reply`, and `mail forward`: target resolution,
+// Helper functions for `mail create`, `mail reply`, and `mail forward`:
 // read-only approval checks, moved-conversation checks, original attachment reading, and dry-run rendering.
 
 package main
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,94 +12,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/human-in-command/visum/internal/connectors/demo"
 	"github.com/human-in-command/visum/internal/connectors/gmail"
-	"github.com/human-in-command/visum/internal/connectors/imap"
-	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
-
-func resolveMailCreateTarget(ctx context.Context, native nativeRead, v *leafValues,
-	isTrial bool) (mailOpenPlan, bool, error) {
-	spaces, err := core.ReadSpaces(native.conf)
-	if err != nil {
-		return mailOpenPlan{}, true, nil //nolint:nilerr // unreadable config delegates to Python
-	}
-	prov, accCfg, err := pickMailCreateProvider(native, spaces, mailFiltersOf(v), isTrial)
-	if err != nil {
-		return mailOpenPlan{}, false, err
-	}
-	if !nativeMailProvider(prov, isTrial) {
-		return mailOpenPlan{}, true, nil
-	}
-	var accountID *int64
-	if accCfg != nil {
-		if accountID, err = native.db.AccountIDBySlug(ctx, accCfg.Slug); err != nil {
-			return mailOpenPlan{}, false, err
-		}
-	}
-	channel, err := native.db.FindNewMailChannel(ctx, prov, accountID)
-	if err != nil {
-		return mailOpenPlan{}, false, err
-	}
-	return mailOpenPlan{
-		operation: core.MailCreate, provider: prov, accountCfg: accCfg, spaces: spaces, native: true, channel: channel,
-	}, false, nil
-}
-
-// nativeMailProvider reports the connectors whose mail writes Go serves: the trial one on a trial database, the mail
-// ones elsewhere.
-func nativeMailProvider(provider string, isTrial bool) bool {
-	if isTrial {
-		return provider == demo.Name
-	}
-	return provider == imap.Name || provider == gmail.Name || provider == m365.Name
-}
-
-func pickMailCreateProvider(native nativeRead, spaces core.SpaceAccounts, filter core.AccountFilter,
-	isTrial bool) (string, *core.Compte, error) {
-	tr := native.rt.tr
-	bySlug := map[string]core.Espace{}
-	for _, e := range spaces.Spaces {
-		bySlug[e.Slug] = e
-	}
-	if strings.TrimSpace(filter.Account) != "" || strings.TrimSpace(filter.Connector) != "" {
-		filt := core.FilterAccounts(spaces.Accounts, bySlug, filter, false)
-		if len(filt) > 1 {
-			slugs := make([]string, len(filt))
-			for i, c := range filt {
-				slugs[i] = c.Slug
-			}
-			return "", nil, &core.AppError{
-				Code:   "reference_ambigue",
-				Reason: tr.T("msg.connecteurs.several_accounts_match", core.StringParam("accounts", strings.Join(slugs, ", "))),
-			}
-		}
-		if len(filt) == 1 {
-			c := filt[0]
-			return c.Provider, &c, nil
-		}
-		return cmp.Or(strings.TrimSpace(filter.Account), strings.TrimSpace(filter.Connector)), nil, nil
-	}
-	if strings.TrimSpace(filter.Space) != "" || strings.TrimSpace(filter.Category) != "" || strings.TrimSpace(filter.Tool) != "" {
-		filt := core.FilterAccounts(spaces.Accounts, bySlug, filter, true)
-		if len(filt) == 0 {
-			return "", nil, &core.AppError{Code: "introuvable", Reason: tr.T("msg.connecteurs.no_active_account_matches")}
-		}
-		c := filt[0]
-		return c.Provider, &c, nil
-	}
-	active := core.FilterAccounts(spaces.Accounts, bySlug, core.AccountFilter{}, true)
-	if len(active) > 0 {
-		c := active[0]
-		return c.Provider, &c, nil
-	}
-	if isTrial {
-		return demo.Name, nil, nil
-	}
-	return activeSystemOf(native.conf), nil, nil
-}
 
 func (r *mailWriteRun) checkMailMoved(ctx context.Context, conn core.ConnectorRead, channel *store.PreflightChannelFull,
 	pfRec *store.MailPreflightRecord, dryRun bool) ([]core.ShownMessage, []core.Refusal, error) {

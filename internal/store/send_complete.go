@@ -31,6 +31,7 @@ type SendCompletion struct {
 	DefaultMark    string
 	MarkApprovalID *int64
 	HotMinutes     int
+	Moved          bool // a first message whose created conversation was already known: ChannelID is that one
 	PreflightID    int64
 	By             string
 	Now            string
@@ -50,6 +51,11 @@ func (d *DB) CompleteSend(ctx context.Context, in SendCompletion) (SendCompleted
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		if err := d.completeSendRows(ctx, c, in); err != nil {
 			return err
+		}
+		if in.Moved {
+			if err := moveSendOnConn(ctx, c, in.SendID, in.ProposalID, in.ChannelID); err != nil {
+				return err
+			}
 		}
 		var err error
 		if in.MessageID != nil {
