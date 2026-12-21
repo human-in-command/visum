@@ -218,12 +218,13 @@ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.documentEleme
   <div class="sh"><h2>Commencez par <em>une matinée inventée.</em></h2><p>La démo ne demande aucun compte. Ce sont les personnes de cette page, en anglais, et rien ne peut en partir.</p></div>
   <div class="inst">
     <div class="term"><h3>Essayez la démo</h3>
-<pre tabindex="0"><code><span># installer, avec Python</span>
-pipx install "git+https://github.com/human-in-command/visum.git"
+<pre tabindex="0"><code><span># un seul fichier : télécharger, vérifier le SHA-256</span>
+chmod +x visum-linux-x86_64
+mv visum-linux-x86_64 ~/.local/bin/visum
 <span># créer la démo, puis demander ce qu’il reste</span>
 visum demo
 visum --db visum-demo/demo.db brief --today</code></pre>
-      <p>Sans Python ? Téléchargez <a href="https://github.com/human-in-command/visum/releases/latest">le fichier unique pour Linux, macOS ou Windows</a>.</p></div>
+      <p>Téléchargez <a href="https://github.com/human-in-command/visum/releases/latest">le fichier unique pour Linux, macOS ou Windows</a> : rien d’autre à installer. Une image Docker existe aussi.</p></div>
     <div><h3>Branchez vos comptes</h3><p>Le travail et le personnel restent séparés.<br><a href="https://github.com/human-in-command/visum/blob/main/docs/fr/INSTALLER.md">Guide Microsoft 365</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/fr/CONNECTEUR_GMAIL.md">Guide Gmail</a><br>Aussi <a href="https://github.com/human-in-command/visum/blob/main/docs/fr/CONNECTEUR_IMAP.md">IMAP</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/fr/CONNECTEUR_SMS.md">SMS</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/fr/CONNECTEUR_WHATSAPP.md">WhatsApp</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/fr/CONNECTEUR_GMESSAGES.md">Google Messages</a></p></div>
     <div><h3>Prévenez votre agent</h3><p>Un fichier lui apprend à se servir de Visum.<br><a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">Instructions pour votre agent</a></p></div>
   </div>
@@ -242,6 +243,6 @@ visum --db visum-demo/demo.db brief --today</code></pre>
 </div></section>
 </main>
 
-<footer class="foot"><div class="wrap"><svg width="30" height="30" aria-hidden="true"><use href="#v"/></svg><span>Visum, logiciel libre, GNU AGPL-3.0 · Pré-1.0 (0.x)</span><span class="sp"></span><a href="https://github.com/human-in-command/visum">GitHub</a><a href="https://github.com/human-in-command/visum/blob/main/docs/fr/REFERENCE.fr.md">Référence</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/ERRORS.md">Codes d’erreur</a><a href="https://github.com/human-in-command/visum/blob/main/docs/fr/LIMITES.md">Limites</a><a href="https://github.com/human-in-command">Human in Command</a><p class="marks">Microsoft 365, Teams, Gmail, WhatsApp et Google Messages sont des marques de leurs propriétaires respectifs. Visum n’est affilié à aucun d’eux.</p></div></footer>
+<footer class="foot"><div class="wrap"><svg width="30" height="30" aria-hidden="true"><use href="#v"/></svg><span>Visum, logiciel libre, GNU AGPL-3.0 · Version 1.0</span><span class="sp"></span><a href="https://github.com/human-in-command/visum">GitHub</a><a href="https://github.com/human-in-command/visum/blob/main/docs/fr/REFERENCE.fr.md">Référence</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/ERRORS.md">Codes d’erreur</a><a href="https://github.com/human-in-command/visum/blob/main/docs/fr/LIMITES.md">Limites</a><a href="https://github.com/human-in-command">Human in Command</a><p class="marks">Microsoft 365, Teams, Gmail, WhatsApp et Google Messages sont des marques de leurs propriétaires respectifs. Visum n’est affilié à aucun d’eux.</p></div></footer>
 </body>
 </html>
