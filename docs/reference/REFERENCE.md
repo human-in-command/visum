@@ -106,7 +106,7 @@ For an agent that runs as another OS user than the one that owns the database an
 
 ### MCP server (`visum mcp`)
 
-Exposes Visum's reads and guarded writes over MCP (`JSON-RPC 2.0` on stdio, protocol `2024-11-05`, #361, #676, #677) with zero network port and zero alternate write path.
+Exposes Visum's reads and guarded writes over MCP (`JSON-RPC 2.0` on stdio, protocol `2024-11-05`, #361, #676, #677) with zero network port and zero alternate write path. Client setup: [Connect an MCP client](../guides/INSTALL.md#connect-an-mcp-client-optional).
 
 - **Start**: `visum mcp [--db PATH] [--as WHO]` (`initialize` reports `visum` with the binary's version). Refused when `--socket` or `VISUM_SOCKET` is set, and refused as a served call.
 - **Execution**: every `tools/call` runs `--json [--db …] [--as …] <object> [verb…] [options] [positionals]` as a child process of the same binary (`os.Executable()`) with empty stdin and the server's environment (`VISUM_SOCKET` and systemd activation variables stripped), so every write passes through the exact same pre-flight, approval, mandate, and automatic-send cap guardrails as the CLI.
