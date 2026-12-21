@@ -21,6 +21,7 @@ func personInventoryDecl() commandDecl {
 	return commandDecl{options: []optDecl{
 		{flag: "--sort", dest: "tri", kind: optChoice, choices: core.InventorySorts},           //nolint:misspell // internal dest name
 		{flag: "--status", dest: "statut", kind: optChoice, choices: core.InventoryStatusTags}, //nolint:misspell // internal dest name
+		{flag: "--nature", dest: "nature", kind: optChoice, choices: core.PersonNatures},       //nolint:misspell // internal dest name
 		{flag: "--min-messages", dest: "min_messages", kind: optInt},                           //nolint:misspell // internal dest name
 		{flag: "--limit", dest: "limite", kind: optInt},                                        //nolint:misspell // internal dest name
 		{flag: "--brief", dest: "resume", kind: optFlag},                                       //nolint:misspell // internal dest name
@@ -33,6 +34,7 @@ func personInventoryVerb(native nativeRead, v *leafValues, internal string, want
 	result, err := native.db.PersonInventory(context.Background(), store.InventoryOptions{
 		Sort:        v.choice("tri"),            //nolint:misspell // internal dest name
 		Status:      v.choice("statut"),         //nolint:misspell // internal dest name
+		Nature:      v.choice("nature"),         //nolint:misspell // internal dest name
 		MinMessages: v.limitPtr("min_messages"), //nolint:misspell // internal dest name
 		Limit:       v.limitPtr("limite"),       //nolint:misspell // internal dest name
 		SummaryOnly: v.flag("resume"),           //nolint:misspell // internal dest name
@@ -47,6 +49,10 @@ func personInventoryVerb(native nativeRead, v *leafValues, internal string, want
 		case errors.Is(err, store.ErrInvalidInventoryStatus):
 			reason := native.rt.tr.T("msg.services_inventaire.status_choices", //nolint:misspell // internal message key
 				core.StringParam("choix", strings.Join(core.InventoryStatusTags, ", "))) //nolint:misspell // internal param name
+			return failUsage(native, internal, reason, wantJSON, stdout, stderr)
+		case errors.Is(err, store.ErrInvalidInventoryNature):
+			reason := native.rt.tr.T("msg.services_inventaire.nature_choices", //nolint:misspell // internal message key
+				core.StringParam("choix", strings.Join(core.PersonNatures, ", "))) //nolint:misspell // internal param name
 			return failUsage(native, internal, reason, wantJSON, stdout, stderr)
 		default:
 			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
@@ -69,11 +75,16 @@ func personInventoryVerb(native nativeRead, v *leafValues, internal string, want
 	if result.Status != nil {
 		status = core.StringValue(*result.Status)
 	}
+	nature := core.NullValue()
+	if result.Nature != nil {
+		nature = core.StringValue(*result.Nature)
+	}
 	data := objectOf(
 		fld("total", core.IntValue(int64(result.Total))),
 		fld("affiches", core.IntValue(int64(result.Shown))),
 		fld("tri", core.StringValue(result.Sort)), //nolint:misspell // internal key, translated at the boundary
 		fld("statut", status),                     //nolint:misspell // internal key, translated at the boundary
+		fld("nature", nature),                     //nolint:misspell // internal key, translated at the boundary
 		fld("min_messages", core.IntValue(int64(result.MinMessages))),
 		fld("non_rattaches", unattached),             //nolint:misspell // internal key, translated at the boundary
 		fld("interlocuteurs", core.ListValue(lines)), //nolint:misspell // internal key, translated at the boundary

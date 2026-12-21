@@ -42,6 +42,8 @@ var (
 	ErrInvalidInventorySort = errors.New("unknown inventory sort")
 	// ErrInvalidInventoryStatus refuses an inventory status tag outside the known tags.
 	ErrInvalidInventoryStatus = errors.New("unknown inventory status")
+	// ErrInvalidInventoryNature refuses an inventory nature outside the known person natures.
+	ErrInvalidInventoryNature = errors.New("unknown inventory nature")
 )
 
 // ResolutionScoreThreshold is where a fuzzy person reference resolves (`SEUIL_RESOLUTION`);

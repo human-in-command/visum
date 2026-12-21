@@ -21,10 +21,25 @@ import (
 type InventoryOptions struct {
 	Sort        string // volume | recent | nom ("" reads volume)
 	Status      string // one of core.InventoryStatusTags, "" for every contact
+	Nature      string // one of core.PersonNatures ("" reads humain, the collection default)
 	MinMessages *int   // nil reads 1; 0 reads every known human
 	Limit       *int   // nil reads 100; 0 lists all
 	SummaryOnly bool   // counts by status only
 	Location    *time.Location
+}
+
+// InventoryNatureWhere is the pure SQL condition on `personne.nature` of the inventory read
+// (`person inventory --nature`): "" keeps the collection default (every new sender is created
+// `humain`), a known nature filters on it, anything else is refused. The tool never sorts senders
+// by itself (#355): the agent lists the candidates, the owner decides with `person nature`.
+func InventoryNatureWhere(nature string) (string, error) {
+	if nature == "" {
+		return "nature='humain'", nil
+	}
+	if !containsString(core.PersonNatures, nature) {
+		return "", fmt.Errorf("%w: --nature: %s", ErrInvalidInventoryNature, strings.Join(core.PersonNatures, ", "))
+	}
+	return "nature='" + nature + "'", nil
 }
 
 // InventoryReceived counts what a contact received, per family plus the total.
@@ -103,6 +118,7 @@ type InventoryResult struct {
 	Shown       int                    `json:"shown"`
 	Sort        string                 `json:"sort"`
 	Status      *string                `json:"status"`
+	Nature      *string                `json:"nature"`
 	MinMessages int                    `json:"min_messages"`
 	Summary     *core.InventorySummary `json:"summary,omitempty"`
 	Unattached  UnattachedInfo         `json:"unattached"`
@@ -131,6 +147,10 @@ func (d *DB) PersonInventory(ctx context.Context, opts InventoryOptions) (Invent
 	if opts.Status != "" && !containsString(core.InventoryStatusTags, opts.Status) {
 		return InventoryResult{}, fmt.Errorf("%w: --status: %s", ErrInvalidInventoryStatus, strings.Join(core.InventoryStatusTags, ", "))
 	}
+	natureWhere, err := InventoryNatureWhere(opts.Nature)
+	if err != nil {
+		return InventoryResult{}, err
+	}
 	minMessages := 1
 	if opts.MinMessages != nil {
 		minMessages = *opts.MinMessages
@@ -142,7 +162,11 @@ func (d *DB) PersonInventory(ctx context.Context, opts InventoryOptions) (Invent
 		status := opts.Status
 		result.Status = &status
 	}
-	err := d.readConn(ctx, func(c *sql.Conn) error {
+	if opts.Nature != "" {
+		nature := opts.Nature
+		result.Nature = &nature
+	}
+	err = d.readConn(ctx, func(c *sql.Conn) error {
 		ownerRow, err := oneRow(ctx, c, "SELECT id FROM personne WHERE est_titulaire=1 ORDER BY id LIMIT 1")
 		if err != nil {
 			return err
@@ -215,7 +239,7 @@ func (d *DB) PersonInventory(ctx context.Context, opts InventoryOptions) (Invent
 		unattached := map[int64]*core.UnattachedChannel{}
 		agg := core.AggregateInventory(messages, recipients, members, ownerID, freeMembers, unattached)
 
-		peopleRows, err := rowMap(ctx, c, "SELECT * FROM personne WHERE nature='humain' AND est_titulaire=0 AND archive_le IS NULL")
+		peopleRows, err := rowMap(ctx, c, "SELECT * FROM personne WHERE "+natureWhere+" AND est_titulaire=0 AND archive_le IS NULL")
 		if err != nil {
 			return err
 		}

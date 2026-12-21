@@ -174,11 +174,11 @@ func TestPersonNatureSetChangesOnlyWhatDiffers(t *testing.T) {
 	ctx := context.Background()
 	db := openTestDB(t)
 	seedPerson(t, db, 1, "robotic", "Robotic")
-	changed, err := db.PersonNatureSet(ctx, 1, "machine", "assistant")
+	changed, err := db.PersonNatureSet(ctx, 1, "machine", 0, "assistant")
 	if err != nil || len(changed) != 1 || changed[0] != "nature" {
 		t.Fatalf("change: %v %v", changed, err)
 	}
-	changed, err = db.PersonNatureSet(ctx, 1, "machine", "assistant")
+	changed, err = db.PersonNatureSet(ctx, 1, "machine", 0, "assistant")
 	if err != nil || len(changed) != 0 {
 		t.Fatalf("the same nature changes nothing: %v %v", changed, err)
 	}
