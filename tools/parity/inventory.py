@@ -94,7 +94,7 @@ def is_command_delegated(mots, native_objects):
     """
     if mots[0] not in native_objects:
         return True
-    for i in range(2, len(mots) + 1):
+    for i in range(1, len(mots) + 1):
         if tuple(mots[:i]) in DELEGATED_COMMANDS:
             return True
     return False

@@ -302,3 +302,28 @@ func (d *DB) ReactNotesApproval(ctx context.Context, notesID string, tr *core.Tr
 	}
 	return evidence, nil
 }
+
+// ReactOwnerMessagesSince reads the messages the owner wrote in a channel since an instant, as the reply check of an
+// automatic reaction weighs them (`reponses_du_titulaire`, the base half): the source half arrives with the call.
+func (d *DB) ReactOwnerMessagesSince(ctx context.Context, channelID int64, sinceISO string) ([]core.RereadMessage, error) {
+	out := []core.RereadMessage{}
+	bound := sinceISO
+	if len(bound) > 19 {
+		bound = bound[:19] // the stored instant compares to the second, as Python slices it
+	}
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		rows, inErr := rowMap(ctx, c, "SELECT ref_message, recu_le, corps_texte, objet, auteur_nom, auteur_mail "+
+			"FROM message WHERE canal_id=? AND de_titulaire=1 AND recu_le>=?", channelID, bound)
+		if inErr != nil {
+			return inErr
+		}
+		for _, row := range rows {
+			out = append(out, core.RereadMessage{Ref: rowString(row, "ref_message"),
+				ReceivedAt: rowString(row, "recu_le"), Subject: rowString(row, "objet"),
+				Body: rowString(row, "corps_texte"), AuthorName: rowString(row, "auteur_nom"),
+				AuthorMail: rowString(row, "auteur_mail"), FromOwner: true})
+		}
+		return nil
+	})
+	return out, err
+}

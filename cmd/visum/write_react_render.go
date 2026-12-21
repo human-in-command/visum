@@ -18,11 +18,20 @@ func reactRefusalValue(refusal core.Refusal) core.Value {
 	if refusal.Rule != "" {
 		rule = core.StringValue(refusal.Rule)
 	}
-	return objectOf(
+	reason := fld("raison", core.StringValue(refusal.Reason)) //nolint:misspell // internal key, translated at the boundary
+	ruleField := fld("regle", rule)                           //nolint:misspell // internal key, translated at the boundary
+	if refusal.RuleFirst {
+		reason, ruleField = ruleField, reason
+	}
+	fields := []core.Field{
 		fld("code", core.StringValue(core.PublicCode(refusal.Code))),
-		fld("raison", core.StringValue(refusal.Reason)), //nolint:misspell // internal key, translated at the boundary
-		fld("regle", rule), //nolint:misspell // internal key, translated at the boundary
-	)
+		reason,
+		ruleField,
+	}
+	if refusal.Messages != nil {
+		fields = append(fields, fld("messages", stringListValue(refusal.Messages)))
+	}
+	return objectOf(fields...)
 }
 
 // reactMovedValue is the messages the discussion gained, as the dry-run summary shows them (`presenter_nouveaux`).
@@ -76,14 +85,6 @@ func refsOf(messages []core.RereadMessage) []string {
 		}
 	}
 	return refs
-}
-
-// ownerReplies is the owner messages after the one an automatic reaction answers, when it answers one.
-func ownerReplies(split core.RereadSplit, voieAuto bool) []core.RereadMessage {
-	if !voieAuto {
-		return nil
-	}
-	return split.Owner
 }
 
 // verifyModeOf is the `[approval] verify` mode, "" when unreadable (the gate then refuses).

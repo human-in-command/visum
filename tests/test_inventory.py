@@ -136,8 +136,15 @@ class TestInventory(unittest.TestCase):
 
     def test_known_delegated_objects_are_not_native(self):
         native_objects = inventory.go_native_objects()
-        for objet in ("send", "journal", "react"):
+        for objet in ("send", "journal"):
             self.assertNotIn(objet, native_objects, objet)
+
+    def test_react_is_partly_native(self):
+        c = _entry(self.data, "reagir")
+        self.assertIsNotNone(c)
+        self.assertEqual(c["nom_en"], "react")
+        self.assertFalse(c["go_native"], c["nom_en"])
+        self.assertIn(("react",), inventory.PARTLY_NATIVE_COMMANDS)
 
     def test_person_inventory_is_native_and_covered(self):
         c = _entry(self.data, "personne inventaire")

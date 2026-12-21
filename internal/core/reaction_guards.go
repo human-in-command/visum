@@ -59,6 +59,6 @@ func LocalReactionRefusals(rc ReactionChannel, tr *Translator) []Refusal {
 // UncertainReactionRefusal refuses a reaction on a message whose earlier reaction is of uncertain outcome
 // (`refus_reaction_incertaine`): the earlier send is checked and resolved first.
 func UncertainReactionRefusal(sendID int64, tr *Translator) Refusal {
-	return Refusal{Code: CodeReactionUncertain, Rule: tr.T("regle.envoi_unique"),
+	return Refusal{Code: CodeReactionUncertain, RuleFirst: true, Rule: tr.T("regle.envoi_unique"),
 		Reason: tr.M("msg.services_reaction.uncertain_reaction_pending", IntParam("id", sendID))}
 }

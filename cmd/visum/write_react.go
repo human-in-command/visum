@@ -162,7 +162,7 @@ func (r *reactRun) execute(ctx context.Context, conn core.ConnectorRead, activeS
 	reaction, remove, target := facts.reaction, facts.remove, facts.target
 	seen, expectedMembers := facts.seen, facts.expected
 	channelType := rowStringOf(channel, "type")
-	approval, approvalRefusal, code, done := r.reactApprovalGate()
+	approval, gateRefusals, code, done := r.reactApprovalGate()
 	if done {
 		return code
 	}
@@ -170,9 +170,12 @@ func (r *reactRun) execute(ctx context.Context, conn core.ConnectorRead, activeS
 	if approval != nil {
 		approvalEvidence = *approval
 	}
-	refusals := []core.Refusal{}
-	if approvalRefusal != nil {
-		refusals = append(refusals, *approvalRefusal)
+	// a refused approval does not stop the command: its refusals accumulate, and the first stands in the
+	// answer of the send guardrail in place of a missing approval, so it is never doubled
+	refusals := gateRefusals[1:]
+	var approvalRefusal *core.Refusal
+	if len(gateRefusals) > 0 {
+		approvalRefusal = &gateRefusals[0]
 	}
 	suspended, err := r.autoSuspended(ctx)
 	if err != nil {
@@ -181,7 +184,7 @@ func (r *reactRun) execute(ctx context.Context, conn core.ConnectorRead, activeS
 	now := nowISO(r.native)
 	refusals = append(refusals, core.EvaluateReaction(core.ActionRequest{
 		Mode: mode, AutoSuspended: suspended, Approval: approvalEvidence, Mandate: mandate,
-		VerifyMode: verifyModeOf(r.native), Now: now, TargetKind: target,
+		VerifyMode: verifyModeOf(r.native), Now: now, TargetKind: target, ApprovalRefusal: approvalRefusal,
 		Members: core.MemberEvidence{OneToOne: channelType == core.ChannelTypeChat1a1 || channelType == core.ChannelNotes,
 			Reread: seen != nil, Seen: seen, ConfirmedAtPreflight: facts.groupNoGuard,
 			ExpectedKnown: expectedMembers != nil, Expected: expectedMembers},
@@ -190,14 +193,17 @@ func (r *reactRun) execute(ctx context.Context, conn core.ConnectorRead, activeS
 		ChannelSystem: rowStringOf(channel, "systeme"), ActiveSystem: activeSystem, ChannelType: channelType,
 		MessageRef: rowStringOf(message, "ref_message")}, tr)...)
 	seal := core.SealText(core.SealedReactionText(reaction, remove))
+	covers := false
 	if r.v.text("preflight") != "" || !r.v.flag("simuler") {
-		mandateForCommitment := mode.CommitmentMandateID
-		if mandateForCommitment == nil {
-			mandateForCommitment = mode.MandateID
-		}
-		covers, err := r.native.db.ActiveCommitmentMandate(ctx, mandateForCommitment)
-		if err != nil {
-			return r.failStore(err)
+		if mode.Send != core.SendNever { // a mode that forbids the reaction covers no commitment
+			mandateForCommitment := mode.CommitmentMandateID
+			if mandateForCommitment == nil {
+				mandateForCommitment = mode.MandateID
+			}
+			var err error
+			if covers, err = r.native.db.ActiveCommitmentMandate(ctx, mandateForCommitment); err != nil {
+				return r.failStore(err)
+			}
 		}
 		preflightRefusals, err := r.verifyPreflight(ctx, facts.preflight, message, channel, seal, covers, now)
 		if err != nil {
@@ -292,9 +298,10 @@ func (r *reactRun) reactMembers(ctx context.Context, conn core.ConnectorRead, ch
 		}
 		r.warnings = append(r.warnings, tr.T("msg.services_envoi.chat_members_not_reread",
 			core.StringParam("erreur", external.Error())))
-		return nil, expected, false
+	} else {
+		seen = core.MemberLabels(read)
 	}
-	seen = core.MemberLabels(read)
+	// the owner is part of the expected composition even when the members could not be read again
 	if expected != nil && mail != "" && !slices.Contains(expected, mail) {
 		expected = append(slices.Clone(expected), mail)
 	}
@@ -302,9 +309,10 @@ func (r *reactRun) reactMembers(ctx context.Context, conn core.ConnectorRead, ch
 }
 
 // reactApprovalGate runs the owner's approval gate without writing anything (the dry-run half of `exiger_ligne`): a
-// declared approval is weighed as given, one of the notes chat is checked in the database. A bridge reference is
-// Python's: its verification reads the control bridge.
-func (r *reactRun) reactApprovalGate() (*core.ApprovalEvidence, *core.Refusal, int, bool) {
+// declared approval is weighed as given, one of the notes chat is checked in the database. A refusal of the gate does
+// not stop the command: it answers the refusals to accumulate, exactly as Python adds the refusals of `exiger_ligne`.
+// Any other failure does. A bridge reference is Python's: its verification reads the control bridge.
+func (r *reactRun) reactApprovalGate() (*core.ApprovalEvidence, []core.Refusal, int, bool) {
 	if !r.v.has("parole") {
 		return nil, nil, 0, false
 	}
@@ -312,13 +320,14 @@ func (r *reactRun) reactApprovalGate() (*core.ApprovalEvidence, *core.Refusal, i
 	plan, err := core.PlanApproval(r.native.conf.Opt("approval", "verify"), r.native.conf.Opt("notification", "mode"),
 		textOptPtr(r.v, "parole"), tr)
 	if err != nil {
-		return nil, nil, r.fail(err), true
+		gateRefusals, code, done := r.gateFailure(err)
+		return nil, gateRefusals, code, done
 	}
 	switch plan.Step { //nolint:exhaustive // the default hands the bridge step to Python
 	case core.ApprovalDeclare:
 		if strings.TrimSpace(plan.Text) == "" {
-			return nil, &core.Refusal{Code: core.CodeApprovalMissing,
-				Reason: tr.T("refus.parole.absente_declaree"), Rule: tr.T("regle.parole_titulaire")}, 0, false
+			return nil, []core.Refusal{{Code: core.CodeApprovalMissing,
+				Reason: tr.T("refus.parole.absente_declaree"), Rule: tr.T("regle.parole_titulaire")}}, 0, false
 		}
 		declared := core.ApprovalEvidence{Present: true, CheckStatus: core.ApprovalStatusUnverified,
 			Source: core.ApprovalSourceDeclared}
@@ -326,12 +335,23 @@ func (r *reactRun) reactApprovalGate() (*core.ApprovalEvidence, *core.Refusal, i
 	case core.ApprovalCheckNotes:
 		evidence, err := r.native.db.ReactNotesApproval(context.Background(), plan.NotesID, tr)
 		if err != nil {
-			return nil, nil, r.fail(err), true
+			gateRefusals, code, done := r.gateFailure(err)
+			return nil, gateRefusals, code, done
 		}
 		return &evidence, nil, 0, false
 	default:
 		return nil, nil, handToPython(r.native, r.v, r.stdout, r.stderr), true
 	}
+}
+
+// gateFailure answers a failure of the approval gate: a refusal is the gate's answer (the command goes on with it,
+// carried back through the refusals), anything else stops the command with the outcome already written.
+func (r *reactRun) gateFailure(err error) ([]core.Refusal, int, bool) {
+	var refusals *core.RefusalsError
+	if errors.As(err, &refusals) {
+		return refusals.Refusals, 0, false
+	}
+	return nil, r.fail(err), true
 }
 
 // loadPreflight reads the pre-flight the reaction names, once (`charger`): a group without a guard reads its confirmed
@@ -373,34 +393,60 @@ func (r *reactRun) verifyPreflight(ctx context.Context, preflight *store.ReactPr
 		MemberSeal: memberSeal, CommitmentMandate: commitmentMandate, Now: now}, tr), nil
 }
 
+// rereadChat reads the conversation again at the source (`relire_discussion`, the chat half): the messages of others
+// and of the owner since the pre-flight was opened, and — for a reaction that answers a message — the owner's replies
+// after that message, the base counting even when the source did not answer.
+func (r *reactRun) rereadChat(ctx context.Context, conn core.ConnectorRead, facts store.PreflightFacts,
+	channel, message map[string]any, voieAuto bool) (core.RereadSplit, []core.RereadMessage, string, error) {
+	split, state := core.RereadSplit{}, core.RereadNotNeeded
+	var ownerReplies []core.RereadMessage
+	ctype := rowStringOf(channel, "type")
+	if ctype != core.ChannelTypeChat1a1 && ctype != core.ChannelTypeGroupChat {
+		return split, nil, state, nil
+	}
+	since, err := core.RereadSince(facts.CreatedAt)
+	if err != nil {
+		return split, nil, state, err
+	}
+	replyAfter := ""
+	if voieAuto {
+		replyAfter = rowStringOf(message, "recu_le")
+		if replyAfter != "" && (since == "" || replyAfter < since) { // read from the earlier bound
+			since = replyAfter
+		}
+	}
+	request := store.RereadRequest{Ref: refOf(channel), Since: since, OpenedAt: facts.CreatedAt,
+		Seen: store.ParseShownRefs(facts.SeenMessages)}
+	read, readErr := store.ReadChatSource(ctx, conn, request)
+	if readErr != nil {
+		r.warnings = append(r.warnings, r.native.rt.tr.T("msg.services_preflight.reread_failed",
+			core.StringParam("erreur", rereadFailureText(readErr))))
+		if !voieAuto {
+			return split, nil, core.RereadFailed, nil //nolint:nilerr // a failed reread is a warning, the checks decide
+		}
+		// the base still answers for the owner's replies when the source did not answer
+		var err error
+		ownerReplies, err = r.ownerReplies(ctx, channel, message, nil)
+		return split, ownerReplies, core.RereadFailed, err
+	}
+	if split, err = r.native.db.SplitRereadMessages(ctx, read, request); err != nil {
+		return split, nil, state, err
+	}
+	if !voieAuto {
+		return split, nil, core.RereadDone, nil
+	}
+	// the owner's replies are weighed even when the source did not answer: the base counts alone then
+	ownerReplies, err = r.ownerReplies(ctx, channel, message, read)
+	return split, ownerReplies, core.RereadDone, err
+}
+
 // checkMoved rereads the discussion since the pre-flight was opened (`controle_bouge`): the messages that arrived are
 // shown, and a real reaction is refused until the pre-flight is confirmed again; a dry-run reports and asks nothing.
 func (r *reactRun) checkMoved(ctx context.Context, conn core.ConnectorRead, facts store.PreflightFacts,
 	channel, message map[string]any, simulated, voieAuto bool) ([]core.ShownMessage, []core.Refusal, error) {
-	tr := r.native.rt.tr
-	split, state := core.RereadSplit{}, core.RereadNotNeeded
-	ctype := rowStringOf(channel, "type")
-	if ctype == core.ChannelTypeChat1a1 || ctype == core.ChannelTypeGroupChat {
-		since, err := core.RereadSince(facts.CreatedAt)
-		if err != nil {
-			return nil, nil, err
-		}
-		request := store.RereadRequest{Ref: refOf(channel), Since: since, OpenedAt: facts.CreatedAt,
-			Seen: store.ParseShownRefs(facts.SeenMessages)}
-		read, readErr := store.ReadChatSource(ctx, conn, request)
-		if readErr != nil {
-			r.warnings = append(r.warnings, tr.T("msg.services_preflight.reread_failed",
-				core.StringParam("erreur", rereadFailureText(readErr))))
-			state = core.RereadFailed
-		} else {
-			var splitErr error
-			if split, splitErr = r.native.db.SplitRereadMessages(ctx, read, request); splitErr != nil {
-				return nil, nil, splitErr
-			}
-			if voieAuto {
-				split.Owner = core.OwnerMessagesSince(read, rowStringOf(message, "recu_le"), nil)
-			}
-		}
+	split, ownerReplies, state, err := r.rereadChat(ctx, conn, facts, channel, message, voieAuto)
+	if err != nil {
+		return nil, nil, err
 	}
 	local, localActive, err := r.localActivity(ctx, facts, channel, refsOf(append(slices.Clone(split.New), split.Owner...)))
 	if err != nil {
@@ -415,8 +461,8 @@ func (r *reactRun) checkMoved(ctx context.Context, conn core.ConnectorRead, fact
 		Unchecked:     state == core.RereadNotNeeded && !localActive,
 		NewMessages:   newMessages,
 		OwnerMessages: split.Owner,
-		OwnerReplies:  ownerReplies(split, voieAuto),
-	}, r.native.rt.loc, tr)
+		OwnerReplies:  ownerReplies,
+	}, r.native.rt.loc, r.native.rt.tr)
 	if outcome.Decision == core.MovedShow && !simulated {
 		noted := make([]string, 0, len(newMessages))
 		for _, m := range newMessages {
@@ -452,9 +498,15 @@ func (r *reactRun) localActivity(ctx context.Context, facts store.PreflightFacts
 	if err != nil {
 		return nil, false, err
 	}
+	var maxOpenID *int64
+	if stored, _, ok := core.ParseConfirmContext(facts.Context); ok {
+		if value, found := stored.Get("activite_max_message_id"); found && value.Kind == core.ValueInt { //nolint:misspell // key stored by Python
+			maxOpenID = &value.Int
+		}
+	}
 	found, err := r.native.db.LocalActivity(ctx, store.LocalActivityRequest{
 		Channel: store.PreflightChannel{ID: mustIntRow(channel, "id"), Type: rowStringOf(channel, "type"),
-			Ref: refOf(channel)}, Targets: targets, OpenedAt: facts.CreatedAt,
+			Ref: refOf(channel)}, Targets: targets, OpenedAt: facts.CreatedAt, MaxOpenID: maxOpenID,
 		Seen: append(store.ParseShownRefs(facts.SeenMessages), shown...), Translator: tr})
 	if err != nil {
 		return nil, false, err
@@ -482,4 +534,38 @@ func (r *reactRun) preflightLabel(tr *core.Translator) string {
 		return reference
 	}
 	return tr.M("msg.services_reaction.preflight_absent")
+}
+
+// ownerReplies is the owner messages after the one an automatic reaction answers (`reponses_du_titulaire`): those
+// read again at the source and those already in the base, each once, the ones the application wrote left out.
+func (r *reactRun) ownerReplies(ctx context.Context, channel, message map[string]any,
+	read []core.RereadMessage) ([]core.RereadMessage, error) {
+	replyAfter := rowStringOf(message, "recu_le")
+	stored, err := r.native.db.ReactOwnerMessagesSince(ctx, mustIntRow(channel, "id"), replyAfter)
+	if err != nil {
+		return nil, err
+	}
+	seenRefs := map[string]bool{}
+	for _, m := range read {
+		if m.Ref != "" {
+			seenRefs[m.Ref] = true
+		}
+	}
+	tous := slices.Clone(read)
+	for _, m := range stored {
+		if !seenRefs[m.Ref] {
+			tous = append(tous, m)
+		}
+	}
+	refs := make([]string, 0, len(tous))
+	for _, m := range tous {
+		if m.Ref != "" {
+			refs = append(refs, m.Ref)
+		}
+	}
+	agent, err := r.native.db.AgentMessageRefs(ctx, refs)
+	if err != nil {
+		return nil, err
+	}
+	return core.OwnerMessagesSince(tous, replyAfter, agent), nil
 }
