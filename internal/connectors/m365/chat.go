@@ -14,7 +14,9 @@ import (
 )
 
 // chatFields is what a read of the messages of a chat asks for (`CHAMPS_MESSAGE_CHAT`).
-const chatFields = "id,createdDateTime,from,body,messageType,subject,replyToId,attachments,deletedDateTime,mentions,reactions"
+// `lastModifiedDateTime` is asked on purpose: an edited message reports an edit instant after its creation,
+// and that is how edits reach `SourceMessage.EditedAt` during collection.
+const chatFields = "id,createdDateTime,lastModifiedDateTime,from,body,messageType,subject,replyToId,attachments,deletedDateTime,mentions,reactions"
 
 const (
 	notesPrefix = "48:notes"
@@ -109,6 +111,9 @@ func (m graphChatMessage) message(owner core.SourceAccount, channelRef, parentRe
 		HasAttachments: len(files)+len(images) > 0, Attachments: files, Images: images}
 	if m.From.User.ID == "" {
 		message.AuthorAppID = m.From.Application.ID
+	}
+	if editedSince(m) {
+		message.EditedAt = utcISO(m.ModifiedAt)
 	}
 	if m.Mentions != nil && owner.AccountID != "" {
 		named := false

@@ -335,9 +335,11 @@ func (st *channelReadState) resumeRootRemainder(ctx context.Context, budget int)
 func (st *channelReadState) readRootsAndReplies(ctx context.Context, roots []graphChatMessage, after string,
 	rem *teamRemainder) ([]core.SourceMessage, []graphChatMessage, error) {
 	found, read := []core.SourceMessage{}, slices.Clone(roots)
+	emitted := map[string]bool{}
 	for _, root := range roots {
 		if instant(root.CreatedAt).After(instant(after)) && root.written() {
 			found = append(found, root.message(st.sweep.owner, st.ref, ""))
+			emitted[root.ID] = true
 		}
 	}
 	for _, root := range roots {
@@ -348,13 +350,19 @@ func (st *channelReadState) readRootsAndReplies(ctx context.Context, roots []gra
 			return nil, nil, errThrottled
 		}
 		repliesURL := fmt.Sprintf("%s/%s/replies?$top=%d", st.path, escapeID(root.ID), maxChatLimit)
-		run, err := st.sweep.readChannelPages(ctx, repliesURL, after, st.short, root.ID, maxTeamMessagePages, false, createdAt)
+		run, err := st.sweep.readChannelPages(ctx, repliesURL, after, st.short, root.ID, maxTeamMessagePages, false, lastActivity)
 		if hasStatus(err, http.StatusForbidden, http.StatusNotFound) {
 			st.sweep.unreadable[st.ref] = true
 			continue
 		}
 		if err != nil {
 			return nil, nil, err
+		}
+		// A reply bumps the lastModifiedDateTime of the message it answers: an edit of the root itself is an edit
+		// instant past the bound and past what its replies explain, and only then is the root given again.
+		if !emitted[root.ID] && editedSince(root) && instant(root.ModifiedAt).After(instant(after)) &&
+			instant(root.ModifiedAt).After(instant(newestActivity(run.messages))) {
+			found = append(found, root.message(st.sweep.owner, st.ref, ""))
 		}
 		st.appendReplies(&found, &read, root.ID, run.messages)
 		if run.next != "" {
@@ -394,7 +402,7 @@ func (st *channelReadState) resumeReplyRemainders(ctx context.Context) error {
 			continue
 		}
 		rRem := st.rem.Replies[rootID]
-		run, err := st.sweep.readChannelPages(ctx, rRem.Next, rRem.After, st.short, rootID, budget, true, createdAt)
+		run, err := st.sweep.readChannelPages(ctx, rRem.Next, rRem.After, st.short, rootID, budget, true, lastActivity)
 		if len(run.messages) > 0 {
 			st.appendReplies(&st.found, &st.read, rootID, run.messages)
 			st.progressMade = true
@@ -553,11 +561,6 @@ func (s *teamSweep) warnTooMany(channel, messageID string, count int) {
 	}
 	s.warn("msg.m365_connecteur.team_channel_too_many", core.StringParam("channel", channel), //nolint:misspell // catalogue key shared with Python
 		core.IntParam("n", int64(count)))
-}
-
-// lastActivity is the last time a message moved: a reply moves the message it answers.
-func lastActivity(message graphChatMessage) string {
-	return latest(message.CreatedAt, message.ModifiedAt)
 }
 
 func channelTitle(team, channel graphTeam) string {
