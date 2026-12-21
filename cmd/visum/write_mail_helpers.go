@@ -14,7 +14,9 @@ import (
 	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
+	"github.com/human-in-command/visum/internal/connectors/gmail"
 	"github.com/human-in-command/visum/internal/connectors/imap"
+	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -29,8 +31,7 @@ func resolveMailCreateTarget(ctx context.Context, native nativeRead, v *leafValu
 	if err != nil {
 		return mailOpenPlan{}, false, err
 	}
-	nativeOK := (isTrial && prov == demo.Name) || (!isTrial && prov == imap.Name)
-	if !nativeOK {
+	if !nativeMailProvider(prov, isTrial) {
 		return mailOpenPlan{}, true, nil
 	}
 	var accountID *int64
@@ -46,6 +47,15 @@ func resolveMailCreateTarget(ctx context.Context, native nativeRead, v *leafValu
 	return mailOpenPlan{
 		operation: core.MailCreate, provider: prov, accountCfg: accCfg, spaces: spaces, native: true, channel: channel,
 	}, false, nil
+}
+
+// nativeMailProvider reports the connectors whose mail writes Go serves: the trial one on a trial database, the mail
+// ones elsewhere.
+func nativeMailProvider(provider string, isTrial bool) bool {
+	if isTrial {
+		return provider == demo.Name
+	}
+	return provider == imap.Name || provider == gmail.Name || provider == m365.Name
 }
 
 func pickMailCreateProvider(native nativeRead, spaces core.SpaceAccounts, filter core.AccountFilter,
@@ -271,7 +281,8 @@ func mailVerificationSettings(native nativeRead) (string, *int64, error) {
 	return verifyMode, &id, nil
 }
 
-func connectorDraftOnlyMessage(ctx context.Context, conn core.ConnectorRead, draft bool, tr *core.Translator) (string, error) {
+func connectorDraftOnlyMessage(ctx context.Context, conn core.ConnectorRead, provider string, draft bool,
+	tr *core.Translator) (string, error) {
 	if draft {
 		return "", nil
 	}
@@ -285,6 +296,9 @@ func connectorDraftOnlyMessage(ctx context.Context, conn core.ConnectorRead, dra
 	}
 	if !draftOnly {
 		return "", nil
+	}
+	if provider == gmail.Name {
+		return tr.M("msg.gmail_connecteur.draft_mode"), nil
 	}
 	return tr.M("msg.imap_connecteur.draft_mode"), nil
 }
@@ -376,6 +390,7 @@ func readForwardMailOriginal(ctx context.Context, native nativeRead, conn core.C
 		var ext *core.ConnectorError
 		if errors.As(err, &ext) && ext.StaleReference {
 			if refreshed, rerr := tryRefreshMovedMail(ctx, native, conn, msg); rerr == nil {
+				msg.RefMessage = refreshed.RefMessage // the write that follows starts from the new reference
 				files, err = conn.ListAttachments(ctx, refreshed.RefMessage)
 			} else {
 				err = rerr

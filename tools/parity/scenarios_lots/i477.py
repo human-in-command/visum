@@ -1,4 +1,6 @@
-"""Parity scenarios for lot #477 PR 1: native Go mail writes (guards, --dry-run, refusals)."""
+"""Parity scenarios for lot #477: native Go mail writes (guards, --dry-run, refusals, real write)."""
+import hashlib
+
 from ..scenario_blocks import _write
 
 _IMAP_MAIL_SEED = (
@@ -27,6 +29,18 @@ _IMAP_DRAFT_MAIL_SEED = (
     "\"IMAP_PASSWORD\":\"fx-pass-value\",\"FROM_EMAIL\":\"nadia.essai@fixture.test\",\"ENVOI\":\"brouillon\"}', "
     "'2026-10-20T08:00:00Z', '2026-10-20T08:00:00Z')",
     *_IMAP_MAIL_SEED[1:],
+)
+
+def _sha(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+# An earlier send of the very mail `mail create` would make, without any proof of delivery (`cle_reservation`).
+_UNCERTAIN_MAIL_KEY = "creer|-|%s|%s" % (_sha("daniel.okafor@brightwater.example|")[:24],
+                                        _sha("IMAP status|" + _sha("Hello."))[:16])
+_UNCERTAIN_MAIL_SEED = (
+    "INSERT INTO envoi (id, canal_id, mode, taille, le, simule, type, cle_mail) VALUES "
+    "(90, 11, 'valide', 6, '2026-10-20T08:00:00Z', 0, 'mail', '%s')" % _UNCERTAIN_MAIL_KEY
 )
 
 SCENARIOS = (
@@ -114,4 +128,18 @@ SCENARIOS = (
                    "--connector", "imap", "--to", "daniel.okafor@brightwater.example", "--commitment", "yes"),
                   ("--json", "preflight", "confirm", "PF-7", "--text", "I commit to Friday.",
                    "--subject", "IMAP status"))),
+    # Issue #477 PR 2: the real write. A trial database stops at `mail requests` (exit 4), as Python does, before
+    # anything is reserved.
+    _write("mail-reply-real-demo",
+           ("mail", "reply", "--message", "46", "--text", "Hello.", "--approval", "oral 20/12"),
+           "demo", 4, "native Go (#477 PR 2): a real reply on demo exits 4 before any reservation"),
+    _write("mail-create-real-demo",
+           ("mail", "create", "--to", "daniel.okafor@brightwater-foods.example", "--subject", "Hi",
+            "--text", "Hello.", "--approval", "oral 20/12"),
+           "demo", 4, "native Go (#477 PR 2): a real create on demo exits 4 before any reservation"),
+    _write("mail-create-uncertain-imap",
+           ("mail", "create", "--connector", "imap", "--to", "daniel.okafor@brightwater.example",
+            "--subject", "IMAP status", "--text", "Hello.", "--approval", "oral 20/12"),
+           "v41_populated", 3, "native Go (#477 PR 2): an uncertain reservation of the same mail refuses",
+           seed=(*_IMAP_MAIL_SEED, _UNCERTAIN_MAIL_SEED)),
 )
