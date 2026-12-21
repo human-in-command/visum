@@ -53,7 +53,7 @@ func lastLineOf(t *testing.T, out string) string {
 
 func TestInitialize(t *testing.T) {
 	reg := NewRegistry()
-	out := runServer(t, `{"jsonrpc":"2.0","method":"initialize","id":1}\n`, reg)
+	out := runServer(t, `{"jsonrpc":"2.0","method":"initialize","id":1}`+"\n", reg)
 	line := lastLineOf(t, out)
 	got := parseLine(t, line)
 	if got["id"] != float64(1) {
@@ -66,11 +66,17 @@ func TestInitialize(t *testing.T) {
 	if result["protocolVersion"] != "2024-11-05" {
 		t.Fatalf("protocolVersion: got %v", result["protocolVersion"])
 	}
-	caps := result["capabilities"].(map[string]any)
+	caps, ok := result["capabilities"].(map[string]any)
+	if !ok {
+		t.Fatalf("capabilities missing: %v", result)
+	}
 	if _, ok := caps["tools"]; !ok {
 		t.Fatal("capabilities.tools missing")
 	}
-	info := result["serverInfo"].(map[string]any)
+	info, ok := result["serverInfo"].(map[string]any)
+	if !ok {
+		t.Fatalf("serverInfo missing: %v", result)
+	}
 	if info["name"] != "visum" || info["version"] != "1.0.0" {
 		t.Fatalf("serverInfo: %v", info)
 	}
@@ -78,9 +84,16 @@ func TestInitialize(t *testing.T) {
 
 func TestInitializeReportsConfiguredServerInfo(t *testing.T) {
 	reg := NewRegistry()
-	out := runServerOpts(t, `{"jsonrpc":"2.0","method":"initialize","id":1}\n`, reg,
+	out := runServerOpts(t, `{"jsonrpc":"2.0","method":"initialize","id":1}`+"\n", reg,
 		ServerOptions{Info: ServerInfo{Name: "", Version: "9.9.9-test"}})
-	info := parseLine(t, lastLineOf(t, out))["result"].(map[string]any)["serverInfo"].(map[string]any)
+	result, ok := parseLine(t, lastLineOf(t, out))["result"].(map[string]any)
+	if !ok {
+		t.Fatalf("result missing in %q", out)
+	}
+	info, ok := result["serverInfo"].(map[string]any)
+	if !ok {
+		t.Fatalf("serverInfo missing: %v", result)
+	}
 	if info["name"] != "visum" {
 		t.Fatalf("empty name must default to visum, got %v", info)
 	}
@@ -91,7 +104,7 @@ func TestInitializeReportsConfiguredServerInfo(t *testing.T) {
 
 func TestInitializedNotificationIsIgnored(t *testing.T) {
 	reg := NewRegistry()
-	out := runServer(t, `{"jsonrpc":"2.0","method":"notifications/initialized"}\n`, reg)
+	out := runServer(t, `{"jsonrpc":"2.0","method":"notifications/initialized"}`+"\n", reg)
 	if strings.TrimSpace(out) != "" {
 		t.Fatalf("expected no response for notifications/initialized, got %q", out)
 	}
@@ -99,7 +112,7 @@ func TestInitializedNotificationIsIgnored(t *testing.T) {
 
 func TestPing(t *testing.T) {
 	reg := NewRegistry()
-	out := runServer(t, `{"jsonrpc":"2.0","method":"ping","id":2}\n`, reg)
+	out := runServer(t, `{"jsonrpc":"2.0","method":"ping","id":2}`+"\n", reg)
 	line := lastLineOf(t, out)
 	got := parseLine(t, line)
 	result, ok := got["result"].(map[string]any)
@@ -121,7 +134,7 @@ func TestToolsListObjectShapeAndSortedOrder(t *testing.T) {
 		t.Fatalf("register mid: %v", err)
 	}
 
-	out := runServer(t, `{"jsonrpc":"2.0","method":"tools/list","id":3}\n`, reg)
+	out := runServer(t, `{"jsonrpc":"2.0","method":"tools/list","id":3}`+"\n", reg)
 	line := lastLineOf(t, out)
 	got := parseLine(t, line)
 	result, ok := got["result"].(map[string]any)
@@ -134,7 +147,10 @@ func TestToolsListObjectShapeAndSortedOrder(t *testing.T) {
 	}
 	want := []string{"alpha", "mid", "zebra"}
 	for i, w := range want {
-		entry := tools[i].(map[string]any)
+		entry, ok := tools[i].(map[string]any)
+		if !ok {
+			t.Fatalf("tool %d: entry is not an object: %v", i, tools[i])
+		}
 		if entry["name"] != w {
 			t.Fatalf("tool %d: got %v, want %v", i, entry["name"], w)
 		}
@@ -174,7 +190,7 @@ func TestToolsCallSuccess(t *testing.T) {
 		t.Fatalf("register echo: %v", err)
 	}
 
-	out := runServer(t, `{"jsonrpc":"2.0","method":"tools/call","params":{"name":"echo","arguments":{"text":"hi"}},"id":4}\n`, reg)
+	out := runServer(t, `{"jsonrpc":"2.0","method":"tools/call","params":{"name":"echo","arguments":{"text":"hi"}},"id":4}`+"\n", reg)
 	line := lastLineOf(t, out)
 	got := parseLine(t, line)
 	result, ok := got["result"].(map[string]any)
@@ -184,11 +200,14 @@ func TestToolsCallSuccess(t *testing.T) {
 	if result["isError"] != false {
 		t.Fatalf("isError: got %v, want false", result["isError"])
 	}
-	content := result["content"].([]any)
-	if len(content) != 1 {
-		t.Fatalf("expected 1 content block, got %d", len(content))
+	content, ok := result["content"].([]any)
+	if !ok || len(content) != 1 {
+		t.Fatalf("expected 1 content block, got %v", result["content"])
 	}
-	block := content[0].(map[string]any)
+	block, ok := content[0].(map[string]any)
+	if !ok {
+		t.Fatalf("content block is not an object: %v", content[0])
+	}
 	if block["type"] != "text" || block["text"] != "hi" {
 		t.Fatalf("content block: %v", block)
 	}
@@ -214,7 +233,7 @@ func TestToolsCallForwardsContext(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	srv := NewServer(reg, strings.NewReader(`{"jsonrpc":"2.0","method":"tools/call","params":{"name":"ctxprobe"},"id":5}\n`), &out, ServerOptions{})
+	srv := NewServer(reg, strings.NewReader(`{"jsonrpc":"2.0","method":"tools/call","params":{"name":"ctxprobe"},"id":5}`+"\n"), &out, ServerOptions{})
 	if err := srv.Serve(context.WithValue(context.Background(), ctxProbeKey{}, "carried")); err != nil {
 		t.Fatalf("serve: %v", err)
 	}
@@ -229,7 +248,7 @@ func TestToolsCallUnknownTool(t *testing.T) {
 		t.Fatalf("register known: %v", err)
 	}
 
-	out := runServer(t, `{"jsonrpc":"2.0","method":"tools/call","params":{"name":"nope"},"id":6}\n`, reg)
+	out := runServer(t, `{"jsonrpc":"2.0","method":"tools/call","params":{"name":"nope"},"id":6}`+"\n", reg)
 	line := lastLineOf(t, out)
 	got := parseLine(t, line)
 	if err, ok := got["error"].(map[string]any); !ok || err["code"] != float64(-32602) {
@@ -239,7 +258,7 @@ func TestToolsCallUnknownTool(t *testing.T) {
 
 func TestMalformedJSON(t *testing.T) {
 	reg := NewRegistry()
-	out := runServer(t, `not json at all\n`, reg)
+	out := runServer(t, `not json at all`+"\n", reg)
 	if !strings.Contains(out, "-32700") {
 		t.Fatalf("expected -32700 parse error, got %q", out)
 	}
@@ -274,7 +293,7 @@ func TestOversizeLineIsDiscardedAndServingContinues(t *testing.T) {
 
 func TestInvalidRequest(t *testing.T) {
 	reg := NewRegistry()
-	out := runServer(t, `{"jsonrpc":"2.0","id":7}\n`, reg)
+	out := runServer(t, `{"jsonrpc":"2.0","id":7}`+"\n", reg)
 	line := lastLineOf(t, out)
 	got := parseLine(t, line)
 	if err, ok := got["error"].(map[string]any); !ok || err["code"] != float64(-32600) {
@@ -284,7 +303,7 @@ func TestInvalidRequest(t *testing.T) {
 
 func TestUnknownMethod(t *testing.T) {
 	reg := NewRegistry()
-	out := runServer(t, `{"jsonrpc":"2.0","method":"does/not/exist","id":8}\n`, reg)
+	out := runServer(t, `{"jsonrpc":"2.0","method":"does/not/exist","id":8}`+"\n", reg)
 	line := lastLineOf(t, out)
 	got := parseLine(t, line)
 	if err, ok := got["error"].(map[string]any); !ok || err["code"] != float64(-32601) {
@@ -312,7 +331,7 @@ func TestExitThreeGuardrailError(t *testing.T) {
 		t.Fatalf("register guardrail_tool: %v", err)
 	}
 
-	out := runServer(t, `{"jsonrpc":"2.0","method":"tools/call","params":{"name":"guardrail_tool"},"id":9}\n`, reg)
+	out := runServer(t, `{"jsonrpc":"2.0","method":"tools/call","params":{"name":"guardrail_tool"},"id":9}`+"\n", reg)
 	line := lastLineOf(t, out)
 	got := parseLine(t, line)
 	result, ok := got["result"].(map[string]any)
@@ -327,8 +346,11 @@ func TestExitThreeGuardrailError(t *testing.T) {
 		t.Fatalf("MCP requires a non-empty content array on isError, got %v", result["content"])
 	}
 	textBlock, ok := content[0].(map[string]any)
-	if !ok || textBlock["type"] != "text" || strings.TrimSpace(textBlock["text"].(string)) == "" {
-		t.Fatalf("error content[0] must be a non-empty text block, got %v", content[0])
+	if !ok || textBlock["type"] != "text" {
+		t.Fatalf("error content[0] must be a text block, got %v", content[0])
+	}
+	if text, ok := textBlock["text"].(string); !ok || strings.TrimSpace(text) == "" {
+		t.Fatalf("error content[0] must carry non-empty text, got %v", textBlock)
 	}
 	errObj, ok := result["error"].(map[string]any)
 	if !ok {
@@ -353,11 +375,14 @@ func TestExitThreeGuardrailError(t *testing.T) {
 	if _, hasFix := errObj["fix"]; !hasFix {
 		t.Fatal("fix key missing")
 	}
-	refusals := errObj["refusals"].([]any)
-	if len(refusals) != 1 {
+	refusals, ok := errObj["refusals"].([]any)
+	if !ok || len(refusals) != 1 {
 		t.Fatalf("refusals: got %v", errObj["refusals"])
 	}
-	ref := refusals[0].(map[string]any)
+	ref, ok := refusals[0].(map[string]any)
+	if !ok {
+		t.Fatalf("refusal is not an object: %v", refusals[0])
+	}
 	if ref["code"] != "agenda_evenement_annule" || ref["reason"] != "the event is cancelled" {
 		t.Fatalf("refusal: %v", ref)
 	}
