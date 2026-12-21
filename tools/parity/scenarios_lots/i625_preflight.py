@@ -16,11 +16,11 @@ _LOCKED_MAIL_SEED = (
     "INSERT INTO canal (id, systeme, type, ref_externe, titre) "
     "VALUES (901, 'm365', 'conversation_mail', 'fx-mail-901', 'Locked mail')",
     "INSERT INTO preflight (id, expire_le, action, canal_id, destinataires, sujet_texte, engagement, "
-    "mail_operation, destinataires_mail, etat, cree_le) "
+    "mail_operation, destinataires_mail, contexte, etat, cree_le) "
     "VALUES (901, '2099-01-01T00:00:00Z', 'mail', 901, "
     "'[{\"personne_id\": 2, \"nom\": \"Daniel Okafor\", \"adresse\": \"daniel.okafor@brightwater-foods.example\"}]', "
     "'budget', 'non', 'repondre', '{\"to\": [\"daniel.okafor@brightwater-foods.example\"], \"cc\": [], \"bcc\": []}', "
-    "'ouvert', '2026-10-20T10:00:00Z')",
+    "'{\"activite_max_message_id\": 999999}', 'ouvert', '2026-10-20T10:00:00Z')",
 )
 
 _UNGUARDED_GROUP_SEED = _FRESH_PASS_SEED + (
