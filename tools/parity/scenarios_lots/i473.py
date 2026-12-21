@@ -5,7 +5,8 @@ line and the lookups are refused first; then every guardrail is gathered and eit
 before anything is reserved. A real send that every guardrail lets through is reserved, refused by the demo connector
 (a certain failure, exit 4) and released: the pre-flight is confirmed again and the send row goes. A send already
 reserved for the proposal, delivered or not, is refused at the reservation. A switch to ninja is backed by an approval,
-inline images are checked like the images of a mail. A first message and the other connectors stay Python's.
+inline images are checked like the images of a mail. The report of an automatic send goes over the bridge or to the
+notes chat natively. A first message and the other connectors stay Python's.
 """
 from ..scenario_blocks import _MESSAGE_OPEN, _write
 
@@ -45,8 +46,8 @@ _SEND_DELIVERED_SEED = (
 # An automatic mandate on Daniel's chat for the topic of message 42, and a pre-flight opened on that topic and confirmed
 # on "Hi Daniel": the send by message is automatic, so it creates its proposal at the reservation. The topic of message
 # 42 is made explicit: one the demo set without a source engages no matrix line (`contexte_mode`), and the mode would
-# fall back to a proposal. `--no-bridge` keeps the report of the send native (it would go over the bridge right after
-# the send otherwise, which is Python's).
+# fall back to a proposal. `--no-bridge` keeps the report from going right after the send; without it the report is
+# planned natively too, and the demo connector refuses the send before any report.
 _SEND_AUTO_SEED = ("UPDATE message SET sujet_source='explicite' WHERE id=42",)
 _SEND_AUTO_READY = (
     ("--json", "mandate", "set", "--title", "Daniel status replies", "--send", "auto", "--channel", "2", "--topic",
@@ -107,6 +108,10 @@ SCENARIOS = (
            "native Go (#473): an automatic send by message creates its proposal at the reservation; the demo connector "
            "refuses the write and the release drops that proposal with the send row", setup=_SEND_AUTO_READY,
            seed=_SEND_AUTO_SEED),
+    _write("send-message-auto-report-released-demo",
+           ("send", "--message", "42", "--text", "Hi Daniel", "--preflight", "PF-1"), "demo", 4,
+           "native Go (#473): an automatic send reported after each stays native without --no-bridge; the demo "
+           "connector refuses the write, so no report is written", setup=_SEND_AUTO_READY, seed=_SEND_AUTO_SEED),
     _write("send-dry-run-mark-ninja-approval-demo",
            ("send", "--message", "42", "--text", "Hi Daniel", "--mark", "ninja", "--approval", "Ninja is fine here",
             "--dry-run"), "demo", 0,

@@ -19,7 +19,7 @@ func TestPlanSendReport(t *testing.T) {
 		channelType string
 		noBridge    bool
 		want        *SendReport
-		handOver    bool
+		post        bool
 	}{
 		{"validated by the owner", false, PhaseAdoption, "", ChannelTypeChat1a1, false, nil, false},
 		{"adoption: after each, over the bridge", true, PhaseAdoption, SupervisionPerPhase, ChannelTypeChat1a1, false,
@@ -35,19 +35,19 @@ func TestPlanSendReport(t *testing.T) {
 		{"mandate: after each", true, PhaseCruise, SupervisionAfterEach, ChannelTypeGroupChat, false,
 			&SendReport{Phase: PhaseCruise, AfterEach: true}, true},
 	} {
-		got, handOver := PlanSendReport(c.autoWay, c.phase, c.supervision, c.channelType, c.noBridge, tr)
-		if !reflect.DeepEqual(got, c.want) || handOver != c.handOver {
-			t.Errorf("%s: %+v, hand over %v; want %+v, %v", c.name, got, handOver, c.want, c.handOver)
+		got, post := PlanSendReport(c.autoWay, c.phase, c.supervision, c.channelType, c.noBridge, tr)
+		if !reflect.DeepEqual(got, c.want) || post != c.post {
+			t.Errorf("%s: %+v, post %v; want %+v, %v", c.name, got, post, c.want, c.post)
 		}
 	}
 }
 
-// TestPlanSendReportNotes: the owner reads their notes chat live, so nothing is reported and nothing is handed over.
+// TestPlanSendReportNotes: the owner reads their notes chat live, so nothing is reported and nothing is posted.
 func TestPlanSendReportNotes(t *testing.T) {
 	tr := mustTranslator(t, "en")
-	report, handOver := PlanSendReport(true, PhaseAdoption, SupervisionAfterEach, ChannelNotes, false, tr)
-	if handOver || report == nil || report.AfterEach || report.Daily || report.Reason == "" {
-		t.Fatalf("notes: %+v, hand over %v", report, handOver)
+	report, post := PlanSendReport(true, PhaseAdoption, SupervisionAfterEach, ChannelNotes, false, tr)
+	if post || report == nil || report.AfterEach || report.Daily || report.Reason == "" {
+		t.Fatalf("notes: %+v, post %v", report, post)
 	}
 	value := SendReportValue(report)
 	if got := value.Object.Keys(); !reflect.DeepEqual(got, []string{"phase", "apres_chaque", "quotidien", "envoye",

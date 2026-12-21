@@ -1,8 +1,7 @@
 // What a send that went out answers (ported from the end of `cmd_envoyer` in `assistant/services_envoi.py`, with
 // `construire_rappel_envoi` of `assistant/noyau/qualification.py` for the reminder). Pure: the report owed to the
-// owner after an automatic send, and the answer of the send, the answer of its dry run completed with the proof of the
-// write. A report the bridge would send right after the send is not native: the send is then handed over whole before
-// anything is reserved.
+// owner after an automatic send and where it went (send_report.go), and the answer of the send, the answer of its dry
+// run completed with the proof of the write.
 
 //nolint:misspell // the internal keys and values are French, translated at the boundary
 package core
@@ -14,13 +13,15 @@ type SendReport struct {
 	AfterEach bool
 	Daily     bool
 	Reason    string
+	Sent      *SentReport // where the report went, nil when it did not go
+	Error     string      // why the report did not go, "" when it went or was not posted
 }
 
-// PlanSendReport is the report of a send, nil for a send the owner validated. handOver says the report would go over
-// the bridge right after the send (an automatic send reported after each, without `--no-bridge`): Python sends it.
-// In the owner's notes chat the owner reads the send live, and gets no report.
+// PlanSendReport is the report of a send, nil for a send the owner validated. post says the report goes right after
+// the send (an automatic send reported after each, without `--no-bridge`). In the owner's notes chat the owner reads
+// the send live, and gets no report.
 func PlanSendReport(autoWay bool, phase, supervision, channelType string, noBridge bool,
-	tr *Translator) (report *SendReport, handOver bool) {
+	tr *Translator) (report *SendReport, post bool) {
 	if !autoWay {
 		return nil, false
 	}
@@ -33,7 +34,8 @@ func PlanSendReport(autoWay bool, phase, supervision, channelType string, noBrid
 	return report, report.AfterEach && !noBridge
 }
 
-// SendReportValue is the report as the answer gives it, null for a send without one. A native report is never sent.
+// SendReportValue is the report as the answer gives it, null for a send without one: where it went when it went
+// (`canal_fil` and `canal_msg` over the bridge, `notes_envoi` in the notes chat), or why it did not.
 func SendReportValue(report *SendReport) Value {
 	if report == nil {
 		return NullValue()
@@ -41,9 +43,18 @@ func SendReportValue(report *SendReport) Value {
 	obj := NewOrderedObject(Field{Key: "phase", Value: StringValue(report.Phase)},
 		Field{Key: "apres_chaque", Value: BoolValue(report.AfterEach)},
 		Field{Key: "quotidien", Value: BoolValue(report.Daily)},
-		Field{Key: "envoye", Value: BoolValue(false)})
+		Field{Key: "envoye", Value: BoolValue(report.Sent != nil)})
 	if report.Reason != "" {
 		obj.Set("raison", StringValue(report.Reason))
+	}
+	switch sent := report.Sent; {
+	case sent != nil && sent.Bridge:
+		obj.Set("canal_fil", IntValue(sent.Thread))
+		obj.Set("canal_msg", sent.Message)
+	case sent != nil:
+		obj.Set("notes_envoi", IntValue(sent.NotesSendID))
+	case report.Error != "":
+		obj.Set("erreur", StringValue(report.Error))
 	}
 	return ObjectValue(obj)
 }

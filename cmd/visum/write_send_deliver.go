@@ -2,8 +2,8 @@
 // `cmd_envoyer` in `assistant/services_envoi.py`): the authorization of the pre-flight, the reservation, the one
 // external write, then the release of the reservation after a failure that proves nothing left, or the uncertain line
 // of the write journal after any other. A write that went out is completed by write_send_complete.go. A connector
-// without a write port, and an automatic send whose report goes over the bridge right after it, are handed to Python
-// before anything is reserved.
+// without a write port, and an automatic send whose report would go to the notes chat of a connector Go does not
+// write, are handed to Python before anything is reserved.
 
 //nolint:misspell // the internal keys and stored values are French, byte for byte
 package main
@@ -36,7 +36,7 @@ func (r *sendRun) deliver(ctx context.Context, c *sendCheck) int {
 	if writer == nil {
 		return r.python()
 	}
-	report, handOver, err := r.planReport(ctx, c)
+	plan, handOver, err := r.planReport(ctx, c)
 	if err != nil {
 		return r.failUsage(err.Error())
 	}
@@ -63,7 +63,7 @@ func (r *sendRun) deliver(ctx context.Context, c *sendCheck) int {
 	if err != nil {
 		return r.writeFailed(ctx, c, d, err)
 	}
-	return r.complete(ctx, c, d, receipt, report)
+	return r.complete(ctx, c, d, receipt, plan)
 }
 
 // writer is the write port of the send: the refusals of a trial database, or the connector's own; nil when the
@@ -177,16 +177,25 @@ func (r *sendRun) writeFailed(ctx context.Context, c *sendCheck, d *sendDelivery
 // journal appends one line to the write journal (`_journaliser`) and answers its path. A journal that cannot be
 // written is a warning: the database records the send.
 func (r *sendRun) journal(kind, target, approval, text string) string {
+	path, warning := appendWriteJournal(r.native, nowISO(r.native), kind, target, approval, text)
+	if warning != "" {
+		r.warnings = append(r.warnings, warning)
+	}
+	return path
+}
+
+// appendWriteJournal appends one line, dated at, to the write journal (`_journaliser`): its path, and the warning of a
+// journal that cannot be written ("" when it was).
+func appendWriteJournal(native nativeRead, at, kind, target, approval, text string) (string, string) {
 	path := writesLogPath()
-	line, err := core.SendJournalLine(nowISO(r.native), kind, target, approval, text)
+	line, err := core.SendJournalLine(at, kind, target, approval, text)
 	if err == nil {
 		err = appendJournalLine(path, line)
 	}
 	if err != nil {
-		r.warnings = append(r.warnings, r.native.rt.tr.T("msg.services_envoi.write_log_not_written",
-			core.StringParam("erreur", err.Error())))
+		return path, native.rt.tr.T("msg.services_envoi.write_log_not_written", core.StringParam("erreur", err.Error()))
 	}
-	return path
+	return path, ""
 }
 
 // appendJournalLine appends a line to the journal, its folder created first.
