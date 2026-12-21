@@ -355,6 +355,28 @@ func TestSuccessEnvelope(t *testing.T) {
 	}
 }
 
+// TestRefusalEnvelopeTranslatesTheRule checks that a rule naming an enumeration becomes English, as Python translates
+// the `regle` of its refusals, and that a rule written as a sentence stays as it is.
+func TestRefusalEnvelopeTranslatesTheRule(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	utc, _ := LoadLocation("UTC")
+	now := time.Date(2026, time.January, 15, 12, 0, 0, 0, time.UTC)
+	refusals := []Refusal{
+		{Code: "proposition_non_validee", RuleFirst: true, Rule: "proposition", Reason: "not decided"}, //nolint:misspell // French internal catalogue key
+		{Code: CodeApprovalMissing, Rule: "parole", Reason: "no approval"},
+		{Code: "mode_jamais", Rule: "a sentence", Reason: "never"}, //nolint:misspell // French internal catalogue key
+	}
+	env := RefusalEnvelope("envoyer", refusals, now, utc, tr) //nolint:misspell // French internal catalogue key
+	want := `{"ok":false,"command":"send","local_time":"2026-01-15T12:00+00:00",` +
+		`"refusal":{"code":"proposal_not_validated","rule":"proposal","reason":"not decided"},` +
+		`"refusals":[{"code":"proposal_not_validated","rule":"proposal","reason":"not decided"},` +
+		`{"code":"approval_missing","reason":"no approval","rule":"approval"},` +
+		`{"code":"mode_never","reason":"never","rule":"a sentence"}]}`
+	if got := encodeValue(t, ObjectValue(env), false); got != want {
+		t.Errorf("refusal envelope:\n got %s\nwant %s", got, want)
+	}
+}
+
 func TestRefusalEnvelope(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	utc, _ := LoadLocation("UTC")
