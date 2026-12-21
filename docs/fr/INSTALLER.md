@@ -455,6 +455,30 @@ Redémarre ensuite (`systemctl start visum.socket` / `launchctl bootstrap …`) 
 
 Les clés par client ([#360](https://github.com/human-in-command/visum/issues/360), [#672](https://github.com/human-in-command/visum/issues/672)/[#673](https://github.com/human-in-command/visum/issues/673)) ne sont **pas encore implémentées**. Une fois livrées, elles composeront avec le mode utilisateur séparé : aujourd'hui tous les membres du groupe client ont le même accès par le socket ; les clés par client distingueront les appelants pour accorder ou révoquer l'accès agent par agent. Rien à configurer maintenant — aucune option n'existe pour elles.
 
+## Brancher un client MCP (facultatif)
+
+`visum mcp` sert les commandes de lecture et d'écriture gardées de Visum à un client MCP via l'entrée/sortie standard — stdio uniquement, aucun port réseau. Chaque appel d'outil exécute lui-même la CLI `visum` en processus fils : chaque garde-fou (pre-flight SHA-256, vérification des accords, mandats, plafonds d'envoi) s'applique exactement comme en ligne de commande. Exemple de configuration client stdio :
+
+```json
+{
+  "mcpServers": {
+    "visum": {
+      "command": "visum",
+      "args": ["mcp"],
+      "env": {
+        "ASSISTANT_DB": "/chemin/vers/assistant.db",
+        "ASSISTANT_CONF": "/chemin/vers/assistant.ini"
+      }
+    }
+  }
+}
+```
+
+- `ASSISTANT_DB` et `ASSISTANT_CONF` désignent votre base et votre fichier de configuration (il n'existe pas d'option `--config`). `visum mcp` accepte aussi les options globales `--db` et `--as`, avant ou après `mcp` (ex. `visum mcp --db /chemin/vers/assistant.db`).
+- Le serveur expose 25 outils : des lectures (`welcome`, `state`, `to_handle`, `wakeup_show`, `message_show`, `search`, …) et des écritures gardées (`propose`, `preflight_open`, `preflight_confirm`, `send`, `mail_reply`, les écritures d'agenda externes, `auto_suspend`). Les décisions d'agenda local restent en CLI seulement. Le résultat de chaque appel est l'enveloppe JSON de la CLI ; une sortie non nulle remonte en résultat d'erreur avec les codes de sortie et d'erreur.
+- Une propriété d'outil inconnue est refusée par JSON-RPC `-32602` avant toute exécution, et le serveur refuse de démarrer en mode client socket (`--socket` / `VISUM_SOCKET`).
+- Un client MCP va chercher à la demande : réveils et hooks passent toujours par la CLI et le planificateur — voir [DECLENCHEMENT.md](DECLENCHEMENT.md).
+
 ## Mettre à jour
 
 Votre base, votre configuration et vos jetons vivent hors du programme, dans votre profil (`~/.local/state/assistant/`, `~/.config/assistant/` ; voir §7 ci-dessus) : une mise à jour n'y touche jamais. Le schéma de la base est migré automatiquement la première fois que la nouvelle version l'ouvre. Faites-en d'abord une copie si vous voulez : `visum backup`.
