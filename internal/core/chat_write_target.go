@@ -114,20 +114,26 @@ type KnownChat struct {
 	Ref          string
 	Members      []int64
 	LastActivity string
+	// HasNonOwnerMessage is true when somebody else than the owner wrote in the chat, attached to a person or not.
+	HasNonOwnerMessage bool
 }
 
 // chatPeople is the members of a known chat, the owner left out.
 func (c KnownChat) chatPeople(ownerIDs []int64) []int64 { return idsWithout(c.Members, ownerIDs) }
 
 // ChooseExistingChat is the one-to-one chat already known with a person, the most recently active one when several are,
-// and the others; zero when there is none.
+// and the others; zero when there is none. A chat somebody else wrote in is never the owner's chat with themselves.
 func ChooseExistingChat(chats []KnownChat, personID int64, ownerIDs []int64) (chosen int64, others []int64) {
 	excluded := ownerIDs
-	if slices.Contains(ownerIDs, personID) {
+	self := slices.Contains(ownerIDs, personID)
+	if self {
 		excluded = nil
 	}
 	fit := []KnownChat{}
 	for _, chat := range chats {
+		if self && chat.HasNonOwnerMessage {
+			continue
+		}
 		if chat.Type == ChannelTypeChat1a1 && !startsLikeNewChat(chat.Ref) &&
 			slices.Equal(chat.chatPeople(excluded), []int64{personID}) {
 			fit = append(fit, chat)

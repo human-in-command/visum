@@ -88,6 +88,21 @@ func TestChooseExistingChat(t *testing.T) {
 	if chosen, others := ChooseExistingChat(selfChats, 1, owner); chosen != 19 || len(others) != 0 {
 		t.Errorf("owner self-chat %d, others %v", chosen, others)
 	}
+	thirdParty := KnownChat{
+		ID: 20, Type: ChannelTypeChat1a1, Ref: "sms:shortcode", Members: []int64{1},
+		LastActivity: "2026-10-09T00:00:00Z", HasNonOwnerMessage: true,
+	}
+	if chosen, others := ChooseExistingChat([]KnownChat{thirdParty}, 1, owner); chosen != 0 || len(others) != 0 {
+		t.Errorf("third-party chat taken for the owner's: %d, others %v", chosen, others)
+	}
+	mixed := []KnownChat{thirdParty, {ID: 19, Type: ChannelTypeChat1a1, Ref: "wa:self", Members: []int64{1}}}
+	if chosen, others := ChooseExistingChat(mixed, 1, owner); chosen != 19 || len(others) != 0 {
+		t.Errorf("owner self-chat beside a third-party one %d, others %v", chosen, others)
+	}
+	answered := []KnownChat{{ID: 21, Type: ChannelTypeChat1a1, Ref: "g", Members: []int64{1, 2}, HasNonOwnerMessage: true}}
+	if chosen, _ := ChooseExistingChat(answered, 2, owner); chosen != 21 {
+		t.Errorf("chat a contact wrote in %d", chosen)
+	}
 	if got := ExistingGroups(chats, []int64{3, 2}, owner); !slices.Equal(got, []int64{17}) {
 		t.Errorf("groups %v", got)
 	}

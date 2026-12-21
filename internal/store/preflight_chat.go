@@ -16,7 +16,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// unknownChatMemberID is the placeholder member id (`INCONNU = 0`) added when a chat has an unattached non-owner account.
+// unknownChatMemberID is the placeholder member id (`INCONNU = 0`) added when a chat has an unattached non-owner member.
 const unknownChatMemberID int64 = 0
 
 // KnownPairChats reads one-to-one chats of `system` (and optionally `accountID`) where `personID` is a known member
@@ -25,7 +25,8 @@ func (d *DB) KnownPairChats(ctx context.Context, personID int64, system string, 
 	var out []core.KnownChat
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		query := "SELECT c.id, c.type, c.ref_externe, " +
-			"(SELECT MAX(recu_le) FROM message m WHERE m.canal_id=c.id) AS dernier " +
+			"(SELECT MAX(recu_le) FROM message m WHERE m.canal_id=c.id) AS dernier, " +
+			"EXISTS (SELECT 1 FROM message m WHERE m.canal_id=c.id AND m.de_titulaire=0) AS autrui " +
 			"FROM canal c WHERE c.systeme=? AND c.type='chat_1a1'"
 		params := []any{system}
 		if accountID != nil {
@@ -59,6 +60,7 @@ func (d *DB) KnownPairChats(ctx context.Context, personID int64, system string, 
 			out = append(out, core.KnownChat{
 				ID: cid, Type: rowString(r, "type"), Ref: rowString(r, "ref_externe"),
 				Members: members, LastActivity: rowString(r, "dernier"),
+				HasNonOwnerMessage: mustInt(r, "autrui") != 0,
 			})
 		}
 		return nil
@@ -114,17 +116,22 @@ func ownerAddressesInDBOnConn(ctx context.Context, c *sql.Conn) (map[string]bool
 
 func hasUnknownMemberOnConn(ctx context.Context, c *sql.Conn, channelID int64, ownerMails map[string]bool) (bool, error) {
 	rows, err := rowMap(ctx, c,
-		"SELECT mail FROM canal_membre WHERE canal_id=? AND parti_le IS NULL AND personne_id IS NULL AND ref_compte IS NOT NULL",
+		"SELECT mail FROM canal_membre WHERE canal_id=? AND parti_le IS NULL AND personne_id IS NULL",
 		channelID)
-	if err != nil || len(rows) == 0 {
+	if err != nil {
 		return false, err
 	}
-	for _, r := range rows {
-		if !ownerMails[strings.ToLower(rowString(r, "mail"))] {
-			return true, nil
-		}
+	mails := make([]string, len(rows))
+	for i, r := range rows {
+		mails[i] = rowString(r, "mail")
 	}
-	return false, nil
+	return anyNonOwnerMail(mails, ownerMails), nil
+}
+
+// anyNonOwnerMail reports whether one of the unattached members, given by their mail ("" when they have none), is not
+// the owner: only a mail address of the owner proves it is them.
+func anyNonOwnerMail(mails []string, ownerMails map[string]bool) bool {
+	return slices.ContainsFunc(mails, func(mail string) bool { return mail == "" || !ownerMails[strings.ToLower(mail)] })
 }
 
 // KnownGroupChats returns existing group chats of `system` whose non-owner known members are exactly `personIDs`
