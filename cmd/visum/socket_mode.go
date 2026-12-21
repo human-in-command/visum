@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 
@@ -59,6 +60,16 @@ func socketSelection(argv []string, r request, fromEnv string) (string, []string
 // socket carry data; a terminal or /dev/null (character devices) do not. Pure.
 func stdinShouldRead(mode fs.FileMode) bool {
 	return mode.IsRegular() || mode&(fs.ModeNamedPipe|fs.ModeSocket) != 0
+}
+
+// stdinCommands are the commands that read standard input: `connection` takes the connector settings and the
+// pasted sign-in address from it. No other command reads os.Stdin, and none takes `-` as "standard input".
+var stdinCommands = []string{"connection"}
+
+// clientReadsStdin decides whether a call sends its standard input: only the commands that consume it do. An
+// agent harness often leaves a pipe open that never closes, and reading it would block the client. Pure.
+func clientReadsStdin(args []string) bool {
+	return slices.Contains(stdinCommands, scan(args).command)
 }
 
 // errStdinTooLarge is a standard input above what a request may carry.
@@ -132,7 +143,11 @@ func runClient(path string, args []string, prog0 string, stdin *os.File, stdout,
 	if scan(args).command == "serve" {
 		return writeBlockFailure(args, "usage", tr.T("msg.serve.client_mode"), stdout, stderr)
 	}
-	input, err := readClientStdin(stdin)
+	var input []byte
+	var err error
+	if clientReadsStdin(args) {
+		input, err = readClientStdin(stdin)
+	}
 	if err != nil {
 		reason := tr.T("msg.socket.stdin_read", core.StringParam("detail", err.Error()))
 		if errors.Is(err, errStdinTooLarge) {

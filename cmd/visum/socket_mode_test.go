@@ -122,3 +122,22 @@ func TestWriteBlockFailure(t *testing.T) {
 		t.Errorf("text: exit %d, stderr %q", code, stderr.String())
 	}
 }
+
+func TestClientReadsStdin(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+		want bool
+	}{
+		{"connection", []string{"connection", "--settings"}, true},
+		{"connection after globals", []string{"--json", "--as", "owner", "connection", "sign-in"}, true},
+		{"another command", []string{"send", "--text", "hello"}, false},
+		{"a value named connection", []string{"person", "show", "connection"}, false},
+		{"no command", nil, false},
+	}
+	for _, c := range cases {
+		if got := clientReadsStdin(c.args); got != c.want {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+}
