@@ -13,7 +13,7 @@
 
 <p align="center">
   <strong>Local SQLite relational memory</strong> and a <strong>code-enforced send gate (<code>exit 3</code>)</strong> for mail, Teams, and calendar — zero embedded AI, zero tokens consumed by Visum, zero third-party mail SaaS storing your inbox.<br>
-  Works with Claude Code, Codex, Gemini, Cursor, GitHub Copilot, and local models (Ollama, vLLM); boundaries live in the configurable platform, not in bloated prompts.
+  Works with Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe, and local models (Ollama, vLLM); boundaries live in the configurable platform, not in bloated prompts.
 </p>
 
 <p align="center">
