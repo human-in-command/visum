@@ -25,14 +25,11 @@ func TestPlannedCalls(t *testing.T) {
 	if role, _ := call.Get("role"); role.Text == "" {
 		t.Error("no role")
 	}
-	found := false
-	for _, key := range []string{"phone", "cible"} {
-		if v, ok := call.Get(key); ok && v.Text == "+33612345678" {
-			found = true
-		}
+	if phone, ok := call.Get("phone"); !ok || phone.Text != "+33612345678" {
+		t.Errorf("phone %v %q", ok, phone.Text)
 	}
-	if !found {
-		t.Errorf("target not shown: %v", call.Keys())
+	if _, ok := call.Get("cible"); ok {
+		t.Error("unexpected cible key")
 	}
 	if _, ok := c.PlannedCalls(core.ChatTarget{Name: "Nobody"}); ok {
 		t.Error("a target without anything to write to plans no call")

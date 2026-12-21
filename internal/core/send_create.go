@@ -87,9 +87,11 @@ func CreatedChatMembers(in CreatedMembersInput) []CreatedMember {
 // ownerMatcher says whether a member is the owner: the same account, one of their addresses or of their phones.
 func ownerMatcher(in CreatedMembersInput) func(SourcePerson) bool {
 	phones := map[string]bool{}
-	for _, phone := range in.Owner.Phones {
-		if normalized := in.Phone(phone); normalized != "" {
-			phones[normalized] = true
+	if in.Phone != nil {
+		for _, phone := range in.Owner.Phones {
+			if normalized := in.Phone(phone); normalized != "" {
+				phones[normalized] = true
+			}
 		}
 	}
 	mails := make([]string, len(in.Owner.Addresses))
@@ -98,7 +100,7 @@ func ownerMatcher(in CreatedMembersInput) func(SourcePerson) bool {
 	}
 	return func(m SourcePerson) bool {
 		mail, phone := strings.ToLower(m.Mail), ""
-		if m.Phone != "" {
+		if m.Phone != "" && in.Phone != nil {
 			phone = in.Phone(m.Phone)
 		}
 		return (in.Owner.AccountID != "" && m.AccountID == in.Owner.AccountID) ||

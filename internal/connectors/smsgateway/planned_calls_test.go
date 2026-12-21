@@ -25,14 +25,28 @@ func TestPlannedCalls(t *testing.T) {
 	if role, _ := call.Get("role"); role.Text == "" {
 		t.Error("no role")
 	}
-	found := false
-	for _, key := range []string{"phone", "cible"} {
-		if v, ok := call.Get(key); ok && v.Text == "+33612345678" {
-			found = true
-		}
+	if target, ok := call.Get("cible"); !ok || target.Text != "+33612345678" {
+		t.Errorf("target %v %q", ok, target.Text)
 	}
-	if !found {
-		t.Errorf("target not shown: %v", call.Keys())
+	if _, ok := call.Get("phone"); ok {
+		t.Error("unexpected phone key")
+	}
+	body, ok := call.Get("corps")
+	if !ok || body.Kind != core.ValueObject {
+		t.Fatalf("body %v %v", ok, body.Kind)
+	}
+	msg, ok := body.Object.Get("textMessage")
+	if !ok || msg.Kind != core.ValueObject {
+		t.Fatalf("textMessage %v %v", ok, msg.Kind)
+	}
+	if text, ok := msg.Object.Get("text"); !ok || text.Text != "..." {
+		t.Errorf("textMessage.text %v %q", ok, text.Text)
+	}
+	if phones, ok := body.Object.Get("phoneNumbers"); !ok || len(phones.List) != 1 || phones.List[0].Text != "+33612345678" {
+		t.Errorf("phoneNumbers %v %+v", ok, phones.List)
+	}
+	if report, ok := body.Object.Get("withDeliveryReport"); !ok || report.Kind != core.ValueBool || !report.Bool {
+		t.Errorf("withDeliveryReport %v %+v", ok, report)
 	}
 	if _, ok := c.PlannedCalls(core.ChatTarget{Name: "Nobody"}); ok {
 		t.Error("a target without anything to write to plans no call")

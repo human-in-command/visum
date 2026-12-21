@@ -45,6 +45,26 @@ func TestCreatedChatMembers(t *testing.T) {
 	}
 }
 
+func TestCreatedChatMembersNilPhone(t *testing.T) {
+	owner := int64(1)
+	in := CreatedMembersInput{
+		Members: []SourcePerson{
+			{Name: "Me", Mail: "ME@x", Phone: "+33600000001"},
+			{Name: "Other", Phone: "+33600000002"},
+		},
+		Owner:          SourceAccount{Addresses: []string{"me@x"}, Phones: []string{"+33600000001"}},
+		OwnerID:        &owner,
+		Correspondence: []ChatCorrespondence{{PersonID: 4}},
+		KnownMails:     map[string]bool{},
+		KnownRefs:      map[string]bool{},
+	}
+	got := CreatedChatMembers(in)
+	if len(got) != 2 || got[0].PersonID == nil || *got[0].PersonID != owner ||
+		got[1].PersonID == nil || *got[1].PersonID != 4 {
+		t.Fatalf("members %+v", got)
+	}
+}
+
 func TestCreatedMembersRefusal(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	failure := &ConnectorError{Code: CodeExternal, Reason: "members differ", Gaps: []string{"one more"},
