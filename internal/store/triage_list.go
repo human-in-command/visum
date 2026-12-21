@@ -256,7 +256,7 @@ func (d *DB) triageRead(ctx context.Context, opts TriageOptions, filterRows, fil
 
 func triageReadOnConn(ctx context.Context, c *sql.Conn, days int, filterRows, filterConv string,
 	rowArgs, convArgs []any) ([]TriagePair, error) {
-	rows, err := rowMap(ctx, c, fmt.Sprintf(triageMessagesSQL, filterRows), rowArgs...)
+	rows, err := rowMap(ctx, c, fmt.Sprintf(triageMessagesSQL, "("+filterRows+") AND "+unsealedMessageCondition("m")), rowArgs...)
 	if err != nil {
 		return nil, err
 	}
@@ -514,7 +514,7 @@ func triageEchoes(ctx context.Context, c *sql.Conn, rows []map[string]any) (map[
 		args = append(args, from, to)
 		candidates, err := rowMap(ctx, c,
 			"SELECT m.id, m.corps_texte, m.recu_le, m.auteur_nom, c.type AS canal_type FROM message m "+
-				"JOIN canal c ON c.id=m.canal_id WHERE c.type IN ("+placeHolders(len(types))+") AND m.recu_le BETWEEN ? AND ?",
+				"JOIN canal c ON c.id=m.canal_id WHERE c.type IN ("+placeHolders(len(types))+") AND m.recu_le BETWEEN ? AND ? AND "+unsealedMessageCondition("m"),
 			args...)
 		if err != nil {
 			return nil, err

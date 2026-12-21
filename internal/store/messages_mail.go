@@ -51,7 +51,7 @@ func (d *DB) MailSearchLocal(ctx context.Context, query string, max int) (MailSe
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		rows, err := rowMap(ctx, c,
 			"SELECT m.* FROM message_fts JOIN message m ON m.id=message_fts.rowid "+
-				"JOIN canal c ON c.id=m.canal_id WHERE c.type='conversation_mail' AND message_fts MATCH ? "+
+				"JOIN canal c ON c.id=m.canal_id WHERE c.type='conversation_mail' AND message_fts MATCH ? AND "+unsealedMessageCondition("m")+" "+
 				"ORDER BY m.recu_le DESC LIMIT ?", ftsQuery, max) //nolint:misspell // stored channel type, shared with Python
 		if err != nil {
 			return err
@@ -108,7 +108,7 @@ type MailThreadResult struct {
 func (d *DB) MailThreadLocal(ctx context.Context, messageID int64) (MailThreadResult, error) {
 	result := MailThreadResult{MessageID: messageID, Messages: []MailThreadLine{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		anchor, err := oneRow(ctx, c, "SELECT * FROM message WHERE id=?", messageID)
+		anchor, err := oneRow(ctx, c, readableMessageByIDSQL(), messageID)
 		if err != nil {
 			return err
 		}
@@ -127,7 +127,7 @@ func (d *DB) MailThreadLocal(ctx context.Context, messageID int64) (MailThreadRe
 			result.Connector = rowString(channel, "systeme")
 		}
 		rows, err := rowMap(ctx, c,
-			"SELECT * FROM message WHERE ref_conversation=? ORDER BY recu_le, id", refConversation)
+			"SELECT * FROM message WHERE ref_conversation=? AND "+unsealedMessageCondition("message")+" ORDER BY recu_le, id", refConversation)
 		if err != nil {
 			return err
 		}

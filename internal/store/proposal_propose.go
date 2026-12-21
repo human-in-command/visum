@@ -49,7 +49,7 @@ func (t ProposeTarget) Covered() []map[string]any {
 // ProposeMessage reads the message of a proposal and its conversation (`_message`). An unknown one is ErrMessageNotFound.
 func (d *DB) ProposeMessage(ctx context.Context, messageID int64) (message, channel map[string]any, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		if message, err = oneRow(ctx, c, "SELECT * FROM message WHERE id=?", messageID); err != nil {
+		if message, err = oneRow(ctx, c, readableMessageByIDSQL(), messageID); err != nil {
 			return err
 		}
 		if message == nil {
@@ -123,7 +123,7 @@ func burstScan(ctx context.Context, c *sql.Conn, channelID int64) ([]core.Triage
 
 // messageRow reads one message, or says it is not there.
 func messageRow(ctx context.Context, c *sql.Conn, id int64) (map[string]any, error) {
-	row, err := oneRow(ctx, c, "SELECT * FROM message WHERE id=?", id)
+	row, err := oneRow(ctx, c, readableMessageByIDSQL(), id)
 	if err != nil {
 		return nil, err
 	}

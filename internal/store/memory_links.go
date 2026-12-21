@@ -122,7 +122,7 @@ func (d *DB) LinkSearch(ctx context.Context, system, value string, connectorName
 				continue
 			}
 			messageRows, err := rowMap(ctx, c,
-				"SELECT id, recu_le, objet, statut FROM message WHERE dossier_id=? ORDER BY recu_le DESC LIMIT 10", link.object)
+				"SELECT id, recu_le, objet, statut FROM message WHERE dossier_id=? AND "+unsealedMessageCondition("message")+" ORDER BY recu_le DESC LIMIT 10", link.object)
 			if err != nil {
 				return err
 			}

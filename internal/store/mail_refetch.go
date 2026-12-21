@@ -24,7 +24,7 @@ func (d *DB) MailBodyLines(ctx context.Context, system string, accountID *int64)
 		query := `SELECT m.id, m.ref_message, m.recu_le, m.corps_texte FROM message m
 			JOIN canal c ON c.id=m.canal_id
 			WHERE c.systeme=? AND c.type='conversation_mail' AND m.ref_message IS NOT NULL
-			  AND m.corps_texte IS NOT NULL AND instr(m.corps_texte, char(10))=0`
+			  AND m.corps_texte IS NOT NULL AND instr(m.corps_texte, char(10))=0 AND ` + unsealedMessageCondition("m")
 		args := []any{system}
 		if accountID != nil {
 			query += " AND (c.compte_id=? OR c.compte_id IS NULL)"

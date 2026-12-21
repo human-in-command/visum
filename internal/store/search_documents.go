@@ -296,7 +296,7 @@ func (d *DB) loadSearchMessageDocuments(ctx context.Context, c *sql.Conn, ids ma
 			args[i] = id
 		}
 		rows, err := rowMap(ctx, c,
-			"SELECT id, objet, corps_texte FROM message WHERE id IN ("+placeHolders(len(chunk))+")", args...)
+			"SELECT id, objet, corps_texte FROM message WHERE id IN ("+placeHolders(len(chunk))+") AND "+unsealedMessageCondition("message"), args...)
 		if err != nil {
 			return nil, err
 		}

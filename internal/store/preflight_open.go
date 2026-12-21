@@ -140,7 +140,7 @@ func (d *DB) PreflightChannelFullOf(ctx context.Context, id int64) (*PreflightCh
 func (d *DB) FindPreflightMessage(ctx context.Context, id int64, tr *core.Translator) (*PreflightMessageRow, error) {
 	var out *PreflightMessageRow
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, "SELECT * FROM message WHERE id=?", id)
+		row, err := oneRow(ctx, c, readableMessageByIDSQL(), id)
 		if err != nil {
 			return err
 		}

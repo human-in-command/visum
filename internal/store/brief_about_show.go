@@ -66,7 +66,7 @@ func briefMessageLine(ctx context.Context, c *sql.Conn, row map[string]any, chan
 // end nor the secrets. words caps the length (0: the default); said, when set, shows the text around the
 // place where it holds.
 func (r *aboutRun) messageLine(id int64, words int, said func(string) bool) (AboutMessage, error) {
-	row, err := oneRow(r.ctx, r.c, "SELECT * FROM message WHERE id=?", id)
+	row, err := oneRow(r.ctx, r.c, readableMessageByIDSQL(), id)
 	if err != nil || row == nil {
 		return AboutMessage{}, err
 	}
@@ -109,7 +109,7 @@ func readableBodyOnConn(ctx context.Context, c *sql.Conn, row map[string]any, bo
 
 // discussion is one conversation shown (`_discussion`), nil when it holds no message of anyone.
 func (r *aboutRun) discussion(id int64, atCore bool, found aboutFound, sure bool) (*AboutDiscussion, error) {
-	rows, err := rowMap(r.ctx, r.c, "SELECT id FROM message WHERE canal_id=? AND emetteur IS NOT NULL "+
+	rows, err := rowMap(r.ctx, r.c, "SELECT id FROM message WHERE canal_id=? AND emetteur IS NOT NULL AND "+unsealedMessageCondition("message")+" "+
 		"ORDER BY recu_le DESC, id DESC LIMIT ?", id, core.AboutHistoryMessages)
 	if err != nil || len(rows) == 0 {
 		return nil, err
@@ -186,7 +186,7 @@ func (r *aboutRun) passage(discussion *AboutDiscussion, shown []int64, found abo
 		line.Excerpt = core.WordsAround(hit.passage, r.said, core.ViewOwnerWords)
 		discussion.Passage = &line
 	case r.personID != 0 && sure:
-		row, err := oneRow(r.ctx, r.c, "SELECT id FROM message WHERE canal_id=? AND auteur_personne_id=? "+
+		row, err := oneRow(r.ctx, r.c, "SELECT id FROM message WHERE canal_id=? AND auteur_personne_id=? AND "+unsealedMessageCondition("message")+" "+
 			"ORDER BY recu_le DESC, id DESC LIMIT 1", discussion.Conversation, r.personID)
 		if err != nil || row == nil || shownSet[mustInt(row, "id")] {
 			return err

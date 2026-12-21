@@ -332,7 +332,7 @@ func (d *DB) ReactOwnerMessagesSince(ctx context.Context, channelID int64, since
 	}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		rows, inErr := rowMap(ctx, c, "SELECT ref_message, recu_le, corps_texte, objet, auteur_nom, auteur_mail "+
-			"FROM message WHERE canal_id=? AND de_titulaire=1 AND recu_le>=?", channelID, bound)
+			"FROM message WHERE canal_id=? AND de_titulaire=1 AND recu_le>=? AND "+unsealedMessageCondition("message"), channelID, bound)
 		if inErr != nil {
 			return inErr
 		}

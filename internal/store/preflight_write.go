@@ -115,7 +115,7 @@ func (d *DB) ActiveCommitmentMandate(ctx context.Context, mandateID *int64) (boo
 func (d *DB) MessageSubjectOf(ctx context.Context, id int64) (string, error) {
 	subject := ""
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, "SELECT objet FROM message WHERE id=?", id)
+		row, err := oneRow(ctx, c, "SELECT objet FROM message WHERE id=? AND "+unsealedMessageCondition("message"), id)
 		if err != nil || row == nil {
 			return err
 		}

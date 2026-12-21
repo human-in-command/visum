@@ -118,7 +118,7 @@ func (d *DB) SearchMessageEchoes(ctx context.Context, messageIDs []int64) (map[i
 	out := map[int64]int64{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		for _, id := range messageIDs {
-			row, qerr := oneRow(ctx, c, "SELECT id, auteur_mail, auteur_nom, objet, corps_texte, recu_le FROM message WHERE id=?", id)
+			row, qerr := oneRow(ctx, c, "SELECT id, auteur_mail, auteur_nom, objet, corps_texte, recu_le FROM message WHERE id=? AND "+unsealedMessageCondition("message"), id)
 			if qerr != nil {
 				return qerr
 			}
@@ -312,7 +312,7 @@ func (d *DB) loadAllSearchDocuments(ctx context.Context, c *sql.Conn) ([]core.In
 		sort.Slice(ordered, func(i, j int) bool { return ordered[i].ID < ordered[j].ID })
 		docs = append(docs, ordered...)
 	}
-	msgRows, err := rowMap(ctx, c, "SELECT id, objet, corps_texte FROM message ORDER BY recu_le DESC, id DESC")
+	msgRows, err := rowMap(ctx, c, "SELECT id, objet, corps_texte FROM message WHERE "+unsealedMessageCondition("message")+" ORDER BY recu_le DESC, id DESC")
 	if err != nil {
 		return nil, err
 	}

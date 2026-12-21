@@ -66,7 +66,7 @@ func toKnowStateOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, op
 func stateAnsweredOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, opts ToKnowOptions,
 	tr *core.Translator) (*core.Value, error) {
 	rows, err := rowMap(ctx, c, "SELECT id, recu_le, emetteur, corps_texte FROM message WHERE canal_id=? AND recu_le>? AND "+
-		"emetteur IN ('titulaire','assistant','assistant_presume') ORDER BY recu_le DESC LIMIT 1",
+		"emetteur IN ('titulaire','assistant','assistant_presume') AND "+unsealedMessageCondition("message")+" ORDER BY recu_le DESC LIMIT 1",
 		mustInt(sit.Channel, "id"), rowString(sit.Message, "recu_le"))
 	if err != nil || len(rows) == 0 {
 		return nil, err
@@ -192,7 +192,7 @@ func stateLastExchangeOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituati
 		return nil, nil
 	}
 	rows, err := rowMap(ctx, c, "SELECT m.*, c.titre AS canal_titre FROM message m JOIN canal c ON c.id=m.canal_id "+
-		"WHERE m.id=?", latest[0].ID)
+		"WHERE m.id=? AND "+unsealedMessageCondition("m"), latest[0].ID)
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}

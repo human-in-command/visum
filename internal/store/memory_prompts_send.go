@@ -54,7 +54,7 @@ func sendPromptsOnConn(ctx context.Context, c *sql.Conn, in MemoryPromptsSend, t
 	var fresh map[string]any
 	if in.MessageID != nil {
 		var err error
-		if fresh, err = oneRow(ctx, c, "SELECT * FROM message WHERE id=?", *in.MessageID); err != nil {
+		if fresh, err = oneRow(ctx, c, readableMessageByIDSQL(), *in.MessageID); err != nil {
 			return core.OrderedObject{}, false, err
 		}
 	}

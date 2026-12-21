@@ -57,7 +57,7 @@ func (d *DB) WakeupToKnowSituations(ctx context.Context, wakeupID int64) ([]ToKn
 	var out []ToKnowSituation
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		rows, err := rowMap(ctx, c, "SELECT m.* FROM reveil_message rm JOIN message m ON m.id=rm.message_id "+
-			"WHERE rm.reveil_id=? ORDER BY m.recu_le", wakeupID)
+			"WHERE rm.reveil_id=? AND "+unsealedMessageCondition("m")+" ORDER BY m.recu_le", wakeupID)
 		if err != nil {
 			return err
 		}

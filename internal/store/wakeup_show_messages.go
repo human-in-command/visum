@@ -67,7 +67,7 @@ func (d *DB) wakeupSummaries(ctx context.Context, wakeupID int64, opts ContextOp
 		rows, err = rowMap(ctx, c,
 			"SELECT m.*, c.titre AS canal_titre, c.type AS canal_type FROM reveil_message rm "+
 				"JOIN message m ON m.id=rm.message_id LEFT JOIN canal c ON c.id=m.canal_id "+
-				"WHERE rm.reveil_id=? ORDER BY m.recu_le", wakeupID)
+				"WHERE rm.reveil_id=? AND "+unsealedMessageCondition("m")+" ORDER BY m.recu_le", wakeupID)
 		return err
 	})
 	if err != nil {

@@ -128,7 +128,7 @@ func (r *aboutRun) messages() (aboutFound, error) {
 	senders := aboutSenders{byName: map[string][]aboutSaid{}}
 	for _, item := range r.answer.Results {
 		row, qerr := oneRow(r.ctx, r.c, "SELECT id, canal_id, recu_le, objet, corps_texte, auteur_nom, auteur_mail "+
-			"FROM message WHERE id=?", item.ID)
+			"FROM message WHERE id=? AND "+unsealedMessageCondition("message"), item.ID)
 		if qerr != nil {
 			return found, qerr
 		}

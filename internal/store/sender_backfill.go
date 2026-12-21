@@ -163,7 +163,8 @@ func senderCountsOnConn(ctx context.Context, c *sql.Conn) (core.OrderedObject, e
 func senderPresumedOnConn(ctx context.Context, c *sql.Conn, loc *time.Location) ([]SenderBackfillPresumed, error) {
 	rows, err := rowMap(ctx, c,
 		"SELECT m.id, m.recu_le, m.corps_texte, c.titre FROM message m "+
-			"JOIN canal c ON c.id=m.canal_id WHERE m.emetteur='assistant_presume' ORDER BY m.recu_le, m.id")
+			"JOIN canal c ON c.id=m.canal_id WHERE m.emetteur='assistant_presume' AND "+unsealedMessageCondition("m")+
+			" ORDER BY m.recu_le, m.id")
 	if err != nil {
 		return nil, err
 	}

@@ -437,6 +437,9 @@ func (b *ingestBatch) formatEventBody(ev core.SourceEvent, before *core.EventSna
 func (b *ingestBatch) insertEventMessage(ctx context.Context, c *sql.Conn, ev core.SourceEvent,
 	pid *int64, body, urgency string, followRuleID *int64, idsAgenda []core.EventIdentifier,
 	eventAt, outcome string, wakeups *[]core.WakeupMessage) error {
+	if pid != nil && b.sealed[*pid] {
+		return nil
+	}
 	ref := fmt.Sprintf("evt:%s:%s", ev.Ref, ev.Signature)
 	existing, err := oneRow(ctx, c, "SELECT id FROM message WHERE ref_message=?", ref)
 	if err != nil {

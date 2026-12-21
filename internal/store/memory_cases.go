@@ -208,7 +208,7 @@ func (d *DB) CaseShow(ctx context.Context, caseID int64, loc *time.Location) (Ca
 			})
 		}
 		messageRows, err := rowMap(ctx, c,
-			"SELECT * FROM message WHERE dossier_id=? ORDER BY recu_le DESC LIMIT 10", caseID)
+			"SELECT * FROM message WHERE dossier_id=? AND "+unsealedMessageCondition("message")+" ORDER BY recu_le DESC LIMIT 10", caseID)
 		if err != nil {
 			return err
 		}

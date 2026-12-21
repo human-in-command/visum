@@ -87,7 +87,7 @@ func (d *DB) MessageForListing(ctx context.Context, messageID int64) (MessageSou
 func (d *DB) messageSourceRow(ctx context.Context, messageID int64) (MessageSourceRow, error) {
 	var out MessageSourceRow
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, "SELECT * FROM message WHERE id=?", messageID)
+		row, err := oneRow(ctx, c, readableMessageByIDSQL(), messageID)
 		if err != nil {
 			return err
 		}

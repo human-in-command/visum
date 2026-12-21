@@ -28,11 +28,12 @@ type SuiteEntry struct {
 	Next       string
 }
 
-const suitesSQL = `SELECT m.id, m.canal_id, m.auteur_nom, m.echeance_relance, c.titre, j.titre AS a_faire, j.ticket
+var suitesSQL = `SELECT m.id, m.canal_id, m.auteur_nom, m.echeance_relance, c.titre, j.titre AS a_faire, j.ticket
     FROM message m JOIN canal c ON c.id=m.canal_id
     JOIN historique h ON h.id=(SELECT MAX(id) FROM historique WHERE table_nom='message' AND ligne_id=m.id AND champ='suite')
     JOIN journal j ON j.id=CAST(h.apres AS INTEGER)
-    WHERE m.echeance_relance IS NOT NULL AND m.statut IN ('clos','ignore','envoye') ORDER BY m.echeance_relance, m.id`
+    WHERE m.echeance_relance IS NOT NULL AND m.statut IN ('clos','ignore','envoye')
+      AND ` + unsealedMessageCondition("m") + ` ORDER BY m.echeance_relance, m.id`
 
 // suitesVue is `services_suite.vue`: only the follow-ups whose local day is due.
 func suitesVue(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator,
@@ -104,6 +105,7 @@ func noReplySQL() string {
     WHERE m.statut='clos' AND s.le>=? AND c.type IN ('chat_1a1','conversation_mail') AND pe.nature='humain' AND pe.est_titulaire=0
       AND NOT ` + replyM + `
       AND COALESCE(s.raison,'')<>? AND ticket IS NOT NULL
+      AND ` + unsealedMessageCondition("m") + `
       AND NOT EXISTS (SELECT 1 FROM message r WHERE r.canal_id=m.canal_id AND r.recu_le>=m.recu_le AND ` + replyR + `)
       AND NOT EXISTS (SELECT 1 FROM envoi e WHERE e.canal_id=m.canal_id AND e.simule=0 AND e.le>=m.recu_le AND (e.http
                       IS NULL OR e.http<300))

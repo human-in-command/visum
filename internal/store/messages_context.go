@@ -129,7 +129,7 @@ func (d *DB) ContextMessage(ctx context.Context, id int64, opts ContextOptions) 
 	var authorPersonID, caseID, topicID *int64
 	result := ContextMessageResult{RecentConversation: []RecentMessageLine{}, RecentLog: []ContextLogLine{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, "SELECT * FROM message WHERE id=?", id)
+		row, err := oneRow(ctx, c, readableMessageByIDSQL(), id)
 		if err != nil {
 			return err
 		}
@@ -182,7 +182,7 @@ func (d *DB) ContextMessage(ctx context.Context, id int64, opts ContextOptions) 
 		caseID = intPtr(row, "dossier_id")
 		topicID = intPtr(row, "sujet_id")
 		recentRows, err := rowMap(ctx, c,
-			"SELECT * FROM message WHERE canal_id=? AND id<>? ORDER BY recu_le DESC LIMIT 10", channelID, id)
+			"SELECT * FROM message WHERE canal_id=? AND id<>? AND "+unsealedMessageCondition("message")+" ORDER BY recu_le DESC LIMIT 10", channelID, id)
 		if err != nil {
 			return err
 		}
@@ -316,7 +316,7 @@ func (d *DB) ContextPerson(ctx context.Context, ref string, opts ContextOptions)
 		var err error
 		messageRows, err = rowMap(ctx, c,
 			"SELECT m.*, c.titre AS canal_titre, c.type AS canal_type FROM message m JOIN canal c ON c.id=m.canal_id "+
-				"WHERE m.auteur_personne_id=? ORDER BY m.recu_le DESC LIMIT 10", personID)
+				"WHERE m.auteur_personne_id=? AND "+unsealedMessageCondition("m")+" ORDER BY m.recu_le DESC LIMIT 10", personID)
 		if err != nil {
 			return err
 		}
@@ -417,7 +417,7 @@ func (d *DB) ContextCase(ctx context.Context, caseID int64, opts ContextOptions)
 		}
 		messageRows, err = rowMap(ctx, c,
 			"SELECT m.*, c.titre AS canal_titre, c.type AS canal_type FROM message m JOIN canal c ON c.id=m.canal_id "+
-				"WHERE m.dossier_id=? ORDER BY m.recu_le DESC LIMIT 10", caseID)
+				"WHERE m.dossier_id=? AND "+unsealedMessageCondition("m")+" ORDER BY m.recu_le DESC LIMIT 10", caseID)
 		if err != nil {
 			return err
 		}

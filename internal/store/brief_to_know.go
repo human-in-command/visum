@@ -497,7 +497,7 @@ func (d *DB) BriefLastMessages(ctx context.Context, sit ToKnowSituation, opts Br
 		if sit.Message != nil {
 			notID = mustInt(sit.Message, "id")
 		}
-		rows, err := rowMap(ctx, c, "SELECT * FROM message WHERE canal_id=? AND id<>? "+
+		rows, err := rowMap(ctx, c, "SELECT * FROM message WHERE canal_id=? AND id<>? AND "+unsealedMessageCondition("message")+" "+
 			"ORDER BY recu_le DESC, id DESC LIMIT ?", mustInt(sit.Channel, "id"), notID, core.ToKnowMaxMessages)
 		if err != nil {
 			return err

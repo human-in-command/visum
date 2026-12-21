@@ -361,7 +361,7 @@ func dueTriageRows(ctx context.Context, c *sql.Conn, d *DB, opts ToHandleOptions
 	}
 	rows, err := rowMap(ctx, c,
 		"SELECT m.*, d.ne_jamais_relancer AS ne_jamais_relancer, d.etat AS dossier_etat FROM message m "+
-			"LEFT JOIN dossier d ON d.id=m.dossier_id WHERE m.statut IN ('a_repondre','propose','envoye')")
+			"LEFT JOIN dossier d ON d.id=m.dossier_id WHERE m.statut IN ('a_repondre','propose','envoye') AND "+unsealedMessageCondition("m"))
 	if err != nil {
 		return nil, err
 	}

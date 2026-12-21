@@ -313,7 +313,7 @@ func (d *DB) ProposalShow(ctx context.Context, proposalID int64) (ProposalShowRe
 		}
 		if profile.MessageID != nil {
 			messageRow, err := oneRow(ctx, c,
-				"SELECT id, canal_id, auteur_nom, recu_le, objet, statut FROM message WHERE id=?", *profile.MessageID)
+				"SELECT id, canal_id, auteur_nom, recu_le, objet, statut FROM message WHERE id=? AND "+unsealedMessageCondition("message"), *profile.MessageID)
 			if err != nil {
 				return err
 			}

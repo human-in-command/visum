@@ -92,6 +92,10 @@ func addIngestCounts(dst *IngestCounts, add IngestCounts) {
 func (b *ingestBatch) ingestMessage(ctx context.Context, c *sql.Conn, m core.SourceMessage,
 	channelID int64, channelType string, seeding bool,
 	wakeups *[]core.WakeupMessage, counts *IngestCounts) error {
+	// before anything else: neither insertion, nor edit, nor wake-up for a sealed message
+	if drop, err := b.sealedMessage(ctx, c, m, channelID, channelType); err != nil || drop {
+		return err
+	}
 	known, err := oneRow(ctx, c, "SELECT id, edited_at, corps_texte FROM message WHERE ref_message=?", m.Ref)
 	if err != nil {
 		return err
