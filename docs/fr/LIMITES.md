@@ -2,7 +2,7 @@
 
 # Limites connues
 
-Visum est en pré-1.0 (0.x). Cette page dit franchement ce qu’il ne fait pas, ou pas encore. Ce qui est prévu : [FEUILLE_DE_ROUTE.md](FEUILLE_DE_ROUTE.md).
+Cette page dit franchement ce qu’il ne fait pas, ou pas encore. Ce qui est prévu : [FEUILLE_DE_ROUTE.md](FEUILLE_DE_ROUTE.md).
 
 ## Sécurité
 
@@ -26,5 +26,5 @@ Visum est en pré-1.0 (0.x). Cette page dit franchement ce qu’il ne fait pas, 
 
 ## Maturité
 
-- **Pré-1.0** : commandes, options et configuration peuvent changer d’une version mineure à l’autre, sans alias de compatibilité ([ADR 0001](../adr/0001-pre-1-0-no-compat-aliases.md)). Les migrations de la base sont automatiques.
-- **Migration vers Go en cours** : Python reste l’implémentation en service, pendant que les familles de commandes passent à Go une à une, derrière le même contrat ([ADR 0002](../adr/0002-go-incremental-migration.md)).
+- **Versions** : [versionnage sémantique](https://semver.org/lang/fr/) ; un changement qui casse des commandes, des options ou la configuration arrive avec une nouvelle version majeure. Les migrations de base s'appliquent seules.
+- **Recherche sémantique** indisponible sur les Mac Intel ; la recherche par mots exacts reste.

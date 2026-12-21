@@ -2,7 +2,7 @@
 
 # Connecteur Gmail & Google Calendar : activation
 
-Mails d'un compte Google par l'API Gmail **et tous les agendas Google accessibles** (agenda principal + agendas partagés) par l'API Google Calendar v3, bibliothèque standard seule. Mêmes pre-flight, mêmes paroles (`--approval`), mêmes mandats.
+Mails d'un compte Google par l'API Gmail **et tous les agendas Google accessibles** (agenda principal + agendas partagés) par l'API Google Calendar v3, bibliothèque standard Go seule. Mêmes pre-flight, mêmes paroles (`--approval`), mêmes mandats.
 Aucun mail ne part seul, et **par défaut rien ne part du tout** : l'application ne crée que des brouillons.
 
 La collecte tourne sur un compte Google réel. Les tests du dépôt, eux, se jouent contre un double de l'API : ils

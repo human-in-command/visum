@@ -5,38 +5,55 @@
 > **Titulaire : vous n'avez rien à lire, donnez ce dossier à votre agent.**
 
 Pas à pas, pour toi, l'agent du titulaire : tu mènes l'installation, après avoir lu `AGENTS.md` et `DEMARRER.md`.
-Compter 20 minutes. Aucun secret d'application : c'est un client public.
+Visum est un seul binaire statique : aucun langage ni paquet à installer d'abord. Compter 20 minutes. Aucun secret d'application : c'est un client public.
 
 - Ce que tu fais seul : sans marque. Ce que tu demandes au titulaire : **→ demander au titulaire**.
-- Avant d'installer un logiciel ou de lancer un script qui demande des droits (installeur Python, script PowerShell,
+- Avant d'installer un logiciel ou de lancer un script qui demande des droits (binaire téléchargé, script PowerShell,
   planification) : explique au titulaire ce que ça fait, et fais-le valider avant de lancer.
 
-## Alternatives rapides : binaire autonome (zéro Python), `uv tool` / `pipx`, et Docker (GHCR)
+## 1. Obtenir le binaire
 
-Si vous souhaitez exécuter Visum sans installer Python ni configurer de planificateur système :
+Seul, vérifie d'abord ce qui est déjà là (`visum --version`).
+Avant de télécharger et d'installer : **→ demander au titulaire** son accord (tu dis quoi, d'où, et où ça va).
 
-- **Binaire autonome (zéro Python requis — Linux, macOS Apple Silicon, Windows)** :
-  Téléchargez `visum-linux-x86_64`, `visum-macos-arm64` ou `visum-windows-x86_64.exe` depuis la [dernière release GitHub](https://github.com/human-in-command/visum/releases/latest), vérifiez `SHA256SUMS.txt`, puis lancez :
+Télécharge le fichier de ton système depuis la [dernière release GitHub](https://github.com/human-in-command/visum/releases/latest), avec `SHA256SUMS.txt` :
+
+| Système | Fichier |
+|---|---|
+| Linux x86_64 | `visum-linux-x86_64` |
+| Linux arm64 | `visum-linux-arm64` |
+| macOS, Apple Silicon | `visum-macos-arm64` |
+| macOS, Intel | `visum-macos-x86_64` |
+| Windows x86_64 | `visum-windows-x86_64.exe` |
+
+Vérifie toujours la somme de contrôle avant de lancer le fichier.
+
+- **Mac et Linux** :
   ```bash
   sha256sum -c SHA256SUMS.txt --ignore-missing   # macOS : shasum -a 256 -c SHA256SUMS.txt --ignore-missing
-  chmod +x visum-linux-x86_64
-  mv visum-linux-x86_64 ~/.local/bin/visum      # ou n'importe où dans votre PATH
-  visum --version
-  visum demo                                    # essai avec des données inventées, sans compte
-  visum watch --interval 300                    # démon de veille portable, sans systemd/cron
-  ```
-  Les binaires ne sont pas encore signés. Sous macOS, si Gatekeeper bloque le fichier après la vérification de sa somme de contrôle : `xattr -d com.apple.quarantine visum-macos-arm64`. Sous Windows, SmartScreen peut demander une confirmation (« Informations complémentaires » → « Exécuter quand même »).
-- **Installation en une commande (`uv tool` / `pipx` / clone local)** :
-  ```bash
-  uv tool install "git+https://github.com/human-in-command/visum.git"
-  # ou : pipx install "git+https://github.com/human-in-command/visum.git"
-  # ou depuis une wheel GitHub Release (après vérification de SHA256SUMS.txt) :
-  # pipx install visum-*.whl
-  # ou installation modifiable depuis un clone local :
-  # python3 -m pip install -e .
+  chmod +x visum-macos-arm64
+  mkdir -p ~/.local/bin
+  mv visum-macos-arm64 ~/.local/bin/visum       # ~/.local/bin doit être dans le PATH
   visum --version
   ```
-- **Docker (GHCR, `linux/amd64` et `linux/arm64`)** : image légère `python:3.12-slim`, lancée sous l'utilisateur non-root `visum` (uid `1000`), avec des volumes stricts en `0700` : `/config` (`XDG_CONFIG_HOME`) et `/data` (`XDG_STATE_HOME`) :
+- **Windows** (PowerShell) : compare l'empreinte à la ligne de `SHA256SUMS.txt`, puis range le fichier là où l'installateur des tâches le cherche, et ajoute ce dossier au `PATH` de l'utilisateur.
+  ```powershell
+  Get-FileHash .\visum-windows-x86_64.exe -Algorithm SHA256
+  New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\visum"
+  Move-Item .\visum-windows-x86_64.exe "$env:LOCALAPPDATA\visum\visum.exe"
+  ```
+
+Les binaires ne sont pas encore signés. Sous macOS, si Gatekeeper bloque le fichier après la vérification de sa somme de contrôle : `xattr -d com.apple.quarantine ~/.local/bin/visum`. Sous Windows, SmartScreen peut demander une confirmation (« Informations complémentaires » → « Exécuter quand même »).
+
+Essai avec des données inventées, sans compte : `visum demo`. Sans planificateur natif, `visum watch --interval 300` relève au premier plan sur tout système.
+
+Ces liens pointent toujours sur la release stable. Pour essayer une version de test (`-rc`) : téléchargez les binaires depuis les [Pre-releases GitHub](https://github.com/human-in-command/visum/releases) ou tirez `ghcr.io/human-in-command/visum:rc`.
+
+La langue par défaut est l'anglais (posez `VISUM_LANG=fr` ou `[general] langue = fr` pour le français). Le fuseau est par défaut celui du poste ; pour en imposer un autre : `[general] fuseau = Europe/Paris` (nom IANA) dans `assistant.ini`. La base des fuseaux est incluse dans le binaire.
+
+### Autres façons d'installer
+
+- **Docker (GHCR, `linux/amd64` et `linux/arm64`)** : petite image contenant le binaire statique, lancée sous l'utilisateur non-root `visum` (uid `1000`), avec des volumes stricts en `0700` : `/config` (`XDG_CONFIG_HOME`) et `/data` (`XDG_STATE_HOME`) :
   ```bash
   # créez d'abord les dossiers : si Docker les crée, ils appartiennent à root et Visum ne peut pas y écrire
   mkdir -p ~/.config/visum ~/.local/state/visum
@@ -45,47 +62,18 @@ Si vous souhaitez exécuter Visum sans installer Python ni configurer de planifi
     -v ~/.local/state/visum:/data \
     ghcr.io/human-in-command/visum:latest --help
   ```
-- **Options facultatives et contributeurs** : `pip install -e ".[search]"` ajoute la recherche sémantique ONNX locale ; `tzdata` est nécessaire sous Windows pour poser un fuseau IANA explicite dans `assistant.ini` ; la langue par défaut est l'anglais (posez `VISUM_LANG=fr` ou `[general] langue = fr` pour le français). Les contributeurs travaillant sur la migration incrémentale vers Go ([ADR 0002](../adr/0002-go-incremental-migration.md)) ont besoin de Python 3.12+ et Go 1.24+ ; les utilisateurs n'ont pas besoin de Go.
+- **Depuis les sources** (Go 1.24+ et `git`) :
+  ```bash
+  git clone https://github.com/human-in-command/visum.git
+  cd visum
+  CGO_ENABLED=0 go build -o ~/.local/bin/visum ./cmd/visum
+  ```
 
-Pour l'installation complète sur poste avec planification native (`launchd` / Planificateur de tâches), suivez les étapes 1 à 9 ci-dessous.
+## 2. Récupérer les guides et les scripts de planification
 
-Ces liens pointent toujours sur la release stable. Pour essayer une version de test (`-rc`) : téléchargez les binaires depuis les [Pre-releases GitHub](https://github.com/human-in-command/visum/releases) ou tirez `ghcr.io/human-in-command/visum:rc`.
+Le binaire suffit pour faire tourner Visum. Les guides d'agent et les installateurs des planificateurs (`deploy/`) sont dans le dépôt : si le titulaire ne t'a pas déjà donné le dossier, clone-le ou décompresse l'archive des sources de la même release dans un dossier stable (`~/visum`, `%USERPROFILE%\visum`), pas un dossier de téléchargements temporaire.
 
-## 1. Python 3.12
-
-Commence par vérifier ce qui est déjà là (`python3 --version`, ou `py -3.12 --version` sous Windows) : seul, sans risque.
-S'il faut installer Python : **→ demander au titulaire** son accord (tu dis quoi, d'où, et que ça peut demander son mot
-de passe administrateur ou une validation de Windows), puis lance l'installation, ou guide-le s'il doit cliquer.
-
-- **Mac** : Python **3.12 ou plus**, et c'est lui qui doit répondre à `python3` dans le `PATH` : le lanceur `bin/visum`
-  appelle `python3`, et le `python3` d'Apple (3.9) est refusé.
-  - installer : `brew install python@3.12` ou l'installeur de python.org ;
-  - vérifier : `python3 --version` doit dire 3.12 ou plus. Sinon, mets le dossier de ce Python en tête du `PATH`
-    (Homebrew : `/opt/homebrew/bin` sur un Mac Apple Silicon), ou lance `python3.12 -m assistant …` depuis la racine du paquet.
-- **Windows** : Python **3.12** de python.org, **avec le lanceur `py`** (case cochée par défaut dans l'installeur).
-  Vérifie : `py -3.12 --version`.
-  - Fuseau horaire : par défaut celui du poste. Pour en imposer un autre : `[general] fuseau = Europe/Paris` (nom IANA)
-    dans `assistant.ini`. Windows n'a pas de base de fuseaux lisible par Python : avec ce réglage, il faut le paquet
-    **`tzdata`** (`pip install --user tzdata`), que l'installateur du point 6 pose au besoin.
-- Aucune autre dépendance : la bibliothèque standard suffit (sauf la recherche sémantique, point 8).
-
-## 2. Décompresser
-
-Seul. Si le paquet est déjà décompressé là où le titulaire l'a ouvert, vérifie que le dossier est stable (pas un
-dossier de téléchargements temporaire) ; sinon, propose-lui de le déplacer avant le point 6.
-
-- Décompresse le paquet dans un dossier stable, par exemple :
-  - Mac : `~/assistant`
-  - Windows : `%USERPROFILE%\assistant`
-- On y trouve, à la racine : `AGENTS.md` (à lire en premier), `README.md`, `docs/fr/` (`DEMARRER.md`, ce fichier, `DECLENCHEMENT.md`, `PIEGES_GRAPH.md`, `PLATEFORMES.md`), `docs/guides/`,
-  `assistant/` (le code), `bin/`, `deploy/` (planificateurs natifs ; unités systemd Linux sous `deploy/linux-systemd/`), `tests/`.
-  Les planificateurs lancent l'application depuis ce dossier : ne pas le déplacer après le point 6 (sinon, rejoue l'installateur).
-- Rends la commande accessible :
-  - **Mac** : `ln -s ~/assistant/bin/visum ~/.local/bin/visum` (avec `~/.local/bin` dans le `PATH`).
-  - **Windows** : ajouter `%USERPROFILE%\assistant\bin` au `PATH` de l'utilisateur ; le lanceur en ligne de commande est
-    `bin\visum.cmd` (`py -3.12 -m visum`, en UTF-8).
-- Vérifie : `visum --help`. Facultatif : `python3 -m unittest discover -s tests` depuis la racine, sans réseau ni base
-  (Windows : `py -3.12 -m unittest discover -s tests`, après l'installateur du point 6 qui pose `tzdata`).
+À sa racine : `AGENTS.md` (à lire en premier), `README.md`, `docs/fr/` (`DEMARRER.md`, ce fichier, `DECLENCHEMENT.md`, `PIEGES_GRAPH.md`, `PLATEFORMES.md`), `docs/guides/`, `deploy/` (planificateurs natifs ; unités systemd Linux sous `deploy/linux-systemd/`).
 
 ## 3. Réglages : l'application Microsoft
 
@@ -121,7 +109,7 @@ visum connection
     Donne-lui l'adresse et le code tels quels.
   - La commande attend la validation (15 minutes au plus) : lance-la de façon à lire sa sortie pendant qu'elle attend.
 - Un refus `AADSTS…` : voir §9 ; tu prépares la demande à l'IT, le titulaire la transmet.
-- Windows, sans `PATH` réglé : `bin\visum.cmd connection`.
+- Windows, sans `PATH` réglé : `& "$env:LOCALAPPDATA\visum\visum.exe" connection`.
 - Le jeton est rangé dans la base (table `secret`, lisible par le titulaire seul) ; il n'est jamais affiché.
 - Vérifie les droits obtenus : `visum connection --state` (lecture de la base, sans appel réseau).
 - Le jeton se renouvelle seul. Un nouveau `visum connection` n'est utile que si l'outil dit « un login du titulaire est nécessaire ».
@@ -162,8 +150,7 @@ chats_notes = 48:notes
   ```
 
   Un compte surcharge son espace de la même façon (`[compte.<slug>] checkpoint_times = 12:30`). `visum checkpoint list` montre le résultat. La fenêtre de collecte reste `[collecte] heure_debut` / `heure_fin` (par espace : `heure_debut`, `heure_fin`, `jours_ouvres_seulement`).
-- Config effective, sans réseau : `python3 -c "from assistant import config; c = config.charger(); c.write(__import__('sys').stdout)"`
-  (depuis le dossier du paquet).
+- `visum setting list` montre chaque réglage personnel avec sa valeur, son défaut et son origine (sans réseau).
 
 ## 6. Première collecte, puis planification
 
@@ -207,21 +194,21 @@ le code ; deux passes ne se chevauchent jamais. **Aucun installateur n'active ri
 L'installateur peut aussi se lancer avant le point 3 : il crée et protège les dossiers ; rejoué après, il les reprotège,
 contenu compris.
 
-- **Mac** : `sh deploy/macos/installer.sh` (ou `ASSISTANT_PYTHON=/chemin/python3.12 sh deploy/macos/installer.sh`)
-  - retient le premier Python 3.12 ou plus (`python3.12`, `python3.13`, `python3.14`, puis `python3`) ;
+- **Mac** : `sh deploy/macos/installer.sh` (ou `VISUM_BIN=/chemin/visum sh deploy/macos/installer.sh`)
+  - retient le premier `visum` exécutable parmi `~/.local/bin/visum`, `/usr/local/bin/visum`, `/opt/homebrew/bin/visum` et le `PATH` ;
   - crée `~/.config/assistant`, `~/.config/m365`, `~/.local/state/assistant/journaux` et `~/.local/state/m365` (droits 700) ;
   - copie dans `~/Library/LaunchAgents/` trois agents (`local.assistant.collecte`, `local.assistant.teams`,
-    `local.assistant.sauvegarde`, celle-ci chaque jour à 12h30), avec le Python retenu et le dossier du paquet ;
+    `local.assistant.sauvegarde`, celle-ci chaque jour à 12h30), qui lancent le binaire retenu ;
   - ne les charge pas. Activer : `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.assistant.collecte.plist`
     (idem `teams`, `sauvegarde`) ; vérifier : `launchctl list | grep assistant` ;
   - erreurs des passes : `~/.local/state/assistant/journaux/<agent>.log`.
-- **Windows** : `powershell -NoProfile -ExecutionPolicy Bypass -File plateforme\windows\installer.ps1`, dans la session du
-  titulaire (option `-Python C:\…\python.exe` pour imposer un interpréteur)
-  - vérifie Python 3.12 (`py -3.12`) et le fuseau réglé, installe `tzdata` si un nom IANA est réglé et illisible ;
+- **Windows** : `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\installer.ps1`, dans la session du
+  titulaire (option `-Visum C:\…\visum.exe` pour imposer un binaire)
+  - trouve `visum.exe` (`-Visum`, `VISUM_BIN`, `%LOCALAPPDATA%\visum\visum.exe`, puis le `PATH`) ;
   - crée `%APPDATA%\assistant`, `%APPDATA%\m365`, `%LOCALAPPDATA%\assistant`, `%LOCALAPPDATA%\m365` et y pose une ACL
     réservée au titulaire ;
   - crée, **désactivées**, les tâches `\Assistant\collecte`, `\Assistant\teams` et `\Assistant\sauvegarde` (12h30) ;
-    elles lancent `pythonw.exe -X utf8 -m assistant …` (sans fenêtre), depuis le dossier du paquet, session ouverte seulement ;
+    elles lancent `visum.exe …` (une fenêtre de console peut clignoter), session ouverte seulement ;
   - activer : `Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte` (idem `teams`, `sauvegarde`) ;
   - rejouable : il repose l'ACL et recrée les tâches, désactivées.
 - Arrêter (seul si le titulaire le demande ou en cas de problème, en le lui disant) : `launchctl bootout gui/$(id -u)/local.assistant.collecte` (idem les autres) ou
@@ -237,7 +224,7 @@ contenu compris.
 | Base, pièces, sauvegardes, journaux | `~/.local/state/assistant/` | `%LOCALAPPDATA%\assistant\` |
 | Journal des écritures (`ecritures.log`) | `~/.local/state/m365/` | `%LOCALAPPDATA%\m365\` |
 | Journaux de la planification | `~/.local/state/assistant/journaux/` | aucun (`visum state`, `visum collection state`) |
-| Recherche sémantique (venv, modèle) | `~/.local/share/assistant/` | — |
+| Recherche sémantique (ONNX Runtime, modèle) | `~/.local/share/assistant/` | `.local\share\assistant\` du profil utilisateur |
 
 - Les variables d'environnement passent avant ces défauts : `ASSISTANT_CONF`, `ASSISTANT_DB`, `ASSISTANT_ECRITURES_LOG`,
   `ASSISTANT_PIECES`. Sous Windows, `assistant.ini` ne développe pas `%LOCALAPPDATA%` : écrire un chemin absolu ou rien.
@@ -246,12 +233,12 @@ contenu compris.
 - Tout est local, lisible par le titulaire seul. La base contient des données personnelles professionnelles :
   ne jamais la copier dans un dépôt ni un service en ligne.
 
-## 8. Recherche sémantique : Mac seulement pour l'instant
+## 8. Recherche sémantique (facultative)
 
-- `visum search install` : crée un venv, installe ses paquets, télécharge un petit modèle (~120 Mo).
-- Sans elle, tout fonctionne : la recherche et le pre-flight disent « recherche indisponible », rien n'échoue.
-- Windows : non pris en charge à ce jour ; ne l'installe pas.
-- **→ demander au titulaire** son accord avant de l'installer (téléchargement d'environ 120 Mo).
+- `visum search install` télécharge ONNX Runtime et un petit modèle quantifié (environ 120 Mo pour le modèle) et vérifie chaque fichier contre un SHA-256 figé. Elle tourne dans le binaire `visum` : rien d'autre à installer. `--dry-run` montre d'abord le plan.
+- Prise en charge : Linux (x86_64, arm64), macOS Apple Silicon, Windows. Indisponible sur les Mac Intel.
+- Sans elle, tout fonctionne : la recherche par mots exacts reste, et la recherche comme le pre-flight disent que la recherche sémantique est indisponible.
+- **→ demander au titulaire** son accord avant de l'installer (elle télécharge des fichiers).
 
 ## 9. Les droits Microsoft
 
@@ -259,8 +246,8 @@ contenu compris.
 
 - Une **application inscrite dans Entra** : client public, connexion par code d'appareil, sans secret.
 - Le titulaire parmi ses **utilisateurs autorisés** (l'application peut être réservée à des utilisateurs nommés).
-- Le **consentement administrateur** sur la liste exacte des droits que demande `visum connection` : `SCOPES_CONNEXION`
-  dans `assistant/connecteurs/m365/auth.py`, soit `SCOPES_DEFAUT` (lecture des mails, chats, agenda, fichiers partagés,
+- Le **consentement administrateur** sur la liste exacte des droits que demande `visum connection` : `signInScopes`
+  dans `internal/connectors/m365/signin.go`, soit `defaultScopes` (lecture des mails, chats, agenda, fichiers partagés,
   contacts, présence ; écriture : `Mail.Send`, `Chat.ReadWrite`) **plus `Calendars.ReadWrite` et `Mail.ReadWrite`** :
   l'agenda est demandé en écriture (réponses, blocs, réunions) et les mails en brouillon (transférer, répondre, créer).
 - Rien de plus : un droit hors du consentement de l'administrateur bloquerait la connexion. Ne retire jamais un droit à
@@ -286,7 +273,7 @@ Le même parcours a de bonnes chances de se répéter : lis-le avant la premièr
   - Microsoft Entra a envoyé un mail « Demande d'accès … approuvée », motif « Admin consent granted » ;
   - la connexion a abouti aussitôt après (un nouveau `visum connection`).
 - Les **droits d'écriture** (envoi de mails, chats, agenda, brouillons) ont fait l'objet du même consentement
-  administrateur, demandé ensuite. Aujourd'hui `SCOPES_CONNEXION` demande tout d'un coup : une seule demande suffit.
+  administrateur, demandé ensuite. Aujourd'hui la connexion demande tout d'un coup : une seule demande suffit.
 - Leçons :
   - ne pas attendre la demande d'approbation de la page de connexion : ouvrir **en parallèle** un ticket au support IT ;
   - citer le code `AADSTS` **mot pour mot** ;
@@ -347,8 +334,8 @@ Merci,
 <prénom nom>
 ```
 
-- La liste des droits du modèle est celle de `SCOPES_CONNEXION` à la date du paquet : recopie-la depuis
-  `assistant/connecteurs/m365/auth.py` si le code a changé.
+- La liste des droits du modèle est celle de la connexion à la date de cette version : recopie-la depuis
+  `internal/connectors/m365/auth.go` et `signin.go` si le code a changé.
 - Après l'approbation (souvent un mail de Microsoft Entra « Demande d'accès … approuvée », que le titulaire te signale) :
   relance `visum connection` (**→ demander au titulaire** de saisir le nouveau code), puis `visum connection --state` pour lire les droits réellement accordés ; `visum state` aussi.
 
@@ -357,21 +344,20 @@ Merci,
 Le travail et le personnel peuvent cohabiter dans le même `assistant.ini`, strictement cloisonnés dans des espaces séparés (`[espace.<slug>]`).
 
 - **Google / Gmail & Google Agenda (brouillon d'abord par défaut)** : ajoutez un bloc `[compte.<slug>]` avec `provider = gmail` dans `assistant.ini` (isolé dans son propre `[espace.<slug>]`, par exemple `personal`), en **mode brouillon seul** par défaut (`envoi_mode = brouillon`) tant que vous n'activez pas explicitement l'envoi direct. Fils Gmail, pièces jointes, et lecture comme écriture de Google Agenda derrière le même pre-flight SHA-256. Guide OAuth complet : [CONNECTEUR_GMAIL.md](CONNECTEUR_GMAIL.md).
-- **IMAP / SMTP standard (Fastmail, Proton Bridge, iCloud, auto-hébergé — brouillon d'abord par défaut, pas encore testé sur une vraie boîte)** : *pas encore testé sur une vraie boîte* — ce connecteur n'a passé que des tests automatiques sur des serveurs simulés ; commencez en mode brouillon et vérifiez le résultat dans votre client mail. Ajoutez un bloc `[compte.<slug>]` avec `provider = imap` dans `assistant.ini` et rangez les identifiants dans la base avec `visum connection --settings --connector imap` (jamais dans un fichier). Python pur sur la bibliothèque standard (`imaplib` + `smtplib`), lecture seule de la boîte de réception, relecture MIME stricte et **mode brouillon seul** (`ENVOI=brouillon`) par défaut. Guide complet : [CONNECTEUR_IMAP.md](CONNECTEUR_IMAP.md).
+- **IMAP / SMTP standard (Fastmail, Proton Bridge, iCloud, auto-hébergé — brouillon d'abord par défaut, pas encore testé sur une vraie boîte)** : *pas encore testé sur une vraie boîte* — ce connecteur n'a passé que des tests automatiques sur des serveurs simulés ; commencez en mode brouillon et vérifiez le résultat dans votre client mail. Ajoutez un bloc `[compte.<slug>]` avec `provider = imap` dans `assistant.ini` et rangez les identifiants dans la base avec `visum connection --settings --connector imap` (jamais dans un fichier). Intégré au binaire (bibliothèque standard Go seule), lecture seule de la boîte de réception, relecture MIME stricte et **mode brouillon seul** (`ENVOI=brouillon`) par défaut. Guide complet : [CONNECTEUR_IMAP.md](CONNECTEUR_IMAP.md).
 
 ## Mettre à jour
 
 Votre base, votre configuration et vos jetons vivent hors du programme, dans votre profil (`~/.local/state/assistant/`, `~/.config/assistant/` ; voir §7 ci-dessus) : une mise à jour n'y touche jamais. Le schéma de la base est migré automatiquement la première fois que la nouvelle version l'ouvre. Faites-en d'abord une copie si vous voulez : `visum backup`.
 
-Le dossier d'où tournent la CLI et les planificateurs est un **clone d'exécution** : personne n'y développe, il suit seulement l'état publié (le dernier tag de version, ou `origin/main`) et n'avance que sur décision du titulaire ou du mainteneur. Le développement, s'il y en a, se fait dans un autre clone. Détails (en anglais) : [AGENT_GUIDES/deployment.md](../../AGENT_GUIDES/deployment.md#runtime-checkout-run-the-published-state-only).
-
-- **Binaire** : téléchargez le nouveau fichier depuis la [dernière release](https://github.com/human-in-command/visum/releases/latest), vérifiez-le avec `SHA256SUMS.txt`, remplacez l'ancien binaire, puis lancez `visum state`.
-- **`uv tool` / `pipx`** : installé depuis git, lancez `uv tool upgrade visum` ou `pipx upgrade visum`. Installé depuis une wheel, lancez `pipx install --force visum-<nouvelle version>-py3-none-any.whl` (ou `uv tool install --force …`). Lancez ensuite `visum state`.
+- **Binaire** : lancez `visum backup`, téléchargez le nouveau fichier depuis la [dernière release](https://github.com/human-in-command/visum/releases/latest), vérifiez-le avec `SHA256SUMS.txt`, remplacez l'ancien binaire, puis lancez `visum state`.
 - **Docker** : lancez `docker pull ghcr.io/human-in-command/visum:latest`, puis `visum state`.
-- **Clone Git** : `python3 tools/update_runtime.py --dry-run` dit ce qui se passerait ; `python3 tools/update_runtime.py` refuse alors un arbre modifié, choisit le dernier tag `vX.Y.Z` (`--main` pour `origin/main`), vérifie que la CI est passée sur ce commit précis, lance `visum backup`, avance par `git merge --ff-only`, lance `visum state` (migrations du schéma) et rend compte de l'ancienne et de la nouvelle révision. Il lui faut `git` et un `gh` authentifié. Au moindre doute il s'arrête : lis son rapport avant de recommencer.
-- **Archive décompressée** (pas de dossier `.git`) : `visum backup`, décompresse la nouvelle version à côté de l'ancienne, mets-la à la place de l'ancienne (même chemin, pour que les planificateurs continuent de marcher), puis `visum state`.
+- **Depuis les sources** : récupérez le tag de la release dans votre clone, recompilez avec `go build` comme ci-dessus, puis `visum state`.
+- **Mise à jour automatisée des mainteneurs** : `tools/update_runtime.py --binary` n'installe un binaire de release que si la CI est passée sur ce commit précis, après une sauvegarde, et garde le précédent ; voir (en anglais) [AGENT_GUIDES/deployment.md](../../AGENT_GUIDES/deployment.md#standalone-binary-update---binary).
 
-Visum ne cherche jamais de mise à jour de lui-même (aucun appel réseau que vous n'avez pas demandé) : suivez les releases du dépôt sur GitHub pour être prévenu. Avant de passer une version mineure (`0.x`), lis les notes des [releases GitHub](https://github.com/human-in-command/visum/releases) : elles listent les changements de la ligne de commande et les ruptures. Si les modèles des planificateurs ont changé, relance l'installateur de l'étape 6 : **→ demander au titulaire** d'abord, comme à la première installation.
+**Depuis une installation `0.x`** : votre base, vos réglages et vos jetons sont repris. Lancez `visum backup`, retirez l'ancien paquet (ou l'ancien lien vers un clone) avec l'outil qui l'avait installé, installez le binaire, vérifiez que `visum --version` répond bien depuis lui, lancez `visum state`, puis relancez l'installateur de l'étape 6 pour que les planificateurs pointent sur le binaire. Si la recherche sémantique était installée, relancez `visum search install` ; l'ancien dossier `~/.local/share/assistant/venv` peut être supprimé.
+
+Visum ne cherche jamais de mise à jour de lui-même (aucun appel réseau que vous n'avez pas demandé) : suivez les releases du dépôt sur GitHub pour être prévenu. Lisez les notes des [releases GitHub](https://github.com/human-in-command/visum/releases) : elles listent les changements de la ligne de commande et les ruptures. Si les modèles des planificateurs ont changé, relance l'installateur de l'étape 6 : **→ demander au titulaire** d'abord, comme à la première installation.
 
 ## Après l'installation
 

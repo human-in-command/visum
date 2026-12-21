@@ -4,7 +4,7 @@
 
 Constatés à l'usage. Le code les contourne déjà : ce fichier sert à **ne pas les redécouvrir**, et à lire un
 avertissement de `visum state` sans s'inquiéter à tort. Source : la docstring de
-`assistant/connecteurs/m365/connecteur.py`.
+`internal/connectors/m365/`.
 
 ## Chats Teams
 
