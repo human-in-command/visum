@@ -202,6 +202,11 @@ func TestErrorBlockIsPrintedAsTheContractSays(t *testing.T) {
 			want:  `{"code":"unsupported_channel","exit":3,"family":"guardrail","message":"The connector or channel type does not support this action.","reason":"x","fix":null}`,
 		},
 		{
+			name:  "unsupported capability: guardrail with non-retryable fix",
+			block: NewErrorBlock("unsupported_capability", "x", nil, nil),
+			want:  `{"code":"unsupported_capability","exit":3,"family":"guardrail","message":"This connector does not support this ability.","reason":"x","fix":"use another account or connector that supports this ability"}`,
+		},
+		{
 			name:  "subcode comes after fix",
 			block: NewErrorBlock("contenu_bloque:literal_escape", "blocked", nil, nil),
 			want:  `{"code":"content_blocked","exit":3,"family":"guardrail","message":"` + blocked.Message + `","reason":"blocked","fix":"` + blocked.Fix + `","subcode":"literal_escape"}`,

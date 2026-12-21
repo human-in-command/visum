@@ -26,3 +26,26 @@ func TestUnsealableCalendarRefusal(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+func TestCalendarCapabilityMissing(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	err := CalendarCapabilityMissing("demo", "requete_agenda", tr) //nolint:misspell // catalogue key
+	app, ok := err.(*AppError)                                     //nolint:errorlint // CalendarCapabilityMissing returns *AppError directly
+	if !ok {
+		t.Fatalf("expected *AppError, got %T", err)
+	}
+	if app.Code != CodeUnsupportedCapability || app.Exit() != ExitGuardrail {
+		t.Fatalf("code=%q exit=%d, want %q exit %d", app.Code, app.Exit(), CodeUnsupportedCapability, ExitGuardrail)
+	}
+	block := app.Block()
+	if block.Code != "unsupported_capability" || block.Family != "guardrail" || block.Fix == nil || *block.Fix == "" {
+		t.Fatalf("unexpected block: %+v", block)
+	}
+	if want := "connector “demo” does not support calendar requests"; app.Reason != want {
+		t.Fatalf("reason=%q, want %q", app.Reason, want)
+	}
+	fallback := CalendarCapabilityMissing("demo", "lire_evenement", tr) //nolint:misspell // catalogue key
+	if want := "connector “demo” does not support this operation"; fallback.Error() != want {
+		t.Fatalf("fallback reason=%q, want %q", fallback.Error(), want)
+	}
+}

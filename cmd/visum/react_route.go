@@ -117,13 +117,11 @@ func unknownReactSource(native nativeRead, internal, system string, wantJSON boo
 }
 
 // reactCapabilityFailure is the refusal of a shipped connector that validates no reaction name
-// (`registre.capacite("valider_reaction")`): an external failure naming the connector and the ability in words. It
+// (`registre.capacite("valider_reaction")`): a non-retryable refusal naming the connector and the ability in words. It
 // comes before any read, as in Python, whose other connectors all refuse a reaction there first.
 func reactCapabilityFailure(native nativeRead, internal, system string, wantJSON bool, stdout, stderr io.Writer) int {
-	reason := native.rt.tr.T("msg.registre.capability_missing", //nolint:misspell // message key shared with Python
-		core.StringParam("connector", system),
-		core.StringParam("capability", native.rt.tr.T("label.capacite.valider_reaction"))) //nolint:misspell // catalogue key
-	return failCode(native, internal, "externe", reason, wantJSON, stdout, stderr) //nolint:misspell // internal error code
+	reason := core.CapabilityMissingReason(system, "valider_reaction", native.rt.tr) //nolint:misspell // catalogue key
+	return failCode(native, internal, core.CodeUnsupportedCapability, reason, wantJSON, stdout, stderr)
 }
 
 // reactionNamesSystem says whether a shipped connector validates a reaction name: the trial connector and

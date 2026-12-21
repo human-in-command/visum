@@ -131,6 +131,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `unexpected_member` | The chat members are not exactly the expected ones (or could not be re-read). | read the members, then reopen the pre-flight |
 | `unknown_mode` | The send mode resolved by the matrix is unknown. | `visum mode show` |
 | `unreadable_source_attachments` | The attachments of the source mail cannot be read. | — |
+| `unsupported_capability` | This connector does not support this ability. | use another account or connector that supports this ability |
 | `unsupported_channel` | The connector or channel type does not support this action. | — |
 | `wrong_author` | The cited message is not from the owner. | ask the owner for an approval, then pass `--approval "notes <id>"` |
 

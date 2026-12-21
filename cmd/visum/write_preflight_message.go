@@ -424,7 +424,7 @@ func (r *messageRun) confirmMembers(connector core.ConnectorRead) (core.GroupMem
 	if readErr != nil {
 		var ext *core.ConnectorError
 		var app *core.AppError
-		if errors.As(readErr, &ext) || (errors.As(readErr, &app) && (app.Code == "compte_inconnu" || app.Code == core.CodeExternal)) {
+		if errors.As(readErr, &ext) || (errors.As(readErr, &app) && isSourceUnavailableAppError(app)) {
 			r.warnings = append(r.warnings, tr.T("msg.services_preflight.members_not_read", core.StringParam("erreur", readErr.Error())))
 		} else {
 			return core.GroupMembersOutcome{}, false, r.failStore(readErr), true

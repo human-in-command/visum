@@ -124,10 +124,9 @@ func (a *agendaCall) rereadEvent(ctx context.Context, ref string, row *core.Agen
 // database is used with a warning, an absent event is refused with what the connector cannot do.
 func (a *agendaCall) readWithoutCapability(row *core.AgendaEvent, ev core.AgendaEvent) (core.AgendaEvent, int, bool) {
 	tr := a.native.rt.tr
-	detail := tr.T("msg.registre.capability_missing", core.StringParam("connector", demo.Name),
-		core.StringParam("capability", tr.TOr("label.capacite.lire_evenement", tr.T("label.capacite.defaut"))))
+	detail := core.CapabilityMissingReason(demo.Name, "lire_evenement", tr) //nolint:misspell // capability key
 	if row == nil {
-		return core.AgendaEvent{}, failCode(a.native, a.internal, "externe", detail, a.wantJSON, a.stdout, a.stderr), false
+		return core.AgendaEvent{}, failCode(a.native, a.internal, core.CodeUnsupportedCapability, detail, a.wantJSON, a.stdout, a.stderr), false
 	}
 	a.warnings = append(a.warnings, tr.T("msg.services_agenda.stale_row_used", core.StringParam("detail", detail)))
 	return ev, 0, true

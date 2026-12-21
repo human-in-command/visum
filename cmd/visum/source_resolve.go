@@ -64,12 +64,7 @@ func resolveChannelSource(ctx context.Context, native nativeRead, system string,
 	return core.ChooseSource(spaces.Accounts, system, slug, provider, defaultSystem, native.rt.tr)
 }
 
-// capabilityMissingError builds the external refusal emitted when a connector lacks an optional capability.
+// capabilityMissingError builds the refusal emitted when a connector lacks an optional capability.
 func capabilityMissingError(tr *core.Translator, provider, key string) error {
-	return &core.ConnectorError{
-		Code: core.CodeExternal,
-		Reason: tr.T("msg.registre.capability_missing",
-			core.StringParam("connector", provider),
-			core.StringParam("capability", tr.TOr("label.capacite."+key, tr.T("label.capacite.defaut")))),
-	}
+	return core.CapabilityMissingError(provider, key, tr)
 }

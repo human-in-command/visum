@@ -97,6 +97,7 @@
   {"internal": "membre_inattendu", "code": "unexpected_member", "family": "guardrail", "message": "The chat members are not exactly the expected ones (or could not be re-read).", "fix": "read the members, then reopen the pre-flight"},
   {"internal": "mode_inconnu", "code": "unknown_mode", "family": "guardrail", "message": "The send mode resolved by the matrix is unknown.", "fix": "`visum mode show`"},
   {"internal": "pieces_origine_illisibles", "code": "unreadable_source_attachments", "family": "guardrail", "message": "The attachments of the source mail cannot be read.", "fix": ""},
+  {"internal": "unsupported_capability", "code": "unsupported_capability", "family": "guardrail", "message": "This connector does not support this ability.", "fix": "use another account or connector that supports this ability"},
   {"internal": "canal_non_gere", "code": "unsupported_channel", "family": "guardrail", "message": "The connector or channel type does not support this action.", "fix": ""},
   {"internal": "auteur_faux", "code": "wrong_author", "family": "guardrail", "message": "The cited message is not from the owner.", "fix": "ask the owner for an approval, then pass `--approval \"notes <id>\"`"},
   {"internal": "pont_echec", "code": "bridge_failed", "family": "external", "message": "The control bridge command failed or is not configured.", "fix": "check `[bridge] cmd` in `assistant.ini`, then retry"},

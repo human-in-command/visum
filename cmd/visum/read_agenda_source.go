@@ -285,11 +285,10 @@ func agendaSourcesOfArgs(ctx context.Context, native nativeRead, v *leafValues) 
 // agendaCalendarRefusal is `registre.capacite` of the reference: the connector does not read
 // events on demand.
 func agendaCalendarRefusal(native nativeRead, conn core.ConnectorRead) error {
-	tr := native.rt.tr
-	return &core.AppError{Code: "externe", //nolint:misspell // internal error code
-		Reason: tr.T("msg.registre.capability_missing", //nolint:misspell // internal message key and param names
-			core.StringParam("connector", conn.Capabilities().Label),
-			core.StringParam("capability", tr.T("label.capacite.defaut")))} //nolint:misspell // internal message key
+	return &core.AppError{
+		Code:   core.CodeUnsupportedCapability,
+		Reason: core.CapabilityMissingReason(conn.Capabilities().Label, "", native.rt.tr),
+	}
 }
 
 // agendaExternalReason is the reason of the `ErreurExterne` of a failed on-demand read: the

@@ -114,7 +114,8 @@ func TestAbility(t *testing.T) {
 	}
 	_, err := connectors.Ability[core.ConnectorWrite](connector, "write", nil)
 	var failure *core.ConnectorError
-	if !errors.As(err, &failure) || failure.Exit() != core.ExitExternal || !strings.Contains(failure.Reason, "demo") {
+	if !errors.As(err, &failure) || failure.Code != core.CodeUnsupportedCapability ||
+		failure.Exit() != core.ExitGuardrail || core.WriteMayHaveLeft(err) || !strings.Contains(failure.Reason, "demo") {
 		t.Errorf("got %v", err)
 	}
 }

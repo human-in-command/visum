@@ -21,9 +21,7 @@ func connectionProbe(ctx context.Context, native nativeRead, internal string, ta
 	}
 	probe, ok := conn.(core.ConnectorConnectionProbe)
 	if !ok {
-		return failUsage(native, internal, native.rt.tr.T("msg.registre.capability_missing",
-			core.StringParam("connector", target.Provider),
-			core.StringParam("capability", native.rt.tr.T("label.capacite.connexion"))), wantJSON, stdout, stderr) //nolint:misspell // catalogue key shared with Python
+		return connectionProbeMissingFailure(native, internal, target.Provider, wantJSON, stdout, stderr)
 	}
 	data, err := probe.ConnectionCheck(ctx, stateOnly, settingsConnectionRights(res))
 	if err != nil {
@@ -33,4 +31,10 @@ func connectionProbe(ctx context.Context, native nativeRead, internal string, ta
 		data.Set("reglages", stringListValue(res.Settings)) //nolint:misspell // internal key, translated at the boundary
 	}
 	return succeed(native, internal, core.ObjectValue(data), warnings, wantJSON, stdout, stderr)
+}
+
+func connectionProbeMissingFailure(native nativeRead, internal, provider string, wantJSON bool,
+	stdout, stderr io.Writer) int {
+	reason := core.CapabilityMissingReason(provider, "connexion", native.rt.tr) //nolint:misspell // catalogue key
+	return failCode(native, internal, core.CodeUnsupportedCapability, reason, wantJSON, stdout, stderr)
 }

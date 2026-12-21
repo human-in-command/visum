@@ -11,11 +11,12 @@ import (
 
 // The codes of a failed connector call, spelled as the public `error.code` of the catalogue.
 const (
-	CodeExternal       = "external"        // exit 4: the external system failed, for certain
-	CodeWriteUncertain = "write_uncertain" // exit 4: a write may have reached it, never replay it blindly
-	CodeConfigInvalid  = "config_invalid"  // exit 2
-	CodeAuthRequired   = "auth_required"   // exit 7
-	CodeRateLimited    = "rate_limited"    // exit 8
+	CodeExternal              = "external"               // exit 4: the external system failed, for certain
+	CodeWriteUncertain        = "write_uncertain"        // exit 4: a write may have reached it, never replay it blindly
+	CodeConfigInvalid         = "config_invalid"         // exit 2
+	CodeUnsupportedCapability = "unsupported_capability" // exit 3: the connector does not support this ability
+	CodeAuthRequired          = "auth_required"          // exit 7
+	CodeRateLimited           = "rate_limited"           // exit 8
 )
 
 // ErrRemoteAbsent says the source holds no such message (`lire_mail` answering None in the reference): the caller
@@ -88,6 +89,26 @@ func WriteMayHaveLeft(err error) bool {
 	}
 	var refusal *RefusalsError
 	return !errors.As(err, &refusal)
+}
+
+// CapabilityMissingReason formats the reason text when a connector does not support an ability.
+// ability is a `label.capacite.<key>` suffix or empty for the default label.
+func CapabilityMissingReason(connector, ability string, tr *Translator) string {
+	label := tr.T("label.capacite.defaut")
+	if ability != "" {
+		label = tr.TOr("label.capacite."+ability, label)
+	}
+	return tr.T("msg.registre.capability_missing",
+		StringParam("connector", connector),
+		StringParam("capability", label))
+}
+
+// CapabilityMissingError builds the non-retryable guardrail error for a connector lacking ability.
+func CapabilityMissingError(connector, ability string, tr *Translator) error {
+	return &ConnectorError{
+		Code:   CodeUnsupportedCapability,
+		Reason: CapabilityMissingReason(connector, ability, tr),
+	}
 }
 
 var _ Failure = (*ConnectorError)(nil)

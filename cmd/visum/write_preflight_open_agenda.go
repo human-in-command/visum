@@ -188,7 +188,7 @@ func lookupAgendaEventNative(ctx context.Context, native nativeRead, v *leafValu
 	_, err = agendaSourceAccount(ctx, native, ev)
 	if err != nil {
 		var appErr *core.AppError
-		if ev != nil && errors.As(err, &appErr) && (appErr.Code == "compte_inconnu" || appErr.Code == core.CodeExternal) {
+		if ev != nil && errors.As(err, &appErr) && isSourceUnavailableAppError(appErr) {
 			plan.warnings = append(plan.warnings, tr.T("msg.services_agenda.stale_row_used",
 				core.StringParam("detail", appErr.Reason)))
 			return 0, false

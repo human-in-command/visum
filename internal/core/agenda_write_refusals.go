@@ -42,9 +42,7 @@ func decimalDigit(r rune) rune {
 // CalendarCapabilityMissing is the failure of a connector that does not have a calendar ability. ability is the last
 // part of the key that names it (`label.capacite.<ability>`).
 func CalendarCapabilityMissing(connector, ability string, tr *Translator) error {
-	label := tr.TOr("label.capacite."+ability, tr.T("label.capacite.defaut"))
-	return &AppError{Code: CodeExternal, Reason: tr.T("msg.registre.capability_missing",
-		StringParam("connector", connector), StringParam("capability", label))}
+	return &AppError{Code: CodeUnsupportedCapability, Reason: CapabilityMissingReason(connector, ability, tr)}
 }
 
 // UnsealableCalendarRefusal says why an operation has no canonical text.
