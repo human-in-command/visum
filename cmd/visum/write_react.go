@@ -97,6 +97,9 @@ func (r *reactRun) load(ctx context.Context, conn core.ConnectorRead) (reactFact
 		}
 		return reactFacts{}, r.failStore(err), true
 	}
+	if err := r.sealedGate(ctx, mustIntRow(channel, "id")); err != nil {
+		return reactFacts{}, r.fail(err), true
+	}
 	mode, err := r.native.db.ReactModeFor(ctx, message, channel, defaultMarkOf(r.native), nowISO(r.native), tr)
 	if err != nil {
 		return reactFacts{}, r.failStore(err), true

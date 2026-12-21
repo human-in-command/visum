@@ -238,6 +238,7 @@ type MailWriteGateRequest struct {
 	UncertainSendID        *int64
 	DryRun                 bool
 	SourceAttachmentsError string
+	SealedRecipients       []string // recipients who are sealed: refuse person_sealed
 }
 
 // EvaluateMailWrite evaluates every guardrail of `cmd_mail` in Python's exact accumulation order;
@@ -335,6 +336,7 @@ func evalMailDecisionAndSend(req MailWriteGateRequest, tr *Translator) []Refusal
 		Recipients:         req.Recipients,
 		UnreadAttachments:  req.UnreadAttachments,
 		BlindCopySupported: req.BlindCopySupported,
+		SealedRecipients:   req.SealedRecipients,
 	}, tr)
 	for _, r := range sendRefusals {
 		if approvalRefused && r.Code == CodeProposalMissing {
