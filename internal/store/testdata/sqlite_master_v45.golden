@@ -103,6 +103,8 @@ index|signal_apprentissage_etat|signal_apprentissage
 CREATE INDEX signal_apprentissage_etat ON signal_apprentissage (etat, jusqu_a)
 index|sqlite_autoindex_canal_1|canal
 NULL
+index|sqlite_autoindex_client_key_1|client_key
+NULL
 index|sqlite_autoindex_compte_1|compte
 NULL
 index|sqlite_autoindex_curseur_1|curseur

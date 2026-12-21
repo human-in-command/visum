@@ -663,9 +663,11 @@ func TestMigration45CreatesClientKeyTable(t *testing.T) {
 	if got := queryInt(t, db, "PRAGMA user_version"); got != LatestVersion {
 		t.Errorf("user_version after migration 45: got %d, want %d", got, LatestVersion)
 	}
-	assertNames(t, "columns of client_key",
-		names(t, db, "SELECT name FROM pragma_table_info('client_key') ORDER BY cid"),
-		[]string{"id", "label", "key_hash", "prefix", "created_at", "revoked_at"})
+	// pragma_table_info walks the columns in the order of the DDL
+	if got := strings.Join(names(t, db, "SELECT name FROM pragma_table_info('client_key') ORDER BY cid"), ","); got !=
+		"id,label,key_hash,prefix,created_at,revoked_at" {
+		t.Errorf("columns of client_key: got %s, want id,label,key_hash,prefix,created_at,revoked_at", got)
+	}
 	mustExec(t, db, "INSERT INTO client_key (label, key_hash, prefix, created_at) "+
 		"VALUES ('agent', 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2', 'abcd1234', "+
 		"'2026-12-14T09:00:00Z')")
