@@ -7,6 +7,7 @@
 == canal_garde
 == canal_membre
 1 | '2025-01-01T08:00:00Z' | 3 | 4 | NULL | 'Carol Example' | 0 | NULL | NULL | NULL
+== client_key
 == compte
 1 | '2025-01-01T08:00:00Z' | 'acct-a' | 1 | 'm365' | 'owner@example.com' | 'brouillon' | 1
 2 | '2025-01-01T08:00:00Z' | 'acct-b' | 1 | 'gmail' | 'owner@example.org' | 'brouillon' | 1

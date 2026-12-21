@@ -103,6 +103,8 @@ index|signal_apprentissage_etat|signal_apprentissage
 CREATE INDEX signal_apprentissage_etat ON signal_apprentissage (etat, jusqu_a)
 index|sqlite_autoindex_canal_1|canal
 NULL
+index|sqlite_autoindex_client_key_1|client_key
+NULL
 index|sqlite_autoindex_compte_1|compte
 NULL
 index|sqlite_autoindex_curseur_1|curseur
@@ -198,6 +200,11 @@ CREATE TABLE canal_membre (
   canal_id INTEGER NOT NULL REFERENCES canal(id), personne_id INTEGER REFERENCES personne(id),
   mail TEXT, nom TEXT, attendu INTEGER NOT NULL DEFAULT 0, vu_le TEXT, parti_le TEXT
 , ref_compte TEXT)
+table|client_key|client_key
+CREATE TABLE client_key (
+  id INTEGER PRIMARY KEY, label TEXT NOT NULL, key_hash TEXT NOT NULL UNIQUE, prefix TEXT NOT NULL,
+  created_at TEXT NOT NULL, revoked_at TEXT
+)
 table|compte|compte
 CREATE TABLE compte (
           id INTEGER PRIMARY KEY,

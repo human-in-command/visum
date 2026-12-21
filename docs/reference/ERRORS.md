@@ -175,6 +175,8 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | Code | Meaning | Fix |
 |---|---|---|
 | `auth_required` | The connector has no valid token (absent, expired and not renewable) or no app settings. | the owner signs in again: `visum connection`; `visum connection --state` shows the token |
+| `client_key_invalid` | The presented client key matches no active key: wrong, unknown, or revoked, never told apart. | present the client key the owner issued for this agent; a revoked key has to be replaced by a new one |
+| `client_key_required` | The call requires a client key and none was presented. | pass the client key the owner issued for this agent |
 
 ### `rate_limit` — exit 8
 

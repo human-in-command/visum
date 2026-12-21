@@ -1,6 +1,6 @@
-// The DDL texts of migrations 24 to 42, byte for byte the ones of assistant/noyau/schema.py: SQLite keeps the text of
-// a CREATE in sqlite_master, so a byte changed here gives a database the Python implementation would not have made.
-// Generated from the Python module; a released text is never edited.
+// The DDL texts of the migrations that create tables: 24 to 42 byte for byte the ones of assistant/noyau/schema.py
+// (generated from the Python module), and the later ones written in Go (45). SQLite keeps the text of a CREATE in
+// sqlite_master, so a released text is never edited.
 
 package store
 
@@ -142,5 +142,11 @@ CREATE INDEX IF NOT EXISTS sujet_depot_depot ON sujet_depot (depot_id);
   identifiant TEXT NOT NULL, libelle TEXT, espace_id INTEGER REFERENCES espace(id), levee_le TEXT,
   CHECK (type <> 'personne' OR personne_id IS NOT NULL OR identifiant <> ''),
   CHECK (type <> 'sujet' OR identifiant <> '')
+)`
+
+	// sqlClientKey is the client keys of the agents, migration 45: the SHA-256 hash of a key, never the key itself.
+	sqlClientKey = `CREATE TABLE client_key (
+  id INTEGER PRIMARY KEY, label TEXT NOT NULL, key_hash TEXT NOT NULL UNIQUE, prefix TEXT NOT NULL,
+  created_at TEXT NOT NULL, revoked_at TEXT
 )`
 )
