@@ -46,7 +46,7 @@ func socketSelection(argv []string, r request, fromEnv string) (string, []string
 			i++
 		case strings.HasPrefix(arg, "--socket="):
 			path = strings.TrimPrefix(arg, "--socket=")
-		case (arg == "--db" || arg == "--as") && i+1 < r.index:
+		case (arg == "--db" || arg == "--as" || arg == "--client-key") && i+1 < r.index:
 			rest = append(rest, arg, argv[i+1]) // its value is never the --socket option
 			i++
 		default:
