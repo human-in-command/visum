@@ -161,6 +161,10 @@ func (c *agendaWriteCall) routeProvider(ctx context.Context) (string, *core.Comp
 			Space: reqSpace, Category: reqCat, Account: reqAcc, Tool: reqTool, Connector: reqConn,
 		}, tr)
 	}
+	if c.event == nil && reqSpace == "" && reqCat == "" && reqTool == "" {
+		system, account := c.newEventRoute(spaces.Accounts, bySlug)
+		return system, account, nil
+	}
 	if c.event != nil {
 		var plan agendaOpenPlan
 		if matched, err := routeAgendaFromEvent(ctx, c.native, spaces.Accounts, c.event, &plan); err != nil || matched {
@@ -183,6 +187,19 @@ func (c *agendaWriteCall) routeProvider(ctx context.Context) (string, *core.Comp
 		return demo.Name, nil, nil
 	}
 	return activeSystemOf(c.native.conf), nil, nil
+}
+
+// newEventRoute is where a creation without any filter goes (`_ecriture`): the active connector writes it, and the
+// first active account, which may be of another system, gives its secrets and its agenda.
+func (c *agendaWriteCall) newEventRoute(accounts []core.Compte, bySlug map[string]core.Espace) (string, *core.Compte) {
+	system := demo.Name
+	if !c.trial {
+		system = activeSystemOf(c.native.conf)
+	}
+	if active := core.FilterAccounts(accounts, bySlug, core.AccountFilter{}, true); len(active) > 0 {
+		return system, &active[0]
+	}
+	return system, nil
 }
 
 func filterExplicitProvider(accounts []core.Compte, bySlug map[string]core.Espace,
