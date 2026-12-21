@@ -3,7 +3,8 @@
 // rules of the moments, the people, the state, what may have been forgotten, the related messages,
 // the last messages of the conversation and the meeting rule still to check. The references are
 // answered in the order of the reference, and a refusal stops the reading before anything is shown.
-// The text rendering stays with Python, which owns its screen: only the JSON answer is native.
+// The text output is the generic rendering of the same answer (the reference has no screen of its own
+// for these forms), so both outputs are native.
 
 package main
 
@@ -23,13 +24,9 @@ func briefFormsWanted(v *leafValues) bool {
 	return v.has("message") || v.has("personne") || v.has("discussion") || v.has("sujet")
 }
 
-// briefFormVerb answers the drafting form natively when the answer is JSON; the text screen is
-// Python's, so the whole command line is handed over.
+// briefFormVerb answers the drafting form natively, in JSON or in the generic text rendering.
 func briefFormVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
-	if !wantJSON {
-		return handToPython(native, v, stdout, stderr)
-	}
 	ctx := context.Background()
 	form, code, done := resolveBriefForm(ctx, native, v, internal, wantJSON, stdout, stderr)
 	if done {
