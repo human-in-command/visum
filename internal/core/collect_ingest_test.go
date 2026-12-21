@@ -121,6 +121,22 @@ func TestResolveIncomingFollow(t *testing.T) {
 	if silentGroup.Level != "watch" {
 		t.Fatalf("silent group known sender: got %+v, want watch", silentGroup)
 	}
+
+	// visum#687: automation comes from the declared person nature, never from the address.
+	autoRes := ResolveIncomingFollow(nil, IncomingFollowInput{
+		AuthorNature: "liste", Known: true, ChannelType: ChannelTypeChat1a1, //nolint:misspell // stored nature, shared with Python
+		AuthorMail: "claire@example.com", ReceivedAt: "2026-10-16T10:00:00Z",
+	})
+	if autoRes.Level != "mute" {
+		t.Fatalf("declared list default: got %+v, want mute", autoRes)
+	}
+	personRes := ResolveIncomingFollow(nil, IncomingFollowInput{
+		AuthorNature: NatureHuman, Known: false, ChannelType: ChannelTypeChat1a1,
+		AuthorMail: "no-reply@example.com", ReceivedAt: "2026-10-16T10:00:00Z",
+	})
+	if personRes.Level != "follow" {
+		t.Fatalf("technical address must stay a person: got %+v", personRes)
+	}
 }
 
 func TestOwnerExchangeWakeGatingVisum416(t *testing.T) {

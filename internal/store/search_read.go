@@ -393,8 +393,7 @@ func (d *DB) SearchAutomatedIDs(ctx context.Context) (map[int64]bool, map[int64]
 				rowIntValue(row, "de_titulaire") == 0 &&
 				!known[authorID]
 			nature := rowTextValue(row, "nature")
-			if promotion || nature == "machine" || nature == "liste" ||
-				core.IsAutomatedSender(rowTextValue(row, "auteur_nom"), rowTextValue(row, "auteur_mail")) {
+			if promotion || containsString(core.AutomatedPersonNatures, nature) { // visum#687: declared nature only
 				messages[id] = true
 			}
 		}

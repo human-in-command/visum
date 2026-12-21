@@ -159,6 +159,17 @@ func TestProcessingStateDefaults(t *testing.T) {
 	if got := ProcessingStateOf(m, nil, ctx); got.State != StateInformational || got.Cause != "automated_sender" {
 		t.Fatalf("automated sender: %+v", got)
 	}
+	// visum#687: a declared list is automated, a technical-looking address alone is not.
+	m = triageMsg("nouveau")
+	m.AuthorNature = "liste" //nolint:misspell // stored nature, shared with Python
+	if got := ProcessingStateOf(m, nil, ctx); got.State != StateInformational || got.Cause != "automated_sender" {
+		t.Fatalf("declared list: %+v", got)
+	}
+	m = triageMsg("nouveau")
+	m.AuthorMail = "no-reply@example.com"
+	if got := ProcessingStateOf(m, nil, ctx); got.Cause == "automated_sender" || got.State == StateInformational {
+		t.Fatalf("technical address must stay a person: %+v", got)
+	}
 	m = triageMsg("nouveau")
 	m.OwnerRole = "cc"
 	if got := ProcessingStateOf(m, nil, ctx); got.State != StateInformational || got.Cause != "copy_unknown_sender" {
