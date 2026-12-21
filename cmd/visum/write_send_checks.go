@@ -33,7 +33,7 @@ type sendCheck struct {
 	moved       *sendMoved
 }
 
-// check runs every guardrail, then answers the dry run, the refusal, or hands the send to Python.
+// check runs every guardrail, then answers the dry run or the refusal, or delivers the send.
 func (r *sendRun) check(ctx context.Context) int {
 	tr := r.native.rt.tr
 	declared := core.SendDeclaredTopic{Present: r.declared != nil}
@@ -77,7 +77,7 @@ func (r *sendRun) check(ctx context.Context) int {
 	if len(c.refusals) > 0 {
 		return r.fail(core.NewRefusals(c.refusals...))
 	}
-	return r.python()
+	return r.deliver(ctx, c)
 }
 
 // markOverride is `surcharge_marque`: the mark asked replaces the mark of the matrix even when it is refused. A switch

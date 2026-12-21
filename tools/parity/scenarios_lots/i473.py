@@ -1,9 +1,11 @@
-"""Parity scenarios of #473 (PR 1): native Go `send` up to the reservation, on the trial database.
+"""Parity scenarios of #473: native Go `send` on the trial database, its guardrails (PR 1) and its reservation (PR 2a).
 
 Channel 2 is the one-to-one chat of Daniel (connector `demo`); message 42 is his and proposal 1 answers it. The command
 line and the lookups are refused first; then every guardrail is gathered and either reported by --dry-run or refused,
-before anything is reserved. A real send that every guardrail lets through stays Python's, and so do a first message
-and the other connectors.
+before anything is reserved. A real send that every guardrail lets through is reserved, refused by the demo connector
+(a certain failure, exit 4) and released: the pre-flight is confirmed again and the send row goes. A send already
+reserved for the proposal, delivered or not, is refused at the reservation. A first message and the other connectors
+stay Python's.
 """
 from ..scenario_blocks import _MESSAGE_OPEN, _write
 
@@ -24,6 +26,21 @@ _SEND_CONFIRMED_SEED = (
     "SELECT 901, '2099-01-01T00:00:00Z', 'message', 2, json_array(json_object('personne_id', id, 'nom', nom)), '', "
     "'non', 'confirme', '5ed325f66a16d7a364cc14c7caa6ccdc99af5fd2bd899b8ec55c98bd43d5460e', '2026-10-01T00:00:00Z' "
     "FROM personne WHERE nom='Daniel Okafor'",
+)
+# The owner validated proposal 1, then a pre-flight is opened and confirmed on its text: every guardrail passes.
+_SEND_READY = (
+    ("--json", "proposal", "decide", "1", "--answer", "validated_as_is", "--approval", "OK in the notes chat"),
+    _MESSAGE_OPEN,
+    ("--json", "preflight", "confirm", "PF-1", "--text", "Thanks, I will review this tomorrow morning."),
+)
+_SEND_PROPOSAL = ("send", "--proposal", "1", "--preflight", "PF-1")
+_SEND_RESERVED_SEED = (
+    "INSERT INTO envoi (proposition_id, message_id, canal_id, mode, marque, taille, le, simule, type) "
+    "VALUES (1, 42, 2, 'valide', 'marquee', 44, '2026-10-01T00:00:00Z', 0, 'message')",
+)
+_SEND_DELIVERED_SEED = (
+    "INSERT INTO envoi (proposition_id, message_id, canal_id, ref_message, mode, marque, taille, http, le, simule, type) "
+    "VALUES (1, 42, 2, 'demo-sent-1', 'valide', 'marquee', 44, 201, '2026-10-01T00:00:00Z', 0, 'message')",
 )
 SCENARIOS = (
     _write("send-message-missing-demo", ("send", "--message", "99999", "--text", "Hi"), "demo", 5,
@@ -60,4 +77,16 @@ SCENARIOS = (
     _write("send-dry-run-mark-ninja-demo",
            ("send", "--message", "42", "--text", "Hi Daniel", "--mark", "ninja", "--dry-run"), "demo", 0,
            "native Go (#473): a switch to ninja without --approval is reported as approval_missing, prefixed"),
+    _write("send-proposal-refused-demo", _SEND_PROPOSAL, "demo", 4,
+           "native Go (#473): the send is reserved and the pre-flight consumed, the demo connector refuses the write "
+           "(msg.demo.nothing_sent, a certain failure), and the reservation is released", setup=_SEND_READY),
+    _write("send-proposal-released-demo", _SEND_PROPOSAL, "demo", 4,
+           "native Go (#473): a second try after the refused one reaches the connector again: the first released its "
+           "send row and confirmed its pre-flight again", setup=_SEND_READY + (("--json",) + _SEND_PROPOSAL,)),
+    _write("send-reserved-uncertain-demo", _SEND_PROPOSAL, "demo", 3,
+           "native Go (#473): a reservation without a reference or a status is uncertain: send_already_reserved, "
+           "nothing consumed", setup=_SEND_READY, seed=_SEND_RESERVED_SEED),
+    _write("send-reserved-delivered-demo", _SEND_PROPOSAL, "demo", 3,
+           "native Go (#473): a proposal already sent is refused at the reservation", setup=_SEND_READY,
+           seed=_SEND_DELIVERED_SEED),
 )
