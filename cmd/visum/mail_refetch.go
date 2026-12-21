@@ -2,10 +2,10 @@
 // `cmd_relire_corps` and `cmd_relire_classe_source` of `assistant/services_mail.py`, issues #70,
 // #27 and #478). Both reread at the source, one mail at a time, throttled; dry run by default:
 // nothing is written and no backup is taken. `--apply` backs the database up first, then writes
-// only what a concurrent collection cannot have changed. A connector Go does not open or a
-// capability not yet ported (m365 `lire_corps_mail`) hands the whole line to Python before any
-// read at the source and before any write; a connector of the Go registry without the asked ability
-// is refused or skipped by name, exactly as the reference's `capacite` and `hasattr` checks do.
+// only what a concurrent collection cannot have changed. A connector Go does not open hands the
+// whole line to Python before any read at the source and before any write; a connector of the Go
+// registry without the asked ability is refused or skipped by name, exactly as the reference's
+// `capacite` and `hasattr` checks do.
 
 package main
 
@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
-	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -68,22 +67,99 @@ func refetchSince(native nativeRead, v *leafValues, internal string, wantJSON bo
 }
 
 // mailRefetchBodiesVerb answers `mail refetch-bodies` natively: the pass needs the connector that
-// reads single bodies again (a Microsoft 365 ability). m365 stays with Python; every other
-// connector, Gmail included, lacks the ability and is refused as the reference refuses it.
+// reads single bodies again (a Microsoft 365 ability). Every other connector, Gmail included, lacks
+// the ability and is refused as the reference refuses it.
 func mailRefetchBodiesVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
+	ctx := context.Background()
 	system := activeSystemOf(native.conf)
-	if trial, _, err := native.db.Setting(context.Background(), demoMarkerKey); err == nil && trial == "1" {
+	if trial, _, err := native.db.Setting(ctx, demoMarkerKey); err == nil && trial == "1" {
 		system = demo.Name // a trial database reads at the demo connector only
-	}
-	if system == m365.Name {
-		return handToPython(native, v, stdout, stderr)
 	}
 	if opens, known := registryOpens(native, system); !known || !opens {
 		return handToPython(native, v, stdout, stderr)
 	}
-	reason := native.rt.tr.T("msg.services_mail.refetch_m365_only", core.StringParam("connecteur", system)) //nolint:misspell // message key
-	return failCode(native, internal, "externe", reason, wantJSON, stdout, stderr)                          //nolint:misspell // internal error code
+	conn, err := openNamedConnector(native, system, nil)
+	if err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	reader, ok := conn.(core.ConnectorMailBodyRefetch)
+	if !ok {
+		reason := native.rt.tr.T("msg.services_mail.refetch_m365_only", core.StringParam("connecteur", system)) //nolint:misspell // message key
+		return failCode(native, internal, "externe", reason, wantJSON, stdout, stderr)                          //nolint:misspell // internal error code
+	}
+	limit, code, ok := refetchLimit(native, v, internal, wantJSON, stdout, stderr)
+	if !ok {
+		return code
+	}
+	since, code, ok := refetchSince(native, v, internal, wantJSON, stdout, stderr)
+	if !ok {
+		return code
+	}
+	report, err := runRefetchBodies(ctx, native, reader, system, since, limit, v.flag("appliquer")) //nolint:misspell // internal dest name
+	if err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	return succeed(native, internal, report, nil, wantJSON, stdout, stderr)
+}
+
+// runRefetchBodies rereads the flattened bodies of one connector and answers the report: --apply
+// backs the database up first, then writes batch by batch the bodies whose structure alone differs.
+func runRefetchBodies(ctx context.Context, native nativeRead, reader core.ConnectorMailBodyRefetch,
+	system, since string, limit int, apply bool) (core.Value, error) {
+	lines, err := native.db.MailBodyLines(ctx, system)
+	if err != nil {
+		return core.Value{}, err
+	}
+	chosen := core.SelectRefetchBodies(lines, since, limit)
+	backup := core.NullValue()
+	if apply && len(chosen) > 0 {
+		result, err := native.db.Backup(ctx, "", native.now, core.BackupKeepCount(0))
+		if err != nil {
+			return core.Value{}, err
+		}
+		backup = core.StringValue(result.Path)
+	}
+	var tally core.RefetchTally
+	var writeErr error
+	core.WalkRefetchBodies(chosen,
+		func(ref string) (core.MailBody, error) { return reader.ReadMailBody(ctx, ref) },
+		reader.DecideMailBody, &tally,
+		func(batch []core.RefetchBodyBatch) {
+			if apply && writeErr == nil {
+				writeErr = native.db.RewriteMailBodies(ctx, batch)
+			}
+		}, time.Sleep)
+	if writeErr != nil {
+		return core.Value{}, writeErr
+	}
+	messageKey := "msg.services_mail.refetch_dry_run" //nolint:misspell // message key
+	if apply {
+		messageKey = "msg.services_mail.refetch_applied" //nolint:misspell // message key
+	}
+	message := native.rt.tr.T(messageKey, core.IntParam("n", int64(tally.Rewritten))) //nolint:misspell // param name
+	return refetchBodiesValue(!apply, backup, len(chosen), tally, message), nil
+}
+
+// refetchBodiesValue is the answer data of `mail refetch-bodies`: counts and ids, never message text.
+func refetchBodiesValue(dryRun bool, backup core.Value, selected int, tally core.RefetchTally,
+	message string) core.Value {
+	return objectOf(
+		fld("a_sec", core.BoolValue(dryRun)),                                      //nolint:misspell // internal key, translated at the boundary
+		fld("sauvegarde", backup),                                                 //nolint:misspell // internal key
+		fld("selectionnes", core.IntValue(int64(selected))),                       //nolint:misspell // internal key
+		fld("reecrits", core.IntValue(int64(tally.Rewritten))),                    //nolint:misspell // internal key
+		fld("inchanges", core.IntValue(int64(tally.Unchanged))),                   //nolint:misspell // internal key
+		fld("modifies_a_la_source", core.IntValue(int64(tally.ModifiedAtSource))), //nolint:misspell // internal key
+		fld("introuvables", core.IntValue(int64(tally.Missing))),                  //nolint:misspell // internal key
+		fld("erreurs", core.IntValue(int64(tally.Errors))),
+		fld("ids_modifies_a_la_source", int64ListValue(tally.ModifiedIDs)),                                //nolint:misspell // internal key
+		fld("ids_introuvables", int64ListValue(tally.MissingIDs)),                                         //nolint:misspell // internal key
+		fld("echecs", refetchFailuresValue(tally.Failures)),                                               //nolint:misspell // internal key
+		fld("arret", nullableStopValue(tally.Stop)),                                                       //nolint:misspell // internal key
+		fld("reste", core.IntValue(int64(core.RefetchRemaining(selected, core.RefetchTallySeen(tally))))), //nolint:misspell // internal key
+		fld("message", core.StringValue(message)),                                                         //nolint:misspell // internal key
+	)
 }
 
 // refetchClassKept is one account the native backfill keeps: its configuration and its opened

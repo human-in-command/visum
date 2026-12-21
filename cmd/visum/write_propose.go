@@ -3,8 +3,8 @@
 // without posting anything. For a received message, the burst is looked for, the mode is locked, and the guardrails
 // (unread attachments, a matrix that forbids any reply, an owner reaction) refuse before anything is written; for a
 // first message, the existing one-to-one chat or prepared pseudo channel is resolved, the mode is checked against the
-// matrix, then the content and tone are checked and the proposal is written. `--file` and unreadable chat configs
-// hand over to Python before anything is read or written.
+// matrix, then the content and tone are checked and the proposal is written. `--file` is read under the attachment
+// path rules. An unreadable chat config hands over to Python before anything is read or written.
 
 //nolint:misspell // the internal command and dest names of the registry are French, byte for byte
 package main
@@ -67,9 +67,6 @@ func (r *proposeRun) failStore(err error) int {
 
 // proposeVerb answers `propose`.
 func proposeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
-	if v.has("fichier") {
-		return handToPython(native, v, stdout, stderr)
-	}
 	run := &proposeRun{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr}
 	msgID := v.posInt(0)
 	hasMsg := v.pos(0) != "" && msgID != 0
@@ -93,7 +90,11 @@ func (r *proposeRun) execute(ctx context.Context, messageID int64) int {
 		}
 		return r.failStore(err)
 	}
-	text := core.RegisterNoteText(r.v.text("texte"))
+	raw, err := readMailTextArg(r.v, tr)
+	if err != nil {
+		return r.fail(err)
+	}
+	text := core.RegisterNoteText(raw)
 	if text == nil {
 		return r.failStore(errors.New(tr.T("msg.services_envoi.propose_text_required")))
 	}
@@ -114,7 +115,11 @@ func (r *proposeRun) execute(ctx context.Context, messageID int64) int {
 
 func (r *proposeRun) executePerson(ctx context.Context) int {
 	tr := r.native.rt.tr
-	text := core.RegisterNoteText(r.v.text("texte"))
+	raw, err := readMailTextArg(r.v, tr)
+	if err != nil {
+		return r.fail(err)
+	}
+	text := core.RegisterNoteText(raw)
 	if text == nil {
 		return r.failStore(errors.New(tr.T("msg.services_chat.text_required")))
 	}

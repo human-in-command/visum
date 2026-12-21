@@ -9,6 +9,7 @@
 package core
 
 import (
+	"context"
 	"errors"
 	"sort"
 	"strings"
@@ -32,9 +33,25 @@ const (
 
 // The decisions of the body comparison, the ones of `decision_corps_relu`.
 const (
-	RefetchRewritten = "reecrit"  //nolint:misspell // internal decision token
-	RefetchUnchanged = "inchange" //nolint:misspell // internal decision token
+	RefetchRewritten = "reecrit"             //nolint:misspell // internal decision token
+	RefetchUnchanged = "inchange"            //nolint:misspell // internal decision token
+	RefetchModified  = "modifie_a_la_source" //nolint:misspell // internal decision token
 )
+
+// MailBody is the body of one mail as the source gives it, not yet converted to text.
+type MailBody struct {
+	ContentType string
+	Content     string
+}
+
+// ConnectorMailBodyRefetch reads the body of a mail again, alone, and says what a stored flat body
+// becomes against it (`lire_corps_mail` and `decision_corps_relu`). A read that names a mail that
+// no longer exists answers a ConnectorError marked StaleReference (`id_perime`).
+type ConnectorMailBodyRefetch interface {
+	ReadMailBody(ctx context.Context, messageRef string) (MailBody, error)
+	// DecideMailBody gives a Refetch* token, and the text to store when it is RefetchRewritten.
+	DecideMailBody(stored string, body MailBody) (string, string)
+}
 
 // RefetchBodyLine is one stored mail a body refetch may visit.
 type RefetchBodyLine struct {
@@ -150,9 +167,9 @@ type RefetchClassBatch struct {
 // the stored and the reread text and answers a decision token with the text to store, write receives
 // each finished batch, sleep paces the reads. The tally fills as the pass goes; it is also the
 // return value, for the caller's summary.
-func WalkRefetchBodies(chosen []RefetchBodyLine,
-	read func(ref string) (string, error),
-	decide func(stored, body string) (string, string),
+func WalkRefetchBodies[B any](chosen []RefetchBodyLine,
+	read func(ref string) (B, error),
+	decide func(stored string, body B) (string, string),
 	tally *RefetchTally,
 	write func(batch []RefetchBodyBatch),
 	sleep func(time.Duration)) {
@@ -194,8 +211,9 @@ func WalkRefetchBodies(chosen []RefetchBodyLine,
 // readWithRetry is the inner reading loop of one row: the pause between two reads, the one retry a
 // 429 earns, and the classification of a failure (a stale id counts as missing, anything else as an
 // error; five errors in a row stop the pass). False says the row was not read.
-func readWithRetry(line RefetchBodyLine, read func(string) (string, error), tally *RefetchTally,
-	retried429 *bool, failuresInRow, reads *int, sleep func(time.Duration)) (string, bool) {
+func readWithRetry[B any](line RefetchBodyLine, read func(string) (B, error), tally *RefetchTally,
+	retried429 *bool, failuresInRow, reads *int, sleep func(time.Duration)) (B, bool) {
+	var none B
 	for {
 		if *reads > 0 {
 			sleep(RefetchPause)
@@ -228,7 +246,7 @@ func readWithRetry(line RefetchBodyLine, read func(string) (string, error), tall
 				tally.Stop = RefetchStopErrors
 			}
 		}
-		return "", false
+		return none, false
 	}
 }
 

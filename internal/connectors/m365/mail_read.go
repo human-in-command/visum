@@ -1,5 +1,5 @@
-// The reads of one mail on demand (ported from `lire_mail`, `lister_pieces`, `lire_classe_source`, `lire_conversation` and
-// `retrouver_mail` of `assistant/connecteurs/m365/connecteur.py`).
+// The reads of one mail on demand (ported from `lire_mail`, `lire_corps_mail`, `lister_pieces`, `lire_classe_source`,
+// `lire_conversation` and `retrouver_mail` of `assistant/connecteurs/m365/connecteur.py`).
 
 package m365
 
@@ -27,6 +27,8 @@ var (
 	_ core.ConnectorConversations = (*Connector)(nil)
 	_ core.ConnectorMailFinder    = (*Connector)(nil)
 	_ core.ConnectorSourceClass   = (*Connector)(nil)
+
+	_ core.ConnectorMailBodyRefetch = (*Connector)(nil)
 )
 
 // ReadMail reads one mail whole. Nothing is decided from it: its sender tells alone whether it is the owner.
@@ -55,6 +57,20 @@ func (c *Connector) ReadSourceClass(ctx context.Context, messageRef string) (str
 		return "", err
 	}
 	return sourceClass(mail.Class), nil
+}
+
+// ReadMailBody reads again the body of a mail, and nothing else of it: no attachment is listed or read.
+func (c *Connector) ReadMailBody(ctx context.Context, messageRef string) (core.MailBody, error) {
+	mail, err := c.readMail(ctx, messageRef, "id,body")
+	if err != nil {
+		return core.MailBody{}, err
+	}
+	return core.MailBody{ContentType: mail.Body.ContentType, Content: mail.Body.Content}, nil
+}
+
+// DecideMailBody is `decision_corps_relu`.
+func (c *Connector) DecideMailBody(stored string, body core.MailBody) (string, string) {
+	return decideMailBody(stored, graphBody{ContentType: body.ContentType, Content: body.Content})
 }
 
 func (c *Connector) readMail(ctx context.Context, messageRef, fields string) (graphMail, error) {
