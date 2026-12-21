@@ -35,6 +35,9 @@ func (r *sendRun) postReport(ctx context.Context, c *sendCheck, sendID int64, re
 	if answered == "" {
 		answered = cmdRowString(r.target.Message, "objet")
 	}
+	if r.first != nil {
+		answered = tr.T("msg.services_chat.first_message_no_origin")
+	}
 	text := core.ComposeSendReport(core.SendReportText{SendID: sendID, MandateID: mandateID,
 		MandateTitle: c.facts.MandateTitle, Channel: r.channelName(), Recipients: c.facts.RecipientNames,
 		Answered: answered, Sent: c.markedText, At: r.native.now, Location: r.native.rt.loc}, tr)

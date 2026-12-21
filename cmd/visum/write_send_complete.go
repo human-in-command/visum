@@ -1,5 +1,5 @@
 // The completion of a native `send` whose write went out (ported from the end of `cmd_envoyer` in
-// `assistant/services_envoi.py`): the line of the write journal, then one transaction that records the send, then the
+// `assistant/services_envoi.py`, and of `envoyer` in `assistant/services_chat.py` for a first message): the line of the write journal, then one transaction that records the send, then the
 // answer: the report owed to the owner, the follow-up a commitment asks, the reminder of the qualifications still owed
 // and the memory prompts, which never fail the send. The report of an automatic send is planned before the
 // reservation, and posted after the send is recorded (write_send_report.go).
@@ -35,8 +35,12 @@ func (r *sendRun) planReport(ctx context.Context, c *sendCheck) (sendReportPlan,
 	if !found {
 		phase = core.PhaseAdoption
 	}
-	report, post := core.PlanSendReport(true, phase, c.facts.MandateSupervision,
-		cmdRowString(r.target.Channel, "type"), r.v.flag("sans_pont"), r.native.rt.tr)
+	channelType := cmdRowString(r.target.Channel, "type")
+	if r.first != nil {
+		channelType = "" // `envoyer` reports a first message whatever its conversation
+	}
+	report, post := core.PlanSendReport(true, phase, c.facts.MandateSupervision, channelType, r.v.flag("sans_pont"),
+		r.native.rt.tr)
 	plan := sendReportPlan{report: report, post: post}
 	if !post {
 		return plan, false, nil
@@ -62,7 +66,7 @@ func (r *sendRun) complete(ctx context.Context, c *sendCheck, d *sendDelivery, r
 	if minutes, ok := r.native.conf.Int("collecte", "conversation_minutes"); ok {
 		hot = minutes
 	}
-	messageID := cmdMustInt(r.target.Message, "id")
+	messageID := intField(r.target.Message, "id")
 	done, err := r.native.db.CompleteSend(ctx, store.SendCompletion{SendID: d.reserved.SendID,
 		ProposalID: d.reserved.ProposalID, MessageID: messageID, ChannelID: cmdMustInt(r.target.Channel, "id"),
 		System: cmdRowString(r.target.Channel, "systeme"), MessageRef: receipt.MessageRef, Status: receipt.Status,
@@ -83,7 +87,16 @@ func (r *sendRun) complete(ctx context.Context, c *sendCheck, d *sendDelivery, r
 	if err != nil {
 		return r.failUsage(err.Error())
 	}
-	answer := core.SendDone{SendID: d.reserved.SendID, ProposalID: d.reserved.ProposalID, MessageID: messageID,
+	if r.first != nil {
+		first := core.FirstSendDone{SendID: d.reserved.SendID, ProposalID: d.reserved.ProposalID,
+			ChannelID: cmdMustInt(r.target.Channel, "id"), MessageRef: receipt.MessageRef, Status: receipt.Status,
+			Approval: d.approval, Journal: journal, Report: plan.report, HTML: c.html, Commitment: commitment,
+			ImagesCheck: r.imagesCheck(c, receipt), Deferred: done.Deferred,
+			MemoryPrompts: r.memoryPrompts(ctx, c, nil, done.Deferred)}
+		return succeed(r.native, r.internal, core.FirstSendDoneValue(r.firstSummaryOf(c), first, tr), r.warnings,
+			r.wantJSON, r.stdout, r.stderr)
+	}
+	answer := core.SendDone{SendID: d.reserved.SendID, ProposalID: d.reserved.ProposalID, MessageID: *messageID,
 		MessageRef: receipt.MessageRef, Status: receipt.Status, Approval: d.approval, Journal: journal, Report: plan.report,
 		HTML: c.html, Commitment: commitment, ClosedIDs: done.ClosedIDs, Deferred: done.Deferred}
 	answer.ImagesCheck = r.imagesCheck(c, receipt)
@@ -94,10 +107,10 @@ func (r *sendRun) complete(ctx context.Context, c *sendCheck, d *sendDelivery, r
 
 // memoryPrompts is the trailing block of the send (`pour_envoi`), nil when nothing is prompted. A failure is a
 // warning: it never fails a send that went out (`_essayer`).
-func (r *sendRun) memoryPrompts(ctx context.Context, c *sendCheck, messageID int64,
+func (r *sendRun) memoryPrompts(ctx context.Context, c *sendCheck, messageID *int64,
 	deferred *core.OwedQualifications) *core.OrderedObject {
 	tr := r.native.rt.tr
-	in := store.MemoryPromptsSend{ChannelType: cmdRowString(r.target.Channel, "type"), MessageID: &messageID,
+	in := store.MemoryPromptsSend{ChannelType: cmdRowString(r.target.Channel, "type"), MessageID: messageID,
 		Preflight: true, PreflightCreatedAt: r.declared.CreatedAt, PreflightTopicID: r.declared.TopicID,
 		RecipientIDs: interlocutorIDs(c), ExcludeUnqualified: deferred != nil && len(deferred.Contacts) > 0,
 		Now: nowISO(r.native)}

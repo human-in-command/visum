@@ -21,12 +21,13 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// SendReservation is one send to reserve. ProposalID is nil for a send by message: a proposal is then created, judged
-// automatic for CoveredBy (the reason, already in the owner's words). Text is the text the pre-flight sealed, MarkedText
-// the one that leaves. PreflightID is 0 when no pre-flight is consumed.
+// SendReservation is one send to reserve. ProposalID is nil for a send by message or a first message: a proposal is
+// then created, judged automatic for CoveredBy (the reason, already in the owner's words). MessageID is nil for a first
+// message, which answers none. Text is the text the pre-flight sealed, MarkedText the one that leaves. PreflightID is 0
+// when no pre-flight is consumed.
 type SendReservation struct {
 	ProposalID  *int64
-	MessageID   int64
+	MessageID   *int64
 	ChannelID   int64
 	AccountID   *int64
 	SpaceID     *int64
@@ -80,27 +81,39 @@ func (d *DB) ReserveSend(ctx context.Context, in SendReservation) (SendReserved,
 }
 
 // createSendProposal refuses a message already sent or reserved, then records the proposal a send by message answers.
+// A first message answers no message: its proposal is recorded without that check, as `envoyer` of
+// `assistant/services_chat.py` does.
 func (d *DB) createSendProposal(ctx context.Context, c *sql.Conn, in SendReservation) (int64, error) {
-	existing, err := oneRow(ctx, c, "SELECT * FROM envoi WHERE message_id=? AND simule=0 AND type='message' "+
-		"ORDER BY id DESC LIMIT 1", in.MessageID)
-	if err != nil {
-		return 0, err
-	}
-	if existing != nil {
-		return 0, core.ReservationRefusal(reservedSend(existing), in.Translator)
-	}
-	current, err := oneRow(ctx, c, "SELECT statut FROM message WHERE id=?", in.MessageID)
-	if err != nil {
-		return 0, err
-	}
-	if current != nil && rowString(current, "statut") == "envoye" {
-		return 0, core.MessageAlreadySentAtReservation(in.Translator)
+	if in.MessageID != nil {
+		if err := refuseAnsweredMessage(ctx, c, *in.MessageID, in.Translator); err != nil {
+			return 0, err
+		}
 	}
 	return d.insertOnConn(ctx, c, "proposition", "", 0, false,
-		Field{"message_id", in.MessageID}, Field{"canal_id", in.ChannelID}, Field{"destinataires", in.Recipients},
-		Field{"texte", in.Text}, Field{"regle_mode_id", nullInt64Ptr(in.Mode.RuleID)},
+		Field{"message_id", nullInt64Ptr(in.MessageID)}, Field{"canal_id", in.ChannelID},
+		Field{"destinataires", in.Recipients}, Field{"texte", in.Text}, Field{"regle_mode_id", nullInt64Ptr(in.Mode.RuleID)},
 		Field{"envoi_calcule", in.Mode.Send}, Field{"marque_calculee", in.Mode.Mark}, Field{"jugement_auto", "oui"},
 		Field{"jugement_raison", in.CoveredBy}, Field{"action", "propose"}, Field{"etat", "ouverte"})
+}
+
+// refuseAnsweredMessage refuses a message that already has a real send, or that is already marked sent.
+func refuseAnsweredMessage(ctx context.Context, c *sql.Conn, messageID int64, tr *core.Translator) error {
+	existing, err := oneRow(ctx, c, "SELECT * FROM envoi WHERE message_id=? AND simule=0 AND type='message' "+
+		"ORDER BY id DESC LIMIT 1", messageID)
+	if err != nil {
+		return err
+	}
+	if existing != nil {
+		return core.ReservationRefusal(reservedSend(existing), tr)
+	}
+	current, err := oneRow(ctx, c, "SELECT statut FROM message WHERE id=?", messageID)
+	if err != nil {
+		return err
+	}
+	if current != nil && rowString(current, "statut") == "envoye" {
+		return core.MessageAlreadySentAtReservation(tr)
+	}
+	return nil
 }
 
 // refuseReservedProposal refuses a proposal that already has a real send, delivered or not.
@@ -127,7 +140,7 @@ func (d *DB) insertSendReservation(ctx context.Context, c *sql.Conn, proposalID 
 		way = "auto"
 	}
 	id, err := d.insertOnConn(ctx, c, "envoi", "", 0, false,
-		Field{"proposition_id", proposalID}, Field{"message_id", in.MessageID}, Field{"canal_id", in.ChannelID},
+		Field{"proposition_id", proposalID}, Field{"message_id", nullInt64Ptr(in.MessageID)}, Field{"canal_id", in.ChannelID},
 		Field{"compte_id", nullInt64Ptr(in.AccountID)}, Field{"espace_id", nullInt64Ptr(in.SpaceID)},
 		Field{"ref_message", nil}, Field{"mode", way}, Field{"marque", in.Mode.Mark},
 		Field{"mandat_id", nullInt64Ptr(in.Mode.MandateID)}, Field{"regle_mode_id", nullInt64Ptr(in.Mode.RuleID)},

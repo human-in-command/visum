@@ -90,9 +90,11 @@ PARTLY_NATIVE_COMMANDS = {
     # a reply is native (#473): its checks, refusals and --dry-run, its reservation, its one write and its completion,
     # on the chat connectors routed by the channel, on Microsoft 365 or a mail connector when it is the active one, and
     # on the trial database (reserved, refused, released), with inline images and a switch of mark backed by an
-    # approval, and the report of an automatic send over the bridge or to the notes chat. Python's: a first message
-    # (--person, or a proposal without a message), any other connector, a dry run whose switch of mark needs a
-    # verified approval, and a report for the notes chat of a connector Go does not write
+    # approval, and the report of an automatic send over the bridge or to the notes chat; a first message (--person, or
+    # a proposal without a message) to a conversation that exists, and the dry run of one not created yet. Python's:
+    # the real send that creates a conversation, the dry run of a messaging connector's new chat, any other
+    # connector, a dry run whose switch of mark needs a verified approval, and a report for the notes chat of a
+    # connector Go does not write
     ("send",),
     ("mail", "create"),
     ("mail", "reply"),

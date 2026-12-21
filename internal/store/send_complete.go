@@ -15,13 +15,14 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// SendCompletion is a send that went out. MessageRef is "" and Status 0 when the connector gave none: both are then
+// SendCompletion is a send that went out. MessageID is nil for a first message: no message is marked sent and no burst
+// is closed, as `envoyer` of `assistant/services_chat.py` does. MessageRef is "" and Status 0 when the connector gave none: both are then
 // stored as NULL. Mark is the mark the send left under, DefaultMark the one of the matrix; MarkApprovalID is the
 // approval behind a switch (nil without). HotMinutes is how long a chat stays hot after a send.
 type SendCompletion struct {
 	SendID         int64
 	ProposalID     int64
-	MessageID      int64
+	MessageID      *int64
 	ChannelID      int64
 	System         string
 	MessageRef     string
@@ -51,9 +52,12 @@ func (d *DB) CompleteSend(ctx context.Context, in SendCompletion) (SendCompleted
 			return err
 		}
 		var err error
-		if out.ClosedIDs, err = d.closeSendBurst(ctx, c, burstOfSend{channelID: in.ChannelID, targetID: in.MessageID,
-			sendID: in.SendID, proposalID: &in.ProposalID, sentAt: in.Now}, in.By, in.Now); err != nil {
-			return err
+		if in.MessageID != nil {
+			if out.ClosedIDs, err = d.closeSendBurst(ctx, c, burstOfSend{channelID: in.ChannelID,
+				targetID: *in.MessageID, sendID: in.SendID, proposalID: &in.ProposalID, sentAt: in.Now}, in.By,
+				in.Now); err != nil {
+				return err
+			}
 		}
 		if in.MessageRef != "" {
 			if _, err := linkOnConn(ctx, c, "envoi", in.SendID, in.System, "message", in.MessageRef, ""); err != nil {
@@ -99,7 +103,10 @@ func (d *DB) completeSendRows(ctx context.Context, c *sql.Conn, in SendCompletio
 		Field{Name: "action", Value: "envoye"}, Field{Name: "etat", Value: "envoyee"}); err != nil {
 		return err
 	}
-	return d.AddStateOnConn(ctx, c, "message_statut", in.MessageID, "envoye", in.By,
+	if in.MessageID == nil {
+		return nil
+	}
+	return d.AddStateOnConn(ctx, c, "message_statut", *in.MessageID, "envoye", in.By,
 		fmt.Sprintf("envoi #%d", in.SendID), 0, in.Now)
 }
 

@@ -84,6 +84,7 @@ type SendFacts struct {
 	AuthorIsOwner      bool
 	UnreadAttachments  int
 	OwnerIDs           []int64
+	UncertainSend      *int64 // a first message only: the send of the conversation whose outcome is unknown
 }
 
 // SendFactsOf locks the mode of the message a send answers and reads every fact its guardrails weigh, in one

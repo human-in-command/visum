@@ -345,21 +345,32 @@ func resolveGroupChatAccount(entries []chatAccountEntry, defSys, requestedAcc st
 
 func resolveGroupChatTargets(ctx context.Context, db *store.DB, people []store.PreflightPersonRow,
 	tr *core.Translator) (core.GroupTargets, []int64, error) {
-	groupInputs := make([]core.PersonIdentities, len(people))
-	pids := make([]int64, len(people))
-	for i, pe := range people {
-		idents, err := db.PersonIdentitiesOf(ctx, pe.ID)
-		if err != nil {
-			return core.GroupTargets{}, nil, err
-		}
-		groupInputs[i] = core.PersonIdentities{PersonID: pe.ID, Name: pe.Name, Identities: idents}
-		pids[i] = pe.ID
+	targets, err := groupTargetsOf(ctx, db, people, tr)
+	if err != nil {
+		return core.GroupTargets{}, nil, err
 	}
-	targets := core.ResolveGroupTargets(groupInputs, tr)
 	if len(targets.Refusals) > 0 {
 		return core.GroupTargets{}, nil, core.NewRefusals(core.NewChatRefusals(targets.Refusals, tr.T("msg.services_chat.rule_group"), tr)...)
 	}
+	pids := make([]int64, len(people))
+	for i, pe := range people {
+		pids[i] = pe.ID
+	}
 	return targets, pids, nil
+}
+
+// groupTargetsOf is who a new group would be opened with (`cibles_groupe`), its refusals kept, not raised.
+func groupTargetsOf(ctx context.Context, db *store.DB, people []store.PreflightPersonRow,
+	tr *core.Translator) (core.GroupTargets, error) {
+	inputs := make([]core.PersonIdentities, len(people))
+	for i, pe := range people {
+		idents, err := db.PersonIdentitiesOf(ctx, pe.ID)
+		if err != nil {
+			return core.GroupTargets{}, err
+		}
+		inputs[i] = core.PersonIdentities{PersonID: pe.ID, Name: pe.Name, Identities: idents}
+	}
+	return core.ResolveGroupTargets(inputs, tr), nil
 }
 
 func planNewGroupChat(ctx context.Context, native nativeRead, entries []chatAccountEntry, defSys, requestedAcc string,
