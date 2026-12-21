@@ -10,6 +10,7 @@ import (
 	"io"
 
 	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/store"
 )
 
 // messageConfirmDecl is the native `message confirm`.
@@ -87,4 +88,62 @@ func messageSenderVerb(native nativeRead, v *leafValues, internal string, wantJS
 		fld("recu_paris", localTextValue(row.ReceivedAt, native.rt.loc)), //nolint:misspell // internal key, translated at the boundary
 	)
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+}
+
+// messageBackfillBurstsDecl is the native `message backfill-bursts [--dry-run] [--apply]`.
+func messageBackfillBurstsDecl() commandDecl {
+	return commandDecl{options: []optDecl{
+		{flag: "--dry-run", dest: "a_sec", kind: optFlag},   //nolint:misspell // internal dest name
+		{flag: "--apply", dest: "appliquer", kind: optFlag}, //nolint:misspell // internal dest name
+	}}
+}
+
+// messageBackfillBurstsVerb answers `message backfill-bursts`: dry run by default, `--apply`
+// writes in one transaction, and `--dry-run --apply` together are refused as a usage error.
+func messageBackfillBurstsVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
+	dryRun, apply := v.flag("a_sec"), v.flag("appliquer") //nolint:misspell // internal dest names
+	if dryRun && apply {
+		return failUsage(native, internal, native.rt.tr.M("msg.services_envoi.dry_run_or_apply"),
+			wantJSON, stdout, stderr)
+	}
+	result, err := native.db.MessageBackfillBursts(context.Background(), apply, v.globals.actor, nowISO(native))
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	return succeed(native, internal, backfillBurstsData(result, apply, native.rt.tr), nil, wantJSON, stdout, stderr)
+}
+
+// backfillBurstsData builds the untranslated response object of `message backfill-bursts` in the
+// exact field order of `services_envoi.cmd_rafale_reprendre`.
+func backfillBurstsData(result store.BackfillBurstsResult, apply bool, tr *core.Translator) core.Value {
+	messages := make([]core.Value, len(result.Plan))
+	for i, item := range result.Plan {
+		messages[i] = burstClosureValue(item)
+	}
+	msgKey := "msg.services_envoi.backfill_bursts_dry_run"
+	if apply {
+		msgKey = "msg.services_envoi.backfill_bursts_applied"
+	}
+	return objectOf(
+		fld("a_sec", core.BoolValue(!apply)), //nolint:misspell // internal key, translated at the boundary
+		fld("total", core.IntValue(int64(len(result.Plan)))),
+		fld("messages", core.ListValue(messages)),
+		fld("messages_clos", int64ListValue(result.ClosedIDs)), //nolint:misspell // internal key, translated at the boundary
+		fld("message", core.StringValue(tr.T(msgKey, core.IntParam("n", int64(len(result.Plan)))))),
+	)
+}
+
+// burstClosureValue renders one `plan_rattrapage_rafales` item with its exact internal keys.
+func burstClosureValue(item core.BurstClosure) core.Value {
+	proposalID := core.NullValue()
+	if item.ProposalID != 0 {
+		proposalID = core.IntValue(item.ProposalID)
+	}
+	return objectOf(
+		fld("message_id", core.IntValue(item.MessageID)),
+		fld("canal_id", core.IntValue(item.ChannelID)), //nolint:misspell // internal key, translated at the boundary
+		fld("envoi_id", core.IntValue(item.SendID)),    //nolint:misspell // internal key, translated at the boundary
+		fld("proposition_id", proposalID),              //nolint:misspell // internal key, translated at the boundary
+		fld("raison", core.StringValue(item.Reason)),   //nolint:misspell // internal key, translated at the boundary
+	)
 }
