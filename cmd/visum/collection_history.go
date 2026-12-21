@@ -1,9 +1,8 @@
 // The native `collection history` command (from `cmd_historique` of `assistant/services_collecte.py`): the
 // read-only backfill of the past of an account. `--status` answers a pure read of the saved cursors; the run
-// itself validates its options the way the reference does, refuses a connector that reads no history by name,
-// and hands the whole line to Python before anything is written when the target account depends on a connector
-// the Go registry does not hold. The report holds counts only, and `--progress` emits one JSON
-// line of counts on stderr.
+// itself validates its options the way the reference does, resolves the target account and connector natively,
+// and refuses a connector that reads no history by name. The report holds counts only, and `--progress` emits
+// one JSON line of counts on stderr.
 package main
 
 import (
@@ -18,6 +17,7 @@ import (
 	"time"
 
 	"github.com/human-in-command/visum/internal/connectors"
+	"github.com/human-in-command/visum/internal/connectors/demo"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -104,41 +104,34 @@ func collectionHistoryStatus(native nativeRead, internal string, wantJSON bool, 
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// collectionHistoryRun resolves the target account, hands the line to Python when its connector is not ported,
-// refuses a connector that reads no history, then runs the backfill.
+// collectionHistoryRun resolves the target account and connector natively, refuses a connector that reads no
+// history, then runs the backfill.
 func collectionHistoryRun(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer, ctx context.Context, o historyOptions) int {
 	tr := native.rt.tr
-	spaces, err := core.ReadSpaces(native.conf)
+	spaces, err := readSpacesOrConfigError(native.conf)
 	if err != nil {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
-	}
-	bySlug := map[string]core.Espace{}
-	for _, space := range spaces.Spaces {
-		bySlug[space.Slug] = space
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	registry, err := newConnectorRegistry(tr, trial == "1")
-	if err != nil {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
-	}
-	// the hand-over is decided before anything is written: a connector the registry does not hold, or several
-	// accounts among which the reference picks its own, answers in Python
 	filter := core.AccountFilter{Space: v.text("espace"), Category: v.text("categorie"), //nolint:misspell // internal dest names
 		Account: v.text("compte"), Tool: v.text("outil"), Connector: v.text("connecteur")} //nolint:misspell // internal dest names
-	accounts := core.FilterAccounts(spaces.Accounts, bySlug, filter, true)
-	ported := map[string]bool{}
-	for _, name := range registry.Names() {
-		ported[name] = true
+	target, err := core.ResolveConnectionTarget(native.conf, filter, tr)
+	if err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
-	if len(accounts) != 1 || !ported[accounts[0].Provider] {
-		return handToPython(native, v, stdout, stderr)
+	provider := target.Provider
+	if trial == "1" && !target.HasFilter {
+		provider = demo.Name
 	}
-	account := accounts[0]
-	conn, err := openConnector(native.db, registry, account.Provider, &account, connectors.Environment{
+	registry, err := newConnectorRegistry(tr, trial == "1")
+	if err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	conn, err := openConnector(native.db, registry, provider, target.Account, connectors.Environment{
 		Config: native.conf, Clock: collectClock{}, Translator: tr, Transport: processTransport()})
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
@@ -157,6 +150,10 @@ func collectionHistoryRun(native nativeRead, v *leafValues, internal string, wan
 			core.StringParam("connecteur", conn.Capabilities().Source)) //nolint:misspell // internal param name shared with Python
 		return writeAppFailure(native, internal, &core.AppError{Code: "externe", Reason: reason}, //nolint:misspell // internal error code, translated at the boundary
 			wantJSON, stdout, stderr)
+	}
+	var account core.Compte
+	if target.Account != nil {
+		account = *target.Account
 	}
 	return collectionHistoryExecute(native, v, internal, wantJSON, stdout, stderr, ctx, o, conn, abilities, spaces, account)
 }

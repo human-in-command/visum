@@ -1,9 +1,8 @@
 // The native `attachment list` and `attachment read` commands (ported from `piece_lister` and `piece_lire` of
 // `assistant/services_etat.py`, issue #469): the attachments of one message are read at the source and recorded as
 // the collection records them, and one file is downloaded into the pieces directory and marked read. Both commands
-// validate the purely local failures first (unknown message or piece, missing remote ids), then hand the whole line
-// to Python before any write when the channel depends on a connector Go does not open or on the
-// team-channel single-message read, which is not ported.
+// validate the purely local failures first (unknown message or piece, missing remote ids), then resolve the channel
+// source and connector natively.
 
 package main
 
@@ -15,14 +14,11 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"time"
 
+	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/connectors/demo"
-	"github.com/human-in-command/visum/internal/connectors/gmail"
-	"github.com/human-in-command/visum/internal/connectors/imap"
-	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/platform"
@@ -205,10 +201,9 @@ func attachmentIDOfText(err error) int64 {
 	return id
 }
 
-// attachmentSource resolves the channel of the message and opens its connector. When Go does not open that connector
-// — or the channel is a team channel, whose single-message read is not ported — the whole line goes to Python,
-// before any write. The local failures were answered above, as the reference answers them before its connector.
-func attachmentSource(ctx context.Context, native nativeRead, v *leafValues, internal string, channelID int64,
+// attachmentSource resolves the channel of the message and opens its connector natively. The local failures were
+// answered above, as the reference answers them before its connector.
+func attachmentSource(ctx context.Context, native nativeRead, _ *leafValues, internal string, channelID int64,
 	wantJSON bool, stdout, stderr io.Writer) (*store.PreflightChannel, core.ConnectorRead, int, bool) {
 	channel, err := native.db.PreflightChannelOf(ctx, channelID)
 	if err != nil {
@@ -218,60 +213,32 @@ func attachmentSource(ctx context.Context, native nativeRead, v *leafValues, int
 		return nil, nil, failCode(native, internal, "message_introuvable", //nolint:misspell // internal error code
 			native.rt.tr.T("msg.services_etat.not_found_in_graph"), wantJSON, stdout, stderr), true //nolint:misspell // internal message key
 	}
-	account, nativeSource, err := resolveAttachmentAccount(ctx, native, channel)
+	choice, err := resolveChannelSource(ctx, native, channel.System, channel.AccountID)
 	if err != nil {
-		return nil, nil, failUsage(native, internal, err.Error(), wantJSON, stdout, stderr), true
+		return nil, nil, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 	}
-	if !nativeSource {
-		return nil, nil, handToPython(native, v, stdout, stderr), true
-	}
-	conn, err := openNamedConnector(native, channel.System, account)
+	conn, err := openTrialConnector(ctx, native, choice.Provider, choice.Account)
 	if err != nil {
-		return nil, nil, failUsage(native, internal, err.Error(), wantJSON, stdout, stderr), true
+		return nil, nil, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 	}
 	return channel, conn, 0, false
 }
 
-// resolveAttachmentAccount says which configured account reads the channel, and whether Go opens its connector (the
-// choice of `resolveMessageSource`: demo on a trial database, the routed chat connectors, IMAP, Gmail, and
-// Microsoft 365).
-func resolveAttachmentAccount(ctx context.Context, native nativeRead, channel *store.PreflightChannel) (*core.Compte, bool, error) {
-	if channel.Type == "canal_equipe" { //nolint:misspell // stored channel type shared with Python
-		return nil, false, nil // the team-channel single-message read stays with Python
+// teamReplyParentRef returns the remote ref of the parent message when reading a reply in a team channel.
+func teamReplyParentRef(ctx context.Context, native nativeRead, channel *store.PreflightChannel,
+	message store.MessageSourceRow) string {
+	if channel.Type != core.ChannelTypeTeam || message.ReplyToID == nil {
+		return ""
 	}
-	spaces, err := core.ReadSpaces(native.conf)
+	parent, err := native.db.MessageForListing(ctx, *message.ReplyToID)
 	if err != nil {
-		return nil, false, nil //nolint:nilerr // a configuration Go cannot read is Python's to report
+		return ""
 	}
-	var slug, provider string
-	if channel.AccountID != nil {
-		var found bool
-		if slug, provider, found, err = native.db.AccountOfID(ctx, *channel.AccountID); err != nil || !found {
-			return nil, false, err
-		}
-	}
-	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
-	if err != nil {
-		return nil, false, err
-	}
-	switch {
-	case trial == "1" && channel.System == demo.Name:
-		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, demo.Name, native.rt.tr)
-		return choice.Account, chooseErr == nil, nil
-	case trial != "1" && (channel.System == imap.Name || channel.System == gmail.Name || channel.System == m365.Name):
-		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider,
-			activeSystemOf(native.conf), native.rt.tr)
-		return choice.Account, chooseErr == nil, nil
-	case trial != "1" && slices.Contains(routedConnectors, channel.System):
-		account := core.AccountFor(spaces.Accounts, channel.System, slug)
-		return account, account != nil, nil
-	default:
-		return nil, false, nil
-	}
+	return parent.MessageRef
 }
 
-// readMessageAtSource is `_message_source`: a mail by its id (with the one stale-id retry), a chat message among the
-// twenty that follow its instant. Nil says the source no longer has the message.
+// readMessageAtSource is `_message_source`: a mail by its id (with the one stale-id retry), a team channel message
+// by its reference, or a chat message among the twenty that follow its instant. Nil says the source no longer has it.
 func readMessageAtSource(ctx context.Context, native nativeRead, conn core.ConnectorRead,
 	channel *store.PreflightChannel, message store.MessageSourceRow) (*core.SourceMessage, error) {
 	if channel.Type == core.ChannelMail {
@@ -290,6 +257,14 @@ func readMessageAtSource(ctx context.Context, native nativeRead, conn core.Conne
 			return nil, err
 		}
 		return &read, nil
+	}
+	if channel.Type == core.ChannelTypeTeam {
+		reader, err := connectors.Ability[core.ConnectorTeamChannelRead](conn, "lire_message_canal_equipe", native.rt.tr) //nolint:misspell // capability key
+		if err != nil {
+			return nil, err
+		}
+		return reader.ReadTeamChannelMessage(ctx, channel.Ref, message.MessageRef,
+			teamReplyParentRef(ctx, native, channel, message))
 	}
 	after, err := instantMinusOneSecond(message.ReceivedAt)
 	if err != nil {
@@ -312,8 +287,14 @@ func readMessageAtSource(ctx context.Context, native nativeRead, conn core.Conne
 func downloadAttachment(ctx context.Context, native nativeRead, conn core.ConnectorRead,
 	channel *store.PreflightChannel, message store.MessageSourceRow, piece store.AttachmentLine) (core.AttachmentContent,
 	store.MessageSourceRow, store.AttachmentLine, error) {
+	if channel.Type == core.ChannelTypeTeam && conn.Capabilities().Source != demo.Name {
+		if _, ok := conn.(core.ConnectorTeamChannelRead); !ok {
+			return core.AttachmentContent{}, message, piece, capabilityMissingError(native.rt.tr,
+				conn.Capabilities().Source, "voie_piece") //nolint:misspell // capability key
+		}
+	}
 	query := core.AttachmentQuery{MessageRef: message.MessageRef, FileID: piece.Ref,
-		ChannelRef: channel.Ref, ChannelType: channel.Type}
+		ChannelRef: channel.Ref, ChannelType: channel.Type, ParentRef: teamReplyParentRef(ctx, native, channel, message)}
 	content, err := conn.ReadAttachment(ctx, query)
 	if err != nil && core.AttachmentReadWay(channel.Type) == core.AttachmentWayMail && core.StaleRetry(err, false) {
 		refreshed, rerr := refreshMovedMail(ctx, native, conn, message)

@@ -1,9 +1,8 @@
 // The native `mail search` and `mail thread` commands (ported from `cmd_chercher` and `cmd_fil` of
 // `assistant/services_mail.py`, issue #478): both read at the source connector, read-only. The
 // purely local failures (unknown message, a thread the base never knew) are answered first, as the
-// reference answers them before its connector; when the routed connector is one Go does not open,
-// the whole line goes to Python before any read at the source, and a connector of the Go registry
-// without the asked ability is refused by name, like the reference's `capacite`.
+// reference answers them before its connector; unknown or trial-locked connectors and missing
+// abilities are refused natively by name.
 
 package main
 
@@ -12,9 +11,7 @@ import (
 	"errors"
 	"io"
 	"math"
-	"slices"
 
-	"github.com/human-in-command/visum/internal/connectors/demo"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -41,20 +38,6 @@ func mailFilterOptions() []optDecl {
 	}
 }
 
-// registryOpens says whether Go opens one connector system. A registry Go cannot build is
-// Python's to report: the caller hands the line over.
-func registryOpens(native nativeRead, system string) (bool, bool) {
-	trial, _, err := native.db.Setting(context.Background(), demoMarkerKey)
-	if err != nil {
-		return false, false
-	}
-	registry, err := newConnectorRegistry(native.rt.tr, trial == "1")
-	if err != nil {
-		return false, false
-	}
-	return slices.Contains(registry.Names(), system), true
-}
-
 // searchMaxOfArg is the --max of `mail search`: the reference's `args.get("max") or 20`, so a
 // missing or zero value reads 20. The int64 is bounds-checked before the int cast.
 func searchMaxOfArg(v *leafValues) int {
@@ -79,10 +62,7 @@ func mailSearchVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
-	if opens, known := registryOpens(native, target.Provider); !known || !opens {
-		return handToPython(native, v, stdout, stderr)
-	}
-	conn, err := openNamedConnector(native, target.Provider, target.Account)
+	conn, err := openTrialConnector(ctx, native, target.Provider, target.Account)
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
@@ -121,26 +101,7 @@ func mailCapabilityFailure(native nativeRead, internal, provider, labelKey strin
 // (`connecteurs.source_du_canal`): the channel's own account, else the default source. An account
 // nothing designates is an error, never a read at someone else's.
 func mailSourceOfChannel(ctx context.Context, native nativeRead, channel *store.PreflightChannel) (core.SourceChoice, error) {
-	spaces, err := core.ReadSpaces(native.conf)
-	if err != nil {
-		return core.SourceChoice{}, err //nolint:nilerr // a configuration Go cannot read is Python's to report
-	}
-	var slug, provider string
-	if channel.AccountID != nil {
-		var found bool
-		if slug, provider, found, err = native.db.AccountOfID(ctx, *channel.AccountID); err != nil || !found {
-			return core.SourceChoice{}, err
-		}
-	}
-	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
-	if err != nil {
-		return core.SourceChoice{}, err
-	}
-	defaultSystem := activeSystemOf(native.conf)
-	if trial == "1" {
-		defaultSystem = demo.Name // a trial database reads at the demo connector only
-	}
-	return core.ChooseSource(spaces.Accounts, channel.System, slug, provider, defaultSystem, native.rt.tr)
+	return resolveChannelSource(ctx, native, channel.System, channel.AccountID)
 }
 
 // mailThreadVerb answers `mail thread` natively: the whole thread of one known mail, read at its
@@ -174,10 +135,7 @@ func mailThreadVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
-	if opens, known := registryOpens(native, choice.Provider); !known || !opens {
-		return handToPython(native, v, stdout, stderr)
-	}
-	conn, err := openNamedConnector(native, choice.Provider, choice.Account)
+	conn, err := openTrialConnector(ctx, native, choice.Provider, choice.Account)
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}

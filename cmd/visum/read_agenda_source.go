@@ -1,9 +1,8 @@
 // The on-demand source reads of the agenda commands (ported from `lire_a_la_demande`,
 // `trouver_evenement`, `_agendas`, `_compte_demande` and the `--read-source` branch of
 // `cmd_lister` of `assistant/services_agenda.py`, issue #485): one event and its day reread
-// read-only at the account of the event, or a whole window reread before the listing. A source
-// of a system the Go registry does not open hands the whole line to Python before
-// any write, as `attachment` does.
+// read-only at the account of the event, or a whole window reread before the listing. Unknown,
+// trial-locked, or non-calendar connectors are refused natively.
 
 package main
 
@@ -11,61 +10,43 @@ import (
 	"context"
 	"errors"
 	"io"
-	"slices"
 	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
-	"github.com/human-in-command/visum/internal/connectors/gmail"
-	"github.com/human-in-command/visum/internal/connectors/imap"
-	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// agendaSource is the system and the account a source read goes through (`source` of the
-// reference, without the team-channel choice): Native false says Go does not open that connector
-// and the whole line goes to Python.
+// agendaSource is the system and the account a source read goes through (`source` of the reference).
 type agendaSource struct {
 	System  string
 	Account *core.Compte
-	Native  bool
 }
 
 // agendaSourceAccountOf resolves the account a source read of `system` goes through, from the
 // stored slug and provider of the account when one is stored.
 func agendaSourceAccountOf(ctx context.Context, native nativeRead, system, slug, provider string,
 ) (agendaSource, error) {
-	spaces, err := core.ReadSpaces(native.conf)
+	spaces, err := readSpacesOrConfigError(native.conf)
 	if err != nil {
-		return agendaSource{System: system, Native: false}, nil //nolint:nilerr // a configuration Go cannot read is Python's to report
-	}
-	if system == "" {
-		system = activeSystemOf(native.conf)
+		return agendaSource{}, err
 	}
 	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
 	if err != nil {
-		return agendaSource{System: system}, err
+		return agendaSource{}, err
 	}
-	switch {
-	case trial == "1" && system == demo.Name:
-		choice, chooseErr := core.ChooseSource(spaces.Accounts, system, slug, provider, demo.Name, native.rt.tr)
-		if chooseErr != nil {
-			return agendaSource{System: system}, chooseErr
-		}
-		return agendaSource{System: system, Account: choice.Account, Native: true}, nil
-	case trial != "1" && (system == imap.Name || system == gmail.Name || system == m365.Name):
-		choice, chooseErr := core.ChooseSource(spaces.Accounts, system, slug, provider,
-			activeSystemOf(native.conf), native.rt.tr)
-		if chooseErr != nil {
-			return agendaSource{System: system}, chooseErr
-		}
-		return agendaSource{System: system, Account: choice.Account, Native: true}, nil
-	case trial != "1" && slices.Contains(routedConnectors, system):
-		account := core.AccountFor(spaces.Accounts, system, slug)
-		return agendaSource{System: system, Account: account, Native: account != nil}, nil
-	default:
-		return agendaSource{System: system, Native: false}, nil
+	defaultSystem := activeSystemOf(native.conf)
+	if trial == "1" {
+		defaultSystem = demo.Name
 	}
+	if system == "" {
+		system = defaultSystem
+	}
+	choice, chooseErr := core.ChooseSource(spaces.Accounts, system, slug, provider, defaultSystem, native.rt.tr)
+	if chooseErr != nil {
+		return agendaSource{}, chooseErr
+	}
+	return agendaSource{System: choice.Provider, Account: choice.Account}, nil
 }
 
 // agendaSourceAccount resolves the account a source read of `ligne` goes through: the system of
@@ -116,23 +97,25 @@ func agendaCalendars(conn core.ConnectorRead, account *core.Compte, native nativ
 // agendaRereadEventAtSource is `lire_a_la_demande` under `trouver_evenement`: the event `ref` AND
 // the events of its day, reread read-only at the account of `ligne` and stored silently. The
 // second answer is the exit code already written when the third says the call was answered.
-func agendaRereadEventAtSource(ctx context.Context, native nativeRead, v *leafValues, internal string,
+func agendaRereadEventAtSource(ctx context.Context, native nativeRead, _ *leafValues, internal string,
 	ref string, ligne *core.AgendaEvent, wantJSON bool, stdout, stderr io.Writer) ([]string, int, bool) {
 	source, err := agendaSourceAccount(ctx, native, ligne)
 	if err != nil {
-		return nil, failUsage(native, internal, err.Error(), wantJSON, stdout, stderr), true
+		return nil, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 	}
-	if !source.Native {
-		return nil, handToPython(native, v, stdout, stderr), true
-	}
-	conn, err := openNamedConnector(native, source.System, source.Account)
+	conn, err := openTrialConnector(ctx, native, source.System, source.Account)
 	if err != nil {
-		return nil, failUsage(native, internal, err.Error(), wantJSON, stdout, stderr), true
+		return nil, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 	}
 	reader, ok := conn.(core.ConnectorCalendarRead)
 	if !ok {
-		return agendaRereadFailure(native, internal, agendaCalendarRefusal(native, conn), ligne,
-			"msg.services_agenda.event_read_failed", wantJSON, stdout, stderr) //nolint:misspell // internal message key
+		refusal := agendaCalendarRefusal(native, conn)
+		if ligne == nil {
+			return nil, writeAppFailure(native, internal, refusal, wantJSON, stdout, stderr), true
+		}
+		warning := native.rt.tr.T("msg.services_agenda.stale_row_used", //nolint:misspell // internal message key and param name
+			core.StringParam("detail", refusal.Error()))
+		return []string{warning}, 0, false
 	}
 	lookup := strings.TrimSpace(ref)
 	if ligne != nil {
@@ -206,17 +189,13 @@ func agendaReadSourceWindow(ctx context.Context, native nativeRead, v *leafValue
 	if done {
 		return nil, code, true
 	}
-	if !source.Native {
-		return nil, handToPython(native, v, stdout, stderr), true
-	}
-	conn, err := openNamedConnector(native, source.System, source.Account)
+	conn, err := openTrialConnector(ctx, native, source.System, source.Account)
 	if err != nil {
-		return nil, failUsage(native, internal, err.Error(), wantJSON, stdout, stderr), true
+		return nil, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 	}
 	reader, ok := conn.(core.ConnectorCalendarRead)
 	if !ok {
-		return nil, agendaExternalFailure(native, internal, agendaCalendarRefusal(native, conn),
-			"msg.services_agenda.calendar_read_failed", wantJSON, stdout, stderr), true //nolint:misspell // internal message key
+		return nil, writeAppFailure(native, internal, agendaCalendarRefusal(native, conn), wantJSON, stdout, stderr), true
 	}
 	events, truncated, err := reader.ReadCalendar(ctx, core.TimeSpan{Start: start, End: end},
 		agendaCalendars(conn, source.Account, native))
@@ -249,44 +228,24 @@ func agendaAccountOfArgs(ctx context.Context, native nativeRead, v *leafValues, 
 		Space: v.text("espace"), Category: v.text("categorie"), //nolint:misspell // internal dest names
 		Account: v.text("compte"), Tool: v.text("outil"), Connector: v.text("connecteur"), //nolint:misspell // internal dest names
 	}
-	demande := strings.TrimSpace(v.text("compte")) //nolint:misspell // internal dest name
-	if demande == "" {
-		demande = strings.TrimSpace(v.text("connecteur")) //nolint:misspell // internal dest name
-	}
-	if demande == "" {
+	if filter.Space == "" && filter.Category == "" && filter.Account == "" && filter.Tool == "" && filter.Connector == "" {
 		source, err := agendaSourceAccountOf(ctx, native, "", "", "")
 		if err != nil {
-			return agendaSource{}, failUsage(native, internal, err.Error(), wantJSON, stdout, stderr), true
+			return agendaSource{}, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 		}
 		return source, 0, false
 	}
-	spaces, err := core.ReadSpaces(native.conf)
+	target, err := core.ResolveConnectionTarget(native.conf, filter, native.rt.tr)
 	if err != nil {
-		return agendaSource{}, failUsage(native, internal, err.Error(), wantJSON, stdout, stderr), true
-	}
-	bySlug := map[string]core.Espace{}
-	for _, space := range spaces.Spaces {
-		bySlug[space.Slug] = space
-	}
-	filtered := core.FilterAccounts(spaces.Accounts, bySlug, filter, false)
-	if len(filtered) > 1 {
-		slugs := make([]string, 0, len(filtered))
-		for _, entry := range filtered {
-			slugs = append(slugs, entry.Slug)
-		}
-		reason := native.rt.tr.T("msg.connecteurs.several_accounts_match", //nolint:misspell // internal message key
-			core.StringParam("accounts", strings.Join(slugs, ", ")))
-		return agendaSource{}, failCode(native, internal, "reference_ambigue", reason, //nolint:misspell // internal error code
-			wantJSON, stdout, stderr), true
+		return agendaSource{}, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 	}
 	slug, provider := "", ""
-	system := demande
-	if len(filtered) == 1 {
-		slug, provider, system = filtered[0].Slug, filtered[0].Provider, filtered[0].Provider
+	if target.Account != nil {
+		slug, provider = target.Account.Slug, target.Account.Provider
 	}
-	source, err := agendaSourceAccountOf(ctx, native, system, slug, provider)
+	source, err := agendaSourceAccountOf(ctx, native, target.Provider, slug, provider)
 	if err != nil {
-		return agendaSource{}, failUsage(native, internal, err.Error(), wantJSON, stdout, stderr), true
+		return agendaSource{}, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 	}
 	return source, 0, false
 }
