@@ -1157,6 +1157,15 @@ _EPIC_3 = (
     *_lot_scenarios(),
     *_PROPOSE_SCENARIOS,
     *_AGENDA_WRITES,
+    # Issue #576: gmail is routed to the Go registry and its loopback PKCE sign-in is native. Everything below stays
+    # offline: no gmail account is configured on the fixtures, so the live flows refuse before any network call
+    # (missing app settings or missing token, exit 7 both sides) and the trial database refuses the connector.
+    _write("connection-gmail-live-no-settings-fresh", ("connection", "--connector", "gmail"), "fresh", 7,
+           "native Go (#576): the gmail PKCE sign-in refuses offline when no app settings are stored"),
+    _write("connection-gmail-trial-demo", ("connection", "--connector", "gmail"), "demo", 2,
+           "native Go (#576): a trial database refuses the gmail connector as a locked registry does"),
+    _write("mail-search-gmail-no-token-fresh", ("mail", "search", "--connector", "gmail", "budget"), "fresh", 7,
+           "native Go (#576): a gmail source read routed to Go refuses offline when no token is stored"),
     # Issue #575: a mail the source no longer holds (the trial connector answers None) is `message_not_found`, exit 5,
     # for the attachment list and the fresh reread alike.
     Scenario("attachment-list-mail-absent-demo", 3, True, ("--json", "attachment", "list", "46"), fixture="demo",

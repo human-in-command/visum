@@ -33,6 +33,16 @@ func (c *Connector) SignIn(ctx context.Context, show func(line string)) (core.Co
 	return c.signInWithPaste(ctx, show, nil)
 }
 
+// SignInWithPaste is SignIn accepting the callback address pasted on a channel (the browser may not
+// sit on the machine of this process); the channel closes when nothing more will be pasted.
+func (c *Connector) SignInWithPaste(
+	ctx context.Context,
+	show func(line string),
+	pasted <-chan string,
+) (core.ConnectorRights, error) {
+	return c.signInWithPaste(ctx, show, pasted)
+}
+
 func (c *Connector) signInWithPaste(
 	ctx context.Context,
 	show func(line string),
