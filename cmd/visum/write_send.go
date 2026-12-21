@@ -3,8 +3,9 @@
 // answer of `--dry-run`. Go answers where it can write: the connectors routed by the channel outside a trial database
 // and the demo connector inside one. A first message (`--person`, or a proposal without an original message), inline
 // images, a switch of mark backed by an approval, a mail with a mark asked, and any other connector are Python's whole.
-// A real send that every guardrail lets through is handed to Python too: Go has written nothing by then but the expiry
-// of the due mandates, which Python redoes.
+// A real send that every guardrail lets through is delivered by write_send_deliver.go in a trial database, and handed
+// to Python on any other connector: Go has written nothing by then but the expiry of the due mandates, which Python
+// redoes.
 
 //nolint:misspell // the internal command and dest names of the registry are French, byte for byte
 package main

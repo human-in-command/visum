@@ -80,8 +80,9 @@ DELEGATED_COMMANDS = {
 # Python. They stay in ``DELEGATED_COMMANDS`` until the last case is native, yet their native cases
 # already have enabled scenarios. Both entries go together.
 PARTLY_NATIVE_COMMANDS = {
-    # the checks, the refusals and --dry-run of a reply on a chat connector or on the trial database are native (#473);
-    # a first message, inline images, a mail with a mark asked, other connectors and the real send are Python's
+    # the checks, the refusals and --dry-run of a reply on a chat connector or on the trial database are native (#473),
+    # and so is the real send of the trial database (reserved, refused, released); a first message, inline images, a
+    # mail with a mark asked, other connectors and the real send of a chat connector are Python's
     ("send",),
     ("mail", "create"),
     ("mail", "reply"),

@@ -177,11 +177,7 @@ func formatOctets(n int64, tr *core.Translator) string {
 
 // writesLogLines reads the write journal lines, empty when the journal is unreadable.
 func writesLogLines() []string {
-	path := os.Getenv("ASSISTANT_ECRITURES_LOG")
-	if path == "" {
-		path = core.WritesLogPath(core.GoSystem(runtime.GOOS), environMap(), platform.HomeDir())
-	}
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(writesLogPath())
 	if err != nil {
 		return []string{}
 	}
