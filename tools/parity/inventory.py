@@ -70,6 +70,9 @@ DELEGATED_COMMANDS = {
     ("mail", "forward"),
     # proposal: drop is a write
     ("proposal", "drop"),
+    # react: the guards and --dry-run are native Go on the trial database (#474 PR 1); the write itself, and every
+    # source Go cannot answer for, stay with Python
+    ("react",),
     # send: in part, see PARTLY_NATIVE_COMMANDS
     ("send",),
     # style: all verbs are native Go (#401, #445, #446)
@@ -86,6 +89,7 @@ PARTLY_NATIVE_COMMANDS = {
     ("agenda", "meeting"),
     ("agenda", "modify"),
     ("agenda", "reply"),
+    ("react",),  # native Go guards and dry-run on trial (#474 PR 1); the real write is still Python's
     # the checks, the refusals and --dry-run of a reply on a chat connector or on the trial database are native (#473);
     # a first message, inline images, a mail with a mark asked, other connectors and the real send are Python's
     ("send",),

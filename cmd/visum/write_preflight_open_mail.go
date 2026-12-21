@@ -1,8 +1,8 @@
 // Mail-operation opening for `preflight open --action mail --mail-operation …` (ported from
 // `services_mail.preparer_ouverture`, `_message_mail`, `_connecteur_pour`, `adresses_de_titulaire`,
 // `resoudre_listes`, `resoudre_bcc`, and `pieces_origine` of `assistant/services_mail.py`).
-// Routing and message/channel checks run read-only first so any non-native mail connector (such as m365)
-// delegates cleanly to Python before anything is written to SQLite.
+// Routing and message/channel checks run read-only first so any non-native mail connector delegates cleanly
+// to Python before anything is written to SQLite.
 package main
 
 import (
@@ -16,6 +16,7 @@ import (
 	"github.com/human-in-command/visum/internal/connectors/demo"
 	"github.com/human-in-command/visum/internal/connectors/gmail"
 	"github.com/human-in-command/visum/internal/connectors/imap"
+	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -93,7 +94,7 @@ func planMailOpenForChannel(ctx context.Context, native nativeRead, mailOp strin
 	case isTrial && channel.System == demo.Name:
 		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, demo.Name, native.rt.tr)
 		plan.native, plan.accountCfg = chooseErr == nil, choice.Account
-	case !isTrial && (channel.System == imap.Name || channel.System == gmail.Name):
+	case !isTrial && (channel.System == imap.Name || channel.System == gmail.Name || channel.System == m365.Name):
 		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, activeSystemOf(native.conf), native.rt.tr)
 		plan.native, plan.accountCfg = chooseErr == nil, choice.Account
 	}
@@ -156,7 +157,7 @@ func planMailOpenForCreate(native nativeRead, v *leafValues, mailOp string, isTr
 			prov = defaultChatSystem(native.conf)
 		}
 	}
-	nativeOK := (isTrial && prov == demo.Name) || (!isTrial && (prov == imap.Name || prov == gmail.Name))
+	nativeOK := (isTrial && prov == demo.Name) || (!isTrial && (prov == imap.Name || prov == gmail.Name || prov == m365.Name))
 	return mailOpenPlan{operation: mailOp, provider: prov, accountCfg: accCfg, spaces: spaces, native: nativeOK}, nil
 }
 
@@ -387,7 +388,7 @@ func readForwardOriginalAttachments(ctx context.Context, native nativeRead, conn
 	if err != nil {
 		var ext *core.ConnectorError
 		if errors.As(err, &ext) && ext.StaleReference {
-			detail := staleIDDetailFor(provider)
+			detail := staleIDDetailFor(provider, tr)
 			return nil, msg, tr.T("msg.services_mail.stale_id_check", core.StringParam("detail", detail))
 		}
 		detail := "Exception"
@@ -430,8 +431,13 @@ func tryRefreshMovedMail(ctx context.Context, native nativeRead, conn core.Conne
 	return native.db.MoveMailRef(ctx, msg.ID, fresh, nowISO(native), tr)
 }
 
-func staleIDDetailFor(provider string) string {
+func staleIDDetailFor(provider string, tr *core.Translator) string {
 	switch provider {
+	case m365.Name:
+		if tr != nil {
+			return tr.T("msg.m365_analyse.graph_id_stale")
+		}
+		return "mail not found under this Graph id: it has probably moved to another folder; the next collection will update the id"
 	case imap.Name:
 		return "mail not found under this IMAP UID (deleted or moved?)"
 	default:

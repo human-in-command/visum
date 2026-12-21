@@ -12,6 +12,7 @@ import (
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
 	"github.com/human-in-command/visum/internal/connectors/gmail"
+	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -175,13 +176,14 @@ func lookupAgendaEventReadOnly(ctx context.Context, native nativeRead, v *leafVa
 		return err
 	}
 	// Connectors in Go's registry without calendar event reads (demo, imap, whatsapp, gmessages, smsgateway) are
-	// refused below. Gmail reads events on demand, but this pre-flight path does not reread natively yet: it delegates
-	// whole-line to Python, like m365 outside Go's registry.
+	// refused below. Gmail and Microsoft 365 read events on demand, but this pre-flight path does not reread
+	// natively yet: both delegate whole-line to Python.
 	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
 	if err != nil {
 		return err
 	}
-	if trial != "1" && prov != demo.Name && (prov == gmail.Name || !slices.Contains(routedConnectors, prov)) {
+	if trial != "1" && prov != demo.Name &&
+		(prov == gmail.Name || prov == m365.Name || !slices.Contains(routedConnectors, prov)) {
 		plan.needsDelegate = true
 		return nil
 	}

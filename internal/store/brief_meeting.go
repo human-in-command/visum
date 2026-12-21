@@ -104,32 +104,9 @@ func briefAuthorLabel(row map[string]any, tr *core.Translator) string {
 	return author
 }
 
-// briefMessageLineOf renders one message for the brief (`_message` without the readable-body cut:
-// the stored text, banner and secrets removed, then the first words — more for the owner's own).
-func briefMessageLineOf(row map[string]any, loc *time.Location, tr *core.Translator) BriefMessageLine {
-	author := briefAuthorLabel(row, tr)
-	text := rowString(row, "corps_texte")
-	if stripped := core.StripBanner(text); stripped != "" {
-		text = stripped
-	}
-	if text == "" {
-		text = rowString(row, "objet")
-	}
-	text = core.MaskSecrets(core.ReadableSearchText(text))
-	fromOwner := mustInt(row, "de_titulaire") != 0
-	sender := rowString(row, "emetteur")
-	if sender == "titulaire" || sender == "assistant" || sender == "assistant_presume" { //nolint:misspell // stored sender values, shared with Python
-		fromOwner = true
-	}
-	words := core.ViewWords
-	if fromOwner {
-		words = core.ViewOwnerWords
-	}
-	at := ""
-	if parsed, err := core.ParseUTC(rowString(row, "recu_le")); err == nil {
-		at = core.LocalISO(parsed, loc)
-	}
-	return BriefMessageLine{ID: mustInt(row, "id"), Author: author, AtLocal: at, Excerpt: core.FirstWords(text, words)}
+// briefMessageLineOf renders one message for the brief (`_message`) with the default word cap.
+func briefMessageLineOf(ctx context.Context, c *sql.Conn, row map[string]any, channelType string, loc *time.Location, tr *core.Translator) (BriefMessageLine, error) {
+	return briefMessageLine(ctx, c, row, channelType, 0, nil, loc, tr)
 }
 
 func briefExchangesOf(ctx context.Context, c *sql.Conn, personID int64, nature string, spaceID *int64, closePerson bool, sinceISO string, seen map[int64]bool, loc *time.Location, tr *core.Translator) ([]BriefMessageLine, error) {
@@ -160,7 +137,11 @@ func briefExchangesOf(ctx context.Context, c *sql.Conn, personID int64, nature s
 		if row == nil {
 			continue
 		}
-		out = append(out, briefMessageLineOf(row, loc, tr))
+		line, err := briefMessageLineOf(ctx, c, row, "", loc, tr)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, line)
 	}
 	return out, nil
 }
@@ -229,7 +210,7 @@ func briefMeetingPeople(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, a
 	}
 	var more *string
 	if leftPeople > 0 {
-		more = briefMore(leftPeople)
+		more = briefMore(tr, leftPeople)
 	}
 	return people, more, nil
 }
@@ -295,7 +276,7 @@ func (d *DB) BriefMeeting(ctx context.Context, ref string, nowISO string, loc *t
 			result.Attendees = append(result.Attendees, line)
 		}
 		if leftAttendees > 0 {
-			result.MoreAttendees = briefMore(leftAttendees)
+			result.MoreAttendees = briefMore(tr, leftAttendees)
 		}
 		spaceRow, err := oneRow(ctx, c, "SELECT COUNT(*) AS n FROM espace WHERE actif=1")
 		if err != nil {
@@ -331,7 +312,7 @@ func (d *DB) BriefMeeting(ctx context.Context, ref string, nowISO string, loc *t
 		if ev.SpaceID != nil {
 			targetSet.Space = []int64{*ev.SpaceID}
 		}
-		rules, moreRules, err := briefRulesFor(ctx, c, "meeting", targetSet, nowISO, loc)
+		rules, moreRules, err := briefRulesFor(ctx, c, "meeting", targetSet, nowISO, loc, tr)
 		if err != nil {
 			return err
 		}
@@ -382,8 +363,13 @@ func briefOpenWithThem(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, at
 }
 
 // --- shared brief helpers (both views cut and count the same way) ---
-func briefMore(n int) *string {
-	text := fmt.Sprintf("and %d more", n)
+func briefMore(tr *core.Translator, n int) *string {
+	var text string
+	if tr != nil {
+		text = tr.M("msg.services_vues.more", core.IntParam("n", int64(n)))
+	} else {
+		text = fmt.Sprintf("and %d more", n)
+	}
 	return &text
 }
 
@@ -397,7 +383,7 @@ func briefShortLocal(local string) string {
 
 // briefRulesFor loads the rules and picks those a moment shows (`_regles`): at most ViewRulesShown,
 // the rest counted.
-func briefRulesFor(ctx context.Context, c *sql.Conn, moment string, targetSet core.RuleTargetSet, nowISO string, loc *time.Location) ([]BriefRuleLine, *string, error) {
+func briefRulesFor(ctx context.Context, c *sql.Conn, moment string, targetSet core.RuleTargetSet, nowISO string, loc *time.Location, tr *core.Translator) ([]BriefRuleLine, *string, error) {
 	loaded, err := loadRulesOnConn(ctx, c)
 	if err != nil {
 		return nil, nil, err
@@ -420,16 +406,16 @@ func briefRulesFor(ctx context.Context, c *sql.Conn, moment string, targetSet co
 	}
 	var more *string
 	if left > 0 {
-		more = briefMore(left)
+		more = briefMore(tr, left)
 	}
 	return out, more, nil
 }
 
-func briefListCut[T any](items []T, maximum int) ([]T, *string) {
+func briefListCut[T any](items []T, maximum int, tr *core.Translator) ([]T, *string) {
 	cut, left := core.CutList(items, maximum)
 	var more *string
 	if left > 0 {
-		more = briefMore(left)
+		more = briefMore(tr, left)
 	}
 	return cut, more
 }
@@ -542,14 +528,21 @@ func briefPointLineOf(ctx context.Context, c *sql.Conn, entry ToHandleConversati
 		return line, err
 	}
 	if row != nil {
-		line.LastMessage = briefMessageLineOf(row, loc, tr)
+		msgLine, err := briefMessageLineOf(ctx, c, row, entry.ChannelType, loc, tr)
+		if err != nil {
+			return line, err
+		}
+		line.LastMessage = msgLine
 	}
 	ownerRow, err := oneRow(ctx, c, "SELECT * FROM message WHERE canal_id=? AND (de_titulaire=1 OR emetteur IN ('titulaire','assistant','assistant_presume')) ORDER BY recu_le DESC, id DESC LIMIT 1", *entry.Conversation) //nolint:misspell // stored sender values, shared with Python
 	if err != nil {
 		return line, err
 	}
 	if ownerRow != nil {
-		word := briefMessageLineOf(ownerRow, loc, tr)
+		word, err := briefMessageLineOf(ctx, c, ownerRow, entry.ChannelType, loc, tr)
+		if err != nil {
+			return line, err
+		}
 		line.OwnerLastWord = &word
 	}
 	propRow, err := oneRow(ctx, c, "SELECT id FROM proposition WHERE canal_id=? AND etat='ouverte' AND action='propose' ORDER BY id DESC LIMIT 1", *entry.Conversation)

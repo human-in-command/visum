@@ -105,6 +105,13 @@ type ConnectorSendMode interface {
 	DraftOnly(ctx context.Context) (bool, error)
 }
 
+// ConnectorSignIn opens an interactive sign-in flow for the owner, writing instructions for the
+// owner to show and returning the stored connection rights once complete. No secret or device code
+// is ever emitted.
+type ConnectorSignIn interface {
+	SignIn(ctx context.Context, show func(line string)) (ConnectorRights, error)
+}
+
 // ConnectorConversations reads a whole mail thread.
 type ConnectorConversations interface {
 	ReadConversation(ctx context.Context, query ChatQuery) ([]SourceMessage, error)

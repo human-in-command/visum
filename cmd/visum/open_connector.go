@@ -12,6 +12,7 @@ import (
 	"github.com/human-in-command/visum/internal/connectors/gmail"
 	"github.com/human-in-command/visum/internal/connectors/gmessages"
 	"github.com/human-in-command/visum/internal/connectors/imap"
+	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/connectors/smsgateway"
 	"github.com/human-in-command/visum/internal/connectors/whatsapp"
 	"github.com/human-in-command/visum/internal/core"
@@ -19,13 +20,12 @@ import (
 )
 
 // newConnectorRegistry registers every adapter ported to Go. A connector missing from it is handed to Python by its
-// caller, never opened here: `Registry.Names` tells which ones are ported. m365 is absent on purpose, its reads are not
-// all ported yet. A trial database (`trial`) locks the registry on the demo connector: it never reaches a real account,
-// and no caller can forget it.
+// caller, never opened here: `Registry.Names` tells which ones are ported. A trial database (`trial`) locks the
+// registry on the demo connector: it never reaches a real account, and no caller can forget it.
 func newConnectorRegistry(tr *core.Translator, trial bool) (*connectors.Registry, error) {
 	registry := connectors.NewRegistry()
 	for _, register := range []func(*connectors.Registry, *core.Translator) error{
-		demo.Register, gmail.Register, gmessages.Register, imap.Register, smsgateway.Register, whatsapp.Register,
+		demo.Register, gmail.Register, gmessages.Register, imap.Register, m365.Register, smsgateway.Register, whatsapp.Register,
 	} {
 		if err := register(registry, tr); err != nil {
 			return nil, err

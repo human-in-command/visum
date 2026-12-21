@@ -2,10 +2,10 @@
 // `cmd_relire_corps` and `cmd_relire_classe_source` of `assistant/services_mail.py`, issues #70,
 // #27 and #478). Both reread at the source, one mail at a time, throttled; dry run by default:
 // nothing is written and no backup is taken. `--apply` backs the database up first, then writes
-// only what a concurrent collection cannot have changed. A connector Go does not open (m365)
-// hands the whole line to Python before any read at the source and before any write; a
-// connector of the Go registry without the asked ability is refused or skipped by name, exactly
-// as the reference's `capacite` and `hasattr` checks do.
+// only what a concurrent collection cannot have changed. A connector Go does not open or a
+// capability not yet ported (m365 `lire_corps_mail`) hands the whole line to Python before any
+// read at the source and before any write; a connector of the Go registry without the asked ability
+// is refused or skipped by name, exactly as the reference's `capacite` and `hasattr` checks do.
 
 package main
 
@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
+	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -74,6 +75,9 @@ func mailRefetchBodiesVerb(native nativeRead, v *leafValues, internal string, wa
 	system := activeSystemOf(native.conf)
 	if trial, _, err := native.db.Setting(context.Background(), demoMarkerKey); err == nil && trial == "1" {
 		system = demo.Name // a trial database reads at the demo connector only
+	}
+	if system == m365.Name {
+		return handToPython(native, v, stdout, stderr)
 	}
 	if opens, known := registryOpens(native, system); !known || !opens {
 		return handToPython(native, v, stdout, stderr)

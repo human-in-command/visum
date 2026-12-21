@@ -17,6 +17,7 @@ import (
 	"github.com/human-in-command/visum/internal/connectors/gmail"
 	"github.com/human-in-command/visum/internal/connectors/gmessages"
 	"github.com/human-in-command/visum/internal/connectors/imap"
+	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/connectors/smsgateway"
 	"github.com/human-in-command/visum/internal/connectors/whatsapp"
 	"github.com/human-in-command/visum/internal/core"
@@ -24,9 +25,10 @@ import (
 )
 
 // routedConnectors are the connectors that read and write through the account of the channel and that Go answers for.
-// Gmail answers for mail conversations and Google Calendar, never for chat streams; the connectors that send plain
-// text only are named by plainTextConnectors.
-var routedConnectors = []string{gmail.Name, gmessages.Name, smsgateway.Name, whatsapp.Name}
+// Gmail answers for mail conversations and Google Calendar, never for chat streams; Microsoft 365 answers for chats,
+// mail conversations, and Outlook Calendar (team channels stay delegated via ConfirmsNatively); the connectors that
+// send plain text only are named by plainTextConnectors.
+var routedConnectors = []string{gmail.Name, gmessages.Name, m365.Name, smsgateway.Name, whatsapp.Name}
 
 // messageSource is the channel of a message pre-flight and the connector it is read through. Native says Go answers for
 // chats; MailNative says Go answers for mail conversations.
@@ -39,8 +41,9 @@ type messageSource struct {
 }
 
 // resolveMessageSource says which connector reads the channel of a pre-flight, as `connecteur_du_canal` and `source`
-// choose it. Go answers for the demo connector of a trial database, for routed chat connectors when the account is
-// known, and for IMAP and Gmail on mail conversations. Anything else is Python's.
+// choose it. Go answers for the demo connector of a trial database, for Microsoft 365 on chats and mail
+// conversations, for routed chat connectors when the account is known, and for IMAP and Gmail on mail conversations.
+// Anything else is Python's.
 func resolveMessageSource(ctx context.Context, native nativeRead, facts store.PreflightFacts) (messageSource, error) {
 	if facts.ChannelID == nil {
 		return messageSource{}, nil
@@ -68,6 +71,9 @@ func resolveMessageSource(ctx context.Context, native nativeRead, facts store.Pr
 	switch {
 	case trial == "1" && channel.System == demo.Name:
 		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, demo.Name, native.rt.tr)
+		source.Native, source.MailNative, source.Account = chooseErr == nil, chooseErr == nil, choice.Account
+	case trial != "1" && channel.System == m365.Name:
+		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, activeSystemOf(native.conf), native.rt.tr)
 		source.Native, source.MailNative, source.Account = chooseErr == nil, chooseErr == nil, choice.Account
 	case trial != "1" && (channel.System == imap.Name || channel.System == gmail.Name):
 		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, activeSystemOf(native.conf), native.rt.tr)

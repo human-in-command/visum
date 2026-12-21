@@ -535,12 +535,12 @@ func (d *DB) personIdentities(ctx context.Context, personID int64, defaultCountr
 	return core.HistoryIdentitiesOf(rows, defaultCountryCode), nil
 }
 
-// failureName names a failure for the report, without its message: the code the connector gave, or the class of
-// the error.
+// failureName names a failure for the report, without its message: the Python exception class name
+// for connector failures, the error code for application failures, or "error".
 func failureName(err error) string {
 	var failure *core.ConnectorError
-	if errors.As(err, &failure) && failure.Code != "" {
-		return failure.Code
+	if errors.As(err, &failure) {
+		return connectorErrorClass(failure)
 	}
 	var app *core.AppError
 	if errors.As(err, &app) && app.Code != "" {

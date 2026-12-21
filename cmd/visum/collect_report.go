@@ -3,8 +3,6 @@
 package main
 
 import (
-	"strings"
-
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -53,7 +51,7 @@ func collectMessages(result store.PassReport) core.Value {
 			fld("modifie", core.IntValue(int64(result.Events.Modified))),     //nolint:misspell // internal key, translated at the boundary
 			fld("inchange", core.IntValue(int64(result.Events.Unchanged))))), //nolint:misspell // internal key, translated at the boundary
 	)
-	if !strings.HasPrefix(result.Error, "ECHEC") { //nolint:misspell // stored error prefix shared with Python
+	if result.Error == "" {
 		obj.Set("reactions", objectOf(
 			fld("ajoutees", core.IntValue(int64(result.Reactions.Added))),         //nolint:misspell // internal key, translated at the boundary
 			fld("retirees", core.IntValue(int64(result.Reactions.Removed))),       //nolint:misspell // internal key, translated at the boundary

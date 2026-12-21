@@ -158,7 +158,7 @@ func (d *DB) BriefAbout(ctx context.Context, text string, opts AboutOptions) (Ab
 	if err != nil {
 		return AboutResult{}, err
 	}
-	said := core.AboutSaid(core.NewWeightedWords(core.WordWeights(scope.counts, scope.total), true),
+	said := core.AboutSaid(core.NewWeightedWordsOrdered(words, core.WordWeights(scope.counts, scope.total), true),
 		core.CompositeNamePatterns(subject))
 	answer, err := d.Search(ctx, SearchOptions{
 		Query: subject, Types: []string{"message"}, Limit: core.AboutSearched, WithAutomated: true,
