@@ -1,6 +1,6 @@
-// The DDL texts of migrations 24 to 45, byte for byte the ones of assistant/noyau/schema.py: SQLite keeps the text of
-// a CREATE in sqlite_master, so a byte changed here gives a database the Python implementation would not have made.
-// Generated from the Python module; a released text is never edited.
+// The DDL texts of the migrations that create tables: 24 to 42 byte for byte the ones of assistant/noyau/schema.py
+// (generated from the Python module), and the later ones written in Go (45). SQLite keeps the text of a CREATE in
+// sqlite_master, so a released text is never edited.
 
 package store
 
