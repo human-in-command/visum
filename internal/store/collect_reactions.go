@@ -303,6 +303,9 @@ func (b *ingestBatch) recordAddedReaction(ctx context.Context, c *sql.Conn, mid,
 	if err != nil {
 		return err
 	}
+	if pid != nil && b.sealed[*pid] {
+		return nil
+	}
 	if _, err := c.ExecContext(ctx,
 		"INSERT INTO message_reaction (message_id, reaction, compte_id, nom, personne_id, emetteur, le, vu_le) "+
 			"VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (message_id, compte_id, reaction) "+

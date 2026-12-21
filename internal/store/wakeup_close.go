@@ -275,7 +275,7 @@ func wakeupSituationsOnConn(ctx context.Context, c *sql.Conn, wakeupID int64) (m
 		channels[mustInt(ch, "id")] = ch
 	}
 	situations, err := rowMap(ctx, c,
-		"SELECT m.* FROM reveil_message rm JOIN message m ON m.id=rm.message_id WHERE rm.reveil_id=?", wakeupID)
+		"SELECT m.* FROM reveil_message rm JOIN message m ON m.id=rm.message_id WHERE rm.reveil_id=? AND "+unsealedMessageCondition("m"), wakeupID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -325,7 +325,7 @@ func (d *DB) wakeupWhatIsLeft(ctx context.Context, wakeupID int64, tr *core.Tran
 	var line string
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		situations, err := rowMap(ctx, c,
-			"SELECT m.* FROM reveil_message rm JOIN message m ON m.id=rm.message_id WHERE rm.reveil_id=?", wakeupID)
+			"SELECT m.* FROM reveil_message rm JOIN message m ON m.id=rm.message_id WHERE rm.reveil_id=? AND "+unsealedMessageCondition("m"), wakeupID)
 		if err != nil {
 			return err
 		}

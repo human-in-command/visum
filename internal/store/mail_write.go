@@ -69,7 +69,7 @@ func (d *DB) MailMessageForWrite(ctx context.Context, id int64, tr *core.Transla
 	var ch *PreflightChannelFull
 	var unread int
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, "SELECT * FROM message WHERE id=?", id)
+		row, err := oneRow(ctx, c, readableMessageByIDSQL(), id)
 		if err != nil {
 			return err
 		}

@@ -460,3 +460,16 @@ func toMessageRecipients(recipients []core.SourceRecipient) []core.MessageRecipi
 	}
 	return out
 }
+
+// fixSentSendersOnConn corrects the race where a send ref is recorded after the message was
+// collected (`collecte.corriger_emetteurs_envoyes`).
+func fixSentSendersOnConn(ctx context.Context, c *sql.Conn) (int64, error) {
+	res, err := c.ExecContext(ctx,
+		"UPDATE message SET emetteur='assistant' "+
+			"WHERE ref_message IN (SELECT ref_message FROM envoi WHERE ref_message IS NOT NULL) "+
+			"AND (emetteur IS NULL OR emetteur<>'assistant')")
+	if err != nil {
+		return 0, fmt.Errorf("fix sent message senders: %w", err)
+	}
+	return res.RowsAffected()
+}

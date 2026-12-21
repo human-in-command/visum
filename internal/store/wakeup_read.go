@@ -155,7 +155,7 @@ func (d *DB) WakeupShow(ctx context.Context, id int64) (data WakeupShowData, fou
 		rows, qerr = rowMap(ctx, c,
 			"SELECT m.*, c.titre AS canal_titre, c.type AS canal_type FROM reveil_message rm "+
 				"JOIN message m ON m.id=rm.message_id LEFT JOIN canal c ON c.id=m.canal_id "+
-				"WHERE rm.reveil_id=? ORDER BY m.recu_le", id)
+				"WHERE rm.reveil_id=? AND "+unsealedMessageCondition("m")+" ORDER BY m.recu_le", id)
 		if qerr != nil {
 			return qerr
 		}
@@ -225,7 +225,7 @@ func (d *DB) fillWakeupMessage(ctx context.Context, c *sql.Conn, msg *WakeupMess
 	}
 	rows, err = rowMap(ctx, c,
 		"SELECT id, canal_id, objet, auteur_nom, auteur_mail, de_titulaire, emetteur, recu_le, corps_texte "+
-			"FROM message WHERE canal_id=? AND recu_le<? AND id<>? ORDER BY recu_le DESC LIMIT 3",
+			"FROM message WHERE canal_id=? AND recu_le<? AND id<>? AND "+unsealedMessageCondition("message")+" ORDER BY recu_le DESC LIMIT 3",
 		msg.ChannelID, textValue(msg.ReceivedAt), msg.ID)
 	if err != nil {
 		return err
@@ -251,7 +251,7 @@ func (d *DB) fillWakeupMessage(ctx context.Context, c *sql.Conn, msg *WakeupMess
 // wakeupPrecedents reads the earlier mails of a conversation, latest first (the quote proof set).
 func (d *DB) wakeupPrecedents(ctx context.Context, c *sql.Conn, channelID, messageID int64, receivedAt string) ([]WakeupPrecedentRow, error) {
 	rows, err := rowMap(ctx, c,
-		"SELECT id, objet, corps_texte FROM message WHERE canal_id=? AND id<>? AND recu_le<? "+
+		"SELECT id, objet, corps_texte FROM message WHERE canal_id=? AND id<>? AND recu_le<? AND "+unsealedMessageCondition("message")+" "+
 			"ORDER BY recu_le DESC LIMIT 50", channelID, messageID, receivedAt)
 	if err != nil {
 		return nil, err

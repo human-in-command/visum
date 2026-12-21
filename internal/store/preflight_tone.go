@@ -25,7 +25,7 @@ const (
 func (d *DB) ToneHistory(ctx context.Context, channelType string, spaceID *int64) ([]string, error) {
 	query := "SELECT m.corps_texte FROM message m JOIN canal c ON c.id=m.canal_id WHERE c.type=? AND " +
 		"(m.emetteur='titulaire' OR (m.emetteur IS NULL AND m.de_titulaire=1)) AND m.corps_texte IS NOT NULL " +
-		"AND TRIM(m.corps_texte)<>''"
+		"AND TRIM(m.corps_texte)<>'' AND " + unsealedMessageCondition("m")
 	args := []any{channelType}
 	if spaceID != nil {
 		query += " AND c.espace_id=?"

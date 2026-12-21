@@ -130,7 +130,7 @@ func briefExchangesOf(ctx context.Context, c *sql.Conn, personID int64, nature s
 	}
 	out := []BriefMessageLine{}
 	for _, item := range kept {
-		row, err := oneRow(ctx, c, "SELECT * FROM message WHERE id=?", item.ID)
+		row, err := oneRow(ctx, c, readableMessageByIDSQL(), item.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -447,7 +447,7 @@ func briefLateReplies(ctx context.Context, c *sql.Conn, nowISO string, loc *time
 		"SELECT m.id, m.objet, m.auteur_nom, m.statut, m.recu_le, m.echeance_relance, m.canal_id, "+
 			"d.ne_jamais_relancer AS ne_jamais_relancer, d.etat AS dossier_etat "+
 			"FROM message m LEFT JOIN dossier d ON d.id=m.dossier_id "+
-			"WHERE m.statut IN ('a_repondre','propose')") //nolint:misspell // stored message statuses, shared with Python: sent messages never retry
+			"WHERE m.statut IN ('a_repondre','propose') AND "+unsealedMessageCondition("m")) //nolint:misspell // stored message statuses, shared with Python: sent messages never retry
 	if err != nil {
 		return nil, err
 	}
@@ -524,7 +524,7 @@ func briefPointLineOf(ctx context.Context, c *sql.Conn, entry ToHandleConversati
 		return line, nil
 	}
 	lastID := entry.IDs[len(entry.IDs)-1]
-	row, err := oneRow(ctx, c, "SELECT * FROM message WHERE id=?", lastID)
+	row, err := oneRow(ctx, c, readableMessageByIDSQL(), lastID)
 	if err != nil {
 		return line, err
 	}
@@ -535,7 +535,7 @@ func briefPointLineOf(ctx context.Context, c *sql.Conn, entry ToHandleConversati
 		}
 		line.LastMessage = msgLine
 	}
-	ownerRow, err := oneRow(ctx, c, "SELECT * FROM message WHERE canal_id=? AND (de_titulaire=1 OR emetteur IN ('titulaire','assistant','assistant_presume')) ORDER BY recu_le DESC, id DESC LIMIT 1", *entry.Conversation) //nolint:misspell // stored sender values, shared with Python
+	ownerRow, err := oneRow(ctx, c, "SELECT * FROM message WHERE canal_id=? AND (de_titulaire=1 OR emetteur IN ('titulaire','assistant','assistant_presume')) AND "+unsealedMessageCondition("message")+" ORDER BY recu_le DESC, id DESC LIMIT 1", *entry.Conversation) //nolint:misspell // stored sender values, shared with Python
 	if err != nil {
 		return line, err
 	}

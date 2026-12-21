@@ -74,7 +74,7 @@ func (d *DB) buildRouteRequest(ctx context.Context, c *sql.Conn, opts RouteOptio
 	data := routeRequestData{input: RouteInput{Text: opts.Text}}
 	var personRow, topicRow, messageRow map[string]any
 	if opts.MessageID != nil {
-		row, err := oneRow(ctx, c, "SELECT * FROM message WHERE id=?", *opts.MessageID)
+		row, err := oneRow(ctx, c, readableMessageByIDSQL(), *opts.MessageID)
 		if err != nil {
 			return data, err
 		}

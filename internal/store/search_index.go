@@ -485,7 +485,7 @@ func (d *DB) readableSearchDoc(ctx context.Context, doc core.IndexedDocument) co
 	var body string
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		row, qerr := oneRow(ctx, c,
-			"SELECT m.id, m.canal_id, m.objet, m.corps_texte, m.recu_le, c.type FROM message m JOIN canal c ON c.id=m.canal_id WHERE m.id=?",
+			"SELECT m.id, m.canal_id, m.objet, m.corps_texte, m.recu_le, c.type FROM message m JOIN canal c ON c.id=m.canal_id WHERE m.id=? AND "+unsealedMessageCondition("m"),
 			doc.ID)
 		if qerr != nil || row == nil {
 			return qerr

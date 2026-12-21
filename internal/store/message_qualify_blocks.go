@@ -131,7 +131,7 @@ func qualifyRuleTargets(ctx context.Context, c *sql.Conn, m QualifyMessage) (cor
 }
 
 func qualifySituation(ctx context.Context, c *sql.Conn, id int64) (map[string]any, map[int64]map[string]any, error) {
-	row, err := oneRow(ctx, c, "SELECT * FROM message WHERE id=?", id)
+	row, err := oneRow(ctx, c, readableMessageByIDSQL(), id)
 	if err != nil || row == nil {
 		return nil, nil, err
 	}
@@ -150,7 +150,7 @@ func qualifySituation(ctx context.Context, c *sql.Conn, id int64) (map[string]an
 func (d *DB) qualifyWhatIsLeft(ctx context.Context, in QualifyBlocksInput) (string, error) {
 	var line string
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, rerr := oneRow(ctx, c, "SELECT * FROM message WHERE id=?", in.Message.ID)
+		row, rerr := oneRow(ctx, c, readableMessageByIDSQL(), in.Message.ID)
 		if rerr != nil || row == nil {
 			return rerr
 		}

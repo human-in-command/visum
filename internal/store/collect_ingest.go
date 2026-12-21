@@ -128,6 +128,8 @@ type ingestBatch struct {
 	initialSections    map[string]bool
 	recipients         int64 // the mail recipients written by the batch
 
+	sealedIngest // who is sealed, and what the batch says of each conversation
+
 	ownerLoaded      bool
 	ownerIDVal       *int64
 	knownLoaded      bool
@@ -274,6 +276,7 @@ func (d *DB) ingestCollectionOnConn(ctx context.Context, c *sql.Conn,
 	if err != nil {
 		return IngestResult{}, err
 	}
+	batch.sourceChannels = channelMap
 	if err := batch.ingestMessages(ctx, c, collection.Messages, channelMap, rejectedChannels, &res); err != nil {
 		return IngestResult{}, err
 	}
@@ -343,6 +346,10 @@ func (d *DB) newIngestBatch(ctx context.Context, c *sql.Conn,
 	}
 	ownerAddrs, ownerAddrSet := normalizeOwnerAddresses(opts.OwnerAddresses)
 	ownerPhoneSet := normalizeOwnerPhones(opts.OwnerPhones, opts.DefaultCountryCode)
+	sealed, err := loadSealedPersonsOnConn(ctx, c)
+	if err != nil {
+		return nil, err
+	}
 	passRefs := map[string]bool{}
 	for _, m := range collection.Messages {
 		if m.Ref != "" {
@@ -379,6 +386,7 @@ func (d *DB) newIngestBatch(ctx context.Context, c *sql.Conn,
 		meetingChangeDays:  meetingDays,
 		sentRefs:           sentRefs,
 		passRefs:           passRefs,
+		sealedIngest:       newSealedIngest(sealed, collection),
 		initialSections:    resolveInitialSections(collection, opts.InitialSections),
 		origins:            map[int64]channelOrigin{},
 		followChannels:     map[int64]followChannelMeta{},
@@ -504,19 +512,6 @@ func loadSentRefsOnConn(ctx context.Context, c *sql.Conn) (map[string]bool, erro
 		}
 	}
 	return out, nil
-}
-
-// fixSentSendersOnConn corrects the race where a send ref is recorded after the message was
-// collected (`collecte.corriger_emetteurs_envoyes`).
-func fixSentSendersOnConn(ctx context.Context, c *sql.Conn) (int64, error) {
-	res, err := c.ExecContext(ctx,
-		"UPDATE message SET emetteur='assistant' "+
-			"WHERE ref_message IN (SELECT ref_message FROM envoi WHERE ref_message IS NOT NULL) "+
-			"AND (emetteur IS NULL OR emetteur<>'assistant')")
-	if err != nil {
-		return 0, fmt.Errorf("fix sent message senders: %w", err)
-	}
-	return res.RowsAffected()
 }
 
 func resolveInitialSections(collection core.Collection, explicit map[string]bool) map[string]bool {

@@ -197,7 +197,7 @@ func (d *DB) MessageShow(ctx context.Context, id int64, opts MessageShowOptions)
 	}
 	var messageRow, channelRow map[string]any
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, "SELECT * FROM message WHERE id=?", id)
+		row, err := oneRow(ctx, c, readableMessageByIDSQL(), id)
 		if err != nil {
 			return err
 		}
@@ -308,7 +308,7 @@ func (d *DB) fillMessageShow(ctx context.Context, c *sql.Conn, result *MessageSh
 			By: textPtr(status, "par"), Reason: textPtr(status, "raison"),
 		})
 	}
-	reactionRows, err := rowMap(ctx, c, "SELECT * FROM message_reaction WHERE message_id=? ORDER BY le, id", result.ID)
+	reactionRows, err := rowMap(ctx, c, "SELECT * FROM message_reaction WHERE message_id=? AND COALESCE(personne_id,0) NOT IN ("+sealedPersonIDsSQL+") ORDER BY le, id", result.ID)
 	if err != nil {
 		return err
 	}
@@ -319,7 +319,7 @@ func (d *DB) fillMessageShow(ctx context.Context, c *sql.Conn, result *MessageSh
 		})
 	}
 	recentRows, err := rowMap(ctx, c,
-		"SELECT * FROM message WHERE canal_id=? AND id<>? ORDER BY recu_le DESC LIMIT 8",
+		"SELECT * FROM message WHERE canal_id=? AND id<>? AND "+unsealedMessageCondition("message")+" ORDER BY recu_le DESC LIMIT 8",
 		mustInt(row, "canal_id"), result.ID)
 	if err != nil {
 		return err
@@ -471,7 +471,7 @@ func (d *DB) messageEchoOf(ctx context.Context, c *sql.Conn, row map[string]any)
 	args = append(args, from, to)
 	rows, err := rowMap(ctx, c,
 		"SELECT m.id, m.corps_texte, m.recu_le, m.auteur_nom, c.type AS canal_type FROM message m "+
-			"JOIN canal c ON c.id=m.canal_id WHERE c.type IN ("+placeHolders(len(types))+") AND m.recu_le BETWEEN ? AND ?",
+			"JOIN canal c ON c.id=m.canal_id WHERE c.type IN ("+placeHolders(len(types))+") AND m.recu_le BETWEEN ? AND ? AND "+unsealedMessageCondition("m"),
 		args...)
 	if err != nil {
 		return nil, err
@@ -576,7 +576,7 @@ func (d *DB) MessageSearch(ctx context.Context, text string, limit int, loc *tim
 			"SELECT m.*, c.titre AS canal_titre, c.type AS canal_type, "+
 				"snippet(message_fts, 1, '[', ']', '…', 12) AS extrait "+
 				"FROM message_fts JOIN message m ON m.id=message_fts.rowid "+
-				"LEFT JOIN canal c ON c.id=m.canal_id WHERE message_fts MATCH ? ORDER BY m.recu_le DESC LIMIT ?",
+				"LEFT JOIN canal c ON c.id=m.canal_id WHERE message_fts MATCH ? AND "+unsealedMessageCondition("m")+" ORDER BY m.recu_le DESC LIMIT ?",
 			query, limit)
 		if err != nil {
 			return err

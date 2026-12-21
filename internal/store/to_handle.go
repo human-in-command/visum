@@ -562,11 +562,12 @@ func (d *DB) ToHandleAwaiting(ctx context.Context, sinceISO string, opts ToHandl
 	return result, nil
 }
 
-const awaitingLastSQL = `WITH d AS (SELECT canal_id, MAX(recu_le) AS r FROM message WHERE recu_le >= ? GROUP BY canal_id)
+var awaitingLastSQL = `WITH d AS (SELECT canal_id, MAX(recu_le) AS r FROM message WHERE recu_le >= ?
+        AND ` + unsealedMessageCondition("message") + ` GROUP BY canal_id)
     SELECT m.id, m.canal_id, m.emetteur, m.recu_le, m.meeting_response, c.titre, c.type AS canal_type,
         (SELECT e.mode FROM envoi e WHERE e.simule=0 AND e.ref_message=m.ref_message ORDER BY e.id DESC LIMIT 1) AS mode
     FROM d JOIN message m ON m.canal_id=d.canal_id AND m.recu_le=d.r JOIN canal c ON c.id=d.canal_id
-    ORDER BY m.id`
+    WHERE ` + unsealedMessageCondition("m") + ` ORDER BY m.id`
 
 const awaitingDeadlinesSQL = `SELECT DISTINCT m.canal_id, d.id, d.echeance FROM message m JOIN dossier d ON d.id=m.dossier_id
     WHERE d.etat IN ('ouvert','attente_titulaire','attente_tiers') AND d.echeance IS NOT NULL

@@ -37,7 +37,7 @@ func (d *DB) BriefMessageRow(ctx context.Context, id int64) (map[string]any, boo
 	var row map[string]any
 	found := false
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		r, rerr := oneRow(ctx, c, "SELECT * FROM message WHERE id=?", id)
+		r, rerr := oneRow(ctx, c, readableMessageByIDSQL(), id)
 		if rerr != nil {
 			return rerr
 		}

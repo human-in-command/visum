@@ -169,7 +169,7 @@ func (d *DB) activityCandidates(ctx context.Context, q ActivityQuery, tr *core.T
 			"c.ref_externe AS canal_ref, m.ref_message, m.recu_le, m.cree_le, m.auteur_personne_id, "+
 			"COALESCE(m.auteur_nom, pe.nom) AS auteur_nom, m.auteur_mail, m.de_titulaire, m.emetteur, m.sujet_id, "+
 			"m.objet, m.corps_texte FROM message m JOIN canal c ON c.id=m.canal_id "+
-			"LEFT JOIN personne pe ON pe.id=m.auteur_personne_id WHERE "+where+" ORDER BY m.recu_le DESC, m.id DESC LIMIT ?", params...)
+			"LEFT JOIN personne pe ON pe.id=m.auteur_personne_id WHERE "+where+" AND "+unsealedMessageCondition("m")+" ORDER BY m.recu_le DESC, m.id DESC LIMIT ?", params...)
 		if err != nil {
 			return err
 		}
@@ -432,7 +432,7 @@ func (d *DB) openActivityCandidates(ctx context.Context, pids, topicIDs []int64,
 			"c.ref_externe AS canal_ref, m.ref_message, m.recu_le, m.cree_le, m.auteur_personne_id, "+
 			"COALESCE(m.auteur_nom, pe.nom) AS auteur_nom, m.auteur_mail, m.de_titulaire, m.emetteur, m.sujet_id, "+
 			"m.objet, m.corps_texte FROM message m JOIN canal c ON c.id=m.canal_id "+
-			"LEFT JOIN personne pe ON pe.id=m.auteur_personne_id WHERE "+strings.Join(conds, " AND ")+
+			"LEFT JOIN personne pe ON pe.id=m.auteur_personne_id WHERE "+strings.Join(conds, " AND ")+" AND "+unsealedMessageCondition("m")+
 			" ORDER BY m.recu_le DESC, m.id DESC LIMIT ?", params...)
 		if err != nil {
 			return err

@@ -268,7 +268,7 @@ func checkpointFollowUpsDueOnConn(ctx context.Context, c *sql.Conn, nowISO strin
 	fuRows, err := rowMap(ctx, c,
 		"SELECT m.id, m.statut, m.echeance_relance, COALESCE(d.ne_jamais_relancer,0) AS ne_jamais_relancer "+
 			"FROM message m LEFT JOIN dossier d ON d.id=m.dossier_id "+
-			"WHERE m.echeance_relance IS NOT NULL AND m.statut NOT IN ('clos','ignore','envoye')")
+			"WHERE m.echeance_relance IS NOT NULL AND m.statut NOT IN ('clos','ignore','envoye') AND "+unsealedMessageCondition("m"))
 	if err != nil {
 		return 0, err
 	}

@@ -106,7 +106,8 @@ func exchangeCandidates(rows []map[string]any) []core.ExchangeCandidate {
 
 // exchangeCandidateSets is the three candidate sets of a person, metadata only.
 func exchangeCandidateSets(ctx context.Context, c *sql.Conn, personID int64, spaceID *int64) (author, direct, group []core.ExchangeCandidate, err error) {
-	base := "SELECT " + exchangeMetaColumns + " FROM message m JOIN canal c ON c.id=m.canal_id "
+	base := "SELECT " + exchangeMetaColumns + " FROM message m JOIN canal c ON c.id=m.canal_id " +
+		"WHERE " + unsealedMessageCondition("m") + " AND "
 	spaceFilter := ""
 	spaceArg := []any{}
 	if spaceID != nil {
@@ -120,25 +121,25 @@ func exchangeCandidateSets(ctx context.Context, c *sql.Conn, personID int64, spa
 		}
 		return exchangeCandidates(rows), nil
 	}
-	authorRows, err := query(base+"WHERE m.auteur_personne_id=?"+spaceFilter, append([]any{personID}, spaceArg...)...)
+	authorRows, err := query(base+"m.auteur_personne_id=?"+spaceFilter, append([]any{personID}, spaceArg...)...)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 	directOne, err := query(
-		base+"WHERE "+exchangeOwnerSide+" AND c.type='chat_1a1' AND (m.canal_id IN (SELECT canal_id FROM canal_membre WHERE personne_id=?) "+
+		base+exchangeOwnerSide+" AND c.type='chat_1a1' AND (m.canal_id IN (SELECT canal_id FROM canal_membre WHERE personne_id=?) "+
 			"OR m.canal_id IN (SELECT canal_id FROM message WHERE auteur_personne_id=?))"+spaceFilter,
 		append([]any{personID, personID}, spaceArg...)...)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 	directMail, err := query(
-		base+"WHERE "+exchangeOwnerSide+" AND m.id IN (SELECT message_id FROM message_destinataire WHERE personne_id=?)"+spaceFilter,
+		base+exchangeOwnerSide+" AND m.id IN (SELECT message_id FROM message_destinataire WHERE personne_id=?)"+spaceFilter,
 		append([]any{personID}, spaceArg...)...)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 	groupRows, err := query(
-		base+"WHERE "+exchangeOwnerSide+" AND c.type NOT IN ('chat_1a1','conversation_mail','notes','agenda') AND "+
+		base+exchangeOwnerSide+" AND c.type NOT IN ('chat_1a1','conversation_mail','notes','agenda') AND "+
 			"m.canal_id IN (SELECT canal_id FROM message WHERE auteur_personne_id=?)"+spaceFilter, //nolint:misspell // stored channel types, shared with Python
 		append([]any{personID}, spaceArg...)...)
 	if err != nil {

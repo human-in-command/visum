@@ -31,7 +31,7 @@ func (d *DB) MemoryPromptsForWakeup(ctx context.Context, wakeupID int64, followU
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		rows, err := rowMap(ctx, c,
 			"SELECT m.*, c.type AS canal_type FROM reveil_message rm JOIN message m ON m.id=rm.message_id "+
-				"JOIN canal c ON c.id=m.canal_id WHERE rm.reveil_id=? ORDER BY m.recu_le, m.id", wakeupID)
+				"JOIN canal c ON c.id=m.canal_id WHERE rm.reveil_id=? AND "+unsealedMessageCondition("m")+" ORDER BY m.recu_le, m.id", wakeupID)
 		if err != nil {
 			return err
 		}

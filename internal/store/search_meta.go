@@ -245,7 +245,7 @@ func (d *DB) searchMetaOnConn(ctx context.Context, c *sql.Conn, key core.SearchK
 // searchMessageMeta is the metadata of a message result, with its interlocutors to credit.
 func (d *DB) searchMessageMeta(ctx context.Context, c *sql.Conn, id int64, loc *time.Location) (*SearchMeta, error) {
 	row, err := oneRow(ctx, c,
-		"SELECT m.*, c.titre AS canal_titre, c.type AS canal_type FROM message m JOIN canal c ON c.id=m.canal_id WHERE m.id=?", id)
+		"SELECT m.*, c.titre AS canal_titre, c.type AS canal_type FROM message m JOIN canal c ON c.id=m.canal_id WHERE m.id=? AND "+unsealedMessageCondition("m"), id)
 	if err != nil || row == nil {
 		return nil, err
 	}
@@ -342,7 +342,7 @@ func (d *DB) searchNoteMeta(ctx context.Context, c *sql.Conn, row map[string]any
 		// note author (the reference reads it from the joined message row).
 		piece, err := oneRow(ctx, c,
 			"SELECT p.nom, p.message_id, m.auteur_nom, m.auteur_personne_id FROM piece p "+
-				"JOIN message m ON m.id=p.message_id WHERE p.id=?", rowIntValue(row, "objet_id"))
+				"JOIN message m ON m.id=p.message_id WHERE p.id=? AND "+unsealedMessageCondition("m"), rowIntValue(row, "objet_id"))
 		if err != nil {
 			return nil, err
 		}

@@ -120,7 +120,7 @@ func (d *DB) CaseOpen(ctx context.Context, in CaseOpenInput) (CaseOpenResult, er
 
 // caseBurstOnConn answers the ids the burst of one message attaches (`_rafale_de` + `dossiers.rafale`).
 func caseBurstOnConn(ctx context.Context, c *sql.Conn, fromID int64) ([]int64, error) {
-	message, err := oneRow(ctx, c, "SELECT * FROM message WHERE id=?", fromID)
+	message, err := oneRow(ctx, c, readableMessageByIDSQL(), fromID)
 	if err != nil {
 		return nil, err
 	}
