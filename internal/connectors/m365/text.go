@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors/wire"
@@ -65,6 +66,44 @@ func (b graphBody) text() string {
 		return wire.TruncateRunes(plainText(b.Content), core.SourceBodyMaxRunes)
 	}
 	return wire.TruncateRunes(cleanLines(b.Content), core.SourceBodyMaxRunes)
+}
+
+// bodyCandidates are the texts a reread body may have been stored as: without
+// image marks, then, for an HTML body that shows attachments, with the "[image N]" the collection wrote
+// when it had listed them.
+func bodyCandidates(body graphBody) []string {
+	candidates := []string{body.text()}
+	if !body.isHTML() {
+		return candidates
+	}
+	var shown []graphAttachment
+	for _, found := range pastedImage.FindAllStringSubmatch(body.Content, -1) {
+		shown = append(shown, graphAttachment{ContentID: found[1], Inline: true})
+	}
+	if len(shown) == 0 {
+		return candidates
+	}
+	marked, _ := markPastedImages(body.Content, shown)
+	if text := (graphBody{ContentType: body.ContentType, Content: marked}).text(); text != candidates[0] {
+		candidates = append(candidates, text)
+	}
+	return candidates
+}
+
+// decideMailBody says what a body stored flat becomes against its reread (`decision_corps_relu`): unchanged
+// when a candidate is the stored text, rewritten when one differs by the structure alone, else modified at
+// the source and left alone.
+func decideMailBody(stored string, body graphBody) (string, string) {
+	candidates := bodyCandidates(body)
+	if slices.Contains(candidates, stored) {
+		return core.RefetchUnchanged, ""
+	}
+	for _, text := range candidates {
+		if core.SameBody(stored, text) {
+			return core.RefetchRewritten, text
+		}
+	}
+	return core.RefetchModified, ""
 }
 
 // plainText is the text of an HTML fragment: an edge of a block or a `<br>` ends a line, `<li>` starts it with "- ", and
