@@ -86,12 +86,12 @@ func TestRefusalShapeInTheEnvelope(t *testing.T) {
 		refusal Refusal
 		want    string
 	}{
-		{"plain", Refusal{Code: "preflight_expire", Reason: "r", Rule: "x"}, `{"code": "preflight_expired", "reason": "r", "regle": "x"}`},
+		{"plain", Refusal{Code: "preflight_expire", Reason: "r", Rule: "x"}, `{"code": "preflight_expired", "reason": "r", "regle": "x"}`}, //nolint:misspell // internal key, translated at the boundary
 		{"rule first, with messages", Refusal{Code: CodeConversationMoved, Reason: "r", Rule: "x", RuleFirst: true, Messages: []string{"m1"}},
-			`{"code": "discussion_a_bouge", "regle": "x", "reason": "r", "messages": ["m1"]}`},
-		{"no message listed is no key", Refusal{Code: "owner_wrote", Reason: "r", RuleFirst: true}, `{"code": "owner_wrote", "regle": null, "reason": "r"}`},
+			`{"code": "discussion_a_bouge", "regle": "x", "reason": "r", "messages": ["m1"]}`}, //nolint:misspell // internal key, translated at the boundary
+		{"no message listed is no key", Refusal{Code: "owner_wrote", Reason: "r", RuleFirst: true}, `{"code": "owner_wrote", "regle": null, "reason": "r"}`}, //nolint:misspell // internal key, translated at the boundary
 		{"with its place in the text", Refusal{Code: "contenu_bloque:literal_escape", Reason: "r", Rule: "x", Excerpt: &excerpt, Position: &position},
-			`{"code": "contenu_bloque:literal_escape", "reason": "r", "regle": "x", "excerpt": "a \\n b", "position": 2}`},
+			`{"code": "contenu_bloque:literal_escape", "reason": "r", "regle": "x", "excerpt": "a \\n b", "position": 2}`}, //nolint:misspell // internal key, translated at the boundary
 	}
 	for _, c := range cases {
 		got, err := PythonJSON(refusalValue(c.refusal))

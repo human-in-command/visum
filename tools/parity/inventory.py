@@ -82,6 +82,9 @@ DELEGATED_COMMANDS = {
 # already have enabled scenarios. Both entries go together.
 PARTLY_NATIVE_COMMANDS = {
     ("react",),  # native Go guards and dry-run on trial (#474 PR 1); the real write is still Python's
+    ("mail", "create"),
+    ("mail", "reply"),
+    ("mail", "forward"),
 }
 
 

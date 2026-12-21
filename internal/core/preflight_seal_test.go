@@ -47,7 +47,8 @@ func TestPreflightCodesAreInTheCatalogue(t *testing.T) {
 		CodePreflightMailDifferent, CodePreflightBlockingAlert, CodeCommitmentWithoutMandate, CodeUndeclaredCommitment,
 		CodeAutoMailForbidden, CodeRecipientForbidden, CodeRecipientMissing, CodeInvalidRecipients, CodeBlindCopy,
 		CodeAttachmentForbidden, CodeInlineImageRefused, CodeProposalNotAnEmail, CodeProposalForOtherMessage,
-		CodeProposalEmailDifferent, CodeApprovalOutsideThread, CodeApprovalAlreadyUsed, CodeCannotCreateChat,
+		CodeProposalEmailDifferent, CodeMailChannelMissing, CodeDraftMode, CodeManualMark, CodeMailUncertain,
+		CodeUnreadableSourceAttachments, CodeApprovalOutsideThread, CodeApprovalAlreadyUsed, CodeCannotCreateChat,
 		CodeAgendaEventCancelled, CodeAgendaOwnerOrganizes, CodeAgendaEventIsBlock, CodeAgendaNotABlock,
 		CodeAgendaDecisionOpposite,
 	}
