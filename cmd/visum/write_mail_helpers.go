@@ -385,7 +385,7 @@ func readForwardMailOriginal(ctx context.Context, native nativeRead, conn core.C
 	if err != nil {
 		var ext *core.ConnectorError
 		if errors.As(err, &ext) && ext.StaleReference {
-			return nil, tr.T("msg.services_mail.stale_id_no_forward", core.StringParam("detail", staleIDDetailFor(provider))),
+			return nil, tr.T("msg.services_mail.stale_id_no_forward", core.StringParam("detail", staleIDDetailFor(provider, tr))),
 				tr.T("msg.services_mail.not_read_from_graph", core.StringParam("erreur", "ConnectorError"))
 		}
 		detail := "Exception"

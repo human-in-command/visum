@@ -271,21 +271,29 @@ func historyMessagesBlock(report store.HistoryReport, dryRun bool) core.Value {
 	)
 }
 
-// historyAnswer builds the report of one run, the internal keys translated at the boundary.
-func historyAnswer(native nativeRead, internal string, report store.HistoryReport, wantJSON bool,
-	stdout, stderr io.Writer) int {
+// historyReportObject assembles the internal report object in the exact insertion order of
+// `assistant/historique.py:executer`.
+func historyReportObject(native nativeRead, report store.HistoryReport) core.OrderedObject {
 	tr := native.rt.tr
-	if report.Busy {
-		data := objectOf(fld("fait", core.BoolValue(false)), //nolint:misspell // internal key, translated at the boundary
-			fld("raison", core.StringValue(tr.T("msg.historique.already_running")))) //nolint:misspell // internal key, translated at the boundary
-		return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
-	}
 	dryRun := report.Mode == "a_sec" //nolint:misspell // report value shared with Python
 	since := report.StartISO
+	persons := "personnes_creees"         //nolint:misspell // internal key, translated at the boundary
+	recipients := "destinataires_ajoutes" //nolint:misspell // internal key, translated at the boundary
+	if dryRun {
+		persons = "personnes_a_creer"          //nolint:misspell // internal key, translated at the boundary
+		recipients = "destinataires_a_ajouter" //nolint:misspell // internal key, translated at the boundary
+	}
 	data := core.NewOrderedObject(
 		fld("mode", core.StringValue(report.Mode)), //nolint:misspell // internal key, translated at the boundary
 		fld("jours", core.IntValue(int64(report.Days))),
 		fld("depuis", localTextValue(&since, native.rt.loc)), //nolint:misspell // internal key, translated at the boundary
+		fld("sources", historySourcesBlock(report)),
+		fld("messages", historyMessagesBlock(report, dryRun)), //nolint:misspell // internal key, translated at the boundary
+		fld(persons, core.IntValue(int64(report.PersonsCreated))),
+		fld(recipients, core.IntValue(int64(report.Recipients))),
+		fld("appels_connecteur", core.IntValue(int64(report.ConnectorCalls))), //nolint:misspell // internal key, translated at the boundary
+		fld("arret", core.StringValue(report.Stop)),                           //nolint:misspell // internal key, translated at the boundary
+		fld("termine", core.BoolValue(report.Finished)),                       //nolint:misspell // internal key, translated at the boundary
 	)
 	if dryRun {
 		data.Set("note", core.StringValue(tr.T("msg.historique.dry_run_note")))
@@ -294,27 +302,12 @@ func historyAnswer(native nativeRead, internal string, report store.HistoryRepor
 		until := report.UntilISO
 		data.Set("jusqu_a", localTextValue(&until, native.rt.loc)) //nolint:misspell // internal key, translated at the boundary
 	}
-	data.Set("sources", historySourcesBlock(report))
-	data.Set("messages", historyMessagesBlock(report, dryRun)) //nolint:misspell // internal key, translated at the boundary
-	persons := "personnes_creees"                              //nolint:misspell // internal key, translated at the boundary
-	if dryRun {
-		persons = "personnes_a_creer" //nolint:misspell // internal key, translated at the boundary
-	}
-	data.Set(persons, core.IntValue(int64(report.PersonsCreated)))
-	recipients := "destinataires_ajoutes" //nolint:misspell // internal key, translated at the boundary
-	if dryRun {
-		recipients = "destinataires_a_ajouter" //nolint:misspell // internal key, translated at the boundary
-	}
-	data.Set(recipients, core.IntValue(int64(report.Recipients)))
-	data.Set("appels_connecteur", core.IntValue(int64(report.ConnectorCalls))) //nolint:misspell // internal key, translated at the boundary
 	if report.ChatListError != "" {
 		data.Set("erreur_liste_chats", core.StringValue(report.ChatListError)) //nolint:misspell // internal key, translated at the boundary
 	}
 	if report.ChatListTruncated {
 		data.Set("liste_chats_tronquee", core.BoolValue(true)) //nolint:misspell // internal key, translated at the boundary
 	}
-	data.Set("arret", core.StringValue(report.Stop))     //nolint:misspell // internal key, translated at the boundary
-	data.Set("termine", core.BoolValue(report.Finished)) //nolint:misspell // internal key, translated at the boundary
 	if len(report.WriteErrors) > 0 {
 		lines := make([]core.Value, 0, len(report.WriteErrors))
 		for _, name := range report.WriteErrors {
@@ -327,7 +320,19 @@ func historyAnswer(native nativeRead, internal string, report store.HistoryRepor
 	}
 	data.Set("duree_s", core.FloatValue(report.ElapsedSec)) //nolint:misspell // internal key, translated at the boundary
 	data.Set("fait", core.BoolValue(true))                  //nolint:misspell // internal key, translated at the boundary
-	return succeed(native, internal, core.ObjectValue(data), nil, wantJSON, stdout, stderr)
+	return data
+}
+
+// historyAnswer builds the report of one run, the internal keys translated at the boundary.
+func historyAnswer(native nativeRead, internal string, report store.HistoryReport, wantJSON bool,
+	stdout, stderr io.Writer) int {
+	tr := native.rt.tr
+	if report.Busy {
+		data := objectOf(fld("fait", core.BoolValue(false)), //nolint:misspell // internal key, translated at the boundary
+			fld("raison", core.StringValue(tr.T("msg.historique.already_running")))) //nolint:misspell // internal key, translated at the boundary
+		return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+	}
+	return succeed(native, internal, core.ObjectValue(historyReportObject(native, report)), nil, wantJSON, stdout, stderr)
 }
 
 // writeHistoryProgress writes one progress line on stderr: counts only, English keys, as the reference prints it.

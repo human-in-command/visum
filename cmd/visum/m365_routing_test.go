@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/human-in-command/visum/internal/connectors/gmessages"
 	"github.com/human-in-command/visum/internal/connectors/m365"
@@ -122,5 +123,37 @@ func TestHistoryOwnerOrEmptySwallowsErrors(t *testing.T) {
 	}
 	if got := historyOwnerOrEmpty(context.Background(), okOwnerConnector{}); got.Mail != "owner@example.com" {
 		t.Fatalf("ok owner = %+v", got)
+	}
+}
+
+// historyReportObject must emit keys in the exact insertion order of `assistant/historique.py:executer`.
+func TestHistoryReportObjectKeyOrder(t *testing.T) {
+	tr, err := core.NewTranslator("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	native := nativeRead{rt: runtimeConfig{tr: tr, loc: time.UTC}}
+	report := store.HistoryReport{
+		Mode:              "a_sec", //nolint:misspell // report value shared with Python
+		Days:              90,
+		StartISO:          "2026-07-22T00:00:00Z",
+		UntilISO:          "2026-10-20T00:00:00Z",
+		ChatListError:     "ErreurAuth", //nolint:misspell // Python exception class name shared for parity
+		ChatListTruncated: true,
+		Stop:              "termine", //nolint:misspell // report value shared with Python
+		Finished:          true,
+		WriteErrors:       []string{"error"},
+		CorrectedSenders:  2,
+		ElapsedSec:        0.1,
+	}
+	got := historyReportObject(native, report).Keys()
+	want := []string{
+		"mode", "jours", "depuis", "sources", "messages", //nolint:misspell // internal keys shared with Python
+		"personnes_a_creer", "destinataires_a_ajouter", "appels_connecteur", "arret", "termine", //nolint:misspell // internal keys shared with Python
+		"note", "jusqu_a", "erreur_liste_chats", "liste_chats_tronquee", //nolint:misspell // internal keys shared with Python
+		"erreurs_ecriture", "emetteurs_corriges", "duree_s", "fait", //nolint:misspell // internal keys shared with Python
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("historyReportObject keys =\n  %v\nwant\n  %v", got, want)
 	}
 }
