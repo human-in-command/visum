@@ -1,9 +1,7 @@
 // The native `send` (ported from `cmd_envoyer` of `assistant/services_envoi.py`), its first half: the checks of the
 // command line, what the send answers, the source that answers for its conversation, then every guardrail and the
-// answer of `--dry-run`. Go answers where it can write: the chat connectors routed by the channel, Microsoft 365 and
-// the mail connectors when they are the active connector, and the demo connector of a trial database. A first message
-// (`--person`, or a proposal without an original message) is read by write_send_first.go. Any other connector is
-// Python's whole, and so is a dry run whose switch of mark needs a verified approval (write_send_mark.go). A real send that every guardrail lets through is delivered by write_send_deliver.go.
+// answer of `--dry-run`. A first message (`--person`, or a proposal without an original message) is read by
+// write_send_first.go. A real send that every guardrail lets through is delivered by write_send_deliver.go.
 
 //nolint:misspell // the internal command and dest names of the registry are French, byte for byte
 package main
@@ -15,24 +13,15 @@ import (
 	"slices"
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
-	"github.com/human-in-command/visum/internal/connectors/gmail"
 	"github.com/human-in-command/visum/internal/connectors/gmessages"
-	"github.com/human-in-command/visum/internal/connectors/imap"
-	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/connectors/smsgateway"
 	"github.com/human-in-command/visum/internal/connectors/whatsapp"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// sendConnectors are the systems whose sends Go answers through the account of the channel: the chat connectors
-// routed by the channel (`ENVOI_PAR_CANAL`), and the demo connector of a trial database.
-var sendConnectors = []string{gmessages.Name, smsgateway.Name, whatsapp.Name, demo.Name}
-
-// sendThroughActive are the systems whose sends go through the active connector, without an account
-// (`connecteur_du_canal` without `ENVOI_PAR_CANAL`): Go answers only when the channel is of the active system, as
-// Python refuses any other (`canal_non_gere`). The mail connectors answer only for a mail conversation.
-var sendThroughActive = []string{m365.Name, gmail.Name, imap.Name}
+// routedSendConnectors are the connectors whose sends route through the channel's account (`ENVOI_PAR_CANAL`).
+var routedSendConnectors = []string{gmessages.Name, smsgateway.Name, whatsapp.Name}
 
 // sendMarks are the marks `--mark` accepts, as stored.
 var sendMarks = []string{core.MarkMarquee, "ninja"}
@@ -80,6 +69,7 @@ type sendRun struct {
 	account   *core.Compte          // the account the send goes through, nil for the active connector's own
 	declared  *store.PreflightFacts // the pre-flight given, nil when none was given or found
 	first     *firstSend            // a first message, nil for a reply
+	routed    bool                  // whether the opened connector sends for this channel's system
 	verify    string
 	simulated bool
 }
@@ -92,9 +82,7 @@ func (r *sendRun) failUsage(reason string) int {
 	return failUsage(r.native, r.internal, reason, r.wantJSON, r.stdout, r.stderr)
 }
 
-func (r *sendRun) python() int { return handToPython(r.native, r.v, r.stdout, r.stderr) }
-
-// sendVerb answers `send`. What Go never answers is handed over before anything is read.
+// sendVerb answers `send`.
 func sendVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	run := &sendRun{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr,
 		simulated: v.flag("simuler")}
@@ -195,32 +183,79 @@ func (r *sendRun) lookupFailure(err error, id int64) int {
 	}
 }
 
-// chooseSource decides whether Go answers for the conversation (`connecteur_du_canal`), opens its connector, and
-// reads the pre-flight given. Anything Go does not answer for is handed to Python before the mode is locked.
+// chooseSource opens the connector that sends for the conversation (`connecteur_du_canal`) and reads the pre-flight
+// given.
 func (r *sendRun) chooseSource(ctx context.Context) (int, bool) {
-	channelID := cmdMustInt(r.target.Channel, "id")
-	source, err := resolveMessageSource(ctx, r.native, store.PreflightFacts{ChannelID: &channelID})
-	if err != nil {
-		return r.failUsage(err.Error()), true
+	if _, err := readSpacesOrConfigError(r.native.conf); err != nil {
+		return r.fail(err), true
 	}
-	channelType := cmdRowString(r.target.Channel, "type")
-	if !r.sendable(source, channelType) || core.SendTargetKind(channelType, false) == "" {
-		return r.python(), true
+	if err := r.openSendConnectors(ctx); err != nil {
+		return r.fail(err), true
 	}
-	r.source = source
-	if r.reader, err = openMessageConnector(r.native, source); err != nil {
-		return r.python(), true
-	}
-	r.connector, r.account = r.reader, source.Account
-	if slices.Contains(sendThroughActive, source.Provider) {
-		if r.connector, err = openNamedConnector(r.native, source.Provider, nil); err != nil {
-			return r.python(), true
-		}
-		r.account = nil
-	}
+	var err error
 	if r.verify, err = core.ApprovalVerifyMode(r.native.conf.Opt("approval", "verify"), r.native.rt.tr); err != nil {
 		return r.fail(err), true
 	}
+	return r.loadDeclaredPreflight(ctx)
+}
+
+// openSendConnectors selects and opens the sending and reading connectors matching `connecteur_du_canal`:
+// connectors with `ENVOI_PAR_CANAL` route by channel account; all others use the active connector.
+func (r *sendRun) openSendConnectors(ctx context.Context) error {
+	trialVal, _, err := r.native.db.Setting(ctx, demoMarkerKey)
+	if err != nil {
+		return err
+	}
+	trial := trialVal == "1"
+	activeSys := activeSystemOf(r.native.conf)
+	if trial {
+		activeSys = demo.Name
+	}
+	if err := unusableConnector(r.native, activeSys, trial); err != nil {
+		return err
+	}
+	channelID := cmdMustInt(r.target.Channel, "id")
+	channel, err := r.native.db.PreflightChannelOf(ctx, channelID)
+	if err != nil {
+		return err
+	}
+	if channel == nil {
+		return errors.New("send: channel not found")
+	}
+	if !trial && slices.Contains(routedSendConnectors, channel.System) {
+		choice, err := resolveChannelSource(ctx, r.native, channel.System, channel.AccountID)
+		if err != nil {
+			return err
+		}
+		conn, err := openTrialConnector(ctx, r.native, choice.Provider, choice.Account)
+		if err != nil {
+			return err
+		}
+		r.routed = true
+		r.connector, r.reader, r.account = conn, conn, choice.Account
+		r.source = messageSource{Channel: *channel, Provider: choice.Provider, Native: true, Account: choice.Account}
+		return nil
+	}
+	activeConn, err := openTrialConnector(ctx, r.native, activeSys, nil)
+	if err != nil {
+		return err
+	}
+	r.routed = channel.System == activeSys
+	r.connector, r.reader, r.account = activeConn, activeConn, nil
+	r.source = messageSource{Channel: *channel, Provider: activeSys, Native: true}
+	if r.routed && !trial && activeSys != demo.Name {
+		if choice, err := resolveChannelSource(ctx, r.native, activeSys, channel.AccountID); err == nil && choice.Account != nil {
+			if reader, err := openTrialConnector(ctx, r.native, choice.Provider, choice.Account); err == nil {
+				r.reader = reader
+				r.source.Account = choice.Account
+			}
+		}
+	}
+	return nil
+}
+
+// loadDeclaredPreflight loads the `--preflight` row when given, refusing corrupt JSON natively.
+func (r *sendRun) loadDeclaredPreflight(ctx context.Context) (int, bool) {
 	if !r.v.has("preflight") {
 		return 0, false
 	}
@@ -232,34 +267,16 @@ func (r *sendRun) chooseSource(ctx context.Context) (int, bool) {
 		return r.failUsage(err.Error()), true
 	}
 	if _, ok := core.ParsePreflightMode(facts.Mode); !ok {
-		return r.python(), true
-	}
-	if facts.ChannelID == nil || *facts.ChannelID != channelID {
-		return r.python(), true
+		return r.failUsage("corrupt preflight mode"), true
 	}
 	if _, ok := core.ParseMailFilesJSON(facts.Attachments); !ok {
-		return r.python(), true
+		return r.failUsage("corrupt preflight attachments"), true
 	}
 	if _, _, ok := core.ParseConfirmContext(facts.Context); !ok {
-		return r.python(), true
+		return r.failUsage("corrupt preflight context"), true
 	}
 	r.declared = &facts
 	return 0, false
-}
-
-// sendable says whether Go sends through this source: a chat connector routed by the channel, or the active connector
-// when it is the system of the channel (Microsoft 365, or a mail connector for a mail conversation).
-func (r *sendRun) sendable(source messageSource, channelType string) bool {
-	if !slices.Contains(sendThroughActive, source.Provider) {
-		return source.Native && slices.Contains(sendConnectors, source.Provider)
-	}
-	if source.Provider != activeSystemOf(r.native.conf) {
-		return false
-	}
-	if source.Provider == m365.Name {
-		return source.Native
-	}
-	return source.MailNative && channelType == core.ChannelMail
 }
 
 // intField reads a nullable integer column of a row, nil when it is NULL or absent.

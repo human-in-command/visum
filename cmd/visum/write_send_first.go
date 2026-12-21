@@ -1,7 +1,7 @@
 // The first message of the native `send` (ported from `envoyer` of `assistant/services_chat.py`): `--person`, or a
 // proposal without an original message. It goes through the same guardrails as a reply, with the people it goes to in
 // place of a message. Go sends it to a conversation that exists, and creates the one not created yet at the send
-// (write_send_create.go); a dry run whose connector cannot show its calls to the target is Python's whole.
+// (write_send_create.go).
 
 //nolint:misspell // the internal keys and stored values are French, byte for byte
 package main
@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/human-in-command/visum/internal/connectors/demo"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -25,7 +26,6 @@ type firstSend struct {
 	group        bool
 	pairTarget   *core.ChatTarget
 	pairCalls    core.Value // the calls a conversation of two not created yet would take
-	handOver     bool       // the connector cannot show the calls to this target: Python's whole
 	groupTargets *core.GroupTargets
 	createdRef   string
 }
@@ -47,12 +47,30 @@ func newFirstSend(channel map[string]any, people []store.PreflightPersonRow) *fi
 // readPersonTarget reads `send --person`: the conversation `propose --person` would choose, and the text given.
 func (r *sendRun) readPersonTarget(ctx context.Context) (int, bool) {
 	tr := r.native.rt.tr
+	if _, err := readSpacesOrConfigError(r.native.conf); err != nil {
+		return r.fail(err), true
+	}
 	entries, allAccounts, defSys, readable, err := loadChatAccounts(ctx, r.native)
 	if err != nil {
 		return r.failUsage(err.Error()), true
 	}
 	if !readable {
-		return r.python(), true
+		trialVal, _, err := r.native.db.Setting(ctx, demoMarkerKey)
+		if err != nil {
+			return r.failUsage(err.Error()), true
+		}
+		trial := trialVal == "1"
+		activeSys := activeSystemOf(r.native.conf)
+		if trial {
+			activeSys = demo.Name
+		}
+		if err := unusableConnector(r.native, activeSys, trial); err != nil {
+			return r.fail(err), true
+		}
+		return r.fail(&core.AppError{Code: core.CodeConfigInvalid,
+			Reason: tr.T("msg.registre.unknown_connector",
+				core.StringParam("connector", activeSys),
+				core.StringParam("known", strings.Join(core.BuiltInConnectors, ", ")))}), true
 	}
 	chat, err := resolvePersonChat(ctx, r.native, r.v, entries, allAccounts, defSys)
 	if err != nil {
@@ -180,8 +198,9 @@ func (r *sendRun) readCreation(ctx context.Context) error {
 	}
 	f.pairCalls = core.PlannedPairCalls(target, cmdRowString(r.target.Channel, "ref_externe"), tr)
 	if planner, ok := r.connector.(core.ConnectorPlannedCalls); ok {
-		f.pairCalls, ok = planner.PlannedCalls(target)
-		f.handOver = !ok
+		if calls, ok := planner.PlannedCalls(target); ok {
+			f.pairCalls = calls
+		}
 	}
 	return nil
 }

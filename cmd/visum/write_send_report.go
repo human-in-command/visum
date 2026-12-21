@@ -68,9 +68,27 @@ func (r *sendRun) deliverReport(ctx context.Context, text, summary string) (core
 		return core.SentReport{}, err
 	}
 	if mode != "bridge" {
+		system, native, err := resolveReactionSource(ctx, r.native)
+		if err != nil {
+			return core.SentReport{}, err
+		}
+		if !native {
+			if _, err := openTrialConnector(ctx, r.native, system, nil); err != nil {
+				return core.SentReport{}, err
+			}
+			return core.SentReport{}, reportUndelivered{
+				r.native.rt.tr.T("msg.notification.not_sent",
+					core.StringParam("erreur", capabilityMissingError(r.native.rt.tr, system, "").Error())),
+			}
+		}
 		notes := notesWriter{native: r.native, warn: func(w string) { r.warnings = append(r.warnings, w) }}
 		res, err := notes.SendNotes(ctx, text, summary)
 		if err != nil {
+			var connErr *core.ConnectorError
+			if errors.As(err, &connErr) {
+				return core.SentReport{}, reportUndelivered{r.native.rt.tr.T("msg.notification.not_sent",
+					core.StringParam("erreur", connErr.Reason))}
+			}
 			return core.SentReport{}, err
 		}
 		if !res.OK {

@@ -47,17 +47,11 @@ func (r *sendRun) check(ctx context.Context) int {
 	if err != nil {
 		return r.failUsage(err.Error())
 	}
-	if r.first != nil && r.first.handOver {
-		return r.python()
-	}
 	c := &sendCheck{facts: facts, defaultMark: facts.Mode.Mark, mode: facts.Mode}
 	c.autoWay = c.mode.Send == core.SendAuto && !facts.AutoSuspended
 	override, err := r.markOverride(ctx, c)
 	if err != nil {
 		return r.fail(err)
-	}
-	if override.handOver {
-		return r.python()
 	}
 	c.markApproval = override.approval
 	if err := r.readMembers(ctx, c); err != nil {
@@ -187,9 +181,21 @@ func (r *sendRun) render(ctx context.Context, c *sendCheck) ([]core.Refusal, err
 		}
 	}
 	return core.LocalSendRefusals(core.LocalSendCheck{Plain: caps.PlainTextOnly, Limit: caps.MaxTextRunes,
-		MarkedText: c.markedText, HTML: c.html, Routed: true, System: cmdRowString(r.target.Channel, "systeme"),
+		MarkedText: c.markedText, HTML: c.html, Routed: r.routed, System: cmdRowString(r.target.Channel, "systeme"),
 		ChannelType: cmdRowString(r.target.Channel, "type"), Mark: c.mode.Mark, Text: r.text,
 		Closed: core.SendClosedReason(caps.Source, draftOnly, tr)}, tr), nil
+}
+
+// filterUnsupportedChannelRefusals drops EvaluateSend's empty-target unsupported_channel refusal when c.target == ""
+// so LocalSendRefusals alone emits the single refusal naming canal["type"], matching Python.
+func filterUnsupportedChannelRefusals(refusals []core.Refusal) []core.Refusal {
+	out := make([]core.Refusal, 0, len(refusals))
+	for _, ref := range refusals {
+		if ref.Code != core.CodeUnsupportedChannel {
+			out = append(out, ref)
+		}
+	}
+	return out
 }
 
 // evaluate gathers the refusals of the rules of the send (`controler_envoi`), the local ones, the ones of the mark,
@@ -211,6 +217,9 @@ func (r *sendRun) evaluate(c *sendCheck, local, override []core.Refusal) {
 		TargetKind: c.target, Proposal: c.proposal, Approval: c.approval, Mandate: c.facts.Mandate, VerifyMode: r.verify,
 		Now: nowISO(r.native), MailToOwner: c.facts.AuthorIsOwner, Members: r.memberEvidence(c),
 		ForbiddenTerms: c.facts.ForbiddenTerms, Text: r.text, UnreadAttachments: c.facts.UnreadAttachments}, tr)
+	if c.target == "" {
+		c.refusals = filterUnsupportedChannelRefusals(c.refusals)
+	}
 	c.refusals = append(append(c.refusals, local...), override...)
 	if c.html != nil {
 		if _, warning := core.TeamsSizeRefusals(*c.html, tr); warning != "" {
