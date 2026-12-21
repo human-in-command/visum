@@ -51,7 +51,7 @@ systemd-tmpfiles --create /etc/tmpfiles.d/visum.conf
 install -d -o visum -g visum -m 0700 /etc/visum
 #     First-run config: create assistant.ini as the visum user (or move an
 #     existing one in), Visum reads it at ASSISTANT_CONF.
-#touch /etc/visum/assistant.ini && chown visum:visum /etc/visum/assistant.ini
+touch /etc/visum/assistant.ini && chown visum:visum /etc/visum/assistant.ini
 
 # 3. Units.
 cp visum.socket visum.service /etc/systemd/system/
