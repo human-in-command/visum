@@ -8,6 +8,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -48,16 +49,23 @@ func caseSummaryLine(row map[string]any, loc *time.Location) CaseSummaryLine {
 	}
 }
 
+// caseListWhere builds the WHERE part of `case list` (state filter and sealed-only
+// exclusion); sealed-only cases stay hidden, shared multi-party cases remain visible.
+func caseListWhere(state string, all bool) (string, []any) {
+	conds := []string{unsealedCaseCondition("dossier")}
+	args := []any{}
+	if state != "" {
+		conds = append(conds, "etat=?")
+		args = append(args, state)
+	} else if !all {
+		conds = append(conds, "etat NOT IN ('clos','abandonne')")
+	}
+	return "WHERE " + strings.Join(conds, " AND ") + " ", args
+}
+
 // CaseList is `case list` (dossier_lister).
 func (d *DB) CaseList(ctx context.Context, opts CaseListOptions) (CaseListResult, error) {
-	where := ""
-	args := []any{}
-	if opts.State != "" {
-		where = "WHERE etat=? "
-		args = append(args, opts.State)
-	} else if !opts.All {
-		where = "WHERE etat NOT IN ('clos','abandonne') "
-	}
+	where, args := caseListWhere(opts.State, opts.All)
 	limit := listLimitValue(opts.Limit, 50)
 	result := CaseListResult{Cases: []CaseSummaryLine{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -152,7 +160,7 @@ type CaseProfile struct {
 func (d *DB) CaseShow(ctx context.Context, caseID int64, loc *time.Location) (CaseProfile, error) {
 	var profile CaseProfile
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, "SELECT * FROM dossier WHERE id=?", caseID)
+		row, err := oneRow(ctx, c, "SELECT * FROM dossier WHERE id=? AND "+unsealedCaseCondition("dossier"), caseID)
 		if err != nil {
 			return err
 		}
@@ -218,8 +226,8 @@ func (d *DB) CaseShow(ctx context.Context, caseID int64, loc *time.Location) (Ca
 				Author: textPtr(message, "auteur_nom"), Subject: textPtr(message, "objet"), Status: rowString(message, "statut"),
 			})
 		}
-		noteRows, err := rowMap(ctx, c,
-			"SELECT * FROM note WHERE objet_table='dossier' AND objet_id=? AND valide_au IS NULL ORDER BY id", caseID)
+		noteRows, err := rowMap(ctx, c, "SELECT * FROM note WHERE objet_table='dossier' AND objet_id=? AND valide_au IS NULL AND "+
+			unsealedNoteCondition("note")+" ORDER BY id", caseID)
 		if err != nil {
 			return err
 		}

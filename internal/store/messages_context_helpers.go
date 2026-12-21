@@ -231,7 +231,8 @@ func sendHistoryOnConn(ctx context.Context, c *sql.Conn, channelIDs, messageIDs 
 	propRows, err := rowMap(ctx, c,
 		"SELECT pr.id, pr.cree_le, pr.message_id, pr.texte, pr.jugement_auto, pr.action, pr.etat, r.reponse, r.verdict "+
 			"FROM proposition pr LEFT JOIN reponse_titulaire r ON r.id=(SELECT MAX(id) FROM reponse_titulaire WHERE proposition_id=pr.id) "+
-			"WHERE pr.canal_id IN ("+channelMarks+") OR pr.message_id IN ("+messageMarks+") ORDER BY pr.id DESC LIMIT ?",
+			"WHERE (pr.canal_id IN ("+channelMarks+") OR pr.message_id IN ("+messageMarks+")) AND "+unsealedProposalCondition("pr")+
+			" ORDER BY pr.id DESC LIMIT ?",
 		args...)
 	if err != nil {
 		return history, err
@@ -245,7 +246,8 @@ func sendHistoryOnConn(ctx context.Context, c *sql.Conn, channelIDs, messageIDs 
 		})
 	}
 	sendRows, err := rowMap(ctx, c,
-		"SELECT * FROM envoi WHERE canal_id IN ("+channelMarks+") OR message_id IN ("+messageMarks+") ORDER BY id DESC LIMIT ?",
+		"SELECT * FROM envoi WHERE (canal_id IN ("+channelMarks+") OR message_id IN ("+messageMarks+")) AND "+
+			unsealedSendCondition("envoi")+" ORDER BY id DESC LIMIT ?",
 		args...)
 	if err != nil {
 		return history, err
@@ -262,20 +264,8 @@ func sendHistoryOnConn(ctx context.Context, c *sql.Conn, channelIDs, messageIDs 
 
 // recentLogOnConn is the recent log of a person or a case (`journal_lister` without the cutoff notice).
 func recentLogOnConn(ctx context.Context, c *sql.Conn, personID, caseID *int64, limit int, loc *time.Location) ([]ContextLogLine, error) {
-	conditions := []string{}
-	params := []any{}
-	if personID != nil {
-		conditions = append(conditions, "(j.personne_id=? OR j.id IN (SELECT journal_id FROM journal_personne WHERE personne_id=?))")
-		params = append(params, *personID, *personID)
-	}
-	if caseID != nil {
-		conditions = append(conditions, "j.dossier_id=?")
-		params = append(params, *caseID)
-	}
-	where := ""
-	if len(conditions) > 0 {
-		where = "WHERE " + strings.Join(conditions, " AND ")
-	}
+	conds, params := journalReadConds(personID, caseID, "")
+	where := "WHERE " + strings.Join(conds, " AND ")
 	if limit <= 0 {
 		limit = 10
 	}

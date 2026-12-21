@@ -145,7 +145,7 @@ func (d *DB) StateSnapshot(ctx context.Context, nowISO string) (out StateSnapsho
 				ActiveFrom: rowTextPtr(row, "actif_du"), ExpiresAt: rowTextPtr(row, "expire_le"),
 			})
 		}
-		rows, qerr = rowMap(ctx, c, "SELECT * FROM reveil WHERE suite IS NULL ORDER BY id")
+		rows, qerr = rowMap(ctx, c, "SELECT * FROM reveil WHERE suite IS NULL AND "+unsealedWakeupCondition("reveil")+" ORDER BY id")
 		if qerr != nil {
 			return qerr
 		}
@@ -391,7 +391,7 @@ func (d *DB) ReactiveChannels(ctx context.Context, nowISO string) ([]StateReacti
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		rows, qerr := rowMap(ctx, c,
 			"SELECT id, systeme, compte_id, type, titre, ref_externe, reactif_jusqu_a FROM canal "+
-				"WHERE reactif_jusqu_a IS NOT NULL AND reactif_jusqu_a>?", nowISO)
+				"WHERE reactif_jusqu_a IS NOT NULL AND reactif_jusqu_a>? AND "+unsealedChannelCondition("canal"), nowISO)
 		if qerr != nil {
 			return qerr
 		}

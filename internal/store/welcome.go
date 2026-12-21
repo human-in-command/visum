@@ -180,8 +180,7 @@ func (d *DB) welcomeCore(ctx context.Context, opts WelcomeOptions, tr *core.Tran
 		if err := welcomeWakeups(ctx, c, opts.Location, tr, result); err != nil {
 			return err
 		}
-		styles, err := countWhere(ctx, c,
-			"SELECT COUNT(*) AS n FROM style_titulaire WHERE statut='propose' AND valide_au IS NULL")
+		styles, err := countWhere(ctx, c, welcomeStylesToValidateSQL)
 		if err != nil {
 			return err
 		}
@@ -302,9 +301,22 @@ func welcomeMarkPhrase(tr *core.Translator, stored string) string {
 	return stored
 }
 
+// welcomeOpenWakeupsSQL reads the open wake-ups of `welcome`, all-sealed message wake-ups
+// hidden.
+var welcomeOpenWakeupsSQL = "SELECT * FROM reveil WHERE suite IS NULL AND " +
+	unsealedWakeupCondition("reveil") + " ORDER BY id"
+
+// welcomeStylesToValidateSQL counts the styles to validate, sealed ones hidden.
+var welcomeStylesToValidateSQL = "SELECT COUNT(*) AS n FROM style_titulaire WHERE statut='propose' AND valide_au IS NULL AND " +
+	unsealedStyleCondition("style_titulaire")
+
+// welcomeUncertainSendsSQL is the welcome uncertain list, sealed sends hidden.
+var welcomeUncertainSendsSQL = "SELECT id, type, le, canal_id, message_id FROM envoi WHERE simule=0 AND http IS NULL AND " +
+	"ref_message IS NULL AND " + unsealedSendCondition("envoi") + " ORDER BY id"
+
 // welcomeWakeups reads the open wake-ups and the failed ones (`reveils_rates`).
 func welcomeWakeups(ctx context.Context, c *sql.Conn, loc *time.Location, tr *core.Translator, result *WelcomeResult) error {
-	rows, err := rowMap(ctx, c, "SELECT * FROM reveil WHERE suite IS NULL ORDER BY id")
+	rows, err := rowMap(ctx, c, welcomeOpenWakeupsSQL)
 	if err != nil {
 		return err
 	}
@@ -331,8 +343,7 @@ func welcomeWakeups(ctx context.Context, c *sql.Conn, loc *time.Location, tr *co
 
 // uncertainSends is the welcome uncertain list: real sends with no outcome known.
 func uncertainSends(ctx context.Context, c *sql.Conn, loc *time.Location) ([]UncertainSend, error) {
-	rows, err := rowMap(ctx, c,
-		"SELECT id, type, le, canal_id, message_id FROM envoi WHERE simule=0 AND http IS NULL AND ref_message IS NULL ORDER BY id")
+	rows, err := rowMap(ctx, c, welcomeUncertainSendsSQL)
 	if err != nil {
 		return nil, err
 	}

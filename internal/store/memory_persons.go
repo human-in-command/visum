@@ -314,7 +314,8 @@ func (d *DB) PersonShow(ctx context.Context, ref string, loc *time.Location) (Pe
 			})
 		}
 		noteRows, err := rowMap(ctx, c,
-			"SELECT * FROM note WHERE objet_table='personne' AND objet_id=? AND valide_au IS NULL ORDER BY id", pid)
+			"SELECT * FROM note WHERE objet_table='personne' AND objet_id=? AND valide_au IS NULL AND "+
+				unsealedNoteCondition("note")+" ORDER BY id", pid)
 		if err != nil {
 			return err
 		}

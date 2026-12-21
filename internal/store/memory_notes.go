@@ -93,23 +93,14 @@ type NoteListResult struct {
 
 // NoteList is `note list` (note_lister).
 func (d *DB) NoteList(ctx context.Context, opts NoteListOptions) (NoteListResult, error) {
-	conds := []string{"1=1"}
-	args := []any{}
-	if opts.On != "" {
-		table, id, err := core.ParseScopeRef(opts.On)
-		if err != nil {
-			return NoteListResult{}, fmt.Errorf("%w: %s", ErrInvalidScope, opts.On)
-		}
-		conds = append(conds, "objet_table=? AND objet_id=?")
-		args = append(args, table, id)
-	}
-	if !opts.All {
-		conds = append(conds, "valide_au IS NULL")
+	conds, args, err := noteListConds(opts)
+	if err != nil {
+		return NoteListResult{}, err
 	}
 	where := strings.Join(conds, " AND ")
 	limit := listLimitValue(opts.Limit, 30)
 	result := NoteListResult{Notes: []NoteLine{}}
-	err := d.readConn(ctx, func(c *sql.Conn) error {
+	err = d.readConn(ctx, func(c *sql.Conn) error {
 		rows, err := rowMap(ctx, c,
 			"SELECT id, objet_table, objet_id, texte, auteur, source, valide_du, valide_au FROM note WHERE "+where+" ORDER BY id DESC LIMIT ?",
 			append(args, limit)...)
@@ -145,6 +136,26 @@ func (d *DB) NoteList(ctx context.Context, opts NoteListOptions) (NoteListResult
 	result.Total = info.Total
 	result.Truncated = info.Truncated
 	return result, nil
+}
+
+// noteListConds builds the WHERE parts of `note list` (object filter, open-only, sealed
+// exclusion); derived text of sealed persons stays hidden, `--all` included.
+func noteListConds(opts NoteListOptions) ([]string, []any, error) {
+	conds := []string{"1=1"}
+	args := []any{}
+	if opts.On != "" {
+		table, id, err := core.ParseScopeRef(opts.On)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%w: %s", ErrInvalidScope, opts.On)
+		}
+		conds = append(conds, "objet_table=? AND objet_id=?")
+		args = append(args, table, id)
+	}
+	if !opts.All {
+		conds = append(conds, "valide_au IS NULL")
+	}
+	conds = append(conds, unsealedNoteCondition("note"))
+	return conds, args, nil
 }
 
 // englishScopeTable is the public word of a stored scope table (core.ScopeRef without the id).
@@ -196,10 +207,32 @@ type LogListResult struct {
 
 // LogList is `log list` (journal_lister). The second answer is the fuzzy-resolution note of
 // the person filter, for the router to surface as a warning.
-func (d *DB) LogList(ctx context.Context, opts LogListOptions) (LogListResult, string, error) {
-	conds := []string{}
+// journalReadConds builds the WHERE parts shared by the journal reads (`log list` and the
+// context log): person, case and type filters, always excluding log entries derived from
+// sealed persons.
+func journalReadConds(personID, caseID *int64, entryType string) ([]string, []any) {
+	conds := []string{unsealedJournalCondition("j")}
 	args := []any{}
+	if personID != nil {
+		conds = append(conds, "(j.personne_id=? OR j.id IN (SELECT journal_id FROM journal_personne WHERE personne_id=?))")
+		args = append(args, *personID, *personID)
+	}
+	if caseID != nil {
+		conds = append(conds, "j.dossier_id=?")
+		args = append(args, *caseID)
+	}
+	if entryType != "" {
+		conds = append(conds, "j.type=?")
+		args = append(args, entryType)
+	}
+	return conds, args
+}
+
+// LogList is `log list` (journal_lister). The second answer is the fuzzy-resolution note of
+// the person filter, for the router to surface as a warning.
+func (d *DB) LogList(ctx context.Context, opts LogListOptions) (LogListResult, string, error) {
 	note := ""
+	var personID *int64
 	if opts.PersonRef != "" {
 		person, resolutionNote, err := d.resolvePerson(ctx, opts.PersonRef)
 		if err != nil {
@@ -207,21 +240,10 @@ func (d *DB) LogList(ctx context.Context, opts LogListOptions) (LogListResult, s
 		}
 		note = resolutionNote
 		pid := mustInt(person, "id")
-		conds = append(conds, "(j.personne_id=? OR j.id IN (SELECT journal_id FROM journal_personne WHERE personne_id=?))")
-		args = append(args, pid, pid)
+		personID = &pid
 	}
-	if opts.CaseID != nil {
-		conds = append(conds, "j.dossier_id=?")
-		args = append(args, *opts.CaseID)
-	}
-	if opts.Type != "" {
-		conds = append(conds, "j.type=?")
-		args = append(args, opts.Type)
-	}
-	where := ""
-	if len(conds) > 0 {
-		where = "WHERE " + strings.Join(conds, " AND ")
-	}
+	conds, args := journalReadConds(personID, opts.CaseID, opts.Type)
+	where := "WHERE " + strings.Join(conds, " AND ")
 	limit := listLimitValue(opts.Limit, 20)
 	result := LogListResult{Entries: []LogEntryLine{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {

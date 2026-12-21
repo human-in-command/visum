@@ -77,6 +77,23 @@ func escapeLike(value string) string {
 	return value
 }
 
+// linkUnsealedObjectSQL keeps links whose object names a sealed person, a sealed
+// conversation, a sealed message or attachment, a sealed proposal or log entry, or a
+// sealed-only case out of `link search`: their values (ticket keys, URLs) derive from the
+// sealed exchange (links on purged messages and attachments go with the purge itself).
+var linkUnsealedObjectSQL = "NOT ((" +
+	"objet_table='personne' AND objet_id IN (" + sealedPersonIDsSQL + ")) " +
+	"OR (objet_table='canal' AND objet_id IN (" + sealedChannelIDsSQL() + ")) " +
+	"OR (objet_table='message' AND EXISTS (SELECT 1 FROM message lm WHERE lm.id=objet_id AND " +
+	sealedMessageCondition("lm") + ")) " +
+	"OR (objet_table='proposition' AND EXISTS (SELECT 1 FROM proposition lp WHERE lp.id=objet_id AND " +
+	sealedProposalCondition("lp") + ")) " +
+	"OR (objet_table='journal' AND EXISTS (SELECT 1 FROM journal lj WHERE lj.id=objet_id AND " +
+	sealedJournalCondition("lj") + ")) " +
+	"OR (objet_table='dossier' AND objet_id IN (" + sealedOnlyCaseIDsSQL() + ")) " +
+	"OR (objet_table='piece' AND EXISTS (SELECT 1 FROM piece lpi JOIN message lpm ON lpm.id=lpi.message_id " +
+	"WHERE lpi.id=objet_id AND " + sealedMessageCondition("lpm") + ")))"
+
 // LinkSearch is `link search` (lien_chercher). connectorNames are the registered connector
 // systems: with the fixed systems they are the documented link systems.
 func (d *DB) LinkSearch(ctx context.Context, system, value string, connectorNames []string, loc *time.Location) (LinkSearchResult, error) {
@@ -91,7 +108,7 @@ func (d *DB) LinkSearch(ctx context.Context, system, value string, connectorName
 	result := LinkSearchResult{System: system, Value: value, Links: []LinkHit{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		rows, err := rowMap(ctx, c,
-			`SELECT * FROM lien WHERE systeme=? AND (valeur=? OR valeur LIKE ? ESCAPE '\') ORDER BY id`,
+			`SELECT * FROM lien WHERE systeme=? AND (valeur=? OR valeur LIKE ? ESCAPE '\') AND `+linkUnsealedObjectSQL+` ORDER BY id`,
 			system, value, "%"+escapeLike(value)+"%")
 		if err != nil {
 			return err
@@ -133,7 +150,8 @@ func (d *DB) LinkSearch(ctx context.Context, system, value string, connectorName
 				})
 			}
 			logRows, err := rowMap(ctx, c,
-				"SELECT id, le, titre FROM journal WHERE dossier_id=? ORDER BY le DESC LIMIT 10", link.object)
+				"SELECT id, le, titre FROM journal WHERE dossier_id=? AND "+unsealedJournalCondition("journal")+
+					" ORDER BY le DESC LIMIT 10", link.object)
 			if err != nil {
 				return err
 			}
@@ -151,7 +169,8 @@ func (d *DB) LinkSearch(ctx context.Context, system, value string, connectorName
 		}
 		if system == "tracker" || hasTicket {
 			logRows, err := rowMap(ctx, c,
-				"SELECT id, le, titre FROM journal WHERE ticket=? ORDER BY le DESC LIMIT 10", value)
+				"SELECT id, le, titre FROM journal WHERE ticket=? AND "+unsealedJournalCondition("journal")+
+					" ORDER BY le DESC LIMIT 10", value)
 			if err != nil {
 				return err
 			}

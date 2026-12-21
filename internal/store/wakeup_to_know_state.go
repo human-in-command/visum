@@ -92,7 +92,7 @@ func nullableText(text *string) core.Value {
 func stateDraftOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, opts ToKnowOptions,
 	tr *core.Translator) (string, *core.Value, error) {
 	query, args := "SELECT id, cree_le, message_id, canal_id, texte FROM proposition WHERE canal_id=? AND "+
-		"etat='ouverte' AND action='propose'", []any{mustInt(sit.Channel, "id")}
+		"etat='ouverte' AND action='propose' AND "+unsealedProposalCondition("proposition"), []any{mustInt(sit.Channel, "id")}
 	if opts.WithoutProposal != nil {
 		query, args = query+" AND id IS NOT ?", append(args, *opts.WithoutProposal)
 	}
@@ -143,13 +143,13 @@ func nullableInt(n *int64) core.Value {
 func draftReplyOnConn(ctx context.Context, c *sql.Conn, draftID, channelID int64, createdAt string) (*core.ProposalReply, error) {
 	sent, err := rowMap(ctx, c, "SELECT COALESCE(emetteur,'titulaire') AS par, MAX(recu_le) AS le FROM message WHERE "+
 		"canal_id=? AND (emetteur IN ('titulaire','assistant','assistant_presume') OR (emetteur IS NULL AND "+
-		"de_titulaire=1)) GROUP BY 1", channelID)
+		"de_titulaire=1)) AND "+unsealedMessageCondition("message")+" GROUP BY 1", channelID)
 	if err != nil {
 		return nil, err
 	}
 	sends, err := rowMap(ctx, c, "SELECT 'assistant' AS par, le FROM envoi WHERE canal_id=? AND simule=0 AND type IN "+
-		"('message','mail') AND proposition_id IS NOT ? AND ((http IS NULL AND ref_message IS NOT NULL) OR http<300)",
-		channelID, draftID)
+		"('message','mail') AND proposition_id IS NOT ? AND ((http IS NULL AND ref_message IS NOT NULL) OR http<300) AND "+
+		unsealedSendCondition("envoi"), channelID, draftID)
 	if err != nil {
 		return nil, err
 	}
