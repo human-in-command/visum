@@ -17,7 +17,6 @@ import (
 const (
 	CodeForcedMark         = "forced_mark"
 	CodeMailMark           = "mail_mark"
-	CodeManualMark         = "manual_mark"
 	CodeMessageAlreadySent = "message_already_sent"
 )
 

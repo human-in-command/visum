@@ -83,6 +83,9 @@ PARTLY_NATIVE_COMMANDS = {
     # the checks, the refusals and --dry-run of a reply on a chat connector or on the trial database are native (#473);
     # a first message, inline images, a mail with a mark asked, other connectors and the real send are Python's
     ("send",),
+    ("mail", "create"),
+    ("mail", "reply"),
+    ("mail", "forward"),
 }
 
 
