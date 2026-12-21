@@ -48,10 +48,39 @@ func TestPurgeSelectionsAndDrops(t *testing.T) {
 	if created["seal_purge"] >= created["seal_purge_case"] ||
 		created["seal_purge_case"] >= created["seal_purge_journal"] ||
 		created["seal_purge_case"] >= created["seal_purge_note"] ||
+		created["seal_purge_proposal"] >= created["seal_purge_note"] ||
+		created["seal_purge_journal"] >= created["seal_purge_note"] ||
 		created["seal_purge_channel"] >= created["seal_purge_proposal"] ||
 		created["seal_purge_channel"] >= created["seal_purge_preflight"] ||
 		created["seal_purge_channel"] >= created["seal_purge_style"] {
 		t.Errorf("selection dependency order violated: %+v", created)
+	}
+}
+
+func TestDerivedLinkAndNoteSelectionsCoverDerivedStores(t *testing.T) {
+	linkWhere := derivedLinkObjectCondition()
+	for _, want := range []string{
+		"objet_table='message' AND objet_id IN " + purgedMessages,
+		"objet_table='piece' AND objet_id IN " + purgedPieces,
+		"objet_table='dossier' AND objet_id IN " + purgedCases,
+		"objet_table='proposition' AND objet_id IN " + purgedProposals,
+		"objet_table='journal' AND objet_id IN " + purgedJournals,
+		"objet_table='note' AND objet_id IN " + purgedNotes,
+		"objet_table='preflight' AND objet_id IN " + purgedPreflights,
+		"objet_table='style_titulaire' AND objet_id IN " + purgedStyles,
+	} {
+		if !strings.Contains(linkWhere, want) {
+			t.Errorf("derivedLinkObjectCondition lacks %q: %s", want, linkWhere)
+		}
+	}
+	noteSQL := purgeNoteSelectionSQL()
+	for _, want := range []string{
+		"objet_table='proposition' AND objet_id IN " + purgedProposals,
+		"objet_table='journal' AND objet_id IN " + purgedJournals,
+	} {
+		if !strings.Contains(noteSQL, want) {
+			t.Errorf("purgeNoteSelectionSQL lacks %q: %s", want, noteSQL)
+		}
 	}
 }
 

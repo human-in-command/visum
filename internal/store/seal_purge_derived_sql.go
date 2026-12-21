@@ -57,12 +57,15 @@ func purgeJournalSelectionSQL() string {
 }
 
 // purgeNoteSelectionSQL selects all note versions (open and closed) on the person, their sealed conversations,
-// sealed-only cases, purged messages/attachments, and closed dangling message/attachment notes. Takes the person id once.
+// sealed-only cases, purged proposals and log entries, purged messages/attachments, and closed dangling
+// message/attachment notes. Takes the person id once.
 func purgeNoteSelectionSQL() string {
 	return "CREATE TEMP TABLE seal_purge_note AS SELECT id FROM note " +
 		"WHERE (objet_table='personne' AND objet_id=?) " +
 		"OR (objet_table='canal' AND objet_id IN " + purgedChannels + ") " +
 		"OR (objet_table='dossier' AND objet_id IN " + purgedCases + ") " +
+		"OR (objet_table='proposition' AND objet_id IN " + purgedProposals + ") " +
+		"OR (objet_table='journal' AND objet_id IN " + purgedJournals + ") " +
 		"OR (objet_table='message' AND (objet_id IN " + purgedMessages +
 		" OR NOT EXISTS (SELECT 1 FROM message m WHERE m.id=note.objet_id))) " +
 		"OR (objet_table='piece' AND (objet_id IN " + purgedPieces +
@@ -105,11 +108,16 @@ func derivedSemanticObjectCondition() string {
 		"OR (objet_table='style_titulaire' AND objet_id IN " + purgedStyles + ")"
 }
 
-// derivedLinkObjectCondition matches `lien` rows for purged messages, attachments, and sealed-only cases.
+// derivedLinkObjectCondition matches `lien` rows for purged messages, attachments, and purged derived stores.
 func derivedLinkObjectCondition() string {
 	return "(objet_table='message' AND objet_id IN " + purgedMessages + ") " +
 		"OR (objet_table='piece' AND objet_id IN " + purgedPieces + ") " +
-		"OR (objet_table='dossier' AND objet_id IN " + purgedCases + ")"
+		"OR (objet_table='dossier' AND objet_id IN " + purgedCases + ") " +
+		"OR (objet_table='proposition' AND objet_id IN " + purgedProposals + ") " +
+		"OR (objet_table='journal' AND objet_id IN " + purgedJournals + ") " +
+		"OR (objet_table='note' AND objet_id IN " + purgedNotes + ") " +
+		"OR (objet_table='preflight' AND objet_id IN " + purgedPreflights + ") " +
+		"OR (objet_table='style_titulaire' AND objet_id IN " + purgedStyles + ")"
 }
 
 // derivedHistoryCondition matches `historique` entries for all purged rows, blanked conversation titles, and
