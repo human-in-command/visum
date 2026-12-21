@@ -8,7 +8,7 @@ Connects Visum to a self-hosted WhatsApp bridge over HTTP/HTTPS using only the G
 
 This connector is **100 % optional**: it composes freely beside Microsoft 365, Gmail, IMAP, and SMS accounts in the same Visum database and the same `assistant.ini`. **GOWA runs beside Visum, never inside it** — Visum ships no WhatsApp daemon, no media store, and no pairing session of its own.
 
-Same SHA-256 Pre-Flight gate, same owner approval (`--approval`), same mandates and writing styles. Plain text only (`TEXTE_BRUT = True`, `TEXTE_MAX = 4096`), no inline images, no mail, no reactions, no group creation, and **direct sending stays closed until the owner sets `ENVOI=direct`** in the vault.
+Same SHA-256 Pre-Flight gate, same owner approval (`--approval`), same mandates and writing styles. Plain text only (`TEXTE_BRUT = True`, `TEXTE_MAX = 4096`), no inline images, no mail, no group creation (reactions can be sent, see below), and **direct sending stays closed until the owner sets `ENVOI=direct`** in the vault.
 
 ## ⚠️ Read this first: an unofficial client, outside Meta's terms
 
@@ -126,7 +126,8 @@ Messages newer than or equal to the live collection cursor are left to regular c
 - **Attachments** (images, documents, voice notes/audio) are collected as pieces and downloaded on demand (`GET /message/{message_id}/download?phone=<chat_jid>`), with size checks before and after transfer and a safe-path check on the server-reported file path. Writes always go through the safe attachment writer (`rest.ecrire_piece` in `internal/connectors/client.go`): `0600` files, no overwrites, forbidden extensions refused.
 - **Sending** is a single `POST /send/message` per message, with an `Idempotency-Key` derived from the confirmed pre-flight; it is never retried blindly. A timeout, a `5xx`, or a `2xx` reply without a message id is classified uncertain (`ErreurEnvoiIncertain`) so the send reservation locks instead of double-sending. `4xx` replies are certain failures. Sending is refused outright (zero network calls) until `ENVOI=direct` is set in the vault by the owner.
 - **Reactions** are collected on the existing message read: GOWA exposes them in the `reactions` field of each `GET /chat/{chat_jid}/messages` message payload (`emoji`, `sender_jid`, `sender_display_name`, `is_from_me`, `timestamp`), parsed into normalized `SourceReaction` entries (emoji, author JID/name, owner attribution via `is_from_me`, UTC timestamp when GOWA tells it). No extra call, no extra cursor: when a message carries no reactions, collection and cursors are unchanged.
-- **Not supported**, refused in a classed way: mail operations, sending reactions, and group creation. WhatsApp groups you already belong to are collected read-only or written to like any other chat.
+- **Sending a reaction** (or taking it away) is one `POST /message/{message_id}/reaction` per reaction, with the chat JID and the emoji (`""` to remove it), behind the same SHA-256 pre-flight (`reaction` action on that chat), an `Idempotency-Key` derived from the confirmed pre-flight, and `ENVOI=direct`: until the owner sets it, the write is refused outright (zero network calls). The emoji is normalized the same way as Microsoft 365: a known name (`like`, `heart`, `laugh`, `surprised`, `sad`, `angry`) becomes its emoji, a literal emoji passes as it is, anything else is a classed usage refusal. As for messages, a timeout or a `5xx` is an uncertain write (`ErreurEnvoiIncertain`) so nobody retries before looking; a `4xx` is a certain failure.
+- **Not supported**, refused in a classed way: mail operations and group creation. WhatsApp groups you already belong to are collected read-only or written to like any other chat.
 
 ## Phone identities & routing
 
