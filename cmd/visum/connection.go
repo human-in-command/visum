@@ -1,11 +1,13 @@
 // The native `visum connection` command (ported from `cmd_connexion` of `assistant/services_connexion.py`
 // and `assistant/coffre.py`): manages `--settings` (reading KEY=VALUE lines on stdin without echo),
 // `--import-files` (migrating legacy `token.json` / `app.env` files into the SQLite vault), and
-// `--state` (offline token scopes, validity, expiry, and stored setting key names). Live OAuth
-// flows and live bridge/IMAP checks continue to delegate to Python until each adapter is ported.
+// `--state` (offline token scopes, validity, expiry, and stored setting key names). Gmail signs in
+// natively (loopback PKCE, issue #576); the other live OAuth flows and the live bridge/IMAP checks
+// continue to delegate to Python until each adapter is ported.
 package main
 
 import (
+	"bufio"
 	"context"
 	"io"
 	"os"
@@ -13,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors"
+	"github.com/human-in-command/visum/internal/connectors/gmail"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/platform"
 	"github.com/human-in-command/visum/internal/store"
@@ -21,6 +24,29 @@ import (
 // readSettingsInput reads settings lines from stdin (overridden in unit tests).
 var readSettingsInput = func(prompt string, stderr io.Writer) (string, error) {
 	return platform.ReadSettingsInput(os.Stdin, prompt, stderr)
+}
+
+// readSignInPaste watches stdin for the callback address the owner may paste when the browser sits on another
+// machine (overridden in unit tests). The channel closes when stdin ends; only a line carrying a code or an error
+// is forwarded, and the address is never logged.
+var readSignInPaste = func() <-chan string {
+	pasted := make(chan string, 1)
+	go func() {
+		defer close(pasted)
+		reader := bufio.NewReader(os.Stdin)
+		for {
+			line, err := reader.ReadString('\n')
+			if trimmed := strings.TrimRight(line, "\r\n"); trimmed != "" &&
+				(strings.Contains(trimmed, "code=") || strings.Contains(trimmed, "error=")) {
+				pasted <- trimmed
+				return
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
+	return pasted
 }
 
 // connectionDecl declares the flags accepted by `visum connection`.
@@ -202,6 +228,9 @@ func connectionInspectOrDelegate(ctx context.Context, native nativeRead, v *leaf
 		return handToPython(native, v, stdout, stderr)
 	}
 	if provider != "demo" && !v.flag("etat") { //nolint:misspell // internal dest name, shared with Python
+		if provider == gmail.Name {
+			return connectionGmailSignIn(ctx, native, v, internal, target, wantJSON, stdout, stderr)
+		}
 		return handToPython(native, v, stdout, stderr)
 	}
 	vaultAccount := core.VaultAccountSlug(target.Account)
@@ -227,6 +256,70 @@ func connectionInspectOrDelegate(ctx context.Context, native nativeRead, v *leaf
 	return succeed(native, internal, renderConnectionState(res), warnings, wantJSON, stdout, stderr)
 }
 
+// gmailSignInConnector is the loopback PKCE sign-in the Gmail adapter answers with.
+type gmailSignInConnector interface {
+	SignInWithPaste(ctx context.Context, show func(line string), pasted <-chan string) (core.ConnectorRights, error)
+}
+
+// connectionGmailSignIn answers `connection --connector gmail` (and `--account`) natively: the OAuth 2.0
+// loopback PKCE flow of the adapter, the URL and the wait said on stderr, the pasted callback address accepted,
+// and the answer of the reference (`connecter` of `assistant/connecteurs/gmail/connexion.py`): connected, where the
+// token is stored, the rights it grants, and the send mode. No secret is ever printed or logged.
+func connectionGmailSignIn(ctx context.Context, native nativeRead, v *leafValues, internal string,
+	target core.ConnectionTarget, wantJSON bool, stdout, stderr io.Writer) int {
+	conn, err := openNamedConnector(native, gmail.Name, target.Account)
+	if err != nil {
+		return handToPython(native, v, stdout, stderr) //nolint:nilerr // an unreadable configuration is Python's to report
+	}
+	signer, ok := conn.(gmailSignInConnector)
+	if !ok {
+		return handToPython(native, v, stdout, stderr)
+	}
+	show := func(line string) {
+		_, _ = io.WriteString(stderr, line+"\n")
+	}
+	if _, err := signer.SignInWithPaste(ctx, show, readSignInPaste()); err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	vaultAccount := core.VaultAccountSlug(target.Account)
+	checkURL := func(raw string) error {
+		_, err := connectors.CheckURL(raw, native.rt.tr)
+		return err
+	}
+	res, err := native.db.ConnectionState(ctx, gmail.Name, vaultAccount,
+		native.conf.Opt("general", "default_country_code"), checkURL, native.now, native.rt.tr, native.rt.loc)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	dbPath, err := native.db.DatabaseListPath(ctx)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	data := objectOf(
+		fld("connecte", core.BoolValue(true)),
+		fld("stockage", nullableTextValue(nonEmptyPtr(dbPath))),     //nolint:misspell // internal key, translated at the boundary
+		fld("droits", core.ObjectValue(gmailConnectionRights(res))), //nolint:misspell // internal key, translated at the boundary
+		fld("envoi", core.StringValue(res.Send)),
+	)
+	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+}
+
+// gmailConnectionRights is the `droits` object of the Gmail connection answers: validity, expiry, scopes,
+// calendar scope, and problem of the stored token — never the token itself.
+func gmailConnectionRights(res *store.ConnectionStateResult) core.OrderedObject {
+	obj := core.NewOrderedObject(
+		fld("valide", core.BoolValue(res.Valid)),
+		fld("expire_le", nullableTextValue(res.ExpiresAt)),
+		fld("scopes", stringListValue(res.Scopes)),
+		fld("agenda_actif", core.BoolValue(res.AgendaEnabled)), //nolint:misspell // internal key, translated at the boundary
+		fld("erreur", nullableTextValue(res.Err)),
+	)
+	if res.Warning != "" {
+		obj.Set("avertissement", core.StringValue(res.Warning)) //nolint:misspell // internal key, translated at the boundary
+	}
+	return obj
+}
+
 // renderConnectionState turns a ConnectionStateResult into the internal JSON value for Translate.
 func renderConnectionState(res *store.ConnectionStateResult) core.Value {
 	switch res.Kind {
@@ -247,16 +340,7 @@ func renderConnectionState(res *store.ConnectionStateResult) core.Value {
 			fld("reglages", stringListValue(res.Settings)), //nolint:misspell // internal key, translated at the boundary
 		)
 	case "gmail":
-		obj := core.NewOrderedObject(
-			fld("valide", core.BoolValue(res.Valid)),
-			fld("expire_le", nullableTextValue(res.ExpiresAt)),
-			fld("scopes", stringListValue(res.Scopes)),
-			fld("agenda_actif", core.BoolValue(res.AgendaEnabled)),
-			fld("erreur", nullableTextValue(res.Err)),
-		)
-		if res.Warning != "" {
-			obj.Set("avertissement", core.StringValue(res.Warning)) //nolint:misspell // internal key, translated at the boundary
-		}
+		obj := gmailConnectionRights(res)
 		obj.Set("envoi", core.StringValue(res.Send))
 		obj.Set("reglages", stringListValue(res.Settings)) //nolint:misspell // internal key, translated at the boundary
 		return core.ObjectValue(obj)

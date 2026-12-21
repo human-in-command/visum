@@ -2,7 +2,7 @@
 // read-only backfill of the past of an account. `--status` answers a pure read of the saved cursors; the run
 // itself validates its options the way the reference does, refuses a connector that reads no history by name,
 // and hands the whole line to Python before anything is written when the target account depends on a connector
-// the Go registry does not hold (m365, gmail). The report holds counts only, and `--progress` emits one JSON
+// the Go registry does not hold (m365). The report holds counts only, and `--progress` emits one JSON
 // line of counts on stderr.
 package main
 
