@@ -27,31 +27,31 @@ Fields:
 - `setup`: command lines run first, by the implementation under test, on the copy of the fixture;
 - `seed`: SQL statements run first on the copy of the fixture, for a state no command line can reach (an uncertain send).
 """
+import importlib
 import os
-from dataclasses import dataclass
 
-STDOUT_MODES = ("json", "text", "nonempty")
-
-# The shared data files some scenarios read (both implementations run from a throwaway folder).
-_PARITY_DIR = os.path.dirname(os.path.abspath(__file__))
-
-
-@dataclass(frozen=True)
-class Scenario:
-    id: str
-    epic: int
-    enabled: bool
-    argv: tuple
-    fixture: str | None = None
-    stdout: str = "json"
-    volatile_paths: tuple = ()
-    check_reason: bool = True
-    check_stderr: bool = True
-    check_db_schema: bool = False
-    expect_exit: int | None = None
-    note: str = ""
-    setup: tuple = ()
-    seed: tuple = ()
+from .scenario_blocks import (  # noqa: F401 — shared blocks, re-exported for the lot modules and existing readers
+    REACTIVE_STAMPS,
+    STDOUT_MODES,
+    Scenario,
+    _CALENDAR_TEXT,
+    _MANDATE_STAMPS,
+    _MESSAGE_OPEN,
+    _OWED_QUALIFICATION,
+    _PARITY_DIR,
+    _UNCERTAIN_SENDS,
+    _agenda_write,
+    _calendar_open,
+    _collection,
+    _collect,
+    _message,
+    _open_pf,
+    _preflight,
+    _resolve,
+    _watch,
+    _write,
+    _write_with_inferred_rule,
+)
 
 
 # Epic 0 (#294): the global options the Go skeleton answers (cmd/visum).
@@ -349,59 +349,6 @@ _EPIC_2_READS_3 = (
 SCENARIOS = _EPIC_0 + _EPIC_1 + _STATE + _EPIC_2 + _READS + _EPIC_2_READS_2 + _READS_WITHOUT_SCENARIO + _EPIC_2_READS_3
 
 
-# Epic 3 (#408): the native Go approval gate, the rule-service writes and the backup. The configuration is absent,
-# so `[approval] verify = none`: an approval is declared and recorded as given. The instants a write stamps with
-# the wall clock are declared volatile; ids, states, counts, codes and reasons are always compared.
-_MANDATE_STAMPS = ("$.data.mandate.created_at", "$.data.mandate.active_from", "$.data.mandate.states[*].at",
-                   "$.data.mandate.lines[*].created_at")
-
-# Issue #452: the reactive bound is stamped from the wall clock (now + duration), so the local instant and the
-# remaining minutes move with the run; the action, ids, codes and reasons are compared exactly.
-REACTIVE_STAMPS = ("$.data.reactive_until", "$.data.remaining_min")
-
-
-def _write(sid, argv, fixture, exit_code, note, volatile=(), schema=True, setup=(), seed=()):
-    # `schema=False` for a command the parser refuses before it opens the database: neither implementation
-    # migrates the copy, so there is no schema to compare (as `setting-set-space-refused` and `demo` above).
-    return Scenario(sid, 3, True, ("--json",) + argv, fixture=fixture, check_db_schema=schema,
-                    volatile_paths=volatile, expect_exit=exit_code, note=note, setup=setup, seed=seed)
-
-
-def _write_with_inferred_rule(sid, argv, exit_code, note, volatile=()):
-    # `rule add` without approval leaves an inferred rule (id 3 on `v41_populated`): the setup is Python for both sides.
-    return Scenario(sid, 3, True, ("--json",) + argv, fixture="v41_populated", check_db_schema=True,
-                    volatile_paths=volatile, expect_exit=exit_code, note=note,
-                    setup=(("--json", "rule", "add", "Fixture rule to confirm.", "--moment", "writing"),))
-
-
-def _calendar_open(operation="reply"):
-    # Python opens the calendar pre-flight for both sides: PF-7 on `v41_populated` (six in the fixture). Declining a
-    # meeting commits nobody and raises no blocking alert; deleting an event that is no block raises one.
-    extra = ("--answer", "decline") if operation == "reply" else ()
-    return ("--json", "preflight", "open", "--action", "agenda", "--operation", operation, "--event", "1", *extra,
-            "--commitment", "no")
-
-
-_CALENDAR_TEXT = 'agenda:{"operation":"reply"}'
-
-
-def _preflight(sid, argv, exit_code, note, setup=(), volatile=()):
-    return Scenario(sid, 3, True, ("--json", "preflight") + argv, fixture="v41_populated", check_db_schema=True,
-                    volatile_paths=volatile, expect_exit=exit_code, note=note, setup=setup)
-
-
-# Issue #470, native `preflight confirm` of a chat message on the trial database: Python opens the pre-flight on the one-to-one
-# chat of Daniel (channel 2, connector `demo`, which reads no message). `demo_moved` adds a later message of Daniel in
-# another conversation. The expiry shown is the wall clock plus 20 minutes: volatile.
-_MESSAGE_OPEN = ("--json", "preflight", "open", "--channel", "2", "--action", "message", "--commitment", "no",
-                 "--recipient", "Daniel Okafor", "--topic", "budget")
-
-
-def _message(sid, argv, exit_code, note, setup=(_MESSAGE_OPEN,), fixture="demo", volatile=("$.data.expires_local",)):
-    return Scenario(sid, 3, True, ("--json", "preflight") + argv, fixture=fixture, check_db_schema=True,
-                    volatile_paths=volatile, expect_exit=exit_code, note=note, setup=setup)
-
-
 _LONG_BLOCK = "A long text in a single block. " * 20
 _MESSAGE_SCENARIOS = (
     _message("preflight-confirm-message-demo", ("confirm", "PF-1", "--text", "Hi Daniel, see you at 3pm."), 0,
@@ -536,54 +483,6 @@ _GROUP_AND_REACTION_SCENARIOS = (
              (_REACTION_OPEN, ("--json", "preflight", "confirm", "PF-1", "--text", "like")), fixture="demo_moved"),
 )
 
-def _collect(sid, argv, fixture, exit_code, note, volatile=()):
-    return Scenario(sid, 3, True, ("--json", "collect") + argv, fixture=fixture, check_db_schema=True,
-                    volatile_paths=volatile, expect_exit=exit_code, note=note)
-
-
-def _watch(sid, argv, fixture, exit_code, note, volatile=()):
-    return Scenario(sid, 3, True, ("--json", "watch") + argv, fixture=fixture, check_db_schema=True,
-                    volatile_paths=volatile, expect_exit=exit_code, note=note)
-# Issue #455: the uncertain sends `delivery resolve` settles. No command line reaches that state (a send left without
-# an answer from the provider), so the scenarios seed it. Send 50 answers message 102 of a chat where message 101
-# of the same author waits under the same proposal 50; its pre-flight 50 was consumed by the reservation. Send 51 is
-# an uncertain reaction with its own pre-flight 51; send 52 was simulated, so it never was an uncertain one.
-_UNCERTAIN_SENDS = (
-    "INSERT INTO message (id, canal_id, ref_message, auteur_personne_id, auteur_nom, de_titulaire, emetteur, recu_le, "
-    "corps_texte, statut) VALUES (101, 2, 'fx-seed-101', 3, 'Camille Dupont', 0, 'autrui', '2026-10-20T08:50:00Z', "
-    "'First part of the question.', 'propose'), (102, 2, 'fx-seed-102', 3, 'Camille Dupont', 0, 'autrui', "
-    "'2026-10-20T08:55:00Z', 'Second part of the question.', 'propose')",
-    "INSERT INTO proposition (id, cree_le, message_id, canal_id, destinataires, texte, action, etat) VALUES "
-    "(50, '2026-10-20T08:56:00Z', 102, 2, 'Camille Dupont', 'Here is the answer.', 'propose', 'decidee')",
-    "INSERT INTO message_statut (message_id, statut, le, par, raison) VALUES "
-    "(101, 'propose', '2026-10-20T08:56:00Z', 'code', 'proposal #50'), "
-    "(102, 'propose', '2026-10-20T08:56:00Z', 'code', 'proposal #50')",
-    "INSERT INTO envoi (id, proposition_id, message_id, canal_id, mode, taille, le, simule, type) VALUES "
-    "(50, 50, 102, 2, 'valide', 18, '2026-10-20T09:10:00Z', 0, 'message'), "
-    "(51, NULL, 5, 3, 'valide', 4, '2026-10-20T09:11:00Z', 0, 'reaction'), "
-    "(52, NULL, 102, 2, 'valide', 18, '2026-10-20T09:12:00Z', 1, 'message')",
-    "INSERT INTO preflight (id, expire_le, action, canal_id, destinataires, sujet_texte, engagement, message_id, etat, "
-    "texte_sha256, texte_confirme, confirme_le, consomme_le, envoi_id) VALUES "
-    "(50, '2026-10-20T09:20:00Z', 'message', 2, '[]', '', 'non', 102, 'consomme', '" + "a" * 64 + "', "
-    "'Here is the answer.', '2026-10-20T09:05:00Z', '2026-10-20T09:10:00Z', 50), "
-    "(51, '2026-10-20T09:21:00Z', 'reaction', 3, '[]', '', 'non', 5, 'consomme', '" + "b" * 64 + "', "
-    "'like', '2026-10-20T09:06:00Z', '2026-10-20T09:11:00Z', 51)",
-)
-_OWED_QUALIFICATION = (
-    "INSERT INTO qualification_differee (preflight_id, type, identifiant) VALUES (50, 'personne', 'camille.dupont@client.example')",
-)
-
-
-def _resolve(sid, argv, exit_code, note, setup=(), seed=_UNCERTAIN_SENDS, fixture="v41_populated", schema=True,
-             volatile=()):
-    return Scenario(sid, 3, True, ("--json",) + argv, fixture=fixture, check_db_schema=schema, expect_exit=exit_code,
-                    note=note, setup=setup, seed=seed, volatile_paths=volatile)
-
-
-def _collection(sid, argv, fixture, exit_code, note, volatile=(), schema=True):
-    return Scenario(sid, 3, True, ("--json", "collection") + argv, fixture=fixture, check_db_schema=schema,
-                    volatile_paths=volatile, expect_exit=exit_code, note=note)
-
 
 # Issue #456: `collection state` and `collection backfill-accounts` native Go. The in-slot answer moves
 # with the wall clock of the run (the general collection window); everything else — passes, cursors,
@@ -657,12 +556,6 @@ _STYLE_CAMILLE_PROPOSAL = (
     "statut, valide_du) VALUES (2, 3, 'tu', 'cordial', 'courte', 'jamais', 'moyenne', 'observe', 'propose', "
     "'2026-10-19T10:00:00Z')",
 )
-
-
-
-def _open_pf(sid, argv, exit_code, note, fixture="demo", volatile=("$.data.expires_local",), setup=()):
-    return Scenario(sid, 3, True, ("--json", "preflight", "open") + argv, fixture=fixture, check_db_schema=True,
-                    volatile_paths=volatile, expect_exit=exit_code, note=note, setup=setup)
 
 
 # Issue #471 PR 1: native Go `preflight open` core and chat/notes/reaction/new-chat openers.
@@ -874,11 +767,6 @@ _AGENDA_MEETING_OPEN = ("--json", "preflight", "open", "--action", "agenda", "--
                         "--invitee", "camille.dupont@client.example", "--commitment", "yes")
 _AGENDA_BLOCK_OPEN = ("--json", "preflight", "open", "--action", "agenda", "--operation", "create",
                       "--start", "2026-10-22T09:00", "--end", "2026-10-22T10:00", "--commitment", "yes")
-
-
-def _agenda_write(sid, argv, exit_code, note, setup=(), seed=(), volatile=()):
-    return Scenario(sid, 3, True, ("--json", "agenda") + argv, fixture="v41_populated", check_db_schema=True,
-                    volatile_paths=volatile, expect_exit=exit_code, note=note, setup=setup, seed=seed)
 
 
 _AGENDA_WRITES = (
@@ -1251,97 +1139,33 @@ _PROPOSE_SCENARIOS = (
            "demo", 3, "native Go (#472 PR 2): unreachable --account is refused with cannot_create_chat"),
 )
 
-# Issue #475 PR 1: native Go calendar write guards, refusals, and `--dry-run` (`reply`, `create`, `meeting`,
-# `modify`, `delete`, `block remove`). Real writes that clear every guard still hand over to Python until #473 lands.
-_AGENDA_WRITE_GUARD_SCENARIOS = (
-    _agenda_write("agenda-reply-dry-run-v41_populated",
-                  ("reply", "1", "--answer", "accept", "--dry-run"), 0,
-                  "native Go (#475 PR 1): dry-run on m365 invitation builds Graph preview and checks mode",
-                  setup=(_AGENDA_MANDATE,)),
-    _agenda_write("agenda-reply-dry-run-contradiction-v41_populated",
-                  ("reply", "1", "--answer", "decline", "--dry-run"), 0,
-                  "native Go (#475 PR 1): dry-run surfaces standing-decision contradiction blocking alert",
-                  setup=(_AGENDA_OWNER_DECISION,)),
-    _agenda_write("agenda-reply-comment-without-send-v41_populated",
-                  ("reply", "1", "--answer", "decline", "--comment", "Busy", "--no-reply-send", "--dry-run"), 2,
-                  "native Go (#475 PR 1): m365 refuses comment without sending reply"),
-    _agenda_write("agenda-reply-refused-approval-missing-v41_populated",
-                  ("reply", "1", "--answer", "decline", "--preflight", "PF-7"), 3,
-                  "native Go (#475 PR 1): missing --approval is refused with approval_missing",
-                  setup=(_calendar_open(), ("--json", "agenda", "confirm", "PF-7"))),
-    _agenda_write("agenda-reply-refused-mode-never-v41_populated",
-                  ("reply", "1", "--answer", "accept", "--approval", "oral, fixture"), 3,
-                  "native Go (#475 PR 1): accepting without an agenda mandate defaults to mode_never"),
-    _agenda_write("agenda-reply-refused-preflight-consumed-v41_populated",
-                  ("reply", "1", "--answer", "decline", "--preflight", "PF-4", "--approval", "oral, fixture"), 3,
-                  "native Go (#475 PR 1): consumed preflight is refused with preflight_already_used"),
-    _agenda_write("agenda-reply-refused-preflight-missing-v41_populated",
-                  ("reply", "1", "--answer", "decline", "--preflight", "PF-999", "--approval", "oral, fixture"), 3,
-                  "native Go (#475 PR 1): absent preflight is refused with preflight_missing"),
-    _agenda_write("agenda-create-dry-run-v41_populated",
-                  ("create", "--topic", "Focus", "--start", "2026-10-22T09:00", "--end", "2026-10-22T10:00",
-                   "--dry-run"), 0,
-                  "native Go (#475 PR 1): create block dry-run builds Graph preview under mandate",
-                  setup=(_AGENDA_MANDATE,)),
-    _agenda_write("agenda-create-all-day-dry-run-v41_populated",
-                  ("create", "--topic", "Offsite", "--day", "2026-10-22", "--private", "--dry-run"), 0,
-                  "native Go (#475 PR 1): all-day private block dry-run builds Graph preview"),
-    _agenda_write("agenda-create-gmail-dry-run-v41_populated",
-                  ("create", "--connector", "gmail", "--topic", "Focus", "--start", "2026-10-22T09:00",
-                   "--end", "2026-10-22T10:00", "--dry-run"), 0,
-                  "native Go (#475 PR 1): create block dry-run builds Google Calendar preview and reports missing channel"),
-    _agenda_write("agenda-create-refused-no-preflight-v41_populated",
-                  ("create", "--topic", "Focus", "--start", "2026-10-22T09:00", "--end", "2026-10-22T10:00",
-                   "--approval", "oral, fixture"), 3,
-                  "native Go (#475 PR 1): create block without preflight is refused",
-                  setup=(_AGENDA_MANDATE,)),
-    _agenda_write("agenda-meeting-dry-run-v41_populated",
-                  ("meeting", "--topic", "Review", "--start", "2026-10-22T09:00", "--end", "2026-10-22T10:00",
-                   "--invitee", "camille.dupont@client.example", "--dry-run"), 0,
-                  "native Go (#475 PR 1): meeting dry-run resolves invitees and builds Graph preview",
-                  setup=(_AGENDA_MANDATE,)),
-    _agenda_write("agenda-meeting-refused-v41_populated",
-                  ("meeting", "--topic", "Review", "--start", "2026-10-22T09:00", "--end", "2026-10-22T10:00",
-                   "--invitee", "camille.dupont@client.example"), 3,
-                  "native Go (#475 PR 1): meeting without approval and preflight is refused",
-                  setup=(_AGENDA_MANDATE,)),
-    _agenda_write("agenda-modify-dry-run-v41_populated",
-                  ("modify", "9001", "--location", "Room B", "--dry-run"), 0,
-                  "native Go (#475 PR 1): modify block dry-run builds Graph PATCH preview",
-                  seed=_AGENDA_BLOCK_SEED),
-    _agenda_write("agenda-modify-refused-not-a-block-v41_populated",
-                  ("modify", "1", "--topic", "Moved"), 3,
-                  "native Go (#475 PR 1): modifying someone else's invitation refuses with agenda_not_a_block"),
-    _agenda_write("agenda-delete-dry-run-v41_populated",
-                  ("delete", "9001", "--dry-run"), 0,
-                  "native Go (#475 PR 1): delete block dry-run builds Graph DELETE preview",
-                  seed=_AGENDA_BLOCK_SEED),
-    _agenda_write("agenda-delete-refused-v41_populated",
-                  ("delete", "9001"), 3,
-                  "native Go (#475 PR 1): delete block without approval and preflight is refused",
-                  seed=_AGENDA_BLOCK_SEED),
-    _agenda_write("agenda-block-remove-dry-run-v41_populated",
-                  ("block", "remove", "9001", "--dry-run"), 0,
-                  "native Go (#475 PR 1): block remove dry-run builds Graph DELETE preview",
-                  seed=_AGENDA_BLOCK_SEED),
-    _agenda_write("agenda-block-remove-refused-v41_populated",
-                  ("block", "remove", "9001"), 3,
-                  "native Go (#475 PR 1): block remove without approval and preflight is refused",
-                  seed=_AGENDA_BLOCK_SEED),
-    Scenario("agenda-reply-demo-external-error", 3, True,
-             ("--json", "agenda", "reply", "1", "--answer", "decline", "--dry-run"), fixture="demo",
-             check_db_schema=True, expect_exit=4,
-             note="native Go (#475 PR 1): demo lacks calendar request preview capability and exits 4"),
-    Scenario("agenda-reply-unknown-demo-external-error", 3, True,
-             ("--json", "agenda", "reply", "999", "--answer", "decline", "--dry-run"), fixture="demo",
-             check_db_schema=True, expect_exit=4,
-             note="native Go (#475 PR 1): demo lacks remote event read capability and exits 4"),
-)
+def _lot_scenarios():
+    # The modules of the porting lots, in a stable order (sorted by file name); an empty folder is fine. Each module
+    # exports a SCENARIOS tuple built from the blocks of `scenario_blocks`; its scenarios come first in the epic,
+    # where a lot used to add its block at the head of _EPIC_3.
+    lots_dir = os.path.join(_PARITY_DIR, "scenarios_lots")
+    if not os.path.isdir(lots_dir):
+        return ()
+    collected = ()
+    for file_name in sorted(f for f in os.listdir(lots_dir) if f.endswith(".py") and not f.startswith("_")):
+        module = importlib.import_module(".scenarios_lots." + file_name[:-3], __package__)
+        collected += tuple(module.SCENARIOS)
+    return collected
+
 
 _EPIC_3 = (
-    *_AGENDA_WRITE_GUARD_SCENARIOS,
+    *_lot_scenarios(),
     *_PROPOSE_SCENARIOS,
     *_AGENDA_WRITES,
+    # Issue #576: gmail is routed to the Go registry and its loopback PKCE sign-in is native. Everything below stays
+    # offline: no gmail account is configured on the fixtures, so the live flows refuse before any network call
+    # (missing app settings or missing token, exit 7 both sides) and the trial database refuses the connector.
+    _write("connection-gmail-live-no-settings-fresh", ("connection", "--connector", "gmail"), "fresh", 7,
+           "native Go (#576): the gmail PKCE sign-in refuses offline when no app settings are stored"),
+    _write("connection-gmail-trial-demo", ("connection", "--connector", "gmail"), "demo", 2,
+           "native Go (#576): a trial database refuses the gmail connector as a locked registry does"),
+    _write("mail-search-gmail-no-token-fresh", ("mail", "search", "--connector", "gmail", "budget"), "fresh", 7,
+           "native Go (#576): a gmail source read routed to Go refuses offline when no token is stored"),
     # Issue #575: a mail the source no longer holds (the trial connector answers None) is `message_not_found`, exit 5,
     # for the attachment list and the fresh reread alike.
     Scenario("attachment-list-mail-absent-demo", 3, True, ("--json", "attachment", "list", "46"), fixture="demo",

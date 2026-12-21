@@ -7,6 +7,15 @@ All repository tests use Python's standard `unittest` under `tests/`.
 - **Synthetic fixtures only**: use clearly fictitious names, `@example.com` / `@exemple.test` emails, and synthetic IDs. Never copy real names or message excerpts into test data.
 - **Negative guardrail tests**: every new guardrail, policy rule, or connector must include negative tests proving invalid or unconfirmed actions are refused with exit code `3` (or `6` for stale state).
 
+### Parity scenarios: one module per lot
+
+Two port PRs must never edit `tools/parity/scenarios.py` at the same place. A lot puts its parity scenarios (and
+their seed helpers) in its own module of `tools/parity/scenarios_lots/`, named `i` followed by its issue number, exporting a `SCENARIOS` tuple built
+from the shared blocks of `tools/parity/scenario_blocks.py` (`from ..scenario_blocks import Scenario, _write, …` —
+never from `scenarios.py`, which would be a circular import). `scenarios.py` gathers these modules in a stable
+order (sorted by file name) and inserts their scenarios at the head of `_EPIC_3`; an underscore prefix excludes a
+file and an empty folder is fine. Existing scenarios stay in `scenarios.py`: no move, no change of order.
+
 Run the full isolated test suite and syntax check before handing over any change:
 
 ```bash

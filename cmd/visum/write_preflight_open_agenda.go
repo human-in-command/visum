@@ -1,7 +1,7 @@
 // Calendar opening for `preflight open --action agenda` (ported from `services_agenda.preparer_ouverture`,
 // `trouver_evenement`, `resoudre_invites`, and `analyse_action` of `assistant/services_agenda.py`).
 // Event lookup, option validation, and connector routing run strictly read-only first so any call requiring an
-// on-demand remote calendar read from a connector absent from Go's registry (m365, gmail) delegates cleanly to
+// on-demand remote calendar read from a connector without a native reread here (m365, gmail) delegates cleanly to
 // Python before anything is written to SQLite.
 package main
 
@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
+	"github.com/human-in-command/visum/internal/connectors/gmail"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -173,13 +174,14 @@ func lookupAgendaEventReadOnly(ctx context.Context, native nativeRead, v *leafVa
 	if err != nil {
 		return err
 	}
-	// Connectors in Go's registry (demo, imap, whatsapp, gmessages, smsgateway) do not implement calendar event reads.
-	// Connectors outside Go's registry (m365, gmail) may read events on demand and delegate cleanly to Python.
+	// Connectors in Go's registry without calendar event reads (demo, imap, whatsapp, gmessages, smsgateway) are
+	// refused below. Gmail reads events on demand, but this pre-flight path does not reread natively yet: it delegates
+	// whole-line to Python, like m365 outside Go's registry.
 	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
 	if err != nil {
 		return err
 	}
-	if trial != "1" && !slices.Contains(routedConnectors, prov) && prov != demo.Name {
+	if trial != "1" && prov != demo.Name && (prov == gmail.Name || !slices.Contains(routedConnectors, prov)) {
 		plan.needsDelegate = true
 		return nil
 	}

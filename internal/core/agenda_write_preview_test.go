@@ -100,9 +100,13 @@ func TestEvaluateCalendarWriteFlow(t *testing.T) {
 		{"preflight text different", func(f *CalendarWriteFlow) {
 			f.Use.TextSeal = "different"
 		}, []string{CodePreflightTextDifferent}},
-		{"commitment without mandate and underdeclared", func(f *CalendarWriteFlow) {
+		{"commitment underdeclared", func(f *CalendarWriteFlow) {
 			f.Commitment = CalendarCommitment{Required: CommitmentYes, Reason: "accepting commits the owner"}
-		}, []string{CodeCommitmentWithoutMandate, CodeUndeclaredCommitment}},
+		}, []string{CodeUndeclaredCommitment}},
+		{"commitment without mandate", func(f *CalendarWriteFlow) {
+			f.Commitment = CalendarCommitment{Required: CommitmentYes, Reason: "accepting commits the owner"}
+			f.Preflight.Commitment = CommitmentYes
+		}, []string{CodeCommitmentWithoutMandate}},
 		{"blocking alert", func(f *CalendarWriteFlow) {
 			f.Alerts = []PreflightAlert{{Code: alertNotABlock, Severity: AlertBlocking, Text: "not a block"}}
 		}, []string{CodeAgendaNotABlock}},
