@@ -161,12 +161,15 @@ class TestInventory(unittest.TestCase):
         self.assertTrue(c["covered"])
         self.assertTrue(c["scenario_enabled"])
 
-    def test_a_command_without_any_scenario_is_not_covered(self):
+    def test_every_command_is_covered_by_an_enabled_scenario(self):
         c = _entry(self.data, "proposition abandonner")
         self.assertIsNotNone(c)
         self.assertEqual(c["nom_en"], "proposal drop")
-        self.assertFalse(c["go_native"])
-        self.assertFalse(c["covered"])
+        self.assertTrue(c["go_native"])
+        self.assertTrue(c["covered"])
+        self.assertTrue(c["scenario_enabled"])
+        uncovered = [entry["nom_en"] for entry in self.data if not entry["scenario_enabled"]]
+        self.assertEqual(uncovered, [], "CLI commands without an enabled parity scenario")
 
     def test_delegated_commands_have_no_enabled_scenario(self):
         for c in self.data:
