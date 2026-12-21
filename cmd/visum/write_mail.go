@@ -1,6 +1,6 @@
 // Native mail writes (`mail create`, `mail reply`, `mail forward`): declarations, target routing, guardrail assembly,
 // `--dry-run` simulation and refusals (ported from `cmd_mail` of `assistant/services_mail.py`). The write itself is in
-// write_mail_deliver.go. A connector that is not native hands the full original command line to Python.
+// write_mail_deliver.go.
 
 package main
 
@@ -64,7 +64,8 @@ func mailForwardVerb(native nativeRead, v *leafValues, internal string, wantJSON
 
 type mailWritePlan struct {
 	mailOpenPlan
-	unread int
+	unread  int
+	isTrial bool
 }
 
 type mailWriteRun struct {
@@ -129,7 +130,7 @@ func (r *mailWriteRun) execute(ctx context.Context) int {
 	if done {
 		return code
 	}
-	conn, err := openNamedConnector(r.native, plan.provider, plan.accountCfg)
+	conn, err := openMailConnector(r.native, plan.provider, plan.accountCfg, plan.isTrial)
 	if err != nil {
 		return r.fail(err)
 	}
@@ -188,14 +189,11 @@ func (r *mailWriteRun) resolveTarget(ctx context.Context) (mailWritePlan, int, b
 		if r.v.text("objet") == "" { //nolint:misspell // internal dest name
 			return mailWritePlan{}, r.failUsage(tr.T("msg.services_mail.subject_required")), true
 		}
-		plan, delegate, err := resolveMailCreateTarget(ctx, r.native, r.v, isTrial)
+		plan, err := resolveMailCreateTarget(ctx, r.native, r.v, isTrial)
 		if err != nil {
 			return mailWritePlan{}, r.fail(err), true
 		}
-		if delegate {
-			return mailWritePlan{}, handToPython(r.native, r.v, r.stdout, r.stderr), true
-		}
-		return mailWritePlan{mailOpenPlan: plan}, 0, false
+		return mailWritePlan{mailOpenPlan: plan, isTrial: isTrial}, 0, false
 	}
 	msgID, _ := r.v.intValue("message")
 	msg, channel, unread, err := r.native.db.MailMessageForWrite(ctx, msgID, tr)
@@ -217,15 +215,11 @@ func (r *mailWriteRun) resolveTarget(ctx context.Context) (mailWritePlan, int, b
 		}
 		return mailWritePlan{}, r.failUsage(tr.T(key, core.IntParam("id", msg.ID))), true
 	}
-	plan, err := planMailOpenForChannel(ctx, r.native, r.operation, isTrial, msg, channel)
+	plan, err := resolveMailChannelTarget(ctx, r.native, r.operation, isTrial, msg, channel)
 	if err != nil {
-		return mailWritePlan{}, r.failUsage(err.Error()), true
+		return mailWritePlan{}, r.fail(err), true
 	}
-	nativeOK := plan.native && nativeMailProvider(plan.provider, isTrial)
-	if !nativeOK {
-		return mailWritePlan{}, handToPython(r.native, r.v, r.stdout, r.stderr), true
-	}
-	return mailWritePlan{mailOpenPlan: plan, unread: unread}, 0, false
+	return mailWritePlan{mailOpenPlan: plan, unread: unread, isTrial: isTrial}, 0, false
 }
 
 func (r *mailWriteRun) buildSummary(ctx context.Context, conn core.ConnectorRead, plan mailWritePlan,

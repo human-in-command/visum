@@ -161,6 +161,14 @@ class TestInventory(unittest.TestCase):
         self.assertTrue(c["covered"])
         self.assertTrue(c["scenario_enabled"])
 
+    def test_mail_writes_are_native_and_covered(self):
+        for nom_fr in ("mail creer", "mail repondre", "mail transferer"):
+            c = _entry(self.data, nom_fr)
+            self.assertIsNotNone(c, nom_fr)
+            self.assertTrue(c["go_native"], c["nom_en"])
+            self.assertTrue(c["covered"], c["nom_en"])
+            self.assertTrue(c["scenario_enabled"], c["nom_en"])
+
     def test_every_command_is_covered_by_an_enabled_scenario(self):
         c = _entry(self.data, "proposition abandonner")
         self.assertIsNotNone(c)

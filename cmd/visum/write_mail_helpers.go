@@ -13,54 +13,126 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/connectors/demo"
 	"github.com/human-in-command/visum/internal/connectors/gmail"
-	"github.com/human-in-command/visum/internal/connectors/imap"
+	"github.com/human-in-command/visum/internal/connectors/gmessages"
 	"github.com/human-in-command/visum/internal/connectors/m365"
+	"github.com/human-in-command/visum/internal/connectors/smsgateway"
+	"github.com/human-in-command/visum/internal/connectors/whatsapp"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
 
+func readMailSpaces(native nativeRead, isTrial bool) (*core.INIFile, core.SpaceAccounts, error) {
+	var spaces core.SpaceAccounts
+	if native.conf != nil {
+		var err error
+		spaces, err = core.ReadSpaces(native.conf)
+		if err != nil {
+			return nil, core.SpaceAccounts{}, &core.AppError{Code: "config_invalide", Reason: err.Error()} //nolint:misspell // internal error code
+		}
+	}
+	conf := native.conf
+	if isTrial {
+		tz := ""
+		if conf != nil {
+			tz = conf.Opt("general", "fuseau")
+		}
+		conf = core.DemoINI(native.rt.lang, tz)
+		spaces, _ = core.ReadSpaces(conf)
+	}
+	return conf, spaces, nil
+}
+
 func resolveMailCreateTarget(ctx context.Context, native nativeRead, v *leafValues,
-	isTrial bool) (mailOpenPlan, bool, error) {
-	spaces, err := core.ReadSpaces(native.conf)
+	isTrial bool) (mailOpenPlan, error) {
+	conf, spaces, err := readMailSpaces(native, isTrial)
 	if err != nil {
-		return mailOpenPlan{}, true, nil //nolint:nilerr // unreadable config delegates to Python
+		return mailOpenPlan{}, err
 	}
-	prov, accCfg, err := pickMailCreateProvider(native, spaces, mailFiltersOf(v), isTrial)
+	prov, accCfg, err := pickMailCreateProvider(conf, native.rt.tr, spaces, mailFiltersOf(v), isTrial)
 	if err != nil {
-		return mailOpenPlan{}, false, err
-	}
-	if !nativeMailProvider(prov, isTrial) {
-		return mailOpenPlan{}, true, nil
+		return mailOpenPlan{}, err
 	}
 	var accountID *int64
 	if accCfg != nil {
 		if accountID, err = native.db.AccountIDBySlug(ctx, accCfg.Slug); err != nil {
-			return mailOpenPlan{}, false, err
+			return mailOpenPlan{}, err
 		}
 	}
 	channel, err := native.db.FindNewMailChannel(ctx, prov, accountID)
 	if err != nil {
-		return mailOpenPlan{}, false, err
+		return mailOpenPlan{}, err
 	}
 	return mailOpenPlan{
 		operation: core.MailCreate, provider: prov, accountCfg: accCfg, spaces: spaces, native: true, channel: channel,
-	}, false, nil
+	}, nil
 }
 
-// nativeMailProvider reports the connectors whose mail writes Go serves: the trial one on a trial database, the mail
-// ones elsewhere.
-func nativeMailProvider(provider string, isTrial bool) bool {
-	if isTrial {
-		return provider == demo.Name
+func resolveMailChannelTarget(ctx context.Context, native nativeRead, mailOp string, isTrial bool,
+	msg *store.PreflightMessageRow, channel *store.PreflightChannelFull) (mailOpenPlan, error) {
+	conf, spaces, err := readMailSpaces(native, isTrial)
+	if err != nil {
+		return mailOpenPlan{}, err
 	}
-	return provider == imap.Name || provider == gmail.Name || provider == m365.Name
+	if channel.AccountID != nil {
+		slug, provider, found, err := native.db.AccountOfID(ctx, *channel.AccountID)
+		if err != nil {
+			return mailOpenPlan{}, err
+		}
+		if found {
+			accCfg := findAccountBySlug(spaces.Accounts, slug)
+			if accCfg == nil {
+				accCfg = &core.Compte{Slug: slug, Provider: provider}
+			}
+			return mailOpenPlan{
+				operation: mailOp, provider: cmp.Or(provider, channel.System), accountCfg: accCfg,
+				spaces: spaces, native: true, channel: channel, msg: msg,
+			}, nil
+		}
+	}
+	if channel.System != "" {
+		return mailOpenPlan{
+			operation: mailOp, provider: channel.System, spaces: spaces, native: true, channel: channel, msg: msg,
+		}, nil
+	}
+	prov, accCfg := defaultChannelProvider(conf, spaces, isTrial)
+	return mailOpenPlan{
+		operation: mailOp, provider: prov, accountCfg: accCfg, spaces: spaces, native: true, channel: channel, msg: msg,
+	}, nil
 }
 
-func pickMailCreateProvider(native nativeRead, spaces core.SpaceAccounts, filter core.AccountFilter,
-	isTrial bool) (string, *core.Compte, error) {
-	tr := native.rt.tr
+func findAccountBySlug(accounts []core.Compte, slug string) *core.Compte {
+	for i := range accounts {
+		if accounts[i].Slug == slug {
+			acc := accounts[i]
+			return &acc
+		}
+	}
+	return nil
+}
+
+func defaultChannelProvider(conf *core.INIFile, spaces core.SpaceAccounts, isTrial bool) (string, *core.Compte) {
+	if isTrial {
+		return demo.Name, nil
+	}
+	bySlug := map[string]core.Espace{}
+	for _, e := range spaces.Spaces {
+		bySlug[e.Slug] = e
+	}
+	if active := core.FilterAccounts(spaces.Accounts, bySlug, core.AccountFilter{}, true); len(active) > 0 {
+		acc := active[0]
+		return acc.Provider, &acc
+	}
+	if conf != nil {
+		return activeSystemOf(conf), nil
+	}
+	return m365.Name, nil
+}
+
+func pickMailCreateProvider(conf *core.INIFile, tr *core.Translator, spaces core.SpaceAccounts,
+	filter core.AccountFilter, isTrial bool) (string, *core.Compte, error) {
 	bySlug := map[string]core.Espace{}
 	for _, e := range spaces.Spaces {
 		bySlug[e.Slug] = e
@@ -91,15 +163,99 @@ func pickMailCreateProvider(native nativeRead, spaces core.SpaceAccounts, filter
 		c := filt[0]
 		return c.Provider, &c, nil
 	}
+	if isTrial {
+		return demo.Name, nil, nil
+	}
 	active := core.FilterAccounts(spaces.Accounts, bySlug, core.AccountFilter{}, true)
 	if len(active) > 0 {
 		c := active[0]
 		return c.Provider, &c, nil
 	}
-	if isTrial {
-		return demo.Name, nil, nil
+	if conf != nil {
+		return activeSystemOf(conf), nil, nil
 	}
-	return activeSystemOf(native.conf), nil, nil
+	return m365.Name, nil, nil
+}
+
+// openMailConnector opens the target connector under the process trial lock, falling back to an
+// offline non-mail stub when a chat/SMS connector fails only because its bridge settings are absent
+// (matching Python, which checks `--draft` and refuses at `requetes_mail` rather than bridge auth).
+func openMailConnector(native nativeRead, provider string, account *core.Compte, isTrial bool) (core.ConnectorRead, error) {
+	registry, err := newConnectorRegistry(native.rt.tr, isTrial || provider == demo.Name)
+	if err != nil {
+		return nil, err
+	}
+	conn, err := openConnector(native.db, registry, provider, account, connectors.Environment{
+		Config: native.conf, Clock: nativeClock{native.now}, Translator: native.rt.tr,
+	})
+	if err == nil {
+		return conn, nil
+	}
+	if !isTrial && (provider == whatsapp.Name || provider == gmessages.Name || provider == smsgateway.Name) {
+		var connErr *core.ConnectorError
+		if errors.As(err, &connErr) && connErr.Code == core.CodeAuthRequired {
+			var ownerErr error
+			if provider == smsgateway.Name {
+				ownerErr = connErr
+			}
+			return nonMailStubConnector{provider: provider, ownerErr: ownerErr, tr: native.rt.tr}, nil
+		}
+	}
+	return nil, err
+}
+
+type nonMailStubConnector struct {
+	provider string
+	ownerErr error
+	tr       *core.Translator
+}
+
+func (c nonMailStubConnector) Capabilities() core.ConnectorCapabilities {
+	return core.ConnectorCapabilities{Source: c.provider, Label: c.provider, CanRead: true}
+}
+
+func (c nonMailStubConnector) unsupportedErr() error {
+	return &core.ConnectorError{
+		Code: core.CodeExternal,
+		Reason: c.tr.T("msg.registre.capability_missing",
+			core.StringParam("connector", c.provider),
+			core.StringParam("capability", c.tr.T("label.capacite.defaut"))),
+	}
+}
+
+func (c nonMailStubConnector) Rights(context.Context) (core.ConnectorRights, error) {
+	return core.ConnectorRights{}, c.unsupportedErr()
+}
+
+func (c nonMailStubConnector) Owner(context.Context) (core.SourceAccount, error) {
+	if c.ownerErr != nil {
+		return core.SourceAccount{}, c.ownerErr
+	}
+	return core.SourceAccount{}, nil
+}
+
+func (c nonMailStubConnector) Collect(context.Context, core.CollectRequest) (core.Collection, error) {
+	return core.Collection{}, c.unsupportedErr()
+}
+
+func (c nonMailStubConnector) ReadChat(context.Context, core.ChatQuery) ([]core.SourceMessage, error) {
+	return nil, c.unsupportedErr()
+}
+
+func (c nonMailStubConnector) ReadMail(context.Context, string) (core.SourceMessage, error) {
+	return core.SourceMessage{}, c.unsupportedErr()
+}
+
+func (c nonMailStubConnector) ChatMembers(context.Context, string) ([]core.SourcePerson, error) {
+	return nil, c.unsupportedErr()
+}
+
+func (c nonMailStubConnector) ListAttachments(context.Context, string) ([]core.SourceFile, error) {
+	return nil, c.unsupportedErr()
+}
+
+func (c nonMailStubConnector) ReadAttachment(context.Context, core.AttachmentQuery) (core.AttachmentContent, error) {
+	return core.AttachmentContent{}, c.unsupportedErr()
 }
 
 func (r *mailWriteRun) checkMailMoved(ctx context.Context, conn core.ConnectorRead, channel *store.PreflightChannelFull,
