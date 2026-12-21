@@ -371,9 +371,10 @@ func (d *DB) CollectionCoverage(ctx context.Context, filters CoverageFilters, si
 func coverageAccountRows(ctx context.Context, c *sql.Conn, filters CoverageFilters) ([]map[string]any, error) {
 	where := []string{"cp.actif=1"}
 	params := []any{}
-	if folded := coverageFold(filters.Space); folded != "" {
-		where = append(where, "(lower(e.slug)=? OR lower(e.nom)=?)")
-		params = append(params, folded, folded)
+	if filters.Space != nil && strings.TrimSpace(*filters.Space) != "" {
+		cond, args := spaceSQLCondition(*filters.Space)
+		where = append(where, cond)
+		params = append(params, args...)
 	}
 	if folded := coverageFold(filters.Category); folded != "" {
 		where = append(where, "lower(e.categorie)=?")

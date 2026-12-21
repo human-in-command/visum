@@ -406,7 +406,7 @@ func (d *DB) AgendaList(ctx context.Context, opts AgendaListOptions) (AgendaList
 			if filterAgenda != "" && !agendaNameMatches(ev, canRow, filterAgenda) {
 				continue
 			}
-			if filterSpace != "" && (espRow == nil || !agendaMatchesAny(espRow, filterSpace, "slug", "nom")) {
+			if filterSpace != "" && !spaceRowMatches(espRow, filterSpace) {
 				continue
 			}
 			if filterCategory != "" && (espRow == nil || !agendaFoldEquals(espRow, "categorie", filterCategory)) {

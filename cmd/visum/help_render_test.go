@@ -48,6 +48,8 @@ func TestNativeHelpExitZero(t *testing.T) {
 		{"setting", "--help"},
 		{"setting", "list", "--help"},
 		{"setting", "set", "--help"},
+		{"space", "--help"},
+		{"space", "list", "--help"},
 		{"checkpoint", "list", "--help"},
 		{"checkpoint", "close", "--help"},
 		{"search", "--help"},
@@ -77,6 +79,8 @@ func TestNativeHelpContent(t *testing.T) {
 		// Python itself has no help text for the number positional: the catalogue may stay empty.
 		{"wakeup show", []string{"wakeup", "show", "--help"}, []string{"--full-rules", "number"}},
 		{"setting group", []string{"setting", "--help"}, []string{"list", "reset", "set"}},
+		{"space group", []string{"space", "--help"}, []string{"list"}},
+		{"space list", []string{"space", "list", "--help"}, []string{"active spaces"}},
 		{"checkpoint list", []string{"checkpoint", "list", "--help"}, []string{"usage: visum checkpoint list"}},
 	}
 	for _, test := range tests {
@@ -107,6 +111,7 @@ func TestNativeHelpDoesNotOpenTheDatabase(t *testing.T) {
 		{"rule", "add", "--help"},
 		{"wakeup", "show", "--help"},
 		{"setting", "list", "--help"},
+		{"space", "list", "--help"},
 		{"checkpoint", "list", "--help"},
 	} {
 		requireNativeHelp(t, argv...)
@@ -151,7 +156,7 @@ func TestDeclaredArgumentsHaveCatalogueEntries(t *testing.T) {
 		"note": noteGroupDecl(), "log": logGroupDecl(), "link": linkGroupDecl(),
 		"routing": routingGroupDecl(), "repo": repoGroupDecl(), "rule": ruleGroupDecl(),
 		"follow": followGroupDecl(), "style": styleGroupDecl(), "learning": learningGroupDecl(),
-		"checkpoint": checkpointGroupDecl(),
+		"checkpoint": checkpointGroupDecl(), "space": spaceGroupDecl(),
 	}
 	for object, g := range groups {
 		for _, verb := range g.order {

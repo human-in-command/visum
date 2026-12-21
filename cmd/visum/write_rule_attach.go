@@ -131,10 +131,18 @@ func resolveRuleAccount(native nativeRead, ref string) (int64, *ruleTargetRefusa
 	return *target.AccountID, nil, nil
 }
 
-// resolveRuleSpace is the space resolution of `services_rule.cible`.
+// resolveRuleSpace is the space resolution of `services_rule.cible`, `brief`, and `to-handle`.
 func resolveRuleSpace(native nativeRead, ref string) (int64, *ruleTargetRefusal, error) {
 	id, err := native.db.ResolveRuleSpace(context.Background(), ref)
 	if err != nil {
+		var refusal *store.GovernanceEntityError
+		if errors.As(err, &refusal) && !refusal.Ambiguous {
+			return 0, &ruleTargetRefusal{
+				code: "introuvable", //nolint:misspell // internal error code
+				reason: native.rt.tr.T("msg.services_regles.space_not_found",
+					core.StringParam("ref", refusal.Ref)),
+			}, nil
+		}
 		return entityLookupRefusal(native, err, "label.table.espace") //nolint:misspell // message key shared with Python
 	}
 	return id, nil, nil

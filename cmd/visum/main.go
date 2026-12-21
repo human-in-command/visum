@@ -196,6 +196,7 @@ var commands map[string]commandFunc
 func init() {
 	commands = map[string]commandFunc{
 		"setting":    runSetting,
+		"space":      runSpace,
 		"demo":       runDemo,
 		"state":      runState,
 		"wakeup":     runWakeup,

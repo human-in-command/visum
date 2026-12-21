@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
 	"github.com/human-in-command/visum/internal/core"
@@ -13,6 +14,11 @@ import (
 // without any filter goes to the demo connector only, through its demo account when the configuration has one.
 func sourceReadTargets(ctx context.Context, native nativeRead, filter core.AccountFilter,
 ) ([]core.ConnectionTarget, error) {
+	if trimmed := strings.TrimSpace(filter.Space); trimmed != "" && core.IsAllDigits(trimmed) {
+		if slug, ok, err := native.db.SpaceSlugByID(ctx, trimmed); err == nil && ok {
+			filter.Space = slug
+		}
+	}
 	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
 	if err != nil {
 		return nil, err

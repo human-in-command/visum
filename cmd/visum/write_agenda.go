@@ -170,11 +170,10 @@ func (c *agendaWriteCall) routeProvider(ctx context.Context) (string, *core.Comp
 		}
 	}
 	if c.native.conf != nil && (reqSpace != "" || reqCat != "" || reqTool != "") {
-		filt := core.FilterAccounts(spaces.Accounts, bySlug, core.AccountFilter{
-			Space: reqSpace, Category: reqCat, Tool: reqTool,
-		}, true)
+		filter := core.AccountFilter{Space: reqSpace, Category: reqCat, Tool: reqTool}
+		filt := core.FilterAccounts(spaces.Accounts, bySlug, filter, true)
 		if len(filt) == 0 {
-			return "", nil, &core.AppError{Code: "introuvable", Reason: tr.T("msg.connecteurs.no_active_account_matches")} //nolint:misspell // internal error code
+			return "", nil, core.NoActiveAccountError(spaces, filter, tr)
 		}
 		return filt[0].Provider, &filt[0], nil
 	}

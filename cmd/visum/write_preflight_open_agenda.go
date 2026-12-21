@@ -298,9 +298,10 @@ func routeAgendaAccount(ctx context.Context, native nativeRead, v *leafValues, p
 		}
 	}
 	if reqSpace != "" && native.conf != nil {
-		filt := core.FilterAccounts(spaces.Accounts, bySlug, core.AccountFilter{Space: reqSpace}, true)
+		filter := core.AccountFilter{Space: reqSpace}
+		filt := core.FilterAccounts(spaces.Accounts, bySlug, filter, true)
 		if len(filt) == 0 {
-			return &core.AppError{Code: "introuvable", Reason: tr.T("msg.connecteurs.no_active_account_matches")} //nolint:misspell // internal error code
+			return core.NoActiveAccountError(spaces, filter, tr)
 		}
 		acc := filt[0]
 		plan.provider, plan.accountCfg = acc.Provider, &acc

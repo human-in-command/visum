@@ -182,10 +182,16 @@ actif = 1
 		t.Fatalf("expected reference_ambigue, got %v", err)
 	}
 
-	// Filter with no active account fails with introuvable.
+	// Filter with an unknown space fails with introuvable pointing to `visum space list`.
 	_, err = ResolveConnectionTarget(conf, AccountFilter{Space: "unknown"}, tr)
-	if !errors.As(err, &appErr) || appErr.Code != "introuvable" {
-		t.Fatalf("expected introuvable, got %v", err)
+	if !errors.As(err, &appErr) || appErr.Code != "introuvable" || !strings.Contains(appErr.Reason, "visum space list") {
+		t.Fatalf("expected introuvable pointing to visum space list, got %v", err)
+	}
+
+	// Filter with a known space and an unmatched tool keeps no_active_account_matches.
+	_, err = ResolveConnectionTarget(conf, AccountFilter{Space: "pro", Tool: "gcal"}, tr)
+	if !errors.As(err, &appErr) || appErr.Code != "introuvable" || strings.Contains(appErr.Reason, "visum space list") {
+		t.Fatalf("expected no_active_account_matches for known space, got %v", err)
 	}
 
 	// Unknown connector passes through as explicit provider name without account.

@@ -203,9 +203,9 @@ func (d *DB) exchangeFilterChannels(ctx context.Context, opts ExchangeOptions) (
 	queryText := "SELECT c.id FROM canal c LEFT JOIN espace e ON e.id=c.espace_id LEFT JOIN compte cp ON cp.id=c.compte_id WHERE 1=1"
 	params := []any{}
 	if opts.Space != nil {
-		value := strings.ToLower(strings.TrimSpace(*opts.Space))
-		queryText += " AND (lower(e.slug)=? OR lower(e.nom)=?)"
-		params = append(params, value, value)
+		cond, args := spaceSQLCondition(*opts.Space)
+		queryText += " AND " + cond
+		params = append(params, args...)
 	}
 	if opts.Category != nil {
 		queryText += " AND lower(e.categorie)=?"

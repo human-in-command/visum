@@ -7396,6 +7396,25 @@
     }
    ]
   },
+  "space": {
+   "description": {
+    "key": "grp.espace"
+   },
+   "kind": "group",
+   "verbs": {
+    "list": {
+     "key": "cmd.espace lister"
+    }
+   }
+  },
+  "space list": {
+   "description": {
+    "key": "cmd.espace lister"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": []
+  },
   "state": {
    "description": {
     "key": "cmd.etat"

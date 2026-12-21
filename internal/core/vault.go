@@ -210,6 +210,22 @@ func resolveAskedTarget(asked string, conf *INIFile, spaces SpaceAccounts, bySlu
 	return ConnectionTarget{Provider: asked, Account: nil, HasFilter: hasFilter}, nil
 }
 
+// NoActiveAccountError builds the `introuvable` error when no active account matches filter: if
+// filter.Space names no active space, the error points to `visum space list`; otherwise it reports
+// no matching active account.
+func NoActiveAccountError(spaces SpaceAccounts, filter AccountFilter, tr *Translator) error {
+	if space := strings.TrimSpace(filter.Space); space != "" && !HasActiveSpace(spaces.Spaces, space) {
+		return &AppError{
+			Code:   "introuvable",
+			Reason: tr.T("msg.services_regles.space_not_found", StringParam("ref", space)),
+		}
+	}
+	return &AppError{
+		Code:   "introuvable",
+		Reason: tr.T("msg.connecteurs.no_active_account_matches"),
+	}
+}
+
 func resolveDefaultTarget(conf *INIFile, spaces SpaceAccounts, bySlug map[string]Espace,
 	filter AccountFilter, hasFilter bool, tr *Translator) (ConnectionTarget, error) {
 	if conf == nil {
@@ -218,10 +234,7 @@ func resolveDefaultTarget(conf *INIFile, spaces SpaceAccounts, bySlug map[string
 	if filter.Space != "" || filter.Category != "" || filter.Tool != "" {
 		matched := FilterAccounts(spaces.Accounts, bySlug, filter, true)
 		if len(matched) == 0 {
-			return ConnectionTarget{}, &AppError{
-				Code:   "introuvable",
-				Reason: tr.T("msg.connecteurs.no_active_account_matches"),
-			}
+			return ConnectionTarget{}, NoActiveAccountError(spaces, filter, tr)
 		}
 		acct := matched[0]
 		return ConnectionTarget{Provider: acct.Provider, Account: &acct, HasFilter: hasFilter}, nil
