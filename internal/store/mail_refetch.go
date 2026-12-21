@@ -16,14 +16,21 @@ import (
 )
 
 // MailBodyLines reads the flattened bodies of one connector's mail channels (`cmd_relire_corps`):
-// a known remote id, a stored body without one line break. Still-empty rows are not the pass's.
-func (d *DB) MailBodyLines(ctx context.Context, system string) ([]core.RefetchBodyLine, error) {
+// a known remote id, a stored body without one line break. Still-empty rows are not the pass's. With accountID,
+// only the channels of this account and the historical ones without an account (#646).
+func (d *DB) MailBodyLines(ctx context.Context, system string, accountID *int64) ([]core.RefetchBodyLine, error) {
 	var lines []core.RefetchBodyLine
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		rows, err := rowMap(ctx, c, `SELECT m.id, m.ref_message, m.recu_le, m.corps_texte FROM message m
+		query := `SELECT m.id, m.ref_message, m.recu_le, m.corps_texte FROM message m
 			JOIN canal c ON c.id=m.canal_id
 			WHERE c.systeme=? AND c.type='conversation_mail' AND m.ref_message IS NOT NULL
-			  AND m.corps_texte IS NOT NULL AND instr(m.corps_texte, char(10))=0`, system)
+			  AND m.corps_texte IS NOT NULL AND instr(m.corps_texte, char(10))=0`
+		args := []any{system}
+		if accountID != nil {
+			query += " AND (c.compte_id=? OR c.compte_id IS NULL)"
+			args = append(args, *accountID)
+		}
+		rows, err := rowMap(ctx, c, query, args...)
 		if err != nil {
 			return err
 		}

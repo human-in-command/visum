@@ -264,3 +264,24 @@ func briefTopicRef(ctx context.Context, native nativeRead, v *leafValues, messag
 	id := store.BriefRowInt(row, "id")
 	return &id, 0, false
 }
+
+// spaceScopeOf is the `--space` of a local view (#646): nil without it. The third answer says the refusal was
+// already written.
+func spaceScopeOf(native nativeRead, given bool, ref, internal string, wantJSON bool,
+	stdout, stderr io.Writer) (*core.SpaceScope, int, bool) {
+	if !given {
+		return nil, 0, false
+	}
+	id, refusal, err := resolveRuleSpace(native, strings.TrimSpace(ref))
+	if refusal != nil {
+		return nil, failCode(native, internal, refusal.code, refusal.reason, wantJSON, stdout, stderr), true
+	}
+	if err != nil {
+		return nil, failUsage(native, internal, err.Error(), wantJSON, stdout, stderr), true
+	}
+	scope, err := native.db.SpaceScopeOf(context.Background(), id)
+	if err != nil {
+		return nil, failUsage(native, internal, err.Error(), wantJSON, stdout, stderr), true
+	}
+	return scope, 0, false
+}

@@ -54,6 +54,7 @@ type leafParse struct {
 	positionals   []string
 	unknown       []string // option-like tokens the command does not accept
 	space         string
+	spaceSet      bool
 	dir           string
 	dirSet        bool
 	force         bool
@@ -130,7 +131,7 @@ func parseLeaf(tokens []string, before globalOpts, spec leafSpec) leafParse {
 		case strings.HasPrefix(token, "--as="):
 			applyActor(&parsed, strings.TrimPrefix(token, "--as="))
 		case spec.allowSpace && strings.HasPrefix(token, "--space="):
-			parsed.space = strings.TrimPrefix(token, "--space=")
+			parsed.space, parsed.spaceSet = strings.TrimPrefix(token, "--space="), true
 		case spec.allowDir && strings.HasPrefix(token, "--dir="):
 			parsed.dir = strings.TrimPrefix(token, "--dir=")
 			parsed.dirSet = true
@@ -173,7 +174,7 @@ func applyValueOption(parsed *leafParse, option, value string) {
 	case "--as":
 		applyActor(parsed, value)
 	case "--space":
-		parsed.space = value
+		parsed.space, parsed.spaceSet = value, true
 	case "--dir":
 		parsed.dir = value
 		parsed.dirSet = true

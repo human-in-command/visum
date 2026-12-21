@@ -142,6 +142,21 @@ type RefetchTally struct {
 	Stop             string // "", until a pass stops itself
 }
 
+// Add folds the counts of another pass into this one; the first stop is kept.
+func (t *RefetchTally) Add(other RefetchTally) {
+	t.Rewritten += other.Rewritten
+	t.Unchanged += other.Unchanged
+	t.ModifiedAtSource += other.ModifiedAtSource
+	t.Missing += other.Missing
+	t.Errors += other.Errors
+	t.ModifiedIDs = append(t.ModifiedIDs, other.ModifiedIDs...)
+	t.MissingIDs = append(t.MissingIDs, other.MissingIDs...)
+	t.Failures = append(t.Failures, other.Failures...)
+	if t.Stop == "" {
+		t.Stop = other.Stop
+	}
+}
+
 // RefetchTallySeen is the rows a body pass finished with, the difference the `remaining` count
 // is made of.
 func RefetchTallySeen(t RefetchTally) int {

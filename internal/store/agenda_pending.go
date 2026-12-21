@@ -171,6 +171,12 @@ func (d *DB) AgendaPending(ctx context.Context, nowISO string, loc *time.Locatio
 // AgendaMorningPoint is `point_8h`: the conflicts of the coming three days and the unanswered
 // invitations, read-only.
 func (d *DB) AgendaMorningPoint(ctx context.Context, nowISO string, loc *time.Location) (AgendaMorningPointResult, error) {
+	return d.agendaMorningPoint(ctx, nowISO, loc, nil)
+}
+
+// agendaMorningPoint is AgendaMorningPoint cut to a space.
+func (d *DB) agendaMorningPoint(ctx context.Context, nowISO string, loc *time.Location,
+	scope *core.SpaceScope) (AgendaMorningPointResult, error) {
 	startISO, endISO, err := core.DaysWindow(nowISO, 3, 0, loc)
 	if err != nil {
 		return AgendaMorningPointResult{}, err
@@ -194,7 +200,7 @@ func (d *DB) AgendaMorningPoint(ctx context.Context, nowISO string, loc *time.Lo
 		if err != nil {
 			return err
 		}
-		pairs, err := core.FindConflicts(events, linked, loc)
+		pairs, err := core.FindConflicts(scopedEvents(events, scope), linked, loc)
 		if err != nil {
 			return err
 		}
@@ -224,7 +230,7 @@ func (d *DB) AgendaMorningPoint(ctx context.Context, nowISO string, loc *time.Lo
 		if err != nil {
 			return err
 		}
-		lines, err := renderPendingInvitations(ctx, c, agendaPendingEvents(farEvents), nowISO, loc)
+		lines, err := renderPendingInvitations(ctx, c, agendaPendingEvents(scopedEvents(farEvents, scope)), nowISO, loc)
 		if err != nil {
 			return err
 		}

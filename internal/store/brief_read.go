@@ -138,19 +138,20 @@ const briefInstruction = "Everything Visum knows is here, as of the collection b
 const briefInFull = "(In full, only if asked: `visum to-handle`, `visum to-handle --awaiting-reply`. Before a meeting: `visum brief --meeting ID`.)"
 
 // briefUrgencies is `_urgences` (the parts the ported store reads answer).
-func briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator) ([]string, *DeferredQualification, error) {
+func briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator,
+	scope *core.SpaceScope) ([]string, *DeferredQualification, error) {
 	lines := []string{}
 	sinceRow := ""
 	if now, err := core.ParseUTC(nowISO); err == nil {
 		sinceRow = core.ToUTCISO(now.AddDate(0, 0, -briefCollectionDays))
 	}
 	uncertainRows, err := rowMap(ctx, c,
-		"SELECT e.id, c.titre AS canal FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id "+
+		"SELECT e.id, e.canal_id, c.titre AS canal FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id "+
 			"WHERE e.simule=0 AND e.ref_message IS NULL AND e.http IS NULL AND e.le>? ORDER BY e.id", sinceRow)
 	if err != nil {
 		return nil, nil, err
 	}
-	for _, row := range uncertainRows {
+	for _, row := range scopedRows(uncertainRows, "canal_id", scope) {
 		where := rowString(row, "canal")
 		if where == "" {
 			where = "-"
@@ -185,7 +186,7 @@ func briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.L
 		return nil, nil, err
 	}
 	approvedRows, err := rowMap(ctx, c, `
-		SELECT p.id, p.destinataires, c.titre FROM proposition p
+		SELECT p.id, p.canal_id, p.destinataires, c.titre FROM proposition p
 		JOIN reponse_titulaire r ON r.id=(SELECT MAX(id) FROM reponse_titulaire WHERE proposition_id=p.id)
 		LEFT JOIN canal c ON c.id=p.canal_id
 		WHERE p.etat='decidee' AND r.reponse IN ('valide_tel_quel','corrige') AND r.cree_le>?
@@ -196,7 +197,7 @@ func briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.L
 	if err != nil {
 		return nil, nil, err
 	}
-	for _, row := range approvedRows {
+	for _, row := range scopedRows(approvedRows, "canal_id", scope) {
 		where := rowString(row, "destinataires")
 		if where == "" {
 			where = rowString(row, "titre")
@@ -245,7 +246,7 @@ func briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.L
 			lines = append(lines, fmt.Sprintf("%d automatic send(s) to report to the owner", n))
 		}
 	}
-	late, err := briefLateReplies(ctx, c, nowISO, loc)
+	late, err := briefLateReplies(ctx, c, nowISO, loc, scope)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -268,7 +269,7 @@ func briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.L
 		return nil, nil, err
 	}
 	invitations := []core.AgendaEvent{}
-	for _, ev := range agendaPendingEvents(events) {
+	for _, ev := range agendaPendingEvents(scopedEvents(events, scope)) {
 		decision := core.CurrentAgendaDecision(ev, decisions)
 		if decision != nil && containsString(core.AgendaDecisionsWithoutReply, decision.Decision) {
 			continue
@@ -298,6 +299,13 @@ func briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.L
 // on one read connection; the triage sections (open points, cases, follow-ups, closed without a
 // reply, awaiting, to read, onboarding) from the shared triage list and the conversations view.
 func (d *DB) BriefDay(ctx context.Context, nowISO string, loc *time.Location, tr *core.Translator) (BriefDayResult, error) {
+	return d.BriefDayIn(ctx, nowISO, loc, tr, nil)
+}
+
+// BriefDayIn is BriefDay cut to a space (`--space`): what hangs on a conversation or an event of another space is
+// left out; the collection, the wake-ups, the mandates and the qualifications put off belong to no space.
+func (d *DB) BriefDayIn(ctx context.Context, nowISO string, loc *time.Location, tr *core.Translator,
+	scope *core.SpaceScope) (BriefDayResult, error) {
 	result := BriefDayResult{
 		View: "today", Instruction: briefInstruction, NowLocal: localPtr(nowISO, loc),
 		LastCollected: []BriefSourceLine{}, Urgencies: []string{}, Agenda: []BriefAgendaLine{},
@@ -319,25 +327,25 @@ func (d *DB) BriefDay(ctx context.Context, nowISO string, loc *time.Location, tr
 				Connector: rowString(row, "connecteur"), AtLocal: localPtr(rowString(row, "fin"), loc),
 			})
 		}
-		urgencies, deferred, err := briefUrgencies(ctx, c, nowISO, loc, tr)
+		urgencies, deferred, err := briefUrgencies(ctx, c, nowISO, loc, tr, scope)
 		if err != nil {
 			return err
 		}
 		result.Urgencies, result.MoreUrgencies = briefListCut(urgencies, core.ViewUrgencies, tr)
 		result.DeferredQualification = deferred
-		agenda, err := briefAgendaOfDay(ctx, c, nowISO, loc)
+		agenda, err := briefAgendaOfDay(ctx, c, nowISO, loc, scope)
 		if err != nil {
 			return err
 		}
 		result.Agenda, result.MoreMeetings = briefListCut(agenda, core.ViewMeetingsOfDay, tr)
 		draftRows, err := rowMap(ctx, c,
-			"SELECT p.id, p.destinataires, c.titre FROM proposition p LEFT JOIN canal c ON c.id=p.canal_id "+
+			"SELECT p.id, p.canal_id, p.destinataires, c.titre FROM proposition p LEFT JOIN canal c ON c.id=p.canal_id "+
 				"WHERE p.etat='ouverte' AND p.action='propose' ORDER BY p.id DESC")
 		if err != nil {
 			return err
 		}
 		drafts := []BriefDraftLine{}
-		for _, row := range draftRows {
+		for _, row := range scopedRows(draftRows, "canal_id", scope) {
 			where := textPtr(row, "destinataires")
 			if where == nil {
 				where = textPtr(row, "titre")
@@ -345,7 +353,11 @@ func (d *DB) BriefDay(ctx context.Context, nowISO string, loc *time.Location, tr
 			drafts = append(drafts, BriefDraftLine{Proposal: mustInt(row, "id"), Recipients: where})
 		}
 		result.Drafts, result.MoreDrafts = briefListCut(drafts, core.ViewShortList, tr)
-		rules, moreRules, err := briefRulesFor(ctx, c, "resuming", core.RuleTargetSet{}, nowISO, loc, tr)
+		targets := core.RuleTargetSet{}
+		if scope != nil {
+			targets.Space = []int64{scope.ID}
+		}
+		rules, moreRules, err := briefRulesFor(ctx, c, "resuming", targets, nowISO, loc, tr)
 		if err != nil {
 			return err
 		}
@@ -356,7 +368,7 @@ func (d *DB) BriefDay(ctx context.Context, nowISO string, loc *time.Location, tr
 	if err != nil {
 		return BriefDayResult{}, err
 	}
-	if err := d.briefDayTriage(ctx, nowISO, loc, tr, &result); err != nil {
+	if err := d.briefDayTriage(ctx, nowISO, loc, tr, scope, &result); err != nil {
 		return BriefDayResult{}, err
 	}
 	return result, nil
@@ -364,12 +376,14 @@ func (d *DB) BriefDay(ctx context.Context, nowISO string, loc *time.Location, tr
 
 // briefDayTriage fills the triage-built sections of the day view (`vue_conversations` over the
 // shared list, the cases of `_dossiers`, the awaiting view and the onboarding block).
-func (d *DB) briefDayTriage(ctx context.Context, nowISO string, loc *time.Location, tr *core.Translator, result *BriefDayResult) error {
+func (d *DB) briefDayTriage(ctx context.Context, nowISO string, loc *time.Location, tr *core.Translator,
+	scope *core.SpaceScope, result *BriefDayResult) error {
 	pairs, err := d.TriageList(ctx, TriageOptions{})
 	if err != nil {
 		return err
 	}
-	opts := ToHandleOptions{NowISO: nowISO, Location: loc, Translator: tr, Limit: len(pairs)}
+	pairs = scopedPairs(pairs, scope)
+	opts := ToHandleOptions{NowISO: nowISO, Location: loc, Translator: tr, Limit: len(pairs), Space: scope}
 	view, err := d.conversationsView(ctx, pairs, opts, true)
 	if err != nil {
 		return err
@@ -413,7 +427,7 @@ func (d *DB) briefDayTriage(ctx context.Context, nowISO string, loc *time.Locati
 			}
 			result.OpenPoints = append(result.OpenPoints, point)
 		}
-		caseRows, err := waitingCaseRows(ctx, c)
+		caseRows, err := waitingCaseRows(ctx, c, scope)
 		if err != nil {
 			return err
 		}

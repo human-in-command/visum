@@ -23,7 +23,8 @@ type HistoryConfig struct {
 	System             string
 	AccountID          *int64 // the account the pages are written for
 	SpaceID            *int64
-	CursorAccountID    int64 // the account the collection cursors are read for
+	CursorAccountID    int64  // the account the collection cursors are read for
+	CursorScope        string // keeps the backfill cursors of this account apart (core.HistoryCursorScope)
 	Days               int
 	UntilISO           string // --until, UTC ISO, "" for none
 	ChatRefs           []string
@@ -176,7 +177,7 @@ func (r *historyRun) plan(ctx context.Context) ([]historySource, error) {
 	}
 	r.report.Sources.Total = len(sources)
 	for i := range sources {
-		sources[i].key = core.HistoryBoundedKey(sources[i].key, cfg.UntilISO)
+		sources[i].key = core.HistoryScopedKey(core.HistoryBoundedKey(sources[i].key, cfg.UntilISO), cfg.CursorScope)
 	}
 	return sources, nil
 }

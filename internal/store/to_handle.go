@@ -33,6 +33,7 @@ type ToHandleOptions struct {
 	LearningCap          int
 	LearningIntervalDays int
 	EmbeddingModel       string
+	Space                *core.SpaceScope // --space: nil reads every space
 }
 
 // ToHandleConversation is one conversation of the grouped view (`_conversation_publique`),
@@ -101,6 +102,7 @@ func (d *DB) toHandle(ctx context.Context, opts ToHandleOptions, label string) (
 	if err != nil {
 		return ToHandleResult{}, err
 	}
+	pairs = scopedPairs(pairs, opts.Space)
 	isPremier := label != "" && opts.Schedule != nil && label == opts.Schedule.FirstCheckpoint()
 	result, err := d.conversationsView(ctx, pairs, opts, label == "" || isPremier)
 	if err != nil {
@@ -140,7 +142,7 @@ func (d *DB) conversationsView(ctx context.Context, pairs []TriagePair, opts ToH
 		states := core.CountStates(triageStatesOf(pairs))
 		result.States = states
 		result.Hidden = hiddenLine(opts.Translator, states)
-		caseRows, err := waitingCaseRows(ctx, c)
+		caseRows, err := waitingCaseRows(ctx, c, opts.Space)
 		if err != nil {
 			return err
 		}
@@ -216,7 +218,7 @@ func (d *DB) fillConversationSide(ctx context.Context, c *sql.Conn, result *ToHa
 			}
 		}
 	}
-	suites, err := suitesVue(ctx, c, opts.NowISO, opts.Location, ruleTranslator(opts.Translator))
+	suites, err := suitesVue(ctx, c, opts.NowISO, opts.Location, ruleTranslator(opts.Translator), opts.Space)
 	if err != nil {
 		return err
 	}
@@ -227,7 +229,7 @@ func (d *DB) fillConversationSide(ctx context.Context, c *sql.Conn, result *ToHa
 	}
 	result.Deferred = deferred
 	if withClosedNoReply {
-		closed, err := closedNoReplyVue(ctx, c, opts.NowISO, opts.Location, ruleTranslator(opts.Translator))
+		closed, err := closedNoReplyVue(ctx, c, opts.NowISO, opts.Location, ruleTranslator(opts.Translator), opts.Space)
 		if err != nil {
 			return err
 		}
@@ -284,7 +286,7 @@ func channelRows(ctx context.Context, c *sql.Conn) (map[int64]ChannelRow, error)
 }
 
 // waitingCaseRows reads the cases that may wait (`SQL_DOSSIERS_ATTENTE`).
-func waitingCaseRows(ctx context.Context, c *sql.Conn) ([]core.CaseRow, error) {
+func waitingCaseRows(ctx context.Context, c *sql.Conn, scope *core.SpaceScope) ([]core.CaseRow, error) {
 	rows, err := rowMap(ctx, c,
 		"SELECT id, titre, etat, echeance FROM dossier WHERE etat IN ('ouvert','attente_titulaire','attente_tiers')")
 	if err != nil {
@@ -297,7 +299,7 @@ func waitingCaseRows(ctx context.Context, c *sql.Conn) ([]core.CaseRow, error) {
 			State: rowString(row, "etat"), Deadline: rowString(row, "echeance"),
 		})
 	}
-	return out, nil
+	return scopedCases(ctx, c, out, scope)
 }
 
 // newMessagesByCase counts, per case, its open messages still waiting (`nouveaux_par_dossier`).
@@ -378,6 +380,7 @@ func (d *DB) toHandleMessages(ctx context.Context, opts ToHandleOptions, label s
 	if err != nil {
 		return ToHandleMessagesResult{}, err
 	}
+	pairs = scopedPairs(pairs, opts.Space)
 	result := ToHandleMessagesResult{States: core.CountStates(triageStatesOf(pairs)), HasAll: opts.All}
 	result.Hidden = hiddenLine(opts.Translator, result.States)
 	for _, state := range core.TriageVisibleStates {
@@ -437,7 +440,7 @@ func (d *DB) toHandleMessages(ctx context.Context, opts ToHandleOptions, label s
 	}
 	isPremier := label != "" && opts.Schedule != nil && label == opts.Schedule.FirstCheckpoint()
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		suites, err := suitesVue(ctx, c, opts.NowISO, opts.Location, ruleTranslator(opts.Translator))
+		suites, err := suitesVue(ctx, c, opts.NowISO, opts.Location, ruleTranslator(opts.Translator), opts.Space)
 		if err != nil {
 			return err
 		}
@@ -448,7 +451,7 @@ func (d *DB) toHandleMessages(ctx context.Context, opts ToHandleOptions, label s
 		}
 		result.Deferred = deferred
 		if label == "" || isPremier {
-			closed, err := closedNoReplyVue(ctx, c, opts.NowISO, opts.Location, ruleTranslator(opts.Translator))
+			closed, err := closedNoReplyVue(ctx, c, opts.NowISO, opts.Location, ruleTranslator(opts.Translator), opts.Space)
 			if err != nil {
 				return err
 			}
@@ -526,7 +529,7 @@ func (d *DB) ToHandleAwaiting(ctx context.Context, sinceISO string, opts ToHandl
 			return err
 		}
 		byChannel := map[int64]map[string]any{}
-		for _, row := range lastRows {
+		for _, row := range scopedRows(lastRows, "canal_id", opts.Space) {
 			byChannel[mustInt(row, "canal_id")] = row
 		}
 		deadlines, err := caseDeadlinesByChannel(ctx, c)
@@ -544,7 +547,7 @@ func (d *DB) ToHandleAwaiting(ctx context.Context, sinceISO string, opts ToHandl
 			})
 		}
 		result.Entries = core.LastWordEntries(inputs, sinceISO, opts.NowISO, opts.Location, deadlines)
-		caseRows, err := waitingCaseRows(ctx, c)
+		caseRows, err := waitingCaseRows(ctx, c, opts.Space)
 		if err != nil {
 			return err
 		}

@@ -220,7 +220,7 @@ func computeCheckpointBacklogOnConn(ctx context.Context, c *sql.Conn, in wakeupC
 	if err != nil {
 		return core.CheckpointBacklog{}, err
 	}
-	suites, err := suitesVue(ctx, c, in.Now, in.Zone, defaultPassTranslator())
+	suites, err := suitesVue(ctx, c, in.Now, in.Zone, defaultPassTranslator(), nil)
 	if err != nil {
 		return core.CheckpointBacklog{}, err
 	}
@@ -309,7 +309,7 @@ func checkpointReportsCountOnConn(ctx context.Context, c *sql.Conn, in wakeupCon
 	if !cr.Daily && !weeklyDue {
 		return 0, nil
 	}
-	repList, err := autoReports(ctx, c, in.Zone)
+	repList, err := autoReports(ctx, c, in.Zone, nil)
 	if err != nil {
 		return 0, err
 	}

@@ -35,7 +35,8 @@ const suitesSQL = `SELECT m.id, m.canal_id, m.auteur_nom, m.echeance_relance, c.
     WHERE m.echeance_relance IS NOT NULL AND m.statut IN ('clos','ignore','envoye') ORDER BY m.echeance_relance, m.id`
 
 // suitesVue is `services_suite.vue`: only the follow-ups whose local day is due.
-func suitesVue(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator) ([]SuiteEntry, error) {
+func suitesVue(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator,
+	scope *core.SpaceScope) ([]SuiteEntry, error) {
 	now, err := core.ParseUTC(nowISO)
 	if err != nil {
 		return nil, err
@@ -45,6 +46,7 @@ func suitesVue(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Locati
 	if err != nil {
 		return nil, err
 	}
+	rows = scopedRows(rows, "canal_id", scope)
 	out := []SuiteEntry{}
 	for _, row := range rows {
 		dueAt, err := core.ParseUTC(rowString(row, "echeance_relance"))
@@ -116,7 +118,8 @@ func noReplySQL() string {
 }
 
 // closedNoReplyVue is `services_sans_reponse.vue`: the latest per conversation, oldest first.
-func closedNoReplyVue(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator) ([]NoReplyEntry, error) {
+func closedNoReplyVue(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator,
+	scope *core.SpaceScope) ([]NoReplyEntry, error) {
 	now, err := core.ParseUTC(nowISO)
 	if err != nil {
 		return nil, err
@@ -127,7 +130,7 @@ func closedNoReplyVue(ctx context.Context, c *sql.Conn, nowISO string, loc *time
 		return nil, err
 	}
 	byChannel := map[int64]map[string]any{}
-	for _, row := range rows {
+	for _, row := range scopedRows(rows, "canal_id", scope) {
 		byChannel[mustInt(row, "canal_id")] = row
 	}
 	// Oldest first by (received, id) over the kept rows.

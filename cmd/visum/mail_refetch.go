@@ -13,7 +13,6 @@ import (
 	"math"
 	"time"
 
-	"github.com/human-in-command/visum/internal/connectors/demo"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -64,31 +63,50 @@ func refetchSince(native nativeRead, v *leafValues, internal string, wantJSON bo
 	return since, 0, true
 }
 
-// mailRefetchBodiesVerb answers `mail refetch-bodies` natively: the pass needs the connector that
-// reads single bodies again (a Microsoft 365 ability). Every other connector, Gmail included, lacks
-// the ability and is refused as the reference refuses it.
+// refetchBodyKept is one account the body refetch reads: its connector reads single bodies again.
+type refetchBodyKept struct {
+	name     string
+	provider string
+	account  *core.Compte
+	reader   core.ConnectorMailBodyRefetch
+}
+
+// mailRefetchBodiesVerb answers `mail refetch-bodies` natively: the pass visits every active account whose
+// connector reads single bodies again (a Microsoft 365 ability, #646). When none has it, the command is refused as
+// the reference refuses it.
 func mailRefetchBodiesVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ctx := context.Background()
-	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
-	if err != nil {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
-	}
-	system := demo.Name
-	if trial != "1" {
-		if _, rerr := readSpacesOrConfigError(native.conf); rerr != nil {
-			return writeAppFailure(native, internal, rerr, wantJSON, stdout, stderr)
-		}
-		system = activeSystemOf(native.conf)
-	}
-	conn, err := openTrialConnector(ctx, native, system, nil)
+	targets, err := sourceReadTargets(ctx, native, core.AccountFilter{})
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
-	reader, ok := conn.(core.ConnectorMailBodyRefetch)
-	if !ok {
-		reason := native.rt.tr.T("msg.services_mail.refetch_m365_only", core.StringParam("connecteur", system)) //nolint:misspell // message key
-		return failCode(native, internal, "externe", reason, wantJSON, stdout, stderr)                          //nolint:misspell // internal error code
+	var reads core.AccountReads
+	var kept []refetchBodyKept
+	lacking := ""
+	for _, target := range targets {
+		conn, err := openTrialConnector(ctx, native, target.Provider, target.Account)
+		if err != nil {
+			reads.Fail(targetSlug(target), err)
+			continue
+		}
+		reader, ok := conn.(core.ConnectorMailBodyRefetch)
+		if !ok {
+			if lacking == "" {
+				lacking = target.Provider
+			}
+			continue
+		}
+		reads.Succeed()
+		kept = append(kept, refetchBodyKept{name: targetSlug(target), provider: target.Provider,
+			account: target.Account, reader: reader})
+	}
+	if reads.NoneCapable() && lacking != "" {
+		reason := native.rt.tr.T("msg.services_mail.refetch_m365_only", core.StringParam("connecteur", lacking)) //nolint:misspell // message key
+		return failCode(native, internal, "externe", reason, wantJSON, stdout, stderr)                           //nolint:misspell // internal error code
+	}
+	if err := reads.Failure(native.rt.tr); err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	limit, code, ok := refetchLimit(native, v, internal, wantJSON, stdout, stderr)
 	if !ok {
@@ -98,53 +116,106 @@ func mailRefetchBodiesVerb(native nativeRead, v *leafValues, internal string, wa
 	if !ok {
 		return code
 	}
-	report, err := runRefetchBodies(ctx, native, reader, system, since, limit, v.flag("appliquer")) //nolint:misspell // internal dest name
+	report, stops, err := runRefetchBodies(ctx, native, kept, since, limit, v.flag("appliquer")) //nolint:misspell // internal dest name
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
-	return succeed(native, internal, report, nil, wantJSON, stdout, stderr)
+	return succeed(native, internal, report, append(accountReadWarnings(native, reads), stops...), wantJSON, stdout, stderr)
 }
 
-// runRefetchBodies rereads the flattened bodies of one connector and answers the report: --apply
-// backs the database up first, then writes batch by batch the bodies whose structure alone differs.
-func runRefetchBodies(ctx context.Context, native nativeRead, reader core.ConnectorMailBodyRefetch,
-	system, since string, limit int, apply bool) (core.Value, error) {
-	lines, err := native.db.MailBodyLines(ctx, system)
-	if err != nil {
-		return core.Value{}, err
+// runRefetchBodies rereads the flattened bodies of each account and answers the report, with one warning per
+// account whose pass stopped itself when several are read. --limit holds per account. --apply backs the database up
+// once, first, then writes batch by batch the bodies whose structure alone differs.
+func runRefetchBodies(ctx context.Context, native nativeRead, kept []refetchBodyKept,
+	since string, limit int, apply bool) (core.Value, []string, error) {
+	perProvider := map[string]int{}
+	for _, entry := range kept {
+		perProvider[entry.provider]++
 	}
-	chosen := core.SelectRefetchBodies(lines, since, limit)
+	seen := map[int64]bool{}
+	selections := make([][]core.RefetchBodyLine, len(kept))
+	selected := 0
+	for i, entry := range kept {
+		// the mails of one connector are cut by account only when several of its accounts are read
+		var accountID *int64
+		if perProvider[entry.provider] > 1 && entry.account != nil {
+			accountID = accountIDOf(native, *entry.account)
+		}
+		lines, err := native.db.MailBodyLines(ctx, entry.provider, accountID)
+		if err != nil {
+			return core.Value{}, nil, err
+		}
+		fresh := make([]core.RefetchBodyLine, 0, len(lines))
+		for _, line := range lines {
+			if !seen[line.ID] {
+				fresh = append(fresh, line)
+			}
+		}
+		selections[i] = core.SelectRefetchBodies(fresh, since, limit)
+		for _, line := range selections[i] {
+			seen[line.ID] = true
+		}
+		selected += len(selections[i])
+	}
 	backup := core.NullValue()
-	if apply && len(chosen) > 0 {
+	if apply && selected > 0 {
 		result, err := native.db.Backup(ctx, "", native.now, core.BackupKeepCount(0))
 		if err != nil {
-			return core.Value{}, err
+			return core.Value{}, nil, err
 		}
 		backup = core.StringValue(result.Path)
 	}
-	var tally core.RefetchTally
+	var total core.RefetchTally
 	var writeErr error
-	core.WalkRefetchBodies(chosen,
-		func(ref string) (core.MailBody, error) { return reader.ReadMailBody(ctx, ref) },
-		reader.DecideMailBody, &tally,
-		func(batch []core.RefetchBodyBatch) {
-			if apply && writeErr == nil {
-				writeErr = native.db.RewriteMailBodies(ctx, batch)
-			}
-		}, time.Sleep)
-	if writeErr != nil {
-		return core.Value{}, writeErr
+	var stops []string
+	remaining := 0
+	perAccount := make([]core.Value, len(kept))
+	for i, entry := range kept {
+		var tally core.RefetchTally
+		reader := entry.reader
+		core.WalkRefetchBodies(selections[i],
+			func(ref string) (core.MailBody, error) { return reader.ReadMailBody(ctx, ref) },
+			reader.DecideMailBody, &tally,
+			func(batch []core.RefetchBodyBatch) {
+				if apply && writeErr == nil {
+					writeErr = native.db.RewriteMailBodies(ctx, batch)
+				}
+			}, time.Sleep)
+		if writeErr != nil {
+			return core.Value{}, nil, writeErr
+		}
+		left := core.RefetchRemaining(len(selections[i]), core.RefetchTallySeen(tally))
+		remaining += left
+		total.Add(tally)
+		perAccount[i] = objectOf(
+			fld("compte", core.StringValue(entry.name)), //nolint:misspell // internal key, translated at the boundary
+			fld("connecteur", core.StringValue(entry.provider)),
+			fld("selectionnes", core.IntValue(int64(len(selections[i])))),             //nolint:misspell // internal key
+			fld("reecrits", core.IntValue(int64(tally.Rewritten))),                    //nolint:misspell // internal key
+			fld("inchanges", core.IntValue(int64(tally.Unchanged))),                   //nolint:misspell // internal key
+			fld("modifies_a_la_source", core.IntValue(int64(tally.ModifiedAtSource))), //nolint:misspell // internal key
+			fld("introuvables", core.IntValue(int64(tally.Missing))),                  //nolint:misspell // internal key
+			fld("erreurs", core.IntValue(int64(tally.Errors))),
+			fld("arret", nullableStopValue(tally.Stop)), //nolint:misspell // internal key
+			fld("reste", core.IntValue(int64(left))),    //nolint:misspell // internal key
+		)
+		if len(kept) > 1 && tally.Stop != "" {
+			stops = append(stops, native.rt.tr.T("msg.connecteurs.account_read_failed",
+				core.StringParam("account", entry.name), core.StringParam("error", tally.Stop)))
+		}
 	}
 	messageKey := "msg.services_mail.refetch_dry_run" //nolint:misspell // message key
 	if apply {
 		messageKey = "msg.services_mail.refetch_applied" //nolint:misspell // message key
 	}
-	message := native.rt.tr.T(messageKey, core.IntParam("n", int64(tally.Rewritten))) //nolint:misspell // param name
-	return refetchBodiesValue(!apply, backup, len(chosen), tally, message), nil
+	message := native.rt.tr.T(messageKey, core.IntParam("n", int64(total.Rewritten))) //nolint:misspell // param name
+	report := refetchBodiesValue(!apply, backup, selected, remaining, total, message)
+	report.Object.Set("par_compte", core.ListValue(perAccount)) //nolint:misspell // internal key, translated at the boundary
+	return report, stops, nil
 }
 
 // refetchBodiesValue is the answer data of `mail refetch-bodies`: counts and ids, never message text.
-func refetchBodiesValue(dryRun bool, backup core.Value, selected int, tally core.RefetchTally,
+func refetchBodiesValue(dryRun bool, backup core.Value, selected, remaining int, tally core.RefetchTally,
 	message string) core.Value {
 	return objectOf(
 		fld("a_sec", core.BoolValue(dryRun)),                                      //nolint:misspell // internal key, translated at the boundary
@@ -155,12 +226,12 @@ func refetchBodiesValue(dryRun bool, backup core.Value, selected int, tally core
 		fld("modifies_a_la_source", core.IntValue(int64(tally.ModifiedAtSource))), //nolint:misspell // internal key
 		fld("introuvables", core.IntValue(int64(tally.Missing))),                  //nolint:misspell // internal key
 		fld("erreurs", core.IntValue(int64(tally.Errors))),
-		fld("ids_modifies_a_la_source", int64ListValue(tally.ModifiedIDs)),                                //nolint:misspell // internal key
-		fld("ids_introuvables", int64ListValue(tally.MissingIDs)),                                         //nolint:misspell // internal key
-		fld("echecs", refetchFailuresValue(tally.Failures)),                                               //nolint:misspell // internal key
-		fld("arret", nullableStopValue(tally.Stop)),                                                       //nolint:misspell // internal key
-		fld("reste", core.IntValue(int64(core.RefetchRemaining(selected, core.RefetchTallySeen(tally))))), //nolint:misspell // internal key
-		fld("message", core.StringValue(message)),                                                         //nolint:misspell // internal key
+		fld("ids_modifies_a_la_source", int64ListValue(tally.ModifiedIDs)), //nolint:misspell // internal key
+		fld("ids_introuvables", int64ListValue(tally.MissingIDs)),          //nolint:misspell // internal key
+		fld("echecs", refetchFailuresValue(tally.Failures)),                //nolint:misspell // internal key
+		fld("arret", nullableStopValue(tally.Stop)),                        //nolint:misspell // internal key
+		fld("reste", core.IntValue(int64(remaining))),                      //nolint:misspell // internal key
+		fld("message", core.StringValue(message)),                          //nolint:misspell // internal key
 	)
 }
 
