@@ -1,4 +1,4 @@
-"""Parity scenarios for lot #475 PR 1: Go calendar write guards, refusals, and `--dry-run`."""
+"""Parity scenarios for lot #475: Go calendar write guards, refusals, `--dry-run`, and writes."""
 
 from ..scenario_blocks import Scenario, _agenda_write, _calendar_open
 
@@ -9,6 +9,10 @@ _AGENDA_BLOCK_SEED = (
     "1, 1, 'busy', NULL), "
     "(9002, 'fx-seed-block-9002', '[Bloc assistant] Fixture other', '2026-10-22T10:00:00Z', '2026-10-22T11:00:00Z', "
     "1, 1, 'busy', NULL)",
+)
+_AGENDA_UNCERTAIN_SEED = (
+    "INSERT INTO envoi (type, simule, evenement_id, operation, mode, taille, le) VALUES "
+    "('agenda', 0, 1, 'repondre', 'valide', 10, '2026-10-20T08:00:00Z')",
 )
 _AGENDA_OWNER_DECISION = ("--json", "agenda", "decision", "1", "--decision", "attending", "--approval", "oral, fixture")
 _AGENDA_MANDATE = ("--json", "mandate", "set", "--title", "Calendar writes", "--send", "proposal",
@@ -89,6 +93,14 @@ SCENARIOS = (
                   ("block", "remove", "9001"), 3,
                   "native Go (#475 PR 1): block remove without approval and preflight is refused",
                   seed=_AGENDA_BLOCK_SEED),
+    _agenda_write("agenda-reply-refused-uncertain-v41_populated",
+                  ("reply", "1", "--answer", "decline", "--approval", "oral, fixture"), 3,
+                  "native Go (#475 PR 2): an earlier write without a status blocks the real write: agenda_incertain",
+                  seed=_AGENDA_UNCERTAIN_SEED),
+    Scenario("agenda-reply-demo-write-external-error", 3, True,
+             ("--json", "agenda", "reply", "1", "--answer", "decline", "--approval", "oral, fixture"), fixture="demo",
+             check_db_schema=True, expect_exit=4,
+             note="native Go (#475 PR 2): a real write on the demo database stops before anything is reserved"),
     Scenario("agenda-reply-demo-external-error", 3, True,
              ("--json", "agenda", "reply", "1", "--answer", "decline", "--dry-run"), fixture="demo",
              check_db_schema=True, expect_exit=4,

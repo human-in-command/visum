@@ -1,4 +1,4 @@
-// Read-only approval check, request preview dispatch, and `--dry-run` summary rendering for the native
+// The approval check, request preview dispatch, and summary rendering of the native
 // calendar write commands (`cmd/visum/write_agenda.go`).
 package main
 
@@ -14,7 +14,9 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-func (c *agendaWriteCall) checkApprovalReadOnly(ctx context.Context) (core.ApprovalEvidence, []core.Refusal, error) {
+// checkApproval runs the gate on the approval given. A dry run records nothing; a real write records the approval,
+// even when another guardrail then refuses, as `exiger_ligne` does.
+func (c *agendaWriteCall) checkApproval(ctx context.Context) (core.ApprovalEvidence, []core.Refusal, error) {
 	if !c.v.has("parole") { //nolint:misspell // internal dest name
 		return core.ApprovalEvidence{}, nil, nil
 	}
@@ -22,31 +24,55 @@ func (c *agendaWriteCall) checkApprovalReadOnly(ctx context.Context) (core.Appro
 	plan, err := core.PlanApproval(c.native.conf.Opt("approval", "verify"),
 		c.native.conf.Opt("notification", "mode"), textOptPtr(c.v, "parole"), tr) //nolint:misspell // internal dest name
 	if err != nil {
-		var refErr *core.RefusalsError
-		if errors.As(err, &refErr) {
-			return core.ApprovalEvidence{}, refErr.Refusals, nil
-		}
-		return core.ApprovalEvidence{}, nil, err
+		return refusedApproval(err)
 	}
 	var rec store.ApprovalRecord
 	switch plan.Step {
 	case core.ApprovalDeclare:
+		if !c.dryRun {
+			if c.approvalID, err = c.native.db.DeclareApproval(ctx, plan.Text); err != nil {
+				return refusedApproval(err)
+			}
+		}
 		return core.ApprovalEvidence{
 			Present: true, CheckStatus: core.ApprovalStatusUnverified, Source: core.ApprovalSourceDeclared,
 		}, nil, nil
 	case core.ApprovalCheckNotes:
-		rec, err = c.native.db.CheckNotesApprovalDryRun(ctx, plan.NotesID, tr)
+		rec, err = c.checkNotesApproval(ctx, plan.NotesID)
 	case core.ApprovalAskBridge:
-		rec, err = checkBridgeApprovalDryRun(ctx, c.native, plan.Thread, plan.Message)
+		if c.dryRun {
+			rec, err = checkBridgeApprovalDryRun(ctx, c.native, plan.Thread, plan.Message)
+		} else if rec, err = bridgeApproval(c.native, plan.Thread, plan.Message); err == nil {
+			c.approvalID = rec.ID
+		}
 	}
 	if err != nil {
-		var refErr *core.RefusalsError
-		if errors.As(err, &refErr) {
-			return core.ApprovalEvidence{}, refErr.Refusals, nil
-		}
-		return core.ApprovalEvidence{}, nil, err
+		return refusedApproval(err)
 	}
 	return core.ApprovalEvidence{Present: true, CheckStatus: rec.CheckStatus, Source: rec.Source}, nil, nil
+}
+
+func (c *agendaWriteCall) checkNotesApproval(ctx context.Context, notesID string) (store.ApprovalRecord, error) {
+	tr := c.native.rt.tr
+	if c.dryRun {
+		return c.native.db.CheckNotesApprovalDryRun(ctx, notesID, tr)
+	}
+	id, err := c.native.db.CheckNotesApproval(ctx, notesID, nowISO(c.native), tr)
+	if err != nil {
+		return store.ApprovalRecord{}, err
+	}
+	c.approvalID = id
+	rec, _, err := c.native.db.ApprovalByID(ctx, id)
+	return rec, err
+}
+
+// refusedApproval is a gate failure: its refusals join those of the write, anything else stops it.
+func refusedApproval(err error) (core.ApprovalEvidence, []core.Refusal, error) {
+	var refErr *core.RefusalsError
+	if errors.As(err, &refErr) {
+		return core.ApprovalEvidence{}, refErr.Refusals, nil
+	}
+	return core.ApprovalEvidence{}, nil, err
 }
 
 func checkBridgeApprovalDryRun(ctx context.Context, native nativeRead, thread, message int64) (store.ApprovalRecord, error) {
@@ -108,9 +134,10 @@ func (c *agendaWriteCall) buildPreview() (core.CalendarRequestPreview, int, bool
 	return preview, 0, true
 }
 
-func (c *agendaWriteCall) writeDryRun(mode core.SendMode, action core.ActionRequest,
+// summary is the answer of a dry run, which a write that goes out extends with its proof.
+func (c *agendaWriteCall) summary(mode core.SendMode, action core.ActionRequest,
 	commitment core.CalendarCommitment, preview core.CalendarRequestPreview, alerts []core.PreflightAlert,
-	refusals []core.Refusal, committed, lifted []core.AgendaOverlap) int {
+	refusals []core.Refusal, committed, lifted []core.AgendaOverlap) core.OrderedObject {
 	tr := c.native.rt.tr
 	voieAuto := mode.Send == core.SendAuto && !action.AutoSuspended && !action.Approval.Present
 	pathWay := "valide" //nolint:misspell // internal value, translated at the boundary
@@ -131,7 +158,7 @@ func (c *agendaWriteCall) writeDryRun(mode core.SendMode, action core.ActionRequ
 	}
 	obj := core.NewOrderedObject(
 		fld("autorise", core.BoolValue(len(refusals) == 0)),   //nolint:misspell // internal key, translated at the boundary
-		fld("simule", core.BoolValue(true)),                   //nolint:misspell // internal key, translated at the boundary
+		fld("simule", core.BoolValue(c.dryRun)),               //nolint:misspell // internal key, translated at the boundary
 		fld("operation", core.StringValue(c.op)),              //nolint:misspell // internal key, translated at the boundary
 		fld("mode", core.StringValue(mode.Send)),              //nolint:misspell // internal key, translated at the boundary
 		fld("voie", core.StringValue(pathWay)),                //nolint:misspell // internal key, translated at the boundary
@@ -149,7 +176,7 @@ func (c *agendaWriteCall) writeDryRun(mode core.SendMode, action core.ActionRequ
 	if c.meeting != nil {
 		obj.Set("reunion", core.AgendaMeetingRenderValue(c.fields, c.meeting.names, c.ownerDomains, c.native.rt.loc, tr)) //nolint:misspell // internal key, translated at the boundary
 	}
-	return succeed(c.native, c.internal, core.ObjectValue(obj), c.warnings, c.wantJSON, c.stdout, c.stderr)
+	return obj
 }
 
 func calendarRefusalValue(r core.Refusal) core.Value {

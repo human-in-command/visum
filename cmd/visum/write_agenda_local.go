@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
 	"github.com/human-in-command/visum/internal/core"
@@ -84,14 +85,39 @@ func (a *agendaCall) findEvent(ref string) (core.AgendaEvent, int, bool) {
 	if !core.NeedsAgendaReread(row, nowISO(a.native), core.AgendaCollectionDays, 0, a.native.rt.loc) {
 		return ev, 0, true
 	}
+	return a.rereadEvent(ctx, ref, row, ev)
+}
+
+// rereadEvent is the on-demand read of an event that must be read again: at its account, or, on a trial database, with
+// what the demo connector cannot do.
+func (a *agendaCall) rereadEvent(ctx context.Context, ref string, row *core.AgendaEvent,
+	ev core.AgendaEvent) (core.AgendaEvent, int, bool) {
 	trial, _, err := a.native.db.Setting(ctx, demoMarkerKey)
 	if err != nil {
 		return core.AgendaEvent{}, failUsage(a.native, a.internal, err.Error(), a.wantJSON, a.stdout, a.stderr), false
 	}
-	if trial != "1" {
-		return core.AgendaEvent{}, handToPython(a.native, a.v, a.stdout, a.stderr), false
+	if trial == "1" {
+		return a.readWithoutCapability(row, ev)
 	}
-	return a.readWithoutCapability(row, ev)
+	warnings, code, done := agendaRereadEventAtSource(ctx, a.native, a.v, a.internal, ref, row, a.wantJSON, a.stdout,
+		a.stderr)
+	if done {
+		return core.AgendaEvent{}, code, false
+	}
+	a.warnings = append(a.warnings, warnings...)
+	found, err := a.native.db.AgendaEventLookup(ctx, ref)
+	if err != nil {
+		return core.AgendaEvent{}, agendaFailure(a.native, a.internal, err, a.wantJSON, a.stdout, a.stderr), false
+	}
+	if found == nil {
+		short := []rune(strings.TrimSpace(ref))
+		reason := a.native.rt.tr.M("msg.services_agenda.event_not_found", //nolint:misspell // internal message key
+			core.StringParam("ref", string(short[:min(len(short), 30)])),
+			core.StringParam("systeme", connectorLabel(a.native))) //nolint:misspell // internal param names
+		return core.AgendaEvent{}, failCode(a.native, a.internal, "evenement_introuvable", reason, a.wantJSON, a.stdout,
+			a.stderr), false
+	}
+	return *found, 0, true
 }
 
 // readWithoutCapability is the on-demand read of a connector that cannot read one event (the demo one): a row in the

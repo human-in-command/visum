@@ -82,16 +82,8 @@ func EvaluateCalendarWriteFlow(flow CalendarWriteFlow, tr *Translator) []Refusal
 		}
 	}
 	if flow.Uncertain != nil {
-		op := flow.Uncertain.Operation
-		if op == "" {
-			op = "?"
-		}
-		refusals = append(refusals, Refusal{
-			Code:      CodeAgendaUncertain,
-			Rule:      tr.T("regle.envoi_unique"),
-			Reason:    tr.T("msg.services_agenda.uncertain_pending", IntParam("id", flow.Uncertain.ID), StringParam("operation", op)),
-			RuleFirst: true,
-		})
+		refusals = append(refusals,
+			UncertainCalendarRefusal(IntParam("id", flow.Uncertain.ID), flow.Uncertain.Operation, tr))
 	}
 	return refusals
 }

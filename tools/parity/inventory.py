@@ -50,7 +50,8 @@ def go_native_objects(path=_MAIN_GO):
 # longer command starting with those two words; entries of length 3 match three-word commands
 # (sub-groups such as ``wakeup pace set``); an entry of length 1 is a one-word command (``send``).
 DELEGATED_COMMANDS = {
-    # agenda: writes and sub-commands stay with Python
+    # agenda: the writes are native on Microsoft 365 and Google Calendar (#475); Python's: any other connector, an
+    # event read again at a connector that is not Go's, a non-ASCII pre-flight reference
     ("agenda", "block", "remove"),
     ("agenda", "create"),
     ("agenda", "delete"),
