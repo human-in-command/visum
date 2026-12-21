@@ -75,7 +75,9 @@ class TestService(unittest.TestCase):
         self.assertEqual(s["StateDirectoryMode"], ["0700"])
         self.assertEqual(s["ConfigurationDirectory"], ["visum"])
         self.assertEqual(s["ConfigurationDirectoryMode"], ["0700"])
-        self.assertEqual(s["ReadWritePaths"], [])
+        # No literal ReadWritePaths: the directories above are the only
+        # writable paths under ProtectSystem=strict.
+        self.assertNotIn("ReadWritePaths", s)
 
     def test_hardening(self):
         s = self.unit["Service"]
