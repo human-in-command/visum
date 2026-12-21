@@ -206,3 +206,18 @@ type HistoryAbilities struct {
 
 // Any says whether the connector reads any history at all.
 func (h HistoryAbilities) Any() bool { return h.Chats != nil || h.Mails != nil }
+
+// MailRequestsRequest describes a planned mail write for dry-run inspection (`requetes_mail`).
+type MailRequestsRequest struct {
+	Operation  string
+	Recipients MailRecipients
+	Subject    string
+	HTMLBody   string
+	Files      []MailFile
+}
+
+// ConnectorMailRequests is an optional ability: a connector that describes the provider calls
+// a mail write would issue without executing them (`requetes_mail`).
+type ConnectorMailRequests interface {
+	MailRequests(req MailRequestsRequest) []OrderedObject
+}

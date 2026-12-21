@@ -157,7 +157,7 @@ func refusalValue(r Refusal) Value {
 	fields := []Field{
 		{Key: "code", Value: StringValue(PublicCode(r.Code))},
 		{Key: "reason", Value: StringValue(r.Reason)},
-		{Key: "rule", Value: rule},
+		{Key: "regle", Value: rule}, //nolint:misspell // internal key, translated at the boundary
 	}
 	if r.RuleFirst {
 		fields[1], fields[2] = fields[2], fields[1]
