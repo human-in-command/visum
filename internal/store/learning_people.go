@@ -13,6 +13,72 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
+// learningReceivedSQL counts the messages received from other people, sealed messages excluded (#695).
+func learningReceivedSQL() string {
+	return `
+		SELECT m.auteur_personne_id AS pid, substr(m.recu_le, 1, 10) AS j
+		FROM message m JOIN canal c ON c.id=m.canal_id
+		WHERE c.type IN ('conversation_mail','chat_1a1','chat_groupe','canal_equipe')
+		  AND m.recu_le >= ? AND m.auteur_personne_id IS NOT NULL AND m.auteur_personne_id <> ?
+		  AND COALESCE(m.emetteur,'autrui') = 'autrui' AND ` + unsealedMessageCondition("m")
+}
+
+// learningSentMailsSQL counts the owner's sent mails by recipient, sealed messages excluded (#695).
+func learningSentMailsSQL() string {
+	return `
+		SELECT md.personne_id AS pid, substr(m.recu_le, 1, 10) AS j
+		FROM message m JOIN canal c ON c.id=m.canal_id
+		JOIN message_destinataire md ON md.message_id=m.id
+		WHERE c.type='conversation_mail' AND m.recu_le >= ?
+		  AND COALESCE(m.emetteur, CASE WHEN m.de_titulaire=1 THEN 'titulaire' ELSE 'autrui' END) = 'titulaire'
+		  AND md.personne_id IS NOT NULL AND md.personne_id <> ? AND ` + unsealedMessageCondition("m")
+}
+
+// learningSentChatsSQL counts the owner's sent one-to-one chats by member, sealed messages excluded (#695).
+func learningSentChatsSQL() string {
+	return `
+		SELECT cm.personne_id AS pid, substr(m.recu_le, 1, 10) AS j
+		FROM message m JOIN canal c ON c.id=m.canal_id
+		JOIN canal_membre cm ON cm.canal_id=c.id AND cm.parti_le IS NULL
+		WHERE c.type='chat_1a1' AND m.recu_le >= ?
+		  AND COALESCE(m.emetteur, CASE WHEN m.de_titulaire=1 THEN 'titulaire' ELSE 'autrui' END) = 'titulaire'
+		  AND cm.personne_id IS NOT NULL AND cm.personne_id <> ? AND ` + unsealedMessageCondition("m")
+}
+
+// learningPreflightRecipientsSQL reads the recipients of the recent pre-flights, sealed targets excluded
+// (#695): their counts must not feed the signals.
+func learningPreflightRecipientsSQL() string {
+	return "SELECT destinataires FROM preflight WHERE cree_le >= ? AND " + unsealedPreflightCondition("preflight")
+}
+
+// learningPersonStylesSQL reads the open per-person style rows, sealed scopes excluded (#695).
+func learningPersonStylesSQL() string {
+	return "SELECT id, personne_id, statut FROM style_titulaire WHERE valide_au IS NULL AND personne_id IS NOT NULL AND " +
+		unsealedStyleCondition("style_titulaire") + " ORDER BY id"
+}
+
+// learningPeopleRowsSQL reads the human person rows, sealed persons excluded (#695): their signals are
+// nobody's business once sealed.
+func learningPeopleRowsSQL() string {
+	return "SELECT id, slug, nom FROM personne WHERE nature='humain' AND est_titulaire=0 AND archive_le IS NULL " +
+		"AND id NOT IN (" + sealedPersonIDsSQL + ") ORDER BY id"
+}
+
+// learningFreeTopicsSQL reads the free-topic pre-flight subjects, sealed targets excluded (#695).
+func learningFreeTopicsSQL() string {
+	return "SELECT sujet_texte, substr(cree_le, 1, 10) AS jour FROM preflight WHERE sujet_id IS NULL AND cree_le >= ? AND " +
+		unsealedPreflightCondition("preflight")
+}
+
+// learningCasesSQL reads the open cases with their last activity, sealed-only cases excluded (#695).
+func learningCasesSQL() string {
+	return `
+		SELECT d.id, d.titre, d.etat, d.echeance, d.ouvert_le, d.cree_le,
+		       (SELECT MAX(recu_le) FROM message WHERE dossier_id=d.id) AS dernier_msg,
+		       (SELECT MAX(le) FROM journal WHERE dossier_id=d.id) AS dernier_journal
+		FROM dossier d WHERE d.etat NOT IN ('clos','abandonne') AND ` + unsealedCaseCondition("d") + ` ORDER BY d.id`
+}
+
 // learningPeopleOnConn is `_donnees_personnes`.
 func learningPeopleOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]core.LearningPerson, error) {
 	titulaireRow, err := oneRow(ctx, c, "SELECT id FROM personne WHERE est_titulaire=1 ORDER BY id LIMIT 1")
@@ -35,12 +101,7 @@ func learningPeopleOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]
 		}
 	}
 	// Received messages from other people on the four conversation types.
-	rows, err := rowMap(ctx, c, `
-		SELECT m.auteur_personne_id AS pid, substr(m.recu_le, 1, 10) AS j
-		FROM message m JOIN canal c ON c.id=m.canal_id
-		WHERE c.type IN ('conversation_mail','chat_1a1','chat_groupe','canal_equipe')
-		  AND m.recu_le >= ? AND m.auteur_personne_id IS NOT NULL AND m.auteur_personne_id <> ?
-		  AND COALESCE(m.emetteur,'autrui') = 'autrui'`, sinceISO, titulaireID)
+	rows, err := rowMap(ctx, c, learningReceivedSQL(), sinceISO, titulaireID)
 	if err != nil {
 		return nil, err
 	}
@@ -50,13 +111,7 @@ func learningPeopleOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]
 		addDays(pid, rowString(row, "j"))
 	}
 	// Sent mails: the recipients of the owner's conversation_mail messages.
-	rows, err = rowMap(ctx, c, `
-		SELECT md.personne_id AS pid, substr(m.recu_le, 1, 10) AS j
-		FROM message m JOIN canal c ON c.id=m.canal_id
-		JOIN message_destinataire md ON md.message_id=m.id
-		WHERE c.type='conversation_mail' AND m.recu_le >= ?
-		  AND COALESCE(m.emetteur, CASE WHEN m.de_titulaire=1 THEN 'titulaire' ELSE 'autrui' END) = 'titulaire'
-		  AND md.personne_id IS NOT NULL AND md.personne_id <> ?`, sinceISO, titulaireID)
+	rows, err = rowMap(ctx, c, learningSentMailsSQL(), sinceISO, titulaireID)
 	if err != nil {
 		return nil, err
 	}
@@ -66,13 +121,7 @@ func learningPeopleOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]
 		addDays(pid, rowString(row, "j"))
 	}
 	// Sent one-to-one chats: the other member of the owner's chat_1a1 messages.
-	rows, err = rowMap(ctx, c, `
-		SELECT cm.personne_id AS pid, substr(m.recu_le, 1, 10) AS j
-		FROM message m JOIN canal c ON c.id=m.canal_id
-		JOIN canal_membre cm ON cm.canal_id=c.id AND cm.parti_le IS NULL
-		WHERE c.type='chat_1a1' AND m.recu_le >= ?
-		  AND COALESCE(m.emetteur, CASE WHEN m.de_titulaire=1 THEN 'titulaire' ELSE 'autrui' END) = 'titulaire'
-		  AND cm.personne_id IS NOT NULL AND cm.personne_id <> ?`, sinceISO, titulaireID)
+	rows, err = rowMap(ctx, c, learningSentChatsSQL(), sinceISO, titulaireID)
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +132,7 @@ func learningPeopleOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]
 	}
 	// Pre-flights: one count per recipient named in each recent pre-flight.
 	preflights := map[int64]int{}
-	rows, err = rowMap(ctx, c, "SELECT destinataires FROM preflight WHERE cree_le >= ?", sinceISO)
+	rows, err = rowMap(ctx, c, learningPreflightRecipientsSQL(), sinceISO)
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +179,7 @@ func learningPeopleOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]
 	}
 	validatedStyles := map[int64]bool{}
 	proposedStyles := map[int64][]int64{}
-	rows, err = rowMap(ctx, c, "SELECT id, personne_id, statut FROM style_titulaire WHERE valide_au IS NULL AND personne_id IS NOT NULL ORDER BY id")
+	rows, err = rowMap(ctx, c, learningPersonStylesSQL())
 	if err != nil {
 		return nil, err
 	}
@@ -143,8 +192,7 @@ func learningPeopleOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]
 			proposedStyles[pid] = append(proposedStyles[pid], mustInt(row, "id"))
 		}
 	}
-	peopleRows, err := rowMap(ctx, c,
-		"SELECT id, slug, nom FROM personne WHERE nature='humain' AND est_titulaire=0 AND archive_le IS NULL ORDER BY id")
+	peopleRows, err := rowMap(ctx, c, learningPeopleRowsSQL())
 	if err != nil {
 		return nil, err
 	}
@@ -186,8 +234,7 @@ func learningPeopleOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]
 
 // learningTopicsOnConn is `_donnees_sujets`: the free-topic pre-flights and the known topics.
 func learningTopicsOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]core.LearningFreeTopic, []string, error) {
-	rows, err := rowMap(ctx, c,
-		"SELECT sujet_texte, substr(cree_le, 1, 10) AS jour FROM preflight WHERE sujet_id IS NULL AND cree_le >= ?", sinceISO)
+	rows, err := rowMap(ctx, c, learningFreeTopicsSQL(), sinceISO)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -213,11 +260,7 @@ func learningTopicsOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]
 
 // learningCasesOnConn is `_donnees_dossiers`.
 func learningCasesOnConn(ctx context.Context, c *sql.Conn) ([]core.LearningCase, error) {
-	rows, err := rowMap(ctx, c, `
-		SELECT d.id, d.titre, d.etat, d.echeance, d.ouvert_le, d.cree_le,
-		       (SELECT MAX(recu_le) FROM message WHERE dossier_id=d.id) AS dernier_msg,
-		       (SELECT MAX(le) FROM journal WHERE dossier_id=d.id) AS dernier_journal
-		FROM dossier d WHERE d.etat NOT IN ('clos','abandonne') ORDER BY d.id`)
+	rows, err := rowMap(ctx, c, learningCasesSQL())
 	if err != nil {
 		return nil, err
 	}

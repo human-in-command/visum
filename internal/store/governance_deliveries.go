@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -93,6 +94,9 @@ func (d *DB) RegisterShow(ctx context.Context, opts RegisterShowOptions) (Regist
 		cond = append(cond, "r.action=?")
 		args = append(args, opts.Action)
 	}
+	// Sealed proposals stay out of the decision log (#695); the condition reads always true when nobody
+	// is sealed, and it uses only `r` columns so the cutoff count shares it.
+	cond = append(cond, unsealedProposalCondition("r"))
 	where := ""
 	if len(cond) > 0 {
 		where = "WHERE " + cond[0]
@@ -177,7 +181,7 @@ type RegisterSummaryResult struct {
 // RegisterSummary is `register summary` (cmd_registre_bilan).
 func (d *DB) RegisterSummary(ctx context.Context, opts RegisterSummaryOptions) (RegisterSummaryResult, error) {
 	result := RegisterSummaryResult{Lines: []RegisterSummaryLine{}}
-	where := ""
+	conds := []string{unsealedProposalCondition("r")} // sealed proposals stay out of the summary figures (#695)
 	args := []any{}
 	if opts.Week {
 		nowText := d.governanceNow(opts.Now)
@@ -187,9 +191,10 @@ func (d *DB) RegisterSummary(ctx context.Context, opts RegisterSummaryOptions) (
 		}
 		since := core.ToUTCISO(now.AddDate(0, 0, -7))
 		result.Since = &since
-		where = "WHERE r.cree_le>=? "
+		conds = append(conds, "r.cree_le>=?")
 		args = append(args, since)
 	}
+	where := "WHERE " + strings.Join(conds, " AND ") + " "
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		rows, err := rowMap(ctx, c, `
 			SELECT r.personne_id, r.sujet_id, pe.nom AS personne, s.slug AS sujet, COUNT(*) AS total,
@@ -257,12 +262,18 @@ type CandidateLine struct {
 	CurrentMode   *CurrentMode `json:"current_mode,omitempty"`
 }
 
-// candidateLines reads the candidate figures with their names, on a read connection.
+// unsealedCandidateGroupCondition is true for a `v_candidats` row a read may show (#695). The grouped view
+// keeps no message link, so a group hides when its channel or its person is sealed: a proposal is sealed
+// through its channel or its author, and the grouped person is the author of the underlying message.
+func unsealedCandidateGroupCondition(alias string) string {
+	return "(COALESCE(" + alias + ".canal_id,0) NOT IN (" + sealedChannelIDsSQL() + ") " +
+		"AND COALESCE(" + alias + ".personne_id,0) NOT IN (" + sealedPersonIDsSQL + "))"
+}
+
+// candidateLines reads the candidate figures with their names, on a read connection; groups tied to a sealed
+// channel or person stay out (#695).
 func candidateLines(ctx context.Context, c *sql.Conn) ([]CandidateLine, error) {
-	rows, err := rowMap(ctx, c, `
-		SELECT v.*, c.titre AS canal, c.type AS canal_type, p.nom AS personne, s.slug AS sujet
-		FROM v_candidats v LEFT JOIN canal c ON c.id=v.canal_id LEFT JOIN personne p ON p.id=v.personne_id
-		LEFT JOIN sujet s ON s.id=v.sujet_id ORDER BY v.propositions DESC, v.derniere DESC`)
+	rows, err := rowMap(ctx, c, candidateLinesSQL())
 	if err != nil {
 		return nil, err
 	}
@@ -277,6 +288,15 @@ func candidateLines(ctx context.Context, c *sql.Conn) ([]CandidateLine, error) {
 		})
 	}
 	return lines, nil
+}
+
+// candidateLinesSQL reads the candidate figures with their readable names.
+func candidateLinesSQL() string {
+	return `
+		SELECT v.*, c.titre AS canal, c.type AS canal_type, p.nom AS personne, s.slug AS sujet
+		FROM v_candidats v LEFT JOIN canal c ON c.id=v.canal_id LEFT JOIN personne p ON p.id=v.personne_id
+		LEFT JOIN sujet s ON s.id=v.sujet_id WHERE ` + unsealedCandidateGroupCondition("v") +
+		` ORDER BY v.propositions DESC, v.derniere DESC`
 }
 
 // CandidatesResult is the answer of `candidates`.

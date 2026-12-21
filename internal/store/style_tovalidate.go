@@ -38,13 +38,18 @@ func styleToValidateKey(row map[string]any) string {
 	return value("personne_id") + "/" + value("groupe_id") + "/" + value("sujet_id")
 }
 
+// styleToValidateSQL reads the proposed style rows, sealed scopes excluded (#695).
+func styleToValidateSQL() string {
+	return styleJoinedQuery +
+		" WHERE st.statut='propose' AND st.valide_au IS NULL AND " + unsealedStyleCondition("st") + " ORDER BY st.id"
+}
+
 // StyleToValidate is `style to-validate` (style_a_valider). A nil or non-positive limit groups all.
 func (d *DB) StyleToValidate(ctx context.Context, limit *int, tr *core.Translator) (StyleToValidateResult, error) {
 	translator := ruleTranslator(tr)
 	result := StyleToValidateResult{ToValidate: []StyleToValidateEntry{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		rows, err := rowMap(ctx, c, styleJoinedQuery+
-			" WHERE st.statut='propose' AND st.valide_au IS NULL ORDER BY st.id")
+		rows, err := rowMap(ctx, c, styleToValidateSQL())
 		if err != nil {
 			return err
 		}
