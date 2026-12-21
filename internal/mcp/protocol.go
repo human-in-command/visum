@@ -43,24 +43,32 @@ func newFraming(r io.Reader, w io.Writer) *framing {
 }
 
 // readLine reads one newline-delimited JSON-RPC line of at most lineLimit bytes, accumulated chunk by chunk
-// through ReadSlice so no oversize line is ever buffered whole. When the line is longer, the rest of it is
-// discarded up to its newline and errLineTooLarge is returned; the framing stays usable for the next line.
-// The returned line has no trailing newline.
+// through ReadSlice so no oversize line is ever buffered whole. When the line is longer: if its newline has
+// already been read (or the input ended), errLineTooLarge is returned directly; otherwise the rest of the
+// line is discarded up to its newline first, so the following line is never eaten. The framing stays usable
+// for the next line either way. The returned line has no trailing newline.
 func (f *framing) readLine() ([]byte, error) {
 	var buf []byte
 	for {
 		chunk, err := f.reader.ReadSlice('\n')
 		buf = append(buf, chunk...)
 		switch {
-		case len(buf) > lineLimit:
-			return nil, f.discardRestOfLine()
 		case err == nil:
+			if len(buf) > lineLimit {
+				return nil, errLineTooLarge
+			}
 			return bytes.TrimRight(buf, "\n"), nil
 		case errors.Is(err, bufio.ErrBufferFull):
+			if len(buf) > lineLimit {
+				return nil, f.discardRestOfLine()
+			}
 			continue
 		case errors.Is(err, io.EOF):
 			if len(buf) == 0 {
 				return nil, io.EOF
+			}
+			if len(buf) > lineLimit {
+				return nil, errLineTooLarge
 			}
 			return bytes.TrimRight(buf, "\n"), nil
 		default:

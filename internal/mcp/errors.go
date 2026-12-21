@@ -18,7 +18,7 @@ type ToolError struct {
 	Family     string         `json:"family"`
 	Message    string         `json:"message"`
 	Reason     string         `json:"reason"`
-	Fix        *string        `json:"fix,omitempty"`
+	Fix        *string        `json:"fix"`
 	Subcode    string         `json:"subcode,omitempty"`
 	RetryAfter *float64       `json:"retry_after,omitempty"`
 	Refusals   []core.Refusal `json:"refusals,omitempty"`

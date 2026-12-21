@@ -121,16 +121,21 @@ func TestPing(t *testing.T) {
 	}
 }
 
+// noOpHandler satisfies Register for tools whose handler is never invoked by the test.
+func noOpHandler(context.Context, json.RawMessage) (ToolResult, error) {
+	return ToolResult{}, nil
+}
+
 func TestToolsListObjectShapeAndSortedOrder(t *testing.T) {
 	reg := NewRegistry()
-	if err := reg.Register(&Tool{Name: "zebra", Description: "z", InputSchema: []byte(`{}`)}); err != nil {
+	if err := reg.Register(&Tool{Name: "zebra", Description: "z", InputSchema: []byte(`{}`), Handler: noOpHandler}); err != nil {
 		t.Fatalf("register zebra: %v", err)
 	}
-	if err := reg.Register(&Tool{Name: "alpha", Description: "a", InputSchema: []byte(`{"type":"object"}`)}); err != nil {
+	if err := reg.Register(&Tool{Name: "alpha", Description: "a", InputSchema: []byte(`{"type":"object"}`), Handler: noOpHandler}); err != nil {
 		t.Fatalf("register alpha: %v", err)
 	}
 	// mid carries no schema: tools/list must default it to a bare JSON object, not emit a string or null.
-	if err := reg.Register(&Tool{Name: "mid", Description: "m"}); err != nil {
+	if err := reg.Register(&Tool{Name: "mid", Description: "m", Handler: noOpHandler}); err != nil {
 		t.Fatalf("register mid: %v", err)
 	}
 
@@ -244,7 +249,7 @@ func TestToolsCallForwardsContext(t *testing.T) {
 
 func TestToolsCallUnknownTool(t *testing.T) {
 	reg := NewRegistry()
-	if err := reg.Register(&Tool{Name: "known", Description: "k", InputSchema: []byte(`{}`), Handler: nil}); err != nil {
+	if err := reg.Register(&Tool{Name: "known", Description: "k", InputSchema: []byte(`{}`), Handler: noOpHandler}); err != nil {
 		t.Fatalf("register known: %v", err)
 	}
 
