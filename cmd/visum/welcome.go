@@ -84,7 +84,7 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	caps, capStatus, err := native.db.AutoSendCapSnapshot(context.Background(), native.now)
+	safety, err := readAutoSendSafetyState(context.Background(), native.db, native.now)
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
@@ -96,14 +96,14 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	if result.OnboardingWarn != "" {
 		warnings = append(warnings, result.OnboardingWarn)
 	}
-	data := welcomeData(result, native, mode, complement, parsed.short, caps, capStatus)
+	data := welcomeData(result, native, mode, complement, parsed.short, safety)
 	return writeSuccess(internal, core.Translate(data, tr), warnings, native.now,
 		native.rt.loc, tr, native.rt.lang, wantJSON, stdout, stderr)
 }
 
 // welcomeData builds the internal data object of `welcome`, in the reference order.
 func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode string, complement []string,
-	short bool, caps core.AutoSendCaps, capStatus core.AutoSendCapStatus) core.Value {
+	short bool, safety autoSendSafetyState) core.Value {
 	tr := native.rt.tr
 	obj := core.NewOrderedObject()
 	obj.Set("titulaire", core.StringValue(result.Owner)) //nolint:misspell // internal key, translated at the boundary
@@ -125,8 +125,11 @@ func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode str
 		autoKey = "accueil.interrupteur_coupe"
 	}
 	obj.Set("interrupteur_auto", core.StringValue(tr.T(autoKey))) //nolint:misspell // internal key, translated at the boundary
-	if caps.Active() {
-		obj.Set("auto_send_caps", core.AutoSendCapsValue(caps, capStatus, native.rt.loc))
+	if safety.caps.Active() {
+		obj.Set("auto_send_caps", core.AutoSendCapsValue(safety.caps, safety.capStatus, native.rt.loc))
+	}
+	if safety.blockAttachments {
+		obj.Set(core.SettingAutoBlockAttachments, core.BoolValue(true))
 	}
 	obj.Set("verification_accord", core.StringValue(tr.T("accueil.accord."+approvalMode))) //nolint:misspell // internal key, translated at the boundary
 	mandates := make([]core.Value, len(result.Mandates))

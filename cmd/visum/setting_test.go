@@ -70,8 +70,8 @@ func TestSettingListOnAFreshDatabase(t *testing.T) {
 		t.Fatalf("envelope head: %+v", doc)
 	}
 	settings := settingsOf(t, doc)
-	if len(settings) != 10 {
-		t.Fatalf("ten settings: %d", len(settings))
+	if len(settings) != 11 {
+		t.Fatalf("eleven settings: %d", len(settings))
 	}
 	first, _ := settings[0].(map[string]any)
 	if first["name"] != "wake_hours" || first["value"] != "8-20" || first["space"] != nil {
@@ -136,7 +136,7 @@ func TestSettingRefusalsCarryThePythonSentences(t *testing.T) {
 		{"invalid value", []string{"--json", "setting", "set", "quiet_minutes", "99"},
 			"quiet_minutes: invalid value '99' (expected: 0-30)"},
 		{"unknown setting", []string{"--json", "setting", "set", "nope", "5"},
-			"unknown setting: nope (settings: wake_hours, wake_days, checkpoint_times, quiet_minutes, group_active_days, reply_late_days, case_late_days, meeting_change_days, auto_cap_hourly, auto_cap_daily)"},
+			"unknown setting: nope (settings: wake_hours, wake_days, checkpoint_times, quiet_minutes, group_active_days, reply_late_days, case_late_days, meeting_change_days, auto_cap_hourly, auto_cap_daily, auto_block_attachments)"},
 		{"space on a setting without spaces", []string{"--json", "setting", "set", "quiet_minutes", "5", "--space", "home"},
 			"quiet_minutes is the same for every space: no --space"},
 		{"undeclared space", []string{"--json", "setting", "set", "wake_hours", "9-18", "--space", "home"},
@@ -211,5 +211,36 @@ func TestSettingLeafHelpIsNative(t *testing.T) {
 		if !strings.Contains(stdout, "usage: visum "+strings.Join(argv[:len(argv)-1], " ")) || !strings.Contains(stdout, "-h, --help") {
 			t.Fatalf("%v: unexpected help: %s", argv, stdout)
 		}
+	}
+}
+
+func TestSettingChangeRequiresApproval(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		setting  string
+		oldRaw   string
+		oldFound bool
+		value    string
+		isSet    bool
+		want     bool
+	}{
+		{"enable auto_block_attachments from unset", core.SettingAutoBlockAttachments, "", false, "true", true, false},
+		{"enable auto_block_attachments from false", core.SettingAutoBlockAttachments, "false", true, "1", true, false},
+		{"keep auto_block_attachments on", core.SettingAutoBlockAttachments, "true", true, "true", true, false},
+		{"disable auto_block_attachments while on", core.SettingAutoBlockAttachments, "true", true, "false", true, true},
+		{"disable auto_block_attachments via 0 while on", core.SettingAutoBlockAttachments, "true", true, "0", true, true},
+		{"reset auto_block_attachments while on", core.SettingAutoBlockAttachments, "true", true, "", false, true},
+		{"reset auto_block_attachments while off", core.SettingAutoBlockAttachments, "false", true, "", false, false},
+		{"disable auto_block_attachments while already off", core.SettingAutoBlockAttachments, "false", true, "false", true, false},
+		{"raise active hourly cap", core.SettingAutoCapHourly, "5", true, "10", true, true},
+		{"lower active hourly cap", core.SettingAutoCapHourly, "5", true, "2", true, false},
+		{"reset active hourly cap", core.SettingAutoCapHourly, "5", true, "", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := settingChangeRequiresApproval(tc.setting, tc.oldRaw, tc.oldFound, tc.value, tc.isSet); got != tc.want {
+				t.Errorf("settingChangeRequiresApproval(%q, %q, %v, %q, %v) = %v, want %v",
+					tc.setting, tc.oldRaw, tc.oldFound, tc.value, tc.isSet, got, tc.want)
+			}
+		})
 	}
 }

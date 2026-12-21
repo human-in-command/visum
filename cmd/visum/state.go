@@ -265,11 +265,11 @@ func runState(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	if unreadable && rights.Err != nil {
 		warnings = append(warnings, *rights.Err)
 	}
-	caps, capStatus, err := native.db.AutoSendCapSnapshot(ctx, native.now)
+	safety, err := readAutoSendSafetyState(ctx, native.db, native.now)
 	if err != nil {
 		return fail(err.Error())
 	}
-	data, moreWarnings, err := stateData(native, snap, notes, reactive, rights, caps, capStatus)
+	data, moreWarnings, err := stateData(native, snap, notes, reactive, rights, safety)
 	if err != nil {
 		return fail(err.Error())
 	}
@@ -279,11 +279,34 @@ func runState(argv []string, req request, prog0 string, stdout, stderr io.Writer
 		wantJSON, stdout, stderr)
 }
 
+// autoSendSafetyState holds the optional automatic-send guardrails shown in `state` and `welcome`.
+type autoSendSafetyState struct {
+	caps             core.AutoSendCaps
+	capStatus        core.AutoSendCapStatus
+	blockAttachments bool
+}
+
+func readAutoSendSafetyState(ctx context.Context, db *store.DB, now time.Time) (autoSendSafetyState, error) {
+	caps, capStatus, err := db.AutoSendCapSnapshot(ctx, now)
+	if err != nil {
+		return autoSendSafetyState{}, err
+	}
+	raw, found, err := db.Setting(ctx, core.SettingKey(core.SettingAutoBlockAttachments, ""))
+	if err != nil {
+		return autoSendSafetyState{}, err
+	}
+	return autoSendSafetyState{
+		caps:             caps,
+		capStatus:        capStatus,
+		blockAttachments: core.ParseAutoBlockAttachmentsValue(raw, found),
+	}, nil
+}
+
 // stateData builds the internal data object of `state`, and the warnings its reading raises after
 // the rights one (database permissions, write audit), in the reference order.
 func stateData(native nativeRead, snap store.StateSnapshot, notes []store.StateNotesChat,
 	reactive []store.StateReactiveChannel, rights store.ConnectorRights,
-	caps core.AutoSendCaps, capStatus core.AutoSendCapStatus) (core.Value, []string, error) {
+	safety autoSendSafetyState) (core.Value, []string, error) {
 	tr := native.rt.tr
 	ctx := context.Background()
 	warnings := []string{}
@@ -417,8 +440,11 @@ func stateData(native nativeRead, snap store.StateSnapshot, notes []store.StateN
 		{Key: "mode_collecte", Value: nullableTextValue(snap.CollectMode)}, //nolint:misspell // internal key, translated at the boundary
 		{Key: "auto_suspendu", Value: core.BoolValue(snap.AutoSuspended)},
 	}
-	if caps.Active() {
-		fields = append(fields, core.Field{Key: "auto_send_caps", Value: core.AutoSendCapsValue(caps, capStatus, native.rt.loc)})
+	if safety.caps.Active() {
+		fields = append(fields, core.Field{Key: "auto_send_caps", Value: core.AutoSendCapsValue(safety.caps, safety.capStatus, native.rt.loc)})
+	}
+	if safety.blockAttachments {
+		fields = append(fields, core.Field{Key: core.SettingAutoBlockAttachments, Value: core.BoolValue(true)})
 	}
 	fields = append(fields,
 		core.Field{Key: "phase", Value: nullableTextValue(snap.Phase)},

@@ -186,12 +186,9 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 		if reason, refused := settingRefusal(rt, confFile, name, space, &value, true); refused {
 			return fail(reason)
 		}
-		if core.IsAutoCapSetting(name) {
-			s, _ := core.SettingByName(name)
-			normalized, _ := core.AnalyzeSetting(s, value)
-			newCap, _ := strconv.Atoi(normalized)
-			approvalID, gateWarnings, code, gated := checkSettingCapApproval(ctx, rt, db, confFile, now,
-				internal, name, newCap, parsed, wantJSON, stdout, stderr)
+		if core.IsAutoCapSetting(name) || name == core.SettingAutoBlockAttachments {
+			approvalID, gateWarnings, code, gated := checkSettingWriteApproval(ctx, rt, db, confFile, now,
+				internal, name, value, true, parsed, wantJSON, stdout, stderr)
 			if gated {
 				return code
 			}
@@ -207,9 +204,9 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 		if reason, refused := settingRefusal(rt, confFile, name, space, nil, false); refused {
 			return fail(reason)
 		}
-		if core.IsAutoCapSetting(name) {
-			approvalID, gateWarnings, code, gated := checkSettingCapApproval(ctx, rt, db, confFile, now,
-				internal, name, 0, parsed, wantJSON, stdout, stderr)
+		if core.IsAutoCapSetting(name) || name == core.SettingAutoBlockAttachments {
+			approvalID, gateWarnings, code, gated := checkSettingWriteApproval(ctx, rt, db, confFile, now,
+				internal, name, "", false, parsed, wantJSON, stdout, stderr)
 			if gated {
 				return code
 			}
@@ -228,18 +225,43 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 		wantJSON, stdout, stderr)
 }
 
-// checkSettingCapApproval enforces the owner-approval rule when raising or clearing an
-// automatic-send cap (`auto_cap_hourly` or `auto_cap_daily`).
-func checkSettingCapApproval(ctx context.Context, rt runtimeConfig, db *store.DB, confFile *core.INIFile,
-	now time.Time, internal, name string, newCap int, parsed leafParse, wantJSON bool,
+// settingChangeRequiresApproval reports whether changing or resetting a guarded setting
+// relaxes the guard and therefore requires owner approval.
+func settingChangeRequiresApproval(name, oldRaw string, oldFound bool, value string, isSet bool) bool {
+	if core.IsAutoCapSetting(name) {
+		oldCap := core.ParseAutoCapValue(oldRaw, oldFound)
+		newCap := 0
+		if isSet {
+			s, _ := core.SettingByName(name)
+			normalized, _ := core.AnalyzeSetting(s, value)
+			newCap, _ = strconv.Atoi(normalized)
+		}
+		return core.CapChangeRequiresApproval(oldCap, newCap)
+	}
+	if name == core.SettingAutoBlockAttachments {
+		oldBlocked := core.ParseAutoBlockAttachmentsValue(oldRaw, oldFound)
+		newBlocked := false
+		if isSet {
+			s, _ := core.SettingByName(name)
+			normalized, _ := core.AnalyzeSetting(s, value)
+			newBlocked = core.ParseAutoBlockAttachmentsValue(normalized, true)
+		}
+		return core.BlockAttachmentsChangeRequiresApproval(oldBlocked, newBlocked)
+	}
+	return false
+}
+
+// checkSettingWriteApproval enforces the owner-approval rule when relaxing an automatic-send cap
+// (`auto_cap_hourly`, `auto_cap_daily`) or disabling `auto_block_attachments`.
+func checkSettingWriteApproval(ctx context.Context, rt runtimeConfig, db *store.DB, confFile *core.INIFile,
+	now time.Time, internal, name, value string, isSet bool, parsed leafParse, wantJSON bool,
 	stdout, stderr io.Writer) (int64, []string, int, bool) {
 	raw, found, err := db.Setting(ctx, core.SettingKey(name, ""))
 	if err != nil {
 		return 0, nil, writeFailure(internal, &core.AppError{Code: "usage", Reason: err.Error()},
 			now, rt.loc, rt.tr, wantJSON, stdout, stderr), true
 	}
-	oldCap := core.ParseAutoCapValue(raw, found)
-	needsApproval := core.CapChangeRequiresApproval(oldCap, newCap)
+	needsApproval := settingChangeRequiresApproval(name, raw, found, value, isSet)
 	hasApproval := parsed.approvalSet && strings.TrimSpace(parsed.approval) != ""
 	if !needsApproval && !hasApproval {
 		return 0, nil, 0, false
