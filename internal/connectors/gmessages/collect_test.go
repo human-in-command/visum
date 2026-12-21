@@ -396,7 +396,7 @@ func TestReadChatRefusesUnsafeReferencesWithoutACall(t *testing.T) {
 	}
 }
 
-func TestChatMembersReadNationalNumbersWithTheDefaultCountryCode(t *testing.T) {
+func TestChatMembersReadNationalNumbersWithAndWithoutDefaultCountryCode(t *testing.T) {
 	ctx := context.Background()
 	rt := stubRoundTripper(func(*http.Request) (*http.Response, error) {
 		return jsonResponse(200, map[string]any{"ok": true, "results": map[string]any{"data": []map[string]any{
@@ -404,8 +404,11 @@ func TestChatMembersReadNationalNumbersWithTheDefaultCountryCode(t *testing.T) {
 		}}}), nil
 	})
 	without, _ := openWithTransport(t, baseSettings(), rt, nil)
-	if members, err := without.ChatMembers(ctx, "gm:"+testGroupConv); err != nil || len(members) != 1 {
-		t.Fatalf("without a default code only the owner is known: %+v %v", members, err)
+	// visum#669: without a default country code the national number is no E.164 phone, but the
+	// sender is still a member carrying its cleaned identifier as messaging identity.
+	if members, err := without.ChatMembers(ctx, "gm:"+testGroupConv); err != nil || len(members) != 2 ||
+		members[1].Phone != "" || members[1].MessagingID != "gm:0639980003" {
+		t.Fatalf("without a default code the national number keeps its identifier as identity: %+v %v", members, err)
 	}
 	with, _ := openWithTransport(t, baseSettings(), rt, mapConfig{"general.default_country_code": "33"})
 	members, err := with.ChatMembers(ctx, "gm:"+testGroupConv)

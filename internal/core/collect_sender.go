@@ -27,9 +27,6 @@ const (
 
 var (
 	writeJournalTypes = []string{"teams", "teams-chat", "teams-canal-auto"}
-
-	// machineAuthorPattern mirrors `_RE_MACHINE` (visum#127): technical mailboxes only.
-	machineAuthorPattern = regexp.MustCompile(`(?i)(no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|microsoftexchange[0-9a-f]{32}@|teams\.mail)`)
 )
 
 // WriteLogEntry is one Teams write line parsed from `ecritures.log`.
@@ -163,28 +160,11 @@ func NotesMessageAuthor(body string, sentByApp bool) string {
 	return SenderOwner
 }
 
-// AuthorNature returns "machine" for a technical address (noreply, mailer-daemon, postmaster,
-// teams.mail) or an author with no mail, account id, valid E.164 phone or messaging id; else
-// "humain" (`collecte.nature_auteur`).
+// AuthorNature returns "humain" (`collecte.nature_auteur`) for every new sender, with no
+// auto-classification: the sender is never guessed to be a machine/service by address patterns
+// (noreply, mailer-daemon, postmaster, teams.mail, ...) or by having no identifier. A sender is
+// only "machine" (or "liste") when the owner explicitly declared that nature on the person record.
 func AuthorNature(name, mail, accountID, phone, messagingID, defaultCountryCode string) string {
-	parts := []string{}
-	if name != "" {
-		parts = append(parts, name)
-	}
-	if mail != "" {
-		parts = append(parts, mail)
-	}
-	if len(parts) > 0 && machineAuthorPattern.MatchString(strings.Join(parts, " ")) {
-		return NatureMachine
-	}
-	tel := ""
-	if phone != "" {
-		tel, _ = TryNormalizePhoneNumber(phone, nil, defaultCountryCode)
-	}
-	msgID := strings.TrimSpace(messagingID)
-	if mail == "" && accountID == "" && tel == "" && msgID == "" {
-		return NatureMachine
-	}
 	return NatureHuman
 }
 
