@@ -128,7 +128,7 @@ func noOpHandler(context.Context, json.RawMessage) (ToolResult, error) {
 
 func TestToolsListObjectShapeAndSortedOrder(t *testing.T) {
 	reg := NewRegistry()
-	if err := reg.Register(&Tool{Name: "zebra", Description: "z", InputSchema: []byte(`{}`), Handler: noOpHandler}); err != nil {
+	if err := reg.Register(&Tool{Name: "zebra", Description: "z", InputSchema: []byte(`{"type":"object","properties":{}}`), Handler: noOpHandler}); err != nil {
 		t.Fatalf("register zebra: %v", err)
 	}
 	if err := reg.Register(&Tool{Name: "alpha", Description: "a", InputSchema: []byte(`{"type":"object"}`), Handler: noOpHandler}); err != nil {
