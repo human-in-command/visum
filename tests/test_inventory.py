@@ -121,7 +121,7 @@ class TestInventory(unittest.TestCase):
         c = _entry(self.data, "message rafale-reprendre")
         self.assertIsNotNone(c)
         self.assertEqual(c["nom_en"], "message backfill-bursts")
-        self.assertFalse(c["go_native"], c["nom_en"])
+        self.assertTrue(c["go_native"], c["nom_en"])
 
         c = _entry(self.data, "lecture vus")
         self.assertIsNotNone(c)
