@@ -6,10 +6,15 @@ package m365
 import (
 	"encoding/json"
 	"errors"
+	"maps"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/human-in-command/visum/internal/core"
 )
+
+const maxTeamReplyRemainders = 50
 
 // chatGap is what is left to read in a chat: the messages after Since, up to Before included.
 type chatGap struct {
@@ -17,23 +22,99 @@ type chatGap struct {
 	Before string `json:"avant"`
 }
 
-// chatCursor is the last message seen of a chat or of a team channel, as Graph wrote its instant. It is stored as
-// `[instant, id]`, with the gap third when there is one.
-type chatCursor struct {
-	at, id string
-	gap    *chatGap
+// replyRemainder is a pending @odata.nextLink for truncated replies to one team-channel message.
+type replyRemainder struct {
+	Next  string `json:"next"`
+	After string `json:"after,omitempty"`
 }
 
-// MarshalJSON writes the cursor as Python does.
+// teamRemainder holds pending @odata.nextLink cursors for a team channel whose messages or replies exceeded the pass cap.
+type teamRemainder struct {
+	Next    string                    `json:"next,omitempty"`
+	After   string                    `json:"after,omitempty"`
+	Replies map[string]replyRemainder `json:"replies,omitempty"`
+}
+
+func (r *teamRemainder) empty() bool {
+	return r == nil || (r.Next == "" && len(r.Replies) == 0)
+}
+
+func (r *teamRemainder) clone() *teamRemainder {
+	if r.empty() {
+		return nil
+	}
+	out := &teamRemainder{Next: r.Next, After: r.After}
+	if len(r.Replies) > 0 {
+		out.Replies = maps.Clone(r.Replies)
+	}
+	return out
+}
+
+func (r *teamRemainder) normalized() *teamRemainder {
+	if r.empty() {
+		return nil
+	}
+	out := &teamRemainder{Next: r.Next, After: r.After}
+	if out.Next == "" {
+		out.After = ""
+	}
+	if len(r.Replies) > 0 {
+		out.Replies = maps.Clone(r.Replies)
+		boundReplyRemainders(out.Replies, maxTeamReplyRemainders)
+	}
+	return out
+}
+
+func (r *teamRemainder) setReply(messageID string, rem replyRemainder) {
+	if messageID == "" || rem.Next == "" {
+		delete(r.Replies, messageID)
+		return
+	}
+	if r.Replies == nil {
+		r.Replies = map[string]replyRemainder{}
+	}
+	r.Replies[messageID] = rem
+	boundReplyRemainders(r.Replies, maxTeamReplyRemainders)
+}
+
+func boundReplyRemainders(replies map[string]replyRemainder, limit int) {
+	if len(replies) <= limit {
+		return
+	}
+	ids := slices.Collect(maps.Keys(replies))
+	slices.SortFunc(ids, func(a, b string) int {
+		if ordered := instant(replies[a].After).Compare(instant(replies[b].After)); ordered != 0 {
+			return ordered
+		}
+		return strings.Compare(a, b)
+	})
+	for _, id := range ids[:len(ids)-limit] {
+		delete(replies, id)
+	}
+}
+
+// chatCursor is the last message seen of a chat or of a team channel, as Graph wrote its instant. It is stored as
+// `[instant, id]`, with the gap third when there is one, and an optional team remainder fourth.
+type chatCursor struct {
+	at, id    string
+	gap       *chatGap
+	remainder *teamRemainder
+}
+
+// MarshalJSON writes the cursor as Python does, keeping optional gap and remainder slots backwards-compatible.
 func (c chatCursor) MarshalJSON() ([]byte, error) {
 	fields := []any{optional(c.at), optional(c.id)}
-	if c.gap != nil {
+	rem := c.remainder.normalized()
+	switch {
+	case rem != nil:
+		fields = append(fields, c.gap, rem)
+	case c.gap != nil:
 		fields = append(fields, c.gap)
 	}
 	return json.Marshal(fields)
 }
 
-// UnmarshalJSON reads the cursor. The id may be null.
+// UnmarshalJSON reads the cursor. The id, gap, and remainder may be null or omitted.
 func (c *chatCursor) UnmarshalJSON(data []byte) error {
 	var fields []json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
@@ -50,6 +131,12 @@ func (c *chatCursor) UnmarshalJSON(data []byte) error {
 		if err := json.Unmarshal(fields[2], &read.gap); err != nil {
 			return err
 		}
+	}
+	if len(fields) > 3 {
+		if err := json.Unmarshal(fields[3], &read.remainder); err != nil {
+			return err
+		}
+		read.remainder = read.remainder.normalized()
 	}
 	*c = read
 	return nil
@@ -91,6 +178,16 @@ func (g chatGap) after(read []graphChatMessage, complete bool) *chatGap {
 
 func shiftMilliseconds(at string, count int) string {
 	return instant(at).Add(time.Duration(count) * time.Millisecond).Format("2006-01-02T15:04:05.000Z")
+}
+
+func olderBound(current, prev string) string {
+	if current == "" || prev == "" {
+		return ""
+	}
+	if instant(prev).Before(instant(current)) {
+		return prev
+	}
+	return current
 }
 
 // startOfUnknownChat is from when a chat never seen is read: an hour before the last message seen in any chat. What is
