@@ -269,3 +269,29 @@ func TestFrenchHelpRendering(t *testing.T) {
 		t.Errorf("French help still shows the English description:\n%s", stdout)
 	}
 }
+
+// TestMailToHelpDescribesRecipient proves that --to on mail and preflight open describes a
+// recipient (arg.to) while agenda list --to keeps the end-date description (arg.au).
+func TestMailToHelpDescribesRecipient(t *testing.T) {
+	for _, argv := range [][]string{
+		{"mail", "create", "--help"},
+		{"mail", "forward", "--help"},
+		{"mail", "reply", "--help"},
+		{"preflight", "open", "--help"},
+	} {
+		stdout, stderr, code := call(t, argv...)
+		if code != exitOK || stderr != "" {
+			t.Fatalf("%v: exit %d stderr %q", argv, code, stderr)
+		}
+		if !strings.Contains(stdout, "primary recipient") || strings.Contains(stdout, "YYYY-MM-DD (inclusive)") {
+			t.Errorf("%v: --to help must describe a recipient, got:\n%s", argv, stdout)
+		}
+	}
+	stdout, stderr, code := call(t, "agenda", "list", "--help")
+	if code != exitOK || stderr != "" {
+		t.Fatalf("agenda list --help: exit %d stderr %q", code, stderr)
+	}
+	if !strings.Contains(stdout, "end date YYYY-MM-DD (inclusive)") {
+		t.Errorf("agenda list --to must keep date description:\n%s", stdout)
+	}
+}
