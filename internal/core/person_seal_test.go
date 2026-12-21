@@ -81,7 +81,7 @@ func TestAttachmentFilesAndSealPurgeValue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dry run JSON: %v", err)
 	}
-	if want := `{"recorded":3,"untracked":2}`; dryJSON != want {
+	if want := `{"recorded": 3, "untracked": 2}`; dryJSON != want {
 		t.Errorf("dry run attachment_files: got %s, want %s", dryJSON, want)
 	}
 
@@ -90,7 +90,7 @@ func TestAttachmentFilesAndSealPurgeValue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("apply JSON: %v", err)
 	}
-	if want := `{"deleted":2,"missing":1,"failed":0,"untracked":2}`; applyJSON != want {
+	if want := `{"deleted": 2, "missing": 1, "failed": 0, "untracked": 2}`; applyJSON != want {
 		t.Errorf("apply attachment_files: got %s, want %s", applyJSON, want)
 	}
 
@@ -103,9 +103,9 @@ func TestAttachmentFilesAndSealPurgeValue(t *testing.T) {
 		t.Fatalf("purge JSON: %v", err)
 	}
 	for _, want := range []string{
-		`"downloaded_attachments":2`,
-		`"attachment_files":{"deleted":2,"missing":0,"failed":1,"untracked":1}`,
-		`"backup":"/backups/b.db"`,
+		`"downloaded_attachments": 2`,
+		`"attachment_files": {"deleted": 2, "missing": 0, "failed": 1, "untracked": 1}`,
+		`"backup": "/backups/b.db"`,
 	} {
 		if !strings.Contains(rendered, want) {
 			t.Errorf("purge JSON %s missing %s", rendered, want)
