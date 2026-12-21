@@ -92,6 +92,7 @@ type SourceMessage struct {
 	MeetingType       string           // "request", "cancel", "" for an ordinary mail
 	MeetingResponse   string           // "accepted", "declined", "tentative", "unknown", "" for an ordinary mail
 	Read              *bool            // optional source read flag; nil when the source does not report it
+	EditedAt          string           // when the source reports an edit instant, empty when unknown
 	Reactions         []SourceReaction // nil when reactions were not read; empty non-nil slice when cleared
 }
 

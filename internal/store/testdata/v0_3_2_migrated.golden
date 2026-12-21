@@ -86,11 +86,11 @@
 == mandat
 == mandat_etat
 == message
-1 | '2025-01-02T08:00:00Z' | 1 | 'msg-1' | NULL | NULL | NULL | 2 | 'Erin Example' | ' Erin@Example.com ' | 0 | '2025-01-02T08:00:00Z' | 'Quarterly budget' | 'Please review the quarterly budget before Friday.' | 0 | NULL | NULL | 'aucune' | NULL | 'a_repondre' | NULL | NULL | NULL | 'autrui' | NULL | NULL | NULL | NULL | NULL
-2 | '2025-01-02T09:00:00Z' | 2 | 'msg-2' | NULL | NULL | NULL | 3 | 'Bob Example' | 'bob@example.com' | 0 | '2025-01-02T09:00:00Z' | 'Travel plans' | 'The train leaves at nine.' | 0 | NULL | NULL | 'aucune' | NULL | 'a_lire' | NULL | NULL | NULL | 'autrui' | NULL | NULL | NULL | NULL | NULL
-3 | '2025-01-02T10:00:00Z' | 1 | 'msg-3' | NULL | NULL | NULL | 3 | 'Bob Example' | 'bob@example.com' | 0 | '2025-01-02T10:00:00Z' | 'Re: Quarterly budget' | 'Numbers attached.' | 0 | NULL | NULL | 'aucune' | NULL | 'nouveau' | NULL | NULL | NULL | 'autrui' | NULL | NULL | NULL | NULL | NULL
-4 | '2025-01-02T11:00:00Z' | 3 | 'msg-4' | NULL | NULL | NULL | 4 | 'Carol Example' | NULL | 0 | '2025-01-02T11:00:00Z' | NULL | 'Standup moved to ten.' | 0 | NULL | NULL | 'aucune' | NULL | 'nouveau' | NULL | NULL | NULL | 'autrui' | NULL | NULL | NULL | NULL | NULL
-5 | '2025-01-02T12:00:00Z' | 4 | 'msg-5' | NULL | NULL | NULL | 2 | 'Erin Example' | NULL | 0 | '2025-01-02T12:00:00Z' | NULL | 'Lunch today?' | 0 | NULL | NULL | 'aucune' | NULL | 'nouveau' | NULL | NULL | NULL | 'autrui' | NULL | NULL | NULL | NULL | NULL
+1 | '2025-01-02T08:00:00Z' | 1 | 'msg-1' | NULL | NULL | NULL | 2 | 'Erin Example' | ' Erin@Example.com ' | 0 | '2025-01-02T08:00:00Z' | 'Quarterly budget' | 'Please review the quarterly budget before Friday.' | 0 | NULL | NULL | 'aucune' | NULL | 'a_repondre' | NULL | NULL | NULL | 'autrui' | NULL | NULL | NULL | NULL | NULL | NULL
+2 | '2025-01-02T09:00:00Z' | 2 | 'msg-2' | NULL | NULL | NULL | 3 | 'Bob Example' | 'bob@example.com' | 0 | '2025-01-02T09:00:00Z' | 'Travel plans' | 'The train leaves at nine.' | 0 | NULL | NULL | 'aucune' | NULL | 'a_lire' | NULL | NULL | NULL | 'autrui' | NULL | NULL | NULL | NULL | NULL | NULL
+3 | '2025-01-02T10:00:00Z' | 1 | 'msg-3' | NULL | NULL | NULL | 3 | 'Bob Example' | 'bob@example.com' | 0 | '2025-01-02T10:00:00Z' | 'Re: Quarterly budget' | 'Numbers attached.' | 0 | NULL | NULL | 'aucune' | NULL | 'nouveau' | NULL | NULL | NULL | 'autrui' | NULL | NULL | NULL | NULL | NULL | NULL
+4 | '2025-01-02T11:00:00Z' | 3 | 'msg-4' | NULL | NULL | NULL | 4 | 'Carol Example' | NULL | 0 | '2025-01-02T11:00:00Z' | NULL | 'Standup moved to ten.' | 0 | NULL | NULL | 'aucune' | NULL | 'nouveau' | NULL | NULL | NULL | 'autrui' | NULL | NULL | NULL | NULL | NULL | NULL
+5 | '2025-01-02T12:00:00Z' | 4 | 'msg-5' | NULL | NULL | NULL | 2 | 'Erin Example' | NULL | 0 | '2025-01-02T12:00:00Z' | NULL | 'Lunch today?' | 0 | NULL | NULL | 'aucune' | NULL | 'nouveau' | NULL | NULL | NULL | 'autrui' | NULL | NULL | NULL | NULL | NULL | NULL
 == message_destinataire
 1 | '2025-01-02T08:00:00Z' | 1 | 4 | 'Carol Example' | 'carol@example.com' | 'to'
 == message_reaction

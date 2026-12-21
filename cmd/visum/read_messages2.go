@@ -69,6 +69,7 @@ func messageModeValue(mode *core.SendMode) core.Value {
 // `frais` object of the `--fresh` reread when the caller read one (nil otherwise).
 func messageShowValue(result store.MessageShowResult, frais *core.Value, native nativeRead) core.Value {
 	obj := messageSummaryObject(result.MessageSummaryLine, true)
+	obj.Set("edited_at", nullableTextValue(result.EditedLocal))
 	if result.FollowRule != nil {
 		obj.Set("regle_suivi", followLineValue(*result.FollowRule)) //nolint:misspell // internal key, translated at the boundary
 	}

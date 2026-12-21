@@ -62,6 +62,8 @@ var chain = []migrationStep{
 	{42, createOnce("qualification_differee", sqlDeferredQualification,
 		"CREATE INDEX qualification_differee_active ON qualification_differee (levee_le, envoi_id)",
 		"CREATE INDEX qualification_differee_pers ON qualification_differee (personne_id, identifiant)")},
+	{43, addColumn("message", "edited_at",
+		"ALTER TABLE message ADD COLUMN edited_at TEXT")},
 }
 
 // routingRenames are schema.RENOMMAGES_ROUTAGE: (table, prefix of the old column, generic name).

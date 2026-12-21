@@ -2,9 +2,12 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -205,5 +208,195 @@ func TestParseReportedLimitsAndSelectEventsToReread(t *testing.T) {
 	})
 	if merged.Ref != "ev-due" || !merged.Reread || merged.Subject != "Standup" || merged.Start != "2026-10-18T10:00:00Z" {
 		t.Fatalf("mergeRereadEvent did not fill empty fields from stored row: %+v", merged)
+	}
+}
+
+func ingestEditMessage(t *testing.T, db *DB, ref, body, editedAt string) IngestResult {
+	t.Helper()
+	ctx := context.Background()
+	col := core.Collection{
+		Messages: []core.SourceMessage{
+			{
+				Ref:        ref,
+				ChannelRef: "ch-edit",
+				ReceivedAt: "2026-10-20T10:00:00Z",
+				Body:       body,
+				EditedAt:   editedAt,
+			},
+		},
+	}
+	res, err := db.IngestCollection(ctx, col, IngestOptions{
+		System:   "demo",
+		Now:      "2026-10-20T10:00:00Z",
+		Location: time.UTC,
+	})
+	if err != nil {
+		t.Fatalf("ingest: %v", err)
+	}
+	return res
+}
+
+func messageEditedAt(t *testing.T, db *DB, ref string) (string, string) {
+	t.Helper()
+	ctx := context.Background()
+	var body, edited string
+	err := db.readConn(ctx, func(c *sql.Conn) error {
+		row, err := oneRow(ctx, c, "SELECT corps_texte, edited_at FROM message WHERE ref_message=?", ref)
+		if err != nil {
+			return err
+		}
+		if row == nil {
+			return fmt.Errorf("message %s not found", ref)
+		}
+		body = rowString(row, "corps_texte")
+		edited = rowString(row, "edited_at")
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("read message: %v", err)
+	}
+	return body, edited
+}
+
+func TestIngestEditUpdatesBodyAndEditedAt(t *testing.T) {
+	db := openTestDB(t)
+
+	// first pass: insert the message
+	res := ingestEditMessage(t, db, "msg-edit-1", "original body", "")
+	if res.Counts.Inserted != 1 {
+		t.Fatalf("first insert: got %d, want 1", res.Counts.Inserted)
+	}
+	body, edited := messageEditedAt(t, db, "msg-edit-1")
+	if body != "original body" || edited != "" {
+		t.Fatalf("first insert: body=%q edited=%q, want %q %q", body, edited, "original body", "")
+	}
+
+	// second pass: same ref, edited body and EditedAt set -> must update
+	res = ingestEditMessage(t, db, "msg-edit-1", "edited body", "2026-10-20T11:00:00Z")
+	if res.Counts.AlreadyKnown != 1 {
+		t.Fatalf("edit ingest: got %d already_known, want 1", res.Counts.AlreadyKnown)
+	}
+	body, edited = messageEditedAt(t, db, "msg-edit-1")
+	if body != "edited body" || edited != "2026-10-20T11:00:00Z" {
+		t.Fatalf("edit ingest: body=%q edited=%q, want %q %q", body, edited, "edited body", "2026-10-20T11:00:00Z")
+	}
+	// FTS5 must stay in sync via the message_au trigger
+	var ftsEdited, ftsOriginal []string
+	var ferr error
+	ferr = db.readConn(context.Background(), func(c *sql.Conn) error {
+		ftsEdited, ferr = ftsNames(t, c, "edited")
+		if ferr != nil {
+			return ferr
+		}
+		ftsOriginal, ferr = ftsNames(t, c, "original")
+		return ferr
+	})
+	if ferr != nil {
+		t.Fatalf("read FTS5: %v", ferr)
+	}
+	if strings.Join(ftsEdited, ",") == "" {
+		t.Error("FTS5 after edit: 'edited' not found in index")
+	}
+	if strings.Join(ftsOriginal, ",") != "" {
+		t.Errorf("FTS5 after edit: 'original' still indexed: got %v, want none", ftsOriginal)
+	}
+}
+
+func ftsNames(t *testing.T, c *sql.Conn, term string) ([]string, error) {
+	t.Helper()
+	rows, err := c.QueryContext(context.Background(),
+		"SELECT CAST(rowid AS TEXT) FROM message_fts WHERE message_fts MATCH ? ORDER BY rowid", term)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
+func TestIngestEditOlderEditedAtIsIgnored(t *testing.T) {
+	db := openTestDB(t)
+
+	ingestEditMessage(t, db, "msg-edit-2", "original body", "2026-10-20T11:00:00Z")
+
+	// older edited_at must not overwrite
+	res := ingestEditMessage(t, db, "msg-edit-2", "newer body", "2026-10-20T09:00:00Z")
+	if res.Counts.AlreadyKnown != 1 {
+		t.Fatalf("older edit: got %d already_known, want 1", res.Counts.AlreadyKnown)
+	}
+	body, edited := messageEditedAt(t, db, "msg-edit-2")
+	if body != "original body" || edited != "2026-10-20T11:00:00Z" {
+		t.Fatalf("older edit: body=%q edited=%q, want %q %q", body, edited, "original body", "2026-10-20T11:00:00Z")
+	}
+}
+
+func TestIngestEditSameEditedAtAndBodyIsNoop(t *testing.T) {
+	db := openTestDB(t)
+
+	ingestEditMessage(t, db, "msg-edit-3", "same body", "2026-10-20T11:00:00Z")
+
+	// same edited_at and same body -> no change
+	res := ingestEditMessage(t, db, "msg-edit-3", "same body", "2026-10-20T11:00:00Z")
+	if res.Counts.AlreadyKnown != 1 {
+		t.Fatalf("same edit: got %d already_known, want 1", res.Counts.AlreadyKnown)
+	}
+	body, edited := messageEditedAt(t, db, "msg-edit-3")
+	if body != "same body" || edited != "2026-10-20T11:00:00Z" {
+		t.Fatalf("same edit: body=%q edited=%q, want %q %q", body, edited, "same body", "2026-10-20T11:00:00Z")
+	}
+}
+
+func TestIngestEditEmptyEditedAtIsNoop(t *testing.T) {
+	db := openTestDB(t)
+
+	ingestEditMessage(t, db, "msg-edit-4", "original body", "2026-10-20T11:00:00Z")
+
+	// empty EditedAt -> no change even if body differs
+	res := ingestEditMessage(t, db, "msg-edit-4", "different body", "")
+	if res.Counts.AlreadyKnown != 1 {
+		t.Fatalf("empty edited_at: got %d already_known, want 1", res.Counts.AlreadyKnown)
+	}
+	body, edited := messageEditedAt(t, db, "msg-edit-4")
+	if body != "original body" || edited != "2026-10-20T11:00:00Z" {
+		t.Fatalf("empty edited_at: body=%q edited=%q, want %q %q", body, edited, "original body", "2026-10-20T11:00:00Z")
+	}
+}
+
+func TestIngestEditPreservesStatut(t *testing.T) {
+	db := openTestDB(t)
+
+	// seed a message directly with a non-nouveau statut
+	execState(t, db, "INSERT INTO canal (systeme, type, ref_externe, titre) VALUES ('demo','chat_1a1','ch-edit-statut','Canal')")
+	cid := scalar(t, db, "SELECT MAX(id) FROM canal")
+	execState(t, db,
+		"INSERT INTO message (canal_id, ref_message, recu_le, corps_texte, statut, edited_at) "+
+			"VALUES (?, 'msg-edit-5', '2026-10-20T10:00:00Z', 'original', 'clos', '2026-10-20T10:00:00Z')", cid)
+
+	// edit ingest must not change statut
+	res := ingestEditMessage(t, db, "msg-edit-5", "edited body", "2026-10-20T11:00:00Z")
+	if res.Counts.AlreadyKnown != 1 {
+		t.Fatalf("statut-preserving edit: got %d already_known, want 1", res.Counts.AlreadyKnown)
+	}
+	var statut string
+	err := db.readConn(context.Background(), func(c *sql.Conn) error {
+		return c.QueryRowContext(context.Background(),
+			"SELECT statut FROM message WHERE ref_message=?", "msg-edit-5").Scan(&statut)
+	})
+	if err != nil {
+		t.Fatalf("read statut: %v", err)
+	}
+	if statut != "clos" {
+		t.Fatalf("statut after edit: %q, want %q", statut, "clos")
+	}
+	body, edited := messageEditedAt(t, db, "msg-edit-5")
+	if body != "edited body" || edited != "2026-10-20T11:00:00Z" {
+		t.Fatalf("statut-preserving edit: body=%q edited=%q, want %q %q", body, edited, "edited body", "2026-10-20T11:00:00Z")
 	}
 }
