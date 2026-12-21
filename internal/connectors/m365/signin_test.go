@@ -57,7 +57,8 @@ func TestSignInStoresTheTokenOnceTheOwnerAgreed(t *testing.T) {
 	opened, provider := signing(t, &old, answer(200, codeAnswer), answer(400, pendingAnswer),
 		answer(400, `{"error":"slow_down"}`), answer(200, signedIn))
 	lines := []string{}
-	rights, err := opened.SignIn(context.Background(), func(line string) { lines = append(lines, line) })
+	var signer core.ConnectorSignIn = opened
+	rights, err := signer.SignIn(context.Background(), func(line string) { lines = append(lines, line) })
 	if err != nil || !rights.Valid || !slices.Equal(rights.Scopes, []string{"Calendars.ReadWrite", "Mail.Read"}) {
 		t.Fatalf("got %+v %v", rights, err)
 	}

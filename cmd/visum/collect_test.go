@@ -61,6 +61,10 @@ func TestCollectMessagesOmitsReactionsOfAFailedPass(t *testing.T) {
 	if _, has := failed.Object.Get("reactions"); has {
 		t.Error("a pass whose collection failed has no reactions block")
 	}
+	authFailed := collectMessages(store.PassReport{Error: "ErreurAuth: not connected"}) //nolint:misspell // Python exception class name shared for parity
+	if _, has := authFailed.Object.Get("reactions"); has {
+		t.Error("a pass whose collection failed with ErreurAuth has no reactions block")
+	}
 	if inserted, _ := ok.Object.Get("inseres"); inserted.Int != 2 { //nolint:misspell // internal key
 		t.Errorf("inseres = %v", inserted)
 	}

@@ -1,7 +1,6 @@
 // The native `preflight open` command (ported from `cmd_ouvrir` of `assistant/services_preflight.py`: core opening
-// plus chat, notes, reaction, new-chat/group, mail, and calendar openers). Only calls that must query a connector
-// absent from Go's registry (such as reading group members on an unguarded Microsoft 365 group chat, mail operations
-// on an m365 account, or on-demand calendar rereads on an m365/gmail account) hand over cleanly to Python
+// plus chat, notes, reaction, new-chat/group, mail, and calendar openers). Only calls that must query an unported
+// connector ability (such as on-demand calendar rereads on an m365/gmail account) hand over cleanly to Python
 // before anything is written.
 package main
 
@@ -15,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
+	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -354,6 +354,9 @@ func resolveOpenChannelSource(ctx context.Context, native nativeRead, channel st
 	switch {
 	case trial == "1" && channel.System == demo.Name:
 		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, demo.Name, native.rt.tr)
+		src.Native, src.Account = chooseErr == nil, choice.Account
+	case trial != "1" && channel.System == m365.Name:
+		choice, chooseErr := core.ChooseSource(spaces.Accounts, channel.System, slug, provider, activeSystemOf(native.conf), native.rt.tr)
 		src.Native, src.Account = chooseErr == nil, choice.Account
 	case trial != "1" && slices.Contains(routedConnectors, channel.System):
 		src.Account = core.AccountFor(spaces.Accounts, channel.System, slug)

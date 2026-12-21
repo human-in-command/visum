@@ -62,6 +62,51 @@ func TestWeightedWordsPart(t *testing.T) {
 	}
 }
 
+func TestWeightedWordsDeterministicOrder(t *testing.T) {
+	weights := map[string]float64{"big": 1.0, "tiny1": 1e-16, "tiny2": 1e-16}
+	orderedBigFirst := NewWeightedWordsOrdered([]string{"big", "tiny1", "missing", "tiny1", "tiny2"}, weights, false)
+	orderedTinyFirst := NewWeightedWordsOrdered([]string{"tiny1", "tiny2", "big"}, weights, false)
+
+	gotBigFirst := make([]string, len(orderedBigFirst.entries))
+	for i, e := range orderedBigFirst.entries {
+		gotBigFirst[i] = e.word
+	}
+	if !equalWords(gotBigFirst, []string{"big", "tiny1", "tiny2"}) {
+		t.Fatalf("ordered entries (big first): got %v", gotBigFirst)
+	}
+	gotTinyFirst := make([]string, len(orderedTinyFirst.entries))
+	for i, e := range orderedTinyFirst.entries {
+		gotTinyFirst[i] = e.word
+	}
+	if !equalWords(gotTinyFirst, []string{"tiny1", "tiny2", "big"}) {
+		t.Fatalf("ordered entries (tiny first): got %v", gotTinyFirst)
+	}
+	if !(orderedTinyFirst.total > orderedBigFirst.total) {
+		t.Fatalf("expected non-associative float sum to follow order: tinyFirst=%v bigFirst=%v",
+			orderedTinyFirst.total, orderedBigFirst.total)
+	}
+	if orderedBigFirst.Part("big") != 1.0 || !(orderedTinyFirst.Part("big") < 1.0) {
+		t.Fatalf("unexpected Part shares: bigFirst=%v tinyFirst=%v",
+			orderedBigFirst.Part("big"), orderedTinyFirst.Part("big"))
+	}
+
+	first := NewWeightedWords(weights, false)
+	wantSorted := []string{"big", "tiny1", "tiny2"}
+	for run := 0; run < 50; run++ {
+		got := NewWeightedWords(weights, false)
+		names := make([]string, len(got.entries))
+		for i, e := range got.entries {
+			names[i] = e.word
+		}
+		if !equalWords(names, wantSorted) {
+			t.Fatalf("run %d sorted entries: got %v want %v", run, names, wantSorted)
+		}
+		if got.total != first.total || got.Part("big") != first.Part("big") {
+			t.Fatalf("run %d non-deterministic sum/share: total %v vs %v", run, got.total, first.total)
+		}
+	}
+}
+
 func TestCompositeNamePatterns(t *testing.T) {
 	patterns := CompositeNamePatterns("Jean-Luc Picard") //nolint:misspell // case shared with Python
 	if len(patterns) != 1 {

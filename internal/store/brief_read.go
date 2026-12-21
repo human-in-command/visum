@@ -323,13 +323,13 @@ func (d *DB) BriefDay(ctx context.Context, nowISO string, loc *time.Location, tr
 		if err != nil {
 			return err
 		}
-		result.Urgencies, result.MoreUrgencies = briefListCut(urgencies, core.ViewUrgencies)
+		result.Urgencies, result.MoreUrgencies = briefListCut(urgencies, core.ViewUrgencies, tr)
 		result.DeferredQualification = deferred
 		agenda, err := briefAgendaOfDay(ctx, c, nowISO, loc)
 		if err != nil {
 			return err
 		}
-		result.Agenda, result.MoreMeetings = briefListCut(agenda, core.ViewMeetingsOfDay)
+		result.Agenda, result.MoreMeetings = briefListCut(agenda, core.ViewMeetingsOfDay, tr)
 		draftRows, err := rowMap(ctx, c,
 			"SELECT p.id, p.destinataires, c.titre FROM proposition p LEFT JOIN canal c ON c.id=p.canal_id "+
 				"WHERE p.etat='ouverte' AND p.action='propose' ORDER BY p.id DESC")
@@ -344,8 +344,8 @@ func (d *DB) BriefDay(ctx context.Context, nowISO string, loc *time.Location, tr
 			}
 			drafts = append(drafts, BriefDraftLine{Proposal: mustInt(row, "id"), Recipients: where})
 		}
-		result.Drafts, result.MoreDrafts = briefListCut(drafts, core.ViewShortList)
-		rules, moreRules, err := briefRulesFor(ctx, c, "resuming", core.RuleTargetSet{}, nowISO, loc)
+		result.Drafts, result.MoreDrafts = briefListCut(drafts, core.ViewShortList, tr)
+		rules, moreRules, err := briefRulesFor(ctx, c, "resuming", core.RuleTargetSet{}, nowISO, loc, tr)
 		if err != nil {
 			return err
 		}
@@ -381,15 +381,15 @@ func (d *DB) briefDayTriage(ctx context.Context, nowISO string, loc *time.Locati
 		ouverts = append(ouverts, view.Sections[name]...)
 	}
 	result.OpenTotal = len(ouverts)
-	shown, more := briefListCut(ouverts, core.ViewOpenPoints)
+	shown, more := briefListCut(ouverts, core.ViewOpenPoints, tr)
 	result.MoreOpenPoints = more
-	result.FollowUps, result.MoreFollowUps = briefListCut(view.Suites, core.ViewShortList)
-	result.ClosedNoReply, result.MoreClosedNoReply = briefListCut(view.ClosedNoReply, core.ViewShortList)
+	result.FollowUps, result.MoreFollowUps = briefListCut(view.Suites, core.ViewShortList, tr)
+	result.ClosedNoReply, result.MoreClosedNoReply = briefListCut(view.ClosedNoReply, core.ViewShortList, tr)
 	toRead := []BriefToReadLine{}
 	for _, entry := range view.Sections[core.ConversationSectionToRead] {
 		toRead = append(toRead, BriefToReadLine{Conversation: entry.Conversation, Title: entry.Title})
 	}
-	result.ToRead, result.MoreToRead = briefListCut(toRead, core.ViewShortList)
+	result.ToRead, result.MoreToRead = briefListCut(toRead, core.ViewShortList, tr)
 	sinceISO := ""
 	if now, perr := core.ParseUTC(nowISO); perr == nil {
 		sinceISO = core.ToUTCISO(now.AddDate(0, 0, -30))
@@ -404,7 +404,7 @@ func (d *DB) briefDayTriage(ctx context.Context, nowISO string, loc *time.Locati
 		at := localPtr(textValue(entry.LastAt), loc)
 		attente = append(attente, BriefAwaitingLine{Conversation: &entry.Conversation, Title: entry.Title, AtLocal: at})
 	}
-	result.Awaiting, result.MoreAwaiting = briefListCut(attente, core.ViewWaitingConversations)
+	result.Awaiting, result.MoreAwaiting = briefListCut(attente, core.ViewWaitingConversations, tr)
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		for _, entry := range shown {
 			point, err := briefPointLineOf(ctx, c, entry, loc, tr)
@@ -418,7 +418,7 @@ func (d *DB) briefDayTriage(ctx context.Context, nowISO string, loc *time.Locati
 			return err
 		}
 		cases := briefDayCases(caseRows, nowISO, loc)
-		result.Cases, result.MoreCases = briefListCut(cases, core.ViewCasesShown)
+		result.Cases, result.MoreCases = briefListCut(cases, core.ViewCasesShown, tr)
 		return nil
 	})
 	return err

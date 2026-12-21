@@ -130,7 +130,7 @@ func (d *DB) Search(ctx context.Context, opts SearchOptions) (SearchAnswer, erro
 		}
 		return admittedSets[key.Table][key.ID]
 	}
-	weighted := core.NewWeightedWords(core.WordWeights(wordCounts, totalMessages), false)
+	weighted := core.NewWeightedWordsOrdered(words, core.WordWeights(wordCounts, totalMessages), false)
 
 	// The semantic side: an absent embedder, an empty index, or a failed embedding each degrade to the
 	// lexical answer with their reason, never to an error.

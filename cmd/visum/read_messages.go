@@ -52,7 +52,10 @@ func messageGroupDecl() groupDecl {
 			internal: "message emetteur-reprendre", //nolint:misspell // internal command name, translated at the boundary
 			decl:     senderBackfillDecl(), native: senderBackfillVerb,
 		},
-		"backfill-bursts": {internal: "message rafale-reprendre"}, //nolint:misspell // internal command name, translated at the boundary
+		"backfill-bursts": {
+			internal: "message rafale-reprendre", //nolint:misspell // internal command name, translated at the boundary
+			decl:     messageBackfillBurstsDecl(), native: messageBackfillBurstsVerb,
+		},
 		"qualify": {
 			internal: "message qualifier", //nolint:misspell // internal command name, translated at the boundary
 			decl:     messageQualifyDecl(), native: messageQualifyVerb,
@@ -113,7 +116,7 @@ func messageIDOf(err error) int64 {
 
 // messageShowVerb answers `message show` natively: the local view, and the `--fresh` reread at the
 // source (`_relire`), which hands the line to Python when the channel depends on a connector Go
-// does not open (m365) or on the team-channel read.
+// does not open or on the team-channel read.
 func messageShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	ref := strings.TrimSpace(v.pos(0))

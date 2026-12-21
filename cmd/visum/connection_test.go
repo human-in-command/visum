@@ -5,12 +5,17 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/human-in-command/visum/internal/connectors"
+	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
 
@@ -153,10 +158,16 @@ func TestConnectionDemoAndDelegation(t *testing.T) {
 		t.Fatalf("demo locked connector: exit %d, stdout %s", code, stdout)
 	}
 
-	// Real DB live OAuth delegates to Python; `--help` is native.
+	// Real DB: m365 sign-in runs natively (refusing without stored settings), IMAP live check
+	// delegates to Python, and `--help` is native.
 	t.Setenv("ASSISTANT_DB", dbPath)
-	if _, _, code := call(t, "connection"); code != 42 {
-		t.Fatalf("live oauth must delegate, got exit %d", code)
+	stdout, _, code = call(t, "--json", "connection")
+	if code != core.ExitAuth || len(delegatedArgv) != 0 {
+		t.Fatalf("m365 sign-in without settings must refuse natively with exit 7, got exit %d delegated=%v stdout=%s",
+			code, delegatedArgv, stdout)
+	}
+	if _, _, code := call(t, "connection", "--connector", "imap"); code != 42 {
+		t.Fatalf("imap live check must delegate, got exit %d", code)
 	}
 	stdout, stderr, code := call(t, "connection", "--help")
 	if code != 0 || stderr != "" {
@@ -167,5 +178,92 @@ func TestConnectionDemoAndDelegation(t *testing.T) {
 	}
 	if !strings.Contains(stdout, "usage: visum connection") || !strings.Contains(stdout, "--state") {
 		t.Fatalf("connection help: %s", stdout)
+	}
+}
+
+type fakeM365RoundTripper struct {
+	answers []struct {
+		status int
+		body   string
+	}
+	calls int
+}
+
+func (f *fakeM365RoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	if f.calls >= len(f.answers) {
+		return nil, errors.New("unexpected request")
+	}
+	ans := f.answers[f.calls]
+	f.calls++
+	return &http.Response{
+		StatusCode: ans.status,
+		Body:       io.NopCloser(strings.NewReader(ans.body)),
+		Request:    req,
+	}, nil
+}
+
+type fakeM365SignInClock struct{ now time.Time }
+
+func (c *fakeM365SignInClock) Now() time.Time { return c.now }
+
+func TestConnectionM365SignInStoresTokenWithoutLeakingSecrets(t *testing.T) {
+	_, dbPath := settingEnv(t)
+	withFakeSettingsInput(t, "TENANT_ID=TENANT-SECRET\nCLIENT_ID=CLIENT-SECRET\n")
+	if _, _, code := call(t, "--json", "connection", "--settings", "--connector", "m365"); code != 0 {
+		t.Fatal("failed to seed m365 app settings")
+	}
+
+	transport := &fakeM365RoundTripper{
+		answers: []struct {
+			status int
+			body   string
+		}{
+			{http.StatusOK, `{"device_code":"DEV-SECRET","user_code":"ABCD-1234","verification_uri":"https://microsoft.com/devicelogin","expires_in":900,"interval":5}`},
+			{http.StatusBadRequest, `{"error":"authorization_pending","error_codes":[70016]}`},
+			{http.StatusOK, `{"access_token":"TOK-SECRET","refresh_token":"REF-SECRET","expires_in":3600,"scope":"https://graph.microsoft.com/Mail.Read offline_access"}`},
+		},
+	}
+	clock := &fakeM365SignInClock{now: time.Now().UTC()}
+	prev := m365SignInEnvironment
+	m365SignInEnvironment = func(native nativeRead) connectors.Environment {
+		return connectors.Environment{
+			Config:     native.conf,
+			Clock:      clock,
+			Translator: native.rt.tr,
+			Transport:  transport,
+			Sleep: func(_ context.Context, pause time.Duration) error {
+				clock.now = clock.now.Add(pause)
+				return nil
+			},
+		}
+	}
+	t.Cleanup(func() { m365SignInEnvironment = prev })
+
+	stdout, stderr, code := call(t, "--json", "connection", "--connector", "m365")
+	if code != 0 {
+		t.Fatalf("m365 sign-in: exit %d, stdout=%s stderr=%s", code, stdout, stderr)
+	}
+	if !strings.Contains(stderr, "https://microsoft.com/devicelogin") || !strings.Contains(stderr, "ABCD-1234") {
+		t.Fatalf("stderr must show verification url and user code, got %q", stderr)
+	}
+	for _, secret := range []string{"DEV-SECRET", "TOK-SECRET", "REF-SECRET", "TENANT-SECRET", "CLIENT-SECRET"} {
+		if strings.Contains(stdout, secret) || strings.Contains(stderr, secret) {
+			t.Fatalf("leaked %s in stdout/stderr", secret)
+		}
+	}
+	doc := decodeEnvelope(t, stdout)
+	data, _ := doc["data"].(map[string]any)
+	if data["connected"] != true || data["stored_in"] != dbPath {
+		t.Fatalf("unexpected data: %+v", data)
+	}
+	if _, hasSend := data["send"]; hasSend {
+		t.Fatalf("m365 connection answer must not carry send, got %+v", data)
+	}
+	rights, _ := data["rights"].(map[string]any)
+	if rights["valid"] != true || rights["error"] != nil {
+		t.Fatalf("unexpected rights: %+v", rights)
+	}
+	if _, hasCal := rights["calendar_enabled"]; hasCal {
+		t.Fatalf("m365 rights must not carry calendar_enabled: %+v", rights)
 	}
 }

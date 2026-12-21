@@ -2,7 +2,7 @@
 // `assistant/services_etat.py`, issue #485): the message is reread at its account, read-only, in
 // the way the reference does it (a mail that moved is found again by its internet message id and
 // read ONE more time, the moved ids taking place first). The team-channel single-message read and
-// the channels of the connectors Go does not open (m365) hand the whole line to Python
+// the channels of the connectors Go does not open hand the whole line to Python
 // before anything else, as `attachment` does.
 
 package main

@@ -2,7 +2,10 @@ package store
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -99,4 +102,60 @@ func TestWindowElapsedAndMergeConversationTurn(t *testing.T) {
 func extractInitialSorted(m map[string]bool) []string {
 	r := buildPassReport(batchTxOutput{}, PassConfig{}, "", nil, true, m, nil)
 	return r.InitialSections
+}
+
+func TestFormatConnectorErrorAndFailureNameMatchPython(t *testing.T) {
+	cases := []struct {
+		name      string
+		err       error
+		wantClass string
+		wantMsg   string
+	}{
+		{
+			name:      "auth_required",
+			err:       &core.ConnectorError{Code: core.CodeAuthRequired, Reason: "not connected"},
+			wantClass: "ErreurAuth", //nolint:misspell // Python exception class name shared for parity
+			wantMsg:   "ErreurAuth: not connected",
+		},
+		{
+			name:      "wrapped_write_uncertain",
+			err:       fmt.Errorf("send: %w", &core.ConnectorError{Code: core.CodeWriteUncertain, Reason: "timeout"}),
+			wantClass: "ErreurEnvoiIncertain", //nolint:misspell // Python exception class name shared for parity
+			wantMsg:   "ErreurEnvoiIncertain: send: timeout",
+		},
+		{
+			name:      "external_connector_error",
+			err:       &core.ConnectorError{Code: core.CodeExternal, Reason: "graph unavailable"},
+			wantClass: "ErreurConnecteur", //nolint:misspell // Python exception class name shared for parity
+			wantMsg:   "ErreurConnecteur: graph unavailable",
+		},
+		{
+			name:      "app_error",
+			err:       &core.AppError{Code: "channel_not_found", Reason: "missing"},
+			wantClass: "channel_not_found",
+			wantMsg:   "missing",
+		},
+		{
+			name:      "plain_error",
+			err:       errors.New("plain failure"),
+			wantClass: "error",
+			wantMsg:   "plain failure",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := failureName(tc.err); got != tc.wantClass {
+				t.Errorf("failureName = %q, want %q", got, tc.wantClass)
+			}
+			if got := formatConnectorError(tc.err); got != tc.wantMsg {
+				t.Errorf("formatConnectorError = %q, want %q", got, tc.wantMsg)
+			}
+		})
+	}
+	longErr := &core.ConnectorError{Code: core.CodeAuthRequired, Reason: strings.Repeat("a", 350)}
+	gotLong := formatConnectorError(longErr)
+	wantLong := "ErreurAuth: " + strings.Repeat("a", 300) //nolint:misspell // Python exception class name shared for parity
+	if gotLong != wantLong {
+		t.Errorf("truncated length = %d, want %d", len(gotLong), len(wantLong))
+	}
 }
