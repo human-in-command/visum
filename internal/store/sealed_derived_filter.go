@@ -127,10 +127,12 @@ func unsealedStyleCondition(alias string) string {
 }
 
 // sealedWakeupCondition is true for a message-bearing `reveil` row (`motif` other than checkpoint or health)
-// when zero unsealed messages remain in `reveil_message`, hiding wake-ups whose messages are all sealed or
-// were removed by purge. Mixed wake-ups and non-message wake-ups remain visible.
+// that has at least one `reveil_message` row and zero existing unsealed messages. Message-motif wake-ups
+// created with no linked messages (e.g. a `relance` or `sujet_a_cadrer` with zero rows) stay visible, as do
+// mixed wake-ups and non-message wake-ups; purge removes all-sealed wake-ups directly when deleting links.
 func sealedWakeupCondition(alias string) string {
 	return "(" + alias + ".motif IN (" + messageWakeupMotifsSQL + ") " +
+		"AND EXISTS (SELECT 1 FROM reveil_message sdrm0 WHERE sdrm0.reveil_id=" + alias + ".id) " +
 		"AND NOT EXISTS (SELECT 1 FROM reveil_message sdrm JOIN message sdm ON sdm.id=sdrm.message_id " +
 		"WHERE sdrm.reveil_id=" + alias + ".id AND " + unsealedMessageCondition("sdm") + "))"
 }

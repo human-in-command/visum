@@ -118,8 +118,9 @@ func TestUnsealedDerivedConditions(t *testing.T) {
 			needParts: func(a string) []string {
 				return []string{
 					a + ".motif IN (" + messageWakeupMotifsSQL + ")",
-					"sdrm.reveil_id=" + a + ".id",
-					unsealedMessageCondition("sdm"),
+					"EXISTS (SELECT 1 FROM reveil_message sdrm0 WHERE sdrm0.reveil_id=" + a + ".id)",
+					"AND NOT EXISTS (SELECT 1 FROM reveil_message sdrm JOIN message sdm ON sdm.id=sdrm.message_id " +
+						"WHERE sdrm.reveil_id=" + a + ".id AND " + unsealedMessageCondition("sdm") + ")",
 				}
 			},
 		},
