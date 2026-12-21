@@ -218,10 +218,19 @@ func applyIndexPlanCounts(report *SearchIndexReport, plan indexPlanData) {
 	report.ToSplitBefore = len(plan.toSplit)
 }
 
+// truncateFailureDetail caps an embedder failure detail the way the reference caps its reasons.
+func truncateFailureDetail(detail string) string {
+	runes := []rune(detail)
+	if len(runes) > 300 {
+		return string(runes[:300])
+	}
+	return detail
+}
+
 func (d *DB) finishIndexReport(ctx context.Context, report *SearchIndexReport, cfg normalizedIndexOpts,
 	started time.Time, totalToDo, done, splitDone int, engineErr error) {
 	if engineErr != nil {
-		reason := truncateWorkerDetail(engineErr.Error())
+		reason := truncateFailureDetail(engineErr.Error())
 		report.Postponed = true
 		report.Reason = &reason
 		stateKey := "dernier_echec"
