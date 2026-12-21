@@ -21,7 +21,7 @@ import (
 // must stay that text, byte for byte.
 const baseFingerprint = "963068f56fc339d095c39dfcf25ebe2676e2e89a7aafaa170ac0ca8506a13d20"
 
-// The shape after LatestVersion (tests/test_schema.py: INDEX, VIEW, TRIGGER; 68 tables).
+// The shape after LatestVersion (tests/test_schema.py: INDEX, VIEW, TRIGGER; 69 tables).
 var (
 	wantIndexes = []string{
 		"agenda_lien_inv", "agenda_lien_u", "alias_norm", "canal_compte", "canal_espace", "canal_membre_c",
@@ -47,7 +47,7 @@ var (
 	// tablesAddedAfter032 are tests/test_schema.py's TABLES_AJOUTEES_APRES_0_3_2.
 	tablesAddedAfter032 = []string{"secret", "depot_poste", "depot_agent", "sujet_depot", "follow_rule",
 		"personne_distincte", "rule", "rule_shown", "embedding_objet", "embedding_passage", "rule_target", "wake_pace",
-		"qualification_differee"}
+		"qualification_differee", "client_key"}
 )
 
 // fixedNow is the clock of the migrations under test.
@@ -250,16 +250,16 @@ func assertShape(t *testing.T, db *sql.DB) {
 	if got := queryInt(t, db, "PRAGMA user_version"); got != LatestVersion {
 		t.Errorf("user_version: got %d, want %d", got, LatestVersion)
 	}
-	if got := queryInt(t, db, "SELECT count(*) FROM sqlite_master WHERE type='table'"); got != 72 {
-		t.Errorf("rows of type table in sqlite_master: got %d, want 72", got)
+	if got := queryInt(t, db, "SELECT count(*) FROM sqlite_master WHERE type='table'"); got != 73 {
+		t.Errorf("rows of type table in sqlite_master: got %d, want 73", got)
 	}
 	shadows := names(t, db, "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'message_fts_%' "+
 		"ORDER BY name")
 	assertNames(t, "FTS5 shadow tables", shadows,
 		[]string{"message_fts_config", "message_fts_data", "message_fts_docsize", "message_fts_idx"})
 	if got := queryInt(t, db, "SELECT count(*) FROM sqlite_master WHERE type='table' "+
-		"AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE 'message\\_fts\\_%' ESCAPE '\\'"); got != 68 {
-		t.Errorf("tables: got %d, want 68", got)
+		"AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE 'message\\_fts\\_%' ESCAPE '\\'"); got != 69 {
+		t.Errorf("tables: got %d, want 69", got)
 	}
 	assertNames(t, "indexes", names(t, db, "SELECT name FROM sqlite_master WHERE type='index' "+
 		"AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name"), wantIndexes)
@@ -270,7 +270,7 @@ func assertShape(t *testing.T, db *sql.DB) {
 		t.Errorf("expected shape: %d indexes, %d views, %d triggers; want 55, 6, 11", len(wantIndexes),
 			len(wantViews), len(wantTriggers))
 	}
-	assertGolden(t, "sqlite_master_v44.golden", masterDump(t, db))
+	assertGolden(t, "sqlite_master_v45.golden", masterDump(t, db))
 	if got := queryInt(t, db, "PRAGMA foreign_keys"); got != 1 {
 		t.Errorf("foreign_keys after the migration: got %d, want 1", got)
 	}
@@ -284,8 +284,8 @@ func TestBaseSQLIsTheSchemaOf032(t *testing.T) {
 	if got := hex.EncodeToString(sum[:]); got != baseFingerprint {
 		t.Errorf("SHA-256 of BaseSQL: got %s, want %s", got, baseFingerprint)
 	}
-	if BaseVersion != 23 || Version032 != 1 || LatestVersion != 44 {
-		t.Errorf("versions: base %d, 0.3.2 %d, latest %d; want 23, 1, 44", BaseVersion, Version032, LatestVersion)
+	if BaseVersion != 23 || Version032 != 1 || LatestVersion != 45 {
+		t.Errorf("versions: base %d, 0.3.2 %d, latest %d; want 23, 1, 45", BaseVersion, Version032, LatestVersion)
 	}
 }
 
@@ -360,10 +360,10 @@ func TestRecognize(t *testing.T) {
 		{23, tables032, actionChain, 23},
 		{32, all, actionChain, 32},
 		{42, all, actionChain, 42},
-		{44, all, actionChain, 44},
-		{44, nil, actionChain, 44},
-		{45, all, actionNewer, 45},
-		{45, nil, actionNewer, 45},
+		{45, all, actionChain, 45},
+		{45, nil, actionChain, 45},
+		{46, all, actionNewer, 46},
+		{46, nil, actionNewer, 46},
 	} {
 		action, start := recognize(c.version, c.tables)
 		if action != c.action || start != c.start {
@@ -454,7 +454,7 @@ func TestMigrationsReplayedFindTheirWorkDone(t *testing.T) {
 	mustExec(t, db, "PRAGMA user_version = 32")
 	migrateForTest(t, db)
 	if got := masterDump(t, db); got != want {
-		t.Error("migrations 33 to 44 replayed on an up-to-date database changed its schema")
+		t.Error("migrations 33 to 45 replayed on an up-to-date database changed its schema")
 	}
 
 	// 33 renames an older tracker-project column, values kept
@@ -654,5 +654,27 @@ func TestMigration44AddsScelleLeColumn(t *testing.T) {
 	}
 	if !found {
 		t.Error("scelle_le column missing after migration 44")
+	}
+}
+
+func TestMigration45CreatesClientKeyTable(t *testing.T) {
+	db := databaseAt(t, 44)
+	migrateForTest(t, db)
+	if got := queryInt(t, db, "PRAGMA user_version"); got != LatestVersion {
+		t.Errorf("user_version after migration 45: got %d, want %d", got, LatestVersion)
+	}
+	assertNames(t, "columns of client_key",
+		names(t, db, "SELECT name FROM pragma_table_info('client_key') ORDER BY cid"),
+		[]string{"id", "label", "key_hash", "prefix", "created_at", "revoked_at"})
+	mustExec(t, db, "INSERT INTO client_key (label, key_hash, prefix, created_at) "+
+		"VALUES ('agent', 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2', 'abcd1234', "+
+		"'2026-12-14T09:00:00Z')")
+	if _, err := db.Exec("INSERT INTO client_key (label, key_hash, prefix, created_at) " +
+		"VALUES ('again', 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2', 'wxyz9876', " +
+		"'2026-12-14T09:00:00Z')"); err == nil {
+		t.Error("a second key with the same hash was accepted")
+	}
+	if got := queryInt(t, db, "SELECT count(*) FROM client_key WHERE revoked_at IS NULL"); got != 1 {
+		t.Errorf("active keys: got %d, want 1", got)
 	}
 }
