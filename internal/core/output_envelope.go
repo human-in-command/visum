@@ -180,6 +180,9 @@ func refusalValue(r Refusal) Value {
 	if r.QualificationRequired != nil {
 		fields = append(fields, Field{Key: "qualification_requise", Value: r.QualificationRequired.Clone()}) //nolint:misspell // internal key, translated at the boundary
 	}
+	for _, detail := range r.Details {
+		fields = append(fields, Field{Key: detail.Key, Value: detail.Value.Clone()})
+	}
 	return ObjectValue(NewOrderedObject(fields...))
 }
 
