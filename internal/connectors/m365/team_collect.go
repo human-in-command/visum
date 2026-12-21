@@ -358,10 +358,9 @@ func (st *channelReadState) readRootsAndReplies(ctx context.Context, roots []gra
 		if err != nil {
 			return nil, nil, err
 		}
-		// A reply bumps the lastModifiedDateTime of the message it answers: an edit of the root itself is an edit
-		// instant past the bound and past what its replies explain, and only then is the root given again.
-		if !emitted[root.ID] && editedSince(root) && instant(root.ModifiedAt).After(instant(after)) &&
-			instant(root.ModifiedAt).After(instant(newestActivity(run.messages))) {
+		// A reply, or a reaction, moves the lastModifiedDateTime of the message it answers without editing it:
+		// only a `lastEditedDateTime` past the bound gives the root again.
+		if !emitted[root.ID] && editedSince(root) && instant(root.EditedAt).After(instant(after)) {
 			found = append(found, root.message(st.sweep.owner, st.ref, ""))
 		}
 		st.appendReplies(&found, &read, root.ID, run.messages)

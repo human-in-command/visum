@@ -14,9 +14,10 @@ import (
 )
 
 // chatFields is what a read of the messages of a chat asks for (`CHAMPS_MESSAGE_CHAT`).
-// `lastModifiedDateTime` is asked on purpose: an edited message reports an edit instant after its creation,
-// and that is how edits reach `SourceMessage.EditedAt` during collection.
-const chatFields = "id,createdDateTime,lastModifiedDateTime,from,body,messageType,subject,replyToId,attachments,deletedDateTime,mentions,reactions"
+// `lastModifiedDateTime` is asked on purpose: it moves on any modification, reactions included, and that is what the
+// cursors compare against so a message whose reactions changed is read again. `lastEditedDateTime` is the edit signal
+// alone — it is null until the message is edited — and that is how edits reach `SourceMessage.EditedAt`.
+const chatFields = "id,createdDateTime,lastModifiedDateTime,lastEditedDateTime,from,body,messageType,subject,replyToId,attachments,deletedDateTime,mentions,reactions"
 
 const (
 	notesPrefix = "48:notes"
@@ -56,6 +57,7 @@ type graphChatMessage struct {
 	ID         string `json:"id"`
 	CreatedAt  string `json:"createdDateTime"`
 	ModifiedAt string `json:"lastModifiedDateTime"`
+	EditedAt   string `json:"lastEditedDateTime"`
 	DeletedAt  string `json:"deletedDateTime"`
 	Deleted    bool   `json:"isDeleted"`
 	Type       string `json:"messageType"`
@@ -113,7 +115,7 @@ func (m graphChatMessage) message(owner core.SourceAccount, channelRef, parentRe
 		message.AuthorAppID = m.From.Application.ID
 	}
 	if editedSince(m) {
-		message.EditedAt = utcISO(m.ModifiedAt)
+		message.EditedAt = utcISO(m.EditedAt)
 	}
 	if m.Mentions != nil && owner.AccountID != "" {
 		named := false
