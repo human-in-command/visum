@@ -1,6 +1,7 @@
 // Mail discovery for a Gmail collection pass without loss: the History API gives every mail added since the last
 // stored position, a backlog cursor carries what one pass could not fetch, and a history too old to resume falls
-// back to a listing and says so, naming the account.
+// back to a listing and says so, naming the account. What the listing skips is recorded as a gap (#766), over a
+// window that holds the skipped mails.
 
 package gmail
 
@@ -23,16 +24,22 @@ const (
 
 	cursorHistory = "historique"
 	cursorBacklog = "mails_en_attente"
+	// cursorPositionAt is the instant of the pass that stored the history position: what a gap skipped came after it.
+	cursorPositionAt = "mails_position_at"
+
+	// mailGapChannel is the only mail folder of the pass and of its gaps: every mail but drafts, spam and trash.
+	mailGapChannel = "mails"
 )
 
 // rescuedLabels are the labels whose removal can bring back a mail the pass had to ignore (spam, trash, draft).
 var rescuedLabels = []string{"SPAM", "TRASH", "DRAFT"}
 
 // mailDiscovery is what a pass found to read, newest first, and the history position to store afterwards ("" keeps
-// none).
+// none). cut says the listing reached its cap: mails older than the listed ones were skipped.
 type mailDiscovery struct {
 	ids  []string
 	next string
+	cut  bool
 }
 
 type historyRecord struct {
@@ -64,6 +71,13 @@ func (r historyRecord) mailIDs() []string {
 	return ids
 }
 
+// passTimes dates a gap: positionAt is when the stored history position was taken ("" when unknown), passAt the
+// instant of this pass.
+type passTimes struct {
+	positionAt string
+	passAt     string
+}
+
 // discoverMails finds the mails to read: from the stored history position when there is one and it is still valid,
 // else by listing down to a known mail.
 func (c *Connector) discoverMails(
@@ -73,6 +87,7 @@ func (c *Connector) discoverMails(
 	pageSize int,
 	known map[string]bool,
 	initial bool,
+	times passTimes,
 	out *core.Collection,
 ) (mailDiscovery, error) {
 	if since != "" {
@@ -84,6 +99,9 @@ func (c *Connector) discoverMails(
 			"msg.gmail_connecteur.history_expired",
 			core.StringParam("account", owner.Mail),
 		))
+		out.Gaps = append(out.Gaps, core.CollectionGap{
+			Channel: mailGapChannel, From: times.positionAt, To: times.passAt, Reason: core.GapHistoryExpired,
+		})
 	}
 	ids, truncated, err := c.listNewMailIDs(ctx, pageSize, known, initial)
 	if err != nil {
@@ -96,7 +114,37 @@ func (c *Connector) discoverMails(
 			core.IntParam("n", int64(len(ids))),
 		))
 	}
-	return mailDiscovery{ids: ids, next: c.profileHistoryID()}, nil
+	return mailDiscovery{ids: ids, next: c.profileHistoryID(), cut: truncated}, nil
+}
+
+// oldestListedKept is the oldest listed mail the pass read or kept for later. queue starts with the listed ones,
+// newest first; the pass read the first cut of them and keeps maxBacklog more. "" when nothing was listed.
+func oldestListedKept(queue []string, listed, cut int) string {
+	kept := min(listed, cut+maxBacklog)
+	if kept == 0 {
+		return ""
+	}
+	return queue[kept-1]
+}
+
+// cutListingGap is the window a listing cut by its cap did not reach. It ends at oldest, the oldest listed mail still
+// held: every skipped mail is older. An end that cannot be read is the pass instant, wider but never short. The start
+// is left to the store when unknown or not before the end, rather than naming mails that were read.
+func (c *Connector) cutListingGap(ctx context.Context, oldest string, times passTimes) (core.CollectionGap, error) {
+	gap := core.CollectionGap{Channel: mailGapChannel, To: times.passAt, Reason: core.GapPageLimit}
+	if oldest != "" {
+		raw, err := c.readRawMail(ctx, oldest, "minimal")
+		if endsPass(ctx, err) {
+			return core.CollectionGap{}, err
+		}
+		if err == nil && raw.InternalDate != "" {
+			gap.To = internalDateUTC(raw.InternalDate)
+		}
+	}
+	if times.positionAt < gap.To {
+		gap.From = times.positionAt
+	}
+	return gap, nil
 }
 
 // historySince lists the mails added (or given back from spam, trash or drafts) after the history position since.

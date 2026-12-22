@@ -58,7 +58,7 @@ func sections(request core.CollectRequest) []section {
 		return []section{mails, calendar}
 	case core.CollectAll:
 		run = slices.Insert(run, 0, mails, calendar)
-	case core.CollectTeams:
+	case core.CollectChats:
 	}
 	if len(request.NoteChats) > 0 {
 		run = append(run, notes)

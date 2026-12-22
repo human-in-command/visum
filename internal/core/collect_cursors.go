@@ -16,7 +16,7 @@ import (
 const (
 	PassKindComplete = "complete"
 	PassKindMails    = "mails"
-	PassKindTeams    = "teams"
+	PassKindChats    = "teams"
 	PassKindNotes    = "notes"
 )
 
@@ -32,7 +32,7 @@ type PassOptions struct {
 func PassKind(opts PassOptions) string {
 	switch {
 	case opts.TeamsOnly:
-		return PassKindTeams
+		return PassKindChats
 	case opts.NotesOnly:
 		return PassKindNotes
 	case opts.WithoutTeams:
@@ -45,7 +45,7 @@ func PassKind(opts PassOptions) string {
 // PassLabel returns the stored `passe.connecteur` label (`etiquette_passe`): Teams and notes passes
 // carry the `:teams` suffix so health and status distinguish them from mail/agenda passes.
 func PassLabel(system, kind string) string {
-	if kind == PassKindTeams || kind == PassKindNotes {
+	if kind == PassKindChats || kind == PassKindNotes {
 		return system + ":teams"
 	}
 	return system
@@ -56,7 +56,7 @@ func CursorSectionsForPass(kind string) []string {
 	switch kind {
 	case PassKindMails:
 		return []string{"mails_vus", "mails_reprise", "mails_indesirables", "agenda"} //nolint:misspell // cursor keys shared with Python
-	case PassKindTeams:
+	case PassKindChats:
 		return []string{
 			"chats", "canaux_equipe", "canaux_equipe_le", "canaux_equipe_incomplet",
 			"canaux_equipe_pause_jusqu_a", "canaux_equipe_reprise_depuis", "notes",

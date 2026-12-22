@@ -2549,5 +2549,6 @@
   "warn.config.section_inconnue_proche": "section [{section}] inconnue dans {chemin} : ignorée (vouliez-vous dire {proche} ?)",
   "warn.config.cle_inconnue": "réglage [{section}] {cle} inconnu dans {chemin} : ignoré",
   "warn.config.cle_inconnue_proche": "réglage [{section}] {cle} inconnu dans {chemin} : ignoré (vouliez-vous dire {proche} ?)",
+  "warn.config.provider_absent": "[compte.{compte}] sans provider dans {chemin} : lu comme Microsoft 365 (lecture héritée) ; ajoutez provider = m365 pour le dire",
   "msg.demo.bridge_note": "une base d'essai n'utilise pas les réglages du pont de votre configuration : aucun pont de contrôle ne peut s'y essayer (`{prog} help bridge`)"
 }

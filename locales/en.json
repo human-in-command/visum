@@ -2549,5 +2549,6 @@
   "warn.config.section_inconnue_proche": "unknown section [{section}] in {chemin}: ignored (did you mean {proche}?)",
   "warn.config.cle_inconnue": "unknown setting [{section}] {cle} in {chemin}: ignored",
   "warn.config.cle_inconnue_proche": "unknown setting [{section}] {cle} in {chemin}: ignored (did you mean {proche}?)",
+  "warn.config.provider_absent": "[compte.{compte}] names no provider in {chemin}: read as Microsoft 365 (legacy reading); add provider = m365 to say so",
   "msg.demo.bridge_note": "a trial database does not use the bridge settings of your configuration: no control bridge can be tried here (`{prog} help bridge`)"
 }

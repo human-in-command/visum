@@ -19,7 +19,8 @@ var confWarned sync.Map
 
 // confWarningsOf words what the loaded configuration holds that nothing reads (pure check, then the language's words).
 func confWarningsOf(conf *core.INIFile, tr *core.Translator) []string {
-	return core.UnknownSettingWarnings(core.UnknownSettings(conf), platform.ConfigPath(), tr)
+	warnings := core.UnknownSettingWarnings(core.UnknownSettings(conf), platform.ConfigPath(), tr)
+	return append(warnings, core.LegacyProviderWarnings(conf, platform.ConfigPath(), tr)...)
 }
 
 // sayConfWarnings writes the warnings of a command that does not carry them, each once per process.
