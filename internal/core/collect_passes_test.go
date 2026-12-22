@@ -137,15 +137,6 @@ func TestBackoffWindowRoutesAndHotChats(t *testing.T) {
 		t.Errorf("PauseRemainingSeconds expired: got %d, want 0", rem)
 	}
 
-	if got := OffHoursMode(true, []string{"48:notes"}, false, false); got != PassKindNotes {
-		t.Errorf("OffHoursMode notes: got %q", got)
-	}
-	if got := TeamsRoute(true, []string{"48:notes"}, false, false, 15); got != PassKindNotes {
-		t.Errorf("TeamsRoute minute 15: got %q", got)
-	}
-	if got := TeamsRoute(true, []string{"48:notes"}, false, false, 16); got != "rien" { //nolint:misspell // route name shared with Python
-		t.Errorf("TeamsRoute minute 16: got %q", got)
-	}
 	if got := ConfiguredNoteRefs(" 48:notes, ,19:abc "); !reflect.DeepEqual(got, []string{"48:notes", "19:abc"}) {
 		t.Errorf("ConfiguredNoteRefs: got %+v", got)
 	}

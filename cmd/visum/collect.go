@@ -9,7 +9,6 @@ package main
 import (
 	"context"
 	"io"
-	"strings"
 	"time"
 
 	"github.com/human-in-command/visum/internal/connectors"
@@ -100,15 +99,7 @@ func (c *collectCall) prepare(ctx context.Context) (int, bool) {
 	if err != nil {
 		return c.failUsage(err.Error()), true
 	}
-	c.window = core.SlotWindow{StartHour: start, EndHour: end, WeekdaysOnly: weekdays,
-		RawStart: strings.TrimSpace(c.native.conf.Opt(core.CollectSection, "heure_debut")),
-		RawEnd:   strings.TrimSpace(c.native.conf.Opt(core.CollectSection, "heure_fin"))}
-	if c.window.RawStart == "" {
-		c.window.RawStart = "8"
-	}
-	if c.window.RawEnd == "" {
-		c.window.RawEnd = "20"
-	}
+	c.window = core.SlotWindow{StartHour: start, EndHour: end, WeekdaysOnly: weekdays}
 	trial, _, err := c.native.db.Setting(ctx, demoMarkerKey)
 	if err != nil {
 		return c.failUsage(err.Error()), true
@@ -175,10 +166,7 @@ func (c *collectCall) plan(ctx context.Context) (core.CollectPlan, int, bool) {
 		planned = append(planned, core.PlanAccount{Account: account, Space: space,
 			ReadsChats: !c.teams || c.readsChats(account)})
 	}
-	refs := core.ConfiguredNoteRefs(c.native.conf.Opt(core.CollectSection, "chats_notes"))
-	plan := core.PlanCollection(core.CollectPlanInput{Accounts: planned, Teams: c.teams, Force: c.force,
-		Now: c.native.now, Location: c.native.rt.loc, Window: c.window,
-		NotesOffHours: core.BoolINI(c.native.conf.Opt(core.CollectSection, "notes_hors_creneau"), true), NoteRefs: refs})
+	plan := core.PlanCollection(core.CollectPlanInput{Accounts: planned, Teams: c.teams})
 	remaining := 0
 	if !plan.Nothing() {
 		remaining, err = c.native.db.BackoffRemaining(ctx, plan.Genre, nowISO(c.native))
@@ -217,7 +205,7 @@ func (collectClock) Now() time.Time { return time.Now().UTC() }
 
 // answerNothing is the `fait: false` answer of a call that has nothing to do.
 func (c *collectCall) answerNothing(plan core.CollectPlan, remaining int) int {
-	reason := plan.Reason(c.window, remaining, c.native.rt.tr)
+	reason := plan.Reason(remaining, c.native.rt.tr)
 	data := objectOf(fld("fait", core.BoolValue(false)), fld("raison", core.StringValue(reason))) //nolint:misspell // internal keys, translated at the boundary
 	return c.succeed(data)
 }
