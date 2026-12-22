@@ -126,10 +126,10 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `recipient_missing` | The mail has no primary recipient. | add `--to` |
 | `recipients_mismatch` | The draft re-read before sending does not have the declared recipients: nothing was sent. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `same_person` | A person cannot be merged into itself. | — |
+| `send_report_required` | This automatic send must be reported to the owner right after it: `--no-bridge` is refused. | send again without `--no-bridge`; the owner changes the supervision of the mandate, not the agent |
 | `sans_pont` | This feature needs a control bridge (`[notification] mode = bridge`). | — |
 | `schema_not_covered` | The merge does not cover every column referring to a person (Visum update needed). | — |
 | `send_already_reserved` | A send is already reserved for this proposal. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
-| `send_report_required` | This automatic send must be reported to the owner right after it: `--no-bridge` is refused. | send again without `--no-bridge`; the owner changes the supervision of the mandate, not the agent |
 | `send_uncertain` | A previous send is uncertain: it may have left. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
 | `unconfirmed_members` | The members of an unguarded group chat were not confirmed at pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `undeclared_commitment` | The text commits the owner but the pre-flight declared `--commitment no`. | reopen the pre-flight with `--commitment yes` |
@@ -179,9 +179,9 @@ Every failed command carries an error code. With `--json`, the envelope is:
 
 | Code | Meaning | Fix |
 |---|---|---|
-| `auth_required` | The connector has no valid token (absent, expired and not renewable) or no app settings. | the owner signs in again: `visum connection`; `visum connection --state` shows the token |
 | `client_key_invalid` | The presented client key matches no active key: wrong, unknown, or revoked, never told apart. | present the client key the owner issued for this agent; a revoked key has to be replaced by a new one |
 | `client_key_required` | The call requires a client key and none was presented. | pass the client key the owner issued for this agent |
+| `auth_required` | The connector has no valid token (absent, expired and not renewable) or no app settings. | the owner signs in again: `visum connection`; `visum connection --state` shows the token |
 
 ### `rate_limit` — exit 8
 
