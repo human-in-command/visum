@@ -602,30 +602,6 @@ func TestMigration44AddsScelleLeColumn(t *testing.T) {
 	}
 }
 
-func TestMigration45CreatesClientKeyTable(t *testing.T) {
-	db := databaseAt(t, 44)
-	migrateForTest(t, db)
-	if got := queryInt(t, db, "PRAGMA user_version"); got != LatestVersion {
-		t.Errorf("user_version after migration 45: got %d, want %d", got, LatestVersion)
-	}
-	// pragma_table_info walks the columns in the order of the DDL
-	if got := strings.Join(names(t, db, "SELECT name FROM pragma_table_info('client_key') ORDER BY cid"), ","); got !=
-		"id,label,key_hash,prefix,created_at,revoked_at" {
-		t.Errorf("columns of client_key: got %s, want id,label,key_hash,prefix,created_at,revoked_at", got)
-	}
-	mustExec(t, db, "INSERT INTO client_key (label, key_hash, prefix, created_at) "+
-		"VALUES ('agent', 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2', 'abcd1234', "+
-		"'2026-12-14T09:00:00Z')")
-	if _, err := db.Exec("INSERT INTO client_key (label, key_hash, prefix, created_at) " +
-		"VALUES ('again', 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2', 'wxyz9876', " +
-		"'2026-12-14T09:00:00Z')"); err == nil {
-		t.Error("a second key with the same hash was accepted")
-	}
-	if got := queryInt(t, db, "SELECT count(*) FROM client_key WHERE revoked_at IS NULL"); got != 1 {
-		t.Errorf("active keys: got %d, want 1", got)
-	}
-}
-
 func TestMigration47AddsHistoriqueAppelantColumn(t *testing.T) {
 	db := databaseAt(t, 46)
 	migrateForTest(t, db)

@@ -64,7 +64,7 @@ func TestClientKeyCreateArgumentParsing(t *testing.T) {
 		t.Errorf("extra positional: %v", parsed.unknown)
 	}
 	parsed = parseClientKeyLeaf(t, "create", "--label", "laptop", "--role", "root")
-	if !strings.Contains(parsed.errReason, "invalid choice") {
+	if !strings.Contains(parsed.errReason, "invalid value 'root'") {
 		t.Errorf("a role outside the list: %q", parsed.errReason)
 	}
 }
