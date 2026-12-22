@@ -192,8 +192,10 @@ var messageIDPattern = regexp.MustCompile(`<[^<>\s]+>`)
 
 // inReplyTo is the first message id of `In-Reply-To`, with its brackets, as `Message-ID` is stored.
 func inReplyTo(value string) string {
-	if id := messageIDPattern.FindString(value); id != "" {
-		return id
+	for _, id := range messageIDPattern.FindAllString(value, -1) {
+		if !strings.Contains(id, "://") {
+			return id
+		}
 	}
 	if strings.Contains(value, "@") && !strings.ContainsAny(value, " \t<>") && !strings.Contains(value, "://") {
 		return value

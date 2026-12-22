@@ -69,6 +69,8 @@ func TestMailFactsPerHeader(t *testing.T) {
 		{dmarc, "absent", []string{"Authentication-Results", "mx.example.net; dmarc=pass; dmarc=fail"}},
 		{reply, "<one@fixture.example>", []string{"In-Reply-To", "<one@fixture.example> <two@fixture.example>"}},
 		{reply, "", []string{"In-Reply-To", "your message of yesterday"}},
+		{reply, "", []string{"In-Reply-To", "<https://fixture.example/m>"}},
+		{reply, "<two@fixture.example>", []string{"In-Reply-To", "<https://fixture.example/m> <two@fixture.example>"}},
 	}
 	for _, tc := range cases {
 		if got := tc.field(parseOne(tc.headers...)); got != tc.want {
