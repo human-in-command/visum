@@ -12,7 +12,7 @@ Localized messages live in `locales/en.json` and `locales/fr.json`, loaded by `i
 
 ## Error Codes (`locales/errors.json`)
 
-Every emitted `error.code` must be declared in `locales/errors.json` (family, exit code, message, fix). After adding or editing an entry, update the public reference, [docs/reference/ERRORS.md](../docs/reference/ERRORS.md), in the same change so both list exactly the same codes and families.
+Every emitted `error.code` must be declared in `locales/errors.json` (family, exit code, message, fix). A new code is added to `locales/errors.json` only; then regenerate the public reference, [docs/reference/ERRORS.md](../docs/reference/ERRORS.md), with `go run ./tools/errors_doc` (it keeps the hand-written introduction and rewrites the tables), and commit both in the same change. `internal/core`'s `TestReferencePageIsTheRender` fails when the page differs from the render and names this command.
 
 Never rename a published `error.code`. `internal/core/errors_test.go` checks the catalogue.
 

@@ -19,7 +19,7 @@ const (
 	TeamsLoopMaxSeconds      = 50  // 50s: yields before the next 1-minute Teams pass
 	BackoffMinSeconds        = 120 // first backoff after HTTP 429
 	BackoffMaxSeconds        = 900 // cap (15 minutes)
-	PassHealthTeamsThreshold = 5   // consecutive failures before health alert on 1-min Teams passes
+	PassHealthChatsThreshold = 5   // consecutive failures before health alert on 1-min Teams passes
 	UnreadableChatThreshold  = 5   // consecutive passes with same unreadable chat
 	RepeatedWarningThreshold = 5   // consecutive passes with same warning (visum#127)
 	PassHistoryDays          = 7   // pass purge retention window (visum#136)
@@ -198,10 +198,10 @@ func LeadingFailures(statuses []string) int {
 }
 
 // HealthFailureCount returns consecutive failures counted for health (`echecs_sante`): 1-minute
-// Teams/notes passes require at least PassHealthTeamsThreshold failures in a row.
+// Teams/notes passes require at least PassHealthChatsThreshold failures in a row.
 func HealthFailureCount(kind string, statuses []string) int {
 	n := LeadingFailures(statuses)
-	if (kind == PassKindTeams || kind == PassKindNotes) && n < PassHealthTeamsThreshold {
+	if (kind == PassKindChats || kind == PassKindNotes) && n < PassHealthChatsThreshold {
 		return 0
 	}
 	return n

@@ -17,12 +17,12 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// collectDecl declares `collect [--teams] [--shadow] [--dry-run] [--force] [--no-conversation] [--quiet]` and its account filters.
+// collectDecl declares `collect [--teams | --chats] [--shadow] [--dry-run] [--force] [--no-conversation] [--quiet]` and its account filters.
 func collectDecl() verbDecl {
 	return verbDecl{
 		internal: "collecter", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--teams", dest: "teams", kind: optFlag},
+			{flag: "--teams", alias: "--chats", dest: "teams", kind: optFlag},
 			{flag: "--shadow", dest: "ombre", kind: optFlag},                                                     //nolint:misspell // internal dest name
 			{flag: "--dry-run", dest: "a_sec", kind: optFlag},                                                    //nolint:misspell // internal dest name
 			{flag: "--force", dest: "force", kind: optFlag},                                                      //nolint:misspell // internal dest name

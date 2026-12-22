@@ -16,7 +16,7 @@ func TestCollectScopeAndPassModeHelpers(t *testing.T) {
 	if got := collectScopeFromPass(core.PassOptions{TeamsOnly: true}, true); got != core.CollectAll {
 		t.Errorf("seed must force CollectAll: got %q", got)
 	}
-	if got := collectScopeFromPass(core.PassOptions{TeamsOnly: true}, false); got != core.CollectTeams {
+	if got := collectScopeFromPass(core.PassOptions{TeamsOnly: true}, false); got != core.CollectChats {
 		t.Errorf("TeamsOnly scope: got %q", got)
 	}
 	if got := collectScopeFromPass(core.PassOptions{NotesOnly: true}, false); got != core.CollectNotes {

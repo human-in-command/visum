@@ -157,6 +157,23 @@ func TestWhatsAppContract(t *testing.T) {
 				},
 			},
 			{
+				Name: "collect full last page",
+				Tape: contracttest.LoadExchanges(t, recorded, "testdata/collect_full_page.json"),
+				Call: func(ctx context.Context, c core.ConnectorRead) (any, error) {
+					return c.Collect(ctx, core.CollectRequest{Cursors: core.ConnectorCursors{
+						"chats": json.RawMessage(`{"wa:33639980002@s.whatsapp.net":{"ts":"2026-01-15T07:00:00Z"}}`),
+					}})
+				},
+				Check: func(t *testing.T, value any) {
+					col := value.(core.Collection)
+					want := core.CollectionGap{Channel: "wa:" + testNadiaJID, From: "2026-01-15T07:00:00Z",
+						To: "2026-01-15T09:30:00Z", Reason: core.GapPageLimit}
+					if len(col.Messages) != 6 || !slices.Equal(col.Gaps, []core.CollectionGap{want}) {
+						t.Fatalf("messages=%d gaps=%+v", len(col.Messages), col.Gaps)
+					}
+				},
+			},
+			{
 				Name: "read chat",
 				Tape: contracttest.LoadExchanges(t, recorded, "testdata/read_chat.json"),
 				Call: func(ctx context.Context, c core.ConnectorRead) (any, error) {

@@ -42,7 +42,7 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 	out.Cursors["v"] = json.RawMessage("1")
 
 	switch request.Scope {
-	case core.CollectNotes, core.CollectTeams:
+	case core.CollectNotes, core.CollectChats:
 		return out, nil
 	case core.CollectAll, core.CollectWithoutTeams:
 	}
@@ -182,7 +182,9 @@ func (c *Connector) collectMails(
 	}
 
 	pageSize := min(max(cmp.Or(request.MailLimit, defaultMailLimit), 1), maxResultsLimit)
-	found, err := c.discoverMails(ctx, owner, since, pageSize, known, initial, out)
+	positionAt, _ := cursor[string](request.Cursors, cursorPositionAt)
+	times := passTimes{positionAt: positionAt, passAt: core.ToUTCISO(c.passNow(request.Now))}
+	found, err := c.discoverMails(ctx, owner, since, pageSize, known, initial, times, out)
 	if err != nil {
 		return err
 	}
@@ -202,11 +204,21 @@ func (c *Connector) collectMails(
 			core.IntParam("n", int64(dropped)),
 		))
 	}
+	if found.cut {
+		gap, err := c.cutListingGap(ctx, oldestListedKept(queue, len(found.ids), cut), times)
+		if err != nil {
+			return err
+		}
+		out.Gaps = append(out.Gaps, gap)
+	}
 	if err := setCursor(out.Cursors, cursorBacklog, remaining); err != nil {
 		return err
 	}
 	if found.next != "" {
 		if err := setCursor(out.Cursors, cursorHistory, found.next); err != nil {
+			return err
+		}
+		if err := setCursor(out.Cursors, cursorPositionAt, times.passAt); err != nil {
 			return err
 		}
 	}

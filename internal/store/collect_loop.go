@@ -39,7 +39,7 @@ func (d *DB) RunCollection(ctx context.Context, connector core.ConnectorRead, cf
 	if limitSec <= 0 {
 		limitSec = core.DefaultLoopMaxSeconds
 	}
-	if cfg.Indexer != nil && !cfg.DryRun && !cfg.Seed && kind != core.PassKindTeams {
+	if cfg.Indexer != nil && !cfg.DryRun && !cfg.Seed && kind != core.PassKindChats {
 		remSec := float64(limitSec) - elapsedSeconds(startISO, nowFn())
 		report.Indexing = indexingAnswer(cfg.Indexer(ctx, !cfg.PassOptions.NotesOnly, remSec))
 	}
@@ -321,8 +321,8 @@ func collectScopeFromPass(opts core.PassOptions, seed bool) core.CollectScope {
 		return core.CollectAll
 	}
 	switch core.PassKind(opts) {
-	case core.PassKindTeams:
-		return core.CollectTeams
+	case core.PassKindChats:
+		return core.CollectChats
 	case core.PassKindNotes:
 		return core.CollectNotes
 	case core.PassKindMails:

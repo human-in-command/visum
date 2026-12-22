@@ -150,6 +150,6 @@ func ProposePersonModeRefusal(mode SendMode, names string, tr *Translator) []Ref
 	return []Refusal{{
 		Code:   codeModeNeverPropose,
 		Reason: tr.T("msg.services_chat.matrix_forbids", StringParam("noms", names)),
-		Rule:   "regle_mode " + id, //nolint:misspell // rule name shared with Python
+		Rule:   tr.T("rule_label.mode_rule", StringParam("id", id)),
 	}}
 }

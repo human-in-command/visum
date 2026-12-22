@@ -159,6 +159,23 @@ func TestSMSGatewayContract(t *testing.T) {
 				},
 			},
 			{
+				Name: "collect full last page",
+				Tape: contracttest.LoadExchanges(t, recorded, "testdata/collect_full_page.json"),
+				Call: func(ctx context.Context, c core.ConnectorRead) (any, error) {
+					return c.Collect(ctx, core.CollectRequest{Cursors: core.ConnectorCursors{
+						"chats": json.RawMessage(`{}`), "depuis": json.RawMessage(`"2026-12-10T07:00:00Z"`),
+					}})
+				},
+				Check: func(t *testing.T, value any) {
+					col := value.(core.Collection)
+					want := core.CollectionGap{Channel: "inbox", From: "2026-12-10T07:00:00Z",
+						To: "2026-12-10T10:00:00Z", Reason: core.GapPageLimit}
+					if len(col.Messages) != 10 || !slices.Equal(col.Gaps, []core.CollectionGap{want}) {
+						t.Fatalf("messages=%d gaps=%+v", len(col.Messages), col.Gaps)
+					}
+				},
+			},
+			{
 				Name: "read chat",
 				Tape: contracttest.LoadExchanges(t, recorded, "testdata/read_chat.json"),
 				Call: func(ctx context.Context, c core.ConnectorRead) (any, error) {

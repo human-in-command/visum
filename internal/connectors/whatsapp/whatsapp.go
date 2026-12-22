@@ -120,7 +120,7 @@ func (c *Connector) ReadChat(ctx context.Context, query core.ChatQuery) ([]core.
 	if limit > defaultPageSize {
 		limit = defaultPageSize
 	}
-	rawMsgs, err := c.listRawMessages(ctx, jid, maxMessagePages, limit, query.After)
+	rawMsgs, _, err := c.listRawMessages(ctx, jid, maxMessagePages, limit, query.After)
 	if err != nil {
 		return nil, err
 	}
@@ -268,12 +268,13 @@ func (c *Connector) doPostWrite(
 }
 
 func (c *Connector) listRawChats(ctx context.Context, maxPages int) ([]map[string]any, error) {
-	return c.paginateList(ctx, "/chats", nil, maxPages, defaultPageSize)
+	items, _, err := c.paginateList(ctx, "/chats", nil, maxPages, defaultPageSize)
+	return items, err
 }
 
 func (c *Connector) listRawMessages(
 	ctx context.Context, chatJID string, maxPages, limit int, startTime string,
-) ([]map[string]any, error) {
+) ([]map[string]any, bool, error) {
 	base := url.Values{}
 	if startTime != "" {
 		base.Set("start_time", startTime)
@@ -289,7 +290,7 @@ func (c *Connector) listRawMessages(
 
 func (c *Connector) listGroupParticipants(ctx context.Context, groupJID string) ([]core.SourcePerson, error) {
 	base := url.Values{"group_id": {groupJID}}
-	items, err := c.paginateList(ctx, "/group/participants", base, maxParticipantPages, defaultPageSize)
+	items, _, err := c.paginateList(ctx, "/group/participants", base, maxParticipantPages, defaultPageSize)
 	if err != nil {
 		return nil, err
 	}
@@ -300,10 +301,12 @@ func (c *Connector) listGroupParticipants(ctx context.Context, groupJID string) 
 	return members, nil
 }
 
+// paginateList reads the pages of a list. cut tells that the page bound stopped the read on a full page: the source
+// may hold more. The bridge (GOWA) answers the messages of a chat newest first (`ORDER BY timestamp DESC, id DESC`),
+// from start_time included, so what a cut leaves unread is older than what was read.
 func (c *Connector) paginateList(
 	ctx context.Context, apiPath string, baseParams url.Values, maxPages, pageSize int,
-) ([]map[string]any, error) {
-	var all []map[string]any
+) (all []map[string]any, cut bool, err error) {
 	offset := 0
 	for range maxPages {
 		params := url.Values{}
@@ -312,27 +315,27 @@ func (c *Connector) paginateList(
 		params.Set("offset", strconv.Itoa(offset))
 		req, resp, err := c.doGetJSON(ctx, apiPath, params, 0)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if len(bytes.TrimSpace(resp.Body)) > 0 {
 			if _, ok := wire.DecodeJSON(resp.Body); !ok {
-				return nil, c.client.UnreadableReply(req, resp.Status)
+				return nil, false, c.client.UnreadableReply(req, resp.Status)
 			}
 		}
 		items, pag := extractResults(resp.Body)
 		all = append(all, items...)
 		if len(items) == 0 {
-			break
+			return all, false, nil
 		}
 		offset += len(items)
 		if pag != nil && pag.Total != nil && *pag.Total >= 0 && offset >= *pag.Total {
-			break
+			return all, false, nil
 		}
 		if len(items) < pageSize {
-			break
+			return all, false, nil
 		}
 	}
-	return all, nil
+	return all, true, nil
 }
 
 func normalizeMessages(rawMsgs []map[string]any, chatJID string) []core.SourceMessage {
