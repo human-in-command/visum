@@ -91,9 +91,18 @@ jobs:
 
       - name: Run Go unit tests with the race detector
         # The race detector needs cgo; the driver and the binary built below do not, and stay at CGO_ENABLED=0.
+        # The two packages that run SQLite hold almost no concurrent code, and the instrumented pure-Go driver makes
+        # their tests about thirty times slower (#753): every other package runs whole under the race detector, those
+        # two only on the tests of their concurrent code (token renewal lock, watch, connection sign-in). The plain
+        # run above still covers all of their tests.
         env:
           CGO_ENABLED: "1"
-        run: go test -race ./...
+        run: |
+          go test -race $(go list ./... | grep -v -x \
+            -e 'github.com/human-in-command/visum/internal/store' \
+            -e 'github.com/human-in-command/visum/cmd/visum')
+          go test -race -run '^TestToken' ./internal/store
+          go test -race -run '^(TestConnection|TestSleepUntilStop|TestWatch)' ./cmd/visum
 
       - name: Build the binary and smoke-test it
         run: |
