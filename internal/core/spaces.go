@@ -203,7 +203,7 @@ func ReadSpaces(f *INIFile) (SpaceAccounts, error) {
 		}
 		provider := accountProvider(f, section)
 		sendDefault := "brouillon"
-		if provider == "m365" {
+		if d, ok := ConnectorDescriptorOf(provider); ok && d.DirectSend {
 			sendDefault = "direct"
 		}
 		sendMode := strings.ToLower(orDefault(strings.TrimSpace(f.Opt(section, "envoi_mode")), sendDefault))
@@ -249,10 +249,10 @@ func ReadSpaces(f *INIFile) (SpaceAccounts, error) {
 				Slug: prov, Space: "defaut", Provider: prov, Active: true,
 				SendMode: "brouillon",
 			}
-			switch prov {
-			case "m365":
+			if d, ok := ConnectorDescriptorOf(prov); ok && d.DirectSend {
 				c.SendMode = "direct"
-			case "gmail":
+			}
+			if prov == "gmail" {
 				c.Agendas = orDefault(f.Opt("gmail", "agendas"), "*")
 			}
 			out.Accounts = append(out.Accounts, c)

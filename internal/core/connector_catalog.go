@@ -52,6 +52,7 @@ type ConnectorDescriptor struct {
 	Mentions       bool               // its messages say whether they name the owner
 	InVault        bool               // its secrets live in the vault
 	AppKeys        []string           // the `app` settings `connection --settings` accepts
+	DirectSend     bool               // its accounts send directly by default; the others draft first (`envoi_mode`)
 	Routed         bool               // Go reads and writes it through the account of the channel
 	RoutedSend     bool               // its sends route through the channel's account (`ENVOI_PAR_CANAL`)
 	PlainText      bool               // it sends plain text only (`TEXTE_BRUT`): never MIME mail
@@ -62,7 +63,7 @@ type ConnectorDescriptor struct {
 
 // ConnectorCatalog is the table, in the order the vault lists its providers (the demo, which has no secret, last).
 var ConnectorCatalog = []ConnectorDescriptor{
-	{Name: "m365", Tools: ConnectorTools{Mail: "outlook", Agenda: "outlook_cal", Other: "teams"}, Routed: true, ReactionNames: true, Label: "Graph", State: StateM365, Chats: true, CanCreateGroup: true, Mentions: true, InVault: true,
+	{Name: "m365", Tools: ConnectorTools{Mail: "outlook", Agenda: "outlook_cal", Other: "teams"}, DirectSend: true, Routed: true, ReactionNames: true, Label: "Graph", State: StateM365, Chats: true, CanCreateGroup: true, Mentions: true, InVault: true,
 		AppKeys: []string{"TENANT_ID", "CLIENT_ID"}},
 	{Name: "gmail", Tools: ConnectorTools{Mail: "gmail", Agenda: "gcal", Other: "gmail"}, Routed: true, Label: "Gmail", State: StateGmail, InVault: true,
 		AppKeys:       []string{"CLIENT_ID", "CLIENT_SECRET", "ENVOI"},

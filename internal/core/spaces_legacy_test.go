@@ -68,3 +68,16 @@ func TestCalendarsOfKeepsTheGmailSettingForGmailAccountsOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestSendModeDefaultComesFromTheCatalog(t *testing.T) {
+	spaces, err := ReadSpaces(mustParseINI(t, "[compte.a]\nprovider = m365\n\n[compte.b]\nprovider = gmail\n\n[compte.c]\nprovider = imap\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"a": "direct", "b": "brouillon", "c": "brouillon"}
+	for _, acct := range spaces.Accounts {
+		if acct.SendMode != want[acct.Slug] {
+			t.Errorf("account %s: send mode %q, want %q", acct.Slug, acct.SendMode, want[acct.Slug])
+		}
+	}
+}
