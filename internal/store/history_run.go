@@ -85,7 +85,7 @@ type HistoryReport struct {
 // historySource is one source of the run.
 type historySource struct {
 	key        string // the cursor key, the bound included
-	kind       string // "chat" or "mails"
+	kind       string // "chat", "mails", or "window" (a gap fill of a mail folder, #824)
 	channelRef string
 	channel    core.SourceChannel
 	folder     string
@@ -104,6 +104,10 @@ type historyRun struct {
 	failures     int
 	retried429   bool
 	lastProgress float64
+	// gap is a fill of one recorded gap (#824): its messages are stored open, its window is the fill's, and the wake-up
+	// candidates of the pages are kept for the planner at the end of the fill (gapWakeups).
+	gap        bool
+	gapWakeups []core.WakeupMessage
 }
 
 // RunHistory runs one historical backfill (`executer`). The abilities are those of the connector the caller
@@ -249,8 +253,9 @@ func (r *historyRun) visit(ctx context.Context, sources []historySource) {
 	lastPass, _ := r.db.LastCompletePassStart(ctx, r.cfg.System)
 	for i := range sources {
 		// a connector without the bound leaves nothing to the collection: everything read is kept
+		// a gap fill ignores the collection bound: the gap is what the collection left out (#824)
 		seeded, bound := false, ""
-		if r.abilities.Bound != nil {
+		if r.abilities.Bound != nil && !r.gap {
 			seeded, bound = r.abilities.Bound.HistoryCollectionBound(cursors, sources[i].kind, sources[i].channelRef)
 		}
 		if seeded {
@@ -286,7 +291,10 @@ func (r *historyRun) visitSource(ctx context.Context, src historySource) {
 		r.failures++
 		return
 	}
-	decision := core.HistoryResumeDecision(cursor, r.cfg.Resume, r.start)
+	if r.gap {
+		cursor = gapResumeCursor(cursor)
+	}
+	decision := core.HistoryResumeDecision(cursor, r.cfg.Resume || r.gap, r.start)
 	if decision.Action == core.HistoryResumeSkip {
 		r.report.Sources.Skipped++
 		if decision.Unreadable {
@@ -387,6 +395,7 @@ func (r *historyRun) writePage(ctx context.Context, src historySource, page hist
 		OwnerAddresses: r.cfg.OwnerAddresses, OwnerPhones: r.cfg.OwnerPhones,
 		DefaultCountryCode: r.cfg.DefaultCountryCode, DefaultMark: r.cfg.DefaultMark,
 		WriteJournal: r.cfg.WriteJournal, Location: r.cfg.Location, Translator: r.cfg.Translator,
+		Gap: r.gap,
 	})
 	if err != nil {
 		r.report.Messages.Errors += len(kept)
@@ -395,6 +404,7 @@ func (r *historyRun) writePage(ctx context.Context, src historySource, page hist
 		return false
 	}
 	*inserted += counts.Inserted
+	r.gapWakeups = append(r.gapWakeups, counts.Wakeups...)
 	r.report.Messages.Inserted += counts.Inserted
 	r.report.Messages.AlreadyKnown += counts.AlreadyKnown
 	r.report.Messages.Errors += counts.Errors
@@ -443,6 +453,14 @@ func (r *historyRun) readPage(ctx context.Context, src historySource, suite, bef
 
 // pageOf reads one page of one source, chat or mails.
 func (r *historyRun) pageOf(ctx context.Context, src historySource, suite, before string) (historyAnswer, error) {
+	if src.kind == "window" {
+		page, err := r.abilities.Window.PageHistoryWindow(ctx, src.folder, r.start, r.cfg.UntilISO, suite)
+		if err != nil {
+			return historyAnswer{}, err
+		}
+		return historyAnswer{Messages: page.Messages, Channels: page.Channels, Next: page.Next,
+			Oldest: page.Oldest, Done: page.Done || page.Next == ""}, nil
+	}
 	if src.kind == "chat" {
 		page, err := r.abilities.Chats.PageHistoryChat(ctx, src.channelRef, suite, before)
 		if err != nil {
@@ -553,4 +571,14 @@ func failureName(err error) string {
 // elapsedOf renders the elapsed seconds of a run, one decimal at most.
 func elapsedOf(sec float64) float64 {
 	return float64(int64(sec*10)) / 10
+}
+
+// gapResumeCursor is the cursor a gap fill resumes from: a cut fill keeps its position; a fill whose window was read to
+// the end, or that met an unreadable source, starts again (a re-read is idempotent: the messages are known, and the
+// planner runs once, when the fill ends).
+func gapResumeCursor(cursor *core.HistoryCursor) *core.HistoryCursor {
+	if cursor != nil && (cursor.State == "fait" || cursor.State == "illisible") {
+		return nil
+	}
+	return cursor
 }

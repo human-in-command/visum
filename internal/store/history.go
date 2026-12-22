@@ -134,6 +134,9 @@ type HistoryPageWrite struct {
 	WriteJournal       []core.WriteLogEntry
 	Location           *time.Location
 	Translator         *core.Translator
+	// Gap (#824): the messages are stored open, as a collection pass stores them, and the page answers the wake-up
+	// candidates of those it inserted; a backfill page stores them closed and answers none.
+	Gap bool
 }
 
 // HistoryPageCounts is what the write of one page answered.
@@ -144,6 +147,7 @@ type HistoryPageCounts struct {
 	Errors         int
 	Recipients     int
 	PersonsCreated int
+	Wakeups        []core.WakeupMessage // the wake-up candidates of a gap page (HistoryPageWrite.Gap)
 }
 
 // WriteHistoryPage writes one page in ONE transaction (`_ecrire_page`): the channels, the messages stored as
@@ -151,12 +155,16 @@ type HistoryPageCounts struct {
 // the page, so at the message: the insertion is idempotent. A dry run writes nothing at all.
 func (d *DB) WriteHistoryPage(ctx context.Context, in HistoryPageWrite) (HistoryPageCounts, error) {
 	var result IngestResult
+	seedReason := core.HistoryCloseReason
+	if in.Gap {
+		seedReason = ""
+	}
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		collection := core.Collection{Channels: in.Channels, Messages: in.Messages}
 		var ierr error
 		result, ierr = d.ingestCollectionOnConn(ctx, c, collection, IngestOptions{
 			System: in.System, AccountID: in.AccountID, SpaceID: in.SpaceID, Now: in.Now,
-			SeedReason: core.HistoryCloseReason, OwnerAddresses: in.OwnerAddresses, OwnerPhones: in.OwnerPhones,
+			SeedReason: seedReason, OwnerAddresses: in.OwnerAddresses, OwnerPhones: in.OwnerPhones,
 			DefaultCountryCode: in.DefaultCountryCode, DefaultMark: in.DefaultMark,
 			WriteJournal: in.WriteJournal, Location: in.Location, Translator: in.Translator, DryRun: in.DryRun,
 		})
@@ -180,13 +188,14 @@ func (d *DB) WriteHistoryPage(ctx context.Context, in HistoryPageWrite) (History
 		}
 		return nil
 	})
-	if errors.Is(err, errIngestDryRun) {
-		return historyPageCountsOf(result), nil
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, errIngestDryRun) {
 		return HistoryPageCounts{}, err
 	}
-	return historyPageCountsOf(result), nil
+	counts := historyPageCountsOf(result)
+	if in.Gap {
+		counts.Wakeups = result.Messages
+	}
+	return counts, nil
 }
 
 // historyPageCountsOf maps the ingest answer to the counts of a page.

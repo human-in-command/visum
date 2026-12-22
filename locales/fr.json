@@ -794,6 +794,7 @@
   "msg.regles.health_gaps_more": "et {n} autres trous",
   "msg.regles.health_where_account": "compte {account}, connecteur {connector} : ",
   "msg.regles.health_where_connector": "connecteur {connector} : ",
+  "msg.gap_fill.detail": "messages en retard d'un trou de {channel}, du {from} au {to} (heure locale)",
   "msg.regles.notes_marked_or_sent_by_app": "ce message porte la marque de l'assistant ou a été envoyé par l'application : ce n'est pas le titulaire",
   "msg.regles.notes_no_such_message": "aucun message de ce numéro en base (ni id Graph, ni id de ligne)",
   "msg.regles.notes_not_from_owner": "ce message du chat de notes n'est pas du titulaire (c'est l'assistant)",
