@@ -44,8 +44,8 @@ var reachExempt = map[string][]string{
 		"message refetch-source-class", "message sender-backfill", "watch",
 	},
 	"administers the installation": {
-		"backup", "client-key create", "client-key list", "client-key revoke", "client-key role", "client-key scope", "connection", "health",
-		"setting list", "setting reset", "setting set", "wakeup test",
+		"backup", "client-key create", "client-key list", "client-key revoke", "client-key role", "client-key scope",
+		"client-key subscribe", "client-key unsubscribe", "client-key wake", "connection", "health", "setting list", "setting reset", "setting set", "wakeup test",
 	},
 	"opens no data of the owner itself: the calls it carries pass the gate": {"demo", "help", "mcp", "serve"},
 }
