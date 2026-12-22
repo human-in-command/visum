@@ -222,7 +222,7 @@ func ownerThreadText(native nativeRead) (string, error) {
 		return "None", nil
 	}
 	return core.RequiredSetting(native.conf.Opt("bridge", "owner_channel"), "bridge", "owner_channel",
-		platform.DefaultConfigPath(), native.rt.tr)
+		platform.ConfigPath(), native.rt.tr)
 }
 
 // answerDecision writes the answer of a decided proposal: the answer row, the proposal, the verdict, and what the
