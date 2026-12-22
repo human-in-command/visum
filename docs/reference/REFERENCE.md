@@ -497,7 +497,7 @@ cmd/visum/                     Entry point: argv, command handlers, JSON envelop
 internal/core/                 Pure functional core (no I/O, no network, no SQL, no clock):
                                  guardrails (guard_*.go), pre-flight (preflight_*.go), triage, follow-up rules,
                                  memory, style and tone, search tokenizer and pooling, connector ports
-internal/store/                SQLite: schema.go and migrations*.go (numbered, immutable), the only write path
+internal/store/                SQLite: schema.go, migrations*.go (released steps, immutable), migration_*.go (one file per new migration, registered in migration_registry.go), the only write path
 internal/connectors/           registry.go (known connectors), transport and client, and the adapters
   m365/ gmail/ imap/ demo/       mail, chat and calendar providers (demo calls nothing)
   smsgateway/ whatsapp/ gmessages/  phone messaging bridges
