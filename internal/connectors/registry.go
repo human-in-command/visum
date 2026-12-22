@@ -17,8 +17,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// DefaultConnector is the connector of a configuration that names none.
-const DefaultConnector = "m365"
+// DefaultConnector is the connector of a configuration that names none: the legacy reading (core.LegacyConnector).
+const DefaultConnector = core.LegacyConnector
 
 // Environment is everything an adapter may touch, injected when it is opened. An adapter that needs the hour, a secret
 // or the network takes it from here: it reads no environment variable, no file and no clock of its own.

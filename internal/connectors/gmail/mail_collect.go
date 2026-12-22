@@ -42,7 +42,7 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 	out.Cursors["v"] = json.RawMessage("1")
 
 	switch request.Scope {
-	case core.CollectNotes, core.CollectTeams:
+	case core.CollectNotes, core.CollectChats:
 		return out, nil
 	case core.CollectAll, core.CollectWithoutTeams:
 	}

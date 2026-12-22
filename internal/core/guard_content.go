@@ -23,7 +23,7 @@ const (
 
 // The rendering targets.
 const (
-	ContentTargetChat  = "teams"
+	ContentTargetChat  = "chat"
 	ContentTargetMail  = "mail_html"
 	ContentTargetPlain = "plain_text"
 

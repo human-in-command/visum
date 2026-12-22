@@ -284,7 +284,7 @@ func TestA429MidRootRemainderSavesProgressAndResumes(t *testing.T) {
 	askedBefore := len(provider.addresses())
 	provider.answers[page7] = list(post("m-50", "2026-12-07T01:00:50Z"))
 	resumed, err := openTeams(t, provider).Collect(context.Background(), core.CollectRequest{
-		Scope: core.CollectTeams, Now: "2026-12-07T12:00:30Z", Cursors: paused.Cursors,
+		Scope: core.CollectChats, Now: "2026-12-07T12:00:30Z", Cursors: paused.Cursors,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -331,7 +331,7 @@ func TestA429MidReplyRemainderSavesProgressAndResumes(t *testing.T) {
 	askedBefore := len(provider.addresses())
 	provider.answers[rPage7] = list(post("r-50", "2026-12-07T01:00:50Z", `"replyToId":"root-1"`))
 	resumed, err := openTeams(t, provider).Collect(context.Background(), core.CollectRequest{
-		Scope: core.CollectTeams, Now: "2026-12-07T12:00:30Z", Cursors: paused.Cursors,
+		Scope: core.CollectChats, Now: "2026-12-07T12:00:30Z", Cursors: paused.Cursors,
 	})
 	if err != nil {
 		t.Fatal(err)

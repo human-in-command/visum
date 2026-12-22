@@ -23,6 +23,11 @@ func TestCollectDeclUsesTheEnglishPublicOptions(t *testing.T) {
 			t.Errorf("option %s: dest %q, want %q", flag, flags[flag], dest)
 		}
 	}
+	for _, opt := range collectDecl().decl.options {
+		if opt.flag == "--teams" && opt.alias != "--chats" {
+			t.Errorf("--teams has alias %q, want --chats", opt.alias)
+		}
+	}
 	if len(flags) != len(want) {
 		t.Errorf("declared %d options, want %d: %v", len(flags), len(want), flags)
 	}

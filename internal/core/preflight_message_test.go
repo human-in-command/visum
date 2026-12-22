@@ -76,7 +76,8 @@ func TestCheckMessageContent(t *testing.T) {
 func TestRenderMessage(t *testing.T) {
 	tr := testTranslator(t)
 	html := RenderMessage("Hello *there*", MessageDelivery{Mark: "ninja"}, tr)
-	if len(html.Refusals) != 0 || html.Fields[0].Key != "html_teams" || html.Fields[2].Key != "limite_html_octets" {
+	if len(html.Refusals) != 0 || html.Fields[0].Key != "html" || html.Fields[1].Key != "html_teams" ||
+		html.Fields[3].Key != "limite_html_octets" {
 		t.Fatalf("html rendering = %+v", html)
 	}
 	plain := RenderMessage("Hello", MessageDelivery{Mark: MarkMarquee, Plain: true, Limit: 10}, tr)
