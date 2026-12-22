@@ -29,6 +29,11 @@ const (
 	sendJournalOwnerOnly       = "titulaire-seul"
 	sendJournalNoApproval      = "-"
 	sendUncertainDetailRunes   = 200
+
+	// m365Connector is the stored connector name of Microsoft 365: its journal keeps the historical
+	// teams-* kinds exactly, every other connector writes <connector>-chat / <connector>-groupe /
+	// <connector>-reaction.
+	m365Connector = "m365"
 )
 
 // ReservedSend is the reservation a send found in its way: its id ("?" when only the unique index told), whether it
@@ -71,17 +76,28 @@ func PreflightUsedAtReservation(preflightID int64, tr *Translator) error {
 func PreflightReference(id int64) string { return "PF-" + strconv.FormatInt(id, 10) }
 
 // SendJournalKind is the kind of the journal line of a send (`type_journal`).
-func SendJournalKind(target string, groupWithoutGuard bool) string {
-	switch {
-	case target == TargetMail:
+// Microsoft 365 keeps its historical teams-* kinds exactly: teams-chat, teams-groupe,
+// teams-canal-auto. Any other connector writes <connector>-chat or <connector>-groupe,
+// <connector> being the stored connector name of the channel's account. Mail stays mail
+// for every connector; a failure whose outcome is unknown adds SendJournalUncertainSuffix.
+func SendJournalKind(connector, target string, groupWithoutGuard bool) string {
+	if target == TargetMail {
 		return SendJournalMail
-	case groupWithoutGuard:
-		return SendJournalGroup
-	case target == TargetGroup:
-		return SendJournalGuardedChannel
-	default:
-		return SendJournalChat
 	}
+	if connector == m365Connector {
+		switch {
+		case groupWithoutGuard:
+			return SendJournalGroup
+		case target == TargetGroup:
+			return SendJournalGuardedChannel
+		default:
+			return SendJournalChat
+		}
+	}
+	if groupWithoutGuard || target == TargetGroup {
+		return connector + "-groupe"
+	}
+	return connector + "-chat"
 }
 
 // SendJournalTarget is whom the journal line names (`cible_journal`): a mail goes to the owner alone, a chat is named

@@ -19,11 +19,8 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// The journal kinds of a line in the notes chat.
-const (
-	notesJournalKind          = "teams-chat"
-	notesJournalUncertainKind = "teams-chat-incertain"
-)
+// The journal kind of a line in the notes chat is computed by the core from the connector of the
+// channel's account: Microsoft 365 keeps teams-chat, any other connector writes <connector>-chat.
 
 // notesWriter is the native self-notes channel. warn receives the warnings of the write journal. clock is the current
 // instant, read at each line (`ctx.maintenant()`): a long collection writes several; nil reads the system clock.
@@ -84,8 +81,9 @@ func (n notesWriter) SendNotes(ctx context.Context, text, nature string) (core.N
 	if err != nil || reason != "" {
 		return core.NotesResult{Reason: reason}, err
 	}
+	kind := core.SendJournalKind(channel.System, core.TargetChat, false)
 	return n.write(ctx, notesLine{channel: channel, ref: ref, mode: mode, nature: nature,
-		text: core.NotificationTextWithHeld(text, held, tr)})
+		text: core.NotificationTextWithHeld(text, held, tr), kind: kind})
 }
 
 // gate is the decision of the notes chat (`decider`): why the line is held, "" when it may go, and the wake-ups
@@ -119,6 +117,7 @@ type notesLine struct {
 	mode    string
 	nature  string
 	text    string
+	kind    string // the journal kind of the connector the line goes through
 }
 
 // write reserves the line, writes it through the active connector, then settles the reservation by the outcome.
@@ -161,9 +160,10 @@ func (n notesWriter) write(ctx context.Context, line notesLine) (core.NotesResul
 	target := cmp.Or(line.channel.Title, line.ref)
 	approval := "notification " + line.nature + " (code) ; " + core.PreflightReference(reserved.PreflightID)
 	if err != nil {
-		return n.failed(ctx, reserved, err, notesTrace{at: now, target: target, approval: approval, marked: marked})
+		return n.failed(ctx, reserved, err, notesTrace{at: now, target: target, approval: approval, marked: marked,
+			kind: line.kind})
 	}
-	n.journal(now, notesJournalKind, target, approval, marked)
+	n.journal(now, line.kind, target, approval, marked)
 	if err := n.native.db.RecordNotes(ctx, reserved.SendID, line.channel.System, receipt.MessageRef,
 		receipt.Status); err != nil {
 		return core.NotesResult{}, err
@@ -173,7 +173,7 @@ func (n notesWriter) write(ctx context.Context, line notesLine) (core.NotesResul
 
 // notesTrace is what the write journal says of a line: its instant, its conversation, its origin and its text.
 type notesTrace struct {
-	at, target, approval, marked string
+	at, target, approval, marked, kind string
 }
 
 // failed settles a line that did not go through: released and cancelled when nothing left, kept with an uncertain
@@ -189,7 +189,7 @@ func (n notesWriter) failed(ctx context.Context, reserved store.NotesReserved, c
 		return core.NotesResult{Reason: tr.T("msg.notification.not_sent", core.StringParam("erreur", cause.Error()))},
 			nil
 	}
-	n.journal(trace.at, notesJournalUncertainKind, trace.target, trace.approval, trace.marked)
+	n.journal(trace.at, trace.kind+core.SendJournalUncertainSuffix, trace.target, trace.approval, trace.marked)
 	return core.NotesResult{SendID: reserved.SendID, Reason: tr.T("msg.notification.uncertain",
 		core.IntParam("envoi", reserved.SendID), core.StringParam("erreur", cause.Error()))}, nil
 }

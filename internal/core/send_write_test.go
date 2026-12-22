@@ -77,16 +77,24 @@ func TestReservationRefusalsExitAsGuardrails(t *testing.T) {
 
 func TestSendJournalKindAndTarget(t *testing.T) {
 	for _, c := range []struct {
-		target string
-		group  bool
-		want   string
+		name      string
+		connector string
+		target    string
+		group     bool
+		want      string
 	}{
-		{TargetMail, false, SendJournalMail}, {TargetMail, true, SendJournalMail},
-		{TargetGroup, true, SendJournalGroup}, {TargetGroup, false, SendJournalGuardedChannel},
-		{TargetChat, false, SendJournalChat},
+		{"m365 mail", "m365", TargetMail, false, SendJournalMail},
+		{"m365 mail guarded", "m365", TargetMail, true, SendJournalMail},
+		{"m365 group free", "m365", TargetGroup, true, SendJournalGroup},
+		{"m365 guarded channel", "m365", TargetGroup, false, SendJournalGuardedChannel},
+		{"m365 chat", "m365", TargetChat, false, SendJournalChat},
+		{"whatsapp group free", "whatsapp", TargetGroup, true, "whatsapp-groupe"},
+		{"whatsapp guarded channel", "whatsapp", TargetGroup, false, "whatsapp-groupe"},
+		{"whatsapp chat", "whatsapp", TargetChat, false, "whatsapp-chat"},
+		{"sms_gateway chat", "sms_gateway", TargetChat, false, "sms_gateway-chat"},
 	} {
-		if got := SendJournalKind(c.target, c.group); got != c.want {
-			t.Errorf("SendJournalKind(%q, %v) = %q, want %q", c.target, c.group, got, c.want)
+		if got := SendJournalKind(c.connector, c.target, c.group); got != c.want {
+			t.Errorf("%s: SendJournalKind(%q, %q, %v) = %q, want %q", c.name, c.connector, c.target, c.group, got, c.want)
 		}
 	}
 	if got := SendJournalTarget(TargetMail, "Daniel"); got != "titulaire-seul" { //nolint:misspell // journal value shared with Python

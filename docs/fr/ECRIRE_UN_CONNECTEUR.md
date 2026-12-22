@@ -90,7 +90,7 @@ Un connecteur qui envoie implémente `ConnectorWrite` (`SendChat`, `SendOwnerMai
 2. Refuser ce que le connecteur ne fait pas (un mail, une image en ligne, une pièce jointe) avant toute requête, par un message traduit.
 3. **Ne jamais rejouer une écriture.** Quand la requête a pu partir et que la réponse est inconnue (délai dépassé, connexion coupée, `5xx`), rendre une `ConnectorError` de code `core.CodeWriteUncertain` (les aides de `internal/connectors/failure.go` classent l'échec pour vous). Visum verrouille alors la réservation d'envoi. Ne jamais l'utiliser quand l'échec est certain avant l'envoi (un `4xx`).
 4. Fermer l'envoi direct tant que le titulaire n'a pas ouvert, et rendre `DraftOnly` en conséquence (`ConnectorSendMode`).
-5. Tout envoi passe aussi par le journal des écritures (`ecritures.log`), écrit par le cœur, pas par l'adaptateur. **Limite connue (#724)** : le journal type un envoi de chat de n'importe quel connecteur avec le vocabulaire Teams (`teams-chat`) ; cela ne change pas ce qui est envoyé, seulement la lecture de la ligne.
+5. Tout envoi passe aussi par le journal des écritures (`ecritures.log`), écrit par le cœur, pas par l'adaptateur. Le journal nomme le connecteur de l'envoi : Microsoft 365 garde ses kinds exactement (`teams-chat`, `teams-groupe`, `teams-canal-auto`, `teams-reaction`, `mail`, et le suffixe `-incertain`) ; tout autre connecteur écrit `<connector>-chat`, `<connector>-groupe`, `<connector>-reaction` (même suffixe `-incertain`), `<connector>` étant le nom stocké du connecteur du compte du canal (`whatsapp`, `gmessages`, `sms_gateway`, …). Le mail reste `mail` pour tout connecteur.
 
 ## 6. La liste de contrôle d'enregistrement
 

@@ -133,7 +133,7 @@ func (r *reactRun) writeReactFailed(ctx context.Context, facts reactFacts, d *re
 		}
 		return r.fail(cause)
 	}
-	r.journal(core.ReactJournalUncertainKind, r.channelLabel(), d.approval, facts.reaction)
+	r.journal(core.ReactJournalUncertainKind(r.activeSystem), r.channelLabel(), d.approval, facts.reaction)
 	return r.fail(core.UncertainReactionFailure(d.sendID, cause, r.native.rt.tr))
 }
 
@@ -141,7 +141,7 @@ func (r *reactRun) writeReactFailed(ctx context.Context, facts reactFacts, d *re
 // be written is a warning, the database records the reaction.
 func (r *reactRun) completeReact(ctx context.Context, facts reactFacts, d *reactDelivery, receipt core.WriteReceipt,
 	moved []core.ShownMessage, voieAuto bool) int {
-	journal := r.journal(core.ReactJournalKind, r.channelLabel(), d.approval, facts.reaction)
+	journal := r.journal(core.ReactJournalKind(r.activeSystem), r.channelLabel(), d.approval, facts.reaction)
 	givenID := int64(0)
 	if r.approvalID != nil {
 		givenID = *r.approvalID

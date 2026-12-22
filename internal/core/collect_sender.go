@@ -26,7 +26,9 @@ const (
 )
 
 var (
-	writeJournalTypes = []string{"teams", "teams-chat", "teams-canal-auto"}
+	// writeJournalTypes are the write-log types ParseWriteJournal keeps: only Microsoft 365 write types,
+	// so a send of another connector (whatsapp-chat, gmessages-groupe, …) can never be taken for a Teams write.
+	writeJournalTypes = []string{"teams-chat", "teams-groupe", "teams-canal-auto", "teams-reaction"}
 )
 
 // WriteLogEntry is one Teams write line parsed from `ecritures.log`.

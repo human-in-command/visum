@@ -10,11 +10,30 @@ package core
 import "unicode/utf8"
 
 // The kinds of a line of the write journal of a reaction (`_journaliser` calls in `cmd_reagir`): the reaction that
-// went out, and the one whose outcome is unknown.
+// went out, and the one whose outcome is unknown. Microsoft 365 keeps the historical teams-reaction kind; any other
+// connector writes <connector>-reaction.
 const (
-	ReactJournalKind          = "teams-reaction"
-	ReactJournalUncertainKind = "teams-reaction-incertain"
+	reactJournalKind          = "teams-reaction"
+	reactJournalUncertainKind = "teams-reaction-incertain"
 )
+
+// ReactJournalKind is the journal kind of a reaction that went out: Microsoft 365 keeps teams-reaction,
+// any other connector writes <connector>-reaction.
+func ReactJournalKind(connector string) string {
+	if connector == m365Connector {
+		return reactJournalKind
+	}
+	return connector + "-reaction"
+}
+
+// ReactJournalUncertainKind is the uncertain journal kind of a reaction: Microsoft 365 keeps
+// teams-reaction-incertain, any other connector writes <connector>-reaction-incertain.
+func ReactJournalUncertainKind(connector string) string {
+	if connector == m365Connector {
+		return reactJournalUncertainKind
+	}
+	return connector + "-reaction-incertain"
+}
 
 // ReactHTTPFailure is the failure of a reaction the external system answered with a status of 300 or more, nil below:
 // a 5xx may have left (uncertain), anything else is a refusal of the system (certain).

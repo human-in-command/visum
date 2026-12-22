@@ -80,6 +80,25 @@ func TestParseWriteJournalAndDecideMessageSender(t *testing.T) {
 	}
 }
 
+// TestParseWriteJournalIgnoresNonTeamsKinds is the #724 guard: a WhatsApp send line
+// (whatsapp-chat) is not a Microsoft 365 write type, so it can never be taken for a Teams write
+// and never attributes a sender through the write journal.
+func TestParseWriteJournalIgnoresNonTeamsKinds(t *testing.T) {
+	journal := "" +
+		"2026-10-16 09:58:00Z\twhatsapp-chat\tProjet Alpha\n" +
+		"2026-10-16T09:59:00Z\tgmessages-groupe\tProjet Alpha\n" +
+		"2026-10-16T09:59:00Z\tsms_gateway-reaction\tProjet Alpha\n"
+	if got := ParseWriteJournal(journal); len(got) != 0 {
+		t.Fatalf("ParseWriteJournal: got %d entries, want 0: %+v", len(got), got)
+	}
+	sent := map[string]bool{"m-sent": true}
+	entries := ParseWriteJournal("")
+	msg := SourceMessage{Ref: "m-log", FromOwner: true, Body: "update", ReceivedAt: "2026-10-16T10:00:30Z"}
+	if got := DecideMessageSender(msg, sent, "", entries, "Projet Alpha"); got != SenderOwner {
+		t.Errorf("a whatsapp write is not a Teams write: got %q, want %q", got, SenderOwner)
+	}
+}
+
 func TestHasAgentMarkCustomAndNotesAuthor(t *testing.T) {
 	if !HasAgentMark("\u00a0🤖\u00a0Assistant\nHello", "") {
 		t.Error("default mark must match with leading and inner U+00A0")

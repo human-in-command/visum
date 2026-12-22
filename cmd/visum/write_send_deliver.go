@@ -49,7 +49,7 @@ func (r *sendRun) deliver(ctx context.Context, c *sendCheck) int {
 	if err != nil {
 		return r.fail(err)
 	}
-	d := &sendDelivery{kind: core.SendJournalKind(c.target, c.groupFree)}
+	d := &sendDelivery{kind: core.SendJournalKind(r.source.Provider, c.target, c.groupFree)}
 	if d.approvalID, d.approval, err = r.approvalTrace(ctx, c); err != nil {
 		return r.failUsage(err.Error())
 	}
