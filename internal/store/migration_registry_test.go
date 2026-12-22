@@ -70,6 +70,33 @@ func TestSortedChainOrdersByVersionWithoutTouchingItsInput(t *testing.T) {
 	}
 }
 
+// TestRegisterMigrationExtendsTheChainInOrder registers two steps past LatestVersion, the later one first, as two files
+// of the registry would be read in any order, then checks the chain and LatestVersion. The chain and LatestVersion
+// are restored afterwards: the other tests read the shipped chain. Not parallel, for that reason.
+func TestRegisterMigrationExtendsTheChainInOrder(t *testing.T) {
+	savedChain, savedLatest := chain, LatestVersion
+	t.Cleanup(func() { chain, LatestVersion = savedChain, savedLatest })
+
+	next := LatestVersion + 1
+	registerMigration(next+1, execScript(""))
+	registerMigration(next, execScript(""))
+
+	if LatestVersion != next+1 {
+		t.Errorf("LatestVersion after two registrations: got %d, want %d", LatestVersion, next+1)
+	}
+	n := len(chain)
+	if chain[n-2].version != next || chain[n-1].version != next+1 {
+		t.Errorf("the last two steps are %d and %d, want %d and %d",
+			chain[n-2].version, chain[n-1].version, next, next+1)
+	}
+	if err := checkChain(chain); err != nil {
+		t.Errorf("the chain with two registered steps is refused: %v", err)
+	}
+	if err := checkChain(append(append([]migrationStep(nil), chain...), noopStep(next+3))); err == nil {
+		t.Error("a registered step after a gap is accepted")
+	}
+}
+
 func TestLatestVersionIsTheLastStepOfTheChain(t *testing.T) {
 	if got := latestVersion(chain); got != LatestVersion {
 		t.Errorf("latestVersion(chain) %d, LatestVersion %d", got, LatestVersion)

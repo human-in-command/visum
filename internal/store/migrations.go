@@ -1,6 +1,7 @@
 // The numbered migrations above BaseSQL, in the order of assistant/noyau/schema.py, and the ones that only change the
 // shape of the schema. Each one is idempotent and runs inside the transaction Migrate opens for it. A released
-// migration is never edited: a change of schema is migration LatestVersion + 1, added in both implementations.
+// migration is never edited: a change of schema is migration LatestVersion + 1, in its own migration_NN_<what>.go
+// file that registers itself (migration_registry.go), added in both implementations.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store

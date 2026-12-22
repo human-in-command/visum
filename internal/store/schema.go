@@ -1,6 +1,7 @@
 // The schema of Visum is one chain of numbered migrations, the same for every installation and shared with the Python
 // implementation (assistant/noyau/schema.py), which opens the same database during the migration to Go (ADR 0002).
-// This file holds the numbers of the chain and how a database is recognised before any migration touches it: a new
+// This file holds the base of the chain (BaseVersion, BaseSQL) and how a database is recognised before any migration
+// touches it (the steps themselves live in migrations.go and migration_registry.go): a new
 // one, one Visum 0.3.2 created, one already on the chain, or one the chain does not know, which is refused intact.
 
 package store
