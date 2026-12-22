@@ -16,7 +16,12 @@ Where things live: the configuration is `/etc/visum/assistant.ini`
 (`ASSISTANT_CONF`), the database `/var/lib/visum/assistant.db`
 (`ASSISTANT_DB`), and the downloaded attachments `/var/lib/visum/pieces`
 (`ASSISTANT_PIECES`) — the service sets these three environment variables,
-Visum itself has no built-in `/etc` or `/var/lib` paths.
+Visum itself has no built-in `/etc` or `/var/lib` paths. The write journal (`ecritures.log`)
+follows the database in use: when `ASSISTANT_ECRITURES_LOG` is set it wins;
+otherwise, when the database used is the default one of the system, the
+historical default journal is kept; otherwise it sits beside the database
+(in its folder). With this deployment the database is
+`/var/lib/visum/assistant.db`, so the journal is `/var/lib/visum/ecritures.log`.
 
 Clients (agent users, members of the `visum-clients` group) set
 `VISUM_SOCKET=/run/visum/visum.sock`.

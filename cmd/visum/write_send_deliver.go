@@ -12,11 +12,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
 	"github.com/human-in-command/visum/internal/core"
-	"github.com/human-in-command/visum/internal/platform"
 	"github.com/human-in-command/visum/internal/store"
 )
 
@@ -206,7 +204,7 @@ func (r *sendRun) journal(kind, target, approval, text string) string {
 // appendWriteJournal appends one line, dated at, to the write journal (`_journaliser`): its path, and the warning of a
 // journal that cannot be written ("" when it was).
 func appendWriteJournal(native nativeRead, at, kind, target, approval, text string) (string, string) {
-	path := writesLogPath()
+	path := journalPathFor(native)
 	line, err := core.SendJournalLine(at, kind, target, approval, text)
 	if err == nil {
 		err = appendJournalLine(path, line)
@@ -229,14 +227,6 @@ func appendJournalLine(path, line string) (err error) {
 	defer func() { err = errors.Join(err, f.Close()) }()
 	_, err = f.WriteString(line)
 	return err
-}
-
-// writesLogPath is the write journal (`_chemin_journal`): ASSISTANT_ECRITURES_LOG, or the one of the state folder.
-func writesLogPath() string {
-	if path := os.Getenv("ASSISTANT_ECRITURES_LOG"); path != "" {
-		return path
-	}
-	return core.WritesLogPath(core.GoSystem(runtime.GOOS), environMap(), platform.HomeDir())
 }
 
 // channelName is how the answer and the journal name the conversation: its title, or else its reference.

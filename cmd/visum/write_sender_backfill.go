@@ -26,7 +26,7 @@ func senderBackfillVerb(native nativeRead, v *leafValues, internal string, wantJ
 	stdout, stderr io.Writer) int {
 	result, err := native.db.MessageSenderBackfill(context.Background(), store.SenderBackfillInput{
 		DryRun: v.flag("a_sec"), //nolint:misspell // internal dest name
-		By:     v.globals.actor, Writes: readWriteJournal(),
+		By:     v.globals.actor, Writes: readWriteJournal(native),
 		Loc: native.rt.loc, Tr: native.rt.tr,
 	})
 	if err != nil {

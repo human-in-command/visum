@@ -6,12 +6,10 @@ package main
 import (
 	"context"
 	"os"
-	"runtime"
 	"strconv"
 	"time"
 
 	"github.com/human-in-command/visum/internal/core"
-	"github.com/human-in-command/visum/internal/platform"
 	"github.com/human-in-command/visum/internal/store"
 )
 
@@ -204,7 +202,7 @@ func (r *collectRun) passConfig(target core.PlanTarget, indexes bool) store.Pass
 		ConversationPauseSec: confIntValue(conf, section, "conversation_secondes", 15), LoopMaxSeconds: r.plan.LimitSec,
 		SpacesBySlug: c.bySlug, Schedules: schedules, Location: c.native.rt.loc,
 		DefaultCountryCode: conf.Opt("general", "default_country_code"), DefaultMark: conf.Opt("general", "marque_defaut"),
-		WriteJournal: readWriteJournal(), Translator: c.native.rt.tr, Notifier: r.notifier,
+		WriteJournal: readWriteJournal(c.native), Translator: c.native.rt.tr, Notifier: r.notifier,
 		Now:       func() string { return core.ToUTCISO(time.Now()) },
 		OnWarning: func(w string) { c.warnings = append(c.warnings, w) },
 	}
@@ -223,12 +221,8 @@ func gmailCalendars(conf *core.INIFile) string {
 }
 
 // readWriteJournal reads `ecritures.log` read-only: nothing when it cannot be read (`lire_journal_ecritures`).
-func readWriteJournal() []core.WriteLogEntry {
-	path := os.Getenv("ASSISTANT_ECRITURES_LOG")
-	if path == "" {
-		path = core.WritesLogPath(core.GoSystem(runtime.GOOS), environMap(), platform.HomeDir())
-	}
-	data, err := os.ReadFile(path)
+func readWriteJournal(native nativeRead) []core.WriteLogEntry {
+	data, err := os.ReadFile(journalPathFor(native))
 	if err != nil {
 		return []core.WriteLogEntry{}
 	}

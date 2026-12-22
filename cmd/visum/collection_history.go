@@ -281,7 +281,7 @@ func historyConfigOf(native nativeRead, v *leafValues, ctx context.Context, o hi
 		OwnerAddresses: owner.Addresses, OwnerPhones: owner.Phones,
 		DefaultCountryCode: native.conf.Opt("general", "default_country_code"),
 		DefaultMark:        native.conf.Opt("general", "marque_defaut"), //nolint:misspell // stored setting name shared with Python
-		WriteJournal:       readWriteJournal(), Location: native.rt.loc, Translator: native.rt.tr,
+		WriteJournal:       readWriteJournal(native), Location: native.rt.loc, Translator: native.rt.tr,
 	}
 	if cfg.Progress {
 		cfg.OnProgress = func(running store.HistoryReport) {

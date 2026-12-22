@@ -128,3 +128,103 @@ func TestParseICACLS(t *testing.T) {
 		t.Errorf("an AzureAD principal: %v", got)
 	}
 }
+
+func TestResolveJournalPath(t *testing.T) {
+	home := "/home/u"
+	// The default DB path keeps the historical default journal (env override not set).
+	def := DatabasePath(SystemLinux, nil, home)
+	if def != "/home/u/.local/state/assistant/assistant.db" {
+		t.Errorf("default db: %q", def)
+	}
+	if got := ResolveJournalPath(SystemLinux, nil, home, def); got != WritesLogPath(SystemLinux, nil, home) {
+		t.Errorf("default db journal: %q, want %q", got, WritesLogPath(SystemLinux, nil, home))
+	}
+	// A non-default DB puts the journal in the folder of the database.
+	if got := ResolveJournalPath(SystemLinux, nil, home, "/tmp/work/assistant.db"); got != "/tmp/work/ecritures.log" {
+		t.Errorf("non-default db journal: %q", got)
+	}
+	// A tilde path is expanded.
+	if got := ResolveJournalPath(SystemLinux, nil, home, "~/tmp/work/assistant.db"); got != "/home/u/tmp/work/ecritures.log" {
+		t.Errorf("tilde-expanded db journal: %q", got)
+	}
+	// A trailing separator is removed.
+	if got := ResolveJournalPath(SystemLinux, nil, home, "/tmp/work/assistant.db/"); got != "/tmp/work/ecritures.log" {
+		t.Errorf("trailing separator db journal: %q", got)
+	}
+	// The env override wins over everything else.
+	env := map[string]string{"ASSISTANT_ECRITURES_LOG": "/tmp/custom/ecritures.log"}
+	if got := ResolveJournalPath(SystemLinux, env, home, def); got != "/tmp/custom/ecritures.log" {
+		t.Errorf("env override journal: %q", got)
+	}
+
+	// macOS follows the same rules with its home layout.
+	macDef := DatabasePath(SystemMacOS, nil, "/home/u")
+	if got := ResolveJournalPath(SystemMacOS, nil, "/home/u", macDef); got != "/home/u/.local/state/m365/ecritures.log" {
+		t.Errorf("macos default journal: %q", got)
+	}
+	if got := ResolveJournalPath(SystemMacOS, nil, "/home/u", "/Volumes/Data/assistant.db"); got != "/Volumes/Data/ecritures.log" {
+		t.Errorf("macos non-default journal: %q", got)
+	}
+
+	// Windows keeps the m365 journal beside its default DB, else in the folder of the DB.
+	wenv := map[string]string{
+		"APPDATA":      `C:\Users\dana\AppData\Roaming`,
+		"LOCALAPPDATA": `C:\Users\dana\AppData\Local`,
+		"USERPROFILE":  `C:\Users\dana`,
+	}
+	wdef := DatabasePath(SystemWindows, wenv, "")
+	if got := ResolveJournalPath(SystemWindows, wenv, "", wdef); got != `C:\Users\dana\AppData\Local\m365\ecritures.log` {
+		t.Errorf("windows default journal: %q", got)
+	}
+	// The comparison of Windows paths is case-insensitive and tolerant of "/" as a separator.
+	if !samePath(SystemWindows, `c:\users\dana\appdata\local\assistant\assistant.db`, wdef, "") {
+		t.Error("windows case difference should compare equal")
+	}
+	if !samePath(SystemWindows, `C:/Users/dana/AppData/Local/assistant/assistant.db`, wdef, "") {
+		t.Error("windows slash form should compare equal")
+	}
+	if got := ResolveJournalPath(SystemWindows, wenv, "", `c:\users\dana\appdata\local\assistant\assistant.db`); got != `C:\Users\dana\AppData\Local\m365\ecritures.log` {
+		t.Errorf("windows case-insensitive default journal: %q", got)
+	}
+	if got := ResolveJournalPath(SystemWindows, wenv, "", `C:/Users/dana/AppData/Local/assistant/assistant.db`); got != `C:\Users\dana\AppData\Local\m365\ecritures.log` {
+		t.Errorf("windows slash default journal: %q", got)
+	}
+	if got := ResolveJournalPath(SystemWindows, wenv, "", `D:/tmp/assistant.db`); got != `D:\tmp\ecritures.log` {
+		t.Errorf("windows non-default journal: %q", got)
+	}
+	if got := ResolveJournalPath(SystemWindows, map[string]string{"ASSISTANT_ECRITURES_LOG": `D:\journ\ecritures.log`}, "", wdef); got != `D:\journ\ecritures.log` {
+		t.Errorf("windows env override journal: %q", got)
+	}
+}
+
+func TestCleanPathAndSamePath(t *testing.T) {
+	if got := cleanPath(SystemLinux, "~", "/home/u"); got != "/home/u" {
+		t.Errorf("tilde alone: %q", got)
+	}
+	if got := cleanPath(SystemLinux, "~/x", "/home/u"); got != "/home/u/x" {
+		t.Errorf("tilde slash: %q", got)
+	}
+	if got := cleanPath(SystemLinux, "/tmp/work/assistant.db/", ""); got != "/tmp/work/assistant.db" {
+		t.Errorf("trailing separator removed: %q", got)
+	}
+	wdef := `C:\Users\dana\AppData\Local\assistant\assistant.db`
+	lower := `c:\users\dana\appdata\local\assistant\assistant.db`
+	if !samePath(SystemWindows, lower, wdef, "") {
+		t.Error("windows case difference should compare equal")
+	}
+	if !samePath(SystemWindows, `C:/Users/dana/AppData/Local/assistant/assistant.db`, wdef, "") {
+		t.Error("windows slash form should compare equal")
+	}
+	if !samePath(SystemLinux, "~/.local/state/assistant/assistant.db", "/home/u/.local/state/assistant/assistant.db", "/home/u") {
+		t.Error("a tilde path must compare equal to its expansion")
+	}
+	if samePath(SystemLinux, "/tmp/a.db", "/tmp/b.db", "") {
+		t.Error("different linux paths must not compare equal")
+	}
+	if got := dirOf(SystemWindows, `D:\tmp\assistant.db`); got != `D:\tmp` {
+		t.Errorf("dirOf windows: %q", got)
+	}
+	if got := dirOf(SystemLinux, "/tmp/work/assistant.db"); got != "/tmp/work" {
+		t.Errorf("dirOf linux: %q", got)
+	}
+}

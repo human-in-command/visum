@@ -14,13 +14,14 @@
 | configuration (`assistant.ini`, sans secret) | `~/.config/assistant/` | `%APPDATA%\assistant\` |
 | anciens fichiers Microsoft 365 (`app.env`, `token.json`) : versés dans la base à la première commande, renommés `*.migre` | `~/.config/m365/` | `%APPDATA%\m365\` |
 | base `assistant.db` (jetons et réglages des connecteurs compris), verrous `*.lock`, `sauvegardes/`, `pieces/` | `~/.local/state/assistant/` | `%LOCALAPPDATA%\assistant\` |
-| journal des écritures `ecritures.log` | `~/.local/state/m365/` | `%LOCALAPPDATA%\m365\` |
+| journal des écritures `ecritures.log` | à côté de la base (dans son dossier), ou `~/.local/state/m365/` si la base est celle par défaut | à côté de la base (dans son dossier), ou `%LOCALAPPDATA%\m365\` si la base est celle par défaut |
 | journaux de la planification | journal systemd (Linux), `~/.local/state/assistant/journaux/` (macOS) | aucun (voir Limites) |
 | recherche sémantique (ONNX Runtime, modèles) | `~/.local/share/assistant/` | `.local\share\assistant\` du profil utilisateur |
 
 Les variables d'environnement gardent la priorité partout : `ASSISTANT_CONF` (fichier de configuration),
 `ASSISTANT_DB` (base), `ASSISTANT_ECRITURES_LOG`, `ASSISTANT_PIECES`. Puis `[base] chemin` de `assistant.ini`, puis
 le défaut du tableau.
+Le journal des écritures (`ecritures.log`) suit la base en cours d'utilisation : `ASSISTANT_ECRITURES_LOG` lorsqu'il est défini ; sinon il reste au chemin historique par défaut lorsque la base est celle par défaut, et sinon il se trouve dans le dossier de cette base.
 
 Sous Windows, dans `assistant.ini`, un `%` littéral s'écrit `%%`, et les variables
 (`%LOCALAPPDATA%`) ne sont **pas** développées. Écrire un chemin absolu, ou ne rien écrire (défaut).

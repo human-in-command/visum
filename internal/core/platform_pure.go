@@ -215,3 +215,66 @@ func ParseICACLS(text, path, user string) []string {
 	}
 	return problems
 }
+
+// cleanPath cleans a path for comparison: a leading `~` or `~/` is expanded with the given home
+// directory, trailing separators are removed, and under Windows `/` is treated as a separator
+// (the comparison normalizes both to `\\`).
+func cleanPath(system System, p, home string) string {
+	if p == "~" {
+		return home
+	}
+	if strings.HasPrefix(p, "~/") || strings.HasPrefix(p, "~\\") {
+		rest := p[1:]
+		if len(rest) > 0 && (rest[0] == '/' || rest[0] == '\\') {
+			rest = rest[1:]
+		}
+		p = home + "/" + rest
+	}
+	if system == SystemWindows {
+		for len(p) > 0 && (p[len(p)-1] == '/' || p[len(p)-1] == '\\') {
+			p = p[:len(p)-1]
+		}
+		return strings.ReplaceAll(p, "/", "\\")
+	}
+	for len(p) > 0 && p[len(p)-1] == '/' {
+		p = p[:len(p)-1]
+	}
+	return p
+}
+
+// samePath compares two paths for equality: cleaned first (`~` expanded with home), and under
+// Windows the comparison is case-insensitive.
+func samePath(system System, a, b, home string) bool {
+	x, y := cleanPath(system, a, home), cleanPath(system, b, home)
+	if system == SystemWindows {
+		return strings.EqualFold(x, y)
+	}
+	return x == y
+}
+
+// dirOf is the folder of a path: the part before the last separator (any kind).
+func dirOf(system System, p string) string {
+	last := strings.LastIndexAny(p, `/\\`)
+	if last < 0 {
+		return "."
+	}
+	return p[:last]
+}
+
+// ResolveJournalPath resolves the journal location for one call:
+//  1. If the environment variable ASSISTANT_ECRITURES_LOG is set (in env), that value wins.
+//  2. Otherwise, if the resolved database path is the system's default database path
+//     (DatabasePath of the system), keep the historical default journal (WritesLogPath).
+//  3. Otherwise, place the journal in the folder of that database:
+//     <dir_of_resolved_db>/ecritures.log.
+func ResolveJournalPath(system System, env map[string]string, home string, dbPath string) string {
+	if v := env["ASSISTANT_ECRITURES_LOG"]; v != "" {
+		return v
+	}
+	defaultDb := DatabasePath(system, env, home)
+	if samePath(system, dbPath, defaultDb, home) {
+		return WritesLogPath(system, env, home)
+	}
+	cleaned := cleanPath(system, dbPath, home)
+	return joinPath(system, dirOf(system, cleaned), "ecritures.log")
+}
