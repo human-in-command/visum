@@ -256,8 +256,8 @@ func TestTokenRenewal401AndFinalRefusal(t *testing.T) {
 	if _, err := acc.Owner(ctx); err != nil {
 		t.Fatalf("Owner after 401: %v", err)
 	}
-	if calls, _ := acc.Statistics().Get("appels"); calls.Int != 1 {
-		t.Errorf("expected 1 counted call after 401 retraction, got %+v", calls)
+	if calls, _ := acc.Statistics().Get("appels"); calls.Int != 2 {
+		t.Errorf("expected 2 counted calls (profile, sendAs) after 401 retraction, got %+v", calls)
 	}
 
 	// Final OAuth refusal marks token refused and hides secrets.

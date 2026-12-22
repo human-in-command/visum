@@ -240,7 +240,7 @@ func TestWriteCalendarGuardsAndNoRetry(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("reply without sendUpdates: %v", err)
 	}
-	q, _ := url.ParseQuery(google.asked[2].query)
+	q, _ := url.ParseQuery(google.asked[3].query)
 	if q.Get("sendUpdates") != "none" {
 		t.Errorf("expected sendUpdates=none, got %v", q)
 	}
