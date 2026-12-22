@@ -302,3 +302,17 @@ func NewsShortLine(tr *Translator, seen, installed string, titles []string, hasT
 	}
 	return tr.M("accueil.nouveautes.court_sans_compte", StringParam("courante", tagB), StringParam("precedente", tagA)), true
 }
+
+// WelcomedVersionToRecord is the version a full `welcome` stores as the last welcomed one: the
+// installed version, normalized, when it parses and differs from the stored one (a downgrade
+// too, so the next call shows nothing). False when there is nothing to write.
+func WelcomedVersionToRecord(installed, seen string) (string, bool) {
+	if _, ok := VersionKeyOf(installed); !ok {
+		return "", false
+	}
+	next := NormalizeVersion(installed)
+	if next == NormalizeVersion(seen) {
+		return "", false
+	}
+	return next, true
+}
