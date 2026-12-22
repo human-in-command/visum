@@ -93,7 +93,7 @@ All timestamps are displayed in local time (`[general] fuseau` in `assistant.ini
 | **Client keys & protected mode** | `client-key create --label NAME` (key shown once), `client-key list`, `client-key revoke ID`, global `--client-key KEY` / `VISUM_CLIENT_KEY`, setting `access_mode = open\|protected`: see [Protected mode](#protected-mode-access_mode---client-key) |
 | **Socket mode** | `serve --socket PATH` (server), `--socket PATH` / `VISUM_SOCKET` (client): see [Socket mode](#socket-mode-visum-serve) |
 | **MCP server** | `mcp [--db PATH] [--as WHO]` (JSON-RPC 2.0 over stdio): see [MCP server](#mcp-server-visum-mcp) |
-| **Authorization & ops** | `approval verify CHANNEL MSG`, `collection seed\|history\|state` (`state` reports `covered_since` per account), `collection backfill-accounts [--dry-run] [--apply]` (read-only by default), `collect [--teams] [--quiet]`, `connection [--state]`, `backup`, `delivery uncertain\|resolve`, `register show\|summary`, `candidates`, `report deliveries [--reading]` |
+| **Authorization & ops** | `approval verify CHANNEL MSG`, `collection seed\|history\|state` (`state` reports `covered_since` per account), `collection backfill-accounts [--dry-run] [--apply]` (read-only by default), `collect [--teams\|--chats] [--quiet]` (`--chats` is the same chats pass, an alias kept for the 1.x line), `connection [--state]`, `backup`, `delivery uncertain\|resolve`, `register show\|summary`, `candidates`, `report deliveries [--reading]` |
 
 ### Socket mode (`visum serve`)
 
