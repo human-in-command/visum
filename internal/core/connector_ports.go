@@ -193,6 +193,15 @@ type ConnectorHistoryMails interface {
 	PageHistoryMails(ctx context.Context, folder, suite, before, startISO string) (HistoryMailPage, error)
 }
 
+// ConnectorHistoryWindow reads one mail folder between two instants, to fill a gap of the ledger (#773). Chat
+// channels are read with ConnectorHistoryChats.
+type ConnectorHistoryWindow interface {
+	// PageHistoryWindow reads one page of the mails of folder (the channel of the gap) received within
+	// [fromISO, toISO], read-only. suite is the Next of the previous page, "" for the first one; Done says nothing
+	// of the window is left to read.
+	PageHistoryWindow(ctx context.Context, folder, fromISO, toISO, suite string) (HistoryMailPage, error)
+}
+
 // ConnectorHistoryBound is what the current collection already covered of one source,
 // read from its cursors alone. A connector without it leaves nothing to the collection: the backfill keeps
 // everything it reads.

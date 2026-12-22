@@ -98,11 +98,11 @@ func LocalSendRefusals(c LocalSendCheck, tr *Translator) []Refusal {
 		refusals = append(refusals, size...)
 	}
 	if !c.Routed {
-		refusals = append(refusals, Refusal{Code: CodeUnsupportedChannel, Rule: "connecteurs", //nolint:misspell // rule name shared with Python
+		refusals = append(refusals, Refusal{Code: CodeUnsupportedChannel, Rule: tr.T("rule_label.connectors"),
 			Reason: tr.T("msg.services_envoi.no_send_connector", StringParam("systeme", c.System))})
 	}
 	if SendTargetKind(c.ChannelType, false) == "" {
-		refusals = append(refusals, Refusal{Code: CodeUnsupportedChannel, Rule: "connecteurs", //nolint:misspell // rule name shared with Python
+		refusals = append(refusals, Refusal{Code: CodeUnsupportedChannel, Rule: tr.T("rule_label.connectors"),
 			Reason: tr.T("msg.services_envoi.channel_type_unsupported", StringParam("type", c.ChannelType))})
 	}
 	if c.Mark != MarkMarquee && strings.HasPrefix(strings.TrimLeftFunc(c.Text, searchSpace), DefaultMarkText) {
@@ -110,7 +110,7 @@ func LocalSendRefusals(c LocalSendCheck, tr *Translator) []Refusal {
 			Reason: tr.T("refus.preflight.marque_manuelle", StringParam("marque", DefaultMarkText))})
 	}
 	if c.Closed != "" {
-		refusals = append(refusals, Refusal{Code: CodeUnsupportedChannel, RuleFirst: true, Rule: "connecteur", Reason: c.Closed}) //nolint:misspell // rule name shared with Python
+		refusals = append(refusals, Refusal{Code: CodeUnsupportedChannel, RuleFirst: true, Rule: tr.T("rule_label.connector"), Reason: c.Closed})
 	}
 	return refusals
 }
@@ -157,7 +157,7 @@ func DecideMarkOverride(o MarkOverride, tr *Translator) MarkOverrideOutcome {
 		out.Refusals = append(out.Refusals, Refusal{Code: CodeForcedMark, RuleFirst: true, Rule: tr.T("regle.chat_notes"),
 			Reason: prefix + tr.T("msg.services_envoi.notes_mark_imposed_by_code")})
 	case slices.Contains(o.GuardTypes, "terme_interdit") || slices.Contains(o.GuardTypes, "membres_exacts"): //nolint:misspell // stored guard types shared with Python
-		out.Refusals = append(out.Refusals, Refusal{Code: CodeForcedMark, RuleFirst: true, Rule: "canal_garde", //nolint:misspell // rule name shared with Python
+		out.Refusals = append(out.Refusals, Refusal{Code: CodeForcedMark, RuleFirst: true, Rule: tr.T("rule_label.guarded_channel"),
 			Reason: prefix + tr.T("msg.services_envoi.guarded_mark_imposed_by_code")})
 	default:
 		out.NeedsApproval = true
@@ -199,7 +199,7 @@ func SendProposalRefusals(c SendProposalCheck, tr *Translator) []Refusal {
 		if p.State == ProposalStateSent {
 			detail = tr.T("regles.proposition_deja_envoyee")
 		}
-		refusals = append(refusals, Refusal{Code: CodeProposalNotValidated, RuleFirst: true, Rule: "proposition",
+		refusals = append(refusals, Refusal{Code: CodeProposalNotValidated, RuleFirst: true, Rule: tr.T("rule_label.proposal"),
 			Reason: tr.T("regles.proposition_non_validee", StringParam("detail", detail))})
 	}
 	if !p.Present && c.MessageSent {

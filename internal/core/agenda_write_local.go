@@ -75,7 +75,7 @@ func DecisionBlocker(ev AgendaEvent, decisions []AgendaDecision, key, decision, 
 func DecisionBlockedRefusal(blocker AgendaDecision, tr *Translator) error {
 	return NewRefusals(Refusal{Code: "decision_dite_par_titulaire", //nolint:misspell // internal error code shared with Python
 		Reason: tr.T("msg.services_agenda.decision_stated_by_owner", IntParam("id", blocker.ID)),
-		Rule:   "reunion_decision"})
+		Rule:   tr.T("rule_label.meeting_decision")})
 }
 
 // BlockRefusal refuses an event that is neither a block of the assistant nor organized by the owner

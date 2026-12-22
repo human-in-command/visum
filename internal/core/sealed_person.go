@@ -13,13 +13,10 @@ func IsPersonSealed(sealedAt string) bool {
 	return sealedAt != ""
 }
 
-// sealedPersonRule is the rule every sealed-person refusal names: the column that holds the seal.
-const sealedPersonRule = "personne.scelle_le"
-
 // sealedPersonRefusal is the refusal of any outbound write, read, or storage targeting a sealed person: always the
 // same code, the same rule, and a reason the locale holds. It stands first among the refusals of the call.
 func sealedPersonRefusal(tr *Translator) Refusal {
-	return Refusal{Code: CodePersonSealed, RuleFirst: true, Rule: sealedPersonRule,
+	return Refusal{Code: CodePersonSealed, RuleFirst: true, Rule: tr.T("rule_label.person_sealed_at"),
 		Reason: tr.T("regles.personne_scellee")}
 }
 

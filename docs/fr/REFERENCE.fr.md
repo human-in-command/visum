@@ -102,7 +102,7 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
 contrôle `ChannelBridge` ; `write_uncertain` : une écriture est peut-être partie), 5 introuvable, 6 conflit
 ou état périmé, 7 authentification, 8 limite de débit. `--json` : une enveloppe unique
 `{ok, command, local_time, data, warnings}` ou `{ok:false, error:{code, exit, message, reason, fix}, …}` (clés toujours en
-anglais ; un refus garde aussi `refusal:{code, reason, rule}` et `refusals:[…]`). Tous les codes : [`docs/reference/ERRORS.md`](../reference/ERRORS.md).
+anglais ; un refus garde aussi `refusal:{code, reason, rule}` et `refusals:[…]` ; `rule` est un libellé lisible, dans la langue configurée (`[general] langue` : `parole` en français, `approval` en anglais) ; l'agent agit sur `code`, jamais sur `rule`). Tous les codes : [`docs/reference/ERRORS.md`](../reference/ERRORS.md).
 Toutes les heures sortent en heure locale ; la base stocke l'UTC.
 
 **Fuseau** : `[general] fuseau` dans `assistant.ini` (nom IANA, ex. `Europe/Paris`) ; vide = fuseau du système.
@@ -866,7 +866,7 @@ Décision du titulaire : un **inventaire complet** de ses interlocuteurs ; l'ass
 
 `~/.local/state/assistant/assistant.db` (SQLite, WAL, **0600**, hors dépôt ; chemins par système :
 [PLATEFORMES.md](PLATEFORMES.md)) : tables historisées (`history`, versions `valide_du/valide_au`, journaux d'états), FTS5 sur
-les messages ; schéma et chaîne unique de migrations dans `internal/store/schema.go`, appliquée seule à la première ouverture
+les messages ; schéma et chaîne unique de migrations (`internal/store/schema.go`, `migration_registry.go`), appliquée seule à la première ouverture
 par une nouvelle version. La mémoire se tient par la CLI. Le texte des messages est gardé sans limite de durée.
 Config sans secret : `~/.config/assistant/assistant.ini` (défauts dans `internal/core/config.go`). Jetons et réglages des
 connecteurs (Microsoft 365, Gmail, IMAP) : table `secret` de la base, posés par `visum connection` et
@@ -933,7 +933,7 @@ cmd/visum/                     point d'entrée : arguments, commandes, enveloppe
 internal/core/                 cœur pur (ni entrée-sortie, ni réseau, ni SQL, ni horloge) :
                                  garde-fous (guard_*.go), pre-flight (preflight_*.go), tri, règles de suivi,
                                  mémoire, style et ton, tokenizer et pooling de la recherche, ports des connecteurs
-internal/store/                SQLite : schema.go et migrations*.go (numérotées, immuables), seul chemin d'écriture
+internal/store/                SQLite : schema.go, migrations*.go (étapes publiées, immuables), migration_*.go (un fichier par migration nouvelle, enregistré dans migration_registry.go), seul chemin d'écriture
 internal/connectors/           registry.go (connecteurs connus), transport et client, et les adaptateurs
   m365/ gmail/ imap/ demo/       messagerie, chat et agenda (demo n'appelle rien)
   smsgateway/ whatsapp/ gmessages/  ponts de messagerie du téléphone
