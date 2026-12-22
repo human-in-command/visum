@@ -42,17 +42,24 @@ func InventoryNatureWhere(nature string) (string, error) {
 	return "nature='" + nature + "'", nil
 }
 
+// inventoryOptionsWhere checks the options of `person inventory` before any read: a sort outside
+// core.InventorySorts, a status outside core.InventoryStatusTags or an unknown nature is refused
+// ("" reads the default of each); it answers the SQL condition on the nature.
+func inventoryOptionsWhere(opts InventoryOptions) (string, error) {
+	if opts.Sort != "" && !containsString(core.InventorySorts, opts.Sort) {
+		return "", fmt.Errorf("%w: --sort: %s", ErrInvalidInventorySort, strings.Join(core.InventorySorts, ", "))
+	}
+	if opts.Status != "" && !containsString(core.InventoryStatusTags, opts.Status) {
+		return "", fmt.Errorf("%w: --status: %s", ErrInvalidInventoryStatus, strings.Join(core.InventoryStatusTags, ", "))
+	}
+	return InventoryNatureWhere(opts.Nature)
+}
+
 // PersonInventory is `person inventory` (services_inventaire.cmd_inventaire): the options are
 // checked, the rows read in one read connection, and the answer decided by the pure core
 // (`core.BuildInventory`).
 func (d *DB) PersonInventory(ctx context.Context, opts InventoryOptions) (core.InventoryResult, error) {
-	if opts.Sort != "" && !containsString(core.InventorySorts, opts.Sort) {
-		return core.InventoryResult{}, fmt.Errorf("%w: --sort: %s", ErrInvalidInventorySort, strings.Join(core.InventorySorts, ", "))
-	}
-	if opts.Status != "" && !containsString(core.InventoryStatusTags, opts.Status) {
-		return core.InventoryResult{}, fmt.Errorf("%w: --status: %s", ErrInvalidInventoryStatus, strings.Join(core.InventoryStatusTags, ", "))
-	}
-	natureWhere, err := InventoryNatureWhere(opts.Nature)
+	natureWhere, err := inventoryOptionsWhere(opts)
 	if err != nil {
 		return core.InventoryResult{}, err
 	}
