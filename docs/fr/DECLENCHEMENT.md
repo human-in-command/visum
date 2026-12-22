@@ -2,13 +2,12 @@
 
 # Déclenchement : comment l'agent est réveillé
 
-La collecte est du code planifié (LaunchAgents sur Mac, tâches planifiées sous Windows). Elle lit Microsoft 365,
-range tout en base, et ne réveille l'agent que pour quelques motifs :
+La collecte est du code planifié (timers utilisateur systemd sous Linux, LaunchAgents sous macOS, tâches planifiées sous Windows). Elle synchronise vos canaux de messagerie dans SQLite, et ne réveille l'agent que pour quelques motifs :
 
-- `owner` : un message du titulaire dans son chat de notes ;
+- `owner` : un message du titulaire dans son chat de notes (comptes Microsoft 365) ou dans le fil du titulaire d'un pont de contrôle ;
 - `incoming_message` : un nouveau message d'autrui (phase d'adoption) ;
 - `urgent` : une règle de suivi `urgent` posée en base (`visum follow …`) ;
-- `auto_channel` : un message qu'un mandat permet de traiter seul ;
+- `auto_channel` : un message couvert par un mandat d'automatisation actif ;
 - `topic_to_scope`, `checkpoint` (8h, 13h, 17h, s'il y a quelque chose), `health` (la collecte va mal).
 
 Le réveil ne porte **qu'un numéro et un motif** (« réveil N : motif »), jamais un résumé. L'agent lit tout à la source :
@@ -16,54 +15,41 @@ Le réveil ne porte **qu'un numéro et un motif** (« réveil N : motif »), jam
 
 La collecte tourne jour et nuit ; le créneau ne décide que des réveils. Hors créneau (nuit, week-end), seuls partent les réveils `owner`, `health` pour une collecte morte, et `urgent` si l'espace de l'urgent est ouvert.
 
-Trois façons de réveiller l'agent, réglées dans `assistant.ini`, section `[notification]`. Sans valeur, `mode` vaut `notes` si un compte Microsoft 365 est configuré et `none` sinon : avec `none`, rien ne réveille l'agent, les réveils restent ouverts et `welcome` le signale.
+La passe des chats est `visum collect --teams`, aussi écrite `visum collect --chats` (la même passe, alias conservé pour la ligne 1.x). Elle lit les chats et le chat de notes des comptes qui en ont, et ignore les autres. La passe courrier et agenda est `visum collect`.
 
-## Mode `notes` (recommandé pour commencer)
+## Choisir le mode
 
-```ini
-[notification]
-mode = notes
+Réglez le canal de réveil dans `assistant.ini`, section `[notification]`, clé `mode`. Par ordre de recommandation :
 
-[collecte]
-chats_notes = 48:notes
-```
+1. **`command`, détaché** (`detach = 1`) : Visum lance à chaque réveil un programme à vous, typiquement une CLI d'agent sans interface. Fonctionne avec tout compte, sans chat ni pont.
+2. **`bridge`** : un adaptateur JSON entrée/sortie standard que vous exploitez, pour un fil de contrôle.
+3. **`notes`** : le chat de notes du titulaire. C'est le **cas Microsoft 365 seulement**, pas un défaut pour tous les comptes.
+4. **`none`** : rien ne réveille l'agent. Les réveils restent ouverts et se lisent à la demande.
 
-- Réveils, cartes de proposition et comptes rendus d'envoi automatique arrivent dans le **chat Teams avec soi-même**,
-  marqués « 🤖 Assistant ».
-- Le titulaire **répond dans ce chat**. Sa réponse :
-  - réveille l'agent (motif `owner`) ;
-  - **peut être citée comme parole** : `--approval "notes <id>"`. Par défaut (`[approval] verify = none`), l'accord est
-    déclaré et enregistré tel quel ; avec `[approval] verify = notes` ou `bridge`, il est vérifié en base (message du
-    titulaire, sans la marque, postérieur à la carte pour décider une proposition).
-- En mode vérifié sans pont, une parole d'un autre canal est refusée (`parole_hors_mode`).
-- Limite : l'agent n'est pas lancé par ce mode. Il faut qu'une session de l'agent lise le chat, ou combiner avec le mode
-  `command` ci-dessous, ou le titulaire le sollicite (« fais le point », voir plus bas).
+Sans valeur, `mode` vaut `notes` si un compte Microsoft 365 est configuré, et `none` sinon. Une valeur inconnue est refusée, avec la liste des modes acceptés. Avec `none`, `visum welcome` signale que rien ne réveille l'agent.
 
-## Mode `command`
+## 1. Mode `command` (détaché : une CLI d'agent sans interface)
 
 ```ini
 [notification]
 mode = command
-commande_reveil = cursor-agent -p
-delai_s = 30
-
-[collecte]
-chats_notes = 48:notes
+commande_reveil = my-agent -p
+detach = 1
 ```
 
-- À chaque réveil, le code lance `commande_reveil`, avec la ligne de réveil (« réveil N : motif », 200 caractères au plus)
-  en **dernier argument**.
-- La commande est découpée comme un shell mais lancée **sans shell** : pas de `|`, `&&`, `$VAR`. Pour plus, pointer vers un
-  petit script.
+- À chaque réveil, Visum exécute `commande_reveil` avec la ligne de réveil (« réveil N : motif », 200 caractères au plus) en **dernier argument**.
+- La commande est découpée comme un shell mais lancée **sans shell** (`shell=False`) : pas de `|`, `&&`, `$VAR`. Pour plus, pointez vers un petit script. La clé garde son nom français : `command` et `wake_command` ne sont pas lus.
 - Exemples :
-  - un agent en ligne de commande : `cursor-agent -p`, la CLI de GitHub Copilot, ou un autre agent qui accepte un prompt ;
-    le prompt reçu est la ligne de réveil, l'agent lit `AGENTS.md` puis `visum wakeup show N` ;
-  - une simple notification du système (Mac : `terminal-notifier -message` ; Windows : un script PowerShell de toast),
-    et le titulaire ouvre son agent.
-- `delai_s` : durée maximum de la commande ; sa sortie est notée en base (`reveil.notify_detail`).
-- Cartes de proposition et comptes rendus partent comme en mode `notes` : `chats_notes` est exigé.
+  - une CLI d'agent (`claude -p`, `cursor-agent -p`, etc.) qui lit `AGENTS.md` puis lance `visum wakeup show N --json` ;
+  - une simple notification du système (macOS `terminal-notifier`, Linux `notify-send`, script PowerShell de toast).
+- **`detach = 1`** lance la commande dans sa propre session sans l'attendre : `delai_s` ne s'applique pas, et la sortie va dans `wake.log`, à côté du journal des écritures. Quand la passe planifiée tourne en service systemd, la commande reçoit son propre scope (`systemd-run --user --scope`), sinon la fin de la passe la tuerait. Si cela échoue, le réveil est noté en échec, jamais lancé.
+- **Sans `detach`** (ou `detach = 0`), Visum attend la commande et l'arrête après `delai_s` secondes (30 par défaut) ; son code de sortie et sa sortie sont notés dans `reveil.notify_detail`. Bon pour un relais court, pas pour un agent.
+- **Un seul agent à la fois** : tant que la dernière commande lancée tourne, un nouveau réveil reste ouvert, et le lancement suivant l'annonce. Une commande qui ne se termine jamais retient donc tous les réveils : arrêtez-la. Un programme qui passe son travail à un autre processus puis sort n'est pas suivi.
+- **Essayez le chemin avant un vrai réveil** : `visum wakeup test --dry-run` montre la liste d'arguments que Visum lancerait ; `visum wakeup test` lance la commande une fois avec la ligne `wakeup test`. Le test lit la configuration comme un vrai réveil, `detach` compris.
+- `visum help wake` affiche la page complète : lignes de commande prêtes pour les CLI d'agent usuelles, et les deux premiers appels d'un agent réveillé (`visum welcome --short`, puis `visum wakeup show N --json`).
+- Aucun mode ne fait poster de carte de proposition par le code : l'agent demande au titulaire sur son propre canal et consigne la réponse avec `visum proposal decide`. Les comptes rendus d'envoi automatique sont relayés à l'agent (voir *Comptes rendus d'envoi automatique* plus bas).
 
-## Mode `bridge` (pont de contrôle : adaptateur JSON entrée/sortie standard)
+## 2. Mode `bridge` (pont de contrôle : adaptateur JSON entrée/sortie standard)
 
 La même page est dans le binaire : `visum help bridge` affiche le bloc et le contrat ci-dessous, sans réseau ni sources.
 
@@ -88,9 +74,9 @@ verify = bridge
 - `timeout_s` : secondes d'attente du pont (`60` par défaut, au moins `1`).
 - `channel` : le fil où vont les réveils, envoyé comme `channel` dans la requête `wake` ; sans lui la requête n'a pas de `channel` et le pont choisit. Il n'est pas vérifié : un pont peut nommer ses fils. Les comptes rendus et les approbations utilisent `owner_channel`.
 - Quand un appel a besoin du pont et que des clés manquent, une seule erreur `config_invalid` les liste toutes.
-- Une section ou une clé que Visum ne lit pas est ignorée mais signalée par un avertissement (stderr ; dans `warnings` de l'enveloppe JSON de `welcome` et `state`), avec la clé probablement voulue. La commande de réveil du mode `command` est `[notification] commande_reveil` (`command` et `wake_command` ne sont pas lus).
+- Une section ou une clé que Visum ne lit pas est ignorée mais signalée par un avertissement (stderr ; dans `warnings` de l'enveloppe JSON de `welcome` et `state`), avec la clé probablement voulue.
 
-Le pont est lancé une fois par action, avec **un objet JSON sur l'entrée standard** et **un objet JSON sur la sortie standard** (`internal/connectors/bridge/`) ; la réponse n'est un succès qu'avec `"ok": true`, et les champs non nommés ci-dessous sont ignorés :
+Le pont est lancé une fois par action, avec **un objet JSON sur l'entrée standard** et **un objet JSON sur la sortie standard** (`internal/connectors/bridge/`). La réponse n'est un succès qu'avec `"ok": true` ; les champs non nommés ci-dessous sont ignorés :
 
   1. `{"action": "wake", "channel": "...", "text": "..."}` → `{"ok": true}`. `channel` est `[bridge] channel` en texte, envoyé seulement s'il est posé. `text` est une ligne de 1 à 200 caractères (sinon refusée avant tout appel) ; une chaîne `detail` facultative dans la réponse est consignée avec le réveil.
   2. `{"action": "post", "channel": "...", "text": "...", "summary": "...", "reply_to": ...}` → `{"ok": true, "message_id": ...}`. `channel` est `owner_channel` en texte ; `summary` (200 caractères au plus) et `reply_to` ne sont envoyés que s'ils sont posés (aucune commande ne pose `reply_to` aujourd'hui) ; `message_id` peut être n'importe quelle valeur JSON, gardée comme référence du message.
@@ -100,25 +86,58 @@ Le pont est lancé une fois par action, avec **un objet JSON sur l'entrée stand
 - Avec `[approval] verify = bridge`, une parole peut citer `--approval "fil N msg M"`, `--approval "thread N msg M"` ou `--approval "channel N msg M"`, vérifiée par l'action `read` contre `[bridge] owner_author`. Par défaut (`verify = none`) la parole est déclarée et rien n'est lu.
 - Une base d'essai (`visum demo`) n'utilise jamais ces réglages.
 
+## 3. Mode `notes` (comptes Microsoft 365 seulement)
+
+```ini
+[notification]
+mode = notes
+
+[collecte]
+chats_notes = 48:notes
+```
+
+- Réveils et comptes rendus d'envoi automatique arrivent dans le **chat Teams avec soi-même** (« chat de notes », `48:notes`), marqués « 🤖 Assistant ». `48:notes` est l'identifiant Microsoft Teams de ce chat : il n'existe que pour un compte Microsoft 365.
+- Le titulaire **répond dans ce chat**. Sa réponse :
+  - réveille l'agent (motif `owner`) ;
+  - **peut être citée comme parole** : `--approval "notes <id>"`. Par défaut (`[approval] verify = none`), l'accord est déclaré et enregistré tel quel ; avec `[approval] verify = notes` ou `bridge`, il est vérifié en base (message du titulaire, sans la marque, postérieur à la carte pour décider une proposition).
+- Aucun serveur externe ni pont n'est nécessaire.
+- Sans compte Microsoft 365, il n'y a pas de chat de notes où poster : utilisez `command`, `bridge` ou `none`.
+
+## 4. Mode `none` (aucun canal de réveil)
+
+```ini
+[notification]
+mode = none
+```
+
+- Rien ne réveille l'agent. Les réveils restent en base et sont listés par `visum welcome` et `visum to-handle` ; `welcome` signale que rien ne réveille l'agent.
+- L'agent est lancé à la demande (voir plus bas) et lit les réveils à ce moment-là.
+- Les comptes rendus d'envoi automatique sont relayés à l'agent (voir plus bas), jamais postés dans un chat.
+
+## Comptes rendus d'envoi automatique
+
+Un envoi automatique (un mandat permet à Visum d'envoyer sans pre-flight du titulaire) produit un compte rendu. Sa destination dépend du mode :
+
+- `bridge` : le fil du titulaire du pont (`owner_channel`) ;
+- `notes` : le chat de notes ;
+- `command` et `none` : aucun chat n'est tenté. La réponse de l'envoi est du JSON avec `report.relay: true` et `report.text`, le texte composé par le code et déjà marqué, à transmettre au titulaire ; aucun avertissement. L'envoi reste dans `visum report deliveries` jusqu'à ce qu'un checkpoint le clôture.
+
+L'agent transmet `report.text` au titulaire **tel quel**, sans le reformuler : c'est le compte rendu du code. Voir [ASSISTANT.fr.md](ASSISTANT.fr.md#comptes-rendus-denvoi-automatique).
+
 ## Agent dans l'éditeur, sans réveil
 
-- Aucun réveil automatique de l'agent : la collecte tourne quand même, tout attend en base.
 - Le titulaire ouvre son agent (Cursor, Copilot…) et dit **« fais le point »**.
-- L'agent lance `visum welcome --short`, puis `visum to-handle`, puis lit chaque élément à la source
-  (`wakeup show`, `message show`) avant de proposer quoi que ce soit.
-- Compatible avec le mode `notes` : les cartes de proposition restent dans le chat de notes, le titulaire y répond.
+- L'agent lance `visum welcome --short`, puis `visum to-handle`, puis lit chaque élément à la source (`wakeup show`, `message show`) avant de proposer quoi que ce soit.
 - Un client MCP ([INSTALLER.md](INSTALLER.md), « Brancher un client MCP ») est une autre surface à la demande : `visum mcp` sert les lectures et écritures gardées en stdio, mais ne pousse jamais. Réveils et hooks restent liés à la CLI et au planificateur décrits plus haut ; une session MCP commence simplement par appeler `welcome` / `to_handle`.
 
-## Les garde-fous (tous modes sans pont de contrôle)
+## Les garde-fous (notifications du chat de notes)
 
 La seule écriture que le code fait seul, sans agent, est la notification dans le chat de notes. Elle reste sûre :
 
 - **un seul canal** : le chat de notes du titulaire, lu par lui seul ; aucun autre canal n'est atteignable ;
-- **toujours marquée** « 🤖 Assistant » : c'est aussi la garde anti-boucle (la collecte relit ce message comme de
-  l'assistant : ni parole, ni réveil) ;
+- **toujours marquée** « 🤖 Assistant » : c'est aussi la garde anti-boucle (la collecte relit ce message comme de l'assistant : ni parole, ni réveil) ;
 - **même chemin que tout envoi** : pre-flight créé et confirmé par le code, ligne `send`, `ecritures.log` ;
-- **plafond horaire** : `plafond_heure` (20 par défaut) ; au-delà, la notification est retenue, le réveil reste en base, et
-  la notification suivante dit combien ont été retenues ;
+- **plafond horaire** : `plafond_heure` (20 par défaut) ; au-delà, la notification est retenue, le réveil reste en base, et la notification suivante dit combien ont été retenues ;
 - **interrupteur** : `visum auto suspend` arrête tout (`visum auto state`, `auto resume`).
 
 Couper aussi les réveils `incoming_message` : `visum wakeup incoming disable --approval "notes <id>"` (parole du titulaire).

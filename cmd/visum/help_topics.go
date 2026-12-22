@@ -22,6 +22,7 @@ var helpTopics = map[string]struct {
 	"json":   {summaryKey: "help.topic.json", render: renderJSONHelp},
 	"mcp":    {summaryKey: "help.topic.mcp", render: renderMCPHelp},
 	"role":   {summaryKey: "help.topic.role", render: renderRoleHelp},
+	"wake":   {summaryKey: "help.topic.wake", render: renderWakeHelp},
 	"write":  {summaryKey: "help.topic.write", render: renderWriteHelp},
 }
 

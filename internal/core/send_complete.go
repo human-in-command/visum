@@ -15,6 +15,8 @@ type SendReport struct {
 	Reason    string
 	Sent      *SentReport // where the report went, nil when it did not go
 	Error     string      // why the report did not go, "" when it went or was not posted
+	Relay     bool        // relayed to the agent in command or none mode: no chat was tried, nothing failed
+	Text      string      // the report text the agent passes on to the owner, when Relay is set
 }
 
 // PlanSendReport is the report of a send, nil for a send the owner validated. post says the report goes right after
@@ -61,6 +63,10 @@ func SendReportValue(report *SendReport) Value {
 		Field{Key: "envoye", Value: BoolValue(report.Sent != nil)})
 	if report.Reason != "" {
 		obj.Set("raison", StringValue(report.Reason))
+	}
+	if report.Relay {
+		obj.Set("relais", BoolValue(true))
+		obj.Set("texte", StringValue(report.Text))
 	}
 	switch sent := report.Sent; {
 	case sent != nil && sent.Bridge:

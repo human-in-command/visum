@@ -22,3 +22,9 @@ func journalPathFor(native nativeRead) string {
 	}
 	return core.ResolveJournalPath(core.GoSystem(runtime.GOOS), environMap(), platform.HomeDir(), dbPath)
 }
+
+// wakeHost keeps the run marker and the log of the detached wake command in the state folder of the call: the one
+// of the write journal, so a trial database never shares the marker of the real one.
+func wakeHost(native nativeRead) *platform.WakeHost {
+	return platform.NewWakeHost(filepath.Dir(journalPathFor(native)))
+}

@@ -44,6 +44,8 @@ func helpPageKeys() map[string][]string {
 			"help.json.failure", "help.json.rules_title", "help.json.more"}, numberedKeys("help.json.rule.", jsonHelpRules)...),
 		"mcp": append([]string{"help.mcp.title", "help.mcp.intro", "help.mcp.config_title", "help.mcp.tools_title",
 			"help.mcp.cli_only"}, numberedKeys("help.mcp.item.", mcpHelpItems)...),
+		"wake": {"help.wake.title", "help.wake.intro", "help.wake.config_title", "help.wake.lines", "help.wake.detach",
+			"help.wake.one_at_a_time", "help.wake.waiting", "help.wake.try", "help.wake.agent"},
 	}
 }
 

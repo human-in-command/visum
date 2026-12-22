@@ -18,6 +18,8 @@ type Options struct {
 	BridgeRun  bridge.Runner
 	CommandRun CommandRunner
 	Notes      core.NotesSender
+	// Host starts and watches the detached wake command (`[notification] detach = 1`).
+	Host core.WakeHost
 }
 
 // New is the wake-up notifier of a configuration (`notifieur`). An unknown mode is a configuration error, never
@@ -35,6 +37,14 @@ func New(conf *core.INIFile, opts Options) (core.WakeupNotifier, error) {
 	case "bridge":
 		return BridgeNotifier{Bridge: bridge.New(conf, opts.BridgeRun)}, nil
 	case "command":
+		value, _ := conf.Value("notification", core.SettingWakeDetach)
+		detach, err := core.WakeDetach(value, tr)
+		if err != nil {
+			return nil, fmt.Errorf("notification detach: %w", err)
+		}
+		if detach {
+			return &DetachedNotifier{Conf: conf, Host: opts.Host, Tr: tr}, nil
+		}
 		return &CommandNotifier{Conf: conf, Run: opts.CommandRun, Tr: tr}, nil
 	}
 	if opts.Notes == nil {

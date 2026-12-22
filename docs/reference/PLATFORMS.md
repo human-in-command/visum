@@ -127,7 +127,7 @@ Opt-in mode where Visum runs under a dedicated OS user and the agent talks to it
 - **Windows token under `%APPDATA%`**: with an enterprise roaming profile, this folder syncs to the domain server; on a standalone or non-roaming Azure AD machine, nothing leaves the host.
 - **Windows redirected `AppData`**: attachment-blocked directories are checked under `%USERPROFILE%`; redirection outside the profile is not covered.
 - **macOS**: `StartInterval` does not replay passes missed during sleep (the next pass catches up); a missed daily backup runs on wake, not if the Mac was powered off. Error logs (`journaux/*.log`) do not rotate automatically. macOS displays a "Background Items Added" notification on activation.
-- **Without a control bridge**: set `[notification] mode = notes` or `command` in `assistant.ini`.
+- **Without a control bridge**: set `[notification] mode = command` (with `detach = 1`) in `assistant.ini`, or `none`; `notes` only with a Microsoft 365 account.
 
 ## Verification status across platforms
 

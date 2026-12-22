@@ -22,7 +22,7 @@ type UnknownSetting struct {
 var extraKnownKeys = map[string][]string{
 	"general": {SettingAccessMode},
 	// `mode` and `chats_notes` have no built-in default any more: they follow the accounts (notification_mode.go).
-	"notification": {"mode"},
+	"notification": {"mode", SettingWakeDetach},
 	CollectSection: {"chats_notes"},
 	"base":         {"chemin"},
 	"routage":      {"routeur", "repli", "commande", "commande_projets", "delai_s", "dossiers", "poste_principal"}, //nolint:misspell // existing assistant.ini names

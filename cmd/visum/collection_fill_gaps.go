@@ -159,7 +159,7 @@ func textOrNullValue(text string) core.Value {
 // warn.
 func notifierOf(native nativeRead, warn func(string)) core.WakeupNotifier {
 	wake, err := notifier.New(native.conf, notifier.Options{Translator: native.rt.tr,
-		Notes: notesWriter{native: native, warn: warn}})
+		Notes: notesWriter{native: native, warn: warn}, Host: wakeHost(native)})
 	if err != nil {
 		warn(err.Error())
 		return nil

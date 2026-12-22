@@ -15,15 +15,19 @@ Visum isolates every external messaging, mail, and calendar provider behind a mo
 
 ## Built-In Connectors
 
-| Name | Package | Scope | Notes & docs |
-|---|---|---|---|
-| `m365` | `internal/connectors/m365/` | Teams 1:1/group chats, notes chat (`48:notes`), read-only team channels, Outlook mail (collect, read, search, write), Calendar | Default provider; device-code OAuth; see [docs/reference/GRAPH_GOTCHAS.md](../docs/reference/GRAPH_GOTCHAS.md) |
-| `gmail` | `internal/connectors/gmail/` | Gmail mail and Google Calendar (primary + shared) | OAuth PKCE; draft-first by default (`envoi_mode = brouillon`); see [docs/guides/GMAIL_CONNECTOR.md](../docs/guides/GMAIL_CONNECTOR.md) |
-| `imap` | `internal/connectors/imap/` | Any RFC-5322 mailbox over IMAP / SMTP | **Not tested on a real mailbox yet**; draft-first by default (`APPEND \Draft`); see [docs/guides/IMAP_CONNECTOR.md](../docs/guides/IMAP_CONNECTOR.md) |
-| `sms_gateway` | `internal/connectors/smsgateway/` | Self-hosted SMS gateway | SMS/MMS chats (plain text, references `sms:`); see [docs/guides/SMS_CONNECTOR.md](../docs/guides/SMS_CONNECTOR.md) |
-| `whatsapp` | `internal/connectors/whatsapp/` | Self-hosted WhatsApp bridge (GOWA) | Chats and plain-text messages via the GOWA REST API (references `wa:`); direct sending only with `ENVOI=direct`; see [docs/guides/WHATSAPP_CONNECTOR.md](../docs/guides/WHATSAPP_CONNECTOR.md) |
-| `gmessages` | `internal/connectors/gmessages/` | Self-hosted Google Messages bridge | SMS/MMS/RCS chats, read/unread state, phone-sent messages, and bounded history backfill via the loopback REST bridge (references `gm:`); direct sending only with `ENVOI=direct`; see [docs/guides/GMESSAGES_CONNECTOR.md](../docs/guides/GMESSAGES_CONNECTOR.md) |
-| `demo` | `internal/connectors/demo/` | Trial database (`visum demo`) | Calls nothing, sends nothing, stores no secrets |
+| Name | Label | Package | Scope | Notes & docs |
+|---|---|---|---|---|
+| `m365` | Graph | `internal/connectors/m365/` | Teams 1:1/group chats, notes chat (`48:notes`), read-only team channels, Outlook mail (collect, read, search, write), Calendar | Provider of Microsoft 365 accounts (no privilege over the others); device-code OAuth; see [docs/reference/GRAPH_GOTCHAS.md](../docs/reference/GRAPH_GOTCHAS.md) |
+| `gmail` | Gmail | `internal/connectors/gmail/` | Gmail mail and Google Calendar (primary + shared) | OAuth PKCE; draft-first by default (`envoi_mode = brouillon`); see [docs/guides/GMAIL_CONNECTOR.md](../docs/guides/GMAIL_CONNECTOR.md) |
+| `imap` | IMAP/SMTP | `internal/connectors/imap/` | Any RFC-5322 mailbox over IMAP / SMTP | **Not tested on a real mailbox yet**; draft-first by default (`APPEND \Draft`); see [docs/guides/IMAP_CONNECTOR.md](../docs/guides/IMAP_CONNECTOR.md) |
+| `sms_gateway` | SMS gateway | `internal/connectors/smsgateway/` | Self-hosted SMS gateway | SMS/MMS chats (plain text, references `sms:`); see [docs/guides/SMS_CONNECTOR.md](../docs/guides/SMS_CONNECTOR.md) |
+| `whatsapp` | WhatsApp (GOWA) | `internal/connectors/whatsapp/` | Self-hosted WhatsApp bridge (GOWA) | Chats and plain-text messages via the GOWA REST API (references `wa:`); direct sending only with `ENVOI=direct`; see [docs/guides/WHATSAPP_CONNECTOR.md](../docs/guides/WHATSAPP_CONNECTOR.md) |
+| `gmessages` | Google Messages | `internal/connectors/gmessages/` | Self-hosted Google Messages bridge | SMS/MMS/RCS chats, read/unread state, phone-sent messages, and bounded history backfill via the loopback REST bridge (references `gm:`); direct sending only with `ENVOI=direct`; see [docs/guides/GMESSAGES_CONNECTOR.md](../docs/guides/GMESSAGES_CONNECTOR.md) |
+| `demo` | demo | `internal/connectors/demo/` | Trial database (`visum demo`) | Calls nothing, sends nothing, stores no secrets |
+
+**What a connector declares.** Its entry in `core.ConnectorCatalog` gives its `Name`, its `Label` (the external system as messages name it), its `Tools` (the canonical tool of each kind of channel: mail, agenda, other), its `State` (how its connection and rights are read), its chat prefix, and what it can do (chats, read-back, direct send, plain text, mentions, reaction names). The pure test `cmd/visum/connector_catalog_test.go` checks the catalog against the registry. The pure test `cmd/visum/connectors_guide_test.go` checks that the Built-In Connectors table below has one row per catalog entry, with the same name and label, and no other row.
+
+**A connector is a source and a destination, never the owner's channel.** Connectors read messages and write to the people the owner talks to. The owner's wake-ups, the reports of automatic sends and the approvals go through `[notification] mode` (`command`, `bridge`, `notes` or `none`), not through a connector. The self-notes chat (`48:notes`) belongs to the `m365` connector only and is the Microsoft 365 case of `mode = notes`; no other connector provides it.
 
 Multi-account instances share one SQLite database and one `assistant.ini`. Note a current boundary documented in [docs/reference/REFERENCE.md](../docs/reference/REFERENCE.md#connectors): `ref_message` and `event_ref` are unique across the whole database, not scoped per connector.
 

@@ -8436,6 +8436,9 @@
     },
     "show": {
      "key": "cmd.reveil voir"
+    },
+    "test": {
+     "key": "cmd.reveil essayer"
     }
    }
   },
@@ -8682,6 +8685,23 @@
      "required": true
     }
    ]
+  },
+  "wakeup test": {
+   "description": {
+    "key": "cmd.reveil essayer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.reveil essayer.a-sec"
+     }
+    }
+   ],
+   "positionals": []
   },
   "watch": {
    "description": {

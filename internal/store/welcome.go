@@ -350,9 +350,10 @@ func welcomeWakeups(ctx context.Context, c *sql.Conn, loc *time.Location, tr *co
 }
 
 // signalFailed says whether a wake-up's signal failed. With no wake channel nothing is ever signalled, so only an
-// explicit refusal (notify_ok = 0) is a failure; otherwise a missing notify_ok counts as one, as it always did.
+// explicit refusal (notify_ok = 0) is a failure; otherwise a missing notify_ok counts as one, as it always did,
+// except on a wake-up held for the next start of a detached wake command: it waits, nothing failed.
 func signalFailed(row map[string]any, noWakeChannel bool) bool {
-	if noWakeChannel && row["notify_ok"] == nil {
+	if row["notify_ok"] == nil && (noWakeChannel || core.WakeHeld(rowString(row, "notify_detail"))) {
 		return false
 	}
 	return mustInt(row, "notify_ok") == 0

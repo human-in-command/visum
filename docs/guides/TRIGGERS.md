@@ -4,7 +4,7 @@
 
 Collection runs on a schedule (systemd user timers on Linux, LaunchAgents on macOS, Task Scheduler on Windows). It syncs your messaging channels into SQLite and only wakes the agent for explicit reasons:
 
-- `owner`: a message from the owner in their self-notes chat;
+- `owner`: a message from the owner in their self-notes chat (Microsoft 365 accounts) or in the owner thread of a control bridge;
 - `incoming_message`: a new incoming message from another person (during `adoption` phase);
 - `urgent`: a matching `urgent` follow-up rule (`visum follow …`);
 - `auto_channel`: a message covered by an active automation mandate;
@@ -14,45 +14,41 @@ A wake-up carries **only a number and a reason** (`wakeup N: reason`), never a s
 
 Collection runs day and night; the active hours (nights and weekends excluded) only decide when the agent is woken. Outside them, only `owner` wake-ups, a `health` one for a dead collection, and an `urgent` one whose space is open go out.
 
-Configure the notification mode in `assistant.ini` under `[notification]`: **`notes`**, **`command`**, **`bridge`**, or **`none`**. An absent mode is `notes` when a Microsoft 365 account is configured and `none` otherwise: with `none` nothing wakes the agent, the wake-ups stay open and `welcome` says so, to be read on demand.
+The chats pass is `visum collect --teams`, also written `visum collect --chats` (the same pass, an alias kept for the 1.x line). It reads the chats and the notes chat of the accounts that have any, and skips the others. The mail and calendar pass is `visum collect`.
 
-## 1. Mode `notes` (Default — Zero Extra Infrastructure)
+## Choosing the Mode
 
-```ini
-[notification]
-mode = notes
+Set the wake-up channel in `assistant.ini` under `[notification] mode`. In order of recommendation:
 
-[collecte]
-chats_notes = 48:notes
-```
+1. **`command`, detached** (`detach = 1`): Visum starts a program of yours, typically a headless agent CLI, at each wake-up. It works with any account and needs neither a chat nor a bridge.
+2. **`bridge`**: an external JSON stdin/stdout adapter you run, for a control thread.
+3. **`notes`**: the owner's self-notes chat. This is the **Microsoft 365 case only**, not a default for every account.
+4. **`none`**: nothing wakes the agent. The wake-ups stay open and are read on demand.
 
-- Wake-ups, proposal cards, and automated-send reports are posted in the owner's **self-notes chat** (`48:notes`), prefixed with the signature mark (`🤖 Assistant`).
-- The owner replies directly in that chat. Their reply:
-  - wakes the agent (`owner`);
-  - can be cited as the owner's approval (`--approval "notes <id>"`). By default (`[approval] verify = none`) the approval is declared and recorded as given; with `[approval] verify = notes` or `bridge`, it is verified locally in SQLite (must be authored by the owner, without the assistant prefix, and timestamped after the proposal card).
-- No external server or bridge is required.
+An absent mode is `notes` when a Microsoft 365 account is configured, and `none` otherwise. An unknown value is refused, with the list of accepted modes. `visum welcome` says so when the mode is `none`, and an unknown value is an error there too.
 
-## 2. Mode `command` (Run a Local Script or Agent CLI)
+## 1. Mode `command` (Detached: a Headless Agent CLI)
 
 ```ini
 [notification]
 mode = command
-commande_reveil = cursor-agent -p
-delai_s = 30
-
-[collecte]
-chats_notes = 48:notes
+commande_reveil = my-agent -p
+detach = 1
 ```
 
 - On each wake-up, Visum executes `commande_reveil` with the wake line (`wakeup N: reason`, ≤ 200 chars) as the **final argument**.
-- Parsed with `shlex.split` and launched with **`shell=False`** (no shell injection, no `|`/`&&`; wrap complex logic in a small script).
+- Parsed with `shlex.split` and launched with **`shell=False`** (no shell injection, no `|`/`&&`; wrap complex logic in a small script). The key keeps its French name: `command` and `wake_command` are not read.
 - Examples:
   - invoke a headless CLI agent (`claude -p`, `cursor-agent -p`, etc.) that reads `AGENTS.md` and runs `visum wakeup show N --json`;
   - send a desktop notification (macOS `terminal-notifier`, Linux `notify-send`, Windows PowerShell toast).
-- `delai_s`: maximum command timeout (default `30` s); exit status and output are recorded in `reveil.notify_detail`.
-- Proposal cards and automated-send reports still go to the self-notes chat (`chats_notes`).
+- **`detach = 1`** starts the command in a session of its own and does not wait for it: `delai_s` does not apply, and the output goes to `wake.log`, next to the write journal. When the scheduled pass runs as a systemd service, the command gets a scope of its own (`systemd-run --user --scope`), or the end of the pass would kill it. If that fails, the wake-up is recorded as failed, never as started.
+- **Without `detach`** (or `detach = 0`), Visum waits for the command and stops it after `delai_s` seconds (default `30`); exit status and output are recorded in `reveil.notify_detail`. Fit for a short relay, not for an agent.
+- **One agent at a time**: while the command started last still runs, a new wake-up stays open, and the next start announces it. A command that never ends therefore holds every wake-up: stop it. A program that hands its work to another process and exits is not followed.
+- **Try the path before a real wake-up**: `visum wakeup test --dry-run` shows the argument list Visum would run; `visum wakeup test` runs the command once with the line `wakeup test`. The test reads the configuration as a real wake-up would, `detach` included.
+- `visum help wake` prints the full page: ready command lines for the usual agent CLIs, and the first two calls a woken agent makes (`visum welcome --short`, then `visum wakeup show N --json`).
+- No mode makes the code post a proposal card: the agent asks the owner on its own channel and records the answer with `visum proposal decide`. Automated-send reports are relayed to the agent (see *Reports of Automatic Sends* below).
 
-## 3. Mode `bridge` (`ChannelBridge` — External JSON Stdin/Stdout Adapter)
+## 2. Mode `bridge` (`ChannelBridge` — External JSON Stdin/Stdout Adapter)
 
 The same page ships in the binary: `visum help bridge` prints the block and the contract below, with no network and no checkout.
 
@@ -77,9 +73,9 @@ verify = bridge
 - `timeout_s`: seconds to wait for the bridge (default `60`, at least `1`).
 - `channel`: the thread wake-ups go to, sent as `channel` in the `wake` request; without it the request has no `channel` and the bridge chooses. It is not checked: a bridge may name its threads. Reports and approvals use `owner_channel`.
 - When a call needs the bridge and keys are missing, one `config_invalid` error lists all of them.
-- A section or a key that Visum does not read is ignored but reported as a warning (stderr; in `warnings` of the JSON envelope of `welcome` and `state`), with the key probably meant. The wake command of `command` mode is `[notification] commande_reveil` (`command` or `wake_command` are not read).
+- A section or a key that Visum does not read is ignored but reported as a warning (stderr; in `warnings` of the JSON envelope of `welcome` and `state`), with the key probably meant.
 
-The bridge is run once per action, with **one JSON object on stdin** and **one JSON object on stdout** (`internal/connectors/bridge/`); the reply is a success only with `"ok": true`, and fields not named below are ignored:
+The bridge is run once per action, with **one JSON object on stdin** and **one JSON object on stdout** (`internal/connectors/bridge/`). The reply is a success only with `"ok": true`; fields not named below are ignored:
 
   1. `{"action": "wake", "channel": "...", "text": "..."}` → `{"ok": true}`. `channel` is `[bridge] channel` as text, only sent when set. `text` is one line of 1 to 200 characters (refused before any call otherwise); an optional `detail` string in the reply is recorded with the wake-up.
   2. `{"action": "post", "channel": "...", "text": "...", "summary": "...", "reply_to": ...}` → `{"ok": true, "message_id": ...}`. `channel` is `owner_channel` as text; `summary` (at most 200 characters) and `reply_to` are only sent when set (`reply_to` is set by no command today); `message_id` may be any JSON value and is kept as the reference of the message.
@@ -88,6 +84,44 @@ The bridge is run once per action, with **one JSON object on stdin** and **one J
 - A failure is a non-zero exit code (the reason is what the bridge wrote on stderr, else on stdout), or `{"ok": false, "error": "..."}`; also no output, output that is not a JSON object, an executable not found, or no answer within `timeout_s`. It is reported as `bridge_failed` (exit `4`) where a command needs the bridge. A `read` failure whose text holds `denied` or `refus` is reported as an approval that cannot be verified.
 - With `[approval] verify = bridge`, approvals can cite `--approval "fil N msg M"`, `--approval "thread N msg M"`, or `--approval "channel N msg M"`, verified via action `read` against `[bridge] owner_author`. By default (`verify = none`) the approval is declared and nothing is read.
 - A trial database (`visum demo`) never uses these settings.
+
+## 3. Mode `notes` (Microsoft 365 Accounts Only)
+
+```ini
+[notification]
+mode = notes
+
+[collecte]
+chats_notes = 48:notes
+```
+
+- Wake-ups and automated-send reports are posted in the owner's **self-notes chat** (`48:notes`, the Teams self-chat), prefixed with the signature mark (`🤖 Assistant`). `48:notes` is the Microsoft Teams identifier of that chat: it exists only for a Microsoft 365 account.
+- The owner replies directly in that chat. Their reply:
+  - wakes the agent (`owner`);
+  - can be cited as the owner's approval (`--approval "notes <id>"`). By default (`[approval] verify = none`) the approval is declared and recorded as given; with `[approval] verify = notes` or `bridge`, it is verified locally in SQLite (must be authored by the owner, without the assistant prefix, and timestamped after the proposal card).
+- No external server or bridge is required.
+- Without a Microsoft 365 account there is no self-notes chat to post to: use `command`, `bridge` or `none`.
+
+## 4. Mode `none` (No Wake-Up Channel)
+
+```ini
+[notification]
+mode = none
+```
+
+- No channel wakes the agent. The wake-ups are kept in SQLite and listed by `visum welcome` and `visum to-handle`; `welcome` says that nothing wakes the agent.
+- The agent is started on demand (see below) and reads them then.
+- Reports of automatic sends are relayed to the agent (see below), never posted to a chat.
+
+## Reports of Automatic Sends
+
+An automatic send (a mandate lets Visum send without a pre-flight by the owner) produces a report. Where it goes depends on the mode:
+
+- `bridge`: the bridge's owner thread (`owner_channel`);
+- `notes`: the self-notes chat;
+- `command` and `none`: no chat is tried. The answer of the send is JSON with `report.relay: true` and `report.text`, the text composed by the code and already marked, to pass on to the owner; there is no warning. The send stays in `visum report deliveries` until a checkpoint closes it.
+
+The agent passes `report.text` to the owner **as it is**, without rewording it: it is the code's account of the send. See [ASSISTANT.md](ASSISTANT.md#reports-of-automatic-sends).
 
 ## On-Demand Usage (No Wake-Up Needed)
 
