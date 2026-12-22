@@ -1,10 +1,11 @@
 // The incremental chats pass of the WhatsApp (GOWA) adapter (`collecter` of `assistant/connecteurs/whatsapp/`): the
 // session check first (session.go), per-chat cursors, unchanged chats skipped, the window kept for a chat discovered
-// after the first pass, and the warning of a chat that failed.
+// after the first pass, the warning of a chat that failed, and the gap of a chat cut at the page bound.
 
 package whatsapp
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -29,6 +30,7 @@ type collectState struct {
 	warnings         []string
 	reactions        []core.SourceReactions
 	ignoredChats     []string
+	gaps             []core.CollectionGap
 }
 
 // Collect runs one incremental chats pass across non-ignored GOWA chats.
@@ -71,6 +73,7 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 		FirstPass:            initial,
 		Reactions:            state.reactions,
 		IgnoredReactionChats: state.ignoredChats,
+		Gaps:                 state.gaps,
 	}
 	if initial {
 		out.InitialSections = []string{"chats"}
@@ -89,12 +92,16 @@ func (c *Connector) collectChats(ctx context.Context, rawChats []map[string]any,
 		if hasPrev && chatUnchanged(raw, prevCur) {
 			continue // its cursor is already carried over by copyChatCursorsWithPrefix
 		}
-		rawMsgs, err := c.listRawMessages(ctx, jid, maxMessagePages, defaultPageSize, prevCur.TS)
+		rawMsgs, cut, err := c.listRawMessages(ctx, jid, maxMessagePages, defaultPageSize, prevCur.TS)
 		if err != nil {
 			state.warnings = append(state.warnings, "whatsapp "+jid+" : "+err.Error())
 			continue
 		}
 		readMsgs := normalizeMessages(rawMsgs, jid)
+		// the first pass only marks where each chat stands: the past it does not reach is not missed
+		if cut && !state.initial {
+			state.noteCut(jid, prevCur.TS, hasPrev, rawMsgs, readMsgs)
+		}
 		retained := filterCollectedMessages(readMsgs, prevCur, hasPrev, state.initial, state.unknownThreshold)
 		updateChatCursor(state.next, jid, prevCur, hasPrev, readMsgs)
 		if len(retained) == 0 {
@@ -115,6 +122,28 @@ func (c *Connector) collectChats(ctx context.Context, rawChats []map[string]any,
 	}
 }
 
+// noteCut tells the chat whose pages were all full: its gap, when messages the pass would have kept are skipped. A
+// chat with no cursor keeps only what is recent enough, so older messages cut there are not missed.
+func (s *collectState) noteCut(jid, cursor string, hasPrev bool, rawMsgs []map[string]any, readMsgs []core.SourceMessage) {
+	floor := cursor
+	if !hasPrev {
+		floor = cmp.Or(s.unknownThreshold, unknownChatThreshold(nil, readMsgs))
+	}
+	answered := make([]string, 0, len(rawMsgs))
+	for _, raw := range rawMsgs {
+		if msg, ok := parseMessage(raw, jid); ok {
+			answered = append(answered, msg.ReceivedAt)
+		}
+	}
+	gap, warning := wire.PageCut(RefPrefix+":"+jid, cursor, floor, answered)
+	if gap != nil {
+		s.gaps = append(s.gaps, *gap)
+	}
+	if warning != "" {
+		s.warnings = append(s.warnings, "whatsapp "+jid+" : "+warning)
+	}
+}
+
 // collectReactions re-reads the last messages of each chat in request.ReactionChats, for their
 // reactions alone. No extra call when the list is empty: collection and cursors stay unchanged.
 // A chat read error warns and continues without failing the pass; the chat is reported as
@@ -129,7 +158,7 @@ func (c *Connector) collectReactions(ctx context.Context, request core.CollectRe
 		if jid == "" || isIgnoredJID(jid) {
 			continue
 		}
-		rawMsgs, err := c.listRawMessages(ctx, jid, 1, defaultReadChatLimit, "")
+		rawMsgs, _, err := c.listRawMessages(ctx, jid, 1, defaultReadChatLimit, "")
 		if err != nil {
 			state.warnings = append(state.warnings, "whatsapp "+jid+" : "+err.Error())
 			state.ignoredChats = append(state.ignoredChats, ref)

@@ -26,6 +26,7 @@ const (
 	defaultReadChatLimit = 20
 	maxReadChatLimit     = 500
 	defaultAttachMax     = int64(25 << 20)
+	inboxChannel         = "inbox" // the channel of a gap: the gateway has one inbox for every number
 )
 
 // Connector is the Android SMS Gateway adapter implementing the core connector ports.
@@ -143,31 +144,32 @@ func (c *Connector) inboxPage(
 	return items, rawCount, nil
 }
 
-// listInbox reads bounded `GET /inbox` pages (`bound == 0` reads up to pageLimit * pageSize).
+// listInbox reads bounded `GET /inbox` pages (`bound == 0` reads up to pageLimit * pageSize). cut tells that the page
+// bound stopped the read on a full page: the gateway may hold more. The gateway answers newest first (`ORDER BY
+// createdAt DESC, id DESC`), from `from` included, so what a cut leaves unread is older than what was read.
 func (c *Connector) listInbox(
 	ctx context.Context, since string, bound, pageLimit int,
-) ([]map[string]any, error) {
-	var all []map[string]any
+) (all []map[string]any, cut bool, err error) {
 	offset := 0
 	for page := 0; page < pageLimit; page++ {
 		want := pageSize
 		if bound > 0 {
 			want = min(pageSize, max(bound-len(all), 0))
 			if want <= 0 {
-				break
+				return all, false, nil
 			}
 		}
 		items, rawCount, err := c.inboxPage(ctx, want, offset, since)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		all = append(all, items...)
 		if rawCount < want {
-			break
+			return all, false, nil
 		}
 		offset += rawCount
 	}
-	return all, nil
+	return all, true, nil
 }
 
 func (c *Connector) phoneNumber(raw string) (string, bool) {
