@@ -26,13 +26,11 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
    sans `--quiet`, le rapport complet revient sur la sortie. Chaque passe a son verrou, son recul sur 429 et ses sections de
    curseurs (voir « Teams chaque minute »). `visum collect` lit tous les comptes actifs : aucun compte n'a besoin de son
    propre minuteur ; la passe Teams saute les comptes sans chat (Gmail, IMAP). Les passes de plus de 7 jours sont retirées,
-   sauf celles d'où vient un message et les dernières de chaque lecteur. Dans le créneau (jours ouvrés 8h-20h, heure locale, ou les heures de l'espace du compte) le code lit Microsoft 365, range
-   tout en base, applique les règles d'urgence et **ne réveille l'agent que pour 7 motifs** : `owner` (message du titulaire dans
+   sauf celles d'où vient un message et les dernières de chaque lecteur. La collecte tourne **jour et nuit** : chaque passe lit tous les comptes, à toute heure, et range tout en base ; seuls les réveils suivent le créneau (jours ouvrés 8h-20h, heure locale, ou les heures de l'espace du compte). Le code applique les règles d'urgence et **ne réveille l'agent que pour 7 motifs** : `owner` (message du titulaire dans
    son chat de notes), `auto_channel`, `urgent`, `topic_to_scope`, `checkpoint` (aux heures de l'horaire de la portée, 8h, 13h et 17h par défaut, seulement s'il y a quelque chose),
    `health`, et `incoming_message` (chaque nouveau message d'un humain, seulement en phase `adoption` quand il est activé). Hors du créneau 8h-20h, un message **urgent** réveille encore l'agent tant que son espace est ouvert
    (`[espace.<slug>] heure_debut`, `heure_fin`, `jours_ouvres_seulement`), tous les jours ; les autres attendent le point suivant.
-   Espace fermé lui aussi : la passe ne lit **que** le chat de notes (un appel Graph), l'urgent attend l'ouverture, et elle ne réveille que
-   pour `owner` (`collecte.notes_hors_creneau = 0` : rien hors créneau). **Le réveil d'une discussion attend son calme**
+   Espace fermé lui aussi : l'urgent attend l'ouverture, et seuls `owner` et `health` (collecte morte) réveillent. Le réglage `collecte.notes_hors_creneau` n'existe plus : il bornait ce qui était *lu* hors créneau, plus rien n'est borné (une clé restée dans `assistant.ini` est signalée comme inconnue, sans effet). **Le réveil d'une discussion attend son calme**
    (sauf en « mode réactif ») : voir « Le réveil attend le calme » plus bas.
    **`auto_channel` et mandat par sujet** : seul un sujet posé par `message qualify --topic` engage la matrice
    (un sujet hérité de la discussion, non) ; dans un canal où le mandat porte sur des sujets (« tout autre sujet -> jamais »),
@@ -416,8 +414,8 @@ bougé, envoi unique), pas contre un agent malveillant. Pour cela, activer `veri
 
 - **Deux passes** : `collect --teams` (timer 1 min, `assistant-teams.timer`) lit `/me/chats` (changement d'aperçu), relit les chats
   qui ont bougé, le chat de notes et les chats chauds (15 s, 50 s au plus), puis réveille ; elle n'indexe pas. `collect` (timer
-  5 min) lit les mails et l'agenda, puis indexe (quelques secondes, plus de boucle). Hors créneau : passe Teams limitée au chat de
-  notes, **une minute sur cinq** comme avant.
+  5 min) lit les mails et l'agenda, puis indexe (quelques secondes, plus de boucle). Jour et nuit : la passe Teams lit les chats, le chat de
+  notes et les chats chauds à chaque minute, à toute heure ; seuls les réveils suivent le créneau.
 - **Aucun chevauchement, aucun écrasement** : un verrou par passe (`<base>.collecte.lock` mails, `<base>.teams.lock` Teams) ;
   chaque passe n'écrit dans la table des curseurs **que ses sections** (mails+agenda, ou chats+notes), en relisant l'état de la base
   au moment d'écrire (`internal/core/collect_cursors.go`) : une passe lente n'écrase jamais l'avancement de l'autre.
@@ -1041,7 +1039,7 @@ Limites du produit (modèle de sécurité, mode automatique, connecteurs, maturi
   avant leur prise en charge : jamais rattrapées automatiquement (`collection history` enregistre celles des CHATS qu'il relit — même analyse —, pas celles des
   mails, dont les pièces ne sont pas listées) ; relire le message dans Teams ou Outlook à la main.
 - Un urgent arrivé quand son espace est fermé ne réveille qu'à son ouverture (seul un message du titulaire dans son
-  chat de notes réveille alors, au rythme de la passe Teams hors créneau : 5 min).
+  chat de notes réveille alors, au rythme de la passe Teams : 1 min).
 - **Mode réactif** : il n'avance que le réveil d'une discussion. Un mail reste lu à la passe de 5 min ; un canal
   d'équipe n'est pas collecté (403). Hors créneau, sans effet — la fenêtre dure 2 h au plus, elle est échue à la réouverture.
   Un réveil laissé ouvert (non lu) absorbe la suite sans re-signer avant 10 min (règle commune à tous les motifs) : dans un

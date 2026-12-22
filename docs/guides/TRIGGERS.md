@@ -12,7 +12,7 @@ Collection runs on a schedule (systemd user timers on Linux, LaunchAgents on mac
 
 A wake-up carries **only a number and a reason** (`wakeup N: reason`), never a summary. The agent always reads the full source via `visum wakeup show N --json`.
 
-Outside active hours (nights, weekends), only the self-notes chat is checked.
+Collection runs day and night; the active hours (nights and weekends excluded) only decide when the agent is woken. Outside them, only `owner` wake-ups, a `health` one for a dead collection, and an `urgent` one whose space is open go out.
 
 Configure the notification mode in `assistant.ini` under `[notification]`: **`notes`**, **`command`**, or **`bridge`**.
 

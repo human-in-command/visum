@@ -80,32 +80,6 @@ func PauseRemainingSeconds(pauseUntilISO, nowISO string) int {
 	return int(rem) + 1
 }
 
-// OffHoursMode decides what a standard pass does (`mode_hors_creneau`): "complete", "notes", or "rien".
-func OffHoursMode(notesOffHours bool, noteRefs []string, inWindow, force bool) string {
-	if inWindow || force {
-		return PassKindComplete
-	}
-	if notesOffHours && len(noteRefs) > 0 {
-		return PassKindNotes
-	}
-	return "rien" //nolint:misspell // route name shared with Python
-}
-
-// TeamsRoute decides what a 1-minute Teams pass does (`voie_teams`): "teams" in window/forced,
-// "notes" every 5th local minute off-hours when notes-off-hours is enabled, else "rien".
-func TeamsRoute(notesOffHours bool, noteRefs []string, inWindow, force bool, localMinute int) string {
-	if inWindow || force {
-		return PassKindTeams
-	}
-	if notesOffHours && len(noteRefs) > 0 {
-		if localMinute%5 == 0 {
-			return PassKindNotes
-		}
-		return "rien" //nolint:misspell // route name shared with Python
-	}
-	return "rien" //nolint:misspell // route name shared with Python
-}
-
 // ConfiguredNoteRefs parses a comma-separated `collecte.chats_notes` setting (`refs_notes_configurees`).
 func ConfiguredNoteRefs(raw string) []string {
 	out := []string{}

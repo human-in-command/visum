@@ -14,7 +14,7 @@ range tout en base, et ne réveille l'agent que pour quelques motifs :
 Le réveil ne porte **qu'un numéro et un motif** (« réveil N : motif »), jamais un résumé. L'agent lit tout à la source :
 `visum wakeup show N --json`.
 
-Hors créneau (nuit, week-end), seule une lecture du chat de notes a lieu.
+La collecte tourne jour et nuit ; le créneau ne décide que des réveils. Hors créneau (nuit, week-end), seuls partent les réveils `owner`, `health` pour une collecte morte, et `urgent` si l'espace de l'urgent est ouvert.
 
 Trois façons de réveiller l'agent, réglées dans `assistant.ini`, section `[notification]`.
 

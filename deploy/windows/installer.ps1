@@ -12,7 +12,7 @@
        collecte    every 5 min      visum.exe collect --quiet
        teams       every minute     visum.exe collect --teams --quiet
        sauvegarde  daily at 12:30   visum.exe backup (caught up if the machine was off)
-     The working-hours window (weekdays 08:00-20:00, local time) is decided by the code. Tasks run only while the user is
+     Collection runs day and night; the working-hours window (weekdays 08:00-20:00, local time) only decides wake-ups, in the code. Tasks run only while the user is
      signed in. visum.exe is a console program: a console window may flash at each run.
   ENABLES NOTHING: enabling is a switch decided with the owner. Then:
        Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte   (then teams, sauvegarde)

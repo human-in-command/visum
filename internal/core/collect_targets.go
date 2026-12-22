@@ -5,17 +5,13 @@
 
 package core
 
-import (
-	"strings"
-	"time"
-)
+import "strings"
 
 // The routes of a collection call and the genre of its passes.
 const (
 	CollectRouteComplete = PassKindComplete // mails + calendars + the rest, in the slot
 	CollectRouteTeams    = PassKindTeams    // chats + notes chat + hot-chat loop
 	CollectRouteNotes    = PassKindNotes    // the owner's notes chat only
-	collectRouteNone     = "rien"           //nolint:misspell // route name shared with Python
 
 	CollectGenreMails = "mails"
 	CollectGenreTeams = "teams"
@@ -24,32 +20,12 @@ const (
 	CollectLockTeams = "teams"
 )
 
-// SlotWindow is the general collection window, as CollectionWindow read it. RawStart and RawEnd are the texts of
-// the two hours as the file holds them: a refusal quotes them as they are.
+// SlotWindow is the working window of the general settings. A collection call does not follow it (Visum collects
+// day and night); only the wake-ups do, so the call carries it to the pass.
 type SlotWindow struct {
 	StartHour    int
 	EndHour      int
 	WeekdaysOnly bool
-	RawStart     string
-	RawEnd       string
-}
-
-// InSpaceSlot says whether now falls in the collection slot of a space (`_creneau`): the hours and the working-days
-// key of the space win, field by field, over the general window.
-func InSpaceSlot(now time.Time, loc *time.Location, window SlotWindow, space *Espace) bool {
-	start, end, weekdays := window.StartHour, window.EndHour, window.WeekdaysOnly
-	if space != nil {
-		if space.HourStart != nil {
-			start = *space.HourStart
-		}
-		if space.HourEnd != nil {
-			end = *space.HourEnd
-		}
-		if space.WeekdaysOnly != nil {
-			weekdays = *space.WeekdaysOnly
-		}
-	}
-	return InWindow(now, loc, start, end, weekdays)
 }
 
 // PlanAccount is one account the filters kept, with what the plan needs to know of it.
@@ -59,16 +35,11 @@ type PlanAccount struct {
 	ReadsChats bool    // its connector reads chats (`CHATS = False` is the only way to say no)
 }
 
-// CollectPlanInput is what the plan reads: the accounts, the call's flags, the time and the settings.
+// CollectPlanInput is what the plan reads: the accounts and the call's flags. Neither the time nor the working
+// window enters the plan: collection runs around the clock.
 type CollectPlanInput struct {
-	Accounts      []PlanAccount // active accounts matching the CLI filters, in file order
-	Teams         bool          // `--teams`
-	Force         bool          // `--force`
-	Now           time.Time
-	Location      *time.Location
-	Window        SlotWindow
-	NotesOffHours bool     // the collection section setting notes_hors_creneau
-	NoteRefs      []string // the collection section setting chats_notes, already split
+	Accounts []PlanAccount // active accounts matching the CLI filters, in file order
+	Teams    bool          // `--teams`
 }
 
 // PlanTarget is one account to visit and the route of its pass.
@@ -80,12 +51,10 @@ type PlanTarget struct {
 
 // Why a collection call does nothing, as the key of its message.
 const (
-	CollectNothingNoAccount    = "msg.services_collecte.no_account_paused"
-	CollectNothingNoChat       = "msg.services_collecte.no_chat_account"
-	CollectNothingOutside      = "msg.services_collecte.outside_hours"
-	CollectNothingOutsideSpace = "msg.services_collecte.outside_hours_space"
-	CollectNothingBackoff      = "msg.services_collecte.backoff"
-	CollectNothingBusy         = "msg.services_collecte.already_running_kind"
+	CollectNothingNoAccount = "msg.services_collecte.no_account_paused"
+	CollectNothingNoChat    = "msg.services_collecte.no_chat_account"
+	CollectNothingBackoff   = "msg.services_collecte.backoff"
+	CollectNothingBusy      = "msg.services_collecte.already_running_kind"
 )
 
 // CollectPlan is the decision of a collection call. A call that does nothing carries the key of its reason (the
@@ -103,10 +72,8 @@ type CollectPlan struct {
 func (p CollectPlan) Nothing() bool { return p.NothingKey != "" }
 
 // Reason is the answer of a call that does nothing, translated.
-func (p CollectPlan) Reason(window SlotWindow, remainingSec int, tr *Translator) string {
+func (p CollectPlan) Reason(remainingSec int, tr *Translator) string {
 	switch p.NothingKey {
-	case CollectNothingOutside, CollectNothingOutsideSpace:
-		return tr.T(p.NothingKey, StringParam("debut", window.RawStart), StringParam("fin", window.RawEnd))
 	case CollectNothingBackoff:
 		return tr.T(p.NothingKey, IntParam("reste", int64(remainingSec)))
 	case CollectNothingBusy:
@@ -136,47 +103,28 @@ func PlanCollection(in CollectPlanInput) CollectPlan {
 	return planMails(in)
 }
 
+// planMails visits every account, at any hour: the working window only decides when the agent is woken.
 func planMails(in CollectPlanInput) CollectPlan {
 	plan := CollectPlan{Route: CollectRouteComplete, Genre: CollectGenreMails, LockName: CollectLockMails,
 		LimitSec: DefaultLoopMaxSeconds}
 	for _, a := range in.Accounts {
-		if in.Force || InSpaceSlot(in.Now, in.Location, in.Window, a.Space) {
-			plan.Targets = append(plan.Targets, PlanTarget{Account: a.Account, Space: a.Space, Route: CollectRouteComplete})
-		}
-	}
-	if len(plan.Targets) == 0 {
-		plan.NothingKey = CollectNothingOutsideSpace
+		plan.Targets = append(plan.Targets, PlanTarget{Account: a.Account, Space: a.Space, Route: CollectRouteComplete})
 	}
 	return plan
 }
 
+// planTeams visits every account that reads chats, at any hour, on the full chats route (chats, notes chat and
+// hot chats).
 func planTeams(in CollectPlanInput) CollectPlan {
-	plan := CollectPlan{Genre: CollectGenreTeams, LockName: CollectLockTeams, LimitSec: TeamsLoopMaxSeconds}
-	generalSlot := InSpaceSlot(in.Now, in.Location, in.Window, nil)
-	minute := in.Now.In(in.Location).Minute()
-	sawTeams, readers := false, 0
+	plan := CollectPlan{Route: CollectRouteTeams, Genre: CollectGenreTeams, LockName: CollectLockTeams,
+		LimitSec: TeamsLoopMaxSeconds}
 	for _, a := range in.Accounts {
-		if !a.ReadsChats {
-			continue
+		if a.ReadsChats {
+			plan.Targets = append(plan.Targets, PlanTarget{Account: a.Account, Space: a.Space, Route: CollectRouteTeams})
 		}
-		readers++
-		slot := generalSlot || InSpaceSlot(in.Now, in.Location, in.Window, a.Space)
-		route := TeamsRoute(in.NotesOffHours, in.NoteRefs, slot, in.Force, minute)
-		if route == collectRouteNone {
-			continue
-		}
-		sawTeams = sawTeams || route == CollectRouteTeams
-		plan.Targets = append(plan.Targets, PlanTarget{Account: a.Account, Space: a.Space, Route: route})
 	}
-	switch {
-	case readers == 0:
+	if len(plan.Targets) == 0 {
 		plan.NothingKey = CollectNothingNoChat
-	case len(plan.Targets) == 0:
-		plan.NothingKey = CollectNothingOutside
-	case sawTeams:
-		plan.Route = CollectRouteTeams
-	default:
-		plan.Route = CollectRouteNotes
 	}
 	return plan
 }

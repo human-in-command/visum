@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   Visum: collection pass (mail, calendar, indexing) every 5 min, like deploy/linux-systemd/assistant-collecte.timer.
-  The working-hours window (weekdays 08:00-20:00) is decided by the code; its lock prevents any overlap.
+  Collection runs day and night; the working-hours window (weekdays 08:00-20:00) only decides wake-ups, in the code; its lock prevents any overlap.
   Template: installer.sh replaces @VISUM@ (the standalone visum binary) and @LOGS@ (the log folder).
 -->
 <plist version="1.0">
