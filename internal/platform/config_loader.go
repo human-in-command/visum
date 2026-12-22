@@ -81,6 +81,7 @@ func LoadConfigFrom(path string) (*core.INIFile, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
+			core.ApplyAccountDefaults(merged)
 			return merged, nil
 		}
 		return nil, fmt.Errorf("read %s: %w", path, err)
@@ -94,6 +95,7 @@ func LoadConfigFrom(path string) (*core.INIFile, error) {
 			path, joinSentences(retired))
 	}
 	merged.Overlay(file)
+	core.ApplyAccountDefaults(merged)
 	return merged, nil
 }
 

@@ -32,6 +32,9 @@ type WelcomeOptions struct {
 	LearningCap          int
 	LearningIntervalDays int
 	EmbeddingModel       string
+	// NoWakeChannel is set when `[notification] mode` is none: no signal is sent, so a wake-up never signalled is
+	// open, not failed.
+	NoWakeChannel bool
 }
 
 // WelcomeMandate is one active mandate as `welcome` shows it.
@@ -98,6 +101,7 @@ type WelcomeResult struct {
 	Mandates         []WelcomeMandate
 	OpenWakeups      []WelcomeWakeup
 	FailedWakeups    []WelcomeFailedWakeup
+	NoWakeChannel    bool // `[notification] mode` is none: the open wake-ups are read on demand
 	ToHandle         WelcomeToHandle
 	Duplicates       int
 	GroupsLine       string
@@ -180,6 +184,7 @@ func (d *DB) welcomeCore(ctx context.Context, opts WelcomeOptions, tr *core.Tran
 			return err
 		}
 		result.Mandates = mandates
+		result.NoWakeChannel = opts.NoWakeChannel
 		if err := welcomeWakeups(ctx, c, opts.Location, tr, result); err != nil {
 			return err
 		}
@@ -334,7 +339,7 @@ func welcomeWakeups(ctx context.Context, c *sql.Conn, loc *time.Location, tr *co
 		if text := textPtr(row, "detail"); text != nil {
 			detail = *text
 		}
-		if mustInt(row, "notify_ok") == 0 && textPtr(row, "pris_en_compte_le") == nil && detail != "ombre" {
+		if signalFailed(row, result.NoWakeChannel) && textPtr(row, "pris_en_compte_le") == nil && detail != "ombre" {
 			result.FailedWakeups = append(result.FailedWakeups, WelcomeFailedWakeup{
 				ID: wake.ID, Cause: wake.Cause, AtLocal: wake.AtLocal,
 				Show: fmt.Sprintf("`%s wakeup show %d`", tr.Prog, wake.ID),
@@ -342,6 +347,15 @@ func welcomeWakeups(ctx context.Context, c *sql.Conn, loc *time.Location, tr *co
 		}
 	}
 	return nil
+}
+
+// signalFailed says whether a wake-up's signal failed. With no wake channel nothing is ever signalled, so only an
+// explicit refusal (notify_ok = 0) is a failure; otherwise a missing notify_ok counts as one, as it always did.
+func signalFailed(row map[string]any, noWakeChannel bool) bool {
+	if noWakeChannel && row["notify_ok"] == nil {
+		return false
+	}
+	return mustInt(row, "notify_ok") == 0
 }
 
 // uncertainSends is the welcome uncertain list: real sends with no outcome known.

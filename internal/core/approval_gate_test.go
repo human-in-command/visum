@@ -44,14 +44,14 @@ func TestApprovalVerifyModeDefaultsAndRefusesUnknownValues(t *testing.T) {
 
 func TestNotificationModeRefusesTheRemovedSpellingAndUnknownValues(t *testing.T) {
 	tr := approvalTestTranslator(t)
-	if mode, err := NotificationMode("", tr); err != nil || mode != "notes" {
-		t.Fatalf("default: %q %v", mode, err)
+	if mode, err := ResolveNotificationMode("", true, tr); err != nil || mode != "notes" {
+		t.Fatalf("default with Microsoft 365: %q %v", mode, err)
 	}
-	_, err := NotificationMode("commande", tr) //nolint:misspell // the removed French spelling
+	_, err := ResolveNotificationMode("commande", true, tr) //nolint:misspell // the removed French spelling
 	if err == nil || !strings.Contains(err.Error(), "'command'") {
 		t.Fatalf("removed spelling: %v", err)
 	}
-	if _, err := NotificationMode("pigeon", tr); err == nil {
+	if _, err := ResolveNotificationMode("pigeon", true, tr); err == nil {
 		t.Fatal("an unknown mode is refused")
 	}
 }

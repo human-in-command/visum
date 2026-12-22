@@ -39,7 +39,8 @@ envoi_mode = brouillon
 agendas = *
 
 [notification]
-mode = notes
+; without a Microsoft 365 account there is no Teams notes chat: use none, or command with commande_reveil
+mode = none
 ```
 
 > **Backward compatibility**: single-connector configs (`[connecteur] module = gmail`) and simple multi-provider configs (`[connecteurs] actifs = m365, gmail`) remain 100% supported. You can also pause an entire space (e.g., during holidays) by setting `actif = 0` under `[espace.<slug>]`.

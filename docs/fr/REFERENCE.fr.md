@@ -888,7 +888,7 @@ automatique) : `internal/connectors/notifier/`, réglé dans `assistant.ini`.
 
 ```ini
 [notification]
-mode = notes             ; notes (défaut) | command | bridge
+mode = notes             ; notes | command | bridge | none (absent : notes avec un compte Microsoft 365, none sinon)
 commande_reveil =       ; mode commande : programme et arguments, découpés comme un shell mais SANS shell
 delai_s = 30            ; mode commande : délai maximum de la commande de réveil
 plafond_heure = 20      ; modes notes et commande : écritures au plus par heure dans le chat de notes

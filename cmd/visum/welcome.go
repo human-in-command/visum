@@ -69,6 +69,12 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	if opts.EmbeddingModel == "" {
 		opts.EmbeddingModel = "multilingual-e5-small"
 	}
+	notifMode, notifErr := core.ConfiguredNotificationMode(native.conf, tr)
+	opts.NoWakeChannel = notifErr == nil && notifMode == core.NotificationModeNone
+	notifWarning := ""
+	if notifErr != nil {
+		notifWarning = notifErr.Error()
+	}
 	result, err := native.db.Welcome(context.Background(), opts)
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
@@ -84,6 +90,9 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	}
 	if result.OnboardingWarn != "" {
 		warnings = append(warnings, result.OnboardingWarn)
+	}
+	if notifWarning != "" {
+		warnings = append(warnings, notifWarning)
 	}
 	data := withHealthBlock(welcomeData(result, native, mode, complement, parsed.short, safety), native, &warnings)
 	data = withCollectionGaps(data, result.Gaps, native.rt.loc)
@@ -163,6 +172,9 @@ func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode str
 			))
 		}
 		obj.Set("reveils_rates", core.ListValue(failed)) //nolint:misspell // internal key, translated at the boundary
+	}
+	if result.NoWakeChannel {
+		obj.Set("reveil_aucun", core.StringValue(tr.T("accueil.reveil_aucun"))) //nolint:misspell // internal key, translated at the boundary
 	}
 	obj.Set("a_traiter", welcomeToHandleValue(result.ToHandle, tr)) //nolint:misspell // internal key, translated at the boundary
 	if result.Duplicates > 0 {

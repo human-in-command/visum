@@ -1209,6 +1209,7 @@
   "reveils": "wakeups",
   "reveils_ouverts": "open_wakeups",
   "reveils_rates": "failed_wakeups",
+  "reveil_aucun": "no_wakeup_channel",
   "reveils_rates_par_signe": "wakeups_missed_by_signal",
   "reveils_titulaire_ouverts": "owner_open_wakeups",
   "reveils_vus_par_signe": "wakeups_seen_by_signal",

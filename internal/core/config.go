@@ -342,7 +342,6 @@ var defaultSections = []defaultEntries{
 	}},
 	{"case", []struct{ key, value string }{{"waiting_owner_days", "5"}}},
 	{"notification", []struct{ key, value string }{
-		{"mode", "notes"},
 		{"commande_reveil", ""},
 		{"delai_s", "30"},
 		{"plafond_heure", "20"},
@@ -352,7 +351,6 @@ var defaultSections = []defaultEntries{
 		{"top_mails", "25"}, {"jours_agenda", "14"},
 		{"jours_canaux_equipe", "14"}, {"canaux_equipe_intervalle_min", "5"},
 		{"conversation_secondes", "15"}, {"conversation_minutes", "15"},
-		{"chats_notes", "48:notes"},
 		{"reactions_par_passe", "2"}, {"reactions_intervalle_min", "10"}, {"reactions_jours", "14"},
 	}},
 	{"recherche", []struct{ key, value string }{

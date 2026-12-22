@@ -28,7 +28,8 @@ identifiant = you@example.org
 envoi_mode = brouillon
 
 [notification]
-mode = notes
+; without a Microsoft 365 account there is no Teams notes chat: use none, or command with commande_reveil
+mode = none
 ```
 
 > **Backward compatibility**: single-connector configs (`[connecteur] module = imap`) and simple multi-provider configs (`[connecteurs] actifs = m365, gmail, imap`) are fully supported. Set `actif = 0` under `[espace.<slug>]` to pause an entire space.

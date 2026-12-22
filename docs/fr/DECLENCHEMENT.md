@@ -16,7 +16,7 @@ Le réveil ne porte **qu'un numéro et un motif** (« réveil N : motif »), jam
 
 La collecte tourne jour et nuit ; le créneau ne décide que des réveils. Hors créneau (nuit, week-end), seuls partent les réveils `owner`, `health` pour une collecte morte, et `urgent` si l'espace de l'urgent est ouvert.
 
-Trois façons de réveiller l'agent, réglées dans `assistant.ini`, section `[notification]`.
+Trois façons de réveiller l'agent, réglées dans `assistant.ini`, section `[notification]`. Sans valeur, `mode` vaut `notes` si un compte Microsoft 365 est configuré et `none` sinon : avec `none`, rien ne réveille l'agent, les réveils restent ouverts et `welcome` le signale.
 
 ## Mode `notes` (recommandé pour commencer)
 

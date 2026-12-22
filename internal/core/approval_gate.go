@@ -22,8 +22,9 @@ const (
 // ApprovalVerifyModes are the accepted values of `[approval] verify`, in the order the refusal cites them.
 var ApprovalVerifyModes = []string{ApprovalVerifyNone, ApprovalVerifyNotes, ApprovalVerifyBridge}
 
-// NotificationModes are the accepted values of `[notification] mode` (`notification.MODES`).
-var NotificationModes = []string{"notes", "command", "bridge"}
+// NotificationModes are the accepted values of `[notification] mode` (`notification.MODES`); the value an absent
+// setting resolves to is in notification_mode.go.
+var NotificationModes = []string{"notes", "command", "bridge", NotificationModeNone}
 
 // The stored shape of an approval row, shared with Python byte for byte.
 const (
@@ -75,23 +76,6 @@ func ApprovalVerifyMode(raw string, tr *Translator) (string, error) {
 	}
 	return "", &AppError{Code: codeConfigInvalid, Reason: tr.T("erreur.approval.verify_inconnu",
 		StringParam("valeur", mode), StringParam("valeurs", strings.Join(ApprovalVerifyModes, " | ")))}
-}
-
-// NotificationMode is `[notification] mode` (`notification.mode`): notes by default; the removed `commande`
-// spelling and an unknown value are configuration errors.
-func NotificationMode(raw string, tr *Translator) (string, error) {
-	mode := configChoice(raw, "notes")
-	if mode == "commande" { //nolint:misspell // the removed French spelling of the setting
-		return "", &AppError{Code: codeConfigInvalid, Reason: tr.T("erreur.notification.mode_retire",
-			StringParam("mode", mode), StringParam("nouveau", "command"))}
-	}
-	for _, known := range NotificationModes {
-		if mode == known {
-			return mode, nil
-		}
-	}
-	return "", &AppError{Code: codeConfigInvalid, Reason: tr.T("erreur.notification.mode_inconnu",
-		StringParam("mode", mode), StringParam("modes", strings.Join(NotificationModes, " | ")))}
 }
 
 // approvalRefusal is one refusal of the gate under the owner's-approval rule.
@@ -183,7 +167,9 @@ func PlanVerifiedApproval(reference *string, threadsAllowed bool, notificationRa
 		return ApprovalPlan{}, approvalRefusal(CodeApprovalOutsideMode,
 			tr.T("refus.parole.hors_mode_notes", StringParam("ref", pythonStrip(given))), tr)
 	}
-	mode, err := NotificationMode(notificationRaw, tr)
+	// The gate asks one thing: is the channel the bridge? It keeps the validation and the refusal texts it always had:
+	// an absent mode is notes, as with a Microsoft 365 account (ResolveNotificationMode with microsoft365 true).
+	mode, err := ResolveNotificationMode(notificationRaw, true, tr)
 	if err != nil {
 		return ApprovalPlan{}, err
 	}
