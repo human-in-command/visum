@@ -59,7 +59,7 @@ func (r *proposeRun) fail(err error) int {
 }
 
 func (r *proposeRun) failStore(err error) int {
-	return failUsage(r.native, r.internal, err.Error(), r.wantJSON, r.stdout, r.stderr)
+	return writeAppFailure(r.native, r.internal, err, r.wantJSON, r.stdout, r.stderr) // a refusal of the store keeps its code
 }
 
 // proposeVerb answers `propose`.

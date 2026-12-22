@@ -1926,6 +1926,15 @@
     },
     "scope": {
      "key": "cmd.cle-client perimetre"
+    },
+    "subscribe": {
+     "key": "cmd.cle-client abonner"
+    },
+    "unsubscribe": {
+     "key": "cmd.cle-client desabonner"
+    },
+    "wake": {
+     "key": "cmd.cle-client reveil"
     }
    }
   },
@@ -2048,6 +2057,162 @@
      ],
      "help": {
       "key": "arg.cle-client.vider"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.id-cle-client"
+     },
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "client-key subscribe": {
+   "description": {
+    "key": "cmd.cle-client abonner"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.cle-client abonner.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.cle-client abonner.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.cle-client abonner.sujet"
+     },
+     "metavar": "TOPIC"
+    },
+    {
+     "flags": [
+      "--reason"
+     ],
+     "help": {
+      "key": "arg.cle-client abonner.motif"
+     },
+     "metavar": "{owner,auto_channel,urgent,incoming_message,topic_to_scope,checkpoint,health}"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.id-cle-client"
+     },
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "client-key unsubscribe": {
+   "description": {
+    "key": "cmd.cle-client desabonner"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.cle-client abonner.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.cle-client abonner.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--topic"
+     ],
+     "help": {
+      "key": "arg.cle-client abonner.sujet"
+     },
+     "metavar": "TOPIC"
+    },
+    {
+     "flags": [
+      "--reason"
+     ],
+     "help": {
+      "key": "arg.cle-client abonner.motif"
+     },
+     "metavar": "{owner,auto_channel,urgent,incoming_message,topic_to_scope,checkpoint,health}"
+    },
+    {
+     "flags": [
+      "--all"
+     ],
+     "help": {
+      "key": "arg.cle-client desabonner.all"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.id-cle-client"
+     },
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "client-key wake": {
+   "description": {
+    "key": "cmd.cle-client reveil"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--command"
+     ],
+     "help": {
+      "key": "arg.cle-client reveil.command"
+     },
+     "metavar": "COMMAND"
+    },
+    {
+     "flags": [
+      "--detach"
+     ],
+     "help": {
+      "key": "arg.cle-client reveil.detach"
+     }
+    },
+    {
+     "flags": [
+      "--clear"
+     ],
+     "help": {
+      "key": "arg.cle-client reveil.clear"
      }
     }
    ],

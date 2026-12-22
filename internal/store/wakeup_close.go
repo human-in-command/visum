@@ -111,7 +111,7 @@ func (d *DB) readWakeupForClose(ctx context.Context, wakeupID int64) (WakeupRow,
 	var wakeup WakeupRow
 	var msgs []core.WakeupMessageStatus
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, "SELECT * FROM reveil WHERE id=?", wakeupID)
+		row, err := oneRow(ctx, c, "SELECT * FROM reveil WHERE id=? AND "+d.wakeupView.readable("reveil"), wakeupID)
 		if err != nil {
 			return err
 		}

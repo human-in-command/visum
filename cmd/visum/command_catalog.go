@@ -169,6 +169,9 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "client-key revoke", verb: clientKeyRevokeDecl, class: core.ClassKeyAdmin, effect: effectGovernance, mcp: mcpNever},
 		{path: "client-key role", verb: clientKeyRoleDecl, class: core.ClassKeyAdmin, effect: effectGovernance, mcp: mcpNever},
 		{path: "client-key scope", verb: clientKeyScopeDecl, class: core.ClassKeyAdmin, effect: effectGovernance, mcp: mcpNever},
+		{path: "client-key subscribe", verb: clientKeySubscribeDecl, class: core.ClassKeyAdmin, effect: effectGovernance, mcp: mcpNever},
+		{path: "client-key unsubscribe", verb: clientKeyUnsubscribeDecl, class: core.ClassKeyAdmin, effect: effectGovernance, mcp: mcpNever},
+		{path: "client-key wake", verb: clientKeyWakeDecl, class: core.ClassConsole, effect: effectGovernance, mcp: mcpNever},
 		{path: "collect", verb: collectDecl, class: core.ClassDraft, effect: effectLocal},
 
 		{path: "collection backfill-accounts", verb: collectionBackfillAccountsLeaf, class: core.ClassDraft, effect: effectLocal},
@@ -332,7 +335,7 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "topic repo", verb: topicRepoLeaf, class: core.ClassDraft, effect: effectLocal},
 		{path: "topic set", verb: topicSetLeaf, class: core.ClassDraft, effect: effectLocal},
 
-		{path: "wakeup close", verb: wakeupCloseDecl, class: core.ClassDraft, effect: effectLocal},
+		{path: "wakeup close", verb: wakeupCloseDecl, class: core.ClassDraft, effect: effectLocal, reach: true},
 		{path: "wakeup incoming", verb: wakeupIncomingDecl, class: core.ClassGovernance, effect: effectGovernance},
 		{path: "wakeup list", name: "reveil lister", run: runWakeup, args: wakeupListDecl, class: core.ClassRead, effect: effectRead, reach: true},
 		{path: "wakeup pace list", verb: paceListDecl, class: core.ClassRead, effect: effectRead},

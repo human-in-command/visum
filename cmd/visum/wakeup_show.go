@@ -36,6 +36,9 @@ func wakeupShowVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 			core.StringParam("valeur", v.pos(0)))                                      //nolint:misspell // internal param name
 		return failUsage(native, internal, reason, wantJSON, stdout, stderr)
 	}
+	if err := seeWakeups(context.Background(), native, v.globals); err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
 	res, err := native.db.WakeupShowFull(context.Background(), store.WakeupShowInput{
 		ID: id, FullRules: v.flag("full_rules"), By: v.globals.actor, Now: nowISO(native),
 		Location: native.rt.loc, Translator: native.rt.tr, DefaultMark: defaultMarkOf(native),
@@ -65,6 +68,9 @@ func wakeupShowObject(res store.WakeupShowResult, native nativeRead) core.Value 
 		fld("premier_appel", core.BoolValue(res.FirstCall)),                //nolint:misspell // internal key, translated at the boundary
 		fld("suite", nullableTextValue(w.FollowUp)),                        //nolint:misspell // internal key, translated at the boundary
 	)
+	if w.ClientKey != nil {
+		obj.Set("client_key", core.StringValue(*w.ClientKey))
+	}
 	if len(res.Context.Groups) > 0 {
 		obj.Set("groupes_a_decider", stringsValue(res.Context.Groups)) //nolint:misspell // internal key, translated at the boundary
 	}

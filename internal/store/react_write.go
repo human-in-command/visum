@@ -57,7 +57,7 @@ func (d *DB) ReserveReaction(ctx context.Context, in ReactionReservation) (int64
 			return nil
 		}
 		seal := core.SealText(core.SealedReactionText(in.Reaction, in.Remove))
-		return consumePreflight(ctx, c, in.PreflightID, seal, in.Now, sendID, in.Translator)
+		return d.consumePreflight(ctx, c, in.PreflightID, seal, in.Now, sendID, in.Translator)
 	})
 	if err != nil {
 		return 0, err

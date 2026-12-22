@@ -42,6 +42,13 @@ func readBridgeApproval(native nativeRead, thread, message int64) func(context.C
 	}
 }
 
+// readBridgeReply reads another message of the thread of an approval.
+func readBridgeReply(native nativeRead, thread int64) func(context.Context, int64) (*core.BridgeMessage, error) {
+	return func(ctx context.Context, message int64) (*core.BridgeMessage, error) {
+		return readBridgeApproval(native, thread, message)(ctx)
+	}
+}
+
 // bridgeApproval verifies the approval of one bridge message: the stored row, or the failure to answer (a refusal
 // included, after the bridge answer was recorded).
 func bridgeApproval(native nativeRead, thread, message int64) (store.ApprovalRecord, error) {
@@ -57,7 +64,8 @@ func bridgeApproval(native nativeRead, thread, message int64) (store.ApprovalRec
 		native.gateWarnings.add(warning)
 	}
 	record, err := native.db.CheckBridgeApproval(context.Background(), store.BridgeApprovalRequest{
-		Thread: thread, Message: message, Now: nowISO(native),
+		ReadMessage: readBridgeReply(native, thread),
+		Thread:      thread, Message: message, Now: nowISO(native),
 		ExpectedAuthor: func() (string, error) { return bridgeSetting(native, "owner_author") },
 		Read:           readBridgeApproval(native, thread, message),
 	})

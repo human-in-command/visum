@@ -78,6 +78,15 @@ func enforceClientKeyGate(ctx context.Context, db *store.DB, confFile *core.INIF
 	return &rec, nil
 }
 
+// refuseOutsideConsole refuses a console leaf (core.ClassConsole) that opens the owner's database to a call through the
+// socket or with a client key, before the gate: asking for a key, or naming a role, would promise what no key gets.
+func refuseOutsideConsole(rt runtimeConfig, leaf, presentedKey string, servedBySocket bool) error {
+	if d, _ := commandOf(leaf); d.class != core.ClassConsole {
+		return nil
+	}
+	return core.ConsoleOnly(presentedKey, servedBySocket, rt.tr)
+}
+
 // authorizeClientKey is what the authenticated key may do with the leaf called: its role first (#795), then its
 // reach (#721). Nothing for a call the gate asked no key of (rec nil). leaf is the catalogue name of the command.
 func authorizeClientKey(ctx context.Context, db *store.DB, rt runtimeConfig, rec *store.ClientKeyRecord,

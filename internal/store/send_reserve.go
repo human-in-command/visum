@@ -81,7 +81,7 @@ func (d *DB) ReserveSend(ctx context.Context, in SendReservation) (SendReserved,
 		if in.PreflightID == 0 {
 			return nil
 		}
-		return consumePreflight(ctx, c, in.PreflightID, core.SealText(in.Text), in.Now, out.SendID, in.Translator)
+		return d.consumePreflight(ctx, c, in.PreflightID, core.SealText(in.Text), in.Now, out.SendID, in.Translator)
 	})
 	if err != nil {
 		return SendReserved{}, err
@@ -175,8 +175,11 @@ func isConstraintFailure(err error) bool {
 
 // consumePreflight uses the pre-flight once, for this send (`consommer`): still confirmed, unused, sealed on this text
 // and valid at now. Anything else refuses, and the reservation goes with it.
-func consumePreflight(ctx context.Context, c *sql.Conn, preflightID int64, textSeal, now string, sendID int64,
+func (d *DB) consumePreflight(ctx context.Context, c *sql.Conn, preflightID int64, textSeal, now string, sendID int64,
 	tr *core.Translator) error {
+	if err := d.requireUnclaimedOnConn(ctx, c, preflightID, sendID, nil, nil, now); err != nil {
+		return err
+	}
 	res, err := c.ExecContext(ctx, "UPDATE main.preflight SET etat='consomme', consomme_le=?, envoi_id=? WHERE id=? "+
 		"AND etat='confirme' AND envoi_id IS NULL AND texte_sha256=? AND expire_le>?",
 		now, sendID, preflightID, textSeal, now)

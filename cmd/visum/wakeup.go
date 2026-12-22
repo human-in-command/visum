@@ -95,6 +95,9 @@ func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Write
 		return code
 	}
 	defer func() { _ = native.db.Close() }()
+	if err := seeWakeups(context.Background(), native, parsed.globals); err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
 	return wakeupList(native, context.Background(), internal, parsed.all, limit, wantJSON, stdout, stderr)
 }
 
@@ -144,7 +147,7 @@ func wakeupList(native nativeRead, ctx context.Context, internal string, all boo
 	truncated := int64(len(items)) < total
 	values := make([]core.Value, len(items))
 	for i, item := range items {
-		values[i] = core.ObjectValue(core.NewOrderedObject(
+		entry := core.NewOrderedObject(
 			core.Field{Key: "id", Value: core.IntValue(item.Wakeup.ID)},
 			core.Field{Key: "le", Value: localTextValue(item.Wakeup.At, native.rt.loc)},
 			core.Field{Key: "motif", Value: core.StringValue(item.Wakeup.Reason)},
@@ -152,7 +155,11 @@ func wakeupList(native nativeRead, ctx context.Context, internal string, all boo
 			core.Field{Key: "pris_en_compte", Value: localTextValue(item.Wakeup.AcknowledgedAt, native.rt.loc)},
 			core.Field{Key: "suite", Value: nullableTextValue(item.Wakeup.FollowUp)},
 			core.Field{Key: "messages", Value: core.IntValue(item.Messages)},
-		))
+		)
+		if item.Wakeup.ClientKey != nil {
+			entry.Set("client_key", core.StringValue(*item.Wakeup.ClientKey))
+		}
+		values[i] = core.ObjectValue(entry)
 	}
 	data := core.ObjectValue(core.NewOrderedObject(
 		core.Field{Key: "reveils", Value: core.ListValue(values)},

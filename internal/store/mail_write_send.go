@@ -53,7 +53,7 @@ func (d *DB) ReserveMailSend(ctx context.Context, in MailSendReservation) (int64
 		if err != nil {
 			return err
 		}
-		return consumePreflight(ctx, c, in.PreflightID, core.SealText(in.Text), in.Now, sendID, in.Translator)
+		return d.consumePreflight(ctx, c, in.PreflightID, core.SealText(in.Text), in.Now, sendID, in.Translator)
 	})
 	if err != nil {
 		return 0, err
@@ -62,9 +62,13 @@ func (d *DB) ReserveMailSend(ctx context.Context, in MailSendReservation) (int64
 }
 
 // ConsumeDraftPreflight uses the pre-flight once for a draft: no send row, as nothing leaves.
-func (d *DB) ConsumeDraftPreflight(ctx context.Context, preflightID int64, text, now string,
+func (d *DB) ConsumeDraftPreflight(ctx context.Context, preflightID int64, messageID, proposalID *int64,
+	text, now string,
 	tr *core.Translator) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
+		if err := d.requireUnclaimedOnConn(ctx, c, preflightID, 0, messageID, proposalID, now); err != nil {
+			return err
+		}
 		res, err := c.ExecContext(ctx, "UPDATE main.preflight SET etat='consomme', consomme_le=?, envoi_id=NULL WHERE id=? "+
 			"AND etat='confirme' AND envoi_id IS NULL AND texte_sha256=? AND expire_le>?",
 			now, preflightID, core.SealText(text), now)

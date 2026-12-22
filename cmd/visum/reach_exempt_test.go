@@ -17,7 +17,7 @@ var reachExempt = map[string][]string{
 	"read or write of messages and conversations that is not cut to a reach": {
 		"candidates", "channel attach-members", "channel list", "channel make-reactive", "channel reactive", "channel set",
 		"context case", "context person", "exchanges", "link search", "message qualify", "message sender", "reading seen",
-		"report deliveries", "route", "routing coverage", "wakeup close",
+		"report deliveries", "route", "routing coverage",
 	},
 	"acts on a person across every space: the effect of the command has no reach": {
 		"person add", "person distinct", "person merge", "person merge-preview", "person seal", "person unseal",
@@ -44,8 +44,8 @@ var reachExempt = map[string][]string{
 		"message refetch-source-class", "message sender-backfill", "watch",
 	},
 	"administers the installation": {
-		"backup", "client-key create", "client-key list", "client-key revoke", "client-key role", "client-key scope", "connection", "health",
-		"setting list", "setting reset", "setting set", "wakeup test",
+		"backup", "client-key create", "client-key list", "client-key revoke", "client-key role", "client-key scope",
+		"client-key subscribe", "client-key unsubscribe", "client-key wake", "connection", "health", "setting list", "setting reset", "setting set", "wakeup test",
 	},
 	"opens no data of the owner itself: the calls it carries pass the gate": {"demo", "help", "mcp", "serve"},
 }

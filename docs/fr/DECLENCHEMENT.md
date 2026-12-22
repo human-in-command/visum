@@ -114,6 +114,31 @@ mode = none
 - L'agent est lancé à la demande (voir plus bas) et lit les réveils à ce moment-là.
 - Les comptes rendus d'envoi automatique sont relayés à l'agent (voir plus bas), jamais postés dans un chat.
 
+## Plusieurs agents : un chemin de réveil par clé client
+
+Une installation peut faire tourner plusieurs agents, chacun avec sa clé client (`visum client-key create --label NOM --role R`). Par défaut ils partagent tous un seul chemin de réveil, le chemin **principal**. Abonner une clé lui donne le sien :
+
+```sh
+visum client-key subscribe 3 --space lab           # aussi --account C, --topic S ; chacun répétable
+visum client-key subscribe 3 --reason owner        # réveillée dès que le titulaire écrit
+visum client-key wake 3 --command "lab-agent -p" --detach
+visum client-key unsubscribe 3 --space lab         # ou --all
+```
+
+- **Ce que reçoit une clé** : les messages des comptes, espaces et sujets auxquels elle est abonnée, quel que soit le motif, et tous les réveils des motifs auxquels elle est abonnée. Un message auquel deux clés sont abonnées réveille les deux. Ce à quoi aucune clé n'est abonnée reste sur le chemin principal : rien ne se perd. Les réveils `owner` ne suivent que le motif `owner`. Sans aucun abonnement, tout marche comme avec un seul agent.
+- **Périmètre** : une clé n'est jamais réveillée pour un message hors de son périmètre (`client-key scope`), relu à chaque passe ; un abonnement hors périmètre ne réveille rien, et `subscribe` le dit. Un réveil sans message (`checkpoint`, `health`) ne va qu'à une clé sans périmètre.
+- **Chaque chemin a les siens** : réveil ouvert, rythme et rappels. Une conversation retenue pour une clé en réveille quand même une autre.
+- **Commande de réveil d'une clé** : le programme que Visum lance pour ses réveils, quoi que dise `[notification] mode` ; la ligne, `--detach` et `delai_s` marchent comme dans le mode `command`. Chaque clé a son propre « un seul agent à la fois », et son journal à côté de `wake.log` (`wake-key-3.log`). `--clear` la retire. Comme c'est un programme que Visum lance, **seul le terminal du titulaire l'écrit** : un appel par la socket ou avec une clé client, quelle qu'elle soit, est refusé (`console_only`). `client-key list` la montre.
+- **Une clé sans commande de réveil** est réveillée par le canal principal, son libellé devant la ligne : `[lab-agent] réveil 12 : urgent`. Les comptes rendus des envois automatiques d'une clé abonnée portent le même libellé : le titulaire sait quel agent écrit dans son fil.
+- **Lectures** : avec sa clé, un agent abonné ne voit que ses réveils dans `wakeup list|show|close`, `welcome`, `state`, `to-handle` et `brief --today` ; un agent sans abonnement voit ceux du chemin principal. Il faut la clé pour cela en mode open aussi (`--client-key` ou `VISUM_CLIENT_KEY`), et une clé fausse est refusée. Sur le terminal du titulaire, sans clé, `wakeup list` et `wakeup show` les donnent tous, `client_key` disant à qui est chacun.
+- **Quand une clé s'arrête** : la révoquer, ou retirer son dernier abonnement, rend ses réveils ouverts au chemin principal, qui annonce ceux que personne n'avait lus.
+- **Qui acquitte et qui clôt** : seule la clé à qui est un réveil l'acquitte, par son premier `wakeup show` ; le terminal du titulaire qui le regarde ne l'acquitte pas. Une clé clôt ses propres réveils et aucun autre, avec ou sans périmètre (rôle `drafter` ou au-dessus). Le terminal du titulaire peut les clore tous.
+
+Deux limites :
+
+- Réduire le périmètre d'une clé ne reprend pas les messages déjà dans ses réveils ouverts ; ce que la clé lit est coupé au nouveau périmètre aussitôt.
+- Un message est traité une fois pour tous : quand une clé le clôt (`wakeup close --messages`, `message qualify`) pendant que le rythme d'une autre le retient encore, l'autre n'est plus réveillée pour lui.
+
 ## Comptes rendus d'envoi automatique
 
 Un envoi automatique (un mandat permet à Visum d'envoyer sans pre-flight du titulaire) produit un compte rendu. Sa destination dépend du mode :

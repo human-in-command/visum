@@ -237,6 +237,9 @@ func runState(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	ctx := context.Background()
 	tr := native.rt.tr
 	nowISO := core.ToUTCISO(native.now)
+	if err := seeWakeups(context.Background(), native, parsed.globals); err != nil {
+		return writeAppFailure(native, "etat", err, wantJSON, stdout, stderr)
+	}
 	snap, err := native.db.StateSnapshot(ctx, nowISO)
 	if err != nil {
 		return fail(err.Error())

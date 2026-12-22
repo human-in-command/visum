@@ -52,6 +52,10 @@ func (r *reactRun) declaredApproval(ctx context.Context, plan core.ApprovalPlan)
 	declared := core.ApprovalEvidence{Present: true, CheckStatus: core.ApprovalStatusUnverified,
 		Source: core.ApprovalSourceDeclared}
 	if r.v.flag("simuler") {
+		if err := r.native.db.RequireDesignated(ctx, plan.Text); err != nil {
+			gateRefusals, code, done := r.gateFailure(err)
+			return nil, gateRefusals, code, done
+		}
 		return &declared, nil, 0, false
 	}
 	id, err := r.native.db.DeclareApproval(ctx, plan.Text)

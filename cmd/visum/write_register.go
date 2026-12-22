@@ -79,5 +79,5 @@ func registerNoteFailure(native nativeRead, internal string, messageID int64, er
 		reason := native.rt.tr.T("msg.services_envoi.message_not_found", core.IntParam("id", messageID))
 		return failCode(native, internal, "message_introuvable", reason, wantJSON, stdout, stderr)
 	}
-	return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	return writeAppFailure(native, internal, err, wantJSON, stdout, stderr) // a refusal of the store keeps its code
 }

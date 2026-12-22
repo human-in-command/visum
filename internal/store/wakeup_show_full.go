@@ -46,8 +46,8 @@ type WakeupShowResult struct {
 	Warnings    []string
 }
 
-// WakeupShowFull answers `wakeup show`: the reads, the acknowledgement on the first call, the blocks, then
-// the trace of the rules shown on the first call.
+// WakeupShowFull answers `wakeup show`: the reads, the acknowledgement on the first call of the caller it waits for,
+// the blocks, then the trace of the rules shown on the first call.
 func (d *DB) WakeupShowFull(ctx context.Context, in WakeupShowInput) (WakeupShowResult, error) {
 	data, found, err := d.WakeupShow(ctx, in.ID)
 	if err != nil {
@@ -66,8 +66,9 @@ func (d *DB) WakeupShowFull(ctx context.Context, in WakeupShowInput) (WakeupShow
 	if err != nil {
 		return WakeupShowResult{}, err
 	}
-	out := WakeupShowResult{Wakeup: data.Wakeup, FirstCall: data.Wakeup.AcknowledgedAt == nil, Context: wakeCtx,
-		Messages: shapeWakeupMessages(data, summaries, wakeCtx.MergeHints, tr)}
+	out := WakeupShowResult{Wakeup: data.Wakeup, Context: wakeCtx,
+		FirstCall: data.Wakeup.AcknowledgedAt == nil && data.Wakeup.ForCaller,
+		Messages:  shapeWakeupMessages(data, summaries, wakeCtx.MergeHints, tr)}
 	if out.FirstCall {
 		if err := d.acknowledgeWakeup(ctx, in); err != nil {
 			return WakeupShowResult{}, err

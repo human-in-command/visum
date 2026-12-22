@@ -62,6 +62,7 @@ func (r *sendRun) simulatedOverrideApproval(ctx context.Context) (markSwitch, er
 		switch plan.Step {
 		case core.ApprovalDeclare:
 			record = store.ApprovalRecord{Source: core.ApprovalSourceDeclared}
+			err = r.native.db.RequireDesignated(ctx, plan.Text)
 		case core.ApprovalCheckNotes:
 			record, err = r.native.db.CheckNotesApprovalDryRun(ctx, plan.NotesID, tr)
 		case core.ApprovalAskBridge:

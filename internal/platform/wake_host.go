@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -20,20 +21,26 @@ const wakeLogMaxBytes = 5 << 20
 
 var errWakeLock = errors.New("cannot take the wake lock")
 
-// WakeHost implements core.WakeHost in one state folder.
-type WakeHost struct{ dir string }
+// WakeHost implements core.WakeHost in one state folder. suffix tells the files of a client key from the main ones.
+type WakeHost struct{ dir, suffix string }
 
 // NewWakeHost keeps the marker, the lock and the log of the wake command in dir.
 func NewWakeHost(dir string) *WakeHost { return &WakeHost{dir: dir} }
 
-// LogPath is where the output of the command goes.
-func (h *WakeHost) LogPath() string { return filepath.Join(h.dir, "wake.log") }
+// NewKeyWakeHost is NewWakeHost for the wake command of one client key (visum#433): its own marker, lock and log, so
+// that one agent at work holds only its own wake-ups.
+func NewKeyWakeHost(dir string, keyID int64) *WakeHost {
+	return &WakeHost{dir: dir, suffix: "-key-" + strconv.FormatInt(keyID, 10)}
+}
 
-func (h *WakeHost) runPath() string { return filepath.Join(h.dir, "wake-run.json") }
+// LogPath is where the output of the command goes.
+func (h *WakeHost) LogPath() string { return filepath.Join(h.dir, "wake"+h.suffix+".log") }
+
+func (h *WakeHost) runPath() string { return filepath.Join(h.dir, "wake-run"+h.suffix+".json") }
 
 // Exclusive runs fn under the wake lock.
 func (h *WakeHost) Exclusive(fn func() error) error {
-	lock := NewFileLock(filepath.Join(h.dir, "wake-run.lock"), true)
+	lock := NewFileLock(filepath.Join(h.dir, "wake-run"+h.suffix+".lock"), true)
 	if !lock.Acquire() {
 		return fmt.Errorf("%w in %s", errWakeLock, h.dir)
 	}

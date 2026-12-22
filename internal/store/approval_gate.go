@@ -57,6 +57,9 @@ func approvalFromRow(row map[string]any) ApprovalRecord {
 func (d *DB) DeclareApproval(ctx context.Context, text string) (int64, error) {
 	var id int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
+		if err := d.requireDesignatedOnConn(ctx, c, text); err != nil {
+			return err
+		}
 		if _, err := c.ExecContext(ctx, sqlDeclareApproval, core.ApprovalThreadDeclared, text,
 			core.ApprovalSourceDeclared, core.ApprovalThreadDeclared); err != nil {
 			return fmt.Errorf("record the declared approval: %w", err)
@@ -165,7 +168,11 @@ func recordNotesApprovalOnConn(ctx context.Context, c *sql.Conn, message map[str
 func (d *DB) notesCheckOnConn(ctx context.Context, c *sql.Conn, notesID, now string,
 	tr *core.Translator) (map[string]any, core.ApprovalCheck, error) {
 	if d.reach != nil {
-		return d.scopedApprovalOnConn(ctx, c, notesID, now, tr)
+		message, check, err := d.scopedApprovalOnConn(ctx, c, notesID, now, tr)
+		if err != nil {
+			return nil, core.ApprovalCheck{}, err
+		}
+		return message, check, d.requireNotesDesignationsOnConn(ctx, c, message)
 	}
 	message, err := notesMessageOnConn(ctx, c, notesID)
 	if err != nil {
@@ -179,7 +186,7 @@ func (d *DB) notesCheckOnConn(ctx context.Context, c *sql.Conn, notesID, now str
 	if check.Status != core.ApprovalStatusVerified {
 		return nil, core.ApprovalCheck{}, core.NotesApprovalRefusal(check, notesID, tr)
 	}
-	return message, check, nil
+	return message, check, d.requireNotesDesignationsOnConn(ctx, c, message)
 }
 
 // CheckNotesApproval verifies an approval of the owner's notes chat locally (`controler_notes`): the message

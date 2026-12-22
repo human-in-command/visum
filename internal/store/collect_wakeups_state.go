@@ -75,12 +75,12 @@ type wakeupContextInput struct {
 	InWindow       bool
 	CheckpointOpen bool
 	PassSchedule   core.Schedule
+	Paths          wakeupPathSet
 }
 
 type builtWakeupInput struct {
 	State          core.WakeupState
-	OpenWakeup     *openWakeupRow
-	OpenOwner      *openWakeupRow
+	Open           pathOpenWakeups // of the main path
 	RepeatedAlerts []RepeatedWarningAlert
 	ReadingIDs     []int64
 }
@@ -145,11 +145,14 @@ func (d *DB) planAndEmitPassWakeupsOnConn(ctx context.Context, c *sql.Conn,
 		Rights: opts.Rights, NewMessages: opts.NewMessages, InWindow: inWindow,
 		CheckpointOpen: checkpointOpen, PassSchedule: passSched,
 	}
+	if wIn.Paths, err = wakeupPathsOnConn(ctx, c); err != nil {
+		return PassWakeupOutcome{}, err
+	}
 	built, err := d.buildWakeupStateOnConn(ctx, c, wIn)
 	if err != nil {
 		return PassWakeupOutcome{}, err
 	}
-	plan, err := core.PlanWakeups(built.State, tr)
+	plan, open, err := planPathsOnConn(ctx, c, wIn, built, tr)
 	if err != nil {
 		return PassWakeupOutcome{}, err
 	}
@@ -158,8 +161,8 @@ func (d *DB) planAndEmitPassWakeupsOnConn(ctx context.Context, c *sql.Conn,
 		return PassWakeupOutcome{}, err
 	}
 	sign := family == "reel" && !opts.DryRun
-	emitted, err := d.emitWakeupPlanOnConn(ctx, c, plan.Wakeups, built.OpenWakeup, built.OpenOwner,
-		opts.Now, family, built.State.Checkpoint, sign, built.ReadingIDs, tr)
+	emitted, err := d.emitWakeupPathsOnConn(ctx, c, plan.Paths, open, wakeupEmission{
+		Now: opts.Now, Family: family, Point: built.State.Checkpoint, Sign: sign, ReadingIDs: built.ReadingIDs}, tr)
 	if err != nil {
 		return PassWakeupOutcome{}, err
 	}
@@ -175,18 +178,16 @@ func (d *DB) planAndEmitPassWakeupsOnConn(ctx context.Context, c *sql.Conn,
 		for _, s := range toSignal {
 			already[s.ID] = true
 		}
-		resignLines, resignSigs, rerr := selectResignsOnConn(ctx, c, wIn, already, tr)
-		if rerr != nil {
-			return PassWakeupOutcome{}, rerr
+		for _, keyID := range wIn.Paths.ids() {
+			resignLines, resignSigs, rerr := selectResignsOnConn(ctx, c, wIn, keyID, already, tr)
+			if rerr != nil {
+				return PassWakeupOutcome{}, rerr
+			}
+			lines = append(lines, resignLines...)
+			toSignal = append(toSignal, resignSigs...)
 		}
-		lines = append(lines, resignLines...)
-		toSignal = append(toSignal, resignSigs...)
 	}
-	plannedMsgIDs := []int64{}
-	for _, item := range plan.Wakeups {
-		plannedMsgIDs = append(plannedMsgIDs, item.MessageIDs...)
-	}
-	if err := clearPostponedOnConn(ctx, c, plannedMsgIDs); err != nil {
+	if err := clearPostponedOnConn(ctx, c, plan.Done); err != nil {
 		return PassWakeupOutcome{}, err
 	}
 	return PassWakeupOutcome{Wakeups: lines, Postponed: postponed, PendingSignals: toSignal}, nil
@@ -224,11 +225,7 @@ func (d *DB) buildWakeupStateOnConn(ctx context.Context, c *sql.Conn,
 	if err != nil {
 		return builtWakeupInput{}, err
 	}
-	openWakeup, err := openWakeupOnConn(ctx, c, in.NowTime, in.Family, "")
-	if err != nil {
-		return builtWakeupInput{}, err
-	}
-	openOwner, err := openWakeupOnConn(ctx, c, in.NowTime, in.Family, core.WakeupOwner)
+	open, err := openWakeupsOfPathOnConn(ctx, c, in, core.MainWakeupKey)
 	if err != nil {
 		return builtWakeupInput{}, err
 	}
@@ -242,14 +239,7 @@ func (d *DB) buildWakeupStateOnConn(ctx context.Context, c *sql.Conn,
 		Now: in.Now, Zone: in.Zone, NewMessages: in.NewMessages, PostponedMessages: postponed,
 		OutsideHours: !in.InWindow, CalmMinutes: calmMin, MaxPostponeMinutes: maxPostpone,
 		Checkpoint: point, CheckpointsDone: emitted, CheckpointOutsideHours: in.CheckpointOpen && !in.InWindow,
-	}
-	if openWakeup != nil {
-		id := openWakeup.ID
-		state.OpenWakeupID = &id
-	}
-	if openOwner != nil {
-		id := openOwner.ID
-		state.OpenOwnerWakeupID = &id
+		OpenWakeupID: open.any.id(), OpenOwnerWakeupID: open.owner.id(),
 	}
 	// computed in every hour: a dead collection is told outside the working window too (core.healthWakeup decides)
 	state.Health, err = healthStateOnConn(ctx, c, in, statuses, repeated)
@@ -263,10 +253,7 @@ func (d *DB) buildWakeupStateOnConn(ctx context.Context, c *sql.Conn,
 	if err := populateWakeupConversationsOnConn(ctx, c, in, &state); err != nil {
 		return builtWakeupInput{}, err
 	}
-	return builtWakeupInput{
-		State: state, OpenWakeup: openWakeup, OpenOwner: openOwner,
-		RepeatedAlerts: repeated, ReadingIDs: readingIDs,
-	}, nil
+	return builtWakeupInput{State: state, Open: open, RepeatedAlerts: repeated, ReadingIDs: readingIDs}, nil
 }
 
 func loadAndMarkPostponedOnConn(ctx context.Context, c *sql.Conn) ([]core.WakeupMessage, error) {
@@ -290,7 +277,8 @@ func populateWakeupConversationsOnConn(ctx context.Context, c *sql.Conn,
 	in wakeupContextInput, state *core.WakeupState) error {
 	combined := append(append([]core.WakeupMessage{}, state.NewMessages...), state.PostponedMessages...)
 	var err error
-	state.Bursts, err = burstsOnConn(ctx, c, combined)
+	owns := in.Paths.owns("r", core.MainWakeupKey)
+	state.Bursts, err = burstsOnConn(ctx, c, combined, owns)
 	if err != nil {
 		return err
 	}
@@ -304,7 +292,7 @@ func populateWakeupConversationsOnConn(ctx context.Context, c *sql.Conn,
 	if err != nil {
 		return err
 	}
-	state.Paces, err = pacesOnConn(ctx, c, in.Now, in.Family, combined, in.AccountID)
+	state.Paces, err = pacesOnConn(ctx, c, in.Now, in.Family, combined, in.AccountID, owns)
 	return err
 }
 
@@ -324,13 +312,15 @@ func parseQuietMinutes(raw string) int {
 	return n
 }
 
-func openWakeupOnConn(ctx context.Context, c *sql.Conn, now time.Time, family, reason string) (*openWakeupRow, error) {
+// openWakeupOnConn is the newest open wake-up of the path owns keeps, of one reason when reason names it.
+func openWakeupOnConn(ctx context.Context, c *sql.Conn, now time.Time, family, reason, owns string) (*openWakeupRow, error) {
 	cutoff := core.ToUTCISO(now.Truncate(time.Second).Add(-time.Duration(core.OpenWakeupMaxMinutes) * time.Minute))
-	query := "SELECT id, motif FROM reveil WHERE pris_en_compte_le IS NULL AND " + wakeupFamilyFilter(family) + " AND le>=?"
+	query := "SELECT id, motif FROM reveil WHERE pris_en_compte_le IS NULL AND " + wakeupFamilyFilter(family) +
+		" AND le>=? AND " + owns
 	args := []any{cutoff}
 	if reason != "" {
 		query = "SELECT id, motif FROM reveil WHERE motif=? AND pris_en_compte_le IS NULL AND " +
-			wakeupFamilyFilter(family) + " AND le>=?"
+			wakeupFamilyFilter(family) + " AND le>=? AND " + owns
 		args = []any{reason, cutoff}
 	}
 	row, err := oneRow(ctx, c, query+" ORDER BY id DESC LIMIT 1", args...)
@@ -360,7 +350,8 @@ func loadPostponedMessagesOnConn(ctx context.Context, c *sql.Conn) ([]core.Wakeu
 	return out, nil
 }
 
-func seenMessageIDsOnConn(ctx context.Context, c *sql.Conn, ids []int64, beforeWakeupID *int64) (map[int64]bool, error) {
+func seenMessageIDsOnConn(ctx context.Context, c *sql.Conn, ids []int64, beforeWakeupID *int64,
+	owns string) (map[int64]bool, error) {
 	if len(ids) == 0 {
 		return map[int64]bool{}, nil
 	}
@@ -372,7 +363,7 @@ func seenMessageIDsOnConn(ctx context.Context, c *sql.Conn, ids []int64, beforeW
 	rows, err := rowMap(ctx, c,
 		"SELECT DISTINCT rm.message_id FROM reveil_message rm JOIN reveil r ON r.id=rm.reveil_id "+
 			"WHERE r.pris_en_compte_le IS NOT NULL AND (? IS NULL OR r.id<?) "+
-			"AND rm.message_id IN ("+placeHolders(len(ids))+")", args...)
+			"AND "+owns+" AND rm.message_id IN ("+placeHolders(len(ids))+")", args...)
 	if err != nil {
 		return nil, err
 	}
@@ -383,7 +374,8 @@ func seenMessageIDsOnConn(ctx context.Context, c *sql.Conn, ids []int64, beforeW
 	return out, nil
 }
 
-func burstsOnConn(ctx context.Context, c *sql.Conn, messages []core.WakeupMessage) (map[int64][]core.BurstMessage, error) {
+func burstsOnConn(ctx context.Context, c *sql.Conn, messages []core.WakeupMessage,
+	owns string) (map[int64][]core.BurstMessage, error) {
 	chanSet := map[int64]bool{}
 	for _, m := range messages {
 		if !m.OwnerNotes {
@@ -414,7 +406,7 @@ func burstsOnConn(ctx context.Context, c *sql.Conn, messages []core.WakeupMessag
 		if err != nil {
 			return nil, err
 		}
-		seen, err := seenMessageIDsOnConn(ctx, c, ids, nil)
+		seen, err := seenMessageIDsOnConn(ctx, c, ids, nil, owns)
 		if err != nil {
 			return nil, err
 		}
@@ -441,7 +433,7 @@ func reactiveMapOnConn(ctx context.Context, c *sql.Conn, nowISO string) (map[int
 }
 
 func pacesOnConn(ctx context.Context, c *sql.Conn, nowISO, family string,
-	messages []core.WakeupMessage, passAccountID *int64) (map[int64]core.ConversationPace, error) {
+	messages []core.WakeupMessage, passAccountID *int64, owns string) (map[int64]core.ConversationPace, error) {
 	groupIDs := groupChannelIDsOf(messages)
 	if len(groupIDs) == 0 {
 		return map[int64]core.ConversationPace{}, nil
@@ -477,7 +469,7 @@ func pacesOnConn(ctx context.Context, c *sql.Conn, nowISO, family string,
 	out := map[int64]core.ConversationPace{}
 	lastSQL := "SELECT MAX(r.le) AS le FROM reveil r JOIN reveil_message rm ON rm.reveil_id=r.id " +
 		"JOIN message m ON m.id=rm.message_id WHERE m.canal_id=? AND " +
-		wakeupFamilyFilter(family) + " AND " + wakeupDeliveredFilter(family)
+		wakeupFamilyFilter(family) + " AND " + wakeupDeliveredFilter(family) + " AND " + owns
 	for _, g := range groupRows {
 		cid := mustInt(g, "canal_id")
 		acct := intPtr(g, "compte_id")
@@ -533,8 +525,7 @@ func healthStateOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, 
 	repeated []RepeatedWarningAlert) (core.CollectionHealth, error) {
 	family, passKind, rights := in.Family, in.PassKind, in.Rights
 	fam := wakeupFamilyFilter(family)
-	lastSign, err := oneRow(ctx, c,
-		"SELECT notify_ok FROM reveil WHERE "+fam+" AND notify_ok IS NOT NULL ORDER BY id DESC LIMIT 1")
+	refused, err := signalRefusedOnConn(ctx, c, in)
 	if err != nil {
 		return core.CollectionHealth{}, err
 	}
@@ -548,7 +539,7 @@ func healthStateOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, 
 	h := core.CollectionHealth{
 		ConsecutiveFailures: int64(core.HealthFailureCount(passKind, statuses)),
 		TokenInvalid:        rights != nil && !rights.Valid,
-		SignalRefused:       lastSign != nil && rowIntValue(lastSign, "notify_ok") == 0,
+		SignalRefused:       refused,
 		UnreadableChats:     core.PersistentUnreadableChats(statuses, core.UnreadableChatThreshold),
 		Connector:           core.ConnectorOfPassLabel(in.PassLabel),
 	}

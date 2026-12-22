@@ -113,6 +113,31 @@ mode = none
 - The agent is started on demand (see below) and reads them then.
 - Reports of automatic sends are relayed to the agent (see below), never posted to a chat.
 
+## Several Agents: One Wake-Up Path per Client Key
+
+An install may run several agents, each with its own client key (`visum client-key create --label NAME --role ROLE`). By default they all share one wake-up path, the **main** one. Subscribing a key gives it a path of its own:
+
+```sh
+visum client-key subscribe 3 --space lab           # also --account A, --topic T; each repeatable
+visum client-key subscribe 3 --reason owner        # woken whenever the owner writes
+visum client-key wake 3 --command "lab-agent -p" --detach
+visum client-key unsubscribe 3 --space lab         # or --all
+```
+
+- **What a key gets**: the messages of the accounts, spaces and topics it subscribed to, whatever the reason, and every wake-up of the reasons it subscribed to. A message two keys subscribed to wakes both. What no key subscribed to stays on the main path, so nothing is lost. `owner` wake-ups go by the `owner` reason alone. With no subscription at all, everything works as with a single agent.
+- **Reach**: a key is never woken for a message outside its reach (`client-key scope`), read again at each pass; a subscription outside it wakes nothing, and `subscribe` says so. A wake-up with no message (`checkpoint`, `health`) goes only to a key without a reach.
+- **Each path has its own** open wake-up, pace and reminders: a conversation held back for one key still wakes another.
+- **Wake command of a key**: the program Visum runs for its wake-ups, whatever `[notification] mode` says; the line, `--detach` and `delai_s` work as in mode `command`. Each key has its own "one agent at a time", with its log beside `wake.log` (`wake-key-3.log`). `--clear` removes it. Since it is a program Visum runs, **only the owner's terminal writes it**: a call through the socket or with any client key is refused (`console_only`). `client-key list` shows it.
+- **A key without a wake command** is woken through the main channel, its label in front of the line: `[lab-agent] wakeup 12: urgent`. The reports of automatic sends that a subscribed key makes carry the same label, so the owner knows which agent writes in their thread.
+- **Reads**: with its key, a subscribed agent sees only its own wake-ups in `wakeup list|show|close`, `welcome`, `state`, `to-handle` and `brief --today`; an agent without a subscription sees those of the main path. The key is needed for that in open mode too (`--client-key` or `VISUM_CLIENT_KEY`), and a wrong one is refused. On the owner's terminal, without a key, `wakeup list` and `wakeup show` give all of them, with `client_key` naming whose each is.
+- **When a key stops**: revoking it, or removing its last subscription, gives its open wake-ups back to the main path, which announces those nobody had read.
+- **Who acknowledges and closes**: only the key a wake-up belongs to acknowledges it, by its first `wakeup show`; the owner's terminal looking at it does not. A key closes its own wake-ups and no other, with or without a reach (role `drafter` or above). The owner's terminal may close any.
+
+Two limits:
+
+- Narrowing the reach of a key does not take back the messages already in its open wake-ups; what the key reads is cut to the new reach at once.
+- A message is handled once for everyone: when one key closes it (`wakeup close --messages`, `message qualify`) while the pace of another still holds it back, the other is no longer woken for it.
+
 ## Reports of Automatic Sends
 
 An automatic send (a mandate lets Visum send without a pre-flight by the owner) produces a report. Where it goes depends on the mode:

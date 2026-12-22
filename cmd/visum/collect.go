@@ -222,6 +222,9 @@ func (c *collectCall) execute(ctx context.Context, plan core.CollectPlan) int {
 				return c.appFailure(err)
 			}
 		}
+		if wake, err = withKeyChannels(ctx, c.native, wake); err != nil {
+			return c.appFailure(err)
+		}
 	}
 	lock, err := c.native.db.NewCollectionLock(ctx, plan.LockName)
 	if err != nil {

@@ -45,6 +45,9 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 		return code
 	}
 	defer func() { _ = native.db.Close() }()
+	if err := seeWakeups(context.Background(), native, parsed.globals); err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
 	tr := native.rt.tr
 	mode := strings.ToLower(strings.TrimSpace(native.conf.Opt("approval", "verify")))
 	if mode == "" {

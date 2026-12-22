@@ -111,6 +111,9 @@ func runToHandle(argv []string, req request, prog0 string, stdout, stderr io.Wri
 		return code
 	}
 	defer func() { _ = native.db.Close() }()
+	if err := seeWakeups(context.Background(), native, parsed.globals); err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
 	fail := func(reason string) int {
 		return failUsage(native, internal, reason, wantJSON, stdout, stderr)
 	}

@@ -38,10 +38,12 @@ func confWarningsAfterGate(warnings []string, err error) []string {
 	return warnings
 }
 
-// isRoleRefusal says err is the gate refusing a key for its role (#795). Pure.
+// isRoleRefusal says err is the gate refusing a key for its role (#795), or a call that is not the
+// console's (visum#433). Pure.
 func isRoleRefusal(err error) bool {
 	var failure core.Failure
-	return errors.As(err, &failure) && failure.Block().Code == core.CodeRoleRefused
+	return errors.As(err, &failure) &&
+		(failure.Block().Code == core.CodeRoleRefused || failure.Block().Code == core.CodeConsoleOnly)
 }
 
 // confWarningsInReach are the warnings a call may be told under a reach: none, all of them without one. Pure.

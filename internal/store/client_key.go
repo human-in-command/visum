@@ -113,7 +113,8 @@ func (d *DB) ListClientKeys(ctx context.Context) ([]ClientKeyRecord, error) {
 // RevokeClientKey closes one client key by its id: sql.ErrNoRows when the id matches no key. An
 // active key takes the revocation instant and journals it (naming the id, label and prefix only);
 // an already-revoked key keeps its original instant and writes nothing. changed says which. served says the call came
-// through the socket, where the last `admin` key is not revoked (`core.ErrLastAdminKey`).
+// through the socket, where the last `admin` key is not revoked (`core.ErrLastAdminKey`). The wake-up subscriptions of
+// the key end with it, and its open wake-ups go back to the main path (visum#433).
 func (d *DB) RevokeClientKey(ctx context.Context, id int64, served bool, actor,
 	revokedAtUTC string) (ClientKeyRecord, bool, error) {
 	var out ClientKeyRecord
@@ -139,6 +140,9 @@ func (d *DB) RevokeClientKey(ctx context.Context, id int64, served bool, actor,
 		}
 		if err := d.historizeOnConn(ctx, c, "client_key", id, "revocation", nil,
 			fmt.Sprintf("label=%q prefix=%s", out.Label, out.Prefix), actor, 0); err != nil {
+			return err
+		}
+		if err := d.dropWakeSubscriptionsOnConn(ctx, c, out, actor); err != nil {
 			return err
 		}
 		out.RevokedAt = &revokedAtUTC

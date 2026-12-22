@@ -5,9 +5,11 @@
 package main
 
 import (
+	"context"
 	"path/filepath"
 	"runtime"
 
+	"github.com/human-in-command/visum/internal/connectors/notifier"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/platform"
 )
@@ -27,4 +29,16 @@ func journalPathFor(native nativeRead) string {
 // of the write journal, so a trial database never shares the marker of the real one.
 func wakeHost(native nativeRead) *platform.WakeHost {
 	return platform.NewWakeHost(filepath.Dir(journalPathFor(native)))
+}
+
+// withKeyChannels adds the client keys that have a wake command of their own to the main wake channel (visum#433),
+// each with its own marker and log beside the main ones. main is nil when no channel is configured.
+func withKeyChannels(ctx context.Context, native nativeRead, main core.WakeupNotifier) (core.WakeupNotifier, error) {
+	commands, err := native.db.KeyWakeCommands(ctx)
+	if err != nil {
+		return nil, err
+	}
+	dir := filepath.Dir(journalPathFor(native))
+	return notifier.WithKeys(main, native.conf, commands, nil,
+		func(keyID int64) core.WakeHost { return platform.NewKeyWakeHost(dir, keyID) }, native.rt.tr), nil
 }

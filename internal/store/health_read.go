@@ -108,16 +108,18 @@ func lastGoodPassesOnConn(ctx context.Context, c *sql.Conn) (map[int64]map[strin
 	return out, nil
 }
 
-// WakeupSignalRefused says that the last wake-up signal sent was refused by the control bridge (the real family only).
+// WakeupSignalRefused says that the last wake-up signal of a path was refused (the real family only): the main path, or
+// a subscribed client key, whose wake command fails on its own (visum#433).
 func (d *DB) WakeupSignalRefused(ctx context.Context) (bool, error) {
 	var refused bool
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, qerr := oneRow(ctx, c, "SELECT notify_ok FROM reveil WHERE "+wakeupFamilyFilter("reel")+
-			" AND notify_ok IS NOT NULL ORDER BY id DESC LIMIT 1")
+		row, qerr := oneRow(ctx, c, "SELECT MIN(notify_ok) AS notify_ok FROM reveil WHERE id IN (SELECT MAX(id) FROM reveil WHERE "+
+			wakeupFamilyFilter("reel")+" AND notify_ok IS NOT NULL GROUP BY CASE WHEN client_key_id IN "+
+			"(SELECT client_key_id FROM main.wake_subscription) THEN client_key_id ELSE 0 END)")
 		if qerr != nil {
 			return qerr
 		}
-		refused = row != nil && rowIntValue(row, "notify_ok") == 0
+		refused = row != nil && row["notify_ok"] != nil && rowIntValue(row, "notify_ok") == 0
 		return nil
 	})
 	if err != nil {

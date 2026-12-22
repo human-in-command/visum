@@ -62,6 +62,9 @@ func runNativeVerb(native nativeRead, decl verbDecl, parsed *leafValues, wantJSO
 	if err := requireWriteTargets(context.Background(), native, decl.internal, parsed); err != nil {
 		return writeAppFailure(native, decl.internal, err, wantJSON, stdout, stderr)
 	}
+	if err := requireOwnedRows(context.Background(), native, decl.internal, parsed); err != nil {
+		return writeAppFailure(native, decl.internal, err, wantJSON, stdout, stderr)
+	}
 	code := decl.native(native, parsed, decl.internal, wantJSON, stdout, stderr)
 	if code != 0 {
 		releaseApprovalClaims(native)

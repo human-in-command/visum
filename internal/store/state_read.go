@@ -138,7 +138,8 @@ func (d *DB) StateSnapshot(ctx context.Context, nowISO string) (out StateSnapsho
 				ActiveFrom: rowTextPtr(row, "actif_du"), ExpiresAt: rowTextPtr(row, "expire_le"),
 			})
 		}
-		rows, qerr = rowMap(ctx, c, "SELECT * FROM reveil WHERE suite IS NULL AND "+unsealedWakeupCondition("reveil")+" ORDER BY id")
+		rows, qerr = rowMap(ctx, c, "SELECT * FROM reveil WHERE suite IS NULL AND "+unsealedWakeupCondition("reveil")+
+			" AND "+d.wakeupView.waiting("reveil")+" ORDER BY id")
 		if qerr != nil {
 			return qerr
 		}

@@ -28,7 +28,11 @@ func (c *agendaWriteCall) checkApproval(ctx context.Context) (core.ApprovalEvide
 	var rec store.ApprovalRecord
 	switch plan.Step {
 	case core.ApprovalDeclare:
-		if !c.dryRun {
+		if c.dryRun {
+			if err = c.native.db.RequireDesignated(ctx, plan.Text); err != nil {
+				return refusedApproval(err)
+			}
+		} else {
 			if c.approvalID, err = c.native.db.DeclareApproval(ctx, plan.Text); err != nil {
 				return refusedApproval(err)
 			}
@@ -90,6 +94,7 @@ func checkBridgeApprovalDryRun(ctx context.Context, native nativeRead, thread, m
 		Thread: thread, Message: message, Now: nowISO(native),
 		ExpectedAuthor: func() (string, error) { return bridgeSetting(native, "owner_author") },
 		Read:           readBridgeApproval(native, thread, message),
+		ReadMessage:    readBridgeReply(native, thread),
 	})
 	if err != nil {
 		return store.ApprovalRecord{}, err

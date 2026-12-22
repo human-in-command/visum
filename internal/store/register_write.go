@@ -142,14 +142,21 @@ func (d *DB) reuseOrCreateEntry(ctx context.Context, c *sql.Conn, message, chann
 	if in.ToneCheck != nil {
 		values = append(values, Field{Name: "tone_check", Value: *in.ToneCheck})
 	}
-	previous, err := oneRow(ctx, c, "SELECT id FROM proposition WHERE message_id=? AND action='rien' AND etat='ouverte' "+
+	previous, err := oneRow(ctx, c, "SELECT id, client_key_id FROM proposition WHERE message_id=? AND action='rien' AND etat='ouverte' "+
 		"ORDER BY id DESC LIMIT 1", in.MessageID)
 	if err != nil {
 		return 0, err
 	}
 	if previous != nil {
 		id := mustInt(previous, "id")
-		_, err := d.updateTracedOnConn(ctx, c, "proposition", id, in.By, 0, values...)
+		if creator, _ := mapInt(previous, creatorKeyColumn); !core.MayRewriteEntry(creator, d.keyCaller) {
+			return 0, d.requireCreatorOnConn(ctx, c, core.Designation{Table: core.OwnedProposal, ID: id}, false)
+		}
+		if _, err := d.updateTracedOnConn(ctx, c, "proposition", id, in.By, 0, values...); err != nil {
+			return id, err
+		}
+		// The entry now says what this caller wrote: its creator is this caller's key, none without one. Not journaled.
+		_, err := c.ExecContext(ctx, "UPDATE main.proposition SET client_key_id=? WHERE id=?", nullInt64(d.keyCaller.ID), id)
 		return id, err
 	}
 	recipients, err := d.entryRecipients(ctx, c, interlocutors, rowString(message, "auteur_nom"))

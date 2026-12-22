@@ -41,6 +41,12 @@ func wakeupCloseVerb(native nativeRead, v *leafValues, internal string, wantJSON
 			core.StringParam("valeur", v.pos(0)))                                      //nolint:misspell // internal param name
 		return failUsage(native, internal, reason, wantJSON, stdout, stderr)
 	}
+	if err := seeWakeups(context.Background(), native, v.globals); err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	if err := refuseCloseOutOfReach(native); err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
 	table, err := core.ReadScheduleTable(native.conf)
 	if err != nil {
 		return writeFailure(internal, &core.AppError{Code: "config_invalide", Reason: err.Error()}, //nolint:misspell // catalogue internal code
@@ -67,6 +73,15 @@ func wakeupCloseVerb(native nativeRead, v *leafValues, internal string, wantJSON
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
 	return succeed(native, internal, wakeupCloseObject(res, native), res.Warnings, wantJSON, stdout, stderr)
+}
+
+// refuseCloseOutOfReach keeps a key with a reach to the wake-ups of its own path (visum#433): one of the main path may
+// hold messages out of the reach, so without a subscription the command stays closed to it, as it was.
+func refuseCloseOutOfReach(native nativeRead) error {
+	if native.db.Reach() == nil || native.db.WakeupView().KeyID != core.MainWakeupKey {
+		return nil
+	}
+	return core.OutsideReachError(native.rt.tr.T("msg.client_key.close_own_only"))
 }
 
 func wakeupCloseObject(res store.WakeupCloseResult, native nativeRead) core.Value {

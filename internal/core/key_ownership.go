@@ -1,0 +1,95 @@
+// A pre-flight, a proposal and a send belong to the client key that created them (#796): another key does not use
+// them, and an approval that names one of them serves no other key. Pure: the creator and the caller arrive with the
+// call.
+
+package core
+
+import (
+	"regexp"
+	"slices"
+	"strconv"
+)
+
+// CodeCreatedByAnotherKey refuses a key the use of a row another key created, or that no key created.
+const CodeCreatedByAnotherKey = "created_by_another_key"
+
+// The tables whose rows have a creating key that is checked at their use.
+const (
+	OwnedPreflight = "preflight"
+	OwnedProposal  = "proposition"
+)
+
+// KeyCaller is the client key that authenticated a call; the zero value is a call without one.
+type KeyCaller struct {
+	ID   int64
+	Role string
+}
+
+// Unrestricted says the call uses any row: no key, or one of the `owner` or `admin` role.
+func (c KeyCaller) Unrestricted() bool {
+	return c.ID == 0 || c.Role == RoleOwner || c.Role == RoleAdmin
+}
+
+// RowCreator is the key that created a row, with its label; the zero value is a row without a creating key.
+type RowCreator struct {
+	KeyID int64
+	Label string
+}
+
+// MayUseRow says whether by may use a row created by the key creator (0: none).
+func MayUseRow(creator int64, by KeyCaller) bool { return by.Unrestricted() || creator == by.ID }
+
+// MayRewriteEntry says whether by may rewrite the open note entry of a message into its own proposal: never another
+// key's. An entry no key wrote holds nobody's proposal and is rewritten as before.
+func MayRewriteEntry(creator int64, by KeyCaller) bool { return creator == 0 || MayUseRow(creator, by) }
+
+// Designation is one pre-flight or proposal a text names.
+type Designation struct {
+	Table string
+	ID    int64
+}
+
+// The written references, and nothing else: `PF-N`, and the word proposal or proposition followed by its number, with
+// or without `#` or `n°`. These are the forms Visum writes itself; a text is never interpreted.
+var designationPatterns = []struct {
+	table   string
+	pattern *regexp.Regexp
+}{
+	{OwnedPreflight, regexp.MustCompile(`(?i)\bPF-(\d+)\b`)},
+	{OwnedProposal, regexp.MustCompile(`(?i)\bpropos(?:al|ition)s?[\s\x{00a0}\x{202f}]*(?:#|n[°º])?[\s\x{00a0}\x{202f}]*(\d+)\b`)},
+}
+
+// DesignatedRows are the pre-flights and proposals the texts name, each once, pre-flights first.
+func DesignatedRows(texts ...string) []Designation {
+	var out []Designation
+	for _, p := range designationPatterns {
+		for _, text := range texts {
+			for _, match := range p.pattern.FindAllStringSubmatch(text, -1) {
+				id, err := strconv.ParseInt(match[1], 10, 64)
+				if d := (Designation{Table: p.table, ID: id}); err == nil && !slices.Contains(out, d) {
+					out = append(out, d)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// OwnershipRefusal is the refusal of a row the caller may not use; cited says an approval named it.
+func OwnershipRefusal(row Designation, creator RowCreator, cited bool, tr *Translator) Refusal {
+	ref := tr.T("msg.client_key.row_proposal", IntParam("id", row.ID))
+	if row.Table == OwnedPreflight {
+		ref = tr.T("msg.client_key.row_preflight", StringParam("ref", PreflightReference(row.ID)))
+	}
+	reason, fix := "msg.client_key.row_of_another", "msg.client_key.row_of_another_fix"
+	if creator.KeyID == 0 {
+		reason, fix = "msg.client_key.row_without_creator", "msg.client_key.row_without_creator_fix"
+	}
+	params := []Param{StringParam("row", ref), StringParam("label", creator.Label)}
+	text := tr.T(reason, params...)
+	if cited {
+		text = tr.T("msg.client_key.row_cited", StringParam("reason", text))
+	}
+	remedy := tr.T(fix, params...)
+	return Refusal{Code: CodeCreatedByAnotherKey, Reason: text, Fix: &remedy}
+}

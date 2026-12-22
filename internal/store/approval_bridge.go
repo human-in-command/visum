@@ -26,6 +26,8 @@ type BridgeApprovalRequest struct {
 	ExpectedAuthor func() (string, error)
 	// Read asks the bridge for the message; its failures are answered as they stand.
 	Read func(ctx context.Context) (*core.BridgeMessage, error)
+	// ReadMessage asks the bridge for another message of the same thread: the one the approval answers (#796).
+	ReadMessage func(ctx context.Context, message int64) (*core.BridgeMessage, error)
 }
 
 // CheckBridgeApproval verifies the approval of a bridge message and answers its stored row: the one already
@@ -36,7 +38,7 @@ func (d *DB) CheckBridgeApproval(ctx context.Context, req BridgeApprovalRequest)
 		return ApprovalRecord{}, err
 	}
 	if found && existing.CheckStatus == core.ApprovalStatusVerified {
-		return existing, nil
+		return existing, d.RequireBridgeDesignations(ctx, req, nil)
 	}
 	author, err := req.ExpectedAuthor()
 	if err != nil {
@@ -47,6 +49,11 @@ func (d *DB) CheckBridgeApproval(ctx context.Context, req BridgeApprovalRequest)
 		return ApprovalRecord{}, err
 	}
 	check := core.VerifyBridgeApproval(message, strconv.FormatInt(req.Thread, 10), author)
+	if check.Status == core.ApprovalStatusVerified {
+		if err := d.RequireBridgeDesignations(ctx, req, message); err != nil {
+			return ApprovalRecord{}, err
+		}
+	}
 	var recorded ApprovalRecord
 	err = d.tx(ctx, func(c *sql.Conn) error {
 		id, err := recordBridgeApprovalOnConn(ctx, c, req, check)
@@ -71,7 +78,7 @@ func (d *DB) CheckBridgeApprovalDryRun(ctx context.Context, req BridgeApprovalRe
 		return ApprovalRecord{}, err
 	}
 	if found && existing.CheckStatus == core.ApprovalStatusVerified {
-		return existing, nil
+		return existing, d.RequireBridgeDesignations(ctx, req, nil)
 	}
 	author, err := req.ExpectedAuthor()
 	if err != nil {
@@ -82,6 +89,11 @@ func (d *DB) CheckBridgeApprovalDryRun(ctx context.Context, req BridgeApprovalRe
 		return ApprovalRecord{}, err
 	}
 	check := core.VerifyBridgeApproval(message, strconv.FormatInt(req.Thread, 10), author)
+	if check.Status == core.ApprovalStatusVerified {
+		if err := d.RequireBridgeDesignations(ctx, req, message); err != nil {
+			return ApprovalRecord{}, err
+		}
+	}
 	record := ApprovalRecord{
 		Thread: req.Thread, Message: req.Message, CheckStatus: check.Status, Source: core.ApprovalSourceBridge,
 	}

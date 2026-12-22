@@ -64,6 +64,9 @@ func runBrief(argv []string, req request, prog0 string, stdout, stderr io.Writer
 		if done {
 			return code
 		}
+		if err := seeWakeups(ctx, native, parsed.globals); err != nil {
+			return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+		}
 		result, err := native.db.BriefDayIn(ctx, nowISO(native), native.rt.loc, native.rt.tr, scope)
 		if err != nil {
 			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)

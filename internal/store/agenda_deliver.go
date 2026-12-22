@@ -66,7 +66,7 @@ func (d *DB) ReserveAgendaSend(ctx context.Context, in AgendaReservation) (int64
 		if err != nil {
 			return err
 		}
-		return consumePreflight(ctx, c, in.PreflightID, core.SealText(in.Text), in.Now, id, in.Translator)
+		return d.consumePreflight(ctx, c, in.PreflightID, core.SealText(in.Text), in.Now, id, in.Translator)
 	})
 	if err != nil {
 		return 0, err
