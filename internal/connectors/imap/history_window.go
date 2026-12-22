@@ -18,13 +18,9 @@ import (
 // The window reader implements the port of the history backfill (#823).
 var _ core.ConnectorHistoryWindow = (*Adapter)(nil)
 
-// windowPageSize is the mail page size of the collection pass (defaultMailTop): the cursor of a page is the last UID
-// it read.
-const windowPageSize = 25
-
 // windowDayMargin widens the day-granular search by one day on each side. RFC 3501 compares SINCE and BEFORE with the
 // internal date disregarding its time zone, so a mail can fall on the day before, or after, its UTC day. The exact
-// instant filter (internalInWindow) then decides.
+// instant filter (messageInWindow) then decides.
 const windowDayMargin = 1
 
 // imapDayLayout is an IMAP date (RFC 3501 date-text): its day of the month is not padded.
@@ -84,12 +80,15 @@ func windowPage(uids []int, cursor, size int) (page []int, next string, done boo
 	return page, strconv.Itoa(page[size-1]), false
 }
 
-// internalInWindow says whether an INTERNALDATE of the server lies within [from, to]. A date that does not read is
-// not taken for an inside one.
-func internalInWindow(internal string, from, to time.Time) bool {
+// messageInWindow says whether a mail lies within [from, to], by its INTERNALDATE, else by its received date. A mail
+// that neither date reads is kept: it is not proven outside, and a gap is never reported filled on a guess.
+func messageInWindow(internal, received string, from, to time.Time) bool {
 	at, err := time.Parse(internalDateLayout, internal)
 	if err != nil {
-		return false
+		at, err = core.ParseUTC(received)
+		if err != nil {
+			return true
+		}
 	}
 	at = at.UTC()
 	return !at.Before(from) && !at.After(to)
@@ -115,14 +114,12 @@ func windowFetchArgs(uid int) []imapArg {
 	return []imapArg{rawArg("UID"), rawArg("FETCH"), rawArg(strconv.Itoa(uid)), rawArg("(INTERNALDATE BODY.PEEK[])")}
 }
 
-// uidFetchPeek fetches one mail by UID, with its INTERNALDATE ("" when the server gave none).
-func (c *imapClient) uidFetchPeek(ctx context.Context, uid int) ([]byte, string, error) {
-	status, lines, err := c.run(ctx, windowFetchArgs(uid)...)
-	if err != nil {
-		return nil, "", err
-	}
-	if status.kind != "OK" {
-		return nil, "", errUIDStale
+// peekResponse reads the answer of one UID FETCH: the raw mail and its INTERNALDATE ("" when the server gave none).
+// A refused fetch is an error, so the gap is retried; an OK answer with no FETCH response is a mail the server no
+// longer holds (errUIDStale), the only one skipped.
+func peekResponse(kind string, lines []imapLine) ([]byte, string, error) {
+	if kind != "OK" {
+		return nil, "", &core.ConnectorError{Code: core.CodeExternal, Reason: "IMAP UID FETCH failed"}
 	}
 	for _, line := range lines {
 		upper := strings.ToUpper(line.text)
@@ -131,6 +128,15 @@ func (c *imapClient) uidFetchPeek(ctx context.Context, uid int) ([]byte, string,
 		}
 	}
 	return nil, "", errUIDStale
+}
+
+// uidFetchPeek fetches one mail by UID, with its INTERNALDATE.
+func (c *imapClient) uidFetchPeek(ctx context.Context, uid int) ([]byte, string, error) {
+	status, lines, err := c.run(ctx, windowFetchArgs(uid)...)
+	if err != nil {
+		return nil, "", err
+	}
+	return peekResponse(status.kind, lines)
 }
 
 // PageHistoryWindow reads one page of the mails of folder received within [fromISO, toISO], newest first, read-only.
@@ -165,11 +171,12 @@ func (a *Adapter) PageHistoryWindow(ctx context.Context, folder, fromISO, toISO,
 	if err != nil {
 		return core.HistoryMailPage{}, err
 	}
-	page, next, done := windowPage(uids, cursor, windowPageSize)
+	page, next, done := windowPage(uids, cursor, defaultMailTop(0)) // the page size of the pass
 	prefix := VersionedFolder(folder, version)
 	out := core.HistoryMailPage{Messages: []core.SourceMessage{}, Channels: []core.SourceChannel{}, Next: next, Done: done}
 	seen := map[string]bool{}
 	for _, uid := range page {
+		ref := prefix + ":" + strconv.Itoa(uid)
 		raw, internal, fetchErr := cli.uidFetchPeek(ctx, uid)
 		if fetchErr != nil {
 			if errors.Is(fetchErr, errUIDStale) {
@@ -177,11 +184,12 @@ func (a *Adapter) PageHistoryWindow(ctx context.Context, folder, fromISO, toISO,
 			}
 			return core.HistoryMailPage{}, fetchErr
 		}
-		if !internalInWindow(internal, from, to) {
+		msg, parseErr := ParseMessage(ref, raw, []string{a.cfg.fromEmail}, a.clock.Now())
+		if parseErr != nil {
+			out.Unreadable = append(out.Unreadable, ref)
 			continue
 		}
-		msg, parseErr := ParseMessage(prefix+":"+strconv.Itoa(uid), raw, []string{a.cfg.fromEmail}, a.clock.Now())
-		if parseErr != nil {
+		if !messageInWindow(internal, msg.ReceivedAt, from, to) {
 			continue
 		}
 		out.Messages = append(out.Messages, msg)

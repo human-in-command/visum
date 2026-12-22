@@ -1,6 +1,7 @@
 package imap
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -64,7 +65,7 @@ func TestWindowBoundsReadUTCAndRefuseAnEmptyOrder(t *testing.T) {
 	}
 }
 
-func TestInternalInWindowIsExactAndInclusive(t *testing.T) {
+func TestMessageInWindowIsExactAndInclusive(t *testing.T) {
 	from := mustUTC(t, "2026-01-02T00:00:00Z")
 	to := mustUTC(t, "2026-01-03T12:00:00Z")
 	cases := map[string]bool{
@@ -74,13 +75,50 @@ func TestInternalInWindowIsExactAndInclusive(t *testing.T) {
 		"03-Jan-2026 12:00:01 +0000": false, // one second after the end
 		"03-Jan-2026 13:00:00 +0100": true,  // 12:00 UTC, the offset is honored
 		" 2-Jan-2026 01:00:00 +0000": true,  // a space-padded day is read
-		"not an internal date":       false,
-		"":                           false,
 	}
 	for internal, want := range cases {
-		if got := internalInWindow(internal, from, to); got != want {
-			t.Errorf("internalInWindow(%q) = %v, want %v", internal, got, want)
+		if got := messageInWindow(internal, "", from, to); got != want {
+			t.Errorf("messageInWindow(%q) = %v, want %v", internal, got, want)
 		}
+	}
+}
+
+func TestMessageInWindowFallsBackOnTheReceivedDate(t *testing.T) {
+	from := mustUTC(t, "2026-01-02T00:00:00Z")
+	to := mustUTC(t, "2026-01-03T12:00:00Z")
+	// no readable INTERNALDATE: the received date decides
+	if !messageInWindow("", "2026-01-02T10:00:00Z", from, to) {
+		t.Error("a mail received inside the window must be kept when its INTERNALDATE is unreadable")
+	}
+	if messageInWindow("not an internal date", "2025-12-31T10:00:00Z", from, to) {
+		t.Error("a mail received before the window must be dropped")
+	}
+	// neither date reads: the mail is kept, never dropped in silence
+	if !messageInWindow("", "", from, to) {
+		t.Error("a mail that neither date reads must be kept")
+	}
+}
+
+func TestPeekResponseRefusedFetchIsAnErrorAndOnlyAnExpungedMailIsSkipped(t *testing.T) {
+	fetched := []imapLine{{
+		text:     `* 7 FETCH (UID 42 INTERNALDATE "02-Jan-2026 10:00:00 +0000" BODY[] {5}`,
+		literals: [][]byte{[]byte("hello")},
+	}}
+	raw, internal, err := peekResponse("OK", fetched)
+	if err != nil || string(raw) != "hello" || internal != "02-Jan-2026 10:00:00 +0000" {
+		t.Fatalf("peekResponse(OK) = %q, %q, %v", raw, internal, err)
+	}
+	// a refused fetch is retried by the caller: an error, never the skip of an expunged mail
+	_, _, err = peekResponse("NO", fetched)
+	if err == nil || errors.Is(err, errUIDStale) {
+		t.Fatalf("a refused FETCH must be an error to retry, got %v", err)
+	}
+	// OK with no FETCH response: the mail is gone, it is the one case skipped
+	if _, _, err := peekResponse("OK", nil); !errors.Is(err, errUIDStale) {
+		t.Fatalf("OK without a FETCH response = %v, want the expunged-mail skip", err)
+	}
+	if _, _, err := peekResponse("OK", []imapLine{{text: "* 3 EXISTS"}}); !errors.Is(err, errUIDStale) {
+		t.Fatalf("OK without any FETCH line = %v, want the expunged-mail skip", err)
 	}
 }
 
