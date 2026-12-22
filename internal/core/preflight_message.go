@@ -183,7 +183,8 @@ func RenderMessage(text string, d MessageDelivery, tr *Translator) MessageRender
 	}
 	refusals, warning := TeamsSizeRefusals(body, tr)
 	return MessageRendering{Refusals: refusals, Warning: warning, Fields: []Field{
-		{Key: "html_teams", Value: StringValue(body)},
+		{Key: "html", Value: StringValue(body)},
+		{Key: "html_teams", Value: StringValue(body)}, // the former name, kept for the 1.x line
 		{Key: "taille_html_octets", Value: IntValue(int64(len(body)))},
 		{Key: "limite_html_octets", Value: IntValue(TeamsHTMLLimit)},
 	}}

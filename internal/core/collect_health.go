@@ -72,7 +72,7 @@ type HealthReport struct {
 // PassStreamKind is the pass kind a stored connector label stands for: ":teams" is a chat pass, the bare label a complete one.
 func PassStreamKind(label string) string {
 	if IsPassLabel(label) {
-		return PassKindTeams
+		return PassKindChats
 	}
 	return PassKindComplete
 }

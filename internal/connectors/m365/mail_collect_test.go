@@ -105,7 +105,7 @@ func TestAFirstPageThatFailsIsAFailure(t *testing.T) {
 
 func TestAScopeWithoutMailsReadsNone(t *testing.T) {
 	stored := cursorsOf(t, `{"mails_vus":["m1"],"agenda":null}`) //nolint:misspell // stored name, shared with Python
-	for _, scope := range []core.CollectScope{core.CollectNotes, core.CollectTeams} {
+	for _, scope := range []core.CollectScope{core.CollectNotes, core.CollectChats} {
 		read, err := (&mailbox{mails: mailNumbers(0, 3)}).open(t).Collect(context.Background(),
 			core.CollectRequest{Cursors: stored, Scope: scope})
 		if err != nil || len(read.Messages) != 0 || string(read.Cursors[cursorSeen]) != `["m1"]` {

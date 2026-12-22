@@ -195,7 +195,7 @@ type CollectScope string
 const (
 	CollectAll          CollectScope = ""              // every source
 	CollectNotes        CollectScope = "notes"         // the notes chats alone
-	CollectTeams        CollectScope = "teams"         // the chats, the team channels and the notes
+	CollectChats        CollectScope = "teams"         // the chats, the team channels and the notes
 	CollectWithoutTeams CollectScope = "without_teams" // the mails and the calendar
 )
 

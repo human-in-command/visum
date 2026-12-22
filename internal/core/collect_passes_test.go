@@ -28,7 +28,7 @@ func TestPassErrorClassLabel(t *testing.T) {
 }
 
 func TestPassKindLabelAndCursorMerge(t *testing.T) {
-	if got := PassKind(PassOptions{TeamsOnly: true}); got != PassKindTeams {
+	if got := PassKind(PassOptions{TeamsOnly: true}); got != PassKindChats {
 		t.Errorf("TeamsOnly: got %q", got)
 	}
 	if got := PassKind(PassOptions{NotesOnly: true}); got != PassKindNotes {
@@ -40,7 +40,7 @@ func TestPassKindLabelAndCursorMerge(t *testing.T) {
 	if got := PassKind(PassOptions{}); got != PassKindComplete {
 		t.Errorf("default: got %q", got)
 	}
-	if got := PassLabel("m365", PassKindTeams); got != "m365:teams" {
+	if got := PassLabel("m365", PassKindChats); got != "m365:teams" {
 		t.Errorf("PassLabel teams: got %q", got)
 	}
 	if got := PassLabel("m365", PassKindMails); got != "m365" {
@@ -61,7 +61,7 @@ func TestPassKindLabelAndCursorMerge(t *testing.T) {
 		"canaux_equipe": {"t1": "2026-10-16T10:00:00Z"},
 		"limites_signalees": ["lim-a", "lim-b"]
 	}`})
-	merged := MergeCursors(current, fresh, CursorSectionsForPass(PassKindTeams))
+	merged := MergeCursors(current, fresh, CursorSectionsForPass(PassKindChats))
 	if string(merged["mails_vus"]) != `["m1"]` {
 		t.Errorf("mails_vus must stay untouched by teams pass: got %s", merged["mails_vus"])
 	}
@@ -182,7 +182,7 @@ func TestBackoffWindowRoutesAndHotChats(t *testing.T) {
 
 func TestPassHealthWarningsAndLockPath(t *testing.T) {
 	fourFails := []string{"ECHEC : a", "ECHEC : b", "ECHEC : c", "ECHEC : d"} //nolint:misspell // stored error prefix
-	if got := HealthFailureCount(PassKindTeams, fourFails); got != 0 {
+	if got := HealthFailureCount(PassKindChats, fourFails); got != 0 {
 		t.Errorf("4 failures on teams must stay 0: got %d", got)
 	}
 	if got := HealthFailureCount(PassKindMails, fourFails); got != 4 {

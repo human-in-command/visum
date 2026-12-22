@@ -1934,7 +1934,8 @@
    "options": [
     {
      "flags": [
-      "--teams"
+      "--teams",
+      "--chats"
      ],
      "help": {
       "key": "arg.collecter.teams"

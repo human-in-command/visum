@@ -382,10 +382,10 @@ func TestCollectPaginationDiscardedAndPartialErrors(t *testing.T) {
 	tok := stored(time.Hour)
 	tok.Scope = "https://www.googleapis.com/auth/gmail.readonly"
 
-	// CollectNotes and CollectTeams do nothing and touch no network.
+	// CollectNotes and CollectChats do nothing and touch no network.
 	google := &fakeGoogle{}
 	acc := openAccount(t, google, &tok, application())
-	for _, scope := range []core.CollectScope{core.CollectNotes, core.CollectTeams} {
+	for _, scope := range []core.CollectScope{core.CollectNotes, core.CollectChats} {
 		col, err := acc.Collect(ctx, core.CollectRequest{Scope: scope})
 		if err != nil || len(col.Messages) != 0 || col.FirstPass || len(google.asked) != 0 {
 			t.Errorf("scope %q: got (%+v, %v), asked %d", scope, col, err, len(google.asked))

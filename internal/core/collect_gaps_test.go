@@ -18,6 +18,8 @@ func TestCompleteGap(t *testing.T) {
 			CollectionGap{Channel: "INBOX", From: "2026-10-16T07:55:00Z", To: "2026-10-16T08:00:00Z", Reason: GapUIDValidityReset}, true},
 		{"reversed bounds put in order", CollectionGap{Channel: "gm:1", From: "2026-10-16T09:00:00Z", To: "2026-10-16T08:30:00Z", Reason: GapPageLimit},
 			CollectionGap{Channel: "gm:1", From: "2026-10-16T08:30:00Z", To: "2026-10-16T09:00:00Z", Reason: GapPageLimit}, true},
+		{"unknown start before a cut older than the last pass", CollectionGap{Channel: "wa:1", To: "2026-10-16T06:00:00Z", Reason: GapPageLimit},
+			CollectionGap{Channel: "wa:1", To: "2026-10-16T06:00:00Z", Reason: GapPageLimit}, true},
 		{"no channel refused", CollectionGap{Reason: GapPageLimit}, CollectionGap{}, false},
 		{"unknown reason refused", CollectionGap{Channel: "gm:1", Reason: "lost"}, CollectionGap{}, false},
 	} {

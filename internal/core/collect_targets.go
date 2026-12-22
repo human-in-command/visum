@@ -10,14 +10,14 @@ import "strings"
 // The routes of a collection call and the genre of its passes.
 const (
 	CollectRouteComplete = PassKindComplete // mails + calendars + the rest, in the slot
-	CollectRouteTeams    = PassKindTeams    // chats + notes chat + hot-chat loop
+	ChatsRoute           = PassKindChats    // chats + notes chat + hot-chat loop
 	CollectRouteNotes    = PassKindNotes    // the owner's notes chat only
 
 	CollectGenreMails = "mails"
-	CollectGenreTeams = "teams"
+	CollectGenreChats = "teams"
 
 	CollectLockMails = "collecte" //nolint:misspell // lock file name shared with Python
-	CollectLockTeams = "teams"
+	CollectLockChats = "teams"
 )
 
 // SlotWindow is the working window of the general settings. A collection call does not follow it (Visum collects
@@ -61,7 +61,7 @@ const (
 // `fait: false` answer); otherwise the targets, the route that names the call, its genre and the lock it takes.
 type CollectPlan struct {
 	NothingKey string // empty when there is something to do
-	Route      string // CollectRouteComplete, or CollectRouteTeams, or CollectRouteNotes
+	Route      string // CollectRouteComplete, or ChatsRoute, or CollectRouteNotes
 	Genre      string
 	LockName   string
 	LimitSec   int
@@ -84,7 +84,7 @@ func (p CollectPlan) Reason(remainingSec int, tr *Translator) string {
 
 // GenreLabel is how the lock-busy and throttling messages name the genre of the call.
 func (p CollectPlan) GenreLabel() string {
-	if p.Genre == CollectGenreTeams {
+	if p.Genre == CollectGenreChats {
 		return "Teams"
 	}
 	return p.Genre
@@ -116,11 +116,11 @@ func planMails(in CollectPlanInput) CollectPlan {
 // planTeams visits every account that reads chats, at any hour, on the full chats route (chats, notes chat and
 // hot chats).
 func planTeams(in CollectPlanInput) CollectPlan {
-	plan := CollectPlan{Route: CollectRouteTeams, Genre: CollectGenreTeams, LockName: CollectLockTeams,
+	plan := CollectPlan{Route: ChatsRoute, Genre: CollectGenreChats, LockName: CollectLockChats,
 		LimitSec: TeamsLoopMaxSeconds}
 	for _, a := range in.Accounts {
 		if a.ReadsChats {
-			plan.Targets = append(plan.Targets, PlanTarget{Account: a.Account, Space: a.Space, Route: CollectRouteTeams})
+			plan.Targets = append(plan.Targets, PlanTarget{Account: a.Account, Space: a.Space, Route: ChatsRoute})
 		}
 	}
 	if len(plan.Targets) == 0 {
@@ -153,7 +153,7 @@ func PassOptionsFor(target PlanTarget, teams, force bool) AccountPassOptions {
 	switch {
 	case !teams:
 		opts.PassOptions = PassOptions{WithoutTeams: true}
-	case target.Route == CollectRouteTeams:
+	case target.Route == ChatsRoute:
 		opts.PassOptions = PassOptions{TeamsOnly: true}
 		opts.ForceTeamChannels = force
 	default:

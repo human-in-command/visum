@@ -30,6 +30,7 @@ const (
 // optDecl declares one option of a leaf command, by its English flag name.
 type optDecl struct {
 	flag     string   // English flag, e.g. "--limit"
+	alias    string   // a second spelling of the same option, "" when it has none (e.g. "--chats" for "--teams")
 	dest     string   // internal name, e.g. "limite"
 	kind     optKind  // what the option takes
 	choices  []string // internal values, for the choice kinds
@@ -154,6 +155,9 @@ func parseCommandArgs(tokens []string, before globalOpts, decl commandDecl) leaf
 	byFlag := map[string]optDecl{}
 	for _, opt := range decl.options {
 		byFlag[opt.flag] = opt
+		if opt.alias != "" {
+			byFlag[opt.alias] = opt
+		}
 	}
 	afterDash := false
 	for i := 0; i < len(tokens); i++ {

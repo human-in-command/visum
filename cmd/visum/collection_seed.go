@@ -147,10 +147,7 @@ func (c *seedCall) seedPassConfig(account core.Compte) store.PassConfig {
 	section := core.CollectSection
 	synced := c.synced.Accounts[account.Slug]
 	accountID, spaceID := synced.AccountID, synced.SpaceID
-	calendars := account.Agendas
-	if calendars == "" {
-		calendars = gmailCalendars(conf)
-	}
+	calendars := core.CalendarsOf(account, gmailCalendars(conf))
 	noteChats := account.ChatsNotes
 	if noteChats == "" {
 		noteChats = conf.Opt(section, "chats_notes") //nolint:misspell // stored setting name shared with Python
