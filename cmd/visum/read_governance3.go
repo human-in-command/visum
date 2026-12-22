@@ -209,7 +209,7 @@ func proposalMessageValue(message store.ProposalMessageBrief) core.Value {
 var registerJudgmentValues = []string{"oui", "non"} //nolint:misspell // stored values, shared with Python
 
 // registerVerdictValues are the stored register verdicts (`register show --verdict`).
-var registerVerdictValues = []string{"juste", "a_tort_prudent", "a_tort_audacieux", "a_constater"} //nolint:misspell // stored values, shared with Python
+var registerVerdictValues = []string{"juste", "a_tort_audacieux", "a_constater"} //nolint:misspell // stored values, shared with Python
 
 // registerActionValues are the stored register actions (`register show --action`).
 var registerActionValues = []string{"rien", "propose", "envoye"} //nolint:misspell // stored values, shared with Python
@@ -332,15 +332,14 @@ func registerSummaryLineValue(line store.RegisterSummaryLine) core.Value {
 		fld("personne", nullableTextValue(line.Person)),  //nolint:misspell // internal key, translated at the boundary
 		fld("sujet", nullableTextValue(line.Topic)),      //nolint:misspell // internal key, translated at the boundary
 		fld("total", core.IntValue(line.Total)),
-		fld("sans_action", core.IntValue(line.NoAction)),            //nolint:misspell // internal key, translated at the boundary
-		fld("proposees", core.IntValue(line.Proposed)),              //nolint:misspell // internal key, translated at the boundary
-		fld("envoyees", core.IntValue(line.Sent)),                   //nolint:misspell // internal key, translated at the boundary
-		fld("decidees", core.IntValue(line.Decided)),                //nolint:misspell // internal key, translated at the boundary
-		fld("justes", core.IntValue(line.Right)),                    //nolint:misspell // internal key, translated at the boundary
-		fld("a_tort_prudent", core.IntValue(line.WrongTooCautious)), //nolint:misspell // internal key, translated at the boundary
-		fld("a_tort_audacieux", core.IntValue(line.WrongTooBold)),   //nolint:misspell // internal key, translated at the boundary
-		fld("a_constater", core.IntValue(line.ToObserve)),           //nolint:misspell // internal key, translated at the boundary
-		fld("justesse", accuracy),                                   //nolint:misspell // internal key, translated at the boundary
+		fld("sans_action", core.IntValue(line.NoAction)),          //nolint:misspell // internal key, translated at the boundary
+		fld("proposees", core.IntValue(line.Proposed)),            //nolint:misspell // internal key, translated at the boundary
+		fld("envoyees", core.IntValue(line.Sent)),                 //nolint:misspell // internal key, translated at the boundary
+		fld("decidees", core.IntValue(line.Decided)),              //nolint:misspell // internal key, translated at the boundary
+		fld("justes", core.IntValue(line.Right)),                  //nolint:misspell // internal key, translated at the boundary
+		fld("a_tort_audacieux", core.IntValue(line.WrongTooBold)), //nolint:misspell // internal key, translated at the boundary
+		fld("a_constater", core.IntValue(line.ToObserve)),         //nolint:misspell // internal key, translated at the boundary
+		fld("justesse", accuracy),                                 //nolint:misspell // internal key, translated at the boundary
 	)
 }
 

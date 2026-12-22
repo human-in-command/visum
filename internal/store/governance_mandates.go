@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -309,6 +310,8 @@ func (d *DB) MandateSuggestions(ctx context.Context, opts MandateSuggestionsOpti
 		if err != nil {
 			return err
 		}
+		// A group with no approval of a non-committing reply has nothing to suggest (#834).
+		candidates = slices.DeleteFunc(candidates, func(line CandidateLine) bool { return line.NonCommitting == 0 })
 		for i := range candidates {
 			cand := &candidates[i]
 			var channelRow map[string]any

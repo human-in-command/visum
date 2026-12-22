@@ -1346,6 +1346,8 @@
   "valide_minutes": "validity_minutes",
   "valide_tel_quel": "validated_as_is",
   "validees_telles_quelles": "validated_as_is_count",
+  "validees_sans_engagement": "non_committing_approvals",
+  "validees_engageantes": "committing_approvals",
   "vecteurs": "vectors",
   "verdict_brut": "raw_verdict",
   "verification_accord": "approval_verify",

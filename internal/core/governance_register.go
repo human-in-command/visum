@@ -19,42 +19,36 @@ const (
 	AnswerRefused       = "refuse"           //nolint:misspell // stored answer shared with Python
 	AnswerNoFollowUp    = "sans_suite"       //nolint:misspell // stored answer shared with Python
 	VerdictRight        = "juste"            //nolint:misspell // stored verdict shared with Python
-	VerdictTooCautious  = "a_tort_prudent"   //nolint:misspell // stored verdict shared with Python
 	VerdictTooBold      = "a_tort_audacieux" //nolint:misspell // stored verdict shared with Python
 	VerdictToObserve    = "a_constater"      //nolint:misspell // stored verdict shared with Python
 )
 
 // RegisterVerdict judges an automatic-send judgment ("yes" or "no", stored as its French
-// twin words) by the owner's answer: right, wrong for being too cautious, wrong for being
-// too bold, or only to observe when nothing can be judged.
+// twin words) by the owner's answer. A draft validated unchanged is right whatever the
+// judgment: asking was not an error, what the owner corrects carries the lesson (#833).
+// Corrected or refused, it is wrong for being too bold when the agent judged it could send
+// alone, right when it had asked. No follow-up or no judgment is only to observe.
 func RegisterVerdict(autoJudgment, answer string) string {
-	judged := ""
-	switch {
-	case strings.EqualFold(autoJudgment, "oui"):
-		judged = "oui"
-	case strings.EqualFold(autoJudgment, "non"):
-		judged = "non"
-	}
-	if answer == AnswerNoFollowUp || judged == "" ||
-		(answer != AnswerValidatedAsIs && answer != AnswerCorrected && answer != AnswerRefused) { //nolint:misspell // stored answers shared with Python
+	bold := strings.EqualFold(autoJudgment, "oui")
+	if !bold && !strings.EqualFold(autoJudgment, "non") {
 		return VerdictToObserve
 	}
-	if answer == AnswerValidatedAsIs {
-		if judged == "oui" {
-			return VerdictRight
+	switch answer {
+	case AnswerValidatedAsIs:
+		return VerdictRight
+	case AnswerCorrected, AnswerRefused: //nolint:misspell // stored answers shared with Python
+		if bold {
+			return VerdictTooBold
 		}
-		return VerdictTooCautious
+		return VerdictRight
 	}
-	if judged == "oui" {
-		return VerdictTooBold
-	}
-	return VerdictRight
+	return VerdictToObserve
 }
 
 // RegisterAccuracy is the accuracy of a summary line: right over judged, rounded to two
 // decimals the way Python rounds, or nil when nothing was judged.
-func RegisterAccuracy(right, tooCautious, tooBold int64) *float64 {
-	total := right + tooCautious + tooBold
+func RegisterAccuracy(right, tooBold int64) *float64 {
+	total := right + tooBold
 	if total <= 0 {
 		return nil
 	}
