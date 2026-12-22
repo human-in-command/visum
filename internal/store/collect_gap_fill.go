@@ -42,8 +42,11 @@ type GapFillOutcome struct {
 	PendingSignals []WakeupSignal // delivered by the caller after commit, as a pass does
 }
 
-// gapCursorKey is the cursor key of one gap: a fill keeps its own position, apart from the backfill's sources.
-func gapCursorKey(gapID int64) string { return fmt.Sprintf("gap:%d", gapID) }
+// gapCursorPrefix starts the cursor key of every gap: a fill keeps its own position, apart from the backfill's sources.
+const gapCursorPrefix = "gap:"
+
+// gapCursorKey is the cursor key of one gap.
+func gapCursorKey(gapID int64) string { return fmt.Sprintf("%s%d", gapCursorPrefix, gapID) }
 
 // GapCandidates lists the gaps not filled, oldest first, with their failed attempts and the position a cut fill resumes
 // from, for core.PlanGapFills. Strictly read-only.

@@ -57,8 +57,10 @@ type HistoryStatus struct {
 func (d *DB) HistoryStatusOf(ctx context.Context) (HistoryStatus, error) {
 	out := HistoryStatus{ByState: map[string]int{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
+		// the cursors of gap fills (gapCursorPrefix) are not sources of the backfill: they are kept apart
 		rows, err := c.QueryContext(ctx,
-			"SELECT cle, valeur, maj_le FROM curseur WHERE systeme=?", historySystemName)
+			"SELECT cle, valeur, maj_le FROM curseur WHERE systeme=? AND cle NOT LIKE ?",
+			historySystemName, gapCursorPrefix+"%")
 		if err != nil {
 			return err
 		}
