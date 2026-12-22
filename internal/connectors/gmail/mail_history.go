@@ -180,7 +180,7 @@ func (c *Connector) mailInstant(ctx context.Context, id string) (string, error) 
 		return "", err
 	}
 	if err != nil || raw.InternalDate == "" {
-		return "", nil
+		return "", nil //nolint:nilerr // a mail that cannot be read has no date: the gap is dated wider
 	}
 	return internalDateUTC(raw.InternalDate), nil
 }
