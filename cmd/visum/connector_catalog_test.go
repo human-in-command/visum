@@ -1,0 +1,179 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/human-in-command/visum/internal/core"
+)
+
+// Pure: no database, no server, no network. A connector the registry knows must be in core.ConnectorCatalog and in
+// every list that stays hand-written; each failure names the connector and the list.
+
+func TestCatalogCoversTheRegistry(t *testing.T) {
+	registry := testRegistry(t, false)
+	for _, name := range registry.Names() {
+		descriptor, ok := core.ConnectorDescriptorOf(name)
+		if !ok {
+			t.Errorf("connector %q is registered in newConnectorRegistry (cmd/visum/open_connector.go) but missing from core.ConnectorCatalog (internal/core/connector_catalog.go)", name)
+			continue
+		}
+		if got := registry.SupportsChats(name); got != descriptor.Chats {
+			t.Errorf("connector %q: the registry capabilities say chats=%v, core.ConnectorCatalog says %v", name, got, descriptor.Chats)
+		}
+	}
+	for _, descriptor := range core.ConnectorCatalog {
+		if !slices.Contains(registry.Names(), descriptor.Name) {
+			t.Errorf("connector %q is in core.ConnectorCatalog but not registered in newConnectorRegistry (cmd/visum/open_connector.go)", descriptor.Name)
+		}
+	}
+}
+
+func TestCatalogDescriptorsAreComplete(t *testing.T) {
+	seen := map[string]bool{}
+	for _, d := range core.ConnectorCatalog {
+		if seen[d.Name] {
+			t.Errorf("connector %q appears twice in core.ConnectorCatalog", d.Name)
+		}
+		seen[d.Name] = true
+		if d.Label == "" {
+			t.Errorf("connector %q: core.ConnectorCatalog has no Label", d.Name)
+		}
+		switch d.State {
+		case core.StateDemo, core.StateM365, core.StateGmail, core.StateIMAP, core.StateSMS, core.StateBridge:
+		default:
+			t.Errorf("connector %q: core.ConnectorCatalog State %q is not one the connection state and the rights dispatch on", d.Name, d.State)
+		}
+		if d.PlainText && d.MaxTextRunes <= 0 {
+			t.Errorf("connector %q: core.ConnectorCatalog says it sends plain text but gives no MaxTextRunes", d.Name)
+		}
+		if d.InVault && len(d.AppKeys) == 0 {
+			t.Errorf("connector %q: core.ConnectorCatalog keeps its secrets in the vault but lists no AppKeys", d.Name)
+		}
+		if d.Chats && d.Name != "demo" && d.Name != "m365" && d.ChatPrefix == "" {
+			t.Errorf("connector %q: core.ConnectorCatalog says it has chats but gives no ChatPrefix", d.Name)
+		}
+	}
+}
+
+// TestDerivedListsHoldEveryConnector guards the lists derived from the catalog against a regression to a hand-written list.
+func TestDerivedListsHoldEveryConnector(t *testing.T) {
+	for _, name := range testRegistry(t, false).Names() {
+		d, _ := core.ConnectorDescriptorOf(name)
+		for list, ok := range map[string]bool{
+			"core.BuiltInConnectors":      slices.Contains(core.BuiltInConnectors, name),
+			"core.IntegratedConnectors":   slices.Contains(core.IntegratedConnectors, name),
+			"core.VaultProviders":         slices.Contains(core.VaultProviders, name) == d.InVault,
+			"routedConnectors":            slices.Contains(routedConnectors, name) == d.Routed,
+			"plainTextConnectors":         slices.Contains(plainTextConnectors, name) == d.PlainText,
+			"routedSendConnectors":        slices.Contains(routedSendConnectors, name) == d.RoutedSend,
+			"staticPlainTextCapabilities": staticPlainTextOK(name, d),
+			"core.SignalsMentions":        core.SignalsMentions(name) == d.Mentions,
+			"chatMetaFor":                 chatMetaOK(name, d),
+			"connectorLabelFor (labels)":  connectorLabelFor(name) == d.Label,
+			"core.AllowedAppKeys":         slices.Equal(core.AllowedAppKeys(name), d.AppKeys) || len(d.AppKeys) == 0,
+			"reactionNamesSystem":         reactionNamesSystem(name) == d.ReactionNames,
+		} {
+			if !ok {
+				t.Errorf("connector %q disagrees with core.ConnectorCatalog in %s", name, list)
+			}
+		}
+	}
+}
+
+func staticPlainTextOK(name string, d core.ConnectorDescriptor) bool {
+	caps, ok := staticPlainTextCapabilities(name)
+	if !ok {
+		return !d.PlainText
+	}
+	return d.PlainText && caps.Label == d.Label && caps.MaxTextRunes == d.MaxTextRunes && caps.PlainTextOnly
+}
+
+func chatMetaOK(name string, d core.ConnectorDescriptor) bool {
+	meta, known := chatMetaFor(name)
+	return known && meta.chats == d.Chats && meta.prefix == d.ChatPrefix && meta.canCreateGroup == d.CanCreateGroup && meta.label == d.Label
+}
+
+// handWritten are the lists whose logic is more than a lookup: each one still names its connectors in a switch, which
+// this test reads as text. A connector of the given states must appear as `case "<name>"` in the file.
+var handWritten = []struct {
+	file, function, list string
+	states               []core.ConnectorStateKind
+}{
+	{"../../internal/store/vault_rights.go", "appRights", "appRights (store.ConnectorRights)",
+		[]core.ConnectorStateKind{core.StateIMAP, core.StateSMS, core.StateBridge}},
+	{"../../internal/store/vault_connection.go", "bridgeConnectionState", "bridgeConnectionState (store.ConnectionState)",
+		[]core.ConnectorStateKind{core.StateBridge}},
+	{"connection.go", "renderConnectionState", "renderConnectionState (visum connection)",
+		[]core.ConnectorStateKind{core.StateDemo, core.StateM365, core.StateGmail, core.StateIMAP, core.StateSMS}},
+	{"connection.go", "settingsConnectionRights", "settingsConnectionRights (visum connection)",
+		[]core.ConnectorStateKind{core.StateIMAP, core.StateSMS}},
+}
+
+func TestHandWrittenSwitchesNameTheirConnectors(t *testing.T) {
+	for _, list := range handWritten {
+		raw, err := os.ReadFile(list.file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		source := functionBody(t, string(raw), list.function)
+		for _, d := range core.ConnectorCatalog {
+			if !slices.Contains(list.states, d.State) {
+				continue
+			}
+			if !regexp.MustCompile(`case[^:\n]*"` + regexp.QuoteMeta(d.Name) + `"`).MatchString(source) {
+				t.Errorf("connector %q is missing from %s (%s): add its case", d.Name, list.list, list.file)
+			}
+		}
+	}
+}
+
+// TestLocalesCarryTheConnectorKeys reads the locales (read only): every sentence the catalog or a connector's
+// settings check names must exist in English and in French.
+func TestLocalesCarryTheConnectorKeys(t *testing.T) {
+	for _, file := range []string{"../../locales/en.json", "../../locales/fr.json"} {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys := map[string]string{}
+		if err := json.Unmarshal(raw, &keys); err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range core.ConnectorCatalog {
+			wanted := []string{d.SendClosedKey}
+			if d.State == core.StateSMS || d.State == core.StateBridge {
+				wanted = append(wanted, "msg."+d.Name+".settings_missing")
+			}
+			for _, key := range wanted {
+				if key == "" {
+					continue
+				}
+				if _, ok := keys[key]; !ok {
+					t.Errorf("connector %q: locale key %q is missing from %s", d.Name, key, file)
+				}
+			}
+		}
+	}
+}
+
+// functionBody is the text of the Go function `name` of a source file, up to the next top-level declaration.
+func functionBody(t *testing.T, source, name string) string {
+	t.Helper()
+	at := strings.Index(source, "func "+name+"(")
+	if at < 0 {
+		at = strings.Index(source, ") "+name+"(")
+	}
+	if at < 0 {
+		t.Fatalf("function %s not found: update handWritten in connector_catalog_test.go", name)
+	}
+	rest := source[at:]
+	if end := strings.Index(rest, "\n}\n"); end >= 0 {
+		return rest[:end]
+	}
+	return rest
+}

@@ -6,14 +6,13 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/connectors/demo"
-	"github.com/human-in-command/visum/internal/connectors/gmessages"
 	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/connectors/smsgateway"
-	"github.com/human-in-command/visum/internal/connectors/whatsapp"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -185,7 +184,7 @@ func openMailConnector(native nativeRead, provider string, account *core.Compte,
 	if err == nil {
 		return conn, nil
 	}
-	if !isTrial && (provider == whatsapp.Name || provider == gmessages.Name || provider == smsgateway.Name) {
+	if !isTrial && slices.Contains(core.PlainTextConnectors, provider) {
 		var connErr *core.ConnectorError
 		if errors.As(err, &connErr) && connErr.Code == core.CodeAuthRequired {
 			var ownerErr error

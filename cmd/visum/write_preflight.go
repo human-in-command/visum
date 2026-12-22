@@ -11,9 +11,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
-	"github.com/human-in-command/visum/internal/connectors/gmessages"
-	"github.com/human-in-command/visum/internal/connectors/smsgateway"
-	"github.com/human-in-command/visum/internal/connectors/whatsapp"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -171,17 +168,14 @@ func activeConnectorName(ctx context.Context, native nativeRead) (string, error)
 	return activeSystemOf(native.conf), nil
 }
 
+// staticPlainTextCapabilities are the declared limits of a plain-text connector, for when it cannot open because its
+// settings are missing; they come from core.ConnectorCatalog.
 func staticPlainTextCapabilities(provider string) (core.ConnectorCapabilities, bool) {
-	switch provider {
-	case whatsapp.Name:
-		return core.ConnectorCapabilities{Source: whatsapp.Name, Label: "WhatsApp (GOWA)", PlainTextOnly: true, MaxTextRunes: 4096}, true
-	case gmessages.Name:
-		return core.ConnectorCapabilities{Source: gmessages.Name, Label: "Google Messages", PlainTextOnly: true, MaxTextRunes: 4096}, true
-	case smsgateway.Name:
-		return core.ConnectorCapabilities{Source: smsgateway.Name, Label: "SMS gateway", PlainTextOnly: true, MaxTextRunes: 1600}, true
-	default:
+	d, known := core.ConnectorDescriptorOf(provider)
+	if !known || !d.PlainText {
 		return core.ConnectorCapabilities{}, false
 	}
+	return core.ConnectorCapabilities{Source: d.Name, Label: d.Label, PlainTextOnly: true, MaxTextRunes: d.MaxTextRunes}, true
 }
 
 func isAuthConnectorFailure(err error) bool {

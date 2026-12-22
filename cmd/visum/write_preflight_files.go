@@ -21,17 +21,14 @@ import (
 	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/connectors/demo"
 	"github.com/human-in-command/visum/internal/connectors/gmail"
-	"github.com/human-in-command/visum/internal/connectors/gmessages"
 	"github.com/human-in-command/visum/internal/connectors/imap"
 	"github.com/human-in-command/visum/internal/connectors/m365"
-	"github.com/human-in-command/visum/internal/connectors/smsgateway"
-	"github.com/human-in-command/visum/internal/connectors/whatsapp"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
 
 // routedConnectors are the connectors that read and write through the account of the channel and that Go answers for.
-var routedConnectors = []string{gmail.Name, gmessages.Name, m365.Name, smsgateway.Name, whatsapp.Name}
+var routedConnectors = core.RoutedConnectors
 
 // messageSource is the channel of a message pre-flight and the connector it is read through.
 type messageSource struct {

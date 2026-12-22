@@ -260,6 +260,12 @@ func connectorLabel(native nativeRead) string {
 	if name == "" {
 		name = strings.ToLower(strings.TrimSpace(native.rt.conf.Opt("connecteur", "module")))
 	}
+	return connectorLabelFor(name)
+}
+
+// connectorLabelFor is the readable name of a configured connector name, "Graph" when it names none of the others. It
+// matches by substring, so it stays a function of its own; the labels are the catalog's (core.ConnectorCatalog).
+func connectorLabelFor(name string) string {
 	switch {
 	case strings.Contains(name, "gmail"):
 		return "Gmail"

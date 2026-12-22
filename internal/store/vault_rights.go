@@ -245,13 +245,14 @@ func missingSettings(settings map[string]string, present bool, required []string
 // ConnectorRights reads the rights of one built-in connector from the vault, with no network call.
 // The second result is true when the rights are unreadable at all (the caller warns, as `state` does).
 func (d *DB) ConnectorRights(ctx context.Context, provider string, now time.Time, tr *core.Translator, loc *time.Location) (ConnectorRights, bool) {
-	switch provider {
-	case "demo":
+	descriptor, _ := core.ConnectorDescriptorOf(provider)
+	switch descriptor.State {
+	case core.StateDemo:
 		valid := true
 		return ConnectorRights{Valid: &valid, Scopes: []string{}}, false
-	case "m365", "gmail":
+	case core.StateM365, core.StateGmail:
 		return d.tokenRights(ctx, provider, now, tr, loc)
-	case "imap", "sms_gateway", "whatsapp", "gmessages":
+	case core.StateIMAP, core.StateSMS, core.StateBridge:
 		return d.appRights(ctx, provider, tr)
 	default:
 		return rightsUnreadable(tr, "ErreurUsage")

@@ -115,23 +115,14 @@ func LocalSendRefusals(c LocalSendCheck, tr *Translator) []Refusal {
 	return refusals
 }
 
-// sendClosedKeys are the sentences a connector gives when the owner left its sending closed (`refus_envoi`), by name.
-var sendClosedKeys = map[string]string{
-	"whatsapp":    "msg.whatsapp.send_disabled",
-	"gmessages":   "msg.gmessages.send_disabled",
-	"sms_gateway": "msg.sms_gateway.send_disabled",
-	"gmail":       "msg.gmail_connecteur.draft_mode",
-	"imap":        "msg.imap_connecteur.draft_mode",
-}
-
 // SendClosedReason is why a connector the owner left in draft mode refuses a send, "" when its sending is open or when
 // it says nothing of it.
 func SendClosedReason(connector string, draftOnly bool, tr *Translator) string {
-	key, known := sendClosedKeys[connector]
-	if !draftOnly || !known {
+	descriptor, _ := ConnectorDescriptorOf(connector)
+	if !draftOnly || descriptor.SendClosedKey == "" {
 		return ""
 	}
-	return tr.M(key)
+	return tr.M(descriptor.SendClosedKey)
 }
 
 // MarkOverride is a mark asked with `--mark`, against the one of the matrix.

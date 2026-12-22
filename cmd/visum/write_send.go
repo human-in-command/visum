@@ -13,15 +13,12 @@ import (
 	"slices"
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
-	"github.com/human-in-command/visum/internal/connectors/gmessages"
-	"github.com/human-in-command/visum/internal/connectors/smsgateway"
-	"github.com/human-in-command/visum/internal/connectors/whatsapp"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
 
 // routedSendConnectors are the connectors whose sends route through the channel's account (`ENVOI_PAR_CANAL`).
-var routedSendConnectors = []string{gmessages.Name, smsgateway.Name, whatsapp.Name}
+var routedSendConnectors = core.RoutedSendConnectors
 
 // sendMarks are the marks `--mark` accepts, as stored.
 var sendMarks = []string{core.MarkMarquee, "ninja"}
