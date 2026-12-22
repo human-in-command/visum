@@ -314,7 +314,7 @@ func gapWakeupsOnConn(ctx context.Context, c *sql.Conn, gapID int64) ([]core.Wak
 	if err != nil {
 		return nil, fmt.Errorf("read the wake-up candidates of a gap: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []core.WakeupMessage
 	for rows.Next() {
 		var payload string
