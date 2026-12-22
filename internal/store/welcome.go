@@ -185,7 +185,7 @@ func (d *DB) welcomeCore(ctx context.Context, opts WelcomeOptions, tr *core.Tran
 		}
 		result.Mandates = mandates
 		result.NoWakeChannel = opts.NoWakeChannel
-		if err := welcomeWakeups(ctx, c, opts.Location, tr, result); err != nil {
+		if err := welcomeWakeups(ctx, c, d.wakeupView, opts.Location, tr, result); err != nil {
 			return err
 		}
 		styles, err := countWhere(ctx, c, welcomeStylesToValidateSQL)
@@ -312,7 +312,7 @@ func welcomeMarkPhrase(tr *core.Translator, stored string) string {
 // welcomeOpenWakeupsSQL reads the open wake-ups of `welcome`, all-sealed message wake-ups
 // hidden.
 var welcomeOpenWakeupsSQL = "SELECT * FROM reveil WHERE suite IS NULL AND " +
-	unsealedWakeupCondition("reveil") + " ORDER BY id"
+	unsealedWakeupCondition("reveil")
 
 // welcomeStylesToValidateSQL counts the styles to validate, sealed ones hidden.
 var welcomeStylesToValidateSQL = "SELECT COUNT(*) AS n FROM style_titulaire WHERE statut='propose' AND valide_au IS NULL AND " +
@@ -323,8 +323,9 @@ var welcomeUncertainSendsSQL = "SELECT id, type, le, canal_id, message_id FROM e
 	"ref_message IS NULL AND " + unsealedSendCondition("envoi") + " ORDER BY id"
 
 // welcomeWakeups reads the open wake-ups and the failed ones (`reveils_rates`).
-func welcomeWakeups(ctx context.Context, c *sql.Conn, loc *time.Location, tr *core.Translator, result *WelcomeResult) error {
-	rows, err := rowMap(ctx, c, welcomeOpenWakeupsSQL)
+func welcomeWakeups(ctx context.Context, c *sql.Conn, view WakeupView, loc *time.Location, tr *core.Translator,
+	result *WelcomeResult) error {
+	rows, err := rowMap(ctx, c, welcomeOpenWakeupsSQL+" AND "+view.waiting("reveil")+" ORDER BY id")
 	if err != nil {
 		return err
 	}

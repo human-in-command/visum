@@ -7,8 +7,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"io"
 	"strings"
 
@@ -100,15 +98,8 @@ func clientKeyScopeVerb(native nativeRead, v *leafValues, internal string, wantJ
 	}
 	id := v.posInt(0)
 	rec, err := native.db.SetClientKeyReach(context.Background(), id, spaces, accounts, v.globals.actor)
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
-		return failCode(native, internal, "introuvable", //nolint:misspell // internal error code, translated at the boundary
-			tr.T("msg.client_key.not_found", core.IntParam("id", id)), wantJSON, stdout, stderr)
-	case errors.Is(err, store.ErrClientKeyRevoked):
-		return failCode(native, internal, "etat_conflit", //nolint:misspell // internal error code, translated at the boundary
-			tr.T("msg.client_key.revoked", core.IntParam("id", id)), wantJSON, stdout, stderr)
-	case err != nil:
-		return clientKeyRuleFailure(native, internal, err, wantJSON, stdout, stderr)
+	if err != nil {
+		return clientKeyChangeFailure(native, internal, id, "msg.client_key.revoked", err, wantJSON, stdout, stderr)
 	}
 	reaches, err := native.db.ClientKeyReaches(context.Background())
 	if err != nil {

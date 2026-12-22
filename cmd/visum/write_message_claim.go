@@ -31,10 +31,15 @@ func messageClaimDecl() commandDecl {
 // claimCaller is who the call is for a claim. A key presented in open mode is verified like in protected mode: a
 // wrong or revoked one is refused rather than read as no key, which would give it the console's release.
 func claimCaller(ctx context.Context, native nativeRead, v *leafValues) (core.ClaimCaller, error) {
+	return claimCallerOf(ctx, native, v.globals)
+}
+
+// claimCallerOf is claimCaller from the global options of the call.
+func claimCallerOf(ctx context.Context, native nativeRead, globals globalOpts) (core.ClaimCaller, error) {
 	if native.clientKey != nil {
 		return core.ClaimCaller{KeyID: native.clientKey.ID, Admin: native.clientKey.Role == core.RoleAdmin}, nil
 	}
-	presented := resolvePresentedClientKey(v.globals.clientKey, os.Getenv)
+	presented := resolvePresentedClientKey(globals.clientKey, os.Getenv)
 	if presented == "" {
 		served, _ := servedIdentity(os.Getenv)
 		return core.ClaimCaller{Console: !served}, nil
@@ -56,20 +61,9 @@ func claimCaller(ctx context.Context, native nativeRead, v *leafValues) (core.Cl
 	return core.ClaimCaller{KeyID: rec.ID, Admin: rec.Role == core.RoleAdmin}, nil
 }
 
-// claimHeldError is the `message_claimed` refusal: its reason and its fix name the holder and the expiry.
+// claimHeldError is the `message_claimed` refusal, in the owner's zone and language.
 func claimHeldError(native nativeRead, messageID int64, claim core.MessageClaim) *core.RefusalsError {
-	tr := native.rt.tr
-	until := claim.ExpiresAt.In(native.rt.loc).Format("2006-01-02 15:04")
-	holder := claim.Label
-	if holder == "" {
-		holder = tr.T("msg.message_claim.keyless")
-	}
-	params := []core.Param{core.IntParam("id", messageID), core.StringParam("holder", holder),
-		core.StringParam("until", until)}
-	fix := tr.T("msg.message_claim.held_fix", params...)
-	return &core.RefusalsError{Refusals: []core.Refusal{{
-		Code: core.CodeMessageClaimed, Reason: tr.T("msg.message_claim.held", params...), Fix: &fix,
-	}}}
+	return core.ClaimHeldRefusal(messageID, claim, native.rt.loc, native.rt.tr)
 }
 
 // requireUnclaimed refuses a write answering a message another caller holds. The caller is only identified when a

@@ -23,6 +23,8 @@ type WakeupRow struct {
 	Detail         *string
 	AcknowledgedAt *string
 	FollowUp       *string
+	ClientKey      *string // the label of the client key it belongs to, nil on the main path
+	ForCaller      bool    // it waits for the caller, who acknowledges it by reading it
 }
 
 // WakeupListItem is one wake-up with its message count.
@@ -37,6 +39,7 @@ func wakeupFromRow(row map[string]any) WakeupRow {
 		ID: rowIntValue(row, "id"), At: rowTextPtr(row, "le"),
 		Reason: rowTextValue(row, "motif"), Detail: rowTextPtr(row, "detail"),
 		AcknowledgedAt: rowTextPtr(row, "pris_en_compte_le"), FollowUp: rowTextPtr(row, "suite"),
+		ClientKey: rowTextPtr(row, "client_key_label"), ForCaller: rowIntValue(row, "for_caller") != 0,
 	}
 }
 
@@ -57,7 +60,7 @@ var wakeupVisibleMessageCountSQL = "SELECT COUNT(*) AS n FROM reveil_message rm 
 // WakeupList lists wake-ups newest first (open only unless all), with the true total. limit -1
 // lists everything, as `limite_sql` answers for --limit 0.
 func (d *DB) WakeupList(ctx context.Context, all bool, limit int64) ([]WakeupListItem, int64, error) {
-	condition := wakeupListConditionSQL(all)
+	condition := wakeupListConditionSQL(all) + " AND " + d.wakeupView.readable("reveil")
 	out := []WakeupListItem{}
 	var total int64
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -66,7 +69,7 @@ func (d *DB) WakeupList(ctx context.Context, all bool, limit int64) ([]WakeupLis
 			return fmt.Errorf("count the wake-ups: %w", qerr)
 		}
 		rows, qerr := rowMap(ctx, c,
-			"SELECT * FROM reveil "+condition+" ORDER BY id DESC LIMIT ?", limit)
+			"SELECT *, "+d.wakeupView.columns()+" FROM reveil "+condition+" ORDER BY id DESC LIMIT ?", limit)
 		if qerr != nil {
 			return qerr
 		}
@@ -151,10 +154,12 @@ func optIntPtr(row map[string]any, column string) *int64 {
 }
 
 // WakeupShow reads one wake-up and its messages (`reveil_voir` without the acknowledgement write
-// and without the brief blocks). The second result is false when no wake-up carries the id.
+// and without the brief blocks). The second result is false when the caller has no
+// wake-up of that id.
 func (d *DB) WakeupShow(ctx context.Context, id int64) (data WakeupShowData, found bool, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		rows, qerr := rowMap(ctx, c, "SELECT * FROM reveil WHERE id=? AND "+unsealedWakeupCondition("reveil"), id)
+		rows, qerr := rowMap(ctx, c, "SELECT *, "+d.wakeupView.columns()+" FROM reveil WHERE id=? AND "+
+			unsealedWakeupCondition("reveil")+" AND "+d.wakeupView.readable("reveil"), id)
 		if qerr != nil {
 			return qerr
 		}

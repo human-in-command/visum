@@ -79,7 +79,7 @@ func (d *DB) WakeupContext(ctx context.Context, wakeupID int64, messages []Wakeu
 func newGroupLinesOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, channels []int64,
 	nowISO string, tr *core.Translator) ([]string, error) {
 	earlier, err := rowMap(ctx, c, "SELECT DISTINCT m.canal_id FROM reveil_message rm JOIN message m ON m.id=rm.message_id "+
-		"WHERE rm.reveil_id<?", wakeupID)
+		"JOIN reveil r ON r.id=rm.reveil_id WHERE rm.reveil_id<? AND "+samePathAs("r"), wakeupID, wakeupID)
 	if err != nil {
 		return nil, err
 	}
@@ -199,13 +199,14 @@ func seenBeforeOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, ids []in
 	if len(ids) == 0 {
 		return 0, nil
 	}
-	args := []any{wakeupID, wakeupID}
+	args := []any{wakeupID, wakeupID, wakeupID}
 	for _, id := range ids {
 		args = append(args, id)
 	}
 	var n int64
 	err := c.QueryRowContext(ctx, "SELECT COUNT(DISTINCT rm.message_id) FROM reveil_message rm "+
 		"JOIN reveil r ON r.id=rm.reveil_id WHERE r.pris_en_compte_le IS NOT NULL AND (? IS NULL OR r.id<?) "+
+		"AND "+samePathAs("r")+" "+
 		"AND rm.message_id IN ("+placeHolders(len(ids))+")", args...).Scan(&n)
 	if err != nil {
 		return 0, fmt.Errorf("count the messages already seen: %w", err)

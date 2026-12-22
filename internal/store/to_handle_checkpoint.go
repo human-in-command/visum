@@ -151,7 +151,7 @@ func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHa
 			return err
 		}
 		extras.Since.SinceLocal = textValue(localPtr(borne, opts.Location))
-		chosen, signals, err := sinceChosenPairs(ctx, c, pairs, opts, borne)
+		chosen, signals, err := sinceChosenPairs(ctx, c, d.wakeupView, pairs, opts.Limit, borne)
 		if err != nil {
 			return err
 		}
@@ -262,7 +262,7 @@ func checkpointBound(ctx context.Context, c *sql.Conn, now time.Time, loc *time.
 }
 
 // sinceChosenPairs is `arrives_depuis` with its already-flagged joins, on the held connection.
-func sinceChosenPairs(ctx context.Context, c *sql.Conn, pairs []TriagePair, opts ToHandleOptions, borne string) ([]TriagePair, map[int64]*SignaledWakeup, error) {
+func sinceChosenPairs(ctx context.Context, c *sql.Conn, view WakeupView, pairs []TriagePair, limit int, borne string) ([]TriagePair, map[int64]*SignaledWakeup, error) {
 	signaled := map[int64]*SignaledWakeup{}
 	bound, err := core.ParseUTC(borne)
 	if err != nil {
@@ -289,7 +289,6 @@ func sinceChosenPairs(ctx context.Context, c *sql.Conn, pairs []TriagePair, opts
 		}
 		return chosen[i].Message.ID < chosen[j].Message.ID
 	})
-	limit := opts.Limit
 	if limit <= 0 {
 		limit = 50
 	}
@@ -299,7 +298,8 @@ func sinceChosenPairs(ctx context.Context, c *sql.Conn, pairs []TriagePair, opts
 	for _, pair := range chosen {
 		signalRow, err := oneRow(ctx, c,
 			"SELECT r.id, r.motif, r.pris_en_compte_le FROM reveil_message rm JOIN reveil r ON r.id=rm.reveil_id "+
-				"WHERE rm.message_id=? AND r.motif<>'point' AND (r.notify_ok=1 OR r.pris_en_compte_le IS NOT NULL) ORDER BY r.id LIMIT 1",
+				"WHERE rm.message_id=? AND r.motif<>'point' AND (r.notify_ok=1 OR r.pris_en_compte_le IS NOT NULL) AND "+view.readable("r")+
+				" ORDER BY r.id LIMIT 1",
 			pair.Message.ID)
 		if err != nil {
 			return nil, nil, err

@@ -7,6 +7,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -33,7 +34,14 @@ func (d *DB) SignalWakeups(ctx context.Context, notifier core.WakeupNotifier,
 		if announced[sig.ID] {
 			continue
 		}
-		sent, err := d.deliverSignal(ctx, notifier, sig, tr)
+		path, err := d.signalPathOf(ctx, notifier, sig.ID)
+		if err != nil {
+			return outcomes, err
+		}
+		if path.channel == nil {
+			continue
+		}
+		sent, err := d.deliverSignal(ctx, path, sig, tr)
 		if err != nil {
 			return outcomes, err
 		}
@@ -65,19 +73,47 @@ type signalSent struct {
 	held        []int64
 }
 
+// signalPath is where one wake-up goes: the channel, nil when there is none, and the key it belongs to. own says the
+// channel is the key's; otherwise the line goes through the main one, with the key's label in front.
+type signalPath struct {
+	channel core.WakeupNotifier
+	keyID   int64
+	own     bool
+	label   string
+}
+
+// signalPathOf reads whose wake-up it is at the moment it is told, not when it was planned: a key revoked in between
+// has given it back to the main path.
+func (d *DB) signalPathOf(ctx context.Context, notifier core.WakeupNotifier, wakeupID int64) (signalPath, error) {
+	var path signalPath
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		row, err := oneRow(ctx, c, "SELECT k.id, k.label FROM main.reveil r JOIN main.client_key k "+
+			"ON k.id=r.client_key_id WHERE r.id=?", wakeupID)
+		if err == nil && row != nil {
+			path.keyID, path.label = mustInt(row, "id"), rowString(row, "label")
+		}
+		return err
+	})
+	path.channel, path.own = core.ChannelOf(notifier, path.keyID)
+	return path, err
+}
+
 // deliverSignal hands one wake line to the channel; a channel error is a failed delivery.
-func (d *DB) deliverSignal(ctx context.Context, notifier core.WakeupNotifier, sig WakeupSignal,
+func (d *DB) deliverSignal(ctx context.Context, path signalPath, sig WakeupSignal,
 	tr *core.Translator) (signalSent, error) {
 	line := core.WakeupSignalLine(sig.ID, sig.Reason, tr)
+	if !path.own {
+		line = core.KeyCardPrefix(path.label) + line
+	}
 	var sent signalSent
 	var err error
-	if holding, ok := notifier.(core.HoldingNotifier); ok {
-		if sent.held, err = d.heldWakeups(ctx, sig.ID); err != nil {
+	if holding, ok := path.channel.(core.HoldingNotifier); ok {
+		if sent.held, err = d.heldWakeups(ctx, path, sig.ID); err != nil {
 			return sent, err
 		}
 		sent.ok, sent.heldNow, sent.detail, err = holding.WakeAfterHeld(ctx, line, len(sent.held))
 	} else {
-		sent.ok, sent.detail, err = notifier.Wake(ctx, line)
+		sent.ok, sent.detail, err = path.channel.Wake(ctx, line)
 	}
 	if err != nil {
 		sent.ok, sent.detail = false, fmt.Sprintf("error: %s", err.Error())
@@ -86,13 +122,18 @@ func (d *DB) deliverSignal(ctx context.Context, notifier core.WakeupNotifier, si
 	return sent, nil
 }
 
-// heldWakeups are the open wake-ups still waiting for a start, other than except.
-func (d *DB) heldWakeups(ctx context.Context, except int64) ([]int64, error) {
+// heldWakeups are the open wake-ups still waiting for a start of the same channel, other than except: those of the key
+// for its own channel, those of every path without a channel of its own for the main one.
+func (d *DB) heldWakeups(ctx context.Context, path signalPath, except int64) ([]int64, error) {
 	var ids []int64
+	same := "COALESCE(client_key_id,0) NOT IN (SELECT client_key_id FROM main.client_key_wake)"
+	if path.own {
+		same = "client_key_id=" + strconv.FormatInt(path.keyID, 10)
+	}
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		rows, err := rowMap(ctx, c,
 			"SELECT id FROM reveil WHERE pris_en_compte_le IS NULL AND suite IS NULL AND notify_ok IS NULL "+
-				"AND notify_detail LIKE ? AND id<>? ORDER BY id", core.WakeHeldPrefix+":%", except)
+				"AND notify_detail LIKE ? AND id<>? AND "+same+" ORDER BY id", core.WakeHeldPrefix+":%", except)
 		if err != nil {
 			return err
 		}

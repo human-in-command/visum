@@ -15,7 +15,7 @@ import (
 
 // briefUrgencies is `_urgences` (the parts the ported store reads answer).
 func briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator,
-	scope *core.SpaceScope) ([]string, *DeferredQualification, error) {
+	scope *core.SpaceScope, view WakeupView) ([]string, *DeferredQualification, error) {
 	lines := []string{}
 	sinceRow := ""
 	if now, err := core.ParseUTC(nowISO); err == nil {
@@ -25,7 +25,7 @@ func briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.L
 		func() ([]string, error) { return briefUncertainSends(ctx, c, sinceRow, scope) },
 		func() ([]string, error) { return briefSourceWarnings(ctx, c, sinceRow) },
 		func() ([]string, error) { return briefUnsentApprovals(ctx, c, sinceRow, scope) },
-		func() ([]string, error) { return briefOwnerWaits(ctx, c) },
+		func() ([]string, error) { return briefOwnerWaits(ctx, c, view) },
 	} {
 		found, err := part()
 		if err != nil {
@@ -154,9 +154,9 @@ func briefOwnerWaitWakeupsSQL() string {
 }
 
 // briefOwnerWaits names the wake-ups not seen and the mandates waiting for the owner.
-func briefOwnerWaits(ctx context.Context, c *sql.Conn) ([]string, error) {
+func briefOwnerWaits(ctx context.Context, c *sql.Conn, view WakeupView) ([]string, error) {
 	lines := []string{}
-	wakeupRow, err := oneRow(ctx, c, briefOwnerWaitWakeupsSQL())
+	wakeupRow, err := oneRow(ctx, c, briefOwnerWaitWakeupsSQL()+" AND "+view.waiting("reveil"))
 	if err != nil {
 		return nil, err
 	}

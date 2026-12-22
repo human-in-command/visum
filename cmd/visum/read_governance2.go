@@ -148,6 +148,15 @@ func preflightShowVerb(native nativeRead, v *leafValues, internal string, wantJS
 		contexte = rawJSONValue(result.RenderedContext)
 	}
 	obj.Set("contexte_rendu", contexte) //nolint:misspell // internal key, translated at the boundary
+	id, err := core.ParsePreflightReference(ref)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	creator, err := creatorValue(native, core.OwnedPreflight, id)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	obj.Set("created_by_key", creator)
 	return succeed(native, internal, core.ObjectValue(obj), nil, wantJSON, stdout, stderr)
 }
 
@@ -170,4 +179,13 @@ func preflightSummaryValue(summary core.PreflightSummary) core.Value {
 		fld("par", core.StringValue(summary.By)),                           //nolint:misspell // internal key, translated at the boundary
 		fld("evenement", int64PtrValue(summary.EventID)),                   //nolint:misspell // internal key, translated at the boundary
 	)
+}
+
+// creatorValue is the label of the key that created a pre-flight or a proposal, null when none did (#796).
+func creatorValue(native nativeRead, table string, id int64) (core.Value, error) {
+	label, err := native.db.CreatorLabel(context.Background(), table, id)
+	if err != nil || label == "" {
+		return core.NullValue(), err
+	}
+	return core.StringValue(label), nil
 }

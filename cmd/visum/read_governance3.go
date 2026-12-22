@@ -112,10 +112,16 @@ func proposalShowVerb(native nativeRead, v *leafValues, internal string, wantJSO
 	if result.Message != nil {
 		message = proposalMessageValue(*result.Message)
 	}
+	profile := proposalProfileValue(result.Proposal).Object
+	creator, err := creatorValue(native, core.OwnedProposal, id)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	profile.Set("created_by_key", creator)
 	data := objectOf(
-		fld("proposition", proposalProfileValue(result.Proposal)), //nolint:misspell // internal key, translated at the boundary
-		fld("reponses", core.ListValue(answers)),                  //nolint:misspell // internal key, translated at the boundary
-		fld("envois", core.ListValue(sends)),                      //nolint:misspell // internal key, translated at the boundary
+		fld("proposition", core.ObjectValue(profile)), //nolint:misspell // internal key, translated at the boundary
+		fld("reponses", core.ListValue(answers)),      //nolint:misspell // internal key, translated at the boundary
+		fld("envois", core.ListValue(sends)),          //nolint:misspell // internal key, translated at the boundary
 		fld("message", message),
 	)
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)

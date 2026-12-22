@@ -174,6 +174,7 @@ func (d *DB) insertTracedOnConn(ctx context.Context, c *sql.Conn, table, by stri
 	if err := checkIdentifier(table); err != nil {
 		return 0, err
 	}
+	values = withCreatorKey(table, d.keyCaller.ID, values)
 	names, args, err := fields(values)
 	if err != nil {
 		return 0, err

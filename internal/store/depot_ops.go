@@ -66,6 +66,7 @@ func (d *DB) insertOnConn(ctx context.Context, c *sql.Conn, table, by string, pa
 	if len(values) == 0 {
 		return 0, fmt.Errorf("insert into %s: nothing to write", table)
 	}
+	values = withCreatorKey(table, d.keyCaller.ID, values)
 	names, args, err := fields(values)
 	if err != nil {
 		return 0, err

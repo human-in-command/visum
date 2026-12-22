@@ -88,7 +88,7 @@ func markGapsReportedOnConn(ctx context.Context, c *sql.Conn, ids []int64, nowIS
 // added to it (the repeated warnings already did it when they were there too), a wake-up that told only gaps is marked
 // as a warning so that it is not the alert of the day, and the gaps are marked reported. A shadow wake-up reaches
 // nobody: it marks nothing, and the gaps wait for the next real wake-up.
-func (d *DB) recordGapsToldOnConn(ctx context.Context, c *sql.Conn, plan core.WakeupPlan, lines []WakeupReportLine,
+func (d *DB) recordGapsToldOnConn(ctx context.Context, c *sql.Conn, plan core.RoutedWakeupPlan, lines []WakeupReportLine,
 	repeated []RepeatedWarningAlert, label, family, nowISO string) error {
 	if len(plan.GapsTold) == 0 || family == "ombre" {
 		return nil

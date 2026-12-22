@@ -11,8 +11,9 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// The leaves the gate never asks a key of: they open no data of the owner themselves.
-var roleExemptLeaves = []string{"demo", "help", "mcp", "serve"}
+// The leaves no role is checked on: `demo`, `help`, `mcp` and `serve` open no data of the owner themselves, and
+// `client-key wake` is refused to every key before the roles (visum#433).
+var roleExemptLeaves = []string{"client-key wake", "demo", "help", "mcp", "serve"}
 
 func leavesOfClass(class core.CommandClass) []string {
 	out := []string{}
@@ -32,10 +33,11 @@ func roleCheck(t *testing.T, role, leaf string) error {
 }
 
 func TestConsoleAndKeyLeavesAreClosedLists(t *testing.T) {
-	if got := strings.Join(leavesOfClass(core.ClassConsole), ", "); got != "demo, mcp, serve" {
+	if got := strings.Join(leavesOfClass(core.ClassConsole), ", "); got != "client-key wake, demo, mcp, serve" {
 		t.Errorf("console leaves: %s", got)
 	}
-	want := "client-key create, client-key list, client-key revoke, client-key role, client-key scope"
+	want := "client-key create, client-key list, client-key revoke, client-key role, client-key scope, " +
+		"client-key subscribe, client-key unsubscribe"
 	if got := strings.Join(leavesOfClass(core.ClassKeyAdmin), ", "); got != want {
 		t.Errorf("key administration leaves: %s", got)
 	}
@@ -108,6 +110,30 @@ func TestRoleWitnessLeaves(t *testing.T) {
 		err := roleCheck(t, c.role, c.leaf)
 		if c.allowed != (err == nil) {
 			t.Errorf("role %q on %q: %v, allowed want %v", c.role, c.leaf, err, c.allowed)
+		}
+	}
+}
+
+// The wake command of a key is a program Visum runs: no key writes it, `admin` included, nor any call through the
+// socket, and the refusal names no role that would do (visum#433).
+func TestConsoleLeafIsRefusedToEveryKeyAndTheSocket(t *testing.T) {
+	rt := runtimeConfig{tr: bootstrapTranslator(func(string) string { return "en" }, "visum"), prog: "visum"}
+	for _, c := range []struct {
+		leaf, presented string
+		served, refused bool
+	}{
+		{"client-key wake", "", false, false},
+		{"client-key wake", "vk_admin", false, true},
+		{"client-key wake", "", true, true},
+		{"client-key wake", "vk_admin", true, true},
+		{"client-key subscribe", "vk_admin", true, false},
+	} {
+		err := refuseOutsideConsole(rt, c.leaf, c.presented, c.served)
+		if (err != nil) != c.refused {
+			t.Errorf("%+v: %v", c, err)
+		}
+		if err != nil && nativeFailure(err).Block().Code != core.CodeConsoleOnly {
+			t.Errorf("%+v: code %s", c, nativeFailure(err).Block().Code)
 		}
 	}
 }

@@ -30,7 +30,7 @@ func TestClientKeyGroupDeclaresItsVerbs(t *testing.T) {
 	if g.object != "client-key" {
 		t.Errorf("object: %q", g.object)
 	}
-	if strings.Join(g.order, ", ") != "create, list, revoke, role, scope" {
+	if strings.Join(g.order, ", ") != "create, list, revoke, role, scope, subscribe, unsubscribe, wake" {
 		t.Errorf("verbs: %v", g.order)
 	}
 	for _, verb := range g.order {
@@ -127,13 +127,16 @@ func TestClientKeyAnswerShapes(t *testing.T) {
 	reaches := map[int64][]store.ClientKeyReachRow{3: {
 		{SpaceID: &spaceID, SpaceSlug: "pro"}, {AccountID: &accountID, AccountSlug: "work-mail"},
 	}}
-	list := jsonOf(clientKeyListData([]store.ClientKeyRecord{rec, revokedRec}, reaches, loc))
+	list := jsonOf(clientKeyListData([]store.ClientKeyRecord{rec, revokedRec}, reaches,
+		map[int64][]store.WakeSubscriptionRow{3: {
+			{WakeupSubscription: core.WakeupSubscription{KeyID: 3, Axis: core.SubscriptionTopic, TargetID: 9}, Name: "boiler"},
+		}}, []core.KeyWakeCommand{{KeyID: 3, Command: "lab-agent -p", Detach: true}}, loc))
 	if strings.Contains(list, "vk_") || strings.Contains(list, "key_hash") || strings.Contains(list, `"key"`) {
 		t.Errorf("list must never show the key or its hash: %s", list)
 	}
 	for _, want := range []string{`"keys"`, `"label": "laptop"`, `"prefix": "AbCd1234"`,
 		`"created_at"`, `"active": true`, `"active": false`, `"revoked_at": null`, `"unrestricted": false`,
-		`"pro"`, `"work-mail"`} {
+		`"pro"`, `"work-mail"`, `"subscriptions"`, `"boiler"`, `"command": "lab-agent -p"`, `"detach": true`} {
 		if !strings.Contains(list, want) {
 			t.Errorf("list must hold %s: %s", want, list)
 		}

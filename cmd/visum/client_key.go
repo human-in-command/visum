@@ -1,5 +1,6 @@
-// The native `visum client-key create|list|revoke|role|scope` command (#672, reach #721, roles #795): the owner, or an
-// `admin` key, issues, lists and revokes the client keys an agent presents when `access_mode` is `protected`. Creation shows the
+// The native `visum client-key create|list|revoke|role|scope` command (#672, reach #721, roles #795; the wake-up
+// subscriptions of visum#433 are in client_key_subscribe.go): the owner, or an `admin` key, issues, lists and
+// revokes the client keys an agent presents when `access_mode` is `protected`. Creation shows the
 // plain key once, in its answer and nowhere else — never on stderr, never in the journal; listing
 // and revocation expose the id, label, prefix and instants only, never the key nor its hash.
 
@@ -87,7 +88,16 @@ func clientKeyListVerb(native nativeRead, v *leafValues, internal string, wantJS
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	return succeed(native, internal, clientKeyListData(keys, reaches, native.rt.loc), nil, wantJSON, stdout, stderr)
+	subscriptions, err := native.db.WakeSubscriptions(context.Background())
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	commands, err := native.db.KeyWakeCommands(context.Background())
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	return succeed(native, internal, clientKeyListData(keys, reaches, subscriptions, commands, native.rt.loc), nil,
+		wantJSON, stdout, stderr)
 }
 
 // clientKeyRevokeDecl is the native `client-key revoke <id>`.
@@ -192,9 +202,10 @@ func clientKeyCreateData(rec store.ClientKeyRecord, plain string, reach []store.
 	)
 }
 
-// clientKeyListData is the answer of `client-key list`: every key with its reach, the key and its hash never appear.
+// clientKeyListData is the answer of `client-key list`: every key with its reach, its wake-up subscriptions and its
+// wake command; the key and its hash never appear.
 func clientKeyListData(keys []store.ClientKeyRecord, reaches map[int64][]store.ClientKeyReachRow,
-	loc *time.Location) core.Value {
+	subscriptions map[int64][]store.WakeSubscriptionRow, commands []core.KeyWakeCommand, loc *time.Location) core.Value {
 	items := make([]core.Value, len(keys))
 	for i, rec := range keys {
 		items[i] = objectOf(
@@ -206,6 +217,8 @@ func clientKeyListData(keys []store.ClientKeyRecord, reaches map[int64][]store.C
 			fld("revoked_at", localTextValue(rec.RevokedAt, loc)),
 			fld("active", core.BoolValue(rec.RevokedAt == nil)),
 			fld("reach", clientKeyReachValue(reaches[rec.ID])),
+			fld("subscriptions", subscriptionsValue(subscriptions[rec.ID])),
+			fld("wake", keyWakeValue(rec.ID, commands)),
 		)
 	}
 	return objectOf(fld("keys", core.ListValue(items)))

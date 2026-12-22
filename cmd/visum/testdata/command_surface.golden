@@ -987,6 +987,10 @@ positional arguments:
   revoke                revoke one client key by its id
   role                  change the role of one client key
   scope                 set or clear the spaces and accounts a client key may read
+  subscribe             wake a client key for an account, a space, a topic or a wake-up reason
+  unsubscribe           stop waking a client key for an account, a space, a topic or a reason, or
+                        for everything
+  wake                  set or remove the program that wakes a client key (owner's terminal only)
 
 options:
   -h, --help            show this help message and exit
@@ -996,7 +1000,7 @@ visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
 $ visum client-key nope
 [exit 2]
-visum: error: argument <verb>: invalid choice: 'nope' (choose from create, list, revoke, role, scope)
+visum: error: argument <verb>: invalid choice: 'nope' (choose from create, list, revoke, role, scope, subscribe, unsubscribe, wake)
   fix: `visum --help`, `visum <object> <verb> --help`
 $ visum --json client-key nope
 [exit 2]
@@ -1008,7 +1012,7 @@ $ visum --json client-key nope
   "exit": 2,
   "family": "usage",
   "message": "Invalid arguments or command.",
-  "reason": "argument <verb>: invalid choice: 'nope' (choose from create, list, revoke, role, scope)",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from create, list, revoke, role, scope, subscribe, unsubscribe, wake)",
   "fix": "`visum --help`, `visum <object> <verb> --help`"
  }
 }
@@ -1075,6 +1079,66 @@ options:
   --space SPACE         a space the key may read (slug or name); repeat for several
   --account ACCOUNT     an account the key may read (slug or identifier); repeat for several
   --clear               remove the reach: the key reads everything again
+$ visum client-key subscribe --help
+[exit 0]
+usage: visum client-key subscribe [-h] [--space SPACE] [--account ACCOUNT] [--topic TOPIC]
+       [--reason {owner,auto_channel,urgent,incoming_message,topic_to_scope,checkpoint,health}] id
+
+wake a client key for an account, a space, a topic or a wake-up reason
+
+positional arguments:
+  id                    id of the client key, as `client-key list` shows it
+
+options:
+  -h, --help                                  show this help message and exit
+  --space SPACE                               a space the key is woken for (slug or name); repeat
+                                              for several
+  --account ACCOUNT                           an account the key is woken for (slug or identifier);
+                                              repeat for several
+  --topic TOPIC                               a topic the key is woken for (id, slug or name);
+                                              repeat for several
+  --reason {owner,auto_channel,urgent,incoming_message,topic_to_scope,checkpoint,health}
+                                              a wake-up reason the key is woken for, whatever the
+                                              account; repeat for several
+$ visum client-key unsubscribe --help
+[exit 0]
+usage: visum client-key unsubscribe [-h] [--space SPACE] [--account ACCOUNT] [--topic TOPIC]
+       [--reason {owner,auto_channel,urgent,incoming_message,topic_to_scope,checkpoint,health}]
+       [--all] id
+
+stop waking a client key for an account, a space, a topic or a reason, or for everything
+
+positional arguments:
+  id                    id of the client key, as `client-key list` shows it
+
+options:
+  -h, --help                                  show this help message and exit
+  --space SPACE                               a space the key is woken for (slug or name); repeat
+                                              for several
+  --account ACCOUNT                           an account the key is woken for (slug or identifier);
+                                              repeat for several
+  --topic TOPIC                               a topic the key is woken for (id, slug or name);
+                                              repeat for several
+  --reason {owner,auto_channel,urgent,incoming_message,topic_to_scope,checkpoint,health}
+                                              a wake-up reason the key is woken for, whatever the
+                                              account; repeat for several
+  --all                                       remove every subscription of the key
+$ visum client-key wake --help
+[exit 0]
+usage: visum client-key wake [-h] [--command COMMAND] [--detach] [--clear] id
+
+set or remove the program that wakes a client key (owner's terminal only)
+
+positional arguments:
+  id                    id of the client key, as `client-key list` shows it
+
+options:
+  -h, --help            show this help message and exit
+  --command COMMAND     the program the collection runs for the key's wake-ups; the wake-up line is
+                        its last argument
+  --detach              start the program without waiting for its end, one at a time
+  --clear               remove the command: the key's wake-ups go through the main channel, with its
+                        label in front
 $ visum collect --help
 [exit 0]
 usage: visum collect [-h] [--teams, --chats] [--shadow] [--dry-run] [--force] [--no-conversation]

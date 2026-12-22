@@ -135,7 +135,8 @@ func (r *mailWriteRun) outgoingMail(d *mailDelivery) (core.MailWrite, error) {
 // deliverDraft leaves a checked draft and sends nothing: any failure confirms the pre-flight again.
 func (r *mailWriteRun) deliverDraft(ctx context.Context, d *mailDelivery) int {
 	preflightID := d.summary.pf.Sealed.ID
-	if err := r.native.db.ConsumeDraftPreflight(ctx, preflightID, d.text, nowISO(r.native), r.native.rt.tr); err != nil {
+	if err := r.native.db.ConsumeDraftPreflight(ctx, preflightID, d.messageID(), proposalIDOf(d.prop), d.text,
+		nowISO(r.native), r.native.rt.tr); err != nil {
 		return r.fail(err)
 	}
 	receipt, err := d.writer.WriteMail(ctx, d.auth, d.write)

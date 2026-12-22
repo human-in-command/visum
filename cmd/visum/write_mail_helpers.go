@@ -280,6 +280,9 @@ func checkMailApprovalReadOnly(ctx context.Context, native nativeRead, reference
 	}
 	switch plan.Step {
 	case core.ApprovalDeclare:
+		if err := native.db.RequireDesignated(ctx, plan.Text); err != nil {
+			return mailApprovalRefused(err)
+		}
 		return core.ApprovalEvidence{Present: true, CheckStatus: core.ApprovalStatusUnverified, Source: core.ApprovalSourceDeclared},
 			&core.MailApproval{Source: core.ApprovalSourceDeclared}, nil, nil
 	case core.ApprovalCheckNotes:
@@ -304,6 +307,16 @@ func checkMailApprovalReadOnly(ctx context.Context, native nativeRead, reference
 	}
 }
 
+// mailApprovalRefused is a failure of the read-only approval of a mail: its refusals join those of the write, anything
+// else stops it.
+func mailApprovalRefused(err error) (core.ApprovalEvidence, *core.MailApproval, []core.Refusal, error) {
+	var refused *core.RefusalsError
+	if errors.As(err, &refused) {
+		return core.ApprovalEvidence{}, nil, refused.Refusals, nil
+	}
+	return core.ApprovalEvidence{}, nil, nil, err
+}
+
 func checkBridgeApprovalReadOnly(ctx context.Context, native nativeRead, thread, message int64,
 	propID, ownerThread *int64) (core.ApprovalEvidence, *core.MailApproval, []core.Refusal, error) {
 	tr := native.rt.tr
@@ -317,7 +330,13 @@ func checkBridgeApprovalReadOnly(ctx context.Context, native nativeRead, thread,
 	if err != nil {
 		return core.ApprovalEvidence{}, nil, nil, err
 	}
+	// the other key's pre-flight or proposal an approval of the bridge names, as the store checks it for a write (#796)
+	designations := store.BridgeApprovalRequest{Read: readBridgeApproval(native, thread, message),
+		ReadMessage: readBridgeReply(native, thread)}
 	if cached != nil && cached.CheckStatus == core.ApprovalStatusVerified {
+		if err := native.db.RequireBridgeDesignations(ctx, designations, nil); err != nil {
+			return mailApprovalRefused(err)
+		}
 		used, err := native.db.ApprovalUsedForMail(ctx, cached.ID, propID)
 		if err != nil {
 			return core.ApprovalEvidence{}, nil, nil, err
@@ -345,6 +364,9 @@ func checkBridgeApprovalReadOnly(ctx context.Context, native nativeRead, thread,
 			return core.ApprovalEvidence{}, nil, refErr.Refusals, nil
 		}
 		return core.ApprovalEvidence{}, nil, nil, refusal
+	}
+	if err := native.db.RequireBridgeDesignations(ctx, designations, msg); err != nil {
+		return mailApprovalRefused(err)
 	}
 	th := thread
 	return core.ApprovalEvidence{Present: true, CheckStatus: check.Status, Source: core.ApprovalSourceBridge},

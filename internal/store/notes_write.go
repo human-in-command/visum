@@ -104,7 +104,7 @@ func (d *DB) ReserveNotes(ctx context.Context, in NotesReservation) (NotesReserv
 		if err != nil {
 			return err
 		}
-		return consumePreflight(ctx, c, out.PreflightID, seal, in.Now, out.SendID, in.Translator)
+		return d.consumePreflight(ctx, c, out.PreflightID, seal, in.Now, out.SendID, in.Translator)
 	})
 	return out, err
 }

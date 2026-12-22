@@ -27,26 +27,23 @@ type ClientKeyReachRow struct {
 	AccountSlug string
 }
 
-// ClientKeyReachEntries answers the raw reach rows of one key, for the resolution: none means unrestricted.
-func (d *DB) ClientKeyReachEntries(ctx context.Context, keyID int64) ([]core.ReachEntry, error) {
-	var out []core.ReachEntry
-	err := d.readConn(ctx, func(c *sql.Conn) error {
-		rows, err := rowMap(ctx, c, "SELECT espace_id, compte_id FROM main.client_key_reach "+
-			"WHERE client_key_id=? ORDER BY id", keyID)
-		for _, row := range rows {
-			var e core.ReachEntry
-			if v := intPtr(row, "espace_id"); v != nil {
-				e.SpaceID = *v
-			}
-			if v := intPtr(row, "compte_id"); v != nil {
-				e.AccountID = *v
-			}
-			out = append(out, e)
-		}
-		return err
-	})
+// clientKeyReachEntriesOnConn answers the raw reach rows of one key, for the resolution: none means unrestricted.
+func clientKeyReachEntriesOnConn(ctx context.Context, c *sql.Conn, keyID int64) ([]core.ReachEntry, error) {
+	rows, err := rowMap(ctx, c, "SELECT espace_id, compte_id FROM main.client_key_reach "+
+		"WHERE client_key_id=? ORDER BY id", keyID)
 	if err != nil {
 		return nil, fmt.Errorf("read the reach of the client key #%d: %w", keyID, err)
+	}
+	var out []core.ReachEntry
+	for _, row := range rows {
+		var e core.ReachEntry
+		if v := intPtr(row, "espace_id"); v != nil {
+			e.SpaceID = *v
+		}
+		if v := intPtr(row, "compte_id"); v != nil {
+			e.AccountID = *v
+		}
+		out = append(out, e)
 	}
 	return out, nil
 }
@@ -110,17 +107,9 @@ var ErrClientKeyRevoked = errors.New("the client key is revoked")
 func (d *DB) SetClientKeyReach(ctx context.Context, keyID int64, spaceIDs, accountIDs []int64, actor string) (ClientKeyRecord, error) {
 	var out ClientKeyRecord
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c,
-			"SELECT id, label, prefix, role, created_at, revoked_at FROM main.client_key WHERE id=?", keyID)
-		if err != nil {
+		var err error
+		if out, err = activeClientKeyOnConn(ctx, c, keyID); err != nil {
 			return err
-		}
-		if row == nil {
-			return sql.ErrNoRows
-		}
-		out = clientKeyFromRow(row)
-		if out.RevokedAt != nil {
-			return ErrClientKeyRevoked
 		}
 		if err := core.CheckRoleReach(out.Role, len(spaceIDs)+len(accountIDs) > 0); err != nil {
 			return err
@@ -168,18 +157,27 @@ func idList(ids []int64) string {
 // ResolveClientKeyReach reads a key's reach and resolves it against the accounts, conversations and events of the
 // database: nil when the key has no reach row, which is no restriction.
 func (d *DB) ResolveClientKeyReach(ctx context.Context, keyID int64) (*core.Reach, error) {
-	entries, err := d.ClientKeyReachEntries(ctx, keyID)
+	var out *core.Reach
+	err := d.readConn(ctx, func(c *sql.Conn) (err error) {
+		out, err = resolveClientKeyReachOnConn(ctx, c, keyID, true)
+		return err
+	})
+	return out, err
+}
+
+// resolveClientKeyReachOnConn is ResolveClientKeyReach on a connection already taken. The events are read only when
+// withEvents asks for them: the wake-ups go by conversation.
+func resolveClientKeyReachOnConn(ctx context.Context, c *sql.Conn, keyID int64, withEvents bool) (*core.Reach, error) {
+	entries, err := clientKeyReachEntriesOnConn(ctx, c, keyID)
 	if err != nil || len(entries) == 0 {
 		return nil, err
 	}
 	var accounts []core.ReachAccount
 	var channels []core.ReachChannel
 	var events []core.ReachEvent
-	err = d.readConn(ctx, func(c *sql.Conn) error {
-		if err := reachAccountsOnConn(ctx, c, &accounts); err != nil {
-			return err
-		}
-		if err := eachRow(ctx, c, "SELECT id, compte_id, espace_id FROM main.canal", func(scan scanFunc) error {
+	err = reachAccountsOnConn(ctx, c, &accounts)
+	if err == nil {
+		err = eachRow(ctx, c, "SELECT id, compte_id, espace_id FROM main.canal", func(scan scanFunc) error {
 			var ch core.ReachChannel
 			var account, space sql.NullInt64
 			if err := scan(&ch.ID, &account, &space); err != nil {
@@ -188,10 +186,10 @@ func (d *DB) ResolveClientKeyReach(ctx context.Context, keyID int64) (*core.Reac
 			ch.AccountID, ch.SpaceID = nullableID(account), nullableID(space)
 			channels = append(channels, ch)
 			return nil
-		}); err != nil {
-			return err
-		}
-		return eachRow(ctx, c, "SELECT id, canal_id, compte_id, espace_id FROM main.evenement", func(scan scanFunc) error {
+		})
+	}
+	if err == nil && withEvents {
+		err = eachRow(ctx, c, "SELECT id, canal_id, compte_id, espace_id FROM main.evenement", func(scan scanFunc) error {
 			var ev core.ReachEvent
 			var channel, account, space sql.NullInt64
 			if err := scan(&ev.ID, &channel, &account, &space); err != nil {
@@ -201,7 +199,7 @@ func (d *DB) ResolveClientKeyReach(ctx context.Context, keyID int64) (*core.Reac
 			events = append(events, ev)
 			return nil
 		})
-	})
+	}
 	if err != nil {
 		return nil, fmt.Errorf("resolve the reach of the client key #%d: %w", keyID, err)
 	}

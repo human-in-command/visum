@@ -56,6 +56,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `agenda_uncertain` | A previous calendar write is uncertain. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
 | `admin_key_reach` | An admin client key takes no reach: it could give another key more than it reads itself. | give the key another role, or remove its reach: `visum client-key scope ID --clear` |
 | `role_refused` | The role of the client key does not reach this command. | call with a key of the role named in `fix`, or have an `admin` key or the owner's console change the role: `visum client-key role ID ROLE` |
+| `created_by_another_key` | The pre-flight or proposal was created by another client key, or by none: this key does not use it, nor an approval that names it. | call with the key `fix` names, or with an `owner` or `admin` key |
 | `last_admin_key` | The last active admin key is neither demoted nor revoked through the Visum socket. | make another key `admin` first, or ask the owner to do it on their console |
 | `already_merged` | The person was already merged. | — |
 | `approval_already_used` | This approval was already used for another decision or write. | ask the owner for an approval, then pass `--approval "notes <id>"` |
@@ -76,6 +77,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `calendar_channel_missing` | No calendar channel is known for this account. | `visum collect` |
 | `cannot_create_chat` | A new chat cannot be created for these recipients. | — |
 | `commitment_without_mandate` | The text commits the owner, and neither their agreement on this exact send nor an active mandate allows it. | show it to the owner (`visum propose`), record their answer (`visum proposal decide`), then `visum send --proposal`. For an email: `visum mail reply --proposal ID`, plus `--approval "…"` when it goes to anyone but the sender, or with another subject or files; a new email or a forward: `visum mail create` or `visum mail forward` with `--approval "…" --preflight PF-N` |
+| `console_only` | Only the owner's terminal may make this call: it came through the Visum socket or presented a client key, whatever its role. | ask the owner to run it on their terminal, without `--client-key` or `VISUM_CLIENT_KEY` |
 | `content_blocked` | The draft has a blocking content defect (literal escape or unfilled placeholder). `subcode` is the finding code. | fix the text, or pass `--despite-content CODE` to `visum preflight confirm PF-N` if intentional |
 | `decision_stated_by_owner` | The owner stated this meeting decision: only the owner changes it. | ask the owner |
 | `draft_mode` | This connector does not send mail from drafts. | — |

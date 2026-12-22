@@ -17,7 +17,7 @@ var reachExempt = map[string][]string{
 	"read or write of messages and conversations that is not cut to a reach": {
 		"candidates", "channel attach-members", "channel list", "channel make-reactive", "channel reactive", "channel set",
 		"context case", "context person", "exchanges", "link search", "message qualify", "message sender", "reading seen",
-		"report deliveries", "route", "routing coverage", "wakeup close",
+		"report deliveries", "route", "routing coverage",
 	},
 	"acts on a person across every space: the effect of the command has no reach": {
 		"person add", "person distinct", "person merge", "person merge-preview", "person seal", "person unseal",

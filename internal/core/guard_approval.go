@@ -27,6 +27,18 @@ type BridgeMessage struct {
 	Content   string
 	Body      string
 	CreatedAt string
+	ReplyTo   int64 // the message of the thread this one answers, 0 when the bridge names none
+}
+
+// Words is the text of the message: `text`, else `content`, else `body`.
+func (m *BridgeMessage) Words() string {
+	if m.Text != "" {
+		return m.Text
+	}
+	if m.Content != "" {
+		return m.Content
+	}
+	return m.Body
 }
 
 // ApprovalCheck is what the reading of an approval established: its check status (one of ApprovalCheckStatuses), who
@@ -53,13 +65,7 @@ func VerifyBridgeApproval(msg *BridgeMessage, expectedChannel, expectedAuthor st
 	if channel != nil && strings.TrimFunc(*channel, searchSpace) != strings.TrimFunc(expectedChannel, searchSpace) {
 		return ApprovalCheck{Status: ApprovalStatusNotFound}
 	}
-	text := msg.Text
-	if text == "" {
-		text = msg.Content
-	}
-	if text == "" {
-		text = msg.Body
-	}
+	text := msg.Words()
 	status := ApprovalStatusWrongAuthor
 	if wanted := foldKey(expectedAuthor); wanted != "" && foldKey(msg.Author) == wanted {
 		status = ApprovalStatusVerified

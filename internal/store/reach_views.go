@@ -81,6 +81,8 @@ func proposalInReach(column string) string {
 //     only joined to `message` (`message search`, `mail search`); under a reach the candidates, bm25 order and word
 //     counts of `search` join it to `message` too (messageFTS). The stored vectors (`embedding`,
 //     `embedding_passage`) are cut the same way (reachEmbeddingExclusionSQL).
+//   - wake_subscription, client_key_wake: who is woken for what (visum#433), read only to tell the wake-ups of the
+//     caller from the others; `client-key list`, which shows them, is not reach-aware.
 //
 // Rules (follow_rule, follow_condition, regle_mode, rule, rule_target, rule_shown, style_titulaire) stay unshadowed by decision (Q1a,
 // lot L7 #799): no command in reach lists them, and only a rule that applies to an object in reach shows with it.

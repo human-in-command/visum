@@ -89,6 +89,9 @@ func BridgeApprovalMessage(msg Value) *BridgeMessage {
 	out.Content, _ = bridgeMessageText(msg, "content")
 	out.Body, _ = bridgeMessageText(msg, "body")
 	out.CreatedAt, _ = bridgeMessageText(msg, "created_at")
+	if reply, ok := bridgeIdentifier(msg, "reply_to"); ok {
+		out.ReplyTo, _ = strconv.ParseInt(reply, 10, 64)
+	}
 	return out
 }
 

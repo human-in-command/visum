@@ -67,6 +67,11 @@ type DB struct {
 	// caller is what authenticated the call in protected mode (the tag of `core.AuditCaller`): every
 	// journal line carries it in historique.appelant; empty stays NULL.
 	caller string
+	// keyCaller is the client key that authenticated the call (creator_key.go); keyTr words its refusals.
+	keyCaller core.KeyCaller
+	keyTr     *core.Translator
+	// claimant is who the call is for a claim (consumption_claim.go).
+	claimant claimant
 	// reach is the resolved reach of the key that authenticated the call (#721): nil reads everything; set, every
 	// taking of the connection cuts it to the reach first (reach_views.go).
 	reach *core.Reach
@@ -75,6 +80,8 @@ type DB struct {
 	// scopedClaims are the approvals this call claimed for a client key with a reach (#794).
 	scopedClaims map[int64]bool
 	reachWriting bool
+	// wakeupView is whose wake-ups the call reads (wakeup_view.go), the main path by default.
+	wakeupView WakeupView
 }
 
 // SetCaller names what authenticated the calls this depot will journal (client key, socket peer): it

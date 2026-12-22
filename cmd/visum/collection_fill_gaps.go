@@ -162,9 +162,14 @@ func notifierOf(native nativeRead, warn func(string)) core.WakeupNotifier {
 		Notes: notesWriter{native: native, warn: warn}, Host: wakeHost(native)})
 	if err != nil {
 		warn(err.Error())
-		return nil
+		wake = nil // the keys that have a wake command of their own are woken all the same
 	}
-	return wake
+	all, err := withKeyChannels(context.Background(), native, wake)
+	if err != nil {
+		warn(err.Error())
+		return wake
+	}
+	return all
 }
 
 // gapLeftOutEntry is one gap the plan left out: its reason is its outcome.
