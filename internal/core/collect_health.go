@@ -77,8 +77,7 @@ func PassStreamKind(label string) string {
 	return PassKindComplete
 }
 
-// IsPassLabel says that a stored name is the label of a chat pass ("m365:teams"), not a connector. Databases that went
-// through the first multi-account migration can hold an account row named so.
+// IsPassLabel says that a stored name is the label of a chat pass ("m365:teams"), not a connector.
 func IsPassLabel(name string) bool { return strings.HasSuffix(name, teamsLabelSuffix) }
 
 // StreamFailures counts the failed passes in a row of one stream, with the threshold health applies to its kind.

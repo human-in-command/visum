@@ -417,20 +417,22 @@ func candidateLineValues(lines []store.CandidateLine) []core.Value {
 	values := make([]core.Value, len(lines))
 	for i, line := range lines {
 		obj := core.NewOrderedObject(
-			fld("canal_id", int64PtrValue(line.ChannelID)),                    //nolint:misspell // internal key, translated at the boundary
-			fld("personne_id", int64PtrValue(line.PersonID)),                  //nolint:misspell // internal key, translated at the boundary
-			fld("sujet_id", int64PtrValue(line.TopicID)),                      //nolint:misspell // internal key, translated at the boundary
-			fld("propositions", core.IntValue(line.Proposals)),                //nolint:misspell // internal key, translated at the boundary
-			fld("validees_telles_quelles", core.IntValue(line.ValidatedAsIs)), //nolint:misspell // internal key, translated at the boundary
-			fld("corrigees", core.IntValue(line.Corrected)),                   //nolint:misspell // internal key, translated at the boundary
-			fld("refusees", core.IntValue(line.Refused)),                      //nolint:misspell // internal key, translated at the boundary
-			fld("justes", core.IntValue(line.Right)),                          //nolint:misspell // internal key, translated at the boundary
-			fld("a_tort", core.IntValue(line.Wrong)),                          //nolint:misspell // internal key, translated at the boundary
-			fld("derniere", nullableTextValue(line.Last)),                     //nolint:misspell // internal key, translated at the boundary
-			fld("canal", nullableTextValue(line.Channel)),                     //nolint:misspell // internal key, translated at the boundary
-			fld("canal_type", nullableTextValue(line.ChannelType)),            //nolint:misspell // internal key, translated at the boundary
-			fld("personne", nullableTextValue(line.Person)),                   //nolint:misspell // internal key, translated at the boundary
-			fld("sujet", nullableTextValue(line.Topic)),                       //nolint:misspell // internal key, translated at the boundary
+			fld("canal_id", int64PtrValue(line.ChannelID)),                     //nolint:misspell // internal key, translated at the boundary
+			fld("personne_id", int64PtrValue(line.PersonID)),                   //nolint:misspell // internal key, translated at the boundary
+			fld("sujet_id", int64PtrValue(line.TopicID)),                       //nolint:misspell // internal key, translated at the boundary
+			fld("propositions", core.IntValue(line.Proposals)),                 //nolint:misspell // internal key, translated at the boundary
+			fld("validees_telles_quelles", core.IntValue(line.ValidatedAsIs)),  //nolint:misspell // internal key, translated at the boundary
+			fld("validees_sans_engagement", core.IntValue(line.NonCommitting)), //nolint:misspell // internal key, translated at the boundary
+			fld("validees_engageantes", core.IntValue(line.Committing)),        //nolint:misspell // internal key, translated at the boundary
+			fld("corrigees", core.IntValue(line.Corrected)),                    //nolint:misspell // internal key, translated at the boundary
+			fld("refusees", core.IntValue(line.Refused)),                       //nolint:misspell // internal key, translated at the boundary
+			fld("justes", core.IntValue(line.Right)),                           //nolint:misspell // internal key, translated at the boundary
+			fld("a_tort", core.IntValue(line.Wrong)),                           //nolint:misspell // internal key, translated at the boundary
+			fld("derniere", nullableTextValue(line.Last)),                      //nolint:misspell // internal key, translated at the boundary
+			fld("canal", nullableTextValue(line.Channel)),                      //nolint:misspell // internal key, translated at the boundary
+			fld("canal_type", nullableTextValue(line.ChannelType)),             //nolint:misspell // internal key, translated at the boundary
+			fld("personne", nullableTextValue(line.Person)),                    //nolint:misspell // internal key, translated at the boundary
+			fld("sujet", nullableTextValue(line.Topic)),                        //nolint:misspell // internal key, translated at the boundary
 		)
 		if line.CurrentMode != nil {
 			obj.Set("mode_actuel", objectOf( //nolint:misspell // internal key, translated at the boundary (names.json)

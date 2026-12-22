@@ -334,21 +334,24 @@ func DetectLearningCases(cases []LearningCase, nowISO string, inactiveDays int, 
 // LearningMandateCandidate is one mandate candidate as the mandate detection reads it, the coverage
 // already decided by the caller.
 type LearningMandateCandidate struct {
-	ChannelID      *int64
-	ChannelTitle   *string
-	PersonID       *int64
-	PersonName     *string
-	TopicID        *int64
-	TopicLabel     *string
-	Proposals      int
-	ValidatedAsIs  int
+	ChannelID     *int64
+	ChannelTitle  *string
+	PersonID      *int64
+	PersonName    *string
+	TopicID       *int64
+	TopicLabel    *string
+	Proposals     int
+	ValidatedAsIs int
+	// NonCommitting are the as-is approvals whose send declared no commitment: the only ones that suggest (#834).
+	NonCommitting  int
 	Corrected      int
 	Refused        int
 	AlreadyCovered bool
 }
 
-// DetectLearningMandates is the mandate signals: a candidate validated at least
-// the threshold times as-is, never refused, and not already covered by an automatic or proposed mandate.
+// DetectLearningMandates is the mandate signals: a candidate with at least the threshold of as-is approvals
+// whose send declared no commitment (#834), never refused, and not already covered by an automatic or proposed
+// mandate. Approvals of committing replies, or never sent through a pre-flight, do not count.
 func DetectLearningMandates(candidates []LearningMandateCandidate, validationThreshold int, tr *Translator) []LearningSignal {
 	tr = translatorOrEnglish(tr)
 	signals := []LearningSignal{}
@@ -356,7 +359,7 @@ func DetectLearningMandates(candidates []LearningMandateCandidate, validationThr
 		if candidate.AlreadyCovered {
 			continue
 		}
-		if candidate.ValidatedAsIs < validationThreshold || candidate.Refused > 0 {
+		if candidate.NonCommitting < validationThreshold || candidate.Refused > 0 {
 			continue
 		}
 		if candidate.ChannelID == nil && candidate.PersonID == nil && candidate.TopicID == nil {
@@ -378,10 +381,10 @@ func DetectLearningMandates(candidates []LearningMandateCandidate, validationThr
 			label = key
 		}
 		signals = append(signals, LearningSignal{
-			Key: key, Family: "mandat", Score: 4 * candidate.ValidatedAsIs, //nolint:misspell // stored signal family, shared with Python
+			Key: key, Family: "mandat", Score: 4 * candidate.NonCommitting, //nolint:misspell // stored signal family, shared with Python
 			Title: tr.T("msg.apprentissage.mandate_title", StringParam("etiquette", label)), //nolint:misspell // message parameter name, shared with Python
 			Reason: tr.T("msg.apprentissage.mandate_reason",
-				IntParam("validees", int64(candidate.ValidatedAsIs)), IntParam("corrigees", int64(candidate.Corrected))), //nolint:misspell // message parameter names, shared with Python
+				IntParam("validees", int64(candidate.NonCommitting)), IntParam("corrigees", int64(candidate.Corrected))), //nolint:misspell // message parameter names, shared with Python
 			Action: tr.M("msg.apprentissage.mandate_action"),
 			Target: LearningSignalTarget{
 				ChannelID: candidate.ChannelID, PersonID: candidate.PersonID, TopicID: candidate.TopicID,

@@ -19,6 +19,15 @@ type collectRun struct {
 	plan     core.CollectPlan
 	mode     string
 	notifier core.WakeupNotifier
+	passed   map[string]bool // the accounts whose pass of this run had no error: their gaps may be filled (#825)
+}
+
+// passedAccounts is the set of accounts that had a good pass in this run; never nil.
+func (r *collectRun) passedAccounts() map[string]bool {
+	if r.passed == nil {
+		r.passed = map[string]bool{}
+	}
+	return r.passed
 }
 
 // answer runs the targets and writes the report: the flat report of a single account, or the report per account.
@@ -34,9 +43,14 @@ func (r *collectRun) answer(ctx context.Context) int {
 		report.Set("voie", core.StringValue(r.plan.Route))           //nolint:misspell // internal key, translated at the boundary
 		report.Set("compte", core.StringValue(target.Account.Slug))  //nolint:misspell // internal key, translated at the boundary
 		report.Set("espace", core.StringValue(target.Account.Space)) //nolint:misspell // internal key, translated at the boundary
+		report.Set("gap_fills", r.gapFills(ctx))
 		return c.succeed(core.ObjectValue(report))
 	}
-	return c.succeed(r.runMany(ctx))
+	many := r.runMany(ctx)
+	if many.Kind == core.ValueObject {
+		many.Object.Set("gap_fills", r.gapFills(ctx))
+	}
+	return c.succeed(many)
 }
 
 // runMany visits every target; an error of one account is its own answer and never stops the others.
@@ -109,6 +123,9 @@ func (r *collectRun) runTarget(ctx context.Context, target core.PlanTarget, inde
 			return core.OrderedObject{}, lerr
 		}
 		report.Set("limitation", line) //nolint:misspell // internal key, translated at the boundary
+	}
+	if reportError(report) == "" {
+		r.passedAccounts()[account.Slug] = true
 	}
 	return report, nil
 }

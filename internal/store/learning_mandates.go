@@ -217,7 +217,7 @@ func learningTripleKey(channelID, personID, topicID *int64) string {
 // learningCandidateRowsSQL reads the mandate candidate figures, groups tied to a sealed channel or person
 // excluded (#695).
 func learningCandidateRowsSQL() string {
-	return "SELECT * FROM v_candidats WHERE validees_telles_quelles >= ? AND refusees = 0 AND " +
+	return "SELECT * FROM v_candidats WHERE validees_sans_engagement >= ? AND refusees = 0 AND " +
 		unsealedCandidateGroupCondition("v_candidats")
 }
 
@@ -321,7 +321,8 @@ func learningMandateCandidatesOnConn(ctx context.Context, c *sql.Conn, nowISO st
 			ChannelID: channelID, ChannelTitle: channelTitle, PersonID: personID, PersonName: personName,
 			TopicID: topicID, TopicLabel: topicLabel,
 			Proposals: int(mustInt(row, "propositions")), ValidatedAsIs: int(mustInt(row, "validees_telles_quelles")),
-			Corrected: int(mustInt(row, "corrigees")), Refused: int(mustInt(row, "refusees")),
+			NonCommitting: int(mustInt(row, "validees_sans_engagement")),
+			Corrected:     int(mustInt(row, "corrigees")), Refused: int(mustInt(row, "refusees")),
 			AlreadyCovered: covered,
 		})
 	}
