@@ -44,9 +44,6 @@ func (d *DB) HealthAccountRows(ctx context.Context) ([]HealthAccountRow, error) 
 		}
 		for _, row := range accounts {
 			id, provider := rowIntValue(row, "id"), rowTextValue(row, "provider")
-			if core.IsPassLabel(provider) {
-				continue // an old account row named after a chat pass: nothing collects it, its account is judged already
-			}
 			out = append(out, HealthAccountRow{ID: id, Slug: rowTextValue(row, "slug"),
 				Provider: provider, Streams: streams[id], LastGoodAt: good[id]})
 		}
