@@ -216,3 +216,10 @@ func TestTheOldestListedMailStillHeldSkipsTheDroppedOnes(t *testing.T) {
 		}
 	}
 }
+
+func TestQueueMailsOrdersDedupesAndSkipsKnown(t *testing.T) {
+	got := queueMails([]string{"n2", "n1", "", "old"}, []string{"b1", "n1", "b2"}, map[string]bool{"old": true})
+	if !slices.Equal(got, []string{"n2", "n1", "b1", "b2"}) {
+		t.Errorf("got %v", got)
+	}
+}
