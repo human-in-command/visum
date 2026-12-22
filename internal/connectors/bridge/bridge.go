@@ -83,7 +83,11 @@ func (b *Bridge) Wake(ctx context.Context, text string) (bool, string) {
 	if count := len([]rune(line)); count > MaxWakeRunes {
 		return false, fmt.Sprintf("refused: wake text exceeds %d chars (%d)", MaxWakeRunes, count)
 	}
-	data, err := b.call(ctx, payload("wake", field("text", core.StringValue(line))))
+	fields := []core.Field{field("text", core.StringValue(line))}
+	if thread := b.wakeChannel(); thread != "" {
+		fields = []core.Field{field("channel", core.StringValue(thread)), fields[0]}
+	}
+	data, err := b.call(ctx, payload("wake", fields...))
 	if err != nil {
 		return false, err.Error()
 	}
@@ -91,6 +95,13 @@ func (b *Bridge) Wake(ctx context.Context, text string) (bool, string) {
 		return true, detail
 	}
 	return true, "ok"
+}
+
+// wakeChannel is `[bridge] channel` trimmed: the thread wake-ups go to, empty when unset (the request then has no
+// `channel` and the bridge chooses). It is not checked: a bridge may name its threads.
+func (b *Bridge) wakeChannel() string {
+	value, _ := b.conf.Value("bridge", "channel")
+	return strings.TrimSpace(value)
 }
 
 // PostOptions are the optional fields of the post action.

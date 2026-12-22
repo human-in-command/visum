@@ -46,6 +46,25 @@ func answerJSON(t *testing.T, body string) RunResult {
 	return RunResult{Code: 0, Stdout: body}
 }
 
+// TestWakeChannel: the wake request carries `[bridge] channel` (trimmed) when set, and has no `channel` key otherwise.
+func TestWakeChannel(t *testing.T) {
+	for _, tc := range []struct {
+		name, setting string
+		want          string
+		present       bool
+	}{{"set", " 11 ", "11", true}, {"named", "ops", "ops", true}, {"empty", "", "", false}, {"blank", "  ", "", false}} {
+		rec := &capture{result: RunResult{Stdout: `{"ok": true}`}}
+		b := New(testConf("channel", tc.setting), rec.run)
+		if ok, detail := b.Wake(context.Background(), "hi"); !ok {
+			t.Fatalf("%s: wake: %q", tc.name, detail)
+		}
+		got, has := rec.payload["channel"]
+		if has != tc.present || (has && got != tc.want) || rec.payload["text"] != "hi" || rec.payload["action"] != "wake" {
+			t.Errorf("%s: payload %v", tc.name, rec.payload)
+		}
+	}
+}
+
 func TestWakeAndNotify(t *testing.T) {
 	rec := &capture{result: answerJSON(t, `{"ok": true, "detail": "sent"}`)}
 	b := New(testConf(), rec.run)
