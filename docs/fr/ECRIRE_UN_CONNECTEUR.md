@@ -49,7 +49,7 @@ Capacités à décider pour une source de chats : `Chats: true` ; `RoutesByChann
 ## 2. Réglages et secrets
 
 - L'adaptateur lit ses réglages dans le coffre par l'`Environment` avec lequel il est ouvert (`Secrets`, `Config`, `Clock`, `Translator`, `Transport`). Il ne lit **aucune variable d'environnement, aucun fichier et aucune horloge à lui**, et `Open` ne fait **aucun appel réseau**.
-- Les réglages sont enregistrés par `visum connection --settings --connector <nom>`. Les clés acceptées forment une liste écrite à la main (`appKeysByProvider` dans `internal/core/vault.go`, voir la liste de contrôle).
+- Les réglages sont enregistrés par `visum connection --settings --connector <nom>`. Les clés acceptées sont les `AppKeys` de votre entrée dans la table des connecteurs (`internal/core/connector_catalog.go`, voir la liste de contrôle).
 - Tout masquer : donnez à votre connecteur et à ses réglages des méthodes `String`, `GoString`, `Format` et `MarshalText` qui n'impriment aucun champ (voir `whatsapp.Connector`), et ne mettez jamais un secret dans la raison d'une `ConnectorError`. La suite de contrat plante des secrets synthétiques (`Suite.SecretSettings`) et échoue si l'un apparaît dans une erreur ou un journal.
 - `ENVOI` est le réglage usuel qui ouvre l'envoi direct. Un connecteur de chats est **fermé par défaut** : il n'envoie que si le titulaire pose `ENVOI=direct` (voir `DraftOnly`, `sendClosedKeys` plus bas).
 
@@ -94,32 +94,25 @@ Un connecteur qui envoie implémente `ConnectorWrite` (`SendChat`, `SendOwnerMai
 
 ## 6. La liste de contrôle d'enregistrement
 
-Le build n'**échoue pas** quand l'une de ces listes écrites à la main oublie votre connecteur : il fonctionne alors à moitié. Parcourez-les toutes, dans l'ordre. Les noms de fichiers sont ceux de `main` ; `<nom>` est le nom stocké (comme `sms_gateway`), `<pkg>.Name` sa constante. Un connecteur de chats avec ses propres réglages rejoint toutes les lignes ; un connecteur de mail seul saute celles marquées *(chat)*.
+Un connecteur se déclare **une seule fois**, dans la table des connecteurs `core.ConnectorCatalog` (`internal/core/connector_catalog.go`) : un `ConnectorDescriptor` par nom. Les listes qu'on écrivait à la main en dérivent (`VaultProviders`, `BuiltInConnectors`, `IntegratedConnectors`, les clés de réglage acceptées, la phrase d'un envoi fermé, `routedConnectors`, `routedSendConnectors`, `plainTextConnectors`, les limites du texte brut, les capacités de chat de `chatMetaFor`, l'aiguillage de `ConnectionState` et de `ConnectorRights`). `<nom>` est le nom stocké (comme `sms_gateway`), `<pkg>.Name` sa constante.
 
-| # | Fichier et symbole | À ajouter |
+| # | Où | Quoi ajouter |
 |---|---|---|
 | 1 | `internal/connectors/<pkg>/` | l'adaptateur : `Name`, `Label`, `RefPrefix`, `Open`, `Register(registry, tr)` (il appelle `RegisterWithCapabilities(Name, Open, capabilities, tr)` pour que le registre réponde à `SupportsChats` sans ouvrir de compte) |
 | 2 | `cmd/visum/open_connector.go` : `newConnectorRegistry` | `<pkg>.Register` dans la liste |
-| 3 | `internal/core/vault.go` : `VaultProviders` | le nom (des secrets peuvent être stockés pour lui) |
-| 4 | `internal/core/vault.go` : `BuiltInConnectors` | le nom, trié : `connection --connector`, `watch` et les messages d'erreur s'en servent |
-| 5 | `internal/core/vault.go` : `appKeysByProvider` | les clés de réglage que `connection --settings` accepte |
-| 6 | `internal/core/memory_links.go` : `IntegratedConnectors` | le nom, trié (doublon de `BuiltInConnectors` : les systèmes qu'un lien de dossier peut nommer) |
-| 7 | `internal/core/send_guards.go` : `sendClosedKeys` | la phrase traduite qu'un envoi donne quand l'envoi direct est fermé (`msg.<nom>.send_disabled`), pour un connecteur qui a `ENVOI` |
-| 8 | `internal/store/vault_rights.go` : `ConnectorRights` et `appRights` | le cas qui lit les droits des réglages stockés (`<nom>:read`, `<nom>:send` quand `ENVOI=direct`) |
-| 9 | `internal/store/vault_connection.go` : `ConnectionState` et `bridgeConnectionState` | le cas qui vérifie les réglages requis et l'URL (`connection --state`) ; un connecteur configuré par URL et jeton peut rejoindre `bridgeConnectionState` |
-| 10 | `cmd/visum/write_preflight.go` : `staticPlainTextCapabilities` | libellé et limites d'un connecteur en texte brut, utilisés quand le connecteur ne peut pas s'ouvrir faute de réglages |
-| 11 | `cmd/visum/write_preflight_open_chat.go` : `chatMetaFor` *(chat)* | `chats`, `prefix`, `label` (pour ouvrir un nouveau chat) |
-| 12 | `cmd/visum/write_preflight_files.go` : `routedConnectors` | le nom, quand il lit et écrit par le compte du canal |
-| 13 | `cmd/visum/write_send.go` : `routedSendConnectors` | le nom, quand ses envois passent par le compte du canal |
-| 14 | `cmd/visum/write_propose.go` : `plainTextConnectors` | le nom, pour un connecteur en texte brut |
-| 15 | `cmd/visum/write_mail_target.go` : `openMailConnector` | le nom dans la condition du bouchon hors ligne, pour un connecteur dont l'absence de réglages ne doit pas casser une commande de mail |
-| 16 | `cmd/visum/read_agenda.go` : `connectorLabel` | le libellé du connecteur par défaut (sous-chaîne de son nom) |
-| 17 | `locales/en.json` et `locales/fr.json` | chaque clé `msg.<nom>.*` utilisée, dans les deux fichiers, mêmes clés : `settings_missing`, `send_disabled`, `unsupported`, `invalid_target`, les messages d'appels prévus et de connexion |
-| 18 | `cmd/visum/connection.go` : `settingsConnectionRights` et l'aiguillage de sortie de `connection` | seulement si la réponse de connexion de votre connecteur doit différer de la générique |
-| 19 | le test de suite de contrat de votre paquet | voir plus bas |
-| 20 | `docs/guides/<NOM>_CONNECTOR.md`, `docs/fr/CONNECTEUR_<NOM>.md`, `AGENT_GUIDES/connectors.md` (tableau des connecteurs intégrés), `docs/reference/REFERENCE.md` (Connectors) | le guide d'activation et les lignes qui listent les connecteurs |
+| 3 | `internal/core/connector_catalog.go` : `ConnectorCatalog` | **une entrée** : `Name`, `Label`, `State` (comment l'état de connexion et les droits se lisent), `Chats`, `ChatPrefix`, `CanCreateGroup`, `Mentions`, `InVault` et `AppKeys` (les clés que `connection --settings` accepte), `Routed`, `RoutedSend`, `PlainText` et `MaxTextRunes`, `ReactionNames`, `SendClosedKey` (la phrase qu'un envoi donne quand l'envoi direct est fermé, `msg.<nom>.send_disabled`, pour un connecteur qui a `ENVOI`) |
+| 4 | `locales/en.json` et `locales/fr.json` | chaque clé `msg.<nom>.*` utilisée, dans les deux fichiers, mêmes clés : `settings_missing`, `send_disabled`, `unsupported`, `invalid_target`, les messages d'appels prévus et de connexion |
+| 5 | le test de la suite de contrat de votre paquet | voir plus bas |
+| 6 | `docs/guides/<NOM>_CONNECTOR.md`, `docs/fr/CONNECTEUR_<NOM>.md`, `AGENT_GUIDES/connectors.md` (tableau des connecteurs intégrés), `docs/reference/REFERENCE.md` (Connecteurs) | le guide d'activation et les lignes qui énumèrent les connecteurs |
 
-Les lignes 3, 4 et 6 sont trois listes des mêmes noms ; gardez-les identiques. `internal/core/i18n_test.go` garde les deux catalogues en parité, mais rien ne vérifie les listes Go : après le changement, cherchez un connecteur frère (`grep -rn gmessages cmd internal locales`, hors de son propre paquet) et vérifiez que chaque occurrence hors test a son équivalent pour le vôtre. Un descripteur unique dont ces listes dériveraient est suivi dans #727.
+Quelques listes gardent une vraie logique et restent écrites à la main ; vous n'y ajoutez votre cas que si son `State` l'exige :
+
+- `internal/store/vault_rights.go` : `appRights`, le cas qui lit les droits des réglages stockés (`<nom>:read`, `<nom>:send` quand `ENVOI=direct`), pour un `State` `StateIMAP`, `StateSMS` ou `StateBridge` ;
+- `internal/store/vault_connection.go` : `bridgeConnectionState`, les réglages requis et le contrôle de l'URL (`connection --state`) d'un connecteur configuré par URL et jeton (`StateBridge`) ;
+- `cmd/visum/connection.go` : `renderConnectionState` et `settingsConnectionRights`, seulement si la réponse de `connection` de votre connecteur doit différer de la générique ;
+- `cmd/visum/read_agenda.go` : `connectorLabelFor`, qui reconnaît le nom configuré par sous-chaîne et répond le `Label` de la table.
+
+Le build n'échoue pas si l'un d'eux est oublié, mais un test pur échoue : `cmd/visum/connector_catalog_test.go` échoue, en nommant le connecteur et la liste, quand un connecteur connu du registre manque à la table, quand une liste dérivée contredit son entrée, quand un aiguillage écrit à la main ci-dessus n'a pas son cas, ou quand une clé de locale que la table nomme manque dans `locales/en.json` ou `locales/fr.json`. Il tourne en CI (la pull request) : ajoutez la pièce que le message nomme.
 
 ## 7. Tests (hors ligne, en CI)
 
