@@ -9,6 +9,7 @@
 
 - `visum welcome`: everything you need to read, pulled from the database (mandates, rules, key people, styles pending validation, uncertain sends, pre-flight instructions). After an upgrade, read the `new_since` section (compare and release-notes links, plus recent PR titles in a git clone) so new commands and behaviors are picked up right away; `visum welcome --short` shows a one-line notice without updating the last welcomed version.
 - `visum state`: installed and last welcomed Visum versions, actual token permissions, collection status, global kill switch.
+- **Offline, from the binary**: `visum help role` gives the essentials of this guide, `visum help write` which way a write takes (pre-flight, send modes, proposal, approval, mandate), `visum help errors` every error code with its fix, `visum help json` the envelope, `visum help mcp` the MCP server. They are the reference when no checkout or network is at hand; this guide gives the detail.
 - `visum to-handle`: what needs the account holder, **one line per conversation**, in sections. Read them in order:
   - `to_handle`: conversations to handle or to validate (`to_validate` names the proposals waiting for a decision), the most urgent first;
   - `first_contacts`: direct mail from senders the account holder never exchanged with: kept, but after known correspondents;

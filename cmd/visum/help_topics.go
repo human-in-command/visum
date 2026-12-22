@@ -18,6 +18,11 @@ var helpTopics = map[string]struct {
 	render     func(tr *core.Translator) string
 }{
 	"bridge": {summaryKey: "help.topic.bridge", render: renderBridgeHelp},
+	"errors": {summaryKey: "help.topic.errors", render: renderErrorsHelp},
+	"json":   {summaryKey: "help.topic.json", render: renderJSONHelp},
+	"mcp":    {summaryKey: "help.topic.mcp", render: renderMCPHelp},
+	"role":   {summaryKey: "help.topic.role", render: renderRoleHelp},
+	"write":  {summaryKey: "help.topic.write", render: renderWriteHelp},
 }
 
 // helpTopicNames lists the topics, sorted.

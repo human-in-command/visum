@@ -21,13 +21,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// welcomeDocPaths are the three documents the role lines cite (`DOCS` of the reference).
-var welcomeDocPaths = []struct{ key, rel string }{
-	{"readme", "README.md"},
-	{"agents", "AGENTS.md"},
-	{"guide", "docs/guides/ASSISTANT.md"},
-}
-
 // runWelcome answers `welcome [--short]` natively.
 func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	before, invalidBefore := parseBeforeGlobals(argv, req.index)
@@ -113,7 +106,7 @@ func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode str
 	if result.Onboarding != nil {
 		obj.Set("mise_en_service", onboardingValue(*result.Onboarding, native)) //nolint:misspell // internal key, translated at the boundary
 	}
-	role := welcomeRoleLines(result.Owner, native, tr)
+	role := welcomeRoleLines(result.Owner, tr)
 	role = append(role, complement...)
 	if short {
 		role = append(append([]string{}, role[:minInt(4, len(role))]...), role[minInt(11, len(role)):]...)
@@ -464,26 +457,12 @@ func learningMetricsValue(metrics core.LearningSignalMetrics) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// welcomeRoleLines is `role`: the eleven fixed lines in the owner's name, the documents
-// cited by absolute path when the installation holds them, by frozen URL otherwise.
-func welcomeRoleLines(owner string, native nativeRead, tr *core.Translator) []string {
-	root, _ := welcomeInstallRoot()
-	params := []core.Param{
-		core.StringParam("nom", owner),
-	}
-	for _, doc := range welcomeDocPaths {
-		ref := fmt.Sprintf("%s/blob/v%s/%s", core.NewsRepoURL, version, doc.rel)
-		if root != "" {
-			path := filepath.Join(root, filepath.FromSlash(doc.rel))
-			if info, err := os.Stat(path); err == nil && !info.IsDir() {
-				ref = path
-			}
-		}
-		params = append(params, core.StringParam(doc.key, ref))
-	}
+// welcomeRoleLines is `role`: the eleven fixed lines in the owner's name. The manual they point to is the one the
+// binary carries (`visum help <topic>`), never a document or a link an offline installation may lack.
+func welcomeRoleLines(owner string, tr *core.Translator) []string {
 	lines := make([]string, 0, 11)
 	for i := 1; i <= 11; i++ {
-		lines = append(lines, tr.T(fmt.Sprintf("accueil.role.%d", i), params...))
+		lines = append(lines, tr.T(fmt.Sprintf("accueil.role.%d", i), core.StringParam("nom", owner)))
 	}
 	return lines
 }
