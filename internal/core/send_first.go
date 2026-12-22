@@ -80,8 +80,7 @@ func FirstSendSummaryValue(s FirstSendSummary, tr *Translator) Value {
 	case !s.Plain && s.HTML != nil:
 		obj.Set("taille_html_octets", IntValue(int64(len(*s.HTML))))
 		obj.Set("limite_html_octets", IntValue(TeamsHTMLLimit))
-		obj.Set("html", StringValue(*s.HTML))
-		obj.Set("html_teams", StringValue(*s.HTML)) // the former name, kept for the 1.x line
+		obj.Set("html_teams", StringValue(*s.HTML))
 	}
 	if len(s.Images) > 0 {
 		obj.Set("images_en_ligne", AttachmentPublicValue(s.Images))

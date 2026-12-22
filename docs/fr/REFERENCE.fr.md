@@ -725,7 +725,7 @@ Principale (Promotions, Réseaux sociaux, Notifications, Forums) ou un `inferenc
   `message_trop_long` dès `preflight confirm` et à `send` (rien n'est tronqué : découper en plusieurs messages) ; au-delà de
   24 000, un avertissement. Ordre de grandeur : un texte de 17 335 octets (titres, 3 tableaux, listes imbriquées) fait 21 067 octets
   de HTML marqué.
-- **Voir avant d'envoyer** : `preflight confirm` rend `html_teams` et `send --dry-run` rend `html_teams` (le HTML exact, marque comprise). Le même HTML est aussi rendu sous la clé `html` ; `html_teams`, l'ancien nom, a la même valeur et sera retiré à la prochaine version majeure.
+- **Voir avant d'envoyer** : `preflight confirm` rend `html_teams` et `send --dry-run` rend `html_teams` (le HTML exact, marque comprise). `preflight confirm` rend aussi ce HTML sous la clé `html` ; `html_teams`, l'ancien nom, a la même valeur et sera retiré à la prochaine version majeure (`send --dry-run` ne rend que `html_teams`).
 
 ## Mails
 

@@ -82,8 +82,7 @@ func SendSummaryValue(s SendSummary, tr *Translator) Value {
 		Field{Key: "marque_surchargee", Value: BoolValue(s.Mode.Mark != s.DefaultMark)},
 		Field{Key: "type_cible", Value: targetKind},
 		Field{Key: "texte_final", Value: StringValue(s.MarkedText)},
-		Field{Key: "html", Value: html},
-		Field{Key: "html_teams", Value: html}, // the former name, kept for the 1.x line
+		Field{Key: "html_teams", Value: html},
 		Field{Key: "refus", Value: ListValue(refusals)},
 		Field{Key: "explication_mode", Value: ListValue(explanation)},
 		Field{Key: "canal", Value: StringValue(s.Channel)},

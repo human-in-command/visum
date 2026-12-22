@@ -273,7 +273,7 @@ func TestSendSummaryKeepsPythonsShape(t *testing.T) {
 		Simulated: true, TargetKind: TargetChat, MarkedText: "t", Refusals: []Refusal{refusal}, Channel: "c"}, tr)
 	keys := value.Object.Keys()
 	want := []string{"marque_calculee", "autorise", "simule", "mode", "voie", "marque", "marque_defaut", //nolint:misspell // internal keys
-		"marque_surchargee", "type_cible", "texte_final", "html", "html_teams", "refus", "explication_mode", "canal", "preflight"} //nolint:misspell // internal keys
+		"marque_surchargee", "type_cible", "texte_final", "html_teams", "refus", "explication_mode", "canal", "preflight"} //nolint:misspell // internal keys
 	if !reflect.DeepEqual(keys, want) {
 		t.Errorf("keys %v, want %v", keys, want)
 	}

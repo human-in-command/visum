@@ -22,7 +22,7 @@ func TestFirstSendSummaryValue(t *testing.T) {
 	keys := FirstSendSummaryValue(firstSummary(&html), tr).Object.Keys()
 	want := []string{"marque_calculee", "autorise", "simule", "mode", "voie", "marque", "marque_defaut",
 		"marque_surchargee", "type_cible", "texte_final", "taille_texte", "refus", "explication_mode", "personne", "canal",
-		"nouveau_chat", "preflight", "taille_html_octets", "limite_html_octets", "html", "html_teams"}
+		"nouveau_chat", "preflight", "taille_html_octets", "limite_html_octets", "html_teams"}
 	if !reflect.DeepEqual(keys, want) {
 		t.Fatalf("keys %v", keys)
 	}
