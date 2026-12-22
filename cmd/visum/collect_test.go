@@ -107,7 +107,11 @@ func quietReport(account string, inserted int, wakeups int, err string) core.Val
 		Messages: store.IngestCounts{Inserted: inserted},
 		Wakeups:  make([]store.WakeupReportLine, wakeups),
 	})
-	report.Set("erreur", core.StringValue(err))
+	if err != "" {
+		report.Set("erreur", core.StringValue(err))
+	} else {
+		report.Set("erreur", core.NullValue()) //nolint:misspell // internal key
+	}
 	report.Set("fait", core.BoolValue(true))
 	report.Set("compte", core.StringValue(account))
 	return core.ObjectValue(report)

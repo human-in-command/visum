@@ -159,7 +159,7 @@ func (s *quietSummary) readAccounts(per core.OrderedObject) {
 			continue
 		}
 		s.readReport(report.Object)
-		if v, ok := report.Object.Get("erreur"); ok && v.Kind == core.ValueString { //nolint:misspell // internal key, translated at the boundary
+		if v, ok := report.Object.Get("erreur"); ok && v.Kind == core.ValueString && v.Text != "" { //nolint:misspell // internal key, translated at the boundary
 			s.errs = append(s.errs, slug+" : "+v.Text)
 		}
 	}
@@ -176,7 +176,7 @@ func (s *quietSummary) readReport(report core.OrderedObject) {
 	if v, ok := report.Get("reveils"); ok && v.Kind == core.ValueList { //nolint:misspell // internal key, translated at the boundary
 		s.wakeups += int64(len(v.List))
 	}
-	if v, ok := report.Get("erreur"); ok && v.Kind == core.ValueString && len(s.accounts) == 1 { //nolint:misspell // internal key, translated at the boundary
+	if v, ok := report.Get("erreur"); ok && v.Kind == core.ValueString && v.Text != "" && len(s.accounts) == 1 { //nolint:misspell // internal key, translated at the boundary
 		s.errs = []string{v.Text}
 	}
 }
