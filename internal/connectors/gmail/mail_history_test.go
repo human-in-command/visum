@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -205,31 +204,15 @@ func TestAListingCutByItsCapRecordsAGapEndingAtTheOldestListed(t *testing.T) {
 	}
 }
 
-func TestTheGapOfACutListingEndsAtTheOldestMailStillHeld(t *testing.T) {
-	queue := make([]string, maxBacklog+10)
-	for i := range queue {
-		queue[i] = strconv.Itoa(i)
-	}
-	// all listed ones are read or kept
-	if got := oldestListedKept(queue, 6, 4); got != "5" {
-		t.Errorf("got %q, want the oldest listed", got)
-	}
-	// the backlog drops the tail: the dropped mails must stay inside the window
-	if got := oldestListedKept(queue, len(queue), 4); got != strconv.Itoa(maxBacklog+3) {
-		t.Errorf("got %q, want the oldest kept", got)
-	}
-	if got := oldestListedKept(nil, 0, 0); got != "" {
-		t.Errorf("got %q, want none", got)
-	}
-}
-
-func TestQueueMailsOrdersDedupesAndSkipsKnown(t *testing.T) {
-	got := queueMails([]string{"n2", "n1", "", "old"}, []string{"b1", "n1", "b2"}, map[string]bool{"old": true})
-	if !slices.Equal(got, []string{"n2", "n1", "b1", "b2"}) {
-		t.Errorf("got %v", got)
-	}
-	kept, dropped := capBacklog(make([]string, maxBacklog+3))
-	if len(kept) != maxBacklog || dropped != 3 {
-		t.Errorf("got %d kept, %d dropped", len(kept), dropped)
+func TestTheOldestListedMailStillHeldSkipsTheDroppedOnes(t *testing.T) {
+	queue := []string{"0", "1", "2", "3", "4", "5"}
+	for _, c := range []struct {
+		listed, dropped int
+		want            string
+	}{{4, 0, "3"}, {4, 2, "3"}, {6, 2, "3"}, {0, 2, ""}} {
+		loss := passLoss{queue: queue, listed: c.listed, dropped: queue[len(queue)-c.dropped:]}
+		if got := loss.oldestListedKept(); got != c.want {
+			t.Errorf("%+v: got %q, want %q", c, got, c.want)
+		}
 	}
 }

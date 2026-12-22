@@ -183,7 +183,10 @@ func (c *Connector) collectMails(
 
 	pageSize := min(max(cmp.Or(request.MailLimit, defaultMailLimit), 1), maxResultsLimit)
 	positionAt, _ := cursor[string](request.Cursors, cursorPositionAt)
-	times := passTimes{positionAt: positionAt, passAt: core.ToUTCISO(c.passNow(request.Now))}
+	times := passTimes{positionAt: positionAt, backlogSince: positionAt, passAt: core.ToUTCISO(c.passNow(request.Now))}
+	if len(backlog) > 0 {
+		times.backlogSince, _ = cursor[string](request.Cursors, cursorBacklogSince)
+	}
 	found, err := c.discoverMails(ctx, owner, since, pageSize, known, initial, times, out)
 	if err != nil {
 		return err
@@ -196,22 +199,23 @@ func (c *Connector) collectMails(
 	}
 
 	// What this pass did not read is kept for the next one, never forgotten.
-	remaining, dropped := capBacklog(append(slices.Clone(queue[cut:]), retry...))
-	if dropped > 0 {
+	remaining, dropped := capBacklog(queue[cut:], retry)
+	if len(dropped) > 0 {
 		out.Warnings = append(out.Warnings, c.environment.Translator.T(
 			"msg.gmail_connecteur.backlog_dropped",
 			core.StringParam("account", owner.Mail),
-			core.IntParam("n", int64(dropped)),
+			core.IntParam("n", int64(len(dropped))),
 		))
 	}
-	if found.cut {
-		gap, err := c.cutListingGap(ctx, oldestListedKept(queue, len(found.ids), cut), times)
+	if found.cut || len(dropped) > 0 {
+		loss := passLoss{queue: queue, listed: len(found.ids), dropped: dropped, cut: found.cut}
+		gap, err := c.lossGap(ctx, loss, times)
 		if err != nil {
 			return err
 		}
 		out.Gaps = append(out.Gaps, gap)
 	}
-	if err := setCursor(out.Cursors, cursorBacklog, remaining); err != nil {
+	if err := setBacklog(out.Cursors, remaining, times.backlogSince); err != nil {
 		return err
 	}
 	if found.next != "" {
@@ -229,6 +233,16 @@ func (c *Connector) collectMails(
 		out.InitialSections = append(out.InitialSections, sectionMails)
 	}
 	return nil
+}
+
+func setBacklog(cursors core.ConnectorCursors, backlog []string, since string) error {
+	if len(backlog) == 0 {
+		since = ""
+	}
+	if err := setCursor(cursors, cursorBacklog, backlog); err != nil {
+		return err
+	}
+	return setCursor(cursors, cursorBacklogSince, since)
 }
 
 func (c *Connector) listNewMailIDs(

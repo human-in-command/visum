@@ -1,7 +1,7 @@
 // Mail discovery for a Gmail collection pass without loss: the History API gives every mail added since the last
 // stored position, a backlog cursor carries what one pass could not fetch, and a history too old to resume falls
-// back to a listing and says so, naming the account. What the listing skips is recorded as a gap (#766), over a
-// window that holds the skipped mails.
+// back to a listing and says so, naming the account. What the listing skips or the full backlog drops is recorded as
+// a gap (#766), over a window that holds those mails.
 
 package gmail
 
@@ -26,6 +26,8 @@ const (
 	cursorBacklog = "mails_en_attente"
 	// cursorPositionAt is the instant of the pass that stored the history position: what a gap skipped came after it.
 	cursorPositionAt = "mails_position_at"
+	// cursorBacklogSince is an instant every backlog mail came after, "" when unknown or the backlog is empty.
+	cursorBacklogSince = "mails_backlog_since"
 
 	// mailGapChannel is the only mail folder of the pass and of its gaps: every mail but drafts, spam and trash.
 	mailGapChannel = "mails"
@@ -71,11 +73,12 @@ func (r historyRecord) mailIDs() []string {
 	return ids
 }
 
-// passTimes dates a gap: positionAt is when the stored history position was taken ("" when unknown), passAt the
-// instant of this pass.
+// passTimes dates a gap: positionAt is when the stored history position was taken, backlogSince the instant the
+// mails waiting at the end of this pass came after ("" when unknown, for both), passAt the instant of this pass.
 type passTimes struct {
-	positionAt string
-	passAt     string
+	positionAt   string
+	backlogSince string
+	passAt       string
 }
 
 // discoverMails finds the mails to read: from the stored history position when there is one and it is still valid,
@@ -117,34 +120,69 @@ func (c *Connector) discoverMails(
 	return mailDiscovery{ids: ids, next: c.profileHistoryID(), cut: truncated}, nil
 }
 
-// oldestListedKept is the oldest listed mail the pass read or kept for later. queue starts with the listed ones,
-// newest first; the pass read the first cut of them and keeps maxBacklog more. "" when nothing was listed.
-func oldestListedKept(queue []string, listed, cut int) string {
-	kept := min(listed, cut+maxBacklog)
+// passLoss is what a pass will never read: the mails older than a cut listing, and those its full backlog dropped.
+// queue is what the pass had to read, the listed mails first; dropped is its oldest end.
+type passLoss struct {
+	queue   []string
+	listed  int
+	dropped []string
+	cut     bool
+}
+
+// oldestListedKept is the oldest listed mail the pass read or kept for later, "" when there is none.
+func (l passLoss) oldestListedKept() string {
+	kept := min(l.listed, len(l.queue)-len(l.dropped))
 	if kept == 0 {
 		return ""
 	}
-	return queue[kept-1]
+	return l.queue[kept-1]
 }
 
-// cutListingGap is the window a listing cut by its cap did not reach. It ends at oldest, the oldest listed mail still
-// held: every skipped mail is older. An end that cannot be read is the pass instant, wider but never short. The start
-// is left to the store when unknown or not before the end, rather than naming mails that were read.
-func (c *Connector) cutListingGap(ctx context.Context, oldest string, times passTimes) (core.CollectionGap, error) {
+// lossGap is the one window holding all a pass lost. When listed mails are lost it ends at the oldest listed mail
+// still held, newer than every lost one; when only earlier mails are, at the pass instant. It starts where the lost
+// mails came after: the position for a cut listing, the older start of the backlog when the backlog dropped. A start
+// not before the end is left to the store, rather than naming mails that were read.
+func (c *Connector) lossGap(ctx context.Context, loss passLoss, times passTimes) (core.CollectionGap, error) {
 	gap := core.CollectionGap{Channel: mailGapChannel, To: times.passAt, Reason: core.GapPageLimit}
-	if oldest != "" {
-		raw, err := c.readRawMail(ctx, oldest, "minimal")
-		if endsPass(ctx, err) {
+	if loss.cut || loss.listed > len(loss.queue)-len(loss.dropped) {
+		to, err := c.mailInstant(ctx, loss.oldestListedKept())
+		if err != nil {
 			return core.CollectionGap{}, err
 		}
-		if err == nil && raw.InternalDate != "" {
-			gap.To = internalDateUTC(raw.InternalDate)
+		gap.To = cmp.Or(to, gap.To)
+	}
+	from := times.positionAt
+	if len(loss.dropped) > 0 {
+		from = times.backlogSince
+		if from == "" {
+			// A backlog kept before its start was recorded: its last mail is the best date left.
+			oldest, err := c.mailInstant(ctx, loss.dropped[len(loss.dropped)-1])
+			if err != nil {
+				return core.CollectionGap{}, err
+			}
+			from = oldest
 		}
 	}
-	if times.positionAt < gap.To {
-		gap.From = times.positionAt
+	if from < gap.To {
+		gap.From = from
 	}
 	return gap, nil
+}
+
+// mailInstant is when a mail was received, "" when there is no mail or it cannot be read: only an error that ends the
+// pass is returned.
+func (c *Connector) mailInstant(ctx context.Context, id string) (string, error) {
+	if id == "" {
+		return "", nil
+	}
+	raw, err := c.readRawMail(ctx, id, "minimal")
+	if endsPass(ctx, err) {
+		return "", err
+	}
+	if err != nil || raw.InternalDate == "" {
+		return "", nil
+	}
+	return internalDateUTC(raw.InternalDate), nil
 }
 
 // historySince lists the mails added (or given back from spam, trash or drafts) after the history position since.
@@ -197,10 +235,9 @@ func queueMails(found, backlog []string, known map[string]bool) []string {
 	return queue
 }
 
-// capBacklog keeps the first maxBacklog ids and tells how many had to be dropped.
-func capBacklog(backlog []string) (kept []string, dropped int) {
-	if len(backlog) <= maxBacklog {
-		return backlog, 0
-	}
-	return backlog[:maxBacklog], len(backlog) - maxBacklog
+// capBacklog keeps at most maxBacklog ids of the unread ones and of those to retry. The dropped ones are the end of
+// unread, the oldest; a mail to retry, newer than them, is never dropped.
+func capBacklog(unread, retry []string) (kept, dropped []string) {
+	room := min(max(maxBacklog-len(retry), 0), len(unread))
+	return append(slices.Clone(unread[:room]), retry...), unread[room:]
 }
