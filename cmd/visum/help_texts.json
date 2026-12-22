@@ -6461,7 +6461,7 @@
       "--verdict"
      ],
      "help": {},
-     "metavar": "{right,wrong_too_cautious,wrong_too_bold,to_observe}"
+     "metavar": "{right,wrong_too_bold,to_observe}"
     },
     {
      "flags": [

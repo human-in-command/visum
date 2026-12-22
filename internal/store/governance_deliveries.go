@@ -62,8 +62,8 @@ type RegisterShowResult struct {
 	Truncated bool           `json:"truncated"`
 }
 
-var validRegisterVerdicts = []string{"juste", "a_tort_prudent", "a_tort_audacieux", "a_constater"} //nolint:misspell // stored verdicts shared with Python
-var validRegisterActions = []string{"rien", "propose", "envoye"}                                   //nolint:misspell // stored actions shared with Python
+var validRegisterVerdicts = []string{"juste", "a_tort_audacieux", "a_constater"} //nolint:misspell // stored verdicts shared with Python
+var validRegisterActions = []string{"rien", "propose", "envoye"}                 //nolint:misspell // stored actions shared with Python
 
 // RegisterShow is `register show` (cmd_registre_voir).
 func (d *DB) RegisterShow(ctx context.Context, opts RegisterShowOptions) (RegisterShowResult, error) {
@@ -147,20 +147,19 @@ func (d *DB) RegisterShow(ctx context.Context, opts RegisterShowOptions) (Regist
 
 // RegisterSummaryLine is one person-by-topic line of the register summary.
 type RegisterSummaryLine struct {
-	PersonID         *int64   `json:"person_id"`
-	TopicID          *int64   `json:"topic_id"`
-	Person           *string  `json:"person"`
-	Topic            *string  `json:"topic"`
-	Total            int64    `json:"total"`
-	NoAction         int64    `json:"no_action"`
-	Proposed         int64    `json:"proposed"`
-	Sent             int64    `json:"sent"`
-	Decided          int64    `json:"decided"`
-	Right            int64    `json:"right"`
-	WrongTooCautious int64    `json:"wrong_too_cautious"`
-	WrongTooBold     int64    `json:"wrong_too_bold"`
-	ToObserve        int64    `json:"to_observe"`
-	Accuracy         *float64 `json:"accuracy"`
+	PersonID     *int64   `json:"person_id"`
+	TopicID      *int64   `json:"topic_id"`
+	Person       *string  `json:"person"`
+	Topic        *string  `json:"topic"`
+	Total        int64    `json:"total"`
+	NoAction     int64    `json:"no_action"`
+	Proposed     int64    `json:"proposed"`
+	Sent         int64    `json:"sent"`
+	Decided      int64    `json:"decided"`
+	Right        int64    `json:"right"`
+	WrongTooBold int64    `json:"wrong_too_bold"`
+	ToObserve    int64    `json:"to_observe"`
+	Accuracy     *float64 `json:"accuracy"`
 }
 
 // RegisterSummaryOptions is the read of `register summary`.
@@ -201,7 +200,6 @@ func (d *DB) RegisterSummary(ctx context.Context, opts RegisterSummaryOptions) (
 			  COALESCE(SUM(r.action='rien'),0) AS sans_action, COALESCE(SUM(r.action='propose'),0) AS proposees,
 			  COALESCE(SUM(r.action='envoye'),0) AS envoyees, COALESCE(SUM(r.reponse IS NOT NULL),0) AS decidees,
 			  COALESCE(SUM(r.verdict='juste'),0) AS justes,
-			  COALESCE(SUM(r.verdict='a_tort_prudent'),0) AS a_tort_prudent,
 			  COALESCE(SUM(r.verdict='a_tort_audacieux'),0) AS a_tort_audacieux,
 			  COALESCE(SUM(r.reponse IS NOT NULL AND r.verdict='a_constater'),0) AS a_constater
 			FROM v_registre r LEFT JOIN personne pe ON pe.id=r.personne_id LEFT JOIN sujet s ON s.id=r.sujet_id
@@ -211,15 +209,14 @@ func (d *DB) RegisterSummary(ctx context.Context, opts RegisterSummaryOptions) (
 		}
 		for _, row := range rows {
 			right := mustInt(row, "justes")
-			cautious := mustInt(row, "a_tort_prudent")
 			bold := mustInt(row, "a_tort_audacieux")
 			result.Lines = append(result.Lines, RegisterSummaryLine{
 				PersonID: intPtr(row, "personne_id"), TopicID: intPtr(row, "sujet_id"),
 				Person: textPtr(row, "personne"), Topic: textPtr(row, "sujet"), Total: mustInt(row, "total"),
 				NoAction: mustInt(row, "sans_action"), Proposed: mustInt(row, "proposees"), Sent: mustInt(row, "envoyees"),
-				Decided: mustInt(row, "decidees"), Right: right, WrongTooCautious: cautious,
+				Decided: mustInt(row, "decidees"), Right: right,
 				WrongTooBold: bold, ToObserve: mustInt(row, "a_constater"),
-				Accuracy: core.RegisterAccuracy(right, cautious, bold),
+				Accuracy: core.RegisterAccuracy(right, bold),
 			})
 		}
 		var automatic int64

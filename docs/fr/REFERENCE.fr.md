@@ -288,6 +288,7 @@ bougé, envoi unique), pas contre un agent malveillant. Pour cela, activer `veri
   toujours, sauf sur une ligne plus étroite du même mandat ; sinon ligne la plus spécifique,
   à égalité la plus prudente. Défaut : `proposal`, `marked` (configurable via `[general] marque_defaut`). `send --mark` surcharge, tracé ; passer à `ninja`
   quand la matrice dit `marked` exige une parole du titulaire, et c'est interdit dans le canal automatique.
+- **Verdicts (`internal/core/governance_register.go`, pur)** : la réponse du titulaire juge le `--judgment` de l'agent. Un brouillon validé tel quel est `right`, quel que soit le jugement. Corrigé ou refusé, il est `wrong_too_bold` quand l'agent jugeait pouvoir envoyer seul, `right` quand il demandait. Sans suite, ou sans jugement : `to_observe`. `register summary` donne la justesse : justes sur jugés.
 - **Mandats** : seule façon d'ouvrir `auto`. Cycle `propose → actif → revoqué|expire|refusé`, activation par la parole du titulaire,
   pas de fin par défaut, revue mensuelle. Pas de règle fixe qui en fabrique : `mandate suggestions` donne des chiffres.
   Un message ne part seul que pour répondre à quelqu'un, sur un sujet autorisé : il répond à un message (`--message`) reçu d'un
@@ -302,7 +303,7 @@ bougé, envoi unique), pas contre un agent malveillant. Pour cela, activer `veri
   garde attend les membres confirmés au pre-flight ci-dessous), termes interdits,
   mail (sur proposition validée ou parole du titulaire : à qui il faut ; **jamais en automatique**, voir « Mails » ci-dessous), pièces lues, envoi unique par réservation en base (`send`), jamais de rejeu d'un POST.
 - **Registre de décision** : une ligne `proposition` par message qui appelle une réponse, même sans action ;
-  `owner_answer` et le verdict (`juste`, `a_tort_prudent`, `a_tort_audacieux`) se calculent.
+  `owner_answer` et le verdict (`right`, `wrong_too_bold`, `to_observe`) se calculent.
 - **Comptes rendus** : phase `adoption` (actuelle) → un compte rendu après chaque envoi automatique et un quotidien ;
   `cruise` → hebdomadaire. Ils sont portés par les points de 8h/13h/17h.
 - **Aucun réveil perdu en silence (visum#127)** : un réveil non remis est retenté jusqu'à sa prise en compte (10 min, puis le double, 1 h au plus) ; un réveil remis mais pas pris en compte est rappelé après 1 h, puis 2, 4… (24 h au plus). Les deux cessent après 7 jours, ou quand ses messages sont traités ; 3 au plus par passe, dans le créneau (un urgent : tant que son espace est ouvert). Un réveil raté ne retire pas ses messages du point suivant, et `welcome` le montre dans `failed_wakeups`. Le même avertissement 5 passes de suite donne un réveil `health`, un par série.
