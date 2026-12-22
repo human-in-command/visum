@@ -57,11 +57,11 @@ Capabilities worth a decision for a chat source: `Chats: true`; `RoutesByChannel
 
 `Collect` runs one pass and returns a `Collection`: channels, messages (sorted, the owner's included), warnings and the **next cursors**.
 
-- `visum collect` runs the **complete** pass of every active account: mails, calendar, chats. `visum collect --teams` runs the **chats** pass alone (chats, notes chat, hot chats) for the accounts whose connector declares `Chats`; the name is historical and the help still says Microsoft 365. A chat connector is therefore read by both, and its cursor must be right for both.
+- `visum collect` runs the **mail and calendar** pass (`PassKindMails`); it does not read chats. `visum collect --teams` runs the **chats** pass (chats, notes chat, hot chats) for every account whose connector declares `Chats`; the name is historical. The complete pass (every section) exists only to seed an account for the first time. A chat connector is therefore read by the chats pass and by the seeding, and its `chats` cursor is written by those two.
 - **The store keeps only the cursor sections that the pass owns.** The list is fixed in `core.CursorSectionsForPass` (`internal/core/collect_cursors.go`):
   - chat pass: `chats`, `canaux_equipe`, `canaux_equipe_le`, `canaux_equipe_incomplet`, `canaux_equipe_pause_jusqu_a`, `canaux_equipe_reprise_depuis`, `notes`;
   - mail pass: `mails_vus`, `mails_reprise`, `mails_indesirables`, `agenda`;
-  - complete pass: all of them.
+  - complete pass (seeding only): all of them.
   
   `v` and `limites_signalees` are always kept. **Any other key you return is silently dropped**: your next pass would start from nothing and read the same data forever. Put the cursor of a chat connector under `chats`, as an object keyed by conversation reference (`wire.ParseChatCursors` and `wire.SetChatCursors` in `internal/connectors/wire/people.go` do this for you).
 - A pass that returns `Cursors == nil` writes nothing.

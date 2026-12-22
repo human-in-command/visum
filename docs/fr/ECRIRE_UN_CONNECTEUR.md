@@ -57,11 +57,11 @@ Capacités à décider pour une source de chats : `Chats: true` ; `RoutesByChann
 
 `Collect` fait une passe et rend une `Collection` : canaux, messages (triés, ceux du titulaire compris), avertissements et **curseurs suivants**.
 
-- `visum collect` fait la passe **complète** de chaque compte actif : mails, agenda, chats. `visum collect --teams` fait la passe de **chats** seule (chats, chat de notes, chats chauds) pour les comptes dont le connecteur déclare `Chats` ; le nom est historique et l'aide parle encore de Microsoft 365. Un connecteur de chats est donc lu par les deux, et son curseur doit être juste pour les deux.
+- `visum collect` fait la passe **mails et agenda** (`PassKindMails`) ; elle ne lit pas les chats. `visum collect --teams` fait la passe de **chats** (chats, chat de notes, chats chauds) pour chaque compte dont le connecteur déclare `Chats` ; le nom est historique. La passe complète (toutes les sections) n'existe que pour l'amorçage d'un compte. Un connecteur de chats est donc lu par la passe de chats et par l'amorçage, et son curseur `chats` est écrit par ces deux-là.
 - **Le magasin ne garde que les sections de curseur que la passe possède.** La liste est figée dans `core.CursorSectionsForPass` (`internal/core/collect_cursors.go`) :
   - passe de chats : `chats`, `canaux_equipe`, `canaux_equipe_le`, `canaux_equipe_incomplet`, `canaux_equipe_pause_jusqu_a`, `canaux_equipe_reprise_depuis`, `notes` ;
   - passe de mails : `mails_vus`, `mails_reprise`, `mails_indesirables`, `agenda` ;
-  - passe complète : toutes.
+  - passe complète (amorçage seulement) : toutes.
 
   `v` et `limites_signalees` sont toujours gardées. **Toute autre clé rendue est abandonnée sans bruit** : votre passe suivante repartirait de rien et relirait les mêmes données pour toujours. Mettez le curseur d'un connecteur de chats sous `chats`, en objet indexé par la référence de la conversation (`wire.ParseChatCursors` et `wire.SetChatCursors` dans `internal/connectors/wire/people.go` le font pour vous).
 - Une passe qui rend `Cursors == nil` n'écrit rien.
