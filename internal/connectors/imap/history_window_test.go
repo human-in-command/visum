@@ -10,11 +10,16 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// renderArgs joins the raw words of IMAP arguments, as the command line the client sends would read them.
+// renderArgs joins the words of IMAP arguments as the command line reads them: a raw word as it is, a string
+// argument (such as a folder name) by its value.
 func renderArgs(args []imapArg) string {
 	words := make([]string, 0, len(args))
 	for _, arg := range args {
-		words = append(words, arg.raw)
+		if arg.isRaw {
+			words = append(words, arg.raw)
+		} else {
+			words = append(words, arg.value)
+		}
 	}
 	return strings.Join(words, " ")
 }
