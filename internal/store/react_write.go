@@ -45,7 +45,7 @@ func (d *DB) ReserveReaction(ctx context.Context, in ReactionReservation) (int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		var err error
 		if in.AutoWay {
-			if err = checkAutoSendCapOnConn(ctx, c, in.Now, in.Location, in.Translator); err != nil {
+			if err = d.checkAutoSendCapReached(ctx, c, in.Now, in.Location, in.Translator); err != nil {
 				return err
 			}
 		}
@@ -87,11 +87,11 @@ func (d *DB) insertReactionReservation(ctx context.Context, c *sql.Conn, in Reac
 func (d *DB) ReleaseReaction(ctx context.Context, sendID int64) error {
 	ctx = context.WithoutCancel(ctx)
 	return d.tx(ctx, func(c *sql.Conn) error {
-		if _, err := c.ExecContext(ctx, "UPDATE preflight SET etat='confirme', envoi_id=NULL, consomme_le=NULL "+
+		if _, err := c.ExecContext(ctx, "UPDATE main.preflight SET etat='confirme', envoi_id=NULL, consomme_le=NULL "+
 			"WHERE envoi_id=?", sendID); err != nil {
 			return fmt.Errorf("release the pre-flight of reaction #%d: %w", sendID, err)
 		}
-		if _, err := c.ExecContext(ctx, "DELETE FROM envoi WHERE id=?", sendID); err != nil {
+		if _, err := c.ExecContext(ctx, "DELETE FROM main.envoi WHERE id=?", sendID); err != nil {
 			return fmt.Errorf("release reaction #%d: %w", sendID, err)
 		}
 		return nil
@@ -121,7 +121,7 @@ func (d *DB) CompleteReaction(ctx context.Context, in ReactionCompletion) (*core
 		if status == 0 {
 			status = 204
 		}
-		if _, err := c.ExecContext(ctx, "UPDATE envoi SET http=?, le=? WHERE id=?", status, in.Now, in.SendID); err != nil {
+		if _, err := c.ExecContext(ctx, "UPDATE main.envoi SET http=?, le=? WHERE id=?", status, in.Now, in.SendID); err != nil {
 			return fmt.Errorf("complete reaction #%d: %w", in.SendID, err)
 		}
 		var before, after any

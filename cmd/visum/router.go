@@ -140,7 +140,7 @@ type runtimeConfig struct {
 	confWarnings []string
 }
 
-// loadRuntime loads that configuration. On failure it has written the answer and answers ok=false with
+// loadRuntime loads that configuration. The caller says its warnings (sayConfWarnings) once the client-key gate passed. On failure it has written the answer and answers ok=false with
 // the exit code to return.
 func loadRuntime(prog0 string, commandInternal string, argv []string, wantJSON bool,
 	stdout, stderr io.Writer) (runtimeConfig, int, bool) {
@@ -180,7 +180,6 @@ func loadRuntime(prog0 string, commandInternal string, argv []string, wantJSON b
 		return runtimeConfig{}, code, false
 	}
 	warnings := confWarningsOf(conf, tr)
-	sayConfWarnings(commandInternal, warnings, stderr)
 	return runtimeConfig{conf: conf, tr: tr, loc: loc, lang: lang, prog: tr.Prog, confWarnings: warnings}, 0, true
 }
 

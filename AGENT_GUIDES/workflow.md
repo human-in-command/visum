@@ -100,6 +100,8 @@ Install the `pre-push` hook once per clone:
 python3 tools/leak_gate.py install-hook
 ```
 
+Once the leak gate lets a push through, the same hook runs `tools/form_check.py`, which refuses what CI would refuse on the form of the code, in what the branch changes since `origin/main`: the function limits of `.github/golangci-limits.yml`, the file length ceiling, and `os` imported by `internal/core`. Each finding names the file, the rule and what to do. It builds no more than the changed packages and runs no test. Without `golangci-lint` installed, it says so and lets the push go: CI stays the reference. It reads the work tree, so it skips a push that does not include the checked-out commit. A clone that installed the hook earlier runs `install-hook` again.
+
 What `tools/leak_gate.py` checks (findings print only `path:line [category]` or `line N [category]`, never the matched value):
 
 1. **Generic rules (always on, including CI)**: forbidden files (`*.db`, `*.sqlite*`, `*.ini`, `*.env`, `.env*`, `app.env`, `*.pem`, `*.key`, `token*.json`, `*.migre`, `*.lock`, `*.log`, `*.jsonl`, `AGENT.local.md`, `CLAUDE.local.md`, `.mcp.json`), binaries outside `docs/assets/` and `site/`, assets over 1 MiB, text metadata inside PNG/JPEG/WebP images, private keys, tokens, bearer secrets, private network IPs, GUIDs, and numbered discussion thread references.

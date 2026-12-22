@@ -22,10 +22,10 @@ func proposalListLeaf() verbDecl {
 	return verbDecl{
 		internal: "proposition lister", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--state", dest: "etat", kind: optChoice, choices: proposalStateValues}, //nolint:misspell // internal dest name
-			{flag: "--message", dest: "message", kind: optInt},
-			{flag: "--limit", dest: "limite", kind: optInt}, //nolint:misspell // internal dest name
-			{flag: "--all", dest: "toutes", kind: optFlag},  //nolint:misspell // internal dest name
+			{flag: "--state", dest: "etat", kind: optChoice, choices: proposalStateValues, help: "arg.etat"}, //nolint:misspell // internal dest name
+			{flag: "--message", dest: "message", kind: optInt, help: "arg.message"},
+			{flag: "--limit", dest: "limite", kind: optInt, help: "arg.limite"},                   //nolint:misspell // internal dest name
+			{flag: "--all", dest: "toutes", kind: optFlag, help: "arg.proposition lister.toutes"}, //nolint:misspell // internal dest name
 		}},
 		native: proposalListVerb,
 	}
@@ -35,7 +35,7 @@ func proposalListLeaf() verbDecl {
 func proposalShowLeaf() verbDecl {
 	return verbDecl{
 		internal: "proposition voir", //nolint:misspell // internal command name, translated at the boundary
-		decl:     commandDecl{positionals: []posDecl{{name: "id", required: true, isInt: true}}},
+		decl:     commandDecl{positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.proposal show.id"}}},
 		native:   proposalShowVerb,
 	}
 }
@@ -214,11 +214,11 @@ func registerShowLeaf() verbDecl {
 	return verbDecl{
 		internal: "registre voir", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--message", dest: "message", kind: optInt},
-			{flag: "--judgment", dest: "jugement", kind: optChoice, choices: registerJudgmentValues}, //nolint:misspell // internal dest name
-			{flag: "--verdict", dest: "verdict", kind: optChoice, choices: registerVerdictValues},    //nolint:misspell // internal dest name
-			{flag: "--action", dest: "action", kind: optChoice, choices: registerActionValues},       //nolint:misspell // internal dest name
-			{flag: "--limit", dest: "limite", kind: optInt},                                          //nolint:misspell // internal dest name
+			{flag: "--message", dest: "message", kind: optInt, help: "arg.message"},
+			{flag: "--judgment", dest: "jugement", kind: optChoice, choices: registerJudgmentValues, help: "arg.register show.judgment"}, //nolint:misspell // internal dest name
+			{flag: "--verdict", dest: "verdict", kind: optChoice, choices: registerVerdictValues, help: "arg.register show.verdict"},     //nolint:misspell // internal dest name
+			{flag: "--action", dest: "action", kind: optChoice, choices: registerActionValues, help: "arg.action"},                       //nolint:misspell // internal dest name
+			{flag: "--limit", dest: "limite", kind: optInt, help: "arg.limite"},                                                          //nolint:misspell // internal dest name
 		}},
 		native: registerShowVerb,
 	}
@@ -229,7 +229,7 @@ func registerSummaryLeaf() verbDecl {
 	return verbDecl{
 		internal: "registre bilan", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--week", dest: "semaine", kind: optFlag}, //nolint:misspell // internal dest name
+			{flag: "--week", dest: "semaine", kind: optFlag, help: "arg.register summary.week"}, //nolint:misspell // internal dest name
 		}},
 		native: registerSummaryVerb,
 	}
@@ -407,7 +407,7 @@ func reportDeliveriesLeaf() verbDecl {
 	return verbDecl{
 		internal: "compte-rendu envois", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--reading", dest: "lecture", kind: optFlag}, //nolint:misspell // internal dest name
+			{flag: "--reading", dest: "lecture", kind: optFlag, help: "arg.compte-rendu envois.lecture"}, //nolint:misspell // internal dest name
 		}},
 		native: reportDeliveriesVerb,
 	}

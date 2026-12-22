@@ -22,10 +22,10 @@ func channelSetDecl() verbDecl {
 		internal: "canal poser", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
 			options: []optDecl{
-				{flag: "--ref", dest: "ref", kind: optText, required: true},
-				{flag: "--type", dest: "type", kind: optChoice, choices: store.ChannelTypes, required: true},
-				{flag: "--title", dest: "titre", kind: optText},    //nolint:misspell // internal dest name
-				{flag: "--system", dest: "systeme", kind: optText}, //nolint:misspell // internal dest name
+				{flag: "--ref", dest: "ref", kind: optText, required: true, help: "arg.channel set.ref"},
+				{flag: "--type", dest: "type", kind: optChoice, choices: store.ChannelTypes, required: true, help: "arg.channel set.type"},
+				{flag: "--title", dest: "titre", kind: optText, help: "arg.channel set.title"},      //nolint:misspell // internal dest name
+				{flag: "--system", dest: "systeme", kind: optText, help: "arg.canal poser.systeme"}, //nolint:misspell // internal dest name
 			},
 		},
 		native: channelSetVerb,
@@ -37,10 +37,10 @@ func channelMakeReactiveDecl() verbDecl {
 	return verbDecl{
 		internal: "canal reactif", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
-			positionals: []posDecl{{name: "channel", required: true}},
+			positionals: []posDecl{{name: "channel", required: true, help: "arg.canal reactif.canal"}},
 			options: []optDecl{
-				{flag: "--minutes", dest: "minutes", kind: optInt}, //nolint:misspell // internal dest name
-				{flag: "--remove", dest: "retirer", kind: optFlag}, //nolint:misspell // internal dest name
+				{flag: "--minutes", dest: "minutes", kind: optInt, help: "arg.canal reactif.minutes"}, //nolint:misspell // internal dest name
+				{flag: "--remove", dest: "retirer", kind: optFlag, help: "arg.canal reactif.retirer"}, //nolint:misspell // internal dest name
 			},
 		},
 		native: channelMakeReactiveVerb,

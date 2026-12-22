@@ -47,6 +47,7 @@ func runDemo(argv []string, req request, prog0 string, stdout, stderr io.Writer)
 	if !ok {
 		return code
 	}
+	sayConfWarnings("demo", rt.confWarnings, stderr)
 	now := time.Now()
 	data, failure := createDemo(rt, parsed.dir, parsed.force)
 	if failure != nil {
@@ -164,7 +165,7 @@ func isTrialDatabase(ctx context.Context, path string) (bool, error) {
 // demoCommandDecl declares the options `runDemo` reads through parseLeaf.
 func demoCommandDecl() commandDecl {
 	return commandDecl{options: []optDecl{
-		{flag: "--dir", dest: "dir", kind: optText},
-		{flag: "--force", dest: "force", kind: optFlag},
+		{flag: "--dir", dest: "dir", kind: optText, help: "arg.demo.dir"},
+		{flag: "--force", dest: "force", kind: optFlag, help: "arg.demo.force"},
 	}}
 }

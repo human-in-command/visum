@@ -17,20 +17,20 @@ import (
 
 // ruleAddDecl is the native `rule add <text> --moment ... [targets] [--until ...] [--rank N] [--quote ...] [--replaces ...] [--ticket ...] [--approval ...]`.
 func ruleAddDecl() verbDecl {
-	options := []optDecl{{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments, required: true}}
-	options = append(options, ruleTargetOptions()...)
+	options := []optDecl{{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments, required: true, help: "arg.rule ajouter.moment"}}
+	options = append(options, ruleTargetOptions("arg.rule ajouter")...)
 	options = append(options,
-		optDecl{flag: "--until", dest: "jusqu_a", kind: optText},          //nolint:misspell // internal dest name
-		optDecl{flag: "--rank", dest: "rang", kind: optInt},               //nolint:misspell // internal dest name
-		optDecl{flag: "--quote", dest: "citation", kind: optText},         //nolint:misspell // internal dest name
-		optDecl{flag: "--replaces", dest: "remplace", kind: optAppendInt}, //nolint:misspell // internal dest name
-		optDecl{flag: "--ticket", dest: "ticket", kind: optText},
-		approvalOption(false),
+		optDecl{flag: "--until", dest: "jusqu_a", kind: optText, help: "arg.rule ajouter.jusqu-a"},           //nolint:misspell // internal dest name
+		optDecl{flag: "--rank", dest: "rang", kind: optInt, help: "arg.rule ajouter.rang"},                   //nolint:misspell // internal dest name
+		optDecl{flag: "--quote", dest: "citation", kind: optText, help: "arg.rule ajouter.citation"},         //nolint:misspell // internal dest name
+		optDecl{flag: "--replaces", dest: "remplace", kind: optAppendInt, help: "arg.rule ajouter.remplace"}, //nolint:misspell // internal dest name
+		optDecl{flag: "--ticket", dest: "ticket", kind: optText, help: "arg.rule add.ticket"},
+		approvalOptionAs(false, "arg.rule ajouter.parole"),
 	)
 	return verbDecl{
 		internal: "rule ajouter", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
-			positionals: []posDecl{{name: "text", required: true}},
+			positionals: []posDecl{{name: "text", required: true, help: "arg.rule ajouter.texte"}},
 			options:     options,
 		},
 		native: ruleAddVerb,
@@ -42,10 +42,10 @@ func ruleRemoveDecl() verbDecl {
 	return verbDecl{
 		internal: "rule retirer", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
-			positionals: []posDecl{{name: "id", required: true, isInt: true}},
+			positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.rule remove.id"}},
 			options: []optDecl{
-				{flag: "--reason", dest: "raison", kind: optText}, //nolint:misspell // internal dest name
-				approvalOption(false),
+				{flag: "--reason", dest: "raison", kind: optText, help: "arg.raison"}, //nolint:misspell // internal dest name
+				approvalOptionAs(false, "arg.rule retirer.parole"),
 			},
 		},
 		native: ruleRemoveVerb,
@@ -57,8 +57,8 @@ func ruleConfirmDecl() verbDecl {
 	return verbDecl{
 		internal: "rule confirmer", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
-			positionals: []posDecl{{name: "id", required: true, isInt: true}},
-			options:     []optDecl{approvalOption(true)},
+			positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.rule confirmer.id"}},
+			options:     []optDecl{approvalOptionAs(true, "arg.rule confirmer.parole")},
 		},
 		native: ruleConfirmVerb,
 	}

@@ -28,10 +28,10 @@ func proposalDropDecl() verbDecl {
 	return verbDecl{
 		internal: "proposition abandonner",
 		decl: commandDecl{
-			positionals: []posDecl{{name: "id", required: true, isInt: true, variadic: true}},
+			positionals: []posDecl{{name: "id", required: true, isInt: true, variadic: true, help: "arg.proposal drop.id"}},
 			options: []optDecl{
-				{flag: "--messages", dest: "messages", kind: optChoice, choices: proposalDropMessageValues},
-				{flag: "--reason", dest: "raison", kind: optText},
+				{flag: "--messages", dest: "messages", kind: optChoice, choices: proposalDropMessageValues, help: "arg.proposition abandonner.messages"},
+				{flag: "--reason", dest: "raison", kind: optText, help: "arg.proposition abandonner.raison"},
 			},
 		},
 		native: proposalDropVerb,
@@ -114,12 +114,12 @@ func proposalDecideDecl() verbDecl {
 	return verbDecl{
 		internal: "proposition decider",
 		decl: commandDecl{
-			positionals: []posDecl{{name: "id", required: true, isInt: true}},
+			positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.proposal decide.id"}},
 			options: []optDecl{
-				{flag: "--answer", dest: "reponse", kind: optChoice, choices: proposalAnswerValues, required: true},
-				approvalOption(true),
-				{flag: "--final-text", dest: "texte_final", kind: optText},
-				{flag: "--remark", dest: "remarque", kind: optText},
+				{flag: "--answer", dest: "reponse", kind: optChoice, choices: proposalAnswerValues, required: true, help: "arg.proposal decide.answer"},
+				approvalOptionAs(true, "arg.proposition decider.parole"),
+				{flag: "--final-text", dest: "texte_final", kind: optText, help: "arg.proposal decide.final-text"},
+				{flag: "--remark", dest: "remarque", kind: optText, help: "arg.proposal decide.remark"},
 			},
 		},
 		native: proposalDecideVerb,

@@ -47,6 +47,7 @@ type ConnectorDescriptor struct {
 	Tools          ConnectorTools     // the canonical tool of each kind of channel (`ToolFor`, `ToolsByProvider`)
 	State          ConnectorStateKind // how its connection state and rights are read
 	Chats          bool               // it has chats to read
+	Mails          bool               // its mail and calendar pass reads something: false for a connector that reads only its chats
 	ReadBack       bool               // it reads its recorded gaps back: a chat listing or a mail window port (ConnectorHistoryChats or ConnectorHistoryWindow)
 	ChatPrefix     string             // prefix of its chat references, "" when it has none
 	CanCreateGroup bool               // a group can be created on it
@@ -65,12 +66,12 @@ type ConnectorDescriptor struct {
 
 // ConnectorCatalog is the table, in the order the vault lists its providers (the demo, which has no secret, last).
 var ConnectorCatalog = []ConnectorDescriptor{
-	{Name: "m365", Tools: ConnectorTools{Mail: "outlook", Agenda: "outlook_cal", Other: "teams"}, ReadBack: true, DirectSend: true, Routed: true, ReactionNames: true, Label: "Graph", State: StateM365, Chats: true, CanCreateGroup: true, Mentions: true, InVault: true, Marks: []MarkKind{MarkFlag},
+	{Name: "m365", Mails: true, Tools: ConnectorTools{Mail: "outlook", Agenda: "outlook_cal", Other: "teams"}, ReadBack: true, DirectSend: true, Routed: true, ReactionNames: true, Label: "Graph", State: StateM365, Chats: true, CanCreateGroup: true, Mentions: true, InVault: true, Marks: []MarkKind{MarkFlag},
 		AppKeys: []string{"TENANT_ID", "CLIENT_ID"}},
-	{Name: "gmail", Tools: ConnectorTools{Mail: "gmail", Agenda: "gcal", Other: "gmail"}, ReadBack: true, Routed: true, Label: "Gmail", State: StateGmail, InVault: true, Marks: []MarkKind{MarkStar},
+	{Name: "gmail", Mails: true, Tools: ConnectorTools{Mail: "gmail", Agenda: "gcal", Other: "gmail"}, ReadBack: true, Routed: true, Label: "Gmail", State: StateGmail, InVault: true, Marks: []MarkKind{MarkStar},
 		AppKeys:       []string{"CLIENT_ID", "CLIENT_SECRET", "ENVOI"},
 		SendClosedKey: "msg.gmail_connecteur.draft_mode"},
-	{Name: "imap", Tools: ConnectorTools{Mail: "imap", Agenda: "imap", Other: "imap"}, ReadBack: true, Label: "IMAP/SMTP", State: StateIMAP, InVault: true, Marks: []MarkKind{MarkFlag},
+	{Name: "imap", Mails: true, Tools: ConnectorTools{Mail: "imap", Agenda: "imap", Other: "imap"}, ReadBack: true, Label: "IMAP/SMTP", State: StateIMAP, InVault: true, Marks: []MarkKind{MarkFlag},
 		AppKeys: []string{
 			"IMAP_HOST", "IMAP_PORT", "IMAP_USER", "IMAP_PASSWORD", "IMAP_SSL",
 			"IMAP_FOLDER", "IMAP_DRAFTS_FOLDER", "IMAP_SENT_FOLDER",

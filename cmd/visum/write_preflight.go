@@ -21,16 +21,16 @@ func preflightConfirmDecl() verbDecl {
 		internal: "preflight confirmer", //nolint:misspell // internal command name, shared with Python
 		decl: commandDecl{
 			options: []optDecl{
-				{flag: "--text", dest: "texte", kind: optText},                           //nolint:misspell // internal dest name
-				{flag: "--file", dest: "fichier", kind: optText},                         //nolint:misspell // internal dest name
-				{flag: "--remove", dest: "retirer", kind: optFlag},                       //nolint:misspell // internal dest name
-				{flag: "--subject", dest: "objet", kind: optText},                        //nolint:misspell // internal dest name
-				{flag: "--attach", dest: "joindre", kind: optAppendText},                 //nolint:misspell // internal dest name
-				{flag: "--inline", dest: "inline", kind: optAppendText},                  //nolint:misspell // internal dest name
-				{flag: "--seen", dest: "vu", kind: optText},                              //nolint:misspell // internal dest name
-				{flag: "--despite-content", dest: "malgre_contenu", kind: optAppendText}, //nolint:misspell // internal dest name
+				{flag: "--text", dest: "texte", kind: optText, help: "arg.preflight confirmer.texte"},                                                     //nolint:misspell // internal dest name
+				{flag: "--file", dest: "fichier", kind: optText, help: "arg.fichier"},                                                                     //nolint:misspell // internal dest name
+				{flag: "--remove", dest: "retirer", kind: optFlag, help: "arg.preflight confirmer.retirer"},                                               //nolint:misspell // internal dest name
+				{flag: "--subject", dest: "objet", kind: optText, help: "arg.preflight confirmer.objet"},                                                  //nolint:misspell // internal dest name
+				{flag: "--attach", dest: "joindre", kind: optAppendText, help: "arg.preflight confirmer.joindre"},                                         //nolint:misspell // internal dest name
+				{flag: "--inline", dest: "inline", kind: optAppendText, help: "arg.preflight confirmer.inline", metavar: "NAME=PATH"},                     //nolint:misspell // internal dest name
+				{flag: "--seen", dest: "vu", kind: optText, help: "arg.vu"},                                                                               //nolint:misspell // internal dest name
+				{flag: "--despite-content", dest: "malgre_contenu", kind: optAppendText, help: "arg.preflight confirmer.malgre-contenu", metavar: "CODE"}, //nolint:misspell // internal dest name
 			},
-			positionals: []posDecl{{name: "reference", required: true}},
+			positionals: []posDecl{{name: "reference", required: true, help: "arg.preflight confirm.reference"}},
 		},
 		native: preflightConfirmVerb,
 	}
@@ -40,7 +40,7 @@ func preflightConfirmDecl() verbDecl {
 func preflightCancelDecl() verbDecl {
 	return verbDecl{
 		internal: "preflight annuler", //nolint:misspell // internal command name, shared with Python
-		decl:     commandDecl{positionals: []posDecl{{name: "reference", required: true}}},
+		decl:     commandDecl{positionals: []posDecl{{name: "reference", required: true, help: "arg.preflight cancel.reference"}}},
 		native:   preflightCancelVerb,
 	}
 }
@@ -240,7 +240,8 @@ func openWithFallback(native nativeRead, provider, activeSys string, account *co
 	if err == nil {
 		return conn, conn.Capabilities(), nil, nil
 	}
-	if provider != "" && provider != activeSys {
+	// the fallback names no account: a key with a reach has none to fall back to, and keeps the failure (#794)
+	if provider != "" && provider != activeSys && native.db.Reach() == nil {
 		var ae *core.AppError
 		if errors.As(err, &ae) && ae.Code == core.CodeConfigInvalid {
 			fb, fbErr := openNamedConnector(native, activeSys, nil)
@@ -266,6 +267,10 @@ func (r *messageRun) openConfirmConnector(ctx context.Context) (core.ConnectorRe
 	activeSys, err := activeConnectorName(ctx, r.native)
 	if err != nil {
 		return nil, core.ConnectorCapabilities{}, r.failStore(err), true
+	}
+	// refused here, or the reread of the conversation would be skipped with a mere warning (#794)
+	if err := requireRoutedAccount(ctx, r.native, r.source.Account); err != nil {
+		return nil, core.ConnectorCapabilities{}, r.fail(err), true
 	}
 	if r.facts.Action == core.PreflightActionMail || r.facts.Action == core.PreflightActionReaction {
 		if r.source.ChooseErr != nil {

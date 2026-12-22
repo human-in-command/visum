@@ -67,11 +67,11 @@ func memoryApproval(native nativeRead, v *leafValues, internal string, required 
 // personAddDecl is the native `person add`.
 func personAddDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "name", required: true}},
+		positionals: []posDecl{{name: "name", required: true, help: "arg.person add.name"}},
 		options: []optDecl{
-			{flag: "--slug", dest: "slug", kind: optText},
-			{flag: "--nature", dest: "nature", kind: optChoice, choices: core.PersonNatures}, //nolint:misspell // internal dest name
-			{flag: "--category", dest: "categorie", kind: optText},                           //nolint:misspell // internal dest name
+			{flag: "--slug", dest: "slug", kind: optText, help: "arg.person add.slug"},
+			{flag: "--nature", dest: "nature", kind: optChoice, choices: core.PersonNatures, help: "arg.person add.nature"}, //nolint:misspell // internal dest name
+			{flag: "--category", dest: "categorie", kind: optText, help: "arg.categorie"},                                   //nolint:misspell // internal dest name
 		},
 	}
 }
@@ -117,9 +117,9 @@ func personAddVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 // personAliasDecl is the native `person alias`.
 func personAliasDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "ref", required: true}, {name: "alias", required: true}},
+		positionals: []posDecl{{name: "ref", required: true, help: "arg.person alias.ref"}, {name: "alias", required: true, help: "arg.person alias.alias"}},
 		options: []optDecl{
-			{flag: "--origin", dest: "origine", kind: optChoice, choices: core.AliasOrigins}, //nolint:misspell // internal dest name
+			{flag: "--origin", dest: "origine", kind: optChoice, choices: core.AliasOrigins, help: "arg.person alias.origin"}, //nolint:misspell // internal dest name
 			approvalOption(false),
 		},
 	}
@@ -179,9 +179,9 @@ func personAliasVerb(native nativeRead, v *leafValues, internal string, wantJSON
 // (#355): the approval reference is required, never the agent's own words.
 func personNatureDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "ref", required: true}},
+		positionals: []posDecl{{name: "ref", required: true, help: "arg.person nature.ref"}},
 		options: []optDecl{
-			{flag: "--nature", dest: "nature", kind: optChoice, choices: core.PersonNatures, required: true}, //nolint:misspell // internal dest name
+			{flag: "--nature", dest: "nature", kind: optChoice, choices: core.PersonNatures, required: true, help: "arg.person nature.nature"}, //nolint:misspell // internal dest name
 			approvalOption(true),
 		},
 	}
@@ -218,10 +218,10 @@ func personNatureVerb(native nativeRead, v *leafValues, internal string, wantJSO
 // personTrustDecl is the native `person trust`.
 func personTrustDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "ref", required: true}},
+		positionals: []posDecl{{name: "ref", required: true, help: "arg.person trust.ref"}},
 		options: []optDecl{
-			{flag: "--level", dest: "niveau", kind: optChoice, choices: core.TrustLevels, required: true}, //nolint:misspell // internal dest name
-			{flag: "--reason", dest: "raison", kind: optText, required: true},                             //nolint:misspell // internal dest name
+			{flag: "--level", dest: "niveau", kind: optChoice, choices: core.TrustLevels, required: true, help: "arg.person trust.level"}, //nolint:misspell // internal dest name
+			{flag: "--reason", dest: "raison", kind: optText, required: true, help: "arg.raison"},                                         //nolint:misspell // internal dest name
 			approvalOption(false),
 		},
 	}
@@ -255,12 +255,12 @@ func personTrustVerb(native nativeRead, v *leafValues, internal string, wantJSON
 // personFactDecl is the native `person fact`.
 func personFactDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "ref", required: true}},
+		positionals: []posDecl{{name: "ref", required: true, help: "arg.person fact.ref"}},
 		options: []optDecl{
-			{flag: "--attribute", dest: "attribut", kind: optText, required: true},                         //nolint:misspell // internal dest name
-			{flag: "--value", dest: "valeur", kind: optText, required: true},                               //nolint:misspell // internal dest name
-			{flag: "--source", dest: "source", kind: optChoice, choices: core.FactSources, required: true}, //nolint:misspell // internal dest name
-			{flag: "--proof", dest: "preuve", kind: optText},                                               //nolint:misspell // internal dest name
+			{flag: "--attribute", dest: "attribut", kind: optText, required: true, help: "arg.person fact.attribute"},          //nolint:misspell // internal dest name
+			{flag: "--value", dest: "valeur", kind: optText, required: true, help: "arg.person fact.value"},                    //nolint:misspell // internal dest name
+			{flag: "--source", dest: "source", kind: optChoice, choices: core.FactSources, required: true, help: "arg.source"}, //nolint:misspell // internal dest name
+			{flag: "--proof", dest: "preuve", kind: optText, help: "arg.person fact.proof"},                                    //nolint:misspell // internal dest name
 			approvalOption(false),
 		},
 	}
@@ -296,11 +296,11 @@ func personFactVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 // personTopicDecl is the native `person topic`.
 func personTopicDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "ref", required: true}, {name: "topic", required: true}},
+		positionals: []posDecl{{name: "ref", required: true, help: "arg.person topic.ref"}, {name: "topic", required: true, help: "arg.personne sujet.sujet"}},
 		options: []optDecl{
-			{flag: "--role", dest: "role", kind: optText},                                  //nolint:misspell // internal dest name
-			{flag: "--source", dest: "source", kind: optChoice, choices: core.FactSources}, //nolint:misspell // internal dest name
-			{flag: "--remove", dest: "retirer", kind: optFlag},                             //nolint:misspell // internal dest name
+			{flag: "--role", dest: "role", kind: optText, help: "arg.person topic.role"},                       //nolint:misspell // internal dest name
+			{flag: "--source", dest: "source", kind: optChoice, choices: core.FactSources, help: "arg.source"}, //nolint:misspell // internal dest name
+			{flag: "--remove", dest: "retirer", kind: optFlag, help: "arg.retirer"},                            //nolint:misspell // internal dest name
 			approvalOption(false),
 		},
 	}

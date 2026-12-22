@@ -88,11 +88,15 @@ func MailConnectorClosedRefusal(reason string, tr *Translator) Refusal {
 
 // MailUncertainRefusal refuses a send blocked by an existing uncertain mail delivery reservation.
 func MailUncertainRefusal(sendID int64, tr *Translator) Refusal {
+	reason := tr.M("msg.services_mail.uncertain_send_pending", IntParam("id", sendID))
+	if sendID == 0 { // a delivery the reach of the client key does not hold is not named (#794)
+		reason = tr.T("msg.services_mail.uncertain_reservation")
+	}
 	return Refusal{
 		Code:      CodeMailUncertain,
 		RuleFirst: true,
 		Rule:      tr.T("msg.services_mail.rule_single_send"),
-		Reason:    tr.M("msg.services_mail.uncertain_send_pending", IntParam("id", sendID)),
+		Reason:    reason,
 	}
 }
 

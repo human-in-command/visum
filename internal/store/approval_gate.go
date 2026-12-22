@@ -91,14 +91,14 @@ func (d *DB) ApprovalByID(ctx context.Context, id int64) (ApprovalRecord, bool, 
 // message id, a shorter N is a row id (`controler_notes`).
 func notesMessageOnConn(ctx context.Context, c *sql.Conn, notesID string) (map[string]any, error) {
 	if len(notesID) >= core.ApprovalNotesExternalIDDigits {
-		return oneRow(ctx, c, "SELECT * FROM message WHERE ref_message=?", notesID)
+		return oneRow(ctx, c, guardNotesByRefSQL, notesID)
 	}
 	id, err := strconv.ParseInt(notesID, 10, 64)
 	if err != nil {
 		// a reference of fewer than ten ASCII digits always parses; anything else names no message
 		return nil, nil //nolint:nilerr // an unreadable id names no message: the check refuses it
 	}
-	return oneRow(ctx, c, "SELECT * FROM message WHERE id=?", id)
+	return oneRow(ctx, c, guardNotesByIDSQL, id)
 }
 
 // notesMessageForCheckOnConn builds the pure reading of one stored message for the notes check: the channel type,
@@ -111,7 +111,7 @@ func notesMessageForCheckOnConn(ctx context.Context, c *sql.Conn,
 	}
 	channelType := ""
 	if channelID, ok := mapInt(message, "canal_id"); ok {
-		channel, err := oneRow(ctx, c, "SELECT type FROM canal WHERE id=?", channelID)
+		channel, err := oneRow(ctx, c, guardNotesChannelSQL, channelID)
 		if err != nil {
 			return nil, err
 		}
@@ -121,7 +121,7 @@ func notesMessageForCheckOnConn(ctx context.Context, c *sql.Conn,
 	}
 	sent := false
 	if ref := rowString(message, "ref_message"); ref != "" {
-		hit, err := oneRow(ctx, c, "SELECT 1 AS x FROM envoi WHERE ref_message=?", ref)
+		hit, err := oneRow(ctx, c, guardOfTheAgentSQL, ref)
 		if err != nil {
 			return nil, err
 		}
@@ -160,6 +160,28 @@ func recordNotesApprovalOnConn(ctx context.Context, c *sql.Conn, message map[str
 	return id, nil
 }
 
+// notesCheckOnConn reads the cited notes message and checks it: the refusal of the core without a reach; under a
+// reach, the narrow check that answers one refusal for every cause and requires an unused, fresh approval (#794).
+func (d *DB) notesCheckOnConn(ctx context.Context, c *sql.Conn, notesID, now string,
+	tr *core.Translator) (map[string]any, core.ApprovalCheck, error) {
+	if d.reach != nil {
+		return d.scopedApprovalOnConn(ctx, c, notesID, now, tr)
+	}
+	message, err := notesMessageOnConn(ctx, c, notesID)
+	if err != nil {
+		return nil, core.ApprovalCheck{}, err
+	}
+	msg, err := notesMessageForCheckOnConn(ctx, c, message)
+	if err != nil {
+		return nil, core.ApprovalCheck{}, err
+	}
+	check := core.VerifyNotesApproval(msg, tr)
+	if check.Status != core.ApprovalStatusVerified {
+		return nil, core.ApprovalCheck{}, core.NotesApprovalRefusal(check, notesID, tr)
+	}
+	return message, check, nil
+}
+
 // CheckNotesApproval verifies an approval of the owner's notes chat locally (`controler_notes`): the message
 // exists, in a notes chat, from the owner, unmarked, not sent by the application. A refused check answers the
 // refusal of the core; a verified one answers the id of the stored approval, the one already verified for that
@@ -167,24 +189,19 @@ func recordNotesApprovalOnConn(ctx context.Context, c *sql.Conn, message map[str
 func (d *DB) CheckNotesApproval(ctx context.Context, notesID, now string, tr *core.Translator) (int64, error) {
 	var id int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		message, err := notesMessageOnConn(ctx, c, notesID)
+		message, check, err := d.notesCheckOnConn(ctx, c, notesID, now, tr)
 		if err != nil {
 			return err
-		}
-		msg, err := notesMessageForCheckOnConn(ctx, c, message)
-		if err != nil {
-			return err
-		}
-		check := core.VerifyNotesApproval(msg, tr)
-		if check.Status != core.ApprovalStatusVerified {
-			return core.NotesApprovalRefusal(check, notesID, tr)
 		}
 		recorded, err := recordNotesApprovalOnConn(ctx, c, message, check.Quote, now)
 		if err != nil {
 			return err
 		}
 		id = recorded
-		return nil
+		if d.reach == nil {
+			return nil
+		}
+		return d.claimScopedApprovalOnConn(ctx, c, recorded, now)
 	})
 	if err != nil {
 		return 0, err
@@ -197,17 +214,9 @@ func (d *DB) CheckNotesApproval(ctx context.Context, notesID, now string, tr *co
 func (d *DB) CheckNotesApprovalDryRun(ctx context.Context, notesID string, tr *core.Translator) (ApprovalRecord, error) {
 	var record ApprovalRecord
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		message, err := notesMessageOnConn(ctx, c, notesID)
+		message, check, err := d.notesCheckOnConn(ctx, c, notesID, d.nowISO(), tr)
 		if err != nil {
 			return err
-		}
-		msg, err := notesMessageForCheckOnConn(ctx, c, message)
-		if err != nil {
-			return err
-		}
-		check := core.VerifyNotesApproval(msg, tr)
-		if check.Status != core.ApprovalStatusVerified {
-			return core.NotesApprovalRefusal(check, notesID, tr)
 		}
 		messageID := mustInt(message, "id")
 		existing, err := oneRow(ctx, c, "SELECT * FROM parole WHERE canal_fil=0 AND canal_msg=?", messageID)

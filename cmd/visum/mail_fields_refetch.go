@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	"io"
+	"slices"
 	"time"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -221,6 +222,8 @@ func mailFieldsReportValue(report mailFieldsReport) core.Value {
 
 // mailFieldsOptions are the options of `message refetch-mail-fields`: the backfill's shared ones and the budget.
 func mailFieldsOptions() []optDecl {
-	return append(refetchOptions(true),
-		optDecl{flag: "--budget-seconds", dest: "budget", kind: optInt}) //nolint:misspell // internal dest name
+	options := refetchOptions("arg.message relire-champs-mail", true)
+	budget := optDecl{flag: "--budget-seconds", dest: "budget", kind: optInt, help: "arg.message relire-champs-mail.budget", metavar: "SECONDS"} //nolint:misspell // internal dest name
+	// The budget stands before --apply, which closes the list.
+	return slices.Insert(options, len(options)-1, budget)
 }

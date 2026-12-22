@@ -82,6 +82,11 @@ func (d *DB) insertOnConn(ctx context.Context, c *sql.Conn, table, by string, pa
 	if err := c.QueryRowContext(ctx, "SELECT last_insert_rowid()").Scan(&id); err != nil {
 		return 0, fmt.Errorf("read the id of the inserted %s row: %w", table, err)
 	}
+	if table == "canal" {
+		if err := d.reachAdmitConversationOnConn(ctx, c, id); err != nil {
+			return 0, err
+		}
+	}
 	if trace {
 		for _, f := range values {
 			if err := d.historizeOnConn(ctx, c, table, id, f.Name, nil, f.Value, by, paroleID); err != nil {

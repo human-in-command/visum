@@ -21,10 +21,10 @@ func routeLeaf() verbDecl {
 	return verbDecl{
 		internal: "router", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--person", dest: "personne", kind: optText}, //nolint:misspell // internal dest name
-			{flag: "--topic", dest: "sujet", kind: optText},     //nolint:misspell // internal dest name
-			{flag: "--message", dest: "message", kind: optText},
-			{flag: "--text", dest: "texte", kind: optText}, //nolint:misspell // internal dest name
+			{flag: "--person", dest: "personne", kind: optText, help: "arg.personne"}, //nolint:misspell // internal dest name
+			{flag: "--topic", dest: "sujet", kind: optText, help: "arg.sujet"},        //nolint:misspell // internal dest name
+			{flag: "--message", dest: "message", kind: optText, help: "arg.message"},
+			{flag: "--text", dest: "texte", kind: optText, help: "arg.router.texte"}, //nolint:misspell // internal dest name
 		}},
 		native: routeVerb,
 	}
@@ -249,7 +249,7 @@ func repoListLeaf() verbDecl {
 	return verbDecl{
 		internal: "depot lister", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--status", dest: "statut", kind: optChoice, choices: []string{"qualifie", "a_qualifier"}}, //nolint:misspell // internal dest name and stored routing statuses, shared with Python
+			{flag: "--status", dest: "statut", kind: optChoice, choices: []string{"qualifie", "a_qualifier"}, help: "arg.statut"}, //nolint:misspell // internal dest name and stored routing statuses, shared with Python
 		}},
 		native: repoListVerb,
 	}
@@ -258,8 +258,8 @@ func repoListLeaf() verbDecl {
 // repoShowLeaf is `repo show`.
 func repoShowLeaf() verbDecl {
 	return verbDecl{
-		internal: "depot voir",                                                         //nolint:misspell // internal command name, translated at the boundary
-		decl:     commandDecl{positionals: []posDecl{{name: "depot", required: true}}}, //nolint:misspell // internal positional name
+		internal: "depot voir",                                                                                                       //nolint:misspell // internal command name, translated at the boundary
+		decl:     commandDecl{positionals: []posDecl{{name: "depot", required: true, public: "repo", help: "arg.depot voir.depot"}}}, //nolint:misspell // internal positional name
 		native:   repoShowVerb,
 	}
 }

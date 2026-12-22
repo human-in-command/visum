@@ -16,24 +16,24 @@ func mandateSetDecl() verbDecl {
 	return verbDecl{
 		internal: "mandat poser", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--title", dest: "titre", kind: optText, required: true},                                //nolint:misspell // internal dest name
-			{flag: "--text", dest: "texte", kind: optText},                                                 //nolint:misspell // internal dest name
-			{flag: "--channel", dest: "canal", kind: optText},                                              //nolint:misspell // internal dest name
-			{flag: "--channel-type", dest: "canal_type", kind: optChoice, choices: core.StyleChannelTypes}, //nolint:misspell // internal dest name
-			{flag: "--person", dest: "personne", kind: optText},                                            //nolint:misspell // internal dest name
-			{flag: "--topic", dest: "sujet", kind: optText},                                                //nolint:misspell // internal dest name
-			{flag: "--group", dest: "groupe", kind: optText},                                               //nolint:misspell // internal dest name
-			{flag: "--send", dest: "envoi", kind: optChoice, choices: core.MandateSends},                   //nolint:misspell // internal dest name
-			{flag: "--mark", dest: "marque", kind: optChoice, choices: core.MandateMarks},                  //nolint:misspell // internal dest name
-			{flag: "--marked-text", dest: "texte_marque", kind: optText},                                   //nolint:misspell // internal dest name
-			{flag: "--line", dest: "ligne", kind: optAppendText, convert: convertPairs},                    //nolint:misspell // internal dest name
-			{flag: "--approval", dest: "parole", kind: optText},                                            //nolint:misspell // internal dest name
-			{flag: "--commitment", dest: "engagement", kind: optFlag},
-			{flag: "--supervision", dest: "supervision", kind: optChoice, choices: core.MandateSupervisions},
-			{flag: "--expires-at", dest: "expire_le", kind: optText},                           //nolint:misspell // internal dest name
-			{flag: "--origin", dest: "origine", kind: optChoice, choices: core.MandateOrigins}, //nolint:misspell // internal dest name
-			{flag: "--justification", dest: "justification", kind: optText},
-			{flag: "--ticket", dest: "ticket", kind: optText},
+			{flag: "--title", dest: "titre", kind: optText, required: true, help: "arg.mandate set.title"},                         //nolint:misspell // internal dest name
+			{flag: "--text", dest: "texte", kind: optText, help: "arg.texte"},                                                      //nolint:misspell // internal dest name
+			{flag: "--channel", dest: "canal", kind: optText, help: "arg.canal"},                                                   //nolint:misspell // internal dest name
+			{flag: "--channel-type", dest: "canal_type", kind: optChoice, choices: core.StyleChannelTypes, help: "arg.canal-type"}, //nolint:misspell // internal dest name
+			{flag: "--person", dest: "personne", kind: optText, help: "arg.personne"},                                              //nolint:misspell // internal dest name
+			{flag: "--topic", dest: "sujet", kind: optText, help: "arg.sujet"},                                                     //nolint:misspell // internal dest name
+			{flag: "--group", dest: "groupe", kind: optText, help: "arg.groupe"},                                                   //nolint:misspell // internal dest name
+			{flag: "--send", dest: "envoi", kind: optChoice, choices: core.MandateSends, help: "arg.envoi"},                        //nolint:misspell // internal dest name
+			{flag: "--mark", dest: "marque", kind: optChoice, choices: core.MandateMarks, help: "arg.mandat poser.marque"},         //nolint:misspell // internal dest name
+			{flag: "--marked-text", dest: "texte_marque", kind: optText, help: "arg.mandate set.marked-text"},                      //nolint:misspell // internal dest name
+			{flag: "--line", dest: "ligne", kind: optAppendText, convert: convertPairs, help: "arg.ligne"},                         //nolint:misspell // internal dest name
+			{flag: "--approval", dest: "parole", kind: optText, help: "arg.parole"},                                                //nolint:misspell // internal dest name
+			{flag: "--commitment", dest: "engagement", kind: optFlag, help: "arg.mandat poser.engagement"},
+			{flag: "--supervision", dest: "supervision", kind: optChoice, choices: core.MandateSupervisions, help: "arg.mandate set.supervision"},
+			{flag: "--expires-at", dest: "expire_le", kind: optText, help: "arg.expire-le"},                                    //nolint:misspell // internal dest name
+			{flag: "--origin", dest: "origine", kind: optChoice, choices: core.MandateOrigins, help: "arg.mandate set.origin"}, //nolint:misspell // internal dest name
+			{flag: "--justification", dest: "justification", kind: optText, help: "arg.mandate set.justification"},
+			{flag: "--ticket", dest: "ticket", kind: optText, help: "arg.mandate set.ticket"},
 		}},
 		native: mandateSetVerb,
 	}

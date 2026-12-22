@@ -17,7 +17,7 @@ import (
 // senderBackfillDecl is the native `message sender-backfill [--dry-run]`.
 func senderBackfillDecl() commandDecl {
 	return commandDecl{options: []optDecl{
-		{flag: "--dry-run", dest: "a_sec", kind: optFlag}, //nolint:misspell // internal dest name
+		{flag: "--dry-run", dest: "a_sec", kind: optFlag, help: "arg.simuler"}, //nolint:misspell // internal dest name
 	}}
 }
 

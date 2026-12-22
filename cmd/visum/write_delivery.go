@@ -20,10 +20,10 @@ func deliveryResolveDecl() verbDecl {
 	return verbDecl{
 		internal: "envoi resoudre",
 		decl: commandDecl{
-			positionals: []posDecl{{name: "id", required: true, isInt: true}},
+			positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.delivery resolve.id"}},
 			options: []optDecl{
-				{flag: "--outcome", dest: "issue", kind: optChoice, choices: []string{core.DeliverySent, core.DeliveryNotSent}, required: true},
-				{flag: "--message-ref", dest: "ref_message", kind: optText},
+				{flag: "--outcome", dest: "issue", kind: optChoice, choices: []string{core.DeliverySent, core.DeliveryNotSent}, required: true, help: "arg.delivery resolve.outcome"},
+				{flag: "--message-ref", dest: "ref_message", kind: optText, help: "arg.delivery resolve.message-ref"},
 			},
 		},
 		native: deliveryResolveVerb,

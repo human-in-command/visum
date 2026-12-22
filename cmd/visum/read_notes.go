@@ -39,9 +39,9 @@ func noteRemoveLeaf() verbDecl {
 // parser does (`convertir_libre`'s target form).
 func noteListDecl() commandDecl {
 	return commandDecl{options: []optDecl{
-		{flag: "--on", dest: "sur", kind: optText, convert: convertScopeToken}, //nolint:misspell // internal dest name
-		{flag: "--all", dest: "tous", kind: optFlag},                           //nolint:misspell // internal dest name
-		{flag: "--limit", dest: "limite", kind: optInt},                        //nolint:misspell // internal dest name
+		{flag: "--on", dest: "sur", kind: optText, convert: convertScopeToken, help: "arg.note lister.sur"}, //nolint:misspell // internal dest name
+		{flag: "--all", dest: "tous", kind: optFlag, help: "arg.toutes"},                                    //nolint:misspell // internal dest name
+		{flag: "--limit", dest: "limite", kind: optInt, help: "arg.limite"},                                 //nolint:misspell // internal dest name
 	}}
 }
 
@@ -113,10 +113,10 @@ func logListLeaf() verbDecl {
 // logListDecl is the leaf reading of `log list`.
 func logListDecl() commandDecl {
 	return commandDecl{options: []optDecl{
-		{flag: "--person", dest: "personne", kind: optText}, //nolint:misspell // internal dest name
-		{flag: "--case", dest: "dossier", kind: optInt},     //nolint:misspell // internal dest name
-		{flag: "--type", dest: "type", kind: optChoice, choices: journalTypeValues},
-		{flag: "--limit", dest: "limite", kind: optInt}, //nolint:misspell // internal dest name
+		{flag: "--person", dest: "personne", kind: optText, help: "arg.personne"}, //nolint:misspell // internal dest name
+		{flag: "--case", dest: "dossier", kind: optInt, help: "arg.dossier"},      //nolint:misspell // internal dest name
+		{flag: "--type", dest: "type", kind: optChoice, choices: journalTypeValues, help: "arg.log list.type"},
+		{flag: "--limit", dest: "limite", kind: optInt, help: "arg.limite"}, //nolint:misspell // internal dest name
 	}}
 }
 
@@ -171,8 +171,8 @@ func linkSearchLeaf() verbDecl {
 // linkSearchDecl is the leaf reading of `link search`.
 func linkSearchDecl() commandDecl {
 	return commandDecl{positionals: []posDecl{
-		{name: "systeme", required: true}, //nolint:misspell // internal positional name
-		{name: "valeur", required: true},  //nolint:misspell // internal positional name
+		{name: "systeme", required: true, public: "system", help: "arg.lien chercher.systeme"}, //nolint:misspell // internal positional name
+		{name: "valeur", required: true, public: "value", help: "arg.link search.value"},       //nolint:misspell // internal positional name
 	}}
 }
 

@@ -20,7 +20,7 @@ func (c *agendaWriteCall) checkApproval(ctx context.Context) (core.ApprovalEvide
 		return core.ApprovalEvidence{}, nil, nil
 	}
 	tr := c.native.rt.tr
-	plan, err := core.PlanApproval(c.native.conf.Opt("approval", "verify"),
+	plan, err := core.PlanApproval(givenApprovalVerify(c.native),
 		c.native.conf.Opt("notification", "mode"), textOptPtr(c.v, "parole"), tr) //nolint:misspell // internal dest name
 	if err != nil {
 		return refusedApproval(err)
@@ -75,6 +75,9 @@ func refusedApproval(err error) (core.ApprovalEvidence, []core.Refusal, error) {
 }
 
 func checkBridgeApprovalDryRun(ctx context.Context, native nativeRead, thread, message int64) (store.ApprovalRecord, error) {
+	if native.db.Reach() != nil { // a key with a reach cites the notes chat only (#794)
+		return store.ApprovalRecord{}, core.ScopedApprovalRefusal(native.rt.tr)
+	}
 	owner, err := bridgeSetting(native, "owner_channel")
 	if err != nil {
 		return store.ApprovalRecord{}, err

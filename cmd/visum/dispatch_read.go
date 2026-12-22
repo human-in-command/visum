@@ -6,6 +6,7 @@ package main
 
 import (
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -34,6 +35,10 @@ type optDecl struct {
 	kind     optKind  // what the option takes
 	choices  []string // internal values, for the choice kinds
 	required bool     // the option must stand
+	help     string   // locale key of its help text
+	// metavar is the value shown by the help when it is not the default one (the flag name, or the choices).
+	metavar       string
+	optionalValue bool // the value may be left out
 	// convert, when set, turns a text value into its internal form at the token, as an argparse `type`
 	// does; its error is the refusal of the parser, cited after the option name.
 	convert func(string) (string, error)
@@ -42,6 +47,8 @@ type optDecl struct {
 // posDecl declares one positional of a leaf command.
 type posDecl struct {
 	name     string // internal name, cited by parser errors
+	public   string // name shown by the help, when it is not the internal one
+	help     string // locale key of its help text
 	required bool
 	isInt    bool
 	variadic bool     // the last declared slot collects every further token (nargs="*")
@@ -49,6 +56,18 @@ type posDecl struct {
 	// convert, when set, turns a text positional into its internal form at the token, as an argparse
 	// `type` does; its error is the refusal of the parser, cited after the positional name.
 	convert func(string) (string, error)
+}
+
+// withHelp is a shared option list with the help keys of the command that takes it, for the options that command
+// documents in its own words.
+func withHelp(options []optDecl, keys map[string]string) []optDecl {
+	out := slices.Clone(options)
+	for i := range out {
+		if key, ok := keys[out[i].flag]; ok {
+			out[i].help = key
+		}
+	}
+	return out
 }
 
 // commandDecl declares the options and positionals one leaf command accepts.

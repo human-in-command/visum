@@ -4,7 +4,7 @@
     python3 tools/leak_gate.py check [--rev REV | --range A..B] [--ci] [--db PATH] [--terms FILE]
     python3 tools/leak_gate.py text [FILE] [--ci] [--db PATH] [--terms FILE]
     python3 tools/leak_gate.py pre-push REMOTE [URL]       # run by git, which gives the pushed refs on stdin
-    python3 tools/leak_gate.py install-hook [--force]      # installs that hook in this clone
+    python3 tools/leak_gate.py install-hook [--force]      # installs that hook (then tools/form_check.py) in this clone
 
 What a push would publish is checked: every blob that a new commit adds or changes, with its path, and the author,
 committer and message of every new commit. `check --rev` checks a whole tree, `check --range` a series of commits.
@@ -857,11 +857,25 @@ def pushed_commits(root, remote, refs):
     return commits
 
 
-HOOK = """#!/bin/sh
+_HOOK_HEAD = """#!/bin/sh
 # Installed by tools/leak_gate.py install-hook: nothing leaves this clone without the leak gate.
 root=$(git rev-parse --show-toplevel) || exit 2
-if command -v python3 >/dev/null 2>&1; then py=python3; else py=python; fi
-exec "$py" "$root/tools/leak_gate.py" pre-push "$@"
+"""
+_FIND_PYTHON = r"""# The first interpreter that runs: on Windows `python3` may be a shortcut to the Store, which runs nothing. With
+# none, `python` fails and the push is refused.
+py=python
+for c in python3 python py; do
+    if "$c" -c "" >/dev/null 2>&1; then py=$c; break; fi
+done
+"""
+# The hook installed before the form check joined it: replaced without --force.
+PREVIOUS_HOOK = (_HOOK_HEAD + 'if command -v python3 >/dev/null 2>&1; then py=python3; else py=python; fi\n'
+                 'exec "$py" "$root/tools/leak_gate.py" pre-push "$@"\n')
+HOOK = _HOOK_HEAD + _FIND_PYTHON + r"""refs=$(cat)
+printf '%s\n' "$refs" | "$py" "$root/tools/leak_gate.py" pre-push "$@" || exit $?
+# The rules on form, only once the leak gate let the push through.
+[ -f "$root/tools/form_check.py" ] || exit 0
+printf '%s\n' "$refs" | "$py" "$root/tools/form_check.py"
 """
 
 
@@ -875,11 +889,11 @@ def install_hook(root, force, say):
         if current == HOOK:
             say("leak gate: hook already installed (%s)" % path)
             return 0
-        if not force:
+        if not force and current != PREVIOUS_HOOK:
             say("leak gate: %s exists and is not this hook; --force to replace it" % path)
             return 2
     os.makedirs(hooks, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(HOOK)
     os.chmod(path, 0o755)
     say("leak gate: hook installed (%s)" % path)

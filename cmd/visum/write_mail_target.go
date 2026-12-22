@@ -50,6 +50,9 @@ func resolveMailCreateTarget(ctx context.Context, native nativeRead, v *leafValu
 	}
 	var accountID *int64
 	if accCfg != nil {
+		if err := requireRoutedAccount(ctx, native, accCfg); err != nil {
+			return mailOpenPlan{}, err
+		}
 		if accountID, err = native.db.AccountIDBySlug(ctx, accCfg.Slug); err != nil {
 			return mailOpenPlan{}, err
 		}

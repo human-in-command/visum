@@ -25,7 +25,7 @@ func repoCompleteDecl() verbDecl {
 		internal: "depot completer", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
 			options: []optDecl{
-				{flag: "--dry-run", dest: "a_sec", kind: optFlag}, //nolint:misspell // internal dest name
+				{flag: "--dry-run", dest: "a_sec", kind: optFlag, help: "arg.simuler"}, //nolint:misspell // internal dest name
 			},
 		},
 		native: repoCompleteVerb,

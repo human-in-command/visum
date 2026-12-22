@@ -21,9 +21,9 @@ import (
 // groupAddDecl is the native `group add <name> [--person <person>...]`.
 func groupAddDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "name", required: true}},
+		positionals: []posDecl{{name: "name", required: true, help: "arg.groupe ajouter.nom"}},
 		options: []optDecl{
-			{flag: "--person", dest: "personne", kind: optAppendText}, //nolint:misspell // internal dest name
+			{flag: "--person", dest: "personne", kind: optAppendText, help: "arg.groupe ajouter.personne"}, //nolint:misspell // internal dest name
 		},
 	}
 }
@@ -32,11 +32,11 @@ func groupAddDecl() commandDecl {
 // `group member <ref> --person <person>... [--remove] [--approval <reference>]`.
 func groupMemberDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "ref", required: true}},
+		positionals: []posDecl{{name: "ref", required: true, help: "arg.groupe membre.ref"}},
 		options: []optDecl{
-			{flag: "--person", dest: "personne", kind: optAppendText, required: true}, //nolint:misspell // internal dest name
-			{flag: "--remove", dest: "retirer", kind: optFlag},                        //nolint:misspell // internal dest name
-			approvalOption(false),
+			{flag: "--person", dest: "personne", kind: optAppendText, required: true, help: "arg.groupe membre.personne"}, //nolint:misspell // internal dest name
+			{flag: "--remove", dest: "retirer", kind: optFlag, help: "arg.groupe membre.retirer"},                         //nolint:misspell // internal dest name
+			approvalOptionAs(false, "arg.groupe membre.parole"),
 		},
 	}
 }

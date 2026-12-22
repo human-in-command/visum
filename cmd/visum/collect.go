@@ -22,17 +22,17 @@ func collectDecl() verbDecl {
 	return verbDecl{
 		internal: "collecter", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--teams", alias: "--chats", dest: "teams", kind: optFlag},
-			{flag: "--shadow", dest: "ombre", kind: optFlag},                                                     //nolint:misspell // internal dest name
-			{flag: "--dry-run", dest: "a_sec", kind: optFlag},                                                    //nolint:misspell // internal dest name
-			{flag: "--force", dest: "force", kind: optFlag},                                                      //nolint:misspell // internal dest name
-			{flag: "--no-conversation", dest: "sans_conversation", kind: optFlag},                                //nolint:misspell // internal dest name
-			{flag: "--space", dest: "espace", kind: optText},                                                     //nolint:misspell // internal dest name
-			{flag: "--category", dest: "categorie", kind: optChoice, choices: []string{"perso", "pro", "autre"}}, //nolint:misspell // internal dest name and stored category values, shared with Python
-			{flag: "--account", dest: "compte", kind: optText},                                                   //nolint:misspell // internal dest name
-			{flag: "--tool", dest: "outil", kind: optText},                                                       //nolint:misspell // internal dest name
-			{flag: "--connector", dest: "connecteur", kind: optText},                                             //nolint:misspell // internal dest name
-			{flag: "--quiet", dest: "silencieux", kind: optFlag},                                                 //nolint:misspell // internal dest name
+			{flag: "--teams", alias: "--chats", dest: "teams", kind: optFlag, help: "arg.collecter.teams"},
+			{flag: "--shadow", dest: "ombre", kind: optFlag, help: "arg.collecter.ombre"},                                               //nolint:misspell // internal dest name
+			{flag: "--dry-run", dest: "a_sec", kind: optFlag, help: "arg.simuler"},                                                      //nolint:misspell // internal dest name
+			{flag: "--force", dest: "force", kind: optFlag, help: "arg.collect.force"},                                                  //nolint:misspell // internal dest name
+			{flag: "--no-conversation", dest: "sans_conversation", kind: optFlag, help: "arg.sans-conversation"},                        //nolint:misspell // internal dest name
+			{flag: "--space", dest: "espace", kind: optText, help: "arg.espace"},                                                        //nolint:misspell // internal dest name
+			{flag: "--category", dest: "categorie", kind: optChoice, choices: []string{"perso", "pro", "autre"}, help: "arg.categorie"}, //nolint:misspell // internal dest name and stored category values, shared with Python
+			{flag: "--account", dest: "compte", kind: optText, help: "arg.compte"},                                                      //nolint:misspell // internal dest name
+			{flag: "--tool", dest: "outil", kind: optText, help: "arg.outil"},                                                           //nolint:misspell // internal dest name
+			{flag: "--connector", dest: "connecteur", kind: optText, help: "arg.connecteur"},                                            //nolint:misspell // internal dest name
+			{flag: "--quiet", dest: "silencieux", kind: optFlag, help: "arg.collecter.silencieux"},                                      //nolint:misspell // internal dest name
 		}},
 		native: collectVerb,
 	}

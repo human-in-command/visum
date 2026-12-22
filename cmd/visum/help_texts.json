@@ -119,7 +119,6 @@
     "key": "cmd.agenda bloc proposer-retrait"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -187,8 +186,7 @@
       "key": "arg.toutes"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "agenda confirm": {
    "description": {
@@ -363,8 +361,7 @@
      },
      "metavar": "DAYS"
     }
-   ],
-   "positionals": []
+   ]
   },
   "agenda create": {
    "description": {
@@ -523,8 +520,7 @@
       "key": "arg.simuler"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "agenda decision": {
    "description": {
@@ -620,8 +616,7 @@
      },
      "metavar": "LIMIT"
     }
-   ],
-   "positionals": []
+   ]
   },
   "agenda delete": {
    "description": {
@@ -777,8 +772,7 @@
       "key": "arg.lire-source"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "agenda meeting": {
    "description": {
@@ -946,8 +940,7 @@
       "key": "arg.simuler"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "agenda modify": {
    "description": {
@@ -1076,9 +1069,7 @@
    "description": {
     "key": "cmd.agenda en-attente"
    },
-   "kind": "leaf",
-   "options": [],
-   "positionals": []
+   "kind": "leaf"
   },
   "agenda reply": {
    "description": {
@@ -1188,15 +1179,13 @@
      },
      "metavar": "LIMIT"
     }
-   ],
-   "positionals": []
+   ]
   },
   "approval verify": {
    "description": {
     "key": "cmd.parole verifier"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -1233,7 +1222,6 @@
     "key": "cmd.piece lister"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -1249,7 +1237,6 @@
     "key": "cmd.piece lire"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -1293,16 +1280,13 @@
      "metavar": "APPROVAL",
      "required": true
     }
-   ],
-   "positionals": []
+   ]
   },
   "auto state": {
    "description": {
     "key": "cmd.auto etat"
    },
-   "kind": "leaf",
-   "options": [],
-   "positionals": []
+   "kind": "leaf"
   },
   "auto suspend": {
    "description": {
@@ -1319,8 +1303,7 @@
      },
      "metavar": "APPROVAL"
     }
-   ],
-   "positionals": []
+   ]
   },
   "backup": {
    "description": {
@@ -1346,8 +1329,7 @@
      },
      "metavar": "KEEP"
     }
-   ],
-   "positionals": []
+   ]
   },
   "brief": {
    "description": {
@@ -1436,16 +1418,13 @@
      },
      "metavar": "{message_received,writing,owner_card,closing,meeting,resuming,delegating,owner_word}"
     }
-   ],
-   "positionals": []
+   ]
   },
   "candidates": {
    "description": {
     "key": "cmd.candidats"
    },
-   "kind": "leaf",
-   "options": [],
-   "positionals": []
+   "kind": "leaf"
   },
   "case": {
    "description": {
@@ -1554,8 +1533,7 @@
      },
      "metavar": "LIMIT"
     }
-   ],
-   "positionals": []
+   ]
   },
   "case open": {
    "description": {
@@ -1632,7 +1610,6 @@
     "key": "cmd.dossier voir"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -1769,8 +1746,7 @@
       "key": "arg.simuler"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "channel list": {
    "description": {
@@ -1805,8 +1781,7 @@
      },
      "metavar": "LIMIT"
     }
-   ],
-   "positionals": []
+   ]
   },
   "channel make-reactive": {
    "description": {
@@ -1846,9 +1821,7 @@
    "description": {
     "key": "cmd.canal reactifs"
    },
-   "kind": "leaf",
-   "options": [],
-   "positionals": []
+   "kind": "leaf"
   },
   "channel set": {
    "description": {
@@ -1894,8 +1867,7 @@
      },
      "metavar": "SYSTEM"
     }
-   ],
-   "positionals": []
+   ]
   },
   "checkpoint": {
    "description": {
@@ -1926,16 +1898,13 @@
      },
      "metavar": "HH:MM|current"
     }
-   ],
-   "positionals": []
+   ]
   },
   "checkpoint list": {
    "description": {
     "key": "cmd.point lister"
    },
-   "kind": "leaf",
-   "options": [],
-   "positionals": []
+   "kind": "leaf"
   },
   "client-key": {
    "description": {
@@ -1991,29 +1960,26 @@
      },
      "metavar": "ACCOUNT"
     }
-   ],
-   "positionals": []
+   ]
   },
   "client-key list": {
    "description": {
     "key": "cmd.cle-client lister"
    },
-   "kind": "leaf",
-   "options": [],
-   "positionals": []
+   "kind": "leaf"
   },
   "client-key revoke": {
    "description": {
     "key": "cmd.cle-client revoquer"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
-     "name": "id",
      "help": {
       "key": "arg.id-cle-client"
-     }
+     },
+     "name": "id",
+     "required": true
     }
    ]
   },
@@ -2052,10 +2018,11 @@
    ],
    "positionals": [
     {
-     "name": "id",
      "help": {
       "key": "arg.id-cle-client"
-     }
+     },
+     "name": "id",
+     "required": true
     }
    ]
   },
@@ -2159,8 +2126,7 @@
       "key": "arg.collecter.silencieux"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "collection": {
    "description": {
@@ -2170,6 +2136,9 @@
    "verbs": {
     "backfill-accounts": {
      "key": "cmd.collecte comptes-reprendre"
+    },
+    "fill-gaps": {
+     "key": "cmd.collecte remplir-trous"
     },
     "history": {
      "key": "cmd.collecte historique"
@@ -2204,8 +2173,7 @@
       "key": "arg.collecte comptes-reprendre.appliquer"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "collection fill-gaps": {
    "description": {
@@ -2395,8 +2363,7 @@
      },
      "metavar": "CONNECTOR"
     }
-   ],
-   "positionals": []
+   ]
   },
   "collection seed": {
    "description": {
@@ -2457,8 +2424,7 @@
      },
      "metavar": "CONNECTOR"
     }
-   ],
-   "positionals": []
+   ]
   },
   "collection state": {
    "description": {
@@ -2475,8 +2441,7 @@
      },
      "metavar": "PASSES"
     }
-   ],
-   "positionals": []
+   ]
   },
   "connection": {
    "description": {
@@ -2553,8 +2518,7 @@
      },
      "metavar": "CONNECTOR"
     }
-   ],
-   "positionals": []
+   ]
   },
   "context": {
    "description": {
@@ -2578,7 +2542,6 @@
     "key": "cmd.contexte dossier"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -2594,7 +2557,6 @@
     "key": "cmd.contexte message"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -2610,7 +2572,6 @@
     "key": "cmd.contexte personne"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -2675,9 +2636,7 @@
    "description": {
     "key": "cmd.envoi incertains"
    },
-   "kind": "leaf",
-   "options": [],
-   "positionals": []
+   "kind": "leaf"
   },
   "demo": {
    "description": {
@@ -2702,8 +2661,7 @@
       "key": "arg.demo.force"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "exchanges": {
    "description": {
@@ -2784,8 +2742,7 @@
      },
      "metavar": "TOOL"
     }
-   ],
-   "positionals": []
+   ]
   },
   "follow": {
    "description": {
@@ -2824,8 +2781,7 @@
       "key": "arg.toutes"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "follow priority": {
    "description": {
@@ -3003,8 +2959,7 @@
      "metavar": "APPROVAL",
      "required": true
     }
-   ],
-   "positionals": []
+   ]
   },
   "follow test": {
    "description": {
@@ -3040,8 +2995,7 @@
      },
      "metavar": "SINCE"
     }
-   ],
-   "positionals": []
+   ]
   },
   "group": {
    "description": {
@@ -3093,9 +3047,7 @@
    "description": {
     "key": "cmd.groupe lister"
    },
-   "kind": "leaf",
-   "options": [],
-   "positionals": []
+   "kind": "leaf"
   },
   "group member": {
    "description": {
@@ -3146,7 +3098,6 @@
     "key": "cmd.groupe voir"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -3171,15 +3122,13 @@
       "key": "arg.notify"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "help": {
    "description": {
     "key": "cmd.help"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -3261,8 +3210,7 @@
       "key": "arg.apprentissage marquer-fait.sans-cooldown"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "learning postpone": {
    "description": {
@@ -3304,7 +3252,6 @@
     "key": "cmd.apprentissage reinitialiser"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -3356,8 +3303,7 @@
       "key": "arg.toutes"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "link": {
    "description": {
@@ -3375,7 +3321,6 @@
     "key": "cmd.lien chercher"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -3547,8 +3492,7 @@
      },
      "metavar": "LIMIT"
     }
-   ],
-   "positionals": []
+   ]
   },
   "mail": {
    "description": {
@@ -3753,8 +3697,7 @@
      },
      "metavar": "CONNECTOR"
     }
-   ],
-   "positionals": []
+   ]
   },
   "mail dedupe": {
    "description": {
@@ -3770,8 +3713,7 @@
       "key": "arg.appliquer"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "mail forward": {
    "description": {
@@ -3912,8 +3854,7 @@
       "key": "arg.sans-pont"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "mail refetch-bodies": {
    "description": {
@@ -3947,8 +3888,7 @@
       "key": "arg.mail relire-corps.appliquer"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "mail reply": {
    "description": {
@@ -4089,8 +4029,7 @@
       "key": "arg.sans-pont"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "mail search": {
    "description": {
@@ -4179,8 +4118,7 @@
      "metavar": "MESSAGE",
      "required": true
     }
-   ],
-   "positionals": []
+   ]
   },
   "mandate": {
    "description": {
@@ -4264,8 +4202,7 @@
       "key": "arg.toutes"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "mandate refuse": {
    "description": {
@@ -4543,16 +4480,13 @@
      },
      "metavar": "TICKET"
     }
-   ],
-   "positionals": []
+   ]
   },
   "mandate suggestions": {
    "description": {
     "key": "cmd.mandat suggestions"
    },
-   "kind": "leaf",
-   "options": [],
-   "positionals": []
+   "kind": "leaf"
   },
   "mandate topics": {
    "description": {
@@ -4595,9 +4529,7 @@
    "description": {
     "key": "cmd.mcp"
    },
-   "kind": "leaf",
-   "options": [],
-   "positionals": []
+   "kind": "leaf"
   },
   "message": {
    "description": {
@@ -4608,6 +4540,9 @@
     "backfill-bursts": {
      "key": "cmd.message rafale-reprendre"
     },
+    "claim": {
+     "key": "cmd.message reserver"
+    },
     "confirm": {
      "key": "cmd.message confirmer"
     },
@@ -4617,11 +4552,11 @@
     "qualify": {
      "key": "cmd.message qualifier"
     },
-    "refetch-source-class": {
-     "key": "cmd.message relire-classe-source"
-    },
     "refetch-mail-fields": {
      "key": "cmd.message relire-champs-mail"
+    },
+    "refetch-source-class": {
+     "key": "cmd.message relire-classe-source"
     },
     "search": {
      "key": "cmd.message chercher"
@@ -4636,6 +4571,91 @@
      "key": "cmd.message voir"
     }
    }
+  },
+  "message backfill-bursts": {
+   "description": {
+    "key": "cmd.message rafale-reprendre"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.simuler"
+     }
+    },
+    {
+     "flags": [
+      "--apply"
+     ],
+     "help": {
+      "key": "arg.message rafale-reprendre.appliquer"
+     }
+    }
+   ]
+  },
+  "message claim": {
+   "description": {
+    "key": "cmd.message reserver"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--minutes"
+     ],
+     "help": {
+      "key": "arg.message reserver.minutes"
+     },
+     "metavar": "MINUTES"
+    },
+    {
+     "flags": [
+      "--release"
+     ],
+     "help": {
+      "key": "arg.message reserver.release"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.message reserver.id"
+     },
+     "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "message confirm": {
+   "description": {
+    "key": "cmd.message confirmer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--outcome"
+     ],
+     "help": {
+      "key": "arg.message confirmer.issue"
+     },
+     "metavar": "{settled,to_reply}",
+     "required": true
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.message confirmer.discussion"
+     },
+     "name": "discussion",
+     "required": true
+    }
+   ]
   },
   "message mark": {
    "description": {
@@ -4667,58 +4687,6 @@
       "key": "arg.message mark.id"
      },
      "name": "id",
-     "required": true
-    }
-   ]
-  },
-  "message backfill-bursts": {
-   "description": {
-    "key": "cmd.message rafale-reprendre"
-   },
-   "kind": "leaf",
-   "options": [
-    {
-     "flags": [
-      "--dry-run"
-     ],
-     "help": {
-      "key": "arg.simuler"
-     }
-    },
-    {
-     "flags": [
-      "--apply"
-     ],
-     "help": {
-      "key": "arg.message rafale-reprendre.appliquer"
-     }
-    }
-   ],
-   "positionals": []
-  },
-  "message confirm": {
-   "description": {
-    "key": "cmd.message confirmer"
-   },
-   "kind": "leaf",
-   "options": [
-    {
-     "flags": [
-      "--outcome"
-     ],
-     "help": {
-      "key": "arg.message confirmer.issue"
-     },
-     "metavar": "{settled,to_reply}",
-     "required": true
-    }
-   ],
-   "positionals": [
-    {
-     "help": {
-      "key": "arg.message confirmer.discussion"
-     },
-     "name": "discussion",
      "required": true
     }
    ]
@@ -4828,50 +4796,6 @@
     }
    ]
   },
-  "message refetch-source-class": {
-   "description": {
-    "key": "cmd.message relire-classe-source"
-   },
-   "kind": "leaf",
-   "options": [
-    {
-     "flags": [
-      "--account"
-     ],
-     "help": {
-      "key": "arg.compte"
-     },
-     "metavar": "ACCOUNT"
-    },
-    {
-     "flags": [
-      "--since"
-     ],
-     "help": {
-      "key": "arg.message relire-classe-source.depuis"
-     },
-     "metavar": "SINCE"
-    },
-    {
-     "flags": [
-      "--limit"
-     ],
-     "help": {
-      "key": "arg.message relire-classe-source.limite"
-     },
-     "metavar": "LIMIT"
-    },
-    {
-     "flags": [
-      "--apply"
-     ],
-     "help": {
-      "key": "arg.message relire-classe-source.appliquer"
-     }
-    }
-   ],
-   "positionals": []
-  },
   "message refetch-mail-fields": {
    "description": {
     "key": "cmd.message relire-champs-mail"
@@ -4922,8 +4846,50 @@
       "key": "arg.message relire-champs-mail.appliquer"
      }
     }
-   ],
-   "positionals": []
+   ]
+  },
+  "message refetch-source-class": {
+   "description": {
+    "key": "cmd.message relire-classe-source"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--since"
+     ],
+     "help": {
+      "key": "arg.message relire-classe-source.depuis"
+     },
+     "metavar": "SINCE"
+    },
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.message relire-classe-source.limite"
+     },
+     "metavar": "LIMIT"
+    },
+    {
+     "flags": [
+      "--apply"
+     ],
+     "help": {
+      "key": "arg.message relire-classe-source.appliquer"
+     }
+    }
+   ]
   },
   "message search": {
    "description": {
@@ -5001,8 +4967,7 @@
       "key": "arg.simuler"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "message show": {
    "description": {
@@ -5055,9 +5020,7 @@
    "description": {
     "key": "cmd.mode matrice"
    },
-   "kind": "leaf",
-   "options": [],
-   "positionals": []
+   "kind": "leaf"
   },
   "mode show": {
    "description": {
@@ -5101,8 +5064,7 @@
      },
      "metavar": "TOPIC"
     }
-   ],
-   "positionals": []
+   ]
   },
   "note": {
    "description": {
@@ -5204,8 +5166,7 @@
      },
      "metavar": "LIMIT"
     }
-   ],
-   "positionals": []
+   ]
   },
   "note remove": {
    "description": {
@@ -5398,7 +5359,6 @@
     "key": "cmd.personne distinguer"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -5431,8 +5391,7 @@
      },
      "metavar": "LIMIT"
     }
-   ],
-   "positionals": []
+   ]
   },
   "person fact": {
    "description": {
@@ -5555,7 +5514,6 @@
     "key": "cmd.personne identite-confirmer"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -5572,7 +5530,6 @@
     "key": "cmd.personne identite-retirer"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -5643,8 +5600,7 @@
       "key": "arg.personne inventaire.resume"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "person merge": {
    "description": {
@@ -5822,7 +5778,6 @@
     "key": "cmd.personne voir"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -6010,9 +5965,7 @@
    "description": {
     "key": "cmd.phase voir"
    },
-   "kind": "leaf",
-   "options": [],
-   "positionals": []
+   "kind": "leaf"
   },
   "preflight": {
    "description": {
@@ -6042,7 +5995,6 @@
     "key": "cmd.preflight annuler"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -6165,8 +6117,7 @@
      },
      "metavar": "LIMIT"
     }
-   ],
-   "positionals": []
+   ]
   },
   "preflight open": {
    "description": {
@@ -6450,15 +6401,13 @@
      },
      "metavar": "{yes,no}"
     }
-   ],
-   "positionals": []
+   ]
   },
   "preflight show": {
    "description": {
     "key": "cmd.preflight voir"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -6621,15 +6570,13 @@
       "key": "arg.proposition lister.toutes"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "proposal show": {
    "description": {
     "key": "cmd.proposition voir"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -6797,8 +6744,7 @@
       "key": "arg.simuler"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "reading": {
    "description": {
@@ -6843,8 +6789,7 @@
      },
      "metavar": "APPROVAL"
     }
-   ],
-   "positionals": []
+   ]
   },
   "register": {
    "description": {
@@ -6955,10 +6900,10 @@
      "flags": [
       "--verdict"
      ],
-      "help": {
-       "key": "arg.register show.verdict"
-      },
-      "metavar": "{right,wrong_too_bold,to_observe}"
+     "help": {
+      "key": "arg.register show.verdict"
+     },
+     "metavar": "{right,wrong_too_bold,to_observe}"
     },
     {
      "flags": [
@@ -6978,8 +6923,7 @@
      },
      "metavar": "LIMIT"
     }
-   ],
-   "positionals": []
+   ]
   },
   "register summary": {
    "description": {
@@ -6995,8 +6939,7 @@
       "key": "arg.register summary.week"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "repo": {
    "description": {
@@ -7032,8 +6975,7 @@
       "key": "arg.simuler"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "repo list": {
    "description": {
@@ -7050,8 +6992,7 @@
      },
      "metavar": "{qualified,to_qualify}"
     }
-   ],
-   "positionals": []
+   ]
   },
   "repo qualify": {
    "description": {
@@ -7192,7 +7133,6 @@
     "key": "cmd.depot voir"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -7228,8 +7168,7 @@
       "key": "arg.compte-rendu envois.lecture"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "route": {
    "description": {
@@ -7273,8 +7212,7 @@
      },
      "metavar": "TEXT"
     }
-   ],
-   "positionals": []
+   ]
   },
   "routing": {
    "description": {
@@ -7291,9 +7229,7 @@
    "description": {
     "key": "cmd.routage couverture"
    },
-   "kind": "leaf",
-   "options": [],
-   "positionals": []
+   "kind": "leaf"
   },
   "rule": {
    "description": {
@@ -7720,8 +7656,7 @@
      },
      "metavar": "LIMIT"
     }
-   ],
-   "positionals": []
+   ]
   },
   "rule remove": {
    "description": {
@@ -7763,7 +7698,6 @@
     "key": "cmd.rule voir"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -8025,8 +7959,7 @@
       "key": "arg.sans-pont"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "serve": {
    "description": {
@@ -8043,8 +7976,7 @@
      },
      "metavar": "PATH"
     }
-   ],
-   "positionals": []
+   ]
   },
   "setting": {
    "description": {
@@ -8067,9 +7999,7 @@
    "description": {
     "key": "cmd.reglage lister"
    },
-   "kind": "leaf",
-   "options": [],
-   "positionals": []
+   "kind": "leaf"
   },
   "setting reset": {
    "description": {
@@ -8163,17 +8093,13 @@
    "description": {
     "key": "cmd.espace lister"
    },
-   "kind": "leaf",
-   "options": [],
-   "positionals": []
+   "kind": "leaf"
   },
   "state": {
    "description": {
     "key": "cmd.etat"
    },
-   "kind": "leaf",
-   "options": [],
-   "positionals": []
+   "kind": "leaf"
   },
   "style": {
    "description": {
@@ -8231,8 +8157,7 @@
       "key": "arg.simuler"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "style list": {
    "description": {
@@ -8284,8 +8209,7 @@
      },
      "metavar": "LIMIT"
     }
-   ],
-   "positionals": []
+   ]
   },
   "style refuse": {
    "description": {
@@ -8357,23 +8281,19 @@
      },
      "metavar": "TOPIC"
     }
-   ],
-   "positionals": []
+   ]
   },
   "style seed": {
    "description": {
     "key": "cmd.style amorcer"
    },
-   "kind": "leaf",
-   "options": [],
-   "positionals": []
+   "kind": "leaf"
   },
   "style show": {
    "description": {
     "key": "cmd.style voir"
    },
    "kind": "leaf",
-   "options": [],
    "positionals": [
     {
      "help": {
@@ -8399,8 +8319,7 @@
      },
      "metavar": "LIMIT"
     }
-   ],
-   "positionals": []
+   ]
   },
   "style validate": {
    "description": {
@@ -8515,8 +8434,7 @@
      },
      "metavar": "SPACE"
     }
-   ],
-   "positionals": []
+   ]
   },
   "topic": {
    "description": {
@@ -8550,8 +8468,7 @@
      },
      "metavar": "{assistant,project_agent,owner_only,do_not_handle}"
     }
-   ],
-   "positionals": []
+   ]
   },
   "topic repo": {
    "description": {
@@ -8794,8 +8711,7 @@
      },
      "metavar": "LIMIT"
     }
-   ],
-   "positionals": []
+   ]
   },
   "wakeup pace": {
    "description": {
@@ -8818,9 +8734,7 @@
    "description": {
     "key": "cmd.reveil rythme lister"
    },
-   "kind": "leaf",
-   "options": [],
-   "positionals": []
+   "kind": "leaf"
   },
   "wakeup pace set": {
    "description": {
@@ -8893,8 +8807,7 @@
      "metavar": "REASON",
      "required": true
     }
-   ],
-   "positionals": []
+   ]
   },
   "wakeup pace stop": {
    "description": {
@@ -8959,8 +8872,7 @@
       "key": "arg.reveil essayer.a-sec"
      }
     }
-   ],
-   "positionals": []
+   ]
   },
   "watch": {
    "description": {
@@ -9079,9 +8991,16 @@
       "key": "arg.connecteur"
      },
      "metavar": "CONNECTOR"
+    },
+    {
+     "flags": [
+      "--quiet"
+     ],
+     "help": {
+      "key": "arg.collecter.silencieux"
+     }
     }
-   ],
-   "positionals": []
+   ]
   },
   "welcome": {
    "description": {
@@ -9097,8 +9016,7 @@
       "key": "arg.court"
      }
     }
-   ],
-   "positionals": []
+   ]
   }
  },
  "version": 2

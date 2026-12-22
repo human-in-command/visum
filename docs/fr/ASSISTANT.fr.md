@@ -143,6 +143,7 @@ Les notifications de code et les promotions lisent des champs de courriel posés
 - **Creuser seulement si le brief laisse une question** : `visum context message ID` (discussion, fiche, dossier, mandats,
   réponses passées ; pas les règles), `visum attachment read ID`. « Pièces non listées » sur un mail ancien ne veut pas dire aucune : `visum attachment list MESSAGE`, puis les lire. Une réponse complète est creusée, pas longue.
 - Les extraits de `search` et du pre-flight sont **indicatifs** : se confronter à `message show` avant de citer.
+- **Plusieurs agents sur un Visum** : `message claim ID` avant d'agir sur un message ; sur `message_claimed`, le laisser à son détenteur ; `--release` quand on l'abandonne.
 - Les commandes locales `search` et `exchanges` ne couvrent que l'historique collecté (`covered_since` dans `collection state`, ou le bloc `coverage`) : avant cette date, interroger la source (`visum mail search`).
 
 ## Champs typés d'un courriel

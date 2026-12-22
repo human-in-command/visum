@@ -18,15 +18,14 @@ const healthStreamDepth = 10
 
 // HealthAccountRow is one active account with what its verdict is decided from.
 type HealthAccountRow struct {
-	ID         int64
-	Slug       string
-	Provider   string
-	Streams    []core.HealthStream
-	LastGoodAt string
+	ID       int64
+	Slug     string
+	Provider string
+	Streams  []core.HealthStream
 }
 
 // HealthAccountRows lists the active accounts, in creation order, with their recent passes per connector label (newest
-// first, dry-run passes left out) and the end of their last good pass of the account's own stream.
+// first, dry-run passes left out), each stream carrying the end of its own last good pass.
 func (d *DB) HealthAccountRows(ctx context.Context) ([]HealthAccountRow, error) {
 	out := []HealthAccountRow{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -43,9 +42,13 @@ func (d *DB) HealthAccountRows(ctx context.Context) ([]HealthAccountRow, error) 
 			return qerr
 		}
 		for _, row := range accounts {
-			id, provider := rowIntValue(row, "id"), rowTextValue(row, "provider")
+			id := rowIntValue(row, "id")
+			list := streams[id]
+			for i := range list {
+				list[i].LastGoodAt = good[id][list[i].Label]
+			}
 			out = append(out, HealthAccountRow{ID: id, Slug: rowTextValue(row, "slug"),
-				Provider: provider, Streams: streams[id], LastGoodAt: good[id]})
+				Provider: rowTextValue(row, "provider"), Streams: list})
 		}
 		return nil
 	})
@@ -84,18 +87,23 @@ func healthStreamsOnConn(ctx context.Context, c *sql.Conn) (map[int64][]core.Hea
 	return out, nil
 }
 
-// lastGoodPassesOnConn gives, by account id, the end of the latest finished pass of the account's own stream (not its
-// ":teams" chat stream) whose error text does not start with the failure marker.
-func lastGoodPassesOnConn(ctx context.Context, c *sql.Conn) (map[int64]string, error) {
+// lastGoodPassesOnConn gives, by account id and connector label, the end of the latest finished pass that did not fail
+// (its error text does not start with the failure marker). Every label is kept, the chat ones included: which of them
+// decides the freshness of an account is the core's rule, not the query's.
+func lastGoodPassesOnConn(ctx context.Context, c *sql.Conn) (map[int64]map[string]string, error) {
 	rows, err := rowMap(ctx, c,
-		"SELECT compte_id, MAX(fin) AS fin FROM passe WHERE mode<>'a_sec' AND compte_id IS NOT NULL AND fin IS NOT NULL "+
-			"AND connecteur NOT LIKE '%:teams' AND COALESCE(erreurs,'') NOT LIKE 'ECHEC%' GROUP BY compte_id")
+		"SELECT compte_id, connecteur, MAX(fin) AS fin FROM passe WHERE mode<>'a_sec' AND compte_id IS NOT NULL AND fin IS NOT NULL "+
+			"AND COALESCE(erreurs,'') NOT LIKE 'ECHEC%' GROUP BY compte_id, connecteur")
 	if err != nil {
 		return nil, err
 	}
-	out := map[int64]string{}
+	out := map[int64]map[string]string{}
 	for _, row := range rows {
-		out[rowIntValue(row, "compte_id")] = rowTextValue(row, "fin")
+		id := rowIntValue(row, "compte_id")
+		if out[id] == nil {
+			out[id] = map[string]string{}
+		}
+		out[id][rowTextValue(row, "connecteur")] = rowTextValue(row, "fin")
 	}
 	return out, nil
 }

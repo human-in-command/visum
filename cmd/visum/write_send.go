@@ -29,19 +29,19 @@ func sendDecl() verbDecl {
 		internal: "envoyer",
 		decl: commandDecl{
 			options: []optDecl{
-				{flag: "--proposal", dest: "proposition", kind: optInt},
-				{flag: "--message", dest: "message", kind: optInt},
-				{flag: "--person", dest: "personne", kind: optAppendText},
-				{flag: "--account", dest: "compte", kind: optText},
-				{flag: "--text", dest: "texte", kind: optText},
-				{flag: "--file", dest: "fichier", kind: optText},
-				{flag: "--mark", dest: "marque", kind: optChoice, choices: sendMarks},
-				{flag: "--approval", dest: "parole", kind: optText},
-				{flag: "--subject", dest: "objet", kind: optText},
-				{flag: "--inline", dest: "inline", kind: optAppendText},
-				{flag: "--preflight", dest: "preflight", kind: optText},
-				{flag: "--dry-run", dest: "simuler", kind: optFlag},
-				{flag: "--no-bridge", dest: "sans_pont", kind: optFlag},
+				{flag: "--proposal", dest: "proposition", kind: optInt, help: "arg.proposition"},
+				{flag: "--message", dest: "message", kind: optInt, help: "arg.message"},
+				{flag: "--person", dest: "personne", kind: optAppendText, help: "arg.envoyer.personne"},
+				{flag: "--account", dest: "compte", kind: optText, help: "arg.compte"},
+				{flag: "--text", dest: "texte", kind: optText, help: "arg.texte"},
+				{flag: "--file", dest: "fichier", kind: optText, help: "arg.envoyer.fichier"},
+				{flag: "--mark", dest: "marque", kind: optChoice, choices: sendMarks, help: "arg.marque"},
+				{flag: "--approval", dest: "parole", kind: optText, help: "arg.envoyer.parole"},
+				{flag: "--subject", dest: "objet", kind: optText, help: "arg.envoyer.objet"},
+				{flag: "--inline", dest: "inline", kind: optAppendText, help: "arg.envoyer.inline", metavar: "NAME=PATH"},
+				{flag: "--preflight", dest: "preflight", kind: optText, help: "arg.envoyer.preflight"},
+				{flag: "--dry-run", dest: "simuler", kind: optFlag, help: "arg.simuler"},
+				{flag: "--no-bridge", dest: "sans_pont", kind: optFlag, help: "arg.sans-pont"},
 			},
 		},
 		native: sendVerb,
@@ -315,7 +315,10 @@ func (r *sendRun) openSendConnectors(ctx context.Context) error {
 	if channel == nil {
 		return errors.New("send: channel not found")
 	}
-	if !trial && slices.Contains(routedSendConnectors, channel.System) {
+	// a key with a reach sends through the account of the conversation, never through a connector no account names,
+	// whatever the connector (#794)
+	byAccount := r.native.db.Reach() != nil && channel.AccountID != nil && channel.System == activeSys
+	if !trial && (byAccount || slices.Contains(routedSendConnectors, channel.System)) {
 		choice, err := resolveChannelSource(ctx, r.native, channel.System, channel.AccountID)
 		if err != nil {
 			return err

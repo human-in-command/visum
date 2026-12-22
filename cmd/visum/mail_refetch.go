@@ -17,15 +17,15 @@ import (
 )
 
 // refetchOptions are the shared options of the two backfills, account flag first when there is one.
-func refetchOptions(account bool) []optDecl {
+func refetchOptions(keys string, account bool) []optDecl {
 	options := []optDecl{}
 	if account {
-		options = append(options, optDecl{flag: "--account", dest: "compte", kind: optText}) //nolint:misspell // internal dest name
+		options = append(options, optDecl{flag: "--account", dest: "compte", kind: optText, help: "arg.compte"}) //nolint:misspell // internal dest name
 	}
 	return append(options,
-		optDecl{flag: "--since", dest: "depuis", kind: optText},    //nolint:misspell // internal dest name
-		optDecl{flag: "--limit", dest: "limite", kind: optInt},     //nolint:misspell // internal dest name
-		optDecl{flag: "--apply", dest: "appliquer", kind: optFlag}, //nolint:misspell // internal dest name
+		optDecl{flag: "--since", dest: "depuis", kind: optText, help: keys + ".depuis"},       //nolint:misspell // internal dest name
+		optDecl{flag: "--limit", dest: "limite", kind: optInt, help: keys + ".limite"},        //nolint:misspell // internal dest name
+		optDecl{flag: "--apply", dest: "appliquer", kind: optFlag, help: keys + ".appliquer"}, //nolint:misspell // internal dest name
 	)
 }
 

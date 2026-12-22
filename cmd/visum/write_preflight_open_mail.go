@@ -189,6 +189,9 @@ func (c mailFallbackConnector) ListAttachments(context.Context, string) ([]core.
 
 func executeMailOpen(ctx context.Context, native nativeRead, v *leafValues, plan mailOpenPlan) (mailOpenOutcome, error) {
 	tr := native.rt.tr
+	if err := requireRoutedAccount(ctx, native, plan.accountCfg); err != nil {
+		return mailOpenOutcome{}, err
+	}
 	conn, err := openNamedConnector(native, plan.provider, plan.accountCfg)
 	if err != nil {
 		if caps, ok := staticPlainTextCapabilities(plan.provider); ok && isAuthConnectorFailure(err) {

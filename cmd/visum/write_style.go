@@ -23,8 +23,8 @@ import (
 func styleImportDecl() commandDecl {
 	return commandDecl{
 		options: []optDecl{
-			{flag: "--file", dest: "fichier", kind: optText, required: true}, //nolint:misspell // internal dest name
-			{flag: "--dry-run", dest: "a_sec", kind: optFlag},                //nolint:misspell // internal dest name
+			{flag: "--file", dest: "fichier", kind: optText, required: true, help: "arg.fichier"}, //nolint:misspell // internal dest name
+			{flag: "--dry-run", dest: "a_sec", kind: optFlag, help: "arg.simuler"},                //nolint:misspell // internal dest name
 		},
 	}
 }

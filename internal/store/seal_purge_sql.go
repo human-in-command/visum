@@ -137,6 +137,7 @@ func purgeSteps() []purgeStep {
 		deleteStep(func(c *core.SealPurgeCounts) *int64 { return &c.Recipients }, "message_destinataire", ofMessage),
 		deleteStep(nil, "message_mail", ofMessage),
 		deleteStep(nil, "mail_mark", ofMessage),
+		deleteStep(nil, "message_claim", ofMessage),
 		// A list only a purged mail named goes with it.
 		deleteStep(nil, "mail_list", "id IN "+purgedLists+
 			" AND id NOT IN (SELECT mail_list_id FROM message_mail WHERE mail_list_id IS NOT NULL)"),

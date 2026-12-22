@@ -142,6 +142,7 @@ type MessageShowResult struct {
 	StatusHistory        []MessageStatusLine     `json:"status_history"`
 	Reactions            []MessageReactionLine   `json:"reactions"`
 	RecentConversation   []RecentMessageLine     `json:"recent_conversation"`
+	Claim                *core.MessageClaim      `json:"-"` // the claim holding the message now, nil when free (#798)
 }
 
 // MessageShowOptions is the read of `message show`: the full stored body when Full holds (with the quoted
@@ -254,6 +255,13 @@ func (d *DB) fillMessageShow(ctx context.Context, c *sql.Conn, result *MessageSh
 		result.BodyText, result.QuotedCut = readableBody(body, subject, precedents)
 	}
 	result.NoText = strings.TrimSpace(body) == ""
+	claim, err := readClaimOnConn(ctx, c, result.ID)
+	if err != nil {
+		return err
+	}
+	if now, err := core.ParseUTC(opts.Now); err == nil && claim.Active(now) {
+		result.Claim = claim
+	}
 	result.SourceClass = textPtr(row, "source_class")
 	result.AuthorEmail = textPtr(row, "auteur_mail")
 	result.Links = MessageLinks{

@@ -34,7 +34,7 @@ func checkpointCloseLeaf() verbDecl {
 func checkpointCloseDecl() commandDecl {
 	return commandDecl{
 		options: []optDecl{
-			{flag: "--checkpoint", dest: "point", kind: optText},
+			{flag: "--checkpoint", dest: "point", kind: optText, help: "arg.checkpoint close.checkpoint", metavar: "HH:MM|current"},
 		},
 	}
 }
@@ -47,6 +47,13 @@ func checkpointListVerb(native nativeRead, _ *leafValues, internal string, wantJ
 			native.now, native.rt.loc, native.rt.tr, wantJSON, stdout, stderr)
 	}
 	scopes := table.Scopes()
+	if reach := native.db.Reach(); reach != nil {
+		spaces, err := native.db.ReachSpaceSlugs(context.Background())
+		if err != nil {
+			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		}
+		scopes = core.ScopesInReach(scopes, spaces, reach.AccountSlugs)
+	}
 	values := make([]core.Value, len(scopes))
 	for i, scope := range scopes {
 		times := make([]core.Value, len(scope.Schedule.Times))

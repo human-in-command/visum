@@ -134,6 +134,9 @@ func (c *agendaWriteCall) resolveProviderAndChannel() (int, bool) {
 		return c.fail(err), true
 	}
 	c.provider, c.accountCfg = prov, cfg
+	if err := requireRoutedAccount(ctx, c.native, cfg); err != nil {
+		return c.fail(err), true
+	}
 	if err := unusableConnector(c.native, prov, c.trial); err != nil {
 		return c.fail(err), true
 	}

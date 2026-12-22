@@ -47,7 +47,7 @@ func (d *DB) ReserveAgendaSend(ctx context.Context, in AgendaReservation) (int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		var err error
 		if in.AutoWay {
-			if err = checkAutoSendCapOnConn(ctx, c, in.Now, in.Location, in.Translator); err != nil {
+			if err = d.checkAutoSendCapReached(ctx, c, in.Now, in.Location, in.Translator); err != nil {
 				return err
 			}
 		}
@@ -106,7 +106,7 @@ func (d *DB) CompleteAgendaSend(ctx context.Context, in AgendaCompletion) (*core
 		if in.CreatedRef != "" {
 			created = in.CreatedRef
 		}
-		if _, err := c.ExecContext(ctx, "UPDATE envoi SET http=?, le=?, ref_message=? WHERE id=?",
+		if _, err := c.ExecContext(ctx, "UPDATE main.envoi SET http=?, le=?, ref_message=? WHERE id=?",
 			status, in.Now, created, in.SendID); err != nil {
 			return fmt.Errorf("complete send #%d: %w", in.SendID, err)
 		}
@@ -163,7 +163,7 @@ func (d *DB) followCalendarWriteOnConn(ctx context.Context, c *sql.Conn, in Agen
 	if in.Operation != core.CalendarDelete {
 		return nil
 	}
-	if _, err := c.ExecContext(ctx, "UPDATE agenda_lien SET retire_le=? WHERE bloc_evenement_id=? AND retire_le IS NULL",
+	if _, err := c.ExecContext(ctx, "UPDATE main.agenda_lien SET retire_le=? WHERE bloc_evenement_id=? AND retire_le IS NULL",
 		in.Now, *in.EventID); err != nil {
 		return fmt.Errorf("retire the links of the block #%d: %w", *in.EventID, err)
 	}

@@ -178,8 +178,12 @@ func (d *DB) insertTracedOnConn(ctx context.Context, c *sql.Conn, table, by stri
 	if err != nil {
 		return 0, err
 	}
+	target, err := d.reachInsertTargetOnConn(ctx, c, table, values)
+	if err != nil {
+		return 0, err
+	}
 	if _, err := c.ExecContext(ctx, fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)",
-		table, strings.Join(names, ","), placeHolders(len(names))), args...); err != nil {
+		target, strings.Join(names, ","), placeHolders(len(names))), args...); err != nil {
 		return 0, fmt.Errorf("insert into %s: %w", table, err)
 	}
 	var id int64

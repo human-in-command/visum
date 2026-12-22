@@ -345,7 +345,7 @@ func (d *DB) ingestAndAdvanceCursorsOnConn(ctx context.Context, c *sql.Conn, in 
 		return IngestResult{}, nil, err
 	}
 	allWarnings = append(allWarnings, gapWarnings...)
-	if in.Collection.Cursors != nil {
+	if in.Collection.Cursors != nil && core.CursorsMayAdvance(true, in.PassError) {
 		if _, cerr := mergeAndWritePassCursorsOnConn(ctx, c, in.System, accountIDValue(cfg.AccountID),
 			in.PassKind, in.Collection.Cursors, res.FailedChannels, res.FailedMails, res.FailedEvents, nowISO); cerr != nil {
 			return IngestResult{}, nil, cerr

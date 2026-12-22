@@ -96,12 +96,15 @@ func enforceClientKeyReach(ctx context.Context, db *store.DB, rec *store.ClientK
 	if err != nil || reach == nil {
 		return err
 	}
-	if !reachAwareLeaf(leaf) {
+	if reachWriteLeaf(leaf) {
+		db.SetReachWriting()
+	}
+	if !reachAwareLeaf(leaf) && !reachWriteLeaf(leaf) {
 		return core.OutsideReachError(fmt.Sprintf(
 			"the client key %q has a reach, and `%s` is not cut to a reach yet: only the reach-aware commands run",
 			rec.Label, leaf))
 	}
-	return db.SetReach(ctx, reach)
+	return db.SetReach(ctx, reach, reachCutsMemory(leaf))
 }
 
 // catalogueLeafOf is the leaf of an internal command name ("reveil voir" → "wakeup show"), "" when the table has none.

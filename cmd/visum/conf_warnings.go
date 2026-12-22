@@ -1,9 +1,11 @@
 // The warnings of an `assistant.ini` that holds a section or a key nothing reads: they are never a refusal and never
 // on stdout, where a script parses the answer. `welcome` and `state` carry them in the `warnings` of their answer;
-// every other command says them once on stderr, however many calls one process serves.
+// every other command says them once on stderr, however many calls one process serves. They name accounts and spaces of
+// the whole installation: a call with a key that has a reach (#799), or that the client-key gate refuses, is told none.
 package main
 
 import (
+	"errors"
 	"io"
 	"sync"
 
@@ -21,6 +23,24 @@ var confWarned sync.Map
 func confWarningsOf(conf *core.INIFile, tr *core.Translator) []string {
 	warnings := core.UnknownSettingWarnings(core.UnknownSettings(conf), platform.ConfigPath(), tr)
 	return append(warnings, core.LegacyProviderWarnings(conf, platform.ConfigPath(), tr)...)
+}
+
+// confWarningsAfterGate are the warnings a call may be told once the client-key gate answered err: none when it refused
+// the call. Pure.
+func confWarningsAfterGate(warnings []string, err error) []string {
+	var refusal *core.AppError
+	if errors.As(err, &refusal) && refusal.Exit() == core.ExitAuth {
+		return nil
+	}
+	return warnings
+}
+
+// confWarningsInReach are the warnings a call may be told under a reach: none, all of them without one. Pure.
+func confWarningsInReach(warnings []string, reach *core.Reach) []string {
+	if reach != nil {
+		return nil
+	}
+	return warnings
 }
 
 // sayConfWarnings writes the warnings of a command that does not carry them, each once per process.

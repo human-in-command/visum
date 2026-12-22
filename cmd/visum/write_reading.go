@@ -20,9 +20,9 @@ func readingSeenLeaf() verbDecl {
 		internal: "lecture vus", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
 			options: []optDecl{
-				{flag: "--conversation", dest: "discussion", kind: optAppendInt}, //nolint:misspell // internal dest name
-				{flag: "--dry-run", dest: "a_sec", kind: optFlag},                //nolint:misspell // internal dest name
-				{flag: "--approval", dest: "parole", kind: optText},              //nolint:misspell // internal dest name
+				{flag: "--conversation", dest: "discussion", kind: optAppendInt, help: "arg.lecture vus.discussion"}, //nolint:misspell // internal dest name
+				{flag: "--dry-run", dest: "a_sec", kind: optFlag, help: "arg.simuler"},                               //nolint:misspell // internal dest name
+				{flag: "--approval", dest: "parole", kind: optText, help: "arg.parole"},                              //nolint:misspell // internal dest name
 			},
 		},
 		native: readingSeenVerb,

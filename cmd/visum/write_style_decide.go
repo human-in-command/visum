@@ -20,9 +20,9 @@ func styleValidateDecl() commandDecl {
 	return commandDecl{
 		options: []optDecl{
 			approvalOption(true),
-			{flag: "--correct", dest: "corrige", kind: optAppendText, convert: convertPairs}, //nolint:misspell // internal dest name
+			{flag: "--correct", dest: "corrige", kind: optAppendText, convert: convertPairs, help: "arg.style valider.corrige"}, //nolint:misspell // internal dest name
 		},
-		positionals: []posDecl{{name: "id", required: true}},
+		positionals: []posDecl{{name: "id", required: true, help: "arg.style validate.id"}},
 	}
 }
 
@@ -30,7 +30,7 @@ func styleValidateDecl() commandDecl {
 func styleRefuseDecl() commandDecl {
 	return commandDecl{
 		options:     []optDecl{approvalOption(true)},
-		positionals: []posDecl{{name: "id", required: true}},
+		positionals: []posDecl{{name: "id", required: true, help: "arg.style refuse.id"}},
 	}
 }
 

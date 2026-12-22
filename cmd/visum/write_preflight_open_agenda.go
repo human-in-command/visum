@@ -380,6 +380,9 @@ func routeAgendaFromEvent(ctx context.Context, native nativeRead, accounts []cor
 func executeAgendaOpen(ctx context.Context, native nativeRead, plan agendaOpenPlan) (agendaOpenOutcome, error) {
 	tr := native.rt.tr
 	now := nowISO(native)
+	if err := requireRoutedAccount(ctx, native, plan.accountCfg); err != nil {
+		return agendaOpenOutcome{}, err
+	}
 	data, err := native.db.AgendaAnalysisData(ctx, plan.event, plan.invitees, plan.inviteeDetails, now, native.rt.loc, tr)
 	if err != nil {
 		return agendaOpenOutcome{}, err

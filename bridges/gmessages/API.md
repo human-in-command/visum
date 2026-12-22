@@ -157,6 +157,7 @@ Read-only session and connection status for `visum connection --state` (no Googl
 - `"connecting"`: session loaded, establishing Google Messages long-poll connection.
 - `"connected"`: logged in, long-poll active, phone responding.
 - `"phone_unreachable"`: logged in, long-poll active, phone stopped responding to pings.
+- `phone_responding` is `false` also while the last read timed out waiting for the phone (`504` `phone_timeout`); the next read that succeeds sets it back to the phone's own state. The state stays `"connected"` then, and reads keep being tried.
 - `"disconnected"`: transient long-poll disconnect; bridge is reconnecting.
 - `"revoked"`: phone unpaired, Gaia logged out, or credentials rejected; owner must re-pair.
 

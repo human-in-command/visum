@@ -41,7 +41,7 @@ func personFactLeaf() verbDecl {
 
 // personIdentitiesLeaf is `person identities`.
 func personIdentitiesLeaf() verbDecl {
-	return verbDecl{internal: "personne identites", decl: commandDecl{positionals: []posDecl{{name: "person"}}, options: []optDecl{{flag: "--by-name", dest: "par_nom", kind: optFlag}}}, native: personIdentitiesVerb}
+	return verbDecl{internal: "personne identites", decl: commandDecl{positionals: []posDecl{{name: "person", public: "personne", help: "arg.personne identites.personne"}}, options: []optDecl{{flag: "--by-name", dest: "par_nom", kind: optFlag, help: "arg.personne identites.par-nom"}}}, native: personIdentitiesVerb}
 }
 
 // personIdentityAddLeaf is `person identity-add`.
@@ -51,12 +51,12 @@ func personIdentityAddLeaf() verbDecl {
 
 // personIdentityConfirmLeaf is `person identity-confirm`.
 func personIdentityConfirmLeaf() verbDecl {
-	return verbDecl{internal: "personne identite-confirmer", decl: identityDecisionDecl(), native: identityConfirmVerb} //nolint:misspell // internal command name
+	return verbDecl{internal: "personne identite-confirmer", decl: identityDecisionDecl("arg.personne identite-confirmer.identite"), native: identityConfirmVerb} //nolint:misspell // internal command name
 }
 
 // personIdentityUnlinkLeaf is `person identity-unlink`.
 func personIdentityUnlinkLeaf() verbDecl {
-	return verbDecl{internal: "personne identite-retirer", decl: identityDecisionDecl(), native: identityUnlinkVerb} //nolint:misspell // internal command name
+	return verbDecl{internal: "personne identite-retirer", decl: identityDecisionDecl("arg.personne identite-retirer.identite"), native: identityUnlinkVerb} //nolint:misspell // internal command name
 }
 
 // personInventoryLeaf is `person inventory`.
@@ -94,8 +94,8 @@ func personSearchLeaf() verbDecl {
 	return verbDecl{
 		internal: "personne chercher", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
-			positionals: []posDecl{{name: "text", required: true}},
-			options:     []optDecl{{flag: "--limit", dest: "limite", kind: optInt}}, //nolint:misspell // internal dest name
+			positionals: []posDecl{{name: "text", required: true, help: "arg.personne chercher.texte"}},
+			options:     []optDecl{{flag: "--limit", dest: "limite", kind: optInt, help: "arg.limite"}}, //nolint:misspell // internal dest name
 		},
 		native: personSearchVerb,
 	}
@@ -105,7 +105,7 @@ func personSearchLeaf() verbDecl {
 func personShowLeaf() verbDecl {
 	return verbDecl{
 		internal: "personne voir", //nolint:misspell // internal command name, translated at the boundary
-		decl:     commandDecl{positionals: []posDecl{{name: "ref", required: true}}},
+		decl:     commandDecl{positionals: []posDecl{{name: "ref", required: true, help: "arg.personne voir.ref"}}},
 		native:   personShowVerb,
 	}
 }

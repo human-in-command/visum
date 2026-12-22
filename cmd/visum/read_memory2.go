@@ -19,12 +19,12 @@ import (
 // personInventoryDecl is the leaf reading of `person inventory`.
 func personInventoryDecl() commandDecl {
 	return commandDecl{options: []optDecl{
-		{flag: "--sort", dest: "tri", kind: optChoice, choices: core.InventorySorts},           //nolint:misspell // internal dest name
-		{flag: "--status", dest: "statut", kind: optChoice, choices: core.InventoryStatusTags}, //nolint:misspell // internal dest name
-		{flag: "--nature", dest: "nature", kind: optChoice, choices: core.PersonNatures},       //nolint:misspell // internal dest name
-		{flag: "--min-messages", dest: "min_messages", kind: optInt},                           //nolint:misspell // internal dest name
-		{flag: "--limit", dest: "limite", kind: optInt},                                        //nolint:misspell // internal dest name
-		{flag: "--brief", dest: "resume", kind: optFlag},                                       //nolint:misspell // internal dest name
+		{flag: "--sort", dest: "tri", kind: optChoice, choices: core.InventorySorts, help: "arg.person inventory.sort"},                //nolint:misspell // internal dest name
+		{flag: "--status", dest: "statut", kind: optChoice, choices: core.InventoryStatusTags, help: "arg.personne inventaire.statut"}, //nolint:misspell // internal dest name
+		{flag: "--nature", dest: "nature", kind: optChoice, choices: core.PersonNatures, help: "arg.personne inventaire.nature"},       //nolint:misspell // internal dest name
+		{flag: "--min-messages", dest: "min_messages", kind: optInt, help: "arg.personne inventaire.min-messages"},                     //nolint:misspell // internal dest name
+		{flag: "--limit", dest: "limite", kind: optInt, help: "arg.personne inventaire.limite"},                                        //nolint:misspell // internal dest name
+		{flag: "--brief", dest: "resume", kind: optFlag, help: "arg.personne inventaire.resume"},                                       //nolint:misspell // internal dest name
 	}}
 }
 
@@ -216,7 +216,7 @@ func topicListLeaf() verbDecl {
 	return verbDecl{
 		internal: "sujet lister", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--scope", dest: "perimetre", kind: optChoice, choices: topicScopeValues}, //nolint:misspell // internal dest name
+			{flag: "--scope", dest: "perimetre", kind: optChoice, choices: topicScopeValues, help: "arg.topic list.scope"}, //nolint:misspell // internal dest name
 		}},
 		native: topicListVerb,
 	}
@@ -270,9 +270,9 @@ func caseListLeaf() verbDecl {
 	return verbDecl{
 		internal: "dossier lister", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--state", dest: "etat", kind: optChoice, choices: caseStateValues}, //nolint:misspell // internal dest name
-			{flag: "--all", dest: "tous", kind: optFlag},                               //nolint:misspell // internal dest name
-			{flag: "--limit", dest: "limite", kind: optInt},                            //nolint:misspell // internal dest name
+			{flag: "--state", dest: "etat", kind: optChoice, choices: caseStateValues, help: "arg.etat"}, //nolint:misspell // internal dest name
+			{flag: "--all", dest: "tous", kind: optFlag, help: "arg.toutes"},                             //nolint:misspell // internal dest name
+			{flag: "--limit", dest: "limite", kind: optInt, help: "arg.limite"},                          //nolint:misspell // internal dest name
 		}},
 		native: caseListVerb,
 	}
@@ -287,7 +287,7 @@ func caseOpenLeaf() verbDecl {
 func caseShowLeaf() verbDecl {
 	return verbDecl{
 		internal: "dossier voir", //nolint:misspell // internal command name, translated at the boundary
-		decl:     commandDecl{positionals: []posDecl{{name: "id", required: true}}},
+		decl:     commandDecl{positionals: []posDecl{{name: "id", required: true, help: "arg.case show.id"}}},
 		native:   caseShowVerb,
 	}
 }
@@ -459,7 +459,7 @@ func groupMemberLeaf() verbDecl {
 func groupShowLeaf() verbDecl {
 	return verbDecl{
 		internal: "groupe voir", //nolint:misspell // internal command name, translated at the boundary
-		decl:     commandDecl{positionals: []posDecl{{name: "ref", required: true}}},
+		decl:     commandDecl{positionals: []posDecl{{name: "ref", required: true, help: "arg.groupe voir.ref"}}},
 		native:   groupShowVerb,
 	}
 }

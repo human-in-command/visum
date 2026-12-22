@@ -366,13 +366,13 @@ func intPtrValue(value *int) core.Value {
 // toHandleCommandDecl declares the options `runToHandle` reads through parseLeaf.
 func toHandleCommandDecl() commandDecl {
 	return commandDecl{options: []optDecl{
-		{flag: "--checkpoint", dest: "checkpoint", kind: optText},
-		{flag: "--limit", dest: "limit", kind: optInt},
-		{flag: "--all", dest: "all", kind: optFlag},
-		{flag: "--why", dest: "why", kind: optVariadic},
-		{flag: "--messages", dest: "messages", kind: optFlag},
-		{flag: "--awaiting-reply", dest: "awaiting", kind: optFlag},
-		{flag: "--since", dest: "since", kind: optText},
-		{flag: "--space", dest: "space", kind: optText},
+		{flag: "--checkpoint", dest: "checkpoint", kind: optText, help: "arg.a-traiter.point", metavar: "HH:MM|current", optionalValue: true},
+		{flag: "--limit", dest: "limit", kind: optInt, help: "arg.limite"},
+		{flag: "--all", dest: "all", kind: optFlag, help: "arg.toutes"},
+		{flag: "--why", dest: "why", kind: optVariadic, help: "arg.a-traiter.pourquoi", metavar: "ID"},
+		{flag: "--messages", dest: "messages", kind: optFlag, help: "arg.a-traiter.messages"},
+		{flag: "--awaiting-reply", dest: "awaiting", kind: optFlag, help: "arg.a-traiter.attente-reponse"}, //nolint:misspell // locale key
+		{flag: "--since", dest: "since", kind: optText, help: "arg.a-traiter.depuis"},
+		{flag: "--space", dest: "space", kind: optText, help: "arg.a-traiter.espace"},
 	}}
 }

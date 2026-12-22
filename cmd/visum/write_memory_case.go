@@ -23,14 +23,14 @@ import (
 // `case open <title> [--topic ...] [--deadline ...] [--person ...] [--from-message ...] [--state ...] [--never-retry]`.
 func caseOpenDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "title", required: true}},
+		positionals: []posDecl{{name: "title", required: true, help: "arg.case open.title"}},
 		options: []optDecl{
-			{flag: "--topic", dest: "sujet", kind: optText},                                  //nolint:misspell // internal dest name
-			{flag: "--deadline", dest: "echeance", kind: optText},                            //nolint:misspell // internal dest name
-			{flag: "--person", dest: "personne", kind: optAppendText},                        //nolint:misspell // internal dest name
-			{flag: "--from-message", dest: "depuis_message", kind: optText},                  //nolint:misspell // internal dest name
-			{flag: "--state", dest: "etat", kind: optChoice, choices: core.ActiveCaseStates}, //nolint:misspell // internal dest name
-			{flag: "--never-retry", dest: "ne_jamais_relancer", kind: optFlag},               //nolint:misspell // internal dest name
+			{flag: "--topic", dest: "sujet", kind: optText, help: "arg.dossier ouvrir.sujet"},                                 //nolint:misspell // internal dest name
+			{flag: "--deadline", dest: "echeance", kind: optText, help: "arg.dossier ouvrir.echeance"},                        //nolint:misspell // internal dest name
+			{flag: "--person", dest: "personne", kind: optAppendText, help: "arg.dossier ouvrir.personne"},                    //nolint:misspell // internal dest name
+			{flag: "--from-message", dest: "depuis_message", kind: optText, help: "arg.dossier ouvrir.depuis-message"},        //nolint:misspell // internal dest name
+			{flag: "--state", dest: "etat", kind: optChoice, choices: core.ActiveCaseStates, help: "arg.dossier ouvrir.etat"}, //nolint:misspell // internal dest name
+			{flag: "--never-retry", dest: "ne_jamais_relancer", kind: optFlag, help: "arg.case open.never-retry"},             //nolint:misspell // internal dest name
 		},
 	}
 }
@@ -39,12 +39,12 @@ func caseOpenDecl() commandDecl {
 // `case state <id> --state <state> [--reason ...] [--deadline ...] [--dry-run] [--approval ...]`.
 func caseStateDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "id", required: true}},
+		positionals: []posDecl{{name: "id", required: true, help: "arg.case state.id"}},
 		options: []optDecl{
-			{flag: "--state", dest: "etat", kind: optChoice, choices: caseStateValues, required: true}, //nolint:misspell // internal dest name
-			{flag: "--reason", dest: "raison", kind: optText},                                          //nolint:misspell // internal dest name
-			{flag: "--deadline", dest: "echeance", kind: optText},                                      //nolint:misspell // internal dest name
-			{flag: "--dry-run", dest: "a_sec", kind: optFlag},                                          //nolint:misspell // internal dest name
+			{flag: "--state", dest: "etat", kind: optChoice, choices: caseStateValues, required: true, help: "arg.etat"}, //nolint:misspell // internal dest name
+			{flag: "--reason", dest: "raison", kind: optText, help: "arg.raison"},                                        //nolint:misspell // internal dest name
+			{flag: "--deadline", dest: "echeance", kind: optText, help: "arg.dossier etat.echeance"},                     //nolint:misspell // internal dest name
+			{flag: "--dry-run", dest: "a_sec", kind: optFlag, help: "arg.simuler"},                                       //nolint:misspell // internal dest name
 			approvalOption(false),
 		},
 	}
@@ -54,11 +54,11 @@ func caseStateDecl() commandDecl {
 func caseLinkDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{
-			{name: "id", required: true}, {name: "system", required: true}, {name: "value", required: true},
+			{name: "id", required: true, help: "arg.case link.id"}, {name: "system", required: true, help: "arg.dossier lier.systeme"}, {name: "value", required: true, help: "arg.case link.value"},
 		},
 		options: []optDecl{
-			{flag: "--type", dest: "type", kind: optText},       //nolint:misspell // internal dest name
-			{flag: "--caption", dest: "libelle", kind: optText}, //nolint:misspell // internal dest name
+			{flag: "--type", dest: "type", kind: optText, help: "arg.case link.type"},          //nolint:misspell // internal dest name
+			{flag: "--caption", dest: "libelle", kind: optText, help: "arg.case link.caption"}, //nolint:misspell // internal dest name
 		},
 	}
 }
@@ -66,7 +66,7 @@ func caseLinkDecl() commandDecl {
 // caseUnlinkDecl is the native `case unlink <id> --approval <reference>`.
 func caseUnlinkDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "id", required: true, isInt: true}},
+		positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.dossier delier.id"}},
 		options:     []optDecl{approvalOption(true)},
 	}
 }

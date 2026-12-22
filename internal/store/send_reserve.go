@@ -65,13 +65,13 @@ func (d *DB) ReserveSend(ctx context.Context, in SendReservation) (SendReserved,
 			out.ProposalCreated = true
 		} else {
 			out.ProposalID = *in.ProposalID
-			err = refuseReservedProposal(ctx, c, out.ProposalID, in.Translator)
+			err = d.refuseReservedProposal(ctx, c, out.ProposalID, in.Translator)
 		}
 		if err != nil {
 			return err
 		}
 		if in.CapCheck {
-			if err = checkAutoSendCapOnConn(ctx, c, in.Now, in.Location, in.Translator); err != nil {
+			if err = d.checkAutoSendCapReached(ctx, c, in.Now, in.Location, in.Translator); err != nil {
 				return err
 			}
 		}
@@ -94,7 +94,7 @@ func (d *DB) ReserveSend(ctx context.Context, in SendReservation) (SendReserved,
 // `assistant/services_chat.py` does.
 func (d *DB) createSendProposal(ctx context.Context, c *sql.Conn, in SendReservation) (int64, error) {
 	if in.MessageID != nil {
-		if err := refuseAnsweredMessage(ctx, c, *in.MessageID, in.Translator); err != nil {
+		if err := d.refuseAnsweredMessage(ctx, c, *in.MessageID, in.Translator); err != nil {
 			return 0, err
 		}
 	}
@@ -106,16 +106,19 @@ func (d *DB) createSendProposal(ctx context.Context, c *sql.Conn, in SendReserva
 }
 
 // refuseAnsweredMessage refuses a message that already has a real send, or that is already marked sent.
-func refuseAnsweredMessage(ctx context.Context, c *sql.Conn, messageID int64, tr *core.Translator) error {
-	existing, err := oneRow(ctx, c, "SELECT * FROM envoi WHERE message_id=? AND simule=0 AND type='message' "+
-		"ORDER BY id DESC LIMIT 1", messageID)
+func (d *DB) refuseAnsweredMessage(ctx context.Context, c *sql.Conn, messageID int64, tr *core.Translator) error {
+	existing, err := oneRow(ctx, c, guardAnsweredSendSQL, messageID)
 	if err != nil {
 		return err
 	}
 	if existing != nil {
-		return core.ReservationRefusal(reservedSend(existing), tr)
+		named, err := d.reservedSendOnConn(ctx, c, existing)
+		if err != nil {
+			return err
+		}
+		return core.ReservationRefusal(named, tr)
 	}
-	current, err := oneRow(ctx, c, "SELECT statut FROM message WHERE id=?", messageID)
+	current, err := oneRow(ctx, c, guardAnsweredStatusSQL, messageID)
 	if err != nil {
 		return err
 	}
@@ -126,13 +129,16 @@ func refuseAnsweredMessage(ctx context.Context, c *sql.Conn, messageID int64, tr
 }
 
 // refuseReservedProposal refuses a proposal that already has a real send, delivered or not.
-func refuseReservedProposal(ctx context.Context, c *sql.Conn, proposalID int64, tr *core.Translator) error {
-	existing, err := oneRow(ctx, c, "SELECT * FROM envoi WHERE proposition_id=? AND simule=0 ORDER BY id DESC LIMIT 1",
-		proposalID)
+func (d *DB) refuseReservedProposal(ctx context.Context, c *sql.Conn, proposalID int64, tr *core.Translator) error {
+	existing, err := oneRow(ctx, c, guardReservedProposalSQL, proposalID)
 	if err != nil || existing == nil {
 		return err
 	}
-	return core.ReservationRefusal(reservedSend(existing), tr)
+	named, err := d.reservedSendOnConn(ctx, c, existing)
+	if err != nil {
+		return err
+	}
+	return core.ReservationRefusal(named, tr)
 }
 
 // reservedSend is a stored send as the refusal names it.
@@ -171,7 +177,7 @@ func isConstraintFailure(err error) bool {
 // and valid at now. Anything else refuses, and the reservation goes with it.
 func consumePreflight(ctx context.Context, c *sql.Conn, preflightID int64, textSeal, now string, sendID int64,
 	tr *core.Translator) error {
-	res, err := c.ExecContext(ctx, "UPDATE preflight SET etat='consomme', consomme_le=?, envoi_id=? WHERE id=? "+
+	res, err := c.ExecContext(ctx, "UPDATE main.preflight SET etat='consomme', consomme_le=?, envoi_id=? WHERE id=? "+
 		"AND etat='confirme' AND envoi_id IS NULL AND texte_sha256=? AND expire_le>?",
 		now, sendID, preflightID, textSeal, now)
 	if err != nil {
@@ -192,17 +198,17 @@ func consumePreflight(ctx context.Context, c *sql.Conn, preflightID int64, textS
 func (d *DB) ReleaseSend(ctx context.Context, sendID int64, createdProposal *int64) error {
 	ctx = context.WithoutCancel(ctx)
 	return d.tx(ctx, func(c *sql.Conn) error {
-		if _, err := c.ExecContext(ctx, "UPDATE preflight SET etat='confirme', envoi_id=NULL, consomme_le=NULL "+
+		if _, err := c.ExecContext(ctx, "UPDATE main.preflight SET etat='confirme', envoi_id=NULL, consomme_le=NULL "+
 			"WHERE envoi_id=?", sendID); err != nil {
 			return fmt.Errorf("release the pre-flight of send #%d: %w", sendID, err)
 		}
-		if _, err := c.ExecContext(ctx, "DELETE FROM envoi WHERE id=?", sendID); err != nil {
+		if _, err := c.ExecContext(ctx, "DELETE FROM main.envoi WHERE id=?", sendID); err != nil {
 			return fmt.Errorf("release send #%d: %w", sendID, err)
 		}
 		if createdProposal == nil {
 			return nil
 		}
-		if _, err := c.ExecContext(ctx, "DELETE FROM proposition WHERE id=?", *createdProposal); err != nil {
+		if _, err := c.ExecContext(ctx, "DELETE FROM main.proposition WHERE id=?", *createdProposal); err != nil {
 			return fmt.Errorf("drop the proposal #%d of send #%d: %w", *createdProposal, sendID, err)
 		}
 		return nil

@@ -29,26 +29,28 @@ type SpaceSyncResult struct {
 // keeps the stored one).
 func (d *DB) SyncSpaceAccounts(ctx context.Context, sa core.SpaceAccounts) (SpaceSyncResult, error) {
 	res := SpaceSyncResult{Spaces: map[string]int64{}, Accounts: map[string]SyncedAccount{}}
-	err := d.tx(ctx, func(c *sql.Conn) error {
-		for _, space := range sa.Spaces {
-			id, err := d.upsertSpaceOnConn(ctx, c, space)
-			if err != nil {
-				return err
+	err := d.outsideCut(ctx, func() error {
+		return d.tx(ctx, func(c *sql.Conn) error {
+			for _, space := range sa.Spaces {
+				id, err := d.upsertSpaceOnConn(ctx, c, space)
+				if err != nil {
+					return err
+				}
+				res.Spaces[space.Slug] = id
 			}
-			res.Spaces[space.Slug] = id
-		}
-		for _, account := range sa.Accounts {
-			spaceID, known := res.Spaces[account.Space]
-			if !known {
-				return fmt.Errorf("account %s names the unknown space %s", account.Slug, account.Space)
+			for _, account := range sa.Accounts {
+				spaceID, known := res.Spaces[account.Space]
+				if !known {
+					return fmt.Errorf("account %s names the unknown space %s", account.Slug, account.Space)
+				}
+				id, err := d.upsertAccountOnConn(ctx, c, account, spaceID)
+				if err != nil {
+					return err
+				}
+				res.Accounts[account.Slug] = SyncedAccount{AccountID: id, SpaceID: spaceID}
 			}
-			id, err := d.upsertAccountOnConn(ctx, c, account, spaceID)
-			if err != nil {
-				return err
-			}
-			res.Accounts[account.Slug] = SyncedAccount{AccountID: id, SpaceID: spaceID}
-		}
-		return nil
+			return nil
+		})
 	})
 	if err != nil {
 		return SpaceSyncResult{}, err

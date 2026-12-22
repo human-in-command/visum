@@ -73,7 +73,7 @@ func collectHealthReport(ctx context.Context, native nativeRead) (core.HealthRep
 	threshold := freshnessThreshold(native.conf)
 	accounts := make([]core.AccountHealth, len(rows))
 	for i, row := range rows {
-		in := core.HealthAccountInput{Account: row.Slug, Provider: row.Provider, Streams: row.Streams, LastGoodAt: row.LastGoodAt}
+		in := core.HealthAccountInput{Account: row.Slug, Provider: row.Provider, Streams: row.Streams}
 		if state, serr := native.db.ConnectionState(ctx, row.Provider, vaultOf[row.Slug],
 			native.conf.Opt("general", "default_country_code"), nil, native.now, native.rt.tr, native.rt.loc); serr == nil {
 			valid := state.Valid
@@ -155,5 +155,5 @@ func withHealthBlock(data core.Value, native nativeRead, warnings *[]string) cor
 
 // healthCommandDecl declares the option `runHealth` reads through parseLeaf.
 func healthCommandDecl() commandDecl {
-	return commandDecl{options: []optDecl{{flag: "--notify", dest: "notify", kind: optFlag}}}
+	return commandDecl{options: []optDecl{{flag: "--notify", dest: "notify", kind: optFlag, help: "arg.notify"}}}
 }

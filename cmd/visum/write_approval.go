@@ -51,10 +51,17 @@ func releaseApprovalClaims(native nativeRead) {
 		_ = native.db.ReleaseApproval(context.Background(), id)
 	}
 	native.claims.ids = nil
+	// the approvals a key with a reach spent when it cited them (#794)
+	for _, id := range native.db.ScopedClaims() {
+		_ = native.db.ReleaseApproval(context.Background(), id)
+	}
 }
 
 // runNativeVerb runs one native verb and drops the approvals it claimed when it fails.
 func runNativeVerb(native nativeRead, decl verbDecl, parsed *leafValues, wantJSON bool, stdout, stderr io.Writer) int {
+	if err := requireWriteTargets(context.Background(), native, decl.internal, parsed); err != nil {
+		return writeAppFailure(native, decl.internal, err, wantJSON, stdout, stderr)
+	}
 	code := decl.native(native, parsed, decl.internal, wantJSON, stdout, stderr)
 	if code != 0 {
 		releaseApprovalClaims(native)
@@ -118,7 +125,7 @@ func claimApproval(native nativeRead, internal string, id int64, wantJSON bool, 
 func requireLinkedApproval(native nativeRead, v *leafValues, internal string, reference *string, wantJSON bool,
 	stdout, stderr io.Writer) (store.MandateApproval, *gateOutcome) {
 	tr := native.rt.tr
-	plan, err := core.PlanApproval(native.conf.Opt("approval", "verify"), native.conf.Opt("notification", "mode"),
+	plan, err := core.PlanApproval(givenApprovalVerify(native), native.conf.Opt("notification", "mode"),
 		reference, tr)
 	if err != nil {
 		return store.MandateApproval{}, &gateOutcome{writeAppFailure(native, internal, err, wantJSON, stdout, stderr)}
@@ -165,8 +172,8 @@ func approvalVerifyDecl() verbDecl {
 	return verbDecl{
 		internal: "parole verifier", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{positionals: []posDecl{
-			{name: "thread", required: true, isInt: true},
-			{name: "msg", required: true, isInt: true},
+			{name: "thread", required: true, isInt: true, help: "arg.approval verify.thread"},
+			{name: "msg", required: true, isInt: true, help: "arg.approval verify.msg"},
 		}},
 		native: approvalVerifyVerb,
 	}

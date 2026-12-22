@@ -348,9 +348,7 @@ func summaryMode(ctx context.Context, c *sql.Conn, sc summaryContext, row Triage
 func answeredAfterRecu(ctx context.Context, c *sql.Conn, channelID int64, recu string) (bool, error) {
 	var n int64
 	err := c.QueryRowContext(ctx,
-		"SELECT 1 FROM message WHERE canal_id=? AND recu_le>? "+
-			"AND (de_titulaire=1 OR emetteur IN ('titulaire','assistant','assistant_presume')) "+
-			"UNION ALL SELECT 1 FROM envoi WHERE canal_id=? AND type='message' AND simule=0 AND le>? LIMIT 1",
+		guardAnsweredAfterSQL,
 		channelID, recu, channelID, recu).Scan(&n)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil

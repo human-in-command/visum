@@ -16,34 +16,34 @@ import (
 
 func learningIgnoreDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "key", required: true}},
+		positionals: []posDecl{{name: "key", required: true, help: "arg.apprentissage ignorer.cle"}},
 		options: []optDecl{
-			{flag: "--reason", dest: "raison", kind: optText}, //nolint:misspell // internal dest name
+			{flag: "--reason", dest: "raison", kind: optText, help: "arg.apprentissage ignorer.raison"}, //nolint:misspell // internal dest name
 		},
 	}
 }
 
 func learningPostponeDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "key", required: true}},
+		positionals: []posDecl{{name: "key", required: true, help: "arg.apprentissage reporter.cle"}},
 		options: []optDecl{
-			{flag: "--days", dest: "jours", kind: optInt},     //nolint:misspell // internal dest name
-			{flag: "--reason", dest: "raison", kind: optText}, //nolint:misspell // internal dest name
+			{flag: "--days", dest: "jours", kind: optInt, help: "arg.apprentissage reporter.jours"},      //nolint:misspell // internal dest name
+			{flag: "--reason", dest: "raison", kind: optText, help: "arg.apprentissage reporter.raison"}, //nolint:misspell // internal dest name
 		},
 	}
 }
 
 func learningResetDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "key", required: true}},
+		positionals: []posDecl{{name: "key", required: true, help: "arg.apprentissage reinitialiser.cle"}},
 	}
 }
 
 func learningMarkDoneDecl() commandDecl {
 	return commandDecl{
 		options: []optDecl{
-			{flag: "--cooldown-days", dest: "jours_cooldown", kind: optInt}, //nolint:misspell // internal dest name
-			{flag: "--no-cooldown", dest: "sans_cooldown", kind: optFlag},   //nolint:misspell // internal dest name
+			{flag: "--cooldown-days", dest: "jours_cooldown", kind: optInt, help: "arg.apprentissage marquer-fait.jours-cooldown"}, //nolint:misspell // internal dest name
+			{flag: "--no-cooldown", dest: "sans_cooldown", kind: optFlag, help: "arg.apprentissage marquer-fait.sans-cooldown"},    //nolint:misspell // internal dest name
 		},
 	}
 }

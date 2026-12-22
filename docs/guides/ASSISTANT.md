@@ -123,6 +123,7 @@ Code notifications and promotions read sender-set mail fields, so they decide on
 - **Before drafting**: `visum brief --message ID` is enough before answering: one short read, what the account holder said about these people, the rules, whether someone already replied, what you may be forgetting. Give the message a topic when it has none: the rules of a topic do not show without it.
 - **Dig only when the brief leaves a question**: `visum context message ID` (thread, contact card, case, mandates, past replies; not the rules), `visum attachment read ID` (then say what it holds, to find it again: `visum note add attachment:ID "…"`). "Attachments not listed" on an old mail does not mean none: `visum attachment list MESSAGE`, then read them. A complete reply is well-researched, not long.
 - Snippets from `search` and pre-flight are **indicative**: check `message show` before quoting.
+- **Several agents on one Visum**: `message claim ID` before acting on a message; on `message_claimed`, leave it to its holder; `--release` when you give it up.
 - Local `search` and `exchanges` only cover collected history (`covered_since` in `collection state`, or the `coverage` block): before that date, query the source (`visum mail search`).
 
 ## Typed mail fields

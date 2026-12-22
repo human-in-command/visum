@@ -26,12 +26,12 @@ func (e *ruleTargetRefusal) Error() string { return e.reason }
 
 // ruleListLeaf is `rule list`.
 func ruleListLeaf() verbDecl {
-	listOpts := append([]optDecl{{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments}},
-		ruleTargetOptions()...)
+	listOpts := append([]optDecl{{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments, help: "arg.rule lister.moment"}},
+		ruleTargetOptions("arg.rule lister")...)
 	listOpts = append(listOpts,
-		optDecl{flag: "--to-sort", dest: "a_trier", kind: optFlag}, //nolint:misspell // internal dest name
-		optDecl{flag: "--all", dest: "toutes", kind: optFlag},      //nolint:misspell // internal dest name
-		optDecl{flag: "--limit", dest: "limite", kind: optInt},     //nolint:misspell // internal dest name
+		optDecl{flag: "--to-sort", dest: "a_trier", kind: optFlag, help: "arg.rule lister.a-trier"}, //nolint:misspell // internal dest name
+		optDecl{flag: "--all", dest: "toutes", kind: optFlag, help: "arg.rule lister.toutes"},       //nolint:misspell // internal dest name
+		optDecl{flag: "--limit", dest: "limite", kind: optInt, help: "arg.rule lister.limite"},      //nolint:misspell // internal dest name
 	)
 	return verbDecl{
 		internal: "rule lister", //nolint:misspell // internal command name, translated at the boundary
@@ -44,7 +44,7 @@ func ruleListLeaf() verbDecl {
 func ruleShowLeaf() verbDecl {
 	return verbDecl{
 		internal: "rule voir", //nolint:misspell // internal command name, translated at the boundary
-		decl:     commandDecl{positionals: []posDecl{{name: "id", required: true, isInt: true}}},
+		decl:     commandDecl{positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.rule show.id"}}},
 		native:   ruleShowVerb,
 	}
 }
@@ -418,7 +418,7 @@ func followListLeaf() verbDecl {
 	return verbDecl{
 		internal: "suivi lister", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--all", dest: "toutes", kind: optFlag}, //nolint:misspell // internal dest name
+			{flag: "--all", dest: "toutes", kind: optFlag, help: "arg.toutes"}, //nolint:misspell // internal dest name
 		}},
 		native: followListVerb,
 	}

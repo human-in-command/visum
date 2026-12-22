@@ -16,7 +16,7 @@ import (
 // mailDedupeDecl is the native `mail dedupe` leaf: the single --apply flag.
 func mailDedupeDecl() commandDecl {
 	return commandDecl{options: []optDecl{
-		{flag: "--apply", dest: "appliquer", kind: optFlag}, //nolint:misspell // internal dest name
+		{flag: "--apply", dest: "appliquer", kind: optFlag, help: "arg.appliquer"}, //nolint:misspell // internal dest name
 	}}
 }
 

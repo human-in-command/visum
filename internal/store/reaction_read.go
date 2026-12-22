@@ -48,7 +48,7 @@ func reactInterlocutorIDsOnConn(ctx context.Context, c *sql.Conn, message, chann
 	}
 	ctype := rowString(channel, "type")
 	if channel != nil && (ctype == "chat_groupe" || ctype == "canal_equipe" || len(ids) == 0) {
-		rows, err := rowMap(ctx, c, "SELECT personne_id FROM canal_membre WHERE canal_id=? AND parti_le IS NULL",
+		rows, err := rowMap(ctx, c, "SELECT personne_id FROM main.canal_membre WHERE canal_id=? AND parti_le IS NULL",
 			mustInt(channel, "id"))
 		if err != nil {
 			return nil, err
@@ -161,7 +161,7 @@ func (d *DB) ReactMemberGuard(ctx context.Context, channelID int64) ([]string, e
 		if len(expected) > 0 {
 			return nil
 		}
-		mails, inErr := rowMap(ctx, c, "SELECT mail FROM canal_membre WHERE canal_id=? AND attendu=1 "+
+		mails, inErr := rowMap(ctx, c, "SELECT mail FROM main.canal_membre WHERE canal_id=? AND attendu=1 "+
 			"AND mail IS NOT NULL", channelID)
 		if inErr != nil {
 			return inErr
@@ -179,7 +179,7 @@ func (d *DB) ReactMemberGuard(ctx context.Context, channelID int64) ([]string, e
 func (d *DB) ReactKnownNoAddressMembers(ctx context.Context, channelID int64) ([]core.KnownMemberAccount, error) {
 	known := []core.KnownMemberAccount{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		rows, inErr := rowMap(ctx, c, "SELECT nom, ref_compte FROM canal_membre WHERE canal_id=? AND mail IS NULL "+
+		rows, inErr := rowMap(ctx, c, "SELECT nom, ref_compte FROM main.canal_membre WHERE canal_id=? AND mail IS NULL "+
 			"AND ref_compte IS NOT NULL ORDER BY id", channelID)
 		if inErr != nil {
 			return inErr
@@ -214,8 +214,7 @@ func (d *DB) ReactOwnerIDs(ctx context.Context) ([]int64, error) {
 func (d *DB) ReactUncertainSend(ctx context.Context, messageID int64) (*int64, error) {
 	var sendID *int64
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, inErr := oneRow(ctx, c, "SELECT id FROM envoi WHERE message_id=? AND type='reaction' AND simule=0 "+
-			"AND ref_message IS NULL AND http IS NULL ORDER BY id DESC LIMIT 1", messageID)
+		row, inErr := oneRow(ctx, c, guardUncertainReactionSQL, messageID)
 		if inErr != nil || row == nil {
 			return inErr
 		}
@@ -301,17 +300,9 @@ func derefInt(raw *int64) int64 {
 func (d *DB) ReactNotesApproval(ctx context.Context, notesID string, tr *core.Translator) (core.ApprovalEvidence, error) {
 	evidence := core.ApprovalEvidence{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		message, inErr := notesMessageOnConn(ctx, c, notesID)
+		_, check, inErr := d.notesCheckOnConn(ctx, c, notesID, d.nowISO(), tr)
 		if inErr != nil {
 			return inErr
-		}
-		msg, inErr := notesMessageForCheckOnConn(ctx, c, message)
-		if inErr != nil {
-			return inErr
-		}
-		check := core.VerifyNotesApproval(msg, tr)
-		if check.Status != core.ApprovalStatusVerified {
-			return core.NotesApprovalRefusal(check, notesID, tr)
 		}
 		evidence = core.ApprovalEvidence{Present: true, CheckStatus: check.Status, Source: core.ApprovalSourceNotes}
 		return nil
@@ -332,7 +323,7 @@ func (d *DB) ReactOwnerMessagesSince(ctx context.Context, channelID int64, since
 	}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		rows, inErr := rowMap(ctx, c, "SELECT ref_message, recu_le, corps_texte, objet, auteur_nom, auteur_mail "+
-			"FROM message WHERE canal_id=? AND de_titulaire=1 AND recu_le>=? AND "+unsealedMessageCondition("message"), channelID, bound)
+			"FROM main.message WHERE canal_id=? AND de_titulaire=1 AND recu_le>=? AND "+unsealedMessageCondition("message"), channelID, bound)
 		if inErr != nil {
 			return inErr
 		}

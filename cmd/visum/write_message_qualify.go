@@ -18,18 +18,18 @@ import (
 // messageQualifyDecl is the native `message qualify`.
 func messageQualifyDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "id", required: true}},
+		positionals: []posDecl{{name: "id", required: true, help: "arg.message qualify.id"}},
 		options: []optDecl{
-			{flag: "--status", dest: "statut", kind: optChoice, choices: core.AllMessageStatuses}, //nolint:misspell // internal dest name
-			{flag: "--topic", dest: "sujet", kind: optText},                                       //nolint:misspell // internal dest name
-			{flag: "--no-reply", dest: "sans_reponse", kind: optFlag},                             //nolint:misspell // internal dest name
-			{flag: "--case", dest: "dossier", kind: optText},                                      //nolint:misspell // internal dest name
-			{flag: "--retry", dest: "relance", kind: optText},                                     //nolint:misspell // internal dest name
-			{flag: "--todo", dest: "a_faire", kind: optText},                                      //nolint:misspell // internal dest name
-			{flag: "--ticket", dest: "ticket", kind: optText},
-			{flag: "--reason", dest: "raison", kind: optText},         //nolint:misspell // internal dest name
-			{flag: "--approval", dest: "parole", kind: optText},       //nolint:misspell // internal dest name
-			{flag: "--full-rules", dest: "full_rules", kind: optFlag}, //nolint:misspell // internal dest name
+			{flag: "--status", dest: "statut", kind: optChoice, choices: core.AllMessageStatuses, help: "arg.statut"}, //nolint:misspell // internal dest name
+			{flag: "--topic", dest: "sujet", kind: optText, help: "arg.message qualifier.sujet"},                      //nolint:misspell // internal dest name
+			{flag: "--no-reply", dest: "sans_reponse", kind: optFlag, help: "arg.message qualifier.sans-reponse"},     //nolint:misspell // internal dest name
+			{flag: "--case", dest: "dossier", kind: optText, help: "arg.message qualifier.dossier"},                   //nolint:misspell // internal dest name
+			{flag: "--retry", dest: "relance", kind: optText, help: "arg.message qualifier.relance"},                  //nolint:misspell // internal dest name
+			{flag: "--todo", dest: "a_faire", kind: optText, help: "arg.message qualifier.a-faire"},                   //nolint:misspell // internal dest name
+			{flag: "--ticket", dest: "ticket", kind: optText, help: "arg.message qualifier.ticket"},
+			{flag: "--reason", dest: "raison", kind: optText, help: "arg.raison"},                               //nolint:misspell // internal dest name
+			{flag: "--approval", dest: "parole", kind: optText, help: "arg.message qualifier.parole"},           //nolint:misspell // internal dest name
+			{flag: "--full-rules", dest: "full_rules", kind: optFlag, help: "arg.message qualifier.full-rules"}, //nolint:misspell // internal dest name
 		},
 	}
 }

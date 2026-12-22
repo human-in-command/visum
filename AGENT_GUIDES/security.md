@@ -23,6 +23,14 @@ Changes in these areas must include negative unit tests proving that invalid, un
 | Connectors and control bridge (`internal/connectors/`) | External commands execute via argument list with no shell; connector errors never include tokens; uncertain writes after send lock the reservation (`write_uncertain`, exit `4`) instead of retrying |
 | Search and pre-flight excerpts (`internal/core/search_secrets.go`) | `MaskSecrets` redacts tokens, keys, passwords, and long hex/base64 strings before truncation |
 
+## Writes Under a Client Key's Reach (#794)
+
+A key with a reach is cut by TEMP views over the conversation tables. A guard reading through them counts less than there is, so:
+
+- **The target and what is shown go through the cut.** A target the cut does not show answers as a missing one (`outside_reach`, one text for both).
+- **Every guard reads `main.`**: the automatic-send cap, the single use of an approval, the answered message, the duplicate or uncertain delivery, the member guards, mandates. Its refusal cites nothing out of reach: no number, no send id, no date. The guard queries are listed in `internal/store/reach_guards.go`, and `reach_guards_test.go` checks each one; a new guard goes into that list.
+- **A write is opened by name** (the `reachWrite` field of `cmd/visum/command_catalog.go`), once its targets are checked (`cmd/visum/write_reach_gate.go`), its sending account is decided on the resolved account (none = refused), and a new row finds its parents in the reach (`reachInsertParents`). Everything else stays refused.
+
 ## Everyday Hygiene
 
 - Never commit real names, email addresses, private domains, tenant/client IDs, tokens, databases, or logs; use synthetic fixtures everywhere.

@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"go.mau.fi/mautrix-gmessages/pkg/libgm"
@@ -49,6 +50,9 @@ type Server struct {
 	idempotency    *IdempotencyStore
 	newTmpID       func() string
 	now            func() time.Time
+	// phoneSilent is set when a read timed out waiting for the paired phone, and cleared by the next read that
+	// succeeds: the status then says the phone does not answer, while the reads themselves keep being tried.
+	phoneSilent atomic.Bool
 }
 
 // NewServer creates a Server after enforcing that a valid Bearer auth token is configured.
@@ -305,6 +309,9 @@ func (s *Server) handleHealth(rt *responseTracker) {
 func (s *Server) handleStatus(rt *responseTracker) {
 	st := s.backend.Status()
 	st.ReadOnlyMode = s.readOnly
+	if s.phoneSilent.Load() {
+		st.PhoneResponding = false
+	}
 	if st.SIMs == nil {
 		st.SIMs = []SIMInfo{}
 	}
@@ -384,6 +391,7 @@ func (s *Server) writeReadError(rt *responseTracker, err error) {
 	case errors.Is(err, libgm.ErrClientIsNil), errors.Is(err, libgm.ErrConnectionClosed):
 		rt.writeError(http.StatusServiceUnavailable, "bridge_disconnected", "Bridge is not currently connected to Google Messages.", true, 0)
 	case errors.Is(err, libgm.ErrPhoneNotResponding), errors.Is(err, context.DeadlineExceeded):
+		s.phoneSilent.Store(true)
 		rt.writeError(http.StatusGatewayTimeout, "phone_timeout", "Timed out waiting for the paired phone.", true, 0)
 	default:
 		var httpErr events.HTTPError

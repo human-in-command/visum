@@ -15,38 +15,39 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-func mailCommonOptions() []optDecl {
+// textHelp is the help key of --text, which each of the three commands words its own way.
+func mailCommonOptions(textHelp string) []optDecl {
 	return []optDecl{
-		{flag: "--to", dest: "to", kind: optAppendText},
-		{flag: "--cc", dest: "cc", kind: optAppendText},
-		{flag: "--bcc", dest: "bcc", kind: optAppendText},
-		{flag: "--text", dest: "texte", kind: optText},           //nolint:misspell // internal dest name
-		{flag: "--file", dest: "fichier", kind: optText},         //nolint:misspell // internal dest name
-		{flag: "--subject", dest: "objet", kind: optText},        //nolint:misspell // internal dest name
-		{flag: "--attach", dest: "joindre", kind: optAppendText}, //nolint:misspell // internal dest name
-		{flag: "--inline", dest: "inline", kind: optAppendText},
-		{flag: "--preflight", dest: "preflight", kind: optText},
-		{flag: "--proposal", dest: "proposition", kind: optInt}, //nolint:misspell // internal dest name
-		{flag: "--approval", dest: "parole", kind: optText},     //nolint:misspell // internal dest name
-		{flag: "--dry-run", dest: "simuler", kind: optFlag},     //nolint:misspell // internal dest name
-		{flag: "--draft", dest: "brouillon", kind: optFlag},     //nolint:misspell // internal dest name
-		{flag: "--no-bridge", dest: "sans_pont", kind: optFlag}, //nolint:misspell // internal dest name
+		{flag: "--to", dest: "to", kind: optAppendText, help: "arg.to"},
+		{flag: "--cc", dest: "cc", kind: optAppendText, help: "arg.cc"},
+		{flag: "--bcc", dest: "bcc", kind: optAppendText, help: "arg.bcc"},
+		{flag: "--text", dest: "texte", kind: optText, help: textHelp},                //nolint:misspell // internal dest name
+		{flag: "--file", dest: "fichier", kind: optText, help: "arg.fichier"},         //nolint:misspell // internal dest name
+		{flag: "--subject", dest: "objet", kind: optText, help: "arg.objet"},          //nolint:misspell // internal dest name
+		{flag: "--attach", dest: "joindre", kind: optAppendText, help: "arg.joindre"}, //nolint:misspell // internal dest name
+		{flag: "--inline", dest: "inline", kind: optAppendText, help: "arg.inline", metavar: "NAME=PATH"},
+		{flag: "--preflight", dest: "preflight", kind: optText, help: "arg.preflight"},
+		{flag: "--proposal", dest: "proposition", kind: optInt, help: "arg.proposition"}, //nolint:misspell // internal dest name
+		{flag: "--approval", dest: "parole", kind: optText, help: "arg.parole"},          //nolint:misspell // internal dest name
+		{flag: "--dry-run", dest: "simuler", kind: optFlag, help: "arg.simuler"},         //nolint:misspell // internal dest name
+		{flag: "--draft", dest: "brouillon", kind: optFlag, help: "arg.brouillon"},       //nolint:misspell // internal dest name
+		{flag: "--no-bridge", dest: "sans_pont", kind: optFlag, help: "arg.sans-pont"},   //nolint:misspell // internal dest name
 	}
 }
 
 func mailCreateDecl() commandDecl {
-	return commandDecl{options: append(mailCommonOptions(), mailFilterOptions()...)}
+	return commandDecl{options: append(mailCommonOptions("arg.mail creer.texte"), mailFilterOptions()...)}
 }
 
 func mailReplyDecl() commandDecl {
 	return commandDecl{
-		options: append([]optDecl{{flag: "--message", dest: "message", kind: optInt, required: true}}, mailCommonOptions()...),
+		options: append([]optDecl{{flag: "--message", dest: "message", kind: optInt, required: true, help: "arg.mail repondre.message"}}, mailCommonOptions("arg.mail repondre.texte")...),
 	}
 }
 
 func mailForwardDecl() commandDecl {
 	return commandDecl{
-		options: append([]optDecl{{flag: "--message", dest: "message", kind: optInt, required: true}}, mailCommonOptions()...),
+		options: append([]optDecl{{flag: "--message", dest: "message", kind: optInt, required: true, help: "arg.mail transferer.message"}}, mailCommonOptions("arg.mail transferer.texte")...),
 	}
 }
 

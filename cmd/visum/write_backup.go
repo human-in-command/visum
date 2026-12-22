@@ -21,8 +21,8 @@ func backupDecl() verbDecl {
 	return verbDecl{
 		internal: "sauvegarder", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--dir", dest: "dossier", kind: optText},
-			{flag: "--keep", dest: "garder", kind: optInt}, //nolint:misspell // internal dest name
+			{flag: "--dir", dest: "dossier", kind: optText, help: "arg.backup.dir"},
+			{flag: "--keep", dest: "garder", kind: optInt, help: "arg.sauvegarder.garder"}, //nolint:misspell // internal dest name
 		}},
 		native: backupVerb,
 	}

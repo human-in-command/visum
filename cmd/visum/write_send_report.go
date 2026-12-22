@@ -50,7 +50,7 @@ func (r *sendRun) postReport(ctx context.Context, c *sendCheck, sendID int64, re
 		report.Text = core.ReportRelayText(text)
 		return nil
 	}
-	sent, err := r.deliverReport(ctx, text, summary)
+	sent, err := r.deliverOwnerReport(ctx, text, summary)
 	var undelivered reportUndelivered
 	if errors.As(err, &undelivered) {
 		report.Error = undelivered.reason
@@ -64,6 +64,26 @@ func (r *sendRun) postReport(ctx context.Context, c *sendCheck, sendID int64, re
 	report.Sent = &sent
 	_, err = r.native.db.Link(ctx, "envoi", sendID, "bridge", "compte_rendu", sent.LinkValue(), "")
 	return err
+}
+
+// deliverOwnerReport is deliverReport. The report is the code's own notice to the owner, not a write of the key: for
+// a key with a reach it runs on the whole database, or the notes chat, out of its reach, would never get it. The send
+// has left: whatever fails here leaves it sent, and tells the key nothing of what is out of its reach (#794).
+func (r *sendRun) deliverOwnerReport(ctx context.Context, text, summary string) (core.SentReport, error) {
+	if r.native.db.Reach() == nil {
+		return r.deliverReport(ctx, text, summary)
+	}
+	var sent core.SentReport
+	warnings := len(r.warnings)
+	err := r.native.db.OwnerNotice(ctx, func() (err error) {
+		sent, err = r.deliverReport(ctx, text, summary)
+		return err
+	})
+	r.warnings = r.warnings[:warnings]
+	if err != nil {
+		return core.SentReport{}, reportUndelivered{r.native.rt.tr.T("msg.notification.scoped_not_sent")}
+	}
+	return sent, nil
 }
 
 // reportRelayed says the report goes to the agent, which is the case in command and none modes: no chat is tried, so

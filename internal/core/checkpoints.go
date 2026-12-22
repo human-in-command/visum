@@ -77,9 +77,16 @@ type ScheduleTable struct {
 	Accounts map[string]AccountSchedule
 }
 
+// The kinds of a ScheduleScope.
+const (
+	ScheduleScopeDefault = "default"
+	ScheduleScopeSpace   = "space"
+	ScheduleScopeAccount = "account"
+)
+
 // ScheduleScope is one effective schedule of the table, and whose it is (`portees`).
 type ScheduleScope struct {
-	Kind     string // "default", "space" or "account"
+	Kind     string // ScheduleScopeDefault, ScheduleScopeSpace or ScheduleScopeAccount
 	Slug     string // "" for the default
 	Schedule Schedule
 }

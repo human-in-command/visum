@@ -221,17 +221,9 @@ func (d *DB) MailSendMode(ctx context.Context, channelID int64, channelType stri
 func (d *DB) CheckNotesApprovalReadOnly(ctx context.Context, notesID string, tr *core.Translator) (ApprovalRecord, error) {
 	var record ApprovalRecord
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		message, err := notesMessageOnConn(ctx, c, notesID)
+		message, check, err := d.notesCheckOnConn(ctx, c, notesID, d.nowISO(), tr)
 		if err != nil {
 			return err
-		}
-		msg, err := notesMessageForCheckOnConn(ctx, c, message)
-		if err != nil {
-			return err
-		}
-		check := core.VerifyNotesApproval(msg, tr)
-		if check.Status != core.ApprovalStatusVerified {
-			return core.NotesApprovalRefusal(check, notesID, tr)
 		}
 		msgID := mustInt(message, "id")
 		existing, err := oneRow(ctx, c, "SELECT * FROM parole WHERE canal_fil=0 AND canal_msg=?", msgID)
@@ -280,7 +272,7 @@ func (d *DB) ApprovalByThreadMsg(ctx context.Context, thread, message int64) (*A
 // ApprovalUsedForMail reports whether a `parole.id` already authorized another proposal, mail or gated write
 // (`parole_deja_utilisee`, #742).
 func (d *DB) ApprovalUsedForMail(ctx context.Context, paroleID int64, proposalID *int64) (bool, error) {
-	if paroleID == 0 {
+	if paroleID == 0 || d.scopedClaims[paroleID] {
 		return false, nil
 	}
 	used := false
@@ -292,10 +284,10 @@ func (d *DB) ApprovalUsedForMail(ctx context.Context, paroleID int64, proposalID
 		}
 		var row map[string]any
 		if proposalID != nil {
-			row, err = oneRow(ctx, c, "SELECT id FROM reponse_titulaire WHERE parole_id=? AND proposition_id IS NOT ?",
+			row, err = oneRow(ctx, c, "SELECT id FROM main.reponse_titulaire WHERE parole_id=? AND proposition_id IS NOT ?",
 				paroleID, *proposalID)
 		} else {
-			row, err = oneRow(ctx, c, "SELECT id FROM reponse_titulaire WHERE parole_id=? AND proposition_id IS NOT NULL",
+			row, err = oneRow(ctx, c, "SELECT id FROM main.reponse_titulaire WHERE parole_id=? AND proposition_id IS NOT NULL",
 				paroleID)
 		}
 		if err != nil {
@@ -305,7 +297,7 @@ func (d *DB) ApprovalUsedForMail(ctx context.Context, paroleID int64, proposalID
 			used = true
 			return nil
 		}
-		row, err = oneRow(ctx, c, "SELECT id FROM envoi WHERE parole_id=? AND type='mail' AND simule=0", paroleID)
+		row, err = oneRow(ctx, c, guardApprovalSQL, paroleID)
 		if err != nil {
 			return err
 		}
@@ -401,20 +393,33 @@ func decodeMailPreflightJSON(row map[string]any, rec *MailPreflightRecord) {
 func (d *DB) MailDeliveryConflict(ctx context.Context, key string) (uncertainID, sentID *int64, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		row, err := oneRow(ctx, c,
-			"SELECT id FROM envoi WHERE type='mail' AND simule=0 AND http IS NULL AND cle_mail=? ORDER BY id DESC LIMIT 1", key)
+			guardUncertainMailSQL, key)
 		if err != nil {
 			return err
 		}
 		if row != nil {
 			uncertainID = intPtr(row, "id")
+			shown, err := d.sendShownOnConn(ctx, c, *uncertainID)
+			if err != nil {
+				return err
+			}
+			if !shown {
+				uncertainID = new(int64) // it still blocks, unnamed
+			}
 		}
 		row, err = oneRow(ctx, c,
-			"SELECT id FROM envoi WHERE type='mail' AND simule=0 AND http IS NOT NULL AND cle_mail=? ORDER BY id DESC LIMIT 1", key)
+			guardSentMailSQL, key)
 		if err != nil {
 			return err
 		}
 		if row != nil {
-			sentID = intPtr(row, "id")
+			shown, err := d.sendShownOnConn(ctx, c, mustInt(row, "id"))
+			if err != nil {
+				return err
+			}
+			if shown {
+				sentID = intPtr(row, "id")
+			}
 		}
 		return nil
 	})

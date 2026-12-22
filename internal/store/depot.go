@@ -70,6 +70,11 @@ type DB struct {
 	// reach is the resolved reach of the key that authenticated the call (#721): nil reads everything; set, every
 	// taking of the connection cuts it to the reach first (reach_views.go).
 	reach *core.Reach
+	// reachMemory cuts the owner's memory to the reach too, for the commands over that memory (reach_memory.go).
+	reachMemory bool
+	// scopedClaims are the approvals this call claimed for a client key with a reach (#794).
+	scopedClaims map[int64]bool
+	reachWriting bool
 }
 
 // SetCaller names what authenticated the calls this depot will journal (client key, socket peer): it

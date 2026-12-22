@@ -1032,7 +1032,7 @@ options:
   -h, --help            show this help message and exit
 $ visum client-key revoke --help
 [exit 0]
-usage: visum client-key revoke [-h] [id]
+usage: visum client-key revoke [-h] id
 
 revoke one client key by its id
 
@@ -1043,7 +1043,7 @@ options:
   -h, --help            show this help message and exit
 $ visum client-key scope --help
 [exit 0]
-usage: visum client-key scope [-h] [--space SPACE] [--account ACCOUNT] [--clear] [id]
+usage: visum client-key scope [-h] [--space SPACE] [--account ACCOUNT] [--clear] id
 
 set or clear the spaces and accounts a client key may read
 
@@ -1091,6 +1091,9 @@ positional arguments:
   <verb>
   backfill-accounts     correct the account and the system recorded on past channels, events, sends
                         and links; dry run by default, --apply writes
+  fill-gaps             Fills the recorded gaps by hand or after a run: reads the window each gap
+                        missed over again, stores the messages, and wakes on what was missed. --gap
+                        ID fills one gap even when it is older than the automatic limit
   history               READ-ONLY M365 historical backfill: Teams chats + received/sent mails over N
                         days, stored as closed (historical), never triggers wake-ups; resumable,
                         idempotent, bounded; every active account that reads history, --account for
@@ -2227,6 +2230,9 @@ positional arguments:
   <verb>
   backfill-bursts       close proposed burst messages left open after a completed send; dry run by
                         default, --apply writes
+  claim                 claim a message before acting on it, so that no other agent answers it; 30
+                        minutes by default, 240 at most; taking it again extends, --release gives it
+                        back
   confirm               settle the messages of a conversation that a reply of the owner may cover
                         (`to_confirm`), after reading that reply
   mark                  mark one email in the owner's mailbox (flag or star) on their approval;
@@ -2257,7 +2263,7 @@ visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
 $ visum message nope
 [exit 2]
-visum: error: argument <verb>: invalid choice: 'nope' (choose from backfill-bursts, confirm, mark, qualify, refetch-mail-fields, refetch-source-class, search, sender, sender-backfill, show)
+visum: error: argument <verb>: invalid choice: 'nope' (choose from backfill-bursts, claim, confirm, mark, qualify, refetch-mail-fields, refetch-source-class, search, sender, sender-backfill, show)
   fix: `visum --help`, `visum <object> <verb> --help`
 $ visum --json message nope
 [exit 2]
@@ -2269,7 +2275,7 @@ $ visum --json message nope
   "exit": 2,
   "family": "usage",
   "message": "Invalid arguments or command.",
-  "reason": "argument <verb>: invalid choice: 'nope' (choose from backfill-bursts, confirm, mark, qualify, refetch-mail-fields, refetch-source-class, search, sender, sender-backfill, show)",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from backfill-bursts, claim, confirm, mark, qualify, refetch-mail-fields, refetch-source-class, search, sender, sender-backfill, show)",
   "fix": "`visum --help`, `visum <object> <verb> --help`"
  }
 }
@@ -2283,6 +2289,20 @@ options:
   -h, --help            show this help message and exit
   --dry-run             dry run: check all rules without sending or consuming
   --apply               mark the listed burst messages as sent (reason: burst_of_send #ID)
+$ visum message claim --help
+[exit 0]
+usage: visum message claim [-h] [--minutes MINUTES] [--release] id
+
+claim a message before acting on it, so that no other agent answers it; 30 minutes by default, 240
+at most; taking it again extends, --release gives it back
+
+positional arguments:
+  id                    message id
+
+options:
+  -h, --help            show this help message and exit
+  --minutes MINUTES     how long the claim holds, 1 to 240 (default 30)
+  --release             release the claim: your own, or any from the owner's console
 $ visum message confirm --help
 [exit 0]
 usage: visum message confirm [-h] --outcome {settled,to_reply} discussion
@@ -4398,6 +4418,7 @@ $ visum watch --help
 usage: visum watch [-h] [--interval INTERVAL] [--with-teams] [--teams-interval TEAMS_INTERVAL]
        [--turns TURNS] [--shadow] [--dry-run] [--force] [--no-conversation] [--space SPACE]
        [--category {personal,work,other}] [--account ACCOUNT] [--tool TOOL] [--connector CONNECTOR]
+       [--quiet]
 
 portable polling daemon (Linux, macOS, Windows, Docker — no systemd/cron): runs `collect` at a
 configurable interval respecting per-space schedules
@@ -4417,6 +4438,8 @@ options:
   --account ACCOUNT                 target or filter account (slug or identifier)
   --tool TOOL                       target or filter tool (e.g. outlook, teams, gmail, gcal)
   --connector CONNECTOR             target or filter connector (e.g. m365, gmail)
+  --quiet                           one summary line per pass instead of the full report (for the
+                                    scheduled units and cron)
 $ visum welcome --help
 [exit 0]
 usage: visum welcome [-h] [--short]

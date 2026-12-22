@@ -67,8 +67,8 @@ func approvalListLeaf() verbDecl {
 	return verbDecl{
 		internal: "parole lister", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--status", dest: "statut", kind: optChoice, choices: core.ApprovalCheckStatuses}, //nolint:misspell // internal dest name
-			{flag: "--limit", dest: "limite", kind: optInt},                                          //nolint:misspell // internal dest name
+			{flag: "--status", dest: "statut", kind: optChoice, choices: core.ApprovalCheckStatuses, help: "arg.statut"}, //nolint:misspell // internal dest name
+			{flag: "--limit", dest: "limite", kind: optInt, help: "arg.limite"},                                          //nolint:misspell // internal dest name
 		}},
 		native: approvalListVerb,
 	}
@@ -130,10 +130,10 @@ func modeShowLeaf() verbDecl {
 	return verbDecl{
 		internal: "mode voir", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--channel", dest: "canal", kind: optText},                                              //nolint:misspell // internal dest name
-			{flag: "--channel-type", dest: "canal_type", kind: optChoice, choices: core.StyleChannelTypes}, //nolint:misspell // internal dest name
-			{flag: "--person", dest: "personne", kind: optText},                                            //nolint:misspell // internal dest name
-			{flag: "--topic", dest: "sujet", kind: optText},                                                //nolint:misspell // internal dest name
+			{flag: "--channel", dest: "canal", kind: optText, help: "arg.canal"},                                                   //nolint:misspell // internal dest name
+			{flag: "--channel-type", dest: "canal_type", kind: optChoice, choices: core.StyleChannelTypes, help: "arg.canal-type"}, //nolint:misspell // internal dest name
+			{flag: "--person", dest: "personne", kind: optText, help: "arg.personne"},                                              //nolint:misspell // internal dest name
+			{flag: "--topic", dest: "sujet", kind: optText, help: "arg.sujet"},                                                     //nolint:misspell // internal dest name
 		}},
 		native: modeShowVerb,
 	}
@@ -273,7 +273,7 @@ func mandateListLeaf() verbDecl {
 	return verbDecl{
 		internal: "mandat lister", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--all", dest: "tous", kind: optFlag}, //nolint:misspell // internal dest name
+			{flag: "--all", dest: "tous", kind: optFlag, help: "arg.toutes"}, //nolint:misspell // internal dest name
 		}},
 		native: mandateListVerb,
 	}
@@ -428,20 +428,20 @@ func candidateLineValues(lines []store.CandidateLine) []core.Value {
 
 // mandateConfirmLeaf is `mandate confirm`.
 func mandateConfirmLeaf() verbDecl {
-	return mandateDecideDecl("mandat confirmer", "--reason", "raison", mandateConfirmVerb) //nolint:misspell // internal names, translated at the boundary
+	return mandateDecideDecl("mandat confirmer", "arg.mandate confirm", "--reason", "raison", "arg.raison", mandateConfirmVerb) //nolint:misspell // internal names, translated at the boundary
 }
 
 // mandateRefuseLeaf is `mandate refuse`.
 func mandateRefuseLeaf() verbDecl {
-	return mandateDecideDecl("mandat refuser", "--reason", "raison", mandateRefuseVerb) //nolint:misspell // internal names, translated at the boundary
+	return mandateDecideDecl("mandat refuser", "arg.mandate refuse", "--reason", "raison", "arg.raison", mandateRefuseVerb) //nolint:misspell // internal names, translated at the boundary
 }
 
 // mandateReviewLeaf is `mandate review`.
 func mandateReviewLeaf() verbDecl {
-	return mandateDecideDecl("mandat revoir", "--remark", "remarque", mandateReviewVerb) //nolint:misspell // internal names, translated at the boundary
+	return mandateDecideDecl("mandat revoir", "arg.mandate review", "--remark", "remarque", "arg.mandate review.remark", mandateReviewVerb) //nolint:misspell // internal names, translated at the boundary
 }
 
 // mandateRevokeLeaf is `mandate revoke`.
 func mandateRevokeLeaf() verbDecl {
-	return mandateDecideDecl("mandat revoquer", "--reason", "raison", mandateRevokeVerb) //nolint:misspell // internal names, translated at the boundary
+	return mandateDecideDecl("mandat revoquer", "arg.mandate revoke", "--reason", "raison", "arg.raison", mandateRevokeVerb) //nolint:misspell // internal names, translated at the boundary
 }

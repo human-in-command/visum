@@ -12,6 +12,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -47,7 +48,8 @@ func proposalInReach(column string) string {
 
 // reachViews are the tables a reach shadows, each with the condition that keeps a row of `t`: every table that carries
 // a conversation, a message, an event, an account or a space. The memory of the owner (people, topics, cases, notes,
-// rules, mandates) is not partitioned by space and is not cut (#771, Q1).
+// rules, mandates) is not partitioned by space and is not cut (#771, Q1), except for the commands over that memory
+// themselves, which see only the people in reach (reach_memory.go, #799).
 //
 // The other tables that point at a conversation, a message, an account or a space stay unshadowed, each for a reason
 // checked against the reach-aware commands (the command table of cmd/visum):
@@ -82,7 +84,7 @@ func proposalInReach(column string) string {
 //
 // Rules (follow_rule, follow_condition, regle_mode, rule, rule_target, rule_shown, style_titulaire) stay unshadowed by decision (Q1a,
 // lot L7 #799): no command in reach lists them, and only a rule that applies to an object in reach shows with it.
-var reachViews = []struct{ table, where string }{
+var reachViews = []reachView{
 	{"espace", "+t.id IN (SELECT id FROM temp." + reachSpaceTable + ")"},
 	{"compte", "+t.id IN " + reachAccounts},
 	{"canal", "+t.id IN " + reachChannels},
@@ -92,6 +94,7 @@ var reachViews = []struct{ table, where string }{
 	{"message_reaction", messageInReach("t.message_id")},
 	{"message_statut", messageInReach("t.message_id")},
 	{"message_mail", messageInReach("t.message_id")},
+	{"message_claim", messageInReach("t.message_id")},
 	{"piece", messageInReach("t.message_id")},
 	{"piece_fichier", "EXISTS (SELECT 1 FROM main.piece pc WHERE pc.id=t.piece_id AND " +
 		messageInReach("pc.message_id") + ")"},
@@ -136,7 +139,7 @@ func reachInstallStatements(r *core.Reach) []string {
 		stmts = append(stmts, idInserts(set.table, core.SortedIDs(set.ids))...)
 	}
 	for _, v := range reachViews {
-		stmts = append(stmts, "CREATE TEMP VIEW "+v.table+" AS SELECT t.* FROM main."+v.table+" AS t WHERE "+v.where)
+		stmts = append(stmts, v.create())
 	}
 	return stmts
 }
@@ -157,23 +160,26 @@ func idInserts(table string, ids []int64) []string {
 
 // reachDropStatements remove whatever part of a cut stands on a connection, before it is installed again.
 func reachDropStatements() []string {
-	stmts := make([]string, 0, len(reachViews)+4)
-	for _, v := range reachViews {
+	views := installedReachViews(true)
+	stmts := make([]string, 0, len(views)+6)
+	for _, v := range views {
 		stmts = append(stmts, "DROP VIEW IF EXISTS temp."+v.table)
 	}
-	for _, t := range []string{reachSpaceTable, reachAccountTable, reachChannelTable, reachEventTable} {
+	for _, t := range []string{reachSpaceTable, reachAccountTable, reachChannelTable, reachEventTable, reachPersonTable,
+		reachCaseTable} {
 		stmts = append(stmts, "DROP TABLE IF EXISTS temp."+t)
 	}
 	return stmts
 }
 
 // SetReach cuts every later read of this depot to a key's resolved reach, installing the cut on the connection at
-// once so a failure surfaces at the gate. A nil reach changes nothing: open mode, a key without a reach.
-func (d *DB) SetReach(ctx context.Context, r *core.Reach) error {
+// once so a failure surfaces at the gate. memory cuts the owner's memory too (reach_memory.go). A nil reach changes
+// nothing: open mode, a key without a reach.
+func (d *DB) SetReach(ctx context.Context, r *core.Reach, memory bool) error {
 	if r == nil {
 		return nil
 	}
-	d.reach = r
+	d.reach, d.reachMemory = r, memory
 	return d.readConn(ctx, func(*sql.Conn) error { return nil })
 }
 
@@ -189,16 +195,21 @@ func (d *DB) ensureReachOnConn(ctx context.Context, c *sql.Conn) error {
 	if d.reach == nil {
 		return nil
 	}
+	expected := installedReachViews(d.reachMemory)
+	names := make([]string, len(expected))
+	for i, v := range expected {
+		names[i] = v.table
+	}
 	var views, marker int
 	if err := c.QueryRowContext(ctx, "SELECT COUNT(*) FROM temp.sqlite_master WHERE type='view' AND name IN ("+
-		quotedNames(ReachShadowedTables())+")").Scan(&views); err != nil {
+		quotedNames(names)+")").Scan(&views); err != nil {
 		return fmt.Errorf("check the reach of the call: %w", err)
 	}
 	if err := c.QueryRowContext(ctx, "SELECT COUNT(*) FROM temp.sqlite_master WHERE type='table' AND name=?",
 		reachMarkerTable).Scan(&marker); err != nil {
 		return fmt.Errorf("check the reach of the call: %w", err)
 	}
-	if views == len(reachViews) && marker == 1 {
+	if views == len(expected) && marker == 1 {
 		return nil
 	}
 	return d.installReachOnConn(ctx, c)
@@ -218,7 +229,7 @@ func (d *DB) installReachOnConn(ctx context.Context, c *sql.Conn) error {
 		stmts = append(stmts, "DROP VIEW IF EXISTS temp."+rowString(v, "name"))
 	}
 	stmts = append(stmts, "DROP TABLE IF EXISTS temp."+reachMarkerTable)
-	stmts = append(stmts, reachInstallStatements(d.reach)...)
+	stmts = append(stmts, reachStatements(d.reach, d.reachMemory)...)
 	for _, v := range mainViews {
 		copied, ok := tempViewCopy(rowString(v, "sql"))
 		if !ok {
@@ -283,33 +294,93 @@ func (d *DB) requireInReachOnConn(ctx context.Context, c *sql.Conn, table string
 	return nil
 }
 
-// reachInsertParents are the shadowed tables a reach-aware command may add rows to under a reach (#721), each with
-// the parent the new row hangs from: an attachment listed or moved at the source hangs from its message, a written
-// copy from its attachment. An insert into any other shadowed table under a reach meets the view and fails.
-var reachInsertParents = map[string]struct{ column, parent string }{
-	"piece":         {"message_id", "message"},
-	"piece_fichier": {"piece_id", "piece"},
+// reachLink is one parent a new row hangs from under a reach: the column that names it, its table, and whether the
+// column may stay empty.
+type reachLink struct {
+	column, parent string
+	optional       bool
+}
+
+// reachConversationLinks are the parents of a row written in a conversation: the conversation, required, and the
+// message or the event it is about when it names one.
+var reachConversationLinks = []reachLink{{"canal_id", "canal", false}, {"message_id", "message", true},
+	{"evenement_id", "evenement", true}}
+
+// reachInsertParents are the shadowed tables a key with a reach may add rows to (#721, #794), each with the parents
+// the new row hangs from: an attachment listed or moved at the source hangs from its message, a written copy from
+// its attachment, a send, a pre-flight and a proposal from their conversation, the conversation of a new mail or of
+// an agenda from its account. An insert into any other shadowed table under a reach meets the view and fails.
+var reachInsertParents = map[string][]reachLink{
+	"piece":         {{"message_id", "message", false}},
+	"piece_fichier": {{"piece_id", "piece", false}},
+	"envoi":         reachConversationLinks,
+	"preflight":     reachConversationLinks,
+	"proposition":   reachConversationLinks[:2],
+	"canal":         {{"compte_id", "compte", false}},
+}
+
+// reachParent is one row a new row hangs from.
+type reachParent struct {
+	table string
+	id    int64
+}
+
+// reachParentsOf names the parents an insert into a table of reachInsertParents must find inside the reach: a
+// required one that is null or absent, or a value that is not an id, refuses the insert. Pure.
+func reachParentsOf(table string, values []Field) ([]reachParent, error) {
+	out := []reachParent{}
+	for _, link := range reachInsertParents[table] {
+		var value any
+		for _, f := range values {
+			if f.Name == link.column {
+				value = f.Value
+			}
+		}
+		if value == nil {
+			if link.optional {
+				continue
+			}
+			return nil, fmt.Errorf("insert into %s: no %s", table, link.column)
+		}
+		id, isInt := value.(int64)
+		if !isInt {
+			return nil, fmt.Errorf("insert into %s: the %s is not an id", table, link.column)
+		}
+		out = append(out, reachParent{link.parent, id})
+	}
+	return out, nil
 }
 
 // reachInsertTargetOnConn is the table an insert names: the table itself without a reach; under a reach, for a table
-// of reachInsertParents, `main.<table>` once the parent the new row names is checked inside the reach.
+// of reachInsertParents, `main.<table>` once every parent the new row names is checked inside the reach.
 func (d *DB) reachInsertTargetOnConn(ctx context.Context, c *sql.Conn, table string, values []Field) (string, error) {
-	link, ok := reachInsertParents[table]
-	if d.reach == nil || !ok {
+	if _, ok := reachInsertParents[table]; d.reach == nil || !ok {
 		return table, nil
 	}
-	for _, f := range values {
-		if f.Name != link.column {
-			continue
-		}
-		parentID, isInt := f.Value.(int64)
-		if !isInt {
-			return "", fmt.Errorf("insert into %s: the %s is not an id", table, link.column)
-		}
-		if err := d.requireInReachOnConn(ctx, c, link.parent, parentID); err != nil {
-			return "", err
-		}
-		return "main." + table, nil
+	parents, err := reachParentsOf(table, values)
+	if err != nil {
+		return "", errors.Join(core.WriteTargetFound(d.reach, false), err)
 	}
-	return "", fmt.Errorf("insert into %s: no %s", table, link.column)
+	for _, p := range parents {
+		if err := d.requireInReachOnConn(ctx, c, p.table, p.id); err != nil {
+			return "", errors.Join(core.WriteTargetFound(d.reach, false), err)
+		}
+	}
+	return "main." + table, nil
+}
+
+// reachAdmitConversationOnConn brings a conversation this call just created, under an account of the reach, into the
+// cut: the rows that hang from it are written in the same call.
+func (d *DB) reachAdmitConversationOnConn(ctx context.Context, c *sql.Conn, id int64) error {
+	if d.reach == nil {
+		return nil
+	}
+	if d.reach.Channels == nil {
+		d.reach.Channels = map[int64]bool{}
+	}
+	d.reach.Channels[id] = true
+	if _, err := c.ExecContext(ctx, "INSERT OR IGNORE INTO temp."+reachChannelTable+" (id) VALUES (?)", id); err != nil {
+		return fmt.Errorf("bring the new conversation #%d into the reach: %w", id, err)
+	}
+	return nil
 }

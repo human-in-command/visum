@@ -21,13 +21,13 @@ func agendaDecisionDecl() verbDecl {
 		internal: "agenda decision", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
 			options: []optDecl{
-				{flag: "--decision", dest: "decision", kind: optChoice, choices: core.AgendaDecisions, required: true},
-				{flag: "--reason", dest: "raison", kind: optText},                                        //nolint:misspell // internal dest name
-				{flag: "--approval", dest: "parole", kind: optText},                                      //nolint:misspell // internal dest name
-				{flag: "--source", dest: "source", kind: optChoice, choices: core.AgendaDecisionSources}, //nolint:misspell // internal dest name
-				{flag: "--series", dest: "serie", kind: optFlag},                                         //nolint:misspell // internal dest name
+				{flag: "--decision", dest: "decision", kind: optChoice, choices: core.AgendaDecisions, required: true, help: "arg.agenda decision.decision"},
+				{flag: "--reason", dest: "raison", kind: optText, help: "arg.raison"},                                        //nolint:misspell // internal dest name
+				{flag: "--approval", dest: "parole", kind: optText, help: "arg.parole"},                                      //nolint:misspell // internal dest name
+				{flag: "--source", dest: "source", kind: optChoice, choices: core.AgendaDecisionSources, help: "arg.source"}, //nolint:misspell // internal dest name
+				{flag: "--series", dest: "serie", kind: optFlag, help: "arg.serie"},                                          //nolint:misspell // internal dest name
 			},
-			positionals: []posDecl{{name: "evenement", required: true}}, //nolint:misspell // internal dest name
+			positionals: []posDecl{{name: "evenement", required: true, public: "event", help: "arg.evenement"}}, //nolint:misspell // internal dest name
 		},
 		native: agendaDecisionVerb,
 	}
@@ -39,11 +39,11 @@ func agendaBlockLinkDecl() verbDecl {
 		internal: "agenda bloc lier", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
 			options: []optDecl{
-				{flag: "--reason", dest: "raison", kind: optText},      //nolint:misspell // internal dest name
-				{flag: "--confirmed", dest: "confirme", kind: optFlag}, //nolint:misspell // internal dest name
-				{flag: "--approval", dest: "parole", kind: optText},    //nolint:misspell // internal dest name
+				{flag: "--reason", dest: "raison", kind: optText, help: "arg.raison"},        //nolint:misspell // internal dest name
+				{flag: "--confirmed", dest: "confirme", kind: optFlag, help: "arg.confirme"}, //nolint:misspell // internal dest name
+				{flag: "--approval", dest: "parole", kind: optText, help: "arg.parole"},      //nolint:misspell // internal dest name
 			},
-			positionals: []posDecl{{name: "bloc", required: true}, {name: "invitation", required: true}}, //nolint:misspell // internal dest names
+			positionals: []posDecl{{name: "bloc", required: true, public: "block", help: "arg.bloc"}, {name: "invitation", required: true, help: "arg.invitation"}}, //nolint:misspell // internal dest names
 		},
 		native: agendaBlockLinkVerb,
 	}
@@ -52,8 +52,8 @@ func agendaBlockLinkDecl() verbDecl {
 // agendaBlockProposeRemovalDecl is the native `agenda block propose-removal`.
 func agendaBlockProposeRemovalDecl() verbDecl {
 	return verbDecl{
-		internal: "agenda bloc proposer-retrait",                                      //nolint:misspell // internal command name, translated at the boundary
-		decl:     commandDecl{positionals: []posDecl{{name: "bloc", required: true}}}, //nolint:misspell // internal dest name
+		internal: "agenda bloc proposer-retrait",                                                                         //nolint:misspell // internal command name, translated at the boundary
+		decl:     commandDecl{positionals: []posDecl{{name: "bloc", required: true, public: "block", help: "arg.bloc"}}}, //nolint:misspell // internal dest name
 		native:   agendaBlockProposeRemovalVerb,
 	}
 }

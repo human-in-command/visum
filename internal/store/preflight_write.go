@@ -163,7 +163,7 @@ func (d *DB) BindPreflight(ctx context.Context, in PreflightBinding) (bool, erro
 			args = append(args, *in.MailSeal)
 		}
 		args = append(args, in.ID)
-		res, err := c.ExecContext(ctx, "UPDATE preflight SET etat='confirme', texte_sha256=?, texte_confirme=?, confirme_le=?, "+
+		res, err := c.ExecContext(ctx, "UPDATE main.preflight SET etat='confirme', texte_sha256=?, texte_confirme=?, confirme_le=?, "+
 			"contexte=?, a_reconfirmer=0"+extra+" WHERE id=? AND etat IN ('ouvert','confirme') AND envoi_id IS NULL",
 			args...)
 		if err != nil {
@@ -181,7 +181,7 @@ func (d *DB) BindPreflight(ctx context.Context, in PreflightBinding) (bool, erro
 func (d *DB) CancelPreflight(ctx context.Context, id int64) (bool, error) {
 	done := false
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		res, err := c.ExecContext(ctx, "UPDATE preflight SET etat='annule' WHERE id=? AND etat IN ('ouvert','confirme') "+
+		res, err := c.ExecContext(ctx, "UPDATE main.preflight SET etat='annule' WHERE id=? AND etat IN ('ouvert','confirme') "+
 			"AND envoi_id IS NULL", id)
 		if err != nil {
 			return fmt.Errorf("cancel pre-flight #%d: %w", id, err)

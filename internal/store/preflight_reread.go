@@ -90,7 +90,7 @@ func (d *DB) AgentMessageRefs(ctx context.Context, refs []string) ([]string, err
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		return chunked(refs, func(chunk []string) error {
 			marks := placeHolders(len(chunk))
-			sent, err := rowMap(ctx, c, "SELECT ref_message FROM envoi WHERE ref_message IN ("+marks+")", stringArgs(chunk)...)
+			sent, err := rowMap(ctx, c, "SELECT ref_message FROM main.envoi WHERE ref_message IN ("+marks+")", stringArgs(chunk)...)
 			if err != nil {
 				return err
 			}
@@ -137,7 +137,7 @@ func (d *DB) NoteShown(ctx context.Context, id int64, seen, shown []string, now 
 		return fmt.Errorf("note shown messages of pre-flight #%d: %w", id, err)
 	}
 	return d.tx(ctx, func(c *sql.Conn) error {
-		_, err := c.ExecContext(ctx, "UPDATE preflight SET messages_vus=?, relu_le=?, a_reconfirmer=1 WHERE id=?", encoded, now, id)
+		_, err := c.ExecContext(ctx, "UPDATE main.preflight SET messages_vus=?, relu_le=?, a_reconfirmer=1 WHERE id=?", encoded, now, id)
 		return err
 	})
 }

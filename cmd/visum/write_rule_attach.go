@@ -15,32 +15,33 @@ import (
 )
 
 // ruleTargetOptions are the seven target filter options shared by `rule add`, `rule list` and `rule attach`.
-func ruleTargetOptions() []optDecl {
+// keys is the help key prefix of the command that takes them.
+func ruleTargetOptions(keys string) []optDecl {
 	return []optDecl{
-		{flag: "--person", dest: "personne", kind: optAppendText},                                                      //nolint:misspell // internal dest name
-		{flag: "--group", dest: "groupe", kind: optAppendText},                                                         //nolint:misspell // internal dest name
-		{flag: "--topic", dest: "sujet", kind: optAppendText},                                                          //nolint:misspell // internal dest name
-		{flag: "--conversation", dest: "discussion", kind: optAppendText},                                              //nolint:misspell // internal dest name
-		{flag: "--conversation-type", dest: "type_discussion", kind: optAppendChoice, choices: core.StyleChannelTypes}, //nolint:misspell // internal dest name
-		{flag: "--account", dest: "compte", kind: optAppendText},                                                       //nolint:misspell // internal dest name
-		{flag: "--space", dest: "espace", kind: optAppendText},                                                         //nolint:misspell // internal dest name
+		{flag: "--person", dest: "personne", kind: optAppendText, help: keys + ".personne"},                                                             //nolint:misspell // internal dest name
+		{flag: "--group", dest: "groupe", kind: optAppendText, help: keys + ".groupe"},                                                                  //nolint:misspell // internal dest name
+		{flag: "--topic", dest: "sujet", kind: optAppendText, help: keys + ".sujet"},                                                                    //nolint:misspell // internal dest name
+		{flag: "--conversation", dest: "discussion", kind: optAppendText, help: keys + ".discussion"},                                                   //nolint:misspell // internal dest name
+		{flag: "--conversation-type", dest: "type_discussion", kind: optAppendChoice, choices: core.StyleChannelTypes, help: keys + ".type-discussion"}, //nolint:misspell // internal dest name
+		{flag: "--account", dest: "compte", kind: optAppendText, help: keys + ".compte"},                                                                //nolint:misspell // internal dest name
+		{flag: "--space", dest: "espace", kind: optAppendText, help: keys + ".espace"},                                                                  //nolint:misspell // internal dest name
 	}
 }
 
 // ruleAttachDecl is the native `rule attach <id> [--moment ...] [targets] [--until ...] [--rank N] [--clear ...]`.
 func ruleAttachDecl() verbDecl {
-	options := []optDecl{{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments}}
-	options = append(options, ruleTargetOptions()...)
+	options := []optDecl{{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments, help: "arg.rule rattacher.moment"}}
+	options = append(options, ruleTargetOptions("arg.rule rattacher")...)
 	options = append(options,
-		optDecl{flag: "--until", dest: "jusqu_a", kind: optText},                                       //nolint:misspell // internal dest name
-		optDecl{flag: "--rank", dest: "rang", kind: optInt},                                            //nolint:misspell // internal dest name
-		optDecl{flag: "--clear", dest: "vider", kind: optAppendChoice, choices: core.RuleClearChoices}, //nolint:misspell // internal dest name
-		approvalOption(false),
+		optDecl{flag: "--until", dest: "jusqu_a", kind: optText, help: "arg.rule rattacher.jusqu-a"},                                     //nolint:misspell // internal dest name
+		optDecl{flag: "--rank", dest: "rang", kind: optInt, help: "arg.rule rattacher.rang"},                                             //nolint:misspell // internal dest name
+		optDecl{flag: "--clear", dest: "vider", kind: optAppendChoice, choices: core.RuleClearChoices, help: "arg.rule rattacher.vider"}, //nolint:misspell // internal dest name
+		approvalOptionAs(false, "arg.rule rattacher.parole"),
 	)
 	return verbDecl{
 		internal: "rule rattacher", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
-			positionals: []posDecl{{name: "id", required: true, isInt: true}},
+			positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.rule attach.id"}},
 			options:     options,
 		},
 		native: ruleAttachVerb,

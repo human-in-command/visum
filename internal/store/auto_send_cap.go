@@ -10,6 +10,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -20,8 +21,8 @@ import (
 // and simulated sends (`simule<>0`) are excluded; uncertain and completed rows count, while
 // released (deleted) rows do not.
 func autoSendTimestampsSinceSQL() string {
-	return "SELECT e.le FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id " +
-		"WHERE e.mode='auto' AND e.simule=0 AND COALESCE(c.type,'')<>'notes' AND e.le>? ORDER BY e.le ASC"
+	// the cap itself reads `main` (guardAutoSendsSQL); this form, which the cut applies to, is what a reach shows
+	return strings.ReplaceAll(guardAutoSendsSQL, "main.", "")
 }
 
 // readAutoCapOnConn reads one global automatic-send cap setting from `reglage` on an open conn.
@@ -56,8 +57,8 @@ func readAutoSendCapsOnConn(ctx context.Context, c *sql.Conn) (core.AutoSendCaps
 }
 
 // readAutoSendTimesSinceOnConn reads the UTC send timestamps (`envoi.le`) strictly after sinceISO.
-func readAutoSendTimesSinceOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]string, error) {
-	rows, err := c.QueryContext(ctx, autoSendTimestampsSinceSQL(), sinceISO)
+func readAutoSendTimesSinceOnConn(ctx context.Context, c *sql.Conn, query, sinceISO string) ([]string, error) {
+	rows, err := c.QueryContext(ctx, query, sinceISO)
 	if err != nil {
 		return nil, fmt.Errorf("count automatic sends since %s: %w", sinceISO, err)
 	}
@@ -93,7 +94,7 @@ func checkAutoSendCapOnConn(ctx context.Context, c *sql.Conn, nowISO string, loc
 		window = core.AutoCapWindowDaily
 	}
 	sinceISO := core.ToUTCISO(now.Add(-window))
-	times, err := readAutoSendTimesSinceOnConn(ctx, c, sinceISO)
+	times, err := readAutoSendTimesSinceOnConn(ctx, c, guardAutoSendsSQL, sinceISO)
 	if err != nil {
 		return err
 	}
@@ -115,7 +116,7 @@ func (d *DB) AutoSendCapSnapshot(ctx context.Context, now time.Time) (core.AutoS
 			return rerr
 		}
 		sinceISO := core.ToUTCISO(now.UTC().Add(-core.AutoCapWindowDaily))
-		times, rerr := readAutoSendTimesSinceOnConn(ctx, c, sinceISO)
+		times, rerr := readAutoSendTimesSinceOnConn(ctx, c, autoSendTimestampsSinceSQL(), sinceISO)
 		if rerr != nil {
 			return rerr
 		}

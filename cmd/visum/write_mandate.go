@@ -105,15 +105,16 @@ func lineEntityFailure(native nativeRead, internal string, err error, wantJSON b
 }
 
 // mandateDecideDecl declares one owner decision on a mandate.
-func mandateDecideDecl(internal, reasonFlag, reasonDest string, native verbFunc) verbDecl {
+// page is the help key prefix of the decision, reasonHelp the help key of its free text.
+func mandateDecideDecl(internal, page, reasonFlag, reasonDest, reasonHelp string, native verbFunc) verbDecl {
 	return verbDecl{
 		internal: internal,
 		decl: commandDecl{
 			options: []optDecl{
-				{flag: "--approval", dest: "parole", kind: optText, required: true}, //nolint:misspell // internal dest name
-				{flag: reasonFlag, dest: reasonDest, kind: optText},
+				{flag: "--approval", dest: "parole", kind: optText, required: true, help: "arg.parole"}, //nolint:misspell // internal dest name
+				{flag: reasonFlag, dest: reasonDest, kind: optText, help: reasonHelp},
 			},
-			positionals: []posDecl{{name: "id", required: true, isInt: true}},
+			positionals: []posDecl{{name: "id", required: true, isInt: true, help: page + ".id"}},
 		},
 		native: native,
 	}
@@ -212,10 +213,10 @@ func mandateTopicsDecl() verbDecl {
 		internal: "mandat sujets", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
 			options: []optDecl{
-				{flag: "--topic", dest: "sujet", kind: optAppendText, required: true}, //nolint:misspell // internal dest name
-				{flag: "--approval", dest: "parole", kind: optText, required: true},   //nolint:misspell // internal dest name
+				{flag: "--topic", dest: "sujet", kind: optAppendText, required: true, help: "arg.sujet"}, //nolint:misspell // internal dest name
+				{flag: "--approval", dest: "parole", kind: optText, required: true, help: "arg.parole"},  //nolint:misspell // internal dest name
 			},
-			positionals: []posDecl{{name: "id", required: true, isInt: true}},
+			positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.mandate topics.id"}},
 		},
 		native: mandateTopicsVerb,
 	}

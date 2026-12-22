@@ -148,6 +148,8 @@ Every failed command carries an error code. With `--json`, the envelope is:
 |---|---|---|
 | `bridge_failed` | The control bridge command failed or is not configured. | check `[bridge] cmd` in `assistant.ini`, then retry; `visum help bridge` shows the configuration and the JSON contract |
 | `external` | An external system failed. | read `reason`; retry later if transient |
+| `phone_unreachable` | The bridge cannot reach the paired phone: its messages cannot be read until it answers again. | keep the paired phone switched on, connected to the internet, with Google Messages open on it; then check the bridge with `visum connection --state` |
+| `phone_timeout` | The paired phone did not answer in time: the read was not completed. | keep the paired phone switched on, connected to the internet, with Google Messages open on it; the next pass reads again what was not read |
 | `socket_unavailable` | The Visum server on the local socket could not be reached, or refused the call. | check that `visum serve` runs and that your user may open the socket named in `reason` (`--socket` or `VISUM_SOCKET`) |
 | `write_uncertain` | A write may have reached the external system without proof (timeout, 5xx): its state is UNCERTAIN. | never replay it blindly: check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
 
@@ -170,6 +172,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 
 | Code | Meaning | Fix |
 |---|---|---|
+| `message_claimed` | Another caller holds the claim on this message. | leave the message to its holder, or wait until the expiry `reason` gives; the owner releases any claim from the console: `visum message claim N --release` |
 | `already_exists` | An object with this name already exists. | reuse it, or pick another name |
 | `conversation_not_reread` | An automatic send was refused: the conversation could not be read again at its source first. | retry later, or propose the message to the owner (`visum propose`) |
 | `discussion_a_bouge` | The conversation moved since the pre-flight: new messages from others arrived. | read the new messages in `reason`, adapt the text, then `visum preflight confirm PF-N` again |
