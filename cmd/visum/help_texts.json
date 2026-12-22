@@ -6653,10 +6653,10 @@
      "flags": [
       "--verdict"
      ],
-     "help": {
-      "key": "arg.register show.verdict"
-     },
-     "metavar": "{right,wrong_too_cautious,wrong_too_bold,to_observe}"
+      "help": {
+       "key": "arg.register show.verdict"
+      },
+      "metavar": "{right,wrong_too_bold,to_observe}"
     },
     {
      "flags": [
