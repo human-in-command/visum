@@ -110,6 +110,9 @@ func (r *sendRun) finishOverrideApproval(ctx context.Context, record store.Appro
 		id := record.ID
 		approvalID = &id
 		used, err = r.native.db.MarkOverrideApprovalUsed(ctx, id)
+		if err == nil && !used {
+			used, err = r.native.db.ApprovalClaimed(ctx, id) // already spent on another gated write (#742)
+		}
 		if err != nil {
 			return markSwitch{}, err
 		}

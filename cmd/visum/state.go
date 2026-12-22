@@ -36,6 +36,8 @@ type nativeRead struct {
 	// gateWarnings gathers the warnings of the approval gate (an approval cited outside the owner's thread): they
 	// open the warnings of the answer, as `ctx.avertir` does in Python.
 	gateWarnings *warnSink
+	// claims are the approvals the call claimed for its write, dropped when it fails (#742).
+	claims *approvalClaims
 }
 
 // openNativeRead loads the configuration, opens the database (migrating it), switches a trial
@@ -76,7 +78,8 @@ func openNativeRead(prog0, internal string, argv []string, globals globalOpts, w
 		_ = db.Close()
 		return nativeRead{}, fail(cerr.Error()), false
 	}
-	return nativeRead{rt: rt, db: db, conf: conf, now: now, gateWarnings: &warnSink{}}, 0, true
+	return nativeRead{rt: rt, db: db, conf: conf, now: now, gateWarnings: &warnSink{},
+		claims: &approvalClaims{}}, 0, true
 }
 
 // effectiveConf is the configuration a call reads: the file's (the demo one for a trial database) with the set values

@@ -227,7 +227,7 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 		}
 		lines, err = core.SetSetting(adapter, confFile, name, value, space, parsed.globals.actor)
 		if err != nil {
-			return fail(err.Error())
+			return failReleasingApproval(ctx, db, adapter.approvalID, fail, err)
 		}
 	case "reset":
 		name, space := parsed.positionals[0], parsed.space
@@ -245,7 +245,7 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 			warnings = append(warnings, gateWarnings...)
 		}
 		if err = core.ResetSetting(adapter, confFile, name, space, parsed.globals.actor); err != nil {
-			return fail(err.Error())
+			return failReleasingApproval(ctx, db, adapter.approvalID, fail, err)
 		}
 		lines, err = core.ListSettings(adapter, confFile, name)
 		if err != nil {
@@ -319,6 +319,15 @@ func checkSettingWriteApproval(ctx context.Context, rt runtimeConfig, db *store.
 		return 0, nil, outcome.code, true
 	}
 	return approval.ID, native.gateWarnings.lines, 0, false
+}
+
+// failReleasingApproval answers a failed setting write and drops the claim its approval got at the gate (#742): the
+// owner's approval is not spent on a write that did not happen. A declared approval was never claimed: nothing to drop.
+func failReleasingApproval(ctx context.Context, db *store.DB, approvalID int64, fail func(string) int, err error) int {
+	if approvalID != 0 {
+		_ = db.ReleaseApproval(ctx, approvalID)
+	}
+	return fail(err.Error())
 }
 
 // isSettingGlobal reports whether token is a global option read before the verb.

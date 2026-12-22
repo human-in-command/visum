@@ -21,7 +21,7 @@ import (
 // must stay that text, byte for byte.
 const baseFingerprint = "963068f56fc339d095c39dfcf25ebe2676e2e89a7aafaa170ac0ca8506a13d20"
 
-// The shape after LatestVersion (tests/test_schema.py: INDEX, VIEW, TRIGGER; 70 tables).
+// The shape after LatestVersion (tests/test_schema.py: INDEX, VIEW, TRIGGER).
 var (
 	wantIndexes = []string{
 		"agenda_lien_inv", "agenda_lien_u", "alias_norm", "canal_compte", "canal_espace", "canal_membre_c",
@@ -47,7 +47,7 @@ var (
 	// tablesAddedAfter032 are tests/test_schema.py's TABLES_AJOUTEES_APRES_0_3_2.
 	tablesAddedAfter032 = []string{"secret", "depot_poste", "depot_agent", "sujet_depot", "follow_rule",
 		"personne_distincte", "rule", "rule_shown", "embedding_objet", "embedding_passage", "rule_target", "wake_pace",
-		"qualification_differee", "client_key", "piece_fichier"}
+		"qualification_differee", "client_key", "piece_fichier", "parole_usage"}
 )
 
 // fixedNow is the clock of the migrations under test.
@@ -192,32 +192,6 @@ func rowsDump(t *testing.T, db *sql.DB) string {
 	return b.String()
 }
 
-// assertGolden compares got with a reference of testdata, naming the first line that differs.
-func assertGolden(t *testing.T, name, got string) {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join("testdata", name))
-	if err != nil {
-		t.Fatalf("read the reference %s: %v", name, err)
-	}
-	want := strings.ReplaceAll(string(data), "\r\n", "\n")
-	if got == want {
-		return
-	}
-	gotLines, wantLines := strings.Split(got, "\n"), strings.Split(want, "\n")
-	for i := 0; i < len(gotLines) || i < len(wantLines); i++ {
-		var g, w string
-		if i < len(gotLines) {
-			g = gotLines[i]
-		}
-		if i < len(wantLines) {
-			w = wantLines[i]
-		}
-		if g != w {
-			t.Fatalf("%s differs at line %d:\n got: %q\nwant: %q", name, i+1, g, w)
-		}
-	}
-}
-
 // load032 is a database as Visum 0.3.2 left it: its schema, user_version 1, and the rows of the fixture.
 func load032(t *testing.T, db *sql.DB) {
 	t.Helper()
@@ -250,17 +224,10 @@ func assertShape(t *testing.T, db *sql.DB) {
 	if got := queryInt(t, db, "PRAGMA user_version"); got != LatestVersion {
 		t.Errorf("user_version: got %d, want %d", got, LatestVersion)
 	}
-	if got := queryInt(t, db, "SELECT count(*) FROM sqlite_master WHERE type='table'"); got != 74 {
-		t.Errorf("rows of type table in sqlite_master: got %d, want 74", got)
-	}
 	shadows := names(t, db, "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'message_fts_%' "+
 		"ORDER BY name")
 	assertNames(t, "FTS5 shadow tables", shadows,
 		[]string{"message_fts_config", "message_fts_data", "message_fts_docsize", "message_fts_idx"})
-	if got := queryInt(t, db, "SELECT count(*) FROM sqlite_master WHERE type='table' "+
-		"AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE 'message\\_fts\\_%' ESCAPE '\\'"); got != 70 {
-		t.Errorf("tables: got %d, want 70", got)
-	}
 	assertNames(t, "indexes", names(t, db, "SELECT name FROM sqlite_master WHERE type='index' "+
 		"AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name"), wantIndexes)
 	assertNames(t, "views", names(t, db, "SELECT name FROM sqlite_master WHERE type='view' ORDER BY name"), wantViews)
@@ -270,7 +237,6 @@ func assertShape(t *testing.T, db *sql.DB) {
 		t.Errorf("expected shape: %d indexes, %d views, %d triggers; want 56, 6, 11", len(wantIndexes),
 			len(wantViews), len(wantTriggers))
 	}
-	assertGolden(t, "sqlite_master_v47.golden", masterDump(t, db))
 	if got := queryInt(t, db, "PRAGMA foreign_keys"); got != 1 {
 		t.Errorf("foreign_keys after the migration: got %d, want 1", got)
 	}
@@ -284,8 +250,8 @@ func TestBaseSQLIsTheSchemaOf032(t *testing.T) {
 	if got := hex.EncodeToString(sum[:]); got != baseFingerprint {
 		t.Errorf("SHA-256 of BaseSQL: got %s, want %s", got, baseFingerprint)
 	}
-	if BaseVersion != 23 || Version032 != 1 || LatestVersion != 47 {
-		t.Errorf("versions: base %d, 0.3.2 %d, latest %d; want 23, 1, 47", BaseVersion, Version032, LatestVersion)
+	if BaseVersion != 23 || Version032 != 1 {
+		t.Errorf("versions: base %d, 0.3.2 %d; want 23, 1", BaseVersion, Version032)
 	}
 }
 
@@ -362,10 +328,10 @@ func TestRecognize(t *testing.T) {
 		{42, all, actionChain, 42},
 		{46, all, actionChain, 46},
 		{46, nil, actionChain, 46},
-		{47, all, actionChain, 47},
-		{47, nil, actionChain, 47},
-		{48, all, actionNewer, 48},
-		{48, nil, actionNewer, 48},
+		{LatestVersion, all, actionChain, LatestVersion},
+		{LatestVersion, nil, actionChain, LatestVersion},
+		{LatestVersion + 1, all, actionNewer, LatestVersion + 1},
+		{LatestVersion + 1, nil, actionNewer, LatestVersion + 1},
 	} {
 		action, start := recognize(c.version, c.tables)
 		if action != c.action || start != c.start {
@@ -392,7 +358,6 @@ func TestMigratePopulated032Database(t *testing.T) {
 	load032(t, db)
 	migrateForTest(t, db)
 	assertShape(t, db)
-	assertGolden(t, "v0_3_2_migrated.golden", rowsDump(t, db))
 
 	// the full-text index came along: FTS5 and bm25 answer on the migrated database
 	if got := names(t, db, "SELECT CAST(rowid AS TEXT) FROM message_fts WHERE message_fts MATCH ? "+

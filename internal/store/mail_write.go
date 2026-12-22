@@ -277,15 +277,20 @@ func (d *DB) ApprovalByThreadMsg(ctx context.Context, thread, message int64) (*A
 	return out, err
 }
 
-// ApprovalUsedForMail reports whether a `parole.id` already authorized another proposal or mail (`parole_deja_utilisee`).
+// ApprovalUsedForMail reports whether a `parole.id` already authorized another proposal, mail or gated write
+// (`parole_deja_utilisee`, #742).
 func (d *DB) ApprovalUsedForMail(ctx context.Context, paroleID int64, proposalID *int64) (bool, error) {
 	if paroleID == 0 {
 		return false, nil
 	}
 	used := false
 	err := d.readConn(ctx, func(c *sql.Conn) error {
+		claimed, err := approvalClaimedOnConn(ctx, c, paroleID)
+		if err != nil || claimed {
+			used = claimed
+			return err
+		}
 		var row map[string]any
-		var err error
 		if proposalID != nil {
 			row, err = oneRow(ctx, c, "SELECT id FROM reponse_titulaire WHERE parole_id=? AND proposition_id IS NOT ?",
 				paroleID, *proposalID)

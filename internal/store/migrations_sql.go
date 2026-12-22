@@ -155,4 +155,11 @@ CREATE INDEX IF NOT EXISTS sujet_depot_depot ON sujet_depot (depot_id);
   id INTEGER PRIMARY KEY, piece_id INTEGER NOT NULL REFERENCES piece(id),
   chemin TEXT NOT NULL, ecrit_le TEXT NOT NULL
 )`
+
+	// sqlApprovalUse links an owner's approval to the one write it authorized, migration 48 (#742): an approval serves
+	// once, the UNIQUE parole_id refusing a second claim even from a concurrent command.
+	sqlApprovalUse = `CREATE TABLE parole_usage (
+  id INTEGER PRIMARY KEY, parole_id INTEGER NOT NULL UNIQUE REFERENCES parole(id),
+  commande TEXT NOT NULL, le TEXT NOT NULL
+)`
 )

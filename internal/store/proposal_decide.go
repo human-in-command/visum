@@ -56,11 +56,16 @@ func (d *DB) ProposalDecisionFactsOf(ctx context.Context, id int64) (ProposalDec
 	return facts, err
 }
 
-// ApprovalUsed says whether an approval already backs an answer or a mail send (`parole_deja_utilisee`): an approval
-// serves once.
+// ApprovalUsed says whether an approval already backs an answer, a mail send or another gated write
+// (`parole_deja_utilisee`, #742): an approval serves once.
 func (d *DB) ApprovalUsed(ctx context.Context, approvalID int64) (bool, error) {
 	used := false
 	err := d.readConn(ctx, func(c *sql.Conn) error {
+		claimed, err := approvalClaimedOnConn(ctx, c, approvalID)
+		if err != nil || claimed {
+			used = claimed
+			return err
+		}
 		answer, err := oneRow(ctx, c, "SELECT id FROM reponse_titulaire WHERE parole_id=? AND proposition_id IS NOT NULL",
 			approvalID)
 		if err != nil || answer != nil {

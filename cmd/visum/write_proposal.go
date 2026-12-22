@@ -144,7 +144,7 @@ func proposalDecideVerb(native nativeRead, v *leafValues, internal string, wantJ
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
-	approval, outcome := requireApproval(native, v, internal, textOptPtr(v, "parole"), wantJSON, stdout, stderr)
+	approval, outcome := requireLinkedApproval(native, v, internal, textOptPtr(v, "parole"), wantJSON, stdout, stderr)
 	if outcome != nil {
 		return outcome.code
 	}
