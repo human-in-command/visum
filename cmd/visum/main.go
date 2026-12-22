@@ -16,9 +16,10 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// version is the version this source tree is at; the release build injects the tag's own with
-// -ldflags "-X main.version=...".
-var version = "1.1.0"
+// version carries no release number in the source: the release build injects the tag's own
+// with -ldflags "-X main.version=...", and a plain source build falls back to a development
+// value so --version still answers something.
+var version = "0.0.0-dev"
 
 // The exit codes of the CLI contract, and the one of a message that could not be written.
 const (

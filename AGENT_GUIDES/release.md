@@ -12,7 +12,7 @@ How changes are recorded, how a version is cut, and what the GitHub Actions rele
 
 Two release channels share the same pipeline (`.github/workflows/release.yml`):
 
-- **Test (`vX.Y.Z-rc.N`)**: cut from green `main` as soon as a batch is ready. GitHub marks it a Pre-release and the container image is pushed as `:rc` only (never `:latest` or `:X.Y`). The default version in `cmd/visum/main.go` is aligned with it (and `cmd/visum/main_test.go`); the Git tag uses SemVer (`vX.Y.Z-rc.N`).
+- **Test (`vX.Y.Z-rc.N`)**: cut from green `main` as soon as a batch is ready. GitHub marks it a Pre-release and the container image is pushed as `:rc` only (never `:latest` or `:X.Y`). The source carries no release number (the pipeline injects the tag); the Git tag uses SemVer (`vX.Y.Z-rc.N`).
 - **Stable (`vX.Y.Z`)**: at most one per week, after at least three days of real use without a serious problem (an urgent `vX.Y.Z+1` may ship sooner for a severe bug). The GitHub release notes and `changelog.json` cover everything since the previous stable. Upgrading from a test version to the matching stable loses no data.
 
 ### Milestones and Notifications
@@ -34,7 +34,7 @@ Release history lives in [GitHub Releases](https://github.com/human-in-command/v
 
 ## Cutting a Release (Maintainers)
 
-1. Bump the version in `cmd/visum/main.go` and `cmd/visum/main_test.go` on a branch, open a pull request (`chore: release <version>`), wait for the required checks to pass, and merge it on GitHub. If new SQLite migrations were added in `internal/store/`, test the upgrade on a copy of a populated database before merging.
+1. If new SQLite migrations were added in `internal/store/` since the previous release, test the upgrade on a copy of a populated database first.
 2. Pull the updated `main`, create the tag `v<version>`, and push the tag (respecting any publication window defined in `AGENT.local.md`):
 
    ```bash

@@ -79,7 +79,7 @@ func TestVersion(t *testing.T) {
 		{"--db", "PATH", "--as", "owner", "--version"},
 	} {
 		stdout, stderr, code := call(t, argv...)
-		if code != exitOK || stdout != "visum 1.1.0\n" || stderr != "" {
+		if code != exitOK || stdout != "visum "+version+"\n" || stderr != "" {
 			t.Errorf("%s: exit %d, stdout %q, stderr %q", strings.Join(argv, " "), code, stdout, stderr)
 		}
 	}

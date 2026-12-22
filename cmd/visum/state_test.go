@@ -5,6 +5,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/human-in-command/visum/internal/core"
 )
 
 func dataOf(t *testing.T, doc map[string]any) map[string]any {
@@ -27,7 +29,7 @@ func TestStateOnAFreshDatabase(t *testing.T) {
 		t.Fatalf("envelope head: %+v", doc)
 	}
 	data := dataOf(t, doc)
-	if data["installed_version"] != "1.1.0" {
+	if data["installed_version"] != core.NormalizeVersion(version) {
 		t.Errorf("installed version: %v", data["installed_version"])
 	}
 	if data["last_welcomed_version"] != nil {
