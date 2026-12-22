@@ -11,7 +11,7 @@ import (
 func TestAutoSendTimestampsSinceSQL(t *testing.T) {
 	sql := autoSendTimestampsSinceSQL()
 	for _, want := range []string{
-		"SELECT e.le",
+		"SELECT e.le, COALESCE(e.client_key_id,0)",
 		"FROM envoi e",
 		"LEFT JOIN canal c ON c.id=e.canal_id",
 		"e.mode='auto'",

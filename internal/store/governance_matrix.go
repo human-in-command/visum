@@ -66,22 +66,23 @@ func sendRuleFromRow(row map[string]any) core.SendRule {
 		MandateTitle:      textPtr(row, "mandat_titre"),
 		MandateState:      textPtr(row, "mandat_etat"),
 		MandateCommitment: mustInt(row, "mandat_engagement") != 0,
+		MandateKeyID:      intPtr(row, mandateKeyColumn),
 		AccountID:         intPtr(row, "compte_id"),
 		SpaceID:           intPtr(row, "espace_id"),
 		Tool:              textPtr(row, "outil"),
 	}
 }
 
-// sendRules reads the matrix at now on a read connection and maps it to pure rules, reusing
-// the row readers and the nullable-integer reader of the memory reads.
+// sendRules reads the matrix at now on a read connection as pure rules, the lines that count for the caller only.
 func (d *DB) sendRules(ctx context.Context, now string) ([]core.SendRule, error) {
-	rows, err := d.MatrixAt(ctx, now)
+	var rules []core.SendRule
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		var err error
+		rules, err = d.modeRulesOnConn(ctx, c, now)
+		return err
+	})
 	if err != nil {
 		return nil, err
-	}
-	rules := make([]core.SendRule, 0, len(rows))
-	for _, row := range rows {
-		rules = append(rules, sendRuleFromRow(row))
 	}
 	return rules, nil
 }
@@ -123,7 +124,7 @@ type ModeMatrixOptions struct {
 	Location    *time.Location
 }
 
-// ModeMatrix is `mode matrix` (cmd_mode_matrice): the active lines, expired mandates out.
+// ModeMatrix is `mode matrix` (cmd_mode_matrice): the active lines that count for the caller, expired mandates out.
 func (d *DB) ModeMatrix(ctx context.Context, opts ModeMatrixOptions) (ModeMatrixResult, error) {
 	now := d.governanceNow(opts.Now)
 	defMark, err := checkedDefaultMark(opts.DefaultMark)
@@ -135,15 +136,15 @@ func (d *DB) ModeMatrix(ctx context.Context, opts ModeMatrixOptions) (ModeMatrix
 		rows, err := rowMap(ctx, c, `
 			SELECT m.id, m.envoi, m.marque, m.texte_marque, m.mandat_id, m.mandat_titre, m.defaut_systeme,
 				   c.titre AS canal, m.canal_type, p.nom AS personne, g.slug AS groupe, m.groupe_id,
-				   s.slug AS sujet
-			FROM v_matrice m LEFT JOIN canal c ON c.id=m.canal_id LEFT JOIN personne p ON p.id=m.personne_id
+				   s.slug AS sujet, md.client_key_id AS mandat_client_key_id
+			FROM v_matrice m LEFT JOIN mandat md ON md.id=m.mandat_id LEFT JOIN canal c ON c.id=m.canal_id LEFT JOIN personne p ON p.id=m.personne_id
 			LEFT JOIN groupe g ON g.id=m.groupe_id LEFT JOIN sujet s ON s.id=m.sujet_id
 			WHERE m.mandat_id IS NULL OR m.mandat_id NOT IN
 			  (SELECT id FROM mandat WHERE expire_le IS NOT NULL AND expire_le<=?) ORDER BY m.id`, now)
 		if err != nil {
 			return err
 		}
-		for _, row := range rows {
+		for _, row := range d.heldModeLines(rows) {
 			line := MatrixLine{
 				ID: mustInt(row, "id"), Send: rowString(row, "envoi"), Mark: rowString(row, "marque"),
 				MarkedText: textPtr(row, "texte_marque"), MandateID: intPtr(row, "mandat_id"),

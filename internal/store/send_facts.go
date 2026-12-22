@@ -107,10 +107,10 @@ func (d *DB) SendFactsOf(ctx context.Context, in SendFactsInput) (SendFacts, err
 		if err = sendGuardsOf(ctx, c, mustInt(channel, "id"), &facts); err != nil {
 			return err
 		}
-		if err = sendMandateOf(ctx, c, &facts); err != nil {
+		if err = d.sendMandateOf(ctx, c, &facts); err != nil {
 			return err
 		}
-		return sendOwnerFactsOf(ctx, c, message, &facts)
+		return d.sendOwnerFactsOf(ctx, c, message, &facts)
 	})
 	return facts, err
 }
@@ -169,38 +169,30 @@ func containsText(list []string, text string) bool {
 
 // sendMandateOf reads the mandate the mode names, with the approval behind it, and whether a mandate allows
 // commitments in this context (`engagement_du_mandat`: never in the mode never).
-func sendMandateOf(ctx context.Context, c *sql.Conn, facts *SendFacts) error {
+func (d *DB) sendMandateOf(ctx context.Context, c *sql.Conn, facts *SendFacts) error {
 	if id := facts.Mode.MandateID; id != nil {
-		row, err := oneRow(ctx, c, "SELECT m.etat, m.expire_le, m.parole_id, m.supervision, m.titre, "+
-			"p.statut_verif AS parole_statut, p.source AS parole_source FROM mandat m "+
-			"LEFT JOIN parole p ON p.id=m.parole_id WHERE m.id=?", *id)
+		row, err := d.mandateOnConn(ctx, c, *id)
 		if err != nil {
 			return err
 		}
 		if row != nil {
-			facts.Mandate = &core.MandateEvidence{State: rowString(row, "etat"), ExpiresAt: rowString(row, "expire_le"),
-				ApprovalID: intPtr(row, "parole_id"), ApprovalStatus: rowString(row, "parole_statut"),
-				ApprovalSource: rowString(row, "parole_source")}
+			facts.Mandate = mandateEvidenceFrom(row)
 			facts.MandateSupervision = rowString(row, "supervision")
 			facts.MandateTitle = rowString(row, "titre")
 		}
 	}
-	if facts.Mode.Send == core.SendNever || facts.Mode.CommitmentMandateID == nil {
+	if facts.Mode.Send == core.SendNever {
 		return nil
 	}
-	row, err := oneRow(ctx, c, "SELECT engagement FROM mandat WHERE id=? AND etat='actif'", *facts.Mode.CommitmentMandateID)
-	if err != nil || row == nil {
-		return err
-	}
-	value, _ := mapInt(row, "engagement")
-	facts.CommitmentMandate = value != 0
-	return nil
+	allowed, err := d.commitmentMandateOnConn(ctx, c, facts.Mode.CommitmentMandateID)
+	facts.CommitmentMandate = allowed
+	return err
 }
 
 // sendOwnerFactsOf reads the kill switch, whether the owner wrote the message answered, its unread attachments, and who
 // the owner is.
-func sendOwnerFactsOf(ctx context.Context, c *sql.Conn, message map[string]any, facts *SendFacts) error {
-	suspended, err := autoSuspendedOnConn(ctx, c)
+func (d *DB) sendOwnerFactsOf(ctx context.Context, c *sql.Conn, message map[string]any, facts *SendFacts) error {
+	suspended, err := d.autoSuspendedOnConn(ctx, c)
 	if err != nil {
 		return err
 	}

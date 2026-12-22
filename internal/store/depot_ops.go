@@ -468,16 +468,13 @@ func (d *DB) AddStateOnConn(ctx context.Context, c *sql.Conn, stateTable string,
 	return nil
 }
 
-// MatrixAt reads the rows of v_matrice as if the mandates due at now were already expired: strictly a
-// read, nothing is written (depot.matrice_a). The rows answer as maps keyed by column name.
+// MatrixAt reads the mode lines that count for the caller as if the mandates due at now were already expired: strictly
+// a read, nothing is written (depot.matrice_a). The rows answer as maps keyed by column name.
 func (d *DB) MatrixAt(ctx context.Context, now string) ([]map[string]any, error) {
 	var rows []map[string]any
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		var err error
-		rows, err = rowMap(ctx, c,
-			"SELECT v.*, COALESCE(m.engagement, 0) AS mandat_engagement FROM v_matrice v "+
-				"LEFT JOIN mandat m ON m.id=v.mandat_id "+
-				"WHERE v.mandat_id IS NULL OR (m.expire_le IS NULL OR m.expire_le>?) ORDER BY v.id", now)
+		rows, err = d.modeLinesOnConn(ctx, c, now)
 		return err
 	})
 	if err != nil {

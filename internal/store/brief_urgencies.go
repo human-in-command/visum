@@ -14,8 +14,8 @@ import (
 )
 
 // briefUrgencies is `_urgences` (the parts the ported store reads answer).
-func briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator,
-	scope *core.SpaceScope, view WakeupView) ([]string, *DeferredQualification, error) {
+func (d *DB) briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator,
+	scope *core.SpaceScope) ([]string, *DeferredQualification, error) {
 	lines := []string{}
 	sinceRow := ""
 	if now, err := core.ParseUTC(nowISO); err == nil {
@@ -23,9 +23,9 @@ func briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.L
 	}
 	for _, part := range []func() ([]string, error){
 		func() ([]string, error) { return briefUncertainSends(ctx, c, sinceRow, scope) },
-		func() ([]string, error) { return briefSourceWarnings(ctx, c, sinceRow) },
+		func() ([]string, error) { return d.briefSourceWarnings(ctx, c, sinceRow) },
 		func() ([]string, error) { return briefUnsentApprovals(ctx, c, sinceRow, scope) },
-		func() ([]string, error) { return briefOwnerWaits(ctx, c, view) },
+		func() ([]string, error) { return d.briefOwnerWaits(ctx, c) },
 	} {
 		found, err := part()
 		if err != nil {
@@ -81,7 +81,7 @@ func briefUncertainSends(ctx context.Context, c *sql.Conn, sinceRow string, scop
 }
 
 // briefSourceWarnings names the sources no longer read and the suspension of automatic sends.
-func briefSourceWarnings(ctx context.Context, c *sql.Conn, sinceRow string) ([]string, error) {
+func (d *DB) briefSourceWarnings(ctx context.Context, c *sql.Conn, sinceRow string) ([]string, error) {
 	lines := []string{}
 	connectorRows, err := rowMap(ctx, c,
 		"SELECT DISTINCT connecteur FROM passe WHERE mode<>'a_sec' AND debut>?", sinceRow) //nolint:misspell // stored pass mode, shared with Python
@@ -104,7 +104,7 @@ func briefSourceWarnings(ctx context.Context, c *sql.Conn, sinceRow string) ([]s
 			lines = append(lines, fmt.Sprintf("%s is not being read any more: what follows may be out of date", connector))
 		}
 	}
-	if suspended, err := autoSuspendedOnConn(ctx, c); err != nil {
+	if suspended, err := d.autoSuspendedOnConn(ctx, c); err != nil {
 		return nil, err
 	} else if suspended {
 		lines = append(lines, "automatic sends are suspended")
@@ -154,9 +154,9 @@ func briefOwnerWaitWakeupsSQL() string {
 }
 
 // briefOwnerWaits names the wake-ups not seen and the mandates waiting for the owner.
-func briefOwnerWaits(ctx context.Context, c *sql.Conn, view WakeupView) ([]string, error) {
+func (d *DB) briefOwnerWaits(ctx context.Context, c *sql.Conn) ([]string, error) {
 	lines := []string{}
-	wakeupRow, err := oneRow(ctx, c, briefOwnerWaitWakeupsSQL()+" AND "+view.waiting("reveil"))
+	wakeupRow, err := oneRow(ctx, c, briefOwnerWaitWakeupsSQL()+" AND "+d.wakeupView.waiting("reveil"))
 	if err != nil {
 		return nil, err
 	}
@@ -166,11 +166,11 @@ func briefOwnerWaits(ctx context.Context, c *sql.Conn, view WakeupView) ([]strin
 			lines = append(lines, fmt.Sprintf("%d wake-up(s) not seen, the last: `visum wakeup show %d`", n, last))
 		}
 	}
-	mandateRows, err := rowMap(ctx, c, "SELECT id, titre FROM mandat WHERE etat='propose' ORDER BY id")
+	mandateRows, err := rowMap(ctx, c, "SELECT id, titre, client_key_id FROM mandat WHERE etat='propose' ORDER BY id")
 	if err != nil {
 		return nil, err
 	}
-	for _, row := range mandateRows {
+	for _, row := range d.seenMandates(mandateRows) {
 		lines = append(lines, fmt.Sprintf("mandate %d waits for the owner: %s", mustInt(row, "id"), rowString(row, "titre")))
 	}
 	return lines, nil

@@ -216,6 +216,8 @@ func clientKeyListData(keys []store.ClientKeyRecord, reaches map[int64][]store.C
 			fld("created_at", localTextValue(&rec.CreatedAt, loc)),
 			fld("revoked_at", localTextValue(rec.RevokedAt, loc)),
 			fld("active", core.BoolValue(rec.RevokedAt == nil)),
+			fld("caps", capsValue(rec.Caps)),
+			fld("auto_suspended", core.BoolValue(rec.Suspended)),
 			fld("reach", clientKeyReachValue(reaches[rec.ID])),
 			fld("subscriptions", subscriptionsValue(subscriptions[rec.ID])),
 			fld("wake", keyWakeValue(rec.ID, commands)),

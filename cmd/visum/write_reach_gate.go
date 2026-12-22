@@ -24,6 +24,7 @@ const (
 	targetPreflight = "preflight"
 	targetProposal  = "proposition"
 	targetEvent     = "evenement"
+	targetClientKey = "client_key"
 )
 
 // writeTargetRef is one target the command line names.
@@ -76,6 +77,8 @@ func writeTargetsOf(internal string, v *leafValues) (targets []writeTargetRef, r
 	case "agenda repondre", "agenda modifier", "agenda supprimer", "agenda bloc retirer":
 		add(targetEvent, v.pos(0))
 		add(targetPreflight, v.text("preflight"))
+	case "auto suspendre":
+		add(targetClientKey, v.text("cle_client")) // none named: the switch of every key, which any agent may turn
 	case "agenda creer", "agenda reunion":
 		add(targetPreflight, v.text("preflight"))
 	}
@@ -111,6 +114,12 @@ func requireWriteTarget(ctx context.Context, native nativeRead, target writeTarg
 		return core.WriteTargetFound(reach, found)
 	}
 	switch target.kind {
+	case targetClientKey:
+		id, err := strconv.ParseInt(strings.TrimSpace(target.ref), 10, 64)
+		if err != nil {
+			id = 0
+		}
+		return core.KeySuspensionInReach(reach, native.db.CallerKeyID(), id)
 	case targetChannel:
 		channel, err := native.db.FindPreflightChannel(ctx, target.ref, native.rt.tr)
 		var refusal *core.AppError
@@ -169,6 +178,29 @@ func requireRoutedAccount(ctx context.Context, native nativeRead, account *core.
 		return err
 	}
 	return requireSendingAccount(native, account)
+}
+
+// trialReachAccount is the database account a new conversation is opened under by a key with a reach in a trial
+// database, whose configuration names none of them. nil for every other call; asked, the account the call names, is
+// refused like any target when the reach does not hold it.
+func trialReachAccount(ctx context.Context, native nativeRead, asked string) (*core.ReachAccount, error) {
+	reach := native.db.Reach()
+	if reach == nil {
+		return nil, nil
+	}
+	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
+	if err != nil || trial != "1" {
+		return nil, err
+	}
+	accounts, err := native.db.ReachAccounts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	account, found := core.TrialReachAccount(reach, accounts, asked)
+	if !found {
+		return nil, core.WriteTargetFound(reach, false)
+	}
+	return &account, nil
 }
 
 // givenApprovalVerify is the `[approval] verify` that weighs an approval given with a command: the configured one,

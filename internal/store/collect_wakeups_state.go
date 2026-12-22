@@ -190,6 +190,9 @@ func (d *DB) planAndEmitPassWakeupsOnConn(ctx context.Context, c *sql.Conn,
 	if err := clearPostponedOnConn(ctx, c, plan.Done); err != nil {
 		return PassWakeupOutcome{}, err
 	}
+	if err := d.showReportLinesOnConn(ctx, c, lines); err != nil {
+		return PassWakeupOutcome{}, err
+	}
 	return PassWakeupOutcome{Wakeups: lines, Postponed: postponed, PendingSignals: toSignal}, nil
 }
 

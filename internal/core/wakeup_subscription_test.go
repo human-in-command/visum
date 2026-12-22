@@ -237,3 +237,25 @@ func TestRouteWakeupsCutTextCountsTheShareOnly(t *testing.T) {
 		t.Errorf("main text %q: want its own message alone", detail)
 	}
 }
+
+func TestAKeyIsNotWokenByReasonForTheAutomaticChannelOfAnother(t *testing.T) {
+	wakeups := incomingWakeup(1, 2)
+	wakeups[0].Reason = WakeupAutoChannel
+	fact := func(id int64, others ...int64) WakeupRouteMessage {
+		return WakeupRouteMessage{WakeupMessage: WakeupMessage{ID: id, ChannelID: id}, AutoForOthers: others}
+	}
+	routed := routedIDs(route(t, wakeups, WakeupRouting{
+		Keys: []WakeupKey{{ID: 4}, {ID: 5}, {ID: 6}},
+		Subscriptions: []WakeupSubscription{
+			{KeyID: 4, Axis: SubscriptionReason, Reason: WakeupAutoChannel},
+			{KeyID: 5, Axis: SubscriptionReason, Reason: WakeupAutoChannel},
+			{KeyID: 6, Axis: SubscriptionReason, Reason: WakeupIncoming},
+		},
+		Messages: map[int64]WakeupRouteMessage{1: fact(1, 5, 6), 2: fact(2, 4, 5)},
+	}))
+	want := map[int64]map[string][]int64{4: {WakeupAutoChannel: {1}}, 6: {WakeupAutoChannel: {1}},
+		MainWakeupKey: {WakeupAutoChannel: {2}}}
+	if !reflect.DeepEqual(routed, want) {
+		t.Errorf("got %v, want %v: message 1 is automatic for key 4 only, message 2 for key 6 only", routed, want)
+	}
+}

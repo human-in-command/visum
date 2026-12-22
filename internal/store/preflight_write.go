@@ -92,22 +92,16 @@ func (d *DB) PreflightFactsOf(ctx context.Context, reference string) (PreflightF
 }
 
 // ActiveCommitmentMandate says whether an active mandate allows commitments (`engagement_du_mandat`): the mandate the
-// mode names, when it is active and carries the field.
+// mode names, when it is active, carries the field and serves the caller.
 func (d *DB) ActiveCommitmentMandate(ctx context.Context, mandateID *int64) (bool, error) {
 	if mandateID == nil {
 		return false, nil
 	}
 	allowed := false
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, "SELECT engagement FROM mandat WHERE id=? AND etat='actif'", *mandateID)
-		if err != nil {
-			return err
-		}
-		if row != nil {
-			value, _ := mapInt(row, "engagement")
-			allowed = value != 0
-		}
-		return nil
+		var err error
+		allowed, err = d.commitmentMandateOnConn(ctx, c, mandateID)
+		return err
 	})
 	return allowed, err
 }

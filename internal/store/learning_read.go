@@ -118,7 +118,7 @@ func (d *DB) LearningSignals(ctx context.Context, opts LearningSignalOptions) (L
 			return err
 		}
 		signals = append(signals, core.DetectLearningCases(cases, nowISO, core.LearningCaseInactiveDays, tr)...)
-		candidates, err := learningMandateCandidatesOnConn(ctx, c, nowISO)
+		candidates, err := d.learningMandateCandidatesOnConn(ctx, c, nowISO)
 		if err != nil {
 			return err
 		}

@@ -194,21 +194,3 @@ func (d *DB) journalSubscriptionsOnConn(ctx context.Context, c *sql.Conn, change
 		fmt.Sprintf("label=%q prefix=%s targets=[%s] wakeups_returned=%d", change.Key.Label, change.Key.Prefix,
 			strings.Join(parts, ","), change.Returned), actor, 0)
 }
-
-// activeClientKeyOnConn reads a key a change is about: sql.ErrNoRows when it does not exist, ErrClientKeyRevoked when
-// it is revoked.
-func activeClientKeyOnConn(ctx context.Context, c *sql.Conn, keyID int64) (ClientKeyRecord, error) {
-	row, err := oneRow(ctx, c,
-		"SELECT id, label, prefix, role, created_at, revoked_at FROM main.client_key WHERE id=?", keyID)
-	if err != nil {
-		return ClientKeyRecord{}, err
-	}
-	if row == nil {
-		return ClientKeyRecord{}, sql.ErrNoRows
-	}
-	rec := clientKeyFromRow(row)
-	if rec.RevokedAt != nil {
-		return ClientKeyRecord{}, ErrClientKeyRevoked
-	}
-	return rec, nil
-}

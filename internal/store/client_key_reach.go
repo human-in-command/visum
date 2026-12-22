@@ -145,7 +145,7 @@ func replaceClientKeyReachOnConn(ctx context.Context, c *sql.Conn, d *DB, keyID 
 			idList(spaceIDs), idList(accountIDs)), actor, 0)
 }
 
-// idList is ids as `[1,2]`, for a journal line.
+// idList is ids as `[1,2]`: a line of the journal, or the JSON list a statement takes.
 func idList(ids []int64) string {
 	parts := make([]string, len(ids))
 	for i, id := range ids {

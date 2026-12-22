@@ -48,8 +48,8 @@ func proposalInReach(column string) string {
 
 // reachViews are the tables a reach shadows, each with the condition that keeps a row of `t`: every table that carries
 // a conversation, a message, an event, an account or a space. The memory of the owner (people, topics, cases, notes,
-// rules, mandates) is not partitioned by space and is not cut (#771, Q1), except for the commands over that memory
-// themselves, which see only the people in reach (reach_memory.go, #799).
+// rules, mandates) is not partitioned by space and is not cut (#771, Q1), but for the people, whom every command meets
+// only inside the reach, and for the cases and styles of the commands over that memory (reach_memory.go, #799).
 //
 // The other tables that point at a conversation, a message, an account or a space stay unshadowed, each for a reason
 // checked against the reach-aware commands (the command table of cmd/visum):
@@ -175,7 +175,7 @@ func reachDropStatements() []string {
 }
 
 // SetReach cuts every later read of this depot to a key's resolved reach, installing the cut on the connection at
-// once so a failure surfaces at the gate. memory cuts the owner's memory too (reach_memory.go). A nil reach changes
+// once so a failure surfaces at the gate. memory cuts the cases and styles too (reach_memory.go). A nil reach changes
 // nothing: open mode, a key without a reach.
 func (d *DB) SetReach(ctx context.Context, r *core.Reach, memory bool) error {
 	if r == nil {

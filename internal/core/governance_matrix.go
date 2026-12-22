@@ -82,6 +82,7 @@ type SendRule struct {
 	MandateTitle      *string
 	MandateState      *string
 	MandateCommitment bool
+	MandateKeyID      *int64 // the client key the mandate names (#797), nil for none
 	AccountID         *int64
 	SpaceID           *int64
 	Tool              *string

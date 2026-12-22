@@ -606,7 +606,7 @@ $ visum --json auto nope
 }
 $ visum auto resume --help
 [exit 0]
-usage: visum auto resume [-h] --approval APPROVAL
+usage: visum auto resume [-h] --approval APPROVAL [--key KEY]
 
 re-enable automatic sending (owner's approval required)
 
@@ -614,6 +614,8 @@ options:
   -h, --help            show this help message and exit
   --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
                         "phone call, 12/07"); verified only with [approval] verify
+  --key KEY             resume the automatic sends of this client key only (its id in `client-key
+                        list`); the global suspension does not move
 $ visum auto state --help
 [exit 0]
 usage: visum auto state [-h]
@@ -624,7 +626,7 @@ options:
   -h, --help            show this help message and exit
 $ visum auto suspend --help
 [exit 0]
-usage: visum auto suspend [-h] [--approval APPROVAL]
+usage: visum auto suspend [-h] [--approval APPROVAL] [--key KEY]
 
 stop all automatic sending (global kill switch)
 
@@ -632,6 +634,8 @@ options:
   -h, --help            show this help message and exit
   --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
                         "phone call, 12/07"); verified only with [approval] verify
+  --key KEY             suspend the automatic sends of this client key only (its id in `client-key
+                        list`); without it, those of every key
 $ visum backup --help
 [exit 0]
 usage: visum backup [-h] [--dir DIR] [--keep KEEP]
@@ -982,6 +986,7 @@ client keys an agent presents when access_mode is protected
 
 positional arguments:
   <verb>
+  caps                  set the automatic-send caps of one client key
   create                issue a new client key and show it once
   list                  list the client keys, their label, prefix and state
   revoke                revoke one client key by its id
@@ -1000,7 +1005,7 @@ visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
 $ visum client-key nope
 [exit 2]
-visum: error: argument <verb>: invalid choice: 'nope' (choose from create, list, revoke, role, scope, subscribe, unsubscribe, wake)
+visum: error: argument <verb>: invalid choice: 'nope' (choose from caps, create, list, revoke, role, scope, subscribe, unsubscribe, wake)
   fix: `visum --help`, `visum <object> <verb> --help`
 $ visum --json client-key nope
 [exit 2]
@@ -1012,10 +1017,27 @@ $ visum --json client-key nope
   "exit": 2,
   "family": "usage",
   "message": "Invalid arguments or command.",
-  "reason": "argument <verb>: invalid choice: 'nope' (choose from create, list, revoke, role, scope, subscribe, unsubscribe, wake)",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from caps, create, list, revoke, role, scope, subscribe, unsubscribe, wake)",
   "fix": "`visum --help`, `visum <object> <verb> --help`"
  }
 }
+$ visum client-key caps --help
+[exit 0]
+usage: visum client-key caps [-h] [--hourly HOURLY] [--daily DAILY] [--approval APPROVAL] id
+
+set the automatic-send caps of one client key
+
+positional arguments:
+  id                    id of the client key, as `client-key list` shows it
+
+options:
+  -h, --help            show this help message and exit
+  --hourly HOURLY       most automatic sends of this key in one hour, 0 for no cap of its own; the
+                        global cap stays above it
+  --daily DAILY         most automatic sends of this key in 24 hours, 0 for no cap of its own; the
+                        global cap stays above it
+  --approval APPROVAL   the owner's approval, required to raise or remove a cap: where and when they
+                        agreed
 $ visum client-key create --help
 [exit 0]
 usage: visum client-key create [-h] --label LABEL --role {reader,drafter,sender,owner,admin}
@@ -2236,7 +2258,7 @@ usage: visum mandate set [-h] --title TITLE [--text TEXT] [--channel CHANNEL]
        [--mark {marked,ninja}] [--marked-text MARKED_TEXT] [--line LINE] [--approval APPROVAL]
        [--commitment] [--supervision {report_each_time,report_at_checkpoint,none,per_phase}]
        [--expires-at EXPIRES_AT] [--origin {owner,suggested,assistant,import}]
-       [--justification JUSTIFICATION] [--ticket TICKET]
+       [--justification JUSTIFICATION] [--ticket TICKET] [--key KEY]
 
 create a mandate: active with --approval, otherwise proposed; requires at least one matrix rule
 
@@ -2272,6 +2294,9 @@ options:
                                               or import
   --justification JUSTIFICATION               why the mandate is granted
   --ticket TICKET                             ticket reference of the mandate
+  --key KEY                                   the client key the mandate serves, and no other (its
+                                              id in `client-key list`); without it, the calls
+                                              without a key and the owner and admin keys
 $ visum mandate suggestions --help
 [exit 0]
 usage: visum mandate suggestions [-h]

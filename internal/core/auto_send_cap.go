@@ -127,6 +127,24 @@ func computeWindowStatus(capLimit int, times []time.Time, window time.Duration) 
 // When both caps are off (the default) or below cap, it returns nil.
 func EvaluateAutoSendCaps(caps AutoSendCaps, sendTimesUTC []string, now time.Time, loc *time.Location,
 	tr *Translator) []Refusal {
+	return evaluateCaps(caps, sendTimesUTC, now, loc, tr, globalCapTexts)
+}
+
+// capTexts are the message and rule-label keys of the two refusals of a pair of caps.
+type capTexts struct {
+	hourly, hourlyRule, daily, dailyRule string
+}
+
+// The texts of the global caps, and those of the caps of one client key (#797).
+var (
+	globalCapTexts = capTexts{"regles.auto_send_cap_hourly", "rule_label.setting_auto_cap_hourly",
+		"regles.auto_send_cap_daily", "rule_label.setting_auto_cap_daily"}
+	keyCapTexts = capTexts{"regles.auto_send_cap_key_hourly", "rule_label.client_key_caps",
+		"regles.auto_send_cap_key_daily", "rule_label.client_key_caps"}
+)
+
+func evaluateCaps(caps AutoSendCaps, sendTimesUTC []string, now time.Time, loc *time.Location, tr *Translator,
+	texts capTexts) []Refusal {
 	if !caps.Active() {
 		return nil
 	}
@@ -136,12 +154,10 @@ func EvaluateAutoSendCaps(caps AutoSendCaps, sendTimesUTC []string, now time.Tim
 	status := ComputeAutoSendCapStatus(caps, sendTimesUTC, now)
 	var refusals []Refusal
 	if caps.Hourly > 0 && status.Hourly.Used >= caps.Hourly {
-		refusals = append(refusals, capRefusal(tr, "regles.auto_send_cap_hourly",
-			"rule_label.setting_auto_cap_hourly", status.Hourly, loc))
+		refusals = append(refusals, capRefusal(tr, texts.hourly, texts.hourlyRule, status.Hourly, loc))
 	}
 	if caps.Daily > 0 && status.Daily.Used >= caps.Daily {
-		refusals = append(refusals, capRefusal(tr, "regles.auto_send_cap_daily",
-			"rule_label.setting_auto_cap_daily", status.Daily, loc))
+		refusals = append(refusals, capRefusal(tr, texts.daily, texts.dailyRule, status.Daily, loc))
 	}
 	return refusals
 }

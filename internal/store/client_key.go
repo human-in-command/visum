@@ -25,7 +25,12 @@ type ClientKeyRecord struct {
 	Role      string // one of core.ClientRoles; anything else is refused everything
 	CreatedAt string // stored UTC ISO
 	RevokedAt *string
+	Caps      core.AutoSendCaps // its own automatic-send caps, 0 for none (#797)
+	Suspended bool              // its automatic sends are suspended (#797)
 }
+
+// clientKeyColumns is what a read of a key takes, never its hash.
+const clientKeyColumns = "id, label, prefix, role, created_at, revoked_at, auto_cap_hourly, auto_cap_daily, auto_suspended"
 
 // clientKeyFromRow reads one row of the client_key table (never the hash column).
 func clientKeyFromRow(row map[string]any) ClientKeyRecord {
@@ -36,6 +41,8 @@ func clientKeyFromRow(row map[string]any) ClientKeyRecord {
 		Role:      rowString(row, "role"),
 		CreatedAt: rowString(row, "created_at"),
 		RevokedAt: textPtr(row, "revoked_at"),
+		Caps:      clientKeyCaps(row),
+		Suspended: mustInt(row, "auto_suspended") != 0,
 	}
 }
 
@@ -89,20 +96,14 @@ func (d *DB) CreateClientKeyWithReach(ctx context.Context, label, keyHash, prefi
 func (d *DB) ListClientKeys(ctx context.Context) ([]ClientKeyRecord, error) {
 	var out []ClientKeyRecord
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		rows, err := c.QueryContext(ctx,
-			"SELECT id, label, prefix, role, created_at, revoked_at FROM client_key ORDER BY id ASC")
+		rows, err := rowMap(ctx, c, "SELECT "+clientKeyColumns+" FROM client_key ORDER BY id ASC")
 		if err != nil {
 			return fmt.Errorf("read the client keys: %w", err)
 		}
-		defer func() { _ = rows.Close() }()
-		for rows.Next() {
-			var rec ClientKeyRecord
-			if err := rows.Scan(&rec.ID, &rec.Label, &rec.Prefix, &rec.Role, &rec.CreatedAt, &rec.RevokedAt); err != nil {
-				return fmt.Errorf("read one client key: %w", err)
-			}
-			out = append(out, rec)
+		for _, row := range rows {
+			out = append(out, clientKeyFromRow(row))
 		}
-		return rows.Err()
+		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -121,7 +122,7 @@ func (d *DB) RevokeClientKey(ctx context.Context, id int64, served bool, actor,
 	var changed bool
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		row, err := oneRow(ctx, c,
-			"SELECT id, label, prefix, role, created_at, revoked_at FROM client_key WHERE id=?", id)
+			"SELECT "+clientKeyColumns+" FROM client_key WHERE id=?", id)
 		if err != nil {
 			return err
 		}
@@ -175,7 +176,7 @@ func (d *DB) SetClientKeyRole(ctx context.Context, id int64, role string, served
 	var changed bool
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		row, err := oneRow(ctx, c,
-			"SELECT id, label, prefix, role, created_at, revoked_at FROM client_key WHERE id=?", id)
+			"SELECT "+clientKeyColumns+" FROM client_key WHERE id=?", id)
 		if err != nil {
 			return err
 		}

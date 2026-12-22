@@ -36,7 +36,7 @@ func TestConsoleAndKeyLeavesAreClosedLists(t *testing.T) {
 	if got := strings.Join(leavesOfClass(core.ClassConsole), ", "); got != "client-key wake, demo, mcp, serve" {
 		t.Errorf("console leaves: %s", got)
 	}
-	want := "client-key create, client-key list, client-key revoke, client-key role, client-key scope, " +
+	want := "client-key caps, client-key create, client-key list, client-key revoke, client-key role, client-key scope, " +
 		"client-key subscribe, client-key unsubscribe"
 	if got := strings.Join(leavesOfClass(core.ClassKeyAdmin), ", "); got != want {
 		t.Errorf("key administration leaves: %s", got)
@@ -100,6 +100,10 @@ func TestRoleWitnessLeaves(t *testing.T) {
 		{core.RoleOwner, "client-key create", false},
 		{core.RoleOwner, "client-key list", false},
 		{core.RoleAdmin, "client-key role", true},
+		{core.RoleOwner, "client-key caps", false},
+		{core.RoleAdmin, "client-key caps", true},
+		{core.RoleReader, "auto suspend", false},
+		{core.RoleDrafter, "auto suspend", true},
 		{core.RoleAdmin, "client-key create", true},
 		{core.RoleAdmin, "send", true},
 		{"", "state", false},

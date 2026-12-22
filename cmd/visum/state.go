@@ -288,6 +288,7 @@ type autoSendSafetyState struct {
 	capStatus        core.AutoSendCapStatus
 	blockAttachments bool
 	accessMode       string
+	key              *store.CallerKeyLimits // the limits of the calling key (#797), nil without one
 }
 
 func readAutoSendSafetyState(ctx context.Context, db *store.DB, conf *core.INIFile, now time.Time) (autoSendSafetyState, error) {
@@ -303,7 +304,12 @@ func readAutoSendSafetyState(ctx context.Context, db *store.DB, conf *core.INIFi
 	if err != nil {
 		return autoSendSafetyState{}, err
 	}
+	limits, err := db.CallerKeyLimits(ctx, now)
+	if err != nil {
+		return autoSendSafetyState{}, err
+	}
 	return autoSendSafetyState{
+		key:              limits,
 		caps:             caps,
 		capStatus:        capStatus,
 		blockAttachments: core.ParseAutoBlockAttachmentsValue(raw, found),
@@ -449,6 +455,7 @@ func stateData(native nativeRead, snap store.StateSnapshot, notes []store.StateN
 		{Key: "mode_collecte", Value: nullableTextValue(snap.CollectMode)}, //nolint:misspell // internal key, translated at the boundary
 		{Key: "auto_suspendu", Value: core.BoolValue(snap.AutoSuspended)},
 	}
+	fields = append(fields, callerKeyFields(safety.key, native.rt.loc)...)
 	if safety.caps.Active() {
 		fields = append(fields, core.Field{Key: "auto_send_caps", Value: core.AutoSendCapsValue(safety.caps, safety.capStatus, native.rt.loc)})
 	}

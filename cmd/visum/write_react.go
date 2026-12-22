@@ -104,7 +104,7 @@ func (r *reactRun) load(ctx context.Context, conn core.ConnectorRead) (reactFact
 	if err != nil {
 		return reactFacts{}, r.failStore(err), true
 	}
-	mandate, err := r.native.db.ReactMandateEvidence(ctx, mode.MandateID)
+	mandate, err := r.native.db.MandateEvidenceOf(ctx, mode.MandateID)
 	if err != nil {
 		return reactFacts{}, r.failStore(err), true
 	}

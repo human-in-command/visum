@@ -56,32 +56,48 @@ func readAutoSendCapsOnConn(ctx context.Context, c *sql.Conn) (core.AutoSendCaps
 	return core.AutoSendCaps{Hourly: hourly, Daily: daily}, nil
 }
 
-// readAutoSendTimesSinceOnConn reads the UTC send timestamps (`envoi.le`) strictly after sinceISO.
-func readAutoSendTimesSinceOnConn(ctx context.Context, c *sql.Conn, query, sinceISO string) ([]string, error) {
+// scopedCapsOnConn reads the caps the caller sends under: the global ones and, with a key, its own (#797).
+func (d *DB) scopedCapsOnConn(ctx context.Context, c *sql.Conn) (core.ScopedCaps, error) {
+	global, err := readAutoSendCapsOnConn(ctx, c)
+	if err != nil || d.keyCaller.ID == 0 {
+		return core.ScopedCaps{Global: global}, err
+	}
+	row, err := oneRow(ctx, c, guardKeyCapsSQL, d.keyCaller.ID)
+	if err != nil {
+		return core.ScopedCaps{}, fmt.Errorf("read the caps of the client key #%d: %w", d.keyCaller.ID, err)
+	}
+	if row == nil {
+		return core.ScopedCaps{}, fmt.Errorf("read the caps of the client key #%d: %w", d.keyCaller.ID, sql.ErrNoRows)
+	}
+	return core.ScopedCaps{Global: global, Key: clientKeyCaps(row)}, nil
+}
+
+// readAutoSendsSinceOnConn reads the automatic sends strictly after sinceISO, each with the key that made it.
+func readAutoSendsSinceOnConn(ctx context.Context, c *sql.Conn, query, sinceISO string) ([]core.AutoSend, error) {
 	rows, err := c.QueryContext(ctx, query, sinceISO)
 	if err != nil {
 		return nil, fmt.Errorf("count automatic sends since %s: %w", sinceISO, err)
 	}
 	defer func() { _ = rows.Close() }()
-	var times []string
+	var sends []core.AutoSend
 	for rows.Next() {
-		var le string
-		if err := rows.Scan(&le); err != nil {
-			return nil, fmt.Errorf("scan automatic send timestamp: %w", err)
+		var send core.AutoSend
+		if err := rows.Scan(&send.AtUTC, &send.KeyID); err != nil {
+			return nil, fmt.Errorf("scan automatic send: %w", err)
 		}
-		times = append(times, le)
+		sends = append(sends, send)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("read automatic send timestamps: %w", err)
+		return nil, fmt.Errorf("read automatic sends: %w", err)
 	}
-	return times, nil
+	return sends, nil
 }
 
-// checkAutoSendCapOnConn enforces active hourly and daily automatic-send caps inside the same
-// write transaction that inserts an `envoi` row with `mode='auto'`.
-func checkAutoSendCapOnConn(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location,
+// checkAutoSendCapOnConn enforces the active automatic-send caps, the global ones and those of the caller's key, inside
+// the same write transaction that inserts an `envoi` row with `mode='auto'`.
+func (d *DB) checkAutoSendCapOnConn(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location,
 	tr *core.Translator) error {
-	caps, err := readAutoSendCapsOnConn(ctx, c)
+	caps, err := d.scopedCapsOnConn(ctx, c)
 	if err != nil || !caps.Active() {
 		return err
 	}
@@ -90,22 +106,21 @@ func checkAutoSendCapOnConn(ctx context.Context, c *sql.Conn, nowISO string, loc
 		return fmt.Errorf("parse reservation timestamp %q: %w", nowISO, err)
 	}
 	window := core.AutoCapWindowHourly
-	if caps.Daily > 0 {
+	if caps.Global.Daily > 0 || caps.Key.Daily > 0 {
 		window = core.AutoCapWindowDaily
 	}
-	sinceISO := core.ToUTCISO(now.Add(-window))
-	times, err := readAutoSendTimesSinceOnConn(ctx, c, guardAutoSendsSQL, sinceISO)
+	sends, err := readAutoSendsSinceOnConn(ctx, c, guardAutoSendsSQL, core.ToUTCISO(now.Add(-window)))
 	if err != nil {
 		return err
 	}
-	if refusals := core.EvaluateAutoSendCaps(caps, times, now, loc, tr); len(refusals) > 0 {
+	if refusals := core.EvaluateScopedCaps(caps, sends, d.keyCaller.ID, now, loc, tr); len(refusals) > 0 {
 		return core.NewRefusals(refusals...)
 	}
 	return nil
 }
 
-// AutoSendCapSnapshot reads active automatic-send caps and counts in both rolling windows for
-// `state` and `welcome` without modifying `state_read.go` or `welcome.go`.
+// AutoSendCapSnapshot reads the global automatic-send caps and their counts in both rolling windows, for `state` and
+// `welcome`. Under a reach the count is what the reach shows.
 func (d *DB) AutoSendCapSnapshot(ctx context.Context, now time.Time) (core.AutoSendCaps, core.AutoSendCapStatus, error) {
 	var caps core.AutoSendCaps
 	var status core.AutoSendCapStatus
@@ -115,13 +130,15 @@ func (d *DB) AutoSendCapSnapshot(ctx context.Context, now time.Time) (core.AutoS
 		if rerr != nil || !caps.Active() {
 			return rerr
 		}
-		sinceISO := core.ToUTCISO(now.UTC().Add(-core.AutoCapWindowDaily))
-		times, rerr := readAutoSendTimesSinceOnConn(ctx, c, autoSendTimestampsSinceSQL(), sinceISO)
+		sends, rerr := readAutoSendsSinceOnConn(ctx, c, autoSendTimestampsSinceSQL(), dayBefore(now))
 		if rerr != nil {
 			return rerr
 		}
-		status = core.ComputeAutoSendCapStatus(caps, times, now.UTC())
+		status = core.ComputeAutoSendCapStatus(caps, core.SendTimes(sends), now.UTC())
 		return nil
 	})
 	return caps, status, err
 }
+
+// dayBefore is the lower bound of the longest window of the caps.
+func dayBefore(now time.Time) string { return core.ToUTCISO(now.UTC().Add(-core.AutoCapWindowDaily)) }

@@ -314,13 +314,8 @@ func (b *ingestBatch) autoMandateCoverage(ctx context.Context, c *sql.Conn, chan
 		TopicID:       nil,
 		Interlocutors: []core.SendInterlocutor{{PersonID: pid, Groups: groups}},
 	}
-	mode := core.ResolveSendMode(b.matrix, sendCtx, b.defaultMark)
-	qualified := core.AutoTopicsIfQualified(b.matrix, sendCtx, presumedTopicID, b.defaultMark)
-	topics := make([]int64, 0, len(qualified))
-	for _, q := range qualified {
-		topics = append(topics, q.TopicID)
-	}
-	covered := len(topics) > 0 || (mode.Send == core.SendAuto && mode.MandateID != nil)
+	covered, topics := core.CoveredByAutoMandate(b.matrix, core.WokenMessage{Send: sendCtx, PresumedTopic: presumedTopicID},
+		b.defaultMark)
 	return covered, topics, nil
 }
 

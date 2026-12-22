@@ -195,7 +195,7 @@ func (d *DB) ProposePersonFactsOf(ctx context.Context, target ProposeTarget, per
 		if _, err := d.expireDueMandatesOnConn(ctx, c, now); err != nil {
 			return err
 		}
-		rules, err := loadActiveMatrixOnConn(ctx, c, now)
+		rules, err := d.modeRulesOnConn(ctx, c, now)
 		if err != nil {
 			return err
 		}

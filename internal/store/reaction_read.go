@@ -119,32 +119,6 @@ func (d *DB) ReactModeFor(ctx context.Context, message, channel map[string]any, 
 	return mode, nil
 }
 
-// ReactMandateEvidence reads the mandate a resolved mode names, with the approval that backs it: its stored state, its
-// end, and the approval with its check status and source. Nil when the mode names none.
-func (d *DB) ReactMandateEvidence(ctx context.Context, mandateID *int64) (*core.MandateEvidence, error) {
-	if mandateID == nil {
-		return nil, nil
-	}
-	evidence := &core.MandateEvidence{}
-	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, inErr := oneRow(ctx, c, "SELECT m.etat, m.expire_le, m.parole_id, p.statut_verif, p.source "+
-			"FROM mandat m LEFT JOIN parole p ON p.id=m.parole_id WHERE m.id=?", *mandateID)
-		if inErr != nil || row == nil {
-			return inErr
-		}
-		evidence.State = rowString(row, "etat")
-		evidence.ExpiresAt = rowString(row, "expire_le")
-		evidence.ApprovalID = intPtr(row, "parole_id")
-		evidence.ApprovalStatus = rowString(row, "statut_verif")
-		evidence.ApprovalSource = rowString(row, "source")
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return evidence, nil
-}
-
 // ReactMemberGuard reads the members a channel expects (`_garde`, members half): the values of a valid exact-members
 // guard, else the mails of the members marked expected.
 func (d *DB) ReactMemberGuard(ctx context.Context, channelID int64) ([]string, error) {

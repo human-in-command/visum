@@ -29,13 +29,13 @@ func wakeupPathsOnConn(ctx context.Context, c *sql.Conn) (wakeupPathSet, error) 
 		return wakeupPathSet{}, err
 	}
 	out := wakeupPathSet{subscriptions: subscriptions}
-	rows, err := rowMap(ctx, c, "SELECT id, label FROM main.client_key WHERE revoked_at IS NULL "+
+	rows, err := rowMap(ctx, c, "SELECT id, label, role FROM main.client_key WHERE revoked_at IS NULL "+
 		"AND id IN (SELECT client_key_id FROM main.wake_subscription) ORDER BY id")
 	if err != nil {
 		return wakeupPathSet{}, fmt.Errorf("read the subscribed client keys: %w", err)
 	}
 	for _, row := range rows {
-		key := core.WakeupKey{ID: mustInt(row, "id"), Label: rowString(row, "label")}
+		key := core.WakeupKey{ID: mustInt(row, "id"), Label: rowString(row, "label"), Role: rowString(row, "role")}
 		if key.Reach, err = resolveClientKeyReachOnConn(ctx, c, key.ID, false); err != nil {
 			return wakeupPathSet{}, err
 		}
@@ -127,6 +127,9 @@ func planPathsOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, bu
 		bursts = append(bursts, path.Bursts)
 	}
 	if routing.Messages, err = routeFactsOnConn(ctx, c, combined, bursts); err != nil {
+		return core.RoutedWakeupPlan{}, nil, err
+	}
+	if err := markAutoForOthersOnConn(ctx, c, in.Now, in.Paths.keys, routing.Messages); err != nil {
 		return core.RoutedWakeupPlan{}, nil, err
 	}
 	plan, err := core.PlanWakeupsByKey(state, own, routing, tr)

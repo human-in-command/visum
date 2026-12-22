@@ -62,6 +62,43 @@ func outsideReachWrite(r *Reach) error {
 		"the client key (or does not exist); stay within the accounts it reaches: " + named)
 }
 
+// HeldByUnseen is the send mode of a call some of whose recipients are out of its reach: seen resolves the contacts it
+// sees, whole all of them. The rules of an unseen contact make the mode stricter and never looser, and the answer
+// explains nothing of that contact.
+func HeldByUnseen(seen, whole SendMode) SendMode {
+	out := seen
+	if whole.CommitmentMandateID == nil {
+		out.CommitmentMandateID = nil
+	}
+	if sendRank(whole.Send) >= sendRank(seen.Send) {
+		return out
+	}
+	out.Send, out.MandateID, out.CommitmentMandateID = whole.Send, nil, nil
+	out.Explanation = []string{"a rule of the owner on a recipient applies"}
+	return out
+}
+
+// TrialReachAccount is the account a key with a reach writes through in a trial database, whose configuration names
+// none of the database's: the one asked for when the reach holds it, else, none asked, the first of the reach.
+func TrialReachAccount(r *Reach, accounts []ReachAccount, asked string) (ReachAccount, bool) {
+	held := []ReachAccount{}
+	for _, a := range accounts {
+		if r.Accounts[a.ID] {
+			held = append(held, a)
+		}
+	}
+	if strings.TrimSpace(asked) != "" {
+		held = ResolveReachAccountRef(held, asked)
+		if len(held) != 1 {
+			return ReachAccount{}, false
+		}
+	}
+	if len(held) == 0 {
+		return ReachAccount{}, false
+	}
+	return held[0], true
+}
+
 // ScopedCapRefusals are the cap refusals as a key with a reach reads them: the same codes, with no count, cap or
 // instant, which are figures of the whole installation.
 func ScopedCapRefusals(refusals []Refusal, tr *Translator) []Refusal {

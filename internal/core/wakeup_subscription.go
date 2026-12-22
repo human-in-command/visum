@@ -36,6 +36,7 @@ type WakeupSubscription struct {
 type WakeupKey struct {
 	ID                int64
 	Label             string
+	Role              string
 	Revoked           bool
 	Reach             *Reach
 	OpenWakeupID      *int64
@@ -49,6 +50,16 @@ type WakeupRouteMessage struct {
 	AccountID *int64
 	SpaceID   *int64
 	TopicIDs  []int64
+	// AutoForOthers are the keys to which the automatic channel of this message is another caller's (visum#797).
+	AutoForOthers []int64
+}
+
+// reasonFor is the reason of a wake-up as a key reads it for this message (ShownWakeupReason).
+func (m WakeupRouteMessage) reasonFor(keyID int64, reason string) string {
+	if reason == WakeupAutoChannel && slices.Contains(m.AutoForOthers, keyID) {
+		return WakeupIncoming
+	}
+	return reason
 }
 
 // WakeupRouting is what a plan is routed by. Messages holds the facts of the planned messages by id: a message with
@@ -192,7 +203,11 @@ func subscribedKeys(routing WakeupRouting) []subscribedKey {
 
 // subscribes says whether a key subscribed to a wake-up of this reason, or to this message of it (nil for a wake-up
 // with none). The owner's wake-up goes by the owner reason alone: an account, space or topic does not call it.
+// The reason is the one the key reads: a key woken for automatic channels is not woken for those of another key.
 func (k subscribedKey) subscribes(reason string, message *WakeupRouteMessage) bool {
+	if message != nil {
+		reason = message.reasonFor(k.ID, reason)
+	}
 	for _, s := range k.subscriptions {
 		if s.Axis == SubscriptionReason {
 			if s.Reason == reason {

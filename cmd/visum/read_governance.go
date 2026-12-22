@@ -337,7 +337,8 @@ func mandateLineValue(line store.MandateLine) core.Value {
 		obj.Set("expire_calcule", core.BoolValue(true)) //nolint:misspell // internal key, translated at the boundary
 	}
 	obj.Set("expire_paris", nullableTextValue(line.ExpiresLocal)) //nolint:misspell // internal key, translated at the boundary
-	obj.Set("lignes", core.ListValue(lines))                      //nolint:misspell // internal key, translated at the boundary
+	obj.Set("client_key", mandateKeyValue(line.KeyID, line.KeyLabel))
+	obj.Set("lignes", core.ListValue(lines)) //nolint:misspell // internal key, translated at the boundary
 	if line.LastReview != nil {
 		obj.Set("derniere_revue", core.StringValue(*line.LastReview)) //nolint:misspell // internal key, translated at the boundary
 	}

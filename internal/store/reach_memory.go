@@ -1,9 +1,10 @@
-// The cut of the owner's memory under a client key's reach (#799), on top of the conversation cut of reach_views.go
-// and only for the commands over that memory (the memory entries of the command table). The people in reach are the ones who appear in a
-// conversation or a meeting in reach (author, recipient, member, reaction, participant), the owner, and the people the
-// owner merged into one of them. They are read once per call from the cut views, then the tables that name a person by
-// row are shadowed the same way as the conversation tables. What is known of a person in reach (facts, trust, topics,
-// notes, relations) is not cut: it is read by the id of a person already seen.
+// The people and the owner's memory under a client key's reach, on top of the conversation cut of reach_views.go. The
+// people in reach are the ones who appear in a conversation or a meeting in reach (author, recipient, member, reaction,
+// participant, organiser), the owner, and the people the owner merged into one of them. They are read once per call from
+// the cut views, then the tables that name a person by row are shadowed the same way as the conversation tables, for
+// every command: whatever resolves a person finds nobody else. The cases and styles are cut only for the commands over
+// that memory (the memory entries of the command table, #799). What is known of a person in reach (facts, trust,
+// topics, notes, relations) is not cut: it is read by the id of a person already seen.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -25,11 +26,15 @@ const (
 // reachView is one table a reach shadows, with the condition that keeps a row of `t`.
 type reachView struct{ table, where string }
 
-// reachMemoryViews are the tables shadowed besides reachViews for a command over the owner's memory.
-var reachMemoryViews = []reachView{
+// reachPeopleViews are the tables that name a person, shadowed besides reachViews for every command.
+var reachPeopleViews = []reachView{
 	{"personne", "+t.id IN " + reachPeople},
 	{"personne_alias", "+t.personne_id IN " + reachPeople},
 	{"identite", "+t.personne_id IN " + reachPeople},
+}
+
+// reachMemoryViews are the tables shadowed besides those for a command over the owner's memory.
+var reachMemoryViews = []reachView{
 	{"dossier", "+t.id IN (SELECT id FROM temp." + reachCaseTable + ")"},
 	// a style written for a person or a conversation out of reach is left out: shown without its target, it would read
 	// as a style for everyone
@@ -44,6 +49,7 @@ const reachPersonFill = "INSERT INTO temp." + reachPersonTable + " (id) " +
 	"UNION SELECT personne_id FROM temp.message_reaction WHERE personne_id IS NOT NULL " +
 	"UNION SELECT personne_id FROM temp.canal_membre WHERE personne_id IS NOT NULL " +
 	"UNION SELECT personne_id FROM temp.evenement_participant WHERE personne_id IS NOT NULL " +
+	"UNION SELECT organisateur_id FROM temp.evenement WHERE organisateur_id IS NOT NULL " +
 	"UNION SELECT id FROM main.personne WHERE est_titulaire=1"
 
 // reachMergedFill adds the people merged into a person in reach, through every merge: their card says where they went.
@@ -57,12 +63,19 @@ const reachMergedFill = "INSERT OR IGNORE INTO temp." + reachPersonTable + " (id
 const reachCaseFill = "INSERT INTO temp." + reachCaseTable + " (id) " +
 	"SELECT DISTINCT dossier_id FROM temp.message WHERE dossier_id IS NOT NULL"
 
-// reachMemoryStatements cut the owner's memory on a connection whose conversation cut is in place. Pure.
-func reachMemoryStatements() []string {
-	stmts := []string{
-		"CREATE TEMP TABLE " + reachPersonTable + " (id INTEGER PRIMARY KEY)", reachPersonFill, reachMergedFill,
-		"CREATE TEMP TABLE " + reachCaseTable + " (id INTEGER PRIMARY KEY)", reachCaseFill,
+// reachPeopleStatements cut the people on a connection whose conversation cut is in place. Pure.
+func reachPeopleStatements() []string {
+	stmts := []string{"CREATE TEMP TABLE " + reachPersonTable + " (id INTEGER PRIMARY KEY)", reachPersonFill,
+		reachMergedFill}
+	for _, v := range reachPeopleViews {
+		stmts = append(stmts, v.create())
 	}
+	return stmts
+}
+
+// reachMemoryStatements cut the rest of the owner's memory, once the people are cut. Pure.
+func reachMemoryStatements() []string {
+	stmts := []string{"CREATE TEMP TABLE " + reachCaseTable + " (id INTEGER PRIMARY KEY)", reachCaseFill}
 	for _, v := range reachMemoryViews {
 		stmts = append(stmts, v.create())
 	}
@@ -76,17 +89,17 @@ func (v reachView) create() string {
 
 // installedReachViews are the views the cut of this call puts in place. Pure.
 func installedReachViews(memory bool) []reachView {
-	views := append([]reachView(nil), reachViews...)
+	views := append(append([]reachView(nil), reachViews...), reachPeopleViews...)
 	if memory {
 		views = append(views, reachMemoryViews...)
 	}
 	return views
 }
 
-// reachStatements are the statements that cut one connection to a reach, the owner's memory included when memory
-// holds. Pure.
+// reachStatements are the statements that cut one connection to a reach, the rest of the owner's memory included when
+// memory holds. Pure.
 func reachStatements(r *core.Reach, memory bool) []string {
-	stmts := reachInstallStatements(r)
+	stmts := append(reachInstallStatements(r), reachPeopleStatements()...)
 	if memory {
 		stmts = append(stmts, reachMemoryStatements()...)
 	}

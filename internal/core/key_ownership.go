@@ -25,7 +25,8 @@ type KeyCaller struct {
 	Role string
 }
 
-// Unrestricted says the call uses any row: no key, or one of the `owner` or `admin` role.
+// Unrestricted says the call governs: no key, or one of the `owner` or `admin` role. It uses any row, and acts under
+// the mandates that name no key (key_scope.go).
 func (c KeyCaller) Unrestricted() bool {
 	return c.ID == 0 || c.Role == RoleOwner || c.Role == RoleAdmin
 }

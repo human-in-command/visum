@@ -848,12 +848,17 @@ download an attachment (mail or chat file) or pasted image, mark it read; delete
 auto_resume: visum auto resume [auto resume]
 re-enable automatic sending (owner's approval required)
  approval flag="--approval" kind=2 variadic=false optional=false required=true
+ key flag="--key" kind=1 variadic=false optional=false required=false
 {
  "type": "object",
  "properties": {
   "approval": {
    "type": "string",
    "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "key": {
+   "type": "integer",
+   "description": "resume the automatic sends of this client key only (its id in `client-key list`); the global suspension does not move"
   }
  },
  "required": [
@@ -871,12 +876,17 @@ kill switch, phase, and active mandates
 auto_suspend: visum auto suspend [auto suspend]
 stop all automatic sending (global kill switch)
  approval flag="--approval" kind=2 variadic=false optional=false required=false
+ key flag="--key" kind=1 variadic=false optional=false required=false
 {
  "type": "object",
  "properties": {
   "approval": {
    "type": "string",
    "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "key": {
+   "type": "integer",
+   "description": "suspend the automatic sends of this client key only (its id in `client-key list`); without it, those of every key"
   }
  },
  "additionalProperties": false
@@ -2810,6 +2820,7 @@ create a mandate: active with --approval, otherwise proposed; requires at least 
  origin flag="--origin" kind=2 variadic=false optional=false required=false
  justification flag="--justification" kind=2 variadic=false optional=false required=false
  ticket flag="--ticket" kind=2 variadic=false optional=false required=false
+ key flag="--key" kind=1 variadic=false optional=false required=false
 {
  "type": "object",
  "properties": {
@@ -2848,6 +2859,10 @@ create a mandate: active with --approval, otherwise proposed; requires at least 
   "justification": {
    "type": "string",
    "description": "why the mandate is granted"
+  },
+  "key": {
+   "type": "integer",
+   "description": "the client key the mandate serves, and no other (its id in `client-key list`); without it, the calls without a key and the owner and admin keys"
   },
   "line": {
    "type": "array",

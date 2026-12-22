@@ -47,6 +47,7 @@ type WelcomeMandate struct {
 	Commitment   string
 	ExpiresLocal *string
 	Rules        []string
+	KeyID        *int64 // the client key it names (#797), nil for none
 }
 
 // WelcomeWakeup is one open wake-up as `welcome` shows it.
@@ -179,13 +180,13 @@ func (d *DB) welcomeCore(ctx context.Context, opts WelcomeOptions, tr *core.Tran
 		}
 		result.Owner = owner
 		result.SeenVersion = seenVersion
-		mandates, err := welcomeMandates(ctx, c, opts.NowISO, opts.Location, tr)
+		mandates, err := d.welcomeMandates(ctx, c, opts.NowISO, opts.Location, tr)
 		if err != nil {
 			return err
 		}
 		result.Mandates = mandates
 		result.NoWakeChannel = opts.NoWakeChannel
-		if err := welcomeWakeups(ctx, c, d.wakeupView, opts.Location, tr, result); err != nil {
+		if err := d.welcomeWakeups(ctx, c, opts.Location, tr, result); err != nil {
 			return err
 		}
 		styles, err := countWhere(ctx, c, welcomeStylesToValidateSQL)
@@ -235,15 +236,15 @@ func (d *DB) welcomeCore(ctx context.Context, opts WelcomeOptions, tr *core.Tran
 }
 
 // welcomeMandates is `_mandats`: active mandates with their plain-language mode lines.
-func welcomeMandates(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator) ([]WelcomeMandate, error) {
+func (d *DB) welcomeMandates(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator) ([]WelcomeMandate, error) {
 	rows, err := rowMap(ctx, c, "SELECT * FROM mandat WHERE etat='actif' AND (expire_le IS NULL OR expire_le>?) ORDER BY id", nowISO)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]WelcomeMandate, 0, len(rows))
-	for _, row := range rows {
+	for _, row := range d.heldMandates(rows) {
 		mandateID := mustInt(row, "id")
-		ruleRows, err := rowMap(ctx, c, `SELECT r.envoi, r.marque, r.canal_type, c.titre AS canal, pe.nom AS personne,
+		ruleRows, err := rowMap(ctx, c, `SELECT r.envoi, r.marque, r.canal_type, r.canal_id, r.personne_id, c.titre AS canal, pe.nom AS personne,
             g.slug AS groupe, s.libelle AS sujet FROM regle_mode r LEFT JOIN canal c ON c.id=r.canal_id
             LEFT JOIN personne pe ON pe.id=r.personne_id LEFT JOIN groupe g ON g.id=r.groupe_id
             LEFT JOIN sujet s ON s.id=r.sujet_id WHERE r.mandat_id=? ORDER BY r.id`, mandateID)
@@ -258,14 +259,27 @@ func welcomeMandates(ctx context.Context, c *sql.Conn, nowISO string, loc *time.
 			ID: mandateID, Title: textPtr(row, "titre"), Text: textPtr(row, "texte"),
 			Origin: textPtr(row, "origine"), Supervision: textPtr(row, "supervision"),
 			Commitment: tr.T(commitmentKey), ExpiresLocal: localPtr(rowString(row, "expire_le"), loc),
-			Rules: []string{},
+			Rules: []string{}, KeyID: intPtr(row, creatorKeyColumn),
 		}
 		for _, ruleRow := range ruleRows {
+			if d.reach != nil {
+				nameOutOfReach(ruleRow)
+			}
 			mandate.Rules = append(mandate.Rules, welcomeRuleLine(ruleRow, tr))
 		}
 		out = append(out, mandate)
 	}
 	return out, nil
+}
+
+// nameOutOfReach gives the conversation or the person of a mode line its id when the reach hides its name: without it
+// the line would read as a wider one.
+func nameOutOfReach(row map[string]any) {
+	for column, name := range map[string]string{"canal_id": "canal", "personne_id": "personne"} {
+		if id, ok := mapInt(row, column); ok && rowString(row, name) == "" {
+			row[name] = fmt.Sprintf("#%d", id)
+		}
+	}
 }
 
 // welcomeRuleLine is `phrase_ligne`: one mode-matrix line in plain language.
@@ -323,10 +337,12 @@ var welcomeUncertainSendsSQL = "SELECT id, type, le, canal_id, message_id FROM e
 	"ref_message IS NULL AND " + unsealedSendCondition("envoi") + " ORDER BY id"
 
 // welcomeWakeups reads the open wake-ups and the failed ones (`reveils_rates`).
-func welcomeWakeups(ctx context.Context, c *sql.Conn, view WakeupView, loc *time.Location, tr *core.Translator,
-	result *WelcomeResult) error {
-	rows, err := rowMap(ctx, c, welcomeOpenWakeupsSQL+" AND "+view.waiting("reveil")+" ORDER BY id")
+func (d *DB) welcomeWakeups(ctx context.Context, c *sql.Conn, loc *time.Location, tr *core.Translator, result *WelcomeResult) error {
+	rows, err := rowMap(ctx, c, welcomeOpenWakeupsSQL+" AND "+d.wakeupView.waiting("reveil")+" ORDER BY id")
 	if err != nil {
+		return err
+	}
+	if err := d.showWakeupsOnConn(ctx, c, rows...); err != nil {
 		return err
 	}
 	for _, row := range rows {

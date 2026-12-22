@@ -35,6 +35,7 @@ type StateMandate struct {
 	Supervision *string
 	ActiveFrom  *string
 	ExpiresAt   *string
+	KeyID       *int64 // the client key it names (#797), nil for none
 }
 
 // StateWakeup is one open wake-up row as `state` lists it.
@@ -131,16 +132,20 @@ func (d *DB) StateSnapshot(ctx context.Context, nowISO string) (out StateSnapsho
 			return qerr
 		}
 		out.ActiveMandates = []StateMandate{}
-		for _, row := range rows {
+		for _, row := range d.heldMandates(rows) {
 			out.ActiveMandates = append(out.ActiveMandates, StateMandate{
 				ID: rowIntValue(row, "id"), Title: rowTextPtr(row, "titre"),
 				Origin: rowTextPtr(row, "origine"), Supervision: rowTextPtr(row, "supervision"),
 				ActiveFrom: rowTextPtr(row, "actif_du"), ExpiresAt: rowTextPtr(row, "expire_le"),
+				KeyID: intPtr(row, creatorKeyColumn),
 			})
 		}
 		rows, qerr = rowMap(ctx, c, "SELECT * FROM reveil WHERE suite IS NULL AND "+unsealedWakeupCondition("reveil")+
 			" AND "+d.wakeupView.waiting("reveil")+" ORDER BY id")
 		if qerr != nil {
+			return qerr
+		}
+		if qerr = d.showWakeupsOnConn(ctx, c, rows...); qerr != nil {
 			return qerr
 		}
 		out.OpenWakeups = []StateWakeup{}

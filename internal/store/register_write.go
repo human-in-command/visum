@@ -92,7 +92,7 @@ func (d *DB) lockMessageModeWith(ctx context.Context, c *sql.Conn, message, chan
 	if _, err := d.expireDueMandatesOnConn(ctx, c, now); err != nil {
 		return core.SendMode{}, nil, err
 	}
-	rules, err := loadActiveMatrixOnConn(ctx, c, now)
+	rules, err := d.modeRulesOnConn(ctx, c, now)
 	if err != nil {
 		return core.SendMode{}, nil, err
 	}

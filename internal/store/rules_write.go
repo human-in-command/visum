@@ -84,6 +84,7 @@ type MandateRuleRecord struct {
 // time, its lines and its state journal.
 type MandateRecord struct {
 	Columns      OrderedRow
+	KeyLabel     *string // the label of the client key it names, nil for none
 	ExpiresLocal *string
 	Lines        []MandateRuleRecord
 	States       []OrderedRow
@@ -131,6 +132,11 @@ func (d *DB) MandateFull(ctx context.Context, id int64, loc *time.Location) (Man
 			return ErrMandateNotFound
 		}
 		record.Columns = rows[0]
+		if keyID, ok := rows[0].Get(creatorKeyColumn).(int64); ok {
+			if record.KeyLabel, err = clientKeyLabelOnConn(ctx, c, keyID); err != nil {
+				return err
+			}
+		}
 		if expires, ok := rows[0].Get("expire_le").(string); ok && expires != "" {
 			record.ExpiresLocal = localPtr(expires, loc)
 		}
@@ -310,6 +316,7 @@ type MandateCreateInput struct {
 	Justification    *string
 	Ticket           *string
 	Commitment       bool
+	KeyID            *int64 // the client key the mandate serves (#797), nil for none
 	Lines            []MandateLineRow
 	By               string
 	Approval         MandateApproval
@@ -343,12 +350,18 @@ func (d *DB) MandateCreate(ctx context.Context, in MandateCreateInput) (int64, i
 	}
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		var err error
+		if in.KeyID != nil {
+			if _, err = activeClientKeyOnConn(ctx, c, *in.KeyID); err != nil {
+				return err
+			}
+		}
 		id, err = d.insertTracedOnConn(ctx, c, "mandat", in.By, in.Approval.ID, true,
 			Field{Name: "titre", Value: in.Title}, Field{Name: "texte", Value: optionalText(in.Text)},
 			Field{Name: "origine", Value: in.Origin}, Field{Name: "etat", Value: core.MandateStateProposed},
 			Field{Name: "supervision", Value: in.Supervision}, Field{Name: "expire_le", Value: optionalText(in.ExpiresAt)},
 			Field{Name: "justification", Value: optionalText(in.Justification)},
-			Field{Name: "ticket", Value: optionalText(in.Ticket)}, Field{Name: "engagement", Value: commitment})
+			Field{Name: "ticket", Value: optionalText(in.Ticket)}, Field{Name: "engagement", Value: commitment},
+			Field{Name: creatorKeyColumn, Value: optionalInt(in.KeyID)})
 		if err != nil {
 			return err
 		}

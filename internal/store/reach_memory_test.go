@@ -15,37 +15,48 @@ import (
 // readTable finds the table after each FROM and JOIN of a statement, a parenthesis (a subquery) left out.
 var readTable = regexp.MustCompile(`(?:FROM|JOIN)\s+([\w.]+)`)
 
-func TestReachStatementsCutTheMemoryOnlyWhenAsked(t *testing.T) {
+func TestReachCutsThePeopleForEveryCommandAndTheRestOfTheMemoryWhenAsked(t *testing.T) {
 	r := &core.Reach{Channels: map[int64]bool{3: true}}
-	without := reachStatements(r, false)
-	with := reachStatements(r, true)
-	if strings.Contains(strings.Join(without, "\n"), reachPersonTable) {
-		t.Error("a command over conversations does not cut the people")
+	without := strings.Join(reachStatements(r, false), "\n")
+	with := strings.Join(reachStatements(r, true), "\n")
+	if !strings.HasPrefix(with, without) {
+		t.Error("the memory cut comes after the cut of the conversations and the people, which it reads")
 	}
-	if strings.Join(with[:len(without)], "\n") != strings.Join(without, "\n") {
-		t.Error("the memory cut comes after the conversation cut, which it reads")
-	}
-	views := map[string]bool{}
-	for _, v := range installedReachViews(true) {
-		if views[v.table] {
-			t.Errorf("%s is shadowed twice", v.table)
+	for memory, tables := range map[bool][]string{
+		false: {"personne", "personne_alias", "identite"},
+		true:  {"personne", "personne_alias", "identite", "dossier", "style_titulaire"},
+	} {
+		views := map[string]bool{}
+		for _, v := range installedReachViews(memory) {
+			if views[v.table] {
+				t.Errorf("%s is shadowed twice", v.table)
+			}
+			views[v.table] = true
 		}
-		views[v.table] = true
-	}
-	for _, table := range []string{"personne", "personne_alias", "identite", "dossier", "style_titulaire"} {
-		if !views[table] {
-			t.Errorf("%s names a person, a case or a conversation and must be cut", table)
+		for _, table := range tables {
+			if !views[table] {
+				t.Errorf("memory=%v: %s names a person, a case or a conversation and must be cut", memory, table)
+			}
+		}
+		for _, table := range []string{"note", "fait_personne", "confiance", "rule"} {
+			if views[table] {
+				t.Errorf("%s is not filtered by reach (owner decision, #771 Q1)", table)
+			}
 		}
 	}
-	for _, table := range []string{"note", "fait_personne", "confiance", "rule"} {
-		if views[table] {
-			t.Errorf("%s is not filtered by reach (owner decision, #771 Q1)", table)
-		}
+	if strings.Contains(without, reachCaseTable) {
+		t.Error("a command over conversations does not cut the cases")
+	}
+}
+
+func TestPeopleInReachIncludeTheOrganisersOfItsMeetings(t *testing.T) {
+	if !strings.Contains(reachPersonFill, "SELECT organisateur_id FROM temp.evenement ") {
+		t.Errorf("the organiser of a meeting in reach is a person in reach: %s", reachPersonFill)
 	}
 }
 
 func TestReachMemoryStatementsNameTheSchemaOfEveryTable(t *testing.T) {
-	for _, stmt := range reachMemoryStatements() {
+	for _, stmt := range append(reachPeopleStatements(), reachMemoryStatements()...) {
 		for _, m := range readTable.FindAllStringSubmatch(stmt, -1) {
 			if m[1] == "merged" { // the recursive table of the statement itself
 				continue
