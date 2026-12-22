@@ -143,10 +143,13 @@ func fillDemo(ctx context.Context, db *store.DB, instant time.Time) (demoSummary
 		topicIDs[topic.slug] = id
 	}
 
+	// The conversations date from the fictional history (identities valid for 90 days): the trial source is not a
+	// fresh one, so no onboarding block asks to agree a history lookback that a trial database never collects.
 	channel := func(kind, ref, title string) (int64, error) {
 		return insertDemoRow(ctx, db, "canal",
 			field("systeme", demoSystem), field("type", kind), field("ref_externe", ref),
-			field("titre", title), field("espace_id", spaceID), field("outil", demoSystem))
+			field("titre", title), field("espace_id", spaceID), field("outil", demoSystem),
+			field("cree_le", isoAt(instant, -90*day)))
 	}
 	notesID, err := channel("notes", "48:notes", "Notes")
 	if err != nil {

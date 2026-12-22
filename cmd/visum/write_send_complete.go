@@ -96,16 +96,16 @@ func (r *sendRun) complete(ctx context.Context, c *sendCheck, d *sendDelivery, r
 			Approval: d.approval, Journal: journal, Report: plan.report, HTML: c.html, Commitment: commitment,
 			ImagesCheck: r.imagesCheck(c, receipt), Deferred: done.Deferred,
 			MemoryPrompts: r.memoryPrompts(ctx, c, nil, done.Deferred)}
-		return succeed(r.native, r.internal, core.FirstSendDoneValue(r.firstSummaryOf(c), first, tr), r.warnings,
-			r.wantJSON, r.stdout, r.stderr)
+		return succeed(r.native, r.internal, demoSimulatedAnswer(r.source.Provider,
+			core.FirstSendDoneValue(r.firstSummaryOf(c), first, tr)), r.warnings, r.wantJSON, r.stdout, r.stderr)
 	}
 	answer := core.SendDone{SendID: d.reserved.SendID, ProposalID: d.reserved.ProposalID, MessageID: *messageID,
 		MessageRef: receipt.MessageRef, Status: receipt.Status, Approval: d.approval, Journal: journal, Report: plan.report,
 		HTML: c.html, Commitment: commitment, ClosedIDs: done.ClosedIDs, Deferred: done.Deferred}
 	answer.ImagesCheck = r.imagesCheck(c, receipt)
 	answer.MemoryPrompts = r.memoryPrompts(ctx, c, messageID, done.Deferred)
-	return succeed(r.native, r.internal, core.SendDoneValue(r.summaryOf(c), answer, tr), r.warnings, r.wantJSON,
-		r.stdout, r.stderr)
+	return succeed(r.native, r.internal, demoSimulatedAnswer(r.source.Provider,
+		core.SendDoneValue(r.summaryOf(c), answer, tr)), r.warnings, r.wantJSON, r.stdout, r.stderr)
 }
 
 // memoryPrompts is the trailing block of the send (`pour_envoi`), nil when nothing is prompted. A failure is a

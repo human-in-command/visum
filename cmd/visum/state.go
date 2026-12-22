@@ -264,6 +264,9 @@ func runState(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	if err != nil {
 		return fail(err.Error())
 	}
+	if snap.CollectMode, err = demoCollectMode(ctx, native.db, snap.CollectMode); err != nil {
+		return fail(err.Error())
+	}
 	systeme := activeSystemOf(native.conf)
 	accountID, err := native.db.ActiveAccountID(ctx, activeAccountSlugs(native.conf, systeme))
 	if err != nil {

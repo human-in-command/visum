@@ -112,8 +112,9 @@ visum --db visum-demo/demo.db proposal decide 1 --answer validated_as_is --appro
 visum --db visum-demo/demo.db send --proposal 1 --preflight PF-1 --dry-run
 
 # 5. Execute for real (single-use PF-1 token is consumed transactionally).
-#    On the trial database the demo connector refuses: nothing is ever sent.
-visum --db visum-demo/demo.db send --proposal 1 --preflight PF-1  # exit 4
+#    On the trial database nothing leaves: the send is recorded locally, `simulated: true`,
+#    with its statuses, its write journal line and the closure of the conversation.
+visum --db visum-demo/demo.db send --proposal 1 --preflight PF-1
 ```
 
 ---

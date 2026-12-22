@@ -1792,7 +1792,7 @@
   "msg.demo.default_database": "refusé : {chemin} est la base par défaut ; la base d'essai vit dans son propre dossier (--dir)",
   "msg.demo.not_a_demo": "refusé : {chemin} existe et n'est pas une base d'essai ; choisir un autre dossier (--dir)",
   "msg.demo.exists": "{chemin} existe déjà ; ajouter --force pour la recréer",
-  "msg.demo.usage": "base d'essai prête : ajouter --db {db} à chaque commande, par exemple `{prog} --db {db} to-handle`. Rien ne peut en partir.",
+  "msg.demo.usage": "base d'essai prête : ajouter --db {db} à chaque commande, par exemple `{prog} --db {db} to-handle`. Rien n'en part jamais : un envoi y est enregistré comme simulé.",
   "cmd.demo": "crée une base d'essai fictive dans un dossier à part (aucun compte nécessaire, rien ne peut partir)",
   "arg.demo.dossier": "dossier de demo.db (défaut : ./visum-demo)",
   "arg.demo.force": "recrée une base d'essai existante",
