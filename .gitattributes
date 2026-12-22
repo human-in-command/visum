@@ -1,3 +1,0 @@
-# Generated reference pages: their test compares them byte for byte with the render, which ends its lines with LF.
-docs/reference/ALERTS.md text eol=lf
-docs/reference/ERRORS.md text eol=lf
