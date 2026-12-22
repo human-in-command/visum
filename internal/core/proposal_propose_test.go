@@ -180,12 +180,12 @@ func TestProposePersonModeRefusal(t *testing.T) {
 		t.Fatalf("proposal mode must not refuse: %+v", got)
 	}
 	got := ProposePersonModeRefusal(SendMode{Send: SendNever, RuleID: &rule}, "Camille Dupont", tr)
-	if len(got) != 1 || got[0].Code != codeModeNeverPropose || got[0].Rule != "regle_mode 11" ||
+	if len(got) != 1 || got[0].Code != codeModeNeverPropose || got[0].Rule != "mode_rule 11" ||
 		!strings.Contains(got[0].Reason, "Camille Dupont") {
 		t.Fatalf("unexpected mode never refusal: %+v", got)
 	}
 	gotNil := ProposePersonModeRefusal(SendMode{Send: SendNever}, "Camille Dupont", tr)
-	if len(gotNil) != 1 || gotNil[0].Rule != "regle_mode None" {
+	if len(gotNil) != 1 || gotNil[0].Rule != "mode_rule None" {
 		t.Fatalf("absent rule id formats as None: %+v", gotNil)
 	}
 }

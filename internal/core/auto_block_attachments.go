@@ -43,6 +43,6 @@ func EvaluateAutoBlockAttachments(blocked, automatic, hasAttachments bool, tr *T
 	return []Refusal{{
 		Code:   CodeAutoAttachmentBlocked,
 		Reason: reason,
-		Rule:   "reglage " + SettingAutoBlockAttachments, //nolint:misspell // setting name shared with reglage
+		Rule:   tr.T("rule_label.setting_auto_block_attachments"),
 	}}
 }

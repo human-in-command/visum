@@ -30,8 +30,8 @@ func TestSealedPersonRefusals(t *testing.T) {
 	if refused[0].Reason != "This person is sealed: no message may be read, stored, or sent." {
 		t.Errorf("sealedPersonRefusals(true).Reason: got %q", refused[0].Reason)
 	}
-	if refused[0].Rule != "personne.scelle_le" {
-		t.Errorf("sealedPersonRefusals(true).Rule: got %q, want %q", refused[0].Rule, "personne.scelle_le")
+	if refused[0].Rule != "person.sealed_at" {
+		t.Errorf("sealedPersonRefusals(true).Rule: got %q, want %q", refused[0].Rule, "person.sealed_at")
 	}
 
 	// unsealed person → no refusal
