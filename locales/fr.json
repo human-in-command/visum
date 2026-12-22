@@ -2654,5 +2654,11 @@
   "arg.wakeup close.number": "numéro du réveil (N)",
   "arg.wakeup pace stop.id": "id du rythme",
   "arg.wakeup show.number": "numéro du réveil (N)",
-  "arg.proposal decide.answer": "réponse du titulaire : validated_as_is, corrected, refused ou no_follow_up"
+  "arg.proposal decide.answer": "réponse du titulaire : validated_as_is, corrected, refused ou no_follow_up",
+  "arg.backup.dir": "par défaut : le dossier `sauvegardes/` à côté de la base",
+  "arg.collect.force": "exécute même hors des heures actives (jours ouvrés 8h-20h, heure locale)",
+  "arg.connection.settings": "lit des lignes CLÉ=VALEUR sur l'entrée standard (sans écho sur un terminal, ligne vide pour finir) et les enregistre dans la base pour le connecteur ; une valeur vide supprime la clé",
+  "arg.connection.import-files": "déplace les anciens fichiers token.json / app.env dans la base ouverte et les renomme en .migre (automatique sur la base par défaut)",
+  "arg.demo.dir": "dossier de demo.db (par défaut : ./visum-demo)",
+  "arg.watch.force": "exécute même hors des heures actives"
 }

@@ -2654,5 +2654,11 @@
   "arg.wakeup close.number": "wake number (N)",
   "arg.wakeup pace stop.id": "pace id",
   "arg.wakeup show.number": "wake number (N)",
-  "arg.proposal decide.answer": "owner's answer: validated_as_is, corrected, refused or no_follow_up"
+  "arg.proposal decide.answer": "owner's answer: validated_as_is, corrected, refused or no_follow_up",
+  "arg.backup.dir": "default: the `sauvegardes/` folder next to the database",
+  "arg.collect.force": "run even outside active hours (working days 8am-8pm, local time)",
+  "arg.connection.settings": "read KEY=VALUE lines on standard input (no echo on a terminal, empty line to finish) and store them in the database for the connector; an empty value removes a key",
+  "arg.connection.import-files": "move the old token.json / app.env files into the opened database and rename them .migre (automatic on the default database)",
+  "arg.demo.dir": "folder for demo.db (default: ./visum-demo)",
+  "arg.watch.force": "run even outside active hours"
 }

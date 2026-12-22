@@ -1333,7 +1333,7 @@
       "--dir"
      ],
      "help": {
-      "text": "default: the `sauvegardes/` folder next to the database"
+      "key": "arg.backup.dir"
      },
      "metavar": "DIR"
     },
@@ -2031,7 +2031,7 @@
       "--force"
      ],
      "help": {
-      "text": "run even outside active hours (working days 8am-8pm, local time)"
+      "key": "arg.collect.force"
      }
     },
     {
@@ -2399,7 +2399,7 @@
       "--settings"
      ],
      "help": {
-      "text": "read KEY=VALUE lines on standard input (no echo on a terminal, empty line to finish) and store them in the database for the connector; an empty value removes a key"
+      "key": "arg.connection.settings"
      }
     },
     {
@@ -2407,7 +2407,7 @@
       "--import-files"
      ],
      "help": {
-      "text": "move the old token.json / app.env files into the opened database and rename them .migre (automatic on the default database)"
+      "key": "arg.connection.import-files"
      }
     },
     {
@@ -2592,7 +2592,7 @@
       "--dir"
      ],
      "help": {
-      "text": "folder for demo.db (default: ./visum-demo)"
+      "key": "arg.demo.dir"
      },
      "metavar": "DIR"
     },
@@ -2601,7 +2601,7 @@
       "--force"
      ],
      "help": {
-      "text": "recreate an existing trial database"
+      "key": "arg.demo.force"
      }
     }
    ],
@@ -8701,7 +8701,7 @@
       "--force"
      ],
      "help": {
-      "text": "run even outside active hours"
+      "key": "arg.watch.force"
      }
     },
     {
