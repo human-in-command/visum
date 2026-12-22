@@ -18,7 +18,7 @@ import (
 var approvalUsedQueries = []string{
 	"SELECT id FROM main.parole_usage WHERE parole_id=?",
 	"SELECT id FROM main.reponse_titulaire WHERE parole_id=? AND proposition_id IS NOT NULL",
-	"SELECT id FROM main.envoi WHERE parole_id=? AND type='mail' AND simule=0",
+	guardApprovalSQL,
 	"SELECT id FROM main.historique WHERE table_nom='envoi' AND champ='marque' AND parole_id=?",
 }
 
@@ -44,6 +44,9 @@ func approvalClaimedOnConn(ctx context.Context, c *sql.Conn, approvalID int64) (
 
 // ApprovalUsedAnywhere reports whether the approval already backs a write of any kind: it then authorizes no other.
 func (d *DB) ApprovalUsedAnywhere(ctx context.Context, approvalID int64) (bool, error) {
+	if d.scopedClaims[approvalID] {
+		return false, nil
+	}
 	used := false
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		var err error
@@ -56,6 +59,9 @@ func (d *DB) ApprovalUsedAnywhere(ctx context.Context, approvalID int64) (bool, 
 // ApprovalClaimed reports whether a gated write (`parole_usage`) already used the approval: the proposal, mail and
 // mark paths, which keep their own links, refuse it too.
 func (d *DB) ApprovalClaimed(ctx context.Context, approvalID int64) (bool, error) {
+	if d.scopedClaims[approvalID] {
+		return false, nil
+	}
 	claimed := false
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		var err error
@@ -68,6 +74,9 @@ func (d *DB) ApprovalClaimed(ctx context.Context, approvalID int64) (bool, error
 // ClaimApproval claims the approval for one gated write, in one BEGIN IMMEDIATE transaction: false, nothing written,
 // when it already backs a write, so two concurrent commands never both use it.
 func (d *DB) ClaimApproval(ctx context.Context, approvalID int64, command, now string) (bool, error) {
+	if d.scopedClaims[approvalID] {
+		return true, nil // claimed when the key with a reach cited it
+	}
 	claimed := false
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		used, err := approvalUsedOnConn(ctx, c, approvalID)

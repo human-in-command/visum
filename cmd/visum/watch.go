@@ -29,12 +29,13 @@ const watchIdle = 50 * time.Millisecond
 
 // watchDecl declares `watch [--interval S] [--with-teams] [--teams-interval S] [--turns N]` and the options of collect.
 func watchDecl() verbDecl {
-	filters := collectDecl().decl.options[1:] // everything but --teams
+	// Everything but --teams.
+	filters := withHelp(collectDecl().decl.options[1:], map[string]string{"--shadow": "arg.ombre", "--force": "arg.watch.force"})
 	options := []optDecl{
-		{flag: "--interval", dest: "intervalle", kind: optText, convert: floatArg},             //nolint:misspell // internal dest name
-		{flag: "--with-teams", dest: "avec_teams", kind: optFlag},                              //nolint:misspell // internal dest name
-		{flag: "--teams-interval", dest: "intervalle_teams", kind: optText, convert: floatArg}, //nolint:misspell // internal dest name
-		{flag: "--turns", dest: "tours", kind: optInt},                                         //nolint:misspell // internal dest name
+		{flag: "--interval", dest: "intervalle", kind: optText, convert: floatArg, help: "arg.veiller.intervalle"},                   //nolint:misspell // internal dest name
+		{flag: "--with-teams", dest: "avec_teams", kind: optFlag, help: "arg.veiller.avec-teams"},                                    //nolint:misspell // internal dest name
+		{flag: "--teams-interval", dest: "intervalle_teams", kind: optText, convert: floatArg, help: "arg.veiller.intervalle-teams"}, //nolint:misspell // internal dest name
+		{flag: "--turns", dest: "tours", kind: optInt, help: "arg.veiller.tours"},                                                    //nolint:misspell // internal dest name
 	}
 	return verbDecl{
 		internal: "veiller", //nolint:misspell // internal command name, translated at the boundary

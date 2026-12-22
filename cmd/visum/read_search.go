@@ -83,21 +83,21 @@ func runSearch(argv []string, req request, prog0 string, stdout, stderr io.Write
 
 func searchCommandDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "texte", variadic: true}}, //nolint:misspell // internal positional name
+		positionals: []posDecl{{name: "texte", variadic: true, public: "text", help: "arg.recherche.texte"}}, //nolint:misspell // internal positional name
 		options: []optDecl{
-			{flag: "--types", dest: "types", kind: optText},
-			{flag: "--limit", dest: "limite", kind: optInt},                                                      //nolint:misspell // internal dest name
-			{flag: "--since", dest: "depuis", kind: optText},                                                     //nolint:misspell // internal dest name
-			{flag: "--person", dest: "personne", kind: optText},                                                  //nolint:misspell // internal dest name
-			{flag: "--space", dest: "espace", kind: optText},                                                     //nolint:misspell // internal dest name
-			{flag: "--category", dest: "categorie", kind: optChoice, choices: []string{"perso", "pro", "autre"}}, //nolint:misspell // internal dest name and stored category values, shared with Python
-			{flag: "--account", dest: "compte", kind: optText},                                                   //nolint:misspell // internal dest name
-			{flag: "--tool", dest: "outil", kind: optText},                                                       //nolint:misspell // internal dest name
-			{flag: "--with-automated", dest: "avec_automates", kind: optFlag},                                    //nolint:misspell // internal dest name
-			{flag: "--budget-seconds", dest: "budget_secondes", kind: optText},                                   //nolint:misspell // internal dest name
-			{flag: "--all", dest: "tout", kind: optFlag},                                                         //nolint:misspell // internal dest name
-			{flag: "--dry-run", dest: "a_sec", kind: optFlag},                                                    //nolint:misspell // internal dest name
-			{flag: "--force", dest: "forcer", kind: optFlag},                                                     //nolint:misspell // internal dest name
+			{flag: "--types", dest: "types", kind: optText, help: "arg.recherche.types"},
+			{flag: "--limit", dest: "limite", kind: optInt, help: "arg.limite"},                                                         //nolint:misspell // internal dest name
+			{flag: "--since", dest: "depuis", kind: optText, help: "arg.recherche.depuis"},                                              //nolint:misspell // internal dest name
+			{flag: "--person", dest: "personne", kind: optText, help: "arg.recherche.personne"},                                         //nolint:misspell // internal dest name
+			{flag: "--space", dest: "espace", kind: optText, help: "arg.espace"},                                                        //nolint:misspell // internal dest name
+			{flag: "--category", dest: "categorie", kind: optChoice, choices: []string{"perso", "pro", "autre"}, help: "arg.categorie"}, //nolint:misspell // internal dest name and stored category values, shared with Python
+			{flag: "--account", dest: "compte", kind: optText, help: "arg.compte"},                                                      //nolint:misspell // internal dest name
+			{flag: "--tool", dest: "outil", kind: optText, help: "arg.outil"},                                                           //nolint:misspell // internal dest name
+			{flag: "--with-automated", dest: "avec_automates", kind: optFlag, help: "arg.recherche.avec-automates"},                     //nolint:misspell // internal dest name
+			{flag: "--budget-seconds", dest: "budget_secondes", kind: optText, help: "arg.recherche.budget-secondes"},                   //nolint:misspell // internal dest name
+			{flag: "--all", dest: "tout", kind: optFlag, help: "arg.toutes"},                                                            //nolint:misspell // internal dest name
+			{flag: "--dry-run", dest: "a_sec", kind: optFlag, help: "arg.simuler"},                                                      //nolint:misspell // internal dest name
+			{flag: "--force", dest: "forcer", kind: optFlag, help: "arg.recherche.forcer"},                                              //nolint:misspell // internal dest name
 		},
 	}
 }

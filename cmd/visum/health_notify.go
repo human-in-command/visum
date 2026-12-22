@@ -48,6 +48,8 @@ type healthCheck struct {
 	// refused is set when the client key of the call has a reach (#721): the database is fine, the caller may not run
 	// the check, and nobody is alerted.
 	refused *core.AppError
+	// keyless is set when the client-key gate refused the call for its key: its configuration warnings stay unsaid.
+	keyless bool
 }
 
 // readHealthForAlert opens the database with the short busy timeout and reads the verdicts and the marks. When it
@@ -64,7 +66,8 @@ func readHealthForAlert(ctx context.Context, rt runtimeConfig, argv []string, gl
 		return healthCheck{refused: refused}
 	}
 	if err != nil {
-		return healthCheck{unreadable: err.Error(), markPath: markPath, unreadableMark: readUnreadableMark(markPath)}
+		return healthCheck{unreadable: err.Error(), markPath: markPath, unreadableMark: readUnreadableMark(markPath),
+			keyless: len(confWarningsAfterGate([]string{""}, err)) == 0}
 	}
 	report, err := collectHealthReport(ctx, native)
 	if err == nil {
@@ -197,6 +200,9 @@ func runHealthNotify(prog0 string, argv []string, globals globalOpts, wantJSON b
 	defer check.close()
 	if check.refused != nil {
 		return writeFailure(healthCommand, check.refused, now, rt.loc, rt.tr, wantJSON, stdout, stderr)
+	}
+	if !check.keyless {
+		sayConfWarnings(healthCommand, rt.confWarnings, stderr)
 	}
 	plan := check.plan(now)
 	var warnings []string

@@ -21,7 +21,7 @@ func collectionStateLeaf() verbDecl {
 		internal: "collecte etat", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
 			options: []optDecl{
-				{flag: "--passes", dest: "passes", kind: optInt},
+				{flag: "--passes", dest: "passes", kind: optInt, help: "arg.passes"},
 			},
 		},
 		native: collectionStateVerb,
@@ -33,9 +33,9 @@ func collectionFillGapsLeaf() verbDecl {
 	return verbDecl{
 		internal: "collecte remplir-trous", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--gap", dest: "gap", kind: optText},                  //nolint:misspell // internal dest name
-			{flag: "--budget-seconds", dest: "budget_sec", kind: optInt}, //nolint:misspell // internal dest name
-			{flag: "--dry-run", dest: "a_sec", kind: optFlag},            //nolint:misspell // internal dest name
+			{flag: "--gap", dest: "gap", kind: optText, help: "arg.collecte remplir-trous.trou", metavar: "ID"},                     //nolint:misspell // internal dest name
+			{flag: "--budget-seconds", dest: "budget_sec", kind: optInt, help: "arg.collecte remplir-trous.budget", metavar: "SEC"}, //nolint:misspell // internal dest name
+			{flag: "--dry-run", dest: "a_sec", kind: optFlag, help: "arg.collecte remplir-trous.a-sec"},                             //nolint:misspell // internal dest name
 		}},
 		native: collectionFillGapsVerb,
 	}
@@ -47,8 +47,8 @@ func collectionBackfillAccountsLeaf() verbDecl {
 		internal: "collecte comptes-reprendre", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
 			options: []optDecl{
-				{flag: "--dry-run", dest: "a_sec", kind: optFlag},
-				{flag: "--apply", dest: "appliquer", kind: optFlag},
+				{flag: "--dry-run", dest: "a_sec", kind: optFlag, help: "arg.simuler"},
+				{flag: "--apply", dest: "appliquer", kind: optFlag, help: "arg.collecte comptes-reprendre.appliquer"},
 			},
 		},
 		native: collectionBackfillVerb,
@@ -60,12 +60,12 @@ func collectionSeedLeaf() verbDecl {
 	return verbDecl{
 		internal: "collecte amorcer", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--dry-run", dest: "a_sec", kind: optFlag},                                                    //nolint:misspell // internal dest name
-			{flag: "--space", dest: "espace", kind: optText},                                                     //nolint:misspell // internal dest name
-			{flag: "--category", dest: "categorie", kind: optChoice, choices: []string{"perso", "pro", "autre"}}, //nolint:misspell // internal dest name and stored category values, shared with Python
-			{flag: "--account", dest: "compte", kind: optText},                                                   //nolint:misspell // internal dest name
-			{flag: "--tool", dest: "outil", kind: optText},                                                       //nolint:misspell // internal dest name
-			{flag: "--connector", dest: "connecteur", kind: optText},                                             //nolint:misspell // internal dest name
+			{flag: "--dry-run", dest: "a_sec", kind: optFlag, help: "arg.simuler"},                                                      //nolint:misspell // internal dest name
+			{flag: "--space", dest: "espace", kind: optText, help: "arg.espace"},                                                        //nolint:misspell // internal dest name
+			{flag: "--category", dest: "categorie", kind: optChoice, choices: []string{"perso", "pro", "autre"}, help: "arg.categorie"}, //nolint:misspell // internal dest name and stored category values, shared with Python
+			{flag: "--account", dest: "compte", kind: optText, help: "arg.compte"},                                                      //nolint:misspell // internal dest name
+			{flag: "--tool", dest: "outil", kind: optText, help: "arg.outil"},                                                           //nolint:misspell // internal dest name
+			{flag: "--connector", dest: "connecteur", kind: optText, help: "arg.connecteur"},                                            //nolint:misspell // internal dest name
 		}},
 		native: collectionSeedVerb,
 	}
@@ -76,23 +76,23 @@ func collectionHistoryLeaf() verbDecl {
 	return verbDecl{
 		internal: "collecte historique", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--days", dest: "jours", kind: optInt},                                                        //nolint:misspell // internal dest name
-			{flag: "--until", dest: "jusqu_a", kind: optText},                                                    //nolint:misspell // internal dest name
-			{flag: "--chat", dest: "chat", kind: optAppendText},                                                  //nolint:misspell // internal dest name
-			{flag: "--person", dest: "personne", kind: optText},                                                  //nolint:misspell // internal dest name
-			{flag: "--all", dest: "tout", kind: optFlag},                                                         //nolint:misspell // internal dest name
-			{flag: "--only", dest: "seulement", kind: optChoice, choices: []string{"mails", "chats"}},            //nolint:misspell // internal dest name
-			{flag: "--budget-seconds", dest: "budget_secondes", kind: optText, convert: floatArg},                //nolint:misspell // internal dest name
-			{flag: "--resume", dest: "reprendre", kind: optFlag},                                                 //nolint:misspell // internal dest name
-			{flag: "--dry-run", dest: "a_sec", kind: optFlag},                                                    //nolint:misspell // internal dest name
-			{flag: "--pause", dest: "pause", kind: optText, convert: floatArg},                                   //nolint:misspell // internal dest name
-			{flag: "--progress", dest: "progression", kind: optFlag},                                             //nolint:misspell // internal dest name
-			{flag: "--state", dest: "etat", kind: optFlag},                                                       //nolint:misspell // internal dest name
-			{flag: "--space", dest: "espace", kind: optText},                                                     //nolint:misspell // internal dest name
-			{flag: "--category", dest: "categorie", kind: optChoice, choices: []string{"perso", "pro", "autre"}}, //nolint:misspell // internal dest name and stored category values, shared with Python
-			{flag: "--account", dest: "compte", kind: optText},                                                   //nolint:misspell // internal dest name
-			{flag: "--tool", dest: "outil", kind: optText},                                                       //nolint:misspell // internal dest name
-			{flag: "--connector", dest: "connecteur", kind: optText},                                             //nolint:misspell // internal dest name
+			{flag: "--days", dest: "jours", kind: optInt, help: "arg.collecte historique.jours"},                                        //nolint:misspell // internal dest name
+			{flag: "--until", dest: "jusqu_a", kind: optText, help: "arg.collecte historique.jusqu-a"},                                  //nolint:misspell // internal dest name
+			{flag: "--chat", dest: "chat", kind: optAppendText, help: "arg.chat"},                                                       //nolint:misspell // internal dest name
+			{flag: "--person", dest: "personne", kind: optText, help: "arg.collecte historique.personne"},                               //nolint:misspell // internal dest name
+			{flag: "--all", dest: "tout", kind: optFlag, help: "arg.toutes"},                                                            //nolint:misspell // internal dest name
+			{flag: "--only", dest: "seulement", kind: optChoice, choices: []string{"mails", "chats"}, help: "arg.seulement"},            //nolint:misspell // internal dest name
+			{flag: "--budget-seconds", dest: "budget_secondes", kind: optText, convert: floatArg, help: "arg.budget-secondes"},          //nolint:misspell // internal dest name
+			{flag: "--resume", dest: "reprendre", kind: optFlag, help: "arg.collecte historique.reprendre"},                             //nolint:misspell // internal dest name
+			{flag: "--dry-run", dest: "a_sec", kind: optFlag, help: "arg.simuler"},                                                      //nolint:misspell // internal dest name
+			{flag: "--pause", dest: "pause", kind: optText, convert: floatArg, help: "arg.pause"},                                       //nolint:misspell // internal dest name
+			{flag: "--progress", dest: "progression", kind: optFlag, help: "arg.progression"},                                           //nolint:misspell // internal dest name
+			{flag: "--state", dest: "etat", kind: optFlag, help: "arg.collecte historique.etat"},                                        //nolint:misspell // internal dest name
+			{flag: "--space", dest: "espace", kind: optText, help: "arg.espace"},                                                        //nolint:misspell // internal dest name
+			{flag: "--category", dest: "categorie", kind: optChoice, choices: []string{"perso", "pro", "autre"}, help: "arg.categorie"}, //nolint:misspell // internal dest name and stored category values, shared with Python
+			{flag: "--account", dest: "compte", kind: optText, help: "arg.compte"},                                                      //nolint:misspell // internal dest name
+			{flag: "--tool", dest: "outil", kind: optText, help: "arg.outil"},                                                           //nolint:misspell // internal dest name
+			{flag: "--connector", dest: "connecteur", kind: optText, help: "arg.connecteur"},                                            //nolint:misspell // internal dest name
 		}},
 		native: collectionHistoryVerb,
 	}

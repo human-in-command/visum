@@ -374,9 +374,7 @@ func (d *DB) applyReplyAutoGuard(ctx context.Context, mode core.SendMode, channe
 			}
 		}
 		row, err := oneRow(ctx, c,
-			"SELECT 1 AS n FROM message WHERE canal_id=? AND recu_le>? AND "+
-				"(de_titulaire=1 OR emetteur IN ('titulaire','assistant','assistant_presume')) "+
-				"UNION ALL SELECT 1 FROM envoi WHERE canal_id=? AND type='message' AND simule=0 AND le>? LIMIT 1",
+			guardAnsweredAfterSQL,
 			channel.ID, msg.ReceivedAt, channel.ID, msg.ReceivedAt)
 		if err != nil {
 			return err
@@ -453,7 +451,7 @@ type PreflightOpenInsert struct {
 func (d *DB) InsertPreflightOpen(ctx context.Context, in PreflightOpenInsert, tr *core.Translator) (int64, []string, error) {
 	var pid int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		if _, err := c.ExecContext(ctx, "UPDATE preflight SET etat='expire' WHERE etat IN ('ouvert','confirme') AND expire_le<=?", in.Now); err != nil {
+		if _, err := c.ExecContext(ctx, "UPDATE main.preflight SET etat='expire' WHERE etat IN ('ouvert','confirme') AND expire_le<=?", in.Now); err != nil {
 			return err
 		}
 		fields := []Field{

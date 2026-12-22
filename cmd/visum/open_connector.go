@@ -70,6 +70,12 @@ func openConnector(db *store.DB, registry *connectors.Registry, name string, acc
 	if db == nil || registry == nil {
 		return nil, errors.New("openConnector needs a database and a registry")
 	}
+	if name != demo.Name { // the demo writes are simulated: nothing leaves
+		// a key with a reach opens a connector only for an account it holds (#721, #794)
+		if err := core.WriteReach(db.Reach(), core.WriteTarget{Sends: true, Account: account}); err != nil {
+			return nil, err
+		}
+	}
 	env = withTransport(env)
 	env.Account = core.VaultAccountSlug(account)
 	vault := store.NewVault(db, env.Account)

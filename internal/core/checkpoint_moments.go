@@ -15,15 +15,15 @@ import (
 // Scopes lists the effective schedules of the table (`portees`): the default first, then each space and
 // account that overrides something, by slug.
 func (t *ScheduleTable) Scopes() []ScheduleScope {
-	out := []ScheduleScope{{Kind: "default", Schedule: t.ResolveSchedule("", "")}}
+	out := []ScheduleScope{{Kind: ScheduleScopeDefault, Schedule: t.ResolveSchedule("", "")}}
 	for _, slug := range sortedKeys(t.Spaces) {
 		if !t.Spaces[slug].Empty() {
-			out = append(out, ScheduleScope{Kind: "space", Slug: slug, Schedule: t.ResolveSchedule("", slug)})
+			out = append(out, ScheduleScope{Kind: ScheduleScopeSpace, Slug: slug, Schedule: t.ResolveSchedule("", slug)})
 		}
 	}
 	for _, slug := range sortedKeys(t.Accounts) {
 		if !t.Accounts[slug].Override.Empty() {
-			out = append(out, ScheduleScope{Kind: "account", Slug: slug, Schedule: t.ResolveSchedule(slug, "")})
+			out = append(out, ScheduleScope{Kind: ScheduleScopeAccount, Slug: slug, Schedule: t.ResolveSchedule(slug, "")})
 		}
 	}
 	return out

@@ -54,9 +54,11 @@ func openNativeRead(prog0, internal string, argv []string, globals globalOpts, w
 	}
 	native, err := openNativeOn(rt, internal, argv, globals, store.OpenDepot)
 	if err != nil {
+		sayConfWarnings(internal, confWarningsAfterGate(rt.confWarnings, err), stderr)
 		return nativeRead{}, writeFailure(internal, nativeFailure(err), time.Now(), rt.loc, rt.tr, wantJSON,
 			stdout, stderr), false
 	}
+	sayConfWarnings(internal, native.rt.confWarnings, stderr)
 	return native, 0, true
 }
 

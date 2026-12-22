@@ -121,10 +121,10 @@ func (d *DB) MoveSendChannel(ctx context.Context, sendID, proposalID, channelID 
 
 // moveSendOnConn points the send and its proposal at a conversation.
 func moveSendOnConn(ctx context.Context, c *sql.Conn, sendID, proposalID, channelID int64) error {
-	if _, err := c.ExecContext(ctx, "UPDATE envoi SET canal_id=? WHERE id=?", channelID, sendID); err != nil {
+	if _, err := c.ExecContext(ctx, "UPDATE main.envoi SET canal_id=? WHERE id=?", channelID, sendID); err != nil {
 		return fmt.Errorf("move send #%d: %w", sendID, err)
 	}
-	if _, err := c.ExecContext(ctx, "UPDATE proposition SET canal_id=? WHERE id=?", channelID, proposalID); err != nil {
+	if _, err := c.ExecContext(ctx, "UPDATE main.proposition SET canal_id=? WHERE id=?", channelID, proposalID); err != nil {
 		return fmt.Errorf("move proposal #%d: %w", proposalID, err)
 	}
 	return nil

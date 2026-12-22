@@ -22,24 +22,24 @@ func agendaConfirmDecl() verbDecl {
 		internal: "agenda confirmer", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
 			options: []optDecl{
-				{flag: "--answer", dest: "reponse", kind: optChoice, choices: core.CalendarAnswers},        //nolint:misspell // internal dest name
-				{flag: "--comment", dest: "commentaire", kind: optText},                                    //nolint:misspell // internal dest name
-				{flag: "--no-reply-send", dest: "sans_envoyer_reponse", kind: optFlag},                     //nolint:misspell // internal dest name
-				{flag: "--topic", dest: "sujet", kind: optText},                                            //nolint:misspell // internal dest name
-				{flag: "--start", dest: "debut", kind: optText},                                            //nolint:misspell // internal dest name
-				{flag: "--end", dest: "fin", kind: optText},                                                //nolint:misspell // internal dest name
-				{flag: "--body", dest: "corps", kind: optText},                                             //nolint:misspell // internal dest name
-				{flag: "--location", dest: "lieu", kind: optText},                                          //nolint:misspell // internal dest name
-				{flag: "--shown-as", dest: "montre_comme", kind: optChoice, choices: core.CalendarShownAs}, //nolint:misspell // internal dest name
-				{flag: "--private", dest: "prive", kind: optFlag},                                          //nolint:misspell // internal dest name
-				{flag: "--day", dest: "journee", kind: optText},                                            //nolint:misspell // internal dest name
-				{flag: "--agenda", dest: "agenda", kind: optText},                                          //nolint:misspell // internal dest name
-				{flag: "--invitee", dest: "invite", kind: optAppendText},                                   //nolint:misspell // internal dest name
-				{flag: "--optional", dest: "facultatif", kind: optAppendText},                              //nolint:misspell // internal dest name
-				{flag: "--no-teams", dest: "sans_teams", kind: optFlag},                                    //nolint:misspell // internal dest name
-				{flag: "--seen", dest: "vu", kind: optText},                                                //nolint:misspell // internal dest name
+				{flag: "--answer", dest: "reponse", kind: optChoice, choices: core.CalendarAnswers, help: "arg.reponse"},                        //nolint:misspell // internal dest name
+				{flag: "--comment", dest: "commentaire", kind: optText, help: "arg.agenda confirm.comment"},                                     //nolint:misspell // internal dest name
+				{flag: "--no-reply-send", dest: "sans_envoyer_reponse", kind: optFlag, help: "arg.sans-envoyer-reponse"},                        //nolint:misspell // internal dest name
+				{flag: "--topic", dest: "sujet", kind: optText, help: "arg.agenda confirmer.sujet"},                                             //nolint:misspell // internal dest name
+				{flag: "--start", dest: "debut", kind: optText, help: "arg.debut"},                                                              //nolint:misspell // internal dest name
+				{flag: "--end", dest: "fin", kind: optText, help: "arg.agenda confirm.end"},                                                     //nolint:misspell // internal dest name
+				{flag: "--body", dest: "corps", kind: optText, help: "arg.corps"},                                                               //nolint:misspell // internal dest name
+				{flag: "--location", dest: "lieu", kind: optText, help: "arg.agenda confirm.location"},                                          //nolint:misspell // internal dest name
+				{flag: "--shown-as", dest: "montre_comme", kind: optChoice, choices: core.CalendarShownAs, help: "arg.agenda confirm.shown-as"}, //nolint:misspell // internal dest name
+				{flag: "--private", dest: "prive", kind: optFlag, help: "arg.prive"},                                                            //nolint:misspell // internal dest name
+				{flag: "--day", dest: "journee", kind: optText, help: "arg.journee"},                                                            //nolint:misspell // internal dest name
+				{flag: "--agenda", dest: "agenda", kind: optText, help: "arg.agenda"},                                                           //nolint:misspell // internal dest name
+				{flag: "--invitee", dest: "invite", kind: optAppendText, help: "arg.invite"},                                                    //nolint:misspell // internal dest name
+				{flag: "--optional", dest: "facultatif", kind: optAppendText, help: "arg.facultatif"},                                           //nolint:misspell // internal dest name
+				{flag: "--no-teams", dest: "sans_teams", kind: optFlag, help: "arg.sans-teams"},                                                 //nolint:misspell // internal dest name
+				{flag: "--seen", dest: "vu", kind: optText, help: "arg.vu"},                                                                     //nolint:misspell // internal dest name
 			},
-			positionals: []posDecl{{name: "reference", required: true}},
+			positionals: []posDecl{{name: "reference", required: true, help: "arg.agenda confirm.reference"}},
 		},
 		native: agendaConfirmVerb,
 	}

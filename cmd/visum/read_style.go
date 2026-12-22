@@ -52,12 +52,12 @@ func styleSeedLeaf() verbDecl {
 
 // styleShowLeaf is `style show`.
 func styleShowLeaf() verbDecl {
-	return verbDecl{internal: "style voir", decl: commandDecl{positionals: []posDecl{{name: "id", required: true}}}, native: styleShowVerb}
+	return verbDecl{internal: "style voir", decl: commandDecl{positionals: []posDecl{{name: "id", required: true, help: "arg.style show.id"}}}, native: styleShowVerb}
 }
 
 // styleToValidateLeaf is `style to-validate`.
 func styleToValidateLeaf() verbDecl {
-	return verbDecl{internal: "style a-valider", decl: commandDecl{options: []optDecl{{flag: "--limit", dest: "limite", kind: optInt}}}, native: styleToValidateVerb}
+	return verbDecl{internal: "style a-valider", decl: commandDecl{options: []optDecl{{flag: "--limit", dest: "limite", kind: optInt, help: "arg.limite"}}}, native: styleToValidateVerb}
 }
 
 // styleValidateLeaf is `style validate`.
@@ -68,11 +68,11 @@ func styleValidateLeaf() verbDecl {
 // styleListOptions is the option declaration of `style list`.
 func styleListOptions() []optDecl {
 	return []optDecl{
-		{flag: "--person", dest: "personne", kind: optText}, //nolint:misspell // internal dest name
-		{flag: "--status", dest: "statut", kind: optChoice, choices: []string{core.StyleStatusProposed, core.StyleStatusValidated, core.StyleStatusRefused}}, //nolint:misspell // internal dest name
-		{flag: "--topic", dest: "sujet", kind: optText}, //nolint:misspell // internal dest name
-		{flag: "--all", dest: "toutes", kind: optFlag},  //nolint:misspell // internal dest name
-		{flag: "--limit", dest: "limite", kind: optInt}, //nolint:misspell // internal dest name
+		{flag: "--person", dest: "personne", kind: optText, help: "arg.personne"},                                                                                                //nolint:misspell // internal dest name
+		{flag: "--status", dest: "statut", kind: optChoice, choices: []string{core.StyleStatusProposed, core.StyleStatusValidated, core.StyleStatusRefused}, help: "arg.statut"}, //nolint:misspell // internal dest name
+		{flag: "--topic", dest: "sujet", kind: optText, help: "arg.sujet"},                                                                                                       //nolint:misspell // internal dest name
+		{flag: "--all", dest: "toutes", kind: optFlag, help: "arg.toutes"},                                                                                                       //nolint:misspell // internal dest name
+		{flag: "--limit", dest: "limite", kind: optInt, help: "arg.limite"},                                                                                                      //nolint:misspell // internal dest name
 	}
 }
 
@@ -199,10 +199,10 @@ func styleToValidateVerb(native nativeRead, v *leafValues, internal string, want
 func styleResolveDecl() commandDecl {
 	return commandDecl{
 		options: []optDecl{
-			{flag: "--person", dest: "personne", kind: optText, required: true},                            //nolint:misspell // internal dest name
-			{flag: "--channel", dest: "canal", kind: optText},                                              //nolint:misspell // internal dest name
-			{flag: "--channel-type", dest: "canal_type", kind: optChoice, choices: core.StyleChannelTypes}, //nolint:misspell // internal dest name
-			{flag: "--topic", dest: "sujet", kind: optText},                                                //nolint:misspell // internal dest name
+			{flag: "--person", dest: "personne", kind: optText, required: true, help: "arg.personne"},                              //nolint:misspell // internal dest name
+			{flag: "--channel", dest: "canal", kind: optText, help: "arg.style resoudre.canal"},                                    //nolint:misspell // internal dest name
+			{flag: "--channel-type", dest: "canal_type", kind: optChoice, choices: core.StyleChannelTypes, help: "arg.canal-type"}, //nolint:misspell // internal dest name
+			{flag: "--topic", dest: "sujet", kind: optText, help: "arg.style resoudre.sujet"},                                      //nolint:misspell // internal dest name
 		},
 	}
 }
@@ -407,10 +407,10 @@ func learningSignalsLeaf() verbDecl {
 	return verbDecl{
 		internal: "apprentissage signaux", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--limit", dest: "limite", kind: optInt},                                     //nolint:misspell // internal dest name
-			{flag: "--window", dest: "fenetre", kind: optInt},                                   //nolint:misspell // internal dest name
-			{flag: "--family", dest: "famille", kind: optChoice, choices: learningFamilyValues}, //nolint:misspell // internal dest name
-			{flag: "--all", dest: "tous", kind: optFlag},                                        //nolint:misspell // internal dest name
+			{flag: "--limit", dest: "limite", kind: optInt, help: "arg.apprentissage signaux.limite"},                                      //nolint:misspell // internal dest name
+			{flag: "--window", dest: "fenetre", kind: optInt, help: "arg.apprentissage signaux.fenetre"},                                   //nolint:misspell // internal dest name
+			{flag: "--family", dest: "famille", kind: optChoice, choices: learningFamilyValues, help: "arg.apprentissage signaux.famille"}, //nolint:misspell // internal dest name
+			{flag: "--all", dest: "tous", kind: optFlag, help: "arg.toutes"},                                                               //nolint:misspell // internal dest name
 		}},
 		native: learningSignalsVerb,
 	}

@@ -14,7 +14,12 @@ import (
 
 // approvalOption is the `--approval` option, required or not.
 func approvalOption(required bool) optDecl {
-	return optDecl{flag: "--approval", dest: "parole", kind: optText, required: required} //nolint:misspell // internal dest name
+	return approvalOptionAs(required, "arg.parole")
+}
+
+// approvalOptionAs is the `--approval` option of a command that documents it in its own words.
+func approvalOptionAs(required bool, help string) optDecl {
+	return optDecl{flag: "--approval", dest: "parole", kind: optText, required: required, help: help} //nolint:misspell // internal dest name
 }
 
 // autoStateAnswer writes the switch state after a write (`_etat_auto`).
@@ -103,7 +108,7 @@ func phaseSetDecl() verbDecl {
 		internal: "phase poser", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
 			options:     []optDecl{approvalOption(true)},
-			positionals: []posDecl{{name: "{adoption,cruise}", required: true, choices: core.PhaseNames}},
+			positionals: []posDecl{{name: "{adoption,cruise}", required: true, choices: core.PhaseNames, help: "arg.phase set.phase"}},
 		},
 		native: phaseSetVerb,
 	}
@@ -150,9 +155,9 @@ func wakeupIncomingDecl() verbDecl {
 	return verbDecl{
 		internal: "reveil entrants", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
-			options: []optDecl{approvalOption(false)},
+			options: []optDecl{approvalOptionAs(false, "arg.reveil entrants.parole")},
 			positionals: []posDecl{{name: "{enable,disable,state}", required: true,
-				choices: core.IncomingWakeupActions}},
+				choices: core.IncomingWakeupActions, help: "arg.action"}},
 		},
 		native: wakeupIncomingVerb,
 	}

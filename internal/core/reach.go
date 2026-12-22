@@ -2,9 +2,9 @@
 // it. A key with no reach entry is unrestricted, as before; a key with a reach sees a conversation when its account
 // is in reach, or, for a conversation with no account, when its space is. A space in reach brings every account it
 // holds, resolved at each call, so an account added later to the space joins the reach. Deny by default: a key with
-// a reach may run only the leaves the command
-// table of cmd/visum marks reach-aware, the ones whose reads are cut to it; every other leaf is refused
-// (`outside_reach`) until a later lot makes it reach-aware. Pure: the rows arrive with the call.
+// a reach may run only the leaves the command table of cmd/visum marks reach-aware, the reads cut to it, or opened to
+// writes, one by one (write_reach.go); every other leaf is refused (`outside_reach`). Pure: the rows arrive with the
+// call.
 
 package core
 

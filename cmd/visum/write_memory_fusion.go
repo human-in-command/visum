@@ -17,10 +17,10 @@ import (
 // mergeDecl is the native `person merge <keep> <absorbed> [--dry-run] [--force-nature]`.
 func mergeDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "keep", required: true}, {name: "absorbed", required: true}},
+		positionals: []posDecl{{name: "keep", required: true, help: "arg.personne fusionner.garde"}, {name: "absorbed", required: true, help: "arg.personne fusionner.absorbe"}},
 		options: []optDecl{
-			{flag: "--dry-run", dest: "a_sec", kind: optFlag},              //nolint:misspell // internal dest name
-			{flag: "--force-nature", dest: "forcer_nature", kind: optFlag}, //nolint:misspell // internal dest name
+			{flag: "--dry-run", dest: "a_sec", kind: optFlag, help: "arg.simuler"},                                       //nolint:misspell // internal dest name
+			{flag: "--force-nature", dest: "forcer_nature", kind: optFlag, help: "arg.personne fusionner.forcer-nature"}, //nolint:misspell // internal dest name
 		},
 	}
 }
@@ -28,22 +28,22 @@ func mergeDecl() commandDecl {
 // mergePreviewDecl is the native `person merge-preview <id> [--ids]`.
 func mergePreviewDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "id", required: true}},
-		options:     []optDecl{{flag: "--ids", dest: "ids", kind: optFlag}},
+		positionals: []posDecl{{name: "id", required: true, help: "arg.personne fusion-voir.id"}},
+		options:     []optDecl{{flag: "--ids", dest: "ids", kind: optFlag, help: "arg.personne fusion-voir.ids"}},
 	}
 }
 
 // duplicatesDecl is the native `person duplicates [--limit N]`.
 func duplicatesDecl() commandDecl {
 	return commandDecl{
-		options: []optDecl{{flag: "--limit", dest: "limite", kind: optInt}}, //nolint:misspell // internal dest name
+		options: []optDecl{{flag: "--limit", dest: "limite", kind: optInt, help: "arg.limite"}}, //nolint:misspell // internal dest name
 	}
 }
 
 // distinctDecl is the native `person distinct <personne> <autre>`.
 func distinctDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "personne", required: true}, {name: "autre", required: true}}, //nolint:misspell // internal positional names
+		positionals: []posDecl{{name: "personne", required: true, help: "arg.personne distinguer.personne"}, {name: "autre", required: true, help: "arg.personne distinguer.autre"}}, //nolint:misspell // internal positional names
 	}
 }
 

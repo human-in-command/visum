@@ -31,11 +31,11 @@ func mailFiltersOf(v *leafValues) core.AccountFilter {
 // mailFilterOptions are the routing options every source mail read declares.
 func mailFilterOptions() []optDecl {
 	return []optDecl{
-		{flag: "--space", dest: "espace", kind: optText},                                                     //nolint:misspell // internal dest name
-		{flag: "--category", dest: "categorie", kind: optChoice, choices: []string{"perso", "pro", "autre"}}, //nolint:misspell // internal dest names
-		{flag: "--account", dest: "compte", kind: optText},                                                   //nolint:misspell // internal dest name
-		{flag: "--tool", dest: "outil", kind: optText},                                                       //nolint:misspell // internal dest name
-		{flag: "--connector", dest: "connecteur", kind: optText},                                             //nolint:misspell // internal dest name
+		{flag: "--space", dest: "espace", kind: optText, help: "arg.espace"},                                                        //nolint:misspell // internal dest name
+		{flag: "--category", dest: "categorie", kind: optChoice, choices: []string{"perso", "pro", "autre"}, help: "arg.categorie"}, //nolint:misspell // internal dest names
+		{flag: "--account", dest: "compte", kind: optText, help: "arg.compte"},                                                      //nolint:misspell // internal dest name
+		{flag: "--tool", dest: "outil", kind: optText, help: "arg.outil"},                                                           //nolint:misspell // internal dest name
+		{flag: "--connector", dest: "connecteur", kind: optText, help: "arg.connecteur"},                                            //nolint:misspell // internal dest name
 	}
 }
 

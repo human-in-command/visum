@@ -248,7 +248,7 @@ func (r *mailWriteRun) checkMailApproval(ctx context.Context, reference string, 
 
 // recordMailApproval verifies and stores the approval a reference names, and answers its id.
 func recordMailApproval(ctx context.Context, native nativeRead, reference string) (int64, error) {
-	plan, err := core.PlanApproval(native.conf.Opt("approval", "verify"), native.conf.Opt("notification", "mode"),
+	plan, err := core.PlanApproval(givenApprovalVerify(native), native.conf.Opt("notification", "mode"),
 		&reference, native.rt.tr)
 	if err != nil {
 		return 0, err
@@ -269,7 +269,7 @@ func recordMailApproval(ctx context.Context, native nativeRead, reference string
 func checkMailApprovalReadOnly(ctx context.Context, native nativeRead, reference string, propID *int64,
 	ownerThread *int64) (core.ApprovalEvidence, *core.MailApproval, []core.Refusal, error) {
 	tr := native.rt.tr
-	plan, err := core.PlanApproval(native.conf.Opt("approval", "verify"), native.conf.Opt("notification", "mode"),
+	plan, err := core.PlanApproval(givenApprovalVerify(native), native.conf.Opt("notification", "mode"),
 		&reference, tr)
 	if err != nil {
 		var refErr *core.RefusalsError
@@ -307,6 +307,12 @@ func checkMailApprovalReadOnly(ctx context.Context, native nativeRead, reference
 func checkBridgeApprovalReadOnly(ctx context.Context, native nativeRead, thread, message int64,
 	propID, ownerThread *int64) (core.ApprovalEvidence, *core.MailApproval, []core.Refusal, error) {
 	tr := native.rt.tr
+	if native.db.Reach() != nil { // a key with a reach cites the notes chat only (#794)
+		var refused *core.RefusalsError
+		if errors.As(core.ScopedApprovalRefusal(tr), &refused) {
+			return core.ApprovalEvidence{}, nil, refused.Refusals, nil
+		}
+	}
 	cached, err := native.db.ApprovalByThreadMsg(ctx, thread, message)
 	if err != nil {
 		return core.ApprovalEvidence{}, nil, nil, err

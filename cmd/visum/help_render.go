@@ -1,9 +1,8 @@
 // Package main help renderer: native --help / -h for the Visum CLI, driven by one catalogue.
 //
-// All help texts live in the embedded catalogue cmd/visum/help_texts.json,
-// maintained by hand with the commands. The catalogue is the single source: this file only formats
-// it, for a leaf command or a verb group alike, and the Go declarations stay parsing-only. A command
-// missing from the catalogue is a usage failure. Rendering is strictly side-effect free.
+// The embedded catalogue cmd/visum/help_texts.json is rendered from the command table (help_generate.go);
+// this file only formats it, for a leaf command or a verb group alike. A command missing from the
+// catalogue is a usage failure. Rendering is strictly side-effect free.
 package main
 
 import (
@@ -26,41 +25,41 @@ const helpWidth = 100
 
 // catalogueText is one help text: its locale key when it has one, its literal fallback otherwise.
 type catalogueText struct {
-	Key  string `json:"key"`
-	Text string `json:"text"`
+	Key  string `json:"key,omitempty"`
+	Text string `json:"text,omitempty"`
 }
 
 // catalogueOption is one option of a leaf command, exactly as the Python parser exposes it.
 type catalogueOption struct {
-	Flags         []string      `json:"flags"`
-	Help          catalogueText `json:"help"`
-	Metavar       string        `json:"metavar"`
-	Required      bool          `json:"required"`
-	OptionalValue bool          `json:"optionalValue"`
-	VariadicValue bool          `json:"variadicValue"`
+	Flags         []string      `json:"flags,omitempty"`
+	Help          catalogueText `json:"help,omitempty"`
+	Metavar       string        `json:"metavar,omitempty"`
+	Required      bool          `json:"required,omitempty"`
+	OptionalValue bool          `json:"optionalValue,omitempty"`
+	VariadicValue bool          `json:"variadicValue,omitempty"`
 }
 
 // cataloguePositional is one positional of a leaf command; Name is its public name.
 type cataloguePositional struct {
-	Name     string        `json:"name"`
-	Help     catalogueText `json:"help"`
-	Required bool          `json:"required"`
-	Variadic bool          `json:"variadic"`
+	Name     string        `json:"name,omitempty"`
+	Help     catalogueText `json:"help,omitempty"`
+	Required bool          `json:"required,omitempty"`
+	Variadic bool          `json:"variadic,omitempty"`
 }
 
 // catalogueEntry is one entry of the catalogue: either a leaf command or a group.
 type catalogueEntry struct {
-	Kind        string                   `json:"kind"`
-	Description catalogueText            `json:"description"`
-	Positionals []cataloguePositional    `json:"positionals"`
-	Options     []catalogueOption        `json:"options"`
-	Verbs       map[string]catalogueText `json:"verbs"`
+	Kind        string                   `json:"kind,omitempty"`
+	Description catalogueText            `json:"description,omitempty"`
+	Positionals []cataloguePositional    `json:"positionals,omitempty"`
+	Options     []catalogueOption        `json:"options,omitempty"`
+	Verbs       map[string]catalogueText `json:"verbs,omitempty"`
 }
 
 // catalogue is the root of the embedded JSON catalogue.
 type catalogue struct {
-	Version  int                       `json:"version"`
-	Commands map[string]catalogueEntry `json:"commands"`
+	Version  int                       `json:"version,omitempty"`
+	Commands map[string]catalogueEntry `json:"commands,omitempty"`
 }
 
 var (

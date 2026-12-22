@@ -53,6 +53,7 @@ func (s *Server) handleListChats(rt *responseTracker, r *http.Request) {
 	if len(chats) == 0 {
 		nextCursor = ""
 	}
+	s.phoneSilent.Store(false)
 	rt.writeOK(http.StatusOK, ChatsListResult{
 		Data: chats,
 		Pagination: Pagination{
@@ -80,6 +81,7 @@ func (s *Server) handleGetChat(rt *responseTracker, r *http.Request, convID stri
 		return
 	}
 	s.backend.CacheConversation(conv)
+	s.phoneSilent.Store(false)
 	rt.writeOK(http.StatusOK, MapConversation(conv))
 }
 
@@ -100,6 +102,7 @@ func (s *Server) handleGetParticipants(rt *responseTracker, r *http.Request, con
 	}
 	s.backend.CacheConversation(conv)
 	mapped := MapConversation(conv)
+	s.phoneSilent.Store(false)
 	rt.writeOK(http.StatusOK, ParticipantsResult{
 		ConversationID: mapped.ID,
 		Data:           mapped.Participants,
@@ -161,6 +164,7 @@ func (s *Server) handleListMessages(rt *responseTracker, r *http.Request, convID
 		nextCursor = ""
 	}
 	total := resp.GetTotalMessages()
+	s.phoneSilent.Store(false)
 	rt.writeOK(http.StatusOK, MessagesListResult{
 		ConversationID: convID,
 		Data:           items,

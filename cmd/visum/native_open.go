@@ -41,6 +41,7 @@ func openNativeOn(rt runtimeConfig, internal string, argv []string, globals glob
 		_ = db.Close()
 		return nativeRead{}, cerr
 	}
+	rt.confWarnings = confWarningsInReach(rt.confWarnings, db.Reach())
 	return nativeRead{rt: rt, db: db, conf: conf, now: now, gateWarnings: &warnSink{},
 		claims: &approvalClaims{}, clientKey: keyRec}, nil
 }

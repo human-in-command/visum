@@ -29,7 +29,7 @@ func clientKeyCreateDecl() verbDecl {
 	return verbDecl{
 		internal: "cle-client creer", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: append([]optDecl{
-			{flag: "--label", dest: "libelle", kind: optText, required: true}, //nolint:misspell // internal dest name
+			{flag: "--label", dest: "libelle", kind: optText, required: true, help: "arg.libelle"}, //nolint:misspell // internal dest name
 		}, clientKeyReachOptions()...)},
 		native: clientKeyCreateVerb,
 	}
@@ -88,7 +88,7 @@ func clientKeyListVerb(native nativeRead, v *leafValues, internal string, wantJS
 func clientKeyRevokeDecl() verbDecl {
 	return verbDecl{
 		internal: "cle-client revoquer", //nolint:misspell // internal command name, translated at the boundary
-		decl:     commandDecl{positionals: []posDecl{{name: "id", required: true, isInt: true}}},
+		decl:     commandDecl{positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.id-cle-client"}}},
 		native:   clientKeyRevokeVerb,
 	}
 }

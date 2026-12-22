@@ -9,15 +9,6 @@ import (
 	"testing"
 )
 
-// catalogueGaps are where the catalogue and the parser already disagreed before the table. Closing one changes
-// a help page, so it is left to #836, which renders the catalogue from the table.
-var catalogueGaps = map[string]bool{
-	"watch --quiet":        true, // parsed, absent from the help
-	"client-key revoke id": true, // required by the parser, optional in the help
-	"client-key scope id":  true, // the same
-	"collection fill-gaps": true, // a verb the group help does not list
-}
-
 func catalogueLeaves(t *testing.T) map[string]catalogueEntry {
 	t.Helper()
 	cat, err := loadHelpCatalogue()
@@ -89,9 +80,7 @@ func requireSameOptions(t *testing.T, d commandDescriptor, entry catalogueEntry)
 		}
 	}
 	for flag := range declared {
-		if !catalogueGaps[d.path+" "+flag] {
-			t.Errorf("%s %s: declared, not in the catalogue", d.path, flag)
-		}
+		t.Errorf("%s %s: declared, not in the catalogue", d.path, flag)
 	}
 }
 
@@ -110,7 +99,7 @@ func requireSamePositionals(t *testing.T, d commandDescriptor, entry catalogueEn
 			choiceEnglish(cat.Name) != pos.name {
 			t.Errorf("%s: positional %s declared, %s in the catalogue", d.path, pos.name, cat.Name)
 		}
-		if pos.required != cat.Required && !catalogueGaps[d.path+" "+cat.Name] {
+		if pos.required != cat.Required {
 			t.Errorf("%s %s: required differs", d.path, cat.Name)
 		}
 		if pos.variadic != cat.Variadic {
@@ -168,7 +157,7 @@ func TestCommandWordsAndVerbsDeriveFromTheTable(t *testing.T) {
 		if entry.Kind != "group" {
 			continue
 		}
-		got := slices.DeleteFunc(verbsOf(public), func(verb string) bool { return catalogueGaps[public+" "+verb] })
+		got := verbsOf(public)
 		if want := slices.Sorted(maps.Keys(entry.Verbs)); !slices.Equal(got, want) {
 			t.Errorf("%s: verbs %v, the catalogue lists %v", public, got, want)
 		}
@@ -210,12 +199,15 @@ func TestEveryMCPToolHasOneLeaf(t *testing.T) {
 
 func TestReachAwareLeavesAreTheListOfLotL1(t *testing.T) {
 	want := "agenda list, attachment list, attachment read, brief, context message, mail search, mail thread, " +
-		"message mark, message search, message show, preflight list, preflight show, proposal list, proposal show, search, " +
+		"message claim, message mark, message search, message show, preflight list, preflight show, proposal list, " +
+		"proposal show, search, " +
 		"space list, state, to-handle, wakeup list, wakeup show, welcome"
-	if got := strings.Join(reachAwareLeaves(), ", "); got != want {
+	// the leaves over the owner's memory (#799) are the memory entries of the table
+	leaves := slices.DeleteFunc(reachAwareLeaves(), reachCutsMemory)
+	if got := strings.Join(leaves, ", "); got != want {
 		t.Errorf("reach-aware leaves:\n got %s\nwant %s", got, want)
 	}
-	for _, leaf := range []string{"send", "person show", "setting set", "client-key create", "search index", ""} {
+	for _, leaf := range []string{"send", "person merge", "setting set", "client-key create", "search index", ""} {
 		if reachAwareLeaf(leaf) {
 			t.Errorf("%q must be refused to a key with a reach (deny by default)", leaf)
 		}

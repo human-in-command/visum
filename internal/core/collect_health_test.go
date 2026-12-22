@@ -25,10 +25,10 @@ func failedStatuses(n int, code string) []string {
 
 func TestFailingAccountBetweenHealthyOnesIsNotHidden(t *testing.T) {
 	now := healthNow(t)
-	good := []HealthStream{{Label: "m365", Statuses: []string{"", ""}}}
-	bad := []HealthStream{{Label: "gmail", Statuses: failedStatuses(3, "ErreurConnecteur")}}
-	a := EvaluateAccountHealth(HealthAccountInput{Account: "a", Streams: good, LastGoodAt: "2026-03-10T09:58:00Z"}, now, 60)
-	b := EvaluateAccountHealth(HealthAccountInput{Account: "b", Streams: bad, LastGoodAt: "2026-03-10T09:50:00Z"}, now, 60)
+	good := []HealthStream{{Label: "m365", Statuses: []string{"", ""}, LastGoodAt: "2026-03-10T09:58:00Z"}}
+	bad := []HealthStream{{Label: "gmail", Statuses: failedStatuses(3, "ErreurConnecteur"), LastGoodAt: "2026-03-10T09:50:00Z"}}
+	a := EvaluateAccountHealth(HealthAccountInput{Account: "a", Streams: good}, now, 60)
+	b := EvaluateAccountHealth(HealthAccountInput{Account: "b", Streams: bad}, now, 60)
 	if a.Status != HealthStatusOK || a.ConsecutiveFailures != 0 {
 		t.Fatalf("healthy account: %+v", a)
 	}
@@ -44,16 +44,16 @@ func TestFailingAccountBetweenHealthyOnesIsNotHidden(t *testing.T) {
 }
 
 func TestTwoFailuresAreNotYetFailing(t *testing.T) {
-	in := HealthAccountInput{Account: "a", Streams: []HealthStream{{Label: "m365", Statuses: failedStatuses(2, "ErreurConnecteur")}},
-		LastGoodAt: "2026-03-10T09:59:00Z"}
+	in := HealthAccountInput{Account: "a", Streams: []HealthStream{{Label: "m365",
+		Statuses: failedStatuses(2, "ErreurConnecteur"), LastGoodAt: "2026-03-10T09:59:00Z"}}}
 	if got := EvaluateAccountHealth(in, healthNow(t), 60); got.Status != HealthStatusOK || got.ConsecutiveFailures != 2 {
 		t.Fatalf("got %+v", got)
 	}
 }
 
 func TestChatStreamNeedsMoreFailures(t *testing.T) {
-	in := HealthAccountInput{Account: "a", Streams: []HealthStream{{Label: "m365:teams", Statuses: failedStatuses(4, "ErreurConnecteur")}},
-		LastGoodAt: "2026-03-10T09:59:00Z"}
+	in := HealthAccountInput{Account: "a", Streams: []HealthStream{{Label: "m365:teams",
+		Statuses: failedStatuses(4, "ErreurConnecteur"), LastGoodAt: "2026-03-10T09:59:00Z"}}}
 	if got := EvaluateAccountHealth(in, healthNow(t), 60); got.Status != HealthStatusOK || got.ConsecutiveFailures != 0 {
 		t.Fatalf("4 chat failures are below the chat threshold: %+v", got)
 	}
@@ -64,7 +64,7 @@ func TestChatStreamNeedsMoreFailures(t *testing.T) {
 }
 
 func TestStaleAtAnyHour(t *testing.T) {
-	in := HealthAccountInput{Account: "a", LastGoodAt: "2026-03-10T07:00:00Z"}
+	in := HealthAccountInput{Account: "a", Streams: []HealthStream{{Label: "m365", LastGoodAt: "2026-03-10T07:00:00Z"}}}
 	got := EvaluateAccountHealth(in, healthNow(t), 60)
 	if !slices.Equal(got.Reasons, []string{HealthReasonStale}) || got.AgeMinutes == nil || *got.AgeMinutes != 180 {
 		t.Fatalf("stale: %+v", got)
@@ -82,7 +82,8 @@ func TestNeverCollectedAndToken(t *testing.T) {
 		got.Fix != "visum connection --account a" {
 		t.Fatalf("got %+v", got)
 	}
-	if unknown := EvaluateAccountHealth(HealthAccountInput{Account: "a", LastGoodAt: "2026-03-10T09:59:00Z"}, healthNow(t), 60); unknown.Token != HealthTokenUnknown || unknown.Status != HealthStatusOK {
+	fresh := HealthAccountInput{Account: "a", Streams: []HealthStream{{Label: "m365", LastGoodAt: "2026-03-10T09:59:00Z"}}}
+	if unknown := EvaluateAccountHealth(fresh, healthNow(t), 60); unknown.Token != HealthTokenUnknown || unknown.Status != HealthStatusOK {
 		t.Fatalf("an unreadable token alone is not a fault: %+v", unknown)
 	}
 }
@@ -115,7 +116,8 @@ func TestIsPassLabel(t *testing.T) {
 func TestTheAuthServIDPresenceReachesTheVerdictOnlyWhenKnown(t *testing.T) {
 	now := healthNow(t)
 	set, unset := true, false
-	base := HealthAccountInput{Account: "a", Provider: "imap", LastGoodAt: "2026-03-10T09:59:00Z"}
+	base := HealthAccountInput{Account: "a", Provider: "imap",
+		Streams: []HealthStream{{Label: "imap", LastGoodAt: "2026-03-10T09:59:00Z"}}}
 	named := base
 	named.AuthServIDSet = &set
 	absent := base
@@ -128,5 +130,74 @@ func TestTheAuthServIDPresenceReachesTheVerdictOnlyWhenKnown(t *testing.T) {
 	}
 	if got := EvaluateAccountHealth(base, now, 60); got.AuthServIDSet != nil {
 		t.Fatalf("a connector with no authserv-id reports one: %+v", got.AuthServIDSet)
+	}
+}
+
+// A conversation-only account (Google Messages, WhatsApp) has its messages in its chat pass only: its mail pass
+// reads nothing and always succeeds, so it must never make the account look fresh while the chat pass is stopped.
+func TestEmptyMailPassDoesNotMakeAConversationAccountFresh(t *testing.T) {
+	for _, provider := range []string{"gmessages", "whatsapp", "sms_gateway"} {
+		in := HealthAccountInput{Account: "a", Provider: provider, Streams: []HealthStream{
+			{Label: provider, Statuses: []string{"", ""}, LastGoodAt: "2026-03-10T09:59:00Z"},
+			{Label: provider + ":teams", Statuses: failedStatuses(2, "ErreurConnecteur"), LastGoodAt: "2026-03-10T07:00:00Z"},
+		}}
+		got := EvaluateAccountHealth(in, healthNow(t), 60)
+		if got.LastGoodAt != "2026-03-10T07:00:00Z" || got.AgeMinutes == nil || *got.AgeMinutes != 180 {
+			t.Fatalf("%s: the chat pass decides the age, got %+v", provider, got)
+		}
+		if !slices.Equal(got.Reasons, []string{HealthReasonStale}) || got.Status != HealthStatusDegraded {
+			t.Fatalf("%s: a stopped chat pass is stale: %+v", provider, got)
+		}
+	}
+}
+
+func TestConversationAccountWithNoChatPassIsNeverCollected(t *testing.T) {
+	in := HealthAccountInput{Account: "a", Provider: "gmessages", Streams: []HealthStream{
+		{Label: "gmessages", Statuses: []string{"", ""}, LastGoodAt: "2026-03-10T09:59:00Z"},
+	}}
+	got := EvaluateAccountHealth(in, healthNow(t), 60)
+	if !slices.Equal(got.Reasons, []string{HealthReasonNeverCollected}) || got.LastGoodAt != "" {
+		t.Fatalf("an empty mail pass is not a collection of conversations: %+v", got)
+	}
+}
+
+// A mail and conversation account is only as fresh as its least fresh read: one stopped pass degrades it.
+func TestMailAndConversationAccountIsOnlyAsFreshAsItsStalestPass(t *testing.T) {
+	in := HealthAccountInput{Account: "a", Provider: "m365", Streams: []HealthStream{
+		{Label: "m365", Statuses: []string{"", ""}, LastGoodAt: "2026-03-10T09:59:00Z"},
+		{Label: "m365:teams", Statuses: []string{"", ""}, LastGoodAt: "2026-03-10T08:00:00Z"},
+	}}
+	got := EvaluateAccountHealth(in, healthNow(t), 60)
+	if got.AgeMinutes == nil || *got.AgeMinutes != 120 || !slices.Equal(got.Reasons, []string{HealthReasonStale}) {
+		t.Fatalf("the older chat pass decides: %+v", got)
+	}
+}
+
+// A stopped mail pass leaves the account stale, its age taken from the last mail pass that did not fail.
+func TestMailPassStoppedLeavesTheAccountStale(t *testing.T) {
+	in := HealthAccountInput{Account: "a", Provider: "gmail", Streams: []HealthStream{
+		{Label: "gmail", Statuses: failedStatuses(3, "ErreurConnecteur"), LastGoodAt: "2026-03-10T07:00:00Z"},
+	}}
+	got := EvaluateAccountHealth(in, healthNow(t), 60)
+	if got.AgeMinutes == nil || *got.AgeMinutes != 180 || got.ConsecutiveFailures != 3 {
+		t.Fatalf("the mail pass decides the age: %+v", got)
+	}
+}
+
+// The bridge's own reason for a silent phone reaches the verdict as the error code, with the fix about the phone.
+func TestPhoneCodeIsTheErrorCodeAndItsFix(t *testing.T) {
+	statuses := []string{"ECHEC : phone_unreachable (external, exit 4, HTTP 503)", "ECHEC : phone_unreachable (external, exit 4, HTTP 503)",
+		"ECHEC : phone_unreachable (external, exit 4, HTTP 503)", "ECHEC : phone_unreachable (external, exit 4, HTTP 503)",
+		"ECHEC : phone_unreachable (external, exit 4, HTTP 503)", ""}
+	in := HealthAccountInput{Account: "a", Provider: "gmessages", Streams: []HealthStream{
+		{Label: "gmessages", Statuses: []string{"", ""}, LastGoodAt: "2026-03-10T09:59:00Z"},
+		{Label: "gmessages:teams", Statuses: statuses, LastGoodAt: "2026-03-10T07:00:00Z"},
+	}}
+	got := EvaluateAccountHealth(in, healthNow(t), 60)
+	if got.ErrorCode != "phone_unreachable" {
+		t.Fatalf("the bridge code reaches the verdict: %+v", got)
+	}
+	if got.Fix == "" || got.Fix == "visum connection --state --account a" {
+		t.Fatalf("a phone fix says what to do on the phone: %+v", got)
 	}
 }

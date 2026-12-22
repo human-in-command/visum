@@ -55,14 +55,14 @@ func connectionDecl() verbDecl {
 	return verbDecl{
 		internal: "connexion", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--state", dest: "etat", kind: optFlag},                                          //nolint:misspell // internal dest name, shared with Python
-			{flag: "--settings", dest: "reglages", kind: optFlag},                                   //nolint:misspell // internal dest name, shared with Python
-			{flag: "--import-files", dest: "importer_fichiers", kind: optFlag},                      //nolint:misspell // internal dest name, shared with Python
-			{flag: "--space", dest: "espace", kind: optText},                                        //nolint:misspell // internal dest name, shared with Python
-			{flag: "--category", dest: "categorie", kind: optChoice, choices: core.SpaceCategories}, //nolint:misspell // internal dest name, shared with Python
-			{flag: "--account", dest: "compte", kind: optText},                                      //nolint:misspell // internal dest name, shared with Python
-			{flag: "--tool", dest: "outil", kind: optText},                                          //nolint:misspell // internal dest name, shared with Python
-			{flag: "--connector", dest: "connecteur", kind: optText},                                //nolint:misspell // internal dest name, shared with Python
+			{flag: "--state", dest: "etat", kind: optFlag, help: "arg.connexion.etat"},                                     //nolint:misspell // internal dest name, shared with Python
+			{flag: "--settings", dest: "reglages", kind: optFlag, help: "arg.connection.settings"},                         //nolint:misspell // internal dest name, shared with Python
+			{flag: "--import-files", dest: "importer_fichiers", kind: optFlag, help: "arg.connection.import-files"},        //nolint:misspell // internal dest name, shared with Python
+			{flag: "--space", dest: "espace", kind: optText, help: "arg.espace"},                                           //nolint:misspell // internal dest name, shared with Python
+			{flag: "--category", dest: "categorie", kind: optChoice, choices: core.SpaceCategories, help: "arg.categorie"}, //nolint:misspell // internal dest name, shared with Python
+			{flag: "--account", dest: "compte", kind: optText, help: "arg.compte"},                                         //nolint:misspell // internal dest name, shared with Python
+			{flag: "--tool", dest: "outil", kind: optText, help: "arg.outil"},                                              //nolint:misspell // internal dest name, shared with Python
+			{flag: "--connector", dest: "connecteur", kind: optText, help: "arg.connecteur"},                               //nolint:misspell // internal dest name, shared with Python
 		}},
 		native: connectionVerb,
 	}

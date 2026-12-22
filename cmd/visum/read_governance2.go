@@ -78,8 +78,8 @@ func preflightListLeaf() verbDecl {
 	return verbDecl{
 		internal: "preflight lister", //nolint:misspell // internal command name, shared with Python
 		decl: commandDecl{options: []optDecl{
-			{flag: "--state", dest: "etat", kind: optChoice, choices: core.PreflightStates}, //nolint:misspell // internal dest name
-			{flag: "--limit", dest: "limite", kind: optInt},                                 //nolint:misspell // internal dest name
+			{flag: "--state", dest: "etat", kind: optChoice, choices: core.PreflightStates, help: "arg.etat"}, //nolint:misspell // internal dest name
+			{flag: "--limit", dest: "limite", kind: optInt, help: "arg.limite"},                               //nolint:misspell // internal dest name
 		}},
 		native: preflightListVerb,
 	}
@@ -89,7 +89,7 @@ func preflightListLeaf() verbDecl {
 func preflightShowLeaf() verbDecl {
 	return verbDecl{
 		internal: "preflight voir", //nolint:misspell // internal command name, shared with Python
-		decl:     commandDecl{positionals: []posDecl{{name: "reference", required: true}}},
+		decl:     commandDecl{positionals: []posDecl{{name: "reference", required: true, help: "arg.preflight show.reference"}}},
 		native:   preflightShowVerb,
 	}
 }

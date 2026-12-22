@@ -412,14 +412,14 @@ func briefPersonValue(person store.BriefPersonLine) core.Value {
 // briefCommandDecl declares the options of `brief`.
 func briefCommandDecl() commandDecl {
 	return commandDecl{options: []optDecl{
-		{flag: "--about", dest: "propos", kind: optVariadic},
-		{flag: "--today", dest: "aujourdhui", kind: optFlag}, //nolint:misspell // internal dest name
-		{flag: "--meeting", dest: "reunion", kind: optText},  //nolint:misspell // internal dest name
-		{flag: "--message", dest: "message", kind: optText},
-		{flag: "--person", dest: "personne", kind: optAppendText},
-		{flag: "--conversation", dest: "discussion", kind: optText},
-		{flag: "--topic", dest: "sujet", kind: optText},
-		{flag: "--space", dest: "espace", kind: optText},
-		{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments},
+		{flag: "--today", dest: "aujourdhui", kind: optFlag, help: "arg.brief.aujourdhui"}, //nolint:misspell // internal dest name
+		{flag: "--meeting", dest: "reunion", kind: optText, help: "arg.brief.reunion"},     //nolint:misspell // internal dest name
+		{flag: "--about", dest: "propos", kind: optVariadic, help: "arg.brief.propos"},
+		{flag: "--message", dest: "message", kind: optText, help: "arg.brief.message"},
+		{flag: "--person", dest: "personne", kind: optAppendText, help: "arg.brief.personne"},
+		{flag: "--conversation", dest: "discussion", kind: optText, help: "arg.brief.discussion"},
+		{flag: "--topic", dest: "sujet", kind: optText, help: "arg.brief.sujet"},
+		{flag: "--space", dest: "espace", kind: optText, help: "arg.brief.espace"},
+		{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments, help: "arg.brief.moment"},
 	}}
 }

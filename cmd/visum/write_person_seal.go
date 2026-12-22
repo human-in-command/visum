@@ -19,10 +19,10 @@ import (
 // personSealDecl is the native `person seal <ref> [--purge] [--apply] --approval <reference>`.
 func personSealDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "ref", required: true}},
+		positionals: []posDecl{{name: "ref", required: true, help: "arg.person seal.ref"}},
 		options: []optDecl{
-			{flag: "--purge", dest: "purge", kind: optFlag},
-			{flag: "--apply", dest: "appliquer", kind: optFlag}, //nolint:misspell // internal dest name
+			{flag: "--purge", dest: "purge", kind: optFlag, help: "arg.personne sceller.purge"},
+			{flag: "--apply", dest: "appliquer", kind: optFlag, help: "arg.personne sceller.apply"}, //nolint:misspell // internal dest name
 			approvalOption(true),
 		},
 	}
@@ -31,7 +31,7 @@ func personSealDecl() commandDecl {
 // personUnsealDecl is the native `person unseal <ref> --approval <reference>`.
 func personUnsealDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "ref", required: true}},
+		positionals: []posDecl{{name: "ref", required: true, help: "arg.person unseal.ref"}},
 		options:     []optDecl{approvalOption(true)},
 	}
 }

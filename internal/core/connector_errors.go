@@ -17,7 +17,17 @@ const (
 	CodeUnsupportedCapability = "unsupported_capability" // exit 3: the connector does not support this ability
 	CodeAuthRequired          = "auth_required"          // exit 7
 	CodeRateLimited           = "rate_limited"           // exit 8
+
+	// The paired phone of a bridge (Google Messages) does not answer: the bridge says so, and the failure keeps its own
+	// code rather than the generic external one. Exit 4.
+	CodePhoneUnreachable = "phone_unreachable"
+	CodePhoneTimeout     = "phone_timeout"
 )
+
+// IsPhoneCode says that a public code names a paired phone that does not answer.
+func IsPhoneCode(code string) bool {
+	return code == CodePhoneUnreachable || code == CodePhoneTimeout
+}
 
 // ErrRemoteAbsent says the source holds no such message (`lire_mail` answering None in the reference): the caller
 // reports it as `message_introuvable`, exit 5, and never as a connector failure.

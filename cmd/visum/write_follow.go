@@ -19,17 +19,17 @@ func followSetDecl() verbDecl {
 	return verbDecl{
 		internal: "suivi poser", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--person", dest: "personne", kind: optText},                            //nolint:misspell // internal dest name
-			{flag: "--event-change", dest: "changement", kind: optText},                    //nolint:misspell // internal dest name
-			{flag: "--conversation", dest: "discussion", kind: optText},                    //nolint:misspell // internal dest name
-			{flag: "--domain", dest: "domaine", kind: optText},                             //nolint:misspell // internal dest name
-			{flag: "--team", dest: "equipe", kind: optText},                                //nolint:misspell // internal dest name
-			{flag: "--topic", dest: "sujet", kind: optText},                                //nolint:misspell // internal dest name
-			{flag: "--account", dest: "compte", kind: optText},                             //nolint:misspell // internal dest name
-			{flag: "--source-type", dest: "type_source", kind: optText},                    //nolint:misspell // internal dest name
-			{flag: "--level", dest: "niveau", kind: optChoice, choices: core.FollowLevels}, //nolint:misspell // internal dest name
-			{flag: "--rule", dest: "rule", kind: optText},
-			{flag: "--priority", dest: "priority", kind: optInt},
+			{flag: "--person", dest: "personne", kind: optText, help: "arg.suivi poser.personne"},                          //nolint:misspell // internal dest name
+			{flag: "--event-change", dest: "changement", kind: optText, help: "arg.suivi poser.changement"},                //nolint:misspell // internal dest name
+			{flag: "--conversation", dest: "discussion", kind: optText, help: "arg.suivi poser.discussion"},                //nolint:misspell // internal dest name
+			{flag: "--domain", dest: "domaine", kind: optText, help: "arg.suivi poser.domaine"},                            //nolint:misspell // internal dest name
+			{flag: "--team", dest: "equipe", kind: optText, help: "arg.suivi poser.equipe"},                                //nolint:misspell // internal dest name
+			{flag: "--topic", dest: "sujet", kind: optText, help: "arg.suivi poser.sujet"},                                 //nolint:misspell // internal dest name
+			{flag: "--account", dest: "compte", kind: optText, help: "arg.suivi poser.compte"},                             //nolint:misspell // internal dest name
+			{flag: "--source-type", dest: "type_source", kind: optText, help: "arg.suivi poser.type-source"},               //nolint:misspell // internal dest name
+			{flag: "--level", dest: "niveau", kind: optChoice, choices: core.FollowLevels, help: "arg.suivi poser.niveau"}, //nolint:misspell // internal dest name
+			{flag: "--rule", dest: "rule", kind: optText, help: "arg.suivi poser.rule"},
+			{flag: "--priority", dest: "priority", kind: optInt, help: "arg.suivi poser.priority"},
 			approvalOption(true),
 		}},
 		native: followSetVerb,
@@ -41,7 +41,7 @@ func followRemoveDecl() verbDecl {
 	return verbDecl{
 		internal: "suivi retirer", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
-			positionals: []posDecl{{name: "id", required: true, isInt: true}},
+			positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.follow remove.id"}},
 			options:     []optDecl{approvalOption(true)},
 		},
 		native: followRemoveVerb,
@@ -53,7 +53,7 @@ func followPriorityDecl() verbDecl {
 	return verbDecl{
 		internal: "suivi prioriser", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
-			positionals: []posDecl{{name: "id", required: true, isInt: true}, {name: "priority", required: true}},
+			positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.follow remove.id"}, {name: "priority", required: true, help: "arg.follow priority.priority"}},
 			options:     []optDecl{approvalOption(true)},
 		},
 		native: followPriorityVerb,

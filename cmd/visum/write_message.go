@@ -16,9 +16,9 @@ import (
 // messageConfirmDecl is the native `message confirm`.
 func messageConfirmDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "discussion", required: true, isInt: true}}, //nolint:misspell // internal positional name
+		positionals: []posDecl{{name: "discussion", required: true, isInt: true, help: "arg.message confirmer.discussion"}}, //nolint:misspell // internal positional name
 		options: []optDecl{{flag: "--outcome", dest: "issue", kind: optChoice, //nolint:misspell // internal dest name
-			choices: []string{"conclu", "a_repondre"}, required: true}}, //nolint:misspell // internal choice values, shared with Python
+			choices: []string{"conclu", "a_repondre"}, required: true, help: "arg.message confirmer.issue"}}, //nolint:misspell // internal choice values, shared with Python
 	}
 }
 
@@ -44,11 +44,11 @@ func messageConfirmVerb(native nativeRead, v *leafValues, internal string, wantJ
 // messageSenderDecl is the native `message sender`.
 func messageSenderDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "id", required: true, isInt: true}},
+		positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.message sender.id"}},
 		options: []optDecl{
 			{flag: "--value", dest: "valeur", kind: optChoice, required: true, //nolint:misspell // internal dest name
-				choices: corrigibleSenders}, //nolint:misspell // internal choice values, shared with Python
-			{flag: "--approval", dest: "parole", kind: optText}, //nolint:misspell // internal dest name
+				choices: corrigibleSenders, help: "arg.message sender.value"}, //nolint:misspell // internal choice values, shared with Python
+			{flag: "--approval", dest: "parole", kind: optText, help: "arg.message emetteur.parole"}, //nolint:misspell // internal dest name
 		},
 	}
 }
@@ -93,8 +93,8 @@ func messageSenderVerb(native nativeRead, v *leafValues, internal string, wantJS
 // messageBackfillBurstsDecl is the native `message backfill-bursts [--dry-run] [--apply]`.
 func messageBackfillBurstsDecl() commandDecl {
 	return commandDecl{options: []optDecl{
-		{flag: "--dry-run", dest: "a_sec", kind: optFlag},   //nolint:misspell // internal dest name
-		{flag: "--apply", dest: "appliquer", kind: optFlag}, //nolint:misspell // internal dest name
+		{flag: "--dry-run", dest: "a_sec", kind: optFlag, help: "arg.simuler"},                              //nolint:misspell // internal dest name
+		{flag: "--apply", dest: "appliquer", kind: optFlag, help: "arg.message rafale-reprendre.appliquer"}, //nolint:misspell // internal dest name
 	}}
 }
 

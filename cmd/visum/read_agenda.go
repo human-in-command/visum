@@ -64,7 +64,7 @@ func agendaBlocksLeaf() verbDecl {
 	return verbDecl{
 		internal: "agenda blocs", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--all", dest: "tous", kind: optFlag}, //nolint:misspell // internal dest name
+			{flag: "--all", dest: "tous", kind: optFlag, help: "arg.toutes"}, //nolint:misspell // internal dest name
 		}},
 		native: agendaBlocksVerb,
 	}
@@ -75,7 +75,7 @@ func agendaConflictsLeaf() verbDecl {
 	return verbDecl{
 		internal: "agenda conflits", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--days", dest: "jours", kind: optInt}, //nolint:misspell // internal dest name
+			{flag: "--days", dest: "jours", kind: optInt, help: "arg.jours"}, //nolint:misspell // internal dest name
 		}},
 		native: agendaConflictsVerb,
 	}
@@ -86,9 +86,9 @@ func agendaDecisionsLeaf() verbDecl {
 	return verbDecl{
 		internal: "agenda decisions", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--event", dest: "evenement", kind: optText},    //nolint:misspell // internal dest name
-			{flag: "--history", dest: "historique", kind: optFlag}, //nolint:misspell // internal dest name
-			{flag: "--limit", dest: "limite", kind: optInt},        //nolint:misspell // internal dest name
+			{flag: "--event", dest: "evenement", kind: optText, help: "arg.evenement"},                   //nolint:misspell // internal dest name
+			{flag: "--history", dest: "historique", kind: optFlag, help: "arg.agenda decisions.history"}, //nolint:misspell // internal dest name
+			{flag: "--limit", dest: "limite", kind: optInt, help: "arg.limite"},                          //nolint:misspell // internal dest name
 		}},
 		native: agendaDecisionsVerb,
 	}
@@ -99,18 +99,18 @@ func agendaListLeaf() verbDecl {
 	return verbDecl{
 		internal: "agenda lister", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--days", dest: "jours", kind: optInt}, //nolint:misspell // internal dest name
-			{flag: "--from", dest: "du", kind: optText},   //nolint:misspell // internal dest name
-			{flag: "--to", dest: "au", kind: optText},     //nolint:misspell // internal dest name
-			{flag: "--agenda", dest: "agenda", kind: optText},
-			{flag: "--space", dest: "espace", kind: optText},                                                     //nolint:misspell // internal dest name
-			{flag: "--category", dest: "categorie", kind: optChoice, choices: []string{"perso", "pro", "autre"}}, //nolint:misspell // internal dest name and stored category values, shared with Python
-			{flag: "--account", dest: "compte", kind: optText},                                                   //nolint:misspell // internal dest name
-			{flag: "--tool", dest: "outil", kind: optText},                                                       //nolint:misspell // internal dest name
-			{flag: "--connector", dest: "connecteur", kind: optText},                                             //nolint:misspell // internal dest name
-			{flag: "--conflicts", dest: "conflits", kind: optFlag},                                               //nolint:misspell // internal dest name
-			{flag: "--no-reply", dest: "sans_reponse", kind: optFlag},                                            //nolint:misspell // internal dest name
-			{flag: "--read-source", dest: "lire_source", kind: optFlag},                                          //nolint:misspell // internal dest name
+			{flag: "--days", dest: "jours", kind: optInt, help: "arg.agenda lister.jours"}, //nolint:misspell // internal dest name
+			{flag: "--from", dest: "du", kind: optText, help: "arg.du"},                    //nolint:misspell // internal dest name
+			{flag: "--to", dest: "au", kind: optText, help: "arg.au"},                      //nolint:misspell // internal dest name
+			{flag: "--agenda", dest: "agenda", kind: optText, help: "arg.agenda lister.agenda"},
+			{flag: "--space", dest: "espace", kind: optText, help: "arg.espace"},                                                        //nolint:misspell // internal dest name
+			{flag: "--category", dest: "categorie", kind: optChoice, choices: []string{"perso", "pro", "autre"}, help: "arg.categorie"}, //nolint:misspell // internal dest name and stored category values, shared with Python
+			{flag: "--account", dest: "compte", kind: optText, help: "arg.compte"},                                                      //nolint:misspell // internal dest name
+			{flag: "--tool", dest: "outil", kind: optText, help: "arg.outil"},                                                           //nolint:misspell // internal dest name
+			{flag: "--connector", dest: "connecteur", kind: optText, help: "arg.connecteur"},                                            //nolint:misspell // internal dest name
+			{flag: "--conflicts", dest: "conflits", kind: optFlag, help: "arg.agenda list.conflicts"},                                   //nolint:misspell // internal dest name
+			{flag: "--no-reply", dest: "sans_reponse", kind: optFlag, help: "arg.agenda list.no-reply"},                                 //nolint:misspell // internal dest name
+			{flag: "--read-source", dest: "lire_source", kind: optFlag, help: "arg.lire-source"},                                        //nolint:misspell // internal dest name
 		}},
 		native: agendaListVerb,
 	}

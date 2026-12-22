@@ -18,9 +18,9 @@ func followTestDecl() verbDecl {
 	return verbDecl{
 		internal: "suivi essayer", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--rule", dest: "rule", kind: optText, required: true},
-			{flag: "--priority", dest: "priority", kind: optInt},
-			{flag: "--since", dest: "since", kind: optText},
+			{flag: "--rule", dest: "rule", kind: optText, required: true, help: "arg.suivi poser.rule"},
+			{flag: "--priority", dest: "priority", kind: optInt, help: "arg.suivi poser.priority"},
+			{flag: "--since", dest: "since", kind: optText, help: "arg.suivi essayer.since"},
 		}},
 		native: followTestVerb,
 	}

@@ -19,13 +19,13 @@ func registerNoteDecl() verbDecl {
 	return verbDecl{
 		internal: "registre noter",
 		decl: commandDecl{
-			positionals: []posDecl{{name: "message", required: true, isInt: true}},
+			positionals: []posDecl{{name: "message", required: true, isInt: true, help: "arg.message"}},
 			options: []optDecl{
-				{flag: "--judgment", dest: "jugement", kind: optChoice, choices: registerJudgmentValues, required: true},
-				{flag: "--reason", dest: "raison", kind: optText, required: true},
-				{flag: "--options", dest: "options", kind: optAppendText},
-				{flag: "--text", dest: "texte", kind: optText},
-				{flag: "--file", dest: "fichier", kind: optText},
+				{flag: "--judgment", dest: "jugement", kind: optChoice, choices: registerJudgmentValues, required: true, help: "arg.registre noter.jugement"},
+				{flag: "--reason", dest: "raison", kind: optText, required: true, help: "arg.registre noter.raison"},
+				{flag: "--options", dest: "options", kind: optAppendText, help: "arg.registre noter.options"},
+				{flag: "--text", dest: "texte", kind: optText, help: "arg.registre noter.texte"},
+				{flag: "--file", dest: "fichier", kind: optText, help: "arg.fichier"},
 			},
 		},
 		native: registerNoteVerb,

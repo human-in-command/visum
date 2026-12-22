@@ -161,6 +161,7 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	ctx := context.Background()
 	db, err := store.OpenDepot(ctx, resolveDBPath(rt.conf, parsed.globals))
 	if err != nil {
+		sayConfWarnings(internal, rt.confWarnings, stderr)
 		return fail(err.Error())
 	}
 	defer func() { _ = db.Close() }()
@@ -170,6 +171,7 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	if gerr == nil {
 		gerr = enforceClientKeyReach(ctx, db, keyRec, public) // no setting leaf is reach-aware
 	}
+	sayConfWarnings(internal, confWarningsAfterGate(rt.confWarnings, gerr), stderr)
 	if gerr != nil {
 		var appErr *core.AppError
 		failure := &core.AppError{Code: "usage", Reason: gerr.Error()}
@@ -493,20 +495,20 @@ func settingsData(lines []core.SettingLine, tr *core.Translator) core.Value {
 // settingSetDecl declares what `setting set` takes, read by runSetting.
 func settingSetDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "name", required: true}, {name: "value", required: true}},
-		options:     settingWriteOptions(),
+		positionals: []posDecl{{name: "name", required: true, help: "arg.setting set.name"}, {name: "value", required: true, help: "arg.setting set.value"}},
+		options:     settingWriteOptions("arg.reglage poser.espace"),
 	}
 }
 
 // settingResetDecl declares what `setting reset` takes, read by runSetting.
 func settingResetDecl() commandDecl {
-	return commandDecl{positionals: []posDecl{{name: "name", required: true}}, options: settingWriteOptions()}
+	return commandDecl{positionals: []posDecl{{name: "name", required: true, help: "arg.setting reset.name"}}, options: settingWriteOptions("arg.reglage reinitialiser.espace")}
 }
 
 // settingWriteOptions are the options of the two writes of setting.
-func settingWriteOptions() []optDecl {
+func settingWriteOptions(spaceHelp string) []optDecl {
 	return []optDecl{
-		{flag: "--space", dest: "space", kind: optText},
-		{flag: "--approval", dest: "approval", kind: optText},
+		{flag: "--space", dest: "space", kind: optText, help: spaceHelp},
+		{flag: "--approval", dest: "approval", kind: optText, help: "arg.parole"},
 	}
 }

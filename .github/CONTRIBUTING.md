@@ -34,6 +34,8 @@ You can also open a pull request directly on an issue nobody is assigned to. In 
    python3 tools/leak_gate.py install-hook
    ```
 
+   The same hook then checks the form of what you changed (`tools/form_check.py`: function limits when `golangci-lint` is installed, file length, `os` in `internal/core`).
+
 3. Run the checks of Go CI (pure offline unit tests: no credentials, network, or local database required):
 
    ```bash

@@ -136,7 +136,7 @@ func sendGuardsOf(ctx context.Context, c *sql.Conn, channelID int64, facts *Send
 		}
 	}
 	if len(facts.GuardMembers) == 0 {
-		expected, err := rowMap(ctx, c, "SELECT mail FROM canal_membre WHERE canal_id=? AND attendu=1 AND mail IS NOT NULL",
+		expected, err := rowMap(ctx, c, guardSendMembersSQL,
 			channelID)
 		if err != nil {
 			return err
@@ -145,7 +145,7 @@ func sendGuardsOf(ctx context.Context, c *sql.Conn, channelID int64, facts *Send
 			facts.GuardMembers = append(facts.GuardMembers, rowString(m, "mail"))
 		}
 	}
-	known, err := rowMap(ctx, c, "SELECT nom, ref_compte FROM canal_membre WHERE canal_id=? AND mail IS NULL "+
+	known, err := rowMap(ctx, c, guardKnownNoMailSQL+
 		"AND ref_compte IS NOT NULL ORDER BY id", channelID)
 	if err != nil {
 		return err
@@ -213,7 +213,7 @@ func sendOwnerFactsOf(ctx context.Context, c *sql.Conn, message map[string]any, 
 		}
 		facts.AuthorIsOwner = person != nil && mustInt(person, "est_titulaire") != 0
 	}
-	pieces, err := rowMap(ctx, c, "SELECT lue_le FROM piece WHERE message_id=?", mustInt(message, "id"))
+	pieces, err := rowMap(ctx, c, "SELECT lue_le FROM main.piece WHERE message_id=?", mustInt(message, "id"))
 	if err != nil {
 		return err
 	}
@@ -242,7 +242,7 @@ func (d *DB) OwnerMessagesFrom(ctx context.Context, channelID int64, from string
 	var out []core.RereadMessage
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		rows, err := rowMap(ctx, c, "SELECT ref_message, recu_le, de_titulaire, corps_texte, objet, auteur_nom, "+
-			"auteur_mail FROM message WHERE canal_id=? AND de_titulaire=1 AND recu_le>=?", channelID, from)
+			"auteur_mail FROM main.message WHERE canal_id=? AND de_titulaire=1 AND recu_le>=?", channelID, from)
 		if err != nil {
 			return err
 		}

@@ -65,7 +65,7 @@ func (d *DB) ReserveMailSend(ctx context.Context, in MailSendReservation) (int64
 func (d *DB) ConsumeDraftPreflight(ctx context.Context, preflightID int64, text, now string,
 	tr *core.Translator) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
-		res, err := c.ExecContext(ctx, "UPDATE preflight SET etat='consomme', consomme_le=?, envoi_id=NULL WHERE id=? "+
+		res, err := c.ExecContext(ctx, "UPDATE main.preflight SET etat='consomme', consomme_le=?, envoi_id=NULL WHERE id=? "+
 			"AND etat='confirme' AND envoi_id IS NULL AND texte_sha256=? AND expire_le>?",
 			now, preflightID, core.SealText(text), now)
 		if err != nil {
@@ -87,7 +87,7 @@ func (d *DB) ConsumeDraftPreflight(ctx context.Context, preflightID int64, text,
 func (d *DB) ReleaseDraftPreflight(ctx context.Context, preflightID int64) error {
 	ctx = context.WithoutCancel(ctx)
 	return d.tx(ctx, func(c *sql.Conn) error {
-		if _, err := c.ExecContext(ctx, "UPDATE preflight SET etat='confirme', consomme_le=NULL "+
+		if _, err := c.ExecContext(ctx, "UPDATE main.preflight SET etat='confirme', consomme_le=NULL "+
 			"WHERE id=? AND envoi_id IS NULL", preflightID); err != nil {
 			return fmt.Errorf("release the pre-flight %s: %w", core.PreflightReference(preflightID), err)
 		}
@@ -160,7 +160,7 @@ func (d *DB) completeMailRows(ctx context.Context, c *sql.Conn, in MailCompletio
 	if in.MessageRef != "" {
 		ref = in.MessageRef
 	}
-	if _, err := c.ExecContext(ctx, "UPDATE envoi SET ref_message=?, http=?, le=? WHERE id=?",
+	if _, err := c.ExecContext(ctx, "UPDATE main.envoi SET ref_message=?, http=?, le=? WHERE id=?",
 		ref, status, in.Now, in.SendID); err != nil {
 		return fmt.Errorf("complete send #%d: %w", in.SendID, err)
 	}

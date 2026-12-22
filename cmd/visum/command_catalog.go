@@ -43,6 +43,13 @@ type commandDescriptor struct {
 	// reach: a client key with a reach runs this leaf (#721), because every read it makes is cut to the reach and
 	// every write it makes stays inside it. Deny by default.
 	reach bool
+	// memory, with reach: the leaf is about the owner's memory (people, cases, register, checkpoints, notes, rules,
+	// styles), so a reach cuts the people for it too (#799, internal/store/reach_memory.go). The other leaves meet a
+	// person through an object already in reach and do not pay for that cut.
+	memory bool
+	// reachWrite: a key with a reach may run this write (#794), because its target and its sending account are decided
+	// by the reach and every guard it runs reads the whole database. Deny by default.
+	reachWrite bool
 }
 
 // internalName is the internal name of the leaf, the one the envelope and the gates carry.
@@ -75,19 +82,19 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 	return []commandDescriptor{
 		{path: "agenda block link", verb: agendaBlockLinkDecl, effect: effectLocal},
 		{path: "agenda block propose-removal", verb: agendaBlockProposeRemovalDecl, effect: effectLocal},
-		{path: "agenda block remove", verb: agendaBlockRemoveDecl, effect: effectExternal, mcp: "agenda_block_remove"},
+		{path: "agenda block remove", verb: agendaBlockRemoveDecl, effect: effectExternal, mcp: "agenda_block_remove", reachWrite: true},
 		{path: "agenda blocks", verb: agendaBlocksLeaf, effect: effectRead},
-		{path: "agenda confirm", verb: agendaConfirmDecl, effect: effectLocal},
+		{path: "agenda confirm", verb: agendaConfirmDecl, effect: effectLocal, reachWrite: true},
 		{path: "agenda conflicts", verb: agendaConflictsLeaf, effect: effectRead},
-		{path: "agenda create", verb: agendaCreateDecl, effect: effectExternal, mcp: "agenda_create"},
+		{path: "agenda create", verb: agendaCreateDecl, effect: effectExternal, mcp: "agenda_create", reachWrite: true},
 		{path: "agenda decision", verb: agendaDecisionDecl, effect: effectLocal},
 		{path: "agenda decisions", verb: agendaDecisionsLeaf, effect: effectRead},
-		{path: "agenda delete", verb: agendaDeleteDecl, effect: effectExternal, mcp: "agenda_delete"},
+		{path: "agenda delete", verb: agendaDeleteDecl, effect: effectExternal, mcp: "agenda_delete", reachWrite: true},
 		{path: "agenda list", verb: agendaListLeaf, effect: effectRead, mcp: "agenda_list", reach: true},
-		{path: "agenda meeting", verb: agendaMeetingDecl, effect: effectExternal, mcp: "agenda_meeting"},
-		{path: "agenda modify", verb: agendaModifyDecl, effect: effectExternal, mcp: "agenda_modify"},
+		{path: "agenda meeting", verb: agendaMeetingDecl, effect: effectExternal, mcp: "agenda_meeting", reachWrite: true},
+		{path: "agenda modify", verb: agendaModifyDecl, effect: effectExternal, mcp: "agenda_modify", reachWrite: true},
 		{path: "agenda pending", verb: agendaPendingLeaf, effect: effectRead},
-		{path: "agenda reply", verb: agendaReplyDecl, effect: effectExternal, mcp: "agenda_reply"},
+		{path: "agenda reply", verb: agendaReplyDecl, effect: effectExternal, mcp: "agenda_reply", reachWrite: true},
 
 		{path: "approval list", verb: approvalListLeaf, effect: effectRead},
 		{path: "approval verify", verb: approvalVerifyDecl, effect: effectLocal},
@@ -103,9 +110,9 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "candidates", verb: candidatesLeaf, effect: effectRead},
 
 		{path: "case link", verb: caseLinkLeaf, effect: effectLocal},
-		{path: "case list", verb: caseListLeaf, effect: effectRead},
+		{path: "case list", verb: caseListLeaf, effect: effectRead, reach: true, memory: true},
 		{path: "case open", verb: caseOpenLeaf, effect: effectLocal},
-		{path: "case show", verb: caseShowLeaf, effect: effectRead},
+		{path: "case show", verb: caseShowLeaf, effect: effectRead, reach: true, memory: true},
 		{path: "case state", verb: caseStateLeaf, effect: effectLocal},
 		{path: "case unlink", verb: caseUnlinkLeaf, effect: effectGovernance},
 
@@ -116,7 +123,7 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "channel set", verb: channelSetDecl, effect: effectLocal},
 
 		{path: "checkpoint close", verb: checkpointCloseLeaf, effect: effectLocal},
-		{path: "checkpoint list", verb: checkpointListLeaf, effect: effectRead},
+		{path: "checkpoint list", verb: checkpointListLeaf, effect: effectRead, reach: true, memory: true},
 
 		{path: "client-key create", verb: clientKeyCreateDecl, effect: effectGovernance},
 		{path: "client-key list", verb: clientKeyListLeaf, effect: effectRead},
@@ -164,11 +171,11 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "log add", verb: logAddLeaf, effect: effectLocal},
 		{path: "log list", verb: logListLeaf, effect: effectRead},
 
-		{path: "mail create", verb: mailCreateLeaf, effect: effectExternal, mcp: "mail_create"},
+		{path: "mail create", verb: mailCreateLeaf, effect: effectExternal, mcp: "mail_create", reachWrite: true},
 		{path: "mail dedupe", verb: mailDedupeLeaf, effect: effectLocal},
-		{path: "mail forward", verb: mailForwardLeaf, effect: effectExternal, mcp: "mail_forward"},
+		{path: "mail forward", verb: mailForwardLeaf, effect: effectExternal, mcp: "mail_forward", reachWrite: true},
 		{path: "mail refetch-bodies", verb: mailRefetchBodiesLeaf, effect: effectLocal},
-		{path: "mail reply", verb: mailReplyLeaf, effect: effectExternal, mcp: "mail_reply"},
+		{path: "mail reply", verb: mailReplyLeaf, effect: effectExternal, mcp: "mail_reply", reachWrite: true},
 		{path: "mail search", verb: mailSearchLeaf, effect: effectRead, mcp: "mail_search", reach: true},
 		{path: "mail thread", verb: mailThreadLeaf, effect: effectRead, reach: true},
 
@@ -183,6 +190,7 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "mcp", name: "mcp", run: runMCP, effect: effectLocal},
 
 		{path: "message backfill-bursts", verb: messageBackfillBurstsLeaf, effect: effectLocal},
+		{path: "message claim", verb: messageClaimLeaf, effect: effectLocal, reach: true},
 		{path: "message confirm", verb: messageConfirmLeaf, effect: effectLocal},
 		{path: "message mark", verb: messageMarkLeaf, effect: effectExternal, reach: true},
 		{path: "message qualify", verb: messageQualifyLeaf, effect: effectLocal},
@@ -197,25 +205,25 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "mode show", verb: modeShowLeaf, effect: effectRead},
 
 		{path: "note add", verb: noteAddLeaf, effect: effectLocal},
-		{path: "note list", verb: noteListLeaf, effect: effectRead},
+		{path: "note list", verb: noteListLeaf, effect: effectRead, reach: true, memory: true},
 		{path: "note remove", verb: noteRemoveLeaf, effect: effectLocal},
 
 		{path: "person add", verb: personAddLeaf, effect: effectLocal},
 		{path: "person alias", verb: personAliasLeaf, effect: effectLocal},
 		{path: "person distinct", verb: personDistinctLeaf, effect: effectLocal},
-		{path: "person duplicates", verb: personDuplicatesLeaf, effect: effectRead},
+		{path: "person duplicates", verb: personDuplicatesLeaf, effect: effectRead, reach: true, memory: true},
 		{path: "person fact", verb: personFactLeaf, effect: effectLocal},
-		{path: "person identities", verb: personIdentitiesLeaf, effect: effectRead},
+		{path: "person identities", verb: personIdentitiesLeaf, effect: effectRead, reach: true, memory: true},
 		{path: "person identity-add", verb: personIdentityAddLeaf, effect: effectLocal},
 		{path: "person identity-confirm", verb: personIdentityConfirmLeaf, effect: effectLocal},
 		{path: "person identity-unlink", verb: personIdentityUnlinkLeaf, effect: effectLocal},
-		{path: "person inventory", verb: personInventoryLeaf, effect: effectRead},
+		{path: "person inventory", verb: personInventoryLeaf, effect: effectRead, reach: true, memory: true},
 		{path: "person merge", verb: personMergeLeaf, effect: effectLocal},
 		{path: "person merge-preview", verb: personMergePreviewLeaf, effect: effectRead},
 		{path: "person nature", verb: personNatureLeaf, effect: effectGovernance},
 		{path: "person seal", verb: personSealLeaf, effect: effectGovernance},
-		{path: "person search", verb: personSearchLeaf, effect: effectRead},
-		{path: "person show", verb: personShowLeaf, effect: effectRead},
+		{path: "person search", verb: personSearchLeaf, effect: effectRead, reach: true, memory: true},
+		{path: "person show", verb: personShowLeaf, effect: effectRead, reach: true, memory: true},
 		{path: "person topic", verb: personTopicLeaf, effect: effectLocal},
 		{path: "person trust", verb: personTrustLeaf, effect: effectGovernance},
 		{path: "person unseal", verb: personUnsealLeaf, effect: effectGovernance},
@@ -223,24 +231,24 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "phase set", verb: phaseSetDecl, effect: effectGovernance},
 		{path: "phase show", verb: phaseShowLeaf, effect: effectRead},
 
-		{path: "preflight cancel", verb: preflightCancelDecl, effect: effectLocal},
-		{path: "preflight confirm", verb: preflightConfirmDecl, effect: effectLocal, mcp: "preflight_confirm"},
+		{path: "preflight cancel", verb: preflightCancelDecl, effect: effectLocal, reachWrite: true},
+		{path: "preflight confirm", verb: preflightConfirmDecl, effect: effectLocal, mcp: "preflight_confirm", reachWrite: true},
 		{path: "preflight list", verb: preflightListLeaf, effect: effectRead, reach: true},
-		{path: "preflight open", verb: preflightOpenDecl, effect: effectLocal, mcp: "preflight_open"},
+		{path: "preflight open", verb: preflightOpenDecl, effect: effectLocal, mcp: "preflight_open", reachWrite: true},
 		{path: "preflight show", verb: preflightShowLeaf, effect: effectRead, reach: true},
 
 		{path: "proposal decide", verb: proposalDecideDecl, effect: effectGovernance},
-		{path: "proposal drop", verb: proposalDropDecl, effect: effectLocal},
+		{path: "proposal drop", verb: proposalDropDecl, effect: effectLocal, reachWrite: true},
 		{path: "proposal list", verb: proposalListLeaf, effect: effectRead, reach: true},
 		{path: "proposal show", verb: proposalShowLeaf, effect: effectRead, reach: true},
-		{path: "propose", verb: proposeDecl, effect: effectExternal, mcp: "propose"},
-		{path: "react", verb: reactDecl, effect: effectExternal, mcp: "react"},
+		{path: "propose", verb: proposeDecl, effect: effectExternal, mcp: "propose", reachWrite: true},
+		{path: "react", verb: reactDecl, effect: effectExternal, mcp: "react", reachWrite: true},
 
 		{path: "reading seen", verb: readingSeenLeaf, effect: effectLocal},
 
 		{path: "register note", verb: registerNoteDecl, effect: effectLocal},
-		{path: "register show", verb: registerShowLeaf, effect: effectRead},
-		{path: "register summary", verb: registerSummaryLeaf, effect: effectRead},
+		{path: "register show", verb: registerShowLeaf, effect: effectRead, reach: true, memory: true},
+		{path: "register summary", verb: registerSummaryLeaf, effect: effectRead, reach: true, memory: true},
 
 		{path: "repo complete", verb: repoCompleteDecl, effect: effectLocal},
 		{path: "repo list", verb: repoListLeaf, effect: effectRead},
@@ -255,11 +263,11 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "rule add", verb: ruleAddDecl, effect: effectLocal},
 		{path: "rule attach", verb: ruleAttachDecl, effect: effectLocal},
 		{path: "rule confirm", verb: ruleConfirmDecl, effect: effectGovernance},
-		{path: "rule list", verb: ruleListLeaf, effect: effectRead},
+		{path: "rule list", verb: ruleListLeaf, effect: effectRead, reach: true, memory: true},
 		{path: "rule remove", verb: ruleRemoveDecl, effect: effectLocal},
-		{path: "rule show", verb: ruleShowLeaf, effect: effectRead},
+		{path: "rule show", verb: ruleShowLeaf, effect: effectRead, reach: true, memory: true},
 		{path: "search", name: "recherche", run: runSearch, args: searchCommandDecl, effect: effectRead, mcp: "search", reach: true},
-		{path: "send", verb: sendDecl, effect: effectExternal, mcp: "send"},
+		{path: "send", verb: sendDecl, effect: effectExternal, mcp: "send", reachWrite: true},
 		{path: "serve", name: "serve", run: runServe, args: serveCommandDecl, effect: effectLocal},
 
 		{path: "setting list", name: "reglage lister", run: runSetting, effect: effectRead},
@@ -270,12 +278,12 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "state", name: "etat", run: runState, effect: effectRead, mcp: "state", reach: true},
 
 		{path: "style import", verb: styleImportLeaf, effect: effectLocal},
-		{path: "style list", verb: styleListLeaf, effect: effectRead},
+		{path: "style list", verb: styleListLeaf, effect: effectRead, reach: true, memory: true},
 		{path: "style refuse", verb: styleRefuseLeaf, effect: effectGovernance},
-		{path: "style resolve", verb: styleResolveLeaf, effect: effectRead},
+		{path: "style resolve", verb: styleResolveLeaf, effect: effectRead, reach: true, memory: true},
 		{path: "style seed", verb: styleSeedLeaf, effect: effectLocal},
-		{path: "style show", verb: styleShowLeaf, effect: effectRead},
-		{path: "style to-validate", verb: styleToValidateLeaf, effect: effectRead},
+		{path: "style show", verb: styleShowLeaf, effect: effectRead, reach: true, memory: true},
+		{path: "style to-validate", verb: styleToValidateLeaf, effect: effectRead, reach: true, memory: true},
 		{path: "style validate", verb: styleValidateLeaf, effect: effectGovernance},
 		{path: "to-handle", name: "a-traiter", run: runToHandle, args: toHandleCommandDecl, effect: effectRead, mcp: "to_handle", reach: true},
 
@@ -369,6 +377,30 @@ func reachAwareLeaves() []string {
 	out := []string{}
 	for _, d := range commandTable() {
 		if d.reach {
+			out = append(out, d.path)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// reachCutsMemory says a reach cuts the owner's memory too for this leaf.
+func reachCutsMemory(path string) bool {
+	d, ok := commandOf(path)
+	return ok && d.memory
+}
+
+// reachWriteLeaf says a key with a reach may run this write.
+func reachWriteLeaf(path string) bool {
+	d, ok := commandOf(path)
+	return ok && d.reachWrite
+}
+
+// reachWriteLeaves are the writes a key with a reach may run, sorted.
+func reachWriteLeaves() []string {
+	out := []string{}
+	for _, d := range commandTable() {
+		if d.reachWrite {
 			out = append(out, d.path)
 		}
 	}

@@ -121,7 +121,8 @@ func (r *preflightOpenRun) readGroupMembers(ctx context.Context) (core.Value, in
 	} else {
 		conn, err = openMessageConnector(r.native, r.source)
 		// a reaction stays on the connector of its conversation, whatever that connector's failure
-		if err != nil && r.action != core.PreflightActionReaction && r.source.Provider != activeSys {
+		if err != nil && r.action != core.PreflightActionReaction && r.source.Provider != activeSys &&
+			r.native.db.Reach() == nil { // the fallback names no account (#794)
 			var ae *core.AppError
 			if errors.As(err, &ae) && ae.Code == core.CodeConfigInvalid {
 				conn, err = openNamedConnector(r.native, activeSys, nil)

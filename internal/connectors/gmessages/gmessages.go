@@ -124,7 +124,7 @@ func (c *Connector) get(
 		MaxBytes:   maxBytes,
 	}
 	resp, err := c.client.Do(ctx, req)
-	return req, resp, err
+	return req, resp, phoneFailure(err, resp)
 }
 
 // getPage reads one page of a list. An answer that is not a list is unreadable, whatever its status.
@@ -221,9 +221,11 @@ func (c *Connector) chatMeta(ctx context.Context, convID string) (map[string]any
 	return meta, nil
 }
 
+// isPlainFailure says that a failed read only tells that a best-effort part could not be read: an external failure, or
+// a paired phone that does not answer, which leaves the same part unread. Any other failure stays fatal.
 func isPlainFailure(err error) bool {
 	ce, ok := err.(*core.ConnectorError) //nolint:errorlint // the adapter only returns this type
-	return ok && ce.Code == core.CodeExternal
+	return ok && (ce.Code == core.CodeExternal || core.IsPhoneCode(ce.Code))
 }
 
 // conversationID is the bare id of a conversation from `gm:<id>` or `<id>`; a phone number is no conversation, and no

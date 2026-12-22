@@ -184,13 +184,16 @@ func (d *DB) UncertainCalendarWrite(ctx context.Context, key string, eventID *in
 	var out *core.CalendarUncertainWrite
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		row, err := oneRow(ctx, c,
-			"SELECT id, operation FROM envoi WHERE type='agenda' AND simule=0 AND http IS NULL AND "+
-				"(cle_agenda=? OR evenement_id IS ?) ORDER BY id DESC LIMIT 1", key, targetID)
+			guardUncertainCalendarSQL, key, targetID)
 		if err != nil || row == nil {
 			return err
 		}
 		out = &core.CalendarUncertainWrite{ID: mustInt(row, "id"), Operation: rowString(row, "operation")}
-		return nil
+		shown, err := d.sendShownOnConn(ctx, c, out.ID)
+		if !shown {
+			out.ID = 0 // a write the reach does not show still blocks, unnamed
+		}
+		return err
 	})
 	return out, err
 }

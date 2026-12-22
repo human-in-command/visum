@@ -28,19 +28,19 @@ const (
 )
 
 // HealthStream is the recent passes of one connector label of an account, newest first, as their stored error texts.
+// LastGoodAt is the end of the latest pass of that label that did not fail, "" when none is in reach.
 type HealthStream struct {
-	Label    string
-	Statuses []string
+	Label      string
+	Statuses   []string
+	LastGoodAt string
 }
 
-// HealthAccountInput is what the verdict of one account is decided from. LastGoodAt is the end of the latest pass of the
-// account's own stream (not its ":teams" one) that did not fail, "" when there is none. TokenValid is nil when the
-// state is not readable offline.
+// HealthAccountInput is what the verdict of one account is decided from. TokenValid is nil when the state is not
+// readable offline.
 type HealthAccountInput struct {
 	Account    string
 	Provider   string
 	Streams    []HealthStream
-	LastGoodAt string
 	TokenValid *bool
 	// AuthServIDSet tells whether an IMAP account names the authserv-id of its provider (visum#870); nil for the
 	// other connectors, which have none to name.
@@ -103,7 +103,7 @@ func MaxStreamFailures(streams []HealthStream) int64 {
 // night, the working window only drives the wake-ups. staleMinutes <= 0 turns freshness off.
 func EvaluateAccountHealth(in HealthAccountInput, now time.Time, staleMinutes int) AccountHealth {
 	out := AccountHealth{Account: in.Account, Provider: in.Provider, Reasons: []string{}, ThresholdMinutes: staleMinutes,
-		Token: HealthTokenUnknown, LastGoodAt: in.LastGoodAt, AuthServIDSet: in.AuthServIDSet}
+		Token: HealthTokenUnknown, AuthServIDSet: in.AuthServIDSet}
 	for _, s := range in.Streams {
 		if n := StreamFailures(s); n > out.ConsecutiveFailures {
 			out.ConsecutiveFailures = n
@@ -125,13 +125,64 @@ func EvaluateAccountHealth(in HealthAccountInput, now time.Time, staleMinutes in
 			}
 		}
 	}
-	out.Reasons = append(out.Reasons, freshnessReasons(&out, in.LastGoodAt, now, staleMinutes)...)
+	out.LastGoodAt = freshnessEnd(freshnessStreams(in.Provider, in.Streams))
+	out.Reasons = append(out.Reasons, freshnessReasons(&out, out.LastGoodAt, now, staleMinutes)...)
 	out.Status = HealthStatusOK
 	if len(out.Reasons) > 0 {
 		out.Status = HealthStatusDegraded
 		out.Fix = healthAccountFix(out)
 	}
 	return out
+}
+
+// freshnessStreams are the streams the freshness of an account is judged on: the mail and calendar pass when its
+// connector reads mails in it (ConnectorDescriptor.Mails), the chat pass when it reads chats (Chats). The pass of a
+// kind its connector does not read is left out, so an empty pass that always succeeds never makes the account fresh.
+// A connector the catalogue does not know is judged on every stream it has. A stream with no pass in reach stays as an
+// empty stream, which is never collected.
+func freshnessStreams(provider string, streams []HealthStream) []HealthStream {
+	desc, known := ConnectorDescriptorOf(provider)
+	if !known {
+		return streams
+	}
+	var labels []string
+	if desc.Mails {
+		labels = append(labels, provider)
+	}
+	if desc.Chats {
+		labels = append(labels, provider+teamsLabelSuffix)
+	}
+	out := make([]HealthStream, 0, len(labels))
+	for _, label := range labels {
+		read := HealthStream{Label: label}
+		for _, s := range streams {
+			if s.Label == label {
+				read = s
+			}
+		}
+		out = append(out, read)
+	}
+	return out
+}
+
+// freshnessEnd is the end of the least fresh of the streams: an account is only as fresh as its stalest read. "" when
+// there is no stream, or one of them has no good pass in reach.
+func freshnessEnd(streams []HealthStream) string {
+	var oldest time.Time
+	end := ""
+	for i, s := range streams {
+		if s.LastGoodAt == "" {
+			return ""
+		}
+		at, err := ParseUTC(s.LastGoodAt)
+		if err != nil {
+			return s.LastGoodAt
+		}
+		if i == 0 || at.Before(oldest) {
+			oldest, end = at, s.LastGoodAt
+		}
+	}
+	return end
 }
 
 // freshnessReasons sets the age of the last good pass on the verdict and tells whether it is too old.
@@ -151,8 +202,14 @@ func freshnessReasons(out *AccountHealth, lastGoodAt string, now time.Time, stal
 	return nil
 }
 
-// healthAccountFix is the command the owner or the agent runs first for a degraded account.
+// healthAccountFix is the command the owner or the agent runs first for a degraded account. A paired phone that does
+// not answer is fixed on the phone: its catalogue fix says what to do there.
 func healthAccountFix(a AccountHealth) string {
+	if IsPhoneCode(a.ErrorCode) {
+		if entry, known := Lookup(a.ErrorCode); known && entry.Fix != "" {
+			return entry.Fix
+		}
+	}
 	command := "visum connection --state"
 	if a.Token == HealthTokenInvalid || a.ErrorCode == CodeAuthRequired {
 		command = "visum connection"

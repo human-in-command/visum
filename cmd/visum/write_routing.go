@@ -21,20 +21,20 @@ func repoQualifyDecl() verbDecl {
 	return verbDecl{
 		internal: "depot qualifier", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
-			positionals: []posDecl{{name: "depot", required: true}},
+			positionals: []posDecl{{name: "depot", required: true, public: "repo", help: "arg.repo qualify.repo"}},
 			options: []optDecl{
-				{flag: "--machine", dest: "poste", kind: optText},
-				{flag: "--order", dest: "ordre", kind: optInt},
-				{flag: "--path", dest: "chemin", kind: optText},
-				{flag: "--directory-name", dest: "nom_annuaire", kind: optText},
-				{flag: "--directory-listed", dest: "coche_annuaire", kind: optChoice, choices: []string{"0", "1"}},
-				{flag: "--tool", dest: "outil", kind: optText},
-				{flag: "--model", dest: "modele", kind: optText},
-				{flag: "--note", dest: "note", kind: optText},
-				{flag: "--role", dest: "role", kind: optText},
-				{flag: "--address", dest: "adresse", kind: optText},
-				{flag: "--thread", dest: "fil", kind: optInt},
-				{flag: "--source", dest: "source", kind: optChoice, choices: core.TopicRepoSources}, //nolint:misspell // internal dest name, shared with Python
+				{flag: "--machine", dest: "poste", kind: optText, help: "arg.depot qualifier.poste"},
+				{flag: "--order", dest: "ordre", kind: optInt, help: "arg.repo qualify.order"},
+				{flag: "--path", dest: "chemin", kind: optText, help: "arg.repo qualify.path"},
+				{flag: "--directory-name", dest: "nom_annuaire", kind: optText, help: "arg.depot qualifier.nom-annuaire"},
+				{flag: "--directory-listed", dest: "coche_annuaire", kind: optChoice, choices: []string{"0", "1"}, help: "arg.depot qualifier.coche-annuaire", metavar: "DIRECTORY_LISTED"},
+				{flag: "--tool", dest: "outil", kind: optText, help: "arg.outil"},
+				{flag: "--model", dest: "modele", kind: optText, help: "arg.repo qualify.model"},
+				{flag: "--note", dest: "note", kind: optText, help: "arg.repo qualify.note"},
+				{flag: "--role", dest: "role", kind: optText, help: "arg.repo qualify.role"},
+				{flag: "--address", dest: "adresse", kind: optText, help: "arg.depot qualifier.adresse"},
+				{flag: "--thread", dest: "fil", kind: optInt, help: "arg.repo qualify.thread"},
+				{flag: "--source", dest: "source", kind: optChoice, choices: core.TopicRepoSources, help: "arg.source"}, //nolint:misspell // internal dest name, shared with Python
 				approvalOption(false),
 			},
 		},

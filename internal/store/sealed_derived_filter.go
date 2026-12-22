@@ -17,24 +17,24 @@ const messageWakeupMotifsSQL = "'" + core.WakeupOwner + "','" + core.WakeupAutoC
 // non-owner participants and zero unsealed messages. Shared multi-party cases are excluded so they remain
 // visible.
 func sealedOnlyCaseIDsSQL() string {
-	return "SELECT sdc.id FROM dossier sdc WHERE (" +
-		"EXISTS (SELECT 1 FROM dossier_personne sddp WHERE sddp.dossier_id=sdc.id " +
+	return "SELECT sdc.id FROM main.dossier sdc WHERE (" +
+		"EXISTS (SELECT 1 FROM main.dossier_personne sddp WHERE sddp.dossier_id=sdc.id " +
 		"AND sddp.personne_id IN (" + sealedPersonIDsSQL + ")) " +
-		"OR EXISTS (SELECT 1 FROM message sdm WHERE sdm.dossier_id=sdc.id AND " + sealedMessageCondition("sdm") + ") " +
-		"OR EXISTS (SELECT 1 FROM journal sdj WHERE sdj.dossier_id=sdc.id AND (" +
+		"OR EXISTS (SELECT 1 FROM main.message sdm WHERE sdm.dossier_id=sdc.id AND " + sealedMessageCondition("sdm") + ") " +
+		"OR EXISTS (SELECT 1 FROM main.journal sdj WHERE sdj.dossier_id=sdc.id AND (" +
 		"COALESCE(sdj.personne_id,0) IN (" + sealedPersonIDsSQL + ") " +
-		"OR EXISTS (SELECT 1 FROM journal_personne sdjp WHERE sdjp.journal_id=sdj.id " +
+		"OR EXISTS (SELECT 1 FROM main.journal_personne sdjp WHERE sdjp.journal_id=sdj.id " +
 		"AND sdjp.personne_id IN (" + sealedPersonIDsSQL + "))))) " +
-		"AND NOT EXISTS (SELECT 1 FROM dossier_personne sddpu JOIN personne sdp ON sdp.id=sddpu.personne_id " +
+		"AND NOT EXISTS (SELECT 1 FROM main.dossier_personne sddpu JOIN main.personne sdp ON sdp.id=sddpu.personne_id " +
 		"WHERE sddpu.dossier_id=sdc.id AND COALESCE(sdp.est_titulaire,0)=0 " +
 		"AND sddpu.personne_id NOT IN (" + sealedPersonIDsSQL + ")) " +
-		"AND NOT EXISTS (SELECT 1 FROM message sdmu WHERE sdmu.dossier_id=sdc.id " +
+		"AND NOT EXISTS (SELECT 1 FROM main.message sdmu WHERE sdmu.dossier_id=sdc.id " +
 		"AND " + unsealedMessageCondition("sdmu") + ") " +
-		"AND NOT EXISTS (SELECT 1 FROM journal sdju JOIN personne sdjup ON sdjup.id=sdju.personne_id " +
+		"AND NOT EXISTS (SELECT 1 FROM main.journal sdju JOIN main.personne sdjup ON sdjup.id=sdju.personne_id " +
 		"WHERE sdju.dossier_id=sdc.id AND COALESCE(sdjup.est_titulaire,0)=0 " +
 		"AND sdju.personne_id NOT IN (" + sealedPersonIDsSQL + ")) " +
-		"AND NOT EXISTS (SELECT 1 FROM journal sdj2 JOIN journal_personne sdjp2 ON sdjp2.journal_id=sdj2.id " +
-		"JOIN personne sdjpp ON sdjpp.id=sdjp2.personne_id WHERE sdj2.dossier_id=sdc.id " +
+		"AND NOT EXISTS (SELECT 1 FROM main.journal sdj2 JOIN main.journal_personne sdjp2 ON sdjp2.journal_id=sdj2.id " +
+		"JOIN main.personne sdjpp ON sdjpp.id=sdjp2.personne_id WHERE sdj2.dossier_id=sdc.id " +
 		"AND COALESCE(sdjpp.est_titulaire,0)=0 AND sdjp2.personne_id NOT IN (" + sealedPersonIDsSQL + "))"
 }
 
@@ -53,7 +53,7 @@ func unsealedCaseCondition(alias string) string {
 // sealed message, hiding derived draft text and judgment reasons for sealed targets.
 func sealedProposalCondition(alias string) string {
 	return "(COALESCE(" + alias + ".canal_id,0) IN (" + sealedChannelIDsSQL() + ") " +
-		"OR EXISTS (SELECT 1 FROM message sdm WHERE sdm.id=" + alias + ".message_id " +
+		"OR EXISTS (SELECT 1 FROM main.message sdm WHERE sdm.id=" + alias + ".message_id " +
 		"AND " + sealedMessageCondition("sdm") + "))"
 }
 
@@ -67,7 +67,7 @@ func unsealedProposalCondition(alias string) string {
 // messages, and confirmed text.
 func sealedPreflightCondition(alias string) string {
 	return "(COALESCE(" + alias + ".canal_id,0) IN (" + sealedChannelIDsSQL() + ") " +
-		"OR EXISTS (SELECT 1 FROM message sdm WHERE sdm.id=" + alias + ".message_id " +
+		"OR EXISTS (SELECT 1 FROM main.message sdm WHERE sdm.id=" + alias + ".message_id " +
 		"AND " + sealedMessageCondition("sdm") + ") " +
 		"OR EXISTS (SELECT 1 FROM json_each(" + alias + ".destinataires) sdje " +
 		"WHERE json_extract(sdje.value,'$.personne_id') IN (" + sealedPersonIDsSQL + ")))"
@@ -83,9 +83,9 @@ func unsealedPreflightCondition(alias string) string {
 // log summaries of sealed interactions.
 func sealedJournalCondition(alias string) string {
 	return "(COALESCE(" + alias + ".personne_id,0) IN (" + sealedPersonIDsSQL + ") " +
-		"OR EXISTS (SELECT 1 FROM journal_personne sdjp WHERE sdjp.journal_id=" + alias + ".id " +
+		"OR EXISTS (SELECT 1 FROM main.journal_personne sdjp WHERE sdjp.journal_id=" + alias + ".id " +
 		"AND sdjp.personne_id IN (" + sealedPersonIDsSQL + ")) " +
-		"OR EXISTS (SELECT 1 FROM message sdm WHERE sdm.id=" + alias + ".message_id " +
+		"OR EXISTS (SELECT 1 FROM main.message sdm WHERE sdm.id=" + alias + ".message_id " +
 		"AND " + sealedMessageCondition("sdm") + ") " +
 		"OR COALESCE(" + alias + ".dossier_id,0) IN (" + sealedOnlyCaseIDsSQL() + "))"
 }
@@ -103,9 +103,9 @@ func sealedNoteCondition(alias string) string {
 		"OR (" + alias + ".objet_table='canal' AND " + alias + ".objet_id IN (" + sealedChannelIDsSQL() + ")) " +
 		"OR (" + alias + ".objet_table='dossier' AND " + alias + ".objet_id IN (" + sealedOnlyCaseIDsSQL() + ")) " +
 		"OR (" + alias + ".objet_table='message' AND NOT EXISTS (" +
-		"SELECT 1 FROM message sdm WHERE sdm.id=" + alias + ".objet_id AND " + unsealedMessageCondition("sdm") + ")) " +
+		"SELECT 1 FROM main.message sdm WHERE sdm.id=" + alias + ".objet_id AND " + unsealedMessageCondition("sdm") + ")) " +
 		"OR (" + alias + ".objet_table='piece' AND NOT EXISTS (" +
-		"SELECT 1 FROM piece sdpi JOIN message sdm ON sdm.id=sdpi.message_id " +
+		"SELECT 1 FROM main.piece sdpi JOIN main.message sdm ON sdm.id=sdpi.message_id " +
 		"WHERE sdpi.id=" + alias + ".objet_id AND " + unsealedMessageCondition("sdm") + ")))"
 }
 
@@ -129,7 +129,8 @@ func unsealedStyleCondition(alias string) string {
 // sealedWakeupCondition is true for a message-bearing `reveil` row (`motif` other than checkpoint or health)
 // that has at least one `reveil_message` row and zero existing unsealed messages. Message-motif wake-ups
 // created with no linked messages (e.g. a `relance` or `sujet_a_cadrer` with zero rows) stay visible, as do
-// mixed wake-ups and non-message wake-ups; purge removes all-sealed wake-ups directly when deleting links.
+// mixed wake-ups and non-message wake-ups. Its messages are read through the reach of the call, so a mixed wake-up
+// whose only unsealed message is out of reach stays hidden; purge removes all-sealed wake-ups directly when deleting links.
 func sealedWakeupCondition(alias string) string {
 	return "(" + alias + ".motif IN (" + messageWakeupMotifsSQL + ") " +
 		"AND EXISTS (SELECT 1 FROM reveil_message sdrm0 WHERE sdrm0.reveil_id=" + alias + ".id) " +
@@ -146,9 +147,9 @@ func unsealedWakeupCondition(alias string) string {
 // sealed proposal, hiding send records of sealed exchanges while keeping audit counts intact in the table.
 func sealedSendCondition(alias string) string {
 	return "(COALESCE(" + alias + ".canal_id,0) IN (" + sealedChannelIDsSQL() + ") " +
-		"OR EXISTS (SELECT 1 FROM message sdm WHERE sdm.id=" + alias + ".message_id " +
+		"OR EXISTS (SELECT 1 FROM main.message sdm WHERE sdm.id=" + alias + ".message_id " +
 		"AND " + sealedMessageCondition("sdm") + ") " +
-		"OR EXISTS (SELECT 1 FROM proposition sdp WHERE sdp.id=" + alias + ".proposition_id " +
+		"OR EXISTS (SELECT 1 FROM main.proposition sdp WHERE sdp.id=" + alias + ".proposition_id " +
 		"AND " + sealedProposalCondition("sdp") + "))"
 }
 

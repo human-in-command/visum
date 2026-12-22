@@ -289,9 +289,10 @@ func (d *DB) PersonShow(ctx context.Context, ref string, loc *time.Location) (Pe
 				profile.TrustHistory = append(profile.TrustHistory, line)
 			}
 		}
+		// the card of a person in reach is whole (#771, Q1): a relation names the other person even out of reach
 		relationRows, err := rowMap(ctx, c,
 			"SELECT r.type, r.source, a.nom AS de_nom, b.nom AS vers_nom FROM relation r "+
-				"JOIN personne a ON a.id=r.de_personne_id JOIN personne b ON b.id=r.vers_personne_id "+
+				"JOIN main.personne a ON a.id=r.de_personne_id JOIN main.personne b ON b.id=r.vers_personne_id "+
 				"WHERE (r.de_personne_id=? OR r.vers_personne_id=?) AND r.valide_au IS NULL", pid, pid)
 		if err != nil {
 			return err

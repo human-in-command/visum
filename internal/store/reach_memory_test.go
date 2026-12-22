@@ -1,0 +1,87 @@
+// Pure tests of the cut of the owner's memory (#799): it comes after the conversation cut it reads, only when asked,
+// its views read `main` and `temp` explicitly, and the sealing rules never read through a cut. No database is opened.
+//
+//nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
+package store
+
+import (
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/human-in-command/visum/internal/core"
+)
+
+// readTable finds the table after each FROM and JOIN of a statement, a parenthesis (a subquery) left out.
+var readTable = regexp.MustCompile(`(?:FROM|JOIN)\s+([\w.]+)`)
+
+func TestReachStatementsCutTheMemoryOnlyWhenAsked(t *testing.T) {
+	r := &core.Reach{Channels: map[int64]bool{3: true}}
+	without := reachStatements(r, false)
+	with := reachStatements(r, true)
+	if strings.Contains(strings.Join(without, "\n"), reachPersonTable) {
+		t.Error("a command over conversations does not cut the people")
+	}
+	if strings.Join(with[:len(without)], "\n") != strings.Join(without, "\n") {
+		t.Error("the memory cut comes after the conversation cut, which it reads")
+	}
+	views := map[string]bool{}
+	for _, v := range installedReachViews(true) {
+		if views[v.table] {
+			t.Errorf("%s is shadowed twice", v.table)
+		}
+		views[v.table] = true
+	}
+	for _, table := range []string{"personne", "personne_alias", "identite", "dossier", "style_titulaire"} {
+		if !views[table] {
+			t.Errorf("%s names a person, a case or a conversation and must be cut", table)
+		}
+	}
+	for _, table := range []string{"note", "fait_personne", "confiance", "rule"} {
+		if views[table] {
+			t.Errorf("%s is not filtered by reach (owner decision, #771 Q1)", table)
+		}
+	}
+}
+
+func TestReachMemoryStatementsNameTheSchemaOfEveryTable(t *testing.T) {
+	for _, stmt := range reachMemoryStatements() {
+		for _, m := range readTable.FindAllStringSubmatch(stmt, -1) {
+			if m[1] == "merged" { // the recursive table of the statement itself
+				continue
+			}
+			if !strings.HasPrefix(m[1], "main.") && !strings.HasPrefix(m[1], "temp.") {
+				t.Errorf("%q is read without its schema: %s", m[1], stmt)
+			}
+		}
+	}
+}
+
+func TestReachDropStatementsCoverTheMemoryCut(t *testing.T) {
+	joined := strings.Join(reachDropStatements(), "\n") + "\n"
+	for _, v := range installedReachViews(true) {
+		if !strings.Contains(joined, "DROP VIEW IF EXISTS temp."+v.table+"\n") {
+			t.Errorf("the view %s is not dropped before a new cut", v.table)
+		}
+	}
+	for _, table := range []string{reachPersonTable, reachCaseTable} {
+		if !strings.Contains(joined, "DROP TABLE IF EXISTS temp."+table+"\n") {
+			t.Errorf("the table %s is not dropped before a new cut", table)
+		}
+	}
+}
+
+func TestSealingRulesReadTheWholeDatabase(t *testing.T) {
+	for name, sql := range map[string]string{
+		"persons": sealedPersonIDsSQL, "channels": sealedChannelIDsSQL(), "message": sealedMessageCondition("m"),
+		"case": sealedCaseCondition("d"), "proposal": sealedProposalCondition("p"), "log": sealedJournalCondition("j"),
+		"note": sealedNoteCondition("n"), "style": sealedStyleCondition("st"), "send": sealedSendCondition("e"),
+		"preflight": sealedPreflightCondition("pf"),
+	} {
+		for _, m := range readTable.FindAllStringSubmatch(sql, -1) {
+			if m[1] != "json_each" && !strings.HasPrefix(m[1], "main.") {
+				t.Errorf("%s: %q is read through the reach of the call", name, m[1])
+			}
+		}
+	}
+}

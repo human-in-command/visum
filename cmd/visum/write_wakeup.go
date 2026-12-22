@@ -20,11 +20,11 @@ func wakeupCloseDecl() verbDecl {
 	return verbDecl{
 		internal: "reveil clore", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
-			positionals: []posDecl{{name: "number", required: true}},
+			positionals: []posDecl{{name: "number", required: true, help: "arg.wakeup close.number"}},
 			options: []optDecl{
-				{flag: "--follow-up", dest: "suite", kind: optChoice, choices: core.WakeupFollowUps, required: true},
-				{flag: "--messages", dest: "messages", kind: optChoice, choices: core.AllMessageStatuses},
-				{flag: "--dry-run", dest: "a_sec", kind: optFlag}, //nolint:misspell // internal dest name
+				{flag: "--follow-up", dest: "suite", kind: optChoice, choices: core.WakeupFollowUps, required: true, help: "arg.wakeup close.follow-up"},
+				{flag: "--messages", dest: "messages", kind: optChoice, choices: core.AllMessageStatuses, help: "arg.reveil clore.messages"},
+				{flag: "--dry-run", dest: "a_sec", kind: optFlag, help: "arg.simuler"}, //nolint:misspell // internal dest name
 			},
 		},
 		native: wakeupCloseVerb,

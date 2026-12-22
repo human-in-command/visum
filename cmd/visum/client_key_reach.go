@@ -19,8 +19,8 @@ import (
 // clientKeyReachOptions are the options that name a key's reach: repeatable, each a space or an account.
 func clientKeyReachOptions() []optDecl {
 	return []optDecl{
-		{flag: "--space", dest: "espace", kind: optAppendText},   //nolint:misspell // internal dest name
-		{flag: "--account", dest: "compte", kind: optAppendText}, //nolint:misspell // internal dest name
+		{flag: "--space", dest: "espace", kind: optAppendText, help: "arg.cle-client.espace"},   //nolint:misspell // internal dest name
+		{flag: "--account", dest: "compte", kind: optAppendText, help: "arg.cle-client.compte"}, //nolint:misspell // internal dest name
 	}
 }
 
@@ -29,9 +29,9 @@ func clientKeyScopeDecl() verbDecl {
 	return verbDecl{
 		internal: "cle-client perimetre", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
-			positionals: []posDecl{{name: "id", required: true, isInt: true}},
+			positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.id-cle-client"}},
 			options: append(clientKeyReachOptions(),
-				optDecl{flag: "--clear", dest: "vider", kind: optFlag}), //nolint:misspell // internal dest name
+				optDecl{flag: "--clear", dest: "vider", kind: optFlag, help: "arg.cle-client.vider"}), //nolint:misspell // internal dest name
 		},
 		native: clientKeyScopeVerb,
 	}

@@ -22,12 +22,12 @@ import (
 func noteAddDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{
-			{name: "on", required: true, convert: convertScopeToken},
-			{name: "text", required: true},
+			{name: "on", required: true, convert: convertScopeToken, help: "arg.note ajouter.sur"},
+			{name: "text", required: true, help: "arg.texte"},
 		},
 		options: []optDecl{
-			{flag: "--author", dest: "auteur", kind: optChoice, choices: core.NoteAuthorValues}, //nolint:misspell // internal dest name
-			{flag: "--source", dest: "source", kind: optText},
+			{flag: "--author", dest: "auteur", kind: optChoice, choices: core.NoteAuthorValues, help: "arg.note add.author"}, //nolint:misspell // internal dest name
+			{flag: "--source", dest: "source", kind: optText, help: "arg.source"},
 			approvalOption(false),
 		},
 	}
@@ -85,9 +85,9 @@ func noteAddVerb(native nativeRead, v *leafValues, internal string, wantJSON boo
 // noteRemoveDecl is the native `note remove <id> [--reason ...] [--approval ...]`.
 func noteRemoveDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "id", required: true, isInt: true}},
+		positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.note remove.id"}},
 		options: []optDecl{
-			{flag: "--reason", dest: "raison", kind: optText}, //nolint:misspell // internal dest name
+			{flag: "--reason", dest: "raison", kind: optText, help: "arg.raison"}, //nolint:misspell // internal dest name
 			approvalOption(false),
 		},
 	}
@@ -135,16 +135,16 @@ func noteRemoveVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 // `log add <title> [--type ...] [--text ...] [--person ...] [--case ...] [--topic ...] [--message ...] [--ticket ...] [--date ...] [--approval ...]`.
 func logAddDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "title", required: true}},
+		positionals: []posDecl{{name: "title", required: true, help: "arg.log add.title"}},
 		options: []optDecl{
-			{flag: "--type", dest: "type", kind: optChoice, choices: journalTypeValues},
-			{flag: "--text", dest: "texte", kind: optText},      //nolint:misspell // internal dest name
-			{flag: "--person", dest: "personne", kind: optText}, //nolint:misspell // internal dest name
-			{flag: "--case", dest: "dossier", kind: optText},    //nolint:misspell // internal dest name
-			{flag: "--topic", dest: "sujet", kind: optText},     //nolint:misspell // internal dest name
-			{flag: "--message", dest: "message", kind: optText}, //nolint:misspell // internal dest name
-			{flag: "--ticket", dest: "ticket", kind: optText},   //nolint:misspell // internal dest name
-			{flag: "--date", dest: "le", kind: optText},         //nolint:misspell // internal dest name
+			{flag: "--type", dest: "type", kind: optChoice, choices: journalTypeValues, help: "arg.log add.type"},
+			{flag: "--text", dest: "texte", kind: optText, help: "arg.texte"},             //nolint:misspell // internal dest name
+			{flag: "--person", dest: "personne", kind: optText, help: "arg.personne"},     //nolint:misspell // internal dest name
+			{flag: "--case", dest: "dossier", kind: optText, help: "arg.dossier"},         //nolint:misspell // internal dest name
+			{flag: "--topic", dest: "sujet", kind: optText, help: "arg.sujet"},            //nolint:misspell // internal dest name
+			{flag: "--message", dest: "message", kind: optText, help: "arg.message"},      //nolint:misspell // internal dest name
+			{flag: "--ticket", dest: "ticket", kind: optText, help: "arg.log add.ticket"}, //nolint:misspell // internal dest name
+			{flag: "--date", dest: "le", kind: optText, help: "arg.journal ajouter.le"},   //nolint:misspell // internal dest name
 			approvalOption(false),
 		},
 	}

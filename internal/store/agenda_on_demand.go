@@ -119,11 +119,17 @@ func (d *DB) ImportEventsOnDemand(ctx context.Context, events []core.SourceEvent
 	}
 	out := AgendaOnDemandResult{Count: len(unique), AnchorISO: anchor, WindowEndISO: windowEnd}
 	collection := core.Collection{Events: unique, InitialSections: []string{"agenda"}}
-	err = d.tx(ctx, func(c *sql.Conn) error {
-		if _, err := d.ingestCollectionOnConn(ctx, c, collection, opts); err != nil {
-			return err
-		}
-		return applyOnDemandAnchorOnConn(ctx, c, unique, anchor, windowEnd)
+	// a write of a key with a reach stores only what an account of its reach gave (#794)
+	if d.reach != nil && d.reachWriting && (opts.AccountID == nil || !d.reach.Accounts[*opts.AccountID]) {
+		return AgendaOnDemandResult{}, core.WriteTargetFound(d.reach, false)
+	}
+	err = d.outsideCut(ctx, func() error {
+		return d.tx(ctx, func(c *sql.Conn) error {
+			if _, err := d.ingestCollectionOnConn(ctx, c, collection, opts); err != nil {
+				return err
+			}
+			return applyOnDemandAnchorOnConn(ctx, c, unique, anchor, windowEnd)
+		})
 	})
 	if err != nil {
 		return AgendaOnDemandResult{}, err

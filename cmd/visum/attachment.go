@@ -30,7 +30,7 @@ func attachmentListLeaf() verbDecl {
 	return verbDecl{
 		internal: "piece lister", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
-			positionals: []posDecl{{name: "id", required: true}}, //nolint:misspell // internal positional name
+			positionals: []posDecl{{name: "id", required: true, help: "arg.piece lister.id"}}, //nolint:misspell // internal positional name
 		},
 		native: attachmentListVerb,
 	}
@@ -41,7 +41,7 @@ func attachmentReadLeaf() verbDecl {
 	return verbDecl{
 		internal: "piece lire", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
-			positionals: []posDecl{{name: "id", required: true}}, //nolint:misspell // internal positional name
+			positionals: []posDecl{{name: "id", required: true, help: "arg.attachment read.id"}}, //nolint:misspell // internal positional name
 		},
 		native: attachmentReadVerb,
 	}

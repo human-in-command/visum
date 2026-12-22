@@ -556,5 +556,5 @@ func orDefault(value, fallback string) string {
 
 // welcomeCommandDecl declares the option `runWelcome` reads through parseLeaf.
 func welcomeCommandDecl() commandDecl {
-	return commandDecl{options: []optDecl{{flag: "--short", dest: "short", kind: optFlag}}}
+	return commandDecl{options: []optDecl{{flag: "--short", dest: "short", kind: optFlag, help: "arg.court"}}}
 }

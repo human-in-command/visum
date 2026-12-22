@@ -90,6 +90,9 @@ func healthFixes(h CollectionHealth, code string, bridge bool, tr *Translator) [
 	case h.ConsecutiveFailures >= healthFailureThreshold:
 		fixes = append(fixes, tr.T("msg.regles.health_fix_state", StringParam("command", healthCommand(h, true))))
 	}
+	if entry, known := Lookup(code); known && IsPhoneCode(code) && entry.Fix != "" {
+		fixes = append(fixes, entry.Fix)
+	}
 	if bridge {
 		fixes = append(fixes, tr.T("msg.regles.health_fix_bridge"))
 	}

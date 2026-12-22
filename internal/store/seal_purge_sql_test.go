@@ -169,7 +169,8 @@ func TestPurgeStepsOrder(t *testing.T) {
 	// Message children & FTS before message; message & case children before dossier.
 	for _, earlier := range []string{
 		"fts", "DELETE FROM message_statut", "DELETE FROM message_destinataire",
-		"DELETE FROM message_reaction", "UPDATE envoi SET message_id=NULL", "UPDATE message SET repond_a_id=NULL",
+		"DELETE FROM message_reaction", "DELETE FROM message_claim", "UPDATE envoi SET message_id=NULL",
+		"UPDATE message SET repond_a_id=NULL",
 	} {
 		mustPrecede(earlier, "DELETE FROM message")
 	}
@@ -179,6 +180,14 @@ func TestPurgeStepsOrder(t *testing.T) {
 		"DELETE FROM dossier_etat", "DELETE FROM dossier_personne",
 	} {
 		mustPrecede(earlier, "DELETE FROM dossier")
+	}
+}
+
+// The claim on a purged message goes with it, and so does its journal line, keyed by the message id.
+func TestPurgeCoversTheMessageClaim(t *testing.T) {
+	want := "table_nom='message_claim' AND ligne_id IN " + purgedMessages
+	if !strings.Contains(derivedHistoryCondition(), want) {
+		t.Errorf("derivedHistoryCondition lacks %q", want)
 	}
 }
 

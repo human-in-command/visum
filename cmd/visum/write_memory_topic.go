@@ -18,13 +18,13 @@ import (
 // `topic set <slug> [--caption ...] [--scope ...] [--repo ...] [--project ...] [--keywords ...]`.
 func topicSetDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "slug", required: true}},
+		positionals: []posDecl{{name: "slug", required: true, help: "arg.topic set.slug"}},
 		options: []optDecl{
-			{flag: "--caption", dest: "libelle", kind: optText},                              //nolint:misspell // internal dest name
-			{flag: "--scope", dest: "perimetre", kind: optChoice, choices: topicScopeValues}, //nolint:misspell // internal dest name
-			{flag: "--repo", dest: "depot", kind: optText},                                   //nolint:misspell // internal dest name
-			{flag: "--project", dest: "projet", kind: optText},                               //nolint:misspell // internal dest name
-			{flag: "--keywords", dest: "mots_cles", kind: optText},                           //nolint:misspell // internal dest name
+			{flag: "--caption", dest: "libelle", kind: optText, help: "arg.topic set.caption"},                            //nolint:misspell // internal dest name
+			{flag: "--scope", dest: "perimetre", kind: optChoice, choices: topicScopeValues, help: "arg.topic set.scope"}, //nolint:misspell // internal dest name
+			{flag: "--repo", dest: "depot", kind: optText, help: "arg.sujet poser.depot"},                                 //nolint:misspell // internal dest name
+			{flag: "--project", dest: "projet", kind: optText, help: "arg.sujet poser.projet"},                            //nolint:misspell // internal dest name
+			{flag: "--keywords", dest: "mots_cles", kind: optText, help: "arg.topic set.keywords"},                        //nolint:misspell // internal dest name
 		},
 	}
 }
@@ -32,11 +32,11 @@ func topicSetDecl() commandDecl {
 // topicRepoDecl is the native `topic repo <topic> <repo> [--rank N] [--reason ...] [--source ...] [--approval ...]`.
 func topicRepoDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "topic", required: true}, {name: "repo", required: true}},
+		positionals: []posDecl{{name: "topic", required: true, help: "arg.sujet"}, {name: "repo", required: true, help: "arg.topic repo.repo"}},
 		options: []optDecl{
-			{flag: "--rank", dest: "rang", kind: optInt},                                        //nolint:misspell // internal dest name
-			{flag: "--reason", dest: "raison", kind: optText},                                   //nolint:misspell // internal dest name
-			{flag: "--source", dest: "source", kind: optChoice, choices: core.TopicRepoSources}, //nolint:misspell // internal dest name
+			{flag: "--rank", dest: "rang", kind: optInt, help: "arg.topic repo.rank"},                               //nolint:misspell // internal dest name
+			{flag: "--reason", dest: "raison", kind: optText, help: "arg.raison"},                                   //nolint:misspell // internal dest name
+			{flag: "--source", dest: "source", kind: optChoice, choices: core.TopicRepoSources, help: "arg.source"}, //nolint:misspell // internal dest name
 			approvalOption(false),
 		},
 	}

@@ -98,6 +98,9 @@ func messageShowValue(result store.MessageShowResult, frais *core.Value, native 
 	if result.NoText {
 		obj.Set("sans_texte", core.StringValue(native.rt.tr.T("msg.services_etat.no_text_stored"))) //nolint:misspell // internal key and message key
 	}
+	if result.Claim != nil {
+		obj.Set("claim", claimValue(native, *result.Claim))
+	}
 	obj.Set("source_class", nullableTextValue(result.SourceClass))
 	if result.SourceRead != nil {
 		obj.Set("source_read", core.BoolValue(*result.SourceRead))

@@ -82,8 +82,11 @@ func EvaluateCalendarWriteFlow(flow CalendarWriteFlow, tr *Translator) []Refusal
 		}
 	}
 	if flow.Uncertain != nil {
-		refusals = append(refusals,
-			UncertainCalendarRefusal(IntParam("id", flow.Uncertain.ID), flow.Uncertain.Operation, tr))
+		id := IntParam("id", flow.Uncertain.ID)
+		if flow.Uncertain.ID == 0 { // a write the reach of the client key does not hold is not named (#794)
+			id = StringParam("id", "?")
+		}
+		refusals = append(refusals, UncertainCalendarRefusal(id, flow.Uncertain.Operation, tr))
 	}
 	return refusals
 }

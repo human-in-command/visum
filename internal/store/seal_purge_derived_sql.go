@@ -127,6 +127,7 @@ func derivedHistoryCondition() string {
 		" OR proposition_id IN " + purgedProposals +
 		" OR canal_id IN " + purgedChannels + ")"
 	return "(table_nom='message' AND ligne_id IN " + purgedMessages + ") " +
+		"OR (table_nom='message_claim' AND ligne_id IN " + purgedMessages + ") " +
 		"OR (table_nom='piece' AND ligne_id IN " + purgedPieces + ") " +
 		"OR (table_nom='canal' AND champ='titre' AND ligne_id IN " + purgedChannels + ") " +
 		"OR (table_nom='proposition' AND ligne_id IN " + purgedProposals + ") " +

@@ -45,6 +45,9 @@ func readBridgeApproval(native nativeRead, thread, message int64) func(context.C
 // bridgeApproval verifies the approval of one bridge message: the stored row, or the failure to answer (a refusal
 // included, after the bridge answer was recorded).
 func bridgeApproval(native nativeRead, thread, message int64) (store.ApprovalRecord, error) {
+	if native.db.Reach() != nil { // a key with a reach cites the notes chat only (#794)
+		return store.ApprovalRecord{}, core.ScopedApprovalRefusal(native.rt.tr)
+	}
 	owner, err := bridgeSetting(native, "owner_channel", "owner_author")
 	if err != nil {
 		return store.ApprovalRecord{}, err

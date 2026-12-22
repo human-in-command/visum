@@ -27,13 +27,13 @@ func paceSetDecl() verbDecl {
 		internal: "reveil rythme poser", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
 			options: []optDecl{
-				{flag: "--conversation", dest: "discussion", kind: optText}, //nolint:misspell // internal dest name
-				{flag: "--team", dest: "equipe", kind: optText},             //nolint:misspell // internal dest name
-				{flag: "--topic", dest: "sujet", kind: optText},             //nolint:misspell // internal dest name
-				{flag: "--account", dest: "compte", kind: optText},          //nolint:misspell // internal dest name
-				{flag: "--every", dest: "toutes_les", kind: optText, required: true},
-				{flag: "--until", dest: "jusqu_a", kind: optText},
-				{flag: "--reason", dest: "raison", kind: optText, required: true}, //nolint:misspell // internal dest name
+				{flag: "--conversation", dest: "discussion", kind: optText, help: "arg.reveil rythme poser.discussion"}, //nolint:misspell // internal dest name
+				{flag: "--team", dest: "equipe", kind: optText, help: "arg.reveil rythme poser.equipe"},                 //nolint:misspell // internal dest name
+				{flag: "--topic", dest: "sujet", kind: optText, help: "arg.reveil rythme poser.sujet"},                  //nolint:misspell // internal dest name
+				{flag: "--account", dest: "compte", kind: optText, help: "arg.reveil rythme poser.compte"},              //nolint:misspell // internal dest name
+				{flag: "--every", dest: "toutes_les", kind: optText, required: true, help: "arg.reveil rythme poser.toutes-les"},
+				{flag: "--until", dest: "jusqu_a", kind: optText, help: "arg.reveil rythme poser.jusqu-a"},
+				{flag: "--reason", dest: "raison", kind: optText, required: true, help: "arg.reveil rythme poser.raison"}, //nolint:misspell // internal dest name
 			},
 		},
 		native: paceSetVerb,
@@ -44,8 +44,8 @@ func paceStopDecl() verbDecl {
 	return verbDecl{
 		internal: "reveil rythme arreter", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
-			options:     []optDecl{{flag: "--all", dest: "tous", kind: optFlag}}, //nolint:misspell // internal dest name
-			positionals: []posDecl{{name: "id", required: false, isInt: true}},
+			options:     []optDecl{{flag: "--all", dest: "tous", kind: optFlag, help: "arg.toutes"}}, //nolint:misspell // internal dest name
+			positionals: []posDecl{{name: "id", required: false, isInt: true, help: "arg.wakeup pace stop.id"}},
 		},
 		native: paceStopVerb,
 	}

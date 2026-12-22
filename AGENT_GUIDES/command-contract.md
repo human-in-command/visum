@@ -35,4 +35,14 @@ Translated user docs live under `docs/fr/`. `README.md` and `docs/fr/README.fr.m
 - `reach`: set only when every read of the leaf is cut to a client key's reach and every write stays inside it (deny by default).
 - `role`: unused until client-key roles exist.
 
-The top-level command words, each group's verbs, the MCP tool specs and the reach gate derive from the table. The help text is still written by hand in `cmd/visum/help_texts.json`, under the same path: `command_catalog_test.go` fails when the table and the catalogue disagree, and the golden files of `cmd/visum/testdata/` pin every help page (`VISUM_UPDATE_GOLDEN=1 go test ./cmd/visum -run Golden` records an intended change).
+The top-level command words, each group's verbs, the MCP tool specs and the reach gate derive from the table. `cmd/visum/help_texts.json` is generated: never edit it by hand. Regenerate it with `VISUM_UPDATE_HELP=1 go test ./cmd/visum -run HelpTextsAreTheRender`; a test fails when the committed file differs from the render. The golden files of `cmd/visum/testdata/` pin every help page (`VISUM_UPDATE_GOLDEN=1 go test ./cmd/visum -run Golden` records an intended change).
+
+What the help of a leaf needs, the texts going in `locales/en.json` and `locales/fr.json`:
+
+- its description, under the key `cmd.<internal name>`;
+- on every option and positional, `help`: the locale key of its text;
+- `metavar` only when the default is wrong (the choices, else the flag name in capitals), `optionalValue` when the value may be left out, `public` when a positional is shown under another name than the internal one;
+- on a shared option list, `withHelp` for the options a command words its own way;
+- for a new group, one entry in `commandGroups` (`cmd/visum/help_generate.go`).
+
+The help lists options in the order the leaf declares them.

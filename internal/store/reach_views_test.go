@@ -23,7 +23,7 @@ func TestReachShadowsEveryConversationTable(t *testing.T) {
 	}
 	for _, table := range []string{"espace", "compte", "canal", "message", "message_statut", "piece", "piece_fichier",
 		"evenement", "reveil", "reveil_message", "proposition", "preflight", "envoi", "passe",
-		"message_mail", "collection_gap", "collection_gap_wakeup"} {
+		"message_mail", "message_claim", "collection_gap", "collection_gap_wakeup"} {
 		if !shadowed[table] {
 			t.Errorf("%s carries a conversation and must be cut", table)
 		}

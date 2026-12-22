@@ -83,7 +83,7 @@ func loneMemberOnConn(ctx context.Context, c *sql.Conn, channelID int64) (*int64
 	if err != nil {
 		return nil, err
 	}
-	rows, err := rowMap(ctx, c, "SELECT personne_id FROM canal_membre WHERE canal_id=? AND parti_le IS NULL "+
+	rows, err := rowMap(ctx, c, "SELECT personne_id FROM main.canal_membre WHERE canal_id=? AND parti_le IS NULL "+
 		"AND personne_id IS NOT NULL", channelID)
 	if err != nil {
 		return nil, err
@@ -182,7 +182,7 @@ func (d *DB) FirstSendFactsOf(ctx context.Context, in FirstSendFactsInput) (Send
 // uncertainSendOnConn is the last real send of a conversation that has neither a reference nor a status
 // (`envoi_incertain_du_canal`): its outcome is unknown until the owner settles it. Nil without.
 func uncertainSendOnConn(ctx context.Context, c *sql.Conn, channelID int64) (*int64, error) {
-	row, err := oneRow(ctx, c, "SELECT id, le FROM envoi WHERE canal_id=? AND type='message' AND simule=0 "+
+	row, err := oneRow(ctx, c, guardUncertainFirstSQL+
 		"AND http IS NULL AND ref_message IS NULL ORDER BY id DESC LIMIT 1", channelID)
 	if err != nil || row == nil {
 		return nil, err

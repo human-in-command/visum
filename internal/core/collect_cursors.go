@@ -289,3 +289,9 @@ func toStringSet(list []string) map[string]bool {
 	}
 	return out
 }
+
+// CursorsMayAdvance says whether a pass writes the cursors its source gave it. A pass that failed at its source never
+// does, whatever it gathered: the next pass reads again what this one could not read, so no message is lost.
+func CursorsMayAdvance(gathered bool, passError string) bool {
+	return gathered && passError == ""
+}

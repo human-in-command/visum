@@ -15,10 +15,10 @@ import (
 // messageMarkDecl is the native `message mark ID [--remove] [--approval …]`.
 func messageMarkDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "id", required: true, isInt: true}},
+		positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.message mark.id"}},
 		options: []optDecl{
-			{flag: "--remove", dest: "retirer", kind: optFlag},  //nolint:misspell // internal dest name
-			{flag: "--approval", dest: "parole", kind: optText}, //nolint:misspell // internal dest name
+			{flag: "--remove", dest: "retirer", kind: optFlag, help: "arg.message mark.remove"},    //nolint:misspell // internal dest name
+			{flag: "--approval", dest: "parole", kind: optText, help: "arg.message mark.approval"}, //nolint:misspell // internal dest name
 		},
 	}
 }

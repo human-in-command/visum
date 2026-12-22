@@ -16,9 +16,9 @@ import (
 // identityAddDecl is the native `person identity-add`.
 func identityAddDecl() commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "personne", required: true}}, //nolint:misspell // internal positional name
+		positionals: []posDecl{{name: "personne", required: true, help: "arg.personne identite-ajouter.personne"}}, //nolint:misspell // internal positional name
 		options: []optDecl{
-			{flag: "--phone", dest: "telephone", kind: optText, required: true}, //nolint:misspell // internal dest name
+			{flag: "--phone", dest: "telephone", kind: optText, required: true, help: "arg.personne identite-ajouter.telephone"}, //nolint:misspell // internal dest name
 		},
 	}
 }
@@ -70,9 +70,9 @@ func identityAddVerb(native nativeRead, v *leafValues, internal string, wantJSON
 }
 
 // identityDecisionDecl is the native `person identity-confirm` and `person identity-unlink`.
-func identityDecisionDecl() commandDecl {
+func identityDecisionDecl(help string) commandDecl {
 	return commandDecl{
-		positionals: []posDecl{{name: "identity", required: true, variadic: true}},
+		positionals: []posDecl{{name: "identity", required: true, variadic: true, help: help}},
 	}
 }
 

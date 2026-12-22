@@ -138,5 +138,5 @@ func helpCode(b *strings.Builder, indent string, lines ...string) {
 
 // helpCommandDecl declares the positional `runHelp` reads through parseLeaf.
 func helpCommandDecl() commandDecl {
-	return commandDecl{positionals: []posDecl{{name: "topic"}}}
+	return commandDecl{positionals: []posDecl{{name: "topic", help: "arg.help_topic"}}}
 }

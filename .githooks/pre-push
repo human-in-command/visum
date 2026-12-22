@@ -1,5 +1,14 @@
 #!/bin/sh
 # Installed by tools/leak_gate.py install-hook: nothing leaves this clone without the leak gate.
 root=$(git rev-parse --show-toplevel) || exit 2
-if command -v python3 >/dev/null 2>&1; then py=python3; else py=python; fi
-exec "$py" "$root/tools/leak_gate.py" pre-push "$@"
+# The first interpreter that runs: on Windows `python3` may be a shortcut to the Store, which runs nothing. With
+# none, `python` fails and the push is refused.
+py=python
+for c in python3 python py; do
+    if "$c" -c "" >/dev/null 2>&1; then py=$c; break; fi
+done
+refs=$(cat)
+printf '%s\n' "$refs" | "$py" "$root/tools/leak_gate.py" pre-push "$@" || exit $?
+# The rules on form, only once the leak gate let the push through.
+[ -f "$root/tools/form_check.py" ] || exit 0
+printf '%s\n' "$refs" | "$py" "$root/tools/form_check.py"

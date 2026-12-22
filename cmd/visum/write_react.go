@@ -26,12 +26,12 @@ func reactDecl() verbDecl {
 		internal: "reagir", //nolint:misspell // internal command name, shared with Python
 		decl: commandDecl{
 			options: []optDecl{
-				{flag: "--message", dest: "message", kind: optInt, required: true}, //nolint:misspell // internal dest name
-				{flag: "--reaction", dest: "reaction", kind: optText, required: true},
-				{flag: "--remove", dest: "retirer", kind: optFlag},      //nolint:misspell // internal dest name
-				{flag: "--approval", dest: "parole", kind: optText},     //nolint:misspell // internal dest name
-				{flag: "--preflight", dest: "preflight", kind: optText}, //nolint:misspell // internal dest name
-				{flag: "--dry-run", dest: "simuler", kind: optFlag},     //nolint:misspell // internal dest name
+				{flag: "--message", dest: "message", kind: optInt, required: true, help: "arg.reagir.message"}, //nolint:misspell // internal dest name
+				{flag: "--reaction", dest: "reaction", kind: optText, required: true, help: "arg.reaction"},
+				{flag: "--remove", dest: "retirer", kind: optFlag, help: "arg.retirer"},               //nolint:misspell // internal dest name
+				{flag: "--approval", dest: "parole", kind: optText, help: "arg.reagir.parole"},        //nolint:misspell // internal dest name
+				{flag: "--preflight", dest: "preflight", kind: optText, help: "arg.reagir.preflight"}, //nolint:misspell // internal dest name
+				{flag: "--dry-run", dest: "simuler", kind: optFlag, help: "arg.simuler"},              //nolint:misspell // internal dest name
 			},
 		},
 		native: reactVerb,

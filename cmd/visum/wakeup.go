@@ -171,7 +171,7 @@ func wakeupList(native nativeRead, ctx context.Context, internal string, all boo
 // wakeupListDecl declares the options `wakeup list` reads through parseLeaf.
 func wakeupListDecl() commandDecl {
 	return commandDecl{options: []optDecl{
-		{flag: "--all", dest: "all", kind: optFlag},
-		{flag: "--limit", dest: "limit", kind: optInt},
+		{flag: "--all", dest: "all", kind: optFlag, help: "arg.toutes"},
+		{flag: "--limit", dest: "limit", kind: optInt, help: "arg.limite"},
 	}}
 }

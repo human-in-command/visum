@@ -24,37 +24,37 @@ func preflightOpenDecl() verbDecl {
 		internal: "preflight ouvrir", //nolint:misspell // internal command name, shared with Python
 		decl: commandDecl{
 			options: []optDecl{
-				{flag: "--channel", dest: "canal", kind: optText},                                    //nolint:misspell // internal dest name
-				{flag: "--recipient", dest: "destinataire", kind: optAppendText},                     //nolint:misspell // internal dest name
-				{flag: "--conversation-title", dest: "titre_discussion", kind: optText},              //nolint:misspell // internal dest name
-				{flag: "--topic", dest: "sujet", kind: optText},                                      //nolint:misspell // internal dest name
-				{flag: "--message", dest: "message", kind: optInt},                                   //nolint:misspell // internal dest name
-				{flag: "--proposal", dest: "proposition", kind: optInt},                              //nolint:misspell // internal dest name
-				{flag: "--action", dest: "action", kind: optChoice, choices: core.PreflightActions},  //nolint:misspell // internal dest name
-				{flag: "--operation", dest: "operation", kind: optChoice, choices: agendaOperations}, //nolint:misspell // internal dest name
-				{flag: "--invitee", dest: "invite", kind: optAppendText},                             //nolint:misspell // internal dest name
-				{flag: "--optional", dest: "facultatif", kind: optAppendText},                        //nolint:misspell // internal dest name
-				{flag: "--no-teams", dest: "sans_teams", kind: optFlag},                              //nolint:misspell // internal dest name
-				{flag: "--event", dest: "evenement", kind: optText},                                  //nolint:misspell // internal dest name
-				{flag: "--answer", dest: "reponse", kind: optChoice, choices: agendaAnswers},         //nolint:misspell // internal dest name
-				{flag: "--fields", dest: "champs", kind: optText},                                    //nolint:misspell // internal dest name
-				{flag: "--start", dest: "debut", kind: optText},                                      //nolint:misspell // internal dest name
-				{flag: "--end", dest: "fin", kind: optText},                                          //nolint:misspell // internal dest name
-				{flag: "--shown-as", dest: "montre_comme", kind: optText},                            //nolint:misspell // internal dest name
-				{flag: "--private", dest: "prive", kind: optFlag},                                    //nolint:misspell // internal dest name
-				{flag: "--day", dest: "journee", kind: optText},                                      //nolint:misspell // internal dest name
-				{flag: "--agenda", dest: "agenda", kind: optText},                                    //nolint:misspell // internal dest name
-				{flag: "--space", dest: "espace", kind: optText},                                     //nolint:misspell // internal dest name
-				{flag: "--account", dest: "compte", kind: optText},                                   //nolint:misspell // internal dest name
-				{flag: "--connector", dest: "connecteur", kind: optText},                             //nolint:misspell // internal dest name
-				{flag: "--qualify-later", dest: "qualifier_plus_tard", kind: optFlag},                //nolint:misspell // internal dest name
-				{flag: "--mail-operation", dest: "mail_operation", kind: optChoice, choices: core.MailOperations},
-				{flag: "--to", dest: "to", kind: optAppendText},
-				{flag: "--cc", dest: "cc", kind: optAppendText},
-				{flag: "--bcc", dest: "bcc", kind: optAppendText},
-				{flag: "--attach", dest: "joindre", kind: optAppendText}, //nolint:misspell // internal dest name
-				{flag: "--inline", dest: "inline", kind: optAppendText},
-				{flag: "--commitment", dest: "engagement", kind: optChoice, choices: []string{core.CommitmentYes, core.CommitmentNo}},
+				{flag: "--channel", dest: "canal", kind: optText, help: "arg.preflight ouvrir.canal"},                                        //nolint:misspell // internal dest name
+				{flag: "--recipient", dest: "destinataire", kind: optAppendText, help: "arg.preflight ouvrir.destinataire"},                  //nolint:misspell // internal dest name
+				{flag: "--conversation-title", dest: "titre_discussion", kind: optText, help: "arg.preflight ouvrir.titre-discussion"},       //nolint:misspell // internal dest name
+				{flag: "--topic", dest: "sujet", kind: optText, help: "arg.preflight ouvrir.sujet"},                                          //nolint:misspell // internal dest name
+				{flag: "--message", dest: "message", kind: optInt, help: "arg.preflight ouvrir.message"},                                     //nolint:misspell // internal dest name
+				{flag: "--proposal", dest: "proposition", kind: optInt, help: "arg.preflight ouvrir.proposition"},                            //nolint:misspell // internal dest name
+				{flag: "--action", dest: "action", kind: optChoice, choices: core.PreflightActions, help: "arg.action"},                      //nolint:misspell // internal dest name
+				{flag: "--operation", dest: "operation", kind: optChoice, choices: agendaOperations, help: "arg.preflight ouvrir.operation"}, //nolint:misspell // internal dest name
+				{flag: "--invitee", dest: "invite", kind: optAppendText, help: "arg.preflight ouvrir.invite"},                                //nolint:misspell // internal dest name
+				{flag: "--optional", dest: "facultatif", kind: optAppendText, help: "arg.preflight ouvrir.facultatif"},                       //nolint:misspell // internal dest name
+				{flag: "--no-teams", dest: "sans_teams", kind: optFlag, help: "arg.preflight ouvrir.sans-teams"},                             //nolint:misspell // internal dest name
+				{flag: "--event", dest: "evenement", kind: optText, help: "arg.preflight ouvrir.evenement"},                                  //nolint:misspell // internal dest name
+				{flag: "--answer", dest: "reponse", kind: optChoice, choices: agendaAnswers, help: "arg.preflight ouvrir.reponse"},           //nolint:misspell // internal dest name
+				{flag: "--fields", dest: "champs", kind: optText, help: "arg.preflight ouvrir.champs"},                                       //nolint:misspell // internal dest name
+				{flag: "--start", dest: "debut", kind: optText, help: "arg.preflight ouvrir.debut"},                                          //nolint:misspell // internal dest name
+				{flag: "--end", dest: "fin", kind: optText, help: "arg.preflight open.end"},                                                  //nolint:misspell // internal dest name
+				{flag: "--shown-as", dest: "montre_comme", kind: optText, help: "arg.preflight open.shown-as"},                               //nolint:misspell // internal dest name
+				{flag: "--private", dest: "prive", kind: optFlag, help: "arg.preflight ouvrir.prive"},                                        //nolint:misspell // internal dest name
+				{flag: "--day", dest: "journee", kind: optText, help: "arg.preflight ouvrir.journee"},                                        //nolint:misspell // internal dest name
+				{flag: "--agenda", dest: "agenda", kind: optText, help: "arg.preflight ouvrir.agenda"},                                       //nolint:misspell // internal dest name
+				{flag: "--space", dest: "espace", kind: optText, help: "arg.espace"},                                                         //nolint:misspell // internal dest name
+				{flag: "--account", dest: "compte", kind: optText, help: "arg.compte"},                                                       //nolint:misspell // internal dest name
+				{flag: "--connector", dest: "connecteur", kind: optText, help: "arg.connecteur"},                                             //nolint:misspell // internal dest name
+				{flag: "--qualify-later", dest: "qualifier_plus_tard", kind: optFlag, help: "arg.qualifier-plus-tard"},                       //nolint:misspell // internal dest name
+				{flag: "--mail-operation", dest: "mail_operation", kind: optChoice, choices: core.MailOperations, help: "arg.preflight ouvrir.mail-operation"},
+				{flag: "--to", dest: "to", kind: optAppendText, help: "arg.to"},
+				{flag: "--cc", dest: "cc", kind: optAppendText, help: "arg.preflight ouvrir.cc"},
+				{flag: "--bcc", dest: "bcc", kind: optAppendText, help: "arg.preflight ouvrir.bcc"},
+				{flag: "--attach", dest: "joindre", kind: optAppendText, help: "arg.preflight ouvrir.joindre"}, //nolint:misspell // internal dest name
+				{flag: "--inline", dest: "inline", kind: optAppendText, help: "arg.preflight ouvrir.inline", metavar: "NAME=PATH"},
+				{flag: "--commitment", dest: "engagement", kind: optChoice, choices: []string{core.CommitmentYes, core.CommitmentNo}, help: "arg.preflight ouvrir.engagement"},
 			},
 		},
 		native: preflightOpenVerb,

@@ -101,7 +101,7 @@ func (d *DB) completeSendRows(ctx context.Context, c *sql.Conn, in SendCompletio
 	if in.Status != 0 {
 		status = in.Status
 	}
-	if _, err := c.ExecContext(ctx, "UPDATE envoi SET ref_message=?, http=?, le=? WHERE id=?",
+	if _, err := c.ExecContext(ctx, "UPDATE main.envoi SET ref_message=?, http=?, le=? WHERE id=?",
 		ref, status, in.Now, in.SendID); err != nil {
 		return fmt.Errorf("complete send #%d: %w", in.SendID, err)
 	}
@@ -129,7 +129,7 @@ func markChannelHotOnConn(ctx context.Context, c *sql.Conn, channelID int64, now
 		return "", err
 	}
 	if end != current {
-		if _, err := c.ExecContext(ctx, "UPDATE canal SET chaud_jusqu_a=? WHERE id=?", nullString(end),
+		if _, err := c.ExecContext(ctx, "UPDATE main.canal SET chaud_jusqu_a=? WHERE id=?", nullString(end),
 			channelID); err != nil {
 			return "", fmt.Errorf("keep the conversation #%d hot: %w", channelID, err)
 		}
@@ -205,6 +205,9 @@ func (d *DB) SendCommitment(ctx context.Context, sendID int64) (bool, error) {
 // MarkOverrideApprovalUsed says whether an approval already authorized a switch of mark (`deja` of
 // `surcharge_marque`): a switch is journaled on its send with the approval behind it.
 func (d *DB) MarkOverrideApprovalUsed(ctx context.Context, approvalID int64) (bool, error) {
+	if d.scopedClaims[approvalID] {
+		return false, nil
+	}
 	used := false
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		row, err := oneRow(ctx, c, "SELECT id FROM historique WHERE table_nom='envoi' AND champ='marque' AND parole_id=?",
