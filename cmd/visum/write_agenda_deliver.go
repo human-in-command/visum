@@ -152,7 +152,7 @@ func (c *agendaWriteCall) calendarWriteFailed(ctx context.Context, d *agendaDeli
 
 // journal appends one line to the write journal and answers its path. A journal that cannot be written is a warning.
 func (c *agendaWriteCall) journal(kind, approval string) string {
-	path := writesLogPath()
+	path := journalPathFor(c.native)
 	line, err := core.SendJournalLine(nowISO(c.native), kind, core.CalendarJournalTarget(c.op, c.eventID()),
 		approval, c.canonical)
 	if err == nil {

@@ -17,6 +17,8 @@ CGO_ENABLED=0 go test ./...
 go test -race ./...         # the race detector needs cgo
 ```
 
+A run can be isolated without the real installation: `ASSISTANT_DB` + `ASSISTANT_CONF` + `ASSISTANT_PIECES` are enough (the write journal then follows that database, or `ASSISTANT_ECRITURES_LOG` for the historical default path).
+
 Built-in guards that run inside the suite (fix failures at the root, never silence them):
 
 | Guard test | What it verifies |

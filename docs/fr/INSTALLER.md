@@ -224,12 +224,14 @@ contenu compris.
 | Configuration | `~/.config/assistant/` | `%APPDATA%\assistant\` |
 | Application Microsoft, jeton | `~/.config/m365/` | `%APPDATA%\m365\` |
 | Base, pièces, sauvegardes, journaux | `~/.local/state/assistant/` | `%LOCALAPPDATA%\assistant\` |
-| Journal des écritures (`ecritures.log`) | `~/.local/state/m365/` | `%LOCALAPPDATA%\m365\` |
+| Journal des écritures (`ecritures.log`) | à côté de la base, ou `~/.local/state/m365/` si la base est celle par défaut | à côté de la base, ou `%LOCALAPPDATA%\m365\` si la base est celle par défaut |
 | Journaux de la planification | `~/.local/state/assistant/journaux/` | aucun (`visum state`, `visum collection state`) |
 | Recherche sémantique (ONNX Runtime, modèle) | `~/.local/share/assistant/` | `.local\share\assistant\` du profil utilisateur |
 
 - Les variables d'environnement passent avant ces défauts : `ASSISTANT_CONF`, `ASSISTANT_DB`, `ASSISTANT_ECRITURES_LOG`,
   `ASSISTANT_PIECES`. Sous Windows, `assistant.ini` ne développe pas `%LOCALAPPDATA%` : écrire un chemin absolu ou rien.
+
+Le journal des écritures (`ecritures.log`) suit la base en cours d'utilisation : `ASSISTANT_ECRITURES_LOG` lorsqu'il est défini ; sinon il reste au chemin historique par défaut lorsque la base est celle par défaut, et sinon il se trouve à côté de cette base (`<db>/ecritures.log`).
 - Détail par système et limites : `docs/fr/PLATEFORMES.md`.
 
 - Tout est local, lisible par le titulaire seul. La base contient des données personnelles professionnelles :

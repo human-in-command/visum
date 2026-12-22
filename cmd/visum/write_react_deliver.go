@@ -166,7 +166,7 @@ func (r *reactRun) completeReact(ctx context.Context, facts reactFacts, d *react
 // journal appends one line to the write journal (`_journaliser`) and answers its path. A journal that cannot be
 // written is a warning: the database records the reaction.
 func (r *reactRun) journal(kind, target, approval, reaction string) string {
-	path := writesLogPath()
+	path := journalPathFor(r.native)
 	line, err := core.SendJournalLine(nowISO(r.native), kind, target, approval, reaction)
 	if err == nil {
 		err = appendJournalLine(path, line)

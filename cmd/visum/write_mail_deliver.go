@@ -207,7 +207,7 @@ func (r *mailWriteRun) mailWriteFailed(ctx context.Context, d *mailDelivery, sen
 // journalMail appends one line to the write journal and answers its path. A journal that cannot be written is a
 // warning: the database records the send.
 func (r *mailWriteRun) journalMail(d *mailDelivery, kind string) string {
-	path := writesLogPath()
+	path := journalPathFor(r.native)
 	line, err := core.SendJournalLine(nowISO(r.native), kind, core.MailJournalTarget(d.messageID()), d.approval, d.text)
 	if err == nil {
 		err = appendJournalLine(path, line)

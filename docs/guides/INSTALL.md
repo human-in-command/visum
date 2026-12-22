@@ -204,11 +204,12 @@ The installer can also be run before step 3: it creates and secures the folders;
 | Configuration | `~/.config/assistant/` | `%APPDATA%\assistant\` |
 | Microsoft app, token | `~/.config/m365/` | `%APPDATA%\m365\` |
 | Database, attachments, backups, logs | `~/.local/state/assistant/` | `%LOCALAPPDATA%\assistant\` |
-| Write log (`ecritures.log`) | `~/.local/state/m365/` | `%LOCALAPPDATA%\m365\` |
+| Write log (`ecritures.log`) | beside the database, or `~/.local/state/m365/` when the database is the default one | beside the database, or `%LOCALAPPDATA%\m365\` when the database is the default one |
 | Scheduler logs | `~/.local/state/assistant/journaux/` | none (`visum state`, `visum collection state`) |
 | Semantic search (ONNX Runtime, model) | `~/.local/share/assistant/` | `.local\share\assistant\` under the user profile |
 
 - Environment variables override these defaults: `ASSISTANT_CONF`, `ASSISTANT_DB`, `ASSISTANT_ECRITURES_LOG`, `ASSISTANT_PIECES`. On Windows, `assistant.ini` does not expand `%LOCALAPPDATA%`: write an absolute path or leave it unset.
+The write log (`ecritures.log`) follows the database in use: `ASSISTANT_ECRITURES_LOG` when set; otherwise it stays at its historical default path when the database is the default one, and otherwise sits beside that database (`<db>/ecritures.log`).
 - Per-OS details and limitations: `docs/reference/PLATFORMS.md`.
 - Everything is local and readable only by the account holder. The database holds professional personal data: never copy it into a repository or an online service.
 

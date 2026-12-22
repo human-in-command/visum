@@ -173,7 +173,7 @@ func (c *seedCall) seedPassConfig(account core.Compte) store.PassConfig {
 		LoopMaxSeconds:       core.DefaultLoopMaxSeconds,
 		SpacesBySlug:         c.bySlug, Schedules: schedules, Location: c.native.rt.loc,
 		DefaultCountryCode: conf.Opt("general", "default_country_code"), DefaultMark: conf.Opt("general", "marque_defaut"), //nolint:misspell // stored setting name shared with Python
-		WriteJournal: readWriteJournal(), Translator: c.native.rt.tr,
+		WriteJournal: readWriteJournal(c.native), Translator: c.native.rt.tr,
 		Now:       func() string { return core.ToUTCISO(time.Now()) },
 		OnWarning: func(w string) { c.warnings = append(c.warnings, w) },
 	}

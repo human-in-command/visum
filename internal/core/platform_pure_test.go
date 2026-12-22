@@ -4,6 +4,7 @@
 package core
 
 import (
+	"path/filepath"
 	"reflect"
 	"testing"
 )
@@ -126,5 +127,55 @@ func TestParseICACLS(t *testing.T) {
 	aad := "C:\\x AzureAD\\UlrichT:(OI)(CI)(F)\n"
 	if got := ParseICACLS(aad, "C:\\x", "UlrichT"); len(got) != 0 {
 		t.Errorf("an AzureAD principal: %v", got)
+	}
+}
+
+func TestResolveJournalPath(t *testing.T) {
+	home := "/home/u"
+	// The default DB path keeps the historical default journal (env override not set).
+	def := DatabaseDefaultDB(SystemLinux, nil, home)
+	if def != "/home/u/.local/state/assistant/assistant.db" {
+		t.Errorf("default db: %q", def)
+	}
+	if got := ResolveJournalPath(SystemLinux, nil, home, def); got != WritesLogPath(SystemLinux, nil, home) {
+		t.Errorf("default db journal: %q, want %q", got, WritesLogPath(SystemLinux, nil, home))
+	}
+	// A non-default DB puts the journal next to the database.
+	if got := ResolveJournalPath(SystemLinux, nil, home, "/tmp/work/assistant.db"); got != filepath.Join("/tmp/work", "ecritures.log") {
+		t.Errorf("non-default db journal: %q", got)
+	}
+	if got := ResolveJournalPath(SystemLinux, nil, home, "~/tmp/work/assistant.db"); got != filepath.Join(home, "tmp", "work", "ecritures.log") {
+		t.Errorf("tilde-expanded db journal: %q", got)
+	}
+	// The env override wins over everything else.
+	env := map[string]string{"ASSISTANT_ECRITURES_LOG": "/tmp/custom/ecritures.log"}
+	if got := ResolveJournalPath(SystemLinux, env, home, def); got != "/tmp/custom/ecritures.log" {
+		t.Errorf("env override journal: %q", got)
+	}
+
+	// macOS follows the same rules with its home layout.
+	macDef := DatabaseDefaultDB(SystemMacOS, nil, "/home/u")
+	if got := ResolveJournalPath(SystemMacOS, nil, "/home/u", macDef); got != "/home/u/.local/state/m365/ecritures.log" {
+		t.Errorf("macos default journal: %q", got)
+	}
+	if got := ResolveJournalPath(SystemMacOS, nil, "/home/u", "/Volumes/Data/assistant.db"); got != "/Volumes/Data/ecritures.log" {
+		t.Errorf("macos non-default journal: %q", got)
+	}
+
+	// Windows keeps the m365 journal beside its default DB, else next to the DB.
+	wenv := map[string]string{
+		"APPDATA":      `C:\Users\dana\AppData\Roaming`,
+		"LOCALAPPDATA": `C:\Users\dana\AppData\Local`,
+		"USERPROFILE":  `C:\Users\dana`,
+	}
+	wdef := DatabaseDefaultDB(SystemWindows, wenv, "")
+	if got := ResolveJournalPath(SystemWindows, wenv, "", wdef); got != `C:\Users\dana\AppData\Local\m365\ecritures.log` {
+		t.Errorf("windows default journal: %q", got)
+	}
+	if got := ResolveJournalPath(SystemWindows, wenv, "", `D:\tmp\assistant.db`); got != `D:\tmp\ecritures.log` {
+		t.Errorf("windows non-default journal: %q", got)
+	}
+	if got := ResolveJournalPath(SystemWindows, map[string]string{"ASSISTANT_ECRITURES_LOG": `D:\journ\ecritures.log`}, "", wdef); got != `D:\journ\ecritures.log` {
+		t.Errorf("windows env override journal: %q", got)
 	}
 }

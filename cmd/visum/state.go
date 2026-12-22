@@ -190,8 +190,8 @@ func formatOctets(n int64, tr *core.Translator) string {
 }
 
 // writesLogLines reads the write journal lines, empty when the journal is unreadable.
-func writesLogLines() []string {
-	data, err := os.ReadFile(writesLogPath())
+func writesLogLines(native nativeRead) []string {
+	data, err := os.ReadFile(journalPathFor(native))
 	if err != nil {
 		return []string{}
 	}
@@ -341,7 +341,7 @@ func stateData(native nativeRead, snap store.StateSnapshot, notes []store.StateN
 	if err != nil {
 		return core.Value{}, nil, err
 	}
-	journal, coherent := compareJournal(writesLogLines(), sends, since)
+	journal, coherent := compareJournal(writesLogLines(native), sends, since)
 	auditWarning := ""
 	if !coherent {
 		auditWarning = tr.T("msg.services_etat.write_audit",
