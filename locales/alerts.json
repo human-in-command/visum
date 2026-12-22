@@ -5,7 +5,7 @@
    "internal": "mail_hors_titulaire",
    "code": "mail_without_owner",
    "severity": "blocking",
-   "meaning": "A mail is addressed to someone other than the owner: the owner must decide."
+   "meaning": "The mail is addressed to someone other than the owner."
   },
   {
    "internal": "mode_jamais",
@@ -29,43 +29,43 @@
    "internal": "sujet_a_cadrer",
    "code": "topic_to_scope",
    "severity": "info",
-   "meaning": "The message needs a topic scoped before it can be handled."
+   "meaning": "The declared free topic is unknown to the memory: it needs framing."
   },
   {
    "internal": "canal_a_garde",
    "code": "guarded_channel",
    "severity": "info",
-   "meaning": "The channel is guarded: its members are checked before any write."
+   "meaning": "The channel is guarded: its exact members or its forbidden terms are checked at send time."
   },
   {
    "internal": "marque_imposee_notes",
    "code": "notes_forced_mark",
    "severity": "info",
-   "meaning": "The signature mark is imposed by the notes of this conversation."
+   "meaning": "The owner's self-notes chat enforces the signature mark."
   },
   {
    "internal": "dossier_ne_jamais_relancer",
    "code": "case_never_follow_up",
    "severity": "attention",
-   "meaning": "The open case is marked never to follow up."
+   "meaning": "The open case is marked never to get a follow-up."
   },
   {
    "internal": "validation_requise",
    "code": "validation_required",
    "severity": "attention",
-   "meaning": "The owner must validate this text before it is sent."
+   "meaning": "Proposal mode: the send needs a proposal the owner decided first."
   },
   {
    "internal": "destinataires_incoherents",
    "code": "recipients_inconsistent",
    "severity": "blocking",
-   "meaning": "The declared recipients do not match the real ones."
+   "meaning": "The declared recipients differ from the channel's or the message's recipients: send refuses."
   },
   {
    "internal": "sujet_ne_pas_traiter",
    "code": "topic_do_not_handle",
    "severity": "blocking",
-   "meaning": "The topic is marked not to be handled."
+   "meaning": "The topic is excluded from replies: it only goes into the log context."
   },
   {
    "internal": "sujet_titulaire_seul",
@@ -77,7 +77,7 @@
    "internal": "sujet_agent_de_projet",
    "code": "topic_project_agent",
    "severity": "attention",
-   "meaning": "The topic belongs to the project agent, not to this write."
+   "meaning": "The topic belongs to a project agent, not to this write."
   },
   {
    "internal": "declared_topic_not_qualified",
@@ -89,37 +89,37 @@
    "internal": "confiance_a_qualifier",
    "code": "trust_to_qualify",
    "severity": "attention",
-   "meaning": "A recipient's trust level is still to be qualified."
+   "meaning": "A recipient's trust level is not qualified yet."
   },
   {
    "internal": "faits_non_certains",
    "code": "uncertain_facts",
    "severity": "info",
-   "meaning": "Some facts about a recipient are assumed or inferred, not certain."
+   "meaning": "Some facts about a recipient are assumed or inferred, not certain: do not state them as certain."
   },
   {
    "internal": "style_non_valide",
    "code": "style_not_validated",
    "severity": "attention",
-   "meaning": "The writing style of a recipient is not validated."
+   "meaning": "The recipient's writing style is not validated yet."
   },
   {
    "internal": "style_inconnu",
    "code": "style_unknown",
    "severity": "attention",
-   "meaning": "No writing style is known for a recipient."
+   "meaning": "No writing style is known for the recipient."
   },
   {
    "internal": "reaction_du_titulaire",
    "code": "owner_reaction",
    "severity": "attention",
-   "meaning": "The owner already reacted to this message."
+   "meaning": "The owner already reacted to this message: no proposal is made."
   },
   {
    "internal": "engagement_accord_requis",
    "code": "owner_agreement_required",
    "severity": "attention",
-   "meaning": "The text commits the owner: their agreement is required."
+   "meaning": "The text commits the owner: their agreement on this exact text is required."
   },
   {
    "internal": "images_message",
@@ -131,7 +131,7 @@
    "internal": "engagement",
    "code": "commitment",
    "severity": "attention",
-   "meaning": "The calendar answer commits the owner."
+   "meaning": "The calendar answer would commit the owner."
   },
   {
    "internal": "personnes_importantes",
@@ -143,13 +143,13 @@
    "internal": "conflit_engage",
    "code": "conflict_committed",
    "severity": "attention",
-   "meaning": "A calendar conflict was committed by the owner."
+   "meaning": "This action would commit an overlap with another event."
   },
   {
    "internal": "conflit_leve",
    "code": "conflict_lifted",
    "severity": "info",
-   "meaning": "A calendar conflict was lifted."
+   "meaning": "This action would lift an existing overlap with another event."
   },
   {
    "internal": "evenement_annule",
@@ -161,19 +161,19 @@
    "internal": "titulaire_organisateur",
    "code": "owner_organizes",
    "severity": "blocking",
-   "meaning": "The owner organizes this event: answering it makes no sense."
+   "meaning": "The owner organizes this event: they do not reply to their own meeting."
   },
   {
    "internal": "evenement_bloc",
    "code": "event_is_block",
    "severity": "blocking",
-   "meaning": "The event is a focus block, not an invitation."
+   "meaning": "This is an assistant block, not an invitation: it cannot be answered."
   },
   {
    "internal": "pas_un_bloc",
    "code": "not_a_block",
    "severity": "blocking",
-   "meaning": "The event is neither organized by the owner nor a focus block."
+   "meaning": "Neither organized by the owner nor an assistant block: only the owner can modify or delete it, and someone else's meeting is declined."
   },
   {
    "internal": "decision_contraire",
@@ -185,25 +185,25 @@
    "internal": "decision_en_cours",
    "code": "decision_in_progress",
    "severity": "info",
-   "meaning": "A meeting decision is in progress."
+   "meaning": "A current meeting decision applies to this event."
   },
   {
    "internal": "convocation",
    "code": "formal_invitation",
    "severity": "attention",
-   "meaning": "The event is a formal invitation."
+   "meaning": "The write sends invitations on the owner's behalf to the listed invitees."
   },
   {
    "internal": "invites_hors_domaine",
    "code": "attendees_outside_domain",
    "severity": "attention",
-   "meaning": "Some attendees are outside the owner's domain."
+   "meaning": "Some invitees are outside the owner's domain, to confirm (not blocking)."
   },
   {
    "internal": "sans_lien_teams",
    "code": "no_teams_link",
    "severity": "info",
-   "meaning": "The online meeting has no Teams link."
+   "meaning": "The meeting has no Teams link: a location is required."
   },
   {
    "internal": "bloc_lie",
@@ -215,7 +215,7 @@
    "internal": "bloc_lie_a_invitation",
    "code": "block_linked_to_invitation",
    "severity": "info",
-   "meaning": "A focus block is linked to this invitation."
+   "meaning": "This block is linked to an invitation: check the invitation is accepted before removing the block."
   },
   {
    "internal": "cancels_for_attendees",
@@ -227,7 +227,7 @@
    "internal": "updates_for_attendees",
    "code": "updates_for_attendees",
    "severity": "attention",
-   "meaning": "Modifying the event updates it for the attendees."
+   "meaning": "Modifying the event sends updates to the attendees."
   }
  ]
 }

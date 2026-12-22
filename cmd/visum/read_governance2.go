@@ -166,7 +166,11 @@ func preflightShowVerb(native nativeRead, v *leafValues, internal string, wantJS
 	obj := preflightSummaryValue(result.PreflightSummary).Object
 	obj.Set("texte_sha256", nullableTextValue(result.TextSHA256))      //nolint:misspell // internal key, translated at the boundary
 	obj.Set("texte_confirme", nullableTextValue(result.ConfirmedText)) //nolint:misspell // internal key, translated at the boundary
-	obj.Set("contexte_rendu", rawJSONValue(result.RenderedContext))    //nolint:misspell // internal key, translated at the boundary
+	contexte, ok := core.PreflightContextValue(result.RenderedContext)
+	if !ok {
+		contexte = rawJSONValue(result.RenderedContext)
+	}
+	obj.Set("contexte_rendu", contexte) //nolint:misspell // internal key, translated at the boundary
 	return succeed(native, internal, core.ObjectValue(obj), nil, wantJSON, stdout, stderr)
 }
 

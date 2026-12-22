@@ -55,15 +55,44 @@ func TestAlertCatalogueRefusesBrokenNames(t *testing.T) {
 }
 
 // TestAlertNamesAgreeWithNamesJSON fails when locales/names.json gives one alert a public name other than the catalogue's.
+// The file is nested by section (commands, keys, options, values...): every section that maps a name to a text is read.
 func TestAlertNamesAgreeWithNamesJSON(t *testing.T) {
-	names := map[string]string{}
-	if err := json.Unmarshal(visum.NamesJSON, &names); err != nil {
+	sections := map[string]json.RawMessage{}
+	if err := json.Unmarshal(visum.NamesJSON, &sections); err != nil {
 		t.Fatal(err)
 	}
-	for _, a := range AlertDocCatalogue().Alerts {
-		if public, ok := names[a.Internal]; ok && public != a.Public {
-			t.Errorf("alert %q is %q in locales/names.json and %q in locales/alerts.json", a.Internal, public, a.Public)
+	for section, raw := range sections {
+		names := map[string]string{}
+		if err := json.Unmarshal(raw, &names); err != nil {
+			continue // a section that is not a flat name map, such as a nested one
 		}
+		for _, a := range AlertDocCatalogue().Alerts {
+			if public, ok := names[a.Internal]; ok && public != a.Public {
+				t.Errorf("alert %q is %q in locales/names.json (%s) and %q in locales/alerts.json", a.Internal, public, section, a.Public)
+			}
+		}
+	}
+}
+
+// TestPreflightContextIsAnsweredPublic checks that the stored context, read back by `preflight show`, carries the public
+// code and severity of its alerts, and keeps the rest. Pure.
+func TestPreflightContextIsAnsweredPublic(t *testing.T) {
+	raw := json.RawMessage(`{"mode":"x","alertes":[{"code":"sujet_ne_pas_traiter","gravite":"bloquant","texte":"t"}]}`)
+	value, ok := PreflightContextValue(raw)
+	if !ok {
+		t.Fatal("the stored context does not decode")
+	}
+	out, err := value.MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"code":"topic_do_not_handle"`, `"gravite":"blocking"`, `"texte":"t"`, `"mode":"x"`} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("context %s lacks %s", out, want)
+		}
+	}
+	if strings.Contains(string(out), "sujet_ne_pas_traiter") || strings.Contains(string(out), "bloquant") {
+		t.Errorf("context %s still shows an internal name", out)
 	}
 }
 
