@@ -1,8 +1,7 @@
 // The native `visum welcome` command (from `cmd_accueil` in `services_accueil.py`):
 // everything a fresh session must read from the database — role, mandates, wake-ups,
-// to-handle counts, rules, people, pre-flight — in one answer. Strictly read-only in Go: the
-// welcomed-version recording of the reference is not repeated, and `--short` is a pure read
-// in both implementations.
+// to-handle counts, rules, people, pre-flight — in one answer. A full `welcome` records the
+// welcomed version once it is shown (welcome_news.go); `--short` is a pure read.
 package main
 
 import (
@@ -10,11 +9,9 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/onnx"
@@ -97,6 +94,9 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 		warnings = append(warnings, result.OnboardingWarn)
 	}
 	data := welcomeData(result, native, mode, complement, parsed.short, safety)
+	if warn := recordWelcomedVersion(native, result.SeenVersion, parsed.globals.actor, parsed.short); warn != "" {
+		warnings = append(warnings, warn)
+	}
 	return writeSuccess(internal, core.Translate(data, tr), warnings, native.now,
 		native.rt.loc, tr, native.rt.lang, wantJSON, stdout, stderr)
 }
@@ -518,55 +518,6 @@ func welcomeComplement(native nativeRead, tr *core.Translator) ([]string, string
 		return nil, ""
 	}
 	return append([]string{tr.T("accueil.complement")}, lines...), ""
-}
-
-// welcomeNews is the `nouveautes` block: the new-since section when the installed version is
-// newer than the last welcomed one. The git titles stay a local, offline read.
-func welcomeNews(result store.WelcomeResult, native nativeRead, short bool) (core.Value, bool) {
-	tr := native.rt.tr
-	seen := core.NormalizeVersion(result.SeenVersion)
-	installed := core.NormalizeVersion(version)
-	if !core.IsNewerVersion(installed, seen) {
-		return core.Value{}, false
-	}
-	titles, hasTitles := welcomeGitTitles(seen, installed)
-	if short {
-		line, ok := core.NewsShortLine(tr, seen, installed, titles, hasTitles, core.NewsLineLimit)
-		if !ok {
-			return core.Value{}, false
-		}
-		return core.StringValue(line), true
-	}
-	return core.NewsSection(tr, seen, installed, titles, hasTitles, "", core.NewsLineLimit)
-}
-
-// welcomeGitTitles is `titres_git`: local commit subjects between the two version tags.
-func welcomeGitTitles(seen, installed string) ([]string, bool) {
-	root, found := welcomeInstallRoot()
-	if !found {
-		return nil, false
-	}
-	if _, err := os.Stat(filepath.Join(root, ".git")); err != nil {
-		return nil, false
-	}
-	tagA, okA := core.VersionTag(seen)
-	tagB, okB := core.VersionTag(installed)
-	if !okA || !okB {
-		return nil, false
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "log", fmt.Sprintf("%s..%s", tagA, tagB), "--format=%s")
-	cmd.Dir = root
-	output, err := cmd.Output()
-	if err != nil {
-		return nil, false
-	}
-	text := strings.TrimSuffix(string(output), "\n")
-	if text == "" {
-		return []string{}, true
-	}
-	return strings.Split(text, "\n"), true
 }
 
 // searchLineOf is `ligne_etat`: the semantic-search status line, without a network call or

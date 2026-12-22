@@ -3,9 +3,8 @@
 // mandates with their mode lines, the open and failed wake-ups, the to-handle counts, the
 // undecided groups, the wake paces, the styles to validate, the uncertain sends, the rules
 // of the resuming moment, the key people and the follow rules. Strictly read-only: the
-// welcomed-version recording of the reference is not repeated here — a native `welcome`
-// writes nothing (the `new_since` block is computed by the caller from the seen version
-// read here).
+// welcomed version is only read here (the caller computes the `new_since` block from it and
+// records the installed version once the full welcome is built).
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store

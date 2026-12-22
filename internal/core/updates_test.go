@@ -92,3 +92,31 @@ func TestNewsSectionAndShortLine(t *testing.T) {
 		t.Fatalf("release link: %q", links.Release)
 	}
 }
+
+func TestWelcomedVersionToRecord(t *testing.T) {
+	cases := []struct {
+		installed, seen, want string
+		ok                    bool
+	}{
+		{"1.1.0-rc.5", "", "1.1.0-rc.5", true}, // first welcome: nothing seen yet
+		{"v1.2.0", "1.1.0", "1.2.0", true},     // upgrade
+		{"1.1.0", "1.2.0", "1.1.0", true},      // downgrade is recorded too
+		{"v1.2.0", "1.2.0", "", false},         // already recorded: no write
+		{"dev", "1.2.0", "", false},            // unparseable build: never stored
+		{"", "1.2.0", "", false},
+	}
+	for _, c := range cases {
+		got, ok := WelcomedVersionToRecord(c.installed, c.seen)
+		if got != c.want || ok != c.ok {
+			t.Errorf("WelcomedVersionToRecord(%q, %q) = %q, %v; want %q, %v", c.installed, c.seen, got, ok, c.want, c.ok)
+		}
+	}
+	// The rule end to end: record, then nothing is new.
+	next, _ := WelcomedVersionToRecord("1.2.0", "1.1.0")
+	if IsNewerVersion("1.2.0", next) {
+		t.Error("nothing should be new once the installed version is recorded")
+	}
+	if !IsNewerVersion("1.2.0", "1.1.0") {
+		t.Error("an upgrade is news before it is recorded")
+	}
+}
