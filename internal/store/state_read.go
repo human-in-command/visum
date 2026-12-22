@@ -193,7 +193,7 @@ func (d *DB) StateSnapshot(ctx context.Context, nowISO string) (out StateSnapsho
 		return StateSnapshot{}, perr
 	}
 	out.DBPath = path
-	return out, nil
+	return d.reachStateSnapshot(out), nil
 }
 
 // DatabaseListPath is the file of the main database (`PRAGMA database_list`), "" for an in-memory base.

@@ -236,7 +236,7 @@ func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHa
 		}
 		extras.WeeklyReview = review
 	}
-	return extras, nil
+	return d.reachCheckpointExtras(extras), nil
 }
 
 // checkpointBound is `borne_point`: the previous checkpoint cursor, or the fallback bound.

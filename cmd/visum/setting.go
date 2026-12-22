@@ -169,11 +169,14 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	servedBySocket, peerUID := servedIdentity(os.Getenv)
 	keyRec, gerr := enforceClientKeyGate(ctx, db, rt.conf, "setting",
 		resolvePresentedClientKey(parsed.globals.clientKey, os.Getenv), servedBySocket)
+	if gerr == nil {
+		gerr = enforceClientKeyReach(ctx, db, keyRec, public) // no setting leaf is reach-aware
+	}
 	if gerr != nil {
 		var appErr *core.AppError
 		failure := &core.AppError{Code: "usage", Reason: gerr.Error()}
 		if errors.As(gerr, &appErr) {
-			failure = appErr // client_key_required / client_key_invalid, with their exit code 7
+			failure = appErr // client_key_required / client_key_invalid / outside_reach, with their exit code 7
 		}
 		return writeFailure(internal, failure, now, rt.loc, rt.tr, wantJSON, stdout, stderr)
 	}

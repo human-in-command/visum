@@ -63,6 +63,12 @@ func runSearch(argv []string, req request, prog0 string, stdout, stderr io.Write
 	}
 	defer func() { _ = native.db.Close() }()
 	if len(parsed.positionals) == 1 && searchSubcommands[parsed.positionals[0]] {
+		if native.db.Reach() != nil {
+			// the index covers every record: not cut to a reach (#721)
+			return writeAppFailure(native, internal, core.OutsideReachError(
+				"`search "+parsed.positionals[0]+"` is not cut to a reach: run it with an unrestricted key"),
+				wantJSON, stdout, stderr)
+		}
 		switch parsed.positionals[0] {
 		case "index":
 			return searchIndexVerb(native, &parsed, internal, wantJSON, stdout, stderr)
@@ -248,6 +254,13 @@ func searchVerb(native nativeRead, v *leafValues, internal string, wantJSON bool
 	q, code, ok := resolveSearchQuery(ctx, native, v, internal, wantJSON, stdout, stderr)
 	if !ok {
 		return code
+	}
+	if native.db.Reach() != nil {
+		// a key with a reach searches only what the reach cuts (#721)
+		if q.types = core.ReachSearchTypesOf(q.types); len(q.types) == 0 {
+			return writeAppFailure(native, internal, core.OutsideReachError(
+				"a client key with a reach searches messages, events and proposals only"), wantJSON, stdout, stderr)
+		}
 	}
 	settings := searchONNXSettings(native.conf)
 	embedder, closer, startupSeconds, engineInitErr := openSearchEmbedderForQuery(ctx, native, settings)

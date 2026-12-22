@@ -181,6 +181,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `auth_required` | The connector has no valid token (absent, expired and not renewable) or no app settings. | the owner signs in again: `visum connection`; `visum connection --state` shows the token |
 | `client_key_invalid` | The presented client key matches no active key: wrong, unknown, or revoked, never told apart. | present the client key the owner issued for this agent; a revoked key has to be replaced by a new one |
 | `client_key_required` | The call requires a client key and none was presented. | pass the client key the owner issued for this agent |
+| `outside_reach` | The client key has a reach (spaces and accounts), and the command or its target lies outside it: the command is not cut to a reach yet, or the space or account named is not in the reach. | run a reach-aware command (`visum client-key list` shows the reach), or ask the owner to widen the key's reach: `visum client-key scope ID` |
 
 ### `rate_limit` — exit 8
 

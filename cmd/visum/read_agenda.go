@@ -148,6 +148,12 @@ func agendaListVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 		Account: v.text("compte"), Connector: v.text("connecteur"), Tool: v.text("outil"), //nolint:misspell // internal dest names
 	}
 	var warnings []string
+	if v.flag("lire_source") && native.db.Reach() != nil { //nolint:misspell // internal dest name
+		// the reread stores the events it finds: not cut to a reach yet (#721)
+		return writeAppFailure(native, internal, core.OutsideReachError(
+			"`agenda list --read-source` stores what it reads and is not cut to a reach yet: drop --read-source"),
+			wantJSON, stdout, stderr)
+	}
 	if v.flag("lire_source") { //nolint:misspell // internal dest name: a window beyond the collection window, read-only, on demand
 		more, code, done := agendaReadSourceWindowOf(native, v, internal, opts, wantJSON, stdout, stderr)
 		if done {

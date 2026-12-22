@@ -1,0 +1,190 @@
+// Pure tests of the cut a client key's reach installs (#721): the statements are built from the resolved ids, every
+// view reads `main` explicitly, the copy of a schema view keeps its text, and nothing changes without a reach. No
+// database is opened.
+//
+//nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
+package store
+
+import (
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/human-in-command/visum/internal/core"
+)
+
+func TestReachShadowsEveryConversationTable(t *testing.T) {
+	shadowed := map[string]bool{}
+	for _, table := range ReachShadowedTables() {
+		if shadowed[table] {
+			t.Errorf("%s is shadowed twice", table)
+		}
+		shadowed[table] = true
+	}
+	for _, table := range []string{"espace", "compte", "canal", "message", "message_statut", "piece", "piece_fichier",
+		"evenement", "reveil", "reveil_message", "proposition", "preflight", "envoi", "passe"} {
+		if !shadowed[table] {
+			t.Errorf("%s carries a conversation and must be cut", table)
+		}
+	}
+	for _, table := range []string{"personne", "note", "dossier", "historique", "client_key", "client_key_reach"} {
+		if shadowed[table] {
+			t.Errorf("%s is not partitioned by space and must stay uncut", table)
+		}
+	}
+}
+
+// fromTable finds the table after each FROM of a statement.
+var fromTable = regexp.MustCompile(`FROM\s+([\w.]+)`)
+
+func TestReachInstallStatementsReadMainAndTheResolvedIDs(t *testing.T) {
+	r := &core.Reach{
+		Spaces: map[int64]bool{2: true}, Accounts: map[int64]bool{7: true},
+		Channels: map[int64]bool{30: true, 4: true}, Events: map[int64]bool{},
+	}
+	stmts := reachInstallStatements(r)
+	joined := strings.Join(stmts, "\n")
+	for _, want := range []string{
+		"CREATE TEMP TABLE visum_reach_canal (id INTEGER PRIMARY KEY)",
+		"INSERT INTO temp.visum_reach_canal (id) VALUES (4),(30)",
+		"INSERT INTO temp.visum_reach_espace (id) VALUES (2)",
+		"INSERT INTO temp.visum_reach_compte (id) VALUES (7)",
+		"CREATE TEMP VIEW message AS SELECT t.* FROM main.message AS t WHERE +t.canal_id IN (SELECT id FROM temp.visum_reach_canal)",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("missing %q in:\n%s", want, joined)
+		}
+	}
+	if strings.Contains(joined, "INSERT INTO temp.visum_reach_evenement") {
+		t.Error("an empty set inserts nothing")
+	}
+	views := 0
+	for _, stmt := range stmts {
+		if !strings.HasPrefix(stmt, "CREATE TEMP VIEW ") {
+			continue
+		}
+		views++
+		// every table a view reads is named with its schema: main for the rows, temp for the ids
+		for _, m := range fromTable.FindAllStringSubmatch(stmt, -1) {
+			if !strings.HasPrefix(m[1], "main.") && !strings.HasPrefix(m[1], "temp.") {
+				t.Errorf("a view reads %q without its schema: %s", m[1], stmt)
+			}
+		}
+	}
+	if views != len(reachViews) {
+		t.Errorf("%d views for %d shadowed tables", views, len(reachViews))
+	}
+}
+
+func TestIDInsertsGoByFiveHundred(t *testing.T) {
+	ids := make([]int64, 1201)
+	for i := range ids {
+		ids[i] = int64(i + 1)
+	}
+	stmts := idInserts("visum_reach_canal", ids)
+	if len(stmts) != 3 || strings.Count(stmts[0], "),(") != 499 ||
+		!strings.Contains(stmts[2], "VALUES (1001),(1002)") || !strings.HasSuffix(stmts[2], ",(1201)") {
+		t.Errorf("batches: %d, last %q", len(stmts), stmts[len(stmts)-1])
+	}
+	if got := idInserts("visum_reach_canal", nil); len(got) != 0 {
+		t.Errorf("no id, no statement: %v", got)
+	}
+}
+
+func TestTempViewCopy(t *testing.T) {
+	got, ok := tempViewCopy("CREATE VIEW v_index AS\n  SELECT p.id FROM personne p")
+	if !ok || got != "CREATE TEMP VIEW v_index AS\n  SELECT p.id FROM personne p" {
+		t.Errorf("copy: %q %v", got, ok)
+	}
+	if _, ok := tempViewCopy("CREATE TABLE x (id)"); ok {
+		t.Error("only a view is copied")
+	}
+}
+
+func TestWritesNameTheTableItselfWithoutAReach(t *testing.T) {
+	open := &DB{}
+	if got := open.writeTarget("reveil"); got != "reveil" {
+		t.Errorf("without a reach a write is unchanged: %q", got)
+	}
+	if open.Reach() != nil {
+		t.Error("a depot starts unrestricted")
+	}
+	cut := &DB{reach: &core.Reach{}}
+	if got := cut.writeTarget("reveil"); got != "main.reveil" {
+		t.Errorf("under a reach a checked write names main: %q", got)
+	}
+	if _, ok := reachInsertParents["message"]; ok {
+		t.Error("a new message is never inserted under a reach")
+	}
+}
+
+func TestReachReadsChangeNothingWithoutAReach(t *testing.T) {
+	open := &DB{}
+	if got := open.messageFTS(); got != "message_fts" {
+		t.Errorf("FTS without a reach: %q", got)
+	}
+	if got := open.reachEmbeddingExclusionSQL([]string{"message"}); got != "" {
+		t.Errorf("vectors without a reach: %q", got)
+	}
+	welcome := WelcomeResult{Rules: []RuleLine{{}}, RulesToSort: 2, StylesToValidate: 3,
+		Mandates: []WelcomeMandate{{ID: 1}}, FollowRules: []FollowLine{{ID: 1}}, Paces: []PaceLine{{ID: 1}}}
+	if got := open.reachWelcome(welcome); len(got.Rules) != 1 || got.RulesToSort != 2 || len(got.Mandates) != 1 ||
+		len(got.FollowRules) != 1 || len(got.Paces) != 1 || got.StylesToValidate != 3 {
+		t.Errorf("welcome without a reach changed: %+v", got)
+	}
+	extras := &CheckpointExtras{ProposedMandates: []ProposedMandate{{ID: 1}}, Paces: []PaceLine{{ID: 1}},
+		WeeklyReview: &WeeklyReviewBlock{SignalCount: 1}}
+	if got := open.reachCheckpointExtras(extras); len(got.ProposedMandates) != 1 || len(got.Paces) != 1 ||
+		got.WeeklyReview == nil {
+		t.Errorf("checkpoint without a reach changed: %+v", got)
+	}
+	if got := open.reachStateSnapshot(StateSnapshot{ActiveMandates: []StateMandate{{}}}); len(got.ActiveMandates) != 1 {
+		t.Errorf("state without a reach changed: %+v", got)
+	}
+}
+
+func TestReachDropsTheOwnerRuleListings(t *testing.T) {
+	cut := &DB{reach: &core.Reach{}}
+	learning := core.LearningProactiveBlock{Due: true, SignalCount: 4, IntervalDays: 3, See: "see",
+		ByFamily: map[string]int{"rule": 4}, Signals: []core.LearningSignal{{Key: "rule:unconfirmed:900"}}}
+	got := cut.reachWelcome(WelcomeResult{Rules: []RuleLine{{}}, RulesToSort: 2, StylesToValidate: 3,
+		Mandates: []WelcomeMandate{{ID: 1}}, FollowRules: []FollowLine{{ID: 1}}, Paces: []PaceLine{{ID: 1}},
+		Learning: learning, KeyPeopleCount: 5})
+	if len(got.Rules)+got.RulesToSort+got.StylesToValidate+len(got.Mandates)+len(got.FollowRules)+len(got.Paces) != 0 {
+		t.Errorf("rule listings left in welcome: %+v", got)
+	}
+	if got.Learning.Due || got.Learning.SignalCount != 0 || len(got.Learning.Signals) != 0 ||
+		len(got.Learning.ByFamily) != 0 || got.Learning.IntervalDays != 3 || got.Learning.See != "see" {
+		t.Errorf("learning block: %+v", got.Learning)
+	}
+	if got.KeyPeopleCount != 5 {
+		t.Error("what is not a rule listing is kept")
+	}
+	extras := cut.reachCheckpointExtras(&CheckpointExtras{ProposedMandates: []ProposedMandate{{ID: 1}},
+		Paces: []PaceLine{{ID: 1}}, WeeklyReview: &WeeklyReviewBlock{SignalCount: 1}, Label: "noon"})
+	if len(extras.ProposedMandates)+len(extras.Paces) != 0 || extras.WeeklyReview != nil || extras.Label != "noon" {
+		t.Errorf("checkpoint: %+v", extras)
+	}
+	if cut.reachCheckpointExtras(nil) != nil {
+		t.Error("no checkpoint stays none")
+	}
+	if snap := cut.reachStateSnapshot(StateSnapshot{ActiveMandates: []StateMandate{{}}}); len(snap.ActiveMandates) != 0 {
+		t.Errorf("state mandates: %+v", snap.ActiveMandates)
+	}
+}
+
+func TestReachCutsTheReadsAroundTheMessageView(t *testing.T) {
+	cut := &DB{reach: &core.Reach{}}
+	if got := cut.messageFTS(); got != "message_fts JOIN message reach_m ON reach_m.id=message_fts.rowid" {
+		t.Errorf("FTS under a reach: %q", got)
+	}
+	got := cut.reachEmbeddingExclusionSQL([]string{"message", "personne", "proposition"})
+	want := " AND NOT ((objet_table='message' AND objet_id NOT IN (SELECT id FROM message)) OR " +
+		"(objet_table='proposition' AND objet_id NOT IN (SELECT id FROM proposition)))"
+	if got != want {
+		t.Errorf("vectors under a reach:\n got %s\nwant %s", got, want)
+	}
+	if got := cut.reachEmbeddingExclusionSQL([]string{"personne", "sujet"}); got != "" {
+		t.Errorf("no cut table asked: %q", got)
+	}
+}

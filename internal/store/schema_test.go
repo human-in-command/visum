@@ -47,7 +47,8 @@ var (
 	// tablesAddedAfter032 are tests/test_schema.py's TABLES_AJOUTEES_APRES_0_3_2.
 	tablesAddedAfter032 = []string{"secret", "depot_poste", "depot_agent", "sujet_depot", "follow_rule",
 		"personne_distincte", "rule", "rule_shown", "embedding_objet", "embedding_passage", "rule_target", "wake_pace",
-		"qualification_differee", "client_key", "piece_fichier", "parole_usage"}
+		"qualification_differee", "client_key", "piece_fichier", "parole_usage",
+		"client_key_reach"}
 )
 
 // fixedNow is the clock of the migrations under test.

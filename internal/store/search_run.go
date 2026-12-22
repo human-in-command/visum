@@ -110,7 +110,7 @@ func (d *DB) Search(ctx context.Context, opts SearchOptions) (SearchAnswer, erro
 		for _, word := range words {
 			var count int64
 			if qerr := c.QueryRowContext(ctx,
-				"SELECT COUNT(*) FROM message_fts WHERE message_fts MATCH ?",
+				"SELECT COUNT(*) FROM "+d.messageFTS()+" WHERE message_fts MATCH ?",
 				core.LexicalQuery([]string{word})).Scan(&count); qerr != nil {
 				count = 0
 			}

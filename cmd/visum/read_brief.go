@@ -62,6 +62,9 @@ func runBrief(argv []string, req request, prog0 string, stdout, stderr io.Writer
 		return code
 	}
 	defer func() { _ = native.db.Close() }()
+	if err := briefReachRefusal(native, &parsed); err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
 	ctx := context.Background()
 	if parsed.has("propos") {
 		return briefAboutVerb(native, &parsed, internal, wantJSON, stdout, stderr)
@@ -95,6 +98,17 @@ func runBrief(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	}
 	reason := native.rt.tr.T("msg.services_brief.about_what") //nolint:misspell // internal message key
 	return failUsage(native, internal, reason, wantJSON, stdout, stderr)
+}
+
+// briefReachRefusal refuses, to a key with a reach (#721), the brief forms that start from a person, a topic or
+// free words: people and topics are not partitioned by space, so such a key meets them only through a message, a
+// conversation or a meeting in its reach (#771, Q1). Nil without a reach.
+func briefReachRefusal(native nativeRead, parsed *leafValues) error {
+	if native.db.Reach() == nil || !(parsed.has("propos") || parsed.has("personne") || parsed.has("sujet")) { //nolint:misspell // internal dest names
+		return nil
+	}
+	return core.OutsideReachError("a client key with a reach briefs from a message, a conversation, a meeting or " +
+		"--today, never from --about, --person or --topic")
 }
 
 // briefDayValue is the answer of `brief --today` (`vue_jour`), sections in the reference order.

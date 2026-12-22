@@ -162,4 +162,12 @@ CREATE INDEX IF NOT EXISTS sujet_depot_depot ON sujet_depot (depot_id);
   id INTEGER PRIMARY KEY, parole_id INTEGER NOT NULL UNIQUE REFERENCES parole(id),
   commande TEXT NOT NULL, le TEXT NOT NULL
 )`
+
+	// sqlClientKeyReach is the reach of a client key, migration 49 (#721): one row per space or account the key may
+	// read, never both on one row. A key with no row is unrestricted.
+	sqlClientKeyReach = `CREATE TABLE client_key_reach (
+  id INTEGER PRIMARY KEY, client_key_id INTEGER NOT NULL REFERENCES client_key(id),
+  espace_id INTEGER REFERENCES espace(id), compte_id INTEGER REFERENCES compte(id),
+  CHECK ((espace_id IS NULL) <> (compte_id IS NULL))
+)`
 )

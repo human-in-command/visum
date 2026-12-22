@@ -41,6 +41,13 @@ func clientKeyFromRow(row map[string]any) ClientKeyRecord {
 // trimmed label); reusing the label of a revoked key is allowed. The journal line names the id,
 // the label and the prefix — never the key or its hash.
 func (d *DB) CreateClientKey(ctx context.Context, label, keyHash, prefix, actor, createdAtUTC string) (ClientKeyRecord, error) {
+	return d.CreateClientKeyWithReach(ctx, label, keyHash, prefix, actor, createdAtUTC, nil, nil)
+}
+
+// CreateClientKeyWithReach is CreateClientKey with the key's reach (#721) written in the same transaction: the spaces
+// and accounts it may read. No space and no account leave the key unrestricted, exactly as CreateClientKey.
+func (d *DB) CreateClientKeyWithReach(ctx context.Context, label, keyHash, prefix, actor, createdAtUTC string,
+	spaceIDs, accountIDs []int64) (ClientKeyRecord, error) {
 	var out ClientKeyRecord
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		taken, err := oneRow(ctx, c,
@@ -65,7 +72,10 @@ func (d *DB) CreateClientKey(ctx context.Context, label, keyHash, prefix, actor,
 			return err
 		}
 		out = ClientKeyRecord{ID: id, Label: label, Prefix: prefix, CreatedAt: createdAtUTC}
-		return nil
+		if len(spaceIDs) == 0 && len(accountIDs) == 0 {
+			return nil
+		}
+		return replaceClientKeyReachOnConn(ctx, c, d, id, out, spaceIDs, accountIDs, actor)
 	})
 	if err != nil {
 		return ClientKeyRecord{}, err

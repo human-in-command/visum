@@ -136,7 +136,7 @@ func (d *DB) CountSearchWord(ctx context.Context, word string) (int64, error) {
 	var count int64
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		if scanErr := c.QueryRowContext(ctx,
-			"SELECT COUNT(*) FROM message_fts WHERE message_fts MATCH ?",
+			"SELECT COUNT(*) FROM "+d.messageFTS()+" WHERE message_fts MATCH ?",
 			core.LexicalQuery([]string{word})).Scan(&count); scanErr != nil {
 			count = 0
 		}
@@ -161,7 +161,7 @@ func (d *DB) SearchLexical(ctx context.Context, query string, limit int) ([]core
 	out := []core.SearchKey{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		rows, qerr := c.QueryContext(ctx,
-			"SELECT message_fts.rowid FROM message_fts WHERE message_fts MATCH ? "+
+			"SELECT message_fts.rowid FROM "+d.messageFTS()+" WHERE message_fts MATCH ? "+
 				"ORDER BY bm25(message_fts) LIMIT ?",
 			core.LexicalQuery(words), limit)
 		if qerr == nil {
@@ -209,7 +209,7 @@ func (d *DB) SearchEmbeddingRows(ctx context.Context, model string, tables []str
 		args = append(args, table)
 	}
 	query := "SELECT objet_table, objet_id, %s AS rang, vecteur FROM %s WHERE modele=? AND objet_table IN (%s)" +
-		searchEmbeddingSealedExclusionSQL(tables)
+		searchEmbeddingSealedExclusionSQL(tables) + d.reachEmbeddingExclusionSQL(tables)
 	out := []core.VectorRow{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		for _, spec := range []struct{ rang, table string }{

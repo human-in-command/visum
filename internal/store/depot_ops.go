@@ -70,8 +70,12 @@ func (d *DB) insertOnConn(ctx context.Context, c *sql.Conn, table, by string, pa
 	if err != nil {
 		return 0, err
 	}
+	target, err := d.reachInsertTargetOnConn(ctx, c, table, values)
+	if err != nil {
+		return 0, err
+	}
 	if _, err := c.ExecContext(ctx, fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)",
-		table, strings.Join(names, ","), placeHolders(len(names))), args...); err != nil {
+		target, strings.Join(names, ","), placeHolders(len(names))), args...); err != nil {
 		return 0, fmt.Errorf("insert into %s: %w", table, err)
 	}
 	var id int64
@@ -139,7 +143,7 @@ func (d *DB) updateOnConn(ctx context.Context, c *sql.Conn, table string, lineID
 	}
 	args = append(args, lineID)
 	if _, err := c.ExecContext(ctx, fmt.Sprintf("UPDATE %s SET %s WHERE id=?",
-		table, strings.Join(sets, ",")), args...); err != nil {
+		d.writeTarget(table), strings.Join(sets, ",")), args...); err != nil {
 		return nil, fmt.Errorf("update %s #%d: %w", table, lineID, err)
 	}
 	for _, f := range changedFields {
@@ -380,7 +384,7 @@ func (d *DB) AddState(ctx context.Context, stateTable string, objectID int64, st
 			objectID, state, at, by, nullString(reason), nullInt64(paroleID)); err != nil {
 			return fmt.Errorf("journal the %s of %s #%d: %w", state, j.object, objectID, err)
 		}
-		if _, err := c.ExecContext(ctx, fmt.Sprintf("UPDATE %s SET %s=? WHERE id=?", j.object, j.column),
+		if _, err := c.ExecContext(ctx, fmt.Sprintf("UPDATE %s SET %s=? WHERE id=?", d.writeTarget(j.object), j.column),
 			state, objectID); err != nil {
 			return fmt.Errorf("refresh the %s of %s #%d: %w", j.column, j.object, objectID, err)
 		}
@@ -435,13 +439,16 @@ func (d *DB) AddStateOnConn(ctx context.Context, c *sql.Conn, stateTable string,
 	if !ok {
 		return fmt.Errorf("%w: %s", ErrUnknownStateTable, stateTable)
 	}
+	if err := d.requireInReachOnConn(ctx, c, j.object, objectID); err != nil {
+		return err
+	}
 	if _, err := c.ExecContext(ctx, fmt.Sprintf(
 		"INSERT INTO %s (%s, %s, le, par, raison, parole_id) VALUES (?,?,?,?,?,?)",
-		stateTable, j.key, j.column),
+		d.writeTarget(stateTable), j.key, j.column),
 		objectID, state, at, by, nullString(reason), nullInt64(paroleID)); err != nil {
 		return fmt.Errorf("journal the %s of %s #%d: %w", state, j.object, objectID, err)
 	}
-	if _, err := c.ExecContext(ctx, fmt.Sprintf("UPDATE %s SET %s=? WHERE id=?", j.object, j.column),
+	if _, err := c.ExecContext(ctx, fmt.Sprintf("UPDATE %s SET %s=? WHERE id=?", d.writeTarget(j.object), j.column),
 		state, objectID); err != nil {
 		return fmt.Errorf("refresh the %s of %s #%d: %w", j.column, j.object, objectID, err)
 	}

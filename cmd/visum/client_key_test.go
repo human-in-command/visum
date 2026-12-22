@@ -30,7 +30,7 @@ func TestClientKeyGroupDeclaresItsVerbs(t *testing.T) {
 	if g.object != "client-key" {
 		t.Errorf("object: %q", g.object)
 	}
-	if strings.Join(g.order, ", ") != "create, list, revoke" {
+	if strings.Join(g.order, ", ") != "create, list, revoke, scope" {
 		t.Errorf("verbs: %v", g.order)
 	}
 	for _, verb := range g.order {
@@ -105,9 +105,9 @@ func TestClientKeyAnswerShapes(t *testing.T) {
 		return text
 	}
 
-	create := jsonOf(clientKeyCreateData(rec, "vk_AbCd1234xxxx", loc, tr))
+	create := jsonOf(clientKeyCreateData(rec, "vk_AbCd1234xxxx", nil, loc, tr))
 	for _, want := range []string{`"id": 3`, `"label": "laptop"`, `"prefix": "AbCd1234"`,
-		`"key": "vk_AbCd1234xxxx"`, `"created_at"`, `"note"`} {
+		`"key": "vk_AbCd1234xxxx"`, `"created_at"`, `"note"`, `"unrestricted": true`} {
 		if !strings.Contains(create, want) {
 			t.Errorf("create must hold %s: %s", want, create)
 		}
@@ -116,12 +116,17 @@ func TestClientKeyAnswerShapes(t *testing.T) {
 		t.Errorf("create shape: %s", create)
 	}
 
-	list := jsonOf(clientKeyListData([]store.ClientKeyRecord{rec, revokedRec}, loc))
+	spaceID, accountID := int64(2), int64(5)
+	reaches := map[int64][]store.ClientKeyReachRow{3: {
+		{SpaceID: &spaceID, SpaceSlug: "pro"}, {AccountID: &accountID, AccountSlug: "work-mail"},
+	}}
+	list := jsonOf(clientKeyListData([]store.ClientKeyRecord{rec, revokedRec}, reaches, loc))
 	if strings.Contains(list, "vk_") || strings.Contains(list, "key_hash") || strings.Contains(list, `"key"`) {
 		t.Errorf("list must never show the key or its hash: %s", list)
 	}
 	for _, want := range []string{`"keys"`, `"label": "laptop"`, `"prefix": "AbCd1234"`,
-		`"created_at"`, `"active": true`, `"active": false`, `"revoked_at": null`} {
+		`"created_at"`, `"active": true`, `"active": false`, `"revoked_at": null`, `"unrestricted": false`,
+		`"pro"`, `"work-mail"`} {
 		if !strings.Contains(list, want) {
 			t.Errorf("list must hold %s: %s", want, list)
 		}
