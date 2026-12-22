@@ -8,7 +8,6 @@ package core
 
 import (
 	"fmt"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -217,34 +216,65 @@ func ParseICACLS(text, path, user string) []string {
 	return problems
 }
 
-// cleanPath removes trailing separators and expands a leading `~` with the given home directory.
-// It never touches the filesystem: the home is a parameter.
-func cleanPath(p, home string) string {
-	p = filepath.Clean(p)
-	if len(p) > 0 && p[0] == '~' {
-		p = home + p[1:]
+// cleanPath cleans a path for comparison: a leading `~` or `~/` is expanded with the given home
+// directory, trailing separators are removed, and under Windows `/` is treated as a separator
+// (the comparison normalizes both to `\\`).
+func cleanPath(system System, p, home string) string {
+	if p == "~" {
+		return home
+	}
+	if strings.HasPrefix(p, "~/") || strings.HasPrefix(p, "~\\") {
+		rest := p[1:]
+		if len(rest) > 0 && (rest[0] == '/' || rest[0] == '\\') {
+			rest = rest[1:]
+		}
+		p = home + "/" + rest
+	}
+	if system == SystemWindows {
+		for len(p) > 0 && (p[len(p)-1] == '/' || p[len(p)-1] == '\\') {
+			p = p[:len(p)-1]
+		}
+		return strings.ReplaceAll(p, "/", "\\")
+	}
+	for len(p) > 0 && p[len(p)-1] == '/' {
+		p = p[:len(p)-1]
 	}
 	return p
 }
 
-// DatabaseDefaultDB is the default database path of a system (`assistant.db` under the state
-// directory): what resolveDBPath yields without `--db`, `ASSISTANT_DB` or `[base] chemin`.
-func DatabaseDefaultDB(system System, env map[string]string, home string) string {
-	return DatabasePath(system, env, home)
+// samePath compares two paths for equality: cleaned first, and under Windows the
+// comparison is case-insensitive.
+func samePath(system System, a, b string) bool {
+	x, y := cleanPath(system, a, ""), cleanPath(system, b, "")
+	if system == SystemWindows {
+		return strings.EqualFold(x, y)
+	}
+	return x == y
+}
+
+// dirOf is the folder of a path: the part before the last separator (any kind).
+func dirOf(system System, p string) string {
+	last := strings.LastIndexAny(p, `/\\`)
+	if last < 0 {
+		return "."
+	}
+	return p[:last]
 }
 
 // ResolveJournalPath resolves the journal location for one call:
 //  1. If the environment variable ASSISTANT_ECRITURES_LOG is set (in env), that value wins.
-//  2. Otherwise, if the resolved database path equals the system's default database path,
-//     keep the historical default journal (`WritesLogPath`).
-//  3. Otherwise, place the journal next to the database: <dir_of_resolved_db>/ecritures.log.
+//  2. Otherwise, if the resolved database path is the system's default database path
+//     (DatabasePath of the system), keep the historical default journal (WritesLogPath).
+//  3. Otherwise, place the journal in the folder of that database:
+//     <dir_of_resolved_db>/ecritures.log.
 func ResolveJournalPath(system System, env map[string]string, home string, dbPath string) string {
 	if v := env["ASSISTANT_ECRITURES_LOG"]; v != "" {
 		return v
 	}
-	defaultDb := DatabaseDefaultDB(system, env, home)
-	if cleanPath(dbPath, home) == cleanPath(defaultDb, home) {
+	defaultDb := DatabasePath(system, env, home)
+	if samePath(system, dbPath, defaultDb) {
 		return WritesLogPath(system, env, home)
 	}
-	return filepath.Join(cleanPath(dbPath, home), "ecritures.log")
+	cleaned := cleanPath(system, dbPath, home)
+	return joinPath(system, dirOf(system, cleaned), "ecritures.log")
 }

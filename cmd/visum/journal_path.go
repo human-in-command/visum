@@ -5,6 +5,7 @@
 package main
 
 import (
+	"path/filepath"
 	"runtime"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -13,7 +14,11 @@ import (
 
 // journalPathFor is the journal of the M365 writes of one native call (`_chemin_journal`):
 // `ASSISTANT_ECRITURES_LOG` when set, else the historical default journal when the database of the
-// call is the default one, else `ecritures.log` beside that database.
+// call is the default one, else `ecritures.log` in the folder of that database.
 func journalPathFor(native nativeRead) string {
-	return core.ResolveJournalPath(core.GoSystem(runtime.GOOS), environMap(), platform.HomeDir(), native.db.Path())
+	dbPath := native.db.Path()
+	if abs, err := filepath.Abs(dbPath); err == nil {
+		dbPath = abs
+	}
+	return core.ResolveJournalPath(core.GoSystem(runtime.GOOS), environMap(), platform.HomeDir(), dbPath)
 }

@@ -12,13 +12,13 @@
 | Configuration (`assistant.ini`, no secrets) | `~/.config/assistant/` | `%APPDATA%\assistant\` |
 | Old Microsoft 365 files (`app.env`, `token.json`): moved into the database at the first command, renamed `*.migre` | `~/.config/m365/` | `%APPDATA%\m365\` |
 | Database `assistant.db` (connector tokens and settings included), locks `*.lock`, `sauvegardes/`, `pieces/` | `~/.local/state/assistant/` | `%LOCALAPPDATA%\assistant\` |
-| Write audit log `ecritures.log` | beside the database, or `~/.local/state/m365/` when the database is the default one | beside the database, or `%LOCALAPPDATA%\m365\` when the database is the default one |
+| Write audit log `ecritures.log` | beside the database (in its folder), or `~/.local/state/m365/` when the database is the default one | beside the database (in its folder), or `%LOCALAPPDATA%\m365\` when the database is the default one |
 | Scheduler logs | systemd journal (Linux), `~/.local/state/assistant/journaux/` (macOS) | none (see Limitations) |
 | Semantic search (ONNX Runtime, models) | `~/.local/share/assistant/` | `.local\share\assistant\` under the user profile |
 
 Environment variables always take precedence: `ASSISTANT_CONF` (config file), `ASSISTANT_DB` (database), `ASSISTANT_ECRITURES_LOG`, `ASSISTANT_PIECES`. Next comes `[base] chemin` in `assistant.ini`, then the table default.
 
-The write journal (`ecritures.log`) follows the database in use: `ASSISTANT_ECRITURES_LOG` when set; otherwise it stays at its historical default path when the database is the default one, and otherwise sits beside that database (`<db>/ecritures.log`).
+The write journal (`ecritures.log`) follows the database in use: `ASSISTANT_ECRITURES_LOG` when set; otherwise it stays at its historical default path when the database is the default one, and otherwise sits beside the database (in its folder).
 
 On Windows, in `assistant.ini`, a literal `%` must be doubled (`%%`), and environment variables (`%LOCALAPPDATA%`) are **not** expanded. Write an absolute path, or leave the option unset to use the default.
 

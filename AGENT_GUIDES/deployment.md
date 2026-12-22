@@ -41,12 +41,12 @@ Everything stateful lives outside the repository, under user-profile directories
 |---|---|---|---|
 | Config (`assistant.ini`, no secrets) | `~/.config/assistant/` | `%APPDATA%\assistant\` | `ASSISTANT_CONF` |
 | SQLite DB (`assistant.db`, includes `secret` table), locks, `sauvegardes/`, `pieces/` | `~/.local/state/assistant/` | `%LOCALAPPDATA%\assistant\` | `ASSISTANT_DB`, `ASSISTANT_PIECES` |
-| Write audit log (`ecritures.log`) | beside the database, or `~/.local/state/m365/` when the database is the default one | beside the database, or `%LOCALAPPDATA%\m365\` when the database is the default one | `ASSISTANT_ECRITURES_LOG` |
+| Write audit log (`ecritures.log`) | beside the database (in its folder), or `~/.local/state/m365/` when the database is the default one | beside the database (in its folder), or `%LOCALAPPDATA%\m365\` when the database is the default one | `ASSISTANT_ECRITURES_LOG` |
 | Optional semantic search (ONNX Runtime, model) | `~/.local/share/assistant/` | `.local\share\assistant\` under the user profile | — |
 
 Environment variables always take precedence over `[base] chemin` in `assistant.ini` and over platform defaults.
 
-The write journal (`ecritures.log`) follows the database in use: `ASSISTANT_ECRITURES_LOG` when set; otherwise, when the database actually used is the default one of the system, the historical default journal (Linux/macOS: `~/.local/state/m365/ecritures.log`; Windows: `%LOCALAPPDATA%\m365\ecritures.log`) is kept; otherwise the journal sits beside that database (`<db>/ecritures.log`).
+The write journal (`ecritures.log`) follows the database in use: `ASSISTANT_ECRITURES_LOG` when set; otherwise, when the database actually used is the default one of the system, the historical default journal (Linux/macOS: `~/.local/state/m365/ecritures.log`; Windows: `%LOCALAPPDATA%\m365\ecritures.log`) is kept; otherwise the journal sits beside the database (in its folder).
 
 ## Background Schedulers
 
