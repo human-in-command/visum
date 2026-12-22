@@ -228,6 +228,18 @@
    "code": "updates_for_attendees",
    "severity": "attention",
    "meaning": "Modifying the event sends updates to the attendees."
+  },
+  {
+   "internal": "activite_externe",
+   "code": "cross_channel_activity",
+   "severity": "attention",
+   "meaning": "Recent activity with the same people in other channels was found: the preview lists it before the write."
+  },
+  {
+   "internal": "collecte_obsolete",
+   "code": "stale_collection",
+   "severity": "attention",
+   "meaning": "The local collection may be stale: run collect before sending (a warning, it does not block)."
   }
  ]
 }

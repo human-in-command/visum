@@ -18,6 +18,10 @@ import (
 // The internal names of the alerts, as stored and as the emitters list them. The public name is in the catalogue. The
 // two exported ones are emitted by cmd/visum (the images of a message, the owner's reaction).
 const (
+	// AlertCodeCrossChannelActivity and AlertCodeStaleCollection are emitted by cmd/visum (the activity of the same
+	// people in other channels, a stale local collection), exported for it.
+	AlertCodeCrossChannelActivity      = "activite_externe"
+	AlertCodeStaleCollection           = "collecte_obsolete"
 	alertCodeMailHorsTitulaire         = "mail_hors_titulaire"
 	alertCodeModeJamais                = "mode_jamais"
 	alertCodeModeInconnu               = "mode_inconnu"
@@ -60,6 +64,8 @@ const (
 
 // emittedAlertCodes lists every alert code core and cmd/visum emit: the test checks each one is in the catalogue.
 var emittedAlertCodes = []string{
+	AlertCodeCrossChannelActivity,
+	AlertCodeStaleCollection,
 	alertCodeMailHorsTitulaire,
 	alertCodeModeJamais,
 	alertCodeModeInconnu,

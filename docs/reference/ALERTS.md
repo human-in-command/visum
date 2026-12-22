@@ -44,3 +44,5 @@
 | `block_linked_to_invitation` | info | This block is linked to an invitation: check the invitation is accepted before removing the block. |
 | `cancels_for_attendees` | attention | Deleting the event cancels it for the attendees. |
 | `updates_for_attendees` | attention | Modifying the event sends updates to the attendees. |
+| `cross_channel_activity` | attention | Recent activity with the same people in other channels was found: the preview lists it before the write. |
+| `stale_collection` | attention | The local collection may be stale: run collect before sending (a warning, it does not block). |

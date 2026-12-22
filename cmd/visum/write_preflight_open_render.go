@@ -225,7 +225,7 @@ func (r *preflightOpenRun) assembleAlerts(topic *store.PreflightTopicRow, topicT
 	}
 	if bundle.ActivityPreview != nil {
 		alerts = append(alerts, core.PreflightAlert{
-			Code:     "activite_externe", //nolint:misspell // code shared with Python
+			Code:     core.AlertCodeCrossChannelActivity,
 			Severity: core.AlertAttention,
 			Text:     core.ActivityAlertText(bundle.ActivityPreview, tr),
 		})
@@ -233,7 +233,7 @@ func (r *preflightOpenRun) assembleAlerts(topic *store.PreflightTopicRow, topicT
 	if bundle.FreshnessReport != nil {
 		r.warnings = append(r.warnings, bundle.FreshnessReport.Warning)
 		alerts = append(alerts, core.PreflightAlert{
-			Code:     "collecte_obsolete", //nolint:misspell // code shared with Python
+			Code:     core.AlertCodeStaleCollection,
 			Severity: core.AlertAttention,
 			Text:     bundle.FreshnessReport.Warning,
 		})
