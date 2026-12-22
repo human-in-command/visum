@@ -20,8 +20,8 @@ import (
 const (
 	// AlertCodeCrossChannelActivity and AlertCodeStaleCollection are emitted by cmd/visum (the activity of the same
 	// people in other channels, a stale local collection), exported for it.
-	AlertCodeCrossChannelActivity      = "activite_externe"
-	AlertCodeStaleCollection           = "collecte_obsolete"
+	AlertCodeCrossChannelActivity      = "activite_externe"  //nolint:misspell // internal name, as stored
+	AlertCodeStaleCollection           = "collecte_obsolete" //nolint:misspell // internal name, as stored
 	alertCodeMailHorsTitulaire         = "mail_hors_titulaire"
 	alertCodeModeJamais                = "mode_jamais"
 	alertCodeModeInconnu               = "mode_inconnu"
@@ -45,8 +45,8 @@ const (
 	AlertCodeImagesMessage             = "images_message"
 	alertCodeEngagement                = "engagement"
 	alertCodePersonnesImportantes      = "personnes_importantes"
-	alertCodeConflitEngage             = "conflit_engage"
-	alertCodeConflitLeve               = "conflit_leve"
+	alertCodeConflitEngage             = "conflit_engage" //nolint:misspell // internal name, as stored
+	alertCodeConflitLeve               = "conflit_leve"   //nolint:misspell // internal name, as stored
 	alertCodeEvenementAnnule           = "evenement_annule"
 	alertCodeTitulaireOrganisateur     = "titulaire_organisateur"
 	alertCodeEvenementBloc             = "evenement_bloc"
