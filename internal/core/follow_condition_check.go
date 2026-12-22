@@ -145,21 +145,21 @@ func followNeverMatches(c FollowCondition, ctx FollowRuleContext) (FollowFact, b
 // followWorldAllows says whether a message of this place can carry one of the values of the fact.
 func followWorldAllows(w followWorld, fact FollowFact, values []FollowValue, ctx FollowRuleContext) bool {
 	has := func(text string) bool { return slices.Contains(values, FollowText(text)) }
-	switch {
-	case fact == FactEventChange:
+	switch fact {
+	case FactEventChange:
 		return w.channelType == ChannelAgenda
-	case fact == FactTeam:
+	case FactTeam:
 		return w.channelType == ChannelTypeTeam
-	case fact == FactOwnerRole || fact == FactSourceClass:
+	case FactOwnerRole, FactSourceClass:
 		return w.channelType == ChannelMail
-	case fact == FactOwnerParticipates || fact == FactMentionsOwner:
+	case FactOwnerParticipates, FactMentionsOwner:
 		return containsString(GroupChannelTypes, w.channelType)
-	case fact == FactChannelType:
+	case FactChannelType:
 		return has(w.channelType)
-	case fact == FactChannelKind:
+	case FactChannelKind:
 		kind, ok := ChannelKind(w.channelType, w.social)
 		return ok && has(kind)
-	case fact == FactConversation:
+	case FactConversation:
 		return slices.ContainsFunc(values, func(v FollowValue) bool {
 			info, known := ctx.Conversations[v.ID]
 			return !known || (info.ChannelType == w.channelType && (w.channelType == ChannelAgenda || info.SocialNetwork == w.social))
