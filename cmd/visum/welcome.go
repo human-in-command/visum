@@ -88,7 +88,7 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	warnings := []string{}
+	warnings := append([]string{}, native.rt.confWarnings...)
 	complement, complementWarning := welcomeComplement(native, tr)
 	if complementWarning != "" {
 		warnings = append(warnings, complementWarning)
@@ -464,7 +464,7 @@ func learningMetricsValue(metrics core.LearningSignalMetrics) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// welcomeRoleLines is `role`: the eleven fixed lines in the owner's name, the documents
+// welcomeRoleLines is `role`: the twelve fixed lines in the owner's name, the documents
 // cited by absolute path when the installation holds them, by frozen URL otherwise.
 func welcomeRoleLines(owner string, native nativeRead, tr *core.Translator) []string {
 	root, _ := welcomeInstallRoot()
@@ -481,8 +481,8 @@ func welcomeRoleLines(owner string, native nativeRead, tr *core.Translator) []st
 		}
 		params = append(params, core.StringParam(doc.key, ref))
 	}
-	lines := make([]string, 0, 11)
-	for i := 1; i <= 11; i++ {
+	lines := make([]string, 0, 12)
+	for i := 1; i <= 12; i++ {
 		lines = append(lines, tr.T(fmt.Sprintf("accueil.role.%d", i), params...))
 	}
 	return lines

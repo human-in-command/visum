@@ -11,7 +11,7 @@
  ],
  "codes": [
   {"internal": "reference_ambigue", "code": "ambiguous_reference", "family": "usage", "message": "The reference matches several objects.", "fix": "pass the numeric id listed in `reason`"},
-  {"internal": "config_invalide", "code": "config_invalid", "family": "usage", "message": "A setting of the configuration file is missing or invalid.", "fix": "fix the setting named in `reason` in `assistant.ini` (or the file `ASSISTANT_CONF` names), then retry"},
+  {"internal": "config_invalide", "code": "config_invalid", "family": "usage", "message": "A setting of the configuration file is missing or invalid.", "fix": "fix the setting named in `reason` in `assistant.ini` (or the file `ASSISTANT_CONF` names), then retry; for the control bridge, `visum help bridge` shows the whole block"},
   {"internal": "socket_path_option", "code": "socket_path_option", "family": "usage", "message": "A call through the Visum socket cannot use an option that names a file of this machine.", "fix": "run the call without that option: the server never opens a file the caller names"},
   {"internal": "usage", "code": "usage", "family": "usage", "message": "Invalid arguments or command.", "fix": "`visum --help`, `visum <object> <verb> --help`"},
   {"internal": "agenda_decision_contraire", "code": "agenda_decision_contraire", "family": "guardrail", "message": "The answer contradicts a recorded meeting decision.", "fix": "`visum agenda decisions`"},
@@ -106,7 +106,7 @@
   {"internal": "unsupported_capability", "code": "unsupported_capability", "family": "guardrail", "message": "This connector does not support this ability.", "fix": "use another account or connector that supports this ability"},
   {"internal": "canal_non_gere", "code": "unsupported_channel", "family": "guardrail", "message": "The connector or channel type does not support this action.", "fix": ""},
   {"internal": "auteur_faux", "code": "wrong_author", "family": "guardrail", "message": "The cited message is not from the owner.", "fix": "ask the owner for an approval, then pass `--approval \"thread N msg M\"` with a control bridge or `--approval \"notes <id>\"`"},
-  {"internal": "pont_echec", "code": "bridge_failed", "family": "external", "message": "The control bridge command failed or is not configured.", "fix": "check `[bridge] cmd` in `assistant.ini`, then retry"},
+  {"internal": "pont_echec", "code": "bridge_failed", "family": "external", "message": "The control bridge command failed or is not configured.", "fix": "check `[bridge] cmd` in `assistant.ini`, then retry; `visum help bridge` shows the configuration and the JSON contract"},
   {"internal": "externe", "code": "external", "family": "external", "message": "An external system failed.", "fix": "read `reason`; retry later if transient"},
   {"internal": "socket_unavailable", "code": "socket_unavailable", "family": "external", "message": "The Visum server on the local socket could not be reached, or refused the call.", "fix": "check that `visum serve` runs and that your user may open the socket named in `reason` (`--socket` or `VISUM_SOCKET`)"},
   {"internal": "ecriture_incertaine", "code": "write_uncertain", "family": "external", "message": "A write may have reached the external system without proof (timeout, 5xx): its state is UNCERTAIN.", "fix": "never replay it blindly: check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve`"},

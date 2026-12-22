@@ -40,7 +40,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | Code | Meaning | Fix |
 |---|---|---|
 | `ambiguous_reference` | The reference matches several objects. | pass the numeric id listed in `reason` |
-| `config_invalid` | A setting of the configuration file is missing or invalid. | fix the setting named in `reason` in `assistant.ini` (or the file `ASSISTANT_CONF` names), then retry |
+| `config_invalid` | A setting of the configuration file is missing or invalid. | fix the setting named in `reason` in `assistant.ini` (or the file `ASSISTANT_CONF` names), then retry; for the control bridge, `visum help bridge` shows the whole block |
 | `socket_path_option` | A call through the Visum socket cannot use an option that names a file of this machine. | run the call without that option: the server never opens a file the caller names |
 | `usage` | Invalid arguments or command. | `visum --help`, `visum <object> <verb> --help` |
 
@@ -143,7 +143,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 
 | Code | Meaning | Fix |
 |---|---|---|
-| `bridge_failed` | The control bridge command failed or is not configured. | check `[bridge] cmd` in `assistant.ini`, then retry |
+| `bridge_failed` | The control bridge command failed or is not configured. | check `[bridge] cmd` in `assistant.ini`, then retry; `visum help bridge` shows the configuration and the JSON contract |
 | `external` | An external system failed. | read `reason`; retry later if transient |
 | `socket_unavailable` | The Visum server on the local socket could not be reached, or refused the call. | check that `visum serve` runs and that your user may open the socket named in `reason` (`--socket` or `VISUM_SOCKET`) |
 | `write_uncertain` | A write may have reached the external system without proof (timeout, 5xx): its state is UNCERTAIN. | never replay it blindly: check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |

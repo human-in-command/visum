@@ -63,6 +63,43 @@ chats_notes = 48:notes
 - `delai_s` : durée maximum de la commande ; sa sortie est notée en base (`reveil.notify_detail`).
 - Cartes de proposition et comptes rendus partent comme en mode `notes` : `chats_notes` est exigé.
 
+## Mode `bridge` (pont de contrôle : adaptateur JSON entrée/sortie standard)
+
+La même page est dans le binaire : `visum help bridge` affiche le bloc et le contrat ci-dessous, sans réseau ni sources.
+
+```ini
+[notification]
+mode = bridge
+
+[bridge]
+cmd = /chemin/vers/mon-pont
+channel = 11
+owner_channel = 10
+owner_author = titulaire@example.com
+timeout_s = 60
+
+[approval]
+verify = bridge
+```
+
+- `cmd` : l'exécutable et ses arguments, lancés directement (guillemets et antislashs lus à la façon POSIX, `~` initial développé, **aucun shell**). Obligatoire dès que `[notification] mode` ou `[approval] verify` vaut `bridge`.
+- `owner_channel` : le fil du titulaire, un nombre entier : les comptes rendus d'envoi automatique y sont postés, et une parole citée dans un autre fil est acceptée avec un avertissement (seul son auteur est vérifié). Obligatoire avec le pont.
+- `owner_author` : qui est le titulaire, tel que le pont l'écrit dans `author` (casse et accents ignorés) ; une parole de quelqu'un d'autre est refusée (`wrong_author`). Obligatoire avec `[approval] verify = bridge`.
+- `timeout_s` : secondes d'attente du pont (`60` par défaut, au moins `1`).
+- `channel` : accepté, mais lu par aucune commande de cette version (le fil où l'on poste est `owner_channel`).
+- Quand un appel a besoin du pont et que des clés manquent, une seule erreur `config_invalid` les liste toutes.
+- Une section ou une clé que Visum ne lit pas est ignorée mais signalée par un avertissement (stderr ; dans `warnings` de l'enveloppe JSON de `welcome` et `state`), avec la clé probablement voulue. La commande de réveil du mode `command` est `[notification] commande_reveil` (`command` et `wake_command` ne sont pas lus).
+
+Le pont est lancé une fois par action, avec **un objet JSON sur l'entrée standard** et **un objet JSON sur la sortie standard** (`internal/connectors/bridge/`) ; la réponse n'est un succès qu'avec `"ok": true`, et les champs non nommés ci-dessous sont ignorés :
+
+  1. `{"action": "wake", "text": "..."}` → `{"ok": true}`. `text` est une ligne de 1 à 200 caractères (sinon refusée avant tout appel) ; une chaîne `detail` facultative dans la réponse est consignée avec le réveil.
+  2. `{"action": "post", "channel": "...", "text": "...", "summary": "...", "reply_to": ...}` → `{"ok": true, "message_id": ...}`. `channel` est `owner_channel` en texte ; `summary` (200 caractères au plus) et `reply_to` ne sont envoyés que s'ils sont posés (aucune commande ne pose `reply_to` aujourd'hui) ; `message_id` peut être n'importe quelle valeur JSON, gardée comme référence du message.
+  3. `{"action": "ask", "channel": "...", "text": "...", "options": [...], "recommended": 1, "summary": "...", "to": "..."}` → `{"ok": true, "message_id": ...}`. Le client la gère ; aucune commande de cette version ne l'envoie encore.
+  4. `{"action": "read", "channel": "...", "message_id": ...}` → `{"ok": true, "message": {"channel": "...", "author": "...", "text": "...", "created_at": "..."}}`, ou `"message": null` s'il n'existe pas. Lus : `author` (une chaîne, ou un objet avec `handle`), `text` (ou `content`, ou `body`), `created_at` ; `channel` (ou `thread_id`), s'il est présent, doit être le fil demandé.
+- Un échec est un code de sortie non nul (la raison est ce que le pont a écrit sur stderr, sinon sur stdout), ou `{"ok": false, "error": "..."}` ; aussi : aucune sortie, une sortie qui n'est pas un objet JSON, un exécutable introuvable, ou aucune réponse dans `timeout_s`. Il est rapporté sous le code `bridge_failed` (sortie `4`) là où une commande a besoin du pont. Un échec de `read` dont le texte contient `denied` ou `refus` est rapporté comme une parole invérifiable.
+- Avec `[approval] verify = bridge`, une parole peut citer `--approval "fil N msg M"`, `--approval "thread N msg M"` ou `--approval "channel N msg M"`, vérifiée par l'action `read` contre `[bridge] owner_author`. Par défaut (`verify = none`) la parole est déclarée et rien n'est lu.
+- Une base d'essai (`visum demo`) n'utilise jamais ces réglages.
+
 ## Agent dans l'éditeur, sans réveil
 
 - Aucun réveil automatique de l'agent : la collecte tourne quand même, tout attend en base.

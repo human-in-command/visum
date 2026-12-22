@@ -17,9 +17,10 @@ import (
 )
 
 // bridgeSetting is a required `[bridge]` setting of the owner.
-func bridgeSetting(native nativeRead, key string) (string, error) {
-	return core.RequiredSetting(native.conf.Opt("bridge", key), "bridge", key, platform.ConfigPath(),
-		native.rt.tr)
+// When it is empty the one error names every `[bridge]` key the configuration lacks, not this one alone; alsoNeeded
+// names the keys the same call will read next.
+func bridgeSetting(native nativeRead, key string, alsoNeeded ...string) (string, error) {
+	return core.RequiredBridgeSetting(native.conf, key, platform.ConfigPath(), native.rt.tr, alsoNeeded...)
 }
 
 // readBridgeApproval asks the bridge for the cited message: nothing when it holds none, a refusal when it denies
@@ -44,7 +45,7 @@ func readBridgeApproval(native nativeRead, thread, message int64) func(context.C
 // bridgeApproval verifies the approval of one bridge message: the stored row, or the failure to answer (a refusal
 // included, after the bridge answer was recorded).
 func bridgeApproval(native nativeRead, thread, message int64) (store.ApprovalRecord, error) {
-	owner, err := bridgeSetting(native, "owner_channel")
+	owner, err := bridgeSetting(native, "owner_channel", "owner_author")
 	if err != nil {
 		return store.ApprovalRecord{}, err
 	}

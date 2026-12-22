@@ -2875,6 +2875,21 @@
     }
    ]
   },
+  "help": {
+   "description": {
+    "key": "cmd.help"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.help_topic"
+     },
+     "name": "topic"
+    }
+   ]
+  },
   "learning": {
    "description": {
     "key": "grp.apprentissage"

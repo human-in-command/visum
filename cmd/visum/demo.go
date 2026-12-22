@@ -117,6 +117,7 @@ func createDemo(rt runtimeConfig, folder string, force bool) (core.Value, core.F
 		core.Field{Key: "proposal", Value: core.IntValue(proposalID)},
 		core.Field{Key: "db", Value: core.StringValue(target)},
 		core.Field{Key: "usage", Value: core.StringValue(usage)},
+		core.Field{Key: "bridge_note", Value: core.StringValue(rt.tr.T("msg.demo.bridge_note"))},
 		core.Field{Key: "try", Value: core.ListValue(tryItems)},
 	))
 	return data, nil

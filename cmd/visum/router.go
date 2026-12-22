@@ -136,6 +136,8 @@ type runtimeConfig struct {
 	loc  *time.Location
 	lang string
 	prog string
+	// confWarnings are the sections and keys of the file that nothing reads, worded in the language of the call.
+	confWarnings []string
 }
 
 // loadRuntime loads that configuration. On failure it has written the answer and answers ok=false with
@@ -177,7 +179,9 @@ func loadRuntime(prog0 string, commandInternal string, argv []string, wantJSON b
 			time.Now(), time.Local, tr, wantJSON, stdout, stderr)
 		return runtimeConfig{}, code, false
 	}
-	return runtimeConfig{conf: conf, tr: tr, loc: loc, lang: lang, prog: tr.Prog}, 0, true
+	warnings := confWarningsOf(conf, tr)
+	sayConfWarnings(commandInternal, warnings, stderr)
+	return runtimeConfig{conf: conf, tr: tr, loc: loc, lang: lang, prog: tr.Prog, confWarnings: warnings}, 0, true
 }
 
 // writeFailure writes one failed native call: the envelope with --json, the error lines without.
