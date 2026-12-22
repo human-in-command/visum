@@ -2016,6 +2016,14 @@
       "key": "arg.connecteur"
      },
      "metavar": "CONNECTOR"
+    },
+    {
+     "flags": [
+      "--quiet"
+     ],
+     "help": {
+      "key": "arg.collecter.silencieux"
+     }
     }
    ],
    "positionals": []

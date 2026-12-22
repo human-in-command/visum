@@ -3,7 +3,7 @@ Description=Visum: collection pass (mail, calendar, search indexing); wakes the 
 
 [Service]
 Type=oneshot
-ExecStart=%h/.local/bin/visum collect
+ExecStart=%h/.local/bin/visum collect --quiet
 # Teams (chats, notes chat, hot chats) has its own pass, assistant-teams.timer, every minute. This pass only reads
 # mail and calendar then indexes: a few seconds. A lock in the code prevents two mail passes from overlapping.
 TimeoutStartSec=8min

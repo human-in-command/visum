@@ -18,7 +18,7 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// collectDecl declares `collect [--teams] [--shadow] [--dry-run] [--force] [--no-conversation]` and its account filters.
+// collectDecl declares `collect [--teams] [--shadow] [--dry-run] [--force] [--no-conversation] [--quiet]` and its account filters.
 func collectDecl() verbDecl {
 	return verbDecl{
 		internal: "collecter", //nolint:misspell // internal command name, translated at the boundary
@@ -33,6 +33,7 @@ func collectDecl() verbDecl {
 			{flag: "--account", dest: "compte", kind: optText},                                                   //nolint:misspell // internal dest name
 			{flag: "--tool", dest: "outil", kind: optText},                                                       //nolint:misspell // internal dest name
 			{flag: "--connector", dest: "connecteur", kind: optText},                                             //nolint:misspell // internal dest name
+			{flag: "--quiet", dest: "silencieux", kind: optFlag},                                                 //nolint:misspell // internal dest name
 		}},
 		native: collectVerb,
 	}
@@ -61,12 +62,14 @@ type collectCall struct {
 	synced   store.SpaceSyncResult
 	warnings []string
 	capture  *collectCapture
+	quiet    bool
 }
 
 // collectVerb answers `collect` (`cmd_collecter`).
 func collectVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	call := &collectCall{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr,
-		teams: v.flag("teams"), force: v.flag("force"), dryRun: v.flag("a_sec")} //nolint:misspell // internal dest name
+		teams: v.flag("teams"), force: v.flag("force"), dryRun: v.flag("a_sec"), //nolint:misspell // internal dest name
+		quiet: v.flag("silencieux")} //nolint:misspell // internal dest name
 	return call.runPass(context.Background())
 }
 

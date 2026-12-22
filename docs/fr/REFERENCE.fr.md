@@ -20,8 +20,10 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
 ## Le principe
 
 1. **Deux timers** : `assistant-teams.timer` (**chaque minute**, 24h/24) lance
-   `visum collect --teams` (chats Teams + chat de notes + chats chauds), `assistant-collecte.timer` (toutes les 5 min)
-   lance `visum collect` (mails + agenda + indexation). Chaque passe a son verrou, son recul sur 429 et ses sections de
+   `visum collect --teams --quiet` (chats Teams + chat de notes + chats chauds), `assistant-collecte.timer` (toutes les 5 min)
+   lance `visum collect --quiet` (mails + agenda + indexation). Les unités passent `--quiet` : une ligne de résumé par passe
+   (comptes, messages insérés, réveils, erreurs) au lieu du rapport complet, qui reste en base (`collection state`) ;
+   sans `--quiet`, le rapport complet revient sur la sortie. Chaque passe a son verrou, son recul sur 429 et ses sections de
    curseurs (voir « Teams chaque minute »). `visum collect` lit tous les comptes actifs : aucun compte n'a besoin de son
    propre minuteur ; la passe Teams saute les comptes sans chat (Gmail, IMAP). Les passes de plus de 7 jours sont retirées,
    sauf celles d'où vient un message et les dernières de chaque lecteur. Dans le créneau (jours ouvrés 8h-20h, heure locale, ou les heures de l'espace du compte) le code lit Microsoft 365, range
@@ -145,7 +147,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 | Recherche sémantique | `search "<texte>" [--types message,person,topic,case,rule,note,event,log,proposal] [--limit 10] [--since JJ/MM] [--person P]` (lecture pure, **indicatif**), `search index [--budget-seconds N] [--all] [--dry-run]`, `search state`, `search install [--dry-run] [--force]`. Section « Recherche sémantique » ci-dessous ; tables `embedding`, `embedding_etat` ; règles pures `internal/core/search_*.go`, moteur `internal/onnx/`, commande `cmd/visum/read_search.go` |
 | Apprentissage proactif | `learning signals [--limit N] [--window J] [--family F] [--all]` (lecture pure ; 7 familles scorées par activité récente sur 30 j : `trust`, `card`, `style`, `topic`, `case`, `mandate`, `rule`, plafond 5, la meilleure de chaque sorte d'abord), `learning mark-done [--cooldown-days N] [--no-cooldown]` (clôt la passe : remet le délai d'entretien à zéro et pose un cooldown de 14 j sur les signaux non résolus du lot), `learning postpone CLE [--days N] [--reason …]`, `learning ignore CLE [--reason …]`, `learning reset CLE`. **Découplé du pont de contrôle** : quand le délai d'entretien (`[apprentissage] intervalle_jours = 3`) est échu et qu'il existe ≥ 1 signal actif hors cooldown, `preflight open` et `welcome` rendent le bloc `learning` (`from: true`, top 5 signaux, consigne). Table `signal_apprentissage` ; règles pures `internal/core/learning_*.go`, commande `cmd/visum/write_learning.go` |
 | Paroles | `approval verify FIL MSG` (vérifiée via le pont de contrôle : le message existe et son auteur est le titulaire) |
-| Exploitation | `collect`, `collection state` (inclut `accounts` avec `covered_since`, date du plus ancien message stocké par compte), `collection backfill-accounts [--dry-run] [--apply]` (lecture par défaut), `backup` |
+| Exploitation | `collect [--teams] [--quiet]`, `collection state` (inclut `accounts` avec `covered_since`, date du plus ancien message stocké par compte), `collection backfill-accounts [--dry-run] [--apply]` (lecture par défaut), `backup` |
 | Clés client et mode protégé | `client-key create --label NOM` (clé montrée une fois), `client-key list`, `client-key revoke ID`, option globale `--client-key CLE` / `VISUM_CLIENT_KEY`, réglage `access_mode = open\|protected` : voir [Mode protégé](#mode-protégé-access_mode---client-key) |
 | Serveur MCP | `mcp [--db CHEMIN] [--as QUI]` (JSON-RPC 2.0 sur stdio) : voir [Serveur MCP](#serveur-mcp-visum-mcp) |
 

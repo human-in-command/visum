@@ -3,6 +3,9 @@
 package main
 
 import (
+	"io"
+	"strings"
+
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -100,4 +103,103 @@ func collectSignals(signals []store.SignalOutcome) core.Value {
 		items[i] = objectOf(fld("reveil_id", core.IntValue(s.WakeupID)), fld("ok", core.BoolValue(s.OK))) //nolint:misspell // internal key, translated at the boundary
 	}
 	return core.ListValue(items)
+}
+
+// quietSummary is what a quiet pass says: one line per pass, the full report staying in the database
+// (`collection state`, `collection history --passes`).
+type quietSummary struct {
+	done     bool
+	accounts []string
+	messages int64
+	wakeups  int64
+	errs     []string
+	reason   string
+}
+
+// collectQuietSummary reads the one-line summary of a pass out of the report it answers: the accounts visited,
+// the messages inserted, the wake-ups emitted, and the errors, of a single-account pass or a multi-account one.
+func collectQuietSummary(data core.Value) quietSummary {
+	var s quietSummary
+	if data.Kind != core.ValueObject {
+		return s
+	}
+	if v, ok := data.Object.Get("fait"); ok && v.Kind == core.ValueBool { //nolint:misspell // internal key, translated at the boundary
+		s.done = v.Bool
+	}
+	if !s.done {
+		if v, ok := data.Object.Get("raison"); ok && v.Kind == core.ValueString { //nolint:misspell // internal key, translated at the boundary
+			s.reason = v.Text
+		}
+		return s
+	}
+	if v, ok := data.Object.Get("compte"); ok && v.Kind == core.ValueString { //nolint:misspell // internal key, translated at the boundary
+		s.accounts = []string{v.Text}
+		s.readReport(data.Object)
+		return s
+	}
+	if v, ok := data.Object.Get("comptes"); ok && v.Kind == core.ValueList { //nolint:misspell // internal key, translated at the boundary
+		for _, name := range v.List {
+			if name.Kind == core.ValueString {
+				s.accounts = append(s.accounts, name.Text)
+			}
+		}
+	}
+	if per, ok := data.Object.Get("par_compte"); ok && per.Kind == core.ValueObject { //nolint:misspell // internal key, translated at the boundary
+		for _, slug := range per.Object.Keys() {
+			report, _ := per.Object.Get(slug)
+			if report.Kind != core.ValueObject {
+				continue
+			}
+			s.readReport(report.Object)
+			if v, ok := report.Object.Get("erreur"); ok && v.Kind == core.ValueString { //nolint:misspell // internal key, translated at the boundary
+				s.errs = append(s.errs, slug+" : "+v.Text)
+			}
+		}
+	}
+	return s
+}
+
+// readReport adds to the summary what the report of one account carries: its inserted messages, its wake-ups and
+// its error. A single-account pass carries the report itself, a multi-account pass one block per account.
+func (s *quietSummary) readReport(report core.OrderedObject) {
+	if messages, ok := report.Get("messages"); ok && messages.Kind == core.ValueObject {
+		if v, ok := messages.Object.Get("inseres"); ok && v.Kind == core.ValueInt { //nolint:misspell // internal key, translated at the boundary
+			s.messages += v.Int
+		}
+	}
+	if v, ok := report.Get("reveils"); ok && v.Kind == core.ValueList { //nolint:misspell // internal key, translated at the boundary
+		s.wakeups += int64(len(v.List))
+	}
+	if v, ok := report.Get("erreur"); ok && v.Kind == core.ValueString && len(s.accounts) == 1 { //nolint:misspell // internal key, translated at the boundary
+		s.errs = []string{v.Text}
+	}
+}
+
+// writeQuietSuccess writes the one summary line of a quiet pass, its warnings on stderr as every pass does.
+func writeQuietSuccess(c *collectCall, data core.Value) int {
+	tr := c.native.rt.tr
+	s := collectQuietSummary(data)
+	line := ""
+	if !s.done {
+		line = tr.T("msg.services_collecte.quiet_nothing", core.StringParam("raison", s.reason)) //nolint:misspell // internal param name
+	} else {
+		errs := tr.T("msg.services_collecte.quiet_none")
+		if len(s.errs) > 0 {
+			errs = strings.Join(s.errs, "; ")
+		}
+		line = tr.T("msg.services_collecte.quiet_pass",
+			core.StringParam("comptes", strings.Join(s.accounts, ", ")),
+			core.IntParam("messages", s.messages),
+			core.IntParam("reveils", s.wakeups), //nolint:misspell // internal param name
+			core.StringParam("erreurs", errs))   //nolint:misspell // internal param name
+	}
+	if _, err := io.WriteString(c.stdout, line+"\n"); err != nil {
+		return exitCrash
+	}
+	for _, warning := range c.warnings {
+		if _, err := io.WriteString(c.stderr, "! "+warning+"\n"); err != nil {
+			return exitCrash
+		}
+	}
+	return exitOK
 }
