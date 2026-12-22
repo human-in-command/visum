@@ -136,8 +136,8 @@ func TestCalendarCommitmentRefusals(t *testing.T) {
 		checkRefusals(t, "opening, "+c.name, CalendarOpeningRefusals(c.declared, c.commitment, tr), c.want...)
 		checkRefusals(t, "write, "+c.name, CalendarAlertRefusals(nil, c.declared, c.commitment, tr), c.want...)
 	}
-	alerts := []PreflightAlert{blocking(alertEventCancelled), blocking(alertOwnerOrganizes), blocking(alertEventIsBlock), blocking(alertNotABlock),
-		blocking(alertDecisionOpposite), blocking("new_one"), {Code: "engagement", Severity: AlertAttention, Text: "read"}, {Code: "odd", Severity: "", Text: "odd"}}
+	alerts := []PreflightAlert{blocking(alertCodeEvenementAnnule), blocking(alertCodeTitulaireOrganisateur), blocking(alertCodeEvenementBloc), blocking(alertCodePasUnBloc),
+		blocking(alertCodeDecisionContraire), blocking("new_one"), {Code: "engagement", Severity: AlertAttention, Text: "read"}, {Code: "odd", Severity: "", Text: "odd"}}
 	checkRefusals(t, "alerts", CalendarAlertRefusals(alerts, CommitmentNo, no, tr), CodeAgendaEventCancelled, CodeAgendaOwnerOrganizes,
 		CodeAgendaEventIsBlock, CodeAgendaNotABlock, CodeAgendaDecisionOpposite, CodePreflightBlockingAlert, CodePreflightBlockingAlert)
 }

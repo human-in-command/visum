@@ -226,6 +226,20 @@ func PreflightAlertsValue(alerts []PreflightAlert) Value {
 	return ListValue(items)
 }
 
+// PreflightAlertsOutputValue encodes pre-flight alerts for the output: the public code and the public severity. The
+// stored context keeps the internal names (PreflightAlertsValue), so a pre-flight opened before an update still confirms.
+func PreflightAlertsOutputValue(alerts []PreflightAlert) Value {
+	items := make([]Value, len(alerts))
+	for i, a := range alerts {
+		items[i] = ObjectValue(NewOrderedObject(
+			Field{Key: "code", Value: StringValue(PublicAlertCode(a.Code))},
+			Field{Key: "gravite", Value: StringValue(PublicAlertSeverity(a.Severity))}, //nolint:misspell // internal key, translated at the boundary
+			Field{Key: "texte", Value: StringValue(a.Text)},                            //nolint:misspell // internal key, translated at the boundary
+		))
+	}
+	return ListValue(items)
+}
+
 // SortPreflightAlerts stably orders alerts by severity (blocking, attention, info).
 func SortPreflightAlerts(alerts []PreflightAlert) []PreflightAlert {
 	return sortAlerts(slices.Clone(alerts))

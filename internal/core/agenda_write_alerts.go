@@ -9,27 +9,18 @@ import (
 	"time"
 )
 
-// The blocking alerts of a calendar pre-flight, as stored.
-const (
-	alertEventCancelled   = "evenement_annule"
-	alertOwnerOrganizes   = "titulaire_organisateur"
-	alertEventIsBlock     = "evenement_bloc"
-	alertNotABlock        = "pas_un_bloc"
-	alertDecisionOpposite = "decision_contraire"
-)
-
 // calendarAlertCode is the code of the refusal a blocking alert becomes. An alert nobody listed still refuses.
 func calendarAlertCode(alert string) string {
 	switch alert {
-	case alertEventCancelled:
+	case alertCodeEvenementAnnule:
 		return CodeAgendaEventCancelled
-	case alertOwnerOrganizes:
+	case alertCodeTitulaireOrganisateur:
 		return CodeAgendaOwnerOrganizes
-	case alertEventIsBlock:
+	case alertCodeEvenementBloc:
 		return CodeAgendaEventIsBlock
-	case alertNotABlock:
+	case alertCodePasUnBloc:
 		return CodeAgendaNotABlock
-	case alertDecisionOpposite:
+	case alertCodeDecisionContraire:
 		return CodeAgendaDecisionOpposite
 	default:
 		return CodePreflightBlockingAlert
@@ -83,24 +74,24 @@ func CalendarAlerts(c CalendarContext, loc *time.Location, tr *Translator) ([]Pr
 	calendarTargetAlerts(list, c, tr)
 	calendarDecisionAlerts(list, c, tr)
 	if c.Commitment.Required != CommitmentNo {
-		list.add("engagement", AlertAttention, tr.T("msg.agenda.alert_commitment", StringParam("reason", c.Commitment.Reason)))
+		list.add(alertCodeEngagement, AlertAttention, tr.T("msg.agenda.alert_commitment", StringParam("reason", c.Commitment.Reason)))
 	}
 	if c.Write.Operation == CalendarMeeting {
 		meetingAlerts(list, c, tr)
 	}
 	if labels := ImportantAttendeeLabels(c.Attendees); len(labels) > 0 {
-		list.add("personnes_importantes", AlertAttention, tr.T("msg.agenda.alert_key_attendees",
+		list.add(alertCodePersonnesImportantes, AlertAttention, tr.T("msg.agenda.alert_key_attendees",
 			StringParam("people", strings.Join(labels, tr.ListSeparator()))))
 	}
 	if len(c.Committed) > 0 {
-		list.add("conflit_engage", AlertAttention, tr.T("msg.agenda.alert_conflict_committed", //nolint:misspell // name shared with Python
+		list.add(alertCodeConflitEngage, AlertAttention, tr.T("msg.agenda.alert_conflict_committed", //nolint:misspell // name shared with Python
 			StringParam("events", describeOverlaps(c.Committed, tr.ListSeparator(), loc, tr))))
 		if OwnerStatedDecision(c.Decision) == nil {
 			list.ask(tr.T("msg.agenda.ask_conflict", StringParam("events", describeOverlaps(c.Committed, ", ", loc, tr))))
 		}
 	}
 	if len(c.Lifted) > 0 {
-		list.add("conflit_leve", AlertInfo, tr.T("msg.agenda.alert_conflict_lifted", //nolint:misspell // name shared with Python
+		list.add(alertCodeConflitLeve, AlertInfo, tr.T("msg.agenda.alert_conflict_lifted", //nolint:misspell // name shared with Python
 			StringParam("events", describeOverlaps(c.Lifted, tr.ListSeparator(), loc, tr))))
 	}
 	linkAlerts(list, c, tr)
@@ -111,20 +102,20 @@ func CalendarAlerts(c CalendarContext, loc *time.Location, tr *Translator) ([]Pr
 func calendarTargetAlerts(list *alertList, c CalendarContext, tr *Translator) {
 	operation, ev := c.Write.Operation, c.Event
 	if ev != nil && ev.Cancelled {
-		list.add(alertEventCancelled, AlertBlocking, tr.T("msg.agenda.alert_cancelled"))
+		list.add(alertCodeEvenementAnnule, AlertBlocking, tr.T("msg.agenda.alert_cancelled"))
 	}
 	if operation == CalendarReply && ev != nil {
 		if ev.IsOrganizer {
-			list.add(alertOwnerOrganizes, AlertBlocking, tr.T("msg.agenda.alert_owner_organizer"))
+			list.add(alertCodeTitulaireOrganisateur, AlertBlocking, tr.T("msg.agenda.alert_owner_organizer"))
 		} else if ev.Block {
-			list.add(alertEventIsBlock, AlertBlocking, tr.T("msg.agenda.alert_is_block"))
+			list.add(alertCodeEvenementBloc, AlertBlocking, tr.T("msg.agenda.alert_is_block"))
 		}
 	}
 	if operation != CalendarModify && operation != CalendarDelete {
 		return
 	}
 	if !EventModifiable(ev) {
-		list.add(alertNotABlock, AlertBlocking, tr.M("msg.agenda.alert_not_a_block"))
+		list.add(alertCodePasUnBloc, AlertBlocking, tr.M("msg.agenda.alert_not_a_block"))
 		return
 	}
 	others := []string{}
@@ -143,16 +134,16 @@ func calendarTargetAlerts(list *alertList, c CalendarContext, tr *Translator) {
 	}
 	names := StringParam("attendees", strings.Join(others, tr.ListSeparator()))
 	if operation == CalendarDelete {
-		list.add("cancels_for_attendees", AlertAttention, tr.T("msg.agenda.alert_delete_with_attendees", names))
+		list.add(alertCodeCancelsForAttendees, AlertAttention, tr.T("msg.agenda.alert_delete_with_attendees", names))
 	} else {
-		list.add("updates_for_attendees", AlertAttention, tr.T("msg.agenda.alert_modify_with_attendees", names))
+		list.add(alertCodeUpdatesForAttendees, AlertAttention, tr.T("msg.agenda.alert_modify_with_attendees", names))
 	}
 }
 
 // calendarDecisionAlerts blocks a reply that contradicts the owner, else recalls the standing decision.
 func calendarDecisionAlerts(list *alertList, c CalendarContext, tr *Translator) {
 	if text := CalendarContradiction(c.Write.Operation, c.Write.Answer, c.Decision, tr); text != "" {
-		list.add(alertDecisionOpposite, AlertBlocking, text)
+		list.add(alertCodeDecisionContraire, AlertBlocking, text)
 		return
 	}
 	if c.Decision == nil || c.Write.Operation != CalendarReply {
@@ -162,7 +153,7 @@ func calendarDecisionAlerts(list *alertList, c CalendarContext, tr *Translator) 
 	if OwnerStatedDecision(c.Decision) == nil {
 		note = tr.T("msg.agenda.alert_assistant_note")
 	}
-	list.add("decision_en_cours", AlertInfo, tr.T("msg.agenda.alert_current_decision", IntParam("id", c.Decision.ID),
+	list.add(alertCodeDecisionEnCours, AlertInfo, tr.T("msg.agenda.alert_current_decision", IntParam("id", c.Decision.ID),
 		StringParam("label", decisionLabel(c.Decision.Decision, tr)), StringParam("source", tr.Value(c.Decision.Source)),
 		StringParam("note", note)))
 }
@@ -173,18 +164,18 @@ func meetingAlerts(list *alertList, c CalendarContext, tr *Translator) {
 	for _, invitee := range c.Write.Fields.Invitees {
 		invited = append(invited, invitee.Address+" ("+tr.Value(invitee.Role)+")")
 	}
-	list.add("convocation", AlertAttention, tr.T("msg.agenda.alert_convocation",
+	list.add(alertCodeConvocation, AlertAttention, tr.T("msg.agenda.alert_convocation",
 		StringParam("invitees", strings.Join(invited, tr.ListSeparator()))))
 	if len(c.Outside) > 0 {
 		outside := make([]string, len(c.Outside))
 		for i, invitee := range c.Outside {
 			outside[i] = invitee.Address
 		}
-		list.add("invites_hors_domaine", AlertAttention, tr.T("msg.agenda.alert_outside_domain",
+		list.add(alertCodeInvitesHorsDomaine, AlertAttention, tr.T("msg.agenda.alert_outside_domain",
 			StringParam("invitees", strings.Join(outside, ", "))))
 	}
 	if c.Write.Fields.Teams == nil || !*c.Write.Fields.Teams {
-		list.add("sans_lien_teams", AlertInfo, tr.T("msg.agenda.alert_no_teams"))
+		list.add(alertCodeSansLienTeams, AlertInfo, tr.T("msg.agenda.alert_no_teams"))
 	}
 }
 
@@ -197,7 +188,7 @@ func linkAlerts(list *alertList, c CalendarContext, tr *Translator) {
 		return StringParam("subject", link.Subject)
 	}
 	if c.LinkedBlock != nil {
-		list.add("bloc_lie", AlertInfo, tr.T("msg.agenda.alert_block_linked", IntParam("id", c.LinkedBlock.ID), subject(*c.LinkedBlock)))
+		list.add(alertCodeBlocLie, AlertInfo, tr.T("msg.agenda.alert_block_linked", IntParam("id", c.LinkedBlock.ID), subject(*c.LinkedBlock)))
 	}
 	if c.Write.Operation != CalendarDelete || len(c.LinkedInvitations) == 0 {
 		return
@@ -210,6 +201,6 @@ func linkAlerts(list *alertList, c CalendarContext, tr *Translator) {
 		}
 		texts[i] = tr.T("msg.agenda.invitation_ref", IntParam("id", link.ID), subject(link), StringParam("answer", answer))
 	}
-	list.add("bloc_lie_a_invitation", AlertInfo, tr.T("msg.agenda.alert_block_linked_to_invitation",
+	list.add(alertCodeBlocLieAInvitation, AlertInfo, tr.T("msg.agenda.alert_block_linked_to_invitation",
 		StringParam("invitations", strings.Join(texts, ", "))))
 }

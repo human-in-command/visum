@@ -172,10 +172,24 @@ func familyNamed(name string) (Family, bool) {
 // PublicCode is the public code of a name of the catalogue, public or internal. A name the catalogue does not know
 // is left as written.
 func PublicCode(name string) string {
-	if e, ok := Lookup(name); ok {
+	base, subcode, hasSubcode := strings.Cut(name, subcodeSeparator)
+	e, ok := Lookup(base)
+	if !ok {
+		return name
+	}
+	if !hasSubcode {
 		return e.Public
 	}
-	return name
+	return e.Public + subcodeSeparator + publicSubcode(e.Internal, subcode)
+}
+
+// publicSubcode is the public form of the subcode of a code: a blocking pre-flight alert is subcoded by its alert, which
+// the catalogue of the alerts names in public. Any other subcode is left as written.
+func publicSubcode(internalBase, subcode string) string {
+	if internalBase == codeBlockingAlertSubcoded {
+		return PublicAlertCode(subcode)
+	}
+	return subcode
 }
 
 // SplitCode splits a code from its subcode at the first `:`; the subcode is "" when the code has none. An empty code
@@ -232,6 +246,7 @@ type ErrorBlock struct {
 func NewErrorBlock(code, reason string, retryAfter *float64, fix *string) ErrorBlock {
 	base, subcode := SplitCode(code)
 	e, f := answer(base)
+	subcode = publicSubcode(e.Internal, subcode)
 	remedy := e.Fix
 	if fix != nil {
 		remedy = *fix
