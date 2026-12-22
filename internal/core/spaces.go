@@ -282,6 +282,19 @@ func LegacyProviderWarnings(f *INIFile, path string, tr *Translator) []string {
 	return out
 }
 
+// CalendarsOf is the calendar filter of an account's pass: the account's own agendas; else, for a Gmail account
+// only, the legacy `[gmail] agendas` setting (legacyGmail); else every calendar ("*"). A Microsoft 365 account never
+// inherits the Gmail setting. Pure.
+func CalendarsOf(account Compte, legacyGmail string) string {
+	if account.Agendas != "" {
+		return account.Agendas
+	}
+	if account.Provider == "gmail" {
+		return legacyGmail
+	}
+	return "*"
+}
+
 // orDefault answers v when it is not blank, def otherwise.
 func orDefault(v, def string) string {
 	if strings.TrimSpace(v) != "" {

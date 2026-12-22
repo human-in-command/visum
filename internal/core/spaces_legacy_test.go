@@ -49,3 +49,22 @@ func TestLegacyProviderWarningsNameEachSectionWithoutProvider(t *testing.T) {
 		t.Errorf("a missing configuration gave warnings %v", got)
 	}
 }
+
+func TestCalendarsOfKeepsTheGmailSettingForGmailAccountsOnly(t *testing.T) {
+	cases := []struct {
+		name    string
+		account Compte
+		legacy  string
+		want    string
+	}{
+		{"an account's own agendas", Compte{Provider: "gmail", Agendas: "work"}, "*", "work"},
+		{"a gmail account inherits the legacy setting", Compte{Provider: "gmail"}, "home", "home"},
+		{"a microsoft 365 account does not", Compte{Provider: "m365"}, "home", "*"},
+		{"a connector without agendas reads every calendar", Compte{Provider: "imap"}, "home", "*"},
+	}
+	for _, c := range cases {
+		if got := CalendarsOf(c.account, c.legacy); got != c.want {
+			t.Errorf("%s: CalendarsOf = %q, want %q", c.name, got, c.want)
+		}
+	}
+}

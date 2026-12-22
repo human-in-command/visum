@@ -178,10 +178,7 @@ func (r *collectRun) passConfig(target core.PlanTarget, indexes bool) store.Pass
 	synced := c.synced.Accounts[target.Account.Slug]
 	accountID, spaceID := synced.AccountID, synced.SpaceID
 	section := core.CollectSection
-	calendars := opts.Calendars
-	if calendars == "" {
-		calendars = gmailCalendars(conf)
-	}
+	calendars := core.CalendarsOf(target.Account, gmailCalendars(conf))
 	noteChats := target.Account.ChatsNotes
 	if noteChats == "" {
 		noteChats = conf.Opt(section, "chats_notes")
@@ -212,7 +209,8 @@ func (r *collectRun) passConfig(target core.PlanTarget, indexes bool) store.Pass
 	return cfg
 }
 
-// gmailCalendars is `[gmail] agendas`, every calendar by default.
+// gmailCalendars is the legacy `[gmail] agendas` setting, every calendar by default; core.CalendarsOf reads it for
+// Gmail accounts only.
 func gmailCalendars(conf *core.INIFile) string {
 	if v, ok := conf.Value("gmail", "agendas"); ok {
 		return v
