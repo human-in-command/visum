@@ -1,6 +1,7 @@
 // The schema of Visum is one chain of numbered migrations, the same for every installation and shared with the Python
 // implementation (assistant/noyau/schema.py), which opens the same database during the migration to Go (ADR 0002).
-// This file holds the numbers of the chain and how a database is recognised before any migration touches it: a new
+// This file holds the base of the chain (BaseVersion, BaseSQL) and how a database is recognised before any migration
+// touches it (the steps themselves live in migrations.go and migration_registry.go): a new
 // one, one Visum 0.3.2 created, one already on the chain, or one the chain does not know, which is refused intact.
 
 package store
@@ -15,9 +16,6 @@ import (
 const (
 	// BaseVersion is the first migration of the chain: the schema Visum 0.3.2 shipped, kept byte for byte (BaseSQL).
 	BaseVersion = 23
-	// LatestVersion is the last migration this code knows. A database above it was migrated by a newer Visum: it is
-	// refused, never opened with a schema this code cannot read.
-	LatestVersion = 49
 	// Version032 is the `user_version` of a database Visum 0.3.2 created: it numbered its schema 1.
 	Version032 = 1
 )
