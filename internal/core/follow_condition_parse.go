@@ -212,7 +212,7 @@ func readFollowValue(spec followFactSpec, item followJSON, resolve FollowRuleRes
 		}
 		id, err := resolve(spec.fact, ref)
 		return FollowID(id), err
-	case FollowTypeEnum, FollowTypeDomain, FollowTypeTeam:
+	case FollowTypeEnum, FollowTypeDomain, FollowTypeTeam, FollowTypeListID:
 		if !isText {
 			return wrong("not_text")
 		}
@@ -222,6 +222,9 @@ func readFollowValue(spec followFactSpec, item followJSON, resolve FollowRuleRes
 	}
 	if spec.kind == FollowTypeDomain {
 		text = normalizeFollowDomain(text)
+	}
+	if spec.kind == FollowTypeListID {
+		text = normalizeFollowListID(text)
 	}
 	return FollowText(text), nil
 }

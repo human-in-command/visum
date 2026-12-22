@@ -126,11 +126,15 @@ type SourceMailFacts struct {
 	InReplyTo            string            // the message id the mail answers
 }
 
+// SenderFieldsTrusted says whether the fields the sender sets count: the owner's provider says the sender's
+// domain passed DMARC.
+func (f SourceMailFacts) SenderFieldsTrusted() bool { return f.DMARC == MailDMARCPass }
+
 // Trusted is the fields as anything may use them: what the sender sets counts only when the owner's
 // provider says the sender's domain passed DMARC, and reads as absent otherwise, so that a forged
 // header triggers nothing. An invitation stays one. This is the only place that decides it.
 func (f SourceMailFacts) Trusted() SourceMailFacts {
-	if f.DMARC == MailDMARCPass {
+	if f.SenderFieldsTrusted() {
 		return f
 	}
 	if f.Kind != MailKindInvitation {

@@ -92,6 +92,11 @@
 - Les extraits de `search` et du pre-flight sont **indicatifs** : se confronter à `message show` avant de citer.
 - Les commandes locales `search` et `exchanges` ne couvrent que l'historique collecté (`covered_since` dans `collection state`, ou le bloc `coverage`) : avant cette date, interroger la source (`visum mail search`).
 
+## Champs typés d'un courriel
+
+- `message show` donne `mail_fields` (identifiant de liste, envoi automatique, importance, motif de notification…, voir [la référence](REFERENCE.fr.md#champs-typés-dun-courriel)). Un champ nommé dans `ignored` n'est pas authentifié : n'agis pas dessus.
+- Tu peux les citer comme indices quand tu proposes la nature d'un contact (« envoi automatique et identifiant de liste sur chaque courriel »). Le titulaire décide ; rien n'est trié automatiquement.
+
 ## Avant de proposer un ton
 
 - Lire les échanges récents avec la personne : `visum exchanges --person P` (texte entier, tous canaux, sens étiqueté).

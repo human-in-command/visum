@@ -105,6 +105,8 @@ func validateFollowValue(spec followFactSpec, v FollowValue, tr *Translator) err
 		valid, key = v.Text != "" && v.Text == normalizeFollowDomain(v.Text) && !strings.ContainsAny(v.Text, "@*/ \t\n"), "bad_domain"
 	case FollowTypeTeam:
 		valid, key = v.Text != "" && !strings.ContainsAny(v.Text, "*"), "bad_team"
+	case FollowTypeListID:
+		valid, key = followListIDPattern.MatchString(v.Text) && v.Text == normalizeFollowListID(v.Text), "bad_list_id"
 	}
 	if !valid {
 		return followRuleError(tr, key, named)
@@ -139,6 +141,9 @@ func followNeverMatches(c FollowCondition, ctx FollowRuleContext) (FollowFact, b
 	if worlds, fact := followWorlds(c, ctx); len(worlds) == 0 {
 		return fact, true
 	}
+	if fact, ok := followUntrustedMismatch(c); ok {
+		return fact, true
+	}
 	return followStoredMismatch(c, ctx)
 }
 
@@ -150,7 +155,8 @@ func followWorldAllows(w followWorld, fact FollowFact, values []FollowValue, ctx
 		return w.channelType == ChannelAgenda
 	case FactTeam:
 		return w.channelType == ChannelTypeTeam
-	case FactOwnerRole, FactSourceClass:
+	case FactOwnerRole, FactSourceClass, FactMailKind, FactAutoSubmitted, FactPrecedence, FactListID, FactUnsubscribe,
+		FactImportance, FactReadReceiptRequested, FactDMARC, FactNotificationReason, FactFlagged:
 		return w.channelType == ChannelMail
 	case FactOwnerParticipates, FactMentionsOwner:
 		return containsString(GroupChannelTypes, w.channelType)

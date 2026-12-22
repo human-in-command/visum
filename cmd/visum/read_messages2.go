@@ -86,6 +86,9 @@ func messageShowValue(result store.MessageShowResult, frais *core.Value, native 
 	if result.Recipients != nil {
 		obj.Set("destinataires", recipientsValue(result.Recipients, native)) //nolint:misspell // internal key, translated at the boundary
 	}
+	if result.Mail != nil {
+		obj.Set("mail_fields", mailFieldsValue(*result.Mail, native.rt.tr))
+	}
 	obj.Set("corps_texte", core.StringValue(result.BodyText)) //nolint:misspell // internal key, translated at the boundary
 	if result.QuotedCut != nil {
 		obj.Set("cite", core.StringValue(native.rt.tr.T("msg.services_etat.quoted", //nolint:misspell // internal key and message key

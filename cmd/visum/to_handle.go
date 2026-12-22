@@ -218,9 +218,16 @@ func toHandleWhy(native nativeRead, ctx context.Context, ids []int64, opts store
 	if err != nil {
 		return failUsage(native, "a-traiter", err.Error(), wantJSON, stdout, stderr) //nolint:misspell // internal command name, shared with Python
 	}
+	name, err := native.db.FollowRefNames(ctx)
+	if err != nil {
+		return failUsage(native, "a-traiter", err.Error(), wantJSON, stdout, stderr) //nolint:misspell // internal command name, shared with Python
+	}
 	values := make([]core.Value, len(entries))
 	for i, entry := range entries {
-		values[i] = whyValue(entry)
+		values[i] = whyValue(entry, native.rt.tr)
+		if entry.Found && (entry.Follow.Winner != nil || len(entry.Follow.Excluded) > 0) {
+			addFollowWhy(&values[i].Object, entry, name, native.rt.tr, wantJSON)
+		}
 	}
 	data := core.ObjectValue(core.NewOrderedObject(
 		core.Field{Key: "pourquoi", Value: core.ListValue(values)}, //nolint:misspell // internal key, translated at the boundary
@@ -230,7 +237,7 @@ func toHandleWhy(native nativeRead, ctx context.Context, ids []int64, opts store
 
 // whyValue is one explained state (`pourquoi`): the state fields, then id and status; a
 // missing message keeps the reference order of its literal.
-func whyValue(entry store.TriageWhyEntry) core.Value {
+func whyValue(entry store.TriageWhyEntry, tr *core.Translator) core.Value {
 	obj := core.NewOrderedObject()
 	if !entry.Found {
 		obj.Set("id", core.IntValue(entry.ID))
@@ -248,8 +255,26 @@ func whyValue(entry store.TriageWhyEntry) core.Value {
 	if entry.Rule != nil {
 		obj.Set("rule", ruleLabelValue(*entry.Rule))
 	}
+	if entry.Mail != nil {
+		obj.Set("mail_fields", mailWhyValue(*entry.Mail, tr))
+	}
 	obj.Set("id", core.IntValue(entry.ID))
 	obj.Set("statut", core.StringValue(entry.Status)) //nolint:misspell // internal key, translated at the boundary
+	return core.ObjectValue(obj)
+}
+
+// mailWhyValue says how the rules read the mail fields: the DMARC verdict, and the fields ignored for lack of
+// a pass. What a rule matched is in `matched`.
+func mailWhyValue(why core.FollowMailWhy, tr *core.Translator) core.Value {
+	obj := core.NewOrderedObject(core.Field{Key: "dmarc", Value: core.StringValue(why.DMARC)})
+	if len(why.Ignored) > 0 {
+		ignored := make([]string, len(why.Ignored))
+		for i, fact := range why.Ignored {
+			ignored[i] = string(fact)
+		}
+		obj.Set("ignored", stringListValue(ignored))
+		obj.Set("note", core.StringValue(tr.T("msg.follow_rule.mail_ignored")))
+	}
 	return core.ObjectValue(obj)
 }
 

@@ -48,13 +48,14 @@ const (
 // FollowFactType is the type of the values of a fact.
 type FollowFactType int
 
-// The fact types: a row id, a closed enum, a bool, a normalized domain or team string.
+// The fact types: a row id, a closed enum, a bool, a normalized domain, team or mailing list string.
 const (
 	FollowTypeID FollowFactType = iota
 	FollowTypeEnum
 	FollowTypeBool
 	FollowTypeDomain
 	FollowTypeTeam
+	FollowTypeListID
 )
 
 // followRankQualifier is the anchor rank of a condition made of qualifiers only: last.
@@ -92,6 +93,16 @@ var followFactSpecs = []followFactSpec{
 	{fact: FactRepliesToOwner, kind: FollowTypeBool, rank: followRankQualifier},
 	{fact: FactHasAttachments, kind: FollowTypeBool, rank: followRankQualifier},
 	{fact: FactMentionsOwner, kind: FollowTypeBool, rank: followRankQualifier},
+	{fact: FactMailKind, kind: FollowTypeEnum, rank: followRankQualifier, values: followMailValues(MailKinds)},
+	{fact: FactAutoSubmitted, kind: FollowTypeEnum, rank: followRankQualifier, values: followMailValues(MailAutoSubmittedValues)},
+	{fact: FactPrecedence, kind: FollowTypeEnum, rank: followRankQualifier, values: followMailValues(MailPrecedenceValues)},
+	{fact: FactListID, kind: FollowTypeListID, rank: followRankQualifier},
+	{fact: FactUnsubscribe, kind: FollowTypeEnum, rank: followRankQualifier, values: followMailValues(MailUnsubscribeValues)},
+	{fact: FactImportance, kind: FollowTypeEnum, rank: followRankQualifier, values: followMailValues(MailImportanceValues)},
+	{fact: FactReadReceiptRequested, kind: FollowTypeBool, rank: followRankQualifier},
+	{fact: FactDMARC, kind: FollowTypeEnum, rank: followRankQualifier, values: followMailValues(MailDMARCValues)},
+	{fact: FactNotificationReason, kind: FollowTypeEnum, rank: followRankQualifier, values: followMailValues(MailNotificationReasons)},
+	{fact: FactFlagged, kind: FollowTypeBool, rank: followRankQualifier},
 }
 
 // FollowFactList is every fact a rule can test, in canonical order.
@@ -282,6 +293,7 @@ func FollowFactsOf(m FollowMessageFeatures) FollowFacts {
 	setBool(FactRepliesToOwner, m.RepliesToOwner)
 	setBool(FactHasAttachments, m.HasAttachments)
 	setBool(FactMentionsOwner, m.MentionsOwner)
+	addFollowMailFacts(facts, m.Mail)
 	return facts
 }
 

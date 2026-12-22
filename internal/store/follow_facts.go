@@ -25,6 +25,7 @@ type followMessage struct {
 	ReplyToID      *int64
 	HasAttachments *bool
 	MentionsOwner  *bool
+	Mail           *core.SourceMailFacts
 }
 
 func newFollowFacts(ctx context.Context, c *sql.Conn) (*followFacts, error) {
@@ -71,7 +72,7 @@ func (r *followFacts) message(ctx context.Context, c *sql.Conn, f core.FollowMes
 		return out, err
 	}
 	out.Recipients, out.OwnerAddresses = m.Recipients, m.OwnerAddresses
-	out.HasAttachments, out.MentionsOwner = m.HasAttachments, m.MentionsOwner
+	out.HasAttachments, out.MentionsOwner, out.Mail = m.HasAttachments, m.MentionsOwner, m.Mail
 	if m.ReplyToID != nil {
 		row, err := oneRow(ctx, c, "SELECT "+triageReplyNamed+" AS owner FROM message r WHERE r.id=?", *m.ReplyToID)
 		if err != nil {
@@ -129,13 +130,17 @@ func triageFollowFacts(ctx context.Context, c *sql.Conn, rows []map[string]any, 
 	if err != nil {
 		return nil, err
 	}
+	mails, err := storedMailFacts(ctx, c, mailRowIDs(rows))
+	if err != nil {
+		return nil, err
+	}
 	out := make(map[int64]core.FollowStoredFacts, len(rows))
 	for _, row := range rows {
 		m := triageRowOf(row)
 		attached := rowIntValue(row, "a_pieces") != 0
 		message := followMessage{
 			ReceivedAt: rowString(row, "recu_le"), Recipients: recipients[m.ID], OwnerAddresses: common.ownerMail,
-			ReplyToID: intPtr(row, "repond_a_id"), HasAttachments: &attached,
+			ReplyToID: intPtr(row, "repond_a_id"), HasAttachments: &attached, Mail: mails[m.ID],
 		}
 		if named := intPtr(row, "mentionne_titulaire"); named != nil {
 			mentioned := *named != 0
@@ -150,6 +155,52 @@ func triageFollowFacts(ctx context.Context, c *sql.Conn, rows []map[string]any, 
 		out[m.ID] = facts
 	}
 	return out, nil
+}
+
+// mailRowIDs are the ids of the rows that are mails.
+func mailRowIDs(rows []map[string]any) []int64 {
+	out := []int64{}
+	for _, row := range rows {
+		if rowString(row, "canal_type") == core.ChannelMail {
+			out = append(out, mustInt(row, "id"))
+		}
+	}
+	return out
+}
+
+// storedMailFacts reads the typed fields of the listed messages that have them, by message id. A row with no
+// kind holds no field: it only notes a mail that could not be read again at the source.
+func storedMailFacts(ctx context.Context, c *sql.Conn, messages []int64) (map[int64]*core.SourceMailFacts, error) {
+	out := map[int64]*core.SourceMailFacts{}
+	if len(messages) == 0 {
+		return out, nil
+	}
+	args := make([]any, len(messages))
+	for i, id := range messages {
+		args[i] = id
+	}
+	rows, err := rowMap(ctx, c, "SELECT mm.*, l.list_id FROM message_mail mm LEFT JOIN mail_list l ON l.id=mm.mail_list_id "+
+		"WHERE mm.kind IS NOT NULL AND mm.message_id IN ("+placeHolders(len(messages))+")", args...)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		out[mustInt(row, "message_id")] = mailFactsOfRow(row)
+	}
+	return out, nil
+}
+
+// mailFactsOfRow is a `message_mail` row with its list identifier, as the facts it was written from. The
+// addresses are recipient rows and are not read here. Pure.
+func mailFactsOfRow(row map[string]any) *core.SourceMailFacts {
+	return &core.SourceMailFacts{
+		Kind: rowString(row, "kind"), AutoSubmitted: rowString(row, "auto_submitted"),
+		Precedence: rowString(row, "precedence"), ListID: rowString(row, "list_id"),
+		Unsubscribe: rowString(row, "unsubscribe"), Importance: rowString(row, "importance"),
+		ReadReceiptRequested: rowIntValue(row, "read_receipt_requested") != 0, DMARC: rowString(row, "dmarc"),
+		NotificationReason: rowString(row, "notification_reason"), Flagged: rowIntValue(row, "flagged") != 0,
+		InReplyTo: rowString(row, "in_reply_to"),
+	}
 }
 
 // boolPtrOrNil writes a fact the source may not tell: NULL then.

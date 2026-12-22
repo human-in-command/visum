@@ -59,6 +59,7 @@ type FollowMessageFeatures struct {
 	RepliesToOwner    *bool
 	HasAttachments    *bool
 	MentionsOwner     *bool
+	Mail              *SourceMailFacts // as read from the headers; the facts go through Trusted
 }
 
 // FollowTeamOf is the team of a team channel, from its reference `<team id>/<channel id>` (`equipe_de`);

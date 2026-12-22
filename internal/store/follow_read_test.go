@@ -50,18 +50,19 @@ func TestFollowListActiveAndAll(t *testing.T) {
 	if active.Rules[0].Target == nil || *active.Rules[0].Target != "Alex Example (#1)" {
 		t.Fatalf("the person target is named: %+v", active.Rules[0])
 	}
-	if active.Rules[1].Target == nil || *active.Rules[1].Target != "chat_1a1" {
-		t.Fatalf("the stored target stands when no id replaces it: %+v", active.Rules[1])
+	// The effective order: the person, then the topic, then the channel type.
+	if active.Rules[2].Target == nil || *active.Rules[2].Target != "chat_1a1" {
+		t.Fatalf("the stored target stands when no id replaces it: %+v", active.Rules[2])
 	}
-	if active.Rules[1].UrgencyRuleID == nil || *active.Rules[1].UrgencyRuleID != 9 {
-		t.Fatalf("the urgency link shows: %+v", active.Rules[1])
+	if active.Rules[2].UrgencyRuleID == nil || *active.Rules[2].UrgencyRuleID != 9 {
+		t.Fatalf("the urgency link shows: %+v", active.Rules[2])
 	}
 	all, err := db.FollowList(ctx, true)
 	if err != nil || len(all.Rules) != 4 {
 		t.Fatalf("all on demand: %+v err %v", all, err)
 	}
-	if all.Rules[1].ValidTo == nil || *all.Rules[1].ValidTo != "2026-11-10T08:00:00Z" {
-		t.Fatalf("the removed rule keeps its end: %+v", all.Rules[1])
+	if all.Rules[3].ValidTo == nil || *all.Rules[3].ValidTo != "2026-11-10T08:00:00Z" {
+		t.Fatalf("the removed rule keeps its end: %+v", all.Rules[3])
 	}
 	if got := historiqueRows(t, db); got != before {
 		t.Fatal("a follow list writes nothing")

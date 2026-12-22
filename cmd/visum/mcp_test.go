@@ -101,8 +101,8 @@ func TestParseMCPArgs(t *testing.T) {
 
 func TestMCPToolSchemaGenerationFromCatalogue(t *testing.T) {
 	tools := testCompileMCPTools(t)
-	if len(tools) != 25 {
-		t.Fatalf("expected 25 tools (10 read + 9 write + 6 agenda write), got %d", len(tools))
+	if len(tools) != 28 {
+		t.Fatalf("expected 28 tools (11 read + 9 write + 6 agenda write + 2 follow write), got %d", len(tools))
 	}
 
 	// Every tool has English description, additionalProperties=false, and never exposes --db or --socket.
@@ -376,14 +376,14 @@ func TestMCPUnsealedSendNegativeCaseAndNoAlternateWritePath(t *testing.T) {
 		t.Fatalf("serverInfo: %v", serverInfo)
 	}
 
-	// 2. tools/list has all 25 tools
+	// 2. tools/list has all 28 tools
 	var listResp map[string]any
 	if err := json.Unmarshal([]byte(lines[1]), &listResp); err != nil {
 		t.Fatal(err)
 	}
 	listed := listResp["result"].(map[string]any)["tools"].([]any)
-	if len(listed) != 25 {
-		t.Fatalf("tools/list count: got %d, want 25", len(listed))
+	if len(listed) != 28 {
+		t.Fatalf("tools/list count: got %d, want 28", len(listed))
 	}
 
 	// 3. Unsealed send ran plain CLI `send` through the child runner and surfaced exit 3 / preflight_missing
@@ -414,5 +414,57 @@ func TestMCPUnsealedSendNegativeCaseAndNoAlternateWritePath(t *testing.T) {
 	}
 	if badResp["error"].(map[string]any)["code"] != float64(-32602) {
 		t.Fatalf("expected -32602 for unknown property, got %v", badResp)
+	}
+}
+
+// The follow writes change what reaches the owner: without their words the call stops before the child
+// runner, and with them it is the plain CLI verb, whose gate judges the approval.
+func TestMCPFollowWritesNeedTheOwnersApproval(t *testing.T) {
+	var captured [][]string
+	runner := &mcpToolRunner{
+		exe: "/usr/local/bin/visum",
+		env: []string{"ASSISTANT_DB=/tmp/demo.db"},
+		execFn: func(_ context.Context, argv []string) ([]byte, []byte, int, error) {
+			captured = append(captured, slices.Clone(argv))
+			return []byte(`{"ok":false,"error":{"code":"approval_missing","exit":3,"family":"guardrail","message":"No approval","reason":"no approval"}}`),
+				nil, core.ExitGuardrail, nil
+		},
+	}
+	reg, err := buildMCPRegistry(runner)
+	if err != nil {
+		t.Fatalf("buildMCPRegistry: %v", err)
+	}
+
+	input := strings.Join([]string{
+		`{"jsonrpc":"2.0","method":"tools/call","params":{"name":"follow_set","arguments":{"person":"x","level":"mute"}},"id":1}`,
+		`{"jsonrpc":"2.0","method":"tools/call","params":{"name":"follow_priority","arguments":{"id":3,"priority":"1"}},"id":2}`,
+		`{"jsonrpc":"2.0","method":"tools/call","params":{"name":"follow_priority","arguments":{"id":3,"priority":"1","approval":"t"}},"id":3}`,
+	}, "\n") + "\n"
+
+	var out bytes.Buffer
+	srv := mcp.NewServer(reg, strings.NewReader(input), &out, mcp.ServerOptions{
+		Info: mcp.ServerInfo{Name: "visum", Version: version},
+	})
+	if err := srv.Serve(context.Background()); err != nil {
+		t.Fatalf("Serve: %v", err)
+	}
+
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("expected 3 responses, got %d in %q", len(lines), out.String())
+	}
+	for _, line := range lines[:2] {
+		var resp map[string]any
+		if err := json.Unmarshal([]byte(line), &resp); err != nil {
+			t.Fatal(err)
+		}
+		refusal, ok := resp["error"].(map[string]any)
+		if !ok || refusal["code"] != float64(-32602) || refusal["data"] != "missing required property: approval" {
+			t.Fatalf("expected -32602 naming approval, got %v", resp)
+		}
+	}
+	wantArgv := []string{"--json", "follow", "priority", "--approval", "t", "3", "1"}
+	if len(captured) != 1 || !slices.Equal(captured[0], wantArgv) {
+		t.Fatalf("child calls: got %q, want only %q", captured, wantArgv)
 	}
 }

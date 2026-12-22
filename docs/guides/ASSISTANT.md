@@ -72,6 +72,11 @@
 - Snippets from `search` and pre-flight are **indicative**: check `message show` before quoting.
 - Local `search` and `exchanges` only cover collected history (`covered_since` in `collection state`, or the `coverage` block): before that date, query the source (`visum mail search`).
 
+## Typed mail fields
+
+- `message show` gives `mail_fields` (list identifier, automatic sending, importance, notification reason…, see [the reference](../reference/REFERENCE.md#typed-mail-fields)). A field named in `ignored` was not authenticated: do not act on it.
+- You may cite them as evidence when you propose what a contact is ("auto-generated and a list identifier on every mail"). The account holder decides; nothing is sorted automatically.
+
 ## Before proposing a tone
 
 - Read recent exchanges with the person: `visum exchanges --person P` (full text, all channels, direction labeled).

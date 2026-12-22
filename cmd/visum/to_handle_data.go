@@ -371,3 +371,13 @@ func followLineValue(line store.FollowLine) core.Value {
 	}
 	return core.ObjectValue(obj)
 }
+
+// followListedValue is a line as the `follow` verbs answer it: with its priority and one-line text.
+func followListedValue(line store.FollowLine, name core.FollowRefName, tr *core.Translator) core.Value {
+	value := followLineValue(line)
+	value.Object.Set("priority", ptrIntValue(line.Priority))
+	if len(line.Rule.When) > 0 {
+		value.Object.Set("text", core.StringValue(core.FollowRuleText(line.Rule, name, tr)))
+	}
+	return value
+}

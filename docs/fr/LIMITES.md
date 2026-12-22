@@ -26,6 +26,7 @@ Cette page dit franchement ce qu’il ne fait pas, ou pas encore. Ce qui est pr�
 
 ## Connecteurs
 
+- **Microsoft 365 et IMAP ne lisent aucun verdict DMARC** : les champs du courriel posés par l'expéditeur (identifiant de liste, envoi automatique, importance…) y sont ignorés, dans `message show` comme dans les règles de suivi ([Champs typés d'un courriel](REFERENCE.fr.md#champs-typés-dun-courriel)). Pour Microsoft 365, jusqu'à vérification sur un tenant de test.
 - **IMAP / SMTP n’est pas encore testé sur une vraie boîte** : seulement contre des serveurs simulés. Il démarre en mode brouillon ([CONNECTEUR_IMAP.md](CONNECTEUR_IMAP.md)).
 - **SMS (`sms_gateway`)** : SMS classiques seulement (désactivez les chats RCS sur le téléphone), et les SMS tapés à la main sur le téléphone ne remontent pas ([CONNECTEUR_SMS.md](CONNECTEUR_SMS.md)).
 - **WhatsApp (`whatsapp`)** : GOWA est un client non officiel, hors des conditions de Meta ; un numéro appairé peut donc être restreint. L’historique ne va pas plus loin que ce que GOWA a stocké ([CONNECTEUR_WHATSAPP.md](CONNECTEUR_WHATSAPP.md)).
