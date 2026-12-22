@@ -36,8 +36,8 @@ func ConfigPath() string {
 	return DefaultConfigPath()
 }
 
-// DefaultConfigPath is the default path of `assistant.ini` of the running system, whatever `ASSISTANT_CONF` says: the
-// one Python names in a missing-setting message (`config.CHEMIN`).
+// DefaultConfigPath is the default path of `assistant.ini` of the running system, whatever `ASSISTANT_CONF` says.
+// A message naming the file to fix uses ConfigPath, the file actually loaded.
 func DefaultConfigPath() string {
 	return core.ConfigPath(runtimeSystem(), environ(), HomeDir())
 }

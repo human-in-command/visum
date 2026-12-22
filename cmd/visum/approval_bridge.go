@@ -18,7 +18,7 @@ import (
 
 // bridgeSetting is a required `[bridge]` setting of the owner.
 func bridgeSetting(native nativeRead, key string) (string, error) {
-	return core.RequiredSetting(native.conf.Opt("bridge", key), "bridge", key, platform.DefaultConfigPath(),
+	return core.RequiredSetting(native.conf.Opt("bridge", key), "bridge", key, platform.ConfigPath(),
 		native.rt.tr)
 }
 

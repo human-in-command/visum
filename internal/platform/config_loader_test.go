@@ -3,9 +3,11 @@
 package platform
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -71,6 +73,23 @@ func TestConfigPathEnvHasPriority(t *testing.T) {
 	t.Setenv(ConfEnvVar, "/x/assistant.ini")
 	if got := ConfigPath(); got != "/x/assistant.ini" {
 		t.Errorf("ASSISTANT_CONF wins: %q", got)
+	}
+}
+
+func TestConfigPathNamesFileInRequiredSettingError(t *testing.T) {
+	tr, err := core.NewTranslator("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(ConfEnvVar, filepath.Join(t.TempDir(), "myassistant.ini"))
+	customPath := ConfigPath()
+	_, errRequired := core.RequiredSetting("", "bridge", "owner_channel", customPath, tr)
+	var app *core.AppError
+	if !errors.As(errRequired, &app) {
+		t.Fatalf("expected a configuration error, got %v", errRequired)
+	}
+	if !strings.Contains(app.Reason, customPath) {
+		t.Errorf("error reason %q should contain path %q", app.Reason, customPath)
 	}
 }
 
