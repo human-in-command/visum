@@ -201,6 +201,19 @@ func TestWakeupSignalLine(t *testing.T) {
 	if line := WakeupSignalLine(12, WakeupUrgent, tr); !strings.Contains(line, "12") || !strings.Contains(line, WakeupUrgent) {
 		t.Errorf("signal = %q", line)
 	}
+	// Stored reasons stay stored; the line shows them in English, unchanged in French. Whole lines are
+	// compared: "checkpoint" itself contains "point", so a substring check proves nothing.
+	for reason, want := range map[string][2]string{
+		WakeupHealth:     {"wakeup 7: health", "réveil 7 : sante"},     //nolint:misspell // stored reasons shared with Python
+		WakeupCheckpoint: {"wakeup 7: checkpoint", "réveil 7 : point"}, //nolint:misspell // stored reasons shared with Python
+	} {
+		if line := WakeupSignalLine(7, reason, tr); line != want[0] {
+			t.Errorf("%q: signal = %q, want %q", reason, line, want[0])
+		}
+		if line := WakeupSignalLine(7, reason, mustTranslator(t, "fr")); line != want[1] {
+			t.Errorf("%q: French signal = %q, want %q", reason, line, want[1])
+		}
+	}
 	if n := len([]rune(WakeupSignalLine(1, strings.Repeat("é", 500), tr))); n != wakeupSignalChars {
 		t.Errorf("signal of %d characters, want %d", n, wakeupSignalChars)
 	}

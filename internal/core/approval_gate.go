@@ -194,14 +194,29 @@ func PlanVerifiedApproval(reference *string, threadsAllowed bool, notificationRa
 	return ApprovalPlan{Step: ApprovalAskBridge, Thread: ref.Thread, Message: ref.Message, Reference: given}, nil
 }
 
+// WrongAuthorFix is the remedy of a `wrong_author` refusal in the verification mode in force: a bridge check is
+// answered with a thread reference, a notes check with a notes reference. The catalogue fix stays neutral; the
+// refusal of the call carries the one that fits its mode.
+func WrongAuthorFix(bridge bool, tr *Translator) string {
+	if bridge {
+		return tr.T("refus.parole.auteur_faux_remede_pont")
+	}
+	return tr.T("refus.parole.auteur_faux_remede_notes")
+}
+
 // NotesApprovalRefusal is the refusal of an approval of the notes chat that does not count (`controler_notes`):
 // not found, or not the owner's own word.
 func NotesApprovalRefusal(check ApprovalCheck, notesID string, tr *Translator) error {
 	code := CodeWrongAuthor
+	var fix *string
 	if check.Status == ApprovalStatusNotFound {
 		code = CodeApprovalUnverified
 	}
-	return NewRefusals(Refusal{Code: code,
+	if code == CodeWrongAuthor {
+		remedy := WrongAuthorFix(false, tr)
+		fix = &remedy
+	}
+	return NewRefusals(Refusal{Code: code, Fix: fix,
 		Reason: tr.T("refus.parole.notes_refusee", StringParam("ref", notesID), StringParam("raison", check.Reason)),
 		Rule:   tr.T("regle.parole_notes")})
 }
@@ -263,9 +278,6 @@ func ApprovalLabel(r ApprovalRow, tr *Translator) string {
 		}
 		return r.Source + " " + strconv.FormatInt(r.Message, 10)
 	}
-	word := "thread"
-	if tr.Language() == "fr" {
-		word = "fil"
-	}
-	return word + " " + strconv.FormatInt(r.Thread, 10) + " msg " + strconv.FormatInt(r.Message, 10)
+	return tr.T("msg.paroles.thread_ref",
+		StringParam("fil", strconv.FormatInt(r.Thread, 10)), StringParam("msg", strconv.FormatInt(r.Message, 10))) //nolint:misspell // catalogue parameters shared with Python
 }

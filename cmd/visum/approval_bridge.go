@@ -83,7 +83,7 @@ func bridgeApproval(native nativeRead, thread, message int64) (store.ApprovalRec
 func approvalVerifyVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	// the reference Python builds from the two integers: a negative one reads as no reference
-	reference := core.BridgeReferenceText(v.posInt(0), v.posInt(1))
+	reference := core.BridgeReferenceText(v.posInt(0), v.posInt(1), native.rt.tr)
 	plan, err := core.PlanVerifiedApproval(&reference, true, native.conf.Opt("notification", "mode"), native.rt.tr)
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)

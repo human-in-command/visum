@@ -374,6 +374,22 @@ func FormatPassError(errText string) string {
 	return passErrorPrefix + truncateRunes(errText, 400)
 }
 
+// PassErrorClassLabel is a stored pass error class (`ErreurAuth`, `ErreurConnecteur`,
+// `ErreurEnvoiIncertain` — Python exception names kept in `passe.erreurs` and in report values for
+// parity) as a sentence in the language in force shows it. Any other class stands as written.
+func PassErrorClassLabel(class string, tr *Translator) string {
+	switch class {
+	case "ErreurAuth": //nolint:misspell // stored class name shared with Python
+		return tr.T("msg.collecte.erreur_auth")
+	case "ErreurConnecteur": //nolint:misspell // stored class name shared with Python
+		return tr.T("msg.collecte.erreur_connecteur")
+	case "ErreurEnvoiIncertain": //nolint:misspell // stored class name shared with Python
+		return tr.T("msg.collecte.erreur_envoi_incertain")
+	default:
+		return class
+	}
+}
+
 // MarkAnsweredWakeups marks wake-up candidates already answered by the owner in place
 // (`marquer_repondus`, visum#416).
 func MarkAnsweredWakeups(messages []WakeupMessage, answeredIDs map[int64]bool) {

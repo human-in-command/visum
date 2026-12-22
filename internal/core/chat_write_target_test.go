@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -281,6 +282,39 @@ func TestGroupMemberGaps(t *testing.T) {
 	}
 	if got := GroupMemberGaps(nil, owner, recipients, tr); len(got) != 4 {
 		t.Errorf("a group nobody read: %q", got)
+	}
+}
+
+func TestPairChatRefusalNamesTheMissingIdentity(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	noIdentity := ResolveChatTarget(nil, tr)
+	if noIdentity.Refusal == "" {
+		t.Fatal("a person with no identity cannot be reached")
+	}
+	refusal := PairChatRefusal("Nadia Example", noIdentity, tr)
+	if refusal == nil || len(refusal.Refusals) != 1 {
+		t.Fatalf("expected one refusal, got %v", refusal)
+	}
+	got := refusal.Refusals[0]
+	if got.Code != CodeCannotCreateChat {
+		t.Errorf("code: %q, want %q", got.Code, CodeCannotCreateChat)
+	}
+	if got.Fix == nil || !strings.Contains(*got.Fix, "identifier") || !strings.Contains(*got.Fix, "connector") {
+		t.Errorf("the fix names the missing identifier or connector: %+v", got.Fix)
+	}
+	if !strings.Contains(got.Reason, "Nadia Example") || !strings.Contains(got.Reason, "account_id") {
+		t.Errorf("the reason names the person and the missing identity: %q", got.Reason)
+	}
+	reachable := ResolveChatTarget([]PersonIdentity{{identityAccount, "acc-1"}}, tr)
+	if PairChatRefusal("Nadia Example", reachable, tr) != nil {
+		t.Error("a reachable person is no refusal: the caller may offer the pre-flight")
+	}
+	group := NewChatRefusals([]string{"Nadia Example : " + noIdentity.Refusal}, "rule", tr)
+	if len(group) != 1 || group[0].Fix == nil || !strings.Contains(*group[0].Fix, "connector") {
+		t.Errorf("a group refusal carries the same remedy: %+v", group)
+	}
+	if got := NewChatRefusals(nil, "rule", tr); len(got) != 0 {
+		t.Errorf("no sentence, no refusal: %+v", got)
 	}
 }
 

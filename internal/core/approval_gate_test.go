@@ -144,6 +144,28 @@ func TestApprovalStatusRefusal(t *testing.T) {
 	}
 }
 
+func TestWrongAuthorFixFollowsTheMode(t *testing.T) {
+	tr := approvalTestTranslator(t)
+	bridge := WrongAuthorFix(true, tr)
+	if !strings.Contains(bridge, `"thread N msg M"`) || strings.Contains(bridge, "notes <id>") {
+		t.Errorf("bridge fix: %q", bridge)
+	}
+	notes := WrongAuthorFix(false, tr)
+	if !strings.Contains(notes, `"notes <id>"`) || strings.Contains(notes, "thread N msg M") {
+		t.Errorf("notes fix: %q", notes)
+	}
+	fr, err := NewTranslator("fr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := WrongAuthorFix(true, fr); !strings.Contains(got, "fil N msg M") { //nolint:misspell // French label
+		t.Errorf("French bridge fix: %q", got)
+	}
+	if got := WrongAuthorFix(false, fr); !strings.Contains(got, "notes <id>") {
+		t.Errorf("French notes fix: %q", got)
+	}
+}
+
 func TestNotesApprovalRefusalCodes(t *testing.T) {
 	tr := approvalTestTranslator(t)
 	missing := VerifyNotesApproval(nil, tr)
@@ -151,9 +173,18 @@ func TestNotesApprovalRefusalCodes(t *testing.T) {
 	if code != CodeApprovalUnverified || !strings.HasPrefix(reason, `approval "notes 42" refused: `) {
 		t.Fatalf("%q %q", code, reason)
 	}
+	var refusals *RefusalsError
+	if err := NotesApprovalRefusal(missing, "42", tr); errors.As(err, &refusals) && refusals.Refusals[0].Fix != nil {
+		t.Errorf("a missing notes message keeps the catalogue fix: %q", *refusals.Refusals[0].Fix)
+	}
 	marked := VerifyNotesApproval(&NotesMessage{ChannelType: ChannelNotes, FromOwner: true, Text: "🤖 Assistant: hi"}, tr)
 	if code, _ := firstRefusal(t, NotesApprovalRefusal(marked, "42", tr)); code != CodeWrongAuthor {
 		t.Fatalf("marked: %q", code)
+	}
+	err := NotesApprovalRefusal(marked, "42", tr)
+	if !errors.As(err, &refusals) || refusals.Refusals[0].Fix == nil ||
+		!strings.Contains(*refusals.Refusals[0].Fix, `"notes <id>"`) || strings.Contains(*refusals.Refusals[0].Fix, "thread N msg M") {
+		t.Errorf("the notes refusal carries the notes fix: %v", err)
 	}
 }
 

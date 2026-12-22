@@ -208,8 +208,9 @@ func IncomingMessageWakes(m IncomingMessage) bool {
 }
 
 // WakeupSignalLine is the line sent on the control bridge (`ligne_signe`): a number and a reason, 200 characters at
-// most, nothing of the messages themselves.
+// most, nothing of the messages themselves. The reason is a stored code (`sante`, `point`, …): the line shows it in
+// the language in force; the stored value never changes.
 func WakeupSignalLine(number int64, reason string, tr *Translator) string {
-	line := tr.T("msg.regles.wakeup_signal", IntParam("numero", number), StringParam("motif", reason)) //nolint:misspell // catalogue parameters shared with Python
+	line := tr.T("msg.regles.wakeup_signal", IntParam("numero", number), StringParam("motif", tr.Value(reason))) //nolint:misspell // catalogue parameters shared with Python
 	return searchRunesPrefix(line, wakeupSignalChars)
 }
