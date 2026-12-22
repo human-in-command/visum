@@ -15,6 +15,11 @@ import (
 // SpaceCategories is the closed list of space categories (`CATEGORIES_ESPACE`).
 var SpaceCategories = []string{"perso", "pro", "autre"}
 
+// LegacyConnector is the connector a configuration that names none is read as: Microsoft 365, the first connector
+// Visum shipped. Only the legacy readings use it (a section without `provider`, a configuration without `module`), and
+// they say so in a warning.
+const LegacyConnector = "m365"
+
 // SendModes is the closed list of send modes (`MODES_ENVOI`).
 var SendModes = []string{"brouillon", "direct"}
 
