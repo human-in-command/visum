@@ -34,6 +34,21 @@ func PlanSendReport(autoWay bool, phase, supervision, channelType string, noBrid
 	return report, report.AfterEach && !noBridge
 }
 
+// CodeSendReportRequired is the public code of a send whose mandate requires a report after each send and that asked
+// to drop it (`--no-bridge`).
+const CodeSendReportRequired = "send_report_required"
+
+// RequireSendReport refuses `--no-bridge` on a send whose report is due right after it: the owner chose that
+// supervision, the agent it supervises cannot switch it off. nil when no report is due (a send the owner validated,
+// a report at the checkpoint, none, or the owner's notes chat) or when the report is not dropped. Pure.
+func RequireSendReport(report *SendReport, noBridge bool, tr *Translator) error {
+	if report == nil || !report.AfterEach || !noBridge {
+		return nil
+	}
+	return NewRefusals(Refusal{Code: CodeSendReportRequired, Rule: tr.T("regle.compte_rendu_envoi"),
+		Reason: tr.T("refus.envoi.compte_rendu_obligatoire")})
+}
+
 // SendReportValue is the report as the answer gives it, null for a send without one: where it went when it went
 // (`canal_fil` and `canal_msg` over the bridge, `notes_envoi` in the notes chat), or why it did not.
 func SendReportValue(report *SendReport) Value {

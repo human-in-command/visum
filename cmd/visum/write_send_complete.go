@@ -41,6 +41,9 @@ func (r *sendRun) planReport(ctx context.Context, c *sendCheck) (sendReportPlan,
 	}
 	report, post := core.PlanSendReport(true, phase, c.facts.MandateSupervision, channelType, r.v.flag("sans_pont"),
 		r.native.rt.tr)
+	if err := core.RequireSendReport(report, r.v.flag("sans_pont"), r.native.rt.tr); err != nil {
+		return sendReportPlan{}, err
+	}
 	plan := sendReportPlan{report: report, post: post}
 	if !post {
 		return plan, nil
