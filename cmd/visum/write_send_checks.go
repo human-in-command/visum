@@ -72,6 +72,9 @@ func (r *sendRun) check(ctx context.Context) int {
 		return r.fail(err)
 	}
 	r.evaluate(c, local, append(override.refusals, c.imageRefusals...))
+	if err := r.qualifyTopicFix(ctx, c); err != nil {
+		return r.failUsage(err.Error())
+	}
 	if r.v.text("preflight") != "" || !r.simulated {
 		c.refusals = append(c.refusals, r.preflightRefusals(c)...)
 	}
@@ -91,6 +94,33 @@ func (r *sendRun) check(ctx context.Context) int {
 		return r.fail(core.NewRefusals(c.refusals...))
 	}
 	return r.deliver(ctx, c)
+}
+
+// qualifyTopicFix tells, on a missing proposal, that the topic the pre-flight declared is not the one of the message,
+// so the matrix did not use it: the fix of the refusal then names the command that makes the message carry it.
+func (r *sendRun) qualifyTopicFix(ctx context.Context, c *sendCheck) error {
+	if r.declared == nil || r.declared.TopicID == nil || r.target.Message == nil {
+		return nil
+	}
+	var topicID *int64
+	if id, ok := r.target.Message["sujet_id"].(int64); ok {
+		topicID = &id
+	}
+	if core.DeclaredTopicDrives(*r.declared.TopicID, topicID, cmdRowString(r.target.Message, "sujet_source")) {
+		return nil
+	}
+	for i := range c.refusals {
+		if c.refusals[i].Code != core.CodeProposalMissing {
+			continue
+		}
+		slug, err := r.native.db.TopicSlug(ctx, *r.declared.TopicID)
+		if err != nil {
+			return err
+		}
+		fix := core.QualifyTopicFix(r.native.rt.tr, cmdMustInt(r.target.Message, "id"), slug)
+		c.refusals[i].Fix = &fix
+	}
+	return nil
 }
 
 // sendFacts locks the mode of the send and reads what its guardrails weigh: those of the message answered, or of the

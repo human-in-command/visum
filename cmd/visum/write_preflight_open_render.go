@@ -150,6 +150,16 @@ func (r *preflightOpenRun) readGroupMembers(ctx context.Context) (core.Value, in
 	return stringListValue(core.MemberLabels(raw)), 0, false
 }
 
+// undrivenTopic names the declared topic a reply to a message will not obey at the send, nil when it does or when
+// no message is answered.
+func (r *preflightOpenRun) undrivenTopic(topic *store.PreflightTopicRow) *core.UndrivenTopic {
+	if topic == nil || r.msg == nil || r.action != core.PreflightActionMessage ||
+		core.DeclaredTopicDrives(topic.ID, r.msg.TopicID, r.msg.TopicSource) {
+		return nil
+	}
+	return &core.UndrivenTopic{MessageID: r.msg.ID, Slug: topic.Slug}
+}
+
 func (r *preflightOpenRun) assembleAlerts(topic *store.PreflightTopicRow, topicText string, mode core.SendMode,
 	bundle store.PreflightContextBundle, agreementExpected bool) ([]core.PreflightAlert, []string) {
 	tr := r.native.rt.tr
@@ -165,7 +175,8 @@ func (r *preflightOpenRun) assembleAlerts(topic *store.PreflightTopicRow, topicT
 	}
 	alerts, toAsk := core.PreflightAlerts(core.PreflightContext{
 		Mode: mode, AutoSuspended: bundle.AutoSuspended, Topic: pfTopic, FreeTopic: freeTopic,
-		Action: alertsAction, ChannelType: r.channel.Type, People: bundle.AlertPeople, Cases: bundle.Cases,
+		UndrivenTopic: r.undrivenTopic(topic),
+		Action:        alertsAction, ChannelType: r.channel.Type, People: bundle.AlertPeople, Cases: bundle.Cases,
 		ExtraRecipients: bundle.ExtraRecipients, MissingRecipients: bundle.MissingRecipients,
 		GuardTypes: bundle.GuardTypes,
 	}, tr)
