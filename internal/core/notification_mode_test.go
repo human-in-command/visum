@@ -1,6 +1,7 @@
 package core
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -58,8 +59,8 @@ func TestAbsentModeWithoutAccountsSettingIsNone(t *testing.T) {
 func TestExplicitNotesWithoutMicrosoft365IsAConfigurationError(t *testing.T) {
 	tr := approvalTestTranslator(t)
 	_, err := ResolveNotificationMode("notes", false, tr)
-	appErr, ok := err.(*AppError)
-	if !ok || appErr.Code != codeConfigInvalid {
+	var appErr *AppError
+	if !errors.As(err, &appErr) || appErr.Code != codeConfigInvalid {
 		t.Fatalf("explicit notes without Microsoft 365 must be config_invalid, got %v", err)
 	}
 	if !strings.Contains(appErr.Reason, "command") || !strings.Contains(appErr.Reason, "none") {

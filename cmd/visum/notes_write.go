@@ -64,7 +64,7 @@ func (n notesWriter) SendNotes(ctx context.Context, text, nature string) (core.N
 	}
 	ref, err := core.NotesChatRef(n.native.conf.Opt("collecte", "chats_notes"), tr)
 	if err != nil {
-		return core.NotesResult{Reason: err.Error()}, nil
+		return core.NotesResult{Reason: err.Error()}, nil //nolint:nilerr // a configuration answer is a line not sent, never an error
 	}
 	system, _, err := resolveReactionSource(ctx, n.native)
 	if err != nil {

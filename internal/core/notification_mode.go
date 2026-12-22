@@ -12,8 +12,8 @@ import "strings"
 // by `welcome` as open, to be read on demand, never as signals that failed.
 const NotificationModeNone = "none"
 
-// NotesChatDefault is the Microsoft Teams self-notes chat, the default of `[collecte] chats_notes` where a Microsoft
-// 365 account is configured.
+// NotesChatDefault is the Microsoft Teams self-notes chat, the default of the `chats_notes` setting where a
+// Microsoft 365 account is configured.
 const NotesChatDefault = "48:notes"
 
 // Microsoft365Configured reports whether a Microsoft 365 account is configured: a declared account of that provider,
