@@ -55,19 +55,20 @@ func ValidGapReason(reason string) bool {
 	return containsString(gapReasons, reason)
 }
 
-// CompleteGap gives a gap the bounds its connector did not know: From is the last time the cursor of the source moved
-// (lastReadAt), To the instant of the pass. A gap without a channel or with an unknown reason is refused: the caller
+// CompleteGap gives a gap the bounds its connector did not know: To is the instant of the pass, From the last time the
+// cursor of the source moved (lastReadAt), unless that is after To: what was cut then lies before lastReadAt, and the
+// start stays unknown rather than naming the window that was read. A gap without a channel or with an unknown reason is refused: the caller
 // tells it as a warning instead of recording it.
 func CompleteGap(gap CollectionGap, lastReadAt, now string) (CollectionGap, bool) {
 	gap.Channel = strings.TrimSpace(gap.Channel)
 	if gap.Channel == "" || !ValidGapReason(gap.Reason) {
 		return CollectionGap{}, false
 	}
-	if gap.From == "" {
-		gap.From = lastReadAt
-	}
 	if gap.To == "" {
 		gap.To = now
+	}
+	if gap.From == "" && lastReadAt <= gap.To {
+		gap.From = lastReadAt
 	}
 	if gap.From != "" && gap.To != "" && gap.From > gap.To {
 		gap.From, gap.To = gap.To, gap.From
