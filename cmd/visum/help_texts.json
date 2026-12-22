@@ -2971,7 +2971,16 @@
     "key": "cmd.health"
    },
    "kind": "leaf",
-   "options": [],
+   "options": [
+    {
+     "flags": [
+      "--notify"
+     ],
+     "help": {
+      "key": "arg.notify"
+     }
+    }
+   ],
    "positionals": []
   },
   "help": {

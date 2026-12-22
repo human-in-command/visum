@@ -93,6 +93,16 @@ func (d *DB) nowISO() string {
 // and brings it to the latest migration (depot.ouvrir). The caller closes it with Close. An empty path
 // opens an in-memory database, for tests.
 func OpenDepot(ctx context.Context, path string) (*DB, error) {
+	return openDepotBusy(ctx, path, defaultBusyMs)
+}
+
+// OpenDepotBusy is OpenDepot with a busy timeout of busyMs milliseconds on every statement: a check that must
+// answer in seconds (`health --notify`) fails on a locked database instead of waiting the 30 s of the store.
+func OpenDepotBusy(ctx context.Context, path string, busyMs int) (*DB, error) {
+	return openDepotBusy(ctx, path, busyMs)
+}
+
+func openDepotBusy(ctx context.Context, path string, busyMs int) (*DB, error) {
 	if path == "" || path == ":memory:" {
 		db, err := OpenMemory()
 		if err != nil {
@@ -104,23 +114,8 @@ func OpenDepot(ctx context.Context, path string) (*DB, error) {
 		}
 		return &DB{db: db}, nil
 	}
-	if dir := filepath.Dir(path); dir != "" && dir != "." {
-		missing := false
-		if _, serr := os.Stat(dir); errors.Is(serr, os.ErrNotExist) {
-			missing = true
-		} else if serr != nil {
-			return nil, fmt.Errorf("read the database folder: %w", serr)
-		}
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return nil, fmt.Errorf("create the database folder: %w", err)
-		}
-		// a folder that was already there keeps its rights: the depot tightens only what it made
-		// (the Python depot only creates the folder of a missing database, and chmods the file)
-		if missing {
-			if _, err := platform.Protect(dir); err != nil {
-				return nil, fmt.Errorf("protect the database folder: %w", err)
-			}
-		}
+	if err := ensureDepotFolder(filepath.Dir(path)); err != nil {
+		return nil, err
 	}
 	fresh := false
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
@@ -136,7 +131,7 @@ func OpenDepot(ctx context.Context, path string) (*DB, error) {
 			return nil, fmt.Errorf("protect the database: %w", err)
 		}
 	}
-	db, err := Open(FileDSN(path))
+	db, err := Open(FileDSNBusy(path, busyMs))
 	if err != nil {
 		return nil, err
 	}
@@ -145,6 +140,30 @@ func OpenDepot(ctx context.Context, path string) (*DB, error) {
 		return nil, err
 	}
 	return &DB{db: db, path: path}, nil
+}
+
+// ensureDepotFolder creates the folder of a database when it is missing, for the owner only. "" and "." need nothing.
+func ensureDepotFolder(dir string) error {
+	if dir == "" || dir == "." {
+		return nil
+	}
+	missing := false
+	if _, serr := os.Stat(dir); errors.Is(serr, os.ErrNotExist) {
+		missing = true
+	} else if serr != nil {
+		return fmt.Errorf("read the database folder: %w", serr)
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("create the database folder: %w", err)
+	}
+	// a folder that was already there keeps its rights: the depot tightens only what it made
+	// (the Python depot only creates the folder of a missing database, and chmods the file)
+	if missing {
+		if _, err := platform.Protect(dir); err != nil {
+			return fmt.Errorf("protect the database folder: %w", err)
+		}
+	}
+	return nil
 }
 
 // Close releases the database.

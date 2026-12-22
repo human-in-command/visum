@@ -1,7 +1,9 @@
 // The native `visum health` command (#764): one read-only collection verdict per active account — the age of its last
 // good pass against the freshness limit, its failed passes in a row, the state of its token or session — plus the state
-// of the wake-up signal. Nothing is written, nothing leaves the machine. The exit code is 4 when something is degraded,
-// so a scheduler or a script can act on it without reading the answer. The same block heads `welcome` and `state`.
+// of the wake-up signal. Nothing is written and nothing leaves the machine, except with `--notify` (#765): then the
+// check is the dead-man's switch and writes only the marks of its alerts (health_notify.go). The exit code is 4 when
+// something is degraded, so a scheduler or a script can act on it without reading the answer. The same block heads
+// `welcome` and `state`.
 package main
 
 import (
@@ -25,7 +27,7 @@ func runHealth(argv []string, req request, prog0 string, stdout, stderr io.Write
 		return writeUsage(argv, nil, invalidActorReason(invalidBefore), stdout, stderr)
 	}
 	const internal = "health"
-	parsed := parseLeaf(argv[req.index+1:], before, leafSpec{})
+	parsed := parseLeaf(argv[req.index+1:], before, leafSpec{allowNotify: true})
 	if parsed.help {
 		return writeHelp(argv, internal, stdout, stderr)
 	}
@@ -36,6 +38,9 @@ func runHealth(argv []string, req request, prog0 string, stdout, stderr io.Write
 		return writeUsage(argv, nil, unrecognizedReason(unrecognized), stdout, stderr)
 	}
 	wantJSON := parsed.globals.json
+	if parsed.notify {
+		return runHealthNotify(prog0, argv, parsed.globals, wantJSON, stdout, stderr)
+	}
 	native, code, ok := openNativeRead(prog0, internal, argv, parsed.globals, wantJSON, stdout, stderr)
 	if !ok {
 		return code

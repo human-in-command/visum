@@ -1,5 +1,7 @@
 [Unit]
 Description=Visum: collection pass (mail, calendar, search indexing); wakes the assistant on new items
+# A failed pass (timeout, crash) starts the health check at once; it alerts only if a verdict is degraded.
+OnFailure=assistant-sante.service
 
 [Service]
 Type=oneshot

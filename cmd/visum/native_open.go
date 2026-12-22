@@ -1,0 +1,52 @@
+// The opening of the native read side (#765): openNativeOn opens the database of a read with a given open function and
+// returns the failure instead of writing it, so that `health --notify` can answer a database it could not read with a
+// short busy timeout. openNativeRead (state.go) keeps its answer and its exit codes; both paths share the same gates.
+
+package main
+
+import (
+	"context"
+	"errors"
+	"os"
+	"time"
+
+	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/store"
+)
+
+// openNativeOn opens the database of a read with the configuration it loaded, through open (the store's default, or
+// a shorter busy timeout). The failure is returned, not written: the caller decides what it answers.
+func openNativeOn(rt runtimeConfig, argv []string, globals globalOpts,
+	open func(context.Context, string) (*store.DB, error)) (nativeRead, error) {
+	now := time.Now()
+	ctx := context.Background()
+	db, err := open(ctx, resolveDBPath(rt.conf, globals))
+	if err != nil {
+		return nativeRead{}, err
+	}
+	servedBySocket, peerUID := servedIdentity(os.Getenv)
+	keyRec, gerr := enforceClientKeyGate(ctx, db, rt.conf, scan(argv).command,
+		resolvePresentedClientKey(globals.clientKey, os.Getenv), servedBySocket)
+	if gerr != nil {
+		_ = db.Close()
+		return nativeRead{}, gerr
+	}
+	db.SetCaller(auditCallerOf(keyRec, peerUID))
+	conf, cerr := effectiveConf(ctx, db, rt)
+	if cerr != nil {
+		_ = db.Close()
+		return nativeRead{}, cerr
+	}
+	return nativeRead{rt: rt, db: db, conf: conf, now: now, gateWarnings: &warnSink{},
+		claims: &approvalClaims{}}, nil
+}
+
+// nativeFailure is the failure a read answers when its database cannot be opened: the error's own refusal when it
+// is one (a client key), a usage failure otherwise.
+func nativeFailure(err error) core.Failure {
+	var appErr *core.AppError
+	if errors.As(err, &appErr) {
+		return appErr
+	}
+	return &core.AppError{Code: "usage", Reason: err.Error()}
+}

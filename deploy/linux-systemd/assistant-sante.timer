@@ -1,0 +1,12 @@
+[Unit]
+Description=Visum: collection health check every 15 min, around the clock (the dead-man's switch)
+
+[Timer]
+# Every 15 min, day and night: a stopped collection must be noticed outside the working hours too. Persistent=true runs
+# a missed check at the next start, after a sleep or a reboot. No fixed UTC hour: it would drift with DST.
+OnCalendar=*-*-* *:0/15
+Persistent=true
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

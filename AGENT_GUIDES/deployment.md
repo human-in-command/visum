@@ -50,7 +50,7 @@ The write journal (`ecritures.log`) follows the database in use: `ASSISTANT_ECRI
 
 ## Background Schedulers
 
-Native schedulers run three jobs: `visum collect` every 5 minutes (mail, calendar, indexing), `visum collect --teams` every minute (Teams chats and notes chat), and `visum backup` once a day. Working hours (weekdays 08:00–20:00 local time) and overlap locks are enforced in code. **No installer activates anything**: always confirm with the owner before enabling timers.
+Native schedulers run four jobs: `visum collect` every 5 minutes (mail, calendar, indexing), `visum collect --teams` every minute (Teams chats and notes chat), `visum backup` once a day, and `visum health --notify` every 15 minutes (the dead-man's switch: it alerts the owner when collection stopped or degraded, even if no pass ran). Working hours (weekdays 08:00–20:00 local time) and overlap locks are enforced in code. **No installer activates anything**: always confirm with the owner before enabling timers.
 
 ### Linux (systemd user units in `deploy/linux-systemd/`)
 
@@ -60,15 +60,15 @@ The unit files under `deploy/linux-systemd/` invoke `%h/.local/bin/visum` (place
 sh deploy/linux-systemd/installer.sh
 ```
 
-`deploy/linux-systemd/installer.sh` copies `assistant-collecte.{service,timer}`, `assistant-teams.{service,timer}`, and `assistant-sauvegarde.{service,timer}` into `~/.config/systemd/user/` and runs `systemctl --user daemon-reload` without enabling them.
+`deploy/linux-systemd/installer.sh` copies `assistant-collecte.{service,timer}`, `assistant-teams.{service,timer}`, `assistant-sauvegarde.{service,timer}`, and `assistant-sante.{service,timer}` into `~/.config/systemd/user/` and runs `systemctl --user daemon-reload` without enabling them.
 
 Enable, inspect, and stop (only after owner confirmation):
 
 ```sh
-systemctl --user enable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer
+systemctl --user enable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer assistant-sante.timer
 systemctl --user list-timers 'assistant-*'
 journalctl --user -u assistant-collecte.service -n 50
-systemctl --user disable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer
+systemctl --user disable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer assistant-sante.timer
 ```
 
 ### macOS (`launchd` in `deploy/macos/`)
@@ -79,7 +79,7 @@ The installer takes the first executable one among `~/.local/bin/visum`, `/usr/l
 sh deploy/macos/installer.sh   # or VISUM_BIN=/path/to/visum sh deploy/macos/installer.sh
 ```
 
-Creates secured folders (`0700`) and installs three LaunchAgents in `~/Library/LaunchAgents/` (`local.assistant.collecte`, `local.assistant.teams`, `local.assistant.sauvegarde`), logging stderr to `~/.local/state/assistant/journaux/`. Enable and stop with:
+Creates secured folders (`0700`) and installs four LaunchAgents in `~/Library/LaunchAgents/` (`local.assistant.collecte`, `local.assistant.teams`, `local.assistant.sauvegarde`, `local.assistant.sante`, the last one every 15 min), logging stderr to `~/.local/state/assistant/journaux/`. Enable and stop with:
 
 ```sh
 launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/local.assistant.collecte.plist
@@ -94,7 +94,7 @@ Runs `visum.exe` (`-Visum PATH`, `VISUM_BIN`, or `%LOCALAPPDATA%\visum\visum.exe
 powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\installer.ps1
 ```
 
-Finds `visum.exe`, creates secured folders with user-SID NTFS ACLs, and registers disabled tasks under `\Assistant\` (`collecte`, `teams`, `sauvegarde`). Enable with `Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte` (same for `teams`, `sauvegarde`).
+Finds `visum.exe`, creates secured folders with user-SID NTFS ACLs, and registers disabled tasks under `\Assistant\` (`collecte`, `teams`, `sauvegarde`, `sante`: `health --notify` every 15 min). Enable with `Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte` (same for `teams`, `sauvegarde`, `sante`).
 
 ## Initial Account Setup Sequence
 

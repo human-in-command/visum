@@ -44,14 +44,18 @@ Sous Windows, dans `assistant.ini`, un `%` littéral s'écrit `%%`, et les varia
 ## Installer la planification
 
 Les planificateurs lancent `collect` toutes les 5 min, `collect --teams` chaque minute et `backup` une fois
-par jour, comme les unités systemd. La fenêtre horaire (jours ouvrés, 8h-20h, heure locale) est décidée par le code, et
+par jour, comme les unités systemd, et `health --notify` toutes les 15 min (le signal d'absence de collecte). La fenêtre horaire (jours ouvrés, 8h-20h, heure locale) est décidée par le code, et
 chaque passe prend un verrou : deux passes ne se chevauchent jamais. Aucun installateur n'**active** rien :
 l'activation est la bascule, décidée avec le titulaire.
 
 ### Linux (poste d'origine, inchangé)
 
 `deploy/linux-systemd/installer.sh` copie les unités user, puis
-`systemctl --user enable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer`.
+`systemctl --user enable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer assistant-sante.timer`.
+
+Le signal d'absence de collecte (`assistant-sante.timer`, toutes les 15 min, `Persistent=true`) lance `visum health --notify`.
+Les unités de collecte et de Teams le désignent par `OnFailure=` : après une passe en échec, la vérification part tout de
+suite, et n'alerte que si un verdict est dégradé.
 
 ### macOS (launchd)
 
@@ -62,13 +66,14 @@ sh deploy/macos/installer.sh                 # ou VISUM_BIN=/chemin/visum sh dep
 ```
 
 Il crée `~/.config/assistant`, `~/.config/m365`, `~/.local/state/assistant/journaux` et `~/.local/state/m365` en `700`,
-puis copie dans `~/Library/LaunchAgents` les trois agents, qui lancent le binaire retenu :
+puis copie dans `~/Library/LaunchAgents` les quatre agents, qui lancent le binaire retenu :
 
 | Agent | Commande | Période |
 |---|---|---|
 | `local.assistant.collecte` | `collect` | toutes les 5 min (`StartInterval` 300) |
 | `local.assistant.teams` | `collect --teams` | chaque minute (`StartInterval` 60) |
 | `local.assistant.sauvegarde` | `backup` | chaque jour à 12h30, heure locale |
+| `local.assistant.sante` | `health --notify` | toutes les 15 min (`StartInterval` 900) |
 
 Priorité basse (`Nice` 15, `LowPriorityIO`, `ProcessType` Background), comme les unités systemd. La sortie standard
 est jetée ; la sortie d'erreur va dans `~/.local/state/assistant/journaux/<agent>.log`.
@@ -98,11 +103,12 @@ Il :
 | `\Assistant\collecte` | `collect` | toutes les 5 min | 8 min |
 | `\Assistant\teams` | `collect --teams` | chaque minute | 3 min |
 | `\Assistant\sauvegarde` | `backup` | chaque jour à 12h30 (rattrapée si le poste était éteint) | 30 min |
+| `\Assistant\sante` | `health --notify` | toutes les 15 min (rattrapée si le poste était éteint) | 2 min |
 
 Elles lancent `visum.exe …` (une fenêtre de console peut clignoter), priorité basse, une seule instance à la fois, et seulement quand l'utilisateur a ouvert sa session. Activer, puis arrêter :
 
 ```powershell
-Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte     # idem teams, sauvegarde
+Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte     # idem teams, sauvegarde, sante
 Disable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte
 ```
 

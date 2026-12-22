@@ -50,36 +50,12 @@ func openNativeRead(prog0, internal string, argv []string, globals globalOpts, w
 	if !ok {
 		return nativeRead{}, code, false
 	}
-	now := time.Now()
-	ctx := context.Background()
-	fail := func(reason string) int {
-		return writeFailure(internal, &core.AppError{Code: "usage", Reason: reason},
-			now, rt.loc, rt.tr, wantJSON, stdout, stderr)
-	}
-	db, err := store.OpenDepot(ctx, resolveDBPath(rt.conf, globals))
+	native, err := openNativeOn(rt, argv, globals, store.OpenDepot)
 	if err != nil {
-		return nativeRead{}, fail(err.Error()), false
+		return nativeRead{}, writeFailure(internal, nativeFailure(err), time.Now(), rt.loc, rt.tr, wantJSON,
+			stdout, stderr), false
 	}
-	servedBySocket, peerUID := servedIdentity(os.Getenv)
-	keyRec, gerr := enforceClientKeyGate(ctx, db, rt.conf, scan(argv).command,
-		resolvePresentedClientKey(globals.clientKey, os.Getenv), servedBySocket)
-	if gerr != nil {
-		_ = db.Close()
-		var appErr *core.AppError
-		failure := &core.AppError{Code: "usage", Reason: gerr.Error()}
-		if errors.As(gerr, &appErr) {
-			failure = appErr // client_key_required / client_key_invalid, with their exit code 7
-		}
-		return nativeRead{}, writeFailure(internal, failure, now, rt.loc, rt.tr, wantJSON, stdout, stderr), false
-	}
-	db.SetCaller(auditCallerOf(keyRec, peerUID))
-	conf, cerr := effectiveConf(ctx, db, rt)
-	if cerr != nil {
-		_ = db.Close()
-		return nativeRead{}, fail(cerr.Error()), false
-	}
-	return nativeRead{rt: rt, db: db, conf: conf, now: now, gateWarnings: &warnSink{},
-		claims: &approvalClaims{}}, 0, true
+	return native, 0, true
 }
 
 // effectiveConf is the configuration a call reads: the file's (the demo one for a trial database) with the set values
