@@ -108,3 +108,47 @@ func TestDeclaredChatsNotesIsNeverReplaced(t *testing.T) {
 		t.Errorf("a declared empty chats_notes must stay empty, got %q", got)
 	}
 }
+
+func TestNotesLineIsNeverAnErrorWhenNoChannelIsThere(t *testing.T) {
+	tr := approvalTestTranslator(t)
+	modeErr := &AppError{Code: codeConfigInvalid, Reason: "mode is wrong"}
+	if got := NotesLineBlocked("", modeErr, "48:notes", tr); got != "mode is wrong" {
+		t.Errorf("a mode in error is the reason the line is not sent: %q", got)
+	}
+	if got := NotesLineBlocked(NotificationModeNone, nil, "48:notes", tr); got == "" {
+		t.Error("mode none must block the notes line with a reason")
+	}
+	if got := NotesLineBlocked("notes", nil, "", tr); got == "" {
+		t.Error("no notes chat declared must block the line with its reason, not a crash")
+	}
+	if got := NotesLineBlocked("notes", nil, "48:notes", tr); got != "" {
+		t.Errorf("a declared notes chat in notes mode may go on: %q", got)
+	}
+}
+
+func TestNotesModeWithoutMicrosoft365IsDetected(t *testing.T) {
+	gmail := NewINI()
+	if err := gmail.Set("connecteur", "module", "gmail"); err != nil {
+		t.Fatal(err)
+	}
+	if err := gmail.Set("notification", "mode", " NOTES "); err != nil {
+		t.Fatal(err)
+	}
+	if !NotesModeWithoutMicrosoft365(gmail) {
+		t.Error("explicit notes with a Gmail account only is the case the collection carries on past")
+	}
+	m365 := NewINI()
+	if err := m365.Set("notification", "mode", "notes"); err != nil {
+		t.Fatal(err)
+	}
+	if NotesModeWithoutMicrosoft365(m365) {
+		t.Error("explicit notes with the default Microsoft 365 module is a normal install")
+	}
+	absent := NewINI()
+	if err := absent.Set("connecteur", "module", "gmail"); err != nil {
+		t.Fatal(err)
+	}
+	if NotesModeWithoutMicrosoft365(absent) {
+		t.Error("an absent mode resolves to none, not to a configuration error")
+	}
+}

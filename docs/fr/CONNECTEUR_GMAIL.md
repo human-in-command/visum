@@ -40,7 +40,8 @@ envoi_mode = brouillon
 agendas = *
 
 [notification]
-mode = notes
+; sans compte Microsoft 365, il n'y a pas de chat de notes Teams : none, ou command avec commande_reveil
+mode = none
 ```
 
 > **Rétrocompatibilité** : les configurations mono-connecteur (`[connecteur] module = gmail`) ou multi-connecteurs simples (`[connecteurs] actifs = m365, gmail`) restent 100 % prises en charge. Pour mettre en pause tout un espace (ex. pendant des congés), passez `actif = 0` sous `[espace.<slug>]`.

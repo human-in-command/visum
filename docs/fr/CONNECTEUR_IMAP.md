@@ -28,7 +28,8 @@ identifiant = vous@exemple.org
 envoi_mode = brouillon
 
 [notification]
-mode = notes
+; sans compte Microsoft 365, il n'y a pas de chat de notes Teams : none, ou command avec commande_reveil
+mode = none
 ```
 
 > **Rétrocompatibilité** : les configurations mono-connecteur (`[connecteur] module = imap`) ou multi-connecteurs simples (`[connecteurs] actifs = m365, gmail, imap`) restent 100 % prises en charge. Passez `actif = 0` sous `[espace.<slug>]` pour mettre en pause tout un espace.

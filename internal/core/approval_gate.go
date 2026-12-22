@@ -167,11 +167,11 @@ func PlanVerifiedApproval(reference *string, threadsAllowed bool, notificationRa
 		return ApprovalPlan{}, approvalRefusal(CodeApprovalOutsideMode,
 			tr.T("refus.parole.hors_mode_notes", StringParam("ref", pythonStrip(given))), tr)
 	}
-	// The gate asks one thing: is the channel the bridge? An absent mode is named as notes, the value every install
-	// with a Microsoft 365 account resolves to, so its refusal text stays as it was (ResolveNotificationMode).
-	mode := strings.ToLower(pythonStrip(notificationRaw))
-	if mode == "" {
-		mode = "notes"
+	// The gate asks one thing: is the channel the bridge? It keeps the validation and the refusal texts it always had:
+	// an absent mode is notes, as with a Microsoft 365 account (ResolveNotificationMode with microsoft365 true).
+	mode, err := ResolveNotificationMode(notificationRaw, true, tr)
+	if err != nil {
+		return ApprovalPlan{}, err
 	}
 	if mode != "bridge" {
 		return ApprovalPlan{}, approvalRefusal(CodeApprovalOutsideMode, tr.T("refus.parole.hors_mode",

@@ -65,7 +65,7 @@ func (r *sendRun) postReport(ctx context.Context, c *sendCheck, sendID int64, re
 func (r *sendRun) deliverReport(ctx context.Context, text, summary string) (core.SentReport, error) {
 	mode, err := core.ConfiguredNotificationMode(r.native.conf, r.native.rt.tr)
 	if err != nil {
-		return core.SentReport{}, err
+		return core.SentReport{}, reportUndelivered{err.Error()}
 	}
 	if mode != "bridge" {
 		system, native, err := resolveReactionSource(ctx, r.native)

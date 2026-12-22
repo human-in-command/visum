@@ -216,10 +216,15 @@ func (c *collectCall) execute(ctx context.Context, plan core.CollectPlan) int {
 	var wake core.WakeupNotifier
 	if core.CollectNeedsNotifier(mode, c.dryRun) {
 		var err error
-		notes := notesWriter{native: c.native, warn: func(w string) { c.warnings = append(c.warnings, w) }}
-		wake, err = notifier.New(c.native.conf, notifier.Options{Translator: c.native.rt.tr, Notes: notes})
-		if err != nil {
-			return c.appFailure(err)
+		if core.NotesModeWithoutMicrosoft365(c.native.conf) {
+			// The collection carries on: its wake-ups are kept, as with none, and the error is a warning.
+			c.warnings = append(c.warnings, c.native.rt.tr.T("erreur.notification.mode_sans_microsoft365"))
+		} else {
+			notes := notesWriter{native: c.native, warn: func(w string) { c.warnings = append(c.warnings, w) }}
+			wake, err = notifier.New(c.native.conf, notifier.Options{Translator: c.native.rt.tr, Notes: notes})
+			if err != nil {
+				return c.appFailure(err)
+			}
 		}
 	}
 	lock, err := c.native.db.NewCollectionLock(ctx, plan.LockName)

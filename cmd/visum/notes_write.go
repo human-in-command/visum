@@ -50,9 +50,9 @@ func (e notesHTTPFailure) Error() string { return e.reason }
 // configuration is an error.
 func (n notesWriter) SendNotes(ctx context.Context, text, nature string) (core.NotesResult, error) {
 	tr := n.native.rt.tr
-	mode, err := core.ConfiguredNotificationMode(n.native.conf, tr)
-	if err != nil {
-		return core.NotesResult{}, err
+	mode, modeErr := core.ConfiguredNotificationMode(n.native.conf, tr)
+	if reason := core.NotesLineBlocked(mode, modeErr, n.native.conf.Opt("collecte", "chats_notes"), tr); reason != "" {
+		return core.NotesResult{Reason: reason}, nil
 	}
 	if mode == "bridge" {
 		return core.NotesResult{}, &core.AppError{Code: "config_invalide", Reason: "self-notes notification is only " +
@@ -64,7 +64,7 @@ func (n notesWriter) SendNotes(ctx context.Context, text, nature string) (core.N
 	}
 	ref, err := core.NotesChatRef(n.native.conf.Opt("collecte", "chats_notes"), tr)
 	if err != nil {
-		return core.NotesResult{}, err
+		return core.NotesResult{Reason: err.Error()}, nil
 	}
 	system, _, err := resolveReactionSource(ctx, n.native)
 	if err != nil {

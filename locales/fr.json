@@ -1215,6 +1215,7 @@
   "msg.notification.card_reply_here": "Répondre ici même : votre message vaut décision (parole « notes <id> »).",
   "msg.notification.delay_not_int": "réglage [notification] delai_s : un entier attendu",
   "msg.notification.empty": "notification vide",
+  "msg.notification.no_channel": "aucune note n'est écrite dans le chat de notes à soi : [notification] mode = none, aucun canal de réveil n'est configuré",
   "msg.notification.empty_wake_line": "refus : ligne de réveil vide",
   "msg.notification.held_by_cap": "{n} notification(s) retenue(s) par le plafond : voir `{prog} wakeup list`.",
   "msg.notification.hourly_cap": "{prefixe} : plafond de {plafond} notifications par heure atteint",

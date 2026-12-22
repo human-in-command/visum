@@ -69,8 +69,12 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	if opts.EmbeddingModel == "" {
 		opts.EmbeddingModel = "multilingual-e5-small"
 	}
-	if mode, merr := core.ConfiguredNotificationMode(native.conf, tr); merr == nil {
-		opts.NoWakeChannel = mode == core.NotificationModeNone
+	notifMode, notifErr := core.ConfiguredNotificationMode(native.conf, tr)
+	opts.NoWakeChannel = core.NotesModeWithoutMicrosoft365(native.conf) ||
+		(notifErr == nil && notifMode == core.NotificationModeNone)
+	notifWarning := ""
+	if notifErr != nil {
+		notifWarning = notifErr.Error()
 	}
 	result, err := native.db.Welcome(context.Background(), opts)
 	if err != nil {
@@ -87,6 +91,9 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	}
 	if result.OnboardingWarn != "" {
 		warnings = append(warnings, result.OnboardingWarn)
+	}
+	if notifWarning != "" {
+		warnings = append(warnings, notifWarning)
 	}
 	data := withHealthBlock(welcomeData(result, native, mode, complement, parsed.short, safety), native, &warnings)
 	data = withCollectionGaps(data, result.Gaps, native.rt.loc)

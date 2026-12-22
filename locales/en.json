@@ -1215,6 +1215,7 @@
   "msg.notification.card_reply_here": "Reply right here: your message counts as the decision (approval \"notes <id>\").",
   "msg.notification.delay_not_int": "setting [notification] delai_s: integer expected",
   "msg.notification.empty": "empty notification",
+  "msg.notification.no_channel": "no note is written in the self-notes chat: [notification] mode = none, no wake channel is configured",
   "msg.notification.empty_wake_line": "refused: empty wake line",
   "msg.notification.held_by_cap": "{n} notification(s) held by the cap: see `{prog} wakeup list`.",
   "msg.notification.hourly_cap": "{prefixe}: cap of {plafond} notifications per hour reached",

@@ -75,3 +75,27 @@ func ApplyAccountDefaults(f *INIFile) {
 	}
 	_ = f.Set(CollectSection, "chats_notes", NotesChatDefault)
 }
+
+// NotesModeWithoutMicrosoft365 says whether `[notification] mode` is set to notes while no Microsoft 365 account is
+// configured: a configuration error for the wake-ups, which the collection reports as a warning and carries on with
+// (the wake-ups are then kept, as in none), never a refusal to collect.
+func NotesModeWithoutMicrosoft365(f *INIFile) bool {
+	raw, _ := f.Value("notification", "mode")
+	return strings.ToLower(pythonStrip(raw)) == "notes" && !Microsoft365Configured(f)
+}
+
+// NotesLineBlocked says why no line can be written in the notes chat at all, before any lookup of the database: the
+// mode is in error or none, or the collection declares no notes chat. The answer is the reason the line is not sent,
+// never an error after a send has gone out. "" when the line may go on.
+func NotesLineBlocked(mode string, modeErr error, chatsNotes string, tr *Translator) string {
+	if modeErr != nil {
+		return modeErr.Error()
+	}
+	if mode == NotificationModeNone {
+		return tr.T("msg.notification.no_channel")
+	}
+	if _, err := NotesChatRef(chatsNotes, tr); err != nil {
+		return err.Error()
+	}
+	return ""
+}
