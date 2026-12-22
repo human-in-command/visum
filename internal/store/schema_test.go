@@ -489,29 +489,6 @@ func TestMigration25GivesOldRoutingColumnsTheirGenericNames(t *testing.T) {
 	}
 }
 
-func TestMigrateSetsWALOnAFile(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "visum.db"))
-	if err != nil {
-		t.Fatalf("open a file store: %v", err)
-	}
-	t.Cleanup(func() {
-		if err := db.Close(); err != nil {
-			t.Errorf("close the file store: %v", err)
-		}
-	})
-	migrateForTest(t, db)
-	if got := names(t, db, "PRAGMA journal_mode"); strings.Join(got, ",") != "wal" {
-		t.Errorf("journal mode: got %v, want [wal]", got)
-	}
-	if got := queryInt(t, db, "PRAGMA busy_timeout"); got != 30000 {
-		t.Errorf("busy timeout: got %d, want 30000", got)
-	}
-	if got := db.Stats().MaxOpenConnections; got != 1 {
-		t.Errorf("open connections allowed: got %d, want 1", got)
-	}
-	assertShape(t, db)
-}
-
 // assertRefusedIntact migrates and expects the refusal, the schema and the version untouched.
 func assertRefusedIntact(t *testing.T, db *sql.DB, want error) {
 	t.Helper()

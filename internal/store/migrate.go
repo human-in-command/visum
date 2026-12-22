@@ -53,8 +53,9 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 }
 
 // MigrateWith brings the database to LatestVersion. The store is one connection wide, as the Python implementation
-// is: the pool is set to one connection, so the pragmas set here (WAL, busy timeout, foreign keys on) hold for every
-// statement that follows. A database the chain does not know (ErrUnknownSchema) or a newer one (ErrNewerSchema) is
+// is: the pool is set to one connection. The journal mode, the busy timeout and the foreign keys come from the DSN
+// (FileDSN), so they hold on every connection the pool makes; foreign keys are turned back on here once the chain
+// ran, for a database opened without that DSN (in memory). A database the chain does not know (ErrUnknownSchema) or a newer one (ErrNewerSchema) is
 // refused, its schema and version untouched; a migration that fails or adds foreign key violations is rolled back,
 // the ones before it kept.
 func MigrateWith(ctx context.Context, db *sql.DB, opts MigrateOptions) (err error) {
@@ -68,13 +69,6 @@ func MigrateWith(ctx context.Context, db *sql.DB, opts MigrateOptions) (err erro
 			err = errors.Join(err, fmt.Errorf("release the store connection: %w", cerr))
 		}
 	}()
-	var mode string
-	if err := c.QueryRowContext(ctx, "PRAGMA journal_mode=WAL").Scan(&mode); err != nil {
-		return fmt.Errorf("set the journal mode: %w", err)
-	}
-	if err := execAll(ctx, c, "PRAGMA busy_timeout=30000"); err != nil {
-		return err
-	}
 	defer func() {
 		if _, ferr := c.ExecContext(context.WithoutCancel(ctx), "PRAGMA foreign_keys=ON"); ferr != nil {
 			err = errors.Join(err, fmt.Errorf("turn foreign keys back on: %w", ferr))

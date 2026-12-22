@@ -136,7 +136,7 @@ func OpenDepot(ctx context.Context, path string) (*DB, error) {
 			return nil, fmt.Errorf("protect the database: %w", err)
 		}
 	}
-	db, err := Open(path)
+	db, err := Open(FileDSN(path))
 	if err != nil {
 		return nil, err
 	}
