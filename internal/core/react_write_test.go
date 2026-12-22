@@ -70,10 +70,19 @@ func TestUncertainReactionFailure(t *testing.T) {
 }
 
 func TestReactJournalLine(t *testing.T) {
-	if ReactJournalKind != "teams-reaction" || ReactJournalUncertainKind != "teams-reaction-incertain" {
-		t.Fatalf("kinds %q %q", ReactJournalKind, ReactJournalUncertainKind)
+	if got := ReactJournalKind("m365"); got != "teams-reaction" {
+		t.Fatalf("m365 reaction kind = %q, want %q", got, "teams-reaction")
 	}
-	line, err := SendJournalLine("2026-12-21T10:11:12.345Z", ReactJournalKind, "Daniel\tOkafor",
+	if got := ReactJournalUncertainKind("m365"); got != "teams-reaction-incertain" {
+		t.Fatalf("m365 uncertain reaction kind = %q, want %q", got, "teams-reaction-incertain")
+	}
+	if got := ReactJournalKind("whatsapp"); got != "whatsapp-reaction" {
+		t.Fatalf("whatsapp reaction kind = %q, want %q", got, "whatsapp-reaction")
+	}
+	if got := ReactJournalUncertainKind("whatsapp"); got != "whatsapp-reaction-incertain" {
+		t.Fatalf("whatsapp uncertain reaction kind = %q, want %q", got, "whatsapp-reaction-incertain")
+	}
+	line, err := SendJournalLine("2026-12-21T10:11:12.345Z", ReactJournalKind("m365"), "Daniel\tOkafor",
 		"declared: ok ; PF-4", "\U0001F44D")
 	if err != nil {
 		t.Fatal(err)
@@ -82,7 +91,7 @@ func TestReactJournalLine(t *testing.T) {
 	if line != want {
 		t.Errorf("line = %q, want %q", line, want)
 	}
-	uncertain, err := SendJournalLine("2026-12-21T10:11:12Z", ReactJournalUncertainKind, "Daniel", "- ; PF-4", "like")
+	uncertain, err := SendJournalLine("2026-12-21T10:11:12Z", ReactJournalUncertainKind("m365"), "Daniel", "- ; PF-4", "like")
 	if err != nil {
 		t.Fatal(err)
 	}

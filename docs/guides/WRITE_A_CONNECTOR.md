@@ -90,7 +90,7 @@ A connector that sends implements `ConnectorWrite` (`SendChat`, `SendOwnerMail`)
 2. Refuse what the connector does not do (a mail, an inline image, an attachment) before any request, with a translated message.
 3. **Never replay a write.** When the request may have left the machine and the answer is unknown (timeout, cut connection, `5xx`), return a `ConnectorError` of code `core.CodeWriteUncertain` (the helpers of `internal/connectors/failure.go` classify a failure for you). Visum then locks the send reservation. Never use it when the failure is certain before the send (a `4xx`).
 4. Close direct sending until the owner opts in, and return `DraftOnly` accordingly (`ConnectorSendMode`).
-5. Every send also goes through the write journal (`ecritures.log`) written by the core, not by the adapter. **Known limit (#724)**: the journal types a chat send of any connector with the Teams vocabulary (`teams-chat`); this does not change what is sent, only how the line reads.
+5. Every send also goes through the write journal (`ecritures.log`) written by the core, not by the adapter. The journal names the connector of the send: Microsoft 365 keeps its kinds exactly (`teams-chat`, `teams-groupe`, `teams-canal-auto`, `teams-reaction`, `mail`, and the `-incertain` suffix); any other connector writes `<connector>-chat`, `<connector>-groupe`, `<connector>-reaction` (same `-incertain` suffix), `<connector>` being the stored connector name of the channel's account (`whatsapp`, `gmessages`, `sms_gateway`, …). Mail stays `mail` for every connector.
 
 ## 6. The registration checklist
 
