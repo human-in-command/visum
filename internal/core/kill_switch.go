@@ -1,3 +1,6 @@
+// The automatic-send kill switch, read in one place (#788): the setting name and how its stored value reads, so
+// every reader agrees on what suspends the automatic sends. Pure.
+
 package core
 
 // KillSwitchSetting is the name of the setting that holds the automatic-send kill switch.

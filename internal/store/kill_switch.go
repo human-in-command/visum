@@ -1,3 +1,6 @@
+// The one reader of the automatic-send kill switch in the store (#788): every command that must know whether automatic
+// sends are suspended goes through it, on a fresh read or inside an open connection.
+
 package store
 
 import (
