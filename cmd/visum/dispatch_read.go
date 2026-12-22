@@ -256,7 +256,7 @@ func (v *leafValues) addPositional(token string, decl commandDecl) bool {
 		internal, ok := choiceInternal(choices, token)
 		if !ok {
 			v.errReason = "argument " + decl.positionals[slot].name + ": invalid value '" + token +
-				"' (choose from: " + choiceList(choices) + ")"
+				"' (choose from: " + choiceList(choices) + ")" + didYouMean(token, choiceNames(choices))
 			return false
 		}
 		token = internal
@@ -306,7 +306,7 @@ func (v *leafValues) applyOption(opt optDecl, tokens []string, i *int, inline st
 		internal, ok := choiceInternal(opt.choices, value)
 		if !ok {
 			v.errReason = "argument " + opt.flag + ": invalid value '" + value +
-				"' (choose from: " + choiceList(opt.choices) + ")"
+				"' (choose from: " + choiceList(opt.choices) + ")" + didYouMean(value, choiceNames(opt.choices))
 			return false
 		}
 		value = internal
@@ -374,6 +374,11 @@ func choiceList(choices []string) string {
 // checkRequired records the argparse refusal of required arguments that never stood.
 func (v *leafValues) checkRequired(decl commandDecl) {
 	if v.errReason != "" || v.help || v.missingOpt != "" {
+		return
+	}
+	// A mistyped option is refused as unrecognized, before the options it displaced are reported as missing.
+	if hint := unknownFlagHint(v.unknown, decl); hint != "" {
+		v.errReason = unrecognizedReason(v.unknown) + hint
 		return
 	}
 	missing := []string{}
