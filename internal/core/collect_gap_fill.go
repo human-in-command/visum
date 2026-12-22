@@ -146,10 +146,14 @@ func GapFillOfGap(candidate GapCandidate, in GapFillInput, force bool) (GapFill,
 	return fill, ""
 }
 
-// GapFillStateOf is the fill state a recorded gap shows in `collection state` and `welcome`, from the ledger alone:
-// "given_up" when its attempts reached the limit, "too_old" when it ended longer ago than GapFillMaxAgeDays (by hand
-// only), otherwise "pending". now is the instant of the read, an unreadable one counts as too old, as in the planner.
+// GapFillStateOf is the fill state a recorded gap shows in `collection state` and `welcome`, from the ledger and the
+// connector catalog alone: "no_reader" when its connector cannot read gaps back, "given_up" when its attempts reached
+// the limit, "too_old" when it ended longer ago than GapFillMaxAgeDays (by hand only), otherwise "pending". now is the
+// instant of the read, an unreadable one counts as too old, as in the planner.
 func GapFillStateOf(candidate GapCandidate, now string) string {
+	if !gapConnectorReadsBack(candidate.Gap.Connector) {
+		return GapStateNoReader
+	}
 	if candidate.Attempts >= GapFillMaxAttempts || candidate.Gap.FillGivenUpAt != "" {
 		return GapStateGivenUp
 	}
@@ -164,10 +168,18 @@ func GapFillStateOf(candidate GapCandidate, now string) string {
 	return GapStatePending
 }
 
-// The fill states of a recorded gap as `collection state` shows them. no_reader and account_failed are decided by a
-// run, which has the connectors and the passes; they are in the report of that run, not in the ledger.
+// gapConnectorReadsBack says whether the connector of a gap can read its gaps back, by its descriptor: a connector
+// the catalog does not know cannot.
+func gapConnectorReadsBack(connector string) bool {
+	descriptor, known := ConnectorDescriptorOf(connector)
+	return known && descriptor.ReadBack
+}
+
+// The fill states of a recorded gap as `collection state` shows them. no_reader comes from the catalog, and
+// account_failed is decided by a run, which has the passes: it is in the report of that run, not in the ledger.
 const (
-	GapStatePending = "pending"
-	GapStateTooOld  = "too_old"
-	GapStateGivenUp = "given_up"
+	GapStatePending  = "pending"
+	GapStateTooOld   = "too_old"
+	GapStateGivenUp  = "given_up"
+	GapStateNoReader = GapSkipNoReader
 )

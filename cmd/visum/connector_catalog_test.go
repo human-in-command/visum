@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -157,6 +158,43 @@ func TestLocalesCarryTheConnectorKeys(t *testing.T) {
 					t.Errorf("connector %q: locale key %q is missing from %s", d.Name, key, file)
 				}
 			}
+		}
+	}
+}
+
+// readBackPackages is the package of each catalog connector under internal/connectors, for the check of its ReadBack flag.
+var readBackPackages = map[string]string{"m365": "m365", "imap": "imap", "whatsapp": "whatsapp", "gmessages": "gmessages",
+	"sms_gateway": "smsgateway", "gmail": "gmail", "demo": "demo"}
+
+// TestReadBackMatchesTheHistoryPorts reads the sources (read only): a connector whose package has a history port
+// (PageHistoryChat or PageHistoryWindow) must be ReadBack in core.ConnectorCatalog, and the others must not be.
+func TestReadBackMatchesTheHistoryPorts(t *testing.T) {
+	port := regexp.MustCompile(`func \([^)]*\) PageHistory(Chat|Window)\(`)
+	for _, d := range core.ConnectorCatalog {
+		dir, ok := readBackPackages[d.Name]
+		if !ok {
+			t.Errorf("connector %q has no package in readBackPackages (cmd/visum/connector_catalog_test.go): add it", d.Name)
+			continue
+		}
+		files, err := filepath.Glob(filepath.Join("..", "..", "internal", "connectors", dir, "*.go"))
+		if err != nil || len(files) == 0 {
+			t.Fatalf("package of connector %q not found: %v", d.Name, err)
+		}
+		hasPort := false
+		for _, file := range files {
+			if strings.HasSuffix(file, "_test.go") {
+				continue
+			}
+			raw, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if port.Match(raw) {
+				hasPort = true
+			}
+		}
+		if hasPort != d.ReadBack {
+			t.Errorf("connector %q: core.ConnectorCatalog says ReadBack=%v, but its package has a history port=%v", d.Name, d.ReadBack, hasPort)
 		}
 	}
 }

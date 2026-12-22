@@ -28,6 +28,7 @@ type ConnectorDescriptor struct {
 	Label          string             // the external system as messages name it
 	State          ConnectorStateKind // how its connection state and rights are read
 	Chats          bool               // it has chats to read
+	ReadBack       bool               // it reads its recorded gaps back: a chat listing or a mail window port (ConnectorHistoryChats or ConnectorHistoryWindow)
 	ChatPrefix     string             // prefix of its chat references, "" when it has none
 	CanCreateGroup bool               // a group can be created on it
 	Mentions       bool               // its messages say whether they name the owner
@@ -43,12 +44,12 @@ type ConnectorDescriptor struct {
 
 // ConnectorCatalog is the table, in the order the vault lists its providers (the demo, which has no secret, last).
 var ConnectorCatalog = []ConnectorDescriptor{
-	{Name: "m365", Routed: true, ReactionNames: true, Label: "Graph", State: StateM365, Chats: true, CanCreateGroup: true, Mentions: true, InVault: true,
+	{Name: "m365", ReadBack: true, Routed: true, ReactionNames: true, Label: "Graph", State: StateM365, Chats: true, CanCreateGroup: true, Mentions: true, InVault: true,
 		AppKeys: []string{"TENANT_ID", "CLIENT_ID"}},
 	{Name: "gmail", Routed: true, Label: "Gmail", State: StateGmail, InVault: true,
 		AppKeys:       []string{"CLIENT_ID", "CLIENT_SECRET", "ENVOI"},
 		SendClosedKey: "msg.gmail_connecteur.draft_mode"},
-	{Name: "imap", Label: "IMAP/SMTP", State: StateIMAP, InVault: true,
+	{Name: "imap", ReadBack: true, Label: "IMAP/SMTP", State: StateIMAP, InVault: true,
 		AppKeys: []string{
 			"IMAP_HOST", "IMAP_PORT", "IMAP_USER", "IMAP_PASSWORD", "IMAP_SSL",
 			"IMAP_FOLDER", "IMAP_DRAFTS_FOLDER", "IMAP_SENT_FOLDER",
@@ -59,10 +60,10 @@ var ConnectorCatalog = []ConnectorDescriptor{
 	{Name: "sms_gateway", Routed: true, PlainText: true, RoutedSend: true, MaxTextRunes: 1600, Label: "SMS gateway", State: StateSMS, Chats: true, ChatPrefix: "sms", InVault: true,
 		AppKeys:       []string{"SMS_GATEWAY_URL", "SMS_GATEWAY_USER", "SMS_GATEWAY_PASSWORD", "SMS_GATEWAY_PHONE", "ENVOI"},
 		SendClosedKey: "msg.sms_gateway.send_disabled"},
-	{Name: "whatsapp", Routed: true, PlainText: true, RoutedSend: true, MaxTextRunes: 4096, Label: "WhatsApp (GOWA)", State: StateBridge, Chats: true, ChatPrefix: "wa", InVault: true,
+	{Name: "whatsapp", ReadBack: true, Routed: true, PlainText: true, RoutedSend: true, MaxTextRunes: 4096, Label: "WhatsApp (GOWA)", State: StateBridge, Chats: true, ChatPrefix: "wa", InVault: true,
 		AppKeys:       []string{"WHATSAPP_URL", "WHATSAPP_USER", "WHATSAPP_PASSWORD", "WHATSAPP_DEVICE", "WHATSAPP_PHONE", "ENVOI"},
 		SendClosedKey: "msg.whatsapp.send_disabled"},
-	{Name: "gmessages", Routed: true, PlainText: true, RoutedSend: true, MaxTextRunes: 4096, Label: "Google Messages", State: StateBridge, Chats: true, ChatPrefix: "gm", InVault: true,
+	{Name: "gmessages", ReadBack: true, Routed: true, PlainText: true, RoutedSend: true, MaxTextRunes: 4096, Label: "Google Messages", State: StateBridge, Chats: true, ChatPrefix: "gm", InVault: true,
 		AppKeys:       []string{"GMESSAGES_URL", "GMESSAGES_TOKEN", "GMESSAGES_PHONE", "ENVOI"},
 		SendClosedKey: "msg.gmessages.send_disabled"},
 	{Name: "demo", ReactionNames: true, Label: "demo", State: StateDemo, Chats: true, CanCreateGroup: true},

@@ -150,9 +150,11 @@ func TestGapWakeupsPendingKeepsOpenMessagesAndMarksAnswered(t *testing.T) {
 
 func TestGapFillStateOfShowsTheLedgerState(t *testing.T) {
 	now := "2026-03-20T00:00:00Z"
-	recent := GapCandidate{Gap: RecordedGap{To: "2026-03-15T00:00:00Z"}}
-	old := GapCandidate{Gap: RecordedGap{To: "2026-02-01T00:00:00Z"}}
-	givenUp := GapCandidate{Gap: RecordedGap{To: "2026-03-15T00:00:00Z", FillGivenUpAt: "2026-03-18T00:00:00Z"}, Attempts: 3}
+	recent := GapCandidate{Gap: RecordedGap{Connector: "imap", To: "2026-03-15T00:00:00Z"}}
+	old := GapCandidate{Gap: RecordedGap{Connector: "imap", To: "2026-02-01T00:00:00Z"}}
+	givenUp := GapCandidate{Gap: RecordedGap{Connector: "imap", To: "2026-03-15T00:00:00Z", FillGivenUpAt: "2026-03-18T00:00:00Z"}, Attempts: 3}
+	noReader := GapCandidate{Gap: RecordedGap{Connector: "sms_gateway", To: "2026-03-15T00:00:00Z"}}
+	unknown := GapCandidate{Gap: RecordedGap{Connector: "nowhere", To: "2026-03-15T00:00:00Z"}}
 	cases := []struct {
 		name string
 		c    GapCandidate
@@ -161,6 +163,8 @@ func TestGapFillStateOfShowsTheLedgerState(t *testing.T) {
 		{"recent", recent, GapStatePending},
 		{"ended long ago", old, GapStateTooOld},
 		{"given up", givenUp, GapStateGivenUp},
+		{"connector that cannot read back", noReader, GapStateNoReader},
+		{"connector not in the catalog", unknown, GapStateNoReader},
 	}
 	for _, c := range cases {
 		if got := GapFillStateOf(c.c, now); got != c.want {
