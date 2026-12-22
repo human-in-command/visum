@@ -18,10 +18,22 @@ var SpaceCategories = []string{"perso", "pro", "autre"}
 // SendModes is the closed list of send modes (`MODES_ENVOI`).
 var SendModes = []string{"brouillon", "direct"}
 
-// ToolsByProvider is the canonical tool names a provider answers (`OUTILS_PAR_PROVIDER`).
-var ToolsByProvider = map[string][]string{
-	"m365":  {"outlook", "teams", "outlook_cal"},
-	"gmail": {"gmail", "gcal"},
+// ToolsByProvider is the canonical tool names a connector answers (`OUTILS_PAR_PROVIDER`), derived from the
+// declarations of core.ConnectorCatalog: each connector's tools, mailbox first, without repeats.
+var ToolsByProvider = toolsByProvider()
+
+func toolsByProvider() map[string][]string {
+	out := map[string][]string{}
+	for _, d := range ConnectorCatalog {
+		var tools []string
+		for _, tool := range []string{d.Tools.Mail, d.Tools.Other, d.Tools.Agenda} {
+			if tool != "" && !containsString(tools, tool) {
+				tools = append(tools, tool)
+			}
+		}
+		out[d.Name] = tools
+	}
+	return out
 }
 
 // Espace is one space of the configuration. HourStart, HourEnd and WeekdaysOnly are the space's own
@@ -102,31 +114,18 @@ func CollectionWindow(f *INIFile) (start, end int, weekdaysOnly bool, err error)
 	return start, end, weekdaysOnly, nil
 }
 
-// ToolFor derives the canonical tool name from a provider and a channel type (`outil_de`).
+// ToolFor derives the canonical tool name from a connector and a channel type (`outil_de`): the tool the
+// connector's descriptor declares for that kind of channel. A name the catalog does not know is its own tool.
 func ToolFor(provider, channelType string) string {
 	p := strings.ToLower(strings.TrimSpace(provider))
 	t := strings.ToLower(strings.TrimSpace(channelType))
-	switch p {
-	case "gmail":
-		if t == "agenda" {
-			return "gcal"
-		}
-		return "gmail"
-	case "m365":
-		switch t {
-		case "conversation_mail":
-			return "outlook"
-		case "agenda":
-			return "outlook_cal"
-		default:
-			return "teams"
-		}
-	default:
-		if p != "" {
-			return p
-		}
-		return "autre"
+	if d, ok := ChatDescriptorOf(p); ok {
+		return d.Tools.For(t)
 	}
+	if p != "" {
+		return p
+	}
+	return "autre"
 }
 
 // capitalize answers the slug with its first rune upper-cased (`str.capitalize`), the shape of an
