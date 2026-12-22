@@ -70,8 +70,7 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 		opts.EmbeddingModel = "multilingual-e5-small"
 	}
 	notifMode, notifErr := core.ConfiguredNotificationMode(native.conf, tr)
-	opts.NoWakeChannel = core.NotesModeWithoutMicrosoft365(native.conf) ||
-		(notifErr == nil && notifMode == core.NotificationModeNone)
+	opts.NoWakeChannel = notifErr == nil && notifMode == core.NotificationModeNone
 	notifWarning := ""
 	if notifErr != nil {
 		notifWarning = notifErr.Error()
