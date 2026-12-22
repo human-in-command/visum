@@ -101,13 +101,41 @@ func findFollowAccount(ctx context.Context, c *sql.Conn, ref string) (map[string
 	return nil, fmt.Errorf("%w: account %q not found", ErrGovernanceEntityNotFound, ref)
 }
 
-// FollowSet closes any active rule on the same target, writes the new rule, traces every column in
-// `historique`, and returns the shown rule together with the replaced rule ids.
+// FollowSet writes a one-axis rule: its line as given, its one fact as condition.
 func (d *DB) FollowSet(ctx context.Context, target core.FollowTarget, level string,
+	paroleID int64, by, now string) (FollowSetResult, error) {
+	rule, ok := core.FollowConditionRuleOf(followRuleOfTarget(target, level))
+	if !ok {
+		return FollowSetResult{}, fmt.Errorf("follow rule: the %s target says nothing", target.Axis)
+	}
+	return d.writeFollowRule(ctx, target, rule, paroleID, by, now)
+}
+
+// FollowSetRule writes a condition rule, already validated: same replacement and journal as FollowSet.
+func (d *DB) FollowSetRule(ctx context.Context, rule core.FollowConditionRule,
+	paroleID int64, by, now string) (FollowSetResult, error) {
+	canonical := rule.Canonical()
+	return d.writeFollowRule(ctx, core.FollowRuleColumns(canonical), canonical, paroleID, by, now)
+}
+
+func followRuleOfTarget(target core.FollowTarget, level string) core.FollowRule {
+	rule := core.FollowRule{
+		Axis: target.Axis, PersonID: target.PersonID, ConversationID: target.ConversationID,
+		TopicID: target.TopicID, AccountID: target.AccountID, Level: level,
+	}
+	if target.Target != nil {
+		rule.Target = *target.Target
+	}
+	return rule
+}
+
+// writeFollowRule closes any active rule saying the same thing, writes the rule and its conditions,
+// traces every column of the line in `historique`, and returns the shown rule with the replaced ids.
+func (d *DB) writeFollowRule(ctx context.Context, columns core.FollowTarget, rule core.FollowConditionRule,
 	paroleID int64, by, now string) (FollowSetResult, error) {
 	var out FollowSetResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		replaced, err := d.closeMatchingFollowRules(ctx, c, target, paroleID, by, now)
+		replaced, err := d.closeSameFollowRules(ctx, c, rule.TargetKey(), paroleID, by, now)
 		if err != nil {
 			return err
 		}
@@ -116,19 +144,25 @@ func (d *DB) FollowSet(ctx context.Context, target core.FollowTarget, level stri
 			replacedID = replaced[len(replaced)-1]
 		}
 		values := []Field{
-			{Name: "axe", Value: target.Axis},
-			{Name: "cible", Value: optionalText(target.Target)},
-			{Name: "personne_id", Value: optionalInt64Ptr(target.PersonID)},
-			{Name: "canal_id", Value: optionalInt64Ptr(target.ConversationID)},
-			{Name: "sujet_id", Value: optionalInt64Ptr(target.TopicID)},
-			{Name: "compte_id", Value: optionalInt64Ptr(target.AccountID)},
-			{Name: "niveau", Value: level},
+			{Name: "axe", Value: columns.Axis},
+			{Name: "cible", Value: optionalText(columns.Target)},
+			{Name: "personne_id", Value: optionalInt64Ptr(columns.PersonID)},
+			{Name: "canal_id", Value: optionalInt64Ptr(columns.ConversationID)},
+			{Name: "sujet_id", Value: optionalInt64Ptr(columns.TopicID)},
+			{Name: "compte_id", Value: optionalInt64Ptr(columns.AccountID)},
+			{Name: "niveau", Value: rule.Level},
 			{Name: "parole_id", Value: nullInt64(paroleID)},
 			{Name: "valide_du", Value: now},
 			{Name: "remplace_id", Value: replacedID},
 		}
+		if rule.Priority != nil {
+			values = append(values, Field{Name: "priorite", Value: *rule.Priority})
+		}
 		newID, err := d.insertTracedFollowRule(ctx, c, values, paroleID, by)
 		if err != nil {
+			return err
+		}
+		if err := insertFollowConditions(ctx, c, newID, core.FollowConditionRows(rule)); err != nil {
 			return err
 		}
 		row, err := oneRow(ctx, c, followRulesQuery+" WHERE f.id=?", newID)
@@ -141,19 +175,20 @@ func (d *DB) FollowSet(ctx context.Context, target core.FollowTarget, level stri
 	return out, err
 }
 
-func (d *DB) closeMatchingFollowRules(ctx context.Context, c *sql.Conn, target core.FollowTarget,
+// closeSameFollowRules closes the active rules with the same `when` and `unless`, whatever their level
+// or priority.
+func (d *DB) closeSameFollowRules(ctx context.Context, c *sql.Conn, key string,
 	paroleID int64, by, now string) ([]int64, error) {
-	active, err := rowMap(ctx, c,
-		"SELECT * FROM follow_rule WHERE valide_au IS NULL AND axe=? ORDER BY id", target.Axis)
+	active, err := loadActiveFollowRules(ctx, c)
 	if err != nil {
 		return nil, err
 	}
 	var replaced []int64
-	for _, row := range active {
-		if !sameFollowTarget(row, target) {
+	for _, rule := range active {
+		if same, ok := core.FollowTargetKey(rule); !ok || same != key {
 			continue
 		}
-		rid := mustInt(row, "id")
+		rid := *rule.ID
 		replaced = append(replaced, rid)
 		if _, err := c.ExecContext(ctx, "UPDATE follow_rule SET valide_au=? WHERE id=?", now, rid); err != nil {
 			return nil, fmt.Errorf("close follow_rule #%d: %w", rid, err)
@@ -223,28 +258,6 @@ func (d *DB) FollowRemove(ctx context.Context, id int64, paroleID int64, by, now
 		return nil
 	})
 	return out, err
-}
-
-func sameFollowTarget(row map[string]any, target core.FollowTarget) bool {
-	return equalStrPtr(textPtr(row, "cible"), target.Target) &&
-		equalInt64Ptr(intPtr(row, "personne_id"), target.PersonID) &&
-		equalInt64Ptr(intPtr(row, "canal_id"), target.ConversationID) &&
-		equalInt64Ptr(intPtr(row, "sujet_id"), target.TopicID) &&
-		equalInt64Ptr(intPtr(row, "compte_id"), target.AccountID)
-}
-
-func equalStrPtr(a, b *string) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return *a == *b
-}
-
-func equalInt64Ptr(a, b *int64) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return *a == *b
 }
 
 func optionalInt64Ptr(v *int64) any {

@@ -24,7 +24,7 @@ func channelParticipantsSQL(channelSet string) string {
 		"UNION ALL SELECT canal_id, auteur_personne_id, auteur_mail FROM message " +
 		"WHERE de_titulaire=0 AND canal_id IN (" + channelSet + ") " +
 		"UNION ALL SELECT pm.canal_id, pd.personne_id, pd.mail FROM message_destinataire pd " +
-		"JOIN message pm ON pm.id=pd.message_id WHERE pm.canal_id IN (" + channelSet + ")"
+		"JOIN message pm ON pm.id=pd.message_id WHERE pd." + addressedRoles + " AND pm.canal_id IN (" + channelSet + ")"
 }
 
 // sealedCandidateChannelsSQL selects the channels where a sealed person appears at all, so that the participants of
@@ -32,7 +32,7 @@ func channelParticipantsSQL(channelSet string) string {
 const sealedCandidateChannelsSQL = "SELECT canal_id FROM canal_membre WHERE personne_id IN (" + sealedPersonIDsSQL + ") " +
 	"UNION SELECT canal_id FROM message WHERE auteur_personne_id IN (" + sealedPersonIDsSQL + ") " +
 	"UNION SELECT sm.canal_id FROM message_destinataire sd JOIN message sm ON sm.id=sd.message_id " +
-	"WHERE sd.personne_id IN (" + sealedPersonIDsSQL + ")"
+	"WHERE sd." + addressedRoles + " AND sd.personne_id IN (" + sealedPersonIDsSQL + ")"
 
 // sealedChannelIDsSQL selects the sealed conversations, the SQL form of sealedConversation. An unresolved participant
 // that is not the owner counts as an unsealed one.

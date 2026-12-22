@@ -94,7 +94,8 @@ func readInventoryActivity(ctx context.Context, c *sql.Conn, facts *core.Invento
 		return err
 	}
 	facts.MailRecipients, err = idListMap(ctx, c,
-		"SELECT message_id, personne_id FROM message_destinataire WHERE personne_id IS NOT NULL", "message_id", "personne_id")
+		"SELECT message_id, personne_id FROM message_destinataire WHERE personne_id IS NOT NULL AND "+addressedRoles,
+		"message_id", "personne_id")
 	if err != nil {
 		return err
 	}
@@ -243,7 +244,8 @@ func readInventoryRules(ctx context.Context, c *sql.Conn, facts *core.InventoryF
 			})
 		}
 	}
-	followRows, err := rowMap(ctx, c, "SELECT id, personne_id, niveau FROM follow_rule WHERE valide_au IS NULL AND axe='sender' AND personne_id IS NOT NULL")
+	followRows, err := rowMap(ctx, c, "SELECT id, personne_id, niveau FROM follow_rule WHERE valide_au IS NULL AND axe='sender' AND personne_id IS NOT NULL "+
+		"AND NOT EXISTS (SELECT 1 FROM follow_condition fc WHERE fc.rule_id=follow_rule.id AND (fc.clause>0 OR fc.fact<>'person'))")
 	if err != nil {
 		return err
 	}

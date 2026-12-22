@@ -266,6 +266,22 @@ func FollowFactsOf(m FollowMessageFeatures) FollowFacts {
 	kind, ok := ChannelKind(m.ChannelType, m.SocialNetwork)
 	setText(FactChannelKind, kind, ok)
 	setText(FactSourceClass, m.SourceClass, true)
+	setID(FactSpace, m.SpaceID)
+	for _, group := range m.GroupIDs {
+		facts[FactGroup] = append(facts[FactGroup], FollowID(group))
+	}
+	setText(FactNature, m.AuthorNature, true)
+	setText(FactOwnerRole, m.OwnerRole, true)
+	setBool := func(fact FollowFact, value *bool) {
+		if value != nil {
+			facts[fact] = []FollowValue{FollowBool(*value)}
+		}
+	}
+	setBool(FactKnown, m.Known)
+	setBool(FactOwnerParticipates, m.OwnerParticipates)
+	setBool(FactRepliesToOwner, m.RepliesToOwner)
+	setBool(FactHasAttachments, m.HasAttachments)
+	setBool(FactMentionsOwner, m.MentionsOwner)
 	return facts
 }
 

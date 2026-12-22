@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -46,6 +47,7 @@ var fusionTraitees = []fusionTable{
 	{Table: "journal_personne", Cols: []string{"personne_id"}},
 	{Table: "regle_mode", Cols: []string{"personne_id"}},
 	{Table: "follow_rule", Cols: []string{"personne_id"}},
+	{Table: "follow_condition", Cols: []string{"personne_id"}, Simples: true},
 	{Table: "style_titulaire", Cols: []string{"personne_id"}},
 	{Table: "message_reaction", Cols: []string{"personne_id"}, Simples: true},
 	{Table: "rule_target", Cols: []string{"personne_id"}},
@@ -230,9 +232,41 @@ func (d *DB) fusionLinesOnConn(ctx context.Context, c *sql.Conn, table fusionTab
 	}
 	out := make([]core.FusionRow, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, fusionRowOf(row))
+		line := fusionRowOf(row)
+		if table.Table == "follow_rule" {
+			if line.Conditions, err = fusionFollowConditions(ctx, c, line.ID, personID); err != nil {
+				return nil, err
+			}
+		}
+		out = append(out, line)
 	}
 	return out, nil
+}
+
+// fusionFollowConditions is what a follow rule is about beside the merged person, so that the merge only
+// closes a rule saying the same thing as one of the kept person.
+func fusionFollowConditions(ctx context.Context, c *sql.Conn, ruleID, personID int64) (*string, error) {
+	rows, err := rowMap(ctx, c, `SELECT clause, fact, value, personne_id, groupe_id, canal_id, sujet_id, compte_id,
+		espace_id FROM follow_condition WHERE rule_id=? ORDER BY clause, fact, value, groupe_id, canal_id,
+		sujet_id, compte_id, espace_id, personne_id`, ruleID)
+	if err != nil {
+		return nil, err
+	}
+	var out strings.Builder
+	for _, row := range rows {
+		ref := ""
+		for _, column := range []string{"personne_id", "groupe_id", "canal_id", "sujet_id", "compte_id", "espace_id"} {
+			if id, ok := mapInt(row, column); ok {
+				ref = strconv.FormatInt(id, 10)
+				if column == "personne_id" && id == personID {
+					ref = "merged"
+				}
+			}
+		}
+		fmt.Fprintf(&out, "%d %s %q %s;", mustInt(row, "clause"), rowString(row, "fact"), rowString(row, "value"), ref)
+	}
+	signature := out.String()
+	return &signature, nil
 }
 
 // fusionCountsOnConn is `comptes_references`: per table.column, how many rows point at each of the

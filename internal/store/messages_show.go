@@ -428,7 +428,8 @@ func (d *DB) messageRecipients(ctx context.Context, c *sql.Conn, messageID int64
 		ownerAddresses[strings.ToLower(rowString(owner, "valeur"))] = true
 	}
 	rows, err := rowMap(ctx, c,
-		"SELECT nom, mail, role, personne_id FROM message_destinataire WHERE message_id=? ORDER BY role DESC, id", messageID)
+		"SELECT nom, mail, role, personne_id FROM message_destinataire WHERE message_id=? AND role IN ('to','cc') "+
+			"ORDER BY role DESC, id", messageID)
 	if err != nil {
 		return nil, err
 	}

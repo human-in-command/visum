@@ -133,7 +133,7 @@ func exchangeCandidateSets(ctx context.Context, c *sql.Conn, personID int64, spa
 		return nil, nil, nil, err
 	}
 	directMail, err := query(
-		base+exchangeOwnerSide+" AND m.id IN (SELECT message_id FROM message_destinataire WHERE personne_id=?)"+spaceFilter,
+		base+exchangeOwnerSide+" AND m.id IN (SELECT message_id FROM message_destinataire WHERE "+addressedRoles+" AND personne_id=?)"+spaceFilter,
 		append([]any{personID}, spaceArg...)...)
 	if err != nil {
 		return nil, nil, nil, err

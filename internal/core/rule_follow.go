@@ -6,10 +6,7 @@
 
 package core
 
-import (
-	"sort"
-	"strings"
-)
+import "strings"
 
 // FollowLevels are the follow-up levels, most attentive first (`NIVEAUX`).
 var FollowLevels = []string{"urgent", "follow", "checkpoint", "watch", "mute"}
@@ -51,6 +48,17 @@ type FollowMessageFeatures struct {
 	AccountID      *int64
 	SourceClass    string
 	SocialNetwork  bool
+
+	// Set by WithStoredFacts.
+	GroupIDs          []int64
+	SpaceID           *int64
+	AuthorNature      string
+	Known             *bool
+	OwnerRole         string
+	OwnerParticipates *bool
+	RepliesToOwner    *bool
+	HasAttachments    *bool
+	MentionsOwner     *bool
 }
 
 // FollowTeamOf is the team of a team channel, from its reference `<team id>/<channel id>` (`equipe_de`);
@@ -99,6 +107,9 @@ func FollowEventTypes(target string) []string {
 // an unknown axis — the word axis of before, kept closed in the table — never touches: the words of a
 // message are never read.
 func FollowRuleTouches(rule FollowRule, m FollowMessageFeatures) bool {
+	if rule.Conditions != nil {
+		return rule.Conditions.hold(FollowFactsOf(m))
+	}
 	switch rule.Axis {
 	case "sender":
 		return rule.PersonID != nil && m.AuthorPersonID != nil && *rule.PersonID == *m.AuthorPersonID
@@ -142,23 +153,6 @@ func FollowRuleTouches(rule FollowRule, m FollowMessageFeatures) bool {
 	}
 }
 
-// followAxisRank is the specificity rank of a rule's axis (`_rang_axe`): an unknown axis ranks last.
-func followAxisRank(rule FollowRule) int {
-	if idx := indexOfString(FollowAxes, rule.Axis); idx >= 0 {
-		return idx
-	}
-	return len(FollowAxes)
-}
-
-// followPrecisionRank ranks a narrow source-type value (a channel type) before a kind at equal axis
-// (`_rang_precision`).
-func followPrecisionRank(rule FollowRule) int {
-	if rule.Axis == "source_type" && containsString(FollowSourceKinds, rule.Target) {
-		return 1
-	}
-	return 0
-}
-
 // followLevelRank ranks a level by attentiveness (`_rang_niveau`): an unknown level ranks last.
 func followLevelRank(level string) int {
 	if idx := indexOfString(FollowLevels, level); idx >= 0 {
@@ -174,49 +168,27 @@ type FollowResolution struct {
 	Rule  *FollowRule
 }
 
-// ResolveFollowRule answers the level for message features `m` among rules: `urgent` always wins, on
-// any axis; otherwise the most specific rule wins (the axis order); at equal specificity the most
-// attentive level. No rule touches: the given default level, with no rule.
+// ResolveFollowRule answers the level for message features `m` among rules: the first of the rules
+// that touch the message in their effective order (explicit priority, `urgent`, best anchor, more
+// facts, most attentive level, lowest id; see SortFollowConditionRules). No rule touches: the given
+// default level, with no rule.
 func ResolveFollowRule(rules []FollowRule, m FollowMessageFeatures, defaultLevel string) FollowResolution {
-	touched := []FollowRule{}
-	urgent := []FollowRule{}
-	for _, rule := range rules {
-		if FollowRuleTouches(rule, m) {
-			touched = append(touched, rule)
-			if rule.Level == "urgent" {
-				urgent = append(urgent, rule)
-			}
+	var winner *FollowRule
+	var best FollowConditionRule
+	for i := range rules {
+		if !FollowRuleTouches(rules[i], m) {
+			continue
+		}
+		compiled := followCompiled(rules[i])
+		if order, _ := followCompare(compiled, best); winner == nil || order < 0 {
+			candidate := rules[i]
+			winner, best = &candidate, compiled
 		}
 	}
-	candidates := touched
-	if len(urgent) > 0 {
-		candidates = urgent
-	}
-	if len(candidates) == 0 {
+	if winner == nil {
 		return FollowResolution{Level: defaultLevel}
 	}
-	sort.SliceStable(candidates, func(i, j int) bool {
-		a, b := candidates[i], candidates[j]
-		if followAxisRank(a) != followAxisRank(b) {
-			return followAxisRank(a) < followAxisRank(b)
-		}
-		if followPrecisionRank(a) != followPrecisionRank(b) {
-			return followPrecisionRank(a) < followPrecisionRank(b)
-		}
-		if followLevelRank(a.Level) != followLevelRank(b.Level) {
-			return followLevelRank(a.Level) < followLevelRank(b.Level)
-		}
-		idA, idB := int64(0), int64(0)
-		if a.ID != nil {
-			idA = *a.ID
-		}
-		if b.ID != nil {
-			idB = *b.ID
-		}
-		return idA < idB
-	})
-	winner := candidates[0]
-	return FollowResolution{Level: winner.Level, Rule: &winner}
+	return FollowResolution{Level: winner.Level, Rule: winner}
 }
 
 // FollowGroupDecided says whether a group is decided (`groupe_decide`): a follow-up rule applies to all

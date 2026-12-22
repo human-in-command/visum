@@ -11,6 +11,10 @@ const (
 	MailOther  = "other"
 )
 
+// MailParserVersion is the version of the header parser. A change of what it reads raises it, so that
+// what was stored by an older one can be read again.
+const MailParserVersion = 1
+
 // Mail kinds.
 const (
 	MailKindOrdinary       = "ordinary"

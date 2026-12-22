@@ -418,6 +418,7 @@ func parseMessage(raw gmailMessage, ownerAddresses []string, fetch partFetcher) 
 	}
 	body = wire.TruncateRunes(body, core.SourceBodyMaxRunes)
 	icalUID, meetingType := inlineICal(raw.Payload)
+	facts := mailFacts(raw, meetingType)
 	fromOwner := slices.Contains(raw.LabelIDs, "SENT") ||
 		(author.Mail != "" && slices.Contains(ownerAddresses, author.Mail))
 
@@ -426,6 +427,8 @@ func parseMessage(raw gmailMessage, ownerAddresses []string, fetch partFetcher) 
 		Ref:               raw.ID,
 		ConversationRef:   raw.ThreadID,
 		InternetMessageID: strings.TrimSpace(headers["message-id"]),
+		ReplyToRef:        facts.InReplyTo,
+		MailFacts:         facts,
 		Author:            author,
 		FromOwner:         fromOwner,
 		ReceivedAt:        internalDateUTC(raw.InternalDate),

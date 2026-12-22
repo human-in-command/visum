@@ -98,4 +98,6 @@ site/llms.txt	odea
 # header parser and its tests match them.
 internal/connectors/wire/headers_*.go	noreply.github.com
 internal/connectors/wire/headers_*.go	notifications@github.com
+internal/connectors/gmail/mail_facts_test.go	noreply.github.com
+internal/connectors/gmail/mail_facts_test.go	notifications@github.com
 internal/connectors/wire/headers_*.go	"@github.com"

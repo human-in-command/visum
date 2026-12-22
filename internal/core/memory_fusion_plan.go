@@ -63,7 +63,9 @@ func fusionPlanTables(rows func(string) ([]FusionRow, []FusionRow), input Fusion
 
 	g, a = rows("follow_rule")
 	actions = append(actions, fusionPlanVersioned("follow_rule", "personne_id", g, a, //nolint:misspell // table name, shared with Python
-		func(r FusionRow) [2]string { return [2]string{fusionText(r.Axis), fusionText(r.Level)} }, nil, tr)...)
+		func(r FusionRow) [3]string {
+			return [3]string{fusionText(r.Axis), fusionText(r.Level), fusionText(r.Conditions)}
+		}, nil, tr)...)
 
 	g, a = rows("style_titulaire")
 	actions = append(actions, fusionPlanStyle(g, a, tr)...)
@@ -144,7 +146,7 @@ func fusionPlanIdTables(rows func(string) ([]FusionRow, []FusionRow)) []FusionAc
 		{"canal_membre", "personne_id"}, {"message", "auteur_personne_id"},
 		{"message_destinataire", "personne_id"}, {"evenement", "organisateur_id"},
 		{"journal", "personne_id"}, {"message_reaction", "personne_id"},
-		{"qualification_differee", "personne_id"},
+		{"qualification_differee", "personne_id"}, {"follow_condition", "personne_id"},
 	} {
 		_, absorbed := rows(pair.table)
 		for _, r := range fusionSortedByID(absorbed) {

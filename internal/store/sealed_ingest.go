@@ -88,6 +88,15 @@ func (b *ingestBatch) sealedMessage(ctx context.Context, c *sql.Conn, m core.Sou
 	return dropsSealedMessage(author.Sealed, channelType, participants), nil
 }
 
+// mailParticipants are the recipients of a collected mail, the blind copies among its typed addresses
+// included.
+func mailParticipants(m core.SourceMessage) []core.SourceRecipient {
+	if m.MailFacts == nil {
+		return m.Recipients
+	}
+	return append(append([]core.SourceRecipient{}, m.Recipients...), m.MailFacts.Addresses...)
+}
+
 // conversationParticipants gathers the stored participants of a channel and those the batch brings: a new
 // conversation is judged on the whole batch, not on the messages written before this one. Cached per channel
 // ref, which a rolled-back savepoint cannot hand to another channel.
@@ -116,8 +125,8 @@ func (b *ingestBatch) conversationParticipants(ctx context.Context, c *sql.Conn,
 			}
 			out = append(out, author)
 		}
-		for _, r := range m.Recipients {
-			if (r.Mail != "" || r.Name != "") && (r.Role == "to" || r.Role == "cc") {
+		for _, r := range mailParticipants(m) {
+			if (r.Mail != "" || r.Name != "") && (r.Role == "to" || r.Role == "cc" || r.Role == core.MailRoleBcc) {
 				persons = append(persons, core.SourcePerson{Name: r.Name, Mail: r.Mail})
 			}
 		}

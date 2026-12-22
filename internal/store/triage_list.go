@@ -34,7 +34,7 @@ const triageKnownSQL = `WITH rep AS (SELECT canal_id, MAX(recu_le) AS der FROM m
       WHERE a.auteur_personne_id IS NOT NULL AND (c.type='chat_1a1' OR a.recu_le < rep.der)
     UNION
     SELECT md.personne_id FROM message_destinataire md JOIN message r ON r.id=md.message_id
-      WHERE md.personne_id IS NOT NULL AND ` + triageReplyNamed
+      WHERE md.personne_id IS NOT NULL AND md.` + addressedRoles + ` AND ` + triageReplyNamed
 
 const triageReplyNamed = "(r.emetteur IN ('titulaire','assistant','assistant_presume') OR (r.emetteur IS NULL AND r.de_titulaire=1))"
 
@@ -295,8 +295,12 @@ func triageReadOnConn(ctx context.Context, c *sql.Conn, days int, filterRows, fi
 	if err != nil {
 		return nil, err
 	}
+	facts, err := triageFollowFacts(ctx, c, rows, common, recipients)
+	if err != nil {
+		return nil, err
+	}
 	var pairs []TriagePair
-	if err := triagePairs(rows, common, conversations, recipients, modes, modesByMessage, reactions, echoes, days, &pairs); err != nil {
+	if err := triagePairs(rows, common, conversations, recipients, modes, modesByMessage, reactions, echoes, facts, days, &pairs); err != nil {
 		return nil, err
 	}
 	if pairs == nil {
@@ -358,7 +362,7 @@ func triageCommon(ctx context.Context, c *sql.Conn) (triageCommonContext, error)
 // triageFollowRules loads the active follow rules with their lineage, plus the implicit mute
 // rules of the do-not-handle topics (`regles_actives`).
 func triageFollowRules(ctx context.Context, c *sql.Conn) ([]core.FollowRule, map[int64]core.FollowRule, error) {
-	rows, err := rowMap(ctx, c, "SELECT * FROM follow_rule WHERE valide_au IS NULL ORDER BY id")
+	rules, err := loadActiveFollowRules(ctx, c)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -374,24 +378,13 @@ func triageFollowRules(ctx context.Context, c *sql.Conn) ([]core.FollowRule, map
 			hasParent = true
 		}
 	}
-	rules := make([]core.FollowRule, 0, len(rows))
 	byID := map[int64]core.FollowRule{}
-	for _, row := range rows {
-		rule := core.FollowRule{
-			Axis: rowString(row, "axe"), Target: rowString(row, "cible"),
-			PersonID: intPtr(row, "personne_id"), ConversationID: intPtr(row, "canal_id"),
-			TopicID: intPtr(row, "sujet_id"), AccountID: intPtr(row, "compte_id"),
-			Level: rowString(row, "niveau"), UrgencyRuleID: intPtr(row, "regle_urgence_id"),
+	for i := range rules {
+		id := *rules[i].ID
+		if hasParent {
+			rules[i].ReplacedIDs = core.FollowLineage(id, parents)
 		}
-		if id, ok := mapInt(row, "id"); ok {
-			ruleID := id
-			rule.ID = &ruleID
-			if hasParent {
-				rule.ReplacedIDs = core.FollowLineage(id, parents)
-			}
-			byID[id] = rule
-		}
-		rules = append(rules, rule)
+		byID[id] = rules[i]
 	}
 	topicRows, err := rowMap(ctx, c, "SELECT id FROM sujet WHERE perimetre='ne_pas_traiter'")
 	if err != nil {
@@ -542,7 +535,7 @@ func socialNetworkOf(system string) bool { return false }
 func triagePairs(rows []map[string]any, common triageCommonContext,
 	conversations map[int64][]core.TriageMessage, recipients map[int64][]core.MessageRecipient,
 	modes, modesByMessage map[int64]string, reactions map[int64]bool, echoes map[int64]int64,
-	days int, pairs *[]TriagePair) error {
+	facts map[int64]core.FollowStoredFacts, days int, pairs *[]TriagePair) error {
 	out := make([]TriagePair, 0, len(rows))
 	for _, row := range rows {
 		triageRow := triageRowOf(row)
@@ -561,7 +554,7 @@ func triagePairs(rows []map[string]any, common triageCommonContext,
 		if features.AccountID == nil {
 			features.AccountID = triageRow.ChannelAccount
 		}
-		resolution := core.ResolveFollowRule(common.rules, features, "")
+		resolution := core.ResolveFollowRule(common.rules, features.WithStoredFacts(facts[triageRow.ID]), "")
 		var ruleLabel, urgencyRule *core.TriageRuleLabel
 		if resolution.Rule != nil {
 			label := resolution.Rule.Label()

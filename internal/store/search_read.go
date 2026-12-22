@@ -313,7 +313,7 @@ func (d *DB) searchFilterSets(ctx context.Context, c *sql.Conn, types []string, 
 		}
 		if personID != nil {
 			conditions = append(conditions,
-				"(m.auteur_personne_id=? OR m.id IN (SELECT message_id FROM message_destinataire WHERE personne_id=?) "+
+				"(m.auteur_personne_id=? OR m.id IN (SELECT message_id FROM message_destinataire WHERE "+addressedRoles+" AND personne_id=?) "+
 					"OR m.canal_id IN (SELECT canal_id FROM canal_membre WHERE personne_id=?))")
 			params = append(params, *personID, *personID, *personID)
 		}
@@ -473,6 +473,6 @@ func searchKnownPersonIDs(ctx context.Context, c *sql.Conn) (map[int64]bool, err
 		"SELECT DISTINCT a.auteur_personne_id AS id FROM message a JOIN rep ON rep.canal_id=a.canal_id " +
 		"JOIN canal c ON c.id=a.canal_id WHERE a.auteur_personne_id IS NOT NULL AND (c.type='chat_1a1' OR a.recu_le < rep.der) " +
 		"UNION SELECT md.personne_id AS id FROM message_destinataire md JOIN message r ON r.id=md.message_id " +
-		"WHERE md.personne_id IS NOT NULL AND " + fmt.Sprintf(replied, "r", "r", "r")
+		"WHERE md.personne_id IS NOT NULL AND md." + addressedRoles + " AND " + fmt.Sprintf(replied, "r", "r", "r")
 	return searchIDSet(ctx, c, query)
 }

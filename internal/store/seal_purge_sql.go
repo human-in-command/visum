@@ -12,6 +12,7 @@ const (
 	purgedMessages = "(SELECT id FROM temp.seal_purge)"
 	purgedPieces   = "(SELECT id FROM piece WHERE message_id IN " + purgedMessages + ")"
 	purgedChannels = "(SELECT id FROM temp.seal_purge_channel)"
+	purgedLists    = "(SELECT id FROM temp.seal_purge_list)"
 )
 
 // purgeDropSQL drops all temporary selections materialized by selectPurge.
@@ -25,6 +26,7 @@ var purgeDropSQL = []string{
 	"DROP TABLE temp.seal_purge_proposal",
 	"DROP TABLE temp.seal_purge_case",
 	"DROP TABLE temp.seal_purge_channel",
+	"DROP TABLE temp.seal_purge_list",
 	"DROP TABLE temp.seal_purge",
 }
 
@@ -48,6 +50,12 @@ func purgeChannelSelectionSQL() string {
 		"id IN (" + sealedChannelIDsSQL() + ") AND id IN (" + personChannelsSQL() + ")"
 }
 
+// purgeListSelectionSQL selects the mailing lists the purged mails name, while their message_mail rows still say so.
+func purgeListSelectionSQL() string {
+	return "CREATE TEMP TABLE seal_purge_list AS SELECT DISTINCT mail_list_id AS id FROM message_mail " +
+		"WHERE mail_list_id IS NOT NULL AND message_id IN " + purgedMessages
+}
+
 // purgeSelectionSpec is one temp selection created before any counts or deletions run.
 type purgeSelectionSpec struct {
 	name string
@@ -60,6 +68,7 @@ func purgeSelections(personID int64) []purgeSelectionSpec {
 	return []purgeSelectionSpec{
 		{"sealed messages", purgeSelectionSQL(), []any{personID, personID}},
 		{"sealed conversations", purgeChannelSelectionSQL(), []any{personID}},
+		{"named mailing lists", purgeListSelectionSQL(), nil},
 		{"sealed-only cases", purgeCaseSelectionSQL(), []any{personID, personID, personID}},
 		{"derived proposals", purgeProposalSelectionSQL(), nil},
 		{"derived pre-flights", purgePreflightSelectionSQL(), []any{personID, personID}},
@@ -126,6 +135,10 @@ func purgeSteps() []purgeStep {
 			"piece_id IN "+purgedPieces),
 		deleteStep(func(c *core.SealPurgeCounts) *int64 { return &c.Attachments }, "piece", ofMessage),
 		deleteStep(func(c *core.SealPurgeCounts) *int64 { return &c.Recipients }, "message_destinataire", ofMessage),
+		deleteStep(nil, "message_mail", ofMessage),
+		// A list only a purged mail named goes with it.
+		deleteStep(nil, "mail_list", "id IN "+purgedLists+
+			" AND id NOT IN (SELECT mail_list_id FROM message_mail WHERE mail_list_id IS NOT NULL)"),
 		deleteStep(func(c *core.SealPurgeCounts) *int64 { return &c.Reactions }, "message_reaction", ofMessage),
 		deleteStep(func(c *core.SealPurgeCounts) *int64 { return &c.StatusEntries }, "message_statut", ofMessage),
 		deleteStep(func(c *core.SealPurgeCounts) *int64 { return &c.WakeupLinks }, "reveil_message", ofMessage),

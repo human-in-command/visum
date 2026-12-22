@@ -109,20 +109,20 @@ func TestPeekResponseRefusedFetchIsAnErrorAndOnlyAnExpungedMailIsSkipped(t *test
 		text:     `* 7 FETCH (UID 42 INTERNALDATE "02-Jan-2026 10:00:00 +0000" BODY[] {5}`,
 		literals: [][]byte{[]byte("hello")},
 	}}
-	raw, internal, err := peekResponse("OK", fetched)
+	raw, internal, _, err := peekResponse("OK", fetched)
 	if err != nil || string(raw) != "hello" || internal != "02-Jan-2026 10:00:00 +0000" {
 		t.Fatalf("peekResponse(OK) = %q, %q, %v", raw, internal, err)
 	}
 	// a refused fetch is retried by the caller: an error, never the skip of an expunged mail
-	_, _, err = peekResponse("NO", fetched)
+	_, _, _, err = peekResponse("NO", fetched)
 	if err == nil || errors.Is(err, errUIDStale) {
 		t.Fatalf("a refused FETCH must be an error to retry, got %v", err)
 	}
 	// OK with no FETCH response: the mail is gone, it is the one case skipped
-	if _, _, err := peekResponse("OK", nil); !errors.Is(err, errUIDStale) {
+	if _, _, _, err := peekResponse("OK", nil); !errors.Is(err, errUIDStale) {
 		t.Fatalf("OK without a FETCH response = %v, want the expunged-mail skip", err)
 	}
-	if _, _, err := peekResponse("OK", []imapLine{{text: "* 3 EXISTS"}}); !errors.Is(err, errUIDStale) {
+	if _, _, _, err := peekResponse("OK", []imapLine{{text: "* 3 EXISTS"}}); !errors.Is(err, errUIDStale) {
 		t.Fatalf("OK without any FETCH line = %v, want the expunged-mail skip", err)
 	}
 }
@@ -188,7 +188,7 @@ func TestWindowFolderIsExaminedReadOnly(t *testing.T) {
 
 func TestWindowFetchPeeksAndNeverSetsSeen(t *testing.T) {
 	got := renderArgs(windowFetchArgs(42))
-	if want := "UID FETCH 42 (INTERNALDATE BODY.PEEK[])"; got != want {
+	if want := "UID FETCH 42 (FLAGS INTERNALDATE BODY.PEEK[])"; got != want {
 		t.Fatalf("fetch = %q, want %q", got, want)
 	}
 	if strings.Contains(got, "RFC822") || strings.Contains(got, "BODY[]") {
