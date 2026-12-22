@@ -1,6 +1,7 @@
-// Pure tests of the nature filter of `person inventory --nature` (issue #671): the SQL condition
-// keeps the collection default (humain, every new sender is created so), a known nature filters on
-// it, and anything else is refused. No database, no server.
+// Pure tests of the options of `person inventory`: the nature filter (issue #671), whose SQL
+// condition keeps the collection default (humain, every new sender is created so), filters on a
+// known nature and refuses anything else; and the refusal of an unknown sort or status before any
+// read (#759). No database, no server.
 
 //nolint:misspell // the stored natures shared with Python are French, byte for byte
 package store
@@ -33,6 +34,32 @@ func TestInventoryNatureWhere(t *testing.T) {
 		_, err := InventoryNatureWhere(unknown)
 		if !errors.Is(err, ErrInvalidInventoryNature) {
 			t.Errorf("nature %q: got %v, want ErrInvalidInventoryNature", unknown, err)
+		}
+	}
+}
+
+// TestInventoryOptionsWhere proves the options are checked before any read: the defaults pass, an
+// unknown sort, status or nature is refused with its own error, and a valid set answers the nature
+// condition.
+func TestInventoryOptionsWhere(t *testing.T) {
+	if where, err := inventoryOptionsWhere(InventoryOptions{}); err != nil || where != "nature='humain'" {
+		t.Fatalf("the defaults: %q %v", where, err)
+	}
+	where, err := inventoryOptionsWhere(InventoryOptions{Sort: "recent", Status: "sans_mandat", Nature: "machine"})
+	if err != nil || where != "nature='machine'" {
+		t.Fatalf("a valid set: %q %v", where, err)
+	}
+	refusals := []struct {
+		opts InventoryOptions
+		want error
+	}{
+		{InventoryOptions{Sort: "size"}, ErrInvalidInventorySort},
+		{InventoryOptions{Status: "done"}, ErrInvalidInventoryStatus},
+		{InventoryOptions{Nature: "robot"}, ErrInvalidInventoryNature},
+	}
+	for _, tc := range refusals {
+		if _, err := inventoryOptionsWhere(tc.opts); !errors.Is(err, tc.want) {
+			t.Errorf("%+v: got %v, want %v", tc.opts, err, tc.want)
 		}
 	}
 }

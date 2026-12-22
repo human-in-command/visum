@@ -113,7 +113,7 @@ func inventorySummaryValue(summary *core.InventorySummary) core.Value {
 }
 
 // inventoryUnattachedValue is the unattached one-to-one chats block of the inventory.
-func inventoryUnattachedValue(info store.UnattachedInfo) core.Value {
+func inventoryUnattachedValue(info core.UnattachedInfo) core.Value {
 	detail := make([]core.Value, len(info.Detail))
 	for i, line := range info.Detail {
 		detail[i] = objectOf(
@@ -131,7 +131,7 @@ func inventoryUnattachedValue(info store.UnattachedInfo) core.Value {
 }
 
 // inventoryLineValue is one contact of the inventory, as the reference shows it.
-func inventoryLineValue(line store.InventoryLine) core.Value {
+func inventoryLineValue(line core.InventoryLine) core.Value {
 	mandates := make([]core.Value, len(line.Mandate))
 	for i, mandate := range line.Mandate {
 		mandates[i] = objectOf(
