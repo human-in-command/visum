@@ -386,8 +386,13 @@ func (c *imapClient) login(ctx context.Context, user, password string, tr *core.
 	return nil
 }
 
+// examineArgs opens a folder read-only: nothing in it changes, and no \Seen flag is set by a fetch.
+func examineArgs(folder string) []imapArg {
+	return []imapArg{rawArg("EXAMINE"), stringArg(folder)}
+}
+
 func (c *imapClient) examine(ctx context.Context, folder string) (string, error) {
-	status, lines, err := c.run(ctx, rawArg("EXAMINE"), stringArg(folder))
+	status, lines, err := c.run(ctx, examineArgs(folder)...)
 	if err != nil {
 		return "", err
 	}
