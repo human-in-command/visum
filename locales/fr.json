@@ -1705,7 +1705,7 @@
   "msg.apprentissage.facts_title": "Faits à confirmer : {nom}",
   "msg.apprentissage.inactive_since": "sans activité depuis {jours} j",
   "msg.apprentissage.mandate_action": "Proposer un mandat au titulaire (`{prog} mandate suggestions`, puis `{prog} mandate set --approval …`)",
-  "msg.apprentissage.mandate_reason": "{validees} validation(s) telle(s) quelle(s), {corrigees} corrigée(s), 0 refus",
+  "msg.apprentissage.mandate_reason": "{validees} validation(s) telle(s) quelle(s) sans engagement, {corrigees} corrigée(s), 0 refus",
   "msg.apprentissage.mandate_title": "Candidat mandat : {etiquette}",
   "msg.apprentissage.n_messages": "{n} message(s)",
   "msg.apprentissage.n_preflights": "{n} pre-flight(s)",

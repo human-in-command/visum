@@ -136,7 +136,11 @@ New databases start in `adoption` phase (`visum phase show`).
 
 - **Weekly review**:
   - `visum register summary --week`: proposals approved verbatim, edited, or rejected.
-  - `visum mandate suggestions`: concrete statistics showing where delegation is safe.
+  - `visum mandate suggestions`: concrete statistics showing where delegation is safe. Replies that commit the owner never count: only approvals of replies sent with `--commitment no` feed suggestions.
+- **What each answer teaches** (the `verdict` of a proposal):
+  - approved unchanged: `right`, whatever you had judged; asking was not an error;
+  - edited or rejected: `wrong_too_bold` if you had judged you could send alone, `right` if you had asked. The correction is the lesson;
+  - no follow-up, or no judgment: `to_observe`, outside the accuracy.
 - **Suggest mandates; the owner always grants them, on their approval**:
   - **→ ask the owner**: explicit consent (`visum mandate set … --approval "notes <id>"` or `visum mandate confirm ID --approval …`).
   - Never grant a commitment mandate (staffing, budgets, meetings) without explicit owner approval.

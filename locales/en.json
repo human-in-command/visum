@@ -1705,7 +1705,7 @@
   "msg.apprentissage.facts_title": "Facts to confirm: {nom}",
   "msg.apprentissage.inactive_since": "no activity for {jours} d",
   "msg.apprentissage.mandate_action": "Suggest a mandate to the owner (`{prog} mandate suggestions`, then `{prog} mandate set --approval …`)",
-  "msg.apprentissage.mandate_reason": "{validees} validation(s) as is, {corrigees} corrected, 0 refused",
+  "msg.apprentissage.mandate_reason": "{validees} validation(s) as is with no commitment, {corrigees} corrected, 0 refused",
   "msg.apprentissage.mandate_title": "Mandate candidate: {etiquette}",
   "msg.apprentissage.n_messages": "{n} message(s)",
   "msg.apprentissage.n_preflights": "{n} pre-flight(s)",

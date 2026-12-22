@@ -7,33 +7,35 @@ import (
 )
 
 func TestRegisterVerdictTable(t *testing.T) {
-	cases := []struct{ judgment, answer, want string }{
-		{"oui", "valide_tel_quel", VerdictRight},
-		{"non", "valide_tel_quel", VerdictTooCautious},
-		{"oui", "corrige", VerdictTooBold},      //nolint:misspell // stored answer shared with Python
-		{"oui", "refuse", VerdictTooBold},       //nolint:misspell // stored answer shared with Python
-		{"non", "corrige", VerdictRight},        //nolint:misspell // stored answer shared with Python
-		{"non", "refuse", VerdictRight},         //nolint:misspell // stored answer shared with Python
-		{"oui", "sans_suite", VerdictToObserve}, //nolint:misspell // stored answer shared with Python
-		{"maybe", "valide_tel_quel", VerdictToObserve},
-		{"oui", "", VerdictToObserve},
-		{"OUI", "valide_tel_quel", VerdictRight},
+	answers := []string{AnswerValidatedAsIs, AnswerCorrected, AnswerRefused, AnswerNoFollowUp, ""}
+	// One row per judgment, one verdict per answer above.
+	rows := []struct {
+		judgment string
+		want     [5]string
+	}{
+		{"oui", [5]string{VerdictRight, VerdictTooBold, VerdictTooBold, VerdictToObserve, VerdictToObserve}},
+		{"non", [5]string{VerdictRight, VerdictRight, VerdictRight, VerdictToObserve, VerdictToObserve}},
+		{"OUI", [5]string{VerdictRight, VerdictTooBold, VerdictTooBold, VerdictToObserve, VerdictToObserve}},
+		{"maybe", [5]string{VerdictToObserve, VerdictToObserve, VerdictToObserve, VerdictToObserve, VerdictToObserve}},
+		{"", [5]string{VerdictToObserve, VerdictToObserve, VerdictToObserve, VerdictToObserve, VerdictToObserve}},
 	}
-	for _, c := range cases {
-		if got := RegisterVerdict(c.judgment, c.answer); got != c.want {
-			t.Errorf("judgment %q answer %q: got %q want %q", c.judgment, c.answer, got, c.want)
+	for _, row := range rows {
+		for i, answer := range answers {
+			if got := RegisterVerdict(row.judgment, answer); got != row.want[i] {
+				t.Errorf("judgment %q answer %q: got %q want %q", row.judgment, answer, got, row.want[i])
+			}
 		}
 	}
 }
 
 func TestRegisterAccuracyFigure(t *testing.T) {
-	if got := RegisterAccuracy(2, 1, 0); got == nil || *got != 0.67 {
+	if got := RegisterAccuracy(2, 1); got == nil || *got != 0.67 {
 		t.Fatalf("two right of three judged: %v", got)
 	}
-	if got := RegisterAccuracy(0, 0, 0); got != nil {
+	if got := RegisterAccuracy(0, 0); got != nil {
 		t.Fatalf("nothing judged, no figure: %v", got)
 	}
-	if got := RegisterAccuracy(1, 0, 0); got == nil || *got != 1 {
+	if got := RegisterAccuracy(1, 0); got == nil || *got != 1 {
 		t.Fatalf("one of one: %v", got)
 	}
 }

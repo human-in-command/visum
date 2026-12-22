@@ -140,21 +140,23 @@ func TestDetectLearningCases(t *testing.T) {
 
 func TestDetectLearningMandates(t *testing.T) {
 	tr := mustTranslator(t, "en")
+	of := func(channel int64, nonCommitting, asIs, refused int, covered bool) LearningMandateCandidate {
+		return LearningMandateCandidate{ChannelID: ptr(channel), Proposals: asIs + refused,
+			NonCommitting: nonCommitting, ValidatedAsIs: asIs, Refused: refused, AlreadyCovered: covered}
+	}
 	candidates := []LearningMandateCandidate{
-		{ChannelID: ptr(int64(10)), ChannelTitle: ptr("Chat A"), PersonID: ptr(int64(2)), PersonName: ptr("Active Two"),
-			Proposals: 7, ValidatedAsIs: 6, Corrected: 1},
-		{ChannelID: ptr(int64(11)), ChannelTitle: ptr("Chat B"), PersonID: ptr(int64(3)), PersonName: ptr("Active Three"),
-			Proposals: 8, ValidatedAsIs: 7, Refused: 1},
-		{ChannelID: ptr(int64(12)), ChannelTitle: ptr("Chat C"), PersonID: ptr(int64(4)), PersonName: ptr("Settled Four"),
-			Proposals: 10, ValidatedAsIs: 9, AlreadyCovered: true},
-		{Proposals: 10, ValidatedAsIs: 9},
+		of(10, 5, 5, 0, false), // five non-committing approvals suggest
+		of(11, 4, 5, 0, false), // four plus one committing do not
+		of(12, 7, 7, 1, false), // a refusal still blocks
+		of(13, 9, 9, 0, true),  // already covered
+		{Proposals: 10, NonCommitting: 9, ValidatedAsIs: 9},
 	}
 	signals := DetectLearningMandates(candidates, LearningMandateValidations, tr)
-	if len(signals) != 1 || signals[0].Key != "mandat:10:2:0" {
-		t.Fatalf("only the uncovered, never-refused candidate signals: %v", learningSignalKeys(signals))
+	if len(signals) != 1 || signals[0].Key != "mandat:10:0:0" {
+		t.Fatalf("only the first candidate signals: %v", learningSignalKeys(signals))
 	}
-	if signals[0].Score != 24 {
-		t.Fatalf("the score counts the as-is validations: %+v", signals[0])
+	if signals[0].Score != 20 {
+		t.Fatalf("the score counts the non-committing approvals: %+v", signals[0])
 	}
 }
 
