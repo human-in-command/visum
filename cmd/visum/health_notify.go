@@ -130,6 +130,9 @@ func tellHealthAlert(ctx context.Context, rt runtimeConfig, c healthCheck, items
 	if err != nil {
 		return alertOutcome{text: text, why: err.Error()}
 	}
+	if wake == nil {
+		return alertOutcome{text: text, why: rt.tr.T("msg.health.no_channel")}
+	}
 	sent, detail, err := wake.Wake(ctx, text)
 	if err != nil {
 		return alertOutcome{text: text, why: err.Error()}

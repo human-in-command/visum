@@ -800,6 +800,7 @@
   "msg.health.account": "le compte {account} est dégradé ({reasons}), à faire : {fix}",
   "msg.health.database": "la base ne se lit pas ({error}), la collecte n'est pas vérifiée",
   "msg.health.signal": "le signal de réveil a été refusé par le pont de contrôle",
+  "msg.health.no_channel": "aucun canal de réveil configuré",
   "msg.health.more": "+{n} de plus, voir `visum health`",
   "msg.health.reason.failing": "passes en échec d'affilée",
   "msg.health.reason.stale": "dernière passe réussie trop ancienne",

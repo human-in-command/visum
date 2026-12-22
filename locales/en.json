@@ -800,6 +800,7 @@
   "msg.health.account": "account {account} is degraded ({reasons}), fix: {fix}",
   "msg.health.database": "the database cannot be read ({error}), collection is not checked",
   "msg.health.signal": "the wake-up signal was refused by the control bridge",
+  "msg.health.no_channel": "no wake channel configured",
   "msg.health.more": "+{n} more, see `visum health`",
   "msg.health.reason.failing": "passes failing in a row",
   "msg.health.reason.stale": "last good pass too old",
