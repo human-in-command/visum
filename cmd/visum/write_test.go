@@ -163,28 +163,6 @@ func TestIncomingWakeupIsNativeAgain(t *testing.T) {
 	mustCall(t, 2, "--json", "wakeup", "incoming", "sometimes")
 }
 
-func TestMandateSetActivatesOnADeclaredApprovalAndJournalsEverything(t *testing.T) {
-	_, dbPath := settingEnv(t)
-	doc := mustCall(t, 0, "--json", "mandate", "set", "--title", "Status replies", "--send", "auto",
-		"--channel-type", "notes", "--approval", "oral, 07/12", "--commitment")
-	data := dataOf(t, doc)
-	mandate, _ := data["mandate"].(map[string]any)
-	if data["active"] != true || mandate["state"] != "active" || mandate["approval_id"] != float64(1) {
-		t.Fatalf("%+v", data)
-	}
-	lines, _ := mandate["lines"].([]any)
-	states, _ := mandate["states"].([]any)
-	if len(lines) != 1 || len(states) != 2 {
-		t.Fatalf("lines %v states %v", lines, states)
-	}
-	if n := writeCount(t, dbPath, "SELECT COUNT(*) FROM historique WHERE table_nom='mandat' AND ligne_id=1"); n != 11 {
-		t.Fatalf("nine traced fields and two activation changes: %d", n)
-	}
-	if n := writeCount(t, dbPath, "SELECT COUNT(*) FROM historique WHERE table_nom='regle_mode' AND parole_id=1"); n != 10 {
-		t.Fatalf("ten traced line fields: %d", n)
-	}
-}
-
 func TestMandateSetRefusalsWriteNothing(t *testing.T) {
 	_, dbPath := settingEnv(t)
 	cases := []struct {

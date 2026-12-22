@@ -78,19 +78,19 @@ func (d *DB) heldModeLines(rows []map[string]any) []map[string]any {
 	for _, rule := range core.ScopeSendRules(rules, d.keyCaller) {
 		kept[rule.ID] = true
 	}
-	return slices.DeleteFunc(rows, func(row map[string]any) bool { return !kept[mustInt(row, "id")] })
+	return slices.DeleteFunc(slices.Clone(rows), func(row map[string]any) bool { return !kept[mustInt(row, "id")] })
 }
 
 // heldMandates keeps the rows of `mandat` the caller acts under.
 func (d *DB) heldMandates(rows []map[string]any) []map[string]any {
 	scope := d.keyCaller
-	return slices.DeleteFunc(rows, func(row map[string]any) bool { return !scope.HoldsMandate(intPtr(row, creatorKeyColumn)) })
+	return slices.DeleteFunc(slices.Clone(rows), func(row map[string]any) bool { return !scope.HoldsMandate(intPtr(row, creatorKeyColumn)) })
 }
 
 // seenMandates keeps the rows of `mandat` a listing shows the caller.
 func (d *DB) seenMandates(rows []map[string]any) []map[string]any {
 	scope := d.keyCaller
-	return slices.DeleteFunc(rows, func(row map[string]any) bool { return !scope.SeesMandate(intPtr(row, creatorKeyColumn)) })
+	return slices.DeleteFunc(slices.Clone(rows), func(row map[string]any) bool { return !scope.SeesMandate(intPtr(row, creatorKeyColumn)) })
 }
 
 // mandateOnConn reads one mandate with the check of its approval, nil when it is not there or when the caller does
