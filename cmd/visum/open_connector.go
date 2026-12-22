@@ -19,8 +19,8 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// newConnectorRegistry registers every adapter ported to Go. A connector missing from it is handed to Python by its
-// caller, never opened here: `Registry.Names` tells which ones are ported. A trial database (`trial`) locks the
+// newConnectorRegistry registers every adapter shipped with Visum. A connector missing from it is unknown: opening it
+// is refused with the list of the known ones (`Registry.Names`). A trial database (`trial`) locks the
 // registry on the demo connector: it never reaches a real account, and no caller can forget it.
 func newConnectorRegistry(tr *core.Translator, trial bool) (*connectors.Registry, error) {
 	registry := connectors.NewRegistry()

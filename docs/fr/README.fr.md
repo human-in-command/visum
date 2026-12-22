@@ -108,6 +108,7 @@ Architecture, mémoire SQLite, recherche hybride FTS5 + ONNX local et autonomie 
 | [Vitrine (EN / FR)](https://human-in-command.github.io/visum/) | Une matinée avec Visum, en trois questions |
 | [DEMARRER.md](DEMARRER.md) | Démo complète, premier jour, phase d'adoption et autonomie progressive |
 | [INSTALLER.md](INSTALLER.md) | Binaire, Docker, compilation, M365 / Gmail / IMAP, planificateurs et mise à jour |
+| [ECRIRE_UN_CONNECTEUR.md](ECRIRE_UN_CONNECTEUR.md) | Écrire son propre connecteur : contrat, liste d'enregistrement, curseurs, tests hors ligne |
 | [docs/reference/HOW_IT_WORKS.md](../reference/HOW_IT_WORKS.md) | Séquence pre-flight, mémoire relationnelle SQLite, recherche hybride et architecture locale (EN) |
 | [REFERENCE.fr.md](REFERENCE.fr.md) | Référence technique complète, catalogue de la CLI et matrice des règles |
 | [docs/reference/ERRORS.md](../reference/ERRORS.md) | Chaque `error.code`, code de sortie et remède (généré depuis le code, EN) |

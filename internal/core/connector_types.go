@@ -167,8 +167,10 @@ type SourceReadState struct {
 	Read           *bool
 }
 
-// ConnectorCursors is where the next pass starts, by section. A cursor belongs to its connector: the store keeps the
-// JSON as it is, and no rule reads it.
+// ConnectorCursors is where the next pass starts, by section. The store keeps the JSON of a section as it is and no
+// rule reads it, but it keeps only the sections the pass owns (CursorSectionsForPass): a key outside that list is
+// dropped silently. A chat connector keeps its cursor under "chats", keyed by conversation reference, which is also
+// what the rollback of a conversation that failed to be stored restores.
 type ConnectorCursors map[string]json.RawMessage
 
 // ConnectorRights is the state of the connection, told without a call and without a secret.
