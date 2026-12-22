@@ -1,6 +1,8 @@
 # ADR 0001: No compatibility aliases before 1.0
 
-Status: accepted
+Status: accepted — the pre-1.0 rule ended with `1.0` and is superseded by [ADR 0003](0003-1x-compatibility.md); the parts below that carry no version deadline (no aliases for a published name, immutable migrations, one public error code per meaning) still apply.
+
+> Note (visum#767): this record was written during the Python era and cites files of that time. Today the equivalent lives in the Go module: the error and name catalogues are `locales/errors.json` and `locales/names.json`, embedded by `embed.go`, and the schema moves by the numbered migrations of `internal/store/` (chain declared in `schema.go`, tested by `internal/store/schema_test.go`).
 
 ## Context
 

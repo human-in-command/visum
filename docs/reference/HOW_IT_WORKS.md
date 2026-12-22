@@ -28,7 +28,7 @@ Your agent asks who Daniel is, what you said to each other, and how you write to
 
 ### Visum speaks up
 
-Daniel writes: Visum wakes your agent and already tells it who he is, what was said, and the rules you set. When several messages come in a row, it waits for the last one. A newsletter arrives: silence, while keeping it searchable later. You choose who counts, person by person or group by group.
+Daniel writes: Visum wakes your agent and already tells it who he is, what was said, and the rules you set. When several messages come in a row, it waits for the last one. A newsletter arrives: silence once you said so — through a follow rule, or the nature you declared on that contact's record — and the message stays searchable either way. Visum never sorts senders by itself; you choose who counts, person by person or group by group.
 
 ### Visum holds it
 
