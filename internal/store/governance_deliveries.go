@@ -247,6 +247,8 @@ type CandidateLine struct {
 	TopicID       *int64       `json:"topic_id"`
 	Proposals     int64        `json:"proposals"`
 	ValidatedAsIs int64        `json:"validated_as_is_count"`
+	NonCommitting int64        `json:"non_committing_approvals"`
+	Committing    int64        `json:"committing_approvals"`
 	Corrected     int64        `json:"corrected"`
 	Refused       int64        `json:"refused"`
 	Right         int64        `json:"right"`
@@ -279,6 +281,7 @@ func candidateLines(ctx context.Context, c *sql.Conn) ([]CandidateLine, error) {
 		lines = append(lines, CandidateLine{
 			ChannelID: intPtr(row, "canal_id"), PersonID: intPtr(row, "personne_id"), TopicID: intPtr(row, "sujet_id"),
 			Proposals: mustInt(row, "propositions"), ValidatedAsIs: mustInt(row, "validees_telles_quelles"),
+			NonCommitting: mustInt(row, "validees_sans_engagement"), Committing: mustInt(row, "validees_engageantes"),
 			Corrected: mustInt(row, "corrigees"), Refused: mustInt(row, "refusees"), Right: mustInt(row, "justes"),
 			Wrong: mustInt(row, "a_tort"), Last: textPtr(row, "derniere"), Channel: textPtr(row, "canal"),
 			ChannelType: textPtr(row, "canal_type"), Person: textPtr(row, "personne"), Topic: textPtr(row, "sujet"),

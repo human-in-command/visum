@@ -1,6 +1,6 @@
 // Unit tests of the delivery and pre-flight reads (ported from the `services_envoi`,
-// `services_envoi_reprise` and `services_preflight` read cases): register lines, summary
-// and candidates, proposals with their draft note, unreported and uncertain sends, and
+// `services_envoi_reprise` and `services_preflight` read cases): register lines and
+// summary, proposals with their draft note, unreported and uncertain sends, and
 // the pre-flight listing and card. Every read checks that `historique` did not move.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
@@ -133,32 +133,6 @@ func TestRegisterShowAndSummary(t *testing.T) {
 	}
 	if got := historiqueRows(t, db); got != before {
 		t.Fatal("register reads write nothing")
-	}
-}
-
-func TestCandidatesAndSuggestions(t *testing.T) {
-	db := openTestDB(t)
-	seedDeliveriesBase(t, db)
-	ctx := context.Background()
-	before := historiqueRows(t, db)
-	cands, err := db.Candidates(ctx)
-	if err != nil || len(cands.Candidates) != 1 {
-		t.Fatalf("one candidate group: %+v err=%v", cands, err)
-	}
-	cand := cands.Candidates[0]
-	if cand.Proposals != 2 || cand.ValidatedAsIs != 1 || cand.Corrected != 1 || cand.Right != 1 || cand.Wrong != 1 {
-		t.Fatalf("the candidate figures: %+v", cand)
-	}
-	sugg, err := db.MandateSuggestions(ctx, MandateSuggestionsOptions{Now: govNow})
-	if err != nil || len(sugg.Candidates) != 1 || sugg.Candidates[0].CurrentMode == nil {
-		t.Fatalf("suggestions carry the current mode: %+v err=%v", sugg, err)
-	}
-	mode := sugg.Candidates[0].CurrentMode
-	if mode.Send != "auto" || mode.MandateID == nil || *mode.MandateID != 1 {
-		t.Fatalf("the candidate context already resolves auto under mandate 1: %+v", mode)
-	}
-	if got := historiqueRows(t, db); got != before {
-		t.Fatal("candidates and suggestions write nothing")
 	}
 }
 

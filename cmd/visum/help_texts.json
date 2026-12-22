@@ -2144,6 +2144,40 @@
    ],
    "positionals": []
   },
+  "collection fill-gaps": {
+   "description": {
+    "key": "cmd.collecte remplir-trous"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--gap"
+     ],
+     "help": {
+      "key": "arg.collecte remplir-trous.trou"
+     },
+     "metavar": "ID"
+    },
+    {
+     "flags": [
+      "--budget-seconds"
+     ],
+     "help": {
+      "key": "arg.collecte remplir-trous.budget"
+     },
+     "metavar": "SEC"
+    },
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "help": {
+      "key": "arg.collecte remplir-trous.a-sec"
+     }
+    }
+   ]
+  },
   "collection history": {
    "description": {
     "key": "cmd.collecte historique"

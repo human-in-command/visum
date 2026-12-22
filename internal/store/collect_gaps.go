@@ -150,6 +150,7 @@ func gapsFromRows(rows []map[string]any) []core.RecordedGap {
 			Channel: rowString(r, "channel"), From: rowString(r, "from_at"), To: rowString(r, "to_at"),
 			Reason: rowString(r, "reason"), RecordedAt: rowString(r, "recorded_at"),
 			ReportedAt: rowString(r, "reported_at"), FilledAt: rowString(r, "filled_at"),
+			FillAttempts: int(mustInt(r, "fill_attempts")), FillGivenUpAt: rowString(r, "fill_given_up_at"),
 		})
 	}
 	return out

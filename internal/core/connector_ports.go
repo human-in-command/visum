@@ -215,9 +215,10 @@ type ConnectorHistoryBound interface {
 // HistoryAbilities is what one connector reads of its past: each half is nil when the connector does not
 // implement it, exactly as the reference asks `callable(getattr(connecteur, ...))`.
 type HistoryAbilities struct {
-	Chats ConnectorHistoryChats // nil: no chat backfill
-	Mails ConnectorHistoryMails // nil: no mail backfill
-	Bound ConnectorHistoryBound // nil: nothing is left to the collection
+	Chats  ConnectorHistoryChats  // nil: no chat backfill
+	Mails  ConnectorHistoryMails  // nil: no mail backfill
+	Window ConnectorHistoryWindow // nil: no gap fill of a mail folder (#824)
+	Bound  ConnectorHistoryBound  // nil: nothing is left to the collection
 }
 
 // Any says whether the connector reads any history at all.

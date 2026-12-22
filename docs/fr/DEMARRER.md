@@ -150,7 +150,7 @@ La base démarre en phase `adoption` (`visum phase show`).
 
 - **Revue hebdomadaire** avec le titulaire (tu la prépares) :
   - `visum register summary --week` : combien de propositions, validées telles quelles, corrigées, refusées ;
-  - `visum mandate suggestions` : les chiffres qui pourraient justifier une délégation.
+  - `visum mandate suggestions` : les chiffres qui pourraient justifier une délégation. Une réponse qui engage le titulaire ne compte jamais : seules les validations de réponses envoyées avec `--commitment no` nourrissent les suggestions.
 - **Ce que chaque réponse apprend** (le `verdict` d'une proposition) :
   - validée telle quelle : `right`, quel qu'ait été ton jugement ; demander n'était pas une erreur ;
   - corrigée ou refusée : `wrong_too_bold` si tu avais jugé pouvoir envoyer seul, `right` si tu demandais. La correction porte la leçon ;
