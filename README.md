@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/human-in-command/visum/actions/workflows/go.yml"><img src="https://img.shields.io/github/actions/workflow/status/human-in-command/visum/go.yml?branch=main&label=CI&style=flat-square&color=8f6f33" alt="CI status"></a>
-  <a href="docs/reference/LIMITATIONS.md"><img src="https://img.shields.io/badge/release-1.0-141618?style=flat-square" alt="Visum 1.0"></a>
+  <a href="docs/reference/LIMITATIONS.md"><img src="https://img.shields.io/badge/release-1.1-141618?style=flat-square" alt="Visum 1.1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-8f6f33?style=flat-square" alt="AGPL-3.0 License"></a>
   <img src="https://img.shields.io/badge/Go-static%20binary-141618?style=flat-square" alt="Single static Go binary">
   <img src="https://img.shields.io/badge/runtime-none%20to%20install-141618?style=flat-square" alt="No runtime to install">
