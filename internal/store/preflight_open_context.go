@@ -341,11 +341,11 @@ func readGuardsAndMessageExtrasOnConn(ctx context.Context, c *sql.Conn, channel 
 			out.GuardTypes = append(out.GuardTypes, t)
 		}
 	}
-	susp, err := oneRow(ctx, c, "SELECT valeur FROM reglage WHERE cle='auto_suspendu'")
+	susp, err := autoSuspendedOnConn(ctx, c)
 	if err != nil {
 		return err
 	}
-	out.AutoSuspended = susp != nil && rowString(susp, "valeur") == "1"
+	out.AutoSuspended = susp
 	if msg != nil && (action == core.PreflightActionMessage || action == core.PreflightActionMail) {
 		rRows, err := rowMap(ctx, c, "SELECT message_id, reaction, le FROM message_reaction WHERE emetteur='titulaire' "+
 			"AND retiree_le IS NULL AND message_id=? ORDER BY le", msg.ID)

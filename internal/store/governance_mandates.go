@@ -387,7 +387,7 @@ type AutoStateResult struct {
 // AutoState is `auto state` (cmd_auto_etat).
 func (d *DB) AutoState(ctx context.Context, opts AutoStateOptions) (AutoStateResult, error) {
 	now := d.governanceNow(opts.Now)
-	suspendedText, err := d.settingOr(ctx, "auto_suspendu", "0")
+	suspended, err := d.AutoSuspended(ctx)
 	if err != nil {
 		return AutoStateResult{}, err
 	}
@@ -413,7 +413,7 @@ func (d *DB) AutoState(ctx context.Context, opts AutoStateOptions) (AutoStateRes
 			autoLines++
 		}
 	}
-	return AutoStateResult{Suspended: suspendedText == "1", Phase: phase, ActiveMandates: active, ActiveAutoLines: autoLines}, nil
+	return AutoStateResult{Suspended: suspended, Phase: phase, ActiveMandates: active, ActiveAutoLines: autoLines}, nil
 }
 
 // IncomingWakeup is the incoming-message wake-up state of `phase show`.

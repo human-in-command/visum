@@ -490,8 +490,7 @@ func (r *reactRun) localActivity(ctx context.Context, facts store.PreflightFacts
 
 // autoSuspended reads the kill switch (`auto_suspendu`).
 func (r *reactRun) autoSuspended(ctx context.Context) (bool, error) {
-	value, _, err := r.native.db.Setting(ctx, "auto_suspendu") //nolint:misspell // setting name shared with Python
-	return value == "1", err
+	return r.native.db.AutoSuspended(ctx)
 }
 
 // channelLabel is the conversation as the summary names it: its title, else its external reference.

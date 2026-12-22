@@ -104,10 +104,10 @@ func briefSourceWarnings(ctx context.Context, c *sql.Conn, sinceRow string) ([]s
 			lines = append(lines, fmt.Sprintf("%s is not being read any more: what follows may be out of date", connector))
 		}
 	}
-	if setting, ok, err := agendaSettingOnConn(ctx, c, "auto_suspendu"); err == nil && ok && setting == "1" {
-		lines = append(lines, "automatic sends are suspended")
-	} else if err != nil {
+	if suspended, err := autoSuspendedOnConn(ctx, c); err != nil {
 		return nil, err
+	} else if suspended {
+		lines = append(lines, "automatic sends are suspended")
 	}
 	return lines, nil
 }
