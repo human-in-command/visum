@@ -1774,7 +1774,7 @@
   "msg.demo.default_database": "refused: {chemin} is the default database; the trial database lives in its own folder (--dir)",
   "msg.demo.not_a_demo": "refused: {chemin} exists and is not a trial database; choose another folder (--dir)",
   "msg.demo.exists": "{chemin} already exists; add --force to recreate it",
-  "msg.demo.usage": "trial database ready: add --db {db} to every command, e.g. `{prog} --db {db} to-handle`. Nothing can be sent from it.",
+  "msg.demo.usage": "trial database ready: add --db {db} to every command, e.g. `{prog} --db {db} to-handle`. Nothing ever leaves it: a send is recorded there as simulated.",
   "cmd.demo": "create a fictional trial database in a separate folder (no account needed, nothing can be sent)",
   "arg.demo.dossier": "folder for demo.db (default: ./visum-demo)",
   "arg.demo.force": "recreate an existing trial database",

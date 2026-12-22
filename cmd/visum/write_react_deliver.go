@@ -141,7 +141,8 @@ func (r *reactRun) writeReactFailed(ctx context.Context, facts reactFacts, d *re
 // be written is a warning, the database records the reaction.
 func (r *reactRun) completeReact(ctx context.Context, facts reactFacts, d *reactDelivery, receipt core.WriteReceipt,
 	moved []core.ShownMessage, voieAuto bool) int {
-	journal := r.journal(core.ReactJournalKind(r.activeSystem), r.channelLabel(), d.approval, facts.reaction)
+	journal := r.journal(demoJournalKind(r.activeSystem, core.ReactJournalKind(r.activeSystem)), r.channelLabel(),
+		d.approval, facts.reaction)
 	givenID := int64(0)
 	if r.approvalID != nil {
 		givenID = *r.approvalID
@@ -159,7 +160,8 @@ func (r *reactRun) completeReact(ctx context.Context, facts reactFacts, d *react
 	done := core.ReactDone{SendID: d.sendID, Status: receipt.Status, Approval: d.approval, Journal: journal,
 		Deferred: deferred}
 	fields := r.summaryFields(facts.mode, facts.reaction, facts.remove, nil, moved, voieAuto)
-	return succeed(r.native, r.internal, objectOf(append(fields, core.ReactDoneFields(done)...)...), r.warnings,
+	fields = demoSimulatedFields(r.activeSystem, append(fields, core.ReactDoneFields(done)...))
+	return succeed(r.native, r.internal, objectOf(fields...), r.warnings,
 		r.wantJSON, r.stdout, r.stderr)
 }
 

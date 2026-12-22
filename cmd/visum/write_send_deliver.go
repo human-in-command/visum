@@ -49,7 +49,8 @@ func (r *sendRun) deliver(ctx context.Context, c *sendCheck) int {
 	if err != nil {
 		return r.fail(err)
 	}
-	d := &sendDelivery{kind: core.SendJournalKind(r.source.Provider, c.target, c.groupFree)}
+	d := &sendDelivery{kind: demoJournalKind(r.source.Provider,
+		core.SendJournalKind(r.source.Provider, c.target, c.groupFree))}
 	if d.approvalID, d.approval, err = r.approvalTrace(ctx, c); err != nil {
 		return r.failUsage(err.Error())
 	}
@@ -75,8 +76,8 @@ func (r *sendRun) deliver(ctx context.Context, c *sendCheck) int {
 	return r.complete(ctx, c, d, receipt, plan)
 }
 
-// writer is the write port of the send: the refusals of a trial database, or the connector's own; nil when the
-// connector writes nothing natively.
+// writer is the write port of the send: the simulated writes of a trial database, or the connector's own; nil when
+// the connector writes nothing natively.
 func (r *sendRun) writer() core.ConnectorWrite {
 	if r.source.Provider == demo.Name {
 		return demo.NewWrites(r.native.rt.tr)

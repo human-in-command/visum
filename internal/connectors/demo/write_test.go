@@ -1,10 +1,11 @@
-// Pure tests of the writes of a trial database: each is refused before anything is asked, a certain failure, even with
-// a valid authorization.
+// Pure tests of the writes of a trial database: with a valid authorization each one is recorded as simulated, under
+// a reference no provider gave, without any call; without one, or for another target, it is refused like any write.
 package demo_test
 
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/human-in-command/visum/internal/connectors"
@@ -13,47 +14,109 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-func TestWritesRefuseEverything(t *testing.T) {
+// demoWriteCalls are the three writes of an existing target, each with the authorization it is given.
+func demoWriteCalls(t *testing.T, writes demo.Writes, authorize func(action, target string) core.WriteAuthorization,
+) map[string]func() (core.WriteReceipt, error) {
+	t.Helper()
+	ctx := context.Background()
+	return map[string]func() (core.WriteReceipt, error){
+		"chat": func() (core.WriteReceipt, error) {
+			return writes.SendChat(ctx, authorize(core.PreflightActionMessage, "chat-daniel"),
+				core.ChatMessageWrite{ChatRef: "chat-daniel", Body: "Hi"})
+		},
+		"owner mail": func() (core.WriteReceipt, error) {
+			return writes.SendOwnerMail(ctx, authorize(core.PreflightActionMail, core.WriteOwnerMailRef),
+				core.OwnerMailWrite{Subject: "Re: x", Text: "Hi"})
+		},
+		"reaction": func() (core.WriteReceipt, error) {
+			return writes.React(ctx, authorize(core.PreflightActionReaction, "chat-daniel"),
+				core.ReactionWrite{ChatRef: "chat-daniel", MessageRef: "m-1", Reaction: "like"})
+		},
+	}
+}
+
+func translator(t *testing.T) *core.Translator {
+	t.Helper()
 	tr, err := core.NewTranslator("en")
 	if err != nil {
 		t.Fatal(err)
 	}
-	writes := demo.NewWrites(tr)
-	chat, err := contracttest.Authorize(core.PreflightActionMessage, "chat-daniel")
-	if err != nil {
-		t.Fatal(err)
+	return tr
+}
+
+func authorized(t *testing.T) func(action, target string) core.WriteAuthorization {
+	t.Helper()
+	return func(action, target string) core.WriteAuthorization {
+		authorization, err := contracttest.Authorize(action, target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return authorization
 	}
-	mail, err := contracttest.Authorize(core.PreflightActionMail, core.WriteOwnerMailRef)
-	if err != nil {
-		t.Fatal(err)
-	}
-	reaction, err := contracttest.Authorize(core.PreflightActionReaction, "chat-daniel")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, call := range map[string]func() (core.WriteReceipt, error){
-		"chat": func() (core.WriteReceipt, error) {
-			return writes.SendChat(context.Background(), chat, core.ChatMessageWrite{ChatRef: "chat-daniel", Body: "Hi"})
-		},
-		"owner mail": func() (core.WriteReceipt, error) {
-			return writes.SendOwnerMail(context.Background(), mail, core.OwnerMailWrite{Subject: "Re: x", Text: "Hi"})
-		},
-		"reaction": func() (core.WriteReceipt, error) {
-			return writes.React(context.Background(), reaction,
-				core.ReactionWrite{ChatRef: "chat-daniel", MessageRef: "m-1", Reaction: "like"})
-		},
-	} {
+}
+
+func TestWritesAreRecordedAsSimulated(t *testing.T) {
+	for name, call := range demoWriteCalls(t, demo.NewWrites(translator(t)), authorized(t)) {
 		receipt, err := call()
-		var failure *core.ConnectorError
-		if !errors.As(err, &failure) || failure.Exit() != 4 || failure.Status != 0 {
-			t.Fatalf("%s: want a connector failure without a status, got %v", name, err)
+		if err != nil {
+			t.Fatalf("%s: want a simulated write, got %v", name, err)
 		}
-		if core.WriteMayHaveLeft(err) {
-			t.Errorf("%s: the refusal of a trial database is certain: the reservation must be released", name)
+		if !demo.IsSimulated(receipt.MessageRef) || receipt.Status != 0 {
+			t.Errorf("%s: want a simulated reference and no status, got %+v", name, receipt)
 		}
-		if failure.Reason != tr.T("msg.demo.nothing_sent") || receipt != (core.WriteReceipt{}) {
-			t.Errorf("%s: reason %q, receipt %+v", name, failure.Reason, receipt)
+	}
+}
+
+func TestWritesWithoutAuthorizationAreRefused(t *testing.T) {
+	none := func(string, string) core.WriteAuthorization { return core.WriteAuthorization{} }
+	for name, call := range demoWriteCalls(t, demo.NewWrites(translator(t)), none) {
+		receipt, err := call()
+		var refused *core.RefusalsError
+		if !errors.As(err, &refused) || refused.Exit() != 3 {
+			t.Fatalf("%s: want a guardrail refusal (exit 3), got %v", name, err)
 		}
+		if receipt != (core.WriteReceipt{}) {
+			t.Errorf("%s: a refused write records nothing, got %+v", name, receipt)
+		}
+	}
+}
+
+func TestWriteToAnotherTargetIsRefused(t *testing.T) {
+	authorization := authorized(t)(core.PreflightActionMessage, "chat-daniel")
+	_, err := demo.NewWrites(translator(t)).SendChat(context.Background(), authorization,
+		core.ChatMessageWrite{ChatRef: "chat-delivery", Body: "Hi"})
+	var refused *core.RefusalsError
+	if !errors.As(err, &refused) || refused.Exit() != 3 {
+		t.Fatalf("want a guardrail refusal (exit 3) for another conversation, got %v", err)
+	}
+}
+
+func TestOpenChatRecordsANewSimulatedConversation(t *testing.T) {
+	authorization := authorized(t)(core.PreflightActionMessage, "person:5")
+	receipt, err := demo.NewWrites(translator(t)).OpenChat(context.Background(), authorization, core.NewChatWrite{
+		TargetRef: "person:5", Recipients: []core.ChatTarget{{Name: "Hannah Becker", Mail: "hannah@example.com"}},
+		Body: "Hi"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !receipt.Created || !demo.IsSimulated(receipt.ChatRef) || !demo.IsSimulated(receipt.MessageRef) {
+		t.Errorf("want a created conversation under simulated references, got %+v", receipt)
+	}
+	if len(receipt.Members) != 2 || receipt.Members[0].Mail != demo.OwnerMail ||
+		receipt.Members[1].Mail != "hannah@example.com" {
+		t.Errorf("want the trial owner and the recipient as members, got %+v", receipt.Members)
+	}
+}
+
+func TestOpenChatKeepsTheConversationOfAPreviousAttempt(t *testing.T) {
+	authorization := authorized(t)(core.PreflightActionMessage, "person:5")
+	receipt, err := demo.NewWrites(translator(t)).OpenChat(context.Background(), authorization,
+		core.NewChatWrite{TargetRef: "person:5", ChatRef: "chat-left", Body: "Hi"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if receipt.Created || receipt.ChatRef != "chat-left" || !strings.HasSuffix(receipt.MessageRef, ":chat-left") {
+		t.Errorf("want the existing conversation kept, got %+v", receipt)
 	}
 }
 

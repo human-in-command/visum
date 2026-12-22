@@ -163,7 +163,7 @@ func (n notesWriter) write(ctx context.Context, line notesLine) (core.NotesResul
 		return n.failed(ctx, reserved, err, notesTrace{at: now, target: target, approval: approval, marked: marked,
 			kind: line.kind})
 	}
-	n.journal(now, line.kind, target, approval, marked)
+	n.journal(now, demoJournalKind(line.channel.System, line.kind), target, approval, marked)
 	if err := n.native.db.RecordNotes(ctx, reserved.SendID, line.channel.System, receipt.MessageRef,
 		receipt.Status); err != nil {
 		return core.NotesResult{}, err
@@ -194,7 +194,7 @@ func (n notesWriter) failed(ctx context.Context, reserved store.NotesReserved, c
 		core.IntParam("envoi", reserved.SendID), core.StringParam("erreur", cause.Error()))}, nil
 }
 
-// connector is the write port of the active connector and its label: the refusals of a trial database, or the
+// connector is the write port of the active connector and its label: the simulated writes of a trial database, or the
 // connector's own.
 func (n notesWriter) connector(system string) (core.ConnectorWrite, string, error) {
 	if system == demo.Name {
