@@ -14,7 +14,6 @@ import (
 	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
-	"github.com/human-in-command/visum/internal/platform"
 	"github.com/human-in-command/visum/internal/store"
 )
 
@@ -221,8 +220,7 @@ func ownerThreadText(native nativeRead) (string, error) {
 	if mode != "bridge" {
 		return "None", nil
 	}
-	return core.RequiredSetting(native.conf.Opt("bridge", "owner_channel"), "bridge", "owner_channel",
-		platform.ConfigPath(), native.rt.tr)
+	return bridgeSetting(native, "owner_channel")
 }
 
 // answerDecision writes the answer of a decided proposal: the answer row, the proposal, the verdict, and what the

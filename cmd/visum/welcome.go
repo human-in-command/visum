@@ -88,7 +88,7 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	warnings := []string{}
+	warnings := append([]string{}, native.rt.confWarnings...)
 	complement, complementWarning := welcomeComplement(native, tr)
 	if complementWarning != "" {
 		warnings = append(warnings, complementWarning)

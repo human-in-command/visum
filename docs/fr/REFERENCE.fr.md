@@ -221,7 +221,7 @@ Authentification facultative des appels (#360, #670-#673) : avec `access_mode = 
 - **Mode** : le réglage `access_mode` (`setting set access_mode protected`, stocké dans la table `setting`) l'emporte sur `[general] access_mode` dans `assistant.ini`, qui l'emporte sur le défaut `open`. Activer `protected` ne demande pas d'accord mais refuse tant qu'aucune clé n'est active (`access_mode_no_key`) ; l'assouplir vers `open` exige `--approval`. `state` et `welcome` montrent `"access_mode": "protected"` quand il est actif.
 - **Clés** : `client-key create --label NOM` génère une clé (`vk_…`, 32 octets aléatoires), la montre une seule fois et ne garde que son empreinte SHA-256, son libellé et son préfixe public de 8 caractères ; `client-key list`, `client-key revoke ID` (un libellé actif ne peut pas être dupliqué ; un libellé révoqué peut être repris). La révocation est immédiate : l'appel suivant avec cette clé est refusé.
 - **Présenter la clé** : l'option globale `--client-key CLE` (avant ou après le mot de commande, comme `--db`) ou la variable d'environnement `VISUM_CLIENT_KEY` ; l'option l'emporte sur la variable. Un appel sans clé donne `client_key_required` (sortie `7`) ; une clé fausse ou révoquée donne `client_key_invalid` (sortie `7`), sans dire laquelle des deux. La clé elle-même, et son empreinte, n'apparaissent jamais dans une réponse, un journal ni l'historique.
-- **Ce qui est gardé** : toute commande qui ouvre la base, lectures comprises (`state`, `setting`, `send`, `collect`, …). Sont exemptés : `demo` (sa base d'essai propre), `serve`, et `client-key` lui-même **sur le terminal du titulaire** — le chemin de secours local : via la socket, un appel servi `client-key` est refusé (usage, sortie `2`), par le client comme par le serveur, pour qu'un client de la socket ne gère jamais les clés qui le gardent.
+- **Ce qui est gardé** : toute commande qui ouvre la base, lectures comprises (`state`, `setting`, `send`, `collect`, …). Sont exemptés : `demo` (sa base d'essai propre), `help` (n'ouvre rien), `serve`, et `client-key` lui-même **sur le terminal du titulaire** — le chemin de secours local : via la socket, un appel servi `client-key` est refusé (usage, sortie `2`), par le client comme par le serveur, pour qu'un client de la socket ne gère jamais les clés qui le gardent.
 - **Trace d'audit** : un appel qui passe la porte enregistre ce qui l'a authentifié dans une colonne dédiée `historique.appelant` (migration 47), à côté de `historique.par` qui garde l'acteur `--as` strict (`assistant` / `owner` / `code`) : `key:libellé/préfixe` pour une clé client, `uid:1001` pour un appel servi par la socket dont le serveur a identifié l'appelant, les deux ensemble le cas échéant, NULL en mode open local. La marque ne porte jamais la clé ni son empreinte.
 - **Avec le serveur de socket** : `VISUM_CLIENT_KEY` franchit la frontière (autorisée comme les variables de langue) pour qu'un client de la socket s'authentifie sans mettre la clé sur sa ligne de commande ; le serveur marque chaque enfant avec `VISUM_SERVED_BY_SOCKET` et l'uid du pair qu'il a vérifié lui-même — un client ne peut usurper ni l'un ni l'autre par le fil.
 - **Limite du modèle de menace** : sur une machine où l'agent tourne sous le même utilisateur système que Visum, le mode protégé est une garde accidentelle ou coopérative — il arrête un script ou un harnais sans clé, pas un agent hostile capable de lire `assistant.db` ou `assistant.ini` directement. Composez-le avec l'isolation par utilisateur séparé ([Mode socket](#mode-socket-visum-serve), #338) quand il faut une isolation de fichiers ; voir [SECURITY](../../.github/SECURITY.md).
@@ -264,7 +264,7 @@ verify = none           ; none (défaut) | notes | bridge
   `parole_notes`), avec un avertissement si le mandat ouvre `auto` hors du chat de notes. Une référence de fil est refusée
   (`approval_outside_mode`).
 - **`bridge` : vérifié via le pont de contrôle.** `notes <id>` comme ci-dessus et, avec `[notification] mode = bridge`,
-  `--approval "fil N msg M"`, vérifiée via le pont de contrôle par `bridge lire … --json` (`author.handle` contre
+  `--approval "fil N msg M"`, vérifiée via le pont de contrôle par son action `read` (`author` contre
   `[bridge] owner_author`) : au fil du titulaire, postérieure à la question, jamais réutilisée. Elle ne se vérifie que
   **depuis une session participante du fil** (la session de l'assistant, participante du fil du titulaire).
 
@@ -864,11 +864,13 @@ par une nouvelle version. La mémoire se tient par la CLI. Le texte des messages
 Config sans secret : `~/.config/assistant/assistant.ini` (défauts dans `internal/core/config.go`). Jetons et réglages des
 connecteurs (Microsoft 365, Gmail, IMAP) : table `secret` de la base, posés par `visum connection` et
 `visum connection --settings`, jamais affichés, emportés par `visum backup` ; d'anciens fichiers `app.env` / `token.json`
-sont versés en base à la première commande et renommés `*.migre`. **Aucun défaut n'est propre à un titulaire** : `[bridge] adresse_assistant`, `fil_reveil`,
-`fil_titulaire` (fil du titulaire : paroles, questions) et `auteur_titulaire` (son handle un pont de contrôle (`ChannelBridge`)) se posent dans `assistant.ini` ;
-absents, le signe de réveil n'est pas lancé et ce qui en a besoin (parole, question, compte rendu) est refusé
-(code 2). `session` reste vide : découverte par rôle. Ces réglages `[bridge]` ne sont exigés qu'en
-`[notification] mode = bridge` (le défaut est `notes` ; voir ci-dessous). `visum setting list` montre les réglages personnels avec leur valeur et leur origine.
+sont versés en base à la première commande et renommés `*.migre`. **Aucun défaut n'est propre à un titulaire** : `[bridge] cmd` (l'exécutable du pont de contrôle, `ChannelBridge`),
+`owner_channel` (fil du titulaire : comptes rendus, paroles) et `owner_author` (son handle dans le pont) se posent dans
+`assistant.ini` ; absents, ce qui en a besoin (réveil, parole, compte rendu) est refusé (`config_invalid`, code 2), une seule
+erreur nommant toutes les clés manquantes. Ces réglages `[bridge]` ne sont exigés qu'en `[notification] mode = bridge` ou
+`[approval] verify = bridge` (le défaut est `notes` ; voir ci-dessous). `visum help bridge` en donne le bloc complet et le contrat JSON.
+Une section ou une clé d'`assistant.ini` que Visum ne lit pas est signalée par un avertissement (jamais un refus), avec la clé
+probablement voulue (`command` → `commande_reveil`) ; `welcome` et `state` le portent dans `warnings`. `visum setting list` montre les réglages personnels avec leur valeur et leur origine.
 
 ## Notification : avec ou sans pont de contrôle
 
@@ -885,9 +887,9 @@ plafond_heure = 20      ; modes notes et commande : écritures au plus par heure
 
 | Geste | `bridge` | `notes` (défaut) | `command` |
 |---|---|---|---|
-| Réveil de l'agent (collecte) | `bridge signe` | une ligne « 🤖 Assistant » dans le chat de notes | `commande_reveil … "<ligne de réveil>"` |
+| Réveil de l'agent (collecte) | action `wake` du pont | une ligne « 🤖 Assistant » dans le chat de notes | `commande_reveil … "<ligne de réveil>"` |
 | Proposition (`propose`) | aucune carte posée (`bridge: null`) : l'agent demande au titulaire sur son propre canal puis consigne la réponse avec `proposal decide` | idem | idem |
-| Compte rendu d'un envoi automatique | `bridge ecrire` au fil du titulaire | dans le chat de notes | comme `notes` |
+| Compte rendu d'un envoi automatique | action `post` du pont, au fil du titulaire | dans le chat de notes | comme `notes` |
 | Parole du titulaire | « fil N msg M » ou « notes <id> » | « notes <id> » seulement ; « fil N msg M » refusé (`parole_hors_mode`) | comme `notes` |
 | `route`, `repo …`, `routing coverage`, `topic repo` | disponibles | disponibles | disponibles |
 | Réglages `[bridge]` | exigés | non exigés | non exigés |

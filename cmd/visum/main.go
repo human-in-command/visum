@@ -206,6 +206,7 @@ func init() {
 		"checkpoint": runCheckpoint,
 		"to-handle":  runToHandle,
 		"welcome":    runWelcome,
+		"help":       runHelp,
 		"rule":       runRule,
 		"follow":     runFollow,
 		"style":      runStyle,

@@ -212,8 +212,7 @@ func BridgeCommand(conf core.Config) ([]string, error) {
 		raw = strings.TrimSpace(value)
 	}
 	if raw == "" {
-		return nil, &core.AppError{Code: codeConfigInvalid,
-			Reason: "missing [bridge] cmd setting: configure the external bridge executable"}
+		return nil, &core.AppError{Code: codeConfigInvalid, Reason: missingCommandReason(conf)}
 	}
 	argv, err := SplitCommand(raw)
 	if err != nil {
@@ -221,11 +220,21 @@ func BridgeCommand(conf core.Config) ([]string, error) {
 			Reason: fmt.Sprintf("invalid [bridge] cmd setting (%s)", err.Error())}
 	}
 	if len(argv) == 0 {
-		return nil, &core.AppError{Code: codeConfigInvalid,
-			Reason: "missing [bridge] cmd setting: configure the external bridge executable"}
+		return nil, &core.AppError{Code: codeConfigInvalid, Reason: missingCommandReason(conf)}
 	}
 	argv[0] = expandUser(argv[0])
 	return argv, nil
+}
+
+// missingCommandReason names every `[bridge]` key the configuration lacks, `cmd` first, and where the whole block is
+// explained.
+func missingCommandReason(conf core.Config) string {
+	missing := core.BridgeMissingKeys(conf, "cmd")
+	if len(missing) == 0 {
+		missing = []string{"cmd"}
+	}
+	return "missing " + core.BridgeMissingText(missing) +
+		" setting: configure the external bridge executable (`visum help bridge` shows the whole block)"
 }
 
 // BridgeTimeout is [bridge] timeout_s: a positive number of seconds, at least one, else the default.

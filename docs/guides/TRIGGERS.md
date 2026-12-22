@@ -54,6 +54,8 @@ chats_notes = 48:notes
 
 ## 3. Mode `bridge` (`ChannelBridge` — External JSON Stdin/Stdout Adapter)
 
+The same page ships in the binary: `visum help bridge` prints the block and the contract below, with no network and no checkout.
+
 ```ini
 [notification]
 mode = bridge
@@ -64,14 +66,28 @@ channel = 11
 owner_channel = 10
 owner_author = owner@example.com
 timeout_s = 60
+
+[approval]
+verify = bridge
 ```
 
-- Connects Visum to **any external control channel** (Slack bot, Telegram bot, Matrix room, internal orchestrator, etc.) via a simple **JSON stdin/stdout contract** (`internal/connectors/bridge/`):
-  1. `{"action": "wake", "text": "..."}` → `{"ok": true}`
-  2. `{"action": "post", "channel": "...", "text": "...", "summary": "...", "reply_to": ...}` → `{"ok": true, "message_id": ...}`
-  3. `{"action": "ask", "channel": "...", "text": "...", "options": [...], "recommended": 1, "summary": "...", "to": "..."}` → `{"ok": true, "message_id": ...}`
-  4. `{"action": "read", "channel": "...", "message_id": ...}` → `{"ok": true, "message": {"id": ..., "author": ..., "text": ..., "created_at": ...}}` (or `null`)
+- `cmd`: the executable and its arguments, run directly (quotes and backslashes read the POSIX way, a leading `~` expanded, **no shell**). Required as soon as `[notification] mode` or `[approval] verify` is `bridge`.
+- `owner_channel`: the owner's thread, a whole number: the auto-send reports are posted there, and an approval cited from another thread is accepted with a warning (only its author is checked). Required with the bridge.
+- `owner_author`: who the owner is, as the bridge writes it in `author` (case and accents ignored); an approval from anyone else is refused (`wrong_author`). Required with `[approval] verify = bridge`.
+- `timeout_s`: seconds to wait for the bridge (default `60`, at least `1`).
+- `channel`: accepted, but read by no command of this version (the thread posted to is `owner_channel`).
+- When a call needs the bridge and keys are missing, one `config_invalid` error lists all of them.
+- A section or a key that Visum does not read is ignored but reported as a warning (stderr; in `warnings` of the JSON envelope of `welcome` and `state`), with the key probably meant. The wake command of `command` mode is `[notification] commande_reveil` (`command` or `wake_command` are not read).
+
+The bridge is run once per action, with **one JSON object on stdin** and **one JSON object on stdout** (`internal/connectors/bridge/`); the reply is a success only with `"ok": true`, and fields not named below are ignored:
+
+  1. `{"action": "wake", "text": "..."}` → `{"ok": true}`. `text` is one line of 1 to 200 characters (refused before any call otherwise); an optional `detail` string in the reply is recorded with the wake-up.
+  2. `{"action": "post", "channel": "...", "text": "...", "summary": "...", "reply_to": ...}` → `{"ok": true, "message_id": ...}`. `channel` is `owner_channel` as text; `summary` (at most 200 characters) and `reply_to` are only sent when set (`reply_to` is set by no command today); `message_id` may be any JSON value and is kept as the reference of the message.
+  3. `{"action": "ask", "channel": "...", "text": "...", "options": [...], "recommended": 1, "summary": "...", "to": "..."}` → `{"ok": true, "message_id": ...}`. The client supports it; no command of this version sends it yet.
+  4. `{"action": "read", "channel": "...", "message_id": ...}` → `{"ok": true, "message": {"channel": "...", "author": "...", "text": "...", "created_at": "..."}}`, or `"message": null` when it does not exist. Read: `author` (a string, or an object with `handle`), `text` (or `content`, or `body`), `created_at`; `channel` (or `thread_id`), when present, must be the thread asked.
+- A failure is a non-zero exit code (the reason is what the bridge wrote on stderr, else on stdout), or `{"ok": false, "error": "..."}`; also no output, output that is not a JSON object, an executable not found, or no answer within `timeout_s`. It is reported as `bridge_failed` (exit `4`) where a command needs the bridge. A `read` failure whose text holds `denied` or `refus` is reported as an approval that cannot be verified.
 - With `[approval] verify = bridge`, approvals can cite `--approval "fil N msg M"`, `--approval "thread N msg M"`, or `--approval "channel N msg M"`, verified via action `read` against `[bridge] owner_author`. By default (`verify = none`) the approval is declared and nothing is read.
+- A trial database (`visum demo`) never uses these settings.
 
 ## On-Demand Usage (No Wake-Up Needed)
 

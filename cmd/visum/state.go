@@ -274,7 +274,7 @@ func runState(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	if err != nil {
 		return fail(err.Error())
 	}
-	warnings := []string{}
+	warnings := append([]string{}, native.rt.confWarnings...)
 	rights, unreadable := native.db.ConnectorRights(ctx, systeme, native.now, tr, native.rt.loc)
 	if unreadable && rights.Err != nil {
 		warnings = append(warnings, *rights.Err)
