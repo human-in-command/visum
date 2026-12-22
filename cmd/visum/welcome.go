@@ -86,6 +86,7 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 		warnings = append(warnings, result.OnboardingWarn)
 	}
 	data := withHealthBlock(welcomeData(result, native, mode, complement, parsed.short, safety), native, &warnings)
+	data = withCollectionGaps(data, result.Gaps, native.rt.loc)
 	if warn := recordWelcomedVersion(native, result.SeenVersion, parsed.globals.actor, parsed.short); warn != "" {
 		warnings = append(warnings, warn)
 	}

@@ -162,4 +162,13 @@ CREATE INDEX IF NOT EXISTS sujet_depot_depot ON sujet_depot (depot_id);
   id INTEGER PRIMARY KEY, parole_id INTEGER NOT NULL UNIQUE REFERENCES parole(id),
   commande TEXT NOT NULL, le TEXT NOT NULL
 )`
+
+	// sqlCollectionGap is the gap ledger, migration 49 (#766): a window a pass could not read while its cursor moved
+	// past it. The reason is a stable code checked by core.ValidGapReason; reported_at is set once a health wake-up
+	// told it, filled_at once the history filled it.
+	sqlCollectionGap = `CREATE TABLE collection_gap (
+  id INTEGER PRIMARY KEY, recorded_at TEXT NOT NULL, connector TEXT NOT NULL,
+  account_id INTEGER REFERENCES compte(id), channel TEXT NOT NULL, from_at TEXT, to_at TEXT,
+  reason TEXT NOT NULL, reported_at TEXT, filled_at TEXT
+)`
 )

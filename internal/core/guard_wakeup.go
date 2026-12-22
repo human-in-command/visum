@@ -49,6 +49,9 @@ type CollectionHealth struct {
 	Account             string // slug of the account that fails, "" for a pass over every account
 	Connector           string // the provider that fails
 	ErrorCode           string // public code of the last failure, "" when unknown
+
+	// Gaps are the ledger gaps of this account and connector that no wake-up told yet.
+	Gaps []RecordedGap
 }
 
 // WakeupState is everything a pass decides from.
@@ -98,6 +101,11 @@ type PostponedConversation struct {
 type WakeupPlan struct {
 	Wakeups   []PlannedWakeup
 	Postponed []PostponedConversation
+	// GapsTold is the ledger gaps the health wake-up of this plan names: the caller marks them reported.
+	GapsTold []int64
+	// HealthAlerted says the health wake-up carries a trouble of the day (failures, token, bridge, chats), not only
+	// warnings or gaps: it is then the alert of the day.
+	HealthAlerted bool
 }
 
 // conversationGroup is the waiting messages of one conversation.
@@ -543,12 +551,13 @@ func PlanWakeups(state WakeupState, tr *Translator) (WakeupPlan, error) {
 	if checkpoint := checkpointWakeup(state, tr); checkpoint != nil && (!state.OutsideHours || state.CheckpointOutsideHours) {
 		plan.Wakeups = append(plan.Wakeups, *checkpoint)
 	}
-	health, err := healthWakeup(state, tr)
+	health, told, err := healthPlan(state, tr)
 	if err != nil {
 		return WakeupPlan{}, fmt.Errorf("plan the wake-ups: %w", err)
 	}
 	if health != nil {
 		plan.Wakeups = append(plan.Wakeups, *health)
+		plan.GapsTold, plan.HealthAlerted = told.gaps, told.alerted
 	}
 	return plan, nil
 }

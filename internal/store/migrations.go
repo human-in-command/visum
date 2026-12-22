@@ -72,6 +72,7 @@ var chain = []migrationStep{
 	{47, addColumn("historique", "appelant",
 		"ALTER TABLE historique ADD COLUMN appelant TEXT")},
 	{48, createOnce("parole_usage", sqlApprovalUse)},
+	{49, createOnce("collection_gap", sqlCollectionGap)},
 }
 
 // routingRenames are schema.RENOMMAGES_ROUTAGE: (table, prefix of the old column, generic name).

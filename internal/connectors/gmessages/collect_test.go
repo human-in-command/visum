@@ -476,6 +476,24 @@ func TestMessageCutWarningOnlyWhenChatHasCursor(t *testing.T) {
 	if err != nil || msgPages != maxMessagePages || len(second.Warnings) != 1 || !strings.Contains(second.Warnings[0], "c1") {
 		t.Fatalf("expected warning when known chat messages are cut: pages=%d warnings=%v err=%v", msgPages, second.Warnings, err)
 	}
+	if len(first.Gaps) != 0 {
+		t.Errorf("a first pass reports no gap: %+v", first.Gaps)
+	}
+	want := core.CollectionGap{Channel: "gm:c1", From: "2026-01-15T09:00:00Z", To: "2026-01-15T09:05:00Z", Reason: core.GapPageLimit}
+	if len(second.Gaps) != 1 || second.Gaps[0] != want {
+		t.Errorf("the cut window is a gap: %+v, want %+v", second.Gaps, want)
+	}
+}
+
+func TestCutGapRunsToTheOldestMessageRead(t *testing.T) {
+	read := []core.SourceMessage{{ReceivedAt: "2026-01-15T09:07:00Z"}, {ReceivedAt: "2026-01-15T09:03:00Z"}, {}}
+	got := cutGap("gm:c1", "2026-01-15T09:00:00Z", read)
+	if got.From != "2026-01-15T09:00:00Z" || got.To != "2026-01-15T09:03:00Z" || got.Reason != core.GapPageLimit {
+		t.Errorf("cutGap = %+v", got)
+	}
+	if empty := cutGap("gm:c1", "", nil); empty.From != "" || empty.To != "" || empty.Channel != "gm:c1" {
+		t.Errorf("unknown bounds stay empty for the store: %+v", empty)
+	}
 }
 
 func TestCollectRereadsUnreadChatAndStopsBeforeOldCursor(t *testing.T) {

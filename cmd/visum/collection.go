@@ -113,6 +113,10 @@ func collectionStateVerb(native nativeRead, v *leafValues, internal string, want
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
+	gaps, err := native.db.RecentCollectionGaps(ctx, native.now)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
 	mode, _, err := native.db.Setting(ctx, "mode_collecte") //nolint:misspell // stored setting name shared with Python
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
@@ -130,6 +134,7 @@ func collectionStateVerb(native nativeRead, v *leafValues, internal string, want
 		fld("canaux_reactifs", reactiveChannelsValue(native, reactive)),
 		fld("reveils_ouverts", core.IntValue(openWakeups)),
 		fld("echecs_consecutifs", core.IntValue(int64(core.LeadingFailures(nilSafeTexts(errorTexts))))),
+		fld("gaps", collectionGapsValue(gaps, native.rt.loc)),
 	)
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }

@@ -24,12 +24,18 @@ func ConnectorOfPassLabel(label string) string {
 	return strings.TrimSuffix(label, teamsLabelSuffix)
 }
 
-// PassErrorCode is the public error code of a stored pass error ("ECHEC : ErreurAuth: ..."), "" when the error names
-// no known class.
+// PassErrorCode is the public error code of a stored pass error, "" when the error names no known code. A pass stores
+// "ECHEC : <code> (<family>, exit <n>)" (PassFailureText); one stored before names a Python class ("ECHEC : ErreurAuth:
+// ...").
 func PassErrorCode(status string) string {
 	text, ok := strings.CutPrefix(status, passErrorPrefix)
 	if !ok {
 		return ""
+	}
+	if code, _, found := strings.Cut(text, " ("); found {
+		if entry, known := Lookup(strings.TrimSpace(code)); known {
+			return entry.Public
+		}
 	}
 	class, _, found := strings.Cut(text, ":")
 	if !found {
@@ -90,13 +96,53 @@ func healthFixes(h CollectionHealth, code string, bridge bool, tr *Translator) [
 	return fixes
 }
 
-// healthWakeup tells that the collection does not work: once per local day, a repeated warning aside. Outside working
-// hours only a dead collection is told.
+// healthTold is what a health wake-up named besides its text: the gaps, and whether a trouble of the day was in it.
+type healthTold struct {
+	gaps    []int64
+	alerted bool
+}
+
+// healthWakeup tells that the collection does not work: once per local day, a repeated warning and a new gap aside.
+// Outside working hours only a dead collection is told.
 func healthWakeup(state WakeupState, tr *Translator) (*PlannedWakeup, error) {
+	wakeup, _, err := healthPlan(state, tr)
+	return wakeup, err
+}
+
+// healthPlan is healthWakeup with what it named. A gap is told once, in working hours, whatever the alert of the day.
+func healthPlan(state WakeupState, tr *Translator) (*PlannedWakeup, healthTold, error) {
 	h := state.Health
 	if state.OutsideHours && !h.CollectionDead() {
-		return nil, nil
+		return nil, healthTold{}, nil
 	}
+	troubles, bridge, err := dailyTroubles(state, tr)
+	if err != nil {
+		return nil, healthTold{}, err
+	}
+	told := healthTold{alerted: len(troubles) > 0}
+	if !state.OutsideHours {
+		for _, w := range h.RepeatedWarnings {
+			troubles = append(troubles, tr.T("msg.regles.health_repeated_warning", IntParam("n", w.Passes), StringParam("texte", w.Text))) //nolint:misspell // catalogue parameter shared with Python
+		}
+		if len(h.Gaps) > 0 {
+			troubles = append(troubles, gapTroubles(h.Gaps, state.Zone, tr)...)
+			told.gaps = GapIDs(h.Gaps)
+		}
+	}
+	if len(troubles) == 0 {
+		return nil, healthTold{}, nil
+	}
+	detail := healthDetail(h, troubles, bridge, tr)
+	if len(told.gaps) > 0 {
+		detail += tr.T("msg.regles.health_gaps_fix")
+	}
+	return &PlannedWakeup{Reason: WakeupHealth, MessageIDs: []int64{}, MergeInto: cloneInt64Ptr(state.OpenWakeupID),
+		Detail: detail}, told, nil
+}
+
+// dailyTroubles is the troubles told once per local day: none when a health wake-up already left today.
+func dailyTroubles(state WakeupState, tr *Translator) ([]string, bool, error) {
+	h := state.Health
 	troubles := []string{}
 	if h.ConsecutiveFailures >= healthFailureThreshold {
 		troubles = append(troubles, tr.T("msg.regles.health_collect_failures", IntParam("n", h.ConsecutiveFailures)))
@@ -111,30 +157,21 @@ func healthWakeup(state WakeupState, tr *Translator) (*PlannedWakeup, error) {
 	if len(h.UnreadableChats) > 0 && !state.OutsideHours {
 		troubles = append(troubles, tr.T("msg.regles.health_chats_unreadable", StringParam("chats", strings.Join(h.UnreadableChats, ", "))))
 	}
-	if h.LastAlertAt != "" {
-		alerted, err := ParseUTC(h.LastAlertAt)
-		if err != nil {
-			return nil, err
-		}
-		now, err := ParseUTC(state.Now)
-		if err != nil {
-			return nil, err
-		}
-		if LocalDay(alerted, state.Zone) == LocalDay(now, state.Zone) {
-			troubles = []string{}
-			bridge = false
-		}
+	if h.LastAlertAt == "" {
+		return troubles, bridge, nil
 	}
-	if !state.OutsideHours {
-		for _, w := range h.RepeatedWarnings {
-			troubles = append(troubles, tr.T("msg.regles.health_repeated_warning", IntParam("n", w.Passes), StringParam("texte", w.Text))) //nolint:misspell // catalogue parameter shared with Python
-		}
+	alerted, err := ParseUTC(h.LastAlertAt)
+	if err != nil {
+		return nil, false, err
 	}
-	if len(troubles) == 0 {
-		return nil, nil
+	now, err := ParseUTC(state.Now)
+	if err != nil {
+		return nil, false, err
 	}
-	return &PlannedWakeup{Reason: WakeupHealth, MessageIDs: []int64{}, MergeInto: cloneInt64Ptr(state.OpenWakeupID),
-		Detail: healthDetail(h, troubles, bridge, tr)}, nil
+	if LocalDay(alerted, state.Zone) == LocalDay(now, state.Zone) {
+		return []string{}, false, nil
+	}
+	return troubles, bridge, nil
 }
 
 // healthDetail writes the wake-up: where, what, the error code and what to do.

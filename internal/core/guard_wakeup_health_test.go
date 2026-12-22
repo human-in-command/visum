@@ -65,13 +65,17 @@ func TestHealthWakeupOffHours(t *testing.T) {
 
 func TestPassErrorCode(t *testing.T) {
 	for status, want := range map[string]string{
-		"ECHEC : ErreurAuth: token expired": CodeAuthRequired,   //nolint:misspell // stored error format
-		"ECHEC : ErreurConnecteur: timeout": CodeExternal,       //nolint:misspell // stored error format
-		"ECHEC : ErreurEnvoiIncertain: x":   CodeWriteUncertain, //nolint:misspell // stored error format
-		"ECHEC : boom":                      "",                 //nolint:misspell // stored error format
-		"ECHEC : Other: boom":               "",                 //nolint:misspell // stored error format
-		"":                                  "",
-		"warnings: a":                       "",
+		"ECHEC : ErreurAuth: token expired":              CodeAuthRequired,   //nolint:misspell // stored error format
+		"ECHEC : ErreurConnecteur: timeout":              CodeExternal,       //nolint:misspell // stored error format
+		"ECHEC : ErreurEnvoiIncertain: x":                CodeWriteUncertain, //nolint:misspell // stored error format
+		"ECHEC : boom":                                   "",                 //nolint:misspell // stored error format
+		"ECHEC : Other: boom":                            "",                 //nolint:misspell // stored error format
+		"ECHEC : auth_required (auth, exit 7, HTTP 401)": CodeAuthRequired,   //nolint:misspell // stored error format
+		"ECHEC : write_uncertain (external, exit 4)":     CodeWriteUncertain, //nolint:misspell // stored error format
+		"ECHEC : rate_limited (rate_limit, exit 8)":      CodeRateLimited,    //nolint:misspell // stored error format
+		"ECHEC : nothing known (x)":                      "",                 //nolint:misspell // stored error format
+		"":                                               "",
+		"warnings: a":                                    "",
 	} {
 		if got := PassErrorCode(status); got != want {
 			t.Errorf("PassErrorCode(%q) = %q, want %q", status, got, want)

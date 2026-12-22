@@ -104,7 +104,7 @@ func extractInitialSorted(m map[string]bool) []string {
 	return r.InitialSections
 }
 
-func TestFormatConnectorErrorAndFailureNameMatchPython(t *testing.T) {
+func TestFormatConnectorErrorStoresTheCodeNeverTheReason(t *testing.T) {
 	cases := []struct {
 		name      string
 		err       error
@@ -113,33 +113,33 @@ func TestFormatConnectorErrorAndFailureNameMatchPython(t *testing.T) {
 	}{
 		{
 			name:      "auth_required",
-			err:       &core.ConnectorError{Code: core.CodeAuthRequired, Reason: "not connected"},
-			wantClass: "ErreurAuth", //nolint:misspell // Python exception class name shared for parity
-			wantMsg:   "ErreurAuth: not connected",
+			err:       &core.ConnectorError{Code: core.CodeAuthRequired, Status: 401, Reason: "HTTP 401 error from http://127.0.0.1:3000/chats"},
+			wantClass: "ErreurAuth", //nolint:misspell // Python exception class name the history report keeps
+			wantMsg:   "auth_required (auth, exit 7, HTTP 401)",
 		},
 		{
 			name:      "wrapped_write_uncertain",
 			err:       fmt.Errorf("send: %w", &core.ConnectorError{Code: core.CodeWriteUncertain, Reason: "timeout"}),
-			wantClass: "ErreurEnvoiIncertain", //nolint:misspell // Python exception class name shared for parity
-			wantMsg:   "ErreurEnvoiIncertain: send: timeout",
+			wantClass: "ErreurEnvoiIncertain", //nolint:misspell // Python exception class name the history report keeps
+			wantMsg:   "write_uncertain (external, exit 4)",
 		},
 		{
 			name:      "external_connector_error",
-			err:       &core.ConnectorError{Code: core.CodeExternal, Reason: "graph unavailable"},
-			wantClass: "ErreurConnecteur", //nolint:misspell // Python exception class name shared for parity
-			wantMsg:   "ErreurConnecteur: graph unavailable",
+			err:       &core.ConnectorError{Code: core.CodeExternal, Reason: "network error reaching http://127.0.0.1:3000 (refused)"},
+			wantClass: "ErreurConnecteur", //nolint:misspell // Python exception class name the history report keeps
+			wantMsg:   "external (external, exit 4)",
 		},
 		{
 			name:      "app_error",
 			err:       &core.AppError{Code: "channel_not_found", Reason: "missing"},
 			wantClass: "channel_not_found",
-			wantMsg:   "missing",
+			wantMsg:   core.PassFailureText("channel_not_found", 0),
 		},
 		{
 			name:      "plain_error",
-			err:       errors.New("plain failure"),
+			err:       errors.New("dial tcp imap.example.com:993: refused"),
 			wantClass: "error",
-			wantMsg:   "plain failure",
+			wantMsg:   "external (external, exit 4)",
 		},
 	}
 	for _, tc := range cases {
@@ -147,15 +147,16 @@ func TestFormatConnectorErrorAndFailureNameMatchPython(t *testing.T) {
 			if got := failureName(tc.err); got != tc.wantClass {
 				t.Errorf("failureName = %q, want %q", got, tc.wantClass)
 			}
-			if got := formatConnectorError(tc.err); got != tc.wantMsg {
+			got := formatConnectorError(tc.err)
+			if got != tc.wantMsg {
 				t.Errorf("formatConnectorError = %q, want %q", got, tc.wantMsg)
 			}
+			if strings.Contains(got, "http") || strings.Contains(got, "example.com") {
+				t.Errorf("the stored failure quotes its reason: %q", got)
+			}
+			if code := core.PassErrorCode(core.FormatPassError(got)); code == "" {
+				t.Errorf("the stored failure %q gives no code back", got)
+			}
 		})
-	}
-	longErr := &core.ConnectorError{Code: core.CodeAuthRequired, Reason: strings.Repeat("a", 350)}
-	gotLong := formatConnectorError(longErr)
-	wantLong := "ErreurAuth: " + strings.Repeat("a", 300) //nolint:misspell // Python exception class name shared for parity
-	if gotLong != wantLong {
-		t.Errorf("truncated length = %d, want %d", len(gotLong), len(wantLong))
 	}
 }

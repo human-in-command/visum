@@ -162,3 +162,13 @@ func TestInternalDomainAndUIDMath(t *testing.T) {
 		t.Errorf("NextSeenUIDs = %v", seen)
 	}
 }
+
+func TestRenumberedFolderIsAGap(t *testing.T) {
+	gap := renumberedGap("INBOX")
+	if gap.Channel != "INBOX" || gap.Reason != core.GapUIDValidityReset || gap.From != "" || gap.To != "" {
+		t.Fatalf("renumberedGap = %+v", gap)
+	}
+	if !core.ValidGapReason(gap.Reason) {
+		t.Fatalf("the reason %q is not a gap code", gap.Reason)
+	}
+}
