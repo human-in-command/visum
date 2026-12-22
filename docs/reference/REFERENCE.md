@@ -55,7 +55,7 @@ Every `error.code`, with its family, exit code and fix: [`docs/reference/ERRORS.
 With `--json`, every command emits a uniform envelope:
 - Success: `{ok: true, command, local_time, data, warnings}`
 - Failure: `{ok: false, command, error: {code, exit, family, message, reason, fix[, subcode, retry_after]}}`
-- Refusal: the same `error`, plus `refusal: {code, reason, rule}` (the first) and `refusals: […]` (all)
+- Refusal: the same `error`, plus `refusal: {code, reason, rule}` (the first) and `refusals: […]` (all). `rule` is a human label, in the configured language (`[general] langue`: `approval` in English, `parole` in French); agents act on `code`, never on `rule`
 - Keys and enumeration values are always English; there is no setting that returns the internal names.
 
 All timestamps are displayed in local time (`[general] fuseau` in `assistant.ini`, IANA name, or system timezone if empty); SQLite stores UTC.
@@ -498,7 +498,7 @@ cmd/visum/                     Entry point: argv, command handlers, JSON envelop
 internal/core/                 Pure functional core (no I/O, no network, no SQL, no clock):
                                  guardrails (guard_*.go), pre-flight (preflight_*.go), triage, follow-up rules,
                                  memory, style and tone, search tokenizer and pooling, connector ports
-internal/store/                SQLite: schema.go and migrations*.go (numbered, immutable), the only write path
+internal/store/                SQLite: schema.go, migrations*.go (released steps, immutable), migration_*.go (one file per new migration, registered in migration_registry.go), the only write path
 internal/connectors/           registry.go (known connectors), transport and client, and the adapters
   m365/ gmail/ imap/ demo/       mail, chat and calendar providers (demo calls nothing)
   smsgateway/ whatsapp/ gmessages/  phone messaging bridges

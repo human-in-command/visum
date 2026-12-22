@@ -59,6 +59,9 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 // refused, its schema and version untouched; a migration that fails or adds foreign key violations is rolled back,
 // the ones before it kept.
 func MigrateWith(ctx context.Context, db *sql.DB, opts MigrateOptions) (err error) {
+	if cerr := checkChain(chain); cerr != nil {
+		return fmt.Errorf("the migration chain is broken, nothing was run: %w", cerr)
+	}
 	db.SetMaxOpenConns(1)
 	c, err := db.Conn(ctx)
 	if err != nil {

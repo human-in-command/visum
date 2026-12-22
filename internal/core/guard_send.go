@@ -10,7 +10,6 @@
 package core
 
 import (
-	"fmt"
 	"sort"
 	"strings"
 )
@@ -93,7 +92,7 @@ type ActionRequest struct {
 // modeRuleName names the matrix rule that decided, or the default of the matrix.
 func modeRuleName(tr *Translator, mode SendMode, defaultKey string) string {
 	if mode.RuleID != nil && *mode.RuleID != 0 {
-		return fmt.Sprintf("regle_mode %d", *mode.RuleID) //nolint:misspell // rule name shared with Python
+		return tr.T("rule_label.mode_rule", IntParam("id", *mode.RuleID))
 	}
 	return tr.T(defaultKey)
 }
@@ -124,16 +123,16 @@ func mandateRefusals(tr *Translator, m *MandateEvidence, verifyMode, nowISO, ina
 	}
 	switch {
 	case m == nil || m.ApprovalID == nil || *m.ApprovalID == 0:
-		refusals = append(refusals, Refusal{Code: CodeMandateWithoutApproval, Reason: tr.T("regles.mandat_sans_parole"), Rule: "mandat"})
+		refusals = append(refusals, Refusal{Code: CodeMandateWithoutApproval, Reason: tr.T("regles.mandat_sans_parole"), Rule: tr.T("rule_label.mandate")})
 	case !MandateApprovalAccepted(m.ApprovalStatus, m.ApprovalSource, verifyMode):
-		refusals = append(refusals, Refusal{Code: CodeMandateApprovalUnverified, Reason: tr.T("regles.mandat_parole_non_verifiee"), Rule: "mandat"})
+		refusals = append(refusals, Refusal{Code: CodeMandateApprovalUnverified, Reason: tr.T("regles.mandat_parole_non_verifiee"), Rule: tr.T("rule_label.mandate")})
 	}
 	return refusals
 }
 
 // suspendedRefusal is the refusal of the kill switch.
 func suspendedRefusal(tr *Translator) Refusal {
-	return Refusal{Code: CodeAutoSuspended, Reason: tr.T("regles.auto_suspendu"), Rule: "reglage auto_suspendu"} //nolint:misspell // setting name shared with Python
+	return Refusal{Code: CodeAutoSuspended, Reason: tr.T("regles.auto_suspendu"), Rule: tr.T("rule_label.setting_auto_suspended")}
 }
 
 // unknownModeRefusal is the refusal of a send mode the matrix does not know, the empty one included.
@@ -159,10 +158,10 @@ func proposalRefusals(tr *Translator, req SendRequest, ruleName string) []Refusa
 			detail = tr.T("regles.proposition_deja_envoyee")
 		}
 		refusals = append(refusals, Refusal{Code: CodeProposalNotValidated,
-			Reason: tr.T("regles.proposition_non_validee", StringParam("detail", detail)), Rule: "proposition"})
+			Reason: tr.T("regles.proposition_non_validee", StringParam("detail", detail)), Rule: tr.T("rule_label.proposal")})
 	}
 	if !ApprovalAccepted(req.Approval, req.VerifyMode) {
-		refusals = append(refusals, Refusal{Code: CodeApprovalUnverified, Reason: tr.T("regles.parole_non_verifiee_pont"), Rule: "parole"})
+		refusals = append(refusals, Refusal{Code: CodeApprovalUnverified, Reason: tr.T("regles.parole_non_verifiee_pont"), Rule: tr.T("rule_label.approval")})
 	}
 	return refusals
 }
@@ -204,16 +203,16 @@ func EvaluateSend(req SendRequest, tr *Translator) []Refusal {
 		}
 	default:
 		refusals = append(refusals, Refusal{Code: CodeUnsupportedChannel,
-			Reason: tr.T("msg.services_envoi.channel_type_unsupported", StringParam("type", req.TargetKind)), Rule: "connecteurs"}) //nolint:misspell // rule name shared with Python
+			Reason: tr.T("msg.services_envoi.channel_type_unsupported", StringParam("type", req.TargetKind)), Rule: tr.T("rule_label.connectors")})
 	}
 	refusals = append(refusals, memberRefusals(tr, req.Members, req.TargetKind)...)
 	if terms := ForbiddenTermsIn(req.Text, req.ForbiddenTerms); len(terms) > 0 {
 		refusals = append(refusals, Refusal{Code: CodeForbiddenTerm,
-			Reason: tr.T("regles.terme_interdit", StringParam("termes", strings.Join(terms, ", "))), Rule: "canal_garde terme_interdit"}) //nolint:misspell // rule name shared with Python
+			Reason: tr.T("regles.terme_interdit", StringParam("termes", strings.Join(terms, ", "))), Rule: tr.T("rule_label.guarded_channel_forbidden_term")})
 	}
 	if req.UnreadAttachments > 0 {
 		refusals = append(refusals, Refusal{Code: CodeAttachmentsUnread,
-			Reason: tr.T("regles.pieces_non_lues", IntParam("n", int64(req.UnreadAttachments))), Rule: "piece.lue_le"}) //nolint:misspell // rule name shared with Python
+			Reason: tr.T("regles.pieces_non_lues", IntParam("n", int64(req.UnreadAttachments))), Rule: tr.T("rule_label.attachment_read_at")})
 	}
 	return refusals
 }
@@ -244,7 +243,7 @@ func undecidedProposalRefusal(tr *Translator, proposal ProposalDecision) *Refusa
 		return nil
 	}
 	return &Refusal{Code: CodeProposalNotValidated,
-		Reason: tr.T("regles.proposition_non_decidee", StringParam("etat", state)), Rule: "proposition"}
+		Reason: tr.T("regles.proposition_non_decidee", StringParam("etat", state)), Rule: tr.T("rule_label.proposal")}
 }
 
 // actionTexts are the catalogue keys that differ between a reaction and a calendar write.
@@ -276,9 +275,9 @@ func actionDecisionRefusals(req ActionRequest, tr *Translator, texts actionTexts
 		switch {
 		case accepted:
 		case req.Approval.Present:
-			refusals = append(refusals, Refusal{Code: CodeApprovalUnverified, Reason: tr.T("regles.parole_non_verifiee"), Rule: "parole"})
+			refusals = append(refusals, Refusal{Code: CodeApprovalUnverified, Reason: tr.T("regles.parole_non_verifiee"), Rule: tr.T("rule_label.approval")})
 		case req.ApprovalRefusal == nil:
-			refusals = append(refusals, Refusal{Code: CodeApprovalMissing, Reason: tr.T(texts.approvalMissing), Rule: "parole"})
+			refusals = append(refusals, Refusal{Code: CodeApprovalMissing, Reason: tr.T(texts.approvalMissing), Rule: tr.T("rule_label.approval")})
 		}
 	case SendAuto:
 		refusals = append(refusals, mandateRefusals(tr, req.Mandate, req.VerifyMode, req.Now, texts.inactiveMandate, ruleName)...)
@@ -295,7 +294,7 @@ func EvaluateReaction(req ActionRequest, tr *Translator) []Refusal {
 		approvalMissing: "regles.parole_absente_reaction", inactiveMandate: "regles.mandat_inactif_reaction",
 	})
 	if req.TargetKind != TargetChat && req.TargetKind != TargetGroup {
-		return append(refusals, Refusal{Code: CodeUnsupportedChannel, Reason: tr.T("regles.canal_non_gere"), Rule: "connecteurs"}) //nolint:misspell // rule name shared with Python
+		return append(refusals, Refusal{Code: CodeUnsupportedChannel, Reason: tr.T("regles.canal_non_gere"), Rule: tr.T("rule_label.connectors")})
 	}
 	return append(refusals, memberRefusals(tr, req.Members, req.TargetKind)...)
 }
@@ -339,7 +338,7 @@ func memberRefusals(tr *Translator, ev MemberEvidence, targetKind string) []Refu
 	}
 	notReread := tr.T("regles.membre_non_relu")
 	if targetKind == TargetGroup {
-		rule := "canal_garde membres_exacts" //nolint:misspell // rule name shared with Python
+		rule := tr.T("rule_label.guarded_channel_exact_members")
 		if ev.ConfirmedAtPreflight {
 			rule = tr.T("regles.regle_membres_preflight")
 		}
@@ -364,17 +363,17 @@ func memberRefusals(tr *Translator, ev MemberEvidence, targetKind string) []Refu
 	}
 	if !ev.Reread {
 		if targetKind == TargetChat {
-			refusals = append(refusals, Refusal{Code: CodeUnexpectedMember, Reason: notReread, Rule: "membres du chat"}) //nolint:misspell // rule name shared with Python
+			refusals = append(refusals, Refusal{Code: CodeUnexpectedMember, Reason: notReread, Rule: tr.T("rule_label.chat_members")})
 		}
 		return refusals
 	}
 	if len(ev.Seen) > 2 {
 		refusals = append(refusals, Refusal{Code: CodeUnexpectedMember,
-			Reason: tr.T("regles.chat_individuel_trop_membres", IntParam("n", int64(len(ev.Seen)))), Rule: "membres du chat"}) //nolint:misspell // rule name shared with Python
+			Reason: tr.T("regles.chat_individuel_trop_membres", IntParam("n", int64(len(ev.Seen)))), Rule: tr.T("rule_label.chat_members")}) //nolint:misspell // catalogue key shared with Python
 	}
 	if missing := missingMembers(ev.Seen, ev.Expected); len(missing) > 0 {
 		refusals = append(refusals, Refusal{Code: CodeUnexpectedMember,
-			Reason: tr.T("regles.membre_absent", StringParam("noms", strings.Join(missing, ", "))), Rule: "canal_membre.attendu"}) //nolint:misspell // rule name shared with Python
+			Reason: tr.T("regles.membre_absent", StringParam("noms", strings.Join(missing, ", "))), Rule: tr.T("rule_label.channel_member_expected")})
 	}
 	return refusals
 }
