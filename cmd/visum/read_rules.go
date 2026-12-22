@@ -434,8 +434,10 @@ func followGroupDecl() groupDecl {
 			}},
 			native: followListVerb,
 		},
-		"remove": followRemoveDecl(),
-		"set":    followSetDecl(),
+		"priority": followPriorityDecl(),
+		"remove":   followRemoveDecl(),
+		"set":      followSetDecl(),
+		"test":     followTestDecl(),
 	}
 	return groupDecl{object: "follow", verbs: verbs, order: sortedVerbs(verbs)}
 }
@@ -447,9 +449,13 @@ func followListVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
+	name, err := native.db.FollowRefNames(context.Background())
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
 	values := make([]core.Value, len(result.Rules))
 	for i, line := range result.Rules {
-		values[i] = followLineValue(line)
+		values[i] = followListedValue(line, name, native.rt.tr)
 	}
 	data := objectOf(
 		fld("regles", core.ListValue(values)), //nolint:misspell // internal key, translated at the boundary

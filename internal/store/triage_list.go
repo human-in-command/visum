@@ -95,6 +95,8 @@ type TriageRow struct {
 type TriagePair struct {
 	Message TriageRow
 	State   core.ProcessingState
+	Follow  core.FollowExplanation // why the follow level is what it is
+	Mail    *core.FollowMailWhy    // what the rules read of the mail fields, nil when none
 }
 
 // TriageOptions carries the reading knobs of the shared list. ParticipationDays nil reads the
@@ -114,6 +116,8 @@ type TriageWhyEntry struct {
 	Rule      *core.TriageRuleLabel
 	Status    string
 	Found     bool
+	Follow    core.FollowExplanation
+	Mail      *core.FollowMailWhy
 }
 
 func triageRowOf(row map[string]any) TriageRow {
@@ -223,7 +227,7 @@ func (d *DB) TriageWhy(ctx context.Context, ids []int64, opts TriageOptions) ([]
 		entry := TriageWhyEntry{
 			ID: id, Cause: pair.State.Cause, CoveredBy: pair.State.CoveredBy,
 			Level: pair.State.Level, HasLevel: pair.State.HasLevel, Rule: pair.State.Rule,
-			Status: pair.Message.Status, Found: true,
+			Status: pair.Message.Status, Found: true, Follow: pair.Follow, Mail: pair.Mail,
 		}
 		if pair.State.State != "" {
 			state := pair.State.State
@@ -554,7 +558,8 @@ func triagePairs(rows []map[string]any, common triageCommonContext,
 		if features.AccountID == nil {
 			features.AccountID = triageRow.ChannelAccount
 		}
-		resolution := core.ResolveFollowRule(common.rules, features.WithStoredFacts(facts[triageRow.ID]), "")
+		features = features.WithStoredFacts(facts[triageRow.ID])
+		resolution := core.ResolveFollowRule(common.rules, features, "")
 		var ruleLabel, urgencyRule *core.TriageRuleLabel
 		if resolution.Rule != nil {
 			label := resolution.Rule.Label()
@@ -586,7 +591,8 @@ func triagePairs(rows []map[string]any, common triageCommonContext,
 			OwnerReacted: reactions[triageRow.ID], EchoOf: echoOf,
 		}
 		state := core.ProcessingStateOf(msg, conversations[channelID], ctx)
-		out = append(out, TriagePair{Message: triageRow, State: state})
+		out = append(out, TriagePair{Message: triageRow, State: state, Mail: core.ExplainFollowMail(common.rules, features),
+			Follow: core.ExplainFollowRules(common.rules, features, "")})
 	}
 	*pairs = out
 	return nil

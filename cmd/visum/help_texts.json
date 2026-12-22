@@ -2733,11 +2733,17 @@
     "list": {
      "key": "cmd.suivi lister"
     },
+    "priority": {
+     "key": "cmd.suivi prioriser"
+    },
     "remove": {
      "key": "cmd.suivi retirer"
     },
     "set": {
      "key": "cmd.suivi poser"
+    },
+    "test": {
+     "key": "cmd.suivi essayer"
     }
    }
   },
@@ -2757,6 +2763,40 @@
     }
    ],
    "positionals": []
+  },
+  "follow priority": {
+   "description": {
+    "key": "cmd.suivi prioriser"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL",
+     "required": true
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.follow remove.id"
+     },
+     "name": "id",
+     "required": true
+    },
+    {
+     "help": {
+      "key": "arg.follow priority.priority"
+     },
+     "name": "priority",
+     "required": true
+    }
+   ]
   },
   "follow remove": {
    "description": {
@@ -2870,8 +2910,25 @@
      "help": {
       "key": "arg.suivi poser.niveau"
      },
-     "metavar": "{urgent,follow,checkpoint,watch,mute}",
-     "required": true
+     "metavar": "{urgent,follow,checkpoint,watch,mute}"
+    },
+    {
+     "flags": [
+      "--rule"
+     ],
+     "help": {
+      "key": "arg.suivi poser.rule"
+     },
+     "metavar": "RULE"
+    },
+    {
+     "flags": [
+      "--priority"
+     ],
+     "help": {
+      "key": "arg.suivi poser.priority"
+     },
+     "metavar": "PRIORITY"
     },
     {
      "flags": [
@@ -2882,6 +2939,43 @@
      },
      "metavar": "APPROVAL",
      "required": true
+    }
+   ],
+   "positionals": []
+  },
+  "follow test": {
+   "description": {
+    "key": "cmd.suivi essayer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--rule"
+     ],
+     "help": {
+      "key": "arg.suivi poser.rule"
+     },
+     "metavar": "RULE",
+     "required": true
+    },
+    {
+     "flags": [
+      "--priority"
+     ],
+     "help": {
+      "key": "arg.suivi poser.priority"
+     },
+     "metavar": "PRIORITY"
+    },
+    {
+     "flags": [
+      "--since"
+     ],
+     "help": {
+      "key": "arg.suivi essayer.since"
+     },
+     "metavar": "SINCE"
     }
    ],
    "positionals": []
@@ -4460,6 +4554,9 @@
     "refetch-source-class": {
      "key": "cmd.message relire-classe-source"
     },
+    "refetch-mail-fields": {
+     "key": "cmd.message relire-champs-mail"
+    },
     "search": {
      "key": "cmd.message chercher"
     },
@@ -4670,6 +4767,59 @@
      ],
      "help": {
       "key": "arg.message relire-classe-source.appliquer"
+     }
+    }
+   ],
+   "positionals": []
+  },
+  "message refetch-mail-fields": {
+   "description": {
+    "key": "cmd.message relire-champs-mail"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--since"
+     ],
+     "help": {
+      "key": "arg.message relire-champs-mail.depuis"
+     },
+     "metavar": "SINCE"
+    },
+    {
+     "flags": [
+      "--limit"
+     ],
+     "help": {
+      "key": "arg.message relire-champs-mail.limite"
+     },
+     "metavar": "LIMIT"
+    },
+    {
+     "flags": [
+      "--budget-seconds"
+     ],
+     "help": {
+      "key": "arg.message relire-champs-mail.budget"
+     },
+     "metavar": "SECONDS"
+    },
+    {
+     "flags": [
+      "--apply"
+     ],
+     "help": {
+      "key": "arg.message relire-champs-mail.appliquer"
      }
     }
    ],

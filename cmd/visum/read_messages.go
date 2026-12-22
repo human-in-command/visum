@@ -32,6 +32,10 @@ func messageGroupDecl() groupDecl {
 			internal: "message confirmer", //nolint:misspell // internal command name, translated at the boundary
 			decl:     messageConfirmDecl(), native: messageConfirmVerb,
 		},
+		"refetch-mail-fields": { //nolint:misspell // internal command name, translated at the boundary
+			internal: "message relire-champs-mail", //nolint:misspell // internal command name, translated at the boundary
+			decl:     commandDecl{options: mailFieldsOptions()}, native: messageRefetchMailFieldsVerb,
+		},
 		"refetch-source-class": { //nolint:misspell // internal command name, translated at the boundary
 			internal: "message relire-classe-source", //nolint:misspell // internal command name, translated at the boundary
 			decl:     commandDecl{options: refetchOptions(true)}, native: messageRefetchSourceClassVerb,

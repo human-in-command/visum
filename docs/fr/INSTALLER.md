@@ -475,7 +475,7 @@ Les clés par client ([#360](https://github.com/human-in-command/visum/issues/36
 ```
 
 - `ASSISTANT_DB` et `ASSISTANT_CONF` désignent votre base et votre fichier de configuration (il n'existe pas d'option `--config`). `visum mcp` accepte aussi les options globales `--db` et `--as`, avant ou après `mcp` (ex. `visum mcp --db /chemin/vers/assistant.db`).
-- Le serveur expose 25 outils : des lectures (`welcome`, `state`, `to_handle`, `wakeup_show`, `message_show`, `search`, …) et des écritures gardées (`propose`, `preflight_open`, `preflight_confirm`, `send`, `mail_reply`, les écritures d'agenda externes, `auto_suspend`). Les décisions d'agenda local restent en CLI seulement. Le résultat de chaque appel est l'enveloppe JSON de la CLI ; une sortie non nulle remonte en résultat d'erreur avec les codes de sortie et d'erreur.
+- Le serveur expose 28 outils : des lectures (`welcome`, `state`, `to_handle`, `wakeup_show`, `message_show`, `search`, …) et des écritures gardées (`propose`, `preflight_open`, `preflight_confirm`, `send`, `mail_reply`, les écritures d'agenda externes, `auto_suspend`, `follow_set`, `follow_priority`). Les décisions d'agenda local restent en CLI seulement. Le résultat de chaque appel est l'enveloppe JSON de la CLI ; une sortie non nulle remonte en résultat d'erreur avec les codes de sortie et d'erreur.
 - Une propriété d'outil inconnue est refusée par JSON-RPC `-32602` avant toute exécution, et le serveur refuse de démarrer en mode client socket (`--socket` / `VISUM_SOCKET`).
 - Un client MCP va chercher à la demande : réveils et hooks passent toujours par la CLI et le planificateur — voir [DECLENCHEMENT.md](DECLENCHEMENT.md).
 

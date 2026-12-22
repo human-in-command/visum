@@ -12,7 +12,9 @@ import (
 func TestFollowFactListIsClosed(t *testing.T) {
 	want := []FollowFact{"person", "group", "event_change", "conversation", "domain", "team", "topic", "account",
 		"space", "channel_type", "channel_kind", "nature", "known", "source_class", "owner_role",
-		"owner_participates", "replies_to_owner", "has_attachments", "mentions_owner"}
+		"owner_participates", "replies_to_owner", "has_attachments", "mentions_owner",
+		"mail_kind", "auto_submitted", "precedence", "list_id", "unsubscribe", "importance", "read_receipt_requested",
+		"dmarc", "notification_reason", "flagged"}
 	if got := FollowFactList(); !slices.Equal(got, want) {
 		t.Fatalf("facts: %v", got)
 	}

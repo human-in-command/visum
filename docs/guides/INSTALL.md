@@ -436,7 +436,7 @@ Per-client keys ([#360](https://github.com/human-in-command/visum/issues/360), [
 ```
 
 - `ASSISTANT_DB` and `ASSISTANT_CONF` point the server at your database and your configuration file (there is no `--config` flag). `visum mcp` also accepts the global `--db` and `--as` options, before or after `mcp` (e.g. `visum mcp --db /path/to/assistant.db`).
-- The server exposes 25 tools: reads (`welcome`, `state`, `to_handle`, `wakeup_show`, `message_show`, `search`, …) and guarded writes (`propose`, `preflight_open`, `preflight_confirm`, `send`, `mail_reply`, the external calendar writes, `auto_suspend`). Local calendar decisions stay CLI-only. The result of each call is the CLI's JSON envelope; a non-zero exit surfaces as an error result with the exit and error codes.
+- The server exposes 28 tools: reads (`welcome`, `state`, `to_handle`, `wakeup_show`, `message_show`, `search`, …) and guarded writes (`propose`, `preflight_open`, `preflight_confirm`, `send`, `mail_reply`, the external calendar writes, `auto_suspend`, `follow_set`, `follow_priority`). Local calendar decisions stay CLI-only. The result of each call is the CLI's JSON envelope; a non-zero exit surfaces as an error result with the exit and error codes.
 - Unknown tool properties are refused with JSON-RPC `-32602` before anything runs, and the server refuses to start in socket client mode (`--socket` / `VISUM_SOCKET`).
 - An MCP client fetches on demand: wake-ups and hooks still need the CLI and scheduler setup — see [TRIGGERS.md](TRIGGERS.md).
 

@@ -9,6 +9,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+
+	"github.com/human-in-command/visum/internal/core"
 )
 
 const followRulesQuery = `SELECT f.*, p.nom AS personne, c.titre AS canal, s.slug AS sujet, k.slug AS compte FROM follow_rule f
@@ -25,6 +27,9 @@ type FollowLine struct {
 	ApprovalID    *int64  `json:"approval_id"`
 	ValidTo       *string `json:"valid_to,omitempty"`
 	UrgencyRuleID *int64  `json:"urgency_rule_id,omitempty"`
+	Priority      *int64  `json:"priority"`
+	// Rule is the line with its conditions, what its one-line text is written from.
+	Rule core.FollowConditionRule `json:"-"`
 }
 
 // FollowListResult is the answer of `follow list`.
@@ -56,7 +61,7 @@ func followLineOf(row map[string]any) FollowLine {
 		ID: mustInt(row, "id"), Axis: rowString(row, "axe"), Target: followTargetOf(row),
 		Level: rowString(row, "niveau"), ValidFrom: rowString(row, "valide_du"),
 		ApprovalID: intPtr(row, "parole_id"), ValidTo: textPtr(row, "valide_au"),
-		UrgencyRuleID: intPtr(row, "regle_urgence_id"),
+		UrgencyRuleID: intPtr(row, "regle_urgence_id"), Priority: intPtr(row, "priorite"),
 	}
 }
 
@@ -72,9 +77,12 @@ func (d *DB) FollowList(ctx context.Context, all bool) (FollowListResult, error)
 		if err != nil {
 			return err
 		}
-		for _, row := range rows {
-			result.Rules = append(result.Rules, followLineOf(row))
+		lines, err := withFollowConditions(ctx, c, rows)
+		if err != nil {
+			return err
 		}
+		orderFollowLines(lines)
+		result.Rules = append(result.Rules, lines...)
 		result.Total = len(result.Rules)
 		return nil
 	})

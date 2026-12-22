@@ -22,6 +22,8 @@ type FollowStoredFacts struct {
 	RepliesToOwner *bool // nil without a stored reply link
 	HasAttachments *bool
 	MentionsOwner  *bool // nil when the source does not tell
+
+	Mail *SourceMailFacts // nil outside mail, and for a mail stored without its typed fields
 }
 
 // WithStoredFacts is m with the facts built from stored values. What depends on the kind of channel is
@@ -30,7 +32,9 @@ func (m FollowMessageFeatures) WithStoredFacts(s FollowStoredFacts) FollowMessag
 	m.GroupIDs, m.SpaceID, m.AuthorNature, m.Known = s.GroupIDs, s.SpaceID, s.AuthorNature, s.Known
 	m.RepliesToOwner, m.HasAttachments, m.MentionsOwner = s.RepliesToOwner, s.HasAttachments, s.MentionsOwner
 	m.OwnerRole, m.OwnerParticipates = "", nil
+	m.Mail = nil
 	if m.ChannelType == ChannelMail {
+		m.Mail = s.Mail
 		m.OwnerRole = RecipientRole(s.Recipients, s.OwnerAddresses)
 	}
 	if containsString(GroupChannelTypes, m.ChannelType) && s.ReceivedAt != "" {

@@ -102,12 +102,13 @@ func findFollowAccount(ctx context.Context, c *sql.Conn, ref string) (map[string
 }
 
 // FollowSet writes a one-axis rule: its line as given, its one fact as condition.
-func (d *DB) FollowSet(ctx context.Context, target core.FollowTarget, level string,
+func (d *DB) FollowSet(ctx context.Context, target core.FollowTarget, level string, priority *int64,
 	paroleID int64, by, now string) (FollowSetResult, error) {
 	rule, ok := core.FollowConditionRuleOf(followRuleOfTarget(target, level))
 	if !ok {
 		return FollowSetResult{}, fmt.Errorf("follow rule: the %s target says nothing", target.Axis)
 	}
+	rule.Priority = priority
 	return d.writeFollowRule(ctx, target, rule, paroleID, by, now)
 }
 
@@ -165,12 +166,9 @@ func (d *DB) writeFollowRule(ctx context.Context, columns core.FollowTarget, rul
 		if err := insertFollowConditions(ctx, c, newID, core.FollowConditionRows(rule)); err != nil {
 			return err
 		}
-		row, err := oneRow(ctx, c, followRulesQuery+" WHERE f.id=?", newID)
-		if err != nil {
-			return err
-		}
-		out = FollowSetResult{Rule: followLineOf(row), Replaced: replaced}
-		return nil
+		line, err := followLineByID(ctx, c, newID)
+		out = FollowSetResult{Rule: line, Replaced: replaced}
+		return err
 	})
 	return out, err
 }
@@ -250,12 +248,9 @@ func (d *DB) FollowRemove(ctx context.Context, id int64, paroleID int64, by, now
 		if err := d.historizeOnConn(ctx, c, "follow_rule", id, "valide_au", nil, now, by, paroleID); err != nil {
 			return err
 		}
-		row, err := oneRow(ctx, c, followRulesQuery+" WHERE f.id=?", id)
-		if err != nil {
-			return err
-		}
-		out = followLineOf(row)
-		return nil
+		var err error
+		out, err = followLineByID(ctx, c, id)
+		return err
 	})
 	return out, err
 }

@@ -22,7 +22,7 @@ type mcpToolSpec struct {
 }
 
 // mcpToolSpecs returns the exact ordered list of Visum tools exposed over MCP:
-// 10 read tools, 9 write tools, and the 6 guarded external agenda write verbs (`agenda_write` in #677).
+// 11 read tools, 11 write tools, and the 6 guarded external agenda write verbs (`agenda_write` in #677).
 func mcpToolSpecs() []mcpToolSpec {
 	return []mcpToolSpec{
 		// Read tools
@@ -36,6 +36,7 @@ func mcpToolSpecs() []mcpToolSpec {
 		{name: "mail_search", command: []string{"mail", "search"}, catalogueKey: "mail search"},
 		{name: "agenda_list", command: []string{"agenda", "list"}, catalogueKey: "agenda list"},
 		{name: "space_list", command: []string{"space", "list"}, catalogueKey: "space list"},
+		{name: "follow_list", command: []string{"follow", "list"}, catalogueKey: "follow list"},
 		// Guarded write tools
 		{name: "propose", command: []string{"propose"}, catalogueKey: "propose"},
 		{name: "preflight_open", command: []string{"preflight", "open"}, catalogueKey: "preflight open"},
@@ -53,6 +54,9 @@ func mcpToolSpecs() []mcpToolSpec {
 		{name: "agenda_delete", command: []string{"agenda", "delete"}, catalogueKey: "agenda delete"},
 		{name: "agenda_block_remove", command: []string{"agenda", "block", "remove"}, catalogueKey: "agenda block remove"},
 		{name: "auto_suspend", command: []string{"auto", "suspend"}, catalogueKey: "auto suspend"},
+		// Follow rules, gated by the owner's approval as on the command line
+		{name: "follow_set", command: []string{"follow", "set"}, catalogueKey: "follow set"},
+		{name: "follow_priority", command: []string{"follow", "priority"}, catalogueKey: "follow priority"},
 	}
 }
 
@@ -193,6 +197,12 @@ func leafCommandDecl(catalogueKey string) (commandDecl, bool) {
 		return agendaBlockRemoveDecl().decl, true
 	case "auto suspend":
 		return autoSuspendDecl().decl, true
+	case "follow list":
+		return followGroupDecl().verbs["list"].decl, true
+	case "follow set":
+		return followSetDecl().decl, true
+	case "follow priority":
+		return followPriorityDecl().decl, true
 	default:
 		return commandDecl{}, false
 	}

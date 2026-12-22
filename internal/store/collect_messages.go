@@ -290,7 +290,7 @@ func (b *ingestBatch) resolveIncomingFollow(ctx context.Context, c *sql.Conn, m 
 		AuthorPersonID: pid, ChannelID: &cid, ChannelType: channelType,
 	}, followMessage{
 		ReceivedAt: m.ReceivedAt, Recipients: toMessageRecipients(m.Recipients), OwnerAddresses: b.ownerAddresses,
-		ReplyToID: replyToID, HasAttachments: &m.HasAttachments, MentionsOwner: m.MentionsOwner,
+		ReplyToID: replyToID, HasAttachments: &m.HasAttachments, MentionsOwner: m.MentionsOwner, Mail: m.MailFacts,
 	}, created)
 	if err != nil {
 		return core.FollowResolution{}, err

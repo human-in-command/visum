@@ -137,6 +137,7 @@ type MessageShowResult struct {
 	ToSummarise          []int64                 `json:"to_summarise,omitempty"`
 	ImageAttachments     []int64                 `json:"image_attachments,omitempty"`
 	Recipients           *MessageRecipients      `json:"recipients,omitempty"`
+	Mail                 *core.SourceMailFacts   `json:"-"` // as stored, nil without typed fields
 	Links                MessageLinks            `json:"links"`
 	StatusHistory        []MessageStatusLine     `json:"status_history"`
 	Reactions            []MessageReactionLine   `json:"reactions"`
@@ -294,6 +295,9 @@ func (d *DB) fillMessageShow(ctx context.Context, c *sql.Conn, result *MessageSh
 			return err
 		}
 		result.Recipients = recipients
+		if result.Mail, err = messageMail(ctx, c, result.ID); err != nil {
+			return err
+		}
 	}
 	if err := d.fillMessageAttachments(ctx, c, result, isMail, loc); err != nil {
 		return err
@@ -414,38 +418,6 @@ func messageSourceRead(ctx context.Context, c *sql.Conn, messageID int64) (*bool
 	}
 	read := rowString(row, "valeur") == "1"
 	return &read, nil
-}
-
-// messageRecipients is the stored To and Cc of a mail, the owner flagged by his stored addresses.
-func (d *DB) messageRecipients(ctx context.Context, c *sql.Conn, messageID int64) (*MessageRecipients, error) {
-	ownerRows, err := rowMap(ctx, c,
-		"SELECT valeur FROM identite WHERE personne_id IN (SELECT id FROM personne WHERE est_titulaire=1) AND valide_au IS NULL")
-	if err != nil {
-		return nil, err
-	}
-	ownerAddresses := map[string]bool{}
-	for _, owner := range ownerRows {
-		ownerAddresses[strings.ToLower(rowString(owner, "valeur"))] = true
-	}
-	rows, err := rowMap(ctx, c,
-		"SELECT nom, mail, role, personne_id FROM message_destinataire WHERE message_id=? AND role IN ('to','cc') "+
-			"ORDER BY role DESC, id", messageID)
-	if err != nil {
-		return nil, err
-	}
-	out := &MessageRecipients{List: []MessageRecipientLine{}}
-	for _, row := range rows {
-		mail := strings.ToLower(rowString(row, "mail"))
-		line := MessageRecipientLine{
-			Role: rowString(row, "role"), Name: textPtr(row, "nom"), Mail: textPtr(row, "mail"),
-			IsOwner: ownerAddresses[mail],
-		}
-		if line.IsOwner {
-			out.OwnerListed = true
-		}
-		out.List = append(out.List, line)
-	}
-	return out, nil
 }
 
 // messageEchoOf is the collected chat message a notification mail repeats, when it does.

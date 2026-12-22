@@ -26,6 +26,7 @@ This page says plainly what it does not do, or not yet. Planned work: [ROADMAP.m
 
 ## Connectors
 
+- **Microsoft 365 and IMAP read no DMARC verdict**, so the mail fields the sender sets (list identifier, automatic sending, importance…) are ignored there, in `message show` and in follow rules ([Typed mail fields](REFERENCE.md#typed-mail-fields)). For Microsoft 365, this holds until it is verified on a test tenant.
 - **IMAP / SMTP is not tested on a real mailbox yet**: only against simulated servers. It starts in draft mode ([docs/guides/IMAP_CONNECTOR.md](../guides/IMAP_CONNECTOR.md)).
 - **SMS (`sms_gateway`)**: classic SMS only (turn RCS chats off on the phone), and SMS typed by hand on the phone are not collected ([docs/guides/SMS_CONNECTOR.md](../guides/SMS_CONNECTOR.md)).
 - **WhatsApp (`whatsapp`)**: GOWA is an unofficial client, outside Meta's terms, so a paired number may be restricted. History reaches only what GOWA has stored ([docs/guides/WHATSAPP_CONNECTOR.md](../guides/WHATSAPP_CONNECTOR.md)).
