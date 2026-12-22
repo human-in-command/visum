@@ -29,8 +29,9 @@ type migrationStep struct {
 	apply   migration
 }
 
-// chain is every migration above BaseVersion, in order, up to LatestVersion.
-var chain = []migrationStep{
+// releasedSteps are the migrations released before the registry (migration_registry.go): never edited, in order.
+// A migration added from now on lives in its own migration_NN_<what>.go file and registers itself from init.
+var releasedSteps = []migrationStep{
 	{24, execScript(sqlMigration24)},
 	{25, migrate25RoutingTables},
 	{26, migrate26LegacyCursors},

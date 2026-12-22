@@ -15,9 +15,6 @@ import (
 const (
 	// BaseVersion is the first migration of the chain: the schema Visum 0.3.2 shipped, kept byte for byte (BaseSQL).
 	BaseVersion = 23
-	// LatestVersion is the last migration this code knows. A database above it was migrated by a newer Visum: it is
-	// refused, never opened with a schema this code cannot read.
-	LatestVersion = 49
 	// Version032 is the `user_version` of a database Visum 0.3.2 created: it numbered its schema 1.
 	Version032 = 1
 )
