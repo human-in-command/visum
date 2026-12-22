@@ -72,7 +72,7 @@ func topicSetVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 		fld("cree", core.BoolValue(result.Created)), //nolint:misspell // internal key, translated at the boundary
 	}
 	if !result.Created {
-		fields = append(fields, fld("modifies", stringListValue(result.Modified))) //nolint:misspell // internal key, translated at the boundary
+		fields = append(fields, fld("modifies", englishFieldNames(native.rt.tr, result.Modified))) //nolint:misspell // internal key, translated at the boundary
 	}
 	return succeed(native, internal, objectOf(fields...), nil, wantJSON, stdout, stderr)
 }

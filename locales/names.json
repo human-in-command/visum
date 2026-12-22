@@ -203,6 +203,8 @@
   "type_discussion": "conversation_type"
  },
  "keys": {
+  "AVERTISSEMENTS_DESTINATAIRES": "recipient_warnings",
+  "mode_actuel": "current_mode",
   "a_cadrer": "to_scope",
   "a_confirmer": "to_confirm",
   "a_constater": "to_observe",

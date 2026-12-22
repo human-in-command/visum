@@ -752,7 +752,7 @@ de marcher pour le titulaire ; pour tout autre destinataire il renvoie `mail_hor
   mode et la même qualification que `--to` et `--cc` ; Microsoft 365 (`bccRecipients`), Gmail (en-tête `Bcc` du brouillon) et
   IMAP (enveloppe SMTP seulement, jamais dans le mail remis) la savent ; tout autre connecteur la refuse (`blind_copy`) ;
 - le pre-flight affiche la liste EXACTE (`mail.partiront_a`) ; un destinataire **hors du domaine du titulaire** est un avertissement
-  (`AVERTISSEMENTS_DESTINATAIRES`), pas un blocage ; la liste noire `[mail] jamais_ecrire` (assistant.ini, adresses ou domaines,
+  (`recipient_warnings`), pas un blocage ; la liste noire `[mail] jamais_ecrire` (assistant.ini, adresses ou domaines,
   vide par défaut) est un refus dur (`destinataire_interdit`) au pre-flight, à la confirmation, à l'envoi et dans le connecteur ;
 - **le brouillon Graph est relu avant `send`** (destinataires, puis pièces) et comparé à la déclaration (adresses normalisées, casse
   ignorée) : tout écart (en trop, en moins, copie cachée) ou relecture impossible = AUCUN envoi, brouillon supprimé, réservation

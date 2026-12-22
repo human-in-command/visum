@@ -160,13 +160,9 @@ func qualifyReferences(native nativeRead, v *leafValues, internal string, in *st
 func qualifyOutput(ctx context.Context, native nativeRead, in store.MessageQualifyInput, chosen string,
 	result store.MessageQualifyResult, blocks store.QualifyBlocks) (core.Value, error) {
 	after := result.After
-	modified := make([]core.Value, len(result.Modified))
-	for i, name := range result.Modified {
-		modified[i] = core.StringValue(name)
-	}
 	fields := []core.Field{
 		fld("id", core.IntValue(in.ID)),
-		fld("modifies", core.ListValue(modified)),                          //nolint:misspell // internal key, translated at the boundary
+		fld("modifies", englishFieldNames(native.rt.tr, result.Modified)), //nolint:misspell // internal key, translated at the boundary
 		fld("statut", core.StringValue(after.Status)),                      //nolint:misspell // internal key, translated at the boundary
 		fld("sujet_id", int64PtrValue(after.TopicID)),                      //nolint:misspell // internal key, translated at the boundary
 		fld("dossier_id", int64PtrValue(after.CaseID)),                     //nolint:misspell // internal key, translated at the boundary
