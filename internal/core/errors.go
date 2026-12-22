@@ -138,6 +138,16 @@ func mustLoadCatalogue(data []byte) *Catalogue {
 // catalogue is the shared catalogue, read once from the file the root package embeds.
 var catalogue = mustLoadCatalogue(visum.ErrorsJSON)
 
+// ErrorCatalogue is a copy of the shared catalogue, in the order of the file, for a page that lists it (`visum help
+// errors`): what it shows is what a failed call answers.
+func ErrorCatalogue() Catalogue {
+	return Catalogue{
+		SchemaVersion: catalogue.SchemaVersion,
+		Families:      append([]Family(nil), catalogue.Families...),
+		Codes:         append([]Code(nil), catalogue.Codes...),
+	}
+}
+
 // Lookup returns the entry of the catalogue that a name designates, by its public code or by its internal name. The
 // name is the base code: split a `code:subcode` with SplitCode first.
 func Lookup(name string) (Code, bool) {

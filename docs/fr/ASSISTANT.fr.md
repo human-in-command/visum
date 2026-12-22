@@ -24,6 +24,7 @@
   pour prendre en compte les nouvelles commandes et comportements ; `visum welcome --short` affiche une ligne de rappel
   sans mettre à jour la version vue.
 - `visum state` : version installée et dernière version accueillie, droits réels du jeton, état de la collecte, interrupteur.
+- **Hors ligne, depuis le binaire** : `visum help role` donne l'essentiel de ce guide, `visum help write` le chemin d'une écriture (pre-flight, modes d'envoi, proposition, accord, mandat), `visum help errors` chaque code d'erreur avec son remède, `visum help json` l'enveloppe, `visum help mcp` le serveur MCP. Ils font référence quand ni sources ni réseau ne sont à portée ; ce guide donne le détail.
 - `visum to-handle` : ce qui attend le titulaire, **une ligne par conversation**, en sections. Les lire dans l'ordre :
   - `to_handle` : conversations à traiter ou à valider (`to_validate` nomme les propositions qui attendent une décision), la
     plus urgente d'abord ;
