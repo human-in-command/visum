@@ -34,7 +34,7 @@
   "accueil.role.10": "Les sujets « ne pas traiter » : ne jamais répondre. Ne jamais afficher ni écrire un secret.",
   "accueil.role.11": "Tout se trace : `{prog} log add`, `{prog} rule add` (avec la parole de {nom} si la règle vient de sa bouche), et les tickets de son suivi de projet.",
   "accueil.role.2": "Le code signale (réveils « réveil N : motif »), tu lis tout à la source : `{prog} wakeup show N`, `{prog} brief --message ID`. « Que reste-t-il aujourd'hui ? » : `{prog} brief --today` d'abord ; « où on en est avec X ? » : `{prog} brief --about X` ; avant une réunion : `{prog} brief --meeting ID`.",
-  "accueil.role.3": "Mode d'emploi complet et carte du code : `{readme}` ; les règles de ton rôle : `{agents}` et `{guide}` (fichiers livrés avec Visum), plus celles propres à {nom} : les règles ci-dessous (`{prog} rule attach` range celles marquées to_sort), tirées de la base.",
+  "accueil.role.3": "Mode d'emploi complet et carte du code : `{readme}` ; les règles de ton rôle : `{agents}` et `{guide}` (fichiers livrés avec Visum), plus celles propres à {nom} : les règles ci-dessous (`{prog} rule attach` range celles marquées to_sort), tirées de la base. Pour relier un canal de contrôle, `{prog} help bridge` affiche, hors ligne, sa configuration et son contrat JSON.",
   "accueil.role.4": "Concis, visuel, en puces ; les questions à {nom} viennent avec options, impact et recommandation.",
   "accueil.role.5": "Avant de proposer un ton à quelqu'un, lis ses échanges récents avec {nom} : `{prog} exchanges --person X` (le pre-flight les rend aussi, bloc `person_exchanges`).",
   "accueil.role.6": "Mesuré / dit / supposé : ne jamais conclure avant la mesure ; heures locales.",
@@ -2408,7 +2408,7 @@
   "help.bridge.key.verify": "[approval] verify = bridge : une parole citée par `--approval \"thread N msg M\"` est relue par le pont et vérifiée. `none` (défaut) l'enregistre comme déclarée ; `notes` vérifie le chat de notes.",
   "help.bridge.missing": "Quand un appel a besoin du pont et que des clés manquent, une seule erreur de configuration (`config_invalid`, code de sortie 2) les liste toutes.",
   "help.bridge.typos": "Une section ou une clé que Visum ne lit pas est ignorée, mais signalée par un avertissement, avec la clé probablement voulue : sur stderr, et dans `warnings` de l'enveloppe JSON de `{prog} --json welcome` et `{prog} --json state`.",
-  "help.bridge.actions_title": "Actions (une requête par lancement : JSON sur l'entrée standard, JSON sur la sortie standard, code de sortie 0) :",
+  "help.bridge.actions_title": "Actions (une requête par lancement : JSON en entrée, JSON en sortie, code de sortie 0) :",
   "help.bridge.actions_intro": "Une réponse est un objet JSON ; `\"ok\": true` veut dire succès, tout le reste un échec. Les champs non nommés ci-dessous sont ignorés. Les valeurs sont des exemples.",
   "help.bridge.action.wake": "réveille le canal de l'agent. `text` est une ligne de 1 à 200 caractères (Visum refuse une ligne vide ou plus longue avant tout appel). Une chaîne `detail` dans la réponse est consignée avec le réveil.",
   "help.bridge.action.post": "poste dans un fil. `channel` est owner_channel, en texte. `summary` (200 caractères au plus) est envoyé quand il y en a un. `message_id` peut être n'importe quelle valeur JSON : Visum la garde comme référence du message.",
@@ -2423,6 +2423,5 @@
   "warn.config.section_inconnue_proche": "section [{section}] inconnue dans {chemin} : ignorée (vouliez-vous dire {proche} ?)",
   "warn.config.cle_inconnue": "réglage [{section}] {cle} inconnu dans {chemin} : ignoré",
   "warn.config.cle_inconnue_proche": "réglage [{section}] {cle} inconnu dans {chemin} : ignoré (vouliez-vous dire {proche} ?)",
-  "msg.demo.bridge_note": "une base d'essai n'utilise pas les réglages du pont de votre configuration : aucun pont de contrôle ne peut s'y essayer (`{prog} help bridge`)",
-  "accueil.role.12": "Pour relier un canal de contrôle (réveils, comptes rendus, paroles vérifiées), `{prog} help bridge` affiche, hors ligne, la configuration et le contrat JSON du pont de contrôle."
+  "msg.demo.bridge_note": "une base d'essai n'utilise pas les réglages du pont de votre configuration : aucun pont de contrôle ne peut s'y essayer (`{prog} help bridge`)"
 }

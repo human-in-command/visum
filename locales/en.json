@@ -34,7 +34,7 @@
   "accueil.role.10": "\"Do not handle\" topics: never reply. Never display or write a secret.",
   "accueil.role.11": "Everything is traced: `{prog} log add`, `{prog} rule add` (with {nom}'s approval when they stated it), and their project tracker issues.",
   "accueil.role.2": "The code signals (wake-ups \"wakeup N: reason\"), you read everything at the source: `{prog} wakeup show N`, `{prog} brief --message ID`. \"What is left today?\": `{prog} brief --today` first; \"where are we with X?\": `{prog} brief --about X`; before a meeting: `{prog} brief --meeting ID`.",
-  "accueil.role.3": "Full user guide: `{readme}`; rules for agents: `{agents}` and `{guide}` (all shipped with Visum), plus {nom}'s own rules: the rules below (`{prog} rule attach` sorts the ones marked to_sort), from the database.",
+  "accueil.role.3": "Full user guide: `{readme}`; rules for agents: `{agents}` and `{guide}` (all shipped with Visum), plus {nom}'s own rules: the rules below (`{prog} rule attach` sorts the ones marked to_sort), from the database. To connect a control channel, `{prog} help bridge` prints its configuration and JSON contract, offline.",
   "accueil.role.4": "Concise, visual, bulleted; questions for {nom} come with options, impact and a recommendation.",
   "accueil.role.5": "Before proposing a tone for someone, read their recent exchanges with {nom}: `{prog} exchanges --person X` (pre-flight also returns them in `person_exchanges`).",
   "accueil.role.6": "Measured / stated / assumed: never conclude before measuring; local times.",
@@ -2423,6 +2423,5 @@
   "warn.config.section_inconnue_proche": "unknown section [{section}] in {chemin}: ignored (did you mean {proche}?)",
   "warn.config.cle_inconnue": "unknown setting [{section}] {cle} in {chemin}: ignored",
   "warn.config.cle_inconnue_proche": "unknown setting [{section}] {cle} in {chemin}: ignored (did you mean {proche}?)",
-  "msg.demo.bridge_note": "a trial database does not use the bridge settings of your configuration: no control bridge can be tried here (`{prog} help bridge`)",
-  "accueil.role.12": "To connect a control channel (wake-ups, reports, verified approvals), `{prog} help bridge` prints the configuration and the JSON contract of the control bridge, offline."
+  "msg.demo.bridge_note": "a trial database does not use the bridge settings of your configuration: no control bridge can be tried here (`{prog} help bridge`)"
 }
