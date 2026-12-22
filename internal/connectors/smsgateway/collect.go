@@ -1,6 +1,7 @@
 // The incremental inbox pass (`collecter` of `assistant/connecteurs/sms_gateway/connecteur.py`): the health read first
 // (collect_health.go), then bounded `GET /inbox` pages with a `from` cursor and per-channel timestamps. On any read
-// failure (including an unreadable 200 answer), the pass fails with an error so cursors stay untouched.
+// failure (including an unreadable 200 answer), the pass fails with an error so cursors stay untouched. An inbox cut
+// at the page bound is a gap.
 
 package smsgateway
 
@@ -39,7 +40,7 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 			bound = min(max(request.MailLimit, 1), maxInitialLimit)
 		}
 	}
-	rawMsgs, err := c.listInbox(ctx, since, bound, maxPages)
+	rawMsgs, cut, err := c.listInbox(ctx, since, bound, maxPages)
 	if err != nil {
 		return core.Collection{}, err
 	}
@@ -74,10 +75,31 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 	if healthWarning != "" {
 		out.Warnings = []string{healthWarning}
 	}
+	// the first pass only marks where the inbox stands: the past it does not reach is not missed
+	if cut && !initial {
+		c.noteCut(&out, since, rawMsgs)
+	}
 	if initial {
 		out.InitialSections = []string{"chats"}
 	}
 	return out, nil
+}
+
+// noteCut tells an inbox whose pages were all full: its gap, when messages since the cursor are skipped.
+func (c *Connector) noteCut(out *core.Collection, since string, rawMsgs []map[string]any) {
+	answered := make([]string, 0, len(rawMsgs))
+	for _, raw := range rawMsgs {
+		if msg, ok := parseMessage(raw, c.settings.defaultCountryCode); ok {
+			answered = append(answered, msg.ReceivedAt)
+		}
+	}
+	gap, warning := wire.PageCut(inboxChannel, since, since, answered)
+	if gap != nil {
+		out.Gaps = append(out.Gaps, *gap)
+	}
+	if warning != "" {
+		out.Warnings = append(out.Warnings, "sms_gateway "+inboxChannel+" : "+warning)
+	}
 }
 
 func parseStringCursor(raw json.RawMessage) string {

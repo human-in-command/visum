@@ -23,7 +23,7 @@ func (c *Connector) ListAttachments(ctx context.Context, messageRef string) ([]c
 	if msgID == "" || wire.HasUnsafeRefChars(msgID) {
 		return nil, c.invalidTarget(messageRef)
 	}
-	rawMsgs, err := c.listInbox(ctx, "", 0, maxLookupPages)
+	rawMsgs, _, err := c.listInbox(ctx, "", 0, maxLookupPages)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +81,7 @@ func parseAttachmentID(messageRef, fileID string) (msgID, partID string, ok bool
 }
 
 func (c *Connector) findAttachmentMeta(ctx context.Context, msgID, partID string) (*core.SourceFile, error) {
-	rawMsgs, err := c.listInbox(ctx, "", 0, maxLookupPages)
+	rawMsgs, _, err := c.listInbox(ctx, "", 0, maxLookupPages)
 	if err != nil {
 		var ce *core.ConnectorError
 		if errors.As(err, &ce) && ce.Code == core.CodeExternal && ce.Status != http.StatusTooManyRequests {
