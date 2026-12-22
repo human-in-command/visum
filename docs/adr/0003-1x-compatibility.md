@@ -17,3 +17,7 @@ The pre-`1.0` rules that carry no version deadline stay in force, without the on
 - Upgrading within `1.x` cannot break a script or a configuration file.
 - The `## Breaking` section of a pull request title or body is reserved for a major version.
 - Reviewers refuse a rename or a removal in a `1.x` release, and refuse an alias anywhere.
+
+## Exception: French values in the JSON contract (visum#774)
+
+The public surface is English. A few JSON **values** shipped in French (pre-flight alert codes, `refusal.rule` labels, `modified` values, two keys): they break that rule rather than form a name anyone should keep. The owner decided to fix them in one `1.x` minor release, as bugs, announced under `## Breaking` in that release's notes, with the alert codes catalogued like error codes. This exception covers those values only, once. Configuration keys stay as they are until the next major version, which ships a command that migrates the configuration file.
