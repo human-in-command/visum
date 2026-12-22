@@ -9,6 +9,7 @@ import (
 	"math"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -346,6 +347,23 @@ func FormatPassWarnings(warnings []string) string {
 // FormatPassError formats a fatal pass error for `passe.erreurs` ("ECHEC : " + first 400 runes).
 func FormatPassError(errText string) string {
 	return passErrorPrefix + truncateRunes(errText, 400)
+}
+
+// PassFailureText is what a pass that failed on its source stores (after FormatPassError) and reports: the public
+// code of the failure, its family and its exit code, and the HTTP status when there was one. Never the reason: it can
+// quote the address of a local bridge. A code the catalogue does not know stands as `external`.
+func PassFailureText(code string, status int) string {
+	base, _ := SplitCode(code)
+	entry, known := Lookup(base)
+	if !known {
+		entry, _ = Lookup(CodeExternal)
+	}
+	family, _ := familyNamed(entry.Family)
+	text := entry.Public + " (" + family.Name + ", exit " + strconv.Itoa(family.Exit)
+	if status > 0 {
+		text += ", HTTP " + strconv.Itoa(status)
+	}
+	return text + ")"
 }
 
 // PassErrorClassLabel is a stored pass error class (`ErreurAuth`, `ErreurConnecteur`,

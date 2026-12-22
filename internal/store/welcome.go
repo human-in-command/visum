@@ -111,6 +111,7 @@ type WelcomeResult struct {
 	FollowRules      []FollowLine
 	Learning         core.LearningProactiveBlock
 	LearningLastISO  string
+	Gaps             []core.RecordedGap // the collection gaps of the last days not filled yet (#766)
 }
 
 // Welcome reads the base blocks of `welcome`. The role lines, the new-since block, the
@@ -135,6 +136,11 @@ func (d *DB) Welcome(ctx context.Context, opts WelcomeOptions) (WelcomeResult, e
 		return WelcomeResult{}, err
 	}
 	result.Learning = learning
+	if now, perr := core.ParseUTC(opts.NowISO); perr == nil {
+		if result.Gaps, err = d.RecentCollectionGaps(ctx, now); err != nil {
+			return WelcomeResult{}, err
+		}
+	}
 	return result, nil
 }
 

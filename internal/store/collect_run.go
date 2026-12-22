@@ -13,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -341,6 +340,11 @@ func (d *DB) ingestAndAdvanceCursorsOnConn(ctx context.Context, c *sql.Conn, in 
 		}
 		core.MarkAnsweredWakeups(res.Messages, answered)
 	}
+	gapWarnings, err := recordPassGapsOnConn(ctx, c, in, cfg.AccountID, nowISO)
+	if err != nil {
+		return IngestResult{}, nil, err
+	}
+	allWarnings = append(allWarnings, gapWarnings...)
 	if in.Collection.Cursors != nil {
 		if _, cerr := mergeAndWritePassCursorsOnConn(ctx, c, in.System, accountIDValue(cfg.AccountID),
 			in.PassKind, in.Collection.Cursors, res.FailedChannels, res.FailedMails, res.FailedEvents, nowISO); cerr != nil {
@@ -370,17 +374,22 @@ func formatPassOutcomeError(passErr string, warnings []string) string {
 	return ""
 }
 
+// formatConnectorError is what a pass that failed on its source stores and reports: the public code, the family and
+// the exit code of the failure (core.PassFailureText), never its reason, which can quote the address of a local bridge.
 func formatConnectorError(err error) string {
-	msg := core.TruncateRunesPrefix(strings.TrimSpace(err.Error()), 300)
 	var failure *core.ConnectorError
 	if errors.As(err, &failure) {
-		return connectorErrorClass(failure) + ": " + msg
+		return core.PassFailureText(failure.Code, failure.Status)
 	}
-	return msg
+	var app *core.AppError
+	if errors.As(err, &app) && app.Code != "" {
+		return core.PassFailureText(app.Code, 0)
+	}
+	return core.PassFailureText(core.CodeExternal, 0)
 }
 
-// connectorErrorClass maps a ConnectorError to the Python exception class name shared across parity
-// reports (`collecte.une_passe` and `historique.executer`).
+// connectorErrorClass maps a ConnectorError to the Python exception class name the history report keeps
+// (`historique.executer`).
 func connectorErrorClass(failure *core.ConnectorError) string {
 	switch core.PublicCode(failure.Code) {
 	case core.CodeAuthRequired:

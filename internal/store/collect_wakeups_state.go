@@ -166,6 +166,9 @@ func (d *DB) planAndEmitPassWakeupsOnConn(ctx context.Context, c *sql.Conn,
 	if err := d.recordRepeatedWarningHistoryOnConn(ctx, c, emitted.Lines, built.RepeatedAlerts, family, opts.Now); err != nil {
 		return PassWakeupOutcome{}, err
 	}
+	if err := d.recordGapsToldOnConn(ctx, c, plan, emitted.Lines, built.RepeatedAlerts, opts.PassLabel, family, opts.Now); err != nil {
+		return PassWakeupOutcome{}, err
+	}
 	lines, toSignal := emitted.Lines, emitted.ToSignal
 	if sign {
 		already := map[int64]bool{}
@@ -563,6 +566,10 @@ func healthStateOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, 
 	}
 	if lastAlert != nil {
 		h.LastAlertAt = rowString(lastAlert, "le")
+	}
+	h.Gaps, err = unreportedGapsOnConn(ctx, c, h.Connector, in.AccountID)
+	if err != nil {
+		return core.CollectionHealth{}, err
 	}
 	if len(repeated) > 0 {
 		h.RepeatedWarnings = make([]core.RepeatedWarning, len(repeated))

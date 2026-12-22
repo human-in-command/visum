@@ -143,7 +143,7 @@ func (a *Adapter) Collect(ctx context.Context, request core.CollectRequest) (cor
 	failedFolders := 0
 
 	for _, folder := range folders {
-		msgs, seen, failed, folderErr := a.collectFolder(ctx, cli, folder, seenRefs, initial, top, &out.Warnings, channelsByRef)
+		msgs, seen, failed, folderErr := a.collectFolder(ctx, cli, folder, seenRefs, initial, top, &out, channelsByRef)
 		if folderErr != nil {
 			return core.Collection{}, folderErr
 		}
@@ -208,9 +208,10 @@ func (a *Adapter) collectFolder(
 	seenRefs []string,
 	initial bool,
 	top int,
-	warnings *[]string,
+	out *core.Collection,
 	channelsByRef map[string]core.SourceChannel,
 ) ([]core.SourceMessage, []string, bool, error) {
+	warnings := &out.Warnings
 	version, err := cli.examine(ctx, folder)
 	if err != nil {
 		if errors.Is(err, errFolderInaccessible) {
@@ -226,6 +227,8 @@ func (a *Adapter) collectFolder(
 	known, renumbered := KnownUIDs(seenRefs, folder, version)
 	if renumbered {
 		*warnings = append(*warnings, a.tr.T("msg.imap_connecteur.folder_renumbered", core.StringParam("folder", folder))) //nolint:misspell // catalogue key shared with Python
+		// the folder is read again from its newest UID: what arrived since the last pass is skipped, a gap (#766)
+		out.Gaps = append(out.Gaps, renumberedGap(folder))
 	}
 	toRead, floor := UIDsToRead(uids, known, initial, top)
 	prefix := VersionedFolder(folder, version)
@@ -288,6 +291,12 @@ func sortCollectionResults(out *core.Collection, messages []core.SourceMessage, 
 	})
 	out.Channels = channels
 	out.Messages = messages
+}
+
+// renumberedGap is the window a renumbered folder skipped: since its cursor last moved, up to this pass. The connector
+// knows neither bound: the store completes both.
+func renumberedGap(folder string) core.CollectionGap {
+	return core.CollectionGap{Channel: folder, Reason: core.GapUIDValidityReset}
 }
 
 func cloneCursors(src core.ConnectorCursors) core.ConnectorCursors {

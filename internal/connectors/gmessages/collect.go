@@ -1,6 +1,7 @@
 // The incremental chats pass (`collecter` of `assistant/connecteurs/gmessages/connecteur.py`): `GET /chats`, then the
 // messages of every chat that changed, with one cursor per chat. It never marks anything read at the bridge. A chat that
-// fails keeps its cursor and warns; a read state is told only when the bridge gave it and it moved.
+// fails keeps its cursor and warns; a chat whose pages were cut reports the window it skipped as a gap; a read state is
+// told only when the bridge gave it and it moved.
 
 package gmessages
 
@@ -178,13 +179,14 @@ func (c *Connector) collectChat(ctx context.Context, raw map[string]any, facts c
 		state.out.Warnings = append(state.out.Warnings, "gmessages "+facts.id+" : "+err.Error())
 		return nil // the cursor of this chat stays where it was; the other chats are still read
 	}
-	if cut && hasPrev {
-		state.out.Warnings = append(state.out.Warnings, "gmessages "+facts.id+" : older messages were cut after the page limit")
-	}
 	if changed {
 		state.out.ReadStates = append(state.out.ReadStates, change)
 	}
 	read := reader.normalizeMessages(rawMsgs, raw, facts.id)
+	if cut && hasPrev {
+		state.out.Warnings = append(state.out.Warnings, "gmessages "+facts.id+" : older messages were cut after the page limit")
+		state.out.Gaps = append(state.out.Gaps, cutGap(facts.ref, prevCur.TS, read))
+	}
 	retained := filterCollected(read, prevCur, hasPrev, state)
 	if hasPrev {
 		if ref, ok := lastKnownReadIncomingRef(read, retained); ok {
@@ -202,6 +204,18 @@ func (c *Connector) collectChat(ctx context.Context, raw map[string]any, facts c
 		c.addChannel(state, raw, retained)
 	}
 	return nil
+}
+
+// cutGap is the window the page limit left unread: from where the chat was read up to, to the oldest message the pages
+// reached. The cursor moves past it, so the ledger keeps it (#766). An unknown bound stays "" for the store to complete.
+func cutGap(ref, readUpTo string, read []core.SourceMessage) core.CollectionGap {
+	oldest := ""
+	for _, msg := range read {
+		if msg.ReceivedAt != "" && (oldest == "" || msg.ReceivedAt < oldest) {
+			oldest = msg.ReceivedAt
+		}
+	}
+	return core.CollectionGap{Channel: ref, From: readUpTo, To: oldest, Reason: core.GapPageLimit}
 }
 
 // lastKnownReadIncomingRef returns the newest already-known incoming message that the phone now marks read, so that

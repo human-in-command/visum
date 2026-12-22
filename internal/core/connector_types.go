@@ -217,7 +217,8 @@ type CollectRequest struct {
 }
 
 // Collection is what one pass gives. A section that fails does not fail the pass: it is named in FailedSections, told
-// in Warnings, and its cursor does not move.
+// in Warnings, and its cursor does not move. A window the pass could not read while its cursor moved past it is a Gap,
+// recorded in the ledger, never only a warning.
 type Collection struct {
 	Channels             []SourceChannel
 	Messages             []SourceMessage // sorted by ReceivedAt, those of the owner included
@@ -233,6 +234,7 @@ type Collection struct {
 	InitialSections      []string
 	FailedSections       []string
 	Warnings             []string
+	Gaps                 []CollectionGap
 }
 
 // ChatQuery is the last messages of a conversation, those after After when it is set. A zero Limit is the default.
