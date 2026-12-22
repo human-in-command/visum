@@ -166,11 +166,12 @@ type HistoryChatPage struct {
 // HistoryMailPage is one page of mails of one folder, newest first, with the channel of each mail kept.
 // Done says the page crossed the window start: there is nothing older to read.
 type HistoryMailPage struct {
-	Messages []SourceMessage // with their recipients
-	Channels []SourceChannel
-	Next     string
-	Oldest   string
-	Done     bool
+	Messages   []SourceMessage // with their recipients
+	Channels   []SourceChannel
+	Next       string
+	Oldest     string
+	Done       bool
+	Unreadable []string // refs of the mails of the page that could not be read: never dropped in silence
 }
 
 // ConnectorHistoryChats is the chat half of the historical backfill (`lister_chats_historique` and
