@@ -35,7 +35,9 @@ func TestChatUnchanged(t *testing.T) {
 		{"last message at the cursor", map[string]any{"last_message_time": "2026-01-15T09:05:00Z"}, cursor, true},
 		{"last message before the cursor", map[string]any{"last_message_time": "2026-01-15T08:00:00Z"}, cursor, true},
 		{"same instant in another zone", map[string]any{"last_message_time": "2026-01-15T11:05:00+02:00"}, cursor, true},
-		{"fractional seconds after the cursor", map[string]any{"last_message_time": "2026-01-15T09:05:00.5Z"}, cursor, false},
+		// Times are kept to the second (core.ToUTCISO), the cursor too: a fraction inside the cursor's second is that second.
+		{"fraction inside the cursor's second", map[string]any{"last_message_time": "2026-01-15T09:05:00.5Z"}, cursor, true},
+		{"next second", map[string]any{"last_message_time": "2026-01-15T09:05:01Z"}, cursor, false},
 		{"last message after the cursor", map[string]any{"last_message_time": "2026-01-15T09:06:00Z"}, cursor, false},
 		{"unknown last message time", map[string]any{}, cursor, false},
 		{"unreadable last message time", map[string]any{"last_message_time": "yesterday"}, cursor, false},

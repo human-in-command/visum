@@ -25,7 +25,8 @@ func (c *Connector) checkSession(ctx context.Context) error {
 }
 
 // chatUnchanged says that GOWA's last message time of a chat is not after the cursor of that chat: nothing new can be
-// read there. An unknown or unreadable time, or a chat with no cursor time, is read as before.
+// read there. Both are kept to the second (core.ToUTCISO), so a message in the cursor's own second counts as unchanged
+// until a newer one comes. An unknown or unreadable time, or a chat with no cursor time, is read as before.
 func chatUnchanged(raw map[string]any, prev chatCursor) bool {
 	if prev.TS == "" {
 		return false
