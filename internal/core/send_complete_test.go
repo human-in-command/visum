@@ -191,3 +191,30 @@ func TestSendImagesInAnswer(t *testing.T) {
 		t.Errorf("keys %v", done)
 	}
 }
+
+func TestRequireSendReport(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	afterEach := &SendReport{Phase: PhaseAdoption, AfterEach: true, Daily: true}
+	for _, c := range []struct {
+		name     string
+		report   *SendReport
+		noBridge bool
+		refused  bool
+	}{
+		{"send validated by the owner", nil, true, false},
+		{"report after each, kept", afterEach, false, false},
+		{"report after each, dropped", afterEach, true, true},
+		{"report at the checkpoint, dropped", &SendReport{Daily: true}, true, false},
+		{"no report due, dropped", &SendReport{}, true, false},
+		{"notes chat, dropped", &SendReport{Reason: "notes"}, true, false},
+	} {
+		err := RequireSendReport(c.report, c.noBridge, tr)
+		if (err != nil) != c.refused {
+			t.Errorf("%s: err %v, refused want %v", c.name, err, c.refused)
+		}
+	}
+	code, _ := firstRefusal(t, RequireSendReport(afterEach, true, tr))
+	if code != CodeSendReportRequired || ExitCode(code) != 3 {
+		t.Errorf("code %q, exit %d; want %q, 3", code, ExitCode(code), CodeSendReportRequired)
+	}
+}

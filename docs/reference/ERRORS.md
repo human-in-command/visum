@@ -129,6 +129,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `sans_pont` | This feature needs a control bridge (`[notification] mode = bridge`). | — |
 | `schema_not_covered` | The merge does not cover every column referring to a person (Visum update needed). | — |
 | `send_already_reserved` | A send is already reserved for this proposal. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
+| `send_report_required` | This automatic send must be reported to the owner right after it: `--no-bridge` is refused. | send again without `--no-bridge`; the owner changes the supervision of the mandate, not the agent |
 | `send_uncertain` | A previous send is uncertain: it may have left. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
 | `unconfirmed_members` | The members of an unguarded group chat were not confirmed at pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `undeclared_commitment` | The text commits the owner but the pre-flight declared `--commitment no`. | reopen the pre-flight with `--commitment yes` |

@@ -94,6 +94,7 @@
   {"internal": "destinataire_absent", "code": "recipient_missing", "family": "guardrail", "message": "The mail has no primary recipient.", "fix": "add `--to`"},
   {"internal": "destinataires_ecart", "code": "recipients_mismatch", "family": "guardrail", "message": "The draft re-read before sending does not have the declared recipients: nothing was sent.", "fix": "open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N`"},
   {"internal": "meme_personne", "code": "same_person", "family": "guardrail", "message": "A person cannot be merged into itself.", "fix": ""},
+  {"internal": "compte_rendu_obligatoire", "code": "send_report_required", "family": "guardrail", "message": "This automatic send must be reported to the owner right after it: `--no-bridge` is refused.", "fix": "send again without `--no-bridge`; the owner changes the supervision of the mandate, not the agent"},
   {"internal": "sans_pont", "code": "sans_pont", "family": "guardrail", "message": "This feature needs a control bridge (`[notification] mode = bridge`).", "fix": ""},
   {"internal": "schema_non_couvert", "code": "schema_not_covered", "family": "guardrail", "message": "The merge does not cover every column referring to a person (Visum update needed).", "fix": ""},
   {"internal": "envoi_deja_reserve", "code": "send_already_reserved", "family": "guardrail", "message": "A send is already reserved for this proposal.", "fix": "check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve`"},
