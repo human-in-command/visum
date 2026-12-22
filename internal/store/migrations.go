@@ -71,6 +71,7 @@ var chain = []migrationStep{
 		"CREATE INDEX piece_fichier_piece ON piece_fichier (piece_id)")},
 	{47, addColumn("historique", "appelant",
 		"ALTER TABLE historique ADD COLUMN appelant TEXT")},
+	{48, createOnce("parole_usage", sqlApprovalUse)},
 }
 
 // routingRenames are schema.RENOMMAGES_ROUTAGE: (table, prefix of the old column, generic name).

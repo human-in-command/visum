@@ -55,11 +55,11 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `agenda_titulaire_organisateur` | The owner organizes this event: answering it makes no sense. | — |
 | `agenda_uncertain` | A previous calendar write is uncertain. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
 | `already_merged` | The person was already merged. | — |
-| `approval_already_used` | This approval was already used for another decision. | ask the owner for an approval, then pass `--approval "notes <id>"` |
+| `approval_already_used` | This approval was already used for another decision or write. | ask the owner for an approval, then pass `--approval "notes <id>"` |
 | `approval_missing` | This action needs the owner's approval. | ask the owner, then pass `--approval "<where and when they agreed>"`; with `[approval] verify`, a reference Visum can verify (`notes <id>`) |
 | `approval_outside_mode` | Only an approval from the notes chat is valid here (no control bridge, or `[approval] verify = notes`). | cite `--approval "notes <id>"` |
 | `approval_outside_thread` | The approval is not in the owner's thread. | ask the owner for an approval, then pass `--approval "notes <id>"` |
-| `approval_predates` | The approval is older than the question: it does not answer it. | ask the owner for an approval, then pass `--approval "notes <id>"` |
+| `approval_predates` | The approval is older than the question, or than the 24-hour freshness window: it does not authorize this write. | ask the owner for an approval, then pass `--approval "notes <id>"` |
 | `approval_unverifiable` | The control bridge refused to read the cited approval. | run from the session that takes part in the owner's thread |
 | `approval_unverified` | The owner's approval could not be verified. | `visum approval verify`; cite a message the owner wrote |
 | `attachment_forbidden` | An attachment is refused (missing, link, secret-like, forbidden folder or extension, size). | pick another file |

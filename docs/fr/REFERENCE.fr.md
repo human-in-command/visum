@@ -272,6 +272,12 @@ verify = none           ; none (défaut) | notes | bridge
 
 En mode vérifié, seule une parole vérifiée autorise une écriture : un accord déclaré auparavant ne vaut plus, et un mandat
 accordé sur un tel accord n'ouvre plus `auto` (`mandate_approval_unverified`) tant qu'il n'est pas accordé de nouveau.
+Une parole vérifiée sert aussi **une seule fois, et fraîche**, sur toute commande qui la demande (#742) : une fois
+qu'elle a autorisé une écriture (décision de proposition, mail, surcharge de marque, mandat, réglage, `auto resume`,
+`phase set`…), la citer de nouveau est refusé (`approval_already_used`) ; une décision de proposition la veut postérieure
+à la question, toute autre écriture la veut dite dans les 24 dernières heures (`approval_predates`). Le lien est gardé
+dans la table `parole_usage` (migration 48) ; une commande qui échoue après la porte ne la consomme pas. Redemander au
+titulaire et citer son nouveau message. Avec `verify = none`, rien ne change.
 `visum approval verify FIL MSG` vérifie un message du pont quel que soit le réglage.
 
 **Modèle de menace** : avec l'accord déclaré, Visum protège contre les erreurs (texte scellé, destinataires, fil qui a

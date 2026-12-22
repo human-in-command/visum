@@ -469,7 +469,7 @@ func runGroup(argv []string, req request, prog0 string, stdout, stderr io.Writer
 		return code
 	}
 	defer func() { _ = native.db.Close() }()
-	return decl.native(native, &parsed, decl.internal, wantJSON, stdout, stderr)
+	return runNativeVerb(native, decl, &parsed, wantJSON, stdout, stderr)
 }
 
 // runBare answers a command with no verb (candidates): the leaf reading starts at the command word.
@@ -502,7 +502,7 @@ func runBare(argv []string, req request, prog0 string, stdout, stderr io.Writer,
 		return code
 	}
 	defer func() { _ = native.db.Close() }()
-	return decl.native(native, &parsed, decl.internal, wantJSON, stdout, stderr)
+	return runNativeVerb(native, decl, &parsed, wantJSON, stdout, stderr)
 }
 
 // sortedVerbs is the alphabetical verb order the reference lists in an invalid-choice refusal.
