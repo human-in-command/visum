@@ -160,3 +160,11 @@ func isTrialDatabase(ctx context.Context, path string) (bool, error) {
 	}
 	return found && value == "1", nil
 }
+
+// demoCommandDecl declares the options `runDemo` reads through parseLeaf.
+func demoCommandDecl() commandDecl {
+	return commandDecl{options: []optDecl{
+		{flag: "--dir", dest: "dir", kind: optText},
+		{flag: "--force", dest: "force", kind: optFlag},
+	}}
+}

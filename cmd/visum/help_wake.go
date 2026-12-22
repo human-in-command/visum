@@ -45,6 +45,8 @@ func renderWakeHelp(tr *core.Translator) string {
 	helpParagraph(&b, tr, "", helpRaw(tr, "help.wake.try"))
 	helpCode(&b, "  ", "visum wakeup test --dry-run", "visum wakeup test")
 	b.WriteString("\n")
+	helpParagraph(&b, tr, "", helpRaw(tr, "help.wake.test_exit"))
+	b.WriteString("\n")
 	helpParagraph(&b, tr, "", helpRaw(tr, "help.wake.agent"))
 	helpCode(&b, "  ", wakeFirstCalls...)
 	return b.String()

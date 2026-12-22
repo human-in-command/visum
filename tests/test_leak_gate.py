@@ -6,6 +6,7 @@ strings are assembled from pieces, so that this file itself passes the gate.
 import contextlib
 import importlib.util
 import io
+import json
 import os
 import subprocess
 import tempfile
@@ -305,6 +306,181 @@ class TestCoAuthoredByGuardrails(unittest.TestCase):
             good.write_text("chore: clean commit message\n", encoding="utf-8")
             res_good = subprocess.run([str(hook), str(good)], capture_output=True, text=True)
             self.assertEqual(res_good.returncode, 0)
+
+
+class TestCache(unittest.TestCase):
+    """The cache of clean files: a check reads again only what changed since a file was found clean; any doubt is a
+    full check."""
+    GATE, ALLOW = b"gate source, version one", b"# allowances\n"
+    # One value per category, and a clean text that contains it: once the value is listed, the file is refused.
+    CASES = (
+        ("address", "zq@vergetier-conseil.test", b"write to zq@vergetier-conseil.test\n"),
+        ("domain", "vergetier-conseil.test", b"see https://www.vergetier-conseil.test/\n"),
+        ("title", "comite de pilotage des tuiles", b"Re: Comite de pilotage des tuiles\n"),
+        ("identifier", "0f1e2d3c4b5a69788796", b"id 0f1e2d3c4b5a69788796\n"),
+        ("word", "brumaire", b"ssh brumaire\n"),
+        ("substring", "agent@brumaire", b"agent@brumaire.lan\n"),
+        ("phone", "33600001122", b"joindre le +33 6 00 00 11 22\n"),
+    )
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = str(Path(self.tmp.name) / "state" / "leak-gate-cache.json")
+        self.said = []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def say(self, text):
+        self.said.append(text)
+
+    def load(self, bl, gate=GATE, allow=ALLOW):
+        return lg.CleanCache.load(self.path, gate, bl.rules_fingerprint(), allow, self.say)
+
+    def run_with(self, bl, blobs, contents, memory, allow=ALLOW):
+        def fake_read(root, shas):
+            return {s: contents[s] for s in shas}
+        with mock.patch.object(lg, "read_blobs", side_effect=fake_read) as reads:
+            code = lg.run_checks("/repo", blobs, [], bl, self.say, allow_raw=allow, memory=memory)
+        return code, reads
+
+    def known(self, memory, sha="s1", path="docs/a.md"):
+        return memory.checked_at(sha, path) is not None
+
+    def test_a_second_check_reads_only_what_is_new(self):
+        bl = lg.Blacklist(words_=["brumaire"])
+        contents = {"s1": b"first clean text\n", "s2": b"second clean text\n", "s3": b"new clean text\n"}
+        code, reads = self.run_with(bl, {"s1": ["docs/a.md"], "s2": ["docs/b.md"]}, contents, self.load(bl))
+        self.assertEqual(code, 0)
+        self.assertEqual(reads.call_args, mock.call("/repo", {"s1", "s2"}))
+        code, reads = self.run_with(bl, {"s1": ["docs/a.md"], "s2": ["docs/b.md"], "s3": ["docs/c.md"]},
+                                    contents, self.load(bl))
+        self.assertEqual(code, 0)
+        self.assertEqual(reads.call_args, mock.call("/repo", {"s3"}))
+        self.assertIn("leak gate: 2 of 3 file(s) already found clean, not checked again", self.said)
+
+    def test_a_file_found_clean_is_refused_once_a_value_is_added_in_any_category(self):
+        for category, value, content in self.CASES:
+            with self.subTest(category):
+                if os.path.exists(self.path):
+                    os.remove(self.path)
+                code, _ = self.run_with(lg.Blacklist(), {"s1": ["docs/a.md"]}, {"s1": content},
+                                        self.load(lg.Blacklist()))
+                self.assertEqual(code, 0)
+                bl = lg.Blacklist.of_values([(category, value)])
+                code, reads = self.run_with(bl, {"s1": ["docs/a.md"]}, {"s1": content}, self.load(bl))
+                self.assertEqual(code, 1)
+                self.assertEqual(reads.call_args, mock.call("/repo", {"s1"}))
+
+    def test_a_push_in_between_does_not_hide_the_addition(self):
+        bl0 = lg.Blacklist()
+        self.run_with(bl0, {"s1": ["docs/old.md"]}, {"s1": b"ssh brumaire\n"}, self.load(bl0))
+        bl1 = lg.Blacklist.of_values([("word", "brumaire")])
+        code, _ = self.run_with(bl1, {"s2": ["docs/new.md"]}, {"s2": b"clean text\n"}, self.load(bl1))
+        self.assertEqual(code, 0)
+        contents = {"s1": b"ssh brumaire\n", "s2": b"clean text\n"}
+        code, reads = self.run_with(bl1, {"s1": ["docs/old.md"], "s2": ["docs/new.md"]}, contents, self.load(bl1))
+        self.assertEqual(code, 1)
+        self.assertEqual(reads.call_args, mock.call("/repo", {"s1"}))
+
+    def test_a_removed_value_is_not_read_again_and_a_returned_one_is(self):
+        with_value = lg.Blacklist.of_values([("word", "brumaire")])
+        self.run_with(with_value, {"s1": ["docs/a.md"]}, {"s1": b"clean text\n"}, self.load(with_value))
+        without = lg.Blacklist()
+        code, reads = self.run_with(without, {"s1": ["docs/a.md"]}, {"s1": b"clean text\n"}, self.load(without))
+        self.assertEqual(code, 0)
+        reads.assert_not_called()
+        code, reads = self.run_with(with_value, {"s1": ["docs/a.md"]}, {"s1": b"clean text\n"},
+                                    self.load(with_value))
+        self.assertEqual(code, 0)
+        self.assertEqual(reads.call_args, mock.call("/repo", {"s1"}))
+
+    def test_a_change_of_rules_allowances_or_gate_checks_everything(self):
+        base = lg.Blacklist(words_=["brumaire"])
+        self.run_with(base, {"s1": ["docs/a.md"]}, {"s1": b"clean text\n"}, self.load(base))
+        self.assertTrue(self.known(self.load(base)))
+        with_terms = lg.Blacklist(words_=["brumaire"], terms=lg.read_terms("x\t\\bautre\\b\n"))
+        self.assertFalse(self.known(self.load(with_terms)))                                   # an owner term
+        ticketed = lg.Blacklist(words_=["brumaire"], ticket_keys={"TUILE"})
+        self.assertFalse(self.known(self.load(ticketed)))                                     # a ticket pattern
+        self.assertFalse(self.known(self.load(base, allow=self.ALLOW + b"x")))                # an allowance
+        self.assertFalse(self.known(self.load(base, allow=None)))                             # no allow file
+        self.assertFalse(self.known(self.load(base, gate=self.GATE + b"!")))                  # the gate itself
+
+    def test_a_missing_damaged_or_partial_cache_checks_everything(self):
+        bl = lg.Blacklist(words_=["brumaire"])
+        self.run_with(bl, {"s1": ["docs/a.md"]}, {"s1": b"clean text\n"}, self.load(bl))
+        text = Path(self.path).read_text(encoding="utf-8")
+        stored = json.loads(text)
+        cases = {
+            "empty": "",
+            "partial": text[: len(text) // 2],
+            "not json": "{",
+            "not an object": "[]",
+            "other version": text.replace('"version": 2', '"version": 3'),
+            "values removed, check kept": json.dumps(dict(stored, values={})),
+            "generation lowered, check kept": json.dumps(dict(stored, gen=0)),
+            "entry added, check kept": json.dumps(dict(stored, entries={**stored["entries"], "0" * 64: 1})),
+        }
+        for name, body in cases.items():
+            with self.subTest(name):
+                Path(self.path).write_text(body, encoding="utf-8")
+                self.assertFalse(self.known(self.load(bl)))
+        os.remove(self.path)
+        self.assertFalse(self.known(self.load(bl)))
+
+    def test_a_finding_is_never_recorded_and_the_file_holds_no_path_or_value(self):
+        bl = lg.Blacklist(words_=["brumaire"])
+        contents = {"s1": b"sent to Brumaire\n", "s2": b"clean text\n"}
+        code, _ = self.run_with(bl, {"s1": ["docs/brumaire.md"], "s2": ["docs/clean.md"]}, contents, self.load(bl))
+        self.assertEqual(code, 1)
+        memory = self.load(bl)
+        self.assertFalse(self.known(memory, "s1", "docs/brumaire.md"))
+        self.assertTrue(self.known(memory, "s2", "docs/clean.md"))
+        text = Path(self.path).read_text(encoding="utf-8").lower()
+        for leaked in ("brumaire", "docs", "clean.md", "sent to"):
+            self.assertNotIn(leaked, text)
+
+    def test_the_rules_are_digested_and_the_values_are_not(self):
+        self.assertEqual(lg.Blacklist().rules_fingerprint(), lg.Blacklist(words_=["autre"]).rules_fingerprint())
+        self.assertNotEqual(lg.Blacklist().rules_fingerprint(), lg.Blacklist(ticket_keys={"TUILE"}).rules_fingerprint())
+        with_term = lg.Blacklist(terms=lg.read_terms("x\t\\bautre\\b\n"))
+        self.assertNotEqual(lg.Blacklist().rules_fingerprint(), with_term.rules_fingerprint())
+
+    def test_a_domain_added_alone_is_not_derived_from_an_address(self):
+        bl = lg.Blacklist.of_values([("domain", "vergetier-conseil.test")])
+        self.assertEqual(lg.check_line("https://www.vergetier-conseil.test/", bl), {"mail domain"})
+        self.assertEqual(lg.check_line("souspref-vergetier-conseil.test", bl), set())
+
+    def test_a_cache_inside_the_repository_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = os.path.join(tmp, "repo")
+            self.assertTrue(lg.inside(os.path.join(repo, "cache.json"), repo))
+            self.assertFalse(lg.inside(os.path.join(tmp, "cache.json"), repo))
+            self.assertFalse(lg.inside(os.path.join(repo, "..", "cache.json"), repo))
+
+    def test_ci_and_no_cache_never_use_the_cache(self):
+        seen = []
+
+        def fake_checks(*args, **kwargs):
+            seen.append(kwargs.get("memory"))
+            return 0
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = os.path.join(tmp, "repo")
+            os.makedirs(repo)
+            cache = os.path.join(tmp, "state", "cache.json")
+            fake_git = subprocess.CompletedProcess([], 0, stdout=repo + "\n", stderr="")
+            with mock.patch.object(lg.subprocess, "run", return_value=fake_git), \
+                    mock.patch.object(lg, "tree_blobs", return_value={}), \
+                    mock.patch.object(lg, "build_blacklist", return_value=liste()), \
+                    mock.patch.object(lg, "run_checks", side_effect=fake_checks), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(lg.main(["check", "--ci"]), 0)
+                self.assertEqual(lg.main(["check", "--cache", cache, "--no-cache"]), 0)
+                self.assertEqual(lg.main(["check", "--cache", cache]), 0)
+        self.assertEqual(seen[:2], [None, None])
+        self.assertIsInstance(seen[2], lg.CleanCache)
 
 
 if __name__ == "__main__":

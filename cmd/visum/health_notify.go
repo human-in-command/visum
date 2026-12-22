@@ -45,6 +45,9 @@ type healthCheck struct {
 	unreadable     string
 	markPath       string // the file of the unreadable database's mark, "" when there is no database file
 	unreadableMark string // the instant of its last alert, "" when none
+	// refused is set when the client key of the call has a reach (#721): the database is fine, the caller may not run
+	// the check, and nobody is alerted.
+	refused *core.AppError
 }
 
 // readHealthForAlert opens the database with the short busy timeout and reads the verdicts and the marks. When it
@@ -55,7 +58,11 @@ func readHealthForAlert(ctx context.Context, rt runtimeConfig, argv []string, gl
 	}
 	dbPath := resolveDBPath(rt.conf, globals)
 	markPath := unreadableMarkPath(dbPath)
-	native, err := openNativeOn(rt, argv, globals, open)
+	native, err := openNativeOn(rt, healthCommand, argv, globals, open)
+	var refused *core.AppError
+	if errors.As(err, &refused) && refused.Code == core.CodeOutsideReach {
+		return healthCheck{refused: refused}
+	}
 	if err != nil {
 		return healthCheck{unreadable: err.Error(), markPath: markPath, unreadableMark: readUnreadableMark(markPath)}
 	}
@@ -188,6 +195,9 @@ func runHealthNotify(prog0 string, argv []string, globals globalOpts, wantJSON b
 	ctx := context.Background()
 	check := readHealthForAlert(ctx, rt, argv, globals)
 	defer check.close()
+	if check.refused != nil {
+		return writeFailure(healthCommand, check.refused, now, rt.loc, rt.tr, wantJSON, stdout, stderr)
+	}
 	plan := check.plan(now)
 	var warnings []string
 	alert := core.NullValue()

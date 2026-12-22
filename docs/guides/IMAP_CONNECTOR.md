@@ -69,6 +69,7 @@ Optional keys (one `KEY=VALUE` per line, no comment on the line: everything afte
 | `SMTP_SSL` | `1` | `1` = SMTPS (465), `starttls` = STARTTLS (587), `0` = plaintext (not recommended) |
 | `SMTP_PORT` | `465` | |
 | `FROM_EMAIL` | `IMAP_USER` | |
+| `IMAP_AUTHSERV_ID` | empty | the server that stamps your provider's mail; without it DMARC reads `absent`: see [Naming the server that checks DMARC](#naming-the-server-that-checks-dmarc) |
 | `ENVOI` | `brouillon` | `brouillon` (safe default) or `direct` (only on explicit owner instruction) |
 
 Running `--settings` again changes only the keys you type; an empty value (`ENVOI=`) removes a key. Unknown keys are refused.
@@ -86,6 +87,20 @@ Running `--settings` again changes only the keys you type; an empty value (`ENVO
 | **Infomaniak** | `mail.infomaniak.com` / `1` / `993` | `mail.infomaniak.com` / `1` / `465` | `IMAP_SENT_FOLDER=Sent` |
 | **Proton Mail Bridge** | `127.0.0.1` / `starttls` / `1143` | `127.0.0.1` / `starttls` / `1025` | Local bridge password & port from Proton Bridge |
 | **Self-hosted (Dovecot/Postfix)** | `mail.yourdomain.org` / `1` / `993` | `mail.yourdomain.org` / `starttls` / `587` | Standard TLS certificate validation |
+
+### Naming the server that checks DMARC
+
+Visum reads the DMARC verdict of a received mail only in an `Authentication-Results` header written by the server of your provider, the one named by `IMAP_AUTHSERV_ID`. Without that setting, `dmarc` reads `absent` and the follow rules ignore what the sender sets (list identifier, automatic sending, importance…). To find the name:
+
+1. Have a mail sent to the account from another address, or open one received from outside your organization.
+2. Show its full headers and take the topmost `Authentication-Results:` line. The name after the colon, before the first `;`, is the server, for example `mx.example.org`. A version number after it (`mx.example.org 1`) is not part of the name.
+3. Run `visum connection --settings --connector imap` again and add `IMAP_AUTHSERV_ID=mx.example.org`.
+
+Only a header carrying exactly that name is read: one written under another name is ignored, and a wrong name reads `absent`, as no setting does. `visum health` shows `authserv_id_set` for each IMAP account: `true` once the setting is present.
+
+The setting applies to the mail collected after it is set. A mail already stored keeps the verdict it was read with: `message refetch-mail-fields` rereads only the mails stored without their typed fields or with fields from an older parser version.
+
+**Trust limit**: a sender can write an `Authentication-Results` header under your provider's name. Visum reads the topmost one under that name, so the setting is safe only if your provider stamps that header on every mail it receives.
 
 ## 3. Connection & First Pass
 
@@ -118,6 +133,8 @@ Every write builds the RFC-5322 / MIME payload, **parses it back in memory**, an
 | without `--draft`, `ENVOI=direct` | confirmed pre-flight **and** validated proposal or consent (`--approval`) | MIME verified, sent via SMTP (and appended to `IMAP_SENT_FOLDER` if configured); never replayed on uncertain error. If the server refuses some of the recipients, the send is recorded as sent, `refused_recipients` lists them and the original message goes back to `to_reply` |
 
 `ENVOI=direct` should only be enabled on explicit instruction from the account owner.
+
+**Inbox marking** (off by default, `setting set marking 1`, or `message mark`): sets `\Flagged`. The flag is read under `EXAMINE`; only when it differs is the folder opened with `SELECT`, for that one `UID STORE`.
 
 ## 5. Limitations
 

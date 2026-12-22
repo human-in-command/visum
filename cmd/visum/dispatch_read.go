@@ -6,7 +6,6 @@ package main
 
 import (
 	"io"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -512,16 +511,6 @@ func runBare(argv []string, req request, prog0 string, stdout, stderr io.Writer,
 	}
 	defer func() { _ = native.db.Close() }()
 	return runNativeVerb(native, decl, &parsed, wantJSON, stdout, stderr)
-}
-
-// sortedVerbs is the alphabetical verb order the reference lists in an invalid-choice refusal.
-func sortedVerbs(verbs map[string]verbDecl) []string {
-	order := make([]string, 0, len(verbs))
-	for verb := range verbs {
-		order = append(order, verb)
-	}
-	slices.Sort(order)
-	return order
 }
 
 // failCode writes one failure of a native read under an explicit catalogue code.

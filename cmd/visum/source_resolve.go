@@ -61,7 +61,13 @@ func resolveChannelSource(ctx context.Context, native nativeRead, system string,
 	if trial == "1" {
 		defaultSystem = demo.Name
 	}
-	return core.ChooseSource(spaces.Accounts, system, slug, provider, defaultSystem, native.rt.tr)
+	choice, err := core.ChooseSource(spaces.Accounts, system, slug, provider, defaultSystem, native.rt.tr)
+	if err == nil && !native.db.Reach().HoldsSource(choice.Account) {
+		// a key with a reach reads at the source only through an account it holds (#721)
+		return core.SourceChoice{}, core.OutsideReachError(
+			"the account this conversation is read through is not in the client key's reach")
+	}
+	return choice, err
 }
 
 // capabilityMissingError builds the refusal emitted when a connector lacks an optional capability.

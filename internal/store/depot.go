@@ -67,6 +67,9 @@ type DB struct {
 	// caller is what authenticated the call in protected mode (the tag of `core.AuditCaller`): every
 	// journal line carries it in historique.appelant; empty stays NULL.
 	caller string
+	// reach is the resolved reach of the key that authenticated the call (#721): nil reads everything; set, every
+	// taking of the connection cuts it to the reach first (reach_views.go).
+	reach *core.Reach
 }
 
 // SetCaller names what authenticated the calls this depot will journal (client key, socket peer): it
@@ -185,6 +188,9 @@ func (d *DB) tx(ctx context.Context, fn func(*sql.Conn) error) (err error) {
 			err = errors.Join(err, fmt.Errorf("release the store connection: %w", cerr))
 		}
 	}()
+	if err := d.ensureReachOnConn(ctx, c); err != nil {
+		return err
+	}
 	if _, err := c.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
 		return fmt.Errorf("begin a write transaction: %w", err)
 	}
@@ -220,6 +226,9 @@ func (d *DB) readConn(ctx context.Context, fn func(*sql.Conn) error) (err error)
 			err = errors.Join(err, fmt.Errorf("release the store connection: %w", cerr))
 		}
 	}()
+	if err := d.ensureReachOnConn(ctx, c); err != nil {
+		return err
+	}
 	return fn(c)
 }
 

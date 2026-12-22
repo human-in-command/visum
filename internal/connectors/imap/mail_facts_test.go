@@ -28,7 +28,7 @@ func TestAForgedAuthenticationResultsGivesDMARCAbsent(t *testing.T) {
 		"Precedence: bulk",
 		"Authentication-Results: mx.example.test; dmarc=pass header.from=example.test",
 	)
-	msg, err := ParseMessage("INBOX:10", raw, nil, []string{"owner@company.example"}, factsNow)
+	msg, err := ParseMessage("INBOX:10", raw, nil, []string{"owner@company.example"}, "", factsNow)
 	if err != nil {
 		t.Fatalf("ParseMessage: %v", err)
 	}
@@ -46,12 +46,64 @@ func TestAPassingDMARCWithoutAServerNamedIsStillAbsent(t *testing.T) {
 		"Authentication-Results: owner.example.test; dmarc=pass header.from=example.test",
 		"Authentication-Results: mx.example.test; dmarc=fail header.from=example.test",
 	)
-	msg, err := ParseMessage("INBOX:11", raw, nil, []string{"owner@company.example"}, factsNow)
+	msg, err := ParseMessage("INBOX:11", raw, nil, []string{"owner@company.example"}, "", factsNow)
 	if err != nil {
 		t.Fatalf("ParseMessage: %v", err)
 	}
 	if msg.MailFacts.DMARC != core.MailAbsent {
 		t.Errorf("dmarc read from a header: %q", msg.MailFacts.DMARC)
+	}
+}
+
+// testAuthServID is the authserv-id a test account names, as the owner's provider stamps it.
+const testAuthServID = "mx.example.test"
+
+func TestTheNamedServersVerdictIsReadAndTrustsTheSenderFields(t *testing.T) {
+	raw := rfc822(
+		"From: Alex Sample <alex@example.test>",
+		"Precedence: bulk",
+		"Authentication-Results: mx.example.test; dmarc=pass header.from=example.test",
+	)
+	msg, err := ParseMessage("INBOX:20", raw, nil, []string{"owner@company.example"}, testAuthServID, factsNow)
+	if err != nil {
+		t.Fatalf("ParseMessage: %v", err)
+	}
+	if msg.MailFacts.DMARC != core.MailDMARCPass {
+		t.Errorf("dmarc of the named server: %q, want pass", msg.MailFacts.DMARC)
+	}
+	if trusted := msg.MailFacts.Trusted(); trusted.Precedence != core.MailPrecedenceBulk {
+		t.Errorf("a passing sender field is not trusted: %q", trusted.Precedence)
+	}
+}
+
+func TestAVerdictUnderAnotherNameIsIgnoredWhenOneIsNamed(t *testing.T) {
+	raw := rfc822(
+		"From: Alex Sample <alex@example.test>",
+		"Authentication-Results: owner.example.test; dmarc=pass header.from=example.test",
+	)
+	msg, err := ParseMessage("INBOX:21", raw, nil, []string{"owner@company.example"}, testAuthServID, factsNow)
+	if err != nil {
+		t.Fatalf("ParseMessage: %v", err)
+	}
+	if msg.MailFacts.DMARC != core.MailAbsent {
+		t.Errorf("dmarc read from another server: %q", msg.MailFacts.DMARC)
+	}
+}
+
+func TestTheTopmostHeaderOfTheNamedServerDecides(t *testing.T) {
+	// The sender may write a pass under the named server, below the header the provider stamps on top.
+	raw := rfc822(
+		"From: Alex Sample <alex@example.test>",
+		"Authentication-Results: owner.example.test; dmarc=pass header.from=example.test",
+		"Authentication-Results: mx.example.test; dmarc=fail header.from=example.test",
+		"Authentication-Results: mx.example.test; dmarc=pass header.from=example.test",
+	)
+	msg, err := ParseMessage("INBOX:22", raw, nil, []string{"owner@company.example"}, testAuthServID, factsNow)
+	if err != nil {
+		t.Fatalf("ParseMessage: %v", err)
+	}
+	if msg.MailFacts.DMARC != core.MailDMARCFail {
+		t.Errorf("dmarc: %q, want the topmost named header (fail)", msg.MailFacts.DMARC)
 	}
 }
 
@@ -66,7 +118,7 @@ func TestFlaggedComesFromTheFetchedFlags(t *testing.T) {
 		{[]string{`\Seen`}, false},
 		{nil, false},
 	} {
-		msg, err := ParseMessage("INBOX:12", raw, c.flags, []string{"owner@company.example"}, factsNow)
+		msg, err := ParseMessage("INBOX:12", raw, c.flags, []string{"owner@company.example"}, "", factsNow)
 		if err != nil {
 			t.Fatalf("ParseMessage: %v", err)
 		}
@@ -99,7 +151,7 @@ func TestBccIsKeptOnlyOnTheOwnersSentCopy(t *testing.T) {
 		"To: Alex Sample <alex@example.test>",
 		"Bcc: Robin Trial <robin@example.test>",
 	)
-	msg, err := ParseMessage("Sent:1", sent, nil, []string{"owner@company.example"}, factsNow)
+	msg, err := ParseMessage("Sent:1", sent, nil, []string{"owner@company.example"}, "", factsNow)
 	if err != nil || !hasBcc(msg) {
 		t.Errorf("the sent copy's Bcc is missing: %v %+v", err, msg.MailFacts)
 	}
@@ -108,7 +160,7 @@ func TestBccIsKeptOnlyOnTheOwnersSentCopy(t *testing.T) {
 		"To: Owner <owner@company.example>",
 		"Bcc: Robin Trial <robin@example.test>",
 	)
-	msg, err = ParseMessage("INBOX:2", received, nil, []string{"owner@company.example"}, factsNow)
+	msg, err = ParseMessage("INBOX:2", received, nil, []string{"owner@company.example"}, "", factsNow)
 	if err != nil || hasBcc(msg) {
 		t.Errorf("a received mail's Bcc is read: %v %+v", err, msg.MailFacts)
 	}
@@ -119,7 +171,7 @@ func TestABounceIsADeliveryReport(t *testing.T) {
 		"From: Mailer Daemon <postmaster@example.test>",
 		"Content-Type: multipart/report; report-type=delivery-status; boundary=\"b1\"",
 	)
-	msg, err := ParseMessage("INBOX:3", raw, nil, []string{"owner@company.example"}, factsNow)
+	msg, err := ParseMessage("INBOX:3", raw, nil, []string{"owner@company.example"}, "", factsNow)
 	if err != nil {
 		t.Fatalf("ParseMessage: %v", err)
 	}

@@ -1,6 +1,7 @@
 // The trust posture block of `welcome` and `state` (#743): the facts of what the setup guarantees — the approval mode
 // as configured, the access mode, whether the call came through the socket, whether the caller can read the database
-// file, the automatic-send caps and the attachment block, and each automatic mandate with the flags that apply to it.
+// file, the automatic-send caps and the attachment block, each automatic mandate with the flags that apply to it, and the
+// reach of the client key the call presented (#721).
 // The mandates are read here, from the database, read-only; the decision and the warning are pure (core). Both commands
 // lay the same block on their data, so this file is the one place that renders it.
 package main
@@ -31,6 +32,11 @@ func withTrustPosture(data core.Value, native nativeRead, safety autoSendSafetyS
 		*warnings = append(*warnings, err.Error())
 		return data
 	}
+	reach, err := trustKeyReach(context.Background(), native)
+	if err != nil {
+		*warnings = append(*warnings, err.Error())
+		return data
+	}
 	served, _ := servedIdentity(os.Getenv)
 	posture := core.TrustPostureOf(core.TrustInput{
 		ApprovalVerify:       verifyOrEmpty(verify, verifyErr),
@@ -39,6 +45,7 @@ func withTrustPosture(data core.Value, native nativeRead, safety autoSendSafetyS
 		DatabaseReadable:     databaseReadableBy(native, served),
 		AutoBlockAttachments: safety.blockAttachments,
 		AutoMandates:         mandates,
+		KeyReach:             reach,
 	})
 	if data.Kind == core.ValueObject {
 		data.Object.Set(trustPostureKey, trustPostureValue(posture, safety, native.rt.loc))
@@ -85,6 +92,27 @@ func trustAutoMandates(ctx context.Context, native nativeRead) ([]core.TrustMand
 	return out, nil
 }
 
+// trustKeyReach is the reach of the client key the call presented, nil when it presented none (open mode).
+func trustKeyReach(ctx context.Context, native nativeRead) (*core.TrustKeyReach, error) {
+	if native.clientKey == nil {
+		return nil, nil
+	}
+	reaches, err := native.db.ClientKeyReaches(ctx)
+	if err != nil {
+		return nil, err
+	}
+	reach := &core.TrustKeyReach{}
+	for _, row := range reaches[native.clientKey.ID] {
+		if row.SpaceID != nil {
+			reach.Spaces = append(reach.Spaces, row.SpaceSlug)
+		}
+		if row.AccountID != nil {
+			reach.Accounts = append(reach.Accounts, row.AccountSlug)
+		}
+	}
+	return reach, nil
+}
+
 // databaseReadableBy answers whether the caller can read the database file. A call served through the socket runs as
 // the Visum user, not as the caller, so nothing is said (nil); a direct call is the caller itself, and the file is
 // opened read-only to check it. An in-memory database has no file to read (nil).
@@ -111,9 +139,9 @@ func trustPostureValue(posture core.TrustPosture, safety autoSendSafetyState, lo
 	if safety.caps.Active() {
 		caps = core.AutoSendCapsValue(safety.caps, safety.capStatus, loc)
 	}
-	mandates := make([]core.Value, len(posture.AutoMandates))
-	for i, mandate := range posture.AutoMandates {
-		mandates[i] = objectOf(fld("id", core.IntValue(mandate.ID)), fld("flags", stringListValue(mandate.Flags)))
+	reach := core.NullValue()
+	if r := posture.KeyReach; r != nil {
+		reach = reachValue(r.Spaces, r.Accounts)
 	}
 	return objectOf(
 		fld("approval_verify", nullableTextValue(nonEmptyPtr(posture.ApprovalVerify))),
@@ -122,6 +150,19 @@ func trustPostureValue(posture core.TrustPosture, safety autoSendSafetyState, lo
 		fld("database_readable_by_caller", readable),
 		fld("auto_send_caps", caps),
 		fld("auto_block_attachments", core.BoolValue(posture.AutoBlockAttachments)),
-		fld("auto_mandates", core.ListValue(mandates)),
+		fld("auto_mandates", trustMandatesValue(posture)),
+		fld("client_key_reach", reach),
 	)
+}
+
+// trustMandatesValue lists the automatic mandates with their flags, null when they are withheld from the caller.
+func trustMandatesValue(posture core.TrustPosture) core.Value {
+	if posture.MandatesWithheld {
+		return core.NullValue()
+	}
+	mandates := make([]core.Value, len(posture.AutoMandates))
+	for i, mandate := range posture.AutoMandates {
+		mandates[i] = objectOf(fld("id", core.IntValue(mandate.ID)), fld("flags", stringListValue(mandate.Flags)))
+	}
+	return core.ListValue(mandates)
 }

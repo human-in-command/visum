@@ -52,6 +52,59 @@
 - **Un groupe jamais lu** : quand une discussion de groupe reste non lue trois points de reprise de suite, propose `watch` ; un groupe en `watch` toujours non lu ensuite, propose `mute`. Donne le compte et la règle que tu écrirais.
 - **Qu'est-ce qu'un service, c'est le titulaire qui le dit** : Visum ne trie jamais les expéditeurs tout seul. Tout nouveau numéro ou adresse devient une fiche contact, créée `humain`. Tu peux proposer les fiches qui ressemblent à des services (`person inventory --nature humain` liste les candidats à revoir) ; la décision est à lui seul, déclarée sur la fiche par `person nature REF --nature humain|machine|liste --approval « ses mots »` — la parole est exigée, et les collectes suivantes gardent la décision.
 
+## Écrire une règle de suivi
+
+Une règle dit ce que le titulaire veut voir. Propose-la dans ses mots, vérifie-la, puis pose-la avec sa parole. Visum ne lit jamais les mots d'un message pour décider : une règle ne teste que des **faits** (qui écrit, où, quel type de canal, les champs typés d'un courriel), jamais un mot du sujet ou du corps.
+
+**Grammaire.** Une règle est un objet JSON : `when` (les faits que le message doit tous satisfaire), `unless` facultatif (jusqu'à 3 clauses ; une clause exclut le message quand tous ses faits sont vrais), `level` (`urgent`, `follow`, `checkpoint`, `watch` ou `mute`) et `priority` (un entier, facultatif).
+
+```json
+{"when":{"domain":"shop.example"},"unless":[{"mentions_owner":true}],"level":"mute","priority":3}
+```
+
+- `when` compte de 1 à 5 faits. Dans un fait, une liste de valeurs est un **ou** ; entre faits, c'est un **et**.
+- Visum résout les noms (personne, groupe, conversation, sujet, compte, espace) : écris le nom, ou l'identifiant quand tu l'as.
+- Chaque valeur doit être acceptée par son fait (jusqu'à 10 valeurs par fait). Un fait inconnu, une valeur hors liste ou une clé en double est refusé avant toute écriture.
+
+**Les faits.** Types et valeurs telles que la CLI les accepte, noms anglais compris :
+
+| Fait | Type | Valeurs |
+|---|---|---|
+| `person`, `group`, `conversation`, `topic`, `account`, `space` | une ligne | un nom ou un identifiant |
+| `domain` | texte | le domaine de l'adresse de l'expéditeur |
+| `team` | texte | l'équipe d'un canal d'équipe |
+| `event_change` | énumération | `cancelled`, `modified` |
+| `channel_type` | énumération | `conversation_mail`, `one_on_one_chat`, `group_chat`, `team_channel`, `agenda` |
+| `channel_kind` | énumération | `instant_messaging`, `mailbox`, `social_network`, `calendar` |
+| `source_class` | énumération | `primary`, `other` : le classement de la source pour un courriel (un onglet Gmail autre que Principal, ou `other` chez Microsoft 365). Absent sur les chats et IMAP |
+| `nature` | énumération | `human`, `machine`, `list` (déclarée sur la fiche de l'expéditeur) |
+| `owner_role` | énumération | `to`, `cc` (la place du titulaire sur un courriel) |
+| `mail_kind` | énumération | `ordinary`, `invitation`, `delivery_report`, `read_report`, `auto_reply` |
+| `auto_submitted` | énumération | `no`, `auto_generated`, `auto_replied`, `other` |
+| `precedence` | énumération | `bulk`, `list`, `junk`, `other` |
+| `list_id` | texte | l'identifiant d'une liste de diffusion (`List-Id`) |
+| `unsubscribe` | énumération | `none`, `link`, `one_click` |
+| `importance` | énumération | `low`, `normal`, `high`, `other` |
+| `dmarc` | énumération | `pass`, `fail`, `none` |
+| `notification_reason` | énumération | `assigned`, `author`, `ci_activity`, `comment`, `manual`, `mentioned`, `push`, `review_requested`, `security_alert`, `state_change`, `subscribed`, `team_mention`, `own_activity`, `alert_triggered`, `alert_acknowledged`, `alert_resolved`, `alert_ignored`, `incident_triggered`, `incident_acknowledged`, `incident_resolved`, `incident_ignored`, `other` |
+| `known`, `owner_participates`, `replies_to_owner`, `has_attachments`, `mentions_owner`, `read_receipt_requested`, `flagged` | oui ou non | `true` ou `false` |
+
+Les champs de courriel (`mail_kind`, `auto_submitted`, `precedence`, `list_id`, `unsubscribe`, `importance`, `read_receipt_requested`, `dmarc`, `notification_reason`, `flagged`) ne valent que pour les courriels. Les champs que pose l'expéditeur (tous sauf `dmarc` et `flagged`) ne sont lus que si le `dmarc` du courriel vaut `pass` ; `mail_kind: invitation` est lu dans tous les cas. Quel connecteur lit un verdict DMARC relève du connecteur : voir le [guide IMAP](CONNECTEUR_IMAP.md) pour IMAP, et la [référence](REFERENCE.fr.md) (champs typés) pour les autres. Un fait que personne ne connaît ne satisfait aucune clause : un `dmarc` absent n'est jamais `pass`, et un `mentions_owner` que la source ne dit pas n'est jamais `true`.
+
+**`unless` ne réveille jamais seul.** Un message exclu par une clause `unless` ne tombe pas sous cette règle : il passe à la règle suivante, ou au défaut du code. Une clause qu'aucun message ne peut satisfaire est refusée (`unless_never`) : par exemple `mentions_owner` sur un `when` que seuls des courriels peuvent remplir, puisqu'un courriel ne le dit jamais.
+
+**Priorité.** Dans cet ordre : une `priority` plus haute d'abord (une règle sans priorité passe après celles qui en ont une ; `none` l'efface) ; puis `urgent` ; puis l'ancre la plus précise (une personne, un groupe, une conversation, un domaine, une équipe, un sujet, un compte, un espace, un type de canal, un genre de canal, les qualificatifs en dernier) ; puis la règle qui a le plus de faits ; puis le niveau le plus attentif. Ainsi une règle `mute` avec priorité bat une règle `urgent` sans priorité. `follow list` donne l'ordre effectif.
+
+**Essayer avant de poser.** `visum follow test --rule '<json>' --since 30d` essaie la règle sur les messages écrits par d'autres pendant la période, sans la poser et sans parole : combien de messages elle décide, de qui, et quels niveaux changeraient (`changes`, jusqu'à 20 identifiants de messages). Montre le résultat au titulaire, puis pose : `visum follow set --rule '<json>' --priority N --approval "ses mots"`. `visum to-handle --why ID` donne alors le niveau, la règle qui l'a posé, son `text`, sa `priority`, et les règles qu'elle a dépassées ou exclues.
+
+**Préréglages prêts à proposer.** Ce sont des exemples à proposer, jamais à poser de toi-même. Chacun est une règle que le titulaire peut accepter, modifier ou refuser. Les textes sont testés contre la validation du cœur, et les mêmes textes figurent dans le guide anglais.
+
+- **Notifications de code** (courriels des forges et de l'intégration continue ; une mention ou une demande de relecture n'est pas dans cette liste : écris une règle à part si tu veux la traiter) : `{"when":{"notification_reason":["ci_activity","push","state_change","own_activity","subscribed"]},"level":"watch"}`
+- **Promotions** (courriel en masse d'un expéditeur inconnu, avec lien de désabonnement) : `{"when":{"unsubscribe":["link","one_click"],"known":false},"level":"mute"}`
+- **Réseaux sociaux** (un réseau social, sauf s'il mentionne le titulaire ou lui répond) : `{"when":{"channel_kind":"social_network"},"unless":[{"mentions_owner":true},{"replies_to_owner":true}],"level":"watch"}`
+
+Les notifications de code et les promotions lisent des champs de courriel posés par l'expéditeur : elles ne décident que sur un courriel dont le `dmarc` vaut `pass`. Sur Gmail, elles fonctionnent ; sur Microsoft 365, elles ne décident rien pour l'instant ; sur IMAP, seulement quand `IMAP_AUTHSERV_ID` est posé (voir le [guide IMAP](CONNECTEUR_IMAP.md)). Le préréglage réseaux sociaux ne dépend d'aucun champ de courriel. Propose un préréglage avec `visum follow test` d'abord, puis la réponse du titulaire, puis `visum follow set --rule`.
+
 ## Points de reprise par portée
 
 - **Chaque espace ou compte peut avoir son propre rythme** (par exemple des points professionnels en semaine, un point personnel à 19:00 chaque jour). `visum checkpoint list` montre l'horaire effectif de chaque portée et ses prochains points ; lis-le avant de dire au titulaire quand une chose reviendra.
@@ -171,6 +224,7 @@
 
 - Jamais d'appel direct à Graph ni au connecteur, même en lecture « pour voir ».
 - Un résultat incertain ne se rejoue jamais : vérifier dans Teams ou Outlook, puis `visum delivery resolve`.
+- **La marque dans la boîte** est coupée par défaut : ne l'active que quand le titulaire le demande (`visum setting set marking 1 --approval "…"`), et dis-lui ce qu'elle fait : les nouveaux mails laissés à un humain reçoivent un drapeau ou une étoile dans sa boîte. `visum message mark ID --approval "…"` marque un mail ; `--remove` retire une marque posée par Visum, jamais la sienne. Avec un compte Gmail, l'activer demande une reconnexion (`visum connection --connector gmail`) : explique-la-lui.
 
 ## Mails vers un tiers
 

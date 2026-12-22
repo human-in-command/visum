@@ -12,24 +12,30 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// helpTopics are the pages of `visum help`, each with the locale key of its one-line summary and its renderer.
-var helpTopics = map[string]struct {
+// helpTopic is one page: the locale key of its one-line summary and its renderer.
+type helpTopic struct {
 	summaryKey string
 	render     func(tr *core.Translator) string
-}{
-	"bridge": {summaryKey: "help.topic.bridge", render: renderBridgeHelp},
-	"errors": {summaryKey: "help.topic.errors", render: renderErrorsHelp},
-	"json":   {summaryKey: "help.topic.json", render: renderJSONHelp},
-	"mcp":    {summaryKey: "help.topic.mcp", render: renderMCPHelp},
-	"role":   {summaryKey: "help.topic.role", render: renderRoleHelp},
-	"wake":   {summaryKey: "help.topic.wake", render: renderWakeHelp},
-	"write":  {summaryKey: "help.topic.write", render: renderWriteHelp},
+}
+
+// helpTopics are the pages of `visum help`, each with the locale key of its one-line summary and its renderer. A
+// function, not a variable: the `mcp` page reads the command table, which holds the handler of `help`.
+func helpTopics() map[string]helpTopic {
+	return map[string]helpTopic{
+		"bridge": {summaryKey: "help.topic.bridge", render: renderBridgeHelp},
+		"errors": {summaryKey: "help.topic.errors", render: renderErrorsHelp},
+		"json":   {summaryKey: "help.topic.json", render: renderJSONHelp},
+		"mcp":    {summaryKey: "help.topic.mcp", render: renderMCPHelp},
+		"role":   {summaryKey: "help.topic.role", render: renderRoleHelp},
+		"wake":   {summaryKey: "help.topic.wake", render: renderWakeHelp},
+		"write":  {summaryKey: "help.topic.write", render: renderWriteHelp},
+	}
 }
 
 // helpTopicNames lists the topics, sorted.
 func helpTopicNames() []string {
-	names := make([]string, 0, len(helpTopics))
-	for name := range helpTopics {
+	names := make([]string, 0, len(helpTopics()))
+	for name := range helpTopics() {
 		names = append(names, name)
 	}
 	sort.Strings(names)
@@ -62,7 +68,7 @@ func runHelp(argv []string, req request, prog0 string, stdout, stderr io.Writer)
 	if len(parsed.positionals) == 0 {
 		return outcome(exitOK, writeText(stdout, renderHelpTopics(tr)))
 	}
-	topic, known := helpTopics[parsed.positionals[0]]
+	topic, known := helpTopics()[parsed.positionals[0]]
 	if !known {
 		return writeUsage(argv, stringPointer("help"), "argument topic: invalid choice: '"+parsed.positionals[0]+
 			"' (choose from "+strings.Join(helpTopicNames(), ", ")+")", stdout, stderr)
@@ -77,7 +83,7 @@ func renderHelpTopics(tr *core.Translator) string {
 	names := helpTopicNames()
 	width := columnWidth(names)
 	for _, name := range names {
-		printArgLine(&b, name, helpRaw(tr, helpTopics[name].summaryKey), width)
+		printArgLine(&b, name, helpRaw(tr, helpTopics()[name].summaryKey), width)
 	}
 	fmt.Fprintf(&b, "\n%s\n", helpFill(tr, helpRaw(tr, "help.topics.usage")))
 	return b.String()
@@ -128,4 +134,9 @@ func helpCode(b *strings.Builder, indent string, lines ...string) {
 		}
 		fmt.Fprintf(b, "%s%s\n", indent, line)
 	}
+}
+
+// helpCommandDecl declares the positional `runHelp` reads through parseLeaf.
+func helpCommandDecl() commandDecl {
+	return commandDecl{positionals: []posDecl{{name: "topic"}}}
 }

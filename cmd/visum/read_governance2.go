@@ -15,21 +15,12 @@ import (
 
 // --- auto and phase ---
 
-// runAuto answers the `auto` group.
-func runAuto(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, autoGroupDecl())
-}
-
-func autoGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"resume": autoResumeDecl(),
-		"state": {
-			internal: "auto etat", //nolint:misspell // internal command name, translated at the boundary
-			native:   autoStateVerb,
-		},
-		"suspend": autoSuspendDecl(),
+// autoStateLeaf is `auto state`.
+func autoStateLeaf() verbDecl {
+	return verbDecl{
+		internal: "auto etat", //nolint:misspell // internal command name, translated at the boundary
+		native:   autoStateVerb,
 	}
-	return groupDecl{object: "auto", verbs: verbs, order: sortedVerbs(verbs)}
 }
 
 // autoStateVerb answers `auto state` natively.
@@ -48,20 +39,12 @@ func autoStateVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// runPhase answers the `phase` group.
-func runPhase(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, phaseGroupDecl())
-}
-
-func phaseGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"set": phaseSetDecl(),
-		"show": {
-			internal: "phase voir", //nolint:misspell // internal command name, translated at the boundary
-			native:   phaseShowVerb,
-		},
+// phaseShowLeaf is `phase show`.
+func phaseShowLeaf() verbDecl {
+	return verbDecl{
+		internal: "phase voir", //nolint:misspell // internal command name, translated at the boundary
+		native:   phaseShowVerb,
 	}
-	return groupDecl{object: "phase", verbs: verbs, order: sortedVerbs(verbs)}
 }
 
 // phaseShowVerb answers `phase show` natively.
@@ -90,31 +73,25 @@ func phaseShowVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 
 // --- preflight ---
 
-// runPreflight answers the `preflight` group.
-func runPreflight(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, preflightGroupDecl())
+// preflightListLeaf is `preflight list`.
+func preflightListLeaf() verbDecl {
+	return verbDecl{
+		internal: "preflight lister", //nolint:misspell // internal command name, shared with Python
+		decl: commandDecl{options: []optDecl{
+			{flag: "--state", dest: "etat", kind: optChoice, choices: core.PreflightStates}, //nolint:misspell // internal dest name
+			{flag: "--limit", dest: "limite", kind: optInt},                                 //nolint:misspell // internal dest name
+		}},
+		native: preflightListVerb,
+	}
 }
 
-func preflightGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"cancel":  preflightCancelDecl(),
-		"confirm": preflightConfirmDecl(),
-		"list": {
-			internal: "preflight lister", //nolint:misspell // internal command name, shared with Python
-			decl: commandDecl{options: []optDecl{
-				{flag: "--state", dest: "etat", kind: optChoice, choices: core.PreflightStates}, //nolint:misspell // internal dest name
-				{flag: "--limit", dest: "limite", kind: optInt},                                 //nolint:misspell // internal dest name
-			}},
-			native: preflightListVerb,
-		},
-		"open": preflightOpenDecl(),
-		"show": {
-			internal: "preflight voir", //nolint:misspell // internal command name, shared with Python
-			decl:     commandDecl{positionals: []posDecl{{name: "reference", required: true}}},
-			native:   preflightShowVerb,
-		},
+// preflightShowLeaf is `preflight show`.
+func preflightShowLeaf() verbDecl {
+	return verbDecl{
+		internal: "preflight voir", //nolint:misspell // internal command name, shared with Python
+		decl:     commandDecl{positionals: []posDecl{{name: "reference", required: true}}},
+		native:   preflightShowVerb,
 	}
-	return groupDecl{object: "preflight", verbs: verbs, order: sortedVerbs(verbs)}
 }
 
 // preflightNotFoundReason is the refusal of an unreadable or absent pre-flight reference.

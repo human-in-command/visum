@@ -24,9 +24,14 @@ This page says plainly what it does not do, or not yet. Planned work: [ROADMAP.m
 - **Caps and the attachment block are off by default**: set `auto_cap_hourly`, `auto_cap_daily` (`0` means no cap) and `auto_block_attachments` with `visum setting set` ([#339](https://github.com/human-in-command/visum/issues/339)). Without them, only the forbidden-file checks of every send apply (`attachment_forbidden`).
 - **No veto delay**: an automatic reply leaves as soon as it is allowed; there is no window to cancel it (not planned, [#340](https://github.com/human-in-command/visum/issues/340)). `visum auto suspend` stops all automatic sending at once.
 
+## Follow-up rules
+
+- **Rules never read words**: a rule tests facts (who wrote, the channel, the typed mail fields), never the text of a subject or a body ([Follow-up rules](REFERENCE.md); how to write one: [ASSISTANT.md](../guides/ASSISTANT.md#writing-a-follow-up-rule)).
+- **Some facts depend on the connector**: a fact a connector does not fill satisfies no clause, so a rule on it decides nothing for that source. The mail fields are true of mails only ([Typed mail fields](REFERENCE.md#typed-mail-fields)).
+
 ## Connectors
 
-- **Microsoft 365 and IMAP read no DMARC verdict**, so the mail fields the sender sets (list identifier, automatic sending, importance…) are ignored there, in `message show` and in follow rules ([Typed mail fields](REFERENCE.md#typed-mail-fields)). For Microsoft 365, this holds until it is verified on a test tenant.
+- **Microsoft 365 reads no DMARC verdict, and IMAP reads one only once `IMAP_AUTHSERV_ID` names its provider's server**: without it, the mail fields the sender sets (list identifier, automatic sending, importance…) are ignored there too, in `message show` and in follow rules ([Typed mail fields](REFERENCE.md#typed-mail-fields); [IMAP setting](../guides/IMAP_CONNECTOR.md#naming-the-server-that-checks-dmarc)). For Microsoft 365, this holds until it is verified on a test tenant.
 - **IMAP / SMTP is not tested on a real mailbox yet**: only against simulated servers. It starts in draft mode ([docs/guides/IMAP_CONNECTOR.md](../guides/IMAP_CONNECTOR.md)).
 - **SMS (`sms_gateway`)**: classic SMS only (turn RCS chats off on the phone), and SMS typed by hand on the phone are not collected ([docs/guides/SMS_CONNECTOR.md](../guides/SMS_CONNECTOR.md)).
 - **WhatsApp (`whatsapp`)**: GOWA is an unofficial client, outside Meta's terms, so a paired number may be restricted. History reaches only what GOWA has stored ([docs/guides/WHATSAPP_CONNECTOR.md](../guides/WHATSAPP_CONNECTOR.md)).

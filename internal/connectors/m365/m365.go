@@ -73,7 +73,7 @@ func Open(environment connectors.Environment) (core.ConnectorRead, error) {
 func (*Connector) Capabilities() core.ConnectorCapabilities {
 	return core.ConnectorCapabilities{Source: Name, Label: Label, CanRead: true, CanWrite: true, CanSend: true,
 		SupportsPreflight: true, SupportsAttachments: true, Chats: true, MentionsOwner: true, BlindCopy: true,
-		InlineMailImages: true, ChatImages: true, CommentNeedsSend: true}
+		InlineMailImages: true, ChatImages: true, CommentNeedsSend: true, Marks: []core.MarkKind{core.MarkFlag}}
 }
 
 // Rights tells the state of the connection from the stored token.

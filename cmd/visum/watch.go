@@ -51,11 +51,6 @@ func floatArg(text string) (string, error) {
 	return text, nil
 }
 
-// runWatch answers `watch` natively.
-func runWatch(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runBare(argv, req, prog0, stdout, stderr, watchDecl())
-}
-
 // watchSeconds is a duration option in seconds, `fallback` when it did not stand; never negative.
 func watchSeconds(v *leafValues, dest string, fallback float64) float64 {
 	text := strings.TrimSpace(v.text(dest))

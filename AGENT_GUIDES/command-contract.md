@@ -23,3 +23,16 @@ When code closes a message (`message_status` by `code`), its reason is a stable 
 ## French Documentation
 
 Translated user docs live under `docs/fr/`. `README.md` and `docs/fr/README.fr.md` must keep the same section outline.
+
+## Adding a Command: One Descriptor Entry
+
+`cmd/visum/command_catalog.go` holds one `commandDescriptor` per command leaf. A new command is **one entry** there plus its handler; never edit a command map, a verb list or an MCP list by hand.
+
+- `path`: the public words (`proposal decide`).
+- `verb`: a `func() verbDecl` beside the handler, with the internal name, options, positionals and the handler run over an open database. A leaf that reads its own command line gives `run`, `name` and `args` instead.
+- `effect`: the strongest thing the leaf can do (`effectRead`, `effectLocal`, `effectExternal`, `effectGovernance`).
+- `mcp`: the tool name when the leaf is exposed over MCP; also add it to `mcpToolOrder`.
+- `reach`: set only when every read of the leaf is cut to a client key's reach and every write stays inside it (deny by default).
+- `role`: unused until client-key roles exist.
+
+The top-level command words, each group's verbs, the MCP tool specs and the reach gate derive from the table. The help text is still written by hand in `cmd/visum/help_texts.json`, under the same path: `command_catalog_test.go` fails when the table and the catalogue disagree, and the golden files of `cmd/visum/testdata/` pin every help page (`VISUM_UPDATE_GOLDEN=1 go test ./cmd/visum -run Golden` records an intended change).

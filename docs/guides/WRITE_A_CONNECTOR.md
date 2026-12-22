@@ -91,6 +91,7 @@ A connector that sends implements `ConnectorWrite` (`SendChat`, `SendOwnerMail`)
 3. **Never replay a write.** When the request may have left the machine and the answer is unknown (timeout, cut connection, `5xx`), return a `ConnectorError` of code `core.CodeWriteUncertain` (the helpers of `internal/connectors/failure.go` classify a failure for you). Visum then locks the send reservation. Never use it when the failure is certain before the send (a `4xx`).
 4. Close direct sending until the owner opts in, and return `DraftOnly` accordingly (`ConnectorSendMode`).
 5. Every send also goes through the write journal (`ecritures.log`) written by the core, not by the adapter. The journal names the connector of the send: Microsoft 365 keeps its kinds exactly (`teams-chat`, `teams-groupe`, `teams-canal-auto`, `teams-reaction`, `mail`, and the `-incertain` suffix); any other connector writes `<connector>-chat`, `<connector>-groupe`, `<connector>-reaction` (same `-incertain` suffix), `<connector>` being the stored connector name of the channel's account (`whatsapp`, `gmessages`, `sms_gateway`, …). Mail stays `mail` for every connector.
+6. A connector that can flag or star a mail implements `ConnectorMarks` (`SetMark`) and declares the same `Marks` in its descriptor and its `Capabilities`. `SetMark` calls `Permit` with action `core.PreflightActionMark` and the mail reference first, reads the current mark, writes only when it differs, and answers `Already` otherwise.
 
 ## 6. The registration checklist
 

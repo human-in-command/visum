@@ -108,7 +108,7 @@ func (a *Adapter) forwardMail(ctx context.Context, mail core.MailWrite) (core.Ma
 	if fetchErr != nil {
 		return core.MailReceipt{}, fetchErr
 	}
-	orig, err := ParseMessage(folder+":"+uid, rawOrig, flagsOrig, []string{a.cfg.fromEmail}, a.clock.Now())
+	orig, err := ParseMessage(folder+":"+uid, rawOrig, flagsOrig, []string{a.cfg.fromEmail}, a.cfg.authServID, a.clock.Now())
 	if err != nil {
 		return core.MailReceipt{}, &core.ConnectorError{Code: core.CodeExternal, Reason: "unreadable RFC-5322 message"}
 	}

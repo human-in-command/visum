@@ -1910,6 +1910,7 @@
   "suggere": "suggested",
   "sujet": "topic",
   "sujet_a_cadrer": "topic_to_scope",
+  "sujet_manquant": "topic_missing",
   "sujet_introuvable": "topic_not_found",
   "sujet_sans_depot": "topic_without_repo",
   "suppose": "assumed",

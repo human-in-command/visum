@@ -85,7 +85,7 @@ func (a *Adapter) ReadMail(ctx context.Context, messageRef string) (core.SourceM
 	if err != nil {
 		return core.SourceMessage{}, err
 	}
-	msg, err := ParseMessage(folder+":"+uid, raw, flags, []string{a.cfg.fromEmail}, a.clock.Now())
+	msg, err := ParseMessage(folder+":"+uid, raw, flags, []string{a.cfg.fromEmail}, a.cfg.authServID, a.clock.Now())
 	if err != nil {
 		return core.SourceMessage{}, &core.ConnectorError{Code: core.CodeExternal, Reason: "unreadable RFC-5322 message"}
 	}
@@ -132,7 +132,7 @@ func (a *Adapter) ReadConversation(ctx context.Context, query core.ChatQuery) ([
 			}
 			return nil, fetchErr
 		}
-		msg, parseErr := ParseMessage(prefix+":"+uidStr, raw, flags, []string{a.cfg.fromEmail}, a.clock.Now())
+		msg, parseErr := ParseMessage(prefix+":"+uidStr, raw, flags, []string{a.cfg.fromEmail}, a.cfg.authServID, a.clock.Now())
 		if parseErr != nil {
 			continue
 		}
@@ -200,7 +200,7 @@ func (a *Adapter) SearchMail(ctx context.Context, query string, limit int) ([]co
 			}
 			return nil, fetchErr
 		}
-		msg, parseErr := ParseMessage(prefix+":"+uidStr, raw, flags, []string{a.cfg.fromEmail}, a.clock.Now())
+		msg, parseErr := ParseMessage(prefix+":"+uidStr, raw, flags, []string{a.cfg.fromEmail}, a.cfg.authServID, a.clock.Now())
 		if parseErr != nil {
 			continue
 		}

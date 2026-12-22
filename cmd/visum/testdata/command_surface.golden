@@ -1,0 +1,4428 @@
+$ visum 
+[exit 2]
+visum: error: the following arguments are required: <object> [verb]
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --help
+[exit 0]
+usage: visum [--json] <object> <verb> [options]
+
+Personal assistant CLI for the owner (agent interface).
+
+Global options, read before the command:
+  --version    print the version and exit
+  -h, --help   show this help and exit
+  --json       answer in JSON: a failed call then writes its error envelope to stdout
+  --db PATH    path to the SQLite database
+  --as WHO     actor for the audit history
+  --client-key KEY  client key required when access_mode is protected (or set VISUM_CLIENT_KEY)
+  --socket PATH  forward the call to a Visum server on this local socket (or set VISUM_SOCKET)
+
+Help of one command: visum <object> --help, visum <object> <verb> --help
+
+Objects:
+  agenda, approval, attachment, auto, backup, brief, candidates, case, channel, checkpoint,
+  client-key, collect, collection, connection, context, delivery, demo, exchanges, follow, group,
+  health, help, learning, link, log, mail, mandate, mcp, message, mode, note, person, phase,
+  preflight, proposal, propose, react, reading, register, repo, report, route, routing, rule,
+  search, send, serve, setting, space, state, style, to-handle, topic, wakeup, watch, welcome
+$ visum nope
+[exit 2]
+visum: error: argument <object> [verb]: invalid choice: 'nope' (choose from agenda, approval, attachment, auto, backup, brief, candidates, case, channel, checkpoint, client-key, collect, collection, connection, context, delivery, demo, exchanges, follow, group, health, help, learning, link, log, mail, mandate, mcp, message, mode, note, person, phase, preflight, proposal, propose, react, reading, register, repo, report, route, routing, rule, search, send, serve, setting, space, state, style, to-handle, topic, wakeup, watch, welcome)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --nope
+[exit 2]
+visum: error: unrecognized arguments: --nope
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json nope
+[exit 2]
+{
+ "ok": false,
+ "command": null,
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <object> [verb]: invalid choice: 'nope' (choose from agenda, approval, attachment, auto, backup, brief, candidates, case, channel, checkpoint, client-key, collect, collection, connection, context, delivery, demo, exchanges, follow, group, health, help, learning, link, log, mail, mandate, mcp, message, mode, note, person, phase, preflight, proposal, propose, react, reading, register, repo, report, route, routing, rule, search, send, serve, setting, space, state, style, to-handle, topic, wakeup, watch, welcome)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum agenda --help
+[exit 0]
+usage: visum agenda [-h] <verb> ...
+
+calendar: events, pending invitations, decisions, conflicts and placeholder blocks
+
+positional arguments:
+  <verb>
+  block                 placeholder blocks set while waiting for an official invitation
+  blocks                assistant blocks, their official invitation, and those to propose for
+                        removal
+  confirm               confirm a calendar pre-flight: binds the declared operation and its
+                        parameters (comment, times) via sha256
+  conflicts             upcoming overlaps between events that matter, with the owner's decision
+  create                place a BLOCK in the owner's calendar (tagged subject, no attendees;
+                        pre-flight, commits the owner)
+  decision              log what the owner decides about a meeting (versioned); stated_by_owner
+                        requires the owner's approval
+  decisions             owner's decisions on meetings (current or full history)
+  delete                delete an assistant block or an event the owner organizes (pre-flight)
+  list                  owner's calendar (local times): owner's response, current decision,
+                        conflicts
+  meeting               create a MEETING with explicit attendees and a Teams link (untagged subject;
+                        pre-flight --operation meeting, COMMITS the owner)
+  modify                modify an assistant block or an event the owner organizes (pre-flight)
+  pending               invitations awaiting the owner's response: organizer, key attendees
+                        (management, client), conflicts
+  reply                 accept, decline, or tentatively respond to an invitation (pre-flight,
+                        commits the owner if accepted)
+
+options:
+  -h, --help            show this help message and exit
+$ visum agenda
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum agenda nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from block, blocks, confirm, conflicts, create, decision, decisions, delete, list, meeting, modify, pending, reply)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json agenda nope
+[exit 2]
+{
+ "ok": false,
+ "command": "agenda",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from block, blocks, confirm, conflicts, create, decision, decisions, delete, list, meeting, modify, pending, reply)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum agenda block --help
+[exit 0]
+usage: visum agenda block [-h] <verb> ...
+
+placeholder blocks set while waiting for an official invitation
+
+positional arguments:
+  <verb>
+  link                  link an assistant-placed block to the official invitation that replaces it
+                        (marks block for removal proposal)
+  propose-removal       log that removing the block was proposed to the owner (database write only)
+  remove                remove a block from the owner's calendar (pre-flight, matrix mode)
+
+options:
+  -h, --help            show this help message and exit
+$ visum agenda block
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum agenda block nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from link, propose-removal, remove)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json agenda block nope
+[exit 2]
+{
+ "ok": false,
+ "command": "agenda block",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from link, propose-removal, remove)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum agenda block link --help
+[exit 0]
+usage: visum agenda block link [-h] [--reason REASON] [--confirmed] [--approval APPROVAL] block
+       invitation
+
+link an assistant-placed block to the official invitation that replaces it (marks block for removal
+proposal)
+
+positional arguments:
+  block                 calendar block id
+  invitation            invitation event id
+
+options:
+  -h, --help            show this help message and exit
+  --reason REASON       reason or justification
+  --confirmed           link confirmed by owner (requires --approval)
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
+$ visum agenda block propose-removal --help
+[exit 0]
+usage: visum agenda block propose-removal [-h] block
+
+log that removing the block was proposed to the owner (database write only)
+
+positional arguments:
+  block                 calendar block id
+
+options:
+  -h, --help            show this help message and exit
+$ visum agenda block remove --help
+[exit 0]
+usage: visum agenda block remove [-h] [--preflight PREFLIGHT] [--approval APPROVAL] [--dry-run]
+       block
+
+remove a block from the owner's calendar (pre-flight, matrix mode)
+
+positional arguments:
+  block                 calendar block id
+
+options:
+  -h, --help             show this help message and exit
+  --preflight PREFLIGHT  confirmed pre-flight reference (PF-N)
+  --approval APPROVAL    the owner's approval: where and when they said yes (e.g. "notes <id>",
+                         "phone call, 12/07"); verified only with [approval] verify
+  --dry-run              dry run: check all rules without sending or consuming
+$ visum agenda blocks --help
+[exit 0]
+usage: visum agenda blocks [-h] [--all]
+
+assistant blocks, their official invitation, and those to propose for removal
+
+options:
+  -h, --help            show this help message and exit
+  --all                 include closed or obsolete items
+$ visum agenda confirm --help
+[exit 0]
+usage: visum agenda confirm [-h] [--answer {accept,decline,tentative}] [--comment COMMENT]
+       [--no-reply-send] [--topic TOPIC] [--start START] [--end END] [--body BODY]
+       [--location LOCATION] [--shown-as {free,attempt,busy,oof,workingElsewhere}] [--private]
+       [--day DAY] [--agenda AGENDA] [--invitee INVITEE] [--optional OPTIONAL] [--no-teams]
+       [--seen SEEN] reference
+
+confirm a calendar pre-flight: binds the declared operation and its parameters (comment, times) via
+sha256
+
+positional arguments:
+  reference             event reference: id, external ref or ical_uid
+
+options:
+  -h, --help                                  show this help message and exit
+  --answer {accept,decline,tentative}         calendar response: accept, decline, or tentative
+  --comment COMMENT                           comment sent with the confirmation
+  --no-reply-send                             respond locally without notifying the organizer
+  --topic TOPIC                               event subject (the "[Bloc assistant]" tag is added for
+                                              assistant blocks)
+  --start START                               start datetime YYYY-MM-DDTHH:MM (local time) or ISO
+                                              with offset/Z
+  --end END                                   end datetime (local time, or ISO with offset)
+  --body BODY                                 invitation body (simple Markdown rendered to HTML)
+  --location LOCATION                         meeting location
+  --shown-as {free,attempt,busy,oof,workingElsewhere}
+                                              how the slot shows: free, busy, tentative or oof
+  --private                                   mark event as private (sensitivity private)
+  --day DAY                                   all-day date YYYY-MM-DD or range
+                                              YYYY-MM-DD..YYYY-MM-DD
+  --agenda AGENDA                             target calendar name or ID (multi-calendar Google
+                                              Calendar, default primary)
+  --invitee INVITEE                           required attendee: email or known person (repeatable)
+  --optional OPTIONAL                         optional attendee (repeatable)
+  --no-teams                                  create meeting without an online Teams link (provide
+                                              --location)
+  --seen SEEN                                 summary of context reviewed (recorded for audit)
+$ visum agenda conflicts --help
+[exit 0]
+usage: visum agenda conflicts [-h] [--days DAYS]
+
+upcoming overlaps between events that matter, with the owner's decision
+
+options:
+  -h, --help            show this help message and exit
+  --days DAYS           number of days (default 14)
+$ visum agenda create --help
+[exit 0]
+usage: visum agenda create [-h] [--topic TOPIC] [--start START] [--end END] [--body BODY]
+       [--location LOCATION] [--shown-as {free,attempt,busy,oof,workingElsewhere}] [--private]
+       [--day DAY] [--agenda AGENDA] [--space SPACE] [--category {personal,work,other}]
+       [--account ACCOUNT] [--tool TOOL] [--connector CONNECTOR] [--preflight PREFLIGHT]
+       [--approval APPROVAL] [--dry-run]
+
+place a BLOCK in the owner's calendar (tagged subject, no attendees; pre-flight, commits the owner)
+
+options:
+  -h, --help                                  show this help message and exit
+  --topic TOPIC                               block subject (the "[Bloc assistant]" tag is added by
+                                              the tool)
+  --start START                               start datetime YYYY-MM-DDTHH:MM (local time) or ISO
+                                              with offset/Z
+  --end END                                   end datetime (local time, or ISO with offset)
+  --body BODY                                 invitation body (simple Markdown rendered to HTML)
+  --location LOCATION                         meeting location
+  --shown-as {free,attempt,busy,oof,workingElsewhere}
+                                              how the slot shows: free, busy, tentative or oof
+  --private                                   mark event as private (sensitivity private)
+  --day DAY                                   all-day date YYYY-MM-DD or range
+                                              YYYY-MM-DD..YYYY-MM-DD
+  --agenda AGENDA                             target calendar name or ID (multi-calendar Google
+                                              Calendar, default primary)
+  --space SPACE                               target or filter space (slug or name)
+  --category {personal,work,other}            space category (personal|work|other)
+  --account ACCOUNT                           target or filter account (slug or identifier)
+  --tool TOOL                                 target or filter tool (e.g. outlook, teams, gmail,
+                                              gcal)
+  --connector CONNECTOR                       target or filter connector (e.g. m365, gmail)
+  --preflight PREFLIGHT                       confirmed pre-flight reference (PF-N)
+  --approval APPROVAL                         the owner's approval: where and when they said yes
+                                              (e.g. "notes <id>", "phone call, 12/07"); verified
+                                              only with [approval] verify
+  --dry-run                                   dry run: check all rules without sending or consuming
+$ visum agenda decision --help
+[exit 0]
+usage: visum agenda decision [-h]
+       --decision {attending,skip_without_reply,declining,delegating,to_decide,tentative,called_off}
+       [--reason REASON] [--approval APPROVAL] [--source {stated_by_owner,assistant}] [--series]
+       event
+
+log what the owner decides about a meeting (versioned); stated_by_owner requires the owner's
+approval
+
+positional arguments:
+  event                 event id, external ref, or ical_uid
+
+options:
+  -h, --help                                  show this help message and exit
+  --decision {attending,skip_without_reply,declining,delegating,to_decide,tentative,called_off}
+                                              the meeting decision to record
+  --reason REASON                             reason or justification
+  --approval APPROVAL                         the owner's approval: where and when they said yes
+                                              (e.g. "notes <id>", "phone call, 12/07"); verified
+                                              only with [approval] verify
+  --source {stated_by_owner,assistant}        decision source (default: stated_by_owner with
+                                              --approval, else assistant)
+  --series                                    apply to the entire recurring series (ical_uid)
+$ visum agenda decisions --help
+[exit 0]
+usage: visum agenda decisions [-h] [--event EVENT] [--history] [--limit LIMIT]
+
+owner's decisions on meetings (current or full history)
+
+options:
+  -h, --help            show this help message and exit
+  --event EVENT         event id, external ref, or ical_uid
+  --history             include the superseded decisions
+  --limit LIMIT         maximum number of results
+$ visum agenda delete --help
+[exit 0]
+usage: visum agenda delete [-h] [--preflight PREFLIGHT] [--approval APPROVAL] [--dry-run] event
+
+delete an assistant block or an event the owner organizes (pre-flight)
+
+positional arguments:
+  event                 event id, external ref, or ical_uid
+
+options:
+  -h, --help             show this help message and exit
+  --preflight PREFLIGHT  confirmed pre-flight reference (PF-N)
+  --approval APPROVAL    the owner's approval: where and when they said yes (e.g. "notes <id>",
+                         "phone call, 12/07"); verified only with [approval] verify
+  --dry-run              dry run: check all rules without sending or consuming
+$ visum agenda list --help
+[exit 0]
+usage: visum agenda list [-h] [--days DAYS] [--from FROM] [--to TO] [--agenda AGENDA]
+       [--space SPACE] [--category {personal,work,other}] [--account ACCOUNT] [--tool TOOL]
+       [--connector CONNECTOR] [--conflicts] [--no-reply] [--read-source]
+
+owner's calendar (local times): owner's response, current decision, conflicts
+
+options:
+  -h, --help                        show this help message and exit
+  --days DAYS                       from midnight today (default 7)
+  --from FROM                       start date YYYY-MM-DD (local time)
+  --to TO                           end date YYYY-MM-DD (inclusive)
+  --agenda AGENDA                   filter by calendar name or ID (Google Calendar multi-calendar)
+  --space SPACE                     target or filter space (slug or name)
+  --category {personal,work,other}  space category (personal|work|other)
+  --account ACCOUNT                 target or filter account (slug or identifier)
+  --tool TOOL                       target or filter tool (e.g. outlook, teams, gmail, gcal)
+  --connector CONNECTOR             target or filter connector (e.g. m365, gmail)
+  --conflicts                       only the events in conflict
+  --no-reply                        only the invitations not yet answered
+  --read-source                     fetch window directly from source API (read-only, up to 62
+                                    days); every active calendar account unless a filter narrows
+$ visum agenda meeting --help
+[exit 0]
+usage: visum agenda meeting [-h] [--topic TOPIC] [--start START] [--end END] [--body BODY]
+       [--location LOCATION] [--shown-as {free,attempt,busy,oof,workingElsewhere}] [--agenda AGENDA]
+       [--invitee INVITEE] [--optional OPTIONAL] [--no-teams] [--space SPACE]
+       [--category {personal,work,other}] [--account ACCOUNT] [--tool TOOL] [--connector CONNECTOR]
+       [--preflight PREFLIGHT] [--approval APPROVAL] [--dry-run]
+
+create a MEETING with explicit attendees and a Teams link (untagged subject; pre-flight --operation
+meeting, COMMITS the owner)
+
+options:
+  -h, --help                                  show this help message and exit
+  --topic TOPIC                               meeting subject, WITHOUT tag (third parties see it)
+  --start START                               start datetime YYYY-MM-DDTHH:MM (local time) or ISO
+                                              with offset/Z
+  --end END                                   end datetime (local time, or ISO with offset)
+  --body BODY                                 invitation body (simple Markdown, rendered as HTML;
+                                              the Teams link is appended)
+  --location LOCATION                         meeting location
+  --shown-as {free,attempt,busy,oof,workingElsewhere}
+                                              how the slot shows: free, busy, tentative or oof
+  --agenda AGENDA                             target calendar name or ID (multi-calendar Google
+                                              Calendar, default primary)
+  --invitee INVITEE                           required attendee: email or known person (repeatable)
+  --optional OPTIONAL                         optional attendee (repeatable)
+  --no-teams                                  create meeting without an online Teams link (provide
+                                              --location)
+  --space SPACE                               target or filter space (slug or name)
+  --category {personal,work,other}            space category (personal|work|other)
+  --account ACCOUNT                           target or filter account (slug or identifier)
+  --tool TOOL                                 target or filter tool (e.g. outlook, teams, gmail,
+                                              gcal)
+  --connector CONNECTOR                       target or filter connector (e.g. m365, gmail)
+  --preflight PREFLIGHT                       confirmed pre-flight reference (PF-N)
+  --approval APPROVAL                         the owner's approval: where and when they said yes
+                                              (e.g. "notes <id>", "phone call, 12/07"); verified
+                                              only with [approval] verify
+  --dry-run                                   dry run: check all rules without sending or consuming
+$ visum agenda modify --help
+[exit 0]
+usage: visum agenda modify [-h] [--topic TOPIC] [--start START] [--end END] [--body BODY]
+       [--location LOCATION] [--shown-as {free,attempt,busy,oof,workingElsewhere}] [--private]
+       [--day DAY] [--agenda AGENDA] [--preflight PREFLIGHT] [--approval APPROVAL] [--dry-run] event
+
+modify an assistant block or an event the owner organizes (pre-flight)
+
+positional arguments:
+  event                 event id, external ref, or ical_uid
+
+options:
+  -h, --help                                  show this help message and exit
+  --topic TOPIC                               event subject (the "[Bloc assistant]" tag is kept for
+                                              assistant blocks)
+  --start START                               start datetime YYYY-MM-DDTHH:MM (local time) or ISO
+                                              with offset/Z
+  --end END                                   new end datetime (local time, or ISO with offset)
+  --body BODY                                 invitation body (simple Markdown rendered to HTML)
+  --location LOCATION                         new meeting location
+  --shown-as {free,attempt,busy,oof,workingElsewhere}
+                                              how the slot shows: free, busy, tentative or oof
+  --private                                   mark event as private (sensitivity private)
+  --day DAY                                   all-day date YYYY-MM-DD or range
+                                              YYYY-MM-DD..YYYY-MM-DD
+  --agenda AGENDA                             target calendar name or ID (multi-calendar Google
+                                              Calendar, default primary)
+  --preflight PREFLIGHT                       confirmed pre-flight reference (PF-N)
+  --approval APPROVAL                         the owner's approval: where and when they said yes
+                                              (e.g. "notes <id>", "phone call, 12/07"); verified
+                                              only with [approval] verify
+  --dry-run                                   dry run: check all rules without sending or consuming
+$ visum agenda pending --help
+[exit 0]
+usage: visum agenda pending [-h]
+
+invitations awaiting the owner's response: organizer, key attendees (management, client), conflicts
+
+options:
+  -h, --help            show this help message and exit
+$ visum agenda reply --help
+[exit 0]
+usage: visum agenda reply [-h] --answer {accept,decline,tentative} [--comment COMMENT]
+       [--no-reply-send] [--preflight PREFLIGHT] [--approval APPROVAL] [--dry-run] event
+
+accept, decline, or tentatively respond to an invitation (pre-flight, commits the owner if accepted)
+
+positional arguments:
+  event                 event id, external ref, or ical_uid
+
+options:
+  -h, --help                           show this help message and exit
+  --answer {accept,decline,tentative}  calendar response: accept, decline, or tentative
+  --comment COMMENT                    comment sent with the answer
+  --no-reply-send                      respond locally without notifying the organizer
+  --preflight PREFLIGHT                confirmed pre-flight reference (PF-N)
+  --approval APPROVAL                  the owner's approval: where and when they said yes (e.g.
+                                       "notes <id>", "phone call, 12/07"); verified only with
+                                       [approval] verify
+  --dry-run                            dry run: check all rules without sending or consuming
+$ visum approval --help
+[exit 0]
+usage: visum approval [-h] <verb> ...
+
+the owner's recorded approvals: list and verify
+
+positional arguments:
+  <verb>
+  list                  recorded owner approvals
+  verify                verify an owner approval via the control bridge and store it (refused if not
+                        from the owner)
+
+options:
+  -h, --help            show this help message and exit
+$ visum approval
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum approval nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from list, verify)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json approval nope
+[exit 2]
+{
+ "ok": false,
+ "command": "approval",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from list, verify)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum approval list --help
+[exit 0]
+usage: visum approval list [-h] [--status {verified,not_found,wrong_author,unverified}]
+       [--limit LIMIT]
+
+recorded owner approvals
+
+options:
+  -h, --help                                  show this help message and exit
+  --status {verified,not_found,wrong_author,unverified}
+                                              status filter or new status
+  --limit LIMIT                               maximum number of results
+$ visum approval verify --help
+[exit 0]
+usage: visum approval verify [-h] thread msg
+
+verify an owner approval via the control bridge and store it (refused if not from the owner)
+
+positional arguments:
+  thread                thread id of the owner's message
+  msg                   message id of the owner's message
+
+options:
+  -h, --help            show this help message and exit
+$ visum attachment --help
+[exit 0]
+usage: visum attachment [-h] <verb> ...
+
+attachments: read
+
+positional arguments:
+  <verb>
+  list                  list the attachments of one message at the source and record them, to read
+                        them next (an old mail shows "attachments not listed")
+  read                  download an attachment (mail or chat file) or pasted image, mark it read;
+                        delete after reading
+
+options:
+  -h, --help            show this help message and exit
+$ visum attachment
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum attachment nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from list, read)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json attachment nope
+[exit 2]
+{
+ "ok": false,
+ "command": "attachment",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from list, read)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum attachment list --help
+[exit 0]
+usage: visum attachment list [-h] id
+
+list the attachments of one message at the source and record them, to read them next (an old mail
+shows "attachments not listed")
+
+positional arguments:
+  id                    message id
+
+options:
+  -h, --help            show this help message and exit
+$ visum attachment read --help
+[exit 0]
+usage: visum attachment read [-h] id
+
+download an attachment (mail or chat file) or pasted image, mark it read; delete after reading
+
+positional arguments:
+  id                    attachment id (see attachment list)
+
+options:
+  -h, --help            show this help message and exit
+$ visum auto --help
+[exit 0]
+usage: visum auto [-h] <verb> ...
+
+automatic-send switch: state, suspend, resume
+
+positional arguments:
+  <verb>
+  resume                re-enable automatic sending (owner's approval required)
+  state                 kill switch, phase, and active mandates
+  suspend               stop all automatic sending (global kill switch)
+
+options:
+  -h, --help            show this help message and exit
+$ visum auto
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum auto nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from resume, state, suspend)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json auto nope
+[exit 2]
+{
+ "ok": false,
+ "command": "auto",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from resume, state, suspend)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum auto resume --help
+[exit 0]
+usage: visum auto resume [-h] --approval APPROVAL
+
+re-enable automatic sending (owner's approval required)
+
+options:
+  -h, --help            show this help message and exit
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
+$ visum auto state --help
+[exit 0]
+usage: visum auto state [-h]
+
+kill switch, phase, and active mandates
+
+options:
+  -h, --help            show this help message and exit
+$ visum auto suspend --help
+[exit 0]
+usage: visum auto suspend [-h] [--approval APPROVAL]
+
+stop all automatic sending (global kill switch)
+
+options:
+  -h, --help            show this help message and exit
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
+$ visum backup --help
+[exit 0]
+usage: visum backup [-h] [--dir DIR] [--keep KEEP]
+
+consistent database backup (keeps the last 5 backups, and the first one of each of the last 7 days)
+
+options:
+  -h, --help            show this help message and exit
+  --dir DIR             default: the `sauvegardes/` folder next to the database
+  --keep KEEP           number of most recent copies kept (the daily ones come on top)
+$ visum brief --help
+[exit 0]
+usage: visum brief [-h] [--today] [--meeting MEETING] [--about ABOUT ...] [--message MESSAGE]
+       [--person PERSON] [--conversation CONVERSATION] [--topic TOPIC] [--space SPACE]
+       [--moment {message_received,writing,owner_card,closing,meeting,resuming,delegating,owner_word}]
+
+START HERE: `--today` (what is left to do), `--about X` (where a client, a topic or a person
+stands), `--meeting ID` (before a meeting), `--message ID` (before drafting); read-only
+
+options:
+  -h, --help                                  show this help message and exit
+  --today                                     what is left to do: today's meetings, the open points,
+                                              the follow-ups, the rules
+  --meeting MEETING                           a meeting (id of `agenda list`): is it on, who is
+                                              there, the last exchanges, what is open, the rules
+  --about ABOUT ...                           a client, a topic, a person: where things stand, in
+                                              one read
+  --message MESSAGE                           the message you are about to answer (it gives the
+                                              people, the conversation, the topic)
+  --person PERSON                             a person (id, slug or exact name), repeatable
+  --conversation CONVERSATION                 a conversation (id, title or external ref)
+  --topic TOPIC                               a topic (id or slug)
+  --space SPACE                               the space (id, slug or name): with --today, only its
+                                              conversations and meetings; otherwise, when the rest
+                                              does not say it
+  --moment {message_received,writing,owner_card,closing,meeting,resuming,delegating,owner_word}
+                                              the moment whose rules are wanted (default: writing),
+                                              repeatable
+$ visum candidates --help
+[exit 0]
+usage: visum candidates [-h]
+
+decision log stats by conversation x person x topic (candidates view)
+
+options:
+  -h, --help            show this help message and exit
+$ visum case --help
+[exit 0]
+usage: visum case [-h] <verb> ...
+
+cases: open, link, show, change state
+
+positional arguments:
+  <verb>
+  link                  link a case to an external object (issue tracker ticket, control channel...)
+  list                  open cases (or --all / --state)
+  open                  open a new case (--from-message: with the open burst of its conversation)
+  show                  case details, status history, people, links, recent messages
+  state                 change a case's status; closing or abandoning closes its open messages
+                        (case_closed)
+  unlink                remove a link from a case (owner's approval required)
+
+options:
+  -h, --help            show this help message and exit
+$ visum case
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum case nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from link, list, open, show, state, unlink)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json case nope
+[exit 2]
+{
+ "ok": false,
+ "command": "case",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from link, list, open, show, state, unlink)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum case link --help
+[exit 0]
+usage: visum case link [-h] [--type TYPE] [--caption CAPTION] id system value
+
+link a case to an external object (issue tracker ticket, control channel...)
+
+positional arguments:
+  id                    case id or slug
+  system                gmail|imap|m365|bridge|tracker|forge|web|file
+  value                 reference of the object in that system
+
+options:
+  -h, --help            show this help message and exit
+  --type TYPE           kind of link (free text)
+  --caption CAPTION     label shown for the link
+$ visum case list --help
+[exit 0]
+usage: visum case list [-h] [--state {open,waiting_owner,waiting_third_party,closed,abandoned}]
+       [--all] [--limit LIMIT]
+
+open cases (or --all / --state)
+
+options:
+  -h, --help                                  show this help message and exit
+  --state {open,waiting_owner,waiting_third_party,closed,abandoned}
+                                              target status
+  --all                                       include closed or obsolete items
+  --limit LIMIT                               maximum number of results
+$ visum case open --help
+[exit 0]
+usage: visum case open [-h] [--topic TOPIC] [--deadline DEADLINE] [--person PERSON]
+       [--from-message FROM_MESSAGE] [--state {open,waiting_owner,waiting_third_party}]
+       [--never-retry] title
+
+open a new case (--from-message: with the open burst of its conversation)
+
+positional arguments:
+  title                 case title
+
+options:
+  -h, --help                                  show this help message and exit
+  --topic TOPIC                               slug or id
+  --deadline DEADLINE                         YYYY-MM-DD or ISO
+  --person PERSON                             id or slug, repeatable
+  --from-message FROM_MESSAGE                 message id: attach it and the open messages of its
+                                              conversation
+  --state {open,waiting_owner,waiting_third_party}
+                                              initial state: open (default), waiting_owner (due in
+                                              [case] waiting_owner_days working days) or
+                                              waiting_third_party
+  --never-retry                               never schedule a follow-up for this case
+$ visum case show --help
+[exit 0]
+usage: visum case show [-h] id
+
+case details, status history, people, links, recent messages
+
+positional arguments:
+  id                    case id or slug
+
+options:
+  -h, --help            show this help message and exit
+$ visum case state --help
+[exit 0]
+usage: visum case state [-h] --state {open,waiting_owner,waiting_third_party,closed,abandoned}
+       [--reason REASON] [--deadline DEADLINE] [--dry-run] [--approval APPROVAL] id
+
+change a case's status; closing or abandoning closes its open messages (case_closed)
+
+positional arguments:
+  id                    case id or slug
+
+options:
+  -h, --help                                  show this help message and exit
+  --state {open,waiting_owner,waiting_third_party,closed,abandoned}
+                                              target status
+  --reason REASON                             reason or justification
+  --deadline DEADLINE                         deadline, YYYY-MM-DD or ISO (waiting_owner: [case]
+                                              waiting_owner_days working days by default)
+  --dry-run                                   dry run: check all rules without sending or consuming
+  --approval APPROVAL                         the owner's approval: where and when they said yes
+                                              (e.g. "notes <id>", "phone call, 12/07"); verified
+                                              only with [approval] verify
+$ visum case unlink --help
+[exit 0]
+usage: visum case unlink [-h] --approval APPROVAL id
+
+remove a link from a case (owner's approval required)
+
+positional arguments:
+  id                    link id (from case show or link search)
+
+options:
+  -h, --help            show this help message and exit
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
+$ visum channel --help
+[exit 0]
+usage: visum channel [-h] <verb> ...
+
+conversations (channels): list, set, reactive mode, members
+
+positional arguments:
+  <verb>
+  attach-members        link chat members to people (email, then fallback to sole 1-on-1 author,
+                        else create as unverified); before/after counts and unresolved cases;
+                        idempotent, never matches by name
+  list                  known conversations (chats, mail threads), most recent first
+  make-reactive         temporary reactive mode for a conversation: wake-ups skip the 2-min quiet
+                        window, chat polled every 15s; enables or extends (never shortens), --remove
+                        turns it off
+  reactive              conversations currently in reactive mode
+  set                   register a known conversation (e.g. the owner's notes chat, by its external
+                        id)
+
+options:
+  -h, --help            show this help message and exit
+$ visum channel
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum channel nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from attach-members, list, make-reactive, reactive, set)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json channel nope
+[exit 2]
+{
+ "ok": false,
+ "command": "channel",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from attach-members, list, make-reactive, reactive, set)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum channel attach-members --help
+[exit 0]
+usage: visum channel attach-members [-h] [--dry-run]
+
+link chat members to people (email, then fallback to sole 1-on-1 author, else create as unverified);
+before/after counts and unresolved cases; idempotent, never matches by name
+
+options:
+  -h, --help            show this help message and exit
+  --dry-run             dry run: check all rules without sending or consuming
+$ visum channel list --help
+[exit 0]
+usage: visum channel list [-h]
+       [--type {conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}]
+       [--search SEARCH] [--limit LIMIT]
+
+known conversations (chats, mail threads), most recent first
+
+options:
+  -h, --help                                  show this help message and exit
+  --type {conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}
+                                              only the channels of this type
+  --search SEARCH                             part of the title or identifier
+  --limit LIMIT                               maximum number of results
+$ visum channel make-reactive --help
+[exit 0]
+usage: visum channel make-reactive [-h] [--minutes MINUTES] [--remove] channel
+
+temporary reactive mode for a conversation: wake-ups skip the 2-min quiet window, chat polled every
+15s; enables or extends (never shortens), --remove turns it off
+
+positional arguments:
+  channel               id, external reference or exact title of the conversation
+
+options:
+  -h, --help            show this help message and exit
+  --minutes MINUTES     duration from now, 1 to 120 (default 30)
+  --remove              turn reactive mode off early
+$ visum channel reactive --help
+[exit 0]
+usage: visum channel reactive [-h]
+
+conversations currently in reactive mode
+
+options:
+  -h, --help            show this help message and exit
+$ visum channel set --help
+[exit 0]
+usage: visum channel set [-h] --ref REF
+       --type {conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}
+       [--title TITLE] [--system SYSTEM]
+
+register a known conversation (e.g. the owner's notes chat, by its external id)
+
+options:
+  -h, --help                                  show this help message and exit
+  --ref REF                                   external reference of the channel
+  --type {conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}
+                                              channel type
+  --title TITLE                               channel title
+  --system SYSTEM                             default: the active connector
+$ visum checkpoint --help
+[exit 0]
+usage: visum checkpoint [-h] <verb> ...
+
+checkpoints (8h, 13h, 17h): close
+
+positional arguments:
+  <verb>
+  close                 close a checkpoint (a configured time such as 13:00, or current, the
+                        default): advances `point_precedent` and marks automatic sends as reported;
+                        no-op if already closed
+  list                  the effective checkpoint schedule per scope (default, spaces, accounts) and
+                        the next checkpoints
+
+options:
+  -h, --help            show this help message and exit
+$ visum checkpoint
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum checkpoint nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from close, list)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json checkpoint nope
+[exit 2]
+{
+ "ok": false,
+ "command": "checkpoint",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from close, list)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum checkpoint close --help
+[exit 0]
+usage: visum checkpoint close [-h] [--checkpoint HH:MM|current]
+
+close a checkpoint (a configured time such as 13:00, or current, the default): advances
+`point_precedent` and marks automatic sends as reported; no-op if already closed
+
+options:
+  -h, --help                  show this help message and exit
+  --checkpoint HH:MM|current  checkpoint to close (its id)
+$ visum checkpoint list --help
+[exit 0]
+usage: visum checkpoint list [-h]
+
+the effective checkpoint schedule per scope (default, spaces, accounts) and the next checkpoints
+
+options:
+  -h, --help            show this help message and exit
+$ visum client-key --help
+[exit 0]
+usage: visum client-key [-h] <verb> ...
+
+client keys an agent presents when access_mode is protected
+
+positional arguments:
+  <verb>
+  create                issue a new client key and show it once
+  list                  list the client keys, their label, prefix and state
+  revoke                revoke one client key by its id
+  scope                 set or clear the spaces and accounts a client key may read
+
+options:
+  -h, --help            show this help message and exit
+$ visum client-key
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum client-key nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from create, list, revoke, scope)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json client-key nope
+[exit 2]
+{
+ "ok": false,
+ "command": "client-key",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from create, list, revoke, scope)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum client-key create --help
+[exit 0]
+usage: visum client-key create [-h] --label LABEL [--space SPACE] [--account ACCOUNT]
+
+issue a new client key and show it once
+
+options:
+  -h, --help            show this help message and exit
+  --label LABEL         owner-chosen label of the key (shown in lists)
+  --space SPACE         a space the key may read (slug or name); repeat for several
+  --account ACCOUNT     an account the key may read (slug or identifier); repeat for several
+$ visum client-key list --help
+[exit 0]
+usage: visum client-key list [-h]
+
+list the client keys, their label, prefix and state
+
+options:
+  -h, --help            show this help message and exit
+$ visum client-key revoke --help
+[exit 0]
+usage: visum client-key revoke [-h] [id]
+
+revoke one client key by its id
+
+positional arguments:
+  id                    id of the client key, as `client-key list` shows it
+
+options:
+  -h, --help            show this help message and exit
+$ visum client-key scope --help
+[exit 0]
+usage: visum client-key scope [-h] [--space SPACE] [--account ACCOUNT] [--clear] [id]
+
+set or clear the spaces and accounts a client key may read
+
+positional arguments:
+  id                    id of the client key, as `client-key list` shows it
+
+options:
+  -h, --help            show this help message and exit
+  --space SPACE         a space the key may read (slug or name); repeat for several
+  --account ACCOUNT     an account the key may read (slug or identifier); repeat for several
+  --clear               remove the reach: the key reads everything again
+$ visum collect --help
+[exit 0]
+usage: visum collect [-h] [--teams, --chats] [--shadow] [--dry-run] [--force] [--no-conversation]
+       [--space SPACE] [--category {personal,work,other}] [--account ACCOUNT] [--tool TOOL]
+       [--connector CONNECTOR] [--quiet]
+
+run one collection pass over every active account, whatever its connector: mails + calendar +
+indexing (5-min timer); with --teams, the chats pass: chats of every chat connector + notes chat +
+hot chats (1-min timer); day and night
+
+options:
+  -h, --help                        show this help message and exit
+  --teams, --chats                  chats pass (chats + notes chat + hot chats, 50 s at most)
+                                    instead of the mail + calendar pass
+  --shadow                          shadow mode: compute wake-ups without signalling them (they are
+                                    recorded as shadow wake-ups)
+  --dry-run                         dry run: check all rules without sending or consuming
+  --force                           run even outside active hours (working days 8am-8pm, local time)
+  --no-conversation                 skip hot-chat polling loop
+  --space SPACE                     target or filter space (slug or name)
+  --category {personal,work,other}  space category (personal|work|other)
+  --account ACCOUNT                 target or filter account (slug or identifier)
+  --tool TOOL                       target or filter tool (e.g. outlook, teams, gmail, gcal)
+  --connector CONNECTOR             target or filter connector (e.g. m365, gmail)
+  --quiet                           one summary line per pass instead of the full report (for the
+                                    scheduled units and cron)
+$ visum collection --help
+[exit 0]
+usage: visum collection [-h] <verb> ...
+
+collection state, seeding and history catch-up
+
+positional arguments:
+  <verb>
+  backfill-accounts     correct the account and the system recorded on past channels, events, sends
+                        and links; dry run by default, --apply writes
+  history               READ-ONLY M365 historical backfill: Teams chats + received/sent mails over N
+                        days, stored as closed (historical), never triggers wake-ups; resumable,
+                        idempotent, bounded; every active account that reads history, --account for
+                        one
+  seed                  initial pass: store existing items as closed (bootstrap), no wake-ups
+  state                 latest passes, cursors, hot chats, reactive channels, open wake-ups
+
+options:
+  -h, --help            show this help message and exit
+$ visum collection
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum collection nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from backfill-accounts, fill-gaps, history, seed, state)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json collection nope
+[exit 2]
+{
+ "ok": false,
+ "command": "collection",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from backfill-accounts, fill-gaps, history, seed, state)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum collection backfill-accounts --help
+[exit 0]
+usage: visum collection backfill-accounts [-h] [--dry-run] [--apply]
+
+correct the account and the system recorded on past channels, events, sends and links; dry run by
+default, --apply writes
+
+options:
+  -h, --help            show this help message and exit
+  --dry-run             dry run: check all rules without sending or consuming
+  --apply               correct the rows; each change is kept in the history
+$ visum collection fill-gaps --help
+[exit 0]
+usage: visum collection fill-gaps [-h] [--gap ID] [--budget-seconds SEC] [--dry-run]
+
+Fills the recorded gaps by hand or after a run: reads the window each gap missed over again, stores
+the messages, and wakes on what was missed. --gap ID fills one gap even when it is older than the
+automatic limit
+
+options:
+  -h, --help            show this help message and exit
+  --gap ID              the gap to fill, by its id (see `collection state`)
+  --budget-seconds SEC  seconds the fills may take in all (default 60)
+  --dry-run             lists what would be filled, fills nothing
+$ visum collection history --help
+[exit 0]
+usage: visum collection history [-h] [--days DAYS] [--until UNTIL] [--chat CHAT] [--person PERSON]
+       [--all] [--only {mails,chats}] [--budget-seconds BUDGET_SECONDS] [--resume] [--dry-run]
+       [--pause PAUSE] [--progress] [--state] [--space SPACE] [--category {personal,work,other}]
+       [--account ACCOUNT] [--tool TOOL] [--connector CONNECTOR]
+
+READ-ONLY M365 historical backfill: Teams chats + received/sent mails over N days, stored as closed
+(historical), never triggers wake-ups; resumable, idempotent, bounded; every active account that
+reads history, --account for one
+
+options:
+  -h, --help                        show this help message and exit
+  --days DAYS                       window in days (default 120)
+  --until UNTIL                     only messages received strictly before this date (e.g.
+                                    2026-11-01, local time)
+  --chat CHAT                       specific chat (external id or exact title, repeatable)
+  --person PERSON                   the chats this person is a member of (by identity), without
+                                    mails
+  --all                             include closed or obsolete items
+  --only {mails,chats}              restrict backfill to a single channel family
+  --budget-seconds BUDGET_SECONDS   stop cleanly after this many seconds (resume with --brief)
+  --resume                          resume from saved cursors (without: start again from the top,
+                                    idempotent replay)
+  --dry-run                         dry run: check all rules without sending or consuming
+  --pause PAUSE                     seconds between API calls (default 0.25)
+  --progress                        emit one JSON progress line on stderr every 30s
+  --state                           read-only: sources by state, counts, last update
+  --space SPACE                     target or filter space (slug or name)
+  --category {personal,work,other}  space category (personal|work|other)
+  --account ACCOUNT                 target or filter account (slug or identifier)
+  --tool TOOL                       target or filter tool (e.g. outlook, teams, gmail, gcal)
+  --connector CONNECTOR             target or filter connector (e.g. m365, gmail)
+$ visum collection seed --help
+[exit 0]
+usage: visum collection seed [-h] [--dry-run] [--space SPACE] [--category {personal,work,other}]
+       [--account ACCOUNT] [--tool TOOL] [--connector CONNECTOR]
+
+initial pass: store existing items as closed (bootstrap), no wake-ups
+
+options:
+  -h, --help                        show this help message and exit
+  --dry-run                         dry run: check all rules without sending or consuming
+  --space SPACE                     target or filter space (slug or name)
+  --category {personal,work,other}  space category (personal|work|other)
+  --account ACCOUNT                 target or filter account (slug or identifier)
+  --tool TOOL                       target or filter tool (e.g. outlook, teams, gmail, gcal)
+  --connector CONNECTOR             target or filter connector (e.g. m365, gmail)
+$ visum collection state --help
+[exit 0]
+usage: visum collection state [-h] [--passes PASSES]
+
+latest passes, cursors, hot chats, reactive channels, open wake-ups
+
+options:
+  -h, --help            show this help message and exit
+  --passes PASSES       number of recent collection passes to list
+$ visum connection --help
+[exit 0]
+usage: visum connection [-h] [--state] [--settings] [--import-files] [--space SPACE]
+       [--category {personal,work,other}] [--account ACCOUNT] [--tool TOOL] [--connector CONNECTOR]
+
+connect the app to the owner's account on the active connector provider (e.g. device code flow);
+token never displayed; --state shows token scopes
+
+options:
+  -h, --help                        show this help message and exit
+  --state                           read-only: validity, expiry and scopes of the token on disk
+  --settings                        read KEY=VALUE lines on standard input (no echo on a terminal,
+                                    empty line to finish) and store them in the database for the
+                                    connector; an empty value removes a key
+  --import-files                    move the old token.json / app.env files into the opened database
+                                    and rename them .migre (automatic on the default database)
+  --space SPACE                     target or filter space (slug or name)
+  --category {personal,work,other}  space category (personal|work|other)
+  --account ACCOUNT                 target or filter account (slug or identifier)
+  --tool TOOL                       target or filter tool (e.g. outlook, teams, gmail, gcal)
+  --connector CONNECTOR             target or filter connector (e.g. m365, gmail)
+$ visum context --help
+[exit 0]
+usage: visum context [-h] <verb> ...
+
+everything known around a message, a person or a case
+
+positional arguments:
+  <verb>
+  case                  everything needed to dig into a case, in one call
+  message               dig into a message: its conversation, the person, past replies (the rules:
+                        `brief --message ID`)
+  person                everything needed to dig into a person, in one call
+
+options:
+  -h, --help            show this help message and exit
+$ visum context
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum context nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from case, message, person)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json context nope
+[exit 2]
+{
+ "ok": false,
+ "command": "context",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from case, message, person)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum context case --help
+[exit 0]
+usage: visum context case [-h] id
+
+everything needed to dig into a case, in one call
+
+positional arguments:
+  id                    case id or slug
+
+options:
+  -h, --help            show this help message and exit
+$ visum context message --help
+[exit 0]
+usage: visum context message [-h] id
+
+dig into a message: its conversation, the person, past replies (the rules: `brief --message ID`)
+
+positional arguments:
+  id                    message id
+
+options:
+  -h, --help            show this help message and exit
+$ visum context person --help
+[exit 0]
+usage: visum context person [-h] id
+
+everything needed to dig into a person, in one call
+
+positional arguments:
+  id                    id or slug
+
+options:
+  -h, --help            show this help message and exit
+$ visum delivery --help
+[exit 0]
+usage: visum delivery [-h] <verb> ...
+
+deliveries whose outcome is uncertain: list and resolve
+
+positional arguments:
+  <verb>
+  resolve               close an uncertain send after verifying the conversation
+  uncertain             send reservations with unknown outcome (message may have been sent)
+
+options:
+  -h, --help            show this help message and exit
+$ visum delivery
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum delivery nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from resolve, uncertain)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json delivery nope
+[exit 2]
+{
+ "ok": false,
+ "command": "delivery",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from resolve, uncertain)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum delivery resolve --help
+[exit 0]
+usage: visum delivery resolve [-h] --outcome {sent,not_sent} [--message-ref MESSAGE_REF] id
+
+close an uncertain send after verifying the conversation
+
+positional arguments:
+  id                    delivery id to settle
+
+options:
+  -h, --help                 show this help message and exit
+  --outcome {sent,not_sent}  outcome of the uncertain write: sent or not_sent
+  --message-ref MESSAGE_REF  reference of the message at the source
+$ visum delivery uncertain --help
+[exit 0]
+usage: visum delivery uncertain [-h]
+
+send reservations with unknown outcome (message may have been sent)
+
+options:
+  -h, --help            show this help message and exit
+$ visum demo --help
+[exit 0]
+usage: visum demo [-h] [--dir DIR] [--force]
+
+create a fictional trial database in a separate folder (no account needed, nothing can be sent)
+
+options:
+  -h, --help            show this help message and exit
+  --dir DIR             folder for demo.db (default: ./visum-demo)
+  --force               recreate an existing trial database
+$ visum exchanges --help
+[exit 0]
+usage: visum exchanges [-h] --person PERSON [--n N] [--since SINCE] [--channel CHANNEL]
+       [--space SPACE] [--category {personal,work,other}] [--account ACCOUNT] [--tool TOOL]
+
+recent exchanges with a person across all channels, full text (read-only)
+
+options:
+  -h, --help                        show this help message and exit
+  --person PERSON                   person (id, slug, name or email)
+  --n N                             number of exchanges (default 10; 50 with --since)
+  --since SINCE                     7d, 30d or YYYY-MM-DD
+  --channel CHANNEL                 id, exact title, or type (one_on_one_chat, group_chat,
+                                    conversation_mail…)
+  --space SPACE                     target or filter space (slug or name)
+  --category {personal,work,other}  space category (personal|work|other)
+  --account ACCOUNT                 target or filter account (slug or identifier)
+  --tool TOOL                       target or filter tool (e.g. outlook, teams, gmail, gcal)
+$ visum follow --help
+[exit 0]
+usage: visum follow [-h] <verb> ...
+
+follow-up rules: what the owner wants to see, at five levels (urgent, follow, checkpoint, watch,
+mute)
+
+positional arguments:
+  <verb>
+  list                  active follow-up rules (--all: removed ones too)
+  priority              set or clear (none) the priority of a follow-up rule: a higher one wins over
+                        specificity (owner's approval required: confirm with them first)
+  remove                remove a follow-up rule (owner's approval required)
+  set                   set a follow-up rule, at one of five levels: one axis and --level, or a JSON
+                        rule with --rule (owner's approval required: confirm the rule with them
+                        before setting it)
+  test                  try a follow-up rule on the messages of a period before setting it: how many
+                        it would decide, whose, and which levels would change (reads only)
+
+options:
+  -h, --help            show this help message and exit
+$ visum follow
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum follow nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from list, priority, remove, set, test)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json follow nope
+[exit 2]
+{
+ "ok": false,
+ "command": "follow",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from list, priority, remove, set, test)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum follow list --help
+[exit 0]
+usage: visum follow list [-h] [--all]
+
+active follow-up rules (--all: removed ones too)
+
+options:
+  -h, --help            show this help message and exit
+  --all                 include closed or obsolete items
+$ visum follow priority --help
+[exit 0]
+usage: visum follow priority [-h] --approval APPROVAL id priority
+
+set or clear (none) the priority of a follow-up rule: a higher one wins over specificity (owner's
+approval required: confirm with them first)
+
+positional arguments:
+  id                    follow rule id
+  priority              an integer, or none to clear it
+
+options:
+  -h, --help            show this help message and exit
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
+$ visum follow remove --help
+[exit 0]
+usage: visum follow remove [-h] --approval APPROVAL id
+
+remove a follow-up rule (owner's approval required)
+
+positional arguments:
+  id                    follow rule id
+
+options:
+  -h, --help            show this help message and exit
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
+$ visum follow set --help
+[exit 0]
+usage: visum follow set [-h] [--person PERSON] [--event-change EVENT_CHANGE]
+       [--conversation CONVERSATION] [--domain DOMAIN] [--team TEAM] [--topic TOPIC]
+       [--account ACCOUNT] [--source-type SOURCE_TYPE]
+       [--level {urgent,follow,checkpoint,watch,mute}] [--rule RULE] [--priority PRIORITY]
+       --approval APPROVAL
+
+set a follow-up rule, at one of five levels: one axis and --level, or a JSON rule with --rule
+(owner's approval required: confirm the rule with them before setting it)
+
+options:
+  -h, --help                                  show this help message and exit
+  --person PERSON                             axis sender: a person (id, slug, name or email)
+  --event-change EVENT_CHANGE                 axis event_change: cancelled, modified or any
+  --conversation CONVERSATION                 axis conversation: a channel (id, title or external
+                                              ref)
+  --domain DOMAIN                             axis domain: the sender's mail domain
+  --team TEAM                                 axis team: a team id (the part before '/' of a team
+                                              channel reference)
+  --topic TOPIC                               axis topic: a topic (id, slug or label)
+  --account ACCOUNT                           axis account: an account (id, slug or identifier)
+  --source-type SOURCE_TYPE                   axis source_type: a channel type, or other / primary
+                                              (source classification)
+  --level {urgent,follow,checkpoint,watch,mute}
+                                              urgent, follow, checkpoint, watch or mute
+  --rule RULE                                 a rule as JSON:
+                                              {"when":{fact:value},"unless":[{fact:value}],"level":"…","priority":N},
+                                              names or ids; replaces the axis options and --level
+  --priority PRIORITY                         an integer: a rule with a priority wins over those
+                                              without, the higher first
+  --approval APPROVAL                         the owner's approval: where and when they said yes
+                                              (e.g. "notes <id>", "phone call, 12/07"); verified
+                                              only with [approval] verify
+$ visum follow test --help
+[exit 0]
+usage: visum follow test [-h] --rule RULE [--priority PRIORITY] [--since SINCE]
+
+try a follow-up rule on the messages of a period before setting it: how many it would decide, whose,
+and which levels would change (reads only)
+
+options:
+  -h, --help            show this help message and exit
+  --rule RULE           a rule as JSON:
+                        {"when":{fact:value},"unless":[{fact:value}],"level":"…","priority":N},
+                        names or ids; replaces the axis options and --level
+  --priority PRIORITY   an integer: a rule with a priority wins over those without, the higher first
+  --since SINCE         period tried: 30d (default), 7d, or a date YYYY-MM-DD
+$ visum group --help
+[exit 0]
+usage: visum group [-h] <verb> ...
+
+groups of people, to name them once in rules and mandates
+
+positional arguments:
+  <verb>
+  add                   create a group of people, to name them once in rules and mandates
+  list                  the groups and who is in them
+  member                put people in a group, or take them out (the owner's approval when a mode or
+                        a mandate uses it)
+  show                  a group: who is in it, the mandates and rules that use it, its trace
+
+options:
+  -h, --help            show this help message and exit
+$ visum group
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum group nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from add, list, member, show)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json group nope
+[exit 2]
+{
+ "ok": false,
+ "command": "group",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from add, list, member, show)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum group add --help
+[exit 0]
+usage: visum group add [-h] [--person PERSON] name
+
+create a group of people, to name them once in rules and mandates
+
+positional arguments:
+  name                  its name; its slug comes from it
+
+options:
+  -h, --help            show this help message and exit
+  --person PERSON       a person to put in it (id, slug or exact name), repeatable
+$ visum group list --help
+[exit 0]
+usage: visum group list [-h]
+
+the groups and who is in them
+
+options:
+  -h, --help            show this help message and exit
+$ visum group member --help
+[exit 0]
+usage: visum group member [-h] --person PERSON [--remove] [--approval APPROVAL] ref
+
+put people in a group, or take them out (the owner's approval when a mode or a mandate uses it)
+
+positional arguments:
+  ref                   the group (id or slug)
+
+options:
+  -h, --help            show this help message and exit
+  --person PERSON       a person (id, slug or exact name), repeatable
+  --remove              take them out
+  --approval APPROVAL   the owner's approval: where and when they said it
+$ visum group show --help
+[exit 0]
+usage: visum group show [-h] ref
+
+a group: who is in it, the mandates and rules that use it, its trace
+
+positional arguments:
+  ref                   the group (id or slug)
+
+options:
+  -h, --help            show this help message and exit
+$ visum health --help
+[exit 0]
+usage: visum health [-h] [--notify]
+
+collection health, one verdict per account (age of the last good pass, failures in a row, token);
+read-only, exit 4 when degraded; --notify is the dead-man's switch
+
+options:
+  -h, --help            show this help message and exit
+  --notify              alert the owner through the notifier when a collection is degraded (the
+                        dead-man's switch); writes only its alert marks
+$ visum help --help
+[exit 0]
+usage: visum help [-h] [topic]
+
+show a help page of the binary, such as `visum help bridge`; without a topic, list the pages
+
+positional arguments:
+  topic                 the page to show (bridge); omit it to list the pages
+
+options:
+  -h, --help            show this help message and exit
+$ visum learning --help
+[exit 0]
+usage: visum learning [-h] <verb> ...
+
+learning signals: what the agent should review and how often
+
+positional arguments:
+  <verb>
+  ignore                permanently ignore a learning signal (false positive, topic not to frame)
+  mark-done             close a learning pass (resets review interval and sets a 14-day cooldown on
+                        remaining batch signals)
+  postpone              snooze a learning signal for N days
+  reset                 clear cooldown, snooze, or ignore flag on a signal so it becomes active
+                        again
+  signals               proactive learning signals scored by recent activity (trust, profile, style,
+                        topic, case, mandate, rule); read-only
+
+options:
+  -h, --help            show this help message and exit
+$ visum learning
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum learning nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from ignore, mark-done, postpone, reset, signals)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json learning nope
+[exit 2]
+{
+ "ok": false,
+ "command": "learning",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from ignore, mark-done, postpone, reset, signals)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum learning ignore --help
+[exit 0]
+usage: visum learning ignore [-h] [--reason REASON] key
+
+permanently ignore a learning signal (false positive, topic not to frame)
+
+positional arguments:
+  key                   signal key
+
+options:
+  -h, --help            show this help message and exit
+  --reason REASON       reason for ignoring
+$ visum learning mark-done --help
+[exit 0]
+usage: visum learning mark-done [-h] [--cooldown-days COOLDOWN_DAYS] [--no-cooldown]
+
+close a learning pass (resets review interval and sets a 14-day cooldown on remaining batch signals)
+
+options:
+  -h, --help                     show this help message and exit
+  --cooldown-days COOLDOWN_DAYS  cooldown in days on the batch's unresolved signals (default: 14)
+  --no-cooldown                  do not set a cooldown on the batch's signals
+$ visum learning postpone --help
+[exit 0]
+usage: visum learning postpone [-h] [--days DAYS] [--reason REASON] key
+
+snooze a learning signal for N days
+
+positional arguments:
+  key                   signal key (e.g. trust:person:42, topic:acme)
+
+options:
+  -h, --help            show this help message and exit
+  --days DAYS           snooze duration in days (default: 14)
+  --reason REASON       reason for the snooze
+$ visum learning reset --help
+[exit 0]
+usage: visum learning reset [-h] key
+
+clear cooldown, snooze, or ignore flag on a signal so it becomes active again
+
+positional arguments:
+  key                   signal key
+
+options:
+  -h, --help            show this help message and exit
+$ visum learning signals --help
+[exit 0]
+usage: visum learning signals [-h] [--limit LIMIT] [--window WINDOW]
+       [--family {trust,card,style,topic,case,mandate,rule}] [--all]
+
+proactive learning signals scored by recent activity (trust, profile, style, topic, case, mandate,
+rule); read-only
+
+options:
+  -h, --help                                  show this help message and exit
+  --limit LIMIT                               maximum number of signals (default: 5, config key
+                                              `plafond` in section [apprentissage]; 0 = all)
+  --window WINDOW                             sliding window in days (default: 30)
+  --family {trust,card,style,topic,case,mandate,rule}
+                                              filter on one family
+  --all                                       include closed or obsolete items
+$ visum link --help
+[exit 0]
+usage: visum link [-h] <verb> ...
+
+links between records: search
+
+positional arguments:
+  <verb>
+  search                find everything linked to an external object (e.g. tracker PROJECT-42)
+
+options:
+  -h, --help            show this help message and exit
+$ visum link
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum link nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from search)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json link nope
+[exit 2]
+{
+ "ok": false,
+ "command": "link",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from search)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum link search --help
+[exit 0]
+usage: visum link search [-h] system value
+
+find everything linked to an external object (e.g. tracker PROJECT-42)
+
+positional arguments:
+  system                gmail|imap|m365|bridge|tracker|forge|web|file
+  value                 text or reference to search for
+
+options:
+  -h, --help            show this help message and exit
+$ visum log --help
+[exit 0]
+usage: visum log [-h] <verb> ...
+
+log: what was said and done
+
+positional arguments:
+  <verb>
+  add                   add an entry to the log
+  list                  recent log entries
+
+options:
+  -h, --help            show this help message and exit
+$ visum log
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum log nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from add, list)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json log nope
+[exit 2]
+{
+ "ok": false,
+ "command": "log",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from add, list)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum log add --help
+[exit 0]
+usage: visum log add [-h] [--type {interaction,correction,lesson,operation,audit}] [--text TEXT]
+       [--person PERSON] [--case CASE] [--topic TOPIC] [--message MESSAGE] [--ticket TICKET]
+       [--date DATE] [--approval APPROVAL] title
+
+add an entry to the log
+
+positional arguments:
+  title                 entry title
+
+options:
+  -h, --help                                  show this help message and exit
+  --type {interaction,correction,lesson,operation,audit}
+                                              kind of log entry
+  --text TEXT                                 message or content text
+  --person PERSON                             person (id, slug, name or email)
+  --case CASE                                 case id or slug
+  --topic TOPIC                               topic (id, slug or label)
+  --message MESSAGE                           message id
+  --ticket TICKET                             ticket reference the entry is about
+  --date DATE                                 YYYY-MM-DD or ISO
+  --approval APPROVAL                         the owner's approval: where and when they said yes
+                                              (e.g. "notes <id>", "phone call, 12/07"); verified
+                                              only with [approval] verify
+$ visum log list --help
+[exit 0]
+usage: visum log list [-h] [--person PERSON] [--case CASE]
+       [--type {interaction,correction,lesson,operation,audit}] [--limit LIMIT]
+
+recent log entries
+
+options:
+  -h, --help                                  show this help message and exit
+  --person PERSON                             person (id, slug, name or email)
+  --case CASE                                 case id or slug
+  --type {interaction,correction,lesson,operation,audit}
+                                              only the entries of this type
+  --limit LIMIT                               maximum number of results
+$ visum mail --help
+[exit 0]
+usage: visum mail [-h] <verb> ...
+
+mail: search, thread, reply, forward, create
+
+positional arguments:
+  <verb>
+  create                create and send a new email to explicit recipients
+  dedupe                deduplicate moved emails (same internet_message_id, two rows); dry run by
+                        default, --apply keeps the oldest (latest external id) and closes the
+                        duplicate as ignored
+  forward               forward a received email to explicit recipients with an introductory note
+  refetch-bodies        restore line breaks and lists of Microsoft 365 emails stored flattened:
+                        reads each body again from the source (read-only, body only, throttled); dry
+                        run by default, --apply backs up the database first and rewrites only the
+                        bodies that differ by structure alone; every active Microsoft 365 account,
+                        --limit per account
+  reply                 reply by email (explicit recipients, optional CC, editable subject)
+  search                search at the source (provider syntax), read-only; every active account that
+                        searches mails, hits merged newest first
+  thread                read the full thread of a known email from the source (read-only)
+
+options:
+  -h, --help            show this help message and exit
+$ visum mail
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum mail nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from create, dedupe, forward, refetch-bodies, reply, search, thread)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json mail nope
+[exit 2]
+{
+ "ok": false,
+ "command": "mail",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from create, dedupe, forward, refetch-bodies, reply, search, thread)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum mail create --help
+[exit 0]
+usage: visum mail create [-h] [--to TO] [--cc CC] [--bcc BCC] [--text TEXT] [--file FILE]
+       [--subject SUBJECT] [--attach ATTACH] [--inline NAME=PATH] [--preflight PREFLIGHT]
+       [--proposal PROPOSAL] [--approval APPROVAL] [--dry-run] [--draft] [--no-bridge]
+       [--space SPACE] [--category {personal,work,other}] [--account ACCOUNT] [--tool TOOL]
+       [--connector CONNECTOR]
+
+create and send a new email to explicit recipients
+
+options:
+  -h, --help                        show this help message and exit
+  --to TO                           primary recipient: email or person (repeatable, explicit)
+  --cc CC                           CC recipient: address or person (repeatable)
+  --bcc BCC                         BCC recipient: address or person (repeatable); explicit, never
+                                    inherited from the original email
+  --text TEXT                       body in simple Markdown (paragraphs, "- " lists, **bold**,
+                                    *italic*, [text](url))
+  --file FILE                       read message text from file
+  --subject SUBJECT                 message subject
+  --attach ATTACH                   local file to attach (repeatable, bound to pre-flight by
+                                    SHA-256)
+  --inline NAME=PATH                image shown in the body at the placeholder [image: NAME] (PNG,
+                                    JPEG or GIF, repeatable), bound to the pre-flight by its SHA-256
+  --preflight PREFLIGHT             confirmed pre-flight reference (PF-N)
+  --proposal PROPOSAL               proposal id
+  --approval APPROVAL               the owner's approval: where and when they said yes (e.g. "notes
+                                    <id>", "phone call, 12/07"); verified only with [approval]
+                                    verify
+  --dry-run                         dry run: check all rules without sending or consuming
+  --draft                           create draft only without sending (same pre-flight & consent
+                                    checks)
+  --no-bridge                       skip immediate notification to the control bridge
+  --space SPACE                     target or filter space (slug or name)
+  --category {personal,work,other}  space category (personal|work|other)
+  --account ACCOUNT                 target or filter account (slug or identifier)
+  --tool TOOL                       target or filter tool (e.g. outlook, teams, gmail, gcal)
+  --connector CONNECTOR             target or filter connector (e.g. m365, gmail)
+$ visum mail dedupe --help
+[exit 0]
+usage: visum mail dedupe [-h] [--apply]
+
+deduplicate moved emails (same internet_message_id, two rows); dry run by default, --apply keeps the
+oldest (latest external id) and closes the duplicate as ignored
+
+options:
+  -h, --help            show this help message and exit
+  --apply               apply deduplication to movable pairs; dry-run without this flag
+$ visum mail forward --help
+[exit 0]
+usage: visum mail forward [-h] --message MESSAGE [--to TO] [--cc CC] [--bcc BCC] [--text TEXT]
+       [--file FILE] [--subject SUBJECT] [--attach ATTACH] [--inline NAME=PATH]
+       [--preflight PREFLIGHT] [--proposal PROPOSAL] [--approval APPROVAL] [--dry-run] [--draft]
+       [--no-bridge]
+
+forward a received email to explicit recipients with an introductory note
+
+options:
+  -h, --help             show this help message and exit
+  --message MESSAGE      the email to forward (database id)
+  --to TO                primary recipient: email or person (repeatable, explicit)
+  --cc CC                CC recipient: address or person (repeatable)
+  --bcc BCC              BCC recipient: address or person (repeatable); explicit, never inherited
+                         from the original email
+  --text TEXT            body in simple Markdown (paragraphs, "- " lists, **bold**, *italic*,
+                         [text](url))
+  --file FILE            read message text from file
+  --subject SUBJECT      message subject
+  --attach ATTACH        local file to attach (repeatable, bound to pre-flight by SHA-256)
+  --inline NAME=PATH     image shown in the body at the placeholder [image: NAME] (PNG, JPEG or GIF,
+                         repeatable), bound to the pre-flight by its SHA-256
+  --preflight PREFLIGHT  confirmed pre-flight reference (PF-N)
+  --proposal PROPOSAL    proposal id
+  --approval APPROVAL    the owner's approval: where and when they said yes (e.g. "notes <id>",
+                         "phone call, 12/07"); verified only with [approval] verify
+  --dry-run              dry run: check all rules without sending or consuming
+  --draft                create draft only without sending (same pre-flight & consent checks)
+  --no-bridge            skip immediate notification to the control bridge
+$ visum mail refetch-bodies --help
+[exit 0]
+usage: visum mail refetch-bodies [-h] [--since SINCE] [--limit LIMIT] [--apply]
+
+restore line breaks and lists of Microsoft 365 emails stored flattened: reads each body again from
+the source (read-only, body only, throttled); dry run by default, --apply backs up the database
+first and rewrites only the bodies that differ by structure alone; every active Microsoft 365
+account, --limit per account
+
+options:
+  -h, --help            show this help message and exit
+  --since SINCE         only emails received on or after this date (e.g. 2026-09-01)
+  --limit LIMIT         at most N emails, the most recent first
+  --apply               back up the database, then rewrite; without this flag nothing is written
+$ visum mail reply --help
+[exit 0]
+usage: visum mail reply [-h] --message MESSAGE [--to TO] [--cc CC] [--bcc BCC] [--text TEXT]
+       [--file FILE] [--subject SUBJECT] [--attach ATTACH] [--inline NAME=PATH]
+       [--preflight PREFLIGHT] [--proposal PROPOSAL] [--approval APPROVAL] [--dry-run] [--draft]
+       [--no-bridge]
+
+reply by email (explicit recipients, optional CC, editable subject)
+
+options:
+  -h, --help             show this help message and exit
+  --message MESSAGE      the email being answered (database id)
+  --to TO                primary recipient: email or person (repeatable, explicit)
+  --cc CC                CC recipient: address or person (repeatable)
+  --bcc BCC              BCC recipient: address or person (repeatable); explicit, never inherited
+                         from the original email
+  --text TEXT            body in simple Markdown (paragraphs, "- " lists, **bold**, *italic*,
+                         [text](url))
+  --file FILE            read message text from file
+  --subject SUBJECT      message subject
+  --attach ATTACH        local file to attach (repeatable, bound to pre-flight by SHA-256)
+  --inline NAME=PATH     image shown in the body at the placeholder [image: NAME] (PNG, JPEG or GIF,
+                         repeatable), bound to the pre-flight by its SHA-256
+  --preflight PREFLIGHT  confirmed pre-flight reference (PF-N)
+  --proposal PROPOSAL    proposal id
+  --approval APPROVAL    the owner's approval: where and when they said yes (e.g. "notes <id>",
+                         "phone call, 12/07"); verified only with [approval] verify
+  --dry-run              dry run: check all rules without sending or consuming
+  --draft                create draft only without sending (same pre-flight & consent checks)
+  --no-bridge            skip immediate notification to the control bridge
+$ visum mail search --help
+[exit 0]
+usage: visum mail search [-h] [--max MAX] [--space SPACE] [--category {personal,work,other}]
+       [--account ACCOUNT] [--tool TOOL] [--connector CONNECTOR] query
+
+search at the source (provider syntax), read-only; every active account that searches mails, hits
+merged newest first
+
+positional arguments:
+  query                 search query (e.g. "from:alex@example.com newer_than:7d")
+
+options:
+  -h, --help                        show this help message and exit
+  --max MAX                         maximum number of results
+  --space SPACE                     target or filter space (slug or name)
+  --category {personal,work,other}  space category (personal|work|other)
+  --account ACCOUNT                 target or filter account (slug or identifier)
+  --tool TOOL                       target or filter tool (e.g. outlook, teams, gmail, gcal)
+  --connector CONNECTOR             target or filter connector (e.g. m365, gmail)
+$ visum mail thread --help
+[exit 0]
+usage: visum mail thread [-h] --message MESSAGE
+
+read the full thread of a known email from the source (read-only)
+
+options:
+  -h, --help            show this help message and exit
+  --message MESSAGE     an email of the thread (database id)
+$ visum mandate --help
+[exit 0]
+usage: visum mandate [-h] <verb> ...
+
+mandates: what the owner authorizes, under which conditions (a message goes out alone only to answer
+someone, on an allowed topic)
+
+positional arguments:
+  <verb>
+  confirm               activate a proposed mandate (owner's approval required)
+  list                  active and proposed mandates (--all: full history); flags due reviews
+  refuse                owner declines a proposed mandate
+  review                monthly review: owner keeps an active mandate
+  revoke                revoke a mandate (rules stop applying, nothing is deleted)
+  set                   create a mandate: active with --approval, otherwise proposed; requires at
+                        least one matrix rule
+  suggestions           decision log stats by conversation x person x topic (no fixed rule: agent
+                        judgment)
+  topics                add to a mandate the topics it answers on its own (owner's approval
+                        required); its words do not change
+
+options:
+  -h, --help            show this help message and exit
+$ visum mandate
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum mandate nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from confirm, list, refuse, review, revoke, set, suggestions, topics)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json mandate nope
+[exit 2]
+{
+ "ok": false,
+ "command": "mandate",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from confirm, list, refuse, review, revoke, set, suggestions, topics)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum mandate confirm --help
+[exit 0]
+usage: visum mandate confirm [-h] --approval APPROVAL [--reason REASON] id
+
+activate a proposed mandate (owner's approval required)
+
+positional arguments:
+  id                    mandate id
+
+options:
+  -h, --help            show this help message and exit
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
+  --reason REASON       reason or justification
+$ visum mandate list --help
+[exit 0]
+usage: visum mandate list [-h] [--all]
+
+active and proposed mandates (--all: full history); flags due reviews
+
+options:
+  -h, --help            show this help message and exit
+  --all                 include closed or obsolete items
+$ visum mandate refuse --help
+[exit 0]
+usage: visum mandate refuse [-h] --approval APPROVAL [--reason REASON] id
+
+owner declines a proposed mandate
+
+positional arguments:
+  id                    mandate id
+
+options:
+  -h, --help            show this help message and exit
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
+  --reason REASON       reason or justification
+$ visum mandate review --help
+[exit 0]
+usage: visum mandate review [-h] --approval APPROVAL [--remark REMARK] id
+
+monthly review: owner keeps an active mandate
+
+positional arguments:
+  id                    mandate id
+
+options:
+  -h, --help            show this help message and exit
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
+  --remark REMARK       remark recorded with the review
+$ visum mandate revoke --help
+[exit 0]
+usage: visum mandate revoke [-h] --approval APPROVAL [--reason REASON] id
+
+revoke a mandate (rules stop applying, nothing is deleted)
+
+positional arguments:
+  id                    mandate id
+
+options:
+  -h, --help            show this help message and exit
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
+  --reason REASON       reason or justification
+$ visum mandate set --help
+[exit 0]
+usage: visum mandate set [-h] --title TITLE [--text TEXT] [--channel CHANNEL]
+       [--channel-type {conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}]
+       [--person PERSON] [--topic TOPIC] [--group GROUP] [--send {auto,proposal,never}]
+       [--mark {marked,ninja}] [--marked-text MARKED_TEXT] [--line LINE] [--approval APPROVAL]
+       [--commitment] [--supervision {report_each_time,report_at_checkpoint,none,per_phase}]
+       [--expires-at EXPIRES_AT] [--origin {owner,suggested,assistant,import}]
+       [--justification JUSTIFICATION] [--ticket TICKET]
+
+create a mandate: active with --approval, otherwise proposed; requires at least one matrix rule
+
+options:
+  -h, --help                                  show this help message and exit
+  --title TITLE                               mandate title
+  --text TEXT                                 message or content text
+  --channel CHANNEL                           channel (id, title or external ref)
+  --channel-type {conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}
+                                              conversation type
+  --person PERSON                             person (id, slug, name or email)
+  --topic TOPIC                               topic (id, slug or label)
+  --group GROUP                               contact group slug
+  --send {auto,proposal,never}                primary rule send mode
+  --mark {marked,ninja}                       marked ("🤖 Assistant") or ninja; default marked
+                                              (configurable)
+  --marked-text MARKED_TEXT                   mention that marks a sent message, in place of the
+                                              default one
+  --line LINE                                 additional matrix rule line
+                                              (channel=...;person=...;topic=...;send=...;mark=...)
+  --approval APPROVAL                         the owner's approval: where and when they said yes
+                                              (e.g. "notes <id>", "phone call, 12/07"); verified
+                                              only with [approval] verify
+  --commitment                                the mandate allows texts that COMMIT the owner
+                                              (staffing, figures, costs, meeting, taking a topic
+                                              on); never by default; activating it requires the
+                                              owner's approval
+  --supervision {report_each_time,report_at_checkpoint,none,per_phase}
+                                              how the agent's sends are supervised
+  --expires-at EXPIRES_AT                     ISO expiration date (optional; no expiry by default)
+  --origin {owner,suggested,assistant,import}
+                                              who proposed the mandate: owner, suggested, assistant
+                                              or import
+  --justification JUSTIFICATION               why the mandate is granted
+  --ticket TICKET                             ticket reference of the mandate
+$ visum mandate suggestions --help
+[exit 0]
+usage: visum mandate suggestions [-h]
+
+decision log stats by conversation x person x topic (no fixed rule: agent judgment)
+
+options:
+  -h, --help            show this help message and exit
+$ visum mandate topics --help
+[exit 0]
+usage: visum mandate topics [-h] --topic TOPIC --approval APPROVAL id
+
+add to a mandate the topics it answers on its own (owner's approval required); its words do not
+change
+
+positional arguments:
+  id                    mandate id
+
+options:
+  -h, --help            show this help message and exit
+  --topic TOPIC         topic (id, slug or label)
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
+$ visum mcp --help
+[exit 0]
+usage: visum mcp [-h]
+
+serve Visum read and guarded write tools as an MCP server over stdio (JSON-RPC 2.0, zero network
+port)
+
+options:
+  -h, --help            show this help message and exit
+$ visum message --help
+[exit 0]
+usage: visum message [-h] <verb> ...
+
+messages: search, show, qualify, sender
+
+positional arguments:
+  <verb>
+  backfill-bursts       close proposed burst messages left open after a completed send; dry run by
+                        default, --apply writes
+  confirm               settle the messages of a conversation that a reply of the owner may cover
+                        (`to_confirm`), after reading that reply
+  mark                  mark one email in the owner's mailbox (flag or star) on their approval;
+                        --remove takes away a mark Visum set itself, never one the owner set
+  qualify               set status, topic, case, or follow-up on a message (logged in the message
+                        status history)
+  refetch-mail-fields   fill the typed mail fields (sender, reply-to, blind copy, list, flag, DMARC)
+                        of emails collected before they were stored: reads each one again from the
+                        source (read-only, throttled); dry run by default, --apply backs the
+                        database up first, then writes the typed fields (a row from an older parser
+                        is replaced whole) and the address rows still missing; a run cut by --limit
+                        or --budget-seconds resumes where it stopped
+  refetch-source-class  fill the source classification (primary or other) of emails collected before
+                        it was stored: reads each one again from the source (read-only, labels or
+                        inferenceClassification only, throttled); dry run by default, --apply backs
+                        up the database first and writes only rows still empty
+  search                full-text search (subject and body)
+  sender                correct who wrote a message (owner's approval required for `owner`)
+  sender-backfill       backfill `sender` on messages missing it, return counts and list
+                        `assistant_presumed` items to confirm; idempotent, non-destructive
+  show                  message details, conversation, links; --fresh re-reads from the connector
+
+options:
+  -h, --help            show this help message and exit
+$ visum message
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum message nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from backfill-bursts, confirm, mark, qualify, refetch-mail-fields, refetch-source-class, search, sender, sender-backfill, show)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json message nope
+[exit 2]
+{
+ "ok": false,
+ "command": "message",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from backfill-bursts, confirm, mark, qualify, refetch-mail-fields, refetch-source-class, search, sender, sender-backfill, show)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum message backfill-bursts --help
+[exit 0]
+usage: visum message backfill-bursts [-h] [--dry-run] [--apply]
+
+close proposed burst messages left open after a completed send; dry run by default, --apply writes
+
+options:
+  -h, --help            show this help message and exit
+  --dry-run             dry run: check all rules without sending or consuming
+  --apply               mark the listed burst messages as sent (reason: burst_of_send #ID)
+$ visum message confirm --help
+[exit 0]
+usage: visum message confirm [-h] --outcome {settled,to_reply} discussion
+
+settle the messages of a conversation that a reply of the owner may cover (`to_confirm`), after
+reading that reply
+
+positional arguments:
+  discussion            conversation id, as listed by `to-handle`
+
+options:
+  -h, --help                    show this help message and exit
+  --outcome {settled,to_reply}  settled: the reply answers, close them; to_reply: something is still
+                                expected (when in doubt)
+$ visum message mark --help
+[exit 0]
+usage: visum message mark [-h] [--remove] [--approval APPROVAL] id
+
+mark one email in the owner's mailbox (flag or star) on their approval; --remove takes away a mark
+Visum set itself, never one the owner set
+
+positional arguments:
+  id                    message id
+
+options:
+  -h, --help            show this help message and exit
+  --remove              remove the mark Visum set on this email
+  --approval APPROVAL   the owner's approval: where and when they said yes; required
+$ visum message qualify --help
+[exit 0]
+usage: visum message qualify [-h] [--status {new,to_read,to_reply,proposed,sent,closed,ignored}]
+       [--topic TOPIC] [--no-reply] [--case CASE] [--retry RETRY] [--todo TODO] [--ticket TICKET]
+       [--reason REASON] [--approval APPROVAL] [--full-rules] id
+
+set status, topic, case, or follow-up on a message (logged in the message status history)
+
+positional arguments:
+  id                    message id
+
+options:
+  -h, --help                                  show this help message and exit
+  --status {new,to_read,to_reply,proposed,sent,closed,ignored}
+                                              status filter or new status
+  --topic TOPIC                               slug, id or `none`
+  --no-reply                                  no answer is needed: close it, and never list it as
+                                              closed without a reply
+  --case CASE                                 id or `none`
+  --retry RETRY                               YYYY-MM-DD, ISO or `none`
+  --todo TODO                                 what is left to do at that date, even on a closed
+                                              message: the checkpoint brings it back
+  --ticket TICKET                             the ticket noted for this message
+  --reason REASON                             reason or justification
+  --approval APPROVAL                         the owner's approval: where and when they said yes
+                                              (e.g. "notes <id>", "phone call, 12/07"); verified
+                                              only with [approval] verify; optional
+  --full-rules                                expand general global rules in full instead of a
+                                              compact ID line
+$ visum message refetch-mail-fields --help
+[exit 0]
+usage: visum message refetch-mail-fields [-h] [--account ACCOUNT] [--since SINCE] [--limit LIMIT]
+       [--budget-seconds SECONDS] [--apply]
+
+fill the typed mail fields (sender, reply-to, blind copy, list, flag, DMARC) of emails collected
+before they were stored: reads each one again from the source (read-only, throttled); dry run by
+default, --apply backs the database up first, then writes the typed fields (a row from an older
+parser is replaced whole) and the address rows still missing; a run cut by --limit or
+--budget-seconds resumes where it stopped
+
+options:
+  -h, --help                show this help message and exit
+  --account ACCOUNT         target or filter account (slug or identifier)
+  --since SINCE             only emails received on or after this date (e.g. 2026-09-01)
+  --limit LIMIT             at most N emails, the most recent first
+  --budget-seconds SECONDS  stop after N seconds; the emails not reached stay for the next run
+  --apply                   back up the database, then write; without this flag nothing is written
+$ visum message refetch-source-class --help
+[exit 0]
+usage: visum message refetch-source-class [-h] [--account ACCOUNT] [--since SINCE] [--limit LIMIT]
+       [--apply]
+
+fill the source classification (primary or other) of emails collected before it was stored: reads
+each one again from the source (read-only, labels or inferenceClassification only, throttled); dry
+run by default, --apply backs up the database first and writes only rows still empty
+
+options:
+  -h, --help            show this help message and exit
+  --account ACCOUNT     target or filter account (slug or identifier)
+  --since SINCE         only emails received on or after this date (e.g. 2026-09-01)
+  --limit LIMIT         at most N emails, the most recent first
+  --apply               back up the database, then write; without this flag nothing is written
+$ visum message search --help
+[exit 0]
+usage: visum message search [-h] [--limit LIMIT] text
+
+full-text search (subject and body)
+
+positional arguments:
+  text                  message or content text
+
+options:
+  -h, --help            show this help message and exit
+  --limit LIMIT         maximum number of results
+$ visum message sender --help
+[exit 0]
+usage: visum message sender [-h] --value {owner,assistant,other_party} [--approval APPROVAL] id
+
+correct who wrote a message (owner's approval required for `owner`)
+
+positional arguments:
+  id                    message id
+
+options:
+  -h, --help                             show this help message and exit
+  --value {owner,assistant,other_party}  sender value to set
+  --approval APPROVAL                    the owner's approval: where and when they said yes (e.g.
+                                         "notes <id>", "phone call, 12/07"); verified only with
+                                         [approval] verify; required for owner
+$ visum message sender-backfill --help
+[exit 0]
+usage: visum message sender-backfill [-h] [--dry-run]
+
+backfill `sender` on messages missing it, return counts and list `assistant_presumed` items to
+confirm; idempotent, non-destructive
+
+options:
+  -h, --help            show this help message and exit
+  --dry-run             dry run: check all rules without sending or consuming
+$ visum message show --help
+[exit 0]
+usage: visum message show [-h] [--fresh] [--full] id
+
+message details, conversation, links; --fresh re-reads from the connector
+
+positional arguments:
+  id                    message id
+
+options:
+  -h, --help            show this help message and exit
+  --fresh               re-read fresh data from the connector
+  --full                the whole text, with the quoted history of a mail
+$ visum mode --help
+[exit 0]
+usage: visum mode [-h] <verb> ...
+
+send mode: the rule matrix and what applies to a conversation
+
+positional arguments:
+  <verb>
+  matrix                active matrix (system defaults and active mandates)
+  show                  explained send-mode resolution for a conversation x person x topic
+
+options:
+  -h, --help            show this help message and exit
+$ visum mode
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum mode nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from matrix, show)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json mode nope
+[exit 2]
+{
+ "ok": false,
+ "command": "mode",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from matrix, show)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum mode matrix --help
+[exit 0]
+usage: visum mode matrix [-h]
+
+active matrix (system defaults and active mandates)
+
+options:
+  -h, --help            show this help message and exit
+$ visum mode show --help
+[exit 0]
+usage: visum mode show [-h] [--channel CHANNEL]
+       [--channel-type {conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}]
+       [--person PERSON] [--topic TOPIC]
+
+explained send-mode resolution for a conversation x person x topic
+
+options:
+  -h, --help                                  show this help message and exit
+  --channel CHANNEL                           channel (id, title or external ref)
+  --channel-type {conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}
+                                              conversation type
+  --person PERSON                             person (id, slug, name or email)
+  --topic TOPIC                               topic (id, slug or label)
+$ visum note --help
+[exit 0]
+usage: visum note [-h] <verb> ...
+
+free notes attached to records
+
+positional arguments:
+  <verb>
+  add                   add a note on a person, case, topic, message, channel, or attachment (what
+                        it holds; a new one replaces it)
+  list                  active notes (--all: include retired notes)
+  remove                retire a false or outdated note (owner's approval required; nothing is
+                        deleted)
+
+options:
+  -h, --help            show this help message and exit
+$ visum note
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum note nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from add, list, remove)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json note nope
+[exit 2]
+{
+ "ok": false,
+ "command": "note",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from add, list, remove)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum note add --help
+[exit 0]
+usage: visum note add [-h] [--author {assistant,owner}] [--source SOURCE] [--approval APPROVAL] on
+       text
+
+add a note on a person, case, topic, message, channel, or attachment (what it holds; a new one
+replaces it)
+
+positional arguments:
+  on                    <table>:<id>, e.g. person:3
+  text                  message or content text
+
+options:
+  -h, --help                  show this help message and exit
+  --author {assistant,owner}  author of the note
+  --source SOURCE             decision source (default: stated_by_owner with --approval, else
+                              assistant)
+  --approval APPROVAL         the owner's approval: where and when they said yes (e.g. "notes <id>",
+                              "phone call, 12/07"); verified only with [approval] verify
+$ visum note list --help
+[exit 0]
+usage: visum note list [-h] [--on ON] [--all] [--limit LIMIT]
+
+active notes (--all: include retired notes)
+
+options:
+  -h, --help            show this help message and exit
+  --on ON               table:id (e.g. person:27)
+  --all                 include closed or obsolete items
+  --limit LIMIT         maximum number of results
+$ visum note remove --help
+[exit 0]
+usage: visum note remove [-h] [--reason REASON] [--approval APPROVAL] id
+
+retire a false or outdated note (owner's approval required; nothing is deleted)
+
+positional arguments:
+  id                    note id
+
+options:
+  -h, --help            show this help message and exit
+  --reason REASON       reason or justification
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
+$ visum person --help
+[exit 0]
+usage: visum person [-h] <verb> ...
+
+contacts: cards, facts, trust, inventory, duplicates and merges
+
+positional arguments:
+  <verb>
+  add                   create a person (trust level: unverified)
+  alias                 add an alias (dictation, owner correction...)
+  distinct              two records are two different people: the pair is no longer suggested
+  duplicates            duplicate person candidates (name, alias, similar slug, shared identity);
+                        read-only, nothing merged
+  fact                  new version of a fact (stated_by_owner requires the owner's approval)
+  identities            identifiers of the people (address, account id), each with its system and
+                        account; read-only
+  identity-add          attach a phone number (E.164) to a known person; idempotent on the same
+                        person
+  identity-confirm      confirm identifiers that were linked to a person by name alone
+  identity-unlink       unlink identifiers that were linked to the wrong person by name alone (past
+                        messages keep their author)
+  inventory             inventory of the owner's contacts: received/sent volumes, first/last
+                        exchange, topics, profile, style, mandate, urgency (read-only)
+  merge                 transfer everything from the absorbed person to the kept one, archive the
+                        absorbed person (--dry-run = dry run)
+  merge-preview         inspect a merge (rows moved, closed, kept) to understand or manually undo it
+  nature                person nature (human|machine|list): read by the wake-up filter; an automated
+                        sender = machine
+  seal                  seal a person (owner's decision): their messages are no longer read or
+                        stored; --purge counts or removes the stored ones
+  search                fuzzy search (names, aliases, phonetics)
+  show                  full profile: facts (current and history), trust, relations, notes
+  topic                 link a person to a topic (or --remove); versioned
+  trust                 set trust level (new version)
+  unseal                lift a person's seal (owner's decision); purged messages are never restored
+
+options:
+  -h, --help            show this help message and exit
+$ visum person
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum person nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from add, alias, distinct, duplicates, fact, identities, identity-add, identity-confirm, identity-unlink, inventory, merge, merge-preview, nature, seal, search, show, topic, trust, unseal)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json person nope
+[exit 2]
+{
+ "ok": false,
+ "command": "person",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from add, alias, distinct, duplicates, fact, identities, identity-add, identity-confirm, identity-unlink, inventory, merge, merge-preview, nature, seal, search, show, topic, trust, unseal)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum person add --help
+[exit 0]
+usage: visum person add [-h] [--slug SLUG] [--nature {human,machine,list}] [--category CATEGORY]
+       name
+
+create a person (trust level: unverified)
+
+positional arguments:
+  name                  person name
+
+options:
+  -h, --help                     show this help message and exit
+  --slug SLUG                    stable slug of the person
+  --nature {human,machine,list}  nature: human, machine or list
+  --category CATEGORY            space category (personal|work|other)
+$ visum person alias --help
+[exit 0]
+usage: visum person alias [-h] [--origin {dictated,directory,signature,owner_correction,import}]
+       [--approval APPROVAL] ref alias
+
+add an alias (dictation, owner correction...)
+
+positional arguments:
+  ref                   person id or slug
+  alias                 alias to add
+
+options:
+  -h, --help                                  show this help message and exit
+  --origin {dictated,directory,signature,owner_correction,import}
+                                              where the alias comes from: dictation, directory,
+                                              signature, owner correction or import
+  --approval APPROVAL                         the owner's approval: where and when they said yes
+                                              (e.g. "notes <id>", "phone call, 12/07"); verified
+                                              only with [approval] verify
+$ visum person distinct --help
+[exit 0]
+usage: visum person distinct [-h] personne autre
+
+two records are two different people: the pair is no longer suggested
+
+positional arguments:
+  personne              one person (id or slug)
+  autre                 the other person (id or slug)
+
+options:
+  -h, --help            show this help message and exit
+$ visum person duplicates --help
+[exit 0]
+usage: visum person duplicates [-h] [--limit LIMIT]
+
+duplicate person candidates (name, alias, similar slug, shared identity); read-only, nothing merged
+
+options:
+  -h, --help            show this help message and exit
+  --limit LIMIT         maximum number of results
+$ visum person fact --help
+[exit 0]
+usage: visum person fact [-h] --attribute ATTRIBUTE --value VALUE
+       --source {stated_by_owner,reference_data,observed,inferred,assumed} [--proof PROOF]
+       [--approval APPROVAL] ref
+
+new version of a fact (stated_by_owner requires the owner's approval)
+
+positional arguments:
+  ref                   person id or slug
+
+options:
+  -h, --help                                  show this help message and exit
+  --attribute ATTRIBUTE                       attribute of the fact
+  --value VALUE                               value of the fact
+  --source {stated_by_owner,reference_data,observed,inferred,assumed}
+                                              decision source (default: stated_by_owner with
+                                              --approval, else assistant)
+  --proof PROOF                               proof of the fact
+  --approval APPROVAL                         the owner's approval: where and when they said yes
+                                              (e.g. "notes <id>", "phone call, 12/07"); verified
+                                              only with [approval] verify
+$ visum person identities --help
+[exit 0]
+usage: visum person identities [-h] [--by-name] [personne]
+
+identifiers of the people (address, account id), each with its system and account; read-only
+
+positional arguments:
+  personne              only this person
+
+options:
+  -h, --help            show this help message and exit
+  --by-name             only those linked by name alone and not confirmed yet
+$ visum person identity-add --help
+[exit 0]
+usage: visum person identity-add [-h] --phone PHONE personne
+
+attach a phone number (E.164) to a known person; idempotent on the same person
+
+positional arguments:
+  personne              person (id, slug, or exact name)
+
+options:
+  -h, --help            show this help message and exit
+  --phone PHONE         phone number (normalized to E.164)
+$ visum person identity-confirm --help
+[exit 0]
+usage: visum person identity-confirm [-h] identity ...
+
+confirm identifiers that were linked to a person by name alone
+
+positional arguments:
+  identity ...          identity ids (see `person identities`)
+
+options:
+  -h, --help            show this help message and exit
+$ visum person identity-unlink --help
+[exit 0]
+usage: visum person identity-unlink [-h] identity ...
+
+unlink identifiers that were linked to the wrong person by name alone (past messages keep their
+author)
+
+positional arguments:
+  identity ...          identity ids (see `person identities`)
+
+options:
+  -h, --help            show this help message and exit
+$ visum person inventory --help
+[exit 0]
+usage: visum person inventory [-h] [--sort {volume,recent,name}]
+       [--status {never_presented,no_profile,style_not_validated,no_mandate,to_qualify}]
+       [--nature {human,machine,list}] [--min-messages MIN_MESSAGES] [--limit LIMIT] [--brief]
+
+inventory of the owner's contacts: received/sent volumes, first/last exchange, topics, profile,
+style, mandate, urgency (read-only)
+
+options:
+  -h, --help                                  show this help message and exit
+  --sort {volume,recent,name}                 sort order: volume, recent or name
+  --status {never_presented,no_profile,style_not_validated,no_mandate,to_qualify}
+                                              keep only this status
+  --nature {human,machine,list}               keep only this nature (default human; the owner
+                                              decides a reclassification with person nature)
+  --min-messages MIN_MESSAGES                 minimum volume (default 1; 0: every known human)
+  --limit LIMIT                               number of rows (default 100; 0: all)
+  --brief                                     counts by status only
+$ visum person merge --help
+[exit 0]
+usage: visum person merge [-h] [--dry-run] [--force-nature] keep absorbed
+
+transfer everything from the absorbed person to the kept one, archive the absorbed person (--dry-run
+= dry run)
+
+positional arguments:
+  keep                  person kept
+  absorbed              person absorbed (archived)
+
+options:
+  -h, --help            show this help message and exit
+  --dry-run             dry run: check all rules without sending or consuming
+  --force-nature        allow machine/list <-> human
+$ visum person merge-preview --help
+[exit 0]
+usage: visum person merge-preview [-h] [--ids] id
+
+inspect a merge (rows moved, closed, kept) to understand or manually undo it
+
+positional arguments:
+  id                    merge id
+
+options:
+  -h, --help            show this help message and exit
+  --ids                 complete list of the postponed ids
+$ visum person nature --help
+[exit 0]
+usage: visum person nature [-h] --nature {human,machine,list} --approval APPROVAL ref
+
+person nature (human|machine|list): read by the wake-up filter; an automated sender = machine
+
+positional arguments:
+  ref                   person id or slug
+
+options:
+  -h, --help                     show this help message and exit
+  --nature {human,machine,list}  nature: human, machine or list
+  --approval APPROVAL            the owner's approval: where and when they said yes (e.g. "notes
+                                 <id>", "phone call, 12/07"); verified only with [approval] verify
+$ visum person seal --help
+[exit 0]
+usage: visum person seal [-h] [--purge] [--apply] --approval APPROVAL ref
+
+seal a person (owner's decision): their messages are no longer read or stored; --purge counts or
+removes the stored ones
+
+positional arguments:
+  ref                   person id or slug
+
+options:
+  -h, --help            show this help message and exit
+  --purge               count the sealed messages of this person and what hangs on them (dry run,
+                        counts only)
+  --apply               with --purge: back up the database, then delete what the dry run counts
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
+$ visum person search --help
+[exit 0]
+usage: visum person search [-h] [--limit LIMIT] text
+
+fuzzy search (names, aliases, phonetics)
+
+positional arguments:
+  text                  name, alias or dictated fragment
+
+options:
+  -h, --help            show this help message and exit
+  --limit LIMIT         maximum number of results
+$ visum person show --help
+[exit 0]
+usage: visum person show [-h] ref
+
+full profile: facts (current and history), trust, relations, notes
+
+positional arguments:
+  ref                   id or slug
+
+options:
+  -h, --help            show this help message and exit
+$ visum person topic --help
+[exit 0]
+usage: visum person topic [-h] [--role ROLE]
+       [--source {stated_by_owner,reference_data,observed,inferred,assumed}] [--remove]
+       [--approval APPROVAL] ref topic
+
+link a person to a topic (or --remove); versioned
+
+positional arguments:
+  ref                   person id or slug
+  topic                 topic slug or id
+
+options:
+  -h, --help                                  show this help message and exit
+  --role ROLE                                 role of the person on the topic
+  --source {stated_by_owner,reference_data,observed,inferred,assumed}
+                                              decision source (default: stated_by_owner with
+                                              --approval, else assistant)
+  --remove                                    remove reaction or window
+  --approval APPROVAL                         the owner's approval: where and when they said yes
+                                              (e.g. "notes <id>", "phone call, 12/07"); verified
+                                              only with [approval] verify
+$ visum person trust --help
+[exit 0]
+usage: visum person trust [-h] --level {to_qualify,medium,high} --reason REASON
+       [--approval APPROVAL] ref
+
+set trust level (new version)
+
+positional arguments:
+  ref                   person id or slug
+
+options:
+  -h, --help                        show this help message and exit
+  --level {to_qualify,medium,high}  trust level
+  --reason REASON                   reason or justification
+  --approval APPROVAL               the owner's approval: where and when they said yes (e.g. "notes
+                                    <id>", "phone call, 12/07"); verified only with [approval]
+                                    verify
+$ visum person unseal --help
+[exit 0]
+usage: visum person unseal [-h] --approval APPROVAL ref
+
+lift a person's seal (owner's decision); purged messages are never restored
+
+positional arguments:
+  ref                   person id or slug
+
+options:
+  -h, --help            show this help message and exit
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
+$ visum phase --help
+[exit 0]
+usage: visum phase [-h] <verb> ...
+
+adoption phase of the assistant: show and set
+
+positional arguments:
+  <verb>
+  set                   change operating phase (owner's approval required)
+  show                  current phase (adoption|cruise) and its reporting requirements
+
+options:
+  -h, --help            show this help message and exit
+$ visum phase
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum phase nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from set, show)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json phase nope
+[exit 2]
+{
+ "ok": false,
+ "command": "phase",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from set, show)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum phase set --help
+[exit 0]
+usage: visum phase set [-h] --approval APPROVAL {adoption,cruise}
+
+change operating phase (owner's approval required)
+
+positional arguments:
+  {adoption,cruise}     phase: adoption or cruise
+
+options:
+  -h, --help            show this help message and exit
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
+$ visum phase show --help
+[exit 0]
+usage: visum phase show [-h]
+
+current phase (adoption|cruise) and its reporting requirements
+
+options:
+  -h, --help            show this help message and exit
+$ visum preflight --help
+[exit 0]
+usage: visum preflight [-h] <verb> ...
+
+pre-flight: the mandatory check before any external write
+
+positional arguments:
+  <verb>
+  cancel                cancel an unconsumed pre-flight
+  confirm               bind the exact text (sha256): confirms the pre-flight
+  list                  recent pre-flights (live computed states)
+  open                  declare a write (channel, recipients, topic, commitment): returns rules,
+                        owner's tone, facts, alerts
+  show                  inspect a pre-flight, its rendered context, and its state
+
+options:
+  -h, --help            show this help message and exit
+$ visum preflight
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum preflight nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from cancel, confirm, list, open, show)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json preflight nope
+[exit 2]
+{
+ "ok": false,
+ "command": "preflight",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from cancel, confirm, list, open, show)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum preflight cancel --help
+[exit 0]
+usage: visum preflight cancel [-h] reference
+
+cancel an unconsumed pre-flight
+
+positional arguments:
+  reference             pre-flight reference (PF-N)
+
+options:
+  -h, --help            show this help message and exit
+$ visum preflight confirm --help
+[exit 0]
+usage: visum preflight confirm [-h] [--text TEXT] [--file FILE] [--remove] [--subject SUBJECT]
+       [--attach ATTACH] [--inline NAME=PATH] [--seen SEEN] [--despite-content CODE] reference
+
+bind the exact text (sha256): confirms the pre-flight
+
+positional arguments:
+  reference             pre-flight reference (PF-N)
+
+options:
+  -h, --help              show this help message and exit
+  --text TEXT             final text (reaction: the emoji); not needed when the pre-flight was
+                          opened with --proposal
+  --file FILE             read message text from file
+  --remove                reaction: removal
+  --subject SUBJECT       mail: the subject, bound to the confirmation (required for a new email)
+  --attach ATTACH         mail: re-declares the attachments (otherwise those declared at opening,
+                          read again here)
+  --inline NAME=PATH      mail or Teams message: re-declares the inline images (otherwise those
+                          declared at opening, read again here)
+  --seen SEEN             summary of context reviewed (recorded for audit)
+  --despite-content CODE  override a blocking content-check finding (literal_escape,
+                          unfilled_placeholder); repeatable, recorded in the pre-flight context
+$ visum preflight list --help
+[exit 0]
+usage: visum preflight list [-h] [--state {open,confirmed,consumed,expired,cancelled}]
+       [--limit LIMIT]
+
+recent pre-flights (live computed states)
+
+options:
+  -h, --help                                  show this help message and exit
+  --state {open,confirmed,consumed,expired,cancelled}
+                                              target status
+  --limit LIMIT                               maximum number of results
+$ visum preflight open --help
+[exit 0]
+usage: visum preflight open [-h] [--channel CHANNEL] [--recipient RECIPIENT]
+       [--conversation-title CONVERSATION_TITLE] [--topic TOPIC] [--message MESSAGE]
+       [--proposal PROPOSAL] [--action {message,mail,agenda,reaction}]
+       [--operation {reply,create,modify,delete,meeting}] [--invitee INVITEE] [--optional OPTIONAL]
+       [--no-teams] [--event EVENT] [--answer {accept,decline,tentative}] [--fields FIELDS]
+       [--start START] [--end END] [--shown-as SHOWN_AS] [--private] [--day DAY] [--agenda AGENDA]
+       [--space SPACE] [--account ACCOUNT] [--connector CONNECTOR] [--qualify-later]
+       [--mail-operation {forward,reply,create}] [--to TO] [--cc CC] [--bcc BCC] [--attach ATTACH]
+       [--inline NAME=PATH] [--commitment {yes,no}]
+
+declare a write (channel, recipients, topic, commitment): returns rules, owner's tone, facts, alerts
+
+options:
+  -h, --help                                  show this help message and exit
+  --channel CHANNEL                           id, external identifier (e.g. the notes chat's) or
+                                              exact title; optional with --message (deduced from the
+                                              message)
+  --recipient RECIPIENT                       person (id, slug, exact name), repeatable; the owner
+                                              for their notes chat
+  --conversation-title CONVERSATION_TITLE     name (topic) of the NEW group chat (without --channel
+                                              or --message, 2 or more recipients), optional
+  --topic TOPIC                               known slug or free text (flagged "to be framed")
+  --message MESSAGE                           message being answered (required for a reaction);
+                                              without --channel or --message, `--action message
+                                              --recipient P` targets the one-to-one chat with P
+                                              (created on send if it does not exist); several
+                                              --recipient: a new group chat
+  --proposal PROPOSAL                         decided proposal whose final text the pre-flight
+                                              binds; its message or conversation, recipient and
+                                              topic are taken from it
+  --action {message,mail,agenda,reaction}     default from channel: message, mail, or agenda
+  --operation {reply,create,modify,delete,meeting}
+                                              calendar: the declared write (commitment computed by
+                                              the code); meeting = meeting with attendees and a
+                                              Teams link, create = block without attendees
+  --invitee INVITEE                           calendar, meeting: required attendee, address or
+                                              person (repeatable); the EXACT list is bound to the
+                                              confirmation
+  --optional OPTIONAL                         calendar, meeting: optional attendee (repeatable)
+  --no-teams                                  calendar, meeting: without a Teams link
+  --event EVENT                               calendar: database id, Graph id or ical_uid (except
+                                              create)
+  --answer {accept,decline,tentative}         calendar, reply
+  --fields FIELDS                             calendar, modify: changed fields (start,end,topic…);
+                                              without it: the schedule is assumed to change
+  --start START                               calendar, create/modify: to compute conflicts (local
+                                              time)
+  --end END                                   end datetime of the planned action
+  --shown-as SHOWN_AS                         how the slot shows: free, busy, tentative or oof
+  --private                                   calendar, create/modify: private event (sensitivity
+                                              private)
+  --day DAY                                   calendar, create/modify: all day
+                                              YYYY-MM-DD[..YYYY-MM-DD] (replaces --start/--end)
+  --agenda AGENDA                             calendar, create/meeting/modify: name or identifier of
+                                              the target calendar (default primary)
+  --space SPACE                               target or filter space (slug or name)
+  --account ACCOUNT                           target or filter account (slug or identifier)
+  --connector CONNECTOR                       target or filter connector (e.g. m365, gmail)
+  --qualify-later                             escape hatch: open pre-flight even if a recipient or
+                                              topic is not yet qualified
+  --mail-operation {forward,reply,create}     mail (--action mail): forward a received email, reply
+                                              to it or create one; EXPLICIT --to / --cc / --bcc
+                                              (address or person), never those of the original email
+  --to TO                                     primary recipient: email or person (repeatable,
+                                              explicit)
+  --cc CC                                     mail: CC, address or person (repeatable)
+  --bcc BCC                                   mail: BCC, address or person (repeatable); explicit,
+                                              never inherited
+  --attach ATTACH                             mail: local file to attach (repeatable), shown with
+                                              its sha256
+  --inline NAME=PATH                          mail or Teams message: image shown in the body at
+                                              [image: NAME] (PNG, JPEG or GIF, repeatable), shown
+                                              with its name, size, type and sha256
+  --commitment {yes,no}                       REQUIRED: does this text commit the owner (staffing,
+                                              figures, costs, meeting, taking ownership of a topic)?
+                                              "yes" refused without a mandate
+$ visum preflight show --help
+[exit 0]
+usage: visum preflight show [-h] reference
+
+inspect a pre-flight, its rendered context, and its state
+
+positional arguments:
+  reference             pre-flight reference (PF-N)
+
+options:
+  -h, --help            show this help message and exit
+$ visum proposal --help
+[exit 0]
+usage: visum proposal [-h] <verb> ...
+
+reply proposals: list, show, decide
+
+positional arguments:
+  <verb>
+  decide                log the owner's answer (owner's approval) and compute the verdict
+  drop                  put away drafts that are no longer wanted (nothing is sent, no approval
+                        needed)
+  list                  the replies proposed (--all: every entry of the decision log)
+  show                  inspect a proposal, the owner's answers, and sends
+
+options:
+  -h, --help            show this help message and exit
+$ visum proposal
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum proposal nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from decide, drop, list, show)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json proposal nope
+[exit 2]
+{
+ "ok": false,
+ "command": "proposal",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from decide, drop, list, show)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum proposal decide --help
+[exit 0]
+usage: visum proposal decide [-h] --answer {validated_as_is,corrected,refused,no_follow_up}
+       --approval APPROVAL [--final-text FINAL_TEXT] [--remark REMARK] id
+
+log the owner's answer (owner's approval) and compute the verdict
+
+positional arguments:
+  id                    proposal id
+
+options:
+  -h, --help                                  show this help message and exit
+  --answer {validated_as_is,corrected,refused,no_follow_up}
+                                              owner's answer: validated_as_is, corrected, refused or
+                                              no_follow_up
+  --approval APPROVAL                         the owner's approval: where and when they said yes
+                                              (e.g. "notes <id>", "phone call, 12/07"); verified
+                                              only with [approval] verify
+  --final-text FINAL_TEXT                     text the owner corrected to (with corrected)
+  --remark REMARK                             remark on the decision
+$ visum proposal drop --help
+[exit 0]
+usage: visum proposal drop [-h] [--messages {closed,to_reply}] [--reason REASON] id ...
+
+put away drafts that are no longer wanted (nothing is sent, no approval needed)
+
+positional arguments:
+  id ...                proposal id
+
+options:
+  -h, --help                    show this help message and exit
+  --messages {closed,to_reply}  what its messages become (default: back to handle)
+  --reason REASON               why, kept in the history
+$ visum proposal list --help
+[exit 0]
+usage: visum proposal list [-h] [--state {open,decided,sent,abandoned}] [--message MESSAGE]
+       [--limit LIMIT] [--all]
+
+the replies proposed (--all: every entry of the decision log)
+
+options:
+  -h, --help                             show this help message and exit
+  --state {open,decided,sent,abandoned}  target status
+  --message MESSAGE                      message id
+  --limit LIMIT                          maximum number of results
+  --all                                  with the entries of the decision log that propose nothing
+$ visum proposal show --help
+[exit 0]
+usage: visum proposal show [-h] id
+
+inspect a proposal, the owner's answers, and sends
+
+positional arguments:
+  id                    proposal id
+
+options:
+  -h, --help            show this help message and exit
+$ visum propose --help
+[exit 0]
+usage: visum propose [-h] [--person PERSON] [--account ACCOUNT] [--text TEXT] [--file FILE]
+       --judgment {yes,no} --reason REASON [--options OPTIONS] [--exact] [--despite-reaction]
+       [message]
+
+propose a reply to the owner: locks the mode, marks the message as proposed, posts the question
+
+positional arguments:
+  message               message being replied to (or --person)
+
+options:
+  -h, --help            show this help message and exit
+  --person PERSON       first message to this person, without an original message (existing
+                        one-to-one chat, otherwise created at send time); repeatable: new group
+                        conversation
+  --account ACCOUNT     target or filter account (slug or identifier)
+  --text TEXT           message or content text
+  --file FILE           read message text from file
+  --judgment {yes,no}   `auto YES/NO` judgment: could this reply have been sent on its own?
+  --reason REASON       the "because ..." of the judgment
+  --options OPTIONS     option offered to the owner (repeatable)
+  --exact               target exactly this message (not the last one of the same person's burst in
+                        the conversation)
+  --despite-reaction    propose even if the owner already reacted to the message
+$ visum react --help
+[exit 0]
+usage: visum react [-h] --message MESSAGE --reaction REACTION [--remove] [--approval APPROVAL]
+       [--preflight PREFLIGHT] [--dry-run]
+
+react (👍, ✅...) to a Teams message without sending text, according to the matrix; --dry-run
+writes nothing
+
+options:
+  -h, --help             show this help message and exit
+  --message MESSAGE      message id in the database (with a Graph identifier)
+  --reaction REACTION    emoji or like|heart|laugh|surprised|sad|angry
+  --remove               remove reaction or window
+  --approval APPROVAL    the owner's approval: where and when they said yes (e.g. "notes <id>",
+                         "phone call, 12/07"); verified only with [approval] verify; required in
+                         proposal mode
+  --preflight PREFLIGHT  CONFIRMED pre-flight reference for the reaction action (PF-12): required
+                         unless --dry-run
+  --dry-run              dry run: check all rules without sending or consuming
+$ visum reading --help
+[exit 0]
+usage: visum reading [-h] <verb> ...
+
+reading summary: close the old unread messages the owner has seen
+
+positional arguments:
+  <verb>
+  seen                  close the old unread messages (to_read shown at 2 checkpoints) on the
+                        owner's approval, reason seen_per_owner
+
+options:
+  -h, --help            show this help message and exit
+$ visum reading
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum reading nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from seen)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json reading nope
+[exit 2]
+{
+ "ok": false,
+ "command": "reading",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from seen)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum reading seen --help
+[exit 0]
+usage: visum reading seen [-h] [--conversation CONVERSATION] [--dry-run] [--approval APPROVAL]
+
+close the old unread messages (to_read shown at 2 checkpoints) on the owner's approval, reason
+seen_per_owner
+
+options:
+  -h, --help                   show this help message and exit
+  --conversation CONVERSATION  only this conversation's old unread messages (repeatable)
+  --dry-run                    dry run: check all rules without sending or consuming
+  --approval APPROVAL          the owner's approval: where and when they said yes (e.g. "notes
+                               <id>", "phone call, 12/07"); verified only with [approval] verify
+$ visum register --help
+[exit 0]
+usage: visum register [-h] <verb> ...
+
+decision register: every message that calls for a reply, with the judgment
+
+positional arguments:
+  <verb>
+  note                  add a decision-log entry for a message calling for a reply, even without
+                        action
+  show                  decision-log entries
+  summary               judgment accuracy by person x topic (--week: last 7 days)
+
+options:
+  -h, --help            show this help message and exit
+$ visum register
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum register nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from note, show, summary)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json register nope
+[exit 2]
+{
+ "ok": false,
+ "command": "register",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from note, show, summary)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum register note --help
+[exit 0]
+usage: visum register note [-h] --judgment {yes,no} --reason REASON [--options OPTIONS]
+       [--text TEXT] [--file FILE] message
+
+add a decision-log entry for a message calling for a reply, even without action
+
+positional arguments:
+  message               message id
+
+options:
+  -h, --help            show this help message and exit
+  --judgment {yes,no}   `auto YES/NO` judgment: could this reply have been sent on its own?
+  --reason REASON       the "because ..." of the judgment
+  --options OPTIONS     option offered to the owner (repeatable)
+  --text TEXT           the reply the agent would have proposed
+  --file FILE           read message text from file
+$ visum register show --help
+[exit 0]
+usage: visum register show [-h] [--message MESSAGE] [--judgment {yes,no}]
+       [--verdict {right,wrong_too_bold,to_observe}] [--action {nothing,proposed,sent}]
+       [--limit LIMIT]
+
+decision-log entries
+
+options:
+  -h, --help                                  show this help message and exit
+  --message MESSAGE                           message id
+  --judgment {yes,no}                         judgment to show
+  --verdict {right,wrong_too_bold,to_observe}
+                                              verdict to show
+  --action {nothing,proposed,sent}            default from channel: message, mail, or agenda
+  --limit LIMIT                               maximum number of results
+$ visum register summary --help
+[exit 0]
+usage: visum register summary [-h] [--week]
+
+judgment accuracy by person x topic (--week: last 7 days)
+
+options:
+  -h, --help            show this help message and exit
+  --week                ISO week to summarize (YYYY-Www)
+$ visum repo --help
+[exit 0]
+usage: visum repo [-h] <verb> ...
+
+code repositories, where they live and their project agents
+
+positional arguments:
+  <verb>
+  complete              fill repositories from live sources (the router's directory, git folders
+                        listed in `[routage] dossiers` of `assistant.ini`) without guessing
+  list                  repositories, their routing status, machines and agents
+  qualify               set a machine and/or an agent of a repository (stated_by_owner requires an
+                        approval)
+  show                  one repository: machines (order, fallbacks), agents, topics, what is missing
+
+options:
+  -h, --help            show this help message and exit
+$ visum repo
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum repo nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from complete, list, qualify, show)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json repo nope
+[exit 2]
+{
+ "ok": false,
+ "command": "repo",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from complete, list, qualify, show)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum repo complete --help
+[exit 0]
+usage: visum repo complete [-h] [--dry-run]
+
+fill repositories from live sources (the router's directory, git folders listed in `[routage]
+dossiers` of `assistant.ini`) without guessing
+
+options:
+  -h, --help            show this help message and exit
+  --dry-run             dry run: check all rules without sending or consuming
+$ visum repo list --help
+[exit 0]
+usage: visum repo list [-h] [--status {qualified,to_qualify}]
+
+repositories, their routing status, machines and agents
+
+options:
+  -h, --help                       show this help message and exit
+  --status {qualified,to_qualify}  status filter or new status
+$ visum repo qualify --help
+[exit 0]
+usage: visum repo qualify [-h] [--machine MACHINE] [--order ORDER] [--path PATH]
+       [--directory-name DIRECTORY_NAME] [--directory-listed DIRECTORY_LISTED] [--tool TOOL]
+       [--model MODEL] [--note NOTE] [--role ROLE] [--address ADDRESS] [--thread THREAD]
+       [--source {reference_data,stated_by_owner,assumed}] [--approval APPROVAL] repo
+
+set a machine and/or an agent of a repository (stated_by_owner requires an approval)
+
+positional arguments:
+  repo                  repo name or id
+
+options:
+  -h, --help                                  show this help message and exit
+  --machine MACHINE                           machine name
+  --order ORDER                               order of this machine among the machines that have the
+                                              repo (its preference)
+  --path PATH                                 path of the repo on this machine
+  --directory-name DIRECTORY_NAME             the repository's name in the project directory
+  --directory-listed DIRECTORY_LISTED         1: declared in the project directory
+  --tool TOOL                                 target or filter tool (e.g. outlook, teams, gmail,
+                                              gcal)
+  --model MODEL                               model of the agent that usually works on the repo
+  --note NOTE                                 free note on the agent that usually works on the repo
+  --role ROLE                                 role of the agent that usually works on the repo
+  --address ADDRESS                           agent address, e.g. repo-agent@machine
+  --thread THREAD                             thread of the agent that usually works on the repo
+                                              (number)
+  --source {reference_data,stated_by_owner,assumed}
+                                              decision source (default: stated_by_owner with
+                                              --approval, else assistant)
+  --approval APPROVAL                         the owner's approval: where and when they said yes
+                                              (e.g. "notes <id>", "phone call, 12/07"); verified
+                                              only with [approval] verify
+$ visum repo show --help
+[exit 0]
+usage: visum repo show [-h] repo
+
+one repository: machines (order, fallbacks), agents, topics, what is missing
+
+positional arguments:
+  repo                  name or id
+
+options:
+  -h, --help            show this help message and exit
+$ visum report --help
+[exit 0]
+usage: visum report [-h] <verb> ...
+
+reports to the owner on what was sent
+
+positional arguments:
+  <verb>
+  deliveries            automatic sends not yet reported to the owner, marked as reported (daily
+                        check-in)
+
+options:
+  -h, --help            show this help message and exit
+$ visum report
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum report nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from deliveries)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json report nope
+[exit 2]
+{
+ "ok": false,
+ "command": "report",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from deliveries)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum report deliveries --help
+[exit 0]
+usage: visum report deliveries [-h] [--reading]
+
+automatic sends not yet reported to the owner, marked as reported (daily check-in)
+
+options:
+  -h, --help            show this help message and exit
+  --reading             do not mark them as reported
+$ visum route --help
+[exit 0]
+usage: visum route [-h] [--person PERSON] [--topic TOPIC] [--message MESSAGE] [--text TEXT]
+
+who handles a topic, person, message or text: repository, machines, agent (DATA only, never a launch
+command)
+
+options:
+  -h, --help            show this help message and exit
+  --person PERSON       person (id, slug, name or email)
+  --topic TOPIC         topic (id, slug or label)
+  --message MESSAGE     message id
+  --text TEXT           free text to route (asked as is to an external router)
+$ visum routing --help
+[exit 0]
+usage: visum routing [-h] <verb> ...
+
+routing (who handles a topic): active router and coverage
+
+positional arguments:
+  <verb>
+  coverage              active router; topics without a repository, repositories without a machine,
+                        an agent or a topic
+
+options:
+  -h, --help            show this help message and exit
+$ visum routing
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum routing nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from coverage)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json routing nope
+[exit 2]
+{
+ "ok": false,
+ "command": "routing",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from coverage)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum routing coverage --help
+[exit 0]
+usage: visum routing coverage [-h]
+
+active router; topics without a repository, repositories without a machine, an agent or a topic
+
+options:
+  -h, --help            show this help message and exit
+$ visum rule --help
+[exit 0]
+usage: visum rule [-h] <verb> ...
+
+rules: what the agent must remember, shown when it matters
+
+positional arguments:
+  <verb>
+  add                   add a rule: one sentence, when it matters, what it concerns
+  attach                change when a rule matters and what it concerns (each axis given is
+                        replaced)
+  confirm               the owner confirms a rule you inferred: it becomes one they stated
+  list                  rules in force (--all: removed and ended ones too)
+  remove                remove a rule (owner's approval required when they stated it; nothing is
+                        deleted)
+  show                  a rule, the words it came from, the rules it replaced, its trace
+
+options:
+  -h, --help            show this help message and exit
+$ visum rule
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum rule nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from add, attach, confirm, list, remove, show)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json rule nope
+[exit 2]
+{
+ "ok": false,
+ "command": "rule",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from add, attach, confirm, list, remove, show)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum rule add --help
+[exit 0]
+usage: visum rule add [-h]
+       --moment {message_received,writing,owner_card,closing,meeting,resuming,delegating,owner_word}
+       [--person PERSON] [--group GROUP] [--topic TOPIC] [--conversation CONVERSATION]
+       [--conversation-type {conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}]
+       [--account ACCOUNT] [--space SPACE] [--until UNTIL] [--rank RANK] [--quote QUOTE]
+       [--replaces REPLACES] [--ticket TICKET] [--approval APPROVAL] text
+
+add a rule: one sentence, when it matters, what it concerns
+
+positional arguments:
+  text                  the rule, one sentence (25 words advised)
+
+options:
+  -h, --help                                  show this help message and exit
+  --moment {message_received,writing,owner_card,closing,meeting,resuming,delegating,owner_word}
+                                              when it matters, repeatable
+  --person PERSON                             a person it concerns (id, slug or exact name),
+                                              repeatable
+  --group GROUP                               a group of people (id or slug), repeatable
+  --topic TOPIC                               a topic (id, slug or label), repeatable
+  --conversation CONVERSATION                 a conversation (id, title or external ref), repeatable
+  --conversation-type {conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}
+                                              a kind of conversation, repeatable
+  --account ACCOUNT                           an account (id, slug or identifier), repeatable
+  --space SPACE                               a space (id, slug or name), repeatable
+  --until UNTIL                               last day it applies, YYYY-MM-DD, or an ISO time
+                                              (default: no end)
+  --rank RANK                                 display order among the general rules, the smallest
+                                              first
+  --quote QUOTE                               the owner's own sentence, kept to the letter (needs
+                                              --approval)
+  --replaces REPLACES                         id of a rule this one replaces, repeatable
+  --ticket TICKET                             ticket reference of the rule
+  --approval APPROVAL                         the owner stated this rule: where and when (without
+                                              it, the rule is inferred)
+$ visum rule attach --help
+[exit 0]
+usage: visum rule attach [-h]
+       [--moment {message_received,writing,owner_card,closing,meeting,resuming,delegating,owner_word}]
+       [--person PERSON] [--group GROUP] [--topic TOPIC] [--conversation CONVERSATION]
+       [--conversation-type {conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}]
+       [--account ACCOUNT] [--space SPACE] [--until UNTIL] [--rank RANK]
+       [--clear {person,group,topic,conversation,conversation-type,account,space,case,message,until,rank}]
+       [--approval APPROVAL] id
+
+change when a rule matters and what it concerns (each axis given is replaced)
+
+positional arguments:
+  id                    rule id
+
+options:
+  -h, --help                                  show this help message and exit
+  --moment {message_received,writing,owner_card,closing,meeting,resuming,delegating,owner_word}
+                                              when it matters, repeatable
+  --person PERSON                             a person it concerns (id, slug or exact name),
+                                              repeatable
+  --group GROUP                               a group of people (id or slug), repeatable
+  --topic TOPIC                               a topic (id, slug or label), repeatable
+  --conversation CONVERSATION                 a conversation (id, title or external ref), repeatable
+  --conversation-type {conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}
+                                              a kind of conversation, repeatable
+  --account ACCOUNT                           an account (id, slug or identifier), repeatable
+  --space SPACE                               a space (id, slug or name), repeatable
+  --until UNTIL                               last day it applies, YYYY-MM-DD, or an ISO time
+                                              (default: no end)
+  --rank RANK                                 display order among the general rules, the smallest
+                                              first
+  --clear {person,group,topic,conversation,conversation-type,account,space,case,message,until,rank}
+                                              empty this, repeatable
+  --approval APPROVAL                         the owner's approval, to change the end of a rule they
+                                              stated: where and when they said it
+$ visum rule confirm --help
+[exit 0]
+usage: visum rule confirm [-h] --approval APPROVAL id
+
+the owner confirms a rule you inferred: it becomes one they stated
+
+positional arguments:
+  id                    the rule
+
+options:
+  -h, --help            show this help message and exit
+  --approval APPROVAL   the owner's approval: where and when they said it
+$ visum rule list --help
+[exit 0]
+usage: visum rule list [-h]
+       [--moment {message_received,writing,owner_card,closing,meeting,resuming,delegating,owner_word}]
+       [--person PERSON] [--group GROUP] [--topic TOPIC] [--conversation CONVERSATION]
+       [--conversation-type {conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}]
+       [--account ACCOUNT] [--space SPACE] [--to-sort] [--all] [--limit LIMIT]
+
+rules in force (--all: removed and ended ones too)
+
+options:
+  -h, --help                                  show this help message and exit
+  --moment {message_received,writing,owner_card,closing,meeting,resuming,delegating,owner_word}
+                                              when it matters, repeatable
+  --person PERSON                             a person it concerns (id, slug or exact name),
+                                              repeatable
+  --group GROUP                               a group of people (id or slug), repeatable
+  --topic TOPIC                               a topic (id, slug or label), repeatable
+  --conversation CONVERSATION                 a conversation (id, title or external ref), repeatable
+  --conversation-type {conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}
+                                              a kind of conversation, repeatable
+  --account ACCOUNT                           an account (id, slug or identifier), repeatable
+  --space SPACE                               a space (id, slug or name), repeatable
+  --to-sort                                   only the ones still to sort
+  --all                                       removed and ended ones too
+  --limit LIMIT                               at most N rules (default: all)
+$ visum rule remove --help
+[exit 0]
+usage: visum rule remove [-h] [--reason REASON] [--approval APPROVAL] id
+
+remove a rule (owner's approval required when they stated it; nothing is deleted)
+
+positional arguments:
+  id                    rule id
+
+options:
+  -h, --help            show this help message and exit
+  --reason REASON       reason or justification
+  --approval APPROVAL   the owner's approval: where and when they said it
+$ visum rule show --help
+[exit 0]
+usage: visum rule show [-h] id
+
+a rule, the words it came from, the rules it replaced, its trace
+
+positional arguments:
+  id                    rule id
+
+options:
+  -h, --help            show this help message and exit
+$ visum search --help
+[exit 0]
+usage: visum search [options] [query | index | state | install]
+
+INDICATIVE local semantic search (messages, people, topics, cases, rules, notes, log, proposals) fused with lexical search: `search "<query>"`, `search index`, `search state`, `search install`
+
+positional arguments:
+  query                  the query, or index | state | install
+
+options:
+  -h, --help             show this help message and exit
+  --types TYPES          comma-separated list among message,person,topic,case,rule,note,event,log,proposal (default: all)
+  --limit LIMIT          maximum number of results (default: 10)
+  --since SINCE          DD/MM (or YYYY-MM-DD): messages and notes since this local day
+  --person PERSON        limit to objects linked to this person
+  --space SPACE          target or filter space (slug or name)
+  --category CATEGORY    space category (perso|pro|autre)
+  --account ACCOUNT      target or filter account (slug or identifier)
+  --tool TOOL            target or filter tool (e.g. outlook, teams, gmail, gcal)
+  --with-automated       leave automated messages among the others (newsletters, alerts, notifications, `machine` or `list` people)
+  --budget-seconds S     index: stop cleanly beyond this many seconds
+  --all                  index: until everything is indexed (no per-pass cap)
+  --dry-run              index / install: count or announce, write nothing
+  --force                install: reinstall even if already installed
+$ visum send --help
+[exit 0]
+usage: visum send [-h] [--proposal PROPOSAL] [--message MESSAGE] [--person PERSON]
+       [--account ACCOUNT] [--text TEXT] [--file FILE] [--mark {marked,ninja}] [--approval APPROVAL]
+       [--subject SUBJECT] [--inline NAME=PATH] [--preflight PREFLIGHT] [--dry-run] [--no-bridge]
+
+send according to the matrix (all applicable refusals returned together); --dry-run sends nothing
+
+options:
+  -h, --help             show this help message and exit
+  --proposal PROPOSAL    proposal id
+  --message MESSAGE      message id
+  --person PERSON        first message to this person (one-to-one chat; under a mandate, with
+                         --text); repeatable: group conversation
+  --account ACCOUNT      target or filter account (slug or identifier)
+  --text TEXT            message or content text
+  --file FILE            with --person: read the text from a file
+  --mark {marked,ninja}  override matrix signature mark (switching marked -> ninja requires
+                         --approval)
+  --approval APPROVAL    the owner's approval: where and when they said yes (e.g. "notes <id>",
+                         "phone call, 12/07"); verified only with [approval] verify; required to
+                         switch from marked to ninja
+  --subject SUBJECT      mail subject (mail reply to the owner; for a third party: `visum mail
+                         forward|reply|create`)
+  --inline NAME=PATH     Teams: image shown in the body at the placeholder [image: NAME] (PNG, JPEG
+                         or GIF, repeatable); must be the images sealed at the pre-flight
+                         confirmation
+  --preflight PREFLIGHT  CONFIRMED pre-flight reference (PF-12): required unless --dry-run
+  --dry-run              dry run: check all rules without sending or consuming
+  --no-bridge            skip immediate notification to the control bridge
+$ visum serve --help
+[exit 0]
+usage: visum serve [-h] [--socket PATH]
+
+serve calls on a local Unix socket: each call runs as the Visum user, for an agent that runs as
+another user
+
+options:
+  -h, --help            show this help message and exit
+  --socket PATH         path of the socket to listen on (not needed when systemd passes the socket)
+$ visum setting --help
+[exit 0]
+usage: visum setting [-h] <verb> ...
+
+personal settings: wake hours, checkpoint times, delays
+
+positional arguments:
+  <verb>
+  list                  personal settings: value, default and where the value comes from
+  reset                 drop a value set with `setting set`: back to assistant.ini or the default
+  set                   change a personal setting, from the next pass on
+
+options:
+  -h, --help            show this help message and exit
+$ visum setting
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum setting nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from list, reset, set)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json setting nope
+[exit 2]
+{
+ "ok": false,
+ "command": "setting",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from list, reset, set)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum setting list --help
+[exit 0]
+usage: visum setting list [-h]
+
+personal settings: value, default and where the value comes from
+
+options:
+  -h, --help            show this help message and exit
+$ visum setting reset --help
+[exit 0]
+usage: visum setting reset [-h] [--space SPACE] [--approval APPROVAL] name
+
+drop a value set with `setting set`: back to assistant.ini or the default
+
+positional arguments:
+  name                  setting name
+
+options:
+  -h, --help            show this help message and exit
+  --space SPACE         only for this space (slug)
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
+$ visum setting set --help
+[exit 0]
+usage: visum setting set [-h] [--space SPACE] [--approval APPROVAL] name value
+
+change a personal setting, from the next pass on
+
+positional arguments:
+  name                  setting name
+  value                 new value of the setting
+
+options:
+  -h, --help            show this help message and exit
+  --space SPACE         only for this space (slug)
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
+$ visum space --help
+[exit 0]
+usage: visum space [-h] <verb> ...
+
+configured spaces and their accounts
+
+positional arguments:
+  <verb>
+  list                  active spaces (id, slug, name, category) and their accounts
+
+options:
+  -h, --help            show this help message and exit
+$ visum space
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum space nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from list)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json space nope
+[exit 2]
+{
+ "ok": false,
+ "command": "space",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from list)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum space list --help
+[exit 0]
+usage: visum space list [-h]
+
+active spaces (id, slug, name, category) and their accounts
+
+options:
+  -h, --help            show this help message and exit
+$ visum state --help
+[exit 0]
+usage: visum state [-h]
+
+application status: collection, auto mode, phase, mandates, wake-ups, token scopes, database
+
+options:
+  -h, --help            show this help message and exit
+$ visum style --help
+[exit 0]
+usage: visum style [-h] <verb> ...
+
+the owner's writing style: resolve, seed, import, validate
+
+positional arguments:
+  <verb>
+  import                import a JSON file of style proposals (proposed rows, source observed);
+                        idempotent
+  list                  active style rows (--all: include closed ones)
+  refuse                owner declines a style proposal (owner's approval required)
+  resolve               resolve applicable style for a person / channel / topic (read-only,
+                        explained)
+  seed                  seed weak style proposals from profile facts (informal address/tone/moment);
+                        idempotent
+  show                  inspect a style row, its approval, versions, and history
+  to-validate           one line per contact/topic to validate, ready to put to the owner as a
+                        question
+  validate              owner validates a style proposal (owner's approval required); --correct
+                        field=value creates a new version
+
+options:
+  -h, --help            show this help message and exit
+$ visum style
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum style nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from import, list, refuse, resolve, seed, show, to-validate, validate)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json style nope
+[exit 2]
+{
+ "ok": false,
+ "command": "style",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from import, list, refuse, resolve, seed, show, to-validate, validate)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum style import --help
+[exit 0]
+usage: visum style import [-h] --file FILE [--dry-run]
+
+import a JSON file of style proposals (proposed rows, source observed); idempotent
+
+options:
+  -h, --help            show this help message and exit
+  --file FILE           read message text from file
+  --dry-run             dry run: check all rules without sending or consuming
+$ visum style list --help
+[exit 0]
+usage: visum style list [-h] [--person PERSON] [--status {proposed,valid,refused}] [--topic TOPIC]
+       [--all] [--limit LIMIT]
+
+active style rows (--all: include closed ones)
+
+options:
+  -h, --help                         show this help message and exit
+  --person PERSON                    person (id, slug, name or email)
+  --status {proposed,valid,refused}  status filter or new status
+  --topic TOPIC                      topic (id, slug or label)
+  --all                              include closed or obsolete items
+  --limit LIMIT                      maximum number of results
+$ visum style refuse --help
+[exit 0]
+usage: visum style refuse [-h] --approval APPROVAL id
+
+owner declines a style proposal (owner's approval required)
+
+positional arguments:
+  id                    writing style id
+
+options:
+  -h, --help            show this help message and exit
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
+$ visum style resolve --help
+[exit 0]
+usage: visum style resolve [-h] --person PERSON [--channel CHANNEL]
+       [--channel-type {conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}]
+       [--topic TOPIC]
+
+resolve applicable style for a person / channel / topic (read-only, explained)
+
+options:
+  -h, --help                                  show this help message and exit
+  --person PERSON                             person (id, slug, name or email)
+  --channel CHANNEL                           id or exact title
+  --channel-type {conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}
+                                              conversation type
+  --topic TOPIC                               slug
+$ visum style seed --help
+[exit 0]
+usage: visum style seed [-h]
+
+seed weak style proposals from profile facts (informal address/tone/moment); idempotent
+
+options:
+  -h, --help            show this help message and exit
+$ visum style show --help
+[exit 0]
+usage: visum style show [-h] id
+
+inspect a style row, its approval, versions, and history
+
+positional arguments:
+  id                    writing style id
+
+options:
+  -h, --help            show this help message and exit
+$ visum style to-validate --help
+[exit 0]
+usage: visum style to-validate [-h] [--limit LIMIT]
+
+one line per contact/topic to validate, ready to put to the owner as a question
+
+options:
+  -h, --help            show this help message and exit
+  --limit LIMIT         maximum number of results
+$ visum style validate --help
+[exit 0]
+usage: visum style validate [-h] --approval APPROVAL [--correct CORRECT] id
+
+owner validates a style proposal (owner's approval required); --correct field=value creates a new
+version
+
+positional arguments:
+  id                    writing style id
+
+options:
+  -h, --help            show this help message and exit
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
+  --correct CORRECT     field=value (repeatable)
+$ visum to-handle --help
+[exit 0]
+usage: visum to-handle [-h] [--checkpoint [HH:MM|current]] [--limit LIMIT] [--all] [--why ID ...]
+       [--messages] [--awaiting-reply] [--since SINCE] [--space SPACE]
+
+conversations that need the owner, one line each, in sections (to handle, first contacts, to
+confirm, to read, cases); --messages: one line per message; --awaiting-reply: where the last word is
+yours or the assistant's; --checkpoint adds the check-in summary
+
+options:
+  -h, --help                    show this help message and exit
+  --checkpoint [HH:MM|current]  checkpoint summary: a configured time (13:00) or current (no value);
+                                read-only, `checkpoint close` closes it
+  --limit LIMIT                 maximum number of results
+  --all                         include closed or obsolete items
+  --why ID ...                  explain the derived state of these messages (open or not)
+  --messages                    one line per message (the view before visum#25)
+  --awaiting-reply              conversations where the last word is the owner's or the assistant's,
+                                and the cases waiting for a third party
+  --since SINCE                 with --awaiting-reply: last words on or after this date (default:
+                                the last 30 days)
+  --space SPACE                 only the conversations of this space (id, slug or name); --why is
+                                not cut
+$ visum topic --help
+[exit 0]
+usage: visum topic [-h] <verb> ...
+
+topics: list, set, link to a repository
+
+positional arguments:
+  <verb>
+  list                  known topics and their scope
+  repo                  link a topic to a repository (rank 1 = primary; several repositories
+                        possible)
+  set                   create or update a topic
+
+options:
+  -h, --help            show this help message and exit
+$ visum topic
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum topic nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from list, repo, set)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json topic nope
+[exit 2]
+{
+ "ok": false,
+ "command": "topic",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from list, repo, set)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum topic list --help
+[exit 0]
+usage: visum topic list [-h] [--scope {assistant,project_agent,owner_only,do_not_handle}]
+
+known topics and their scope
+
+options:
+  -h, --help                                  show this help message and exit
+  --scope {assistant,project_agent,owner_only,do_not_handle}
+                                              only the topics of this scope
+$ visum topic repo --help
+[exit 0]
+usage: visum topic repo [-h] [--rank RANK] [--reason REASON]
+       [--source {reference_data,stated_by_owner,assumed}] [--approval APPROVAL] topic repo
+
+link a topic to a repository (rank 1 = primary; several repositories possible)
+
+positional arguments:
+  topic                 topic (id, slug or label)
+  repo                  repo name or id
+
+options:
+  -h, --help                                  show this help message and exit
+  --rank RANK                                 rank of the repo for the topic (1 = first)
+  --reason REASON                             reason or justification
+  --source {reference_data,stated_by_owner,assumed}
+                                              decision source (default: stated_by_owner with
+                                              --approval, else assistant)
+  --approval APPROVAL                         the owner's approval: where and when they said yes
+                                              (e.g. "notes <id>", "phone call, 12/07"); verified
+                                              only with [approval] verify
+$ visum topic set --help
+[exit 0]
+usage: visum topic set [-h] [--caption CAPTION]
+       [--scope {assistant,project_agent,owner_only,do_not_handle}] [--repo REPO]
+       [--project PROJECT] [--keywords KEYWORDS] slug
+
+create or update a topic
+
+positional arguments:
+  slug                  topic slug
+
+options:
+  -h, --help                                  show this help message and exit
+  --caption CAPTION                           caption of the topic
+  --scope {assistant,project_agent,owner_only,do_not_handle}
+                                              scope of the topic
+  --repo REPO                                 repository name
+  --project PROJECT                           tracker project
+  --keywords KEYWORDS                         keywords that bring the topic up
+$ visum wakeup --help
+[exit 0]
+usage: visum wakeup [-h] <verb> ...
+
+agent wake-ups: list, show, close
+
+positional arguments:
+  <verb>
+  close                 close a wake-up (acted or nothing to do); optionally qualify its open
+                        messages
+  incoming              incoming-message wake-up (adoption phase): state | enable | disable
+                        (enable/disable require the owner's approval)
+  list                  open wake-ups (or --all)
+  pace                  how often a group may wake the agent: set, list, stop
+  show                  first call after a wake-up: reason, messages, short context; marks as
+                        acknowledged
+  test                  try the wake command once, without a real wake-up
+
+options:
+  -h, --help            show this help message and exit
+$ visum wakeup
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum wakeup nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from close, incoming, list, pace, show, test)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json wakeup nope
+[exit 2]
+{
+ "ok": false,
+ "command": "wakeup",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from close, incoming, list, pace, show, test)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum wakeup close --help
+[exit 0]
+usage: visum wakeup close [-h] --follow-up {acted,nothing}
+       [--messages {new,to_read,to_reply,proposed,sent,closed,ignored}] [--dry-run] number
+
+close a wake-up (acted or nothing to do); optionally qualify its open messages
+
+positional arguments:
+  number                wake number (N)
+
+options:
+  -h, --help                                  show this help message and exit
+  --follow-up {acted,nothing}                 follow-up of the wake: acted or nothing
+  --messages {new,to_read,to_reply,proposed,sent,closed,ignored}
+                                              qualify open messages of this wake-up with this status
+                                              (reason: wakeup_closed)
+  --dry-run                                   dry run: check all rules without sending or consuming
+$ visum wakeup incoming --help
+[exit 0]
+usage: visum wakeup incoming [-h] [--approval APPROVAL] {enable,disable,state}
+
+incoming-message wake-up (adoption phase): state | enable | disable (enable/disable require the
+owner's approval)
+
+positional arguments:
+  {enable,disable,state}  default from channel: message, mail, or agenda
+
+options:
+  -h, --help            show this help message and exit
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify; required to
+                        enable and disable
+$ visum wakeup list --help
+[exit 0]
+usage: visum wakeup list [-h] [--all] [--limit LIMIT]
+
+open wake-ups (or --all)
+
+options:
+  -h, --help            show this help message and exit
+  --all                 include closed or obsolete items
+  --limit LIMIT         maximum number of results
+$ visum wakeup pace --help
+[exit 0]
+usage: visum wakeup pace [-h] <verb> ...
+
+how often a group may wake the agent: set, list, stop
+
+positional arguments:
+  <verb>
+  list                  wake-up paces in force
+  set                   limit how often a group or channel wakes you (your own choice, no approval);
+                        direct messages, personal mentions and urgent rules still wake at once
+  stop                  stop a wake-up pace: what it held wakes you at the next pass
+
+options:
+  -h, --help            show this help message and exit
+$ visum wakeup pace
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum wakeup pace nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from list, set, stop)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json wakeup pace nope
+[exit 2]
+{
+ "ok": false,
+ "command": "wakeup pace",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from list, set, stop)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum wakeup pace list --help
+[exit 0]
+usage: visum wakeup pace list [-h]
+
+wake-up paces in force
+
+options:
+  -h, --help            show this help message and exit
+$ visum wakeup pace set --help
+[exit 0]
+usage: visum wakeup pace set [-h] [--conversation CONVERSATION] [--team TEAM] [--topic TOPIC]
+       [--account ACCOUNT] --every EVERY [--until UNTIL] --reason REASON
+
+limit how often a group or channel wakes you (your own choice, no approval); direct messages,
+personal mentions and urgent rules still wake at once
+
+options:
+  -h, --help                   show this help message and exit
+  --conversation CONVERSATION  a group or channel (id, title or external ref)
+  --team TEAM                  a team id (the part before '/' of a team channel reference)
+  --topic TOPIC                the groups of a topic (id, slug or label)
+  --account ACCOUNT            the groups of an account (id, slug or identifier)
+  --every EVERY                the shortest time between two wake-ups, from 5m to 4h (30m, 2h, 1h30)
+  --until UNTIL                the end, 7 days at most: a date (to the end of that day) or a time
+                               (default: the end of today)
+  --reason REASON              why, shown in welcome and at checkpoints
+$ visum wakeup pace stop --help
+[exit 0]
+usage: visum wakeup pace stop [-h] [--all] [id]
+
+stop a wake-up pace: what it held wakes you at the next pass
+
+positional arguments:
+  id                    pace id
+
+options:
+  -h, --help            show this help message and exit
+  --all                 include closed or obsolete items
+$ visum wakeup show --help
+[exit 0]
+usage: visum wakeup show [-h] [--full-rules] number
+
+first call after a wake-up: reason, messages, short context; marks as acknowledged
+
+positional arguments:
+  number                wake number (N)
+
+options:
+  -h, --help            show this help message and exit
+  --full-rules          expand general global rules in full instead of a compact ID line
+$ visum wakeup test --help
+[exit 0]
+usage: visum wakeup test [-h] [--dry-run]
+
+try the wake command once, without a real wake-up
+
+options:
+  -h, --help            show this help message and exit
+  --dry-run             show the argument list that would run, start nothing
+$ visum watch --help
+[exit 0]
+usage: visum watch [-h] [--interval INTERVAL] [--with-teams] [--teams-interval TEAMS_INTERVAL]
+       [--turns TURNS] [--shadow] [--dry-run] [--force] [--no-conversation] [--space SPACE]
+       [--category {personal,work,other}] [--account ACCOUNT] [--tool TOOL] [--connector CONNECTOR]
+
+portable polling daemon (Linux, macOS, Windows, Docker — no systemd/cron): runs `collect` at a
+configurable interval respecting per-space schedules
+
+options:
+  -h, --help                        show this help message and exit
+  --interval INTERVAL               seconds between two full mail/calendar passes (default 300)
+  --with-teams                      also interleave the fast `--teams` passes
+  --teams-interval TEAMS_INTERVAL   seconds between two `--teams` passes (default 60)
+  --turns TURNS                     stop after N passes (0 = run until Ctrl+C / SIGTERM)
+  --shadow                          shadow mode: compute wake-ups without sending notifications
+  --dry-run                         dry run: check all rules without sending or consuming
+  --force                           run even outside active hours
+  --no-conversation                 skip hot-chat polling loop
+  --space SPACE                     target or filter space (slug or name)
+  --category {personal,work,other}  space category (personal|work|other)
+  --account ACCOUNT                 target or filter account (slug or identifier)
+  --tool TOOL                       target or filter tool (e.g. outlook, teams, gmail, gcal)
+  --connector CONNECTOR             target or filter connector (e.g. m365, gmail)
+$ visum welcome --help
+[exit 0]
+usage: visum welcome [-h] [--short]
+
+everything a fresh session must read from the database (role, mandates, wake-ups, rules, pre-flight)
+
+options:
+  -h, --help            show this help message and exit
+  --short               short version: counts instead of full lists

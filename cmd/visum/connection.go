@@ -68,11 +68,6 @@ func connectionDecl() verbDecl {
 	}
 }
 
-// runConnection answers `connection` natively.
-func runConnection(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runBare(argv, req, prog0, stdout, stderr, connectionDecl())
-}
-
 // nonEmptyPtr returns a pointer to s when s is non-empty, nil otherwise.
 func nonEmptyPtr(s string) *string {
 	if s == "" {
@@ -282,6 +277,16 @@ func connectionGmailSignIn(ctx context.Context, native nativeRead, internal stri
 	if !ok {
 		return writeAppFailure(native, internal, capabilityMissingError(native.rt.tr, gmail.Name, "connexion"), //nolint:misspell // capability key
 			wantJSON, stdout, stderr)
+	}
+	// The wider right a star needs is asked only once the owner turned marking on.
+	if marker, ok := conn.(interface{ AskMarkRight() }); ok {
+		marking, _, err := native.db.MarkingSetting(ctx)
+		if err != nil {
+			return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+		}
+		if marking {
+			marker.AskMarkRight()
+		}
 	}
 	show := func(line string) {
 		_, _ = io.WriteString(stderr, line+"\n")

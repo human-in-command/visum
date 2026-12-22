@@ -23,7 +23,7 @@ var routedSendConnectors = core.RoutedSendConnectors
 // sendMarks are the marks `--mark` accepts, as stored.
 var sendMarks = []string{core.MarkMarquee, "ninja"}
 
-// sendDecl is the native `send [--proposal ID | --message ID --text ...] [--preflight PF-N] [--dry-run]`.
+// sendDecl is the native `send [--proposal ID | --message ID --text ... | --preflight PF-N] [--dry-run]`.
 func sendDecl() verbDecl {
 	return verbDecl{
 		internal: "envoyer",
@@ -65,6 +65,8 @@ type sendRun struct {
 	reader    core.ConnectorRead    // the connector that reads the conversation again, at the channel's account
 	account   *core.Compte          // the account the send goes through, nil for the active connector's own
 	declared  *store.PreflightFacts // the pre-flight given, nil when none was given or found
+	sealed    *store.PreflightFacts // the same, read with the target for the text it sealed
+	fromSeal  bool                  // the target of the send is the pre-flight's own: nothing else names it
 	first     *firstSend            // a first message, nil for a reply
 	routed    bool                  // whether the opened connector sends for this channel's system
 	verify    string
@@ -93,8 +95,12 @@ func (r *sendRun) optionalID(dest string) (int64, bool) {
 }
 
 func (r *sendRun) execute(ctx context.Context) int {
+	given := r.v.text("texte")
 	if code, done := r.readTarget(ctx); done {
 		return code
+	}
+	if err := r.useSealedBytes(given); err != nil {
+		return r.fail(err)
 	}
 	if err := r.sealedGate(ctx); err != nil {
 		return r.fail(err)
@@ -111,6 +117,35 @@ func (r *sendRun) readTarget(ctx context.Context) (int, bool) {
 	proposalID, hasProposal := r.optionalID("proposition")
 	messageID, hasMessage := r.optionalID("message")
 	person := len(r.v.all("personne")) > 0
+	if r.v.has("preflight") {
+		facts, err := r.native.db.PreflightFactsOf(ctx, r.v.text("preflight"))
+		switch {
+		case err == nil:
+			r.sealed = &facts
+		case !errors.Is(err, store.ErrPreflightNotFound):
+			return r.failUsage(err.Error()), true
+		}
+		r.fromSeal = !person && !hasProposal && !hasMessage
+	}
+	if r.fromSeal {
+		if r.sealed == nil {
+			return failCode(r.native, r.internal, "preflight_introuvable",
+				preflightNotFoundReason(r.native, r.v.text("preflight")), r.wantJSON, r.stdout, r.stderr), true
+		}
+		if err := r.checkSealedTarget(); err != nil {
+			return r.fail(err), true
+		}
+		delete(r.v.texts, "texte") // the paths below name no text of their own; useSealedBytes puts it back
+		stored, _, _ := core.ParseConfirmContext(r.sealed.Context)
+		switch bound, ok := core.BoundProposalOf(stored); {
+		case ok:
+			proposalID, hasProposal = bound.ID, true
+		case r.sealed.MessageID != nil:
+			messageID, hasMessage = *r.sealed.MessageID, true
+		default:
+			return r.readSealedChannel(ctx)
+		}
+	}
 	if person && hasMessage {
 		return r.failUsage(tr.T("msg.services_envoi.person_or_message")), true
 	}
@@ -148,6 +183,9 @@ func (r *sendRun) readTarget(ctx context.Context) (int, bool) {
 		return r.lookupFailure(err, messageID), true
 	}
 	raw := r.v.text("texte")
+	if raw == "" && r.sealed != nil {
+		raw = r.sealed.ConfirmedText
+	}
 	if hasProposal {
 		if r.target.Answer, r.target.Approval, err = r.native.db.SendAnswerOf(ctx, proposalID); err != nil {
 			return r.failUsage(err.Error()), true
@@ -166,6 +204,61 @@ func (r *sendRun) readTarget(ctx context.Context) (int, bool) {
 		return r.fail(err), true
 	}
 	return 0, false
+}
+
+// checkSealedTarget refuses a pre-flight that cannot say alone what to send: one that sealed no text yet, or one of
+// another write than a message.
+func (r *sendRun) checkSealedTarget() error {
+	tr := r.native.rt.tr
+	if r.sealed.ConfirmedText == "" {
+		return core.NewRefusals(core.Refusal{Code: core.CodePreflightNotConfirmed, Rule: tr.T("regle.preflight"),
+			Reason: tr.T("preflight.non_confirme", core.StringParam("etat", r.sealed.State))})
+	}
+	action := r.sealed.Action
+	if action == core.PreflightActionMessage || (action == core.PreflightActionMail && r.sealed.MailOperation == "") {
+		return nil
+	}
+	return core.NewRefusals(core.Refusal{Code: core.CodePreflightActionDifferent, Rule: tr.T("regle.preflight"),
+		Reason: tr.T("preflight.action_differente", core.StringParam("attendu", action), //nolint:misspell // catalogue param
+			core.StringParam("recu", core.PreflightActionMessage))})
+}
+
+// readSealedChannel reads a first message from the conversation of the pre-flight, when it answers no message and no
+// proposal.
+func (r *sendRun) readSealedChannel(ctx context.Context) (int, bool) {
+	if r.v.text("fichier") != "" || r.sealed.ChannelID == nil {
+		return r.failUsage(r.native.rt.tr.T("msg.services_envoi.file_only_with_person")), true
+	}
+	channel, err := r.native.db.ChannelRowByID(ctx, *r.sealed.ChannelID)
+	if err != nil {
+		return r.failUsage(err.Error()), true
+	}
+	people, err := r.native.db.FirstSendPeopleOf(ctx, channel, r.native.rt.tr)
+	if err != nil {
+		return r.fail(err), true
+	}
+	r.target.Channel = channel
+	r.first = newFirstSend(channel, people)
+	return r.firstText(r.sealed.ConfirmedText)
+}
+
+// useSealedBytes makes a send under a pre-flight carry the bytes that were sealed, whichever way the text was given.
+// A proposal named on the command line brings its own text, sealed or not.
+func (r *sendRun) useSealedBytes(given string) error {
+	if r.sealed == nil || r.sealed.ConfirmedText == "" {
+		return nil
+	}
+	if !r.fromSeal && given == "" {
+		given = r.text
+	}
+	text := core.RegisterNoteText(core.SendBytes(given, r.sealed.ConfirmedText, r.sealed.TextSeal))
+	if text != nil && core.SealText(*text) == r.sealed.TextSeal {
+		r.text = core.SealedText(*text)
+	} else if r.fromSeal && text != nil {
+		r.text = *text
+	}
+	_, err := core.CheckInlineMarkers(r.text, r.v.all("inline"), r.native.rt.tr)
+	return err
 }
 
 // lookupFailure answers a proposal or a message that is not there, and any other failure of the database.

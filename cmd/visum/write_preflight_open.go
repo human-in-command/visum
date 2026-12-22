@@ -18,7 +18,7 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// preflightOpenDecl is the native `preflight open` verb declaration with all 30 CLI options.
+// preflightOpenDecl is the native `preflight open` verb declaration with all its CLI options.
 func preflightOpenDecl() verbDecl {
 	return verbDecl{
 		internal: "preflight ouvrir", //nolint:misspell // internal command name, shared with Python
@@ -29,6 +29,7 @@ func preflightOpenDecl() verbDecl {
 				{flag: "--conversation-title", dest: "titre_discussion", kind: optText},              //nolint:misspell // internal dest name
 				{flag: "--topic", dest: "sujet", kind: optText},                                      //nolint:misspell // internal dest name
 				{flag: "--message", dest: "message", kind: optInt},                                   //nolint:misspell // internal dest name
+				{flag: "--proposal", dest: "proposition", kind: optInt},                              //nolint:misspell // internal dest name
 				{flag: "--action", dest: "action", kind: optChoice, choices: core.PreflightActions},  //nolint:misspell // internal dest name
 				{flag: "--operation", dest: "operation", kind: optChoice, choices: agendaOperations}, //nolint:misspell // internal dest name
 				{flag: "--invitee", dest: "invite", kind: optAppendText},                             //nolint:misspell // internal dest name
@@ -91,6 +92,12 @@ type preflightOpenRun struct {
 	agendaDefaultRecip []string
 	inlineImages       []core.InspectedAttachment
 	attachmentsJSON    *string
+
+	bound             *core.BoundProposal // the decided proposal of `--proposal`, with the text it binds
+	proposalMessageID *int64
+	proposalChannelID *int64
+	inferredTopic     string
+	inferredRecip     []string
 }
 
 func (r *preflightOpenRun) fail(err error) int {
@@ -135,8 +142,14 @@ func (r *preflightOpenRun) execute() int {
 			return r.failStore(errors.New("invalid UTF-8 in argument"))
 		}
 	}
+	if code, done := r.readBoundProposal(ctx); done {
+		return code
+	}
 	if code, done := r.resolveTargetAndCheckNative(ctx, explicitAction, mailOp); done {
 		return code
+	}
+	if r.bound != nil && r.action != core.PreflightActionMessage && r.action != core.PreflightActionMail {
+		return r.fail(&core.AppError{Reason: r.native.rt.tr.T("msg.services_preflight.proposal_needs_text_action")})
 	}
 	if code, done := r.checkInlineImages(); done {
 		return code
@@ -158,12 +171,24 @@ func (r *preflightOpenRun) resolveTargetAndCheckNative(ctx context.Context, expl
 	msgID, hasMsg := r.v.intValue("message")
 	hasMsg = hasMsg && msgID != 0
 	inlineVals := r.v.all("inline")
+	if r.proposalMessageID != nil {
+		if hasMsg && msgID != *r.proposalMessageID {
+			return r.proposalElsewhere(), true
+		}
+		msgID, hasMsg = *r.proposalMessageID, true
+	}
+	if r.proposalMessageID == nil && r.proposalChannelID != nil && r.channelRef == "" {
+		r.channelRef = strconv.FormatInt(*r.proposalChannelID, 10)
+	}
 
 	if r.channelRef == "" && !hasMsg && explicitAction == core.PreflightActionMessage {
 		return r.resolveNewChatAndCheckNative(ctx, inlineVals)
 	}
 	if code, done := r.resolveExistingChannelAndMessage(ctx, hasMsg, msgID); done {
 		return code, true
+	}
+	if r.proposalMessageID == nil && r.proposalChannelID != nil && r.channel != nil && r.channel.ID != *r.proposalChannelID {
+		return r.proposalElsewhere(), true
 	}
 	r.action = explicitAction
 	if r.action == "" {
@@ -396,7 +421,7 @@ func (r *preflightOpenRun) effectiveTopic() string {
 	if raw := r.v.text("sujet"); raw != "" { //nolint:misspell // internal dest name
 		return raw
 	}
-	return r.agendaDefaultTopic
+	return cmp.Or(r.inferredTopic, r.agendaDefaultTopic)
 }
 
 func (r *preflightOpenRun) effectiveRecipients() []string {
@@ -410,12 +435,18 @@ func (r *preflightOpenRun) effectiveRecipients() []string {
 	if raw := r.v.all("destinataire"); len(raw) > 0 { //nolint:misspell // internal dest name
 		return raw
 	}
+	if len(r.inferredRecip) > 0 {
+		return r.inferredRecip
+	}
 	return r.agendaDefaultRecip
 }
 
 func (r *preflightOpenRun) validateDeclarationAndRecipients(ctx context.Context) (*store.PreflightTopicRow, string,
 	[]store.PreflightPersonRow, []int64, int, bool) {
 	tr := r.native.rt.tr
+	if err := r.inferFromTarget(ctx); err != nil {
+		return nil, "", nil, nil, r.fail(err), true
+	}
 	rawTopic := r.effectiveTopic()
 	topic, topicText, err := r.native.db.FindPreflightTopic(ctx, rawTopic)
 	if err != nil {

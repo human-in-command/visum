@@ -17,32 +17,27 @@ import (
 // proposalStateValues are the stored proposal states (`proposal list --state`).
 var proposalStateValues = []string{"ouverte", "decidee", "envoyee", "abandonnee"} //nolint:misspell // stored values, shared with Python
 
-// runProposal answers the `proposal` group.
-func runProposal(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, proposalGroupDecl())
+// proposalListLeaf is `proposal list`.
+func proposalListLeaf() verbDecl {
+	return verbDecl{
+		internal: "proposition lister", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{options: []optDecl{
+			{flag: "--state", dest: "etat", kind: optChoice, choices: proposalStateValues}, //nolint:misspell // internal dest name
+			{flag: "--message", dest: "message", kind: optInt},
+			{flag: "--limit", dest: "limite", kind: optInt}, //nolint:misspell // internal dest name
+			{flag: "--all", dest: "toutes", kind: optFlag},  //nolint:misspell // internal dest name
+		}},
+		native: proposalListVerb,
+	}
 }
 
-func proposalGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"decide": proposalDecideDecl(),
-		"drop":   proposalDropDecl(),
-		"list": {
-			internal: "proposition lister", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{options: []optDecl{
-				{flag: "--state", dest: "etat", kind: optChoice, choices: proposalStateValues}, //nolint:misspell // internal dest name
-				{flag: "--message", dest: "message", kind: optInt},
-				{flag: "--limit", dest: "limite", kind: optInt}, //nolint:misspell // internal dest name
-				{flag: "--all", dest: "toutes", kind: optFlag},  //nolint:misspell // internal dest name
-			}},
-			native: proposalListVerb,
-		},
-		"show": {
-			internal: "proposition voir", //nolint:misspell // internal command name, translated at the boundary
-			decl:     commandDecl{positionals: []posDecl{{name: "id", required: true, isInt: true}}},
-			native:   proposalShowVerb,
-		},
+// proposalShowLeaf is `proposal show`.
+func proposalShowLeaf() verbDecl {
+	return verbDecl{
+		internal: "proposition voir", //nolint:misspell // internal command name, translated at the boundary
+		decl:     commandDecl{positionals: []posDecl{{name: "id", required: true, isInt: true}}},
+		native:   proposalShowVerb,
 	}
-	return groupDecl{object: "proposal", verbs: verbs, order: sortedVerbs(verbs)}
 }
 
 // proposalListVerb answers `proposal list` natively.
@@ -214,34 +209,30 @@ var registerVerdictValues = []string{"juste", "a_tort_audacieux", "a_constater"}
 // registerActionValues are the stored register actions (`register show --action`).
 var registerActionValues = []string{"rien", "propose", "envoye"} //nolint:misspell // stored values, shared with Python
 
-// runRegister answers the `register` group.
-func runRegister(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, registerGroupDecl())
+// registerShowLeaf is `register show`.
+func registerShowLeaf() verbDecl {
+	return verbDecl{
+		internal: "registre voir", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{options: []optDecl{
+			{flag: "--message", dest: "message", kind: optInt},
+			{flag: "--judgment", dest: "jugement", kind: optChoice, choices: registerJudgmentValues}, //nolint:misspell // internal dest name
+			{flag: "--verdict", dest: "verdict", kind: optChoice, choices: registerVerdictValues},    //nolint:misspell // internal dest name
+			{flag: "--action", dest: "action", kind: optChoice, choices: registerActionValues},       //nolint:misspell // internal dest name
+			{flag: "--limit", dest: "limite", kind: optInt},                                          //nolint:misspell // internal dest name
+		}},
+		native: registerShowVerb,
+	}
 }
 
-func registerGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"note": registerNoteDecl(),
-		"show": {
-			internal: "registre voir", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{options: []optDecl{
-				{flag: "--message", dest: "message", kind: optInt},
-				{flag: "--judgment", dest: "jugement", kind: optChoice, choices: registerJudgmentValues}, //nolint:misspell // internal dest name
-				{flag: "--verdict", dest: "verdict", kind: optChoice, choices: registerVerdictValues},    //nolint:misspell // internal dest name
-				{flag: "--action", dest: "action", kind: optChoice, choices: registerActionValues},       //nolint:misspell // internal dest name
-				{flag: "--limit", dest: "limite", kind: optInt},                                          //nolint:misspell // internal dest name
-			}},
-			native: registerShowVerb,
-		},
-		"summary": {
-			internal: "registre bilan", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{options: []optDecl{
-				{flag: "--week", dest: "semaine", kind: optFlag}, //nolint:misspell // internal dest name
-			}},
-			native: registerSummaryVerb,
-		},
+// registerSummaryLeaf is `register summary`.
+func registerSummaryLeaf() verbDecl {
+	return verbDecl{
+		internal: "registre bilan", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{options: []optDecl{
+			{flag: "--week", dest: "semaine", kind: optFlag}, //nolint:misspell // internal dest name
+		}},
+		native: registerSummaryVerb,
 	}
-	return groupDecl{object: "register", verbs: verbs, order: sortedVerbs(verbs)}
 }
 
 // registerShowVerb answers `register show` natively.
@@ -343,12 +334,12 @@ func registerSummaryLineValue(line store.RegisterSummaryLine) core.Value {
 	)
 }
 
-// runCandidates answers the bare `candidates` command.
-func runCandidates(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runBare(argv, req, prog0, stdout, stderr, verbDecl{
+// candidatesLeaf is the bare `candidates`.
+func candidatesLeaf() verbDecl {
+	return verbDecl{
 		internal: "candidats", //nolint:misspell // internal command name, translated at the boundary
 		native:   candidatesVerb,
-	})
+	}
 }
 
 // candidatesVerb answers `candidates` natively.
@@ -366,20 +357,12 @@ func candidatesVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// runDelivery answers the `delivery` group.
-func runDelivery(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, deliveryGroupDecl())
-}
-
-func deliveryGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"resolve": deliveryResolveDecl(),
-		"uncertain": {
-			internal: "envoi incertains", //nolint:misspell // internal command name, translated at the boundary
-			native:   deliveryUncertainVerb,
-		},
+// deliveryUncertainLeaf is `delivery uncertain`.
+func deliveryUncertainLeaf() verbDecl {
+	return verbDecl{
+		internal: "envoi incertains", //nolint:misspell // internal command name, translated at the boundary
+		native:   deliveryUncertainVerb,
 	}
-	return groupDecl{object: "delivery", verbs: verbs, order: sortedVerbs(verbs)}
 }
 
 // deliveryUncertainVerb answers `delivery uncertain` natively.
@@ -419,22 +402,15 @@ func uncertainSendValue(line store.UncertainSend) core.Value {
 	)
 }
 
-// runReport answers the `report` group.
-func runReport(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, reportGroupDecl())
-}
-
-func reportGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"deliveries": {
-			internal: "compte-rendu envois", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{options: []optDecl{
-				{flag: "--reading", dest: "lecture", kind: optFlag}, //nolint:misspell // internal dest name
-			}},
-			native: reportDeliveriesVerb,
-		},
+// reportDeliveriesLeaf is `report deliveries`.
+func reportDeliveriesLeaf() verbDecl {
+	return verbDecl{
+		internal: "compte-rendu envois", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{options: []optDecl{
+			{flag: "--reading", dest: "lecture", kind: optFlag}, //nolint:misspell // internal dest name
+		}},
+		native: reportDeliveriesVerb,
 	}
-	return groupDecl{object: "report", verbs: verbs, order: sortedVerbs(verbs)}
 }
 
 // reportDeliveriesVerb answers `report deliveries` natively: the unreported automatic sends, marked as reported

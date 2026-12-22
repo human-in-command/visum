@@ -193,70 +193,11 @@ func bare(decl func() verbDecl) commandFunc {
 	}
 }
 
-// commands is every command word of the CLI. It is filled at init time: some handlers reach the
-// usage failure, which lists this table.
+// commands is every command word of the CLI, derived from the command table. It is filled at init time: some
+// handlers reach the usage failure, which lists this map.
 var commands map[string]commandFunc
 
-func init() {
-	commands = map[string]commandFunc{
-		"setting":    runSetting,
-		"space":      runSpace,
-		"demo":       runDemo,
-		"state":      runState,
-		"wakeup":     runWakeup,
-		"checkpoint": runCheckpoint,
-		"to-handle":  runToHandle,
-		"welcome":    runWelcome,
-		"health":     runHealth,
-		"help":       runHelp,
-		"rule":       runRule,
-		"follow":     runFollow,
-		"style":      runStyle,
-		"learning":   runLearning,
-		"person":     runPerson,
-		"note":       runNote,
-		"log":        runLog,
-		"link":       runLink,
-		"topic":      runTopic,
-		"case":       runCase,
-		"group":      runGroupAnswers,
-		"approval":   runApproval,
-		"mode":       runMode,
-		"mandate":    runMandate,
-		"auto":       runAuto,
-		"phase":      runPhase,
-		"preflight":  runPreflight,
-		"proposal":   runProposal,
-		"propose":    bare(proposeDecl),
-		"react":      bare(reactDecl),
-		"send":       bare(sendDecl),
-		"register":   runRegister,
-		"candidates": runCandidates,
-		"delivery":   runDelivery,
-		"report":     runReport,
-		"message":    runMessage,
-		"attachment": runAttachment,
-		"reading":    runReading,
-		"context":    runContext,
-		"channel":    runChannel,
-		"exchanges":  runExchanges,
-		"mail":       runMail,
-		"search":     runSearch,
-		"agenda":     runAgenda,
-		"brief":      runBrief,
-		"route":      runRoute,
-		"routing":    runRouting,
-		"repo":       runRepo,
-		"backup":     runBackup,
-		"connection": runConnection,
-		"collect":    runCollect,
-		"collection": runCollection,
-		"watch":      runWatch,
-		"serve":      runServe,
-		"mcp":        runMCP,
-		"client-key": runClientKey,
-	}
-}
+func init() { commands = commandsFrom(commandTable()) }
 
 // outcome is the exit code of the call: the one it earned, unless its message could not be written.
 func outcome(code int, err error) int {

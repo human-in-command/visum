@@ -21,43 +21,31 @@ type mcpToolSpec struct {
 	catalogueKey string
 }
 
-// mcpToolSpecs returns the exact ordered list of Visum tools exposed over MCP:
-// 11 read tools, 11 write tools, and the 6 guarded external agenda write verbs (`agenda_write` in #677).
-func mcpToolSpecs() []mcpToolSpec {
-	return []mcpToolSpec{
-		// Read tools
-		{name: "welcome", command: []string{"welcome"}, catalogueKey: "welcome"},
-		{name: "state", command: []string{"state"}, catalogueKey: "state"},
-		{name: "to_handle", command: []string{"to-handle"}, catalogueKey: "to-handle"},
-		{name: "brief", command: []string{"brief"}, catalogueKey: "brief"},
-		{name: "wakeup_show", command: []string{"wakeup", "show"}, catalogueKey: "wakeup show"},
-		{name: "message_show", command: []string{"message", "show"}, catalogueKey: "message show"},
-		{name: "search", command: []string{"search"}, catalogueKey: "search"},
-		{name: "mail_search", command: []string{"mail", "search"}, catalogueKey: "mail search"},
-		{name: "agenda_list", command: []string{"agenda", "list"}, catalogueKey: "agenda list"},
-		{name: "space_list", command: []string{"space", "list"}, catalogueKey: "space list"},
-		{name: "follow_list", command: []string{"follow", "list"}, catalogueKey: "follow list"},
-		// Guarded write tools
-		{name: "propose", command: []string{"propose"}, catalogueKey: "propose"},
-		{name: "preflight_open", command: []string{"preflight", "open"}, catalogueKey: "preflight open"},
-		{name: "preflight_confirm", command: []string{"preflight", "confirm"}, catalogueKey: "preflight confirm"},
-		{name: "send", command: []string{"send"}, catalogueKey: "send"},
-		{name: "mail_reply", command: []string{"mail", "reply"}, catalogueKey: "mail reply"},
-		{name: "mail_create", command: []string{"mail", "create"}, catalogueKey: "mail create"},
-		{name: "mail_forward", command: []string{"mail", "forward"}, catalogueKey: "mail forward"},
-		{name: "react", command: []string{"react"}, catalogueKey: "react"},
-		// Guarded external agenda writes (local agenda writes stay CLI-only in this batch)
-		{name: "agenda_reply", command: []string{"agenda", "reply"}, catalogueKey: "agenda reply"},
-		{name: "agenda_create", command: []string{"agenda", "create"}, catalogueKey: "agenda create"},
-		{name: "agenda_meeting", command: []string{"agenda", "meeting"}, catalogueKey: "agenda meeting"},
-		{name: "agenda_modify", command: []string{"agenda", "modify"}, catalogueKey: "agenda modify"},
-		{name: "agenda_delete", command: []string{"agenda", "delete"}, catalogueKey: "agenda delete"},
-		{name: "agenda_block_remove", command: []string{"agenda", "block", "remove"}, catalogueKey: "agenda block remove"},
-		{name: "auto_suspend", command: []string{"auto", "suspend"}, catalogueKey: "auto suspend"},
-		// Follow rules, gated by the owner's approval as on the command line
-		{name: "follow_set", command: []string{"follow", "set"}, catalogueKey: "follow set"},
-		{name: "follow_priority", command: []string{"follow", "priority"}, catalogueKey: "follow priority"},
+// mcpToolOrder is the order `visum mcp` lists its tools in: the reads, then the guarded writes. Which leaf each
+// name stands for is in the command table.
+func mcpToolOrder() []string {
+	return []string{
+		"welcome", "state", "to_handle", "brief", "wakeup_show", "message_show", "search", "mail_search",
+		"agenda_list", "space_list", "follow_list",
+		"propose", "preflight_open", "preflight_confirm", "send", "mail_reply", "mail_create", "mail_forward", "react",
+		"agenda_reply", "agenda_create", "agenda_meeting", "agenda_modify", "agenda_delete", "agenda_block_remove",
+		"auto_suspend", "follow_set", "follow_priority",
 	}
+}
+
+// mcpToolSpecs is the tools exposed over MCP, in order.
+func mcpToolSpecs() []mcpToolSpec {
+	paths := map[string]string{}
+	for _, leaf := range commandTable() {
+		if leaf.mcp != "" {
+			paths[leaf.mcp] = leaf.path
+		}
+	}
+	specs := make([]mcpToolSpec, 0, len(paths))
+	for _, name := range mcpToolOrder() {
+		specs = append(specs, mcpToolSpec{name: name, command: strings.Fields(paths[name]), catalogueKey: paths[name]})
+	}
+	return specs
 }
 
 // mcpPropKind classifies one compiled MCP input property.
@@ -113,99 +101,13 @@ type jsonSchemaObject struct {
 	AdditionalProperties bool                          `json:"additionalProperties"`
 }
 
-// toHandleCommandDecl mirrors the options accepted by `runToHandle` via `parseLeaf`.
-func toHandleCommandDecl() commandDecl {
-	return commandDecl{
-		options: []optDecl{
-			{flag: "--checkpoint", dest: "checkpoint", kind: optText},
-			{flag: "--limit", dest: "limit", kind: optInt},
-			{flag: "--all", dest: "all", kind: optFlag},
-			{flag: "--why", dest: "why", kind: optVariadic},
-			{flag: "--messages", dest: "messages", kind: optFlag},
-			{flag: "--awaiting-reply", dest: "awaiting", kind: optFlag},
-			{flag: "--since", dest: "since", kind: optText},
-			{flag: "--space", dest: "space", kind: optText},
-		},
-	}
-}
-
-// briefCommandDecl mirrors the options declared inline by `runBrief`.
-func briefCommandDecl() commandDecl {
-	return commandDecl{
-		options: []optDecl{
-			{flag: "--about", dest: "propos", kind: optVariadic}, //nolint:misspell // internal dest name
-			{flag: "--today", dest: "aujourdhui", kind: optFlag}, //nolint:misspell // internal dest name
-			{flag: "--meeting", dest: "reunion", kind: optText},  //nolint:misspell // internal dest name
-			{flag: "--message", dest: "message", kind: optText},
-			{flag: "--person", dest: "personne", kind: optAppendText},   //nolint:misspell // internal dest name
-			{flag: "--conversation", dest: "discussion", kind: optText}, //nolint:misspell // internal dest name
-			{flag: "--topic", dest: "sujet", kind: optText},             //nolint:misspell // internal dest name
-			{flag: "--space", dest: "espace", kind: optText},            //nolint:misspell // internal dest name
-			{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments},
-		},
-	}
-}
-
-// leafCommandDecl returns the Go argument declaration for one catalogued leaf command.
+// leafCommandDecl returns the argument declaration of one leaf exposed over MCP.
 func leafCommandDecl(catalogueKey string) (commandDecl, bool) {
-	switch catalogueKey {
-	case "welcome":
-		return commandDecl{options: []optDecl{{flag: "--short", dest: "short", kind: optFlag}}}, true
-	case "state", "space list":
-		return commandDecl{}, true
-	case "to-handle":
-		return toHandleCommandDecl(), true
-	case "brief":
-		return briefCommandDecl(), true
-	case "wakeup show":
-		return wakeupShowDecl().decl, true
-	case "message show":
-		return messageGroupDecl().verbs["show"].decl, true
-	case "search":
-		return searchCommandDecl(), true
-	case "mail search":
-		return mailGroupDecl().verbs["search"].decl, true
-	case "agenda list":
-		return agendaGroupDecl().verbs["list"].decl, true
-	case "propose":
-		return proposeDecl().decl, true
-	case "preflight open":
-		return preflightOpenDecl().decl, true
-	case "preflight confirm":
-		return preflightConfirmDecl().decl, true
-	case "send":
-		return sendDecl().decl, true
-	case "mail reply":
-		return mailGroupDecl().verbs["reply"].decl, true
-	case "mail create":
-		return mailGroupDecl().verbs["create"].decl, true
-	case "mail forward":
-		return mailGroupDecl().verbs["forward"].decl, true
-	case "react":
-		return reactDecl().decl, true
-	case "agenda reply":
-		return agendaReplyDecl().decl, true
-	case "agenda create":
-		return agendaCreateDecl().decl, true
-	case "agenda meeting":
-		return agendaMeetingDecl().decl, true
-	case "agenda modify":
-		return agendaModifyDecl().decl, true
-	case "agenda delete":
-		return agendaDeleteDecl().decl, true
-	case "agenda block remove":
-		return agendaBlockRemoveDecl().decl, true
-	case "auto suspend":
-		return autoSuspendDecl().decl, true
-	case "follow list":
-		return followGroupDecl().verbs["list"].decl, true
-	case "follow set":
-		return followSetDecl().decl, true
-	case "follow priority":
-		return followPriorityDecl().decl, true
-	default:
+	leaf, known := commandOf(catalogueKey)
+	if !known || leaf.mcp == "" {
 		return commandDecl{}, false
 	}
+	return leaf.declaration(), true
 }
 
 // compileMCPTools builds schemas and parameter tables for all exposed MCP tools from the embedded

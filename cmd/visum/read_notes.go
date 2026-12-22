@@ -19,14 +19,19 @@ import (
 // journalTypeValues are the stored journal type values for `log list --type` (TYPES_JOURNAL).
 var journalTypeValues = []string{"interaction", "correction", "lecon", "operation", "audit"}
 
-// noteGroupDecl declares the `note` object: `note list`, `note add` and `note remove` are native.
-func noteGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"add":    {internal: "note ajouter", decl: noteAddDecl(), native: noteAddVerb}, //nolint:misspell // internal verb name
-		"list":   {internal: "note lister", decl: noteListDecl(), native: noteListVerb},
-		"remove": {internal: "note retirer", decl: noteRemoveDecl(), native: noteRemoveVerb}, //nolint:misspell // internal verb name
-	}
-	return groupDecl{object: "note", verbs: verbs, order: sortedVerbs(verbs)}
+// noteAddLeaf is `note add`.
+func noteAddLeaf() verbDecl {
+	return verbDecl{internal: "note ajouter", decl: noteAddDecl(), native: noteAddVerb}
+}
+
+// noteListLeaf is `note list`.
+func noteListLeaf() verbDecl {
+	return verbDecl{internal: "note lister", decl: noteListDecl(), native: noteListVerb}
+}
+
+// noteRemoveLeaf is `note remove`.
+func noteRemoveLeaf() verbDecl {
+	return verbDecl{internal: "note retirer", decl: noteRemoveDecl(), native: noteRemoveVerb}
 }
 
 // noteListDecl is the leaf reading of `note list`. The `--on` scope is read at the token: the
@@ -95,13 +100,14 @@ func englishScopeTables() string {
 	return strings.Join(names, "|")
 }
 
-// logGroupDecl declares the `log` object: `log list` and `log add` are native.
-func logGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"add":  {internal: "journal ajouter", decl: logAddDecl(), native: logAddVerb}, //nolint:misspell // internal verb name
-		"list": {internal: "journal lister", decl: logListDecl(), native: logListVerb},
-	}
-	return groupDecl{object: "log", verbs: verbs, order: sortedVerbs(verbs)}
+// logAddLeaf is `log add`.
+func logAddLeaf() verbDecl {
+	return verbDecl{internal: "journal ajouter", decl: logAddDecl(), native: logAddVerb}
+}
+
+// logListLeaf is `log list`.
+func logListLeaf() verbDecl {
+	return verbDecl{internal: "journal lister", decl: logListDecl(), native: logListVerb}
 }
 
 // logListDecl is the leaf reading of `log list`.
@@ -157,12 +163,9 @@ func logListVerb(native nativeRead, v *leafValues, internal string, wantJSON boo
 	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
 }
 
-// linkGroupDecl declares the `link` object: only `link search` is native.
-func linkGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"search": {internal: "lien chercher", decl: linkSearchDecl(), native: linkSearchVerb},
-	}
-	return groupDecl{object: "link", verbs: verbs, order: sortedVerbs(verbs)}
+// linkSearchLeaf is `link search`.
+func linkSearchLeaf() verbDecl {
+	return verbDecl{internal: "lien chercher", decl: linkSearchDecl(), native: linkSearchVerb}
 }
 
 // linkSearchDecl is the leaf reading of `link search`.
@@ -249,19 +252,4 @@ func linkLogValues(lines []store.LinkLogLine) []core.Value {
 		)
 	}
 	return values
-}
-
-// runNote answers the `note` group.
-func runNote(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, noteGroupDecl())
-}
-
-// runLog answers the `log` group.
-func runLog(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, logGroupDecl())
-}
-
-// runLink answers the `link` group.
-func runLink(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, linkGroupDecl())
 }

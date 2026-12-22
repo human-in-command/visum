@@ -68,6 +68,8 @@ These scopes are "restricted/sensitive" at Google: for personal use, clicking th
 
 > **Upgrading an existing token**: if you already signed in before Google Calendar support was added, mail collection keeps working cleanly with a single warning. Re-run `visum connection` once to grant the `calendar` scope and activate multi-calendar sync.
 
+**Inbox marking** (off by default) adds a star, which needs `gmail.modify`. That scope is requested at sign-in only once you have turned marking on (`visum setting set marking 1`): add it to the consent screen, then run `visum connection --connector gmail` again, once per account. Until then the mails wait to be marked.
+
 ## 3. Settings in the database
 
 Run `visum connection --settings --connector gmail`, type each line (input is hidden), then an empty line:

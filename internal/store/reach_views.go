@@ -1,0 +1,315 @@
+// The cut of a client key's reach on the depot's connection (#721). SetReach keeps the resolved reach on the depot;
+// every taking of the connection (readConn, tx) then makes sure the TEMP tables of the reach, the TEMP views that
+// shadow the conversation tables, and a TEMP copy of each view of the schema stand on it, before the first statement
+// of the caller runs. The views are checked at
+// each taking, so a connection the pool recycled is cut again before use, never read uncut. The store prepares no
+// statement ahead (every query is compiled at its call), and SQLite recompiles any statement after a schema change,
+// the TEMP schema included. Without a reach none of this runs.
+
+//nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"strings"
+
+	"github.com/human-in-command/visum/internal/core"
+)
+
+// The TEMP tables holding the resolved ids of a reach, and the conditions the views are made of. Each view reads its
+// table under the alias `t`; a child row is kept by a correlated EXISTS on its parent's primary key, never by a list
+// of every message in reach, so a query of one row stays one index lookup. Each test of a column against a set of
+// ids carries a unary `+`: SQLite must not drive an index from the set (one probe per conversation in reach, rows
+// fetched out of order) where the query it cuts scans the table in order, which made the cut four times slower.
+const (
+	reachSpaceTable   = "visum_reach_espace"
+	reachAccountTable = "visum_reach_compte"
+	reachChannelTable = "visum_reach_canal"
+	reachEventTable   = "visum_reach_evenement"
+
+	reachChannels = "(SELECT id FROM temp." + reachChannelTable + ")"
+	reachEvents   = "(SELECT id FROM temp." + reachEventTable + ")"
+	reachAccounts = "(SELECT id FROM temp." + reachAccountTable + ")"
+)
+
+// messageInReach keeps a row whose message column names a message of a conversation in reach.
+func messageInReach(column string) string {
+	return "EXISTS (SELECT 1 FROM main.message m WHERE m.id=" + column + " AND +m.canal_id IN " + reachChannels + ")"
+}
+
+// proposalInReach keeps a row whose proposal column names a proposal of a conversation in reach.
+func proposalInReach(column string) string {
+	return "EXISTS (SELECT 1 FROM main.proposition p WHERE p.id=" + column + " AND (+p.canal_id IN " + reachChannels +
+		" OR (p.canal_id IS NULL AND " + messageInReach("p.message_id") + ")))"
+}
+
+// reachViews are the tables a reach shadows, each with the condition that keeps a row of `t`: every table that carries
+// a conversation, a message, an event, an account or a space. The memory of the owner (people, topics, cases, notes,
+// rules, mandates) is not partitioned by space and is not cut (#771, Q1).
+//
+// The other tables that point at a conversation, a message, an account or a space stay unshadowed, each for a reason
+// checked against the reach-aware commands (the command table of cmd/visum):
+//   - curseur: read by them only for installation-wide cursors (previous checkpoint, last learning maintenance,
+//     first creation date) and, in `state`, the section names of the configured notes chat; nothing of a
+//     conversation.
+//   - wake_pace: read by `welcome` and `to-handle --checkpoint` (PaceList), whose pace listing is dropped under a
+//     reach (reach_reads.go): a pace is an owner rule on rhythm, and its team or topic target is free text.
+//   - historique: read by them only by the id of a row already read through the cut (`suite` of a message in reach,
+//     `lecture` counted for the reading groups in reach) or for the learning review, dropped under a reach; it also
+//     takes every journal line a write makes, so a view would break the bookkeeping of the reads.
+//   - follow_rule: applied to the messages and groups in reach (triage, onboarding, wake-up context), a rule on a
+//     conversation out of reach never matching one in reach; its listing in `welcome` is dropped under a reach.
+//   - follow_condition: the conditions of the follow rules, read with them. `to-handle --why` words the rules that
+//     apply to a message in reach; the names of conversations, accounts and spaces come from the cut tables, so one
+//     out of reach shows as its id only.
+//   - mail_mark: read by `message mark` and `message show` only for a message already read through the cut; its
+//     counts in `welcome` and `state` join `message`.
+//   - mail_list: the identifiers of mailing lists, read only from the typed fields of a mail in reach.
+//   - regle_mode: applied to resolve the mode of a message or conversation in reach (`message show`, `context
+//     message`, `wakeup show`); the mandates and their mode lines in `welcome` and `state` are dropped under a reach.
+//   - rule_target: selects the rules that apply to a target set built from objects in reach (`brief`, `context
+//     message`, `wakeup show`), so a rule aimed at a conversation, message, account or space out of reach never
+//     shows; rules with no target are the owner's memory and show (Q1a).
+//   - rule_shown: read only by `proposal decide` (not reach-aware) and the learning review, dropped under a reach.
+//   - style_titulaire: read by `preflight open` and `proposal propose` (not reach-aware); `welcome` counts the
+//     styles to validate, dropped under a reach.
+//   - message_fts: external-content FTS5 over `main.message`, so it reads around the view. Its `snippet()` is read
+//     only joined to `message` (`message search`, `mail search`); under a reach the candidates, bm25 order and word
+//     counts of `search` join it to `message` too (messageFTS). The stored vectors (`embedding`,
+//     `embedding_passage`) are cut the same way (reachEmbeddingExclusionSQL).
+//
+// Rules (follow_rule, follow_condition, regle_mode, rule, rule_target, rule_shown, style_titulaire) stay unshadowed by decision (Q1a,
+// lot L7 #799): no command in reach lists them, and only a rule that applies to an object in reach shows with it.
+var reachViews = []struct{ table, where string }{
+	{"espace", "+t.id IN (SELECT id FROM temp." + reachSpaceTable + ")"},
+	{"compte", "+t.id IN " + reachAccounts},
+	{"canal", "+t.id IN " + reachChannels},
+	{"canal_membre", "+t.canal_id IN " + reachChannels},
+	{"message", "+t.canal_id IN " + reachChannels},
+	{"message_destinataire", messageInReach("t.message_id")},
+	{"message_reaction", messageInReach("t.message_id")},
+	{"message_statut", messageInReach("t.message_id")},
+	{"message_mail", messageInReach("t.message_id")},
+	{"piece", messageInReach("t.message_id")},
+	{"piece_fichier", "EXISTS (SELECT 1 FROM main.piece pc WHERE pc.id=t.piece_id AND " +
+		messageInReach("pc.message_id") + ")"},
+	{"evenement", "+t.id IN " + reachEvents},
+	{"evenement_participant", "+t.evenement_id IN " + reachEvents},
+	{"agenda_lien", "+t.bloc_evenement_id IN " + reachEvents + " AND +t.invitation_evenement_id IN " + reachEvents},
+	{"reunion_decision", "+t.evenement_id IN " + reachEvents},
+	{"reveil_message", messageInReach("t.message_id")},
+	{"reveil", "EXISTS (SELECT 1 FROM main.reveil_message rm WHERE rm.reveil_id=t.id AND " +
+		messageInReach("rm.message_id") + ")"},
+	{"proposition", "+t.canal_id IN " + reachChannels + " OR (t.canal_id IS NULL AND " + messageInReach("t.message_id") + ")"},
+	{"reponse_titulaire", proposalInReach("t.proposition_id")},
+	{"preflight", "+t.canal_id IN " + reachChannels},
+	{"envoi", "+t.canal_id IN " + reachChannels + " OR (t.canal_id IS NULL AND (+t.evenement_id IN " + reachEvents +
+		" OR " + messageInReach("t.message_id") + "))"},
+	{"passe", "+t.compte_id IN " + reachAccounts},
+	{"collection_gap", "+t.account_id IN " + reachAccounts},
+	{"collection_gap_wakeup", messageInReach("t.message_id")},
+}
+
+// ReachShadowedTables lists the tables a reach shadows, in order, for the tests and the reference.
+func ReachShadowedTables() []string {
+	out := make([]string, len(reachViews))
+	for i, v := range reachViews {
+		out[i] = v.table
+	}
+	return out
+}
+
+// reachInstallStatements are the statements that cut one connection to a reach: the TEMP tables of ids, filled,
+// then one TEMP view per shadowed table, each reading `main` explicitly. Pure.
+func reachInstallStatements(r *core.Reach) []string {
+	stmts := []string{}
+	for _, set := range []struct {
+		table string
+		ids   map[int64]bool
+	}{
+		{reachSpaceTable, r.Spaces}, {reachAccountTable, r.Accounts},
+		{reachChannelTable, r.Channels}, {reachEventTable, r.Events},
+	} {
+		stmts = append(stmts, "CREATE TEMP TABLE "+set.table+" (id INTEGER PRIMARY KEY)")
+		stmts = append(stmts, idInserts(set.table, core.SortedIDs(set.ids))...)
+	}
+	for _, v := range reachViews {
+		stmts = append(stmts, "CREATE TEMP VIEW "+v.table+" AS SELECT t.* FROM main."+v.table+" AS t WHERE "+v.where)
+	}
+	return stmts
+}
+
+// idInserts fills a TEMP table of ids, 500 to a statement. The ids are integers the store read: no user text.
+func idInserts(table string, ids []int64) []string {
+	var out []string
+	for start := 0; start < len(ids); start += 500 {
+		end := min(start+500, len(ids))
+		values := make([]string, 0, end-start)
+		for _, id := range ids[start:end] {
+			values = append(values, fmt.Sprintf("(%d)", id))
+		}
+		out = append(out, "INSERT INTO temp."+table+" (id) VALUES "+strings.Join(values, ","))
+	}
+	return out
+}
+
+// reachDropStatements remove whatever part of a cut stands on a connection, before it is installed again.
+func reachDropStatements() []string {
+	stmts := make([]string, 0, len(reachViews)+4)
+	for _, v := range reachViews {
+		stmts = append(stmts, "DROP VIEW IF EXISTS temp."+v.table)
+	}
+	for _, t := range []string{reachSpaceTable, reachAccountTable, reachChannelTable, reachEventTable} {
+		stmts = append(stmts, "DROP TABLE IF EXISTS temp."+t)
+	}
+	return stmts
+}
+
+// SetReach cuts every later read of this depot to a key's resolved reach, installing the cut on the connection at
+// once so a failure surfaces at the gate. A nil reach changes nothing: open mode, a key without a reach.
+func (d *DB) SetReach(ctx context.Context, r *core.Reach) error {
+	if r == nil {
+		return nil
+	}
+	d.reach = r
+	return d.readConn(ctx, func(*sql.Conn) error { return nil })
+}
+
+// Reach is the reach this depot is cut to, nil when unrestricted.
+func (d *DB) Reach() *core.Reach { return d.reach }
+
+// reachMarkerTable is created last by an installation: a connection without it is cut again from scratch.
+const reachMarkerTable = "visum_reach_installed"
+
+// ensureReachOnConn makes sure the cut of the depot's reach stands on a connection just taken: every view in place,
+// or the whole cut installed again. Nothing without a reach.
+func (d *DB) ensureReachOnConn(ctx context.Context, c *sql.Conn) error {
+	if d.reach == nil {
+		return nil
+	}
+	var views, marker int
+	if err := c.QueryRowContext(ctx, "SELECT COUNT(*) FROM temp.sqlite_master WHERE type='view' AND name IN ("+
+		quotedNames(ReachShadowedTables())+")").Scan(&views); err != nil {
+		return fmt.Errorf("check the reach of the call: %w", err)
+	}
+	if err := c.QueryRowContext(ctx, "SELECT COUNT(*) FROM temp.sqlite_master WHERE type='table' AND name=?",
+		reachMarkerTable).Scan(&marker); err != nil {
+		return fmt.Errorf("check the reach of the call: %w", err)
+	}
+	if views == len(reachViews) && marker == 1 {
+		return nil
+	}
+	return d.installReachOnConn(ctx, c)
+}
+
+// installReachOnConn drops whatever part of a cut stands on the connection and installs it whole: the TEMP tables
+// of ids, the TEMP views over the tables, then a TEMP copy of every view of the schema. A view of `main` reads the
+// tables of `main` whatever TEMP object shadows them; its TEMP copy, holding the same text, reads the shadowing
+// views instead. The marker table comes last.
+func (d *DB) installReachOnConn(ctx context.Context, c *sql.Conn) error {
+	mainViews, err := rowMap(ctx, c, "SELECT name, sql FROM main.sqlite_master WHERE type='view' ORDER BY name")
+	if err != nil {
+		return fmt.Errorf("read the views of the schema: %w", err)
+	}
+	stmts := reachDropStatements()
+	for _, v := range mainViews {
+		stmts = append(stmts, "DROP VIEW IF EXISTS temp."+rowString(v, "name"))
+	}
+	stmts = append(stmts, "DROP TABLE IF EXISTS temp."+reachMarkerTable)
+	stmts = append(stmts, reachInstallStatements(d.reach)...)
+	for _, v := range mainViews {
+		copied, ok := tempViewCopy(rowString(v, "sql"))
+		if !ok {
+			return fmt.Errorf("cut the call to its reach: the view %s cannot be copied", rowString(v, "name"))
+		}
+		stmts = append(stmts, copied)
+	}
+	stmts = append(stmts, "CREATE TEMP TABLE "+reachMarkerTable+" (id INTEGER PRIMARY KEY)")
+	for _, stmt := range stmts {
+		if _, err := c.ExecContext(ctx, stmt); err != nil {
+			return fmt.Errorf("cut the call to its reach: %s: %w", firstLine(stmt), err)
+		}
+	}
+	return nil
+}
+
+// tempViewCopy turns the stored text of a view of `main` into the same view created TEMP. Pure.
+func tempViewCopy(stored string) (string, bool) {
+	text := strings.TrimSpace(stored)
+	const prefix = "CREATE VIEW "
+	if len(text) < len(prefix) || !strings.EqualFold(text[:len(prefix)], prefix) {
+		return "", false
+	}
+	return "CREATE TEMP VIEW " + text[len(prefix):], true
+}
+
+// quotedNames is names as a SQL list of string literals; the names are the constant table names above.
+func quotedNames(names []string) string {
+	quoted := make([]string, len(names))
+	for i, name := range names {
+		quoted[i] = "'" + name + "'"
+	}
+	return strings.Join(quoted, ",")
+}
+
+// writeTarget is the table a write names. Without a reach, the table itself, as before. Under a reach, the shadowed
+// table would refuse the write (a view), so the write names `main.<table>`: only for a row the caller has just read
+// through the cut (the update helpers read the row first), or a row whose parent requireInReachOnConn checked.
+func (d *DB) writeTarget(table string) string {
+	if d.reach == nil {
+		return table
+	}
+	return "main." + table
+}
+
+// requireInReachOnConn checks, under a reach, that a row is visible through the cut before a write touches it or
+// adds a child to it: a row outside the reach answers ErrRowNotFound, as a missing one. Nothing without a reach.
+func (d *DB) requireInReachOnConn(ctx context.Context, c *sql.Conn, table string, id int64) error {
+	if d.reach == nil {
+		return nil
+	}
+	if err := checkIdentifier(table); err != nil {
+		return err
+	}
+	row, err := oneRow(ctx, c, "SELECT id FROM "+table+" WHERE id=?", id)
+	if err != nil {
+		return err
+	}
+	if row == nil {
+		return fmt.Errorf("%w: %s #%d", ErrRowNotFound, table, id)
+	}
+	return nil
+}
+
+// reachInsertParents are the shadowed tables a reach-aware command may add rows to under a reach (#721), each with
+// the parent the new row hangs from: an attachment listed or moved at the source hangs from its message, a written
+// copy from its attachment. An insert into any other shadowed table under a reach meets the view and fails.
+var reachInsertParents = map[string]struct{ column, parent string }{
+	"piece":         {"message_id", "message"},
+	"piece_fichier": {"piece_id", "piece"},
+}
+
+// reachInsertTargetOnConn is the table an insert names: the table itself without a reach; under a reach, for a table
+// of reachInsertParents, `main.<table>` once the parent the new row names is checked inside the reach.
+func (d *DB) reachInsertTargetOnConn(ctx context.Context, c *sql.Conn, table string, values []Field) (string, error) {
+	link, ok := reachInsertParents[table]
+	if d.reach == nil || !ok {
+		return table, nil
+	}
+	for _, f := range values {
+		if f.Name != link.column {
+			continue
+		}
+		parentID, isInt := f.Value.(int64)
+		if !isInt {
+			return "", fmt.Errorf("insert into %s: the %s is not an id", table, link.column)
+		}
+		if err := d.requireInReachOnConn(ctx, c, link.parent, parentID); err != nil {
+			return "", err
+		}
+		return "main." + table, nil
+	}
+	return "", fmt.Errorf("insert into %s: no %s", table, link.column)
+}

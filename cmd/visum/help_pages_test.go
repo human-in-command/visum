@@ -58,14 +58,14 @@ func TestHelpPagesAreWrittenInBothLanguages(t *testing.T) {
 			t.Fatalf("%s: no catalogue", lang)
 		}
 		for topic, keys := range helpPageKeys() {
-			for _, key := range append(keys, helpTopics[topic].summaryKey) {
+			for _, key := range append(keys, helpTopics()[topic].summaryKey) {
 				if strings.TrimSpace(texts[key]) == "" {
 					t.Errorf("%s: %s misses %q", lang, topic, key)
 				}
 			}
 		}
 	}
-	for topic := range helpTopics {
+	for topic := range helpTopics() {
 		if _, listed := helpPageKeys()[topic]; !listed && topic != "bridge" {
 			t.Errorf("topic %s has no key list in this test", topic)
 		}
@@ -86,7 +86,7 @@ func TestHelpPagesRenderWithinTheWidth(t *testing.T) {
 	for lang, tr := range helpPageTranslators(t) {
 		tr.Prog = "visum"
 		for _, topic := range helpTopicNames() {
-			page := helpTopics[topic].render(tr)
+			page := helpTopics()[topic].render(tr)
 			if !strings.HasPrefix(page, "visum help "+topic) {
 				t.Errorf("%s %s: the page does not open on its name: %q", lang, topic, strings.SplitN(page, "\n", 2)[0])
 			}

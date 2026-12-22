@@ -113,6 +113,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `preflight_recipients_different` | The recipients differ from those declared at pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `preflight_space_different` | The write targets another space than the pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `preflight_subject_different` | The mail subject differs from the pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
+| `topic_missing` | The message answered has no qualified topic. | `visum message qualify ID --topic SLUG`, or pass `--topic` |
 | `preflight_text_different` | The text does not match the confirmed SHA-256 hash. | `visum preflight confirm PF-N` with the final text |
 | `proposal_email_different` | The email is not exactly the approved proposal (text, recipients, subject, attachments). | for a reply with the approved text, keep the proposal and add the owner's approval for the rest: `visum mail reply --message N --proposal ID --approval "…" --preflight PF-N` |
 | `proposal_for_other_message` | The proposal answers another message. | `visum proposal list` |
@@ -134,6 +135,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `unconfirmed_members` | The members of an unguarded group chat were not confirmed at pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `undeclared_commitment` | The text commits the owner but the pre-flight declared `--commitment no`. | reopen the pre-flight with `--commitment yes` |
 | `unexpected_member` | The chat members are not exactly the expected ones (or could not be re-read). | read the members, then reopen the pre-flight |
+| `mark_not_set_by_visum` | Visum only removes a mark it set itself. | leave the mark as it is; the owner removes their own marks |
 | `unknown_mode` | The send mode resolved by the matrix is unknown. | `visum mode show` |
 | `unreadable_source_attachments` | The attachments of the source mail cannot be read. | — |
 | `unsupported_capability` | This connector does not support this ability. | use another account or connector that supports this ability |
@@ -180,6 +182,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | Code | Meaning | Fix |
 |---|---|---|
 | `client_key_invalid` | The presented client key matches no active key: wrong, unknown, or revoked, never told apart. | present the client key the owner issued for this agent; a revoked key has to be replaced by a new one |
+| `outside_reach` | The client key has a reach (spaces and accounts), and the command or its target lies outside it: the command is not cut to a reach yet, or the space or account named is not in the reach. | run a reach-aware command (`visum client-key list` shows the reach), or ask the owner to widen the key's reach: `visum client-key scope ID` |
 | `client_key_required` | The call requires a client key and none was presented. | pass the client key the owner issued for this agent |
 | `auth_required` | The connector has no valid token (absent, expired and not renewable) or no app settings. | the owner signs in again: `visum connection`; `visum connection --state` shows the token |
 

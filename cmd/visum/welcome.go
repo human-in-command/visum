@@ -95,6 +95,7 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 		warnings = append(warnings, notifWarning)
 	}
 	data := withHealthBlock(welcomeData(result, native, mode, complement, parsed.short, safety), native, &warnings)
+	data = withMarkingBlock(data, native, &warnings)
 	data = withTrustPosture(data, native, safety, &warnings)
 	data = withCollectionGaps(data, result.Gaps, native.rt.loc, nowISO(native))
 	if warn := recordWelcomedVersion(native, result.SeenVersion, parsed.globals.actor, parsed.short); warn != "" {
@@ -242,6 +243,19 @@ func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode str
 	}
 	obj.Set("regles_suivi", core.ListValue(follows)) //nolint:misspell // internal key, translated at the boundary
 	return core.ObjectValue(obj)
+}
+
+// withMarkingBlock lays on the answer whether marking is on and how many marks are pending or failed.
+func withMarkingBlock(data core.Value, native nativeRead, warnings *[]string) core.Value {
+	status, err := native.db.MarkingStatus(context.Background())
+	if err != nil {
+		*warnings = append(*warnings, err.Error())
+		return data
+	}
+	if data.Kind == core.ValueObject {
+		data.Object.Set("marking", core.MarkingStatusValue(status))
+	}
+	return data
 }
 
 func minInt(a, b int) int {
@@ -538,4 +552,9 @@ func orDefault(value, fallback string) string {
 		return fallback
 	}
 	return value
+}
+
+// welcomeCommandDecl declares the option `runWelcome` reads through parseLeaf.
+func welcomeCommandDecl() commandDecl {
+	return commandDecl{options: []optDecl{{flag: "--short", dest: "short", kind: optFlag}}}
 }

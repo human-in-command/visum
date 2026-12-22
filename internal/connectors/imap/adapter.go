@@ -62,6 +62,7 @@ func (a *Adapter) Capabilities() core.ConnectorCapabilities {
 		SupportsAttachments: true,
 		Drafts:              true,
 		BlindCopy:           true,
+		Marks:               []core.MarkKind{core.MarkFlag},
 	}
 }
 
@@ -264,7 +265,7 @@ func (a *Adapter) fetchFolderMessages(
 			}
 			return nil, nil, fetchErr
 		}
-		msg, parseErr := ParseMessage(ref, raw, flags, []string{a.cfg.fromEmail}, a.clock.Now())
+		msg, parseErr := ParseMessage(ref, raw, flags, []string{a.cfg.fromEmail}, a.cfg.authServID, a.clock.Now())
 		if parseErr != nil {
 			*warnings = append(*warnings, fmt.Sprintf("imap %s: unreadable message", ref))
 			continue

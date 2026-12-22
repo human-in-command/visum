@@ -70,8 +70,8 @@ func TestSettingListOnAFreshDatabase(t *testing.T) {
 		t.Fatalf("envelope head: %+v", doc)
 	}
 	settings := settingsOf(t, doc)
-	if len(settings) != 12 {
-		t.Fatalf("twelve settings: %d", len(settings))
+	if len(settings) != 13 {
+		t.Fatalf("thirteen settings: %d", len(settings))
 	}
 	first, _ := settings[0].(map[string]any)
 	if first["name"] != "wake_hours" || first["value"] != "8-20" || first["space"] != nil {
@@ -136,7 +136,7 @@ func TestSettingRefusalsCarryThePythonSentences(t *testing.T) {
 		{"invalid value", []string{"--json", "setting", "set", "quiet_minutes", "99"},
 			"quiet_minutes: invalid value '99' (expected: 0-30)"},
 		{"unknown setting", []string{"--json", "setting", "set", "nope", "5"},
-			"unknown setting: nope (settings: wake_hours, wake_days, checkpoint_times, quiet_minutes, group_active_days, reply_late_days, case_late_days, meeting_change_days, auto_cap_hourly, auto_cap_daily, auto_block_attachments, access_mode)"},
+			"unknown setting: nope (settings: wake_hours, wake_days, checkpoint_times, quiet_minutes, group_active_days, reply_late_days, case_late_days, meeting_change_days, auto_cap_hourly, auto_cap_daily, auto_block_attachments, access_mode, marking)"},
 		{"space on a setting without spaces", []string{"--json", "setting", "set", "quiet_minutes", "5", "--space", "home"},
 			"quiet_minutes is the same for every space: no --space"},
 		{"undeclared space", []string{"--json", "setting", "set", "wake_hours", "9-18", "--space", "home"},
@@ -275,5 +275,28 @@ func TestSettingChangeRequiresApproval(t *testing.T) {
 					tc.setting, tc.oldRaw, tc.oldFound, tc.value, tc.isSet, got, tc.want)
 			}
 		})
+	}
+}
+
+// Turning marking on needs the owner's approval; turning it off or resetting it needs none (visum#843).
+func TestSettingMarkingApprovalRule(t *testing.T) {
+	cases := []struct {
+		old   string
+		found bool
+		value string
+		isSet bool
+		want  bool
+	}{
+		{"", false, "1", true, true},
+		{"false", true, "on", true, true},
+		{"true", true, "true", true, false},
+		{"true", true, "0", true, false},
+		{"", false, "0", true, false},
+		{"true", true, "", false, false},
+	}
+	for _, c := range cases {
+		if got := settingChangeRequiresApproval(nil, core.SettingMarking, c.old, c.found, c.value, c.isSet); got != c.want {
+			t.Errorf("%+v: got %v", c, got)
+		}
 	}
 }

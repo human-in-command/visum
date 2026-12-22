@@ -17,10 +17,10 @@ func setting(t *testing.T, name string) *Setting {
 	return s
 }
 
-func TestTheClosedListOfTwelve(t *testing.T) {
+func TestTheClosedListOfSettings(t *testing.T) {
 	want := []string{"wake_hours", "wake_days", "checkpoint_times", "quiet_minutes",
 		"group_active_days", "reply_late_days", "case_late_days", "meeting_change_days",
-		"auto_cap_hourly", "auto_cap_daily", "auto_block_attachments", SettingAccessMode}
+		"auto_cap_hourly", "auto_cap_daily", "auto_block_attachments", SettingAccessMode, SettingMarking}
 	got := make([]string, len(Settings))
 	for i := range Settings {
 		got[i] = Settings[i].Name

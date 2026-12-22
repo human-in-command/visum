@@ -32,12 +32,25 @@ func (r silentReader) SearchMail(context.Context, string, int) ([]core.SourceMes
 	return nil, nil
 }
 
-func opens(declared core.ConnectorCapabilities) connectors.Factory {
-	return func(connectors.Environment) (core.ConnectorRead, error) { return silentReader{declared: declared}, nil }
+// markingReader is a silentReader that also has the marks its descriptor lists.
+type markingReader struct {
+	silentReader
+	core.ConnectorMarks // nil: a test that marks through it fails at once
 }
 
+func opens(declared core.ConnectorCapabilities) connectors.Factory {
+	return func(connectors.Environment) (core.ConnectorRead, error) {
+		if len(declared.Marks) > 0 {
+			return markingReader{silentReader: silentReader{declared: declared}}, nil
+		}
+		return silentReader{declared: declared}, nil
+	}
+}
+
+// reader declares a connector that reads, with the marks the descriptor of that name lists.
 func reader(name string) core.ConnectorCapabilities {
-	return core.ConnectorCapabilities{Source: name, Label: name, CanRead: true}
+	descriptor, _ := core.ConnectorDescriptorOf(name)
+	return core.ConnectorCapabilities{Source: name, Label: name, CanRead: true, Marks: descriptor.Marks}
 }
 
 func registryOf(t *testing.T, names ...string) *connectors.Registry {

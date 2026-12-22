@@ -12,10 +12,12 @@ import "github.com/human-in-command/visum/internal/core"
 // sealedPersonIDsSQL selects the sealed persons.
 const sealedPersonIDsSQL = "SELECT id FROM personne WHERE scelle_le IS NOT NULL"
 
-// ownerMailsSQL selects the addresses known to be the owner's, to tell the owner among the unresolved participants.
+// ownerMailsSQL selects the addresses known to be the owner's, to tell the owner among the unresolved participants. It
+// names `main.message`: under a client key's reach (#721) an address seen only out of the reach must still be known as
+// the owner's, or a sealed conversation in reach would count an unsealed participant and show.
 const ownerMailsSQL = "SELECT lower(oi.valeur) FROM identite oi JOIN personne op ON op.id=oi.personne_id " +
 	"WHERE op.est_titulaire=1 AND oi.type='mail' " +
-	"UNION SELECT lower(om.auteur_mail) FROM message om WHERE om.de_titulaire=1 AND om.auteur_mail IS NOT NULL"
+	"UNION SELECT lower(om.auteur_mail) FROM main.message om WHERE om.de_titulaire=1 AND om.auteur_mail IS NOT NULL"
 
 // channelParticipantsSQL selects who takes part in the channels whose id is in the given set: the members (departed
 // ones included), the authors of the messages that are not the owner's, and the recipients of the mails.
