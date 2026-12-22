@@ -7,12 +7,26 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"net/url"
+	"path/filepath"
 
 	_ "modernc.org/sqlite" // registers the "sqlite" driver
 )
 
 // DriverName is the name the pure-Go SQLite driver registers itself under.
 const DriverName = "sqlite"
+
+// pragmaQuery is the query every file database is opened with. The driver runs each `_pragma` on every new
+// connection it makes, so a connection the pool replaces keeps the write-ahead log, the 30 s busy timeout and the
+// foreign keys (a pragma run once, on the first connection, would be lost with it).
+const pragmaQuery = "_pragma=busy_timeout(30000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)"
+
+// FileDSN is the data source name of the database file at path: a `file:` URI carrying the pragmas of
+// pragmaQuery, the path escaped so that a `?`, a `#` or a `%` in it stays part of the name.
+func FileDSN(path string) string {
+	u := url.URL{Path: filepath.ToSlash(path)}
+	return "file:" + u.EscapedPath() + "?" + pragmaQuery
+}
 
 // Open opens the SQLite database the data source name designates (a file path, or a DSN of the driver). The
 // caller owns the database and closes it.
