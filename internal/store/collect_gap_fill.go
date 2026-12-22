@@ -406,7 +406,8 @@ func (d *DB) RunGapFills(ctx context.Context, in GapFillsRun) (core.GapFillPlan,
 
 // FillGapByID runs one gap by hand, past the age limit and the give-up (core.GapFillOfGap with force). It answers
 // GapNotFound for an unknown gap, GapAlready for a filled one, and otherwise the outcome of the fill, or the reason
-// the gap has no fill (Reason set, nothing run).
+// the gap has no fill (Reason set, nothing run). A dry run plans the gap and reads nothing, as RunGapFills does. The
+// fill has the planner's budget of the run (core.GapFillBudgetSec when none is given), as the fills of a run do.
 func (d *DB) FillGapByID(ctx context.Context, id int64, in GapFillsRun) (core.GapFill, GapFillOutcome, GapLookup, error) {
 	candidate, lookup, err := d.gapCandidateByID(ctx, id)
 	if err != nil || lookup != GapFound {
@@ -417,10 +418,19 @@ func (d *DB) FillGapByID(ctx context.Context, id int64, in GapFillsRun) (core.Ga
 	if reason != "" {
 		return fill, GapFillOutcome{Reason: reason}, GapFound, nil
 	}
+	if in.DryRun {
+		return fill, GapFillOutcome{}, GapFound, nil
+	}
 	run, ok := in.Resolve(ctx, fill.Gap)
 	if !ok {
 		return fill, GapFillOutcome{Reason: core.GapSkipNoReader}, GapFound, nil
 	}
+	budget := in.BudgetSec
+	if budget <= 0 {
+		budget = core.GapFillBudgetSec
+	}
+	left := float64(budget)
+	run.History.BudgetSec = &left
 	out, ferr := d.FillGap(ctx, fill, run)
 	return fill, out, GapFound, ferr
 }
