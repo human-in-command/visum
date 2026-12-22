@@ -46,7 +46,7 @@ type ConnectorDescriptor struct {
 var ConnectorCatalog = []ConnectorDescriptor{
 	{Name: "m365", ReadBack: true, Routed: true, ReactionNames: true, Label: "Graph", State: StateM365, Chats: true, CanCreateGroup: true, Mentions: true, InVault: true,
 		AppKeys: []string{"TENANT_ID", "CLIENT_ID"}},
-	{Name: "gmail", Routed: true, Label: "Gmail", State: StateGmail, InVault: true,
+	{Name: "gmail", ReadBack: true, Routed: true, Label: "Gmail", State: StateGmail, InVault: true,
 		AppKeys:       []string{"CLIENT_ID", "CLIENT_SECRET", "ENVOI"},
 		SendClosedKey: "msg.gmail_connecteur.draft_mode"},
 	{Name: "imap", ReadBack: true, Label: "IMAP/SMTP", State: StateIMAP, InVault: true,

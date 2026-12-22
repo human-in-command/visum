@@ -377,7 +377,7 @@ func collectionFillGapsVerb(native nativeRead, v *leafValues, internal string, w
 			core.IntParam("id", id)), wantJSON, stdout, stderr)
 	}
 	outcome := gapFillOutcomeName(out)
-	if dryRun {
+	if dryRun && out.Reason == "" {
 		outcome = "planned"
 	}
 	warnings = append(warnings, deliverGapSignals(ctx, native.db, notify, native, []store.GapFillOutcome{out})...)
