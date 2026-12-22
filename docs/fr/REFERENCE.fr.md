@@ -25,9 +25,9 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
    curseurs (voir « Teams chaque minute »). `visum collect` lit tous les comptes actifs : aucun compte n'a besoin de son
    propre minuteur ; la passe Teams saute les comptes sans chat (Gmail, IMAP). Les passes de plus de 7 jours sont retirées,
    sauf celles d'où vient un message et les dernières de chaque lecteur. Dans le créneau (jours ouvrés 8h-20h, heure locale, ou les heures de l'espace du compte) le code lit Microsoft 365, range
-   tout en base, applique les règles d'urgence et **ne réveille l'agent que pour 6 motifs** : `owner` (message du titulaire dans
+   tout en base, applique les règles d'urgence et **ne réveille l'agent que pour 7 motifs** : `owner` (message du titulaire dans
    son chat de notes), `auto_channel`, `urgent`, `topic_to_scope`, `checkpoint` (aux heures de l'horaire de la portée, 8h, 13h et 17h par défaut, seulement s'il y a quelque chose),
-   `health`. Hors du créneau 8h-20h, un message **urgent** réveille encore l'agent tant que son espace est ouvert
+   `health`, et `incoming_message` (chaque nouveau message d'un humain, seulement en phase `adoption` quand il est activé). Hors du créneau 8h-20h, un message **urgent** réveille encore l'agent tant que son espace est ouvert
    (`[espace.<slug>] heure_debut`, `heure_fin`, `jours_ouvres_seulement`), tous les jours ; les autres attendent le point suivant.
    Espace fermé lui aussi : la passe ne lit **que** le chat de notes (un appel Graph), l'urgent attend l'ouverture, et elle ne réveille que
    pour `owner` (`collecte.notes_hors_creneau = 0` : rien hors créneau). **Le réveil d'une discussion attend son calme**
