@@ -248,11 +248,10 @@ func (d *DB) buildWakeupStateOnConn(ctx context.Context, c *sql.Conn,
 		id := openOwner.ID
 		state.OpenOwnerWakeupID = &id
 	}
-	if in.InWindow {
-		state.Health, err = healthStateOnConn(ctx, c, in.Family, in.PassKind, statuses, in.Rights, repeated)
-		if err != nil {
-			return builtWakeupInput{}, err
-		}
+	// computed in every hour: a dead collection is told outside the working window too (core.healthWakeup decides)
+	state.Health, err = healthStateOnConn(ctx, c, in, statuses, repeated)
+	if err != nil {
+		return builtWakeupInput{}, err
 	}
 	readingIDs, err := d.populateCheckpointBacklogOnConn(ctx, c, in, point, emitted, examined, &state)
 	if err != nil {
@@ -527,8 +526,9 @@ func urgentChannelIDs(messages []core.WakeupMessage) []int64 {
 	return out
 }
 
-func healthStateOnConn(ctx context.Context, c *sql.Conn, family, passKind string, statuses []string,
-	rights *core.ConnectorRights, repeated []RepeatedWarningAlert) (core.CollectionHealth, error) {
+func healthStateOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, statuses []string,
+	repeated []RepeatedWarningAlert) (core.CollectionHealth, error) {
+	family, passKind, rights := in.Family, in.PassKind, in.Rights
 	fam := wakeupFamilyFilter(family)
 	lastSign, err := oneRow(ctx, c,
 		"SELECT notify_ok FROM reveil WHERE "+fam+" AND notify_ok IS NOT NULL ORDER BY id DESC LIMIT 1")
@@ -547,6 +547,19 @@ func healthStateOnConn(ctx context.Context, c *sql.Conn, family, passKind string
 		TokenInvalid:        rights != nil && !rights.Valid,
 		SignalRefused:       lastSign != nil && rowIntValue(lastSign, "notify_ok") == 0,
 		UnreadableChats:     core.PersistentUnreadableChats(statuses, core.UnreadableChatThreshold),
+		Connector:           core.ConnectorOfPassLabel(in.PassLabel),
+	}
+	if len(statuses) > 0 {
+		h.ErrorCode = core.PassErrorCode(statuses[0])
+	}
+	if in.AccountID != nil {
+		account, aerr := oneRow(ctx, c, "SELECT slug FROM compte WHERE id=?", *in.AccountID)
+		if aerr != nil {
+			return core.CollectionHealth{}, aerr
+		}
+		if account != nil {
+			h.Account = rowString(account, "slug")
+		}
 	}
 	if lastAlert != nil {
 		h.LastAlertAt = rowString(lastAlert, "le")
