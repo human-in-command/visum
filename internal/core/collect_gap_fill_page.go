@@ -40,20 +40,37 @@ type GapFillReadFacts struct {
 	MessageErrors     int // messages a successful page did not write
 }
 
-// GapFillVerdict says why a fill of a gap is not complete, "" when the read can fill it. A stopped read is a cut, not a
-// failure; a failure is any source that failed or could not be read, no source read at all, or a message not written.
+// GapFillVerdict says why a fill of a gap is not complete, "" when the read can fill it. A message not written wins
+// over everything: its page moved the cursor past it, so the next run must read the window again from the top, and
+// the fill is a failure whatever stopped the read. A stopped read is a cut, not a failure; a failure is any source that
+// failed or could not be read, or no source read at all.
 func GapFillVerdict(f GapFillReadFacts) string {
 	switch {
+	case f.MessageErrors > 0:
+		return GapFillWriteErrors
 	case f.Stopped:
 		return GapFillCut
 	case f.SourcesFailed > 0 || f.SourcesUnreadable > 0:
 		return GapFillSourceUnreadable
 	case f.SourcesRead == 0:
 		return GapFillSourceNotRead
-	case f.MessageErrors > 0:
-		return GapFillWriteErrors
 	}
 	return ""
+}
+
+// GapWakeupsPending is the candidates a planning takes: those whose message is still open (open holds the ids of the
+// messages that are, the same test as a postponed one) or owner's, and each one answered is marked as such, as a pass
+// does, so that the planner does not wake for it. A message that vanished or was closed since its page is dropped.
+func GapWakeupsPending(candidates []WakeupMessage, open, answered map[int64]bool) []WakeupMessage {
+	out := make([]WakeupMessage, 0, len(candidates))
+	for _, m := range candidates {
+		if !open[m.ID] {
+			continue
+		}
+		m.Answered = m.Answered || answered[m.ID]
+		out = append(out, m)
+	}
+	return out
 }
 
 // GapWakeupsOf is the candidates a gap carries into its planning: the candidates of every run that read its window,

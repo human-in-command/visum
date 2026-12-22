@@ -86,6 +86,8 @@ func TestGapFillVerdict(t *testing.T) {
 		{"source unreadable", GapFillReadFacts{SourcesUnreadable: 1}, GapFillSourceUnreadable},
 		{"no source read", GapFillReadFacts{}, GapFillSourceNotRead},
 		{"message not written", GapFillReadFacts{SourcesRead: 1, MessageErrors: 1}, GapFillWriteErrors},
+		{"message not written wins over a cut", GapFillReadFacts{Stopped: true, SourcesRead: 1, MessageErrors: 1}, GapFillWriteErrors},
+		{"message not written wins over a failed source", GapFillReadFacts{SourcesFailed: 1, MessageErrors: 2}, GapFillWriteErrors},
 	}
 	for _, c := range cases {
 		if got := GapFillVerdict(c.facts); got != c.want {
@@ -124,5 +126,21 @@ func TestGapFillDetailNamesTheChannelAndTheLocalWindow(t *testing.T) {
 		if !strings.Contains(detail, want) {
 			t.Errorf("detail %q does not name %q", detail, want)
 		}
+	}
+}
+
+func TestGapWakeupsPendingKeepsOpenMessagesAndMarksAnswered(t *testing.T) {
+	candidates := []WakeupMessage{{ID: 1}, {ID: 2}, {ID: 3}, {ID: 4}}
+	open := map[int64]bool{1: true, 2: true, 3: true} // 4 was closed, or is gone
+	answered := map[int64]bool{2: true}
+	got := GapWakeupsPending(candidates, open, answered)
+	if len(got) != 3 {
+		t.Fatalf("GapWakeupsPending = %+v, want the three open messages", got)
+	}
+	if got[0].Answered || !got[1].Answered || got[2].Answered {
+		t.Errorf("answered flags = %v, %v, %v; want false, true, false", got[0].Answered, got[1].Answered, got[2].Answered)
+	}
+	if len(GapWakeupsPending(candidates, nil, nil)) != 0 {
+		t.Errorf("no open message must plan nothing")
 	}
 }

@@ -137,6 +137,12 @@ func (r *historyRun) gapSource(ctx context.Context, fill core.GapFill, key strin
 func (d *DB) settleGapFill(ctx context.Context, fill core.GapFill, run GapFillRun,
 	hr *historyRun) (GapFillOutcome, error) {
 	rep := hr.report
+	if rep.Messages.Errors > 0 && !run.History.DryRun {
+		// a page moved the cursor past a message it did not write: the window is read again from the top
+		if rerr := d.restartGapWindow(ctx, fill.Gap.ID, run.History.Now); rerr != nil {
+			return GapFillOutcome{}, rerr
+		}
+	}
 	verdict := core.GapFillVerdict(core.GapFillReadFacts{
 		Stopped:           hr.stop == historyStopBudget || hr.stop == historyStopRateLimited,
 		SourcesRead:       rep.Sources.Done + rep.Sources.Resumed,
@@ -161,8 +167,12 @@ func (d *DB) settleGapFill(ctx context.Context, fill core.GapFill, run GapFillRu
 		if cerr != nil {
 			return cerr
 		}
+		pending, perr := pendingGapWakeupsOnConn(ctx, c, candidates)
+		if perr != nil {
+			return perr
+		}
 		opts := run.Wake
-		opts.NewMessages = candidates
+		opts.NewMessages = pending
 		if opts.Now == "" {
 			opts.Now = run.History.Now
 		}
@@ -171,9 +181,17 @@ func (d *DB) settleGapFill(ctx context.Context, fill core.GapFill, run GapFillRu
 			return perr
 		}
 		lines, signals = out.Wakeups, out.PendingSignals
+		ids := map[int64]bool{}
+		for _, m := range pending {
+			ids[m.ID] = true
+		}
 		detail := core.GapFillDetail(fill, run.Location, run.Translator)
 		for _, line := range lines {
-			if line.WakeupID != 0 {
+			carries, xerr := wakeupCarriesOnConn(ctx, c, line.WakeupID, ids)
+			if xerr != nil {
+				return xerr
+			}
+			if carries {
 				if aerr := d.appendWakeupDetailOnConn(ctx, c, line.WakeupID, detail); aerr != nil {
 					return aerr
 				}
@@ -186,6 +204,7 @@ func (d *DB) settleGapFill(ctx context.Context, fill core.GapFill, run GapFillRu
 		return uerr
 	})
 	if err != nil {
+		hr.report.WriteErrors = append(hr.report.WriteErrors, failureName(err))
 		return d.gapFailure(ctx, hr, "planning_failed")
 	}
 	return gapOutcome(hr, GapFillOutcome{Filled: true, Wakeups: lines, PendingSignals: signals}, ""), nil
@@ -308,4 +327,67 @@ func (d *DB) RunGapFills(ctx context.Context, in GapFillsRun) ([]GapFillOutcome,
 		}
 	}
 	return outcomes, nil
+}
+
+// restartGapWindow sends the next run of a gap to the top of its window: the cursor of the gap is emptied, the messages
+// already written are known again and their candidates are kept once.
+func (d *DB) restartGapWindow(ctx context.Context, gapID int64, nowISO string) error {
+	return d.tx(ctx, func(c *sql.Conn) error {
+		return setCursorOnConn(ctx, c, historySystemName, gapCursorKey(gapID), "{}", 0, nowISO)
+	})
+}
+
+// pendingGapWakeupsOnConn is the candidates a planning takes: those whose message is still open or owner's, answered
+// ones marked as such (core.GapWakeupsPending).
+func pendingGapWakeupsOnConn(ctx context.Context, c *sql.Conn,
+	candidates []core.WakeupMessage) ([]core.WakeupMessage, error) {
+	ids := make([]int64, len(candidates))
+	for i, m := range candidates {
+		ids[i] = m.ID
+	}
+	open, err := openMessageIDsOnConn(ctx, c, ids)
+	if err != nil {
+		return nil, err
+	}
+	answered, err := answeredMessageIDsOnConn(ctx, c, ids)
+	if err != nil {
+		return nil, err
+	}
+	return core.GapWakeupsPending(candidates, open, answered), nil
+}
+
+// openMessageIDsOnConn is the set of the given messages still open or owner's: the test of a postponed message.
+func openMessageIDsOnConn(ctx context.Context, c *sql.Conn, ids []int64) (map[int64]bool, error) {
+	out := map[int64]bool{}
+	unique := uniqueInt64s(ids)
+	if len(unique) == 0 {
+		return out, nil
+	}
+	args := make([]any, len(unique))
+	for i, id := range unique {
+		args[i] = id
+	}
+	rows, err := rowMap(ctx, c, "SELECT id FROM message WHERE id IN ("+placeHolders(len(unique))+
+		") AND (statut IN ('nouveau','a_lire','a_repondre') OR de_titulaire=1)", args...)
+	if err != nil {
+		return nil, fmt.Errorf("read the open messages of a gap: %w", err)
+	}
+	for _, r := range rows {
+		out[mustInt(r, "id")] = true
+	}
+	return out, nil
+}
+
+// wakeupCarriesOnConn says whether a wake-up links one of the given messages: the gap's name goes only to those.
+func wakeupCarriesOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, ids map[int64]bool) (bool, error) {
+	rows, err := rowMap(ctx, c, "SELECT message_id FROM reveil_message WHERE reveil_id=?", wakeupID)
+	if err != nil {
+		return false, fmt.Errorf("read the messages of a wake-up: %w", err)
+	}
+	for _, r := range rows {
+		if ids[mustInt(r, "message_id")] {
+			return true, nil
+		}
+	}
+	return false, nil
 }
