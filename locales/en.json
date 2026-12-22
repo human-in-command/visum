@@ -197,7 +197,7 @@
   "cmd.contexte dossier": "everything needed to dig into a case, in one call",
   "cmd.contexte message": "dig into a message: its conversation, the person, past replies (the rules: `brief --message ID`)",
   "cmd.contexte personne": "everything needed to dig into a person, in one call",
-  "cmd.depot completer": "fill repositories from live sources (the router's directory, git folders of the `[routing]` section (`[routage] dossiers` in `assistant.ini`)) without guessing",
+  "cmd.depot completer": "fill repositories from live sources (the router's directory, git folders listed in `[routage] dossiers` of `assistant.ini`) without guessing",
   "cmd.depot lister": "repositories, their routing status, machines and agents",
   "cmd.depot qualifier": "set a machine and/or an agent of a repository (stated_by_owner requires an approval)",
   "cmd.depot voir": "one repository: machines (order, fallbacks), agents, topics, what is missing",
