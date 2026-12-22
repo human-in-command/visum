@@ -173,26 +173,42 @@ func (c *Connector) collectMails(
 	out *core.Collection,
 ) error {
 	seen, hasSeen := cursor[[]string](request.Cursors, cursorSeen)
-	initial := !hasSeen
+	backlog, _ := cursor[[]string](request.Cursors, cursorBacklog)
+	since, _ := cursor[string](request.Cursors, cursorHistory)
+	initial := !hasSeen && since == ""
 	known := make(map[string]bool, len(seen))
 	for _, id := range seen {
 		known[id] = true
 	}
 
-	newIDs, truncated, err := c.listNewMailIDs(ctx, request.MailLimit, known, initial)
+	pageSize := min(max(cmp.Or(request.MailLimit, defaultMailLimit), 1), maxResultsLimit)
+	found, err := c.discoverMails(ctx, owner, since, pageSize, known, initial, out)
 	if err != nil {
 		return err
 	}
-	if truncated {
-		out.Warnings = append(out.Warnings, c.environment.Translator.T(
-			"msg.gmail_connecteur.too_many_new",
-			core.IntParam("n", int64(len(newIDs))),
-		))
+	queue := queueMails(found.ids, backlog, known)
+	cut := min(len(queue), maxCollectPages*pageSize)
+	readIDs, retry, err := c.fetchCollectedMails(ctx, queue[:cut], owner.Addresses, out)
+	if err != nil {
+		return err
 	}
 
-	readIDs, err := c.fetchCollectedMails(ctx, newIDs, owner.Addresses, out)
-	if err != nil {
+	// What this pass did not read is kept for the next one, never forgotten.
+	remaining, dropped := capBacklog(append(slices.Clone(queue[cut:]), retry...))
+	if dropped > 0 {
+		out.Warnings = append(out.Warnings, c.environment.Translator.T(
+			"msg.gmail_connecteur.backlog_dropped",
+			core.StringParam("account", owner.Mail),
+			core.IntParam("n", int64(dropped)),
+		))
+	}
+	if err := setCursor(out.Cursors, cursorBacklog, remaining); err != nil {
 		return err
+	}
+	if found.next != "" {
+		if err := setCursor(out.Cursors, cursorHistory, found.next); err != nil {
+			return err
+		}
 	}
 	if err := setCursor(out.Cursors, cursorSeen, mergeSeen(readIDs, seen)); err != nil {
 		return err
@@ -205,14 +221,13 @@ func (c *Connector) collectMails(
 
 func (c *Connector) listNewMailIDs(
 	ctx context.Context,
-	mailLimit int,
+	top int,
 	known map[string]bool,
 	initial bool,
 ) (newIDs []string, truncated bool, err error) {
-	top := min(max(cmp.Or(mailLimit, defaultMailLimit), 1), maxResultsLimit)
 	seenInPass := map[string]bool{}
 	page := ""
-	for range maxCollectPages {
+	for range maxListPages {
 		params := url.Values{
 			"maxResults": {strconv.Itoa(top)},
 			"q":          {"-in:drafts"},
@@ -253,8 +268,8 @@ func (c *Connector) fetchCollectedMails(
 	ids []string,
 	ownerAddresses []string,
 	out *core.Collection,
-) ([]string, error) {
-	readIDs := make([]string, 0, len(ids))
+) (readIDs, retry []string, err error) {
+	readIDs = make([]string, 0, len(ids))
 	seenChannels := map[string]bool{}
 	for _, id := range ids {
 		raw, err := c.readRawMail(ctx, id, "full")
@@ -268,9 +283,10 @@ func (c *Connector) fetchCollectedMails(
 		}
 		if err != nil {
 			if endsPass(ctx, err) {
-				return nil, err
+				return nil, nil, err
 			}
 			if !hasStatus(err, http.StatusNotFound) {
+				retry = append(retry, id)
 				out.Warnings = append(out.Warnings, c.environment.Translator.T(
 					"msg.gmail_connecteur.mail_unreadable",
 					core.StringParam("id", wire.TruncateRunes(id, 12)),
@@ -286,7 +302,7 @@ func (c *Connector) fetchCollectedMails(
 			out.Channels = append(out.Channels, channelFromMessage(msg))
 		}
 	}
-	return readIDs, nil
+	return readIDs, retry, nil
 }
 
 func mergeSeen(readIDs, previous []string) []string {

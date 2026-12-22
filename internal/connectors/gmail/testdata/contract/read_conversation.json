@@ -42,5 +42,11 @@
     "url": "https://gmail.googleapis.com/gmail/v1/users/me/profile",
     "status": 200,
     "json": {"emailAddress": "camille.demo@example.test"}
+  },
+  {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs",
+    "status": 200,
+    "json": {"sendAs": [{"sendAsEmail": "camille.demo@example.test", "isPrimary": true}]}
   }
 ]

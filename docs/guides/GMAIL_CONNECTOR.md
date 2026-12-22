@@ -135,7 +135,7 @@ All calendar writes (`create`, `meeting`, `modify`, `delete`, `reply`) enforce t
 - Promotions, Social, Updates, and Forums tabs: collected, without raising wakes. The tab is stored as the message's source classification (`source_class` `other`; Primary is `primary`); mails collected before it was stored can be filled with `message refetch-source-class` (read-only, `format=minimal`, dry run by default).
 - A `gmail.com` mailbox has no "internal" domain: every recipient is flagged as external, with no name-based matching.
 - Maximum draft size: 5 MB including attachments.
-- Only the primary account address is known: an email sent to an alias does not trigger a wake.
+- Send-as aliases (`sendAs`) count as the owner's addresses. Collection resumes from the Gmail history position, so no new mail is skipped after a long pause; if Gmail no longer holds that history, the pass lists recent mails instead and warns, naming the account, that the oldest may be missing.
 - Forwarding quotes the original **in plain text** and carries over attachments, not inline images embedded in the body.
 - Replies do not quote the original message; changing the subject splits the message out of the thread.
 - Some core refusal messages still refer to "Outlook" or "Microsoft 365".

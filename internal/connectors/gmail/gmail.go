@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"sync"
 
@@ -15,7 +16,10 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-const profilePath = "/profile"
+const (
+	profilePath = "/profile"
+	sendAsPath  = "/settings/sendAs"
+)
 
 // Connector reads and writes one Google / Gmail account.
 type Connector struct {
@@ -23,8 +27,9 @@ type Connector struct {
 	tokens      *connectors.TokenKeeper
 	api         *apiClient
 
-	ownerMu sync.Mutex
-	owner   *core.SourceAccount
+	ownerMu   sync.Mutex
+	owner     *core.SourceAccount
+	historyID string // mailbox history position read with the profile, the start of the next resume cursor
 }
 
 // String names the connector and nothing it holds.
@@ -123,9 +128,13 @@ func (c *Connector) Owner(ctx context.Context) (core.SourceAccount, error) {
 	c.ownerMu.Lock()
 	defer c.ownerMu.Unlock()
 	if c.owner == nil {
-		owner, err := c.readOwner(ctx)
+		owner, complete, err := c.readOwner(ctx)
 		if err != nil {
 			return core.SourceAccount{}, err
+		}
+		if !complete {
+			// The alias list could not be read: serve the profile address now, ask again on the next call.
+			return owner, nil
 		}
 		c.owner = &owner
 	}
@@ -134,24 +143,64 @@ func (c *Connector) Owner(ctx context.Context) (core.SourceAccount, error) {
 	return owner, nil
 }
 
-func (c *Connector) readOwner(ctx context.Context) (core.SourceAccount, error) {
+// profileHistoryID is the mailbox history position read with the last profile ("" when unknown).
+func (c *Connector) profileHistoryID() string {
+	c.ownerMu.Lock()
+	defer c.ownerMu.Unlock()
+	return c.historyID
+}
+
+// readOwner reads the profile address and the send-as aliases, which all count as the owner. complete is false when
+// the alias list could not be read for a reason other than authentication, so the caller does not cache it.
+func (c *Connector) readOwner(ctx context.Context) (owner core.SourceAccount, complete bool, err error) {
 	var profile struct {
 		EmailAddress string `json:"emailAddress"`
+		HistoryID    string `json:"historyId"`
 	}
 	if err := c.api.get(ctx, profilePath, &profile); err != nil {
-		return core.SourceAccount{}, err
+		return core.SourceAccount{}, false, err
 	}
 	address := strings.ToLower(strings.TrimSpace(profile.EmailAddress))
 	if address == "" {
-		return core.SourceAccount{}, &core.ConnectorError{
+		return core.SourceAccount{}, false, &core.ConnectorError{
 			Code:   core.CodeExternal,
 			Reason: c.environment.Translator.T("msg.gmail_connecteur.account_address_not_found"),
 		}
 	}
-	return core.SourceAccount{
-		Mail:      address,
-		Addresses: []string{address},
-	}, nil
+	c.historyID = strings.TrimSpace(profile.HistoryID)
+	aliases, err := c.readAliases(ctx)
+	if endsPass(ctx, err) {
+		return core.SourceAccount{}, false, err
+	}
+	return core.SourceAccount{Mail: address, Addresses: appendUnique([]string{address}, aliases...)}, err == nil, nil
+}
+
+// readAliases lists the addresses the account may send as (`sendAs`), lower-cased.
+func (c *Connector) readAliases(ctx context.Context) ([]string, error) {
+	var list struct {
+		SendAs []struct {
+			Email string `json:"sendAsEmail"`
+		} `json:"sendAs"`
+	}
+	if err := c.api.get(ctx, sendAsPath, &list); err != nil {
+		return nil, err
+	}
+	addresses := make([]string, 0, len(list.SendAs))
+	for _, alias := range list.SendAs {
+		if mail := strings.ToLower(strings.TrimSpace(alias.Email)); mail != "" {
+			addresses = append(addresses, mail)
+		}
+	}
+	return addresses, nil
+}
+
+func appendUnique(list []string, more ...string) []string {
+	for _, item := range more {
+		if !slices.Contains(list, item) {
+			list = append(list, item)
+		}
+	}
+	return list
 }
 
 func (c *Connector) forgetOwner() {

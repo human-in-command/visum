@@ -7,6 +7,12 @@
   },
   {
     "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs",
+    "status": 200,
+    "json": {"sendAs": [{"sendAsEmail": "camille.demo@example.test", "isPrimary": true}]}
+  },
+  {
+    "method": "GET",
     "url": "https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250",
     "status": 200,
     "json": {

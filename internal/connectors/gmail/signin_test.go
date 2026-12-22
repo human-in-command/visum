@@ -44,8 +44,10 @@ func TestSignInLoopbackPKCEStoresTokenAndClearsOwner(t *testing.T) {
 	)
 	google := &fakeGoogle{answers: []reply{
 		answer(http.StatusOK, `{"emailAddress":"first@example.test"}`),
+		answer(http.StatusOK, `{"sendAs":[]}`),
 		answer(http.StatusOK, tokenJSON),
 		answer(http.StatusOK, `{"emailAddress":"second@example.test"}`),
+		answer(http.StatusOK, `{"sendAs":[]}`),
 	}}
 	acc := openAccount(t, google, &old, application())
 	acc.environment.Sleep = func(ctx context.Context, _ time.Duration) error {
