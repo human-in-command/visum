@@ -20,7 +20,7 @@ const (
 // ReactJournalKind is the journal kind of a reaction that went out: Microsoft 365 keeps teams-reaction,
 // any other connector writes <connector>-reaction.
 func ReactJournalKind(connector string) string {
-	if connector == m365Connector {
+	if connector == m365Connector || connector == "" {
 		return reactJournalKind
 	}
 	return connector + "-reaction"
@@ -29,7 +29,7 @@ func ReactJournalKind(connector string) string {
 // ReactJournalUncertainKind is the uncertain journal kind of a reaction: Microsoft 365 keeps
 // teams-reaction-incertain, any other connector writes <connector>-reaction-incertain.
 func ReactJournalUncertainKind(connector string) string {
-	if connector == m365Connector {
+	if connector == m365Connector || connector == "" {
 		return reactJournalUncertainKind
 	}
 	return connector + "-reaction-incertain"

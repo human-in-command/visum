@@ -76,7 +76,7 @@ func PreflightUsedAtReservation(preflightID int64, tr *Translator) error {
 func PreflightReference(id int64) string { return "PF-" + strconv.FormatInt(id, 10) }
 
 // SendJournalKind is the kind of the journal line of a send (`type_journal`).
-// Microsoft 365 keeps its historical teams-* kinds exactly: teams-chat, teams-groupe,
+// Microsoft 365 (or an unknown connector, "") keeps its historical teams-* kinds exactly: teams-chat, teams-groupe,
 // teams-canal-auto. Any other connector writes <connector>-chat or <connector>-groupe,
 // <connector> being the stored connector name of the channel's account. Mail stays mail
 // for every connector; a failure whose outcome is unknown adds SendJournalUncertainSuffix.
@@ -84,7 +84,7 @@ func SendJournalKind(connector, target string, groupWithoutGuard bool) string {
 	if target == TargetMail {
 		return SendJournalMail
 	}
-	if connector == m365Connector {
+	if connector == m365Connector || connector == "" {
 		switch {
 		case groupWithoutGuard:
 			return SendJournalGroup

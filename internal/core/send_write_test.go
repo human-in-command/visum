@@ -259,3 +259,17 @@ func TestUncertainSendFailure(t *testing.T) {
 		t.Error("the detail is cut inside a character")
 	}
 }
+
+// TestJournalKindsKeepTeamsWithoutConnector is the #724 fallback: a channel whose connector is not known writes the
+// historical Microsoft 365 kinds, never a kind with an empty name ("-chat").
+func TestJournalKindsKeepTeamsWithoutConnector(t *testing.T) {
+	if got := SendJournalKind("", TargetChat, false); got != SendJournalChat {
+		t.Errorf("chat without connector: %q", got)
+	}
+	if got := ReactJournalKind(""); got != "teams-reaction" {
+		t.Errorf("reaction without connector: %q", got)
+	}
+	if got := ReactJournalUncertainKind("whatsapp"); got != "whatsapp-reaction-incertain" {
+		t.Errorf("uncertain reaction of whatsapp: %q", got)
+	}
+}
