@@ -88,6 +88,9 @@ func TestGapFillVerdict(t *testing.T) {
 		{"message not written", GapFillReadFacts{SourcesRead: 1, MessageErrors: 1}, GapFillWriteErrors},
 		{"message not written wins over a cut", GapFillReadFacts{Stopped: true, SourcesRead: 1, MessageErrors: 1}, GapFillWriteErrors},
 		{"message not written wins over a failed source", GapFillReadFacts{SourcesFailed: 1, MessageErrors: 2}, GapFillWriteErrors},
+		{"mail unreadable", GapFillReadFacts{SourcesRead: 1, Unreadable: 1}, GapFillUnreadable},
+		{"mail unreadable wins over a cut", GapFillReadFacts{Stopped: true, SourcesRead: 1, Unreadable: 1}, GapFillUnreadable},
+		{"write error wins over a mail unreadable", GapFillReadFacts{SourcesRead: 1, Unreadable: 1, MessageErrors: 1}, GapFillWriteErrors},
 	}
 	for _, c := range cases {
 		if got := GapFillVerdict(c.facts); got != c.want {

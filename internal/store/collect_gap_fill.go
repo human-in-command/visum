@@ -105,7 +105,7 @@ func (d *DB) FillGap(ctx context.Context, fill core.GapFill, run GapFillRun) (Ga
 		if hr.stop != "" {
 			return gapOutcome(hr, GapFillOutcome{Cut: true}, ""), nil
 		}
-		return d.gapFailure(ctx, hr, "channel_not_found")
+		return d.gapFailure(ctx, fill, run, hr, "channel_not_found")
 	}
 	hr.visitSource(ctx, src)
 	return d.settleGapFill(ctx, fill, run, hr)
@@ -140,8 +140,8 @@ func (r *historyRun) gapSource(ctx context.Context, fill core.GapFill, key strin
 func (d *DB) settleGapFill(ctx context.Context, fill core.GapFill, run GapFillRun,
 	hr *historyRun) (GapFillOutcome, error) {
 	rep := hr.report
-	if rep.Messages.Errors > 0 && !run.History.DryRun {
-		// a page moved the cursor past a message it did not write: the window is read again from the top
+	if (rep.Messages.Errors > 0 || rep.Messages.Unreadable > 0) && !run.History.DryRun {
+		// a page moved the cursor past a message it did not write or read: the window is read again from the top
 		if rerr := d.restartGapWindow(ctx, fill.Gap.ID, run.History.Now); rerr != nil {
 			return GapFillOutcome{}, rerr
 		}
@@ -152,13 +152,14 @@ func (d *DB) settleGapFill(ctx context.Context, fill core.GapFill, run GapFillRu
 		SourcesFailed:     rep.Sources.Failed,
 		SourcesUnreadable: rep.Sources.Unreadable,
 		MessageErrors:     rep.Messages.Errors,
+		Unreadable:        rep.Messages.Unreadable,
 	})
 	switch verdict {
 	case "":
 	case core.GapFillCut:
 		return gapOutcome(hr, GapFillOutcome{Cut: true}, ""), nil
 	default:
-		return d.gapFailure(ctx, hr, verdict)
+		return d.gapFailure(ctx, fill, run, hr, verdict)
 	}
 	if run.History.DryRun {
 		return gapOutcome(hr, GapFillOutcome{}, ""), nil
@@ -166,56 +167,69 @@ func (d *DB) settleGapFill(ctx context.Context, fill core.GapFill, run GapFillRu
 	var lines []WakeupReportLine
 	var signals []WakeupSignal
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		candidates, cerr := gapWakeupsOnConn(ctx, c, fill.Gap.ID)
-		if cerr != nil {
-			return cerr
-		}
-		pending, perr := pendingGapWakeupsOnConn(ctx, c, candidates)
+		var perr error
+		lines, signals, perr = d.planGapOnConn(ctx, c, fill, run)
 		if perr != nil {
 			return perr
-		}
-		opts := run.Wake
-		opts.NewMessages = pending
-		if opts.Now == "" {
-			opts.Now = run.History.Now
-		}
-		out, perr := d.planAndEmitPassWakeupsOnConn(ctx, c, opts)
-		if perr != nil {
-			return perr
-		}
-		lines, signals = out.Wakeups, out.PendingSignals
-		ids := map[int64]bool{}
-		for _, m := range pending {
-			ids[m.ID] = true
-		}
-		detail := core.GapFillDetail(fill, run.Location, run.Translator)
-		for _, line := range lines {
-			carries, xerr := wakeupCarriesOnConn(ctx, c, line.WakeupID, ids)
-			if xerr != nil {
-				return xerr
-			}
-			if carries {
-				if aerr := d.appendWakeupDetailOnConn(ctx, c, line.WakeupID, detail); aerr != nil {
-					return aerr
-				}
-			}
-		}
-		if _, derr := c.ExecContext(ctx, "DELETE FROM collection_gap_wakeup WHERE gap_id=?", fill.Gap.ID); derr != nil {
-			return derr
 		}
 		_, uerr := c.ExecContext(ctx, "UPDATE collection_gap SET filled_at=? WHERE id=?", run.History.Now, fill.Gap.ID)
 		return uerr
 	})
 	if err != nil {
 		hr.report.WriteErrors = append(hr.report.WriteErrors, failureName(err))
-		return d.gapFailure(ctx, hr, "planning_failed")
+		return d.gapFailure(ctx, fill, run, hr, "planning_failed")
 	}
 	return gapOutcome(hr, GapFillOutcome{Filled: true, Wakeups: lines, PendingSignals: signals}, ""), nil
 }
 
-// gapFailure counts one failed attempt on the gap ledger row, and says whether this one gives the gap up. A dry run
-// counts nothing.
-func (d *DB) gapFailure(ctx context.Context, hr *historyRun, reason string) (GapFillOutcome, error) {
+// planGapOnConn plans the candidates a gap carries, then clears them: the planner runs on the pending ones, and the
+// wake-ups that link one of those messages get the gap's name. The caller marks the gap filled, or not.
+func (d *DB) planGapOnConn(ctx context.Context, c *sql.Conn, fill core.GapFill,
+	run GapFillRun) ([]WakeupReportLine, []WakeupSignal, error) {
+	candidates, err := gapWakeupsOnConn(ctx, c, fill.Gap.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	pending, err := pendingGapWakeupsOnConn(ctx, c, candidates)
+	if err != nil {
+		return nil, nil, err
+	}
+	opts := run.Wake
+	opts.NewMessages = pending
+	if opts.Now == "" {
+		opts.Now = run.History.Now
+	}
+	out, err := d.planAndEmitPassWakeupsOnConn(ctx, c, opts)
+	if err != nil {
+		return nil, nil, err
+	}
+	ids := map[int64]bool{}
+	for _, m := range pending {
+		ids[m.ID] = true
+	}
+	detail := core.GapFillDetail(fill, run.Location, run.Translator)
+	for _, line := range out.Wakeups {
+		carries, xerr := wakeupCarriesOnConn(ctx, c, line.WakeupID, ids)
+		if xerr != nil {
+			return nil, nil, xerr
+		}
+		if carries {
+			if aerr := d.appendWakeupDetailOnConn(ctx, c, line.WakeupID, detail); aerr != nil {
+				return nil, nil, aerr
+			}
+		}
+	}
+	if _, derr := c.ExecContext(ctx, "DELETE FROM collection_gap_wakeup WHERE gap_id=?", fill.Gap.ID); derr != nil {
+		return nil, nil, derr
+	}
+	return out.Wakeups, out.PendingSignals, nil
+}
+
+// gapFailure counts one failed attempt on the gap ledger row, and says whether this one gives the gap up. On that last
+// attempt the candidates kept so far are planned anyway, so that one unreadable mail does not cost the wake-ups of the
+// others; the gap is not marked filled. A dry run counts nothing.
+func (d *DB) gapFailure(ctx context.Context, fill core.GapFill, run GapFillRun, hr *historyRun,
+	reason string) (GapFillOutcome, error) {
 	outcome := GapFillOutcome{Failed: true, Reason: reason}
 	if hr.cfg.DryRun {
 		return gapOutcome(hr, outcome, ""), nil
@@ -231,12 +245,44 @@ func (d *DB) gapFailure(ctx context.Context, hr *historyRun, reason string) (Gap
 	if givenUp {
 		givenUpAt = d.nowISO()
 	}
+	if !givenUp {
+		if err := countGapAttempt(ctx, d.db, next, givenUpAt, hr.gapID); err != nil {
+			return GapFillOutcome{}, err
+		}
+		return gapOutcome(hr, outcome, ""), nil
+	}
+	var lines []WakeupReportLine
+	var signals []WakeupSignal
+	err := d.tx(ctx, func(c *sql.Conn) error {
+		var perr error
+		lines, signals, perr = d.planGapOnConn(ctx, c, fill, run)
+		if perr != nil {
+			return perr
+		}
+		return countGapAttempt(ctx, c, next, givenUpAt, hr.gapID)
+	})
+	if err != nil {
+		// the candidates could not be planned: the attempt is still counted, the wake-ups stay kept for a hand fill
+		hr.report.WriteErrors = append(hr.report.WriteErrors, failureName(err))
+		if cerr := countGapAttempt(ctx, d.db, next, givenUpAt, hr.gapID); cerr != nil {
+			return GapFillOutcome{}, cerr
+		}
+		return gapOutcome(hr, outcome, ""), nil
+	}
+	outcome.Wakeups, outcome.PendingSignals = lines, signals
+	return gapOutcome(hr, outcome, ""), nil
+}
+
+// countGapAttempt writes the attempt count of a gap, and the instant it was given up when givenUpAt is set.
+func countGapAttempt(ctx context.Context, x interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, attempts int, givenUpAt any, gapID int64) error {
 	const countAttempt = "UPDATE collection_gap SET fill_attempts=?, " +
 		"fill_given_up_at=COALESCE(?, fill_given_up_at) WHERE id=?"
-	if _, err := d.db.ExecContext(ctx, countAttempt, next, givenUpAt, hr.gapID); err != nil {
-		return GapFillOutcome{}, fmt.Errorf("count a failed fill: %w", err)
+	if _, err := x.ExecContext(ctx, countAttempt, attempts, givenUpAt, gapID); err != nil {
+		return fmt.Errorf("count a failed fill: %w", err)
 	}
-	return gapOutcome(hr, outcome, ""), nil
+	return nil
 }
 
 // gapOutcome completes an outcome with the report of the read; a non-empty reason replaces the one it carries.

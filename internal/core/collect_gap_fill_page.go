@@ -16,6 +16,7 @@ const (
 	GapFillSourceUnreadable = "source_unreadable"
 	GapFillSourceNotRead    = "source_not_read"
 	GapFillWriteErrors      = "write_errors"
+	GapFillUnreadable       = "unreadable"
 )
 
 // GapFillEnd is the exclusive end to give HistoryPartition for a gap whose window ends at to (inclusive, as the
@@ -38,16 +39,19 @@ type GapFillReadFacts struct {
 	SourcesFailed     int
 	SourcesUnreadable int
 	MessageErrors     int // messages a successful page did not write
+	Unreadable        int // mails the window could not read: their pages moved the cursor past them
 }
 
-// GapFillVerdict says why a fill of a gap is not complete, "" when the read can fill it. A message not written wins
-// over everything: its page moved the cursor past it, so the next run must read the window again from the top, and
-// the fill is a failure whatever stopped the read. A stopped read is a cut, not a failure; a failure is any source that
-// failed or could not be read, or no source read at all.
+// GapFillVerdict says why a fill of a gap is not complete, "" when the read can fill it. A message not written or a
+// mail not read wins over everything: its page moved the cursor past it, so the next run must read the window again
+// from the top, and the fill is a failure whatever stopped the read. A stopped read is a cut, not a failure; a failure
+// is any source that failed or could not be read, or no source read at all.
 func GapFillVerdict(f GapFillReadFacts) string {
 	switch {
 	case f.MessageErrors > 0:
 		return GapFillWriteErrors
+	case f.Unreadable > 0:
+		return GapFillUnreadable
 	case f.Stopped:
 		return GapFillCut
 	case f.SourcesFailed > 0 || f.SourcesUnreadable > 0:
@@ -111,7 +115,8 @@ func GapFillDetail(fill GapFill, loc *time.Location, tr *Translator) string {
 		StringParam("from", localWindowClock(fill.From, loc)), StringParam("to", localWindowClock(fill.To, loc)))
 }
 
-// localWindowClock renders a UTC ISO instant in the given location, minutes precision; an unreadable one is kept as it is.
+// localWindowClock renders a UTC ISO instant in the given location, minutes precision; an unreadable one is kept as
+// it is.
 func localWindowClock(iso string, loc *time.Location) string {
 	at, err := ParseUTC(iso)
 	if err != nil {

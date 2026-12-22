@@ -71,6 +71,7 @@ type HistoryReport struct {
 	}
 	Messages struct {
 		Read, Inserted, AlreadyKnown, OutsideWindow, LeftToCollection, Errors int
+		Unreadable                                                            int // gap fills: mails the window could not read
 	}
 	PersonsCreated   int
 	Recipients       int
@@ -371,6 +372,9 @@ func (r *historyRun) failedSource(ctx context.Context, src historySource, err er
 func (r *historyRun) writePage(ctx context.Context, src historySource, page historyAnswer, before, suite string,
 	read, inserted *int, failed *bool) bool {
 	r.report.Messages.Read += len(page.Messages)
+	if r.gap {
+		r.report.Messages.Unreadable += len(page.Unreadable)
+	}
 	until := r.cfg.UntilISO
 	if r.gap {
 		until = core.GapFillEnd(until) // the fill's window is inclusive; the partition's end is not
@@ -420,11 +424,12 @@ func (r *historyRun) writePage(ctx context.Context, src historySource, page hist
 
 // historyAnswer is one page of one source, in the shape the run works on.
 type historyAnswer struct {
-	Messages []core.SourceMessage
-	Channels []core.SourceChannel
-	Next     string
-	Oldest   string
-	Done     bool
+	Messages   []core.SourceMessage
+	Channels   []core.SourceChannel
+	Next       string
+	Oldest     string
+	Done       bool
+	Unreadable []string // refs of the page's mails that could not be read (gap fills count them)
 }
 
 // readPage reads one page of one source: the budget is checked before the call, a 429 is retried once.
@@ -462,7 +467,7 @@ func (r *historyRun) pageOf(ctx context.Context, src historySource, suite, befor
 			return historyAnswer{}, err
 		}
 		return historyAnswer{Messages: page.Messages, Channels: page.Channels, Next: page.Next,
-			Oldest: page.Oldest, Done: page.Done || page.Next == ""}, nil
+			Oldest: page.Oldest, Done: page.Done || page.Next == "", Unreadable: page.Unreadable}, nil
 	}
 	if src.kind == "chat" {
 		page, err := r.abilities.Chats.PageHistoryChat(ctx, src.channelRef, suite, before)
