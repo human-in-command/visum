@@ -102,7 +102,7 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
 contrôle `ChannelBridge` ; `write_uncertain` : une écriture est peut-être partie), 5 introuvable, 6 conflit
 ou état périmé, 7 authentification, 8 limite de débit. `--json` : une enveloppe unique
 `{ok, command, local_time, data, warnings}` ou `{ok:false, error:{code, exit, message, reason, fix}, …}` (clés toujours en
-anglais ; un refus garde aussi `refusal:{code, reason, rule}` et `refusals:[…]`). Tous les codes : [`docs/reference/ERRORS.md`](../reference/ERRORS.md).
+anglais ; un refus garde aussi `refusal:{code, reason, rule}` et `refusals:[…]` ; `rule` est un libellé lisible, dans la langue configurée (`[general] langue` : `parole` en français, `approval` en anglais) ; l'agent agit sur `code`, jamais sur `rule`). Tous les codes : [`docs/reference/ERRORS.md`](../reference/ERRORS.md).
 Toutes les heures sortent en heure locale ; la base stocke l'UTC.
 
 **Fuseau** : `[general] fuseau` dans `assistant.ini` (nom IANA, ex. `Europe/Paris`) ; vide = fuseau du système.

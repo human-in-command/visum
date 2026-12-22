@@ -54,7 +54,7 @@ Every `error.code`, with its family, exit code and fix: [`docs/reference/ERRORS.
 With `--json`, every command emits a uniform envelope:
 - Success: `{ok: true, command, local_time, data, warnings}`
 - Failure: `{ok: false, command, error: {code, exit, family, message, reason, fix[, subcode, retry_after]}}`
-- Refusal: the same `error`, plus `refusal: {code, reason, rule}` (the first) and `refusals: […]` (all)
+- Refusal: the same `error`, plus `refusal: {code, reason, rule}` (the first) and `refusals: […]` (all). `rule` is a human label, in the configured language (`[general] langue`: `approval` in English, `parole` in French); agents act on `code`, never on `rule`
 - Keys and enumeration values are always English; there is no setting that returns the internal names.
 
 All timestamps are displayed in local time (`[general] fuseau` in `assistant.ini`, IANA name, or system timezone if empty); SQLite stores UTC.

@@ -77,11 +77,11 @@ func MailChannelMissingRefusal(tr *Translator) Refusal {
 }
 
 // MailConnectorClosedRefusal refuses a real send when the connector only permits drafts (`mode_brouillon`).
-func MailConnectorClosedRefusal(reason string) Refusal {
+func MailConnectorClosedRefusal(reason string, tr *Translator) Refusal {
 	return Refusal{
 		Code:      CodeDraftMode,
 		RuleFirst: true,
-		Rule:      "connecteur", //nolint:misspell // rule label shared with Python
+		Rule:      tr.T("rule_label.connector"),
 		Reason:    reason,
 	}
 }
@@ -263,7 +263,7 @@ func EvaluateMailWrite(req MailWriteGateRequest, tr *Translator) []Refusal {
 	}
 	refusals = append(refusals, evalMailDecisionAndSend(req, tr)...)
 	if !req.Draft && req.ConnectorDraftOnlyMsg != "" {
-		refusals = append(refusals, MailConnectorClosedRefusal(req.ConnectorDraftOnlyMsg))
+		refusals = append(refusals, MailConnectorClosedRefusal(req.ConnectorDraftOnlyMsg, tr))
 	}
 	refusals = append(refusals, CheckManualMailTag(req.Text, req.Mode.Mark, tr)...)
 	if req.CheckPreflight {
