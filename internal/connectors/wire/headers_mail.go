@@ -5,6 +5,7 @@
 package wire
 
 import (
+	"errors"
 	"mime"
 	"net/mail"
 	"regexp"
@@ -213,13 +214,58 @@ func parseHeaderAddresses(value string) []*mail.Address {
 		return parsed
 	}
 	out := []*mail.Address{}
-	for _, chunk := range strings.Split(value, ",") {
-		if address, err := parser.Parse(strings.TrimSpace(chunk)); err == nil {
+	for _, chunk := range splitAddressList(value) {
+		address, err := parser.Parse(strings.TrimSpace(chunk))
+		if err != nil {
+			address, err = bracketedAddress(&parser, chunk)
+		}
+		if err == nil {
+			// Cut at its commas, a URL leaves pieces of itself that no longer look like one.
+			if strings.Contains(value, "://") {
+				address.Name = ""
+			}
 			out = append(out, address)
 		}
 	}
 	return out
 }
+
+// splitAddressList cuts a list the parser refused at the commas outside quoted names. With a quote
+// left open, every comma cuts.
+func splitAddressList(value string) []string {
+	var out []string
+	quoted, escaped, start := false, false, 0
+	for i, c := range value {
+		switch {
+		case escaped:
+			escaped = false
+		case c == '\\':
+			escaped = quoted
+		case c == '"':
+			quoted = !quoted
+		case c == ',' && !quoted:
+			out = append(out, value[start:i])
+			start = i + 1
+		}
+	}
+	if quoted {
+		return strings.Split(value, ",")
+	}
+	return append(out, value[start:])
+}
+
+// bracketedAddress is the address between the last angle brackets, its name left aside: an unquoted
+// name, a URL for one, makes the whole entry unreadable.
+func bracketedAddress(parser *mail.AddressParser, chunk string) (*mail.Address, error) {
+	open := strings.LastIndex(chunk, "<")
+	end := strings.LastIndex(chunk, ">")
+	if open < 0 || end < open {
+		return nil, errNoAddress
+	}
+	return parser.Parse(chunk[open : end+1])
+}
+
+var errNoAddress = errors.New("no address between angle brackets")
 
 // headerAddresses are the addresses of every occurrence of a header, lower-cased.
 func (h mailHeaders) addresses(name string) []core.SourcePerson {
