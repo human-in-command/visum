@@ -145,7 +145,7 @@ func followNeverMatches(c FollowCondition, ctx FollowRuleContext) (FollowFact, b
 // followWorldAllows says whether a message of this place can carry one of the values of the fact.
 func followWorldAllows(w followWorld, fact FollowFact, values []FollowValue, ctx FollowRuleContext) bool {
 	has := func(text string) bool { return slices.Contains(values, FollowText(text)) }
-	switch fact {
+	switch fact { //nolint:exhaustive // any other fact is possible in every place
 	case FactEventChange:
 		return w.channelType == ChannelAgenda
 	case FactTeam:
