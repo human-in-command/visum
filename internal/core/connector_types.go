@@ -94,6 +94,7 @@ type SourceMessage struct {
 	Read              *bool            // optional source read flag; nil when the source does not report it
 	EditedAt          string           // when the source reports an edit instant, empty when unknown
 	Reactions         []SourceReaction // nil when reactions were not read; empty non-nil slice when cleared
+	MailFacts         *SourceMailFacts // the typed header fields, nil outside mail
 }
 
 // EventSnapshot captures the previous timing and response state of a known event (for moved-series detection).
