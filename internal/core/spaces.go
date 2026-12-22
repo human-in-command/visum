@@ -201,7 +201,7 @@ func ReadSpaces(f *INIFile) (SpaceAccounts, error) {
 		if _, seen := espaces[espSlug]; !seen {
 			addSpace(defaultSpace(espSlug))
 		}
-		provider := strings.TrimSpace(orDefault(f.Opt(section, "provider"), "m365"))
+		provider := accountProvider(f, section)
 		sendDefault := "brouillon"
 		if provider == "m365" {
 			sendDefault = "direct"
@@ -237,7 +237,7 @@ func ReadSpaces(f *INIFile) (SpaceAccounts, error) {
 				}
 			}
 		} else {
-			providers = append(providers, strings.TrimSpace(orDefault(f.Opt("connecteur", "module"), "m365")))
+			providers = append(providers, strings.TrimSpace(orDefault(f.Opt("connecteur", "module"), LegacyConnector)))
 		}
 		seen := map[string]bool{}
 		for _, prov := range providers {
@@ -259,6 +259,27 @@ func ReadSpaces(f *INIFile) (SpaceAccounts, error) {
 		}
 	}
 	return out, nil
+}
+
+// accountProvider is the connector of an account section. A section that names no provider is read as
+// LegacyConnector, the legacy reading that LegacyProviderWarnings reports.
+func accountProvider(f *INIFile, section string) string {
+	return orDefault(strings.TrimSpace(f.Opt(section, "provider")), LegacyConnector)
+}
+
+// LegacyProviderWarnings words, one per account section, a section that names no provider: it is read as
+// LegacyConnector, and the owner is told so once. Pure: a parsed configuration in, sentences out.
+func LegacyProviderWarnings(f *INIFile, path string, tr *Translator) []string {
+	var out []string
+	for _, section := range f.Sections() {
+		slug, ok := strings.CutPrefix(section, "compte.")
+		slug = strings.TrimSpace(slug)
+		if !ok || slug == "" || strings.TrimSpace(f.Opt(section, "provider")) != "" {
+			continue
+		}
+		out = append(out, tr.T("warn.config.provider_absent", StringParam("compte", slug), StringParam("chemin", path)))
+	}
+	return out
 }
 
 // orDefault answers v when it is not blank, def otherwise.

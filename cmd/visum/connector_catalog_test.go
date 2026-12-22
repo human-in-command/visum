@@ -193,3 +193,22 @@ func TestConnectorLabelOfAnUnknownNameIsTheNameGiven(t *testing.T) {
 		t.Errorf("connectorLabelFor(' GMAIL ') = %q, want Gmail", got)
 	}
 }
+
+// Pure: a configuration that names no connector has no active one; the legacy reading is the account's own, never a
+// guess here.
+func TestActiveSystemNamesNoConnectorWhenNoneIsConfigured(t *testing.T) {
+	conf, err := core.ParseINI([]byte("[espace.s]\nheure_debut = morning\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := activeSystemOf(conf); got != "" {
+		t.Errorf("activeSystemOf = %q, want no connector", got)
+	}
+	conf, err = core.ParseINI([]byte("[espace.s]\nheure_debut = morning\n\n[connecteur]\nmodule = gmail\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := activeSystemOf(conf); got != "gmail" {
+		t.Errorf("activeSystemOf with module gmail = %q, want gmail", got)
+	}
+}
