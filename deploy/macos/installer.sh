@@ -2,8 +2,8 @@
 # macOS: copies the launchd agents into ~/Library/LaunchAgents, pointing them at the standalone `visum` binary.
 # LOADS NONE OF THEM (same rule as deploy/linux-systemd/installer.sh): enabling is a switch the owner decides. Then, for each:
 #     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.assistant.collecte.plist
-#     (then local.assistant.teams.plist and local.assistant.sauvegarde.plist)
-# Stop: launchctl bootout gui/$(id -u)/local.assistant.collecte (same for teams, sauvegarde).
+#     (then local.assistant.teams.plist, local.assistant.sauvegarde.plist and local.assistant.sante.plist)
+# Stop: launchctl bootout gui/$(id -u)/local.assistant.collecte (same for teams, sauvegarde, sante).
 # No Python is needed. Binary lookup: VISUM_BIN=/path/to/visum sh installer.sh to force one; otherwise
 # ~/.local/bin/visum, /usr/local/bin/visum, /opt/homebrew/bin/visum, then `visum` in PATH (the first executable one).
 # Install or update the binary with: python3 tools/update_runtime.py --binary
@@ -38,7 +38,7 @@ chmod 700 "$HOME/.config/assistant" "$HOME/.config/m365" "$state" "$logs" "$HOME
 
 target="$HOME/Library/LaunchAgents"
 mkdir -p "$target"
-for name in collecte teams sauvegarde; do
+for name in collecte teams sauvegarde sante; do
     f="local.assistant.$name.plist"
     sed -e "s|@VISUM@|$visum|g" -e "s|@LOGS@|$logs|g" "$here/$f" > "$target/$f"
     chmod 644 "$target/$f"

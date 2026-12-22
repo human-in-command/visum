@@ -93,6 +93,16 @@ func (d *DB) nowISO() string {
 // and brings it to the latest migration (depot.ouvrir). The caller closes it with Close. An empty path
 // opens an in-memory database, for tests.
 func OpenDepot(ctx context.Context, path string) (*DB, error) {
+	return openDepotBusy(ctx, path, defaultBusyMs)
+}
+
+// OpenDepotBusy is OpenDepot with a busy timeout of busyMs milliseconds on every statement: a check that must
+// answer in seconds (`health --notify`) fails on a locked database instead of waiting the 30 s of the store.
+func OpenDepotBusy(ctx context.Context, path string, busyMs int) (*DB, error) {
+	return openDepotBusy(ctx, path, busyMs)
+}
+
+func openDepotBusy(ctx context.Context, path string, busyMs int) (*DB, error) {
 	if path == "" || path == ":memory:" {
 		db, err := OpenMemory()
 		if err != nil {
@@ -136,7 +146,7 @@ func OpenDepot(ctx context.Context, path string) (*DB, error) {
 			return nil, fmt.Errorf("protect the database: %w", err)
 		}
 	}
-	db, err := Open(FileDSN(path))
+	db, err := Open(FileDSNBusy(path, busyMs))
 	if err != nil {
 		return nil, err
 	}

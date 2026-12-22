@@ -12,10 +12,11 @@
        collecte    every 5 min      visum.exe collect --quiet
        teams       every minute     visum.exe collect --teams --quiet
        sauvegarde  daily at 12:30   visum.exe backup (caught up if the machine was off)
+       sante       every 15 min     visum.exe health --notify (the dead-man's switch: alerts when collection stopped)
      Collection runs day and night; the working-hours window (weekdays 08:00-20:00, local time) only decides wake-ups, in the code. Tasks run only while the user is
      signed in. visum.exe is a console program: a console window may flash at each run.
   ENABLES NOTHING: enabling is a switch decided with the owner. Then:
-       Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte   (then teams, sauvegarde)
+       Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte   (then teams, sauvegarde, sante)
   Re-runnable: existing folders keep their content, tasks are recreated (disabled).
 
 .EXAMPLE
@@ -75,7 +76,10 @@ $taches = @(
        Rattraper = $false; Description = "Visum: Teams collection pass every minute" },
     @{ Nom = "sauvegarde"; Args = "backup"; Limite = 30;
        Declencheur = (New-ScheduledTaskTrigger -Daily -At "12:30");
-       Rattraper = $true; Description = "Visum: database backup, daily" }
+       Rattraper = $true; Description = "Visum: database backup, daily" },
+    @{ Nom = "sante"; Args = "health --notify"; Limite = 2;
+       Declencheur = (New-ScheduledTaskTrigger -Once -At $minuit -RepetitionInterval (New-TimeSpan -Minutes 15));
+       Rattraper = $true; Description = "Visum: collection health alert (dead-man's switch) every 15 min" }
 )
 foreach ($t in $taches) {
     $action = New-ScheduledTaskAction -Execute $Visum -Argument $t.Args
@@ -91,4 +95,4 @@ foreach ($t in $taches) {
 
 Write-Host ""
 Write-Host "visum: $Visum"
-Write-Host "Tasks created and DISABLED; nothing is enabled. Enable: Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte"
+Write-Host "Tasks created and DISABLED; nothing is enabled. Enable: Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte (then teams, sauvegarde, sante)"

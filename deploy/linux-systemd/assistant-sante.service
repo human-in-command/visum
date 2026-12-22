@@ -1,0 +1,11 @@
+[Unit]
+Description=Visum: collection health alert (dead-man's switch); tells the owner when collection stopped or degraded
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/visum health --notify
+# Also started by OnFailure= of the collection units. It reads the verdicts with a database that answers in 5 s at most,
+# and writes only the marks of its alerts: a few seconds. Exit 4 while something is degraded (the journal keeps it).
+TimeoutStartSec=2min
+Nice=15
+IOSchedulingClass=idle

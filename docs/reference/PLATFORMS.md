@@ -40,8 +40,10 @@ Schedulers run `collect` every 5 minutes, `collect --teams` every minute, and `b
 `deploy/linux-systemd/installer.sh` installs the user units, then enable them with:
 
 ```sh
-systemctl --user enable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer
+systemctl --user enable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer assistant-sante.timer
 ```
+
+The health alert (`assistant-sante.timer`, every 15 min, `Persistent=true`) runs `visum health --notify`. The collection and Teams services name it in `OnFailure=`, so a failed pass is alerted at once, not at the next 15-min run. The installer copies the units and enables nothing, as for the others.
 
 ### macOS (`launchd`)
 
@@ -51,13 +53,14 @@ Prerequisite: the `visum` binary (`~/.local/bin/visum`, `/usr/local/bin/visum`, 
 sh deploy/macos/installer.sh                 # or VISUM_BIN=/path/to/visum sh deploy/macos/installer.sh
 ```
 
-It creates `~/.config/assistant`, `~/.config/m365`, `~/.local/state/assistant/journaux`, and `~/.local/state/m365` with mode `700`, then installs three LaunchAgents into `~/Library/LaunchAgents` that run the chosen binary:
+It creates `~/.config/assistant`, `~/.config/m365`, `~/.local/state/assistant/journaux`, and `~/.local/state/m365` with mode `700`, then installs four LaunchAgents into `~/Library/LaunchAgents` that run the chosen binary:
 
 | Agent | Command | Interval |
 |---|---|---|
 | `local.assistant.collecte` | `collect` | every 5 min (`StartInterval` 300) |
 | `local.assistant.teams` | `collect --teams` | every minute (`StartInterval` 60) |
 | `local.assistant.sauvegarde` | `backup` | daily at 12:30 local time |
+| `local.assistant.sante` | `health --notify` | every 15 min (`StartInterval` 900) |
 
 Low priority (`Nice` 15, `LowPriorityIO`, `ProcessType` Background), matching the systemd units. Standard output is discarded; standard error goes to `~/.local/state/assistant/journaux/<agent>.log`.
 
@@ -86,11 +89,12 @@ It:
 | `\Assistant\collecte` | `collect` | every 5 min | 8 min |
 | `\Assistant\teams` | `collect --teams` | every minute | 3 min |
 | `\Assistant\sauvegarde` | `backup` | daily at 12:30 (runs on catch-up if off) | 30 min |
+| `\Assistant\sante` | `health --notify` | every 15 min (runs on catch-up if off) | 2 min |
 
 They run `visum.exe …` (a console window may flash), low priority, single instance, and only while the user is logged in. Enable and stop:
 
 ```powershell
-Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte     # same for teams, sauvegarde
+Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte     # same for teams, sauvegarde, sante
 Disable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte
 ```
 

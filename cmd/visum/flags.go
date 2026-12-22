@@ -46,6 +46,7 @@ type leafSpec struct {
 	allowAwaiting   bool // --awaiting-reply flag
 	allowSince      bool // --since with a value
 	allowShort      bool // --short flag
+	allowNotify     bool // --notify flag (health: the alert of a degraded collection)
 	allowApproval   bool // --approval with a value
 }
 
@@ -71,6 +72,7 @@ type leafParse struct {
 	since         string
 	sinceSet      bool
 	short         bool
+	notify        bool
 	approval      string
 	approvalSet   bool
 	help          bool   // -h or --help stood in option position: the caller hands the line to Python
@@ -117,6 +119,8 @@ func parseLeaf(tokens []string, before globalOpts, spec leafSpec) leafParse {
 			parsed.awaiting = true
 		case spec.allowShort && token == "--short":
 			parsed.short = true
+		case spec.allowNotify && token == "--notify":
+			parsed.notify = true
 		case token == "--db" || token == "--as" || token == "--client-key" ||
 			(spec.allowSpace && token == "--space") ||
 			(spec.allowDir && token == "--dir") ||
