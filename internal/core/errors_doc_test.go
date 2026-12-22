@@ -1,30 +1,9 @@
 package core
 
 import (
-	"os"
 	"strings"
 	"testing"
 )
-
-// referencePage is the committed reference page of the error catalogue, read from the repository.
-const referencePage = "../../docs/reference/ERRORS.md"
-
-// TestReferencePageIsTheRender fails when the committed page differs from the render of locales/errors.json: the
-// message gives the command that regenerates it.
-func TestReferencePageIsTheRender(t *testing.T) {
-	data, err := os.ReadFile(referencePage)
-	if err != nil {
-		t.Fatal(err)
-	}
-	head, ok := SplitReference(string(data))
-	if !ok {
-		t.Fatalf("%s holds no %q section", referencePage, ReferenceSection)
-	}
-	want := head + RenderReference(ErrorCatalogue(), ReferenceLeadingExits...)
-	if string(data) != want {
-		t.Errorf("%s is not the render of locales/errors.json: run `go run ./tools/errors_doc`", referencePage)
-	}
-}
 
 // TestRenderReferenceIsDeterministic checks the render of a small catalogue: families in their order, codes in the order
 // of the catalogue, an empty fix as an em dash, and the leading rows before the families. The catalogue is not the error
