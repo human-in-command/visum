@@ -1,7 +1,7 @@
-// Migration 51 (#834): replies that commit the owner no longer count toward mandate suggestions. v_candidats is replaced
-// so that every reader of the candidate figures splits the as-is approvals the same way: non-committing when the
-// pre-flight of the send declared no commitment, committing when one declared it, neither when the proposal was never
-// sent through a pre-flight (no evidence).
+// Migration 51 (#834): replies that commit the owner no longer count toward mandate suggestions. The view of the
+// candidates is replaced so that every reader of the candidate figures splits the as-is approvals the same way:
+// non-committing when the pre-flight of the send declared no commitment, committing when one declared it, neither when
+// the proposal was never sent through a pre-flight (no evidence).
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
