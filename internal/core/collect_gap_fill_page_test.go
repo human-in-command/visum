@@ -147,3 +147,44 @@ func TestGapWakeupsPendingKeepsOpenMessagesAndMarksAnswered(t *testing.T) {
 		t.Errorf("no open message must plan nothing")
 	}
 }
+
+func TestGapFillStateOfShowsTheLedgerState(t *testing.T) {
+	now := "2026-03-20T00:00:00Z"
+	recent := GapCandidate{Gap: RecordedGap{To: "2026-03-15T00:00:00Z"}}
+	old := GapCandidate{Gap: RecordedGap{To: "2026-02-01T00:00:00Z"}}
+	givenUp := GapCandidate{Gap: RecordedGap{To: "2026-03-15T00:00:00Z", FillGivenUpAt: "2026-03-18T00:00:00Z"}, Attempts: 3}
+	cases := []struct {
+		name string
+		c    GapCandidate
+		want string
+	}{
+		{"recent", recent, GapStatePending},
+		{"ended long ago", old, GapStateTooOld},
+		{"given up", givenUp, GapStateGivenUp},
+	}
+	for _, c := range cases {
+		if got := GapFillStateOf(c.c, now); got != c.want {
+			t.Errorf("%s: GapFillStateOf = %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestGapFillOfGapByHandGoesPastAgeAndGiveUpOnly(t *testing.T) {
+	in := GapFillInput{Now: "2026-03-20T00:00:00Z",
+		Read:   map[string]GapReaders{"imap": {Folders: true}},
+		Passed: map[GapSource]bool{{Connector: "imap", Account: "pro"}: true}}
+	old := GapCandidate{Gap: RecordedGap{Connector: "imap", Account: "pro", Channel: "INBOX",
+		From: "2026-01-30T00:00:00Z", To: "2026-02-01T00:00:00Z"}, Attempts: 3}
+	if _, reason := GapFillOfGap(old, in, false); reason != GapSkipGivenUp {
+		t.Errorf("automatic: reason = %q, want %q", reason, GapSkipGivenUp)
+	}
+	fill, reason := GapFillOfGap(old, in, true)
+	if reason != "" || fill.To != "2026-02-01T00:00:00Z" {
+		t.Errorf("by hand: fill = %+v, reason = %q; want the old window filled", fill, reason)
+	}
+	noReader := GapCandidate{Gap: RecordedGap{Connector: "imap", Account: "pro", Channel: "INBOX",
+		To: "2026-03-15T00:00:00Z"}}
+	if _, reason := GapFillOfGap(noReader, GapFillInput{Now: in.Now}, true); reason != GapSkipNoReader {
+		t.Errorf("by hand, no reader: reason = %q, want %q", reason, GapSkipNoReader)
+	}
+}

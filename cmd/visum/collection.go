@@ -31,6 +31,15 @@ func collectionGroupDecl() groupDecl {
 			},
 			native: collectionStateVerb,
 		},
+		"fill-gaps": {
+			internal: "collecte remplir-trous", //nolint:misspell // internal command name, translated at the boundary
+			decl: commandDecl{options: []optDecl{
+				{flag: "--gap", dest: "gap", kind: optText},                  //nolint:misspell // internal dest name
+				{flag: "--budget-seconds", dest: "budget_sec", kind: optInt}, //nolint:misspell // internal dest name
+				{flag: "--dry-run", dest: "a_sec", kind: optFlag},            //nolint:misspell // internal dest name
+			}},
+			native: collectionFillGapsVerb,
+		},
 		"backfill-accounts": {
 			internal: "collecte comptes-reprendre", //nolint:misspell // internal command name, translated at the boundary
 			decl: commandDecl{
@@ -134,7 +143,7 @@ func collectionStateVerb(native nativeRead, v *leafValues, internal string, want
 		fld("canaux_reactifs", reactiveChannelsValue(native, reactive)),
 		fld("reveils_ouverts", core.IntValue(openWakeups)),
 		fld("echecs_consecutifs", core.IntValue(int64(core.LeadingFailures(nilSafeTexts(errorTexts))))),
-		fld("gaps", collectionGapsValue(gaps, native.rt.loc)),
+		fld("gaps", collectionGapsValue(gaps, native.rt.loc, nowISO(native))),
 	)
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }

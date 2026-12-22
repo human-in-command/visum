@@ -107,8 +107,15 @@ func PlanGapFills(in GapFillInput) GapFillPlan {
 
 // gapFillOf is the fill of one gap, or why it has none. The reasons that last come before those of this run.
 func gapFillOf(candidate GapCandidate, in GapFillInput) (GapFill, string) {
+	return GapFillOfGap(candidate, in, false)
+}
+
+// GapFillOfGap is the fill of one gap, or why it has none. force is a fill asked for by hand (`fill-gaps --gap`): it
+// goes past the age limit and the give-up, and nothing else (a gap with no reader or an account that failed still has
+// no fill).
+func GapFillOfGap(candidate GapCandidate, in GapFillInput, force bool) (GapFill, string) {
 	gap := candidate.Gap
-	if candidate.Attempts >= GapFillMaxAttempts {
+	if !force && candidate.Attempts >= GapFillMaxAttempts {
 		return GapFill{}, GapSkipGivenUp
 	}
 	// A connector with chats records its gaps on a chat, the others on a mail folder.
@@ -125,7 +132,7 @@ func gapFillOf(candidate GapCandidate, in GapFillInput) (GapFill, string) {
 		to, err = ParseUTC(gap.RecordedAt)
 	}
 	// a gap nothing dates is not taken for a recent one
-	if err != nil || nowErr != nil || now.Sub(to) > GapFillMaxAgeDays*24*time.Hour {
+	if err != nil || nowErr != nil || (!force && now.Sub(to) > GapFillMaxAgeDays*24*time.Hour) {
 		return GapFill{}, GapSkipTooOld
 	}
 	if !in.Passed[GapSource{Connector: gap.Connector, Account: gap.Account}] {
@@ -138,3 +145,29 @@ func gapFillOf(candidate GapCandidate, in GapFillInput) (GapFill, string) {
 	fill.From, fill.To = ToUTCISO(from), ToUTCISO(to)
 	return fill, ""
 }
+
+// GapFillStateOf is the fill state a recorded gap shows in `collection state` and `welcome`, from the ledger alone:
+// "given_up" when its attempts reached the limit, "too_old" when it ended longer ago than GapFillMaxAgeDays (by hand
+// only), otherwise "pending". now is the instant of the read, an unreadable one counts as too old, as in the planner.
+func GapFillStateOf(candidate GapCandidate, now string) string {
+	if candidate.Attempts >= GapFillMaxAttempts || candidate.Gap.FillGivenUpAt != "" {
+		return GapStateGivenUp
+	}
+	at, err := ParseUTC(now)
+	to, terr := ParseUTC(candidate.Gap.To)
+	if terr != nil {
+		to, terr = ParseUTC(candidate.Gap.RecordedAt)
+	}
+	if err != nil || terr != nil || at.Sub(to) > GapFillMaxAgeDays*24*time.Hour {
+		return GapStateTooOld
+	}
+	return GapStatePending
+}
+
+// The fill states of a recorded gap as `collection state` shows them. no_reader and account_failed are decided by a
+// run, which has the connectors and the passes; they are in the report of that run, not in the ledger.
+const (
+	GapStatePending = "pending"
+	GapStateTooOld  = "too_old"
+	GapStateGivenUp = "given_up"
+)

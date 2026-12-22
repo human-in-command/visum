@@ -89,7 +89,7 @@ func (d *DB) FillGap(ctx context.Context, fill core.GapFill, run GapFillRun) (Ga
 		return GapFillOutcome{}, err
 	}
 	if !lock.Acquire() {
-		return GapFillOutcome{Cut: true, Report: HistoryReport{Busy: true}}, nil
+		return GapFillOutcome{Cut: true, Reason: "busy", Report: HistoryReport{Busy: true}}, nil
 	}
 	defer lock.Release()
 	hr := &historyRun{db: d, abilities: run.Abilities, cfg: run.History, start: fill.From,
@@ -103,7 +103,7 @@ func (d *DB) FillGap(ctx context.Context, fill core.GapFill, run GapFillRun) (Ga
 	src, found := hr.gapSource(ctx, fill, gapCursorKey(fill.Gap.ID))
 	if !found {
 		if hr.stop != "" {
-			return gapOutcome(hr, GapFillOutcome{Cut: true}, ""), nil
+			return gapOutcome(hr, GapFillOutcome{Cut: true}), nil
 		}
 		return d.gapFailure(ctx, fill, run, hr, "channel_not_found")
 	}
@@ -157,12 +157,12 @@ func (d *DB) settleGapFill(ctx context.Context, fill core.GapFill, run GapFillRu
 	switch verdict {
 	case "":
 	case core.GapFillCut:
-		return gapOutcome(hr, GapFillOutcome{Cut: true}, ""), nil
+		return gapOutcome(hr, GapFillOutcome{Cut: true}), nil
 	default:
 		return d.gapFailure(ctx, fill, run, hr, verdict)
 	}
 	if run.History.DryRun {
-		return gapOutcome(hr, GapFillOutcome{}, ""), nil
+		return gapOutcome(hr, GapFillOutcome{}), nil
 	}
 	var lines []WakeupReportLine
 	var signals []WakeupSignal
@@ -179,7 +179,7 @@ func (d *DB) settleGapFill(ctx context.Context, fill core.GapFill, run GapFillRu
 		hr.report.WriteErrors = append(hr.report.WriteErrors, failureName(err))
 		return d.gapFailure(ctx, fill, run, hr, "planning_failed")
 	}
-	return gapOutcome(hr, GapFillOutcome{Filled: true, Wakeups: lines, PendingSignals: signals}, ""), nil
+	return gapOutcome(hr, GapFillOutcome{Filled: true, Wakeups: lines, PendingSignals: signals}), nil
 }
 
 // planGapOnConn plans the candidates a gap carries, then clears them: the planner runs on the pending ones, and the
@@ -232,7 +232,7 @@ func (d *DB) gapFailure(ctx context.Context, fill core.GapFill, run GapFillRun, 
 	reason string) (GapFillOutcome, error) {
 	outcome := GapFillOutcome{Failed: true, Reason: reason}
 	if hr.cfg.DryRun {
-		return gapOutcome(hr, outcome, ""), nil
+		return gapOutcome(hr, outcome), nil
 	}
 	const readAttempts = "SELECT fill_attempts FROM collection_gap WHERE id=?"
 	var attempts int64
@@ -249,7 +249,7 @@ func (d *DB) gapFailure(ctx context.Context, fill core.GapFill, run GapFillRun, 
 		if err := countGapAttempt(ctx, d.db, next, givenUpAt, hr.gapID); err != nil {
 			return GapFillOutcome{}, err
 		}
-		return gapOutcome(hr, outcome, ""), nil
+		return gapOutcome(hr, outcome), nil
 	}
 	var lines []WakeupReportLine
 	var signals []WakeupSignal
@@ -267,10 +267,10 @@ func (d *DB) gapFailure(ctx context.Context, fill core.GapFill, run GapFillRun, 
 		if cerr := countGapAttempt(ctx, d.db, next, givenUpAt, hr.gapID); cerr != nil {
 			return GapFillOutcome{}, cerr
 		}
-		return gapOutcome(hr, outcome, ""), nil
+		return gapOutcome(hr, outcome), nil
 	}
 	outcome.Wakeups, outcome.PendingSignals = lines, signals
-	return gapOutcome(hr, outcome, ""), nil
+	return gapOutcome(hr, outcome), nil
 }
 
 // countGapAttempt writes the attempt count of a gap, and the instant it was given up when givenUpAt is set.
@@ -285,13 +285,10 @@ func countGapAttempt(ctx context.Context, x interface {
 	return nil
 }
 
-// gapOutcome completes an outcome with the report of the read; a non-empty reason replaces the one it carries.
-func gapOutcome(hr *historyRun, out GapFillOutcome, reason string) GapFillOutcome {
+// gapOutcome completes an outcome with the report of the read.
+func gapOutcome(hr *historyRun, out GapFillOutcome) GapFillOutcome {
 	out.Report = hr.report
 	out.Report.ElapsedSec = elapsedOf(hr.cfg.Monotonic() - hr.t0)
-	if reason != "" {
-		out.Reason = reason
-	}
 	return out
 }
 
@@ -337,45 +334,125 @@ func gapWakeupsOnConn(ctx context.Context, c *sql.Conn, gapID int64) ([]core.Wak
 }
 
 // GapFillsRun is one run of the gap fills: the ledger's gaps are planned by core.PlanGapFills from what this run could
-// read (Read, Passed), and each planned fill runs in turn. A fill that is cut stops the run: the next one waits for
-// the next run, as the planner's budget says.
+// read (Read, Passed), and each planned fill runs in turn with the run Resolve gives its gap (its connector, its account,
+// its history conduct). A fill that is cut stops the run; the next one waits for the next run.
 type GapFillsRun struct {
-	Fill   GapFillRun
-	Now    string // UTC ISO
-	Read   map[string]core.GapReaders
-	Passed map[core.GapSource]bool
+	Now       string // UTC ISO
+	Read      map[string]core.GapReaders
+	Passed    map[core.GapSource]bool
+	BudgetSec int  // the run's budget in seconds; 0 is the planner's
+	DryRun    bool // plan only: nothing is read or written
+	// Resolve gives the run of one gap, false when its connector or account is not reachable now (reason no_reader).
+	Resolve func(ctx context.Context, gap core.RecordedGap) (GapFillRun, bool)
 }
 
-// RunGapFills plans the gap fills of this run and runs them in order, returning one outcome per fill it ran.
-func (d *DB) RunGapFills(ctx context.Context, in GapFillsRun) ([]GapFillOutcome, error) {
-	if in.Fill.History.Monotonic == nil {
-		return nil, errors.New("fill the gaps: a clock is required")
-	}
+// GapLookup says what a by-hand fill of one gap found.
+type GapLookup int
+
+const (
+	GapFound    GapLookup = iota
+	GapNotFound           // no such gap in the ledger
+	GapAlready            // the gap is filled already
+)
+
+// RunGapFills plans the gap fills of this run and runs them in order. The plan is returned whole, so the report can
+// name what was left out. The outcomes match the plan's fills in order, one per fill up to the first cut or budget
+// stop; the fills after that are not run, and the report names them as waiting for the next run.
+func (d *DB) RunGapFills(ctx context.Context, in GapFillsRun) (core.GapFillPlan, []GapFillOutcome, error) {
 	candidates, err := d.GapCandidates(ctx)
 	if err != nil {
-		return nil, err
+		return core.GapFillPlan{}, nil, err
 	}
 	plan := core.PlanGapFills(core.GapFillInput{Now: in.Now, Gaps: candidates, Read: in.Read, Passed: in.Passed})
-	t0 := in.Fill.History.Monotonic()
+	if in.BudgetSec > 0 {
+		plan.BudgetSec = in.BudgetSec
+	}
+	if in.DryRun {
+		return plan, nil, nil
+	}
 	outcomes := make([]GapFillOutcome, 0, len(plan.Fills))
+	var t0 float64
+	started := false
 	for _, fill := range plan.Fills {
+		run, ok := in.Resolve(ctx, fill.Gap)
+		if !ok {
+			outcomes = append(outcomes, GapFillOutcome{Reason: core.GapSkipNoReader})
+			continue
+		}
+		if run.History.Monotonic == nil {
+			return plan, outcomes, errors.New("fill the gaps: a clock is required")
+		}
+		if !started {
+			t0, started = run.History.Monotonic(), true
+		}
 		// the planner's budget is for the whole run: each fill gets what the previous ones left
-		left := float64(plan.BudgetSec) - (in.Fill.History.Monotonic() - t0)
+		left := float64(plan.BudgetSec) - (run.History.Monotonic() - t0)
 		if left <= 0 {
+			outcomes = append(outcomes, GapFillOutcome{Reason: core.GapSkipBudget})
 			break
 		}
-		run := in.Fill
 		run.History.BudgetSec = &left
 		out, ferr := d.FillGap(ctx, fill, run)
 		if ferr != nil {
-			return outcomes, ferr
+			return plan, outcomes, ferr
 		}
 		outcomes = append(outcomes, out)
 		if out.Cut {
 			break
 		}
 	}
-	return outcomes, nil
+	return plan, outcomes, nil
+}
+
+// FillGapByID runs one gap by hand, past the age limit and the give-up (core.GapFillOfGap with force). It answers
+// GapNotFound for an unknown gap, GapAlready for a filled one, and otherwise the outcome of the fill, or the reason
+// the gap has no fill (Reason set, nothing run).
+func (d *DB) FillGapByID(ctx context.Context, id int64, in GapFillsRun) (core.GapFill, GapFillOutcome, GapLookup, error) {
+	candidate, lookup, err := d.gapCandidateByID(ctx, id)
+	if err != nil || lookup != GapFound {
+		return core.GapFill{}, GapFillOutcome{}, lookup, err
+	}
+	fill, reason := core.GapFillOfGap(candidate, core.GapFillInput{Now: in.Now,
+		Gaps: []core.GapCandidate{candidate}, Read: in.Read, Passed: in.Passed}, true)
+	if reason != "" {
+		return fill, GapFillOutcome{Reason: reason}, GapFound, nil
+	}
+	run, ok := in.Resolve(ctx, fill.Gap)
+	if !ok {
+		return fill, GapFillOutcome{Reason: core.GapSkipNoReader}, GapFound, nil
+	}
+	out, ferr := d.FillGap(ctx, fill, run)
+	return fill, out, GapFound, ferr
+}
+
+// gapCandidateByID is one gap of the ledger as a candidate: GapNotFound, or GapAlready when it is filled.
+func (d *DB) gapCandidateByID(ctx context.Context, id int64) (core.GapCandidate, GapLookup, error) {
+	var rows []map[string]any
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		var qerr error
+		rows, qerr = rowMap(ctx, c,
+			"SELECT g.*, cp.slug FROM collection_gap g LEFT JOIN compte cp ON cp.id=g.account_id WHERE g.id=?", id)
+		return qerr
+	})
+	if err != nil {
+		return core.GapCandidate{}, GapNotFound, fmt.Errorf("read a gap: %w", err)
+	}
+	if len(rows) == 0 {
+		return core.GapCandidate{}, GapNotFound, nil
+	}
+	gap := gapsFromRows(rows)[0]
+	if gap.FilledAt != "" {
+		return core.GapCandidate{}, GapAlready, nil
+	}
+	candidate := core.GapCandidate{Gap: gap, Attempts: gap.FillAttempts}
+	cursor, cerr := d.ReadHistoryCursor(ctx, gapCursorKey(gap.ID))
+	if cerr != nil {
+		return core.GapCandidate{}, GapNotFound, cerr
+	}
+	if cursor != nil && cursor.State == "en_cours" && cursor.Oldest != nil {
+		candidate.Cursor = *cursor.Oldest
+	}
+	return candidate, GapFound, nil
 }
 
 // restartGapWindow sends the next run of a gap to the top of its window: the cursor of the gap is emptied, the messages
