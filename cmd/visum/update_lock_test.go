@@ -7,6 +7,7 @@ func TestIsCollect(t *testing.T) {
 	for _, argv := range [][]string{
 		{"collect"},
 		{"collect", "--teams"},
+		{"collect", "--chats"},
 		{"--json", "collect"},
 		{"--db", "x.db", "collect"},
 	} {
