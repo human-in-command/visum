@@ -328,7 +328,7 @@ func (d *DB) newIngestBatch(ctx context.Context, c *sql.Conn,
 	if err != nil {
 		return nil, fmt.Errorf("load follow rules: %w", err)
 	}
-	matrix, err := loadActiveMatrixOnConn(ctx, c, now)
+	matrix, err := collectionModeRulesOnConn(ctx, c, now)
 	if err != nil {
 		return nil, fmt.Errorf("load send matrix: %w", err)
 	}
@@ -441,21 +441,6 @@ func (b *ingestBatch) rollbackSavepoint(ctx context.Context, c *sql.Conn, name s
 		return fmt.Errorf("%w: %w", errIngestAborted, cause)
 	}
 	return cause
-}
-
-func loadActiveMatrixOnConn(ctx context.Context, c *sql.Conn, now string) ([]core.SendRule, error) {
-	rows, err := rowMap(ctx, c,
-		"SELECT v.*, COALESCE(m.engagement, 0) AS mandat_engagement FROM v_matrice v "+
-			"LEFT JOIN mandat m ON m.id=v.mandat_id "+
-			"WHERE v.mandat_id IS NULL OR (m.expire_le IS NULL OR m.expire_le>?) ORDER BY v.id", now)
-	if err != nil {
-		return nil, err
-	}
-	rules := make([]core.SendRule, 0, len(rows))
-	for _, row := range rows {
-		rules = append(rules, sendRuleFromRow(row))
-	}
-	return rules, nil
 }
 
 func incomingWakeupActiveOnConn(ctx context.Context, c *sql.Conn) (bool, error) {

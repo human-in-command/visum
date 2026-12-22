@@ -185,7 +185,7 @@ func TestADescriptorWithoutHandlerGivesNoCommand(t *testing.T) {
 }
 
 func TestReachAwareLeavesAreTheListOfLotL1(t *testing.T) {
-	want := "agenda list, attachment list, attachment read, brief, context message, mail search, mail thread, " +
+	want := "agenda list, attachment list, attachment read, auto state, brief, context message, mail search, mail thread, " +
 		"message claim, message mark, message search, message show, preflight list, preflight show, proposal list, " +
 		"proposal show, search, " +
 		"space list, state, to-handle, wakeup close, wakeup list, wakeup show, welcome"
@@ -194,7 +194,7 @@ func TestReachAwareLeavesAreTheListOfLotL1(t *testing.T) {
 	if got := strings.Join(leaves, ", "); got != want {
 		t.Errorf("reach-aware leaves:\n got %s\nwant %s", got, want)
 	}
-	for _, leaf := range []string{"send", "person merge", "setting set", "client-key create", "search index", ""} {
+	for _, leaf := range []string{"send", "person merge", "setting set", "auto resume", "client-key create", "search index", ""} {
 		if reachAwareLeaf(leaf) {
 			t.Errorf("%q must be refused to a key with a reach (deny by default)", leaf)
 		}

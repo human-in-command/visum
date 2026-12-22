@@ -32,7 +32,7 @@ var reachExempt = map[string][]string{
 		"repo qualify", "repo show", "topic list", "topic repo", "topic set",
 	},
 	"decides what the agent may do or how it learns, for the whole installation": {
-		"approval list", "approval verify", "auto resume", "auto state", "auto suspend", "follow list", "follow priority",
+		"approval list", "approval verify", "auto resume", "follow list", "follow priority",
 		"follow remove", "follow set", "follow test", "learning ignore", "learning mark-done", "learning postpone",
 		"learning reset", "learning signals", "mandate confirm", "mandate list", "mandate refuse", "mandate review",
 		"mandate revoke", "mandate set", "mandate suggestions", "mandate topics", "mode matrix", "mode show", "phase set",
@@ -44,7 +44,7 @@ var reachExempt = map[string][]string{
 		"message refetch-source-class", "message sender-backfill", "watch",
 	},
 	"administers the installation": {
-		"backup", "client-key create", "client-key list", "client-key revoke", "client-key role", "client-key scope",
+		"backup", "client-key caps", "client-key create", "client-key list", "client-key revoke", "client-key role", "client-key scope",
 		"client-key subscribe", "client-key unsubscribe", "client-key wake", "connection", "health", "setting list", "setting reset", "setting set", "wakeup test",
 	},
 	"opens no data of the owner itself: the calls it carries pass the gate": {"demo", "help", "mcp", "serve"},

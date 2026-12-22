@@ -75,13 +75,15 @@ type DB struct {
 	// reach is the resolved reach of the key that authenticated the call (#721): nil reads everything; set, every
 	// taking of the connection cuts it to the reach first (reach_views.go).
 	reach *core.Reach
-	// reachMemory cuts the owner's memory to the reach too, for the commands over that memory (reach_memory.go).
+	// reachMemory cuts the cases and styles to the reach too, for the commands over that memory (reach_memory.go).
 	reachMemory bool
 	// scopedClaims are the approvals this call claimed for a client key with a reach (#794).
 	scopedClaims map[int64]bool
 	reachWriting bool
 	// wakeupView is whose wake-ups the call reads (wakeup_view.go), the main path by default.
 	wakeupView WakeupView
+	// unseenHolders are the holders, out of reach, of the addresses this call was given: their rules still hold.
+	unseenHolders []int64
 }
 
 // SetCaller names what authenticated the calls this depot will journal (client key, socket peer): it

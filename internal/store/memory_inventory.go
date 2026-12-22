@@ -68,7 +68,7 @@ func (d *DB) PersonInventory(ctx context.Context, opts InventoryOptions) (core.I
 		if err := readInventoryActivity(ctx, c, &facts); err != nil {
 			return err
 		}
-		return readInventoryKnowledge(ctx, c, natureWhere, &facts)
+		return d.readInventoryKnowledge(ctx, c, natureWhere, &facts)
 	})
 	if err != nil {
 		return core.InventoryResult{}, err
@@ -146,7 +146,7 @@ func readInventoryMessages(ctx context.Context, c *sql.Conn) ([]core.InventoryMe
 // readInventoryKnowledge reads what is known of each contact: the people of the nature read,
 // the labels of topics, cases and channels, cards, trust, mandates, follow-up rules, attached
 // topics, cases and links, the proofs of presentation, the styles and the groups.
-func readInventoryKnowledge(ctx context.Context, c *sql.Conn, natureWhere string, facts *core.InventoryFacts) error {
+func (d *DB) readInventoryKnowledge(ctx context.Context, c *sql.Conn, natureWhere string, facts *core.InventoryFacts) error {
 	var err error
 	if facts.People, err = readInventoryPeople(ctx, c, natureWhere); err != nil {
 		return err
@@ -163,7 +163,7 @@ func readInventoryKnowledge(ctx context.Context, c *sql.Conn, natureWhere string
 	if err = readInventoryCards(ctx, c, facts); err != nil {
 		return err
 	}
-	if err = readInventoryRules(ctx, c, facts); err != nil {
+	if err = d.readInventoryRules(ctx, c, facts); err != nil {
 		return err
 	}
 	if facts.PersonTopics, err = multiLabelMap(ctx, c,
@@ -230,13 +230,15 @@ func readInventoryCards(ctx context.Context, c *sql.Conn, facts *core.InventoryF
 
 // readInventoryRules reads the mode-matrix rows and the current sender follow-up rules of each
 // person.
-func readInventoryRules(ctx context.Context, c *sql.Conn, facts *core.InventoryFacts) error {
-	matrixRows, err := rowMap(ctx, c, "SELECT id, personne_id, envoi, marque, mandat_id FROM v_matrice WHERE personne_id IS NOT NULL")
+func (d *DB) readInventoryRules(ctx context.Context, c *sql.Conn, facts *core.InventoryFacts) error {
+	matrixRows, err := rowMap(ctx, c, "SELECT v.id, v.personne_id, v.envoi, v.marque, v.mandat_id, "+
+		"m.client_key_id AS mandat_client_key_id FROM v_matrice v LEFT JOIN mandat m ON m.id=v.mandat_id "+
+		"WHERE v.personne_id IS NOT NULL")
 	if err != nil {
 		return err
 	}
 	facts.Mandates = map[int64][]core.MandateRef{}
-	for _, row := range matrixRows {
+	for _, row := range d.heldModeLines(matrixRows) {
 		if pid, ok := mapInt(row, "personne_id"); ok {
 			facts.Mandates[pid] = append(facts.Mandates[pid], core.MandateRef{
 				Rule: mustInt(row, "id"), Send: rowString(row, "envoi"), Mark: rowString(row, "marque"),

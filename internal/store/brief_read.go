@@ -169,7 +169,7 @@ func (d *DB) BriefDayIn(ctx context.Context, nowISO string, loc *time.Location, 
 				Connector: rowString(row, "connecteur"), AtLocal: localPtr(rowString(row, "fin"), loc),
 			})
 		}
-		urgencies, deferred, err := briefUrgencies(ctx, c, nowISO, loc, tr, scope, d.wakeupView)
+		urgencies, deferred, err := d.briefUrgencies(ctx, c, nowISO, loc, tr, scope)
 		if err != nil {
 			return err
 		}

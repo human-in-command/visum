@@ -34,7 +34,7 @@ func TestEveryOpenedWriteIsACatalogueLeaf(t *testing.T) {
 func TestScopedKeyRunsOnlyTheOpenedWrites(t *testing.T) {
 	want := []string{
 		"agenda block remove", "agenda confirm", "agenda create", "agenda delete", "agenda meeting",
-		"agenda modify", "agenda reply", "mail create", "mail forward", "mail reply", "preflight cancel",
+		"agenda modify", "agenda reply", "auto suspend", "mail create", "mail forward", "mail reply", "preflight cancel",
 		"preflight confirm", "preflight open", "proposal drop", "propose", "react", "send",
 	}
 	if got := slices.DeleteFunc(reachWriteLeaves(), reachCutsMemory); !reflect.DeepEqual(got, want) {
@@ -48,7 +48,7 @@ func TestScopedKeyRunsOnlyTheOpenedWrites(t *testing.T) {
 	if got := slices.DeleteFunc(reachWriteLeaves(), func(leaf string) bool { return !reachCutsMemory(leaf) }); !reflect.DeepEqual(got, memory) {
 		t.Errorf("opened writes over the memory:\n got %q\nwant %q", got, memory)
 	}
-	for _, leaf := range []string{"proposal decide", "delivery resolve", "setting set", "mandate set", "approval verify",
+	for _, leaf := range []string{"auto resume", "client-key caps", "proposal decide", "delivery resolve", "setting set", "mandate set", "approval verify",
 		"agenda decision", "agenda block link", "agenda block propose-removal", "client-key create", "person merge",
 		"person seal", "rule add", "style validate", "checkpoint close"} {
 		if reachWriteLeaf(leaf) || reachAwareLeaf(leaf) {
@@ -74,6 +74,9 @@ func TestWriteTargetsAreReadFromTheCommandLine(t *testing.T) {
 		{sendDecl(), []string{"--proposal", "3", "--message", "8", "--preflight", "PV-1"},
 			[]writeTargetRef{{targetProposal, "3"}, {targetMessage, "8"}, {targetPreflight, "PV-1"}}, false},
 		{sendDecl(), []string{"--person", "Alex Martin"}, nil, true},
+		{autoSuspendDecl(), nil, nil, false}, // the switch of every key: any agent may stop the automatic sends
+		{autoSuspendDecl(), []string{"--key", "4"}, []writeTargetRef{{targetClientKey, "4"}}, false},
+		{autoSuspendDecl(), []string{"--key", "0"}, []writeTargetRef{{targetClientKey, "0"}}, false},
 		{proposeDecl(), []string{"8"}, []writeTargetRef{{targetMessage, "8"}}, false},
 		{proposeDecl(), []string{"--person", "Alex Martin"}, nil, true},
 		{proposalDropDecl(), []string{"3", "4"}, []writeTargetRef{{targetProposal, "3"}, {targetProposal, "4"}}, false},

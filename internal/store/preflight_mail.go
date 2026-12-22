@@ -87,8 +87,11 @@ func (d *DB) PersonOfMailAddress(ctx context.Context, address string) (*int64, s
 			"SELECT i.personne_id, pe.nom FROM identite i JOIN personne pe ON pe.id=i.personne_id "+
 				"WHERE i.type='mail' AND lower(i.valeur)=? AND i.valide_au IS NULL AND pe.archive_le IS NULL "+
 				"ORDER BY i.id LIMIT 1", address)
-		if err != nil || row == nil {
+		if err != nil {
 			return err
+		}
+		if row == nil {
+			return d.holdAddressOnConn(ctx, c, address)
 		}
 		pid = intPtr(row, "personne_id")
 		name = rowString(row, "nom")

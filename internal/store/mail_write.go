@@ -178,7 +178,7 @@ func (d *DB) MailSendMode(ctx context.Context, channelID int64, channelType stri
 		return core.SendMode{}, false, err
 	}
 	var nonOwnerIDs []int64
-	var inter []core.SendInterlocutor
+	var inter, held []core.SendInterlocutor
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		for _, pid := range personIDs {
 			row, err := oneRow(ctx, c, "SELECT est_titulaire FROM personne WHERE id=?", pid)
@@ -189,7 +189,10 @@ func (d *DB) MailSendMode(ctx context.Context, channelID int64, channelType stri
 				nonOwnerIDs = append(nonOwnerIDs, pid)
 			}
 		}
-		inter, err = interlocutorsOf(ctx, c, nonOwnerIDs)
+		if inter, err = interlocutorsOf(ctx, c, nonOwnerIDs); err != nil {
+			return err
+		}
+		held, err = d.interlocutorsHeldOnConn(ctx, c, nonOwnerIDs)
 		return err
 	})
 	if err != nil {
@@ -201,12 +204,12 @@ func (d *DB) MailSendMode(ctx context.Context, channelID int64, channelType stri
 	}
 	cid := channelID
 	ctype := channelType
-	mode := core.ResolveSendMode(rules, core.SendContext{
-		ChannelID:     &cid,
-		ChannelType:   &ctype,
-		TopicID:       topicID,
-		Interlocutors: inter,
-	}, defaultMark)
+	sendCtx := core.SendContext{ChannelID: &cid, ChannelType: &ctype, TopicID: topicID, Interlocutors: inter}
+	mode := core.ResolveSendMode(rules, sendCtx, defaultMark)
+	if held != nil {
+		sendCtx.Interlocutors = held
+		mode = core.HeldByUnseen(mode, core.ResolveSendMode(rules, sendCtx, defaultMark))
+	}
 	commitMandate := false
 	if mode.Send != core.SendNever {
 		commitMandate, err = d.ActiveCommitmentMandate(ctx, mode.CommitmentMandateID)

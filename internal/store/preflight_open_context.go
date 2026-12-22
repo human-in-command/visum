@@ -64,7 +64,7 @@ func (d *DB) PreflightContextData(ctx context.Context, in PreflightContextInput)
 		if err := readPeopleAndStylesOnConn(ctx, c, in.Channel, in.People, in.TopicID, in.Translator, &out); err != nil {
 			return err
 		}
-		if err := readGuardsAndMessageExtrasOnConn(ctx, c, in.Channel, in.Message, in.Action, &out); err != nil {
+		if err := d.readGuardsAndMessageExtrasOnConn(ctx, c, in.Channel, in.Message, in.Action, &out); err != nil {
 			return err
 		}
 		return readQualMetaOnConn(ctx, c, in.Channel, &out)
@@ -330,7 +330,7 @@ func appendPersonCardOnConn(ctx context.Context, c *sql.Conn, pe PreflightPerson
 	return nil
 }
 
-func readGuardsAndMessageExtrasOnConn(ctx context.Context, c *sql.Conn, channel PreflightChannelFull,
+func (d *DB) readGuardsAndMessageExtrasOnConn(ctx context.Context, c *sql.Conn, channel PreflightChannelFull,
 	msg *PreflightMessageRow, action string, out *PreflightContextBundle) error {
 	guards, err := rowMap(ctx, c, "SELECT type FROM canal_garde WHERE canal_id=? AND valide_au IS NULL", channel.ID)
 	if err != nil {
@@ -341,7 +341,7 @@ func readGuardsAndMessageExtrasOnConn(ctx context.Context, c *sql.Conn, channel 
 			out.GuardTypes = append(out.GuardTypes, t)
 		}
 	}
-	susp, err := autoSuspendedOnConn(ctx, c)
+	susp, err := d.autoSuspendedOnConn(ctx, c)
 	if err != nil {
 		return err
 	}

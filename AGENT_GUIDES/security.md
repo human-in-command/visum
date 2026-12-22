@@ -31,6 +31,10 @@ A key with a reach is cut by TEMP views over the conversation tables. A guard re
 - **Every guard reads `main.`**: the automatic-send cap, the single use of an approval, the answered message, the duplicate or uncertain delivery, the member guards, mandates. Its refusal cites nothing out of reach: no number, no send id, no date. The guard queries are listed in `internal/store/reach_guards.go`, and `reach_guards_test.go` checks each one; a new guard goes into that list.
 - **A write is opened by name** (the `reachWrite` field of `cmd/visum/command_catalog.go`), once its targets are checked (`cmd/visum/write_reach_gate.go`), its sending account is decided on the resolved account (none = refused), and a new row finds its parents in the reach (`reachInsertParents`). Everything else stays refused.
 
+## What Belongs to One Client Key (#797)
+
+A mandate, a cap or a suspension of one key never widens another, and the global suspension stays above them all. The rules are pure (`internal/core/key_scope.go`), and the store has one door for each: `modeRulesOnConn` for the mode lines, `mandateOnConn` for a mandate read by its id, `autoSuspendedOnConn` for the switches, `scopedCapsOnConn` for the caps. Never read `v_matrice` or weigh a mandate with a query of your own: it would count the mandate of another key.
+
 ## Everyday Hygiene
 
 - Never commit real names, email addresses, private domains, tenant/client IDs, tokens, databases, or logs; use synthetic fixtures everywhere.

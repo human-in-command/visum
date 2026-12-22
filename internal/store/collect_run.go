@@ -356,7 +356,7 @@ func (d *DB) ingestAndAdvanceCursorsOnConn(ctx context.Context, c *sql.Conn, in 
 }
 
 func (d *DB) refreshHotChatsOnConn(ctx context.Context, c *sql.Conn, channelIDs []int64, nowISO string) (int, error) {
-	matrix, err := loadActiveMatrixOnConn(ctx, c, nowISO)
+	matrix, err := collectionModeRulesOnConn(ctx, c, nowISO)
 	if err != nil {
 		return 0, fmt.Errorf("load send matrix: %w", err)
 	}

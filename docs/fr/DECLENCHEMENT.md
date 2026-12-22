@@ -7,7 +7,7 @@ La collecte est du code planifié (timers utilisateur systemd sous Linux, Launch
 - `owner` : un message du titulaire dans son chat de notes (comptes Microsoft 365) ou dans le fil du titulaire d'un pont de contrôle ;
 - `incoming_message` : un nouveau message d'autrui (phase d'adoption) ;
 - `urgent` : une règle de suivi `urgent` posée en base (`visum follow …`) ;
-- `auto_channel` : un message couvert par un mandat d'automatisation actif ;
+- `auto_channel` : un message couvert par un mandat d'automatisation actif de l'agent qui lit le réveil (`incoming_message` pour les autres) ;
 - `topic_to_scope`, `checkpoint` (8h, 13h, 17h, s'il y a quelque chose), `health` (la collecte va mal).
 
 Le réveil ne porte **qu'un numéro et un motif** (« réveil N : motif »), jamais un résumé. L'agent lit tout à la source :

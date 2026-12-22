@@ -33,6 +33,7 @@ type agendaOpenPlan struct {
 	spaces         core.SpaceAccounts
 	needsReread    bool
 	warnings       []string
+	trialAccount   *core.ReachAccount
 }
 
 type agendaOpenOutcome struct {
@@ -289,6 +290,13 @@ func routeAgendaAccount(ctx context.Context, native nativeRead, v *leafValues, p
 	reqAcc := strings.TrimSpace(v.text("compte"))      //nolint:misspell // internal dest name
 	reqConn := strings.TrimSpace(v.text("connecteur")) //nolint:misspell // internal dest name
 	reqSpace := strings.TrimSpace(v.text("espace"))    //nolint:misspell // internal dest name
+	if plan.event == nil && reqConn == "" {
+		account, err := trialReachAccount(ctx, native, reqAcc)
+		if err != nil || account != nil {
+			plan.trialAccount, plan.provider = account, demo.Name
+			return err
+		}
+	}
 	if reqAcc != "" || reqConn != "" {
 		return routeAgendaExplicitAccount(spaces.Accounts, bySlug, reqSpace, reqAcc, reqConn, plan, tr)
 	}
@@ -446,6 +454,9 @@ func resolveAgendaTargetChannel(ctx context.Context, native nativeRead, plan age
 	var cptID, espID *int64
 	if plan.event != nil {
 		cptID, espID = plan.event.AccountID, plan.event.SpaceID
+	}
+	if plan.trialAccount != nil {
+		cptID, espID = &plan.trialAccount.ID, &plan.trialAccount.SpaceID
 	}
 	if cptID == nil && plan.accountCfg != nil {
 		synced, err := native.db.SyncSpaceAccounts(ctx, plan.spaces)

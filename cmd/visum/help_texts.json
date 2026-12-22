@@ -1279,6 +1279,15 @@
      },
      "metavar": "APPROVAL",
      "required": true
+    },
+    {
+     "flags": [
+      "--key"
+     ],
+     "help": {
+      "key": "arg.auto resume.key"
+     },
+     "metavar": "KEY"
     }
    ]
   },
@@ -1302,6 +1311,15 @@
       "key": "arg.parole"
      },
      "metavar": "APPROVAL"
+    },
+    {
+     "flags": [
+      "--key"
+     ],
+     "help": {
+      "key": "arg.auto suspend.key"
+     },
+     "metavar": "KEY"
     }
    ]
   },
@@ -1912,6 +1930,9 @@
    },
    "kind": "group",
    "verbs": {
+    "caps": {
+     "key": "cmd.cle-client plafonds"
+    },
     "create": {
      "key": "cmd.cle-client creer"
     },
@@ -1937,6 +1958,50 @@
      "key": "cmd.cle-client reveil"
     }
    }
+  },
+  "client-key caps": {
+   "description": {
+    "key": "cmd.cle-client plafonds"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--hourly"
+     ],
+     "help": {
+      "key": "arg.cle-client.par-heure"
+     },
+     "metavar": "HOURLY"
+    },
+    {
+     "flags": [
+      "--daily"
+     ],
+     "help": {
+      "key": "arg.cle-client.par-jour"
+     },
+     "metavar": "DAILY"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.cle-client.parole"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.id-cle-client"
+     },
+     "name": "id",
+     "required": true
+    }
+   ]
   },
   "client-key create": {
    "description": {
@@ -4679,6 +4744,15 @@
       "key": "arg.mandate set.ticket"
      },
      "metavar": "TICKET"
+    },
+    {
+     "flags": [
+      "--key"
+     ],
+     "help": {
+      "key": "arg.mandate set.key"
+     },
+     "metavar": "KEY"
     }
    ]
   },

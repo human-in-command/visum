@@ -34,7 +34,7 @@ func (d *DB) SignalWakeups(ctx context.Context, notifier core.WakeupNotifier,
 		if announced[sig.ID] {
 			continue
 		}
-		path, err := d.signalPathOf(ctx, notifier, sig.ID)
+		path, err := d.signalPathOf(ctx, notifier, sig)
 		if err != nil {
 			return outcomes, err
 		}
@@ -80,18 +80,27 @@ type signalPath struct {
 	keyID   int64
 	own     bool
 	label   string
+	reason  string // the reason as that key reads it, the same as `wakeup show` (wakeup_reason.go)
 }
 
 // signalPathOf reads whose wake-up it is at the moment it is told, not when it was planned: a key revoked in between
 // has given it back to the main path.
-func (d *DB) signalPathOf(ctx context.Context, notifier core.WakeupNotifier, wakeupID int64) (signalPath, error) {
+func (d *DB) signalPathOf(ctx context.Context, notifier core.WakeupNotifier, sig WakeupSignal) (signalPath, error) {
 	var path signalPath
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, "SELECT k.id, k.label FROM main.reveil r JOIN main.client_key k "+
-			"ON k.id=r.client_key_id WHERE r.id=?", wakeupID)
-		if err == nil && row != nil {
-			path.keyID, path.label = mustInt(row, "id"), rowString(row, "label")
+		row, err := oneRow(ctx, c, "SELECT k.id, k.label, k.role FROM main.reveil r JOIN main.client_key k "+
+			"ON k.id=r.client_key_id WHERE r.id=?", sig.ID)
+		if err != nil {
+			return err
 		}
+		var by core.KeyCaller
+		if row != nil {
+			path.keyID, path.label = mustInt(row, "id"), rowString(row, "label")
+			by = core.KeyCaller{ID: path.keyID, Role: rowString(row, "role")}
+		}
+		told := map[string]any{"id": sig.ID, "motif": sig.Reason}
+		err = d.showWakeupsToOnConn(ctx, c, by, told)
+		path.reason = rowString(told, "motif")
 		return err
 	})
 	path.channel, path.own = core.ChannelOf(notifier, path.keyID)
@@ -101,7 +110,7 @@ func (d *DB) signalPathOf(ctx context.Context, notifier core.WakeupNotifier, wak
 // deliverSignal hands one wake line to the channel; a channel error is a failed delivery.
 func (d *DB) deliverSignal(ctx context.Context, path signalPath, sig WakeupSignal,
 	tr *core.Translator) (signalSent, error) {
-	line := core.WakeupSignalLine(sig.ID, sig.Reason, tr)
+	line := core.WakeupSignalLine(sig.ID, path.reason, tr)
 	if !path.own {
 		line = core.KeyCardPrefix(path.label) + line
 	}

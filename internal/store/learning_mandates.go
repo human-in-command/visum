@@ -221,50 +221,38 @@ func learningCandidateRowsSQL() string {
 		unsealedCandidateGroupCondition("v_candidats")
 }
 
-// learningMandateCandidatesOnConn is `_donnees_mandats`.
-func learningMandateCandidatesOnConn(ctx context.Context, c *sql.Conn, nowISO string) ([]core.LearningMandateCandidate, error) {
-	candidateRows, err := rowMap(ctx, c, learningCandidateRowsSQL(), core.LearningMandateValidations)
-	if err != nil {
-		return nil, err
-	}
-	if len(candidateRows) == 0 {
-		return []core.LearningMandateCandidate{}, nil
-	}
-	matrixRows, err := rowMap(ctx, c,
-		"SELECT v.*, COALESCE(m.engagement, 0) AS mandat_engagement FROM v_matrice v "+
-			"LEFT JOIN mandat m ON m.id=v.mandat_id "+
-			"WHERE v.mandat_id IS NULL OR (m.expire_le IS NULL OR m.expire_le>?) ORDER BY v.id", nowISO)
-	if err != nil {
-		return nil, err
-	}
-	matrix := make([]learningMatrixRow, 0, len(matrixRows))
-	for _, row := range matrixRows {
-		matrix = append(matrix, learningMatrixRowOf(row))
-	}
+// learningNamesOnConn are the conversations, the names of the people and the labels of the topics, by id.
+func learningNamesOnConn(ctx context.Context, c *sql.Conn) (channels map[int64]map[string]any,
+	personNames, topicLabels map[int64]string, err error) {
 	channelRows, err := rowMap(ctx, c, "SELECT id, titre, type FROM canal")
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
-	channels := map[int64]map[string]any{}
+	channels = map[int64]map[string]any{}
 	for _, row := range channelRows {
 		channels[mustInt(row, "id")] = row
 	}
 	personRows, err := rowMap(ctx, c, "SELECT id, nom FROM personne")
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
-	personNames := map[int64]string{}
+	personNames = map[int64]string{}
 	for _, row := range personRows {
 		personNames[mustInt(row, "id")] = rowString(row, "nom")
 	}
 	topicRows, err := rowMap(ctx, c, "SELECT id, libelle FROM sujet")
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
-	topicLabels := map[int64]string{}
+	topicLabels = map[int64]string{}
 	for _, row := range topicRows {
 		topicLabels[mustInt(row, "id")] = rowString(row, "libelle")
 	}
+	return channels, personNames, topicLabels, nil
+}
+
+// learningProposedTriplesOnConn are the conversation, person and topic of the mandates already proposed.
+func learningProposedTriplesOnConn(ctx context.Context, c *sql.Conn) (map[string]bool, error) {
 	proposedRows, err := rowMap(ctx, c,
 		"SELECT rm.canal_id, rm.personne_id, rm.sujet_id FROM regle_mode rm "+
 			"JOIN mandat m ON m.id=rm.mandat_id WHERE m.etat='propose'")
@@ -275,6 +263,11 @@ func learningMandateCandidatesOnConn(ctx context.Context, c *sql.Conn, nowISO st
 	for _, row := range proposedRows {
 		proposed[learningTripleKey(intPtr(row, "canal_id"), intPtr(row, "personne_id"), intPtr(row, "sujet_id"))] = true
 	}
+	return proposed, nil
+}
+
+// learningGroupsOnConn are the groups of each person, by id.
+func learningGroupsOnConn(ctx context.Context, c *sql.Conn) (map[int64]map[int64]bool, error) {
 	groupRows, err := rowMap(ctx, c, "SELECT personne_id, groupe_id FROM groupe_membre WHERE valide_au IS NULL")
 	if err != nil {
 		return nil, err
@@ -286,6 +279,47 @@ func learningMandateCandidatesOnConn(ctx context.Context, c *sql.Conn, nowISO st
 			groupsByPerson[pid] = map[int64]bool{}
 		}
 		groupsByPerson[pid][gid] = true
+	}
+	return groupsByPerson, nil
+}
+
+// learningMatrixOnConn are the mode lines that count for the caller.
+func (d *DB) learningMatrixOnConn(ctx context.Context, c *sql.Conn, nowISO string) ([]learningMatrixRow, error) {
+	matrixRows, err := d.modeLinesOnConn(ctx, c, nowISO)
+	if err != nil {
+		return nil, err
+	}
+	matrix := make([]learningMatrixRow, 0, len(matrixRows))
+	for _, row := range matrixRows {
+		matrix = append(matrix, learningMatrixRowOf(row))
+	}
+	return matrix, nil
+}
+
+// learningMandateCandidatesOnConn is `_donnees_mandats`.
+func (d *DB) learningMandateCandidatesOnConn(ctx context.Context, c *sql.Conn, nowISO string) ([]core.LearningMandateCandidate, error) {
+	candidateRows, err := rowMap(ctx, c, learningCandidateRowsSQL(), core.LearningMandateValidations)
+	if err != nil {
+		return nil, err
+	}
+	if len(candidateRows) == 0 {
+		return []core.LearningMandateCandidate{}, nil
+	}
+	matrix, err := d.learningMatrixOnConn(ctx, c, nowISO)
+	if err != nil {
+		return nil, err
+	}
+	channels, personNames, topicLabels, err := learningNamesOnConn(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	proposed, err := learningProposedTriplesOnConn(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	groupsByPerson, err := learningGroupsOnConn(ctx, c)
+	if err != nil {
+		return nil, err
 	}
 	candidates := []core.LearningMandateCandidate{}
 	for _, row := range candidateRows {

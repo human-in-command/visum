@@ -22,7 +22,7 @@ func channelSealedSQL() string {
 
 // sealedAddressesSQL selects, among n lower-case addresses, those that identify a sealed person.
 func sealedAddressesSQL(n int) string {
-	return "SELECT lower(valeur) AS adresse FROM identite WHERE type='mail' AND personne_id IN (" +
+	return "SELECT lower(valeur) AS adresse FROM main.identite WHERE type='mail' AND personne_id IN (" +
 		sealedPersonIDsSQL + ") AND lower(valeur) IN (" + placeHolders(n) + ")"
 }
 

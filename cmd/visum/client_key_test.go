@@ -30,7 +30,7 @@ func TestClientKeyGroupDeclaresItsVerbs(t *testing.T) {
 	if g.object != "client-key" {
 		t.Errorf("object: %q", g.object)
 	}
-	if strings.Join(g.order, ", ") != "create, list, revoke, role, scope, subscribe, unsubscribe, wake" {
+	if strings.Join(g.order, ", ") != "caps, create, list, revoke, role, scope, subscribe, unsubscribe, wake" {
 		t.Errorf("verbs: %v", g.order)
 	}
 	for _, verb := range g.order {

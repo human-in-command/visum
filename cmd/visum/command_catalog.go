@@ -82,8 +82,8 @@ type commandDescriptor struct {
 	// every write it makes stays inside it. Deny by default.
 	reach bool
 	// memory, with reach or reachWrite: the leaf is about the owner's memory (people, cases, register, checkpoints,
-	// notes, rules, styles), so a reach cuts the people for it too (#799, internal/store/reach_memory.go). The other
-	// leaves meet a person through an object already in reach and do not pay for that cut.
+	// notes, rules, styles), so a reach cuts the cases and styles for it too (#799, internal/store/reach_memory.go).
+	// The people are cut for every leaf.
 	memory bool
 	// reachWrite: a key with a reach may run this write (#794), because its target and its sending account are decided
 	// by the reach and every guard it runs reads the whole database. With memory (#799), nothing is sent and the verb
@@ -142,8 +142,8 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "attachment read", verb: attachmentReadLeaf, class: core.ClassRead, effect: effectLocal, reach: true},
 
 		{path: "auto resume", verb: autoResumeDecl, class: core.ClassGovernance, effect: effectGovernance},
-		{path: "auto state", verb: autoStateLeaf, class: core.ClassRead, effect: effectRead},
-		{path: "auto suspend", verb: autoSuspendDecl, class: core.ClassDraft, effect: effectGovernance, mcp: mcpShort},
+		{path: "auto state", verb: autoStateLeaf, class: core.ClassRead, effect: effectRead, reach: true},
+		{path: "auto suspend", verb: autoSuspendDecl, class: core.ClassDraft, effect: effectGovernance, mcp: mcpShort, reachWrite: true},
 		{path: "backup", verb: backupDecl, class: core.ClassGovernance, effect: effectLocal},
 		{path: "brief", name: "brief", run: runBrief, args: briefCommandDecl, class: core.ClassRead, effect: effectRead, mcp: mcpShort, reach: true},
 		{path: "candidates", verb: candidatesLeaf, class: core.ClassRead, effect: effectRead},
@@ -164,6 +164,7 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "checkpoint close", verb: checkpointCloseLeaf, class: core.ClassDraft, effect: effectLocal},
 		{path: "checkpoint list", verb: checkpointListLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
 
+		{path: "client-key caps", verb: clientKeyCapsDecl, class: core.ClassKeyAdmin, effect: effectGovernance, mcp: mcpNever},
 		{path: "client-key create", verb: clientKeyCreateDecl, class: core.ClassKeyAdmin, effect: effectGovernance, mcp: mcpNever},
 		{path: "client-key list", verb: clientKeyListLeaf, class: core.ClassKeyAdmin, effect: effectRead, mcp: mcpNever},
 		{path: "client-key revoke", verb: clientKeyRevokeDecl, class: core.ClassKeyAdmin, effect: effectGovernance, mcp: mcpNever},

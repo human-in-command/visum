@@ -137,6 +137,8 @@ type MandateLine struct {
 	Justification  *string           `json:"justification"`
 	Ticket         *string           `json:"ticket"`
 	Commitment     bool              `json:"commitment"`
+	KeyID          *int64            `json:"client_key_id"` // the client key it serves (#797), nil for none
+	KeyLabel       *string           `json:"client_key_label"`
 	ComputedExpiry bool              `json:"computed_expiry,omitempty"`
 	ExpiresLocal   *string           `json:"expires_local"`
 	Lines          []MandateRuleLine `json:"lines"`
@@ -194,7 +196,7 @@ func mandateRuleLines(ctx context.Context, c *sql.Conn, mandateID int64) ([]Mand
 	return lines, nil
 }
 
-// MandateList is `mandate list` (cmd_mandat_lister): a pure reading, where a mandate past
+// MandateList is `mandate list` (cmd_mandat_lister), of the mandates the caller may see: a pure reading, where a mandate past
 // its end date already reads expired, and active ones past their review delay are flagged.
 func (d *DB) MandateList(ctx context.Context, opts MandateListOptions) (MandateListResult, error) {
 	nowISO := d.governanceNow(opts.Now)
@@ -208,11 +210,12 @@ func (d *DB) MandateList(ctx context.Context, opts MandateListOptions) (MandateL
 		where = "WHERE etat IN ('actif','propose') "
 	}
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		rows, err := rowMap(ctx, c, "SELECT * FROM mandat "+where+"ORDER BY id")
+		rows, err := rowMap(ctx, c, "SELECT mandat.*, (SELECT label FROM client_key k WHERE k.id=mandat.client_key_id) "+
+			"AS client_key_label FROM mandat "+where+"ORDER BY id")
 		if err != nil {
 			return err
 		}
-		for _, row := range rows {
+		for _, row := range d.seenMandates(rows) {
 			basis := core.MandateBasis{
 				State: rowString(row, "etat"), ExpiresAt: rowString(row, "expire_le"),
 				ActiveFrom: rowString(row, "actif_du"), CreatedAt: rowString(row, "cree_le"),
@@ -228,6 +231,7 @@ func (d *DB) MandateList(ctx context.Context, opts MandateListOptions) (MandateL
 				ExpiresAt: textPtr(row, "expire_le"), Supervision: rowString(row, "supervision"),
 				Justification: textPtr(row, "justification"), Ticket: textPtr(row, "ticket"),
 				Commitment: mustInt(row, "engagement") != 0, ComputedExpiry: computed,
+				KeyID: intPtr(row, creatorKeyColumn), KeyLabel: textPtr(row, "client_key_label"),
 				ExpiresLocal: localPtr(rowString(row, "expire_le"), opts.Location),
 			}
 			lines, err := mandateRuleLines(ctx, c, line.ID)
@@ -381,16 +385,17 @@ type AutoStateOptions struct {
 
 // AutoStateResult is `auto state`: the kill switch, the phase, and what stands active.
 type AutoStateResult struct {
-	Suspended       bool   `json:"suspended"`
-	Phase           string `json:"phase"`
-	ActiveMandates  int64  `json:"active_mandates"`
-	ActiveAutoLines int    `json:"active_auto_lines"`
+	Suspended         bool   `json:"suspended"`          // for the caller: by the global switch or the one of its key
+	SuspendedGlobally bool   `json:"suspended_globally"` // by the global switch
+	Phase             string `json:"phase"`
+	ActiveMandates    int64  `json:"active_mandates"`
+	ActiveAutoLines   int    `json:"active_auto_lines"`
 }
 
 // AutoState is `auto state` (cmd_auto_etat).
 func (d *DB) AutoState(ctx context.Context, opts AutoStateOptions) (AutoStateResult, error) {
 	now := d.governanceNow(opts.Now)
-	suspended, err := d.AutoSuspended(ctx)
+	suspension, err := d.AutoSuspension(ctx)
 	if err != nil {
 		return AutoStateResult{}, err
 	}
@@ -398,10 +403,12 @@ func (d *DB) AutoState(ctx context.Context, opts AutoStateOptions) (AutoStateRes
 	if err != nil {
 		return AutoStateResult{}, err
 	}
-	var active int64
+	var mandates []map[string]any
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		return c.QueryRowContext(ctx,
-			"SELECT COUNT(*) FROM mandat WHERE etat='actif' AND (expire_le IS NULL OR expire_le>?)", now).Scan(&active)
+		var err error
+		mandates, err = rowMap(ctx, c,
+			"SELECT id, client_key_id FROM mandat WHERE etat='actif' AND (expire_le IS NULL OR expire_le>?)", now)
+		return err
 	})
 	if err != nil {
 		return AutoStateResult{}, fmt.Errorf("count the active mandates: %w", err)
@@ -410,13 +417,24 @@ func (d *DB) AutoState(ctx context.Context, opts AutoStateOptions) (AutoStateRes
 	if err != nil {
 		return AutoStateResult{}, err
 	}
-	autoLines := 0
+	active, autoLines := d.autoCounts(mandates, rules)
+	return AutoStateResult{Suspended: suspension.On(), SuspendedGlobally: suspension.Global, Phase: phase, ActiveMandates: active, ActiveAutoLines: autoLines}, nil
+}
+
+// autoCounts counts the mandates and the automatic mode lines the caller acts under. Under a reach, only what names the
+// key itself counts: the rest is a count of the owner's rules for the whole installation.
+func (d *DB) autoCounts(mandates []map[string]any, rules []core.SendRule) (active int64, autoLines int) {
+	for _, row := range d.heldMandates(mandates) {
+		if d.reach == nil || d.ownMandate(intPtr(row, creatorKeyColumn)) {
+			active++
+		}
+	}
 	for _, rule := range rules {
-		if rule.Send == core.SendAuto {
+		if rule.Send == core.SendAuto && (d.reach == nil || d.ownMandate(rule.MandateKeyID)) {
 			autoLines++
 		}
 	}
-	return AutoStateResult{Suspended: suspended, Phase: phase, ActiveMandates: active, ActiveAutoLines: autoLines}, nil
+	return active, autoLines
 }
 
 // IncomingWakeup is the incoming-message wake-up state of `phase show`.

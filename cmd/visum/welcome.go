@@ -132,6 +132,9 @@ func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode str
 		autoKey = "accueil.interrupteur_coupe"
 	}
 	obj.Set("interrupteur_auto", core.StringValue(tr.T(autoKey))) //nolint:misspell // internal key, translated at the boundary
+	for _, field := range callerKeyFields(safety.key, native.rt.loc) {
+		obj.Set(field.Key, field.Value)
+	}
 	if safety.caps.Active() {
 		obj.Set("auto_send_caps", core.AutoSendCapsValue(safety.caps, safety.capStatus, native.rt.loc))
 	}

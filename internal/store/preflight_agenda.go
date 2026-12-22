@@ -150,27 +150,17 @@ func (d *DB) FindAgendaChannel(ctx context.Context, system string, accountID *in
 	return existing, err
 }
 
-// MandateEvidenceOf reads one mandate and the approval behind it (`_ecriture` mandate lookup).
+// MandateEvidenceOf reads the mandate a resolved mode names, with the approval behind it (`_ecriture` mandate lookup):
+// nil when the mode names none, or one that does not serve the caller.
 func (d *DB) MandateEvidenceOf(ctx context.Context, mandateID *int64) (*core.MandateEvidence, error) {
 	if mandateID == nil {
 		return nil, nil
 	}
 	var out *core.MandateEvidence
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c,
-			"SELECT m.etat, m.expire_le, m.parole_id, p.statut_verif AS parole_statut, p.source AS parole_source "+
-				"FROM mandat m LEFT JOIN parole p ON p.id=m.parole_id WHERE m.id=?", *mandateID)
-		if err != nil || row == nil {
-			return err
-		}
-		out = &core.MandateEvidence{
-			State:          rowString(row, "etat"),
-			ExpiresAt:      rowString(row, "expire_le"),
-			ApprovalID:     intPtr(row, "parole_id"),
-			ApprovalStatus: rowString(row, "parole_statut"),
-			ApprovalSource: rowString(row, "parole_source"),
-		}
-		return nil
+		row, err := d.mandateOnConn(ctx, c, *mandateID)
+		out = mandateEvidenceFrom(row)
+		return err
 	})
 	return out, err
 }

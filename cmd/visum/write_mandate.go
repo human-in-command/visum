@@ -46,6 +46,10 @@ func orderedObject(row store.OrderedRow) core.OrderedObject {
 func mandateRecordValue(record store.MandateRecord) core.Value {
 	obj := orderedObject(record.Columns)
 	obj.Set("expire_paris", nullableTextValue(record.ExpiresLocal)) //nolint:misspell // internal key, translated at the boundary
+	keyID, named := record.Columns.Get("client_key_id").(int64)
+	if named {
+		obj.Set("client_key", mandateKeyValue(&keyID, record.KeyLabel))
+	}
 	lines := make([]core.Value, len(record.Lines))
 	for i, line := range record.Lines {
 		lineObj := orderedObject(line.Columns)

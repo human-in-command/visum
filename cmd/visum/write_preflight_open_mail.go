@@ -21,13 +21,14 @@ import (
 )
 
 type mailOpenPlan struct {
-	operation  string
-	provider   string
-	accountCfg *core.Compte
-	spaces     core.SpaceAccounts
-	native     bool
-	channel    *store.PreflightChannelFull
-	msg        *store.PreflightMessageRow
+	operation    string
+	provider     string
+	accountCfg   *core.Compte
+	spaces       core.SpaceAccounts
+	native       bool
+	channel      *store.PreflightChannelFull
+	msg          *store.PreflightMessageRow
+	trialAccount *core.ReachAccount
 }
 
 type mailOpenOutcome struct {
@@ -72,7 +73,18 @@ func planMailOpen(ctx context.Context, native nativeRead, v *leafValues, mailOp 
 	if msg != nil {
 		return mailOpenPlan{}, &core.AppError{Reason: tr.T("msg.services_mail.create_without_message")}
 	}
-	return planMailOpenForCreate(native, v, mailOp, trial == "1")
+	plan, err := planMailOpenForCreate(native, v, mailOp, trial == "1")
+	if err != nil || v.text("connecteur") != "" { //nolint:misspell // internal dest name
+		return plan, err
+	}
+	account, err := trialReachAccount(ctx, native, v.text("compte")) //nolint:misspell // internal dest name
+	if err != nil || account != nil {
+		plan.trialAccount, plan.provider, plan.accountCfg = account, demo.Name, nil
+		if account != nil {
+			plan.accountCfg = &core.Compte{Slug: account.Slug, Provider: demo.Name, Active: true}
+		}
+	}
+	return plan, err
 }
 
 func planMailOpenForChannel(ctx context.Context, native nativeRead, mailOp string, isTrial bool,
@@ -243,7 +255,10 @@ func resolveMailOpenChannel(ctx context.Context, native nativeRead, plan mailOpe
 		return plan.channel, nil
 	}
 	var accountID, spaceID *int64
-	if plan.accountCfg != nil {
+	switch {
+	case plan.trialAccount != nil:
+		accountID, spaceID = &plan.trialAccount.ID, &plan.trialAccount.SpaceID
+	case plan.accountCfg != nil:
 		synced, err := native.db.SyncSpaceAccounts(ctx, plan.spaces)
 		if err != nil {
 			return nil, err

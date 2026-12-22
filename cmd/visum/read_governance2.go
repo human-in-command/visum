@@ -26,16 +26,10 @@ func autoStateLeaf() verbDecl {
 // autoStateVerb answers `auto state` natively.
 func autoStateVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
-	result, err := native.db.AutoState(context.Background(), store.AutoStateOptions{Now: nowISO(native)})
+	data, err := autoStateValue(native)
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	data := objectOf(
-		fld("suspendu", core.BoolValue(result.Suspended)), //nolint:misspell // internal key, translated at the boundary
-		fld("phase", core.StringValue(result.Phase)),
-		fld("mandats_actifs", core.IntValue(result.ActiveMandates)),              //nolint:misspell // internal key, translated at the boundary
-		fld("lignes_auto_actives", core.IntValue(int64(result.ActiveAutoLines))), //nolint:misspell // internal key, translated at the boundary
-	)
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 

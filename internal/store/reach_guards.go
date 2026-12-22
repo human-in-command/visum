@@ -10,6 +10,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -32,6 +33,8 @@ const (
 	guardAnsweredAfterSQL  = "SELECT 1 AS n FROM main.message WHERE canal_id=? AND recu_le>? AND " +
 		"(de_titulaire=1 OR emetteur IN ('titulaire','assistant','assistant_presume')) " +
 		"UNION ALL SELECT 1 FROM main.envoi WHERE canal_id=? AND type='message' AND simule=0 AND le>? LIMIT 1"
+	guardAddressHolderSQL = "SELECT i.personne_id FROM main.identite i JOIN main.personne pe ON pe.id=i.personne_id " +
+		"WHERE i.type='mail' AND lower(i.valeur)=? AND i.valide_au IS NULL AND pe.archive_le IS NULL ORDER BY i.id LIMIT 1"
 	guardSendMembersSQL = "SELECT mail FROM main.canal_membre WHERE canal_id=? AND attendu=1 AND mail IS NOT NULL"
 	guardKnownNoMailSQL = "SELECT nom, ref_compte FROM main.canal_membre WHERE canal_id=? AND mail IS NULL "
 	guardApprovalSQL    = "SELECT id FROM main.envoi WHERE parole_id=? AND type='mail' AND simule=0"
@@ -41,13 +44,22 @@ const (
 	guardNotesByRefSQL     = "SELECT * FROM main.message WHERE ref_message=?"
 	guardNotesByIDSQL      = "SELECT * FROM main.message WHERE id=?"
 	guardNotesChannelSQL   = "SELECT type FROM main.canal WHERE id=?"
-	guardAutoSendsSQL      = "SELECT e.le FROM main.envoi e LEFT JOIN main.canal c ON c.id=e.canal_id " +
+	guardAutoSendsSQL      = "SELECT e.le, COALESCE(e.client_key_id,0) FROM main.envoi e LEFT JOIN main.canal c ON c.id=e.canal_id " +
 		"WHERE e.mode='auto' AND e.simule=0 AND COALESCE(c.type,'')<>'notes' AND e.le>? ORDER BY e.le ASC"
+	guardKeyCapsSQL = "SELECT auto_cap_hourly, auto_cap_daily FROM main.client_key WHERE id=?"
 )
 
 // reachGuardQueries names every guard query, for the pure test.
 var reachGuardQueries = map[string]string{
 	"auto send cap":            guardAutoSendsSQL,
+	"auto send cap of a key":   guardKeyCapsSQL,
+	"kill switch":              guardKillSwitchSQL,
+	"kill switch of a key":     guardKeySwitchSQL,
+	"mode lines":               guardModeLinesSQL,
+	"mandate used":             guardMandateSQL,
+	"messages of a wake-up":    guardWakeupMessagesSQL,
+	"woken messages":           guardWokenMessagesSQL,
+	"groups of a person":       guardPersonGroupsSQL,
 	"answered message: send":   guardAnsweredSendSQL,
 	"answered message: status": guardAnsweredStatusSQL,
 	"reserved proposal":        guardReservedProposalSQL,
@@ -61,12 +73,37 @@ var reachGuardQueries = map[string]string{
 	"uncertain first message":  guardUncertainFirstSQL,
 	"answered after":           guardAnsweredAfterSQL,
 	"member guard":             guardSendMembersSQL,
+	"address holder":           guardAddressHolderSQL,
 	"approval message by ref":  guardNotesByRefSQL,
 	"approval message by id":   guardNotesByIDSQL,
 	"approval conversation":    guardNotesChannelSQL,
 	"members without a mail":   guardKnownNoMailSQL,
 	"case held out of reach":   caseOutsideReachSQL,
 	"phone held out of reach":  phoneOutsideReachSQL,
+}
+
+// holdAddressOnConn keeps, under a reach, the holder of an address the cut shows as nobody's: the call reads the
+// address as an unknown one, and the owner's rules on its holder still hold (interlocutorsHeldOnConn).
+func (d *DB) holdAddressOnConn(ctx context.Context, c *sql.Conn, address string) error {
+	if d.reach == nil {
+		return nil
+	}
+	row, err := oneRow(ctx, c, guardAddressHolderSQL, address)
+	if err != nil || row == nil {
+		return err
+	}
+	if id := mustInt(row, "personne_id"); !slices.Contains(d.unseenHolders, id) {
+		d.unseenHolders = append(d.unseenHolders, id)
+	}
+	return nil
+}
+
+// interlocutorsHeldOnConn are the contacts of a send with the unseen holders of its addresses, nil when there is none.
+func (d *DB) interlocutorsHeldOnConn(ctx context.Context, c *sql.Conn, ids []int64) ([]core.SendInterlocutor, error) {
+	if len(d.unseenHolders) == 0 {
+		return nil, nil
+	}
+	return interlocutorsOf(ctx, c, append(slices.Clone(ids), d.unseenHolders...))
 }
 
 // sendShownOnConn says whether the reach shows a send, so that a refusal may name it. Always without a reach.
@@ -91,7 +128,7 @@ func (d *DB) reservedSendOnConn(ctx context.Context, c *sql.Conn, row map[string
 // checkAutoSendCapReached is checkAutoSendCapOnConn, its refusal stripped of every figure under a reach.
 func (d *DB) checkAutoSendCapReached(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location,
 	tr *core.Translator) error {
-	err := checkAutoSendCapOnConn(ctx, c, nowISO, loc, tr)
+	err := d.checkAutoSendCapOnConn(ctx, c, nowISO, loc, tr)
 	var refusals *core.RefusalsError
 	if d.reach == nil || !errors.As(err, &refusals) {
 		return err

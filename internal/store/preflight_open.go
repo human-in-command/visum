@@ -303,17 +303,24 @@ func (d *DB) PreflightModeFor(ctx context.Context, channel PreflightChannelFull,
 	if isMail {
 		filtered = core.WithoutMailDefault(filtered)
 	}
-	var inter []core.SendInterlocutor
+	var inter, held []core.SendInterlocutor
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		inter, err = interlocutorsOf(ctx, c, pids)
+		if inter, err = interlocutorsOf(ctx, c, pids); err != nil {
+			return err
+		}
+		held, err = d.interlocutorsHeldOnConn(ctx, c, pids)
 		return err
 	})
 	if err != nil {
 		return PreflightModeResult{}, err
 	}
 	cid, ctype := channel.ID, channel.Type
-	mode := core.ResolveSendMode(filtered, core.SendContext{ChannelID: &cid, ChannelType: &ctype, TopicID: topicID,
-		Interlocutors: inter}, defaultMark)
+	sendCtx := core.SendContext{ChannelID: &cid, ChannelType: &ctype, TopicID: topicID, Interlocutors: inter}
+	mode := core.ResolveSendMode(filtered, sendCtx, defaultMark)
+	if held != nil {
+		sendCtx.Interlocutors = held
+		mode = core.HeldByUnseen(mode, core.ResolveSendMode(filtered, sendCtx, defaultMark))
+	}
 	if isMail || channel.Type == core.ChannelMail {
 		mode = core.WithoutMailMark(mode)
 	}

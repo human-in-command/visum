@@ -6,12 +6,14 @@
 package store
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// reachWelcome drops from `welcome` the owner's rule listings under a reach: mandates and their mode lines, rules
+// reachWelcome drops from `welcome` the owner's rule listings under a reach: mandates and their mode lines, but the
+// ones that name the key itself (#797), rules
 // and rules to sort, follow rules, wake-up paces, styles to validate and the learning review. Rules are the owner's
 // memory, not partitioned by space (Q1a, #799), and a listing of them can name conversations and accounts out of
 // the reach; the rules that apply to an object in reach still show where that object is read.
@@ -19,7 +21,7 @@ func (d *DB) reachWelcome(result WelcomeResult) WelcomeResult {
 	if d.reach == nil {
 		return result
 	}
-	result.Mandates = []WelcomeMandate{}
+	result.Mandates = slices.DeleteFunc(slices.Clone(result.Mandates), func(m WelcomeMandate) bool { return !d.ownMandate(m.KeyID) })
 	result.Rules = []RuleLine{}
 	result.RulesToSort = 0
 	result.FollowRules = []FollowLine{}
@@ -49,12 +51,17 @@ func (d *DB) reachCheckpointExtras(extras *CheckpointExtras) *CheckpointExtras {
 	return extras
 }
 
-// reachStateSnapshot drops the active mandates from `state` under a reach.
+// ownMandate says a mandate names the key of the call: the only ones a reach still shows (#797).
+func (d *DB) ownMandate(mandateKey *int64) bool {
+	return mandateKey != nil && d.keyCaller.ID != 0 && *mandateKey == d.keyCaller.ID
+}
+
+// reachStateSnapshot drops from `state` under a reach the active mandates that do not name the key.
 func (d *DB) reachStateSnapshot(snap StateSnapshot) StateSnapshot {
 	if d.reach == nil {
 		return snap
 	}
-	snap.ActiveMandates = []StateMandate{}
+	snap.ActiveMandates = slices.DeleteFunc(slices.Clone(snap.ActiveMandates), func(m StateMandate) bool { return !d.ownMandate(m.KeyID) })
 	return snap
 }
 

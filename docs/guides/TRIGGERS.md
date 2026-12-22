@@ -7,7 +7,7 @@ Collection runs on a schedule (systemd user timers on Linux, LaunchAgents on mac
 - `owner`: a message from the owner in their self-notes chat (Microsoft 365 accounts) or in the owner thread of a control bridge;
 - `incoming_message`: a new incoming message from another person (during `adoption` phase);
 - `urgent`: a matching `urgent` follow-up rule (`visum follow …`);
-- `auto_channel`: a message covered by an active automation mandate;
+- `auto_channel`: a message covered by an active automation mandate of the agent that reads the wake-up (`incoming_message` for the others);
 - `topic_to_scope`, `checkpoint` (scheduled digests at 8:00, 13:00, 17:00 when non-empty), `health` (collection health alert).
 
 A wake-up carries **only a number and a reason** (`wakeup N: reason`), never a summary. The agent always reads the full source via `visum wakeup show N --json`.

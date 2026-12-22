@@ -330,7 +330,7 @@ func (d *DB) UpdateHotChats(ctx context.Context, channelIDs []int64, nowISO stri
 	}
 	var count int
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		matrix, merr := loadActiveMatrixOnConn(ctx, c, nowISO)
+		matrix, merr := collectionModeRulesOnConn(ctx, c, nowISO)
 		if merr != nil {
 			return fmt.Errorf("load send matrix: %w", merr)
 		}

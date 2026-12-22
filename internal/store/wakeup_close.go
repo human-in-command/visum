@@ -118,6 +118,9 @@ func (d *DB) readWakeupForClose(ctx context.Context, wakeupID int64) (WakeupRow,
 		if row == nil {
 			return ErrWakeupNotFound
 		}
+		if err := d.showWakeupsOnConn(ctx, c, row); err != nil {
+			return err
+		}
 		wakeup = wakeupFromRow(row)
 		rows, err := rowMap(ctx, c,
 			"SELECT m.id, m.statut FROM reveil_message rm JOIN message m ON m.id=rm.message_id "+

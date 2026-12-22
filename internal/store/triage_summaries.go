@@ -96,7 +96,7 @@ func (d *DB) TriageSummaries(ctx context.Context, rows []TriageRow, opts TriageS
 	}
 	out := make([]TriageSummary, 0, len(rows))
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		sc, err := loadSummaryContext(ctx, c, d.governanceNow(opts.NowISO), defMark, opts.Translator)
+		sc, err := d.loadSummaryContext(ctx, c, d.governanceNow(opts.NowISO), defMark, opts.Translator)
 		if err != nil {
 			return err
 		}
@@ -128,7 +128,7 @@ func (d *DB) TriageSummaries(ctx context.Context, rows []TriageRow, opts TriageS
 
 // loadSummaryContext reads the channel rows, group memberships, owner flags, mandate
 // approvals, follow rules and the send matrix once for the whole batch.
-func loadSummaryContext(ctx context.Context, c *sql.Conn, nowISO, defMark string, tr *core.Translator) (summaryContext, error) {
+func (d *DB) loadSummaryContext(ctx context.Context, c *sql.Conn, nowISO, defMark string, tr *core.Translator) (summaryContext, error) {
 	sc := summaryContext{
 		channels: map[int64]summaryChannel{}, groupsByPerson: map[int64][]int64{},
 		ownerByPerson: map[int64]bool{}, mandateApproval: map[int64]*int64{},
@@ -175,28 +175,12 @@ func loadSummaryContext(ctx context.Context, c *sql.Conn, nowISO, defMark string
 		line := followLineOf(row)
 		sc.followByID[line.ID] = line
 	}
-	rules, err := sendRulesOnConn(ctx, c, nowISO)
+	rules, err := d.modeRulesOnConn(ctx, c, nowISO)
 	if err != nil {
 		return sc, err
 	}
 	sc.rules = rules
 	return sc, nil
-}
-
-// sendRulesOnConn reads the matrix rows on the connection already held.
-func sendRulesOnConn(ctx context.Context, c *sql.Conn, nowISO string) ([]core.SendRule, error) {
-	rows, err := rowMap(ctx, c,
-		"SELECT v.*, COALESCE(m.engagement, 0) AS mandat_engagement FROM v_matrice v "+
-			"LEFT JOIN mandat m ON m.id=v.mandat_id WHERE v.mandat_id IS NULL OR (m.expire_le IS NULL OR m.expire_le>?) ORDER BY v.id",
-		nowISO)
-	if err != nil {
-		return nil, err
-	}
-	rules := make([]core.SendRule, 0, len(rows))
-	for _, row := range rows {
-		rules = append(rules, sendRuleFromRow(row))
-	}
-	return rules, nil
 }
 
 // triageSourceRead is `_lus_source_messages`: the stored source-read flag by message id.

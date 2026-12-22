@@ -73,6 +73,9 @@ func (d *DB) WakeupList(ctx context.Context, all bool, limit int64) ([]WakeupLis
 		if qerr != nil {
 			return qerr
 		}
+		if qerr = d.showWakeupsOnConn(ctx, c, rows...); qerr != nil {
+			return qerr
+		}
 		for _, row := range rows {
 			item := WakeupListItem{Wakeup: wakeupFromRow(row)}
 			if qerr := c.QueryRowContext(ctx,
@@ -167,6 +170,9 @@ func (d *DB) WakeupShow(ctx context.Context, id int64) (data WakeupShowData, fou
 			return nil
 		}
 		found = true
+		if qerr = d.showWakeupsOnConn(ctx, c, rows...); qerr != nil {
+			return qerr
+		}
 		data.Wakeup = wakeupFromRow(rows[0])
 		rows, qerr = rowMap(ctx, c,
 			"SELECT m.*, c.titre AS canal_titre, c.type AS canal_type FROM reveil_message rm "+

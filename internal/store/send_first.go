@@ -150,7 +150,7 @@ func (d *DB) FirstSendFactsOf(ctx context.Context, in FirstSendFactsInput) (Send
 		if _, err := d.expireDueMandatesOnConn(ctx, c, in.Now); err != nil {
 			return err
 		}
-		rules, err := loadActiveMatrixOnConn(ctx, c, in.Now)
+		rules, err := d.modeRulesOnConn(ctx, c, in.Now)
 		if err != nil {
 			return err
 		}
@@ -164,10 +164,10 @@ func (d *DB) FirstSendFactsOf(ctx context.Context, in FirstSendFactsInput) (Send
 		if err = sendGuardsOf(ctx, c, channelID, &facts); err != nil {
 			return err
 		}
-		if err = sendMandateOf(ctx, c, &facts); err != nil {
+		if err = d.sendMandateOf(ctx, c, &facts); err != nil {
 			return err
 		}
-		if facts.AutoSuspended, err = autoSuspendedOnConn(ctx, c); err != nil {
+		if facts.AutoSuspended, err = d.autoSuspendedOnConn(ctx, c); err != nil {
 			return err
 		}
 		if facts.OwnerIDs, err = ownerIDsOnConn(ctx, c); err != nil {

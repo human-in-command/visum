@@ -34,6 +34,7 @@ func mandateSetDecl() verbDecl {
 			{flag: "--origin", dest: "origine", kind: optChoice, choices: core.MandateOrigins, help: "arg.mandate set.origin"}, //nolint:misspell // internal dest name
 			{flag: "--justification", dest: "justification", kind: optText, help: "arg.mandate set.justification"},
 			{flag: "--ticket", dest: "ticket", kind: optText, help: "arg.mandate set.ticket"},
+			keyOption("arg.mandate set.key"),
 		}},
 		native: mandateSetVerb,
 	}
@@ -108,6 +109,13 @@ func mandateSetVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
+	var keyID *int64
+	if id, named := v.intValue("cle_client"); named { //nolint:misspell // internal dest name
+		if _, err := native.db.ActiveClientKey(context.Background(), id); err != nil {
+			return clientKeyFailure(native, internal, id, err, wantJSON, stdout, stderr)
+		}
+		keyID = &id
+	}
 	approval := store.MandateApproval{}
 	if reference := textOptPtr(v, "parole"); reference != nil { //nolint:misspell // internal dest name
 		var outcome *gateOutcome
@@ -127,7 +135,7 @@ func mandateSetVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	id, outside, err := native.db.MandateCreate(ctx, store.MandateCreateInput{
 		Title: v.text("titre"), Text: textOptPtr(v, "texte"), Origin: origin, Supervision: supervision, //nolint:misspell // internal dest names
 		ExpiresAt: expires, Justification: textOptPtr(v, "justification"), Ticket: textOptPtr(v, "ticket"),
-		Commitment: v.flag("engagement"), Lines: lines, By: v.globals.actor, Approval: approval,
+		Commitment: v.flag("engagement"), KeyID: keyID, Lines: lines, By: v.globals.actor, Approval: approval,
 		Now: nowISO(native), ActivationReason: tr.T("msg.services_regles.set_on_owner_word"),
 	})
 	if err != nil {
