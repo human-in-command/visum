@@ -24,6 +24,10 @@ const (
 	coreDir       = "internal/core"
 	storeDir      = "internal/store"
 	connectorsDir = "internal/connectors"
+	onnxDir       = "internal/onnx"
+	platformDir   = "internal/platform"
+	ipcDir        = "internal/ipc"
+	mcpDir        = "internal/mcp"
 )
 
 // moduleRoot is the directory holding go.mod, found by walking up from this package.
@@ -98,6 +102,10 @@ func TestArchitectureGuardIsNotBlind(t *testing.T) {
 		coreDir + "/ports.go",
 		storeDir + "/driver.go",
 		connectorsDir + "/doc.go",
+		onnxDir + "/embedder.go",
+		platformDir + "/protect.go",
+		ipcDir + "/doc.go",
+		mcpDir + "/server.go",
 		"cmd/visum/main.go",
 	} {
 		if !seen[want] {
@@ -170,10 +178,17 @@ func TestArchitectureFileHeaders(t *testing.T) {
 
 // forbiddenImports is the hexagonal rule of each layer: a pattern is an exact import path, or a prefix when it
 // ends in "/". The core may import the root package (embed.go) and the pure standard library — nothing else.
+// onnx, platform, ipc and mcp are adapters beside the store and the connectors (#758): they may lean on the core,
+// never on the store, the connectors, another adapter of the four or the entry point; platform sits under the
+// store, so it reaches neither the network nor the database either.
 var forbiddenImports = map[string][]string{
 	coreDir: {
 		modulePath + "/" + storeDir,
 		modulePath + "/" + connectorsDir,
+		modulePath + "/" + onnxDir,
+		modulePath + "/" + platformDir,
+		modulePath + "/" + ipcDir,
+		modulePath + "/" + mcpDir,
 		modulePath + "/cmd/",
 		"database/sql",
 		"net/http",
@@ -182,12 +197,58 @@ var forbiddenImports = map[string][]string{
 	},
 	storeDir: {
 		modulePath + "/" + connectorsDir,
+		modulePath + "/" + ipcDir,
+		modulePath + "/" + mcpDir,
 		modulePath + "/cmd/",
 	},
 	connectorsDir: {
 		modulePath + "/" + storeDir,
+		modulePath + "/" + ipcDir,
+		modulePath + "/" + mcpDir,
 		modulePath + "/cmd/",
 		"database/sql",
+		"modernc.org/sqlite",
+	},
+	onnxDir: {
+		modulePath + "/" + storeDir,
+		modulePath + "/" + connectorsDir,
+		modulePath + "/" + ipcDir,
+		modulePath + "/" + mcpDir,
+		modulePath + "/cmd/",
+		"database/sql",
+		"modernc.org/sqlite",
+	},
+	platformDir: {
+		modulePath + "/" + storeDir,
+		modulePath + "/" + connectorsDir,
+		modulePath + "/" + onnxDir,
+		modulePath + "/" + ipcDir,
+		modulePath + "/" + mcpDir,
+		modulePath + "/cmd/",
+		"database/sql",
+		"net/http",
+		"modernc.org/sqlite",
+	},
+	ipcDir: {
+		modulePath + "/" + storeDir,
+		modulePath + "/" + connectorsDir,
+		modulePath + "/" + onnxDir,
+		modulePath + "/" + platformDir,
+		modulePath + "/" + mcpDir,
+		modulePath + "/cmd/",
+		"database/sql",
+		"net/http",
+		"modernc.org/sqlite",
+	},
+	mcpDir: {
+		modulePath + "/" + storeDir,
+		modulePath + "/" + connectorsDir,
+		modulePath + "/" + onnxDir,
+		modulePath + "/" + platformDir,
+		modulePath + "/" + ipcDir,
+		modulePath + "/cmd/",
+		"database/sql",
+		"net/http",
 		"modernc.org/sqlite",
 	},
 }
