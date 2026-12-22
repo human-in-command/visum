@@ -137,16 +137,16 @@ func EvaluateAutoSendCaps(caps AutoSendCaps, sendTimesUTC []string, now time.Tim
 	var refusals []Refusal
 	if caps.Hourly > 0 && status.Hourly.Used >= caps.Hourly {
 		refusals = append(refusals, capRefusal(tr, "regles.auto_send_cap_hourly",
-			"reglage auto_cap_hourly", status.Hourly, loc)) //nolint:misspell // setting name shared with reglage
+			"rule_label.setting_auto_cap_hourly", status.Hourly, loc))
 	}
 	if caps.Daily > 0 && status.Daily.Used >= caps.Daily {
 		refusals = append(refusals, capRefusal(tr, "regles.auto_send_cap_daily",
-			"reglage auto_cap_daily", status.Daily, loc)) //nolint:misspell // setting name shared with reglage
+			"rule_label.setting_auto_cap_daily", status.Daily, loc))
 	}
 	return refusals
 }
 
-func capRefusal(tr *Translator, msgKey, rule string, status AutoSendWindowStatus, loc *time.Location) Refusal {
+func capRefusal(tr *Translator, msgKey, ruleKey string, status AutoSendWindowStatus, loc *time.Location) Refusal {
 	nextFree := ""
 	if status.NextFree != nil {
 		nextFree = LocalISO(*status.NextFree, loc)
@@ -156,7 +156,7 @@ func capRefusal(tr *Translator, msgKey, rule string, status AutoSendWindowStatus
 		reason = tr.T(msgKey, IntParam("count", int64(status.Used)), IntParam("cap", int64(status.Cap)),
 			StringParam("libre", nextFree)) //nolint:misspell // locale parameter name
 	}
-	return Refusal{Code: CodeAutoSendCapReached, Reason: reason, Rule: rule}
+	return Refusal{Code: CodeAutoSendCapReached, Reason: reason, Rule: tr.T(ruleKey)}
 }
 
 // AutoSendCapsValue formats active automatic-send caps and window counts for `state` and `welcome`.

@@ -422,6 +422,8 @@
   "refus.style.parole_absente": "validating a style requires the owner's approval (--approval)",
   "regle.emetteur": "owner's approval",
   "rule_label.approval": "approval",
+  "rule_label.setting_auto_cap_daily": "setting auto_cap_daily",
+  "rule_label.setting_auto_cap_hourly": "setting auto_cap_hourly",
   "rule_label.proposal": "proposal",
   "rule_label.mandate": "mandate",
   "rule_label.connectors": "connectors",

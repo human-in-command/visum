@@ -14,6 +14,7 @@ import (
 func TestRuleLiteralsAreKeys(t *testing.T) {
 	kept := map[string]bool{"mail": true, "pre-flight": true, "[notification] mode": true}
 	literal := regexp.MustCompile(`(?:\bRule:\s*|\brule\s*:?=\s*)"([^"]*)"`)
+	settingLiteral := regexp.MustCompile(`"(reglage [^"]*)"`)
 	root := moduleRoot(t)
 	for _, rel := range goFiles(t, root) {
 		if !strings.HasPrefix(rel, "internal/core/") || strings.HasSuffix(rel, "_test.go") {
@@ -27,6 +28,11 @@ func TestRuleLiteralsAreKeys(t *testing.T) {
 			if !kept[m[1]] {
 				t.Errorf("%s: rule label %q is a literal, want a rule_label locale key", rel, m[1])
 			}
+		}
+		// A label passed as an argument (capRefusal) is not a Rule: field: a setting name written as a
+		// literal is one, wherever it appears.
+		for _, m := range settingLiteral.FindAllStringSubmatch(string(data), -1) {
+			t.Errorf("%s: setting label %q is a literal, want a rule_label locale key", rel, m[1])
 		}
 	}
 }

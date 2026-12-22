@@ -422,6 +422,8 @@
   "refus.style.parole_absente": "valider un style exige la parole du titulaire (--approval)",
   "regle.emetteur": "parole du titulaire",
   "rule_label.approval": "parole",
+  "rule_label.setting_auto_cap_daily": "reglage auto_cap_daily",
+  "rule_label.setting_auto_cap_hourly": "reglage auto_cap_hourly",
   "rule_label.proposal": "proposition",
   "rule_label.mandate": "mandat",
   "rule_label.connectors": "connecteurs",
