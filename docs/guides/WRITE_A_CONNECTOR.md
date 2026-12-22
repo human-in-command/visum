@@ -49,9 +49,9 @@ Capabilities worth a decision for a chat source: `Chats: true`; `RoutesByChannel
 ## 2. Settings and secrets
 
 - The adapter reads its settings from the vault through the `Environment` it is opened with (`Secrets`, `Config`, `Clock`, `Translator`, `Transport`). It reads **no environment variable, no file and no clock of its own**, and `Open` makes **no network call**.
-- Settings are stored by `visum connection --settings --connector <name>`. The accepted keys are a hand-written list (`appKeysByProvider` in `internal/core/vault.go`, see the checklist).
+- Settings are stored by `visum connection --settings --connector <name>`. The accepted keys are the `AppKeys` of your entry in the connector table (`internal/core/connector_catalog.go`, see the checklist).
 - Redact everything: give your connector and settings types `String`, `GoString`, `Format` and `MarshalText` methods that print no field (see `whatsapp.Connector`), and never put a secret in a `ConnectorError` reason. The contract suite plants synthetic secrets (`Suite.SecretSettings`) and fails if one shows in an error or a log.
-- `ENVOI` is the conventional setting that opens direct sending. A chat connector is **closed by default**: it sends only when the owner sets `ENVOI=direct` (see `DraftOnly`, `sendClosedKeys` below).
+- `ENVOI` is the conventional setting that opens direct sending. A chat connector is **closed by default**: it sends only when the owner sets `ENVOI=direct` (see `DraftOnly` and the `SendClosedKey` of your table entry below).
 
 ## 3. Collect and cursors
 
@@ -94,32 +94,25 @@ A connector that sends implements `ConnectorWrite` (`SendChat`, `SendOwnerMail`)
 
 ## 6. The registration checklist
 
-The build does **not** fail when one of these hand-written lists misses your connector: the connector then half works. Go through all of them, in this order. File names are on `main`; `<name>` is the stored name (like `sms_gateway`), `<pkg>.Name` its constant. A chat connector with its own settings joins every row; a mail-only connector skips the ones marked *(chat)*.
+A connector is declared **once**, in the connector table `core.ConnectorCatalog` (`internal/core/connector_catalog.go`): one `ConnectorDescriptor` per name. The lists that used to be written by hand derive from it (`VaultProviders`, `BuiltInConnectors`, `IntegratedConnectors`, the accepted setting keys, the sentence of a closed send, `routedConnectors`, `routedSendConnectors`, `plainTextConnectors`, the plain-text limits, the chat capabilities of `chatMetaFor`, the dispatch of `ConnectionState` and `ConnectorRights`). `<name>` is the stored name (like `sms_gateway`), `<pkg>.Name` its constant.
 
-| # | File and symbol | What to add |
+| # | Where | What to add |
 |---|---|---|
 | 1 | `internal/connectors/<pkg>/` | the adapter: `Name`, `Label`, `RefPrefix`, `Open`, `Register(registry, tr)` (it calls `RegisterWithCapabilities(Name, Open, capabilities, tr)` so the registry can answer `SupportsChats` without opening an account) |
 | 2 | `cmd/visum/open_connector.go`: `newConnectorRegistry` | `<pkg>.Register` in the list |
-| 3 | `internal/core/vault.go`: `VaultProviders` | the name (secrets may be stored for it) |
-| 4 | `internal/core/vault.go`: `BuiltInConnectors` | the name, sorted: `connection --connector`, `watch` and the error messages use it |
-| 5 | `internal/core/vault.go`: `appKeysByProvider` | the setting keys `connection --settings` accepts |
-| 6 | `internal/core/memory_links.go`: `IntegratedConnectors` | the name, sorted (a duplicate of `BuiltInConnectors`: the systems a case link may name) |
-| 7 | `internal/core/send_guards.go`: `sendClosedKeys` | the translated sentence a send gives when direct sending is closed (`msg.<name>.send_disabled`), for a connector that has `ENVOI` |
-| 8 | `internal/store/vault_rights.go`: `ConnectorRights` and `appRights` | the case that reads the rights of the stored settings (`<name>:read`, `<name>:send` when `ENVOI=direct`) |
-| 9 | `internal/store/vault_connection.go`: `ConnectionState` and `bridgeConnectionState` | the case that checks the required settings and the URL (`connection --state`); a connector configured by URL and token can join `bridgeConnectionState` |
-| 10 | `cmd/visum/write_preflight.go`: `staticPlainTextCapabilities` | label and limits of a plain-text connector, used when the connector cannot open because its settings are missing |
-| 11 | `cmd/visum/write_preflight_open_chat.go`: `chatMetaFor` *(chat)* | `chats`, `prefix`, `label` (used to open a new chat) |
-| 12 | `cmd/visum/write_preflight_files.go`: `routedConnectors` | the name, when it reads and writes through the account of the channel |
-| 13 | `cmd/visum/write_send.go`: `routedSendConnectors` | the name, when its sends route through the channel's account |
-| 14 | `cmd/visum/write_propose.go`: `plainTextConnectors` | the name, for a plain-text connector |
-| 15 | `cmd/visum/write_mail_target.go`: `openMailConnector` | the name in the offline stub condition, for a connector whose absent settings must not break a mail command |
-| 16 | `cmd/visum/read_agenda.go`: `connectorLabel` | the label of the default connector (substring of its name) |
-| 17 | `locales/en.json` and `locales/fr.json` | every `msg.<name>.*` key you use, in both files, same keys: `settings_missing`, `send_disabled`, `unsupported`, `invalid_target`, the planned-call and connection messages |
-| 18 | `cmd/visum/connection.go`: `settingsConnectionRights` and the `connection` output switch | only if the connection answer of your connector must differ from the generic one |
-| 19 | the contract suite test of your package | see below |
-| 20 | `docs/guides/<NAME>_CONNECTOR.md`, `docs/fr/CONNECTEUR_<NAME>.md`, `AGENT_GUIDES/connectors.md` (table of built-in connectors), `docs/reference/REFERENCE.md` (Connectors) | the activation guide and the lines that list the connectors |
+| 3 | `internal/core/connector_catalog.go`: `ConnectorCatalog` | **one entry**: `Name`, `Label`, `State` (how the connection state and the rights are read), `Chats`, `ChatPrefix`, `CanCreateGroup`, `Mentions`, `InVault` and `AppKeys` (the keys `connection --settings` accepts), `Routed`, `RoutedSend`, `PlainText` and `MaxTextRunes`, `ReactionNames`, `SendClosedKey` (the sentence a send gives when direct sending is closed, `msg.<name>.send_disabled`, for a connector that has `ENVOI`) |
+| 4 | `locales/en.json` and `locales/fr.json` | every `msg.<name>.*` key you use, in both files, same keys: `settings_missing`, `send_disabled`, `unsupported`, `invalid_target`, the planned-call and connection messages |
+| 5 | the contract suite test of your package | see below |
+| 6 | `docs/guides/<NAME>_CONNECTOR.md`, `docs/fr/CONNECTEUR_<NAME>.md`, `AGENT_GUIDES/connectors.md` (table of built-in connectors), `docs/reference/REFERENCE.md` (Connectors) | the activation guide and the lines that list the connectors |
 
-Rows 3, 4 and 6 are three lists of the same names; keep them identical. `internal/core/i18n_test.go` keeps both catalogues in parity, but nothing checks the Go lists: after the change, grep for a sibling connector (`grep -rn gmessages cmd internal locales`, skipping its own package) and confirm that every non-test hit has an equivalent for yours. A single descriptor from which these lists would derive is tracked in #727.
+Some lists keep a real logic and stay hand-written; you add your case there only when its `State` asks for it:
+
+- `internal/store/vault_rights.go`: `appRights`, the case that reads the rights of stored settings (`<name>:read`, `<name>:send` when `ENVOI=direct`), for a `State` of `StateIMAP`, `StateSMS` or `StateBridge`;
+- `internal/store/vault_connection.go`: `bridgeConnectionState`, the required settings and the URL check (`connection --state`) of a connector configured by URL and token (`StateBridge`);
+- `cmd/visum/connection.go`: `renderConnectionState` and `settingsConnectionRights`, only if the connection answer of your connector must differ from the generic one;
+- `cmd/visum/read_agenda.go`: `connectorLabelFor`, which matches the configured name by substring and answers the `Label` of the table.
+
+The build does not fail when one of these is missed, but a pure test does: `cmd/visum/connector_catalog_test.go` fails, naming the connector and the list, when a connector the registry knows is missing from the table, when a derived list disagrees with its entry, when a hand-written switch above lacks its case, or when a locale key the table names is absent from `locales/en.json` or `locales/fr.json`. Run it in CI (the pull request), and add the missing piece the message names.
 
 ## 7. Tests (offline, in CI)
 
@@ -136,7 +129,7 @@ The suite proves the adapter alone, not that Visum keeps your cursor or gates yo
 1. `connection --settings` stores the synthetic settings; `connection --state` shows valid rights and no secret.
 2. `collect --teams` twice: the second call must start from the cursor of the first (your fake server sees the new offset or date), and the chats and messages are stored once.
 3. `propose` a reply, `proposal decide`, `preflight open`, `preflight confirm`, `send`: the send reaches the fake server exactly once and `message_ref` carries your prefix. Replaying the same `send` is refused.
-4. With direct sending closed (`ENVOI` unset), the send is refused with the sentence of `sendClosedKeys`.
+4. With direct sending closed (`ENVOI` unset), the send is refused with the sentence named by the `SendClosedKey` of the table entry.
 5. With the network cut, every error is clear and shows no secret.
 6. `visum state` reports no write-journal gap.
 

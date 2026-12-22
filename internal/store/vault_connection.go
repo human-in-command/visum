@@ -93,18 +93,22 @@ func validateConnectionURL(res *ConnectionStateResult, checkURL func(string) err
 // checkURL validates REST endpoint URLs when provided.
 func (d *DB) ConnectionState(ctx context.Context, provider, account, defaultCountryCode string,
 	checkURL func(string) error, now time.Time, tr *core.Translator, loc *time.Location) (*ConnectionStateResult, error) {
-	switch provider {
-	case "demo":
+	descriptor, known := core.ConnectorDescriptorOf(provider)
+	if !known {
+		return nil, fmt.Errorf("unsupported connector %q", provider)
+	}
+	switch descriptor.State {
+	case core.StateDemo:
 		return &ConnectionStateResult{Provider: "demo", Kind: "demo", Valid: true, Scopes: []string{}}, nil
-	case "m365":
+	case core.StateM365:
 		return d.m365ConnectionState(ctx, account, now, tr, loc)
-	case "gmail":
+	case core.StateGmail:
 		return d.gmailConnectionState(ctx, account, now, tr, loc)
-	case "imap":
+	case core.StateIMAP:
 		return d.imapConnectionState(ctx, account, tr)
-	case "sms_gateway":
+	case core.StateSMS:
 		return d.smsConnectionState(ctx, account, defaultCountryCode, checkURL, tr)
-	case "whatsapp", "gmessages":
+	case core.StateBridge:
 		return d.bridgeConnectionState(ctx, provider, account, defaultCountryCode, checkURL, tr)
 	default:
 		return nil, fmt.Errorf("unsupported connector %q", provider)

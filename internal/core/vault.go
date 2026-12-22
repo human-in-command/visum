@@ -14,34 +14,15 @@ import (
 	"strings"
 )
 
-// VaultProviders are the connectors whose secrets live in the vault (`coffre.PROVIDERS`).
-var VaultProviders = []string{
-	"m365", "gmail", "imap", "sms_gateway", "whatsapp", "gmessages",
-}
+// VaultProviders are the connectors whose secrets live in the vault (`coffre.PROVIDERS`), derived from the catalog.
+var VaultProviders = connectorNames(func(d ConnectorDescriptor) bool { return d.InVault }, false)
 
 // VaultNatures are the two kinds of secret row (`coffre.NATURES`): "jeton" holds an access token
 // bundle, "app" holds the settings of an old app.env.
 var VaultNatures = []string{"jeton", "app"} //nolint:misspell // stored nature name, shared with Python
 
-// BuiltInConnectors are the shipped connectors sorted alphabetically (`registre.INTEGRES`).
-var BuiltInConnectors = []string{
-	"demo", "gmail", "gmessages", "imap", "m365", "sms_gateway", "whatsapp",
-}
-
-// appKeysByProvider lists the `app` settings accepted by `connection --settings` (`coffre.CLES_APP`).
-var appKeysByProvider = map[string][]string{
-	"m365":  {"TENANT_ID", "CLIENT_ID"},
-	"gmail": {"CLIENT_ID", "CLIENT_SECRET", "ENVOI"},
-	"imap": {
-		"IMAP_HOST", "IMAP_PORT", "IMAP_USER", "IMAP_PASSWORD", "IMAP_SSL",
-		"IMAP_FOLDER", "IMAP_DRAFTS_FOLDER", "IMAP_SENT_FOLDER",
-		"SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "SMTP_SSL",
-		"FROM_EMAIL", "ENVOI",
-	},
-	"sms_gateway": {"SMS_GATEWAY_URL", "SMS_GATEWAY_USER", "SMS_GATEWAY_PASSWORD", "SMS_GATEWAY_PHONE", "ENVOI"},
-	"whatsapp":    {"WHATSAPP_URL", "WHATSAPP_USER", "WHATSAPP_PASSWORD", "WHATSAPP_DEVICE", "WHATSAPP_PHONE", "ENVOI"},
-	"gmessages":   {"GMESSAGES_URL", "GMESSAGES_TOKEN", "GMESSAGES_PHONE", "ENVOI"},
-}
+// BuiltInConnectors are the shipped connectors sorted alphabetically (`registre.INTEGRES`), derived from the catalog.
+var BuiltInConnectors = connectorNames(func(ConnectorDescriptor) bool { return true }, true)
 
 // IsKnownVaultProvider reports whether provider is in VaultProviders.
 func IsKnownVaultProvider(provider string) bool {
@@ -61,11 +42,11 @@ func IsBuiltInConnector(provider string) bool {
 // AllowedAppKeys returns a copy of the `app` setting keys accepted for provider (`coffre.CLES_APP`),
 // or nil when the provider has no storable app settings.
 func AllowedAppKeys(provider string) []string {
-	keys, ok := appKeysByProvider[provider]
-	if !ok {
+	descriptor, ok := ConnectorDescriptorOf(provider)
+	if !ok || !descriptor.InVault {
 		return nil
 	}
-	return slices.Clone(keys)
+	return slices.Clone(descriptor.AppKeys)
 }
 
 // ReadEnvText parses `KEY=VALUE` lines (`#` comments, stripped quotes), upper-casing keys when

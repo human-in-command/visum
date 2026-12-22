@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
-	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -128,5 +127,6 @@ func reactCapabilityFailure(native nativeRead, internal, system string, wantJSON
 // Microsoft 365 today. Every other shipped connector refuses the name check first, as Python's capability does,
 // whether or not Go could open it.
 func reactionNamesSystem(system string) bool {
-	return system == demo.Name || system == m365.Name
+	descriptor, _ := core.ConnectorDescriptorOf(system)
+	return descriptor.ReactionNames
 }

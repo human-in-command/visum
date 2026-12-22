@@ -12,10 +12,6 @@ import (
 	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors/demo"
-	"github.com/human-in-command/visum/internal/connectors/gmessages"
-	"github.com/human-in-command/visum/internal/connectors/imap"
-	"github.com/human-in-command/visum/internal/connectors/smsgateway"
-	"github.com/human-in-command/visum/internal/connectors/whatsapp"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -29,24 +25,11 @@ type chatConnectorMeta struct {
 }
 
 func chatMetaFor(provider string) (chatConnectorMeta, bool) {
-	switch strings.ToLower(strings.TrimSpace(provider)) {
-	case demo.Name:
-		return chatConnectorMeta{chats: true, canCreateGroup: true, label: "demo"}, true
-	case "m365":
-		return chatConnectorMeta{chats: true, canCreateGroup: true, label: "Graph"}, true
-	case "gmail":
-		return chatConnectorMeta{chats: false, label: "Gmail"}, true
-	case imap.Name:
-		return chatConnectorMeta{chats: false, label: "IMAP/SMTP"}, true
-	case gmessages.Name:
-		return chatConnectorMeta{chats: true, prefix: "gm", label: "Google Messages"}, true
-	case smsgateway.Name:
-		return chatConnectorMeta{chats: true, prefix: "sms", label: "SMS gateway"}, true
-	case whatsapp.Name:
-		return chatConnectorMeta{chats: true, prefix: "wa", label: "WhatsApp (GOWA)"}, true
-	default:
+	d, known := core.ChatDescriptorOf(provider)
+	if !known {
 		return chatConnectorMeta{}, false
 	}
+	return chatConnectorMeta{chats: d.Chats, prefix: d.ChatPrefix, canCreateGroup: d.CanCreateGroup, label: d.Label}, true
 }
 
 type chatAccountEntry struct {
