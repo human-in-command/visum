@@ -76,6 +76,9 @@ func (d *DB) IdentityAdd(ctx context.Context, in IdentityAddInput) (IdentityAddR
 			out = IdentityAddResult{ID: mustInt(existing, "id"), PersonID: holder, System: system, Existed: true}
 			return nil
 		}
+		if err := d.requireFreePhoneOnConn(ctx, c, in.Number); err != nil {
+			return err
+		}
 		id, created, err := d.versionOnConn(ctx, c, "identite",
 			[]Field{{Name: "personne_id", Value: in.PersonID}, {Name: "systeme", Value: "visum"},
 				{Name: "type", Value: "telephone"}, {Name: "valeur", Value: in.Number}},
@@ -169,7 +172,8 @@ func (d *DB) IdentityConfirm(ctx context.Context, choices []IdentityChoice, by s
 
 // IdentityUnlink closes the identifiers linked by name alone (`identite_retirer`): each is closed,
 // its closure and its removal are journaled, and the chat member carrying it is detached from its
-// person, so collection attaches it again to its own person.
+// person, so collection attaches it again to its own person. An identifier belongs to the person, not to a space: the
+// members are detached in every conversation, out of a key's reach too.
 func (d *DB) IdentityUnlink(ctx context.Context, choices []IdentityChoice, by, now string) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
 		for _, choice := range choices {
@@ -188,7 +192,8 @@ func (d *DB) IdentityUnlink(ctx context.Context, choices []IdentityChoice, by, n
 				column = "lower(ref_compte)" //nolint:misspell // stored column, shared with Python
 			}
 			if _, err := c.ExecContext(ctx,
-				fmt.Sprintf("UPDATE canal_membre SET personne_id=NULL WHERE personne_id=? AND %s=lower(?)", column),
+				fmt.Sprintf("UPDATE %s SET personne_id=NULL WHERE personne_id=? AND %s=lower(?)",
+					d.writeTarget("canal_membre"), column),
 				choice.PersonID, choice.Value); err != nil {
 				return fmt.Errorf("detach the chat members of identity #%d: %w", choice.ID, err)
 			}

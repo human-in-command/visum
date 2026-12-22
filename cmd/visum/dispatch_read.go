@@ -48,6 +48,7 @@ type optDecl struct {
 type posDecl struct {
 	name     string // internal name, cited by parser errors
 	public   string // name shown by the help, when it is not the internal one
+	property string // MCP property name, when the shown name cannot be one (a list of choices in braces)
 	help     string // locale key of its help text
 	required bool
 	isInt    bool

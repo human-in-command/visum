@@ -42,6 +42,19 @@ func (r *preflightOpenRun) readBoundProposal(ctx context.Context) (int, bool) {
 	return 0, false
 }
 
+// requireUnclaimedTarget refuses a message another caller holds, named by `--message` or by the proposal, before
+// anything is read at the source or written.
+func (r *preflightOpenRun) requireUnclaimedTarget(ctx context.Context) error {
+	var ids []int64
+	if id, ok := r.v.intValue("message"); ok && id != 0 {
+		ids = append(ids, id)
+	}
+	if r.proposalMessageID != nil {
+		ids = append(ids, *r.proposalMessageID)
+	}
+	return requireUnclaimed(ctx, r.native, r.v, ids...)
+}
+
 // proposalElsewhere refuses a `--message` or `--channel` that is not the one of the proposal.
 func (r *preflightOpenRun) proposalElsewhere() int {
 	return r.fail(core.NewRefusals(core.Refusal{Code: core.CodeProposalForOtherMessage,

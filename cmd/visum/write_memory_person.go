@@ -227,13 +227,17 @@ func personTrustDecl() commandDecl {
 	}
 }
 
+// trustNeedsApproval says a trust level needs the owner's approval: always from a key with a reach (#799), since the
+// level it sets on a person is read from every space.
+func trustNeedsApproval(reach *core.Reach) bool { return reach != nil }
+
 // personTrustVerb answers `person trust` (`personne_confiance`).
 func personTrustVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	person, code, ok := resolveWritePerson(native, v.pos(0), internal, wantJSON, stdout, stderr)
 	if !ok {
 		return code
 	}
-	paroleID, code, ok := memoryApproval(native, v, internal, false, wantJSON, stdout, stderr) //nolint:misspell // internal dest name
+	paroleID, code, ok := memoryApproval(native, v, internal, trustNeedsApproval(native.db.Reach()), wantJSON, stdout, stderr) //nolint:misspell // internal dest name
 	if !ok {
 		return code
 	}

@@ -309,14 +309,19 @@ var reachConversationLinks = []reachLink{{"canal_id", "canal", false}, {"message
 // reachInsertParents are the shadowed tables a key with a reach may add rows to (#721, #794), each with the parents
 // the new row hangs from: an attachment listed or moved at the source hangs from its message, a written copy from
 // its attachment, a send, a pre-flight and a proposal from their conversation, the conversation of a new mail or of
-// an agenda from its account. An insert into any other shadowed table under a reach meets the view and fails.
+// an agenda from its account. The writes over the owner's memory (#799) add an alias or an identity to its person; a new
+// case hangs from no row, its message being checked by requireCaseSource and CaseOpen. An insert into any other shadowed
+// table under a reach meets the view and fails.
 var reachInsertParents = map[string][]reachLink{
-	"piece":         {{"message_id", "message", false}},
-	"piece_fichier": {{"piece_id", "piece", false}},
-	"envoi":         reachConversationLinks,
-	"preflight":     reachConversationLinks,
-	"proposition":   reachConversationLinks[:2],
-	"canal":         {{"compte_id", "compte", false}},
+	"piece":          {{"message_id", "message", false}},
+	"piece_fichier":  {{"piece_id", "piece", false}},
+	"envoi":          reachConversationLinks,
+	"preflight":      reachConversationLinks,
+	"proposition":    reachConversationLinks[:2],
+	"canal":          {{"compte_id", "compte", false}},
+	"personne_alias": {{"personne_id", "personne", false}},
+	"identite":       {{"personne_id", "personne", false}},
+	"dossier":        {},
 }
 
 // reachParent is one row a new row hangs from.

@@ -54,6 +54,9 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `agenda_pas_un_bloc` | The event is neither organized by the owner nor a focus block. | — |
 | `agenda_titulaire_organisateur` | The owner organizes this event: answering it makes no sense. | — |
 | `agenda_uncertain` | A previous calendar write is uncertain. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
+| `admin_key_reach` | An admin client key takes no reach: it could give another key more than it reads itself. | give the key another role, or remove its reach: `visum client-key scope ID --clear` |
+| `role_refused` | The role of the client key does not reach this command. | call with a key of the role named in `fix`, or have an `admin` key or the owner's console change the role: `visum client-key role ID ROLE` |
+| `last_admin_key` | The last active admin key is neither demoted nor revoked through the Visum socket. | make another key `admin` first, or ask the owner to do it on their console |
 | `already_merged` | The person was already merged. | — |
 | `approval_already_used` | This approval was already used for another decision or write. | ask the owner for an approval, then pass `--approval "notes <id>"` |
 | `approval_missing` | This action needs the owner's approval. | ask the owner, then pass `--approval "<where and when they agreed>"`; with `[approval] verify`, a reference Visum can verify (`notes <id>`) |

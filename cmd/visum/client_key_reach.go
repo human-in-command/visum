@@ -1,7 +1,7 @@
 // The reach of a client key on the command line (#721): `client-key create --space S --account A` and
 // `client-key scope ID` name the spaces and accounts a key may read, `client-key list` shows them. A key with no
-// space and no account stays unrestricted. Like the rest of `client-key`, these run on the owner's terminal only:
-// through the Visum socket the whole group is refused.
+// space and no account stays unrestricted. Like the rest of `client-key`, these run on the owner's terminal, or
+// through the Visum socket with an `admin` key (#795).
 
 package main
 
@@ -108,7 +108,7 @@ func clientKeyScopeVerb(native nativeRead, v *leafValues, internal string, wantJ
 		return failCode(native, internal, "etat_conflit", //nolint:misspell // internal error code, translated at the boundary
 			tr.T("msg.client_key.revoked", core.IntParam("id", id)), wantJSON, stdout, stderr)
 	case err != nil:
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		return clientKeyRuleFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	reaches, err := native.db.ClientKeyReaches(context.Background())
 	if err != nil {

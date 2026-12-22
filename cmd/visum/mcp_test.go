@@ -24,7 +24,7 @@ func testCompileMCPTools(t *testing.T) map[string]mcpCompiledTool {
 	if err != nil {
 		t.Fatalf("translator: %v", err)
 	}
-	compiled, err := compileMCPTools(cat, tr)
+	compiled, err := compileMCPTools(cat, tr, mcpListing{console: true, all: true})
 	if err != nil {
 		t.Fatalf("compileMCPTools: %v", err)
 	}
@@ -82,6 +82,7 @@ func TestParseMCPArgs(t *testing.T) {
 	}{
 		{"empty", nil, mcpArgs{}},
 		{"db and as", []string{"--db", "/x.db", "--as=owner", "--json"}, mcpArgs{db: "/x.db", actor: "owner"}},
+		{"all tools", []string{"--all-tools"}, mcpArgs{allTools: true}},
 		{"help", []string{"-h"}, mcpArgs{help: true}},
 		{"socket option", []string{"--socket", "/s"}, mcpArgs{socketSet: true}},
 		{"socket inline", []string{"--socket=/s"}, mcpArgs{socketSet: true}},
@@ -92,7 +93,7 @@ func TestParseMCPArgs(t *testing.T) {
 	for _, c := range cases {
 		got := parseMCPArgs(c.tokens)
 		if got.db != c.want.db || got.actor != c.want.actor || got.invalidAs != c.want.invalidAs ||
-			got.socketSet != c.want.socketSet || got.help != c.want.help || got.missingOpt != c.want.missingOpt ||
+			got.socketSet != c.want.socketSet || got.allTools != c.want.allTools || got.help != c.want.help || got.missingOpt != c.want.missingOpt ||
 			!slices.Equal(got.unknown, c.want.unknown) {
 			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
 		}
@@ -101,8 +102,8 @@ func TestParseMCPArgs(t *testing.T) {
 
 func TestMCPToolSchemaGenerationFromCatalogue(t *testing.T) {
 	tools := testCompileMCPTools(t)
-	if len(tools) != 28 {
-		t.Fatalf("expected 28 tools (11 read + 9 write + 6 agenda write + 2 follow write), got %d", len(tools))
+	if want := len(mcpToolSpecs(mcpListing{console: true, all: true})); len(tools) != want {
+		t.Fatalf("expected %d tools, got %d", want, len(tools))
 	}
 
 	// Every tool has English description, additionalProperties=false, and never exposes --db or --socket.
@@ -175,7 +176,7 @@ func TestMCPToolCatalogueParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, spec := range mcpToolSpecs() {
+	for _, spec := range mcpToolSpecs(mcpListing{console: true, all: true}) {
 		entry, ok := cat.Commands[spec.catalogueKey]
 		if !ok {
 			t.Fatalf("%s: missing catalogue entry %q", spec.name, spec.catalogueKey)
@@ -376,14 +377,14 @@ func TestMCPUnsealedSendNegativeCaseAndNoAlternateWritePath(t *testing.T) {
 		t.Fatalf("serverInfo: %v", serverInfo)
 	}
 
-	// 2. tools/list has all 28 tools
+	// 2. tools/list has every tool of the default listing
 	var listResp map[string]any
 	if err := json.Unmarshal([]byte(lines[1]), &listResp); err != nil {
 		t.Fatal(err)
 	}
 	listed := listResp["result"].(map[string]any)["tools"].([]any)
-	if len(listed) != 28 {
-		t.Fatalf("tools/list count: got %d, want 28", len(listed))
+	if want := len(mcpToolSpecs(mcpListing{})); len(listed) != want {
+		t.Fatalf("tools/list count: got %d, want %d", len(listed), want)
 	}
 
 	// 3. Unsealed send ran plain CLI `send` through the child runner and surfaced exit 3 / preflight_missing

@@ -1,7 +1,6 @@
-// Catalogue-driven MCP tool schema generation for `visum mcp` (#677): maps the 25 exposed Visum CLI
-// commands (10 read, 9 non-agenda write, 6 guarded external agenda write verbs) to their `help_texts.json`
-// entries and Go `commandDecl` argument declarations, producing deterministic JSON Schemas with English help
-// descriptions and `additionalProperties: false`.
+// Catalogue-driven MCP tool schema generation for `visum mcp` (#677, #837): every leaf of the command table that is a
+// tool gets one, from its `help_texts.json` entry and its `commandDecl` argument declaration, as a deterministic JSON
+// Schema with English help descriptions and `additionalProperties: false`.
 
 package main
 
@@ -21,29 +20,19 @@ type mcpToolSpec struct {
 	catalogueKey string
 }
 
-// mcpToolOrder is the order `visum mcp` lists its tools in: the reads, then the guarded writes. Which leaf each
-// name stands for is in the command table.
-func mcpToolOrder() []string {
-	return []string{
-		"welcome", "state", "to_handle", "brief", "wakeup_show", "message_show", "search", "mail_search",
-		"agenda_list", "space_list", "follow_list",
-		"propose", "preflight_open", "preflight_confirm", "send", "mail_reply", "mail_create", "mail_forward", "react",
-		"agenda_reply", "agenda_create", "agenda_meeting", "agenda_modify", "agenda_delete", "agenda_block_remove",
-		"auto_suspend", "follow_set", "follow_priority",
-	}
+// mcpToolSpecs is the tools of one listing, in the order of the command table. No client key has a role yet (#800),
+// so `visum mcp` never asks as the console.
+func mcpToolSpecs(listing mcpListing) []mcpToolSpec {
+	return mcpToolsFrom(commandTable(), listing)
 }
 
-// mcpToolSpecs is the tools exposed over MCP, in order.
-func mcpToolSpecs() []mcpToolSpec {
-	paths := map[string]string{}
-	for _, leaf := range commandTable() {
-		if leaf.mcp != "" {
-			paths[leaf.mcp] = leaf.path
+// mcpToolsFrom is the tools of one command table.
+func mcpToolsFrom(table []commandDescriptor, listing mcpListing) []mcpToolSpec {
+	specs := []mcpToolSpec{}
+	for _, leaf := range table {
+		if leaf.listedAsTool(listing) {
+			specs = append(specs, mcpToolSpec{name: leaf.toolName(), command: strings.Fields(leaf.path), catalogueKey: leaf.path})
 		}
-	}
-	specs := make([]mcpToolSpec, 0, len(paths))
-	for _, name := range mcpToolOrder() {
-		specs = append(specs, mcpToolSpec{name: name, command: strings.Fields(paths[name]), catalogueKey: paths[name]})
 	}
 	return specs
 }
@@ -104,7 +93,7 @@ type jsonSchemaObject struct {
 // leafCommandDecl returns the argument declaration of one leaf exposed over MCP.
 func leafCommandDecl(catalogueKey string) (commandDecl, bool) {
 	leaf, known := commandOf(catalogueKey)
-	if !known || leaf.mcp == "" {
+	if !known || leaf.mcp == mcpNever {
 		return commandDecl{}, false
 	}
 	return leaf.declaration(), true
@@ -112,8 +101,8 @@ func leafCommandDecl(catalogueKey string) (commandDecl, bool) {
 
 // compileMCPTools builds schemas and parameter tables for all exposed MCP tools from the embedded
 // catalogue and English help texts.
-func compileMCPTools(cat *catalogue, tr *core.Translator) ([]mcpCompiledTool, error) {
-	specs := mcpToolSpecs()
+func compileMCPTools(cat *catalogue, tr *core.Translator, listing mcpListing) ([]mcpCompiledTool, error) {
+	specs := mcpToolSpecs(listing)
 	compiled := make([]mcpCompiledTool, 0, len(specs))
 	for _, spec := range specs {
 		tool, err := compileMCPTool(spec, cat, tr)
@@ -289,8 +278,12 @@ func buildPositionalProp(catPos cataloguePositional, idx int, decls []posDecl, t
 	if found && len(declPos.choices) > 0 {
 		choices = englishChoiceList(declPos.choices)
 	}
+	name := catPos.Name
+	if declPos.property != "" {
+		name = declPos.property
+	}
 	return mcpCompiledProp{
-		name:         catPos.Name,
+		name:         name,
 		kind:         kind,
 		choices:      choices,
 		required:     catPos.Required || (found && declPos.required),

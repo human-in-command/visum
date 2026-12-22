@@ -46,20 +46,22 @@ func AccessModeChangeRequiresApproval(oldEffective, newEffective string) bool {
 }
 
 // ClientKeyGateRequired reports whether a call must present a client key (#673): only `protected`
-// mode gates anything, so `open` (the default) changes nothing. In `protected` mode the calls that
-// never reach the owner's data stay free (no command, `demo` on its own trial database, and `serve`,
-// which reads no user data before answering), and `client-key` stays free on the owner's own
-// terminal — the local recovery path — but never through the agent socket, where it would let a
-// client manage the very keys that gate it. Every other command, reads included, is gated.
-func ClientKeyGateRequired(accessMode, command string, servedBySocket bool) bool {
+// mode gates anything, so `open` (the default) changes nothing but the management of the keys. In
+// `protected` mode the calls that never reach the owner's data stay free (no command, `demo` on its
+// own trial database, and `serve`, which reads no user data before answering). `client-key` through
+// the agent socket asks for a key in both modes (#795): only an `admin` key manages the keys there. On
+// the owner's terminal it is free without a key — the local recovery path —, and in `protected` mode a
+// key presented there is checked like anywhere else. Every other command, reads included, is gated.
+func ClientKeyGateRequired(accessMode, command string, servedBySocket, keyPresented bool) bool {
+	if command == "client-key" {
+		return servedBySocket || (accessMode == AccessModeProtected && keyPresented)
+	}
 	if accessMode != AccessModeProtected {
 		return false
 	}
 	switch command {
 	case "", "demo", "serve":
 		return false
-	case "client-key":
-		return servedBySocket
 	default:
 		return true
 	}

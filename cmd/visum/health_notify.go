@@ -45,9 +45,9 @@ type healthCheck struct {
 	unreadable     string
 	markPath       string // the file of the unreadable database's mark, "" when there is no database file
 	unreadableMark string // the instant of its last alert, "" when none
-	// refused is set when the client key of the call has a reach (#721): the database is fine, the caller may not run
-	// the check, and nobody is alerted.
-	refused *core.AppError
+	// refused is set when the client key of the call has a reach (#721) or a role too low (#795): the database is fine,
+	// the caller may not run the check, and nobody is alerted.
+	refused core.Failure
 	// keyless is set when the client-key gate refused the call for its key: its configuration warnings stay unsaid.
 	keyless bool
 }
@@ -64,6 +64,9 @@ func readHealthForAlert(ctx context.Context, rt runtimeConfig, argv []string, gl
 	var refused *core.AppError
 	if errors.As(err, &refused) && refused.Code == core.CodeOutsideReach {
 		return healthCheck{refused: refused}
+	}
+	if isRoleRefusal(err) {
+		return healthCheck{refused: nativeFailure(err), keyless: true}
 	}
 	if err != nil {
 		return healthCheck{unreadable: err.Error(), markPath: markPath, unreadableMark: readUnreadableMark(markPath),

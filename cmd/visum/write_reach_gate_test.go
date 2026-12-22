@@ -6,8 +6,11 @@ package main
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/human-in-command/visum/internal/core"
 )
 
 func TestEveryOpenedWriteIsACatalogueLeaf(t *testing.T) {
@@ -34,11 +37,20 @@ func TestScopedKeyRunsOnlyTheOpenedWrites(t *testing.T) {
 		"agenda modify", "agenda reply", "mail create", "mail forward", "mail reply", "preflight cancel",
 		"preflight confirm", "preflight open", "proposal drop", "propose", "react", "send",
 	}
-	if got := reachWriteLeaves(); !reflect.DeepEqual(got, want) {
+	if got := slices.DeleteFunc(reachWriteLeaves(), reachCutsMemory); !reflect.DeepEqual(got, want) {
 		t.Errorf("opened writes:\n got %q\nwant %q", got, want)
 	}
+	memory := []string{ // the writes over the owner's memory (#799)
+		"case link", "case open", "case state", "case unlink", "note add", "note remove", "person alias", "person fact",
+		"person identity-add", "person identity-confirm", "person identity-unlink", "person nature", "person topic",
+		"person trust", "register note",
+	}
+	if got := slices.DeleteFunc(reachWriteLeaves(), func(leaf string) bool { return !reachCutsMemory(leaf) }); !reflect.DeepEqual(got, memory) {
+		t.Errorf("opened writes over the memory:\n got %q\nwant %q", got, memory)
+	}
 	for _, leaf := range []string{"proposal decide", "delivery resolve", "setting set", "mandate set", "approval verify",
-		"agenda decision", "agenda block link", "agenda block propose-removal", "client-key create"} {
+		"agenda decision", "agenda block link", "agenda block propose-removal", "client-key create", "person merge",
+		"person seal", "rule add", "style validate", "checkpoint close"} {
 		if reachWriteLeaf(leaf) || reachAwareLeaf(leaf) {
 			t.Errorf("%s must stay refused", leaf)
 		}
@@ -89,9 +101,15 @@ func TestWriteTargetsAreReadFromTheCommandLine(t *testing.T) {
 		}
 		covered[catalogueLeafOf(c.verb.internal)] = true
 	}
-	for _, leaf := range reachWriteLeaves() {
+	for _, leaf := range slices.DeleteFunc(reachWriteLeaves(), reachCutsMemory) { // the memory verbs find their own target
 		if !covered[leaf] {
 			t.Errorf("the gate of %q has no case here", leaf)
 		}
+	}
+}
+
+func TestTrustNeedsAnApprovalFromAKeyWithAReachOnly(t *testing.T) {
+	if trustNeedsApproval(nil) || !trustNeedsApproval(&core.Reach{}) {
+		t.Error("a trust level needs the owner's approval from a key with a reach, and only from one")
 	}
 }

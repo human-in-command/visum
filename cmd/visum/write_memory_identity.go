@@ -52,7 +52,7 @@ func identityAddVerb(native nativeRead, v *leafValues, internal string, wantJSON
 				core.StringParam("numero", number), core.StringParam("nom", other), core.IntParam("id", taken.PersonID))
 			return failCode(native, internal, "deja_existant", reason, wantJSON, stdout, stderr) //nolint:misspell // internal error code
 		}
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	data := objectOf(
 		fld("id", core.IntValue(result.ID)),

@@ -13,7 +13,8 @@ var (
 	claimAgentA  = ClaimCaller{KeyID: 1}
 	claimAgentB  = ClaimCaller{KeyID: 2}
 	claimConsole = ClaimCaller{Console: true}
-	claimKeyless = ClaimCaller{} // no key, through the socket: not the owner's console
+	claimAdmin   = ClaimCaller{KeyID: 3, Admin: true} // an `admin` key (#795)
+	claimKeyless = ClaimCaller{}                      // no key, through the socket: not the owner's console
 )
 
 func heldByA(minutes int) *MessageClaim {
@@ -87,6 +88,16 @@ func TestConsoleReleasesAnyClaim(t *testing.T) {
 	}
 }
 
+func TestAnAdminKeyReleasesAnyClaim(t *testing.T) {
+	if got := ReleaseMessageClaim(heldByA(10), claimAdmin, claimNow); got != ClaimReleased {
+		t.Errorf("admin: %v", got)
+	}
+	// releasing is all it gains: a take still conflicts
+	if _, outcome := TakeMessageClaim(heldByA(10), claimAdmin, claimNow, 30); outcome != ClaimHeld {
+		t.Errorf("admin take: %v", outcome)
+	}
+}
+
 func TestExpiredAndRevokedClaimsBlockNobody(t *testing.T) {
 	revoked := heldByA(10)
 	revoked.Revoked = true
@@ -104,5 +115,43 @@ func TestExpiredAndRevokedClaimsBlockNobody(t *testing.T) {
 	}
 	if (*MessageClaim)(nil).Active(claimNow) {
 		t.Error("no claim is not active")
+	}
+}
+
+// What a write on a claimed message meets (preflight open and confirm, propose).
+func TestBlockingClaimIsAnothersActiveOne(t *testing.T) {
+	held := ClaimOn{MessageID: 7, Claim: *heldByA(10)}
+	for name, caller := range map[string]ClaimCaller{"other key": claimAgentB, "console": claimConsole, "keyless": claimKeyless} {
+		got, blocked := BlockingClaim([]ClaimOn{held}, caller, claimNow)
+		if !blocked || got != held {
+			t.Errorf("%s: %v %+v", name, blocked, got)
+		}
+	}
+	if _, blocked := BlockingClaim([]ClaimOn{held}, claimAgentA, claimNow); blocked {
+		t.Error("the holder is not blocked by its own claim")
+	}
+}
+
+func TestNoClaimExpiredOrRevokedBlocksNothing(t *testing.T) {
+	revoked := *heldByA(10)
+	revoked.Revoked = true
+	for name, claims := range map[string][]ClaimOn{
+		"none":    nil,
+		"expired": {{MessageID: 7, Claim: *heldByA(0)}},
+		"revoked": {{MessageID: 7, Claim: revoked}},
+	} {
+		if _, blocked := BlockingClaim(claims, claimAgentB, claimNow); blocked {
+			t.Errorf("%s: blocked", name)
+		}
+	}
+}
+
+// A reply that closes several messages is blocked by a claim of another on any of them.
+func TestBlockingClaimLooksAtEveryMessage(t *testing.T) {
+	mine := ClaimOn{MessageID: 7, Claim: MessageClaim{KeyID: 2, ExpiresAt: claimNow.Add(time.Minute)}}
+	theirs := ClaimOn{MessageID: 8, Claim: *heldByA(10)}
+	got, blocked := BlockingClaim([]ClaimOn{mine, theirs}, claimAgentB, claimNow)
+	if !blocked || got.MessageID != 8 {
+		t.Errorf("%v %+v", blocked, got)
 	}
 }

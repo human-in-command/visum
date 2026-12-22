@@ -127,7 +127,7 @@ func caseOpenVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 			code, reason := messageNotFoundRefusal(native, fromID)
 			return failCode(native, internal, code, reason, wantJSON, stdout, stderr)
 		}
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	fields := []core.Field{
 		fld("id", core.IntValue(result.ID)),
@@ -179,7 +179,7 @@ func caseStateVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 		CaseID: id, State: state, Reason: textOptPtr(v, "raison"), Deadline: deadline, //nolint:misspell // internal dest names
 		DryRun: dryRun, ParoleID: paroleID, By: v.globals.actor, Now: nowISO(native)})
 	if err != nil {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	fields := []core.Field{
 		fld("id", core.IntValue(result.ID)),

@@ -15,10 +15,11 @@ const (
 	ClaimMaxMinutes     = 240
 )
 
-// ClaimCaller is who takes or releases: the client key that authenticated the call (0 without one), and whether the
-// call is the owner's console (no key, not through the agent socket).
+// ClaimCaller is who takes or releases: the client key that authenticated the call (0 without one), whether that key
+// is an `admin` one (#795), and whether the call is the owner's console (no key, not through the agent socket).
 type ClaimCaller struct {
 	KeyID   int64
+	Admin   bool
 	Console bool
 }
 
@@ -52,7 +53,7 @@ type ReleaseOutcome int
 const (
 	ClaimReleased         ReleaseOutcome = iota
 	ClaimNothingToRelease                // no claim holds the message
-	ClaimReleaseRefused                  // another caller holds it, and this one is not the console
+	ClaimReleaseRefused                  // another caller holds it, and this one is neither the console nor an admin
 )
 
 // ClaimMinutes is the length of a take: the default when none is asked, false outside 1..ClaimMaxMinutes.
@@ -80,14 +81,32 @@ func TakeMessageClaim(current *MessageClaim, by ClaimCaller, now time.Time, minu
 	return next, ClaimExtended
 }
 
-// ReleaseMessageClaim says what a release does: a caller releases its own claim, the console releases any.
+// ReleaseMessageClaim says what a release does: a caller releases its own claim, the console and an `admin` key
+// release any.
 func ReleaseMessageClaim(current *MessageClaim, by ClaimCaller, now time.Time) ReleaseOutcome {
 	switch {
 	case !current.Active(now):
 		return ClaimNothingToRelease
-	case by.Console || current.KeyID == by.KeyID:
+	case by.Console || by.Admin || current.KeyID == by.KeyID:
 		return ClaimReleased
 	default:
 		return ClaimReleaseRefused
 	}
+}
+
+// ClaimOn is the claim standing on one message.
+type ClaimOn struct {
+	MessageID int64
+	Claim     MessageClaim
+}
+
+// BlockingClaim is the first claim another caller holds among those on the messages a write answers, if any. The
+// console is another caller like any: it releases the claim first.
+func BlockingClaim(claims []ClaimOn, by ClaimCaller, now time.Time) (ClaimOn, bool) {
+	for _, on := range claims {
+		if on.Claim.Active(now) && on.Claim.KeyID != by.KeyID {
+			return on, true
+		}
+	}
+	return ClaimOn{}, false
 }

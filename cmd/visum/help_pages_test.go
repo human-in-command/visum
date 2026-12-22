@@ -185,7 +185,7 @@ func TestMCPHelpIsTheServedCatalogue(t *testing.T) {
 	}
 	tr.Prog = "visum"
 	page := renderMCPHelp(tr)
-	for _, spec := range mcpToolSpecs() {
+	for _, spec := range mcpToolSpecs(mcpListing{}) {
 		if !strings.Contains(page, spec.name) || !strings.Contains(page, "visum "+strings.Join(spec.command, " ")) {
 			t.Errorf("the page misses the tool %s", spec.name)
 		}

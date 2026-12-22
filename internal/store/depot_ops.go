@@ -257,7 +257,7 @@ func (d *DB) closeCurrentVersionOnConn(ctx context.Context, c *sql.Conn, table s
 	if current == nil {
 		return nil, nil
 	}
-	if _, err := c.ExecContext(ctx, fmt.Sprintf("UPDATE %s SET valide_au=? WHERE id=?", table),
+	if _, err := c.ExecContext(ctx, fmt.Sprintf("UPDATE %s SET valide_au=? WHERE id=?", d.writeTarget(table)),
 		at, current["id"]); err != nil {
 		return nil, fmt.Errorf("close the current %s version: %w", table, err)
 	}
@@ -283,9 +283,13 @@ func (d *DB) insertVersionOnConn(ctx context.Context, c *sql.Conn, table string,
 			return 0, false, err
 		}
 	}
+	target, err := d.reachInsertTargetOnConn(ctx, c, table, key)
+	if err != nil {
+		return 0, false, err
+	}
 	var id int64
 	if _, err := c.ExecContext(ctx, fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)",
-		table, strings.Join(names, ","), placeHolders(len(names))), insertArgs...); err != nil {
+		target, strings.Join(names, ","), placeHolders(len(names))), insertArgs...); err != nil {
 		return 0, false, fmt.Errorf("insert the new %s version: %w", table, err)
 	}
 	if err := c.QueryRowContext(ctx, "SELECT last_insert_rowid()").Scan(&id); err != nil {
@@ -352,8 +356,11 @@ func (d *DB) CloseVersionOnConn(ctx context.Context, c *sql.Conn, table string, 
 	if at == "" {
 		at = d.nowISO()
 	}
+	if err := d.requireInReachOnConn(ctx, c, table, lineID); err != nil {
+		return err
+	}
 	if _, err := c.ExecContext(ctx,
-		fmt.Sprintf("UPDATE %s SET valide_au=? WHERE id=? AND valide_au IS NULL", table),
+		fmt.Sprintf("UPDATE %s SET valide_au=? WHERE id=? AND valide_au IS NULL", d.writeTarget(table)),
 		at, lineID); err != nil {
 		return fmt.Errorf("close the %s version #%d: %w", table, lineID, err)
 	}

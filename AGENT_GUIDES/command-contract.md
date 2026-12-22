@@ -31,9 +31,10 @@ Translated user docs live under `docs/fr/`. `README.md` and `docs/fr/README.fr.m
 - `path`: the public words (`proposal decide`).
 - `verb`: a `func() verbDecl` beside the handler, with the internal name, options, positionals and the handler run over an open database. A leaf that reads its own command line gives `run`, `name` and `args` instead.
 - `effect`: the strongest thing the leaf can do (`effectRead`, `effectLocal`, `effectExternal`, `effectGovernance`).
-- `mcp`: the tool name when the leaf is exposed over MCP; also add it to `mcpToolOrder`.
+- `mcp`: leave it out: every leaf is a tool of `visum mcp --all-tools`, named after its path, a governance leaf being listed to the console role only (`listedAsTool`, the one place of those rules). `mcpShort` also puts it in the default list, kept short: a decision, pinned by its names in a test. `mcpNever` keeps out a leaf that cannot be a tool; a positional shown as `{a,b}` gives `property`, its MCP name.
 - `reach`: set only when every read of the leaf is cut to a client key's reach and every write stays inside it (deny by default).
-- `role`: unused until client-key roles exist.
+- `class`: what a client key needs to call the leaf (`core.CommandClass`: read, draft, send, governance, key administration, console), the worst of what its options can do. A leaf without one fails the tests and is refused to every key.
+- `forms`: the sub-commands and options that need a higher class than the leaf; the handler checks each with `requireFormRole` before acting.
 
 The top-level command words, each group's verbs, the MCP tool specs and the reach gate derive from the table. `cmd/visum/help_texts.json` is generated: never edit it by hand. Regenerate it with `VISUM_UPDATE_HELP=1 go test ./cmd/visum -run HelpTextsAreTheRender`; a test fails when the committed file differs from the render. The golden files of `cmd/visum/testdata/` pin every help page (`VISUM_UPDATE_GOLDEN=1 go test ./cmd/visum -run Golden` records an intended change).
 

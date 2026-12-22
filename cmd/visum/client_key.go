@@ -1,5 +1,5 @@
-// The native `visum client-key create|list|revoke|scope` command (#672, reach #721): the owner issues, lists and
-// revokes the client keys an agent presents when `access_mode` is `protected`. Creation shows the
+// The native `visum client-key create|list|revoke|role|scope` command (#672, reach #721, roles #795): the owner, or an
+// `admin` key, issues, lists and revokes the client keys an agent presents when `access_mode` is `protected`. Creation shows the
 // plain key once, in its answer and nowhere else — never on stderr, never in the journal; listing
 // and revocation expose the id, label, prefix and instants only, never the key nor its hash.
 
@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"errors"
 	"io"
+	"os"
 	"time"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -24,12 +25,13 @@ func clientKeyListLeaf() verbDecl {
 	}
 }
 
-// clientKeyCreateDecl is the native `client-key create --label NAME [--space S]… [--account A]…`.
+// clientKeyCreateDecl is the native `client-key create --label NAME --role ROLE [--space S]… [--account A]…`.
 func clientKeyCreateDecl() verbDecl {
 	return verbDecl{
 		internal: "cle-client creer", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: append([]optDecl{
 			{flag: "--label", dest: "libelle", kind: optText, required: true, help: "arg.libelle"}, //nolint:misspell // internal dest name
+			{flag: "--role", dest: "role", kind: optChoice, choices: core.ClientRoles, required: true, help: "arg.cle-client.role"},
 		}, clientKeyReachOptions()...)},
 		native: clientKeyCreateVerb,
 	}
@@ -48,12 +50,16 @@ func clientKeyCreateVerb(native nativeRead, v *leafValues, internal string, want
 	if done {
 		return code
 	}
+	role := v.choice("role")
+	if err := core.CheckRoleReach(role, len(spaces)+len(accounts) > 0); err != nil {
+		return clientKeyRuleFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
 	plain, prefix, hash, err := core.GenerateClientKey()
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
 	rec, err := native.db.CreateClientKeyWithReach(context.Background(), label, hash, prefix,
-		v.globals.actor, nowISO(native), spaces, accounts)
+		role, v.globals.actor, nowISO(native), spaces, accounts)
 	if errors.Is(err, store.ErrClientKeyDuplicateLabel) {
 		return failCode(native, internal, "deja_existant", //nolint:misspell // internal error code, translated at the boundary
 			tr.T("msg.client_key.duplicate_label", core.StringParam("libelle", label)), //nolint:misspell // locale parameter name
@@ -96,7 +102,8 @@ func clientKeyRevokeDecl() verbDecl {
 // clientKeyRevokeVerb answers `client-key revoke`: closing a key twice keeps the first instant.
 func clientKeyRevokeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
-	rec, changed, err := native.db.RevokeClientKey(context.Background(), v.posInt(0),
+	served, _ := servedIdentity(os.Getenv)
+	rec, changed, err := native.db.RevokeClientKey(context.Background(), v.posInt(0), served,
 		v.globals.actor, nowISO(native))
 	if errors.Is(err, sql.ErrNoRows) {
 		return failCode(native, internal, "introuvable", //nolint:misspell // internal error code, translated at the boundary
@@ -104,10 +111,64 @@ func clientKeyRevokeVerb(native nativeRead, v *leafValues, internal string, want
 			wantJSON, stdout, stderr)
 	}
 	if err != nil {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		return clientKeyRuleFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	return succeed(native, internal, clientKeyRevokeData(rec, changed, native.rt.loc),
 		nil, wantJSON, stdout, stderr)
+}
+
+// clientKeyRoleDecl is the native `client-key role <id> <role>` (#795).
+func clientKeyRoleDecl() verbDecl {
+	return verbDecl{
+		internal: "cle-client role", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{positionals: []posDecl{
+			{name: "id", required: true, isInt: true, help: "arg.id-cle-client"},
+			{name: "role", required: true, choices: core.ClientRoles, help: "arg.cle-client.role"},
+		}},
+		native: clientKeyRoleVerb,
+	}
+}
+
+// clientKeyRoleVerb answers `client-key role`: the role of one active key changed, journaled with the caller.
+func clientKeyRoleVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
+	stdout, stderr io.Writer) int {
+	tr := native.rt.tr
+	id := v.posInt(0)
+	served, _ := servedIdentity(os.Getenv)
+	rec, changed, err := native.db.SetClientKeyRole(context.Background(), id, v.pos(1), served, v.globals.actor)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return failCode(native, internal, "introuvable", //nolint:misspell // internal error code, translated at the boundary
+			tr.T("msg.client_key.not_found", core.IntParam("id", id)), wantJSON, stdout, stderr)
+	case errors.Is(err, store.ErrClientKeyRevoked):
+		return failCode(native, internal, "etat_conflit", //nolint:misspell // internal error code, translated at the boundary
+			tr.T("msg.client_key.revoked", core.IntParam("id", id)), wantJSON, stdout, stderr)
+	case err != nil:
+		return clientKeyRuleFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	return succeed(native, internal, objectOf(
+		fld("id", core.IntValue(rec.ID)),
+		fld("label", core.StringValue(rec.Label)),
+		fld("prefix", core.StringValue(rec.Prefix)),
+		fld("role", core.StringValue(rec.Role)),
+		fld("changed", core.BoolValue(changed)),
+	), nil, wantJSON, stdout, stderr)
+}
+
+// clientKeyRuleFailure writes the refusal of an `admin` rule (#795), or the usage failure of any other error.
+func clientKeyRuleFailure(native nativeRead, internal string, err error, wantJSON bool,
+	stdout, stderr io.Writer) int {
+	var code, key string
+	switch {
+	case errors.Is(err, core.ErrAdminKeyReach):
+		code, key = core.CodeAdminReach, "msg.client_key.admin_reach"
+	case errors.Is(err, core.ErrLastAdminKey):
+		code, key = core.CodeLastAdminKey, "msg.client_key.last_admin"
+	default:
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	return writeFailure(internal, core.NewRefusals(core.Refusal{Code: code, Reason: native.rt.tr.T(key)}),
+		native.now, native.rt.loc, native.rt.tr, wantJSON, stdout, stderr)
 }
 
 // clientKeyLabelReason is the refusal sentence of a label the validation refuses.
@@ -123,6 +184,7 @@ func clientKeyCreateData(rec store.ClientKeyRecord, plain string, reach []store.
 		fld("id", core.IntValue(rec.ID)),
 		fld("label", core.StringValue(rec.Label)),
 		fld("prefix", core.StringValue(rec.Prefix)),
+		fld("role", core.StringValue(rec.Role)),
 		fld("key", core.StringValue(plain)),
 		fld("created_at", localTextValue(&rec.CreatedAt, loc)),
 		fld("reach", clientKeyReachValue(reach)),
@@ -139,6 +201,7 @@ func clientKeyListData(keys []store.ClientKeyRecord, reaches map[int64][]store.C
 			fld("id", core.IntValue(rec.ID)),
 			fld("label", core.StringValue(rec.Label)),
 			fld("prefix", core.StringValue(rec.Prefix)),
+			fld("role", core.StringValue(rec.Role)),
 			fld("created_at", localTextValue(&rec.CreatedAt, loc)),
 			fld("revoked_at", localTextValue(rec.RevokedAt, loc)),
 			fld("active", core.BoolValue(rec.RevokedAt == nil)),

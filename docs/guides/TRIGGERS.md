@@ -127,7 +127,7 @@ The agent passes `report.text` to the owner **as it is**, without rewording it: 
 
 - Keep collection running in the background and open your AI agent whenever you want ("catch me up").
 - The agent runs `visum welcome --short`, then `visum to-handle`, and reads each item at the source before proposing drafts.
-- An MCP client ([INSTALL.md](INSTALL.md), "Connect an MCP client") is another on-demand surface: `visum mcp` serves reads and guarded writes over stdio, but it never pushes. Wake-ups and hooks remain tied to the CLI and scheduler setup described above; an MCP session simply starts by calling `welcome` / `to_handle`.
+- An MCP client ([INSTALL.md](INSTALL.md), "Connect an MCP client") is another on-demand surface: `visum mcp` serves Visum's commands over stdio, but it never pushes. Wake-ups and hooks remain tied to the CLI and scheduler setup described above; an MCP session simply starts by calling `welcome` / `to_handle`.
 
 ## Built-In Safety Guards (Self-Notes Writes)
 

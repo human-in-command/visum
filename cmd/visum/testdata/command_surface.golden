@@ -985,6 +985,7 @@ positional arguments:
   create                issue a new client key and show it once
   list                  list the client keys, their label, prefix and state
   revoke                revoke one client key by its id
+  role                  change the role of one client key
   scope                 set or clear the spaces and accounts a client key may read
 
 options:
@@ -995,7 +996,7 @@ visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
 $ visum client-key nope
 [exit 2]
-visum: error: argument <verb>: invalid choice: 'nope' (choose from create, list, revoke, scope)
+visum: error: argument <verb>: invalid choice: 'nope' (choose from create, list, revoke, role, scope)
   fix: `visum --help`, `visum <object> <verb> --help`
 $ visum --json client-key nope
 [exit 2]
@@ -1007,21 +1008,27 @@ $ visum --json client-key nope
   "exit": 2,
   "family": "usage",
   "message": "Invalid arguments or command.",
-  "reason": "argument <verb>: invalid choice: 'nope' (choose from create, list, revoke, scope)",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from create, list, revoke, role, scope)",
   "fix": "`visum --help`, `visum <object> <verb> --help`"
  }
 }
 $ visum client-key create --help
 [exit 0]
-usage: visum client-key create [-h] --label LABEL [--space SPACE] [--account ACCOUNT]
+usage: visum client-key create [-h] --label LABEL --role {reader,drafter,sender,owner,admin}
+       [--space SPACE] [--account ACCOUNT]
 
 issue a new client key and show it once
 
 options:
-  -h, --help            show this help message and exit
-  --label LABEL         owner-chosen label of the key (shown in lists)
-  --space SPACE         a space the key may read (slug or name); repeat for several
-  --account ACCOUNT     an account the key may read (slug or identifier); repeat for several
+  -h, --help                                  show this help message and exit
+  --label LABEL                               owner-chosen label of the key (shown in lists)
+  --role {reader,drafter,sender,owner,admin}  what the key may do: reader reads; drafter also writes
+                                              local memory and proposes; sender also sends; owner
+                                              also governs; admin also manages the keys
+  --space SPACE                               a space the key may read (slug or name); repeat for
+                                              several
+  --account ACCOUNT                           an account the key may read (slug or identifier);
+                                              repeat for several
 $ visum client-key list --help
 [exit 0]
 usage: visum client-key list [-h]
@@ -1038,6 +1045,19 @@ revoke one client key by its id
 
 positional arguments:
   id                    id of the client key, as `client-key list` shows it
+
+options:
+  -h, --help            show this help message and exit
+$ visum client-key role --help
+[exit 0]
+usage: visum client-key role [-h] id role
+
+change the role of one client key
+
+positional arguments:
+  id                    id of the client key, as `client-key list` shows it
+  role                  what the key may do: reader reads; drafter also writes local memory and
+                        proposes; sender also sends; owner also governs; admin also manages the keys
 
 options:
   -h, --help            show this help message and exit
@@ -2213,13 +2233,15 @@ options:
                         "phone call, 12/07"); verified only with [approval] verify
 $ visum mcp --help
 [exit 0]
-usage: visum mcp [-h]
+usage: visum mcp [-h] [--all-tools]
 
 serve Visum read and guarded write tools as an MCP server over stdio (JSON-RPC 2.0, zero network
 port)
 
 options:
   -h, --help            show this help message and exit
+  --all-tools           list every tool instead of the short list: for a client that must reach a
+                        command the short list lacks
 $ visum message --help
 [exit 0]
 usage: visum message [-h] <verb> ...
@@ -2302,7 +2324,8 @@ positional arguments:
 options:
   -h, --help            show this help message and exit
   --minutes MINUTES     how long the claim holds, 1 to 240 (default 30)
-  --release             release the claim: your own, or any from the owner's console
+  --release             release the claim: your own, or any from the owner's console or with an
+                        admin key
 $ visum message confirm --help
 [exit 0]
 usage: visum message confirm [-h] --outcome {settled,to_reply} discussion
