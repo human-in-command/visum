@@ -974,6 +974,7 @@ tout passe par le registre (`internal/connectors/registry.go`) et les ports du c
 
 - **Connecteurs livrés** : `m365` (Teams 1-à-1, groupes et chat de notes ; mails Outlook : lecture, recherche, écriture ; agenda), `gmail` (mails Gmail et
   agendas Google), `imap` (IMAP / SMTP standard, **pas encore testé sur une vraie boîte**), `sms_gateway` (SMS/MMS via passerelle Android auto-hébergée), `whatsapp` (chats WhatsApp via pont GOWA auto-hébergé), `gmessages` (SMS/MMS/RCS via pont Google Messages local, voir [CONNECTEUR_GMESSAGES.md](CONNECTEUR_GMESSAGES.md)), `demo` (base d'essai seulement). Les connecteurs sont compilés dans le binaire.
+- **Écrire son propre connecteur** : contrat, liste d'enregistrement, curseurs et tests hors ligne dans [`ECRIRE_UN_CONNECTEUR.md`](ECRIRE_UN_CONNECTEUR.md).
 - **Plusieurs comptes et connecteurs dans une même instance** : une seule base et un seul `assistant.ini`, avec des
   `[espace.<slug>]` (catégorie, créneau, pause `actif = 0`) et des `[compte.<slug>]` (`espace`, `provider`, `identifiant`,
   `envoi_mode`). La collecte passe chaque compte actif, avec une isolation d'erreur par compte ; `--space`, `--category`,
