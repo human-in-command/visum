@@ -146,7 +146,7 @@ Toutes les écritures d'agenda (`create`, `meeting`, `modify`, `delete`, `reply`
 - Onglets Promotions, Réseaux sociaux, Notifications et Forums : collectés, sans réveil. L'onglet est stocké comme classe de la source du message (`source_class` `other` ; Principale vaut `primary`) ; les mails collectés avant peuvent être remplis par `message refetch-source-class` (lecture seule, `format=minimal`, à sec par défaut).
 - Une boîte `gmail.com` n'a pas de domaine « interne » : tout destinataire est signalé, aucun rattachement par le nom.
 - Brouillon de 5 Mo au plus, pièces comprises.
-- Seule l'adresse principale du compte est connue : un mail adressé à un alias ne réveille pas.
+- Les alias d'envoi (`sendAs`) comptent comme adresses du propriétaire. La collecte reprend à la position d'historique Gmail : aucun nouveau mail n'est sauté après une longue pause ; si Gmail ne garde plus cet historique, la passe liste les mails récents et avertit, en nommant le compte, que les plus anciens peuvent manquer.
 - Un transfert cite l'original **en texte** et reprend ses pièces jointes, pas ses images affichées dans le corps.
 - Une réponse ne cite pas le message d'origine ; changer l'objet la sort du fil.
 - Certains messages de refus du cœur disent encore « Outlook » ou « Microsoft 365 ».

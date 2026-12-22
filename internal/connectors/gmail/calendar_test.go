@@ -92,6 +92,7 @@ func TestReadEventICalUIDFallback(t *testing.T) {
 	tok := stored(time.Hour)
 	google := &fakeGoogle{answers: []reply{
 		answer(http.StatusOK, `{"emailAddress":"camille.demo@example.test"}`),
+		answer(http.StatusOK, `{"sendAs":[]}`),
 		answer(http.StatusOK, `{"items":[{"id":"camille.demo@example.test","summary":"Camille","primary":true}]}`),
 		answer(http.StatusNotFound, `{"error":{"status":"NOT_FOUND"}}`),
 		answer(http.StatusOK, `{"items":[{"id":"ev-9","iCalUID":"uid-9@example.test","summary":"Series","start":{"dateTime":"2026-01-20T08:00:00Z"},"end":{"dateTime":"2026-01-20T09:00:00Z"}}]}`),
@@ -110,8 +111,10 @@ func TestCollectWithoutCalendarScopeWarnsOnceAndPartialCalendarFailure(t *testin
 
 	google := &fakeGoogle{answers: []reply{
 		answer(http.StatusOK, `{"emailAddress":"camille.demo@example.test"}`),
+		answer(http.StatusOK, `{"sendAs":[]}`),
 		answer(http.StatusOK, `{"messages":[]}`),
 		answer(http.StatusOK, `{"emailAddress":"camille.demo@example.test"}`),
+		answer(http.StatusOK, `{"sendAs":[]}`),
 		answer(http.StatusOK, `{"messages":[]}`),
 	}}
 	acc := openAccount(t, google, &mailOnly, application())
@@ -128,6 +131,7 @@ func TestCollectWithoutCalendarScopeWarnsOnceAndPartialCalendarFailure(t *testin
 	tok := stored(time.Hour)
 	google = &fakeGoogle{answers: []reply{
 		answer(http.StatusOK, `{"emailAddress":"camille.demo@example.test"}`),
+		answer(http.StatusOK, `{"sendAs":[]}`),
 		answer(http.StatusOK, `{"messages":[]}`),
 		answer(http.StatusServiceUnavailable, `{"error":{"status":"UNAVAILABLE"}}`),
 		answer(http.StatusServiceUnavailable, `{"error":{"status":"UNAVAILABLE"}}`),
@@ -224,6 +228,7 @@ func TestWriteCalendarGuardsAndNoRetry(t *testing.T) {
 	google = &fakeGoogle{answers: []reply{
 		answer(http.StatusOK, `{"id":"ev-2","attendees":[{"email":"camille.demo@example.test","responseStatus":"needsAction"}]}`),
 		answer(http.StatusOK, `{"emailAddress":"camille.demo@example.test"}`),
+		answer(http.StatusOK, `{"sendAs":[]}`),
 		answer(http.StatusOK, `{"id":"ev-2"}`),
 	}}
 	acc = openAccount(t, google, &tok, application())
@@ -235,7 +240,7 @@ func TestWriteCalendarGuardsAndNoRetry(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("reply without sendUpdates: %v", err)
 	}
-	q, _ := url.ParseQuery(google.asked[2].query)
+	q, _ := url.ParseQuery(google.asked[3].query)
 	if q.Get("sendUpdates") != "none" {
 		t.Errorf("expected sendUpdates=none, got %v", q)
 	}

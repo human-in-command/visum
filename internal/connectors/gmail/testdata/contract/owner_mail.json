@@ -8,6 +8,12 @@
     }
   },
   {
+    "method": "GET",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs",
+    "status": 200,
+    "json": {"sendAs": [{"sendAsEmail": "camille.demo@example.test", "isPrimary": true}]}
+  },
+  {
     "method": "POST",
     "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts",
     "status": 200,

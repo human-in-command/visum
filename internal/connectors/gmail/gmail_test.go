@@ -227,6 +227,7 @@ func TestTokenRenewal401AndFinalRefusal(t *testing.T) {
 	google := &fakeGoogle{answers: []reply{
 		answer(http.StatusOK, fmt.Sprintf(`{"access_token":%q,"expires_in":1800}`, secondAccess)),
 		answer(http.StatusOK, `{"emailAddress":"camille.demo@example.test"}`),
+		answer(http.StatusOK, `{"sendAs":[]}`),
 	}}
 	acc := openAccount(t, google, &tok, application())
 	owner, err := acc.Owner(ctx)
@@ -249,13 +250,14 @@ func TestTokenRenewal401AndFinalRefusal(t *testing.T) {
 		answer(http.StatusUnauthorized, `{"error":{"status":"UNAUTHENTICATED"}}`),
 		answer(http.StatusOK, fmt.Sprintf(`{"access_token":%q,"refresh_token":%q,"expires_in":3600}`, secondAccess, secondRefresh)),
 		answer(http.StatusOK, `{"emailAddress":"camille.demo@example.test"}`),
+		answer(http.StatusOK, `{"sendAs":[]}`),
 	}}
 	acc = openAccount(t, google, &validTok, application())
 	if _, err := acc.Owner(ctx); err != nil {
 		t.Fatalf("Owner after 401: %v", err)
 	}
-	if calls, _ := acc.Statistics().Get("appels"); calls.Int != 1 {
-		t.Errorf("expected 1 counted call after 401 retraction, got %+v", calls)
+	if calls, _ := acc.Statistics().Get("appels"); calls.Int != 2 {
+		t.Errorf("expected 2 counted calls (profile, sendAs) after 401 retraction, got %+v", calls)
 	}
 
 	// Final OAuth refusal marks token refused and hides secrets.
@@ -283,6 +285,7 @@ func TestRateLimit403NormalizedAndStatistics(t *testing.T) {
 	google := &fakeGoogle{answers: []reply{
 		answer(http.StatusForbidden, `{"error":{"errors":[{"reason":"rateLimitExceeded"}]}}`, "Retry-After", "2"),
 		answer(http.StatusOK, `{"emailAddress":"camille.demo@example.test"}`),
+		answer(http.StatusOK, `{"sendAs":[]}`),
 	}}
 	acc := openAccount(t, google, &tok, application())
 	if _, err := acc.Owner(ctx); err != nil {
@@ -347,6 +350,7 @@ func TestReadMailParsingICalAndStaleRefs(t *testing.T) {
 	google := &fakeGoogle{answers: []reply{
 		answer(http.StatusOK, string(msgJSON)),
 		answer(http.StatusOK, `{"emailAddress":"camille@example.test"}`),
+		answer(http.StatusOK, `{"sendAs":[]}`),
 		answer(http.StatusOK, fmt.Sprintf(`{"data":%q}`, base64.RawURLEncoding.EncodeToString(htmlBytes))),
 	}}
 	acc := openAccount(t, google, &tok, application())
@@ -406,6 +410,7 @@ func TestCollectPaginationDiscardedAndPartialErrors(t *testing.T) {
 	}
 	google = &fakeGoogle{answers: []reply{
 		answer(http.StatusOK, `{"emailAddress":"camille@example.test"}`),
+		answer(http.StatusOK, `{"sendAs":[]}`),
 		answer(http.StatusOK, `{"messages":[{"id":"m4"},{"id":"m3"}],"nextPageToken":"p2"}`),
 		answer(http.StatusOK, `{"messages":[{"id":"m2"},{"id":"m1"}]}`),
 		answer(http.StatusOK, msgJSON("m4", "1768377720000", "INBOX")),

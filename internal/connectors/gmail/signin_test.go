@@ -44,8 +44,10 @@ func TestSignInLoopbackPKCEStoresTokenAndClearsOwner(t *testing.T) {
 	)
 	google := &fakeGoogle{answers: []reply{
 		answer(http.StatusOK, `{"emailAddress":"first@example.test"}`),
+		answer(http.StatusOK, `{"sendAs":[]}`),
 		answer(http.StatusOK, tokenJSON),
 		answer(http.StatusOK, `{"emailAddress":"second@example.test"}`),
+		answer(http.StatusOK, `{"sendAs":[]}`),
 	}}
 	acc := openAccount(t, google, &old, application())
 	acc.environment.Sleep = func(ctx context.Context, _ time.Duration) error {
@@ -139,7 +141,7 @@ func TestSignInLoopbackPKCEStoresTokenAndClearsOwner(t *testing.T) {
 	}
 
 	// Verify PKCE S256 challenge matches code_verifier sent to token endpoint.
-	tokenReq := google.asked[1]
+	tokenReq := google.asked[2]
 	form, _ := url.ParseQuery(tokenReq.body)
 	if form.Get("grant_type") != "authorization_code" || form.Get("code") != testAuthCode ||
 		form.Get("client_id") != testClientID || form.Get("client_secret") != testSecret ||
