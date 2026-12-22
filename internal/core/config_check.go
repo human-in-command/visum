@@ -93,28 +93,44 @@ func UnknownSettings(f *INIFile) []UnknownSetting {
 	out := []UnknownSetting{}
 	for _, section := range f.Sections() {
 		if keys, fixed := known[section]; fixed {
-			for _, key := range sortedOptionKeys(f, section) {
-				if !keys[key] {
-					out = append(out, UnknownSetting{Section: section, Key: key,
-						Suggestion: suggestKey(section, key, keys)})
-				}
-			}
+			out = append(out, unknownFixedKeys(f, section, keys)...)
 			continue
 		}
-		if nature, slug, dotted := strings.Cut(section, "."); dotted && strings.TrimSpace(slug) != "" {
-			if keys, dynamic := dynamicSections[nature]; dynamic {
-				for _, key := range sortedOptionKeys(f, section) {
-					if !strings.HasPrefix(key, CheckpointPrefix) && !containsString(keys, key) {
-						out = append(out, UnknownSetting{Section: section, Key: key,
-							Suggestion: suggestDynamicKey(section, key, keys)})
-					}
-				}
-				continue
-			}
+		if found, dynamic := unknownDynamicKeys(f, section); dynamic {
+			out = append(out, found...)
+			continue
 		}
 		out = append(out, UnknownSetting{Section: section, Suggestion: suggestSection(section, known)})
 	}
 	return out
+}
+
+// unknownFixedKeys lists the keys of a fixed section that nothing reads.
+func unknownFixedKeys(f *INIFile, section string, keys map[string]bool) []UnknownSetting {
+	out := []UnknownSetting{}
+	for _, key := range sortedOptionKeys(f, section) {
+		if !keys[key] {
+			out = append(out, UnknownSetting{Section: section, Key: key, Suggestion: suggestKey(section, key, keys)})
+		}
+	}
+	return out
+}
+
+// unknownDynamicKeys lists the keys of a space or an account section that nothing reads; false when the section is
+// not one of them (its nature is not `espace` or `compte`, or it has no slug).
+func unknownDynamicKeys(f *INIFile, section string) ([]UnknownSetting, bool) {
+	nature, slug, dotted := strings.Cut(section, ".")
+	keys, dynamic := dynamicSections[nature]
+	if !dotted || strings.TrimSpace(slug) == "" || !dynamic {
+		return nil, false
+	}
+	out := []UnknownSetting{}
+	for _, key := range sortedOptionKeys(f, section) {
+		if !strings.HasPrefix(key, CheckpointPrefix) && !containsString(keys, key) {
+			out = append(out, UnknownSetting{Section: section, Key: key, Suggestion: suggestDynamicKey(section, key, keys)})
+		}
+	}
+	return out, true
 }
 
 // sortedOptionKeys lists the keys of a section in file order.
