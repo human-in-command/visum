@@ -25,22 +25,23 @@ type NotesChannel struct {
 	SpaceID   *int64
 }
 
-// NotesChannelOf is the notes chat of a reference on a system, found false when the collection has not met it yet.
-func (d *DB) NotesChannelOf(ctx context.Context, ref, system string) (NotesChannel, bool, error) {
-	var out NotesChannel
-	found := false
+// NotesChannelsOf is every stored notes chat of a reference, whatever its connector or account: one reference can
+// answer on several accounts, and core.PickNotesTarget chooses among them. Empty when the collection has not met it.
+func (d *DB) NotesChannelsOf(ctx context.Context, ref string) ([]NotesChannel, error) {
+	out := []NotesChannel{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, "SELECT id, systeme, titre, compte_id, espace_id FROM canal "+
-			"WHERE ref_externe=? AND type='notes' AND systeme=?", ref, system)
-		if err != nil || row == nil {
+		rows, err := rowMap(ctx, c, "SELECT id, systeme, titre, compte_id, espace_id FROM canal "+
+			"WHERE ref_externe=? AND type='notes' ORDER BY id", ref)
+		if err != nil {
 			return err
 		}
-		found = true
-		out = NotesChannel{ID: rowIntValue(row, "id"), System: rowString(row, "systeme"), Title: rowString(row, "titre"),
-			AccountID: intPtr(row, "compte_id"), SpaceID: intPtr(row, "espace_id")}
+		for _, row := range rows {
+			out = append(out, NotesChannel{ID: mustInt(row, "id"), System: rowString(row, "systeme"),
+				Title: rowString(row, "titre"), AccountID: intPtr(row, "compte_id"), SpaceID: intPtr(row, "espace_id")})
+		}
 		return nil
 	})
-	return out, found, err
+	return out, err
 }
 
 // NotesLoad is what the gate of the notes chat weighs: the lines the code wrote there since the instant given

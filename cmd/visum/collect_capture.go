@@ -67,7 +67,8 @@ func (c *collectCall) handOver() int {
 			return c.appFailure(err)
 		}
 	}
-	_, err := notifier.New(c.native.conf, notifier.Options{Translator: c.native.rt.tr})
+	_, err := notifier.New(c.native.conf, notifier.Options{Translator: c.native.rt.tr,
+		Host: wakeHost(c.native)})
 	if err == nil {
 		err = &core.AppError{Code: core.CodeConfigInvalid, Reason: "self-notes notification has no sender"}
 	}

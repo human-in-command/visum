@@ -144,6 +144,18 @@
 - **Le tri est un jugement, pas une grille** : un message qui demande le titulaire lui-même (sujet important,
   relationnel, sensible, « il faut qu'on parle ») ne se traite jamais en automatique ; il lui monte, avec une proposition.
 
+## Comptes rendus d'envoi automatique
+
+- Un envoi automatique (un mandat l'a envoyé, sans pre-flight du titulaire) est rapporté par le code. Sa destination dépend de `[notification] mode` : un chat en `bridge` et `notes` ; en `command` et `none`, aucun chat n'est tenté, et la réponse de l'envoi porte `report.relay: true` avec `report.text`.
+- **Relaie-le tel quel** : transmets `report.text` au titulaire sans le modifier, dans ton canal, quand tu lui rends compte. Ne le reformule pas, ne le raccourcis pas, ne l'enrichis pas : c'est le compte rendu du code de ce qui a été envoyé, à qui, et selon quelle règle. Si tu as quelque chose à ajouter, envoie-le en message séparé.
+- Le compte rendu reste dans `visum report deliveries` jusqu'à ce qu'un checkpoint le clôture.
+
+## Réveiller l'agent : la commande de réveil
+
+- Un agent sans interface est réveillé par `[notification] mode = command` avec `detach = 1` (voir [DECLENCHEMENT.md](DECLENCHEMENT.md)). Un seul agent tourne à la fois : un réveil qui arrive pendant que tu travailles reste ouvert, et le lancement suivant l'annonce.
+- Vérifie le chemin avec `visum wakeup test --dry-run`, puis `visum wakeup test`, avant de t'y fier. `visum help wake` donne la page et les lignes de commande.
+- Tes deux premiers appels sont `visum welcome --short` et `visum wakeup show N --json`, N étant le numéro de la ligne de réveil.
+
 ## Pre-flight : toute écriture
 
 1. `visum preflight open` : canal, destinataires, sujet, engagement (et l'action : `message`, `reaction`, `mail`, `agenda`).

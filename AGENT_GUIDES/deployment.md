@@ -101,7 +101,7 @@ Finds `visum.exe`, creates secured folders with user-SID NTFS ACLs, and register
 Recommended order on a fresh machine (see [docs/guides/INSTALL.md](../docs/guides/INSTALL.md) for owner-prompt markers):
 
 1. Run the platform installer (creates secured folders without enabling timers).
-2. Create `assistant.ini` (spaces, accounts, `[notification] mode = notes | command | bridge`; never put secrets in `assistant.ini`).
+2. Create `assistant.ini` (spaces, accounts, `[notification] mode = command | bridge | notes | none` (`notes` for Microsoft 365 only); never put secrets in `assistant.ini`).
 3. Store connector app settings in SQLite via `visum connection --settings` (hidden stdin → `secret` table).
 4. Authenticate via `visum connection` (owner completes sign-in in their browser), then verify with `visum connection --state` and `visum state`.
 5. Seed existing messages without waking on history: `visum collection seed`, then `visum collect`.

@@ -171,6 +171,7 @@ func TestDeclaredArgumentsHaveCatalogueEntries(t *testing.T) {
 		"wakeup show": wakeupShowDecl(), "wakeup close": wakeupCloseDecl(),
 		"wakeup incoming": wakeupIncomingDecl(), "wakeup pace set": paceSetDecl(),
 		"wakeup pace list": paceListDecl(), "wakeup pace stop": paceStopDecl(),
+		"wakeup test": wakeupTestDecl(),
 	} {
 		requireCatalogueArguments(t, public, decl.decl, decl.internal)
 	}

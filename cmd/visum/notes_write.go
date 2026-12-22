@@ -66,24 +66,36 @@ func (n notesWriter) SendNotes(ctx context.Context, text, nature string) (core.N
 	if err != nil {
 		return core.NotesResult{Reason: err.Error()}, nil //nolint:nilerr // a configuration answer is a line not sent, never an error
 	}
-	system, _, err := resolveReactionSource(ctx, n.native)
+	target, found, err := n.target(ctx, ref)
 	if err != nil {
-		return core.NotesResult{}, err
-	}
-	channel, found, err := n.native.db.NotesChannelOf(ctx, ref, system)
-	if err != nil {
+		// A configuration answer is a line not sent, never an error after a send has gone out.
+		var appErr *core.AppError
+		if errors.As(err, &appErr) {
+			return core.NotesResult{Reason: appErr.Reason}, nil
+		}
 		return core.NotesResult{}, err
 	}
 	if !found {
 		return core.NotesResult{Reason: tr.T("msg.notification.notes_chat_unknown", core.StringParam("ref", ref))}, nil
 	}
-	reason, held, err := n.gate(ctx, channel.ID)
+	native, err := notesSystemNative(ctx, n.native, target.channel.System)
+	if err != nil {
+		return core.NotesResult{}, err
+	}
+	if !native {
+		if _, err := openTrialConnector(ctx, n.native, target.channel.System, nil); err != nil {
+			return core.NotesResult{}, err
+		}
+		return core.NotesResult{Reason: tr.T("msg.notification.not_sent",
+			core.StringParam("erreur", capabilityMissingError(tr, target.channel.System, "").Error()))}, nil
+	}
+	reason, held, err := n.gate(ctx, target.channel.ID)
 	if err != nil || reason != "" {
 		return core.NotesResult{Reason: reason}, err
 	}
-	kind := core.SendJournalKind(channel.System, core.TargetChat, false)
-	return n.write(ctx, notesLine{channel: channel, ref: ref, mode: mode, nature: nature,
-		text: core.NotificationTextWithHeld(text, held, tr), kind: kind})
+	kind := core.SendJournalKind(target.channel.System, core.TargetChat, false)
+	return n.write(ctx, notesLine{channel: target.channel, account: target.account, ref: ref, mode: mode,
+		nature: nature, text: core.NotificationTextWithHeld(text, held, tr), kind: kind})
 }
 
 // gate is the decision of the notes chat (`decider`): why the line is held, "" when it may go, and the wake-ups
@@ -113,6 +125,7 @@ func (n notesWriter) gate(ctx context.Context, channelID int64) (string, int, er
 // notesLine is one line to write in the notes chat.
 type notesLine struct {
 	channel store.NotesChannel
+	account *core.Compte // the account of the channel, nil when it has none
 	ref     string
 	mode    string
 	nature  string
@@ -123,9 +136,15 @@ type notesLine struct {
 // write reserves the line, writes it through the active connector, then settles the reservation by the outcome.
 func (n notesWriter) write(ctx context.Context, line notesLine) (core.NotesResult, error) {
 	tr := n.native.rt.tr
-	writer, label, err := n.connector(line.channel.System)
+	wire, err := n.connector(line.channel.System, line.account)
 	if err != nil {
 		return core.NotesResult{}, err
+	}
+	body, html := core.NotesLineBody(wire.plain, line.text)
+	if wire.plain {
+		if refusals := core.PlainSizeRefusals(body, wire.limit, tr); len(refusals) > 0 {
+			return core.NotesResult{Reason: refusals[0].Reason}, nil
+		}
 	}
 	modeJSON, err := core.PythonJSON(core.ObjectValue(core.NewOrderedObject(
 		core.Field{Key: "envoi", Value: core.StringValue(core.SendAuto)},
@@ -150,11 +169,11 @@ func (n notesWriter) write(ctx context.Context, line notesLine) (core.NotesResul
 		now, tr)
 	var receipt core.WriteReceipt
 	if err == nil {
-		receipt, err = writer.SendChat(ctx, authorization, core.ChatMessageWrite{ChatRef: line.ref,
-			Body: core.MessageHTML(line.text, core.MarkMarquee, ""), HTML: true})
+		receipt, err = wire.writer.SendChat(ctx, authorization, core.ChatMessageWrite{ChatRef: line.ref,
+			Body: body, HTML: html})
 	}
 	if err == nil && receipt.Status >= 300 {
-		err = notesHTTPFailure{tr.T("msg.notification.http_error", core.StringParam("systeme", label),
+		err = notesHTTPFailure{tr.T("msg.notification.http_error", core.StringParam("systeme", wire.label),
 			core.IntParam("http", int64(receipt.Status)))}
 	}
 	target := cmp.Or(line.channel.Title, line.ref)
@@ -194,21 +213,33 @@ func (n notesWriter) failed(ctx context.Context, reserved store.NotesReserved, c
 		core.IntParam("envoi", reserved.SendID), core.StringParam("erreur", cause.Error()))}, nil
 }
 
-// connector is the write port of the active connector and its label: the simulated writes of a trial database, or the
-// connector's own.
-func (n notesWriter) connector(system string) (core.ConnectorWrite, string, error) {
+// notesWire is what a notes line needs from the connector that carries it: the write port, its label, and whether it
+// takes plain text only, with its length limit.
+type notesWire struct {
+	writer core.ConnectorWrite
+	label  string
+	plain  bool
+	limit  int
+}
+
+// connector is the write port of a notes channel's connector, read from the account of the channel: the simulated writes
+// of a trial database, or the connector's own.
+func (n notesWriter) connector(system string, account *core.Compte) (notesWire, error) {
+	tr := n.native.rt.tr
 	if system == demo.Name {
-		return demo.NewWrites(n.native.rt.tr), demo.Name, nil
+		return notesWire{writer: demo.NewWrites(tr), label: demo.Name}, nil
 	}
-	read, err := openNamedConnector(n.native, system, nil)
+	read, err := openNamedConnector(n.native, system, account)
 	if err != nil {
-		return nil, "", err
+		return notesWire{}, err
 	}
 	writer, ok := read.(core.ConnectorWrite)
 	if !ok {
-		return nil, "", errors.New("notes: the active connector " + system + " writes nothing natively")
+		return notesWire{}, errors.New("notes: the active connector " + system + " writes nothing natively")
 	}
-	return writer, cmp.Or(read.Capabilities().Label, system), nil
+	caps := read.Capabilities()
+	return notesWire{writer: writer, label: cmp.Or(caps.Label, system), plain: caps.PlainTextOnly,
+		limit: caps.MaxTextRunes}, nil
 }
 
 // journal appends one line to the write journal, dated at the instant given; a journal that cannot be written is a

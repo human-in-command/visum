@@ -45,6 +45,11 @@ func (r *sendRun) postReport(ctx context.Context, c *sendCheck, sendID int64, re
 	if r.first != nil {
 		summary, notSent = core.FirstSendReportSummary(sendID, tr), "msg.services_chat.report_not_sent"
 	}
+	if r.reportRelayed() {
+		report.Relay = true
+		report.Text = core.ReportRelayText(text)
+		return nil
+	}
 	sent, err := r.deliverReport(ctx, text, summary)
 	var undelivered reportUndelivered
 	if errors.As(err, &undelivered) {
@@ -61,6 +66,13 @@ func (r *sendRun) postReport(ctx context.Context, c *sendCheck, sendID int64, re
 	return err
 }
 
+// reportRelayed says the report goes to the agent, which is the case in command and none modes: no chat is tried, so
+// nothing fails. A mode that does not resolve is not relayed: its refusal keeps the report as undelivered.
+func (r *sendRun) reportRelayed() bool {
+	mode, err := core.ConfiguredNotificationMode(r.native.conf, r.native.rt.tr)
+	return err == nil && core.ReportDestinationOf(mode) == core.ReportToAgent
+}
+
 // deliverReport posts the report over the bridge, in the owner's thread, or writes it in the notes chat.
 func (r *sendRun) deliverReport(ctx context.Context, text, summary string) (core.SentReport, error) {
 	mode, err := core.ConfiguredNotificationMode(r.native.conf, r.native.rt.tr)
@@ -68,19 +80,6 @@ func (r *sendRun) deliverReport(ctx context.Context, text, summary string) (core
 		return core.SentReport{}, reportUndelivered{err.Error()}
 	}
 	if mode != "bridge" {
-		system, native, err := resolveReactionSource(ctx, r.native)
-		if err != nil {
-			return core.SentReport{}, err
-		}
-		if !native {
-			if _, err := openTrialConnector(ctx, r.native, system, nil); err != nil {
-				return core.SentReport{}, err
-			}
-			return core.SentReport{}, reportUndelivered{
-				r.native.rt.tr.T("msg.notification.not_sent",
-					core.StringParam("erreur", capabilityMissingError(r.native.rt.tr, system, "").Error())),
-			}
-		}
 		notes := notesWriter{native: r.native, warn: func(w string) { r.warnings = append(r.warnings, w) }}
 		res, err := notes.SendNotes(ctx, text, summary)
 		if err != nil {

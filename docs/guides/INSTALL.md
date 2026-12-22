@@ -116,18 +116,17 @@ On your own. File:
 - macOS: `~/.config/assistant/assistant.ini`
 - Windows: `%APPDATA%\assistant\assistant.ini`
 
-Minimal content:
+Minimal content, to wake a headless agent CLI (the recommended mode; replace `my-agent -p` by your program, which takes the wake line as its last argument):
 
 ```ini
 [notification]
-mode = notes
-
-[collecte]
-chats_notes = 48:notes
+mode = command
+commande_reveil = my-agent -p
+detach = 1
 ```
 
-- `mode = notes`: wakes, proposals, and reports arrive in the **Teams self-chat** ("notes chat"). Other modes: see `TRIGGERS.md`.
-- `48:notes` is the generic Teams identifier for the self-chat: identical for every account.
+- `detach = 1`: Visum starts the command without waiting, one agent at a time. Details in `visum help wake`; try the path with `visum wakeup test --dry-run`, then `visum wakeup test`.
+- Other modes, and the reasons for this order: see `TRIGGERS.md`. Only a Microsoft 365 account has the Teams self-chat (`mode = notes`, with `chats_notes = 48:notes`); `mode = none` wakes nothing and leaves the wake-ups to be read on demand.
 - No `[bridge]` section is needed outside `bridge` mode.
 - Checkpoints (optional): 08:00, 13:00 and 17:00 on weekdays by default. To change them, or to give a personal space its own rhythm:
 

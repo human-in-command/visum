@@ -114,7 +114,10 @@ Et voici ce que lit votre agent pour « Qu'est-ce qu'il me reste ? » (raccourci
   - relance-le avec `--resume` jusqu'à ce qu'il rende `finished: true` (plusieurs passes sont normales) ;
   - où il en est : `visum collection history --state`.
 - **Ton entrée de session** : `visum welcome` (rôle, phase, mandats, règles, mode d'emploi du pre-flight).
-- **Le mandat du chat de notes**, pour que tu puisses répondre au titulaire : `INSTALLER.md` §6.
+- **Commande de réveil** (réglée à l'installation, avant toute planification) : choisis `[notification] mode` avec le titulaire. Le recommandé est `command` avec `detach = 1` et sa CLI d'agent comme `commande_reveil` ; `notes` ne vaut que pour un compte Microsoft 365 ; `none` ne réveille rien. Puis lance `visum wakeup test --dry-run` et `visum wakeup test` (voir `DECLENCHEMENT.md`).
+  - **→ demander au titulaire** : quel programme réveille l'agent, et s'il accepte qu'un seul agent tourne à la fois.
+- **Comptes rendus d'envoi automatique** : en modes `command` et `none`, ils te parviennent dans la réponse de l'envoi (`report.relay`, `report.text`) ; transmets `report.text` au titulaire tel quel (`ASSISTANT.fr.md`).
+- **Le mandat du chat de notes** (comptes Microsoft 365 seulement) pour que tu puisses répondre au titulaire : `INSTALLER.md` §6.
   - **→ demander au titulaire** : écrire la phrase d'autorisation dans son chat de notes ; c'est sa parole qui pose le mandat.
 - La planification (collecte automatique) s'active **avec le titulaire**, quand il est prêt : `INSTALLER.md` §6.
   - **→ demander au titulaire** : son accord pour l'activer.

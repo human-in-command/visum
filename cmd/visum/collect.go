@@ -221,7 +221,8 @@ func (c *collectCall) execute(ctx context.Context, plan core.CollectPlan) int {
 			c.warnings = append(c.warnings, c.native.rt.tr.T("erreur.notification.mode_sans_microsoft365"))
 		} else {
 			notes := notesWriter{native: c.native, warn: func(w string) { c.warnings = append(c.warnings, w) }}
-			wake, err = notifier.New(c.native.conf, notifier.Options{Translator: c.native.rt.tr, Notes: notes})
+			wake, err = notifier.New(c.native.conf, notifier.Options{Translator: c.native.rt.tr, Notes: notes,
+				Host: wakeHost(c.native)})
 			if err != nil {
 				return c.appFailure(err)
 			}

@@ -10,7 +10,6 @@ import (
 	"database/sql"
 	"fmt"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -501,55 +500,4 @@ func countResignLinks(wakeupID int64, links []map[string]any,
 		}
 	}
 	return newCount, urgentOpen
-}
-
-// SignalWakeups delivers wake-up notifications AFTER the pass transaction has committed (`_signer`)
-// and records each delivery result in its own short transaction.
-func (d *DB) SignalWakeups(ctx context.Context, notifier core.WakeupNotifier,
-	toSignal []WakeupSignal, tr *core.Translator, nowFn func() string) ([]SignalOutcome, error) {
-	if notifier == nil || len(toSignal) == 0 {
-		return []SignalOutcome{}, nil
-	}
-	if tr == nil {
-		tr = defaultPassTranslator()
-	}
-	if nowFn == nil {
-		nowFn = d.nowISO
-	}
-	outcomes := make([]SignalOutcome, 0, len(toSignal))
-	for _, sig := range toSignal {
-		line := core.WakeupSignalLine(sig.ID, sig.Reason, tr)
-		ok, detail, err := notifier.Wake(ctx, line)
-		if err != nil {
-			ok = false
-			detail = fmt.Sprintf("error: %s", err.Error())
-		}
-		detail = core.TruncateRunesPrefix(strings.TrimSpace(detail), core.NotifyDetailMaxRunes)
-		nowISO := nowFn()
-		notifyOK := int64(0)
-		signAfter := "0"
-		if ok {
-			notifyOK = 1
-			signAfter = "1"
-		}
-		if txErr := d.tx(ctx, func(c *sql.Conn) error {
-			if _, uerr := d.updateOnConn(ctx, c, "reveil", sig.ID, "code", 0,
-				Field{Name: "notify_ok", Value: notifyOK},
-				Field{Name: "notify_detail", Value: detail},
-			); uerr != nil {
-				return uerr
-			}
-			_, ierr := d.insertOnConn(ctx, c, "historique", "code", 0, false,
-				Field{Name: "table_nom", Value: "reveil"}, Field{Name: "ligne_id", Value: sig.ID},
-				Field{Name: "champ", Value: "signe"}, Field{Name: "avant", Value: nil},
-				Field{Name: "apres", Value: signAfter}, Field{Name: "par", Value: "code"},
-				Field{Name: "le", Value: nowISO},
-			)
-			return ierr
-		}); txErr != nil {
-			return outcomes, txErr
-		}
-		outcomes = append(outcomes, SignalOutcome{WakeupID: sig.ID, OK: ok})
-	}
-	return outcomes, nil
 }

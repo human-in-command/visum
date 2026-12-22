@@ -154,7 +154,7 @@ Mode facultatif : Visum tourne sous un utilisateur système dédié et l'agent n
 - **macOS** : `StartInterval` ne rattrape pas les passes manquées pendant la veille (la suivante suffit) ; la
   sauvegarde manquée pendant la veille est lancée au réveil, pas si le Mac était éteint. Les journaux d'erreur
   (`journaux/*.log`) ne tournent pas. macOS affiche une notification « éléments d'arrière-plan ajoutés » à l'activation.
-- **Sans pont de contrôle** : un titulaire sans pont de contrôle règle `[notification] mode = notes` ou `command`.
+- **Sans pont de contrôle** : un titulaire sans pont de contrôle règle `[notification] mode = command` (avec `detach = 1`), ou `none` ; `notes` seulement avec un compte Microsoft 365.
 
 ## État de la vérification par système
 

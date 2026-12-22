@@ -11,11 +11,13 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/human-in-command/visum/internal/connectors/notifier"
 	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/platform"
 	"github.com/human-in-command/visum/internal/store"
 )
 
@@ -122,11 +124,13 @@ func tellHealthAlert(ctx context.Context, rt runtimeConfig, c healthCheck, items
 	text := core.HealthAlertText(items, rt.tr)
 	conf := rt.conf
 	var notes core.NotesSender
+	host := platform.NewWakeHost(filepath.Dir(c.markPath)) // a database that cannot be read: beside it, as its mark
 	if c.readable {
 		conf = c.native.conf
+		host = wakeHost(c.native)
 		notes = notesWriter{native: c.native, warn: func(w string) { *warnings = append(*warnings, w) }}
 	}
-	wake, err := notifier.New(conf, notifier.Options{Translator: rt.tr, Notes: notes})
+	wake, err := notifier.New(conf, notifier.Options{Translator: rt.tr, Notes: notes, Host: host})
 	if err != nil {
 		return alertOutcome{text: text, why: err.Error()}
 	}

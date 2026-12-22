@@ -104,6 +104,18 @@
 - **Never assert a fact you do not know on their behalf.**
 - **Triage is judgment, not a rigid rubric**: a message asking for the account holder personally (important topic, relational, sensitive, "we need to talk") is never handled automatically; escalate it with a proposal.
 
+## Reports of automatic sends
+
+- An automatic send (a mandate sent it, with no pre-flight by the account holder) is reported by the code. Where the report goes depends on `[notification] mode`: a chat in `bridge` and `notes`; in `command` and `none`, no chat is tried and the send's answer carries `report.relay: true` with `report.text`.
+- **Relay it as it is**: pass `report.text` to the account holder unchanged, in your own channel, when you report to them. Do not reword, shorten or add to it: it is the code's account of what was sent, to whom and under which rule. If you have something to add, send it as a separate message.
+- The report stays in `visum report deliveries` until a checkpoint closes it.
+
+## Waking up: the wake command
+
+- A headless agent is woken by `[notification] mode = command` with `detach = 1` (see [TRIGGERS.md](TRIGGERS.md)). Only one agent runs at a time: a wake-up that arrives while you are still working stays open, and the next launch announces it.
+- Check the path with `visum wakeup test --dry-run`, then `visum wakeup test`, before relying on it. `visum help wake` gives the page and the command lines.
+- Your first two calls are `visum welcome --short` and `visum wakeup show N --json`, N being the number in the wake line.
+
 ## Pre-flight: every write
 
 1. `visum preflight open`: channel, recipients, subject, commitment (and action: `message`, `reaction`, `mail`, `agenda`).

@@ -25,15 +25,10 @@ func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Write
 	if group.help {
 		return writeHelp(argv, "wakeup", stdout, stderr)
 	}
-	if group.verb == "show" {
-		tokens := argv[req.index+1:]
-		return runLeafVerb(argv, prog0, "wakeup show", tokens[group.at+1:], group.globals, group.unknown,
-			wakeupShowDecl(), stdout, stderr)
-	}
-	if group.verb == "close" {
-		tokens := argv[req.index+1:]
-		return runLeafVerb(argv, prog0, "wakeup close", tokens[group.at+1:], group.globals, group.unknown,
-			wakeupCloseDecl(), stdout, stderr)
+	leaves := map[string]func() verbDecl{"show": wakeupShowDecl, "close": wakeupCloseDecl, "test": wakeupTestDecl}
+	if decl, leaf := leaves[group.verb]; leaf {
+		return runLeafVerb(argv, prog0, "wakeup "+group.verb, argv[req.index+1:][group.at+1:], group.globals,
+			group.unknown, decl(), stdout, stderr)
 	}
 	if group.missingOpt != "" {
 		return writeUsage(argv, stringPointer("wakeup"),
@@ -59,7 +54,7 @@ func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Write
 	}
 	if !slices.Contains([]string{"list"}, group.verb) {
 		return writeUsage(argv, stringPointer("wakeup"),
-			"argument <verb>: invalid choice: '"+group.verb+"' (choose from close, incoming, list, pace, show)",
+			"argument <verb>: invalid choice: '"+group.verb+"' (choose from close, incoming, list, pace, show, test)",
 			stdout, stderr)
 	}
 	internal := "reveil lister" //nolint:misspell // internal command name, translated at the boundary

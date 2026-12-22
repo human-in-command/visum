@@ -122,19 +122,17 @@ Seul. Fichier :
 - Mac : `~/.config/assistant/assistant.ini`
 - Windows : `%APPDATA%\assistant\assistant.ini`
 
-Contenu minimal :
+Contenu minimal, pour réveiller une CLI d'agent sans interface (le mode recommandé ; remplacez `my-agent -p` par votre programme, qui reçoit la ligne de réveil en dernier argument) :
 
 ```ini
 [notification]
-mode = notes
-
-[collecte]
-chats_notes = 48:notes
+mode = command
+commande_reveil = my-agent -p
+detach = 1
 ```
 
-- `mode = notes` : réveils, propositions et comptes rendus arrivent dans le **chat Teams avec soi-même**
-  (« chat de notes »). Les autres modes : voir `DECLENCHEMENT.md`.
-- `48:notes` est l'identifiant Teams générique du chat avec soi-même : le même pour tout compte.
+- `detach = 1` : Visum lance la commande sans l'attendre, une seule à la fois. Détails dans `visum help wake` ; essayez le chemin avec `visum wakeup test --dry-run`, puis `visum wakeup test`.
+- Les autres modes, et les raisons de cet ordre : voir `DECLENCHEMENT.md`. Seul un compte Microsoft 365 a le chat Teams avec soi-même (`mode = notes`, avec `chats_notes = 48:notes`) ; `mode = none` ne réveille rien et laisse les réveils à lire à la demande.
 - Aucune section `[bridge]` n'est nécessaire hors du mode `bridge`.
 - Points de reprise (facultatif) : 08:00, 13:00 et 17:00 en semaine par défaut. Pour les changer, ou donner à un espace personnel son propre rythme :
 

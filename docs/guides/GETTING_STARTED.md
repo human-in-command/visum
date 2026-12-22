@@ -106,7 +106,10 @@ And this is what your agent reads for "What do I have left?" (shortened; dates f
   - Re-run with `--resume` until `finished: true` (multiple passes are normal).
   - Check progress: `visum collection history --state`.
 - **Session entrypoint**: `visum welcome` (role, phase, active mandates, rules, pre-flight guide).
-- **Self-notes chat mandate** so you can reply to the owner in their self-notes chat: see [`INSTALL.md`](INSTALL.md) §6.
+- **Wake command** (set during onboarding, before any scheduling): choose `[notification] mode` with the owner. The recommended one is `command` with `detach = 1` and their headless agent CLI as `commande_reveil`; `notes` is only for a Microsoft 365 account; `none` wakes nothing. Then run `visum wakeup test --dry-run` and `visum wakeup test` (see [`TRIGGERS.md`](TRIGGERS.md)).
+  - **→ ask the owner**: which program wakes the agent, and whether they accept that one agent runs at a time.
+- **Reports of automatic sends**: in `command` and `none` modes they reach you in the answer of the send (`report.relay`, `report.text`); pass `report.text` to the owner as it is ([`ASSISTANT.md`](ASSISTANT.md#reports-of-automatic-sends)).
+- **Self-notes chat mandate** (Microsoft 365 accounts only) so you can reply to the owner in their self-notes chat: see [`INSTALL.md`](INSTALL.md) §6.
   - **→ ask the owner**: write the authorization sentence in their self-notes chat: that is their approval, cited with `--approval`.
 - **Background scheduling**: activate only when the owner is ready ([`INSTALL.md`](INSTALL.md) §6).
   - **→ ask the owner**: confirmation before enabling scheduled collection.

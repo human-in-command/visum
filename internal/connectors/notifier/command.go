@@ -62,21 +62,36 @@ func WakeArgv(conf core.Config, line string, tr *core.Translator) ([]string, err
 	return append(argv, line), nil
 }
 
+// CommandOutcome is what one waited run of the wake command came to.
+type CommandOutcome struct {
+	OK       bool
+	Exited   bool // the command gave an exit status
+	Code     int
+	TimedOut bool
+	Detail   string
+}
+
 // Wake implements core.WakeupNotifier. A configuration error is an error; a command that fails is a fact
 // (false and its output).
 func (c *CommandNotifier) Wake(ctx context.Context, text string) (bool, string, error) {
+	outcome, err := c.Try(ctx, text)
+	return outcome.OK, outcome.Detail, err
+}
+
+// Try runs the wake command once and tells what came of it.
+func (c *CommandNotifier) Try(ctx context.Context, text string) (CommandOutcome, error) {
 	line, refused := core.WakeLine(text, c.Tr)
 	if refused != "" {
-		return false, refused, nil
+		return CommandOutcome{Detail: refused}, nil
 	}
 	argv, err := WakeArgv(c.Conf, line, c.Tr)
 	if err != nil {
-		return false, "", err
+		return CommandOutcome{}, err
 	}
 	raw, present := c.Conf.Value("notification", "delai_s")
 	seconds, err := core.NotificationCommandDelay(raw, present, c.Tr)
 	if err != nil {
-		return false, "", err
+		return CommandOutcome{}, err
 	}
 	run := c.Run
 	if run == nil {
@@ -84,13 +99,15 @@ func (c *CommandNotifier) Wake(ctx context.Context, text string) (bool, string, 
 	}
 	res, err := run(ctx, argv, time.Duration(seconds)*time.Second)
 	if err != nil {
-		return false, c.failure(err, argv[0], seconds), nil
+		return CommandOutcome{TimedOut: errors.Is(err, ErrCommandTimeout),
+			Detail: c.failure(err, argv[0], seconds)}, nil
 	}
 	out := strings.TrimSpace(res.Stdout + res.Stderr)
 	if res.Code != 0 {
-		return false, strings.TrimSpace(fmt.Sprintf("code %d : %s", res.Code, out)), nil
+		return CommandOutcome{Exited: true, Code: res.Code,
+			Detail: strings.TrimSpace(fmt.Sprintf("code %d : %s", res.Code, out))}, nil
 	}
-	return true, out, nil
+	return CommandOutcome{OK: true, Exited: true, Detail: out}, nil
 }
 
 // failure is the detail of a command that gave no exit code.
