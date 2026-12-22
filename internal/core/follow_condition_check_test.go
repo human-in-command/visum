@@ -84,6 +84,11 @@ func TestFollowRuleRefusals(t *testing.T) {
 		{when(`"conversation":5,"space":9`), "never_matches", "space"},
 		{when(`"person":3,"nature":"human"`), "never_matches", "nature"},
 		{unless(`"person":3`, `"person":[3,4]`), "unless_always", "person"},
+		{unless(`"channel_type":"agenda"`, `"channel_kind":"calendar"`), "unless_always", "channel_kind"},
+		{unless(`"event_change":"cancelled"`, `"channel_type":"agenda"`), "unless_always", "channel_type"},
+		{unless(`"team":"team-a"`, `"channel_type":"canal_equipe"`), "unless_always", "channel_type"},
+		{unless(`"conversation":5`, `"channel_type":"chat_1a1"`), "unless_always", "channel_type"},
+		{unless(`"conversation":5`, `"channel_kind":"instant_messaging"`), "unless_always", "channel_kind"},
 		{unless(`"person":3`, `"person":4`), "unless_never", "person"},
 		{unless(`"team":"team-a"`, `"channel_kind":"mailbox"`), "unless_never", "channel_kind"},
 	}
@@ -105,6 +110,22 @@ func TestFollowRuleRefusals(t *testing.T) {
 		}
 		if err := checkFollowRule(`{"when":{"known":true},"level":"loud"}`, ctx, tr); err == nil {
 			t.Errorf("%s: unknown level accepted", lang)
+		}
+	}
+}
+
+// The unreadable rule is refused with a readable example, and an unknown conversation implies nothing.
+func TestFollowRuleExampleAndUnknownConversation(t *testing.T) {
+	for _, lang := range []string{"en", "fr"} {
+		tr := mustTranslator(t, lang)
+		err := checkFollowRule(`nonsense`, FollowRuleContext{}, tr)
+		if err == nil || !strings.HasSuffix(err.Error(), `{"when":{"domain":"shop.example"},"level":"mute"}`) ||
+			strings.Contains(err.Error(), "{{") {
+			t.Errorf("%s: %v", lang, err)
+		}
+		open := `{"when":{"conversation":7},"unless":[{"channel_type":"chat_1a1"}],"level":"mute"}`
+		if err := checkFollowRule(open, FollowRuleContext{}, tr); err != nil {
+			t.Errorf("%s: an unknown conversation implies nothing: %v", lang, err)
 		}
 	}
 }

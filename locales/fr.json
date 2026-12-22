@@ -1956,7 +1956,7 @@
   "msg.services_suivi.bad_level": "niveau : attendu l'une des valeurs {valeurs}",
   "msg.services_suivi.not_found": "règle de suivi #{id} introuvable",
   "msg.services_suivi.already_removed": "règle de suivi #{id} déjà retirée",
-  "msg.follow_rule.not_json": "règle : un seul objet JSON attendu, par exemple {{\"when\":{{\"domain\":\"shop.example\"}},\"level\":\"mute\"}}",
+  "msg.follow_rule.not_json": "règle : un seul objet JSON attendu, par exemple {example}",
   "msg.follow_rule.unknown_key": "règle : clé {key} inconnue (attendues : when, unless, level, priority)",
   "msg.follow_rule.duplicate_key": "règle : {key} est écrite deux fois",
   "msg.follow_rule.bad_shape": "règle : {key} n'a pas le bon type JSON (when : objet, unless : liste d'objets, level : texte, priority : entier)",

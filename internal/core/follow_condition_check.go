@@ -40,7 +40,7 @@ func ValidateFollowConditionRule(rule FollowConditionRule, ctx FollowRuleContext
 		}
 	}
 	for _, clause := range rule.Unless {
-		if followImplies(rule.When, clause) {
+		if followImplies(rule.When, clause, ctx) {
 			return followRuleError(tr, "unless_always", StringParam("facts", followFactNames(clause)))
 		}
 		if err := followClauseMeets(rule.When, clause, ctx, tr); err != nil {
@@ -118,17 +118,26 @@ type followWorld struct {
 	social      bool
 }
 
-// followNeverMatches names the fact that leaves no message able to satisfy the condition.
-func followNeverMatches(c FollowCondition, ctx FollowRuleContext) (FollowFact, bool) {
-	worlds := []followWorld{{channelType: "agenda"}}
+// followWorlds are the places a message satisfying the condition can come from; with none, the fact
+// that left none.
+func followWorlds(c FollowCondition, ctx FollowRuleContext) ([]followWorld, FollowFact) {
+	worlds := []followWorld{{channelType: ChannelAgenda}}
 	for _, channelType := range []string{ChannelMail, "chat_1a1", "chat_groupe", ChannelTypeTeam} {
 		worlds = append(worlds, followWorld{channelType, false}, followWorld{channelType, true})
 	}
 	for _, fact := range c.facts() {
 		worlds = slices.DeleteFunc(worlds, func(w followWorld) bool { return !followWorldAllows(w, fact, c[fact], ctx) })
 		if len(worlds) == 0 {
-			return fact, true
+			return nil, fact
 		}
+	}
+	return worlds, ""
+}
+
+// followNeverMatches names the fact that leaves no message able to satisfy the condition.
+func followNeverMatches(c FollowCondition, ctx FollowRuleContext) (FollowFact, bool) {
+	if worlds, fact := followWorlds(c, ctx); len(worlds) == 0 {
+		return fact, true
 	}
 	return followStoredMismatch(c, ctx)
 }
@@ -187,17 +196,22 @@ func followStoredMismatch(c FollowCondition, ctx FollowRuleContext) (FollowFact,
 	return "", false
 }
 
-// followImplies says whether clause holds whenever when holds: each of its facts is in when, with no
-// value beyond the clause's. A group list in when means "in one of them", so the same test holds.
-func followImplies(when, clause FollowCondition) bool {
+// followImplies says whether clause holds whenever when holds. A channel type or kind is implied when
+// every place `when` leaves possible satisfies it, whatever fact narrowed them. Any other fact must be
+// in when, with no value beyond the clause's: a group list in when means "in one of them", so the same
+// test holds.
+func followImplies(when, clause FollowCondition, ctx FollowRuleContext) bool {
+	worlds, _ := followWorlds(when, ctx)
 	for fact, values := range clause {
-		if len(when[fact]) == 0 {
-			return false
-		}
-		for _, v := range when[fact] {
-			if !slices.Contains(values, v) {
+		if fact == FactChannelType || fact == FactChannelKind {
+			if slices.ContainsFunc(worlds, func(w followWorld) bool { return !followWorldAllows(w, fact, values, ctx) }) {
 				return false
 			}
+			continue
+		}
+		if len(when[fact]) == 0 ||
+			slices.ContainsFunc(when[fact], func(v FollowValue) bool { return !slices.Contains(values, v) }) {
+			return false
 		}
 	}
 	return true

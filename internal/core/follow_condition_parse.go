@@ -27,6 +27,9 @@ type FollowRuleResolver func(fact FollowFact, ref FollowRuleRef) (int64, error)
 // followNatureInput are the public spellings of the stored natures.
 var followNatureInput = map[string]string{"human": "humain", "list": "liste"} //nolint:misspell // stored natures shared with Python
 
+// followRuleExample is the rule a refusal of unreadable JSON shows.
+const followRuleExample = `{"when":{"domain":"shop.example"},"level":"mute"}`
+
 // followRuleError is a usage refusal of a rule, worded by the catalogue.
 func followRuleError(tr *Translator, key string, params ...Param) error {
 	return &AppError{Reason: tr.T("msg.follow_rule."+key, params...)}
@@ -96,7 +99,7 @@ func ParseFollowRule(text string, resolve FollowRuleResolver, tr *Translator) (F
 		}
 	}
 	if err != nil || !doc.isMap {
-		return FollowConditionRule{}, followRuleError(tr, "not_json")
+		return FollowConditionRule{}, followRuleError(tr, "not_json", StringParam("example", followRuleExample))
 	}
 	rule := FollowConditionRule{}
 	seen := map[string]bool{}

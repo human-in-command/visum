@@ -1956,7 +1956,7 @@
   "msg.services_suivi.bad_level": "level: expected one of {valeurs}",
   "msg.services_suivi.not_found": "follow-up rule #{id} not found",
   "msg.services_suivi.already_removed": "follow-up rule #{id} already removed",
-  "msg.follow_rule.not_json": "rule: expected one JSON object, such as {{\"when\":{{\"domain\":\"shop.example\"}},\"level\":\"mute\"}}",
+  "msg.follow_rule.not_json": "rule: expected one JSON object, such as {example}",
   "msg.follow_rule.unknown_key": "rule: unknown key {key} (expected: when, unless, level, priority)",
   "msg.follow_rule.duplicate_key": "rule: {key} is written twice",
   "msg.follow_rule.bad_shape": "rule: {key} has the wrong JSON type (when: object, unless: list of objects, level: text, priority: integer)",
