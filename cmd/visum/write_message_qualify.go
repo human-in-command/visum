@@ -162,7 +162,7 @@ func qualifyOutput(ctx context.Context, native nativeRead, in store.MessageQuali
 	after := result.After
 	fields := []core.Field{
 		fld("id", core.IntValue(in.ID)),
-		fld("modifies", englishFieldNames(native.rt.tr, result.Modified)), //nolint:misspell // internal key, translated at the boundary
+		fld("modifies", englishFieldNames(native.rt.tr, result.Modified)),  //nolint:misspell // internal key, translated at the boundary
 		fld("statut", core.StringValue(after.Status)),                      //nolint:misspell // internal key, translated at the boundary
 		fld("sujet_id", int64PtrValue(after.TopicID)),                      //nolint:misspell // internal key, translated at the boundary
 		fld("dossier_id", int64PtrValue(after.CaseID)),                     //nolint:misspell // internal key, translated at the boundary
