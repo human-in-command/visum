@@ -145,18 +145,24 @@ func collectQuietSummary(data core.Value) quietSummary {
 		}
 	}
 	if per, ok := data.Object.Get("par_compte"); ok && per.Kind == core.ValueObject { //nolint:misspell // internal key, translated at the boundary
-		for _, slug := range per.Object.Keys() {
-			report, _ := per.Object.Get(slug)
-			if report.Kind != core.ValueObject {
-				continue
-			}
-			s.readReport(report.Object)
-			if v, ok := report.Object.Get("erreur"); ok && v.Kind == core.ValueString { //nolint:misspell // internal key, translated at the boundary
-				s.errs = append(s.errs, slug+" : "+v.Text)
-			}
-		}
+		s.readAccounts(per.Object)
 	}
 	return s
+}
+
+// readAccounts adds to the summary what a multi-account pass carries, one block per account: its counts and,
+// as `runMany` reports it, its error behind the account slug.
+func (s *quietSummary) readAccounts(per core.OrderedObject) {
+	for _, slug := range per.Keys() {
+		report, _ := per.Get(slug)
+		if report.Kind != core.ValueObject {
+			continue
+		}
+		s.readReport(report.Object)
+		if v, ok := report.Object.Get("erreur"); ok && v.Kind == core.ValueString { //nolint:misspell // internal key, translated at the boundary
+			s.errs = append(s.errs, slug+" : "+v.Text)
+		}
+	}
 }
 
 // readReport adds to the summary what the report of one account carries: its inserted messages, its wake-ups and
