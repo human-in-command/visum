@@ -78,57 +78,89 @@ func RouteWakeups(wakeups []PlannedWakeup, routing WakeupRouting, tr *Translator
 	keys := subscribedKeys(routing)
 	routed := []RoutedWakeup{}
 	for _, wakeup := range wakeups {
-		shares := make([][]int64, len(keys))
-		takes := make([]bool, len(keys))
-		rest := []int64{}
-		for i, key := range keys {
-			takes[i] = len(wakeup.MessageIDs) == 0 && key.Reach == nil && key.subscribes(wakeup.Reason, nil)
+		shares, err := splitWakeup(wakeup, keys, routing.Messages).routed(routing.Messages, tr)
+		if err != nil {
+			return nil, err
 		}
-		seen := map[int64]bool{}
-		for _, id := range wakeup.MessageIDs {
-			if seen[id] {
-				continue
-			}
-			seen[id] = true
-			message, known := routing.Messages[id]
-			taken := false
-			for i, key := range keys {
-				if known && key.Reach.HoldsChannel(message.ChannelID) && key.subscribes(wakeup.Reason, &message) {
-					shares[i] = append(shares[i], id)
-					takes[i], taken = true, true
-				}
-			}
-			if !taken {
-				rest = append(rest, id)
-			}
-		}
-		nobody := len(wakeup.MessageIDs) == 0 && !slices.Contains(takes, true)
-		if len(rest) > 0 || nobody {
-			share, err := wakeupShare(wakeup, rest, len(seen), routing.Messages, tr)
-			if err != nil {
-				return nil, err
-			}
-			routed = append(routed, RoutedWakeup{KeyID: MainWakeupKey, Wakeup: share})
-		}
-		for i, key := range keys {
-			if !takes[i] {
-				continue
-			}
-			share, err := wakeupShare(wakeup, shares[i], len(seen), routing.Messages, tr)
-			if err != nil {
-				return nil, err
-			}
-			entry := RoutedWakeup{KeyID: key.ID, Wakeup: share}
-			if wakeup.Reason == WakeupOwner {
-				entry.CardPrefix = key.Label
-				entry.Wakeup.MergeInto = cloneInt64Ptr(key.OpenOwnerWakeupID)
-			} else {
-				entry.Wakeup.MergeInto = cloneInt64Ptr(key.OpenWakeupID)
-			}
-			routed = append(routed, entry)
-		}
+		routed = append(routed, shares...)
 	}
 	return routed, nil
+}
+
+// wakeupSplit is who takes what of one planned wake-up: the share of each key, in the order of keys, and the messages
+// left to the main path.
+type wakeupSplit struct {
+	wakeup PlannedWakeup
+	keys   []subscribedKey
+	takes  []bool
+	shares [][]int64
+	rest   []int64
+	total  int // the distinct messages of the wake-up
+}
+
+// splitWakeup gives each message of a wake-up to the keys that subscribed to it, and a wake-up with none to the keys
+// that subscribed to its reason.
+func splitWakeup(wakeup PlannedWakeup, keys []subscribedKey, facts map[int64]WakeupRouteMessage) wakeupSplit {
+	split := wakeupSplit{wakeup: wakeup, keys: keys, takes: make([]bool, len(keys)), shares: make([][]int64, len(keys)),
+		rest: []int64{}}
+	for i, key := range keys {
+		split.takes[i] = len(wakeup.MessageIDs) == 0 && key.Reach == nil && key.subscribes(wakeup.Reason, nil)
+	}
+	seen := map[int64]bool{}
+	for _, id := range wakeup.MessageIDs {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		if message, known := facts[id]; !known || !split.give(id, message) {
+			split.rest = append(split.rest, id)
+		}
+	}
+	split.total = len(seen)
+	return split
+}
+
+// give adds a message to the share of every key that subscribed to it and may see it; false when none did.
+func (s *wakeupSplit) give(id int64, message WakeupRouteMessage) bool {
+	taken := false
+	for i, key := range s.keys {
+		if key.Reach.HoldsChannel(message.ChannelID) && key.subscribes(s.wakeup.Reason, &message) {
+			s.shares[i] = append(s.shares[i], id)
+			s.takes[i], taken = true, true
+		}
+	}
+	return taken
+}
+
+// routed writes the shares, the main path first and then the keys.
+func (s wakeupSplit) routed(facts map[int64]WakeupRouteMessage, tr *Translator) ([]RoutedWakeup, error) {
+	out := []RoutedWakeup{}
+	nobody := len(s.wakeup.MessageIDs) == 0 && !slices.Contains(s.takes, true)
+	if len(s.rest) > 0 || nobody {
+		share, err := wakeupShare(s.wakeup, s.rest, s.total, facts, tr)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, RoutedWakeup{KeyID: MainWakeupKey, Wakeup: share})
+	}
+	for i, key := range s.keys {
+		if !s.takes[i] {
+			continue
+		}
+		share, err := wakeupShare(s.wakeup, s.shares[i], s.total, facts, tr)
+		if err != nil {
+			return nil, err
+		}
+		entry := RoutedWakeup{KeyID: key.ID, Wakeup: share}
+		if s.wakeup.Reason == WakeupOwner {
+			entry.CardPrefix = key.Label
+			entry.Wakeup.MergeInto = cloneInt64Ptr(key.OpenOwnerWakeupID)
+		} else {
+			entry.Wakeup.MergeInto = cloneInt64Ptr(key.OpenWakeupID)
+		}
+		out = append(out, entry)
+	}
+	return out, nil
 }
 
 // subscribedKey is a key that may receive, with its subscriptions.
