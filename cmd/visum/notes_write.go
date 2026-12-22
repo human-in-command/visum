@@ -90,7 +90,7 @@ func (n notesWriter) SendNotes(ctx context.Context, text, nature string) (core.N
 // still held back, which the line announces.
 func (n notesWriter) gate(ctx context.Context, channelID int64) (string, int, error) {
 	tr := n.native.rt.tr
-	suspended, _, err := n.native.db.Setting(ctx, "auto_suspendu")
+	suspended, err := n.native.db.AutoSuspended(ctx)
 	if err != nil {
 		return "", 0, err
 	}
@@ -103,7 +103,7 @@ func (n notesWriter) gate(ctx context.Context, channelID int64) (string, int, er
 	if err != nil {
 		return "", 0, err
 	}
-	decision := core.DecideNotification(suspended == "1", sent, limit, tr)
+	decision := core.DecideNotification(suspended, sent, limit, tr)
 	if !decision.Send {
 		return decision.Reason, held, nil
 	}

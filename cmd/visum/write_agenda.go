@@ -408,7 +408,7 @@ func (c *agendaWriteCall) assembleFlow(ctx context.Context, mode core.SendMode, 
 	if err != nil {
 		return core.CalendarWriteFlow{}, c.fail(err), true
 	}
-	autoVal, _, err := c.native.db.Setting(ctx, "auto_suspendu") //nolint:misspell // setting key shared with Python
+	autoSuspended, err := c.native.db.AutoSuspended(ctx)
 	if err != nil {
 		return core.CalendarWriteFlow{}, failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
 	}
@@ -445,7 +445,7 @@ func (c *agendaWriteCall) assembleFlow(ctx context.Context, mode core.SendMode, 
 	return core.CalendarWriteFlow{
 		HasChannel: c.channel != nil, HasPreflight: hasPreflight, DryRun: c.dryRun,
 		Action: core.ActionRequest{
-			Mode: mode, AutoSuspended: autoVal == "1", Approval: approval, ApprovalRefusal: firstGate,
+			Mode: mode, AutoSuspended: autoSuspended, Approval: approval, ApprovalRefusal: firstGate,
 			Mandate: mandate, VerifyMode: verifyMode, Now: now,
 		},
 		ExtraGateRefusal: extraGate, Alerts: alerts, Commitment: commitment, Preflight: sealed,

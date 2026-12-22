@@ -200,11 +200,11 @@ func sendMandateOf(ctx context.Context, c *sql.Conn, facts *SendFacts) error {
 // sendOwnerFactsOf reads the kill switch, whether the owner wrote the message answered, its unread attachments, and who
 // the owner is.
 func sendOwnerFactsOf(ctx context.Context, c *sql.Conn, message map[string]any, facts *SendFacts) error {
-	suspended, err := oneRow(ctx, c, "SELECT valeur FROM reglage WHERE cle='auto_suspendu'")
+	suspended, err := autoSuspendedOnConn(ctx, c)
 	if err != nil {
 		return err
 	}
-	facts.AutoSuspended = suspended != nil && rowString(suspended, "valeur") == "1"
+	facts.AutoSuspended = suspended
 	facts.AuthorIsOwner = mustInt(message, "de_titulaire") != 0
 	if author := intPtr(message, "auteur_personne_id"); author != nil && *author != 0 && !facts.AuthorIsOwner {
 		person, err := oneRow(ctx, c, "SELECT est_titulaire FROM personne WHERE id=?", *author)

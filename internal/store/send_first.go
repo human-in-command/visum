@@ -167,11 +167,9 @@ func (d *DB) FirstSendFactsOf(ctx context.Context, in FirstSendFactsInput) (Send
 		if err = sendMandateOf(ctx, c, &facts); err != nil {
 			return err
 		}
-		suspended, err := oneRow(ctx, c, "SELECT valeur FROM reglage WHERE cle='auto_suspendu'")
-		if err != nil {
+		if facts.AutoSuspended, err = autoSuspendedOnConn(ctx, c); err != nil {
 			return err
 		}
-		facts.AutoSuspended = suspended != nil && rowString(suspended, "valeur") == "1"
 		if facts.OwnerIDs, err = ownerIDsOnConn(ctx, c); err != nil {
 			return err
 		}

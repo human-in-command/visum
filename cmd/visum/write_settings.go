@@ -56,7 +56,7 @@ func autoSuspendVerb(native nativeRead, v *leafValues, internal string, wantJSON
 			return outcome.code
 		}
 	}
-	if err := native.db.SetSetting(context.Background(), "auto_suspendu", "1", v.globals.actor, approval.ID); err != nil {
+	if err := native.db.SetSetting(context.Background(), core.KillSwitchSetting, "1", v.globals.actor, approval.ID); err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	return autoStateAnswer(native, internal, warnings, wantJSON, stdout, stderr)
@@ -77,7 +77,7 @@ func autoResumeVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	if outcome != nil {
 		return outcome.code
 	}
-	if err := native.db.SetSetting(context.Background(), "auto_suspendu", "0", v.globals.actor, approval.ID); err != nil {
+	if err := native.db.SetSetting(context.Background(), core.KillSwitchSetting, "0", v.globals.actor, approval.ID); err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	return autoStateAnswer(native, internal, nil, wantJSON, stdout, stderr)

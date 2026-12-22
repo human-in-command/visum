@@ -416,15 +416,6 @@ func (d *DB) MailDeliveryConflict(ctx context.Context, key string) (uncertainID,
 	return uncertainID, sentID, err
 }
 
-// AutoSuspended reports whether `[reglage] auto_suspendu == '1'`.
-func (d *DB) AutoSuspended(ctx context.Context) (bool, error) {
-	val, found, err := d.Setting(ctx, "auto_suspendu")
-	if err != nil {
-		return false, err
-	}
-	return found && val == "1", nil
-}
-
 // IsMailApprovalRefusal reports a refusal returned by `CheckNotesApprovalReadOnly`.
 func IsMailApprovalRefusal(err error) bool {
 	var refusals *core.RefusalsError

@@ -153,11 +153,9 @@ func (d *DB) welcomeCore(ctx context.Context, opts WelcomeOptions, tr *core.Tran
 	if phaseFound {
 		result.Phase = &phase
 	}
-	auto, autoFound, err := d.Setting(ctx, "auto_suspendu")
-	if err != nil {
+	if result.AutoSuspended, err = d.AutoSuspended(ctx); err != nil {
 		return err
 	}
-	result.AutoSuspended = autoFound && auto == "1"
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		ownerRow, err := oneRow(ctx, c, "SELECT valeur FROM reglage WHERE cle='titulaire_nom'")
 		if err != nil {

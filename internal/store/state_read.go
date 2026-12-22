@@ -183,11 +183,11 @@ func (d *DB) StateSnapshot(ctx context.Context, nowISO string) (out StateSnapsho
 			*setting.dst = &text
 		}
 	}
-	auto, found, serr := d.Setting(ctx, "auto_suspendu")
+	auto, serr := d.AutoSuspended(ctx)
 	if serr != nil {
 		return StateSnapshot{}, serr
 	}
-	out.AutoSuspended = found && auto == "1"
+	out.AutoSuspended = auto
 	path, perr := d.DatabaseListPath(ctx)
 	if perr != nil {
 		return StateSnapshot{}, perr
