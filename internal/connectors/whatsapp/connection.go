@@ -70,7 +70,7 @@ func (c *Connector) deviceState(ctx context.Context) (deviceState, error) {
 	if c.settings.deviceID == "" {
 		return c.slotStates(ctx)
 	}
-	req, resp, err := c.doGetJSON(ctx, "/devices/"+wire.QuotePath(c.settings.deviceID)+"/status", nil, 0)
+	req, resp, err := c.doGetDeviceJSON(ctx, "/devices/"+wire.QuotePath(c.settings.deviceID)+"/status")
 	if err != nil {
 		return deviceState{}, err
 	}

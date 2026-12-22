@@ -1,5 +1,6 @@
-// The incremental chats pass of the WhatsApp (GOWA) adapter (`collecter` of `assistant/connecteurs/whatsapp/`): per-chat
-// cursors, the window kept for a chat discovered after the first pass, and the warning of a chat that failed.
+// The incremental chats pass of the WhatsApp (GOWA) adapter (`collecter` of `assistant/connecteurs/whatsapp/`): the
+// session check first (session.go), per-chat cursors, unchanged chats skipped, the window kept for a chat discovered
+// after the first pass, and the warning of a chat that failed.
 
 package whatsapp
 
@@ -39,6 +40,9 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 	next := copyChatCursorsWithPrefix(prev)
 	unknownThreshold := unknownChatThreshold(prev, nil)
 
+	if err := c.checkSession(ctx); err != nil {
+		return core.Collection{}, err
+	}
 	rawChats, err := c.listRawChats(ctx, maxChatPages)
 	if err != nil {
 		return core.Collection{}, err
@@ -82,6 +86,9 @@ func (c *Connector) collectChats(ctx context.Context, rawChats []map[string]any,
 			continue
 		}
 		prevCur, hasPrev := state.prev[jid]
+		if hasPrev && chatUnchanged(raw, prevCur) {
+			continue // its cursor is already carried over by copyChatCursorsWithPrefix
+		}
 		rawMsgs, err := c.listRawMessages(ctx, jid, maxMessagePages, defaultPageSize, prevCur.TS)
 		if err != nil {
 			state.warnings = append(state.warnings, "whatsapp "+jid+" : "+err.Error())

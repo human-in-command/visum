@@ -16,7 +16,7 @@ func TestCollectInitialEmptyAndIncremental(t *testing.T) {
 	ctx := context.Background()
 	var seenQueries []string
 	var inbox []map[string]any
-	rt := stubRoundTripper(func(req *http.Request) (*http.Response, error) {
+	rt := withHealthy(func(req *http.Request) (*http.Response, error) {
 		seenQueries = append(seenQueries, req.URL.RawQuery)
 		if !strings.HasPrefix(req.Header.Get("Authorization"), "Basic ") || req.Header.Get("Accept") != "application/json" {
 			t.Fatalf("missing Basic auth or Accept header: %+v", req.Header)
@@ -77,7 +77,7 @@ func TestCollectInitialEmptyAndIncremental(t *testing.T) {
 func TestCollectCorruptedChatCursorAndUnreadableReplies(t *testing.T) {
 	ctx := context.Background()
 	var gotFrom string
-	conn, err := openWithTransport(t, baseSettings(), stubRoundTripper(func(req *http.Request) (*http.Response, error) {
+	conn, err := openWithTransport(t, baseSettings(), withHealthy(func(req *http.Request) (*http.Response, error) {
 		gotFrom = req.URL.Query().Get("from")
 		return jsonResponse(200, []any{}), nil
 	}), nil)
@@ -100,7 +100,7 @@ func TestCollectCorruptedChatCursorAndUnreadableReplies(t *testing.T) {
 		"no list":    `{"ok":true}`,
 		"bad fields": `{"messages":"oops"}`,
 	} {
-		badConn, _ := openWithTransport(t, baseSettings(), stubRoundTripper(func(*http.Request) (*http.Response, error) {
+		badConn, _ := openWithTransport(t, baseSettings(), withHealthy(func(*http.Request) (*http.Response, error) {
 			return textResponse(200, body, nil), nil
 		}), nil)
 		_, err := badConn.Collect(ctx, core.CollectRequest{})
@@ -114,7 +114,7 @@ func TestCollectCorruptedChatCursorAndUnreadableReplies(t *testing.T) {
 func TestCollectPaginationIsBounded(t *testing.T) {
 	ctx := context.Background()
 	pages := 0
-	conn, err := openWithTransport(t, baseSettings(), stubRoundTripper(func(*http.Request) (*http.Response, error) {
+	conn, err := openWithTransport(t, baseSettings(), withHealthy(func(*http.Request) (*http.Response, error) {
 		pages++
 		batch := make([]map[string]any, pageSize)
 		for i := range batch {

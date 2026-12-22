@@ -53,7 +53,7 @@ func TestWhatsAppCollectBehavior(t *testing.T) {
 		},
 	}
 	var seenHeaders []http.Header
-	rt := stubRoundTripper(func(req *http.Request) (*http.Response, error) {
+	rt := withLoggedIn(func(req *http.Request) (*http.Response, error) {
 		seenHeaders = append(seenHeaders, req.Header.Clone())
 		switch req.URL.EscapedPath() {
 		case "/chats":

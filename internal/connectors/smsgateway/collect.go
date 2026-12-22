@@ -1,6 +1,6 @@
-// The incremental inbox pass (`collecter` of `assistant/connecteurs/sms_gateway/connecteur.py`): bounded `GET /inbox`
-// pages with a `from` cursor and per-channel timestamps. On any read failure (including an unreadable 200 answer), the
-// pass fails with an error so cursors stay untouched.
+// The incremental inbox pass (`collecter` of `assistant/connecteurs/sms_gateway/connecteur.py`): the health read first
+// (collect_health.go), then bounded `GET /inbox` pages with a `from` cursor and per-channel timestamps. On any read
+// failure (including an unreadable 200 answer), the pass fails with an error so cursors stay untouched.
 
 package smsgateway
 
@@ -20,6 +20,10 @@ import (
 func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (core.Collection, error) {
 	if request.Scope == core.CollectWithoutTeams || request.Scope == core.CollectNotes {
 		return core.Collection{Cursors: wire.CloneCursors(request.Cursors)}, nil
+	}
+	healthWarning, err := c.passHealth(ctx)
+	if err != nil {
+		return core.Collection{}, err
 	}
 	prevChats, hasChats := parseChatStamps(request.Cursors)
 	since := cmp.Or(
@@ -66,6 +70,9 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 		Messages:  messages,
 		Cursors:   cursors,
 		FirstPass: initial,
+	}
+	if healthWarning != "" {
+		out.Warnings = []string{healthWarning}
 	}
 	if initial {
 		out.InitialSections = []string{"chats"}
