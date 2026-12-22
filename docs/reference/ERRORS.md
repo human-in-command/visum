@@ -116,7 +116,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `preflight_text_different` | The text does not match the confirmed SHA-256 hash. | `visum preflight confirm PF-N` with the final text |
 | `proposal_email_different` | The email is not exactly the approved proposal (text, recipients, subject, attachments). | for a reply with the approved text, keep the proposal and add the owner's approval for the rest: `visum mail reply --message N --proposal ID --approval "…" --preflight PF-N` |
 | `proposal_for_other_message` | The proposal answers another message. | `visum proposal list` |
-| `proposal_missing` | Proposal mode needs an approved proposal. | `visum propose`, then the owner decides: `visum proposal decide` |
+| `proposal_missing` | Proposal mode needs a proposal the owner decided; the owner's approval alone does not replace it for a chat send. | `visum propose`, then the owner decides: `visum proposal decide`, then `visum send --proposal ID` |
 | `proposal_not_an_email` | The proposal is not a reply to an email. | `visum proposal show ID` |
 | `proposal_not_validated` | The proposal is not approved by the owner (open, refused or already sent). | `visum proposal show ID` |
 | `proposal_with_message` | The proposal answers a message: it is sent as a reply, not as a new chat. | — |
