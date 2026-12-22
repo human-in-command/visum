@@ -168,7 +168,7 @@ func TestParseReactionsSkipsInvalidKeepsValid(t *testing.T) {
 
 func collectWith(t *testing.T, rt http.RoundTripper, req core.CollectRequest) core.Collection {
 	t.Helper()
-	c, err := openWithTransport(t, baseSettings(), rt, contracttest.NoConfig{})
+	c, err := openWithTransport(t, baseSettings(), withLoggedIn(rt.RoundTrip), contracttest.NoConfig{})
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}

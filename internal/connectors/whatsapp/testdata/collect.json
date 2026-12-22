@@ -1,6 +1,19 @@
 [
   {
     "method": "GET",
+    "url": "http://127.0.0.1:3000/devices/synthetic-device-slot-1/status",
+    "status": 200,
+    "json": {
+      "code": "SUCCESS",
+      "results": {
+        "device_id": "synthetic-device-slot-1",
+        "is_connected": true,
+        "is_logged_in": true
+      }
+    }
+  },
+  {
+    "method": "GET",
     "url": "http://127.0.0.1:3000/chats?limit=100&offset=0",
     "status": 200,
     "json": {

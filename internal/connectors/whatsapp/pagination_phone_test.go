@@ -20,7 +20,7 @@ func TestWhatsAppUnreadablePagination(t *testing.T) {
 	// 1. Unreadable /chats response (HTML or truncated JSON) fails Collect with *core.ConnectorError and sends Accept.
 	for _, body := range []string{"<html><body>login</body></html>", `{"results":{"data":[`} {
 		var acceptSeen string
-		conn, err := openWithTransport(t, baseSettings(), stubRoundTripper(func(req *http.Request) (*http.Response, error) {
+		conn, err := openWithTransport(t, baseSettings(), withLoggedIn(func(req *http.Request) (*http.Response, error) {
 			acceptSeen = req.Header.Get("Accept")
 			return textHTTPResponse(http.StatusOK, body, nil), nil
 		}), nil)
@@ -42,7 +42,7 @@ func TestWhatsAppUnreadablePagination(t *testing.T) {
 	for i := range fullPage {
 		fullPage[i] = map[string]any{"jid": "status@broadcast"}
 	}
-	page2Conn, err := openWithTransport(t, baseSettings(), stubRoundTripper(func(req *http.Request) (*http.Response, error) {
+	page2Conn, err := openWithTransport(t, baseSettings(), withLoggedIn(func(req *http.Request) (*http.Response, error) {
 		if req.URL.Query().Get("offset") == "0" {
 			return jsonHTTPResponse(200, map[string]any{
 				"results": map[string]any{
@@ -72,7 +72,7 @@ func TestWhatsAppUnreadablePagination(t *testing.T) {
 			"wa:` + testGroupJID + `":{"ts":"2026-01-15T08:00:00Z","vus":["wa:G1"]}
 		}`),
 	}
-	chatFailConn, err := openWithTransport(t, baseSettings(), stubRoundTripper(func(req *http.Request) (*http.Response, error) {
+	chatFailConn, err := openWithTransport(t, baseSettings(), withLoggedIn(func(req *http.Request) (*http.Response, error) {
 		switch req.URL.EscapedPath() {
 		case "/chats":
 			return jsonHTTPResponse(200, map[string]any{"results": map[string]any{"data": chatsData}}), nil

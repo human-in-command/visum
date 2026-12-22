@@ -202,6 +202,23 @@ func (c *Connector) doGetAbsolute(
 func (c *Connector) doGetAbsoluteWithAccept(
 	ctx context.Context, targetURL string, maxBytes int64, accept string,
 ) (connectors.Request, *connectors.Response, error) {
+	req := c.getRequest(targetURL, maxBytes, accept)
+	resp, err := c.client.Do(ctx, req)
+	return req, resp, err
+}
+
+// doGetDeviceJSON is doGetJSON for a path that names the device slot, a secret setting: an error tells the host only.
+func (c *Connector) doGetDeviceJSON(
+	ctx context.Context, apiPath string,
+) (connectors.Request, *connectors.Response, error) {
+	req := c.getRequest(c.settings.baseURLText+"/"+strings.TrimLeft(apiPath, "/"), 0, "application/json")
+	req.HidePath = true
+	resp, err := c.client.Do(ctx, req)
+	return req, resp, err
+}
+
+// getRequest is a GET with the credential and the device header.
+func (c *Connector) getRequest(targetURL string, maxBytes int64, accept string) connectors.Request {
 	headers := http.Header{}
 	if accept != "" {
 		headers.Set("Accept", accept)
@@ -209,15 +226,13 @@ func (c *Connector) doGetAbsoluteWithAccept(
 	if c.settings.deviceID != "" {
 		headers.Set("X-Device-Id", c.settings.deviceID)
 	}
-	req := connectors.Request{
+	return connectors.Request{
 		Method:     http.MethodGet,
 		URL:        targetURL,
 		Header:     headers,
 		Credential: c.settings.credential,
 		MaxBytes:   maxBytes,
 	}
-	resp, err := c.client.Do(ctx, req)
-	return req, resp, err
 }
 
 func (c *Connector) doPostWrite(

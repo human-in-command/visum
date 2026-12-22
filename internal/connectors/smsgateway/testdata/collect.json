@@ -1,6 +1,18 @@
 [
   {
     "method": "GET",
+    "url": "https://sms-gateway.example.test/health",
+    "status": 200,
+    "json": {
+      "status": "pass",
+      "checks": {
+        "battery:level": {"status": "pass", "observedValue": 80, "observedUnit": "percent"},
+        "connection:status": {"status": "pass"}
+      }
+    }
+  },
+  {
+    "method": "GET",
     "url": "https://sms-gateway.example.test/inbox?limit=50&offset=0&includeAttachments=true",
     "status": 200,
     "json": [

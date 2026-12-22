@@ -78,4 +78,5 @@ visum send --proposal ID --preflight PF-N
 
 - **Turn off RCS chats on Android** (the "Chats" feature in the phone messaging app): with RCS on, the phone moves conversation traffic out of classic SMS, and the gateway inbox no longer sees those messages. Classic SMS only.
 - **V1: SMS typed by hand on the phone do not come back.** Messages you write directly in the phone app are not reported by the gateway inbox endpoint this connector reads, so Visum only sees SMS received on the phone plus what Visum itself sends through the gateway.
+- **Each collection pass reads the gateway health first** (`GET /health`): a refused or failed read fails the pass with its code (`auth_required`, `rate_limited`…), counted by the health of the collection; a gateway that answers `fail` gives a warning naming the failing checks (for example `battery:level`) and its inbox is still read. A gateway without a health route is read as before.
 - Plain text only, 1600 characters at most, one recipient per chat, no group creation, no reactions, and no mail: those operations are refused with a clear explanation.
