@@ -16,11 +16,15 @@ type collectCapture struct {
 	err  error
 }
 
-// succeed answers the pass: the report, or what the caller keeps of it.
+// succeed answers the pass: the report, or what the caller keeps of it. A quiet pass (`--quiet`, the units pass it)
+// writes one summary line instead of the full report; --json keeps the envelope a caller may parse.
 func (c *collectCall) succeed(data core.Value) int {
 	if c.capture != nil {
 		c.capture.data = data
 		return exitOK
+	}
+	if c.quiet && !c.wantJSON {
+		return writeQuietSuccess(c, data)
 	}
 	return succeed(c.native, c.internal, data, c.warnings, c.wantJSON, c.stdout, c.stderr)
 }

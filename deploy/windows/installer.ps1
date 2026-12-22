@@ -9,8 +9,8 @@
      %LOCALAPPDATA%\m365) and sets an ACL reserved to the current user: inheritance removed, full control for that user
      only, inherited by everything created inside (chmod protects nothing on Windows). `visum state` reports a missing ACL.
   3. Creates, DISABLED, the tasks of the \Assistant\ Task Scheduler folder, like the systemd units on Linux:
-       collecte    every 5 min      visum.exe collect
-       teams       every minute     visum.exe collect --teams
+       collecte    every 5 min      visum.exe collect --quiet
+       teams       every minute     visum.exe collect --teams --quiet
        sauvegarde  daily at 12:30   visum.exe backup (caught up if the machine was off)
      The working-hours window (weekdays 08:00-20:00, local time) is decided by the code. Tasks run only while the user is
      signed in. visum.exe is a console program: a console window may flash at each run.
@@ -67,10 +67,10 @@ $compte = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name     # D
 $principal = New-ScheduledTaskPrincipal -UserId $compte -LogonType Interactive -RunLevel Limited
 $minuit = (Get-Date).Date
 $taches = @(
-    @{ Nom = "collecte"; Args = "collect"; Limite = 8;
+    @{ Nom = "collecte"; Args = "collect --quiet"; Limite = 8;
        Declencheur = (New-ScheduledTaskTrigger -Once -At $minuit -RepetitionInterval (New-TimeSpan -Minutes 5));
        Rattraper = $false; Description = "Visum: collection pass (mail, calendar) every 5 min" },
-    @{ Nom = "teams"; Args = "collect --teams"; Limite = 3;
+    @{ Nom = "teams"; Args = "collect --teams --quiet"; Limite = 3;
        Declencheur = (New-ScheduledTaskTrigger -Once -At $minuit -RepetitionInterval (New-TimeSpan -Minutes 1));
        Rattraper = $false; Description = "Visum: Teams collection pass every minute" },
     @{ Nom = "sauvegarde"; Args = "backup"; Limite = 30;

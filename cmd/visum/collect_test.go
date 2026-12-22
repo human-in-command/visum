@@ -17,7 +17,7 @@ func TestCollectDeclUsesTheEnglishPublicOptions(t *testing.T) {
 	}
 	want := map[string]string{"--teams": "teams", "--shadow": "ombre", "--dry-run": "a_sec", "--force": "force",
 		"--no-conversation": "sans_conversation", "--space": "espace", "--category": "categorie",
-		"--account": "compte", "--tool": "outil", "--connector": "connecteur"}
+		"--account": "compte", "--tool": "outil", "--connector": "connecteur", "--quiet": "silencieux"}
 	for flag, dest := range want {
 		if flags[flag] != dest {
 			t.Errorf("option %s: dest %q, want %q", flag, flags[flag], dest)
@@ -98,5 +98,64 @@ func TestCollectReportKeepsThePythonKeys(t *testing.T) {
 func TestCollectReportOmitsIndexationWhenNothingIndexed(t *testing.T) {
 	if _, has := collectReport(store.PassReport{}).Get("indexation"); has {
 		t.Error("a pass that did not index has no indexation key")
+	}
+}
+
+// quietReport is the answer of a single-account pass as `answer` writes it.
+func quietReport(account string, inserted int, wakeups int, err string) core.Value {
+	report := collectReport(store.PassReport{
+		Messages: store.IngestCounts{Inserted: inserted},
+		Wakeups:  make([]store.WakeupReportLine, wakeups),
+	})
+	if err != "" {
+		report.Set("erreur", core.StringValue(err))
+	} else {
+		report.Set("erreur", core.NullValue()) //nolint:misspell // internal key
+	}
+	report.Set("fait", core.BoolValue(true))
+	report.Set("compte", core.StringValue(account))
+	return core.ObjectValue(report)
+}
+
+func TestCollectQuietSummaryOfASingleAccount(t *testing.T) {
+	s := collectQuietSummary(quietReport("outlook-pro", 7, 2, ""))
+	if !s.done || len(s.accounts) != 1 || s.accounts[0] != "outlook-pro" {
+		t.Errorf("accounts: done=%v %v", s.done, s.accounts)
+	}
+	if s.messages != 7 || s.wakeups != 2 || len(s.errs) != 0 {
+		t.Errorf("counts: messages=%d wakeups=%d errs=%v", s.messages, s.wakeups, s.errs)
+	}
+	s = collectQuietSummary(quietReport("outlook-pro", 0, 0, "ECHEC : boom")) //nolint:misspell // stored error prefix shared with Python
+	if len(s.errs) != 1 || !strings.Contains(s.errs[0], "boom") {
+		t.Errorf("error: %v", s.errs)
+	}
+}
+
+func TestCollectQuietSummaryOfSeveralAccounts(t *testing.T) {
+	failed := objectOf(fld("espace", core.StringValue("pro")), fld("provider", core.StringValue("imap")), //nolint:misspell // internal key
+		fld("erreur", core.StringValue("refused")))
+	data := objectOf(
+		fld("fait", core.BoolValue(true)),
+		fld("comptes", core.ListValue([]core.Value{core.StringValue("gmail-perso"), core.StringValue("imap-pro")})), //nolint:misspell // internal key
+		fld("par_compte", core.ObjectValue(core.NewOrderedObject(
+			fld("gmail-perso", core.ObjectValue(quietReport("gmail-perso", 3, 1, "").Object)),
+			fld("imap-pro", failed)))), //nolint:misspell // internal key
+	)
+	s := collectQuietSummary(data)
+	if len(s.accounts) != 2 || s.accounts[0] != "gmail-perso" {
+		t.Errorf("accounts: %v", s.accounts)
+	}
+	if s.messages != 3 || s.wakeups != 1 {
+		t.Errorf("counts: messages=%d wakeups=%d", s.messages, s.wakeups)
+	}
+	if len(s.errs) != 1 || s.errs[0] != "imap-pro : refused" {
+		t.Errorf("errors: %v", s.errs)
+	}
+}
+
+func TestCollectQuietSummaryOfAPassWithNothingToDo(t *testing.T) {
+	s := collectQuietSummary(objectOf(fld("fait", core.BoolValue(false)), fld("raison", core.StringValue("hors creneau")))) //nolint:misspell // internal key
+	if s.done || s.reason != "hors creneau" || len(s.accounts) != 0 {
+		t.Errorf("nothing to do: done=%v reason=%q accounts=%v", s.done, s.reason, s.accounts)
 	}
 }
