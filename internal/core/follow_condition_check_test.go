@@ -1,0 +1,136 @@
+// The parsing and validation refusals of condition rules (visum#805), each worded in English and French,
+// the closed fact list and the canonical form.
+package core
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+// The list is pinned: no fact read from a subject, a body, a display name or an address local part.
+func TestFollowFactListIsClosed(t *testing.T) {
+	want := []FollowFact{"person", "group", "event_change", "conversation", "domain", "team", "topic", "account",
+		"space", "channel_type", "channel_kind", "nature", "known", "source_class", "owner_role",
+		"owner_participates", "replies_to_owner", "has_attachments", "mentions_owner"}
+	if got := FollowFactList(); !slices.Equal(got, want) {
+		t.Fatalf("facts: %v", got)
+	}
+}
+
+func testFollowRef(_ FollowFact, ref FollowRuleRef) (int64, error) {
+	if ref.ID != 0 {
+		return ref.ID, nil
+	}
+	return int64(len(ref.Name)), nil
+}
+
+func checkFollowRule(text string, ctx FollowRuleContext, tr *Translator) error {
+	rule, err := ParseFollowRule(text, testFollowRef, tr)
+	if err != nil {
+		return err
+	}
+	return ValidateFollowConditionRule(rule, ctx, tr)
+}
+
+func TestFollowRuleRefusals(t *testing.T) {
+	ctx := FollowRuleContext{
+		Conversations: map[int64]FollowConversationInfo{5: {ChannelType: "chat_1a1", AccountID: followPtr(1), SpaceID: followPtr(2)}},
+		PersonNatures: map[int64]string{3: "machine"},
+	}
+	when := func(body string) string { return `{"when":{` + body + `},"level":"mute"}` }
+	unless := func(body, clause string) string {
+		return `{"when":{` + body + `},"unless":[{` + clause + `}],"level":"mute"}`
+	}
+	eleven := strings.TrimSuffix(strings.Repeat(`"a.example",`, 11), ",")
+	cases := []struct {
+		rule string
+		key  string
+		fact string
+	}{
+		{`[]`, "not_json", ""},
+		{when(`"known":true`) + `{}`, "not_json", ""},
+		{`{"when":{"known":true},"level":"mute","then":1}`, "unknown_key", "then"},
+		{`{"level":"mute","level":"follow"}`, "duplicate_key", "level"},
+		{when(`"known":true,"known":false`), "duplicate_key", "known"},
+		{`{"when":[],"level":"mute"}`, "bad_shape", "when"},
+		{`{"when":{"known":true},"unless":{},"level":"mute"}`, "bad_shape", "unless"},
+		{`{"when":{"known":true},"level":"mute","priority":1.5}`, "bad_shape", "priority"},
+		{when(`"subject":"x"`), "unknown_fact", "subject"},
+		{when(``), "empty_condition", ""},
+		{`{"level":"mute"}`, "empty_condition", ""},
+		{unless(`"known":true`, ``), "empty_condition", ""},
+		{when(`"domain":[]`), "no_value", "domain"},
+		{when(`"known":true,"domain":"a.example","topic":1,"account":1,"space":1,"nature":"human"`), "too_many_facts", ""},
+		{when(`"domain":[` + eleven + `]`), "too_many_values", "domain"},
+		{`{"when":{"known":true},"unless":[{},{},{},{}],"level":"mute"}`, "too_many_unless", ""},
+		{when(`"nature":"robot"`), "bad_value", "nature"},
+		{when(`"event_change":"any"`), "bad_value", "event_change"},
+		{when(`"known":"yes"`), "not_bool", "known"},
+		{when(`"team":4`), "not_text", "team"},
+		{when(`"person":true`), "bad_ref", "person"},
+		{when(`"person":-1`), "bad_ref", "person"},
+		{when(`"domain":"a@a.example"`), "bad_domain", "domain"},
+		{when(`"domain":"*.example"`), "bad_domain", "domain"},
+		{when(`"team":"*"`), "bad_team", "team"},
+		{when(`"channel_type":"chat_1a1","event_change":"cancelled"`), "never_matches", "channel_type"},
+		{when(`"team":"team-a","channel_type":"chat_1a1"`), "never_matches", "channel_type"},
+		{when(`"owner_role":"cc","channel_kind":"instant_messaging"`), "never_matches", "owner_role"},
+		{when(`"channel_type":"chat_1a1","owner_participates":true`), "never_matches", "owner_participates"},
+		{when(`"channel_type":"agenda","channel_kind":"mailbox"`), "never_matches", "channel_kind"},
+		{when(`"conversation":5,"channel_type":"agenda"`), "never_matches", "channel_type"},
+		{when(`"conversation":5,"channel_kind":"social_network"`), "never_matches", "channel_kind"},
+		{when(`"conversation":5,"account":9`), "never_matches", "account"},
+		{when(`"conversation":5,"space":9`), "never_matches", "space"},
+		{when(`"person":3,"nature":"human"`), "never_matches", "nature"},
+		{unless(`"person":3`, `"person":[3,4]`), "unless_always", "person"},
+		{unless(`"person":3`, `"person":4`), "unless_never", "person"},
+		{unless(`"team":"team-a"`, `"channel_kind":"mailbox"`), "unless_never", "channel_kind"},
+	}
+	for _, lang := range []string{"en", "fr"} {
+		tr := mustTranslator(t, lang)
+		for _, tc := range cases {
+			err := checkFollowRule(tc.rule, ctx, tr)
+			if err == nil {
+				t.Errorf("%s: %s accepted", lang, tc.rule)
+				continue
+			}
+			// The wording up to its first field is the catalogue's.
+			template := tr.T("msg.follow_rule." + tc.key)
+			start, _, _ := strings.Cut(template, "{")
+			if !strings.HasPrefix(err.Error(), start) || strings.HasPrefix(template, "msg.") ||
+				!strings.Contains(err.Error(), tc.fact) {
+				t.Errorf("%s: %s: want %s %s, got %q", lang, tc.rule, tc.key, tc.fact, err)
+			}
+		}
+		if err := checkFollowRule(`{"when":{"known":true},"level":"loud"}`, ctx, tr); err == nil {
+			t.Errorf("%s: unknown level accepted", lang)
+		}
+	}
+}
+
+func TestFollowRuleAcceptedAndCanonical(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	first := `{"when":{"domain":["B.example","@a.example"],"nature":["human","list"]},` +
+		`"unless":[{"group":1},{"group":2}],"level":"mute","priority":3}`
+	second := `{"level":"watch","unless":[{"group":2},{"group":1},{"group":1}],` +
+		`"when":{"nature":["list","human"],"domain":["a.example","b.example","a.example"]}}`
+	keys := []string{}
+	for _, text := range []string{first, second} {
+		rule, err := ParseFollowRule(text, testFollowRef, tr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := ValidateFollowConditionRule(rule, FollowRuleContext{}, tr); err != nil {
+			t.Fatal(err)
+		}
+		keys = append(keys, rule.TargetKey())
+	}
+	if keys[0] != keys[1] {
+		t.Fatalf("the same rule: %q %q", keys[0], keys[1])
+	}
+	// Two disjoint group lists can both hold: a person is in several groups.
+	if err := checkFollowRule(`{"when":{"group":1},"unless":[{"group":2}],"level":"mute"}`, FollowRuleContext{}, tr); err != nil {
+		t.Fatal(err)
+	}
+}
