@@ -47,7 +47,7 @@ func EvaluateMailSend(req MailSendRequest, tr *Translator) []Refusal {
 	refusals = append(refusals, mailDecisionRefusals(req, rule, tr)...)
 	refusals = append(refusals, mailRecipientRefusals(req, tr)...)
 	if req.Operation == MailForward && req.UnreadAttachments != 0 {
-		refusals = append(refusals, Refusal{Code: CodeAttachmentsUnread, Rule: "piece.lue_le",
+		refusals = append(refusals, Refusal{Code: CodeAttachmentsUnread, Rule: tr.T("rule_label.attachment_read_at"),
 			Reason: tr.T("mail.pieces_non_lues", IntParam("n", int64(req.UnreadAttachments)))})
 	}
 	return DistinctRefusals(refusals)
@@ -60,10 +60,10 @@ func mailDecisionRefusals(req MailSendRequest, rule string, tr *Translator) []Re
 	decided := ProposalValidated(req.Proposal, req.Approval, req.VerifyMode)
 	sent := req.Proposal.Present && req.Proposal.State == ProposalStateSent
 	unverified := func(key string) Refusal {
-		return Refusal{Code: CodeApprovalUnverified, Reason: tr.T(key), Rule: "parole"}
+		return Refusal{Code: CodeApprovalUnverified, Reason: tr.T(key), Rule: tr.T("rule_label.approval")}
 	}
 	notValidated := func(reason string) Refusal {
-		return Refusal{Code: CodeProposalNotValidated, Reason: reason, Rule: "proposition"}
+		return Refusal{Code: CodeProposalNotValidated, Reason: reason, Rule: tr.T("rule_label.proposal")}
 	}
 	if !decided && (req.Proposal.Present || !approved) {
 		if req.Mode.Send == SendAuto {
@@ -115,7 +115,7 @@ func mailRecipientRefusals(req MailSendRequest, tr *Translator) []Refusal {
 		refusals = append(refusals, preflightRefusal(CodeRecipientMissing, tr.T("mail.destinataire_absent")))
 	}
 	if len(req.Recipients.Bcc) > 0 && !req.BlindCopySupported {
-		refusals = append(refusals, Refusal{Code: CodeBlindCopy, Reason: tr.T("mail.copie_cachee"), Rule: "destinataires"})
+		refusals = append(refusals, Refusal{Code: CodeBlindCopy, Reason: tr.T("mail.copie_cachee"), Rule: tr.T("rule_label.recipients")})
 	}
 	return refusals
 }
@@ -151,7 +151,7 @@ type MailAgainstProposal struct {
 // ProposalMailRefusals refuses a mail that is not the one of the decided proposal (`verifier_proposition`). A proposal
 // holds a reply: an original mail, its sender, a text. Everything else asks for the owner's word on that very mail.
 func ProposalMailRefusals(check MailAgainstProposal, tr *Translator) []Refusal {
-	proposal, rule := check.Proposal, "proposition"
+	proposal, rule := check.Proposal, tr.T("rule_label.proposal")
 	if proposal.ChannelType != ChannelMail || proposal.MessageID == nil {
 		return []Refusal{{Code: CodeProposalNotAnEmail, RuleFirst: true, Rule: rule, Reason: tr.T("mail.proposition_pas_mail", IntParam("id", proposal.ID))}}
 	}
@@ -213,7 +213,7 @@ type MailApproval struct {
 // MailApprovalRefusals refuses an approval that cannot cover a mail (`refus_parole_mail`): said outside the thread of
 // the owner, or already used. A declared one has no thread, nor has one said in the notes chat.
 func MailApprovalRefusals(approval MailApproval, tr *Translator) []Refusal {
-	refusals, rule := []Refusal{}, "parole"
+	refusals, rule := []Refusal{}, tr.T("rule_label.approval")
 	inThread := approval.Thread != nil && approval.OwnerThread != nil && *approval.Thread == *approval.OwnerThread
 	if approval.Source != approvalSourceNotes && approval.Source != ApprovalSourceDeclared && !inThread {
 		refusals = append(refusals, Refusal{Code: CodeApprovalOutsideThread, RuleFirst: true, Rule: rule, Reason: tr.T("mail.parole_hors_fil",

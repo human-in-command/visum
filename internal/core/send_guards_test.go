@@ -101,7 +101,7 @@ func TestLocalSendRefusals(t *testing.T) {
 	}
 	closed := LocalSendRefusals(LocalSendCheck{Routed: true, ChannelType: ChannelTypeChat1a1, Mark: MarkMarquee,
 		Closed: "closed"}, tr)
-	if len(closed) != 1 || !closed[0].RuleFirst || closed[0].Rule != "connecteur" { //nolint:misspell // rule name shared with Python
+	if len(closed) != 1 || !closed[0].RuleFirst || closed[0].Rule != "connector" { //nolint:misspell // rule name shared with Python
 		t.Errorf("a closed connector puts its rule first: %+v", closed)
 	}
 }

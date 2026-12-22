@@ -96,8 +96,9 @@ func TestEvaluateAutoBlockAttachments(t *testing.T) {
 		if !strings.Contains(got[0].Reason, SettingAutoBlockAttachments) || !strings.Contains(got[0].Reason, "--approval") {
 			t.Errorf("%s: reason %q does not name %q and --approval", tc.lang, got[0].Reason, SettingAutoBlockAttachments)
 		}
-		if got[0].Rule != "reglage "+SettingAutoBlockAttachments {
-			t.Errorf("%s: rule = %q", tc.lang, got[0].Rule)
+		want := map[string]string{"en": "setting auto_block_attachments", "fr": "reglage auto_block_attachments"}[tc.lang]
+		if got[0].Rule != want {
+			t.Errorf("%s: rule = %q, want %q", tc.lang, got[0].Rule, want)
 		}
 	}
 }

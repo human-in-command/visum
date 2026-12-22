@@ -77,7 +77,7 @@ func TestDecisionBlockedRefusal(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	var refusals *RefusalsError
 	if err := DecisionBlockedRefusal(AgendaDecision{ID: 4}, tr); !errors.As(err, &refusals) || refusals.Refusals[0].Code != "decision_dite_par_titulaire" ||
-		!strings.Contains(refusals.Refusals[0].Reason, "#4") || refusals.Refusals[0].Rule != "reunion_decision" {
+		!strings.Contains(refusals.Refusals[0].Reason, "#4") || refusals.Refusals[0].Rule != "meeting_decision" {
 		t.Errorf("refusal %v", err)
 	}
 }

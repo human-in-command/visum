@@ -238,10 +238,10 @@ func TestSendReasons(t *testing.T) {
 	if !strings.Contains(group.Reason, "y "+unsafeAddressMark+", z@example.com") || !strings.Contains(group.Reason, tr.T("regles.membre_adresse_non_sure")) {
 		t.Errorf("unexpected members: %q", group.Reason)
 	}
-	if group.Rule != "canal_garde membres_exacts" {
+	if group.Rule != "guarded_channel exact_members" {
 		t.Errorf("rule = %q", group.Rule)
 	}
-	if never := only("never", allowedSend(func(r *SendRequest) { r.Mode = SendMode{Send: SendNever, RuleID: ptr(int64(12))} })); never.Rule != "regle_mode 12" {
+	if never := only("never", allowedSend(func(r *SendRequest) { r.Mode = SendMode{Send: SendNever, RuleID: ptr(int64(12))} })); never.Rule != "mode_rule 12" {
 		t.Errorf("rule of a matrix refusal = %q", never.Rule)
 	}
 	if never := only("never by default", allowedSend(func(r *SendRequest) { r.Mode.Send = SendNever })); never.Rule != tr.T("regles.matrice_defaut") {
