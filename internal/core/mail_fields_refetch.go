@@ -64,6 +64,26 @@ func SelectRefetchMailFields(lines []RefetchMailLine, since string, limit int) [
 	return chosen
 }
 
+// take counts the outcome of one read: the entry to write when the mail was filled or is gone, done false when the
+// read was refused.
+func (t *RefetchMailTally) take(id int64, facts *SourceMailFacts, err error) (entry RefetchMailBatch, done bool) {
+	if err == nil && facts == nil {
+		err = &ConnectorError{Code: CodeExternal, Reason: "no typed mail fields"}
+	}
+	switch status, _, stale := refetchErrorShape(err); {
+	case err == nil:
+		t.Filled++
+		return RefetchMailBatch{ID: id, Facts: facts}, true
+	case stale:
+		t.Gone++
+		return RefetchMailBatch{ID: id}, true
+	default:
+		t.Refused++
+		t.Failures = append(t.Failures, RefetchFailure{ID: id, Status: status})
+		return RefetchMailBatch{}, false
+	}
+}
+
 // WalkRefetchMailFields rereads each chosen mail at the source: read returns its typed fields (a stale reference is
 // a gone mail; any other failure is refused, and RefetchMaxFailures in a row stop the pass). Batches of
 // RefetchBatchSize go to write, which the caller makes durable. The pass stops when expired reports the budget
@@ -91,25 +111,15 @@ func WalkRefetchMailFields(chosen []RefetchMailLine,
 			}
 			reads++
 			facts, err := read(line.Ref)
-			if err == nil && facts == nil {
-				err = &ConnectorError{Code: CodeExternal, Reason: "no typed mail fields"}
+			entry, done := tally.take(line.ID, facts, err)
+			if done {
+				batch = append(batch, entry)
+				failuresInRow = 0
+				continue
 			}
-			switch status, _, stale := refetchErrorShape(err); {
-			case err == nil:
-				tally.Filled++
-				batch = append(batch, RefetchMailBatch{ID: line.ID, Facts: facts})
-				failuresInRow = 0
-			case stale:
-				tally.Gone++
-				batch = append(batch, RefetchMailBatch{ID: line.ID})
-				failuresInRow = 0
-			default:
-				tally.Refused++
-				tally.Failures = append(tally.Failures, RefetchFailure{ID: line.ID, Status: status})
-				failuresInRow++
-				if failuresInRow >= RefetchMaxFailures {
-					tally.Stop = RefetchStopErrors
-				}
+			failuresInRow++
+			if failuresInRow >= RefetchMaxFailures {
+				tally.Stop = RefetchStopErrors
 			}
 		}
 		if len(batch) > 0 {
