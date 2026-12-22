@@ -77,6 +77,9 @@ type CaseOpenResult struct {
 // its people, and — from a message — the open burst of its conversation, which joins the case.
 func (d *DB) CaseOpen(ctx context.Context, in CaseOpenInput) (CaseOpenResult, error) {
 	var out CaseOpenResult
+	if err := d.requireCaseSource(in.FromID); err != nil {
+		return out, err
+	}
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		var attached []int64
 		if in.FromID != 0 {
@@ -94,6 +97,9 @@ func (d *DB) CaseOpen(ctx context.Context, in CaseOpenInput) (CaseOpenResult, er
 			Field{Name: "ne_jamais_relancer", Value: boolInt(in.NeverRetry)},
 			Field{Name: "ouvert_le", Value: in.Now})
 		if err != nil {
+			return err
+		}
+		if err := d.admitCaseOnConn(ctx, c, id); err != nil {
 			return err
 		}
 		if err := d.AddStateOnConn(ctx, c, "dossier_etat", id, in.State, in.By, "ouverture", 0, in.Now); err != nil {
@@ -214,6 +220,9 @@ func (d *DB) CaseState(ctx context.Context, in CaseStateInput) (CaseStateResult,
 		}
 		out = CaseStateResult{ID: in.CaseID, Before: rowString(row, "etat"), State: in.State, Deadline: in.Deadline}
 		if containsString(core.ClosedCaseStates, in.State) {
+			if err := d.requireWholeCaseOnConn(ctx, c, in.CaseID); err != nil {
+				return err
+			}
 			out.Closing = true
 			messages, err := rowMap(ctx, c, "SELECT id, recu_le, statut, emetteur, de_titulaire, dossier_id "+
 				"FROM message WHERE dossier_id=?", in.CaseID)
@@ -335,6 +344,12 @@ func (d *DB) CaseUnlinkCheck(ctx context.Context, linkID int64) (LinkInfo, error
 			LinkType: rowString(row, "type"), Value: rowString(row, "valeur")}
 		if out.ObjectTable != "dossier" {
 			return fmt.Errorf("%w: %s", ErrLinkNotCase, out.ObjectTable)
+		}
+		if err := d.requireInReachOnConn(ctx, c, "dossier", out.ObjectID); err != nil {
+			if errors.Is(err, ErrRowNotFound) { // the link of a case out of reach reads as no link
+				return fmt.Errorf("%w: #%d", ErrLinkNotFound, linkID)
+			}
+			return err
 		}
 		return nil
 	})

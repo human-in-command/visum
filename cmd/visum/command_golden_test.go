@@ -70,7 +70,7 @@ func TestGoldenMCPTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tools, err := compileMCPTools(cat, tr)
+	tools, err := compileMCPTools(cat, tr, mcpListing{all: true})
 	if err != nil {
 		t.Fatal(err)
 	}

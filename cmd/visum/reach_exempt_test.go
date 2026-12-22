@@ -19,11 +19,6 @@ var reachExempt = map[string][]string{
 		"context case", "context person", "exchanges", "link search", "message qualify", "message sender", "reading seen",
 		"report deliveries", "route", "routing coverage", "wakeup close",
 	},
-	"local write of the memory that is not kept inside a reach yet": {
-		"person alias", "person fact", "person identity-add", "person identity-confirm", "person identity-unlink",
-		"person nature", "person topic", "person trust", "case link", "case open", "case state", "case unlink", "note add",
-		"note remove", "register note",
-	},
 	"acts on a person across every space: the effect of the command has no reach": {
 		"person add", "person distinct", "person merge", "person merge-preview", "person seal", "person unseal",
 	},
@@ -49,7 +44,7 @@ var reachExempt = map[string][]string{
 		"message refetch-source-class", "message sender-backfill", "watch",
 	},
 	"administers the installation": {
-		"backup", "client-key create", "client-key list", "client-key revoke", "client-key scope", "connection", "health",
+		"backup", "client-key create", "client-key list", "client-key revoke", "client-key role", "client-key scope", "connection", "health",
 		"setting list", "setting reset", "setting set", "wakeup test",
 	},
 	"opens no data of the owner itself: the calls it carries pass the gate": {"demo", "help", "mcp", "serve"},
@@ -75,7 +70,7 @@ func TestEveryLeafHonoursAReachOrIsExemptWithAReason(t *testing.T) {
 		case !honours && !exempt:
 			t.Errorf("%s: mark it `reach` or `reachWrite` once its reads and writes are cut, or say here why it is refused", d.path)
 		}
-		if d.memory && !d.reach {
+		if d.memory && !honours {
 			t.Errorf("%s: cuts the owner's memory for a reach it does not honour", d.path)
 		}
 	}

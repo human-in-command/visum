@@ -6,7 +6,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"io"
 	"os"
 	"slices"
@@ -169,16 +168,12 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	keyRec, gerr := enforceClientKeyGate(ctx, db, rt.conf, "setting",
 		resolvePresentedClientKey(parsed.globals.clientKey, os.Getenv), servedBySocket)
 	if gerr == nil {
-		gerr = enforceClientKeyReach(ctx, db, keyRec, public) // no setting leaf is reach-aware
+		gerr = authorizeClientKey(ctx, db, rt, keyRec, public) // no setting leaf is reach-aware
 	}
 	sayConfWarnings(internal, confWarningsAfterGate(rt.confWarnings, gerr), stderr)
 	if gerr != nil {
-		var appErr *core.AppError
-		failure := &core.AppError{Code: "usage", Reason: gerr.Error()}
-		if errors.As(gerr, &appErr) {
-			failure = appErr // client_key_required / client_key_invalid / outside_reach, with their exit code 7
-		}
-		return writeFailure(internal, failure, now, rt.loc, rt.tr, wantJSON, stdout, stderr)
+		// client_key_required, client_key_invalid, outside_reach and role_refused keep their code and exit code
+		return writeFailure(internal, nativeFailure(gerr), now, rt.loc, rt.tr, wantJSON, stdout, stderr)
 	}
 	db.SetCaller(auditCallerOf(keyRec, peerUID))
 

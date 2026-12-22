@@ -7,6 +7,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -111,4 +112,41 @@ func (d *DB) ReleaseMessage(ctx context.Context, messageID int64, by core.ClaimC
 		return d.historizeOnConn(ctx, c, "message_claim", messageID, "claim", claimJournal(current), nil, actor, 0)
 	})
 	return current, outcome, err
+}
+
+// ClaimsOn reads the claim rows of the messages a write answers, expired ones included. A message that is absent,
+// sealed or out of reach gives none: the write answers for it as it always does.
+func (d *DB) ClaimsOn(ctx context.Context, messageIDs []int64) ([]core.ClaimOn, error) {
+	var claims []core.ClaimOn
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		for _, id := range messageIDs {
+			claim, err := claimOfMessageOnConn(ctx, c, id)
+			if errors.Is(err, ErrMessageNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			if claim != nil {
+				claims = append(claims, core.ClaimOn{MessageID: id, Claim: *claim})
+			}
+		}
+		return nil
+	})
+	return claims, err
+}
+
+// AnsweredIDs are the messages a proposal answers: the one asked, the one it goes to, and the earlier messages of the
+// burst it closes, which are the ones still open.
+func (t ProposeTarget) AnsweredIDs() []int64 {
+	ids := []int64{t.RequestedID}
+	if id := t.TargetID(); id != t.RequestedID {
+		ids = append(ids, id)
+	}
+	for _, m := range t.Precedents {
+		if openStatus(rowString(m, "statut")) {
+			ids = append(ids, mustInt(m, "id"))
+		}
+	}
+	return ids
 }

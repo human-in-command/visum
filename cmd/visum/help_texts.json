@@ -1921,6 +1921,9 @@
     "revoke": {
      "key": "cmd.cle-client revoquer"
     },
+    "role": {
+     "key": "cmd.cle-client role"
+    },
     "scope": {
      "key": "cmd.cle-client perimetre"
     }
@@ -1940,6 +1943,16 @@
       "key": "arg.libelle"
      },
      "metavar": "LABEL",
+     "required": true
+    },
+    {
+     "flags": [
+      "--role"
+     ],
+     "help": {
+      "key": "arg.cle-client.role"
+     },
+     "metavar": "{reader,drafter,sender,owner,admin}",
      "required": true
     },
     {
@@ -1979,6 +1992,28 @@
       "key": "arg.id-cle-client"
      },
      "name": "id",
+     "required": true
+    }
+   ]
+  },
+  "client-key role": {
+   "description": {
+    "key": "cmd.cle-client role"
+   },
+   "kind": "leaf",
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.id-cle-client"
+     },
+     "name": "id",
+     "required": true
+    },
+    {
+     "help": {
+      "key": "arg.cle-client.role"
+     },
+     "name": "role",
      "required": true
     }
    ]
@@ -4529,7 +4564,17 @@
    "description": {
     "key": "cmd.mcp"
    },
-   "kind": "leaf"
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--all-tools"
+     ],
+     "help": {
+      "key": "arg.mcp.all-tools"
+     }
+    }
+   ]
   },
   "message": {
    "description": {

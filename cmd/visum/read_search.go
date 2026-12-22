@@ -63,6 +63,10 @@ func runSearch(argv []string, req request, prog0 string, stdout, stderr io.Write
 	}
 	defer func() { _ = native.db.Close() }()
 	if len(parsed.positionals) == 1 && searchSubcommands[parsed.positionals[0]] {
+		if code, done := requireFormRole(native, internal, public, parsed.positionals[0], wantJSON,
+			stdout, stderr); done {
+			return code
+		}
 		if native.db.Reach() != nil {
 			// the index covers every record: not cut to a reach (#721)
 			return writeAppFailure(native, internal, core.OutsideReachError(

@@ -154,14 +154,3 @@ func TestSocketSelectionForwardsTheClientKey(t *testing.T) {
 		t.Errorf("the client key must reach the server: got %q, want %q", rest, want)
 	}
 }
-
-func TestRunClientRefusesClientKey(t *testing.T) {
-	var out, errOut bytes.Buffer
-	code := runClient("/nonexistent.sock", []string{"client-key", "list"}, "visum", nil, &out, &errOut)
-	if code != exitUsage {
-		t.Errorf("exit code: got %d, want %d", code, exitUsage)
-	}
-	if text := errOut.String(); !strings.Contains(text, "client-key") {
-		t.Errorf("the refusal names the command: %q", text)
-	}
-}

@@ -154,7 +154,12 @@ func agendaListVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 			"`agenda list --read-source` stores what it reads and is not cut to a reach yet: drop --read-source"),
 			wantJSON, stdout, stderr)
 	}
-	if v.flag("lire_source") { //nolint:misspell // internal dest name: a window beyond the collection window, read-only, on demand
+	if v.flag("lire_source") { //nolint:misspell // internal dest name: a window beyond the collection window, on demand
+		// the reread stores the events it finds: a writing form of a reading leaf
+		if code, done := requireFormRole(native, internal, "agenda list", "--read-source", wantJSON,
+			stdout, stderr); done {
+			return code
+		}
 		more, code, done := agendaReadSourceWindowOf(native, v, internal, opts, wantJSON, stdout, stderr)
 		if done {
 			return code
@@ -219,6 +224,10 @@ func agendaDecisionsVerb(native nativeRead, v *leafValues, internal string, want
 	ctx := context.Background()
 	var warnings []string
 	if ref := strings.TrimSpace(v.text("evenement")); ref != "" { //nolint:misspell // internal dest name
+		if code, done := requireFormRole(native, internal, "agenda decisions", "--event", wantJSON,
+			stdout, stderr); done {
+			return code
+		}
 		more, code, done := agendaDecisionsEventOnDemand(native, v, internal, ref, ctx, wantJSON, stdout, stderr)
 		if done {
 			return code

@@ -1,10 +1,7 @@
 package main
 
 import (
-	"bytes"
-	"context"
 	"encoding/json"
-	"io"
 	"regexp"
 	"slices"
 	"strings"
@@ -197,17 +194,5 @@ func TestServedChildEnv(t *testing.T) {
 	unknown := servedChildEnv(server, nil, ipc.Peer{})
 	if value := envLookup(unknown, envServedPeerUID); value != "" {
 		t.Errorf("an unknown peer writes no uid: %q", value)
-	}
-}
-
-func TestChildRunnerRefusesClientKey(t *testing.T) {
-	var out, errOut bytes.Buffer
-	runner := childRunner{exe: "/nonexistent-visum", environ: []string{"VISUM_LANG=en"}, log: io.Discard}
-	code := runner.run(context.Background(), ipc.Request{Args: []string{"client-key", "list"}}, &out, &errOut)
-	if code != exitUsage {
-		t.Errorf("exit code: got %d, want %d", code, exitUsage)
-	}
-	if text := errOut.String(); !strings.Contains(text, "client-key") {
-		t.Errorf("the refusal names the command: %q", text)
 	}
 }

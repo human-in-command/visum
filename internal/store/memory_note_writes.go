@@ -146,7 +146,8 @@ type NoteRef struct {
 	ValidTo     *string
 }
 
-// NoteFind reads one note by its id (`note retirer`): ErrNoteNotFound when it is not there.
+// NoteFind reads one note by its id (`note retirer`): ErrNoteNotFound when it is not there,
+// `outside_reach` when its object is out of the reach of the key.
 func (d *DB) NoteFind(ctx context.Context, id int64) (NoteRef, error) {
 	var out NoteRef
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -159,7 +160,7 @@ func (d *DB) NoteFind(ctx context.Context, id int64) (NoteRef, error) {
 		}
 		out = NoteRef{ID: mustInt(row, "id"), ObjectTable: rowString(row, "objet_table"),
 			ObjectID: mustInt(row, "objet_id"), ValidTo: textPtr(row, "valide_au")}
-		return nil
+		return d.requireNoteObjectOnConn(ctx, c, out.ID, out.ObjectTable, out.ObjectID)
 	})
 	if err != nil {
 		return NoteRef{}, err

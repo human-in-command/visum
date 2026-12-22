@@ -30,7 +30,7 @@ func TestClientKeyGroupDeclaresItsVerbs(t *testing.T) {
 	if g.object != "client-key" {
 		t.Errorf("object: %q", g.object)
 	}
-	if strings.Join(g.order, ", ") != "create, list, revoke, scope" {
+	if strings.Join(g.order, ", ") != "create, list, revoke, role, scope" {
 		t.Errorf("verbs: %v", g.order)
 	}
 	for _, verb := range g.order {
@@ -41,24 +41,31 @@ func TestClientKeyGroupDeclaresItsVerbs(t *testing.T) {
 }
 
 func TestClientKeyCreateArgumentParsing(t *testing.T) {
-	parsed := parseClientKeyLeaf(t, "create", "--label", "laptop")
+	parsed := parseClientKeyLeaf(t, "create", "--label", "laptop", "--role", "reader")
 	if parsed.errReason != "" || parsed.missingOpt != "" || len(parsed.unknown) != 0 {
 		t.Fatalf("create --label laptop: %+v", parsed)
 	}
 	if got := parsed.text("libelle"); got != "laptop" { //nolint:misspell // internal dest name
 		t.Errorf("label: %q", got)
 	}
+	if got := parsed.choice("role"); got != core.RoleReader {
+		t.Errorf("role: %q", got)
+	}
 	parsed = parseClientKeyLeaf(t, "create")
-	if parsed.errReason != "the following arguments are required: --label" {
+	if parsed.errReason != "the following arguments are required: --label, --role" {
 		t.Errorf("missing label: %q", parsed.errReason)
 	}
 	parsed = parseClientKeyLeaf(t, "create", "--label")
 	if parsed.missingOpt != "--label" {
 		t.Errorf("label without value: %q", parsed.missingOpt)
 	}
-	parsed = parseClientKeyLeaf(t, "create", "--label", "laptop", "extra")
+	parsed = parseClientKeyLeaf(t, "create", "--label", "laptop", "--role", "owner", "extra")
 	if strings.Join(parsed.unknown, ",") != "extra" {
 		t.Errorf("extra positional: %v", parsed.unknown)
+	}
+	parsed = parseClientKeyLeaf(t, "create", "--label", "laptop", "--role", "root")
+	if !strings.Contains(parsed.errReason, "invalid choice") {
+		t.Errorf("a role outside the list: %q", parsed.errReason)
 	}
 }
 
@@ -93,7 +100,7 @@ func TestClientKeyAnswerShapes(t *testing.T) {
 	tr, _ := core.NewTranslator(core.DefaultLanguage)
 	created := "2026-12-21T20:00:00Z"
 	revoked := "2026-12-21T21:00:00Z"
-	rec := store.ClientKeyRecord{ID: 3, Label: "laptop", Prefix: "AbCd1234", CreatedAt: created}
+	rec := store.ClientKeyRecord{ID: 3, Label: "laptop", Prefix: "AbCd1234", Role: core.RoleDrafter, CreatedAt: created}
 	revokedRec := rec
 	revokedRec.RevokedAt = &revoked
 	jsonOf := func(v core.Value) string {
@@ -107,7 +114,7 @@ func TestClientKeyAnswerShapes(t *testing.T) {
 
 	create := jsonOf(clientKeyCreateData(rec, "vk_AbCd1234xxxx", nil, loc, tr))
 	for _, want := range []string{`"id": 3`, `"label": "laptop"`, `"prefix": "AbCd1234"`,
-		`"key": "vk_AbCd1234xxxx"`, `"created_at"`, `"note"`, `"unrestricted": true`} {
+		`"key": "vk_AbCd1234xxxx"`, `"role": "drafter"`, `"created_at"`, `"note"`, `"unrestricted": true`} {
 		if !strings.Contains(create, want) {
 			t.Errorf("create must hold %s: %s", want, create)
 		}

@@ -32,7 +32,16 @@ func confWarningsAfterGate(warnings []string, err error) []string {
 	if errors.As(err, &refusal) && refusal.Exit() == core.ExitAuth {
 		return nil
 	}
+	if isRoleRefusal(err) {
+		return nil
+	}
 	return warnings
+}
+
+// isRoleRefusal says err is the gate refusing a key for its role (#795). Pure.
+func isRoleRefusal(err error) bool {
+	var failure core.Failure
+	return errors.As(err, &failure) && failure.Block().Code == core.CodeRoleRefused
 }
 
 // confWarningsInReach are the warnings a call may be told under a reach: none, all of them without one. Pure.

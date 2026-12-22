@@ -38,7 +38,7 @@ func renderMCPHelp(tr *core.Translator) string {
 		helpParagraph(&b, tr, "  ", "- "+helpRaw(tr, "help.mcp.item."+strconv.Itoa(i)))
 	}
 	b.WriteString("\n" + helpRaw(tr, "help.mcp.tools_title") + "\n\n")
-	specs := mcpToolSpecs()
+	specs := mcpToolSpecs(mcpListing{})
 	names := make([]string, len(specs))
 	for i, spec := range specs {
 		names[i] = spec.name
@@ -47,6 +47,8 @@ func renderMCPHelp(tr *core.Translator) string {
 	for _, spec := range specs {
 		printArgLine(&b, spec.name, helpFill(tr, "{prog} "+strings.Join(spec.command, " ")), width)
 	}
+	b.WriteString("\n")
+	helpParagraph(&b, tr, "", helpRaw(tr, "help.mcp.all_tools"))
 	b.WriteString("\n")
 	helpParagraph(&b, tr, "", helpRaw(tr, "help.mcp.cli_only"))
 	return b.String()

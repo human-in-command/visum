@@ -65,6 +65,8 @@ var reachGuardQueries = map[string]string{
 	"approval message by id":   guardNotesByIDSQL,
 	"approval conversation":    guardNotesChannelSQL,
 	"members without a mail":   guardKnownNoMailSQL,
+	"case held out of reach":   caseOutsideReachSQL,
+	"phone held out of reach":  phoneOutsideReachSQL,
 }
 
 // sendShownOnConn says whether the reach shows a send, so that a refusal may name it. Always without a reach.

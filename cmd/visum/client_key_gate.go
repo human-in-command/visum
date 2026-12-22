@@ -1,13 +1,15 @@
 // The enforcement of protected mode at CLI entry (#673): which key a call presents (--client-key
 // over VISUM_CLIENT_KEY), whether it runs under the Visum socket (VISUM_SERVED_BY_SOCKET, set by the
 // server alone), and the shared gate every database-backed command passes — open mode skips it
-// entirely, protected mode refuses the call unless an active client key verifies. The presented key
+// entirely, protected mode refuses the call unless an active client key verifies, then checks the key's role against
+// the class of the leaf called (#795). The presented key
 // never reaches an error message, a log line or the journal.
 package main
 
 import (
 	"context"
 	"fmt"
+	"io"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -41,7 +43,8 @@ func servedIdentity(getenv func(string) string) (servedBySocket bool, peerUID st
 }
 
 // enforceClientKeyGate is the gate every database-backed command passes, before any user data is
-// read or written: in open mode it answers (nil, nil) and nothing else happens; in protected mode
+// read or written: in open mode it answers (nil, nil) and nothing else happens, but for `client-key` through the
+// socket, which asks for a key in both modes (#795); in protected mode
 // the call must present a key that verifies against an active one. On success it answers the record
 // of the authenticated key, whose label and prefix tag the audit actor. confFile is the
 // configuration as the file gives it, the effective mode reading the database row over it.
@@ -51,7 +54,8 @@ func enforceClientKeyGate(ctx context.Context, db *store.DB, confFile *core.INIF
 	if err != nil {
 		return nil, err
 	}
-	if !core.ClientKeyGateRequired(core.EffectiveAccessMode(confFile, raw, found), command, servedBySocket) {
+	if !core.ClientKeyGateRequired(core.EffectiveAccessMode(confFile, raw, found), command, servedBySocket,
+		presentedKey != "") {
 		return nil, nil
 	}
 	if presentedKey == "" {
@@ -72,6 +76,69 @@ func enforceClientKeyGate(ctx context.Context, db *store.DB, confFile *core.INIF
 		return nil, err
 	}
 	return &rec, nil
+}
+
+// authorizeClientKey is what the authenticated key may do with the leaf called: its role first (#795), then its
+// reach (#721). Nothing for a call the gate asked no key of (rec nil). leaf is the catalogue name of the command.
+func authorizeClientKey(ctx context.Context, db *store.DB, rt runtimeConfig, rec *store.ClientKeyRecord,
+	leaf string) error {
+	if rec == nil {
+		return nil
+	}
+	if err := checkClientKeyRole(rt, rec, leaf); err != nil {
+		return err
+	}
+	return enforceClientKeyReach(ctx, db, rec, leaf)
+}
+
+// checkClientKeyRole refuses a leaf whose class the role of the key does not reach (`role_refused`), an unknown leaf
+// included. Pure but for the translation.
+func checkClientKeyRole(rt runtimeConfig, rec *store.ClientKeyRecord, leaf string) error {
+	d, _ := commandOf(leaf) // an unknown leaf has no class: refused
+	return requireClass(rt, rec, leaf, d.class)
+}
+
+// checkClientKeyForm refuses a sub-command or an option whose class is above its leaf's and that the role of the key
+// does not reach (commandDescriptor.forms). Nothing for another word, or when the gate asked no key. Pure but for the
+// translation.
+func checkClientKeyForm(rt runtimeConfig, rec *store.ClientKeyRecord, leaf, form string) error {
+	d, _ := commandOf(leaf)
+	class, stronger := d.forms[form]
+	if rec == nil || !stronger {
+		return nil
+	}
+	return requireClass(rt, rec, leaf+" "+form, class)
+}
+
+// requireFormRole is checkClientKeyForm for a command under way: when refused, the answer is written, done is true
+// and code is the exit.
+func requireFormRole(native nativeRead, internal, leaf, form string, wantJSON bool,
+	stdout, stderr io.Writer) (code int, done bool) {
+	err := checkClientKeyForm(native.rt, native.clientKey, leaf, form)
+	if err == nil {
+		return 0, false
+	}
+	return writeFailure(internal, nativeFailure(err), native.now, native.rt.loc, native.rt.tr, wantJSON,
+		stdout, stderr), true
+}
+
+// requireClass is the `role_refused` refusal of a key whose role does not reach class, nil when it does. shown is the
+// command as the refusal names it.
+func requireClass(rt runtimeConfig, rec *store.ClientKeyRecord, shown string, class core.CommandClass) error {
+	if core.RoleAllows(rec.Role, class) {
+		return nil
+	}
+	needed := core.RoleNeeded(class)
+	if needed == "" {
+		needed = core.RoleAdmin
+	}
+	params := []core.Param{core.StringParam("label", rec.Label), core.StringParam("role", rec.Role),
+		core.StringParam("leaf", shown), core.StringParam("needed", needed), core.IntParam("id", rec.ID),
+		core.StringParam("prog", rt.prog)}
+	fix := rt.tr.T("msg.client_key.role_refused_fix", params...)
+	return core.NewRefusals(core.Refusal{
+		Code: core.CodeRoleRefused, Reason: rt.tr.T("msg.client_key.role_refused", params...), Fix: &fix,
+	})
 }
 
 // auditCallerOf is what authenticated the call, for historique.appelant: the label and public

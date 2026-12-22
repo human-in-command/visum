@@ -53,7 +53,7 @@ func TestClientKeyScopeArgumentParsing(t *testing.T) {
 	if !parsed.flag("vider") || parsed.has("espace") { //nolint:misspell // internal dest names
 		t.Errorf("scope --clear: %+v", parsed)
 	}
-	parsed = parseClientKeyLeaf(t, "create", "--label", "lab-agent", "--space", "lab")
+	parsed = parseClientKeyLeaf(t, "create", "--label", "lab-agent", "--role", "owner", "--space", "lab")
 	if parsed.text("libelle") != "lab-agent" || strings.Join(parsed.all("espace"), ",") != "lab" { //nolint:misspell // internal dest names
 		t.Errorf("create with a reach: %+v", parsed)
 	}

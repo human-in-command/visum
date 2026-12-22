@@ -105,12 +105,13 @@ func reachAccountsOnConn(ctx context.Context, c *sql.Conn, out *[]core.ReachAcco
 var ErrClientKeyRevoked = errors.New("the client key is revoked")
 
 // SetClientKeyReach replaces the whole reach of one key by the given spaces and accounts (none: unrestricted), in
-// one transaction, and journals the new reach by ids. sql.ErrNoRows when the key does not exist.
+// one transaction, and journals the new reach by ids. sql.ErrNoRows when the key does not exist,
+// core.ErrAdminKeyReach for a reach on an `admin` key (#795).
 func (d *DB) SetClientKeyReach(ctx context.Context, keyID int64, spaceIDs, accountIDs []int64, actor string) (ClientKeyRecord, error) {
 	var out ClientKeyRecord
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		row, err := oneRow(ctx, c,
-			"SELECT id, label, prefix, created_at, revoked_at FROM main.client_key WHERE id=?", keyID)
+			"SELECT id, label, prefix, role, created_at, revoked_at FROM main.client_key WHERE id=?", keyID)
 		if err != nil {
 			return err
 		}
@@ -120,6 +121,9 @@ func (d *DB) SetClientKeyReach(ctx context.Context, keyID int64, spaceIDs, accou
 		out = clientKeyFromRow(row)
 		if out.RevokedAt != nil {
 			return ErrClientKeyRevoked
+		}
+		if err := core.CheckRoleReach(out.Role, len(spaceIDs)+len(accountIDs) > 0); err != nil {
+			return err
 		}
 		return replaceClientKeyReachOnConn(ctx, c, d, keyID, out, spaceIDs, accountIDs, actor)
 	})

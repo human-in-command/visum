@@ -31,6 +31,7 @@ type mcpToolRunner struct {
 	env    []string
 	db     string
 	actor  string
+	all    bool // --all-tools: the full list instead of the short one
 	execFn execRunnerFunc
 }
 
@@ -55,7 +56,7 @@ func buildMCPRegistry(runner *mcpToolRunner) (*mcp.Registry, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load english translator: %w", err)
 	}
-	tools, err := compileMCPTools(cat, tr)
+	tools, err := compileMCPTools(cat, tr, mcpListing{all: runner.all})
 	if err != nil {
 		return nil, err
 	}

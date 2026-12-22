@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/human-in-command/visum/internal/core"
 )
 
 func catalogueLeaves(t *testing.T) map[string]catalogueEntry {
@@ -129,8 +131,8 @@ func TestEveryDescriptorIsComplete(t *testing.T) {
 		if d.effect == 0 {
 			t.Errorf("%s: no effect", d.path)
 		}
-		if d.role != roleUnset {
-			t.Errorf("%s: no leaf has a role before #795", d.path)
+		if d.class == core.ClassUnset {
+			t.Errorf("%s: no class", d.path)
 		}
 	}
 }
@@ -179,21 +181,6 @@ func TestCommandWordsAndVerbsDeriveFromTheTable(t *testing.T) {
 func TestADescriptorWithoutHandlerGivesNoCommand(t *testing.T) {
 	if handlers := commandsFrom([]commandDescriptor{{path: "orphan"}}); len(handlers) != 0 {
 		t.Errorf("handlers: %v", slices.Collect(maps.Keys(handlers)))
-	}
-}
-
-func TestEveryMCPToolHasOneLeaf(t *testing.T) {
-	var marked []string
-	for _, d := range commandTable() {
-		if d.mcp != "" {
-			marked = append(marked, d.mcp)
-		}
-	}
-	listed := mcpToolOrder()
-	slices.Sort(marked)
-	slices.Sort(listed)
-	if !slices.Equal(marked, listed) {
-		t.Errorf("tools:\n marked %v\n listed %v", marked, listed)
 	}
 }
 

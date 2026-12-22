@@ -101,27 +101,31 @@ func TestAccessModeChangeRequiresApproval(t *testing.T) {
 
 func TestClientKeyGateRequired(t *testing.T) {
 	for _, c := range []struct {
-		name           string
-		mode           string
-		command        string
-		servedBySocket bool
-		want           bool
+		name      string
+		mode      string
+		command   string
+		served    bool
+		presented bool
+		want      bool
 	}{
-		{"open mode gates nothing, not even send", AccessModeOpen, "send", false, false},
-		{"blank mode gates nothing", "", "send", false, false},
-		{"protected gates a read", AccessModeProtected, "state", false, true},
-		{"protected gates setting", AccessModeProtected, "setting", false, true},
-		{"protected gates welcome and to-handle", AccessModeProtected, "welcome", false, true},
-		{"protected gates send and collect", AccessModeProtected, "send", false, true},
-		{"no command is exempt", AccessModeProtected, "", false, false},
-		{"demo is exempt", AccessModeProtected, "demo", false, false},
-		{"serve is exempt", AccessModeProtected, "serve", false, false},
-		{"client-key is exempt on the owner's terminal", AccessModeProtected, "client-key", false, false},
-		{"client-key is gated through the socket", AccessModeProtected, "client-key", true, true},
+		{"open mode gates nothing, not even send", AccessModeOpen, "send", false, false, false},
+		{"blank mode gates nothing", "", "send", false, false, false},
+		{"protected gates a read", AccessModeProtected, "state", false, false, true},
+		{"protected gates setting", AccessModeProtected, "setting", false, false, true},
+		{"protected gates welcome and to-handle", AccessModeProtected, "welcome", false, false, true},
+		{"protected gates send and collect", AccessModeProtected, "send", false, false, true},
+		{"no command is exempt", AccessModeProtected, "", false, false, false},
+		{"demo is exempt", AccessModeProtected, "demo", false, false, false},
+		{"serve is exempt", AccessModeProtected, "serve", false, false, false},
+		{"client-key is free on the owner's terminal", AccessModeProtected, "client-key", false, false, false},
+		{"a key presented on the terminal is checked", AccessModeProtected, "client-key", false, true, true},
+		{"open mode checks no key on the terminal", AccessModeOpen, "client-key", false, true, false},
+		{"client-key is gated through the socket", AccessModeProtected, "client-key", true, false, true},
+		{"even in open mode", AccessModeOpen, "client-key", true, false, true},
 	} {
-		if got := ClientKeyGateRequired(c.mode, c.command, c.servedBySocket); got != c.want {
-			t.Errorf("%s: ClientKeyGateRequired(%q, %q, %v) = %v, want %v",
-				c.name, c.mode, c.command, c.servedBySocket, got, c.want)
+		if got := ClientKeyGateRequired(c.mode, c.command, c.served, c.presented); got != c.want {
+			t.Errorf("%s: ClientKeyGateRequired(%q, %q, %v, %v) = %v, want %v",
+				c.name, c.mode, c.command, c.served, c.presented, got, c.want)
 		}
 	}
 }

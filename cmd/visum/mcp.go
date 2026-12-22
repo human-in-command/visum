@@ -24,6 +24,7 @@ type mcpArgs struct {
 	invalidAs  string
 	socketSet  bool
 	help       bool
+	allTools   bool
 	missingOpt string
 	unknown    []string
 }
@@ -38,6 +39,8 @@ func parseMCPArgs(tokens []string) mcpArgs {
 			parsed.help = true
 			return parsed
 		case token == "--json":
+		case token == "--all-tools":
+			parsed.allTools = true
 		case token == "--db" || token == "--as" || token == "--socket":
 			if i+1 >= len(tokens) {
 				parsed.missingOpt = token
@@ -83,6 +86,11 @@ func englishActorOf(internal string) string {
 	return ""
 }
 
+// mcpCommandDecl declares the option of `mcp` its own help lists; parseMCPArgs reads the command line.
+func mcpCommandDecl() commandDecl {
+	return commandDecl{options: []optDecl{{flag: "--all-tools", dest: "tous_outils", kind: optFlag, help: "arg.mcp.all-tools"}}} //nolint:misspell // internal dest name
+}
+
 // runMCP answers `visum mcp` by serving the MCP JSON-RPC 2.0 protocol over os.Stdin and stdout.
 func runMCP(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	tr := bootstrapTranslator(os.Getenv, prog0)
@@ -123,6 +131,7 @@ func runMCP(argv []string, req request, prog0 string, stdout, stderr io.Writer) 
 			stdout, stderr)
 	}
 	runner := newMCPToolRunner(exe, os.Environ(), dbPath, actor)
+	runner.all = parsed.allTools
 	reg, err := buildMCPRegistry(runner)
 	if err != nil {
 		return writeBlockFailure(argv, core.CodeExternal,

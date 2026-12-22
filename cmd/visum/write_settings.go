@@ -108,7 +108,7 @@ func phaseSetDecl() verbDecl {
 		internal: "phase poser", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{
 			options:     []optDecl{approvalOption(true)},
-			positionals: []posDecl{{name: "{adoption,cruise}", required: true, choices: core.PhaseNames, help: "arg.phase set.phase"}},
+			positionals: []posDecl{{name: "{adoption,cruise}", required: true, choices: core.PhaseNames, property: "phase", help: "arg.phase set.phase"}},
 		},
 		native: phaseSetVerb,
 	}
@@ -157,7 +157,7 @@ func wakeupIncomingDecl() verbDecl {
 		decl: commandDecl{
 			options: []optDecl{approvalOptionAs(false, "arg.reveil entrants.parole")},
 			positionals: []posDecl{{name: "{enable,disable,state}", required: true,
-				choices: core.IncomingWakeupActions, help: "arg.action"}},
+				choices: core.IncomingWakeupActions, property: "action", help: "arg.action"}},
 		},
 		native: wakeupIncomingVerb,
 	}

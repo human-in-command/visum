@@ -99,6 +99,12 @@ func preflightConfirmVerb(native nativeRead, v *leafValues, internal string, wan
 	if !ok {
 		return code
 	}
+	// the message may have been claimed by another since this pre-flight was opened
+	if facts.MessageID != nil {
+		if err := requireUnclaimed(ctx, native, v, *facts.MessageID); err != nil {
+			return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+		}
+	}
 	mode, modeOK := core.ParsePreflightMode(facts.Mode)
 	stored, alerts, contextOK := core.ParseConfirmContext(facts.Context)
 	if !modeOK || !contextOK {

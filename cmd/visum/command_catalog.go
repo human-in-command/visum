@@ -8,6 +8,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"github.com/human-in-command/visum/internal/core"
 )
 
 // commandEffect is the strongest thing a leaf can do.
@@ -24,10 +26,48 @@ const (
 	effectGovernance
 )
 
-// commandRole is the class a client key needs to call a leaf. No leaf has one yet (#795).
-type commandRole int
+// mcpExposure says in which list of `visum mcp` the leaf is a tool. Every leaf is one of the full list
+// (--all-tools) unless it says mcpNever; the short list, the default one, is chosen leaf by leaf.
+type mcpExposure int
 
-const roleUnset commandRole = 0
+const (
+	// mcpByRole: a tool of the full list, a governance leaf being listed to the console only.
+	mcpByRole mcpExposure = iota
+	// mcpShort: a tool of both lists, under the same role rule.
+	mcpShort
+	// mcpAnyRole: a governance tool of both lists, whatever the role: the three that were tools before roles.
+	mcpAnyRole
+	// mcpNever: not a tool: it serves a protocol or a socket, manages the keys, prints the manual, builds a demo,
+	// reads standard input or never returns.
+	mcpNever
+)
+
+// toolName is the MCP name of a leaf, from its public path: "agenda block propose-removal" is
+// agenda_block_propose_removal.
+func (d commandDescriptor) toolName() string {
+	return strings.NewReplacer(" ", "_", "-", "_").Replace(d.path)
+}
+
+// mcpListing is what a tool list is asked for: console is the role that may see governance, all the full list.
+type mcpListing struct {
+	console, all bool
+}
+
+// listedAsTool says `visum mcp` lists the leaf in this listing.
+func (d commandDescriptor) listedAsTool(listing mcpListing) bool {
+	switch d.mcp {
+	case mcpNever:
+		return false
+	case mcpAnyRole:
+		return true
+	case mcpByRole:
+		if !listing.all {
+			return false
+		}
+	case mcpShort:
+	}
+	return listing.console || d.effect != effectGovernance
+}
 
 // commandDescriptor declares one command leaf. A leaf answered over an open database gives verb; a leaf that reads
 // its own command line gives run, its internal name and, for the catalogue, its arguments.
@@ -38,17 +78,22 @@ type commandDescriptor struct {
 	run    commandFunc
 	args   func() commandDecl // of a leaf with run only; nil when it takes none
 	effect commandEffect
-	mcp    string // MCP tool name, "" when the leaf is not exposed
-	role   commandRole
+	mcp    mcpExposure
+	// class: what a client key needs to call the leaf (#795), the worst of what its options can do. Deny by default.
+	class core.CommandClass
+	// forms: the sub-commands and options of the leaf that need a higher class than it, by the word typed. They are
+	// read after the command line, so the leaf checks them itself (requireFormRole).
+	forms map[string]core.CommandClass
 	// reach: a client key with a reach runs this leaf (#721), because every read it makes is cut to the reach and
 	// every write it makes stays inside it. Deny by default.
 	reach bool
-	// memory, with reach: the leaf is about the owner's memory (people, cases, register, checkpoints, notes, rules,
-	// styles), so a reach cuts the people for it too (#799, internal/store/reach_memory.go). The other leaves meet a
-	// person through an object already in reach and do not pay for that cut.
+	// memory, with reach or reachWrite: the leaf is about the owner's memory (people, cases, register, checkpoints,
+	// notes, rules, styles), so a reach cuts the people for it too (#799, internal/store/reach_memory.go). The other
+	// leaves meet a person through an object already in reach and do not pay for that cut.
 	memory bool
 	// reachWrite: a key with a reach may run this write (#794), because its target and its sending account are decided
-	// by the reach and every guard it runs reads the whole database. Deny by default.
+	// by the reach and every guard it runs reads the whole database. With memory (#799), nothing is sent and the verb
+	// itself finds its target through the cut (internal/store/reach_writes.go). Deny by default.
 	reachWrite bool
 }
 
@@ -80,227 +125,229 @@ func commandRouters() map[string]commandFunc {
 // failure, which lists the commands derived from it.
 func commandTable() []commandDescriptor { //nolint:funlen // a table: one line per command
 	return []commandDescriptor{
-		{path: "agenda block link", verb: agendaBlockLinkDecl, effect: effectLocal},
-		{path: "agenda block propose-removal", verb: agendaBlockProposeRemovalDecl, effect: effectLocal},
-		{path: "agenda block remove", verb: agendaBlockRemoveDecl, effect: effectExternal, mcp: "agenda_block_remove", reachWrite: true},
-		{path: "agenda blocks", verb: agendaBlocksLeaf, effect: effectRead},
-		{path: "agenda confirm", verb: agendaConfirmDecl, effect: effectLocal, reachWrite: true},
-		{path: "agenda conflicts", verb: agendaConflictsLeaf, effect: effectRead},
-		{path: "agenda create", verb: agendaCreateDecl, effect: effectExternal, mcp: "agenda_create", reachWrite: true},
-		{path: "agenda decision", verb: agendaDecisionDecl, effect: effectLocal},
-		{path: "agenda decisions", verb: agendaDecisionsLeaf, effect: effectRead},
-		{path: "agenda delete", verb: agendaDeleteDecl, effect: effectExternal, mcp: "agenda_delete", reachWrite: true},
-		{path: "agenda list", verb: agendaListLeaf, effect: effectRead, mcp: "agenda_list", reach: true},
-		{path: "agenda meeting", verb: agendaMeetingDecl, effect: effectExternal, mcp: "agenda_meeting", reachWrite: true},
-		{path: "agenda modify", verb: agendaModifyDecl, effect: effectExternal, mcp: "agenda_modify", reachWrite: true},
-		{path: "agenda pending", verb: agendaPendingLeaf, effect: effectRead},
-		{path: "agenda reply", verb: agendaReplyDecl, effect: effectExternal, mcp: "agenda_reply", reachWrite: true},
+		{path: "agenda block link", verb: agendaBlockLinkDecl, class: core.ClassDraft, effect: effectLocal},
+		{path: "agenda block propose-removal", verb: agendaBlockProposeRemovalDecl, class: core.ClassDraft, effect: effectLocal},
+		{path: "agenda block remove", verb: agendaBlockRemoveDecl, class: core.ClassSend, effect: effectExternal, mcp: mcpShort, reachWrite: true},
+		{path: "agenda blocks", verb: agendaBlocksLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "agenda confirm", verb: agendaConfirmDecl, class: core.ClassSend, effect: effectLocal, reachWrite: true},
+		{path: "agenda conflicts", verb: agendaConflictsLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "agenda create", verb: agendaCreateDecl, class: core.ClassSend, effect: effectExternal, mcp: mcpShort, reachWrite: true},
+		{path: "agenda decision", verb: agendaDecisionDecl, class: core.ClassGovernance, effect: effectLocal},
+		{path: "agenda decisions", verb: agendaDecisionsLeaf, class: core.ClassRead, forms: map[string]core.CommandClass{"--event": core.ClassDraft}, effect: effectRead},
+		{path: "agenda delete", verb: agendaDeleteDecl, class: core.ClassSend, effect: effectExternal, mcp: mcpShort, reachWrite: true},
+		{path: "agenda list", verb: agendaListLeaf, class: core.ClassRead, forms: map[string]core.CommandClass{"--read-source": core.ClassDraft}, effect: effectRead, mcp: mcpShort, reach: true},
+		{path: "agenda meeting", verb: agendaMeetingDecl, class: core.ClassSend, effect: effectExternal, mcp: mcpShort, reachWrite: true},
+		{path: "agenda modify", verb: agendaModifyDecl, class: core.ClassSend, effect: effectExternal, mcp: mcpShort, reachWrite: true},
+		{path: "agenda pending", verb: agendaPendingLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "agenda reply", verb: agendaReplyDecl, class: core.ClassSend, effect: effectExternal, mcp: mcpShort, reachWrite: true},
 
-		{path: "approval list", verb: approvalListLeaf, effect: effectRead},
-		{path: "approval verify", verb: approvalVerifyDecl, effect: effectLocal},
+		{path: "approval list", verb: approvalListLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "approval verify", verb: approvalVerifyDecl, class: core.ClassSend, effect: effectLocal},
 
-		{path: "attachment list", verb: attachmentListLeaf, effect: effectLocal, reach: true},
-		{path: "attachment read", verb: attachmentReadLeaf, effect: effectLocal, reach: true},
+		{path: "attachment list", verb: attachmentListLeaf, class: core.ClassRead, effect: effectLocal, reach: true},
+		{path: "attachment read", verb: attachmentReadLeaf, class: core.ClassRead, effect: effectLocal, reach: true},
 
-		{path: "auto resume", verb: autoResumeDecl, effect: effectGovernance},
-		{path: "auto state", verb: autoStateLeaf, effect: effectRead},
-		{path: "auto suspend", verb: autoSuspendDecl, effect: effectGovernance, mcp: "auto_suspend"},
-		{path: "backup", verb: backupDecl, effect: effectLocal},
-		{path: "brief", name: "brief", run: runBrief, args: briefCommandDecl, effect: effectRead, mcp: "brief", reach: true},
-		{path: "candidates", verb: candidatesLeaf, effect: effectRead},
+		{path: "auto resume", verb: autoResumeDecl, class: core.ClassGovernance, effect: effectGovernance},
+		{path: "auto state", verb: autoStateLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "auto suspend", verb: autoSuspendDecl, class: core.ClassDraft, effect: effectGovernance, mcp: mcpAnyRole},
+		{path: "backup", verb: backupDecl, class: core.ClassGovernance, effect: effectLocal},
+		{path: "brief", name: "brief", run: runBrief, args: briefCommandDecl, class: core.ClassRead, effect: effectRead, mcp: mcpShort, reach: true},
+		{path: "candidates", verb: candidatesLeaf, class: core.ClassRead, effect: effectRead},
 
-		{path: "case link", verb: caseLinkLeaf, effect: effectLocal},
-		{path: "case list", verb: caseListLeaf, effect: effectRead, reach: true, memory: true},
-		{path: "case open", verb: caseOpenLeaf, effect: effectLocal},
-		{path: "case show", verb: caseShowLeaf, effect: effectRead, reach: true, memory: true},
-		{path: "case state", verb: caseStateLeaf, effect: effectLocal},
-		{path: "case unlink", verb: caseUnlinkLeaf, effect: effectGovernance},
+		{path: "case link", verb: caseLinkLeaf, class: core.ClassDraft, effect: effectLocal, reachWrite: true, memory: true},
+		{path: "case list", verb: caseListLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
+		{path: "case open", verb: caseOpenLeaf, class: core.ClassDraft, effect: effectLocal, reachWrite: true, memory: true},
+		{path: "case show", verb: caseShowLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
+		{path: "case state", verb: caseStateLeaf, class: core.ClassDraft, effect: effectLocal, reachWrite: true, memory: true},
+		{path: "case unlink", verb: caseUnlinkLeaf, class: core.ClassGovernance, effect: effectGovernance, reachWrite: true, memory: true},
 
-		{path: "channel attach-members", verb: channelAttachMembersLeaf, effect: effectLocal},
-		{path: "channel list", verb: channelListLeaf, effect: effectRead},
-		{path: "channel make-reactive", verb: channelMakeReactiveDecl, effect: effectLocal},
-		{path: "channel reactive", verb: channelReactiveLeaf, effect: effectRead},
-		{path: "channel set", verb: channelSetDecl, effect: effectLocal},
+		{path: "channel attach-members", verb: channelAttachMembersLeaf, class: core.ClassGovernance, effect: effectLocal},
+		{path: "channel list", verb: channelListLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "channel make-reactive", verb: channelMakeReactiveDecl, class: core.ClassDraft, effect: effectLocal},
+		{path: "channel reactive", verb: channelReactiveLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "channel set", verb: channelSetDecl, class: core.ClassGovernance, effect: effectLocal},
 
-		{path: "checkpoint close", verb: checkpointCloseLeaf, effect: effectLocal},
-		{path: "checkpoint list", verb: checkpointListLeaf, effect: effectRead, reach: true, memory: true},
+		{path: "checkpoint close", verb: checkpointCloseLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "checkpoint list", verb: checkpointListLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
 
-		{path: "client-key create", verb: clientKeyCreateDecl, effect: effectGovernance},
-		{path: "client-key list", verb: clientKeyListLeaf, effect: effectRead},
-		{path: "client-key revoke", verb: clientKeyRevokeDecl, effect: effectGovernance},
-		{path: "client-key scope", verb: clientKeyScopeDecl, effect: effectGovernance},
-		{path: "collect", verb: collectDecl, effect: effectLocal},
+		{path: "client-key create", verb: clientKeyCreateDecl, class: core.ClassKeyAdmin, effect: effectGovernance, mcp: mcpNever},
+		{path: "client-key list", verb: clientKeyListLeaf, class: core.ClassKeyAdmin, effect: effectRead, mcp: mcpNever},
+		{path: "client-key revoke", verb: clientKeyRevokeDecl, class: core.ClassKeyAdmin, effect: effectGovernance, mcp: mcpNever},
+		{path: "client-key role", verb: clientKeyRoleDecl, class: core.ClassKeyAdmin, effect: effectGovernance, mcp: mcpNever},
+		{path: "client-key scope", verb: clientKeyScopeDecl, class: core.ClassKeyAdmin, effect: effectGovernance, mcp: mcpNever},
+		{path: "collect", verb: collectDecl, class: core.ClassDraft, effect: effectLocal},
 
-		{path: "collection backfill-accounts", verb: collectionBackfillAccountsLeaf, effect: effectLocal},
-		{path: "collection fill-gaps", verb: collectionFillGapsLeaf, effect: effectLocal},
-		{path: "collection history", verb: collectionHistoryLeaf, effect: effectLocal},
-		{path: "collection seed", verb: collectionSeedLeaf, effect: effectLocal},
-		{path: "collection state", verb: collectionStateLeaf, effect: effectRead},
-		{path: "connection", verb: connectionDecl, effect: effectLocal},
+		{path: "collection backfill-accounts", verb: collectionBackfillAccountsLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "collection fill-gaps", verb: collectionFillGapsLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "collection history", verb: collectionHistoryLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "collection seed", verb: collectionSeedLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "collection state", verb: collectionStateLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "connection", verb: connectionDecl, class: core.ClassGovernance, effect: effectLocal, mcp: mcpNever},
 
-		{path: "context case", verb: contextCaseLeaf, effect: effectRead},
-		{path: "context message", verb: contextMessageLeaf, effect: effectRead, reach: true},
-		{path: "context person", verb: contextPersonLeaf, effect: effectRead},
+		{path: "context case", verb: contextCaseLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "context message", verb: contextMessageLeaf, class: core.ClassRead, effect: effectRead, reach: true},
+		{path: "context person", verb: contextPersonLeaf, class: core.ClassRead, effect: effectRead},
 
-		{path: "delivery resolve", verb: deliveryResolveDecl, effect: effectLocal},
-		{path: "delivery uncertain", verb: deliveryUncertainLeaf, effect: effectRead},
-		{path: "demo", name: "demo", run: runDemo, args: demoCommandDecl, effect: effectLocal},
-		{path: "exchanges", verb: exchangesLeaf, effect: effectRead},
+		{path: "delivery resolve", verb: deliveryResolveDecl, class: core.ClassSend, effect: effectLocal},
+		{path: "delivery uncertain", verb: deliveryUncertainLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "demo", name: "demo", run: runDemo, args: demoCommandDecl, class: core.ClassConsole, effect: effectLocal, mcp: mcpNever},
+		{path: "exchanges", verb: exchangesLeaf, class: core.ClassRead, effect: effectRead},
 
-		{path: "follow list", verb: followListLeaf, effect: effectRead, mcp: "follow_list"},
-		{path: "follow priority", verb: followPriorityDecl, effect: effectGovernance, mcp: "follow_priority"},
-		{path: "follow remove", verb: followRemoveDecl, effect: effectGovernance},
-		{path: "follow set", verb: followSetDecl, effect: effectGovernance, mcp: "follow_set"},
-		{path: "follow test", verb: followTestDecl, effect: effectRead},
+		{path: "follow list", verb: followListLeaf, class: core.ClassRead, effect: effectRead, mcp: mcpShort},
+		{path: "follow priority", verb: followPriorityDecl, class: core.ClassGovernance, effect: effectGovernance, mcp: mcpAnyRole},
+		{path: "follow remove", verb: followRemoveDecl, class: core.ClassGovernance, effect: effectGovernance},
+		{path: "follow set", verb: followSetDecl, class: core.ClassGovernance, effect: effectGovernance, mcp: mcpAnyRole},
+		{path: "follow test", verb: followTestDecl, class: core.ClassRead, effect: effectRead},
 
-		{path: "group add", verb: groupAddLeaf, effect: effectLocal},
-		{path: "group list", verb: groupListLeaf, effect: effectRead},
-		{path: "group member", verb: groupMemberLeaf, effect: effectLocal},
-		{path: "group show", verb: groupShowLeaf, effect: effectRead},
-		{path: "health", name: "health", run: runHealth, args: healthCommandDecl, effect: effectExternal},
-		{path: "help", name: "help", run: runHelp, args: helpCommandDecl, effect: effectRead},
+		{path: "group add", verb: groupAddLeaf, class: core.ClassGovernance, effect: effectLocal},
+		{path: "group list", verb: groupListLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "group member", verb: groupMemberLeaf, class: core.ClassGovernance, effect: effectLocal},
+		{path: "group show", verb: groupShowLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "health", name: "health", run: runHealth, args: healthCommandDecl, class: core.ClassSend, effect: effectExternal},
+		{path: "help", name: "help", run: runHelp, args: helpCommandDecl, class: core.ClassRead, effect: effectRead, mcp: mcpNever},
 
-		{path: "learning ignore", verb: learningIgnoreLeaf, effect: effectLocal},
-		{path: "learning mark-done", verb: learningMarkDoneLeaf, effect: effectLocal},
-		{path: "learning postpone", verb: learningPostponeLeaf, effect: effectLocal},
-		{path: "learning reset", verb: learningResetLeaf, effect: effectLocal},
-		{path: "learning signals", verb: learningSignalsLeaf, effect: effectRead},
+		{path: "learning ignore", verb: learningIgnoreLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "learning mark-done", verb: learningMarkDoneLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "learning postpone", verb: learningPostponeLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "learning reset", verb: learningResetLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "learning signals", verb: learningSignalsLeaf, class: core.ClassRead, effect: effectRead},
 
-		{path: "link search", verb: linkSearchLeaf, effect: effectRead},
+		{path: "link search", verb: linkSearchLeaf, class: core.ClassRead, effect: effectRead},
 
-		{path: "log add", verb: logAddLeaf, effect: effectLocal},
-		{path: "log list", verb: logListLeaf, effect: effectRead},
+		{path: "log add", verb: logAddLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "log list", verb: logListLeaf, class: core.ClassRead, effect: effectRead},
 
-		{path: "mail create", verb: mailCreateLeaf, effect: effectExternal, mcp: "mail_create", reachWrite: true},
-		{path: "mail dedupe", verb: mailDedupeLeaf, effect: effectLocal},
-		{path: "mail forward", verb: mailForwardLeaf, effect: effectExternal, mcp: "mail_forward", reachWrite: true},
-		{path: "mail refetch-bodies", verb: mailRefetchBodiesLeaf, effect: effectLocal},
-		{path: "mail reply", verb: mailReplyLeaf, effect: effectExternal, mcp: "mail_reply", reachWrite: true},
-		{path: "mail search", verb: mailSearchLeaf, effect: effectRead, mcp: "mail_search", reach: true},
-		{path: "mail thread", verb: mailThreadLeaf, effect: effectRead, reach: true},
+		{path: "mail create", verb: mailCreateLeaf, class: core.ClassSend, effect: effectExternal, mcp: mcpShort, reachWrite: true},
+		{path: "mail dedupe", verb: mailDedupeLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "mail forward", verb: mailForwardLeaf, class: core.ClassSend, effect: effectExternal, mcp: mcpShort, reachWrite: true},
+		{path: "mail refetch-bodies", verb: mailRefetchBodiesLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "mail reply", verb: mailReplyLeaf, class: core.ClassSend, effect: effectExternal, mcp: mcpShort, reachWrite: true},
+		{path: "mail search", verb: mailSearchLeaf, class: core.ClassRead, effect: effectRead, mcp: mcpShort, reach: true},
+		{path: "mail thread", verb: mailThreadLeaf, class: core.ClassRead, effect: effectRead, reach: true},
 
-		{path: "mandate confirm", verb: mandateConfirmLeaf, effect: effectGovernance},
-		{path: "mandate list", verb: mandateListLeaf, effect: effectRead},
-		{path: "mandate refuse", verb: mandateRefuseLeaf, effect: effectGovernance},
-		{path: "mandate review", verb: mandateReviewLeaf, effect: effectGovernance},
-		{path: "mandate revoke", verb: mandateRevokeLeaf, effect: effectGovernance},
-		{path: "mandate set", verb: mandateSetDecl, effect: effectGovernance},
-		{path: "mandate suggestions", verb: mandateSuggestionsLeaf, effect: effectRead},
-		{path: "mandate topics", verb: mandateTopicsDecl, effect: effectGovernance},
-		{path: "mcp", name: "mcp", run: runMCP, effect: effectLocal},
+		{path: "mandate confirm", verb: mandateConfirmLeaf, class: core.ClassGovernance, effect: effectGovernance},
+		{path: "mandate list", verb: mandateListLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "mandate refuse", verb: mandateRefuseLeaf, class: core.ClassGovernance, effect: effectGovernance},
+		{path: "mandate review", verb: mandateReviewLeaf, class: core.ClassGovernance, effect: effectGovernance},
+		{path: "mandate revoke", verb: mandateRevokeLeaf, class: core.ClassGovernance, effect: effectGovernance},
+		{path: "mandate set", verb: mandateSetDecl, class: core.ClassGovernance, effect: effectGovernance},
+		{path: "mandate suggestions", verb: mandateSuggestionsLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "mandate topics", verb: mandateTopicsDecl, class: core.ClassGovernance, effect: effectGovernance},
+		{path: "mcp", name: "mcp", run: runMCP, args: mcpCommandDecl, class: core.ClassConsole, effect: effectLocal, mcp: mcpNever},
 
-		{path: "message backfill-bursts", verb: messageBackfillBurstsLeaf, effect: effectLocal},
-		{path: "message claim", verb: messageClaimLeaf, effect: effectLocal, reach: true},
-		{path: "message confirm", verb: messageConfirmLeaf, effect: effectLocal},
-		{path: "message mark", verb: messageMarkLeaf, effect: effectExternal, reach: true},
-		{path: "message qualify", verb: messageQualifyLeaf, effect: effectLocal},
-		{path: "message refetch-mail-fields", verb: messageRefetchMailFieldsLeaf, effect: effectLocal},
-		{path: "message refetch-source-class", verb: messageRefetchSourceClassLeaf, effect: effectLocal},
-		{path: "message search", verb: messageSearchLeaf, effect: effectRead, reach: true},
-		{path: "message sender", verb: messageSenderLeaf, effect: effectLocal},
-		{path: "message sender-backfill", verb: messageSenderBackfillLeaf, effect: effectLocal},
-		{path: "message show", verb: messageShowLeaf, effect: effectRead, mcp: "message_show", reach: true},
+		{path: "message backfill-bursts", verb: messageBackfillBurstsLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "message claim", verb: messageClaimLeaf, class: core.ClassDraft, effect: effectLocal, mcp: mcpShort, reach: true},
+		{path: "message confirm", verb: messageConfirmLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "message mark", verb: messageMarkLeaf, class: core.ClassSend, effect: effectExternal, reach: true},
+		{path: "message qualify", verb: messageQualifyLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "message refetch-mail-fields", verb: messageRefetchMailFieldsLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "message refetch-source-class", verb: messageRefetchSourceClassLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "message search", verb: messageSearchLeaf, class: core.ClassRead, effect: effectRead, reach: true},
+		{path: "message sender", verb: messageSenderLeaf, class: core.ClassGovernance, effect: effectLocal},
+		{path: "message sender-backfill", verb: messageSenderBackfillLeaf, class: core.ClassGovernance, effect: effectLocal},
+		{path: "message show", verb: messageShowLeaf, class: core.ClassRead, effect: effectRead, mcp: mcpShort, reach: true},
 
-		{path: "mode matrix", verb: modeMatrixLeaf, effect: effectRead},
-		{path: "mode show", verb: modeShowLeaf, effect: effectRead},
+		{path: "mode matrix", verb: modeMatrixLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "mode show", verb: modeShowLeaf, class: core.ClassRead, effect: effectRead},
 
-		{path: "note add", verb: noteAddLeaf, effect: effectLocal},
-		{path: "note list", verb: noteListLeaf, effect: effectRead, reach: true, memory: true},
-		{path: "note remove", verb: noteRemoveLeaf, effect: effectLocal},
+		{path: "note add", verb: noteAddLeaf, class: core.ClassDraft, effect: effectLocal, reachWrite: true, memory: true},
+		{path: "note list", verb: noteListLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
+		{path: "note remove", verb: noteRemoveLeaf, class: core.ClassDraft, effect: effectLocal, reachWrite: true, memory: true},
 
-		{path: "person add", verb: personAddLeaf, effect: effectLocal},
-		{path: "person alias", verb: personAliasLeaf, effect: effectLocal},
-		{path: "person distinct", verb: personDistinctLeaf, effect: effectLocal},
-		{path: "person duplicates", verb: personDuplicatesLeaf, effect: effectRead, reach: true, memory: true},
-		{path: "person fact", verb: personFactLeaf, effect: effectLocal},
-		{path: "person identities", verb: personIdentitiesLeaf, effect: effectRead, reach: true, memory: true},
-		{path: "person identity-add", verb: personIdentityAddLeaf, effect: effectLocal},
-		{path: "person identity-confirm", verb: personIdentityConfirmLeaf, effect: effectLocal},
-		{path: "person identity-unlink", verb: personIdentityUnlinkLeaf, effect: effectLocal},
-		{path: "person inventory", verb: personInventoryLeaf, effect: effectRead, reach: true, memory: true},
-		{path: "person merge", verb: personMergeLeaf, effect: effectLocal},
-		{path: "person merge-preview", verb: personMergePreviewLeaf, effect: effectRead},
-		{path: "person nature", verb: personNatureLeaf, effect: effectGovernance},
-		{path: "person seal", verb: personSealLeaf, effect: effectGovernance},
-		{path: "person search", verb: personSearchLeaf, effect: effectRead, reach: true, memory: true},
-		{path: "person show", verb: personShowLeaf, effect: effectRead, reach: true, memory: true},
-		{path: "person topic", verb: personTopicLeaf, effect: effectLocal},
-		{path: "person trust", verb: personTrustLeaf, effect: effectGovernance},
-		{path: "person unseal", verb: personUnsealLeaf, effect: effectGovernance},
+		{path: "person add", verb: personAddLeaf, class: core.ClassGovernance, effect: effectLocal},
+		{path: "person alias", verb: personAliasLeaf, class: core.ClassGovernance, effect: effectLocal, reachWrite: true, memory: true},
+		{path: "person distinct", verb: personDistinctLeaf, class: core.ClassGovernance, effect: effectLocal},
+		{path: "person duplicates", verb: personDuplicatesLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
+		{path: "person fact", verb: personFactLeaf, class: core.ClassDraft, effect: effectLocal, reachWrite: true, memory: true},
+		{path: "person identities", verb: personIdentitiesLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
+		{path: "person identity-add", verb: personIdentityAddLeaf, class: core.ClassGovernance, effect: effectLocal, reachWrite: true, memory: true},
+		{path: "person identity-confirm", verb: personIdentityConfirmLeaf, class: core.ClassGovernance, effect: effectLocal, reachWrite: true, memory: true},
+		{path: "person identity-unlink", verb: personIdentityUnlinkLeaf, class: core.ClassGovernance, effect: effectLocal, reachWrite: true, memory: true},
+		{path: "person inventory", verb: personInventoryLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
+		{path: "person merge", verb: personMergeLeaf, class: core.ClassGovernance, effect: effectLocal},
+		{path: "person merge-preview", verb: personMergePreviewLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "person nature", verb: personNatureLeaf, class: core.ClassGovernance, effect: effectGovernance, reachWrite: true, memory: true},
+		{path: "person seal", verb: personSealLeaf, class: core.ClassGovernance, effect: effectGovernance},
+		{path: "person search", verb: personSearchLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
+		{path: "person show", verb: personShowLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
+		{path: "person topic", verb: personTopicLeaf, class: core.ClassDraft, effect: effectLocal, reachWrite: true, memory: true},
+		{path: "person trust", verb: personTrustLeaf, class: core.ClassGovernance, effect: effectGovernance, reachWrite: true, memory: true},
+		{path: "person unseal", verb: personUnsealLeaf, class: core.ClassGovernance, effect: effectGovernance},
 
-		{path: "phase set", verb: phaseSetDecl, effect: effectGovernance},
-		{path: "phase show", verb: phaseShowLeaf, effect: effectRead},
+		{path: "phase set", verb: phaseSetDecl, class: core.ClassGovernance, effect: effectGovernance},
+		{path: "phase show", verb: phaseShowLeaf, class: core.ClassRead, effect: effectRead},
 
-		{path: "preflight cancel", verb: preflightCancelDecl, effect: effectLocal, reachWrite: true},
-		{path: "preflight confirm", verb: preflightConfirmDecl, effect: effectLocal, mcp: "preflight_confirm", reachWrite: true},
-		{path: "preflight list", verb: preflightListLeaf, effect: effectRead, reach: true},
-		{path: "preflight open", verb: preflightOpenDecl, effect: effectLocal, mcp: "preflight_open", reachWrite: true},
-		{path: "preflight show", verb: preflightShowLeaf, effect: effectRead, reach: true},
+		{path: "preflight cancel", verb: preflightCancelDecl, class: core.ClassSend, effect: effectLocal, reachWrite: true},
+		{path: "preflight confirm", verb: preflightConfirmDecl, class: core.ClassSend, effect: effectLocal, mcp: mcpShort, reachWrite: true},
+		{path: "preflight list", verb: preflightListLeaf, class: core.ClassRead, effect: effectRead, reach: true},
+		{path: "preflight open", verb: preflightOpenDecl, class: core.ClassSend, effect: effectLocal, mcp: mcpShort, reachWrite: true},
+		{path: "preflight show", verb: preflightShowLeaf, class: core.ClassRead, effect: effectRead, reach: true},
 
-		{path: "proposal decide", verb: proposalDecideDecl, effect: effectGovernance},
-		{path: "proposal drop", verb: proposalDropDecl, effect: effectLocal, reachWrite: true},
-		{path: "proposal list", verb: proposalListLeaf, effect: effectRead, reach: true},
-		{path: "proposal show", verb: proposalShowLeaf, effect: effectRead, reach: true},
-		{path: "propose", verb: proposeDecl, effect: effectExternal, mcp: "propose", reachWrite: true},
-		{path: "react", verb: reactDecl, effect: effectExternal, mcp: "react", reachWrite: true},
+		{path: "proposal decide", verb: proposalDecideDecl, class: core.ClassGovernance, effect: effectGovernance},
+		{path: "proposal drop", verb: proposalDropDecl, class: core.ClassDraft, effect: effectLocal, reachWrite: true},
+		{path: "proposal list", verb: proposalListLeaf, class: core.ClassRead, effect: effectRead, reach: true},
+		{path: "proposal show", verb: proposalShowLeaf, class: core.ClassRead, effect: effectRead, reach: true},
+		{path: "propose", verb: proposeDecl, class: core.ClassDraft, effect: effectExternal, mcp: mcpShort, reachWrite: true},
+		{path: "react", verb: reactDecl, class: core.ClassSend, effect: effectExternal, mcp: mcpShort, reachWrite: true},
 
-		{path: "reading seen", verb: readingSeenLeaf, effect: effectLocal},
+		{path: "reading seen", verb: readingSeenLeaf, class: core.ClassDraft, effect: effectLocal},
 
-		{path: "register note", verb: registerNoteDecl, effect: effectLocal},
-		{path: "register show", verb: registerShowLeaf, effect: effectRead, reach: true, memory: true},
-		{path: "register summary", verb: registerSummaryLeaf, effect: effectRead, reach: true, memory: true},
+		{path: "register note", verb: registerNoteDecl, class: core.ClassDraft, effect: effectLocal, reachWrite: true, memory: true},
+		{path: "register show", verb: registerShowLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
+		{path: "register summary", verb: registerSummaryLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
 
-		{path: "repo complete", verb: repoCompleteDecl, effect: effectLocal},
-		{path: "repo list", verb: repoListLeaf, effect: effectRead},
-		{path: "repo qualify", verb: repoQualifyDecl, effect: effectLocal},
-		{path: "repo show", verb: repoShowLeaf, effect: effectRead},
+		{path: "repo complete", verb: repoCompleteDecl, class: core.ClassDraft, effect: effectLocal},
+		{path: "repo list", verb: repoListLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "repo qualify", verb: repoQualifyDecl, class: core.ClassDraft, effect: effectLocal},
+		{path: "repo show", verb: repoShowLeaf, class: core.ClassRead, effect: effectRead},
 
-		{path: "report deliveries", verb: reportDeliveriesLeaf, effect: effectLocal},
-		{path: "route", verb: routeLeaf, effect: effectRead},
+		{path: "report deliveries", verb: reportDeliveriesLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "route", verb: routeLeaf, class: core.ClassRead, effect: effectRead},
 
-		{path: "routing coverage", verb: routingCoverageLeaf, effect: effectRead},
+		{path: "routing coverage", verb: routingCoverageLeaf, class: core.ClassRead, effect: effectRead},
 
-		{path: "rule add", verb: ruleAddDecl, effect: effectLocal},
-		{path: "rule attach", verb: ruleAttachDecl, effect: effectLocal},
-		{path: "rule confirm", verb: ruleConfirmDecl, effect: effectGovernance},
-		{path: "rule list", verb: ruleListLeaf, effect: effectRead, reach: true, memory: true},
-		{path: "rule remove", verb: ruleRemoveDecl, effect: effectLocal},
-		{path: "rule show", verb: ruleShowLeaf, effect: effectRead, reach: true, memory: true},
-		{path: "search", name: "recherche", run: runSearch, args: searchCommandDecl, effect: effectRead, mcp: "search", reach: true},
-		{path: "send", verb: sendDecl, effect: effectExternal, mcp: "send", reachWrite: true},
-		{path: "serve", name: "serve", run: runServe, args: serveCommandDecl, effect: effectLocal},
+		{path: "rule add", verb: ruleAddDecl, class: core.ClassGovernance, effect: effectLocal},
+		{path: "rule attach", verb: ruleAttachDecl, class: core.ClassGovernance, effect: effectLocal},
+		{path: "rule confirm", verb: ruleConfirmDecl, class: core.ClassGovernance, effect: effectGovernance},
+		{path: "rule list", verb: ruleListLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
+		{path: "rule remove", verb: ruleRemoveDecl, class: core.ClassGovernance, effect: effectLocal},
+		{path: "rule show", verb: ruleShowLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
+		{path: "search", name: "recherche", run: runSearch, args: searchCommandDecl, class: core.ClassRead,
+			forms: map[string]core.CommandClass{"index": core.ClassDraft, "install": core.ClassGovernance}, effect: effectRead, mcp: mcpShort, reach: true},
+		{path: "send", verb: sendDecl, class: core.ClassSend, effect: effectExternal, mcp: mcpShort, reachWrite: true},
+		{path: "serve", name: "serve", run: runServe, args: serveCommandDecl, class: core.ClassConsole, effect: effectLocal, mcp: mcpNever},
 
-		{path: "setting list", name: "reglage lister", run: runSetting, effect: effectRead},
-		{path: "setting reset", name: "reglage reinitialiser", run: runSetting, args: settingResetDecl, effect: effectGovernance},
-		{path: "setting set", name: "reglage poser", run: runSetting, args: settingSetDecl, effect: effectGovernance},
+		{path: "setting list", name: "reglage lister", run: runSetting, class: core.ClassRead, effect: effectRead},
+		{path: "setting reset", name: "reglage reinitialiser", run: runSetting, args: settingResetDecl, class: core.ClassGovernance, effect: effectGovernance},
+		{path: "setting set", name: "reglage poser", run: runSetting, args: settingSetDecl, class: core.ClassGovernance, effect: effectGovernance},
 
-		{path: "space list", verb: spaceListLeaf, effect: effectRead, mcp: "space_list", reach: true},
-		{path: "state", name: "etat", run: runState, effect: effectRead, mcp: "state", reach: true},
+		{path: "space list", verb: spaceListLeaf, class: core.ClassRead, effect: effectRead, mcp: mcpShort, reach: true},
+		{path: "state", name: "etat", run: runState, class: core.ClassRead, effect: effectRead, mcp: mcpShort, reach: true},
 
-		{path: "style import", verb: styleImportLeaf, effect: effectLocal},
-		{path: "style list", verb: styleListLeaf, effect: effectRead, reach: true, memory: true},
-		{path: "style refuse", verb: styleRefuseLeaf, effect: effectGovernance},
-		{path: "style resolve", verb: styleResolveLeaf, effect: effectRead, reach: true, memory: true},
-		{path: "style seed", verb: styleSeedLeaf, effect: effectLocal},
-		{path: "style show", verb: styleShowLeaf, effect: effectRead, reach: true, memory: true},
-		{path: "style to-validate", verb: styleToValidateLeaf, effect: effectRead, reach: true, memory: true},
-		{path: "style validate", verb: styleValidateLeaf, effect: effectGovernance},
-		{path: "to-handle", name: "a-traiter", run: runToHandle, args: toHandleCommandDecl, effect: effectRead, mcp: "to_handle", reach: true},
+		{path: "style import", verb: styleImportLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "style list", verb: styleListLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
+		{path: "style refuse", verb: styleRefuseLeaf, class: core.ClassGovernance, effect: effectGovernance},
+		{path: "style resolve", verb: styleResolveLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
+		{path: "style seed", verb: styleSeedLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "style show", verb: styleShowLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
+		{path: "style to-validate", verb: styleToValidateLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
+		{path: "style validate", verb: styleValidateLeaf, class: core.ClassGovernance, effect: effectGovernance},
+		{path: "to-handle", name: "a-traiter", run: runToHandle, args: toHandleCommandDecl, class: core.ClassRead, effect: effectRead, mcp: mcpShort, reach: true},
 
-		{path: "topic list", verb: topicListLeaf, effect: effectRead},
-		{path: "topic repo", verb: topicRepoLeaf, effect: effectLocal},
-		{path: "topic set", verb: topicSetLeaf, effect: effectLocal},
+		{path: "topic list", verb: topicListLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "topic repo", verb: topicRepoLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "topic set", verb: topicSetLeaf, class: core.ClassDraft, effect: effectLocal},
 
-		{path: "wakeup close", verb: wakeupCloseDecl, effect: effectLocal},
-		{path: "wakeup incoming", verb: wakeupIncomingDecl, effect: effectGovernance},
-		{path: "wakeup list", name: "reveil lister", run: runWakeup, args: wakeupListDecl, effect: effectRead, reach: true},
-		{path: "wakeup pace list", verb: paceListDecl, effect: effectRead},
-		{path: "wakeup pace set", verb: paceSetDecl, effect: effectLocal},
-		{path: "wakeup pace stop", verb: paceStopDecl, effect: effectLocal},
-		{path: "wakeup show", verb: wakeupShowDecl, effect: effectRead, mcp: "wakeup_show", reach: true},
-		{path: "wakeup test", verb: wakeupTestDecl, effect: effectExternal},
-		{path: "watch", verb: watchDecl, effect: effectLocal},
-		{path: "welcome", name: "accueil", run: runWelcome, args: welcomeCommandDecl, effect: effectRead, mcp: "welcome", reach: true},
+		{path: "wakeup close", verb: wakeupCloseDecl, class: core.ClassDraft, effect: effectLocal},
+		{path: "wakeup incoming", verb: wakeupIncomingDecl, class: core.ClassGovernance, effect: effectGovernance},
+		{path: "wakeup list", name: "reveil lister", run: runWakeup, args: wakeupListDecl, class: core.ClassRead, effect: effectRead, reach: true},
+		{path: "wakeup pace list", verb: paceListDecl, class: core.ClassRead, effect: effectRead},
+		{path: "wakeup pace set", verb: paceSetDecl, class: core.ClassDraft, effect: effectLocal},
+		{path: "wakeup pace stop", verb: paceStopDecl, class: core.ClassDraft, effect: effectLocal},
+		{path: "wakeup show", verb: wakeupShowDecl, class: core.ClassRead, effect: effectRead, mcp: mcpShort, reach: true},
+		{path: "wakeup test", verb: wakeupTestDecl, class: core.ClassSend, effect: effectExternal},
+		{path: "watch", verb: watchDecl, class: core.ClassDraft, effect: effectLocal, mcp: mcpNever},
+		{path: "welcome", name: "accueil", run: runWelcome, args: welcomeCommandDecl, class: core.ClassRead, effect: effectRead, mcp: mcpShort, reach: true},
 	}
 }
 

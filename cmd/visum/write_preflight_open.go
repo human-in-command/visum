@@ -145,6 +145,9 @@ func (r *preflightOpenRun) execute() int {
 	if code, done := r.readBoundProposal(ctx); done {
 		return code
 	}
+	if err := r.requireUnclaimedTarget(ctx); err != nil {
+		return r.fail(err)
+	}
 	if code, done := r.resolveTargetAndCheckNative(ctx, explicitAction, mailOp); done {
 		return code
 	}

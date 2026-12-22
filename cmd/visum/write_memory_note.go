@@ -104,7 +104,7 @@ func noteRemoveVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 			reason := native.rt.tr.T("msg.services_memoire.note_not_found", core.IntParam("id", id)) //nolint:misspell // internal message key
 			return failCode(native, internal, "introuvable", reason, wantJSON, stdout, stderr)       //nolint:misspell // internal error code
 		}
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	if note.ValidTo != nil {
 		data := objectOf(

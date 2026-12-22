@@ -99,6 +99,10 @@ func (r *proposeRun) execute(ctx context.Context, messageID int64) int {
 	if err != nil {
 		return r.failStore(err)
 	}
+	// the reply closes the whole burst: a claim of another on any of its messages refuses it
+	if err := requireUnclaimed(ctx, r.native, r.v, target.AnsweredIDs()...); err != nil {
+		return r.fail(err)
+	}
 	facts, err := r.native.db.ProposeFactsOf(ctx, target, nowISO(r.native), defaultMarkOf(r.native), tr)
 	if err != nil {
 		return r.failStore(err)
