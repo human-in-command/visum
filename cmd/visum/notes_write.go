@@ -50,7 +50,7 @@ func (e notesHTTPFailure) Error() string { return e.reason }
 // configuration is an error.
 func (n notesWriter) SendNotes(ctx context.Context, text, nature string) (core.NotesResult, error) {
 	tr := n.native.rt.tr
-	mode, err := core.NotificationMode(n.native.conf.Opt("notification", "mode"), tr)
+	mode, err := core.ConfiguredNotificationMode(n.native.conf, tr)
 	if err != nil {
 		return core.NotesResult{}, err
 	}

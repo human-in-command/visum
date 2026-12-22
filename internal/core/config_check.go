@@ -21,9 +21,12 @@ type UnknownSetting struct {
 // extraKnownKeys are the keys some code reads that the built-in defaults do not hold.
 var extraKnownKeys = map[string][]string{
 	"general": {SettingAccessMode},
-	"base":    {"chemin"},
-	"routage": {"routeur", "repli", "commande", "commande_projets", "delai_s", "dossiers", "poste_principal"}, //nolint:misspell // existing assistant.ini names
-	"welcome": {"extra_file"},
+	// `mode` and `chats_notes` have no built-in default any more: they follow the accounts (notification_mode.go).
+	"notification": {"mode"},
+	CollectSection: {"chats_notes"},
+	"base":         {"chemin"},
+	"routage":      {"routeur", "repli", "commande", "commande_projets", "delai_s", "dossiers", "poste_principal"}, //nolint:misspell // existing assistant.ini names
+	"welcome":      {"extra_file"},
 }
 
 // dynamicSections are the sections whose name carries a slug (`[espace.perso]`, `[compte.mail-perso]`) and the keys

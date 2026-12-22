@@ -21,15 +21,17 @@ type Options struct {
 }
 
 // New is the wake-up notifier of a configuration (`notifieur`). An unknown mode is a configuration error, never
-// guessed.
-func New(conf core.Config, opts Options) (core.WakeupNotifier, error) {
+// guessed. The mode `none` has no notifier: a nil one signals nothing, so the wake-ups stay open for on-demand reading
+// (SignalWakeups skips a nil notifier and records no failed signal).
+func New(conf *core.INIFile, opts Options) (core.WakeupNotifier, error) {
 	tr := opts.Translator
-	raw, _ := conf.Value("notification", "mode")
-	mode, err := core.NotificationMode(raw, tr)
+	mode, err := core.ConfiguredNotificationMode(conf, tr)
 	if err != nil {
 		return nil, fmt.Errorf("notification mode: %w", err)
 	}
 	switch mode {
+	case core.NotificationModeNone:
+		return nil, nil
 	case "bridge":
 		return BridgeNotifier{Bridge: bridge.New(conf, opts.BridgeRun)}, nil
 	case "command":

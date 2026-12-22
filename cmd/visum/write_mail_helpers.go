@@ -177,7 +177,7 @@ func mailVerificationSettings(native nativeRead) (string, *int64, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	notifMode, err := core.NotificationMode(native.conf.Opt("notification", "mode"), tr)
+	notifMode, err := core.ConfiguredNotificationMode(native.conf, tr)
 	if err != nil {
 		return "", nil, err
 	}

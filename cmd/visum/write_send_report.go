@@ -63,7 +63,7 @@ func (r *sendRun) postReport(ctx context.Context, c *sendCheck, sendID int64, re
 
 // deliverReport posts the report over the bridge, in the owner's thread, or writes it in the notes chat.
 func (r *sendRun) deliverReport(ctx context.Context, text, summary string) (core.SentReport, error) {
-	mode, err := core.NotificationMode(r.native.conf.Opt("notification", "mode"), r.native.rt.tr)
+	mode, err := core.ConfiguredNotificationMode(r.native.conf, r.native.rt.tr)
 	if err != nil {
 		return core.SentReport{}, err
 	}

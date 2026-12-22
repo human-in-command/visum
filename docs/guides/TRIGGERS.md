@@ -14,7 +14,7 @@ A wake-up carries **only a number and a reason** (`wakeup N: reason`), never a s
 
 Collection runs day and night; the active hours (nights and weekends excluded) only decide when the agent is woken. Outside them, only `owner` wake-ups, a `health` one for a dead collection, and an `urgent` one whose space is open go out.
 
-Configure the notification mode in `assistant.ini` under `[notification]`: **`notes`**, **`command`**, or **`bridge`**.
+Configure the notification mode in `assistant.ini` under `[notification]`: **`notes`**, **`command`**, **`bridge`**, or **`none`**. An absent mode is `notes` when a Microsoft 365 account is configured and `none` otherwise: with `none` nothing wakes the agent, the wake-ups stay open and `welcome` says so, to be read on demand.
 
 ## 1. Mode `notes` (Default — Zero Extra Infrastructure)
 

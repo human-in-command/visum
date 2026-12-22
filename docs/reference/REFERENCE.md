@@ -334,7 +334,7 @@ Configured in `~/.config/assistant/assistant.ini`:
 
 ```ini
 [notification]
-mode = notes            ; notes | command | bridge
+mode = notes            ; notes | command | bridge | none (absent: notes with a Microsoft 365 account, none without)
 commande_reveil =       ; command mode: executable + args (no shell)
 delai_s = 30            ; command mode: timeout in seconds
 plafond_heure = 20      ; notes / command modes: max writes/hour to notes chat

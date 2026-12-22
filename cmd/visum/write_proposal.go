@@ -213,7 +213,7 @@ func refuseDecisionApproval(native nativeRead, internal string, approvalID int64
 // ownerThreadText is the owner's control thread as Python spells it: the configured channel in bridge mode (a configuration error when it is
 // absent), "None" otherwise (`str(notification.fil_titulaire(conf))`).
 func ownerThreadText(native nativeRead) (string, error) {
-	mode, err := core.NotificationMode(native.conf.Opt("notification", "mode"), native.rt.tr)
+	mode, err := core.ConfiguredNotificationMode(native.conf, native.rt.tr)
 	if err != nil {
 		return "", err
 	}

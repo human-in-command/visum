@@ -133,7 +133,7 @@ func (c *collectCall) handoverInput() core.CollectHandoverInput {
 
 // notificationMode is `[notification] mode`, "" when it is unknown (the error comes later, when a notifier is needed).
 func (c *collectCall) notificationMode() (string, error) {
-	return core.NotificationMode(c.native.conf.Opt("notification", "mode"), c.native.rt.tr)
+	return core.ConfiguredNotificationMode(c.native.conf, c.native.rt.tr)
 }
 
 // passMode is the mode of the call; the stored setting is read by the caller of the plan when it matters.

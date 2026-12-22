@@ -48,7 +48,7 @@ func (r *sendRun) planReport(ctx context.Context, c *sendCheck) (sendReportPlan,
 	if !post {
 		return plan, nil
 	}
-	if _, err := core.NotificationMode(r.native.conf.Opt("notification", "mode"), r.native.rt.tr); err != nil {
+	if _, err := core.ConfiguredNotificationMode(r.native.conf, r.native.rt.tr); err != nil {
 		return plan, err
 	}
 	return plan, nil

@@ -69,6 +69,9 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	if opts.EmbeddingModel == "" {
 		opts.EmbeddingModel = "multilingual-e5-small"
 	}
+	if mode, merr := core.ConfiguredNotificationMode(native.conf, tr); merr == nil {
+		opts.NoWakeChannel = mode == core.NotificationModeNone
+	}
 	result, err := native.db.Welcome(context.Background(), opts)
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
@@ -163,6 +166,9 @@ func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode str
 			))
 		}
 		obj.Set("reveils_rates", core.ListValue(failed)) //nolint:misspell // internal key, translated at the boundary
+	}
+	if result.NoWakeChannel {
+		obj.Set("reveil_aucun", core.StringValue(tr.T("accueil.reveil_aucun"))) //nolint:misspell // internal key, translated at the boundary
 	}
 	obj.Set("a_traiter", welcomeToHandleValue(result.ToHandle, tr)) //nolint:misspell // internal key, translated at the boundary
 	if result.Duplicates > 0 {
