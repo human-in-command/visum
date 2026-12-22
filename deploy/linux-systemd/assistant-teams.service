@@ -1,6 +1,6 @@
 [Unit]
 Description=Visum: Teams collection (chats, notes chat, hot chats); wakes the assistant on new items
-# A failed pass (timeout, crash) starts the health alert at once, not at its next 15-min run.
+# A failed pass (timeout, crash) starts the health check at once; it alerts only if a verdict is degraded.
 OnFailure=assistant-sante.service
 
 [Service]

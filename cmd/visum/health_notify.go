@@ -1,13 +1,17 @@
 // The alert of `visum health --notify` (#765), the dead-man's switch on its own timer, which also answers when no
 // collection pass ran at all. It reads the verdicts on a database that answers within seconds, decides which incident
 // is new (core.PlanHealthAlerts), tells it through the configured notifier, and keeps one mark per incident in
-// reglage. It is the one read command that writes, and only those marks. Exit 4 while anything is degraded, told now
+// reglage (an unreadable database keeps its mark in a file beside it). It is the one read command that writes, and
+// only those marks. Exit 4 while anything is degraded, told now
 // or earlier, and also when the database cannot be read at all.
 package main
 
 import (
 	"context"
+	"errors"
 	"io"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/human-in-command/visum/internal/connectors/notifier"
@@ -25,34 +29,65 @@ const healthNotifyBusyMs = 5000
 // accepts only code, assistant or titulaire).
 const healthMarkBy = "code"
 
+// healthMarkSuffix names the file beside the database that keeps the mark of an unreadable database: a database that
+// cannot be read cannot keep its own mark. It is 0600 and removed as soon as the database reads again.
+const healthMarkSuffix = ".health-alert"
+
 // healthCheck is what the check could read: the native state, the verdicts and the marks of the last alerts when the
 // database opened and answered, otherwise why it did not.
 type healthCheck struct {
-	native     nativeRead
-	readable   bool
-	report     core.HealthReport
-	marks      map[string]string
-	unreadable string
+	native         nativeRead
+	readable       bool
+	report         core.HealthReport
+	marks          map[string]string
+	unreadable     string
+	markPath       string // the file of the unreadable database's mark, "" when there is no database file
+	unreadableMark string // the instant of its last alert, "" when none
 }
 
-// readHealthForAlert opens the database with the short busy timeout and reads the verdicts and the marks.
+// readHealthForAlert opens the database with the short busy timeout and reads the verdicts and the marks. When it
+// cannot, it reads the mark of the unreadable database from its file beside the database.
 func readHealthForAlert(ctx context.Context, rt runtimeConfig, argv []string, globals globalOpts) healthCheck {
 	open := func(c context.Context, path string) (*store.DB, error) {
 		return store.OpenDepotBusy(c, path, healthNotifyBusyMs)
 	}
+	dbPath := resolveDBPath(rt.conf, globals)
+	markPath := unreadableMarkPath(dbPath)
 	native, err := openNativeOn(rt, argv, globals, open)
 	if err != nil {
-		return healthCheck{unreadable: err.Error()}
+		return healthCheck{unreadable: err.Error(), markPath: markPath, unreadableMark: readUnreadableMark(markPath)}
 	}
 	report, err := collectHealthReport(ctx, native)
 	if err == nil {
 		var rows map[string]string
 		if rows, err = native.db.SettingRows(ctx, core.HealthMarkPrefix); err == nil {
-			return healthCheck{native: native, readable: true, report: report, marks: core.HealthMarks(rows)}
+			return healthCheck{native: native, readable: true, report: report, marks: core.HealthMarks(rows),
+				markPath: markPath}
 		}
 	}
 	_ = native.db.Close()
-	return healthCheck{unreadable: err.Error()}
+	return healthCheck{unreadable: err.Error(), markPath: markPath, unreadableMark: readUnreadableMark(markPath)}
+}
+
+// unreadableMarkPath is the file that keeps the mark of an unreadable database: beside it, "" for an in-memory one.
+func unreadableMarkPath(dbPath string) string {
+	if dbPath == "" || dbPath == ":memory:" {
+		return ""
+	}
+	return dbPath + healthMarkSuffix
+}
+
+// readUnreadableMark is the instant kept in the mark file, "" when there is none or it cannot be read (then the
+// incident is told again: a mark that cannot be read silences nothing).
+func readUnreadableMark(path string) string {
+	if path == "" {
+		return ""
+	}
+	raw, err := os.ReadFile(path) //nolint:gosec // the file beside the database this command was given
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(raw))
 }
 
 // close releases the database of a check that could read it.
@@ -62,9 +97,12 @@ func (c healthCheck) close() {
 	}
 }
 
-// plan decides what to tell now. A database that could not be read is itself the incident, told at every run.
+// plan decides what to tell now. A database that cannot be read is itself the incident, told once a day while it lasts.
 func (c healthCheck) plan(now time.Time) core.HealthAlertPlan {
 	if !c.readable {
+		if !core.UnreadableAlertDue(c.unreadableMark, now) {
+			return core.HealthAlertPlan{}
+		}
 		return core.HealthAlertPlan{Send: []core.HealthAlertItem{core.UnreadableHealthAlert(c.unreadable)}}
 	}
 	return core.PlanHealthAlerts(c.report, c.marks, now)
@@ -99,18 +137,26 @@ func tellHealthAlert(ctx context.Context, rt runtimeConfig, c healthCheck, items
 	return alertOutcome{text: text, sent: sent, why: detail}
 }
 
-// recordHealthMarks writes the mark of every incident told, and drops the marks of the incidents that are over. A
-// write that fails is a warning: the worst case is one alert repeated.
+// recordHealthMarks writes the mark of every incident told, and drops the marks of the incidents that are over. When the
+// database cannot be read, its mark is the file beside it, written only once the alert went. A write that fails is a
+// warning: the worst case is one alert repeated.
 func recordHealthMarks(ctx context.Context, c healthCheck, plan core.HealthAlertPlan, sent bool, now time.Time,
 	warnings *[]string) {
 	if !c.readable {
+		if sent && c.markPath != "" {
+			if err := os.WriteFile(c.markPath, []byte(core.ToUTCISO(now)), 0o600); err != nil {
+				*warnings = append(*warnings, err.Error())
+			}
+		}
 		return
+	}
+	if c.markPath != "" {
+		if err := os.Remove(c.markPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			*warnings = append(*warnings, err.Error())
+		}
 	}
 	if sent {
 		for _, item := range plan.Send {
-			if item.Key == core.HealthBaseKey {
-				continue
-			}
 			key := core.HealthMarkKey(item.Key)
 			if err := c.native.db.SetSetting(ctx, key, core.ToUTCISO(now), healthMarkBy, 0); err != nil {
 				*warnings = append(*warnings, err.Error())

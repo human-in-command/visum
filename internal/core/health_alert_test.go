@@ -2,6 +2,7 @@ package core
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -109,3 +110,49 @@ func TestUnreadableHealthAlertCarriesTheDatabaseIncident(t *testing.T) {
 		t.Fatalf("item = %+v", item)
 	}
 }
+
+func TestHealthAlertTextStaysWithinTheBridgeLineAndKeepsTheFirstAccounts(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	var items []HealthAlertItem
+	for i := 0; i < 12; i++ {
+		slug := "account-with-a-long-name-" + string(rune('a'+i))
+		items = append(items, HealthAlertItem{Key: slug, Account: slug,
+			Reasons: []string{HealthReasonStale, HealthReasonFailing}, Fix: "visum connection --state --account " + slug})
+	}
+	text := HealthAlertText(items, tr)
+	if n := utf8RuneCount(text); n > wakeupSignalChars {
+		t.Fatalf("alert of %d characters, want at most %d: %q", n, wakeupSignalChars, text)
+	}
+	if !strings.Contains(text, "account-with-a-long-name-a") || !strings.Contains(text, "more") {
+		t.Fatalf("the first account is named and the rest counted: %q", text)
+	}
+}
+
+func TestHealthAlertTextCutsALongDatabaseError(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	long := strings.Repeat("disk error ", 60)
+	text := HealthAlertText([]HealthAlertItem{UnreadableHealthAlert(long)}, tr)
+	if n := utf8RuneCount(text); n > wakeupSignalChars {
+		t.Fatalf("alert of %d characters, want at most %d", n, wakeupSignalChars)
+	}
+	if !strings.Contains(text, "cannot be read") {
+		t.Fatalf("the incident is still named: %q", text)
+	}
+}
+
+func TestUnreadableAlertIsDueOnceADay(t *testing.T) {
+	if !UnreadableAlertDue("", healthAlertNow) {
+		t.Fatal("no mark: the unreadable database is told")
+	}
+	if UnreadableAlertDue(ToUTCISO(healthAlertNow.Add(-time.Hour)), healthAlertNow) {
+		t.Fatal("told an hour ago: quiet")
+	}
+	if !UnreadableAlertDue(ToUTCISO(healthAlertNow.Add(-HealthAlertRepeat)), healthAlertNow) {
+		t.Fatal("told a day ago: told again")
+	}
+	if !UnreadableAlertDue("not a date", healthAlertNow) {
+		t.Fatal("an unreadable mark tells again")
+	}
+}
+
+func utf8RuneCount(s string) int { return len([]rune(s)) }

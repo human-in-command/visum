@@ -1,27 +1,32 @@
-// The alert decision of `visum health --notify` (#765), the dead-man's switch: which degraded accounts, and which
-// refused wake-up signal, are told to the owner now. The check runs on its own timer, so it also answers when no
-// collection pass ran at all. Pure: the caller reads the verdicts, the marks of the last alerts and the clock. An
-// incident is told once, again only after a day while it stays open, and its mark goes as soon as it is over.
+// The alert decision of `visum health --notify` (#765), the dead-man's switch: which degraded accounts, which refused
+// wake-up signal and which unreadable database are told to the owner now. The check runs on its own timer, so it also
+// answers when no collection pass ran at all. Pure: the caller reads the verdicts, the marks and the clock. An open
+// incident is told once, again after a day while it stays open, and its mark goes as soon as it is over. The line told
+// is bounded by the bridge's signal length, the account names first.
 
 package core
 
 import (
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // HealthAlertRepeat is how long an open incident stays quiet after it was told.
 const HealthAlertRepeat = 24 * time.Hour
 
-// HealthMarkPrefix starts the reglage key of the mark of an incident: the instant of its last alert (ISO UTC).
-const HealthMarkPrefix = "alerte_sante."
+// HealthMarkPrefix starts the reglage key of the mark of an open incident: the instant of its last alert (ISO UTC).
+const HealthMarkPrefix = "health_alert."
 
-// The keys of the incidents that are not an account: the wake-up signal, and the database the check could not read
-// (which keeps no mark, since no mark can be read or written without it).
+// The keys of the incidents that are not an account: the wake-up signal, and the database that cannot be read (its
+// mark is a file beside the database, since no mark can be read or written in a database that cannot be read).
 const (
 	HealthSignalKey = "signal"
 	HealthBaseKey   = "base"
 )
+
+// healthDetailChars bounds the database error an alert carries.
+const healthDetailChars = 100
 
 // HealthAlertItem is one incident to tell: an account, the wake-up signal, or the unreadable database.
 type HealthAlertItem struct {
@@ -85,11 +90,14 @@ func PlanHealthAlerts(report HealthReport, marks map[string]string, now time.Tim
 	return plan
 }
 
-// UnreadableHealthAlert is the incident of a check that could not read the database: it keeps no mark, so it is told
-// at every run while it lasts.
+// UnreadableHealthAlert is the incident of a database that cannot be read.
 func UnreadableHealthAlert(detail string) HealthAlertItem {
 	return HealthAlertItem{Key: HealthBaseKey, Detail: detail}
 }
+
+// UnreadableAlertDue says that an unreadable database is to be told now. lastAlert is the instant kept beside the
+// database ("" when there is none, or when it cannot be read): it is told once a day while it lasts.
+func UnreadableAlertDue(lastAlert string, now time.Time) bool { return alertDue(lastAlert, now) }
 
 // dropMark schedules the mark of an incident that is over, when there is one.
 func (p *HealthAlertPlan) dropMark(key string, marks map[string]string) {
@@ -110,24 +118,52 @@ func alertDue(mark string, now time.Time) bool {
 	return now.Sub(last) >= HealthAlertRepeat
 }
 
-// HealthAlertText is the one line the owner is told: the title, then one clause per incident, in the language of the
-// call. A wake channel takes one line.
+// HealthAlertText is the one line the owner is told, in the language of the call, bounded by the bridge's signal
+// length. The account clauses come first and are kept whole; the ones that do not fit are counted, not told.
 func HealthAlertText(items []HealthAlertItem, tr *Translator) string {
+	head := tr.T("msg.health.alert", StringParam("incidents", ""))
+	budget := wakeupSignalChars - utf8.RuneCountInString(head)
 	clauses := make([]string, 0, len(items))
 	for _, item := range items {
-		switch item.Key {
-		case HealthBaseKey:
-			clauses = append(clauses, tr.T("msg.sante.base", StringParam("erreur", item.Detail)))
-		case HealthSignalKey:
-			clauses = append(clauses, tr.T("msg.sante.signal"))
-		default:
-			reasons := make([]string, 0, len(item.Reasons))
-			for _, reason := range item.Reasons {
-				reasons = append(reasons, tr.T("msg.sante.raison."+reason))
-			}
-			clauses = append(clauses, tr.T("msg.sante.compte", StringParam("compte", item.Account),
-				StringParam("raisons", strings.Join(reasons, ", ")), StringParam("correction", item.Fix)))
+		clauses = append(clauses, healthClause(item, tr))
+	}
+	incidents := healthIncidents(clauses, func(n int) string {
+		return tr.T("msg.health.more", IntParam("n", int64(n)))
+	}, tr.T("msg.health.separator"), budget)
+	return tr.T("msg.health.alert", StringParam("incidents", incidents))
+}
+
+// healthClause is the text of one incident.
+func healthClause(item HealthAlertItem, tr *Translator) string {
+	switch item.Key {
+	case HealthBaseKey:
+		return tr.T("msg.health.database", StringParam("error", searchRunesPrefix(item.Detail, healthDetailChars)))
+	case HealthSignalKey:
+		return tr.T("msg.health.signal")
+	}
+	reasons := make([]string, 0, len(item.Reasons))
+	for _, reason := range item.Reasons {
+		reasons = append(reasons, tr.T("msg.health.reason."+reason))
+	}
+	return tr.T("msg.health.account", StringParam("account", item.Account),
+		StringParam("reasons", strings.Join(reasons, ", ")), StringParam("fix", item.Fix))
+}
+
+// healthIncidents joins the clauses within budget runes. When some do not fit, the last ones are dropped and counted
+// by more; a single clause too long is cut, so the line never exceeds the budget.
+func healthIncidents(clauses []string, more func(int) string, sep string, budget int) string {
+	for n := len(clauses); n >= 1; n-- {
+		parts := append([]string{}, clauses[:n]...)
+		if n < len(clauses) {
+			parts = append(parts, more(len(clauses)-n))
+		}
+		text := strings.Join(parts, sep)
+		if utf8.RuneCountInString(text) <= budget {
+			return text
+		}
+		if n == 1 {
+			return searchRunesPrefix(text, budget)
 		}
 	}
-	return tr.T("msg.sante.titre") + " : " + strings.Join(clauses, " ; ")
+	return searchRunesPrefix(more(len(clauses)), budget)
 }

@@ -43,7 +43,7 @@ Schedulers run `collect` every 5 minutes, `collect --teams` every minute, and `b
 systemctl --user enable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer assistant-sante.timer
 ```
 
-The health alert (`assistant-sante.timer`, every 15 min, `Persistent=true`) runs `visum health --notify`. The collection and Teams services name it in `OnFailure=`, so a failed pass is alerted at once, not at the next 15-min run. The installer copies the units and enables nothing, as for the others.
+The health check (`assistant-sante.timer`, every 15 min, `Persistent=true`) runs `visum health --notify`. The collection and Teams services name it in `OnFailure=`, so the check runs at once after a failed pass; it alerts only if a verdict is degraded. The installer copies the units and enables nothing, as for the others.
 
 ### macOS (`launchd`)
 
